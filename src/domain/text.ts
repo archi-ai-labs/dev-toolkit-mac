@@ -100,8 +100,21 @@ function accentAware(phrases: readonly string[], build: (alt: string) => string)
 }
 
 /** Whole-word keyword set under the accent rule. Phrases are written with their diacritics. */
-function keywords(phrases: readonly string[]): (t: ViText) => boolean {
+function keywordSet(phrases: readonly string[]): (t: ViText) => boolean {
   return accentAware(phrases, (alt) => `${START}(?:${alt})${END}`);
+}
+
+/** Whole-word keyword predicate under the accent rule at the top of this file: input typed with
+ *  diacritics must match a phrase's own diacritics ("Gõ phím" is not "phim"), input typed entirely
+ *  without them matches the folded phrase ("nhau bia" is "nhậu"). Accents are judged on the whole
+ *  input. With `at: 'start'` the phrase must open the text (leading punctuation aside), so a first-word
+ *  test keeps the accent rule of the whole line. */
+export function keywords(phrases: readonly string[], opts: { at?: 'anywhere' | 'start' } = {}): (text: string) => boolean {
+  const test =
+    opts.at === 'start'
+      ? accentAware(phrases, (alt) => `^[^${WORDCHAR}]*(?:${alt})${END}`)
+      : keywordSet(phrases);
+  return (text) => test(viText(text));
 }
 
 /** Whole-word phrases matched on the folded text whatever the input's accents. */
@@ -115,11 +128,11 @@ function loose(phrases: readonly string[], flags = 'u'): RegExp {
  *  Mirrored in copy/sentences.ts (copy may not import values from domain); a test keeps both equal. */
 export const LEADING_NAMES: readonly string[] = [
   // apps and brands
-  'Netflix', 'Facebook', 'Messenger', 'Instagram', 'Threads', 'Zalo', 'Telegram', 'Viber', 'Google',
-  'Gmail', 'Outlook', 'Excel', 'Word', 'PowerPoint', 'Teams', 'Zoom', 'Slack', 'Notion', 'Discord',
-  'Twitter', 'Reddit', 'Pinterest', 'Spotify', 'Duolingo', 'Kindle', 'Shopee', 'Lazada', 'Tiki', 'Grab',
-  'Strava', 'Garmin', 'Apple', 'Samsung', 'Chrome', 'Coursera', 'Udemy', 'Starbucks', 'Highlands',
-  'Phúc Long', 'Circle K',
+  'Netflix', 'YouTube', 'TikTok', 'Facebook', 'Messenger', 'Instagram', 'Reels', 'Threads', 'Zalo',
+  'Telegram', 'Viber', 'Google', 'Gmail', 'Outlook', 'Excel', 'Word', 'PowerPoint', 'Teams', 'Zoom',
+  'Slack', 'Notion', 'Discord', 'Twitter', 'Reddit', 'Pinterest', 'Spotify', 'Duolingo', 'Kindle',
+  'Shopee', 'Lazada', 'Tiki', 'Grab', 'Strava', 'Garmin', 'Apple', 'Samsung', 'Chrome', 'Coursera',
+  'Udemy', 'Starbucks', 'Highlands', 'Phúc Long', 'Circle K',
   // places
   'Việt Nam', 'Hà Nội', 'Sài Gòn', 'Hồ Chí Minh', 'Đà Nẵng', 'Đà Lạt', 'Huế', 'Hải Phòng', 'Cần Thơ',
   'Nha Trang', 'Vũng Tàu', 'Hạ Long', 'Phú Quốc', 'Hồ Tây', 'Hồ Gươm',
@@ -185,7 +198,7 @@ const OUTCOME_VERB_NUMBER = accentAware(
   ['giảm', 'đạt', 'kiếm', 'tăng'],
   (alt) => `${START}(?:${alt})${END}(?:\\s+\\p{L}+){0,2}\\s*\\d`,
 );
-const OUTCOME_PHRASE = keywords(['giảm cân']);
+const OUTCOME_PHRASE = keywordSet(['giảm cân']);
 
 /** Sounds like a result, not a repeatable action: digits with kg/cân/triệu/tr/đồng/đ/$/%/km;
  *  deadlines (trước ngày, trong vòng, cuối năm/tháng); giảm/đạt/kiếm/tăng followed by digits. Warns only. */
@@ -259,7 +272,7 @@ const NATURAL_PAIRS = [
   { anchor: ['rửa bát'], behavior: ['dọn', 'lau'] },
   { anchor: ['chạy xe', 'đi làm', 'ra khỏi nhà', 'lên xe'], behavior: ['nghe', 'podcast'] },
   { anchor: ['họp'], behavior: ['ghi chú', 'ghi lại'] },
-].map((p) => ({ anchor: keywords(p.anchor), behavior: keywords(p.behavior) }));
+].map((p) => ({ anchor: keywordSet(p.anchor), behavior: keywordSet(p.behavior) }));
 
 /** Small keyword-pair table, e.g. cà phê ↔ đọc/viết, đánh răng ↔ dùng chỉ nha khoa, về nhà ↔ thay đồ/tập. */
 export function naturalPair(anchorLabel: string, behavior: string): boolean {
@@ -292,7 +305,7 @@ const REWARD_CONFLICTS = [
   },
   { identity: ['thuốc lá', 'hút thuốc'], reward: ['thuốc lá', 'hút thuốc', 'vape'] },
   { identity: ['rượu', 'bia', 'nhậu', 'tỉnh táo'], reward: ['rượu', 'bia', 'nhậu'] },
-].map((c) => ({ identity: keywords(c.identity), reward: keywords(c.reward) }));
+].map((c) => ({ identity: keywordSet(c.identity), reward: keywordSet(c.reward) }));
 
 /** Soft hint: a reward that may work against the identity (e.g. "trà sữa" for "giữ sức khỏe"). */
 export function rewardMayConflict(reward: string, statement: string): boolean {
@@ -461,7 +474,7 @@ const TWO_MINUTE = [
   { verbs: ['tập', 'giãn cơ'], unless: ['tập trung'], suggestion: 'Trải thảm, làm 1 động tác' },
   { verbs: ['dọn'], suggestion: 'Dọn 1 món đồ' },
   { verbs: ['uống nước'], suggestion: 'Rót 1 cốc nước' },
-].map((r) => ({ verbs: keywords(r.verbs), unless: r.unless ? keywords(r.unless) : undefined, suggestion: r.suggestion }));
+].map((r) => ({ verbs: keywordSet(r.verbs), unless: r.unless ? keywordSet(r.unless) : undefined, suggestion: r.suggestion }));
 
 /** Each phrase in its accented and its typed-without-diacritics spelling. */
 const bothSpellings = (phrases: readonly string[]) => [...new Set(phrases.flatMap((p) => [normalizeVi(p), foldVi(p)]))];

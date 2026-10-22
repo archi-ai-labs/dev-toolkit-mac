@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { paths, useNav } from '../../app/routes';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { depthNow, navState, paths, useNav } from '../../app/routes';
 import { formatMin } from '../../copy/format';
 import { vi } from '../../copy/vi';
+import { avoidedTotal, canStartPlan, isLive as isLivePlan, latestPlanFor } from '../../domain/breakPlan';
 import {
   archiveEntry,
   moveEntry,
@@ -14,11 +15,12 @@ import { isDomainError } from '../../domain/errors';
 import { beforeWake, outOfOrder } from '../../domain/scorecard';
 import type { AnchorRef, AppData, Id, Minute, Rating } from '../../domain/types';
 import { apply, revertUndo, useAppStore } from '../../store/appStore';
-import { useProgress, useSettings, useSortedEntries } from '../../store/selectors';
+import { useData, useLivePlan, useProgress, useSettings, useSortedEntries } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { ScheduleField, Switch } from '../../ui/Field';
 import { Sheet } from '../../ui/Overlay';
+import { useStartBreak } from '../break/start';
 import { useStartHabit } from '../wizard/start';
 import { TextCommitField, TimeCommitField } from './CommitFields';
 import styles from './EntrySheet.module.css';
@@ -53,16 +55,24 @@ const isLive = (id: Id) => {
   return e !== undefined && e.archivedAt === undefined;
 };
 
-/** T1a Entry sheet content (#/entry/:id), incl. the delete-with-dependents re-anchor dialog. SPEC §4 T1a. */
+/** T1a Entry sheet content (#/entry/:id), incl. the delete-with-dependents re-anchor dialog. SPEC §4 T1a,
+ *  with the break-plan top block of §13.4 T1a.
+ *
+ *  History state it reads and writes: the plan links push B1 with `{ fromEntry: id }`, or go back to
+ *  it when B1 pushed this sheet (`{ fromPlan: planId }`, written by B1). */
 export function EntrySheet(props: { id: string; onClose: () => void }) {
   const { id, onClose } = props;
-  const { go } = useNav();
+  const { go, back, unwind } = useNav();
   const entry = useAppStore((s) => s.data.entries[id]);
   const progress = useProgress();
   const { dayStartMin } = useSettings();
   const sorted = useSortedEntries();
+  const data = useData();
+  const livePlan = useLivePlan(id);
   const startHabit = useStartHabit();
+  const startBreak = useStartBreak();
   const ratingName = useId();
+  const startHintId = useId();
   const [prompt, setPrompt] = useState<TimePrompt | null>(null);
   const [reanchorOpen, setReanchorOpen] = useState(false);
   const timeRef = useRef<HTMLDivElement>(null);
@@ -73,6 +83,14 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
   useEffect(() => {
     if (unknownAtOpen) go(paths.today, { replace: true });
   }, [go, unknownAtOpen]);
+
+  // The entry's latest plan, when it has ended: the text button "Kế hoạch trước: …" (SPEC §13.4 T1a).
+  const previousPlan = useMemo(() => {
+    if (!entry || entry.archivedAt) return undefined;
+    const latest = latestPlanFor(data, id);
+    return latest && !isLivePlan(latest) ? latest : undefined;
+  }, [data, entry, id]);
+  const canStart = useMemo(() => entry !== undefined && canStartPlan(data, id).ok, [data, entry, id]);
 
   if (!entry || unknownAtOpen) return null;
 
@@ -119,8 +137,27 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
     run(() => apply(moveEntry, { id, dir }));
   };
 
+  // B1 and this sheet link to each other: when that plan's B1 is right underneath, go back to it
+  // instead of stacking another copy (as B2 and B4 do).
+  const openPlan = (planId: Id) => {
+    if (navState().fromPlan === planId) back();
+    else go(paths.breakPlan(planId), { state: { fromEntry: id } });
+  };
+
+  // Opened from B1 ("Sửa việc này"), closing would land on the plan sheet of an entry that is gone:
+  // close both, back to where B1 was opened from. A B1 at the bottom of history has nothing under it
+  // to land on; its own guard then replaces it with Ngày.
+  const leaveDeleted = () => {
+    const fromPlan = navState().fromPlan;
+    const depth = depthNow();
+    const overPlan = typeof fromPlan === 'string' && useAppStore.getState().data.breakPlans[fromPlan]?.entryId === id;
+    if (overPlan && depth >= 2) unwind(depth - 2, () => {});
+    else onClose();
+  };
+
   const remove = (reanchorTo?: AnchorRef) => {
-    const text = vi.today.entry.removed(entry.label);
+    // archiveEntry ends a live plan in the same command, so one "Hoàn tác" restores both (SPEC §13.2).
+    const text = livePlan ? vi.breakPlan.deleted(entry.label) : vi.today.entry.removed(entry.label);
     try {
       apply(archiveEntry, reanchorTo ? { id, reanchorTo } : { id }, { undoLabel: text });
     } catch (e) {
@@ -132,7 +169,7 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
       throw e;
     }
     setReanchorOpen(false);
-    onClose();
+    leaveDeleted();
     showToast({
       text,
       // The toast closes itself after the action.
@@ -143,7 +180,30 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
   return (
     <Sheet open onClose={onClose} title={entry.label}>
       <div className={styles.content}>
-        {entry.role === 'sleep' ? null : progress.ratedAt ? (
+        {livePlan ? (
+          // Not an anchor while it has a plan, so no "+ Thêm thói quen sau việc này".
+          <div className={styles.plan}>
+            <p className={styles.planText}>{vi.breakPlan.live(avoidedTotal(livePlan))}</p>
+            <div>
+              <Button variant="secondary" onClick={() => openPlan(livePlan.id)}>
+                {vi.breakPlan.open}
+              </Button>
+            </div>
+          </div>
+        ) : canStart ? (
+          // A '−' entry: a secondary start, never the primary, and the bad act is not offered as the
+          // first cue for a new habit (the anchor picker still lists it).
+          <div className={styles.plan}>
+            <div>
+              <Button variant="secondary" aria-describedby={startHintId} onClick={() => startBreak(id)}>
+                {vi.breakPlan.start}
+              </Button>
+            </div>
+            <p id={startHintId} className={styles.note}>
+              {vi.breakPlan.startHint}
+            </p>
+          </div>
+        ) : entry.role === 'sleep' ? null : progress.ratedAt ? (
           <Button onClick={() => startHabit({ anchor: { type: 'entry', id } })}>{vi.today.entry.addHabit}</Button>
         ) : (
           <div>
@@ -152,6 +212,14 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
             </Button>
           </div>
         )}
+
+        {!livePlan && previousPlan ? (
+          <div>
+            <Button variant="text" onClick={() => openPlan(previousPlan.id)}>
+              {vi.breakPlan.previous(avoidedTotal(previousPlan))}
+            </Button>
+          </div>
+        ) : null}
 
         <div className={styles.fields}>
           <TextCommitField

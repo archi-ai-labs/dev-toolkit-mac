@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi as vitest } from 'vitest';
 import { footerHeight } from './footerInset';
-import { PinnedFooter, Screen } from './Layout';
+import { PinnedFooter, RowButton, Screen } from './Layout';
 
 afterEach(() => vitest.restoreAllMocks());
 
@@ -67,5 +67,17 @@ describe('PinnedFooter', () => {
     expect((container.firstElementChild as HTMLElement).className).toMatch(/footerStatic/);
     rerender(<PinnedFooter>x</PinnedFooter>);
     expect((container.firstElementChild as HTMLElement).className).not.toMatch(/footerStatic/);
+  });
+});
+
+describe('RowButton', () => {
+  it('keeps label and sub apart in the accessible name', () => {
+    render(<RowButton label="Bớt: Lướt điện thoại" sub="Đã tránh 3 lần" onClick={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Bớt: Lướt điện thoại Đã tránh 3 lần' })).toBeInTheDocument();
+  });
+
+  it('adds nothing without a sub', () => {
+    render(<RowButton label="Thêm một người" onClick={() => {}} />);
+    expect(screen.getByRole('button').textContent).toBe('Thêm một người');
   });
 });

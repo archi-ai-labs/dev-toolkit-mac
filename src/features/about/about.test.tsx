@@ -75,6 +75,7 @@ describe('A1 one card', () => {
   it.each([
     ['nhin', t.tools.editDay, '/edit-day'],
     ['phieu', t.tools.identities, '/identities'],
+    ['bot', t.tools.breakPick, '/break/pick'],
   ] as const)('the %s card opens its tool', async (slug, label, path) => {
     const user = userEvent.setup();
     const { location } = renderAt(`/about/${slug}`, <AboutCard slug={slug} />);
@@ -88,6 +89,11 @@ describe('A1 one card', () => {
     renderAt('/about/gan', <AboutCard slug="gan" />);
     await user.click(screen.getByRole('button', { name: t.tools.newHabit }));
     expect(startHabit).toHaveBeenCalledWith({});
+  });
+
+  it('the bot card has "Chọn việc muốn bớt" as its one tool', () => {
+    renderAt('/about/bot', <AboutCard slug="bot" />);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([copy.common.back, 'Chọn việc muốn bớt']);
   });
 
   it('hides the tool before onboarding is done', () => {

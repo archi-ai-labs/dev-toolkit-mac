@@ -1,6 +1,6 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { strokeJitter, tallyLayout } from '../domain/votes';
-import type { TallySize, TodayState, VoteStroke } from '../domain/types';
+import type { TallySize, TallyStroke, TodayState } from '../domain/types';
 import { cx } from './cx';
 import styles from './Tally.module.css';
 
@@ -53,23 +53,31 @@ function strokePath(x0: number, y0: number, side: number, segment: number, seed:
 /** The one memorable element: hand-feeling Mực tím strokes on an ô-li grid, grouped as four sides of
  *  a square then a diagonal (SPEC §1, §8.6, §9 "Tally SVG"). Width is measured from the container
  *  (ResizeObserver) unless given. role="img" with `label`. The stroke whose key === `drawKey`
- *  animates stroke-dashoffset over --dur-stroke (instant under reduced motion).
+ *  animates stroke-dashoffset over --dur-stroke (a 100ms fade under reduced motion).
+ *
+ *  ink="pencil" draws the same strokes hollow in Chì with no grid: an outer 4px Chì group, then an
+ *  inner 1.5px group in var(--tally-surface), the colour of the surface behind it (paper, or the
+ *  sheet inside an overlay).
  *
  *  Groups count from the first stroke passed, so a finished square never changes; when the strokes
  *  do not fit, the oldest whole groups are left out (`hiddenLabel(hidden)` is then shown above). */
 export interface TallyProps {
-  strokes: readonly VoteStroke[];
+  strokes: readonly TallyStroke[];
+  /** 'violet' (default): votes in Mực tím on the ô-li grid. 'pencil': avoidances of a break plan, hollow
+   *  Chì strokes with no grid and a Chì count (SPEC §13.5 "Hollow strokes"). */
+  ink?: 'violet' | 'pencil';
   size: TallySize;
   label: string;
   width?: number;
   drawKey?: string;
-  /** Strip: written on the line right after the strokes ("23 phiếu", Nhỏ, Mực tím); the strip keeps
-   *  room for it. Block and field: shown under the grid. */
+  /** Strip: written on the line right after the strokes ("23 phiếu", Nhỏ, in the ink's colour); the
+   *  strip keeps room for it. Block and field: shown under the strokes. */
   count?: ReactNode;
   /** Text for the strokes left out, e.g. (n) => vi.identities.hiddenVotes(n). */
   hiddenLabel?: (hidden: number) => ReactNode;
 }
-export function Tally({ strokes, size, label, width, drawKey, count, hiddenLabel }: TallyProps) {
+export function Tally({ strokes, ink = 'violet', size, label, width, drawKey, count, hiddenLabel }: TallyProps) {
+  const pencil = ink === 'pencil';
   const lineRef = useRef<HTMLDivElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
   const [measured, setMeasured] = useState<{ line: number; count: number } | null>(null);
@@ -126,10 +134,13 @@ export function Tally({ strokes, size, label, width, drawKey, count, hiddenLabel
   const svgWidth = drawing?.svgWidth ?? 0;
 
   return (
-    <div className={cx(styles.tally, styles[size])} style={width === undefined ? undefined : { inlineSize: width }}>
+    <div
+      className={cx(styles.tally, styles[size], pencil && styles.pencil)}
+      style={width === undefined ? undefined : { inlineSize: width }}
+    >
       {drawing && drawing.hidden > 0 && hiddenLabel && <p className={styles.hidden}>{hiddenLabel(drawing.hidden)}</p>}
       <div ref={lineRef} className={styles.line} style={{ blockSize: height }}>
-        <div className={cx(styles.grid, styles.fill)} aria-hidden="true" />
+        {!pencil && <div className={cx(styles.grid, styles.fill)} aria-hidden="true" />}
         <svg
           className={styles.svg}
           role="img"
@@ -139,12 +150,25 @@ export function Tally({ strokes, size, label, width, drawKey, count, hiddenLabel
           viewBox={`0 0 ${svgWidth} ${height}`}
           focusable="false"
         >
-          {drawing?.paths.map((p) =>
-            p.key === drawKey ? (
-              <path key={p.key} d={p.d} pathLength={1} className={cx(styles.stroke, styles.draw)} data-drawing="" />
-            ) : (
-              <path key={p.key} d={p.d} className={styles.stroke} />
-            ),
+          {pencil ? (
+            // Every outline before every core: where strokes cross, the cores cover the outlines
+            // underneath, so overlapping strokes read as one continuous outline (SPEC §13.5).
+            <>
+              <g className={styles.hollowOuter} data-layer="outer">
+                <HollowLayer paths={drawing?.paths} drawKey={drawKey} />
+              </g>
+              <g className={styles.hollowInner} data-layer="inner">
+                <HollowLayer paths={drawing?.paths} drawKey={drawKey} />
+              </g>
+            </>
+          ) : (
+            drawing?.paths.map((p) =>
+              p.key === drawKey ? (
+                <path key={p.key} d={p.d} pathLength={1} className={cx(styles.stroke, styles.draw)} data-drawing="" />
+              ) : (
+                <path key={p.key} d={p.d} className={styles.stroke} />
+              ),
+            )
           )}
         </svg>
         {inlineCount && (
@@ -155,6 +179,18 @@ export function Tally({ strokes, size, label, width, drawKey, count, hiddenLabel
       </div>
       {hasCount && !inlineCount && <div className={styles.countBelow}>{count}</div>}
     </div>
+  );
+}
+
+/** One group of a hollow (pencil) tally: the same paths in both groups, colour and width come from the
+ *  <g>. The newest stroke draws in both groups at once, so its outline and core grow together. */
+function HollowLayer({ paths, drawKey }: { paths: readonly { key: string; d: string }[] | undefined; drawKey?: string }) {
+  return paths?.map((p) =>
+    p.key === drawKey ? (
+      <path key={p.key} d={p.d} pathLength={1} className={styles.draw} data-drawing="" />
+    ) : (
+      <path key={p.key} d={p.d} />
+    ),
   );
 }
 
@@ -216,6 +252,44 @@ export function CheckControl({ state, label, stateLabel, onPress }: CheckControl
               <rect className={styles.bar} x="15.5" y="8" width="3" height="12" rx="1" />
             </>
           )}
+        </svg>
+      </span>
+    </button>
+  );
+}
+
+/** The "+" control on a plan row (SPEC §13.4 "T1 row: avoidance control", §13.5): a constant Chì square
+ *  with a plus, 28px visible in a 48×48 hit area like CheckControl, no aria-pressed (it adds, it does not
+ *  toggle). `label` is the accessible name, `hint` the aria-describedby text. */
+export interface AvoidControlProps {
+  label: string;
+  hint: string;
+  onPress: () => void;
+  ref?: Ref<HTMLButtonElement>;
+}
+export function AvoidControl({ label, hint, onPress, ref }: AvoidControlProps) {
+  const hintId = useId();
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={styles.check}
+      aria-label={label}
+      aria-describedby={hint ? hintId : undefined}
+      data-avoid=""
+      onClick={onPress}
+    >
+      {hint && (
+        <span id={hintId} className="visually-hidden">
+          {hint}
+        </span>
+      )}
+      <span className={cx(styles.shape, styles.avoidShape)}>
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+          {/* Outer edge 24×24 with a 6px corner: a 22px path under a 2px stroke. */}
+          <rect className={styles.avoidSquare} x="3" y="3" width="22" height="22" rx="5" />
+          {/* 10px across including the round caps. */}
+          <path className={styles.avoidPlus} d="M10 14h8M14 10v8" />
         </svg>
       </span>
     </button>

@@ -165,3 +165,17 @@
   font: var(--text-meta);
   color: var(--color-pencil);
 }
+
+/* Live break plans: under an identity's habits, or in the "Đang bớt" group. */
+.plans {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plansGroup {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-6);
+}

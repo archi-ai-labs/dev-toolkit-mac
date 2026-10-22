@@ -1,13 +1,17 @@
 // Fixed-id builders for domain tests. Not shipped: only *.test.ts files import this.
+import { addDays } from '../time';
 import {
   SCHEMA_VERSION,
   type AppData,
+  type BreakPlan,
   type CheckIn,
   type CheckIns,
   type DateKey,
   type Habit,
   type Id,
   type Identity,
+  type PlanEvent,
+  type PlanTask,
   type ScorecardEntry,
   type SkipReason,
 } from '../types';
@@ -74,6 +78,49 @@ export const missed = (habitId: Id, date: DateKey): CheckIn => ({ ...base(habitI
 
 export const keyed = (...list: CheckIn[]): CheckIns =>
   Object.fromEntries(list.map((c) => [`${c.habitId}|${c.date}`, c])) as CheckIns;
+
+export const planTask = (id: Id, text: string, over: Partial<PlanTask> = {}): PlanTask => ({
+  id,
+  text,
+  createdAt: T0,
+  ...over,
+});
+
+/** A break plan on entry e1 with one pending 'hide' task. Active by default (reviewOn = startDate + 7);
+ *  `status: 'ended'` gives an ended plan with endedAt and no reviewOn. */
+export function plan(id: Id, over: Partial<BreakPlan> = {}): BreakPlan {
+  const startDate = over.startDate ?? '2026-10-15';
+  const status = over.status ?? 'active';
+  return {
+    id,
+    entryId: 'e1',
+    cue: { feelings: [] },
+    invisible: [planTask(`${id}-t1`, 'Chuyển cục sạc ra khỏi phòng ngủ')],
+    difficult: [],
+    events: [],
+    reviews: [],
+    startDate,
+    status,
+    ...(status === 'active' ? { reviewOn: addDays(startDate, 7) } : { endedAt: T0 }),
+    createdAt: T0,
+    updatedAt: T0,
+    ...over,
+  };
+}
+
+/** An avoided event at 12:{i} UTC on `date`; `i` (0–59) keeps several on one day apart. */
+export const avoided = (date: DateKey, i = 0): PlanEvent => ({
+  date,
+  at: `${date}T12:${String(i).padStart(2, '0')}:00.000Z`,
+  type: 'avoided',
+});
+
+export const slip = (date: DateKey, cueNote?: string): PlanEvent => ({
+  date,
+  at: `${date}T13:00:00.000Z`,
+  type: 'slip',
+  ...(cueNote === undefined ? {} : { cueNote }),
+});
 
 export function appData(over: Partial<AppData> = {}): AppData {
   return {

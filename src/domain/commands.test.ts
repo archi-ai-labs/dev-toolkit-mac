@@ -722,6 +722,40 @@ describe('one-time tasks and flags', () => {
   });
 });
 
+describe('v1.1 exports', () => {
+  it('re-exports every break-plan command from breakCommands.ts', async () => {
+    const C = await import('./commands');
+    const B = await import('./breakCommands');
+    const names = [
+      'createBreakPlan',
+      'updateBreakPlan',
+      'addPlanTask',
+      'completePlanTask',
+      'uncompletePlanTask',
+      'removePlanTask',
+      'logAvoided',
+      'unlogAvoided',
+      'logSlip',
+      'clearSlip',
+      'ackSlipCheck',
+      'recordPlanReview',
+      'snoozePlanReview',
+      'endBreakPlan',
+    ] as const;
+    for (const name of names) {
+      expect(typeof C[name]).toBe('function');
+      expect(C[name]).toBe(B[name]);
+    }
+    expect(typeof C.moveChildren).toBe('function');
+    expect(typeof C.appendUnder).toBe('function');
+  });
+
+  it('archiveEntry without a plan leaves breakPlans untouched', () => {
+    const data = scorecard();
+    expect(archiveEntry(data, { id: 'e3' }, makeCtx()).breakPlans).toBe(data.breakPlans);
+  });
+});
+
 describe('purity', () => {
   it('never mutates its input and keeps rev/updatedAt for the store', () => {
     const data = makeData({ habits: [makeHabit({ id: 'h' })], checkIns: [checkIn('h', back(1), 'done')] });

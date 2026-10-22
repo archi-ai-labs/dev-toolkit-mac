@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { broadcastRev, exportJsonFile, onHide, onRemoteRev, onResume, readFileText, registerServiceWorker, tap } from './device';
+import {
+  broadcastRev,
+  exportJsonFile,
+  onHide,
+  onRemoteRev,
+  onResume,
+  readFileText,
+  registerServiceWorker,
+  shareText,
+  tap,
+} from './device';
 
 /** Defines (or overrides) a navigator member for one test; returns the restore function. */
 const stubbed: (() => void)[] = [];
@@ -97,6 +107,87 @@ describe('exportJsonFile', () => {
     expect(clicked[0]?.download).toBe('nep-sao-luu-2026-10-22.json');
     expect(clicked[0]?.href).toBe('blob:nep/1');
     expect(document.querySelector('a[download]')).toBeNull();
+  });
+});
+
+describe('shareText', () => {
+  const CARD = 'Thẻ cam kết\nTừ Thứ Bảy, 17 tháng 10, tôi bớt “Xem YouTube trên sofa”.\nKý tên: ________';
+
+  function stubClipboard(writeText: (text: string) => Promise<void> = async () => {}) {
+    const spy = vi.fn(writeText);
+    stubNavigator('clipboard', { writeText: spy });
+    return spy;
+  }
+
+  it('opens the share sheet with the title and the text', async () => {
+    const share = vi.fn(async () => {});
+    const writeText = stubClipboard();
+    stubNavigator('canShare', () => true);
+    stubNavigator('share', share);
+    expect(await shareText('Thẻ cam kết', CARD)).toBe('shared');
+    expect(share).toHaveBeenCalledWith({ title: 'Thẻ cam kết', text: CARD });
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('shares where canShare does not exist', async () => {
+    const share = vi.fn(async () => {});
+    stubNavigator('canShare', undefined);
+    stubNavigator('share', share);
+    expect(await shareText('Thẻ cam kết', CARD)).toBe('shared');
+    expect(share).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a dismissed share sheet as cancelled and copies nothing', async () => {
+    const writeText = stubClipboard();
+    stubNavigator('share', async () => {
+      throw new DOMException('dismissed', 'AbortError');
+    });
+    expect(await shareText('Thẻ cam kết', CARD)).toBe('cancelled');
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('copies the text when sharing is refused', async () => {
+    const writeText = stubClipboard();
+    stubNavigator('share', async () => {
+      throw new DOMException('no activation', 'NotAllowedError');
+    });
+    expect(await shareText('Thẻ cam kết', CARD)).toBe('copied');
+    expect(writeText).toHaveBeenCalledWith(CARD);
+  });
+
+  it('copies the text when Web Share is missing or cannot take text', async () => {
+    const writeText = stubClipboard();
+    stubNavigator('share', undefined);
+    expect(await shareText('Thẻ cam kết', CARD)).toBe('copied');
+
+    const share = vi.fn(async () => {});
+    stubNavigator('share', share);
+    stubNavigator('canShare', () => false);
+    expect(await shareText('Thẻ cam kết', CARD)).toBe('copied');
+    expect(share).not.toHaveBeenCalled();
+    expect(writeText).toHaveBeenCalledTimes(2);
+  });
+
+  it('is unavailable when neither sharing nor the clipboard works', async () => {
+    stubNavigator('share', undefined);
+    stubNavigator('clipboard', undefined);
+    expect(await shareText('Thẻ cam kết', CARD)).toBe('unavailable');
+
+    stubClipboard(async () => {
+      throw new DOMException('denied', 'NotAllowedError');
+    });
+    expect(await shareText('Thẻ cam kết', CARD)).toBe('unavailable');
+  });
+
+  it('treats a canShare that throws as no Web Share', async () => {
+    const share = vi.fn(async () => {});
+    stubClipboard();
+    stubNavigator('share', share);
+    stubNavigator('canShare', () => {
+      throw new TypeError('bad data');
+    });
+    expect(await shareText('Thẻ cam kết', CARD)).toBe('copied');
+    expect(share).not.toHaveBeenCalled();
   });
 });
 

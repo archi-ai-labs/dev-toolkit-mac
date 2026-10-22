@@ -1,0 +1,230 @@
+/* B1 plan sheet, B3 Nhìn lại and B4 Thẻ cam kết (SPEC §13.4). The plan sits on an observed entry, so
+   its own marks (checkboxes, radios, the pile) are Mực and Chì; Mực tím stays on the buttons that add
+   something and on focus rings. Sections follow each other with space only: no cards, no rules. */
+
+.content {
+  display: grid;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+
+.section {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+/* Mục heading of a section inside a sheet or screen. */
+.heading {
+  font: var(--text-section);
+  color: var(--color-ink);
+  outline: none;
+}
+
+/* "Tôi không phải người xem YouTube trên sofa.": Câu nối 20/30 500, right under the sheet title. */
+.statement {
+  font: var(--text-sentence);
+  color: var(--color-ink);
+}
+
+.line {
+  font: var(--text-body);
+  color: var(--color-ink);
+  outline: none;
+}
+
+.meta {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* "Tổng cộng 12 lần": Thân 600, the headline number of the sheet. */
+.total {
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+/* Text and secondary buttons in a row, wrapping on narrow screens. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* The four lever buttons, 2×2 in law order (check block, B3). */
+.levers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* Lets a lever label wrap inside its half of the row at 320px. */
+.leverButton {
+  inline-size: 100%;
+  white-space: normal;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* ---------- task checkboxes: 44px rows, Mực accent ---------- */
+
+.tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--tap-min);
+  padding-block: var(--space-1);
+  font: var(--text-body);
+  color: var(--color-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.checkbox {
+  flex: none;
+  inline-size: 22px;
+  block-size: 22px;
+  margin: 0;
+  accent-color: var(--color-ink);
+}
+
+/* Read-only task lists of an ended plan. */
+.plainTasks {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+/* ---------- Cách bớt rows: the lever name with Thêm / Sửa, then its content ---------- */
+
+.leverList {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.leverRow {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.leverHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: var(--tap-min);
+}
+
+.leverName {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.leverValue {
+  font: var(--text-body);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- radios (B3): one per line, Mực accent ---------- */
+
+.fieldset {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.legend {
+  margin-block-end: var(--space-1);
+  padding: 0;
+  font: var(--text-section);
+  color: var(--color-ink);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--tap-min);
+  font: var(--text-body);
+  color: var(--color-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.option input {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  margin: 0;
+  accent-color: var(--color-ink);
+}
+
+/* ---------- B4 card: 1px Chì 30%, radius 8, Trang ---------- */
+
+.card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--color-sheet);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  user-select: text;
+  -webkit-user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.cardHeading {
+  font: var(--text-section);
+}
+
+.cardStatement {
+  font: var(--text-sentence);
+}
+
+.cardLine {
+  font: var(--text-body);
+  /* Keeps the gap between the two signature lines. */
+  white-space: pre-wrap;
+}
+
+.screenBody {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+/* An <a> that looks and hits like a text button (44px). */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  min-inline-size: var(--tap-min);
+  border-radius: var(--radius-sm);
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-violet);
+  text-decoration: none;
+}
+
+.footer {
+  display: grid;
+  gap: var(--space-1);
+}

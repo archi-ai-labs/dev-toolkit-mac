@@ -5,6 +5,8 @@ import { addDays } from './time';
 import type {
   AnchorRef,
   AppData,
+  BreakDraft,
+  BreakPlan,
   CheckIn,
   Ctx,
   DateKey,
@@ -14,6 +16,7 @@ import type {
   Id,
   Identity,
   Minute,
+  PlanEvent,
   Schedule,
   ScorecardEntry,
   Settings,
@@ -108,11 +111,60 @@ export function doneRange(habitId: Id, from: DateKey, to: DateKey, except: DateK
   return out;
 }
 
+/** A break plan on `entryId` (default 'minus') started a week ago, with one pending 'hide' task.
+ *  Active by default (reviewOn = startDate + 7); `status: 'ended'` gives endedAt and no reviewOn. */
+export function makePlan(over: Partial<BreakPlan> & { id: Id }): BreakPlan {
+  const startDate = over.startDate ?? back(7);
+  const status = over.status ?? 'active';
+  return {
+    entryId: 'minus',
+    cue: { feelings: [] },
+    invisible: [{ id: `${over.id}-t1`, text: 'Chuyển cục sạc ra khỏi phòng ngủ', createdAt: NOW_ISO }],
+    difficult: [],
+    events: [],
+    reviews: [],
+    startDate,
+    status,
+    ...(status === 'active' ? { reviewOn: addDays(startDate, 7) } : { endedAt: NOW_ISO }),
+    createdAt: NOW_ISO,
+    updatedAt: NOW_ISO,
+    ...over,
+  };
+}
+
+/** An avoided event on `date`; `i` (0–59) keeps several on one day apart, in that order. */
+export const avoidedEvent = (date: DateKey, i = 0): PlanEvent => ({
+  date,
+  at: `${date}T02:${String(i).padStart(2, '0')}:00.000Z`,
+  type: 'avoided',
+});
+
+export const slipEvent = (date: DateKey, cueNote?: string): PlanEvent => ({
+  date,
+  at: `${date}T03:00:00.000Z`,
+  type: 'slip',
+  ...(cueNote === undefined ? {} : { cueNote }),
+});
+
+/** A plan-wizard draft for entry 'minus' with one hide task. */
+export function makeBreakDraft(over: Partial<BreakDraft> = {}): BreakDraft {
+  return {
+    entryId: 'minus',
+    feelings: [],
+    hide: ['Chuyển cục sạc ra khỏi phòng ngủ'],
+    block: [],
+    statementKind: 'iAmNot',
+    startedAt: NOW_ISO,
+    ...over,
+  };
+}
+
 export interface DataInit {
   entries?: ScorecardEntry[];
   habits?: Habit[];
   identities?: Identity[];
   checkIns?: CheckIn[];
+  plans?: BreakPlan[];
   settings?: Partial<Settings>;
 }
 
@@ -132,7 +184,15 @@ export function makeData(init: DataInit = {}): AppData {
     identities: Object.fromEntries(identities.map((i) => [i.id, i])),
     habits: Object.fromEntries((init.habits ?? []).map((h) => [h.id, h])),
     checkIns: Object.fromEntries((init.checkIns ?? []).map((c) => [checkInKey(c.habitId, c.date), c])),
+    breakPlans: Object.fromEntries((init.plans ?? []).map((p) => [p.id, p])),
   };
+}
+
+/** The plan with that id; fails the test when it is missing. */
+export function planIn(data: AppData, id: Id): BreakPlan {
+  const p = data.breakPlans[id];
+  if (!p) throw new Error(`no plan ${id}`);
+  return p;
 }
 
 /** The habit with that id; fails the test when it is missing. */

@@ -19,10 +19,11 @@ import {
   useTimeline,
   useToday,
 } from '../../store/selectors';
-import { showToast, useUIStore } from '../../store/uiStore';
+import { setPlanStarted, showToast, useUIStore } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { Banner, type BannerAction } from '../../ui/Layout';
 import { Sheet } from '../../ui/Overlay';
+import { PlanSheet } from '../break/PlanSheet';
 import { HabitSheet } from '../habit/HabitSheet';
 import { AnchorSuggestions } from '../onboarding/AnchorSuggestions';
 import { EntrySheet } from '../scorecard/EntrySheet';
@@ -31,7 +32,7 @@ import { BackfillBlock } from './BackfillBlock';
 import { DraftResume } from './DraftResume';
 import { useInsertionMoment } from './insertion';
 import { JumpPill } from './JumpPill';
-import { checkButtonOf, findHabitEl, findNowEl, scrollToFraction } from './scroll';
+import { avoidButtonOf, checkButtonOf, findEntryEl, findHabitEl, findNowEl, scrollToFraction } from './scroll';
 import { Timeline } from './Timeline';
 import styles from './TodayScreen.module.css';
 
@@ -40,12 +41,13 @@ const BACKUP_REMINDER_MIN_CHECKINS = 10;
 /** The row the screen opens on sits at 40% of the viewport height (SPEC §4 T1). */
 const FOCUS_FRACTION = 0.4;
 
-/** A sheet over Ngày; each is its own route, so back closes it (SPEC §3). */
-export type TodaySheet = { kind: 'entry' | 'habit'; id: string } | { kind: 'suggest' };
+/** A sheet over Ngày; each is its own route, so back closes it (SPEC §3, §13.2). */
+export type TodaySheet = { kind: 'entry' | 'habit' | 'break'; id: string } | { kind: 'suggest' };
 
-/** T1 Ngày của bạn (#/). Also renders the sheets over itself: #/entry/:id, #/habit/:id and the empty-day
-  "Gợi ý chỗ gắn" sheet (#/suggest). SPEC §4 T1, Flow C. Plays the insertion moment when
-  useUIStore().insertion is set. */
+/** T1 Ngày của bạn (#/). Also renders the sheets over itself: #/entry/:id, #/habit/:id, the plan sheet
+  #/break/:id and the empty-day "Gợi ý chỗ gắn" sheet (#/suggest). SPEC §4 T1, Flow C, §13.2. Plays the
+  insertion moment when useUIStore().insertion is set, and focuses a just-started plan's AvoidControl
+  when useUIStore().planStarted is set. */
 export function TodayScreen(props: { sheet?: TodaySheet }) {
   const { go, back, unwind } = useNav();
   const items = useTimeline();
@@ -64,18 +66,20 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   const listRef = useRef<HTMLOListElement>(null);
 
   const next = useMemo(() => nextUp(items), [items]);
+  const { sheet } = props;
   useInsertionMoment(listRef);
   useScrollOnOpen(listRef, today, next);
+  usePlanStartedFocus(listRef, sheet !== undefined);
   useSaveErrorNotice(saveState, demo);
 
-  const { sheet } = props;
   const hasHabits = Object.values(data.habits).some((h) => h.lifecycle !== 'retired');
   const unknownHabit = sheet?.kind === 'habit' && data.habits[sheet.id] === undefined;
+  const unknownPlan = sheet?.kind === 'break' && data.breakPlans[sheet.id] === undefined;
   // The suggestions only serve an empty day; '/suggest' with habits falls back to the day itself.
   const staleSuggest = sheet?.kind === 'suggest' && hasHabits;
   useEffect(() => {
-    if (unknownHabit || staleSuggest) go(paths.today, { replace: true });
-  }, [unknownHabit, staleSuggest, go]);
+    if (unknownHabit || unknownPlan || staleSuggest) go(paths.today, { replace: true });
+  }, [unknownHabit, unknownPlan, staleSuggest, go]);
 
   const showBackfill = confirmations.length > 0 && progress.backfillDismissedOn !== today;
   const backupWhen = backupReminder(data, progress, today, settings.dayStartMin, demo);
@@ -85,6 +89,14 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
     if (!row) return;
     scrollToFraction(row, FOCUS_FRACTION, !prefersReducedMotion());
     checkButtonOf(row)?.focus({ preventScroll: true });
+  };
+
+  // The plan sheet can rebuild the row it was opened from while it is open (Kết thúc swaps in the
+  // plain row, Để sau takes the Line Q button away): focus returns to that row, at its AvoidControl
+  // while the plan is live, else at its label.
+  const rowFocus = (entryId: Id) => {
+    const row = listRef.current ? findEntryEl(listRef.current, entryId) : null;
+    return row ? (avoidButtonOf(row) ?? row.querySelector<HTMLElement>('button')) : null;
   };
 
   // The backfill block is about to unmount with the button that had focus: continue at what is next today.
@@ -194,6 +206,9 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
       {sheet?.kind === 'habit' && !unknownHabit ? (
         <HabitSheet key={sheet.id} id={sheet.id} onClose={() => back()} />
       ) : null}
+      {sheet?.kind === 'break' && !unknownPlan ? (
+        <PlanSheet key={sheet.id} id={sheet.id} onClose={() => back()} returnFocus={rowFocus} />
+      ) : null}
     </div>
   );
 }
@@ -262,8 +277,10 @@ function useScrollOnOpen(listRef: RefObject<HTMLOListElement | null>, today: Dat
   useEffect(() => {
     if (scrolledFor.current === today) return;
     scrolledFor.current = today;
-    // The insertion moment owns the scroll right after a habit is created.
-    if (useUIStore.getState().insertion) return;
+    // The insertion moment owns the scroll right after a habit is created, and the plan-start focus
+    // right after a break plan is created.
+    const ui = useUIStore.getState();
+    if (ui.insertion || ui.planStarted) return;
     const list = listRef.current;
     if (!list) return;
     const target = (next ? findHabitEl(list, next) : null) ?? findNowEl(list);
@@ -272,4 +289,22 @@ function useScrollOnOpen(listRef: RefObject<HTMLOListElement | null>, today: Dat
     if (target) scrollToFraction(target, FOCUS_FRACTION, smooth);
     else document.scrollingElement?.scrollTo?.({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
   }, [today, next, listRef]);
+}
+
+/** Right after "Bắt đầu bớt" (SPEC §13.2 History): once the day is showing with no sheet over it, the
+ *  plan's row scrolls to 40% height and its AvoidControl takes focus, then the target is cleared. It
+ *  waits while a sheet is open, because the wizard unwinds through the entry sheet it was opened from,
+ *  and that sheet hands focus back to its opener as it closes. */
+function usePlanStartedFocus(listRef: RefObject<HTMLOListElement | null>, sheetOpen: boolean) {
+  const planStarted = useUIStore((s) => s.planStarted);
+  useEffect(() => {
+    if (!planStarted || sheetOpen) return;
+    const list = listRef.current;
+    const row = list ? findEntryEl(list, planStarted.entryId) : null;
+    // Cleared whatever happens, so a missing row never leaves the target dangling.
+    setPlanStarted(null);
+    if (!row) return;
+    scrollToFraction(row, FOCUS_FRACTION, !prefersReducedMotion());
+    avoidButtonOf(row)?.focus({ preventScroll: true });
+  }, [planStarted, sheetOpen, listRef]);
 }

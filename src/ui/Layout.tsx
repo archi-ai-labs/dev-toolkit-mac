@@ -155,6 +155,8 @@ export function RowButton({ label, sub, onClick, chevron, dim, ariaLabel }: RowB
     <button type="button" className={cx(styles.row, dim && styles.dim)} onClick={onClick} aria-label={ariaLabel}>
       <span className={styles.rowText}>
         <span className={styles.rowLabel}>{label}</span>
+        {/* Keeps label and sub apart in the accessible name; a flex container drops this text node from layout. */}
+        {sub && ' '}
         {sub && <span className={styles.rowSub}>{sub}</span>}
       </span>
       {chevron && (

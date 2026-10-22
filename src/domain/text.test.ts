@@ -4,6 +4,7 @@ import {
   exceedsTwoMinutes,
   foldVi,
   isVagueAnchor,
+  keywords,
   looksLikeOutcome,
   lowerFirst,
   naturalPair,
@@ -81,6 +82,12 @@ describe('capitalizeFirst / lowerFirst', () => {
     expect(lowerFirst('Zalopay')).toBe('zalopay');
     expect(lowerFirst('Hà hơi vào kính')).toBe('hà hơi vào kính');
     expect(lowerFirst('Lướt Facebook')).toBe('lướt Facebook');
+  });
+
+  it('keeps YouTube, TikTok and Reels typed with one capital, as Vietnamese users often write them', () => {
+    expect(lowerFirst('Youtube: tắt tự động phát')).toBe('Youtube: tắt tự động phát');
+    expect(lowerFirst('Tiktok trước khi ngủ')).toBe('Tiktok trước khi ngủ');
+    expect(lowerFirst('Reels trên giường')).toBe('Reels trên giường');
   });
 });
 
@@ -375,5 +382,44 @@ describe('suggestTwoMinute', () => {
   it('returns nothing for an empty behavior', () => {
     expect(suggestTwoMinute('')).toEqual([]);
     expect(suggestTwoMinute('20 phút')).toEqual([]);
+  });
+});
+
+describe('keywords', () => {
+  const phone = keywords(['điện thoại', 'lướt']);
+
+  it('matches whole words, any spacing, case and NFD', () => {
+    expect(phone('Lướt  Điện   thoại')).toBe(true);
+    expect(phone(nfd('Lướt điện thoại'))).toBe(true);
+    expect(phone('điện thoại bàn')).toBe(true);
+    expect(phone('lướtt')).toBe(false);
+    expect(keywords(['tv'])('Xem TV.')).toBe(true);
+    expect(keywords(['tv'])('tvshow')).toBe(false);
+  });
+
+  it('accent rule: accented input must carry the keyword’s own diacritics', () => {
+    const drink = keywords(['nhậu', 'bia']);
+    expect(drink('Cãi nhau với con')).toBe(false);
+    expect(drink('Đọc bìa sách')).toBe(false);
+    expect(drink('Đi nhậu')).toBe(true);
+    expect(keywords(['phim'])('Gõ phím')).toBe(false);
+    expect(keywords(['kẹo'])('Kéo chăn ngủ tiếp')).toBe(false);
+  });
+
+  it('accent rule: input typed without diacritics matches the folded keyword', () => {
+    expect(keywords(['nhậu', 'bia'])('nhau bia')).toBe(true);
+    expect(phone('luot dien thoai')).toBe(true);
+    expect(keywords(['kẹo'])('keo')).toBe(true);
+  });
+
+  it("at: 'start' matches only a phrase that opens the text, judging accents on the whole line", () => {
+    const first = keywords(['không', 'tránh', 'chỉ'], { at: 'start' });
+    expect(first('Không mua đồ ngọt')).toBe(true);
+    expect(first('“Tránh” mở tủ lạnh')).toBe(true);
+    expect(first('khong mua do ngot')).toBe(true);
+    expect(first('Đặt sạc ngoài phòng, không mang vào')).toBe(false);
+    expect(first('Chi tiêu ít hơn')).toBe(false);
+    expect(first('Chỉnh lại báo thức')).toBe(false);
+    expect(first('')).toBe(false);
   });
 });

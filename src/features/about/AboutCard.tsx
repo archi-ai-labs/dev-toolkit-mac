@@ -32,6 +32,9 @@ function CardView({ slug }: { slug: CardSlug }) {
       case 'newHabit':
         startHabit({});
         return;
+      case 'breakPick':
+        nav.go(paths.breakPick);
+        return;
       case undefined:
         return;
     }

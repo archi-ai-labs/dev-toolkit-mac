@@ -1,6 +1,6 @@
 // "Gợi ý chỗ gắn" through the real <App /> and hash history: the sheet is a history entry (SPEC §3),
 // and picking a row leaves that entry before the wizard opens.
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../app/App';
@@ -10,6 +10,7 @@ import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
 import { useDraftStore } from '../../store/draftStore';
 import { useUIStore } from '../../store/uiStore';
+import { goBack, settle } from '../../test/appHarness';
 
 const NOW = new Date(2026, 9, 22, 7, 40);
 
@@ -29,12 +30,6 @@ function emptyDay() {
 
 const hash = () => '/' + window.location.hash.replace(/^#?\/?/, '');
 const openSheet = () => document.querySelector('dialog[open]');
-
-async function settle(ms = 30) {
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, ms));
-  });
-}
 
 beforeEach(() => {
   setFixedNow(NOW);
@@ -60,8 +55,7 @@ describe('"Gợi ý chỗ gắn" sheet', () => {
     expect(hash()).toBe('/suggest');
     expect(openSheet()).not.toBeNull();
 
-    act(() => window.history.back());
-    await settle();
+    await goBack();
     expect(hash()).toBe('/');
     expect(openSheet()).toBeNull();
   });
@@ -84,8 +78,7 @@ describe('"Gợi ý chỗ gắn" sheet', () => {
     expect(hash()).toMatch(/^\/new\//);
 
     // The entry under the wizard is Ngày itself: '/suggest' was popped first.
-    act(() => window.history.back());
-    await settle(60);
+    await goBack(60);
     expect(hash()).toBe('/');
   });
 });

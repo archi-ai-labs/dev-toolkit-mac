@@ -4,17 +4,24 @@ import { draftStatement, validateStep } from '../../domain/draft';
 import { DAILY } from '../../domain/schedule';
 import { patchDraft } from '../../store/draftStore';
 import { Button } from '../../ui/Button';
-import { Field, ScheduleField, TextInput } from '../../ui/Field';
-import { cleanStatement, describedBy, missingText, useDeferredWarning } from './helpers';
+import { ChipRow, Field, ScheduleField, TextInput } from '../../ui/Field';
+import { clause, cleanStatement, describedBy, missingText, useDeferredWarning } from './helpers';
 import { PartsLine, Prompt, WizardScreen, type StepFrame } from './parts';
+import { replacementFor } from './replacement';
 import s from './Wizard.module.css';
 
-/** W-behavior: the full version and how often. SPEC §4 W-behavior. */
+/** W-behavior: the full version and how often. SPEC §4 W-behavior. A replacement habit (started
+ *  from a break plan) also says what it replaces and suggests behaviors for the same need (§13.4). */
 export function StepBehavior({ frame }: { frame: StepFrame }) {
   const { draft, data, today } = frame;
   const t = vi.wizard.behavior;
+  const r = vi.wizard.replacement;
   const warningId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const replacement = replacementFor(draft, data);
+  const lead =
+    replacement &&
+    (replacement.need ? r.lead(replacement.label, replacement.need) : r.leadNoNeed(replacement.label));
 
   const statement = cleanStatement(draftStatement(draft, data) ?? '');
   const title = statement ? t.title(statement) : t.titleNoIdentity;
@@ -39,7 +46,7 @@ export function StepBehavior({ frame }: { frame: StepFrame }) {
   );
 
   return (
-    <WizardScreen title={title} header={frame.header} footer={footer}>
+    <WizardScreen title={title} lead={lead} header={frame.header} footer={footer}>
       <PartsLine draft={draft} data={data} step="behavior" />
       <div className={s.stack}>
         <Field label={title} hideLabel hint={t.hint}>
@@ -63,6 +70,20 @@ export function StepBehavior({ frame }: { frame: StepFrame }) {
             />
           )}
         </Field>
+        {replacement && replacement.chips.length > 0 && (
+          <ChipRow
+            label={r.suggestLabel}
+            chips={replacement.chips.map((text) => ({
+              key: text,
+              label: text,
+              selected: clause(draft.behavior ?? '') === text,
+            }))}
+            onPick={(text) => {
+              warning.hide();
+              patchDraft({ behavior: text });
+            }}
+          />
+        )}
         <Prompt id={warningId} text={warning.visible ? t.outcomeWarning : null}>
           <Button variant="text" onClick={rewrite}>
             {vi.common.rewrite}

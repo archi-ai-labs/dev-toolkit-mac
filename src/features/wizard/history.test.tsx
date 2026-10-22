@@ -13,6 +13,7 @@ import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
 import { useDraftStore } from '../../store/draftStore';
 import { useUIStore } from '../../store/uiStore';
+import { goBack, settle } from '../../test/appHarness';
 import { ConfirmHost } from '../../ui/Overlay';
 import { LeversFields } from './LeversFields';
 import { useResumeDraft, useStartHabit, useStartReanchor } from './start';
@@ -103,15 +104,8 @@ const store = () => useAppStore.getState().data;
 const draft = () => useDraftStore.getState().draft;
 const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
 
-/** jsdom queues popstate/hashchange: let a history move land. */
-async function settle() {
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 30));
-  });
-}
 async function historyBack() {
-  act(() => window.history.back());
-  await settle();
+  await goBack();
 }
 
 beforeEach(() => {

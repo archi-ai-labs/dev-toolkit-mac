@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from './errors';
-import { SCHEMA_VERSION, type AppData } from './types';
-import { backupSummary, defaultProgress, defaultSettings, makeBackup, parseBackup, validateAppData } from './validation';
+import { SCHEMA_VERSION, type AppData, type BreakPlan } from './types';
+import { backupSummary, defaultProgress, defaultSettings, makeBackup, parseBackup, repairPlans, validateAppData } from './validation';
 
 const fixtures = import.meta.glob('./__fixtures__/*.json', { eager: true, import: 'default' });
-const sample = fixtures['./__fixtures__/v1.sample.json'];
+/** The current-schema sample: validateAppData expects a migrated document. */
+const sample = fixtures['./__fixtures__/v2.sample.json'];
 
 type Json = Record<string, unknown>;
 
-/** A deep copy of the v1 sample with `edit` applied. */
+/** A deep copy of the v2 sample with `edit` applied. */
 function variant(edit: (d: Json) => void = () => {}): Json {
   const d = structuredClone(sample) as Json;
   edit(d);
@@ -51,7 +52,7 @@ function failure(raw: unknown): { code: string; detail: unknown } {
 }
 
 describe('validateAppData', () => {
-  it('accepts the v1 sample unchanged, as a fresh copy', () => {
+  it('accepts the v2 sample unchanged, as a fresh copy', () => {
     const out = validateAppData(sample);
     expect(out).toEqual(sample);
     expect(out).not.toBe(sample);
@@ -131,7 +132,7 @@ describe('validateAppData', () => {
 
   it('accepts an empty document from the onboarding start', () => {
     const empty = {
-      schemaVersion: 1,
+      schemaVersion: SCHEMA_VERSION,
       rev: 0,
       createdAt: '2026-10-22T00:00:00.000Z',
       updatedAt: '2026-10-22T00:00:00.000Z',
@@ -147,7 +148,7 @@ describe('validateAppData', () => {
   });
 
   it('throws SCHEMA_NEWER for a newer document', () => {
-    expect(failure(variant(set('schemaVersion', SCHEMA_VERSION + 1)))).toEqual({ code: 'SCHEMA_NEWER', detail: 2 });
+    expect(failure(variant(set('schemaVersion', SCHEMA_VERSION + 1)))).toEqual({ code: 'SCHEMA_NEWER', detail: 3 });
   });
 
   const wrongShapes: [string, unknown, string][] = [
@@ -155,6 +156,7 @@ describe('validateAppData', () => {
     ['an array', [], '$'],
     ['no schemaVersion', variant(remove('schemaVersion')), 'schemaVersion'],
     ['old schemaVersion', variant(set('schemaVersion', 0)), 'schemaVersion'],
+    ['a v1 document that was not migrated', variant(set('schemaVersion', 1)), 'schemaVersion'],
     ['negative rev', variant(set('rev', -1)), 'rev'],
     ['fractional rev', variant(set('rev', 1.5)), 'rev'],
     ['bad createdAt', variant(set('createdAt', 'yesterday')), 'createdAt'],
@@ -196,25 +198,7 @@ describe('validateAppData', () => {
     expect(failure(raw)).toEqual({ code: 'INVALID_INPUT', detail: path });
   });
 
-  it('validates a complete break plan when one is present', () => {
-    const plan = {
-      id: 'b1',
-      entryId: 'en-home',
-      statement: { kind: 'iAmNot', text: 'để điện thoại ngoài phòng ngủ' },
-      cue: { precedingEntryId: 'en-coffee', feelings: ['Mệt'] },
-      need: 'stress',
-      invisible: [],
-      difficult: [{ id: 't9', text: 'Đăng xuất app', lever: 'easy', createdAt: '2026-10-01T00:00:00.000Z' }],
-      unattractive: { reframe: 'Không cần lướt' },
-      events: [{ date: '2026-10-02', at: '2026-10-02T12:00:00.000Z', type: 'avoided' }],
-      status: 'active',
-      createdAt: '2026-10-01T00:00:00.000Z',
-      updatedAt: '2026-10-01T00:00:00.000Z',
-    };
-    expect(validateAppData(variant(set('breakPlans', { b1: plan }))).breakPlans.b1).toEqual(plan);
-  });
 });
-
 describe('backups', () => {
   const data = validateAppData(sample);
 
@@ -256,6 +240,197 @@ describe('backups', () => {
   });
 
   it('summarises active entries, live habits and done check-ins for the preview', () => {
-    expect(backupSummary(data)).toEqual({ entries: 5, habits: 2, done: 3 });
+    expect(backupSummary(data)).toEqual({ entries: 7, habits: 2, done: 3 });
+  });
+});
+
+// ---------- break plans (SPEC §13.3) ----------
+
+const samplePlans = (sample as AppData).breakPlans;
+const PHONE = 'bp-phone'; // active, with events, a review, a done and a pending task
+const TV = 'bp-tv'; // ended
+
+/** The validated plans of a variant. */
+const plansOf = (raw: unknown) => validateAppData(raw).breakPlans;
+
+describe('break plans', () => {
+  it('round-trips the v2 plans unchanged', () => {
+    expect(plansOf(sample)).toEqual(samplePlans);
+    const once = validateAppData(sample);
+    expect(validateAppData(JSON.parse(JSON.stringify(once)))).toEqual(once);
+  });
+
+  it('keeps a review time when present and accepts a review without one', () => {
+    expect(plansOf(sample)[PHONE]?.reviews[0]).toEqual({ on: '2026-10-14', at: '2026-10-14T00:30:00.000Z', helped: 'hide', cue: 'less' });
+    const untimed = plansOf(variant(remove(`breakPlans.${PHONE}.reviews.0.at`)))[PHONE];
+    expect(untimed?.reviews[0]).toEqual({ on: '2026-10-14', helped: 'hide', cue: 'less' });
+  });
+
+  const planShapes: [string, (d: Json) => void, string][] = [
+    ['an unknown feeling', set(`breakPlans.${PHONE}.cue.feelings`, ['tired', 'Mệt']), `breakPlans.${PHONE}.cue.feelings[1]`],
+    ['an unknown need', set(`breakPlans.${PHONE}.need`, 'sleep'), `breakPlans.${PHONE}.need`],
+    ['status paused', set(`breakPlans.${PHONE}.status`, 'paused'), `breakPlans.${PHONE}.status`],
+    ['no startDate', remove(`breakPlans.${PHONE}.startDate`), `breakPlans.${PHONE}.startDate`],
+    ['a slipCheckAckOn that is not a date', set(`breakPlans.${PHONE}.slipCheckAckOn`, '2026-10-10T00:00'), `breakPlans.${PHONE}.slipCheckAckOn`],
+    ['an event type', set(`breakPlans.${PHONE}.events.0.type`, 'relapse'), `breakPlans.${PHONE}.events[0].type`],
+    ['an event without at', remove(`breakPlans.${PHONE}.events.0.at`), `breakPlans.${PHONE}.events[0].at`],
+    ['a review lever', set(`breakPlans.${PHONE}.reviews.0.helped`, 'obvious'), `breakPlans.${PHONE}.reviews[0].helped`],
+    ['a review cue answer', set(`breakPlans.${PHONE}.reviews.0.cue`, 'more'), `breakPlans.${PHONE}.reviews[0].cue`],
+    ['a review at that is not a time', set(`breakPlans.${PHONE}.reviews.0.at`, 'sáng nay'), `breakPlans.${PHONE}.reviews[0].at`],
+    ['a task without createdAt', remove(`breakPlans.${PHONE}.invisible.0.createdAt`), `breakPlans.${PHONE}.invisible[0].createdAt`],
+    ['a statement kind', set(`breakPlans.${PHONE}.statement.kind`, 'iWas'), `breakPlans.${PHONE}.statement.kind`],
+    ['an unknown entryId', set(`breakPlans.${PHONE}.entryId`, 'gone'), `breakPlans.${PHONE}.entryId`],
+    ['a key that is not the plan id', set(`breakPlans.${PHONE}.id`, 'other'), `breakPlans.${PHONE}.id`],
+  ];
+  it.each(planShapes)('rejects %s with INVALID_INPUT at its path', (_name, edit, path) => {
+    expect(failure(variant(edit))).toEqual({ code: 'INVALID_INPUT', detail: path });
+  });
+
+  it('accepts a v1.0 task shape: the old lever key is dropped like any unknown key', () => {
+    const out = plansOf(variant(set(`breakPlans.${PHONE}.difficult.0.lever`, 'easy')));
+    expect(out[PHONE]?.difficult[0]).toEqual(samplePlans[PHONE]?.difficult[0]);
+  });
+
+  it('keeps needNote only with need other', () => {
+    const kept = plansOf(sample)[TV];
+    expect(kept).toMatchObject({ need: 'other', needNote: 'cho có việc trong tay' });
+    const changed = plansOf(variant(set(`breakPlans.${TV}.need`, 'stress')))[TV];
+    expect(changed?.need).toBe('stress');
+    expect(changed).not.toHaveProperty('needNote');
+    const noNeed = plansOf(variant(remove(`breakPlans.${TV}.need`)))[TV];
+    expect(noNeed).not.toHaveProperty('need');
+    expect(noNeed).not.toHaveProperty('needNote');
+  });
+
+  it('drops cueNote from avoided events and keeps it on slips', () => {
+    const out = plansOf(variant(set(`breakPlans.${PHONE}.events.0.cueNote`, 'ghi nhầm')))[PHONE];
+    expect(out?.events[0]).toEqual({ date: '2026-10-08', at: '2026-10-08T00:05:00.000Z', type: 'avoided' });
+    expect(out?.events.find((e) => e.type === 'slip')?.cueNote).toBe('vừa tắt báo thức');
+  });
+
+  it('sorts events by (date, at) and reviews by on, keeping ties in stored order', () => {
+    const events = [
+      { date: '2026-10-09', at: '2026-10-09T00:10:00.000Z', type: 'avoided' },
+      { date: '2026-10-08', at: '2026-10-08T00:20:00.000Z', type: 'avoided' },
+      { date: '2026-10-08', at: '2026-10-08T00:05:00.000Z', type: 'slip', cueNote: 'a' },
+      { date: '2026-10-08', at: '2026-10-08T00:05:00.000Z', type: 'avoided' },
+    ];
+    const reviews = [{ on: '2026-10-21' }, { on: '2026-10-14', helped: 'unsure' }];
+    const out = plansOf(
+      variant((d) => {
+        set(`breakPlans.${PHONE}.events`, events)(d);
+        set(`breakPlans.${PHONE}.reviews`, reviews)(d);
+      }),
+    )[PHONE];
+    expect(out?.events.map((e) => `${e.at}|${e.type}`)).toEqual([
+      '2026-10-08T00:05:00.000Z|slip',
+      '2026-10-08T00:05:00.000Z|avoided',
+      '2026-10-08T00:20:00.000Z|avoided',
+      '2026-10-09T00:10:00.000Z|avoided',
+    ]);
+    expect(out?.reviews).toEqual([{ on: '2026-10-14', helped: 'unsure' }, { on: '2026-10-21' }]);
+  });
+
+  it('defaults reviews to [] and dedupes feelings', () => {
+    const out = plansOf(
+      variant((d) => {
+        remove(`breakPlans.${PHONE}.reviews`)(d);
+        set(`breakPlans.${PHONE}.cue.feelings`, ['tired', 'bored', 'tired'])(d);
+      }),
+    )[PHONE];
+    expect(out?.reviews).toEqual([]);
+    expect(out?.cue.feelings).toEqual(['tired', 'bored']);
+  });
+
+  it('drops entries.*.breakPlanId (the v1 reserved field)', () => {
+    const out = validateAppData(variant(set('entries.en-phone.breakPlanId', PHONE)));
+    expect(out.entries['en-phone']).not.toHaveProperty('breakPlanId');
+    expect(out.entries['en-phone']).toEqual((sample as AppData).entries['en-phone']);
+  });
+
+  describe('repairs', () => {
+    const ended = (p: BreakPlan | undefined) => ({ status: p?.status, endedAt: p?.endedAt, reviewOn: p?.reviewOn });
+
+    it('keeps the newest of two live plans on one entry and ends the other', () => {
+      const older = { ...samplePlans[PHONE], id: 'bp-old', createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-02T00:00:00.000Z' };
+      const out = plansOf(variant(set('breakPlans.bp-old', older)));
+      expect(out[PHONE]).toEqual(samplePlans[PHONE]);
+      expect(ended(out['bp-old'])).toEqual({ status: 'ended', endedAt: '2026-10-02T00:00:00.000Z', reviewOn: undefined });
+      expect(out['bp-old']).not.toHaveProperty('reviewOn');
+    });
+
+    it('breaks a createdAt tie by id, as livePlanFor does', () => {
+      const twin = { ...samplePlans[PHONE], id: 'bp-zz' };
+      const out = plansOf(variant(set('breakPlans.bp-zz', twin)));
+      expect(out['bp-zz']?.status).toBe('active');
+      expect(out[PHONE]?.status).toBe('ended');
+    });
+
+    it('ends a live plan on an archived entry', () => {
+      const out = plansOf(variant(set('entries.en-phone.archivedAt', '2026-10-21T00:00:00.000Z')))[PHONE];
+      expect(ended(out)).toEqual({ status: 'ended', endedAt: samplePlans[PHONE]?.updatedAt, reviewOn: undefined });
+    });
+
+    it('ends a live plan on a bookend', () => {
+      const out = plansOf(variant(set(`breakPlans.${PHONE}.entryId`, 'en-sleep')))[PHONE];
+      expect(ended(out)).toEqual({ status: 'ended', endedAt: samplePlans[PHONE]?.updatedAt, reviewOn: undefined });
+    });
+
+    it('fills endedAt on an ended plan and drops its reviewOn', () => {
+      const out = plansOf(
+        variant((d) => {
+          remove(`breakPlans.${TV}.endedAt`)(d);
+          set(`breakPlans.${TV}.reviewOn`, '2026-09-12')(d);
+        }),
+      )[TV];
+      expect(ended(out)).toEqual({ status: 'ended', endedAt: samplePlans[TV]?.updatedAt, reviewOn: undefined });
+      expect(out).not.toHaveProperty('reviewOn');
+    });
+
+    it('gives an active plan without reviewOn its first review at startDate + 7, and drops a stray endedAt', () => {
+      const out = plansOf(
+        variant((d) => {
+          remove(`breakPlans.${PHONE}.reviewOn`)(d);
+          set(`breakPlans.${PHONE}.endedAt`, '2026-10-09T00:00:00.000Z')(d);
+        }),
+      )[PHONE];
+      expect(out?.reviewOn).toBe('2026-10-14');
+      expect(out).not.toHaveProperty('endedAt');
+    });
+
+    it('drops an unknown cue entry, identity or replacement, and keeps a retired replacement', () => {
+      const out = plansOf(
+        variant((d) => {
+          set(`breakPlans.${PHONE}.cue.precedingEntryId`, 'gone')(d);
+          set(`breakPlans.${PHONE}.identityId`, 'nobody')(d);
+          set(`breakPlans.${PHONE}.replacementHabitId`, 'hb-gone')(d);
+          set(`breakPlans.${TV}.replacementHabitId`, 'hb-run')(d);
+        }),
+      );
+      expect(out[PHONE]?.cue).toEqual({ feelings: ['tired', 'bored'], people: 'một mình' });
+      expect(out[PHONE]).not.toHaveProperty('identityId');
+      expect(out[PHONE]).not.toHaveProperty('replacementHabitId');
+      expect(out[TV]?.replacementHabitId).toBe('hb-run');
+    });
+
+    it('keeps a cue entry or identity that is archived: it is known history', () => {
+      const out = plansOf(
+        variant((d) => {
+          set(`breakPlans.${PHONE}.cue.precedingEntryId`, 'en-old')(d);
+          set(`breakPlans.${PHONE}.identityId`, 'id-old')(d);
+        }),
+      )[PHONE];
+      expect(out?.cue.precedingEntryId).toBe('en-old');
+      expect(out?.identityId).toBe('id-old');
+    });
+
+    it('is idempotent and never mutates its input', () => {
+      const data = validateAppData(sample);
+      const plans = deepFreeze(structuredClone(data.breakPlans));
+      const before = JSON.stringify(plans);
+      const once = repairPlans(data.entries, plans, data.habits, data.identities);
+      expect(JSON.stringify(plans)).toBe(before);
+      expect(repairPlans(data.entries, once, data.habits, data.identities)).toEqual(once);
+    });
   });
 });

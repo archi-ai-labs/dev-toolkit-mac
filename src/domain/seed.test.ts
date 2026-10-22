@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import {
+  avoidedTotal,
+  cueEntry,
+  isLive,
+  pendingTasks,
+  planLine,
+  planRecoveries,
+  replacementAnchor,
+  reviewDue,
+  slipCheckDue,
+  slipRunNotes,
+} from './breakPlan';
 import { habitStats, pendingConfirmations, rhythm, todayState } from './rhythm';
 import { ratingCounts, sortedEntries } from './scorecard';
 import { makeDemoData } from './seed';
 import { addDays, weekdayOf } from './time';
-import type { AppData, Habit } from './types';
+import type { AppData, BreakPlan, Habit } from './types';
 import { validateAppData } from './validation';
 
 const counter = () => {
@@ -25,6 +37,15 @@ const H1 = 'Đọc sách 20 phút';
 const H3 = 'Ghi lại 1 điều học được hôm qua';
 const H4 = 'Giãn cơ 10 phút';
 const H5 = 'Uống đủ nước buổi tối';
+
+function planOn(data: AppData, label: string): BreakPlan {
+  const p = Object.values(data.breakPlans).find((x) => data.entries[x.entryId]?.label === label);
+  if (!p) throw new Error(`no plan on "${label}"`);
+  return p;
+}
+
+const P1 = 'Lướt điện thoại trên giường';
+const P2 = 'Xem YouTube trên sofa';
 
 describe('makeDemoData', () => {
   it('covers every weekday in the test week', () => {
@@ -58,7 +79,81 @@ describe('makeDemoData', () => {
     it('is a finished onboarding', () => {
       expect(data.progress.onboardingStep).toBe('done');
       expect(data.progress.ratedAt).toBeDefined();
-      expect(data.breakPlans).toEqual({});
+    });
+
+    it('has two live plans, P1 and P2, on daily entries', () => {
+      const plans = Object.values(data.breakPlans);
+      expect(plans).toHaveLength(2);
+      expect(plans.every(isLive)).toBe(true);
+      for (const p of plans) expect(data.entries[p.entryId]).toMatchObject({ rating: '-', schedule: { kind: 'daily' } });
+    });
+
+    it('P1: review due, no two-slips check, one recovery, row line = review', () => {
+      const p = planOn(data, P1);
+      const entry = data.entries[p.entryId];
+      expect(p).toMatchObject({
+        identityId: Object.values(data.identities).find((i) => i.statement === 'giữ sức khỏe')?.id,
+        startDate: addDays(today, -9),
+        reviewOn: addDays(today, -2),
+        cue: { feelings: ['tired'] },
+        need: 'rest',
+        statement: { kind: 'iAmNot', text: 'lướt điện thoại trước khi ra khỏi giường' },
+        unattractive: { pointAndCall: 'Mình sắp lướt điện thoại. Việc này sẽ khiến mình dậy muộn.' },
+        reviews: [],
+      });
+      expect(cueEntry(data, p)?.label).toBe('Chuông báo thức reo');
+      expect(p.invisible.map((t) => t.text)).toEqual(['Chuyển cục sạc ra khỏi phòng ngủ']);
+      expect(p.difficult.map((t) => t.text)).toEqual(['Đăng xuất mạng xã hội, không lưu mật khẩu']);
+      expect(p.invisible[0]?.doneAt?.startsWith(addDays(today, -8))).toBe(true);
+      expect(p.difficult[0]?.doneAt?.startsWith(addDays(today, -7))).toBe(true);
+      expect(pendingTasks(p)).toEqual([]);
+      expect(avoidedTotal(p)).toBe(14);
+      const avoidedDays = new Set(p.events.filter((e) => e.type === 'avoided').map((e) => e.date));
+      expect([...avoidedDays].sort()).toEqual([9, 8, 7, 6, 5, 3, 2, 1].map((n) => addDays(today, -n)).sort());
+      expect(p.events.filter((e) => e.type === 'slip')).toEqual([
+        expect.objectContaining({ date: addDays(today, -4), cueNote: 'vừa tắt báo thức' }),
+      ]);
+      expect(reviewDue(p, today)).toBe(true);
+      expect(slipCheckDue(p, entry, today)).toBe(false);
+      expect(planRecoveries(p, entry, today)).toBe(1);
+      expect(planLine(p, entry, today)).toEqual({ kind: 'review' });
+    });
+
+    it('P2: two-slips check due with the pending task and both notes, review not due, row line = check', () => {
+      const p = planOn(data, P2);
+      const entry = data.entries[p.entryId];
+      expect(p).toMatchObject({
+        identityId: Object.values(data.identities).find((i) => i.statement === 'đọc sách')?.id,
+        startDate: addDays(today, -5),
+        reviewOn: addDays(today, 2),
+        need: 'stress',
+        unsatisfying: { partner: 'Lan', consequence: 'rửa bát cả tuần' },
+        invisible: [],
+      });
+      expect(cueEntry(data, p)?.label).toBe('Ăn tối');
+      expect(replacementAnchor(data, p)).toEqual({ type: 'entry', id: cueEntry(data, p)?.id });
+      expect(p.events.map((e) => [e.date, e.type])).toEqual([
+        [addDays(today, -5), 'avoided'],
+        [addDays(today, -4), 'avoided'],
+        [addDays(today, -2), 'slip'],
+        [addDays(today, -1), 'slip'],
+      ]);
+      expect(slipCheckDue(p, entry, today)).toBe(true);
+      expect(reviewDue(p, today)).toBe(false);
+      expect(planLine(p, entry, today)).toEqual({ kind: 'check' });
+      expect(pendingTasks(p).map((t) => [t.lever, t.task.text])).toEqual([['block', 'Tắt tự động phát tập tiếp theo']]);
+      expect(slipRunNotes(p, entry, today)).toEqual(['mệt sau giờ làm', 'vừa ăn tối xong']);
+    });
+
+    it('logs plan events only before today, each on its own logical day in UTC+7', () => {
+      for (const p of Object.values(data.breakPlans)) {
+        for (const e of p.events) {
+          expect(e.date < today).toBe(true);
+          const local = new Date(Date.parse(e.at) + 7 * 3_600_000).toISOString().slice(0, 10);
+          expect(local).toBe(e.date);
+        }
+        expect(p.updatedAt >= p.createdAt).toBe(true);
+      }
     });
 
     it('H1 is on track, pending today, with one recovery and an upgrade offer', () => {
@@ -140,6 +235,8 @@ describe('makeDemoData', () => {
       ...Object.keys(data.entries),
       ...Object.keys(data.habits),
       ...Object.values(data.habits).flatMap((h) => h.tasks.map((t) => t.id)),
+      ...Object.keys(data.breakPlans),
+      ...Object.values(data.breakPlans).flatMap((p) => [...p.invisible, ...p.difficult].map((t) => t.id)),
     ];
     expect(used.sort()).toEqual([...seen].sort());
   });

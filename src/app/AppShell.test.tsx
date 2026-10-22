@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -52,6 +52,28 @@ describe('AppShell today group', () => {
     page.scrollTop = 640;
     act(() => location.navigate('/settings'));
     expect(page.scrollTop).toBe(0);
+  });
+
+  it('treats the plan sheet as part of Ngày: tab bar shown, Ngày current, scroll kept', () => {
+    const location = renderAt('/');
+    page.scrollTop = 640;
+    act(() => location.navigate('/break/p1'));
+    expect(page.scrollTop).toBe(640);
+    expect(screen.getByRole('navigation')).toBeInTheDocument();
+    expect(todayTab()).toHaveAttribute('aria-current', 'page');
+    act(() => location.navigate('/'));
+    expect(page.scrollTop).toBe(640);
+  });
+
+  it('starts the break screens at the top, with no tab bar', () => {
+    for (const path of ['/break/pick', '/break/new/e1/cue', '/break/p1/reflect', '/break/p1/edit/hide', '/break/p1/contract']) {
+      const location = renderAt('/');
+      page.scrollTop = 640;
+      act(() => location.navigate(path));
+      expect(page.scrollTop).toBe(0);
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+      cleanup();
+    }
   });
 
   it('hides the tab bar off the tab routes', () => {

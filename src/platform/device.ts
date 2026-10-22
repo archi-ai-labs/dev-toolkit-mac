@@ -203,3 +203,42 @@ export function onRemoteRev(cb: (rev: number, profile: string) => void): () => v
     }
   };
 }
+
+/** Share plain text (the habit contract): Web Share with text, then navigator.clipboard.writeText,
+ *  else 'unavailable'. SPEC §13.8. A dismissed share sheet is 'cancelled' and copies nothing: the
+ *  user chose not to send it. Nothing leaves the device except through the system share sheet. */
+export async function shareText(
+  title: string,
+  text: string,
+): Promise<'shared' | 'copied' | 'cancelled' | 'unavailable'> {
+  if (!hasNavigator()) return 'unavailable';
+  if (typeof navigator.share === 'function') {
+    const data: ShareData = { title, text };
+    const shareable = (() => {
+      try {
+        return navigator.canShare ? navigator.canShare(data) : true;
+      } catch {
+        return false;
+      }
+    })();
+    if (shareable) {
+      try {
+        await navigator.share(data);
+        return 'shared';
+      } catch (e) {
+        if (isAbort(e)) return 'cancelled';
+        // NotAllowedError (activation expired) or a share target failure: try the clipboard.
+      }
+    }
+  }
+  const clipboard = navigator.clipboard as Clipboard | undefined;
+  if (typeof clipboard?.writeText === 'function') {
+    try {
+      await clipboard.writeText(text);
+      return 'copied';
+    } catch {
+      // Clipboard access denied (no focus, permissions policy): the user copies the card by hand.
+    }
+  }
+  return 'unavailable';
+}

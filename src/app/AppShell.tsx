@@ -6,14 +6,15 @@ import styles from './AppShell.module.css';
 import { paths } from './routes';
 import { TabBar } from './TabBar';
 
-/** '/', '/entry/:id', '/habit/:id', '/suggest': one TodayScreen, with or without a sheet over it. */
-const TODAY_GROUP = /^\/(?:(?:entry|habit)\/[^/]+|suggest)?$/;
+/** '/', '/entry/:id', '/habit/:id', '/break/:id' (not '/break/pick'), '/suggest': one TodayScreen,
+ *  with or without a sheet over it. */
+const TODAY_GROUP = /^\/(?:(?:entry|habit)\/[^/]+|break\/(?!pick$)[^/]+|suggest)?$/;
 
 const showsTabBar = (location: string): boolean =>
   TODAY_GROUP.test(location) || location === paths.identities || location === paths.settings;
 
 /** Phone column (max 430px, centered, 16px gutters, 100dvh, safe-area padding), the bottom TabBar on
- *  '/', '/entry/:id', '/habit/:id', '/suggest', '/identities' and '/settings', and ToastHost and
+ *  '/', '/entry/:id', '/habit/:id', '/break/:id', '/suggest', '/identities' and '/settings', and ToastHost and
  *  ConfirmHost mounted once.
  *
  *  Custom properties for anything fixed or sticky near the bottom (the jump pill, toasts, footers):

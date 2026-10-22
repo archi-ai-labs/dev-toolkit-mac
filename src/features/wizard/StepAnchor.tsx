@@ -415,6 +415,17 @@ function AnchorFooter(props: {
   );
 }
 
+/** Why an unavailable row cannot carry a habit: after sleep, an entry being cut down (a live break
+ *  plan, SPEC §13.6), or a habit not yet consistent (described by its age while it is young). */
+function unavailableWhy(c: Candidate): string {
+  const t = vi.wizard.anchor;
+  const k = c.consistency;
+  if (c.reasons.includes('sleep')) return t.afterSleep;
+  if (c.reasons.includes('breakPlan')) return t.unavailableBreak(c.label);
+  if (k && !k.full) return t.notConsistentYoung(c.label, k.window, k.needed);
+  return t.notConsistent(c.label, k?.done ?? 0, k?.window ?? 0, k?.needed ?? 0);
+}
+
 /** A radio row (ranked, or selectable despite a frequency gap) or a greyed unavailable row whose tap
  *  reveals why it cannot carry a habit yet. */
 function CandidateRow(props: {
@@ -444,12 +455,7 @@ function CandidateRow(props: {
   );
 
   if (row.kind === 'unavailable') {
-    const k = c.consistency;
-    const why = c.reasons.includes('sleep')
-      ? t.afterSleep
-      : k && !k.full
-        ? t.notConsistentYoung(c.label, k.window, k.needed)
-        : t.notConsistent(c.label, k?.done ?? 0, k?.window ?? 0, k?.needed ?? 0);
+    const why = unavailableWhy(c);
     return (
       <li>
         <button

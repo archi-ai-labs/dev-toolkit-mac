@@ -13,12 +13,15 @@ import { Icon } from '../../ui/Icon';
 import { LeversFields } from './LeversFields';
 import { clause, cleanStatement, missingText, planFor } from './helpers';
 import { WizardScreen, type StepFrame } from './parts';
+import { replacementFor } from './replacement';
+import rs from './replacement.module.css';
 import s from './Wizard.module.css';
 
 /** The newest habit is "last week" from this many days on, "a few days ago" before. */
 const LAST_WEEK_DAYS = 7;
 
-/** W-review: summary, start day, the optional levers, pacing note, Bắt đầu. SPEC §4 W-review. */
+/** W-review: summary, start day, the optional levers, pacing note, Bắt đầu. SPEC §4 W-review. A
+ *  replacement habit says under the card which habit it replaces (§13.4 hand-off). */
 export function StepReview({ frame }: { frame: StepFrame }) {
   const { draft, data, today, nowMin } = frame;
   const t = vi.wizard.review;
@@ -33,6 +36,7 @@ export function StepReview({ frame }: { frame: StepFrame }) {
   const startLine =
     startsTomorrow && anchorText ? t.startTomorrow(schedule, lowerFirst(anchorText)) : t.startToday(schedule);
   const nudge = oneAtATimeNudge(data, today);
+  const replacement = replacementFor(draft, data);
   const missing = missingText(validateStep('review', draft, data, today).missing);
   // Prep lines can hang off entries earlier than the stack's root entry.
   const anchorEntryId = draft.anchor ? chainRoot(data, draft.anchor)?.id : undefined;
@@ -59,6 +63,7 @@ export function StepReview({ frame }: { frame: StepFrame }) {
         {behavior && <p className={s.cardLine}>{t.later(behavior)}</p>}
         <p className={s.cardLine}>{startLine}</p>
       </div>
+      {replacement && <p className={rs.reviewLine}>{vi.wizard.replacement.reviewLine(replacement.label)}</p>}
       <p className={s.tinyCounts}>{t.tinyCounts}</p>
 
       <button

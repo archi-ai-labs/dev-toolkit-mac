@@ -77,3 +77,133 @@
   font: var(--text-meta);
   color: var(--color-pencil);
 }
+
+/* ----- plan mode (SPEC §13.5): an entry with a live break plan. Mực and Chì only; the focus ring is the
+   one Mực tím on the row. Same geometry as a habit row: label first line centred at y24, which is also
+   the node and the AvoidControl centre. Height: label 44 (68 for two lines) + Line P 24 + Line Q 44. */
+.plan {
+  position: relative;
+}
+
+.planTime {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  width: var(--tl-time-w);
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--color-pencil);
+}
+
+.planNode {
+  top: 19px;
+}
+
+/* Label hit area: page x84–320, then 8px of dead space before the AvoidControl hit area. */
+.planLabel {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - var(--tl-label-x) - 54px);
+  min-height: var(--tap-min);
+  margin: 0 0 0 var(--tl-label-x);
+  padding: 12px 2px 8px 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+/* AvoidControl: visible centre at page x352, 48px hit area at x328–376 (right-handed). Above Line P,
+   which runs under its column and starts 4px above the end of its hit area after a one-line label. */
+.avoid {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  z-index: 1;
+  width: var(--check-hit);
+  height: var(--check-hit);
+}
+/* Left-handed: the control moves into the time column (hit area page x12–60), like habit checks. */
+.left .avoid {
+  right: auto;
+  left: -4px;
+}
+
+.planLines {
+  max-width: calc(100% - var(--tl-label-x) - 54px);
+  margin-left: var(--tl-label-x);
+}
+
+/* Line P: the 24px strip, exactly like habit Line B, but hollow Chì strokes and no ô-li grid. The
+   AvoidControl sits in the label row only, so the strip runs on under its column to the row's right
+   edge (page x88–374 at 390px): room for 6 groups at 375–390px, as on a habit row, and 4 at 320px. */
+.pile {
+  min-block-size: 24px;
+  margin-inline-end: -54px;
+}
+/* A fixed-width box, so a growing number never shifts the strokes or the line: 12.5ch holds every
+   count up to 999 ("Đã tránh 444 lần" is the widest, 12.34ch in Be Vietnam Pro 13px 500). */
+.pileCount {
+  display: inline-block;
+  min-inline-size: 12.5ch;
+  font: var(--text-small);
+  color: var(--color-pencil);
+}
+/* The hint is text: it keeps to the label's column, like Line Q. */
+.pileEmpty {
+  margin: 0 54px 0 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* Line Q: a plain text button with a 1px Chì underline, never a ui/Button. 44px for one line, 64px
+   for two. */
+.planLine {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  font: var(--text-meta);
+  color: var(--color-ink);
+  text-align: left;
+  text-decoration: underline 1px var(--color-pencil);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.planTask {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: var(--tap-min);
+  padding: 12px 0;
+  font: var(--text-meta);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.planTask input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-ink);
+}
+.planTask span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

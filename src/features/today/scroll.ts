@@ -31,3 +31,8 @@ export function scrollToFraction(el: HTMLElement, fraction: number, smooth: bool
 export function checkButtonOf(row: HTMLElement): HTMLElement | null {
   return row.querySelector<HTMLElement>('[data-check] button');
 }
+
+/** The AvoidControl button inside an entry row in plan mode (the row wraps it in [data-avoid-slot]). */
+export function avoidButtonOf(row: HTMLElement): HTMLElement | null {
+  return row.querySelector<HTMLElement>('[data-avoid-slot] button');
+}

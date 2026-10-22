@@ -5,8 +5,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { vi as copy } from '../../copy/vi';
-import { back, doneRange, makeData, makeHabit, makeIdentity } from '../../domain/testFactories';
-import type { AppData, CheckIn, Habit, Identity } from '../../domain/types';
+import {
+  avoidedEvent,
+  back,
+  doneRange,
+  hm,
+  makeData,
+  makeEntry,
+  makeHabit,
+  makeIdentity,
+  makePlan,
+  sleep,
+  slipEvent,
+  wake,
+} from '../../domain/testFactories';
+import type { AppData, BreakPlan, CheckIn, Habit, Identity } from '../../domain/types';
 import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
 import { useUIStore } from '../../store/uiStore';
@@ -31,8 +44,20 @@ const H2 = makeHabit({
 
 /** Two people: "đọc sách" with an active habit and 10 votes (7 of them this week), and
  *  "giữ sức khỏe" with a paused habit. */
-function seed(extra: { identities?: Identity[]; habits?: Habit[]; checkIns?: CheckIn[] } = {}, habits = [H1, H2]) {
+function seed(
+  extra: { identities?: Identity[]; habits?: Habit[]; checkIns?: CheckIn[]; plans?: BreakPlan[] } = {},
+  habits = [H1, H2],
+) {
   return makeData({
+    entries: [
+      wake(),
+      makeEntry({ id: 'e1', label: 'Pha cà phê', order: 2000, timeMin: hm(7), location: 'bàn ăn' }),
+      makeEntry({ id: 'phone', label: 'Lướt điện thoại trên giường', order: 1500, timeMin: hm(6, 32), rating: '-' }),
+      makeEntry({ id: 'tv', label: 'Xem YouTube trên sofa', order: 3000, timeMin: hm(20), rating: '-' }),
+      makeEntry({ id: 'snack', label: 'Ăn vặt buổi tối', order: 4000, timeMin: hm(21), rating: '-' }),
+      sleep(),
+    ],
+    plans: extra.plans,
     identities: [
       makeIdentity({ id: 'ident', statement: 'đọc sách', order: 1 }),
       makeIdentity({ id: 'health', statement: 'giữ sức khỏe', order: 2 }),
@@ -260,5 +285,85 @@ describe('T2a identity detail', () => {
     await user.click(restore);
     expect(data().identities.ident?.archivedAt).toBeUndefined();
     expect(screen.getByRole('button', { name: t.detail.archive })).toBeInTheDocument();
+  });
+});
+
+describe('T2 plan rows (SPEC §13.2)', () => {
+  const PHONE = makePlan({
+    id: 'p-phone',
+    entryId: 'phone',
+    identityId: 'health',
+    events: [avoidedEvent(back(2)), avoidedEvent(back(1)), slipEvent(back(1)), avoidedEvent(back(0))],
+  });
+  const TV = makePlan({ id: 'p-tv', entryId: 'tv' });
+  const SNACK = makePlan({ id: 'p-snack', entryId: 'snack', identityId: 'old', events: [avoidedEvent(back(0))] });
+  const OLD = makeIdentity({ id: 'old', statement: 'dậy sớm', order: 3, archivedAt: NOW.toISOString() });
+
+  const planButton = (label: string, n: number) =>
+    screen.getByRole('button', { name: `${t.planRow(label)} ${t.planSub(n)}` });
+
+  it('lists a live plan under its identity, after the habits, and opens its sheet', async () => {
+    const user = userEvent.setup();
+    load(seed({ plans: [PHONE] }));
+    const { location } = renderAt('/identities', <IdentitiesScreen />);
+    const section = screen.getByRole('region', { name: t.statement('giữ sức khỏe') });
+    const row = within(section).getByRole('button', { name: /^Bớt: Lướt điện thoại trên giường/ });
+    // Slips never lower the count.
+    expect(row).toHaveTextContent(t.planSub(3));
+    // After the habit rows, before "Thêm thói quen cho người này".
+    const order = Array.from(section.querySelectorAll('a, button'), (el) => el.textContent ?? '');
+    const at = (text: string) => order.findIndex((x) => x.includes(text));
+    expect(at('Trải thảm')).toBeLessThan(at(t.planRow('Lướt điện thoại trên giường')));
+    expect(at(t.planRow('Lướt điện thoại trên giường'))).toBeLessThan(at(t.addHabit));
+    expect(within(screen.getByRole('region', { name: t.statement('đọc sách') })).queryByText(/^Bớt:/)).toBeNull();
+    // Every plan has an identity, so there is no "Đang bớt" group.
+    expect(screen.queryByRole('heading', { name: t.plansHeading })).not.toBeInTheDocument();
+
+    await user.click(row);
+    expect(location.history.at(-1)).toBe('/break/p-phone');
+  });
+
+  it('puts plans without an identity, or with an archived one, in a final "Đang bớt" group', async () => {
+    const user = userEvent.setup();
+    load(seed({ identities: [OLD], plans: [SNACK, PHONE, TV] }));
+    const { location } = renderAt('/identities', <IdentitiesScreen />);
+    const group = screen.getByRole('region', { name: t.plansHeading });
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      `${t.planRow('Xem YouTube trên sofa')} ${t.planSub(0)}`,
+      `${t.planRow('Ăn vặt buổi tối')} ${t.planSub(1)}`,
+    ]);
+    // After the identities and "Thêm một người", before "Đã cất".
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.slice(-2)).toEqual([t.plansHeading, t.archivedGroup]);
+    expect(
+      screen.getByRole('button', { name: t.addIdentity }).compareDocumentPosition(group) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await user.click(planButton('Xem YouTube trên sofa', 0));
+    expect(location.history.at(-1)).toBe('/break/p-tv');
+  });
+
+  it('leaves out ended plans and plans whose entry was deleted', () => {
+    const data = seed({
+      plans: [
+        { ...PHONE, status: 'ended', endedAt: NOW.toISOString(), reviewOn: undefined },
+        makePlan({ id: 'p-gone', entryId: 'gone' }),
+      ],
+    });
+    const gone = makeEntry({ id: 'gone', label: 'Lướt Facebook', rating: '-', archivedAt: NOW.toISOString() });
+    load({ ...data, entries: { ...data.entries, gone } });
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.queryByText(/^Bớt:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: t.plansHeading })).not.toBeInTheDocument();
+  });
+
+  it('shows the "Đang bớt" group under the empty state when no identity exists yet', () => {
+    const minus = makeEntry({ id: 'minus', label: 'Lướt điện thoại', rating: '-' });
+    load(makeData({ identities: [], entries: [wake(), minus, sleep()], plans: [makePlan({ id: 'p1' })] }));
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.getByText(t.empty)).toBeInTheDocument();
+    const group = screen.getByRole('region', { name: t.plansHeading });
+    expect(within(group).getByText(t.planRow('Lướt điện thoại'))).toBeInTheDocument();
   });
 });

@@ -34,6 +34,11 @@ interface UIState {
   expandedRuns: ReadonlySet<string>;
   /** Habit just created by the wizard; TodayScreen plays the insertion moment once, then clears it. */
   insertion: { habitId: Id } | null;
+  /** Entry whose break plan was just started: TodayScreen scrolls its row to 40% and focuses its
+   *  AvoidControl once, then clears it (SPEC §13.2 History). */
+  planStarted: { entryId: Id } | null;
+  /** Plan ended in this session: its sheet shows the dependents block right after ending. */
+  justEndedPlanId: Id | null;
   /** Set when a new service worker is waiting; calling it reloads into the new version. */
   updateReady: (() => void) | null;
 }
@@ -43,6 +48,8 @@ export const useUIStore = create<UIState>(() => ({
   confirm: null,
   expandedRuns: new Set<string>(),
   insertion: null,
+  planStarted: null,
+  justEndedPlanId: null,
   updateReady: null,
 }));
 
@@ -88,6 +95,14 @@ export function expandRun(key: string): void {
 
 export function setInsertion(habitId: Id | null): void {
   useUIStore.setState({ insertion: habitId ? { habitId } : null });
+}
+
+export function setPlanStarted(entryId: Id | null): void {
+  useUIStore.setState({ planStarted: entryId ? { entryId } : null });
+}
+
+export function setJustEndedPlan(planId: Id | null): void {
+  useUIStore.setState({ justEndedPlanId: planId });
 }
 
 export function setUpdateReady(reload: (() => void) | null): void {

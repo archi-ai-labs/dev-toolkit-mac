@@ -1,11 +1,12 @@
 import { anchorKindOf, anchorLabel, dayStacks, effectiveTime, issuesFor, type DayStack } from './anchors';
+import { livePlanFor, planRow } from './breakPlan';
 import { habitStats } from './rhythm';
 import { entryScheduledOn, isScheduled } from './schedule';
 import { gapPx, sleepEntry, wakeEntry } from './scorecard';
 import { dayRel, diffDays } from './time';
-import type { AppData, DateKey, Habit, Id, Minute, TimelineItem } from './types';
+import type { AppData, BreakPlan, DateKey, Habit, Id, Minute, TimelineItem } from './types';
 
-// The 24h day view. SPEC §8.8 rules 1–9.
+// The 24h day view. SPEC §8.8 rules 1–9, plus break-plan rows (SPEC §13.5).
 
 /** Gaps longer than this are drawn compressed with a label instead of as vertical space. */
 const COMPRESS_GAP_MIN = 120;
@@ -42,15 +43,22 @@ function nowIndex(known: readonly (number | undefined)[], nowRel: number): numbe
   return knownBefore && knownAfter ? i : undefined;
 }
 
-/** Rule 5: maximal runs of at least MIN_RUN quiet entries, as [start, end) index pairs. */
-function quietRuns(stacks: readonly DayStack[], hasPrep: readonly boolean[], now: number | undefined): [number, number][] {
-  const anchors = stacks.map((s) => s.habits.length > 0);
+/** Rule 5: maximal runs of at least MIN_RUN quiet entries, as [start, end) index pairs. An entry with a
+ *  live break plan counts like one that anchors a habit (SPEC §13.5): it and its direct neighbours
+ *  always stay visible. */
+function quietRuns(
+  stacks: readonly DayStack[],
+  hasPrep: readonly boolean[],
+  hasPlan: readonly boolean[],
+  now: number | undefined,
+): [number, number][] {
+  const pinned = stacks.map((s, i) => s.habits.length > 0 || !!hasPlan[i]);
   const quiet = stacks.map(
     (s, i) =>
       !s.entry.role &&
-      !anchors[i] &&
-      !anchors[i - 1] &&
-      !anchors[i + 1] &&
+      !pinned[i] &&
+      !pinned[i - 1] &&
+      !pinned[i + 1] &&
       !hasPrep[i] &&
       i !== now &&
       (now === undefined || i !== now - 1),
@@ -122,9 +130,11 @@ export function buildTimeline(
   const known = stacks.map((s) => (s.entry.timeMin === undefined ? undefined : dayRel(s.entry.timeMin, dayStartMin)));
   const now = nowIndex(known, dayRel(nowMin, dayStartMin));
   const prep = prepLinesByEntry(stacks, orphans, today);
+  const plans: (BreakPlan | undefined)[] = stacks.map((s) => livePlanFor(data, s.entry.id));
   const runs = quietRuns(
     stacks,
     stacks.map((s) => (prep.get(s.entry.id)?.length ?? 0) > 0),
+    plans.map((p) => p !== undefined),
     now,
   );
 
@@ -149,12 +159,14 @@ export function buildTimeline(
     }
 
     if (i === now) items.push({ kind: 'now', nowMin });
+    const plan = plans[i];
     items.push({
       kind: 'entry',
       entry,
       scheduledToday: entryScheduledOn(entry, today),
       prepLines: prep.get(entry.id) ?? [],
       gapBeforePx: compressed ? 0 : gapPx(delta),
+      ...(plan ? { plan: planRow(data, plan, today) } : {}),
     });
     for (const h of habits) items.push(habitItem(data, h, today));
   }

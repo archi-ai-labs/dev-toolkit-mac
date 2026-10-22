@@ -1,3 +1,4 @@
+import { livePlanFor } from './breakPlan';
 import { DomainError } from './errors';
 import { canAnchor } from './rhythm';
 import { covers, currentLevel, DAILY, isPaused, scheduleDays, scheduleOn } from './schedule';
@@ -21,7 +22,8 @@ import type {
 
 // Habit stacking: what a new habit can be attached to. SPEC §8.7 (scoring table, buckets,
 // reason copy keys) and the structural invariant: a habit's position is derived only from
-// `anchor` + `stackOrder`.
+// `anchor` + `stackOrder`. An entry with a live break plan is never a new anchor (SPEC §13.6
+// "Interaction with anchors"); habits already under it stay where they are.
 
 /** A habit's own duration when it anchors the next one: the two-minute version. */
 const HABIT_MINUTES = 2;
@@ -243,6 +245,8 @@ export function anchorCandidates(
   for (const { entry, habits } of dayStacks(data)) {
     if (entry.role === 'sleep') {
       unavailable.push({ ...entryCandidate(entry), score: 0, reasons: ['sleep'] });
+    } else if (livePlanFor(data, entry.id)) {
+      unavailable.push({ ...entryCandidate(entry), score: 0, reasons: ['breakPlan'] });
     } else {
       place(entryCandidate(entry, draft));
     }
@@ -258,11 +262,12 @@ export function anchorCandidates(
   return { ranked, needsOverride, unavailable };
 }
 
-/** Entries only; excludes sleep, rating '−', vague; daily required (falls back to weekdays
- *  when fewer than n); same score without the location/pair terms. */
+/** Entries only; excludes sleep, rating '−', vague and entries with a live break plan (whatever their
+ *  rating now); daily required (falls back to weekdays when fewer than n); same score without the
+ *  location/pair terms. */
 export function rankFirstHabitAnchors(data: AppData, _today: DateKey, n = 3): Candidate[] {
   const usable = sortedEntries(data.entries).filter(
-    (e) => e.role !== 'sleep' && e.rating !== '-' && !isVagueAnchor(e.label),
+    (e) => e.role !== 'sleep' && e.rating !== '-' && !isVagueAnchor(e.label) && !livePlanFor(data, e.id),
   );
   const daily = usable.filter((e) => scheduleDays(e.schedule).size === 7);
   const pool = daily.length >= n ? daily : usable.filter((e) => covers(e.schedule, WEEKDAYS).ok);
@@ -321,11 +326,14 @@ export function stackChain(data: AppData, habitId: Id): { root?: ScorecardEntry;
   return { habits };
 }
 
-/** Previous active entry in order (the wake entry if none). */
+/** Previous active entry in order, walking upward past entries with a live break plan (the wake
+ *  entry if none is left). */
 export function suggestReanchor(data: AppData, entryId: Id): AnchorRef {
   const list = sortedEntries(data.entries);
   const i = list.findIndex((e) => e.id === entryId);
-  const target = (i > 0 ? list[i - 1] : undefined) ?? wakeEntry(data.entries) ?? list.find((e) => e.id !== entryId);
+  const open = (e: ScorecardEntry) => e.id !== entryId && !livePlanFor(data, e.id);
+  const above = i > 0 ? list.slice(0, i).findLast(open) : undefined;
+  const target = above ?? wakeEntry(data.entries) ?? list.find(open) ?? list.find((e) => e.id !== entryId);
   return { type: 'entry', id: target?.id ?? entryId };
 }
 
@@ -343,14 +351,15 @@ export function issuesFor(data: AppData, h: Habit, today: DateKey): AnchorIssue[
   return issues;
 }
 
-/** Throws unless `anchor` may carry habits: an active entry other than the sleep bookend, or an
- *  active habit passing canAnchor. `movingIds` are habits about to be attached, which must not end
- *  up anchored to themselves or to anything stacked on them. */
+/** Throws unless `anchor` may carry habits: an active entry other than the sleep bookend and without
+ *  a live break plan, or an active habit passing canAnchor. `movingIds` are habits about to be
+ *  attached, which must not end up anchored to themselves or to anything stacked on them. */
 export function assertAnchorTarget(data: AppData, anchor: AnchorRef, today: DateKey, movingIds: readonly Id[] = []): void {
   if (anchor.type === 'entry') {
     const e = data.entries[anchor.id];
     if (!e || e.archivedAt) throw new DomainError('NOT_FOUND', { anchor });
     if (e.role === 'sleep') throw new DomainError('ANCHOR_NOT_ELIGIBLE', { anchor, reason: 'sleep' });
+    if (livePlanFor(data, e.id)) throw new DomainError('ANCHOR_NOT_ELIGIBLE', { anchor, reason: 'breakPlan' });
     return;
   }
   const h = data.habits[anchor.id];

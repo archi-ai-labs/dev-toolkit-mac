@@ -3,7 +3,7 @@ import * as C from './commands';
 import { isDomainError } from './errors';
 import { makeDemoData } from './seed';
 import { addDays } from './time';
-import type { AppData, Ctx, HabitDraft, Schedule } from './types';
+import type { AppData, BreakFeeling, BreakLever, BreakNeed, Ctx, HabitDraft, Schedule } from './types';
 import { validateAppData } from './validation';
 import { emptyData } from './empty';
 
@@ -43,12 +43,25 @@ describe('documents produced by commands always reload', () => {
         { kind: 'custom', days: [] as never },
       ];
       let applied = 0;
-      for (let step = 0; step < 600; step++) {
+      let planApplied = 0;
+      for (let step = 0; step < 800; step++) {
         const entries = Object.values(data.entries);
         const habits = Object.values(data.habits);
         const idents = Object.values(data.identities);
         const e = pick(entries);
         const h = pick(habits);
+        const plans = Object.values(data.breakPlans);
+        const livePlans = plans.filter((x) => x.status === 'active');
+        // Mostly a live plan: ended plans refuse every command, which tests little.
+        const p = r() < 0.85 && livePlans.length > 0 ? pick(livePlans) : pick(plans);
+        const task = pick([...(p?.invisible ?? []), ...(p?.difficult ?? [])]);
+        // Now and then an unknown code, which must be refused rather than stored.
+        const feelings = [
+          ...(['tired', 'bored', 'stressed', 'anxious', 'lonely', 'neutral'] as BreakFeeling[]).filter(() => r() < 0.3),
+          ...(r() < 0.05 ? ['Mệt' as BreakFeeling] : []),
+        ];
+        const need = r() < 0.05 ? ('sleep' as BreakNeed) : pick(['stress', 'rest', 'entertainment', 'connection', 'avoidance', 'other', undefined] as (BreakNeed | undefined)[]);
+        const lever = pick(['hide', 'attract', 'block', 'contract', 'unsure', undefined] as (BreakLever | 'unsure' | undefined)[]);
         const date = addDays(TODAY, -Math.floor(r() * 10));
         const ops: (() => AppData)[] = [
           () => C.addEntry(data, { label: pick(texts) ?? 'a', afterId: e?.id, timeMin: r() < 0.5 ? Math.floor(r() * 1440) : undefined, durationMin: r() < 0.3 ? r() * 1500 : undefined }, ctx),
@@ -104,6 +117,67 @@ describe('documents produced by commands always reload', () => {
           () => C.dismissBackfill(data, {}, ctx),
           () => C.markExported(data, {}, ctx),
           () => C.updateSettings(data, { dayStartMin: Math.floor(r() * 1440), backfillDays: Math.floor(r() * 30) }, ctx),
+          // ----- break plans (v1.1) -----
+          () =>
+            C.createBreakPlan(
+              data,
+              {
+                draft: {
+                  entryId: e?.id ?? '',
+                  ...(r() < 0.5 && idents[0] ? { identityId: pick(idents)?.id ?? '' } : {}),
+                  ...(r() < 0.5 ? { precedingEntryId: pick(entries)?.id ?? '' } : {}),
+                  feelings,
+                  ...(r() < 0.5 ? { people: pick(texts) } : {}),
+                  ...(need ? { need } : {}),
+                  ...(r() < 0.5 ? { needNote: pick(texts) } : {}),
+                  hide: texts.filter(() => r() < 0.4),
+                  block: texts.filter(() => r() < 0.3),
+                  statementKind: r() < 0.5 ? 'iAm' : 'iAmNot',
+                  ...(r() < 0.5 ? { statementText: pick(texts) } : {}),
+                  ...(r() < 0.5 ? { unattractive: { reframe: pick(texts), pointAndCall: pick(texts) } } : {}),
+                  ...(r() < 0.5 ? { unsatisfying: { partner: pick(texts), consequence: pick(texts) } } : {}),
+                  startedAt: ctx.now,
+                },
+              },
+              ctx,
+            ),
+          () =>
+            C.updateBreakPlan(
+              data,
+              {
+                id: p?.id ?? '',
+                patch: {
+                  ...(r() < 0.3 ? { identityId: r() < 0.3 ? undefined : pick(idents)?.id } : {}),
+                  ...(r() < 0.3 ? { statement: r() < 0.3 ? undefined : { kind: 'iAm' as const, text: pick(texts) ?? '' } } : {}),
+                  ...(r() < 0.3 ? { cue: { feelings, ...(r() < 0.5 ? { precedingEntryId: pick(entries)?.id } : {}), people: pick(texts) } } : {}),
+                  ...(r() < 0.3 ? { need } : {}),
+                  ...(r() < 0.3 ? { needNote: pick(texts) } : {}),
+                  ...(r() < 0.3 ? { unattractive: r() < 0.3 ? undefined : { reframe: pick(texts) } } : {}),
+                  ...(r() < 0.3 ? { unsatisfying: r() < 0.3 ? undefined : { consequence: pick(texts) } } : {}),
+                },
+              },
+              ctx,
+            ),
+          () => C.addPlanTask(data, { planId: p?.id ?? '', lever: r() < 0.5 ? 'hide' : 'block', text: pick(texts) ?? '' }, ctx),
+          () => C.completePlanTask(data, { planId: p?.id ?? '', taskId: task?.id ?? '' }, ctx),
+          () => C.uncompletePlanTask(data, { planId: p?.id ?? '', taskId: task?.id ?? '' }, ctx),
+          () => C.removePlanTask(data, { planId: p?.id ?? '', taskId: task?.id ?? '' }, ctx),
+          () => C.logAvoided(data, { planId: p?.id ?? '' }, ctx),
+          () => C.logAvoided(data, { planId: p?.id ?? '' }, ctx),
+          () => C.unlogAvoided(data, { planId: p?.id ?? '' }, ctx),
+          () => C.logSlip(data, { planId: p?.id ?? '', ...(r() < 0.7 ? { cueNote: pick(texts) } : {}) }, ctx),
+          () => C.clearSlip(data, { planId: p?.id ?? '' }, ctx),
+          () => C.ackSlipCheck(data, { planId: p?.id ?? '' }, ctx),
+          () =>
+            C.recordPlanReview(
+              data,
+              { planId: p?.id ?? '', ...(lever ? { helped: lever } : {}), ...(r() < 0.5 ? { cue: pick(['present', 'less', 'gone'] as const) } : {}) },
+              ctx,
+            ),
+          () => C.snoozePlanReview(data, { planId: p?.id ?? '' }, ctx),
+          // Rarely: once a plan ends, every plan command refuses it.
+          () => (r() < 0.15 ? C.endBreakPlan(data, { id: p?.id ?? '' }, ctx) : data),
+          () => C.moveChildren(data, { entryId: e?.id ?? '', to: r() < 0.7 ? { type: 'entry', id: pick(entries)?.id ?? '' } : { type: 'habit', id: h?.id ?? '' } }, ctx),
         ];
         const op = pick(ops);
         if (!op) continue;
@@ -119,10 +193,15 @@ describe('documents produced by commands always reload', () => {
         } catch (err) {
           throw new Error(`step ${step} op ${ops.indexOf(op)} produced an unloadable document: ${String((err as { detail?: unknown }).detail ?? err)}`);
         }
-        if (next !== data) applied++;
+        if (next !== data) {
+          applied++;
+          if (next.breakPlans !== data.breakPlans) planApplied++;
+        }
         data = next;
       }
       expect(applied).toBeGreaterThan(150);
+      // The demo data starts with two live plans, so plan commands get real exercise there.
+      if (seed % 2) expect(planApplied).toBeGreaterThan(20);
     });
   }
 });

@@ -34,7 +34,9 @@ const BANNED: [string, RegExp][] = [
 
 describe('domain purity', () => {
   it('finds the domain sources', () => {
-    expect(sources.map((s) => s.name)).toEqual(expect.arrayContaining(['time.ts', 'text.ts', 'seed.ts', 'types.ts']));
+    expect(sources.map((s) => s.name)).toEqual(
+      expect.arrayContaining(['time.ts', 'text.ts', 'seed.ts', 'types.ts', 'breakPlan.ts', 'breakDraft.ts', 'breakCommands.ts']),
+    );
   });
 
   it.each(BANNED)('no domain source uses %s', (_label, re) => {

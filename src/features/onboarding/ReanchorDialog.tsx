@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { vi } from '../../copy/vi';
 import { formatMin } from '../../copy/format';
 import { childrenOf, suggestReanchor } from '../../domain/anchors';
+import { livePlanFor } from '../../domain/breakPlan';
 import type { AnchorRef, Id } from '../../domain/types';
 import { useData, useSortedEntries } from '../../store/selectors';
 import { Button } from '../../ui/Button';
@@ -10,7 +11,7 @@ import s from './ListPass.module.css';
 
 /** Deleting an entry that carries habits (edit-day only): pick where they go first. Same rules as the
  *  entry sheet (SPEC §4 T1a): the suggestReanchor default is preselected, "Chọn việc khác" lists the
- *  rest of the day. */
+ *  rest of the day, leaving out the sleep bookend and entries with a live break plan (SPEC §13.6). */
 export function ReanchorDialog(props: { entryId: Id; onConfirm: (to: AnchorRef) => void; onClose: () => void }) {
   const t = vi.onboarding.list;
   const name = useId();
@@ -21,10 +22,13 @@ export function ReanchorDialog(props: { entryId: Id; onConfirm: (to: AnchorRef) 
     () => childrenOf(data, { type: 'entry', id: props.entryId }).length,
     [data, props.entryId],
   );
-  const options = entries.filter((e) => e.id !== props.entryId && e.role !== 'sleep');
+  const options = entries.filter(
+    (e) => e.id !== props.entryId && e.role !== 'sleep' && livePlanFor(data, e.id) === undefined,
+  );
   const [target, setTarget] = useState<Id | undefined>(() => {
     const ref = suggestReanchor(data, props.entryId);
-    return ref.type === 'entry' ? ref.id : options[0]?.id;
+    // suggestReanchor already walks past live plans; never preselect a row the list leaves out.
+    return ref.type === 'entry' && options.some((e) => e.id === ref.id) ? ref.id : options[0]?.id;
   });
   const [showAll, setShowAll] = useState(false);
   const groupRef = useRef<HTMLDivElement>(null);

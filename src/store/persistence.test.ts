@@ -12,17 +12,6 @@ vi.mock('../platform/device', async (importOriginal) => {
   };
 });
 
-// MIGRATIONS is empty while SCHEMA_VERSION is 1. This adds a pretend v0 -> v1 step on top of the
-// real migrate(), so the premigrate path can be exercised; every other input goes straight through.
-vi.mock('../domain/migrations', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../domain/migrations')>();
-  return {
-    ...real,
-    migrate: (raw: unknown) =>
-      real.schemaVersionOf(raw) === 0 ? real.migrate({ ...(raw as object), schemaVersion: 1 }) : real.migrate(raw),
-  };
-});
-
 // Fault injection for the demo builder; otherwise the real seed runs.
 const seedControl = vi.hoisted(() => ({ fail: false }));
 vi.mock('../domain/seed', async (importOriginal) => {
@@ -37,7 +26,7 @@ vi.mock('../domain/seed', async (importOriginal) => {
 });
 
 import { emptyData } from '../domain/empty';
-import type { AppData, HabitDraft } from '../domain/types';
+import { SCHEMA_VERSION, type AppData, type HabitDraft } from '../domain/types';
 import { parseBackup } from '../domain/validation';
 import { setFixedNow } from '../platform/clock';
 import * as device from '../platform/device';
@@ -229,7 +218,7 @@ describe('hydrate', () => {
 
   it('goes read-only for a newer schema and blocks every write', async () => {
     useFakeTimers();
-    const raw = json({ ...doc(), schemaVersion: 2 });
+    const raw = json({ ...doc(), schemaVersion: SCHEMA_VERSION + 1 });
     const kv = spyKV({ 'nep:data:real': raw });
     await initPersistence(kv);
     expect(state().status).toBe('readOnly');
@@ -244,13 +233,16 @@ describe('hydrate', () => {
   });
 
   it('snapshots an older document before migrating it, then saves the migrated one', async () => {
-    const raw = json({ ...doc(), schemaVersion: 0 });
+    // A real v1 document: no breakPlans, and the reserved ScorecardEntry.breakPlanId (SPEC §13.3).
+    const { breakPlans: _none, ...v2 } = doc();
+    const raw = json({ ...v2, schemaVersion: 1 });
     const kv = spyKV({ 'nep:data:real': raw });
     await initPersistence(kv);
     expect(state().status).toBe('ready');
-    expect(state().data.schemaVersion).toBe(1);
+    expect(state().data.schemaVersion).toBe(2);
+    expect(state().data.breakPlans).toEqual({});
     expect(await kv.raw.get(`nep:backup:premigrate:${NOW_ISO}`)).toBe(raw);
-    expect((await storedDoc(kv))?.schemaVersion).toBe(1);
+    expect((await storedDoc(kv))?.schemaVersion).toBe(2);
   });
 
   it('rebuilds a missing demo document for the stored demo profile', async () => {
@@ -639,7 +631,7 @@ describe('cross-tab', () => {
   it('goes read-only when another tab saved a newer schema', async () => {
     const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) });
     await initPersistence(kv);
-    await kv.raw.set('nep:data:real', json({ ...doc({ rev: 6 }), schemaVersion: 2 }));
+    await kv.raw.set('nep:data:real', json({ ...doc({ rev: 6 }), schemaVersion: SCHEMA_VERSION + 1 }));
     const otherTab = new BroadcastChannel('nep');
     try {
       otherTab.postMessage({ type: 'rev', rev: 6, profile: 'real' });

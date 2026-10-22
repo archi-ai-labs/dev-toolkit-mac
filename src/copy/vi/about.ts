@@ -50,5 +50,6 @@ export const about = {
     editDay: 'Sửa ngày bình thường',
     identities: 'Xem Bản thân',
     newHabit: 'Thêm thói quen mới',
+    breakPick: 'Chọn việc muốn bớt',
   },
 } as const;

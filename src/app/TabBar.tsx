@@ -10,7 +10,7 @@ interface Tab {
   path: string;
   label: string;
   icon: IconName;
-  /** The entry, habit and suggestion sheets open over Ngày, so Ngày stays the current tab under them. */
+  /** The entry, habit, plan and suggestion sheets open over Ngày, so Ngày stays the current tab under them. */
   current: (location: string) => boolean;
 }
 
@@ -19,7 +19,7 @@ const TABS: readonly Tab[] = [
     path: paths.today,
     label: vi.common.tabs.today,
     icon: 'day',
-    current: (l) => l === paths.today || l === paths.suggest || /^\/(?:entry|habit)\/[^/]+$/.test(l),
+    current: (l) => l === paths.today || l === paths.suggest || /^\/(?:(?:entry|habit)\/[^/]+|break\/(?!pick$)[^/]+)$/.test(l),
   },
   {
     path: paths.identities,

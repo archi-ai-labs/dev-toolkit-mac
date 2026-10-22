@@ -92,6 +92,8 @@ export const wizard = {
     notConsistentYoung: (label: string, times: number, needed: number) =>
       `“${label}” mới có ${times} lần theo lịch. Khi đã làm được ${needed} lần, bạn có thể gắn việc mới ngay sau nó.`,
     afterSleep: 'Sau khi đi ngủ thì không còn việc nào trong ngày.',
+    /** An entry with a live break plan (SPEC §13.6 "Interaction with anchors"). */
+    unavailableBreak: (label: string) => `Bạn đang bớt “${label}”, nên việc mới không gắn sau nó.`,
     noEligible: 'Chưa có việc nào diễn ra vào các ngày bạn chọn.',
     addEntry: 'Thêm một việc vào ngày của bạn',
     unavailableAnymore: 'Không gắn được vào việc này nữa. Hãy chọn một việc khác.',
@@ -139,6 +141,23 @@ export const wizard = {
       'Bạn đang có 1 thói quen mới bắt đầu mấy ngày trước. Thêm từng thói quen một thường dễ giữ hơn.',
     start: 'Bắt đầu',
     backToEdit: 'Quay lại sửa',
+  },
+
+  // ----- replacement habit started from a break plan (SPEC §13.4 hand-off) -----
+  replacement: {
+    /** W-behavior lead. `need` arrives lower-cased. */
+    lead: (label: string, need: string) => `Thay cho “${label}”, cùng đáp ứng nhu cầu: ${need}.`,
+    leadNoNeed: (label: string) => `Thay cho “${label}”.`,
+    suggestLabel: 'Gợi ý',
+    reviewLine: (label: string) => `Thói quen này thay cho “${label}”.`,
+    /** Behavior suggestions by the need the habit being cut down meets (domain replacementNeed). */
+    chips: {
+      stress: ['Hít thở chậm 5 phút', 'Đi bộ quanh nhà 10 phút'],
+      rest: ['Nhắm mắt nghe một bài nhạc', 'Duỗi người vài động tác rồi ngồi dậy'],
+      entertainment: ['Đọc sách 20 phút', 'Nghe nhạc không nhìn màn hình'],
+      connection: ['Gọi điện cho người nhà', 'Nhắn hỏi thăm một người bạn'],
+      avoidance: ['Làm việc khó trong 10 phút', 'Viết ra bước đầu tiên của việc khó'],
+    },
   },
 
   // ----- LeversFields (wizard review and T1c edit habit) -----

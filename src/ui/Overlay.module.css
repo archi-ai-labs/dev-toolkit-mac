@@ -54,6 +54,7 @@
   max-block-size: 90vh;
   max-block-size: 90dvh;
   background: var(--color-sheet);
+  --tally-surface: var(--color-sheet); /* hollow tally strokes take the sheet colour (SPEC §13.5) */
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   box-shadow: var(--shadow-sheet);
   animation: sheet-in var(--dur-sheet) var(--ease-out);
@@ -91,6 +92,7 @@
   overscroll-behavior: contain;
   padding: var(--space-5);
   background: var(--color-sheet);
+  --tally-surface: var(--color-sheet);
   border-radius: var(--radius-lg);
   animation: dialog-in var(--dur-sheet) var(--ease-out);
 }

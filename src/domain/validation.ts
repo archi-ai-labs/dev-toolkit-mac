@@ -1,11 +1,15 @@
+import { FIRST_REVIEW_DAYS } from './breakPlan';
 import { DomainError } from './errors';
 import { migrate } from './migrations';
-import { isDateKey } from './time';
+import { addDays, isDateKey } from './time';
 import {
   SCHEMA_VERSION,
   type AnchorRef,
   type AppData,
   type BackupFile,
+  type BreakFeeling,
+  type BreakLever,
+  type BreakNeed,
   type BreakPlan,
   type CheckIn,
   type CheckIns,
@@ -13,9 +17,13 @@ import {
   type FourLaws,
   type Habit,
   type HabitLevel,
+  type Id,
   type Identity,
   type ISODateTime,
   type OneTimeTask,
+  type PlanEvent,
+  type PlanReview,
+  type PlanTask,
   type Progress,
   type Schedule,
   type ScorecardEntry,
@@ -219,7 +227,6 @@ function entry(v: unknown, path: string, key: string): ScorecardEntry {
     ...optional<ScorecardEntry>(o, path, {
       ratingNote: str,
       oftenRushed: bool,
-      breakPlanId: id,
       archivedAt: isoTime,
     }),
     createdAt: isoTime(o.createdAt, `${path}.createdAt`),
@@ -315,9 +322,59 @@ function checkIn(v: unknown, path: string, key: string): CheckIn {
   }
 }
 
+// ---------- break plans (SPEC §13.3) ----------
+
+const FEELINGS: readonly BreakFeeling[] = ['tired', 'bored', 'stressed', 'anxious', 'lonely', 'neutral'];
+const NEEDS: readonly BreakNeed[] = ['stress', 'rest', 'entertainment', 'connection', 'avoidance', 'other'];
+const LEVERS: readonly BreakLever[] = ['hide', 'attract', 'block', 'contract'];
+
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Stable sort: equal keys keep the order they were stored in. */
+const stableSort = <T>(xs: T[], cmp: (a: T, b: T) => number): T[] =>
+  xs.map((x, i) => ({ x, i })).sort((a, b) => cmp(a.x, b.x) || a.i - b.i).map((p) => p.x);
+
+function planTask(v: unknown, path: string): PlanTask {
+  const o = obj(v, path);
+  return {
+    id: id(o.id, `${path}.id`),
+    text: str(o.text, `${path}.text`),
+    ...optional<PlanTask>(o, path, { doneAt: isoTime }),
+    createdAt: isoTime(o.createdAt, `${path}.createdAt`),
+  };
+}
+
+/** A cue note belongs to slips only; on an avoided event it is dropped. */
+function planEvent(v: unknown, path: string): PlanEvent {
+  const e = obj(v, path);
+  const type = oneOf(e.type, `${path}.type`, ['avoided', 'slip'] as const);
+  return {
+    date: dateKey(e.date, `${path}.date`),
+    at: isoTime(e.at, `${path}.at`),
+    type,
+    ...(type === 'slip' ? optional<{ cueNote: string }>(e, path, { cueNote: str }) : {}),
+  };
+}
+
+function planReview(v: unknown, path: string): PlanReview {
+  const r = obj(v, path);
+  return {
+    on: dateKey(r.on, `${path}.on`),
+    ...optional<PlanReview>(r, path, {
+      at: isoTime,
+      helped: (x, p) => oneOf(x, p, [...LEVERS, 'unsure'] as const),
+      cue: (x, p) => oneOf(x, p, ['present', 'less', 'gone'] as const),
+    }),
+  };
+}
+
+/** Shape only. Cross-record rules (entry, identity, one live plan per entry, status fields) are
+ *  repaired afterwards by repairPlans. */
 function breakPlan(v: unknown, path: string, key: string): BreakPlan {
   const o = obj(v, path);
   const cue = obj(o.cue, `${path}.cue`);
+  const feelings = list(cue.feelings, `${path}.cue.feelings`, (x, p) => oneOf(x, p, FEELINGS));
+  const need = absent(o.need) ? undefined : oneOf(o.need, `${path}.need`, NEEDS);
   return {
     id: keyedId(o, path, key),
     entryId: id(o.entryId, `${path}.entryId`),
@@ -329,34 +386,75 @@ function breakPlan(v: unknown, path: string, key: string): BreakPlan {
       },
     }),
     cue: {
-      ...optional<BreakPlan['cue']>(cue, `${path}.cue`, { precedingEntryId: id, location: str, timeMin: minute, people: str }),
-      feelings: list(cue.feelings, `${path}.cue.feelings`, str),
+      ...optional<BreakPlan['cue']>(cue, `${path}.cue`, { precedingEntryId: id, people: str }),
+      feelings: [...new Set(feelings)],
     },
-    ...optional<BreakPlan>(o, path, {
-      need: (x, p) => oneOf(x, p, ['stress', 'entertainment', 'connection', 'avoidance', 'other'] as const),
-      needNote: str,
-    }),
-    invisible: list(o.invisible, `${path}.invisible`, task),
-    difficult: list(o.difficult, `${path}.difficult`, task),
+    ...(need === undefined ? {} : { need }),
+    ...(need === 'other' ? optional<BreakPlan>(o, path, { needNote: str }) : {}),
+    invisible: list(o.invisible, `${path}.invisible`, planTask),
+    difficult: list(o.difficult, `${path}.difficult`, planTask),
     ...optional<BreakPlan>(o, path, {
       unattractive: (x, p) => optional<NonNullable<BreakPlan['unattractive']>>(obj(x, p), p, { reframe: str, pointAndCall: str }),
       unsatisfying: (x, p) => optional<NonNullable<BreakPlan['unsatisfying']>>(obj(x, p), p, { partner: str, consequence: str }),
       replacementHabitId: id,
     }),
-    events: list(o.events, `${path}.events`, (x, p) => {
-      const e = obj(x, p);
-      return {
-        date: dateKey(e.date, `${p}.date`),
-        at: isoTime(e.at, `${p}.at`),
-        type: oneOf(e.type, `${p}.type`, ['avoided', 'slip'] as const),
-        ...optional<{ cueNote: string }>(e, p, { cueNote: str }),
-      };
-    }),
-    status: oneOf(o.status, `${path}.status`, ['active', 'paused', 'ended'] as const),
-    ...optional<BreakPlan>(o, path, { reviewOn: dateKey }),
+    events: stableSort(list(o.events, `${path}.events`, planEvent), (a, b) => compareText(a.date, b.date) || compareText(a.at, b.at)),
+    reviews: absent(o.reviews) ? [] : stableSort(list(o.reviews, `${path}.reviews`, planReview), (a, b) => compareText(a.on, b.on)),
+    startDate: dateKey(o.startDate, `${path}.startDate`),
+    status: oneOf(o.status, `${path}.status`, ['active', 'ended'] as const),
+    ...optional<BreakPlan>(o, path, { reviewOn: dateKey, slipCheckAckOn: dateKey, endedAt: isoTime }),
     createdAt: isoTime(o.createdAt, `${path}.createdAt`),
     updatedAt: isoTime(o.updatedAt, `${path}.updatedAt`),
   };
+}
+
+/** Newest createdAt first, id breaking a tie: the same pick as breakPlan.livePlanFor. */
+const newerPlan = (a: BreakPlan, b: BreakPlan) => (compareText(b.createdAt, a.createdAt) || compareText(b.id, a.id)) < 0;
+
+/** SPEC §13.3 repair pass over validated plans. Never fails, except for a plan on an unknown entry
+ *  (INVALID_INPUT at breakPlans.{id}.entryId).
+ *  - A live plan on an archived entry or a bookend is ended (endedAt = updatedAt, reviewOn removed).
+ *  - Of several live plans on one entry, the newest by createdAt stays live; the others are ended.
+ *  - ended: endedAt defaults to updatedAt and reviewOn is removed. active: reviewOn defaults to
+ *    startDate + 7 and endedAt is removed.
+ *  - An unknown cue.precedingEntryId, identityId or replacementHabitId is dropped. A replacement that is
+ *    retired stays: it is history.
+ *  Returns fresh plan objects; the input is not mutated. */
+export function repairPlans(
+  entries: Record<Id, ScorecardEntry>,
+  plans: Record<Id, BreakPlan>,
+  habits: Record<Id, Habit>,
+  identities: Record<Id, Identity>,
+): Record<Id, BreakPlan> {
+  const live = new Map<Id, BreakPlan>();
+  for (const [key, p] of Object.entries(plans)) {
+    const e = entries[p.entryId];
+    if (!e) return fail(`breakPlans.${key}.entryId`);
+    if (p.status !== 'active' || e.archivedAt || e.role) continue;
+    const cur = live.get(p.entryId);
+    if (!cur || newerPlan(p, cur)) live.set(p.entryId, p);
+  }
+  const out: Record<Id, BreakPlan> = {};
+  for (const [key, p] of Object.entries(plans)) {
+    const next: BreakPlan = { ...p, cue: { ...p.cue } };
+    if (next.status === 'active' && live.get(p.entryId) !== p) {
+      next.status = 'ended';
+      next.endedAt = next.updatedAt;
+    }
+    if (next.status === 'ended') {
+      next.endedAt ??= next.updatedAt;
+      delete next.reviewOn;
+    } else {
+      next.reviewOn ??= addDays(next.startDate, FIRST_REVIEW_DAYS);
+      delete next.endedAt;
+    }
+    const cueId = next.cue.precedingEntryId;
+    if (cueId !== undefined && !entries[cueId]) delete next.cue.precedingEntryId;
+    if (next.identityId !== undefined && !identities[next.identityId]) delete next.identityId;
+    if (next.replacementHabitId !== undefined && !habits[next.replacementHabitId]) delete next.replacementHabitId;
+    out[key] = next;
+  }
+  return out;
 }
 
 function progress(v: unknown, path: string): Progress {
@@ -402,17 +500,25 @@ export function validateAppData(raw: unknown): AppData {
   if (o.schemaVersion !== SCHEMA_VERSION) fail('schemaVersion');
   const entries = record(o.entries, 'entries', entry);
   checkBookends(entries);
-  return {
+  // Read in document order, so the first error reported is the first one in the file.
+  const head = {
     schemaVersion: SCHEMA_VERSION,
     rev: num(o.rev, 'rev', { int: true, min: 0 }),
     createdAt: isoTime(o.createdAt, 'createdAt'),
     updatedAt: isoTime(o.updatedAt, 'updatedAt'),
     settings: settings(o.settings, 'settings'),
-    identities: record(o.identities, 'identities', identity),
+  } as const;
+  const identities = record(o.identities, 'identities', identity);
+  const habits = record(o.habits, 'habits', habit);
+  const checkIns = record(o.checkIns, 'checkIns', checkIn) as CheckIns;
+  const plans = absent(o.breakPlans) ? {} : record(o.breakPlans, 'breakPlans', breakPlan);
+  return {
+    ...head,
+    identities,
     entries,
-    habits: record(o.habits, 'habits', habit),
-    checkIns: record(o.checkIns, 'checkIns', checkIn) as CheckIns,
-    breakPlans: absent(o.breakPlans) ? {} : record(o.breakPlans, 'breakPlans', breakPlan),
+    habits,
+    checkIns,
+    breakPlans: repairPlans(entries, plans, habits, identities),
     progress: progress(o.progress, 'progress'),
   };
 }

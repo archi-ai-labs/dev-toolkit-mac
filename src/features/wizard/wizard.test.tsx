@@ -5,13 +5,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Route, Router, Switch } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { vi as copy } from '../../copy/vi';
-import { appData, byId, done, entry, habit, identity, keyed } from '../../domain/__fixtures__/builders';
+import { appData, byId, done, entry, habit, identity, keyed, plan } from '../../domain/__fixtures__/builders';
 import { addDays } from '../../domain/time';
-import type { AppData, FourLaws, HabitDraft } from '../../domain/types';
+import type { AppData, BreakPlan, FourLaws, HabitDraft } from '../../domain/types';
 import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
 import { useDraftStore } from '../../store/draftStore';
 import { useUIStore } from '../../store/uiStore';
+import { useStartReplacement } from '../break/start';
 import { LeversFields } from './LeversFields';
 import { useStartHabit, useStartReanchor } from './start';
 import { Wizard } from './Wizard';
@@ -39,9 +40,14 @@ function day(over: Partial<AppData> = {}): AppData {
 }
 
 /** A start button that runs the real entry hooks, plus the wizard route. */
-function Harness(props: { init?: Parameters<ReturnType<typeof useStartHabit>>[0]; reanchor?: string }) {
+function Harness(props: {
+  init?: Parameters<ReturnType<typeof useStartHabit>>[0];
+  reanchor?: string;
+  replacement?: string;
+}) {
   const start = useStartHabit();
   const reanchor = useStartReanchor();
+  const replace = useStartReplacement();
   const [n, setN] = useState(0);
   return (
     <>
@@ -50,6 +56,7 @@ function Harness(props: { init?: Parameters<ReturnType<typeof useStartHabit>>[0]
         onClick={() => {
           setN(n + 1);
           if (props.reanchor) reanchor(props.reanchor);
+          else if (props.replacement) replace(props.replacement);
           else start(props.init ?? {});
         }}
       >
@@ -68,7 +75,7 @@ function setup(opts: { data?: AppData; path?: string; draft?: HabitDraft | null 
   const location = memoryLocation({ path: opts.path ?? '/', record: true });
   render(
     <Router hook={location.hook}>
-      <Harness init={opts.init} reanchor={opts.reanchor} />
+      <Harness init={opts.init} reanchor={opts.reanchor} replacement={opts.replacement} />
     </Router>,
   );
   return location;
@@ -443,5 +450,120 @@ describe('LeversFields', () => {
     await userEvent.tab();
     expect(screen.queryByText(question)).not.toBeInTheDocument();
     expect(laws().satisfying).toEqual({ reward: 'trà sữa' });
+  });
+});
+
+describe('replacement habit from a break plan (SPEC §13.4 hand-off)', () => {
+  const r = w.replacement;
+  const PHONE = 'Lướt điện thoại trên giường';
+
+  /** day() plus the '−' entry "Lướt điện thoại trên giường" right after the alarm, carrying plan p1. */
+  function withPlan(over: Partial<BreakPlan> = {}, data = day()): AppData {
+    const phone = entry('phone', { label: PHONE, timeMin: 397, location: 'phòng ngủ', order: 1700, rating: '-' });
+    return {
+      ...data,
+      entries: { ...data.entries, phone },
+      breakPlans: byId(plan('p1', { entryId: 'phone', cue: { precedingEntryId: 'alarm', feelings: [] }, ...over })),
+    };
+  }
+
+  const behaviorDraft = (over: Partial<HabitDraft> = {}) =>
+    createDraft({ behavior: undefined, twoMinute: undefined, breakPlanId: 'p1', ...over });
+  const suggestions = () => screen.queryByRole('group', { name: r.suggestLabel });
+  const chipTexts = () =>
+    within(screen.getByRole('group', { name: r.suggestLabel }))
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+
+  it('runs from the plan to a linked habit anchored above the entry, never on it', async () => {
+    const location = setup({ data: withPlan({ need: 'rest' }), path: '/break/p1', replacement: 'p1' });
+    await start();
+
+    expect(at(location)).toBe('/new/behavior');
+    expect(screen.getByText(r.lead(PHONE, 'nghỉ cho đỡ mệt'))).toBeInTheDocument();
+    expect(chipTexts()).toEqual(r.chips.rest);
+    await userEvent.click(screen.getByRole('button', { name: 'Nhắm mắt nghe một bài nhạc' }));
+    expect(screen.getByRole('textbox', { name: 'Một người đọc sách sẽ làm gì?' })).toHaveValue('Nhắm mắt nghe một bài nhạc');
+    expect(screen.getByRole('button', { name: 'Nhắm mắt nghe một bài nhạc' })).toHaveAttribute('aria-pressed', 'true');
+    await next();
+
+    await userEvent.type(screen.getByRole('textbox', { name: w.tiny.title }), 'Nhắm mắt, nghe 1 bài');
+    await next();
+
+    expect(at(location)).toBe('/new/anchor');
+    expect(screen.getByText('Gắn sau: Chuông báo thức reo, khoảng 06:35')).toBeInTheDocument();
+    await next();
+
+    expect(at(location)).toBe('/new/review');
+    expect(screen.getByText(r.reviewLine(PHONE))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: w.review.start }));
+
+    const created = Object.values(store().habits);
+    expect(created).toHaveLength(1);
+    expect(created[0]?.anchor).toEqual({ type: 'entry', id: 'alarm' });
+    expect(store().breakPlans.p1?.replacementHabitId).toBe(created[0]?.id);
+    expect(at(location)).toBe('/');
+  });
+
+  it('names the need the user wrote under "Khác", without suggestions', () => {
+    const data = withPlan({ need: 'other', needNote: 'Cho có việc trong tay.' });
+    setup({ data, path: '/new/behavior', draft: behaviorDraft() });
+    expect(screen.getByText(r.lead(PHONE, 'cho có việc trong tay'))).toBeInTheDocument();
+    expect(suggestions()).not.toBeInTheDocument();
+  });
+
+  it('falls back to the feelings for suggestions when no need was chosen', () => {
+    setup({ data: withPlan({ cue: { feelings: ['bored', 'stressed'] } }), path: '/new/behavior', draft: behaviorDraft() });
+    expect(screen.getByText(r.leadNoNeed(PHONE))).toBeInTheDocument();
+    expect(chipTexts()).toEqual(r.chips.stress);
+  });
+
+  it('shows the lead without a chip row when neither need nor feelings name one', () => {
+    setup({ data: withPlan(), path: '/new/behavior', draft: behaviorDraft() });
+    expect(screen.getByText(r.leadNoNeed(PHONE))).toBeInTheDocument();
+    expect(suggestions()).not.toBeInTheDocument();
+  });
+
+  it('says nothing about a plan that has ended meanwhile', () => {
+    const location = setup({ data: withPlan({ status: 'ended', need: 'rest' }), path: '/new/behavior', draft: behaviorDraft() });
+    expect(at(location)).toBe('/new/behavior');
+    expect(screen.queryByText(/^Thay cho/)).not.toBeInTheDocument();
+    expect(suggestions()).not.toBeInTheDocument();
+  });
+
+  it('W-review says which habit the new one replaces, under the card', () => {
+    const draft = createDraft({ breakPlanId: 'p1', anchor: { type: 'entry', id: 'alarm' }, location: 'phòng ngủ' });
+    setup({ data: withPlan({ need: 'rest' }), path: '/new/review', draft });
+    const line = screen.getByText(r.reviewLine(PHONE));
+    expect(line.previousElementSibling).toHaveTextContent('Khi chuông báo thức reo, tôi sẽ mở sách, đọc 1 trang ở phòng ngủ.');
+  });
+
+  it('W-review has no replacement line for an ordinary habit', () => {
+    const draft = createDraft({ anchor: { type: 'entry', id: 'alarm' }, location: 'phòng ngủ' });
+    setup({ data: withPlan({ need: 'rest' }), path: '/new/review', draft });
+    expect(screen.queryByText(r.reviewLine(PHONE))).not.toBeInTheDocument();
+  });
+
+  it('W-anchor greys out an entry being cut down and says why on tap', async () => {
+    setup({ data: withPlan(), path: '/new/anchor', draft: createDraft() });
+    expect(screen.queryByRole('radio', { name: `06:37 ${PHONE}` })).not.toBeInTheDocument();
+    const others = screen.getByRole('group', { name: w.anchor.others });
+    const row = within(others).getByRole('button', { name: new RegExp(PHONE) });
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(within(others).getByText(w.anchor.unavailableBreak(PHONE))).toBeVisible();
+  });
+
+  it('W-anchor asks for another choice when the prefilled anchor has since got a live plan', async () => {
+    const location = setup({
+      data: withPlan(),
+      path: '/new/anchor',
+      draft: createDraft({ anchor: { type: 'entry', id: 'phone' }, location: 'phòng ngủ' }),
+    });
+    expect(screen.queryByText(/^Gắn sau:/)).not.toBeInTheDocument();
+    await next();
+    expect(screen.getByRole('alert')).toHaveTextContent(w.missing.anchor);
+    expect(at(location)).toBe('/new/anchor');
   });
 });

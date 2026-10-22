@@ -1,4 +1,6 @@
 import { assertAnchorTarget, chainRoot, childrenOf, maxStackOrder, sameRef, suggestReanchor } from './anchors';
+import { endedPlan, slipCheckAcked } from './breakCommands';
+import { isLive, slipCheckDue } from './breakPlan';
 import { canCommit, draftToHabit, dropStalePrep, nextIdentityOrder, syncLeverTasks } from './draft';
 import { DomainError } from './errors';
 import { checkInKey, getCheckIn } from './rhythm';
@@ -9,6 +11,7 @@ import { isDateKey, isLoggable } from './time';
 import type {
   AnchorRef,
   AppData,
+  BreakPlan,
   CheckIn,
   Command,
   Ctx,
@@ -33,7 +36,8 @@ import type {
   Weekday,
 } from './types';
 
-// Every state transition, as a pure (data, input, ctx) => AppData. SPEC §8.11.
+// Every state transition, as a pure (data, input, ctx) => AppData. SPEC §8.11, plus the break-plan
+// commands of SPEC §13.6, which live in breakCommands.ts and are re-exported here.
 // Commands never mutate their input; they return a new AppData (structural sharing is fine).
 // They do NOT bump rev/updatedAt (the store does). They throw DomainError on invalid input.
 // Callers that need the id of a created thing pass `id` in the input; otherwise ctx.newId() is used.
@@ -109,13 +113,19 @@ const putHabits = (data: AppData, list: readonly Habit[]): AppData => ({
 
 const putIdentity = (data: AppData, i: Identity): AppData => ({ ...data, identities: { ...data.identities, [i.id]: i } });
 
+const putPlans = (data: AppData, list: readonly BreakPlan[]): AppData => ({
+  ...data,
+  breakPlans: { ...data.breakPlans, ...Object.fromEntries(list.map((p) => [p.id, p])) },
+});
+
 const patchProgress = (data: AppData, patch: Partial<Progress>): AppData => ({
   ...data,
   progress: { ...data.progress, ...patch },
 });
 
-/** Re-anchors `movers` after the existing children of `target`, keeping their relative order. */
-function appendUnder(data: AppData, target: AnchorRef, movers: readonly Habit[], now: ISODateTime): Habit[] {
+/** Re-anchors `movers` after the existing children of `target`, keeping their relative order.
+ *  Returns the moved habits only; the caller writes them (putHabits). */
+export function appendUnder(data: AppData, target: AnchorRef, movers: readonly Habit[], now: ISODateTime): Habit[] {
   const ids = new Set(movers.map((h) => h.id));
   const base = maxStackOrder(data, target, ids);
   return [...movers]
@@ -270,7 +280,9 @@ export const rateEntry: Command<{ id: Id; rating: Rating | null; note?: string }
 /** Throws ANCHOR_HAS_DEPENDENTS when non-retired habits hang off the entry and reanchorTo is absent.
  *  Bookends cannot be archived (INVALID_INPUT). Dependents move after the target's existing children,
  *  keeping their relative order; retired habits stay on the archived entry as history.
- *  Prep lines attached to the entry (laws.easy.attachToEntryId) move too, see movePreps. */
+ *  Prep lines attached to the entry (laws.easy.attachToEntryId) move too, see movePreps.
+ *  The entry's live break plan ends in the same command (SPEC §13.6), so one undo restores both. Plans
+ *  that only use the entry as their cue are untouched: cueEntry falls back. */
 export const archiveEntry: Command<{ id: Id; reanchorTo?: AnchorRef }> = (data, { id, reanchorTo }, ctx) => {
   const e = activeEntry(data, id);
   if (e.role) throw invalid({ entryId: id, reason: 'bookend' });
@@ -289,7 +301,26 @@ export const archiveEntry: Command<{ id: Id; reanchorTo?: AnchorRef }> = (data, 
     );
     next = putHabits(next, appendUnder(next, reanchorTo, dependents, ctx.now));
   }
-  return movePreps(data, next, id, reanchorTo, ctx);
+  next = movePreps(data, next, id, reanchorTo, ctx);
+  const live = Object.values(data.breakPlans).filter((p) => p.entryId === id && isLive(p));
+  return live.length === 0 ? next : putPlans(next, live.map((p) => endedPlan(p, ctx.now)));
+};
+
+/** "Chuyển" in the dependents block after a plan ends (SPEC §13.4 B1): the entry's direct non-retired
+ *  habits move after the existing children of `to`, keeping their order, once assertAnchorTarget accepts
+ *  `to` (NOT_FOUND, ANCHOR_NOT_ELIGIBLE, ANCHOR_CYCLE). Habits stacked on them move with them. A no-op
+ *  when the entry has no such habits, or when `to` is the entry itself. */
+export const moveChildren: Command<{ entryId: Id; to: AnchorRef }> = (data, { entryId, to }, ctx) => {
+  const e = activeEntry(data, entryId);
+  const children = childrenOf(data, { type: 'entry', id: e.id });
+  if (children.length === 0 || sameRef(to, { type: 'entry', id: e.id })) return data;
+  assertAnchorTarget(
+    data,
+    to,
+    ctx.today,
+    children.map((h) => h.id),
+  );
+  return putHabits(data, appendUnder(data, to, children, ctx.now));
 };
 
 /** After `entryId` was archived (`before` is the data just before), every live habit whose prep hung
@@ -388,7 +419,11 @@ export const restoreIdentity: Command<{ id: Id }> = (data, { id }, ctx) => {
 
 // ----- habits -----
 
-/** Throws DRAFT_INCOMPLETE unless canCommit(draft). Side effects per SPEC §5 Flow B "Commit side effects". */
+/** Throws DRAFT_INCOMPLETE unless canCommit(draft). Side effects per SPEC §5 Flow B "Commit side effects".
+ *  A replacement habit (draft.breakPlanId naming a live plan) is linked as that plan's
+ *  replacementHabitId; a missing or ended plan is ignored (SPEC §13.6). A replacement is one of the ways
+ *  the two-slips check offers to adjust, so linking it also acks a due check. The ack waits for the
+ *  commit, not the hand-off, because the wizard can still be abandoned. */
 export const createHabitFromDraft: Command<{ draft: HabitDraft; id?: Id }> = (data, { draft, id }, ctx) => {
   if (draft.mode !== 'create') throw invalid({ mode: draft.mode });
   if (!canCommit(draft)) throw new DomainError('DRAFT_INCOMPLETE');
@@ -399,6 +434,12 @@ export const createHabitFromDraft: Command<{ draft: HabitDraft; id?: Id }> = (da
   if (entryPatch) {
     const entry = activeEntry(next, entryPatch.id);
     next = putEntries(next, [{ ...entry, ...entryPatch.patch, updatedAt: ctx.now }]);
+  }
+  const plan = draft.breakPlanId === undefined ? undefined : next.breakPlans[draft.breakPlanId];
+  if (plan && isLive(plan)) {
+    const linked: BreakPlan = { ...plan, replacementHabitId: habit.id, updatedAt: ctx.now };
+    const due = slipCheckDue(plan, next.entries[plan.entryId], ctx.today);
+    next = putPlans(next, [due ? slipCheckAcked(linked, ctx.today) : linked]);
   }
   return next;
 };
@@ -703,3 +744,22 @@ export const updateSettings: Command<Partial<Settings>> = (data, input) => {
 
 // Re-exported for callers that build laws patches.
 export type { FourLaws };
+
+// Break-plan commands (SPEC §13.6), so features import every command from one module.
+export {
+  ackSlipCheck,
+  addPlanTask,
+  clearSlip,
+  completePlanTask,
+  createBreakPlan,
+  endBreakPlan,
+  logAvoided,
+  logSlip,
+  recordPlanReview,
+  removePlanTask,
+  snoozePlanReview,
+  uncompletePlanTask,
+  unlogAvoided,
+  updateBreakPlan,
+  type BreakPlanPatch,
+} from './breakCommands';

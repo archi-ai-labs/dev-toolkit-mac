@@ -1,16 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { paths } from '../../app/routes';
+import { paths, useNav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { upsertIdentity } from '../../domain/commands';
 import { sameText } from '../../domain/text';
 import type { Id, IdentitySummary, VoteStroke } from '../../domain/types';
 import { voteStrokes } from '../../domain/votes';
 import { apply } from '../../store/appStore';
-import { useData, useIdentitySummaries, useToday } from '../../store/selectors';
+import { useData, useIdentitySummaries, usePlanSummaries, useToday, type PlanSummary } from '../../store/selectors';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Icon } from '../../ui/Icon';
-import { Screen } from '../../ui/Layout';
+import { RowButton, Screen, SectionHeading } from '../../ui/Layout';
 import { Tally } from '../../ui/Tally';
 import { useStartHabit } from '../wizard/start';
 import { AppLink } from './AppLink';
@@ -22,6 +22,7 @@ import { StatementEditor, type StatementValue } from './StatementEditor';
 export function IdentitiesScreen() {
   const t = vi.identities;
   const summaries = useIdentitySummaries();
+  const plans = usePlanSummaries();
   const data = useData();
   const { today } = useToday();
   const startHabit = useStartHabit();
@@ -29,6 +30,19 @@ export function IdentitiesScreen() {
 
   const active = summaries.filter((x) => !x.identity.archivedAt);
   const archived = summaries.filter((x) => x.identity.archivedAt);
+
+  // Live plans under the identity they serve; those with none (or an archived one) go to "Đang bớt".
+  const { plansFor, unfiled } = useMemo(() => {
+    const shown = new Set(summaries.filter((x) => !x.identity.archivedAt).map((x) => x.identity.id));
+    const byIdentity = new Map<Id, PlanSummary[]>();
+    const rest: PlanSummary[] = [];
+    for (const p of plans) {
+      const id = p.identity?.id;
+      if (id !== undefined && shown.has(id)) byIdentity.set(id, [...(byIdentity.get(id) ?? []), p]);
+      else rest.push(p);
+    }
+    return { plansFor: byIdentity, unfiled: rest };
+  }, [plans, summaries]);
 
   // All-time strokes per identity; the field shows the newest that fit.
   const strokes = useMemo(() => {
@@ -78,6 +92,7 @@ export function IdentitiesScreen() {
           key={x.identity.id}
           summary={x}
           strokes={strokes.get(x.identity.id) ?? []}
+          plans={plansFor.get(x.identity.id) ?? []}
           linkRef={(el) => {
             if (el) statementLinks.current.set(x.identity.id, el);
             else statementLinks.current.delete(x.identity.id);
@@ -101,6 +116,8 @@ export function IdentitiesScreen() {
         )}
       </div>
 
+      {unfiled.length > 0 && <PlansGroup plans={unfiled} />}
+
       {archived.length > 0 && <ArchivedGroup archived={archived} />}
     </Screen>
   );
@@ -109,11 +126,12 @@ export function IdentitiesScreen() {
 interface IdentitySectionProps {
   summary: IdentitySummary;
   strokes: readonly VoteStroke[];
+  plans: readonly PlanSummary[];
   linkRef: (el: HTMLAnchorElement | null) => void;
   onAddHabit: () => void;
 }
 
-function IdentitySection({ summary, strokes, linkRef, onAddHabit }: IdentitySectionProps) {
+function IdentitySection({ summary, strokes, plans, linkRef, onAddHabit }: IdentitySectionProps) {
   const t = vi.identities;
   const headingId = useId();
   const { identity, habits, total, p7, p30 } = summary;
@@ -139,11 +157,45 @@ function IdentitySection({ summary, strokes, linkRef, onAddHabit }: IdentitySect
         <p className={s.pace}>{t.pace(p7, p30)}</p>
       </div>
       <HabitList habits={habits} label={t.habitsLabel(identity.statement)} />
+      <PlanRows plans={plans} />
       <div className={s.addHabit}>
         <Button variant="secondary" onClick={onAddHabit}>
           {t.addHabit}
         </Button>
       </div>
+    </section>
+  );
+}
+
+/** "Bớt: {label}" rows, each opening its plan sheet. Mực and Chì only: the plan sits on an observed
+ *  entry, so nothing here reads as something added (SPEC §13.1 color rule). Nothing for no plans. */
+function PlanRows({ plans }: { plans: readonly PlanSummary[] }) {
+  const t = vi.identities;
+  const { go } = useNav();
+  if (plans.length === 0) return null;
+  return (
+    <ul className={s.plans}>
+      {plans.map((p) => (
+        <li key={p.plan.id}>
+          <RowButton
+            label={t.planRow(p.entry.label)}
+            sub={t.planSub(p.total)}
+            chevron
+            onClick={() => go(paths.breakPlan(p.plan.id))}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "Đang bớt": live plans that serve no active identity, after the identities. */
+function PlansGroup({ plans }: { plans: readonly PlanSummary[] }) {
+  const headingId = useId();
+  return (
+    <section className={s.plansGroup} aria-labelledby={headingId}>
+      <SectionHeading id={headingId}>{vi.identities.plansHeading}</SectionHeading>
+      <PlanRows plans={plans} />
     </section>
   );
 }

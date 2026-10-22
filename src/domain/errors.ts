@@ -6,6 +6,9 @@ export type DomainErrorCode =
   | 'DATE_NOT_LOGGABLE'
   | 'DRAFT_INCOMPLETE'
   | 'INVALID_INPUT'
+  | 'PLAN_NOT_ELIGIBLE'
+  | 'PLAN_INCOMPLETE'
+  | 'PLAN_NOT_ACTIVE'
   | 'SCHEMA_NEWER';
 
 // Explicit fields: constructor parameter properties are not erasable syntax.

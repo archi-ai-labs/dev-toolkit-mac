@@ -16,6 +16,7 @@ export const CARD_TOOL: Partial<Record<CardSlug, CardTool>> = {
   nhin: 'editDay',
   phieu: 'identities',
   gan: 'newHabit',
+  bot: 'breakPick',
 };
 
 export function cardTitle(slug: CardSlug): string {

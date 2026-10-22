@@ -22,6 +22,11 @@ export const identities = {
   resumeLabel: (habit: string) => `Tiếp tục: ${habit}`,
   addHabit: 'Thêm thói quen cho người này',
 
+  /** Live break plans (SPEC §13.2): under their identity, after its habits, or in the "Đang bớt" group. */
+  planRow: (label: string) => `Bớt: ${label}`,
+  planSub: (n: number) => `Đã tránh ${n} lần`,
+  plansHeading: 'Đang bớt',
+
   addIdentity: 'Thêm một người',
   empty: 'Bạn chưa viết câu “Tôi là người…” nào.',
   writeFirst: 'Viết câu đầu tiên',

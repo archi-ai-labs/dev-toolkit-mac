@@ -28,6 +28,7 @@ import {
   makeEntry,
   makeHabit,
   makeIdentity,
+  makePlan,
   sleep,
   wake,
 } from './testFactories';
@@ -131,6 +132,75 @@ describe('visibleSteps', () => {
 
   it('shows only the anchor step when re-anchoring', () => {
     expect(visibleSteps(makeDraft({ mode: 'reanchor', reanchorHabitId: 'h' }), makeData())).toEqual(['anchor']);
+  });
+});
+
+describe('newDraft for a replacement habit (SPEC §13.4 hand-off)', () => {
+  /** e1 (cue, anchor of the replacement) then minus (−) with plan p under identity i2. */
+  const withPlan = (over: Parameters<typeof makePlan>[0] = { id: 'p' }) =>
+    makeData({
+      entries: [
+        wake(),
+        makeEntry({ id: 'e1', order: 2000, label: 'Ăn tối', location: 'bàn ăn' }),
+        makeEntry({ id: 'minus', order: 3000, label: 'Xem YouTube trên sofa', rating: '-' }),
+        sleep(),
+      ],
+      identities: two,
+      plans: [makePlan({ entryId: 'minus', identityId: 'i2', ...over })],
+    });
+
+  it("carries breakPlanId into the draft and presets the plan's identity", () => {
+    expect(newDraft(withPlan(), { anchor: entryRef('e1'), breakPlanId: 'p' }, NOW_ISO)).toEqual({
+      mode: 'create',
+      anchor: entryRef('e1'),
+      identity: { existingId: 'i2' },
+      schedule: { kind: 'daily' },
+      location: 'bàn ăn',
+      laws: {},
+      dismissed: [],
+      breakPlanId: 'p',
+      startedAt: NOW_ISO,
+    });
+  });
+
+  it('an explicit identity wins over the plan identity', () => {
+    const d = newDraft(withPlan(), { breakPlanId: 'p', identity: { existingId: 'i1' } }, NOW_ISO);
+    expect(d.identity).toEqual({ existingId: 'i1' });
+  });
+
+  it('presets nothing for a plan without an identity, an archived identity, an ended plan or an unknown id', () => {
+    const archived: AppData = {
+      ...withPlan(),
+      identities: {
+        i1: makeIdentity({ id: 'i1' }),
+        i2: makeIdentity({ id: 'i2', order: 2, statement: 'giữ sức khỏe', archivedAt: NOW_ISO }),
+      },
+    };
+    const cases: [AppData, string][] = [
+      [withPlan({ id: 'p', identityId: undefined }), 'p'],
+      [archived, 'p'],
+      [withPlan({ id: 'p', status: 'ended', endedAt: NOW_ISO, reviewOn: undefined }), 'p'],
+      [withPlan(), 'nope'],
+    ];
+    for (const [data, breakPlanId] of cases) {
+      const d = newDraft(data, { breakPlanId }, NOW_ISO);
+      // With i2 archived, i1 is the only active identity, so the v1 rule preselects it.
+      if (data === archived) expect(d.identity).toEqual({ existingId: 'i1' });
+      else expect(d).not.toHaveProperty('identity');
+      expect(d.breakPlanId).toBe(breakPlanId);
+    }
+  });
+
+  it('without breakPlanId the draft has none', () => {
+    expect(newDraft(withPlan(), {}, NOW_ISO)).not.toHaveProperty('breakPlanId');
+  });
+
+  it('an entry with a live plan never counts as the chosen anchor; once the plan ends it does', () => {
+    const draft = completeDraft({ anchor: entryRef('minus'), identity: { existingId: 'i1' } });
+    expect(validateStep('anchor', draft, withPlan(), TODAY)).toMatchObject({ ok: false, missing: 'anchor' });
+    expect(validateStep('review', draft, withPlan(), TODAY)).toMatchObject({ ok: false, missing: 'anchor' });
+    const ended = withPlan({ id: 'p', status: 'ended', endedAt: NOW_ISO, reviewOn: undefined });
+    expect(validateStep('anchor', draft, ended, TODAY)).toMatchObject({ ok: true });
   });
 });
 

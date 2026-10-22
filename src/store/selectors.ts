@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { anchorCandidates } from '../domain/anchors';
+import { avoidedTotal, isLive, livePlanFor } from '../domain/breakPlan';
 import { habitStats, pendingConfirmations } from '../domain/rhythm';
 import { sortedEntries } from '../domain/scorecard';
 import { buildTimeline } from '../domain/timeline';
-import type { DateKey, HabitDraft, Id, Identity, Minute } from '../domain/types';
+import type { BreakPlan, DateKey, HabitDraft, Id, Identity, Minute, ScorecardEntry } from '../domain/types';
 import { identitySummaries } from '../domain/votes';
 import { useClock } from '../platform/clock';
 import { useAppStore } from './appStore';
@@ -71,4 +72,38 @@ export function usePendingConfirmations() {
   const data = useData();
   const { today } = useToday();
   return useMemo(() => pendingConfirmations(data, today), [data, today]);
+}
+
+// ---------- break plans (v1.1) ----------
+
+export function usePlan(id: Id | undefined): BreakPlan | undefined {
+  return useAppStore((s) => (id ? s.data.breakPlans[id] : undefined));
+}
+
+export function useLivePlan(entryId: Id | undefined): BreakPlan | undefined {
+  const data = useData();
+  return useMemo(() => (entryId ? livePlanFor(data, entryId) : undefined), [data, entryId]);
+}
+
+export interface PlanSummary {
+  plan: BreakPlan;
+  entry: ScorecardEntry;
+  total: number;
+  /** The plan's identity when it is set and not archived. */
+  identity?: Identity;
+}
+
+/** Live plans whose entry still exists, in day order (for Bản thân and B0). */
+export function usePlanSummaries(): PlanSummary[] {
+  const data = useData();
+  return useMemo(() => {
+    const out: PlanSummary[] = [];
+    for (const plan of Object.values(data.breakPlans)) {
+      const entry = data.entries[plan.entryId];
+      if (!isLive(plan) || !entry || entry.archivedAt) continue;
+      const identity = plan.identityId ? data.identities[plan.identityId] : undefined;
+      out.push({ plan, entry, total: avoidedTotal(plan), identity: identity && !identity.archivedAt ? identity : undefined });
+    }
+    return out.sort((a, b) => a.entry.order - b.entry.order);
+  }, [data]);
 }

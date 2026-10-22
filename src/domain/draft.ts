@@ -7,6 +7,7 @@ import {
   maxStackOrder,
   stackTail,
 } from './anchors';
+import { isLive, livePlanFor } from './breakPlan';
 import { DomainError } from './errors';
 import { canAnchor } from './rhythm';
 import { covers, currentLevel, DAILY, normalizeSchedule, scheduleDays, scheduleOn } from './schedule';
@@ -42,6 +43,8 @@ const NUDGE_DAYS = 14;
 export interface DraftInit {
   anchor?: AnchorRef;
   identity?: { existingId: Id };
+  /** A replacement habit started from a break plan (SPEC §13.4 hand-off). */
+  breakPlanId?: Id;
 }
 
 const activeIdentities = (data: AppData): Identity[] =>
@@ -60,12 +63,21 @@ function anchorSchedule(data: AppData, ref: AnchorRef): Schedule {
   return data.habits[ref.id]?.schedules.at(-1)?.value ?? DAILY;
 }
 
-/** mode 'create'. Preselects the identity (init, else the only active one). Prefills schedule from an
- *  entry anchor's schedule (else daily) and location from anchorLocation(). */
+/** The identity of the plan a replacement habit is started from, when the plan is live and its
+ *  identity active. */
+function planIdentity(data: AppData, planId: Id | undefined): { existingId: Id } | undefined {
+  const plan = planId === undefined ? undefined : data.breakPlans[planId];
+  const ident = plan && isLive(plan) && plan.identityId !== undefined ? data.identities[plan.identityId] : undefined;
+  return ident && !ident.archivedAt ? { existingId: ident.id } : undefined;
+}
+
+/** mode 'create'. Preselects the identity (init, else the identity of the plan named by
+ *  init.breakPlanId, else the only active one). Carries init.breakPlanId into the draft. Prefills
+ *  schedule from an entry anchor's schedule (else daily) and location from anchorLocation(). */
 export function newDraft(data: AppData, init: DraftInit, startedAt: ISODateTime): HabitDraft {
   const active = activeIdentities(data);
   const only = active.length === 1 ? active[0] : undefined;
-  const identity = init.identity ?? (only ? { existingId: only.id } : undefined);
+  const identity = init.identity ?? planIdentity(data, init.breakPlanId) ?? (only ? { existingId: only.id } : undefined);
   const location = init.anchor ? anchorLocation(data, init.anchor) : undefined;
   return {
     mode: 'create',
@@ -75,6 +87,7 @@ export function newDraft(data: AppData, init: DraftInit, startedAt: ISODateTime)
     ...(location ? { location } : {}),
     laws: {},
     dismissed: [],
+    ...(init.breakPlanId === undefined ? {} : { breakPlanId: init.breakPlanId }),
     startedAt,
   };
 }
@@ -130,9 +143,11 @@ function anchorResolves(data: AppData, ref: AnchorRef | undefined): boolean {
 
 /** The first missing field the step needs, in the order the step asks for them. */
 function missingFor(step: WizardStep, draft: HabitDraft, data: AppData): DraftMissing | undefined {
-  // Nothing follows the sleep bookend in the day, so it never counts as a chosen anchor.
+  // Nothing follows the sleep bookend in the day, so it never counts as a chosen anchor. Nor does an
+  // entry with a live break plan (SPEC §13.6), which a saved draft may still point at.
+  const entryAnchor = draft.anchor?.type === 'entry' ? data.entries[draft.anchor.id] : undefined;
   const anchorOk =
-    anchorResolves(data, draft.anchor) && !(draft.anchor?.type === 'entry' && data.entries[draft.anchor.id]?.role === 'sleep');
+    anchorResolves(data, draft.anchor) && entryAnchor?.role !== 'sleep' && !(entryAnchor && livePlanFor(data, entryAnchor.id));
   const checks: Record<WizardStep, [DraftMissing, boolean][]> = {
     identity: [['identity', hasIdentity(draft, data)]],
     behavior: [['behavior', !!filled(draft.behavior)]],

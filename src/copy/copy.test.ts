@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { looksRecurring } from '../domain/breakPlan';
 import type { Candidate } from '../domain/types';
 import {
   formatDateLong,
@@ -9,7 +10,20 @@ import {
   scheduleLabel,
   weekdayList,
 } from './format';
-import { cueLead, habitRowName, identityLine, planSentence, reasonLine, voteLine } from './sentences';
+import {
+  avoidLoggedLine,
+  contractText,
+  cueLead,
+  habitRowName,
+  identityLine,
+  noteWithChip,
+  planCueLine,
+  planSentence,
+  reasonLine,
+  slipNotesLine,
+  statementLine,
+  voteLine,
+} from './sentences';
 import { vi } from './vi';
 
 // SPEC §10 "Copy lint": every string in `vi`, every output of its interpolation functions, and the
@@ -38,8 +52,9 @@ const BANNED: readonly { label: string; re: RegExp }[] = [
   'dòng ngày',
 ].map((w) => ({ label: w, re: word(w) }));
 
-/** "Thoả", "Xoá", "khoẻ", "Huỷ": the spec spells these Thỏa, Xóa, khỏe, Hủy. */
-const OLD_TONE_PLACEMENT = /(o[áàảãạ]|o[éèẻẽẹ]|u[ýỳỷỹỵ])(?!\p{L})/iu;
+/** "Thoả", "Xoá", "khoẻ", "Huỷ": the spec spells these Thỏa, Xóa, khỏe, Hủy. The "u" of "qu" belongs
+ *  to the consonant, so "quý" and "quỹ" are spelled right and are not flagged (SPEC §13.7). */
+const OLD_TONE_PLACEMENT = /(o[áàảãạ]|o[éèẻẽẹ]|(?<!q)u[ýỳỷỹỵ])(?!\p{L})/iu;
 const DAY_COUNTER = /\d+\s*ngày liền/iu;
 const ALL_CAPS_WORD = new RegExp(String.raw`(?<!${L})\p{Lu}{3,}(?!${L})`, 'u');
 
@@ -147,9 +162,78 @@ describe('copy lint (SPEC §10)', () => {
       identityLine: identityLine(['đọc sách', 'giữ sức khỏe', 'viết code cẩn thận']),
       voteLine: voteLine('đọc sách'),
       reasonLine: reasonLine(candidate),
+      planCueLine: planCueLine('Chuông báo thức reo', 390, 'phòng ngủ'),
+      'planCueLine(label)': planCueLine('Ăn tối'),
+      'planCueLine(label, time)': planCueLine('Ăn tối', 1140),
+      'planCueLine(label, place)': planCueLine('Ăn tối', undefined, 'ở bàn ăn'),
+      'statementLine(iAm)': statementLine('iAm', 'để điện thoại ngoài phòng ngủ'),
+      'statementLine(iAmNot)': statementLine('iAmNot', 'lướt điện thoại trên giường'),
+      'avoidLoggedLine(statement)': avoidLoggedLine(3, 'đọc sách.'),
+      avoidLoggedLine: avoidLoggedLine(1, undefined),
+      slipNotesLine: slipNotesLine(['vừa ăn tối xong.', 'mệt sau giờ làm']),
+      noteWithChip: noteWithChip('vừa tắt báo thức.', 'Căng thẳng'),
+      contractText: contractText({
+        statement: { kind: 'iAmNot', text: 'xem YouTube trên sofa' },
+        dateLong: formatDateLong('2026-10-17'),
+        label: 'Xem YouTube trên sofa',
+        tasks: ['Tắt tự động phát tập tiếp theo', 'Đăng xuất tài khoản xem video trên TV'],
+        consequence: 'rửa bát cả tuần',
+        partner: 'Lan',
+      }),
+      'contractText(minimal)': contractText({
+        dateLong: formatDateLong('2026-10-22'),
+        label: 'Lướt điện thoại trên giường',
+        tasks: ['Chuyển cục sạc ra khỏi phòng ngủ'],
+      }),
+      'contractText(iAm, partner only)': contractText({
+        statement: { kind: 'iAm', text: 'để điện thoại ngoài phòng ngủ' },
+        dateLong: formatDateLong('2026-10-22'),
+        label: 'Lướt điện thoại trên giường',
+        tasks: ['Chuyển cục sạc ra khỏi phòng ngủ'],
+        partner: 'Lan',
+      }),
     };
     const problems = Object.entries(outputs).flatMap(([path, text]) => lint(path, text));
     expect(problems).toEqual([]);
+  });
+});
+
+describe('break plan copy (SPEC §13.7)', () => {
+  const walked = walk(vi.breakPlan, 'breakPlan', { strings: [], unrenderable: [] });
+  const rendered = (prefix: string) => walked.strings.some((s) => s.path.startsWith(prefix));
+
+  it('walks every area of vi.breakPlan, functions included', () => {
+    for (const area of Object.keys(vi.breakPlan)) expect(rendered(`breakPlan.${area}`), area).toBe(true);
+    expect(rendered('breakPlan.contract.from(')).toBe(true);
+    expect(rendered('breakPlan.row.pileName(')).toBe(true);
+    expect(rendered('breakPlan.cuePlace(')).toBe(true);
+  });
+
+  it('follows the copy rules', () => {
+    expect(walked.strings.flatMap(({ path, text }) => lint(path, text))).toEqual([]);
+  });
+
+  it('renders every interpolation from strings and numbers alone', () => {
+    expect(walked.unrenderable).toEqual([]);
+  });
+
+  const byLever: Record<string, Record<string, readonly string[]>> = vi.breakPlan.suggest;
+  const chips = Object.entries(byLever).flatMap(([lever, byTopic]) =>
+    Object.entries(byTopic).flatMap(([topic, list]) => list.map((text) => ({ lever, topic, text }))),
+  );
+
+  it.each(chips)('$lever/$topic "$text" is a one-time change, not one to remember each time', ({ text }) => {
+    expect(looksRecurring(text)).toBe(false);
+  });
+
+  it('suggests something for every topic under both levers, with no text offered twice', () => {
+    const { hide, block } = vi.breakPlan.suggest;
+    expect(Object.keys(block)).toEqual(Object.keys(hide));
+    for (const topic of Object.keys(hide) as (keyof typeof hide)[]) {
+      const both = [...hide[topic], ...block[topic]];
+      expect(both.length, topic).toBeGreaterThan(0);
+      expect(new Set(both.map((t) => t.toLocaleLowerCase('vi'))).size, topic).toBe(both.length);
+    }
   });
 });
 
@@ -167,6 +251,8 @@ describe('the lint itself', () => {
     expect(lint('today.x', 'Hợp nhất')).toHaveLength(1);
     expect(lint('today.x', '')).toHaveLength(1);
     expect(lint('today.x', 'Đếm hạt')).toHaveLength(1);
+    expect(lint('today.x', 'Huỷ')).toHaveLength(1);
+    expect(lint('today.x', 'Khoẻ')).toHaveLength(1);
   });
 
   it('matches whole words only, so ordinary Vietnamese passes', () => {
@@ -175,5 +261,13 @@ describe('the lint itself', () => {
     expect(lint('today.x', 'Hợp nhất hai việc')).toEqual([]);
     expect(lint('today.x', 'Xem TV')).toEqual([]);
     expect(lint('today.x', '121 ngày')).toEqual([]);
+  });
+
+  it('does not flag the "u" of "qu" (quý, quỹ), which belongs to the consonant', () => {
+    expect(lint('today.x', 'Quý một')).toEqual([]);
+    expect(lint('today.x', 'Một khoản quỹ')).toEqual([]);
+    expect(lint('today.x', 'Quỹ chung')).toEqual([]);
+    // The old placement is still caught after any other consonant.
+    expect(lint('today.x', 'Thuỷ')).toHaveLength(1);
   });
 });

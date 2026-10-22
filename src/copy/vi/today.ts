@@ -44,9 +44,22 @@ export const today = {
   backfillLater: 'Để sau',
 
   // ----- timeline items -----
-  /** "06:50, Đánh răng, đánh giá: có giúp" (+ ", hôm nay không có"). Time and rating are optional. */
-  entryName: (time: string | undefined, label: string, ratingSpoken: string | undefined, scheduledToday: boolean) =>
-    [time, label, ratingSpoken ? `đánh giá: ${ratingSpoken}` : undefined, scheduledToday ? undefined : 'hôm nay không có']
+  /** "06:50, Đánh răng, đánh giá: có giúp" (+ ", hôm nay không có"). Time and rating are optional.
+   *  `planState` (vi.breakPlan.row.entryActive) ends the name of an entry with a live break plan. */
+  entryName: (
+    time: string | undefined,
+    label: string,
+    ratingSpoken: string | undefined,
+    scheduledToday: boolean,
+    planState?: string,
+  ) =>
+    [
+      time,
+      label,
+      ratingSpoken ? `đánh giá: ${ratingSpoken}` : undefined,
+      scheduledToday ? undefined : 'hôm nay không có',
+      planState,
+    ]
       .filter((s): s is string => Boolean(s))
       .join(', '),
   prepLine: (text: string) => `Chuẩn bị: ${text}`,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { moveEntry, retireHabit } from './commands';
 import { buildTimeline, nextUp } from './timeline';
 import {
+  NOW_ISO,
   TODAY,
   back,
   checkIn,
@@ -16,7 +17,7 @@ import {
   sleep,
   wake,
 } from './testFactories';
-import type { AppData, Habit, ScorecardEntry, TimelineItem } from './types';
+import type { AppData, BreakPlan, Habit, PlanEvent, ScorecardEntry, TimelineItem } from './types';
 import { votes } from './votes';
 
 const NONE: ReadonlySet<string> = new Set();
@@ -412,5 +413,85 @@ describe('nextUp', () => {
       checkIns: Object.fromEntries(['h1', 'h2', 'h3'].map((id) => [`${id}|${TODAY}`, checkIn(id, TODAY, 'done')])),
     };
     expect(nextUp(build(all, hm(7, 5)))).toBeUndefined();
+  });
+});
+
+describe('break plans (SPEC §13.5)', () => {
+  const avoided = (date: string, n = 0): PlanEvent => ({ date, at: `${date}T02:${String(n).padStart(2, '0')}:00.000Z`, type: 'avoided' });
+  const plan = (id: string, entryId: string, over: Partial<BreakPlan> = {}): BreakPlan => ({
+    id,
+    entryId,
+    cue: { feelings: [] },
+    invisible: [{ id: `${id}-t`, text: 'Chuyển cục sạc ra khỏi phòng ngủ', createdAt: NOW_ISO }],
+    difficult: [],
+    events: [],
+    reviews: [],
+    startDate: back(3),
+    status: 'active',
+    reviewOn: back(-4),
+    createdAt: NOW_ISO,
+    updatedAt: NOW_ISO,
+    ...over,
+  });
+  const ended = (id: string, entryId: string) => {
+    const { reviewOn: _drop, ...rest } = plan(id, entryId, { status: 'ended', endedAt: NOW_ISO });
+    return rest;
+  };
+  const withPlans = (data: AppData, ...plans: BreakPlan[]): AppData => ({
+    ...data,
+    breakPlans: Object.fromEntries(plans.map((p) => [p.id, p])),
+  });
+
+  it('an entry item carries plan iff its entry has a live plan', () => {
+    const data = withPlans(makeData({ entries: dayOf() }), plan('p', 'e1'));
+    const items = build(data, EARLY);
+    expect(entryItem(items, 'e1')?.plan).toMatchObject({ planId: 'p', total: 0, today: 0, recent: 0, strokes: [] });
+    expect(entryItem(items, 'e1')?.plan?.line).toEqual({ kind: 'task', lever: 'hide', task: data.breakPlans.p?.invisible[0] });
+    const e2 = entryItem(items, 'e2');
+    expect(e2 && 'plan' in e2).toBe(false);
+  });
+
+  it('an ended plan gives no plan, and leaves the item as in v1', () => {
+    const base = makeData({ entries: dayOf() });
+    const data = withPlans(base, ended('p', 'e1'));
+    const item = entryItem(build(data, EARLY), 'e1');
+    expect(item && 'plan' in item).toBe(false);
+    expect(build(data, EARLY)).toEqual(build(base, EARLY));
+  });
+
+  it('planRow.recent matches the 28-day strokes', () => {
+    const events = [avoided(back(40)), avoided(back(28)), avoided(back(27)), avoided(back(1)), avoided(TODAY, 1), avoided(TODAY, 2)];
+    const data = withPlans(makeData({ entries: dayOf() }), plan('p', 'e1', { startDate: back(40), events }));
+    const row = entryItem(build(data, EARLY), 'e1')?.plan;
+    expect(row).toMatchObject({ total: 6, today: 2, recent: 4 });
+    expect(row?.recent).toBe(row?.strokes.length);
+    expect(row?.strokes.map((s) => s.date)).toEqual([back(27), back(1), TODAY, TODAY]);
+  });
+
+  describe('collapsing', () => {
+    // wake, a..g (07:00–08:00, no habits), sleep: a..g is one quiet run.
+    const quietDay = () =>
+      makeData({
+        entries: [
+          wake(),
+          ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id, i) => makeEntry({ id, order: 2000 + i * 1000, timeMin: hm(7, i * 10) })),
+          sleep(),
+        ],
+      });
+
+    it('without plans the whole run collapses', () => {
+      expect(seq(build(quietDay(), EARLY))).toContain('C:a,b,c,d,e,f,g');
+    });
+
+    it('a live-plan entry and its direct neighbours never collapse', () => {
+      const mid = build(withPlans(quietDay(), plan('p', 'd')), EARLY);
+      expect(mid.some((it) => it.kind === 'collapsed')).toBe(false);
+      const first = build(withPlans(quietDay(), plan('p', 'a')), EARLY);
+      expect(seq(first)).toEqual(['E:wake', 'E:a', 'E:b', 'C:c,d,e,f,g', 'gap:900', 'E:sleep', 'sleep:450']);
+    });
+
+    it('an ended plan does not keep the entry visible', () => {
+      expect(seq(build(withPlans(quietDay(), ended('p', 'd')), EARLY))).toContain('C:a,b,c,d,e,f,g');
+    });
   });
 });

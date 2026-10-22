@@ -68,6 +68,9 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/**/*.test.tsx', 'src/store/**/*.test.ts', 'src/platform/**/*.test.ts'],
           setupFiles: ['src/test/setup.ts'],
+          // Whole-app flows typing through userEvent take up to ~5.5s when the full suite runs in
+          // parallel; the 5s default made them fail at random.
+          testTimeout: 15_000,
         },
       },
     ],

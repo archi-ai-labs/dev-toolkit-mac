@@ -11,7 +11,7 @@ import { setFixedNow } from '../platform/clock';
 import { newId } from '../platform/ids';
 import { useAppStore } from '../store/appStore';
 import { useDraftStore } from '../store/draftStore';
-import { at, day, hashPath, NOW, renderApp, resetStores, settle, store, TODAY } from '../test/appHarness';
+import { at, day, goBack, hashPath, NOW, renderApp, resetStores, settle, store, TODAY } from '../test/appHarness';
 
 /** A sweep renders the whole app once per route; on a busy machine that outlasts the 5 s default. */
 const SWEEP_TIMEOUT_MS = 30_000;
@@ -56,8 +56,7 @@ describe('the app shell', () => {
     expect(window.history.state).toEqual({ nepDepth: 1 });
     await settle();
     expect(document.querySelector('dialog[open]')).not.toBeNull();
-    act(() => window.history.back());
-    await settle();
+    await goBack();
     expect(hashPath()).toBe('/');
   });
 });
@@ -76,6 +75,18 @@ describe('every route renders without the error boundary', () => {
       ...Object.keys(data.habits).flatMap((id) => [`/habit/${id}`, `/habit/${id}/edit`]),
       ...Object.keys(data.identities).map((id) => `/identities/${id}`),
       ...Object.keys(data.entries).map((id) => `/entry/${id}`),
+      '/about/bot',
+      '/break/pick',
+      ...Object.values(data.breakPlans).flatMap((p) => [
+        `/break/${p.id}`,
+        `/break/${p.id}/reflect`,
+        `/break/${p.id}/contract`,
+        ...['who', 'cue', 'hide', 'attract', 'block', 'contract'].map((part) => `/break/${p.id}/edit/${part}`),
+        `/break/new/${p.entryId}/cue`,
+      ]),
+      ...Object.values(data.entries)
+        .filter((e) => e.rating === '-' && !e.role)
+        .map((e) => `/break/new/${e.id}/cue`),
     ];
     const results = [];
     for (const p of paths) results.push(await visit(data, p, 'demo'));
@@ -85,7 +96,20 @@ describe('every route renders without the error boundary', () => {
 
   it('unknown ids land on the nearest list', async () => {
     const results = [];
-    for (const p of ['/habit/nope', '/habit/nope/edit', '/entry/nope', '/identities/nope', '/about/nope', '/new/nope', '/nope']) {
+    for (const p of [
+      '/habit/nope',
+      '/habit/nope/edit',
+      '/entry/nope',
+      '/identities/nope',
+      '/about/nope',
+      '/new/nope',
+      '/nope',
+      '/break/nope',
+      '/break/nope/reflect',
+      '/break/nope/contract',
+      '/break/nope/edit/hide',
+      '/break/new/nope/cue',
+    ]) {
       results.push(await visit(day(), p));
     }
     expect(results.map((r) => [r.path, r.landed, r.crashed])).toEqual([
@@ -96,6 +120,11 @@ describe('every route renders without the error boundary', () => {
       ['/about/nope', '/about', false],
       ['/new/nope', '/', false],
       ['/nope', '/', false],
+      ['/break/nope', '/', false],
+      ['/break/nope/reflect', '/', false],
+      ['/break/nope/contract', '/', false],
+      ['/break/nope/edit/hide', '/', false],
+      ['/break/new/nope/cue', '/', false],
     ]);
   }, SWEEP_TIMEOUT_MS);
 });

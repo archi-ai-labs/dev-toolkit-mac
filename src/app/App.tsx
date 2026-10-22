@@ -5,6 +5,11 @@ import { vi } from '../copy/vi';
 import type { OnboardingStep } from '../domain/types';
 import { AboutCard } from '../features/about/AboutCard';
 import { AboutList } from '../features/about/AboutList';
+import { BreakWizard } from '../features/break/BreakWizard';
+import { ContractCard } from '../features/break/ContractCard';
+import { PickScreen } from '../features/break/PickScreen';
+import { PlanEdit } from '../features/break/PlanEdit';
+import { PlanReflect } from '../features/break/PlanReflect';
 import { HabitEdit } from '../features/habit/HabitEdit';
 import { IdentitiesScreen } from '../features/identities/IdentitiesScreen';
 import { IdentityDetail } from '../features/identities/IdentityDetail';
@@ -79,6 +84,9 @@ function Routes() {
   const [location] = useLocation();
   const [isEntry, entry] = useRoute<{ id: string }>('/entry/:id');
   const [isHabit, habit] = useRoute<{ id: string }>('/habit/:id');
+  const [isPlan, plan] = useRoute<{ id: string }>('/break/:id');
+  // '/break/pick' is the B0 screen, not a plan sheet.
+  const isPlanSheet = isPlan && plan.id !== 'pick';
 
   if (step !== 'done') {
     // Before onboarding is done, only the current step, the import flow and the method cards are reachable.
@@ -88,16 +96,18 @@ function Routes() {
     return <Redirect to={paths.today} replace />;
   }
 
-  // '/', '/entry/:id', '/habit/:id' and '/suggest' share one TodayScreen instance, so opening a
-  // sheet keeps the scroll.
-  if (location === paths.today || location === paths.suggest || isEntry || isHabit) {
+  // '/', '/entry/:id', '/habit/:id', '/break/:id' and '/suggest' share one TodayScreen instance, so
+  // opening a sheet keeps the scroll.
+  if (location === paths.today || location === paths.suggest || isEntry || isHabit || isPlanSheet) {
     const sheet = isEntry
       ? { kind: 'entry' as const, id: entry.id }
       : isHabit
         ? { kind: 'habit' as const, id: habit.id }
-        : location === paths.suggest
-          ? { kind: 'suggest' as const }
-          : undefined;
+        : isPlanSheet
+          ? { kind: 'break' as const, id: plan.id }
+          : location === paths.suggest
+            ? { kind: 'suggest' as const }
+            : undefined;
     return <TodayScreen sheet={sheet} />;
   }
 
@@ -110,6 +120,13 @@ function Routes() {
       <Route path={paths.onboarding.summary} component={Summary} />
       <Route path="/habit/:id/edit">{(p: { id: string }) => <HabitEdit id={p.id} />}</Route>
       <Route path="/new/:step">{(p: { step: string }) => <Wizard step={p.step} />}</Route>
+      <Route path={paths.breakPick} component={PickScreen} />
+      <Route path="/break/new/:entryId/:step">
+        {(p: { entryId: string; step: string }) => <BreakWizard entryId={p.entryId} step={p.step} />}
+      </Route>
+      <Route path="/break/:id/edit/:part">{(p: { id: string; part: string }) => <PlanEdit id={p.id} part={p.part} />}</Route>
+      <Route path="/break/:id/reflect">{(p: { id: string }) => <PlanReflect id={p.id} />}</Route>
+      <Route path="/break/:id/contract">{(p: { id: string }) => <ContractCard id={p.id} />}</Route>
       <Route path={paths.identities} component={IdentitiesScreen} />
       <Route path="/identities/:id">{(p: { id: string }) => <IdentityDetail id={p.id} />}</Route>
       <Route path={paths.settings} component={SettingsScreen} />

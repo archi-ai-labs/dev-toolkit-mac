@@ -3,15 +3,33 @@
 // behaviour is tested in its area.
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Browser-only effects (share sheet, service worker, persist prompt) are observed, not performed.
+vi.mock('../platform/device', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../platform/device')>();
+  return {
+    ...real,
+    shareText: vi.fn(async () => 'copied' as const),
+    registerServiceWorker: vi.fn(),
+    checkForAppUpdate: vi.fn(),
+    requestPersist: vi.fn(async () => true),
+  };
+});
+
 import { vi as copy } from '../copy/vi';
-import { done, habit, keyed, missed } from '../domain/__fixtures__/builders';
+import { avoided, byId, done, entry, habit, keyed, missed, plan, planTask, slip } from '../domain/__fixtures__/builders';
+import { makeDemoData } from '../domain/seed';
 import { addDays } from '../domain/time';
-import type { HabitDraft } from '../domain/types';
+import type { AppData, BreakPlan, Habit, HabitDraft } from '../domain/types';
 import { setFixedNow } from '../platform/clock';
+import * as device from '../platform/device';
+import { newId } from '../platform/ids';
+import { memoryKV } from '../platform/kv';
 import { useAppStore } from '../store/appStore';
 import { useDraftStore } from '../store/draftStore';
+import { initPersistence, stopPersistence } from '../store/persistence';
 import { useUIStore } from '../store/uiStore';
-import { at, day, hashPath, NOW, renderApp, resetStores, settle, store, toast, TODAY, topDialog } from '../test/appHarness';
+import { at, day, goBack, hashPath, NOW, renderApp, resetStores, settle, store, toast, TODAY, topDialog } from '../test/appHarness';
 
 const w = copy.wizard;
 
@@ -84,8 +102,7 @@ describe('sheets and screens return along the path they came', () => {
     await settle();
     expect(store().habits.h1?.location).toBe('ban công');
     expect(hashPath()).toBe('/habit/h1');
-    act(() => window.history.back());
-    await settle();
+    await goBack();
     expect(hashPath()).toBe('/identities/i1');
   });
 
@@ -151,8 +168,7 @@ describe('check-off', () => {
     fireEvent.click(screen.getByRole('button', { name: `Sau khi pha cà phê: ${action}` }));
     await settle();
     expect(within(topDialog()).getByRole('button', { name: copy.habit.today.unmark })).toBeInTheDocument();
-    act(() => window.history.back());
-    await settle();
+    await goBack();
 
     fireEvent.click(checkOf(action));
     await settle();
@@ -234,8 +250,7 @@ describe('the wizard over Ngày', () => {
     await settle();
     expect(hashPath()).toBe('/');
     expect(toast()?.text).toBe(w.closed);
-    act(() => window.history.back());
-    await settle();
+    await goBack();
     expect(hashPath()).not.toMatch(/^\/new\//);
   });
 
@@ -253,8 +268,7 @@ describe('the wizard over Ngày', () => {
     expect(hashPath()).toBe('/');
     const seen: string[] = [];
     for (let i = 0; i < 4; i++) {
-      act(() => window.history.back());
-      await settle();
+      await goBack();
       seen.push(hashPath());
     }
     expect(seen).toEqual(['/', '/', '/', '/']);
@@ -342,8 +356,7 @@ describe('re-anchoring ("Đổi việc gắn vào")', () => {
     expect(hashPath()).toBe('/habit/h1');
     expect(draft()).toBeNull();
     expect(document.querySelector('dialog[open]')).not.toBeNull();
-    act(() => window.history.back());
-    await settle();
+    await goBack();
     expect(hashPath()).toBe('/');
   });
 
@@ -382,8 +395,7 @@ describe('re-anchoring ("Đổi việc gắn vào")', () => {
     await settle();
     click(copy.common.back);
     await settle();
-    act(() => window.history.back());
-    await settle();
+    await goBack();
     expect(hashPath()).toBe('/');
     expect(draft()).toEqual(halfDraft);
     expect(screen.getByText(copy.today.draftResume('Viết nhật ký 10 phút'))).toBeInTheDocument();
@@ -445,5 +457,427 @@ describe('a prep line whose entry is deleted', () => {
     fireEvent.click(within(topDialog()).getByRole('button', { name: copy.common.save }));
     await settle();
     expect(store().habits.h1?.laws.satisfying?.reward).toBe('Gạch chân câu thích nhất');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// v1.1 "Bớt một thói quen" (SPEC §13): the whole path through the app, the way §13.8's checklist
+// walks it. Each break screen's own behaviour is tested in src/features/break.
+
+const b = copy.breakPlan;
+const PHONE = 'Lướt điện thoại trên giường';
+
+/** day() plus the '−' entry "Lướt điện thoại trên giường" at 06:35, right after waking up. */
+function badDay(over: { habits?: Habit[]; plans?: BreakPlan[]; data?: Partial<AppData> } = {}): AppData {
+  const base = day(over.habits ? { habits: over.habits } : {});
+  const phone = entry('phone', { label: PHONE, timeMin: 395, location: 'phòng ngủ', order: 1500, rating: '-' });
+  return { ...base, entries: { ...base.entries, phone }, breakPlans: byId(...(over.plans ?? [])), ...over.data };
+}
+
+/** A live plan on the phone entry, cued by waking up, started a week ago. */
+const phonePlan = (over: Partial<BreakPlan> = {}): BreakPlan =>
+  plan('p1', { entryId: 'phone', cue: { precedingEntryId: 'wake', feelings: ['tired'] }, need: 'rest', startDate: addDays(TODAY, -6), ...over });
+
+const phoneLabel = () => screen.getByRole('button', { name: new RegExp(`^06:35, ${PHONE}`) });
+const rowOf = (el: HTMLElement): HTMLElement => {
+  const row = el.closest<HTMLElement>('[data-entry-id]');
+  if (!row) throw new Error('no row');
+  return row;
+};
+const plansNow = () => Object.values(store().breakPlans);
+
+describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
+  it('entry sheet → 6-step wizard → Ngày with focus on the control → one avoidance → the plan sheet → a neutral slip', async () => {
+    resetStores(badDay());
+    await openApp();
+    // No '−' row carries a start control before a plan exists.
+    expect(screen.queryByRole('button', { name: b.row.avoidName(PHONE) })).toBeNull();
+
+    // '+' entry: v1 sheet, no start.
+    fireEvent.click(screen.getByRole('button', { name: /^07:15, Ăn sáng/ }));
+    await settle();
+    expect(within(topDialog()).queryByRole('button', { name: b.start })).toBeNull();
+    expect(within(topDialog()).getByRole('button', { name: copy.today.entry.addHabit })).toBeInTheDocument();
+    await goBack();
+
+    // The '−' entry: the secondary start with its helper, and no "+ Thêm thói quen sau việc này".
+    fireEvent.click(phoneLabel());
+    await settle();
+    const start = within(topDialog()).getByRole('button', { name: b.start });
+    expect(start).toHaveAccessibleDescription(b.startHint);
+    expect(within(topDialog()).queryByRole('button', { name: copy.today.entry.addHabit })).toBeNull();
+
+    fireEvent.click(start);
+    await settle();
+    expect(hashPath()).toBe('/break/new/phone/cue');
+    expect(screen.getByRole('progressbar', { name: b.progress(1, 3) })).toBeInTheDocument();
+    expect(screen.getByText(/^Ngay trước: Thức dậy/)).toBeInTheDocument();
+    click(b.next);
+    await settle();
+    expect(hashPath()).toBe('/break/new/phone/levers');
+    fireEvent.click(screen.getByRole('checkbox', { name: b.suggest.hide.phone[0] }));
+    click(b.next);
+    await settle();
+    expect(hashPath()).toBe('/break/new/phone/review');
+    // A double tap commits once.
+    const commit = screen.getByRole('button', { name: b.review.start });
+    fireEvent.click(commit);
+    fireEvent.click(commit);
+    await settle(60);
+
+    expect(hashPath()).toBe('/');
+    expect(plansNow()).toHaveLength(1);
+    const created = plansNow()[0] as BreakPlan;
+    expect(created).toMatchObject({ entryId: 'phone', status: 'active', cue: { precedingEntryId: 'wake' } });
+    expect(created.invisible.map((t) => t.text)).toEqual([b.suggest.hide.phone[0]]);
+    expect(created.identityId).toBeUndefined();
+    expect(toast()?.text).toBe(b.review.started);
+    const control = screen.getByRole('button', { name: b.row.avoidName(PHONE) });
+    expect(control).toHaveFocus();
+    expect(control).toHaveAccessibleDescription(b.row.avoidHint);
+    expect(control).not.toHaveAttribute('aria-pressed');
+    expect(phoneLabel()).toHaveAccessibleName(`06:35, ${PHONE}, đánh giá: đi ngược, ${b.row.entryActive}`);
+    expect(screen.getByText(b.row.empty)).toBeInTheDocument();
+    // Line Q offers the one-time task.
+    expect(within(rowOf(control)).getByRole('checkbox', { name: b.row.taskLine('chuyển cục sạc ra khỏi phòng ngủ') })).not.toBeChecked();
+
+    // One tap: one stroke, the count and the toast with Hoàn tác; the control itself does not change.
+    const before = control.querySelector('svg')?.outerHTML;
+    fireEvent.click(control);
+    await settle();
+    expect(store().breakPlans[created.id]?.events).toMatchObject([{ type: 'avoided', date: TODAY }]);
+    expect(toast()?.text).toBe(b.row.logged(1));
+    expect(toast()?.actions?.map((a) => a.label)).toEqual([copy.common.undo]);
+    expect(screen.getByRole('img', { name: b.row.pileName(PHONE, 1, 1) })).toBeInTheDocument();
+    expect(within(rowOf(control)).getByText(b.row.count(1))).toBeInTheDocument();
+    expect(control).toHaveAccessibleDescription(b.row.avoidHintSome(1));
+    expect(control.querySelector('svg')?.outerHTML).toBe(before);
+    click(copy.common.undo);
+    expect(store().breakPlans[created.id]?.events).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: b.row.avoidName(PHONE) }));
+    await settle();
+
+    // The label opens the plan sheet over Ngày.
+    fireEvent.click(phoneLabel());
+    await settle();
+    expect(hashPath()).toBe(`/break/${created.id}`);
+    const sheet = topDialog();
+    expect(within(sheet).getByRole('heading', { name: b.sheet.title(PHONE) })).toBeInTheDocument();
+    expect(within(sheet).getByText(b.sheet.total(1))).toBeInTheDocument();
+
+    // A slip: logged first, then one optional question, focus on the title; the pile stays.
+    fireEvent.click(within(sheet).getByRole('button', { name: b.sheet.slip }));
+    await settle();
+    expect(store().breakPlans[created.id]?.events.map((e) => e.type)).toEqual(['avoided', 'slip']);
+    const dialog = topDialog();
+    expect(within(dialog).getByRole('heading', { name: b.slipDialog.title })).toHaveFocus();
+    fireEvent.click(within(dialog).getByRole('button', { name: b.cue.feelings.tired }));
+    expect(within(dialog).getByRole('textbox')).toHaveValue('mệt');
+    fireEvent.click(within(dialog).getByRole('button', { name: b.slipDialog.save }));
+    await settle();
+    expect(store().breakPlans[created.id]?.events.at(-1)).toMatchObject({ type: 'slip', cueNote: 'mệt' });
+    expect(within(topDialog()).getByText(b.sheet.total(1))).toBeInTheDocument();
+    expect(within(topDialog()).getByText(b.sheet.slipLogged)).toBeInTheDocument();
+    // One slip is not a check.
+    expect(within(topDialog()).queryByText(b.check.title)).toBeNull();
+
+    await goBack();
+    expect(hashPath()).toBe('/');
+  });
+
+  it('a second slip on the next scheduled day opens the check on the sheet and the row; Để sau puts it away', async () => {
+    resetStores(badDay({ plans: [phonePlan({ events: [avoided(addDays(TODAY, -3)), slip(addDays(TODAY, -1), 'vừa tắt báo thức')] })] }));
+    await openApp();
+    expect(within(rowOf(phoneLabel())).queryByRole('button', { name: b.row.check })).toBeNull();
+    fireEvent.click(phoneLabel());
+    await settle();
+    fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.slip }));
+    await settle();
+    fireEvent.change(within(topDialog()).getByRole('textbox'), { target: { value: 'còn nằm trên giường' } });
+    fireEvent.click(within(topDialog()).getByRole('button', { name: b.slipDialog.save }));
+    await settle();
+
+    const sheet = topDialog();
+    expect(within(sheet).getByText(b.check.title)).toBeInTheDocument();
+    expect(within(sheet).getByText(b.check.sub)).toBeInTheDocument();
+    expect(within(sheet).getByText(b.check.pending)).toBeInTheDocument();
+    expect(within(sheet).getByText(b.slipNotes('vừa tắt báo thức; còn nằm trên giường'))).toBeInTheDocument();
+    for (const name of Object.values(b.leverNames)) expect(within(sheet).getAllByRole('button', { name }).length).toBeGreaterThan(0);
+    expect(within(sheet).getByRole('button', { name: b.check.replacement })).toBeInTheDocument();
+
+    await goBack();
+    // On the row: one line, Mực and Chì, that opens the sheet.
+    fireEvent.click(within(rowOf(phoneLabel())).getByRole('button', { name: b.row.check }));
+    await settle();
+    expect(hashPath()).toBe('/break/p1');
+    fireEvent.click(within(topDialog()).getByRole('button', { name: b.check.later }));
+    await settle();
+    expect(store().breakPlans.p1?.slipCheckAckOn).toBe(TODAY);
+    expect(within(topDialog()).queryByText(b.check.title)).toBeNull();
+    await goBack();
+    expect(within(rowOf(phoneLabel())).queryByRole('button', { name: b.row.check })).toBeNull();
+  });
+
+  it('the review: the row line opens Nhìn lại, Giữ nguyên kế hoạch saves and the line goes', async () => {
+    const tasksDone = [planTask('t1', 'Chuyển cục sạc ra khỏi phòng ngủ', { doneAt: '2026-10-16T12:00:00.000Z' })];
+    const events = [avoided(addDays(TODAY, -6)), avoided(addDays(TODAY, -3)), avoided(addDays(TODAY, -2), 1)];
+    resetStores(badDay({ plans: [phonePlan({ startDate: addDays(TODAY, -9), reviewOn: addDays(TODAY, -2), invisible: tasksDone, events })] }));
+    await openApp();
+    fireEvent.click(within(rowOf(phoneLabel())).getByRole('button', { name: b.row.review }));
+    await settle();
+    expect(hashPath()).toBe('/break/p1/reflect');
+    expect(screen.getByRole('heading', { level: 1, name: b.reflect.titleFirst })).toBeInTheDocument();
+    expect(screen.getByText(b.reflect.sinceStart(3))).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Chuyển cục sạc ra khỏi phòng ngủ' })).toBeChecked();
+    // Only the lever this plan uses, plus Chưa rõ.
+    const helped = screen.getByRole('group', { name: b.reflect.helpedAsk });
+    expect(within(helped).getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual([b.leverNames.hide, b.reflect.unsure]);
+    fireEvent.click(within(helped).getByRole('radio', { name: b.leverNames.hide }));
+    click(b.reflect.keep);
+    await settle();
+
+    expect(hashPath()).toBe('/');
+    expect(toast()?.text).toBe(b.reflect.saved);
+    expect(store().breakPlans.p1?.reviews).toEqual([{ on: TODAY, at: NOW.toISOString(), helped: 'hide' }]);
+    expect(store().breakPlans.p1?.reviewOn).toBe(addDays(TODAY, 28));
+    expect(within(rowOf(phoneLabel())).queryByRole('button', { name: b.row.review })).toBeNull();
+  });
+
+  it('the contract: card, share sheet, and Sửa and Tạo thẻ cam kết go back and forth without stacking', async () => {
+    resetStores(badDay({ plans: [phonePlan({ unsatisfying: { partner: 'Lan', consequence: 'rửa bát cả tuần' } })] }));
+    vi.mocked(device.shareText).mockClear();
+    await openApp();
+    fireEvent.click(phoneLabel());
+    await settle();
+    const sheet = topDialog();
+    expect(within(sheet).getByText(b.sheet.contractRow('Lan', 'rửa bát cả tuần'))).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: b.sheet.contractMake }));
+    await settle();
+    expect(hashPath()).toBe('/break/p1/contract');
+    const depth = (window.history.state as { nepDepth: number }).nepDepth;
+    expect(screen.getByText(b.contract.partner('Lan'))).toBeInTheDocument();
+
+    click(b.contract.share);
+    await settle();
+    expect(device.shareText).toHaveBeenCalledTimes(1);
+    const [title, text] = vi.mocked(device.shareText).mock.calls[0] ?? [];
+    expect(title).toBe(b.contract.title);
+    expect(text).toContain(b.contract.consequence('rửa bát cả tuần'));
+    expect(toast()?.text).toBe(b.contract.copied);
+
+    click(b.contract.edit);
+    await settle();
+    expect(hashPath()).toBe('/break/p1/edit/contract');
+    click(b.sheet.contractMake);
+    await settle();
+    expect(hashPath()).toBe('/break/p1/contract');
+    expect((window.history.state as { nepDepth: number }).nepDepth).toBe(depth);
+    click(b.contract.edit);
+    await settle();
+    click(copy.breakPlan.edit.done);
+    await settle();
+    expect(hashPath()).toBe('/break/p1/contract');
+    click(copy.common.back);
+    await settle();
+    expect(hashPath()).toBe('/break/p1');
+  });
+
+  it('the replacement: the habit wizard anchors after the cue entry, plays the insertion, and the sheet lists the habit', async () => {
+    resetStores(badDay({ plans: [phonePlan()] }));
+    await openApp();
+    fireEvent.click(phoneLabel());
+    await settle();
+    fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.replacementAdd }));
+    await settle();
+    expect(hashPath()).toBe('/new/behavior');
+    expect(screen.getByText(copy.wizard.replacement.lead(PHONE, 'nghỉ cho đỡ mệt'))).toBeInTheDocument();
+    const chip = copy.wizard.replacement.chips.rest[0] as string;
+    click(chip);
+    click(copy.common.next);
+    await settle();
+    fireEvent.change(screen.getByRole('textbox', { name: w.tiny.title }), { target: { value: 'Nhắm mắt, nghe 1 bài' } });
+    click(copy.common.next);
+    await settle();
+    expect(hashPath()).toBe('/new/anchor');
+    expect(screen.getByText(/^Gắn sau: Thức dậy/)).toBeInTheDocument();
+    // v1's anchor step: "Thức dậy" has no place to copy, and an anchor at the start of the day asks for time.
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ở đâu' }), { target: { value: 'phòng ngủ' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Có' }));
+    click(copy.common.next);
+    await settle();
+    expect(hashPath()).toBe('/new/review');
+    expect(screen.getByText(copy.wizard.replacement.reviewLine(PHONE))).toBeInTheDocument();
+    click(w.review.start);
+    await settle();
+
+    expect(hashPath()).toBe('/');
+    const habitId = store().breakPlans.p1?.replacementHabitId;
+    expect(habitId).toBeDefined();
+    expect(store().habits[habitId as string]?.anchor).toEqual({ type: 'entry', id: 'wake' });
+    expect(useUIStore.getState().insertion?.habitId).toBe(habitId);
+
+    fireEvent.click(phoneLabel());
+    await settle();
+    const section = within(topDialog()).getByRole('heading', { name: b.sheet.replacementHeading }).parentElement as HTMLElement;
+    expect(within(section).getByRole('button', { name: new RegExp(b.sheet.replacementVotes(0)) })).toBeInTheDocument();
+    expect(within(topDialog()).queryByRole('button', { name: b.sheet.replacementAdd })).toBeNull();
+  });
+
+  it('ending: the row turns plain, the ended sheet moves a dependent habit up, and the entry sheet links the old plan', async () => {
+    const h2 = habit('h2', { anchor: { type: 'entry', id: 'phone' }, levels: [{ from: '2026-10-01', text: 'Uống một cốc nước', reason: 'start' }] });
+    resetStores(badDay({ habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' } }), h2], plans: [phonePlan({ events: [avoided(addDays(TODAY, -1))] })] }));
+    await openApp();
+    fireEvent.click(phoneLabel());
+    await settle();
+    fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.end }));
+    await settle();
+    fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.endConfirm }));
+    await settle();
+    expect(store().breakPlans.p1?.status).toBe('ended');
+    expect(toast()?.text).toBe(b.sheet.ended);
+    expect(toast()?.actions?.map((a) => a.label)).toEqual([copy.common.undo]);
+    const sheet = topDialog();
+    expect(within(sheet).getByRole('heading', { name: b.sheet.endedTitle(PHONE) })).toBeInTheDocument();
+    expect(within(sheet).getByText(b.sheet.dependentsOne('Uống một cốc nước', 'Thức dậy'))).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: b.sheet.dependentsMove }));
+    await settle();
+    expect(store().habits.h2?.anchor).toEqual({ type: 'entry', id: 'wake' });
+    expect(toast()?.text).toBe(b.sheet.dependentsMoved(1, 'Thức dậy'));
+
+    await goBack();
+    expect(hashPath()).toBe('/');
+    expect(phoneLabel()).toHaveAccessibleName(`06:35, ${PHONE}, đánh giá: đi ngược`);
+    expect(screen.queryByRole('button', { name: b.row.avoidName(PHONE) })).toBeNull();
+    // The label opens the entry sheet again, which links the plan as history.
+    fireEvent.click(phoneLabel());
+    await settle();
+    expect(hashPath()).toBe('/entry/phone');
+    fireEvent.click(within(topDialog()).getByRole('button', { name: b.previous(1) }));
+    await settle();
+    expect(hashPath()).toBe('/break/p1');
+  });
+
+  it('deleting an entry with a plan: no confirm, the combined toast, and Hoàn tác restores the entry and the plan', async () => {
+    resetStores(badDay({ plans: [phonePlan()] }));
+    await openApp();
+    fireEvent.click(phoneLabel());
+    await settle();
+    fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.editEntry }));
+    await settle();
+    expect(hashPath()).toBe('/entry/phone');
+    expect(within(topDialog()).getByText(b.live(0))).toBeInTheDocument();
+    fireEvent.click(within(topDialog()).getByRole('button', { name: copy.today.entry.remove }));
+    await settle();
+    expect(store().entries.phone?.archivedAt).toBeDefined();
+    expect(store().breakPlans.p1?.status).toBe('ended');
+    expect(toast()?.text).toBe(b.deleted(PHONE));
+    click(copy.common.undo);
+    expect(store().entries.phone?.archivedAt).toBeUndefined();
+    expect(store().breakPlans.p1?.status).toBe('active');
+  });
+
+  it('Bản thân lists the plan under its identity and opens the sheet; back returns to Bản thân', async () => {
+    resetStores(badDay({ plans: [phonePlan({ identityId: 'i1', events: [avoided(addDays(TODAY, -1)), slip(addDays(TODAY, -2))] })] }));
+    await openApp('/identities');
+    const t = copy.identities;
+    fireEvent.click(screen.getByRole('button', { name: `${t.planRow(PHONE)} ${t.planSub(1)}` }));
+    await settle();
+    expect(hashPath()).toBe('/break/p1');
+    expect(within(topDialog()).getByRole('heading', { name: b.sheet.title(PHONE) })).toBeInTheDocument();
+    await goBack();
+    expect(hashPath()).toBe('/identities');
+  });
+
+  it('About "Bớt một thói quen" → Chọn việc muốn bớt → the wizard; back from step 1 returns to the list', async () => {
+    resetStores(badDay());
+    await openApp('/about/bot');
+    click(copy.about.tools.breakPick);
+    await settle();
+    expect(hashPath()).toBe('/break/pick');
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([`${PHONE} 06:35, ở phòng ngủ`]);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${PHONE}`) }));
+    await settle();
+    expect(hashPath()).toBe('/break/new/phone/cue');
+    click(copy.common.back);
+    await settle();
+    expect(hashPath()).toBe('/break/pick');
+  });
+});
+
+describe('the demo profile plans P1 and P2 (SPEC §13.8)', () => {
+  const P1 = 'Lướt điện thoại trên giường';
+  const P2 = 'Xem YouTube trên sofa';
+  const label = (text: string) => screen.getByRole('button', { name: new RegExp(`^\\d\\d:\\d\\d, ${text}, .*${b.row.entryActive}$`) });
+
+  async function openDemo(path = '/') {
+    resetStores(makeDemoData(TODAY, newId, NOW.toISOString()));
+    useAppStore.setState({ profile: 'demo' });
+    await openApp(path);
+  }
+
+  it('on Ngày: P1 asks for the review, P2 says the plan needs adjusting; both piles are pencil', async () => {
+    await openDemo();
+    const p1 = rowOf(label(P1));
+    expect(within(p1).getByRole('button', { name: b.row.review })).toBeInTheDocument();
+    expect(within(p1).queryByRole('button', { name: b.row.check })).toBeNull();
+    expect(within(p1).getByRole('img', { name: b.row.pileName(P1, 14, 14) })).toBeInTheDocument();
+    expect(within(p1).getByRole('button', { name: b.row.avoidName(P1) })).toBeInTheDocument();
+    const p2 = rowOf(label(P2));
+    expect(within(p2).getByRole('button', { name: b.row.check })).toBeInTheDocument();
+    expect(within(p2).queryByRole('button', { name: b.row.review })).toBeNull();
+    expect(within(p2).getByRole('img', { name: b.row.pileName(P2, 2, 2) })).toBeInTheDocument();
+    // Plan rows never fold into "{n} việc khác", and the bookend "Đi ngủ" gets no control.
+    expect(screen.queryByRole('button', { name: b.row.avoidName('Đi ngủ') })).toBeNull();
+  });
+
+  it('P1 sheet: the review block, 14 avoided, one recovery, no check', async () => {
+    await openDemo();
+    fireEvent.click(label(P1));
+    await settle();
+    const sheet = topDialog();
+    expect(within(sheet).getByText(b.sheet.reviewDue)).toBeInTheDocument();
+    expect(within(sheet).queryByText(b.check.title)).toBeNull();
+    expect(within(sheet).getByText(b.sheet.total(14))).toBeInTheDocument();
+    expect(within(sheet).getByText(b.sheet.recoveries(1))).toBeInTheDocument();
+    expect(within(sheet).getByText(b.statementIAmNot('lướt điện thoại trước khi ra khỏi giường'))).toBeInTheDocument();
+  });
+
+  it('P2 sheet: the check with the pending task and both notes, no review; its contract names Lan', async () => {
+    await openDemo();
+    fireEvent.click(label(P2));
+    await settle();
+    const sheet = topDialog();
+    expect(within(sheet).getByText(b.check.title)).toBeInTheDocument();
+    expect(within(sheet).queryByText(b.sheet.reviewDue)).toBeNull();
+    expect(within(sheet).getAllByRole('checkbox', { name: 'Tắt tự động phát tập tiếp theo' }).length).toBeGreaterThan(0);
+    expect(within(sheet).getByText(b.slipNotes('vừa ăn tối xong; mệt sau giờ làm'))).toBeInTheDocument();
+    expect(within(sheet).getByText(b.sheet.total(2))).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: b.sheet.contractMake }));
+    await settle();
+    expect(hashPath()).toMatch(/^\/break\/[^/]+\/contract$/);
+    expect(screen.getByText(b.contract.partner('Lan'))).toBeInTheDocument();
+  });
+});
+
+describe('a v1 document (SPEC §13.3)', () => {
+  afterEach(() => stopPersistence());
+
+  it('migrates on load with a premigrate backup, and Ngày shows the same day', async () => {
+    const { breakPlans: _none, ...v2 } = badDay();
+    const v1 = { ...v2, schemaVersion: 1, entries: { ...v2.entries, phone: { ...v2.entries.phone, breakPlanId: 'reserved' } } };
+    const raw = JSON.stringify(v1);
+    const kv = memoryKV({ 'nep:data:real': raw });
+    await act(async () => {
+      await initPersistence(kv);
+    });
+    expect(useAppStore.getState().status).toBe('ready');
+    expect(store().schemaVersion).toBe(2);
+    expect(store().breakPlans).toEqual({});
+    expect(store().entries.phone).not.toHaveProperty('breakPlanId');
+    expect(await kv.get(`nep:backup:premigrate:${NOW.toISOString()}`)).toBe(raw);
+
+    await openApp();
+    expect(phoneLabel()).toHaveAccessibleName(`06:35, ${PHONE}, đánh giá: đi ngược`);
+    expect(screen.queryByRole('button', { name: b.row.avoidName(PHONE) })).toBeNull();
   });
 });

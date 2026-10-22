@@ -21,6 +21,7 @@ import {
 } from './anchors';
 import { isDomainError } from './errors';
 import {
+  NOW_ISO,
   TODAY,
   back,
   doneRange,
@@ -35,7 +36,7 @@ import {
   sleep,
   wake,
 } from './testFactories';
-import type { AppData, Candidate } from './types';
+import type { AppData, BreakPlan, Candidate } from './types';
 
 const entries = () => [
   wake({ label: 'Chuông báo thức reo', kind: 'event', location: 'phòng ngủ', rating: '=' }),
@@ -406,5 +407,77 @@ describe('assertAnchorTarget', () => {
     expect(code(() => assertAnchorTarget(data, habitRef('hD'), TODAY, ['hC']))).toBe('ANCHOR_CYCLE');
     expect(code(() => assertAnchorTarget(data, habitRef('hB'), TODAY))).toBe('ANCHOR_NOT_ELIGIBLE');
     expect(code(() => assertAnchorTarget(data, habitRef('hP'), TODAY))).toBe('ANCHOR_NOT_ELIGIBLE');
+  });
+});
+
+describe('entries with a live break plan (SPEC §13.6)', () => {
+  const plan = (id: string, entryId: string, status: BreakPlan['status'] = 'active'): BreakPlan => ({
+    id,
+    entryId,
+    cue: { feelings: [] },
+    invisible: [{ id: `${id}-t`, text: 'Gỡ app khỏi màn hình chính', createdAt: NOW_ISO }],
+    difficult: [],
+    events: [],
+    reviews: [],
+    startDate: back(3),
+    status,
+    ...(status === 'active' ? { reviewOn: back(-4) } : { endedAt: NOW_ISO }),
+    createdAt: NOW_ISO,
+    updatedAt: NOW_ISO,
+  });
+  const withPlans = (data: AppData, ...plans: BreakPlan[]): AppData => ({
+    ...data,
+    breakPlans: Object.fromEntries(plans.map((p) => [p.id, p])),
+  });
+  const rerate = (data: AppData, id: string, rating: '+' | '=' | '-'): AppData => {
+    const e = data.entries[id];
+    return e ? { ...data, entries: { ...data.entries, [id]: { ...e, rating } } } : data;
+  };
+  const caught = (f: () => void): unknown => {
+    try {
+      f();
+    } catch (e) {
+      return e;
+    }
+    return undefined;
+  };
+
+  it('anchorCandidates puts the entry in unavailable with breakPlan and score 0', () => {
+    const { ranked, needsOverride, unavailable } = anchorCandidates(withPlans(world(), plan('p', 'e5')), readingDraft, TODAY);
+    expect(byId(unavailable, 'e5')).toMatchObject({ ref: entryRef('e5'), score: 0, reasons: ['breakPlan'], label: 'Lướt điện thoại' });
+    expect(ids(ranked)).not.toContain('e5');
+    expect(ids(needsOverride)).not.toContain('e5');
+    // Without the plan it is an ordinary (low-scored) candidate.
+    expect(ids(anchorCandidates(world(), readingDraft, TODAY).ranked)).toContain('e5');
+  });
+
+  it('habits already under the entry stay candidates; an ended plan changes nothing', () => {
+    const live = anchorCandidates(withPlans(world(), plan('p', 'e2')), readingDraft, TODAY);
+    expect(byId(live.unavailable, 'e2')?.reasons).toEqual(['breakPlan']);
+    expect(ids(live.ranked)).toContain('hA');
+    const ended = anchorCandidates(withPlans(world(), plan('p', 'e2', 'ended')), readingDraft, TODAY);
+    expect(anchorCandidates(world(), readingDraft, TODAY)).toEqual(ended);
+  });
+
+  it('rankFirstHabitAnchors excludes the entry, even after re-rating it to =', () => {
+    const rerated = rerate(world(), 'e5', '=');
+    expect(ids(rankFirstHabitAnchors(rerated, TODAY, 10))).toContain('e5');
+    expect(ids(rankFirstHabitAnchors(withPlans(rerated, plan('p', 'e5')), TODAY, 10))).not.toContain('e5');
+    expect(ids(rankFirstHabitAnchors(withPlans(world(), plan('p', 'e1')), TODAY))).toEqual(['wake', 'e2', 'e3']);
+  });
+
+  it('assertAnchorTarget throws ANCHOR_NOT_ELIGIBLE {reason: breakPlan} for the entry, not for habits under it', () => {
+    const data = withPlans(world(), plan('p', 'e2'));
+    const err = caught(() => assertAnchorTarget(data, entryRef('e2'), TODAY));
+    expect(isDomainError(err, 'ANCHOR_NOT_ELIGIBLE')).toBe(true);
+    expect(isDomainError(err) ? err.detail : undefined).toEqual({ anchor: entryRef('e2'), reason: 'breakPlan' });
+    expect(caught(() => assertAnchorTarget(data, habitRef('hA'), TODAY))).toBeUndefined();
+    expect(caught(() => assertAnchorTarget(withPlans(world(), plan('p', 'e2', 'ended')), entryRef('e2'), TODAY))).toBeUndefined();
+  });
+
+  it('suggestReanchor walks upward past entries with a live plan', () => {
+    expect(suggestReanchor(withPlans(world(), plan('p', 'e2')), 'e3')).toEqual(entryRef('e1'));
+    expect(suggestReanchor(withPlans(world(), plan('p1', 'e1'), plan('p2', 'e2')), 'e3')).toEqual(entryRef('wake'));
+    expect(suggestReanchor(withPlans(world(), plan('p', 'e2', 'ended')), 'e3')).toEqual(entryRef('e2'));
   });
 });

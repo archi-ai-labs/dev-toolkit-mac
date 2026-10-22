@@ -7,7 +7,7 @@ import { migrate, schemaVersionOf } from '../domain/migrations';
 import { makeDemoData } from '../domain/seed';
 import { toDateKey } from '../domain/time';
 import { SCHEMA_VERSION, type AppData, type HabitDraft, type ISODateTime } from '../domain/types';
-import { defaultSettings, makeBackup } from '../domain/validation';
+import { defaultSettings, makeBackup, repairPlans } from '../domain/validation';
 import { currentDate, makeCtx } from '../platform/clock';
 import {
   broadcastRev,
@@ -23,6 +23,7 @@ import {
 } from '../platform/device';
 import { dataLivesInIndexedDB, openKV, type KVStore } from '../platform/kv';
 import { apply, useAppStore, type Profile } from './appStore';
+import { clearBreakDraft } from './breakDraftStore';
 import { createDraftOf, useDraftStore } from './draftStore';
 import { setUpdateReady, showToast, useUIStore } from './uiStore';
 
@@ -38,6 +39,12 @@ import { setUpdateReady, showToast, useUIStore } from './uiStore';
 // - The draft is kept per profile: 'nep:draft' belongs to the real profile, the demo draft lives
 //   under 'nep:draft:demo', so peeking at the demo never loses a real draft. Only the create draft
 //   is ever stored (createDraftOf): a re-anchor session is in memory only.
+// - A document that replaces another (profile switch, import, wipe, start over, read-only, recovery)
+//   takes no wizard session along: the habit draft becomes the new profile's stored one, and the
+//   in-memory plan draft (breakDraftStore) is dropped. A cross-tab refresh keeps both.
+// - A document migrated from an older schema is stored back one rev higher, so a tab of the older
+//   build that still holds it hears a rev above its own, re-reads, meets the newer schema and goes
+//   read-only (SPEC §13.3).
 // - While the demo is open, the real document stays in memory (Session.real): a backup taken from
 //   the demo is of the user's data, and real edits whose save was failing are not dropped.
 
@@ -57,7 +64,7 @@ const SNAPSHOTS_PER_REASON = 3;
 /** A failed read at launch is tried again after these pauses before the recovery screen shows. */
 const READ_RETRY_MS = [150, 500];
 /** The update toast waits outside these flows, so a reload never interrupts them. */
-const UPDATE_TOAST_BLOCKED = ['#/new/', '#/onboarding'];
+const UPDATE_TOAST_BLOCKED = ['#/new/', '#/onboarding', '#/break/new/'];
 
 type Timer = ReturnType<typeof setTimeout>;
 
@@ -191,6 +198,18 @@ function revOf(raw: string | undefined): number {
 }
 
 const freshCtx = () => makeCtx(defaultSettings().dayStartMin);
+
+/** A migrated document as it is stored back: one rev higher (see the invariants above). */
+const bumpRev = (data: AppData): AppData => ({ ...data, rev: data.rev + 1 });
+
+/** `adopted`, a document an older build saved, with the plans this tab holds: that build can neither
+ *  see nor remove a plan, so its empty breakPlans says nothing about them. A plan whose entry it no
+ *  longer has goes; repairPlans settles the rest (an archived entry ends its plan, a missing cue,
+ *  identity or replacement is dropped). */
+function withPlans(adopted: AppData, plans: AppData['breakPlans']): AppData {
+  const kept = Object.fromEntries(Object.entries(plans).filter(([, p]) => adopted.entries[p.entryId]));
+  return { ...adopted, breakPlans: repairPlans(adopted.entries, kept, adopted.habits, adopted.identities) };
+}
 
 // ---------- writing ----------
 
@@ -336,6 +355,14 @@ async function snapshotOrThrow(kv: KVStore, reason: SnapshotReason, raw: string)
   if (!(await snapshot(kv, reason, raw))) throw new Error(`the ${reason} snapshot could not be written`);
 }
 
+/** A document that replaces another drops the wizard sessions made on the old one: `draft` is the
+ *  new profile's stored habit draft (or none), and the plan draft, which names an entry of the old
+ *  document, goes. */
+function resetDrafts(draft: HabitDraft | null): void {
+  useDraftStore.setState({ draft, stash: null });
+  clearBreakDraft();
+}
+
 /** Writes a whole document now (outside the debounce) and adopts it. Returns false when the
  *  write failed; the document is still adopted in memory and retried like any failed save. */
 async function writeAndAdopt(s: Session, profile: Profile, data: AppData): Promise<boolean> {
@@ -357,7 +384,7 @@ async function writeAndAdopt(s: Session, profile: Profile, data: AppData): Promi
     corruptRaw: undefined,
     saveState: ok ? 'idle' : 'error',
   });
-  useDraftStore.setState({ draft: null, stash: null });
+  resetDrafts(null);
   if (ok) broadcastRev(data.rev, profile);
   else scheduleRetry(s);
   return ok;
@@ -381,13 +408,13 @@ function commitReady(s: Session, profile: Profile, data: AppData, draft: HabitDr
   s.lastSavedDraft = draft;
   if (profile === 'real') s.real = null;
   useAppStore.setState({ status: 'ready', profile, data, undo: null, corruptRaw: undefined, saveState: 'idle' });
-  useDraftStore.setState({ draft, stash: null });
+  resetDrafts(draft);
 }
 
 function enterReadOnly(s: Session, profile: Profile): void {
   clearTimers(s);
   useAppStore.setState({ status: 'readOnly', profile, undo: null });
-  useDraftStore.setState({ draft: null, stash: null });
+  resetDrafts(null);
   checkForAppUpdate();
 }
 
@@ -399,10 +426,16 @@ function preferParked(parked: Session['real'], loaded: Loaded): parked is { data
   return loaded.kind === 'missing' || loaded.kind === 'corrupt';
 }
 
-/** The real document as stored, kept in memory for a launch that opens straight into the demo. */
+/** The real document as stored, kept in memory for a launch that opens straight into the demo.
+ *  One stored by an older build is migrated here, as a launch into the real profile would do: its
+ *  premigrate snapshot is of the user's data, and the migrated document is stored from the demo
+ *  (writeParkedReal). */
 async function readParkedReal(s: Session): Promise<Session['real']> {
   const loaded = await readDocument(s.kv, 'real');
-  return loaded.kind === 'ok' ? { data: loaded.data, saved: true } : null;
+  if (loaded.kind !== 'ok') return null;
+  if (!loaded.migrated) return { data: loaded.data, saved: true };
+  await snapshot(s.kv, 'premigrate', loaded.raw);
+  return { data: bumpRev(loaded.data), saved: false };
 }
 
 /** Loads one profile's document and draft into the stores and sets status. */
@@ -414,9 +447,13 @@ async function loadProfile(s: Session, profile: Profile): Promise<void> {
   if (profile === 'demo') {
     s.real ??= await readParkedReal(s);
     if (session !== s) return;
-    // Demo data is disposable: anything unusable is simply rebuilt.
-    if (loaded.kind !== 'ok' && loaded.kind !== 'newer') {
-      commitReady(s, profile, makeDemoData(ctx.today, ctx.newId, ctx.now), null, false);
+    // Demo data is disposable: anything unusable is simply rebuilt, and so is a demo stored by an
+    // older build, which lacks the newer sample data (plans P1 and P2, SPEC §13.8).
+    if (loaded.kind !== 'newer' && (loaded.kind !== 'ok' || loaded.migrated)) {
+      let demo = makeDemoData(ctx.today, ctx.newId, ctx.now);
+      // Above the demo it replaces, so a tab of the older build still on that one goes read-only.
+      if (loaded.kind === 'ok') demo = { ...demo, rev: Math.max(demo.rev, loaded.data.rev + 1) };
+      commitReady(s, profile, demo, null, false);
       await enqueue(s, () => writeData(s));
       return;
     }
@@ -437,8 +474,9 @@ async function loadProfile(s: Session, profile: Profile): Promise<void> {
       if (loaded.migrated) await snapshot(s.kv, 'premigrate', loaded.raw);
       const draft = await readDraft(s.kv, profile);
       if (session !== s) return;
-      commitReady(s, profile, loaded.data, draft, !loaded.migrated);
-      if (loaded.migrated) await enqueue(s, () => writeData(s));
+      commitReady(s, profile, loaded.migrated ? bumpRev(loaded.data) : loaded.data, draft, !loaded.migrated);
+      // A launch into the demo may also hold a real document to store (readParkedReal).
+      if (loaded.migrated || s.real?.saved === false) await enqueue(s, () => writeData(s));
       return;
     }
     case 'missing': {
@@ -478,7 +516,7 @@ function enterRecovery(profile: Profile, raw: string | undefined): void {
     undo: null,
     saveState: 'idle',
   });
-  useDraftStore.setState({ draft: null, stash: null });
+  resetDrafts(null);
 }
 
 /** A tab on the recovery screen leaves it when storage now holds a document it can use: another
@@ -492,7 +530,9 @@ async function recheckRecovery(s: Session): Promise<void> {
 }
 
 /** Cross-tab and resume: adopt the stored document when another tab saved a newer revision.
- *  Last writer wins; this tab's unsaved edits (an older rev) are dropped. */
+ *  Last writer wins; this tab's unsaved edits (an older rev) are dropped. A document saved by a tab
+ *  of the older build keeps this tab's plans and is stored back at once, migrated and one rev
+ *  higher, so that tab goes read-only before it saves again. */
 function refreshFromStorage(s: Session): Promise<void> {
   return enqueue(s, async () => {
     const before = useAppStore.getState();
@@ -507,6 +547,12 @@ function refreshFromStorage(s: Session): Promise<void> {
     if (loaded.kind !== 'ok' || loaded.data.rev <= now.data.rev) return;
     clearTimeout(s.dataTimer);
     s.dataTimer = undefined;
+    if (loaded.migrated) {
+      s.lastSavedData = null;
+      useAppStore.setState({ data: bumpRev(withPlans(loaded.data, now.data.breakPlans)), undo: null, saveState: 'idle' });
+      await writeData(s);
+      return;
+    }
     s.lastSavedData = loaded.data;
     useAppStore.setState({ data: loaded.data, undo: null, saveState: 'idle' });
   });

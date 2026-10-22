@@ -1,6 +1,9 @@
 import { useCallback } from 'react';
 import { useLocation } from 'wouter';
-import type { Id, WizardStep } from '../domain/types';
+import type { BreakLever, BreakStep, Id, WizardStep } from '../domain/types';
+
+/** B2 edit parts: the four levers plus the identity and the cue. */
+export type BreakEditPart = BreakLever | 'who' | 'cue';
 
 // Path constants and navigation helpers. Hash routing (#/…), no query strings.
 
@@ -12,6 +15,12 @@ export const paths = {
   /** The "Gợi ý chỗ gắn" sheet over Ngày; a route so back closes it like the other sheets. */
   suggest: '/suggest',
   wizard: (step: WizardStep) => `/new/${step}`,
+  breakPick: '/break/pick',
+  breakNew: (entryId: Id, step: BreakStep) => `/break/new/${entryId}/${step}`,
+  breakPlan: (id: Id) => `/break/${id}`,
+  breakEdit: (id: Id, part: BreakEditPart) => `/break/${id}/edit/${part}`,
+  breakReflect: (id: Id) => `/break/${id}/reflect`,
+  breakContract: (id: Id) => `/break/${id}/contract`,
   identities: '/identities',
   identity: (id: Id) => `/identities/${id}`,
   settings: '/settings',

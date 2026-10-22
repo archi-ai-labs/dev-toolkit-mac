@@ -1,4 +1,8 @@
 import type { Candidate, CandidateReason } from '../domain/types';
+import { formatMin } from './format';
+// A cycle (vi/breakPlan imports placePhrase from here) that is safe: neither side reads the other
+// at module evaluation, only inside functions.
+import { breakPlan } from './vi/breakPlan';
 
 // Sentence builders shared by the timeline, wizard, habit sheet and Bản thân.
 // copy/ imports only types from domain (architecture §2), so the case helpers live here.
@@ -15,11 +19,11 @@ export function capitalizeFirst(s: string): string {
  *  the two lowerFirst copies equal. */
 export const LEADING_NAMES: readonly string[] = [
   // apps and brands
-  'Netflix', 'Facebook', 'Messenger', 'Instagram', 'Threads', 'Zalo', 'Telegram', 'Viber', 'Google',
-  'Gmail', 'Outlook', 'Excel', 'Word', 'PowerPoint', 'Teams', 'Zoom', 'Slack', 'Notion', 'Discord',
-  'Twitter', 'Reddit', 'Pinterest', 'Spotify', 'Duolingo', 'Kindle', 'Shopee', 'Lazada', 'Tiki', 'Grab',
-  'Strava', 'Garmin', 'Apple', 'Samsung', 'Chrome', 'Coursera', 'Udemy', 'Starbucks', 'Highlands',
-  'Phúc Long', 'Circle K',
+  'Netflix', 'YouTube', 'TikTok', 'Facebook', 'Messenger', 'Instagram', 'Reels', 'Threads', 'Zalo',
+  'Telegram', 'Viber', 'Google', 'Gmail', 'Outlook', 'Excel', 'Word', 'PowerPoint', 'Teams', 'Zoom',
+  'Slack', 'Notion', 'Discord', 'Twitter', 'Reddit', 'Pinterest', 'Spotify', 'Duolingo', 'Kindle',
+  'Shopee', 'Lazada', 'Tiki', 'Grab', 'Strava', 'Garmin', 'Apple', 'Samsung', 'Chrome', 'Coursera',
+  'Udemy', 'Starbucks', 'Highlands', 'Phúc Long', 'Circle K',
   // places
   'Việt Nam', 'Hà Nội', 'Sài Gòn', 'Hồ Chí Minh', 'Đà Nẵng', 'Đà Lạt', 'Huế', 'Hải Phòng', 'Cần Thơ',
   'Nha Trang', 'Vũng Tàu', 'Hạ Long', 'Phú Quốc', 'Hồ Tây', 'Hồ Gươm',
@@ -121,4 +125,73 @@ export function reasonLine(c: Candidate): string {
     .map((r) => reasonText(r, c))
     .filter((t): t is string => Boolean(t));
   return parts.length ? `${capitalizeFirst(parts.join(', '))}.` : '';
+}
+
+/** The cue of a break plan: "Chuông báo thức reo, 06:30, ở phòng ngủ" (SPEC §13.7). Missing parts
+ *  (no time, no place, an empty label) are left out. The label keeps its capital: the line follows
+ *  "Ngay trước: " or "Tín hiệu: ". */
+export function planCueLine(label: string, timeMin?: number, location?: string): string {
+  const time = timeMin !== undefined && Number.isFinite(timeMin) ? formatMin(timeMin) : '';
+  const place = location && placePhrase(location) ? breakPlan.cuePlace(location) : '';
+  return [clause(label), time, place].filter(Boolean).join(', ');
+}
+
+/** "Tôi là người {text}." | "Tôi không phải người {text}." (vi.breakPlan.statementIAm / statementIAmNot).
+ *  Trailing punctuation the user typed is dropped; '' for an empty text, which means no statement. */
+export function statementLine(kind: 'iAm' | 'iAmNot', text: string): string {
+  const t = clause(text);
+  if (!t) return '';
+  return kind === 'iAm' ? breakPlan.statementIAm(t) : breakPlan.statementIAmNot(t);
+}
+
+/** The toast and undo label after one more avoidance (vi.breakPlan.row.loggedFor / logged): names the
+ *  plan's identity when there is one. The statement goes through clause, so an identity saved as
+ *  "đọc sách." never gives "người đọc sách.. Tổng cộng". */
+export function avoidLoggedLine(total: number, statement: string | undefined): string {
+  const s = clause(statement ?? '');
+  return s ? breakPlan.row.loggedFor(total, s) : breakPlan.row.logged(total);
+}
+
+/** "Lúc lỡ: vừa ăn tối xong; mệt sau giờ làm." (vi.breakPlan.slipNotes), the notes in the order given.
+ *  Each note's own trailing punctuation is dropped; '' when no note has text. */
+export function slipNotesLine(notes: readonly string[]): string {
+  const list = notes.map(clause).filter(Boolean);
+  return list.length > 0 ? breakPlan.slipNotes(list.join('; ')) : '';
+}
+
+/** A feeling chip tapped in the slip dialog: it fills an empty note, or follows the note after ", "
+ *  once the note's trailing punctuation is dropped. Lowercased either way: the note is spliced after
+ *  "Lúc lỡ: " and "Tín hiệu lúc đó: ". */
+export function noteWithChip(note: string, chip: string): string {
+  const head = clause(note);
+  const word = chip.toLocaleLowerCase('vi');
+  return head ? `${head}, ${word}` : word;
+}
+
+/** The habit contract as text lines joined with "\n" (SPEC §13.7 contractText): heading, statement,
+ *  start, the one-time changes (lowerFirst, joined with "; "), consequence, partner, then the
+ *  signature line. A line whose value is missing or empty is left out. */
+export function contractText(p: {
+  statement?: { kind: 'iAm' | 'iAmNot'; text: string };
+  dateLong: string;
+  label: string;
+  tasks: readonly string[];
+  consequence?: string;
+  partner?: string;
+}): string {
+  const c = breakPlan.contract;
+  const tasks = p.tasks.map(clause).filter(Boolean).map(lowerFirst);
+  const consequence = clause(p.consequence ?? '');
+  const partner = clause(p.partner ?? '');
+  return [
+    c.heading,
+    p.statement ? statementLine(p.statement.kind, p.statement.text) : '',
+    c.from(p.dateLong.trim(), clause(p.label)),
+    tasks.length > 0 ? c.how(tasks.join('; ')) : '',
+    consequence ? c.consequence(consequence) : '',
+    partner ? c.partner(partner) : '',
+    partner ? `${c.sign}   ${c.signPartner(partner)}` : c.sign,
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

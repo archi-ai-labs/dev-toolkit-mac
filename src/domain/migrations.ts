@@ -6,8 +6,26 @@ import { validateAppData } from './validation';
 // Adding a step: bump SCHEMA_VERSION, append the step here, add __fixtures__/v{N}.sample.json.
 export type Migration = (prev: unknown) => unknown; // vN -> vN+1
 
-/** Index i migrates schemaVersion i+1 -> i+2. Empty while SCHEMA_VERSION is 1. */
-export const MIGRATIONS: readonly Migration[] = [];
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Index i migrates schemaVersion i+1 -> i+2. */
+export const MIGRATIONS: readonly Migration[] = [
+  // v1 -> v2 (SPEC §13.3): the reserved ScorecardEntry.breakPlanId goes away, and breakPlans starts
+  // empty (v1 never wrote a plan). Tolerant of shape: the validator rejects what is malformed.
+  (prev) => {
+    const o = prev as Record<string, unknown>;
+    const entries = isObj(o.entries)
+      ? Object.fromEntries(
+          Object.entries(o.entries).map(([k, e]) => {
+            if (!isObj(e)) return [k, e];
+            const { breakPlanId: _drop, ...rest } = e;
+            return [k, rest];
+          }),
+        )
+      : o.entries;
+    return { ...o, schemaVersion: 2, entries, breakPlans: {} };
+  },
+];
 
 /** Loops from raw.schemaVersion up to SCHEMA_VERSION, then validateAppData.
  *  Throws SCHEMA_NEWER when raw is newer, INVALID_INPUT when malformed. */

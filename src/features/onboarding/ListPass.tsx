@@ -13,6 +13,7 @@ import { paths, useNav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { formatMin, scheduleLabel } from '../../copy/format';
 import { childrenOf } from '../../domain/anchors';
+import { livePlanFor } from '../../domain/breakPlan';
 import {
   addEntry,
   archiveEntry,
@@ -288,8 +289,10 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' }) {
     const at = entries.findIndex((x) => x.id === id);
     const entry = entries[at];
     if (!entry) return;
+    // archiveEntry ends a live plan in the same command; the toast says so (SPEC §13.2).
+    const text = livePlanFor(useAppStore.getState().data, id) ? vi.breakPlan.deleted(entry.label) : t.deleted(entry.label);
     try {
-      apply(archiveEntry, { id, reanchorTo }, { undoLabel: t.deleted(entry.label) });
+      apply(archiveEntry, { id, reanchorTo }, { undoLabel: text });
     } catch (err) {
       if (isDomainError(err, 'ANCHOR_HAS_DEPENDENTS')) {
         setReanchorId(id);
@@ -304,7 +307,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' }) {
     collapse();
     if (previous) pendingFocus.current = { id: previous.id, action: 'row' };
     const toastId = showToast({
-      text: t.deleted(entry.label),
+      text,
       actions: [
         {
           label: vi.common.undo,

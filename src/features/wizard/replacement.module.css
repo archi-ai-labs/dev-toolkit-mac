@@ -1,0 +1,6 @@
+/* W-review: "Thói quen này thay cho “…”." right under the card, Phụ in Chì. */
+.reviewLine {
+  margin-block-start: var(--space-3);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}

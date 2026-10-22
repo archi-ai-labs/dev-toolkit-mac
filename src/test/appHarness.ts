@@ -7,6 +7,7 @@ import { App } from '../app/App';
 import { appData, byId, entry, habit, identity } from '../domain/__fixtures__/builders';
 import type { AppData, Habit, HabitDraft } from '../domain/types';
 import { useAppStore } from '../store/appStore';
+import { useBreakDraftStore } from '../store/breakDraftStore';
 import { useDraftStore } from '../store/draftStore';
 import { useUIStore } from '../store/uiStore';
 
@@ -35,11 +36,44 @@ export function day(over: { habits?: Habit[]; data?: Partial<AppData> } = {}): A
 export function resetStores(data: AppData, draft: HabitDraft | null = null): void {
   useAppStore.setState({ status: 'ready', profile: 'real', data, undo: null, saveState: 'idle', storageKind: 'indexeddb' });
   useDraftStore.setState({ draft, stash: null });
-  useUIStore.setState({ toast: null, confirm: null, insertion: null, expandedRuns: new Set() });
+  useBreakDraftStore.setState({ draft: null });
+  useUIStore.setState({
+    toast: null,
+    confirm: null,
+    insertion: null,
+    expandedRuns: new Set(),
+    planStarted: null,
+    justEndedPlanId: null,
+  });
+}
+
+// jsdom lands a history pop (history.back/go) a few timer ticks later, so on a busy machine a fixed
+// delay can run out first: the test then fails, and the late pop lands in the next test. Pops in
+// flight, the app's or a test's, are counted here (a push cancels them, as in jsdom), and settle()
+// waits for them, two seconds at most for a pop with nothing to land on.
+let popsInFlight = 0;
+{
+  const h = window.history;
+  const go = h.go.bind(h);
+  const pushState = h.pushState.bind(h);
+  h.go = (delta?: number) => {
+    if (delta) popsInFlight++;
+    go(delta);
+  };
+  h.back = () => h.go(-1);
+  h.pushState = (...args: Parameters<History['pushState']>) => {
+    popsInFlight = 0;
+    pushState(...args);
+  };
+  window.addEventListener('popstate', () => {
+    popsInFlight = Math.max(0, popsInFlight - 1);
+  });
 }
 
 /** Puts the browser at `#path` with a fresh history entry carrying nepDepth `depth`. */
 export function at(path: string, depth = 0): void {
+  // A pop the test before left in flight would land in this one: a push cancels it.
+  if (popsInFlight > 0) window.history.pushState(null, '', window.location.href);
   window.history.replaceState({ nepDepth: depth }, '', `#${path}`);
 }
 
@@ -49,11 +83,25 @@ export function renderApp() {
 
 export const hashPath = (): string => '/' + window.location.hash.replace(/^#?\/?/, '');
 
-/** history.back() in jsdom is asynchronous (popstate and hashchange are queued). */
+const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Lets the app run for `ms`, and on until every pop in flight has landed and had `ms` to be
+ *  answered (the screen it lands on may pop again). */
 export async function settle(ms = 30): Promise<void> {
+  const until = Date.now() + 2000;
   await act(async () => {
-    await new Promise((r) => setTimeout(r, ms));
+    await delay(ms);
+    while (popsInFlight > 0 && Date.now() < until) {
+      while (popsInFlight > 0 && Date.now() < until) await delay(5);
+      await delay(ms);
+    }
   });
+}
+
+/** The system back. */
+export async function goBack(ms = 30): Promise<void> {
+  act(() => window.history.back());
+  await settle(ms);
 }
 
 export const store = (): AppData => useAppStore.getState().data;

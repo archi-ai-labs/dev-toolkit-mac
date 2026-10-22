@@ -17,7 +17,7 @@ export const settings = {
     themeOptions: { system: 'Theo máy', light: 'Sáng', dark: 'Tối' },
     hand: 'Tay cầm máy',
     handOptions: { right: 'Tay phải', left: 'Tay trái' },
-    handHint: 'Đổi bên của nút ghi lại trên các dòng thói quen.',
+    handHint: 'Đổi bên của nút ghi lại trên các dòng thói quen và các việc đang bớt.',
     haptics: 'Rung khi ghi lại',
   },
 

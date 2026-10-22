@@ -61,6 +61,8 @@ interface ModalRefs {
   plainSlot: RefObject<HTMLDivElement | null>;
   fallbackFocus: RefObject<HTMLElement | null>;
   initialFocus?: RefObject<HTMLElement | null>;
+  /** On close, when the opener has left the document: the element that takes focus instead. */
+  returnFocus?: () => HTMLElement | null | undefined;
 }
 
 function focusInitial(dialog: HTMLDialogElement, refs: ModalRefs) {
@@ -73,7 +75,8 @@ function focusInitial(dialog: HTMLDialogElement, refs: ModalRefs) {
 
 /** showModal while `open`, close otherwise; Esc (cancel) and a forced native close call onClose;
  *  focus goes to `initialFocus`, else [data-autofocus], else `fallbackFocus`, and returns to the
- *  opener. Only `open` drives showModal/close; the latest onClose and refs are read through a ref. */
+ *  opener, else to `returnFocus()`. Only `open` drives showModal/close; the latest onClose and refs
+ *  are read through a ref. */
 function useModal(open: boolean, onClose: () => void, refs: ModalRefs) {
   const latest = useRef({ onClose, refs });
   useLayoutEffect(() => {
@@ -110,8 +113,10 @@ function useModal(open: boolean, onClose: () => void, refs: ModalRefs) {
       dialog.removeEventListener('close', onNativeClose);
       unregister();
       if (dialog.open) dialog.close();
-      // preventScroll: closing a sheet returns to the same scroll position.
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      // preventScroll: closing a sheet returns to the same scroll position. An opener the sheet's own
+      // changes removed would leave focus on <body>, at the top of the page.
+      const target = opener?.isConnected ? opener : latest.current.refs.returnFocus?.();
+      target?.focus({ preventScroll: true });
     };
   }, [open]);
 }
@@ -119,7 +124,8 @@ function useModal(open: boolean, onClose: () => void, refs: ModalRefs) {
 // ---------------------------------------------------------------------------------------------
 
 /** Bottom sheet on a native <dialog> (showModal): max-height 90dvh, 20px top radius, Trang,
- *  --shadow-sheet, grabber, Esc and scrim tap call onClose. Focus returns to the opener.
+ *  --shadow-sheet, grabber, Esc and scrim tap call onClose. Focus returns to the opener, or to
+ *  `returnFocus()` when the opener is no longer in the document.
  *  On open, focus goes to `initialFocus`, else an element with `data-autofocus`, else the title.
  *  Children render only while open. */
 export interface SheetProps {
@@ -131,9 +137,11 @@ export interface SheetProps {
   /** 'title' 22/30 (default, entry sheet) or 'sentence' 20/30 500 (habit sheet plan sentence). */
   titleSize?: 'title' | 'sentence';
   initialFocus?: RefObject<HTMLElement | null>;
+  /** Read on close; used only when the opener has left the document. */
+  returnFocus?: () => HTMLElement | null | undefined;
   children: ReactNode;
 }
-export function Sheet({ open, onClose, title, hideTitle, titleSize = 'title', initialFocus, children }: SheetProps) {
+export function Sheet({ open, onClose, title, hideTitle, titleSize = 'title', initialFocus, returnFocus, children }: SheetProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
@@ -141,7 +149,14 @@ export function Sheet({ open, onClose, title, hideTitle, titleSize = 'title', in
   const titleRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const fallbackFocus = hideTitle ? panelRef : titleRef;
-  useModal(open, onClose, { dialog: dialogRef, slot: slotRef, plainSlot: plainSlotRef, fallbackFocus, initialFocus });
+  useModal(open, onClose, {
+    dialog: dialogRef,
+    slot: slotRef,
+    plainSlot: plainSlotRef,
+    fallbackFocus,
+    initialFocus,
+    returnFocus,
+  });
 
   return (
     <dialog

@@ -18,6 +18,10 @@
   --grid-minor: color-mix(in srgb, var(--color-violet) 10%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 22%, transparent);
   --shadow-sheet: 0 -8px 24px rgb(29 26 43 / 0.12);
+  /* The surface behind a tally: the core colour of hollow (pencil) strokes. Resolved here from
+     this element's --color-paper, so it follows both themes below; Overlay.module.css sets it to
+     --color-sheet on sheets and dialogs (SPEC §13.5). */
+  --tally-surface: var(--color-paper);
 
   /* type (Be Vietnam Pro only) */
   --font-ui: 'Be Vietnam Pro', system-ui, sans-serif;

@@ -46,7 +46,6 @@ export interface ScorecardEntry {
   rating: Rating | null;
   ratingNote?: string;
   oftenRushed?: boolean;
-  breakPlanId?: Id; // reserved v1.1
   archivedAt?: ISODateTime;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
@@ -119,25 +118,75 @@ export type CheckIn =
 
 export type CheckIns = Record<CheckInKey, CheckIn>;
 
-// ---------- break plan (reserved v1.1; always {} in v1) ----------
+// ---------- break plan (v1.1, SPEC §13.3) ----------
+export type BreakFeeling = 'tired' | 'bored' | 'stressed' | 'anxious' | 'lonely' | 'neutral';
+export type BreakNeed = 'stress' | 'rest' | 'entertainment' | 'connection' | 'avoidance' | 'other';
+/** The four inverted laws, in law order. Also the edit route parts and the lever buttons. */
+export type BreakLever = 'hide' | 'attract' | 'block' | 'contract';
+export type PlanTaskLever = 'hide' | 'block';
+
+export interface PlanTask {
+  id: Id;
+  text: string;
+  doneAt?: ISODateTime;
+  createdAt: ISODateTime;
+}
+
+export interface PlanEvent {
+  date: DateKey; // logical day (settings.dayStartMin)
+  at: ISODateTime;
+  type: 'avoided' | 'slip';
+  cueNote?: string; // slip only
+}
+
+export interface PlanReview {
+  on: DateKey;
+  at?: ISODateTime; // when it was recorded: the next review counts the events after it (afterReview)
+  helped?: BreakLever | 'unsure';
+  cue?: 'present' | 'less' | 'gone';
+}
+
 export interface BreakPlan {
   id: Id;
-  entryId: Id;
+  entryId: Id; // the '−' entry
   identityId?: Id;
   statement?: { kind: 'iAm' | 'iAmNot'; text: string };
-  cue: { precedingEntryId?: Id; location?: string; timeMin?: Minute; feelings: string[]; people?: string };
-  need?: 'stress' | 'entertainment' | 'connection' | 'avoidance' | 'other';
-  needNote?: string;
-  invisible: OneTimeTask[];
-  difficult: OneTimeTask[];
+  cue: { precedingEntryId?: Id; feelings: BreakFeeling[]; people?: string };
+  need?: BreakNeed;
+  needNote?: string; // kept only with need === 'other'
+  invisible: PlanTask[]; // lever 'hide' (Khó thấy hơn)
+  difficult: PlanTask[]; // lever 'block' (Khó làm hơn)
   unattractive?: { reframe?: string; pointAndCall?: string };
   unsatisfying?: { partner?: string; consequence?: string };
   replacementHabitId?: Id;
-  events: { date: DateKey; at: ISODateTime; type: 'avoided' | 'slip'; cueNote?: string }[];
-  status: 'active' | 'paused' | 'ended';
-  reviewOn?: DateKey;
+  events: PlanEvent[]; // ascending by (date, at)
+  reviews: PlanReview[]; // ascending by on
+  startDate: DateKey;
+  status: 'active' | 'ended';
+  reviewOn?: DateKey; // present iff status === 'active'
+  slipCheckAckOn?: DateKey; // the latest slip when "Để sau" or a lever was chosen on the check
+  endedAt?: ISODateTime; // present iff status === 'ended'
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
+}
+
+// ---------- break plan draft (in memory only; never persisted or exported) ----------
+export type BreakStep = 'cue' | 'levers' | 'review';
+export interface BreakDraft {
+  entryId: Id;
+  identityId?: Id; // undefined = "Chưa rõ, để sau" (the default)
+  precedingEntryId?: Id;
+  feelings: BreakFeeling[];
+  people?: string;
+  need?: BreakNeed;
+  needNote?: string;
+  hide: string[]; // task texts, in the order chosen
+  block: string[];
+  statementKind: 'iAm' | 'iAmNot'; // default 'iAmNot'
+  statementText?: string;
+  unattractive?: { reframe?: string; pointAndCall?: string };
+  unsatisfying?: { partner?: string; consequence?: string };
+  startedAt: ISODateTime;
 }
 
 // ---------- settings + document ----------
@@ -165,7 +214,7 @@ export interface Progress {
   rhythmAck: Record<Id, DateKey>; // "Giữ nguyên, hôm nay tôi làm"
 }
 
-export const SCHEMA_VERSION = 1 as const;
+export const SCHEMA_VERSION = 2 as const;
 
 export interface AppData {
   schemaVersion: typeof SCHEMA_VERSION;
@@ -204,6 +253,8 @@ export interface HabitDraft {
   timeMin?: Minute;
   laws: FourLaws;
   dismissed: string[]; // DraftWarning codes the user kept ("Giữ nguyên"); never re-shown in this draft
+  /** A replacement habit started from a break plan (SPEC §13.4 hand-off). */
+  breakPlanId?: Id;
   startedAt: ISODateTime;
 }
 
@@ -263,7 +314,8 @@ export type CandidateReason =
   | 'vague'
   | 'frequencyGap' // bucket needsOverride
   | 'notConsistent' // bucket unavailable (habit anchors)
-  | 'sleep'; // bucket unavailable (sleep bookend)
+  | 'sleep' // bucket unavailable (sleep bookend)
+  | 'breakPlan'; // bucket unavailable (entry with a live break plan)
 
 export interface Candidate {
   ref: AnchorRef;
@@ -316,6 +368,25 @@ export interface VoteStroke {
   key: CheckInKey;
   date: DateKey;
 }
+/** Any stroke the Tally can draw: a vote (key = CheckInKey) or an avoidance (key = `${planId}|${at}`). */
+export interface TallyStroke {
+  key: string;
+  date: DateKey;
+}
+
+export type PlanLine =
+  | { kind: 'check' }
+  | { kind: 'task'; lever: PlanTaskLever; task: PlanTask }
+  | { kind: 'review' }
+  | null;
+export interface PlanRow {
+  planId: Id;
+  total: number; // avoided events, all time
+  today: number; // avoided events today
+  recent: number; // avoided events in the last 28 days
+  strokes: TallyStroke[]; // the same 28 days, chronological
+  line: PlanLine;
+}
 
 export interface IdentitySummary {
   identity: Identity;
@@ -333,6 +404,8 @@ export type TimelineItem =
       scheduledToday: boolean;
       prepLines: { habitId: Id; text: string }[];
       gapBeforePx: number;
+      /** Present iff the entry has a live break plan (SPEC §13.5). */
+      plan?: PlanRow;
     }
   | {
       kind: 'habit';

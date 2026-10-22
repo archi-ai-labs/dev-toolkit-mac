@@ -103,3 +103,14 @@
   font: var(--text-meta);
   color: var(--color-pencil);
 }
+
+/* Break-plan block at the top (SPEC §13.4 T1a): the start button with its helper, or the live block. */
+.plan {
+  display: grid;
+  gap: var(--space-2);
+}
+.planText {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}

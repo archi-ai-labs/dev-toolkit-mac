@@ -52,6 +52,25 @@
   stroke-linejoin: round;
 }
 
+/* Hollow strokes (ink="pencil", SPEC §13.5): avoidances of a break plan, never Mực tím. The core
+   takes the colour of the surface behind the tally, so the stroke reads as an outline. */
+.hollowOuter,
+.hollowInner {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hollowOuter {
+  stroke: var(--color-pencil);
+  stroke-width: 4;
+}
+
+.hollowInner {
+  stroke: var(--tally-surface);
+  stroke-width: 1.5;
+}
+
 /* The newest stroke is drawn by the pen: pathLength="1" makes the dash one stroke long. */
 .draw {
   stroke-dasharray: 1 2;
@@ -80,6 +99,11 @@
 .countBelow {
   font: var(--text-small);
   color: var(--color-violet);
+}
+
+.pencil .count,
+.pencil .countBelow {
+  color: var(--color-pencil);
 }
 
 .hidden {
@@ -186,6 +210,23 @@
 .check_done .tick {
   opacity: 1;
   transform: none;
+}
+
+/* ---------- AvoidControl ---------- */
+
+/* One shape all day (SPEC §13.4): it adds, so it never turns into a done/not-done box. Chì only;
+   the focus ring is the one violet thing on a plan row. The ring hugs the square. */
+.avoidShape {
+  border-radius: var(--radius-sm);
+}
+
+.avoidSquare,
+.avoidPlus {
+  fill: none;
+  stroke: var(--color-pencil);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ---------- Reduced motion ---------- */

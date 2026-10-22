@@ -1,9 +1,13 @@
+import { FIRST_REVIEW_DAYS } from './breakPlan';
 import { isScheduled } from './schedule';
 import { SLEEP_ORDER, WAKE_ORDER } from './scorecard';
 import { addDays } from './time';
 import {
   SCHEMA_VERSION,
   type AppData,
+  type BreakFeeling,
+  type BreakNeed,
+  type BreakPlan,
   type CheckIn,
   type CheckIns,
   type DateKey,
@@ -14,6 +18,8 @@ import {
   type ISODateTime,
   type Minute,
   type OneTimeTask,
+  type PlanEvent,
+  type PlanTask,
   type Rating,
   type Schedule,
   type ScorecardEntry,
@@ -159,6 +165,128 @@ const H4_PREP_ENTRY = 11;
 
 const iso = (d: DateKey, hhmm: string): ISODateTime => `${d}T${hhmm}:00.000Z`;
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** The instant of local time `localMin` on day `d` for the demo person (UTC+7), as an ISO string. */
+function localIso(d: DateKey, localMin: Minute): ISODateTime {
+  const utc = localMin - TZ_OFFSET_MIN;
+  const m = (utc + 1440) % 1440;
+  return iso(utc < 0 ? addDays(d, -1) : d, `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`);
+}
+
+/** Break plans P1 and P2 (SPEC §13.8 "Demo plans"). Days are counted back from today; both entries are
+ *  daily, so every state holds whatever weekday today is:
+ *  P1: review due, no two-slips check, one recovery (slip on −4, avoided on −3), row line = review.
+ *  P2: two-slips check due (slips on −2 and −1), review not due, a pending task, row line = check. */
+interface PlanSeed {
+  /** 1-based rows in ENTRIES. */
+  entry: number;
+  cueEntry: number;
+  identity: IdentityKey;
+  startDaysAgo: number;
+  /** Local minute of day around which the person logs. */
+  aroundMin: Minute;
+  feelings: BreakFeeling[];
+  need: BreakNeed;
+  statement?: BreakPlan['statement'];
+  invisible: { text: string; doneDaysAgo?: number }[];
+  difficult: { text: string; doneDaysAgo?: number }[];
+  unattractive?: BreakPlan['unattractive'];
+  unsatisfying?: BreakPlan['unsatisfying'];
+  /** Avoided events per day ago. */
+  avoided: Record<number, number>;
+  slips: { daysAgo: number; note: string }[];
+}
+
+const PLANS: readonly PlanSeed[] = [
+  {
+    entry: 2,
+    cueEntry: 1,
+    identity: 'health',
+    startDaysAgo: 9,
+    aroundMin: hm(6, 35),
+    feelings: ['tired'],
+    need: 'rest',
+    statement: { kind: 'iAmNot', text: 'lướt điện thoại trước khi ra khỏi giường' },
+    invisible: [{ text: 'Chuyển cục sạc ra khỏi phòng ngủ', doneDaysAgo: 8 }],
+    difficult: [{ text: 'Đăng xuất mạng xã hội, không lưu mật khẩu', doneDaysAgo: 7 }],
+    unattractive: { pointAndCall: 'Mình sắp lướt điện thoại. Việc này sẽ khiến mình dậy muộn.' },
+    // 14 in all, none on −4.
+    avoided: { 9: 1, 8: 2, 7: 2, 6: 2, 5: 2, 3: 2, 2: 2, 1: 1 },
+    slips: [{ daysAgo: 4, note: 'vừa tắt báo thức' }],
+  },
+  {
+    entry: 14,
+    cueEntry: 13,
+    identity: 'read',
+    startDaysAgo: 5,
+    aroundMin: hm(21, 5),
+    feelings: [],
+    need: 'stress',
+    invisible: [],
+    difficult: [{ text: 'Tắt tự động phát tập tiếp theo' }],
+    unsatisfying: { partner: 'Lan', consequence: 'rửa bát cả tuần' },
+    avoided: { 5: 1, 4: 1 },
+    slips: [
+      { daysAgo: 2, note: 'vừa ăn tối xong' },
+      { daysAgo: 1, note: 'mệt sau giờ làm' },
+    ],
+  },
+];
+
+function demoPlan(seed: PlanSeed, today: DateKey, newId: () => Id, ids: { entry: (row: number) => Id; identity: Id }): BreakPlan {
+  const id = newId();
+  const day = (ago: number) => addDays(today, -ago);
+  const startDate = day(seed.startDaysAgo);
+  const createdAt = localIso(startDate, seed.aroundMin - 30);
+  const tasks = (list: PlanSeed['invisible']): PlanTask[] =>
+    list.map(({ text, doneDaysAgo }) => ({
+      id: newId(),
+      text,
+      ...(doneDaysAgo === undefined ? {} : { doneAt: localIso(day(doneDaysAgo), hm(20)) }),
+      createdAt,
+    }));
+  const invisible = tasks(seed.invisible);
+  const difficult = tasks(seed.difficult);
+  const events: PlanEvent[] = [
+    ...Object.entries(seed.avoided).flatMap(([ago, n]) =>
+      Array.from({ length: n }, (_, i): PlanEvent => ({
+        date: day(Number(ago)),
+        at: localIso(day(Number(ago)), seed.aroundMin + 10 * i),
+        type: 'avoided',
+      })),
+    ),
+    ...seed.slips.map(
+      ({ daysAgo, note }): PlanEvent => ({
+        date: day(daysAgo),
+        at: localIso(day(daysAgo), seed.aroundMin + 25),
+        type: 'slip',
+        cueNote: note,
+      }),
+    ),
+  ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  const stamps = [createdAt, ...events.map((e) => e.at), ...[...invisible, ...difficult].flatMap((t) => (t.doneAt ? [t.doneAt] : []))];
+  return {
+    id,
+    entryId: ids.entry(seed.entry),
+    identityId: ids.identity,
+    ...(seed.statement ? { statement: seed.statement } : {}),
+    cue: { precedingEntryId: ids.entry(seed.cueEntry), feelings: seed.feelings },
+    need: seed.need,
+    invisible,
+    difficult,
+    ...(seed.unattractive ? { unattractive: seed.unattractive } : {}),
+    ...(seed.unsatisfying ? { unsatisfying: seed.unsatisfying } : {}),
+    events,
+    reviews: [],
+    startDate,
+    status: 'active',
+    reviewOn: addDays(startDate, FIRST_REVIEW_DAYS),
+    createdAt,
+    updatedAt: stamps.reduce((a, b) => (a > b ? a : b)),
+  };
+}
+
 /** Scheduled days from yesterday back to the start date, newest first. */
 function countedDays(h: Habit, today: DateKey): DateKey[] {
   const out: DateKey[] = [];
@@ -186,13 +314,14 @@ function history(h: Habit, today: DateKey, marks: Record<number, Mark>): CheckIn
 }
 
 /** Deterministic demo profile for a given `today` (SPEC §6): 16 entries, 3 identities, H1, H3, H4, H5
- *  with the exact rhythm states listed there, valid on every weekday. onboardingStep 'done', ratedAt set. */
+ *  with the exact rhythm states listed there, and break plans P1, P2 (SPEC §13.8), valid on every
+ *  weekday. onboardingStep 'done', ratedAt set. */
 export function makeDemoData(today: DateKey, newId: () => Id, now: ISODateTime): AppData {
   // The demo person filled in the Scorecard the day before their first habit.
   const firstDay = addDays(today, -(Math.max(...HABITS.map((h) => h.startDaysAgo)) + 1));
   const setUp = (hhmm: string) => iso(firstDay, hhmm);
 
-  // Ids are drawn in a fixed order: identities, entries, habits, then H1's task.
+  // Ids are drawn in a fixed order: identities, entries, habits, H1's task, then each plan and its tasks.
   const identityIds: Record<IdentityKey, Id> = { read: newId(), health: newId(), code: newId() };
   const identities: Record<Id, Identity> = {};
   IDENTITIES.forEach((seed, i) => {
@@ -270,6 +399,12 @@ export function makeDemoData(today: DateKey, newId: () => Id, now: ISODateTime):
     for (const c of history(h, today, seed.marks)) checkIns[`${c.habitId}|${c.date}`] = c;
   }
 
+  const breakPlans: Record<Id, BreakPlan> = {};
+  for (const seed of PLANS) {
+    const p = demoPlan(seed, today, newId, { entry: entryId, identity: identityIds[seed.identity] });
+    breakPlans[p.id] = p;
+  }
+
   return {
     schemaVersion: SCHEMA_VERSION,
     rev: 0,
@@ -280,7 +415,7 @@ export function makeDemoData(today: DateKey, newId: () => Id, now: ISODateTime):
     entries,
     habits,
     checkIns,
-    breakPlans: {},
+    breakPlans,
     progress: {
       ...defaultProgress(),
       onboardingStep: 'done',

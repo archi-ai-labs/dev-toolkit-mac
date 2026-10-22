@@ -3,14 +3,20 @@ import { LEADING_NAMES as DOMAIN_NAMES, lowerFirst as domainLowerFirst } from '.
 import type { Candidate, CandidateReason } from '../domain/types';
 import {
   LEADING_NAMES,
+  avoidLoggedLine,
   capitalizeFirst,
+  contractText,
   cueLead,
   habitRowName,
   identityLine,
   lowerFirst,
+  noteWithChip,
   placePhrase,
+  planCueLine,
   planSentence,
   reasonLine,
+  slipNotesLine,
+  statementLine,
   voteLine,
 } from './sentences';
 import { vi } from './vi';
@@ -50,6 +56,14 @@ describe('case helpers', () => {
     expect(lowerFirst('Lướt Facebook')).toBe('lướt Facebook');
   });
 
+  it('lowerFirst keeps the bad-habit brands planTopic keys on, however they are cased', () => {
+    expect(lowerFirst('Youtube: tắt tự động phát')).toBe('Youtube: tắt tự động phát');
+    expect(lowerFirst('Tiktok trước khi ngủ')).toBe('Tiktok trước khi ngủ');
+    expect(lowerFirst('TikTok trước khi ngủ')).toBe('TikTok trước khi ngủ');
+    expect(lowerFirst('Reels trên giường')).toBe('Reels trên giường');
+    expect(lowerFirst('Xem Youtube trên sofa')).toBe('xem Youtube trên sofa');
+  });
+
   it('lowerFirst matches the domain copy (copy cannot import it)', () => {
     expect([...LEADING_NAMES]).toEqual([...DOMAIN_NAMES]);
     const samples = [
@@ -58,6 +72,8 @@ describe('case helpers', () => {
       'YouTube trên sofa',
       'TV',
       'Lướt Facebook',
+      'Youtube: tắt tự động phát',
+      'Tiktok trước khi ngủ',
       'Đánh răng',
       '',
     ];
@@ -215,5 +231,151 @@ describe('reasonLine', () => {
 
   it('names the shared place without a typed "ở"', () => {
     expect(reasonLine(candidate(['sameLocation'], { location: 'ở bàn ăn' }))).toBe('Cùng chỗ: bàn ăn.');
+  });
+});
+
+describe('planCueLine', () => {
+  it('writes label, time and place, as on the plan cue step', () => {
+    expect(planCueLine('Chuông báo thức reo', 390, 'phòng ngủ')).toBe('Chuông báo thức reo, 06:30, ở phòng ngủ');
+    expect(vi.breakPlan.cue.before(planCueLine('Chuông báo thức reo', 390, 'phòng ngủ'))).toBe(
+      'Ngay trước: Chuông báo thức reo, 06:30, ở phòng ngủ',
+    );
+    expect(vi.breakPlan.sheet.cueRow(planCueLine('Ăn tối', 1140, 'bàn ăn'))).toBe('Tín hiệu: Ăn tối, 19:00, ở bàn ăn');
+  });
+
+  it('leaves out the parts that are missing', () => {
+    expect(planCueLine('Ăn tối', 1140)).toBe('Ăn tối, 19:00');
+    expect(planCueLine('Ăn tối', undefined, 'bàn ăn')).toBe('Ăn tối, ở bàn ăn');
+    expect(planCueLine('Ăn tối')).toBe('Ăn tối');
+    expect(planCueLine('Ăn tối', undefined, '  ')).toBe('Ăn tối');
+    expect(planCueLine('Ăn tối', undefined, 'ở')).toBe('Ăn tối');
+    expect(planCueLine('', 1140, 'bàn ăn')).toBe('19:00, ở bàn ăn');
+  });
+
+  it('writes midnight as 00:00 and never doubles "ở" or punctuation', () => {
+    expect(planCueLine('Về nhà', 0)).toBe('Về nhà, 00:00');
+    expect(planCueLine('Về nhà.', 1110, 'ở nhà.')).toBe('Về nhà, 18:30, ở nhà');
+    expect(planCueLine('Họp', 600, 'tại văn phòng')).toBe('Họp, 10:00, ở văn phòng');
+  });
+
+  it('keeps the label as typed, capital included', () => {
+    expect(planCueLine('YouTube trên sofa', 1200)).toBe('YouTube trên sofa, 20:00');
+  });
+});
+
+describe('statementLine', () => {
+  it('builds each kind of sentence', () => {
+    expect(statementLine('iAmNot', 'xem YouTube trên sofa')).toBe('Tôi không phải người xem YouTube trên sofa.');
+    expect(statementLine('iAm', 'để điện thoại ngoài phòng ngủ')).toBe('Tôi là người để điện thoại ngoài phòng ngủ.');
+  });
+
+  it('never doubles the full stop, and says nothing for an empty text', () => {
+    expect(statementLine('iAm', ' đọc sách. ')).toBe('Tôi là người đọc sách.');
+    expect(statementLine('iAmNot', '   ')).toBe('');
+  });
+});
+
+describe('contractText', () => {
+  it('builds the card of SPEC §13.4 B4, line by line', () => {
+    expect(
+      contractText({
+        statement: { kind: 'iAmNot', text: 'xem YouTube trên sofa' },
+        dateLong: 'Thứ Bảy, 17 tháng 10',
+        label: 'Xem YouTube trên sofa',
+        tasks: ['Tắt tự động phát tập tiếp theo'],
+        consequence: 'rửa bát cả tuần',
+        partner: 'Lan',
+      }).split('\n'),
+    ).toEqual([
+      'Thẻ cam kết',
+      'Tôi không phải người xem YouTube trên sofa.',
+      'Từ Thứ Bảy, 17 tháng 10, tôi bớt “Xem YouTube trên sofa”.',
+      'Cách của tôi: tắt tự động phát tập tiếp theo.',
+      'Nếu không giữ được, tôi sẽ rửa bát cả tuần.',
+      'Người cùng giữ cam kết: Lan.',
+      'Ký tên: ________   Lan ký: ________',
+    ]);
+  });
+
+  it('joins several tasks with "; ", each lowercased unless it starts with a name', () => {
+    const text = contractText({
+      dateLong: 'Thứ Năm, 22 tháng 10',
+      label: 'Lướt điện thoại trên giường',
+      tasks: ['Chuyển cục sạc ra khỏi phòng ngủ', 'Facebook: đăng xuất, không lưu mật khẩu.', '  '],
+    });
+    expect(text.split('\n')[2]).toBe(
+      'Cách của tôi: chuyển cục sạc ra khỏi phòng ngủ; Facebook: đăng xuất, không lưu mật khẩu.',
+    );
+  });
+
+  it('leaves out every missing line; the signature stays', () => {
+    expect(
+      contractText({ dateLong: 'Thứ Năm, 22 tháng 10', label: 'Ăn vặt', tasks: ['Cất đồ ăn vặt lên ngăn tủ cao'] }),
+    ).toBe(
+      ['Thẻ cam kết', 'Từ Thứ Năm, 22 tháng 10, tôi bớt “Ăn vặt”.', 'Cách của tôi: cất đồ ăn vặt lên ngăn tủ cao.', 'Ký tên: ________'].join(
+        '\n',
+      ),
+    );
+    expect(
+      contractText({
+        statement: { kind: 'iAm', text: '' },
+        dateLong: 'Thứ Năm, 22 tháng 10',
+        label: 'Ăn vặt',
+        tasks: [],
+        consequence: ' ',
+        partner: '',
+      }),
+    ).toBe(['Thẻ cam kết', 'Từ Thứ Năm, 22 tháng 10, tôi bớt “Ăn vặt”.', 'Ký tên: ________'].join('\n'));
+  });
+
+  it('shows the partner without a consequence, and the consequence without a partner', () => {
+    const base = { dateLong: 'Thứ Năm, 22 tháng 10', label: 'Ăn vặt', tasks: ['Cất đồ ăn vặt lên ngăn tủ cao'] };
+    const partnerOnly = contractText({ ...base, partner: 'Lan.' }).split('\n');
+    expect(partnerOnly.slice(-2)).toEqual(['Người cùng giữ cam kết: Lan.', 'Ký tên: ________   Lan ký: ________']);
+    const consequenceOnly = contractText({ ...base, consequence: 'rửa bát cả tuần.' }).split('\n');
+    expect(consequenceOnly.slice(-2)).toEqual(['Nếu không giữ được, tôi sẽ rửa bát cả tuần.', 'Ký tên: ________']);
+  });
+});
+
+describe('avoidLoggedLine', () => {
+  it('names the identity when there is one, and gives the total', () => {
+    expect(avoidLoggedLine(13, undefined)).toBe('Đã ghi thêm một lần tránh được. Tổng cộng 13 lần.');
+    expect(avoidLoggedLine(13, 'giữ sức khỏe')).toBe(
+      'Đã ghi thêm một lần tránh được, đúng với người giữ sức khỏe. Tổng cộng 13 lần.',
+    );
+  });
+
+  it('drops the punctuation the statement was saved with, and a blank one names nobody', () => {
+    expect(avoidLoggedLine(1, 'đọc sách.')).toBe('Đã ghi thêm một lần tránh được, đúng với người đọc sách. Tổng cộng 1 lần.');
+    expect(avoidLoggedLine(1, ' . ')).toBe('Đã ghi thêm một lần tránh được. Tổng cộng 1 lần.');
+  });
+});
+
+describe('slipNotesLine', () => {
+  it('joins the notes with "; " in the order given, ending with one full stop', () => {
+    expect(slipNotesLine(['vừa ăn tối xong', 'mệt sau giờ làm'])).toBe('Lúc lỡ: vừa ăn tối xong; mệt sau giờ làm.');
+    expect(slipNotesLine(['vừa tắt báo thức'])).toBe(vi.breakPlan.slipNotes('vừa tắt báo thức'));
+  });
+
+  it('drops each note’s own punctuation, so the line never ends in ".." or reads ".;"', () => {
+    expect(slipNotesLine(['vừa ăn tối xong.', ' mệt sau giờ làm… '])).toBe('Lúc lỡ: vừa ăn tối xong; mệt sau giờ làm.');
+  });
+
+  it('says nothing when no note has text', () => {
+    expect(slipNotesLine([])).toBe('');
+    expect(slipNotesLine(['', '  ', '.'])).toBe('');
+  });
+});
+
+describe('noteWithChip', () => {
+  it('fills an empty note with the chip, lowercased', () => {
+    expect(noteWithChip('', 'Mệt')).toBe('mệt');
+    expect(noteWithChip('  ', 'Căng thẳng')).toBe('căng thẳng');
+  });
+
+  it('follows a note after ", ", once its trailing punctuation is dropped', () => {
+    expect(noteWithChip('vừa tắt báo thức', 'Mệt')).toBe('vừa tắt báo thức, mệt');
+    expect(noteWithChip('vừa ăn tối xong. ', 'Chán')).toBe('vừa ăn tối xong, chán');
+    expect(noteWithChip('mệt,', 'Chán')).toBe('mệt, chán');
   });
 });
