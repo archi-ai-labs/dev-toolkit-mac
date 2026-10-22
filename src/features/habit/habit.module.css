@@ -1,0 +1,62 @@
+/* Shared pieces of the habit sheet sections: no cards, no dividers, only space between sections. */
+
+.section {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.heading {
+  font: var(--text-section);
+  color: var(--color-ink);
+}
+
+.line {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.meta {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* Text and secondary buttons in a row, wrapping on narrow screens. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* An inline editor opened in place of a value. */
+.editor {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.select {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding-inline: var(--space-3);
+  background: var(--color-sheet);
+  border: 1px solid var(--color-spine);
+  border-radius: var(--radius-sm);
+  font: var(--text-input);
+  color: var(--color-ink);
+}
+
+/* An <a> that looks and hits like a text button (SPEC: 44px). */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  min-inline-size: var(--tap-min);
+  border-radius: var(--radius-sm);
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-violet);
+  text-decoration: none;
+}

@@ -1,0 +1,460 @@
+import { DomainError } from './errors';
+import { migrate } from './migrations';
+import { isDateKey } from './time';
+import {
+  SCHEMA_VERSION,
+  type AnchorRef,
+  type AppData,
+  type BackupFile,
+  type BreakPlan,
+  type CheckIn,
+  type CheckIns,
+  type Dated,
+  type FourLaws,
+  type Habit,
+  type HabitLevel,
+  type Identity,
+  type ISODateTime,
+  type OneTimeTask,
+  type Progress,
+  type Schedule,
+  type ScorecardEntry,
+  type Settings,
+  type Weekday,
+} from './types';
+
+// Hand-written guards. Additive optional fields get defaults here, so they never need a schema bump.
+// The validators build a fresh copy from known fields only: unknown keys are dropped and the input
+// is never mutated. A wrong shape throws DomainError('INVALID_INPUT', path), e.g. "habits.h1.levels[0].from".
+
+export function defaultSettings(): Settings {
+  return {
+    dayStartMin: 240,
+    theme: 'system',
+    haptics: true,
+    handedness: 'right',
+    backfillDays: 7,
+    anchorThreshold: { window: 14, minDone: 10 },
+    upgradeThreshold: { window: 14, minDone: 12, minDaysOnLevel: 21 },
+  };
+}
+
+export function defaultProgress(): Progress {
+  return { onboardingStep: 'welcome', rhythmAck: {} };
+}
+
+// ---------- primitives ----------
+
+type Obj = Record<string, unknown>;
+
+const fail = (path: string): never => {
+  throw new DomainError('INVALID_INPUT', path);
+};
+
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function obj(v: unknown, path: string): Obj {
+  return isObj(v) ? v : fail(path);
+}
+
+/** JSON drops undefined, and a hand-edited file may say null: both mean "absent" for optional fields. */
+const absent = (v: unknown) => v === undefined || v === null;
+
+function str(v: unknown, path: string): string {
+  return typeof v === 'string' ? v : fail(path);
+}
+
+function id(v: unknown, path: string): string {
+  return typeof v === 'string' && v.length > 0 ? v : fail(path);
+}
+
+function num(v: unknown, path: string, opts: { int?: boolean; min?: number; max?: number } = {}): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return fail(path);
+  if (opts.int && !Number.isInteger(v)) return fail(path);
+  if (opts.min !== undefined && v < opts.min) return fail(path);
+  if (opts.max !== undefined && v > opts.max) return fail(path);
+  return v;
+}
+
+const minute = (v: unknown, path: string) => num(v, path, { int: true, min: 0, max: 1439 });
+
+function bool(v: unknown, path: string): boolean {
+  return typeof v === 'boolean' ? v : fail(path);
+}
+
+function oneOf<T extends string | number>(v: unknown, path: string, values: readonly T[]): T {
+  return values.includes(v as T) ? (v as T) : fail(path);
+}
+
+function dateKey(v: unknown, path: string): string {
+  return isDateKey(v) ? v : fail(path);
+}
+
+function isoTime(v: unknown, path: string): ISODateTime {
+  return typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : fail(path);
+}
+
+function list<T>(v: unknown, path: string, item: (x: unknown, path: string) => T): T[] {
+  if (!Array.isArray(v)) return fail(path);
+  return v.map((x, i) => item(x, `${path}[${i}]`));
+}
+
+function record<T>(v: unknown, path: string, item: (x: unknown, path: string, key: string) => T): Record<string, T> {
+  const o = obj(v, path);
+  const out: Record<string, T> = {};
+  for (const [k, x] of Object.entries(o)) out[k] = item(x, `${path}.${k}`, k);
+  return out;
+}
+
+/** Copies optional fields that are present; `read` validates each one. */
+type Readers<T> = { [K in keyof T]?: (v: unknown, path: string) => T[K] };
+
+function optional<T extends object>(o: Obj, path: string, fields: Readers<T>): Partial<T> {
+  const out: Partial<T> = {};
+  for (const key of Object.keys(fields) as (keyof T & string)[]) {
+    const read = fields[key];
+    if (read && !absent(o[key])) out[key] = read(o[key], `${path}.${key}`);
+  }
+  return out;
+}
+
+/** The record key must be the item's own id. */
+function keyedId(o: Obj, path: string, key: string): string {
+  const v = id(o.id, `${path}.id`);
+  return v === key ? v : fail(`${path}.id`);
+}
+
+// ---------- shared shapes ----------
+
+const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+
+function schedule(v: unknown, path: string): Schedule {
+  const o = obj(v, path);
+  const kind = oneOf(o.kind, `${path}.kind`, ['daily', 'weekdays', 'weekends', 'custom'] as const);
+  if (kind !== 'custom') return { kind };
+  const days = list(o.days, `${path}.days`, (x, p) => oneOf(x, p, WEEKDAYS));
+  if (days.length === 0) return fail(`${path}.days`);
+  return { kind, days: [...new Set(days)].sort((a, b) => a - b) };
+}
+
+function anchorRef(v: unknown, path: string): AnchorRef {
+  const o = obj(v, path);
+  return { type: oneOf(o.type, `${path}.type`, ['entry', 'habit'] as const), id: id(o.id, `${path}.id`) };
+}
+
+function task(v: unknown, path: string): OneTimeTask {
+  const o = obj(v, path);
+  return {
+    id: id(o.id, `${path}.id`),
+    text: str(o.text, `${path}.text`),
+    lever: oneOf(o.lever, `${path}.lever`, ['obvious', 'easy'] as const),
+    ...optional<OneTimeTask>(o, path, { doneAt: isoTime }),
+    createdAt: isoTime(o.createdAt, `${path}.createdAt`),
+  };
+}
+
+const byFrom = <T extends { from: string }>(xs: T[]): T[] =>
+  xs.map((x, i) => ({ x, i })).sort((a, b) => (a.x.from < b.x.from ? -1 : a.x.from > b.x.from ? 1 : a.i - b.i)).map((p) => p.x);
+
+// ---------- documents ----------
+
+function settings(v: unknown, path: string): Settings {
+  const d = defaultSettings();
+  if (absent(v)) return d;
+  const o = obj(v, path);
+  const at = (k: string) => `${path}.${k}`;
+  const count = (x: unknown, p: string) => num(x, p, { int: true, min: 0, max: 3660 });
+  const threshold = <T extends Obj>(x: unknown, p: string, def: T): T => {
+    if (absent(x)) return def;
+    const t = obj(x, p);
+    const out: Obj = {};
+    for (const k of Object.keys(def)) out[k] = absent(t[k]) ? def[k] : count(t[k], `${p}.${k}`);
+    return out as T;
+  };
+  return {
+    dayStartMin: absent(o.dayStartMin) ? d.dayStartMin : minute(o.dayStartMin, at('dayStartMin')),
+    theme: absent(o.theme) ? d.theme : oneOf(o.theme, at('theme'), ['system', 'light', 'dark'] as const),
+    haptics: absent(o.haptics) ? d.haptics : bool(o.haptics, at('haptics')),
+    handedness: absent(o.handedness)
+      ? d.handedness
+      : oneOf(o.handedness, at('handedness'), ['right', 'left'] as const),
+    backfillDays: absent(o.backfillDays)
+      ? d.backfillDays
+      : num(o.backfillDays, at('backfillDays'), { int: true, min: 0, max: 365 }),
+    anchorThreshold: threshold(o.anchorThreshold, at('anchorThreshold'), d.anchorThreshold),
+    upgradeThreshold: threshold(o.upgradeThreshold, at('upgradeThreshold'), d.upgradeThreshold),
+  };
+}
+
+function identity(v: unknown, path: string, key: string): Identity {
+  const o = obj(v, path);
+  return {
+    id: keyedId(o, path, key),
+    statement: str(o.statement, `${path}.statement`),
+    ...optional<Identity>(o, path, { desiredOutcome: str, archivedAt: isoTime }),
+    order: num(o.order, `${path}.order`),
+    createdAt: isoTime(o.createdAt, `${path}.createdAt`),
+    updatedAt: isoTime(o.updatedAt, `${path}.updatedAt`),
+  };
+}
+
+function entry(v: unknown, path: string, key: string): ScorecardEntry {
+  const o = obj(v, path);
+  const rating = o.rating === null ? null : oneOf(o.rating, `${path}.rating`, ['+', '-', '='] as const);
+  return {
+    id: keyedId(o, path, key),
+    order: num(o.order, `${path}.order`),
+    ...optional<ScorecardEntry>(o, path, {
+      role: (x, p) => oneOf(x, p, ['wake', 'sleep'] as const),
+    }),
+    label: str(o.label, `${path}.label`),
+    kind: oneOf(o.kind, `${path}.kind`, ['action', 'event'] as const),
+    ...optional<ScorecardEntry>(o, path, {
+      timeMin: minute,
+      durationMin: (x, p) => num(x, p, { min: 0, max: 1440 }),
+      location: str,
+    }),
+    schedule: schedule(o.schedule, `${path}.schedule`),
+    rating,
+    ...optional<ScorecardEntry>(o, path, {
+      ratingNote: str,
+      oftenRushed: bool,
+      breakPlanId: id,
+      archivedAt: isoTime,
+    }),
+    createdAt: isoTime(o.createdAt, `${path}.createdAt`),
+    updatedAt: isoTime(o.updatedAt, `${path}.updatedAt`),
+  };
+}
+
+function laws(v: unknown, path: string): FourLaws {
+  const o = obj(v, path);
+  return optional<FourLaws>(o, path, {
+    motive: str,
+    obvious: (x, p) => {
+      const l = obj(x, p);
+      return { cue: str(l.cue, `${p}.cue`), ...optional<{ taskId: string }>(l, p, { taskId: id }) };
+    },
+    attractive: (x, p) => {
+      const l = obj(x, p);
+      const kind = oneOf(l.kind, `${p}.kind`, ['bundle', 'reframe'] as const);
+      return kind === 'bundle' ? { kind, wanted: str(l.wanted, `${p}.wanted`) } : { kind, text: str(l.text, `${p}.text`) };
+    },
+    easy: (x, p) => {
+      const l = obj(x, p);
+      return {
+        prep: str(l.prep, `${p}.prep`),
+        ...optional<{ attachToEntryId: string; taskId: string }>(l, p, { attachToEntryId: id, taskId: id }),
+      };
+    },
+    satisfying: (x, p) => ({ reward: str(obj(x, p).reward, `${p}.reward`) }),
+  });
+}
+
+function level(v: unknown, path: string): HabitLevel {
+  const o = obj(v, path);
+  return {
+    from: dateKey(o.from, `${path}.from`),
+    text: str(o.text, `${path}.text`),
+    reason: oneOf(o.reason, `${path}.reason`, ['start', 'shrink', 'upgrade'] as const),
+  };
+}
+
+function datedSchedule(v: unknown, path: string): Dated<Schedule> {
+  const o = obj(v, path);
+  return { from: dateKey(o.from, `${path}.from`), value: schedule(o.value, `${path}.value`) };
+}
+
+function nonEmpty<T>(xs: T[], path: string): T[] {
+  return xs.length > 0 ? xs : fail(path);
+}
+
+function habit(v: unknown, path: string, key: string): Habit {
+  const o = obj(v, path);
+  return {
+    id: keyedId(o, path, key),
+    identityId: id(o.identityId, `${path}.identityId`),
+    behavior: str(o.behavior, `${path}.behavior`),
+    levels: byFrom(nonEmpty(list(o.levels, `${path}.levels`, level), `${path}.levels`)),
+    schedules: byFrom(nonEmpty(list(o.schedules, `${path}.schedules`, datedSchedule), `${path}.schedules`)),
+    startDate: dateKey(o.startDate, `${path}.startDate`),
+    anchor: anchorRef(o.anchor, `${path}.anchor`),
+    stackOrder: num(o.stackOrder, `${path}.stackOrder`),
+    location: str(o.location, `${path}.location`),
+    ...optional<Habit>(o, path, { timeMin: minute }),
+    laws: laws(o.laws, `${path}.laws`),
+    tasks: list(o.tasks, `${path}.tasks`, task),
+    lifecycle: oneOf(o.lifecycle, `${path}.lifecycle`, ['active', 'paused', 'retired'] as const),
+    pauses: list(o.pauses, `${path}.pauses`, (x, p) => {
+      const pz = obj(x, p);
+      return { from: dateKey(pz.from, `${p}.from`), ...optional<{ to: string }>(pz, p, { to: dateKey }) };
+    }),
+    createdAt: isoTime(o.createdAt, `${path}.createdAt`),
+    updatedAt: isoTime(o.updatedAt, `${path}.updatedAt`),
+    ...optional<Habit>(o, path, { retiredAt: isoTime }),
+  };
+}
+
+function checkIn(v: unknown, path: string, key: string): CheckIn {
+  const o = obj(v, path);
+  const base = {
+    habitId: id(o.habitId, `${path}.habitId`),
+    date: dateKey(o.date, `${path}.date`),
+    loggedAt: isoTime(o.loggedAt, `${path}.loggedAt`),
+    tzOffsetMin: num(o.tzOffsetMin, `${path}.tzOffsetMin`, { min: -1440, max: 1440 }),
+  };
+  if (key !== `${base.habitId}|${base.date}`) fail(path);
+  const status = oneOf(o.status, `${path}.status`, ['done', 'skipped', 'missed'] as const);
+  switch (status) {
+    case 'done':
+      return { ...base, status, size: oneOf(o.size, `${path}.size`, ['twoMinute', 'more'] as const) };
+    case 'skipped':
+      return { ...base, status, reason: oneOf(o.reason, `${path}.reason`, ['sick', 'rest', 'travel', 'other'] as const) };
+    case 'missed':
+      return { ...base, status };
+  }
+}
+
+function breakPlan(v: unknown, path: string, key: string): BreakPlan {
+  const o = obj(v, path);
+  const cue = obj(o.cue, `${path}.cue`);
+  return {
+    id: keyedId(o, path, key),
+    entryId: id(o.entryId, `${path}.entryId`),
+    ...optional<BreakPlan>(o, path, {
+      identityId: id,
+      statement: (x, p) => {
+        const s = obj(x, p);
+        return { kind: oneOf(s.kind, `${p}.kind`, ['iAm', 'iAmNot'] as const), text: str(s.text, `${p}.text`) };
+      },
+    }),
+    cue: {
+      ...optional<BreakPlan['cue']>(cue, `${path}.cue`, { precedingEntryId: id, location: str, timeMin: minute, people: str }),
+      feelings: list(cue.feelings, `${path}.cue.feelings`, str),
+    },
+    ...optional<BreakPlan>(o, path, {
+      need: (x, p) => oneOf(x, p, ['stress', 'entertainment', 'connection', 'avoidance', 'other'] as const),
+      needNote: str,
+    }),
+    invisible: list(o.invisible, `${path}.invisible`, task),
+    difficult: list(o.difficult, `${path}.difficult`, task),
+    ...optional<BreakPlan>(o, path, {
+      unattractive: (x, p) => optional<NonNullable<BreakPlan['unattractive']>>(obj(x, p), p, { reframe: str, pointAndCall: str }),
+      unsatisfying: (x, p) => optional<NonNullable<BreakPlan['unsatisfying']>>(obj(x, p), p, { partner: str, consequence: str }),
+      replacementHabitId: id,
+    }),
+    events: list(o.events, `${path}.events`, (x, p) => {
+      const e = obj(x, p);
+      return {
+        date: dateKey(e.date, `${p}.date`),
+        at: isoTime(e.at, `${p}.at`),
+        type: oneOf(e.type, `${p}.type`, ['avoided', 'slip'] as const),
+        ...optional<{ cueNote: string }>(e, p, { cueNote: str }),
+      };
+    }),
+    status: oneOf(o.status, `${path}.status`, ['active', 'paused', 'ended'] as const),
+    ...optional<BreakPlan>(o, path, { reviewOn: dateKey }),
+    createdAt: isoTime(o.createdAt, `${path}.createdAt`),
+    updatedAt: isoTime(o.updatedAt, `${path}.updatedAt`),
+  };
+}
+
+function progress(v: unknown, path: string): Progress {
+  const o = obj(v, path);
+  return {
+    onboardingStep: oneOf(o.onboardingStep, `${path}.onboardingStep`, [
+      'welcome',
+      'list',
+      'identity',
+      'rate',
+      'summary',
+      'done',
+    ] as const),
+    ...optional<Progress>(o, path, {
+      listedAt: isoTime,
+      identityAt: isoTime,
+      ratedAt: isoTime,
+      firstHabitPromptAt: isoTime,
+      lastExportAt: isoTime,
+      backfillDismissedOn: dateKey,
+      backupReminderDismissedOn: dateKey,
+    }),
+    rhythmAck: absent(o.rhythmAck) ? {} : record(o.rhythmAck, `${path}.rhythmAck`, (x, p) => dateKey(x, p)),
+  };
+}
+
+/** At most one active wake and one active sleep bookend: every ordering rule relies on it. */
+function checkBookends(entries: Record<string, ScorecardEntry>): void {
+  for (const role of ['wake', 'sleep'] as const) {
+    const found = Object.values(entries).filter((e) => e.role === role && !e.archivedAt);
+    const extra = found[1];
+    if (extra) fail(`entries.${extra.id}.role`);
+  }
+}
+
+/** Throws DomainError('INVALID_INPUT', detail) on a wrong shape; returns a copy with defaults filled.
+ *  Expects schemaVersion === SCHEMA_VERSION (run migrate() first); a newer one throws SCHEMA_NEWER. */
+export function validateAppData(raw: unknown): AppData {
+  const o = obj(raw, '$');
+  if (typeof o.schemaVersion === 'number' && o.schemaVersion > SCHEMA_VERSION) {
+    throw new DomainError('SCHEMA_NEWER', o.schemaVersion);
+  }
+  if (o.schemaVersion !== SCHEMA_VERSION) fail('schemaVersion');
+  const entries = record(o.entries, 'entries', entry);
+  checkBookends(entries);
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    rev: num(o.rev, 'rev', { int: true, min: 0 }),
+    createdAt: isoTime(o.createdAt, 'createdAt'),
+    updatedAt: isoTime(o.updatedAt, 'updatedAt'),
+    settings: settings(o.settings, 'settings'),
+    identities: record(o.identities, 'identities', identity),
+    entries,
+    habits: record(o.habits, 'habits', habit),
+    checkIns: record(o.checkIns, 'checkIns', checkIn) as CheckIns,
+    breakPlans: absent(o.breakPlans) ? {} : record(o.breakPlans, 'breakPlans', breakPlan),
+    progress: progress(o.progress, 'progress'),
+  };
+}
+
+export function makeBackup(data: AppData, exportedAt: ISODateTime, appVersion: string): BackupFile {
+  return { kind: 'nep-backup', format: 1, appVersion, exportedAt, data };
+}
+
+const BACKUP_FORMAT = 1;
+
+/** JSON.parse -> BackupFile shape -> migrate -> validate. */
+export function parseBackup(
+  text: string,
+): { ok: true; data: AppData; exportedAt: ISODateTime } | { ok: false; reason: 'invalid' | 'newer' } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (!isObj(parsed) || parsed.kind !== 'nep-backup' || typeof parsed.format !== 'number') {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (parsed.format > BACKUP_FORMAT) return { ok: false, reason: 'newer' };
+  if (parsed.format !== BACKUP_FORMAT || typeof parsed.appVersion !== 'string') return { ok: false, reason: 'invalid' };
+  if (typeof parsed.exportedAt !== 'string' || Number.isNaN(Date.parse(parsed.exportedAt))) {
+    return { ok: false, reason: 'invalid' };
+  }
+  try {
+    return { ok: true, data: migrate(parsed.data), exportedAt: parsed.exportedAt };
+  } catch (e) {
+    if (e instanceof DomainError && e.code === 'SCHEMA_NEWER') return { ok: false, reason: 'newer' };
+    if (e instanceof DomainError) return { ok: false, reason: 'invalid' };
+    throw e;
+  }
+}
+
+/** Counts for the import preview: non-archived entries (bookends included), non-retired habits, done check-ins. */
+export function backupSummary(data: AppData): { entries: number; habits: number; done: number } {
+  return {
+    entries: Object.values(data.entries).filter((e) => !e.archivedAt).length,
+    habits: Object.values(data.habits).filter((h) => h.lifecycle !== 'retired').length,
+    done: Object.values(data.checkIns).filter((c) => c.status === 'done').length,
+  };
+}

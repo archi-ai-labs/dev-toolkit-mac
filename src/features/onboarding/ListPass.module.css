@@ -1,0 +1,211 @@
+/* Time box and label column line up with the home timeline (time right-aligned in 40px). */
+
+.content {
+  --time-col: 44px;
+  --label-start: calc(var(--time-col) + var(--space-3));
+}
+
+.editDayTools {
+  display: grid;
+  justify-items: start;
+  margin-top: var(--space-2);
+}
+
+.list {
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  /* scrollIntoView keeps the row clear of the pinned input area and the header. */
+  scroll-margin-top: var(--space-7);
+  scroll-margin-bottom: calc(var(--list-footer-h, 0px) + var(--space-6));
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink);
+  font: var(--text-body);
+  text-align: start;
+  cursor: pointer;
+}
+
+.time {
+  flex: 0 0 var(--time-col, 44px);
+  width: var(--time-col, 44px);
+  /* Centres a 14/20 line on the 16/24 label line. */
+  padding-top: 2px;
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: end;
+  color: var(--color-pencil);
+}
+
+.inverted {
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.labelCol {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.label {
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* The row new entries go after: a 3px bar in the gutter, as on the rating pass. */
+.caretItem .row .label {
+  font-weight: 600;
+}
+
+.caretItem .row::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--space-2);
+  inset-inline-start: calc(-1 * var(--space-3));
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--color-violet);
+}
+
+.caretLine {
+  margin: 0;
+  padding: 0 0 var(--space-2) var(--label-start, 52px);
+  font: var(--text-meta);
+  color: var(--color-violet);
+}
+
+.panel {
+  padding: 0 0 var(--space-2) var(--label-start, 52px);
+  animation: reveal var(--dur-expand) var(--ease-out);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+}
+
+/* The editor takes the full width under the row, back over the time column: the seven day chips of
+   "Chọn ngày" need it to keep their tap size on a 360px phone. */
+.editor {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin-inline-start: calc(-1 * var(--label-start, 52px));
+  padding-top: var(--space-1);
+}
+
+.prompt {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0 0 var(--space-2) var(--label-start, 52px);
+  animation: reveal var(--dur-expand) var(--ease-out);
+}
+
+.promptText {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.promptHelp {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.count {
+  margin: var(--space-4) 0 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.hint {
+  margin: var(--space-1) 0 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.primary {
+  margin-block: var(--space-5);
+}
+
+.footer {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Re-anchor dialog (edit-day delete with dependents). */
+
+.options {
+  display: grid;
+  margin-block: var(--space-2);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--check-hit);
+  font: var(--text-body);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.option .time {
+  padding-top: 0;
+}
+
+.radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-ink);
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .prompt {
+    animation: none;
+  }
+}

@@ -1,0 +1,53 @@
+/* Full-screen states render outside AppShell, so they carry the same phone column (AppShell.module.css .shell). */
+.frame {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: var(--col-max);
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  margin-inline: auto;
+  padding-block-start: var(--inset-top);
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.body {
+  margin: 0;
+  font: var(--text-body);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-block-start: var(--space-5);
+}
+
+.actions:first-child {
+  margin-block-start: 0;
+}
+
+.message {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-ink);
+}
+
+.loading {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding-inline: var(--gutter);
+}
+
+.loadingText {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+  text-align: center;
+}

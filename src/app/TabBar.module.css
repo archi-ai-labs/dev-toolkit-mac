@@ -1,0 +1,73 @@
+/* Fixed to the bottom of the phone column; its height is --chrome-bottom in AppShell. */
+.bar {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: var(--z-pill);
+  max-inline-size: var(--col-max);
+  margin-inline: auto;
+  padding-block-end: var(--inset-bottom);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  background: var(--color-sheet);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+/* Current tab: Mực, 600 and a 2px Mực mark on the top edge; the others Chì, 500. */
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  block-size: 56px;
+  padding-inline: var(--space-1);
+  color: var(--color-pencil);
+  text-decoration: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tab:focus-visible {
+  outline-offset: -4px;
+  border-radius: var(--radius-sm);
+}
+
+.label {
+  font: var(--text-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-inline-size: 100%;
+}
+
+.current {
+  color: var(--color-ink);
+}
+
+.current .label {
+  font-weight: 600;
+}
+
+.current::before {
+  content: '';
+  position: absolute;
+  inset-block-start: -1px;
+  inset-inline-start: calc(50% - 12px);
+  inline-size: 24px;
+  block-size: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+}

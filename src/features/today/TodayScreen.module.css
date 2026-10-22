@@ -1,0 +1,52 @@
+.screen {
+  /* The room AppShell keeps for the jump pill, so the foot of the day is never covered by it. */
+  padding: var(--space-4) 0 calc(var(--float-bottom) + var(--space-5));
+}
+
+.header {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-5);
+}
+.date {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+.identity {
+  /* Not a box: the identity line reads as text and is one tap from Bản thân. */
+  display: block;
+  min-height: var(--tap-min);
+  font: var(--text-title);
+  color: var(--color-ink);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+/* Block flow, so the banners' own vertical margins collapse between neighbours. */
+.blocks > * {
+  margin-block: var(--space-4);
+}
+
+.empty {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+.emptyText {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.lead {
+  margin: 0 0 var(--space-3);
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.foot {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}

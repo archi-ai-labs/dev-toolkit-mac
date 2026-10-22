@@ -1,0 +1,95 @@
+import { create } from 'zustand';
+import type { Id } from '../domain/types';
+
+// Transient UI state that survives route changes but is never persisted.
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+  /** Marks a "Hoàn tác" action bound to appStore's undo snapshot. It is dropped from the toast as
+   *  soon as that snapshot is gone (an unlabelled change cleared it), so it never does nothing. */
+  undo?: true;
+}
+export interface Toast {
+  id: number;
+  text: string;
+  actions?: ToastAction[]; // at most 2
+  durationMs: number; // 5000 for plain toasts, 10000 when there are actions
+}
+
+/** A confirm dialog requested from code that has no screen of its own (e.g. a hook).
+ *  Rendered once by ConfirmHost in AppShell. Actions close it before running. */
+export interface ConfirmRequest {
+  id: number;
+  title: string;
+  body?: string;
+  actions: { label: string; onClick: () => void; variant?: 'primary' | 'secondary' | 'text' }[];
+}
+
+interface UIState {
+  /** One toast at a time; a new one replaces the current. */
+  toast: Toast | null;
+  confirm: ConfirmRequest | null;
+  /** Collapsed-run keys the user expanded this session. */
+  expandedRuns: ReadonlySet<string>;
+  /** Habit just created by the wizard; TodayScreen plays the insertion moment once, then clears it. */
+  insertion: { habitId: Id } | null;
+  /** Set when a new service worker is waiting; calling it reloads into the new version. */
+  updateReady: (() => void) | null;
+}
+
+export const useUIStore = create<UIState>(() => ({
+  toast: null,
+  confirm: null,
+  expandedRuns: new Set<string>(),
+  insertion: null,
+  updateReady: null,
+}));
+
+let nextId = 1;
+
+export function showToast(t: { text: string; actions?: ToastAction[]; durationMs?: number }): number {
+  const id = nextId++;
+  // Actionable toasts stay longer so an undo is still reachable by keyboard and screen reader.
+  const durationMs = t.durationMs ?? (t.actions?.length ? 10_000 : 5000);
+  useUIStore.setState({ toast: { id, text: t.text, actions: t.actions, durationMs } });
+  return id;
+}
+
+export function dismissToast(id?: number): void {
+  const cur = useUIStore.getState().toast;
+  if (cur && (id === undefined || cur.id === id)) useUIStore.setState({ toast: null });
+}
+
+/** Removes undo-bound actions from the current toast; dismisses it when nothing is left. */
+export function dropUndoActions(): void {
+  const cur = useUIStore.getState().toast;
+  if (!cur?.actions?.some((a) => a.undo)) return;
+  const rest = cur.actions.filter((a) => !a.undo);
+  useUIStore.setState({ toast: rest.length ? { ...cur, actions: rest } : null });
+}
+
+export function askConfirm(req: Omit<ConfirmRequest, 'id'>): number {
+  const id = nextId++;
+  useUIStore.setState({ confirm: { ...req, id } });
+  return id;
+}
+
+export function closeConfirm(id?: number): void {
+  const cur = useUIStore.getState().confirm;
+  if (cur && (id === undefined || cur.id === id)) useUIStore.setState({ confirm: null });
+}
+
+export function expandRun(key: string): void {
+  const next = new Set(useUIStore.getState().expandedRuns);
+  next.add(key);
+  useUIStore.setState({ expandedRuns: next });
+}
+
+export function setInsertion(habitId: Id | null): void {
+  useUIStore.setState({ insertion: habitId ? { habitId } : null });
+}
+
+export function setUpdateReady(reload: (() => void) | null): void {
+  useUIStore.setState({ updateReady: reload });
+}

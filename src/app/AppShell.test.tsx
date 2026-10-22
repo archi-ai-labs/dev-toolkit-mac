@@ -1,0 +1,71 @@
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
+import { vi } from '../copy/vi';
+import { askConfirm, useUIStore } from '../store/uiStore';
+import { AppShell } from './AppShell';
+
+// jsdom has no scrolling element; a stand-in records what the shell does to the page scroll.
+const page = { scrollTop: 0 };
+beforeEach(() => {
+  page.scrollTop = 0;
+  Object.defineProperty(document, 'scrollingElement', { configurable: true, get: () => page });
+});
+afterEach(() => {
+  Reflect.deleteProperty(document, 'scrollingElement');
+  useUIStore.setState({ toast: null, confirm: null });
+});
+
+function renderAt(path: string) {
+  const location = memoryLocation({ path, record: true });
+  render(
+    <Router hook={location.hook}>
+      <AppShell>
+        <p>Content</p>
+      </AppShell>
+    </Router>,
+  );
+  return location;
+}
+
+const todayTab = () => screen.getByRole('link', { name: vi.common.tabs.today });
+
+describe('AppShell today group', () => {
+  it('shows the tab bar on /suggest, with Ngày current under the sheet', () => {
+    renderAt('/suggest');
+    expect(screen.getByRole('navigation')).toBeInTheDocument();
+    expect(todayTab()).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('keeps the timeline scroll when the suggestions sheet opens and closes', () => {
+    const location = renderAt('/');
+    page.scrollTop = 640;
+    act(() => location.navigate('/suggest'));
+    expect(page.scrollTop).toBe(640);
+    act(() => location.navigate('/'));
+    expect(page.scrollTop).toBe(640);
+  });
+
+  it('starts other screens at the top', () => {
+    const location = renderAt('/suggest');
+    page.scrollTop = 640;
+    act(() => location.navigate('/settings'));
+    expect(page.scrollTop).toBe(0);
+  });
+
+  it('hides the tab bar off the tab routes', () => {
+    renderAt('/habit/h1/edit');
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+});
+
+describe('AppShell hosts', () => {
+  it('renders confirms requested with askConfirm', () => {
+    renderAt('/');
+    act(() => {
+      askConfirm({ title: vi.common.cancel, actions: [{ label: vi.common.keep, onClick: () => {} }] });
+    });
+    expect(screen.getByRole('dialog', { name: vi.common.cancel })).toHaveAttribute('open');
+  });
+});

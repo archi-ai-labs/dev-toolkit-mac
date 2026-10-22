@@ -1,0 +1,79 @@
+/* Entry row: one button across the row. Label first line is centred at y22. */
+.row {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns:
+    var(--tl-time-w)
+    calc(var(--tl-label-x) - var(--tl-time-w))
+    minmax(0, 1fr)
+    48px; /* 8px gap + rating column, page x334–374 */
+  align-items: start;
+  width: 100%;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.time {
+  grid-column: 1;
+  padding-top: 2px;
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--color-pencil);
+}
+
+.node {
+  position: absolute;
+  top: 17px;
+  left: calc(var(--tl-spine-x) - 5px);
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-pencil);
+}
+.hollow {
+  border: 2px solid var(--color-pencil);
+  background: var(--color-paper);
+}
+
+.label {
+  grid-column: 3;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font: var(--text-body);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.dim {
+  color: var(--color-pencil);
+}
+
+.glyph {
+  grid-column: 4;
+  justify-self: end;
+  width: 40px;
+  font: var(--text-body);
+  text-align: center;
+  color: var(--color-pencil);
+}
+
+.prep {
+  margin: 0;
+  padding: 0 0 var(--space-2) var(--tl-label-x);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}

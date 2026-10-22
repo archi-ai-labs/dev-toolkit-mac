@@ -1,0 +1,430 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
+import { vi as copy } from '../../copy/vi';
+import { appData, byId, done, entry, habit, identity, keyed, missed, skipped } from '../../domain/__fixtures__/builders';
+import { habitStats } from '../../domain/rhythm';
+import { addDays, diffDays } from '../../domain/time';
+import type { AppData, CheckIn, Habit } from '../../domain/types';
+import { setFixedNow } from '../../platform/clock';
+import { useAppStore } from '../../store/appStore';
+import { useUIStore } from '../../store/uiStore';
+import { HabitEdit } from './HabitEdit';
+import { HabitSheet } from './HabitSheet';
+import { MissedTwiceBlock } from './MissedTwiceBlock';
+
+const startReanchor = vi.fn();
+vi.mock('../wizard/start', () => ({ useStartHabit: () => vi.fn(), useStartReanchor: () => startReanchor }));
+// The wizard owns the lever fields; here they only need to hand a new laws object back.
+vi.mock('../wizard/LeversFields', () => ({
+  LeversFields: (p: { onChange: (laws: object) => void }) => (
+    <button type="button" onClick={() => p.onChange({ motive: 'đầu óc thư thả' })}>
+      stub-levers
+    </button>
+  ),
+}));
+
+const h = copy.habit;
+const TODAY = '2026-10-22'; // a Thursday
+const NOW = new Date(2026, 9, 22, 7, 40);
+
+function day(over: { habits?: Habit[]; checkIns?: CheckIn[]; data?: Partial<AppData> } = {}): AppData {
+  const base = appData();
+  return appData({
+    identities: byId(identity('i1', { statement: 'đọc sách' }), identity('i2', { statement: 'giữ sức khỏe', order: 2 })),
+    entries: byId(
+      entry('wake', { role: 'wake', label: 'Chuông báo thức reo', kind: 'event', timeMin: 390, order: 1000 }),
+      entry('e1', { label: 'Pha cà phê', timeMin: 420, order: 2000, location: 'bàn ăn' }),
+      entry('e2', { label: 'Ăn sáng', timeMin: 435, order: 3000 }),
+      entry('sleep', { role: 'sleep', label: 'Đi ngủ', timeMin: 1410, order: 1_000_000 }),
+    ),
+    habits: byId(...(over.habits ?? [habit('h1', { startDate: '2026-10-15' })])),
+    checkIns: keyed(...(over.checkIns ?? [])),
+    progress: { ...base.progress, onboardingStep: 'done', ratedAt: '2026-10-01T00:00:00.000Z' },
+    ...over.data,
+  });
+}
+
+/** Done 15–17, a confirmed miss on 18, done 19–21: one recovery, today pending. */
+const WEEK: CheckIn[] = [
+  done('h1', '2026-10-15'),
+  done('h1', '2026-10-16'),
+  done('h1', '2026-10-17'),
+  missed('h1', '2026-10-18'),
+  done('h1', '2026-10-19'),
+  done('h1', '2026-10-20'),
+  done('h1', '2026-10-21'),
+];
+
+function load(data: AppData) {
+  useAppStore.setState({ status: 'ready', profile: 'real', data, undo: null, saveState: 'idle', storageKind: 'indexeddb' });
+}
+
+function openSheet(data: AppData, id = 'h1') {
+  load(data);
+  const onClose = vi.fn();
+  const location = memoryLocation({ path: `/habit/${id}`, record: true });
+  render(
+    <Router hook={location.hook}>
+      <HabitSheet id={id} onClose={onClose} />
+    </Router>,
+  );
+  return { onClose, location };
+}
+
+const store = () => useAppStore.getState().data;
+const toastText = () => useUIStore.getState().toast?.text;
+const dialogNamed = (name: string) => screen.getByRole('dialog', { name });
+
+beforeEach(() => {
+  setFixedNow(NOW);
+  startReanchor.mockReset();
+  useUIStore.setState({ toast: null, insertion: null, expandedRuns: new Set() });
+});
+afterEach(() => setFixedNow(null));
+
+describe('T1b tally block and counts', () => {
+  it('titles the sheet with the plan sentence and shows total, recent pace and recoveries', () => {
+    openSheet(day({ checkIns: WEEK }));
+    expect(screen.getByRole('heading', { name: 'Sau khi pha cà phê, tôi sẽ mở sách, đọc 1 trang ở bàn ăn.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Phiếu cho người đọc sách' })).toBeInTheDocument();
+    expect(screen.getByText('Tổng cộng 6 phiếu')).toBeInTheDocument();
+    expect(screen.getByText('Nhịp gần đây: 6 trong 7 lần theo lịch')).toBeInTheDocument();
+    expect(screen.getByText('Đã quay lại ngay sau khi lỡ: 1 lần')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '6 phiếu cho người đọc sách, 6 trong 4 tuần gần đây' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/lần gần nhất lỡ hai lần|chuỗi|streak/i);
+  });
+
+  it('hides the recent pace with nothing scheduled yet and the recoveries line at zero', () => {
+    openSheet(day({ habits: [habit('h1', { startDate: TODAY })] }));
+    expect(screen.getByText('Tổng cộng 0 phiếu')).toBeInTheDocument();
+    expect(screen.queryByText(/Nhịp gần đây/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Đã quay lại ngay sau khi lỡ/)).not.toBeInTheDocument();
+  });
+});
+
+describe('T1b Hôm nay', () => {
+  it('pending: Đã làm logs a two-minute rep with the check-off toast', async () => {
+    openSheet(day({ checkIns: WEEK }));
+    await userEvent.click(screen.getByRole('button', { name: h.today.markDone }));
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ status: 'done', size: 'twoMinute' });
+    expect(toastText()).toBe('Đã ghi: Mở sách, đọc 1 trang');
+    expect(screen.getByText(h.today.done)).toBeInTheDocument();
+    expect(screen.getByText('Tổng cộng 7 phiếu')).toBeInTheDocument();
+  });
+
+  it('pending: Hôm nay nghỉ offers the four reasons and records a rest that is not a miss', async () => {
+    openSheet(day({ checkIns: WEEK }));
+    await userEvent.click(screen.getByRole('button', { name: h.today.rest }));
+    for (const label of Object.values(h.today.restReasons)) expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ốm' }));
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ status: 'skipped', reason: 'sick' });
+    expect(toastText()).toBe('Đã ghi: nghỉ hôm nay. Không tính là lỡ.');
+    expect(screen.getByText('Hôm nay nghỉ: ốm.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: h.today.unskip }));
+    expect(store().checkIns[`h1|${TODAY}`]).toBeUndefined();
+  });
+
+  it('done: "Hôm nay làm nhiều hơn" toggles the size and Bỏ đánh dấu clears the day', async () => {
+    openSheet(day({ checkIns: [...WEEK, done('h1', TODAY)] }));
+    const more = screen.getByRole('button', { name: h.today.doMore });
+    expect(more).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(more);
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ status: 'done', size: 'more' });
+    expect(toastText()).toBe(h.today.doMoreDone);
+    expect(screen.getByRole('button', { name: h.today.doMore })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: h.today.doMore }));
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ size: 'twoMinute' });
+
+    await userEvent.click(screen.getByRole('button', { name: h.today.unmark }));
+    expect(store().checkIns[`h1|${TODAY}`]).toBeUndefined();
+    expect(toastText()).toBe(h.today.unmarked);
+  });
+
+  it('a day off the schedule still takes a bonus rep', async () => {
+    // Weekdays only; 2026-10-24 is a Saturday.
+    setFixedNow(new Date(2026, 9, 24, 9, 0));
+    openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', schedules: [{ from: '2026-10-15', value: { kind: 'weekdays' } }] })] }));
+    expect(screen.getByText(h.today.notScheduled)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: h.today.markDone }));
+    expect(store().checkIns['h1|2026-10-24']).toMatchObject({ status: 'done' });
+  });
+});
+
+describe('T1b calendar', () => {
+  it('labels days by shape and status, and only days inside the backfill window are buttons', () => {
+    openSheet(day({ checkIns: [...WEEK.filter((c) => c.date !== '2026-10-16'), skipped('h1', '2026-10-16'), done('h1', '2026-10-17', 'more')] }));
+    const done20 = screen.getByRole('button', { name: 'Thứ Ba 20/10: đã làm' });
+    expect(done20).toHaveAttribute('data-shape', 'done');
+    expect(screen.getByRole('button', { name: 'Chủ nhật 18/10: không làm' })).toHaveAttribute('data-shape', 'missed');
+    expect(screen.getByRole('button', { name: 'Thứ Sáu 16/10: nghỉ' })).toHaveAttribute('data-shape', 'skipped');
+    expect(screen.getByRole('button', { name: 'Thứ Bảy 17/10: làm nhiều hơn' })).toHaveAttribute('data-shape', 'more');
+    expect(screen.getByRole('button', { name: 'Thứ Năm 22/10, hôm nay: chưa ghi' })).toHaveAttribute('data-shape', 'blank');
+    // 8 days back is outside the window, and before the start: blank, not tappable.
+    expect(screen.getByRole('img', { name: 'Thứ Tư 14/10: không theo lịch' })).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']);
+  });
+
+  it('a past day opens the menu: Không làm records a miss, Chưa ghi clears it', async () => {
+    openSheet(day({ checkIns: WEEK }));
+    await userEvent.click(screen.getByRole('button', { name: 'Thứ Ba 20/10: đã làm' }));
+    const menu = dialogNamed('Thứ Ba 20/10: đã làm');
+    for (const label of Object.values(h.calendar.menu)) expect(within(menu).getByRole('button', { name: label })).toBeInTheDocument();
+    await userEvent.click(within(menu).getByRole('button', { name: h.calendar.menu.missed }));
+    expect(store().checkIns['h1|2026-10-20']).toMatchObject({ status: 'missed' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Thứ Ba 20/10: không làm' }));
+    await userEvent.click(within(dialogNamed('Thứ Ba 20/10: không làm')).getByRole('button', { name: h.calendar.menu.clear }));
+    expect(store().checkIns['h1|2026-10-20']).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Thứ Ba 20/10: chưa ghi' })).toHaveAttribute('data-shape', 'unconfirmed');
+  });
+});
+
+describe('T1b Mức', () => {
+  it('Thu nhỏ lại asks for the smaller step, says what is missing, and saves a new level', async () => {
+    openSheet(day({ checkIns: WEEK }));
+    expect(screen.getByText('Mỗi ngày: Mở sách, đọc 1 trang')).toBeInTheDocument();
+    expect(screen.getByText('Khi đã quen: Đọc sách 20 phút')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: h.level.upgrade })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: h.level.shrink }));
+    const dialog = dialogNamed(h.level.shrinkTitle);
+    const input = within(dialog).getByRole('textbox', { name: h.level.shrinkTitle });
+    expect(input).toHaveAttribute('placeholder', h.level.shrinkPlaceholder);
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.common.save }));
+    expect(screen.getByText(h.level.shrinkMissing)).toBeInTheDocument();
+
+    await userEvent.type(input, 'Chỉ lấy sách ra khỏi giá');
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.common.save }));
+    expect(store().habits.h1?.levels.at(-1)).toMatchObject({ from: TODAY, text: 'Chỉ lấy sách ra khỏi giá', reason: 'shrink' });
+    expect(toastText()).toBe(h.level.shrinkDone);
+    expect(screen.getByText('Mỗi ngày: Chỉ lấy sách ra khỏi giá')).toBeInTheDocument();
+  });
+
+  it('offers Nâng mức after 12 of 14 and three weeks on the level, then hides it on the new level', async () => {
+    const start = '2026-09-20';
+    const reps = Array.from({ length: diffDays(TODAY, start) }, (_, i) => done('h1', addDays(start, i)));
+    openSheet(day({ habits: [habit('h1', { startDate: start })], checkIns: reps }));
+    expect(screen.getByText(h.level.upgradeLine(14, 14))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: h.level.upgrade }));
+    const dialog = dialogNamed(h.level.upgradeTitle);
+    const input = within(dialog).getByRole('textbox', { name: h.level.upgradeTitle });
+    expect(input).toHaveAttribute('placeholder', 'Đọc sách 20 phút');
+    expect(within(dialog).getByText(h.level.upgradeNote)).toBeInTheDocument();
+    await userEvent.type(input, 'Đọc 2 trang{Enter}');
+    expect(store().habits.h1?.levels.at(-1)).toMatchObject({ text: 'Đọc 2 trang', reason: 'upgrade' });
+    expect(screen.queryByRole('button', { name: h.level.upgrade })).not.toBeInTheDocument();
+  });
+});
+
+describe('T1b Vòng thói quen and Bốn đòn bẩy', () => {
+  it('reads the loop and fills a missing part in place', async () => {
+    openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', laws: { satisfying: { reward: 'Gạch chân câu thích nhất' } } })] }));
+    expect(screen.getByText('sau khi pha cà phê, ở bàn ăn')).toBeInTheDocument();
+    expect(screen.getByText('mở sách, đọc 1 trang')).toBeInTheDocument();
+    expect(screen.getByText('gạch chân câu thích nhất')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm mong muốn' }));
+    await userEvent.type(screen.getByRole('textbox', { name: h.loop.motiveField }), 'Đầu óc thư thả{Enter}');
+    expect(store().habits.h1?.laws).toEqual({ satisfying: { reward: 'Gạch chân câu thích nhất' }, motive: 'Đầu óc thư thả' });
+    expect(screen.getByText('đầu óc thư thả')).toBeInTheDocument();
+  });
+
+  it('names the days without a cue when the anchor does not cover the schedule', () => {
+    const data = day({ checkIns: WEEK });
+    const e1 = data.entries.e1;
+    if (!e1) throw new Error('fixture');
+    data.entries.e1 = { ...e1, schedule: { kind: 'weekdays' } };
+    openSheet(data);
+    expect(screen.getByText(h.loop.frequencyGap('thứ Bảy và Chủ nhật'))).toBeInTheDocument();
+  });
+
+  it('a lever edited in place creates its one-time task, and ticking the task says what it buys', async () => {
+    openSheet(day({ checkIns: WEEK }));
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm dễ thấy' }));
+    await userEvent.type(screen.getByRole('textbox', { name: h.levers.obviousField }), 'Đặt sách lên bàn ăn');
+    await userEvent.click(screen.getByRole('button', { name: copy.common.save }));
+    const saved = store().habits.h1;
+    expect(saved?.laws.obvious?.cue).toBe('Đặt sách lên bàn ăn');
+    expect(saved?.tasks).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Sửa dễ thấy' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Đặt sách lên bàn ăn' }));
+    expect(store().habits.h1?.tasks[0]?.doneAt).toBeDefined();
+    expect(toastText()).toBe(h.levers.taskDone);
+  });
+
+  it('Hấp dẫn switches between a bundle and a reframe', async () => {
+    openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', laws: { attractive: { kind: 'bundle', wanted: 'lướt tin 5 phút' } } })] }));
+    expect(screen.getByText('Sau đó được: lướt tin 5 phút')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sửa hấp dẫn' }));
+    await userEvent.click(screen.getByRole('button', { name: h.levers.reframeLink }));
+    await userEvent.type(screen.getByRole('textbox', { name: h.levers.reframeField }), 'Tôi được ngồi yên vì sáng là của tôi{Enter}');
+    expect(store().habits.h1?.laws.attractive).toEqual({ kind: 'reframe', text: 'Tôi được ngồi yên vì sáng là của tôi' });
+  });
+});
+
+describe('T1b actions', () => {
+  it('Tạm dừng asks first, then the sheet says since when and offers Tiếp tục', async () => {
+    openSheet(day({ checkIns: WEEK }));
+    await userEvent.click(screen.getByRole('button', { name: h.actions.pause }));
+    await userEvent.click(within(dialogNamed(h.pauseDialog.title)).getByRole('button', { name: h.pauseDialog.confirm }));
+    expect(store().habits.h1?.lifecycle).toBe('paused');
+    expect(screen.getByText(h.today.paused(h.today.sinceToday))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: h.actions.pause })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: h.today.resume }));
+    expect(store().habits.h1?.lifecycle).toBe('active');
+  });
+
+  it('Thôi thói quen này lifts the habits stacked on it and says where they went', async () => {
+    const h2 = habit('h2', {
+      startDate: '2026-10-15',
+      anchor: { type: 'habit', id: 'h1' },
+      levels: [{ from: '2026-10-15', text: 'Viết 1 dòng vào sổ', reason: 'start' }],
+      createdAt: '2026-10-15T00:00:00.000Z',
+    });
+    const { onClose } = openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15' }), h2], checkIns: WEEK }));
+    await userEvent.click(screen.getByRole('button', { name: h.actions.retire }));
+    const dialog = dialogNamed(h.retireDialog.title('đọc sách'));
+    await userEvent.click(within(dialog).getByRole('button', { name: h.retireDialog.confirm }));
+    expect(store().habits.h1?.lifecycle).toBe('retired');
+    expect(store().habits.h2?.anchor).toEqual({ type: 'entry', id: 'e1' });
+    expect(toastText()).toBe('“Viết 1 dòng vào sổ” giờ gắn sau “Pha cà phê”.');
+    expect(onClose).toHaveBeenCalled();
+    // Votes stay: the check-ins are untouched.
+    expect(Object.keys(store().checkIns)).toHaveLength(WEEK.length);
+  });
+
+  it('Đổi việc gắn vào starts the re-anchor wizard and Đổi lịch saves from today on', async () => {
+    openSheet(day({ checkIns: WEEK }));
+    await userEvent.click(screen.getByRole('button', { name: h.actions.reanchor }));
+    expect(startReanchor).toHaveBeenCalledWith('h1');
+
+    await userEvent.click(screen.getByRole('button', { name: h.actions.schedule }));
+    const dialog = dialogNamed(h.scheduleDialog.title);
+    await userEvent.click(within(dialog).getByRole('radio', { name: copy.common.schedule.weekdays }));
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.common.save }));
+    expect(store().habits.h1?.schedules.at(-1)).toEqual({ from: TODAY, value: { kind: 'weekdays' } });
+  });
+
+  it('Sửa opens the edit screen and the why link opens the two-minute card', async () => {
+    const { location } = openSheet(day({ checkIns: WEEK }));
+    await userEvent.click(screen.getByRole('button', { name: h.actions.edit }));
+    expect(location.history?.at(-1)).toBe('/habit/h1/edit');
+    await userEvent.click(screen.getByRole('link', { name: h.actions.whyTwoMinutes }));
+    expect(location.history?.at(-1)).toBe('/about/hai-phut');
+  });
+});
+
+describe('amber missed-twice block', () => {
+  const twoMisses = [...WEEK.slice(0, 5), missed('h1', '2026-10-20'), missed('h1', '2026-10-21')];
+
+  it('shows at the top of the sheet with the cause wording and its four ways out', async () => {
+    const { location } = openSheet(day({ checkIns: twoMisses }));
+    expect(screen.getByText(h.missedTwice.text)).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: h.missedTwice.reanchor })[0] as HTMLElement);
+    expect(startReanchor).toHaveBeenCalledWith('h1');
+    await userEvent.click(screen.getByRole('link', { name: h.missedTwice.why }));
+    expect(location.history?.at(-1)).toBe('/about/khong-lo-hai-lan');
+  });
+
+  it('"Giữ nguyên, hôm nay tôi làm" hides it for today', async () => {
+    openSheet(day({ checkIns: twoMisses }));
+    await userEvent.click(screen.getByRole('button', { name: h.missedTwice.keep }));
+    expect(store().progress.rhythmAck.h1).toBe(TODAY);
+    expect(screen.queryByText(h.missedTwice.text)).not.toBeInTheDocument();
+  });
+
+  it('renders nothing for one miss, an unconfirmed day, or a paused habit', () => {
+    const cases: AppData[] = [
+      day({ checkIns: [...WEEK.slice(0, 6), missed('h1', '2026-10-21')] }),
+      day({ checkIns: [...WEEK.slice(0, 5), missed('h1', '2026-10-20')] }),
+      day({ habits: [habit('h1', { startDate: '2026-10-15', lifecycle: 'paused', pauses: [{ from: TODAY }] })], checkIns: twoMisses }),
+    ];
+    for (const data of cases) {
+      load(data);
+      const hb = data.habits.h1 as Habit;
+      const location = memoryLocation({ path: '/' });
+      const { container, unmount } = render(
+        <Router hook={location.hook}>
+          <MissedTwiceBlock habit={hb} stats={habitStats(data, hb, TODAY)} placement="row" />
+        </Router>,
+      );
+      expect(container).toBeEmptyDOMElement();
+      unmount();
+    }
+  });
+
+  it('Thu nhỏ lại from the block opens the shrink dialog', async () => {
+    openSheet(day({ checkIns: twoMisses }));
+    const block = screen.getByText(h.missedTwice.text).closest('div[class]')?.parentElement as HTMLElement;
+    await userEvent.click(within(block).getByRole('button', { name: h.missedTwice.shrink }));
+    expect(dialogNamed(h.level.shrinkTitle)).toBeInTheDocument();
+  });
+});
+
+describe('T1c edit habit', () => {
+  function openEdit(data: AppData) {
+    load(data);
+    const location = memoryLocation({ path: '/habit/h1/edit', record: true });
+    render(
+      <Router hook={location.hook}>
+        <HabitEdit id="h1" />
+      </Router>,
+    );
+    return location;
+  }
+
+  it('saves the fields in one revision and goes back to the sheet', async () => {
+    const location = openEdit(day({ checkIns: WEEK }));
+    expect(screen.getByRole('heading', { level: 1, name: h.edit.title })).toBeInTheDocument();
+    const rev = store().rev;
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Tôi là người giữ sức khỏe' }));
+    const behavior = screen.getByRole('textbox', { name: h.edit.behavior });
+    await userEvent.clear(behavior);
+    await userEvent.type(behavior, 'Đọc sách 30 phút');
+    const tiny = screen.getByRole('textbox', { name: h.edit.twoMinute });
+    await userEvent.clear(tiny);
+    await userEvent.type(tiny, 'Mở sách ra');
+    await userEvent.click(screen.getByRole('button', { name: 'stub-levers' }));
+    await userEvent.click(screen.getByRole('button', { name: copy.common.save }));
+
+    const saved = store().habits.h1;
+    expect(saved).toMatchObject({ identityId: 'i2', behavior: 'Đọc sách 30 phút', laws: { motive: 'đầu óc thư thả' } });
+    // The two-minute text changes in place: no new level.
+    expect(saved?.levels).toEqual([{ from: '2026-10-15', text: 'Mở sách ra', reason: 'start' }]);
+    expect(store().rev).toBe(rev + 1);
+    expect(location.history?.at(-1)).toBe('/habit/h1');
+  });
+
+  it('a time override can be reset to follow the anchor', async () => {
+    openEdit(day({ habits: [habit('h1', { startDate: '2026-10-15', timeMin: 480 })] }));
+    await userEvent.click(screen.getByRole('button', { name: h.edit.timeReset }));
+    expect(screen.queryByRole('button', { name: h.edit.timeReset })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: copy.common.save }));
+    expect(store().habits.h1?.timeMin).toBeUndefined();
+  });
+
+  it('an empty required field explains itself and saves nothing', async () => {
+    const before = day({ checkIns: WEEK });
+    openEdit(before);
+    await userEvent.clear(screen.getByRole('textbox', { name: h.edit.location }));
+    const save = screen.getByRole('button', { name: copy.common.save });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(save);
+    expect(screen.getByRole('alert')).toHaveTextContent(h.edit.missingLocation);
+    expect(store().habits.h1?.location).toBe('bàn ăn');
+  });
+
+  it('Hủy leaves without saving', async () => {
+    const location = openEdit(day());
+    await userEvent.type(screen.getByRole('textbox', { name: h.edit.behavior }), ' nữa');
+    await userEvent.click(screen.getByRole('button', { name: copy.common.cancel }));
+    expect(store().habits.h1?.behavior).toBe('Đọc sách 20 phút');
+    expect(location.history?.at(-1)).toBe('/habit/h1');
+  });
+});

@@ -1,0 +1,46 @@
+.fields {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.radios {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.legend {
+  margin-block-end: var(--space-1);
+  padding: 0;
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+/* The whole row is the control: 48px, radio then "Tôi là người …". */
+.radio {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--check-hit);
+  font: var(--text-body);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.radio input {
+  flex: none;
+  inline-size: 22px;
+  block-size: 22px;
+  margin: 0;
+  accent-color: var(--color-violet);
+}
+
+.timeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}

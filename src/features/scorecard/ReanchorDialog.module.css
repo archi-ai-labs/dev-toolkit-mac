@@ -1,0 +1,42 @@
+.group {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--space-7);
+  font: var(--text-body);
+  color: var(--color-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-violet);
+}
+
+.time {
+  flex: none;
+  min-width: 40px;
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-pencil);
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  margin-top: var(--space-1);
+}

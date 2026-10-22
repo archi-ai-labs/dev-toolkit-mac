@@ -1,0 +1,20 @@
+.counts {
+  margin: 0;
+  font: var(--text-sentence);
+  color: var(--color-ink);
+}
+
+.body {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.counts + .body {
+  margin-top: var(--space-3);
+}
+
+/* SectionHeading brings its own spacing above and below. */
+.attach .body {
+  margin-bottom: var(--space-2);
+}

@@ -1,0 +1,189 @@
+/* Habit row. Label first line is centred at y24, which is also the square node and the check centre.
+   Lines A, B and C sit under the label at page x100 with a 218px max width. */
+.habit {
+  padding-bottom: var(--space-2);
+}
+
+/* ----- branch decoration (Mực tím: the user built this) ----- */
+.branch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.curve {
+  /* From the spine, a 12px curve, then straight to the square node. */
+  position: absolute;
+  top: 13px;
+  left: calc(var(--tl-spine-x) - 1px);
+  box-sizing: border-box;
+  width: calc(var(--tl-habit-x) - 3px - var(--tl-spine-x) + 1px);
+  height: 12px;
+  border-bottom: 2px solid var(--color-violet);
+  border-left: 2px solid var(--color-violet);
+  border-bottom-left-radius: 12px;
+}
+.square {
+  position: absolute;
+  top: 21px;
+  left: calc(var(--tl-habit-x) - 3px);
+  width: 6px;
+  height: 6px;
+  background: var(--color-violet);
+}
+.up,
+.down {
+  position: absolute;
+  left: calc(var(--tl-habit-x) - 1px);
+  width: 2px;
+  background: var(--color-violet);
+}
+.up {
+  top: 0;
+  height: 21px;
+}
+.down {
+  top: 27px;
+  bottom: 0;
+}
+
+/* ----- body ----- */
+.body {
+  position: relative;
+}
+
+.time {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  width: var(--tl-time-w);
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--color-pencil);
+}
+
+/* Label hit area: page x84–320, then 8px of dead space before the check hit area. */
+.labelHit {
+  display: block;
+  box-sizing: border-box;
+  /* A button does not stretch by itself: size it to end 54px before the right edge. */
+  width: calc(100% - var(--tl-label-x) - 54px);
+  min-height: var(--tap-min);
+  margin: 0 0 0 var(--tl-label-x);
+  padding: 12px 2px 0 calc(var(--tl-habit-text-x) - var(--tl-label-x));
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.labelLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: var(--tl-lines-max);
+}
+.label {
+  display: -webkit-box;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.new {
+  flex: none;
+  font: var(--text-small);
+  color: var(--color-violet);
+}
+
+/* Line A: every variant occupies the same grid cell, so the box is as tall as the tallest one and
+   swapping text on check-off never changes the row height. */
+.lineA {
+  display: grid;
+  max-width: var(--tl-lines-max);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+.lineA > span {
+  grid-area: 1 / 1;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.inactive {
+  visibility: hidden;
+}
+.unlocked {
+  color: var(--color-ink);
+}
+.vote {
+  color: var(--color-violet);
+}
+
+/* Check control: visible centre at page x352, 48px hit area at x328–376 (right-handed). */
+.check {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  width: var(--check-hit);
+  height: var(--check-hit);
+}
+/* Left-handed: only the check moves, into the time column (hit area page x12–60). */
+.left .check {
+  right: auto;
+  left: -4px;
+}
+
+/* Lines B (tally strip, 24px, count written after the strokes) and C. */
+.lines {
+  max-width: var(--tl-lines-max);
+  margin-left: var(--tl-habit-text-x);
+}
+
+.rhythm {
+  margin: var(--space-1) 0 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.task input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-violet);
+}
+
+/* The amber block may use the full width to the right edge for its row of buttons. */
+.amber {
+  margin: var(--space-1) 0 0 var(--tl-habit-text-x);
+}
+/* After a check-off repaired the rhythm: an empty box as tall as the block was, so the row keeps its
+   height until today's state returns to what it was before the tap. */
+.amberHold {
+  min-block-size: var(--amber-hold, 0px);
+}
+

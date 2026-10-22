@@ -1,0 +1,225 @@
+.screen {
+  --time-col: 44px;
+  --glyph-col: 40px;
+
+  /* Same frame as ui/Layout Screen, which cannot host a sticky title. */
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+/* The question stays in view while the list scrolls under it. It bleeds into the gutters so the
+   focus bar of a row scrolling underneath never shows beside it. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-1);
+  margin-inline: calc(-1 * var(--gutter));
+  padding: var(--space-3) var(--gutter);
+  background: var(--color-paper);
+}
+
+.header {
+  padding-top: var(--space-3);
+}
+
+.counter {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.question {
+  font: var(--text-title);
+  color: var(--color-ink);
+  /* Focused on mount for screen readers only, as ui/Layout titles are. */
+  outline: none;
+}
+
+.identity {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.note {
+  margin-top: var(--space-2);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.list {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* scrollIntoView({ block: 'start' }) then leaves the row's centre at 40% of the viewport. */
+.item {
+  scroll-margin-top: calc(40vh - 22px);
+  scroll-margin-top: calc(40dvh - 22px);
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-pencil);
+  font: var(--text-body);
+  text-align: start;
+}
+
+.time {
+  flex: 0 0 var(--time-col);
+  /* Centres a 14/20 line on the 16/24 label line. */
+  padding-top: 2px;
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: end;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Rating glyphs stay Chì whatever the value, as on the home timeline. */
+.glyph {
+  flex: 0 0 var(--glyph-col);
+  font-weight: 600;
+  text-align: center;
+  color: var(--color-pencil);
+}
+
+.focused {
+  color: var(--color-ink);
+}
+
+.focused .label {
+  font-weight: 500;
+}
+
+.focused::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--space-2);
+  inset-inline-start: calc(-1 * var(--space-3));
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--color-violet);
+}
+
+.panel {
+  padding: 0 0 var(--space-3) calc(var(--time-col) + var(--space-3));
+  animation: reveal var(--dur-expand) var(--ease-out);
+}
+
+/* The schedule control takes the full width: its seven day chips need it on a 360px phone. */
+.panelWide {
+  padding-inline-start: 0;
+}
+
+/* While the reason field has the keyboard, the viewport is shorter than the two pinned layers together:
+   neither stays pinned, so the field is never covered (the footer gets sticky={false}). */
+.typing .top {
+  position: static;
+}
+
+/* Short screens (iPhone SE, a 360x640 Android with its bars): only the answers stay pinned, and the
+   focused row sits higher, so it is never caught between two pinned layers. */
+@media (max-height: 640px) {
+  .top {
+    position: static;
+  }
+
+  .item {
+    scroll-margin-top: calc(25vh - 22px);
+    scroll-margin-top: calc(25dvh - 22px);
+  }
+}
+
+/* Bottom zone: the three answers never move between entries. */
+.zone {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+
+.ratings {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rating {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-pencil);
+  border-radius: var(--radius-md);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  font: var(--text-body);
+  font-weight: 500;
+  text-align: start;
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    border-color var(--dur-fill) var(--ease-out);
+}
+
+.rating:active {
+  transform: scale(0.96);
+}
+
+/* Selected: a heavier Mực border, padding trimmed by the extra pixel so nothing shifts. */
+.rating[aria-checked='true'] {
+  padding-inline: calc(var(--space-4) - 1px);
+  border: 2px solid var(--color-ink);
+}
+
+.ratingGlyph {
+  flex: 0 0 var(--space-5);
+  font: var(--text-section);
+  text-align: center;
+}
+
+.textActions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-5);
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rating {
+    transition: none;
+  }
+
+  .rating:active {
+    transform: none;
+  }
+
+  .panel {
+    animation: none;
+  }
+}

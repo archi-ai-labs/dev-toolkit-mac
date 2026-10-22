@@ -1,0 +1,97 @@
+/* Design tokens: SPEC §9. The only file with raw colour values. */
+
+:root {
+  color-scheme: light;
+  /* color */
+  --color-paper: #F6F4FA;      /* Giấy: app background, faint lilac cast */
+  --color-sheet: #FFFFFF;      /* Trang: sheets, inputs, sentence card, tab bar */
+  --color-ink: #1D1A2B;        /* Mực: primary text */
+  --color-pencil: #67647C;     /* Chì: secondary text, nodes, rating glyphs (5.2:1 on paper) */
+  --color-violet: #5A3CB4;     /* Mực tím: tally, built habits, primary button, focus (7.0:1 on paper) */
+  --color-on-violet: #FFFFFF;  /* 7.7:1 */
+  --color-spine: color-mix(in srgb, var(--color-pencil) 45%, transparent);
+  --color-border: color-mix(in srgb, var(--color-pencil) 30%, transparent);
+  --color-sleep-band: color-mix(in srgb, var(--color-pencil) 8%, transparent);
+  --color-amber-text: #8A5300; /* missed-twice block only */
+  --color-amber-bg: #FFF3DC;
+  --color-scrim: rgb(29 26 43 / 0.40);
+  --grid-minor: color-mix(in srgb, var(--color-violet) 10%, transparent);
+  --grid-major: color-mix(in srgb, var(--color-violet) 22%, transparent);
+  --shadow-sheet: 0 -8px 24px rgb(29 26 43 / 0.12);
+
+  /* type (Be Vietnam Pro only) */
+  --font-ui: 'Be Vietnam Pro', system-ui, sans-serif;
+  --text-question: 600 1.75rem/2.375rem var(--font-ui);  /* 28/38 */
+  --text-title: 600 1.375rem/1.875rem var(--font-ui);    /* 22/30 */
+  --text-sentence: 500 1.25rem/1.875rem var(--font-ui);  /* 20/30 */
+  --text-section: 600 1.0625rem/1.5rem var(--font-ui);   /* 17/24 */
+  --text-input: 400 1.0625rem/1.5rem var(--font-ui);     /* 17/24, no iOS zoom */
+  --text-body: 400 1rem/1.5rem var(--font-ui);           /* 16/24 */
+  --text-meta: 400 0.875rem/1.25rem var(--font-ui);      /* 14/20: times, places, reasons */
+  --text-small: 500 0.8125rem/1.125rem var(--font-ui);   /* 13/18: tally count, tab labels, "mới" */
+
+  /* space (8px grid) */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --gutter: 16px;
+
+  /* radius hierarchy: small inputs < buttons < sheets */
+  --radius-sm: 8px;    /* inputs, chips, sentence card, dialogs' inner fields */
+  --radius-md: 12px;   /* buttons, jump pill */
+  --radius-lg: 20px;   /* sheet and dialog top corners */
+  --radius-full: 999px;/* check control, nodes */
+
+  /* motion */
+  --dur-press: 80ms;
+  --dur-fill: 120ms;
+  --dur-expand: 160ms;
+  --dur-sheet: 200ms;
+  --dur-stroke: 220ms;
+  --dur-open: 240ms;
+  --dur-orchestrated-max: 800ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+
+  /* layout */
+  --col-max: 430px;
+  --tap-min: 44px;
+  --check-hit: 48px;
+  --z-sheet: 20; --z-toast: 30; --z-pill: 10;
+  --inset-top: max(env(safe-area-inset-top), var(--native-inset-top, 0px));
+  --inset-bottom: max(env(safe-area-inset-bottom), var(--native-inset-bottom, 0px));
+}
+
+/* Dark: follows the system unless the user picked Sáng. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-paper: #14121D;
+    --color-sheet: #1E1B2B;
+    --color-ink: #ECEAF6;
+    --color-pencil: #A3A0BA;     /* 6.6:1 on sheet */
+    --color-violet: #A890FF;     /* 7.1:1 on paper, 6.5:1 on sheet */
+    --color-on-violet: #14121D;
+    --color-amber-text: #F0B65C;
+    --color-amber-bg: #2B2214;
+    --color-scrim: rgb(0 0 0 / 0.55);
+    --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
+    --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
+    --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+  }
+}
+
+/* Dark picked explicitly (Cài đặt > Giao diện > Tối): identical to the block above. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #14121D;
+  --color-sheet: #1E1B2B;
+  --color-ink: #ECEAF6;
+  --color-pencil: #A3A0BA;     /* 6.6:1 on sheet */
+  --color-violet: #A890FF;     /* 7.1:1 on paper, 6.5:1 on sheet */
+  --color-on-violet: #14121D;
+  --color-amber-text: #F0B65C;
+  --color-amber-bg: #2B2214;
+  --color-scrim: rgb(0 0 0 / 0.55);
+  --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
+  --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
+  --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+}

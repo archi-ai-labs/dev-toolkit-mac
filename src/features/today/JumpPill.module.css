@@ -1,0 +1,27 @@
+/* Fixed above the tab bar, centred in the thumb zone. With sheets, the only shadowed surface. */
+.pill {
+  position: fixed;
+  /* AppShell: --chrome-bottom is the tab bar plus safe area; --float-bottom keeps room for this pill. */
+  bottom: calc(var(--chrome-bottom) + var(--free-bottom) + var(--space-3));
+  left: 50%;
+  z-index: var(--z-pill);
+  box-sizing: border-box;
+  max-width: calc(min(100vw, var(--col-max)) - 2 * var(--gutter));
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-sheet);
+  color: var(--color-ink);
+  font: var(--text-body);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  cursor: pointer;
+  touch-action: manipulation;
+}

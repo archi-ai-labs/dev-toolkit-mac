@@ -1,0 +1,22 @@
+/* "Bây giờ 07:40": a 1px Mực tím line across the row with the label in it. */
+.now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-violet);
+}
+.rule {
+  height: 1px;
+  background: var(--color-violet);
+}
+.lead {
+  flex: none;
+  width: calc(var(--tl-label-x) - var(--space-2));
+}
+.tail {
+  flex: 1 1 auto;
+}

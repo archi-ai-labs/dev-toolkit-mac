@@ -1,0 +1,18 @@
+.form {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.warning {
+  margin-block-start: var(--space-2);
+  font: var(--text-meta);
+  color: var(--color-ink);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-4);
+}

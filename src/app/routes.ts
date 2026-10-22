@@ -1,0 +1,84 @@
+import { useCallback } from 'react';
+import { useLocation } from 'wouter';
+import type { Id, WizardStep } from '../domain/types';
+
+// Path constants and navigation helpers. Hash routing (#/…), no query strings.
+
+export const paths = {
+  today: '/',
+  entry: (id: Id) => `/entry/${id}`,
+  habit: (id: Id) => `/habit/${id}`,
+  habitEdit: (id: Id) => `/habit/${id}/edit`,
+  /** The "Gợi ý chỗ gắn" sheet over Ngày; a route so back closes it like the other sheets. */
+  suggest: '/suggest',
+  wizard: (step: WizardStep) => `/new/${step}`,
+  identities: '/identities',
+  identity: (id: Id) => `/identities/${id}`,
+  settings: '/settings',
+  importFlow: '/settings/import',
+  editDay: '/edit-day',
+  editDayRate: '/edit-day/rate',
+  about: '/about',
+  aboutCard: (slug: string) => `/about/${slug}`,
+  onboarding: {
+    welcome: '/onboarding',
+    list: '/onboarding/list',
+    identity: '/onboarding/identity',
+    rate: '/onboarding/rate',
+    summary: '/onboarding/summary',
+  },
+} as const;
+
+// Each in-app push records its depth in history.state, so a sheet opened from a deep link
+// (depth 0) closes with a replace instead of leaving the app. Callers may carry extra keys in the
+// state (e.g. the wizard's `wizardBase`, the depth it was opened from).
+export type NavState = { nepDepth?: number } & Record<string, unknown>;
+
+export const navState = (): NavState => {
+  const s: unknown = window.history.state;
+  return s && typeof s === 'object' ? (s as NavState) : {};
+};
+export const depthNow = (): number => navState().nepDepth ?? 0;
+
+export interface Nav {
+  /** Push (or replace) `path`. `state` is merged into the history entry; nepDepth is managed here. */
+  go: (path: string, opts?: { replace?: boolean; state?: Record<string, unknown> }) => void;
+  /** history.back() when there is in-app history, else replace with `fallback` (default '/'). */
+  back: (fallback?: string) => void;
+  /** Pop history back to `depth` (an earlier depthNow()), then run `then` once the pop has landed.
+   *  With no history to pop, `then` runs right away. Used to leave multi-step flows in one move. */
+  unwind: (depth: number, then: () => void) => void;
+}
+
+export function useNav(): Nav {
+  const [, navigate] = useLocation();
+  const go = useCallback<Nav['go']>(
+    (path, opts) => {
+      const replace = opts?.replace === true;
+      const nepDepth = replace ? depthNow() : depthNow() + 1;
+      navigate(path, { replace, state: { ...opts?.state, nepDepth } });
+    },
+    [navigate],
+  );
+  const back = useCallback<Nav['back']>(
+    (fallback = paths.today) => {
+      if (depthNow() > 0) window.history.back();
+      else navigate(fallback, { replace: true, state: { nepDepth: 0 } });
+    },
+    [navigate],
+  );
+  const unwind = useCallback<Nav['unwind']>((depth, then) => {
+    const n = depthNow() - depth;
+    if (n <= 0) {
+      then();
+      return;
+    }
+    const onPop = () => {
+      window.removeEventListener('popstate', onPop);
+      then();
+    };
+    window.addEventListener('popstate', onPop);
+    window.history.go(-n);
+  }, []);
+  return { go, back, unwind };
+}

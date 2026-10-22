@@ -1,0 +1,70 @@
+/* Groups are separated by space and their Mục heading only: no boxes, no rules. */
+.group {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.group:first-child > h2 {
+  margin-block-start: 0;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+
+.text {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.body {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.meta {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.block {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
+.subheading {
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.block .actions {
+  margin-block-start: var(--space-2);
+}
+
+/* A real instruction sequence, so the list keeps its own numbers in plain Mực. */
+.steps {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.steps li + li {
+  margin-block-start: var(--space-1);
+}
+
+.credit {
+  margin-block-start: var(--space-7);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}

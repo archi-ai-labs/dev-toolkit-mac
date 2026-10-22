@@ -1,0 +1,66 @@
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.link {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding-block: var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+
+.link:active {
+  background: color-mix(in srgb, var(--color-pencil) 8%, transparent);
+}
+
+/* The same 6px square that marks a built habit on the timeline, centred on the first line. */
+.node {
+  flex: none;
+  inline-size: 6px;
+  block-size: 6px;
+  margin-block-start: 9px;
+  background: var(--color-violet);
+}
+
+.nodePaused {
+  background: var(--color-pencil);
+}
+
+.text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.sentence {
+  font: var(--text-body);
+  font-weight: 500;
+}
+
+.paused {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.resume {
+  flex: none;
+}

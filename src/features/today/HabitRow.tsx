@@ -1,0 +1,247 @@
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { paths, useNav } from '../../app/routes';
+import { formatMin } from '../../copy/format';
+import { habitRowName, voteLine } from '../../copy/sentences';
+import { vi } from '../../copy/vi';
+import { clearDay, completeTask, logDay, setSize } from '../../domain/commands';
+import { isDomainError } from '../../domain/errors';
+import { checkInKey } from '../../domain/rhythm';
+import { currentLevel } from '../../domain/schedule';
+import type { DateKey, Id, TimelineItem } from '../../domain/types';
+import { voteStrokes } from '../../domain/votes';
+import { tap } from '../../platform/device';
+import { apply, revertUndo } from '../../store/appStore';
+import { useData, useProgress, useSettings, useToday } from '../../store/selectors';
+import { showToast } from '../../store/uiStore';
+import { cx } from '../../ui/cx';
+import { CheckControl, Tally } from '../../ui/Tally';
+import { MissedTwiceBlock } from '../habit/MissedTwiceBlock';
+import { focusLost } from '../habit/useFocusWhenLost';
+import styles from './HabitRow.module.css';
+import { checkShape, lineA, lineC, lineCInputs, type LineCInputs } from './rowLines';
+import timeline from './Timeline.module.css';
+
+export type HabitItem = Extract<TimelineItem, { kind: 'habit' }>;
+
+/** The timeline strip shows the last 4 weeks of strokes (SPEC §8.6). */
+const STRIP_WINDOW_DAYS = 28;
+const VOTE_LINE_MS = 3000;
+
+export interface HabitRowProps {
+  item: HabitItem;
+  /** The next timeline item is a habit chained under this one, so the connector continues down. */
+  continuesChain: boolean;
+  /** A habit whose anchor cannot be resolved: no branch, no anchor in its name. */
+  orphan?: boolean;
+}
+
+/** A built habit on the timeline: label + line A (place / bundle / vote line), line B (tally strip),
+ *  line C (rhythm line, amber block or one-time task). SPEC §4 T1 height budget, Flow C. */
+export function HabitRow({ item, continuesChain, orphan = false }: HabitRowProps) {
+  const { habit, stats } = item;
+  const nav = useNav();
+  const data = useData();
+  const { today } = useToday();
+  const settings = useSettings();
+  const ackedToday = useProgress().rhythmAck[habit.id] === today;
+
+  const action = currentLevel(habit, today).text;
+  const statement = data.identities[habit.identityId]?.statement;
+  const strokes = useMemo(
+    () => voteStrokes(data, { habitId: habit.id }, today, STRIP_WINDOW_DAYS),
+    [data, habit.id, today],
+  );
+
+  const [voteShown, setVoteShown] = useState(false);
+  const voteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(voteTimer.current), []);
+  const [frozen, setFrozen] = useState<LineCInputs | null>(null);
+  // Height of the amber block at the last tap, kept as an empty box while frozen inputs still ask for it.
+  const amberRef = useRef<HTMLDivElement>(null);
+  const [amberHold, setAmberHold] = useState<number | null>(null);
+  const checkRef = useRef<HTMLSpanElement>(null);
+
+  const done = stats.today === 'done';
+  const showVote = voteShown && done;
+  const live: LineCInputs = { day: today, state: stats.today, rhythm: stats.rhythm };
+  const cInputs = lineCInputs(frozen, live);
+  const a = lineA({
+    location: habit.location,
+    bundle: item.bundle,
+    voteText: statement ? voteLine(statement) : undefined,
+    showVote,
+  });
+  const c = lineC({ state: cInputs.state, rhythm: cInputs.rhythm, ackedToday, tasks: habit.tasks, today });
+  // The frozen inputs only hold the row's height. What the amber block says and offers follows the live
+  // rhythm, so a check-off that repairs the rhythm never leaves "Đã lỡ hai lần" and its actions behind.
+  const amberLive = lineC({ state: live.state, rhythm: live.rhythm, ackedToday, tasks: habit.tasks, today })?.kind === 'amber';
+  const shape = checkShape(stats.today, stats.rhythm);
+
+  // An answer in the amber block ("Giữ nguyên, hôm nay tôi làm", a pause) removes the block, and the
+  // pressed button with it; the row unmounts the block, so the row moves focus to its own check.
+  const amberShown = c?.kind === 'amber' && amberLive;
+  const hadAmber = useRef(amberShown);
+  useEffect(() => {
+    if (hadAmber.current && !amberShown && focusLost()) {
+      checkRef.current?.querySelector('button')?.focus({ preventScroll: true });
+    }
+    hadAmber.current = amberShown;
+  }, [amberShown]);
+
+  const flashVote = () => {
+    clearTimeout(voteTimer.current);
+    setVoteShown(true);
+    voteTimer.current = setTimeout(() => setVoteShown(false), VOTE_LINE_MS);
+  };
+
+  const onPress = () => {
+    if (stats.today === 'paused') {
+      nav.go(paths.habit(habit.id));
+      return;
+    }
+    // Keep line C as it was before this tap (see lineCInputs) so the row never changes height.
+    const snapshot = lineCInputs(frozen, live);
+    const amberHeight = amberRef.current?.getBoundingClientRect().height ?? null;
+    if (done) {
+      if (!uncheck(habit.id, today)) return;
+      setVoteShown(false);
+    } else {
+      // pending, after a miss, skipped, or a bonus vote on an unscheduled / before-start day.
+      if (!checkOff(habit.id, action, today)) return;
+      flashVote();
+    }
+    setFrozen(snapshot);
+    setAmberHold(amberHeight);
+    tap(settings.haptics);
+  };
+
+  const onTask = (taskId: Id) => {
+    if (!run(() => apply(completeTask, { habitId: habit.id, taskId }))) return;
+    showToast({ text: vi.today.taskDone });
+  };
+
+  const name = orphan || !item.anchorLabel ? action : habitRowName(item.anchorKind, item.anchorLabel, action);
+  const showTime = settings.handedness === 'right' && habit.timeMin !== undefined;
+
+  return (
+    <li
+      className={`${timeline.item} ${styles.habit} ${settings.handedness === 'left' ? styles.left : ''}`}
+      data-habit-id={habit.id}
+    >
+      <span className={styles.branch} data-insert-part="branch" aria-hidden="true">
+        {orphan ? null : item.chained ? <span className={styles.up} /> : <span className={styles.curve} />}
+        <span className={styles.square} />
+        {continuesChain ? <span className={styles.down} /> : null}
+      </span>
+
+      <div className={styles.body} data-insert-part="body">
+        {showTime && habit.timeMin !== undefined ? (
+          <time className={styles.time} dateTime={formatMin(habit.timeMin)} aria-hidden="true">
+            {formatMin(habit.timeMin)}
+          </time>
+        ) : null}
+
+        <button type="button" className={styles.labelHit} aria-label={name} onClick={() => nav.go(paths.habit(habit.id))}>
+          <span className={styles.labelLine}>
+            <span className={styles.label}>{action}</span>
+            {item.isNew ? <span className={styles.new}>{vi.today.newMarker}</span> : null}
+          </span>
+          <span className={styles.lineA}>
+            {a.place ? <span className={a.active === 'place' ? '' : styles.inactive}>{a.place}</span> : null}
+            {a.unlocked ? (
+              <span className={`${styles.unlocked} ${a.active === 'unlocked' ? '' : styles.inactive}`}>{a.unlocked}</span>
+            ) : null}
+            {/* Always laid out (hidden) so the vote line can never make the row taller. */}
+            {a.vote ? <span className={`${styles.vote} ${a.active === 'vote' ? '' : styles.inactive}`}>{a.vote}</span> : null}
+          </span>
+        </button>
+
+        <span className={styles.check} data-check="" ref={checkRef}>
+          <CheckControl
+            state={shape}
+            label={vi.today.checkLabel(action)}
+            stateLabel={vi.today.checkState[shape]}
+            onPress={onPress}
+          />
+        </span>
+
+        <div className={styles.lines}>
+          <Tally
+            strokes={strokes}
+            size="strip"
+            label={vi.today.tallyLabel(stats.totalReps, statement ?? '', strokes.length)}
+            count={<span aria-hidden="true">{vi.today.tallyCount(stats.totalReps)}</span>}
+            drawKey={showVote ? checkInKey(habit.id, today) : undefined}
+          />
+          {c?.kind === 'missedOnce' ? <p className={styles.rhythm}>{c.text}</p> : null}
+          {c?.kind === 'task' ? (
+            <label className={styles.task}>
+              <input type="checkbox" checked={false} onChange={() => onTask(c.task.id)} />
+              <span>{c.text}</span>
+            </label>
+          ) : null}
+        </div>
+
+        {c?.kind === 'amber' ? (
+          <div
+            ref={amberRef}
+            className={cx(styles.amber, !amberLive && styles.amberHold)}
+            style={!amberLive && amberHold ? ({ '--amber-hold': `${Math.round(amberHold)}px` } as CSSProperties) : undefined}
+            aria-hidden={amberLive ? undefined : true}
+          >
+            {amberLive ? <MissedTwiceBlock habit={habit} stats={stats} placement="row" /> : null}
+          </div>
+        ) : null}
+
+        <span role="status" className="visually-hidden">
+          {showVote && a.vote ? a.vote : ''}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/** Runs a store command; a DomainError (e.g. the day rolled over mid-tap) leaves things as they were. */
+function run(fn: () => unknown): boolean {
+  try {
+    fn();
+    return true;
+  } catch (e) {
+    if (isDomainError(e)) return false;
+    throw e;
+  }
+}
+
+// The toast closes itself after any of its actions.
+function undo() {
+  revertUndo();
+}
+
+function checkOff(habitId: Id, action: string, today: DateKey): boolean {
+  const text = vi.today.logged(action);
+  const ok = run(() =>
+    apply(logDay, { habitId, date: today, status: 'done', size: 'twoMinute' }, { undoLabel: text }),
+  );
+  if (!ok) return false;
+  showToast({
+    text,
+    actions: [
+      { label: vi.today.doMore, onClick: () => doMore(habitId, today) },
+      { label: vi.common.undo, onClick: undo, undo: true },
+    ],
+  });
+  return true;
+}
+
+function doMore(habitId: Id, today: DateKey) {
+  // "Làm nhiều hơn" is extra and never raises the bar; the row itself never shows the size.
+  if (!run(() => apply(setSize, { habitId, date: today, size: 'more' }))) return;
+  showToast({ text: vi.today.doMoreDone });
+}
+
+function uncheck(habitId: Id, today: DateKey): boolean {
+  const text = vi.today.unchecked;
+  if (!run(() => apply(clearDay, { habitId, date: today }, { undoLabel: text }))) return false;
+  showToast({ text, actions: [{ label: vi.common.undo, onClick: undo, undo: true }] });
+  return true;
+}

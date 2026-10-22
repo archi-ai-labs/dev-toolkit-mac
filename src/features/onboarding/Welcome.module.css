@@ -1,0 +1,34 @@
+.body {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.ios {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+/* A real instruction sequence, so the list keeps its own numbers in plain Mực. */
+.steps {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.steps li + li {
+  margin-top: var(--space-1);
+}
+
+.actions {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.actions > :first-child {
+  justify-self: stretch;
+  margin-bottom: var(--space-2);
+}

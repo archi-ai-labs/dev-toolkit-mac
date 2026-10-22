@@ -1,0 +1,72 @@
+.fields {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.lever {
+  display: grid;
+  justify-items: stretch;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+/* Text buttons under a field hug the left edge instead of stretching. */
+.lever > button {
+  justify-self: start;
+}
+
+.name {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.prompt {
+  margin-block-end: var(--space-1);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.note {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.attach {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-start: var(--space-2);
+}
+
+.attachLabel {
+  font: var(--text-meta);
+  color: var(--color-ink);
+}
+
+.select {
+  min-block-size: 48px;
+  inline-size: 100%;
+  padding-inline: var(--space-3);
+  background: var(--color-sheet);
+  border: 1px solid var(--color-spine);
+  border-radius: var(--radius-sm);
+  font: var(--text-input);
+  color: var(--color-ink);
+}
+
+.conflict {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-start: var(--space-1);
+}
+
+.conflictText {
+  font: var(--text-meta);
+  color: var(--color-ink);
+}
+
+.conflictActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}

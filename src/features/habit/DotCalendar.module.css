@@ -1,0 +1,87 @@
+/* Seven equal columns across the sheet; every loggable day is a 44px button. */
+.table {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.weekday {
+  padding-block: var(--space-1);
+  font: var(--text-small);
+  color: var(--color-pencil);
+  text-align: center;
+}
+
+.cell {
+  padding: 0;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.day {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--tap-min);
+  block-size: var(--tap-min);
+  border-radius: var(--radius-sm);
+  vertical-align: middle;
+}
+
+button.day {
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+button.day:active {
+  transform: scale(0.96);
+}
+
+/* Today: a short Mực underline under the mark, whatever the mark is. */
+.today::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--space-3);
+  inset-block-end: var(--space-1);
+  block-size: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-ink);
+}
+
+.mark {
+  display: block;
+  overflow: visible;
+}
+
+/* Done days are the user's own repetitions: Mực tím. Misses and rests stay quiet in Chì. */
+.fill {
+  fill: var(--color-violet);
+}
+
+.ringViolet {
+  fill: none;
+  stroke: var(--color-violet);
+  stroke-width: 1.5;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--color-pencil);
+  stroke-width: 2;
+}
+
+.dashed {
+  stroke-dasharray: 2.4 2.4;
+}
+
+.dash {
+  fill: none;
+  stroke: var(--color-pencil);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.day:active {
+    transform: none;
+  }
+}

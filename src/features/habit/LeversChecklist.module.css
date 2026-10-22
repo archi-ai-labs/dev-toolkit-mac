@@ -1,0 +1,87 @@
+/* "Dễ thấy     Đặt sách lên bàn ăn         Sửa": a label column, then the value and its button. */
+.list {
+  display: grid;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: start;
+}
+
+.label {
+  padding-block: 10px;
+  font: var(--text-body);
+  color: var(--color-pencil);
+}
+
+.value {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+/* The field needs the whole width; the label stays above it. */
+.editing .value {
+  grid-column: 1 / -1;
+  display: block;
+}
+
+.text {
+  flex: 1;
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding-block: 10px;
+}
+
+.main {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.edit {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.selectField {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.selectLabel {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+/* ---------- Chuẩn bị một lần ---------- */
+
+.tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The whole row is the 48px check control. */
+.task {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--check-hit);
+  font: var(--text-body);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.checkbox {
+  flex: none;
+  inline-size: 22px;
+  block-size: 22px;
+  margin: 0;
+  accent-color: var(--color-violet);
+}

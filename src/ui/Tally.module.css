@@ -1,0 +1,213 @@
+/* ---------- Tally ---------- */
+
+.tally {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+/* Ô-li grid (SPEC §9): only ever behind a tally, never on a page or row. */
+.grid {
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+  background-size: 32px 32px, 32px 32px, 8px 8px, 8px 8px;
+  background-position: 0 4px;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.line {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.strip .line {
+  align-items: center;
+}
+
+/* Caps and jitter may reach a pixel past the box; they must not be clipped. */
+.svg {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.stroke {
+  fill: none;
+  stroke: var(--color-violet);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The newest stroke is drawn by the pen: pathLength="1" makes the dash one stroke long. */
+.draw {
+  stroke-dasharray: 1 2;
+  animation: draw var(--dur-stroke) var(--ease-out) both;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.count {
+  position: relative;
+  flex: none;
+  margin-inline-start: var(--space-2); /* COUNT_GAP in Tally.tsx */
+  font: var(--text-small);
+  color: var(--color-violet);
+  white-space: nowrap;
+}
+
+.countBelow {
+  font: var(--text-small);
+  color: var(--color-violet);
+}
+
+.hidden {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* ---------- CheckControl ---------- */
+
+.check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--check-hit);
+  block-size: var(--check-hit);
+  border-radius: var(--radius-full);
+}
+
+/* The ring hugs the visible 28px shape, not the 48px hit area. */
+.check:focus-visible {
+  outline: none;
+}
+
+.shape {
+  display: block;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: var(--radius-full);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.shape svg {
+  display: block;
+  overflow: visible;
+}
+
+.check:active .shape {
+  transform: scale(0.96);
+}
+
+.check:focus-visible .shape {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
+}
+
+.check_done:focus-visible .shape {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--color-sheet),
+    0 0 0 4px var(--color-violet);
+}
+
+.ring {
+  fill: none;
+  stroke: var(--color-violet);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.check_skipped .ring,
+.check_beforeStart .ring {
+  stroke: var(--color-pencil);
+}
+
+.centre {
+  fill: var(--color-violet);
+}
+
+.slash {
+  fill: none;
+  stroke: var(--color-pencil);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.small,
+.bar {
+  fill: var(--color-pencil);
+}
+
+.disc,
+.tick {
+  opacity: 0;
+  transform-origin: 14px 14px;
+  transform: scale(0.6);
+  transition:
+    opacity var(--dur-fill) var(--ease-out),
+    transform var(--dur-fill) var(--ease-out);
+}
+
+.disc {
+  fill: var(--color-violet);
+}
+
+.tick {
+  fill: none;
+  stroke: var(--color-on-violet);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.check_done .disc,
+.check_done .tick {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .draw {
+    stroke-dasharray: none;
+    animation: appear 100ms linear both;
+  }
+
+  .check:active .shape {
+    transform: none;
+  }
+
+  .disc,
+  .tick {
+    transform: none;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

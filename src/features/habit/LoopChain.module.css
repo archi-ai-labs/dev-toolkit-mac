@@ -1,0 +1,31 @@
+/* Each part reads as running text: "Tín hiệu: sau khi pha cà phê, ở bàn ăn". */
+.list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.item {
+  font: var(--text-body);
+  color: var(--color-ink);
+  border-radius: var(--radius-sm);
+}
+
+.term {
+  display: inline;
+  color: var(--color-pencil);
+}
+
+.value {
+  display: inline;
+  margin: 0;
+}
+
+/* While a part is being written, its field takes the full width under the term. */
+.editing .value {
+  display: block;
+}
+
+/* "Thêm" sits on the text line; the 44px hit area grows the line instead of overlapping it. */
+.add {
+  vertical-align: middle;
+}

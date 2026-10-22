@@ -1,0 +1,31 @@
+/* Backfill block: no box, one row per unconfirmed (habit, date). */
+.block {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.text {
+  margin: 0 0 var(--space-2);
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}

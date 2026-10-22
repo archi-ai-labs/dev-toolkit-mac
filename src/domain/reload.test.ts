@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import * as C from './commands';
+import { isDomainError } from './errors';
+import { makeDemoData } from './seed';
+import { addDays } from './time';
+import type { AppData, Ctx, HabitDraft, Schedule } from './types';
+import { validateAppData } from './validation';
+import { emptyData } from './empty';
+
+// Every document the commands produce must load again after a reload (JSON round trip, then
+// validateAppData); otherwise the next launch shows the recovery screen. Seeded random command
+// sequences over the demo data and over a fresh day, including inputs the UI never sends.
+
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+const TODAY = '2026-10-22';
+let n = 0;
+const ctx: Ctx = { now: '2026-10-22T00:30:00.000Z', today: TODAY, nowMin: 450, tzOffsetMin: 420, newId: () => `id${++n}` };
+
+function roundTrip(d: AppData): void {
+  validateAppData(JSON.parse(JSON.stringify(d)));
+}
+
+describe('documents produced by commands always reload', () => {
+  for (const seed of [1, 2, 3, 4, 5]) {
+    it(`random command sequence ${seed}`, () => {
+      const r = rng(seed);
+      const pick = <T>(xs: readonly T[]): T | undefined => xs[Math.floor(r() * xs.length)];
+      let data: AppData = seed % 2 ? makeDemoData(TODAY, ctx.newId, ctx.now) : C.createBookends(emptyData(ctx.now), {}, ctx);
+      roundTrip(data);
+      const texts = ['Đọc', '  ', 'Chạy bộ 5 phút', 'x'.repeat(300), 'Uống nước'];
+      const schedules: Schedule[] = [
+        { kind: 'daily' },
+        { kind: 'weekdays' },
+        { kind: 'weekends' },
+        { kind: 'custom', days: [1, 3] },
+        { kind: 'custom', days: [] as never },
+      ];
+      let applied = 0;
+      for (let step = 0; step < 600; step++) {
+        const entries = Object.values(data.entries);
+        const habits = Object.values(data.habits);
+        const idents = Object.values(data.identities);
+        const e = pick(entries);
+        const h = pick(habits);
+        const date = addDays(TODAY, -Math.floor(r() * 10));
+        const ops: (() => AppData)[] = [
+          () => C.addEntry(data, { label: pick(texts) ?? 'a', afterId: e?.id, timeMin: r() < 0.5 ? Math.floor(r() * 1440) : undefined, durationMin: r() < 0.3 ? r() * 1500 : undefined }, ctx),
+          () => C.updateEntry(data, { id: e?.id ?? '', patch: { timeMin: r() < 0.3 ? undefined : Math.floor(r() * 1440), location: pick(texts), ratingNote: pick(texts), schedule: pick(schedules) } }, ctx),
+          () => C.moveEntry(data, { id: e?.id ?? '', dir: r() < 0.5 ? 'up' : 'down' }, ctx),
+          () => C.placeEntryByTime(data, { id: e?.id ?? '' }, ctx),
+          () => C.rateEntry(data, { id: e?.id ?? '', rating: pick(['+', '-', '=', null] as const) ?? null, note: pick(texts) }, ctx),
+          () => C.archiveEntry(data, { id: e?.id ?? '', reanchorTo: r() < 0.5 && pick(entries) ? { type: 'entry', id: pick(entries)?.id ?? '' } : undefined }, ctx),
+          () => C.upsertIdentity(data, { statement: pick(texts) ?? 'a', desiredOutcome: pick(texts) }, ctx),
+          () => C.archiveIdentity(data, { id: pick(idents)?.id ?? '' }, ctx),
+          () => C.restoreIdentity(data, { id: pick(idents)?.id ?? '' }, ctx),
+          () => {
+            const draft: HabitDraft = {
+              mode: 'create',
+              anchor: r() < 0.7 ? { type: 'entry', id: e?.id ?? '' } : { type: 'habit', id: h?.id ?? '' },
+              identity: r() < 0.5 && idents[0] ? { existingId: idents[0].id } : { statement: pick(texts) ?? 'a', desiredOutcome: pick(texts) },
+              behavior: pick(texts),
+              twoMinute: pick(texts),
+              location: pick(texts),
+              schedule: pick(schedules),
+              ...(r() < 0.3 ? { timeMin: Math.floor(r() * 1440) } : {}),
+              laws: {
+                ...(r() < 0.5 ? { motive: pick(texts) ?? '' } : {}),
+                ...(r() < 0.5 ? { obvious: { cue: pick(texts) ?? '' } } : {}),
+                ...(r() < 0.5 ? { easy: { prep: pick(texts) ?? '', ...(e && r() < 0.5 ? { attachToEntryId: e.id } : {}) } } : {}),
+                ...(r() < 0.5 ? { attractive: r() < 0.5 ? { kind: 'bundle' as const, wanted: pick(texts) ?? '' } : { kind: 'reframe' as const, text: pick(texts) ?? '' } } : {}),
+                ...(r() < 0.5 ? { satisfying: { reward: pick(texts) ?? '' } } : {}),
+              },
+              dismissed: [],
+              startedAt: ctx.now,
+            };
+            return C.createHabitFromDraft(data, { draft }, ctx);
+          },
+          () => C.updateHabit(data, { id: h?.id ?? '', patch: { behavior: pick(texts), location: pick(texts), ...(r() < 0.5 ? { timeMin: undefined } : { timeMin: Math.floor(r() * 1440) }), ...(r() < 0.3 ? { laws: { easy: { prep: pick(texts) ?? '' }, obvious: { cue: pick(texts) ?? '' } } } : {}) } }, ctx),
+          () => C.editCurrentLevel(data, { id: h?.id ?? '', text: pick(texts) ?? '' }, ctx),
+          () => C.logDay(data, { habitId: h?.id ?? '', date, status: pick(['done', 'skipped', 'missed'] as const) ?? 'done', size: pick(['twoMinute', 'more'] as const), reason: pick(['sick', 'rest', 'travel', 'other'] as const) }, ctx),
+          () => C.clearDay(data, { habitId: h?.id ?? '', date }, ctx),
+          () => C.setSize(data, { habitId: h?.id ?? '', date, size: pick(['twoMinute', 'more'] as const) ?? 'more' }, ctx),
+          () => C.shrinkHabit(data, { id: h?.id ?? '', text: pick(texts) ?? '' }, ctx),
+          () => C.levelUpHabit(data, { id: h?.id ?? '', text: pick(texts) ?? '' }, ctx),
+          () => C.changeSchedule(data, { id: h?.id ?? '', schedule: pick(schedules) ?? { kind: 'daily' } }, ctx),
+          () => C.reanchorHabit(data, { id: h?.id ?? '', anchor: r() < 0.5 ? { type: 'entry', id: e?.id ?? '' } : { type: 'habit', id: pick(habits)?.id ?? '' } }, ctx),
+          () => C.pauseHabit(data, { id: h?.id ?? '' }, ctx),
+          () => C.resumeHabit(data, { id: h?.id ?? '' }, ctx),
+          () => C.retireHabit(data, { id: h?.id ?? '' }, ctx),
+          () => C.addTask(data, { habitId: h?.id ?? '', text: pick(texts) ?? '', lever: pick(['obvious', 'easy'] as const) ?? 'easy' }, ctx),
+          () => C.completeTask(data, { habitId: h?.id ?? '', taskId: pick(h?.tasks ?? [])?.id ?? '' }, ctx),
+          () => C.uncompleteTask(data, { habitId: h?.id ?? '', taskId: pick(h?.tasks ?? [])?.id ?? '' }, ctx),
+          () => C.ackRhythm(data, { habitId: h?.id ?? '' }, ctx),
+          () => C.finishListing(data, {}, ctx),
+          () => C.finishRating(data, {}, ctx),
+          () => C.completeOnboarding(data, {}, ctx),
+          () => C.dismissBackfill(data, {}, ctx),
+          () => C.markExported(data, {}, ctx),
+          () => C.updateSettings(data, { dayStartMin: Math.floor(r() * 1440), backfillDays: Math.floor(r() * 30) }, ctx),
+        ];
+        const op = pick(ops);
+        if (!op) continue;
+        let next: AppData;
+        try {
+          next = op();
+        } catch (err) {
+          if (isDomainError(err)) continue;
+          throw err;
+        }
+        try {
+          roundTrip(next);
+        } catch (err) {
+          throw new Error(`step ${step} op ${ops.indexOf(op)} produced an unloadable document: ${String((err as { detail?: unknown }).detail ?? err)}`);
+        }
+        if (next !== data) applied++;
+        data = next;
+      }
+      expect(applied).toBeGreaterThan(150);
+    });
+  }
+});

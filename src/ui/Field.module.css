@@ -1,0 +1,281 @@
+/* ---------- Field ---------- */
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.label {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.hint {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* No red in this product: an error is Mực, heavier than a hint, and the box border darkens. */
+.error {
+  font: var(--text-meta);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+/* ---------- TextInput ---------- */
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 48px;
+  min-inline-size: 0;
+  padding-inline: var(--space-3);
+  background: var(--color-sheet);
+  border: 1px solid var(--color-spine);
+  border-radius: var(--radius-sm);
+  cursor: text;
+}
+
+.box:focus-within {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
+}
+
+.box:has(input[aria-invalid='true']) {
+  border-color: var(--color-ink);
+}
+
+.prefix {
+  flex: none;
+  font: var(--text-input);
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.input {
+  flex: 1;
+  min-inline-size: 0;
+  padding-block: var(--space-3);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: var(--text-input);
+  color: var(--color-ink);
+  outline: none;
+}
+
+.input:focus-visible {
+  outline: none;
+}
+
+/* ---------- TimeInput ---------- */
+
+.time {
+  display: block;
+  min-block-size: 48px;
+  min-inline-size: 7.5rem;
+  inline-size: max-content;
+  padding: var(--space-3);
+  background: var(--color-sheet);
+  border: 1px solid var(--color-spine);
+  border-radius: var(--radius-sm);
+  font: var(--text-input);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+  text-align: start;
+}
+
+.time[aria-invalid='true'] {
+  border-color: var(--color-ink);
+}
+
+/* iOS centres the value and collapses an empty field; keep it left-aligned and tall. */
+.time::-webkit-date-and-time-value {
+  text-align: start;
+  min-block-size: 1.5rem;
+}
+
+/* ---------- Segmented, day chips, chips: one option style ---------- */
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.option,
+.day,
+.chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--tap-min);
+  min-inline-size: var(--tap-min);
+  padding: 0 calc(var(--space-4) + 1px);
+  background: transparent;
+  border: 1px solid var(--color-spine);
+  border-radius: var(--radius-sm);
+  font: var(--text-body);
+  color: var(--color-ink);
+  text-align: center;
+  white-space: nowrap;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+/* Reserve the selected (600) width so choosing an option never shifts its neighbours. */
+.option::after,
+.day::after,
+.chip::after {
+  content: attr(data-label);
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+
+.option:active,
+.day:active,
+.chip:active {
+  transform: scale(0.96);
+}
+
+/* Selected: Trang fill, 2px Mực border and 600 weight; never colour alone. */
+.selected {
+  padding-inline: var(--space-4);
+  background: var(--color-sheet);
+  border: 2px solid var(--color-ink);
+  font-weight: 600;
+}
+
+.schedule {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Seven equal columns that share whatever width the field has. A 44px minimum per chip needs 332px,
+   more than an indented panel or a dialog gets on a 360px phone, and CN would fall off the edge. */
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.days .day {
+  min-inline-size: 0;
+  padding-inline: 1px;
+}
+
+.days .day.selected {
+  padding-inline: 0;
+}
+
+/* ---------- ChipRow ---------- */
+
+.chipRow {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.chipLabel {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* Bleeds into the gutters so the row visibly runs off the edge. */
+.chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  padding-block: var(--space-1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chip {
+  flex: none;
+}
+
+/* ---------- Switch ---------- */
+
+.switchField {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  inline-size: 100%;
+  min-block-size: 48px;
+  text-align: start;
+  border-radius: var(--radius-sm);
+}
+
+.switchLabel {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+/* Off: hollow track, knob left. On: filled track, knob right. */
+.track {
+  position: relative;
+  flex: none;
+  inline-size: 44px;
+  block-size: 28px;
+  border: 2px solid var(--color-pencil);
+  border-radius: var(--radius-full);
+  background: transparent;
+  transition:
+    background-color var(--dur-fill) var(--ease-out),
+    border-color var(--dur-fill) var(--ease-out);
+}
+
+.knob {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: var(--radius-full);
+  background: var(--color-pencil);
+  transition:
+    transform var(--dur-fill) var(--ease-out),
+    background-color var(--dur-fill) var(--ease-out);
+}
+
+.on {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+
+.on .knob {
+  transform: translateX(16px);
+  background: var(--color-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .option:active,
+  .day:active,
+  .chip:active {
+    transform: none;
+  }
+}

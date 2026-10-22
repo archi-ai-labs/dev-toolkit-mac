@@ -1,0 +1,363 @@
+import { DomainError } from './errors';
+import { canAnchor } from './rhythm';
+import { covers, currentLevel, DAILY, isPaused, scheduleDays, scheduleOn } from './schedule';
+import { sortedEntries, wakeEntry } from './scorecard';
+import { isVagueAnchor, naturalPair, samePlace } from './text';
+import type {
+  AnchorIssue,
+  AnchorRef,
+  AppData,
+  Candidate,
+  CandidateReason,
+  DateKey,
+  Habit,
+  HabitDraft,
+  Id,
+  Minute,
+  Rating,
+  Schedule,
+  ScorecardEntry,
+} from './types';
+
+// Habit stacking: what a new habit can be attached to. SPEC §8.7 (scoring table, buckets,
+// reason copy keys) and the structural invariant: a habit's position is derived only from
+// `anchor` + `stackOrder`.
+
+/** A habit's own duration when it anchors the next one: the two-minute version. */
+const HABIT_MINUTES = 2;
+const WEEKDAYS: Schedule = { kind: 'weekdays' };
+
+const wrapMin = (m: number): Minute => ((m % 1440) + 1440) % 1440;
+
+/** Both undefined counts as the same (no anchor). */
+export function sameRef(a: AnchorRef | undefined, b: AnchorRef | undefined): boolean {
+  if (!a || !b) return a === b;
+  return a.type === b.type && a.id === b.id;
+}
+
+/** The entry an entry ref points at (archived entries included, so history resolves). */
+export function resolveEntry(data: AppData, ref: AnchorRef): ScorecardEntry | undefined {
+  return ref.type === 'entry' ? data.entries[ref.id] : undefined;
+}
+
+/** The entry at the root of the chain under `ref` (the entry itself for an entry ref). */
+export function chainRoot(data: AppData, ref: AnchorRef): ScorecardEntry | undefined {
+  let cur = ref;
+  const seen = new Set<Id>();
+  while (cur.type === 'habit') {
+    const h = data.habits[cur.id];
+    if (!h || seen.has(h.id)) return undefined;
+    seen.add(h.id);
+    cur = h.anchor;
+  }
+  return data.entries[cur.id];
+}
+
+/** Entry label, or the anchor habit's current two-minute text on `today`. '' if unresolvable. */
+export function anchorLabel(data: AppData, ref: AnchorRef, today: DateKey): string {
+  if (ref.type === 'entry') return data.entries[ref.id]?.label ?? '';
+  const h = data.habits[ref.id];
+  return h ? currentLevel(h, today).text : '';
+}
+
+export function anchorKindOf(data: AppData, ref: AnchorRef): 'action' | 'event' | 'habit' {
+  return ref.type === 'habit' ? 'habit' : (data.entries[ref.id]?.kind ?? 'action');
+}
+
+/** Entry schedule, or the anchor habit's schedule on `today`. */
+export function anchorScheduleOn(data: AppData, ref: AnchorRef, today: DateKey): Schedule {
+  if (ref.type === 'entry') return data.entries[ref.id]?.schedule ?? DAILY;
+  const h = data.habits[ref.id];
+  return h ? scheduleOn(h, today) : DAILY;
+}
+
+/** Entry location, or the anchor habit's own location (you are where you just did it). */
+export function anchorLocation(data: AppData, ref: AnchorRef): string | undefined {
+  const raw = ref.type === 'entry' ? data.entries[ref.id]?.location : data.habits[ref.id]?.location;
+  const loc = raw?.trim();
+  return loc ? loc : undefined;
+}
+
+function endOf(data: AppData, ref: AnchorRef, seen: Set<Id>): Minute | undefined {
+  if (ref.type === 'entry') {
+    const e = data.entries[ref.id];
+    return e?.timeMin === undefined ? undefined : wrapMin(e.timeMin + (e.durationMin ?? 0));
+  }
+  const h = data.habits[ref.id];
+  if (!h || seen.has(h.id)) return undefined;
+  seen.add(h.id);
+  const start = h.timeMin ?? endOf(data, h.anchor, seen);
+  return start === undefined ? undefined : wrapMin(start + HABIT_MINUTES);
+}
+
+/** entry: timeMin + (durationMin ?? 0); habit: effectiveTime(habit) + 2; undefined if unknown anywhere. */
+export function anchorEnd(data: AppData, ref: AnchorRef): Minute | undefined {
+  return endOf(data, ref, new Set());
+}
+
+/** h.timeMin ?? anchorEnd(h.anchor). */
+export function effectiveTime(data: AppData, h: Habit): Minute | undefined {
+  return h.timeMin ?? endOf(data, h.anchor, new Set([h.id]));
+}
+
+const byStack = (a: Habit, b: Habit) =>
+  a.stackOrder - b.stackOrder ||
+  (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0) ||
+  (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** Non-retired habits anchored directly to `ref`, by (stackOrder, createdAt). */
+export function childrenOf(data: AppData, ref: AnchorRef): Habit[] {
+  return Object.values(data.habits)
+    .filter((h) => h.lifecycle !== 'retired' && sameRef(h.anchor, ref))
+    .sort(byStack);
+}
+
+/** Largest stackOrder among the non-retired children of `ref` (0 when it has none). */
+export function maxStackOrder(data: AppData, ref: AnchorRef, exclude: ReadonlySet<Id> = new Set()): number {
+  return childrenOf(data, ref)
+    .filter((h) => !exclude.has(h.id))
+    .reduce((m, h) => Math.max(m, h.stackOrder), 0);
+}
+
+export interface DayStack {
+  entry: ScorecardEntry;
+  /** Non-retired habits under the entry, depth-first: each habit is followed by the habits chained after it. */
+  habits: Habit[];
+}
+
+/** The sequence of the day view (SPEC §8.8 rule 1): active entries in order, each with its stack. */
+export function dayStacks(data: AppData): DayStack[] {
+  const seen = new Set<Id>();
+  const collect = (ref: AnchorRef, out: Habit[]) => {
+    for (const h of childrenOf(data, ref)) {
+      if (seen.has(h.id)) continue;
+      seen.add(h.id);
+      out.push(h);
+      collect({ type: 'habit', id: h.id }, out);
+    }
+  };
+  return sortedEntries(data.entries).map((entry) => {
+    const habits: Habit[] = [];
+    collect({ type: 'entry', id: entry.id }, habits);
+    return { entry, habits };
+  });
+}
+
+interface ScoreInput {
+  label: string;
+  kind: 'action' | 'event' | 'habit';
+  schedule: Schedule;
+  location?: string;
+  rating?: Rating | null;
+  rushed: boolean;
+}
+
+/** SPEC §8.7 scoring table. `draft` adds the location and natural-pair terms. */
+function score(c: ScoreInput, draft?: { location?: string; behavior?: string }): { score: number; reasons: CandidateReason[] } {
+  const reasons: CandidateReason[] = [];
+  let points = 0;
+  const add = (reason: CandidateReason, delta: number) => {
+    reasons.push(reason);
+    points += delta;
+  };
+  if (scheduleDays(c.schedule).size === 7) add('daily', 3);
+  if (draft && samePlace(c.location, draft.location)) add('sameLocation', 2);
+  if (draft?.behavior && naturalPair(c.label, draft.behavior)) add('naturalPair', 1);
+  if (c.kind === 'event') add('event', 1);
+  if (c.rating === '+') add('ratedPlus', 0);
+  if (c.rushed) add('oftenRushed', -3);
+  if (c.rating === '-') add('ratedMinus', -2);
+  if (isVagueAnchor(c.label)) add('vague', -5);
+  return { score: points, reasons };
+}
+
+function entryCandidate(e: ScorecardEntry, draft?: HabitDraft): Candidate {
+  const ref: AnchorRef = { type: 'entry', id: e.id };
+  const rushed = !!e.oftenRushed || (!!draft?.anchorRushed && sameRef(draft.anchor, ref));
+  const location = e.location?.trim() || undefined;
+  const s = score({ label: e.label, kind: e.kind, schedule: e.schedule, location, rating: e.rating, rushed }, draft);
+  return {
+    ref,
+    label: e.label,
+    kind: e.kind,
+    ...(e.timeMin === undefined ? {} : { timeMin: e.timeMin }),
+    ...(location ? { location } : {}),
+    schedule: e.schedule,
+    score: s.score,
+    reasons: s.reasons,
+    gap: [],
+  };
+}
+
+function habitCandidate(data: AppData, h: Habit, draft: HabitDraft, today: DateKey): { c: Candidate; ok: boolean } {
+  const ref: AnchorRef = { type: 'habit', id: h.id };
+  const label = currentLevel(h, today).text;
+  const schedule = scheduleOn(h, today);
+  const rushed = !!draft.anchorRushed && sameRef(draft.anchor, ref);
+  const s = score({ label, kind: 'habit', schedule, location: h.location, rushed }, draft);
+  const timeMin = effectiveTime(data, h);
+  const { ok, done, needed, window, considered } = canAnchor(
+    h,
+    data.checkIns,
+    today,
+    data.settings.anchorThreshold,
+    data.settings.backfillDays,
+  );
+  const c: Candidate = {
+    ref,
+    label,
+    kind: 'habit',
+    ...(timeMin === undefined ? {} : { timeMin }),
+    location: h.location,
+    schedule,
+    score: s.score,
+    reasons: s.reasons,
+    gap: [],
+    // A young habit is counted over the times it has had, so the copy never implies misses.
+    consistency: { done, needed, window: Math.min(window, considered), full: considered >= window },
+  };
+  return { c, ok };
+}
+
+const byScore = (a: Candidate, b: Candidate) => b.score - a.score;
+
+/** Buckets and ranks everything a draft can attach to. Rows within each bucket follow the day order;
+ *  `ranked` is then sorted by score (stable, so ties keep the day order). */
+export function anchorCandidates(
+  data: AppData,
+  draft: HabitDraft,
+  today: DateKey,
+): { ranked: Candidate[]; needsOverride: Candidate[]; unavailable: Candidate[] } {
+  const habitSchedule = draft.schedule ?? DAILY;
+  const moving = draft.mode === 'reanchor' ? draft.reanchorHabitId : undefined;
+  const ranked: Candidate[] = [];
+  const needsOverride: Candidate[] = [];
+  const unavailable: Candidate[] = [];
+
+  const place = (c: Candidate) => {
+    const { ok, gap } = covers(c.schedule, habitSchedule);
+    if (ok) ranked.push(c);
+    else needsOverride.push({ ...c, gap, reasons: [...c.reasons, 'frequencyGap'] });
+  };
+
+  for (const { entry, habits } of dayStacks(data)) {
+    if (entry.role === 'sleep') {
+      unavailable.push({ ...entryCandidate(entry), score: 0, reasons: ['sleep'] });
+    } else {
+      place(entryCandidate(entry, draft));
+    }
+    for (const h of habits) {
+      if (h.lifecycle !== 'active') continue;
+      if (moving && wouldCycle(data, moving, { type: 'habit', id: h.id })) continue;
+      const { c, ok } = habitCandidate(data, h, draft, today);
+      if (ok) place(c);
+      else unavailable.push({ ...c, reasons: [...c.reasons, 'notConsistent'] });
+    }
+  }
+  ranked.sort(byScore);
+  return { ranked, needsOverride, unavailable };
+}
+
+/** Entries only; excludes sleep, rating '−', vague; daily required (falls back to weekdays
+ *  when fewer than n); same score without the location/pair terms. */
+export function rankFirstHabitAnchors(data: AppData, _today: DateKey, n = 3): Candidate[] {
+  const usable = sortedEntries(data.entries).filter(
+    (e) => e.role !== 'sleep' && e.rating !== '-' && !isVagueAnchor(e.label),
+  );
+  const daily = usable.filter((e) => scheduleDays(e.schedule).size === 7);
+  const pool = daily.length >= n ? daily : usable.filter((e) => covers(e.schedule, WEEKDAYS).ok);
+  return pool
+    .map((e) => entryCandidate(e))
+    .sort(byScore)
+    .slice(0, n);
+}
+
+/** Walk the anchor chain upward from `anchor`; true if `habitId` is reached. A chain that already
+ *  loops (corrupted data) also counts as a cycle, so nothing new is attached to it. */
+export function wouldCycle(data: AppData, habitId: Id, anchor: AnchorRef): boolean {
+  let cur = anchor;
+  const seen = new Set<Id>();
+  while (cur.type === 'habit') {
+    if (cur.id === habitId || seen.has(cur.id)) return true;
+    seen.add(cur.id);
+    const h = data.habits[cur.id];
+    if (!h) return false;
+    cur = h.anchor;
+  }
+  return false;
+}
+
+/** Last habit in depth-first order of the chain under `ref`. `excludeHabitId` and everything stacked
+ *  on it are ignored (the habit being re-anchored cannot become its own anchor). */
+export function stackTail(data: AppData, ref: AnchorRef, excludeHabitId?: Id): Habit | undefined {
+  let tail: Habit | undefined;
+  let cur = ref;
+  const seen = new Set<Id>();
+  for (;;) {
+    const last = childrenOf(data, cur)
+      .filter((h) => h.id !== excludeHabitId && !seen.has(h.id))
+      .at(-1);
+    if (!last) return tail;
+    seen.add(last.id);
+    tail = last;
+    cur = { type: 'habit', id: last.id };
+  }
+}
+
+/** Root entry plus the habits from the root down to habitId (inclusive). */
+export function stackChain(data: AppData, habitId: Id): { root?: ScorecardEntry; habits: Habit[] } {
+  const habits: Habit[] = [];
+  const seen = new Set<Id>();
+  let h = data.habits[habitId];
+  while (h && !seen.has(h.id)) {
+    seen.add(h.id);
+    habits.unshift(h);
+    if (h.anchor.type === 'entry') {
+      const root = data.entries[h.anchor.id];
+      return root ? { root, habits } : { habits };
+    }
+    h = data.habits[h.anchor.id];
+  }
+  return { habits };
+}
+
+/** Previous active entry in order (the wake entry if none). */
+export function suggestReanchor(data: AppData, entryId: Id): AnchorRef {
+  const list = sortedEntries(data.entries);
+  const i = list.findIndex((e) => e.id === entryId);
+  const target = (i > 0 ? list[i - 1] : undefined) ?? wakeEntry(data.entries) ?? list.find((e) => e.id !== entryId);
+  return { type: 'entry', id: target?.id ?? entryId };
+}
+
+/** frequencyGap / anchorPaused / locationDiffers for an existing habit on `today`. */
+export function issuesFor(data: AppData, h: Habit, today: DateKey): AnchorIssue[] {
+  const issues: AnchorIssue[] = [];
+  const { ok, gap } = covers(anchorScheduleOn(data, h.anchor, today), scheduleOn(h, today));
+  if (!ok) issues.push({ code: 'frequencyGap', days: gap });
+  if (h.anchor.type === 'habit') {
+    const a = data.habits[h.anchor.id];
+    if (a && (a.lifecycle === 'paused' || isPaused(a, today))) issues.push({ code: 'anchorPaused' });
+  }
+  const loc = anchorLocation(data, h.anchor);
+  if (loc && !samePlace(loc, h.location)) issues.push({ code: 'locationDiffers', anchorLocation: loc });
+  return issues;
+}
+
+/** Throws unless `anchor` may carry habits: an active entry other than the sleep bookend, or an
+ *  active habit passing canAnchor. `movingIds` are habits about to be attached, which must not end
+ *  up anchored to themselves or to anything stacked on them. */
+export function assertAnchorTarget(data: AppData, anchor: AnchorRef, today: DateKey, movingIds: readonly Id[] = []): void {
+  if (anchor.type === 'entry') {
+    const e = data.entries[anchor.id];
+    if (!e || e.archivedAt) throw new DomainError('NOT_FOUND', { anchor });
+    if (e.role === 'sleep') throw new DomainError('ANCHOR_NOT_ELIGIBLE', { anchor, reason: 'sleep' });
+    return;
+  }
+  const h = data.habits[anchor.id];
+  if (!h || h.lifecycle === 'retired') throw new DomainError('NOT_FOUND', { anchor });
+  if (movingIds.some((id) => wouldCycle(data, id, anchor))) throw new DomainError('ANCHOR_CYCLE', { anchor });
+  const root = chainRoot(data, anchor);
+  if (!root || root.archivedAt) throw new DomainError('ANCHOR_NOT_ELIGIBLE', { anchor, reason: 'orphan' });
+  const { ok } = canAnchor(h, data.checkIns, today, data.settings.anchorThreshold, data.settings.backfillDays);
+  if (!ok) throw new DomainError('ANCHOR_NOT_ELIGIBLE', { anchor, reason: 'notConsistent' });
+}

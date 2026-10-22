@@ -1,0 +1,18 @@
+/* Sections follow each other with space only: no cards, no rules. */
+.content {
+  display: grid;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+
+/* "Tổng cộng 23 phiếu": Thân 600, the headline number of the sheet. */
+.total {
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.footer {
+  display: grid;
+  gap: var(--space-1);
+}

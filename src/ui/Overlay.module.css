@@ -1,0 +1,237 @@
+/* The <dialog> itself is a transparent full-viewport layer; the scrim and the surface are children,
+   so the scrim takes the theme tokens in every browser (::backdrop did not inherit them until
+   recently) and a scrim tap is an ordinary click. */
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  overflow: hidden;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dialog::backdrop {
+  background: transparent;
+}
+
+.sheetDialog[open] {
+  justify-content: flex-end;
+}
+
+.centerDialog[open] {
+  justify-content: center;
+  padding-block: calc(var(--inset-top) + var(--space-4)) calc(var(--inset-bottom) + var(--space-4));
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+  animation: fade-in var(--dur-sheet) var(--ease-out);
+}
+
+/* ---------- Sheet ---------- */
+
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: var(--col-max);
+  max-block-size: 90vh;
+  max-block-size: 90dvh;
+  background: var(--color-sheet);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-sheet);
+  animation: sheet-in var(--dur-sheet) var(--ease-out);
+  outline: none;
+}
+
+.grabber {
+  flex: none;
+  inline-size: 36px;
+  block-size: 4px;
+  margin: var(--space-2) auto var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-spine);
+}
+
+.sheetScroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3) var(--gutter) calc(var(--space-5) + var(--inset-bottom));
+}
+
+/* ---------- Dialog ---------- */
+
+.confirm {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  inline-size: calc(100% - 2 * var(--gutter));
+  max-inline-size: calc(var(--col-max) - 2 * var(--gutter));
+  max-block-size: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-5);
+  background: var(--color-sheet);
+  border-radius: var(--radius-lg);
+  animation: dialog-in var(--dur-sheet) var(--ease-out);
+}
+
+.body {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.extra {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+/* ---------- Titles ---------- */
+
+.title {
+  color: var(--color-ink);
+  outline: none;
+}
+
+.titleLarge {
+  font: var(--text-title);
+  margin-block-end: var(--space-4);
+}
+
+.titleSentence {
+  font: var(--text-sentence);
+  margin-block-end: var(--space-4);
+}
+
+.titleConfirm {
+  font: var(--text-section);
+}
+
+/* ---------- Toast ---------- */
+
+/* An empty live region that exists before any toast arrives, so the text is announced. Its only
+   child is position: fixed, so the slot itself takes no space. (Not display: contents, which drops
+   the role in some Safari versions.) */
+.toastSlot {
+  flex: none;
+  block-size: 0;
+}
+
+/* --footer-bottom: height of a pinned footer on screen (ToastHost sets it from PinnedFooter), which
+   already includes the safe area it pads, so the toast clears its input or primary button. */
+.toast {
+  position: fixed;
+  z-index: var(--z-toast);
+  inset-inline: var(--gutter);
+  inset-block-end: calc(
+    var(--chrome-bottom, 0px) +
+      max(var(--free-bottom, var(--inset-bottom)) + var(--float-bottom, 0px), var(--footer-bottom, 0px)) +
+      var(--space-3)
+  );
+  max-inline-size: calc(var(--col-max) - 2 * var(--gutter));
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  min-block-size: 52px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  border-radius: var(--radius-md);
+  animation: fade-in var(--dur-fill) var(--ease-out);
+}
+
+/* Inside an open sheet or dialog the tab bar is covered: sit on the safe area. */
+.toastInOverlay {
+  inset-block-end: calc(var(--inset-bottom) + var(--space-3));
+}
+
+.toastText {
+  flex: 1 1 12rem;
+  padding-block: var(--space-2);
+  font: var(--text-body);
+}
+
+.toastActions {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.toastAction {
+  min-block-size: var(--tap-min);
+  min-inline-size: var(--tap-min);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-paper);
+}
+
+/* Violet is too dark on the Mực surface: the ring takes the text colour. */
+.toastAction:focus-visible {
+  outline-color: var(--color-paper);
+  outline-offset: -2px;
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Reduced motion: a 100ms fade instead of any movement (SPEC §9 Motion). */
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .confirm {
+    animation: fade-in 100ms linear;
+  }
+
+  .scrim,
+  .toast {
+    animation-duration: 100ms;
+  }
+}

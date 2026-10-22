@@ -1,0 +1,167 @@
+/* "Vì sao?": a text link to the phieu card, with the text-button hit area. */
+.why {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  min-inline-size: var(--tap-min);
+  margin-block-start: calc(-1 * var(--space-4));
+  border-radius: var(--radius-sm);
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-violet);
+  text-decoration: none;
+}
+
+.identity {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin-block-start: var(--space-5);
+}
+
+.identity + .identity {
+  margin-block-start: var(--space-7);
+}
+
+.statement {
+  font: var(--text-question);
+  color: var(--color-ink);
+}
+
+.statementLink {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-block-size: var(--tap-min);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+.statementText {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Disclosure chevron of a list row, centred on the first line. */
+.chevron {
+  flex: none;
+  display: grid;
+  margin-block-start: 7px;
+  color: var(--color-pencil);
+}
+
+.counts {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.total {
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.pace {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.addHabit {
+  display: flex;
+  margin-block-start: var(--space-1);
+}
+
+.add {
+  display: grid;
+  justify-items: start;
+  margin-block-start: var(--space-6);
+}
+
+.add > form {
+  justify-self: stretch;
+}
+
+.empty {
+  display: grid;
+  gap: var(--space-4);
+  margin-block-start: var(--space-5);
+}
+
+.emptyText {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.archived {
+  margin-block-start: var(--space-6);
+}
+
+.archivedHeading {
+  font: var(--text-section);
+  color: var(--color-ink);
+}
+
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: 48px;
+  border-radius: var(--radius-sm);
+  text-align: start;
+}
+
+.caret {
+  display: grid;
+  color: var(--color-pencil);
+  transition: transform var(--dur-expand) var(--ease-out);
+}
+
+.caretOpen {
+  transform: rotate(90deg);
+}
+
+.archivedList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.archivedRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 48px;
+  padding-block: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.archivedRow:active {
+  background: color-mix(in srgb, var(--color-pencil) 8%, transparent);
+}
+
+.archivedRow .chevron {
+  margin-block-start: 0;
+}
+
+.archivedText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.archivedStatement {
+  font: var(--text-body);
+  font-weight: 500;
+}
+
+.archivedTotal {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
