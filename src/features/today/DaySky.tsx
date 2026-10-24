@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Minute } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
 import { cx } from '../../ui/cx';
@@ -22,25 +22,21 @@ const NODE_Y = 22;
 const FOCUS_FRACTION = 0.4;
 /** Things in the sky move for this long after the screen opens or scrolls, then rest (WCAG 2.2.2). */
 const LIVE_MS = 5000;
-/** The arc: a half circle on the right edge, centre (CX, CY), radius R, in a 48 x 88 box. */
-const CX = 48;
-const CY = 44;
-const R = 30;
+/** The arc: a half circle on the right edge, centre (CX, CY), radius R, in a 40 x 72 box. */
+const CX = 40;
+const CY = 36;
+const R = 22;
 const RAYS = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
 const ARC = `M${CX} ${CY - R} A${R} ${R} 0 0 0 ${CX} ${CY + R}`;
 
 /** Ngày's sky behind the timeline (SPEC §4 T1 "Sky"): the colours of the day from waking up to going to
  *  bed, the past part veiled down to the now line, a few things moving in each part of the day, and the
  *  sun, then the moon, on a half circle at the right edge, showing the hour being looked at. Purely
- *  decorative: aria-hidden, under the content (cards cover the arc as they pass), no pointer events.
- *  Rows are found by [data-time]; `version` repaints when the day's rows change. */
-export function DaySky(props: {
-  screenRef: RefObject<HTMLElement | null>;
-  wake: Minute | undefined;
-  sleep: Minute | undefined;
-  version: unknown;
-}) {
-  const { screenRef, wake, sleep, version } = props;
+ *  decorative: aria-hidden, no pointer events; the sky under the rows, the arc over them in the margin.
+ *  Rendered as the first child of the screen, whose rows it finds by [data-time]; `version` repaints
+ *  when the day's rows change. */
+export function DaySky(props: { wake: Minute | undefined; sleep: Minute | undefined; version: unknown }) {
+  const { wake, sleep, version } = props;
   const skyRef = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
   const arcRef = useRef<SVGSVGElement>(null);
@@ -49,8 +45,10 @@ export function DaySky(props: {
   const [shown, setShown] = useState(false);
 
   useLayoutEffect(() => {
-    const screen = screenRef.current;
+    // The screen through the sky's own parent: the screen's ref is not attached yet when a child's
+    // layout effect first runs, and a sky that skipped its first paint stayed blank until a resize.
     const sky = skyRef.current;
+    const screen = sky?.parentElement;
     if (!screen || !sky) return;
     const paint = () => {
       const rows = wake === undefined || sleep === undefined ? [] : measureRows(screen);
@@ -76,16 +74,17 @@ export function DaySky(props: {
     const observer = new ResizeObserver(paint);
     observer.observe(screen);
     return () => observer.disconnect();
-  }, [screenRef, wake, sleep, version]);
+  }, [wake, sleep, version]);
 
   // The arc mounts once the sky has rows: place the sun on it before the first paint.
   useLayoutEffect(() => {
-    if (shown && screenRef.current) placeArc(screenRef.current, arcRef.current, day.current);
-  }, [shown, screenRef]);
+    const screen = skyRef.current?.parentElement;
+    if (shown && screen) placeArc(screen, arcRef.current, day.current);
+  }, [shown]);
 
   // The arc follows the scroll; the sky's things move for LIVE_MS after each scroll.
   useEffect(() => {
-    const screen = screenRef.current;
+    const screen = skyRef.current?.parentElement;
     if (!screen) return;
     const still = prefersReducedMotion();
     let frame = 0;
@@ -114,7 +113,7 @@ export function DaySky(props: {
       clearTimeout(timer);
       screen.style.removeProperty('--sky-play');
     };
-  }, [screenRef]);
+  }, []);
 
   return (
     <>
@@ -141,7 +140,7 @@ export function DaySky(props: {
         <div ref={veilRef} className={styles.veil} />
       </div>
       {shown ? (
-        <svg ref={arcRef} className={styles.arc} viewBox="0 0 48 88" width="48" height="88" aria-hidden="true" focusable="false">
+        <svg ref={arcRef} className={styles.arc} viewBox="0 0 40 72" width="40" height="72" aria-hidden="true" focusable="false">
           <path className={styles.track} d={ARC} />
           <path className={styles.trail} d={ARC} pathLength={1} data-trail="" />
           <g className={styles.moon} data-moon="">
@@ -211,7 +210,7 @@ function placeArc(screen: HTMLElement, arc: SVGSVGElement | null, day: { points:
   // High at noon: small and bright with long rays; low at either end: larger, rays short.
   const high = Math.sin(Math.PI * t);
   sun.querySelector('[data-core]')?.setAttribute('r', (4.5 + 2.5 * (1 - high)).toFixed(1));
-  const length = 1.5 + 4 * high;
+  const length = 1.5 + 3 * high;
   for (const line of sun.querySelectorAll<SVGLineElement>('line')) {
     const a = Number(line.dataset.angle);
     line.setAttribute('x1', (Math.cos(a) * 8).toFixed(1));

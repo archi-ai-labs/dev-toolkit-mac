@@ -1,5 +1,6 @@
-/* Ngày's sky (SPEC §4 T1 "Sky"). Both layers sit at z-index -1 inside the screen's stacking context:
-   over its paper, under every row, so cards slide over the arc and nothing in the sky covers a word. */
+/* Ngày's sky (SPEC §4 T1 "Sky"). The sky sits at z-index -1 inside the screen's stacking context:
+   over its paper, under every row. The arc sits over the rows, small enough to stay in the right margin
+   (under the cards it was hidden most of the time, 2026-10-24). */
 .sky {
   position: absolute;
   inset: 0;
@@ -28,8 +29,8 @@
   animation-play-state: var(--sky-play, paused);
 }
 .mote {
-  width: 3px;
-  height: 3px;
+  width: 4px;
+  height: 4px;
   border-radius: var(--radius-full);
   background: var(--sky-mote);
   animation-name: rise;
@@ -57,16 +58,16 @@
   stroke-linecap: round;
 }
 .firefly {
-  width: 3px;
-  height: 3px;
+  width: 4px;
+  height: 4px;
   border-radius: var(--radius-full);
   background: var(--sky-firefly);
   animation-name: wander;
   animation-duration: calc(3s + var(--n) * 0.8s);
 }
 .star {
-  width: 2px;
-  height: 2px;
+  width: 3px;
+  height: 3px;
   border-radius: var(--radius-full);
   background: var(--sky-star);
   animation-name: twinkle;
@@ -95,21 +96,21 @@
   to { opacity: 1; }
 }
 
-/* ----- the arc: a 30px half circle on the column's right edge, centred in the space between the top
+/* ----- the arc: a 22px half circle on the column's right edge, centred in the space between the top
    and the tab bar. The sun (then the moon) sits on it at the hour being looked at; the part of the arc
-   behind it is drawn in its colour (--body). ----- */
+   behind it is drawn in its colour (--body). At 22px only the rays reach a check circle, briefly. ----- */
 .arc {
   position: fixed;
-  z-index: -1;
+  z-index: 1;
   right: max(0px, (100vw - var(--col-max)) / 2);
-  top: calc(var(--inset-top) + (100dvh - var(--inset-top) - var(--chrome-bottom, 0px)) / 2 - 44px);
+  top: calc(var(--inset-top) + (100dvh - var(--inset-top) - var(--chrome-bottom, 0px)) / 2 - 36px);
   overflow: hidden;
   pointer-events: none;
 }
 .track {
   fill: none;
   stroke: var(--sky-pencil);
-  stroke-opacity: 0.55;
+  stroke-opacity: 0.8;
   stroke-width: 2;
   stroke-dasharray: 2 5;
   stroke-linecap: round;

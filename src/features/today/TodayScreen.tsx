@@ -66,7 +66,6 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   const startHabit = useStartHabit();
   const demo = profile === 'demo';
 
-  const screenRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const addHabitRef = useRef<HTMLButtonElement>(null);
 
@@ -135,13 +134,8 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   const backupAction: BannerAction = { label: vi.today.exportBackup, onClick: () => backup(demo) };
 
   return (
-    <div ref={screenRef} className={styles.screen}>
-      <DaySky
-        screenRef={screenRef}
-        wake={wakeEntry(data.entries)?.timeMin}
-        sleep={sleepEntry(data.entries)?.timeMin}
-        version={items}
-      />
+    <div className={styles.screen}>
+      <DaySky wake={wakeEntry(data.entries)?.timeMin} sleep={sleepEntry(data.entries)?.timeMin} version={items} />
       <header className={styles.header}>
         <h1 className="visually-hidden">{vi.today.title}</h1>
         <p className={styles.date}>{formatDateLong(today)}</p>

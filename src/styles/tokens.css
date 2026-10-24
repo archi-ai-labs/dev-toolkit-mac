@@ -40,15 +40,16 @@
   --sky-night: #CECBEB;
   --sky-pencil: #57546B;
   --sky-glow: rgb(242 179 61 / 0.32);
-  /* The past part of the day, laid over the sky down to the now line. */
-  --sky-veil: rgb(246 244 250 / 0.55);
+  /* The past part of the day, laid over the sky down to the now line: light enough that the sky's
+     colours still show through (at 0.55 the light sky read as gone). */
+  --sky-veil: rgb(246 244 250 / 0.3);
   /* What moves in the sky, one kind per part of the day. */
-  --sky-mote: rgb(214 112 60 / 0.6);
+  --sky-mote: rgb(214 100 50 / 0.85);
   --sky-cloud: #FFFFFF;
-  --sky-cloud-opacity: 0.7;
-  --sky-bird: rgb(29 26 43 / 0.5);
-  --sky-firefly: rgb(120 140 20 / 0.75);
-  --sky-star: rgb(90 60 180 / 0.5);
+  --sky-cloud-opacity: 0.9;
+  --sky-bird: rgb(29 26 43 / 0.65);
+  --sky-firefly: rgb(150 120 0 / 0.9);
+  --sky-star: rgb(90 60 180 / 0.75);
   /* The sun on the arc: at waking up, at noon, at sunset; the moon after 18:00. */
   --sun-rise: #E8643A;
   --sun-noon: #E9A11B;

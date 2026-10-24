@@ -122,14 +122,18 @@ export interface SkyParticle {
 const XS = [12, 64, 36, 82, 50, 90, 24, 72, 6, 44, 58, 30];
 const DY = [0.1, -0.25, 0.3, -0.1, 0.2, -0.3];
 
-/** The moving things in the sky, each in its own part of the day. A part shorter than one spacing on
- *  screen gets none; the stars run on a little below going to bed. */
+/** The smallest part of the day on screen that still gets something moving in it. */
+const MIN_BAND_PX = 24;
+
+/** The moving things in the sky, each in its own part of the day: one per spacing, and at least one
+ *  in any part that shows at all, since a day of few rows squeezes hours into a short stretch.
+ *  The stars run on a little below going to bed. */
 export function skyParticles(points: readonly SkyPoint[], wake: Minute, span: number): SkyParticle[] {
   const out: SkyParticle[] = [];
   for (const band of SKY_BANDS) {
     const from = yAt(points, band.from === 'wake' ? 0 : clockAt(band.from, wake, span));
     const to = band.to === 'sleep' ? yAt(points, span) + SKY_FADE_PX : yAt(points, clockAt(band.to, wake, span));
-    const count = Math.min(band.max, Math.floor((to - from) / band.every));
+    const count = to - from < MIN_BAND_PX ? 0 : Math.max(1, Math.min(band.max, Math.floor((to - from) / band.every)));
     const step = (to - from) / Math.max(count, 1);
     for (let i = 0; i < count; i++) {
       out.push({

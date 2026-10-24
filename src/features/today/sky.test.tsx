@@ -126,19 +126,22 @@ describe('skyParticles', () => {
     expect(Math.max(...ys('star'))).toBeLessThanOrEqual(900 + SKY_FADE_PX);
   });
 
-  it('leaves out a part of the day too short on screen', () => {
-    // 08:30–16:00 squeezed into 40px: no room for a cloud.
-    const squeezed = skyPoints(
-      [
-        { y: 0, timeMin: h(6) },
-        { y: 100, timeMin: h(8.5) },
-        { y: 140, timeMin: h(16) },
-        { y: 600, timeMin: h(22) },
-      ],
-      WAKE,
-      SPAN,
-    );
-    expect(skyParticles(squeezed, WAKE, SPAN).some((p) => p.kind === 'cloud')).toBe(false);
+  it('keeps one in a squeezed part of the day, none in one too short to see', () => {
+    const squeezed = (px: number) =>
+      skyPoints(
+        [
+          { y: 0, timeMin: h(6) },
+          { y: 100, timeMin: h(8.5) },
+          { y: 100 + px, timeMin: h(16) },
+          { y: 600, timeMin: h(22) },
+        ],
+        WAKE,
+        SPAN,
+      );
+    const clouds = (px: number) => skyParticles(squeezed(px), WAKE, SPAN).filter((p) => p.kind === 'cloud').length;
+    // 08:30–16:00 in 40px: one cloud; in 20px: none.
+    expect(clouds(40)).toBe(1);
+    expect(clouds(20)).toBe(0);
   });
 });
 
