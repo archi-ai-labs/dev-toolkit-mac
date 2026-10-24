@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useLocation } from 'wouter';
-import type { BreakLever, BreakStep, Id, WizardStep } from '../domain/types';
+import type { BreakLever, BreakStep, DateKey, Id, WizardStep } from '../domain/types';
 
 /** B2 edit parts: the four levers plus the identity and the cue. */
 export type BreakEditPart = BreakLever | 'who' | 'cue';
@@ -29,6 +29,14 @@ export const paths = {
   editDayRate: '/edit-day/rate',
   about: '/about',
   aboutCard: (slug: string) => `/about/${slug}`,
+  /** v1.2 (SPEC §14.2). '/review' only redirects: to the current review week, or to Bản thân. */
+  review: '/review',
+  /** R1 for the week starting on that Monday. */
+  reviewWeek: (week: DateKey) => `/review/${week}`,
+  /** S1 and S2 of the Scorecard re-run; S3 shows one stored run. */
+  rerun: '/scorecard/again',
+  rerunRate: '/scorecard/again/rate',
+  scorecardRun: (id: Id) => `/scorecard/runs/${id}`,
   onboarding: {
     welcome: '/onboarding',
     list: '/onboarding/list',

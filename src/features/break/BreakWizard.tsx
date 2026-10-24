@@ -149,7 +149,7 @@ export function BreakWizard(props: { entryId: string; step: string }) {
     leave(() => {
       setPlanStarted(entryId);
       go(paths.today, { replace: true });
-      showToast({ text: vi.breakPlan.review.started });
+      showToast({ text: vi.breakPlan.review.started(entry.label) });
     });
   };
 

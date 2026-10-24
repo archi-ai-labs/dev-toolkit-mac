@@ -1,8 +1,10 @@
 import type { Candidate, CandidateReason } from '../domain/types';
 import { formatMin } from './format';
-// A cycle (vi/breakPlan imports placePhrase from here) that is safe: neither side reads the other
-// at module evaluation, only inside functions.
+// Cycles (vi/breakPlan and vi/habit import placePhrase from here) that are safe: neither side reads
+// the other at module evaluation, only inside functions.
 import { breakPlan } from './vi/breakPlan';
+import { habit } from './vi/habit';
+import { review } from './vi/review';
 
 // Sentence builders shared by the timeline, wizard, habit sheet and Bản thân.
 // copy/ imports only types from domain (architecture §2), so the case helpers live here.
@@ -105,13 +107,13 @@ function reasonText(reason: CandidateReason, c: Candidate): string | undefined {
     case 'daily':
       return 'ngày nào cũng có';
     case 'sameLocation':
-      return placePhrase(c.location) ? `cùng chỗ: ${placePhrase(c.location)}` : undefined;
+      return placePhrase(c.location) ? `cùng ở ${placePhrase(c.location)} với thói quen này` : undefined;
     case 'event':
       return 'tự xảy ra, không cần nhớ';
     case 'oftenRushed':
       return 'lúc này thường vội';
     case 'ratedPlus':
-      return 'đã là việc có giúp bạn';
+      return 'bạn đã đánh giá là có giúp';
     default:
       return undefined;
   }
@@ -157,6 +159,18 @@ export function avoidLoggedLine(total: number, statement: string | undefined): s
 export function slipNotesLine(notes: readonly string[]): string {
   const list = notes.map(clause).filter(Boolean);
   return list.length > 0 ? breakPlan.slipNotes(list.join('; ')) : '';
+}
+
+/** The check-off toast that asks how the level felt (vi.habit.feel.toast, SPEC §14.4 T1). The copy
+ *  puts its own full stop after the action, so one the user typed is dropped first. */
+export function feelToastLine(action: string): string {
+  return habit.feel.toast(clause(action));
+}
+
+/** R1's name for an identity's strip of the week's strokes (vi.review.votesStripLabel). The statement
+ *  sits mid-sentence, so its own trailing punctuation is dropped. */
+export function weekStripLabel(total: number, added: number, statement: string): string {
+  return review.votesStripLabel(total, added, clause(statement));
 }
 
 /** A feeling chip tapped in the slip dialog: it fills an empty note, or follows the note after ", "

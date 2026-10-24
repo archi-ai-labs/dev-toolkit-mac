@@ -63,3 +63,24 @@ describe('update toast and the break plan wizard', () => {
     expect(useUIStore.getState().toast?.text).toBe(UPDATE_TEXT);
   });
 });
+
+// SPEC §14.2: a reload must never drop typed review notes or a re-run pass half done.
+describe('update toast and the v1.2 reflection flows', () => {
+  it.each(['#/review/2026-10-12', '#/scorecard/again', '#/scorecard/again/rate'])('waits while on %s', async (hash) => {
+    await initPersistence(memoryKV());
+    window.location.hash = hash;
+    offerUpdate();
+    expect(useUIStore.getState().toast).toBeNull();
+    goTo('#/scorecard/again/rate');
+    expect(useUIStore.getState().toast).toBeNull();
+    goTo('#/identities');
+    expect(useUIStore.getState().toast?.text).toBe(UPDATE_TEXT);
+  });
+
+  it.each(['#/review', '#/scorecard/runs/r1'])('shows on %s, which holds nothing typed', async (hash) => {
+    await initPersistence(memoryKV());
+    window.location.hash = hash;
+    offerUpdate();
+    expect(useUIStore.getState().toast?.text).toBe(UPDATE_TEXT);
+  });
+});

@@ -5,6 +5,7 @@ import {
   diffDays,
   isDateKey,
   isLoggable,
+  logicalDateOf,
   logicalToday,
   maxDateKey,
   minDateKey,
@@ -14,6 +15,7 @@ import {
   startDateFor,
   toDateKey,
   weekdayOf,
+  weekStart,
 } from './time';
 
 // Runs under TZ=Asia/Ho_Chi_Minh and TZ=America/New_York (DST on 2026-03-08 and 2026-11-01).
@@ -185,5 +187,40 @@ describe('minDateKey / maxDateKey', () => {
   it('compares keys as dates', () => {
     expect(minDateKey('2026-10-22', '2026-09-30')).toBe('2026-09-30');
     expect(maxDateKey('2026-10-22', '2026-09-30')).toBe('2026-10-22');
+  });
+});
+
+describe('weekStart', () => {
+  it.each([
+    ['2026-10-22', '2026-10-19'], // Thursday
+    ['2026-10-19', '2026-10-19'], // Monday is its own week start
+    ['2026-10-25', '2026-10-19'], // Sunday (CN) ends the week
+    ['2027-01-01', '2026-12-28'], // across a year
+    ['2026-11-01', '2026-10-26'], // US DST ends that day
+    ['2026-03-08', '2026-03-02'], // US DST starts that day
+  ])('%s -> %s', (d, monday) => {
+    expect(weekStart(d)).toBe(monday);
+    expect(weekdayOf(weekStart(d))).toBe(1);
+  });
+});
+
+describe('logicalDateOf', () => {
+  it('reads the wall clock at the given offset, not the device zone', () => {
+    // 18:30Z is 01:30 on 19/10 in UTC+7: before the 04:00 day start, so still the 18th.
+    expect(logicalDateOf('2026-10-18T18:30:00.000Z', 420, 240)).toBe('2026-10-18');
+    expect(logicalDateOf('2026-10-18T18:30:00.000Z', 0, 240)).toBe('2026-10-18');
+    expect(logicalDateOf('2026-10-18T21:30:00.000Z', 420, 240)).toBe('2026-10-19');
+  });
+
+  it('handles a negative offset and the day start edge', () => {
+    // 03:59 and 04:00 local in UTC−4.
+    expect(logicalDateOf('2026-10-19T07:59:00.000Z', -240, 240)).toBe('2026-10-18');
+    expect(logicalDateOf('2026-10-19T08:00:00.000Z', -240, 240)).toBe('2026-10-19');
+    expect(logicalDateOf('2026-10-19T00:00:00.000Z', 0, 0)).toBe('2026-10-19');
+  });
+
+  it('is undefined for a string Date.parse cannot read', () => {
+    expect(logicalDateOf('tối qua', 420, 240)).toBeUndefined();
+    expect(logicalDateOf('', 0, 240)).toBeUndefined();
   });
 });

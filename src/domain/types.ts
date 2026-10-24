@@ -1,4 +1,4 @@
-// Domain types for Nếp. Source of truth: docs/SPEC.md §7.
+// Domain types for Nếp. Source of truth: docs/SPEC.md §7, §13.3 (v1.1) and §14.3 (v1.2).
 // Pure data only. Everything persisted lives in AppData; everything in the
 // "derived" section is recomputed and never stored.
 
@@ -109,12 +109,17 @@ interface CheckInBase {
   loggedAt: ISODateTime;
   tzOffsetMin: number;
 }
+/** Goldilocks feel rating (v1.2, SPEC §14.3): Nhẹ quá / Vừa sức / Nặng quá. */
+export type Feel = 'light' | 'right' | 'heavy';
+
 export type CheckIn =
-  | (CheckInBase & { status: 'done'; size: DoneSize })
+  | (CheckInBase & { status: 'done'; size: DoneSize; feel?: Feel; feelAsked?: true })
   | (CheckInBase & { status: 'skipped'; reason: SkipReason })
   | (CheckInBase & { status: 'missed' }); // user-confirmed "Không làm"
 // No check-in on a counted past day:
 //   within backfill window -> 'unconfirmed' (derived); older -> implicit miss (derived).
+// feelAsked: the check-off toast (or the sheet's own Đã làm) asked about this day. It lives on the
+// check-in so that undo of the check-off removes it with the check-in.
 
 export type CheckIns = Record<CheckInKey, CheckIn>;
 
@@ -170,6 +175,30 @@ export interface BreakPlan {
   updatedAt: ISODateTime;
 }
 
+// ---------- weekly review (v1.2, SPEC §14.3) ----------
+export interface WeeklyReview {
+  week: DateKey; // Monday of the reviewed week (logical days); also the record key
+  at: ISODateTime; // last saved
+  helped?: string; // "Điều gì đã giúp bạn trong tuần qua?"
+  hard?: string; // "Điều gì làm bạn thấy khó?"
+  next?: string; // "Tuần tới bạn muốn thử chỉnh gì?"
+}
+
+// ---------- Scorecard runs (v1.2, SPEC §14.3) ----------
+export interface ScorecardRunEntry {
+  id: Id; // the ScorecardEntry id at the time
+  label: string;
+  rating: Rating | null;
+  role?: 'wake' | 'sleep';
+}
+export interface ScorecardRun {
+  id: Id;
+  kind: 'baseline' | 'rerun'; // 'baseline' = the first run in the document
+  on: DateKey; // logical day it was recorded
+  at: ISODateTime;
+  entries: ScorecardRunEntry[]; // non-archived entries in day order, bookends included; never empty
+}
+
 // ---------- break plan draft (in memory only; never persisted or exported) ----------
 export type BreakStep = 'cue' | 'levers' | 'review';
 export interface BreakDraft {
@@ -212,9 +241,11 @@ export interface Progress {
   backfillDismissedOn?: DateKey;
   backupReminderDismissedOn?: DateKey;
   rhythmAck: Record<Id, DateKey>; // "Giữ nguyên, hôm nay tôi làm"
+  reviewDismissedWeek?: DateKey; // "Để sau" on the Ngày review offer, or leaving R1 unsaved
+  feelAskedOn?: DateKey; // the logical day the app last asked about a feel: one ask a day across habits
 }
 
-export const SCHEMA_VERSION = 2 as const;
+export const SCHEMA_VERSION = 3 as const;
 
 export interface AppData {
   schemaVersion: typeof SCHEMA_VERSION;
@@ -228,6 +259,8 @@ export interface AppData {
   checkIns: CheckIns;
   breakPlans: Record<Id, BreakPlan>;
   progress: Progress;
+  weeklyReviews: Record<DateKey, WeeklyReview>;
+  scorecardRuns: Record<Id, ScorecardRun>;
 }
 
 export interface BackupFile {
@@ -283,7 +316,85 @@ export interface HabitStats {
   /** done = done days among the last `window` considered days; considered = how many considered days
    *  there were (fewer than `window` while the habit is young). */
   canAnchor: { ok: boolean; done: number; needed: number; window: number; considered: number };
-  upgrade: { eligible: boolean; done: number; window: number; daysOnLevel: number };
+  /** considered = how many considered days at the current level the window found (at most `window`). */
+  upgrade: { eligible: boolean; done: number; window: number; daysOnLevel: number; considered: number };
+  /** recent: newest first, at most 3, at the current level within the last 28 days (feel.recentFeels). */
+  feel: { recent: Feel[]; signal?: 'light' | 'heavy' };
+  /** Which Mức line and buttons apply (feel.levelAdvice). Never changes a level by itself. */
+  advice: LevelAdvice | null;
+}
+
+/** SPEC §14.6 levelAdvice. `upgrade` keeps the v1 gate; 'light' only rewords the offer. */
+export type LevelAdvice =
+  | { kind: 'upgrade'; reason: 'steady' | 'light'; done: number; window: number }
+  | { kind: 'shrink' }
+  | { kind: 'cue' };
+
+/** One habit over one review week (review.weekHabit). Never shown as "n trong 7". */
+export interface HabitWeek {
+  state: 'counted' | 'noSchedule' | 'paused';
+  done: number; // scheduled done days in range (today only when done)
+  considered: number; // done + missed + implicitMiss
+  unconfirmed: number;
+  skipped: number; // scheduled days in range logged as a rest day, today included
+  recoveries: number; // done days in range whose previous considered day was a miss
+}
+
+export interface WeekHabitRow {
+  habit: Habit;
+  week: HabitWeek;
+  rhythm: HabitStats['rhythm']['state']; // current state, not the week's
+  advice: LevelAdvice | null; // current advice
+}
+
+/** Everything R1 shows in full mode (review.weekSummary). Only computed for the current review week. */
+export interface WeekSummary {
+  week: DateKey;
+  from: DateKey;
+  to: DateKey;
+  includesToday: boolean;
+  lastNext?: string; // weeklyReviews[week − 7]?.next
+  pending: { habitId: Id; date: DateKey }[]; // pendingConfirmations within [from, to]
+  identities: {
+    identity: Identity;
+    total: number; // votes(), cumulative
+    added: number; // = strokes.length
+    strokes: VoteStroke[]; // this week's strokes only
+    habits: WeekHabitRow[]; // habitsInDayOrder
+  }[];
+  plans: {
+    plan: BreakPlan;
+    entry: ScorecardEntry;
+    avoided: number;
+    notes: string[]; // non-empty slip cue notes in range, newest first, at most REVIEW_NOTES_MAX
+    logged: boolean; // some event (avoided or slip) dated in range; never a count
+    reviewDue: boolean;
+    checkDue: boolean;
+  }[];
+  rerunDue: boolean;
+  lastRun?: ScorecardRun;
+}
+
+export interface RunDiffRow {
+  id: Id;
+  label: string;
+  previousLabel?: string; // set when the paired labels differ after normalizeVi (a rename)
+  from: Rating | null;
+  to: Rating | null;
+  plan?: 'live' | 'ended';
+}
+
+/** S3 (scorecardRuns.scorecardDiff). Never a before/after total: `after` shows only when `first`. */
+export interface RunDiff {
+  first: boolean; // no previous run
+  changed: RunDiffRow[]; // paired, rating differs; next's day order
+  added: RunDiffRow[]; // from: null; next's order
+  gone: RunDiffRow[]; // to: null; prev's order
+  unchanged: number;
+  after: RatingCounts; // shown only when first
+  habitsAdded: { id: Id; text: string }[];
+  habitsRetired: { id: Id; text: string }[];
+  plansStarted: { id: Id; label: string }[];
 }
 
 export interface CalendarCell {

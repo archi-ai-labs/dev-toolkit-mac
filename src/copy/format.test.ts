@@ -4,6 +4,7 @@ import {
   formatDateLong,
   formatDateNumeric,
   formatDateShort,
+  formatDayMonth,
   formatGap,
   formatMin,
   formatSleep,
@@ -60,6 +61,12 @@ describe('dates', () => {
   it('numeric form for the import preview', () => {
     expect(formatDateNumeric('2026-10-21')).toBe('21/10/2026');
     expect(formatDateNumeric('2028-02-29')).toBe('29/02/2028');
+  });
+
+  it('day and month for the review week bounds', () => {
+    expect(formatDayMonth('2026-10-12')).toBe('12/10');
+    expect(formatDayMonth('2026-10-18')).toBe('18/10');
+    expect(formatDayMonth('2027-01-03')).toBe('03/01');
   });
 
   it('does not depend on the local time zone or DST', () => {

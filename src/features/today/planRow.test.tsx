@@ -160,7 +160,7 @@ describe('T1 row with a live plan (SPEC §13.5)', () => {
     expect(avoidedCount()).toBe(4);
     expect(store().breakPlans.p1?.events.at(-1)).toMatchObject({ type: 'avoided', date: TODAY });
     expect(vibrate).toHaveBeenCalledTimes(1);
-    expect(toast()?.text).toBe('Đã ghi thêm một lần tránh được, đúng với người giữ sức khỏe. Tổng cộng 4 lần.');
+    expect(toast()?.text).toBe(t.loggedFor(4, 'giữ sức khỏe'));
     expect(toast()?.actions).toEqual([expect.objectContaining({ label: copy.common.undo, undo: true })]);
     // The control looks the same; today's count is only in its description and the pile.
     expect(avoidButton()).toHaveAccessibleDescription('hôm nay đã ghi 1 lần, chạm mỗi khi bạn vừa tránh được');

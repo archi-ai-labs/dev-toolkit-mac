@@ -48,8 +48,11 @@
   color: var(--color-ink);
 }
 
-/* An <a> that looks and hits like a text button (SPEC: 44px). */
+/* An <a> that looks and hits like a text button (SPEC: 44px). As a grid item of .section or .footer it
+   would stretch to the whole column, a stray tap strip right above the next buttons: it keeps to its
+   text instead. */
 .link {
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   min-block-size: var(--tap-min);

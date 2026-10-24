@@ -277,11 +277,12 @@ function LoopSection({ plan, readOnly }: { plan: BreakPlan; readOnly: boolean })
   if (plan.cue.feelings.length > 0) {
     rows.push(s.feelingsRow(plan.cue.feelings.map((f) => vi.breakPlan.cue.feelings[f].toLocaleLowerCase('vi')).join(', ')));
   }
+  // "Khác" with nothing typed says nothing ("Nhu cầu: khác"), so the row is left out.
   const need =
     plan.need === undefined
       ? undefined
       : plan.need === 'other'
-        ? plan.needNote?.trim() || lowerFirst(needs.other)
+        ? plan.needNote?.trim() || undefined
         : lowerFirst(needs[plan.need]);
   if (need) rows.push(s.needRow(need));
   const people = plan.cue.people?.trim();

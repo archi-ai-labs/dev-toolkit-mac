@@ -61,7 +61,7 @@ export function LoopChain({ habit }: { habit: Habit }) {
         />
       </dl>
       {issues.map((issue) => (
-        <IssueLine key={issue.code} issue={issue} habit={habit} />
+        <IssueLine key={issue.code} issue={issue} habit={habit} anchor={label} />
       ))}
     </section>
   );
@@ -129,12 +129,13 @@ function EditableItem(props: {
   );
 }
 
-function IssueLine({ issue, habit }: { issue: AnchorIssue; habit: Habit }) {
+/** `anchor` is the anchor's label; anchorPaused only arises for a habit anchor, so it is that habit's level. */
+function IssueLine({ issue, habit, anchor }: { issue: AnchorIssue; habit: Habit; anchor: string }) {
   switch (issue.code) {
     case 'frequencyGap':
       return <p className={common.meta}>{t.frequencyGap(weekdayList(issue.days))}</p>;
     case 'anchorPaused':
-      return <p className={common.meta}>{t.anchorPaused}</p>;
+      return <p className={common.meta}>{t.anchorPaused(anchor)}</p>;
     case 'locationDiffers':
       return (
         <div>

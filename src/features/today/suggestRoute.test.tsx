@@ -1,4 +1,4 @@
-// "Gợi ý chỗ gắn" through the real <App /> and hash history: the sheet is a history entry (SPEC §3),
+// "Xem gợi ý" through the real <App /> and hash history: the sheet is a history entry (SPEC §3),
 // and picking a row leaves that entry before the wizard opens.
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 afterEach(() => setFixedNow(null));
 
-describe('"Gợi ý chỗ gắn" sheet', () => {
+describe('"Xem gợi ý" sheet', () => {
   it('closes on browser back instead of leaving Ngày', async () => {
     render(
       <StrictMode>

@@ -43,7 +43,7 @@ describe('Line Q', () => {
   });
 
   it('check and review say what is due about the plan', () => {
-    expect(lineQ({ kind: 'check' })).toEqual({ kind: 'check', text: 'Kế hoạch cần chỉnh một chút' });
+    expect(lineQ({ kind: 'check' })).toEqual({ kind: 'check', text: t.check });
     expect(lineQ({ kind: 'review' })).toEqual({ kind: 'review', text: 'Đến lúc nhìn lại kế hoạch này' });
   });
 
@@ -72,12 +72,12 @@ describe('AvoidControl words and toasts', () => {
   it('the toast gives the new total, naming the identity when there is one', () => {
     expect(avoidToast(13, undefined)).toBe('Đã ghi thêm một lần tránh được. Tổng cộng 13 lần.');
     expect(avoidToast(13, 'giữ sức khỏe')).toBe(
-      'Đã ghi thêm một lần tránh được, đúng với người giữ sức khỏe. Tổng cộng 13 lần.',
+      t.loggedFor(13, 'giữ sức khỏe'),
     );
   });
 
   it('never doubles the full stop of an identity saved as "đọc sách."', () => {
-    expect(avoidToast(1, 'đọc sách.')).toBe('Đã ghi thêm một lần tránh được, đúng với người đọc sách. Tổng cộng 1 lần.');
+    expect(avoidToast(1, 'đọc sách.')).toBe(t.loggedFor(1, 'đọc sách'));
   });
 
   it('the daily cap is 20', () => {

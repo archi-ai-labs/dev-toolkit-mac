@@ -1,6 +1,8 @@
 import { FIRST_REVIEW_DAYS } from './breakPlan';
+import { reviewWeek } from './review';
 import { isScheduled } from './schedule';
 import { SLEEP_ORDER, WAKE_ORDER } from './scorecard';
+import { snapshotEntries } from './scorecardRuns';
 import { addDays } from './time';
 import {
   SCHEMA_VERSION,
@@ -11,6 +13,7 @@ import {
   type CheckIn,
   type CheckIns,
   type DateKey,
+  type Feel,
   type FourLaws,
   type Habit,
   type Id,
@@ -23,6 +26,9 @@ import {
   type Rating,
   type Schedule,
   type ScorecardEntry,
+  type ScorecardRun,
+  type ScorecardRunEntry,
+  type WeeklyReview,
 } from './types';
 import { defaultProgress, defaultSettings } from './validation';
 
@@ -101,6 +107,8 @@ interface HabitSeed {
   schedule: Schedule;
   startDaysAgo: number;
   marks: Record<number, Mark>;
+  /** v1.2 Goldilocks feel on a done counted day (SPEC §14.3 demo additions). */
+  feels?: Record<number, Feel>;
 }
 
 const MORE: Mark = { status: 'more' };
@@ -108,7 +116,8 @@ const MISSED: Mark = { status: 'missed' };
 
 const HABITS: readonly HabitSeed[] = [
   {
-    // onTrack, pending today, upgrade-eligible; one recovery after the miss on day 20.
+    // onTrack, pending today, upgrade-eligible; one recovery after the miss on day 20. Felt light twice
+    // in a row, so Mức words the offer as "Bản 2 phút vốn nhẹ là đúng ý…"; not asked again this week.
     key: 'H1',
     identity: 'read',
     anchor: { entry: 4 },
@@ -118,9 +127,10 @@ const HABITS: readonly HabitSeed[] = [
     schedule: DAILY,
     startDaysAgo: 40,
     marks: { 3: MORE, 8: MORE, 12: { status: 'skipped', reason: 'sick' }, 15: MORE, 20: MISSED },
+    feels: { 2: 'light', 9: 'light', 16: 'right' },
   },
   {
-    // missedOnce: yesterday confirmed "Không làm".
+    // missedOnce: yesterday confirmed "Không làm". Felt heavy last time, so Mức offers only the shrink.
     key: 'H3',
     identity: 'code',
     anchor: { habit: 'H1' },
@@ -130,6 +140,7 @@ const HABITS: readonly HabitSeed[] = [
     schedule: DAILY,
     startDaysAgo: 18,
     marks: { 1: MISSED },
+    feels: { 2: 'heavy', 6: 'heavy' },
   },
   {
     // missedTwice: the last two counted days confirmed missed; a past double miss
@@ -145,7 +156,8 @@ const HABITS: readonly HabitSeed[] = [
     marks: { 1: MISSED, 2: MISSED, 16: MISSED, 17: MISSED },
   },
   {
-    // unconfirmed: nothing logged on the last counted day, so it shows as a backfill row.
+    // unconfirmed: nothing logged on the last counted day, so it shows as a backfill row. Its one feel
+    // is older than a week, so today's check-off asks again.
     key: 'H5',
     identity: 'health',
     anchor: { entry: 13 },
@@ -155,6 +167,7 @@ const HABITS: readonly HabitSeed[] = [
     schedule: DAILY,
     startDaysAgo: 10,
     marks: { 1: { status: 'unlogged' } },
+    feels: { 9: 'right' },
   },
 ];
 
@@ -287,6 +300,48 @@ function demoPlan(seed: PlanSeed, today: DateKey, newId: () => Id, ids: { entry:
   };
 }
 
+/** The baseline the demo person rated on firstDay differs from today's day (SPEC §14.3 R0): "Về đến
+ *  nhà" was not in it yet, "Xem điện thoại lúc ăn sáng" (−) was, after row 5, and rows 13 "Ăn tối"
+ *  and 15 "Lên giường" were rated =. */
+const R0_WITHOUT_ROW = 12;
+const R0_GONE = { label: 'Xem điện thoại lúc ăn sáng', rating: '-' as const, afterRow: 5 };
+const R0_NEUTRAL_ROWS: readonly number[] = [13, 15];
+const R1_DAYS_AGO = 30;
+
+/** R0, the gone entry's id and R1 are drawn in that order, after every other id. */
+function demoRuns(data: AppData, firstDay: DateKey, today: DateKey, newId: () => Id): Record<Id, ScorecardRun> {
+  const current = snapshotEntries(data);
+  const r0Id = newId();
+  const goneId = newId();
+  const r1Id = newId();
+  // current[i] is row i + 1 of ENTRIES.
+  const r0Entries = current.flatMap((e, i): ScorecardRunEntry[] => {
+    const row = i + 1;
+    if (row === R0_WITHOUT_ROW) return [];
+    const then = R0_NEUTRAL_ROWS.includes(row) ? { ...e, rating: '=' as const } : e;
+    return row === R0_GONE.afterRow ? [then, { id: goneId, label: R0_GONE.label, rating: R0_GONE.rating }] : [then];
+  });
+  const r1On = addDays(today, -R1_DAYS_AGO);
+  return {
+    [r0Id]: { id: r0Id, kind: 'baseline', on: firstDay, at: iso(firstDay, '00:30'), entries: r0Entries },
+    [r1Id]: { id: r1Id, kind: 'rerun', on: r1On, at: localIso(r1On, hm(20)), entries: current },
+  };
+}
+
+/** Last review week's notes (the week before the current review week), quoted back on R1. */
+function demoReviews(today: DateKey): Record<DateKey, WeeklyReview> {
+  const week = addDays(reviewWeek(today), -7);
+  return {
+    [week]: {
+      week,
+      at: localIso(addDays(week, 6), hm(21)),
+      helped: 'Để sách sẵn trên bàn ăn từ tối',
+      hard: 'Hai tối về muộn, quên giãn cơ',
+      next: 'Giãn cơ ngay khi thay quần áo',
+    },
+  };
+}
+
 /** Scheduled days from yesterday back to the start date, newest first. */
 function countedDays(h: Habit, today: DateKey): DateKey[] {
   const out: DateKey[] = [];
@@ -294,15 +349,17 @@ function countedDays(h: Habit, today: DateKey): DateKey[] {
   return out;
 }
 
-function history(h: Habit, today: DateKey, marks: Record<number, Mark>): CheckIn[] {
+function history(h: Habit, today: DateKey, marks: Record<number, Mark>, feels: Record<number, Feel> = {}): CheckIn[] {
   return countedDays(h, today).flatMap((date, i): CheckIn[] => {
     const base = { habitId: h.id, date, loggedAt: iso(date, '12:00'), tzOffsetMin: TZ_OFFSET_MIN };
     const mark = marks[i + 1];
+    const feel = feels[i + 1];
+    const felt = feel === undefined ? {} : { feel };
     switch (mark?.status) {
       case undefined:
-        return [{ ...base, status: 'done', size: 'twoMinute' }];
+        return [{ ...base, status: 'done', size: 'twoMinute', ...felt }];
       case 'more':
-        return [{ ...base, status: 'done', size: 'more' }];
+        return [{ ...base, status: 'done', size: 'more', ...felt }];
       case 'skipped':
         return [{ ...base, status: 'skipped', reason: mark.reason }];
       case 'missed':
@@ -314,8 +371,9 @@ function history(h: Habit, today: DateKey, marks: Record<number, Mark>): CheckIn
 }
 
 /** Deterministic demo profile for a given `today` (SPEC §6): 16 entries, 3 identities, H1, H3, H4, H5
- *  with the exact rhythm states listed there, and break plans P1, P2 (SPEC §13.8), valid on every
- *  weekday. onboardingStep 'done', ratedAt set. */
+ *  with the exact rhythm states listed there, break plans P1, P2 (SPEC §13.8), and the v1.2 feels,
+ *  runs R0 and R1 and last week's review (SPEC §14.3), valid on every weekday. onboardingStep 'done',
+ *  ratedAt set. */
 export function makeDemoData(today: DateKey, newId: () => Id, now: ISODateTime): AppData {
   // The demo person filled in the Scorecard the day before their first habit.
   const firstDay = addDays(today, -(Math.max(...HABITS.map((h) => h.startDaysAgo)) + 1));
@@ -396,7 +454,7 @@ export function makeDemoData(today: DateKey, newId: () => Id, now: ISODateTime):
       updatedAt: created,
     };
     habits[id] = h;
-    for (const c of history(h, today, seed.marks)) checkIns[`${c.habitId}|${c.date}`] = c;
+    for (const c of history(h, today, seed.marks, seed.feels)) checkIns[`${c.habitId}|${c.date}`] = c;
   }
 
   const breakPlans: Record<Id, BreakPlan> = {};
@@ -405,7 +463,7 @@ export function makeDemoData(today: DateKey, newId: () => Id, now: ISODateTime):
     breakPlans[p.id] = p;
   }
 
-  return {
+  const data: AppData = {
     schemaVersion: SCHEMA_VERSION,
     rev: 0,
     createdAt: setUp('00:00'),
@@ -424,5 +482,9 @@ export function makeDemoData(today: DateKey, newId: () => Id, now: ISODateTime):
       ratedAt: setUp('00:30'),
       firstHabitPromptAt: setUp('00:35'),
     },
+    weeklyReviews: demoReviews(today),
+    scorecardRuns: {},
   };
+  // v1.2 demo additions (SPEC §14.3): drawn after every existing id, so none of those moves.
+  return { ...data, scorecardRuns: demoRuns(data, firstDay, today, newId) };
 }

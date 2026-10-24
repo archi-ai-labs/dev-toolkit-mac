@@ -15,5 +15,7 @@ export function emptyData(now: ISODateTime): AppData {
     checkIns: {},
     breakPlans: {},
     progress: defaultProgress(),
+    weeklyReviews: {},
+    scorecardRuns: {},
   };
 }

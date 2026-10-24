@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { paths, useNav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { updateSettings } from '../../domain/commands';
@@ -215,6 +215,7 @@ function DemoGroup() {
   const { go } = useNav();
   const demo = useAppStore((st) => st.profile === 'demo');
   const [busy, setBusy] = useState(false);
+  const noteId = useId();
 
   const toggle = async () => {
     if (busy) return;
@@ -232,10 +233,23 @@ function DemoGroup() {
   return (
     <section className={s.group}>
       <SectionHeading>{t.demo.heading}</SectionHeading>
-      <div className={s.actions}>
-        <Button variant="text" aria-busy={busy || undefined} onClick={() => void toggle()}>
-          {demo ? t.demo.exit : t.demo.enter}
-        </Button>
+      <div className={s.text}>
+        {/* A cautious user may keep away from the sample for fear of losing the real data. */}
+        {demo ? null : (
+          <p id={noteId} className={s.meta}>
+            {t.demo.note}
+          </p>
+        )}
+        <div className={s.actions}>
+          <Button
+            variant="text"
+            aria-busy={busy || undefined}
+            aria-describedby={demo ? undefined : noteId}
+            onClick={() => void toggle()}
+          >
+            {demo ? t.demo.exit : t.demo.enter}
+          </Button>
+        </div>
       </div>
     </section>
   );
@@ -243,6 +257,7 @@ function DemoGroup() {
 
 function WipeGroup() {
   const { go } = useNav();
+  const demo = useAppStore((st) => st.profile === 'demo');
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -273,7 +288,7 @@ function WipeGroup() {
       <Dialog
         open={open}
         title={t.wipe.title}
-        body={t.wipe.body}
+        body={demo ? t.wipe.bodyDemo : t.wipe.body}
         onClose={() => setOpen(false)}
         actions={[
           { label: t.wipe.confirm, onClick: () => void confirm() },

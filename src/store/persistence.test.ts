@@ -239,10 +239,10 @@ describe('hydrate', () => {
     const kv = spyKV({ 'nep:data:real': raw });
     await initPersistence(kv);
     expect(state().status).toBe('ready');
-    expect(state().data.schemaVersion).toBe(2);
+    expect(state().data.schemaVersion).toBe(SCHEMA_VERSION);
     expect(state().data.breakPlans).toEqual({});
     expect(await kv.raw.get(`nep:backup:premigrate:${NOW_ISO}`)).toBe(raw);
-    expect((await storedDoc(kv))?.schemaVersion).toBe(2);
+    expect((await storedDoc(kv))?.schemaVersion).toBe(SCHEMA_VERSION);
   });
 
   it('rebuilds a missing demo document for the stored demo profile', async () => {

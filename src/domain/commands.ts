@@ -3,6 +3,7 @@ import { endedPlan, slipCheckAcked } from './breakCommands';
 import { isLive, slipCheckDue } from './breakPlan';
 import { canCommit, draftToHabit, dropStalePrep, nextIdentityOrder, syncLeverTasks } from './draft';
 import { DomainError } from './errors';
+import { recordScorecardRun } from './reflectCommands';
 import { checkInKey, getCheckIn } from './rhythm';
 import { normalizeSchedule, sameSchedule, scheduleDays } from './schedule';
 import { insertAfter, placeByTime, SLEEP_ORDER, sortedEntries, WAKE_ORDER } from './scorecard';
@@ -37,7 +38,8 @@ import type {
 } from './types';
 
 // Every state transition, as a pure (data, input, ctx) => AppData. SPEC §8.11, plus the break-plan
-// commands of SPEC §13.6, which live in breakCommands.ts and are re-exported here.
+// commands of SPEC §13.6 (breakCommands.ts) and the v1.2 reflection commands of SPEC §14.6
+// (reflectCommands.ts), which are re-exported here.
 // Commands never mutate their input; they return a new AppData (structural sharing is fine).
 // They do NOT bump rev/updatedAt (the store does). They throw DomainError on invalid input.
 // Callers that need the id of a created thing pass `id` in the input; otherwise ctx.newId() is used.
@@ -365,9 +367,16 @@ export const setOnboardingStep: Command<{ step: OnboardingStep }> = (data, { ste
   return data.progress.onboardingStep === step ? data : patchProgress(data, { onboardingStep: step });
 };
 
-/** Leaving O5: onboardingStep 'done' + firstHabitPromptAt (the first time only). */
-export const completeOnboarding: Command<Record<string, never>> = (data, _input, ctx) =>
-  patchProgress(data, { onboardingStep: 'done', firstHabitPromptAt: data.progress.firstHabitPromptAt ?? ctx.now });
+/** Leaving O5: onboardingStep 'done' + firstHabitPromptAt (the first time only). The day as just rated
+ *  becomes the baseline run (SPEC §14.6) when there is no run yet and the day has a non-bookend entry. */
+export const completeOnboarding: Command<Record<string, never>> = (data, _input, ctx) => {
+  const next = patchProgress(data, {
+    onboardingStep: 'done',
+    firstHabitPromptAt: data.progress.firstHabitPromptAt ?? ctx.now,
+  });
+  const hasDay = Object.values(next.entries).some((e) => !e.archivedAt && !e.role);
+  return hasDay && Object.keys(next.scorecardRuns).length === 0 ? recordScorecardRun(next, {}, ctx) : next;
+};
 
 // ----- identities -----
 
@@ -502,6 +511,8 @@ export interface LogDayInput {
   status: 'done' | 'skipped' | 'missed';
   size?: DoneSize; // default twoMinute
   reason?: SkipReason; // default other
+  /** v1.2 (SPEC §14.6): a done log that asked how the level felt writes feelAsked: true. */
+  askFeel?: true;
 }
 
 const SIZES: readonly DoneSize[] = ['twoMinute', 'more'];
@@ -514,7 +525,9 @@ function assertLoggable(data: AppData, date: DateKey, today: DateKey): void {
 }
 
 /** Throws DATE_NOT_LOGGABLE outside isLoggable(date, today, backfillDays). Allowed on unscheduled days
- *  (bonus vote). Replaces any existing check-in for that day. */
+ *  (bonus vote). Replaces any existing check-in for that day. Done over done keeps the day's feel and
+ *  feelAsked (SPEC §14.6); every other replacement drops them with the old check-in. A done log with
+ *  askFeel also sets progress.feelAskedOn = today, the one-ask-a-day mark. */
 export const logDay: Command<LogDayInput> = (data, input, ctx) => {
   const h = liveHabit(data, input.habitId);
   assertLoggable(data, input.date, ctx.today);
@@ -524,7 +537,15 @@ export const logDay: Command<LogDayInput> = (data, input, ctx) => {
     case 'done': {
       const size = input.size ?? 'twoMinute';
       if (!SIZES.includes(size)) throw invalid({ size });
-      checkIn = { ...base, status: 'done', size };
+      const prev = getCheckIn(data.checkIns, h.id, input.date);
+      const kept = prev?.status === 'done' ? prev : undefined;
+      checkIn = {
+        ...base,
+        status: 'done',
+        size,
+        ...(kept?.feel === undefined ? {} : { feel: kept.feel }),
+        ...(input.askFeel || kept?.feelAsked ? { feelAsked: true as const } : {}),
+      };
       break;
     }
     case 'skipped': {
@@ -539,7 +560,10 @@ export const logDay: Command<LogDayInput> = (data, input, ctx) => {
     default:
       throw invalid({ status: (input as { status: unknown }).status });
   }
-  return { ...data, checkIns: { ...data.checkIns, [checkInKey(h.id, input.date)]: checkIn } };
+  const next = { ...data, checkIns: { ...data.checkIns, [checkInKey(h.id, input.date)]: checkIn } };
+  // On progress, not the check-in: a shrink or level-up clears feelAsked, and the day's ask stays used.
+  const asked = input.status === 'done' && input.askFeel && data.progress.feelAskedOn !== ctx.today;
+  return asked ? patchProgress(next, { feelAskedOn: ctx.today }) : next;
 };
 
 /** "Chưa ghi": removes the day's check-in. Same window as logDay. */
@@ -574,6 +598,17 @@ function appendDated<T extends { from: DateKey }>(list: readonly T[], today: Dat
   return [...list, make(today)];
 }
 
+/** Today's feel was about the old bar: dropping it (and feelAsked) keeps it out of the new level's
+ *  advice and lets the next check-off ask again. Same command, so one undo restores both. */
+function clearTodayFeel(data: AppData, habitId: Id, today: DateKey): AppData {
+  const c = getCheckIn(data.checkIns, habitId, today);
+  if (c?.status !== 'done' || (c.feel === undefined && !c.feelAsked)) return data;
+  const next = { ...c };
+  delete next.feel;
+  delete next.feelAsked;
+  return { ...data, checkIns: { ...data.checkIns, [checkInKey(habitId, today)]: next } };
+}
+
 function appendLevel(reason: 'shrink' | 'upgrade'): Command<{ id: Id; text: string }> {
   return (data, { id, text }, ctx) => {
     const h = liveHabit(data, id);
@@ -584,11 +619,11 @@ function appendLevel(reason: 'shrink' | 'upgrade'): Command<{ id: Id; text: stri
       text: t,
       reason: replaced?.reason === 'start' ? 'start' : reason,
     }));
-    return putHabits(data, [{ ...h, levels, updatedAt: ctx.now }]);
+    return clearTodayFeel(putHabits(data, [{ ...h, levels, updatedAt: ctx.now }]), h.id, ctx.today);
   };
 }
 
-/** Append a HabitLevel from today (a same-day repeat replaces the last level). */
+/** Append a HabitLevel from today (a same-day repeat replaces the last level), and clear today's feel. */
 export const shrinkHabit: Command<{ id: Id; text: string }> = appendLevel('shrink');
 export const levelUpHabit: Command<{ id: Id; text: string }> = appendLevel('upgrade');
 
@@ -744,6 +779,17 @@ export const updateSettings: Command<Partial<Settings>> = (data, input) => {
 
 // Re-exported for callers that build laws patches.
 export type { FourLaws };
+
+// v1.2 reflection commands (SPEC §14.6), for the same reason.
+export {
+  dismissWeeklyReview,
+  recordScorecardRun,
+  recordWeeklyReview,
+  setFeel,
+  type DismissWeeklyReviewInput,
+  type RecordWeeklyReviewInput,
+  type SetFeelInput,
+} from './reflectCommands';
 
 // Break-plan commands (SPEC §13.6), so features import every command from one module.
 export {

@@ -25,6 +25,9 @@ export interface ScreenProps {
   titleRef?: Ref<HTMLHeadingElement>;
   /** Title style: 'question' 28/38 (onboarding, wizard) or 'title' 22/30 (default). */
   titleSize?: 'question' | 'title';
+  /** Passed to PinnedFooter `sticky` (default true): false while a field has focus on a screen with
+   *  several inputs, so the pinned layer and the keyboard do not cover two of them (R1 notes). */
+  footerSticky?: boolean;
   children?: ReactNode;
 }
 export function Screen({
@@ -37,6 +40,7 @@ export function Screen({
   focusKey,
   titleRef,
   titleSize = 'title',
+  footerSticky = true,
   children,
 }: ScreenProps) {
   const ownRef = useRef<HTMLHeadingElement | null>(null);
@@ -62,7 +66,7 @@ export function Screen({
       </h1>
       {lead && <div className={styles.lead}>{lead}</div>}
       <div className={styles.body}>{children}</div>
-      {footer && <PinnedFooter>{footer}</PinnedFooter>}
+      {footer && <PinnedFooter sticky={footerSticky}>{footer}</PinnedFooter>}
     </div>
   );
 }
@@ -184,6 +188,9 @@ export interface BannerAction {
   label: string;
   onClick: () => void;
   variant?: 'secondary' | 'text';
+  /** Accessible name when the visible label is shared with another action on screen
+   *  ("Để sau, nhìn lại tuần" for the review offer's "Để sau"). */
+  ariaLabel?: string;
 }
 export interface BannerProps {
   text: ReactNode;
@@ -198,7 +205,13 @@ export function Banner({ text, actions, tone = 'neutral', live }: BannerProps) {
       {actions && actions.length > 0 && (
         <div className={styles.bannerActions}>
           {actions.slice(0, 2).map((a, i) => (
-            <Button key={a.label} variant={a.variant ?? (i === 0 ? 'secondary' : 'text')} size="sm" onClick={a.onClick}>
+            <Button
+              key={a.label}
+              variant={a.variant ?? (i === 0 ? 'secondary' : 'text')}
+              size="sm"
+              aria-label={a.ariaLabel}
+              onClick={a.onClick}
+            >
               {a.label}
             </Button>
           ))}

@@ -164,12 +164,12 @@ describe('a v1.0 tab left open (SPEC §13.3: it goes read-only after the v1.1 ta
     const kv = memoryKV({ 'nep:data:real': asV1(doc({ rev: 5 })) });
     await initPersistence(kv);
     expect(state().data.rev).toBe(6);
-    expect(await stored(kv)).toMatchObject({ schemaVersion: 2, rev: 6 });
+    expect(await stored(kv)).toMatchObject({ schemaVersion: SCHEMA_VERSION, rev: 6 });
     // The v1.0 tab still holds rev 5: it re-reads, meets schema 2 and goes read-only.
     expect(remote.sent).toEqual([[6, 'real']]);
   });
 
-  it('saving over this tab keeps the plans in memory, and the document goes back as v2 one rev higher', async () => {
+  it('saving over this tab keeps the plans in memory, and the document goes back as the current schema one rev higher', async () => {
     const plans = byId(plan('p1', { entryId: 'e1' }));
     const kv = await boot(doc({ rev: 6, breakPlans: plans }));
     // The v1.0 tab, still writable after a race with the migration save, renames e2 at rev 7.
@@ -183,7 +183,7 @@ describe('a v1.0 tab left open (SPEC §13.3: it goes read-only after the v1.1 ta
     expect(state().data.rev).toBe(8);
     expect(state().data.breakPlans).toEqual(plans);
     const back = await stored(kv);
-    expect(back).toMatchObject({ schemaVersion: 2, rev: 8 });
+    expect(back).toMatchObject({ schemaVersion: SCHEMA_VERSION, rev: 8 });
     expect(back?.breakPlans).toEqual(plans);
     expect(remote.sent.at(-1)).toEqual([8, 'real']);
   });
@@ -218,7 +218,7 @@ describe('a launch into a demo stored by v1.0 (nep:profile = demo at upgrade tim
     expect(Object.keys(state().data.breakPlans)).toHaveLength(2);
     // Each document goes back above the rev a v1.0 tab may still hold for it.
     expect(state().data.rev).toBe(41);
-    expect(await stored(kv)).toMatchObject({ schemaVersion: 2, rev: 4 });
+    expect(await stored(kv)).toMatchObject({ schemaVersion: SCHEMA_VERSION, rev: 4 });
     expect(remote.sent).toEqual([
       [4, 'real'],
       [41, 'demo'],
@@ -242,7 +242,7 @@ describe('a launch into a demo stored by v1.0 (nep:profile = demo at upgrade tim
     });
     await initPersistence(kv);
     expect(state().data).toEqual(demo);
-    expect(await stored(kv)).toMatchObject({ schemaVersion: 2, rev: 4 });
+    expect(await stored(kv)).toMatchObject({ schemaVersion: SCHEMA_VERSION, rev: 4 });
     expect(remote.sent).toEqual([[4, 'real']]);
     expect(await kv.keys('nep:backup:premigrate:')).toHaveLength(1);
   });

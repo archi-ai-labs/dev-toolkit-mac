@@ -75,7 +75,7 @@ describe('line C', () => {
     });
   });
 
-  it('does not say "hôm nay bản 2 phút là đủ" on a day the habit is not due', () => {
+  it('does not say "Hôm nay chỉ cần làm như mọi lần" on a day the habit is not due', () => {
     expect(lineC({ ...base, state: 'notScheduled', rhythm: missedOnce(YESTERDAY) })).toBeNull();
   });
 

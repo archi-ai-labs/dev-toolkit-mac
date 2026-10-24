@@ -11,6 +11,7 @@ import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
 import { useDraftStore } from '../../store/draftStore';
 import { useUIStore } from '../../store/uiStore';
+import { BackfillBlock } from './BackfillBlock';
 import { TodayScreen, type TodaySheet } from './TodayScreen';
 
 const startHabit = vi.fn();
@@ -100,7 +101,7 @@ describe('T1 header and timeline', () => {
     expect(within(habitRow).getByRole('button', { name: 'Sau khi pha cà phê: Mở sách, đọc 1 trang' })).toBeInTheDocument();
     expect(within(habitRow).getByText(t.newMarker)).toBeInTheDocument();
     expect(within(habitRow).getByText('ở bàn ăn.')).toBeInTheDocument();
-    expect(within(habitRow).getByRole('img', { name: '0 phiếu cho người đọc sách, 0 trong 4 tuần gần đây' })).toBeInTheDocument();
+    expect(within(habitRow).getByRole('img', { name: t.tallyLabel(0, 'đọc sách', 0) })).toBeInTheDocument();
     expect(checkButton()).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -129,7 +130,7 @@ describe('Flow C check-off', () => {
     expect(screen.getAllByRole('status').some((s) => s.textContent === '+1 phiếu cho người đọc sách')).toBe(false);
   });
 
-  it('"Làm nhiều hơn" sets size more without raising the bar', async () => {
+  it('"Đã làm nhiều hơn" sets size more without raising the bar', async () => {
     setup(day());
     await userEvent.click(checkButton());
     clickToastAction(t.doMore);
@@ -251,7 +252,7 @@ describe('blocks above the timeline', () => {
 describe('jump pill', () => {
   it('names the next pending habit and moves focus to its check', async () => {
     setup(day());
-    await userEvent.click(screen.getByRole('button', { name: 'Tiếp theo: Mở sách, đọc 1 tra…, còn 1' }));
+    await userEvent.click(screen.getByRole('button', { name: t.jumpPill('Mở sách, đọc 1 tra…', 1) }));
     expect(checkButton()).toHaveFocus();
   });
 
@@ -530,7 +531,7 @@ describe('draft resume block', () => {
   });
 });
 
-describe('"Gợi ý chỗ gắn" is a route', () => {
+describe('"Xem gợi ý" is a route', () => {
   it('pushes #/suggest, and the sheet follows the route', async () => {
     const { location, unmount } = setup(day({ habits: [] }));
     await userEvent.click(screen.getByRole('button', { name: t.emptySuggest }));
@@ -578,5 +579,164 @@ describe('focus after the backfill block goes away', () => {
     await userEvent.click(screen.getByRole('button', { name: t.backfillLater }));
     // h2 is still pending today, so its check takes the focus.
     expect(document.activeElement?.closest('[data-habit-id]')?.getAttribute('data-habit-id')).toBe('h2');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// v1.2: the feel question on the check-off toast, the review offer, BackfillBlock in R1
+
+describe('feel question on the check-off toast (SPEC §14.4 T1)', () => {
+  const f = copy.habit.feel;
+  const e2Habit = (startDate: string) =>
+    habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate, levels: [{ from: startDate, text: 'Rót cốc nước', reason: 'start' }] });
+  /** h1 has been on its start level for 7 days: its next check-off asks how the level felt. */
+  const settled = (more: Habit[] = []) =>
+    day({ habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: '2026-10-15' }), ...more] });
+
+  it('saves the check first, then asks on the same toast with the usual actions', async () => {
+    setup(settled());
+    await userEvent.click(checkButton());
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ status: 'done', size: 'twoMinute', feelAsked: true });
+    expect(toast()?.text).toBe(f.toast('Mở sách, đọc 1 trang'));
+    expect(toast()?.text).toBe('Đã ghi: Mở sách, đọc 1 trang. Hôm nay bạn thấy việc này nhẹ hay nặng?');
+    expect(toast()?.actions?.map((a) => a.label)).toEqual([t.doMore, copy.common.undo]);
+    expect(toast()?.choices).toMatchObject({ habitId: 'h1', date: TODAY });
+    expect(toast()?.durationMs).toBe(10_000);
+    expect(checkButton()).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('never doubles the full stop after an action typed with its own', async () => {
+    const dotted = habit('h1', {
+      anchor: { type: 'entry', id: 'e1' },
+      startDate: '2026-10-15',
+      levels: [{ from: '2026-10-15', text: 'Mở sách, đọc 1 trang.', reason: 'start' }],
+    });
+    setup(day({ habits: [dotted] }));
+    await userEvent.click(screen.getByRole('button', { name: 'Đã làm: Mở sách, đọc 1 trang.' }));
+    expect(toast()?.text).toBe('Đã ghi: Mở sách, đọc 1 trang. Hôm nay bạn thấy việc này nhẹ hay nặng?');
+  });
+
+  it('a pick sets, changes and clears the feel on the same toast, and Hoàn tác still undoes the check-off', async () => {
+    setup(settled());
+    await userEvent.click(checkButton());
+    const asked = toast();
+    act(() => asked?.choices?.onPick('heavy'));
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ feel: 'heavy', feelAsked: true });
+    act(() => asked?.choices?.onPick('light'));
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ feel: 'light' });
+    act(() => asked?.choices?.onPick(null));
+    expect(store().checkIns[`h1|${TODAY}`]).not.toHaveProperty('feel');
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ status: 'done', feelAsked: true });
+    act(() => asked?.choices?.onPick('right'));
+    // The picks extend the check-off's undo: the toast is never replaced and keeps Hoàn tác.
+    expect(toast()).toBe(asked);
+    expect(useAppStore.getState().undo?.label).toBe('Đã ghi: Mở sách, đọc 1 trang');
+
+    clickToastAction(copy.common.undo);
+    expect(store().checkIns[`h1|${TODAY}`]).toBeUndefined();
+    expect(checkButton()).toHaveAttribute('aria-pressed', 'false');
+
+    // Undo took feelAsked with it, so the next check-off asks again.
+    await userEvent.click(checkButton());
+    expect(toast()?.choices).toMatchObject({ habitId: 'h1', date: TODAY });
+  });
+
+  it('"Đã làm nhiều hơn" keeps the question on its follow-up toast; a pick then applies without undo', async () => {
+    setup(settled());
+    await userEvent.click(checkButton());
+    const choices = toast()?.choices;
+    clickToastAction(t.doMore);
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ size: 'more', feelAsked: true });
+    expect(toast()?.text).toBe(f.toastMore);
+    expect(toast()?.choices).toBe(choices);
+    act(() => toast()?.choices?.onPick('right'));
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ size: 'more', feel: 'right', feelAsked: true });
+    expect(useAppStore.getState().undo).toBeNull();
+  });
+
+  it('asks once a day across habits: the next check-off gets the plain toast', async () => {
+    setup(settled([e2Habit('2026-10-01')]));
+    await userEvent.click(checkButton());
+    expect(toast()?.choices).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: t.checkLabel('Rót cốc nước') }));
+    expect(toast()?.text).toBe('Đã ghi: Rót cốc nước');
+    expect(toast()?.choices).toBeUndefined();
+    expect(store().checkIns[`h2|${TODAY}`]).not.toHaveProperty('feelAsked');
+  });
+
+  it('never asks in the first week of a habit, nor for a bonus vote', async () => {
+    const weekends = habit('h2', {
+      anchor: { type: 'entry', id: 'e2' },
+      startDate: '2026-10-01',
+      levels: [{ from: '2026-10-01', text: 'Rót cốc nước', reason: 'start' }],
+      schedules: [{ from: '2026-10-01', value: { kind: 'weekends' } }],
+    });
+    setup(day({ habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: '2026-10-19' }), weekends] }));
+    await userEvent.click(checkButton());
+    expect(toast()?.text).toBe('Đã ghi: Mở sách, đọc 1 trang');
+    expect(toast()?.choices).toBeUndefined();
+    await userEvent.click(screen.getByRole('button', { name: t.checkLabel('Rót cốc nước') }));
+    expect(toast()?.choices).toBeUndefined();
+    expect(store().checkIns[`h1|${TODAY}`]).not.toHaveProperty('feelAsked');
+    expect(store().checkIns[`h2|${TODAY}`]).not.toHaveProperty('feelAsked');
+  });
+});
+
+describe('weekly review offer in the foot (SPEC §14.2)', () => {
+  const r = copy.review;
+  /** h1 done every day from 01/10 to 12/10: the week of 12/10 is reviewable, and with 12 check-ins and
+   *  no export the backup reminder shows too. */
+  const reviewable = () =>
+    day({
+      habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: '2026-10-01' })],
+      data: { checkIns: keyed(...Array.from({ length: 12 }, (_, i) => done('h1', addDays('2026-10-01', i)))) },
+    });
+  const follows = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  it('on Monday sits between Thêm thói quen mới and the backup reminder; Để sau hands focus back up', async () => {
+    setFixedNow(new Date(2026, 9, 19, 8, 0)); // Monday 19/10
+    setup(reviewable());
+    const add = screen.getByRole('button', { name: t.addHabit });
+    const offer = screen.getByText(r.offer);
+    expect(follows(add, offer)).toBe(true);
+    expect(follows(offer, screen.getByText(t.backupReminder(t.backupNever)))).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: r.offerLaterName }));
+    expect(store().progress.reviewDismissedWeek).toBe('2026-10-12');
+    expect(screen.queryByText(r.offer)).toBeNull();
+    expect(toast()?.text).toBe(r.offerLaterToast);
+    expect(add).toHaveFocus();
+  });
+
+  it('on Sunday only from 17:00, with the Sunday wording', () => {
+    setFixedNow(new Date(2026, 9, 25, 10, 0)); // Sunday 25/10, morning
+    const { unmount } = setup(reviewable());
+    expect(screen.queryByText(r.offerSunday)).toBeNull();
+    unmount();
+    setFixedNow(new Date(2026, 9, 25, 18, 0));
+    setup(reviewable());
+    expect(screen.getByText(r.offerSunday)).toBeInTheDocument();
+  });
+
+  it('is not offered mid-week', () => {
+    setup(reviewable()); // Thursday
+    expect(screen.queryByText(r.offer)).toBeNull();
+    expect(screen.queryByText(r.offerSunday)).toBeNull();
+  });
+});
+
+describe('BackfillBlock showLater', () => {
+  const h2 = habit('h2', { startDate: '2026-10-20', levels: [{ from: '2026-10-20', text: 'Rót cốc nước', reason: 'start' }] });
+  const pending = [{ habitId: 'h2', date: '2026-10-21' }];
+
+  it('keeps "Để sau" by default and drops it with showLater={false}, as R1 does', () => {
+    useAppStore.setState({ status: 'ready', profile: 'real', data: day({ habits: [h2] }), undo: null });
+    const { unmount } = render(<BackfillBlock pending={pending} />);
+    expect(screen.getByRole('button', { name: t.backfillLater })).toBeInTheDocument();
+    unmount();
+
+    render(<BackfillBlock pending={pending} showLater={false} />);
+    expect(screen.getByRole('group', { name: 'Hôm qua chưa ghi: Rót cốc nước' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t.backfillLater })).toBeNull();
   });
 });

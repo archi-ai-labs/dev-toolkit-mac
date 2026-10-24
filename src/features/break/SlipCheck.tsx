@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { paths, useNav } from '../../app/routes';
 import { slipNotesLine } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
@@ -77,13 +77,7 @@ export function SlipCheck(props: { plan: BreakPlan; entry: ScorecardEntry | unde
       ) : null}
       {notes ? <p className={styles.meta}>{notes}</p> : null}
       <p className={styles.line}>{c.pick}</p>
-      <div className={styles.levers}>
-        {LEVERS.map((lever) => (
-          <Button key={lever} variant="secondary" size="sm" className={styles.leverButton} onClick={() => adjust(lever)}>
-            {vi.breakPlan.leverNames[lever]}
-          </Button>
-        ))}
-      </div>
+      <LeverButtons onPick={adjust} />
       <div className={styles.stack}>
         {hasReplacement ? null : (
           <div>
@@ -99,5 +93,32 @@ export function SlipCheck(props: { plan: BreakPlan; entry: ScorecardEntry | unde
         </div>
       </div>
     </section>
+  );
+}
+
+/** The four lever buttons, 2×2 in law order, here and on B3. The lever name alone is the button's name,
+ *  and a line under it, its description, says what the edit screen holds ("Kém hấp dẫn hơn" names a
+ *  goal, not the reframe and the sentence to say that it opens). */
+export function LeverButtons({ onPick }: { onPick: (lever: BreakLever) => void }) {
+  const id = useId();
+  return (
+    <div className={styles.levers}>
+      {LEVERS.map((lever) => (
+        <Button
+          key={lever}
+          variant="secondary"
+          size="sm"
+          className={styles.leverButton}
+          aria-labelledby={`${id}${lever}`}
+          aria-describedby={`${id}${lever}-hint`}
+          onClick={() => onPick(lever)}
+        >
+          <span id={`${id}${lever}`}>{vi.breakPlan.leverNames[lever]}</span>
+          <span id={`${id}${lever}-hint`} className={styles.leverHint}>
+            {vi.breakPlan.leverHints[lever]}
+          </span>
+        </Button>
+      ))}
+    </div>
   );
 }

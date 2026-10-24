@@ -16,9 +16,10 @@ import { useStartHabit } from '../wizard/start';
 import { AppLink } from './AppLink';
 import { HabitList } from './HabitList';
 import s from './IdentitiesScreen.module.css';
+import { ReflectSection, ReflectTopRow } from './ReflectSection';
 import { StatementEditor, type StatementValue } from './StatementEditor';
 
-/** T2 Bạn đang trở thành (#/identities). SPEC §4 T2. */
+/** T2 Bạn đang trở thành (#/identities). SPEC §4 T2, with the v1.2 reflection rows (§14.4 T2). */
 export function IdentitiesScreen() {
   const t = vi.identities;
   const summaries = useIdentitySummaries();
@@ -82,10 +83,13 @@ export function IdentitiesScreen() {
   );
 
   return (
-    <Screen title={t.title}>
+    // The lead points at the strokes "bên dưới", so with none to point at it keeps only what a phiếu is.
+    <Screen title={t.title} lead={active.length > 0 ? t.lead : t.leadNoStrokes}>
       <AppLink to={paths.aboutCard('phieu')} className={s.why}>
-        {vi.common.why}
+        {t.why}
       </AppLink>
+
+      <ReflectTopRow />
 
       {active.map((x) => (
         <IdentitySection
@@ -117,6 +121,8 @@ export function IdentitiesScreen() {
       </div>
 
       {unfiled.length > 0 && <PlansGroup plans={unfiled} />}
+
+      <ReflectSection />
 
       {archived.length > 0 && <ArchivedGroup archived={archived} />}
     </Screen>

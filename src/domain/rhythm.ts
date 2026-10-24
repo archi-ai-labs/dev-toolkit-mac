@@ -1,3 +1,4 @@
+import { feelSignal, levelAdvice, recentFeels } from './feel';
 import { currentLevel, isPaused, isScheduled } from './schedule';
 import { addDays, diffDays, isLoggable, maxDateKey, mondayIndex, weekdayOf } from './time';
 import type {
@@ -193,6 +194,7 @@ export function upgradeEligibility(
     done,
     window: threshold.window,
     daysOnLevel,
+    considered: days.length,
   };
 }
 
@@ -275,13 +277,20 @@ export function pendingConfirmations(data: AppData, today: DateKey): { habitId: 
 export function habitStats(data: AppData, h: Habit, today: DateKey): HabitStats {
   const { backfillDays, anchorThreshold, upgradeThreshold } = data.settings;
   const { checkIns } = data;
+  const state = rhythm(h, checkIns, today, backfillDays);
+  const upgrade = upgradeEligibility(h, checkIns, today, upgradeThreshold, backfillDays);
+  const recentFeel = recentFeels(h, checkIns, today);
+  const signal = feelSignal(recentFeel);
+  const feel: HabitStats['feel'] = signal === undefined ? { recent: recentFeel } : { recent: recentFeel, signal };
   return {
     today: todayState(h, checkIns, today),
-    rhythm: rhythm(h, checkIns, today, backfillDays),
+    rhythm: state,
     totalReps: totalReps(h.id, checkIns),
     recent: recent(h, checkIns, today, backfillDays),
     recoveries: recoveries(h, checkIns, today, backfillDays),
     canAnchor: canAnchor(h, checkIns, today, anchorThreshold, backfillDays),
-    upgrade: upgradeEligibility(h, checkIns, today, upgradeThreshold, backfillDays),
+    upgrade,
+    feel,
+    advice: levelAdvice(h, { rhythm: state, upgrade, feel }, upgradeThreshold),
   };
 }

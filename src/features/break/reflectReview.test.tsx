@@ -69,7 +69,7 @@ describe('the next review starts where the last one was recorded', () => {
     );
     expect(screen.getByRole('heading', { level: 1, name: rf.titleLater })).toBeInTheDocument();
     expect(screen.getByText(rf.sinceLast(2))).toBeInTheDocument();
-    expect(screen.getByText(/^Lúc lỡ: /)).toHaveTextContent(/^Lúc lỡ: vừa ăn tối xong\.$/);
+    expect(screen.getByText(/^Lúc lỡ làm: /u)).toHaveTextContent(/^Lúc lỡ làm: vừa ăn tối xong\.$/u);
   });
 });
 

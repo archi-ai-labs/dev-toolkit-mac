@@ -11,8 +11,11 @@ import {
   slipCheckDue,
   slipRunNotes,
 } from './breakPlan';
+import { feelAskDue } from './feel';
+import { reflectHistory, reviewOffered, reviewWeek, weekSummary } from './review';
 import { habitStats, pendingConfirmations, rhythm, todayState } from './rhythm';
 import { ratingCounts, sortedEntries } from './scorecard';
+import { previousRun, rerunDue, runCounts, runsInOrder, scorecardDiff } from './scorecardRuns';
 import { makeDemoData } from './seed';
 import { addDays, weekdayOf } from './time';
 import type { AppData, BreakPlan, Habit } from './types';
@@ -215,6 +218,104 @@ describe('makeDemoData', () => {
     it('logs nothing on or after today', () => {
       expect(Object.values(data.checkIns).filter((c) => c.date >= today)).toEqual([]);
     });
+
+    // ----- v1.2 additions (SPEC §14.3) -----
+
+    const weekday = weekdayOf(today);
+    const isWeekend = weekday === 0 || weekday === 6;
+
+    it('Mức advice: H1 the light upgrade on its start level, H3 the shrink, H4 and H5 nothing', () => {
+      const h1 = byBehavior(data, H1);
+      expect(habitStats(data, h1, today)).toMatchObject({
+        feel: { recent: ['light', 'light', 'right'], signal: 'light' },
+        advice: { kind: 'upgrade', reason: 'light', done: expect.any(Number), window: 14 },
+      });
+      expect(h1.levels.at(-1)?.reason).toBe('start');
+      const h3 = habitStats(data, byBehavior(data, H3), today);
+      expect(h3).toMatchObject({ feel: { recent: ['heavy', 'heavy'], signal: 'heavy' }, advice: { kind: 'shrink' } });
+      expect(h3.rhythm.state).toBe('missedOnce');
+      const h4 = habitStats(data, byBehavior(data, H4), today);
+      expect(h4).toMatchObject({ feel: { recent: [] }, advice: null });
+      expect(habitStats(data, byBehavior(data, H5), today)).toMatchObject({ feel: { recent: ['right'] }, advice: null });
+    });
+
+    it(`feelAskDue: H5 yes, H4 ${isWeekend ? 'no (not scheduled)' : 'yes'}, H1 and H3 no (felt this week)`, () => {
+      expect(feelAskDue(data, byBehavior(data, H5), today)).toBe(true);
+      expect(feelAskDue(data, byBehavior(data, H4), today)).toBe(!isWeekend);
+      expect(feelAskDue(data, byBehavior(data, H1), today)).toBe(false);
+      expect(feelAskDue(data, byBehavior(data, H3), today)).toBe(false);
+    });
+
+    it('has the baseline R0 and the re-run R1 with the §14.3 counts, and the re-run is due', () => {
+      const [r0, r1, ...rest] = runsInOrder(data);
+      expect(rest).toEqual([]);
+      expect(r0).toMatchObject({ kind: 'baseline', on: addDays(today, -41), at: data.progress.ratedAt });
+      expect(r1).toMatchObject({ kind: 'rerun', on: addDays(today, -30) });
+      expect(runCounts(r0?.entries ?? [])).toEqual({ plus: 2, minus: 5, neutral: 9, unrated: 0 });
+      expect(runCounts(r1?.entries ?? [])).toEqual({ plus: 4, minus: 4, neutral: 8, unrated: 0 });
+      expect(r0?.entries[5]?.label).toBe('Xem điện thoại lúc ăn sáng');
+      expect(rerunDue(data, today)).toBe(true);
+    });
+
+    it('the R0 -> R1 diff is the one §14.3 describes', () => {
+      const r1 = runsInOrder(data)[1];
+      if (!r1) throw new Error('no R1');
+      const diff = scorecardDiff(data, previousRun(data, r1.id), r1);
+      expect(diff.first).toBe(false);
+      expect(diff.changed.map((r) => [r.label, r.from, r.to])).toEqual([
+        ['Ăn tối', '=', '+'],
+        ['Lên giường', '=', '+'],
+      ]);
+      expect(diff.added.map((r) => r.label)).toEqual(['Về đến nhà']);
+      expect(diff.gone.map((r) => [r.label, r.from])).toEqual([['Xem điện thoại lúc ăn sáng', '-']]);
+      expect(diff.unchanged).toBe(13);
+      expect(diff.habitsAdded.map((h) => h.text)).toEqual(['Mở sách, đọc 1 trang', 'Trải thảm, giãn cơ 1 động tác']);
+      expect(diff.habitsRetired).toEqual([]);
+      expect(diff.plansStarted).toEqual([]);
+    });
+
+    it('saved last review week with three notes, quoted on the current review week', () => {
+      const week = reviewWeek(today);
+      const last = data.weeklyReviews[addDays(week, -7)];
+      expect(last).toEqual({
+        week: addDays(week, -7),
+        at: expect.any(String),
+        helped: 'Để sách sẵn trên bàn ăn từ tối',
+        hard: 'Hai tối về muộn, quên giãn cơ',
+        next: 'Giãn cơ ngay khi thay quần áo',
+      });
+      expect((last?.at ?? '') < NOW).toBe(true);
+      expect(data.weeklyReviews[week]).toBeUndefined();
+      expect(weekSummary(data, week, today).lastNext).toBe('Giãn cơ ngay khi thay quần áo');
+      expect(reflectHistory(data).map((x) => x.kind)).toEqual(['week', 'run']);
+    });
+
+    it(`offers the review at 18:00 ${weekday === 0 || weekday === 1 ? 'today' : 'only on CN and T2'}`, () => {
+      expect(reviewOffered(data, today, 18 * 60)).toBe(weekday === 0 || weekday === 1);
+    });
+
+    it('R1 lists every habit, with H4 missed twice and H5 waiting for an answer', () => {
+      const week = reviewWeek(today);
+      const s = weekSummary(data, week, today);
+      const rows = s.identities.flatMap((x) => x.habits);
+      expect(rows.map((r) => r.habit.behavior).sort()).toEqual([H1, H3, H4, H5].sort());
+      expect(rows.find((r) => r.habit.behavior === H4)?.rhythm).toBe('missedTwice');
+      expect(rows.find((r) => r.habit.behavior === H1)?.advice?.kind).toBe('upgrade');
+      for (const x of s.identities) expect(x.added).toBe(x.strokes.length);
+      // H5's unanswered yesterday is part of the review week only on CN (this week) and T2 (last week).
+      const h5Yesterday = [{ habitId: byBehavior(data, H5).id, date: yesterday }];
+      expect(s.pending).toEqual(weekday === 0 || weekday === 1 ? h5Yesterday : []);
+    });
+  });
+
+  it('on a Monday, P2 avoided twice last week with both slip notes and its check due; P1 is due a review', () => {
+    const monday = '2026-10-19';
+    const data = makeDemoData(monday, counter(), NOW);
+    const s = weekSummary(data, reviewWeek(monday), monday);
+    const p2 = s.plans.find((p) => p.entry.label === P2);
+    expect(p2).toMatchObject({ avoided: 2, notes: ['mệt sau giờ làm', 'vừa ăn tối xong'], checkDue: true });
+    expect(s.plans.find((p) => p.entry.label === P1)).toMatchObject({ reviewDue: true });
+    expect(s.pending).toEqual([{ habitId: byBehavior(data, H5).id, date: '2026-10-18' }]);
   });
 
   it('is deterministic for a given today, id sequence and now', () => {
@@ -237,7 +338,18 @@ describe('makeDemoData', () => {
       ...Object.values(data.habits).flatMap((h) => h.tasks.map((t) => t.id)),
       ...Object.keys(data.breakPlans),
       ...Object.values(data.breakPlans).flatMap((p) => [...p.invisible, ...p.difficult].map((t) => t.id)),
+      ...Object.keys(data.scorecardRuns),
+      ...Object.values(data.scorecardRuns).flatMap((r) => r.entries.map((e) => e.id).filter((id) => !data.entries[id])),
     ];
     expect(used.sort()).toEqual([...seen].sort());
+  });
+
+  it('draws the v1.2 ids last, R0, the gone entry, then R1, so no v1.1 id moves', () => {
+    const data = makeDemoData('2026-10-22', counter(), NOW);
+    const [r0, r1] = runsInOrder(data);
+    const gone = r0?.entries.find((e) => !data.entries[e.id]);
+    // Identities, entries, habits, H1's task, P1 with its two tasks, P2 with its task.
+    const v11 = 3 + 16 + 4 + 1 + 3 + 2;
+    expect([r0?.id, gone?.id, r1?.id]).toEqual([v11 + 1, v11 + 2, v11 + 3].map((n) => `demo-${String(n).padStart(2, '0')}`));
   });
 });

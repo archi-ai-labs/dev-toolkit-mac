@@ -18,9 +18,10 @@ vi.mock('../platform/device', async (importOriginal) => {
 
 import { vi as copy } from '../copy/vi';
 import { avoided, byId, done, entry, habit, keyed, missed, plan, planTask, slip } from '../domain/__fixtures__/builders';
+import { BASELINE_RUN_ID } from '../domain/migrations';
 import { makeDemoData } from '../domain/seed';
 import { addDays } from '../domain/time';
-import type { AppData, BreakPlan, Habit, HabitDraft } from '../domain/types';
+import { SCHEMA_VERSION, type AppData, type BreakPlan, type Habit, type HabitDraft } from '../domain/types';
 import { setFixedNow } from '../platform/clock';
 import * as device from '../platform/device';
 import { newId } from '../platform/ids';
@@ -144,7 +145,7 @@ describe('Ngày on open', () => {
     try {
       await openApp();
       expect(calls.map((el) => (el as HTMLElement).dataset.habitId)).toContain('h2');
-      fireEvent.click(screen.getByRole('button', { name: /^Tiếp theo: Nghe 1 bài podcast/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Còn \d+ thói quen\. Tiếp theo: Nghe 1 bài podcast/u }));
       expect(checkOf('Nghe 1 bài podcast')).toHaveFocus();
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
@@ -343,7 +344,7 @@ describe('the wizard over Ngày', () => {
   });
 });
 
-describe('re-anchoring ("Đổi việc gắn vào")', () => {
+describe('re-anchoring ("Gắn sau việc khác")', () => {
   it('from the amber block on the timeline: Quay lại lands on the habit sheet, then back closes it', async () => {
     resetStores(missedTwiceDay());
     await openApp();
@@ -531,7 +532,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     expect(created).toMatchObject({ entryId: 'phone', status: 'active', cue: { precedingEntryId: 'wake' } });
     expect(created.invisible.map((t) => t.text)).toEqual([b.suggest.hide.phone[0]]);
     expect(created.identityId).toBeUndefined();
-    expect(toast()?.text).toBe(b.review.started);
+    expect(toast()?.text).toBe(b.review.started(PHONE));
     const control = screen.getByRole('button', { name: b.row.avoidName(PHONE) });
     expect(control).toHaveFocus();
     expect(control).toHaveAccessibleDescription(b.row.avoidHint);
@@ -863,7 +864,7 @@ describe('a v1 document (SPEC §13.3)', () => {
   afterEach(() => stopPersistence());
 
   it('migrates on load with a premigrate backup, and Ngày shows the same day', async () => {
-    const { breakPlans: _none, ...v2 } = badDay();
+    const { breakPlans: _none, weeklyReviews: _reviews, scorecardRuns: _runs, ...v2 } = badDay();
     const v1 = { ...v2, schemaVersion: 1, entries: { ...v2.entries, phone: { ...v2.entries.phone, breakPlanId: 'reserved' } } };
     const raw = JSON.stringify(v1);
     const kv = memoryKV({ 'nep:data:real': raw });
@@ -871,8 +872,11 @@ describe('a v1 document (SPEC §13.3)', () => {
       await initPersistence(kv);
     });
     expect(useAppStore.getState().status).toBe('ready');
-    expect(store().schemaVersion).toBe(2);
+    expect(store().schemaVersion).toBe(SCHEMA_VERSION);
     expect(store().breakPlans).toEqual({});
+    // v2 -> v3 on the way: the day as last saved becomes the baseline run, and no week is reviewed.
+    expect(store().weeklyReviews).toEqual({});
+    expect(Object.keys(store().scorecardRuns)).toEqual([BASELINE_RUN_ID]);
     expect(store().entries.phone).not.toHaveProperty('breakPlanId');
     expect(await kv.get(`nep:backup:premigrate:${NOW.toISOString()}`)).toBe(raw);
 

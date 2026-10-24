@@ -164,13 +164,13 @@ describe('placePhrase', () => {
     expect(vi.wizard.sentenceNoAnchor('rửa bát', 'ở nhà')).toBe('Tôi sẽ rửa bát ở nhà.');
     expect(vi.wizard.sentenceNoAnchor('rửa bát', 'ở')).toBe('Tôi sẽ rửa bát.');
     expect(vi.wizard.anchor.locationDiffers('ở nhà', 'tại văn phòng')).toBe(
-      'Thói quen ở nhà, còn việc gắn vào ở văn phòng. Cùng một chỗ thường dễ nhớ hơn.',
+      'Thói quen ở nhà, còn việc ngay trước ở văn phòng. Làm cùng một chỗ thường dễ nhớ hơn.',
     );
     expect(vi.wizard.anchor.useAnchorLocation('ở văn phòng')).toBe('Đổi về văn phòng');
     expect(vi.habit.loop.cueText('sau khi ăn tối', 'ở nhà')).toBe('sau khi ăn tối, ở nhà');
     expect(vi.habit.loop.cuePlaceOnly('ở nhà')).toBe('ở nhà');
     expect(vi.habit.loop.locationDiffers('ở nhà', 'văn phòng')).toBe(
-      'Thói quen ở nhà, còn việc gắn vào ở văn phòng. Cùng một chỗ thường dễ nhớ hơn.',
+      'Thói quen ở nhà, còn việc ngay trước ở văn phòng. Làm cùng một chỗ thường dễ nhớ hơn.',
     );
     expect(vi.habit.loop.moveTo('ở văn phòng')).toBe('Đổi về văn phòng');
   });
@@ -207,15 +207,15 @@ describe('voteLine', () => {
 
 describe('reasonLine', () => {
   it('joins the reasons that have copy, capitalised, ending with a full stop', () => {
-    expect(reasonLine(candidate(['daily', 'sameLocation']))).toBe('Ngày nào cũng có, cùng chỗ: bàn ăn.');
-    expect(reasonLine(candidate(['daily', 'ratedPlus']))).toBe('Ngày nào cũng có, đã là việc có giúp bạn.');
+    expect(reasonLine(candidate(['daily', 'sameLocation']))).toBe('Ngày nào cũng có, cùng ở bàn ăn với thói quen này.');
+    expect(reasonLine(candidate(['daily', 'ratedPlus']))).toBe('Ngày nào cũng có, bạn đã đánh giá là có giúp.');
     expect(reasonLine(candidate(['daily', 'event']))).toBe('Ngày nào cũng có, tự xảy ra, không cần nhớ.');
     expect(reasonLine(candidate(['oftenRushed']))).toBe('Lúc này thường vội.');
   });
 
   it('uses a fixed order whatever the domain order', () => {
     expect(reasonLine(candidate(['ratedPlus', 'oftenRushed', 'event', 'sameLocation', 'daily']))).toBe(
-      'Ngày nào cũng có, cùng chỗ: bàn ăn, tự xảy ra, không cần nhớ, lúc này thường vội, đã là việc có giúp bạn.',
+      'Ngày nào cũng có, cùng ở bàn ăn với thói quen này, tự xảy ra, không cần nhớ, lúc này thường vội, bạn đã đánh giá là có giúp.',
     );
   });
 
@@ -230,7 +230,7 @@ describe('reasonLine', () => {
   });
 
   it('names the shared place without a typed "ở"', () => {
-    expect(reasonLine(candidate(['sameLocation'], { location: 'ở bàn ăn' }))).toBe('Cùng chỗ: bàn ăn.');
+    expect(reasonLine(candidate(['sameLocation'], { location: 'ở bàn ăn' }))).toBe('Cùng ở bàn ăn với thói quen này.');
   });
 });
 
@@ -240,7 +240,7 @@ describe('planCueLine', () => {
     expect(vi.breakPlan.cue.before(planCueLine('Chuông báo thức reo', 390, 'phòng ngủ'))).toBe(
       'Ngay trước: Chuông báo thức reo, 06:30, ở phòng ngủ',
     );
-    expect(vi.breakPlan.sheet.cueRow(planCueLine('Ăn tối', 1140, 'bàn ăn'))).toBe('Tín hiệu: Ăn tối, 19:00, ở bàn ăn');
+    expect(vi.breakPlan.sheet.cueRow(planCueLine('Ăn tối', 1140, 'bàn ăn'))).toBe('Ngay trước: Ăn tối, 19:00, ở bàn ăn');
   });
 
   it('leaves out the parts that are missing', () => {
@@ -341,24 +341,24 @@ describe('avoidLoggedLine', () => {
   it('names the identity when there is one, and gives the total', () => {
     expect(avoidLoggedLine(13, undefined)).toBe('Đã ghi thêm một lần tránh được. Tổng cộng 13 lần.');
     expect(avoidLoggedLine(13, 'giữ sức khỏe')).toBe(
-      'Đã ghi thêm một lần tránh được, đúng với người giữ sức khỏe. Tổng cộng 13 lần.',
+      'Đã ghi thêm một lần tránh được, đúng như người giữ sức khỏe sẽ làm. Tổng cộng 13 lần.',
     );
   });
 
   it('drops the punctuation the statement was saved with, and a blank one names nobody', () => {
-    expect(avoidLoggedLine(1, 'đọc sách.')).toBe('Đã ghi thêm một lần tránh được, đúng với người đọc sách. Tổng cộng 1 lần.');
+    expect(avoidLoggedLine(1, 'đọc sách.')).toBe('Đã ghi thêm một lần tránh được, đúng như người đọc sách sẽ làm. Tổng cộng 1 lần.');
     expect(avoidLoggedLine(1, ' . ')).toBe('Đã ghi thêm một lần tránh được. Tổng cộng 1 lần.');
   });
 });
 
 describe('slipNotesLine', () => {
   it('joins the notes with "; " in the order given, ending with one full stop', () => {
-    expect(slipNotesLine(['vừa ăn tối xong', 'mệt sau giờ làm'])).toBe('Lúc lỡ: vừa ăn tối xong; mệt sau giờ làm.');
+    expect(slipNotesLine(['vừa ăn tối xong', 'mệt sau giờ làm'])).toBe('Lúc lỡ làm: vừa ăn tối xong; mệt sau giờ làm.');
     expect(slipNotesLine(['vừa tắt báo thức'])).toBe(vi.breakPlan.slipNotes('vừa tắt báo thức'));
   });
 
   it('drops each note’s own punctuation, so the line never ends in ".." or reads ".;"', () => {
-    expect(slipNotesLine(['vừa ăn tối xong.', ' mệt sau giờ làm… '])).toBe('Lúc lỡ: vừa ăn tối xong; mệt sau giờ làm.');
+    expect(slipNotesLine(['vừa ăn tối xong.', ' mệt sau giờ làm… '])).toBe('Lúc lỡ làm: vừa ăn tối xong; mệt sau giờ làm.');
   });
 
   it('says nothing when no note has text', () => {

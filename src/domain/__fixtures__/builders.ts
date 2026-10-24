@@ -135,6 +135,8 @@ export function appData(over: Partial<AppData> = {}): AppData {
     checkIns: {},
     breakPlans: {},
     progress: defaultProgress(),
+    weeklyReviews: {},
+    scorecardRuns: {},
     ...over,
   };
 }

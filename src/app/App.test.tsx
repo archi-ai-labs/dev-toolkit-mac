@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { vi as copy } from '../copy/vi';
 import { appData, byId, entry, habit } from '../domain/__fixtures__/builders';
 import { emptyData } from '../domain/empty';
+import { reviewWeek } from '../domain/review';
 import { makeDemoData } from '../domain/seed';
+import { addDays } from '../domain/time';
 import type { AppData } from '../domain/types';
 import { setFixedNow } from '../platform/clock';
 import { newId } from '../platform/ids';
@@ -87,6 +89,15 @@ describe('every route renders without the error boundary', () => {
       ...Object.values(data.entries)
         .filter((e) => e.rating === '-' && !e.role)
         .map((e) => `/break/new/${e.id}/cue`),
+      // v1.2 (SPEC §14.2): R1 in full and notes mode, the re-run, every stored run, the two new cards.
+      '/review',
+      `/review/${reviewWeek(TODAY)}`,
+      `/review/${addDays(reviewWeek(TODAY), -7)}`,
+      '/scorecard/again',
+      '/scorecard/again/rate',
+      ...Object.keys(data.scorecardRuns).map((id) => `/scorecard/runs/${id}`),
+      '/about/vua-suc',
+      '/about/nhin-lai',
     ];
     const results = [];
     for (const p of paths) results.push(await visit(data, p, 'demo'));
@@ -109,6 +120,10 @@ describe('every route renders without the error boundary', () => {
       '/break/nope/contract',
       '/break/nope/edit/hide',
       '/break/new/nope/cue',
+      '/review/nope',
+      '/review/2026-10-13',
+      '/review/2026-09-28',
+      '/scorecard/runs/nope',
     ]) {
       results.push(await visit(day(), p));
     }
@@ -125,6 +140,11 @@ describe('every route renders without the error boundary', () => {
       ['/break/nope/contract', '/', false],
       ['/break/nope/edit/hide', '/', false],
       ['/break/new/nope/cue', '/', false],
+      // Not a Monday, not a date, an old week never saved: R1's guard. An unknown run: S3's.
+      ['/review/nope', '/identities', false],
+      ['/review/2026-10-13', '/identities', false],
+      ['/review/2026-09-28', '/identities', false],
+      ['/scorecard/runs/nope', '/identities', false],
     ]);
   }, SWEEP_TIMEOUT_MS);
 });
@@ -148,6 +168,9 @@ describe('odd but valid documents', () => {
       '/edit-day',
       ...['orphan', 'noIdentity', 'retired', 'onRetired'].flatMap((id) => [`/habit/${id}`, `/habit/${id}/edit`]),
       '/habit/paused',
+      `/review/${reviewWeek(TODAY)}`,
+      '/scorecard/again',
+      '/scorecard/again/rate',
     ]) {
       results.push(await visit(data, p));
     }

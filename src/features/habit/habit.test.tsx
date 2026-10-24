@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
@@ -7,12 +7,13 @@ import { vi as copy } from '../../copy/vi';
 import { appData, byId, done, entry, habit, identity, keyed, missed, skipped } from '../../domain/__fixtures__/builders';
 import { habitStats } from '../../domain/rhythm';
 import { addDays, diffDays } from '../../domain/time';
-import type { AppData, CheckIn, Habit } from '../../domain/types';
+import type { AppData, CheckIn, Feel, Habit, HabitStats } from '../../domain/types';
 import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
 import { useUIStore } from '../../store/uiStore';
 import { HabitEdit } from './HabitEdit';
 import { HabitSheet } from './HabitSheet';
+import { LevelSection } from './LevelSection';
 import { MissedTwiceBlock } from './MissedTwiceBlock';
 
 const startReanchor = vi.fn();
@@ -91,16 +92,16 @@ describe('T1b tally block and counts', () => {
     expect(screen.getByRole('heading', { name: 'Sau khi pha cà phê, tôi sẽ mở sách, đọc 1 trang ở bàn ăn.' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Phiếu cho người đọc sách' })).toBeInTheDocument();
     expect(screen.getByText('Tổng cộng 6 phiếu')).toBeInTheDocument();
-    expect(screen.getByText('Nhịp gần đây: 6 trong 7 lần theo lịch')).toBeInTheDocument();
+    expect(screen.getByText(h.tally.recent(6, 7))).toBeInTheDocument();
     expect(screen.getByText('Đã quay lại ngay sau khi lỡ: 1 lần')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: '6 phiếu cho người đọc sách, 6 trong 4 tuần gần đây' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: h.tally.label(6, 'đọc sách', 6) })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/lần gần nhất lỡ hai lần|chuỗi|streak/i);
   });
 
   it('hides the recent pace with nothing scheduled yet and the recoveries line at zero', () => {
     openSheet(day({ habits: [habit('h1', { startDate: TODAY })] }));
     expect(screen.getByText('Tổng cộng 0 phiếu')).toBeInTheDocument();
-    expect(screen.queryByText(/Nhịp gần đây/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Gần đây đã làm/u)).not.toBeInTheDocument();
     expect(screen.queryByText(/Đã quay lại ngay sau khi lỡ/)).not.toBeInTheDocument();
   });
 });
@@ -164,7 +165,7 @@ describe('T1b calendar', () => {
     expect(screen.getByRole('button', { name: 'Thứ Bảy 17/10: làm nhiều hơn' })).toHaveAttribute('data-shape', 'more');
     expect(screen.getByRole('button', { name: 'Thứ Năm 22/10, hôm nay: chưa ghi' })).toHaveAttribute('data-shape', 'blank');
     // 8 days back is outside the window, and before the start: blank, not tappable.
-    expect(screen.getByRole('img', { name: 'Thứ Tư 14/10: không theo lịch' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: h.calendar.cell('Thứ Tư 14/10', h.calendar.words.notScheduled) })).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']);
   });
 
@@ -183,10 +184,10 @@ describe('T1b calendar', () => {
   });
 });
 
-describe('T1b Mức', () => {
+describe('T1b Mức mỗi lần', () => {
   it('Thu nhỏ lại asks for the smaller step, says what is missing, and saves a new level', async () => {
     openSheet(day({ checkIns: WEEK }));
-    expect(screen.getByText('Mỗi ngày: Mở sách, đọc 1 trang')).toBeInTheDocument();
+    expect(screen.getByText(h.level.daily('Mở sách, đọc 1 trang'))).toBeInTheDocument();
     expect(screen.getByText('Khi đã quen: Đọc sách 20 phút')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: h.level.upgrade })).not.toBeInTheDocument();
 
@@ -201,10 +202,10 @@ describe('T1b Mức', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: copy.common.save }));
     expect(store().habits.h1?.levels.at(-1)).toMatchObject({ from: TODAY, text: 'Chỉ lấy sách ra khỏi giá', reason: 'shrink' });
     expect(toastText()).toBe(h.level.shrinkDone);
-    expect(screen.getByText('Mỗi ngày: Chỉ lấy sách ra khỏi giá')).toBeInTheDocument();
+    expect(screen.getByText(h.level.daily('Chỉ lấy sách ra khỏi giá'))).toBeInTheDocument();
   });
 
-  it('offers Nâng mức after 12 of 14 and three weeks on the level, then hides it on the new level', async () => {
+  it('offers Nâng lên một chút after 12 of 14 and three weeks on the level, then hides it on the new level', async () => {
     const start = '2026-09-20';
     const reps = Array.from({ length: diffDays(TODAY, start) }, (_, i) => done('h1', addDays(start, i)));
     openSheet(day({ habits: [habit('h1', { startDate: start })], checkIns: reps }));
@@ -220,7 +221,7 @@ describe('T1b Mức', () => {
   });
 });
 
-describe('T1b Vòng thói quen and Bốn đòn bẩy', () => {
+describe('T1b habit loop (Thói quen này diễn ra thế nào) and the four laws (Cách để dễ giữ thói quen)', () => {
   it('reads the loop and fills a missing part in place', async () => {
     openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', laws: { satisfying: { reward: 'Gạch chân câu thích nhất' } } })] }));
     expect(screen.getByText('sau khi pha cà phê, ở bàn ăn')).toBeInTheDocument();
@@ -298,7 +299,7 @@ describe('T1b actions', () => {
     expect(Object.keys(store().checkIns)).toHaveLength(WEEK.length);
   });
 
-  it('Đổi việc gắn vào starts the re-anchor wizard and Đổi lịch saves from today on', async () => {
+  it('Gắn sau việc khác starts the re-anchor wizard and Đổi lịch saves from today on', async () => {
     openSheet(day({ checkIns: WEEK }));
     await userEvent.click(screen.getByRole('button', { name: h.actions.reanchor }));
     expect(startReanchor).toHaveBeenCalledWith('h1');
@@ -426,5 +427,205 @@ describe('T1c edit habit', () => {
     await userEvent.click(screen.getByRole('button', { name: copy.common.cancel }));
     expect(store().habits.h1?.behavior).toBe('Đọc sách 20 phút');
     expect(location.history?.at(-1)).toBe('/habit/h1');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// v1.2: Goldilocks feel in Hôm nay, and the Mức advice (SPEC §14.4 T1b)
+
+/** A done two-minute check-in with the v1.2 feel fields. */
+function doneWith(date: string, over: { feel?: Feel; feelAsked?: true }): CheckIn {
+  const c = done('h1', date);
+  return c.status === 'done' ? { ...c, ...over } : c;
+}
+
+describe('Hôm nay: the feel group', () => {
+  const f = h.feel;
+  const reveal = () => screen.getByRole('button', { name: f.reveal });
+  const choices = () =>
+    within(screen.getByRole('group', { name: f.ask }))
+      .getAllByRole('button')
+      .map((b) => [b.textContent, b.getAttribute('aria-pressed')]);
+  const doneToday = (over: { feel?: Feel; feelAsked?: true } = {}) => doneWith(TODAY, over);
+
+  it('done: the reveal button opens a named group of three toggles', async () => {
+    openSheet(day({ checkIns: [...WEEK, doneToday()] }));
+    expect(reveal()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('group', { name: f.ask })).toBeNull();
+    await userEvent.click(reveal());
+    expect(reveal()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(f.ask)).toBeVisible();
+    expect(choices()).toEqual([
+      ['Nhẹ quá', 'false'],
+      ['Vừa sức', 'false'],
+      ['Nặng quá', 'false'],
+    ]);
+  });
+
+  it('a toggle sets the feel quietly, another changes it, and the pressed one clears it', async () => {
+    openSheet(day({ checkIns: [...WEEK, doneToday()] }));
+    await userEvent.click(reveal());
+    await userEvent.click(screen.getByRole('button', { name: f.options.right }));
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ status: 'done', feel: 'right' });
+    expect(choices()).toEqual([
+      ['Nhẹ quá', 'false'],
+      ['Vừa sức', 'true'],
+      ['Nặng quá', 'false'],
+    ]);
+    // A plain unlabelled change: no toast, no undo.
+    expect(toastText()).toBeUndefined();
+    expect(useAppStore.getState().undo).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: f.options.heavy }));
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ feel: 'heavy' });
+    await userEvent.click(screen.getByRole('button', { name: f.options.heavy }));
+    expect(store().checkIns[`h1|${TODAY}`]).not.toHaveProperty('feel');
+    expect(choices().map(([, pressed]) => pressed)).toEqual(['false', 'false', 'false']);
+    // The toggle never goes away under the finger.
+    expect(screen.getByRole('button', { name: f.options.heavy })).toHaveFocus();
+  });
+
+  it('opens expanded when today already has a feel', () => {
+    openSheet(day({ checkIns: [...WEEK, doneToday({ feel: 'light' })] }));
+    expect(reveal()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: f.options.light })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens expanded when today was asked and not answered', () => {
+    openSheet(day({ checkIns: [...WEEK, doneToday({ feelAsked: true })] }));
+    expect(reveal()).toHaveAttribute('aria-expanded', 'true');
+    expect(choices().map(([, pressed]) => pressed)).toEqual(['false', 'false', 'false']);
+  });
+
+  it("the sheet's own Đã làm asks in the sheet: the group opens, the toast stays plain", async () => {
+    openSheet(day({ checkIns: WEEK })); // a week on the start level: due
+    await userEvent.click(screen.getByRole('button', { name: h.today.markDone }));
+    expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ status: 'done', feelAsked: true });
+    expect(reveal()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('group', { name: f.ask })).toBeInTheDocument();
+    expect(toastText()).toBe('Đã ghi: Mở sách, đọc 1 trang');
+    expect(useUIStore.getState().toast?.choices).toBeUndefined();
+  });
+
+  it('a habit in its first week is not asked: Đã làm leaves the group closed', async () => {
+    openSheet(day({ habits: [habit('h1', { startDate: '2026-10-19' })] }));
+    await userEvent.click(screen.getByRole('button', { name: h.today.markDone }));
+    expect(store().checkIns[`h1|${TODAY}`]).not.toHaveProperty('feelAsked');
+    expect(reveal()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('pending, skipped and paused show no feel control', () => {
+    const cases: AppData[] = [
+      day({ checkIns: WEEK }),
+      day({ checkIns: [...WEEK, skipped('h1', TODAY)] }),
+      day({ habits: [habit('h1', { startDate: '2026-10-15', lifecycle: 'paused', pauses: [{ from: TODAY }] })], checkIns: WEEK }),
+    ];
+    for (const data of cases) {
+      openSheet(data);
+      expect(screen.queryByRole('button', { name: f.reveal })).toBeNull();
+      cleanup();
+    }
+  });
+});
+
+describe('Mức: advice from stats.advice', () => {
+  const f = h.feel;
+
+  /** LevelSection on its own, with the advice and feels given rather than derived. */
+  function openLevel(over: Partial<HabitStats>, hb: Habit = habit('h1', { startDate: '2026-10-15' })) {
+    const data = day({ habits: [hb], checkIns: WEEK });
+    load(data);
+    const stats: HabitStats = { ...habitStats(data, hb, TODAY), ...over };
+    const location = memoryLocation({ path: '/habit/h1', record: true });
+    render(
+      <Router hook={location.hook}>
+        <LevelSection habit={hb} stats={stats} />
+      </Router>,
+    );
+    return location;
+  }
+  const buttons = () => screen.getAllByRole('button').map((b) => b.textContent);
+  const lightFeels: HabitStats['feel'] = { recent: ['light', 'light'], signal: 'light' };
+
+  it('steady upgrade: the v1 line with Thu nhỏ lại and Nâng lên một chút, and no why link without feels', () => {
+    openLevel({ advice: { kind: 'upgrade', reason: 'steady', done: 14, window: 14 } });
+    expect(screen.getByText(h.level.upgradeLine(14, 14))).toBeInTheDocument();
+    expect(buttons()).toEqual([h.level.shrink, h.level.upgrade]);
+    expect(screen.queryByRole('link', { name: f.why })).toBeNull();
+  });
+
+  it('light upgrade on the start level says the two-minute version is meant to feel light', () => {
+    openLevel({ advice: { kind: 'upgrade', reason: 'light', done: 13, window: 14 }, feel: lightFeels });
+    expect(screen.getByText(f.adviceLightStart(13, 14))).toBeInTheDocument();
+    expect(buttons()).toEqual([h.level.shrink, h.level.upgrade]);
+    expect(screen.getByRole('link', { name: f.why })).toBeInTheDocument();
+  });
+
+  it('light upgrade on a later level says boredom is normal', () => {
+    const later = habit('h1', {
+      startDate: '2026-09-01',
+      levels: [
+        { from: '2026-09-01', text: 'Mở sách, đọc 1 trang', reason: 'start' },
+        { from: '2026-09-25', text: 'Đọc 2 trang', reason: 'upgrade' },
+      ],
+    });
+    openLevel({ advice: { kind: 'upgrade', reason: 'light', done: 12, window: 14 }, feel: lightFeels }, later);
+    expect(screen.getByText(f.adviceLight(12, 14))).toBeInTheDocument();
+    expect(screen.getByText(h.level.daily('Đọc 2 trang'))).toBeInTheDocument();
+  });
+
+  it('heavy: the shrink line, and only Thu nhỏ lại', () => {
+    openLevel({ advice: { kind: 'shrink' }, feel: { recent: ['heavy'], signal: 'heavy' } });
+    expect(screen.getByText(f.adviceHeavy)).toBeInTheDocument();
+    expect(buttons()).toEqual([h.level.shrink]);
+  });
+
+  it('cue: points at the cue, and Gắn sau việc khác starts the re-anchor', async () => {
+    openLevel({ advice: { kind: 'cue' }, feel: lightFeels });
+    expect(screen.getByText(f.adviceCue)).toBeInTheDocument();
+    expect(buttons()).toEqual([h.level.shrink, h.missedTwice.reanchor]);
+    await userEvent.click(screen.getByRole('button', { name: h.missedTwice.reanchor }));
+    expect(startReanchor).toHaveBeenCalledWith('h1');
+  });
+
+  it('no advice: no line and only Thu nhỏ lại; recent feels show as a fact, with the why link', async () => {
+    const location = openLevel({ advice: null, feel: { recent: ['right', 'light', 'right'] } });
+    expect(screen.getByText(f.recent('nhẹ quá 1 lần, vừa sức 2 lần'))).toBeInTheDocument();
+    expect(buttons()).toEqual([h.level.shrink]);
+    await userEvent.click(screen.getByRole('link', { name: f.why }));
+    expect(location.history?.at(-1)).toBe('/about/vua-suc');
+  });
+
+  it('no advice and no feels: nothing but the level and Thu nhỏ lại', () => {
+    openLevel({ advice: null, feel: { recent: [] } });
+    expect(screen.queryByText(/Gần đây bạn thấy/)).toBeNull();
+    expect(screen.queryByRole('link', { name: f.why })).toBeNull();
+    expect(buttons()).toEqual([h.level.shrink]);
+  });
+
+  it('missed twice in the sheet: the amber block is the only advice, with no Nâng lên một chút (a v1 change)', () => {
+    // Done every day from 20/09 to 19/10 (two "Nhẹ quá" at the end), then two misses: still 12 of the
+    // last 14 and a month on the level, which v1 offered an upgrade for.
+    const start = '2026-09-20';
+    const reps = Array.from({ length: diffDays('2026-10-19', start) + 1 }, (_, i) => {
+      const date = addDays(start, i);
+      return date >= '2026-10-18' ? doneWith(date, { feel: 'light' }) : done('h1', date);
+    });
+    openSheet(day({ habits: [habit('h1', { startDate: start })], checkIns: [...reps, missed('h1', '2026-10-20'), missed('h1', '2026-10-21')] }));
+    expect(screen.getByText(h.missedTwice.text)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: h.level.upgrade })).toBeNull();
+    expect(screen.queryByText(f.adviceLightStart(12, 14))).toBeNull();
+    expect(screen.queryByText(h.level.upgradeLine(12, 14))).toBeNull();
+    expect(screen.getByText(f.recent('nhẹ quá 2 lần'))).toBeInTheDocument();
+  });
+
+  it('after Nâng lên một chút is saved, focus waits on the Mức mỗi lần heading instead of falling to the page', async () => {
+    const start = '2026-09-20';
+    const reps = Array.from({ length: diffDays(TODAY, start) }, (_, i) => done('h1', addDays(start, i)));
+    openSheet(day({ habits: [habit('h1', { startDate: start })], checkIns: reps }));
+    await userEvent.click(screen.getByRole('button', { name: h.level.upgrade }));
+    await userEvent.type(within(dialogNamed(h.level.upgradeTitle)).getByRole('textbox'), 'Đọc 2 trang{Enter}');
+    expect(screen.queryByRole('button', { name: h.level.upgrade })).toBeNull();
+    expect(screen.getByRole('heading', { level: 3, name: h.level.heading })).toHaveFocus();
   });
 });

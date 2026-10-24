@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi as vitest } from 'vitest';
 import { footerHeight } from './footerInset';
-import { PinnedFooter, RowButton, Screen } from './Layout';
+import { Banner, PinnedFooter, RowButton, Screen } from './Layout';
 
 afterEach(() => vitest.restoreAllMocks());
 
@@ -47,6 +47,43 @@ describe('Screen focusTitle', () => {
   });
 });
 
+describe('Screen footerSticky', () => {
+  const footerOf = (container: HTMLElement) => container.querySelector('button')?.parentElement as HTMLElement;
+
+  it('pins the footer by default and lets it scroll with footerSticky={false}', () => {
+    const footer = <button type="button">Xong</button>;
+    const { container, rerender } = render(<Screen title="Nhìn lại tuần qua" footer={footer} />);
+    expect(footerOf(container).className).not.toMatch(/footerStatic/);
+    rerender(<Screen title="Nhìn lại tuần qua" footer={footer} footerSticky={false} />);
+    expect(footerOf(container).className).toMatch(/footerStatic/);
+    // The same footer element: a note losing focus does not remount the primary button.
+    const button = screen.getByRole('button', { name: 'Xong' });
+    rerender(<Screen title="Nhìn lại tuần qua" footer={footer} />);
+    expect(screen.getByRole('button', { name: 'Xong' })).toBe(button);
+  });
+});
+
+describe('Banner', () => {
+  it('names an action by ariaLabel when its visible label is shared on screen', () => {
+    const later = vitest.fn();
+    render(
+      <Banner
+        text="Một tuần đã qua."
+        actions={[
+          { label: 'Nhìn lại tuần', onClick: () => {} },
+          { label: 'Để sau', ariaLabel: 'Để sau, nhìn lại tuần', onClick: later },
+        ]}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Để sau, nhìn lại tuần' });
+    // The visible text stays the short label, and starts the accessible name (label in name).
+    expect(button).toHaveTextContent(/^Để sau$/);
+    fireEvent.click(button);
+    expect(later).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Nhìn lại tuần' })).not.toHaveAttribute('aria-label');
+  });
+});
+
 describe('PinnedFooter', () => {
   it('reports its height while mounted, so toasts can sit above it', () => {
     vitest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -77,7 +114,7 @@ describe('RowButton', () => {
   });
 
   it('adds nothing without a sub', () => {
-    render(<RowButton label="Thêm một người" onClick={() => {}} />);
-    expect(screen.getByRole('button').textContent).toBe('Thêm một người');
+    render(<RowButton label="Thêm câu “Tôi là người…”" onClick={() => {}} />);
+    expect(screen.getByRole('button').textContent).toBe('Thêm câu “Tôi là người…”');
   });
 });

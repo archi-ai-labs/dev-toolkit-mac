@@ -1,5 +1,5 @@
 // Regression tests: undo-bound toasts, focus when a pressed control goes away, a prep left on a
-// deleted entry, and the cue line of Vòng thói quen.
+// deleted entry, and the cue line of the habit loop (Thói quen này diễn ra thế nào).
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -176,12 +176,12 @@ describe('a lever save that is refused says so', () => {
   });
 });
 
-describe('Vòng thói quen cue line', () => {
+describe('Habit loop cue line (Lúc bắt đầu)', () => {
   it('is when and where; the Dễ thấy setup is not spliced after "thấy"', () => {
     openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', laws: { obvious: { cue: 'Đặt sách lên bàn ăn từ tối hôm trước' } } })] }));
     expect(screen.getByText('sau khi pha cà phê, ở bàn ăn')).toBeInTheDocument();
     expect(screen.queryByText(/thấy đặt sách/)).not.toBeInTheDocument();
-    // The setup keeps its own row under Bốn đòn bẩy.
+    // The setup keeps its own row under Cách để dễ giữ thói quen.
     expect(screen.getByText('Đặt sách lên bàn ăn từ tối hôm trước')).toBeInTheDocument();
   });
 });

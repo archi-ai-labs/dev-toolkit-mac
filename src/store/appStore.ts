@@ -45,9 +45,31 @@ export function currentCtx(): Ctx {
   return makeCtx(useAppStore.getState().data.settings.dayStartMin);
 }
 
+export interface ApplyOptions {
+  /** Takes a new undo snapshot under this label (the toast's "Hoàn tác"). */
+  undoLabel?: string;
+  /** v1.2 (SPEC §14.6 Undo): keeps the current snapshot and label untouched when undo?.label equals
+   *  this, so the feel choices on a check-off toast leave its "Hoàn tác" restoring the state before the
+   *  check-off. Otherwise it behaves as an unlabelled apply. `undoLabel` wins when both are given. */
+  extendUndo?: string;
+  /** For a change that stands on its own, whatever the snapshot undoes (R1's dismissal of the Ngày
+   *  offer, SPEC §14.2): the command also runs on the current snapshot, which keeps its label, so a
+   *  later "Hoàn tác" restores everything but this change. `undoLabel` wins when both are given. */
+  keepOnUndo?: boolean;
+}
+
+function nextUndo(s: AppState, opts: ApplyOptions | undefined, also: (d: AppData) => AppData): AppState['undo'] {
+  if (opts?.undoLabel) return { label: opts.undoLabel, data: s.data };
+  if (opts?.keepOnUndo && s.undo) return { label: s.undo.label, data: also(s.undo.data) };
+  // The label names the action the snapshot undoes: a change made under another label, or after the
+  // snapshot already went, must not ride on it.
+  if (opts?.extendUndo !== undefined && s.undo?.label === opts.extendUndo) return s.undo;
+  return null;
+}
+
 /** Runs a pure command against the current document and commits the result.
  *  Throws DomainError (from the command, or INVALID_INPUT while read-only). */
-export function apply<I>(cmd: Command<I>, input: I, opts?: { undoLabel?: string }): AppData {
+export function apply<I>(cmd: Command<I>, input: I, opts?: ApplyOptions): AppData {
   const s = useAppStore.getState();
   if (s.status === 'readOnly') throw new DomainError('INVALID_INPUT', 'readOnly');
   const ctx = makeCtx(s.data.settings.dayStartMin);
@@ -55,11 +77,9 @@ export function apply<I>(cmd: Command<I>, input: I, opts?: { undoLabel?: string 
   if (next === s.data) return next;
   const stamped: AppData = { ...next, rev: s.data.rev + 1, updatedAt: ctx.now };
   // An unlabelled change after a labelled one makes the old snapshot unsafe to restore: it is
-  // dropped (and with it the toast's "Hoàn tác", see the subscription above).
-  useAppStore.setState({
-    data: stamped,
-    undo: opts?.undoLabel ? { label: opts.undoLabel, data: s.data } : null,
-  });
+  // dropped (and with it the toast's "Hoàn tác", see the subscription above). An extended one
+  // keeps it, and restoring it also undoes this change; a kept one is made on it too.
+  useAppStore.setState({ data: stamped, undo: nextUndo(s, opts, (d) => cmd(d, input, ctx)) });
   return stamped;
 }
 

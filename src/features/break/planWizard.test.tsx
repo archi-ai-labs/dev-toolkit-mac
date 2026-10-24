@@ -383,7 +383,7 @@ describe('BW-review', () => {
     review();
     expect(screen.getByRole('heading', { level: 1, name: `Kế hoạch bớt: ${PHONE}` })).toHaveFocus();
     expect(screen.getByRole('progressbar', { name: 'Bước 3 trên 3' })).toBeInTheDocument();
-    expect(screen.getByText('Tín hiệu: Chuông báo thức reo, 06:30, ở phòng ngủ')).toBeInTheDocument();
+    expect(screen.getByText(b.review.cue('Chuông báo thức reo, 06:30, ở phòng ngủ'))).toBeInTheDocument();
     expect(screen.getByText('Chuyển cục sạc ra khỏi phòng ngủ')).toBeInTheDocument();
     expect(screen.getByText(b.review.howToTrack)).toBeInTheDocument();
 
@@ -468,7 +468,7 @@ describe('BW-review', () => {
     // The wizard steps are gone: the base (the entry sheet, depth 1) was replaced by Ngày.
     expect(navState().nepDepth).toBe(1);
     expect(useUIStore.getState().planStarted).toEqual({ entryId: 'e2' });
-    expect(toast()?.text).toBe(b.review.started);
+    expect(toast()?.text).toBe(b.review.started(PHONE));
   });
 
   it('a refused commit keeps the draft, says so, and can be tried again', async () => {
@@ -868,6 +868,6 @@ describe('in the app', () => {
     await settle();
     expect(hash()).toBe('/');
     expect(plans()).toHaveLength(1);
-    expect(toast()?.text).toBe(b.review.started);
+    expect(toast()?.text).toBe(b.review.started(PHONE));
   });
 });

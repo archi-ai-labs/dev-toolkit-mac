@@ -12,6 +12,7 @@ import { Button } from '../../ui/Button';
 import { Screen, SectionHeading, StepHeader } from '../../ui/Layout';
 import { attempt } from '../habit/actions';
 import styles from './sheet.module.css';
+import { LeverButtons } from './SlipCheck';
 import { useStartReplacement } from './start';
 
 const rf = vi.breakPlan.reflect;
@@ -193,13 +194,7 @@ export function PlanReflect({ id }: { id: string }) {
 
         <section className={styles.section}>
           <SectionHeading>{rf.adjustAsk}</SectionHeading>
-          <div className={styles.levers}>
-            {LEVERS.map((lever) => (
-              <Button key={lever} variant="secondary" size="sm" className={styles.leverButton} onClick={() => adjust(lever)}>
-                {vi.breakPlan.leverNames[lever]}
-              </Button>
-            ))}
-          </div>
+          <LeverButtons onPick={adjust} />
         </section>
 
         {hasReplacement ? null : (

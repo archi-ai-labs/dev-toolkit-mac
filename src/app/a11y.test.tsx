@@ -1,16 +1,21 @@
 // Id integrity across screens, through the whole app: no duplicate ids, no aria idref that points
 // at nothing, and one <h1> on screen.
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { vi as copy } from '../copy/vi';
 import { byId, identity } from '../domain/__fixtures__/builders';
 import { emptyData } from '../domain/empty';
+import { reviewWeek } from '../domain/review';
+import { runsInOrder } from '../domain/scorecardRuns';
 import { makeDemoData } from '../domain/seed';
+import { addDays } from '../domain/time';
 import { setFixedNow } from '../platform/clock';
 import { newId } from '../platform/ids';
-import { at, day, NOW, renderApp, resetStores, settle, TODAY } from '../test/appHarness';
+import { at, day, hashPath, NOW, renderApp, resetStores, settle, TODAY, topDialog } from '../test/appHarness';
 
 const IDREFS = ['aria-describedby', 'aria-labelledby', 'aria-controls'];
+/** Demo H5: asked about its feel on today's check-off. */
+const H5 = 'Rót cốc nước để sẵn cạnh giường';
 
 function expectIntegrity() {
   const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
@@ -69,6 +74,70 @@ describe('id integrity', () => {
       expectIntegrity();
     });
   }
+
+  // v1.2 screens (SPEC §14.8 "Accessibility"), on the demo: R1 in both modes, S1, S2, S3 for every
+  // stored run (the baseline shows the first-run view), and the two new cards.
+  const week = reviewWeek(TODAY);
+  const reflectPaths: [string, string][] = [
+    ['R1 full mode', `/review/${week}`],
+    ['R1 notes mode', `/review/${addDays(week, -7)}`],
+    ['S1', '/scorecard/again'],
+    ['S2', '/scorecard/again/rate'],
+    ...runsInOrder(demo).map((run): [string, string] => [`S3 (${run.kind})`, `/scorecard/runs/${run.id}`]),
+    ['card vua-suc', '/about/vua-suc'],
+    ['card nhin-lai', '/about/nhin-lai'],
+  ];
+  for (const [label, path] of reflectPaths) {
+    it(`demo ${label}`, async () => {
+      resetStores(demo);
+      at(path, 1);
+      renderApp();
+      await settle();
+      expect(hashPath()).toBe(path);
+      expectIntegrity();
+    });
+  }
+
+  it('R1 with the Nâng lên một chút dialog open over it', async () => {
+    resetStores(demo);
+    at(`/review/${week}`, 1);
+    renderApp();
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: copy.review.habit.adviceName(copy.review.habit.upgrade, 'Mở sách, đọc 1 trang') }));
+    await settle();
+    expect(document.querySelector('dialog[open]')).not.toBeNull();
+    expectIntegrity();
+  });
+
+  it('the check-off toast with feel choices', async () => {
+    resetStores(demo);
+    at('/', 0);
+    renderApp();
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: copy.today.checkLabel(H5) }));
+    await settle();
+    const group = screen.getByRole('group', { name: copy.habit.feel.askToast });
+    for (const b of within(group).getAllByRole('button')) expect(b).toHaveAttribute('aria-pressed', 'false');
+    expectIntegrity();
+  });
+
+  it('the habit sheet with its feel group open', async () => {
+    resetStores(demo);
+    at('/', 0);
+    renderApp();
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: (name) => /^(Sau khi|Khi) /u.test(name) && name.endsWith(`: ${H5}`) }));
+    await settle();
+    // The sheet's own Đã làm (Ngày's backfill block has one too).
+    fireEvent.click(within(topDialog()).getByRole('button', { name: copy.habit.today.markDone }));
+    await settle();
+    const sheet = topDialog();
+    const reveal = within(sheet).getByRole('button', { name: copy.habit.feel.reveal });
+    expect(reveal).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById(reveal.getAttribute('aria-controls') ?? '')).not.toBeNull();
+    expect(within(sheet).getByRole('group', { name: copy.habit.feel.ask })).toBeInTheDocument();
+    expectIntegrity();
+  });
 
   it('the plan wizard, step by step', async () => {
     if (!free) throw new Error('the demo has a − entry without a plan');

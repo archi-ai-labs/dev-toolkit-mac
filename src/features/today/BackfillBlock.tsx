@@ -29,13 +29,16 @@ function inputFor(habitId: Id, date: DateKey, answer: Answer): LogDayInput {
 /** Unlogged days inside the backfill window, newest first (Flow C step 2). One tap answers a row and
  *  it disappears. The word is always "chưa ghi": an unlogged day is not a miss until the user says so.
  *  `onLeave` runs when an answer or "Để sau" makes the whole block go away; the focused button goes
- *  with it, so the screen moves focus to something outside the block. */
+ *  with it, so the screen moves focus to something outside the block. `showLater={false}` drops
+ *  "Để sau" where dismissing would mean nothing (R1's range-filtered block, SPEC §14.4). */
 export function BackfillBlock({
   pending,
   onLeave,
+  showLater = true,
 }: {
   pending: readonly { habitId: Id; date: DateKey }[];
   onLeave?: () => void;
+  showLater?: boolean;
 }) {
   const data = useData();
   const { today } = useToday();
@@ -115,9 +118,11 @@ export function BackfillBlock({
             {vi.today.backfillMore(more)}
           </Button>
         ) : null}
-        <Button variant="text" onClick={later}>
-          {vi.today.backfillLater}
-        </Button>
+        {showLater ? (
+          <Button variant="text" onClick={later}>
+            {vi.today.backfillLater}
+          </Button>
+        ) : null}
       </div>
     </div>
   );

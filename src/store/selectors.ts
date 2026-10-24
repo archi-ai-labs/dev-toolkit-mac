@@ -1,10 +1,26 @@
 import { useMemo } from 'react';
 import { anchorCandidates } from '../domain/anchors';
 import { avoidedTotal, isLive, livePlanFor } from '../domain/breakPlan';
-import { habitStats, pendingConfirmations } from '../domain/rhythm';
+import { feelOn } from '../domain/feel';
+import { reflectHistory, reviewOffered, reviewWeek, weekSummary, type ReflectHistoryItem } from '../domain/review';
+import { getCheckIn, habitStats, pendingConfirmations } from '../domain/rhythm';
 import { sortedEntries } from '../domain/scorecard';
+import { previousRun, scorecardDiff } from '../domain/scorecardRuns';
+import { weekdayOf } from '../domain/time';
 import { buildTimeline } from '../domain/timeline';
-import type { BreakPlan, DateKey, HabitDraft, Id, Identity, Minute, ScorecardEntry } from '../domain/types';
+import type {
+  BreakPlan,
+  DateKey,
+  Feel,
+  HabitDraft,
+  Id,
+  Identity,
+  Minute,
+  RunDiff,
+  ScorecardEntry,
+  ScorecardRun,
+  WeekSummary,
+} from '../domain/types';
 import { identitySummaries } from '../domain/votes';
 import { useClock } from '../platform/clock';
 import { useAppStore } from './appStore';
@@ -106,4 +122,62 @@ export function usePlanSummaries(): PlanSummary[] {
     }
     return out.sort((a, b) => a.entry.order - b.entry.order);
   }, [data]);
+}
+
+// ---------- reflection (v1.2, SPEC §14) ----------
+
+/** R1 full mode. Only for week === reviewWeek(today); notes mode reads data.weeklyReviews[week] instead. */
+export function useWeekSummary(week: DateKey): WeekSummary {
+  const data = useData();
+  const { today } = useToday();
+  return useMemo(() => weekSummary(data, week, today), [data, week, today]);
+}
+
+/** The Ngày foot offer: the week it is for, and whether today is its Sunday (vi.review.offerSunday
+ *  rather than vi.review.offer). null while reviewOffered is false. */
+export function useReviewOffer(nowMin: Minute): { week: DateKey; sunday: boolean } | null {
+  const data = useData();
+  const { today } = useToday();
+  return useMemo(
+    () => (reviewOffered(data, today, nowMin) ? { week: reviewWeek(today), sunday: weekdayOf(today) === 0 } : null),
+    [data, today, nowMin],
+  );
+}
+
+/** The feel choices on a check-off toast: whether that day's check-in is still done (the group hides
+ *  once it is not), and its feel, which is the pressed choice. */
+export function useCheckInFeel(target: { habitId: Id; date: DateKey } | undefined): { done: boolean; feel?: Feel } {
+  const habitId = target?.habitId;
+  const date = target?.date;
+  const done = useAppStore((s) =>
+    habitId !== undefined && date !== undefined ? getCheckIn(s.data.checkIns, habitId, date)?.status === 'done' : false,
+  );
+  const feel = useAppStore((s) =>
+    habitId !== undefined && date !== undefined ? feelOn(s.data.checkIns, habitId, date) : undefined,
+  );
+  return feel ? { done, feel } : { done };
+}
+
+/** Bản thân "Các lần trước", newest first. */
+export function useReflectHistory(): ReflectHistoryItem[] {
+  const data = useData();
+  return useMemo(() => reflectHistory(data), [data]);
+}
+
+export interface RunDiffView {
+  run: ScorecardRun;
+  /** The run S3 compares against; its `on` dates the lead. Absent for the first run. */
+  previous?: ScorecardRun;
+  diff: RunDiff;
+}
+
+/** S3: the stored run, its predecessor and the diff between them. undefined for an unknown id. */
+export function useRunDiff(id: Id): RunDiffView | undefined {
+  const data = useData();
+  return useMemo(() => {
+    const run = data.scorecardRuns[id];
+    if (!run) return undefined;
+    const previous = previousRun(data, id);
+    return { run, ...(previous ? { previous } : {}), diff: scorecardDiff(data, previous, run) };
+  }, [data, id]);
 }

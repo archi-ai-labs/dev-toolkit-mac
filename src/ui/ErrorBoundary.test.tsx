@@ -19,6 +19,7 @@ vi.mock('./Layout', async (importOriginal) => {
   };
 });
 
+import { vi as copy } from '../copy/vi';
 import * as persistence from '../store/persistence';
 import { ErrorBoundary } from './ErrorBoundary';
 
@@ -64,22 +65,22 @@ describe('ErrorBoundary', () => {
   it('replaces a failed screen with the fallback', () => {
     renderAt('/settings');
     expect(screen.getByRole('heading', { level: 1, name: TITLE })).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Về Ngày' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: copy.status.errorBoundary.backToToday })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tải dữ liệu gốc' })).toBeInTheDocument();
   });
 
-  it('"Về Ngày" goes to Ngày and renders again', async () => {
+  it('"Về mục Ngày" goes to Ngày and renders again', async () => {
     const location = renderAt('/settings');
     crash.on = false;
-    await userEvent.click(screen.getByRole('button', { name: 'Về Ngày' }));
+    await userEvent.click(screen.getByRole('button', { name: copy.status.errorBoundary.backToToday }));
     await waitFor(() => expect(screen.getByText('Ngày của bạn')).toBeInTheDocument());
     expect(location.history?.at(-1)).toBe('/');
   });
 
-  it('"Về Ngày" on Ngày itself retries in place', async () => {
+  it('"Về mục Ngày" on Ngày itself retries in place', async () => {
     renderAt('/');
     crash.on = false;
-    await userEvent.click(screen.getByRole('button', { name: 'Về Ngày' }));
+    await userEvent.click(screen.getByRole('button', { name: copy.status.errorBoundary.backToToday }));
     expect(screen.getByText('Ngày của bạn')).toBeInTheDocument();
   });
 

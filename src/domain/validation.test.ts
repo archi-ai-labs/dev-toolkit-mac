@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from './errors';
+import { BASELINE_RUN_ID } from './migrations';
+import { reflectHistory } from './review';
 import { SCHEMA_VERSION, type AppData, type BreakPlan } from './types';
 import { backupSummary, defaultProgress, defaultSettings, makeBackup, parseBackup, repairPlans, validateAppData } from './validation';
 
 const fixtures = import.meta.glob('./__fixtures__/*.json', { eager: true, import: 'default' });
 /** The current-schema sample: validateAppData expects a migrated document. */
-const sample = fixtures['./__fixtures__/v2.sample.json'];
+const sample = fixtures['./__fixtures__/v3.sample.json'];
 
 type Json = Record<string, unknown>;
 
-/** A deep copy of the v2 sample with `edit` applied. */
+/** A deep copy of the v3 sample with `edit` applied. */
 function variant(edit: (d: Json) => void = () => {}): Json {
   const d = structuredClone(sample) as Json;
   edit(d);
@@ -52,7 +54,7 @@ function failure(raw: unknown): { code: string; detail: unknown } {
 }
 
 describe('validateAppData', () => {
-  it('accepts the v2 sample unchanged, as a fresh copy', () => {
+  it('accepts the v3 sample unchanged, as a fresh copy', () => {
     const out = validateAppData(sample);
     expect(out).toEqual(sample);
     expect(out).not.toBe(sample);
@@ -143,12 +145,14 @@ describe('validateAppData', () => {
       checkIns: {},
       breakPlans: {},
       progress: defaultProgress(),
+      weeklyReviews: {},
+      scorecardRuns: {},
     };
     expect(validateAppData(empty)).toEqual(empty);
   });
 
   it('throws SCHEMA_NEWER for a newer document', () => {
-    expect(failure(variant(set('schemaVersion', SCHEMA_VERSION + 1)))).toEqual({ code: 'SCHEMA_NEWER', detail: 3 });
+    expect(failure(variant(set('schemaVersion', SCHEMA_VERSION + 1)))).toEqual({ code: 'SCHEMA_NEWER', detail: 4 });
   });
 
   const wrongShapes: [string, unknown, string][] = [
@@ -157,6 +161,7 @@ describe('validateAppData', () => {
     ['no schemaVersion', variant(remove('schemaVersion')), 'schemaVersion'],
     ['old schemaVersion', variant(set('schemaVersion', 0)), 'schemaVersion'],
     ['a v1 document that was not migrated', variant(set('schemaVersion', 1)), 'schemaVersion'],
+    ['a v2 document that was not migrated', variant(set('schemaVersion', 2)), 'schemaVersion'],
     ['negative rev', variant(set('rev', -1)), 'rev'],
     ['fractional rev', variant(set('rev', 1.5)), 'rev'],
     ['bad createdAt', variant(set('createdAt', 'yesterday')), 'createdAt'],
@@ -239,6 +244,19 @@ describe('backups', () => {
     expect(parseBackup(text)).toEqual({ ok: false, reason: 'newer' });
   });
 
+  it('migrates a v1.1 backup (schema 2), building its baseline run from the file', () => {
+    const v2 = fixtures['./__fixtures__/v2.sample.json'] as Json;
+    const parsed = parseBackup(envelope({ appVersion: '1.1.0', data: v2 }));
+    if (!parsed.ok) throw new Error(`rejected: ${parsed.reason}`);
+    expect(parsed.data.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(parsed.data.weeklyReviews).toEqual({});
+    expect(Object.values(parsed.data.scorecardRuns).map((r) => ({ id: r.id, kind: r.kind, at: r.at }))).toEqual([
+      { id: BASELINE_RUN_ID, kind: 'baseline', at: v2.updatedAt },
+    ]);
+    // The baseline is only the "before" of the next re-run, never a history row.
+    expect(reflectHistory(parsed.data)).toEqual([]);
+  });
+
   it('summarises active entries, live habits and done check-ins for the preview', () => {
     expect(backupSummary(data)).toEqual({ entries: 7, habits: 2, done: 3 });
   });
@@ -254,7 +272,7 @@ const TV = 'bp-tv'; // ended
 const plansOf = (raw: unknown) => validateAppData(raw).breakPlans;
 
 describe('break plans', () => {
-  it('round-trips the v2 plans unchanged', () => {
+  it('round-trips the sample plans unchanged', () => {
     expect(plansOf(sample)).toEqual(samplePlans);
     const once = validateAppData(sample);
     expect(validateAppData(JSON.parse(JSON.stringify(once)))).toEqual(once);
@@ -432,5 +450,122 @@ describe('break plans', () => {
       expect(JSON.stringify(plans)).toBe(before);
       expect(repairPlans(data.entries, once, data.habits, data.identities)).toEqual(once);
     });
+  });
+});
+
+// ---------- reflection (SPEC §14.3) ----------
+
+const READ_17 = 'checkIns.hb-read|2026-10-17';
+const READ_18 = 'checkIns.hb-read|2026-10-18';
+const SKIP_19 = 'checkIns.hb-read|2026-10-19';
+const WEEK = '2026-10-12';
+const RUN = 'run-oct';
+
+describe('reflection records', () => {
+  it('round-trips v3 feels, reviews and runs, also through JSON', () => {
+    const out = validateAppData(sample);
+    expect(out.checkIns['hb-read|2026-10-18']).toMatchObject({ status: 'done', feel: 'light', feelAsked: true });
+    expect(out.weeklyReviews).toEqual((sample as AppData).weeklyReviews);
+    expect(out.scorecardRuns).toEqual((sample as AppData).scorecardRuns);
+    expect(validateAppData(JSON.parse(JSON.stringify(out)))).toEqual(out);
+  });
+
+  it('defaults weeklyReviews and scorecardRuns to {} when absent', () => {
+    const out = validateAppData(
+      variant((d) => {
+        remove('weeklyReviews')(d);
+        remove('scorecardRuns')(d);
+      }),
+    );
+    expect(out.weeklyReviews).toEqual({});
+    expect(out.scorecardRuns).toEqual({});
+  });
+
+  it('drops a feelAsked that is not true, and feel or feelAsked on a check-in that is not done', () => {
+    const out = validateAppData(
+      variant((d) => {
+        set(`${READ_18}.feelAsked`, 'yes')(d);
+        set(`${SKIP_19}.feel`, 'heavy')(d);
+        set(`${SKIP_19}.feelAsked`, true)(d);
+      }),
+    );
+    expect(out.checkIns['hb-read|2026-10-18']).toMatchObject({ feel: 'light' });
+    expect(out.checkIns['hb-read|2026-10-18']).not.toHaveProperty('feelAsked');
+    expect(out.checkIns['hb-read|2026-10-19']).not.toHaveProperty('feel');
+    expect(out.checkIns['hb-read|2026-10-19']).not.toHaveProperty('feelAsked');
+  });
+
+  it('reads progress.reviewDismissedWeek', () => {
+    expect(validateAppData(variant(set('progress.reviewDismissedWeek', WEEK))).progress.reviewDismissedWeek).toBe(WEEK);
+    expect(failure(variant(set('progress.reviewDismissedWeek', 'last week')))).toEqual({
+      code: 'INVALID_INPUT',
+      detail: 'progress.reviewDismissedWeek',
+    });
+  });
+
+  it('reads progress.feelAskedOn as a DateKey and drops anything else', () => {
+    expect(validateAppData(variant(set('progress.feelAskedOn', '2026-10-22'))).progress.feelAskedOn).toBe('2026-10-22');
+    for (const bad of ['hôm nay', 20261022, true, null]) {
+      expect(validateAppData(variant(set('progress.feelAskedOn', bad))).progress).not.toHaveProperty('feelAskedOn');
+    }
+  });
+
+  it('trims and caps review notes and drops empty ones', () => {
+    const out = validateAppData(
+      variant((d) => {
+        set(`weeklyReviews.${WEEK}.helped`, '  Để sách sẵn  ')(d);
+        set(`weeklyReviews.${WEEK}.hard`, '   ')(d);
+        set(`weeklyReviews.${WEEK}.next`, 'a'.repeat(250))(d);
+      }),
+    ).weeklyReviews[WEEK];
+    expect(out?.helped).toBe('Để sách sẵn');
+    expect(out).not.toHaveProperty('hard');
+    expect(out?.next).toBe('a'.repeat(200));
+  });
+
+  it('drops a review whose week is not a Monday', () => {
+    const tuesday = '2026-10-13';
+    const out = validateAppData(
+      variant(set(`weeklyReviews.${tuesday}`, { week: tuesday, at: '2026-10-18T14:00:00.000Z', next: 'x' })),
+    );
+    expect(Object.keys(out.weeklyReviews)).toEqual([WEEK]);
+  });
+
+  it('keeps the first of repeated run entry ids and drops a run left with no entries', () => {
+    const out = validateAppData(
+      variant((d) => {
+        const entries = (d.scorecardRuns as Record<string, { entries: unknown[] }>)[RUN]?.entries ?? [];
+        set(`scorecardRuns.${RUN}.entries`, [...entries, { id: 'en-coffee', label: 'Pha trà', rating: '-' }])(d);
+        set('scorecardRuns.run-empty', { id: 'run-empty', kind: 'rerun', on: '2026-10-20', at: '2026-10-20T13:00:00.000Z', entries: [] })(d);
+      }),
+    );
+    expect(out.scorecardRuns[RUN]?.entries).toEqual((sample as AppData).scorecardRuns[RUN]?.entries);
+    expect(out.scorecardRuns).not.toHaveProperty('run-empty');
+  });
+
+  it('keeps run entries that name entries no longer in the day', () => {
+    const first = validateAppData(sample).scorecardRuns['run-first'];
+    expect(first?.entries.map((e) => e.id)).toContain('en-old');
+    expect(first?.entries.find((e) => e.id === 'en-breakfast')?.rating).toBeNull();
+  });
+
+  const reflectShapes: [string, (d: Json) => void, string][] = [
+    ['an unknown feel', set(`${READ_17}.feel`, 'tired'), `${READ_17}.feel`],
+    ['a review key that differs from its week', set(`weeklyReviews.${WEEK}.week`, '2026-10-05'), `weeklyReviews.${WEEK}.week`],
+    ['a review week that is not a date', set(`weeklyReviews.${WEEK}.week`, 'tuần trước'), `weeklyReviews.${WEEK}.week`],
+    ['a review without at', remove(`weeklyReviews.${WEEK}.at`), `weeklyReviews.${WEEK}.at`],
+    ['a review note that is not text', set(`weeklyReviews.${WEEK}.next`, 3), `weeklyReviews.${WEEK}.next`],
+    ['a run key that is not its id', set(`scorecardRuns.${RUN}.id`, 'other'), `scorecardRuns.${RUN}.id`],
+    ['a run kind', set(`scorecardRuns.${RUN}.kind`, 'weekly'), `scorecardRuns.${RUN}.kind`],
+    ['a run on that is not a date', set(`scorecardRuns.${RUN}.on`, '2026-10'), `scorecardRuns.${RUN}.on`],
+    ['a run at that is not a time', set(`scorecardRuns.${RUN}.at`, 'tối qua'), `scorecardRuns.${RUN}.at`],
+    ['a run without entries', remove(`scorecardRuns.${RUN}.entries`), `scorecardRuns.${RUN}.entries`],
+    ['a run entry rating', set(`scorecardRuns.${RUN}.entries.2.rating`, '++'), `scorecardRuns.${RUN}.entries[2].rating`],
+    ['a run entry without a label', remove(`scorecardRuns.${RUN}.entries.2.label`), `scorecardRuns.${RUN}.entries[2].label`],
+    ['a run entry role', set(`scorecardRuns.${RUN}.entries.0.role`, 'noon'), `scorecardRuns.${RUN}.entries[0].role`],
+    ['weeklyReviews not an object', set('weeklyReviews', []), 'weeklyReviews'],
+  ];
+  it.each(reflectShapes)('rejects %s with INVALID_INPUT at its path', (_name, edit, path) => {
+    expect(failure(variant(edit))).toEqual({ code: 'INVALID_INPUT', detail: path });
   });
 });

@@ -5,14 +5,14 @@
 export const onboarding = {
   /** ratingCounts as one sentence (O5, and the T4 summary line). Every count is shown, zeros included. */
   counts: (plus: number, minus: number, neutral: number, unrated = 0) =>
-    `${plus} việc có giúp, ${minus} việc đi ngược, ${neutral} việc không ảnh hưởng` +
+    `${plus} việc có giúp, ${neutral} việc không giúp cũng không cản, ${minus} việc đi ngược` +
     (unrated > 0 ? `, ${unrated} việc chưa đánh giá.` : '.'),
 
   welcome: {
     title: 'Bắt đầu từ chính ngày của bạn',
     body: 'Trước khi thêm thói quen mới, hãy xem một ngày bình thường của bạn đang có những gì. Mất khoảng 3 phút.',
     iosIntro:
-      'Trên iPhone, hãy thêm Nếp vào màn hình chính trước khi bắt đầu. Dữ liệu trong Safari và trong ứng dụng ở màn hình chính được giữ riêng.',
+      'Trên iPhone, hãy thêm Nếp vào màn hình chính trước khi bắt đầu. Những gì bạn ghi trong Safari sẽ không hiện khi mở Nếp từ màn hình chính.',
     /** Rendered as an ordered list; the numbers come from the list, not the strings. */
     iosSteps: [
       'Chạm nút Chia sẻ ở thanh dưới của Safari.',
@@ -27,13 +27,13 @@ export const onboarding = {
 
   list: {
     title: 'Kể lại một ngày bình thường, từ lúc thức dậy',
-    lead: 'Chỉ ghi lại, chưa cần đánh giá. Mỗi dòng một việc. Mỗi chỗ nối giữa hai việc là một chỗ có thể gắn thói quen mới.',
+    lead: 'Ghi lần lượt các việc bạn làm trong một ngày, mỗi dòng một việc. Chưa cần đánh giá. Sau này, thói quen mới sẽ được gắn ngay sau một việc trong danh sách.',
     listLabel: 'Các việc trong ngày',
-    caret: (label: string) => `Đang thêm sau: ${label}`,
+    caret: (label: string) => `Việc mới sẽ nằm sau “${label}”`,
     count: (n: number) => `${n} việc`,
     fewHint: 'Một ngày thường có 10 đến 20 việc như vậy. Việc nhỏ cũng tính: tắt báo thức, rót nước.',
     finish: 'Xong, tôi đã kể hết',
-    finishMissing: 'Thêm ít nhất 3 việc nữa để tiếp tục.',
+    finishMissing: 'Cần ít nhất 3 việc giữa lúc thức dậy và lúc đi ngủ để tiếp tục.',
     chipsLabel: 'Gợi ý để nhớ lại:',
     inputLabel: 'Việc tiếp theo',
     inputPlaceholder: 'Việc tiếp theo, ví dụ: Đánh răng',
@@ -44,13 +44,13 @@ export const onboarding = {
     scheduleField: 'Diễn ra',
     compound: (first: string, second: string) => `Tách thành 2 việc: “${first}” và “${second}”?`,
     split: 'Tách',
-    compoundHelp: 'Mỗi việc riêng là một chỗ có thể gắn thói quen mới.',
-    outOfOrder: (time: string, aboveTime: string) => `${time} đang đứng sau ${aboveTime}. Chuyển lên đúng chỗ?`,
+    compoundHelp: 'Tách ra thì sau này bạn có thể gắn thói quen mới ngay sau từng việc.',
+    outOfOrder: (time: string, aboveTime: string) => `Việc lúc ${time} đang nằm sau việc lúc ${aboveTime}. Chuyển lên cho đúng giờ?`,
     move: 'Chuyển',
-    keepOrder: 'Giữ',
+    keepOrder: 'Giữ nguyên',
     /** The time is earlier than the wake bookend, which nothing can be placed above. */
     beforeWake: (time: string, wake: string, wakeTime: string) =>
-      `${time} sớm hơn “${wake}” (${wakeTime}). Đổi giờ “${wake}” thành ${time}?`,
+      `Việc lúc ${time} sớm hơn “${wake}” (${wakeTime}). Đổi giờ “${wake}” thành ${time}?`,
     moveWake: 'Đổi giờ',
     deleted: (label: string) => `Đã xóa “${label}”`,
     reanchorTitle: (n: number, label: string) =>
@@ -63,14 +63,14 @@ export const onboarding = {
   editDay: {
     title: 'Sửa ngày bình thường',
     rerate: 'Đánh giá lại',
-    inversions: (n: number) => `Có ${n} việc có giờ không theo thứ tự. Chạm vào việc để sửa giờ.`,
+    inversions: (n: number) => `Có ${n} việc ghi giờ không theo thứ tự (giờ in đậm). Chạm vào việc để sửa giờ.`,
     /** Appended to the accessible name of a row whose time is out of order. */
     inversionMark: 'giờ không theo thứ tự',
   },
 
   identity: {
     title: 'Bạn muốn trở thành người như thế nào?',
-    body: 'Một câu thôi. Câu này dùng để đánh giá từng việc ở bước sau. Sửa lại lúc nào cũng được.',
+    body: 'Viết một câu ngắn về người bạn muốn trở thành. Ở bước sau, bạn sẽ xem từng việc trong ngày có giúp bạn thành người đó không. Sửa lại lúc nào cũng được.',
     placeholder: 'đọc sách',
     /** Accessible name of the n-th statement field (1-based); the visible prefix is "Tôi là người". */
     statementLabel: (n: number) => (n <= 1 ? 'Tôi là người' : `Tôi là người, câu thứ ${n}`),
@@ -80,15 +80,15 @@ export const onboarding = {
       'ngủ đủ giấc',
       'viết code cẩn thận',
       'học điều mới mỗi ngày',
-      'có mặt cho gia đình',
+      'dành thời gian cho gia đình',
     ],
     outcomeWarning:
-      'Câu này nghe giống một kết quả. Thử viết về người làm được điều đó, ví dụ: “Tôi là người vận động mỗi ngày”.',
+      'Câu này giống một kết quả muốn đạt hơn là một kiểu người. Thử viết về việc bạn sẽ làm đều đặn, ví dụ: “Tôi là người vận động mỗi ngày”.',
     keepStatement: 'Giữ câu này',
     addOutcome: 'Thêm kết quả mong muốn (không bắt buộc)',
     outcomeLabel: 'Kết quả mong muốn',
     outcomePlaceholder: 'giảm 5 kg trước Tết',
-    addAnother: 'Thêm một người nữa',
+    addAnother: 'Thêm một câu nữa',
     missing: 'Viết vài chữ sau “Tôi là người”, hoặc chọn Để sau.',
   },
 
@@ -112,8 +112,8 @@ export const onboarding = {
     title: 'Đây là một ngày của bạn',
     body: 'Chưa cần thay đổi gì. Nhìn rõ mình đang làm gì đã là bước đầu.',
     attachTitle: 'Gắn một thói quen nhỏ vào ngày của bạn',
-    attachBody: 'Thói quen mới sẽ đi ngay sau một việc bạn vẫn làm mỗi ngày. Chọn một chỗ:',
-    noAnchors: 'Chưa có việc nào diễn ra mỗi ngày. Bạn có thể đổi lịch của một việc trong Sửa ngày.',
+    attachBody: 'Chọn một việc bạn vẫn làm mỗi ngày. Bạn sẽ làm thói quen mới ngay sau việc đó.',
+    noAnchors: 'Chưa có việc nào hợp để gắn thói quen mới. Cần một việc diễn ra đều mỗi ngày và không bị đánh giá là đi ngược. Bạn có thể sửa trong Cài đặt, chọn Sửa ngày bình thường.',
     seeDay: 'Xem ngày của tôi',
   },
 

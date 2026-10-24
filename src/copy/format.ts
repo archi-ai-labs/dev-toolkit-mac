@@ -61,6 +61,12 @@ export function formatDateShort(k: DateKey): string {
   return `${weekdayTitle(weekday)} ${pad2(d)}/${pad2(m)}`;
 }
 
+/** '2026-10-12' -> '12/10': the week bounds on R1 and Bản thân (SPEC §14.7). */
+export function formatDayMonth(k: DateKey): string {
+  const { m, d } = civil(k);
+  return `${pad2(d)}/${pad2(m)}`;
+}
+
 /** '2026-10-21' -> '21/10/2026'. */
 export function formatDateNumeric(k: DateKey): string {
   const { y, m, d } = civil(k);

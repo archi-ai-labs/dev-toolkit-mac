@@ -4,7 +4,7 @@
 export const status = {
   recovery: {
     title: 'Không đọc được dữ liệu đã lưu',
-    body: 'Dữ liệu gốc vẫn được giữ nguyên trên máy. Bạn có thể tải về để giữ lại, rồi khôi phục từ một bản sao lưu hoặc bắt đầu lại.',
+    body: 'Nếp chưa mở được dữ liệu đã lưu, nhưng dữ liệu đó vẫn còn trên máy. Bạn có thể tải dữ liệu gốc này về để cất giữ, rồi khôi phục từ một tệp sao lưu hoặc bắt đầu lại.',
     downloadRaw: 'Tải dữ liệu gốc',
     importBackup: 'Khôi phục từ tệp',
     startFresh: 'Bắt đầu lại',
@@ -18,8 +18,8 @@ export const status = {
   },
   /** The recovery screen restores a backup in place: the import route is not reachable from it. */
   restore: {
-    invalid: 'Tệp này không phải bản sao lưu hợp lệ.',
-    newer: 'Bản sao lưu này được tạo bởi phiên bản mới hơn. Hãy cập nhật ứng dụng rồi thử lại.',
+    invalid: 'Nếp không đọc được tệp này. Hãy chọn tệp sao lưu có tên bắt đầu bằng “nep-sao-luu”.',
+    newer: 'Tệp này được tạo từ một bản Nếp mới hơn bản bạn đang dùng. Hãy cập nhật Nếp rồi thử lại.',
     chooseOther: 'Chọn tệp khác',
     preview: (date: string, entries: number, habits: number, done: number) =>
       `Bản sao lưu ngày ${date}: ${entries} việc trong ngày, ${habits} thói quen, ${done} lần đã làm.`,
@@ -38,7 +38,7 @@ export const status = {
   },
   errorBoundary: {
     title: 'Đã có lỗi khi hiển thị màn hình này. Dữ liệu của bạn không bị ảnh hưởng.',
-    backToToday: 'Về Ngày',
+    backToToday: 'Về mục Ngày',
     downloadRaw: 'Tải dữ liệu gốc',
   },
   /** Filename stems; the date is appended as YYYY-MM-DD. */

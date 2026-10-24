@@ -4,6 +4,7 @@ import { markExported } from '../domain/commands';
 import { emptyData } from '../domain/empty';
 import { DomainError, isDomainError } from '../domain/errors';
 import { migrate, schemaVersionOf } from '../domain/migrations';
+import { checkInKey } from '../domain/rhythm';
 import { makeDemoData } from '../domain/seed';
 import { toDateKey } from '../domain/time';
 import { SCHEMA_VERSION, type AppData, type HabitDraft, type ISODateTime } from '../domain/types';
@@ -44,7 +45,7 @@ import { setUpdateReady, showToast, useUIStore } from './uiStore';
 //   in-memory plan draft (breakDraftStore) is dropped. A cross-tab refresh keeps both.
 // - A document migrated from an older schema is stored back one rev higher, so a tab of the older
 //   build that still holds it hears a rev above its own, re-reads, meets the newer schema and goes
-//   read-only (SPEC §13.3).
+//   read-only (SPEC §13.3, §14.3).
 // - While the demo is open, the real document stays in memory (Session.real): a backup taken from
 //   the demo is of the user's data, and real edits whose save was failing are not dropped.
 
@@ -64,7 +65,7 @@ const SNAPSHOTS_PER_REASON = 3;
 /** A failed read at launch is tried again after these pauses before the recovery screen shows. */
 const READ_RETRY_MS = [150, 500];
 /** The update toast waits outside these flows, so a reload never interrupts them. */
-const UPDATE_TOAST_BLOCKED = ['#/new/', '#/onboarding', '#/break/new/'];
+const UPDATE_TOAST_BLOCKED = ['#/new/', '#/onboarding', '#/break/new/', '#/review/', '#/scorecard/again'];
 
 type Timer = ReturnType<typeof setTimeout>;
 
@@ -91,7 +92,7 @@ let session: Session | null = null;
 // ---------- reading ----------
 
 type Loaded =
-  | { kind: 'ok'; data: AppData; raw: string; migrated: boolean }
+  | { kind: 'ok'; data: AppData; raw: string; migrated: boolean; /** schema it was stored with */ from: number }
   | { kind: 'missing' }
   | { kind: 'corrupt'; raw: string }
   | { kind: 'newer' }
@@ -104,7 +105,8 @@ function decode(raw: string): Loaded {
     const version = schemaVersionOf(parsed);
     if (version !== undefined && version > SCHEMA_VERSION) return { kind: 'newer' };
     const data = migrate(parsed);
-    return { kind: 'ok', data, raw, migrated: version !== undefined && version < SCHEMA_VERSION };
+    const from = version ?? SCHEMA_VERSION;
+    return { kind: 'ok', data, raw, migrated: from < SCHEMA_VERSION, from };
   } catch (e) {
     return isDomainError(e, 'SCHEMA_NEWER') ? { kind: 'newer' } : { kind: 'corrupt', raw };
   }
@@ -209,6 +211,41 @@ const bumpRev = (data: AppData): AppData => ({ ...data, rev: data.rev + 1 });
 function withPlans(adopted: AppData, plans: AppData['breakPlans']): AppData {
   const kept = Object.fromEntries(Object.entries(plans).filter(([, p]) => adopted.entries[p.entryId]));
   return { ...adopted, breakPlans: repairPlans(adopted.entries, kept, adopted.habits, adopted.identities) };
+}
+
+/** `adopted`, a document a v1.1 build saved, with the v1.2 records this tab holds (SPEC §14.3): that
+ *  build drops the weekly reviews, the Scorecard runs, the review dismissal, the day's feel ask and
+ *  every feel when it saves, so its document says nothing about them. A feel stays only on a check-in that is still
+ *  done there. The migration built a baseline run from that document; the runs this tab holds are
+ *  older and win, unless there are none. */
+function withReflection(adopted: AppData, mine: AppData): AppData {
+  const checkIns = { ...adopted.checkIns };
+  for (const c of Object.values(mine.checkIns)) {
+    if (c.status !== 'done' || (c.feel === undefined && c.feelAsked === undefined)) continue;
+    const key = checkInKey(c.habitId, c.date);
+    const theirs = checkIns[key];
+    if (theirs?.status !== 'done') continue;
+    checkIns[key] = { ...theirs, ...(c.feel ? { feel: c.feel } : {}), ...(c.feelAsked ? { feelAsked: true } : {}) };
+  }
+  const { reviewDismissedWeek, feelAskedOn } = mine.progress;
+  return {
+    ...adopted,
+    checkIns,
+    weeklyReviews: mine.weeklyReviews,
+    scorecardRuns: Object.keys(mine.scorecardRuns).length > 0 ? mine.scorecardRuns : adopted.scorecardRuns,
+    progress: {
+      ...adopted.progress,
+      ...(reviewDismissedWeek ? { reviewDismissedWeek } : {}),
+      ...(feelAskedOn ? { feelAskedOn } : {}),
+    },
+  };
+}
+
+/** What a tab of an older build could neither see nor remove, kept from this tab's document: the
+ *  plans before schema 2, the reflection records before schema 3. */
+function withUnseen(adopted: AppData, mine: AppData, from: number): AppData {
+  const planned = from < 2 ? withPlans(adopted, mine.breakPlans) : adopted;
+  return from < 3 ? withReflection(planned, mine) : planned;
 }
 
 // ---------- writing ----------
@@ -531,8 +568,8 @@ async function recheckRecovery(s: Session): Promise<void> {
 
 /** Cross-tab and resume: adopt the stored document when another tab saved a newer revision.
  *  Last writer wins; this tab's unsaved edits (an older rev) are dropped. A document saved by a tab
- *  of the older build keeps this tab's plans and is stored back at once, migrated and one rev
- *  higher, so that tab goes read-only before it saves again. */
+ *  of an older build keeps what that build cannot see (withUnseen) and is stored back at once,
+ *  migrated and one rev higher, so that tab goes read-only before it saves again. */
 function refreshFromStorage(s: Session): Promise<void> {
   return enqueue(s, async () => {
     const before = useAppStore.getState();
@@ -549,7 +586,7 @@ function refreshFromStorage(s: Session): Promise<void> {
     s.dataTimer = undefined;
     if (loaded.migrated) {
       s.lastSavedData = null;
-      useAppStore.setState({ data: bumpRev(withPlans(loaded.data, now.data.breakPlans)), undo: null, saveState: 'idle' });
+      useAppStore.setState({ data: bumpRev(withUnseen(loaded.data, now.data, loaded.from)), undo: null, saveState: 'idle' });
       await writeData(s);
       return;
     }

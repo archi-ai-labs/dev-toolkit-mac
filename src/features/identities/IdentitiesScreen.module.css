@@ -1,4 +1,4 @@
-/* "Vì sao?": a text link to the phieu card, with the text-button hit area. */
+/* "Vì sao gọi là phiếu?": a text link to the phieu card under the lead, with the text-button hit area. */
 .why {
   align-self: flex-start;
   display: inline-flex;
@@ -178,4 +178,30 @@
   display: grid;
   gap: var(--space-2);
   margin-block-start: var(--space-6);
+}
+
+/* v1.2 reflection (SPEC §14.4 T2). The top row sits right under the phieu link; "Nhìn lại" follows the
+   plan rows. Mực and Chì only: these rows lead to looking back, not to anything the user built. */
+.reflectTop {
+  margin-block-start: var(--space-2);
+}
+
+.reflect {
+  display: grid;
+  min-inline-size: 0;
+}
+
+/* "Các lần trước" is a row-sized disclosure inside "Nhìn lại", so it takes the row label's type
+   rather than the "Đã cất" group heading's. */
+.historyHeading {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.historyList {
+  margin: 0;
+  padding: 0;
+  padding-inline-start: var(--space-4);
+  list-style: none;
 }

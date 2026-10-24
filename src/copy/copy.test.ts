@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { looksRecurring } from '../domain/breakPlan';
-import type { Candidate } from '../domain/types';
+import type { Candidate, Feel, HabitWeek, LevelAdvice, RhythmState } from '../domain/types';
 import {
   formatDateLong,
+  formatDateNumeric,
+  formatDayMonth,
   formatDateShort,
   formatGap,
   formatSleep,
@@ -10,10 +12,12 @@ import {
   scheduleLabel,
   weekdayList,
 } from './format';
+import { habitWeekLine, planWeekLine, recentFeelsText, type PlanWeekFacts } from './reviewLines';
 import {
   avoidLoggedLine,
   contractText,
   cueLead,
+  feelToastLine,
   habitRowName,
   identityLine,
   noteWithChip,
@@ -23,6 +27,7 @@ import {
   slipNotesLine,
   statementLine,
   voteLine,
+  weekStripLabel,
 } from './sentences';
 import { vi } from './vi';
 
@@ -198,6 +203,18 @@ describe('copy lint (SPEC §10)', () => {
   });
 });
 
+describe('the data copy promises only what Cài đặt does (SPEC §4 T3)', () => {
+  it('wipe and import promise no kept copy, since no screen restores the prewipe or preimport snapshot', () => {
+    const { wipe, import: restore } = vi.settings;
+    const lines = { 'wipe.title': wipe.title, 'wipe.body': wipe.body, replaceNote: restore.replaceNote, replaceNoteDemo: restore.replaceNoteDemo };
+    const promises = Object.entries(lines).filter(([, s]) => /đổi ý|bản sao|phòng khi|giữ lại một/iu.test(s));
+    expect(promises).toEqual([]);
+    // What the user can do instead is said where it matters.
+    expect(wipe.body).toMatch(/sao lưu ra tệp trước\.$/u);
+    expect(restore.replaceNote).toMatch(/sao lưu ra tệp trước\.$/u);
+  });
+});
+
 describe('break plan copy (SPEC §13.7)', () => {
   const walked = walk(vi.breakPlan, 'breakPlan', { strings: [], unrenderable: [] });
   const rendered = (prefix: string) => walked.strings.some((s) => s.path.startsWith(prefix));
@@ -237,6 +254,165 @@ describe('break plan copy (SPEC §13.7)', () => {
   });
 });
 
+// SPEC §14.7: on top of §10, the reflection copy never sets a week against 7 days ("n trong 7", "n/7"),
+// and a sentence never ends with two stops (a note's own "." spliced before the line's).
+const OF_SEVEN = /\d+\s*(?:trong|\/)\s*7(?!\d)/u;
+const DOUBLE_STOP = /[.!?…]\s*\.|\.\s*[.!?]/u;
+
+function lintReflection(path: string, text: string): string[] {
+  const out = lint(path, text);
+  const s = text.normalize('NFC');
+  if (OF_SEVEN.test(s)) out.push(`${path}: "n trong 7" in ${JSON.stringify(text)}`);
+  if (DOUBLE_STOP.test(s)) out.push(`${path}: double stop in ${JSON.stringify(text)}`);
+  return out;
+}
+
+describe('reflection copy (SPEC §14.7)', () => {
+  const areas = {
+    review: vi.review,
+    scorecardRun: vi.scorecardRun,
+    'habit.feel': vi.habit.feel,
+    'identities.reflect': vi.identities.reflect,
+  };
+  const walked = Object.entries(areas).reduce<Walked>(
+    (acc, [path, value]) => walk(value, path, acc),
+    { strings: [], unrenderable: [] },
+  );
+  const rendered = (prefix: string) => walked.strings.some((s) => s.path.startsWith(prefix));
+
+  it('walks every key of the four areas, functions included', () => {
+    for (const [path, value] of Object.entries(areas)) {
+      for (const key of Object.keys(value)) expect(rendered(`${path}.${key}`), `${path}.${key}`).toBe(true);
+    }
+    expect(rendered('review.habit.adviceName(')).toBe(true);
+    expect(rendered('scorecardRun.diff.fromTo(')).toBe(true);
+    expect(rendered('habit.feel.adviceLightStart(')).toBe(true);
+    expect(rendered('identities.reflect.historyRun(')).toBe(true);
+  });
+
+  it('follows the copy rules, with no "n trong 7" and no double stop', () => {
+    expect(walked.strings.flatMap(({ path, text }) => lintReflection(path, text))).toEqual([]);
+  });
+
+  it('renders every interpolation from strings and numbers alone', () => {
+    expect(walked.unrenderable).toEqual([]);
+  });
+
+  it('fills the R1 and Bản thân templates with the formatted dates', () => {
+    const from = formatDayMonth('2026-10-12');
+    const to = formatDayMonth('2026-10-18');
+    const outputs = {
+      lead: vi.review.lead(from, to),
+      titlePast: vi.review.titlePast(from, to),
+      leadToday: vi.review.leadToday(formatDayMonth('2026-10-19')),
+      topSub: vi.identities.reflect.topSub(from, to),
+      dayDue: vi.review.dayDue(formatDateNumeric('2026-09-19')),
+      daySub: vi.identities.reflect.daySub(formatDateNumeric('2026-09-19')),
+      diffLead: vi.scorecardRun.diff.lead(formatDateNumeric('2026-09-08')),
+      listLead: vi.scorecardRun.listLead(formatDateNumeric('2026-09-08')),
+    };
+    expect(outputs.lead).toBe('Từ 12/10 đến 18/10.');
+    expect(outputs.topSub).toBe('12/10 đến 18/10');
+    expect(outputs.dayDue).toBe('Lần trước bạn kể lại ngày bình thường vào 19/09/2026. Từ đó đến giờ có gì đổi không?');
+    expect(Object.entries(outputs).flatMap(([path, text]) => lintReflection(path, text))).toEqual([]);
+  });
+});
+
+describe('reviewLines over every branch (SPEC §14.7)', () => {
+  const week = (over: Partial<HabitWeek> = {}): HabitWeek => ({
+    state: 'counted',
+    done: 0,
+    considered: 0,
+    unconfirmed: 0,
+    skipped: 0,
+    recoveries: 0,
+    ...over,
+  });
+  const ADVICE: (LevelAdvice | null)[] = [
+    null,
+    { kind: 'upgrade', reason: 'steady', done: 12, window: 14 },
+    { kind: 'upgrade', reason: 'light', done: 14, window: 14 },
+    { kind: 'shrink' },
+    { kind: 'cue' },
+  ];
+  const RHYTHMS: RhythmState[] = ['onTrack', 'unconfirmed', 'missedOnce', 'missedTwice'];
+  const WEEKS: HabitWeek[] = [
+    week({ state: 'paused' }),
+    week({ state: 'noSchedule' }),
+    week({ done: 6, considered: 7 }),
+    week({ done: 1, considered: 1 }),
+    week({ done: 3, considered: 5, recoveries: 1 }),
+    week({ done: 0, considered: 3 }),
+    week({ done: 0, considered: 0, unconfirmed: 2 }),
+    week({ done: 0, considered: 0, skipped: 7 }),
+    week({ done: 0, considered: 0, skipped: 4, unconfirmed: 3 }),
+    week({ done: 2, considered: 2, skipped: 5 }),
+    week({ done: 0, considered: 0 }),
+  ];
+  const habitLines = WEEKS.flatMap((w, i) =>
+    RHYTHMS.flatMap((rhythm) =>
+      ADVICE.map((advice) => ({
+        path: `habitWeekLine(week ${i}, ${rhythm}, ${advice ? advice.kind : 'null'})`,
+        text: habitWeekLine({ week: w, rhythm, advice }),
+      })),
+    ),
+  );
+
+  const NOTES: string[][] = [[], ['mệt sau giờ làm'], ['mệt sau giờ làm', 'vừa ăn tối xong'], ['vừa ăn tối xong.', 'Ăn khuya xong!']];
+  const planLines = [0, 1, 2].flatMap((avoided) =>
+    NOTES.flatMap((notes) =>
+      [false, true].flatMap((logged) =>
+        [
+          [false, false],
+          [true, false],
+          [false, true],
+          [true, true],
+        ].map(([reviewDue, checkDue]) => {
+          const p: PlanWeekFacts = { avoided, notes, logged, reviewDue: reviewDue === true, checkDue: checkDue === true };
+          return { path: `planWeekLine(${JSON.stringify(p)})`, text: planWeekLine(p) };
+        }),
+      ),
+    ),
+  );
+
+  const FEEL_LISTS: Feel[][] = [['light'], ['light', 'light', 'right'], ['heavy', 'right', 'light'], ['heavy'], ['right', 'right']];
+  const feelLines = FEEL_LISTS.map((recent) => ({
+    path: `habit.feel.recent(recentFeelsText(${recent.join(', ')}))`,
+    text: vi.habit.feel.recent(recentFeelsText(recent)),
+  }));
+
+  const all = [...habitLines, ...planLines, ...feelLines];
+
+  it('every output follows the copy rules, with no "n trong 7" and no double stop', () => {
+    expect(all.flatMap(({ path, text }) => lintReflection(path, text))).toEqual([]);
+  });
+
+  it('every line is made of whole sentences: it ends with one stop', () => {
+    const open = all.filter(({ text }) => !/[^.!?…][.!?]$/u.test(text) && !/…”?$/u.test(text)).map((l) => l.path);
+    expect(open).toEqual([]);
+  });
+
+  it('reads the demo plan P2 and habit H4 as SPEC §14.8 shows them', () => {
+    expect(planWeekLine({ avoided: 2, notes: ['mệt sau giờ làm', 'vừa ăn tối xong'], logged: true, reviewDue: false, checkDue: true })).toBe(
+      'Đã tránh 2 lần trong tuần qua. Lúc lỡ làm: mệt sau giờ làm; vừa ăn tối xong. Hai lần gần đây đều lỡ làm. Mở để chỉnh kế hoạch.',
+    );
+    expect(habitWeekLine({ week: week({ done: 3, considered: 5 }), rhythm: 'missedTwice', advice: null })).toBe(
+      'Hai lần gần đây đều lỡ. Mở để chọn cách làm nhẹ hơn.',
+    );
+    expect(recentFeelsText(['light', 'light', 'right'])).toBe('nhẹ quá 2 lần, vừa sức 1 lần');
+  });
+
+  it('drops a typed stop before the toast question and inside the strip label', () => {
+    const outputs = {
+      feelToastLine: feelToastLine('Rót cốc nước để sẵn cạnh giường.'),
+      weekStripLabel: weekStripLabel(74, 3, 'đọc sách.'),
+    };
+    expect(outputs.feelToastLine).toBe('Đã ghi: Rót cốc nước để sẵn cạnh giường. Hôm nay bạn thấy việc này nhẹ hay nặng?');
+    expect(outputs.weekStripLabel).toBe('74 phiếu cho người đọc sách, 3 lần trong tuần qua');
+    expect(Object.entries(outputs).flatMap(([path, text]) => lintReflection(path, text))).toEqual([]);
+  });
+});
+
 describe('the lint itself', () => {
   it('catches each rule', () => {
     expect(lint('today.x', 'Giữ chuỗi 5 ngày')).toHaveLength(1);
@@ -261,6 +437,16 @@ describe('the lint itself', () => {
     expect(lint('today.x', 'Hợp nhất hai việc')).toEqual([]);
     expect(lint('today.x', 'Xem TV')).toEqual([]);
     expect(lint('today.x', '121 ngày')).toEqual([]);
+  });
+
+  it('catches the reflection rules', () => {
+    expect(lintReflection('review.x', 'Đã làm 5 trong 7 ngày.')).toHaveLength(1);
+    expect(lintReflection('review.x', 'Đã làm 5/7.')).toHaveLength(1);
+    expect(lintReflection('review.x', 'Lúc lỡ: vừa ăn tối xong..')).toHaveLength(1);
+    expect(lintReflection('review.x', 'Lúc lỡ: ăn khuya!.')).toHaveLength(1);
+    expect(lintReflection('review.x', 'Đã làm đều 12 trong 14 lần gần nhất.')).toEqual([]);
+    expect(lintReflection('review.x', 'Đã làm 7 lần trong tuần qua.')).toEqual([]);
+    expect(lintReflection('review.x', 'Câu “Tôi là người…” không cần giữ mãi.')).toEqual([]);
   });
 
   it('does not flag the "u" of "qu" (quý, quỹ), which belongs to the consonant', () => {

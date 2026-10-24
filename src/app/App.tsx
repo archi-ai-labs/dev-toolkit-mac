@@ -18,6 +18,9 @@ import { ListPass } from '../features/onboarding/ListPass';
 import { RatePass } from '../features/onboarding/RatePass';
 import { Summary } from '../features/onboarding/Summary';
 import { Welcome } from '../features/onboarding/Welcome';
+import { ReviewRedirect } from '../features/review/ReviewRedirect';
+import { WeeklyReview } from '../features/review/WeeklyReview';
+import { RunDiffScreen } from '../features/scorecard/RunDiff';
 import { ImportFlow } from '../features/settings/ImportFlow';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { TodayScreen } from '../features/today/TodayScreen';
@@ -135,6 +138,11 @@ function Routes() {
       <Route path={paths.editDayRate}>{() => <RatePass mode="editDay" />}</Route>
       <Route path={paths.about} component={AboutList} />
       <Route path="/about/:card">{(p: { card: string }) => <AboutCard slug={p.card} />}</Route>
+      <Route path={paths.review} component={ReviewRedirect} />
+      <Route path="/review/:week">{(p: { week: string }) => <WeeklyReview week={p.week} />}</Route>
+      <Route path={paths.rerun}>{() => <ListPass mode="rerun" />}</Route>
+      <Route path={paths.rerunRate}>{() => <RatePass mode="rerun" />}</Route>
+      <Route path="/scorecard/runs/:id">{(p: { id: string }) => <RunDiffScreen id={p.id} />}</Route>
       <Route>
         <Redirect to={paths.today} replace />
       </Route>

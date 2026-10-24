@@ -29,7 +29,7 @@ import {
   wake,
   type HabitInit,
 } from './testFactories';
-import type { CheckIn, CheckIns, Habit } from './types';
+import type { CheckIn, CheckIns, Feel, Habit } from './types';
 
 const BF = 7;
 const ins = (...list: CheckIn[]): CheckIns =>
@@ -340,6 +340,7 @@ describe('upgradeEligibility', () => {
       done: 12,
       window: 14,
       daysOnLevel: 20,
+      considered: 14,
     });
   });
 
@@ -350,6 +351,7 @@ describe('upgradeEligibility', () => {
       done: 12,
       window: 14,
       daysOnLevel: 21,
+      considered: 14,
     });
   });
 
@@ -373,6 +375,7 @@ describe('upgradeEligibility', () => {
       done: 0,
       window: 14,
       daysOnLevel: 0,
+      considered: 0,
     });
     // 21 days later, with every day done at the new level, it is eligible again.
     const later = back(-21);
@@ -382,6 +385,7 @@ describe('upgradeEligibility', () => {
       done: 14,
       window: 14,
       daysOnLevel: 21,
+      considered: 14,
     });
   });
 
@@ -389,6 +393,15 @@ describe('upgradeEligibility', () => {
     const h = H({ startDate: back(30), schedule: { kind: 'custom', days: [1] } });
     const c = ins(...doneRange('h', back(30), back(1)));
     expect(upgradeEligibility(h, c, TODAY, threshold, BF).eligible).toBe(false);
+  });
+
+  it('reports how many considered days the window found: skipped and unconfirmed days are not counted', () => {
+    // Mondays from 21/9 to 19/10: five of them.
+    const monday = H({ startDate: back(31), schedule: { kind: 'custom', days: [1] } });
+    expect(upgradeEligibility(monday, ins(...doneRange('h', back(31), back(1))), TODAY, threshold, BF).considered).toBe(5);
+    const h = H({ startDate: back(10) });
+    const c = ins(...doneRange('h', back(10), back(4)), checkIn('h', back(3), 'skipped'), checkIn('h', back(2), 'missed'));
+    expect(upgradeEligibility(h, c, TODAY, threshold, BF)).toMatchObject({ considered: 8, done: 7 });
   });
 });
 
@@ -473,8 +486,34 @@ describe('habitStats', () => {
       recent: { done: 29, scheduled: 30 },
       recoveries: 0,
       canAnchor: { ok: true, done: 13, needed: 10, window: 14, considered: 14 },
-      upgrade: { eligible: true, done: 13, window: 14, daysOnLevel: 30 },
+      upgrade: { eligible: true, done: 13, window: 14, daysOnLevel: 30, considered: 14 },
+      feel: { recent: [] },
+      advice: { kind: 'upgrade', reason: 'steady', done: 13, window: 14 },
     });
     expect(getCheckIn(data.checkIns, 'h', back(1))?.status).toBe('missed');
+  });
+
+  it('wires the recent feels, their signal and the level advice (SPEC §14.6)', () => {
+    const h = makeHabit({ id: 'h', startDate: back(30) });
+    const felt = (d: number, feel: Feel): CheckIn => ({ ...checkIn('h', back(d), 'done'), feel }) as CheckIn;
+    const done = doneRange('h', back(30), back(1), [back(2), back(5), back(9)]);
+    const light = makeData({ habits: [h], checkIns: [...done, felt(2, 'light'), felt(5, 'light'), felt(9, 'right')] });
+    expect(habitStats(light, h, TODAY)).toMatchObject({
+      feel: { recent: ['light', 'light', 'right'], signal: 'light' },
+      advice: { kind: 'upgrade', reason: 'light', done: 14, window: 14 },
+    });
+    const heavy = makeData({ habits: [h], checkIns: [...done, felt(2, 'heavy'), felt(5, 'light'), felt(9, 'light')] });
+    expect(habitStats(heavy, h, TODAY)).toMatchObject({ feel: { signal: 'heavy' }, advice: { kind: 'shrink' } });
+    const right = makeData({ habits: [h], checkIns: [...done, felt(2, 'right'), felt(5, 'light'), felt(9, 'light')] });
+    expect(habitStats(right, h, TODAY).feel).toEqual({ recent: ['right', 'light', 'light'] });
+  });
+
+  it('gives no advice while the habit is missed twice, even when an upgrade is eligible', () => {
+    const h = makeHabit({ id: 'h', startDate: back(60) });
+    const checkIns = [...doneRange('h', back(60), back(3)), checkIn('h', back(2), 'missed'), checkIn('h', back(1), 'missed')];
+    const s = habitStats(makeData({ habits: [h], checkIns }), h, TODAY);
+    expect(s.rhythm.state).toBe('missedTwice');
+    expect(s.upgrade.eligible).toBe(true);
+    expect(s.advice).toBeNull();
   });
 });

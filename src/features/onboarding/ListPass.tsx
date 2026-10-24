@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { paths, useNav } from '../../app/routes';
 import { vi } from '../../copy/vi';
-import { formatMin, scheduleLabel } from '../../copy/format';
+import { formatDateNumeric, formatMin, scheduleLabel } from '../../copy/format';
 import { childrenOf } from '../../domain/anchors';
 import { livePlanFor } from '../../domain/breakPlan';
 import {
@@ -25,6 +25,7 @@ import {
 } from '../../domain/commands';
 import { isDomainError } from '../../domain/errors';
 import { beforeWake, outOfOrder, ratingCounts, sleepEntry, timeInversions, wakeEntry } from '../../domain/scorecard';
+import { latestRun } from '../../domain/scorecardRuns';
 import { lowerFirst, parseTimedLine, splitCompound } from '../../domain/text';
 import type { AnchorRef, AppData, Id, Minute, ScorecardEntry } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
@@ -36,6 +37,7 @@ import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { ChipRow, Field, TextInput } from '../../ui/Field';
 import { Screen, StepHeader } from '../../ui/Layout';
+import { rerunBaseNow } from '../scorecard/rerun';
 import { chipByKey, chipsFor } from './chips';
 import { EntryEditor } from './EntryEditor';
 import { markRateOpenedFromList, useStepTo } from './flow';
@@ -95,10 +97,14 @@ function useElementHeight(ref: RefObject<HTMLElement | null>): number {
   return height;
 }
 
-/** O2 Kể lại một ngày (#/onboarding/list); also #/edit-day with mode 'editDay' (title "Sửa ngày bình thường"). SPEC §4 O2, T4. */
-export function ListPass(props: { mode: 'onboarding' | 'editDay' }) {
+/** O2 Kể lại một ngày (#/onboarding/list); also #/edit-day with mode 'editDay' (title "Sửa ngày bình thường"),
+ *  and S1 #/scorecard/again with mode 'rerun' (SPEC §14.4). SPEC §4 O2, T4. */
+export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
   const t = vi.onboarding.list;
-  const isEditDay = props.mode === 'editDay';
+  const sr = vi.scorecardRun;
+  // S1 edits the live day exactly like Sửa ngày; only its header, title, lead and Tiếp differ.
+  const isEditDay = props.mode !== 'onboarding';
+  const isRerun = props.mode === 'rerun';
   const nav = useNav();
   const stepTo = useStepTo();
   const ids = useId();
@@ -107,6 +113,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' }) {
   const entries = useSortedEntries();
   const allEntries = useAppStore((st) => st.data.entries);
   const dayStartMin = useAppStore((st) => st.data.settings.dayStartMin);
+  const lastRunOn = useAppStore((st) => (isRerun ? latestRun(st.data)?.on : undefined));
 
   const [caretId, setCaretId] = useState<Id | null>(null);
   const [expandedId, setExpandedId] = useState<Id | null>(null);
@@ -155,7 +162,8 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' }) {
   const caret = resolveCaret(entries, caretId);
   const listedCount = entries.filter((e) => !e.role).length;
   const chips = useMemo(() => chipsFor(entries, caret?.id, dayStartMin), [entries, caret?.id, dayStartMin]);
-  const counts = useMemo(() => (isEditDay ? ratingCounts(allEntries) : null), [isEditDay, allEntries]);
+  // The re-run lead never carries the counts: S1 retells the day before anything is rated again.
+  const counts = useMemo(() => (props.mode === 'editDay' ? ratingCounts(allEntries) : null), [props.mode, allEntries]);
   const inverted = useMemo(
     () => new Set(isEditDay ? timeInversions(allEntries, dayStartMin) : []),
     [isEditDay, allEntries, dayStartMin],
@@ -343,6 +351,9 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' }) {
     nav.go(paths.editDayRate);
   };
 
+  // S2 needs the opener's depth for its hand-off to S3; a deep-linked S1 has none to pass on.
+  const toRerunRate = () => nav.go(paths.rerunRate, { state: { rerunBase: rerunBaseNow() } });
+
   // ----- render -----
 
   const promptText = (p: Prompt): string => {
@@ -433,13 +444,23 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' }) {
     );
   };
 
-  const header = isEditDay ? (
+  const header = isRerun ? (
+    <StepHeader step={1} total={2} onBack={() => nav.back(paths.identities)} />
+  ) : isEditDay ? (
     <StepHeader onBack={() => nav.back()} />
   ) : (
     <StepHeader step={1} total={3} onBack={() => stepTo('welcome')} />
   );
 
-  const lead = counts ? vi.onboarding.counts(counts.plus, counts.minus, counts.neutral, counts.unrated) : t.lead;
+  const title = isRerun ? sr.listTitle : isEditDay ? vi.onboarding.editDay.title : t.title;
+  const lead = isRerun
+    ? lastRunOn
+      ? sr.listLead(formatDateNumeric(lastRunOn))
+      : sr.listLeadFirst
+    : counts
+      ? vi.onboarding.counts(counts.plus, counts.minus, counts.neutral, counts.unrated)
+      : t.lead;
+  const showRerate = props.mode === 'editDay';
 
   const footer = (
     <div ref={footerRef} className={s.footer}>
@@ -485,7 +506,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' }) {
 
   return (
     <Screen
-      title={isEditDay ? vi.onboarding.editDay.title : t.title}
+      title={title}
       titleSize="question"
       focusTitle
       header={header}
@@ -493,11 +514,13 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' }) {
       footer={footer}
     >
       <div className={s.content} style={{ '--list-footer-h': `${Math.round(footerHeight)}px` } as CSSProperties}>
-        {isEditDay && (
+        {(showRerate || inverted.size > 0) && (
           <div className={s.editDayTools}>
-            <Button variant="text" onClick={rerate}>
-              {vi.onboarding.editDay.rerate}
-            </Button>
+            {showRerate && (
+              <Button variant="text" onClick={rerate}>
+                {vi.onboarding.editDay.rerate}
+              </Button>
+            )}
             {inverted.size > 0 && <p className={s.hint}>{vi.onboarding.editDay.inversions(inverted.size)}</p>}
           </div>
         )}
@@ -555,7 +578,11 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' }) {
         {listedCount < FEW_LISTED && <p className={s.hint}>{t.fewHint}</p>}
 
         <div className={s.primary}>
-          {isEditDay ? (
+          {isRerun ? (
+            <Button variant="primary" onClick={toRerunRate}>
+              {sr.next}
+            </Button>
+          ) : isEditDay ? (
             <Button variant="primary" onClick={() => nav.back()}>
               {vi.common.done}
             </Button>

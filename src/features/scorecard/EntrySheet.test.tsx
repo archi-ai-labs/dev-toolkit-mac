@@ -162,7 +162,7 @@ describe('T1a entry sheet', () => {
     await userEvent.type(time, '06:50');
     await userEvent.tab();
     expect(store().entries.e2?.timeMin).toBe(410);
-    expect(screen.getByText('06:50 đang đứng sau 07:00. Chuyển lên đúng chỗ?')).toBeInTheDocument();
+    expect(screen.getByText(t.outOfOrder('06:50', '07:00'))).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: t.outOfOrderMove }));
     expect((store().entries.e2?.order ?? 0) < (store().entries.e1?.order ?? 0)).toBe(true);
   });

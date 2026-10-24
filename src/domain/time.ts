@@ -1,4 +1,4 @@
-import type { DateKey, Minute, Weekday } from './types';
+import type { DateKey, ISODateTime, Minute, Weekday } from './types';
 
 // Civil-date helpers. Date keys are calendar dates, so all arithmetic goes
 // through Date.UTC: no DST, no 86_400_000-ms assumptions on local instants.
@@ -47,6 +47,11 @@ export function weekdayOf(k: DateKey): Weekday {
 /** Monday-first index: T2 = 0 … CN = 6. */
 export const mondayIndex = (w: Weekday): number => (w + 6) % 7;
 
+/** Monday of the week holding `d` (weeks run T2 … CN, SPEC §14.2): addDays(d, −mondayIndex(weekdayOf(d))). */
+export function weekStart(d: DateKey): DateKey {
+  return addDays(d, -mondayIndex(weekdayOf(d)));
+}
+
 export function minutesOf(d: Date): Minute {
   return d.getHours() * 60 + d.getMinutes();
 }
@@ -55,6 +60,21 @@ export function minutesOf(d: Date): Minute {
 export function logicalToday(now: Date, dayStartMin: Minute): DateKey {
   const k = toDateKey(now);
   return minutesOf(now) < dayStartMin ? addDays(k, -1) : k;
+}
+
+/** The logical day of a stored instant, for data that has no ctx (the v2 -> v3 baseline run). The only
+ *  place that turns an ISO time into a logical day, so the offset is a parameter, never the device's.
+ *  local = UTC ms + tzOffsetMin minutes; the date of that local instant, minus one day when its minute
+ *  of day < dayStartMin. undefined when Date.parse fails. */
+export function logicalDateOf(iso: ISODateTime, tzOffsetMin: number, dayStartMin: Minute): DateKey | undefined {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return undefined;
+  // Shifted by the offset, the UTC components of `local` are the wall clock where it was saved.
+  const local = ms + tzOffsetMin * 60_000;
+  const at = new Date(local);
+  const minute = at.getUTCHours() * 60 + at.getUTCMinutes();
+  const k = fromUtc(local);
+  return minute < dayStartMin ? addDays(k, -1) : k;
 }
 
 /** Position of a time inside the logical day, so 23:30 sorts before 00:30. */

@@ -6,8 +6,8 @@ import { placePhrase } from '../sentences';
 // A place is spliced after "ở" through placePhrase, so a typed "ở nhà" never reads "ở ở nhà".
 export const wizard = {
   // ----- frame (SPEC §4 W, Flow B rules) -----
-  closed: 'Đã lưu nháp. Bạn có thể làm tiếp từ Ngày.',
-  emptyDay: 'Kể lại ngày của bạn trước, để thói quen mới có chỗ gắn vào.',
+  closed: 'Đã lưu nháp. Bạn có thể làm tiếp ở mục Ngày.',
+  emptyDay: 'Hãy kể lại ngày của bạn trước. Thói quen mới sẽ được gắn ngay sau một việc trong ngày đó.',
   /** "Thêm thói quen mới" while a draft the user wrote into is waiting: continue it, or start over. */
   pendingDraft: {
     title: (what: string) => `Bạn đang thêm dở: ${what}`,
@@ -18,7 +18,7 @@ export const wizard = {
   },
   /** Bắt đầu refused for a reason the steps cannot show (the data changed meanwhile). The draft stays. */
   commitFailed: 'Chưa tạo được thói quen này. Hãy xem lại các bước rồi thử lại.',
-  reanchorFailed: 'Chưa đổi được việc gắn vào. Hãy thử lại.',
+  reanchorFailed: 'Chưa gắn sang việc khác được. Hãy thử lại.',
   /** One part of the line shown before the anchor step: "Mở sách, đọc 1 trang." */
   part: (text: string) => `${text}.`,
   /** Live sentence while no anchor is chosen yet. `action` arrives lower-cased. */
@@ -27,19 +27,19 @@ export const wizard = {
 
   /** Messages under a disabled primary, per missing draft field. */
   missing: {
-    identity: 'Chọn hoặc viết một người.',
+    identity: 'Chọn một câu “Tôi là người…” hoặc tự viết.',
     behavior: 'Viết việc bạn sẽ làm.',
-    twoMinute: 'Viết phiên bản 2 phút.',
-    anchor: 'Chọn một việc để gắn vào.',
+    twoMinute: 'Viết việc bạn làm trong 2 phút.',
+    anchor: 'Chọn một việc trong danh sách.',
     location: 'Viết nơi bạn sẽ làm.',
   },
 
   // ----- W-identity -----
   identity: {
     title: 'Thói quen này giúp bạn trở thành ai?',
-    sub: 'Mỗi lần làm là một phiếu cho người này.',
+    sub: 'Mỗi lần làm thói quen này là một phiếu bầu cho người bạn muốn trở thành.',
     option: (statement: string) => `Tôi là người ${statement}`,
-    other: 'Một người khác…',
+    other: 'Tự viết câu khác…',
     placeholder: 'đọc sách',
     chips: [
       'đọc sách',
@@ -47,10 +47,10 @@ export const wizard = {
       'ngủ đủ giấc',
       'viết code cẩn thận',
       'học điều mới mỗi ngày',
-      'có mặt cho gia đình',
+      'dành thời gian cho gia đình',
     ],
     outcomeWarning:
-      'Câu này nghe giống một kết quả. Thử viết về người làm được điều đó, ví dụ: “Tôi là người vận động mỗi ngày”.',
+      'Câu này giống một kết quả muốn đạt hơn là một kiểu người. Thử viết về việc bạn sẽ làm đều đặn, ví dụ: “Tôi là người vận động mỗi ngày”.',
     keepStatement: 'Giữ câu này',
   },
 
@@ -67,11 +67,11 @@ export const wizard = {
 
   // ----- W-tiny -----
   tiny: {
-    title: 'Phiên bản 2 phút là gì?',
-    sub: 'Bước nhỏ nhất vẫn tính là đã làm. Đây là mức bạn ghi lại mỗi ngày.',
-    warning: 'Phiên bản này có vẻ dài hơn 2 phút. Thử chỉ bước đầu tiên thôi.',
+    title: 'Nếu chỉ có 2 phút, bạn sẽ làm gì?',
+    sub: 'Bản 2 phút là bước nhỏ nhất của việc bạn vừa viết. Mỗi lần chỉ cần làm bước này là đủ để ghi “Đã làm”.',
+    warning: 'Việc này có vẻ mất hơn 2 phút. Thử chỉ giữ bước đầu tiên.',
     shrink: 'Thu nhỏ lại',
-    footnote: (behavior: string) => `“${behavior}” được giữ làm mức sau này. Bạn tự quyết khi nào nâng lên.`,
+    footnote: (behavior: string) => `“${behavior}” được giữ lại để làm khi đã quen. Bạn tự quyết khi nào nâng lên.`,
     why: 'Vì sao lại là 2 phút?',
   },
 
@@ -86,39 +86,39 @@ export const wizard = {
     habitLabel: (twoMinute: string) => `${twoMinute} (thói quen của bạn)`,
     notOn: (days: string) => `Không có vào ${days}`,
     notConsistent: (label: string, done: number, window: number, needed: number) =>
-      `“${label}” mới làm ${done} trong ${window} lần gần nhất. Khi đã đều hơn (cần ${needed}), bạn có thể gắn việc mới ngay sau nó.`,
+      `“${label}” mới làm ${done} trong ${window} lần gần nhất. Khi làm được ${needed} trong ${window} lần, bạn có thể gắn việc mới ngay sau nó.`,
     /** A young habit (consistency.full false): it has had only `times` scheduled times so far, so it is
      *  described by its age, never as missing times it has not had. */
     notConsistentYoung: (label: string, times: number, needed: number) =>
       `“${label}” mới có ${times} lần theo lịch. Khi đã làm được ${needed} lần, bạn có thể gắn việc mới ngay sau nó.`,
     afterSleep: 'Sau khi đi ngủ thì không còn việc nào trong ngày.',
     /** An entry with a live break plan (SPEC §13.6 "Interaction with anchors"). */
-    unavailableBreak: (label: string) => `Bạn đang bớt “${label}”, nên việc mới không gắn sau nó.`,
+    unavailableBreak: (label: string) => `Bạn đang bớt “${label}” nên không gắn được việc mới ngay sau nó.`,
     noEligible: 'Chưa có việc nào diễn ra vào các ngày bạn chọn.',
     addEntry: 'Thêm một việc vào ngày của bạn',
     unavailableAnymore: 'Không gắn được vào việc này nữa. Hãy chọn một việc khác.',
 
     vague: (label: string) =>
-      `“${label}” là một khoảng thời gian. Chính xác là ngay sau hành động nào? Ví dụ: sau khi rót cà phê, sau khi gập laptop.`,
+      `“${label}” là một khoảng thời gian, chưa phải một việc cụ thể. Thói quen dễ nhớ hơn khi đi ngay sau một việc rõ ràng, ví dụ: sau khi rót cà phê, sau khi gập laptop.`,
     editEntry: 'Sửa việc này',
     entryLabelField: 'Tên việc',
     keepChoice: 'Vẫn chọn',
     frequencyGap: (days: string) =>
-      `Việc này không có vào ${days}. Những ngày đó thói quen mới sẽ không có tín hiệu.`,
-    onlyOn: (schedule: string) => `Chỉ làm ${schedule}`,
+      `Việc này không có vào ${days} nên những ngày đó không có gì nhắc bạn làm thói quen mới.`,
+    onlyOn: (schedule: string) => `Chỉ làm vào ${schedule}`,
     pickOther: 'Chọn việc khác',
     chaining: (anchor: string, tail: string) =>
       `Sau “${anchor}” đã có “${tail}”. Gắn tiếp sau “${tail}” để thứ tự rõ ràng?`,
     chainAfterTail: (tail: string) => `Gắn sau “${tail}”`,
     keepAnchor: (anchor: string) => `Vẫn gắn sau “${anchor}”`,
-    standsAfter: (tail: string) => `Sẽ đứng sau “${tail}” trong ngày của bạn.`,
+    standsAfter: (tail: string) => `Thói quen mới sẽ đứng sau “${tail}” trong ngày của bạn.`,
 
     locationLabel: 'Ở đâu',
     locationDiffers: (habitLocation: string, anchorLocation: string) =>
-      `Thói quen ở ${placePhrase(habitLocation)}, còn việc gắn vào ở ${placePhrase(anchorLocation)}. Cùng một chỗ thường dễ nhớ hơn.`,
+      `Thói quen ở ${placePhrase(habitLocation)}, còn việc ngay trước ở ${placePhrase(anchorLocation)}. Làm cùng một chỗ thường dễ nhớ hơn.`,
     useAnchorLocation: (anchorLocation: string) => `Đổi về ${placePhrase(anchorLocation)}`,
     timeLabel: 'Lúc',
-    followAnchor: 'Theo việc gắn vào',
+    followAnchor: 'Theo giờ việc ngay trước',
     spareQuestion: 'Lúc đó bạn thường có 2 phút rảnh không?',
     spareYes: 'Có',
     spareRushed: 'Thường vội',
@@ -127,13 +127,13 @@ export const wizard = {
   // ----- W-review -----
   review: {
     title: 'Xem lại và bắt đầu',
-    votesFor: (statement: string) => `Phiếu cho: người ${statement}`,
+    votesFor: (statement: string) => `Mỗi lần làm là một phiếu cho người ${statement}`,
     later: (behavior: string) => `Khi đã quen: ${behavior}`,
     startToday: (schedule: string) => `${schedule}, bắt đầu từ hôm nay.`,
     startTomorrow: (schedule: string, anchor: string) =>
       `${schedule}, bắt đầu từ ngày mai, vì hôm nay đã qua giờ ${anchor}.`,
-    tinyCounts: 'Phiên bản 2 phút đã tính là xong.',
-    levers: 'Làm cho dễ thành công (không bắt buộc)',
+    tinyCounts: 'Mỗi lần chỉ cần làm bản 2 phút là đủ.',
+    levers: 'Cách để dễ giữ thói quen (không bắt buộc)',
     leversSub: 'Điền điều nào bạn nghĩ ra ngay, còn lại để sau.',
     pacingLastWeek:
       'Bạn đang có 1 thói quen mới bắt đầu tuần trước. Thêm từng thói quen một thường dễ giữ hơn.',
@@ -146,7 +146,7 @@ export const wizard = {
   // ----- replacement habit started from a break plan (SPEC §13.4 hand-off) -----
   replacement: {
     /** W-behavior lead. `need` arrives lower-cased. */
-    lead: (label: string, need: string) => `Thay cho “${label}”, cùng đáp ứng nhu cầu: ${need}.`,
+    lead: (label: string, need: string) => `Thay cho “${label}”, đáp ứng cùng nhu cầu: ${need}.`,
     leadNoNeed: (label: string) => `Thay cho “${label}”.`,
     suggestLabel: 'Gợi ý',
     reviewLine: (label: string) => `Thói quen này thay cho “${label}”.`,
@@ -171,7 +171,7 @@ export const wizard = {
       name: 'Hấp dẫn',
       prompt: 'Việc bạn thích, chỉ làm sau khi xong thói quen này',
       placeholder: 'lướt tin 5 phút',
-      toReframe: 'Hoặc viết lại: Tôi được … vì …',
+      toReframe: 'Hoặc viết một câu “Tôi được … vì …”',
       reframePrompt: 'Tôi được … vì …',
       reframePlaceholder: 'Tôi được ngồi yên với cuốn sách vì buổi sáng là của riêng tôi',
       toBundle: 'Hoặc chọn một việc bạn thích để làm sau đó',
@@ -188,7 +188,7 @@ export const wizard = {
       name: 'Thỏa mãn',
       prompt: 'Ngay khi xong, điều gì khiến bạn thấy dễ chịu?',
       placeholder: 'Gạch chân câu thích nhất',
-      note: 'Ghi lại chỉ cần một chạm, ngay trên dòng thói quen trong Ngày.',
+      note: 'Ghi lại chỉ cần một chạm, ngay trên dòng thói quen ở mục Ngày.',
     },
     motive: {
       name: 'Mong muốn',

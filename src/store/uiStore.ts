@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Id } from '../domain/types';
+import type { DateKey, Feel, Id } from '../domain/types';
 
 // Transient UI state that survives route changes but is never persisted.
 
@@ -10,11 +10,20 @@ export interface ToastAction {
    *  soon as that snapshot is gone (an unlabelled change cleared it), so it never does nothing. */
   undo?: true;
 }
+/** The check-off toast's feel choices (SPEC §14.4 T1). ToastView reads the pressed choice from the
+ *  check-in (feelOn) and hides the group once that check-in is no longer done. A choice never
+ *  dismisses the toast; tapping the pressed one calls onPick(null). */
+export interface ToastChoices {
+  habitId: Id;
+  date: DateKey;
+  onPick: (f: Feel | null) => void;
+}
 export interface Toast {
   id: number;
   text: string;
   actions?: ToastAction[]; // at most 2
-  durationMs: number; // 5000 for plain toasts, 10000 when there are actions
+  choices?: ToastChoices;
+  durationMs: number; // 5000 for plain toasts, 10000 when there are actions or choices
 }
 
 /** A confirm dialog requested from code that has no screen of its own (e.g. a hook).
@@ -55,11 +64,17 @@ export const useUIStore = create<UIState>(() => ({
 
 let nextId = 1;
 
-export function showToast(t: { text: string; actions?: ToastAction[]; durationMs?: number }): number {
+export function showToast(t: {
+  text: string;
+  actions?: ToastAction[];
+  choices?: ToastChoices;
+  durationMs?: number;
+}): number {
   const id = nextId++;
-  // Actionable toasts stay longer so an undo is still reachable by keyboard and screen reader.
-  const durationMs = t.durationMs ?? (t.actions?.length ? 10_000 : 5000);
-  useUIStore.setState({ toast: { id, text: t.text, actions: t.actions, durationMs } });
+  // Actionable toasts stay longer so an undo, or a feel choice, is still reachable by keyboard and
+  // screen reader.
+  const durationMs = t.durationMs ?? (t.actions?.length || t.choices ? 10_000 : 5000);
+  useUIStore.setState({ toast: { id, text: t.text, actions: t.actions, choices: t.choices, durationMs } });
   return id;
 }
 
@@ -68,12 +83,13 @@ export function dismissToast(id?: number): void {
   if (cur && (id === undefined || cur.id === id)) useUIStore.setState({ toast: null });
 }
 
-/** Removes undo-bound actions from the current toast; dismisses it when nothing is left. */
+/** Removes undo-bound actions from the current toast; dismisses it when nothing is left. A toast with
+ *  feel choices stays: the check-in they rate is still there, only its undo is gone (SPEC §14.4). */
 export function dropUndoActions(): void {
   const cur = useUIStore.getState().toast;
   if (!cur?.actions?.some((a) => a.undo)) return;
   const rest = cur.actions.filter((a) => !a.undo);
-  useUIStore.setState({ toast: rest.length ? { ...cur, actions: rest } : null });
+  useUIStore.setState({ toast: rest.length || cur.choices ? { ...cur, actions: rest } : null });
 }
 
 export function askConfirm(req: Omit<ConfirmRequest, 'id'>): number {

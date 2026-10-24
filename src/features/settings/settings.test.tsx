@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -197,6 +197,16 @@ describe('T3 Cài đặt', () => {
     renderAt('/settings', <SettingsScreen />);
     expect(screen.getByText(t.data.androidStep)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: t.data.iosTitle })).not.toBeInTheDocument();
+  });
+
+  it('says, outside the demo, that the real data stays untouched while the sample is shown', () => {
+    renderAt('/settings', <SettingsScreen />);
+    expect(screen.getByRole('button', { name: t.demo.enter })).toHaveAccessibleDescription(t.demo.note);
+    cleanup();
+    load(onboarded(makeData()), 'demo');
+    renderAt('/settings', <SettingsScreen />);
+    expect(screen.queryByText(t.demo.note)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t.demo.exit })).not.toHaveAccessibleDescription();
   });
 
   it('switches into the demo and out of it', async () => {

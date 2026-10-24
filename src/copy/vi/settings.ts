@@ -13,11 +13,11 @@ export const settings = {
 
   look: {
     heading: 'Giao diện',
-    theme: 'Giao diện',
+    theme: 'Màu nền',
     themeOptions: { system: 'Theo máy', light: 'Sáng', dark: 'Tối' },
     hand: 'Tay cầm máy',
     handOptions: { right: 'Tay phải', left: 'Tay trái' },
-    handHint: 'Đổi bên của nút ghi lại trên các dòng thói quen và các việc đang bớt.',
+    handHint: 'Đưa các nút ghi lại ở mục Ngày về phía tay bạn cầm máy cho dễ chạm.',
     haptics: 'Rung khi ghi lại',
   },
 
@@ -29,7 +29,7 @@ export const settings = {
 
   data: {
     heading: 'Dữ liệu',
-    note: 'Dữ liệu chỉ nằm trên máy này. Dùng sao lưu để chuyển sang máy khác.',
+    note: 'Dữ liệu chỉ nằm trên máy này. Muốn chuyển sang máy khác, hãy sao lưu ra tệp rồi khôi phục từ tệp đó trên máy mới.',
     lastBackup: (when: string) => `Lần sao lưu gần nhất: ${when}`,
     lastBackupNever: 'chưa có',
     lastBackupToday: 'hôm nay',
@@ -41,7 +41,7 @@ export const settings = {
     backupFailed: 'Chưa tạo được tệp sao lưu. Hãy thử lại.',
     iosTitle: 'Dùng Nếp từ màn hình chính',
     iosBody:
-      'Thêm Nếp vào màn hình chính rồi khôi phục từ tệp sao lưu ở đó. Dữ liệu trong Safari không tự chuyển sang.',
+      'Dữ liệu trong Safari không tự chuyển sang Nếp ở màn hình chính. Hãy sao lưu ra tệp ở đây, thêm Nếp vào màn hình chính, rồi mở Nếp từ đó và chọn Khôi phục từ tệp.',
     installTitle: 'Thêm vào màn hình chính',
     /** The O1 steps; rendered as an ordered list, so the numbers come from the list. */
     iosSteps: [
@@ -55,6 +55,8 @@ export const settings = {
   demo: {
     heading: 'Dữ liệu mẫu',
     enter: 'Xem thử với dữ liệu mẫu',
+    /** Outside the demo, the description of "Xem thử với dữ liệu mẫu". */
+    note: 'Dữ liệu thật của bạn được giữ riêng và không thay đổi khi bạn xem dữ liệu mẫu.',
     exit: 'Thoát dữ liệu mẫu',
     failed: 'Chưa mở được dữ liệu mẫu. Hãy thử lại.',
   },
@@ -63,26 +65,28 @@ export const settings = {
     heading: 'Xóa toàn bộ dữ liệu',
     open: 'Xóa toàn bộ',
     title: 'Xóa toàn bộ dữ liệu trên máy này?',
-    body: 'Một bản sao được giữ lại trên máy trong trường hợp bạn đổi ý, nhưng hãy sao lưu ra tệp trước nếu cần.',
+    body: 'Mọi việc, thói quen và phiếu trên máy này sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.',
+    /** Inside the demo, where the user may read "mọi việc" as the sample only. */
+    bodyDemo: 'Dữ liệu thật của bạn và dữ liệu mẫu trên máy này đều sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.',
     confirm: 'Xóa toàn bộ',
     failed: 'Chưa xóa được dữ liệu. Hãy thử lại.',
   },
 
   import: {
     title: 'Khôi phục từ tệp',
-    body: 'Chọn tệp sao lưu .json đã tạo từ Nếp.',
+    body: 'Chọn tệp sao lưu mà Nếp đã tạo. Tên tệp bắt đầu bằng “nep-sao-luu”.',
     choose: 'Chọn tệp',
     chooseOther: 'Chọn tệp khác',
-    invalid: 'Tệp này không phải bản sao lưu hợp lệ.',
-    newer: 'Bản sao lưu này được tạo bởi phiên bản mới hơn. Hãy cập nhật ứng dụng rồi thử lại.',
+    invalid: 'Nếp không đọc được tệp này. Hãy chọn tệp sao lưu có tên bắt đầu bằng “nep-sao-luu”.',
+    newer: 'Tệp này được tạo từ một bản Nếp mới hơn bản bạn đang dùng. Hãy cập nhật Nếp rồi thử lại.',
     /** `date` is dd/MM/yyyy. */
     preview: (date: string, entries: number, habits: number, done: number) =>
       `Bản sao lưu ngày ${date}: ${entries} việc trong ngày, ${habits} thói quen, ${done} lần đã làm.`,
     replaceNote:
-      'Dữ liệu hiện tại trên máy sẽ được thay thế. Một bản sao của dữ liệu hiện tại được giữ lại trên máy.',
+      'Dữ liệu đang có trên máy này sẽ bị thay bằng dữ liệu trong tệp. Muốn giữ dữ liệu hiện tại, hãy sao lưu ra tệp trước.',
     /** From the demo: the restore lands in the real data and leaves the demo. */
     replaceNoteDemo:
-      'Dữ liệu thật trên máy sẽ được thay thế, và bạn rời dữ liệu mẫu. Một bản sao của dữ liệu thật được giữ lại trên máy.',
+      'Dữ liệu thật của bạn trên máy này sẽ bị thay bằng dữ liệu trong tệp. Nếp cũng sẽ thoát dữ liệu mẫu.',
     confirm: 'Khôi phục',
     done: 'Đã khôi phục dữ liệu.',
     failed: 'Chưa khôi phục được. Hãy thử lại.',

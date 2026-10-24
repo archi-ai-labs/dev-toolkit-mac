@@ -3,6 +3,7 @@ import { formatDateShort } from '../../copy/format';
 import { lowerFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { resumeHabit } from '../../domain/commands';
+import { feelAskDue } from '../../domain/feel';
 import { getCheckIn } from '../../domain/rhythm';
 import { currentLevel } from '../../domain/schedule';
 import { addDays } from '../../domain/time';
@@ -14,6 +15,7 @@ import { Button } from '../../ui/Button';
 import { ChipRow } from '../../ui/Field';
 import { Icon } from '../../ui/Icon';
 import { attempt, markDone, markRest, setDoneSize, unmark } from './actions';
+import { FeelGroup } from './FeelGroup';
 import common from './habit.module.css';
 import styles from './TodayControls.module.css';
 import { useFocusWhenLost } from './useFocusWhenLost';
@@ -22,9 +24,9 @@ const t = vi.habit.today;
 const REASONS: readonly SkipReason[] = ['sick', 'rest', 'travel', 'other'];
 
 /** "Hôm nay" in the habit sheet: pending (Đã làm, Hôm nay nghỉ + reasons), done (the "làm nhiều hơn"
- *  toggle, Bỏ đánh dấu), skipped (Bỏ ghi nghỉ), and the quieter states: a bonus "Đã làm" on a day off
- *  the schedule or before the start, and "Tiếp tục" while paused. `onLogged` lets the sheet draw the
- *  new tally stroke. SPEC §4 T1b "Hôm nay", Flow C steps 3–6. */
+ *  toggle, Bỏ đánh dấu, the feel group), skipped (Bỏ ghi nghỉ), and the quieter states: a bonus
+ *  "Đã làm" on a day off the schedule or before the start, and "Tiếp tục" while paused. `onLogged`
+ *  lets the sheet draw the new tally stroke. SPEC §4 T1b "Hôm nay", Flow C steps 3–6, §14.4 T1b. */
 export function TodayControls({
   habit,
   stats,
@@ -41,6 +43,8 @@ export function TodayControls({
   const { today } = useToday();
   const { haptics } = useSettings();
   const [resting, setResting] = useState(false);
+  // The sheet's own Đã làm asked how the level felt: the feel group below opens expanded.
+  const [asked, setAsked] = useState(false);
   const reasonsId = useId();
   const action = currentLevel(habit, today).text;
   const checkIn = getCheckIn(data.checkIns, habit.id, today);
@@ -57,7 +61,9 @@ export function TodayControls({
   };
 
   const done = () => {
-    if (!changed(markDone(habit.id, today, action))) return;
+    const ask = feelAskDue(data, habit, today);
+    if (!changed(markDone(habit.id, today, action, { askFeel: ask }))) return;
+    setAsked(ask);
     tap(haptics);
     onLogged();
   };
@@ -107,10 +113,16 @@ export function TodayControls({
               {more ? <Icon name="check" size={20} /> : null}
               {t.doMore}
             </Button>
-            <Button variant="text" onClick={() => changed(unmark(habit.id, today))}>
+            <Button
+              variant="text"
+              onClick={() => {
+                if (changed(unmark(habit.id, today))) setAsked(false);
+              }}
+            >
               {t.unmark}
             </Button>
           </div>
+          <FeelGroup habit={habit} date={today} defaultOpen={asked} />
         </>
       );
       break;

@@ -26,6 +26,7 @@ import { Sheet } from '../../ui/Overlay';
 import { PlanSheet } from '../break/PlanSheet';
 import { HabitSheet } from '../habit/HabitSheet';
 import { AnchorSuggestions } from '../onboarding/AnchorSuggestions';
+import { ReviewOffer } from '../review/ReviewOffer';
 import { EntrySheet } from '../scorecard/EntrySheet';
 import { useStartHabit } from '../wizard/start';
 import { BackfillBlock } from './BackfillBlock';
@@ -47,12 +48,12 @@ export type TodaySheet = { kind: 'entry' | 'habit' | 'break'; id: string } | { k
 /** T1 Ngày của bạn (#/). Also renders the sheets over itself: #/entry/:id, #/habit/:id, the plan sheet
   #/break/:id and the empty-day "Gợi ý chỗ gắn" sheet (#/suggest). SPEC §4 T1, Flow C, §13.2. Plays the
   insertion moment when useUIStore().insertion is set, and focuses a just-started plan's AvoidControl
-  when useUIStore().planStarted is set. */
+  when useUIStore().planStarted is set. The weekly review offer sits in the foot (SPEC §14.2). */
 export function TodayScreen(props: { sheet?: TodaySheet }) {
   const { go, back, unwind } = useNav();
   const items = useTimeline();
   const data = useData();
-  const { today } = useToday();
+  const { today, nowMin } = useToday();
   const settings = useSettings();
   const progress = useProgress();
   const identities = useActiveIdentities();
@@ -64,6 +65,7 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   const demo = profile === 'demo';
 
   const listRef = useRef<HTMLOListElement>(null);
+  const addHabitRef = useRef<HTMLButtonElement>(null);
 
   const next = useMemo(() => nextUp(items), [items]);
   const { sheet } = props;
@@ -179,9 +181,13 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
       <Timeline items={items} listRef={listRef} />
 
       <div className={styles.foot}>
-        <Button variant="secondary" block onClick={() => startHabit({})}>
+        <Button ref={addHabitRef} variant="secondary" block onClick={() => startHabit({})}>
           {vi.today.addHabit}
         </Button>
+        {/* In the foot, not above the timeline: the screen opens scrolled to the next habit or the now
+            line, far below the top blocks at the hour the offer is for. "Để sau" unmounts the offer
+            with the button that had focus. */}
+        <ReviewOffer nowMin={nowMin} onLater={() => addHabitRef.current?.focus()} />
         {backupWhen ? (
           <Banner
             text={vi.today.backupReminder(backupWhen)}

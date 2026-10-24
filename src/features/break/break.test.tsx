@@ -148,7 +148,7 @@ describe('B1 plan sheet: top and pile', () => {
     expect(screen.getByRole('heading', { name: s.pileHeading })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Đã tránh 14 lần, 14 lần trong 12 tuần gần đây' })).toBeInTheDocument();
     expect(screen.getByText('Tổng cộng 14 lần')).toBeInTheDocument();
-    expect(screen.getByText('Đã quay lại ngay sau khi lỡ: 1 lần')).toBeInTheDocument();
+    expect(screen.getByText(s.recoveries(1))).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/chuỗi|streak|phiếu cho/i);
   });
 
@@ -179,7 +179,7 @@ describe('B1 Hôm nay', () => {
     const today = section(s.today);
     await userEvent.click(within(today).getByRole('button', { name: s.avoid }));
     expect(planOf('p1').events.filter((e) => e.type === 'avoided' && e.date === TODAY)).toHaveLength(1);
-    expect(toastText()).toBe('Đã ghi thêm một lần tránh được, đúng với người giữ sức khỏe. Tổng cộng 15 lần.');
+    expect(toastText()).toBe(b.row.loggedFor(15, 'giữ sức khỏe'));
     expect(toastActions()).toEqual([copy.common.undo]);
     expect(screen.getByText('Tổng cộng 15 lần')).toBeInTheDocument();
     expect(within(today).getByText('Hôm nay đã tránh 1 lần.')).toBeInTheDocument();
@@ -231,7 +231,7 @@ describe('B1 Hôm nay', () => {
     expect(screen.queryByRole('dialog', { name: b.slipDialog.title })).not.toBeInTheDocument();
     const today = section(s.today);
     expect(within(today).getByText(s.slipLogged)).toBeInTheDocument();
-    expect(within(today).getByText('Tín hiệu lúc đó: mệt, chán')).toBeInTheDocument();
+    expect(within(today).getByText(s.slipNote('mệt, chán'))).toBeInTheDocument();
     expect(within(today).queryByRole('button', { name: s.slip })).not.toBeInTheDocument();
     // A slip never removes a stroke.
     expect(screen.getByText('Tổng cộng 2 lần')).toBeInTheDocument();
@@ -253,10 +253,10 @@ describe('B1 Hôm nay', () => {
     expect(today[0]?.cueNote).toBeUndefined();
   });
 
-  it('Sửa ghi chú edits today’s note, and Bỏ ghi lỡ clears the slip with Hoàn tác', async () => {
+  it('Sửa ghi chú edits today’s note, and Ghi nhầm, bỏ đi clears the slip with Hoàn tác', async () => {
     openSheet(day([{ ...P2, events: [...P2.events, slip(TODAY, 'vừa ăn tối xong')] }]), 'p2');
     const today = section(s.today);
-    expect(within(today).getByText('Tín hiệu lúc đó: vừa ăn tối xong')).toBeInTheDocument();
+    expect(within(today).getByText(s.slipNote('vừa ăn tối xong'))).toBeInTheDocument();
 
     await userEvent.click(within(today).getByRole('button', { name: s.slipEdit }));
     const dialog = dialogNamed(b.slipDialog.editTitle);
@@ -296,19 +296,26 @@ describe('B1 due blocks', () => {
     expect(within(check).getByText(b.check.sub)).toBeInTheDocument();
     expect(within(check).getByText(b.check.pending)).toBeInTheDocument();
     expect(within(check).getByRole('checkbox', { name: 'Tắt tự động phát tập tiếp theo' })).not.toBeChecked();
-    expect(within(check).getByText('Lúc lỡ: vừa ăn tối xong; mệt sau giờ làm.')).toBeInTheDocument();
-    expect(within(check).getAllByRole('button').map((x) => x.textContent)).toEqual([
-      'Khó thấy hơn',
-      'Kém hấp dẫn hơn',
-      'Khó làm hơn',
-      'Kém thỏa mãn hơn',
-      b.check.replacement,
-      b.check.later,
-    ]);
+    expect(within(check).getByText(b.slipNotes('vừa ăn tối xong; mệt sau giờ làm'))).toBeInTheDocument();
+    const buttons = within(check).getAllByRole('button');
+    expect(buttons).toHaveLength(6);
+    ['Khó thấy hơn', 'Kém hấp dẫn hơn', 'Khó làm hơn', 'Kém thỏa mãn hơn', b.check.replacement, b.check.later].forEach(
+      (name, i) => expect(buttons[i]).toHaveAccessibleName(name),
+    );
     // The partner stays on the contract row and card only.
     expect(check.textContent).not.toMatch(/Lan/);
     // The check wins over a review, and never shows on its own as the review block.
     expect(screen.queryByRole('heading', { name: s.reviewDue })).not.toBeInTheDocument();
+  });
+
+  it('says under each lever what it opens, as the button\'s description', () => {
+    openSheet(day([P2]), 'p2');
+    const check = section(b.check.title);
+    for (const lever of ['hide', 'attract', 'block', 'contract'] as const) {
+      const button = within(check).getByRole('button', { name: b.leverNames[lever] });
+      expect(button).toHaveAccessibleDescription(b.leverHints[lever]);
+      expect(within(button).getByText(b.leverHints[lever])).toBeVisible();
+    }
   });
 
   it('a lever acks the check and opens its edit screen', async () => {
@@ -375,7 +382,7 @@ describe('B1 Cách bớt', () => {
   it('lists the four levers in law order with Thêm or Sửa, task checkboxes and the contract row', async () => {
     const { location } = openSheet(day([P2]), 'p2');
     const levers = section(s.leversHeading);
-    expect(within(levers).getByText('Lan cùng giữ. Nếu không giữ được: rửa bát cả tuần')).toBeInTheDocument();
+    expect(within(levers).getByText(s.contractRow('Lan', 'rửa bát cả tuần'))).toBeInTheDocument();
     const describedBy = (el: HTMLElement) => {
       const id = el.getAttribute('aria-describedby');
       return id ? document.getElementById(id)?.textContent : null;
@@ -431,7 +438,7 @@ describe('B1 replacement, loop and actions', () => {
   it('asks for a replacement after the entry above, never after the plan entry', async () => {
     openSheet(day([P2]), 'p2');
     const rep = section(s.replacementHeading);
-    expect(within(rep).getByText('Muốn có một thói quen khác đáp ứng cùng nhu cầu, gắn sau “Ăn tối”?')).toBeInTheDocument();
+    expect(within(rep).getByText(s.replacementAsk('Ăn tối'))).toBeInTheDocument();
     await userEvent.click(within(rep).getByRole('button', { name: s.replacementAdd }));
     expect(startReplacement).toHaveBeenCalledWith('p2');
   });
@@ -443,7 +450,7 @@ describe('B1 replacement, loop and actions', () => {
       'p2',
     );
     const rep = section(s.replacementHeading);
-    await userEvent.click(within(rep).getByRole('button', { name: /Sau khi ăn tối, tôi sẽ mở sách, đọc 1 trang\.\s*2 phiếu/ }));
+    await userEvent.click(within(rep).getByRole('button', { name: /Sau khi ăn tối, tôi sẽ mở sách, đọc 1 trang\.\s*Số lần đã làm: 2/u }));
     expect(location.history?.at(-1)).toBe('/habit/h9');
   });
 
@@ -457,7 +464,7 @@ describe('B1 replacement, loop and actions', () => {
   it('writes the loop from the entries, with Sửa for the cue and for who the user is becoming', async () => {
     const { location } = openSheet(day([{ ...P1, cue: { precedingEntryId: 'wake', feelings: ['tired', 'bored'], people: 'một mình' } }]), 'p1');
     const loop = section(s.loopHeading);
-    expect(within(loop).getByText('Tín hiệu: Chuông báo thức reo, 06:30')).toBeInTheDocument();
+    expect(within(loop).getByText(s.cueRow('Chuông báo thức reo, 06:30'))).toBeInTheDocument();
     expect(within(loop).getByText('Cảm giác lúc đó: mệt, chán')).toBeInTheDocument();
     expect(within(loop).getByText('Nhu cầu: nghỉ cho đỡ mệt')).toBeInTheDocument();
     expect(within(loop).getByText('Ai ở cạnh: một mình')).toBeInTheDocument();
@@ -475,6 +482,16 @@ describe('B1 replacement, loop and actions', () => {
     expect(within(section(s.loopHeading)).getByText('Nhu cầu: cho có việc trong tay')).toBeInTheDocument();
   });
 
+  it('leaves the need row out for "Khác" with nothing typed, rather than "Nhu cầu: khác"', () => {
+    openSheet(day([{ ...P1, need: 'other', needNote: '  ' }]), 'p1');
+    const loop = section(s.loopHeading);
+    expect(within(loop).getByText(s.cueRow('Chuông báo thức reo, 06:30'))).toBeInTheDocument();
+    expect(within(loop).queryByText(/^Nhu cầu:/u)).not.toBeInTheDocument();
+    cleanup();
+    openSheet(day([{ ...P1, need: 'other' }]), 'p1');
+    expect(within(section(s.loopHeading)).queryByText(/^Nhu cầu:/u)).not.toBeInTheDocument();
+  });
+
   it('Sửa việc này opens the entry sheet, and the why link opens the about card', async () => {
     const { location } = openSheet(day([P1]), 'p1');
     await userEvent.click(screen.getByRole('button', { name: s.editEntry }));
@@ -488,7 +505,7 @@ describe('B1 replacement, loop and actions', () => {
     const matches = Array.from(sheet().querySelectorAll('p, span, h2, h3, label')).filter((el) =>
       Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && /\bLan\b/.test(n.textContent ?? '')),
     );
-    expect(matches.map((el) => el.textContent)).toEqual(['Lan cùng giữ. Nếu không giữ được: rửa bát cả tuần']);
+    expect(matches.map((el) => el.textContent)).toEqual([s.contractRow('Lan', 'rửa bát cả tuần')]);
   });
 });
 
@@ -572,7 +589,7 @@ describe('B1 dependents block', () => {
     await endWith([habit('h1', { anchor: { type: 'entry', id: 'e1' } })]);
     expect(
       screen.getByText(
-        '“Mở sách, đọc 1 trang” đang gắn sau việc này. Khi bạn bớt được việc này, thói quen đó dễ mất tín hiệu. Chuyển sang gắn sau “Chuông báo thức reo”?',
+        s.dependentsOne('Mở sách, đọc 1 trang', 'Chuông báo thức reo'),
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: s.dependentsMove }));
@@ -590,7 +607,7 @@ describe('B1 dependents block', () => {
     ]);
     expect(
       screen.getByText(
-        'Có 2 thói quen đang gắn sau việc này. Khi bạn bớt được việc này, chúng dễ mất tín hiệu. Chuyển sang gắn sau “Chuông báo thức reo”?',
+        s.dependentsMany(2, 'Chuông báo thức reo'),
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: s.dependentsKeep }));
@@ -654,7 +671,7 @@ describe('B3 Nhìn lại', () => {
       'Đã ít hơn',
       'Gần như không còn',
     ]);
-    expect(screen.getByText('Lúc lỡ: vừa tắt báo thức.')).toBeInTheDocument();
+    expect(screen.getByText(b.slipNotes('vừa tắt báo thức'))).toBeInTheDocument();
     expect(screen.getByText(rf.noReplacement)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Lan|rửa bát/);
   });
@@ -677,6 +694,16 @@ describe('B3 Nhìn lại', () => {
     expect(toastText()).toBe(rf.saved);
     // A deep link has nothing to pop: back replaces with the plan sheet, once.
     expect(location.history).toEqual(['/break/p1']);
+  });
+
+  it('the four levers to adjust say what each opens, the radios above stay names only', () => {
+    openReflect(day([P1]), 'p1');
+    const adjust = screen.getByRole('heading', { name: rf.adjustAsk }).closest('section') as HTMLElement;
+    for (const lever of ['hide', 'attract', 'block', 'contract'] as const) {
+      expect(within(adjust).getByRole('button', { name: b.leverNames[lever] })).toHaveAccessibleDescription(b.leverHints[lever]);
+    }
+    const helped = screen.getByRole('group', { name: rf.helpedAsk });
+    expect(within(helped).queryByText(b.leverHints.hide)).not.toBeInTheDocument();
   });
 
   it('a lever button records the review so far and replaces the screen with that edit', async () => {

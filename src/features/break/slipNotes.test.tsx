@@ -105,11 +105,11 @@ describe('the note reads mid-sentence', () => {
     expect(input).toHaveValue('vừa ăn tối xong, mệt');
   });
 
-  it('the check block drops each note’s own full stop: "Lúc lỡ: …; …."', () => {
+  it('the check block drops each note’s own full stop: "Lúc lỡ làm: …; …."', () => {
     const events = [slip('2026-10-21', 'vừa ăn tối xong.'), slip(TODAY, 'mệt sau giờ làm!  ')];
     openSheet(data([plan('p1', { events })]));
     expect(screen.getByText(b.check.title)).toBeInTheDocument();
-    expect(screen.getByText(/^Lúc lỡ: /)).toHaveTextContent(/^Lúc lỡ: vừa ăn tối xong; mệt sau giờ làm\.$/);
+    expect(screen.getByText(/^Lúc lỡ làm: /u)).toHaveTextContent(/^Lúc lỡ làm: vừa ăn tối xong; mệt sau giờ làm\.$/u);
   });
 });
 
@@ -117,6 +117,6 @@ describe('Đã tránh được on the sheet', () => {
   it('names an identity saved with its full stop without doubling it', async () => {
     openSheet(data([plan('p1', { identityId: 'i1' })], 'đọc sách.'));
     await userEvent.click(screen.getByRole('button', { name: s.avoid }));
-    expect(useUIStore.getState().toast?.text).toBe('Đã ghi thêm một lần tránh được, đúng với người đọc sách. Tổng cộng 1 lần.');
+    expect(useUIStore.getState().toast?.text).toBe(b.row.loggedFor(1, 'đọc sách'));
   });
 });

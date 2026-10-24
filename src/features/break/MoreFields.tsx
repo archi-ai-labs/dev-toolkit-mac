@@ -21,13 +21,14 @@ export interface PlanTextProps {
   commit?: boolean;
   inputRef?: Ref<HTMLInputElement>;
   autoCapitalize?: string;
+  maxLength?: number;
 }
 
 export function PlanText(props: PlanTextProps) {
   return props.commit ? <CommitText {...props} /> : <LiveText {...props} />;
 }
 
-function LiveText({ label, hideLabel, hint, placeholder, prefix, value, onChange, inputRef, autoCapitalize }: PlanTextProps) {
+function LiveText({ label, hideLabel, hint, placeholder, prefix, value, onChange, inputRef, autoCapitalize, maxLength }: PlanTextProps) {
   return (
     <Field label={label} hideLabel={hideLabel} hint={hint}>
       {(c) => (
@@ -39,6 +40,7 @@ function LiveText({ label, hideLabel, hint, placeholder, prefix, value, onChange
           value={value}
           autoComplete="off"
           autoCapitalize={autoCapitalize}
+          maxLength={maxLength}
           onChange={(e) => onChange(e.target.value)}
         />
       )}
@@ -46,7 +48,7 @@ function LiveText({ label, hideLabel, hint, placeholder, prefix, value, onChange
   );
 }
 
-function CommitText({ label, hideLabel, hint, placeholder, prefix, value, onChange, inputRef, autoCapitalize }: PlanTextProps) {
+function CommitText({ label, hideLabel, hint, placeholder, prefix, value, onChange, inputRef, autoCapitalize, maxLength }: PlanTextProps) {
   const [draft, setDraft] = useState(value);
   // The stored value can change underneath (a save, undo, another tab): the field follows it.
   const [seen, setSeen] = useState(value);
@@ -80,6 +82,7 @@ function CommitText({ label, hideLabel, hint, placeholder, prefix, value, onChan
           value={draft}
           autoComplete="off"
           autoCapitalize={autoCapitalize}
+          maxLength={maxLength}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={save}
           onKeyDown={(e) => {

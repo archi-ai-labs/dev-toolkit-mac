@@ -60,10 +60,18 @@
   gap: var(--space-2);
 }
 
-/* Lets a lever label wrap inside its half of the row at 320px. */
+/* Lets a lever label wrap inside its half of the row at 320px; the hint goes under the name. */
 .leverButton {
+  flex-direction: column;
+  gap: 0;
   inline-size: 100%;
   white-space: normal;
+}
+
+/* What the lever opens: Phụ in Chì, so the name still reads first. */
+.leverHint {
+  font: var(--text-meta);
+  color: var(--color-pencil);
 }
 
 .stack {

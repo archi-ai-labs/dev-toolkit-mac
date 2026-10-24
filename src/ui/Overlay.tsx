@@ -12,10 +12,15 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { closeConfirm, dismissToast, useUIStore, type Toast } from '../store/uiStore';
+import { vi } from '../copy/vi';
+import { FEELS } from '../domain/feel';
+import type { Feel } from '../domain/types';
+import { useCheckInFeel } from '../store/selectors';
+import { closeConfirm, dismissToast, useUIStore, type Toast, type ToastChoices } from '../store/uiStore';
 import { Button } from './Button';
 import { cx } from './cx';
 import { footerHeight, subscribeFooterHeight } from './footerInset';
+import { Icon } from './Icon';
 import styles from './Overlay.module.css';
 
 // ---------------------------------------------------------------------------------------------
@@ -265,7 +270,8 @@ export function Dialog({ open, title, body, actions, onClose, children, initialF
 type Hold = 'focus' | 'hover';
 const RESUME_MIN_MS = 2000;
 
-/** Auto-dismiss timer for the current toast, paused while it holds focus or the pointer. */
+/** Auto-dismiss timer for the current toast, paused while it holds focus or the pointer. It runs once
+ *  per toast id: the same toast updated in place (its Hoàn tác dropped) keeps its timer and holds. */
 function useToastTimer(toast: Toast | null) {
   const timer = useRef<{
     id: number;
@@ -275,18 +281,20 @@ function useToastTimer(toast: Toast | null) {
     holds: Set<Hold>;
   } | null>(null);
 
+  const id = toast?.id;
+  const durationMs = toast?.durationMs;
   useEffect(() => {
-    if (!toast) return;
+    if (id === undefined || durationMs === undefined) return;
     const t = {
-      id: toast.id,
-      remaining: toast.durationMs,
+      id,
+      remaining: durationMs,
       startedAt: Date.now(),
-      handle: setTimeout(() => dismissToast(toast.id), toast.durationMs),
+      handle: setTimeout(() => dismissToast(id), durationMs),
       holds: new Set<Hold>(),
     };
     timer.current = t;
     return () => clearTimeout(t.handle);
-  }, [toast]);
+  }, [id, durationMs]);
 
   const hold = useCallback((reason: Hold) => {
     const t = timer.current;
@@ -421,32 +429,59 @@ function ToastView(props: {
   focusWasLost: () => boolean;
 }) {
   const { toast, inOverlay, footer, hold, release, focusWasLost } = props;
+  const root = useRef<HTMLDivElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
   const autoFocusing = useRef(false);
+  /** The control inside the toast that last took focus, until focus leaves the toast. */
+  const focusedInside = useRef<HTMLElement | null>(null);
   const actions = toast.actions?.slice(0, 2) ?? [];
   const hasActions = actions.length > 0;
+  const rated = useCheckInFeel(toast.choices);
+  // The choices rate one check-in: once it is no longer done (undone, unmarked), they go.
+  const choices = toast.choices && rated.done ? toast.choices : undefined;
+  const hasControls = hasActions || choices !== undefined;
 
   // When the action that raised this toast removed the focused element, focus would restart at the
-  // top of the page, far from "Hoàn tác". Hand it to the toast instead. This focus is ours, not the
-  // user's, so it does not pause the timer.
+  // top of the page, far from "Hoàn tác". Hand it to the toast instead (the first action, else the
+  // first choice). This focus is ours, not the user's, so it does not pause the timer.
   useLayoutEffect(() => {
-    if (!hasActions || !focusWasLost()) return;
+    if (!hasControls || !focusWasLost()) return;
     autoFocusing.current = true;
-    firstAction.current?.focus({ preventScroll: true });
+    (firstAction.current ?? root.current?.querySelector('button'))?.focus({ preventScroll: true });
     autoFocusing.current = false;
-    // Runs when the toast appears or moves to a new slot (both remount it); neither dep changes after.
-  }, [hasActions, focusWasLost]);
+    // Runs when the toast appears or moves to a new slot (both remount it); after that it only acts
+    // when focus was lost again.
+  }, [hasControls, focusWasLost]);
+
+  // A focused control can go while the toast stays: Hoàn tác when its snapshot goes, the choices when
+  // their check-in is no longer done. Focus would fall to <body>, and the focus hold would keep the
+  // toast up for good: move focus to what is left, or let the timer run again.
+  useLayoutEffect(() => {
+    const last = focusedInside.current;
+    if (!last || last.isConnected) return;
+    focusedInside.current = null;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    const next = root.current?.querySelector('button');
+    if (next) next.focus({ preventScroll: true });
+    else release('focus');
+  });
 
   const onBlur = (e: FocusEvent<HTMLDivElement>) => {
     const next = e.relatedTarget;
-    if (!(next instanceof Node) || !e.currentTarget.contains(next)) release('focus');
+    if (!(next instanceof Node) || !e.currentTarget.contains(next)) {
+      focusedInside.current = null;
+      release('focus');
+    }
   };
   const style = !inOverlay && footer > 0 ? ({ '--footer-bottom': `${footer}px` } as CSSProperties) : undefined;
   return (
     <div
+      ref={root}
       className={cx(styles.toast, inOverlay && styles.toastInOverlay)}
       style={style}
-      onFocus={() => {
+      onFocus={(e) => {
+        if (e.target instanceof HTMLElement) focusedInside.current = e.target;
         if (!autoFocusing.current) hold('focus');
       }}
       onBlur={onBlur}
@@ -454,6 +489,16 @@ function ToastView(props: {
       onPointerLeave={() => release('hover')}
     >
       <p className={styles.toastText}>{toast.text}</p>
+      {choices && (
+        <ToastChoiceGroup
+          choices={choices}
+          pressed={rated.feel}
+          // Chrome and Firefox (Android too) focus a tapped button, and a choice never dismisses the toast,
+          // so nothing would blur it: a tap must not leave the focus hold behind. A key press or an
+          // assistive technology on the focused choice holds, also on the choice the toast focused itself.
+          onPicked={(byKey) => (byKey ? hold('focus') : release('focus'))}
+        />
+      )}
       {hasActions && (
         <div className={styles.toastActions}>
           {actions.map((a, i) => (
@@ -473,6 +518,46 @@ function ToastView(props: {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The check-off toast's feel choices (SPEC §14.4 T1): three toggles named by the question. The pressed
+ *  one is the check-in's feel, read from the document, so a choice shows what is saved. A tap sets a
+ *  choice, a tap on the pressed one clears it; neither dismisses the toast or restarts its timer.
+ *  `onPicked(byKey)` runs only for a pick on the focused choice, and says whether it came from a key or
+ *  an assistive technology (click detail 0) rather than from a pointer. Giấy on Mực, no violet (violet
+ *  on Mực fails 3:1). */
+function ToastChoiceGroup(props: {
+  choices: ToastChoices;
+  pressed: Feel | undefined;
+  onPicked: (byKey: boolean) => void;
+}) {
+  const { choices, pressed, onPicked } = props;
+  return (
+    <div role="group" aria-label={vi.habit.feel.askToast} className={styles.toastChoices}>
+      {FEELS.map((f) => {
+        const on = pressed === f;
+        return (
+          <button
+            key={f}
+            type="button"
+            className={styles.toastChoice}
+            aria-pressed={on}
+            onClick={(e) => {
+              // Without focus on the choice, no blur would ever release a hold this pick took. A pick
+              // that left focus where it was (Safari and iPad never focus a tapped button) changes no
+              // hold: focus on another control of the toast still holds it, and its blur releases.
+              const focused = e.currentTarget === document.activeElement;
+              choices.onPick(on ? null : f);
+              if (focused) onPicked(e.detail === 0);
+            }}
+          >
+            {on && <Icon name="check" size={16} />}
+            {vi.habit.feel.options[f]}
+          </button>
+        );
+      })}
     </div>
   );
 }

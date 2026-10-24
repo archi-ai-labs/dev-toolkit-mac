@@ -22,10 +22,14 @@ export function attempt<T>(fn: () => T): T | undefined {
  *  to the undo snapshot: an unlabelled change that drops the snapshot takes the button with it. */
 export const undoAction = (): ToastAction => ({ label: vi.common.undo, onClick: () => void revertUndo(), undo: true });
 
-/** Check-off from the sheet: same toast as the timeline row, with "Hoàn tác". */
-export function markDone(habitId: Id, date: DateKey, action: string): boolean {
+/** Check-off from the sheet: same toast as the timeline row, with "Hoàn tác". With `askFeel` (a feel
+ *  ask was due) the check-in records that it was asked, so the ask counts for today and an undo takes
+ *  it away again. The toast stays the plain one without choices: the sheet opens its own feel group
+ *  instead (SPEC §14.2). */
+export function markDone(habitId: Id, date: DateKey, action: string, opts: { askFeel?: boolean } = {}): boolean {
   const text = t.logged(action);
-  const ok = attempt(() => apply(logDay, { habitId, date, status: 'done', size: 'twoMinute' }, { undoLabel: text }));
+  const ask = opts.askFeel ? { askFeel: true as const } : {};
+  const ok = attempt(() => apply(logDay, { habitId, date, status: 'done', size: 'twoMinute', ...ask }, { undoLabel: text }));
   if (!ok) return false;
   showToast({ text, actions: [undoAction()] });
   return true;

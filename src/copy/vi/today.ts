@@ -12,7 +12,7 @@ export const today = {
   /** storageKind 'localstorage': the browser's main store did not open, so this session saves to a
    *  fallback that a later launch may not read. */
   storageLocal:
-    'Trình duyệt chưa mở được kho dữ liệu chính, nên thay đổi đang được lưu tạm ở chỗ khác. Hãy sao lưu ra tệp để giữ dữ liệu.',
+    'Trình duyệt chưa lưu dữ liệu được như bình thường nên lần mở sau có thể không còn những gì bạn ghi lúc này. Hãy sao lưu ra tệp để giữ dữ liệu.',
   /** Appended to a storage warning inside the demo: "Sao lưu ra tệp" there saves the real data. */
   storageDemoHint: 'Tệp sao lưu tạo từ đây chứa dữ liệu thật của bạn, không có dữ liệu mẫu.',
   exportBackup: 'Sao lưu ra tệp',
@@ -30,9 +30,9 @@ export const today = {
   draftDiscardKeep: 'Giữ',
   emptyText:
     'Chưa có thói quen mới nào. Chạm vào một việc bạn làm mỗi ngày, rồi chọn “Thêm thói quen sau việc này”.',
-  emptySuggest: 'Gợi ý chỗ gắn',
+  emptySuggest: 'Xem gợi ý',
   suggestTitle: 'Gắn một thói quen nhỏ vào ngày của bạn',
-  suggestLead: 'Thói quen mới sẽ đi ngay sau một việc bạn vẫn làm mỗi ngày. Chọn một chỗ:',
+  suggestLead: 'Chọn một việc bạn vẫn làm mỗi ngày. Bạn sẽ làm thói quen mới ngay sau việc đó.',
 
   // ----- backfill block (Flow C step 2); the word is always "chưa ghi" -----
   backfillYesterday: (level: string) => `Hôm qua chưa ghi: ${level}`,
@@ -40,7 +40,7 @@ export const today = {
   backfillDone: 'Đã làm',
   backfillSkipped: 'Nghỉ có lý do',
   backfillMissed: 'Không làm',
-  backfillMore: (n: number) => `Xem thêm ${n}`,
+  backfillMore: (n: number) => `Xem thêm ${n} lần chưa ghi`,
   backfillLater: 'Để sau',
 
   // ----- timeline items -----
@@ -75,11 +75,11 @@ export const today = {
   newMarker: 'mới',
   tallyCount: (n: number) => `${n} phiếu`,
   tallyLabel: (total: number, statement: string, windowCount: number) =>
-    `${total} phiếu cho người ${statement}, ${windowCount} trong 4 tuần gần đây`,
-  missedOnceYesterday: 'Hôm qua lỡ một lần, chuyện bình thường. Hôm nay bản 2 phút là đủ.',
-  missedOnceEarlier: 'Lần theo lịch gần nhất đã lỡ, chuyện bình thường. Hôm nay bản 2 phút là đủ.',
+    `${total} phiếu cho người ${statement}, ${windowCount} phiếu trong 4 tuần gần đây`,
+  missedOnceYesterday: 'Hôm qua lỡ, chuyện bình thường. Hôm nay chỉ cần làm như mọi lần.',
+  missedOnceEarlier: 'Lần trước lỡ, chuyện bình thường. Hôm nay chỉ cần làm như mọi lần.',
   taskLine: (text: string) => `Chuẩn bị một lần: ${text}`,
-  taskDone: 'Xong một việc chuẩn bị. Từ giờ bắt đầu sẽ nhẹ hơn.',
+  taskDone: 'Đã xong một việc chuẩn bị. Từ giờ, bắt đầu thói quen này sẽ dễ hơn.',
   checkLabel: (action: string) => `Đã làm: ${action}`,
   /** Spoken with the check control (its description), because the drawn shape is the only other cue. */
   checkState: {
@@ -87,15 +87,15 @@ export const today = {
     pendingAfterMiss: 'chưa làm hôm nay, lần trước đã lỡ',
     done: 'đã ghi hôm nay, chạm lần nữa để bỏ đánh dấu',
     skipped: 'hôm nay đã nghỉ',
-    notScheduled: 'hôm nay không theo lịch, chạm để ghi thêm một phiếu',
+    notScheduled: 'hôm nay không có lịch, chạm để ghi thêm một phiếu',
     beforeStart: 'chưa đến ngày bắt đầu, chạm để ghi thêm một phiếu',
     paused: 'đang tạm dừng, chạm để mở chi tiết',
   },
 
   // ----- check-off toasts -----
   logged: (action: string) => `Đã ghi: ${action}`,
-  doMore: 'Làm nhiều hơn',
-  doMoreDone: 'Đã ghi là làm nhiều hơn. Mức mỗi ngày vẫn là bản 2 phút.',
+  doMore: 'Đã làm nhiều hơn',
+  doMoreDone: 'Đã ghi là làm nhiều hơn. Lần sau vẫn chỉ cần làm như cũ.',
   unchecked: 'Đã bỏ đánh dấu',
 
   // ----- foot of the screen -----
@@ -103,14 +103,14 @@ export const today = {
   backupReminder: (when: string) => `Dữ liệu chỉ nằm trên máy này. Lần sao lưu gần nhất: ${when}.`,
   backupNever: 'chưa có',
   backupLater: 'Để sau',
-  jumpPill: (name: string, n: number) => `Tiếp theo: ${name}, còn ${n}`,
+  jumpPill: (name: string, n: number) => `Còn ${n} thói quen. Tiếp theo: ${name}`,
 
   // ----- T1a entry sheet -----
   entry: {
     addHabit: '+ Thêm thói quen sau việc này',
-    rateFirst: 'Đánh giá ngày của bạn trước đã.',
+    rateFirst: 'Đánh giá từng việc trước khi thêm thói quen',
     labelField: 'Tên việc',
-    eventSwitch: 'Đây là việc xảy ra với tôi',
+    eventSwitch: 'Việc này tự xảy ra',
     eventHint: 'Ví dụ: chuông báo thức reo, hết giờ làm.',
     timeField: 'Khoảng mấy giờ',
     durationField: 'Kéo dài khoảng',
@@ -126,12 +126,12 @@ export const today = {
     remove: 'Xóa việc này',
     removed: (label: string) => `Đã xóa “${label}”`,
     whyLink: 'Vì sao cần ghi lại ngày?',
-    outOfOrder: (time: string, aboveTime: string) => `${time} đang đứng sau ${aboveTime}. Chuyển lên đúng chỗ?`,
+    outOfOrder: (time: string, aboveTime: string) => `Việc lúc ${time} đang nằm sau việc lúc ${aboveTime}. Chuyển lên cho đúng giờ?`,
     outOfOrderMove: 'Chuyển',
-    outOfOrderKeep: 'Giữ',
+    outOfOrderKeep: 'Giữ nguyên',
     /** The time is earlier than the wake bookend, which nothing can be placed above. */
     beforeWake: (time: string, wake: string, wakeTime: string) =>
-      `${time} sớm hơn “${wake}” (${wakeTime}). Đổi giờ “${wake}” thành ${time}?`,
+      `Việc lúc ${time} sớm hơn “${wake}” (${wakeTime}). Đổi giờ “${wake}” thành ${time}?`,
     beforeWakeMove: 'Đổi giờ',
   },
 

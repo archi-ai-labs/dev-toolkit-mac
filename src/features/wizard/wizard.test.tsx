@@ -322,11 +322,11 @@ describe('W-anchor', () => {
     await userEvent.click(screen.getByRole('radio', { name: '07:45 Chạy xe đi làm' }));
     const prompt = w.anchor.frequencyGap('thứ Bảy và Chủ nhật');
     expect(screen.getByText(prompt, { selector: 'p:not([role])' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Chỉ làm ngày làm việc' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: w.anchor.onlyOn('ngày làm việc') })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: w.anchor.pickOther })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: w.anchor.keepChoice })).toHaveLength(1);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Chỉ làm ngày làm việc' }));
+    await userEvent.click(screen.getByRole('button', { name: w.anchor.onlyOn('ngày làm việc') }));
     expect(draft()?.schedule).toEqual({ kind: 'weekdays' });
     expect(screen.queryByText(prompt, { selector: 'p:not([role])' })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: '07:45 Chạy xe đi làm' })).toHaveFocus();

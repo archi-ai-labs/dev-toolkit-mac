@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { paths, useNav } from '../../app/routes';
+import { depthNow, paths, useNav, type Nav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { formatMin } from '../../copy/format';
 import { identityLine } from '../../copy/sentences';
@@ -12,6 +12,7 @@ import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Field, ScheduleField, TextInput } from '../../ui/Field';
 import { PinnedFooter, StepHeader, VisuallyHidden } from '../../ui/Layout';
+import { rerunBaseNow, useFinishRerun } from '../scorecard/rerun';
 import { clearRateOpenedFromList, useStepTo, wasRateOpenedFromList } from './flow';
 import s from './RatePass.module.css';
 
@@ -21,21 +22,37 @@ const ADVANCE_MS = 200;
 type Panel = 'reason' | 'schedule' | null;
 
 /** First unrated entry. With everything rated, the first-run pass resumes at its end (the summary
- *  button); "Đánh giá lại" starts over from the top. */
-function startIndex(entries: readonly ScorecardEntry[], isEditDay: boolean): number {
+ *  button); "Đánh giá lại" starts over from the top. The re-run always starts at the top: every entry
+ *  is asked again (SPEC §14.4 S2). */
+function startIndex(entries: readonly ScorecardEntry[], mode: RatePassMode): number {
+  if (mode === 'rerun') return 0;
   const firstUnrated = entries.findIndex((e) => e.rating === null);
   if (firstUnrated >= 0) return firstUnrated;
-  return isEditDay ? 0 : entries.length;
+  return mode === 'editDay' ? 0 : entries.length;
+}
+
+type RatePassMode = 'onboarding' | 'editDay' | 'rerun';
+
+/** S2 -> S1. Only S1 pushes S2, so a pushed S2 pops back to it rather than stacking a second S1; a
+ *  deep-linked S2 is replaced by S1, which keeps whatever base this entry carries. */
+function backToList(nav: Nav): void {
+  if (depthNow() > 0) nav.back();
+  else nav.go(paths.rerun, { replace: true, state: { rerunBase: rerunBaseNow() } });
 }
 
 const isPlainEnter = (e: KeyboardEvent) => e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229;
 
-/** O4 Đánh giá từng việc (#/onboarding/rate); also #/edit-day/rate with mode 'editDay'. SPEC §4 O4, T4. */
-export function RatePass(props: { mode: 'onboarding' | 'editDay' }) {
+/** O4 Đánh giá từng việc (#/onboarding/rate); also #/edit-day/rate with mode 'editDay', and S2
+ *  #/scorecard/again/rate with mode 'rerun' (SPEC §14.4). SPEC §4 O4, T4. */
+export function RatePass(props: { mode: RatePassMode }) {
   const t = vi.onboarding.rate;
-  const isEditDay = props.mode === 'editDay';
+  // S2 rates like Sửa ngày (the current rating checked, Bỏ qua keeps it); it differs in its header,
+  // its finish label and what finishing does.
+  const isEditDay = props.mode !== 'onboarding';
+  const isRerun = props.mode === 'rerun';
   const nav = useNav();
   const stepTo = useStepTo();
+  const finishRerun = useFinishRerun();
   const ids = useId();
   const questionId = `${ids}-question`;
   const labelId = (i: number) => `${ids}-label-${i}`;
@@ -43,7 +60,7 @@ export function RatePass(props: { mode: 'onboarding' | 'editDay' }) {
   const entries = useSortedEntries();
   const statements = useActiveIdentities().map((i) => i.statement);
 
-  const [index, setIndex] = useState(() => startIndex(entries, isEditDay));
+  const [index, setIndex] = useState(() => startIndex(entries, props.mode));
   const [panel, setPanel] = useState<Panel>(null);
   const [reason, setReason] = useState('');
   const [openedFromList] = useState(wasRateOpenedFromList);
@@ -60,6 +77,16 @@ export function RatePass(props: { mode: 'onboarding' | 'editDay' }) {
   const focusPanel = useRef(false);
   const focusRadios = useRef(false);
   const wasAtEnd = useRef<boolean | null>(null);
+
+  // S2 guard, checked once on mount: with no entry besides the bookends there is nothing to re-rate, so
+  // the user returns to S1 (SPEC §14.2). The ref keeps StrictMode's second effect from popping twice.
+  const [emptyAtOpen] = useState(() => isRerun && !entries.some((e) => !e.role));
+  const redirected = useRef(false);
+  useEffect(() => {
+    if (!emptyAtOpen || redirected.current) return;
+    redirected.current = true;
+    backToList(nav);
+  }, [emptyAtOpen, nav]);
 
   const total = entries.length;
   const atEnd = index >= total;
@@ -156,9 +183,14 @@ export function RatePass(props: { mode: 'onboarding' | 'editDay' }) {
     else nav.go(paths.editDay, { replace: true });
   };
 
-  // Finishing and "Để sau" both record ratedAt; unrated entries simply stay null.
+  // Finishing and "Để sau" both record ratedAt; unrated entries simply stay null. The re-run's finish
+  // and "Giữ phần còn lại" record a run instead, and never call finishRating.
   const finish = () => {
     clearTimeout(advanceTimer.current);
+    if (isRerun) {
+      finishRerun();
+      return;
+    }
     apply(finishRating, {});
     if (isEditDay) returnToEditDay();
     else stepTo('summary');
@@ -166,7 +198,8 @@ export function RatePass(props: { mode: 'onboarding' | 'editDay' }) {
 
   const back = () => {
     clearTimeout(advanceTimer.current);
-    if (isEditDay) returnToEditDay();
+    if (isRerun) backToList(nav);
+    else if (isEditDay) returnToEditDay();
     else stepTo('identity');
   };
 
@@ -186,16 +219,18 @@ export function RatePass(props: { mode: 'onboarding' | 'editDay' }) {
   const question = statements.length > 0 ? t.question : t.questionNoIdentity;
   const counter = focused ? t.counter(index + 1, total) : '';
 
+  if (emptyAtOpen) return null;
+
   return (
     <div className={cx(s.screen, typingReason && s.typing)}>
       {/* Only the question part is sticky: with the header in it as well, the pinned layers left no room
           for the focused row on a short phone. */}
       <div className={s.header}>
         <StepHeader
-          step={isEditDay ? undefined : 3}
-          total={isEditDay ? undefined : 3}
+          step={isRerun ? 2 : isEditDay ? undefined : 3}
+          total={isRerun ? 2 : isEditDay ? undefined : 3}
           onBack={back}
-          right={{ label: vi.common.later, onClick: finish }}
+          right={{ label: isRerun ? vi.scorecardRun.keepRest : vi.common.later, onClick: finish }}
         />
       </div>
       <div className={s.top}>
@@ -311,7 +346,7 @@ export function RatePass(props: { mode: 'onboarding' | 'editDay' }) {
             </div>
           ) : (
             <Button variant="primary" data-finish onClick={finish}>
-              {isEditDay ? vi.common.done : t.finish}
+              {isRerun ? vi.scorecardRun.finish : isEditDay ? vi.common.done : t.finish}
             </Button>
           )}
 

@@ -204,6 +204,47 @@
   outline-offset: -2px;
 }
 
+/* Feel choices (SPEC §14.4 T1): a row of their own between the text and the actions. At 320px the
+   three fit on one line: about 250px of the 264px content box, 260px with the pressed one's check.
+   The row wraps only as a safety net (page zoom, narrower screens), where it would otherwise run past
+   the toast. Giấy on Mực only: violet on the Mực surface fails 3:1. */
+.toastChoices {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block-end: var(--space-1);
+}
+
+.toastChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-paper) 60%, transparent);
+  border-radius: var(--radius-sm);
+  font: var(--text-meta);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-paper);
+}
+
+/* The check takes most of its room from the padding, so a press moves the next choices by 10px, not
+   20px, and the row still fits at 320px. */
+.toastChoice[aria-pressed='true'] {
+  padding-inline: var(--space-1);
+  border-color: var(--color-paper);
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* Outside the control, so it shows on the Giấy fill of a pressed choice too. */
+.toastChoice:focus-visible {
+  outline-color: var(--color-paper);
+  outline-offset: 2px;
+}
+
 /* ---------- Motion ---------- */
 
 @keyframes fade-in {

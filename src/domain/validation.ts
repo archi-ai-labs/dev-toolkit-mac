@@ -1,6 +1,7 @@
 import { FIRST_REVIEW_DAYS } from './breakPlan';
 import { DomainError } from './errors';
 import { migrate } from './migrations';
+import { isMondayKey, reviewNote } from './review';
 import { addDays, isDateKey } from './time';
 import {
   SCHEMA_VERSION,
@@ -13,7 +14,9 @@ import {
   type BreakPlan,
   type CheckIn,
   type CheckIns,
+  type DateKey,
   type Dated,
+  type Feel,
   type FourLaws,
   type Habit,
   type HabitLevel,
@@ -27,8 +30,11 @@ import {
   type Progress,
   type Schedule,
   type ScorecardEntry,
+  type ScorecardRun,
+  type ScorecardRunEntry,
   type Settings,
   type Weekday,
+  type WeeklyReview,
 } from './types';
 
 // Hand-written guards. Additive optional fields get defaults here, so they never need a schema bump.
@@ -135,6 +141,7 @@ function keyedId(o: Obj, path: string, key: string): string {
 // ---------- shared shapes ----------
 
 const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+const RATINGS = ['+', '-', '='] as const;
 
 function schedule(v: unknown, path: string): Schedule {
   const o = obj(v, path);
@@ -208,7 +215,7 @@ function identity(v: unknown, path: string, key: string): Identity {
 
 function entry(v: unknown, path: string, key: string): ScorecardEntry {
   const o = obj(v, path);
-  const rating = o.rating === null ? null : oneOf(o.rating, `${path}.rating`, ['+', '-', '='] as const);
+  const rating = o.rating === null ? null : oneOf(o.rating, `${path}.rating`, RATINGS);
   return {
     id: keyedId(o, path, key),
     order: num(o.order, `${path}.order`),
@@ -314,7 +321,14 @@ function checkIn(v: unknown, path: string, key: string): CheckIn {
   const status = oneOf(o.status, `${path}.status`, ['done', 'skipped', 'missed'] as const);
   switch (status) {
     case 'done':
-      return { ...base, status, size: oneOf(o.size, `${path}.size`, ['twoMinute', 'more'] as const) };
+      return {
+        ...base,
+        status,
+        size: oneOf(o.size, `${path}.size`, ['twoMinute', 'more'] as const),
+        ...optional<{ feel: Feel }>(o, path, { feel: (x, p) => oneOf(x, p, ['light', 'right', 'heavy'] as const) }),
+        // Only `true` means asked; any other value is dropped rather than rejected.
+        ...(o.feelAsked === true ? { feelAsked: true as const } : {}),
+      };
     case 'skipped':
       return { ...base, status, reason: oneOf(o.reason, `${path}.reason`, ['sick', 'rest', 'travel', 'other'] as const) };
     case 'missed':
@@ -476,9 +490,70 @@ function progress(v: unknown, path: string): Progress {
       lastExportAt: isoTime,
       backfillDismissedOn: dateKey,
       backupReminderDismissedOn: dateKey,
+      reviewDismissedWeek: dateKey,
     }),
     rhythmAck: absent(o.rhythmAck) ? {} : record(o.rhythmAck, `${path}.rhythmAck`, (x, p) => dateKey(x, p)),
+    // Like CheckIn.feelAsked, only a hint: anything but a DateKey is dropped rather than rejected.
+    ...(isDateKey(o.feelAskedOn) ? { feelAskedOn: o.feelAskedOn } : {}),
   };
+}
+
+// ---------- reflection (SPEC §14.3) ----------
+
+/** Notes are stored as recordWeeklyReview writes them: trimmed, capped, empty ones dropped. */
+function weeklyReview(v: unknown, path: string, key: string): WeeklyReview {
+  const o = obj(v, path);
+  const week = dateKey(o.week, `${path}.week`);
+  if (week !== key) fail(`${path}.week`);
+  const out: WeeklyReview = { week, at: isoTime(o.at, `${path}.at`) };
+  for (const field of ['helped', 'hard', 'next'] as const) {
+    if (absent(o[field])) continue;
+    const text = reviewNote(str(o[field], `${path}.${field}`));
+    if (text !== undefined) out[field] = text;
+  }
+  return out;
+}
+
+function runEntry(v: unknown, path: string): ScorecardRunEntry {
+  const o = obj(v, path);
+  return {
+    id: id(o.id, `${path}.id`),
+    label: str(o.label, `${path}.label`),
+    rating: o.rating === null ? null : oneOf(o.rating, `${path}.rating`, RATINGS),
+    ...optional<ScorecardRunEntry>(o, path, { role: (x, p) => oneOf(x, p, ['wake', 'sleep'] as const) }),
+  };
+}
+
+/** Shape only. A run is history, so its entries may name ids that no longer exist. */
+function scorecardRun(v: unknown, path: string, key: string): ScorecardRun {
+  const o = obj(v, path);
+  return {
+    id: keyedId(o, path, key),
+    kind: oneOf(o.kind, `${path}.kind`, ['baseline', 'rerun'] as const),
+    on: dateKey(o.on, `${path}.on`),
+    at: isoTime(o.at, `${path}.at`),
+    entries: list(o.entries, `${path}.entries`, runEntry),
+  };
+}
+
+/** A review is named by its Monday: one on another day can never be opened, so it is dropped. */
+function repairReviews(reviews: Record<DateKey, WeeklyReview>): Record<DateKey, WeeklyReview> {
+  return Object.fromEntries(Object.entries(reviews).filter(([, r]) => isMondayKey(r.week)));
+}
+
+/** A repeated entry id keeps its first occurrence; a run left with no entries is dropped. */
+function repairRuns(runs: Record<Id, ScorecardRun>): Record<Id, ScorecardRun> {
+  const out: Record<Id, ScorecardRun> = {};
+  for (const [key, run] of Object.entries(runs)) {
+    const seen = new Set<Id>();
+    const entries = run.entries.filter((e) => {
+      if (seen.has(e.id)) return false;
+      seen.add(e.id);
+      return true;
+    });
+    if (entries.length > 0) out[key] = { ...run, entries };
+  }
+  return out;
 }
 
 /** At most one active wake and one active sleep bookend: every ordering rule relies on it. */
@@ -520,6 +595,8 @@ export function validateAppData(raw: unknown): AppData {
     checkIns,
     breakPlans: repairPlans(entries, plans, habits, identities),
     progress: progress(o.progress, 'progress'),
+    weeklyReviews: absent(o.weeklyReviews) ? {} : repairReviews(record(o.weeklyReviews, 'weeklyReviews', weeklyReview)),
+    scorecardRuns: absent(o.scorecardRuns) ? {} : repairRuns(record(o.scorecardRuns, 'scorecardRuns', scorecardRun)),
   };
 }
 

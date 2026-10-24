@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { paths, useNav } from '../../app/routes';
 import { formatMin } from '../../copy/format';
-import { habitRowName, voteLine } from '../../copy/sentences';
+import { feelToastLine, habitRowName, voteLine } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
-import { clearDay, completeTask, logDay, setSize } from '../../domain/commands';
+import { clearDay, completeTask, logDay, setFeel, setSize } from '../../domain/commands';
 import { isDomainError } from '../../domain/errors';
+import { feelAskDue } from '../../domain/feel';
 import { checkInKey } from '../../domain/rhythm';
 import { currentLevel } from '../../domain/schedule';
-import type { DateKey, Id, TimelineItem } from '../../domain/types';
+import type { AppData, DateKey, Habit, Id, TimelineItem } from '../../domain/types';
 import { voteStrokes } from '../../domain/votes';
 import { tap } from '../../platform/device';
 import { apply, revertUndo } from '../../store/appStore';
 import { useData, useProgress, useSettings, useToday } from '../../store/selectors';
-import { showToast } from '../../store/uiStore';
+import { showToast, type ToastChoices } from '../../store/uiStore';
 import { cx } from '../../ui/cx';
 import { CheckControl, Tally } from '../../ui/Tally';
 import { MissedTwiceBlock } from '../habit/MissedTwiceBlock';
@@ -107,7 +108,7 @@ export function HabitRow({ item, continuesChain, orphan = false }: HabitRowProps
       setVoteShown(false);
     } else {
       // pending, after a miss, skipped, or a bonus vote on an unscheduled / before-start day.
-      if (!checkOff(habit.id, action, today)) return;
+      if (!checkOff(data, habit, action, today)) return;
       flashVote();
     }
     setFrozen(snapshot);
@@ -169,7 +170,11 @@ export function HabitRow({ item, continuesChain, orphan = false }: HabitRowProps
           <Tally
             strokes={strokes}
             size="strip"
-            label={vi.today.tallyLabel(stats.totalReps, statement ?? '', strokes.length)}
+            label={
+              statement
+                ? vi.today.tallyLabel(stats.totalReps, statement, strokes.length)
+                : vi.habit.tally.labelNoIdentity(stats.totalReps, strokes.length)
+            }
             count={<span aria-hidden="true">{vi.today.tallyCount(stats.totalReps)}</span>}
             drawKey={showVote ? checkInKey(habit.id, today) : undefined}
           />
@@ -217,26 +222,49 @@ function undo() {
   revertUndo();
 }
 
-function checkOff(habitId: Id, action: string, today: DateKey): boolean {
+/** The check-off toast. When a feel ask is due (feelAskDue: at most once a week per habit and once a
+ *  day overall), it also asks how the level felt; the check is saved first either way, so ignoring the
+ *  question leaves only `feelAsked` on the check-in (SPEC §14.4 T1). */
+function checkOff(data: AppData, habit: Habit, action: string, today: DateKey): boolean {
+  const habitId = habit.id;
   const text = vi.today.logged(action);
+  const ask = feelAskDue(data, habit, today);
   const ok = run(() =>
-    apply(logDay, { habitId, date: today, status: 'done', size: 'twoMinute' }, { undoLabel: text }),
+    apply(
+      logDay,
+      { habitId, date: today, status: 'done', size: 'twoMinute', ...(ask ? { askFeel: true as const } : {}) },
+      { undoLabel: text },
+    ),
   );
   if (!ok) return false;
+  const choices = ask ? feelChoices(habitId, today, text) : undefined;
   showToast({
-    text,
+    text: ask ? feelToastLine(action) : text,
     actions: [
-      { label: vi.today.doMore, onClick: () => doMore(habitId, today) },
+      { label: vi.today.doMore, onClick: () => doMore(habitId, today, choices) },
       { label: vi.common.undo, onClick: undo, undo: true },
     ],
+    choices,
   });
   return true;
 }
 
-function doMore(habitId: Id, today: DateKey) {
-  // "Làm nhiều hơn" is extra and never raises the bar; the row itself never shows the size.
+/** A pick extends the check-off's undo snapshot rather than replacing it, so "Hoàn tác" still restores
+ *  the day as it was before the check-off, feel included. Once that snapshot is gone ("Làm nhiều hơn"),
+ *  extendUndo finds no match and the pick applies unlabelled. */
+function feelChoices(habitId: Id, date: DateKey, undoLabel: string): ToastChoices {
+  return {
+    habitId,
+    date,
+    onPick: (feel) => void run(() => apply(setFeel, { habitId, date, feel }, { extendUndo: undoLabel })),
+  };
+}
+
+function doMore(habitId: Id, today: DateKey, choices: ToastChoices | undefined) {
+  // "Làm nhiều hơn" is extra and never raises the bar; the row itself never shows the size. An open
+  // feel question stays on the follow-up toast (setSize keeps feel and feelAsked).
   if (!run(() => apply(setSize, { habitId, date: today, size: 'more' }))) return;
-  showToast({ text: vi.today.doMoreDone });
+  showToast(choices ? { text: vi.habit.feel.toastMore, choices } : { text: vi.today.doMoreDone });
 }
 
 function uncheck(habitId: Id, today: DateKey): boolean {

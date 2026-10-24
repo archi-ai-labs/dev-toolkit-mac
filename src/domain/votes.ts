@@ -102,7 +102,7 @@ export function strokeJitter(seed: string): { angleDeg: number; lengthScale: num
 /** Non-retired habits in the order the day shows them: each active entry, then its chain
  *  depth-first by (stackOrder, createdAt). Habits whose chain does not reach an active entry
  *  come last, by createdAt. */
-function habitsInDayOrder(data: AppData): Habit[] {
+export function habitsInDayOrder(data: AppData): Habit[] {
   const live = Object.values(data.habits)
     .filter((h) => h.lifecycle !== 'retired')
     .sort((a, b) => a.stackOrder - b.stackOrder || compare(a.createdAt, b.createdAt) || compare(a.id, b.id));

@@ -16,6 +16,7 @@ vi.mock('../platform/device', async (importOriginal) => ({
   reloadPage: vi.fn(),
 }));
 
+import { vi as copy } from '../copy/vi';
 import { emptyData } from '../domain/empty';
 import { makeBackup } from '../domain/validation';
 import * as device from '../platform/device';
@@ -75,7 +76,7 @@ describe('RecoveryScreen', () => {
     inRouter(<RecoveryScreen />);
     const h1 = screen.getByRole('heading', { level: 1, name: 'Không đọc được dữ liệu đã lưu' });
     expect(h1).toHaveFocus();
-    expect(screen.getByText(/Dữ liệu gốc vẫn được giữ nguyên trên máy/)).toBeInTheDocument();
+    expect(screen.getByText(copy.status.recovery.body)).toBeInTheDocument();
     for (const name of ['Tải dữ liệu gốc', 'Khôi phục từ tệp', 'Bắt đầu lại']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
@@ -99,7 +100,7 @@ describe('RecoveryScreen', () => {
     const input = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (!input) throw new Error('no file input');
     await userEvent.upload(input, backupFile('{"hello":1}'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Tệp này không phải bản sao lưu hợp lệ.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.status.restore.invalid);
     expect(screen.getByRole('button', { name: 'Chọn tệp khác' })).toBeInTheDocument();
     expect(persistence.replaceAll).not.toHaveBeenCalled();
   });

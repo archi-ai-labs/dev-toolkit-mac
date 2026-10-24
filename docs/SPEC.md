@@ -61,8 +61,8 @@ This spec is the single source of truth for v1. Where it differs from the archit
 | Inversion of the four laws (breaking bad habits) | "Về phương pháp" card `bot` with the tool `Chọn việc muốn bớt`, and the break plan started by `Bớt việc này` on a '−' entry: cue and need, one-time changes that hide the cue or add a step, reframe and sentence to say out loud, replacement habit (Flow D, §13) | concept v1, tool v1.1 |
 | Habit contract, accountability partner | "Kém thỏa mãn hơn" on the break plan, and the contract card shared as text through the system share sheet (§13.4 B4) | v1.1 |
 | Avoidance tracking | AvoidControl on a plan row on Ngày, adding to a hollow Chì pile that a slip never lowers; neutral slips and the two-slips check on the plan sheet (§13.4, §13.5) | v1.1 |
-| Goldilocks rule / feel rating | Not in UI | v1.2 |
-| Weekly review, Scorecard re-run diff | Not in UI | v1.2 |
+| Goldilocks rule / feel rating | Toast choices, Hôm nay on the habit sheet, Mức advice (§14) | v1.2 |
+| Weekly review, Scorecard re-run diff | R1, S1–S3 (§14) | v1.2 |
 | Decisive moments, social norms, experiments | Not in UI | later |
 
 ---
@@ -71,7 +71,7 @@ This spec is the single source of truth for v1. Where it differs from the archit
 
 Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
 - Bottom tab bar on `/`, `/identities` and `/settings` only: **Ngày**, **Bản thân**, **Cài đặt**.
-- Onboarding, wizard and about screens are full-screen with no tab bar.
+- Onboarding, wizard, about, review and re-run screens are full-screen with no tab bar.
 - Sheets are routes rendered over `TodayScreen` as `<dialog>`. Every sheet is a history entry: browser back, Android back and iOS swipe-back close the top layer first.
 - A sheet opened by a deep link with no in-app history closes with `navigate('/', { replace: true })`.
 
@@ -101,8 +101,15 @@ Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
 | `#/break/:id/edit/:part` | B2 edit one part (v1.1, full screen): `who`, `cue`, `hide`, `attract`, `block`, `contract` | Unknown plan → `/`. Ended plan or unknown part → `/break/:id` |
 | `#/break/:id/reflect` | B3 Nhìn lại (v1.1, full screen) | Plan not active, or review not due → `/break/:id` |
 | `#/break/:id/contract` | B4 Thẻ cam kết (v1.1, full screen) | Ended plan → `/break/:id`. Neither partner nor consequence → `/break/:id/edit/contract`, or back to `/break/:id` when returning from its own `Sửa` |
+| `#/review` | Redirect only (v1.2) | `canOpenReview(data, reviewWeek(today), today)` → `#/review/:week`. Otherwise → `/identities` with the toast "Khi thói quen đầu tiên đã có vài ngày, bạn sẽ nhìn lại tuần ở đây." |
+| `#/review/:week` | R1 Nhìn lại tuần (v1.2, full screen) | `:week` is not a Monday `DateKey`, or `!canOpenReview(data, week, today)` → `/identities`, with no toast |
+| `#/scorecard/again` | S1 Kể lại ngày (v1.2, full screen, the list pass in `rerun` mode) | The global onboarding guard |
+| `#/scorecard/again/rate` | S2 Đánh giá lại (v1.2, full screen, the rate pass in `rerun` mode) | No non-bookend entry → `/scorecard/again` |
+| `#/scorecard/runs/:id` | S3 Ngày bình thường đã đổi thế nào (v1.2, full screen) | Unknown run → `/identities` |
 
 The break routes, their matching order in the Switch and their history rules are specified in §13.2. Every redirect there uses `replace`.
+
+The v1.2 routes and their history contract (`reviewBase`, `rerunBase`, the S3 exit) are specified in §14.2. They are checked once on mount, every redirect uses `replace`, and none of them is part of the TodayScreen group (`/`, `/suggest`, `/entry/:id`, `/habit/:id`, `/break/:id`).
 
 The non-route full-screen states come from `appStore.status`: `recovery` and `readOnly` replace the whole UI.
 
@@ -427,6 +434,7 @@ Global rules:
 - **Collapsed run.** "{n} việc khác" (48px row). Tapping expands it for the session.
 - **Sleep band.** Shown when both bookend times are known.
 - **"Thêm thói quen mới"** at the foot: `startDraft({})`, then the wizard.
+- **Foot, in order:** `Thêm thói quen mới`, the review offer (v1.2), the backup reminder row.
 
 **Jump pill**
 - Fixed above the tab bar, centred, with Trang background, 1px Chì 30% border and `--shadow-sheet`. The pill and sheets are the only shadowed surfaces.
@@ -435,11 +443,18 @@ Global rules:
 
 **On open, or when the logical day changes:** scroll so that `nextUp` is at 40% height. If nothing is pending, scroll to the now line. If there is no now line, start at the top. The scroll is instant under reduced motion.
 
-**Toast.** Bottom, above the pill, `role=status`, 5s:
+**Toast.** Bottom, above the pill, `role=status`, 5s, or 10s with actions (or feel choices):
 - After check-off: "Đã ghi: Mở sách, đọc 1 trang" with `Làm nhiều hơn` and `Hoàn tác`.
 - After `Làm nhiều hơn`: "Đã ghi là làm nhiều hơn. Mức mỗi ngày vẫn là bản 2 phút."
 - Re-tapping a done check undoes it directly, with the toast "Đã bỏ đánh dấu" and `Hoàn tác`.
 - Check-off never changes row height. Line A swaps text inside a fixed line box.
+- **Feel choices (v1.2, §14.4 "T1 check-off toast with choices").** When `feelAskDue(data, habit, today)` holds, the check-off logs with `askFeel: true` and the toast reads "Đã ghi: {action}. Hôm nay bạn thấy mức này thế nào?". A row of three toggles, `Nhẹ quá`, `Vừa sức` and `Nặng quá` (`role="group"` named by the question, `aria-pressed`), sits above `Làm nhiều hơn` and `Hoàn tác`.
+  - It asks at most once a day across all habits and once a week per habit, never in a habit's first 7 days, and again after a level change. Bonus taps and backfill rows never ask.
+  - A tap saves the feel through `setFeel`, extending the check-off's undo snapshot (`extendUndo`), so `Hoàn tác` still removes the check-in with its feel. Tapping the pressed choice clears it. A choice never dismisses the toast or restarts its timer, and the group hides once that check-in is no longer done.
+  - After `Làm nhiều hơn`, the follow-up toast "Đã ghi là làm nhiều hơn. Hôm nay bạn thấy mức này thế nào?" carries the same choices.
+  - Giấy on Mực, with no violet. The three choices fit on one line at 320px.
+
+**Review offer (v1.2, §14.2).** A neutral `Banner` in the foot, after `Thêm thói quen mới` and before the backup reminder row, shown only while `reviewOffered(data, today, nowMin)` holds: from 17:00 on a logical Sunday ("Tuần này sắp qua. Bạn có thể dành khoảng một phút để nhìn lại.") and all day on a logical Monday ("Một tuần đã qua. Bạn có thể dành khoảng một phút để nhìn lại."), while the review week is reviewable, unsaved and not dismissed. Its actions are `Nhìn lại tuần`, which opens R1, and `Để sau` (accessible name "Để sau, nhìn lại tuần"), which runs `dismissWeeklyReview` and shows the toast "Bạn vẫn có thể nhìn lại trong Bản thân.", with focus on `Thêm thói quen mới`. The blocks above the timeline do not change.
 
 **Backup reminder row.** Shown at the foot when `lastExportAt` is more than 14 days ago (or never), there are at least 10 check-ins, and `backupReminderDismissedOn !== today`. Copy: "Dữ liệu chỉ nằm trên máy này. Lần sao lưu gần nhất: {chưa có | 16 ngày trước}." with `Sao lưu ra tệp` and `Để sau`.
 
@@ -524,7 +539,10 @@ Bottom `<dialog>`, max height 90dvh, 20px top radius, Trang background, `--shado
 **Hôm nay**
 - `pending`: primary-size secondary button `Đã làm`, plus text button `Hôm nay nghỉ`. The latter opens chips `Ốm`, `Nghỉ có chủ đích`, `Đi xa, không có tín hiệu`, `Lý do khác`, then toasts "Đã ghi: nghỉ hôm nay. Không tính là lỡ."
 - `done`: "Đã làm hôm nay." plus text button `Hôm nay làm nhiều hơn`, a toggle that sets size `more`, and `Bỏ đánh dấu`.
+  - **v1.2 (§14.4 T1b).** The text button `Ghi cảm giác về mức này` (`aria-expanded`) reveals the `FeelGroup`: "Hôm nay bạn thấy mức này thế nào?" (Phụ, Chì) over the three violet secondary toggles `Nhẹ quá`, `Vừa sức` and `Nặng quá` (`role="group"`, `aria-pressed`). They call `setFeel` with no label and no toast; tapping the pressed one clears it. The group opens expanded when today's check-in has `feel` or `feelAsked`.
+  - The sheet's own `Đã làm` checks `feelAskDue`; when it is true it logs with `askFeel: true` and opens the group expanded. Its toast never carries choices.
 - `skipped`: "Hôm nay nghỉ: {reason}." plus `Bỏ ghi nghỉ`.
+- Pending, skipped and paused states show no feel control.
 
 **Calendar**
 - 5 weeks, Monday first. The header is T2 T3 T4 T5 T6 T7 CN.
@@ -545,14 +563,29 @@ Bottom `<dialog>`, max height 90dvh, 20px top radius, Trang background, `--shado
 **Mức**
 - "Mỗi ngày: {currentLevel.text}" and "Khi đã quen: {behavior}".
 - `Thu nhỏ lại` is always visible. It opens a dialog "Nhỏ hơn nữa là gì?" with placeholder "Ví dụ: chỉ lấy sách ra khỏi giá", then `Lưu` and `Hủy`. Saving shows the toast "Đã thu nhỏ. Từ hôm nay, mức này là đủ."
-- **Upgrade** (only when `upgradeEligibility.eligible`):
+- **Upgrade** (only when `stats.advice` is `{ kind: 'upgrade' }`, which needs `upgradeEligibility.eligible` and a rhythm other than `missedTwice`):
   - Line: "Bạn đã làm đều {done} trong {window} lần gần nhất ở mức này, hơn 3 tuần rồi. Nếu thấy nhẹ, có thể nâng một chút."
   - Button `Nâng mức` opens a dialog "Mức tiếp theo là gì?", placeholder = behavior, note "Nâng một chút thôi. Lúc nào thấy nặng, thu nhỏ lại chỉ một chạm.", then `Lưu` and `Hủy`.
+- **Advice (v1.2, §14.4 T1b).** The advice line and buttons come from `stats.advice` (§8.5), and exactly one row applies. A feel never changes a level by itself and never makes an upgrade eligible sooner.
+
+| `advice` | Advice line | Buttons |
+|---|---|---|
+| `{ upgrade, reason: 'steady' }` | The upgrade line above | `Thu nhỏ lại`, `Nâng mức` |
+| `{ upgrade, reason: 'light' }` | "Bản 2 phút vốn nhẹ là đúng ý. Bạn đã làm đều {done} trong {window} lần gần nhất, hơn 3 tuần rồi. Muốn thì nâng một chút. Giữ nguyên cũng tốt." on a `start` level; otherwise "Hai lần gần đây bạn thấy mức này nhẹ quá, và đã làm đều {done} trong {window} lần gần nhất. Muốn thì nâng một chút. Giữ nguyên cũng tốt: thấy nhàm mà vẫn làm là chuyện bình thường." | `Thu nhỏ lại`, `Nâng mức` |
+| `{ shrink }` | "Lần gần đây bạn thấy mức này nặng quá. Thu nhỏ lại một chút cũng được, bước nhỏ hơn vẫn tính là đã làm." | `Thu nhỏ lại` |
+| `{ cue }` | "Mức này đã nhẹ mà vẫn có hôm bị lỡ. Khi đó thường là do tín hiệu bắt đầu chưa rõ, không phải do độ khó." | `Thu nhỏ lại`, `Đổi việc gắn vào` |
+| `null` | none | `Thu nhỏ lại` |
+
+- **Recent line.** "Gần đây bạn thấy mức này {counts}." (for example "nhẹ quá 2 lần, vừa sức 1 lần") shows only when `advice` is `null` and `feel.recent` is not empty, the missed-twice state included.
+- **"Vì sao hỏi điều này?"** opens `#/about/vua-suc`. It shows under the advice line, or under the recent line, whenever `feel.recent` is not empty.
+- **Missed twice (a v1 change).** `advice` is `null` while `rhythm.state === 'missedTwice'`, so `Nâng mức` and every advice line are hidden next to the amber block. v1 could show both.
+- `shrinkHabit` and `levelUpHabit` also clear `feel` and `feelAsked` from that habit's check-in dated today, so a rating given just before a level change never counts toward the new level. `progress.feelAskedOn` stays, so no other habit is asked that day.
 
 **Vòng thói quen**
 - Tín hiệu = "{sau khi|khi} {anchor}, ở {location}". The Dễ thấy text is not spliced in: it is a setup instruction ("Đặt sách lên bàn ăn từ tối hôm trước") and already has its own row under Bốn đòn bẩy.
 - Mong muốn = `laws.motive`. Hành động = current level. Phần thưởng = `satisfying.reward`.
 - Missing parts show a `Thêm` text button that opens the inline field.
+- Anchor issues (`issuesFor`) follow as Phụ lines. A paused anchor habit is named by its current level (`anchorLabel`): "“{label}” đang tạm dừng nên chưa có gì nhắc bạn bắt đầu thói quen này."
 
 **Bốn đòn bẩy rows** are edited inline with the fields from Flow B. Ticking a task shows the toast "Xong một việc chuẩn bị. Từ giờ bắt đầu sẽ nhẹ hơn."
 
@@ -721,6 +754,10 @@ Wizard frame:
 - **Text button** `Thêm một người` opens an inline prefixed input, then `upsertIdentity`.
 - **"Đã cất"** is a collapsed group listing archived identities with their totals.
 - **Empty state:** "Bạn chưa viết câu “Tôi là người…” nào." with primary `Viết câu đầu tiên`, which opens the inline input.
+- **v1.2 (§14.4 Bản thân).**
+  - **Top row** "Nhìn lại tuần", with the sub "{dd/MM} đến {dd/MM}" (for example "12/10 đến 18/10"), under the "Vì sao gọi là phiếu?" link (`identities.why`, to the phieu card). The screen title carries the lead (`identities.lead`, Phụ Chì) when at least one active identity exists: "Mỗi lần bạn làm một thói quen là một phiếu cho người bạn muốn trở thành. Mỗi phiếu là một nét gạch bên dưới." With no active identity (the empty state, or only archived ones) there are no strokes to point at, so the lead is `identities.leadNoStrokes`, the first sentence alone: "Mỗi lần bạn làm một thói quen là một phiếu cho người bạn muốn trở thành." The link stays either way, and "Đã cất" totals in phiếu stay explained. The top row shows while `canOpenReview(data, reviewWeek(today), today)` holds and no review is saved for that week, ignores `reviewDismissedWeek`, and opens R1 through `useOpenReview`.
+  - **"Nhìn lại"** (SectionHeading, before "Đã cất"): the row `Kể lại ngày bình thường` with the sub "Lần trước: {dd/MM/yyyy}" or "Chưa có lần nào", which starts the re-run (`useStartRerun`), then the collapsed disclosure "Các lần trước". It lists saved weeks with at least one note ("Tuần từ {dd/MM} đến {dd/MM}", opening R1) and runs that have a predecessor ("Ngày bình thường, {dd/MM/yyyy}", opening S3), newest first. The baseline run is never a row, and the disclosure is hidden when the list is empty.
+  - The identity tallies, counts and plan rows do not change.
 
 ### T2a Identity detail (`#/identities/:id`)
 
@@ -752,9 +789,9 @@ Groups use Mục headings, rows are at least 48px, and there are no boxes.
    - iOS Safari, non-standalone only: "Dùng Nếp từ màn hình chính" with "Thêm Nếp vào màn hình chính rồi khôi phục từ tệp sao lưu ở đó. Dữ liệu trong Safari không tự chuyển sang." and `Sao lưu ra tệp`.
    - Web only, non-standalone: "Thêm vào màn hình chính" with the platform steps (the iOS steps from O1; on Android "Mở menu trình duyệt, chọn “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”.").
 5. **Dữ liệu mẫu**
-   - `Xem thử với dữ liệu mẫu`, or `Thoát dữ liệu mẫu` when in the demo profile.
+   - `Xem thử với dữ liệu mẫu`, or `Thoát dữ liệu mẫu` when in the demo profile. Outside the demo, the Phụ line "Dữ liệu thật của bạn được giữ riêng và không thay đổi khi bạn xem dữ liệu mẫu." (`settings.demo.note`) sits above the button and is its description.
 6. **Xóa toàn bộ dữ liệu**
-   - A dialog: "Xóa toàn bộ dữ liệu trên máy này? Một bản sao được giữ lại trên máy trong trường hợp bạn đổi ý, nhưng hãy sao lưu ra tệp trước nếu cần." with `Xóa toàn bộ` and `Hủy`.
+   - A dialog "Xóa toàn bộ dữ liệu trên máy này?" with the body "Mọi việc, thói quen và phiếu trên máy này sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.", and `Xóa toàn bộ` and `Hủy`. No screen restores the `prewipe` snapshot, so the copy promises no kept copy.
    - It writes a `prewipe` backup, resets to `emptyData`, and goes to `/onboarding`.
 7. **Credit line** (Phụ Chì): "Ứng dụng dựa trên các ý tưởng trong sách Atomic Habits của James Clear. Nội dung được viết lại theo cách hiểu riêng, không trích nguyên văn."
 
@@ -794,6 +831,11 @@ A list of card titles as 56px rows, then one screen per card: title, body, and a
 | `khong-lo-hai-lan` | Không lỡ hai lần | Ai cũng có ngày lỡ. Một lần lỡ là chuyện bình thường. Điều cần tránh là để lần lỡ thứ hai nối tiếp. Khi đã lỡ hai lần, thường là hệ thống cần chỉnh: thu nhỏ việc lại, hoặc đổi tín hiệu. | none |
 | `cham` | Kết quả đến chậm hơn công sức | Tốt hơn 1% mỗi ngày, sau một năm bạn sẽ ở mức khoảng {compound(0.01,365)} lần so với lúc đầu. Kém đi 1% mỗi ngày, bạn còn khoảng {compound(-0.01,365)}. Ngày nào cũng gần như không thấy khác biệt, nên rất dễ bỏ cuộc trước khi kết quả kịp đến. Hãy đếm số lần làm, đừng đếm kết quả. | none |
 | `bot` | Bớt một thói quen | Muốn bớt một việc, hãy làm ngược bốn đòn bẩy: giấu tín hiệu đi, nghĩ đến cái giá của nó, thêm bước cản, và để một người cùng giữ lời với bạn. Thay vì chỉ bỏ, hãy tìm việc khác đáp ứng cùng nhu cầu. | none |
+| `vua-suc` (v1.2) | Vừa sức | Lúc mới bắt đầu, bản 2 phút nhẹ là đúng: việc cần nhất là có mặt. Khi đã làm đều, ta dễ giữ một việc nhất khi nó chỉ hơi quá sức mình một chút: không dễ đến mức nhàm, không khó đến mức nản. Lúc đó điều khiến người ta bỏ thường là sự nhàm chán, không phải độ khó, và những hôm chán mà vẫn có mặt là những hôm giữ thói quen lại. Thấy nhẹ quá thì nâng một chút, thấy nặng quá thì thu nhỏ lại. | none |
+| `nhin-lai` (v1.2) | Nhìn lại | Khi một việc đã thành thói quen, ta làm nó mà ít để ý, kể cả lúc nó đang lệch dần. Mỗi tuần dừng lại một phút để xem mình đã làm gì, điều gì giúp, điều gì làm khó, là cách chỉnh sớm trước khi lệch xa. Câu “Tôi là người…” cũng không cần giữ chặt: khi cuộc sống của bạn đổi, câu đó có thể đổi theo. | `Nhìn lại tuần` → `#/review` |
+
+- **Card order** (v1.2): `nhin`, `phieu`, `gan`, `hai-phut`, `vua-suc`, `don-bay`, `khong-lo-hai-lan`, `cham`, `bot`, `nhin-lai`.
+- **The `nhin-lai` tool** (`CARD_TOOL['nhin-lai'] = 'review'`) shows only when `canOpenReview(data, reviewWeek(today), today)`, in the same way tools are hidden before onboarding.
 
 - **Numbers in the `cham` card** are rendered with `formatCompound`, which gives "37,8" and "0,03".
 - **Note on the `cham` copy:** "dễ bỏ cuộc" is allowed only inside `about.*`. The guilt phrase on the banned list is "đừng bỏ cuộc".
@@ -803,6 +845,9 @@ A list of card titles as 56px rows, then one screen per card: title, body, and a
   - review levers → `don-bay`
   - amber block → `khong-lo-hai-lan`
   - Bản thân → `phieu`
+  - habit sheet Mức → `vua-suc` (v1.2)
+  - R1 → `nhin-lai` (v1.2)
+  - S3 → `nhin` (v1.2)
 - **Footer** of the list: the credit line from T3.
 
 ### Full-screen states
@@ -812,7 +857,7 @@ A list of card titles as 56px rows, then one screen per card: title, body, and a
   - Body "Dữ liệu gốc vẫn được giữ nguyên trên máy. Bạn có thể tải về để giữ lại, rồi khôi phục từ một bản sao lưu hoặc bắt đầu lại."
   - Buttons: `Tải dữ liệu gốc`, `Khôi phục từ tệp`, and `Bắt đầu lại` (keeps the `corrupt` backup).
 - **Read-only** (`status: 'readOnly'`): "Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục." with `Tải lại`.
-- **Update available** (toast, never shown while the hash starts with `#/new/` or `#/onboarding`): "Đã có bản cập nhật." with `Tải lại`.
+- **Update available** (toast, never shown while the hash starts with `#/new/`, `#/onboarding`, `#/break/new/`, `#/review/` or `#/scorecard/again`): "Đã có bản cập nhật." with `Tải lại`.
 - **ErrorBoundary:** "Đã có lỗi khi hiển thị màn hình này. Dữ liệu của bạn không bị ảnh hưởng." with `Về Ngày` and `Tải dữ liệu gốc`.
 
 ---
@@ -879,7 +924,8 @@ Rules on the path:
    - A tap on the check gives haptic `tap()`, fills the circle (120ms), draws the new tally stroke (220ms), shows the vote line for 3s, and shows the toast.
    - A bundle line flips to "Giờ bạn được: …".
    - A tap on an unscheduled or before-start habit logs a done check-in. The vote line reads "+1 phiếu cho người {statement}" the same way, and rhythm is unaffected.
-4. **Undo.** `Hoàn tác` in the toast, or a re-tap on a done check, restores the previous state.
+   - v1.2: when `feelAskDue` holds, the toast also asks how the level felt (§4 T1 "Feel choices"). Bonus taps and backfill rows never ask.
+4. **Undo.** `Hoàn tác` in the toast, or a re-tap on a done check, restores the previous state (v1.2: with the feel given on that toast).
 5. **More.** `Làm nhiều hơn` in the toast, or `Hôm nay làm nhiều hơn` in the sheet, sets size `more`. It is never shown on the row.
 6. **Rest.** From the habit sheet, `Hôm nay nghỉ` plus a reason.
 7. **Rhythm line on the row** (from `rhythm()`):
@@ -936,7 +982,7 @@ v1.1 builds this flow. §13 is its full spec and replaces the outline that stood
 | 15 | 22:30 | Lên giường | action | phòng ngủ | daily | + |
 | 16 (sleep) | 23:30 | Đi ngủ | action | phòng ngủ | daily | − (rated "đi ngược" with note "Muốn ngủ trước 23:00") |
 
-Totals: 5 +, 4 −, 7 =.
+Totals: 4 +, 4 −, 8 =.
 
 **Habits.** Dates are computed by walking counted days backwards from yesterday, so the states hold on any weekday or weekend.
 
@@ -953,6 +999,11 @@ Row H2 is not a separate habit: it lists the Four-Laws data attached to H1.
 - H1 has a level history: `[{ from: start, text: 'Mở sách, đọc 1 trang', reason: 'start' }]`. It is upgrade-eligible (≥12 of last 14, ≥21 days on level).
 - H4 has an `easy` prep "Để thảm tập dựng sẵn cạnh sofa" with `attachToEntryId` = entry 11, so the prep line shows under "Hết giờ làm".
 - The test `seed.test.ts` asserts that the seed validates and that H1..H5 produce exactly the listed states for every weekday of `today`.
+
+**v1.2 additions** (§14.3 "Demo seed additions"; ids drawn after every existing draw, so existing ids do not move):
+- **Feel.** H1 has `'light'` at counted days 2 and 9 and `'right'` at day 16, so Mức shows the light upgrade advice on its `start` level. H3 has `'heavy'` at counted days 2 and 6 (shrink advice). H5 has `'right'` at day 9 and is asked again on its next check-off. H4 has none: it is missed twice, so it shows no advice, and it is asked on weekdays.
+- **Scorecard runs.** R0, the baseline, on `today − 41`: the rows above without "Về đến nhà", plus "Xem điện thoại lúc ăn sáng" ('−') after row 5, with "Ăn tối" and "Lên giường" rated '=' (2 +, 5 −, 9 =). R1, a re-run on `today − 30`, with the current rows (4 +, 4 −, 8 =). The re-run is due.
+- **Weekly review.** The week before the review week is saved with all three notes: "Để sách sẵn trên bàn ăn từ tối", "Hai tối về muộn, quên giãn cơ" and "Giãn cơ ngay khi thay quần áo". The current review week has no record.
 
 ---
 
@@ -1058,12 +1109,15 @@ export type CheckInKey = `${Id}|${DateKey}`;
 export type SkipReason = 'sick' | 'rest' | 'travel' | 'other';
 
 interface CheckInBase { habitId: Id; date: DateKey; loggedAt: ISODateTime; tzOffsetMin: number }
+export type Feel = 'light' | 'right' | 'heavy';   // v1.2 (§14.3): Nhẹ quá / Vừa sức / Nặng quá
 export type CheckIn =
-  | (CheckInBase & { status: 'done'; size: 'twoMinute' | 'more' })
+  | (CheckInBase & { status: 'done'; size: 'twoMinute' | 'more'; feel?: Feel; feelAsked?: true })
   | (CheckInBase & { status: 'skipped'; reason: SkipReason })
   | (CheckInBase & { status: 'missed' });     // user-confirmed "Không làm"
 // No check-in on a counted past day:
 //   within backfill window -> 'unconfirmed' (derived); older -> implicit miss (derived).
+// v1.2 feelAsked: the check-off toast (or the sheet's own Đã làm) asked about this day. It lives on the
+// check-in so that undo of the check-off removes it with the check-in.
 
 // ---------- break plan (v1.1, §13.3; why each field changed from the v1 reservation is there) ----------
 export type BreakFeeling = 'tired' | 'bored' | 'stressed' | 'anxious' | 'lonely' | 'neutral';
@@ -1107,6 +1161,28 @@ export interface BreakPlan {
   updatedAt: ISODateTime;
 }
 
+// ---------- weekly review and Scorecard runs (v1.2, §14.3) ----------
+export interface WeeklyReview {
+  week: DateKey;          // Monday of the reviewed week (logical days); also the record key
+  at: ISODateTime;        // last saved
+  helped?: string;        // "Điều gì đã giúp bạn trong tuần qua?"
+  hard?: string;          // "Điều gì làm bạn thấy khó?"
+  next?: string;          // "Tuần tới bạn muốn thử chỉnh gì?"
+}
+export interface ScorecardRunEntry {
+  id: Id;                 // the ScorecardEntry id at the time
+  label: string;
+  rating: Rating | null;
+  role?: 'wake' | 'sleep';
+}
+export interface ScorecardRun {
+  id: Id;
+  kind: 'baseline' | 'rerun';   // 'baseline' = the first run in the document
+  on: DateKey;                  // logical day it was recorded
+  at: ISODateTime;
+  entries: ScorecardRunEntry[]; // non-archived entries in day order, bookends included; never empty
+}
+
 // ---------- settings + document ----------
 export interface Settings {
   dayStartMin: Minute;                     // default 240
@@ -1130,9 +1206,11 @@ export interface Progress {
   backfillDismissedOn?: DateKey;
   backupReminderDismissedOn?: DateKey;
   rhythmAck: Record<Id, DateKey>;          // "Giữ nguyên, hôm nay tôi làm"
+  reviewDismissedWeek?: DateKey;           // v1.2: "Để sau" on the Ngày offer, or R1 opened or left unsaved
+  feelAskedOn?: DateKey;                   // v1.2: the logical day of the last feel ask (one ask a day)
 }
 
-export const SCHEMA_VERSION = 2 as const;   // v1.1 (§13.3); v1 shipped 1
+export const SCHEMA_VERSION = 3 as const;   // v1.2 (§14.3); v1.1 shipped 2, v1 shipped 1
 
 export interface AppData {
   schemaVersion: typeof SCHEMA_VERSION;
@@ -1146,6 +1224,8 @@ export interface AppData {
   checkIns: Record<CheckInKey, CheckIn>;
   breakPlans: Record<Id, BreakPlan>;
   progress: Progress;
+  weeklyReviews: Record<DateKey, WeeklyReview>;   // v1.2
+  scorecardRuns: Record<Id, ScorecardRun>;        // v1.2
 }
 
 export interface BackupFile {
@@ -1206,7 +1286,57 @@ export interface HabitStats {
   recent: { done: number; scheduled: number };
   recoveries: number;
   canAnchor: { ok: boolean; done: number; needed: number; window: number; considered: number }; // considered <= window
-  upgrade: { eligible: boolean; done: number; window: number; daysOnLevel: number };
+  upgrade: { eligible: boolean; done: number; window: number; daysOnLevel: number; considered: number };
+  feel: { recent: Feel[]; signal?: 'light' | 'heavy' };   // v1.2: recent is newest first, at most 3
+  advice: LevelAdvice | null;                             // v1.2: what Mức offers (§8.5)
+}
+
+// v1.2 (§14.3): Mức advice, the weekly review and the Scorecard re-run diff.
+// RatingCounts is ratingCounts' { plus; minus; neutral; unrated } (§8.3); VoteStroke is { key: CheckInKey; date } (§8.6).
+export type LevelAdvice =
+  | { kind: 'upgrade'; reason: 'steady' | 'light'; done: number; window: number }
+  | { kind: 'shrink' }
+  | { kind: 'cue' };
+
+export interface HabitWeek {
+  state: 'counted' | 'noSchedule' | 'paused';
+  done: number;           // scheduled done days in range (today only when done)
+  considered: number;     // done + missed + implicitMiss
+  unconfirmed: number;
+  skipped: number;        // scheduled days in range logged as a rest day, today included
+  recoveries: number;     // done days in range whose previous considered day was a miss
+}
+export interface WeekHabitRow {
+  habit: Habit;
+  week: HabitWeek;
+  rhythm: HabitStats['rhythm']['state'];   // current state, not the week's
+  advice: LevelAdvice | null;              // current advice
+}
+export interface WeekSummary {
+  week: DateKey; from: DateKey; to: DateKey; includesToday: boolean;
+  lastNext?: string;                        // weeklyReviews[week − 7]?.next
+  pending: { habitId: Id; date: DateKey }[];// pendingConfirmations within [from, to]
+  identities: { identity: Identity; total: number; added: number; strokes: VoteStroke[]; habits: WeekHabitRow[] }[];
+  plans: { plan: BreakPlan; entry: ScorecardEntry; avoided: number; notes: string[]; logged: boolean; reviewDue: boolean; checkDue: boolean }[];
+  rerunDue: boolean;
+  lastRun?: ScorecardRun;
+}
+
+export interface RunDiffRow {
+  id: Id; label: string; previousLabel?: string;
+  from: Rating | null; to: Rating | null;
+  plan?: 'live' | 'ended';
+}
+export interface RunDiff {
+  first: boolean;                     // no previous run
+  changed: RunDiffRow[];              // paired, rating differs; next's day order
+  added: RunDiffRow[];                // from: null; next's order
+  gone: RunDiffRow[];                 // to: null; prev's order
+  unchanged: number;
+  after: RatingCounts;                // shown only when first
+  habitsAdded: { id: Id; text: string }[];
+  habitsRetired: { id: Id; text: string }[];
+  plansStarted: { id: Id; label: string }[];
 }
 
 export type AnchorIssue =
@@ -1253,9 +1383,10 @@ export type TimelineItem =
 | localStorage `nep:theme` | First-paint theme, read in `index.html` inside try/catch |
 
 **Schema version and migrations**
-- `SCHEMA_VERSION = 2` since v1.1. `migrations.ts` exports `MIGRATIONS: readonly Migration[]` and `migrate(raw)`, as in the architecture. v1 shipped version 1 with no migrations; v1.1 adds `MIGRATIONS[0]` (v1 → v2), which drops `entries.*.breakPlanId` and resets `breakPlans` to `{}` (§13.3). `BackupFile.format` stays 1.
+- `SCHEMA_VERSION = 3` since v1.2. `migrations.ts` exports `MIGRATIONS: readonly Migration[]` and `migrate(raw)`, as in the architecture. v1 shipped version 1 with no migrations; v1.1 adds `MIGRATIONS[0]` (v1 → v2), which drops `entries.*.breakPlanId` and resets `breakPlans` to `{}` (§13.3). v1.2 adds `MIGRATIONS[1]` (v2 → v3), which starts `weeklyReviews` empty and gives a document with onboarding done a baseline run (`BASELINE_RUN_ID`) of its entries as last saved (§14.3). `BackupFile.format` stays 1.
 - A shipped migration is never edited.
-- Every non-additive change bumps the version and adds `__fixtures__/v{N}.sample.json` (v1.1 adds `v2.sample.json`, with one active and one ended plan).
+- Every non-additive change bumps the version and adds `__fixtures__/v{N}.sample.json` (v1.1 adds `v2.sample.json`, with one active and one ended plan; v1.2 adds `v3.sample.json`, with feels, a weekly review, a baseline run and a re-run).
+- When a tab of an older build saves over a newer document (a race with the migration save), nothing that build cannot see is lost. The tab that adopts the document keeps its own plans when the document is v1, and its own weekly reviews, runs, review dismissal and feels (on check-ins still done there) when it is v1 or v2. It then stores the document back one rev higher (§13.3, §14.3).
 - `validation.ts` fills defaults for any missing optional field. That includes `settings.handedness`, `backfillDays`, `upgradeThreshold` and `progress.rhythmAck`, so additive fields never need a bump.
 - The hydrate, save, cross-tab and export/import procedures are the architecture's §5, with the prefix and copy changes from §0.
 
@@ -1374,6 +1505,7 @@ upgradeEligibility(h, checkIns, today, {window, minDone, minDaysOnLevel}, backfi
 // level = currentLevel(h, today); daysOnLevel = diffDays(today, level.from)
 // considered days = as in canAnchor, restricted to days >= level.from
 // eligible = daysOnLevel >= minDaysOnLevel && considered.length >= window && done >= minDone && lifecycle === 'active'
+// v1.2: also returns considered = considered.length (feel.ts reads it for the cue advice)
 
 calendarCells(h, checkIns, today, backfillDays, weeks = 5): { date; status: DayStatus; size?: 'twoMinute' | 'more'; isToday: boolean; loggable: boolean }[]
 // Monday-first grid ending with the week containing today
@@ -1382,7 +1514,15 @@ pendingConfirmations(data, today): { habitId; date }[]
 // every active, non-paused habit; dates in [today-backfillDays, yesterday] with status 'unconfirmed'; newest first
 
 habitStats(data, h, today): HabitStats      // composes the above
+// v1.2: feel = { recent: recentFeels(h, checkIns, today), signal: feelSignal(recent) } and
+//       advice = levelAdvice(h, { rhythm, upgrade, feel }, settings.upgradeThreshold) (domain/feel.ts)
 ```
+
+**v1.2 feel and advice** (`domain/feel.ts`, §14.6). A feel rating is advice, never automation: it changes which Mức line and button show, never a level, and never makes an upgrade eligible sooner.
+- `recentFeels` lists the feels of done check-ins dated in `[max(currentLevel(h, today).from, today − 27), today]`, newest first, at most 3. A level change starts a new list.
+- `feelSignal` is `'heavy'` when the newest feel is heavy, and `'light'` when the two newest exist and are both light.
+- `levelAdvice`, the first rule that applies: not active or `missedTwice` → `null` (the amber block is the only advice); heavy → `{ shrink }`; upgrade-eligible → `{ upgrade }` with reason `'light'` under a light signal, else `'steady'`; light with a full window (`considered >= window`) and `done < minDone` → `{ cue }`; otherwise `null`.
+- `feelAskDue(data, h, today)` decides whether a check-off asks (§4 T1 toast).
 
 ### 8.6 `votes.ts`
 
@@ -1418,7 +1558,7 @@ Tally rendering (`ui/Tally.tsx`) per surface:
 | Bản thân field | All-time | `field` | When `hidden > 0`: "Cùng {hidden} phiếu trước đó" |
 
 The tally SVG carries `role="img"` and a label:
-- strip and block: `aria-label="{totalReps} phiếu cho người {statement}, {windowCount} trong 4 tuần gần đây"`;
+- strip and block: `aria-label="{totalReps} phiếu cho người {statement}, {windowCount} phiếu trong 4 tuần gần đây"`; when the habit's identity is missing (a damaged import), "{totalReps} phiếu, {windowCount} phiếu trong 4 tuần gần đây" (`habit.tally.labelNoIdentity`), on the Ngày row as on the habit sheet;
 - field: `aria-label="{total} phiếu cho người {statement}"`.
 
 ### 8.7 `anchors.ts`
@@ -1543,15 +1683,16 @@ All are `(data, input, ctx) => AppData`:
 | `archiveEntry` | `{ id; reanchorTo? }` | Moves attached prep lines (§8.7). v1.1: also ends the entry's live break plan in the same command, so one undo restores both |
 | `finishListing`, `finishRating` | `{}` | |
 | `setOnboardingStep` | `{ step }` | |
+| `completeOnboarding` | `{}` | `onboardingStep = 'done'`. v1.2: also records the baseline Scorecard run (`kind: 'baseline'`, `on = today`, `id = ctx.newId()`) when no run exists and a non-bookend entry exists |
 | `upsertIdentity` | `{ id?; statement; desiredOutcome? }` | |
 | `archiveIdentity`, `restoreIdentity` | `{ id }` | Archive throws `INVALID_INPUT` while active habits exist |
 | `createHabitFromDraft` | `{ draft }` | v1.1: when `draft.breakPlanId` names a live plan, sets its `replacementHabitId` to the new habit, and acks the plan's two-slips check when it is due. A missing or ended plan is ignored |
 | `updateHabit` | `{ id; patch }` | An unknown new `attachToEntryId` is `INVALID_INPUT`. An archived one (laws read before the delete) keeps the stored live prep entry, else the prep becomes a one-time task |
 | `editCurrentLevel` | `{ id; text }` | |
-| `logDay` | `{ habitId; date; status; size?; reason? }` | Throws `DATE_NOT_LOGGABLE` outside `isLoggable` |
+| `logDay` | `{ habitId; date; status; size?; reason?; askFeel? }` | Throws `DATE_NOT_LOGGABLE` outside `isLoggable`. v1.2: `status 'done'` with `askFeel` writes `feelAsked: true` and sets `progress.feelAskedOn = ctx.today`; done over an existing done keeps `feel` and `feelAsked`; every other replacement drops both |
 | `clearDay` | `{ habitId; date }` | |
-| `setSize` | `{ habitId; date; size }` | |
-| `shrinkHabit`, `levelUpHabit` | `{ id; text }` | Appends a `HabitLevel` from today. Same-day repeat replaces the last level |
+| `setSize` | `{ habitId; date; size }` | v1.2: keeps `feel` and `feelAsked` |
+| `shrinkHabit`, `levelUpHabit` | `{ id; text }` | Appends a `HabitLevel` from today. Same-day repeat replaces the last level. v1.2: also removes `feel` and `feelAsked` from that habit's check-in dated today, in the same command, so one undo restores everything. `progress.feelAskedOn` stays |
 | `changeSchedule` | `{ id; schedule }` | Appends `Dated` from today, replacing a same-day entry |
 | `reanchorHabit` | `{ id; anchor }` | |
 | `pauseHabit`, `resumeHabit`, `retireHabit` | `{ id }` | |
@@ -1561,6 +1702,17 @@ All are `(data, input, ctx) => AppData`:
 | `markExported` | `{}` | |
 | `updateSettings` | `Partial<Settings>` | |
 | `moveChildren` (v1.1) | `{ entryId; to: AnchorRef }` | Moves the entry's direct non-retired children under `to` via `appendUnder`, after `assertAnchorTarget`, keeping their order. A no-op when there are none. `NOT_FOUND`, `ANCHOR_NOT_ELIGIBLE` |
+
+**v1.2 reflection commands** (§14.6). `domain/reflectCommands.ts` holds them, and `commands.ts` re-exports them. None takes an `undoLabel` and none bumps the rev; a no-op returns `data`.
+
+| Command | Input | Notes |
+|---|---|---|
+| `setFeel` | `{ habitId; date; feel: Feel \| null }` | The date must be loggable and its check-in done. `null` clears `feel` and keeps `feelAsked`. `NOT_FOUND`, `DATE_NOT_LOGGABLE`, `INVALID_INPUT {reason: 'notDone' \| 'feel'}`. From the toast it is applied with `extendUndo` (§14.6 Undo) |
+| `recordWeeklyReview` | `{ week; helped?; hard?; next? }` | Upserts `{ week, at: ctx.now, … }`. `undefined` keeps a field, empty text clears it, text is trimmed and capped at 200 characters. `INVALID_INPUT {reason: 'week'}` for a non-Monday or future week; `{reason: 'notReviewable'}` for a new record outside the reviewable review week of today, or of yesterday (the Sunday grace, §14.6) |
+| `dismissWeeklyReview` | `{ week }` | `progress.reviewDismissedWeek = week`. `INVALID_INPUT {reason: 'week'}` for a non-Monday |
+| `recordScorecardRun` | `{}` | Snapshots the non-archived entries in day order. `'baseline'` when no run exists, else `'rerun'`. A `rerun` on the same day is replaced in place and keeps its id. `INVALID_INPUT {reason: 'empty'}` with no non-bookend entry |
+
+**Undo (v1.2).** `appStore.apply(cmd, input, { undoLabel })` takes the one undo snapshot behind a toast's `Hoàn tác`, and an unlabelled apply drops it. `apply(cmd, input, { extendUndo: label })` keeps the current snapshot and label untouched only when `undo?.label === label`, and otherwise behaves as an unlabelled apply. The feel toast passes the check-off's label, so `Hoàn tác` restores the state before the check-off. `apply(cmd, input, { keepOnUndo: true })` is for a change that stands on its own, whatever the snapshot undoes (R1's `dismissWeeklyReview`, §14.2). The command also runs on the current snapshot, which keeps its label, so a later `Hoàn tác` restores everything but that change. Without a snapshot it is a plain unlabelled apply. `undoLabel` wins when both are given.
 
 **v1.1 plan commands.** `domain/breakCommands.ts` holds `createBreakPlan`, `updateBreakPlan`, `addPlanTask`, `completePlanTask`, `uncompletePlanTask`, `removePlanTask`, `logAvoided`, `unlogAvoided`, `logSlip`, `clearSlip`, `ackSlipCheck`, `recordPlanReview`, `snoozePlanReview` and `endBreakPlan`. `commands.ts` re-exports them and exports `appendUnder` for them. Their inputs, rules, errors (`PLAN_NOT_ELIGIBLE`, `PLAN_INCOMPLETE`, `PLAN_NOT_ACTIVE`) and undo labels are in §13.6.
 
@@ -1773,34 +1925,41 @@ src/config.ts                      APP_NAME 'Nếp', STORAGE_PREFIX 'nep:', APP_
 
 src/domain/types.ts                all types in §7
 src/domain/errors.ts               DomainError + codes
-src/domain/time.ts                 DateKey/Minute helpers, logical day, isLoggable, startDateFor
+src/domain/time.ts                 DateKey/Minute helpers, logical day, isLoggable, startDateFor; v1.2 weekStart, logicalDateOf
 src/domain/schedule.ts             schedule sets, covers, intersect, effective-dated lookups, isScheduled
 src/domain/text.ts                 Vietnamese normalisation, detectors, parseTimedLine, splitCompound, suggestions
 src/domain/scorecard.ts            ordering, insertAfter, placeByTime, outOfOrder, beforeWake, inversions, counts, gapPx
 src/domain/anchors.ts              candidates, ranking, first-habit ranking, cycle, chain, tail, reanchor, issues
 src/domain/timeline.ts             buildTimeline, nextUp
 src/domain/rhythm.ts               dayStatus, todayState, rhythm, recent, recoveries, canAnchor, upgrade, calendar, pending
-src/domain/votes.ts                votes, pace, voteStrokes, tallyLayout, strokeJitter, identitySummaries
+src/domain/votes.ts                votes, pace, voteStrokes, tallyLayout, strokeJitter, identitySummaries, habitsInDayOrder
 src/domain/accumulation.ts         compound
-src/domain/commands.ts             all commands in §8.11
+src/domain/commands.ts             all commands in §8.11 (re-exports breakCommands and reflectCommands)
+src/domain/feel.ts                 v1.2: FEELS, feelOn, recentFeels, feelSignal, levelAdvice, feelAskDue (§14.6)
+src/domain/review.ts               v1.2: reviewWeek, weekRange, isReviewable, reviewOffered, canOpenReview, weekHabit, weekSummary, reflectHistory
+src/domain/scorecardRuns.ts        v1.2: runsInOrder, latestRun, previousRun, snapshotEntries, runCounts, rerunDue, matchRuns, scorecardDiff
+src/domain/reflectCommands.ts      v1.2: setFeel, recordWeeklyReview, dismissWeeklyReview, recordScorecardRun
 src/domain/draft.ts                visibleSteps, validateStep, canCommit, draftToHabit, oneAtATimeNudge
 src/domain/validation.ts           AppData/BackupFile guards + defaults
-src/domain/migrations.ts           MIGRATIONS, migrate
+src/domain/migrations.ts           MIGRATIONS, migrate, BASELINE_RUN_ID
 src/domain/seed.ts                 makeDemoData
 src/domain/empty.ts                emptyData(ctx)
-src/domain/__fixtures__/v1.sample.json   fixture for migration tests
+src/domain/__fixtures__/v1.sample.json   fixture for migration tests (v2.sample.json since v1.1, v3.sample.json since v1.2)
 src/domain/*.test.ts               tests in §8.12, plus purity.test.ts
 
 src/copy/vi.ts                     every UI string (as const + interpolation fns), grouped by screen; about.* cards
+src/copy/vi/review.ts              v1.2: R1 and the Ngày offer (§14.7); vi/scorecardRun.ts: S1–S3
 src/copy/sentences.ts              planSentence, placePhrase, identityLine, voteLine, lowerFirst, reasonLine
-src/copy/format.ts                 formatMin, parseHHmm, formatDateVi, formatDuration, formatCompound, scheduleLabel, relativeDays
-src/copy/copy.test.ts              banned-phrase, spelling, metaphor, emptiness lint
+src/copy/reviewLines.ts            v1.2: recentFeelsText, habitWeekLine, planWeekLine
+src/copy/format.ts                 formatMin, parseHHmm, formatDateVi, formatDuration, formatCompound, scheduleLabel, relativeDays, formatDayMonth
+src/copy/copy.test.ts              banned-phrase, spelling, metaphor, emptiness lint; v1.2 reflection rules over reviewLines samples
 
-src/store/appStore.ts              zustand: status, profile, data, saveState, storageKind, undo, apply, revertUndo, switchProfile, replaceAll
+src/store/appStore.ts              zustand: status, profile, data, saveState, storageKind, undo, apply (undoLabel, v1.2 extendUndo and keepOnUndo), revertUndo, switchProfile, replaceAll
 src/store/persistence.ts           hydrate, debounced save, flush, retry, cross-tab, backups, export/import helpers
-src/store/selectors.ts             useTimeline, useHabitStats, useIdentitySummaries, useAnchorCandidates, usePendingConfirmations
+src/store/selectors.ts             useTimeline, useHabitStats, useIdentitySummaries, useAnchorCandidates, usePendingConfirmations;
+                                   v1.2 useWeekSummary, useReviewOffer, useReflectHistory, useRunDiff, useCheckInFeel
 src/store/draftStore.ts            HabitDraft state persisted under nep:draft; startDraft, patchDraft, clearDraft
-src/store/uiStore.ts               transient UI: expandedRuns, toast queue, insertion animation target
+src/store/uiStore.ts               transient UI: expandedRuns, toast (v1.2 feel choices), insertion animation target
 src/store/*.test.ts                hydrate/save/flush/profile/undo/import round-trip
 
 src/platform/env.ts                isNative, isIOS, isStandalone
@@ -1828,11 +1987,11 @@ src/ui/ScheduleField.tsx           segmented + custom day chips
 src/ui/ChipRow.tsx                 single horizontally scrolling chip row
 src/ui/Sheet.tsx                   <dialog> bottom sheet tied to a route
 src/ui/Dialog.tsx                  centered <dialog> for confirms (no window.confirm)
-src/ui/Toast.tsx                   role=status toast with up to 2 actions
+src/ui/Toast.tsx                   role=status toast with up to 2 actions; v1.2 the three feel choices (in Overlay.tsx)
 src/ui/StepHeader.tsx              back, progress bar with accurate aria-label, close
 src/ui/PinnedFooter.tsx            sticky footer above keyboard/safe area
 src/ui/EmptyState.tsx              text + action
-src/ui/Banner.tsx                  persistent warning banner (storage, demo)
+src/ui/Banner.tsx                  persistent warning banner (storage, demo, v1.2 review offer; action ariaLabel)
 src/ui/Tally.tsx(+.module.css)     SVG tally on ô-li grid, sizes strip/block/field
 src/ui/CheckControl.tsx            28px shape per state in 48px hit area, aria-pressed
 src/ui/ErrorBoundary.tsx           fallback with "Tải dữ liệu gốc"
@@ -1846,9 +2005,9 @@ src/app/routes.ts                  path constants, typed navigate, closeSheet()
 src/app/StatusScreens.tsx          Recovery and ReadOnly screens
 
 src/features/onboarding/Welcome.tsx      O1 incl. iOS block
-src/features/onboarding/ListPass.tsx     O2 (also used by /edit-day)
+src/features/onboarding/ListPass.tsx     O2 (also used by /edit-day, and by /scorecard/again in v1.2)
 src/features/onboarding/IdentityStep.tsx O3
-src/features/onboarding/RatePass.tsx     O4 (also used by /edit-day/rate)
+src/features/onboarding/RatePass.tsx     O4 (also used by /edit-day/rate, and by /scorecard/again/rate in v1.2)
 src/features/onboarding/Summary.tsx      O5 with first-habit suggestions
 src/features/onboarding/chips.ts         memory-jogger chip data and day-part selection
 src/features/today/TodayScreen.tsx       T1 container, blocks, scroll-on-open, sheets outlet
@@ -1857,12 +2016,19 @@ src/features/today/EntryRow.tsx          entry row
 src/features/today/HabitRow.tsx          habit row with height budget, vote line swap, amber block
 src/features/today/NowMarker.tsx         now line
 src/features/today/GapRow.tsx            compressed gap, collapsed run, sleep band
-src/features/today/BackfillBlock.tsx     pending confirmations rows
+src/features/today/BackfillBlock.tsx     pending confirmations rows (v1.2: showLater, reused on R1)
 src/features/today/JumpPill.tsx          next-up pill
 src/features/today/insertion.ts          orchestrated insertion controller (cap, interrupt, reduced motion)
 src/features/scorecard/EntrySheet.tsx    T1a
 src/features/scorecard/ReanchorDialog.tsx delete-with-dependents dialog
 src/features/scorecard/EditDay.tsx       T4 wrapper around ListPass/RatePass
+src/features/scorecard/rerun.ts          v1.2: useStartRerun, the S3 exit
+src/features/scorecard/RunDiff.tsx       v1.2: S3 (RunDiffScreen)
+src/features/review/start.ts             v1.2: useOpenReview
+src/features/review/guards.ts            v1.2: mount-time guards for #/review and #/review/:week
+src/features/review/ReviewRedirect.tsx   v1.2: #/review
+src/features/review/WeeklyReview.tsx     v1.2: R1 frame, with IdentityWeek, PlanWeekRows, DayBlock, NotesFields
+src/features/review/ReviewOffer.tsx      v1.2: the Ngày foot offer
 src/features/wizard/WizardLayout.tsx     frame, live sentence, step routing
 src/features/wizard/StepIdentity.tsx
 src/features/wizard/StepBehavior.tsx
@@ -1874,10 +2040,12 @@ src/features/habit/HabitSheet.tsx        T1b
 src/features/habit/DotCalendar.tsx       5-week grid with loggable cells
 src/features/habit/LoopChain.tsx         Vòng thói quen
 src/features/habit/LeversChecklist.tsx   Bốn đòn bẩy rows
-src/features/habit/LevelSection.tsx      Mức, shrink/upgrade dialogs
+src/features/habit/LevelSection.tsx      Mức, shrink/upgrade dialogs; v1.2 advice lines and buttons
+src/features/habit/FeelGroup.tsx         v1.2: Hôm nay feel toggles
 src/features/habit/HabitEdit.tsx         T1c
 src/features/identities/IdentitiesScreen.tsx  T2
 src/features/identities/IdentityDetail.tsx    T2a
+src/features/identities/ReflectSection.tsx    v1.2: Bản thân top row and "Nhìn lại"
 src/features/settings/SettingsScreen.tsx      T3
 src/features/settings/ImportFlow.tsx          T3a
 src/features/about/AboutList.tsx              A
@@ -1899,6 +2067,7 @@ e2e/app.spec.ts                    optional Playwright at 390x844 light/dark, of
 - **Spelling style:** `/(o[áàảãạ]|o[éèẻẽẹ]|(?<!q)u[ýỳỷỹỵ])(?!\p{L})/iu` is banned, enforcing "Thỏa", "Xóa", "khỏe", "Hủy". The `(?<!q)` lookbehind (v1.1, §13.7) exempts "qu", whose "u" belongs to the consonant, so "quý" and "quỹ" are not flagged.
 - No string contains " · " or " — ".
 - No word of 3+ letters is fully uppercase.
+- **v1.2 reflection copy** (§14.7). `vi.review`, `vi.scorecardRun`, `vi.habit.feel` and `vi.identities.reflect` are walked area by area, and the outputs of `habitWeekLine`, `planWeekLine` and `recentFeelsText` are linted over samples that cover every branch. On top of the rules above, they never contain an "n trong 7" (or "n/7") and never end a sentence with two stops.
 
 **PWA / Capacitor notes**
 - The architecture §9 rules apply unchanged: hash routing, `base: './'`, `platform/*` isolation, no alert/confirm/prompt/beforeunload/window.open, no notifications, the SW disabled when native, the safe-area variables, `100dvh`, and lifecycle wiring.
@@ -1967,6 +2136,7 @@ Habit sheet and Bản thân
 - [ ] The habit sheet shows "Tổng cộng n phiếu", "Nhịp gần đây: …" and "Đã quay lại ngay sau khi lỡ: …". There is no "lần gần nhất lỡ hai lần" metric anywhere.
 - [ ] The calendar distinguishes done, more, missed, unconfirmed and skipped by shape. Cells within 7 days are editable.
 - [ ] "Thu nhỏ lại" is always visible. On demo H1, "Nâng mức" appears. A newly shrunk level hides it until 21 days pass.
+- [ ] While a habit is missed twice, Mức shows no `Nâng mức`.
 - [ ] Bản thân shows the cumulative total as the headline and the rolling counts labelled "Nhịp gần đây".
 
 Entry delete and re-anchor
@@ -1984,9 +2154,11 @@ Copy, accessibility and PWA
 - [ ] After the first load, an offline reload works. The manifest is present. The update toast never appears inside the wizard or onboarding.
 - [ ] Desktop width shows a centered 430px column with no horizontal scroll at 320px either.
 
+The v1.1 acceptance checklist is in §13.8, and the v1.2 one (weekly review, Scorecard re-run, feel rating) in §14.8.
+
 ---
 
-## 12. Out of scope for v1 and v1.1
+## 12. Out of scope for v1, v1.1 and v1.2
 
 - **Bad-habit tools:** v1 had none beyond the "Bớt một thói quen" About card. v1.1 ships Flow D (§13). These stay out, for the reasons in §13.1:
   - a user-named "fund" for avoidances;
@@ -1994,7 +2166,7 @@ Copy, accessibility and PWA
   - the contract as an image (canvas/PNG);
   - logging avoidance or slips for past days;
   - a daily "Hôm nay có làm không?" or slip reminders;
-  - charts of slips by feeling or time (v1.2, with the weekly review);
+  - charts of slips by feeling or time: out; the weekly review reports the week in sentences (§14.1);
   - plans on the bookends ("Thức dậy", "Đi ngủ");
   - more than one live plan on the same entry;
   - ending a plan automatically when the entry is re-rated;
@@ -2002,12 +2174,12 @@ Copy, accessibility and PWA
   - persisting the plan wizard draft;
   - the app sending anything to the partner.
 - **Diagnostics:** the "Đâu là chỗ khó?" multi-step diagnosis. v1 has the inline cause-mapped amber block only.
-- **Reflection:** weekly review, Scorecard re-run diff and snapshots, values check-in, plateau card in context.
-- **Refinements:** Goldilocks feel rating, decisive-moment stars, "Thử nghiệm" tag, social-norm field, weekend or second-day templates, per-place view.
+- **Reflection:** values check-in, plateau card in context. v1.2 ships the weekly review and the Scorecard re-run with its snapshots and diff (§14); what stays out of them is listed in §14.1.
+- **Refinements:** decisive-moment stars, "Thử nghiệm" tag, social-norm field, weekend or second-day templates, per-place view. v1.2 ships the Goldilocks feel rating (§14).
 - **Interactions:** drag-and-drop reordering, long-press actions of any kind, placing mode with draggable slots.
 - **Platform:** reminders and notifications of any kind, widgets, lock-screen check-off; the Capacitor wrap and native adapters (phase 2; packages listed in the architecture are not installed).
 - **Data:** sync, accounts, backend, multi-device merge, import merge (import replaces only); analytics, telemetry, network requests of any kind.
-- **Charts:** charts, growth projections or any use of compounding math on user data.
+- **Charts:** charts, sparklines, growth projections or any use of compounding math on user data. v1.2 keeps this ban (§14.1 "Decision on charts").
 
 ---
 
@@ -2052,8 +2224,8 @@ This section is the build spec for v1.1 and replaces the Flow D outline in §5. 
 | The contract as an image (canvas/PNG) | Vietnamese diacritics need the font loaded into canvas, and file sharing is uneven on iOS Safari. Text covers the job |
 | Logging avoidance or slips for past days | Avoidance is recorded in the moment, as the immediate reward. Unlogged days are transparent, so there is nothing to back-fill |
 | A daily "Hôm nay có làm không?" or slip reminders | That would track the bad act. Notifications are out globally (§12) |
-| Charts of slips by feeling or time | These belong to reflection in v1.2, with the weekly review |
-| Weekly review, Scorecard re-run diff | v1.2, as in §2 |
+| Charts of slips by feeling or time | Out (§14.1). The weekly review reports the week in sentences instead |
+| Weekly review, Scorecard re-run diff | v1.2 (§14) |
 | Plans on the bookends ("Thức dậy", "Đi ngủ") | A bookend's problem is its time, not a cue-and-response loop. The time is changed in Sửa ngày |
 | More than one live plan on the same entry | One entry, one plan. A new plan becomes possible after the old one ends |
 | Ending a plan automatically when the entry is re-rated | Re-rating can mean the plan is working. Ending is always the user's decision |
@@ -2465,7 +2637,7 @@ Color rule on plan surfaces:
   4. "Nếu không giữ được, tôi sẽ …", placeholder "rửa bát cả tuần". Note: "Sau khi bắt đầu, bạn có thể tạo thẻ cam kết để gửi cho người đó."
 - **Primary `Bắt đầu bớt`.**
   - It is guarded by the `leaving` ref, so a double tap commits once.
-  - It runs `createBreakPlan`, then lands on Ngày as described in §13.2, with the toast "Đã bắt đầu kế hoạch bớt. Mỗi lần vừa tránh được, chạm vào ô có dấu cộng ở dòng này."
+  - It runs `createBreakPlan`, then lands on Ngày as described in §13.2, with the toast `review.started(entry.label)`: "Đã bắt đầu bớt “{label}”. Mỗi lần vừa tránh được, chạm vào ô có dấu cộng trên dòng đó."
   - On a DomainError: the toast "Chưa lưu được kế hoạch. Hãy thử lại." The draft is kept, and the `leaving` ref is reset.
 
 #### T1 row: avoidance control (geometry in §13.5)
@@ -2553,7 +2725,7 @@ Top to bottom:
      1. Title "Kế hoạch này cần chỉnh một chút" and the sub "Hai lần gần đây đều lỡ. Thường là do một đòn bẩy còn yếu, không phải do bạn."
      2. When any task has no `doneAt`: "Còn việc làm một lần chưa xong:" followed by those tasks as checkboxes (`completePlanTask`).
      3. When slips in the run have notes: "Lúc lỡ: {note1}; {note2}." in Phụ, Chì (`slipNotesLine`, which drops each note's own trailing punctuation).
-     4. "Chọn một đòn bẩy để chỉnh:" and four secondary small buttons in law order, laid out 2×2. Each calls `ackSlipCheck`, then pushes `/break/:id/edit/{hide|attract|block|contract}`.
+     4. "Chọn một cách bớt để chỉnh:" and four secondary small buttons in law order, laid out 2×2 (`LeverButtons`). Each button shows the lever name and, under it in Phụ Chì, what its edit screen holds (`leverHints`: "Cất bớt thứ gợi ra việc này", "Nghĩ tới cái được khi không làm", "Làm cho việc này mất công hơn", "Có người cùng giữ cam kết"). The name alone is the button's accessible name, and the line is its description. Each calls `ackSlipCheck`, then pushes `/break/:id/edit/{hide|attract|block|contract}`.
      5. When there is no live replacement: the text button "Hoặc thêm một thói quen thay thế" (`useStartReplacement`). The habit created there answers the check (`createHabitFromDraft` acks it). Backing out of the wizard leaves the check up.
      6. `Để sau`, which calls `ackSlipCheck`.
    - **Review block.** "Đến lúc nhìn lại kế hoạch này" with secondary `Nhìn lại` → `/break/:id/reflect`, and the text button `Để sau`. `Để sau` runs `snoozePlanReview` and shows the toast "Đã dời lần nhìn lại sang tuần sau."
@@ -2576,7 +2748,7 @@ Top to bottom:
    - When `replacementHabitId` names a non-retired habit: a `RowButton` with that habit's `planSentence` and the sub "{n} phiếu" (`totalReps`), opening `/habit/:id`.
    - Otherwise, when `replacementAnchor` resolves: "Muốn có một thói quen khác đáp ứng cùng nhu cầu, gắn sau “{anchor label}”?" with secondary `Thêm thói quen thay thế`.
    - With no anchor at all: "Chưa có việc nào trước đó để gắn thói quen thay thế." and no button.
-9. **Vòng thói quen.** Rows: "Tín hiệu: {planCueLine(cueEntry)}", "Cảm giác lúc đó: {feelings lowercased, joined with ', '}", "Nhu cầu: {need lowercased, or needNote}", "Ai ở cạnh: {people}". Missing rows are left out. `Sửa` → `/break/:id/edit/cue`. A `Sửa` → `/break/:id/edit/who` row, "Người bạn đang trở thành", appears when an identity or statement is set, or when any identity exists.
+9. **Vòng thói quen.** Rows: "Ngay trước: {planCueLine(cueEntry)}", "Cảm giác lúc đó: {feelings lowercased, joined with ', '}", "Nhu cầu: {need lowercased, or needNote}", "Ai ở cạnh: {people}". Missing rows are left out, and so is the need row when the need is 'other' with no note. `Sửa` → `/break/:id/edit/cue`. A `Sửa` → `/break/:id/edit/who` row, "Người bạn đang trở thành", appears when an identity or statement is set, or when any identity exists.
 10. **Actions.** Text buttons `Sửa việc này` (→ `/entry/:entryId`, or back to the entry sheet when B1 was opened from it, §13.2) and `Kết thúc kế hoạch`, then the link "Vì sao làm ngược bốn đòn bẩy?".
 
 **Ended plan (read-only)**
@@ -2663,7 +2835,7 @@ Top to bottom:
   - `contract` when any `unsatisfying` text is set.
 - **Slip notes.** Notes on slips since the last review (`afterReview`) or since the start appear under the cue question as "Lúc lỡ: {notes joined with '; '}." (`slipNotesLine`).
 - **"Gần như không còn"** adds the Phụ line "Nếu việc này không còn kéo bạn nữa, bạn có thể kết thúc kế hoạch và đánh giá lại nó. Những thay đổi đã làm thì cứ để nguyên." and the text button `Kết thúc kế hoạch`, which runs `recordPlanReview` and then opens the end dialog on B1.
-- **Lever buttons.** Each one sets `leaving`, runs `recordPlanReview` with the answers given so far, then replaces the route with `/break/:id/edit/{part}`.
+- **Lever buttons.** The same `LeverButtons` as the B1 check block, each with its `leverHints` line as its description. The "Cách nào giúp nhất?" radios keep the names only. Each one sets `leaving`, runs `recordPlanReview` with the answers given so far, then replaces the route with `/break/:id/edit/{part}`.
 - **Primary.** `Giữ nguyên kế hoạch` is fixed and never swaps. It runs `recordPlanReview`, shows the toast "Đã lưu lần nhìn lại. Lần tới sau 4 tuần.", and goes back.
 - **Answers.** All answers are optional.
 - **Thêm thói quen thay thế** (when there is no live replacement) is not a way out and records nothing, so the review stays due. Before `useStartReplacement`, the answers so far are written into B3's own history entry (`reflectAnswers`, through a replace). Backing out of the habit wizard therefore returns to B3 with its answers, and a habit created there leaves the review due on the row.
@@ -3439,3 +3611,1370 @@ Every milestone ends green on `npm run check` (types, oxlint, both Vitest projec
 - **ux-fit 18: no preselected identity, with only 1 identity.** Accepted for every case, including a single identity. A plan for a bad habit filed under the wrong identity is worse than one with no identity, and choosing one costs a single tap on the review screen.
 - **behavior 2: an interrupting `looksRecurring` prompt with `Viết lại` / `Giữ nguyên`.** Reduced to a non-blocking inline note. The levers screen keeps zero interruptions, and the user can still add the text.
 - **ux-fit 10: drop the `decorative` prop and keep `role="img"`.** Accepted for the row strip. The `decorative` prop is not added, since no surface needs it now.
+---
+
+## 14. v1.2: Nhìn lại (tuần, Scorecard, Goldilocks)
+
+This section is the build spec for v1.2. Where it conflicts with §0–§13, this section wins. §14.8 lists every place in the spec that has to change. Anything this section does not mention stays as it is in v1.1.
+
+---
+
+### 14.1 Scope and principles
+
+**What v1.2 ships**
+
+1. **Nhìn lại tuần (weekly review).** One full screen, R1 (`#/review/:week`), covering one Monday-to-Sunday week. It shows, in this order:
+   - last week's "Tuần tới bạn muốn thử chỉnh gì?" note, when there is one;
+   - the existing backfill rows for days in that week that have not been answered;
+   - **Tuần qua**: one block per identity, made of the identity sentence (it opens its editor), a strip of the strokes added that week, the cumulative count, and under it that identity's habits, each described in at most two plain sentences. When a habit has `Nâng mức` or `Thu nhỏ lại` advice right now, a button opens that dialog without leaving R1;
+   - **Đang bớt**: each live break plan's week, given as avoidances (only when there were any), slip cue notes, and a pointer when the plan needs a check or review;
+   - **Ngày bình thường**: when one is due, an offer to re-tell and re-rate the day;
+   - three optional one-line notes.
+
+   It closes with `Xong`. The target is about a minute.
+2. **Kể lại ngày bình thường (Scorecard re-run).** This has three steps:
+   - S1 re-tells the day, using the list pass in `rerun` mode;
+   - S2 re-rates every entry, using the rate pass in `rerun` mode. The current rating is checked. `Bỏ qua` keeps it, and `Giữ phần còn lại` ends the pass early;
+   - S3 shows what changed against the previous run: ratings that changed, entries that are new, entries that are gone, how many stayed the same, habits that were built or retired in between, and plans that were started in between.
+
+   Each finished re-run is stored as a `ScorecardRun` snapshot. Existing v2 users get a baseline snapshot from the migration.
+3. **Cảm giác vừa sức (Goldilocks feel rating).** A check-off on the Ngày row can turn the toast into "Đã ghi: {action}. Hôm nay bạn thấy mức này thế nào?" with three choices: `Nhẹ quá`, `Vừa sức` and `Nặng quá`.
+   - It asks at most once a week per habit and at most once a day across all habits. It never asks in a habit's first 7 days. It asks again on the first check-off after a level change.
+   - The same control can be opened from the habit sheet's "Hôm nay".
+   - One "Nặng quá" adds a shrink line to Mức. Two "Nhẹ quá" in a row change only the wording of the upgrade offer that v1 already makes. "Nhẹ quá" combined with misses points to the cue, not to the difficulty. Nothing ever changes automatically.
+
+**The single most important user outcome**
+
+| Feature | Outcome |
+|---|---|
+| Weekly review | Once a week, on one screen, the user sees the votes each identity gained, which habit needs a lighter version right now, and what they meant to try last week. They may write one line for next week, and it takes under a minute. |
+| Scorecard re-run | The user sees their ordinary day as it is now, next to how it was. Every rating that changed is named, as is every entry that joined or left the day, and the habits they built show up as part of the day. It is awareness, never a score. |
+| Feel rating | A habit that feels too heavy gets a shrink line before it is missed twice. A habit that feels too light keeps the v1 gate and gets gentler wording that says boredom is normal. A habit that feels light but is still being missed is pointed at its cue. |
+
+**Principles (binding)**
+
+- **Reflection, not a report card.** The app never shows a total for the week, an "n of m" for the week, a grade, a percentage, a week-over-week delta, a best week or a chart. A past week reopens with only what the user wrote. S3 never puts a before count next to an after count.
+- **Rolling counts are never "phiếu" (§0 #6).** R1 shows the week's strokes as a strip and labels only the cumulative count as "phiếu".
+- **Every tap is optional except the one that closes.** R1 has one primary button, `Xong`, which records the review. Nothing on R1 is required.
+- **Offered, never pushed.** There are no notifications, badges, dots or tab marks. The Ngày offer appears in the foot of Ngày only from 17:00 on Sunday and all day Monday (logical days). `Để sau`, or leaving R1 without saving, hides the offer for that week. Skipped weeks never pile up (§14.2).
+- **Hold identities loosely.** Each identity sentence on R1 is a row that opens its editor. One note under the section says that a "Tôi là người…" sentence can change.
+- **Scorecard without judgement.** S3 uses Mực and Chì only for entries, with no green and no red, and puts changes in one neutral group, "Đánh giá đã đổi". It closes with "Không có thay đổi nào là đúng hay sai…". Only built habits use Mực tím (§1 color rule).
+- **Goldilocks is advice, not automation.** A feel rating never changes a level. It only changes which line and button appear in Mức. `Thu nhỏ lại` is always available.
+- **Standardize before you optimize.** A feel rating never makes an upgrade eligible sooner. "Nhẹ quá" only rewords the offer v1 already makes (12 of 14 counted days, 21 days on the level). The two-minute version is meant to feel light, and the copy says so.
+- **Never miss twice wins.** While a habit is `missedTwice`, the amber block is the only advice. There is no advice line and no `Nâng mức` (this is a v1 change). The fact line "Gần đây bạn thấy mức này…" stays.
+- **Confirm before you reflect.** R1 puts the unanswered backfill rows for its week above the habits, so the user answers before reading.
+
+**How the three features connect**
+
+```
+check-off (Ngày row) ──► toast choices ──► CheckIn.feel ──► HabitStats.feel ──► advice ──► Mức (sheet)
+                                                                                 │
+                                                                                 ▼
+plan events (avoided / slip cueNote) ──► weekSummary ──► R1 Nhìn lại tuần ◄─ advice buttons (dialogs over R1)
+weeklyReviews[week − 7].next ─────────────────┘            │ rerunDue (latest run ≥ 28 days old, or none)
+                                                           ▼
+                                   S1 list ─► S2 rate ─► ScorecardRun ─► S3 diff
+```
+
+- A habit row on R1 opens the habit sheet. When the habit's current advice is upgrade or shrink, R1 also shows that button, which opens the existing `UpgradeDialog` or `ShrinkDialog` over R1.
+- A plan row on R1 opens B3 directly when a plan review is due, and the plan sheet B1 otherwise.
+- R1 offers the re-run when there is no run yet or the latest run is at least 28 days old.
+
+**Decision on charts.** §13.1 deferred "charts of slips by feeling or time" to v1.2, and §12 bans charts and any compounding math on user data. **The ban stands, and v1.2 ships no chart, sparkline or trend of any kind.** The deferred item is closed as "out", for three reasons:
+- **There is no data to chart.** A slip `PlanEvent` stores only its date and `cueNote`, and has no feeling of its own. The feelings live once on the plan.
+- **R1 already carries the reflection in words.** The plan row quotes up to three of the week's slip cue notes, newest first, which is the part of "slips by time or feeling" that helps someone change a cue.
+- **A chart of a few weekly numbers adds nothing a sentence cannot say,** and it invites the grading the Scorecard must avoid.
+
+**What stays out, and why**
+
+| Out | Reason |
+|---|---|
+| Charts, sparklines, trends of votes, slips or feel | See the decision above |
+| Weekly totals in text ("Tuần này thêm 13 phiếu"), "n trong 7" per habit, week-over-week comparison, "tuần tốt nhất" | Each turns a week into a number to beat. 7/7 becomes a weekly streak. Votes only add up (§8.6) |
+| Past weeks with their numbers | Stepping through stored weeks becomes a grade history. Only the user's notes are kept |
+| Before and after rating counts on S3 | A total-score diff. The changed rows already name each change |
+| The previous rating shown on S2 | It anchors the re-rating. The old rating appears only on S3 |
+| Slip counts on R1 | Avoidance is tracked and the bad act is not (§13). Cue notes are the useful part |
+| A backlog of unreviewed weeks, or "Bạn đã bỏ lỡ…" | Reflection is about now. A backlog turns it into homework |
+| Required questions, or a multi-step review | The one-minute target |
+| Values check-in ("Giá trị của tôi") | It is its own exercise and would double the review. The identity rows cover holding identities loosely |
+| Plateau card in context | It stays an About card (`cham`). Inside a review it would read as consolation |
+| A feel question on every check-off, on day 1, or more than once a day | It would turn the reward moment into a daily form, and day-1 answers are predictably "Nhẹ quá" |
+| Feel for past days, backfill rows, bonus days, plans or avoidances | Feel is reported in the moment, about the bar just done. An avoidance has no difficulty level |
+| A shorter upgrade gate from "Nhẹ quá" | Standardize before you optimize |
+| Automatic level changes from feel | The user decides. The app only reorders advice |
+| Reminders or notifications for the review or the re-run | Platform rule (§12) |
+| Re-run diff of times, places or schedules | Ratings and membership answer "what is my day doing to me". Times belong to Sửa ngày |
+| Restoring, editing or deleting a past run | Runs are history. Import already replaces everything |
+| A Cài đặt row for the re-run | It would sit next to `Sửa ngày bình thường` with nearly the same name. Bản thân and R1 cover it |
+| Sharing the review | There is no network, and the review is private |
+| Decisive-moment stars, "Thử nghiệm" tag, social-norm field, templates, per-place view | Still in §12 Refinements, unchanged |
+
+---
+
+### 14.2 Entry points and routes
+
+**The week**
+
+- A week runs **Monday to Sunday** in logical days (`settings.dayStartMin`), which matches the habit sheet calendar (T2 … CN) and `mondayIndex`. A week is identified by its Monday `DateKey`.
+- **The review week** (`reviewWeek(today)`) depends on the logical day:
+  - from Monday to Saturday it is **last week**;
+  - on Sunday it is **this week**, ending today.
+
+  Today counts only when it is done, as everywhere else (today is never a miss). At 00:40 on a calendar Monday with `dayStartMin` 04:00 the logical day is still Sunday, so the review week is the week ending "today".
+- **Mid-week.** On Tuesday to Saturday, "the review" still means last week. R1 never shows a week that is still running, except on that week's own Sunday.
+- **First week.** A week is reviewable only when a non-retired habit or a live plan has `startDate ≤` that week's Friday, which gives at least 3 days of data. Before that:
+  - Ngày shows no offer;
+  - Bản thân shows no top row;
+  - the About tool is hidden;
+  - `#/review` redirects to Bản thân with the toast "Khi thói quen đầu tiên đã có vài ngày, bạn sẽ nhìn lại tuần ở đây."
+- **Window.** Week W can be reviewed from Sunday of W through Saturday of W+1 (while `reviewWeek(today) === W`). After that, an unsaved week is gone, with no backlog and no mention. Only an R1 already open on W can still save it on the logical Sunday that follows (`recordWeeklyReview` also accepts `reviewWeek(today − 1)`), so a note typed after the Saturday-to-Sunday rollover is kept. Nothing opens W again on that Sunday. A saved week with at least one note stays in "Các lần trước" and reopens in notes mode.
+
+**How the review is offered (Ngày)**
+
+- **Placement.** The offer is a `Banner` (tone neutral, not live) in the **foot of Ngày**, after `Thêm thói quen mới` and before the backup reminder row. `useScrollOnOpen` scrolls the screen to the next habit or the now line, so a block above the timeline would be off screen at the hour this offer is meant for. The blocks above the timeline do not change from v1.1.
+- **Text.**
+  - On Sunday: "Tuần này sắp qua. Bạn có thể dành khoảng một phút để nhìn lại."
+  - On Monday: "Một tuần đã qua. Bạn có thể dành khoảng một phút để nhìn lại."
+- **Actions.** The actions are `Nhìn lại tuần` and `Để sau`.
+  - `Để sau` has the accessible name "Để sau, nhìn lại tuần", because the backup reminder below it also has a `Để sau`.
+  - `BannerAction` gains an optional `ariaLabel`.
+- **Visibility.** The offer shows only when `reviewOffered(data, today, nowMin)` is true, which requires all of the following:
+  - onboarding is done;
+  - the day is either a logical Sunday with `dayRel(nowMin) ≥ dayRel(17:00)`, or a logical Monday at any time;
+  - the review week is reviewable;
+  - no review is saved for that week;
+  - `progress.reviewDismissedWeek` is not that week.
+
+  `nowMin` comes from the minute clock TodayScreen already uses for the now line.
+- **`Để sau`** runs `dismissWeeklyReview({ week })` and shows the toast "Bạn vẫn có thể nhìn lại trong Bản thân." Focus moves to `Thêm thói quen mới`.
+- **Opening and leaving R1 without `Xong`.** In full mode, if no review is saved, R1 runs `dismissWeeklyReview` for its week when it mounts, and again when it unmounts. Both runs go through `attempt()`, so a DomainError in an effect never reaches the ErrorBoundary. The run on mount covers an app that is swiped away or killed with R1 on screen, where no unmount happens. It is applied with `keepOnUndo`, so a check-off toast's `Hoàn tác` still on screen keeps its snapshot, and the dismissal is made on that snapshot too. That `Hoàn tác` takes back the check-off but never the look, also when it is tapped on Ngày after R1 has gone. Once the user has looked, the offer does not come back. Bản thân still has the review.
+
+**Where each feature is found later**
+
+| Feature | Start | Found later |
+|---|---|---|
+| Weekly review | The Ngày foot offer (Sunday from 17:00, Monday); Bản thân top row "Nhìn lại tuần" (while the review week is reviewable and unsaved); About card `nhin-lai` → `Nhìn lại tuần` | Bản thân "Nhìn lại" › "Các lần trước" lists saved weeks that have a note. Each opens R1 in notes mode, or in full mode when it is the current review week |
+| Scorecard re-run | R1 "Ngày bình thường" (when due); Bản thân "Nhìn lại" › "Kể lại ngày bình thường" | "Các lần trước" lists every run that has a predecessor. Each opens S3. The baseline is never a row |
+| Feel rating | The check-off toast on a Ngày row, when due | Habit sheet "Hôm nay" (done) › `Ghi cảm giác về mức này`; the Mức advice line or "Gần đây bạn thấy mức này…" |
+
+The toast from the habit sheet's own `Đã làm` never carries choices. The sheet opens its feel group expanded instead.
+
+**Route table** (hash routes, no query strings, full screens without the tab bar)
+
+| Route | Screen | Guard (checked once on mount, `unknownAtOpen` pattern, every redirect uses `replace`) |
+|---|---|---|
+| `#/review` | Redirect only | `canOpenReview(data, reviewWeek(today), today)` → `#/review/:week`. Otherwise → `/identities` with the `notYet` toast |
+| `#/review/:week` | R1 Nhìn lại tuần | `:week` is not a Monday `DateKey`, or `!canOpenReview(data, week, today)` → `/identities`, with no toast |
+| `#/scorecard/again` | S1 (ListPass `rerun`) | The global onboarding guard |
+| `#/scorecard/again/rate` | S2 (RatePass `rerun`) | No non-bookend entry → `/scorecard/again` |
+| `#/scorecard/runs/:id` | S3 | Unknown run → `/identities` |
+
+- All five are `Route`s inside the Switch in `App.tsx`. None of them matches the TodayScreen pre-check (`/`, `/suggest`, `/entry/:id`, `/habit/:id`, `/break/:id`).
+- `UPDATE_TOAST_BLOCKED` in `store/persistence.ts` gains `'#/review/'` and `'#/scorecard/again'`. The prefix match also covers `/rate`. A reload can then never drop typed notes or a pass that is half done.
+
+**History contract**
+
+- **R1.**
+  - Every opener calls `useOpenReview(week)` (`features/review/start.ts`), which pushes R1 with `state: { reviewBase: depthNow() }`.
+  - `Xong` sets the `leaving` ref, runs `recordWeeklyReview` with all three fields, shows the `saved` toast (or `notSaved` when the save is refused) and calls `back(paths.identities)`.
+  - `‹ Quay lại` calls `back(paths.identities)`. Notes were already saved on blur.
+- **Pushes from R1.** Before any push (habit sheet, plan sheet, B3, identity screen), R1 writes `reviewScroll` (its `scrollY`) into its own history entry with a replace, using the `reflectAnswers` pattern from `PlanReflect.tsx`. On mount it restores that scroll, so back lands where the user was.
+- **Dialogs over R1.** The advice buttons open `UpgradeDialog` or `ShrinkDialog` from `features/habit/dialogs.tsx` over R1. They push nothing.
+- **R1 → re-run.**
+  - `Kể lại ngày bình thường` sets `leaving` and runs `recordWeeklyReview` with the notes so far, which counts as reviewed.
+  - It then **pushes** S1 with `state: { rerunBase: navState().reviewBase }`. S1's `‹ Quay lại` returns to R1. A deep-linked R1 has no `reviewBase` and passes no base, so the re-run treats it as having no opener (see S3 `Xong`). `#/review` hands R1 the depth below it as `reviewBase`, or none when it was itself the deep link.
+- **Re-run from Bản thân.** `useStartRerun()` (`features/scorecard/rerun.ts`) pushes S1 with `state: { rerunBase: depthNow() }`.
+- **S1 → S2.** S1's `Tiếp` pushes S2 and carries `rerunBase`.
+- **S2 finish.** The finish, or `Giữ phần còn lại`, runs `recordScorecardRun` and reads `id = latestRun(next).id`, because a same-day replace keeps the old id. It then runs `unwind(rerunBase, () => go(paths.scorecardRun(id), { state: { fromRerun: true, rerunBase } }))`.
+- **S3 `Xong`** (and `‹ Quay lại`) calls `back(paths.identities)` in every case.
+  - After a re-run, S2's hand-off has pushed S3 right above `rerunBase`, so one step back lands there: Bản thân, or wherever R1 was opened from. It never lands on R1, S1 or S2. A `rerunBase` of 0 is a real opener (Ngày opened at depth 0), not a deep link.
+  - With no base (a deep-linked S1, S2 or R1), the hand-off unwinds to depth 0 and **replaces** that first flow screen with S3. `Xong` then finds no history and replaces S3 with `/identities`.
+  - From the history list, S3 is pushed over Bản thân, so the same call returns there.
+- **No drafts.** S1 and S2 edit the live entries, exactly like Sửa ngày. Leaving midway keeps those edits and records no run. There is no in-memory re-run state, so a reload loses nothing.
+
+---
+
+### 14.3 Data model
+
+**Final types** (`src/domain/types.ts`)
+
+```ts
+// ---------- v1.2: feel (Goldilocks) ----------
+export type Feel = 'light' | 'right' | 'heavy';   // Nhẹ quá / Vừa sức / Nặng quá
+
+export type CheckIn =
+  | (CheckInBase & { status: 'done'; size: DoneSize; feel?: Feel; feelAsked?: true })
+  | (CheckInBase & { status: 'skipped'; reason: SkipReason })
+  | (CheckInBase & { status: 'missed' });
+// feelAsked: the check-off toast (or the sheet's own Đã làm) asked about this day. It lives on the
+// check-in so that undo of the check-off removes it with the check-in.
+
+// ---------- v1.2: weekly review ----------
+export interface WeeklyReview {
+  week: DateKey;          // Monday of the reviewed week (logical days); also the record key
+  at: ISODateTime;        // last saved
+  helped?: string;        // "Điều gì đã giúp bạn trong tuần qua?"
+  hard?: string;          // "Điều gì làm bạn thấy khó?"
+  next?: string;          // "Tuần tới bạn muốn thử chỉnh gì?"
+}
+
+// ---------- v1.2: Scorecard runs ----------
+export interface ScorecardRunEntry {
+  id: Id;                 // the ScorecardEntry id at the time
+  label: string;
+  rating: Rating | null;
+  role?: 'wake' | 'sleep';
+}
+export interface ScorecardRun {
+  id: Id;
+  kind: 'baseline' | 'rerun';   // 'baseline' = the first run in the document
+  on: DateKey;                  // logical day it was recorded
+  at: ISODateTime;
+  entries: ScorecardRunEntry[]; // non-archived entries in day order, bookends included; never empty
+}
+
+// ---------- changed ----------
+export interface Progress {
+  // …v1.1 fields unchanged…
+  reviewDismissedWeek?: DateKey;   // "Để sau" on the Ngày offer, or R1 opened or left unsaved
+  feelAskedOn?: DateKey;           // the logical day of the last feel ask (logDay with askFeel): one ask a day across habits
+}
+
+export const SCHEMA_VERSION = 3 as const;
+
+export interface AppData {
+  // …v1.1 fields unchanged…
+  weeklyReviews: Record<DateKey, WeeklyReview>;
+  scorecardRuns: Record<Id, ScorecardRun>;
+}
+
+// ---------- derived (never persisted) ----------
+export type LevelAdvice =
+  | { kind: 'upgrade'; reason: 'steady' | 'light'; done: number; window: number }
+  | { kind: 'shrink' }
+  | { kind: 'cue' };
+
+export interface HabitStats {
+  // …v1 fields unchanged, except:
+  upgrade: { eligible: boolean; done: number; window: number; daysOnLevel: number; considered: number };
+  feel: { recent: Feel[]; signal?: 'light' | 'heavy' };   // recent: newest first, at most 3
+  advice: LevelAdvice | null;
+}
+
+export interface HabitWeek {
+  state: 'counted' | 'noSchedule' | 'paused';
+  done: number;           // scheduled done days in range (today only when done)
+  considered: number;     // done + missed + implicitMiss
+  unconfirmed: number;
+  skipped: number;        // scheduled days in range logged as a rest day, today included
+  recoveries: number;     // done days in range whose previous considered day was a miss
+}
+
+export interface WeekHabitRow {
+  habit: Habit;
+  week: HabitWeek;
+  rhythm: HabitStats['rhythm']['state'];   // current state, not the week's
+  advice: LevelAdvice | null;              // current advice
+}
+
+export interface WeekSummary {
+  week: DateKey; from: DateKey; to: DateKey; includesToday: boolean;
+  lastNext?: string;                        // weeklyReviews[week − 7]?.next
+  pending: { habitId: Id; date: DateKey }[];// pendingConfirmations within [from, to]
+  identities: {
+    identity: Identity;
+    total: number;                          // votes(), cumulative
+    added: number;                          // = strokes.length
+    strokes: VoteStroke[];                  // this week's strokes only
+    habits: WeekHabitRow[];                 // habitsInDayOrder
+  }[];
+  plans: { plan: BreakPlan; entry: ScorecardEntry; avoided: number; notes: string[];
+           logged: boolean;   // some event dated in range; never a count
+           reviewDue: boolean; checkDue: boolean }[];
+  rerunDue: boolean;
+  lastRun?: ScorecardRun;
+}
+
+export interface RunDiffRow {
+  id: Id; label: string; previousLabel?: string;
+  from: Rating | null; to: Rating | null;
+  plan?: 'live' | 'ended';
+}
+export interface RunDiff {
+  first: boolean;                     // no previous run
+  changed: RunDiffRow[];              // paired, rating differs; next's day order
+  added: RunDiffRow[];                // from: null; next's order
+  gone: RunDiffRow[];                 // to: null; prev's order
+  unchanged: number;
+  after: RatingCounts;                // shown only when first
+  habitsAdded: { id: Id; text: string }[];
+  habitsRetired: { id: Id; text: string }[];
+  plansStarted: { id: Id; label: string }[];
+}
+```
+
+**Schema version: bump to 3, with `MIGRATIONS[1]`.** The reason is the same as in v1.1 (§13.3). A v1.1 tab or service worker validates by rebuilding from the keys it knows, so on its next save it would silently drop `weeklyReviews`, `scorecardRuns`, `CheckIn.feel` and `CheckIn.feelAsked`. With `schemaVersion: 3`:
+- an old tab hits `SCHEMA_NEWER` and goes read-only;
+- an old app that imports a v1.2 file shows "Bản sao lưu này được tạo bởi phiên bản mới hơn…".
+
+The rest follows §13.3:
+- the `premigrate` snapshot and the one-rev-higher store work as there;
+- a demo stored by v1.1 is rebuilt, not migrated;
+- `BackupFile.format` stays 1.
+
+**What an existing v2 user gets: a baseline run** that captures the day as it was last saved before v1.2 first opened.
+
+```ts
+// migrations.ts: MIGRATIONS[1], v2 -> v3. Tolerant of shape; the validator rejects what is malformed.
+export const BASELINE_RUN_ID = 'baseline';
+(prev) => {
+  const o = prev as Record<string, unknown>;
+  return { ...o, schemaVersion: 3, weeklyReviews: {}, scorecardRuns: baselineRuns(o) };
+}
+
+function baselineRuns(o: Record<string, unknown>): Record<string, unknown> {
+  const progress = isObj(o.progress) ? o.progress : {};
+  if (progress.onboardingStep !== 'done' || !isObj(o.entries) || typeof o.updatedAt !== 'string') return {};
+  const live = Object.values(o.entries)
+    .filter((e): e is Record<string, unknown> =>
+      isObj(e) && typeof e.id === 'string' && typeof e.label === 'string' && typeof e.order === 'number' && e.archivedAt === undefined)
+    .sort((a, b) => (a.order as number) - (b.order as number) || cmp(a.createdAt, b.createdAt) || cmp(a.id, b.id));
+  if (!live.some((e) => e.role === undefined)) return {};
+  const tz = newestCheckInOffset(o.checkIns) ?? 0;   // tzOffsetMin of the check-in with the newest loggedAt, else UTC
+  const dayStart = isObj(o.settings) && typeof o.settings.dayStartMin === 'number' ? o.settings.dayStartMin : 240;
+  const on = logicalDateOf(o.updatedAt, tz, dayStart);
+  if (!on) return {};
+  return {
+    [BASELINE_RUN_ID]: {
+      id: BASELINE_RUN_ID, kind: 'baseline', on, at: o.updatedAt,
+      entries: live.map((e) => ({
+        id: e.id, label: e.label,
+        rating: e.rating === '+' || e.rating === '-' || e.rating === '=' ? e.rating : null,
+        ...(e.role === 'wake' || e.role === 'sleep' ? { role: e.role } : {}),
+      })),
+    },
+  };
+}
+```
+
+- `at` is `updatedAt`, not `ratedAt`. The entries reflect the last save, and dating them at onboarding would misattribute later Sửa ngày edits.
+- A user who was still in onboarding gets no baseline from the migration. In v1.2, `completeOnboarding` records the first run (`kind: 'baseline'`, `on = today`) when no run exists and a non-bookend entry exists.
+- A document with no run still works. Its first re-run becomes the baseline, and S3 shows the first-run view.
+
+**Validation and repair** (`validation.ts`)
+
+- **`checkIn()`.** On a done check-in:
+  - `feel` is read as `oneOf(['light','right','heavy'])` when present, and an unknown value gives INVALID_INPUT;
+  - `feelAsked` is kept only when it is `true`, and any other value is dropped.
+
+  Other statuses never read either field. Repair drops them when present.
+- **`progress()`.** `reviewDismissedWeek` is an optional `dateKey`. `feelAskedOn` is kept only when it is a `dateKey`, and any other value is dropped (like `feelAsked`).
+- **`weeklyReview(v, path, key)`.**
+  - `week` is a `dateKey` and must equal the key, otherwise INVALID_INPUT.
+  - `at` is an `isoTime`.
+  - The three texts are trimmed and capped at 200 characters, and empty ones are dropped.
+  - Repair drops a review whose `week` is not a Monday.
+- **`scorecardRun(v, path, key)`.**
+  - `id` must equal the key. `kind` is `oneOf`, `on` is a `dateKey` and `at` is an `isoTime`.
+  - Each entry needs `id` and `label` strings, a `rating` that is `oneOf` or null, and an optional `role`.
+  - Repair: when entry ids repeat, the first is kept. A run left with no entries is dropped.
+  - Entries may name ids that no longer exist, because runs are history.
+- **`validateAppData`.** `weeklyReviews` and `scorecardRuns` default to `{}` when absent.
+
+**Export and import.** Both new records travel inside `AppData`, so `makeBackup` and `parseBackup` do not change. A v2 backup imported into v1.2 migrates, with a baseline built from that file. `backupSummary` and the import preview line do not change.
+
+**Fixtures**
+
+- `emptyData`, `__fixtures__/builders.ts` and `testFactories.ts` move to `schemaVersion: 3`, with `weeklyReviews: {}` and `scorecardRuns: {}`.
+- A new `__fixtures__/v3.sample.json` holds:
+  - two done check-ins with `feel`, one of them also with `feelAsked`;
+  - one `WeeklyReview` with all three notes;
+  - a baseline run and a re-run.
+
+**Demo seed additions** (`seed.ts`). Ids are drawn **after** every existing draw, in this order: R0, the gone entry's id, R1. Existing ids do not move. The anchors are `firstDay = today − 41` and `w = addDays(reviewWeek(today), −7)`.
+
+| Item | Content | State to hold (every `today`) |
+|---|---|---|
+| Feel H1 | `feel: 'light'` on the done check-ins at counted days 2 and 9 (today−2, today−9), `'right'` at day 16 | `recent` [light, light, right], `signal 'light'`, `advice { upgrade, reason 'light' }` (H1 is upgrade-eligible on its `start` level), so Mức shows `adviceLightStart`. `feelAskDue` is false |
+| Feel H3 | `'heavy'` at counted days 2 and 6 | `advice { shrink }`, rhythm stays `missedOnce`, `feelAskDue` false |
+| Feel H5 | `'right'` at counted day 9 | `feelAskDue` true (started today−10, no feel in the last 7 days) |
+| Feel H4 | none | `advice null` (missedTwice). `feelAskDue` true on T2–T6, false on T7 and CN (weekdays habit) |
+| Run R0 | `kind 'baseline'`, `on = firstDay`, `at = iso(firstDay, '00:30')` (= `progress.ratedAt`). Its entries are the 16 seed rows **without** row 12 "Về đến nhà", **plus** "Xem điện thoại lúc ăn sáng" ('−', the gone id) after row 5. Rows 13 "Ăn tối" and 15 "Lên giường" are rated '=' | 2 +, 5 −, 9 = |
+| Run R1 | `kind 'rerun'`, `on = today−30`, `at = localIso(today−30, hm(20))`, with the current 16 rows and ratings | 4 +, 4 −, 8 =. Diff R0→R1: changed Ăn tối and Lên giường (= → +); added Về đến nhà; gone Xem điện thoại lúc ăn sáng; unchanged 13; habitsAdded H1 and H4. `rerunDue` is true |
+| Review | `weeklyReviews[w]` = `{ week: w, at: localIso(addDays(w, 6), hm(21)), helped: 'Để sách sẵn trên bàn ăn từ tối', hard: 'Hai tối về muộn, quên giãn cơ', next: 'Giãn cơ ngay khi thay quần áo' }` | Listed under "Các lần trước"; R1 of the current week shows "Tuần trước bạn định thử: “Giãn cơ ngay khi thay quần áo”". The current review week has no record |
+
+Also correct §6's Scorecard totals to 4 +, 4 −, 8 =, which is what `seed.test.ts` already asserts.
+
+---
+
+### 14.4 Screens
+
+The §4 rules apply:
+- the 430px column, a 52px primary, and a disabled primary that says what is missing;
+- 44px targets, sentence case, and focus on each screen's `<h1>`.
+
+The screens reuse `Screen`, `StepHeader`, `PinnedFooter`, `RowButton`, `SectionHeading`, `Banner`, `Button`, `Field`, `TextInput`, `Tally` and `Dialog`.
+- The scorecard steps reuse `ListPass` and `RatePass`.
+- R1 reuses `BackfillBlock`, `UpgradeDialog` and `ShrinkDialog`.
+- The patterns come from B3 (`leaving` ref, mount-time guard, state kept in history) and from `CommitFields` (`TextCommitField` in `features/scorecard/CommitFields.tsx`: save on blur, on Enter and on unmount).
+
+#### T1 Ngày: review offer (foot)
+
+```
+│ 22:30 ●  Lên giường                       +  │  timeline (unchanged)
+│                                              │
+│ [          Thêm thói quen mới              ] │  foot (unchanged)
+│                                              │
+│ Một tuần đã qua. Bạn có thể dành khoảng một  │  Banner, Thân, no box
+│ phút để nhìn lại.                            │
+│ [ Nhìn lại tuần ]  Để sau                    │  BannerActions, 44px
+│                                              │
+│ Lần sao lưu gần nhất: …                      │  backup reminder (unchanged)
+│ [ Sao lưu ra tệp ]  Để sau                   │
+```
+
+#### T1 check-off toast with choices
+
+```
+│ ┌──────────────────────────────────────────┐ │  .toast: Mực fill, Giấy text (unchanged)
+│ │ Đã ghi: Rót cốc nước để sẵn cạnh giường. │ │  toastText
+│ │ Hôm nay bạn thấy việc này nhẹ hay nặng?  │ │
+│ │ [Nhẹ quá] [Vừa sức] [Nặng quá]           │ │  .toastChoice ×3, 44px, gap 8
+│ │ Làm nhiều hơn                  Hoàn tác  │ │  existing actions
+│ └──────────────────────────────────────────┘ │
+│        ┌──────────────────────────────┐      │
+│        │ Tiếp theo: Mở sách, còn 2    │      │  jump pill
+```
+
+- **When it asks.** The row's check handler checks `feelAskDue(data, habit, today)` (§14.6) before logging. When it is true, the handler runs in this order:
+  1. `apply(logDay, { …, askFeel: true }, { undoLabel: text })`;
+  2. `showToast({ text: vi.habit.feel.toast(action), actions: [Làm nhiều hơn, Hoàn tác], choices: { habitId, date: today, onPick } })`.
+
+  Without it, the v1 toast is unchanged. Bonus taps (`notScheduled`, `beforeStart`) and backfill rows never ask, because `feelAskDue` is false there.
+- **`onPick(feel)`** runs `apply(setFeel, { habitId, date, feel }, { extendUndo: text })`. `ToastView` reads the pressed state from `appStore` (`feelOn(checkIns, habitId, date)`):
+  - tapping a choice that is not pressed sets it;
+  - tapping the pressed choice calls `onPick(null)`, which clears it.
+
+  A choice **never dismisses** the toast, and the toast object is never replaced, so the timer is not restarted. The pointer hold works as in v1. The focus hold works as in v1, with one rule for choices. A choice pressed with a key or an assistive technology while it has focus (click `detail` 0) keeps the toast held until focus leaves it. That includes the choice the follow-up toast focused itself. A tap on the focused choice (`detail` 1 or more) releases the focus hold, because Chrome and Firefox (Android included) focus a tapped button, and nothing would blur it. A pick on a choice that does not have focus changes no hold. Safari and iPad never focus a tapped button, so focus on another control of the toast, such as `Hoàn tác`, still holds the toast until that control blurs. A click with `detail` 0 on a choice without focus never holds. When that check-in is no longer done, the group hides itself.
+- **Group name.** The choices are a `role="group"` named `vi.habit.feel.askToast`, the toast line's own question ("Hôm nay bạn thấy việc này nhẹ hay nặng?"), so a screen reader hears the question once, in Ngày's plain words. The sheet's `FeelGroup` keeps `vi.habit.feel.ask` ("mức này"), because it sits under the Mức mỗi lần heading.
+- **Never blocks.** The check is saved before the toast appears. Ignoring the toast leaves only `feelAsked` on the check-in.
+- **Undo.** `Hoàn tác` restores the snapshot taken before the check-off, which removes the check-in, its feel and its `feelAsked`. The next check-off asks again.
+- **`Làm nhiều hơn`.** It stays unlabelled as in v1 and drops the undo snapshot. Its follow-up toast carries the same `choices`, with the text `vi.habit.feel.toastMore`. `setSize` keeps `feel` and `feelAsked`. Taps after that apply unlabelled, because `extendUndo` finds no matching snapshot.
+- **`dropUndoActions`** keeps a toast that has `choices`, and drops only its `Hoàn tác`.
+- **Style** (`Overlay.module.css`, `.toastChoices` and `.toastChoice`).
+  - The choices row is `flex: 1 0 100%`, with `gap: var(--space-2)`. It wraps (`flex-wrap: wrap`) only as a safety net, under page zoom or below 320px.
+  - Each choice: `min-block-size: 44px`, `padding-inline: var(--space-2)`, `--text-meta` at 600, `--color-paper` text, a 1px border of `color-mix(in srgb, var(--color-paper) 60%, transparent)`, and `--radius-sm`.
+  - Pressed: `--color-paper` fill, `--color-ink` text and the 16px check icon, 2px before the label, with `padding-inline: var(--space-1)`. A press widens the choice by 10px, not 20px.
+  - No Mực tím inside the toast, because violet on Mực fails 3:1.
+  - At 320px the three choices fit on one line: about 250px of the 264px content width, and about 260px with a pressed one.
+- **Trade-off.** The toast grows to about 150px and can cover the tapped row's "+1 phiếu…" line for a moment. This is accepted because it happens at most once a day across all habits and at most once a week per habit, and the vote stroke stays on the row.
+- **Duration.** 10s, as for any toast with actions.
+
+#### T1b Habit sheet: Hôm nay and Mức
+
+```
+│ Hôm nay                                      │  Mục
+│ Đã làm hôm nay.                              │
+│ Hôm nay làm nhiều hơn   Bỏ đánh dấu          │
+│ Ghi cảm giác về mức này                      │  text button (collapsed state)
+│ ── expanded: ──                              │
+│ Hôm nay bạn thấy mức này thế nào?            │  Phụ, Chì (group name)
+│ [ Nhẹ quá ] [✓ Vừa sức ] [ Nặng quá ]        │  FeelGroup, secondary sm, 44px
+│ …                                            │
+│ Mức                                          │  Mục
+│ Mỗi ngày: Mở sách, đọc 1 trang               │
+│ Khi đã quen: Đọc sách 20 phút                │
+│ Bản 2 phút vốn nhẹ là đúng ý. Bạn đã làm đều │  Phụ (advice line)
+│ 14 trong 14 lần gần nhất, hơn 3 tuần rồi.    │
+│ Muốn thì nâng một chút. Giữ nguyên cũng tốt. │
+│ Vì sao hỏi điều này?                         │  link → #/about/vua-suc
+│ [ Thu nhỏ lại ] [ Nâng mức ]                 │
+```
+
+- **Hôm nay (done state only, scheduled or bonus).** The text button `Ghi cảm giác về mức này` reveals the `FeelGroup`.
+  - The group opens expanded when today's check-in has `feel` or `feelAsked`.
+  - The sheet's own `Đã làm` checks `feelAskDue`. When it is true, it logs with `askFeel: true` and opens the group expanded. Its toast carries no choices.
+  - The group calls `setFeel` without a label or toast. Pressed and toggle-off work as on the toast.
+  - Pending, skipped and paused states show no feel control.
+  - The group has `role="group"` with `aria-label` `vi.habit.feel.ask`. Its buttons have `aria-pressed`, and they are violet secondary buttons on Giấy (allowed: they concern a built habit).
+- **Mức.** The lines come from `stats.advice`, and exactly one row of this table applies:
+
+| `advice` | Advice line | Buttons |
+|---|---|---|
+| `{ upgrade, reason: 'steady' }` | v1 `upgradeLine(done, window)` | `Thu nhỏ lại`, `Nâng mức` |
+| `{ upgrade, reason: 'light' }` | `feel.adviceLightStart(done, window)` when `currentLevel.reason === 'start'`, else `feel.adviceLight(done, window)` | `Thu nhỏ lại`, `Nâng mức` |
+| `{ shrink }` | `feel.adviceHeavy` | `Thu nhỏ lại` |
+| `{ cue }` | `feel.adviceCue` | `Thu nhỏ lại`, `Đổi việc gắn vào` (`useStartReanchor`, as in the amber block) |
+| `null` | none | `Thu nhỏ lại` |
+
+- **Recent line.** "Gần đây bạn thấy mức này {counts}." shows only when `advice` is `null` and `feel.recent` is not empty. That includes the missedTwice state, where it is a plain fact.
+- **"Vì sao hỏi điều này?"** shows under the advice line, or under the recent line, whenever `feel.recent` is not empty. Like every habit sheet link, its tap area is its text and at least 44px tall (`justify-self: start` in the section grid). It is not a full-width strip above the level buttons.
+- **Missed twice.** `advice` is `null` while `rhythm.state === 'missedTwice'`, so `Nâng mức` is hidden next to the amber block. **This is a v1 change:** v1 could show both.
+- **Dialogs.** The shrink and upgrade dialogs do not change. `shrinkHabit` and `levelUpHabit` also clear `feel` and `feelAsked` from that habit's check-in dated today (§14.6). A rating given just before a level change therefore never counts toward the new level and never blocks that habit's next ask, the next day. `progress.feelAskedOn` stays, so the day's one ask stays used and no other habit is asked that day.
+
+#### R1 Nhìn lại tuần (`#/review/:week`, full mode)
+
+The wireframe shows the demo on Monday 19/10/2026.
+
+```
+┌──────────────────────────────────────────────┐
+│ ‹ Quay lại                                   │
+│ Nhìn lại tuần qua                            │  h1, Câu hỏi 28/38
+│ Từ 12/10 đến 18/10.                          │  lead, Phụ
+│ Tuần trước bạn định thử: “Giãn cơ ngay khi   │  Phụ, Chì (when lastNext)
+│ thay quần áo”                                │
+│                                              │
+│ Hôm qua chưa ghi: Rót cốc nước để sẵn …      │  BackfillBlock (range-filtered,
+│ [ Đã làm ] [ Nghỉ có lý do ] [ Không làm ]   │   no Để sau)
+│                                              │
+│ Tuần qua                                     │  Mục
+│ Tôi là người đọc sách                      › │  RowButton → /identities/:id
+│ ▢ ▢ ⊏                                        │  Tally strip, this week's strokes
+│ Tổng cộng 74 phiếu.                          │  Phụ
+│   Mở sách, đọc 1 trang                     › │  RowButton → /habit/:id
+│   Đã làm 9 lần trong tuần qua.               │  sub
+│   Nâng mức                                   │  text button 44px → UpgradeDialog
+│ Tôi là người giữ sức khỏe                  › │
+│ ▢ ⊏                                          │
+│ Tổng cộng 41 phiếu.                          │
+│   Trải thảm, giãn cơ 1 động tác            › │
+│   Đã làm 3 lần trong tuần qua. Hai lần theo  │  (sentence 1 is nowMissedTwice
+│   lịch gần nhất đã lỡ. Mở để chọn cách làm   │   when the habit is missed twice;
+│   nhẹ hơn.                                   │   see §14.7)
+│   Rót cốc nước để sẵn cạnh giường          › │
+│   Đã làm 6 lần trong tuần qua.               │
+│ Câu “Tôi là người…” không cần giữ mãi. Thấy  │  Phụ, Chì, once
+│ không còn hợp với mình, bạn sửa lại lúc nào  │
+│ cũng được.                                   │
+│                                              │
+│ Đang bớt                                     │  Mục, when live plans
+│ Bớt: Xem YouTube trên sofa                 › │  RowButton → /break/:id
+│ Đã tránh 2 lần trong tuần qua. Lúc lỡ: mệt   │
+│ sau giờ làm; vừa ăn tối xong. Kế hoạch cần   │
+│ chỉnh một chút.                              │
+│                                              │
+│ Ngày bình thường                             │  Mục, only when rerunDue
+│ Lần trước bạn kể lại ngày bình thường vào    │
+│ 19/09/2026. Từ đó đến giờ có gì đổi không?   │
+│ [ Kể lại ngày bình thường ]                  │  secondary
+│                                              │
+│ Vài dòng ghi lại (không bắt buộc)            │  Mục
+│ Điều gì đã giúp bạn trong tuần qua?          │
+│ [ Ví dụ: để sách sẵn trên bàn ăn         ]   │  TextInput 17px
+│ Điều gì làm bạn thấy khó?                    │
+│ [ Ví dụ: hai tối về muộn                 ]   │
+│ Tuần tới bạn muốn thử chỉnh gì?              │
+│ [ Ví dụ: giãn cơ ngay sau khi thay quần áo ] │
+│ Vì sao nên nhìn lại?                         │  link → #/about/nhin-lai
+├──────────────────────────────────────────────┤
+│ [                   Xong                   ] │  primary, PinnedFooter
+└──────────────────────────────────────────────┘
+```
+
+- **Mode.** Full mode applies when `week === reviewWeek(today)`. Notes mode applies otherwise, which is only reachable for a saved review that has a note.
+- **Title and lead.**
+  - The title is `title` ("Nhìn lại tuần qua").
+  - The lead is `lead(formatDayMonth(from), formatDayMonth(to))`, or `leadToday(from)` when `includesToday` (Sunday).
+- **Last week's note.** `lastNext(text)` shows under the lead when `summary.lastNext` is set. It asks nothing back.
+- **Backfill.** `BackfillBlock` renders with `pending = summary.pending` and the new prop `showLater={false}`, when that list is not empty. The copy and the three one-tap answers are unchanged.
+- **Tuần qua.** One block per entry in `summary.identities`:
+  - **Identity row.** A `RowButton` with the label `identityRow(statement)` and the `ariaLabel` `identityEditName(statement)`. It opens `/identities/:id`.
+  - **Strip.** When `added > 0`, a `Tally size="strip"` over `strokes`, with `role="img"` and the label `votesStripLabel(total, added, statement)`, followed by `votesTotal(total)`.
+  - **No votes this week.** No strip is drawn. The line is `votesKept(total)`, or `votesZero` when `total === 0`.
+  - **Habits.** One `RowButton` per `WeekHabitRow`, indented one step (`--space-4`). The label is the current two-minute text and the sub is `habitWeekLine(row)` (§14.7).
+  - **Advice button.** When `advice.kind` is `upgrade` or `shrink`, a 44px text button `Nâng mức` or `Thu nhỏ lại` follows, with the accessible name `adviceName(label, text)`. It opens the dialog over R1. After a save, the advice is recomputed and the button goes away.
+  - **Note.** `identityNote` appears once, at the end of the section.
+- **Đang bớt.** One `RowButton` per entry in `summary.plans`, with the label `plan.row(entry.label)` and the sub `planWeekLine(p)`. Its target is `paths.breakReflect(id)` when `reviewDue`, else `paths.breakPlan(id)`.
+- **Ngày bình thường.** Shows only when `rerunDue`.
+  - The text is `dayDue(formatDateNumeric(lastRun.on))`, or `dayNever` when there is no run.
+  - The button `Kể lại ngày bình thường` follows the hand-off in §14.2.
+- **Notes.** Three `Field` and `TextInput` pairs with `autoCapitalize="sentences"` and `maxLength={200}`.
+  - Each one saves on blur through `recordWeeklyReview` (the `CommitFields` pattern).
+  - The first non-empty blur creates the record.
+  - Clearing a field clears that note.
+  - While a note has focus, `Screen footerSticky={false}`, so the keyboard does not cover two inputs.
+- **`Xong`.** Always records, even with every field empty. The offer then goes away, but an empty record adds no history row. Only an R1 left open past the one-day grace (opened on a Saturday, still open after Monday's day start) has its save refused. `Xong` then shows `notSaved` instead of `saved` and still goes back, so the user is never told nothing.
+- **Empty.** When `identities` and `plans` are both empty (everything was retired since), the `empty` line replaces both sections.
+- **Notes mode (a past saved week).**
+  - The title is `titlePast(formatDayMonth(from), formatDayMonth(to))` and the lead is `pastLead`.
+  - It shows the three filled, editable fields, the "Vì sao nên nhìn lại?" link and `Xong`.
+  - It computes and shows no votes, habits, plans, backfill, last-week note or Ngày bình thường block.
+  - Leaving it never dismisses anything.
+- **Accessibility.**
+  - Every `RowButton` is at least 48px tall.
+  - Strips have `role="img"`.
+  - Inputs use `Field` labels.
+  - There is no live region, because the toast announces the save.
+
+#### S1 Kể lại ngày (`#/scorecard/again`, `ListPass mode="rerun"`)
+
+This is the O2/T4 component, run over the existing data:
+- `StepHeader` "Bước 1 trên 2" with `‹ Quay lại`;
+- the title `listTitle`;
+- the lead `listLead(formatDateNumeric(latestRun.on))`, or `listLeadFirst` when there is no run;
+- no `Đánh giá lại` button. The inversion hint stays.
+
+Adding, editing, moving and deleting work as in T4, including the dependents dialog. The primary is `Tiếp`. It is always enabled and pushes S2 carrying `rerunBase`.
+
+#### S2 Đánh giá lại (`#/scorecard/again/rate`, `RatePass mode="rerun"`)
+
+```
+┌──────────────────────────────────────────────┐
+│ ‹ Quay lại   Bước 2 trên 2  Giữ phần còn lại │  StepHeader; right action
+│ …compact list with current glyphs…           │
+├──────────────────────────────────────────────┤
+│ Ăn tối                                       │  focused entry
+│ [ +   Có giúp                              ] │  current rating checked
+│ [ =   Không giúp, cũng không cản           ] │
+│ [ −   Đi ngược                             ] │
+│ Quay lại   Bỏ qua   Thêm lý do               │  text buttons (as editDay)
+└──────────────────────────────────────────────┘
+```
+
+- It behaves like `editDay`:
+  - the current rating is checked;
+  - a tap on any radio rates the entry and advances;
+  - `Bỏ qua` keeps the rating and advances.
+- It starts at the first entry. The question and the first-time note are as in O4. No previous-run rating is shown.
+- **Header.** The right action `Giữ phần còn lại` (in place of `Để sau`) keeps the remaining entries as they are and finishes.
+- **Finish.** On the last entry the primary is `finish` ("Xem thay đổi"). The finish and `Giữ phần còn lại` both run `recordScorecardRun` and the S3 hand-off (§14.2). On a DomainError, the `failed` toast shows and the user stays on S2. `finishRating` is not called.
+
+#### S3 Ngày bình thường đã đổi thế nào (`#/scorecard/runs/:id`)
+
+```
+┌──────────────────────────────────────────────┐
+│ ‹ Quay lại                                   │
+│ Ngày bình thường đã đổi thế nào              │  h1
+│ So với lần bạn kể lại ngày vào 08/09/2026.   │  lead, Phụ
+│                                              │
+│ Đánh giá đã đổi                              │  Mục
+│ +  Ăn tối                                    │  glyph = new rating, Chì, aria-hidden
+│    Trước đây: không giúp, cũng không cản.    │  Phụ, Chì
+│    Bây giờ: có giúp                          │
+│ +  Lên giường                                │
+│    Trước đây: không giúp, cũng không cản.    │
+│    Bây giờ: có giúp                          │
+│                                              │
+│ Việc mới trong ngày                          │  Mục
+│ =  Về đến nhà                                │
+│    Đánh giá: không giúp, cũng không cản      │
+│                                              │
+│ Không còn trong ngày                         │  Mục
+│ −  Xem điện thoại lúc ăn sáng                │  glyph = old rating
+│    Trước đây: đi ngược                       │
+│                                              │
+│ Thói quen mới gắn vào ngày                   │  Mục
+│ ■  Mở sách, đọc 1 trang                      │  6px Mực tím square
+│ ■  Trải thảm, giãn cơ 1 động tác             │
+│                                              │
+│ 13 việc giữ nguyên như lần trước.            │  Phụ
+│ Không có thay đổi nào là đúng hay sai. Thấy  │  Phụ, Chì
+│ ngày của mình đổi ra sao đã là đủ.           │
+│ Vì sao cần ghi lại ngày?                     │  link → #/about/nhin
+├──────────────────────────────────────────────┤
+│ [                   Xong                   ] │
+└──────────────────────────────────────────────┘
+```
+
+- **Data.** `scorecardDiff(data, previousRun(data, id), run)`.
+- **Group order.** `changed`, `added`, `gone`, `habitsAdded`, `habitsRetired`, `plansStarted`. Empty groups are left out.
+- **Sub lines.**
+  - `changed`: `fromTo(spoken(from), spoken(to))`.
+  - `added`: `addedRating(spoken(to))`.
+  - `gone`: `from(spoken(from))`.
+  - A rename adds `renamed(previousLabel)`.
+  - `plan` adds `planLive` or `planEnded`.
+  - `spoken` is `vi.common.ratingSpoken`, with `vi.onboarding.rate.unrated` for null.
+- **Rows** are plain `<ul>`/`<li>` elements with no buttons. A row's accessible text is its label followed by its sub lines.
+- **Color.** Mực and Chì only, apart from the built-habit squares.
+- **Edge cases.**
+  - First run (`first`), including the baseline reached by a deep link: the lead is `first`, followed by one `vi.onboarding.counts(…)` sentence over `after`. No groups.
+  - No change at all: `nothing` replaces the groups and the unchanged line.
+
+#### Bản thân (T2)
+
+```
+│ Bản thân                                     │  h1 (unchanged)
+│ Mỗi lần bạn làm một thói quen là một phiếu…  │  lead (identities.lead; leadNoStrokes with no active identity)
+│ Vì sao gọi là phiếu?                         │  link (identities.why)
+│ Nhìn lại tuần                              › │  RowButton, top (only while due)
+│ 12/10 đến 18/10                              │
+│ …identity blocks, Đang bớt (unchanged)…      │
+│ Nhìn lại                                     │  SectionHeading, before "Đã cất"
+│ Kể lại ngày bình thường                    › │  RowButton → useStartRerun
+│ Lần trước: 19/09/2026                        │  (or "Chưa có lần nào")
+│ Các lần trước                              ⌄ │  disclosure, collapsed
+│   Tuần từ 05/10 đến 11/10                  › │  → #/review/2026-10-05
+│   Ngày bình thường, 19/09/2026             › │  → #/scorecard/runs/:id
+```
+
+- **Top row.** It shows while `canOpenReview(data, reviewWeek(today), today)` holds and no review is saved for that week. It ignores `reviewDismissedWeek`. It opens through `useOpenReview`.
+- **"Các lần trước".** It lists reviews with at least one note and runs that have a predecessor, newest first.
+  - Reviews sort by their Sunday (`addDays(week, 6)`) and runs by `on`. On the same date the run comes first.
+  - It uses the same disclosure as "Đã cất", and it is hidden when the list is empty.
+
+#### Cài đặt (T3)
+
+No change.
+
+#### Về phương pháp (A): two new cards
+
+| slug | Title | Body | Button |
+|---|---|---|---|
+| `vua-suc` | Vừa sức | Lúc mới bắt đầu, bản 2 phút nhẹ là đúng: việc cần nhất là có mặt. Khi đã làm đều, ta dễ giữ một việc nhất khi nó chỉ hơi quá sức mình một chút: không dễ đến mức nhàm, không khó đến mức nản. Lúc đó điều khiến người ta bỏ thường là sự nhàm chán, không phải độ khó, và những hôm chán mà vẫn có mặt là những hôm giữ thói quen lại. Thấy nhẹ quá thì nâng một chút, thấy nặng quá thì thu nhỏ lại. | none |
+| `nhin-lai` | Nhìn lại | Khi một việc đã thành thói quen, ta làm nó mà ít để ý, kể cả lúc nó đang lệch dần. Mỗi tuần dừng lại một phút để xem mình đã làm gì, điều gì giúp, điều gì làm khó, là cách chỉnh sớm trước khi lệch xa. Câu “Tôi là người…” cũng không cần giữ chặt: khi cuộc sống của bạn đổi, câu đó có thể đổi theo. | `Nhìn lại tuần` → `#/review` |
+
+- **Card order:** `nhin`, `phieu`, `gan`, `hai-phut`, `vua-suc`, `don-bay`, `khong-lo-hai-lan`, `cham`, `bot`, `nhin-lai`.
+- **Tool button.** `CARD_TOOL['nhin-lai'] = 'review'`. AboutCard shows it only when `canOpenReview(data, reviewWeek(today), today)`, in the same way it hides tools before onboarding.
+  - It opens the week `#/review` would pick, straight through `useOpenReview`, so `reviewBase` holds as from the other openers.
+  - Reached from that R1's own "Vì sao nên nhìn lại?" (history state `fromReview: week`), it goes back to that R1 instead of stacking a second one.
+- **Contextual links:**
+  - Mức → `vua-suc`;
+  - R1 → `nhin-lai`;
+  - S3 → `nhin`.
+
+---
+
+### 14.5 Integration with Ngày and the habit row geometry (T1)
+
+- **Rows do not change.** No feel, review or run state ever appears on a row.
+  - The habit row keeps its label plus at most 3 lines, the check control at x328–376 and the amber exception.
+  - A check-off never changes row height, and line A still swaps to the vote line for 3s.
+- **The toast** is the only check-off surface that grows (§14.4). It floats above the pill and the tab bar and never pushes content.
+- **Blocks above the timeline:** unchanged from v1.1.
+- **Foot, in order:** `Thêm thói quen mới`, **review offer (new)**, backup reminder.
+- **Jump pill, scroll-on-open, now line, collapsed runs:** unchanged.
+
+**Accessible names**
+
+| Control | Name | Notes |
+|---|---|---|
+| Toast choices | `role="group"`, `aria-label` "Hôm nay bạn thấy việc này nhẹ hay nặng?" (`vi.habit.feel.askToast`) | Buttons "Nhẹ quá", "Vừa sức", "Nặng quá" with `aria-pressed`. The toast text is already announced by the toast slot |
+| Sheet `FeelGroup` | `aria-label` "Hôm nay bạn thấy mức này thế nào?" (`vi.habit.feel.ask`), under Mức mỗi lần; the reveal button is "Ghi cảm giác về mức này" with `aria-expanded` | Same buttons |
+| Review offer | Banner text as shown; buttons "Nhìn lại tuần", and "Để sau, nhìn lại tuần" (visible text "Để sau") | Not a live region |
+| R1 identity row | "Sửa câu: Tôi là người {statement}" | |
+| R1 advice button | "Nâng mức: {two-minute text}" or "Thu nhỏ lại: {two-minute text}" | |
+| Check control | Unchanged: "Đã làm: {action}" | |
+
+- **Bản thân.** Only the top row and the "Nhìn lại" section are new. The identity tallies, counts and plan rows do not change.
+- **Color rule check.**
+  - Toast choices are Giấy on Mực, with no violet.
+  - The sheet `FeelGroup` uses violet secondary buttons, which is allowed because they concern a built habit.
+  - R1's identity strips are votes, so they use Mực tím.
+  - S3 uses Mực tím only for the built-habit squares.
+  - R1's plan rows and all S3 entry rows use Mực and Chì.
+
+---
+
+### 14.6 Domain logic
+
+Everything here is pure: no `Date.now`, no randomness, no DOM and no storage. The new files are `domain/feel.ts`, `domain/review.ts`, `domain/scorecardRuns.ts` and `domain/reflectCommands.ts`. Their commands are re-exported from `commands.ts`, and `purity.test.ts` covers all four files.
+
+**Constants**
+- `FEEL_ASK_EVERY_DAYS = 7`
+- `FEEL_ASK_MIN_DAYS = 7`
+- `FEEL_WINDOW_DAYS = 28`
+- `FEEL_LIGHT_COUNT = 2`
+- `RERUN_DUE_DAYS = 28`
+- `REVIEW_LAST_START_OFFSET = 4` (Friday, counted from Monday)
+- `REVIEW_NOTES_MAX = 3`
+- `REVIEW_SUNDAY_FROM_MIN = 1020` (17:00)
+- `REVIEW_TEXT_MAX = 200`
+
+#### `time.ts` (added)
+
+```ts
+weekStart(d: DateKey): DateKey   // addDays(d, −mondayIndex(weekdayOf(d)))
+logicalDateOf(iso: ISODateTime, tzOffsetMin: number, dayStartMin: Minute): DateKey | undefined
+// undefined when Date.parse fails. local = UTC ms + tzOffsetMin minutes; the date of that local
+// instant, minus one day when its minute of day < dayStartMin.
+```
+
+#### `feel.ts`
+
+```ts
+FEELS: readonly Feel[] = ['light', 'right', 'heavy']
+feelOn(checkIns, habitId, date): Feel | undefined          // done check-in's feel
+recentFeels(h, checkIns, today, n = 3): Feel[]
+// done check-ins of h with a feel, date in [max(currentLevel(h, today).from, today − 27), today], newest first
+feelSignal(recent: readonly Feel[]): 'light' | 'heavy' | undefined
+// recent[0] === 'heavy' -> 'heavy'; the FEEL_LIGHT_COUNT newest exist and are all 'light' -> 'light'
+levelAdvice(h, s: Pick<HabitStats, 'rhythm' | 'upgrade' | 'feel'>, th: Settings['upgradeThreshold']): LevelAdvice | null
+// 1. h.lifecycle !== 'active' || s.rhythm.state === 'missedTwice'             -> null
+// 2. s.feel.signal === 'heavy'                                                 -> { shrink }
+// 3. s.upgrade.eligible                                                        -> { upgrade, reason: signal === 'light' ? 'light' : 'steady', done, window }
+// 4. signal === 'light' && s.upgrade.considered >= th.window && s.upgrade.done < th.minDone -> { cue }
+// 5. else                                                                      -> null
+feelAskDue(data, h, today): boolean
+// level = currentLevel(h, today)
+// h.lifecycle === 'active' && todayState(h, …) === 'pending'
+// && diffDays(today, h.startDate) >= FEEL_ASK_MIN_DAYS      (the habit's age, whatever its level)
+// && no done check-in of h, dated in [max(level.from, today − (FEEL_ASK_EVERY_DAYS − 1)), today),
+//    has feel or feelAsked
+// && data.progress.feelAskedOn !== today
+// && no done check-in of any habit dated today has feelAsked
+```
+
+`rhythm.ts` changes:
+- `upgradeEligibility` also returns `considered`, the length of the considered-day list it already builds.
+- `habitStats` adds `feel: { recent, signal: feelSignal(recent) }` and `advice: levelAdvice(h, …, settings.upgradeThreshold)`.
+- `habitsInDayOrder` is exported from `votes.ts`.
+
+#### `review.ts`
+
+```ts
+reviewWeek(today): DateKey               // weekdayOf(today) === 0 (CN) ? weekStart(today) : addDays(weekStart(today), −7)
+weekRange(week, today): { from: DateKey; to: DateKey; includesToday: boolean }
+// from = week; to = min(addDays(week, 6), today); includesToday = to === today
+isReviewable(data, week): boolean
+// onboarding done && (some habit with lifecycle !== 'retired' && startDate <= addDays(week, 4)
+//                     || some live plan with startDate <= addDays(week, 4))
+reviewOffered(data, today, nowMin): boolean
+// w = reviewWeek(today); onboarding done
+// && ((weekdayOf(today) === 0 && dayRel(nowMin, ds) >= dayRel(REVIEW_SUNDAY_FROM_MIN, ds)) || weekdayOf(today) === 1)
+// && isReviewable(data, w) && !data.weeklyReviews[w] && data.progress.reviewDismissedWeek !== w
+hasNotes(r: WeeklyReview): boolean       // helped || hard || next
+canOpenReview(data, week, today): boolean
+// (week === reviewWeek(today) && isReviewable(data, week)) || (data.weeklyReviews[week] && hasNotes(it))
+weekHabit(h, checkIns, week, today, backfillDays): HabitWeek
+weekSummary(data, week, today): WeekSummary       // only called for week === reviewWeek(today)
+reflectHistory(data): ({ kind: 'week'; review: WeeklyReview } | { kind: 'run'; run: ScorecardRun })[]
+```
+
+**`weekHabit` rules.** For each day d in `[from, to]`:
+- before today, `s = dayStatus(h, checkIns, d, today, backfillDays)`;
+- on today, when `isScheduled(h, today)`, `'done'` or `'skipped'` from today's check-in, otherwise `'notCounted'`. Today is never a miss.
+
+The fields come from those statuses:
+- `done`, `considered`, `unconfirmed` and `skipped` are counts over them.
+- `recoveries` counts the done days in range whose previous considered status is `missed` or `implicitMiss`. The previous status may lie before `from`, found by walking back at most 60 days, so a miss on the previous Sunday followed by a done on Monday counts.
+- `state` is `'paused'` when `isPaused(h, d)` holds for every d in range with `d >= h.startDate` (and there is one), or for every such d that `scheduleOn(h, d)` covers (and there is one: a weekdays habit paused Monday to Friday and resumed on Saturday or Sunday is paused), otherwise `'noSchedule'` when no d in range `isScheduled`, otherwise `'counted'`. A week of rest days, or one whose only scheduled day is today and still open, is `'counted'`.
+
+**`weekSummary` rules**
+- **`habits`:** non-retired habits with `startDate <= to`. `rhythm` is `habitStats(data, h, today).rhythm.state` and `advice` is `habitStats(…).advice`, both current.
+- **`identities`:** every identity (archived ones included) that owns a listed habit or has `added > 0`, in the order `IdentitiesScreen` lists them, with archived ones last.
+  - `strokes = voteStrokes(data, { identityId }, to, diffDays(to, from) + 1)`, and `added = strokes.length`.
+  - `total = votes(data, { identityId })`.
+  - Its habits are in `habitsInDayOrder`.
+- **`plans`:** live plans with `startDate <= to`, in entry order.
+  - `avoided` is the number of `avoided` events dated in range.
+  - `notes` are the non-empty slip `cueNote`s dated in range, newest first, at most `REVIEW_NOTES_MAX`.
+  - `logged` is true when any event (avoided or slip) is dated in range. It is never a count, so a slip with no note is not read as nothing.
+  - `reviewDue = reviewDue(plan, today)` and `checkDue = slipCheckDue(plan, entry, today)`.
+- **`pending`:** `pendingConfirmations(data, today)` filtered to `[from, to]`.
+- **`lastNext`:** `data.weeklyReviews[addDays(week, −7)]?.next`.
+- **`rerunDue = rerunDue(data, today)`**, and `lastRun = latestRun(data)`.
+
+**`reflectHistory`** returns reviews with notes and runs with a predecessor, sorted as in §14.4 Bản thân.
+
+#### `scorecardRuns.ts`
+
+```ts
+runsInOrder(data): ScorecardRun[]                // ascending by at, then id
+latestRun(data): ScorecardRun | undefined
+previousRun(data, runId): ScorecardRun | undefined
+snapshotEntries(data): ScorecardRunEntry[]       // sortedEntries(data.entries) (non-archived) -> { id, label, rating, role? }
+runCounts(entries: readonly ScorecardRunEntry[]): RatingCounts
+rerunDue(data, today): boolean                   // onboarding done && (!latest || diffDays(today, latest.on) >= RERUN_DUE_DAYS)
+matchRuns(prev, next): { pairs: [ScorecardRunEntry, ScorecardRunEntry][]; gone: ScorecardRunEntry[]; added: ScorecardRunEntry[] }
+scorecardDiff(data, prev: ScorecardRun | undefined, next: ScorecardRun): RunDiff
+```
+
+**Matching (`matchRuns`)** is one-to-one, in this order:
+1. **Bookends by role.** `wake` pairs with `wake` and `sleep` with `sleep`, whatever their ids.
+2. **By id.** The same id is the same entry, even when renamed or moved. `previousLabel` is set when the labels differ after `normalizeVi` (in `scorecardDiff`, for a pair from any step). A difference in case, inner spaces or Unicode form alone is not a rename.
+3. **By text.** Remaining entries whose labels are `sameText` (`normalizeVi` and `foldVi` equal) pair in day order, first unmatched with first unmatched. This covers an entry deleted and re-added in Sửa ngày.
+4. **Leftovers.** Prev entries left over go to `gone`, and next entries left over go to `added`.
+
+Both sides are snapshots, so archiving after a run never matters.
+
+**`scorecardDiff` rules**
+- `first` is `prev === undefined`. A first diff fills only `after`, and every list is empty.
+- A pair with differing ratings goes to `changed`, including null to a rating and a rating to null. A pair with equal ratings counts as `unchanged`, renamed pairs included.
+- `after = runCounts(next.entries)`.
+- **`plan` on a row:**
+  - `'live'` when a plan on that entry id has `createdAt <= next.at` and either status `active` or `endedAt > next.at`;
+  - `'ended'` when its `endedAt <= next.at`.
+- **`habitsAdded`:** habits with `prev.at < createdAt <= next.at`, excluding those with `retiredAt <= next.at`. The text is `currentLevel(h, next.on).text`.
+- **`habitsRetired`:** habits with `prev.at < retiredAt <= next.at`.
+- **`plansStarted`:** plans with `prev.at < createdAt <= next.at`. The label comes from the next snapshot, otherwise from the live entry.
+- **Habits never appear as entries.** An entry that anchors habits is matched and rated like any other.
+
+#### Commands (`reflectCommands.ts` unless noted)
+
+Every command has the shape `(data, input, ctx) => AppData`. None bumps the rev, and a no-op returns `data`.
+
+| Command | Input | Rules | Errors |
+|---|---|---|---|
+| `setFeel` | `{ habitId; date; feel: Feel \| null }` | The date must be loggable and its check-in done. `null` clears `feel` and keeps `feelAsked`. The same value is a no-op | `NOT_FOUND {habitId}`; `DATE_NOT_LOGGABLE`; `INVALID_INPUT {reason: 'notDone'}` or `{reason: 'feel'}` |
+| `recordWeeklyReview` | `{ week; helped?; hard?; next? }` | Upserts `{ week, at: ctx.now, … }`. `undefined` keeps a field. Empty or whitespace text clears it. Text is trimmed and capped at 200 characters | `INVALID_INPUT {reason: 'week'}` when `week` is not a Monday `DateKey` or is `> reviewWeek(today)`; `INVALID_INPUT {reason: 'notReviewable'}` when no record exists and (`week` is neither `reviewWeek(today)` nor `reviewWeek(today − 1)`, or `!isReviewable`). The second value differs only on a logical Sunday, for an R1 opened on the Saturday |
+| `dismissWeeklyReview` | `{ week }` | `progress.reviewDismissedWeek = week`. A no-op when it is already equal | `INVALID_INPUT {reason: 'week'}` when `week` is not a Monday |
+| `recordScorecardRun` | `{}` | `entries = snapshotEntries(data)`. `kind` is `'baseline'` when no run exists, else `'rerun'`. `on = ctx.today`, `at = ctx.now`, `id = ctx.newId()`. When the latest run is a `rerun` with `on === today`, it is replaced in place and keeps its id | `INVALID_INPUT {reason: 'empty'}` when there is no non-bookend entry |
+| `logDay` (changed, `commands.ts`) | adds `askFeel?: true` | `status 'done'` with `askFeel` writes `feelAsked: true` and sets `progress.feelAskedOn = ctx.today`. Done over an existing done keeps `feel` and `feelAsked`. Every other replacement drops both | as in v1 |
+| `shrinkHabit`, `levelUpHabit` (changed) | as in v1 | They also remove `feel` and `feelAsked` from that habit's check-in dated `ctx.today`, in the same command, so one undo restores everything. `progress.feelAskedOn` stays, so the day's one ask stays used for every other habit | as in v1 |
+| `completeOnboarding` (changed) | as in v1 | Also records the baseline run (`ctx.newId()`) when no run exists and a non-bookend entry exists | as in v1 |
+
+**Undo.**
+- None of the new commands takes an `undoLabel`.
+- `appStore.apply(cmd, input, { extendUndo: label })` keeps the current snapshot and label untouched only when `undo?.label === label`. Otherwise it behaves as an unlabelled apply, which drops the snapshot.
+- The toast's `onPick` passes the check-off's label, so `Hoàn tác` restores the state before the check-off.
+- `setFeel` from the sheet is a plain unlabelled apply.
+- R1's `dismissWeeklyReview` (§14.2) is applied with `keepOnUndo: true`. The command also runs on the current snapshot, which keeps its label, so a later `Hoàn tác` restores everything but the dismissal. Without a snapshot it is a plain unlabelled apply.
+
+**Purity rules.**
+- `review.ts` and `scorecardRuns.ts` read only `AppData` and the `today` and `nowMin` passed to them.
+- `logicalDateOf` is the only place that turns an ISO time into a logical day, and it takes the offset as a parameter.
+
+#### Unit tests to write (Vitest, `domain` project, both TZ runs)
+
+| File | Tests |
+|---|---|
+| `time.test.ts` (added) | `weekStart`: '2026-10-22' → '2026-10-19'; '2026-10-25' (CN) → '2026-10-19'; '2027-01-01' → '2026-12-28'; '2026-11-01' → '2026-10-26'; '2026-03-08' → '2026-03-02'. `logicalDateOf('2026-10-18T18:30:00.000Z', 420, 240)` → '2026-10-18' (local 01:30 is before 04:00); the same at offset 0 → '2026-10-18'; '2026-10-18T21:30:00.000Z' at 420 → '2026-10-19'; an invalid string → undefined |
+| `feel.test.ts` | `recentFeels`: window edges (27 vs 28 days back), the level boundary after `shrinkHabit`, newest first, `n`. `feelSignal`: [heavy] → heavy; [heavy, light] → heavy; [right, heavy] → undefined; [light, light] → light; [light] → undefined; [light, right] → undefined; [right, right] → undefined. `levelAdvice`: each of rules 1–5; eligible + light → reason 'light'; light at 20 days on the level → null; at 21 days with 12/14 → upgrade/light; light with 14 considered and 11 done → cue; light with 13 considered → null; missedTwice hides an eligible upgrade; paused → null; heavy beats eligible → shrink. `feelAskDue`: false 3 and 6 days after a habit's start, true 7 days after; false the day after a feel or `feelAsked`, true 7 days later; true on an `upgrade` level the day after it starts; false for H5 when another habit was asked earlier today; false on bonus and before-start days; false when today is done; true the day after a same-day shrink; false 2 days after the start of a habit shrunk the next day, true 7 days after the start; after an ask and a same-day shrink or level-up of that habit, another habit is false that day and true the next; `progress.feelAskedOn` of today alone → false |
+| `review.test.ts` | `reviewWeek`: T2 '2026-10-19' → '2026-10-12'; T7 '2026-10-24' → '2026-10-12'; CN '2026-10-25' → '2026-10-19'; logical Sunday at 00:40 Monday with dayStart 240 → '2026-10-19'. `weekRange` `includesToday` on Sunday. `isReviewable`: habit starting Friday → true, Saturday → false; only a live plan → true; only retired habits → false. `reviewOffered`: CN 10:00 → false; CN 18:00 → true; CN 00:40 calendar Monday (logical CN) → true; T2 08:00 → true; T3 → false; false after `dismissWeeklyReview`; false once a review is saved; true again on the next Sunday for the new week. `canOpenReview`: a saved old week with notes → true; a saved old week without notes → false; an unsaved old week → false. `weekHabit`: a daily habit with 7 done; a weekdays habit on a Sunday review (T7 and CN are not considered); today pending on Sunday is not a miss; unconfirmed counted apart; a recovery after a miss on the previous Sunday; paused all week → 'paused'; a mid-week pause → 'counted'; paused from a mid-week start day → 'paused'; a week of rest days → 'counted' with `skipped`; today's rest day counts as skipped, a bonus skip does not; a Sunday-only habit pending on its Sunday → 'counted'. `weekSummary`: `added === strokes.length`; a habit under an archived identity still listed; a plan's `avoided` and `notes` (at most 3, newest first, empty notes skipped); a retired habit excluded; `pending` filtered to the range; `lastNext` read from week − 7; `logged` true for slips with no note and false with no event in range |
+| `scorecardRuns.test.ts` | `snapshotEntries` order and archived exclusion; `runCounts`. `matchRuns`: id match with a rename (`previousLabel`); no `previousLabel` when the labels differ only in case, inner spaces or Unicode form, paired by id or by text; bookends by role with different ids; `sameText` pairing after delete and re-add; leftovers. `scorecardDiff`: '−' → '+', '+' → '−', '−' → '=', null → '+', '+' → null all land in `changed`; added, gone and unchanged counts; `after`; `plan` 'live' and 'ended' relative to `next.at`; `habitsAdded` edges (`createdAt === prev.at` excluded, `=== next.at` included); a habit created and retired in between excluded; `habitsRetired`; `plansStarted`; `first`. `rerunDue` at 27 and 28 days, and with no run |
+| `reflectCommands.test.ts` | `setFeel`: sets, changes, clears (keeps `feelAsked`), no-op; `notDone` on missed or skipped; `DATE_NOT_LOGGABLE` at 8 days. `logDay`: `askFeel` writes `feelAsked` and `progress.feelAskedOn`, which a same-day shrink keeps; done over done keeps both; done over missed has neither; `setSize` keeps both. `shrinkHabit` and `levelUpHabit` clear today's feel and `feelAsked`. `recordWeeklyReview`: create, update, clear a text, 200-character cap; non-Monday → 'week'; future week → 'week'; unsaved old week → 'notReviewable'; the previous week saved on the Sunday right after it (grace), 'notReviewable' from Monday; saved old week edits. `dismissWeeklyReview`. `recordScorecardRun`: first → baseline, later → rerun, same-day replace keeps the id, only bookends → 'empty'. `completeOnboarding` records one baseline, once |
+| `rhythm.test.ts` (added) | `upgradeEligibility.considered`; `habitStats.feel` and `advice` wired up |
+| `validation.test.ts` (added) | v3 round trip. Unknown `feel` → INVALID_INPUT. `feel` on a skipped check-in dropped. `feelAsked: 'yes'` dropped. A review key differing from its `week` → INVALID_INPUT. A non-Monday review dropped. Empty notes dropped. A run with duplicate entry ids keeps the first. A run with no entries dropped. `reviewDismissedWeek` read. `feelAskedOn` read, and a value that is not a DateKey dropped |
+| `migrations.test.ts` (updated) | `MIGRATIONS` has length 2. The v2 fixture → v3 with a baseline: entries in order, archived excluded, `on` from the newest check-in's offset (the UTC+7 case above), `at === updatedAt`. Onboarding not done → `{}`. No check-ins → UTC date. v1 → v3 through both steps. The v3 fixture validates unchanged. A v4 document → `SCHEMA_NEWER` |
+| `seed.test.ts` (added) | For 7 consecutive `today` values: H1 advice upgrade/light on a `start` level; H3 shrink; H4 null; `feelAskDue` H5 true, H4 true on T2–T6 and false on T7 and CN, H1 and H3 false; R0 counts 2/5/9 and R1 counts 4/4/8; the R0→R1 diff matches §14.3; `rerunDue` true; `weeklyReviews[reviewWeek − 7]` exists with notes; `weekSummary.lastNext` set; `reviewOffered(…, hm(18))` is true exactly on CN and T2. On a T2 `today`, P2's row has `avoided` 2, notes ['mệt sau giờ làm', 'vừa ăn tối xong'] and `checkDue` true |
+| `appStore.test.ts` (added) | `extendUndo` with a matching label keeps the snapshot, and `revertUndo` restores the state before the check-off (no check-in, no feel, no `feelAsked`). With a different label or no snapshot, `undo` ends null. `keepOnUndo` makes the change on the snapshot too and keeps its label, so `revertUndo` removes the check-in but keeps `reviewDismissedWeek`. Without a snapshot, `undo` stays null |
+| `copy.test.ts` (added) | Walks `vi.review`, `vi.scorecardRun`, `vi.habit.feel` and `vi.identities.reflect`, and lints the outputs of `habitWeekLine`, `planWeekLine` and `recentFeelsText` over samples that cover every branch |
+
+---
+
+### 14.7 Copy
+
+Every interpolation takes only strings or numbers. "Thỏa", "Xóa", "Hủy" and "khỏe" follow §10. No string contains "%", " — ", " · ", a streak word, a day counter, an "n trong 7" or an all-caps word.
+
+```ts
+// src/copy/vi/review.ts (new)
+export const review = {
+  // ----- Ngày offer -----
+  offer: 'Một tuần đã qua. Bạn có thể dành khoảng một phút để nhìn lại.',
+  offerSunday: 'Tuần này sắp qua. Bạn có thể dành khoảng một phút để nhìn lại.',
+  offerOpen: 'Nhìn lại tuần',
+  offerLater: 'Để sau',
+  offerLaterName: 'Để sau, nhìn lại tuần',
+  offerLaterToast: 'Bạn vẫn có thể nhìn lại trong Bản thân.',
+  notYet: 'Khi thói quen đầu tiên đã có vài ngày, bạn sẽ nhìn lại tuần ở đây.',
+
+  // ----- R1 -----
+  title: 'Nhìn lại tuần qua',
+  titlePast: (from: string, to: string) => `Tuần từ ${from} đến ${to}`,      // formatDayMonth
+  lead: (from: string, to: string) => `Từ ${from} đến ${to}.`,               // formatDayMonth
+  leadToday: (from: string) => `Từ ${from} đến hôm nay.`,
+  pastLead: 'Những gì bạn đã ghi cho tuần này.',
+  lastNext: (text: string) => `Tuần trước bạn định thử: “${text}”`,
+
+  weekHeading: 'Tuần qua',
+  identityRow: (statement: string) => `Tôi là người ${statement}`,
+  identityEditName: (statement: string) => `Sửa câu: Tôi là người ${statement}`,
+  votesStripLabel: (total: number, n: number, statement: string) =>
+    `${total} phiếu cho người ${statement}, ${n} lần trong tuần qua`,
+  votesTotal: (total: number) => `Tổng cộng ${total} phiếu.`,
+  votesKept: (total: number) => `Tổng cộng ${total} phiếu, vẫn còn nguyên.`,
+  votesZero: 'Lần làm đầu tiên sẽ là phiếu đầu tiên.',
+  identityNote: 'Câu “Tôi là người…” không cần giữ mãi. Thấy không còn hợp với mình, bạn sửa lại lúc nào cũng được.',
+
+  habit: {
+    done: (n: number) => `Đã làm ${n} lần trong tuần qua.`,
+    none: 'Tuần qua chưa làm lần nào. Bản 2 phút là đủ để bắt đầu lại.',
+    unlogged: 'Tuần qua chưa ghi ngày nào.',
+    rested: 'Tuần qua bạn đã ghi nghỉ, không tính là lỡ.',
+    restedPart: 'Tuần qua có ngày bạn ghi nghỉ, có ngày chưa ghi.',
+    onlyToday: 'Tuần qua chỉ hôm nay có lịch, và bạn chưa ghi.',
+    noSchedule: 'Không có lịch trong tuần qua.',
+    paused: 'Tạm dừng cả tuần.',
+    nowMissedTwice: 'Hai lần theo lịch gần nhất đã lỡ. Mở để chọn cách làm nhẹ hơn.',
+    recovered: (n: number) => `Đã quay lại ngay sau khi lỡ: ${n} lần.`,
+    adviceCue: 'Có thể đổi việc gắn vào.',
+    upgrade: 'Nâng mức',
+    shrink: 'Thu nhỏ lại',
+    adviceName: (action: string, text: string) => `${action}: ${text}`,
+  },
+
+  plansHeading: 'Đang bớt',
+  plan: {
+    row: (label: string) => `Bớt: ${label}`,
+    avoided: (n: number) => `Đã tránh ${n} lần trong tuần qua.`,
+    quiet: 'Tuần qua chưa ghi gì cho kế hoạch này.',
+    logged: 'Tuần qua bạn đã ghi lại cho kế hoạch này.',
+  },
+
+  dayHeading: 'Ngày bình thường',
+  dayDue: (date: string) => `Lần trước bạn kể lại ngày bình thường vào ${date}. Từ đó đến giờ có gì đổi không?`,
+  dayNever: 'Ngày bình thường của bạn có gì đổi không?',
+  dayOpen: 'Kể lại ngày bình thường',
+
+  notesHeading: 'Vài dòng ghi lại (không bắt buộc)',
+  helpedLabel: 'Điều gì đã giúp bạn trong tuần qua?',
+  helpedPlaceholder: 'Ví dụ: để sách sẵn trên bàn ăn',
+  hardLabel: 'Điều gì làm bạn thấy khó?',
+  hardPlaceholder: 'Ví dụ: hai tối về muộn',
+  nextLabel: 'Tuần tới bạn muốn thử chỉnh gì?',
+  nextPlaceholder: 'Ví dụ: giãn cơ ngay sau khi thay quần áo',
+
+  empty: 'Tuần qua chưa có thói quen nào để nhìn lại. Bạn vẫn có thể ghi vài dòng.',
+  why: 'Vì sao nên nhìn lại?',
+  done: 'Xong',
+  saved: 'Đã lưu lần nhìn lại.',
+  notSaved: 'Không lưu được lần nhìn lại này.',   // Xong when recordWeeklyReview refuses (past the grace)
+} as const;
+```
+
+```ts
+// src/copy/vi/scorecardRun.ts (new)
+export const scorecardRun = {
+  listTitle: 'Ngày bình thường của bạn bây giờ',
+  listLead: (date: string) =>
+    `Lần trước bạn kể lại ngày bình thường vào ${date}. Thêm việc mới, xóa việc không còn làm. Chưa cần đánh giá.`,
+  listLeadFirst: 'Thêm việc mới, xóa việc không còn làm. Chưa cần đánh giá.',
+  next: 'Tiếp',
+  keepRest: 'Giữ phần còn lại',
+  finish: 'Xem thay đổi',
+  failed: 'Chưa lưu được lần kể lại này. Hãy thử lại.',
+
+  diff: {
+    title: 'Ngày bình thường đã đổi thế nào',
+    lead: (date: string) => `So với lần bạn kể lại ngày vào ${date}.`,     // formatDateNumeric(prev.on)
+    changed: 'Đánh giá đã đổi',
+    added: 'Việc mới trong ngày',
+    gone: 'Không còn trong ngày',
+    habitsAdded: 'Thói quen mới gắn vào ngày',
+    habitsRetired: 'Thói quen đã thôi',
+    plansStarted: 'Bắt đầu bớt',
+    plansStartedRow: (label: string) => `Bớt: ${label}`,
+    fromTo: (before: string, now: string) => `Trước đây: ${before}. Bây giờ: ${now}`,
+    from: (rating: string) => `Trước đây: ${rating}`,
+    addedRating: (rating: string) => `Đánh giá: ${rating}`,
+    renamed: (old: string) => `Trước đây tên là “${old}”`,
+    planLive: 'Đang bớt việc này',
+    planEnded: 'Đã có kế hoạch bớt việc này',
+    unchanged: (n: number) => `${n} việc giữ nguyên như lần trước.`,
+    nothing: 'Ngày bình thường của bạn vẫn như lần trước.',
+    first: 'Đây là lần đầu bạn lưu lại ngày này. Lần sau, Nếp sẽ cho bạn thấy những gì đã đổi.',
+    note: 'Không có thay đổi nào là đúng hay sai. Thấy ngày của mình đổi ra sao đã là đủ.',
+    why: 'Vì sao cần ghi lại ngày?',
+    done: 'Xong',
+  },
+} as const;
+```
+
+**Additions to existing copy files**
+
+```ts
+// copy/vi/habit.ts
+feel: {
+  ask: 'Hôm nay bạn thấy mức này thế nào?',
+  askToast: 'Hôm nay bạn thấy việc này nhẹ hay nặng?',
+  toast: (action: string) => `Đã ghi: ${action}. Hôm nay bạn thấy việc này nhẹ hay nặng?`,
+  toastMore: 'Đã ghi là làm nhiều hơn. Hôm nay bạn thấy việc này nhẹ hay nặng?',
+  options: { light: 'Nhẹ quá', right: 'Vừa sức', heavy: 'Nặng quá' },
+  spoken: { light: 'nhẹ quá', right: 'vừa sức', heavy: 'nặng quá' },
+  reveal: 'Ghi cảm giác về mức này',
+  why: 'Vì sao hỏi điều này?',
+  recent: (counts: string) => `Gần đây bạn thấy mức này ${counts}.`,
+  count: (feel: string, n: number) => `${feel} ${n} lần`,
+  adviceLight: (done: number, window: number) =>
+    `Hai lần gần đây bạn thấy mức này nhẹ quá, và đã làm đều ${done} trong ${window} lần gần nhất. Muốn thì nâng một chút. Giữ nguyên cũng tốt: thấy nhàm mà vẫn làm là chuyện bình thường.`,
+  adviceLightStart: (done: number, window: number) =>
+    `Bản 2 phút vốn nhẹ là đúng ý. Bạn đã làm đều ${done} trong ${window} lần gần nhất, hơn 3 tuần rồi. Muốn thì nâng một chút. Giữ nguyên cũng tốt.`,
+  adviceHeavy: 'Lần gần đây bạn thấy mức này nặng quá. Thu nhỏ lại một chút cũng được, bước nhỏ hơn vẫn tính là đã làm.',
+  adviceCue: 'Mức này đã nhẹ mà vẫn có hôm bị lỡ. Khi đó thường là do tín hiệu bắt đầu chưa rõ, không phải do độ khó.',
+},
+// The cue buttons reuse vi.habit.shrink and the existing 'Đổi việc gắn vào' (reanchor).
+
+// copy/vi/identities.ts
+reflect: {
+  topRow: 'Nhìn lại tuần',
+  topSub: (from: string, to: string) => `${from} đến ${to}`,          // formatDayMonth
+  heading: 'Nhìn lại',
+  day: 'Kể lại ngày bình thường',
+  daySub: (date: string) => `Lần trước: ${date}`,                    // formatDateNumeric
+  dayNever: 'Chưa có lần nào',
+  history: 'Các lần trước',
+  historyWeek: (from: string, to: string) => `Tuần từ ${from} đến ${to}`,
+  historyRun: (date: string) => `Ngày bình thường, ${date}`,
+},
+
+// copy/vi/about.ts
+cards: {
+  …,
+  'vua-suc': { title: 'Vừa sức', body: '…' },   // verbatim from §14.4 A
+  'nhin-lai': { title: 'Nhìn lại', body: '…' }, // verbatim from §14.4 A
+},
+tools: { …, review: 'Nhìn lại tuần' },
+```
+
+**`copy/format.ts` addition:** `formatDayMonth(k)` turns '2026-10-12' into '12/10'.
+
+**`copy/reviewLines.ts` (new, linted in `copy.test.ts`)**
+
+- **`recentFeelsText(recent)`.** Counts per feel in the order light, right, heavy. It joins the non-zero values of `vi.habit.feel.count(spoken, n)` with ", ", for example "nhẹ quá 2 lần, vừa sức 1 lần".
+- **`habitWeekLine(row: WeekHabitRow)`.** It joins at most two sentences with " ".
+  - **Sentence 1** is the first of these that applies:
+    1. `paused` when `week.state === 'paused'`;
+    2. `nowMissedTwice` when `rhythm === 'missedTwice'`;
+    3. `noSchedule` when `week.state === 'noSchedule'`;
+    4. `done(week.done)` when `done > 0`;
+    5. `none` when `considered > 0`;
+    6. `rested` when `skipped > 0` and `unconfirmed === 0`, or `restedPart` when `skipped > 0` and `unconfirmed > 0`;
+    7. `unlogged` when `unconfirmed > 0`;
+    8. otherwise `onlyToday`. This is reachable only on a Sunday: today is the week's only scheduled day and is still open.
+  - **Sentence 2** is the first of these that applies, and is left out after `paused` or `nowMissedTwice`:
+    1. `adviceCue` when `advice.kind === 'cue'`;
+    2. `recovered(week.recoveries)` when it is above 0.
+  - Upgrade and shrink advice never appear as text, because they are the button under the row.
+- **`planWeekLine(p)`.** It joins with " ", leaving out what does not apply:
+  1. `avoided(n)` when n > 0;
+  2. `vi.breakPlan.slipNotes(notes.join('; '))` when there are notes;
+  3. `vi.breakPlan.row.check + '.'` when `checkDue`, else `vi.breakPlan.row.review + '.'` when `reviewDue`.
+
+  When none of them applies, it returns `plan.logged` when the row is `logged` (slips with no note), otherwise `plan.quiet`. It never counts slips.
+
+---
+
+### 14.8 Build plan
+
+#### Files by owner
+
+The owners work in parallel against §14.3 and §14.6, and their files are disjoint.
+
+**A. Domain**
+
+| File | Change |
+|---|---|
+| `src/domain/types.ts` | `Feel`, `CheckIn.feel` and `feelAsked`, `WeeklyReview`, `ScorecardRun(Entry)`, `Progress.reviewDismissedWeek`, `AppData.weeklyReviews` and `scorecardRuns`, `SCHEMA_VERSION = 3`, `LevelAdvice`, `HabitStats.feel`, `advice` and `upgrade.considered`, `HabitWeek`, `WeekHabitRow`, `WeekSummary`, `RunDiff(Row)` |
+| `src/domain/time.ts` | `weekStart`, `logicalDateOf` |
+| `src/domain/feel.ts` (new) | §14.6 feel |
+| `src/domain/review.ts` (new) | §14.6 review, `reflectHistory` |
+| `src/domain/scorecardRuns.ts` (new) | §14.6 runs, matching, diff, `runCounts` |
+| `src/domain/reflectCommands.ts` (new) | `setFeel`, `recordWeeklyReview`, `dismissWeeklyReview`, `recordScorecardRun` |
+| `src/domain/commands.ts` | `logDay` `askFeel` and keep rules; `shrinkHabit` and `levelUpHabit` clear today's feel; `completeOnboarding` baseline; re-exports |
+| `src/domain/rhythm.ts`, `votes.ts` | `upgrade.considered`; `habitStats` feel and advice; export `habitsInDayOrder` |
+| `src/domain/validation.ts`, `migrations.ts` | §14.3 validators and repairs; `MIGRATIONS[1]`, `BASELINE_RUN_ID`, `newestCheckInOffset` |
+| `src/domain/empty.ts`, `seed.ts`, `__fixtures__/builders.ts`, `testFactories.ts`, `__fixtures__/v3.sample.json` (new) | Schema 3; demo additions (§14.3) |
+| `src/domain/*.test.ts` | §14.6 tests |
+
+**B. Reflection feature (`src/features/review/`, new)**
+
+| File | Content |
+|---|---|
+| `start.ts` | `useOpenReview(week)` |
+| `guards.ts` | Mount-time guards for `#/review` and `#/review/:week` |
+| `ReviewRedirect.tsx` | `#/review` |
+| `WeeklyReview.tsx` | The R1 frame: mode, `leaving` ref, mount and unmount dismiss through `attempt()`, `reviewScroll` save and restore, `Xong`, the re-run hand-off, `footerSticky` |
+| `IdentityWeek.tsx`, `PlanWeekRows.tsx`, `DayBlock.tsx`, `NotesFields.tsx` | R1 sections. Advice buttons open `UpgradeDialog` and `ShrinkDialog`. The notes use `CommitFields` |
+| `ReviewOffer.tsx` | The Ngày foot offer (mounted by owner D) |
+| `review.module.css`, `weeklyReview.test.tsx` | Styles and UI tests |
+| `src/features/scorecard/CommitFields.tsx` | No change: `TextCommitField` is already exported |
+| `src/copy/vi/review.ts`, `src/copy/reviewLines.ts` | §14.7 |
+
+**C. Scorecard re-run**
+
+| File | Change |
+|---|---|
+| `src/features/onboarding/ListPass.tsx` (+ `.module.css`) | `mode: 'rerun'`: "Bước 1 trên 2", title and lead, no `Đánh giá lại`, `Tiếp` pushes S2 carrying `rerunBase` |
+| `src/features/onboarding/RatePass.tsx` (+ `.module.css`) | `mode: 'rerun'`: editDay behaviour, "Bước 2 trên 2", the `Giữ phần còn lại` header action, the finish label, `recordScorecardRun` and the hand-off |
+| `src/features/scorecard/rerun.ts` (new) | `useStartRerun()`, the S3 exit |
+| `src/features/scorecard/RunDiff.tsx`, `RunDiff.module.css` (new) | S3 |
+| `src/features/scorecard/rerun.test.tsx` (new) | UI tests |
+| `src/copy/vi/scorecardRun.ts` (new) | §14.7 |
+
+**D. Habit and Today (feel rating and offer mount)**
+
+| File | Change |
+|---|---|
+| `src/features/today/HabitRow.tsx` | `checkOff`: `feelAskDue`, `askFeel`, toast `choices` with `onPick` and `extendUndo`; `doMore` carries the choices with `toastMore` |
+| `src/features/today/TodayScreen.tsx` | Mount `ReviewOffer` in the foot, between `Thêm thói quen mới` and the backup reminder; pass `nowMin`; focus `Thêm thói quen mới` after `Để sau` |
+| `src/features/today/BackfillBlock.tsx` | `showLater?: boolean` (default true) |
+| `src/features/habit/FeelGroup.tsx` (new) | Reveal button, three toggles, group name, `setFeel` |
+| `src/features/habit/TodayControls.tsx` | The `FeelGroup` in the done state; the sheet's `Đã làm` uses `askFeel` and opens the group expanded |
+| `src/features/habit/LevelSection.tsx` | Advice lines and buttons (§14.4 table), the recent line, the "Vì sao hỏi điều này?" link, `Nâng mức` hidden while missedTwice |
+| `src/features/habit/habit.test.tsx`, `src/features/today/today.test.tsx` | Tests |
+| `src/copy/vi/habit.ts` | The `feel` block |
+
+**E. Identities and About**
+
+| File | Change |
+|---|---|
+| `src/features/identities/ReflectSection.tsx` (new), `IdentitiesScreen.tsx` (+ `.module.css`) | Top row, the "Nhìn lại" section, "Các lần trước" |
+| `src/features/about/cards.ts`, `AboutCard.tsx` | `vua-suc` and `nhin-lai`, card order, `CARD_TOOL['nhin-lai'] = 'review'` gated by `canOpenReview` |
+| `identities.test.tsx`, `about.test.tsx` | Tests |
+| `src/copy/vi/identities.ts`, `about.ts` | §14.7 additions |
+
+**F. Platform, app, store, UI**
+
+| File | Change |
+|---|---|
+| `src/app/routes.ts` | `paths.review`, `paths.reviewWeek(week)`, `paths.rerun`, `paths.rerunRate`, `paths.scorecardRun(id)` |
+| `src/app/App.tsx` | Five `Route`s in the Switch |
+| `src/store/appStore.ts` | `apply(…, { extendUndo: label })`, `apply(…, { keepOnUndo: true })` |
+| `src/store/uiStore.ts` | `Toast.choices?: { habitId: Id; date: DateKey; onPick: (f: Feel \| null) => void }`; `showToast` accepts it; `dropUndoActions` keeps a toast that has choices |
+| `src/ui/Overlay.tsx`, `Overlay.module.css` | `ToastView` renders `.toastChoices` (pressed state from appStore, hidden when the check-in is not done, never dismisses) |
+| `src/ui/Layout.tsx` | `BannerAction.ariaLabel`; `Screen footerSticky` passed through to `PinnedFooter sticky` |
+| `src/store/selectors.ts` | `useWeekSummary(week)`, `useReviewOffer(nowMin)`, `useReflectHistory()`, `useRunDiff(id)` |
+| `src/store/persistence.ts` | `UPDATE_TOAST_BLOCKED` gains `'#/review/'` and `'#/scorecard/again'`. `withReflection` keeps this tab's v1.2 records (reviews, runs, `reviewDismissedWeek`, `feelAskedOn`, feels on check-ins still done) when it adopts a save from a v1.1 tab |
+| `src/copy/vi.ts`, `src/copy/format.ts`, `src/copy/copy.test.ts` | Register `review` and `scorecardRun`; `formatDayMonth`; lint additions |
+| `docs/SPEC.md` | Add §14 and apply the updates below |
+
+**Spec updates (`docs/SPEC.md`)**
+
+- **§2:**
+  - "Goldilocks rule / feel rating" becomes "Toast choices, Hôm nay on the habit sheet, Mức advice (§14) \| v1.2".
+  - "Weekly review, Scorecard re-run diff" becomes "R1, S1–S3 (§14) \| v1.2".
+  - The "Standardize before you optimize" row is unchanged (the 21-day gate holds).
+- **§3:** the five routes.
+- **§4:**
+  - T1: the foot offer and the toast choices. Also correct the toast duration line to "5s, or 10s with actions" to match `uiStore`.
+  - T1b: Hôm nay feel, Mức advice table, and `Nâng mức` hidden while missedTwice.
+  - T2: the top row and "Nhìn lại".
+  - A: the two cards and the card order.
+- **§6:** Scorecard totals 4 +, 4 −, 8 =, plus the v1.2 demo additions.
+- **§7:** the types and `SCHEMA_VERSION = 3`.
+- **§8.5:** `HabitStats.feel`, `advice` and `upgrade.considered`.
+- **§8.11:** the commands, plus the changes to `logDay`, `shrinkHabit`, `levelUpHabit` and `completeOnboarding`.
+- **§10:** the file plan.
+- **§11:** add the checkbox "While a habit is missed twice, Mức shows no `Nâng mức`."
+- **§12:**
+  - Reflection keeps only "values check-in, plateau card in context".
+  - Refinements drops "Goldilocks feel rating".
+  - "Charts of slips by feeling or time" becomes "out; the weekly review reports the week in sentences (§14.1)". Charts stay out.
+- **§13.1:** the out-of-scope row "Charts of slips by feeling or time… v1.2" becomes "Out (§14.1)".
+
+Every milestone ends green on `npm run check`: types, oxlint, both Vitest projects and the copy lint.
+
+#### Acceptance checklist (browser at 390×844, light and dark; reduced motion where noted)
+
+Set the device date to the named weekday before loading the demo, because the demo is built relative to today.
+
+**Weekly review**
+
+- [ ] **When the offer shows.** It appears in the foot of Ngày, under `Thêm thói quen mới`, on Sunday at 18:00 and on Monday at 08:00. It does not appear on Sunday at 10:00 or from Tuesday to Saturday. No tab, badge or dot ever marks the review.
+- [ ] **`Để sau`.** The screen reader reads it as "Để sau, nhìn lại tuần". It hides the offer for the rest of that week, shows "Bạn vẫn có thể nhìn lại trong Bản thân.", and focus lands on `Thêm thói quen mới`.
+- [ ] **Bản thân top row.** "Nhìn lại tuần" with "12/10 đến 18/10" (on Monday 19/10) appears at the top of Bản thân until the week is saved.
+- [ ] **Which week R1 opens.** Monday to Saturday it opens last week. On Sunday it opens this week, with "Từ … đến hôm nay." At 00:40 on Monday with "Ngày mới bắt đầu lúc" 04:00 it is still Sunday's week.
+- [ ] **Demo R1 on Monday: top of the screen.** It shows:
+  - "Tuần trước bạn định thử: “Giãn cơ ngay khi thay quần áo”";
+  - H5's backfill row with no `Để sau`. Answering it updates the habit lines;
+  - under each identity, the identity row, a Mực tím strip of that week's strokes only, and "Tổng cộng n phiếu.".
+- [ ] **Demo R1 on Monday: habits.**
+  - H1 has a `Nâng mức` button, which opens the dialog over R1.
+  - H4 reads "Hai lần theo lịch gần nhất đã lỡ. Mở để chọn cách làm nhẹ hơn.".
+  - No habit line contains "trong 7", a percentage, a grade or a comparison with another week.
+- [ ] **Demo R1 on Monday: plans.**
+  - P2 reads "Đã tránh 2 lần trong tuần qua. Lúc lỡ: mệt sau giờ làm; vừa ăn tối xong. Kế hoạch cần chỉnh một chút." and opens B1.
+  - P1 ends with "Đến lúc nhìn lại kế hoạch này." and opens B3 directly. B3's back returns to R1 at the same scroll position.
+- [ ] **Leaving and coming back.** A habit row opens the habit sheet, and back returns to R1 with typed notes kept and the scroll restored.
+- [ ] **`Xong` with nothing typed** saves the review and shows "Đã lưu lần nhìn lại.". It returns to where R1 was opened, the Ngày offer is gone, and no history row is added.
+- [ ] **Back without saving.** Leaving R1 by back with nothing typed hides the Ngày offer for that week, and Bản thân still shows the top row. Opening R1 already hides it, so an app closed with R1 on screen does not bring the offer back.
+- [ ] **A typed note.** Typing a note and leaving saves it. The week then appears under "Các lần trước". From the following week it reopens in notes mode: its notes are shown and editable, with no strip, no habit rows and no counts.
+- [ ] **Old unsaved week.** A week that was never saved and is older than the review week redirects to Bản thân when opened by URL.
+
+**Scorecard re-run**
+
+- [ ] **Start from R1.** Demo R1 shows "Ngày bình thường" (the last run was 30 days ago). `Kể lại ngày bình thường` saves the review and opens S1 "Bước 1 trên 2". S1's back returns to R1.
+- [ ] **S2.** It shows the current rating checked and no previous-run rating. `Bỏ qua` advances without changing anything.
+- [ ] **`Giữ phần còn lại`** on entry 3 records a run and opens S3.
+- [ ] **S3 exit.** "Xem thay đổi" records a run and shows S3. S3's `Xong` returns to where R1 (or Bản thân) was opened, never to R1, S1 or S2.
+- [ ] **Demo history row.** "Ngày bình thường, {today−30}" shows:
+  - "So với lần bạn kể lại ngày vào {today−41}.";
+  - "Đánh giá đã đổi" with Ăn tối and Lên giường;
+  - "Việc mới trong ngày" with Về đến nhà;
+  - "Không còn trong ngày" with Xem điện thoại lúc ăn sáng;
+  - "Thói quen mới gắn vào ngày" with two Mực tím squares;
+  - "13 việc giữ nguyên như lần trước.";
+  - no before or after count sentences.
+
+  The baseline is not listed.
+- [ ] **Matching and color.** A renamed entry is matched (a "Trước đây tên là …" line), and so is an entry deleted and re-added with the same text. Entries use no color beyond Mực and Chì.
+- [ ] **Migration.** A v2 document with onboarding done gets a baseline run on first load and a `premigrate` backup, and nothing else on screen changes.
+
+**Feel rating**
+
+- [ ] **Toast asks.** On a weekday, checking demo H5 on its row shows "Đã ghi: Rót cốc nước để sẵn cạnh giường. Hôm nay bạn thấy mức này thế nào?" with three 44px choices on one line, also at 320px wide. Choices are Giấy on Mực with no violet. Row height does not change.
+- [ ] **One ask a day.** Checking H4 right after H5 shows the plain toast, because there is one ask a day. Checking H1 never asks.
+- [ ] **Choices.**
+  - A tap marks a choice pressed and the toast stays open. A tap leaves no hold, Chrome on Android included, so the toast still goes at 10s. A key press on a focused choice holds it until focus leaves.
+  - Tapping another choice changes it, and tapping the pressed one clears it.
+  - `Hoàn tác` removes the check-in and the feel, and after undo the next check-off asks again.
+- [ ] **Not asked again.** After asking once and being ignored, the same habit is not asked again for 7 days, or until its level changes. A habit created today is not asked for 7 days, even when it is shrunk in that week.
+- [ ] **Habit sheet.**
+  - Hôm nay (done) shows `Ghi cảm giác về mức này`. It opens already expanded when the toast asked today.
+  - On H5 after one rating, Mức shows "Gần đây bạn thấy mức này vừa sức 1 lần." or the matching counts.
+- [ ] **Mức advice in the demo.**
+  - H1 shows "Bản 2 phút vốn nhẹ là đúng ý…" with `Nâng mức`.
+  - H3 shows "Lần gần đây bạn thấy mức này nặng quá…" with only `Thu nhỏ lại`.
+  - H4 (amber) never shows `Nâng mức` or an advice line.
+  - No level changes without the dialog.
+- [ ] **Same-day shrink.** Rating "Nặng quá" and then `Thu nhỏ lại` on the same day leaves no feel on the new level, and H4 checked after it gets the plain toast. The next day's check-off asks again.
+- [ ] **Reduced motion.** With reduced motion the toast fades and nothing slides.
+
+**Integration, data, quality**
+
+- [ ] **Bản thân, About and Cài đặt.**
+  - Bản thân shows "Nhìn lại" with "Kể lại ngày bình thường" and "Các lần trước".
+  - About lists "Vừa sức" and "Nhìn lại". "Nhìn lại tuần" on the card opens R1, and the tool is hidden before any week is reviewable.
+  - Cài đặt is unchanged.
+- [ ] **Version mixing.**
+  - A v1.1 tab left open goes read-only after the v1.2 tab saves.
+  - A v1.2 backup imported into v1.1 shows "…phiên bản mới hơn…".
+  - A v1.1 backup imported into v1.2 migrates with a baseline. The baseline is not a history row, and it is the "before" side of the next re-run.
+- [ ] **Update toast.** It never appears on R1, S1 or S2.
+- [ ] **Accessibility.** axe passes in both themes on R1 (both modes), S1, S2 and S3, on the habit sheet with the feel group open, and on the toast with choices. Every target is at least 44px, and violet buttons show the double focus ring.
+- [ ] **Lint and layout.** `npm run test:run` passes the copy lint. At 320px wide there is no horizontal scroll.
+
+**What the demo must show**
+
+| Feature | Demo state |
+|---|---|
+| Weekly review | The foot offer from 17:00 on Sunday and all day Monday. The current week unsaved, the previous week saved with three notes, and its `next` quoted on R1. H5's backfill row inside R1. H1 with a `Nâng mức` button. H4 with the "Hai lần theo lịch gần nhất đã lỡ…" line. On Monday, P2 with both slip notes and "Kế hoạch cần chỉnh một chút.", and P1 opening B3 |
+| Scorecard re-run | Re-run R1 (today−30) under "Các lần trước" with the diff in §14.3, the baseline R0 hidden, and `rerunDue` true so R1 offers the re-run |
+| Feel rating | H5 asks on check-off. H4 asks on weekdays when it is the first ask of the day. H1 shows the light advice with `Nâng mức`. H3 shows the heavy shrink line. H4 shows amber only |
+
+---
+
+#### Rejected review points
+
+- **Behaviour #9, "nothing checked on S2 until rated in this run".** Rejected in favour of UX #7, editDay behaviour. The compact list already shows every entry's current glyph, so unchecked radios hide nothing and only contradict that list. The anchoring the reviewer worried about came mainly from the "Lần trước" line, which is removed, and the old rating appears only on S3.
+- **Behaviour #16, hiding the Ngày offer while the backfill block shows.** Rejected. The offer moved to the foot (UX #1), so it no longer competes with the backfill block, and R1 carries its own range-filtered backfill block above the habits, which satisfies "confirm before reflect". The Sunday wording fix is kept.
+- **UX #4, "Nhịp trong tuần: {done} trong {n} lần theo lịch" and "Trong tuần: {n} lần".** Rejected in favour of behaviour #2 and #4. A 7-day denominator creates a perfect week to chase, and any weekly vote number in text becomes a number to beat. R1 says "Đã làm {n} lần trong tuần qua." and shows the week's votes only as strokes. UX #4's other point holds: "tuần này" was wrong on Monday, so every line uses "tuần qua".
+- **UX #16, past weeks showing recomputed lines with totals counted to `to`.** Rejected in favour of behaviour #1. Even frozen numbers turn the history list into a grade history, so a past week reopens with its notes only.
+- **UX #27, a single "Lần này: …" count sentence on every S3.** Rejected in favour of behaviour #8. "Lần này" invites comparison with the last run. The count sentence appears only on the first-run view, as in O5.
+- **UX #9, carrying the shorter 14-day upgrade path into §2, §4 and §11.** Moot. Behaviour #10 removes the shorter path, so the 21-day gate stands everywhere. Only the missedTwice change to `Nâng mức` goes into §4 and §11.
+- **UX #22, keeping `unconfirmed(n)` as a habit sub sentence.** Not adopted. R1 now renders the actual unanswered rows above the habits (UX #23), so a count of them would repeat the block.
+- **UX #20, the 17:00 threshold also gating the Bản thân top row on Sunday.** Not applied. The threshold only governs the pushed offer. A user who opens Bản thân on Sunday morning can pull the review.
+---
+
+## 15. Plain-language pass (2026-10-22)
+
+The wording in `src/copy/vi/*.ts`, together with the sentence builders in `src/copy/sentences.ts`, `src/copy/reviewLines.ts` and `src/copy/format.ts`, is now the source of truth for every user-facing string. Strings quoted in §4 to §14 may differ from what the app shows. Where they differ, the copy file wins, and the spec text still describes the behaviour, the placement and the length budget.
+
+The pass rewrote 187 strings so that an ordinary adult who has not read the book or this spec understands each one on first read, from the screen it sits on. It removed book terms used bare ("tín hiệu", "đòn bẩy", "Vòng thói quen"), spec labels ("Nhịp", "Mức"), coined labels ("chỗ gắn", "việc gắn vào"), calques, and lines that were false in some states (for example "bản 2 phút" after an upgrade, "Mỗi ngày" on a non-daily schedule, and a promised undo copy that no screen restores). Keys, exported names and function signatures are unchanged, so no behaviour changed. The §10 copy lint is unchanged. The §14.8 demo lines that `copy.test.ts` pins now read "Đã tránh 2 lần trong tuần qua. Lúc lỡ làm: mệt sau giờ làm; vừa ăn tối xong. Hai lần gần đây đều lỡ làm. Mở để chỉnh kế hoạch." for P2 and "Hai lần gần đây đều lỡ. Mở để chọn cách làm nhẹ hơn." for H4.
+
+Each concept now has one name across all screens:
+
+| Concept | Names retired | Name from now on | Why |
+|---|---|---|---|
+| Vote (one done check-in, drawn as one stroke) | bare "phiếu", "Phiếu cho:", bare counts | "phiếu". The About card says "phiếu bầu" once. A screen that does not explain it writes "phiếu cho người …", and a count always carries its unit ("3 phiếu trong 4 tuần"). Bản thân explains it under its title and calls the drawn stroke "nét gạch" (`identities.lead`; with no active identity, `identities.leadNoStrokes` keeps only the first sentence), and its card link reads "Vì sao gọi là phiếu?". Break-plan surfaces count in "lần". | It is the central metaphor, so it stays. A bare "phiếu" reads as a ticket or a form. |
+| Starting two-minute version | "Phiên bản 2 phút", "Phiên bản 2 phút hiện tại", "Phiên bản nhỏ" | "bản 2 phút", defined in `wizard.tiny.sub` and the "hai-phut" card, used only for the first level | "phiên bản" also names app versions, and after an upgrade the level is no longer two minutes. |
+| Current level | "Mức", "Mức mỗi ngày", "Mỗi ngày:", "Phiên bản 2 phút hiện tại" | "Mức mỗi lần" (heading, edit label); the line "Hiện tại: …"; "mức này" in running text; plain wording on Ngày ("chỉ cần làm như mọi lần") | "Mỗi ngày" is false for non-daily habits, and a bare "Mức" does not say a level of what. |
+| Raise the level | "Nâng mức" | "Nâng lên một chút" (habit sheet and R1) | R1 has no heading that explains "mức". |
+| Full behaviour | "Phiên bản đầy đủ", "mức sau này" | "khi đã quen" | The sheet and the review card already say "Khi đã quen: …". |
+| Anchor | "việc gắn vào", "Thói quen gắn vào", "chỗ gắn", "Đổi việc gắn vào", "Theo việc gắn vào" | noun "việc ngay trước"; verb "gắn sau"; button "Gắn sau việc khác"; time reset "Theo giờ việc ngay trước" | "việc gắn vào" can mean the habit or what it follows, and "chỗ gắn" sounds like a place. |
+| Cue | "tín hiệu" in every form | No noun in the UI. Good habits: row label "Lúc bắt đầu", and in sentences "việc ngay trước … nhắc bạn bắt đầu". Plans: "Ngay trước: …", "thứ gợi ra việc này" for visible reminders, "Lúc đó" for a slip note. | The book term is never explained, and "không có tín hiệu" reads as "no phone signal". |
+| Habit loop section | "Vòng thói quen", "Tín hiệu và nhu cầu" | Habit sheet: "Thói quen này diễn ra thế nào". Plan sheet and B2: "Điều gì dẫn tới việc này". | Each heading says what its rows hold. |
+| The four laws for a good habit | "Bốn đòn bẩy", "Làm cho dễ thành công" | "Cách để dễ giữ thói quen" (About card, habit sheet, T1c, wizard disclosure); field names Dễ thấy, Hấp dẫn, Dễ làm, Thỏa mãn stay | "đòn bẩy" cannot be decoded without the book, and the same fields had three names. |
+| The four inverted laws in a plan | "đòn bẩy", "bốn đòn bẩy", "làm ngược bốn đòn bẩy" | "cách bớt"; lever names Khó thấy hơn, Kém hấp dẫn hơn, Khó làm hơn, Kém thỏa mãn hơn stay | The plan sheet already heads the four rows "Cách bớt". |
+| Missed habit vs plan slip | "ghi lỡ", "Lúc lỡ", "Hai lần theo lịch gần nhất đã lỡ", "Đã lỡ hai lần theo lịch gần nhất" | Good habit: "lỡ", and the two-miss line always opens "Hai lần gần đây đều lỡ.". Plan slip: "lỡ làm" ("Hôm nay lỡ làm", "Lúc lỡ làm", "Hai lần gần đây đều lỡ làm."). | R1 and Ngày show both meanings side by side. |
+| Day with no scheduled time | "không theo lịch" | "không có lịch" | "không theo lịch" can be heard as "I am off schedule". |
+| Identity statement | bare "người", "Một người khác…", "Người này" | câu "Tôi là người…" ("câu này" later on the same screen); "người {statement}" only next to the statement itself | A bare "người" reads as another human being. |
+| Recent consistency | "Nhịp gần đây" | no label: "Gần đây đã làm n trong m lần theo lịch", "Đã làm n lần trong 7 ngày qua" | "Nhịp" is a spec word. |
+| Weekly look-back history | "Các lần trước" | "Các lần nhìn lại trước" | The disclosure lacked its noun. |
+| Re-told ordinary day | "Ngày bình thường, {date}" | "Kể lại ngày bình thường" | The history row uses the words of the row that starts a retelling. |
+| Tabs named inside sentences | "trong Ngày", "từ Ngày", "trong Bản thân", "Về Ngày" | "ở mục Ngày", "ở mục Bản thân", "Về mục Ngày"; sections inside a screen are "nhóm" ("nhóm Đã cất") | "trong Ngày" reads as "during the day". |
+| Event entry | "Đây là việc xảy ra với tôi" | "việc tự xảy ra" | "xảy ra với tôi" sounds like a mishap. |
+| Neutral rating "=" | "không ảnh hưởng" | "không giúp cũng không cản" | The O5 summary uses the words on the button just tapped. |
+| Resume a paused habit | "bật lại" | "Tiếp tục" | The pause dialog named a control that does not exist. |

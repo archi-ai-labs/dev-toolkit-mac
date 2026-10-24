@@ -17,9 +17,12 @@ import {
   makePlan,
   sleep,
   slipEvent,
+  TODAY,
   wake,
 } from '../../domain/testFactories';
-import type { AppData, BreakPlan, CheckIn, Habit, Identity } from '../../domain/types';
+import * as reviewDomain from '../../domain/review';
+import * as runDomain from '../../domain/scorecardRuns';
+import type { AppData, BreakPlan, CheckIn, DateKey, Habit, Identity, ScorecardRun, WeeklyReview } from '../../domain/types';
 import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
 import { useUIStore } from '../../store/uiStore';
@@ -29,7 +32,21 @@ import { IdentityDetail } from './IdentityDetail';
 const startHabit = vi.fn();
 vi.mock('../wizard/start', () => ({ useStartHabit: () => startHabit, useStartReanchor: () => vi.fn() }));
 
+// What Bản thân asks of the review and run domains goes through these doubles, so each test says what
+// the domain answers; the last describe hands them back to the real functions.
+vi.mock('../../domain/review', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../domain/review')>()),
+  reviewWeek: vi.fn(),
+  canOpenReview: vi.fn(),
+  reflectHistory: vi.fn(),
+}));
+vi.mock('../../domain/scorecardRuns', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../domain/scorecardRuns')>()),
+  latestRun: vi.fn(),
+}));
+
 const t = copy.identities;
+const r = copy.identities.reflect;
 const NOW = new Date('2026-10-22T10:00:00+07:00');
 
 const H1 = makeHabit({ id: 'h1', identityId: 'ident', twoMinute: 'Mở sách, đọc 1 trang', location: 'bàn ăn' });
@@ -80,16 +97,43 @@ function renderAt(path: string, ui: ReactNode) {
   return { ...view, location };
 }
 
+/** The review week for a Thursday 2026-10-22: last week. */
+const WEEK = '2026-10-12';
+
+const weekReview = (week: DateKey, notes: Partial<WeeklyReview> = {}): WeeklyReview => ({
+  week,
+  at: `${week}T14:00:00.000Z`,
+  ...notes,
+});
+
+const run = (id: string, on: DateKey, kind: ScorecardRun['kind'] = 'rerun'): ScorecardRun => ({
+  id,
+  kind,
+  on,
+  at: `${on}T13:00:00.000Z`,
+  entries: [wake(), makeEntry({ id: 'e1', label: 'Pha cà phê', order: 2000 }), sleep()].map((e) => ({
+    id: e.id,
+    label: e.label,
+    rating: e.rating,
+    ...(e.role ? { role: e.role } : {}),
+  })),
+});
+
 beforeEach(() => {
   setFixedNow(NOW);
   startHabit.mockReset();
+  window.history.replaceState(null, '');
   useUIStore.setState({ toast: null });
+  vi.mocked(reviewDomain.reviewWeek).mockClear().mockReturnValue(WEEK);
+  vi.mocked(reviewDomain.canOpenReview).mockClear().mockReturnValue(false);
+  vi.mocked(reviewDomain.reflectHistory).mockClear().mockReturnValue([]);
+  vi.mocked(runDomain.latestRun).mockClear().mockReturnValue(undefined);
   load(seed());
 });
 
 afterEach(() => setFixedNow(null));
 
-describe('T2 Bạn đang trở thành', () => {
+describe('T2 Người bạn đang trở thành', () => {
   it('shows each active identity with its tally, cumulative total and recent pace', () => {
     renderAt('/identities', <IdentitiesScreen />);
     expect(screen.getByRole('heading', { level: 1, name: t.title })).toBeInTheDocument();
@@ -130,12 +174,21 @@ describe('T2 Bạn đang trở thành', () => {
     expect(startHabit).toHaveBeenCalledWith({ identity: { existingId: 'health' } });
   });
 
-  it('links the statement to the detail and "Vì sao?" to the phieu card', async () => {
+  it('links the statement to the detail and "Vì sao gọi là phiếu?" to the phieu card', async () => {
     const user = userEvent.setup();
     const { location } = renderAt('/identities', <IdentitiesScreen />);
     expect(screen.getByRole('link', { name: t.statement('đọc sách') })).toHaveAttribute('href', '#/identities/ident');
-    await user.click(screen.getByRole('link', { name: copy.common.why }));
+    await user.click(screen.getByRole('link', { name: t.why }));
     expect(location.history.at(-1)).toBe('/about/phieu');
+  });
+
+  it('says what a phiếu is under the title, before the first count uses the word', () => {
+    renderAt('/identities', <IdentitiesScreen />);
+    const lead = screen.getByText(t.lead);
+    expect(screen.getByRole('heading', { level: 1, name: t.title }).compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(lead.compareDocumentPosition(screen.getByText(t.total(10))) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The link has its own words, not the bare "Vì sao?" shared with other screens.
+    expect(screen.queryByRole('link', { name: copy.common.why })).not.toBeInTheDocument();
   });
 
   it('adds a person from the inline prefixed input', async () => {
@@ -171,7 +224,7 @@ describe('T2 Bạn đang trở thành', () => {
     expect(Object.values(data().identities).some((i) => i.statement === 'giảm 5 kg trước Tết')).toBe(true);
   });
 
-  it('cancels the inline input and returns focus to "Thêm một người"', async () => {
+  it('cancels the inline input and returns focus to "Thêm câu “Tôi là người…”"', async () => {
     const user = userEvent.setup();
     renderAt('/identities', <IdentitiesScreen />);
     await user.click(screen.getByRole('button', { name: t.addIdentity }));
@@ -189,6 +242,29 @@ describe('T2 Bạn đang trở thành', () => {
     await user.type(screen.getByRole('textbox', { name: copy.common.identityPrefix }), 'đọc sách{Enter}');
     expect(Object.values(data().identities).map((i) => i.statement)).toEqual(['đọc sách']);
     expect(screen.queryByText(t.empty)).not.toBeInTheDocument();
+  });
+
+  it('the empty state, with no strokes "bên dưới" to point at, still says what a phiếu is', () => {
+    load(makeData({ identities: [] }));
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.getByText(t.empty)).toBeInTheDocument();
+    expect(screen.queryByText(t.lead)).not.toBeInTheDocument();
+    expect(screen.getByText(t.leadNoStrokes)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: t.why })).toBeInTheDocument();
+  });
+
+  it('with only archived people, the short lead explains the phiếu their totals count', async () => {
+    load(
+      makeData({
+        identities: [makeIdentity({ id: 'old', statement: 'dậy sớm', archivedAt: NOW.toISOString() })],
+        habits: [makeHabit({ id: 'h3', identityId: 'old', lifecycle: 'retired' })],
+        checkIns: doneRange('h3', back(40), back(38)),
+      }),
+    );
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.getByText(t.leadNoStrokes)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: t.archivedGroup }));
+    expect(screen.getByRole('link', { name: `${t.statement('dậy sớm')} ${t.total(3)}` })).toBeInTheDocument();
   });
 
   it('keeps archived people in a collapsed "Đã cất" group with their totals', async () => {
@@ -332,9 +408,9 @@ describe('T2 plan rows (SPEC §13.2)', () => {
       `${t.planRow('Xem YouTube trên sofa')} ${t.planSub(0)}`,
       `${t.planRow('Ăn vặt buổi tối')} ${t.planSub(1)}`,
     ]);
-    // After the identities and "Thêm một người", before "Đã cất".
+    // After the identities and "Thêm câu “Tôi là người…”", before "Nhìn lại" and "Đã cất".
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings.slice(-2)).toEqual([t.plansHeading, t.archivedGroup]);
+    expect(headings.slice(-3)).toEqual([t.plansHeading, r.heading, t.archivedGroup]);
     expect(
       screen.getByRole('button', { name: t.addIdentity }).compareDocumentPosition(group) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -365,5 +441,231 @@ describe('T2 plan rows (SPEC §13.2)', () => {
     expect(screen.getByText(t.empty)).toBeInTheDocument();
     const group = screen.getByRole('region', { name: t.plansHeading });
     expect(within(group).getByText(t.planRow('Lướt điện thoại'))).toBeInTheDocument();
+  });
+});
+
+/** The list a disclosure button controls. */
+function controlled(toggle: HTMLElement): HTMLElement {
+  const id = toggle.getAttribute('aria-controls');
+  const el = id ? document.getElementById(id) : null;
+  if (!el) throw new Error('no controlled list');
+  return el;
+}
+
+describe('T2 Nhìn lại (SPEC §14.4 T2)', () => {
+  const topRow = () => screen.queryByRole('button', { name: /^Nhìn lại tuần/ });
+  const reflectRegion = () => screen.getByRole('region', { name: r.heading });
+  const historyToggle = () => screen.getByRole('button', { name: r.history });
+
+  it('shows "Nhìn lại tuần" for the review week under the phieu link, and opens R1 recording where it came from', async () => {
+    const user = userEvent.setup();
+    vi.mocked(reviewDomain.canOpenReview).mockReturnValue(true);
+    window.history.replaceState({ nepDepth: 2 }, '');
+    const { location } = renderAt('/identities', <IdentitiesScreen />);
+    expect(reviewDomain.reviewWeek).toHaveBeenCalledWith(TODAY);
+    expect(reviewDomain.canOpenReview).toHaveBeenCalledWith(data(), WEEK, TODAY);
+
+    const row = screen.getByRole('button', { name: `${r.topRow} ${r.topSub('12/10', '18/10')}` });
+    const why = screen.getByRole('link', { name: t.why });
+    const first = screen.getByRole('region', { name: t.statement('đọc sách') });
+    expect(why.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await user.click(row);
+    expect(location.history.at(-1)).toBe('/review/2026-10-12');
+    // useOpenReview: S3's Xong unwinds to this depth after a re-run started from R1.
+    expect(location.state).toMatchObject({ reviewBase: 2, nepDepth: 3 });
+  });
+
+  it('shows no top row while the review week cannot open', () => {
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(topRow()).not.toBeInTheDocument();
+  });
+
+  it('hides the top row once the week is saved, even with nothing written', () => {
+    vi.mocked(reviewDomain.canOpenReview).mockReturnValue(true);
+    load({ ...seed(), weeklyReviews: { [WEEK]: weekReview(WEEK) } });
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(topRow()).not.toBeInTheDocument();
+  });
+
+  it('keeps the top row after "Để sau" on Ngày: only the pushed offer is dismissed', () => {
+    vi.mocked(reviewDomain.canOpenReview).mockReturnValue(true);
+    const base = seed();
+    load({ ...base, progress: { ...base.progress, reviewDismissedWeek: WEEK } });
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(topRow()).toBeInTheDocument();
+  });
+
+  it('offers the re-run with "Chưa có lần nào" before any run, and starts it from this depth', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({ nepDepth: 1 }, '');
+    const { location } = renderAt('/identities', <IdentitiesScreen />);
+    expect(within(reflectRegion()).getByRole('heading', { level: 2, name: r.heading })).toBeInTheDocument();
+    const day = within(reflectRegion()).getByRole('button', { name: `${r.day} ${r.dayNever}` });
+    await user.click(day);
+    expect(location.history.at(-1)).toBe('/scorecard/again');
+    expect(location.state).toMatchObject({ rerunBase: 1, nepDepth: 2 });
+  });
+
+  it('dates the re-run row with the latest run', () => {
+    vi.mocked(runDomain.latestRun).mockReturnValue(run('r1', '2026-09-19'));
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(runDomain.latestRun).toHaveBeenCalledWith(data());
+    expect(
+      within(reflectRegion()).getByRole('button', { name: `${r.day} ${r.daySub('19/09/2026')}` }),
+    ).toBeInTheDocument();
+  });
+
+  it('leaves "Các lần nhìn lại trước" out while there is nothing to list', () => {
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.queryByRole('button', { name: r.history })).not.toBeInTheDocument();
+  });
+
+  it('keeps "Các lần nhìn lại trước" collapsed, then lists weeks and runs in history order', async () => {
+    const user = userEvent.setup();
+    vi.mocked(reviewDomain.reflectHistory).mockReturnValue([
+      { kind: 'run', run: run('r2', '2026-10-11') },
+      { kind: 'week', review: weekReview('2026-10-05', { next: 'Giãn cơ ngay khi thay quần áo' }) },
+      { kind: 'run', run: run('r1', '2026-09-19') },
+    ]);
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.getByRole('heading', { level: 3, name: r.history })).toBeInTheDocument();
+    const toggle = historyToggle();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: r.historyRun('11/10/2026') })).not.toBeInTheDocument();
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveFocus();
+    const list = controlled(toggle);
+    expect(list.tagName).toBe('UL');
+    expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      r.historyRun('11/10/2026'),
+      r.historyWeek('05/10', '11/10'),
+      r.historyRun('19/09/2026'),
+    ]);
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: r.historyWeek('05/10', '11/10') })).not.toBeInTheDocument();
+  });
+
+  it('reopens a past week through the R1 opener and a run on S3', async () => {
+    const user = userEvent.setup();
+    vi.mocked(reviewDomain.reflectHistory).mockReturnValue([
+      { kind: 'week', review: weekReview('2026-10-05', { hard: 'Hai tối về muộn' }) },
+      { kind: 'run', run: run('r1', '2026-09-19') },
+    ]);
+    const { location } = renderAt('/identities', <IdentitiesScreen />);
+    await user.click(historyToggle());
+
+    await user.click(screen.getByRole('button', { name: r.historyWeek('05/10', '11/10') }));
+    expect(location.history.at(-1)).toBe('/review/2026-10-05');
+    expect(location.state).toMatchObject({ reviewBase: 0, nepDepth: 1 });
+
+    window.history.replaceState(null, '');
+    await user.click(screen.getByRole('button', { name: r.historyRun('19/09/2026') }));
+    expect(location.history.at(-1)).toBe('/scorecard/runs/r1');
+  });
+
+  it('shows "Nhìn lại" in the empty state too, before "Đã cất"', () => {
+    load(
+      makeData({
+        identities: [makeIdentity({ id: 'old', statement: 'dậy sớm', archivedAt: NOW.toISOString() })],
+      }),
+    );
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.getByText(t.empty)).toBeInTheDocument();
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual([r.heading, t.archivedGroup]);
+  });
+});
+
+describe('T2 Nhìn lại over the review and run domains (SPEC §14.6)', () => {
+  beforeEach(async () => {
+    const review = await vi.importActual<typeof import('../../domain/review')>('../../domain/review');
+    const runs = await vi.importActual<typeof import('../../domain/scorecardRuns')>('../../domain/scorecardRuns');
+    vi.mocked(reviewDomain.reviewWeek).mockImplementation(review.reviewWeek);
+    vi.mocked(reviewDomain.canOpenReview).mockImplementation(review.canOpenReview);
+    vi.mocked(reviewDomain.reflectHistory).mockImplementation(review.reflectHistory);
+    vi.mocked(runDomain.latestRun).mockImplementation(runs.latestRun);
+  });
+
+  /** seed() after onboarding, with the given reviews, runs and progress fields. */
+  function reflecting(over: Partial<Pick<AppData, 'weeklyReviews' | 'scorecardRuns'>> & { dismissed?: DateKey } = {}) {
+    const base = seed();
+    return {
+      ...base,
+      progress: {
+        ...base.progress,
+        onboardingStep: 'done' as const,
+        ...(over.dismissed ? { reviewDismissedWeek: over.dismissed } : {}),
+      },
+      weeklyReviews: over.weeklyReviews ?? {},
+      scorecardRuns: over.scorecardRuns ?? {},
+    };
+  }
+
+  it('on a Thursday: last week on top, the latest run, and the history newest first without the baseline', async () => {
+    const user = userEvent.setup();
+    load(
+      reflecting({
+        weeklyReviews: {
+          '2026-10-05': weekReview('2026-10-05', { next: 'Giãn cơ ngay khi thay quần áo' }),
+          // Saved without a note: no history row.
+          '2026-09-28': weekReview('2026-09-28'),
+        },
+        scorecardRuns: {
+          base: run('base', '2026-09-01', 'baseline'),
+          r2: run('r2', '2026-09-22'),
+          r1: run('r1', '2026-10-11'),
+        },
+      }),
+    );
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.getByRole('button', { name: `${r.topRow} ${r.topSub('12/10', '18/10')}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `${r.day} ${r.daySub('11/10/2026')}` })).toBeInTheDocument();
+
+    const toggle = screen.getByRole('button', { name: r.history });
+    await user.click(toggle);
+    const list = controlled(toggle);
+    // The run of 11/10 comes before the week that ends that day.
+    expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      r.historyRun('11/10/2026'),
+      r.historyWeek('05/10', '11/10'),
+      r.historyRun('22/09/2026'),
+    ]);
+  });
+
+  it('on a Sunday the top row is this week, ending today', () => {
+    // Local wall-clock time, so the logical Sunday holds in any TZ.
+    setFixedNow(new Date(2026, 9, 25, 10, 0));
+    load(reflecting());
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.getByRole('button', { name: `${r.topRow} ${r.topSub('19/10', '25/10')}` })).toBeInTheDocument();
+  });
+
+  it('hides the top row once the week is saved, and ignores a dismissed offer', () => {
+    load(reflecting({ weeklyReviews: { [WEEK]: weekReview(WEEK) } }));
+    const saved = renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.queryByRole('button', { name: /^Nhìn lại tuần/ })).not.toBeInTheDocument();
+    // Saved with nothing written: no history row either.
+    expect(screen.queryByRole('button', { name: r.history })).not.toBeInTheDocument();
+    saved.unmount();
+
+    load(reflecting({ dismissed: WEEK }));
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.getByRole('button', { name: /^Nhìn lại tuần/ })).toBeInTheDocument();
+  });
+
+  it('shows no top row before a week is reviewable (first habit started on that Saturday)', () => {
+    const saturday = makeHabit({ id: 'h1', identityId: 'ident', startDate: '2026-10-17' });
+    const base = makeData({ identities: [makeIdentity({ id: 'ident' })], habits: [saturday] });
+    load({ ...base, progress: { ...base.progress, onboardingStep: 'done' } });
+    renderAt('/identities', <IdentitiesScreen />);
+    expect(screen.queryByRole('button', { name: /^Nhìn lại tuần/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `${r.day} ${r.dayNever}` })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: r.history })).not.toBeInTheDocument();
   });
 });
