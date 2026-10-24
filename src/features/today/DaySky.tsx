@@ -48,7 +48,7 @@ interface Scene {
 }
 
 /** Ngày's sky behind the timeline (SPEC §4 T1 "Sky"): the colours of the day from waking up to going to
- *  bed, a scene for each part of the day (rays and mist at dawn, clouds by day, a flock at sunset,
+ *  bed, a scene for each part of the day (the sun's bloom and mist at dawn, clouds by day, a flock at sunset,
  *  fireflies at dusk, stars and a shooting star at night, hills under going to bed), the past part
  *  veiled down to the now line, and the sun, then the moon, on a half circle at the right edge,
  *  showing the hour being looked at. Purely decorative: aria-hidden, no pointer events; the sky under
@@ -144,7 +144,13 @@ export function DaySky(props: { wake: Minute | undefined; sleep: Minute | undefi
   return (
     <>
       <div ref={skyRef} className={styles.sky} aria-hidden="true">
-        {scene ? <div className={styles.sunbeams} style={{ top: scene.top - 60 }} /> : null}
+        {scene ? (
+          // Dawn: the sun's warm bloom by the first row, breathing, with a small glare at its heart
+          // (2026-10-24: drawn rays looked fake, as stripes and as beams).
+          <div className={styles.bloom} style={{ top: scene.top }}>
+            <span className={styles.glare} />
+          </div>
+        ) : null}
         {things.filter((t) => t.kind !== 'cloud').map(renderThing)}
         <div ref={farRef} className={styles.far}>
           {things.filter((t) => t.kind === 'cloud').map(renderThing)}

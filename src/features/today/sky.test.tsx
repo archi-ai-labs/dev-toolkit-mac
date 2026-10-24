@@ -82,7 +82,6 @@ describe('skyBackground', () => {
     const bg = skyBackground(POINTS, WAKE, SPAN);
     expect(bg).toContain(`transparent ${100 - SKY_FADE_PX}px`);
     expect(bg).toContain(`transparent ${900 + SKY_FADE_PX}px`);
-    expect(bg).toContain('calc(100% - 24px) 100px, var(--sky-glow)');
   });
 
   it('starts at morning for someone up after 08:00', () => {

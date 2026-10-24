@@ -94,8 +94,8 @@ export function atY(points: readonly SkyPoint[], y: number): number {
 /** How far the sky fades in above waking up and out below going to bed. */
 export const SKY_FADE_PX = 44;
 
-/** The CSS background: a sun glow by the first row over the sky gradient, from just above waking up
- *  to just below going to bed. Outside it the screen keeps its own paper. */
+/** The CSS background: the sky gradient from just above waking up to just below going to bed. Outside
+ *  it the screen keeps its own paper; the sun's bloom is its own element (DaySky), so it can breathe. */
 export function skyBackground(points: readonly SkyPoint[], wake: Minute, span: number): string {
   const top = points[0]?.y ?? 0;
   const bottom = points.at(-1)?.y ?? 0;
@@ -105,9 +105,7 @@ export function skyBackground(points: readonly SkyPoint[], wake: Minute, span: n
   });
   const fadeIn = `transparent ${Math.round(top - SKY_FADE_PX)}px`;
   const fadeOut = `transparent ${Math.round(bottom + SKY_FADE_PX)}px`;
-  const sky = `linear-gradient(to bottom, ${fadeIn}, ${stops.join(', ')}, ${fadeOut})`;
-  const glow = `radial-gradient(circle at calc(100% - 24px) ${Math.round(top)}px, var(--sky-glow), transparent 150px)`;
-  return `${glow}, ${sky}`;
+  return `linear-gradient(to bottom, ${fadeIn}, ${stops.join(', ')}, ${fadeOut})`;
 }
 
 export interface SkyParticle {
