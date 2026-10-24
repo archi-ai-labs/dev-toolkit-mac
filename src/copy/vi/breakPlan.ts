@@ -105,7 +105,7 @@ export const breakPlan = {
     title: (label: string) => `Kế hoạch bớt: ${label}`,
     cue: (what: string) => `Ngay trước: ${what}`,
     tasksHeading: 'Việc chỉ cần làm một lần',
-    howToTrack: 'Từ hôm nay, mỗi lần vừa tránh được, chạm vào ô có dấu cộng cạnh việc này ở mục Ngày.',
+    howToTrack: 'Từ hôm nay, mỗi lần vừa tránh được, chạm “Vừa tránh được” dưới việc này ở mục Ngày.',
     whoLabel: 'Bớt việc này giúp bạn trở thành ai?',
     whoOption: (statement: string) => `Tôi là người ${statement}`,
     whoUnsure: 'Chưa rõ, để sau',
@@ -129,19 +129,19 @@ export const breakPlan = {
     pacing: (label: string) => `Bạn đang bớt “${label}”. Bớt từng việc một thường dễ giữ hơn.`,
     start: 'Bắt đầu bớt',
     edit: 'Quay lại sửa',
-    started: (label: string) => `Đã bắt đầu bớt “${label}”. Mỗi lần vừa tránh được, chạm vào ô có dấu cộng trên dòng đó.`,
+    started: (label: string) => `Đã bắt đầu bớt “${label}”. Mỗi lần vừa tránh được, chạm “Vừa tránh được” dưới dòng đó.`,
     failed: 'Chưa lưu được kế hoạch. Hãy thử lại.',
   },
 
   // ----- timeline row -----
   row: {
-    avoidName: (label: string) => `Đã tránh được: ${label}`,
+    /** The button on the row; its name starts with what it says, then the entry. */
+    avoid: 'Vừa tránh được',
+    avoidName: (label: string) => `Vừa tránh được: ${label}`,
     avoidHint: 'chạm mỗi khi bạn vừa tránh được',
     avoidHintSome: (n: number) => `hôm nay đã ghi ${n} lần, chạm mỗi khi bạn vừa tránh được`,
-    count: (n: number) => `Đã tránh ${n} lần`,
-    empty: 'Mỗi lần vừa tránh được, chạm vào ô có dấu cộng.',
-    pileName: (label: string, total: number, recent: number) =>
-      `Kế hoạch bớt ${label}: đã tránh ${total} lần, ${recent} lần trong 4 tuần gần đây`,
+    /** Over the button, on the row's card. */
+    status: (n: number) => (n > 0 ? `Đang bớt, đã tránh ${n} lần` : 'Đang bớt, chưa tránh lần nào'),
     entryActive: 'đang bớt',
     taskLine: (text: string) => `Làm một lần: ${text}`,   // caller passes lowerFirst(text)
     check: 'Hai lần gần đây đều lỡ làm. Mở để chỉnh kế hoạch.',
@@ -156,6 +156,27 @@ export const breakPlan = {
   // ----- plan sheet -----
   sheet: {
     title: (label: string) => `Bớt: ${label}`,
+    /** The four items of the main page, each a page of the sheet (SPEC §13.4 B1). */
+    pages: {
+      'tien-do': 'Tiến độ',
+      'cach-bot': 'Cách bớt',
+      'thay-the': 'Thói quen thay thế',
+      chinh: 'Chỉnh kế hoạch',
+    },
+    backTo: (title: string) => `Quay lại ${title}`,
+    /** One short line under each item, so it says what is inside before a tap. */
+    status: {
+      avoided: (n: number) => (n > 0 ? `Đã tránh ${n} lần` : 'Chưa tránh lần nào'),
+      leversMore: 'Thêm cách giúp bớt dễ hơn',
+      leversTasks: (n: number) => `Còn ${n} việc chuẩn bị`,
+      leversAll: 'Đang dùng đủ 4 cách',
+      /** Read with the yellow count on Cách bớt. */
+      leversPending: (n: number) => `Còn ${n} cách chưa dùng`,
+      replacementNone: 'Chưa có',
+      manage: 'Lý do, người bạn muốn thành, kết thúc',
+    },
+    /** Under the big number on Tiến độ. */
+    avoidedUnit: 'lần đã tránh',
     endedTitle: (label: string) => `Kế hoạch đã kết thúc: ${label}`,
     call: (text: string) => `Nói thành tiếng: “${text}”`,
     reviewDue: 'Đến lúc nhìn lại kế hoạch này',
@@ -179,7 +200,7 @@ export const breakPlan = {
     slipClear: 'Ghi nhầm, bỏ đi',
     slipCleared: 'Đã bỏ lần lỡ làm ghi nhầm.',
     leversHeading: 'Cách bớt',
-    add: 'Thêm',
+    add: 'Thêm cách',
     edit: 'Sửa',
     contractRow: (partner: string, consequence: string) => `${partner} cùng giữ cam kết. Nếu không giữ được: ${consequence}`,
     contractPartnerOnly: (partner: string) => `${partner} cùng giữ cam kết`,
@@ -196,8 +217,12 @@ export const breakPlan = {
     needRow: (need: string) => `Nhu cầu: ${need}`,
     peopleRow: (people: string) => `Ai ở cạnh: ${people}`,
     whoRow: 'Người bạn đang trở thành',
+    whoNone: 'Chưa chọn',
+    loopNone: 'Chưa ghi',
     editEntry: 'Sửa việc này',
+    editEntrySub: 'Tên, giờ, đánh giá',
     end: 'Kết thúc kế hoạch',
+    endSub: 'Số lần đã tránh vẫn được giữ',
     endTitle: (label: string) => `Kết thúc kế hoạch bớt “${label}”?`,
     endBody: 'Số lần đã tránh vẫn được giữ. Cứ để nguyên những thay đổi đã làm quanh việc này, vì thói quen cũ có thể quay lại. Việc này vẫn nằm trong ngày của bạn, bạn có thể đánh giá lại lúc nào cũng được.',
     endConfirm: 'Kết thúc',

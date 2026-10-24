@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { depthNow, paths, useNav } from '../../app/routes';
 import { formatDateLong, relativeDays } from '../../copy/format';
-import { identityLine } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { dismissBackupReminder } from '../../domain/commands';
 import { diffDays, logicalToday } from '../../domain/time';
+import { sleepEntry, wakeEntry } from '../../domain/scorecard';
 import { nextUp } from '../../domain/timeline';
 import type { AnchorRef, AppData, DateKey, Id, Progress } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
@@ -21,6 +21,7 @@ import {
 } from '../../store/selectors';
 import { setPlanStarted, showToast, useUIStore } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
+import { IdentityText } from '../../ui/IdentityText';
 import { Banner, type BannerAction } from '../../ui/Layout';
 import { Sheet } from '../../ui/Overlay';
 import { PlanSheet } from '../break/PlanSheet';
@@ -30,6 +31,7 @@ import { ReviewOffer } from '../review/ReviewOffer';
 import { EntrySheet } from '../scorecard/EntrySheet';
 import { useStartHabit } from '../wizard/start';
 import { BackfillBlock } from './BackfillBlock';
+import { DaySky } from './DaySky';
 import { DraftResume } from './DraftResume';
 import { useInsertionMoment } from './insertion';
 import { JumpPill } from './JumpPill';
@@ -64,6 +66,7 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   const startHabit = useStartHabit();
   const demo = profile === 'demo';
 
+  const screenRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const addHabitRef = useRef<HTMLButtonElement>(null);
 
@@ -132,7 +135,13 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   const backupAction: BannerAction = { label: vi.today.exportBackup, onClick: () => backup(demo) };
 
   return (
-    <div className={styles.screen}>
+    <div ref={screenRef} className={styles.screen}>
+      <DaySky
+        screenRef={screenRef}
+        wake={wakeEntry(data.entries)?.timeMin}
+        sleep={sleepEntry(data.entries)?.timeMin}
+        version={items}
+      />
       <header className={styles.header}>
         <h1 className="visually-hidden">{vi.today.title}</h1>
         <p className={styles.date}>{formatDateLong(today)}</p>
@@ -147,7 +156,7 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
               go(paths.identities);
             }}
           >
-            {identityLine(identities.map((i) => i.statement))}
+            <IdentityText statements={identities.map((i) => i.statement)} />
           </a>
         ) : null}
       </header>
@@ -199,7 +208,7 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
         ) : null}
       </div>
 
-      <JumpPill items={items} nextId={next} today={today} onJump={jumpTo} />
+      <JumpPill items={items} nextId={next} today={today} listRef={listRef} onJump={jumpTo} />
 
       {hasHabits ? null : (
         <Sheet open={sheet?.kind === 'suggest'} onClose={() => back()} title={vi.today.suggestTitle}>

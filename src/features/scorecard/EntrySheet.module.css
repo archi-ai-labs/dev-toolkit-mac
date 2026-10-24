@@ -38,63 +38,102 @@
   gap: var(--space-4);
 }
 
-/* Đánh giá: three radios, glyph then label. */
-.rating {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.legend {
-  margin-bottom: var(--space-1);
-  padding: 0;
-  font: var(--text-body);
-  font-weight: 500;
-  color: var(--color-ink);
-}
-.option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap-min);
-  font: var(--text-body);
-  color: var(--color-ink);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.option input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--color-violet);
-}
-.glyph {
-  flex: none;
-  width: 16px;
-  text-align: center;
+/* Under the title, pulled up toward it: when the entry happens. */
+.when {
+  margin: calc(-1 * var(--space-3)) 0 0;
+  font: var(--text-meta);
   color: var(--color-pencil);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
+/* "Việc này giúp hay cản bạn?": three tiles, icon over a short name. Each is a radio, so arrow keys move
+   the choice; the checked tile is outlined in Mực tím like the radio it replaces. */
+.rating {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  min-block-size: 72px;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--color-spine);
+  border-radius: var(--radius-md);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.tile:active {
+  transform: scale(0.97);
+}
+.tile:has(input:checked) {
+  border-color: var(--color-violet);
+  background: color-mix(in srgb, var(--color-violet) 14%, var(--color-sheet));
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.tile:has(input:focus-visible) {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
 }
 
-/* Same look as a ui/Button text button. */
+.why {
+  margin-block-start: calc(-1 * var(--space-3));
+}
+
+/* Thứ tự trong ngày: where the entry is, then Lên and Xuống side by side. */
+.orderAt {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+.orderButtons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+/* Same look as a ui/Button secondary button. */
 .order {
   display: inline-flex;
   align-items: center;
-  min-inline-size: var(--tap-min);
-  min-block-size: var(--tap-min);
-  border-radius: var(--radius-sm);
+  justify-content: center;
+  min-block-size: 52px;
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-violet);
+  border-radius: var(--radius-md);
+  background: var(--color-sheet);
   color: var(--color-violet);
-  font: var(--text-body);
-  font-weight: 500;
+  font: var(--text-section);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.order:active:not([aria-disabled='true']) {
+  transform: scale(0.96);
 }
 .order[aria-disabled='true'] {
-  color: color-mix(in srgb, var(--color-violet) 55%, var(--color-paper));
+  border-color: var(--color-border);
+  color: color-mix(in srgb, var(--color-violet) 45%, var(--color-sheet));
   cursor: default;
 }
 
@@ -113,4 +152,11 @@
   margin: 0;
   font: var(--text-body);
   color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile:active,
+  .order:active:not([aria-disabled='true']) {
+    transform: none;
+  }
 }

@@ -3,23 +3,28 @@ import { paths, useNav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { upsertIdentity } from '../../domain/commands';
 import { sameText } from '../../domain/text';
-import type { Id, IdentitySummary, VoteStroke } from '../../domain/types';
-import { voteStrokes } from '../../domain/votes';
+import type { Id, IdentitySummary } from '../../domain/types';
 import { apply } from '../../store/appStore';
 import { useData, useIdentitySummaries, usePlanSummaries, useToday, type PlanSummary } from '../../store/selectors';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Icon } from '../../ui/Icon';
-import { RowButton, Screen, SectionHeading } from '../../ui/Layout';
-import { Tally } from '../../ui/Tally';
+import { IdentityText } from '../../ui/IdentityText';
+import { Screen, SectionHeading } from '../../ui/Layout';
+import { PageItem, PageItems } from '../../ui/SheetPages';
+import { WeekDots, type WeekDay } from '../../ui/WeekDots';
 import { useStartHabit } from '../wizard/start';
 import { AppLink } from './AppLink';
 import { HabitList } from './HabitList';
 import s from './IdentitiesScreen.module.css';
 import { ReflectSection, ReflectTopRow } from './ReflectSection';
 import { StatementEditor, type StatementValue } from './StatementEditor';
+import { identityWeek } from './week';
 
-/** T2 Bạn đang trở thành (#/identities). SPEC §4 T2, with the v1.2 reflection rows (§14.4 T2). */
+/** T2 Bạn đang trở thành (#/identities). SPEC §4 T2, with the v1.2 reflection rows (§14.4 T2). Each
+ *  person is a card: the statement, every time one of their habits was done as a big number, this week's
+ *  seven dots, and their habits with a check when done today. "Đang bớt" and "Nhìn lại" are items to
+ *  tap, as on the sheets. */
 export function IdentitiesScreen() {
   const t = vi.identities;
   const summaries = useIdentitySummaries();
@@ -45,12 +50,9 @@ export function IdentitiesScreen() {
     return { plansFor: byIdentity, unfiled: rest };
   }, [plans, summaries]);
 
-  // All-time strokes per identity; the field shows the newest that fit.
-  const strokes = useMemo(() => {
-    const out = new Map<Id, VoteStroke[]>();
-    for (const x of summaries) {
-      if (!x.identity.archivedAt) out.set(x.identity.id, voteStrokes(data, { identityId: x.identity.id }, today));
-    }
+  const weeks = useMemo(() => {
+    const out = new Map<Id, WeekDay[]>();
+    for (const x of summaries) if (!x.identity.archivedAt) out.set(x.identity.id, identityWeek(data, x.identity.id, today));
     return out;
   }, [summaries, data, today]);
 
@@ -83,19 +85,15 @@ export function IdentitiesScreen() {
   );
 
   return (
-    // The lead points at the strokes "bên dưới", so with none to point at it keeps only what a phiếu is.
-    <Screen title={t.title} lead={active.length > 0 ? t.lead : t.leadNoStrokes}>
-      <AppLink to={paths.aboutCard('phieu')} className={s.why}>
-        {t.why}
-      </AppLink>
-
+    // No lead: the cards say it with numbers (2026-10-24: the paragraph on "phiếu" read as strange).
+    <Screen title={t.title}>
       <ReflectTopRow />
 
       {active.map((x) => (
         <IdentitySection
           key={x.identity.id}
           summary={x}
-          strokes={strokes.get(x.identity.id) ?? []}
+          week={weeks.get(x.identity.id) ?? []}
           plans={plansFor.get(x.identity.id) ?? []}
           linkRef={(el) => {
             if (el) statementLinks.current.set(x.identity.id, el);
@@ -115,6 +113,7 @@ export function IdentitiesScreen() {
           </Button>
         ) : (
           <Button variant="text" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={18} />
             {t.addIdentity}
           </Button>
         )}
@@ -131,41 +130,43 @@ export function IdentitiesScreen() {
 
 interface IdentitySectionProps {
   summary: IdentitySummary;
-  strokes: readonly VoteStroke[];
+  week: readonly WeekDay[];
   plans: readonly PlanSummary[];
   linkRef: (el: HTMLAnchorElement | null) => void;
   onAddHabit: () => void;
 }
 
-function IdentitySection({ summary, strokes, plans, linkRef, onAddHabit }: IdentitySectionProps) {
+/** One person's card. The big number is Mực tím, like the habit sheet's: it counts what the user built. */
+function IdentitySection({ summary, week, plans, linkRef, onAddHabit }: IdentitySectionProps) {
   const t = vi.identities;
   const headingId = useId();
-  const { identity, habits, total, p7, p30 } = summary;
+  const { identity, habits, total } = summary;
+  const days = week.filter((d) => d.done).length;
 
   return (
     <section className={s.identity} aria-labelledby={headingId}>
-      <h2 id={headingId} className={s.statement}>
-        <AppLink ref={linkRef} to={paths.identity(identity.id)} className={s.statementLink}>
-          <span className={s.statementText}>{t.statement(identity.statement)}</span>
-          <span className={s.chevron}>
-            <Icon name="chevron" />
-          </span>
-        </AppLink>
-      </h2>
-      <Tally
-        strokes={strokes}
-        size="field"
-        label={t.tallyLabel(total, identity.statement)}
-        hiddenLabel={(n) => t.hiddenVotes(n)}
-      />
-      <div className={s.counts}>
-        <p className={s.total}>{t.total(total)}</p>
-        <p className={s.pace}>{t.pace(p7, p30)}</p>
+      <div className={s.head}>
+        <h2 id={headingId} className={s.statement}>
+          <AppLink ref={linkRef} to={paths.identity(identity.id)} className={s.statementLink}>
+            <span className={s.statementText}>
+              <IdentityText statements={[identity.statement]} period={false} />
+            </span>
+            <span className={s.chevron}>
+              <Icon name="chevron" size={20} />
+            </span>
+          </AppLink>
+        </h2>
+        <p className={s.count}>
+          <span className={cx(s.countNumber, total > 0 && s.countBuilt)}>{total}</span>{' '}
+          <span className={s.countUnit}>{t.countUnit}</span>
+        </p>
       </div>
-      <HabitList habits={habits} label={t.habitsLabel(identity.statement)} />
+      <WeekDots days={week} label={t.weekLabel(days)} count={<span aria-hidden="true">{t.thisWeek}</span>} />
+      <HabitList habits={habits} label={t.habitsLabel(identity.statement)} brief />
       <PlanRows plans={plans} />
-      <div className={s.addHabit}>
-        <Button variant="secondary" onClick={onAddHabit}>
+      <div>
+        <Button variant="text" onClick={onAddHabit}>
+          <Icon name="plus" size={18} />
           {t.addHabit}
         </Button>
       </div>
@@ -173,25 +174,25 @@ function IdentitySection({ summary, strokes, plans, linkRef, onAddHabit }: Ident
   );
 }
 
-/** "Bớt: {label}" rows, each opening its plan sheet. Mực and Chì only: the plan sits on an observed
+/** "Bớt: {label}" items, each opening its plan sheet. Mực and Chì only: the plan sits on an observed
  *  entry, so nothing here reads as something added (SPEC §13.1 color rule). Nothing for no plans. */
 function PlanRows({ plans }: { plans: readonly PlanSummary[] }) {
   const t = vi.identities;
   const { go } = useNav();
   if (plans.length === 0) return null;
   return (
-    <ul className={s.plans}>
+    <PageItems>
       {plans.map((p) => (
-        <li key={p.plan.id}>
-          <RowButton
-            label={t.planRow(p.entry.label)}
-            sub={t.planSub(p.total)}
-            chevron
-            onClick={() => go(paths.breakPlan(p.plan.id))}
-          />
-        </li>
+        <PageItem
+          key={p.plan.id}
+          href={paths.breakPlan(p.plan.id)}
+          icon="shield"
+          title={t.planRow(p.entry.label)}
+          sub={t.planSub(p.total)}
+          onOpen={() => go(paths.breakPlan(p.plan.id))}
+        />
       ))}
-    </ul>
+    </PageItems>
   );
 }
 

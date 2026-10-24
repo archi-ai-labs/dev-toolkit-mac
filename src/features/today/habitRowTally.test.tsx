@@ -1,6 +1,6 @@
-// The tally strip on a habit row is named for the person it votes for. A habit whose identity is gone
-// (a damaged import, say) gets the name without the person, never "phiếu cho người ,".
-import { render, screen, within } from '@testing-library/react';
+// This week's seven dots on a habit row, and the count after them. A habit whose identity is gone (a
+// damaged import, say) reads the same: the dots never name the person.
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -51,15 +51,22 @@ beforeEach(() => {
 });
 afterEach(() => setFixedNow(null));
 
-describe('the habit row tally strip', () => {
-  it('names the person it votes for', () => {
+describe('the habit row week dots', () => {
+  it('read as the days done this week and the total, with "{n} lần" after them', () => {
     const row = show(day([identity('i1', { statement: 'đọc sách' })]));
-    expect(within(row).getByRole('img', { name: copy.today.tallyLabel(2, 'đọc sách', 2) })).toBeInTheDocument();
+    const week = within(row).getByRole('img', { name: copy.today.weekLabel(2, 2) });
+    expect(week).toHaveAccessibleName('Tuần này đã làm 2 ngày, tổng cộng 2 lần');
+    // Monday first: Tuesday and Wednesday are done, Thursday is today.
+    expect(Array.from(week.children).map((d) => d.className.includes('done'))).toEqual([false, true, true, false, false, false, false]);
+    expect(week.children[3]?.className).toMatch(/today/);
+    expect(within(row).getByText('2 lần')).toBeInTheDocument();
   });
 
-  it('without the identity, leaves the person out', () => {
+  it('never say "phiếu", with or without the identity', () => {
+    expect(show(day([identity('i1', { statement: 'đọc sách' })])).textContent).not.toMatch(/phiếu/);
+    cleanup();
     const row = show(day([]));
-    const strip = within(row).getByRole('img', { name: copy.habit.tally.labelNoIdentity(2, 2) });
-    expect(strip).toHaveAccessibleName('2 phiếu, 2 phiếu trong 4 tuần gần đây');
+    expect(row.textContent).not.toMatch(/phiếu/);
+    expect(within(row).getByRole('img', { name: copy.today.weekLabel(2, 2) })).toBeInTheDocument();
   });
 });

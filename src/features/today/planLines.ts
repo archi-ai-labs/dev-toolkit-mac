@@ -9,14 +9,9 @@ import type { Id, PlanLine, PlanRow } from '../../domain/types';
 
 const t = vi.breakPlan.row;
 
-/** Line P: the hollow Chì pile with its count, or the one-line hint while nothing was ever logged. */
-export type PileLine = { kind: 'strip'; name: string; count: string } | { kind: 'empty'; text: string };
-
-export function pileLine(row: PlanRow, label: string): PileLine {
-  // The count is the all-time total even when the 28-day strip is empty: a slip never lowers it.
-  return row.total > 0
-    ? { kind: 'strip', name: t.pileName(label, row.total, row.recent), count: t.count(row.total) }
-    : { kind: 'empty', text: t.empty };
+/** The line over the button: the all-time total, which a slip never lowers. */
+export function statusLine(row: PlanRow): string {
+  return t.status(row.total);
 }
 
 /** Line Q from plan.line: one thing to do about the plan, never about the bad act itself. */
@@ -38,7 +33,7 @@ export function lineQ(line: PlanLine): LineQ {
   }
 }
 
-/** The AvoidControl's description. The control itself never changes during the day, so today's count
+/** The avoid button's description. The button itself never changes during the day, so today's count
  *  lives only here (SPEC §13.5 "Accessible names"). */
 export function avoidHint(todayCount: number): string {
   return todayCount > 0 ? t.avoidHintSome(todayCount) : t.avoidHint;

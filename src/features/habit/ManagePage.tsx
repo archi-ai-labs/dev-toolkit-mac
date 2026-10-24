@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { paths, useNav } from '../../app/routes';
 import { scheduleLabel, weekdayList } from '../../copy/format';
 import { vi } from '../../copy/vi';
@@ -10,7 +10,7 @@ import { apply } from '../../store/appStore';
 import { useData, useToday } from '../../store/selectors';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
-import { Icon } from '../../ui/Icon';
+import { ActionRow, ActionRows } from '../../ui/SheetPages';
 import { useStartReanchor } from '../wizard/start';
 import { attempt } from './actions';
 import { PauseDialog, ScheduleDialog } from './dialogs';
@@ -34,7 +34,7 @@ export function ManagePage({ habit, onPaused, onRetire }: { habit: Habit; onPaus
 
   return (
     <div className={styles.page}>
-      <ul className={styles.rows}>
+      <ActionRows>
         <ActionRow title={a.edit} sub={a.editSub} onClick={() => go(paths.habitEdit(habit.id))} />
         <ActionRow title={a.schedule} sub={scheduleLabel(scheduleOn(habit, today))} onClick={() => setDialog('schedule')} />
         <ActionRow
@@ -49,48 +49,13 @@ export function ManagePage({ habit, onPaused, onRetire }: { habit: Habit; onPaus
         {habit.lifecycle === 'active' ? (
           <ActionRow title={a.pause} sub={a.pauseSub} onClick={() => setDialog('pause')} />
         ) : null}
-      </ul>
-      <ul className={cx(styles.rows, styles.rowsApart)}>
+      </ActionRows>
+      <ActionRows apart>
         <ActionRow title={a.retire} sub={a.retireSub} onClick={onRetire} tone="danger" />
-      </ul>
+      </ActionRows>
       {dialog === 'schedule' ? <ScheduleDialog habit={habit} onClose={close} /> : null}
       {dialog === 'pause' ? <PauseDialog habit={habit} onClose={close} onPaused={onPaused} /> : null}
     </div>
-  );
-}
-
-/** One full-width button named by its action, with its line in Chì as the description, and a chevron.
- *  `children` render under the button. */
-function ActionRow(props: {
-  title: string;
-  sub?: string;
-  onClick: () => void;
-  tone?: 'danger';
-  children?: ReactNode;
-}) {
-  const { title, sub, onClick, tone, children } = props;
-  const subId = useId();
-  return (
-    <li className={styles.rowItem}>
-      <button
-        type="button"
-        className={cx(styles.row, tone === 'danger' && styles.danger)}
-        aria-label={title}
-        aria-describedby={sub ? subId : undefined}
-        onClick={onClick}
-      >
-        <span className={styles.rowText}>
-          <span className={styles.rowTitle}>{title}</span>
-          {sub ? (
-            <span id={subId} className={styles.rowSub}>
-              {sub}
-            </span>
-          ) : null}
-        </span>
-        <Icon name="chevron" size={18} />
-      </button>
-      {children}
-    </li>
   );
 }
 

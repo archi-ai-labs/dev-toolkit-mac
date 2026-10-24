@@ -40,7 +40,7 @@ async function openThenRollOver(later = SUNDAY) {
   at('/identities', 0);
   renderApp();
   await settle();
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${copy.identities.reflect.topRow}`) }));
+  fireEvent.click(screen.getByRole('link', { name: copy.identities.reflect.topRow }));
   await settle();
   expect(hashPath()).toBe(`/review/${WEEK}`);
   act(() => setFixedNow(later));

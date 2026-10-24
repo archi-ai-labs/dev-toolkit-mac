@@ -1,58 +1,193 @@
-/* "Dễ thấy" over "Đặt sách lên bàn ăn", with Sửa on the right; rows split by a hairline. */
-.list {
+/* Mẹo cho dễ làm: the progress bar, then one card per tip. */
+.tips {
   display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
 }
 
-.row {
+.progress {
   display: grid;
-  gap: 2px;
-  padding-block: var(--space-2);
+  gap: var(--space-1);
 }
 
-.row + .row {
-  border-block-start: 1px solid var(--color-border);
+/* Five equal steps; a tip in use is a built thing, so its step is Mực tím. */
+.bar {
+  display: flex;
+  gap: var(--space-1);
 }
 
-.label {
+.segment {
+  flex: 1;
+  block-size: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+.segmentOn {
+  background: var(--color-violet);
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.used {
+  background: var(--color-card);
+}
+
+/* An unused tip is an outline waiting to be filled. */
+.unused {
+  border: 1.5px dashed var(--color-spine);
+}
+
+/* The motive reads as the reason behind the rest: a faint violet wash over the card colour. */
+.motive.used,
+.motive.unused {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-violet) 14%, var(--color-card)), var(--color-card));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+  color: var(--color-ink);
+}
+
+.used .icon {
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+}
+
+.names {
+  flex: 1;
+  display: grid;
+  min-inline-size: 0;
+}
+
+.name {
   font: var(--text-body);
   font-weight: 600;
   color: var(--color-ink);
 }
 
-.value {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-inline-size: 0;
-  margin: 0;
-}
-
-/* The field needs the whole width. */
-.editing .value {
-  display: block;
-}
-
-.text {
-  flex: 1;
-  display: grid;
-  gap: var(--space-1);
-  min-inline-size: 0;
-}
-
-.main {
-  font: var(--text-body);
-  color: var(--color-ink);
-}
-
-/* An empty row asks its question in Chì, where the value will go. */
-.prompt {
+.why {
   font: var(--text-meta);
   color: var(--color-pencil);
 }
 
-.edit {
+.check {
+  display: grid;
   flex: none;
-  margin-inline-start: auto;
+  color: var(--color-violet);
+}
+
+/* The same yellow as the count on the main page: what is still unused. */
+.dot {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  margin-inline: 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-attention);
+}
+
+.value {
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+.actions button {
+  gap: var(--space-1);
+}
+
+.whyButton {
+  color: var(--color-pencil);
+  font: var(--text-meta);
+}
+
+.whyButton[aria-expanded='true'] {
+  color: var(--color-ink);
+}
+
+/* "Vì sao?": the study's number in yellow, what it measured, then the source in Chì. */
+.fact {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-sheet);
+}
+
+.factNumber {
+  font: var(--text-title);
+  font-weight: 700;
+  color: var(--color-attention);
+}
+
+.factText {
+  font: var(--text-meta);
+  color: var(--color-ink);
+}
+
+.factSource {
+  margin-block-start: var(--space-1);
+  font: var(--text-small);
+  font-weight: 400;
+  color: var(--color-pencil);
+}
+
+/* ---------- Editing in the card ---------- */
+
+.suggest {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* Wrapping, never scrolling sideways inside a card. */
+.suggestChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.suggestChip {
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-spine);
+  border-radius: var(--radius-full);
+  font: var(--text-meta);
+  color: var(--color-ink);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.suggestChip:active {
+  transform: scale(0.96);
 }
 
 .selectField {
@@ -66,11 +201,12 @@
   color: var(--color-ink);
 }
 
-/* ---------- Chuẩn bị một lần ---------- */
+/* ---------- Setup tasks, inside the card of their tip ---------- */
 
 .tasks {
   margin: 0;
-  padding: 0;
+  padding: var(--space-2) 0 0;
+  border-block-start: 1px solid var(--color-border);
   list-style: none;
 }
 
@@ -80,9 +216,14 @@
   align-items: center;
   gap: var(--space-3);
   min-block-size: var(--check-hit);
-  font: var(--text-body);
+  font: var(--text-meta);
   color: var(--color-ink);
   cursor: pointer;
+}
+
+.taskTicked .taskText {
+  color: var(--color-pencil);
+  text-decoration: line-through;
 }
 
 .checkbox {
@@ -91,4 +232,17 @@
   block-size: 22px;
   margin: 0;
   accent-color: var(--color-violet);
+}
+
+.taskNote {
+  padding-inline-start: calc(22px + var(--space-3));
+  font: var(--text-small);
+  font-weight: 600;
+  color: var(--color-violet);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suggestChip:active {
+    transform: none;
+  }
 }

@@ -65,7 +65,7 @@ export const today = {
   prepLine: (text: string) => `Chuẩn bị: ${text}`,
   nowLine: (time: string) => `Bây giờ ${time}`,
   collapsed: (n: number) => `${n} việc khác`,
-  sleepBand: (duration: string) => `Ngủ, ${duration}`,
+  sleepBand: (duration: string) => `Ngủ ${duration}`,
 
   // ----- habit row (height budget: label + lines A, B, C) -----
   placeLine: (location: string) => `ở ${placePhrase(location)}.`,
@@ -73,9 +73,11 @@ export const today = {
   bundleLockedNoPlace: (wanted: string) => `Sau đó được: ${wanted}`,
   bundleUnlocked: (wanted: string) => `Giờ bạn được: ${wanted}`,
   newMarker: 'mới',
-  tallyCount: (n: number) => `${n} phiếu`,
-  tallyLabel: (total: number, statement: string, windowCount: number) =>
-    `${total} phiếu cho người ${statement}, ${windowCount} phiếu trong 4 tuần gần đây`,
+  /** After the seven dots of this week on a habit row: every time it was done, never reset. */
+  tallyCount: (n: number) => `${n} lần`,
+  /** How the seven dots read. */
+  weekLabel: (days: number, total: number) =>
+    `${days > 0 ? `Tuần này đã làm ${days} ngày` : 'Tuần này chưa làm'}, tổng cộng ${total} lần`,
   missedOnceYesterday: 'Hôm qua lỡ, chuyện bình thường. Hôm nay chỉ cần làm như mọi lần.',
   missedOnceEarlier: 'Lần trước lỡ, chuyện bình thường. Hôm nay chỉ cần làm như mọi lần.',
   taskLine: (text: string) => `Chuẩn bị một lần: ${text}`,
@@ -87,8 +89,8 @@ export const today = {
     pendingAfterMiss: 'chưa làm hôm nay, lần trước đã lỡ',
     done: 'đã ghi hôm nay, chạm lần nữa để bỏ đánh dấu',
     skipped: 'hôm nay đã nghỉ',
-    notScheduled: 'hôm nay không có lịch, chạm để ghi thêm một phiếu',
-    beforeStart: 'chưa đến ngày bắt đầu, chạm để ghi thêm một phiếu',
+    notScheduled: 'hôm nay không có lịch, chạm để ghi thêm một lần',
+    beforeStart: 'chưa đến ngày bắt đầu, chạm để ghi thêm một lần',
     paused: 'đang tạm dừng, chạm để mở chi tiết',
   },
 
@@ -103,10 +105,26 @@ export const today = {
   backupReminder: (when: string) => `Dữ liệu chỉ nằm trên máy này. Lần sao lưu gần nhất: ${when}.`,
   backupNever: 'chưa có',
   backupLater: 'Để sau',
-  jumpPill: (name: string, n: number) => `Còn ${n} thói quen. Tiếp theo: ${name}`,
+  jumpPill: (name: string) => `Tiếp theo: ${name}`,
 
   // ----- T1a entry sheet -----
   entry: {
+    /** The three items of the main page, each a page of the sheet (SPEC §4 T1a). */
+    pages: { gio: 'Giờ, nơi, lịch', ten: 'Tên và ghi chú', 'thu-tu': 'Thứ tự trong ngày' },
+    backTo: (label: string) => `Quay lại ${label}`,
+    /** "06:50, ở bếp, hằng ngày": the time and the place when set, then how often. The caller passes the
+     *  schedule as it reads mid-sentence. */
+    when: (schedule: string, time?: string, location?: string) =>
+      `${time ? `${time}, ` : ''}${location ? `ở ${placePhrase(location)}, ` : ''}${schedule}`,
+    orderSub: 'Lên, xuống',
+    orderBetween: (prev: string, next: string) => `Đang ở giữa “${prev}” và “${next}”.`,
+    orderAfter: (prev: string) => `Đang ở sau “${prev}”.`,
+    orderBefore: (next: string) => `Đang ở trước “${next}”.`,
+    orderFixed: { wake: 'Việc này luôn ở đầu ngày.', sleep: 'Việc này luôn ở cuối ngày.' },
+    ratingAsk: 'Việc này giúp hay cản bạn?',
+    /** On the three rating tiles, short enough to sit side by side on a 320px screen. */
+    ratingShort: { '+': 'Có giúp', '=': 'Bình thường', '-': 'Đi ngược' },
+    removeSub: 'Có thể hoàn tác ngay sau đó',
     addHabit: '+ Thêm thói quen sau việc này',
     rateFirst: 'Đánh giá từng việc trước khi thêm thói quen',
     labelField: 'Tên việc',
@@ -117,8 +135,7 @@ export const today = {
     durationUnit: 'phút',
     locationField: 'Ở đâu',
     scheduleField: 'Diễn ra',
-    ratingField: 'Đánh giá',
-    ratingNote: 'Vì sao?',
+    ratingNote: 'Vì sao việc này giúp hay cản bạn?',
     rushedSwitch: 'Lúc này thường vội',
     orderGroup: 'Thứ tự trong ngày',
     up: 'Lên',

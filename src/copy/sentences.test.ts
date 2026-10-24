@@ -9,6 +9,7 @@ import {
   cueLead,
   habitRowName,
   identityLine,
+  identityParts,
   lowerFirst,
   noteWithChip,
   placePhrase,
@@ -183,6 +184,23 @@ describe('habitRowName', () => {
   });
 });
 
+describe('identityParts', () => {
+  const join = (parts: { text: string }[]) => parts.map((p) => p.text).join('');
+
+  it('reads as identityLine, with only what the user wrote marked as their own', () => {
+    for (const list of [[], ['đọc sách'], ['đọc sách', 'giữ sức khỏe'], ['đọc sách', 'giữ sức khỏe', 'viết code cẩn thận']]) {
+      expect(join(identityParts(list))).toBe(identityLine(list));
+    }
+    const parts = identityParts(['đọc sách', 'giữ sức khỏe.']);
+    expect(parts.filter((p) => p.own).map((p) => p.text)).toEqual(['đọc sách', 'giữ sức khỏe']);
+    expect(parts.filter((p) => !p.own).map((p) => p.text)).toEqual(['Tôi là người ', ' và người ', '.']);
+  });
+
+  it('drops the full stop for a title', () => {
+    expect(join(identityParts(['đọc sách'], false))).toBe('Tôi là người đọc sách');
+  });
+});
+
 describe('identityLine', () => {
   it('joins statements with commas and "và"', () => {
     expect(identityLine([])).toBe('');
@@ -200,8 +218,8 @@ describe('identityLine', () => {
 });
 
 describe('voteLine', () => {
-  it('counts one vote for the person', () => {
-    expect(voteLine('đọc sách')).toBe('+1 phiếu cho người đọc sách');
+  it('counts one more time as the person, without the word "phiếu"', () => {
+    expect(voteLine('đọc sách')).toBe('+1 lần là người đọc sách');
   });
 });
 

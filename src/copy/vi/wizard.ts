@@ -191,7 +191,7 @@ export const wizard = {
       note: 'Ghi lại chỉ cần một chạm, ngay trên dòng thói quen ở mục Ngày.',
     },
     motive: {
-      name: 'Mong muốn',
+      name: 'Lý do của bạn',
       prompt: 'Điều bạn thật sự muốn khi làm việc này',
       placeholder: 'đầu óc thư thả trước giờ làm',
     },

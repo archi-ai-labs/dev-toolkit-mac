@@ -1,6 +1,11 @@
 .screen {
-  /* The room AppShell keeps for the jump pill, so the foot of the day is never covered by it. */
-  padding: var(--space-4) 0 calc(var(--float-bottom) + var(--space-5));
+  /* Its own stacking context: the sky (DaySky) sits at z-index -1 inside it, over the paper and under
+     every row. The sheets are top-layer dialogs, so they are not held in it. */
+  position: relative;
+  z-index: 0;
+  padding: var(--space-4) var(--gutter) var(--space-5);
+  /* The sky runs edge to edge of the column, under the gutters. */
+  margin-inline: calc(-1 * var(--gutter));
 }
 
 .header {

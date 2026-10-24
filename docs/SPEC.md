@@ -60,7 +60,7 @@ This spec is the single source of truth for v1. Where it differs from the archit
 | Results lag effort (plateau) | "Về phương pháp" card | v1 |
 | Inversion of the four laws (breaking bad habits) | "Về phương pháp" card `bot` with the tool `Chọn việc muốn bớt`, and the break plan started by `Bớt việc này` on a '−' entry: cue and need, one-time changes that hide the cue or add a step, reframe and sentence to say out loud, replacement habit (Flow D, §13) | concept v1, tool v1.1 |
 | Habit contract, accountability partner | "Kém thỏa mãn hơn" on the break plan, and the contract card shared as text through the system share sheet (§13.4 B4) | v1.1 |
-| Avoidance tracking | AvoidControl on a plan row on Ngày, adding to a hollow Chì pile that a slip never lowers; neutral slips and the two-slips check on the plan sheet (§13.4, §13.5) | v1.1 |
+| Avoidance tracking | "Vừa tránh được" on a plan row on Ngày, adding to a total that a slip never lowers; neutral slips and the two-slips check on the plan sheet (§13.4, §13.5) | v1.1 |
 | Goldilocks rule / feel rating | Toast choices, Hôm nay on the habit sheet, Mức advice (§14) | v1.2 |
 | Weekly review, Scorecard re-run diff | R1, S1–S3 (§14) | v1.2 |
 | Decisive moments, social norms, experiments | Not in UI | later |
@@ -84,6 +84,7 @@ Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
 | `#/onboarding/summary` | O5 Đây là một ngày của bạn | |
 | `#/` | T1 Ngày của bạn | If `onboardingStep !== 'done'`, redirect to that step's route |
 | `#/entry/:id` | T1a Entry sheet (over T1) | Unknown id → `/` |
+| `#/entry/:id/{gio\|ten\|thu-tu}` | A page of the T1a sheet | As `#/entry/:id` |
 | `#/habit/:id` | T1b Habit sheet (over T1) | Unknown id → `/` |
 | `#/habit/:id/{tien-do\|muc\|meo\|chinh}` | A page of the T1b sheet | Unknown id → `/`; another page name → `/` |
 | `#/habit/:id/edit` | T1c Edit habit (full screen) | |
@@ -99,6 +100,7 @@ Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
 | `#/break/pick` | B0 Chọn việc muốn bớt (v1.1, full screen) | The global onboarding guard |
 | `#/break/new/:entryId/:step` | BW plan wizard (v1.1, full screen): `cue`, `levers`, `review` | Entry unknown or archived → `/`. A live plan on the entry → `/break/:planId`. Any other `canStartPlan` refusal → `/entry/:entryId`. No matching draft → unwind to `wizardBase`, or `/entry/:entryId` on a deep link. Unknown step → `cue` |
 | `#/break/:id` | B1 plan sheet (v1.1, over T1), `id !== 'pick'` | Unknown id, or a plan whose entry is deleted → `/`. An ended plan opens read-only |
+| `#/break/:id/{tien-do\|cach-bot\|thay-the\|chinh}` | A page of the B1 sheet | As `#/break/:id`. An ended plan shows its one read-only page |
 | `#/break/:id/edit/:part` | B2 edit one part (v1.1, full screen): `who`, `cue`, `hide`, `attract`, `block`, `contract` | Unknown plan → `/`. Ended plan or unknown part → `/break/:id` |
 | `#/break/:id/reflect` | B3 Nhìn lại (v1.1, full screen) | Plan not active, or review not due → `/break/:id` |
 | `#/break/:id/contract` | B4 Thẻ cam kết (v1.1, full screen) | Ended plan → `/break/:id`. Neither partner nor consequence → `/break/:id/edit/contract`, or back to `/break/:id` when returning from its own `Sửa` |
@@ -332,25 +334,27 @@ Global rules:
 | Time column | x16–56, right-aligned, fixed-width box, 14/20 with `tabular-nums` |
 | Spine | x68, 2px, `--color-spine`, `aria-hidden` |
 | Entry node | 10px filled Chì circle centred on the spine. Hollow when not scheduled today |
-| Entry label | x84–326, Thân 16/24 500, max 2 lines, then ellipsis |
-| Rating glyph | column x334–374, 16px glyph centred at x354, Chì, `aria-hidden` |
+| Entry label | x84–374, Thân 16/24 500, max 2 lines, then ellipsis |
+| Rating | **Not drawn** (2026-10-24: a + = − beside every entry read as noise). It stays in the label's accessible name, "…, đánh giá: có giúp" |
 | Habit branch | from the spine to x88 (12px curve), then a 6px Mực tím square node at x88 |
 | Chain connector | habits chained after a habit share the column; a vertical 2px Mực tím connector at x88 joins them. No indent at any depth |
-| Habit label | x100–318, Thân 16/24 600, Mực |
-| Habit lines | the lines under the label start at x100, max width 218px |
+| Habit card | `--color-card`, `--radius-md`, from x97 (just right of the square node) to the right edge, behind the label, its lines and the check |
+| Habit label | x104–318, Thân 16/24 600, Mực |
+| Habit lines | the lines under the label start at x104, max width 214px |
 | Check control | visible 28px at centre x352; hit area 48×48 at x328–376 |
 | Label hit area | x84–320, which opens the habit sheet. The 8px gap to the check hit area is dead space |
 
 **Left-handed mode** (`settings.handedness = 'left'`) mirrors only the check control: it moves into the time column (visible centre x36, hit area x12–60). Habit rows show no time. Nothing else moves.
 
 **Habit row height budget.** A row is the label plus at most 3 lines:
-- **Line A (place line).** "ở bàn ăn." When a bundle exists and today is not done, it reads "ở bàn ăn. Sau đó được: lướt tin 5 phút". After check-off it becomes "Giờ bạn được: lướt tin 5 phút" in Mực. For 3s after check-off it is replaced by "+1 phiếu cho người đọc sách" in Mực tím, which is also announced through `role=status`.
-- **Line B (tally strip),** 24px.
+- **Line A (place line).** "ở bàn ăn." When a bundle exists and today is not done, it reads "ở bàn ăn. Sau đó được: lướt tin 5 phút". After check-off it becomes "Giờ bạn được: lướt tin 5 phút" in Mực. For 3s after check-off it is replaced by "+1 lần là người đọc sách" in Mực tím, which is also announced through `role=status`.
+- **Line B (this week),** 24px: seven 8px dots, Monday first, Mực tím where the habit was done and today ringed in Mực, then "{n} lần" (`totalReps`) in Chì. One `role="img"` read as "Tuần này đã làm {k} ngày, tổng cộng {n} lần". Today's dot pops in after a check-off (none under reduced motion). It replaced the tally strip on ô-li and the word "phiếu" (2026-10-24).
 - **Line C (rhythm line or the amber block).** The amber block may use up to 4 lines of text plus a row of buttons. It is the only exception, and it is shown only in `missedTwice`.
 - **Task line.** Pending one-time tasks show on line C only when there is no rhythm line: "Chuẩn bị một lần: đặt sách lên bàn ăn" with a 44px checkbox.
 
 ```
 ┌──────────────────────────────────────────────┐
+│     ( ↑ Tiếp theo: Mở sách, đọc 1 trang )    │  jump pill, top, only while the habit is out of view
 │ Thứ Năm, 22 tháng 10                         │  Phụ, Chì
 │ Tôi là người đọc sách, người giữ sức khỏe    │  22/30 600
 │ và người viết code cẩn thận.                 │
@@ -359,27 +363,27 @@ Global rules:
 │ [ Đã làm ] [ Nghỉ có lý do ] [ Không làm ]   │  44px secondary buttons
 │ Để sau                                       │
 │                                              │
-│ 06:30 ●  Chuông báo thức reo              =  │
+│ 06:30 ●  Chuông báo thức reo                 │
 │       │                                      │
-│ 06:32 ●  Lướt điện thoại trên giường      −  │
+│ 06:32 ●  Lướt điện thoại trên giường         │
 │       │                                      │
-│ 06:50 ●  Đánh răng                        +  │
-│ 07:00 ●  Pha cà phê                       =  │
+│ 06:50 ●  Đánh răng                           │
+│ 07:00 ●  Pha cà phê                          │
 │       ╰─■ Mở sách, đọc 1 trang  mới     ◯    │  pending
 │         │ ở bàn ăn. Sau đó được: lướt        │
-│         │ ▢▢▢▢▢ ▢▢▢ ⊏  23 phiếu              │  tally strip on ô-li
+│         │ • ● ● • ◉ • •  23 lần              │  this week's seven dots, on the card
 │         ■ Viết 1 dòng vào sổ            ◎    │  chained, pending after a miss
 │           ở bàn ăn                           │
 │           Hôm qua lỡ một lần, chuyện bình    │
 │           thường. Hôm nay bản 2 phút là đủ.  │
-│ 07:15 ●  Ăn sáng cùng gia đình            +  │
+│ 07:15 ●  Ăn sáng cùng gia đình               │
 │ ───────── Bây giờ 07:40 ──────────────────── │  Mực tím 1px + label
-│ 07:45 ●  Chạy xe đi làm                   =  │
+│ 07:45 ●  Chạy xe đi làm                      │
 │       ┊  5 việc khác                         │  collapsed run, 48px
 │       ┊  5 tiếng                             │  compressed gap
-│ 18:30 ●  Về đến nhà                       =  │
+│ 18:30 ●  Về đến nhà                          │
 │       ╰─■ Trải thảm, giãn cơ 1 động tác ◯    │
-│           ▢▢▢ ⊏  14 phiếu                    │
+│           ● • • • ◉ • •  14 lần              │
 │           Đã lỡ hai lần theo lịch gần nhất.  │  amber block
 │           Thường là do một trong hai điều:   │
 │           thói quen đang hơi khó, hoặc tín   │
@@ -387,19 +391,16 @@ Global rules:
 │           [ Giảm cường độ ] [ Đổi việc gắn vào]│
 │           [ Tạm dừng ]                       │
 │           Giữ nguyên, hôm nay tôi làm        │
-│ 23:30 ●  Đi ngủ                           −  │
-│ ░░░░░░░ Ngủ, khoảng 7 giờ ░░░░░░░░░░░░░░░░░░ │  8% Chì tint band, 56px
+│ 23:30 ☾  Đi ngủ                              │  moon in place of the node
+│ ░░░░░░ Ngủ khoảng 7 tiếng ░░░░░░░░░░░░░░░░░░ │  8% Chì tint band, 56px
 │                                              │
 │ Thêm thói quen mới                           │  secondary button
-│        ┌──────────────────────────────┐      │
-│        │ Tiếp theo: Mở sách, còn 3    │      │  jump pill, thumb zone
-│        └──────────────────────────────┘      │
 ├──────────────────────────────────────────────┤
 │    Ngày          Bản thân          Cài đặt   │
 └──────────────────────────────────────────────┘
 ```
 
-**Tally glyph in the wireframe.** `▢` is a full group (four sides plus a diagonal) and `⊏` is a partial group. The real UI draws them in SVG.
+**Week dots in the wireframe.** `●` is a day done, `•` a day not done, `◉` today. Each habit (label, lines and check) sits on its card, which the wireframe leaves out.
 
 **Check control shapes.** Shape is the primary signal, the text line is secondary, and color is never the only cue. All shapes are 28px visible, centred in the 48px hit area.
 
@@ -415,7 +416,7 @@ Global rules:
 
 **Header**
 - Date line "Thứ Năm, 22 tháng 10".
-- Identity line from `identityLine(activeIdentities)`; tapping it goes to `/identities`. With no identity the line is omitted.
+- Identity line from `identityLine(activeIdentities)`, drawn in two colours by `IdentityText` (2026-10-24: one colour read as a slogan and hid which part was the user's): the fixed words ("Tôi là người", ", người", " và người", the full stop) in Chì 500, each statement the user wrote in Mực tím 700. It reads as one sentence. Tapping it goes to `/identities`. With no identity the line is omitted.
 - There is no Scorecard tally and no counts in the header.
 
 **Blocks above the timeline,** in this order, each shown only when relevant:
@@ -430,21 +431,26 @@ Global rules:
 - A habit row's accessible name is "Sau khi pha cà phê: Mở sách, đọc 1 trang".
 - The check button carries `aria-pressed` and the name "Đã làm: Mở sách, đọc 1 trang".
 - Prep lines show under their earlier entry in Phụ Chì: "Chuẩn bị: kẹp sẵn bút chì vào trang đang đọc". They have no control.
-- **Now line.** "Bây giờ 07:40", shown only when bracketed (§8.3).
+- **Now line.** "Bây giờ 07:40", shown only when bracketed (§8.3): a filled Mực tím label (`--color-on-violet`, Phụ 600, `--radius-full`), a 2px Mực tím line across the row, and a 14px Mực tím dot on the spine ringed in paper, which sends out a ring three times when it appears (4.8 s; none under reduced motion). 2026-10-24: a 1px line read as faint.
+- **The day gone by** (`pastItems`). Rows above the now line, or every row once the day's last timed entry has passed, carry `.past` and `data-past`: their spine segment is Mực tím and 3px, entry nodes are Mực tím and entry labels Chì; the sky over them is veiled (`--sky-veil`, down to the middle of the now line). The rest of the day keeps Mực labels and the full sky, so what is left stands out.
 - **Compressed gap.** For gaps over 120 minutes: a dotted spine segment with the label "5 tiếng" in Phụ Chì.
 - **Collapsed run.** "{n} việc khác" (48px row). Tapping expands it for the session.
-- **Sleep band.** Shown when both bookend times are known.
+- **Sleep band.** "Ngủ khoảng 7 tiếng rưỡi", shown when both bookend times are known. Hours are "tiếng", never "giờ": "7 giờ rưỡi" reads as half past seven.
+- **Bookends.** "Thức dậy" shows an 18px half sun in `--color-amber-text` rising over its horizon line, its rays brightening; "Đi ngủ" an 18px moon in Mực tím rocking gently, with a 3px star twinkling at its corner. Both sit in place of the node, centred on it, and move with the sky (below). The spine breaks around the icon (it cannot be covered, the sky shows through), and on the first row it starts under the sun.
+- **Sky** (2026-10-24, `DaySky`, `sky.ts`). Behind the timeline, edge to edge of the column, from 44px above "Thức dậy" to 44px below "Đi ngủ" (fading in and out there; the header and the foot keep the paper). Its colours follow the clock: `--sky-dawn` at waking up, `--sky-morning` 08:00, `--sky-day` 11:00, `--sky-afternoon` 15:00, `--sky-sunset` 17:30, `--sky-dusk` 18:15, `--sky-night` from 19:00 to going to bed; an hour outside the waking day is held at its end (a bed time after midnight counts as the same night). Each colour sits at the y where its hour falls between the timed entry rows (`[data-time]`), so the sky stretches with the day: "Thức dậy" is always at dawn and "Đi ngủ" at night. A soft glow (`--sky-glow`) sits right of the first row. Every stop, and every mix between two, keeps `--sky-pencil` and Mực tím text at 4.5:1 or more; the timeline uses `--sky-pencil` as its Chì (a shade darker in light). Habit and plan cards stay on `--color-card`. No sky with fewer than two timed rows, or without both bookend times.
+- **Things in the sky.** One kind per part of the day, spaced along it: rising motes from waking up to 08:00, drifting clouds 08:30–16:00, gliding birds 16:30–17:50, fireflies 18:00–19:30, twinkling stars from 19:00 to just past going to bed (`--sky-mote`, `-cloud`, `-bird`, `-firefly`, `-star`). A part too short on screen gets none. They, the bookend icons and the sun's rays move only for 5 s after the screen opens or scrolls (`--sky-play`), then rest (WCAG 2.2.2), and never under reduced motion.
+- **Sun and moon arc.** A 30px half circle on the column's right edge, centred between the top and the tab bar, under the rows (cards slide over it), `aria-hidden`. It shows the hour at 40% of the viewport, the height Ngày opens on: from waking up to 18:00 the sun goes over the arc top to bottom, red and large low down, small and bright with long rays at the top (`--sun-rise`, `--sun-noon`, `--sun-set`); over its last 15 minutes it sets into the edge, and the moon (`--moon`) comes up and goes over the arc from 18:00 to going to bed. The part of the arc behind it is drawn in its colour, the rest dotted.
 - **"Thêm thói quen mới"** at the foot: `startDraft({})`, then the wizard.
 - **Foot, in order:** `Thêm thói quen mới`, the review offer (v1.2), the backup reminder row.
 
 **Jump pill**
-- Fixed above the tab bar, centred, with Trang background, 1px Chì 30% border and `--shadow-sheet`. The pill and sheets are the only shadowed surfaces.
-- Text: "Tiếp theo: {twoMinute, truncated to 18 chars}, còn {n}". Hidden when no habit is pending today.
+- Fixed at the top, centred, as wide as its text: frosted Trang (82%, blurred) with a 1px Mực tím 45% edge, Mực text (Phụ 600), `--radius-full`, `--shadow-float`, and a 32px Mực tím circle with an arrow pointing up or down to where the habit is. It shows only while the next pending habit is out of view (an IntersectionObserver with 72px kept clear at the top and 96px at the bottom) and is gone while that row is on screen. The pill and sheets are the only shadowed surfaces. (2026-10-24: at the bottom, white with a border, it read as a faint notice; then, filled Mực tím at the bottom, the user asked for it at the top in the sky's colours.)
+- Text: "Tiếp theo: {twoMinute, truncated to 24 chars}". The count of what is left was dropped; the rows show it. Hidden when no habit is pending today.
 - A tap scrolls the next pending habit to 40% of the viewport and moves focus to its check button.
 
 **On open, or when the logical day changes:** scroll so that `nextUp` is at 40% height. If nothing is pending, scroll to the now line. If there is no now line, start at the top. The scroll is instant under reduced motion.
 
-**Toast.** Bottom, above the pill, `role=status`, 5s, or 10s with actions (or feel choices):
+**Toast.** Bottom, above the tab bar, `role=status`, 5s, or 10s with actions (or feel choices):
 - After check-off: "Đã ghi: Mở sách, đọc 1 trang" with `Làm nhiều hơn` and `Hoàn tác`.
 - After `Làm nhiều hơn`: "Đã ghi là làm nhiều hơn. Mức mỗi ngày vẫn là bản 2 phút."
 - Re-tapping a done check undoes it directly, with the toast "Đã bỏ đánh dấu" and `Hoàn tác`.
@@ -462,22 +468,52 @@ Global rules:
 ### T1a Entry sheet (`#/entry/:id`)
 
 Bottom `<dialog>`, max height 90dvh, 20px top radius, Trang background, `--shadow-sheet`. Closing returns to the same scroll position.
-- **Title:** the label (Tiêu đề 22/30).
-- **Primary:** `+ Thêm thói quen sau việc này`. Hidden for `role: 'sleep'`. When ratings are neither finished nor deferred, it shows "Đánh giá ngày của bạn trước đã." and links to `/edit-day/rate`.
-- **Fields,** each saved on blur through `updateEntry`:
-  - Tên việc (text).
-  - Đây là việc xảy ra với tôi (switch, sets `kind: 'event'`), with the helper "Ví dụ: chuông báo thức reo, hết giờ làm."
-  - Khoảng mấy giờ (`<input type="time">`, optional; triggers the out-of-order prompt).
-  - Kéo dài khoảng (number, in phút, optional).
-  - Ở đâu (text).
-  - Diễn ra (schedule segmented control; `Chọn ngày` reveals the day chips T2 T3 T4 T5 T6 T7 CN).
-  - Đánh giá (3 radios: Có giúp / Không giúp, cũng không cản / Đi ngược), plus Vì sao? (text).
-  - Lúc này thường vội (switch).
-- **Order:** `Lên`, `Xuống`. Disabled for bookends, and the wake entry stays first.
-- **`Xóa việc này`.** Hidden for bookends.
+
+The sheet is grouped like T1b (2026-10-24). The main page holds what is decided about the entry: what to do next with it, and its rating. Three items open pages of the same sheet for its fields, `#/entry/:id/{gio|ten|thu-tu}`. Each page has the label above its title as the way back (`Quay lại {label}`); that button, Esc, the scrim and the system back return to the main page, where focus goes back to the item that opened the page.
+
+```
+Main page
+┌────────────────────────────────────┐
+│ ───                                │
+│ Uống cốc nước                      │  Tiêu đề
+│ 06:50, hằng ngày                   │  Phụ
+│ [ + Thêm thói quen sau việc này  ] │  secondary
+│ Việc này giúp hay cản bạn?         │  Thân 600 (legend)
+│ ┌──────┐ ┌──────────┐ ┌─────────┐  │  three radio tiles, 72px
+│ │  👍  │ │    —     │ │   👎    │  │
+│ │Có giúp│ │Bình thường│ │Đi ngược │  │
+│ └──────┘ └──────────┘ └─────────┘  │
+│ Vì sao cần ghi lại ngày?           │  text link → #/about/nhin
+│ [◷] Giờ, nơi, lịch               › │
+│     06:50, hằng ngày               │
+│ [✎] Tên và ghi chú               › │
+│     Uống cốc nước                  │
+│ [⇅] Thứ tự trong ngày            › │
+│     Lên, xuống                     │
+│                                    │
+│ Xóa việc này                     › │  --color-danger, apart
+│ Có thể hoàn tác ngay sau đó        │
+└────────────────────────────────────┘
+```
+
+**Main page**
+- **Title:** the label (Tiêu đề 22/30), with "{time}, {schedule}" under it in Phụ ("06:50, hằng ngày"; the schedule is lowercased mid-line except a day list such as "T2, T4").
+- **Next step:** secondary `+ Thêm thói quen sau việc này`. Hidden for `role: 'sleep'`. When ratings are neither finished nor deferred, it is replaced by the text button "Đánh giá từng việc trước khi thêm thói quen" → `/edit-day/rate`. The break-plan block of §13.4 T1a takes this place on a '−' entry or one with a plan.
+- **"Việc này giúp hay cản bạn?"** Three tiles side by side, icon over a short name: Có giúp (thumb up), Bình thường (a dash), Đi ngược (thumb down). Each tile is a radio of one group (`rateEntry` on change), so arrow keys move the choice; the checked tile has a Mực tím outline over a faint violet wash.
+- **Link** "Vì sao cần ghi lại ngày?" opens `#/about/nhin`.
+- **Items** (links, as on T1b):
+
+| Item | Status line | Page |
+|---|---|---|
+| Giờ, nơi, lịch | "{time}, ở {location}, {schedule}", whichever are set | Khoảng mấy giờ (`<input type="time">`, optional, with the out-of-order prompt), Kéo dài khoảng (number, in phút), Ở đâu, Diễn ra (schedule segmented control; `Chọn ngày` reveals the day chips T2 … CN), Lúc này thường vội (switch) |
+| Tên và ghi chú | The label | Tên việc; Việc này tự xảy ra (switch, sets `kind: 'event'`, with the helper "Ví dụ: chuông báo thức reo, hết giờ làm."); "Vì sao việc này giúp hay cản bạn?" (the rating note) |
+| Thứ tự trong ngày | "Lên, xuống" | "Đang ở giữa “{prev}” và “{next}”." (a `role="status"` line, so a move is read out), then secondary `Lên` and `Xuống` |
+
+- Every field saves on blur through `updateEntry`.
+- **Bookends** have no Thứ tự item: the wake entry stays first and sleep last. Reached by a link, the page says "Việc này luôn ở đầu ngày." or "… cuối ngày." and both buttons are disabled.
+- **`Xóa việc này`**, a full-width row apart at the bottom in `--color-danger`, with "Có thể hoàn tác ngay sau đó". Hidden for bookends.
   - With no dependents, it archives the entry and shows the toast "Đã xóa “{label}”" with `Hoàn tác`.
   - With dependents (`ANCHOR_HAS_DEPENDENTS`), a dialog appears: "Có {n} thói quen đang gắn sau “{label}”. Chuyển sang gắn sau việc nào?" It shows the default `suggestReanchor` as a selected row and `Chọn việc khác`, which expands the full entry list, then `Chuyển và xóa` and `Hủy`.
-- **Link** "Vì sao cần ghi lại ngày?" opens `#/about/nhin`.
 
 ### T1b Habit sheet (`#/habit/:id`)
 
@@ -499,7 +535,7 @@ Main page                                     Tiến độ
 │ [⌐] Cường độ                     › │
 │     Khi đã quen: Đọc sách 20 phút  │
 │ [◌] Mẹo cho dễ làm           (3) › │
-│     2 mẹo, còn 1 việc chuẩn bị     │
+│     Thêm mẹo giúp tăng khả năng…   │
 │ [≡] Chỉnh thói quen              › │
 │     Lịch, tạm dừng, thôi           │
 └────────────────────────────────────┘
@@ -514,7 +550,7 @@ Main page                                     Tiến độ
 |---|---|
 | Tiến độ | "Đã làm {n} lần", or "Chưa làm lần nào" |
 | Cường độ | "Gợi ý: tăng cường độ", "Gợi ý: giảm cường độ" or "Gợi ý: gắn sau việc khác" by `stats.advice`; otherwise "Khi đã quen: {behavior}" |
-| Mẹo cho dễ làm | "{n} mẹo" (filled levers plus the motive), "{n} mẹo, còn {k} việc chuẩn bị" while setup tasks are open, or "Chưa có mẹo nào". While rows are empty, a yellow number (`--color-attention`) before the chevron counts them, read as "Còn {n} mẹo chưa áp dụng"; with "{n} mẹo" it adds up to the five rows. |
+| Mẹo cho dễ làm | "Thêm mẹo giúp tăng khả năng hình thành thói quen" while a tip is unused (no number: no study measured the tips together, and the studies measure different things); then "Còn {k} việc chuẩn bị" while setup tasks are open, else "Đang dùng đủ 5 mẹo". A yellow number (`--color-attention`) before the chevron counts the unused tips, read as "Còn {n} mẹo chưa áp dụng". Each time the main page shows, it bumps and sends out a fading halo three times (3.6 s, under WCAG 2.2.2's 5 s), then stays still; none under reduced motion. |
 | Chỉnh thói quen | "Lịch, tạm dừng, thôi", or "Có một điều nên xem lại" while `issuesFor` finds an anchor issue |
 
 - The sheet never says "phiếu" (2026-10-24: the word read as strange). The count is "lần".
@@ -567,8 +603,10 @@ Main page                                     Tiến độ
 - `shrinkHabit` and `levelUpHabit` also clear `feel` and `feelAsked` from that habit's check-in dated today, so a rating given just before a level change never counts toward the new level. `progress.feelAskedOn` stays, so no other habit is asked that day.
 
 **Mẹo cho dễ làm**
-- Five rows: Dễ thấy, Hấp dẫn, Dễ làm, Thỏa mãn (`satisfying.reward`, the only reward field) and Mong muốn (`laws.motive`). Each row is its name (Thân 600) over its value, with `Sửa` on the right. An empty row shows its question in Chì instead ("Để gì, ở đâu cho dễ thấy?", "Xong thì được làm việc gì bạn thích?", "Chuẩn bị gì trước cho nhanh?", "Xong rồi, điều gì làm bạn dễ chịu?", "Bạn thật sự muốn điều gì?") with `Thêm`.
-- Rows are edited inline with the fields from Flow B. Then "Chuẩn bị một lần": ticking a task shows the toast "Đã xong một việc chuẩn bị. Từ giờ, bắt đầu thói quen này sẽ dễ hơn."
+- A five-step bar (violet steps for tips in use) over "Đang dùng {n}/5 mẹo", then one card per tip: "Lý do của bạn" (`laws.motive`, on a faint violet wash) first, then Dễ thấy, Hấp dẫn, Dễ làm, Thỏa mãn (`satisfying.reward`, the only reward field). Each card is a `region` named by its `h3`: an icon tile (eye, heart, bolt, gift, target), the name over why it helps ("Nhìn thấy là nhớ làm", "Gắn với thứ bạn thích", "Bớt một bước, bớt ngại", "Xong là thấy vui", "Nhắc bạn vì sao mình bắt đầu"), and its state. In use: filled card, violet icon tile and check, the value in Thân 600, `Sửa`. Unused: dashed outline, yellow dot, `+ Thêm mẹo` (`Thêm mẹo {tip}`), or `+ Viết lý do` on the motive.
+- **Vì sao?** (`aria-expanded`, described by the card name) opens the study behind the four levers, from `vi.about.facts`: Dễ thấy "+26%" water sold when a cafeteria put it in sight and reach (Thorndike et al. 2012); Hấp dẫn "+51%" gym visits when audiobooks were gym-only (Milkman et al. 2014, strongest in the first weeks); Dễ làm "5 lần so với 1 lần" gym visits a month at about 6 km against 8 km (Dstillery location data, a correlation); Thỏa mãn, no number (Woolley and Fishbach 2017). Each number is the study's own; none is added to another or applied to a habit it did not measure. The motive has no Vì sao.
+- A card edits in place with the Flow B fields plus "Chọn nhanh": three suggestion chips per tip that fill the field, to keep or change before `Lưu`.
+- One-time setup tasks sit in the card of their lever, as "Làm một lần: {task}". Ticking one strikes it through and shows "Xong! Từ giờ bắt đầu dễ hơn." right under it (a `role="status"` line), with no toast: a toast at the bottom of the sheet covered the card (2026-10-24).
 
 **Chỉnh thói quen**: full-width rows, each named by its action with one line in Chì (its description), and `Thôi thói quen này` apart below in `--color-danger`.
 
@@ -725,58 +763,105 @@ Wizard frame:
 
 ### T2 Bạn đang trở thành (`#/identities`)
 
-- **Title:** "Bạn đang trở thành".
-- **Per active identity**, in `order`:
-  - Statement "Tôi là người {statement}" (Câu hỏi 28/38).
-  - Tally field (`tallyLayout(votes, width, 'field')`) on the ô-li grid.
-  - "Tổng cộng {n} phiếu" (Thân 600).
-  - "Nhịp gần đây: {p7} lần trong 7 ngày, {p30} lần trong 30 ngày" (Phụ).
-  - Habit sentences as 48px rows linking to `/habit/:id`. Paused habits show the suffix "Đang tạm dừng" and an inline `Tiếp tục`.
-  - Secondary button `Thêm thói quen cho người này`, which calls `startDraft({ identity: { existingId } })`.
-  - The statement row links to `/identities/:id`.
-- **Text button** `Thêm một người` opens an inline prefixed input, then `upsertIdentity`.
-- **"Đã cất"** is a collapsed group listing archived identities with their totals.
+Each person is a card (2026-10-24: the paragraph on "phiếu" and the ô-li field read as strange; the screen now says it with numbers, as the sheets do).
+
+```
+┌──────────────────────────────────────────────┐
+│ Người bạn đang trở thành                     │  h1
+│ [▦] Nhìn lại tuần                          › │  item, while a week can be reviewed
+│     12/10 đến 18/10                          │
+│ ┌──────────────────────────────────────────┐ │
+│ │ Tôi là người đọc sách ›               18 │ │  Tiêu đề; the number 32/36 700, Mực tím
+│ │                                      lần │ │
+│ │ • • • ● ◉ • •  tuần này                  │ │  this week's seven dots
+│ │ (✓) Chuẩn bị để tập thể dục            › │ │  filled check: done today
+│ │ ( ) Mở sách, đọc 1 trang               › │ │
+│ │ + Thêm thói quen cho người này           │ │  text button
+│ └──────────────────────────────────────────┘ │
+│ + Thêm câu “Tôi là người…”                   │
+│ Đang bớt                                     │  Mục
+│ [⛨] Bớt: Lướt điện thoại trên sofa         › │  item
+│     Đã tránh 2 lần                           │
+│ Nhìn lại                                     │  Mục
+│ [↺] Kể lại ngày bình thường                › │  item
+│     Lần trước: 22/10/2026                    │
+│ Các lần nhìn lại trước ›                     │  disclosure
+│ Đã cất ›                                     │  disclosure
+└──────────────────────────────────────────────┘
+```
+
+- **Title:** "Người bạn đang trở thành", with no lead and no link about "phiếu".
+- **Per active identity**, in `order`, one card (`--color-card`, `--radius-lg`, a `region` named by its statement):
+  - "Tôi là người {statement}" (Tiêu đề 22/30) with a chevron, linking to `/identities/:id`: "Tôi là người" in Chì 500, the statement in Mực tím 700, as on Ngày's identity line.
+  - Beside it, at the right: `total` (every done check-in of the person's habits, never reset) in 32/36 700, Mực tím once above 0, over "lần".
+  - This week's seven dots (`WeekDots`, as on a habit row): a day is done when any of the person's habits was done on it, retired ones included (`identityWeek`). Read as "Tuần này đã làm {k} ngày", or "Tuần này chưa làm ngày nào"; "tuần này" follows in Chì.
+  - The habits as 48px rows linking to `/habit/:id`, each named by its current level: a 20px mark first, a filled Mực tím circle with a check when it is done today (also read: "…, đã làm hôm nay"), else a hollow Chì ring; then a chevron. Paused habits show "Đang tạm dừng" and an inline `Tiếp tục`.
+  - The person's live plans as items (below).
+  - The text button `+ Thêm thói quen cho người này`, which calls `startDraft({ identity: { existingId } })`.
+- **Text button** `+ Thêm câu “Tôi là người…”` opens an inline prefixed input, then `upsertIdentity`.
+- **"Đang bớt"** (Mục): live plans with no active identity, as items (a shield icon, "Bớt: {label}", "Đã tránh {n} lần"), each opening its plan sheet.
+- **"Đã cất"** is a collapsed group listing archived identities with "Tổng cộng {n} lần".
 - **Empty state:** "Bạn chưa viết câu “Tôi là người…” nào." with primary `Viết câu đầu tiên`, which opens the inline input.
 - **v1.2 (§14.4 Bản thân).**
-  - **Top row** "Nhìn lại tuần", with the sub "{dd/MM} đến {dd/MM}" (for example "12/10 đến 18/10"), under the "Vì sao gọi là phiếu?" link (`identities.why`, to the phieu card). The screen title carries the lead (`identities.lead`, Phụ Chì) when at least one active identity exists: "Mỗi lần bạn làm một thói quen là một phiếu cho người bạn muốn trở thành. Mỗi phiếu là một nét gạch bên dưới." With no active identity (the empty state, or only archived ones) there are no strokes to point at, so the lead is `identities.leadNoStrokes`, the first sentence alone: "Mỗi lần bạn làm một thói quen là một phiếu cho người bạn muốn trở thành." The link stays either way, and "Đã cất" totals in phiếu stay explained. The top row shows while `canOpenReview(data, reviewWeek(today), today)` holds and no review is saved for that week, ignores `reviewDismissedWeek`, and opens R1 through `useOpenReview`.
-  - **"Nhìn lại"** (SectionHeading, before "Đã cất"): the row `Kể lại ngày bình thường` with the sub "Lần trước: {dd/MM/yyyy}" or "Chưa có lần nào", which starts the re-run (`useStartRerun`), then the collapsed disclosure "Các lần trước". It lists saved weeks with at least one note ("Tuần từ {dd/MM} đến {dd/MM}", opening R1) and runs that have a predecessor ("Ngày bình thường, {dd/MM/yyyy}", opening S3), newest first. The baseline run is never a row, and the disclosure is hidden when the list is empty.
-  - The identity tallies, counts and plan rows do not change.
+  - **Top item** "Nhìn lại tuần" (a week icon), with the line "{dd/MM} đến {dd/MM}" (for example "12/10 đến 18/10"), right under the title. It shows while `canOpenReview(data, reviewWeek(today), today)` holds and no review is saved for that week, ignores `reviewDismissedWeek`, and opens R1 through `useOpenReview`.
+  - **"Nhìn lại"** (SectionHeading, before "Đã cất"): the item `Kể lại ngày bình thường` (a clock turning back) with the line "Lần trước: {dd/MM/yyyy}" or "Chưa có lần nào", which starts the re-run (`useStartRerun`), then the collapsed disclosure "Các lần nhìn lại trước". It lists saved weeks with at least one note ("Tuần từ {dd/MM} đến {dd/MM}", opening R1) and runs that have a predecessor ("Kể lại ngày bình thường, {dd/MM/yyyy}", opening S3), newest first. The baseline run is never a row, and the disclosure is hidden when the list is empty.
+- Items are links as on the sheets (`PageItem`): the name is the title, the line is the description.
 
 ### T2a Identity detail (`#/identities/:id`)
 
 - Statement input with the fixed prefix, then `Lưu`.
 - Collapsed "Kết quả mong muốn (không bắt buộc)".
 - The habit list.
-- `Cất đi`: dialog "Cất người này đi? Phiếu đã có vẫn được giữ." with `Cất đi` and `Hủy`.
+- `Cất đi`: dialog "Cất câu này đi?" with "Câu này sẽ chuyển xuống nhóm Đã cất ở cuối trang. Các lần đã làm vẫn được giữ…", `Cất đi` and `Hủy`.
   - When the identity has active habits, the copy becomes "Còn {n} thói quen cho người này. Hãy chuyển chúng sang người khác hoặc thôi chúng trước." with only `Đã hiểu`.
 - Archived identities show `Lấy lại`.
 
 ### T3 Cài đặt (`#/settings`)
 
-Groups use Mục headings, rows are at least 48px, and there are no boxes.
+Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục heading over a `--color-card` card, rows of at least 56px split by hairlines, each with its name (and a Chì line) at the left and its value or control at the right. Deleting everything sits apart below the groups.
 
-1. **Phương pháp**
-   - `Về phương pháp` → `/about`.
-   - `Sửa ngày bình thường` → `/edit-day`.
-2. **Giao diện**
-   - "Giao diện": `Theo máy | Sáng | Tối`. Writes `settings.theme` and localStorage `nep:theme` (in try/catch).
-   - "Tay cầm máy": `Tay phải | Tay trái`, with the helper "Đổi bên của nút ghi lại trên các dòng thói quen."
+```
+┌──────────────────────────────────────────────┐
+│ Cài đặt                                      │
+│ Hiển thị                                     │
+│ ┌──────────────────────────────────────────┐ │
+│ │ Giao diện                     Theo máy › │ │  native <select> over the row
+│ │ Tay cầm máy                       Phải › │ │
+│ │ Rung khi ghi lại                  [●  ]  │ │
+│ └──────────────────────────────────────────┘ │
+│ Ngày                                         │
+│ │ Ngày mới bắt đầu lúc           [04:00]   │ │
+│ │ Sửa ngày bình thường                   › │ │
+│ Dữ liệu                                      │
+│ │ Sao lưu ra tệp              Chưa có  (!) │ │  yellow "!" until the first backup
+│ │ Khôi phục từ tệp                       › │ │
+│ │ Xem thử dữ liệu mẫu                    › │ │
+│ Phương pháp                                  │
+│ │ Về phương pháp                         › │ │
+│                                              │
+│ Xóa toàn bộ dữ liệu                        › │  --color-danger
+└──────────────────────────────────────────────┘
+```
+
+1. **Hiển thị**
+   - "Giao diện": `Theo máy`, `Sáng` or `Tối`, chosen with the device's own picker (an invisible `<select>` over the row, named by the row). Writes `settings.theme` and localStorage `nep:theme` (in try/catch).
+   - "Tay cầm máy": `Phải` or `Trái`, the same way, with the line "Nút ghi lại ở mục Ngày nằm về phía tay này." as its description.
    - "Rung khi ghi lại": switch, shown only when `navigator.vibrate` exists or the app is native.
-3. **Ngày**
-   - "Ngày mới bắt đầu lúc": time input, default 04:00, with the helper "Việc làm sau nửa đêm nhưng trước giờ này vẫn tính cho hôm trước."
-4. **Dữ liệu**
-   - "Dữ liệu chỉ nằm trên máy này. Dùng sao lưu để chuyển sang máy khác."
-   - "Lần sao lưu gần nhất: {chưa có | hôm nay | {n} ngày trước}".
-   - `Sao lưu ra tệp`, then the toast "Đã tạo tệp sao lưu." and `lastExportAt` is set.
+2. **Ngày**
+   - "Ngày mới bắt đầu lúc": time input at the right, default 04:00, with the line "Việc làm sau nửa đêm nhưng trước giờ này vẫn tính cho hôm trước." as its description.
+   - `Sửa ngày bình thường` → `/edit-day`.
+3. **Dữ liệu**
+   - `Sao lưu ra tệp`, with the line "Dữ liệu chỉ nằm trên máy này" and, at the right, when the last backup was: "Chưa có", "Hôm nay" or "{n} ngày trước" (read as "Lần sao lưu gần nhất: …"). Before the first backup a yellow "!" (`--color-attention`) follows it. The tap makes the backup: the toast "Đã tạo tệp sao lưu." and `lastExportAt` is set. In the demo the line is "Bạn đang xem dữ liệu mẫu. Tệp sao lưu tạo từ đây vẫn chứa dữ liệu thật của bạn, không có dữ liệu mẫu." and no date shows.
    - `Khôi phục từ tệp` → `/settings/import`.
-   - iOS Safari, non-standalone only: "Dùng Nếp từ màn hình chính" with "Thêm Nếp vào màn hình chính rồi khôi phục từ tệp sao lưu ở đó. Dữ liệu trong Safari không tự chuyển sang." and `Sao lưu ra tệp`.
-   - Web only, non-standalone: "Thêm vào màn hình chính" with the platform steps (the iOS steps from O1; on Android "Mở menu trình duyệt, chọn “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”.").
-5. **Dữ liệu mẫu**
-   - `Xem thử với dữ liệu mẫu`, or `Thoát dữ liệu mẫu` when in the demo profile. Outside the demo, the Phụ line "Dữ liệu thật của bạn được giữ riêng và không thay đổi khi bạn xem dữ liệu mẫu." (`settings.demo.note`) sits above the button and is its description.
-6. **Xóa toàn bộ dữ liệu**
-   - A dialog "Xóa toàn bộ dữ liệu trên máy này?" with the body "Mọi việc, thói quen và phiếu trên máy này sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.", and `Xóa toàn bộ` and `Hủy`. No screen restores the `prewipe` snapshot, so the copy promises no kept copy.
+   - `Xem thử dữ liệu mẫu`, or `Thoát dữ liệu mẫu` in the demo profile. Outside the demo, its line is "Dữ liệu thật của bạn được giữ riêng và không thay đổi khi bạn xem dữ liệu mẫu."
+   - Under the card, iOS Safari non-standalone only: "Dùng Nếp từ màn hình chính" with its body and `Sao lưu ra tệp`.
+   - Under the card, web non-standalone only: "Thêm vào màn hình chính" with the platform steps (the iOS steps from O1; on Android "Mở menu trình duyệt, chọn “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”.").
+4. **Phương pháp**
+   - `Về phương pháp` → `/about`.
+5. **`Xóa toàn bộ dữ liệu`**, a row apart in `--color-danger`, with no group heading.
+   - A dialog "Xóa toàn bộ dữ liệu trên máy này?" with the body "Mọi việc, thói quen và các lần đã ghi trên máy này sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.", and `Xóa toàn bộ` and `Hủy`. No screen restores the `prewipe` snapshot, so the copy promises no kept copy.
    - It writes a `prewipe` backup, resets to `emptyData`, and goes to `/onboarding`.
-7. **Credit line** (Phụ Chì): "Ứng dụng dựa trên các ý tưởng trong sách Atomic Habits của James Clear. Nội dung được viết lại theo cách hiểu riêng, không trích nguyên văn."
+6. **Credit line** (Phụ Chì): "Ứng dụng dựa trên các ý tưởng trong sách Atomic Habits của James Clear. Nội dung được viết lại theo cách hiểu riêng, không trích nguyên văn."
 
 ### T3a Khôi phục từ tệp (`#/settings/import`)
 
@@ -932,7 +1017,7 @@ v1.1 builds this flow. §13 is its full spec and replaces the outline that stood
 
 1. **Start.** On the entry sheet of an entry rated '−' (not a bookend, with no live plan), the user taps the secondary button `Bớt việc này`. The About card `bot` offers the same start through `Chọn việc muốn bớt` (B0). The flow never starts from a blank form, and timeline rows carry no start control (§13.2).
 2. **Plan wizard, 3 screens** (§13.4 BW). Cue and need first, then the one-time changes under Khó thấy hơn and Khó làm hơn (at least one), then the review: identity, the "Tôi không phải người …" sentence, and a folded disclosure with the reframe, the sentence to say out loud, the partner and the consequence. `Bắt đầu bớt` lands on Ngày with focus on the row's avoidance control. Shortest path: 6 taps.
-3. **Avoidance tracking** (§13.4 T1 row, §13.5). The plan row's AvoidControl adds a hollow Chì stroke to a separate pile, "Đã tránh {n} lần". A slip is logged from the plan sheet only, and never removes a stroke.
+3. **Avoidance tracking** (§13.4 T1 row, §13.5). The plan row's "Vừa tránh được" adds one to a separate total, "Đã tránh {n} lần". A slip is logged from the plan sheet only, and never removes a stroke.
 4. **Two slips on consecutive scheduled days** open a check that says the plan needs adjusting, never the person, and offers the four levers or a replacement habit (§13.4 B1).
 5. **Reviews** come on day 7, then every 28 days (§13.4 B3). **The contract card** is shared as text (§13.4 B4). **The replacement habit** goes through the habit wizard, anchored above the '−' entry and never on it (§13.4 hand-off).
 
@@ -1764,7 +1849,7 @@ All are `(data, input, ctx) => AppData`:
 
   /* radius hierarchy: small inputs < buttons < sheets */
   --radius-sm: 8px;    /* inputs, chips, sentence card, dialogs' inner fields */
-  --radius-md: 12px;   /* buttons, jump pill */
+  --radius-md: 12px;   /* buttons */
   --radius-lg: 20px;   /* sheet and dialog top corners */
   --radius-full: 999px;/* check control, nodes */
 
@@ -1932,7 +2017,7 @@ src/domain/*.test.ts               tests in §8.12, plus purity.test.ts
 
 src/copy/vi.ts                     every UI string (as const + interpolation fns), grouped by screen; about.* cards
 src/copy/vi/review.ts              v1.2: R1 and the Ngày offer (§14.7); vi/scorecardRun.ts: S1–S3
-src/copy/sentences.ts              planSentence, placePhrase, identityLine, voteLine, lowerFirst, reasonLine
+src/copy/sentences.ts              planSentence, placePhrase, identityLine, identityParts, voteLine, lowerFirst, reasonLine
 src/copy/reviewLines.ts            v1.2: recentFeelsText, habitWeekLine, planWeekLine
 src/copy/format.ts                 formatMin, parseHHmm, formatDateVi, formatDuration, formatCompound, scheduleLabel, relativeDays, formatDayMonth
 src/copy/copy.test.ts              banned-phrase, spelling, metaphor, emptiness lint; v1.2 reflection rules over reviewLines samples
@@ -2086,7 +2171,7 @@ Onboarding and first run
 
 Home
 - [ ] The home header shows the date and the identity line. There is no "+ − =" tally on home.
-- [ ] Rating glyphs on home are Chì for all three values.
+- [ ] Ngày draws no rating glyph beside an entry; the rating is in the row's accessible name.
 
 Wizard
 - [ ] From the home entry row to the saved habit takes ≤7 taps with one identity and an anchor that has a location. The identity step is skipped and the progress reads "Bước 1 trên 4".
@@ -2102,13 +2187,13 @@ Timeline geometry and check-off
 - [ ] The check control is at the right edge: a 48px hit area, with an 8px gap to the label hit area. "Tay trái" mirrors it.
 - [ ] One tap on the check gives the filled shape, a new stroke, "+1 phiếu cho người …" in place of the place line, and a toast with "Làm nhiều hơn" and "Hoàn tác". Row height does not change. A re-tap undoes it.
 - [ ] Checking a habit on an unscheduled day adds a stroke and the total grows. "Nhịp gần đây" is unchanged.
-- [ ] The tally strip never exceeds one line, even with demo data. The count beside it equals `totalReps`.
+- [ ] A habit row's seven dots never exceed one line, even with demo data. The count beside them equals `totalReps`, as "{n} lần".
 - [ ] The ô-li grid appears only behind tallies, in both themes.
 - [ ] A row shows at most label + 3 lines, except the amber block.
-- [ ] The jump pill sits in the bottom thumb zone and scrolls to the next pending habit.
+- [ ] The jump pill sits at the top while the next pending habit is out of view, points up or down to it, and scrolls to it.
 - [ ] A run of 4 or more far-off entries collapses to "{n} việc khác".
 - [ ] The now line appears only when bracketed by known times. Interpolated times are never shown.
-- [ ] Gaps over 2h show "{n} tiếng". The sleep band reads "Ngủ, khoảng …".
+- [ ] Gaps over 2h show "{n} tiếng". The sleep band reads "Ngủ khoảng {n} tiếng", never "giờ", which reads as a clock time.
 
 Rhythm (verified with demo data)
 - [ ] H5 shows the backfill row "Hôm qua chưa ghi: …" with 3 one-tap answers. "chưa làm" never appears for unconfirmed days.
@@ -2237,7 +2322,7 @@ The timeline row of a '−' entry without a live plan is unchanged.
 | 3 | `Tiếp` → `/break/new/:entryId/levers` |
 | 4 | Tick "Chuyển cục sạc ra khỏi phòng ngủ" |
 | 5 | `Tiếp` → `/break/new/:entryId/review` |
-| 6 | `Bắt đầu bớt`. The plan is created and the user lands on Ngày, with focus on the row's AvoidControl |
+| 6 | `Bắt đầu bớt`. The plan is created and the user lands on Ngày, with focus on the row's avoid button |
 
 **Route table** (hash routes, wouter `useHashLocation`, no query strings)
 
@@ -2246,6 +2331,7 @@ The timeline row of a '−' entry without a live plan is unchanged.
 | `#/break/pick` | B0 Chọn việc muốn bớt, full screen, in the route Switch | The global onboarding guard |
 | `#/break/new/:entryId/:step` | BW plan wizard, full screen. `:step` ∈ `cue`, `levers`, `review` | Entry unknown or archived → `/` (replace). `canStartPlan` returns `hasPlan` → `/break/:planId` (replace). Any other refusal → `/entry/:entryId` (replace). No draft, or `draft.entryId !== :entryId`: when the history entry carries `wizardBase`, `unwind(wizardBase)`, and if that lands anywhere other than `/entry/:entryId`, push `/entry/:entryId`; with no `wizardBase` (a deep link), replace with `/entry/:entryId`. An unknown step → `cue` (replace) |
 | `#/break/:id` (`id !== 'pick'`) | B1 plan sheet over T1 | Unknown id, or a plan whose entry is deleted → `/` (replace). An ended plan opens in read-only history mode |
+| `#/break/:id/:page`, `:page` ∈ `tien-do`, `cach-bot`, `thay-the`, `chinh` | A page of B1, the same sheet | As `#/break/:id`. An ended plan has no pages and shows its read-only page |
 | `#/break/:id/edit/:part` | B2 edit one part, full screen. `:part` ∈ `who`, `cue`, `hide`, `attract`, `block`, `contract` | Unknown plan → `/`. Ended plan or unknown part → `/break/:id` (replace) |
 | `#/break/:id/reflect` | B3 Nhìn lại, full screen | Plan not active, or `reviewDue` false → `/break/:id` (replace) |
 | `#/break/:id/contract` | B4 Thẻ cam kết, full screen | Ended plan → `/break/:id`. Neither partner nor consequence → `/break/:id/edit/contract` (replace). Exception: the way back from B4's own `Sửa` (B4 marks its history entry before pushing B2). Then nothing is left to show, so B4 steps back to `/break/:id`. On that way back B4 also steps back after mount, when a field B2 left focused saves on unmount and clears the contract |
@@ -2262,24 +2348,24 @@ The timeline row of a '−' entry without a live plan is unchanged.
 - **Wizard history.** The wizard uses the existing `wizardBase` history state. `Quay lại` goes back one step. On the first step, it returns to where the wizard was opened: the entry sheet or B0.
 - **`useStartBreak(entryId)`.** It reuses an in-memory draft whose `entryId` matches, so going back from step 1 and tapping `Bớt việc này` again loses nothing. If a draft for another entry exists, `breakDraftHasContent` is true and that entry still exists, is not deleted and has no live plan, it first asks "Bỏ kế hoạch đang làm dở?" (`Bỏ` / `Làm tiếp`). `Làm tiếp` reopens that draft's wizard. A draft whose entry was re-rated since, so it is no longer −, is still asked about: `Làm tiếp` lands on that entry's sheet, where − and `Bớt việc này` reopen the same draft. A draft whose entry is gone, archived, or given a plan in another tab is dropped like an empty one. A profile switch, an import, `Xóa toàn bộ`, `Bắt đầu lại`, and the read-only and recovery screens drop the draft as they drop the habit draft. A cross-tab refresh keeps it.
 - **`Đóng`.** When the draft has typed content, a dialog appears: "Bỏ kế hoạch đang làm dở?" with `Bỏ` and `Làm tiếp`. Otherwise the wizard is left directly. Either way, history unwinds to the base and the draft is cleared.
-- **`Bắt đầu bớt`.** Sets the `leaving` ref, commits, clears the draft, unwinds to the base, then runs `go('/', { replace: true })` exactly as W-review does. Through a `uiStore` focus target (`setPlanStarted(entryId)`, the same pattern as `setInsertion`), the entry row scrolls to 40% of the viewport and its AvoidControl takes focus. Then the toast appears.
+- **`Bắt đầu bớt`.** Sets the `leaving` ref, commits, clears the draft, unwinds to the base, then runs `go('/', { replace: true })` exactly as W-review does. Through a `uiStore` focus target (`setPlanStarted(entryId)`, the same pattern as `setInsertion`), the entry row scrolls to 40% of the viewport and its avoid button takes focus. Then the toast appears.
 - **Update toast.** `UPDATE_TOAST_BLOCKED` in `src/store/persistence.ts` gains `'#/break/new/'`, so the update toast cannot appear mid-wizard and its reload cannot destroy the draft.
 
 **How the plan is reached later**
 
-- **The row on Ngày.** With a live plan, the label button opens `/break/:id`. B1 has `Sửa việc này` → `/entry/:id` to reach the entry fields.
-- **B1 ↔ entry sheet.** B1's `Sửa việc này` and `Đánh giá lại việc này` push the entry sheet with the history state `{ fromPlan: planId }`. The entry sheet's `Xem kế hoạch bớt` and "Kế hoạch trước" push B1 with `{ fromEntry: entryId }`. When the other sheet is directly underneath, the button goes back to it instead of pushing. One close then returns to where the first sheet was opened, as with B2 and B4.
+- **The row on Ngày.** With a live plan, the label button opens `/break/:id`. B1's Chỉnh kế hoạch page has `Sửa việc này` → `/entry/:id` to reach the entry fields.
+- **B1 ↔ entry sheet.** B1's `Sửa việc này` and `Đánh giá lại việc này` push the entry sheet with the history state `{ fromPlan: planId }`. The entry sheet's `Xem kế hoạch bớt` and "Kế hoạch trước" push B1 with `{ fromEntry: entryId }`. When the other sheet is directly underneath, the button goes back to it instead of pushing. One close then returns to where the first sheet was opened, as with B2 and B4. A page of B1 records `planBase`, the depth of B1's main page, and carries `fromEntry` over; `Sửa việc này` on a page passes `planBase` on to the entry sheet, so both ways unwind past the page.
 - **Entry sheet.** With a live plan, a block at the top reads "Đang bớt việc này. Đã tránh {n} lần." with secondary `Xem kế hoạch bớt`. If the entry's latest plan has ended, the sheet shows the text button "Kế hoạch trước: đã tránh {n} lần" → `/break/:id`.
 - **Bản thân.** Under each identity, after its habits, come 48px `RowButton`s "Bớt: {label}" with sub "Đã tránh {n} lần". Live plans without an identity, or whose identity is archived, go in a final group headed "Đang bớt".
 - **B0.** Entries that already have a live plan show the sub "Đang bớt, đã tránh {n} lần" and open `/break/:id`.
 
 **How it ends**
 
-- **`Kết thúc kế hoạch`** is on B1 and on B3 when the cue answer is "Gần như không còn". It opens the end dialog.
-  - **After `Kết thúc`:** the row returns to a plain entry row with its rating glyph. The plan stays as history, reachable from the entry sheet. The button that opened B1 is gone, so closing B1 puts focus on that row's label. Likewise, after `Để sau` removes the Line Q button, closing B1 puts focus on the row's AvoidControl.
+- **`Kết thúc kế hoạch`** is on B1's Chỉnh kế hoạch page and on B3 when the cue answer is "Gần như không còn". It opens the end dialog.
+  - **After `Kết thúc`:** the row returns to a plain entry row. The plan stays as history, reachable from the entry sheet. The button that opened B1 is gone, so closing B1 puts focus on that row's label. Likewise, after `Để sau` removes the Line Q button, closing B1 puts focus on the row's avoid button.
   - **The ended sheet** shows `Đánh giá lại việc này` (→ `/entry/:id`).
   - **Dependents block.** Right after ending, when the entry anchors non-retired habits and `anchorAbove` resolves, the ended sheet also shows the dependents block (§13.4 B1).
-- **Deleting the entry** (`Xóa việc này` on the entry sheet, or `Xóa` in Sửa ngày) when it has a live plan: no confirm, following v1's undo pattern. `archiveEntry` ends the plan in the same command. The toast reads "Đã xóa “{label}”. Kế hoạch bớt việc này cũng đã kết thúc." with `Hoàn tác`, which restores both. When B1 opened the entry sheet (`fromPlan`), the delete closes both sheets and lands where B1 was opened from, normally Ngày. B1 of a deleted entry would be a dead end.
+- **Deleting the entry** (`Xóa việc này` on the entry sheet, or `Xóa` in Sửa ngày) when it has a live plan: no confirm, following v1's undo pattern. `archiveEntry` ends the plan in the same command. The toast reads "Đã xóa “{label}”. Kế hoạch bớt việc này cũng đã kết thúc." with `Hoàn tác`, which restores both. When B1 opened the entry sheet (`fromPlan`), the delete closes both sheets and any page of B1 (`unwind(planBase − 1)`), and lands where B1 was opened from, normally Ngày. B1 of a deleted entry would be a dead end.
 
 ---
 
@@ -2456,7 +2542,7 @@ Every screen reuses `src/ui` primitives:
 - **Layout:** `Screen` (header, then `<h1>`, then `lead`), `StepHeader`, `PinnedFooter`, `RowButton`, `SectionHeading`, `Banner`.
 - **Controls:** `Button`, `Field`, `TextInput` (with `prefix`), `Segmented`, `ChipRow`.
 - **Overlays:** `Sheet`, `Dialog`.
-- **Tally:** `Tally`, plus the new `AvoidControl`.
+- **Tally:** `Tally` (the ended plan's pile on B1); the row's avoid button is a plain button in `EntryRow`.
 
 Color rule on plan surfaces:
 - No `ui/Button` appears on a timeline plan row.
@@ -2587,8 +2673,8 @@ Color rule on plan surfaces:
 │ │ Việc làm một lần                         │ │  Mục
 │ │ • Chuyển cục sạc ra khỏi phòng ngủ       │ │
 │ └──────────────────────────────────────────┘ │
-│ Từ hôm nay, mỗi lần vừa tránh được, chạm vào │  Phụ
-│ ô có dấu cộng ở dòng này trong Ngày.         │
+│ Từ hôm nay, mỗi lần vừa tránh được, chạm     │  Phụ
+│ “Vừa tránh được” dưới việc này ở mục Ngày.   │
 │                                              │
 │ Bớt việc này giúp bạn trở thành ai?          │  Mục, when ≥1 identity
 │ (•) Chưa rõ, để sau                          │  radios
@@ -2621,128 +2707,125 @@ Color rule on plan surfaces:
   4. "Nếu không giữ được, tôi sẽ …", placeholder "rửa bát cả tuần". Note: "Sau khi bắt đầu, bạn có thể tạo thẻ cam kết để gửi cho người đó."
 - **Primary `Bắt đầu bớt`.**
   - It is guarded by the `leaving` ref, so a double tap commits once.
-  - It runs `createBreakPlan`, then lands on Ngày as described in §13.2, with the toast `review.started(entry.label)`: "Đã bắt đầu bớt “{label}”. Mỗi lần vừa tránh được, chạm vào ô có dấu cộng trên dòng đó."
+  - It runs `createBreakPlan`, then lands on Ngày as described in §13.2, with the toast `review.started(entry.label)`: "Đã bắt đầu bớt “{label}”. Mỗi lần vừa tránh được, chạm “Vừa tránh được” dưới dòng đó."
   - On a DomainError: the toast "Chưa lưu được kế hoạch. Hãy thử lại." The draft is kept, and the `leaving` ref is reset.
 
-#### T1 row: avoidance control (geometry in §13.5)
+#### T1 row: the avoid button (geometry in §13.5)
 
 ```
-│ 06:30 ●  Chuông báo thức reo              =  │
-│ 06:32 ●  Lướt điện thoại trên giường   [+]   │  [+] = AvoidControl, Chì
-│       │  ▱▱▱▱⊘  Đã tránh 12 lần              │  Line P: 24px strip, hollow Chì, no ô-li
-│       │  Làm một lần: đăng xuất mạng xã hội, │  Line Q (check / task / review)
-│       │  không lưu mật khẩu                  │
-│ 06:50 ●  Đánh răng                        +  │
+│ 06:30 ●  Chuông báo thức reo                 │
+│ 06:32 ●  Lướt điện thoại trên giường         │
+│       │  ┃ Đang bớt, đã tránh 12 lần          │  card with a Chì edge; Phụ, Chì
+│       │  ┃ ( ⛨ Vừa tránh được )               │  Mực pill, 44px
+│       │  ┃ Làm một lần: đăng xuất mạng xã hội,│  Line Q (check / task / review)
+│       │  ┃ không lưu mật khẩu                 │
+│ 06:50 ●  Đánh răng                           │
 ```
 
-**AvoidControl**
-- It has a single state that never changes during the day, which avoids a "done today" look.
-- **Shape.** A 24×24 hollow rounded square (2px Chì, radius 6) inside a 28px shape box, with a centred 10px "+" drawn in a 2px Chì stroke. The hit area is 48×48.
+**The avoid button** (2026-10-24: a Chì square with a "+" in the rating column did not say what it was for)
+- "Vừa tránh được" with a 16px shield icon: a Mực outlined pill, 32px visible (Phụ 600) inside a 44px hit area, on the row's card under the label (2026-10-24: at 44px it outweighed the rows around it). It has a single state that never changes during the day, which avoids a "done today" look.
 - **On tap.**
   - Haptic `tap()`.
-  - A new hollow stroke draws into Line P over `--dur-stroke`.
-  - The count text updates inside its fixed-width box.
-  - A toast with `Hoàn tác` appears: "Đã ghi thêm một lần tránh được. Tổng cộng {n} lần." When the plan's `identityId` names an active identity, the toast is "Đã ghi thêm một lần tránh được, đúng với người {statement}. Tổng cộng {n} lần." (`avoidLoggedLine`, which drops trailing punctuation the statement was saved with, so "đọc sách." never gives ".."). This text is plain, with no tally and no vote.
+  - The line over it, "Đang bớt, đã tránh {n} lần", counts one more.
+  - A toast with `Hoàn tác` appears: "Đã ghi thêm một lần tránh được. Tổng cộng {n} lần." When the plan's `identityId` names an active identity, the toast is "Đã ghi thêm một lần tránh được, đúng như người {statement} sẽ làm. Tổng cộng {n} lần." (`avoidLoggedLine`, which drops trailing punctuation the statement was saved with, so "đọc sách." never gives ".."). This text is plain, with no tally and no vote.
 - **At the daily cap** (20): the toast "Mỗi ngày ghi được tối đa 20 lần." and nothing is written.
-- **Unscheduled days.** On days the entry is not scheduled (label in Chì), the control still shows and still logs.
+- **Unscheduled days.** On days the entry is not scheduled (label in Chì), the button still shows and still logs.
 
 #### B1 plan sheet (`#/break/:id`)
 
+The sheet is grouped like T1b (2026-10-24: everything laid out at once read as a pile). An active plan's main page holds only today; four items each open a page of the same sheet, `#/break/:id/{tien-do|cach-bot|thay-the|chinh}`. Each page has the sheet title above its own as the way back (`Quay lại Bớt: {label}`); that button, Esc, the scrim and the system back all return to the main page, where focus goes back to the item that opened the page. A new page starts at the top with focus on its title. An ended plan has no pages.
+
 ```
-┌──────────────────────────────────────────────┐
-│ ───                                          │
-│ Bớt: Xem YouTube trên sofa                   │  Tiêu đề 22/30
-│ Tôi không phải người xem YouTube trên sofa.  │  Câu nối 20/30 500
-│                                              │
-│ Kế hoạch này cần chỉnh một chút              │  check block (when due)
-│ Hai lần gần đây đều lỡ. Thường là do một đòn │  Phụ
-│ bẩy còn yếu, không phải do bạn.              │
-│ Còn việc làm một lần chưa xong:              │
-│ [ ] Tắt tự động phát tập tiếp theo           │  44px checkbox, ink
-│ Lúc lỡ: vừa ăn tối xong; mệt sau giờ làm.    │  Phụ, Chì
-│ Chọn một đòn bẩy để chỉnh:                   │
-│ [ Khó thấy hơn ] [ Kém hấp dẫn hơn ]         │  secondary sm, 2×2
-│ [ Khó làm hơn  ] [ Kém thỏa mãn hơn ]        │
-│ Hoặc thêm một thói quen thay thế             │  text button
-│ Để sau                                       │  text button
-│                                              │
-│ Những lần đã tránh                           │  Mục
-│ ▱ ▱ ⊘                                        │  Tally block, Chì hollow, no ô-li
-│ Tổng cộng 2 lần                              │  Thân 600
-│                                              │
-│ Hôm nay                                      │  Mục
-│ [  Đã tránh được  ]                          │  secondary
-│ Hôm nay lỡ làm                               │  text button
-│                                              │
-│ Cách bớt                                     │  Mục, rows like Bốn đòn bẩy
-│ Khó thấy hơn                            Thêm │
-│ Kém hấp dẫn hơn                         Thêm │
-│ Khó làm hơn                             Thêm │
-│ [ ] Tắt tự động phát tập tiếp theo           │
-│ Kém thỏa mãn hơn                        Sửa  │
-│ Lan cùng giữ. Nếu không giữ được: rửa bát cả │
-│ tuần                                         │
-│ Tạo thẻ cam kết                              │  text button
-│                                              │
-│ Thói quen thay thế                           │  Mục
-│ Muốn có một thói quen khác đáp ứng cùng nhu  │
-│ cầu, gắn sau “Ăn tối”?                       │
-│ [ Thêm thói quen thay thế ]                  │  secondary
-│                                              │
-│ Vòng thói quen                               │  Mục
-│ Tín hiệu: Ăn tối, 19:00, ở bàn ăn            │
-│ Nhu cầu: giảm căng thẳng                     │
-│ Sửa                                          │
-│                                              │
-│ Sửa việc này   Kết thúc kế hoạch             │  text buttons
-│ Vì sao làm ngược bốn đòn bẩy?                │  → #/about/bot
-└──────────────────────────────────────────────┘
+Main page                                     Cách bớt
+┌────────────────────────────────────┐        ┌────────────────────────────────────┐
+│ ───                                │        │ ‹ Bớt: Xem YouTube trên sofa       │
+│ Bớt: Xem YouTube trên sofa         │ Tiêu đề│ Cách bớt                           │
+│ Ngay trước: Ăn tối, 19:00, ở bàn ăn│ Phụ    │ ┌╌ Khó thấy hơn ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌ • ┐ │ dashed, yellow dot
+│ ┌ Kế hoạch này cần chỉnh một chút ┐│ check  │ ╎ Cất bớt thứ gợi ra việc này     ╎ │
+│ │ …                               ││ (due)  │ ╎ + Thêm cách                     ╎ │
+│ └─────────────────────────────────┘│        │ └╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┘ │
+│ ┌ Hôm nay ───────────────────────┐ │ card   │ ┌ Khó làm hơn ───────────────── ✓ ┐ │ card, check
+│ │ [ ⛨      Đã tránh được       ] │ │        │ │ Làm cho việc này mất công hơn   │ │
+│ │          Hôm nay lỡ làm        │ │        │ │ [ ] Tắt tự động phát tập tiếp…  │ │
+│ └────────────────────────────────┘ │        │ │ Sửa                             │ │
+│ [▦] Tiến độ                      › │        │ └─────────────────────────────────┘ │
+│     Đã tránh 2 lần                 │        │ …                                  │
+│ [◌] Cách bớt                 (2) › │        │ Tạo thẻ cam kết                    │
+│     Thêm cách giúp bớt dễ hơn      │        │ Vì sao những cách này giúp bớt được?│
+│ [⇄] Thói quen thay thế           › │        └────────────────────────────────────┘
+│     Chưa có                        │
+│ [≡] Chỉnh kế hoạch               › │
+│     Lý do, người bạn muốn thành, … │
+└────────────────────────────────────┘
 ```
 
-Top to bottom:
+**Main page**
+- The title is "Bớt: {label}", with the cue under it in Phụ: "Ngay trước: {planCueLine(cueEntry)}", read from the entries so it follows edits and moves. The statement and the sentence to say are not on this page: they sit on Chỉnh kế hoạch and Cách bớt.
+- **Due block.** The check block shows when `slipCheckDue`. Otherwise the review block shows when `reviewDue`.
+  - **Check block**, in order:
+    1. Title "Kế hoạch này cần chỉnh một chút" and the sub "Hai lần gần đây đều lỡ làm. Thường là do một cách bớt còn yếu, không phải do bạn."
+    2. When any task has no `doneAt`: "Trong kế hoạch còn những việc chưa làm:" followed by those tasks as checkboxes (`completePlanTask`).
+    3. When slips in the run have notes: "Lúc lỡ: {note1}; {note2}." in Phụ, Chì (`slipNotesLine`, which drops each note's own trailing punctuation).
+    4. "Chọn một cách bớt để chỉnh:" and four secondary small buttons in law order, laid out 2×2 (`LeverButtons`). Each button shows the lever name and, under it in Phụ Chì, what its edit screen holds (`leverHints`: "Cất bớt thứ gợi ra việc này", "Nghĩ tới cái được khi không làm", "Làm cho việc này mất công hơn", "Có người cùng giữ cam kết"). The name alone is the button's accessible name, and the line is its description. Each calls `ackSlipCheck`, then pushes `/break/:id/edit/{hide|attract|block|contract}`.
+    5. When there is no live replacement: the text button "Hoặc thêm một thói quen thay thế" (`useStartReplacement`). The habit created there answers the check (`createHabitFromDraft` acks it). Backing out of the wizard leaves the check up.
+    6. `Để sau`, which calls `ackSlipCheck`.
+  - **Review block.** "Đến lúc nhìn lại kế hoạch này" with secondary `Nhìn lại` → `/break/:id/reflect`, and the text button `Để sau`. `Để sau` runs `snoozePlanReview` and shows the toast "Đã dời lần nhìn lại sang tuần sau."
+  - A due block that goes away takes the pressed button with it: focus waits on the Hôm nay heading.
+- **Hôm nay**, the one card with the day's own buttons.
+  - A full-width primary `Đã tránh được` with a shield icon, the same command as the row.
+  - When n > 0: "Hôm nay đã tránh {n} lần." with the text button `Ghi nhầm, bỏ 1 lần`. That runs `unlogAvoided` and shows the toast "Đã bỏ 1 lần ghi nhầm."
+  - The text button `Hôm nay lỡ làm`, centred under it. Once a slip is logged today, it is replaced by "Hôm nay đã ghi một lần lỡ làm.", then "Lúc đó: {note}" (when there is a note), then `Sửa ghi chú` and `Ghi nhầm, bỏ đi`. `Ghi nhầm, bỏ đi` runs `clearSlip` and shows the toast "Đã bỏ lần lỡ làm ghi nhầm." with `Hoàn tác`.
+- The four items are links (`aria-label` = the name, the status line as `aria-describedby`), as on T1b:
 
-1. **Title.** "Bớt: {label}". For an ended plan: "Kế hoạch đã kết thúc: {label}".
-2. **Statement** (when set): "Tôi là người {text}." or "Tôi không phải người {text}."
-3. **Sentence to say out loud** (when set): "Nói thành tiếng: “{pointAndCall}”" in Phụ, Chì.
-4. **Due block** (active plans only). The check block shows when `slipCheckDue`. Otherwise the review block shows when `reviewDue`.
-   - **Check block**, in order:
-     1. Title "Kế hoạch này cần chỉnh một chút" and the sub "Hai lần gần đây đều lỡ. Thường là do một đòn bẩy còn yếu, không phải do bạn."
-     2. When any task has no `doneAt`: "Còn việc làm một lần chưa xong:" followed by those tasks as checkboxes (`completePlanTask`).
-     3. When slips in the run have notes: "Lúc lỡ: {note1}; {note2}." in Phụ, Chì (`slipNotesLine`, which drops each note's own trailing punctuation).
-     4. "Chọn một cách bớt để chỉnh:" and four secondary small buttons in law order, laid out 2×2 (`LeverButtons`). Each button shows the lever name and, under it in Phụ Chì, what its edit screen holds (`leverHints`: "Cất bớt thứ gợi ra việc này", "Nghĩ tới cái được khi không làm", "Làm cho việc này mất công hơn", "Có người cùng giữ cam kết"). The name alone is the button's accessible name, and the line is its description. Each calls `ackSlipCheck`, then pushes `/break/:id/edit/{hide|attract|block|contract}`.
-     5. When there is no live replacement: the text button "Hoặc thêm một thói quen thay thế" (`useStartReplacement`). The habit created there answers the check (`createHabitFromDraft` acks it). Backing out of the wizard leaves the check up.
-     6. `Để sau`, which calls `ackSlipCheck`.
-   - **Review block.** "Đến lúc nhìn lại kế hoạch này" with secondary `Nhìn lại` → `/break/:id/reflect`, and the text button `Để sau`. `Để sau` runs `snoozePlanReview` and shows the toast "Đã dời lần nhìn lại sang tuần sau."
-5. **Những lần đã tránh.**
-   - `Tally` `ink="pencil"` `size="block"` over the last 84 days, labelled "Đã tránh {n} lần, {w} lần trong 12 tuần gần đây".
-   - "Tổng cộng {n} lần".
-   - "Đã quay lại ngay sau khi lỡ: {n} lần", hidden when n is 0.
-   - When the total is 0: "Chưa có lần nào. Mỗi lần tránh được là một nét ở đây."
-6. **Hôm nay** (active plans only).
-   - Secondary `Đã tránh được`, the same command as the row.
-   - When n > 0: "Hôm nay đã tránh {n} lần." with the text button `Ghi nhầm, bỏ 1 lần`. That runs `unlogAvoided` and shows the toast "Đã bỏ 1 lần ghi nhầm."
-   - Text button `Hôm nay lỡ làm`. Once a slip is logged today, it is replaced by "Hôm nay đã ghi lỡ một lần.", then "Tín hiệu lúc đó: {note}" (when there is a note), then `Sửa ghi chú` and `Bỏ ghi lỡ`. `Bỏ ghi lỡ` runs `clearSlip` and shows the toast "Đã bỏ ghi lỡ hôm nay." with `Hoàn tác`.
-7. **Cách bớt.** Four rows in law order.
-   - **Khó thấy hơn** and **Khó làm hơn** list their tasks as 44px checkboxes. Ticking runs `completePlanTask` and shows the toast "Đã xong. Từ giờ “{label}” sẽ khó xảy ra hơn." Unticking runs `uncompletePlanTask`.
-   - **Kém hấp dẫn hơn** shows the reframe.
-   - **Kém thỏa mãn hơn** shows the contract row: "{partner} cùng giữ. Nếu không giữ được: {consequence}", or one of its two halves when only one is set.
-   - Each row has `Thêm` (when empty) or `Sửa`, which opens `/break/:id/edit/{part}`.
-   - `Tạo thẻ cam kết` appears when the partner or the consequence is set.
-8. **Thói quen thay thế.**
-   - When `replacementHabitId` names a non-retired habit: a `RowButton` with that habit's `planSentence` and the sub "{n} phiếu" (`totalReps`), opening `/habit/:id`.
-   - Otherwise, when `replacementAnchor` resolves: "Muốn có một thói quen khác đáp ứng cùng nhu cầu, gắn sau “{anchor label}”?" with secondary `Thêm thói quen thay thế`.
-   - With no anchor at all: "Chưa có việc nào trước đó để gắn thói quen thay thế." and no button.
-9. **Vòng thói quen.** Rows: "Ngay trước: {planCueLine(cueEntry)}", "Cảm giác lúc đó: {feelings lowercased, joined with ', '}", "Nhu cầu: {need lowercased, or needNote}", "Ai ở cạnh: {people}". Missing rows are left out, and so is the need row when the need is 'other' with no note. `Sửa` → `/break/:id/edit/cue`. A `Sửa` → `/break/:id/edit/who` row, "Người bạn đang trở thành", appears when an identity or statement is set, or when any identity exists.
-10. **Actions.** Text buttons `Sửa việc này` (→ `/entry/:entryId`, or back to the entry sheet when B1 was opened from it, §13.2) and `Kết thúc kế hoạch`, then the link "Vì sao làm ngược bốn đòn bẩy?".
+| Item | Status line |
+|---|---|
+| Tiến độ | "Đã tránh {n} lần", or "Chưa tránh lần nào" |
+| Cách bớt | "Thêm cách giúp bớt dễ hơn" while a lever is unused; then "Còn {k} việc chuẩn bị" while tasks are open, else "Đang dùng đủ 4 cách". A lever is in use when it has a task, a reframe or sentence to say, or half a contract. The yellow number counts the unused levers, read as "Còn {n} cách chưa dùng", with T1b's bump |
+| Thói quen thay thế | The replacement habit's current level, or "Chưa có" |
+| Chỉnh kế hoạch | "Lý do, người bạn muốn thành, kết thúc" |
 
-**Ended plan (read-only)**
-- Items 1 to 3.
-- "Đã kết thúc ngày {dd/MM/yyyy}. Đã tránh {n} lần."
-- The pile, then Cách bớt and Vòng thói quen as plain text with no controls.
+- The sheet never says "phiếu", "chuỗi" or "streak".
+
+**Tiến độ**
+- One number: `avoidedTotal`, every avoidance since the start, over "lần đã tránh". It stays Mực: an avoidance is not a built thing, so never Mực tím. A slip never takes one away.
+- "Tránh được ngay sau một lần lỡ làm: {n} lần", hidden when n is 0.
+
+**Cách bớt**
+- Four cards in law order. Each card shows the lever name (Thân 600) over its `leverHints` line in Phụ Chì. A lever in use is a filled card with a check; an unused one is a dashed outline with a yellow dot.
+- Under the content, `Sửa`, or `+ Thêm cách` when unused, each described by the lever name, opens `/break/:id/edit/{part}`.
+  - **Khó thấy hơn** and **Khó làm hơn** list their tasks as 48px Mực checkboxes. Ticking runs `completePlanTask`, strikes the task through and shows "Đã xong. Từ giờ “{label}” sẽ khó xảy ra hơn." right under it (a `role="status"` line), with no toast. Unticking runs `uncompletePlanTask`.
+  - **Kém hấp dẫn hơn** shows the reframe, then "Nói thành tiếng: “{pointAndCall}”" in Phụ.
+  - **Kém thỏa mãn hơn** shows the contract row: "{partner} cùng giữ cam kết. Nếu không giữ được: {consequence}", or one of its two halves when only one is set. The partner appears nowhere else on the sheet.
+- `Tạo thẻ cam kết` appears when the partner or the consequence is set. The link "Vì sao những cách này giúp bớt được?" (`#/about/bot`) closes the page.
+
+**Thói quen thay thế**
+- When `replacementHabitId` names a non-retired habit: a `RowButton` with that habit's `planSentence` and the sub "Số lần đã làm: {n}" (`totalReps`), opening `/habit/:id`.
+- Otherwise, when `replacementAnchor` resolves: "Bạn có muốn thêm một thói quen tốt đáp ứng cùng nhu cầu, gắn sau “{anchor label}”?" with secondary `Thêm thói quen thay thế`.
+- With no anchor at all: "Trong ngày chưa có việc nào trước việc này để gắn thói quen thay thế." and no button.
+
+**Chỉnh kế hoạch**: full-width rows as on T1b, each named by its action with one line in Chì (its description), and `Kết thúc kế hoạch` apart below in `--color-danger`.
+
+| Row | Line | Does |
+|---|---|---|
+| `Điều gì dẫn tới việc này` | The first loop row, or "Chưa ghi". The other rows follow under the button in Phụ | `/break/:id/edit/cue` |
+| `Người bạn đang trở thành` | The plan's statement ("Tôi không phải người …."), else "Tôi là người {identity}" for a linked active identity, else "Chưa chọn" | `/break/:id/edit/who` |
+| `Sửa việc này` | Tên, giờ, đánh giá | `/entry/:entryId`, or back to the entry sheet when B1 was opened from it (§13.2) |
+| `Kết thúc kế hoạch` | Số lần đã tránh vẫn được giữ | The end dialog. After `Kết thúc`, the sheet goes back to the main page, now the ended plan, with focus on "Đã kết thúc ngày …" |
+
+- Loop rows: "Ngay trước: {planCueLine(cueEntry)}", "Cảm giác lúc đó: {feelings lowercased, joined with ', '}", "Nhu cầu: {need lowercased, or needNote}", "Ai ở cạnh: {people}". Missing rows are left out, and so is the need row when the need is 'other' with no note.
+
+**Ended plan (read-only)**, one page with no items:
+- Title "Kế hoạch đã kết thúc: {label}", then the statement when set.
+- "Đã kết thúc ngày {dd/MM/yyyy}. Đã tránh {n} lần." Focus goes here after ending and after the dependents block is answered.
+- **Những lần đã tránh.**
+  - `Tally` `ink="pencil"` `size="block"` over the last 84 days, labelled "Đã tránh {n} lần, {w} lần trong 12 tuần gần đây".
+  - "Tổng cộng {n} lần", then the recoveries line, hidden at 0.
+  - When the total is 0: "Chưa có lần nào. Mỗi lần tránh được là một nét ở đây."
+- Cách bớt, only the levers the plan had, and "Điều gì dẫn tới việc này" with who the user was becoming, as plain text with no controls. The sentence to say sits in Kém hấp dẫn hơn, once.
 - `Đánh giá lại việc này` → `/entry/:entryId` (or back to the entry sheet when B1 was opened from it, §13.2), and also `Bắt đầu kế hoạch mới` when `canStartPlan` is ok.
 - **Dependents block**, shown once, right after `Kết thúc` in this session (`uiStore.justEndedPlanId`). It appears only when the entry anchors non-retired habits and `anchorAbove(data, entryId)` resolves.
-  - Copy for one habit: "“{twoMinute}” đang gắn sau việc này. Khi bạn bớt được việc này, thói quen đó dễ mất tín hiệu. Chuyển sang gắn sau “{target}”?"
-  - Copy for several: "Có {n} thói quen đang gắn sau việc này. Khi bạn bớt được việc này, chúng dễ mất tín hiệu. Chuyển sang gắn sau “{target}”?"
+  - Copy for one habit: "“{twoMinute}” đang gắn sau việc này. Khi việc này ít xảy ra, thói quen đó dễ bị quên. Chuyển sang gắn sau “{target}”?"
+  - Copy for several: "Có {n} thói quen đang gắn sau việc này. Khi việc này ít xảy ra, các thói quen đó dễ bị quên. Chuyển sang gắn sau “{target}”?"
   - `Chuyển` runs `moveChildren` and shows the toast "Đã chuyển {n} thói quen sang sau “{target}”." with `Hoàn tác`. `Giữ nguyên` hides the block.
 
 **Dialogs**
@@ -2856,7 +2939,7 @@ Top to bottom:
   - `'shared'` or `'cancelled'`: nothing more happens.
   - `'copied'`: the toast "Đã chép nội dung thẻ. Dán vào tin nhắn để gửi."
   - `'unavailable'`: the inline line "Máy này chưa chia sẻ được. Hãy chọn và chép đoạn trên."
-- **`Sửa`** opens `/break/:id/edit/contract`. Clearing both fields there leaves no card, so `Xong`, the header back or the system back from B2 lands on B1 in one step, also when the last cleared field still has focus.
+- **`Sửa`** opens `/break/:id/edit/contract`. Clearing both fields there leaves no card, so `Xong`, the header back or the system back from B2 lands in one step where B4 was opened from (B1's Cách bớt page, or B1 after a deep link), also when the last cleared field still has focus.
 
 #### Replacement-habit hand-off (existing wizard)
 
@@ -2870,33 +2953,31 @@ Top to bottom:
 
 ### 13.5 Timeline integration (T1 geometry at 390px)
 
-**Rows.** An entry item that carries `plan` (live plans only) renders `EntryRow` in plan mode. Ended plans leave the row exactly as it is in v1.
+**Rows.** An entry item that carries `plan` (live plans only) renders `EntryRow` in plan mode. Ended plans leave a plain entry row.
 
 | Element | Position and style |
 |---|---|
-| Time, spine, node | Unchanged: time x16–56, spine x68, 10px Chì node, hollow when not scheduled today |
-| Label | x84–320, Thân 16/24 500, Mực (Chì when not scheduled today), at most 2 lines. The label hit area x84–320 opens `/break/:id` |
-| Rating glyph | **Not drawn** while a live plan exists, because the control takes its column. The rating stays in the accessible name |
-| AvoidControl | Right-handed: shape box centred at x352, hit area 48×48 at x328–376, 8px from the label hit area, aligned with the first label line. Left-handed: visible centre x36, hit area x12–60, and the plan row hides its time, as habit rows do |
-| Line P (pile) | x84–374: the AvoidControl sits in the label row only, so the strip runs on under its column, and the control stays stacked above it. A 24px strip with no button, like habit Line B. `Tally` `size="strip"` `ink="pencil"`, `role="img"`, labelled `pileName`: hollow Chì strokes, **no ô-li grid**, grouped as 4 plus a diagonal. After the strokes comes the count, Nhỏ 13/18 500 Chì, "Đã tránh {n} lần", in a fixed-width box (12.5ch, which holds every count up to 999). That leaves room for 6 groups at 375–390px, as on a habit row, and 4 at 320px. Past that, the oldest whole groups leave the strip, and the count keeps the full total. With a total of 0, the line is the text "Mỗi lần vừa tránh được, chạm vào ô có dấu cộng." (kept to x84–320) and there is no strip |
-| Line Q | From x84, Phụ 14/20, `--color-ink`, a plain `<button>` with class `planLine` (a 1px `--color-pencil` underline and a 44px minimum height), never a `ui/Button`. From `plan.line`: `check` shows "Kế hoạch cần chỉnh một chút" and opens `/break/:id`. `task` is a 44px checkbox row "Làm một lần: {lowerFirst(text)}" with `accent-color: var(--color-ink)` that runs `completePlanTask`, and it may wrap to 2 lines. `review` shows "Đến lúc nhìn lại kế hoạch này" and opens `/break/:id/reflect` |
+| Time, spine, node | Unchanged: time x16–56, spine x68, 10px Chì node, hollow when not scheduled today. The time shows in left-handed mode too: nothing takes its column |
+| Label | x84–374, Thân 16/24 500, Mực (Chì when not scheduled today), at most 2 lines. The label hit area opens `/break/:id` |
+| Rating glyph | Not drawn, as on every row. The rating stays in the accessible name |
+| Card | From x84 to the right edge, `--color-card`, `--radius-md`, a 3px Chì left edge, 8px 12px 4px padding. It holds, in order: the status line, the avoid button, Line Q |
+| Status line | Phụ, Chì: "Đang bớt, đã tránh {n} lần" (`avoidedTotal`, which a slip never lowers), or "Đang bớt, chưa tránh lần nào" |
+| Avoid button | "Vừa tránh được" with the 16px shield icon, a Mực outlined pill, 32px visible in a 44px hit area, inside `[data-avoid-slot]` (focus after a start or a task tick finds it there) |
+| Line Q | Phụ 14/20, `--color-ink`, a plain `<button>` with class `planLine` (a 1px `--color-pencil` underline and a 44px minimum height), never a `ui/Button`. From `plan.line`: `check` shows "Hai lần gần đây đều lỡ làm. Mở để chỉnh kế hoạch." and opens `/break/:id`. `task` is a 44px checkbox row "Làm một lần: {lowerFirst(text)}" with `accent-color: var(--color-ink)` that runs `completePlanTask`, and it may wrap to 2 lines. `review` shows "Đến lúc nhìn lại kế hoạch này" and opens `/break/:id/reflect` |
 
-**Hollow strokes**
+**Hollow strokes** (the pile of an ended plan on B1)
 - **`--tally-surface`.** §9 adds `--tally-surface: var(--color-paper)` on `:root`, and `Overlay.module.css` sets `--tally-surface: var(--color-sheet)` on `.sheet` and `.confirm`.
 - **Rendering.** `ink="pencil"` renders two `<g>` groups. The first draws every outer 4px `--color-pencil` path. The second draws every inner 1.5px `var(--tally-surface)` path. Because of this order, overlapping strokes merge into one outline.
 - **Stroke shape.** Each stroke uses the vote `strokePath` with `strokeJitter(key)`, where the key is `${plan.id}|${event.at}`.
-- **Motion.** The newest stroke animates its path in both groups over `--dur-stroke`. With reduced motion this becomes a 100ms fade.
 - **Contrast.** Chì on paper is 5.2:1 in light and 6.6:1 in dark, above the required 3:1.
 
-**Color rule check.** Nothing on a plan row uses `--color-violet` except the focus ring. The Mực tím vote tally stays exclusive to habit rows. The replacement habit renders as a normal habit row under its own anchor.
+**Color rule check.** Nothing on a plan row uses `--color-violet` except the focus ring. Mực tím stays with habit rows. The replacement habit renders as a normal habit row under its own anchor.
 
 **Row height budget**
 - Label row: 44px for one line, 68px for two.
-- Line P: 24px.
-- Line Q: 44px, or 64px when a task wraps.
-- That is 112px typical and 156px at most.
-- A tap on the control never changes the height: the count changes inside its fixed-width box, and new strokes fit in the 24px strip.
-- After a task in Line Q is ticked, Line Q switches to the next line (another task, then review) or disappears, and focus moves to the AvoidControl (the pattern of the amber block in `HabitRow`).
+- Card: the status line, the 44px button, and Line Q (44px, or 64px when a task wraps).
+- A tap on the button never changes the height: only the number in the status line changes.
+- After a task in Line Q is ticked, Line Q switches to the next line (another task, then review) or disappears, and focus moves to the avoid button (the pattern of the amber block in `HabitRow`).
 
 **Ordering and collapsing**
 - An entry with a live plan is never part of a collapsed run. `quietRuns` treats it like an entry that anchors a habit, so its direct neighbours stay visible too.
@@ -2908,12 +2989,11 @@ Top to bottom:
 | Control | Name | Description (`aria-describedby`) |
 |---|---|---|
 | Label button | "06:32, Lướt điện thoại trên giường, đánh giá: đi ngược, đang bớt" | |
-| AvoidControl | "Đã tránh được: Lướt điện thoại trên giường" | Nothing logged today: "chạm mỗi khi bạn vừa tránh được". After that: "hôm nay đã ghi {n} lần, chạm mỗi khi bạn vừa tránh được". No `aria-pressed`, because it adds and does not toggle |
-| Line P | `role="img"`: "Kế hoạch bớt Lướt điện thoại trên giường: đã tránh {total} lần, {recent} lần trong 4 tuần gần đây" | |
+| Avoid button | "Vừa tránh được: Lướt điện thoại trên giường" (it starts with the words it shows) | Nothing logged today: "chạm mỗi khi bạn vừa tránh được". After that: "hôm nay đã ghi {n} lần, chạm mỗi khi bạn vừa tránh được". No `aria-pressed`, because it adds and does not toggle |
 
 No extra live region is added: the toast already announces the new total.
 
-DOM order is label button, AvoidControl, Line P, Line Q, the same as a habit row (label, check, lines).
+DOM order is label button, avoid button, Line Q.
 
 ---
 
@@ -3480,7 +3560,7 @@ handHint: 'Đổi bên của nút ghi lại trên các dòng thói quen và các
 | File | Change |
 |---|---|
 | `src/platform/device.ts` | `shareText(title, text): Promise<'shared' \| 'copied' \| 'cancelled' \| 'unavailable'>`. Tries Web Share with text, then `navigator.clipboard.writeText`, then returns `'unavailable'` |
-| `src/ui/Tally.tsx` and `Tally.module.css` | `strokes: readonly TallyStroke[]`. `ink?: 'violet' \| 'pencil'`; pencil means no grid, two path groups (outer Chì, inner `--tally-surface`) and a Chì count. New `AvoidControl`, next to `CheckControl` |
+| `src/ui/Tally.tsx` and `Tally.module.css` | `strokes: readonly TallyStroke[]`. `ink?: 'violet' \| 'pencil'`; pencil means no grid, two path groups (outer Chì, inner `--tally-surface`) and a Chì count |
 | `src/styles/tokens.css` | `--tally-surface: var(--color-paper)` |
 | `src/ui/Overlay.module.css` | `--tally-surface: var(--color-sheet)` on `.sheet` and `.confirm` |
 | `src/store/breakDraftStore.ts` (new) | In memory: `startBreakDraft(entryId)`, `patchBreakDraft`, `clearBreakDraft` |
@@ -3494,7 +3574,7 @@ handHint: 'Đổi bên của nút ghi lại trên các dòng thói quen và các
 
 | File | Change |
 |---|---|
-| `src/features/today/EntryRow.tsx` and `EntryRow.module.css` | Plan mode: the label opens the plan, AvoidControl (with the left-handed position), the Line P strip, the Line Q `planLine` button and checkbox (ink accent), focus after a task tick, and the focus target after a start |
+| `src/features/today/EntryRow.tsx` and `EntryRow.module.css` | Plan mode: the label opens the plan; a card with the status line, the "Vừa tránh được" button, and the Line Q `planLine` button and checkbox (ink accent); focus after a task tick, and the focus target after a start |
 | `src/features/today/planLines.ts` (new) and its test | Pure selection of row text and state |
 | `src/features/today/TodayScreen.tsx` | Sheet kind `break` |
 | `src/features/scorecard/EntrySheet.tsx` and `.module.css` | Secondary start button and helper, live block, history link, and the delete toast when a plan is ended |
@@ -3510,7 +3590,7 @@ handHint: 'Đổi bên của nút ghi lại trên các dòng thói quen và các
 | `StepCue.tsx`, `StepLevers.tsx`, `StepPlanReview.tsx` | The three wizard steps |
 | `CueFields.tsx`, `LeverTaskFields.tsx`, `WhoFields.tsx`, `MoreFields.tsx` | Fields shared by the wizard and B2 |
 | `PickScreen.tsx` | B0 |
-| `PlanSheet.tsx`, `PlanToday.tsx`, `PlanLevers.tsx`, `SlipCheck.tsx`, `SlipDialog.tsx`, `ReplacementSection.tsx`, `DependentsBlock.tsx` | B1 and its sections |
+| `PlanSheet.tsx`, `PlanToday.tsx`, `PlanLevers.tsx`, `SlipCheck.tsx`, `SlipDialog.tsx`, `ReplacementSection.tsx`, `DependentsBlock.tsx` | B1 and its sections; `levers.ts` says which levers a plan uses |
 | `PlanEdit.tsx` | B2 |
 | `PlanReflect.tsx` | B3 |
 | `ContractCard.tsx` | B4 |
@@ -3548,10 +3628,10 @@ Every milestone ends green on `npm run check` (types, oxlint, both Vitest projec
 - [ ] The levers step shows every suggestion as a checkbox row with no horizontal scroll. "Tiếp" with nothing ticked shows "Chọn hoặc viết ít nhất một việc.". Text typed but not added is kept when "Tiếp" or "Vì sao làm ngược bốn đòn bẩy?" is tapped. Typing "Đăng xuất sau mỗi lần dùng" shows the one-time note. "Lướt…" gets phone suggestions and "Xem YouTube…" gets video suggestions.
 - [ ] On review, identity defaults to "Chưa rõ, để sau", the statement defaults to "Tôi không phải người", and its placeholder is the entry label in lowercase.
 - [ ] "Đóng" after ticking a suggestion asks "Bỏ kế hoạch đang làm dở?". Browser back goes back one step. A reload on the levers step lands on the entry sheet, and one close returns to Ngày. The update toast never appears inside the wizard.
-- [ ] After "Bắt đầu bớt", the user is on Ngày with the row in view, focus on its AvoidControl, and the started toast showing. A double tap creates one plan.
+- [ ] After "Bắt đầu bớt", the user is on Ngày with the row in view, focus on its "Vừa tránh được" button, and the started toast showing. A double tap creates one plan.
 
 **Timeline**
-- [ ] The plan row shows the Chì square with "+" at the right edge (48px hit area, 8px gap to the label hit area) and no '−' glyph. Line P is a 24px strip of hollow Chì strokes with no ô-li grid and "Đã tránh {n} lần". No Mực tím is visible on the row except the focus ring, including the Line Q checkbox.
+- [ ] The plan row shows a card with a Chì edge under the label: "Đang bớt, đã tránh {n} lần", the "Vừa tránh được" pill, then Line Q. No Mực tím is visible on the row except the focus ring, including the Line Q checkbox.
 - [ ] The control looks the same before and after taps. One tap adds one stroke, updates the count, shows the toast with "Hoàn tác", and gives haptics when they are enabled. The row height does not change. The 21st tap of a day shows "Mỗi ngày ghi được tối đa 20 lần.". With an identity set, the toast names it.
 - [ ] Overlapping hollow strokes read as one continuous outline on paper and inside sheets.
 - [ ] With reduced motion, the new stroke fades in and nothing moves.
@@ -3568,7 +3648,7 @@ Every milestone ends green on `npm run check` (types, oxlint, both Vitest projec
 - [ ] On P1, "Nhìn lại" opens "Một tuần với kế hoạch này" with the count since the start, live task checkboxes, and only the levers P1 uses. "Giữ nguyên kế hoạch" saves, and the row's review line disappears. A lever button saves and opens that edit screen. The footer button never changes.
 - [ ] "Để sau" on the review block moves the review a week ahead and shows the toast.
 - [ ] "Gần như không còn" shows the end note, which says to keep the changes.
-- [ ] "Kết thúc kế hoạch" returns the row to a plain entry with its '−' glyph. The entry sheet then shows "Kế hoạch trước: đã tránh {n} lần". When the entry anchors a habit, the ended sheet offers "Chuyển", which moves the habit after the entry above.
+- [ ] "Kết thúc kế hoạch" returns the row to a plain entry. The entry sheet then shows "Kế hoạch trước: đã tránh {n} lần". When the entry anchors a habit, the ended sheet offers "Chuyển", which moves the habit after the entry above.
 - [ ] Deleting an entry with a plan shows the combined toast without a confirm, and "Hoàn tác" restores the entry and the plan.
 
 **Contract and replacement**
@@ -4027,8 +4107,7 @@ The screens reuse `Screen`, `StepHeader`, `PinnedFooter`, `RowButton`, `SectionH
 │ │ [Nhẹ quá] [Vừa sức] [Nặng quá]           │ │  .toastChoice ×3, 44px, gap 8
 │ │ Làm nhiều hơn                  Hoàn tác  │ │  existing actions
 │ └──────────────────────────────────────────┘ │
-│        ┌──────────────────────────────┐      │
-│        │ Tiếp theo: Mở sách, còn 2    │      │  jump pill
+├──────────────────────────────────────────────┤  tab bar (the jump pill is at the top since 2026-10-24)
 ```
 
 - **When it asks.** The row's check handler checks `feelAskDue(data, habit, today)` (§14.6) before logging. When it is true, the handler runs in this order:
@@ -4279,15 +4358,13 @@ Adding, editing, moving and deleting work as in T4, including the dependents dia
 #### Bản thân (T2)
 
 ```
-│ Bản thân                                     │  h1 (unchanged)
-│ Mỗi lần bạn làm một thói quen là một phiếu…  │  lead (identities.lead; leadNoStrokes with no active identity)
-│ Vì sao gọi là phiếu?                         │  link (identities.why)
-│ Nhìn lại tuần                              › │  RowButton, top (only while due)
-│ 12/10 đến 18/10                              │
-│ …identity blocks, Đang bớt (unchanged)…      │
+│ Người bạn đang trở thành                     │  h1 (no lead, no link: see T2, 2026-10-24)
+│ [▦] Nhìn lại tuần                          › │  item, top (only while due)
+│     12/10 đến 18/10                          │
+│ …identity cards, Đang bớt…                   │
 │ Nhìn lại                                     │  SectionHeading, before "Đã cất"
-│ Kể lại ngày bình thường                    › │  RowButton → useStartRerun
-│ Lần trước: 19/09/2026                        │  (or "Chưa có lần nào")
+│ [↺] Kể lại ngày bình thường                › │  item → useStartRerun
+│     Lần trước: 19/09/2026                    │  (or "Chưa có lần nào")
 │ Các lần trước                              ⌄ │  disclosure, collapsed
 │   Tuần từ 05/10 đến 11/10                  › │  → #/review/2026-10-05
 │   Ngày bình thường, 19/09/2026             › │  → #/scorecard/runs/:id
@@ -4325,7 +4402,7 @@ No change.
 - **Rows do not change.** No feel, review or run state ever appears on a row.
   - The habit row keeps its label plus at most 3 lines, the check control at x328–376 and the amber exception.
   - A check-off never changes row height, and line A still swaps to the vote line for 3s.
-- **The toast** is the only check-off surface that grows (§14.4). It floats above the pill and the tab bar and never pushes content.
+- **The toast** is the only check-off surface that grows (§14.4). It floats above the tab bar and never pushes content.
 - **Blocks above the timeline:** unchanged from v1.1.
 - **Foot, in order:** `Thêm thói quen mới`, **review offer (new)**, backup reminder.
 - **Jump pill, scroll-on-open, now line, collapsed runs:** unchanged.
@@ -4942,7 +5019,7 @@ Each concept now has one name across all screens:
 
 | Concept | Names retired | Name from now on | Why |
 |---|---|---|---|
-| Vote (one done check-in, drawn as one stroke) | bare "phiếu", "Phiếu cho:", bare counts | "phiếu". The About card says "phiếu bầu" once. A screen that does not explain it writes "phiếu cho người …", and a count always carries its unit ("3 phiếu trong 4 tuần"). Bản thân explains it under its title and calls the drawn stroke "nét gạch" (`identities.lead`; with no active identity, `identities.leadNoStrokes` keeps only the first sentence), and its card link reads "Vì sao gọi là phiếu?". Break-plan surfaces count in "lần". | It is the central metaphor, so it stays. A bare "phiếu" reads as a ticket or a form. |
+| Vote (one done check-in, drawn as one stroke) | bare "phiếu", "Phiếu cho:", bare counts | "phiếu". The About card says "phiếu bầu" once. A screen that does not explain it writes "phiếu cho người …", and a count always carries its unit ("3 phiếu trong 4 tuần"). Since 2026-10-24 the screens count in "lần" instead (Ngày's "{n} lần", Bản thân's big number, "+1 lần là người …"): the word read as strange to the owner. "Phiếu" stays in About, where the metaphor is explained, and in the wizard and R1 until they are reworked. Break-plan surfaces count in "lần". | It is the central metaphor, so it stays. A bare "phiếu" reads as a ticket or a form. |
 | Starting two-minute version | "Phiên bản 2 phút", "Phiên bản 2 phút hiện tại", "Phiên bản nhỏ" | "bản 2 phút", defined in `wizard.tiny.sub` and the "hai-phut" card, used only for the first level | "phiên bản" also names app versions, and after an upgrade the level is no longer two minutes. |
 | Current level | "Mức", "Mức mỗi ngày", "Mỗi ngày:", "Phiên bản 2 phút hiện tại", "Mức mỗi lần" and "Hiện tại: …" (2026-10-24) | "Cường độ" (habit sheet page, R1), "Cường độ bây giờ" (edit label), "Bây giờ" over the current level; "cường độ này" in running text; plain wording on Ngày ("chỉ cần làm như mọi lần") | The user asked for a Vietnamese word for intensity; "mức" alone read as a measure, not as how much to do. |
 | Raise the level | "Nâng mức", "Nâng lên một chút" (2026-10-24) | "Tăng cường độ" (habit sheet and R1); "tăng một chút" in advice lines | It pairs with "Giảm cường độ". |

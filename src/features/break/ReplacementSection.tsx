@@ -22,9 +22,9 @@ function habitSentence(data: AppData, habit: Habit, today: DateKey): string {
   return planSentence({ kind: anchorKindOf(data, habit.anchor), anchorLabel: anchor, action, location: habit.location });
 }
 
-/** Thói quen thay thế (SPEC §13.4 B1 item 8): the replacement habit as a normal habit row with its votes,
- *  or the ask to add one after the entry above the plan's entry (never after the '−' entry itself), or
- *  a line saying there is nothing above to anchor to. */
+/** Thói quen thay thế, a page of the plan sheet (SPEC §13.4 B1): the replacement habit as a row that
+ *  opens its sheet, or the ask to add one after the entry above the plan's entry (never after the '−'
+ *  entry itself), or a line saying there is nothing above to anchor to. The page title names it. */
 export function ReplacementSection({ plan }: { plan: BreakPlan }) {
   const { go } = useNav();
   const data = useData();
@@ -36,8 +36,7 @@ export function ReplacementSection({ plan }: { plan: BreakPlan }) {
   const anchorText = anchor ? anchorLabel(data, anchor, today) : '';
 
   return (
-    <section className={styles.section}>
-      <h3 className={styles.heading}>{s.replacementHeading}</h3>
+    <section className={styles.section} aria-label={s.replacementHeading}>
       {live ? (
         <RowButton
           label={habitSentence(data, live, today)}

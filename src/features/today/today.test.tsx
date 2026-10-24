@@ -93,7 +93,7 @@ describe('T1 header and timeline', () => {
     expect(screen.getByRole('button', { name: '07:15, Ăn sáng, đánh giá: có giúp, hôm nay không có' })).toBeInTheDocument();
   });
 
-  it('renders the habit right after its anchor with its name, "mới", the tally strip and an unpressed check', () => {
+  it('renders the habit right after its anchor with its name, "mới", the week dots and an unpressed check', () => {
     setup(day());
     const rows = screen.getAllByRole('listitem');
     const anchorIndex = rows.findIndex((li) => within(li).queryByRole('button', { name: /Pha cà phê/ }));
@@ -101,7 +101,8 @@ describe('T1 header and timeline', () => {
     expect(within(habitRow).getByRole('button', { name: 'Sau khi pha cà phê: Mở sách, đọc 1 trang' })).toBeInTheDocument();
     expect(within(habitRow).getByText(t.newMarker)).toBeInTheDocument();
     expect(within(habitRow).getByText('ở bàn ăn.')).toBeInTheDocument();
-    expect(within(habitRow).getByRole('img', { name: t.tallyLabel(0, 'đọc sách', 0) })).toBeInTheDocument();
+    expect(within(habitRow).getByRole('img', { name: t.weekLabel(0, 0) })).toBeInTheDocument();
+    expect(within(habitRow).getByText(t.tallyCount(0))).toBeInTheDocument();
     expect(checkButton()).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -121,13 +122,13 @@ describe('Flow C check-off', () => {
     expect(checkButton()).toHaveAttribute('aria-pressed', 'true');
     expect(toast()?.text).toBe('Đã ghi: Mở sách, đọc 1 trang');
     expect(toast()?.actions?.map((a) => a.label)).toEqual([t.doMore, copy.common.undo]);
-    const status = screen.getAllByRole('status').find((s) => s.textContent === '+1 phiếu cho người đọc sách');
+    const status = screen.getAllByRole('status').find((s) => s.textContent === '+1 lần là người đọc sách');
     expect(status).toBeDefined();
 
     act(() => {
       vi.advanceTimersByTime(3000);
     });
-    expect(screen.getAllByRole('status').some((s) => s.textContent === '+1 phiếu cho người đọc sách')).toBe(false);
+    expect(screen.getAllByRole('status').some((s) => s.textContent === '+1 lần là người đọc sách')).toBe(false);
   });
 
   it('"Đã làm nhiều hơn" sets size more without raising the bar', async () => {
@@ -252,7 +253,7 @@ describe('blocks above the timeline', () => {
 describe('jump pill', () => {
   it('names the next pending habit and moves focus to its check', async () => {
     setup(day());
-    await userEvent.click(screen.getByRole('button', { name: t.jumpPill('Mở sách, đọc 1 tra…', 1) }));
+    await userEvent.click(screen.getByRole('button', { name: t.jumpPill('Mở sách, đọc 1 trang') }));
     expect(checkButton()).toHaveFocus();
   });
 

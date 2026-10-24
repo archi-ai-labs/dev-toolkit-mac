@@ -45,6 +45,40 @@
   color: var(--color-ink);
 }
 
+/* "Hôm nay" on the plan sheet's main page: the one card with the day's own buttons. */
+.todayCard {
+  padding: var(--space-4);
+  background: var(--color-card);
+  border-radius: var(--radius-md);
+}
+
+/* "Hôm nay lỡ làm" centred under the wide Đã tránh được. */
+.centered {
+  justify-self: center;
+  justify-content: center;
+  padding-inline: var(--space-3);
+}
+
+/* Pulled up toward the title it belongs to. */
+.cue {
+  margin-block-start: calc(-1 * var(--space-3));
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.page {
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+
+/* The rest of what leads to the habit, under its row on Chỉnh kế hoạch. */
+.rowExtra {
+  display: grid;
+  gap: 2px;
+  padding-block-end: var(--space-2);
+}
+
 /* Text and secondary buttons in a row, wrapping on narrow screens. */
 .actions {
   display: flex;
@@ -107,6 +141,19 @@
   accent-color: var(--color-ink);
 }
 
+.taskTicked .taskText {
+  color: var(--color-pencil);
+  text-decoration: line-through;
+}
+
+/* Under a task just ticked, in place of a toast that would cover the card. */
+.taskNote {
+  padding-inline-start: calc(22px + var(--space-3));
+  font: var(--text-small);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
 /* Read-only task lists of an ended plan. */
 .plainTasks {
   margin: 0;
@@ -127,6 +174,43 @@
   min-inline-size: 0;
 }
 
+/* On an active plan each lever is a card: filled when in use, a dashed outline with a yellow dot when
+   not (as the tips of a habit). */
+.leverUsed,
+.leverUnused {
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.leverUsed {
+  background: var(--color-card);
+}
+
+.leverUnused {
+  border: 1.5px dashed var(--color-spine);
+}
+
+.leverNames {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.leverCheck {
+  display: grid;
+  flex: none;
+  color: var(--color-ink);
+}
+
+.leverDot {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  margin-inline: 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-attention);
+}
+
 .leverHead {
   display: flex;
   align-items: center;
@@ -137,7 +221,7 @@
 
 .leverName {
   font: var(--text-body);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-ink);
 }
 

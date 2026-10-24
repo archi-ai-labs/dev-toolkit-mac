@@ -6,8 +6,7 @@
   grid-template-columns:
     var(--tl-time-w)
     calc(var(--tl-label-x) - var(--tl-time-w))
-    minmax(0, 1fr)
-    48px; /* 8px gap + rating column, page x334–374 */
+    minmax(0, 1fr);
   align-items: start;
   width: 100%;
   min-height: var(--tap-min);
@@ -46,6 +45,105 @@
   border: 2px solid var(--color-pencil);
   background: var(--color-paper);
 }
+.nodePast {
+  background: var(--color-violet);
+}
+.nodePast.hollow {
+  border-color: var(--color-violet);
+  background: var(--color-paper);
+}
+
+/* Waking up and going to bed: the sun and the moon on the spine, 18px centred on the node's y22. The
+   spine breaks around the icon (the sky shows through it, so nothing can cover the line); on the first
+   row it simply starts under the sun. --row-top is the gap above the row. */
+.bookendIcon {
+  position: absolute;
+  top: 13px;
+  left: calc(var(--tl-spine-x) - 9px);
+  display: grid;
+  width: 18px;
+  height: 18px;
+}
+.bookendIcon.wake {
+  color: var(--color-amber-text);
+}
+.bookendIcon.sleep {
+  color: var(--color-violet);
+}
+
+/* The bookends move with the sky (DaySky's --sky-play: 5 s after the screen opens or scrolls). */
+.riseDisc,
+.riseRays,
+.moonRock,
+.moonStar {
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+  animation-play-state: var(--sky-play, paused);
+}
+.riseDisc {
+  transform-box: fill-box;
+  animation-name: sunUp;
+  animation-duration: 2.2s;
+}
+.riseRays {
+  animation-name: raysUp;
+  animation-duration: 2.2s;
+}
+.moonRock {
+  display: grid;
+  transform-origin: 50% 50%;
+  animation-name: rock;
+  animation-duration: 3s;
+}
+.moonStar {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  width: 3px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  animation-name: twinkle;
+  animation-duration: 1.4s;
+}
+@keyframes sunUp {
+  from { transform: translateY(5px); }
+  to { transform: translateY(0); }
+}
+@keyframes raysUp {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+@keyframes rock {
+  from { transform: rotate(-14deg); }
+  to { transform: rotate(10deg); }
+}
+@keyframes twinkle {
+  from { opacity: 0.2; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .riseDisc,
+  .riseRays,
+  .moonRock,
+  .moonStar {
+    animation: none;
+  }
+}
+/* Doubled to win over the timeline's own spine rule, whichever stylesheet loads last. */
+.bookend.bookend::before {
+  background: linear-gradient(
+    to bottom,
+    var(--spine) calc(var(--row-top, 0px) + 11px),
+    transparent calc(var(--row-top, 0px) + 11px) calc(var(--row-top, 0px) + 33px),
+    var(--spine) calc(var(--row-top, 0px) + 33px)
+  );
+}
+.bookend.bookend.bookend:first-child::before {
+  top: 33px;
+  background: var(--spine);
+}
 
 .label {
   grid-column: 3;
@@ -62,15 +160,6 @@
   color: var(--color-pencil);
 }
 
-.glyph {
-  grid-column: 4;
-  justify-self: end;
-  width: 40px;
-  font: var(--text-body);
-  text-align: center;
-  color: var(--color-pencil);
-}
-
 .prep {
   margin: 0;
   padding: 0 0 var(--space-2) var(--tl-label-x);
@@ -79,10 +168,11 @@
 }
 
 /* ----- plan mode (SPEC §13.5): an entry with a live break plan. Mực and Chì only; the focus ring is the
-   one Mực tím on the row. Same geometry as a habit row: label first line centred at y24, which is also
-   the node and the AvoidControl centre. Height: label 44 (68 for two lines) + Line P 24 + Line Q 44. */
+   one Mực tím on the row. The label row has the same geometry as a habit row (first line centred at
+   y24, with the node); under it a card with a Chì edge: the total, the avoid button, then Line Q. */
 .plan {
   position: relative;
+  padding-bottom: var(--space-2);
 }
 
 .planTime {
@@ -101,11 +191,10 @@
   top: 19px;
 }
 
-/* Label hit area: page x84–320, then 8px of dead space before the AvoidControl hit area. */
 .planLabel {
   display: block;
   box-sizing: border-box;
-  width: calc(100% - var(--tl-label-x) - 54px);
+  width: calc(100% - var(--tl-label-x));
   min-height: var(--tap-min);
   margin: 0 0 0 var(--tl-label-x);
   padding: 12px 2px 8px 0;
@@ -117,47 +206,56 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-/* AvoidControl: visible centre at page x352, 48px hit area at x328–376 (right-handed). Above Line P,
-   which runs under its column and starts 4px above the end of its hit area after a one-line label. */
-.avoid {
-  position: absolute;
-  top: 0;
-  right: -2px;
-  z-index: 1;
-  width: var(--check-hit);
-  height: var(--check-hit);
-}
-/* Left-handed: the control moves into the time column (hit area page x12–60), like habit checks. */
-.left .avoid {
-  right: auto;
-  left: -4px;
-}
 
-.planLines {
-  max-width: calc(100% - var(--tl-label-x) - 54px);
+.planCard {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
   margin-left: var(--tl-label-x);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  border-inline-start: 3px solid var(--color-pencil);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
 }
 
-/* Line P: the 24px strip, exactly like habit Line B, but hollow Chì strokes and no ô-li grid. The
-   AvoidControl sits in the label row only, so the strip runs on under its column to the row's right
-   edge (page x88–374 at 390px): room for 6 groups at 375–390px, as on a habit row, and 4 at 320px. */
-.pile {
-  min-block-size: 24px;
-  margin-inline-end: -54px;
-}
-/* A fixed-width box, so a growing number never shifts the strokes or the line: 12.5ch holds every
-   count up to 999 ("Đã tránh 444 lần" is the widest, 12.34ch in Be Vietnam Pro 13px 500). */
-.pileCount {
-  display: inline-block;
-  min-inline-size: 12.5ch;
-  font: var(--text-small);
-  color: var(--color-pencil);
-}
-/* The hint is text: it keeps to the label's column, like Line Q. */
-.pileEmpty {
-  margin: 0 54px 0 0;
+.planStatus {
+  margin: 0;
   font: var(--text-meta);
   color: var(--color-pencil);
+}
+
+.avoidSlot {
+  display: block;
+}
+
+/* "Vừa tránh được": a small Mực pill with the shield, 32px to the eye (2026-10-24: a 44px pill read as
+   bigger than everything else on the day), with a 44px hit area around it. It adds, so it never looks
+   pressed or done. */
+.avoid {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  margin-block: 6px;
+  padding: 0 var(--space-3);
+  border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-ink);
+  font: var(--text-meta);
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.avoid::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+.avoid:active {
+  transform: scale(0.96);
 }
 
 /* Line Q: a plain text button with a 1px Chì underline, never a ui/Button. 44px for one line, 64px
@@ -186,7 +284,7 @@
   gap: var(--space-2);
   box-sizing: border-box;
   min-height: var(--tap-min);
-  padding: 12px 0;
+  padding: var(--space-1) 0;
   font: var(--text-meta);
   color: var(--color-ink);
   overflow-wrap: anywhere;
@@ -195,8 +293,8 @@
 }
 .planTask input {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   margin: 0;
   accent-color: var(--color-ink);
 }
@@ -206,4 +304,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avoid:active {
+    transform: none;
+  }
 }

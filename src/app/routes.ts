@@ -10,11 +10,22 @@ export const HABIT_PAGES = ['tien-do', 'muc', 'meo', 'chinh'] as const;
 export type HabitPage = (typeof HABIT_PAGES)[number];
 export const isHabitPage = (s: string): s is HabitPage => (HABIT_PAGES as readonly string[]).includes(s);
 
+/** The pages inside the entry sheet, one per item of its main page (SPEC §4 T1a). */
+export const ENTRY_PAGES = ['gio', 'ten', 'thu-tu'] as const;
+export type EntryPage = (typeof ENTRY_PAGES)[number];
+export const isEntryPage = (s: string): s is EntryPage => (ENTRY_PAGES as readonly string[]).includes(s);
+
+/** The pages inside an active plan's sheet, one per item of its main page (SPEC §13.4 B1). */
+export const PLAN_PAGES = ['tien-do', 'cach-bot', 'thay-the', 'chinh'] as const;
+export type PlanPage = (typeof PLAN_PAGES)[number];
+export const isPlanPage = (s: string): s is PlanPage => (PLAN_PAGES as readonly string[]).includes(s);
+
 // Path constants and navigation helpers. Hash routing (#/…), no query strings.
 
 export const paths = {
   today: '/',
   entry: (id: Id) => `/entry/${id}`,
+  entryPage: (id: Id, page: EntryPage) => `/entry/${id}/${page}`,
   habit: (id: Id) => `/habit/${id}`,
   habitPage: (id: Id, page: HabitPage) => `/habit/${id}/${page}`,
   habitEdit: (id: Id) => `/habit/${id}/edit`,
@@ -24,6 +35,7 @@ export const paths = {
   breakPick: '/break/pick',
   breakNew: (entryId: Id, step: BreakStep) => `/break/new/${entryId}/${step}`,
   breakPlan: (id: Id) => `/break/${id}`,
+  breakPage: (id: Id, page: PlanPage) => `/break/${id}/${page}`,
   breakEdit: (id: Id, part: BreakEditPart) => `/break/${id}/edit/${part}`,
   breakReflect: (id: Id) => `/break/${id}/reflect`,
   breakContract: (id: Id) => `/break/${id}/contract`,

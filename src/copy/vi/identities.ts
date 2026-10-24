@@ -4,21 +4,17 @@
 
 export const identities = {
   title: 'Người bạn đang trở thành',
-  /** Under the title: what a phiếu is, before the first count uses the word. */
-  lead: 'Mỗi lần bạn làm một thói quen là một phiếu cho người bạn muốn trở thành. Mỗi phiếu là một nét gạch bên dưới.',
-  /** The lead with no active identity: no strokes "bên dưới" to point at, yet "phiếu" still needs saying. */
-  leadNoStrokes: 'Mỗi lần bạn làm một thói quen là một phiếu cho người bạn muốn trở thành.',
-  /** The link to the phieu card, which says why a check-off is called a vote. */
-  why: 'Vì sao gọi là phiếu?',
 
   /** The statement as one line, also the identity detail title. */
   statement: (statement: string) => `Tôi là người ${statement}`,
-  /** role="img" name of the tally field (SPEC §8.6). */
-  tallyLabel: (total: number, statement: string) => `${total} phiếu cho người ${statement}`,
-  /** Above the field when the oldest strokes do not fit. */
-  hiddenVotes: (n: number) => `Trước đó còn ${n} phiếu nữa`,
-  total: (n: number) => `Tổng cộng ${n} phiếu`,
-  pace: (p7: number, p30: number) => `Đã làm ${p7} lần trong 7 ngày qua, ${p30} lần trong 30 ngày qua`,
+  /** Under the big number on a person's card: every time one of their habits was done. */
+  countUnit: 'lần',
+  /** After the seven dots on a person's card, and how the dots read. */
+  thisWeek: 'tuần này',
+  weekLabel: (days: number) => (days > 0 ? `Tuần này đã làm ${days} ngày` : 'Tuần này chưa làm ngày nào'),
+  total: (n: number) => `Tổng cộng ${n} lần`,
+  /** Read after a habit's name when it is done today; the filled check says it to the eye. */
+  doneToday: 'đã làm hôm nay',
 
   /** Accessible name of an identity's habit list. */
   habitsLabel: (statement: string) => `Thói quen cho người ${statement}`,
@@ -41,7 +37,7 @@ export const identities = {
     heading: 'Nhìn lại',
     day: 'Kể lại ngày bình thường',
     /** formatDateNumeric(latestRun.on). */
-    daySub: (date: string) => `Lần trước: ${date}. Kể lại để xem điều gì đã đổi.`,
+    daySub: (date: string) => `Lần trước: ${date}`,
     dayNever: 'Chưa có lần nào',
     history: 'Các lần nhìn lại trước',
     historyWeek: (from: string, to: string) => `Tuần từ ${from} đến ${to}`,
@@ -68,11 +64,11 @@ export const identities = {
     noHabits: 'Chưa có thói quen nào cho người này.',
     archive: 'Cất đi',
     archiveTitle: 'Cất câu này đi?',
-    archiveBody: 'Câu này sẽ chuyển xuống nhóm Đã cất ở cuối trang. Các phiếu đã có vẫn được giữ và bạn có thể lấy lại câu này lúc nào cũng được.',
+    archiveBody: 'Câu này sẽ chuyển xuống nhóm Đã cất ở cuối trang. Các lần đã làm vẫn được giữ và bạn có thể lấy lại câu này lúc nào cũng được.',
     archiveBlockedTitle: (n: number) => `Câu này còn ${n} thói quen.`,
     archiveBlockedBody: 'Trước khi cất, hãy chuyển các thói quen đó sang câu khác hoặc thôi chúng. Mở từng thói quen rồi chọn Sửa hoặc Thôi thói quen này.',
     archived: 'Đã cất câu này.',
-    archivedNote: 'Câu này đang ở nhóm Đã cất. Các phiếu đã có vẫn được giữ.',
+    archivedNote: 'Câu này đang ở nhóm Đã cất. Các lần đã làm vẫn được giữ.',
     restore: 'Lấy lại',
     restored: 'Đã lấy lại câu này.',
   },

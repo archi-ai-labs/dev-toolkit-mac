@@ -10,6 +10,7 @@ import { useData, useReflectHistory, useToday } from '../../store/selectors';
 import { cx } from '../../ui/cx';
 import { Icon } from '../../ui/Icon';
 import { RowButton, SectionHeading } from '../../ui/Layout';
+import { PageItem, PageItems } from '../../ui/SheetPages';
 import { useOpenReview } from '../review/start';
 import { useStartRerun } from '../scorecard/rerun';
 import s from './IdentitiesScreen.module.css';
@@ -34,7 +35,15 @@ export function ReflectTopRow() {
   if (!shown) return null;
   return (
     <div className={s.reflectTop}>
-      <RowButton label={t.topRow} sub={t.topSub(...weekBounds(week))} chevron onClick={() => openReview(week)} />
+      <PageItems>
+        <PageItem
+          href={paths.reviewWeek(week)}
+          icon="week"
+          title={t.topRow}
+          sub={t.topSub(...weekBounds(week))}
+          onOpen={() => openReview(week)}
+        />
+      </PageItems>
     </div>
   );
 }
@@ -51,12 +60,15 @@ export function ReflectSection() {
   return (
     <section className={s.reflect} aria-labelledby={headingId}>
       <SectionHeading id={headingId}>{t.heading}</SectionHeading>
-      <RowButton
-        label={t.day}
-        sub={last ? t.daySub(formatDateNumeric(last.on)) : t.dayNever}
-        chevron
-        onClick={startRerun}
-      />
+      <PageItems>
+        <PageItem
+          href={paths.rerun}
+          icon="history"
+          title={t.day}
+          sub={last ? t.daySub(formatDateNumeric(last.on)) : t.dayNever}
+          onOpen={startRerun}
+        />
+      </PageItems>
       {history.length > 0 && <HistoryGroup items={history} />}
     </section>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRoute } from 'wouter';
 import { depthNow, isHabitPage, navState, paths, useNav, type HabitPage } from '../../app/routes';
 import { capitalizeFirst, cueLead } from '../../copy/sentences';
@@ -10,8 +10,9 @@ import type { AppData, DateKey, Habit, HabitStats } from '../../domain/types';
 import { apply } from '../../store/appStore';
 import { useData, useHabit, useHabitStats, useToday } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
-import { Icon, type IconName } from '../../ui/Icon';
+import type { IconName } from '../../ui/Icon';
 import { Dialog, Sheet } from '../../ui/Overlay';
+import { PageBack, PageItem, PageItems } from '../../ui/SheetPages';
 import { attempt, undoAction } from './actions';
 import styles from './HabitSheet.module.css';
 import { LeversChecklist } from './LeversChecklist';
@@ -19,6 +20,7 @@ import { LevelSection } from './LevelSection';
 import { ManagePage } from './ManagePage';
 import { MissedTwiceBlock } from './MissedTwiceBlock';
 import { ProgressPage } from './ProgressPage';
+import { TIP_COUNT, tipsInUse } from './tips';
 import { TodayControls } from './TodayControls';
 
 const ICONS: Record<HabitPage, IconName> = { 'tien-do': 'week', muc: 'steps', meo: 'bulb', chinh: 'settings' };
@@ -101,12 +103,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
       title={page ? s.pages[page] : title}
       page={page ?? 'main'}
       lead={
-        page ? (
-          <button type="button" className={styles.back} aria-label={s.backTo(title)} onClick={toMain}>
-            <Icon name="back" size={18} />
-            <span className={styles.backText}>{title}</span>
-          </button>
-        ) : undefined
+        page ? <PageBack title={title} label={s.backTo(title)} onClick={toMain} /> : undefined
       }
     >
       {page === 'tien-do' ? <ProgressPage habit={habit} stats={stats} /> : null}
@@ -127,22 +124,26 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
           <p className={styles.cue}>{cueLine(data, habit, today)}</p>
           <MissedTwiceBlock habit={habit} stats={stats} placement="sheet" focusAfter={focusToday} />
           <TodayControls habit={habit} stats={stats} headingRef={todayHeading} />
-          <ul className={styles.items}>
-            {(['tien-do', 'muc', 'meo', 'chinh'] as const).map((p) => (
-              <PageItem
-                key={p}
-                href={paths.habitPage(habit.id, p)}
-                icon={ICONS[p]}
-                title={s.pages[p]}
-                sub={statusOf(p, data, habit, stats, today)}
-                count={p === 'meo' ? tipsPending(habit) : 0}
-                itemRef={(el) => {
-                  items.current[p] = el;
-                }}
-                onOpen={() => openPage(p)}
-              />
-            ))}
-          </ul>
+          <PageItems>
+            {(['tien-do', 'muc', 'meo', 'chinh'] as const).map((p) => {
+              const unused = p === 'meo' ? TIP_COUNT - tipsInUse(habit.laws) : 0;
+              return (
+                <PageItem
+                  key={p}
+                  href={paths.habitPage(habit.id, p)}
+                  icon={ICONS[p]}
+                  title={s.pages[p]}
+                  sub={statusOf(p, data, habit, stats, today)}
+                  count={unused}
+                  countLabel={s.status.tipsPending(unused)}
+                  itemRef={(el) => {
+                    items.current[p] = el;
+                  }}
+                  onOpen={() => openPage(p)}
+                />
+              );
+            })}
+          </PageItems>
         </div>
       ) : null}
 
@@ -161,13 +162,6 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   );
 }
 
-const tipsOf = ({ laws }: Habit) => [laws.obvious, laws.attractive, laws.easy, laws.satisfying, laws.motive];
-
-/** The tips on Mẹo cho dễ làm not used yet: its empty rows. With the status line's "{n} mẹo" they add
- *  up to the five rows of that page. */
-function tipsPending(habit: Habit): number {
-  return tipsOf(habit).filter((v) => v === undefined).length;
-}
 
 /** The one line under an item of the main page. */
 function statusOf(p: HabitPage, data: AppData, habit: Habit, stats: HabitStats, today: DateKey): string {
@@ -187,64 +181,14 @@ function statusOf(p: HabitPage, data: AppData, habit: Habit, stats: HabitStats, 
           return s.later(habit.behavior);
       }
     case 'meo': {
-      const tips = tipsOf(habit).filter((v) => v !== undefined).length;
+      // While a tip is unused the line invites more; then it names what is left, if anything.
+      if (tipsInUse(habit.laws) < TIP_COUNT) return s.tipsMore;
       const open = habit.tasks.filter((task) => task.doneAt === undefined).length;
-      if (open > 0) return s.tipsWithTasks(tips, open);
-      return tips > 0 ? s.tips(tips) : s.tipsNone;
+      return open > 0 ? s.tipsTasks(open) : s.tipsAll;
     }
     case 'chinh':
       return issuesFor(data, habit, today).length > 0 ? s.manageIssue : s.manage;
   }
-}
-
-/** A link to a page: icon, name, the status line (its description), chevron. A `count` above 0 shows
- *  as a yellow number before the chevron, to draw the eye to what can still help. */
-function PageItem(props: {
-  href: string;
-  icon: IconName;
-  title: string;
-  sub: string;
-  count: number;
-  itemRef: (el: HTMLAnchorElement | null) => void;
-  onOpen: () => void;
-}) {
-  const { href, icon, title, sub, count, itemRef, onOpen } = props;
-  const subId = useId();
-  const countId = useId();
-  return (
-    <li>
-      <a
-        ref={itemRef}
-        className={styles.item}
-        href={`#${href}`}
-        aria-label={title}
-        aria-describedby={count > 0 ? `${subId} ${countId}` : subId}
-        onClick={(e) => {
-          e.preventDefault();
-          onOpen();
-        }}
-      >
-        <span className={styles.itemIcon}>
-          <Icon name={icon} size={18} />
-        </span>
-        <span className={styles.itemText}>
-          <span className={styles.itemTitle}>{title}</span>
-          <span id={subId} className={styles.itemSub}>
-            {sub}
-          </span>
-        </span>
-        {count > 0 ? (
-          <span className={styles.badge}>
-            <span aria-hidden="true">{count}</span>
-            <span id={countId} className="visually-hidden">
-              {vi.habit.sheet.status.tipsPending(count)}
-            </span>
-          </span>
-        ) : null}
-        <Icon name="chevron" size={18} />
-      </a>
-    </li>
-  );
 }
 
 /** Retiring lifts the habits stacked on this one to its own anchor; the toast says where they went. */

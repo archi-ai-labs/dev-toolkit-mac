@@ -30,17 +30,28 @@
   background: color-mix(in srgb, var(--color-pencil) 8%, transparent);
 }
 
-/* The same 6px square that marks a built habit on the timeline, centred on the first line. */
-.node {
+/* Done today: a filled Mực tím circle with a check. Otherwise a hollow Chì ring. Centred on the first
+   line. */
+.mark {
   flex: none;
-  inline-size: 6px;
-  block-size: 6px;
-  margin-block-start: 9px;
-  background: var(--color-violet);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block-start: 2px;
+  border: 1.5px solid var(--color-pencil);
+  border-radius: var(--radius-full);
 }
 
-.nodePaused {
-  background: var(--color-pencil);
+.markDone {
+  border-color: var(--color-violet);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+}
+
+.markPaused {
+  border-style: dashed;
 }
 
 .text {
@@ -58,6 +69,13 @@
 
 .paused {
   font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.chevron {
+  flex: none;
+  display: grid;
+  margin-block-start: 3px;
   color: var(--color-pencil);
 }
 

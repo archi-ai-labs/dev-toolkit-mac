@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { depthNow, navState, paths, useNav } from '../../app/routes';
-import { formatMin } from '../../copy/format';
+import { useRoute } from 'wouter';
+import { depthNow, ENTRY_PAGES, isEntryPage, navState, paths, useNav, type EntryPage } from '../../app/routes';
+import { formatMin, scheduleLabel } from '../../copy/format';
+import { capitalizeFirst, lowerFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { avoidedTotal, canStartPlan, isLive as isLivePlan, latestPlanFor } from '../../domain/breakPlan';
 import {
@@ -13,20 +15,34 @@ import {
 } from '../../domain/commands';
 import { isDomainError } from '../../domain/errors';
 import { beforeWake, outOfOrder } from '../../domain/scorecard';
-import type { AnchorRef, AppData, Id, Minute, Rating } from '../../domain/types';
+import type { AnchorRef, AppData, Id, Minute, Rating, ScorecardEntry } from '../../domain/types';
 import { apply, revertUndo, useAppStore } from '../../store/appStore';
 import { useData, useLivePlan, useProgress, useSettings, useSortedEntries } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { ScheduleField, Switch } from '../../ui/Field';
+import { Icon, type IconName } from '../../ui/Icon';
 import { Sheet } from '../../ui/Overlay';
+import { ActionRow, ActionRows, PageBack, PageItem, PageItems } from '../../ui/SheetPages';
 import { useStartBreak } from '../break/start';
 import { useStartHabit } from '../wizard/start';
 import { TextCommitField, TimeCommitField } from './CommitFields';
 import styles from './EntrySheet.module.css';
 import { ReanchorDialog } from './ReanchorDialog';
 
+const t = vi.today.entry;
 const RATINGS: readonly Rating[] = ['+', '=', '-'];
+const RATING_ICONS: Record<Rating, IconName> = { '+': 'thumbUp', '=': 'minus', '-': 'thumbDown' };
+const PAGE_ICONS: Record<EntryPage, IconName> = { gio: 'clock', ten: 'pencil', 'thu-tu': 'sort' };
+
+/** "06:50, hằng ngày" under the title; with `withPlace`, "06:50, ở bếp, hằng ngày" for Giờ, nơi, lịch. */
+function whenLine(entry: ScorecardEntry, withPlace: boolean): string {
+  const schedule = scheduleLabel(entry.schedule);
+  // A day list ("T2, T4") keeps its capitals mid-sentence; "Hằng ngày" does not.
+  const inline = entry.schedule.kind === 'custom' ? schedule : lowerFirst(schedule);
+  const time = entry.timeMin === undefined ? undefined : formatMin(entry.timeMin);
+  return capitalizeFirst(t.when(inline, time, withPlace ? entry.location?.trim() || undefined : undefined));
+}
 
 /** Runs a store command; a DomainError leaves the document as it was. */
 function run<T>(fn: () => T): T | undefined {
@@ -55,8 +71,18 @@ const isLive = (id: Id) => {
   return e !== undefined && e.archivedAt === undefined;
 };
 
+/** Where the entry sits among its neighbours, as far as there are any. */
+function orderLine(prev: string | undefined, next: string | undefined): string | null {
+  if (prev && next) return t.orderBetween(prev, next);
+  if (prev) return t.orderAfter(prev);
+  return next ? t.orderBefore(next) : null;
+}
+
 /** T1a Entry sheet content (#/entry/:id), incl. the delete-with-dependents re-anchor dialog. SPEC §4 T1a,
- *  with the break-plan top block of §13.4 T1a.
+ *  with the break-plan top block of §13.4 T1a. The main page holds what is decided about the entry: what
+ *  to do next with it and its rating. Three items open pages of the same sheet for its fields
+ *  (#/entry/:id/{gio|ten|thu-tu}); a page goes back to the main page with its own button, Esc or the
+ *  system back, and focus returns to the item that opened it.
  *
  *  History state it reads and writes: the plan links push B1 with `{ fromEntry: id }`, or go back to
  *  it when B1 pushed this sheet (`{ fromPlan: planId }`, written by B1). */
@@ -76,6 +102,18 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
   const [prompt, setPrompt] = useState<TimePrompt | null>(null);
   const [reanchorOpen, setReanchorOpen] = useState(false);
   const timeRef = useRef<HTMLDivElement>(null);
+  const [, params] = useRoute<{ id: string; page: string }>('/entry/:id/:page');
+  const page = params?.id === id && isEntryPage(params.page) ? params.page : undefined;
+
+  // Back on the main page, focus returns to the item whose page just closed. The Sheet has put it on
+  // the title first.
+  const items = useRef<Partial<Record<EntryPage, HTMLAnchorElement | null>>>({});
+  const shownPage = useRef(page);
+  useEffect(() => {
+    const from = shownPage.current;
+    shownPage.current = page;
+    if (page === undefined && from !== undefined) items.current[from]?.focus();
+  }, [page]);
 
   // Unknown or already deleted id -> '/'. Checked once: deleting from this sheet archives the entry
   // while the sheet is closing, and that must not trigger a second navigation.
@@ -103,6 +141,8 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
   const promptEntry = prompt
     ? sorted.find((e) => e.id === (prompt.kind === 'order' ? prompt.aboveId : prompt.wakeId))
     : undefined;
+
+  const toMain = () => back(paths.entry(id));
 
   const save = (patch: EntryPatch) => {
     if (!isLive(id)) return undefined;
@@ -145,14 +185,18 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
   };
 
   // Opened from B1 ("Sửa việc này"), closing would land on the plan sheet of an entry that is gone:
-  // close both, back to where B1 was opened from. A B1 at the bottom of history has nothing under it
-  // to land on; its own guard then replaces it with Ngày.
+  // close it and any page of it, back to where B1 was opened from. `planBase` is the depth of B1's
+  // main page. A B1 at the bottom of history has nothing under it: this lands on it, and its own
+  // guard replaces it with Ngày.
   const leaveDeleted = () => {
-    const fromPlan = navState().fromPlan;
-    const depth = depthNow();
+    const { fromPlan, planBase } = navState();
     const overPlan = typeof fromPlan === 'string' && useAppStore.getState().data.breakPlans[fromPlan]?.entryId === id;
-    if (overPlan && depth >= 2) unwind(depth - 2, () => {});
-    else onClose();
+    if (!overPlan) {
+      onClose();
+      return;
+    }
+    const base = typeof planBase === 'number' ? planBase : depthNow() - 1;
+    unwind(Math.max(base - 1, 0), () => {});
   };
 
   const remove = (reanchorTo?: AnchorRef) => {
@@ -177,53 +221,97 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
     });
   };
 
-  return (
-    <Sheet open onClose={onClose} title={entry.label}>
-      <div className={styles.content}>
-        {livePlan ? (
-          // Not an anchor while it has a plan, so no "+ Thêm thói quen sau việc này".
-          <div className={styles.plan}>
-            <p className={styles.planText}>{vi.breakPlan.live(avoidedTotal(livePlan))}</p>
-            <div>
-              <Button variant="secondary" onClick={() => openPlan(livePlan.id)}>
-                {vi.breakPlan.open}
-              </Button>
-            </div>
-          </div>
-        ) : canStart ? (
-          // A '−' entry: a secondary start, never the primary, and the bad act is not offered as the
-          // first cue for a new habit (the anchor picker still lists it).
-          <div className={styles.plan}>
-            <div>
-              <Button variant="secondary" aria-describedby={startHintId} onClick={() => startBreak(id)}>
-                {vi.breakPlan.start}
-              </Button>
-            </div>
-            <p id={startHintId} className={styles.note}>
-              {vi.breakPlan.startHint}
+  const timeField = (
+    <div className={styles.prompt} ref={timeRef}>
+      <TimeCommitField label={t.timeField} value={entry.timeMin} onCommit={saveTime} />
+      <div role="status">
+        {prompt && promptEntry?.timeMin !== undefined && entry.timeMin !== undefined ? (
+          <div className={styles.prompt}>
+            <p className={styles.promptText}>
+              {prompt.kind === 'order'
+                ? t.outOfOrder(formatMin(entry.timeMin), formatMin(promptEntry.timeMin))
+                : t.beforeWake(formatMin(entry.timeMin), promptEntry.label, formatMin(promptEntry.timeMin))}
             </p>
-          </div>
-        ) : entry.role === 'sleep' ? null : progress.ratedAt ? (
-          <Button onClick={() => startHabit({ anchor: { type: 'entry', id } })}>{vi.today.entry.addHabit}</Button>
-        ) : (
-          <div>
-            <Button variant="text" onClick={() => go(paths.editDayRate)}>
-              {vi.today.entry.rateFirst}
-            </Button>
-          </div>
-        )}
-
-        {!livePlan && previousPlan ? (
-          <div>
-            <Button variant="text" onClick={() => openPlan(previousPlan.id)}>
-              {vi.breakPlan.previous(avoidedTotal(previousPlan))}
-            </Button>
+            <div className={styles.promptActions}>
+              {prompt.kind === 'order' ? (
+                <Button variant="text" onClick={placeByTime}>
+                  {t.outOfOrderMove}
+                </Button>
+              ) : (
+                <Button variant="text" onClick={() => moveWake(prompt.wakeId)}>
+                  {t.beforeWakeMove}
+                </Button>
+              )}
+              <Button variant="text" onClick={() => answerPrompt(null)}>
+                {t.outOfOrderKeep}
+              </Button>
+            </div>
           </div>
         ) : null}
+      </div>
+    </div>
+  );
 
+  // Bookends keep their place (the wake entry first, sleep last), so they have no Thứ tự page to open.
+  const pages = ENTRY_PAGES.filter((p) => p !== 'thu-tu' || !isBookend);
+  const itemSub: Record<EntryPage, string> = {
+    gio: whenLine(entry, true),
+    ten: entry.label,
+    'thu-tu': t.orderSub,
+  };
+
+  return (
+    <Sheet
+      open
+      onClose={page ? toMain : onClose}
+      title={page ? t.pages[page] : entry.label}
+      page={page ?? 'main'}
+      lead={page ? <PageBack title={entry.label} label={t.backTo(entry.label)} onClick={toMain} /> : undefined}
+    >
+      {page === 'gio' ? (
+        <div className={styles.fields}>
+          {timeField}
+
+          <TextCommitField
+            label={t.durationField}
+            unit={t.durationUnit}
+            inputMode="numeric"
+            value={entry.durationMin === undefined ? '' : String(entry.durationMin)}
+            onCommit={(raw) => {
+              const v = raw.trim();
+              if (!v) {
+                if (entry.durationMin !== undefined) save({ durationMin: undefined });
+                return '';
+              }
+              const n = Number(v);
+              if (!Number.isInteger(n) || n <= 0 || n >= 1440) return null;
+              if (n !== entry.durationMin) save({ durationMin: n });
+              return String(n);
+            }}
+          />
+
+          <TextCommitField
+            label={t.locationField}
+            value={entry.location ?? ''}
+            onCommit={(raw) => {
+              const location = raw.trim().replace(/\s+/g, ' ');
+              if (location !== (entry.location ?? '')) save({ location: location || undefined });
+              return location;
+            }}
+          />
+
+          <ScheduleField label={t.scheduleField} value={entry.schedule} onChange={(schedule) => save({ schedule })} />
+
+          <Switch
+            label={t.rushedSwitch}
+            checked={entry.oftenRushed === true}
+            onChange={(v) => save({ oftenRushed: v || undefined })}
+          />
+        </div>
+      ) : page === 'ten' ? (
         <div className={styles.fields}>
           <TextCommitField
-            label={vi.today.entry.labelField}
+            label={t.labelField}
             value={entry.label}
             onCommit={(raw) => {
               const label = raw.trim().replace(/\s+/g, ' ');
@@ -234,97 +322,14 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
           />
 
           <Switch
-            label={vi.today.entry.eventSwitch}
-            hint={vi.today.entry.eventHint}
+            label={t.eventSwitch}
+            hint={t.eventHint}
             checked={entry.kind === 'event'}
             onChange={(v) => save({ kind: v ? 'event' : 'action' })}
           />
 
-          <div className={styles.prompt} ref={timeRef}>
-            <TimeCommitField label={vi.today.entry.timeField} value={entry.timeMin} onCommit={saveTime} />
-            <div role="status">
-              {prompt && promptEntry?.timeMin !== undefined && entry.timeMin !== undefined ? (
-                <div className={styles.prompt}>
-                  <p className={styles.promptText}>
-                    {prompt.kind === 'order'
-                      ? vi.today.entry.outOfOrder(formatMin(entry.timeMin), formatMin(promptEntry.timeMin))
-                      : vi.today.entry.beforeWake(formatMin(entry.timeMin), promptEntry.label, formatMin(promptEntry.timeMin))}
-                  </p>
-                  <div className={styles.promptActions}>
-                    {prompt.kind === 'order' ? (
-                      <Button variant="text" onClick={placeByTime}>
-                        {vi.today.entry.outOfOrderMove}
-                      </Button>
-                    ) : (
-                      <Button variant="text" onClick={() => moveWake(prompt.wakeId)}>
-                        {vi.today.entry.beforeWakeMove}
-                      </Button>
-                    )}
-                    <Button variant="text" onClick={() => answerPrompt(null)}>
-                      {vi.today.entry.outOfOrderKeep}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </div>
-
           <TextCommitField
-            label={vi.today.entry.durationField}
-            unit={vi.today.entry.durationUnit}
-            inputMode="numeric"
-            value={entry.durationMin === undefined ? '' : String(entry.durationMin)}
-            onCommit={(raw) => {
-              const t = raw.trim();
-              if (!t) {
-                if (entry.durationMin !== undefined) save({ durationMin: undefined });
-                return '';
-              }
-              const n = Number(t);
-              if (!Number.isInteger(n) || n <= 0 || n >= 1440) return null;
-              if (n !== entry.durationMin) save({ durationMin: n });
-              return String(n);
-            }}
-          />
-
-          <TextCommitField
-            label={vi.today.entry.locationField}
-            value={entry.location ?? ''}
-            onCommit={(raw) => {
-              const location = raw.trim().replace(/\s+/g, ' ');
-              if (location !== (entry.location ?? '')) save({ location: location || undefined });
-              return location;
-            }}
-          />
-
-          <ScheduleField
-            label={vi.today.entry.scheduleField}
-            value={entry.schedule}
-            onChange={(schedule) => save({ schedule })}
-          />
-
-          <fieldset className={styles.rating}>
-            <legend className={styles.legend}>{vi.today.entry.ratingField}</legend>
-            {RATINGS.map((r) => (
-              <label key={r} className={styles.option}>
-                <input
-                  type="radio"
-                  name={ratingName}
-                  checked={entry.rating === r}
-                  onChange={() => {
-                    if (isLive(id)) run(() => apply(rateEntry, { id, rating: r, note: entry.ratingNote }));
-                  }}
-                />
-                <span className={styles.glyph} aria-hidden="true">
-                  {vi.common.ratingGlyph[r]}
-                </span>
-                <span>{vi.common.ratingLabel[r]}</span>
-              </label>
-            ))}
-          </fieldset>
-
-          <TextCommitField
-            label={vi.today.entry.ratingNote}
+            label={t.ratingNote}
             value={entry.ratingNote ?? ''}
             onCommit={(raw) => {
               const note = raw.trim();
@@ -332,44 +337,126 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
               return note;
             }}
           />
-
-          <Switch
-            label={vi.today.entry.rushedSwitch}
-            checked={entry.oftenRushed === true}
-            onChange={(v) => save({ oftenRushed: v || undefined })}
-          />
         </div>
-
-        {/* Disabled, not hidden, for bookends: the wake entry stays first and sleep last. Plain buttons,
-            because ui/Button owns aria-disabled for its "missing" message. */}
-        <div role="group" aria-label={vi.today.entry.orderGroup} className={styles.actions}>
-          <button type="button" className={styles.order} aria-disabled={canUp ? undefined : true} onClick={() => move('up')}>
-            {vi.today.entry.up}
-          </button>
-          <button
-            type="button"
-            className={styles.order}
-            aria-disabled={canDown ? undefined : true}
-            onClick={() => move('down')}
-          >
-            {vi.today.entry.down}
-          </button>
+      ) : page === 'thu-tu' ? (
+        <div className={styles.fields}>
+          {/* Says where the entry is now, and again after each move. */}
+          <p role="status" className={styles.orderAt}>
+            {entry.role ? t.orderFixed[entry.role] : orderLine(prev?.label, next?.label)}
+          </p>
+          {/* Disabled, not hidden, for bookends reached by a link. Plain buttons, because ui/Button owns
+              aria-disabled for its "missing" message. */}
+          <div role="group" aria-label={t.orderGroup} className={styles.orderButtons}>
+            <button type="button" className={styles.order} aria-disabled={canUp ? undefined : true} onClick={() => move('up')}>
+              {t.up}
+            </button>
+            <button
+              type="button"
+              className={styles.order}
+              aria-disabled={canDown ? undefined : true}
+              onClick={() => move('down')}
+            >
+              {t.down}
+            </button>
+          </div>
         </div>
+      ) : (
+        <div className={styles.content}>
+          <p className={styles.when}>{whenLine(entry, false)}</p>
 
-        {isBookend ? null : (
-          <div>
-            <Button variant="text" onClick={() => remove()}>
-              {vi.today.entry.remove}
+          {livePlan ? (
+            // Not an anchor while it has a plan, so no "+ Thêm thói quen sau việc này".
+            <div className={styles.plan}>
+              <p className={styles.planText}>{vi.breakPlan.live(avoidedTotal(livePlan))}</p>
+              <div>
+                <Button variant="secondary" onClick={() => openPlan(livePlan.id)}>
+                  {vi.breakPlan.open}
+                </Button>
+              </div>
+            </div>
+          ) : canStart ? (
+            // A '−' entry: a secondary start, never the primary, and the bad act is not offered as the
+            // first cue for a new habit (the anchor picker still lists it).
+            <div className={styles.plan}>
+              <div>
+                <Button variant="secondary" aria-describedby={startHintId} onClick={() => startBreak(id)}>
+                  {vi.breakPlan.start}
+                </Button>
+              </div>
+              <p id={startHintId} className={styles.note}>
+                {vi.breakPlan.startHint}
+              </p>
+            </div>
+          ) : entry.role === 'sleep' ? null : progress.ratedAt ? (
+            <Button variant="secondary" onClick={() => startHabit({ anchor: { type: 'entry', id } })}>
+              {t.addHabit}
+            </Button>
+          ) : (
+            <div>
+              <Button variant="text" onClick={() => go(paths.editDayRate)}>
+                {t.rateFirst}
+              </Button>
+            </div>
+          )}
+
+          {!livePlan && previousPlan ? (
+            <div>
+              <Button variant="text" onClick={() => openPlan(previousPlan.id)}>
+                {vi.breakPlan.previous(avoidedTotal(previousPlan))}
+              </Button>
+            </div>
+          ) : null}
+
+          <fieldset className={styles.rating}>
+            <legend className={styles.legend}>{t.ratingAsk}</legend>
+            <div className={styles.tiles}>
+              {RATINGS.map((r) => (
+                <label key={r} className={styles.tile}>
+                  <input
+                    type="radio"
+                    className="visually-hidden"
+                    name={ratingName}
+                    checked={entry.rating === r}
+                    onChange={() => {
+                      if (isLive(id)) run(() => apply(rateEntry, { id, rating: r, note: entry.ratingNote }));
+                    }}
+                  />
+                  <Icon name={RATING_ICONS[r]} size={22} />
+                  <span>{t.ratingShort[r]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className={styles.why}>
+            <Button variant="text" onClick={() => go(paths.aboutCard('nhin'))}>
+              {t.whyLink}
             </Button>
           </div>
-        )}
 
-        <div>
-          <Button variant="text" onClick={() => go(paths.aboutCard('nhin'))}>
-            {vi.today.entry.whyLink}
-          </Button>
+          <PageItems>
+            {pages.map((p) => (
+              <PageItem
+                key={p}
+                href={paths.entryPage(id, p)}
+                icon={PAGE_ICONS[p]}
+                title={t.pages[p]}
+                sub={itemSub[p]}
+                itemRef={(el) => {
+                  items.current[p] = el;
+                }}
+                onOpen={() => go(paths.entryPage(id, p))}
+              />
+            ))}
+          </PageItems>
+
+          {isBookend ? null : (
+            <ActionRows apart>
+              <ActionRow title={t.remove} sub={t.removeSub} tone="danger" onClick={() => remove()} />
+            </ActionRows>
+          )}
         </div>
-      </div>
+      )}
 
       <ReanchorDialog
         entry={entry}

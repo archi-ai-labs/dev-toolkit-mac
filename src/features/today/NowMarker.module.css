@@ -1,16 +1,35 @@
-/* "Bây giờ 07:40": a 1px Mực tím line across the row with the label in it. */
+/* "Bây giờ 07:40": a 2px Mực tím line across the row with a filled label in it, and a dot on the spine.
+   Above it the spine is drawn as time gone by (.past rows), so its top half here is too. */
 .now {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 36px;
   font: var(--text-meta);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--color-violet);
 }
+/* Doubled to win over the timeline's spine rule, whichever stylesheet loads last. */
+.now.now::before {
+  bottom: 50%;
+  left: calc(var(--tl-spine-x) - 1.5px);
+  width: 3px;
+  background: var(--color-violet);
+}
+.now::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  bottom: 0;
+  left: calc(var(--tl-spine-x) - 1px);
+  width: 2px;
+  background: var(--color-spine);
+  pointer-events: none;
+}
+
 .rule {
-  height: 1px;
+  height: 2px;
   background: var(--color-violet);
 }
 .lead {
@@ -19,4 +38,53 @@
 }
 .tail {
   flex: 1 1 auto;
+}
+
+/* On the spine, ringed in paper so it reads on any colour of the sky. */
+.dot {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--tl-spine-x) - 7px);
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border: 2px solid var(--color-paper);
+  border-radius: var(--radius-full);
+  background: var(--color-violet);
+}
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  background: var(--color-violet);
+  opacity: 0;
+  /* Three rings, 4.8 s in all: under WCAG 2.2.2's 5 s, then it stays still. */
+  animation: ping 1.6s ease-out 3;
+}
+
+.label {
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+  font-weight: 600;
+}
+
+@keyframes ping {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot::after {
+    animation: none;
+  }
 }

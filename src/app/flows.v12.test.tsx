@@ -72,6 +72,12 @@ async function openDemo(now: Date, path = '/'): Promise<AppData> {
 }
 
 type Name = string | RegExp | ((accessibleName: string, element: Element) => boolean);
+/** An item to tap (as on the sheets): a link named by its title, its line as the description. */
+function itemWith(title: string, sub: string, scope: HTMLElement = document.body): HTMLElement {
+  const el = within(scope).getByRole('link', { name: title });
+  expect(el).toHaveAccessibleDescription(sub);
+  return el;
+}
 const button = (name: Name) => screen.getByRole('button', { name });
 const click = async (name: Name) => {
   fireEvent.click(button(name));
@@ -155,7 +161,7 @@ describe('the Ngày offer (SPEC §14.2 "How the review is offered")', () => {
     at('/identities', 0);
     renderApp();
     await settle();
-    expect(button(`${reflect.topRow} ${reflect.topSub('12/10', '18/10')}`)).toBeInTheDocument();
+    expect(itemWith(reflect.topRow, reflect.topSub('12/10', '18/10'))).toBeInTheDocument();
   });
 
   it('00:40 on a calendar Monday is still Sunday: the offer and R1 are for the week ending today', async () => {
@@ -184,7 +190,7 @@ describe('the Ngày offer (SPEC §14.2 "How the review is offered")', () => {
     at('/identities', 0);
     renderApp();
     await settle();
-    expect(button(`${reflect.topRow} ${reflect.topSub('12/10', '18/10')}`)).toBeInTheDocument();
+    expect(itemWith(reflect.topRow, reflect.topSub('12/10', '18/10'))).toBeInTheDocument();
   });
 });
 
@@ -308,7 +314,7 @@ describe('R1 over the demo on Monday 19/10 (SPEC §14.8 "Demo R1 on Monday")', (
     at('/identities', 0);
     renderApp();
     await settle();
-    expect(screen.queryByRole('button', { name: new RegExp(`^${reflect.topRow}`) })).toBeNull();
+    expect(screen.queryByRole('link', { name: reflect.topRow })).toBeNull();
     expect(historyRows()).toEqual([reflect.historyWeek('05/10', '11/10'), reflect.historyRun('19/09/2026')]);
   });
 
@@ -324,7 +330,7 @@ describe('R1 over the demo on Monday 19/10 (SPEC §14.8 "Demo R1 on Monday")', (
     at('/identities', 0);
     renderApp();
     await settle();
-    expect(button(`${reflect.topRow} ${reflect.topSub('12/10', '18/10')}`)).toBeInTheDocument();
+    expect(itemWith(reflect.topRow, reflect.topSub('12/10', '18/10'))).toBeInTheDocument();
   });
 
   it('a typed note puts the week under "Các lần nhìn lại trước", and the next week it reopens in notes mode', async () => {
@@ -409,7 +415,7 @@ describe('the Scorecard re-run (SPEC §14.8 "Scorecard re-run")', () => {
   it('from Bản thân: S2 finishes with "Xem thay đổi", and S3’s Xong lands on Bản thân, never on S1 or S2', async () => {
     await openDemo(MONDAY, '/identities');
     const section = screen.getByRole('region', { name: reflect.heading });
-    fireEvent.click(within(section).getByRole('button', { name: `${reflect.day} ${reflect.daySub('19/09/2026')}` }));
+    fireEvent.click(itemWith(reflect.day, reflect.daySub('19/09/2026'), section));
     await settle();
     expect(hashPath()).toBe('/scorecard/again');
     expect(navState()).toMatchObject({ nepDepth: 1, rerunBase: 0 });
@@ -429,7 +435,7 @@ describe('the Scorecard re-run (SPEC §14.8 "Scorecard re-run")', () => {
     expect(depth()).toBe(0);
     // Today's run is now the latest and has a history row of its own; the baseline never does.
     const again = screen.getByRole('region', { name: reflect.heading });
-    expect(within(again).getByRole('button', { name: `${reflect.day} ${reflect.daySub('19/10/2026')}` })).toBeInTheDocument();
+    expect(itemWith(reflect.day, reflect.daySub('19/10/2026'), again)).toBeInTheDocument();
     expect(historyRows()).toEqual([
       reflect.historyRun('19/10/2026'),
       reflect.historyWeek('05/10', '11/10'),
@@ -633,17 +639,17 @@ describe('the feel question over the demo on Thursday (SPEC §14.8 "Feel rating"
 // -----------------------------------------------------------------------------------------------
 
 describe('Bản thân and About (SPEC §14.8 "Bản thân, About and Cài đặt")', () => {
-  it('Bản thân: the top row under "Vì sao gọi là phiếu?", then "Nhìn lại" with the re-run row and "Các lần nhìn lại trước"', async () => {
+  it('Bản thân: the top row under the title, then "Nhìn lại" with the re-run row and "Các lần nhìn lại trước"', async () => {
     await openDemo(MONDAY, '/identities');
-    const top = button(`${reflect.topRow} ${reflect.topSub('12/10', '18/10')}`);
-    const why = screen.getByRole('link', { name: copy.identities.why });
-    expect(why.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const top = itemWith(reflect.topRow, reflect.topSub('12/10', '18/10'));
+    expect(h1().compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const section = screen.getByRole('region', { name: reflect.heading });
-    expect(within(section).getByRole('button', { name: `${reflect.day} ${reflect.daySub('19/09/2026')}` })).toBeInTheDocument();
+    expect(itemWith(reflect.day, reflect.daySub('19/09/2026'), section)).toBeInTheDocument();
     expect(button(reflect.history)).toHaveAttribute('aria-expanded', 'false');
     expect(historyRows()).toEqual([reflect.historyWeek('05/10', '11/10'), reflect.historyRun('19/09/2026')]);
 
-    await click(`${reflect.topRow} ${reflect.topSub('12/10', '18/10')}`);
+    fireEvent.click(itemWith(reflect.topRow, reflect.topSub('12/10', '18/10')));
+    await settle();
     expect(hashPath()).toBe(`/review/${WEEK}`);
     expect(navState()).toMatchObject({ nepDepth: 1, reviewBase: 0 });
   });
@@ -685,7 +691,7 @@ describe('Bản thân and About (SPEC §14.8 "Bản thân, About and Cài đặt
     await settle();
     expect(hashPath()).toBe('/identities');
     expect(toast()?.text).toBe(r.notYet);
-    expect(screen.queryByRole('button', { name: new RegExp(`^${reflect.topRow}`) })).toBeNull();
+    expect(screen.queryByRole('link', { name: reflect.topRow })).toBeNull();
   });
 });
 
@@ -741,7 +747,7 @@ describe('a v2 document (SPEC §14.3 "What an existing v2 user gets")', () => {
     renderApp();
     await settle();
     const section = screen.getByRole('region', { name: reflect.heading });
-    expect(within(section).getByRole('button', { name: `${reflect.day} ${reflect.daySub('21/10/2026')}` })).toBeInTheDocument();
+    expect(itemWith(reflect.day, reflect.daySub('21/10/2026'), section)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: reflect.history })).toBeNull();
   });
 });

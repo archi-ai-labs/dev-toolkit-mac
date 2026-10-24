@@ -118,8 +118,8 @@ describe('durations', () => {
   });
 
   it('sleep band', () => {
-    expect(formatSleep(420)).toBe('khoảng 7 giờ');
-    expect(formatSleep(450)).toBe('khoảng 7 giờ rưỡi');
+    expect(formatSleep(420)).toBe('khoảng 7 tiếng');
+    expect(formatSleep(450)).toBe('khoảng 7 tiếng rưỡi');
     expect(formatSleep(20)).toBe('khoảng 20 phút');
   });
 });

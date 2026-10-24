@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { vi as copy } from '../../copy/vi';
 import { DomainError } from '../../domain/errors';
 import type { PlanRow, PlanTask } from '../../domain/types';
-import { atDailyCap, avoidHint, avoidToast, isDailyCapError, lineQ, pileLine } from './planLines';
+import { atDailyCap, avoidHint, avoidToast, isDailyCapError, lineQ, statusLine } from './planLines';
 
 const t = copy.breakPlan.row;
-const LABEL = 'Lướt điện thoại trên giường';
 
 const task = (id: string, text: string): PlanTask => ({ id, text, createdAt: '2026-10-13T00:00:00.000Z' });
 const row = (over: Partial<PlanRow> = {}): PlanRow => ({
@@ -18,22 +17,12 @@ const row = (over: Partial<PlanRow> = {}): PlanRow => ({
   ...over,
 });
 
-describe('Line P (pile)', () => {
-  it('is the hint text, with no strip, while nothing was ever logged', () => {
-    expect(pileLine(row(), LABEL)).toEqual({ kind: 'empty', text: 'Mỗi lần vừa tránh được, chạm vào ô có dấu cộng.' });
-  });
-
-  it('is the strip named with the total and the 4-week count, and counts the total', () => {
-    const p = pileLine(row({ total: 12, recent: 9 }), LABEL);
-    expect(p).toEqual({
-      kind: 'strip',
-      name: 'Kế hoạch bớt Lướt điện thoại trên giường: đã tránh 12 lần, 9 lần trong 4 tuần gần đây',
-      count: 'Đã tránh 12 lần',
-    });
-  });
-
-  it('keeps the strip and the all-time count when the last 4 weeks are empty', () => {
-    expect(pileLine(row({ total: 3, recent: 0 }), LABEL)).toMatchObject({ kind: 'strip', count: 'Đã tránh 3 lần' });
+describe('the line over the button', () => {
+  it('says the plan is on, and the all-time total once there is one', () => {
+    expect(statusLine(row())).toBe('Đang bớt, chưa tránh lần nào');
+    expect(statusLine(row({ total: 12, recent: 9 }))).toBe('Đang bớt, đã tránh 12 lần');
+    // A slip never lowers it, and the last 4 weeks do not matter.
+    expect(statusLine(row({ total: 3, recent: 0 }))).toBe('Đang bớt, đã tránh 3 lần');
   });
 });
 

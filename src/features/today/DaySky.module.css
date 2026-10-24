@@ -1,0 +1,164 @@
+/* Ngày's sky (SPEC §4 T1 "Sky"). Both layers sit at z-index -1 inside the screen's stacking context:
+   over its paper, under every row, so cards slide over the arc and nothing in the sky covers a word. */
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The past part of the day, down to the now line. */
+.veil {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: var(--sky-veil);
+}
+
+/* ----- things in the sky: they move only while --sky-play is running (DaySky: 5 s after the screen
+   opens or scrolls), each at its own pace from --n, and never under reduced motion. ----- */
+.thing {
+  position: absolute;
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+  animation-delay: calc(var(--n) * -0.6s);
+  animation-play-state: var(--sky-play, paused);
+}
+.mote {
+  width: 3px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--sky-mote);
+  animation-name: rise;
+  animation-duration: calc(2.6s + var(--n) * 0.5s);
+}
+.cloud {
+  animation-name: drift;
+  animation-duration: calc(6s + var(--n) * 1s);
+}
+.cloud svg {
+  display: block;
+  /* One opacity on the whole cloud, so its overlapping parts do not show darker. */
+  opacity: var(--sky-cloud-opacity);
+  fill: var(--sky-cloud);
+}
+.bird {
+  animation-name: glide;
+  animation-duration: calc(4s + var(--n) * 1s);
+}
+.bird svg {
+  display: block;
+  fill: none;
+  stroke: var(--sky-bird);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.firefly {
+  width: 3px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--sky-firefly);
+  animation-name: wander;
+  animation-duration: calc(3s + var(--n) * 0.8s);
+}
+.star {
+  width: 2px;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--sky-star);
+  animation-name: twinkle;
+  animation-duration: calc(1.2s + var(--n) * 0.35s);
+}
+
+@keyframes rise {
+  from { transform: translateY(0); opacity: 0.2; }
+  to { transform: translateY(-24px); opacity: 1; }
+}
+@keyframes drift {
+  from { transform: translateX(-16px); }
+  to { transform: translateX(16px); }
+}
+@keyframes glide {
+  from { transform: translate(-24px, 5px); }
+  to { transform: translate(24px, -5px); }
+}
+@keyframes wander {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(12px, -9px); }
+  100% { transform: translate(-8px, 5px); }
+}
+@keyframes twinkle {
+  from { opacity: 0.2; }
+  to { opacity: 1; }
+}
+
+/* ----- the arc: a 30px half circle on the column's right edge, centred in the space between the top
+   and the tab bar. The sun (then the moon) sits on it at the hour being looked at; the part of the arc
+   behind it is drawn in its colour (--body). ----- */
+.arc {
+  position: fixed;
+  z-index: -1;
+  right: max(0px, (100vw - var(--col-max)) / 2);
+  top: calc(var(--inset-top) + (100dvh - var(--inset-top) - var(--chrome-bottom, 0px)) / 2 - 44px);
+  overflow: hidden;
+  pointer-events: none;
+}
+.track {
+  fill: none;
+  stroke: var(--sky-pencil);
+  stroke-opacity: 0.55;
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+.trail {
+  fill: none;
+  stroke: var(--body);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0 1;
+}
+.halo {
+  fill: var(--body);
+  fill-opacity: 0.25;
+}
+.core {
+  fill: var(--body);
+}
+.rays {
+  stroke: var(--body);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 16s linear infinite;
+  animation-play-state: var(--sky-play, paused);
+}
+.moon {
+  fill: var(--moon);
+}
+.moonHalo {
+  fill-opacity: 0.2;
+}
+.sun,
+.moon {
+  transition: opacity 200ms linear;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thing,
+  .rays {
+    animation: none;
+  }
+  .sun,
+  .moon {
+    transition: none;
+  }
+}

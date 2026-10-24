@@ -9,6 +9,7 @@ import type { AppData } from '../../domain/types';
 import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
 import { useUIStore } from '../../store/uiStore';
+import type { EntryPage } from '../../app/routes';
 import { EntrySheet } from './EntrySheet';
 
 const startHabit = vi.fn();
@@ -35,9 +36,10 @@ function day(over: Partial<AppData> = {}): AppData {
   });
 }
 
-function setup(id: string, data = day()) {
+/** Opens the sheet of entry `id`, on one of its pages when `page` is given. */
+function setup(id: string, data = day(), page?: EntryPage) {
   useAppStore.setState({ status: 'ready', profile: 'real', data, undo: null, saveState: 'idle' });
-  const location = memoryLocation({ path: `/entry/${id}`, record: true });
+  const location = memoryLocation({ path: page ? `/entry/${id}/${page}` : `/entry/${id}`, record: true });
   const onClose = vi.fn();
   render(
     <Router hook={location.hook}>
@@ -49,6 +51,7 @@ function setup(id: string, data = day()) {
 
 const store = () => useAppStore.getState().data;
 const sheet = () => screen.getAllByRole('dialog')[0] as HTMLElement;
+const item = (page: EntryPage) => screen.getByRole('link', { name: t.pages[page] });
 
 beforeEach(() => {
   setFixedNow(NOW);
@@ -59,11 +62,40 @@ beforeEach(() => {
 afterEach(() => setFixedNow(null));
 
 describe('T1a entry sheet', () => {
-  it('is titled with the label and starts a habit after this entry', async () => {
+  it('is titled with the label and when it happens, and starts a habit after this entry', async () => {
     setup('e1');
     expect(within(sheet()).getByRole('heading', { name: 'Pha cà phê' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: t.addHabit }));
+    // Under the title, and again on Giờ, nơi, lịch, which adds the place when there is one.
+    expect(screen.getAllByText('07:00, hằng ngày')).toHaveLength(2);
+    const add = screen.getByRole('button', { name: t.addHabit });
+    expect(add.className).toMatch(/secondary/);
+    await userEvent.click(add);
     expect(startHabit).toHaveBeenCalledWith({ anchor: { type: 'entry', id: 'e1' } });
+  });
+
+  it('lists the three pages with a line each, then Xóa việc này apart', () => {
+    const data = day();
+    const e1 = data.entries.e1;
+    if (e1) data.entries.e1 = { ...e1, location: 'ở bếp', schedule: { kind: 'custom', days: [1, 3, 5] } };
+    setup('e1', data);
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(Object.values(t.pages));
+    expect(screen.getByText('07:00, T2, T4, T6')).toBeInTheDocument();
+    expect(item('gio')).toHaveAccessibleDescription('07:00, ở bếp, T2, T4, T6');
+    expect(item('ten')).toHaveAccessibleDescription('Pha cà phê');
+    expect(item('thu-tu')).toHaveAccessibleDescription(t.orderSub);
+    expect(screen.getByRole('button', { name: t.remove })).toHaveAccessibleDescription(t.removeSub);
+    // The fields are on the pages, not here.
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('a page goes back to the main page with its button, and focus returns to its item', async () => {
+    const { location } = setup('e1');
+    await userEvent.click(item('ten'));
+    expect(location.history?.at(-1)).toBe('/entry/e1/ten');
+    expect(screen.getByRole('heading', { level: 2, name: t.pages.ten })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: t.backTo('Pha cà phê') }));
+    expect(location.history?.at(-1)).toBe('/entry/e1');
+    expect(document.activeElement).toBe(item('ten'));
   });
 
   it('asks to rate the day first while ratings are neither finished nor deferred', async () => {
@@ -75,7 +107,7 @@ describe('T1a entry sheet', () => {
   });
 
   it('saves the label on blur', async () => {
-    setup('e1');
+    setup('e1', day(), 'ten');
     const input = screen.getByRole('textbox', { name: t.labelField });
     await userEvent.clear(input);
     await userEvent.type(input, 'Rót cà phê');
@@ -85,7 +117,7 @@ describe('T1a entry sheet', () => {
   });
 
   it('reverts an emptied label instead of saving it', async () => {
-    setup('e1');
+    setup('e1', day(), 'ten');
     const input = screen.getByRole('textbox', { name: t.labelField });
     await userEvent.clear(input);
     await userEvent.tab();
@@ -93,34 +125,44 @@ describe('T1a entry sheet', () => {
     expect(input).toHaveValue('Pha cà phê');
   });
 
-  it('rates the entry with three radios', async () => {
+  it('rates the entry with three tiles, each a radio', async () => {
     setup('e1');
-    await userEvent.click(screen.getByRole('radio', { name: copy.common.ratingLabel['-'] }));
+    const group = screen.getByRole('group', { name: t.ratingAsk });
+    expect(within(group).getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual(['Có giúp', 'Bình thường', 'Đi ngược']);
+    expect(within(group).getByRole('radio', { name: t.ratingShort['='] })).toBeChecked();
+    await userEvent.click(within(group).getByRole('radio', { name: t.ratingShort['-'] }));
     expect(store().entries.e1?.rating).toBe('-');
   });
 
   it('switches the kind to event', async () => {
-    setup('e1');
+    setup('e1', day(), 'ten');
     await userEvent.click(screen.getByRole('switch', { name: t.eventSwitch }));
     expect(store().entries.e1?.kind).toBe('event');
   });
 
-  it('moves the entry and keeps the wake entry first', async () => {
-    setup('e1');
+  it('moves the entry, says where it is now, and keeps the wake entry first', async () => {
+    setup('e1', day(), 'thu-tu');
+    expect(screen.getByText(t.orderBetween('Thức dậy', 'Ăn sáng'))).toHaveAttribute('role', 'status');
     await userEvent.click(screen.getByRole('button', { name: t.up }));
     expect(store().entries.e1?.order).toBe(2000);
     await userEvent.click(screen.getByRole('button', { name: t.down }));
     expect((store().entries.e1?.order ?? 0) > (store().entries.e2?.order ?? 0)).toBe(true);
+    expect(screen.getByText(t.orderBetween('Ăn sáng', 'Đi ngủ'))).toBeInTheDocument();
   });
 
-  it('disables order and hides delete for bookends, and hides the add button for the sleep entry', async () => {
+  it('bookends have no order page and no delete, and the sleep entry no add button', async () => {
     setup('sleep');
     expect(screen.queryByRole('button', { name: t.remove })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: t.pages['thu-tu'] })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t.addHabit })).not.toBeInTheDocument();
+    // Reached by a link anyway, the page says why and both buttons are disabled.
+    cleanup();
+    setup('sleep', day(), 'thu-tu');
+    expect(screen.getByText(t.orderFixed.sleep)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: t.up })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: t.down })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('button', { name: t.up }));
     expect(store().entries.sleep?.order).toBe(1_000_000);
-    expect(screen.queryByRole('button', { name: t.addHabit })).not.toBeInTheDocument();
   });
 
   it('keeps the add button for the wake entry', () => {
@@ -156,7 +198,7 @@ describe('T1a entry sheet', () => {
   });
 
   it('offers to move an entry whose new time comes before the entry above', async () => {
-    setup('e2');
+    setup('e2', day(), 'gio');
     const time = screen.getByLabelText(t.timeField);
     await userEvent.clear(time);
     await userEvent.type(time, '06:50');
@@ -181,12 +223,12 @@ describe('T1a review fixes', () => {
   });
 
   it('says the duration is in phút', () => {
-    setup('e2');
+    setup('e2', day(), 'gio');
     expect(screen.getByRole('textbox', { name: t.durationField })).toHaveAccessibleDescription(t.durationUnit);
   });
 
   it('offers to move the wake time when an entry is earlier than waking up, then returns focus', async () => {
-    setup('e1');
+    setup('e1', day(), 'gio');
     const time = screen.getByLabelText(t.timeField);
     await userEvent.clear(time);
     await userEvent.type(time, '05:45');
@@ -200,7 +242,7 @@ describe('T1a review fixes', () => {
   });
 
   it('"Giữ" keeps the wake time as it is', async () => {
-    setup('e1');
+    setup('e1', day(), 'gio');
     const time = screen.getByLabelText(t.timeField);
     await userEvent.clear(time);
     await userEvent.type(time, '05:45');
@@ -211,7 +253,7 @@ describe('T1a review fixes', () => {
   });
 
   it('after "Chuyển" places an entry right after waking up, asks about the wake time next', async () => {
-    setup('e2');
+    setup('e2', day(), 'gio');
     const time = screen.getByLabelText(t.timeField);
     await userEvent.clear(time);
     await userEvent.type(time, '06:00');

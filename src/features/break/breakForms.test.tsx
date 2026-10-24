@@ -182,6 +182,16 @@ describe('a whole statement typed in the field keeps the kind it was typed with'
 describe('B4 → Sửa → both contract fields cleared', () => {
   const contractPlan = () => phonePlan({ unsatisfying: { partner: 'Lan', consequence: 'rửa bát cả tuần' } });
 
+  /** B1 → Cách bớt → Tạo thẻ cam kết, from a plan sheet with something under it. */
+  async function openCard() {
+    await openApp(badDay([contractPlan()]), '/break/p1', 1);
+    fireEvent.click(within(topDialog()).getByRole('link', { name: b.sheet.pages['cach-bot'] }));
+    await settle();
+    fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.contractMake }));
+    await settle();
+    expect(hashPath()).toBe('/break/p1/contract');
+  }
+
   async function clearContract() {
     fireEvent.click(screen.getByRole('button', { name: b.contract.edit }));
     await settle();
@@ -194,16 +204,13 @@ describe('B4 → Sửa → both contract fields cleared', () => {
     expect(saved().unsatisfying).toBeUndefined();
   }
 
-  it('Xong goes on back to B1 (there is no card left), in one tap', async () => {
-    await openApp(badDay([contractPlan()]), '/break/p1', 1);
-    fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.contractMake }));
-    await settle();
-    expect(hashPath()).toBe('/break/p1/contract');
+  it('Xong goes on back to Cách bớt (there is no card left), in one tap', async () => {
+    await openCard();
     await clearContract();
     fireEvent.click(screen.getByRole('button', { name: b.edit.done }));
     await settle(60);
-    expect(hashPath()).toBe('/break/p1');
-    expect((window.history.state as { nepDepth: number }).nepDepth).toBe(1);
+    expect(hashPath()).toBe('/break/p1/cach-bot');
+    expect((window.history.state as { nepDepth: number }).nepDepth).toBe(2);
   });
 
   it('the system back does the same, and a card opened by a deep link lands on B1 too', async () => {
@@ -218,10 +225,8 @@ describe('B4 → Sửa → both contract fields cleared', () => {
   it.each([
     ['the system back', () => goBack()],
     ['Xong', () => fireEvent.click(screen.getByRole('button', { name: b.edit.done }))],
-  ])('the last field cleared but still focused: %s lands on B1 too', async (_name, leave) => {
-    await openApp(badDay([contractPlan()]), '/break/p1', 1);
-    fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.contractMake }));
-    await settle();
+  ])('the last field cleared but still focused: %s lands on Cách bớt too', async (_name, leave) => {
+    await openCard();
     fireEvent.click(screen.getByRole('button', { name: b.contract.edit }));
     await settle();
     const partner = screen.getByRole('textbox', { name: b.review.partnerLabel });
@@ -232,16 +237,14 @@ describe('B4 → Sửa → both contract fields cleared', () => {
     fireEvent.change(consequence, { target: { value: '' } });
     expect(saved().unsatisfying).toEqual({ consequence: 'rửa bát cả tuần' });
     await leave();
-    await waitFor(() => expect(hashPath()).toBe('/break/p1'));
+    await waitFor(() => expect(hashPath()).toBe('/break/p1/cach-bot'));
     expect(saved().unsatisfying).toBeUndefined();
-    expect((window.history.state as { nepDepth: number }).nepDepth).toBe(1);
+    expect((window.history.state as { nepDepth: number }).nepDepth).toBe(2);
     expect(screen.queryByRole('button', { name: b.contract.share })).toBeNull();
   });
 
   it('with the contract kept, Xong still returns to the card', async () => {
-    await openApp(badDay([contractPlan()]), '/break/p1', 1);
-    fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.contractMake }));
-    await settle();
+    await openCard();
     fireEvent.click(screen.getByRole('button', { name: b.contract.edit }));
     await settle();
     fireEvent.click(screen.getByRole('button', { name: b.edit.done }));

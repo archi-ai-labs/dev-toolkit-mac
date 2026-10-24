@@ -1,17 +1,10 @@
-import { placePhrase } from '../sentences';
+import { lowerFirst, placePhrase } from '../sentences';
 
 // UI strings for the "habit" area. Plain strings, or functions for interpolation.
 // Owned by the habit feature; every string must pass src/copy/copy.test.ts.
 // SPEC §4 T1b (habit sheet), T1c (edit habit) and the amber missed-twice block (T1, Flow C).
 // A place is spliced after "ở" through placePhrase, so a typed "ở nhà" never reads "ở ở nhà".
 export const habit = {
-  // ----- T1 habit row: the tally's accessible name -----
-  tally: {
-    label: (total: number, statement: string, windowCount: number) =>
-      `${total} phiếu cho người ${statement}, ${windowCount} phiếu trong 4 tuần gần đây`,
-    labelNoIdentity: (total: number, windowCount: number) => `${total} phiếu, ${windowCount} phiếu trong 4 tuần gần đây`,
-  },
-
   // ----- T1b: the main page of the sheet, and the way back from its pages -----
   sheet: {
     /** The back button above a page's title shows the habit; its name says where it goes. */
@@ -29,11 +22,12 @@ export const habit = {
       upgrade: 'Gợi ý: tăng cường độ',
       shrink: 'Gợi ý: giảm cường độ',
       cue: 'Gợi ý: gắn sau việc khác',
-      tipsNone: 'Chưa có mẹo nào',
-      tips: (n: number) => `${n} mẹo`,
-      /** Read with the yellow count on Mẹo cho dễ làm: its empty rows. */
+      /** While a tip is unused. No number: no study measured the tips together. */
+      tipsMore: 'Thêm mẹo giúp tăng khả năng hình thành thói quen',
+      tipsTasks: (n: number) => `Còn ${n} việc chuẩn bị`,
+      tipsAll: 'Đang dùng đủ 5 mẹo',
+      /** Read with the yellow count on Mẹo cho dễ làm: its unused tips. */
       tipsPending: (n: number) => `Còn ${n} mẹo chưa áp dụng`,
-      tipsWithTasks: (n: number, tasks: number) => (n > 0 ? `${n} mẹo, còn ${tasks} việc chuẩn bị` : `Còn ${tasks} việc chuẩn bị`),
       manage: 'Lịch, tạm dừng, thôi',
       manageIssue: 'Có một điều nên xem lại',
     },
@@ -180,19 +174,34 @@ export const habit = {
     attractive: 'Hấp dẫn',
     easy: 'Dễ làm',
     satisfying: 'Thỏa mãn',
-    motive: 'Mong muốn',
-    /** Shown in place of an empty value: what the row asks, in a few words. */
-    prompts: {
-      obvious: 'Để gì, ở đâu cho dễ thấy?',
-      attractive: 'Xong thì được làm việc gì bạn thích?',
-      easy: 'Chuẩn bị gì trước cho nhanh?',
-      satisfying: 'Xong rồi, điều gì làm bạn dễ chịu?',
-      motive: 'Bạn thật sự muốn điều gì?',
+    motive: 'Lý do của bạn',
+    /** Under each tip's name: why it helps, in a few words. */
+    why: {
+      obvious: 'Nhìn thấy là nhớ làm',
+      attractive: 'Gắn với thứ bạn thích',
+      easy: 'Bớt một bước, bớt ngại',
+      satisfying: 'Xong là thấy vui',
+      motive: 'Nhắc bạn vì sao mình bắt đầu',
     },
+    progress: (n: number) => `Đang dùng ${n}/5 mẹo`,
+    used: 'Đang dùng',
+    unused: 'Chưa dùng',
+    /** Opens the study behind a tip (vi.about.facts). */
+    whyButton: 'Vì sao?',
     edit: 'Sửa',
-    add: 'Thêm',
     editFor: (label: string) => `Sửa ${label}`,
-    addFor: (label: string) => `Thêm ${label}`,
+    addTip: 'Thêm mẹo',
+    addFor: (label: string) => `Thêm mẹo ${label}`,
+    addMotive: 'Viết lý do',
+    /** Tapping one fills the field, to keep or change. */
+    suggest: 'Chọn nhanh',
+    suggestions: {
+      obvious: ['Để sẵn ở chỗ dễ thấy', 'Dán giấy nhắc', 'Đặt cạnh việc ngay trước'],
+      attractive: ['nghe nhạc yêu thích', 'uống một ly cà phê', 'lướt điện thoại 5 phút'],
+      easy: ['Để sẵn đồ cần dùng', 'Chuẩn bị từ tối hôm trước', 'Bỏ bớt một bước'],
+      satisfying: ['Gạch một dấu vào lịch', 'Tự khen mình một câu', 'Nghỉ tay 2 phút'],
+      motive: ['Thấy khỏe hơn', 'Đầu óc thư thả', 'Làm gương cho con'],
+    },
     bundleValue: (wanted: string) => `Sau đó được: ${wanted}`,
     prepAfter: (entry: string) => `Làm việc chuẩn bị này sau: ${entry}`,
     obviousField: 'Bạn sẽ để gì, ở đâu để nhìn thấy?',
@@ -212,8 +221,10 @@ export const habit = {
     satisfyingNote: 'Ghi lại chỉ cần một chạm, ngay trên dòng thói quen ở mục Ngày.',
     motiveField: 'Điều bạn thật sự muốn khi làm việc này',
     motivePlaceholder: 'đầu óc thư thả trước giờ làm',
-    tasksHeading: 'Chuẩn bị một lần',
-    taskDone: 'Đã xong một việc chuẩn bị. Từ giờ, bắt đầu thói quen này sẽ dễ hơn.',
+    /** A one-time setup task, inside the card of the tip it came from. */
+    taskLabel: (text: string) => `Làm một lần: ${lowerFirst(text)}`,
+    /** Under a task just ticked, in place of a toast that would cover the card. */
+    taskDone: 'Xong! Từ giờ bắt đầu dễ hơn.',
     saveFailed: 'Chưa lưu được thay đổi này. Hãy thử lại.',
   },
 

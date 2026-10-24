@@ -15,7 +15,7 @@
   /* Hôm nay and the items on the habit sheet's main page: a step off Trang. */
   --color-card: color-mix(in srgb, var(--color-pencil) 9%, var(--color-sheet));
   --color-danger: #A3312A;     /* "Thôi thói quen này" only (6.4:1 on sheet) */
-  --color-attention: #F2B33D;  /* the count of tips not yet used, on the habit sheet */
+  --color-attention: #F2B33D;  /* habit and plan sheets only: what is unused (count, dot), the numbers in "Vì sao?" */
   --color-on-attention: #1D1A2B;
   --color-amber-text: #8A5300; /* missed-twice block only */
   --color-amber-bg: #FFF3DC;
@@ -27,6 +27,34 @@
      this element's --color-paper, so it follows both themes below; Overlay.module.css sets it to
      --color-sheet on sheets and dialogs (SPEC §13.5). */
   --tally-surface: var(--color-paper);
+  /* Ngày's sky (SPEC §4 T1 "Sky"), from waking up to going to bed, placed by the clock. Every stop, and
+     every mix between two stops, keeps --sky-pencil and Mực tím text at 4.5:1 or more; cards keep their
+     own colour on top. --sky-pencil is Chì on the timeline: a shade darker in light, so the sky can be
+     stronger. */
+  --sky-dawn: #F9C1B8;
+  --sky-morning: #9FD6F1;
+  --sky-day: #A7D3F5;
+  --sky-afternoon: #BFCFEF;
+  --sky-sunset: #F8C3A8;
+  --sky-dusk: #DAC6F1;
+  --sky-night: #CECBEB;
+  --sky-pencil: #57546B;
+  --sky-glow: rgb(242 179 61 / 0.32);
+  /* The past part of the day, laid over the sky down to the now line. */
+  --sky-veil: rgb(246 244 250 / 0.55);
+  /* What moves in the sky, one kind per part of the day. */
+  --sky-mote: rgb(214 112 60 / 0.6);
+  --sky-cloud: #FFFFFF;
+  --sky-cloud-opacity: 0.7;
+  --sky-bird: rgb(29 26 43 / 0.5);
+  --sky-firefly: rgb(120 140 20 / 0.75);
+  --sky-star: rgb(90 60 180 / 0.5);
+  /* The sun on the arc: at waking up, at noon, at sunset; the moon after 18:00. */
+  --sun-rise: #E8643A;
+  --sun-noon: #E9A11B;
+  --sun-set: #D9482B;
+  --moon: #6A55C8;
+  --shadow-float: 0 6px 20px rgb(29 26 43 / 0.14);
 
   /* type (Be Vietnam Pro only) */
   --font-ui: 'Be Vietnam Pro', system-ui, sans-serif;
@@ -47,7 +75,7 @@
 
   /* radius hierarchy: small inputs < buttons < sheets */
   --radius-sm: 8px;    /* inputs, chips, sentence card, dialogs' inner fields */
-  --radius-md: 12px;   /* buttons, jump pill */
+  --radius-md: 12px;   /* buttons */
   --radius-lg: 20px;   /* sheet and dialog top corners */
   --radius-full: 999px;/* check control, nodes */
 
@@ -89,6 +117,27 @@
     --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
     --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
     --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+    --sky-dawn: #5A2248;
+    --sky-morning: #183761;
+    --sky-day: #11385F;
+    --sky-afternoon: #20336E;
+    --sky-sunset: #602036;
+    --sky-dusk: #422673;
+    --sky-night: #221C45;
+    --sky-pencil: #A3A0BA;
+    --sky-glow: rgb(255 196 120 / 0.28);
+    --sky-veil: rgb(20 18 29 / 0.5);
+    --sky-mote: rgb(255 199 154 / 0.8);
+    --sky-cloud: #C8D7FF;
+    --sky-cloud-opacity: 0.14;
+    --sky-bird: rgb(236 234 246 / 0.6);
+    --sky-firefly: rgb(217 249 157 / 0.9);
+    --sky-star: rgb(232 228 255 / 0.85);
+    --sun-rise: #FF8A5B;
+    --sun-noon: #FFE07A;
+    --sun-set: #FF6B4A;
+    --moon: #E8E4FF;
+    --shadow-float: 0 6px 20px rgb(0 0 0 / 0.45);
   }
 }
 
@@ -110,4 +159,25 @@
   --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
   --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+  --sky-dawn: #5A2248;
+  --sky-morning: #183761;
+  --sky-day: #11385F;
+  --sky-afternoon: #20336E;
+  --sky-sunset: #602036;
+  --sky-dusk: #422673;
+  --sky-night: #221C45;
+  --sky-pencil: #A3A0BA;
+  --sky-glow: rgb(255 196 120 / 0.28);
+  --sky-veil: rgb(20 18 29 / 0.5);
+  --sky-mote: rgb(255 199 154 / 0.8);
+  --sky-cloud: #C8D7FF;
+  --sky-cloud-opacity: 0.14;
+  --sky-bird: rgb(236 234 246 / 0.6);
+  --sky-firefly: rgb(217 249 157 / 0.9);
+  --sky-star: rgb(232 228 255 / 0.85);
+  --sun-rise: #FF8A5B;
+  --sun-noon: #FFE07A;
+  --sun-set: #FF6B4A;
+  --moon: #E8E4FF;
+  --shadow-float: 0 6px 20px rgb(0 0 0 / 0.45);
 }

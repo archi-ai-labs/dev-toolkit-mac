@@ -38,18 +38,18 @@ const phoneRow = () =>
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('an avoidance logged between two slips', () => {
-  it('on an unscheduled day: B1 shows the recovery and no check, as the two cannot both be true', async () => {
+  it('on an unscheduled day: B1 shows no check, and Tiến độ the recovery, as the two cannot both be true', async () => {
     // TODAY is Thursday 2026-10-22. Weekdays: Fri 16 slip, Sat 17 avoided (unscheduled), Mon 19 slip.
     const p = phonePlan({ events: [slip('2026-10-16'), avoided('2026-10-17'), slip('2026-10-19')] });
     resetStores(badDay([p], { schedule: { kind: 'weekdays' } }));
     at('/break/p1', 1);
     renderApp();
     await settle();
-    const sheet = topDialog();
-    expect({
-      check: within(sheet).queryByText(b.check.sub) !== null,
-      recovery: within(sheet).queryByText(b.sheet.recoveries(1)) !== null,
-    }).toEqual({ check: false, recovery: true });
+    const check = within(topDialog()).queryByText(b.check.sub) !== null;
+    fireEvent.click(within(topDialog()).getByRole('link', { name: b.sheet.pages['tien-do'] }));
+    await settle();
+    const recovery = within(topDialog()).queryByText(b.sheet.recoveries(1)) !== null;
+    expect({ check, recovery }).toEqual({ check: false, recovery: true });
   });
 });
 

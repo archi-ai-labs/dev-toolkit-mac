@@ -41,7 +41,7 @@ const TODAY = '2026-10-22';
 const NOW = new Date(2026, 9, 22, 7, 40);
 const LABEL = 'Lướt điện thoại trên giường';
 const ROW_NAME = `06:32, ${LABEL}, đánh giá: đi ngược, đang bớt`;
-const AVOID_NAME = `Đã tránh được: ${LABEL}`;
+const AVOID_NAME = `Vừa tránh được: ${LABEL}`;
 
 /** P1 on e1: two pending tasks (hide, then block), three avoidances before today, identity i1. */
 function livePlan(over: Partial<BreakPlan> = {}): BreakPlan {
@@ -118,39 +118,30 @@ describe('T1 row with a live plan (SPEC §13.5)', () => {
     expect(location.history?.at(-1)).toBe('/break/p1');
   });
 
-  it('the AvoidControl is named for the entry, described in words, and never pressed', () => {
+  it('the avoid button says "Vừa tránh được", is named for the entry, described in words, and never pressed', () => {
     setup(day());
+    expect(avoidButton()).toHaveTextContent(t.avoid);
     expect(avoidButton()).toHaveAccessibleDescription('chạm mỗi khi bạn vừa tránh được');
     expect(avoidButton()).not.toHaveAttribute('aria-pressed');
   });
 
-  it('Line P is the hollow pile, named with the total and the 4-week count, with the count after it', () => {
+  it('the card over the button says the plan is on and the total, with no pile of strokes', () => {
     setup(day());
-    expect(
-      within(planRowEl()).getByRole('img', {
-        name: `Kế hoạch bớt ${LABEL}: đã tránh 3 lần, 3 lần trong 4 tuần gần đây`,
-      }),
-    ).toBeInTheDocument();
-    expect(within(planRowEl()).getByText('Đã tránh 3 lần')).toBeInTheDocument();
-  });
-
-  it('with nothing logged yet, Line P is the hint and draws no strip', () => {
-    setup(day([livePlan({ events: [] })]));
-    expect(within(planRowEl()).getByText(t.empty)).toBeInTheDocument();
+    expect(within(planRowEl()).getByText('Đang bớt, đã tránh 3 lần')).toBeInTheDocument();
     expect(within(planRowEl()).queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('keeps the DOM order of a habit row: label, control, pile, Line Q', () => {
+  it('with nothing logged yet, the card says so', () => {
+    setup(day([livePlan({ events: [] })]));
+    expect(within(planRowEl()).getByText(t.status(0))).toBeInTheDocument();
+  });
+
+  it('keeps the DOM order: label, the button, Line Q', () => {
     setup(day());
     const order = Array.from(planRowEl().querySelectorAll('button, [role="img"], input')).map(
       (el) => el.getAttribute('aria-label') ?? el.closest('label')?.textContent ?? '',
     );
-    expect(order).toEqual([
-      ROW_NAME,
-      AVOID_NAME,
-      `Kế hoạch bớt ${LABEL}: đã tránh 3 lần, 3 lần trong 4 tuần gần đây`,
-      'Làm một lần: chuyển cục sạc ra khỏi phòng ngủ',
-    ]);
+    expect(order).toEqual([ROW_NAME, AVOID_NAME, 'Làm một lần: chuyển cục sạc ra khỏi phòng ngủ']);
   });
 
   it('a tap logs one avoidance with haptics and a toast with "Hoàn tác", naming the identity', () => {
@@ -162,9 +153,9 @@ describe('T1 row with a live plan (SPEC §13.5)', () => {
     expect(vibrate).toHaveBeenCalledTimes(1);
     expect(toast()?.text).toBe(t.loggedFor(4, 'giữ sức khỏe'));
     expect(toast()?.actions).toEqual([expect.objectContaining({ label: copy.common.undo, undo: true })]);
-    // The control looks the same; today's count is only in its description and the pile.
+    // The button looks the same; today's count is only in its description, the total on the card.
     expect(avoidButton()).toHaveAccessibleDescription('hôm nay đã ghi 1 lần, chạm mỗi khi bạn vừa tránh được');
-    expect(within(planRowEl()).getByText('Đã tránh 4 lần')).toBeInTheDocument();
+    expect(within(planRowEl()).getByText(t.status(4))).toBeInTheDocument();
 
     clickToastAction(copy.common.undo);
     expect(avoidedCount()).toBe(3);
@@ -178,13 +169,11 @@ describe('T1 row with a live plan (SPEC §13.5)', () => {
     expect(vibrate).not.toHaveBeenCalled();
   });
 
-  it('the first avoidance swaps the hint for the strip', () => {
+  it('the first avoidance turns "chưa tránh lần nào" into the count', () => {
     setup(day([livePlan({ events: [] })]));
     fireEvent.click(avoidButton());
-    expect(within(planRowEl()).queryByText(t.empty)).not.toBeInTheDocument();
-    expect(
-      within(planRowEl()).getByRole('img', { name: `Kế hoạch bớt ${LABEL}: đã tránh 1 lần, 1 lần trong 4 tuần gần đây` }),
-    ).toBeInTheDocument();
+    expect(within(planRowEl()).queryByText(t.status(0))).not.toBeInTheDocument();
+    expect(within(planRowEl()).getByText(t.status(1))).toBeInTheDocument();
   });
 
   it('the 21st tap of a day writes nothing and says the daily maximum', () => {
@@ -231,14 +220,11 @@ describe('T1 row with a live plan (SPEC §13.5)', () => {
     expect(within(planRowEl()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([ROW_NAME, AVOID_NAME]);
   });
 
-  it('left-handed, the control moves to the time column and the row leaves out its time', () => {
+  it('left-handed, the row keeps its time: the button is on the card, not in the time column', () => {
     const data = day();
-    const { unmount } = setup(data);
-    expect(within(planRowEl()).getByText('06:32')).toBeInTheDocument();
-    unmount();
     setup({ ...data, settings: { ...data.settings, handedness: 'left' } });
-    expect(within(planRowEl()).queryByText('06:32')).not.toBeInTheDocument();
-    expect(planRowEl().className).toMatch(/left/);
+    expect(within(planRowEl()).getByText('06:32')).toBeInTheDocument();
+    expect(avoidButton()).toBeInTheDocument();
   });
 
   it('on a day the entry is not scheduled the control still shows and still logs', () => {
@@ -251,11 +237,12 @@ describe('T1 row with a live plan (SPEC §13.5)', () => {
     expect(avoidedCount()).toBe(4);
   });
 
-  it('an ended plan leaves the row exactly as in v1', () => {
+  it('an ended plan leaves a plain row: the rating in its name only, no card and no button', () => {
     setup(day([livePlan({ status: 'ended', reviewOn: undefined, endedAt: '2026-10-21T08:00:00.000Z' })]));
     const row = screen.getByRole('button', { name: `06:32, ${LABEL}, đánh giá: đi ngược` });
-    expect(within(row).getByText('−')).toBeInTheDocument();
+    expect(within(row).queryByText('−')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: AVOID_NAME })).not.toBeInTheDocument();
+    expect(screen.queryByText(t.status(3))).not.toBeInTheDocument();
   });
 });
 

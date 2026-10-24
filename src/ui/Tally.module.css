@@ -212,23 +212,6 @@
   transform: none;
 }
 
-/* ---------- AvoidControl ---------- */
-
-/* One shape all day (SPEC §13.4): it adds, so it never turns into a done/not-done box. Chì only;
-   the focus ring is the one violet thing on a plan row. The ring hugs the square. */
-.avoidShape {
-  border-radius: var(--radius-sm);
-}
-
-.avoidSquare,
-.avoidPlus {
-  fill: none;
-  stroke: var(--color-pencil);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* ---------- Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {

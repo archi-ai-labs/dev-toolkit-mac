@@ -101,7 +101,7 @@ describe('T1b main page', () => {
     expect(screen.getByText('Sau khi pha cà phê, ở bàn ăn')).toBeInTheDocument();
     expect(item(pages['tien-do'])).toHaveAccessibleDescription('Đã làm 6 lần');
     expect(item(pages.muc)).toHaveAccessibleDescription('Khi đã quen: Đọc sách 20 phút');
-    expect(item(pages.meo)).toHaveAccessibleDescription(`${h.sheet.status.tipsNone} ${h.sheet.status.tipsPending(5)}`);
+    expect(item(pages.meo)).toHaveAccessibleDescription(`${h.sheet.status.tipsMore} ${h.sheet.status.tipsPending(5)}`);
     expect(item(pages.chinh)).toHaveAccessibleDescription(h.sheet.status.manage);
     expect(item(pages.muc)).toHaveAttribute('href', '#/habit/h1/muc');
     expect(document.body.textContent).not.toMatch(/phiếu|chuỗi|streak/i);
@@ -119,7 +119,7 @@ describe('T1b main page', () => {
     expect(item(pages['tien-do'])).toHaveFocus();
   });
 
-  it('Mẹo counts the filled tips and the setup tasks still open, with the empty rows as a yellow number; Cường độ names the advice', () => {
+  it('Mẹo invites more tips with no number, counts the unused ones in yellow, then names the setup left; Cường độ names the advice', () => {
     const start = '2026-09-20';
     const reps = Array.from({ length: diffDays(TODAY, start) }, (_, i) => done('h1', addDays(start, i)));
     openSheet(
@@ -134,9 +134,25 @@ describe('T1b main page', () => {
         checkIns: reps,
       }),
     );
-    expect(item(pages.meo)).toHaveAccessibleDescription('2 mẹo, còn 1 việc chuẩn bị Còn 3 mẹo chưa áp dụng');
+    expect(item(pages.meo)).toHaveAccessibleDescription(`${h.sheet.status.tipsMore} Còn 3 mẹo chưa áp dụng`);
     expect(within(item(pages.meo)).getByText('3')).toHaveAttribute('aria-hidden', 'true');
     expect(item(pages.muc)).toHaveAccessibleDescription(h.sheet.status.upgrade);
+  });
+
+  it('Mẹo with all five tips: no yellow number, then the setup left, then "đủ 5 mẹo"', () => {
+    const laws = {
+      obvious: { cue: 'Đặt sách lên bàn ăn', taskId: 't1' },
+      attractive: { kind: 'bundle', wanted: 'uống cà phê' },
+      easy: { prep: 'Kẹp sẵn bút' },
+      satisfying: { reward: 'Gạch chân câu hay' },
+      motive: 'Thư thả',
+    } as const;
+    const task = { id: 't1', text: 'Đặt sách lên bàn ăn', lever: 'obvious', createdAt: '2026-10-15T00:00:00.000Z' } as const;
+    openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', laws, tasks: [task] })] }));
+    expect(item(pages.meo)).toHaveAccessibleDescription(h.sheet.status.tipsTasks(1));
+    cleanup();
+    openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', laws, tasks: [{ ...task, doneAt: '2026-10-16T00:00:00.000Z' }] })] }));
+    expect(item(pages.meo)).toHaveAccessibleDescription(h.sheet.status.tipsAll);
   });
 });
 
@@ -310,23 +326,61 @@ describe('T1b Cường độ', () => {
 });
 
 describe('T1b Mẹo cho dễ làm (the four laws and the motive)', () => {
-  it('an empty row asks its question; the motive is filled in place', async () => {
+  const card = (name: string) => screen.getByRole('region', { name });
+
+  it('one card per tip: in use or not, why it helps, and the bar of tips in use; the motive is written in place', async () => {
     openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', laws: { satisfying: { reward: 'Gạch chân câu thích nhất' } } })] }));
     await openPage(pages.meo);
-    expect(screen.getByText('Gạch chân câu thích nhất')).toBeInTheDocument();
-    expect(screen.getByText(h.levers.prompts.motive)).toBeInTheDocument();
+    expect(screen.getByText(h.levers.progress(1))).toBeInTheDocument();
+    expect(within(card(h.levers.satisfying)).getByText('Gạch chân câu thích nhất')).toBeInTheDocument();
+    expect(within(card(h.levers.satisfying)).getByText(h.levers.used)).toBeInTheDocument();
+    expect(within(card(h.levers.easy)).getByText(h.levers.why.easy)).toBeInTheDocument();
+    expect(within(card(h.levers.easy)).getByText(h.levers.unused)).toBeInTheDocument();
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby') && r.querySelector('h3')?.textContent)).toEqual([
+      h.levers.motive,
+      h.levers.obvious,
+      h.levers.attractive,
+      h.levers.easy,
+      h.levers.satisfying,
+    ]);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Thêm mong muốn' }));
+    await userEvent.click(screen.getByRole('button', { name: h.levers.addMotive }));
     await userEvent.type(screen.getByRole('textbox', { name: h.levers.motiveField }), 'Đầu óc thư thả{Enter}');
     expect(store().habits.h1?.laws).toEqual({ satisfying: { reward: 'Gạch chân câu thích nhất' }, motive: 'Đầu óc thư thả' });
-    expect(screen.getByText('Đầu óc thư thả')).toBeInTheDocument();
-    expect(screen.queryByText(h.levers.prompts.motive)).not.toBeInTheDocument();
+    expect(within(card(h.levers.motive)).getByText('Đầu óc thư thả')).toBeInTheDocument();
+    expect(screen.getByText(h.levers.progress(2))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: h.levers.editFor('lý do của bạn') })).toHaveFocus();
   });
 
-  it('a lever edited in place creates its one-time task, and ticking the task says what it buys', async () => {
+  it('"Vì sao?" opens the study behind a tip, number and source; the motive has none', async () => {
     openSheet(day({ checkIns: WEEK }));
     await openPage(pages.meo);
-    await userEvent.click(screen.getByRole('button', { name: 'Thêm dễ thấy' }));
+    const why = within(card(h.levers.attractive)).getByRole('button', { name: h.levers.whyButton });
+    expect(why).toHaveAttribute('aria-expanded', 'false');
+    expect(why).toHaveAccessibleDescription(h.levers.attractive);
+    expect(screen.getByText(copy.about.facts.attractive.number)).not.toBeVisible();
+    await userEvent.click(why);
+    expect(why).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(copy.about.facts.attractive.number)).toBeVisible();
+    expect(screen.getByText(copy.about.facts.attractive.source)).toBeVisible();
+    expect(within(card(h.levers.motive)).queryByRole('button', { name: h.levers.whyButton })).not.toBeInTheDocument();
+  });
+
+  it('a quick suggestion fills the field, to keep or change before Lưu', async () => {
+    openSheet(day({ checkIns: WEEK }));
+    await openPage(pages.meo);
+    await userEvent.click(screen.getByRole('button', { name: h.levers.addFor('dễ làm') }));
+    const group = screen.getByRole('group', { name: h.levers.suggest });
+    await userEvent.click(within(group).getByRole('button', { name: 'Chuẩn bị từ tối hôm trước' }));
+    expect(screen.getByRole('textbox', { name: h.levers.easyField })).toHaveValue('Chuẩn bị từ tối hôm trước');
+    await userEvent.click(screen.getByRole('button', { name: copy.common.save }));
+    expect(store().habits.h1?.laws.easy?.prep).toBe('Chuẩn bị từ tối hôm trước');
+  });
+
+  it('a lever edited in place creates its one-time task in its card, and ticking it says what it buys there, with no toast', async () => {
+    openSheet(day({ checkIns: WEEK }));
+    await openPage(pages.meo);
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm mẹo dễ thấy' }));
     await userEvent.type(screen.getByRole('textbox', { name: h.levers.obviousField }), 'Đặt sách lên bàn ăn');
     await userEvent.click(screen.getByRole('button', { name: copy.common.save }));
     const saved = store().habits.h1;
@@ -334,9 +388,14 @@ describe('T1b Mẹo cho dễ làm (the four laws and the motive)', () => {
     expect(saved?.tasks).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Sửa dễ thấy' })).toHaveFocus();
 
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Đặt sách lên bàn ăn' }));
+    const task = within(card(h.levers.obvious)).getByRole('checkbox', { name: h.levers.taskLabel('Đặt sách lên bàn ăn') });
+    await userEvent.click(task);
     expect(store().habits.h1?.tasks[0]?.doneAt).toBeDefined();
-    expect(toastText()).toBe(h.levers.taskDone);
+    expect(within(card(h.levers.obvious)).getByRole('status')).toHaveTextContent(h.levers.taskDone);
+    expect(toastText()).toBeUndefined();
+    await userEvent.click(task);
+    expect(store().habits.h1?.tasks[0]?.doneAt).toBeUndefined();
+    expect(within(card(h.levers.obvious)).getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('Hấp dẫn switches between a bundle and a reframe', async () => {

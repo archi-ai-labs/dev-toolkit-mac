@@ -12,12 +12,12 @@ export const settings = {
   },
 
   look: {
-    heading: 'Giao diện',
-    theme: 'Màu nền',
+    heading: 'Hiển thị',
+    theme: 'Giao diện',
     themeOptions: { system: 'Theo máy', light: 'Sáng', dark: 'Tối' },
     hand: 'Tay cầm máy',
-    handOptions: { right: 'Tay phải', left: 'Tay trái' },
-    handHint: 'Đưa các nút ghi lại ở mục Ngày về phía tay bạn cầm máy cho dễ chạm.',
+    handOptions: { right: 'Phải', left: 'Trái' },
+    handHint: 'Nút ghi lại ở mục Ngày nằm về phía tay này.',
     haptics: 'Rung khi ghi lại',
   },
 
@@ -29,7 +29,8 @@ export const settings = {
 
   data: {
     heading: 'Dữ liệu',
-    note: 'Dữ liệu chỉ nằm trên máy này. Muốn chuyển sang máy khác, hãy sao lưu ra tệp rồi khôi phục từ tệp đó trên máy mới.',
+    /** Under "Sao lưu ra tệp": why a backup matters. */
+    note: 'Dữ liệu chỉ nằm trên máy này',
     lastBackup: (when: string) => `Lần sao lưu gần nhất: ${when}`,
     lastBackupNever: 'chưa có',
     lastBackupToday: 'hôm nay',
@@ -53,8 +54,7 @@ export const settings = {
   },
 
   demo: {
-    heading: 'Dữ liệu mẫu',
-    enter: 'Xem thử với dữ liệu mẫu',
+    enter: 'Xem thử dữ liệu mẫu',
     /** Outside the demo, the description of "Xem thử với dữ liệu mẫu". */
     note: 'Dữ liệu thật của bạn được giữ riêng và không thay đổi khi bạn xem dữ liệu mẫu.',
     exit: 'Thoát dữ liệu mẫu',
@@ -62,10 +62,9 @@ export const settings = {
   },
 
   wipe: {
-    heading: 'Xóa toàn bộ dữ liệu',
-    open: 'Xóa toàn bộ',
+    open: 'Xóa toàn bộ dữ liệu',
     title: 'Xóa toàn bộ dữ liệu trên máy này?',
-    body: 'Mọi việc, thói quen và phiếu trên máy này sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.',
+    body: 'Mọi việc, thói quen và các lần đã ghi trên máy này sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.',
     /** Inside the demo, where the user may read "mọi việc" as the sample only. */
     bodyDemo: 'Dữ liệu thật của bạn và dữ liệu mẫu trên máy này đều sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.',
     confirm: 'Xóa toàn bộ',

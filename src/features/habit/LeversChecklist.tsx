@@ -9,17 +9,20 @@ import { useData, useSortedEntries } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
+import { Icon, type IconName } from '../../ui/Icon';
+import { prepEntryOf } from '../wizard/laws';
 import { attempt } from './actions';
 import common from './habit.module.css';
-import { prepEntryOf } from '../wizard/laws';
 import { InlineEditor } from './InlineEditor';
+import { TIP_COUNT, tipsInUse } from './tips';
 import styles from './LeversChecklist.module.css';
 import { useReturnFocus } from './useReturnFocus';
 
 const t = vi.habit.levers;
 
 type Lever = 'obvious' | 'attractive' | 'easy' | 'satisfying';
-type Row = Lever | 'motive';
+type Tip = Lever | 'motive';
+const ICONS: Record<Tip, IconName> = { obvious: 'eye', attractive: 'heart', easy: 'bolt', satisfying: 'gift', motive: 'target' };
 
 /** Replaces one lever (undefined removes it). A laws patch replaces habit.laws wholesale, and the
  *  existing task links stay on the lever so an edited cue renames its task instead of adding one. */
@@ -30,15 +33,17 @@ function withLever<K extends Lever>(laws: FourLaws, key: K, value: FourLaws[K] |
   return next;
 }
 
-/** Mẹo cho dễ làm, a page of the habit sheet: the four laws and the motive, each edited in place with
- *  the Flow B fields, then "Chuẩn bị một lần": the one-time setup tasks, where ticking one says what it
- *  buys. An empty row shows its question instead of a bare "Thêm". SPEC §4 T1b. */
+/** Mẹo cho dễ làm, a page of the habit sheet (SPEC §4 T1b): a five-step bar of the tips in use, then
+ *  one card per tip (the motive first). A card in use is filled with a violet check; an unused one is
+ *  dashed with a yellow dot. Each card edits in place with quick suggestions, opens "Vì sao?" (the
+ *  study behind it), and holds its own one-time setup tasks, ticked without a toast. */
 export function LeversChecklist({ habit }: { habit: Habit }) {
   const data = useData();
   const sorted = useSortedEntries();
-  const [editing, setEditing] = useState<Row | null>(null);
+  const [editing, setEditing] = useState<Tip | null>(null);
   const done = () => setEditing(null);
   const { laws } = habit;
+  const used = tipsInUse(laws);
 
   // A recurring prep line hangs under an entry earlier in the day than the habit's cue.
   const prepEntries = useMemo(() => {
@@ -59,132 +64,214 @@ export function LeversChecklist({ habit }: { habit: Habit }) {
 
   const prepEntry = prepEntryOf(data, laws);
   const attractive = laws.attractive;
-
-  return (
-    <>
-      <section className={common.section} aria-label={vi.habit.sheet.pages.meo}>
-        <dl className={styles.list}>
-          <LeverRow
-            label={t.obvious}
-            prompt={t.prompts.obvious}
-            value={laws.obvious?.cue}
-            editing={editing === 'obvious'}
-            onEdit={() => setEditing('obvious')}
-            editor={
-              <TextLeverEditor
-                label={t.obviousField}
-                placeholder={t.obviousPlaceholder}
-                initial={laws.obvious?.cue}
-                onCancel={done}
-                onSave={(cue) =>
-                  save(withLever(laws, 'obvious', cue ? { cue, ...(laws.obvious?.taskId ? { taskId: laws.obvious.taskId } : {}) } : undefined))
-                }
-              />
-            }
-          />
-          <LeverRow
-            label={t.attractive}
-            prompt={t.prompts.attractive}
-            value={attractive ? (attractive.kind === 'bundle' ? t.bundleValue(lowerFirst(attractive.wanted)) : attractive.text) : undefined}
-            editing={editing === 'attractive'}
-            onEdit={() => setEditing('attractive')}
-            editor={<AttractiveEditor laws={laws} onCancel={done} onSave={save} />}
-          />
-          <LeverRow
-            label={t.easy}
-            prompt={t.prompts.easy}
-            value={laws.easy?.prep}
-            sub={prepEntry ? t.prepAfter(prepEntry.label) : undefined}
-            editing={editing === 'easy'}
-            onEdit={() => setEditing('easy')}
-            editor={<EasyEditor laws={laws} entries={prepEntries} onCancel={done} onSave={save} />}
-          />
-          <LeverRow
-            label={t.satisfying}
-            prompt={t.prompts.satisfying}
-            value={laws.satisfying?.reward}
-            editing={editing === 'satisfying'}
-            onEdit={() => setEditing('satisfying')}
-            editor={
-              <TextLeverEditor
-                label={t.satisfyingField}
-                placeholder={t.satisfyingPlaceholder}
-                hint={t.satisfyingNote}
-                initial={laws.satisfying?.reward}
-                onCancel={done}
-                onSave={(reward) => save(withLever(laws, 'satisfying', reward ? { reward } : undefined))}
-              />
-            }
-          />
-          <LeverRow
-            label={t.motive}
-            prompt={t.prompts.motive}
-            value={laws.motive}
-            editing={editing === 'motive'}
-            onEdit={() => setEditing('motive')}
-            editor={
-              <TextLeverEditor
-                label={t.motiveField}
-                placeholder={t.motivePlaceholder}
-                initial={laws.motive}
-                onCancel={done}
-                onSave={(motive) => {
-                  const next: FourLaws = { ...laws };
-                  if (motive) next.motive = motive;
-                  else delete next.motive;
-                  return save(next);
-                }}
-              />
-            }
-          />
-        </dl>
-      </section>
-      {habit.tasks.length > 0 ? <Tasks habitId={habit.id} tasks={habit.tasks} /> : null}
-    </>
+  const card = (tip: Tip, value: string | undefined, editor: ReactNode, sub?: string) => (
+    <TipCard
+      key={tip}
+      tip={tip}
+      value={value}
+      sub={sub}
+      tasks={habit.tasks.filter((task) => task.lever === tip)}
+      habitId={habit.id}
+      editing={editing === tip}
+      onEdit={() => setEditing(tip)}
+      editor={editor}
+    />
   );
-}
 
-/** "Dễ thấy" over its value (or, while empty, its question in Chì), with Sửa or Thêm on the right. */
-function LeverRow(props: {
-  label: string;
-  prompt: string;
-  value: string | undefined;
-  sub?: string;
-  editing: boolean;
-  onEdit: () => void;
-  editor: ReactNode;
-}) {
-  const { label, prompt, value, sub, editing, onEdit, editor } = props;
-  const rowRef = useRef<HTMLDivElement>(null);
-  useReturnFocus(editing, rowRef);
-  const name = lowerFirst(label);
   return (
-    <div ref={rowRef} className={cx(styles.row, editing && styles.editing)}>
-      <dt className={styles.label}>{label}</dt>
-      <dd className={styles.value}>
-        {editing ? (
-          editor
-        ) : (
-          <>
-            <span className={styles.text}>
-              {value ? <span className={styles.main}>{value}</span> : <span className={styles.prompt}>{prompt}</span>}
-              {sub ? <span className={common.meta}>{sub}</span> : null}
-            </span>
-            <Button variant="text" className={styles.edit} aria-label={value ? t.editFor(name) : t.addFor(name)} onClick={onEdit}>
-              {value ? t.edit : t.add}
-            </Button>
-          </>
-        )}
-      </dd>
+    <div className={styles.tips}>
+      <div className={styles.progress}>
+        <div className={styles.bar} aria-hidden="true">
+          {Array.from({ length: TIP_COUNT }, (_, i) => (
+            <span key={i} className={cx(styles.segment, i < used && styles.segmentOn)} />
+          ))}
+        </div>
+        <p className={common.meta}>{t.progress(used)}</p>
+      </div>
+      {card(
+        'motive',
+        laws.motive,
+        <TextLeverEditor
+          label={t.motiveField}
+          placeholder={t.motivePlaceholder}
+          suggestions={t.suggestions.motive}
+          initial={laws.motive}
+          onCancel={done}
+          onSave={(motive) => {
+            const next: FourLaws = { ...laws };
+            if (motive) next.motive = motive;
+            else delete next.motive;
+            return save(next);
+          }}
+        />,
+      )}
+      {card(
+        'obvious',
+        laws.obvious?.cue,
+        <TextLeverEditor
+          label={t.obviousField}
+          placeholder={t.obviousPlaceholder}
+          suggestions={t.suggestions.obvious}
+          initial={laws.obvious?.cue}
+          onCancel={done}
+          onSave={(cue) =>
+            save(withLever(laws, 'obvious', cue ? { cue, ...(laws.obvious?.taskId ? { taskId: laws.obvious.taskId } : {}) } : undefined))
+          }
+        />,
+      )}
+      {card(
+        'attractive',
+        attractive ? (attractive.kind === 'bundle' ? t.bundleValue(lowerFirst(attractive.wanted)) : attractive.text) : undefined,
+        <AttractiveEditor laws={laws} onCancel={done} onSave={save} />,
+      )}
+      {card(
+        'easy',
+        laws.easy?.prep,
+        <EasyEditor laws={laws} entries={prepEntries} onCancel={done} onSave={save} />,
+        prepEntry ? t.prepAfter(prepEntry.label) : undefined,
+      )}
+      {card(
+        'satisfying',
+        laws.satisfying?.reward,
+        <TextLeverEditor
+          label={t.satisfyingField}
+          placeholder={t.satisfyingPlaceholder}
+          hint={t.satisfyingNote}
+          suggestions={t.suggestions.satisfying}
+          initial={laws.satisfying?.reward}
+          onCancel={done}
+          onSave={(reward) => save(withLever(laws, 'satisfying', reward ? { reward } : undefined))}
+        />,
+      )}
     </div>
   );
 }
 
-/** Dễ thấy and Thỏa mãn: one text field. An emptied field removes the lever. */
+/** One tip: icon, name over why it helps, the value or "Thêm mẹo", "Vì sao?", and its setup tasks. */
+function TipCard(props: {
+  tip: Tip;
+  value: string | undefined;
+  sub?: string;
+  tasks: readonly OneTimeTask[];
+  habitId: Id;
+  editing: boolean;
+  onEdit: () => void;
+  editor: ReactNode;
+}) {
+  const { tip, value, sub, tasks, habitId, editing, onEdit, editor } = props;
+  const nameId = useId();
+  const factId = useId();
+  const [showFact, setShowFact] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+  // Sửa or Thêm mẹo, the card's first button, takes focus back when the editor closes.
+  useReturnFocus(editing, cardRef);
+  const name = t[tip];
+  const label = lowerFirst(name);
+  const used = value !== undefined;
+  const fact = tip === 'motive' ? undefined : vi.about.facts[tip];
+
+  let action: ReactNode;
+  if (used) {
+    action = (
+      <Button variant="text" aria-label={t.editFor(label)} onClick={onEdit}>
+        {t.edit}
+      </Button>
+    );
+  } else {
+    action = (
+      <Button variant="text" aria-label={tip === 'motive' ? undefined : t.addFor(label)} onClick={onEdit}>
+        <Icon name="plus" size={18} />
+        {tip === 'motive' ? t.addMotive : t.addTip}
+      </Button>
+    );
+  }
+
+  return (
+    <section
+      ref={cardRef}
+      className={cx(styles.card, used ? styles.used : styles.unused, tip === 'motive' && styles.motive)}
+      aria-labelledby={nameId}
+    >
+      <div className={styles.head}>
+        <span className={styles.icon}>
+          <Icon name={ICONS[tip]} size={18} />
+        </span>
+        <span className={styles.names}>
+          <h3 id={nameId} className={styles.name}>
+            {name}
+          </h3>
+          <span className={styles.why}>{t.why[tip]}</span>
+        </span>
+        {used ? (
+          <span className={styles.check}>
+            <Icon name="check" size={18} />
+          </span>
+        ) : (
+          <span className={styles.dot} />
+        )}
+        <span className="visually-hidden">{used ? t.used : t.unused}</span>
+      </div>
+      {editing ? (
+        editor
+      ) : (
+        <>
+          {used ? <p className={styles.value}>{value}</p> : null}
+          {used && sub ? <p className={common.meta}>{sub}</p> : null}
+          <div className={styles.actions}>
+            {action}
+            {fact ? (
+              <Button
+                variant="text"
+                className={styles.whyButton}
+                aria-expanded={showFact}
+                aria-controls={factId}
+                aria-describedby={nameId}
+                onClick={() => setShowFact((s) => !s)}
+              >
+                <Icon name="info" size={16} />
+                {t.whyButton}
+              </Button>
+            ) : null}
+          </div>
+          {fact ? (
+            <div id={factId} hidden={!showFact} className={styles.fact}>
+              {'number' in fact ? <p className={styles.factNumber}>{fact.number}</p> : null}
+              <p className={styles.factText}>{fact.text}</p>
+              <p className={styles.factSource}>{fact.source}</p>
+            </div>
+          ) : null}
+        </>
+      )}
+      {tasks.length > 0 ? <Tasks habitId={habitId} tasks={tasks} /> : null}
+    </section>
+  );
+}
+
+/** "Chọn nhanh": a tap puts the words in the field, to keep or change before Lưu. */
+function Suggestions({ items, onPick }: { items: readonly string[]; onPick: (text: string) => void }) {
+  const labelId = useId();
+  return (
+    <div className={styles.suggest}>
+      <p id={labelId} className={common.meta}>
+        {t.suggest}
+      </p>
+      <div role="group" aria-labelledby={labelId} className={styles.suggestChips}>
+        {items.map((s) => (
+          <button key={s} type="button" className={styles.suggestChip} onClick={() => onPick(s)}>
+            {s}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Dễ thấy, Thỏa mãn and the motive: one text field. An emptied field removes the tip. */
 function TextLeverEditor(props: {
   label: string;
   placeholder: string;
   hint?: string;
+  suggestions: readonly string[];
   initial: string | undefined;
   onSave: (text: string | undefined) => boolean;
   onCancel: () => void;
@@ -199,7 +286,9 @@ function TextLeverEditor(props: {
       onChange={setText}
       onCancel={props.onCancel}
       onSave={() => props.onSave(text.trim() || undefined)}
-    />
+    >
+      <Suggestions items={props.suggestions} onPick={setText} />
+    </InlineEditor>
   );
 }
 
@@ -228,6 +317,7 @@ function AttractiveEditor({ laws, onSave, onCancel }: { laws: FourLaws; onSave: 
       onCancel={onCancel}
       onSave={submit}
     >
+      {bundle ? <Suggestions items={t.suggestions.attractive} onPick={setWanted} /> : null}
       <Button variant="text" onClick={() => setMode(bundle ? 'reframe' : 'bundle')}>
         {bundle ? t.reframeLink : t.bundleLink}
       </Button>
@@ -267,6 +357,7 @@ function EasyEditor(props: {
       onCancel={onCancel}
       onSave={submit}
     >
+      <Suggestions items={t.suggestions.easy} onPick={setPrep} />
       {entries.length > 0 ? (
         <div className={styles.selectField}>
           <label htmlFor={selectId} className={styles.selectLabel}>
@@ -286,34 +377,40 @@ function EasyEditor(props: {
   );
 }
 
+/** The card's one-time setup tasks. Ticking one strikes it through and says what it buys right under
+ *  it (a live line), where a toast would have covered the card. */
 function Tasks({ habitId, tasks }: { habitId: Id; tasks: readonly OneTimeTask[] }) {
+  const [justDone, setJustDone] = useState<Id | null>(null);
   const toggle = (task: OneTimeTask, checked: boolean) => {
     if (!checked) {
-      attempt(() => apply(uncompleteTask, { habitId, taskId: task.id }));
+      if (attempt(() => apply(uncompleteTask, { habitId, taskId: task.id })) !== undefined && justDone === task.id) setJustDone(null);
       return;
     }
     if (attempt(() => apply(completeTask, { habitId, taskId: task.id })) === undefined) return;
-    showToast({ text: t.taskDone });
+    setJustDone(task.id);
   };
 
   return (
-    <section className={common.section}>
-      <h3 className={common.heading}>{t.tasksHeading}</h3>
-      <ul className={styles.tasks}>
-        {tasks.map((task) => (
+    <ul className={styles.tasks}>
+      {tasks.map((task) => {
+        const ticked = task.doneAt !== undefined;
+        return (
           <li key={task.id}>
-            <label className={styles.task}>
+            <label className={cx(styles.task, ticked && styles.taskTicked)}>
               <input
                 type="checkbox"
                 className={styles.checkbox}
-                checked={task.doneAt !== undefined}
+                checked={ticked}
                 onChange={(e) => toggle(task, e.currentTarget.checked)}
               />
-              <span>{task.text}</span>
+              <span className={styles.taskText}>{t.taskLabel(task.text)}</span>
             </label>
+            <p role="status" className={styles.taskNote}>
+              {ticked && justDone === task.id ? t.taskDone : null}
+            </p>
           </li>
-        ))}
-      </ul>
-    </section>
+        );
+      })}
+    </ul>
   );
 }

@@ -2,11 +2,12 @@ import { useEffect, useState, type RefObject } from 'react';
 import { habitStats } from '../../domain/rhythm';
 import { diffDays } from '../../domain/time';
 import type { Habit, Id, TimelineItem } from '../../domain/types';
-import { useData, useToday } from '../../store/selectors';
+import { useData, useSettings, useToday } from '../../store/selectors';
 import { EntryRow } from './EntryRow';
 import { CollapsedRow, GapRow, SleepBand } from './GapRow';
 import { HabitRow, type HabitItem } from './HabitRow';
 import { NowMarker } from './NowMarker';
+import { pastItems } from './past';
 import { findEntryEl } from './scroll';
 import styles from './Timeline.module.css';
 
@@ -14,6 +15,9 @@ import styles from './Timeline.module.css';
 export function Timeline({ items, listRef }: { items: readonly TimelineItem[]; listRef: RefObject<HTMLOListElement | null> }) {
   // After a collapsed run expands, focus moves to its first entry instead of being lost with the button.
   const [focusEntry, setFocusEntry] = useState<Id | null>(null);
+  const { nowMin } = useToday();
+  const { dayStartMin } = useSettings();
+  const pastCount = pastItems(items, nowMin, dayStartMin);
 
   useEffect(() => {
     const list = listRef.current;
@@ -26,25 +30,27 @@ export function Timeline({ items, listRef }: { items: readonly TimelineItem[]; l
     <ol className={styles.timeline} ref={listRef}>
       {items.map((item, i) => {
         const next = items[i + 1];
+        const past = i < pastCount;
         switch (item.kind) {
           case 'entry':
-            return <EntryRow key={`e:${item.entry.id}`} item={item} />;
+            return <EntryRow key={`e:${item.entry.id}`} item={item} past={past} />;
           case 'habit':
             return (
               <HabitRow
                 key={`h:${item.habit.id}`}
                 item={item}
                 continuesChain={next?.kind === 'habit' && next.chained}
+                past={past}
               />
             );
           case 'now':
             return <NowMarker key="now" nowMin={item.nowMin} />;
           case 'gap':
             // A gap always precedes an entry; keying by it keeps the key stable as items change.
-            return <GapRow key={`g:${next?.kind === 'entry' ? next.entry.id : i}`} minutes={item.minutes} />;
+            return <GapRow key={`g:${next?.kind === 'entry' ? next.entry.id : i}`} minutes={item.minutes} past={past} />;
           case 'collapsed':
             return (
-              <CollapsedRow key={`c:${item.entryIds[0] ?? i}`} entryIds={item.entryIds} onExpand={setFocusEntry} />
+              <CollapsedRow key={`c:${item.entryIds[0] ?? i}`} entryIds={item.entryIds} onExpand={setFocusEntry} past={past} />
             );
           case 'sleep':
             return <SleepBand key="sleep" minutes={item.minutes} />;

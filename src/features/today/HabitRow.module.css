@@ -1,5 +1,5 @@
 /* Habit row. Label first line is centred at y24, which is also the square node and the check centre.
-   Lines A, B and C sit under the label at page x100 with a 218px max width. */
+   Lines A, B and C sit under the label at page x104 with a 214px max width, all on one card. */
 .habit {
   padding-bottom: var(--space-2);
 }
@@ -46,9 +46,19 @@
   bottom: 0;
 }
 
-/* ----- body ----- */
+/* ----- body: a card from just right of the square node to the row's right edge ----- */
 .body {
   position: relative;
+  isolation: isolate;
+  padding-bottom: var(--space-2);
+}
+.body::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px 0 0 calc(var(--tl-habit-x) + 5px);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
 }
 
 .time {
@@ -147,7 +157,7 @@
   left: -4px;
 }
 
-/* Lines B (tally strip, 24px, count written after the strokes) and C. */
+/* Lines B (this week's seven dots, 24px, then the count) and C. */
 .lines {
   max-width: var(--tl-lines-max);
   margin-left: var(--tl-habit-text-x);

@@ -91,6 +91,13 @@ function load(data: AppData) {
 
 const data = () => useAppStore.getState().data;
 
+/** An item to tap (as on the sheets): a link named by its title, its line as the description. */
+function itemWith(title: string, sub: string, scope: HTMLElement = document.body): HTMLElement {
+  const el = within(scope).getByRole('link', { name: title });
+  expect(el).toHaveAccessibleDescription(sub);
+  return el;
+}
+
 function renderAt(path: string, ui: ReactNode) {
   const location = memoryLocation({ path, record: true });
   const view = render(<Router hook={location.hook}>{ui}</Router>);
@@ -134,22 +141,26 @@ beforeEach(() => {
 afterEach(() => setFixedNow(null));
 
 describe('T2 Người bạn đang trở thành', () => {
-  it('shows each active identity with its tally, cumulative total and recent pace', () => {
+  it('shows each active identity as a card: the big count and this week\'s seven dots', () => {
     renderAt('/identities', <IdentitiesScreen />);
     expect(screen.getByRole('heading', { level: 1, name: t.title })).toBeInTheDocument();
     const section = screen.getByRole('region', { name: t.statement('đọc sách') });
-    expect(within(section).getByRole('img', { name: t.tallyLabel(10, 'đọc sách') })).toBeInTheDocument();
-    expect(within(section).getByText(t.total(10))).toBeInTheDocument();
-    expect(within(section).getByText(t.pace(7, 10))).toBeInTheDocument();
+    expect(within(section).getByText('10').parentElement).toHaveTextContent(`10 ${t.countUnit}`);
+    // Monday 19 to Thursday 22 (today) are done; the rest of the week is still to come.
+    const week = within(section).getByRole('img', { name: t.weekLabel(4) });
+    expect(Array.from(week.children).map((d) => d.className.includes('done'))).toEqual([true, true, true, true, false, false, false]);
+    expect(within(section).getByText(t.thisWeek)).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: t.statement('giữ sức khỏe') })).getByRole('img', { name: t.weekLabel(0) })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/phiếu/);
     // Identities follow their order.
     const statements = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(statements.slice(0, 2)).toEqual([t.statement('đọc sách'), t.statement('giữ sức khỏe')]);
   });
 
-  it('lists habit sentences that open the habit sheet', async () => {
+  it('lists each habit by its level, with a check when done today, opening the habit sheet', async () => {
     const user = userEvent.setup();
     const { location } = renderAt('/identities', <IdentitiesScreen />);
-    const link = screen.getByRole('link', { name: 'Sau khi pha cà phê, tôi sẽ mở sách, đọc 1 trang ở bàn ăn.' });
+    const link = screen.getByRole('link', { name: `Mở sách, đọc 1 trang, ${t.doneToday}` });
     expect(link).toHaveAttribute('href', '#/habit/h1');
     await user.click(link);
     expect(location.history.at(-1)).toBe('/habit/h1');
@@ -158,7 +169,7 @@ describe('T2 Người bạn đang trở thành', () => {
   it('marks a paused habit and resumes it in place', async () => {
     const user = userEvent.setup();
     renderAt('/identities', <IdentitiesScreen />);
-    const link = screen.getByRole('link', { name: /trải thảm, giãn cơ 1 động tác ở phòng khách\. Đang tạm dừng/ });
+    const link = screen.getByRole('link', { name: `Trải thảm, giãn cơ 1 động tác ${t.paused}` });
     expect(link).toHaveTextContent(t.paused);
     await user.click(screen.getByRole('button', { name: t.resumeLabel('Trải thảm, giãn cơ 1 động tác') }));
     expect(data().habits.h2?.lifecycle).toBe('active');
@@ -174,21 +185,14 @@ describe('T2 Người bạn đang trở thành', () => {
     expect(startHabit).toHaveBeenCalledWith({ identity: { existingId: 'health' } });
   });
 
-  it('links the statement to the detail and "Vì sao gọi là phiếu?" to the phieu card', async () => {
+  it('links the statement to the detail, with no paragraph or link about "phiếu" above it', async () => {
     const user = userEvent.setup();
     const { location } = renderAt('/identities', <IdentitiesScreen />);
-    expect(screen.getByRole('link', { name: t.statement('đọc sách') })).toHaveAttribute('href', '#/identities/ident');
-    await user.click(screen.getByRole('link', { name: t.why }));
-    expect(location.history.at(-1)).toBe('/about/phieu');
-  });
-
-  it('says what a phiếu is under the title, before the first count uses the word', () => {
-    renderAt('/identities', <IdentitiesScreen />);
-    const lead = screen.getByText(t.lead);
-    expect(screen.getByRole('heading', { level: 1, name: t.title }).compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(lead.compareDocumentPosition(screen.getByText(t.total(10))) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The link has its own words, not the bare "Vì sao?" shared with other screens.
-    expect(screen.queryByRole('link', { name: copy.common.why })).not.toBeInTheDocument();
+    const statement = screen.getByRole('link', { name: t.statement('đọc sách') });
+    expect(statement).toHaveAttribute('href', '#/identities/ident');
+    expect(screen.queryByRole('link', { name: /phiếu/ })).not.toBeInTheDocument();
+    await user.click(statement);
+    expect(location.history.at(-1)).toBe('/identities/ident');
   });
 
   it('adds a person from the inline prefixed input', async () => {
@@ -244,16 +248,7 @@ describe('T2 Người bạn đang trở thành', () => {
     expect(screen.queryByText(t.empty)).not.toBeInTheDocument();
   });
 
-  it('the empty state, with no strokes "bên dưới" to point at, still says what a phiếu is', () => {
-    load(makeData({ identities: [] }));
-    renderAt('/identities', <IdentitiesScreen />);
-    expect(screen.getByText(t.empty)).toBeInTheDocument();
-    expect(screen.queryByText(t.lead)).not.toBeInTheDocument();
-    expect(screen.getByText(t.leadNoStrokes)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: t.why })).toBeInTheDocument();
-  });
-
-  it('with only archived people, the short lead explains the phiếu their totals count', async () => {
+  it('with only archived people, the "Đã cất" group counts in "lần"', async () => {
     load(
       makeData({
         identities: [makeIdentity({ id: 'old', statement: 'dậy sớm', archivedAt: NOW.toISOString() })],
@@ -262,7 +257,6 @@ describe('T2 Người bạn đang trở thành', () => {
       }),
     );
     renderAt('/identities', <IdentitiesScreen />);
-    expect(screen.getByText(t.leadNoStrokes)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: t.archivedGroup }));
     expect(screen.getByRole('link', { name: `${t.statement('dậy sớm')} ${t.total(3)}` })).toBeInTheDocument();
   });
@@ -375,17 +369,15 @@ describe('T2 plan rows (SPEC §13.2)', () => {
   const SNACK = makePlan({ id: 'p-snack', entryId: 'snack', identityId: 'old', events: [avoidedEvent(back(0))] });
   const OLD = makeIdentity({ id: 'old', statement: 'dậy sớm', order: 3, archivedAt: NOW.toISOString() });
 
-  const planButton = (label: string, n: number) =>
-    screen.getByRole('button', { name: `${t.planRow(label)} ${t.planSub(n)}` });
+  const planItem = (label: string, n: number, scope?: HTMLElement) => itemWith(t.planRow(label), t.planSub(n), scope);
 
   it('lists a live plan under its identity, after the habits, and opens its sheet', async () => {
     const user = userEvent.setup();
     load(seed({ plans: [PHONE] }));
     const { location } = renderAt('/identities', <IdentitiesScreen />);
     const section = screen.getByRole('region', { name: t.statement('giữ sức khỏe') });
-    const row = within(section).getByRole('button', { name: /^Bớt: Lướt điện thoại trên giường/ });
     // Slips never lower the count.
-    expect(row).toHaveTextContent(t.planSub(3));
+    const row = planItem('Lướt điện thoại trên giường', 3, section);
     // After the habit rows, before "Thêm thói quen cho người này".
     const order = Array.from(section.querySelectorAll('a, button'), (el) => el.textContent ?? '');
     const at = (text: string) => order.findIndex((x) => x.includes(text));
@@ -404,10 +396,11 @@ describe('T2 plan rows (SPEC §13.2)', () => {
     load(seed({ identities: [OLD], plans: [SNACK, PHONE, TV] }));
     const { location } = renderAt('/identities', <IdentitiesScreen />);
     const group = screen.getByRole('region', { name: t.plansHeading });
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      `${t.planRow('Xem YouTube trên sofa')} ${t.planSub(0)}`,
-      `${t.planRow('Ăn vặt buổi tối')} ${t.planSub(1)}`,
+    expect(within(group).getAllByRole('link').map((b) => b.getAttribute('aria-label'))).toEqual([
+      t.planRow('Xem YouTube trên sofa'),
+      t.planRow('Ăn vặt buổi tối'),
     ]);
+    planItem('Ăn vặt buổi tối', 1, group);
     // After the identities and "Thêm câu “Tôi là người…”", before "Nhìn lại" and "Đã cất".
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings.slice(-3)).toEqual([t.plansHeading, r.heading, t.archivedGroup]);
@@ -416,7 +409,7 @@ describe('T2 plan rows (SPEC §13.2)', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    await user.click(planButton('Xem YouTube trên sofa', 0));
+    await user.click(planItem('Xem YouTube trên sofa', 0));
     expect(location.history.at(-1)).toBe('/break/p-tv');
   });
 
@@ -453,11 +446,11 @@ function controlled(toggle: HTMLElement): HTMLElement {
 }
 
 describe('T2 Nhìn lại (SPEC §14.4 T2)', () => {
-  const topRow = () => screen.queryByRole('button', { name: /^Nhìn lại tuần/ });
+  const topRow = () => screen.queryByRole('link', { name: r.topRow });
   const reflectRegion = () => screen.getByRole('region', { name: r.heading });
   const historyToggle = () => screen.getByRole('button', { name: r.history });
 
-  it('shows "Nhìn lại tuần" for the review week under the phieu link, and opens R1 recording where it came from', async () => {
+  it('shows "Nhìn lại tuần" for the review week under the title, and opens R1 recording where it came from', async () => {
     const user = userEvent.setup();
     vi.mocked(reviewDomain.canOpenReview).mockReturnValue(true);
     window.history.replaceState({ nepDepth: 2 }, '');
@@ -465,10 +458,10 @@ describe('T2 Nhìn lại (SPEC §14.4 T2)', () => {
     expect(reviewDomain.reviewWeek).toHaveBeenCalledWith(TODAY);
     expect(reviewDomain.canOpenReview).toHaveBeenCalledWith(data(), WEEK, TODAY);
 
-    const row = screen.getByRole('button', { name: `${r.topRow} ${r.topSub('12/10', '18/10')}` });
-    const why = screen.getByRole('link', { name: t.why });
+    const row = itemWith(r.topRow, r.topSub('12/10', '18/10'));
+    const title = screen.getByRole('heading', { level: 1, name: t.title });
     const first = screen.getByRole('region', { name: t.statement('đọc sách') });
-    expect(why.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(row.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(row);
@@ -502,7 +495,7 @@ describe('T2 Nhìn lại (SPEC §14.4 T2)', () => {
     window.history.replaceState({ nepDepth: 1 }, '');
     const { location } = renderAt('/identities', <IdentitiesScreen />);
     expect(within(reflectRegion()).getByRole('heading', { level: 2, name: r.heading })).toBeInTheDocument();
-    const day = within(reflectRegion()).getByRole('button', { name: `${r.day} ${r.dayNever}` });
+    const day = itemWith(r.day, r.dayNever, reflectRegion());
     await user.click(day);
     expect(location.history.at(-1)).toBe('/scorecard/again');
     expect(location.state).toMatchObject({ rerunBase: 1, nepDepth: 2 });
@@ -513,7 +506,7 @@ describe('T2 Nhìn lại (SPEC §14.4 T2)', () => {
     renderAt('/identities', <IdentitiesScreen />);
     expect(runDomain.latestRun).toHaveBeenCalledWith(data());
     expect(
-      within(reflectRegion()).getByRole('button', { name: `${r.day} ${r.daySub('19/09/2026')}` }),
+      itemWith(r.day, r.daySub('19/09/2026'), reflectRegion()),
     ).toBeInTheDocument();
   });
 
@@ -624,8 +617,8 @@ describe('T2 Nhìn lại over the review and run domains (SPEC §14.6)', () => {
       }),
     );
     renderAt('/identities', <IdentitiesScreen />);
-    expect(screen.getByRole('button', { name: `${r.topRow} ${r.topSub('12/10', '18/10')}` })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: `${r.day} ${r.daySub('11/10/2026')}` })).toBeInTheDocument();
+    expect(itemWith(r.topRow, r.topSub('12/10', '18/10'))).toBeInTheDocument();
+    expect(itemWith(r.day, r.daySub('11/10/2026'))).toBeInTheDocument();
 
     const toggle = screen.getByRole('button', { name: r.history });
     await user.click(toggle);
@@ -643,20 +636,20 @@ describe('T2 Nhìn lại over the review and run domains (SPEC §14.6)', () => {
     setFixedNow(new Date(2026, 9, 25, 10, 0));
     load(reflecting());
     renderAt('/identities', <IdentitiesScreen />);
-    expect(screen.getByRole('button', { name: `${r.topRow} ${r.topSub('19/10', '25/10')}` })).toBeInTheDocument();
+    expect(itemWith(r.topRow, r.topSub('19/10', '25/10'))).toBeInTheDocument();
   });
 
   it('hides the top row once the week is saved, and ignores a dismissed offer', () => {
     load(reflecting({ weeklyReviews: { [WEEK]: weekReview(WEEK) } }));
     const saved = renderAt('/identities', <IdentitiesScreen />);
-    expect(screen.queryByRole('button', { name: /^Nhìn lại tuần/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: r.topRow })).not.toBeInTheDocument();
     // Saved with nothing written: no history row either.
     expect(screen.queryByRole('button', { name: r.history })).not.toBeInTheDocument();
     saved.unmount();
 
     load(reflecting({ dismissed: WEEK }));
     renderAt('/identities', <IdentitiesScreen />);
-    expect(screen.getByRole('button', { name: /^Nhìn lại tuần/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: r.topRow })).toBeInTheDocument();
   });
 
   it('shows no top row before a week is reviewable (first habit started on that Saturday)', () => {
@@ -664,8 +657,8 @@ describe('T2 Nhìn lại over the review and run domains (SPEC §14.6)', () => {
     const base = makeData({ identities: [makeIdentity({ id: 'ident' })], habits: [saturday] });
     load({ ...base, progress: { ...base.progress, onboardingStep: 'done' } });
     renderAt('/identities', <IdentitiesScreen />);
-    expect(screen.queryByRole('button', { name: /^Nhìn lại tuần/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: `${r.day} ${r.dayNever}` })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: r.topRow })).not.toBeInTheDocument();
+    expect(itemWith(r.day, r.dayNever)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: r.history })).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,6 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { paths, useNav } from '../../app/routes';
+import { capitalizeFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { updateSettings } from '../../domain/commands';
 import { diffDays, logicalToday } from '../../domain/time';
@@ -11,9 +12,12 @@ import { exportBackup, switchProfile, wipeAll } from '../../store/persistence';
 import { useProgress, useSettings, useToday } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
-import { Field, Segmented, Switch, TimeInput } from '../../ui/Field';
-import { RowButton, Screen, SectionHeading } from '../../ui/Layout';
+import { cx } from '../../ui/cx';
+import { Switch, TimeInput } from '../../ui/Field';
+import { Icon } from '../../ui/Icon';
+import { Screen, SectionHeading } from '../../ui/Layout';
 import { Dialog } from '../../ui/Overlay';
+import { ActionRow, ActionRows } from '../../ui/SheetPages';
 import s from './SettingsScreen.module.css';
 
 const t = vi.settings;
@@ -40,31 +44,131 @@ function readPlatform() {
   } as const;
 }
 
-/** T3 Cài đặt (#/settings). SPEC §4 T3. */
+/** T3 Cài đặt (#/settings). SPEC §4 T3. Groups of rows on cards, each row a name at the left and its
+ *  value or control at the right; deleting everything sits apart at the bottom, in --color-danger. */
 export function SettingsScreen() {
   const [platform] = useState(readPlatform);
 
   return (
     <Screen title={t.title}>
-      <MethodGroup />
       <LookGroup haptics={platform.haptics} />
       <DayGroup />
       <DataGroup iosSafari={platform.iosSafari} install={platform.install} />
-      <DemoGroup />
+      <MethodGroup />
       <WipeGroup />
       <p className={s.credit}>{vi.about.credit}</p>
     </Screen>
   );
 }
 
-function MethodGroup() {
-  const { go } = useNav();
+/** A group: its Mục heading over a card of rows. */
+function Group({ heading, children, after }: { heading: string; children: ReactNode; after?: ReactNode }) {
+  const headingId = useId();
   return (
-    <section className={s.group}>
-      <SectionHeading>{t.method.heading}</SectionHeading>
-      <RowButton label={t.method.about} chevron onClick={() => go(paths.about)} />
-      <RowButton label={t.method.editDay} chevron onClick={() => go(paths.editDay)} />
+    <section className={s.group} aria-labelledby={headingId}>
+      <SectionHeading id={headingId}>{heading}</SectionHeading>
+      <ul className={s.card}>{children}</ul>
+      {after}
     </section>
+  );
+}
+
+/** A row that does something (opens a screen, makes a backup): a button named by `label`, described by
+ *  its line and its value. `attention` adds the yellow "!" used for what still needs doing. */
+function ButtonRow(props: {
+  label: string;
+  sub?: string;
+  value?: string;
+  /** How the value is read, when the short visible value needs its sentence. */
+  valueSpoken?: string;
+  attention?: boolean;
+  busy?: boolean;
+  chevron?: boolean;
+  onClick: () => void;
+}) {
+  const { label, sub, value, valueSpoken, attention, busy, chevron = true, onClick } = props;
+  const subId = useId();
+  const valueId = useId();
+  const describedBy = [sub ? subId : undefined, value || valueSpoken ? valueId : undefined].filter(Boolean).join(' ');
+  return (
+    <li className={s.item}>
+      <button
+        type="button"
+        className={s.row}
+        aria-label={label}
+        aria-describedby={describedBy || undefined}
+        aria-busy={busy || undefined}
+        onClick={onClick}
+      >
+        <span className={s.rowText}>
+          <span className={s.rowTitle}>{label}</span>
+          {sub ? (
+            <span id={subId} className={s.rowSub}>
+              {sub}
+            </span>
+          ) : null}
+        </span>
+        {value || valueSpoken ? (
+          <span id={valueId} className={s.value}>
+            {valueSpoken ? <span className="visually-hidden">{valueSpoken}</span> : null}
+            {value ? <span aria-hidden={valueSpoken ? true : undefined}>{value}</span> : null}
+          </span>
+        ) : null}
+        {attention ? (
+          <span className={s.attention} aria-hidden="true">
+            !
+          </span>
+        ) : null}
+        {chevron ? <Icon name="chevron" size={18} /> : null}
+      </button>
+    </li>
+  );
+}
+
+/** A choice from a short list: the current value at the right, and the device's own picker over the
+ *  whole row (a native <select>, so a tap opens it and it reads as one control). */
+function SelectRow<T extends string>(props: {
+  label: string;
+  sub?: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  const { label, sub, value, options, onChange } = props;
+  const id = useId();
+  const subId = useId();
+  return (
+    <li className={s.item}>
+      <div className={cx(s.row, s.selectRow)}>
+        <span className={s.rowText}>
+          <label htmlFor={id} className={s.rowTitle}>
+            {label}
+          </label>
+          {sub ? (
+            <span id={subId} className={s.rowSub}>
+              {sub}
+            </span>
+          ) : null}
+        </span>
+        <span className={s.value} aria-hidden="true">
+          {options.find((o) => o.value === value)?.label}
+        </span>
+        <Icon name="chevron" size={18} />
+        <select
+          id={id}
+          className={s.select}
+          value={value}
+          aria-describedby={sub ? subId : undefined}
+          onChange={(e) => onChange(e.currentTarget.value as T)}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </li>
   );
 }
 
@@ -84,48 +188,61 @@ function LookGroup({ haptics }: { haptics: boolean }) {
   };
 
   return (
-    <section className={s.group}>
-      <SectionHeading>{t.look.heading}</SectionHeading>
-      <div className={s.stack}>
-        {/* The group heading already says "Giao diện"; the control keeps it as its name. */}
-        <Segmented
-          label={t.look.theme}
-          hideLabel
-          options={THEMES.map((v) => ({ value: v, label: t.look.themeOptions[v] }))}
-          value={settings.theme}
-          onChange={setTheme}
-        />
-        <Segmented
-          label={t.look.hand}
-          hint={t.look.handHint}
-          options={HANDS.map((v) => ({ value: v, label: t.look.handOptions[v] }))}
-          value={settings.handedness}
-          onChange={setHand}
-        />
-        {haptics && <Switch label={t.look.haptics} checked={settings.haptics} onChange={setHaptics} />}
-      </div>
-    </section>
+    <Group heading={t.look.heading}>
+      <SelectRow
+        label={t.look.theme}
+        value={settings.theme}
+        options={THEMES.map((v) => ({ value: v, label: t.look.themeOptions[v] }))}
+        onChange={setTheme}
+      />
+      <SelectRow
+        label={t.look.hand}
+        sub={t.look.handHint}
+        value={settings.handedness}
+        options={HANDS.map((v) => ({ value: v, label: t.look.handOptions[v] }))}
+        onChange={setHand}
+      />
+      {haptics && (
+        <li className={cx(s.item, s.switchItem)}>
+          <Switch label={t.look.haptics} checked={settings.haptics} onChange={setHaptics} />
+        </li>
+      )}
+    </Group>
   );
 }
 
 function DayGroup() {
+  const { go } = useNav();
   const dayStartMin = useSettings().dayStartMin;
+  const id = useId();
+  const hintId = useId();
   return (
-    <section className={s.group}>
-      <SectionHeading>{t.day.heading}</SectionHeading>
-      <Field label={t.day.start} hint={t.day.startHint}>
-        {(c) => (
-          <TimeInput
-            {...c}
-            value={dayStartMin}
-            // A cleared field keeps the current start: the day always has one.
-            onChange={(v) => {
-              if (v !== undefined && v !== dayStartMin) apply(updateSettings, { dayStartMin: v });
-            }}
-          />
-        )}
-      </Field>
-    </section>
+    <Group heading={t.day.heading}>
+      <li className={s.item}>
+        <div className={s.row}>
+          <span className={s.rowText}>
+            <label htmlFor={id} className={s.rowTitle}>
+              {t.day.start}
+            </label>
+            <span id={hintId} className={s.rowSub}>
+              {t.day.startHint}
+            </span>
+          </span>
+          <span className={s.timeBox}>
+            <TimeInput
+              id={id}
+              aria-describedby={hintId}
+              value={dayStartMin}
+              // A cleared field keeps the current start: the day always has one.
+              onChange={(v) => {
+                if (v !== undefined && v !== dayStartMin) apply(updateSettings, { dayStartMin: v });
+              }}
+            />
+          </span>
+        </div>
+      </li>
+      <ButtonRow label={t.method.editDay} onClick={() => go(paths.editDay)} />
+    </Group>
   );
 }
 
@@ -157,65 +274,68 @@ function DataGroup({ iosSafari, install }: { iosSafari: boolean; install: 'ios' 
   const dayStartMin = useSettings().dayStartMin;
   const { today } = useToday();
   const backup = useBackup();
-  // The demo's own progress knows nothing of the real backups, so its "last backup" line would be
-  // wrong; the note says what a backup made from here contains instead.
+  // The demo's own progress knows nothing of the real backups, so its "last backup" value would be
+  // wrong; the line says what a backup made from here contains instead.
   const demo = useAppStore((st) => st.profile === 'demo');
+  const when = lastBackupWhen(progress.lastExportAt, today, dayStartMin);
 
   return (
-    <section className={s.group}>
-      <SectionHeading>{t.data.heading}</SectionHeading>
-      <div className={s.stack}>
-        <div className={s.text}>
-          <p className={s.body}>{t.data.note}</p>
-          {demo ? (
-            <p className={s.meta}>{t.data.demoNote}</p>
-          ) : (
-            <p className={s.meta}>{t.data.lastBackup(lastBackupWhen(progress.lastExportAt, today, dayStartMin))}</p>
+    <Group
+      heading={t.data.heading}
+      after={
+        <>
+          {iosSafari && (
+            <div className={s.block}>
+              <h3 className={s.subheading}>{t.data.iosTitle}</h3>
+              <p className={s.body}>{t.data.iosBody}</p>
+              <div className={s.actions}>
+                <Button variant="secondary" onClick={backup}>
+                  {vi.common.exportBackup}
+                </Button>
+              </div>
+            </div>
           )}
-        </div>
-        <div className={s.actions}>
-          <Button variant="secondary" onClick={backup}>
-            {vi.common.exportBackup}
-          </Button>
-        </div>
-      </div>
-      <RowButton label={vi.common.importBackup} chevron onClick={() => go(paths.importFlow)} />
-
-      {iosSafari && (
-        <div className={s.block}>
-          <h3 className={s.subheading}>{t.data.iosTitle}</h3>
-          <p className={s.body}>{t.data.iosBody}</p>
-          <div className={s.actions}>
-            <Button variant="secondary" onClick={backup}>
-              {vi.common.exportBackup}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {install && (
-        <div className={s.block}>
-          <h3 className={s.subheading}>{t.data.installTitle}</h3>
-          {install === 'ios' ? (
-            <ol className={s.steps}>
-              {t.data.iosSteps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-          ) : (
-            <p className={s.body}>{t.data.androidStep}</p>
+          {install && (
+            <div className={s.block}>
+              <h3 className={s.subheading}>{t.data.installTitle}</h3>
+              {install === 'ios' ? (
+                <ol className={s.steps}>
+                  {t.data.iosSteps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              ) : (
+                <p className={s.body}>{t.data.androidStep}</p>
+              )}
+            </div>
           )}
-        </div>
+        </>
+      }
+    >
+      {demo ? (
+        <ButtonRow label={vi.common.exportBackup} sub={t.data.demoNote} chevron={false} onClick={backup} />
+      ) : (
+        <ButtonRow
+          label={vi.common.exportBackup}
+          sub={t.data.note}
+          value={capitalizeFirst(when)}
+          valueSpoken={t.data.lastBackup(when)}
+          attention={!progress.lastExportAt}
+          chevron={false}
+          onClick={backup}
+        />
       )}
-    </section>
+      <ButtonRow label={vi.common.importBackup} onClick={() => go(paths.importFlow)} />
+      <DemoRow />
+    </Group>
   );
 }
 
-function DemoGroup() {
+/** "Xem thử dữ liệu mẫu", or "Thoát dữ liệu mẫu" inside the demo. */
+function DemoRow() {
   const { go } = useNav();
   const demo = useAppStore((st) => st.profile === 'demo');
   const [busy, setBusy] = useState(false);
-  const noteId = useId();
 
   const toggle = async () => {
     if (busy) return;
@@ -230,28 +350,23 @@ function DemoGroup() {
     }
   };
 
+  // A cautious user may keep away from the sample for fear of losing the real data: the line says not.
   return (
-    <section className={s.group}>
-      <SectionHeading>{t.demo.heading}</SectionHeading>
-      <div className={s.text}>
-        {/* A cautious user may keep away from the sample for fear of losing the real data. */}
-        {demo ? null : (
-          <p id={noteId} className={s.meta}>
-            {t.demo.note}
-          </p>
-        )}
-        <div className={s.actions}>
-          <Button
-            variant="text"
-            aria-busy={busy || undefined}
-            aria-describedby={demo ? undefined : noteId}
-            onClick={() => void toggle()}
-          >
-            {demo ? t.demo.exit : t.demo.enter}
-          </Button>
-        </div>
-      </div>
-    </section>
+    <ButtonRow
+      label={demo ? t.demo.exit : t.demo.enter}
+      sub={demo ? undefined : t.demo.note}
+      busy={busy}
+      onClick={() => void toggle()}
+    />
+  );
+}
+
+function MethodGroup() {
+  const { go } = useNav();
+  return (
+    <Group heading={t.method.heading}>
+      <ButtonRow label={t.method.about} onClick={() => go(paths.about)} />
+    </Group>
   );
 }
 
@@ -278,13 +393,10 @@ function WipeGroup() {
   };
 
   return (
-    <section className={s.group}>
-      <SectionHeading>{t.wipe.heading}</SectionHeading>
-      <div className={s.actions}>
-        <Button variant="text" onClick={() => setOpen(true)}>
-          {t.wipe.open}
-        </Button>
-      </div>
+    <div className={s.wipe}>
+      <ActionRows>
+        <ActionRow title={t.wipe.open} tone="danger" onClick={() => setOpen(true)} />
+      </ActionRows>
       <Dialog
         open={open}
         title={t.wipe.title}
@@ -295,6 +407,6 @@ function WipeGroup() {
           { label: vi.common.cancel, onClick: () => setOpen(false) },
         ]}
       />
-    </section>
+    </div>
   );
 }

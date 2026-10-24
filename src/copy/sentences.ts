@@ -87,15 +87,30 @@ export function identityLine(statements: readonly string[]): string {
   return `Tôi là ${joinVi(people)}.`;
 }
 
+/** identityLine in pieces: the fixed words, and each statement the user wrote (`own`), so the screen
+ *  can tell the two apart by colour. Joined, the pieces read as identityLine; without `period`, as the
+ *  line without its full stop ("Tôi là người đọc sách", a card title). [] -> []. */
+export function identityParts(statements: readonly string[], period = true): { text: string; own: boolean }[] {
+  const own = statements.map(clause).filter(Boolean);
+  if (own.length === 0) return [];
+  const parts = [{ text: 'Tôi là người ', own: false }];
+  own.forEach((s, i) => {
+    if (i > 0) parts.push({ text: i === own.length - 1 ? ' và người ' : ', người ', own: false });
+    parts.push({ text: s, own: true });
+  });
+  if (period) parts.push({ text: '.', own: false });
+  return parts;
+}
+
 /** "a", "a và b", "a, b và c". */
 function joinVi(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');
   return `${items.slice(0, -1).join(', ')} và ${items.slice(-1).join('')}`;
 }
 
-/** "+1 phiếu cho người đọc sách". */
+/** "+1 lần là người đọc sách": what a check-off adds, said for a moment on the row. */
 export function voteLine(statement: string): string {
-  return `+1 phiếu cho người ${clause(statement)}`;
+  return `+1 lần là người ${clause(statement)}`;
 }
 
 /** SPEC §8.7 reason copy, in display order. Reasons without copy (pairing, penalties, buckets)

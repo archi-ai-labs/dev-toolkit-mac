@@ -30,7 +30,7 @@ import { writeThemeHint } from '../platform/kv';
 import { useAppStore } from '../store/appStore';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { AppShell } from './AppShell';
-import { isHabitPage, paths } from './routes';
+import { isEntryPage, isHabitPage, isPlanPage, paths } from './routes';
 import { LoadingLine, ReadOnlyScreen, RecoveryScreen } from './StatusScreens';
 
 export function App() {
@@ -85,14 +85,18 @@ const STEP_ROUTE: Record<OnboardingStep, string> = {
 function Routes() {
   const step = useAppStore((s) => s.data.progress.onboardingStep);
   const [location] = useLocation();
-  const [isEntry, entry] = useRoute<{ id: string }>('/entry/:id');
+  const [isEntryMain, entryMain] = useRoute<{ id: string }>('/entry/:id');
+  const [isEntrySub, entrySub] = useRoute<{ id: string; page: string }>('/entry/:id/:page');
+  const entryId = isEntryMain ? entryMain.id : isEntrySub && isEntryPage(entrySub.page) ? entrySub.id : undefined;
   const [isHabit, habit] = useRoute<{ id: string }>('/habit/:id');
   const [isHabitSub, habitSub] = useRoute<{ id: string; page: string }>('/habit/:id/:page');
   // '/habit/:id/edit' is its own screen; the other pages stay inside the habit sheet.
   const habitId = isHabit ? habit.id : isHabitSub && isHabitPage(habitSub.page) ? habitSub.id : undefined;
   const [isPlan, plan] = useRoute<{ id: string }>('/break/:id');
-  // '/break/pick' is the B0 screen, not a plan sheet.
-  const isPlanSheet = isPlan && plan.id !== 'pick';
+  const [isPlanSub, planSub] = useRoute<{ id: string; page: string }>('/break/:id/:page');
+  // '/break/pick' is the B0 screen, not a plan sheet; '/break/:id/reflect' and '/contract' are screens.
+  const planId = isPlan && plan.id !== 'pick' ? plan.id : isPlanSub && isPlanPage(planSub.page) ? planSub.id : undefined;
+  const isPlanSheet = planId !== undefined;
 
   if (step !== 'done') {
     // Before onboarding is done, only the current step, the import flow and the method cards are reachable.
@@ -102,15 +106,15 @@ function Routes() {
     return <Redirect to={paths.today} replace />;
   }
 
-  // '/', '/entry/:id', '/habit/:id' (and its pages), '/break/:id' and '/suggest' share one TodayScreen
+  // '/', '/entry/:id', '/habit/:id' (each with its pages), '/break/:id' and '/suggest' share one TodayScreen
   // instance, so opening a sheet keeps the scroll.
-  if (location === paths.today || location === paths.suggest || isEntry || habitId !== undefined || isPlanSheet) {
-    const sheet = isEntry
-      ? { kind: 'entry' as const, id: entry.id }
+  if (location === paths.today || location === paths.suggest || entryId !== undefined || habitId !== undefined || isPlanSheet) {
+    const sheet = entryId !== undefined
+      ? { kind: 'entry' as const, id: entryId }
       : habitId !== undefined
         ? { kind: 'habit' as const, id: habitId }
         : isPlanSheet
-          ? { kind: 'break' as const, id: plan.id }
+          ? { kind: 'break' as const, id: planId }
           : location === paths.suggest
             ? { kind: 'suggest' as const }
             : undefined;

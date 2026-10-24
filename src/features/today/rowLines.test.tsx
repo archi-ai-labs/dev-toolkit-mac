@@ -35,7 +35,7 @@ describe('line A', () => {
     const a = lineA({
       location: 'bàn ăn',
       bundle: { text: 'lướt tin 5 phút', unlocked: true },
-      voteText: '+1 phiếu cho người đọc sách',
+      voteText: '+1 lần là người đọc sách',
       showVote: true,
     });
     expect(a.active).toBe('vote');

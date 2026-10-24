@@ -1,31 +1,33 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useId, useRef, type CSSProperties } from 'react';
 import { paths, useNav } from '../../app/routes';
 import { formatMin } from '../../copy/format';
 import { lowerFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
-import { avoidStrokes, ROW_WINDOW_DAYS } from '../../domain/breakPlan';
 import { completePlanTask, logAvoided } from '../../domain/breakCommands';
 import { isDomainError } from '../../domain/errors';
 import type { AppData, Id, PlanRow, TimelineItem } from '../../domain/types';
 import { tap } from '../../platform/device';
-import { apply, currentCtx, revertUndo } from '../../store/appStore';
+import { apply, revertUndo } from '../../store/appStore';
 import { useData, useSettings } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
 import { cx } from '../../ui/cx';
-import { AvoidControl, Tally } from '../../ui/Tally';
+import { Icon } from '../../ui/Icon';
 import styles from './EntryRow.module.css';
-import { atDailyCap, avoidHint, avoidToast, isDailyCapError, lineQ, pileLine } from './planLines';
+import { atDailyCap, avoidHint, avoidToast, isDailyCapError, lineQ, statusLine } from './planLines';
 import timeline from './Timeline.module.css';
 
 export type EntryItem = Extract<TimelineItem, { kind: 'entry' }>;
 
 /** One observed entry. Without a live break plan: a single button that opens /entry/:id, plus its prep
- *  lines (no control). With one (item.plan): plan mode, SPEC §13.5. */
-export function EntryRow({ item }: { item: EntryItem }) {
-  return item.plan ? <PlanEntryRow item={item} row={item.plan} /> : <PlainEntryRow item={item} />;
+ *  lines (no control). The rating is in the button's name only: the + = − glyph read as noise
+ *  (2026-10-24). With a live plan (item.plan): plan mode, SPEC §13.5. */
+export function EntryRow({ item, past = false }: { item: EntryItem; past?: boolean }) {
+  return item.plan ? <PlanEntryRow item={item} row={item.plan} past={past} /> : <PlainEntryRow item={item} past={past} />;
 }
 
-function PlainEntryRow({ item }: { item: EntryItem }) {
+/** Rows above the now line (`past`): the spine segment is drawn as time gone by, the node in Mực tím
+ *  and the label in Chì, so the rest of the day stands out. */
+function PlainEntryRow({ item, past }: { item: EntryItem; past: boolean }) {
   const nav = useNav();
   const { entry, scheduledToday, gapBeforePx } = item;
   const time = entry.timeMin === undefined ? undefined : formatMin(entry.timeMin);
@@ -36,21 +38,62 @@ function PlainEntryRow({ item }: { item: EntryItem }) {
     scheduledToday,
   );
 
+  // The gap above the row also moves the break in the spine around a bookend's icon.
+  const style = gapBeforePx > 0 ? ({ paddingTop: gapBeforePx, '--row-top': `${gapBeforePx}px` } as CSSProperties) : undefined;
+
   return (
-    // Padding (not margin) carries the gap so the spine segment runs through it.
-    <li className={timeline.item} data-entry-id={entry.id} style={gapBeforePx > 0 ? { paddingTop: gapBeforePx } : undefined}>
+    // Padding (not margin) carries the gap so the spine segment runs through it. data-time places the
+    // sky (useSky).
+    <li
+      className={cx(timeline.item, entry.role && styles.bookend, past && timeline.past)}
+      data-entry-id={entry.id}
+      data-time={entry.timeMin}
+      data-past={past ? '' : undefined}
+      style={style}
+    >
       <button type="button" className={styles.row} aria-label={name} onClick={() => nav.go(paths.entry(entry.id))}>
         <span className={styles.time} aria-hidden="true">
           {time ? <time dateTime={time}>{time}</time> : null}
         </span>
-        <span className={`${styles.node} ${scheduledToday ? '' : styles.hollow}`} aria-hidden="true" />
-        <span className={`${styles.label} ${scheduledToday ? '' : styles.dim}`}>{entry.label}</span>
-        <span className={styles.glyph} aria-hidden="true">
-          {entry.rating ? vi.common.ratingGlyph[entry.rating] : null}
-        </span>
+        {entry.role ? (
+          // Waking up and going to bed get the sun and the moon in place of the node.
+          <span className={cx(styles.bookendIcon, styles[entry.role])} aria-hidden="true">
+            {entry.role === 'wake' ? <Sunrise /> : <Moonset />}
+          </span>
+        ) : (
+          <span className={cx(styles.node, !scheduledToday && styles.hollow, past && styles.nodePast)} aria-hidden="true" />
+        )}
+        <span className={cx(styles.label, (past || !scheduledToday) && styles.dim)}>{entry.label}</span>
       </button>
       <PrepLines item={item} />
     </li>
+  );
+}
+
+/** The sun coming up over the horizon, its rays brightening. It moves while the sky does (DaySky's
+ *  --sky-play) and stays up under reduced motion. Same pen as Icon. */
+function Sunrise() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round">
+      {/* A nested viewport cuts the disc at the horizon. */}
+      <svg width="24" height="16.75" viewBox="0 0 24 16.75" overflow="hidden">
+        <circle className={styles.riseDisc} cx="12" cy="16.75" r="4.75" />
+      </svg>
+      <path className={styles.riseRays} d="M12 5.25v2.5M5.6 9.6l1.6 1.6M18.4 9.6l-1.6 1.6" />
+      <path d="M3.25 16.75h17.5M8.25 20h7.5" />
+    </svg>
+  );
+}
+
+/** The moon rocking gently, a star twinkling beside it. */
+function Moonset() {
+  return (
+    <>
+      <span className={styles.moonRock}>
+        <Icon name="moon" size={18} />
+      </span>
+      <span className={styles.moonStar} />
+    </>
   );
 }
 
@@ -64,15 +107,15 @@ function PrepLines({ item }: { item: EntryItem }) {
 
 const t = vi.breakPlan.row;
 
-/** An observed '−' entry with a live plan: the label opens the plan sheet, the AvoidControl takes the
- *  rating column, Line P is the hollow Chì pile, Line Q the plan's next step. Mực and Chì only: Mực tím
- *  stays for what the user adds to the day (SPEC §13.1 color rule). DOM order: label, control, P, Q. */
-function PlanEntryRow({ item, row }: { item: EntryItem; row: PlanRow }) {
+/** An observed '−' entry with a live plan: the label opens the plan sheet; under it, a card with a Chì
+ *  edge holds the total, the "Vừa tránh được" button and Line Q, the plan's next step. Mực and Chì only:
+ *  Mực tím stays for what the user adds to the day (SPEC §13.1 color rule). */
+function PlanEntryRow({ item, row, past }: { item: EntryItem; row: PlanRow; past: boolean }) {
   const nav = useNav();
   const data = useData();
   const settings = useSettings();
+  const hintId = useId();
   const { entry, scheduledToday, gapBeforePx } = item;
-  const left = settings.handedness === 'left';
   const time = entry.timeMin === undefined ? undefined : formatMin(entry.timeMin);
   const name = vi.today.entryName(
     time,
@@ -82,38 +125,24 @@ function PlanEntryRow({ item, row }: { item: EntryItem; row: PlanRow }) {
     t.entryActive,
   );
   const statement = activeStatement(data, row.planId);
-  const pile = pileLine(row, entry.label);
   const q = lineQ(row.line);
-
   const avoidRef = useRef<HTMLButtonElement>(null);
-  const pileRef = useRef<HTMLDivElement>(null);
-  // The stroke a tap just added draws in; strokes already there never animate again.
-  const [drawKey, setDrawKey] = useState<string | undefined>(undefined);
-  // The first avoidance swaps the hint text for the 24px strip. The line keeps the hint's height so a
-  // tap never changes the row height (SPEC §13.5 "Row height budget").
-  const [pileHold, setPileHold] = useState<number | null>(null);
 
   const onAvoid = () => {
     if (atDailyCap(row)) {
       showToast({ text: t.cap });
       return;
     }
-    const hold = pile.kind === 'empty' ? (pileRef.current?.getBoundingClientRect().height ?? null) : null;
     // logAvoided appends exactly one event, so the new total is known before it runs.
     const text = avoidToast(row.total + 1, statement);
-    let next: AppData;
     try {
-      next = apply(logAvoided, { planId: row.planId }, { undoLabel: text });
+      apply(logAvoided, { planId: row.planId }, { undoLabel: text });
     } catch (e) {
       if (isDailyCapError(e)) showToast({ text: t.cap });
       else if (!isDomainError(e)) throw e;
       // Any other refusal (the plan ended in another tab) leaves the row as it is.
       return;
     }
-    // The logical day the command wrote to, even if it rolled over since this row rendered.
-    const plan = next.breakPlans[row.planId];
-    setDrawKey(plan ? avoidStrokes(plan, currentCtx().today, ROW_WINDOW_DAYS).at(-1)?.key : undefined);
-    if (hold !== null && hold > 0) setPileHold(hold);
     tap(settings.haptics);
     // The toast is the announcement: no extra live region (SPEC §13.5).
     showToast({ text, actions: [{ label: vi.common.undo, onClick: () => revertUndo(), undo: true }] });
@@ -133,19 +162,20 @@ function PlanEntryRow({ item, row }: { item: EntryItem; row: PlanRow }) {
 
   return (
     <li
-      className={cx(timeline.item, left && styles.left)}
+      className={cx(timeline.item, past && timeline.past)}
       data-entry-id={entry.id}
       data-plan-id={row.planId}
+      data-time={entry.timeMin}
+      data-past={past ? '' : undefined}
       style={gapBeforePx > 0 ? { paddingTop: gapBeforePx } : undefined}
     >
       <div className={styles.plan}>
-        {/* Left-handed, the control takes the time column, so the time is left out as on habit rows. */}
-        {!left && time ? (
+        {time ? (
           <time className={styles.planTime} dateTime={time} aria-hidden="true">
             {time}
           </time>
         ) : null}
-        <span className={cx(styles.node, styles.planNode, !scheduledToday && styles.hollow)} aria-hidden="true" />
+        <span className={cx(styles.node, styles.planNode, !scheduledToday && styles.hollow, past && styles.nodePast)} aria-hidden="true" />
 
         <button
           type="button"
@@ -153,41 +183,27 @@ function PlanEntryRow({ item, row }: { item: EntryItem; row: PlanRow }) {
           aria-label={name}
           onClick={() => nav.go(paths.breakPlan(row.planId))}
         >
-          <span className={cx(styles.label, !scheduledToday && styles.dim)}>{entry.label}</span>
+          <span className={cx(styles.label, (past || !scheduledToday) && styles.dim)}>{entry.label}</span>
         </button>
 
-        <span className={styles.avoid} data-avoid-slot="">
-          <AvoidControl
-            ref={avoidRef}
-            label={t.avoidName(entry.label)}
-            hint={avoidHint(row.today)}
-            onPress={onAvoid}
-          />
-        </span>
-
-        <div className={styles.planLines}>
-          <div
-            ref={pileRef}
-            className={styles.pile}
-            style={pileHold ? ({ minBlockSize: `${Math.round(pileHold)}px` } as CSSProperties) : undefined}
-          >
-            {pile.kind === 'strip' ? (
-              <Tally
-                strokes={row.strokes}
-                size="strip"
-                ink="pencil"
-                label={pile.name}
-                drawKey={drawKey}
-                count={
-                  <span className={styles.pileCount} aria-hidden="true">
-                    {pile.count}
-                  </span>
-                }
-              />
-            ) : (
-              <p className={styles.pileEmpty}>{pile.text}</p>
-            )}
-          </div>
+        <div className={styles.planCard}>
+          <p className={styles.planStatus}>{statusLine(row)}</p>
+          <span className={styles.avoidSlot} data-avoid-slot="">
+            <button
+              ref={avoidRef}
+              type="button"
+              className={styles.avoid}
+              aria-label={t.avoidName(entry.label)}
+              aria-describedby={hintId}
+              onClick={onAvoid}
+            >
+              <Icon name="shield" size={16} />
+              {t.avoid}
+              <span id={hintId} className="visually-hidden">
+                {avoidHint(row.today)}
+              </span>
+            </button>
+          </span>
 
           {q?.kind === 'task' ? (
             <label className={styles.planTask}>

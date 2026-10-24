@@ -137,33 +137,60 @@ afterEach(() => setFixedNow(null));
 
 // ---------------------------------------------------------------------------------------------
 
-describe('B1 plan sheet: top and pile', () => {
-  it('titles the sheet, shows the statement, the sentence to say and the pencil pile with its counts', () => {
+const st = s.status;
+/** An item of the main page, named by its page. */
+const item = (page: keyof typeof s.pages) => screen.getByRole('link', { name: s.pages[page] });
+/** Opens a page of the sheet from its item on the main page. */
+const openPage = (page: keyof typeof s.pages) => userEvent.click(item(page));
+const region = (name: string) => screen.getByRole('region', { name });
+/** The big number on Tiến độ, as read: "14 lần đã tránh". */
+const countText = () => screen.getByText(s.avoidedUnit).parentElement?.textContent;
+const ENDED = { status: 'ended' as const, reviewOn: undefined, endedAt: '2026-10-21T03:00:00.000Z' };
+
+describe('B1 main page and Tiến độ', () => {
+  it('titles the sheet, says what comes right before, and lists the four pages with a line each', () => {
     openSheet(day([P1]), 'p1');
-    expect(screen.getByRole('heading', { name: 'Bớt: Lướt điện thoại trên giường' })).toBeInTheDocument();
-    expect(screen.getByText('Tôi không phải người lướt điện thoại trước khi ra khỏi giường.')).toBeInTheDocument();
-    expect(
-      screen.getByText('Nói thành tiếng: “Mình sắp lướt điện thoại. Việc này sẽ khiến mình dậy muộn.”'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: s.pileHeading })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Đã tránh 14 lần, 14 lần trong 12 tuần gần đây' })).toBeInTheDocument();
-    expect(screen.getByText('Tổng cộng 14 lần')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Bớt: Lướt điện thoại trên giường' })).toBeInTheDocument();
+    expect(screen.getByText(s.cueRow('Chuông báo thức reo, 06:30'))).toBeInTheDocument();
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(Object.values(s.pages));
+    expect(item('tien-do')).toHaveAccessibleDescription('Đã tránh 14 lần');
+    // P1 hides, blocks and has a sentence to say; the contract is the one way left, in yellow.
+    expect(item('cach-bot')).toHaveAccessibleDescription(`${st.leversMore} ${st.leversPending(1)}`);
+    expect(item('thay-the')).toHaveAccessibleDescription(st.replacementNone);
+    expect(item('chinh')).toHaveAccessibleDescription(st.manage);
+    expect(document.body.textContent).not.toMatch(/chuỗi|streak|phiếu/i);
+  });
+
+  it('says when every way is in use, then names the tasks still open', () => {
+    const all = { ...P2, invisible: [planTask('p2-t2', 'Để điều khiển ngoài phòng khách')], unattractive: { reframe: 'Có thời gian đọc sách' } };
+    openSheet(day([all]), 'p2');
+    expect(item('cach-bot')).toHaveAccessibleDescription(st.leversTasks(2));
+    cleanup();
+    const finish = (t: (typeof all.invisible)[number]) => ({ ...t, doneAt: '2026-10-20T12:00:00.000Z' });
+    openSheet(day([{ ...all, invisible: all.invisible.map(finish), difficult: all.difficult.map(finish) }]), 'p2');
+    expect(item('cach-bot')).toHaveAccessibleDescription(st.leversAll);
+  });
+
+  it('Tiến độ shows the total and the recoveries; a page goes back with its button, focus on its item', async () => {
+    const { location } = openSheet(day([P1]), 'p1');
+    await openPage('tien-do');
+    expect(location.history?.at(-1)).toBe('/break/p1/tien-do');
+    expect(screen.getByRole('heading', { level: 2, name: s.pages['tien-do'] })).toBeInTheDocument();
+    expect(countText()).toBe('14 lần đã tránh');
     expect(screen.getByText(s.recoveries(1))).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/chuỗi|streak|phiếu cho/i);
+    expect(screen.queryByRole('heading', { name: s.today })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: s.backTo('Bớt: Lướt điện thoại trên giường') }));
+    expect(location.history?.at(-1)).toBe('/break/p1');
+    expect(document.activeElement).toBe(item('tien-do'));
   });
 
-  it('says how the pile fills when nothing is logged yet, and hides the recoveries at zero', () => {
+  it('hides the recoveries at zero', async () => {
     openSheet(day([plan('p3', { entryId: 'e1' })]), 'p3');
-    expect(screen.getByText(s.pileEmpty)).toBeInTheDocument();
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Đã quay lại ngay sau khi lỡ/)).not.toBeInTheDocument();
-  });
-
-  it('counts only the last 12 weeks in the pile label, and every avoidance in the total', () => {
-    const old = avoided('2026-07-01');
-    openSheet(day([plan('p3', { entryId: 'e1', startDate: '2026-06-30', events: [old, avoided('2026-10-21')] })]), 'p3');
-    expect(screen.getByRole('img', { name: 'Đã tránh 2 lần, 1 lần trong 12 tuần gần đây' })).toBeInTheDocument();
-    expect(screen.getByText('Tổng cộng 2 lần')).toBeInTheDocument();
+    expect(item('tien-do')).toHaveAccessibleDescription(st.avoided(0));
+    await openPage('tien-do');
+    expect(countText()).toBe('0 lần đã tránh');
+    expect(screen.queryByText(/Tránh được ngay sau một lần lỡ làm/)).not.toBeInTheDocument();
   });
 
   it('sends an unknown plan to Ngày', () => {
@@ -181,7 +208,7 @@ describe('B1 Hôm nay', () => {
     expect(planOf('p1').events.filter((e) => e.type === 'avoided' && e.date === TODAY)).toHaveLength(1);
     expect(toastText()).toBe(b.row.loggedFor(15, 'giữ sức khỏe'));
     expect(toastActions()).toEqual([copy.common.undo]);
-    expect(screen.getByText('Tổng cộng 15 lần')).toBeInTheDocument();
+    expect(item('tien-do')).toHaveAccessibleDescription('Đã tránh 15 lần');
     expect(within(today).getByText('Hôm nay đã tránh 1 lần.')).toBeInTheDocument();
 
     await userEvent.click(within(today).getByRole('button', { name: s.unlog }));
@@ -233,8 +260,8 @@ describe('B1 Hôm nay', () => {
     expect(within(today).getByText(s.slipLogged)).toBeInTheDocument();
     expect(within(today).getByText(s.slipNote('mệt, chán'))).toBeInTheDocument();
     expect(within(today).queryByRole('button', { name: s.slip })).not.toBeInTheDocument();
-    // A slip never removes a stroke.
-    expect(screen.getByText('Tổng cộng 2 lần')).toBeInTheDocument();
+    // A slip never takes an avoidance away.
+    expect(item('tien-do')).toHaveAccessibleDescription('Đã tránh 2 lần');
     expect(document.activeElement).toBe(within(today).getByRole('heading', { name: s.today }));
   });
 
@@ -330,7 +357,7 @@ describe('B1 due blocks', () => {
     await userEvent.click(within(section(b.check.title)).getByRole('button', { name: b.check.later }));
     expect(planOf('p2').slipCheckAckOn).toBe('2026-10-21'); // the latest slip, not today
     expect(screen.queryByRole('heading', { name: b.check.title })).not.toBeInTheDocument();
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: s.pileHeading }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: s.today }));
   });
 
   it('ticking a pending task in the check completes it with the toast', async () => {
@@ -379,52 +406,84 @@ describe('B1 due blocks', () => {
 });
 
 describe('B1 Cách bớt', () => {
-  it('lists the four levers in law order with Thêm or Sửa, task checkboxes and the contract row', async () => {
+  const describedBy = (el: HTMLElement) => {
+    const id = el.getAttribute('aria-describedby');
+    return id ? document.getElementById(id)?.textContent : null;
+  };
+
+  it('lists the four ways in law order, each with Thêm cách or Sửa, the tasks and the contract', async () => {
     const { location } = openSheet(day([P2]), 'p2');
-    const levers = section(s.leversHeading);
+    await openPage('cach-bot');
+    expect(location.history?.at(-1)).toBe('/break/p2/cach-bot');
+    const levers = region(s.leversHeading);
     expect(within(levers).getByText(s.contractRow('Lan', 'rửa bát cả tuần'))).toBeInTheDocument();
-    const describedBy = (el: HTMLElement) => {
-      const id = el.getAttribute('aria-describedby');
-      return id ? document.getElementById(id)?.textContent : null;
-    };
+    expect(within(levers).getByRole('checkbox', { name: 'Tắt tự động phát tập tiếp theo' })).not.toBeChecked();
     expect(within(levers).getAllByRole('button').map((x) => [x.textContent, describedBy(x)])).toEqual([
-      ['Thêm', 'Khó thấy hơn'],
-      ['Thêm', 'Kém hấp dẫn hơn'],
-      ['Sửa', 'Khó làm hơn'],
-      ['Sửa', 'Kém thỏa mãn hơn'],
+      [s.add, 'Khó thấy hơn'],
+      [s.add, 'Kém hấp dẫn hơn'],
+      [s.edit, 'Khó làm hơn'],
+      [s.edit, 'Kém thỏa mãn hơn'],
       [s.contractMake, null],
     ]);
+    for (const lever of ['hide', 'attract', 'block', 'contract'] as const) {
+      expect(within(levers).getByText(b.leverHints[lever])).toBeInTheDocument();
+    }
     await userEvent.click(within(levers).getByRole('button', { name: s.contractMake }));
     expect(location.history?.at(-1)).toBe('/break/p2/contract');
   });
 
-  it('Thêm opens the lever’s edit screen', async () => {
+  it('Thêm cách opens the edit screen of its way', async () => {
     const { location } = openSheet(day([P2]), 'p2');
-    await userEvent.click(within(section(s.leversHeading)).getAllByRole('button', { name: s.add })[0] as HTMLElement);
+    await openPage('cach-bot');
+    await userEvent.click(within(region(s.leversHeading)).getAllByRole('button', { name: s.add })[0] as HTMLElement);
     expect(location.history?.at(-1)).toBe('/break/p2/edit/hide');
   });
 
-  it('ticking a task completes it with the toast; unticking reopens it', async () => {
+  it('ticking a task says what it buys right under it, with no toast; unticking reopens it', async () => {
     openSheet(day([P2]), 'p2');
-    const levers = section(s.leversHeading);
-    const box = within(levers).getByRole('checkbox', { name: 'Tắt tự động phát tập tiếp theo' });
-    await userEvent.click(box);
+    await openPage('cach-bot');
+    const box = () => within(region(s.leversHeading)).getByRole('checkbox', { name: 'Tắt tự động phát tập tiếp theo' });
+    await userEvent.click(box());
     expect(planOf('p2').difficult[0]?.doneAt).toBeDefined();
-    expect(toastText()).toBe('Đã xong. Từ giờ “Xem YouTube trên sofa” sẽ khó xảy ra hơn.');
-    await userEvent.click(within(section(s.leversHeading)).getByRole('checkbox', { name: 'Tắt tự động phát tập tiếp theo' }));
+    expect(toastText()).toBeUndefined();
+    expect(within(region(s.leversHeading)).getByRole('status')).toHaveTextContent(b.row.taskDone('Xem YouTube trên sofa'));
+    await userEvent.click(box());
     expect(planOf('p2').difficult[0]?.doneAt).toBeUndefined();
+    expect(within(region(s.leversHeading)).getByRole('status')).toBeEmptyDOMElement();
   });
 
-  it('shows the reframe, one half of the contract, and no card button without a contract', () => {
+  it('shows the reframe and the sentence to say, one half of the contract, and no card button without a contract', async () => {
+    const call = 'Mình sắp xem YouTube. Việc này sẽ khiến mình ngủ muộn.';
     openSheet(
-      day([{ ...P2, unattractive: { reframe: 'Có thời gian đọc sách' }, unsatisfying: { consequence: 'rửa bát' } }]),
+      day([{ ...P2, unattractive: { reframe: 'Có thời gian đọc sách', pointAndCall: call }, unsatisfying: { consequence: 'rửa bát' } }]),
       'p2',
     );
-    const levers = section(s.leversHeading);
+    await openPage('cach-bot');
+    const levers = region(s.leversHeading);
     expect(within(levers).getByText('Có thời gian đọc sách')).toBeInTheDocument();
+    expect(within(levers).getByText(s.call(call))).toBeInTheDocument();
     expect(within(levers).getByText('Nếu không giữ được: rửa bát')).toBeInTheDocument();
     openSheetAgain(day([{ ...P2, unsatisfying: undefined }]), 'p2');
-    expect(within(section(s.leversHeading)).queryByRole('button', { name: s.contractMake })).not.toBeInTheDocument();
+    await openPage('cach-bot');
+    expect(within(region(s.leversHeading)).queryByRole('button', { name: s.contractMake })).not.toBeInTheDocument();
+  });
+
+  it('the why link under the ways opens the about card', async () => {
+    const { location } = openSheet(day([P1]), 'p1');
+    await openPage('cach-bot');
+    await userEvent.click(screen.getByRole('link', { name: s.why }));
+    expect(location.history?.at(-1)).toBe('/about/bot');
+  });
+
+  it('shows the partner only on the contract row', async () => {
+    openSheet(day([P2]), 'p2');
+    const withPartner = () =>
+      Array.from(sheet().querySelectorAll('p, span, h2, h3, label'))
+        .filter((el) => Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && /\bLan\b/.test(n.textContent ?? '')))
+        .map((el) => el.textContent);
+    expect(withPartner()).toEqual([]);
+    await openPage('cach-bot');
+    expect(withPartner()).toEqual([s.contractRow('Lan', 'rửa bát cả tuần')]);
   });
 });
 
@@ -434,86 +493,102 @@ function openSheetAgain(data: AppData, id: string) {
   return openSheet(data, id);
 }
 
-describe('B1 replacement, loop and actions', () => {
+describe('B1 Thói quen thay thế', () => {
   it('asks for a replacement after the entry above, never after the plan entry', async () => {
     openSheet(day([P2]), 'p2');
-    const rep = section(s.replacementHeading);
+    await openPage('thay-the');
+    const rep = region(s.replacementHeading);
     expect(within(rep).getByText(s.replacementAsk('Ăn tối'))).toBeInTheDocument();
     await userEvent.click(within(rep).getByRole('button', { name: s.replacementAdd }));
     expect(startReplacement).toHaveBeenCalledWith('p2');
   });
 
-  it('shows the live replacement as a habit row with its votes', async () => {
+  it('shows the live replacement as a habit row with its votes, and names it on the main page', async () => {
     const h9: Habit = habit('h9', { anchor: { type: 'entry', id: 'e13' }, location: '' });
     const { location } = openSheet(
       day([{ ...P2, replacementHabitId: 'h9' }], { habits: byId(h9), checkIns: keyed(done('h9', '2026-10-20'), done('h9', '2026-10-21')) }),
       'p2',
     );
-    const rep = section(s.replacementHeading);
+    expect(item('thay-the')).toHaveAccessibleDescription('Mở sách, đọc 1 trang');
+    await openPage('thay-the');
+    const rep = region(s.replacementHeading);
     await userEvent.click(within(rep).getByRole('button', { name: /Sau khi ăn tối, tôi sẽ mở sách, đọc 1 trang\.\s*Số lần đã làm: 2/u }));
     expect(location.history?.at(-1)).toBe('/habit/h9');
   });
 
-  it('says when nothing above can take a replacement', () => {
+  it('says when nothing above can take a replacement', async () => {
     const entries = { ...ENTRIES };
     delete entries.wake;
     openSheet(day([P1], { entries }), 'p1');
-    expect(within(section(s.replacementHeading)).getByText(s.replacementNone)).toBeInTheDocument();
+    await openPage('thay-the');
+    expect(within(region(s.replacementHeading)).getByText(s.replacementNone)).toBeInTheDocument();
   });
+});
 
-  it('writes the loop from the entries, with Sửa for the cue and for who the user is becoming', async () => {
+describe('B1 Chỉnh kế hoạch', () => {
+  it('writes the loop from the entries, then who the user is becoming, each row opening its edit', async () => {
     const { location } = openSheet(day([{ ...P1, cue: { precedingEntryId: 'wake', feelings: ['tired', 'bored'], people: 'một mình' } }]), 'p1');
-    const loop = section(s.loopHeading);
-    expect(within(loop).getByText(s.cueRow('Chuông báo thức reo, 06:30'))).toBeInTheDocument();
-    expect(within(loop).getByText('Cảm giác lúc đó: mệt, chán')).toBeInTheDocument();
-    expect(within(loop).getByText('Nhu cầu: nghỉ cho đỡ mệt')).toBeInTheDocument();
-    expect(within(loop).getByText('Ai ở cạnh: một mình')).toBeInTheDocument();
-    expect(within(loop).getByText(s.whoRow)).toBeInTheDocument();
-    expect(within(loop).getByText('Tôi là người giữ sức khỏe')).toBeInTheDocument();
-    const [cueEdit, whoEdit] = within(loop).getAllByRole('button', { name: s.edit });
-    await userEvent.click(cueEdit as HTMLElement);
+    await openPage('chinh');
+    const loop = screen.getByRole('button', { name: s.loopHeading });
+    expect(loop).toHaveAccessibleDescription(s.cueRow('Chuông báo thức reo, 06:30'));
+    expect(screen.getByText('Cảm giác lúc đó: mệt, chán')).toBeInTheDocument();
+    expect(screen.getByText('Nhu cầu: nghỉ cho đỡ mệt')).toBeInTheDocument();
+    expect(screen.getByText('Ai ở cạnh: một mình')).toBeInTheDocument();
+    // The plan's own statement comes before the linked identity.
+    expect(screen.getByRole('button', { name: s.whoRow })).toHaveAccessibleDescription(
+      'Tôi không phải người lướt điện thoại trước khi ra khỏi giường.',
+    );
+    expect(screen.getByRole('button', { name: s.editEntry })).toHaveAccessibleDescription(s.editEntrySub);
+    expect(screen.getByRole('button', { name: s.end })).toHaveAccessibleDescription(s.endSub);
+
+    await userEvent.click(loop);
     expect(location.history?.at(-1)).toBe('/break/p1/edit/cue');
-    await userEvent.click(whoEdit as HTMLElement);
+    act(() => location.navigate('/break/p1/chinh'));
+    await userEvent.click(screen.getByRole('button', { name: s.whoRow }));
     expect(location.history?.at(-1)).toBe('/break/p1/edit/who');
   });
 
-  it('uses the note for need "Khác"', () => {
+  it('names the linked identity without a statement, and says when there is neither', async () => {
+    openSheet(day([{ ...P1, statement: undefined }]), 'p1');
+    await openPage('chinh');
+    expect(screen.getByRole('button', { name: s.whoRow })).toHaveAccessibleDescription('Tôi là người giữ sức khỏe');
+    openSheetAgain(day([plan('p3', { entryId: 'e1' })]), 'p3');
+    await openPage('chinh');
+    expect(screen.getByRole('button', { name: s.whoRow })).toHaveAccessibleDescription(s.whoNone);
+  });
+
+  it('uses the note for need "Khác"', async () => {
     openSheet(day([{ ...P1, need: 'other', needNote: 'cho có việc trong tay' }]), 'p1');
-    expect(within(section(s.loopHeading)).getByText('Nhu cầu: cho có việc trong tay')).toBeInTheDocument();
+    await openPage('chinh');
+    expect(screen.getByText('Nhu cầu: cho có việc trong tay')).toBeInTheDocument();
   });
 
-  it('leaves the need row out for "Khác" with nothing typed, rather than "Nhu cầu: khác"', () => {
+  it('leaves the need row out for "Khác" with nothing typed, rather than "Nhu cầu: khác"', async () => {
     openSheet(day([{ ...P1, need: 'other', needNote: '  ' }]), 'p1');
-    const loop = section(s.loopHeading);
-    expect(within(loop).getByText(s.cueRow('Chuông báo thức reo, 06:30'))).toBeInTheDocument();
-    expect(within(loop).queryByText(/^Nhu cầu:/u)).not.toBeInTheDocument();
-    cleanup();
-    openSheet(day([{ ...P1, need: 'other' }]), 'p1');
-    expect(within(section(s.loopHeading)).queryByText(/^Nhu cầu:/u)).not.toBeInTheDocument();
+    await openPage('chinh');
+    expect(screen.getByRole('button', { name: s.loopHeading })).toHaveAccessibleDescription(s.cueRow('Chuông báo thức reo, 06:30'));
+    expect(screen.queryByText(/^Nhu cầu:/u)).not.toBeInTheDocument();
+    openSheetAgain(day([{ ...P1, need: 'other' }]), 'p1');
+    await openPage('chinh');
+    expect(screen.queryByText(/^Nhu cầu:/u)).not.toBeInTheDocument();
   });
 
-  it('Sửa việc này opens the entry sheet, and the why link opens the about card', async () => {
+  it('Sửa việc này opens the entry sheet', async () => {
     const { location } = openSheet(day([P1]), 'p1');
+    await openPage('chinh');
     await userEvent.click(screen.getByRole('button', { name: s.editEntry }));
     expect(location.history?.at(-1)).toBe('/entry/e1');
-    await userEvent.click(screen.getByRole('link', { name: s.why }));
-    expect(location.history?.at(-1)).toBe('/about/bot');
-  });
-
-  it('shows the partner only on the contract row', () => {
-    openSheet(day([P2]), 'p2');
-    const matches = Array.from(sheet().querySelectorAll('p, span, h2, h3, label')).filter((el) =>
-      Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && /\bLan\b/.test(n.textContent ?? '')),
-    );
-    expect(matches.map((el) => el.textContent)).toEqual([s.contractRow('Lan', 'rửa bát cả tuần')]);
   });
 });
 
 describe('B1 ending a plan', () => {
+  const endTitle = 'Kết thúc kế hoạch bớt “Lướt điện thoại trên giường”?';
+
   it('Kết thúc kế hoạch asks first, then ends with Hoàn tác and switches to the read-only sheet', async () => {
-    openSheet(day([P1]), 'p1');
+    const { location } = openSheet(day([P1]), 'p1');
+    await openPage('chinh');
     await userEvent.click(screen.getByRole('button', { name: s.end }));
-    const dialog = dialogNamed('Kết thúc kế hoạch bớt “Lướt điện thoại trên giường”?');
+    const dialog = dialogNamed(endTitle);
     expect(within(dialog).getByText(s.endBody)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: s.endConfirm }));
 
@@ -521,15 +596,22 @@ describe('B1 ending a plan', () => {
     expect(useUIStore.getState().justEndedPlanId).toBe('p1');
     expect(toastText()).toBe(s.ended);
     expect(toastActions()).toEqual([copy.common.undo]);
+    // Back on the one page an ended plan has, with focus on the line that says so.
+    expect(location.history?.at(-1)).toBe('/break/p1');
     expect(screen.getByRole('heading', { name: 'Kế hoạch đã kết thúc: Lướt điện thoại trên giường' })).toBeInTheDocument();
-    expect(screen.getByText('Đã kết thúc ngày 22/10/2026. Đã tránh 14 lần.')).toBeInTheDocument();
-    // History mode: the pile and the plan as text, no controls.
+    const endedLine = screen.getByText('Đã kết thúc ngày 22/10/2026. Đã tránh 14 lần.');
+    expect(document.activeElement).toBe(endedLine);
+    // History mode: the statement, the sentence to say, the pile and the plan as text, no controls.
+    expect(screen.getByText('Tôi không phải người lướt điện thoại trước khi ra khỏi giường.')).toBeInTheDocument();
+    expect(screen.getByText('Nói thành tiếng: “Mình sắp lướt điện thoại. Việc này sẽ khiến mình dậy muộn.”')).toBeInTheDocument();
     expect(screen.getByText('Tổng cộng 14 lần')).toBeInTheDocument();
+    expect(screen.getByText(s.recoveries(1))).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: s.today })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: s.edit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: s.add })).not.toBeInTheDocument();
-    expect(within(section(s.leversHeading)).getByText('Chuyển cục sạc ra khỏi phòng ngủ')).toBeInTheDocument();
+    expect(within(region(s.leversHeading)).getByText('Chuyển cục sạc ra khỏi phòng ngủ')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: s.rerate })).toBeInTheDocument();
 
     act(() => {
@@ -541,8 +623,9 @@ describe('B1 ending a plan', () => {
 
   it('Giữ lại keeps the plan', async () => {
     openSheet(day([P1]), 'p1');
+    await openPage('chinh');
     await userEvent.click(screen.getByRole('button', { name: s.end }));
-    await userEvent.click(within(dialogNamed('Kết thúc kế hoạch bớt “Lướt điện thoại trên giường”?')).getByRole('button', { name: s.endKeep }));
+    await userEvent.click(within(dialogNamed(endTitle)).getByRole('button', { name: s.endKeep }));
     expect(planOf('p1').status).toBe('active');
     expect(screen.queryByRole('dialog', { name: /Kết thúc kế hoạch bớt/ })).not.toBeInTheDocument();
   });
@@ -550,14 +633,25 @@ describe('B1 ending a plan', () => {
   it('opens the end dialog when B3 asked for it, once', () => {
     window.history.replaceState({ nepDepth: 1, planEnd: true }, '');
     const { location } = openSheet(day([P1]), 'p1');
-    expect(dialogNamed('Kết thúc kế hoạch bớt “Lướt điện thoại trên giường”?')).toBeInTheDocument();
+    expect(dialogNamed(endTitle)).toBeInTheDocument();
     // The request is dropped from the history entry.
     expect(location.history?.at(-1)).toBe('/break/p1');
     expect(location.state).not.toMatchObject({ planEnd: true });
   });
 
+  it('the ended sheet keeps the pile: strokes of the last 12 weeks, every avoidance in the total, a line when empty', () => {
+    const old = avoided('2026-07-01');
+    openSheet(day([plan('p3', { entryId: 'e1', startDate: '2026-06-30', events: [old, avoided('2026-10-21')], ...ENDED })]), 'p3');
+    expect(screen.getByRole('heading', { name: s.pileHeading })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Đã tránh 2 lần, 1 lần trong 12 tuần gần đây' })).toBeInTheDocument();
+    expect(screen.getByText('Tổng cộng 2 lần')).toBeInTheDocument();
+    openSheetAgain(day([plan('p3', { entryId: 'e1', ...ENDED })]), 'p3');
+    expect(screen.getByText(s.pileEmpty)).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
   it('the ended sheet offers Đánh giá lại and Bắt đầu kế hoạch mới when the entry is still rated −', async () => {
-    const { location } = openSheet(day([{ ...P1, status: 'ended', reviewOn: undefined, endedAt: '2026-10-21T03:00:00.000Z' }]), 'p1');
+    const { location } = openSheet(day([{ ...P1, ...ENDED }]), 'p1');
     expect(screen.getByText('Đã kết thúc ngày 21/10/2026. Đã tránh 14 lần.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: s.restart }));
     expect(startBreak).toHaveBeenCalledWith('e1');
@@ -572,7 +666,7 @@ describe('B1 ending a plan', () => {
       ...ENTRIES,
       e1: entry('e1', { label: 'Lướt điện thoại trên giường', timeMin: 392, order: 2000, location: 'phòng ngủ', rating: '=' }),
     };
-    openSheet(day([{ ...P1, status: 'ended', reviewOn: undefined, endedAt: '2026-10-21T03:00:00.000Z' }], { entries }), 'p1');
+    openSheet(day([{ ...P1, ...ENDED }], { entries }), 'p1');
     expect(screen.queryByRole('button', { name: s.restart })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: s.rerate })).toBeInTheDocument();
   });
@@ -581,17 +675,14 @@ describe('B1 ending a plan', () => {
 describe('B1 dependents block', () => {
   async function endWith(habits: Habit[]) {
     openSheet(day([P1], { habits: byId(...habits) }), 'p1');
+    await openPage('chinh');
     await userEvent.click(screen.getByRole('button', { name: s.end }));
     await userEvent.click(within(dialogNamed('Kết thúc kế hoạch bớt “Lướt điện thoại trên giường”?')).getByRole('button', { name: s.endConfirm }));
   }
 
   it('offers to move one habit after the entry above; Chuyển moves it with Hoàn tác', async () => {
     await endWith([habit('h1', { anchor: { type: 'entry', id: 'e1' } })]);
-    expect(
-      screen.getByText(
-        s.dependentsOne('Mở sách, đọc 1 trang', 'Chuông báo thức reo'),
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(s.dependentsOne('Mở sách, đọc 1 trang', 'Chuông báo thức reo'))).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: s.dependentsMove }));
     expect(store().habits.h1?.anchor).toEqual({ type: 'entry', id: 'wake' });
     expect(toastText()).toBe('Đã chuyển 1 thói quen sang sau “Chuông báo thức reo”.');
@@ -605,11 +696,7 @@ describe('B1 dependents block', () => {
       habit('h1', { anchor: { type: 'entry', id: 'e1' } }),
       habit('h2', { anchor: { type: 'entry', id: 'e1' }, stackOrder: 2 }),
     ]);
-    expect(
-      screen.getByText(
-        s.dependentsMany(2, 'Chuông báo thức reo'),
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(s.dependentsMany(2, 'Chuông báo thức reo'))).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: s.dependentsKeep }));
     expect(store().habits.h1?.anchor).toEqual({ type: 'entry', id: 'e1' });
     expect(screen.queryByRole('button', { name: s.dependentsMove })).not.toBeInTheDocument();

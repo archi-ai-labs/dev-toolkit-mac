@@ -6,16 +6,16 @@ import { vi } from '../../copy/vi';
 import { clearDay, completeTask, logDay, setFeel, setSize } from '../../domain/commands';
 import { isDomainError } from '../../domain/errors';
 import { feelAskDue } from '../../domain/feel';
-import { checkInKey } from '../../domain/rhythm';
+import { calendarCells } from '../../domain/rhythm';
 import { currentLevel } from '../../domain/schedule';
 import type { AppData, DateKey, Habit, Id, TimelineItem } from '../../domain/types';
-import { voteStrokes } from '../../domain/votes';
 import { tap } from '../../platform/device';
 import { apply, revertUndo } from '../../store/appStore';
 import { useData, useProgress, useSettings, useToday } from '../../store/selectors';
 import { showToast, type ToastChoices } from '../../store/uiStore';
 import { cx } from '../../ui/cx';
-import { CheckControl, Tally } from '../../ui/Tally';
+import { CheckControl } from '../../ui/Tally';
+import { WeekDots } from '../../ui/WeekDots';
 import { MissedTwiceBlock } from '../habit/MissedTwiceBlock';
 import { focusLost } from '../habit/useFocusWhenLost';
 import styles from './HabitRow.module.css';
@@ -24,8 +24,6 @@ import timeline from './Timeline.module.css';
 
 export type HabitItem = Extract<TimelineItem, { kind: 'habit' }>;
 
-/** The timeline strip shows the last 4 weeks of strokes (SPEC §8.6). */
-const STRIP_WINDOW_DAYS = 28;
 const VOTE_LINE_MS = 3000;
 
 export interface HabitRowProps {
@@ -34,11 +32,14 @@ export interface HabitRowProps {
   continuesChain: boolean;
   /** A habit whose anchor cannot be resolved: no branch, no anchor in its name. */
   orphan?: boolean;
+  /** Above the now line: its spine segment is drawn as time gone by. */
+  past?: boolean;
 }
 
-/** A built habit on the timeline: label + line A (place / bundle / vote line), line B (tally strip),
- *  line C (rhythm line, amber block or one-time task). SPEC §4 T1 height budget, Flow C. */
-export function HabitRow({ item, continuesChain, orphan = false }: HabitRowProps) {
+/** A built habit on the timeline, on a card: label + line A (place / bundle / vote line), line B (this
+ *  week's seven dots and the count), line C (rhythm line, amber block or one-time task). SPEC §4 T1
+ *  height budget, Flow C. */
+export function HabitRow({ item, continuesChain, orphan = false, past = false }: HabitRowProps) {
   const { habit, stats } = item;
   const nav = useNav();
   const data = useData();
@@ -48,10 +49,16 @@ export function HabitRow({ item, continuesChain, orphan = false }: HabitRowProps
 
   const action = currentLevel(habit, today).text;
   const statement = data.identities[habit.identityId]?.statement;
-  const strokes = useMemo(
-    () => voteStrokes(data, { habitId: habit.id }, today, STRIP_WINDOW_DAYS),
-    [data, habit.id, today],
+  const week = useMemo(
+    () =>
+      calendarCells(habit, data.checkIns, today, data.settings.backfillDays, 1).map((c) => ({
+        date: c.date,
+        done: c.status === 'done',
+        isToday: c.isToday,
+      })),
+    [habit, data.checkIns, today, data.settings.backfillDays],
   );
+  const daysDone = week.filter((d) => d.done).length;
 
   const [voteShown, setVoteShown] = useState(false);
   const voteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -126,8 +133,9 @@ export function HabitRow({ item, continuesChain, orphan = false }: HabitRowProps
 
   return (
     <li
-      className={`${timeline.item} ${styles.habit} ${settings.handedness === 'left' ? styles.left : ''}`}
+      className={`${timeline.item} ${styles.habit} ${settings.handedness === 'left' ? styles.left : ''} ${past ? timeline.past : ''}`}
       data-habit-id={habit.id}
+      data-past={past ? '' : undefined}
     >
       <span className={styles.branch} data-insert-part="branch" aria-hidden="true">
         {orphan ? null : item.chained ? <span className={styles.up} /> : <span className={styles.curve} />}
@@ -167,16 +175,11 @@ export function HabitRow({ item, continuesChain, orphan = false }: HabitRowProps
         </span>
 
         <div className={styles.lines}>
-          <Tally
-            strokes={strokes}
-            size="strip"
-            label={
-              statement
-                ? vi.today.tallyLabel(stats.totalReps, statement, strokes.length)
-                : vi.habit.tally.labelNoIdentity(stats.totalReps, strokes.length)
-            }
+          <WeekDots
+            days={week}
+            label={vi.today.weekLabel(daysDone, stats.totalReps)}
             count={<span aria-hidden="true">{vi.today.tallyCount(stats.totalReps)}</span>}
-            drawKey={showVote ? checkInKey(habit.id, today) : undefined}
+            fresh={showVote}
           />
           {c?.kind === 'missedOnce' ? <p className={styles.rhythm}>{c.text}</p> : null}
           {c?.kind === 'task' ? (

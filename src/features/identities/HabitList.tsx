@@ -1,15 +1,17 @@
 import { useRef } from 'react';
 import { paths } from '../../app/routes';
 import { vi } from '../../copy/vi';
-import { planSentence } from '../../copy/sentences';
+import { capitalizeFirst, planSentence } from '../../copy/sentences';
 import { anchorKindOf, anchorLabel } from '../../domain/anchors';
 import { resumeHabit } from '../../domain/commands';
+import { checkInKey } from '../../domain/rhythm';
 import { currentLevel } from '../../domain/schedule';
 import type { AppData, DateKey, Habit } from '../../domain/types';
 import { apply } from '../../store/appStore';
 import { useData, useToday } from '../../store/selectors';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
+import { Icon } from '../../ui/Icon';
 import { AppLink } from './AppLink';
 import s from './HabitList.module.css';
 
@@ -22,22 +24,33 @@ function habitSentence(data: AppData, h: Habit, today: DateKey): string {
   return planSentence({ kind: anchorKindOf(data, h.anchor), anchorLabel: anchor, action, location: h.location });
 }
 
-/** Habit sentences as 48px rows linking to the habit sheet. A paused habit says so and offers
- *  `Tiếp tục` right there. Renders nothing for an empty list. */
-export function HabitList({ habits, label }: { habits: readonly Habit[]; label: string }) {
+/** Habits as 48px rows linking to the habit sheet, each after a mark that is a filled check when it is
+ *  done today. `brief` (Bản thân) names each by its current level; otherwise by its whole sentence. A
+ *  paused habit says so and offers `Tiếp tục` right there. Renders nothing for an empty list. */
+export function HabitList({ habits, label, brief }: { habits: readonly Habit[]; label: string; brief?: boolean }) {
   const data = useData();
   const { today } = useToday();
   if (habits.length === 0) return null;
   return (
     <ul className={s.list} aria-label={label}>
-      {habits.map((h) => (
-        <HabitItem key={h.id} habit={h} sentence={habitSentence(data, h, today)} level={currentLevel(h, today).text} />
-      ))}
+      {habits.map((h) => {
+        const level = currentLevel(h, today).text;
+        return (
+          <HabitItem
+            key={h.id}
+            habit={h}
+            sentence={brief ? capitalizeFirst(level) : habitSentence(data, h, today)}
+            level={level}
+            doneToday={data.checkIns[checkInKey(h.id, today)]?.status === 'done'}
+          />
+        );
+      })}
     </ul>
   );
 }
 
-function HabitItem({ habit, sentence, level }: { habit: Habit; sentence: string; level: string }) {
+function HabitItem(props: { habit: Habit; sentence: string; level: string; doneToday: boolean }) {
+  const { habit, sentence, level, doneToday } = props;
   const t = vi.identities;
   const linkRef = useRef<HTMLAnchorElement>(null);
   const paused = habit.lifecycle === 'paused';
@@ -51,9 +64,14 @@ function HabitItem({ habit, sentence, level }: { habit: Habit; sentence: string;
   return (
     <li className={s.item}>
       <AppLink ref={linkRef} to={paths.habit(habit.id)} className={s.link}>
-        <span className={cx(s.node, paused && s.nodePaused)} aria-hidden="true" />
+        <span className={cx(s.mark, doneToday && s.markDone, paused && s.markPaused)} aria-hidden="true">
+          {doneToday ? <Icon name="check" size={14} /> : null}
+        </span>
         <span className={s.text}>
-          <span className={s.sentence}>{sentence}</span>
+          <span className={s.sentence}>
+            {sentence}
+            {doneToday ? <span className="visually-hidden">, {t.doneToday}</span> : null}
+          </span>
           {/* The space keeps the two parts apart in the link's accessible name. */}
           {paused && (
             <>
@@ -61,6 +79,9 @@ function HabitItem({ habit, sentence, level }: { habit: Habit; sentence: string;
               <span className={s.paused}>{t.paused}</span>
             </>
           )}
+        </span>
+        <span className={s.chevron}>
+          <Icon name="chevron" size={18} />
         </span>
       </AppLink>
       {paused && (

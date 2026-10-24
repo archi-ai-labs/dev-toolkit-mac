@@ -44,6 +44,8 @@ const endedPlan = (): BreakPlan => {
 const phoneLabel = () => screen.getByRole('button', { name: new RegExp(`^06:35, ${PHONE}`) });
 const openSheets = () => document.querySelectorAll('dialog[open]').length;
 const inSheet = (name: string) => within(topDialog()).getByRole('button', { name });
+/** The Chỉnh kế hoạch item of B1's main page, where Sửa việc này and Kết thúc kế hoạch are. */
+const manageItem = () => within(topDialog()).getByRole('link', { name: b.sheet.pages.chinh });
 
 async function openApp(data: AppData, path = '/', depth = 0) {
   resetStores(data);
@@ -67,8 +69,9 @@ describe('Xóa việc này on the entry sheet that B1 opened (Sửa việc này)
   it('closes both sheets onto Ngày with the combined toast, and Hoàn tác restores the entry and the live plan', async () => {
     await openApp(badDay([phonePlan()]));
     await press(phoneLabel());
+    await press(manageItem());
     await press(inSheet(b.sheet.editEntry));
-    expect(hashPath()).toBe('/entry/phone');
+    expect({ path: hashPath(), depth: depthNow() }).toEqual({ path: '/entry/phone', depth: 3 });
     await press(inSheet(copy.today.entry.remove));
 
     expect(store().entries.phone?.archivedAt).toBeDefined();
@@ -88,9 +91,11 @@ describe('Xóa việc này on the entry sheet that B1 opened (Sửa việc này)
 
   it('lands back where B1 was opened from (Bản thân)', async () => {
     await openApp(badDay([phonePlan({ identityId: 'i1' })]), '/identities');
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${copy.identities.planRow(PHONE)}`) }));
+    fireEvent.click(screen.getByRole('link', { name: copy.identities.planRow(PHONE) }));
     await settle();
     expect(hashPath()).toBe('/break/p1');
+    fireEvent.click(manageItem());
+    await settle();
     fireEvent.click(inSheet(b.sheet.editEntry));
     await settle();
     fireEvent.click(inSheet(copy.today.entry.remove));
@@ -101,6 +106,8 @@ describe('Xóa việc này on the entry sheet that B1 opened (Sửa việc này)
 
   it('with B1 opened by a link (nothing under it), lands on Ngày', async () => {
     await openApp(badDay([phonePlan()]), '/break/p1', 0);
+    fireEvent.click(manageItem());
+    await settle();
     fireEvent.click(inSheet(b.sheet.editEntry));
     await settle();
     fireEvent.click(inSheet(copy.today.entry.remove));
@@ -132,9 +139,11 @@ describe('B1 of a plan whose entry is deleted', () => {
 });
 
 describe('B1 and the entry sheet do not stack in history', () => {
-  it('Sửa việc này ↔ Xem kế hoạch bớt, twice: one close returns to Ngày', async () => {
+  it('Sửa việc này ↔ Xem kế hoạch bớt, twice: back on Chỉnh kế hoạch each time, then the main page and Ngày', async () => {
     await openApp(badDay([phonePlan()]));
     fireEvent.click(phoneLabel());
+    await settle();
+    fireEvent.click(manageItem());
     await settle();
     for (let i = 0; i < 2; i++) {
       fireEvent.click(inSheet(b.sheet.editEntry));
@@ -142,10 +151,24 @@ describe('B1 and the entry sheet do not stack in history', () => {
       expect(hashPath()).toBe('/entry/phone');
       fireEvent.click(inSheet(b.open));
       await settle();
-      expect(hashPath()).toBe('/break/p1');
+      expect({ path: hashPath(), depth: depthNow() }).toEqual({ path: '/break/p1/chinh', depth: 2 });
     }
     await back();
+    expect(hashPath()).toBe('/break/p1');
+    await back();
     expect({ path: hashPath(), sheets: openSheets() }).toEqual({ path: '/', sheets: 0 });
+  });
+
+  it('entry sheet → B1 → Chỉnh kế hoạch → Sửa việc này: back to the same entry sheet', async () => {
+    await openApp(badDay([phonePlan()]), '/entry/phone', 1);
+    fireEvent.click(inSheet(b.open));
+    await settle();
+    fireEvent.click(manageItem());
+    await settle();
+    expect({ path: hashPath(), depth: depthNow() }).toEqual({ path: '/break/p1/chinh', depth: 3 });
+    fireEvent.click(inSheet(b.sheet.editEntry));
+    await settle();
+    expect({ path: hashPath(), depth: depthNow() }).toEqual({ path: '/entry/phone', depth: 1 });
   });
 
   it('Kế hoạch trước ↔ Đánh giá lại việc này: back to the same entry sheet, and one close returns to Ngày', async () => {
@@ -189,10 +212,13 @@ describe('closing B1 after it rebuilt the row it was opened from', () => {
   it('after Kết thúc, focus returns to the plain row, also while the undo toast is up', async () => {
     await openApp(badDay([phonePlan({ events: [avoided(addDays(TODAY, -1))] })]));
     await press(phoneLabel());
+    await press(manageItem());
     await press(inSheet(b.sheet.end));
     await press(inSheet(b.sheet.endConfirm));
     expect(store().breakPlans.p1?.status).toBe('ended');
     expect(toast()?.text).toBe(b.sheet.ended);
+    // Ending from Chỉnh kế hoạch goes back to the main page, now the ended plan.
+    expect({ path: hashPath(), depth: depthNow() }).toEqual({ path: '/break/p1', depth: 1 });
     await back();
     expect(hashPath()).toBe('/');
     const row = phoneLabel();

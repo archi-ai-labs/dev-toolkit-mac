@@ -1,9 +1,8 @@
-import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi as vitest } from 'vitest';
 import type { CheckInKey, TallyStroke, TodayState, VoteStroke } from '../domain/types';
-import { AvoidControl, CheckControl, Tally } from './Tally';
+import { CheckControl, Tally } from './Tally';
 
 function strokes(n: number, habitId = 'h1'): VoteStroke[] {
   return Array.from({ length: n }, (_, i) => {
@@ -151,57 +150,6 @@ describe('Tally ink="pencil" (hollow strokes, SPEC §13.5)', () => {
     const img = screen.getByRole('img', { name: 'votes' });
     expect(img.querySelectorAll('g')).toHaveLength(0);
     expect([...img.children].every((el) => el.tagName.toLowerCase() === 'path')).toBe(true);
-  });
-});
-
-describe('AvoidControl', () => {
-  it('is a plain button named by its label and described by its hint, never a toggle', () => {
-    render(
-      <AvoidControl
-        label="Đã tránh được: Lướt điện thoại trên giường"
-        hint="chạm mỗi khi bạn vừa tránh được"
-        onPress={() => {}}
-      />,
-    );
-    const button = screen.getByRole('button', { name: 'Đã tránh được: Lướt điện thoại trên giường' });
-    expect(button).toHaveAttribute('type', 'button');
-    expect(button).not.toHaveAttribute('aria-pressed');
-    expect(button).toHaveAccessibleDescription('chạm mỗi khi bạn vừa tránh được');
-  });
-
-  it('looks the same whatever the hint says: the shape never reflects today', () => {
-    const shape = (hint: string) => {
-      const { container, unmount } = render(<AvoidControl label="Đã tránh được: x" hint={hint} onPress={() => {}} />);
-      const html = container.querySelector('svg')?.outerHTML;
-      unmount();
-      return html;
-    };
-    expect(shape('chạm mỗi khi bạn vừa tránh được')).toBe(
-      shape('hôm nay đã ghi 3 lần, chạm mỗi khi bạn vừa tránh được'),
-    );
-  });
-
-  it('draws a hollow square with a plus, hidden from assistive tech', () => {
-    const { container } = render(<AvoidControl label="x" hint="y" onPress={() => {}} />);
-    const svg = container.querySelector('svg');
-    expect(svg).toHaveAttribute('aria-hidden', 'true');
-    expect(svg).toHaveAttribute('width', '28');
-    expect(svg?.querySelector('rect')).toHaveAttribute('rx', '5');
-    expect(svg?.querySelector('path')).toHaveAttribute('d', 'M10 14h8M14 10v8');
-  });
-
-  it('calls onPress on every tap and forwards its ref (focus after a plan starts)', async () => {
-    const user = userEvent.setup();
-    const onPress = vitest.fn();
-    const ref = createRef<HTMLButtonElement>();
-    render(<AvoidControl ref={ref} label="Đã tránh được: x" hint="y" onPress={onPress} />);
-    const button = screen.getByRole('button', { name: 'Đã tránh được: x' });
-    expect(ref.current).toBe(button);
-    await user.click(button);
-    await user.click(button);
-    expect(onPress).toHaveBeenCalledTimes(2);
-    ref.current?.focus();
-    expect(button).toHaveFocus();
   });
 });
 

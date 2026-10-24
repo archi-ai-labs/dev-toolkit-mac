@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { avoidLoggedLine } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { clearSlip, logAvoided, logSlip, unlogAvoided } from '../../domain/breakCommands';
@@ -9,6 +9,8 @@ import { apply } from '../../store/appStore';
 import { useData, useSettings, useToday } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
+import { cx } from '../../ui/cx';
+import { Icon } from '../../ui/Icon';
 import { attempt, undoAction } from '../habit/actions';
 import { useFocusWhenLost } from '../habit/useFocusWhenLost';
 import styles from './sheet.module.css';
@@ -17,16 +19,18 @@ import { SlipDialog } from './SlipDialog';
 const s = vi.breakPlan.sheet;
 const r = vi.breakPlan.row;
 
-/** "Hôm nay" on the plan sheet (SPEC §13.4 B1 item 6): `Đã tránh được` (the row's command), today's count
- *  with `Ghi nhầm, bỏ 1 lần`, and `Hôm nay lỡ làm`, which logs the slip first and then asks for the cue.
- *  The dialog is bound to the date of its slip, so a note saved after the logical day rolled over still
- *  goes on that slip. `onLogged` hands the new stroke's key to the pile so it draws in. Active plans only. */
-export function PlanToday({ plan, onLogged }: { plan: BreakPlan; onLogged: (strokeKey: string) => void }) {
+/** "Hôm nay", the card at the top of the plan sheet's main page (SPEC §13.4 B1): a wide `Đã tránh được`
+ *  (the row's command), today's count with `Ghi nhầm, bỏ 1 lần`, and `Hôm nay lỡ làm` centred under it,
+ *  which logs the slip first and then asks for the cue. The dialog is bound to the date of its slip, so
+ *  a note saved after the logical day rolled over still goes on that slip. Active plans only.
+ *  `headingRef` is the "Hôm nay" heading, where the sheet sends focus when a block above it goes. */
+export function PlanToday({ plan, headingRef }: { plan: BreakPlan; headingRef?: RefObject<HTMLHeadingElement | null> }) {
   const data = useData();
   const { today } = useToday();
   const { haptics } = useSettings();
   const [dialog, setDialog] = useState<{ mode: 'new' | 'edit'; date: DateKey } | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const ownHeading = useRef<HTMLHeadingElement | null>(null);
+  const heading = headingRef ?? ownHeading;
   const count = avoidedOn(plan, today);
   const slip = slipOn(plan, today);
 
@@ -44,12 +48,8 @@ export function PlanToday({ plan, onLogged }: { plan: BreakPlan; onLogged: (stro
     }
     const total = avoidedTotal(plan) + 1;
     const text = avoidLoggedLine(total, statement);
-    const next = attempt(() => apply(logAvoided, { planId: plan.id }, { undoLabel: text }));
-    if (!next) return;
+    if (!attempt(() => apply(logAvoided, { planId: plan.id }, { undoLabel: text }))) return;
     tap(haptics);
-    const before = new Set(plan.events.map((e) => e.at));
-    const added = next.breakPlans[plan.id]?.events.find((e) => e.type === 'avoided' && !before.has(e.at));
-    if (added) onLogged(`${plan.id}|${added.at}`);
     showToast({ text, actions: [undoAction()] });
   };
 
@@ -84,15 +84,14 @@ export function PlanToday({ plan, onLogged }: { plan: BreakPlan; onLogged: (stro
   };
 
   return (
-    <section className={styles.section}>
+    <section className={cx(styles.section, styles.todayCard)}>
       <h3 ref={heading} tabIndex={-1} className={styles.heading}>
         {s.today}
       </h3>
-      <div className={styles.actions}>
-        <Button variant="secondary" onClick={avoid}>
-          {s.avoid}
-        </Button>
-      </div>
+      <Button variant="primary" onClick={avoid}>
+        <Icon name="shield" size={20} />
+        {s.avoid}
+      </Button>
       {count > 0 ? (
         <div className={styles.actions}>
           <p className={styles.line}>{s.todayCount(count)}</p>
@@ -115,11 +114,9 @@ export function PlanToday({ plan, onLogged }: { plan: BreakPlan; onLogged: (stro
           </div>
         </div>
       ) : (
-        <div>
-          <Button variant="text" onClick={recordSlip}>
-            {s.slip}
-          </Button>
-        </div>
+        <Button variant="text" className={styles.centered} onClick={recordSlip}>
+          {s.slip}
+        </Button>
       )}
       {dialog ? <SlipDialog plan={plan} mode={dialog.mode} date={dialog.date} onClose={closeDialog} /> : null}
     </section>

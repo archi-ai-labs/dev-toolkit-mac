@@ -23,11 +23,6 @@
   --free-bottom: 0px;
 }
 
-/* The jump pill (about 48px) floats above the tab bar on the today routes; toasts go above it. */
-.withPill {
-  --float-bottom: 56px;
-}
-
 .main {
   flex: 1 0 auto;
   display: flex;

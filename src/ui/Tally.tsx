@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { strokeJitter, tallyLayout } from '../domain/votes';
 import type { TallySize, TallyStroke, TodayState } from '../domain/types';
 import { cx } from './cx';
@@ -252,44 +252,6 @@ export function CheckControl({ state, label, stateLabel, onPress }: CheckControl
               <rect className={styles.bar} x="15.5" y="8" width="3" height="12" rx="1" />
             </>
           )}
-        </svg>
-      </span>
-    </button>
-  );
-}
-
-/** The "+" control on a plan row (SPEC §13.4 "T1 row: avoidance control", §13.5): a constant Chì square
- *  with a plus, 28px visible in a 48×48 hit area like CheckControl, no aria-pressed (it adds, it does not
- *  toggle). `label` is the accessible name, `hint` the aria-describedby text. */
-export interface AvoidControlProps {
-  label: string;
-  hint: string;
-  onPress: () => void;
-  ref?: Ref<HTMLButtonElement>;
-}
-export function AvoidControl({ label, hint, onPress, ref }: AvoidControlProps) {
-  const hintId = useId();
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className={styles.check}
-      aria-label={label}
-      aria-describedby={hint ? hintId : undefined}
-      data-avoid=""
-      onClick={onPress}
-    >
-      {hint && (
-        <span id={hintId} className="visually-hidden">
-          {hint}
-        </span>
-      )}
-      <span className={cx(styles.shape, styles.avoidShape)}>
-        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-          {/* Outer edge 24×24 with a 6px corner: a 22px path under a 2px stroke. */}
-          <rect className={styles.avoidSquare} x="3" y="3" width="22" height="22" rx="5" />
-          {/* 10px across including the round caps. */}
-          <path className={styles.avoidPlus} d="M10 14h8M14 10v8" />
         </svg>
       </span>
     </button>

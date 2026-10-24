@@ -17,18 +17,18 @@ const showsTabBar = (location: string): boolean =>
  *  '/', '/entry/:id', '/habit/:id', '/break/:id', '/suggest', '/identities' and '/settings', and ToastHost and
  *  ConfirmHost mounted once.
  *
- *  Custom properties for anything fixed or sticky near the bottom (the jump pill, toasts, footers):
+ *  Custom properties for anything fixed or sticky near the bottom (toasts, footers):
  *  - `--chrome-bottom`: height of the fixed tab bar including the safe area (0px when hidden);
  *  - `--free-bottom`: safe-area inset still to clear (0px when the tab bar already covers it);
- *  - `--float-bottom`: room kept above the tab bar for the jump pill on the today routes.
- *  The jump pill sits at `bottom: calc(var(--chrome-bottom) + var(--free-bottom) + var(--space-3))`. */
+ *  - `--float-bottom`: room kept above the tab bar for something floating there (none since the jump
+ *    pill moved to the top of Ngày, 2026-10-24). */
 export function AppShell(props: { children: ReactNode }) {
   const [location] = useLocation();
   const withTabs = showsTabBar(location);
   useScrollTopOnNavigate(location);
 
   return (
-    <div className={cx(styles.shell, withTabs && styles.withTabs, TODAY_GROUP.test(location) && styles.withPill)}>
+    <div className={cx(styles.shell, withTabs && styles.withTabs)}>
       <main className={styles.main}>{props.children}</main>
       {withTabs && <TabBar />}
       <ToastHost />

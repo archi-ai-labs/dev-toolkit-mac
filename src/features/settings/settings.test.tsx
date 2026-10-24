@@ -65,13 +65,16 @@ describe('T3 Cài đặt', () => {
     renderAt('/settings', <SettingsScreen />);
     expect(screen.getByRole('heading', { level: 1, name: t.title })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      t.method.heading,
       t.look.heading,
       t.day.heading,
       t.data.heading,
-      t.demo.heading,
-      t.wipe.heading,
+      t.method.heading,
     ]);
+    // Deleting everything has no group of its own: one red row, apart, after the groups.
+    const wipe = screen.getByRole('button', { name: t.wipe.open });
+    const method = screen.getByRole('button', { name: t.method.about });
+    expect(method.compareDocumentPosition(wipe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(wipe.className).toMatch(/danger/);
     expect(screen.getByText(copy.about.credit)).toBeInTheDocument();
   });
 
@@ -87,13 +90,16 @@ describe('T3 Cài đặt', () => {
   it('writes the theme and the handedness', async () => {
     const user = userEvent.setup();
     renderAt('/settings', <SettingsScreen />);
-    const theme = screen.getByRole('radiogroup', { name: t.look.theme });
-    await user.click(within(theme).getByRole('radio', { name: t.look.themeOptions.dark }));
+    // Each is the device's own picker, with the current value shown in the row.
+    const theme = screen.getByRole('combobox', { name: t.look.theme });
+    expect(theme).toHaveDisplayValue(t.look.themeOptions.system);
+    await user.selectOptions(theme, t.look.themeOptions.dark);
     expect(data().settings.theme).toBe('dark');
-    const hand = screen.getByRole('radiogroup', { name: t.look.hand });
-    await user.click(within(hand).getByRole('radio', { name: t.look.handOptions.left }));
+    const hand = screen.getByRole('combobox', { name: t.look.hand });
+    await user.selectOptions(hand, t.look.handOptions.left);
     expect(data().settings.handedness).toBe('left');
-    expect(screen.getByText(t.look.handHint)).toBeInTheDocument();
+    // The row shows the new value (the option itself is the other "Trái").
+    expect(screen.getAllByText(t.look.handOptions.left).some((el) => el.tagName === 'SPAN')).toBe(true);
   });
 
   it('offers the haptics switch only where the device can vibrate', async () => {
@@ -147,9 +153,21 @@ describe('T3 Cài đặt', () => {
     expect(toast()).toBeUndefined();
   });
 
-  it('ties the handedness hint to its radiogroup', () => {
+  it('ties the handedness hint to its picker', () => {
     renderAt('/settings', <SettingsScreen />);
-    expect(screen.getByRole('radiogroup', { name: t.look.hand })).toHaveAccessibleDescription(t.look.handHint);
+    expect(screen.getByRole('combobox', { name: t.look.hand })).toHaveAccessibleDescription(t.look.handHint);
+  });
+
+  it('marks a backup never made with the yellow "!", and drops it once there is one', () => {
+    renderAt('/settings', <SettingsScreen />);
+    const row = screen.getByRole('button', { name: copy.common.exportBackup });
+    expect(row).toHaveAccessibleDescription(`${t.data.note} ${t.data.lastBackup(t.data.lastBackupNever)}`);
+    expect(within(row).getByText('!')).toBeInTheDocument();
+    cleanup();
+    const base = makeData();
+    load({ ...base, progress: { ...base.progress, lastExportAt: '2026-10-22T02:00:00.000Z' } });
+    renderAt('/settings', <SettingsScreen />);
+    expect(within(screen.getByRole('button', { name: copy.common.exportBackup })).queryByText('!')).not.toBeInTheDocument();
   });
 
   it('in the demo, says a backup holds the real data, and drops the demo\'s own last-backup line', async () => {
@@ -189,7 +207,8 @@ describe('T3 Cài đặt', () => {
     expect(screen.getByText(t.data.iosBody)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: copy.common.exportBackup })).toHaveLength(2);
     expect(screen.getByRole('heading', { level: 3, name: t.data.installTitle })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([...t.data.iosSteps]);
+    const steps = screen.getByText(t.data.iosSteps[0]).closest('ol') as HTMLElement;
+    expect(within(steps).getAllByRole('listitem').map((li) => li.textContent)).toEqual([...t.data.iosSteps]);
   });
 
   it('on Android, gives the browser menu step', () => {

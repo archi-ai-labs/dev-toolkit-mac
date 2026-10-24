@@ -55,6 +55,31 @@ export const about = {
     },
   },
 
+  /** "Vì sao?" on each tip of Mẹo cho dễ làm: one study, what it measured, and its source. Each number
+   *  is the study's own (Thorndike 2012 and Milkman 2014 abstracts, Dstillery's location data); none is
+   *  added to another or applied to a habit it did not measure. */
+  facts: {
+    obvious: {
+      number: '+26%',
+      text: 'nước lọc bán ra, khi căng tin bày nước ở chỗ dễ thấy, dễ lấy',
+      source: 'Thorndike và cộng sự, 2012',
+    },
+    attractive: {
+      number: '+51%',
+      text: 'số lần đi tập, khi người ta chỉ được nghe truyện yêu thích lúc ở phòng tập',
+      source: 'Milkman và cộng sự, 2014. Hiệu quả rõ nhất ở mấy tuần đầu.',
+    },
+    easy: {
+      number: '5 lần so với 1 lần',
+      text: 'đi tập mỗi tháng: người ở cách phòng tập 6 km so với người ở cách 8 km',
+      source: 'Dữ liệu điện thoại của 7,5 triệu người (Dstillery). Chỉ là tương quan.',
+    },
+    satisfying: {
+      text: 'Thấy vui ngay lúc làm giúp người ta bền bỉ hơn là chỉ nghĩ tới mục tiêu xa.',
+      source: 'Woolley và Fishbach, 2017',
+    },
+  },
+
   /** The button under a card that opens the tool it explains. */
   tools: {
     editDay: 'Sửa ngày bình thường',

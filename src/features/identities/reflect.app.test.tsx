@@ -24,6 +24,13 @@ async function openDemo(path: string, depth = 1) {
   await settle();
 }
 
+/** An item to tap (as on the sheets): a link named by its title, its line as the description. */
+function itemWith(title: string, sub: string, scope: HTMLElement = document.body): HTMLElement {
+  const el = within(scope).getByRole('link', { name: title });
+  expect(el).toHaveAccessibleDescription(sub);
+  return el;
+}
+
 const historyList = () => {
   const toggle = screen.getByRole('button', { name: r.history });
   fireEvent.click(toggle);
@@ -35,9 +42,9 @@ const historyList = () => {
 describe('Bản thân over the demo', () => {
   it('shows the top row, the re-run row and the history without the baseline', async () => {
     await openDemo('/identities');
-    expect(screen.getByRole('button', { name: `${r.topRow} ${r.topSub('12/10', '18/10')}` })).toBeInTheDocument();
+    expect(itemWith(r.topRow, r.topSub('12/10', '18/10'))).toBeInTheDocument();
     const section = screen.getByRole('region', { name: r.heading });
-    expect(within(section).getByRole('button', { name: `${r.day} ${r.daySub('22/09/2026')}` })).toBeInTheDocument();
+    expect(itemWith(r.day, r.daySub('22/09/2026'), section)).toBeInTheDocument();
     expect(within(historyList()).getAllByRole('button').map((b) => b.textContent)).toEqual([
       r.historyWeek('05/10', '11/10'),
       r.historyRun('22/09/2026'),
@@ -46,7 +53,7 @@ describe('Bản thân over the demo', () => {
 
   it('the top row opens R1 one step deeper, recording Bản thân as its base, and back returns', async () => {
     await openDemo('/identities');
-    fireEvent.click(screen.getByRole('button', { name: /^Nhìn lại tuần/ }));
+    fireEvent.click(screen.getByRole('link', { name: r.topRow }));
     await settle();
     expect(hashPath()).toBe('/review/2026-10-12');
     expect(window.history.state).toMatchObject({ nepDepth: 2, reviewBase: 1 });
@@ -56,12 +63,12 @@ describe('Bản thân over the demo', () => {
     expect(hashPath()).toBe('/identities');
     expect(screen.getByRole('heading', { level: 1, name: copy.identities.title })).toBeInTheDocument();
     // Leaving R1 unsaved quiets only the Ngày offer; Bản thân keeps the review.
-    expect(screen.getByRole('button', { name: /^Nhìn lại tuần/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: r.topRow })).toBeInTheDocument();
   });
 
   it('"Kể lại ngày bình thường" opens S1 recording Bản thân as the re-run base', async () => {
     await openDemo('/identities');
-    fireEvent.click(screen.getByRole('button', { name: `${r.day} ${r.daySub('22/09/2026')}` }));
+    fireEvent.click(itemWith(r.day, r.daySub('22/09/2026')));
     await settle();
     expect(hashPath()).toBe('/scorecard/again');
     expect(window.history.state).toMatchObject({ nepDepth: 2, rerunBase: 1 });

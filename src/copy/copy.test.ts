@@ -222,7 +222,7 @@ describe('break plan copy (SPEC §13.7)', () => {
   it('walks every area of vi.breakPlan, functions included', () => {
     for (const area of Object.keys(vi.breakPlan)) expect(rendered(`breakPlan.${area}`), area).toBe(true);
     expect(rendered('breakPlan.contract.from(')).toBe(true);
-    expect(rendered('breakPlan.row.pileName(')).toBe(true);
+    expect(rendered('breakPlan.row.status(')).toBe(true);
     expect(rendered('breakPlan.cuePlace(')).toBe(true);
   });
 

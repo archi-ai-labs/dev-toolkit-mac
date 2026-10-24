@@ -1,38 +1,36 @@
-/* "Vì sao gọi là phiếu?": a text link to the phieu card under the lead, with the text-button hit area. */
-.why {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--tap-min);
-  min-inline-size: var(--tap-min);
-  margin-block-start: calc(-1 * var(--space-4));
-  border-radius: var(--radius-sm);
-  font: var(--text-body);
-  font-weight: 500;
-  color: var(--color-violet);
-  text-decoration: none;
-}
-
+/* One card per person: the statement with the big number beside it, the week, the habits, the plans. */
 .identity {
   display: grid;
   gap: var(--space-3);
   min-inline-size: 0;
-  margin-block-start: var(--space-5);
+  margin-block-start: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
 }
 
 .identity + .identity {
-  margin-block-start: var(--space-7);
+  margin-block-start: var(--space-3);
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .statement {
-  font: var(--text-question);
+  flex: 1;
+  min-inline-size: 0;
+  font: var(--text-title);
   color: var(--color-ink);
 }
 
 .statementLink {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-block-size: var(--tap-min);
   border-radius: var(--radius-sm);
   color: inherit;
@@ -40,7 +38,6 @@
 }
 
 .statementText {
-  flex: 1;
   min-inline-size: 0;
 }
 
@@ -48,29 +45,30 @@
 .chevron {
   flex: none;
   display: grid;
-  margin-block-start: 7px;
+  margin-block-start: 5px;
   color: var(--color-pencil);
 }
 
-.counts {
+/* "2" over "lần", at the card's right edge. */
+.count {
+  flex: none;
   display: grid;
-  gap: var(--space-1);
+  justify-items: end;
 }
 
-.total {
-  font: var(--text-body);
-  font-weight: 600;
+.countNumber {
+  font: 700 2rem/2.25rem var(--font-ui);
+  font-variant-numeric: tabular-nums;
   color: var(--color-ink);
 }
 
-.pace {
-  font: var(--text-meta);
-  color: var(--color-pencil);
+.countBuilt {
+  color: var(--color-violet);
 }
 
-.addHabit {
-  display: flex;
-  margin-block-start: var(--space-1);
+.countUnit {
+  font: var(--text-meta);
+  color: var(--color-pencil);
 }
 
 .add {
@@ -166,21 +164,13 @@
   color: var(--color-pencil);
 }
 
-/* Live break plans: under an identity's habits, or in the "Đang bớt" group. */
-.plans {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .plansGroup {
   display: grid;
   gap: var(--space-2);
   margin-block-start: var(--space-6);
 }
 
-/* v1.2 reflection (SPEC §14.4 T2). The top row sits right under the phieu link; "Nhìn lại" follows the
+/* v1.2 reflection (SPEC §14.4 T2). The top row sits right under the title; "Nhìn lại" follows the
    plan rows. Mực and Chì only: these rows lead to looking back, not to anything the user built. */
 .reflectTop {
   margin-block-start: var(--space-2);
@@ -188,7 +178,9 @@
 
 .reflect {
   display: grid;
+  gap: var(--space-2);
   min-inline-size: 0;
+  margin-block-start: var(--space-6);
 }
 
 /* "Các lần trước" is a row-sized disclosure inside "Nhìn lại", so it takes the row label's type

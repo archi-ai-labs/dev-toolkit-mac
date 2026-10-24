@@ -115,21 +115,23 @@ function halfHours(min: number): { hours: number; half: boolean } {
   return { hours: Math.floor(halves / 2), half: halves % 2 === 1 };
 }
 
-/** "2 tiếng rưỡi" style; `unit` is "tiếng" or "giờ". Durations under an hour stay in minutes. */
-function spokenDuration(min: number, unit: 'tiếng' | 'giờ'): string {
+/** "2 tiếng rưỡi" style: a length of time is always in "tiếng", never "giờ", which reads as a clock time.
+ *  Durations under an hour stay in minutes. */
+function spokenDuration(min: number): string {
   if (min < 60) return `${Math.max(0, Math.round(min))} phút`;
   const { hours, half } = halfHours(min);
-  return half ? `${hours} ${unit} rưỡi` : `${hours} ${unit}`;
+  return half ? `${hours} tiếng rưỡi` : `${hours} tiếng`;
 }
 
 /** Compressed-gap label: 300 -> '5 tiếng', 150 -> '2 tiếng rưỡi', 45 -> '45 phút'. */
 export function formatGap(min: number): string {
-  return spokenDuration(min, 'tiếng');
+  return spokenDuration(min);
 }
 
-/** Sleep band: 420 -> 'khoảng 7 giờ', 450 -> 'khoảng 7 giờ rưỡi'. */
+/** Sleep band: 420 -> 'khoảng 7 tiếng', 450 -> 'khoảng 7 tiếng rưỡi'. In "tiếng", like the gaps:
+ *  "7 giờ rưỡi" reads as the time 07:30 (2026-10-24). */
 export function formatSleep(min: number): string {
-  return `khoảng ${spokenDuration(min, 'giờ')}`;
+  return `khoảng ${spokenDuration(min)}`;
 }
 
 /** One decimal when x >= 1, two otherwise, Vietnamese decimal comma: 37.78 -> '37,8', 0.0255 -> '0,03'. */

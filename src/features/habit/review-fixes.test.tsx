@@ -165,7 +165,7 @@ describe('a prep left on a deleted entry', () => {
   it('the motive saves too', async () => {
     const sheet = openSheet(stale());
     await openPage('meo');
-    await userEvent.click(within(sheet).getByRole('button', { name: h.levers.addFor('mong muốn') }));
+    await userEvent.click(within(sheet).getByRole('button', { name: h.levers.addMotive }));
     await userEvent.type(within(sheet).getByRole('textbox', { name: h.levers.motiveField }), 'Thư thả{Enter}');
     expect(store().habits.h1?.laws.motive).toBe('Thư thả');
     expect(store().habits.h1?.laws.easy?.attachToEntryId).toBeUndefined();
@@ -176,7 +176,7 @@ describe('a lever save that is refused says so', () => {
   it('keeps the editor open with a toast', async () => {
     const sheet = openSheet(day({ checkIns: WEEK }), 'readOnly');
     await openPage('meo');
-    await userEvent.click(within(sheet).getByRole('button', { name: h.levers.addFor('mong muốn') }));
+    await userEvent.click(within(sheet).getByRole('button', { name: h.levers.addMotive }));
     await userEvent.type(within(sheet).getByRole('textbox', { name: h.levers.motiveField }), 'Thư thả{Enter}');
     expect(toast()?.text).toBe(h.levers.saveFailed);
     expect(within(sheet).getByRole('textbox', { name: h.levers.motiveField })).toBeInTheDocument();

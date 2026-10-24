@@ -53,6 +53,15 @@ async function openHabitPage(page: keyof typeof copy.habit.sheet.pages) {
   await settle();
 }
 
+/** An item of the open plan sheet's main page, named by its page. */
+const planItem = (page: keyof typeof copy.breakPlan.sheet.pages) =>
+  within(topDialog()).getByRole('link', { name: copy.breakPlan.sheet.pages[page] });
+/** Opens a page of the open plan sheet from its item on the main page. */
+async function openPlanPage(page: keyof typeof copy.breakPlan.sheet.pages) {
+  fireEvent.click(planItem(page));
+  await settle();
+}
+
 /** Complete except for the commit; anchored on Ăn sáng. */
 const completeDraft: HabitDraft = {
   mode: 'create',
@@ -153,7 +162,7 @@ describe('Ngày on open', () => {
     try {
       await openApp();
       expect(calls.map((el) => (el as HTMLElement).dataset.habitId)).toContain('h2');
-      fireEvent.click(screen.getByRole('button', { name: /^Còn \d+ thói quen\. Tiếp theo: Nghe 1 bài podcast/u }));
+      fireEvent.click(screen.getByRole('button', { name: /^Tiếp theo: Nghe 1 bài podcast/u }));
       expect(checkOf('Nghe 1 bài podcast')).toHaveFocus();
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
@@ -171,7 +180,7 @@ describe('check-off', () => {
     expect(store().checkIns[`h1|${TODAY}`]?.status).toBe('done');
     expect(checkOf(action)).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText(copy.today.tallyCount(1))).toBeInTheDocument();
-    expect(screen.getAllByText('+1 phiếu cho người đọc sách').some((el) => !el.className.includes('inactive'))).toBe(true);
+    expect(screen.getAllByText('+1 lần là người đọc sách').some((el) => !el.className.includes('inactive'))).toBe(true);
 
     // The sheet offers the unmark too.
     fireEvent.click(screen.getByRole('button', { name: `Sau khi pha cà phê: ${action}` }));
@@ -553,21 +562,21 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     expect(control).toHaveAccessibleDescription(b.row.avoidHint);
     expect(control).not.toHaveAttribute('aria-pressed');
     expect(phoneLabel()).toHaveAccessibleName(`06:35, ${PHONE}, đánh giá: đi ngược, ${b.row.entryActive}`);
-    expect(screen.getByText(b.row.empty)).toBeInTheDocument();
+    expect(within(rowOf(control)).getByText(b.row.status(0))).toBeInTheDocument();
     // Line Q offers the one-time task.
     expect(within(rowOf(control)).getByRole('checkbox', { name: b.row.taskLine('chuyển cục sạc ra khỏi phòng ngủ') })).not.toBeChecked();
 
-    // One tap: one stroke, the count and the toast with Hoàn tác; the control itself does not change.
+    // One tap: the count and the toast with Hoàn tác; the button itself does not change.
     const before = control.querySelector('svg')?.outerHTML;
     fireEvent.click(control);
     await settle();
     expect(store().breakPlans[created.id]?.events).toMatchObject([{ type: 'avoided', date: TODAY }]);
     expect(toast()?.text).toBe(b.row.logged(1));
     expect(toast()?.actions?.map((a) => a.label)).toEqual([copy.common.undo]);
-    expect(screen.getByRole('img', { name: b.row.pileName(PHONE, 1, 1) })).toBeInTheDocument();
-    expect(within(rowOf(control)).getByText(b.row.count(1))).toBeInTheDocument();
+    expect(within(rowOf(control)).getByText(b.row.status(1))).toBeInTheDocument();
     expect(control).toHaveAccessibleDescription(b.row.avoidHintSome(1));
     expect(control.querySelector('svg')?.outerHTML).toBe(before);
+    expect(control).toHaveTextContent(b.row.avoid);
     click(copy.common.undo);
     expect(store().breakPlans[created.id]?.events).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: b.row.avoidName(PHONE) }));
@@ -579,7 +588,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     expect(hashPath()).toBe(`/break/${created.id}`);
     const sheet = topDialog();
     expect(within(sheet).getByRole('heading', { name: b.sheet.title(PHONE) })).toBeInTheDocument();
-    expect(within(sheet).getByText(b.sheet.total(1))).toBeInTheDocument();
+    expect(planItem('tien-do')).toHaveAccessibleDescription(b.sheet.status.avoided(1));
 
     // A slip: logged first, then one optional question, focus on the title; the pile stays.
     fireEvent.click(within(sheet).getByRole('button', { name: b.sheet.slip }));
@@ -592,7 +601,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: b.slipDialog.save }));
     await settle();
     expect(store().breakPlans[created.id]?.events.at(-1)).toMatchObject({ type: 'slip', cueNote: 'mệt' });
-    expect(within(topDialog()).getByText(b.sheet.total(1))).toBeInTheDocument();
+    expect(planItem('tien-do')).toHaveAccessibleDescription(b.sheet.status.avoided(1));
     expect(within(topDialog()).getByText(b.sheet.slipLogged)).toBeInTheDocument();
     // One slip is not a check.
     expect(within(topDialog()).queryByText(b.check.title)).toBeNull();
@@ -665,6 +674,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     await openApp();
     fireEvent.click(phoneLabel());
     await settle();
+    await openPlanPage('cach-bot');
     const sheet = topDialog();
     expect(within(sheet).getByText(b.sheet.contractRow('Lan', 'rửa bát cả tuần'))).toBeInTheDocument();
     fireEvent.click(within(sheet).getByRole('button', { name: b.sheet.contractMake }));
@@ -695,7 +705,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     expect(hashPath()).toBe('/break/p1/contract');
     click(copy.common.back);
     await settle();
-    expect(hashPath()).toBe('/break/p1');
+    expect(hashPath()).toBe('/break/p1/cach-bot');
   });
 
   it('the replacement: the habit wizard anchors after the cue entry, plays the insertion, and the sheet lists the habit', async () => {
@@ -703,6 +713,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     await openApp();
     fireEvent.click(phoneLabel());
     await settle();
+    await openPlanPage('thay-the');
     fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.replacementAdd }));
     await settle();
     expect(hashPath()).toBe('/new/behavior');
@@ -734,7 +745,9 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
 
     fireEvent.click(phoneLabel());
     await settle();
-    const section = within(topDialog()).getByRole('heading', { name: b.sheet.replacementHeading }).parentElement as HTMLElement;
+    expect(planItem('thay-the')).toHaveAccessibleDescription('Nhắm mắt, nghe 1 bài');
+    await openPlanPage('thay-the');
+    const section = within(topDialog()).getByRole('region', { name: b.sheet.replacementHeading });
     expect(within(section).getByRole('button', { name: new RegExp(b.sheet.replacementVotes(0)) })).toBeInTheDocument();
     expect(within(topDialog()).queryByRole('button', { name: b.sheet.replacementAdd })).toBeNull();
   });
@@ -745,6 +758,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     await openApp();
     fireEvent.click(phoneLabel());
     await settle();
+    await openPlanPage('chinh');
     fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.end }));
     await settle();
     fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.endConfirm }));
@@ -778,6 +792,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     await openApp();
     fireEvent.click(phoneLabel());
     await settle();
+    await openPlanPage('chinh');
     fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.editEntry }));
     await settle();
     expect(hashPath()).toBe('/entry/phone');
@@ -796,7 +811,9 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     resetStores(badDay({ plans: [phonePlan({ identityId: 'i1', events: [avoided(addDays(TODAY, -1)), slip(addDays(TODAY, -2))] })] }));
     await openApp('/identities');
     const t = copy.identities;
-    fireEvent.click(screen.getByRole('button', { name: `${t.planRow(PHONE)} ${t.planSub(1)}` }));
+    const planLink = screen.getByRole('link', { name: t.planRow(PHONE) });
+    expect(planLink).toHaveAccessibleDescription(t.planSub(1));
+    fireEvent.click(planLink);
     await settle();
     expect(hashPath()).toBe('/break/p1');
     expect(within(topDialog()).getByRole('heading', { name: b.sheet.title(PHONE) })).toBeInTheDocument();
@@ -831,17 +848,17 @@ describe('the demo profile plans P1 and P2 (SPEC §13.8)', () => {
     await openApp(path);
   }
 
-  it('on Ngày: P1 asks for the review, P2 says the plan needs adjusting; both piles are pencil', async () => {
+  it('on Ngày: P1 asks for the review, P2 says the plan needs adjusting; both cards count in Chì', async () => {
     await openDemo();
     const p1 = rowOf(label(P1));
     expect(within(p1).getByRole('button', { name: b.row.review })).toBeInTheDocument();
     expect(within(p1).queryByRole('button', { name: b.row.check })).toBeNull();
-    expect(within(p1).getByRole('img', { name: b.row.pileName(P1, 14, 14) })).toBeInTheDocument();
+    expect(within(p1).getByText(b.row.status(14))).toBeInTheDocument();
     expect(within(p1).getByRole('button', { name: b.row.avoidName(P1) })).toBeInTheDocument();
     const p2 = rowOf(label(P2));
     expect(within(p2).getByRole('button', { name: b.row.check })).toBeInTheDocument();
     expect(within(p2).queryByRole('button', { name: b.row.review })).toBeNull();
-    expect(within(p2).getByRole('img', { name: b.row.pileName(P2, 2, 2) })).toBeInTheDocument();
+    expect(within(p2).getByText(b.row.status(2))).toBeInTheDocument();
     // Plan rows never fold into "{n} việc khác", and the bookend "Đi ngủ" gets no control.
     expect(screen.queryByRole('button', { name: b.row.avoidName('Đi ngủ') })).toBeNull();
   });
@@ -853,9 +870,14 @@ describe('the demo profile plans P1 and P2 (SPEC §13.8)', () => {
     const sheet = topDialog();
     expect(within(sheet).getByText(b.sheet.reviewDue)).toBeInTheDocument();
     expect(within(sheet).queryByText(b.check.title)).toBeNull();
-    expect(within(sheet).getByText(b.sheet.total(14))).toBeInTheDocument();
-    expect(within(sheet).getByText(b.sheet.recoveries(1))).toBeInTheDocument();
-    expect(within(sheet).getByText(b.statementIAmNot('lướt điện thoại trước khi ra khỏi giường'))).toBeInTheDocument();
+    expect(planItem('tien-do')).toHaveAccessibleDescription(b.sheet.status.avoided(14));
+    await openPlanPage('tien-do');
+    expect(within(topDialog()).getByText(b.sheet.recoveries(1))).toBeInTheDocument();
+    await goBack();
+    await openPlanPage('chinh');
+    expect(within(topDialog()).getByRole('button', { name: b.sheet.whoRow })).toHaveAccessibleDescription(
+      b.statementIAmNot('lướt điện thoại trước khi ra khỏi giường'),
+    );
   });
 
   it('P2 sheet: the check with the pending task and both notes, no review; its contract names Lan', async () => {
@@ -867,8 +889,9 @@ describe('the demo profile plans P1 and P2 (SPEC §13.8)', () => {
     expect(within(sheet).queryByText(b.sheet.reviewDue)).toBeNull();
     expect(within(sheet).getAllByRole('checkbox', { name: 'Tắt tự động phát tập tiếp theo' }).length).toBeGreaterThan(0);
     expect(within(sheet).getByText(b.slipNotes('vừa ăn tối xong; mệt sau giờ làm'))).toBeInTheDocument();
-    expect(within(sheet).getByText(b.sheet.total(2))).toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('button', { name: b.sheet.contractMake }));
+    expect(planItem('tien-do')).toHaveAccessibleDescription(b.sheet.status.avoided(2));
+    await openPlanPage('cach-bot');
+    fireEvent.click(within(topDialog()).getByRole('button', { name: b.sheet.contractMake }));
     await settle();
     expect(hashPath()).toMatch(/^\/break\/[^/]+\/contract$/);
     expect(screen.getByText(b.contract.partner('Lan'))).toBeInTheDocument();
