@@ -18,9 +18,15 @@ export interface ToastChoices {
   date: DateKey;
   onPick: (f: Feel | null) => void;
 }
+/** What a toast reports, by colour and icon (2026-10-24: one neutral colour did not say whether
+ *  something worked). 'success' is the default; 'error' for what failed; 'info' for a notice that is
+ *  neither (a limit reached, a redirect, an update). */
+export type ToastTone = 'success' | 'error' | 'info';
+
 export interface Toast {
   id: number;
   text: string;
+  tone: ToastTone;
   actions?: ToastAction[]; // at most 2
   choices?: ToastChoices;
   durationMs: number; // 5000 for plain toasts, 10000 when there are actions or choices
@@ -66,6 +72,7 @@ let nextId = 1;
 
 export function showToast(t: {
   text: string;
+  tone?: ToastTone;
   actions?: ToastAction[];
   choices?: ToastChoices;
   durationMs?: number;
@@ -74,7 +81,9 @@ export function showToast(t: {
   // Actionable toasts stay longer so an undo, or a feel choice, is still reachable by keyboard and
   // screen reader.
   const durationMs = t.durationMs ?? (t.actions?.length || t.choices ? 10_000 : 5000);
-  useUIStore.setState({ toast: { id, text: t.text, actions: t.actions, choices: t.choices, durationMs } });
+  useUIStore.setState({
+    toast: { id, text: t.text, tone: t.tone ?? 'success', actions: t.actions, choices: t.choices, durationMs },
+  });
   return id;
 }
 

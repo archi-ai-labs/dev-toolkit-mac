@@ -130,7 +130,7 @@ function PlanEntryRow({ item, row, past }: { item: EntryItem; row: PlanRow; past
 
   const onAvoid = () => {
     if (atDailyCap(row)) {
-      showToast({ text: t.cap });
+      showToast({ text: t.cap, tone: 'info' });
       return;
     }
     // logAvoided appends exactly one event, so the new total is known before it runs.
@@ -138,7 +138,7 @@ function PlanEntryRow({ item, row, past }: { item: EntryItem; row: PlanRow; past
     try {
       apply(logAvoided, { planId: row.planId }, { undoLabel: text });
     } catch (e) {
-      if (isDailyCapError(e)) showToast({ text: t.cap });
+      if (isDailyCapError(e)) showToast({ text: t.cap, tone: 'info' });
       else if (!isDomainError(e)) throw e;
       // Any other refusal (the plan ended in another tab) leaves the row as it is.
       return;

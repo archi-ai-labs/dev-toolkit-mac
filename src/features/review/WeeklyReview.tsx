@@ -164,7 +164,7 @@ function useReviewFrame(
     if (leaving.current) return;
     leaving.current = true;
     const saved = attempt(() => apply(recordWeeklyReview, { week })) !== undefined;
-    showToast({ text: saved ? r.saved : r.notSaved });
+    showToast({ text: saved ? r.saved : r.notSaved, tone: saved ? 'success' : 'error' });
     nav.back(paths.identities);
   };
 

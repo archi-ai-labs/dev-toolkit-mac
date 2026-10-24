@@ -269,7 +269,7 @@ function useBackup(): () => void {
         (result) => {
           if (result !== 'cancelled') showToast({ text: demo ? t.data.backupDoneDemo : t.data.backupDone });
         },
-        () => showToast({ text: t.data.backupFailed }),
+        () => showToast({ text: t.data.backupFailed, tone: 'error' }),
       )
       .finally(() => {
         busy.current = false;
@@ -353,7 +353,7 @@ function DemoRow() {
       await switchProfile(demo ? 'real' : 'demo');
       go(paths.today);
     } catch {
-      showToast({ text: t.demo.failed });
+      showToast({ text: t.demo.failed, tone: 'error' });
     } finally {
       setBusy(false);
     }
@@ -395,7 +395,7 @@ function WipeGroup() {
       go(paths.onboarding.welcome, { replace: true });
     } catch {
       setOpen(false);
-      showToast({ text: t.wipe.failed });
+      showToast({ text: t.wipe.failed, tone: 'error' });
     } finally {
       setBusy(false);
     }

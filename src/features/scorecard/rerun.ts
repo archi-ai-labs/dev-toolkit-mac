@@ -43,7 +43,7 @@ export function useFinishRerun(): () => void {
       if (!isDomainError(e)) throw e;
     }
     if (id === undefined) {
-      showToast({ text: vi.scorecardRun.failed });
+      showToast({ text: vi.scorecardRun.failed, tone: 'error' });
       return;
     }
     leaving.current = true;

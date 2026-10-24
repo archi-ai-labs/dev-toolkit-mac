@@ -37,7 +37,7 @@ export const wizardState = (base: number | undefined): Record<string, unknown> |
  *  neither finished nor deferred go to /edit-day/rate. False when it navigated there instead. */
 function mayOpen(data: AppData, go: Nav['go']): boolean {
   if (!hasListedDay(data)) {
-    showToast({ text: vi.wizard.emptyDay });
+    showToast({ text: vi.wizard.emptyDay, tone: 'info' });
     go(paths.editDay);
     return false;
   }

@@ -450,7 +450,13 @@ Global rules:
 
 **On open, or when the logical day changes:** scroll so that `nextUp` is at 40% height. If nothing is pending, scroll to the now line. If there is no now line, start at the top. The scroll is instant under reduced motion.
 
-**Toast.** Bottom, above the tab bar, `role=status`, 5s, or 10s with actions (or feel choices):
+**Toast.** At the top, under the safe area (inside an open sheet or dialog too), sliding in from above; `role=status`, 5s, or 10s with actions (or feel choices). 2026-10-24: at the bottom it sat on the tab bar and footers, and its one neutral colour did not say whether something worked. Every toast has a tone (`showToast({ tone })`, default `'success'`), shown by colour **and** a 20px icon before the text, so colour is never the only cue:
+- `success` (most toasts: a check-off, a save, an undoable change): `--toast-success` green, white text and check icon (5.3:1).
+- `error` (a save, backup, import, wipe, review or wizard step that failed; the save-error notice): `--toast-error` red, white text and alert icon (6.4:1 light, 5.9:1 dark).
+- `info` (a notice that is neither: the daily cap, a redirect such as "Hãy kể lại ngày của bạn trước", the review offer put off, an update ready): the inverted Mực surface with the info icon.
+- Actions and feel choices take the tone's text colour. While a toast shows, the jump pill (same place) steps aside.
+
+The check-off and other toasts:
 - After check-off: "Đã ghi: Mở sách, đọc 1 trang" with `Làm nhiều hơn` and `Hoàn tác`.
 - After `Làm nhiều hơn`: "Đã ghi là làm nhiều hơn. Mức mỗi ngày vẫn là bản 2 phút."
 - Re-tapping a done check undoes it directly, with the toast "Đã bỏ đánh dấu" and `Hoàn tác`.
@@ -459,7 +465,7 @@ Global rules:
   - It asks at most once a day across all habits and once a week per habit, never in a habit's first 7 days, and again after a level change. Bonus taps and backfill rows never ask.
   - A tap saves the feel through `setFeel`, extending the check-off's undo snapshot (`extendUndo`), so `Hoàn tác` still removes the check-in with its feel. Tapping the pressed choice clears it. A choice never dismisses the toast or restarts its timer, and the group hides once that check-in is no longer done.
   - After `Làm nhiều hơn`, the follow-up toast "Đã ghi là làm nhiều hơn. Hôm nay bạn thấy cường độ này thế nào?" carries the same choices.
-  - Giấy on Mực, with no violet. The three choices fit on one line at 320px.
+  - The choices take the toast's text colour, with no violet. The three fit on one line at 320px (a 268px content box).
 
 **Review offer (v1.2, §14.2).** A neutral `Banner` in the foot, after `Thêm thói quen mới` and before the backup reminder row, shown only while `reviewOffered(data, today, nowMin)` holds: from 17:00 on a logical Sunday ("Tuần này sắp qua. Bạn có thể dành khoảng một phút để nhìn lại.") and all day on a logical Monday ("Một tuần đã qua. Bạn có thể dành khoảng một phút để nhìn lại."), while the review week is reviewable, unsaved and not dismissed. Its actions are `Nhìn lại tuần`, which opens R1, and `Để sau` (accessible name "Để sau, nhìn lại tuần"), which runs `dismissWeeklyReview` and shows the toast "Bạn vẫn có thể nhìn lại trong Bản thân.", with focus on `Thêm thói quen mới`. The blocks above the timeline do not change.
 
@@ -4111,7 +4117,7 @@ The screens reuse `Screen`, `StepHeader`, `PinnedFooter`, `RowButton`, `SectionH
 #### T1 check-off toast with choices
 
 ```
-│ ┌──────────────────────────────────────────┐ │  .toast: Mực fill, Giấy text (unchanged)
+│ ┌──────────────────────────────────────────┐ │  .toast.success at the top: green, white text, ✓ icon
 │ │ Đã ghi: Rót cốc nước để sẵn cạnh giường. │ │  toastText
 │ │ Hôm nay bạn thấy việc này nhẹ hay nặng?  │ │
 │ │ [Nhẹ quá] [Vừa sức] [Nặng quá]           │ │  .toastChoice ×3, 44px, gap 8

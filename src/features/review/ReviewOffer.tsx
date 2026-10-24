@@ -29,7 +29,7 @@ export function ReviewOffer({ nowMin, onLater }: ReviewOfferProps) {
 
   const later = () => {
     if (attempt(() => apply(dismissWeeklyReview, { week: offer.week })) === undefined) return;
-    showToast({ text: r.offerLaterToast });
+    showToast({ text: r.offerLaterToast, tone: 'info' });
     onLater?.();
   };
 

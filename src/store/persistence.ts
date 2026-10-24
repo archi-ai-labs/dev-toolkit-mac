@@ -609,7 +609,7 @@ function offerUpdate(reload: () => void): void {
     if (useUIStore.getState().toast) return;
     shown = true;
     unsubs.forEach((u) => u());
-    showToast({ text: vi.status.update.text, actions: [{ label: vi.status.update.reload, onClick: reload }] });
+    showToast({ text: vi.status.update.text, tone: 'info', actions: [{ label: vi.status.update.reload, onClick: reload }] });
   };
   unsubs.push(
     onHashChange(tryShow),

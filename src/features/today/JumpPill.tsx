@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { vi } from '../../copy/vi';
 import { currentLevel } from '../../domain/schedule';
 import type { DateKey, Id, TimelineItem } from '../../domain/types';
+import { useUIStore } from '../../store/uiStore';
 import { Icon } from '../../ui/Icon';
 import styles from './JumpPill.module.css';
 import { pendingSummary, truncateChars } from './rowLines';
@@ -26,7 +27,9 @@ export function JumpPill(props: {
 }) {
   const { next } = pendingSummary(props.items, props.nextId);
   const where = useWhere(props.listRef, next?.id, props.items);
-  if (!next || where === 'in') return null;
+  // A toast takes the same place at the top; the pill steps aside until it is gone.
+  const toast = useUIStore((s) => s.toast);
+  if (!next || where === 'in' || toast) return null;
   const name = truncateChars(currentLevel(next, props.today).text, NAME_MAX_CHARS);
   return (
     <button type="button" className={styles.pill} onClick={() => props.onJump(next.id)}>

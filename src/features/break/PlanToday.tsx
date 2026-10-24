@@ -43,7 +43,7 @@ export function PlanToday({ plan, headingRef }: { plan: BreakPlan; headingRef?: 
 
   const avoid = () => {
     if (avoidedOn(plan, today) >= AVOID_DAILY_CAP) {
-      showToast({ text: r.cap });
+      showToast({ text: r.cap, tone: 'info' });
       return;
     }
     const total = avoidedTotal(plan) + 1;

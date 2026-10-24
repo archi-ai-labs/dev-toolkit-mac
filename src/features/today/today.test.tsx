@@ -390,7 +390,7 @@ describe('storage warnings', () => {
   it('waits for an actionable toast (a check-off with Hoàn tác) before raising the save error', () => {
     setup(day());
     act(() => {
-      useUIStore.setState({ toast: { id: 1, text: 'Đã ghi', actions: [{ label: 'Hoàn tác', onClick: () => {}, undo: true }], durationMs: 10_000 } });
+      useUIStore.setState({ toast: { id: 1, text: 'Đã ghi', tone: 'success', actions: [{ label: 'Hoàn tác', onClick: () => {}, undo: true }], durationMs: 10_000 } });
       useAppStore.setState({ saveState: 'error' });
     });
     expect(toast()?.text).toBe('Đã ghi');
@@ -401,7 +401,7 @@ describe('storage warnings', () => {
   it('skips the deferred save-error toast when saving recovered meanwhile', () => {
     setup(day());
     act(() => {
-      useUIStore.setState({ toast: { id: 1, text: 'Đã ghi', actions: [{ label: 'Hoàn tác', onClick: () => {} }], durationMs: 10_000 } });
+      useUIStore.setState({ toast: { id: 1, text: 'Đã ghi', tone: 'success', actions: [{ label: 'Hoàn tác', onClick: () => {} }], durationMs: 10_000 } });
       useAppStore.setState({ saveState: 'error' });
     });
     act(() => useAppStore.setState({ saveState: 'idle' }));

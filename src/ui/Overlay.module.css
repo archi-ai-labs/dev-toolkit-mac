@@ -145,17 +145,16 @@
   block-size: 0;
 }
 
-/* --footer-bottom: height of a pinned footer on screen (ToastHost sets it from PinnedFooter), which
-   already includes the safe area it pads, so the toast clears its input or primary button. */
+/* At the top, under the safe area, over everything but a dialog's own top layer. Its tone sets the
+   surface (--toast-bg) and what sits on it (--toast-fg): green for success, red for errors, the
+   inverted Mực for a plain notice; each with its icon, so colour is never the only cue. */
 .toast {
+  --toast-bg: var(--color-ink);
+  --toast-fg: var(--color-paper);
   position: fixed;
   z-index: var(--z-toast);
   inset-inline: var(--gutter);
-  inset-block-end: calc(
-    var(--chrome-bottom, 0px) +
-      max(var(--free-bottom, var(--inset-bottom)) + var(--float-bottom, 0px), var(--footer-bottom, 0px)) +
-      var(--space-3)
-  );
+  inset-block-start: calc(var(--inset-top) + var(--space-2));
   max-inline-size: calc(var(--col-max) - 2 * var(--gutter));
   margin-inline: auto;
   display: flex;
@@ -164,20 +163,29 @@
   justify-content: space-between;
   column-gap: var(--space-3);
   min-block-size: 52px;
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
-  background: var(--color-ink);
-  color: var(--color-paper);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  background: var(--toast-bg);
+  color: var(--toast-fg);
   border-radius: var(--radius-md);
-  animation: fade-in var(--dur-fill) var(--ease-out);
+  box-shadow: var(--shadow-float);
+  animation: toast-in var(--dur-fill) var(--ease-out);
+}
+.success {
+  --toast-bg: var(--toast-success);
+  --toast-fg: var(--toast-on-tone);
+}
+.error {
+  --toast-bg: var(--toast-error);
+  --toast-fg: var(--toast-on-tone);
 }
 
-/* Inside an open sheet or dialog the tab bar is covered: sit on the safe area. */
-.toastInOverlay {
-  inset-block-end: calc(var(--inset-bottom) + var(--space-3));
+.toastIcon {
+  flex: none;
+  display: grid;
 }
 
 .toastText {
-  flex: 1 1 12rem;
+  flex: 1 1 11rem;
   padding-block: var(--space-2);
   font: var(--text-body);
 }
@@ -195,17 +203,17 @@
   border-radius: var(--radius-sm);
   font: var(--text-body);
   font-weight: 600;
-  color: var(--color-paper);
+  color: var(--toast-fg);
 }
 
-/* Violet is too dark on the Mực surface: the ring takes the text colour. */
+/* Violet is too dark on the toast's surface: the ring takes the text colour. */
 .toastAction:focus-visible {
-  outline-color: var(--color-paper);
+  outline-color: var(--toast-fg);
   outline-offset: -2px;
 }
 
 /* Feel choices (SPEC §14.4 T1): a row of their own between the text and the actions. At 320px the
-   three fit on one line: about 250px of the 264px content box, 260px with the pressed one's check.
+   three fit on one line: about 250px of the 268px content box, 260px with the pressed one's check.
    The row wraps only as a safety net (page zoom, narrower screens), where it would otherwise run past
    the toast. Giấy on Mực only: violet on the Mực surface fails 3:1. */
 .toastChoices {
@@ -222,26 +230,26 @@
   gap: 2px;
   min-block-size: var(--tap-min);
   padding-inline: var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--color-paper) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--toast-fg) 60%, transparent);
   border-radius: var(--radius-sm);
   font: var(--text-meta);
   font-weight: 600;
   white-space: nowrap;
-  color: var(--color-paper);
+  color: var(--toast-fg);
 }
 
 /* The check takes most of its room from the padding, so a press moves the next choices by 10px, not
    20px, and the row still fits at 320px. */
 .toastChoice[aria-pressed='true'] {
   padding-inline: var(--space-1);
-  border-color: var(--color-paper);
-  background: var(--color-paper);
-  color: var(--color-ink);
+  border-color: var(--toast-fg);
+  background: var(--toast-fg);
+  color: var(--toast-bg);
 }
 
-/* Outside the control, so it shows on the Giấy fill of a pressed choice too. */
+/* Outside the control, so it shows on the filled pressed choice too. */
 .toastChoice:focus-visible {
-  outline-color: var(--color-paper);
+  outline-color: var(--toast-fg);
   outline-offset: 2px;
 }
 
@@ -250,6 +258,13 @@
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
 
@@ -273,8 +288,11 @@
     animation: fade-in 100ms linear;
   }
 
-  .scrim,
-  .toast {
+  .scrim {
     animation-duration: 100ms;
+  }
+
+  .toast {
+    animation: fade-in 100ms linear;
   }
 }

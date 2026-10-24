@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
   type FocusEvent,
   type ReactNode,
   type RefObject,
@@ -16,11 +15,10 @@ import { vi } from '../copy/vi';
 import { FEELS } from '../domain/feel';
 import type { Feel } from '../domain/types';
 import { useCheckInFeel } from '../store/selectors';
-import { closeConfirm, dismissToast, useUIStore, type Toast, type ToastChoices } from '../store/uiStore';
+import { closeConfirm, dismissToast, useUIStore, type Toast, type ToastChoices, type ToastTone } from '../store/uiStore';
 import { Button } from './Button';
 import { cx } from './cx';
-import { footerHeight, subscribeFooterHeight } from './footerInset';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import styles from './Overlay.module.css';
 
 // ---------------------------------------------------------------------------------------------
@@ -339,13 +337,13 @@ function useToastTimer(toast: Toast | null) {
   return { hold, release };
 }
 
-/** Renders useUIStore().toast: bottom, above the jump pill/tab bar and any pinned footer, role=status,
- *  up to 2 action buttons, auto-dismiss after durationMs, fade --dur-fill. Mounted once in AppShell.
+/** Renders useUIStore().toast: at the top, under the safe area (2026-10-24: at the bottom it sat on
+ *  the tab bar and footers), coloured and marked by its tone, role=status, up to 2 action buttons,
+ *  auto-dismiss after durationMs, sliding in over --dur-fill. Mounted once in AppShell.
  *  While a Sheet or Dialog is open the toast shows inside it, so it stays visible and usable. */
 export function ToastHost() {
   const toast = useUIStore((s) => s.toast);
   const overlaySlot = useSyncExternalStore(subscribeSlots, topSlot, () => null);
-  const footer = useSyncExternalStore(subscribeFooterHeight, footerHeight, () => 0);
   const ownLive = useRef<HTMLDivElement>(null);
   const ownPlain = useRef<HTMLDivElement>(null);
   const [ownSlot, setOwnSlot] = useState<ToastSlot | null>(null);
@@ -388,8 +386,6 @@ export function ToastHost() {
             <ToastView
               key={toast.id}
               toast={toast}
-              inOverlay={overlaySlot !== null}
-              footer={footer}
               hold={hold}
               release={release}
               focusWasLost={focusWasLost}
@@ -437,15 +433,15 @@ function usePlacement(toast: Toast | null, target: ToastSlot | null): Placement 
   return toast && current?.id === toast.id ? current : null;
 }
 
+const TONE_ICON: Record<ToastTone, IconName> = { success: 'check', error: 'alert', info: 'info' };
+
 function ToastView(props: {
   toast: Toast;
-  inOverlay: boolean;
-  footer: number;
   hold: (r: Hold) => void;
   release: (r?: Hold) => void;
   focusWasLost: () => boolean;
 }) {
-  const { toast, inOverlay, footer, hold, release, focusWasLost } = props;
+  const { toast, hold, release, focusWasLost } = props;
   const root = useRef<HTMLDivElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
   const autoFocusing = useRef(false);
@@ -491,12 +487,10 @@ function ToastView(props: {
       release('focus');
     }
   };
-  const style = !inOverlay && footer > 0 ? ({ '--footer-bottom': `${footer}px` } as CSSProperties) : undefined;
   return (
     <div
       ref={root}
-      className={cx(styles.toast, inOverlay && styles.toastInOverlay)}
-      style={style}
+      className={cx(styles.toast, styles[toast.tone])}
       onFocus={(e) => {
         if (e.target instanceof HTMLElement) focusedInside.current = e.target;
         if (!autoFocusing.current) hold('focus');
@@ -505,6 +499,9 @@ function ToastView(props: {
       onPointerEnter={() => hold('hover')}
       onPointerLeave={() => release('hover')}
     >
+      <span className={styles.toastIcon} aria-hidden="true">
+        <Icon name={TONE_ICON[toast.tone]} size={20} />
+      </span>
       <p className={styles.toastText}>{toast.text}</p>
       {choices && (
         <ToastChoiceGroup

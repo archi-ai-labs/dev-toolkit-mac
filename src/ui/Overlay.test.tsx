@@ -402,8 +402,8 @@ describe('ToastHost focus', () => {
   });
 });
 
-describe('ToastHost above a pinned footer', () => {
-  it('lifts the shell toast by the footer height, and not inside an overlay', async () => {
+describe('ToastHost with a pinned footer', () => {
+  it('shows the toast at the top with no footer offset, and inside an open sheet', async () => {
     vitest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       return { height: this.textContent?.startsWith('Next') ? 88 : 0 } as DOMRect;
     });
@@ -428,11 +428,11 @@ describe('ToastHost above a pinned footer', () => {
       showToast({ text: 'Saved' });
     });
     const toast = () => screen.getByText('Saved').parentElement;
-    expect(toast()?.style.getPropertyValue('--footer-bottom')).toBe('88px');
+    // At the top since 2026-10-24: a pinned footer at the bottom no longer moves it.
+    expect(toast()?.getAttribute('style')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(within(screen.getByRole('dialog')).getByText('Saved')).toBeInTheDocument();
-    expect(toast()?.style.getPropertyValue('--footer-bottom')).toBe('');
   });
 });
 

@@ -38,7 +38,7 @@ export function NotesFields({ week, onFocusChange }: { week: DateKey; onFocusCha
     // Refused once the week is past its one-day grace (R1 left open from Saturday into Monday): say
     // so, or the typed note would vanish without a word.
     const stored = attempt(() => apply(recordWeeklyReview, input)) !== undefined;
-    if (!stored && text.trim() !== '') showToast({ text: r.notSaved });
+    if (!stored && text.trim() !== '') showToast({ text: r.notSaved, tone: 'error' });
   };
 
   const onBlur = (e: FocusEvent<HTMLElement>) => {

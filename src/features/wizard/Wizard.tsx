@@ -44,7 +44,7 @@ export function Wizard(props: { step: string }) {
   useEffect(() => {
     if (leaving.current || redirectTo === undefined) return;
     if (redirectClear) clearDraft();
-    if (redirectToast) showToast({ text: redirectToast });
+    if (redirectToast) showToast({ text: redirectToast, tone: 'info' });
     go(redirectTo, { replace: true, state: redirectWithin ? wizardState(wizardBase()) : undefined });
   }, [redirectTo, redirectToast, redirectClear, redirectWithin, go]);
 
@@ -105,7 +105,7 @@ export function Wizard(props: { step: string }) {
   /** The data changed under a chosen anchor (another tab, a day rollover): ask for another one. */
   const anchorGone = (e: unknown): boolean => {
     if (!isAnchorError(e)) return false;
-    showToast({ text: vi.wizard.anchor.unavailableAnymore });
+    showToast({ text: vi.wizard.anchor.unavailableAnymore, tone: 'error' });
     patchDraft({ anchor: undefined, anchorRushed: undefined });
     if (step !== 'anchor') go(paths.wizard('anchor'), { state: wizardState(wizardBase()) });
     return true;
@@ -115,7 +115,7 @@ export function Wizard(props: { step: string }) {
   const refused = (e: unknown): boolean => {
     if (anchorGone(e)) return true;
     if (!isDomainError(e)) return false;
-    showToast({ text: reanchor ? vi.wizard.reanchorFailed : vi.wizard.commitFailed });
+    showToast({ text: reanchor ? vi.wizard.reanchorFailed : vi.wizard.commitFailed, tone: 'error' });
     return true;
   };
 

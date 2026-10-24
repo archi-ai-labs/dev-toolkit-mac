@@ -55,7 +55,7 @@ export function LeversChecklist({ habit }: { habit: Habit }) {
   // that points at a deleted entry. Any other refusal is said, so Lưu is never a dead button.
   const save = (next: FourLaws): boolean => {
     if (attempt(() => apply(updateHabit, { id: habit.id, patch: { laws: next } })) === undefined) {
-      showToast({ text: t.saveFailed });
+      showToast({ text: t.saveFailed, tone: 'error' });
       return false;
     }
     setEditing(null);

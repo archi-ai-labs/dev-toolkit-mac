@@ -238,6 +238,7 @@ function useSaveErrorNotice(saveState: SaveState, demo: boolean) {
       if (useAppStore.getState().saveState !== 'error') return;
       showToast({
         text: demo ? `${vi.today.storageSaveError} ${vi.today.storageDemoHint}` : vi.today.storageSaveError,
+        tone: 'error',
         actions: [{ label: vi.today.exportBackup, onClick: () => backup(demo) }],
       });
     };
@@ -262,7 +263,7 @@ function backup(demo: boolean) {
       if (result !== 'cancelled') showToast({ text: demo ? vi.today.exportDoneDemo : vi.today.exportDone });
     },
     // The banner or reminder stays in place, so the user can simply try again.
-    () => showToast({ text: vi.today.exportFailed }),
+    () => showToast({ text: vi.today.exportFailed, tone: 'error' }),
   );
 }
 

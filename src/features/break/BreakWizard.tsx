@@ -140,7 +140,7 @@ export function BreakWizard(props: { entryId: string; step: string }) {
     } catch (e) {
       leaving.current = false;
       if (isDomainError(e)) {
-        showToast({ text: vi.breakPlan.review.failed });
+        showToast({ text: vi.breakPlan.review.failed, tone: 'error' });
         return;
       }
       throw e;

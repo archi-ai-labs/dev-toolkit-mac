@@ -31,7 +31,7 @@ function run<I>(cmd: Command<I>, input: I): boolean {
     return true;
   } catch (e) {
     if (!isDomainError(e)) throw e;
-    showToast({ text: vi.breakPlan.review.failed });
+    showToast({ text: vi.breakPlan.review.failed, tone: 'error' });
     return false;
   }
 }
@@ -225,7 +225,7 @@ function TasksPart(props: {
       setLastTaskOf(null);
     } catch (e) {
       if (isDomainError(e, 'INVALID_INPUT')) setLastTaskOf(taskId);
-      else if (isDomainError(e)) showToast({ text: vi.breakPlan.review.failed });
+      else if (isDomainError(e)) showToast({ text: vi.breakPlan.review.failed, tone: 'error' });
       else throw e;
     }
   };

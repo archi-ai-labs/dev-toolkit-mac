@@ -31,7 +31,8 @@ export type IconName =
   | 'history'
   | 'sunrise'
   | 'arrowDown'
-  | 'arrowUp';
+  | 'arrowUp'
+  | 'alert';
 
 // 24px grid, 2px round strokes and joins, one weight everywhere (2026-10-24: a hand-drawn set was
 // tried and set aside). Drawn, never filled.
@@ -71,6 +72,8 @@ const SHAPES: Record<IconName, ReactNode> = {
   sunrise: <path d="M3 17h18M7 17a5 5 0 0 1 10 0M12 5v2.5M5.6 9.6l1.6 1.6M18.4 9.6l-1.6 1.6M8 20.5h8" />,
   arrowDown: <path d="M12 5v14M6.5 13.5L12 19l5.5-5.5" />,
   arrowUp: <path d="M12 19V5M6.5 10.5L12 5l5.5 5.5" />,
+  // Something went wrong: a ring with an exclamation mark.
+  alert: <path d="M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17zM12 7.5v5.5M12 16.5v.01" />,
 };
 
 /** Inline SVG, currentColor, aria-hidden. Default size 24. */

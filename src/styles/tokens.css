@@ -62,6 +62,10 @@
   --sun-set: #D9482B;
   --moon: #6A55C8;
   --shadow-float: 0 6px 20px rgb(29 26 43 / 0.14);
+  /* Toasts by tone (Overlay): white text at 5.3:1 on the green, 6.4:1 on the red. */
+  --toast-success: #1F7A4A;
+  --toast-error: #A3312A;
+  --toast-on-tone: #FFFFFF;
 
   /* type (Be Vietnam Pro only) */
   --font-ui: 'Be Vietnam Pro', system-ui, sans-serif;
@@ -150,6 +154,7 @@
     --sun-set: #FF6B4A;
     --moon: #E8E4FF;
     --shadow-float: 0 6px 20px rgb(0 0 0 / 0.45);
+    --toast-error: #B23A33;
   }
 }
 
@@ -197,4 +202,5 @@
   --sun-set: #FF6B4A;
   --moon: #E8E4FF;
   --shadow-float: 0 6px 20px rgb(0 0 0 / 0.45);
+  --toast-error: #B23A33;
 }

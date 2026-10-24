@@ -22,7 +22,7 @@ export function ReviewRedirect() {
     if (done.current) return;
     done.current = true;
     if (target.toast !== undefined) {
-      showToast({ text: target.toast });
+      showToast({ text: target.toast, tone: 'info' });
       go(target.to, { replace: true });
     } else {
       // A deep link (depth 0) has no opener below it, so R1 gets no reviewBase.

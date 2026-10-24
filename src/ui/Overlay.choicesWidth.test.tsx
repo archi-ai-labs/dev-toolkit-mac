@@ -61,7 +61,8 @@ describe('toast choices at 320px', () => {
   it('reads its geometry from the stylesheets', () => {
     expect({ gutter, padLeft: px(padLeft), padRight: px(padRight), rowGap, pad, border, ICON, META_PX }).toEqual({
       gutter: 16,
-      padLeft: 16,
+      // 12 since the tone icon leads the toast (2026-10-24); the choices row takes the full width.
+      padLeft: 12,
       padRight: 8,
       rowGap: 8,
       pad: 8,
@@ -75,7 +76,7 @@ describe('toast choices at 320px', () => {
   });
 
   it('fit on one line, with or without a pressed choice (SPEC §14.4: one line, also at 320px)', () => {
-    expect(contentBox(320)).toBe(264);
+    expect(contentBox(320)).toBe(268);
     for (const pressed of [undefined, ...FEELS]) {
       expect(rowWidth(pressed), `pressed: ${pressed ?? 'none'}`).toBeLessThanOrEqual(contentBox(320));
     }

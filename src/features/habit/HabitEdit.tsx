@@ -85,7 +85,7 @@ function EditForm({ habit }: { habit: Habit }) {
       const saved = attempt(() => apply(saveHabitEdit, { id: habit.id, patch, ...(levelText === undefined ? {} : { levelText }) }));
       if (saved === undefined) {
         // The habit changed meanwhile (another tab); the form stays, and Lưu says it did not save.
-        showToast({ text: vi.habit.levers.saveFailed });
+        showToast({ text: vi.habit.levers.saveFailed, tone: 'error' });
         return;
       }
     }
