@@ -67,7 +67,7 @@ describe('demo R1 on Monday', () => {
     expect(screen.getAllByText(/^Tổng cộng \d+ phiếu cho người này\.$/u).length).toBe(3);
   });
 
-  it('H1 offers Nâng lên một chút over R1, H4 says it was missed twice, and no line grades the week', async () => {
+  it('H1 offers Tăng cường độ over R1, H4 says it was missed twice, and no line grades the week', async () => {
     await openDemoReview();
     fireEvent.click(button(r.habit.adviceName(r.habit.upgrade, 'Mở sách, đọc 1 trang')));
     await settle();

@@ -168,7 +168,7 @@ describe('placePhrase', () => {
     );
     expect(vi.wizard.anchor.useAnchorLocation('ở văn phòng')).toBe('Đổi về văn phòng');
     expect(vi.habit.loop.cueText('sau khi ăn tối', 'ở nhà')).toBe('sau khi ăn tối, ở nhà');
-    expect(vi.habit.loop.cuePlaceOnly('ở nhà')).toBe('ở nhà');
+    expect(vi.habit.loop.cuePlaceOnly('ở nhà')).toBe('Ở nhà');
     expect(vi.habit.loop.locationDiffers('ở nhà', 'văn phòng')).toBe(
       'Thói quen ở nhà, còn việc ngay trước ở văn phòng. Làm cùng một chỗ thường dễ nhớ hơn.',
     );

@@ -85,6 +85,7 @@ Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
 | `#/` | T1 Ngày của bạn | If `onboardingStep !== 'done'`, redirect to that step's route |
 | `#/entry/:id` | T1a Entry sheet (over T1) | Unknown id → `/` |
 | `#/habit/:id` | T1b Habit sheet (over T1) | Unknown id → `/` |
+| `#/habit/:id/{tien-do\|muc\|meo\|chinh}` | A page of the T1b sheet | Unknown id → `/`; another page name → `/` |
 | `#/habit/:id/edit` | T1c Edit habit (full screen) | |
 | `#/new/:step` | W Wizard: `identity`, `behavior`, `tiny`, `anchor`, `review` | No draft → `/`. Ratings neither finished nor deferred → `/onboarding/rate`. A step not in `visibleSteps(draft)` → first visible step |
 | `#/identities` | T2 Bạn đang trở thành | |
@@ -383,7 +384,7 @@ Global rules:
 │           Thường là do một trong hai điều:   │
 │           thói quen đang hơi khó, hoặc tín   │
 │           hiệu chưa đủ rõ.                   │
-│           [ Thu nhỏ lại ] [ Đổi việc gắn vào]│
+│           [ Giảm cường độ ] [ Đổi việc gắn vào]│
 │           [ Tạm dừng ]                       │
 │           Giữ nguyên, hôm nay tôi làm        │
 │ 23:30 ●  Đi ngủ                           −  │
@@ -448,10 +449,10 @@ Global rules:
 - After `Làm nhiều hơn`: "Đã ghi là làm nhiều hơn. Mức mỗi ngày vẫn là bản 2 phút."
 - Re-tapping a done check undoes it directly, with the toast "Đã bỏ đánh dấu" and `Hoàn tác`.
 - Check-off never changes row height. Line A swaps text inside a fixed line box.
-- **Feel choices (v1.2, §14.4 "T1 check-off toast with choices").** When `feelAskDue(data, habit, today)` holds, the check-off logs with `askFeel: true` and the toast reads "Đã ghi: {action}. Hôm nay bạn thấy mức này thế nào?". A row of three toggles, `Nhẹ quá`, `Vừa sức` and `Nặng quá` (`role="group"` named by the question, `aria-pressed`), sits above `Làm nhiều hơn` and `Hoàn tác`.
+- **Feel choices (v1.2, §14.4 "T1 check-off toast with choices").** When `feelAskDue(data, habit, today)` holds, the check-off logs with `askFeel: true` and the toast reads "Đã ghi: {action}. Hôm nay bạn thấy cường độ này thế nào?". A row of three toggles, `Nhẹ quá`, `Vừa sức` and `Nặng quá` (`role="group"` named by the question, `aria-pressed`), sits above `Làm nhiều hơn` and `Hoàn tác`.
   - It asks at most once a day across all habits and once a week per habit, never in a habit's first 7 days, and again after a level change. Bonus taps and backfill rows never ask.
   - A tap saves the feel through `setFeel`, extending the check-off's undo snapshot (`extendUndo`), so `Hoàn tác` still removes the check-in with its feel. Tapping the pressed choice clears it. A choice never dismisses the toast or restarts its timer, and the group hides once that check-in is no longer done.
-  - After `Làm nhiều hơn`, the follow-up toast "Đã ghi là làm nhiều hơn. Hôm nay bạn thấy mức này thế nào?" carries the same choices.
+  - After `Làm nhiều hơn`, the follow-up toast "Đã ghi là làm nhiều hơn. Hôm nay bạn thấy cường độ này thế nào?" carries the same choices.
   - Giấy on Mực, with no violet. The three choices fit on one line at 320px.
 
 **Review offer (v1.2, §14.2).** A neutral `Banner` in the foot, after `Thêm thói quen mới` and before the backup reminder row, shown only while `reviewOffered(data, today, nowMin)` holds: from 17:00 on a logical Sunday ("Tuần này sắp qua. Bạn có thể dành khoảng một phút để nhìn lại.") and all day on a logical Monday ("Một tuần đã qua. Bạn có thể dành khoảng một phút để nhìn lại."), while the review week is reviewable, unsaved and not dismissed. Its actions are `Nhìn lại tuần`, which opens R1, and `Để sau` (accessible name "Để sau, nhìn lại tuần"), which runs `dismissWeeklyReview` and shows the toast "Bạn vẫn có thể nhìn lại trong Bản thân.", with focus on `Thêm thói quen mới`. The blocks above the timeline do not change.
@@ -480,125 +481,107 @@ Bottom `<dialog>`, max height 90dvh, 20px top radius, Trang background, `--shado
 
 ### T1b Habit sheet (`#/habit/:id`)
 
+The sheet is grouped (2026-10-24: everything laid out at once read as a pile). The main page holds only today; four items each open a page of the same sheet, `#/habit/:id/{tien-do|muc|meo|chinh}`. Each page has the habit above its title as the way back (`Quay lại {habit}`); that button, Esc, the scrim and the system back all return to the main page, where focus goes back to the item that opened the page. A new page starts at the top with focus on its title (`Sheet` `page` prop).
+
 ```
-┌──────────────────────────────────────────────┐
-│ ───                                          │  grabber
-│ Sau khi pha cà phê, tôi sẽ mở sách, đọc 1    │  Câu nối 20/30 500
-│ trang ở bàn ăn.                              │
-│                                              │
-│ Phiếu cho người đọc sách                     │  Mục
-│ ┌ô-li┬──┬──┬──┬──┬──┬──┬──┬──┬──┬──┬──┬──┬┐  │  ô-li grid, 12-week block
-│ │ ▢ ▢ ▢ ▢ ⊏                                │  │
-│ └───────────────────────────────────────────┘│
-│ Tổng cộng 23 phiếu                           │  Thân 600
-│ Nhịp gần đây: 24 trong 30 lần theo lịch      │  Phụ
-│ Đã quay lại ngay sau khi lỡ: 2 lần           │  Phụ
-│                                              │
-│ Hôm nay                                      │
-│ [   Đã làm   ]  Hôm nay nghỉ                 │
-│                                              │
-│ 5 tuần gần đây                               │
-│  T2  T3  T4  T5  T6  T7  CN                  │
-│  ●   ●   ●   ◉   –   ●   ●                   │
-│  ●   ○   ●   ●   ●   ●   ●                   │
-│  …                                           │
-│                                              │
-│ Mức                                          │
-│ Mỗi ngày: Mở sách, đọc 1 trang               │
-│ Khi đã quen: Đọc sách 20 phút                │
-│ [ Thu nhỏ lại ]                              │
-│                                              │
-│ Vòng thói quen                               │
-│ Tín hiệu: sau khi pha cà phê, ở bàn ăn,      │
-│ thấy cuốn sách                               │
-│ Mong muốn: Thêm                              │
-│ Hành động: mở sách, đọc 1 trang              │
-│ Phần thưởng: gạch chân câu thích nhất        │
-│                                              │
-│ Bốn đòn bẩy                                  │
-│ Dễ thấy     Đặt sách lên bàn ăn         Sửa  │
-│ Hấp dẫn     Sau đó được: lướt tin 5 phút Sửa │
-│ Dễ làm      Thêm                             │
-│ Thỏa mãn    Gạch chân câu thích nhất    Sửa  │
-│                                              │
-│ Chuẩn bị một lần                             │
-│ [✓] Đặt sách lên bàn ăn từ tối hôm trước     │
-│                                              │
-│ Đổi việc gắn vào   Đổi lịch   Sửa            │  text buttons, 44px
-│ Tạm dừng   Thôi thói quen này                │
-│ Vì sao lại là 2 phút?                        │
-└──────────────────────────────────────────────┘
+Main page                                     Tiến độ
+┌────────────────────────────────────┐        ┌────────────────────────────────────┐
+│ ───                                │        │ ‹ Mở sách, đọc 1 trang             │
+│ Mở sách, đọc 1 trang               │ Tiêu đề│ Tiến độ                            │
+│ Sau khi pha cà phê, ở bàn ăn       │ Phụ    │                18                  │ 44/48 700, tím
+│ ┌ Hôm nay ───────────────────────┐ │ card   │                lần                 │
+│ │ Chưa làm                       │ │        │ Tuần này                           │
+│ │ [          Đã làm            ] │ │        │  ●   ●   ⊗   ●   ●   ◌   ·         │ 24px marks
+│ │          Hôm nay nghỉ          │ │        │  T2  T3  T4  T5  T6  Nay CN        │
+│ └────────────────────────────────┘ │        │     ● đã làm  ⊗ lỡ  ☾ nghỉ          │
+│ [▦] Tiến độ                      › │        │ Các tuần trước ›                   │
+│     Đã làm 18 lần                  │        └────────────────────────────────────┘
+│ [⌐] Cường độ                     › │
+│     Khi đã quen: Đọc sách 20 phút  │
+│ [◌] Mẹo cho dễ làm           (3) › │
+│     2 mẹo, còn 1 việc chuẩn bị     │
+│ [≡] Chỉnh thói quen              › │
+│     Lịch, tạm dừng, thôi           │
+└────────────────────────────────────┘
 ```
 
-**Tally block.** Strokes from the last 84 days (12 weeks) for this habit, laid out with `tallyLayout(count, width, 'block')`. The total always shows below it.
+**Main page**
+- The title is the current level (`capitalizeFirst`), with the cue under it in Phụ: "{Sau khi|Khi} {anchor}, ở {location}". The Dễ thấy text is not spliced in: it is a setup instruction with its own row on Mẹo cho dễ làm.
+- The amber missed-twice block sits between the cue and Hôm nay when it applies.
+- Hôm nay is the one card with the day's own buttons (below). The four items are links (`aria-label` = the name, the status line as `aria-describedby`), each a 64px card row with a pencil icon:
 
-**Counts**
-- "Nhịp gần đây: {done} trong {scheduled} lần theo lịch" comes from `recent()` and is hidden when scheduled is 0.
-- "Đã quay lại ngay sau khi lỡ: {n} lần" is hidden when n is 0.
+| Item | Status line |
+|---|---|
+| Tiến độ | "Đã làm {n} lần", or "Chưa làm lần nào" |
+| Cường độ | "Gợi ý: tăng cường độ", "Gợi ý: giảm cường độ" or "Gợi ý: gắn sau việc khác" by `stats.advice`; otherwise "Khi đã quen: {behavior}" |
+| Mẹo cho dễ làm | "{n} mẹo" (filled levers plus the motive), "{n} mẹo, còn {k} việc chuẩn bị" while setup tasks are open, or "Chưa có mẹo nào". While rows are empty, a yellow number (`--color-attention`) before the chevron counts them, read as "Còn {n} mẹo chưa áp dụng"; with "{n} mẹo" it adds up to the five rows. |
+| Chỉnh thói quen | "Lịch, tạm dừng, thôi", or "Có một điều nên xem lại" while `issuesFor` finds an anchor issue |
+
+- The sheet never says "phiếu" (2026-10-24: the word read as strange). The count is "lần".
 
 **Hôm nay**
-- `pending`: primary-size secondary button `Đã làm`, plus text button `Hôm nay nghỉ`. The latter opens chips `Ốm`, `Nghỉ có chủ đích`, `Đi xa, không có tín hiệu`, `Lý do khác`, then toasts "Đã ghi: nghỉ hôm nay. Không tính là lỡ."
+- `pending`: "Chưa làm" (Phụ), a full-width primary `Đã làm`, and the text button `Hôm nay nghỉ` centred under it. The latter opens chips `Ốm`, `Nghỉ có chủ đích`, `Đi xa`, `Lý do khác`, then toasts "Đã ghi: nghỉ hôm nay. Không tính là lỡ."
 - `done`: "Đã làm hôm nay." plus text button `Hôm nay làm nhiều hơn`, a toggle that sets size `more`, and `Bỏ đánh dấu`.
-  - **v1.2 (§14.4 T1b).** The text button `Ghi cảm giác về mức này` (`aria-expanded`) reveals the `FeelGroup`: "Hôm nay bạn thấy mức này thế nào?" (Phụ, Chì) over the three violet secondary toggles `Nhẹ quá`, `Vừa sức` and `Nặng quá` (`role="group"`, `aria-pressed`). They call `setFeel` with no label and no toast; tapping the pressed one clears it. The group opens expanded when today's check-in has `feel` or `feelAsked`.
+  - **v1.2 (§14.4 T1b).** The text button `Ghi cảm giác về cường độ này` (`aria-expanded`) reveals the `FeelGroup`: "Hôm nay bạn thấy cường độ này thế nào?" (Phụ, Chì) over the three violet secondary toggles `Nhẹ quá`, `Vừa sức` and `Nặng quá` (`role="group"`, `aria-pressed`). They call `setFeel` with no label and no toast; tapping the pressed one clears it. The group opens expanded when today's check-in has `feel` or `feelAsked`.
   - The sheet's own `Đã làm` checks `feelAskDue`; when it is true it logs with `askFeel: true` and opens the group expanded. Its toast never carries choices.
 - `skipped`: "Hôm nay nghỉ: {reason}." plus `Bỏ ghi nghỉ`.
+- `notScheduled` and `beforeStart`: their line ("…, nhưng làm vẫn được tính.") and a full-width secondary `Đã làm`.
+- `paused`: "Đang tạm dừng từ {date}." with `Tiếp tục`.
 - Pending, skipped and paused states show no feel control.
 
-**Calendar**
-- 5 weeks, Monday first. The header is T2 T3 T4 T5 T6 T7 CN.
+**Tiến độ** (2026-10-24: the ô-li block, the counts and a five-week table with a legend sentence were too many words)
+- One number: `totalReps`, every rep since the start, over "lần". It never resets after a miss. Mực tím once it is above 0.
+- "Tuần này": seven 24px marks in 44px cells, Monday first, each over its weekday ("T2" … "CN"); today's reads "Nay" in Mực 700 and has a thin Mực ring around its mark.
+- Under the week, always the same three marks and words: đã làm, lỡ, nghỉ (`<ul aria-label="Các dấu trên lịch">`). No hint sentence.
+- `Các tuần trước ›` (`aria-expanded`) shows the earlier weeks since the start week, at most 4, newest first, each under its range "12/10 – 18/10". A habit started this week has no toggle.
 
-| Cell | Shape |
+| Cell | Mark |
 |---|---|
-| done (`twoMinute`) | Filled dot |
-| done (`more`) | Filled dot with an outer ring |
-| missed (confirmed or implicit) | Hollow ring |
-| unconfirmed | Dashed ring |
-| skipped | Short dash |
-| not scheduled, paused, before start | Blank |
-| today | Underlined |
+| done (`twoMinute`) | Mực tím disc with a check |
+| done (`more`) | Smaller disc with a check inside a Mực tím ring |
+| missed (confirmed or implicit) | Chì ring with a cross |
+| unconfirmed, and today when due with nothing logged | Dashed Chì ring |
+| skipped | Soft Chì disc with a moon |
+| not scheduled, paused, before start, future | Small dot |
 
-- Cell labels follow the pattern "Thứ Ba 21/10: đã làm". The words are đã làm, làm nhiều hơn, không làm, chưa ghi, nghỉ, không theo lịch.
-- Cells within `isLoggable` are 44px buttons. A tap opens a small menu: `Đã làm`, `Nghỉ có lý do`, `Không làm`, `Chưa ghi`.
+- Cell labels follow the pattern "Thứ Ba 21/10: đã làm". The words are đã làm, làm nhiều hơn, lỡ, chưa ghi, nghỉ, không có lịch, chưa tới.
+- Cells within `isLoggable` are 44px buttons. A tap opens a small menu: `Đã làm`, `Nghỉ có lý do`, `Lỡ`, `Chưa ghi`.
 
-**Mức**
-- "Mỗi ngày: {currentLevel.text}" and "Khi đã quen: {behavior}".
-- `Thu nhỏ lại` is always visible. It opens a dialog "Nhỏ hơn nữa là gì?" with placeholder "Ví dụ: chỉ lấy sách ra khỏi giá", then `Lưu` and `Hủy`. Saving shows the toast "Đã thu nhỏ. Từ hôm nay, mức này là đủ."
-- **Upgrade** (only when `stats.advice` is `{ kind: 'upgrade' }`, which needs `upgradeEligibility.eligible` and a rhythm other than `missedTwice`):
-  - Line: "Bạn đã làm đều {done} trong {window} lần gần nhất ở mức này, hơn 3 tuần rồi. Nếu thấy nhẹ, có thể nâng một chút."
-  - Button `Nâng mức` opens a dialog "Mức tiếp theo là gì?", placeholder = behavior, note "Nâng một chút thôi. Lúc nào thấy nặng, thu nhỏ lại chỉ một chạm.", then `Lưu` and `Hủy`.
+**Cường độ**
+- "Bây giờ" over the current level in a card (Thân 600), then "Khi đã quen" over `behavior`.
+- `Giảm cường độ` is always visible. It opens a dialog "Nhẹ hơn nữa thì bạn sẽ làm gì?" with placeholder "Ví dụ: chỉ lấy sách ra khỏi giá", then `Lưu` and `Hủy`. Saving shows the toast "Đã giảm cường độ. Từ hôm nay, làm như vậy là đủ."
+- **Upgrade** (only when `stats.advice` is `{ kind: 'upgrade' }`, which needs `upgradeEligibility.eligible` and a rhythm other than `missedTwice`): `Tăng cường độ` opens a dialog "Từ nay mỗi lần bạn sẽ làm gì?", placeholder = behavior, note "Chỉ nên tăng một chút. Lúc nào thấy nặng, bạn có thể giảm lại ngay.", then `Lưu` and `Hủy`. After saving, focus waits on the new bar.
 - **Advice (v1.2, §14.4 T1b).** The advice line and buttons come from `stats.advice` (§8.5), and exactly one row applies. A feel never changes a level by itself and never makes an upgrade eligible sooner.
 
 | `advice` | Advice line | Buttons |
 |---|---|---|
-| `{ upgrade, reason: 'steady' }` | The upgrade line above | `Thu nhỏ lại`, `Nâng mức` |
-| `{ upgrade, reason: 'light' }` | "Bản 2 phút vốn nhẹ là đúng ý. Bạn đã làm đều {done} trong {window} lần gần nhất, hơn 3 tuần rồi. Muốn thì nâng một chút. Giữ nguyên cũng tốt." on a `start` level; otherwise "Hai lần gần đây bạn thấy mức này nhẹ quá, và đã làm đều {done} trong {window} lần gần nhất. Muốn thì nâng một chút. Giữ nguyên cũng tốt: thấy nhàm mà vẫn làm là chuyện bình thường." | `Thu nhỏ lại`, `Nâng mức` |
-| `{ shrink }` | "Lần gần đây bạn thấy mức này nặng quá. Thu nhỏ lại một chút cũng được, bước nhỏ hơn vẫn tính là đã làm." | `Thu nhỏ lại` |
-| `{ cue }` | "Mức này đã nhẹ mà vẫn có hôm bị lỡ. Khi đó thường là do tín hiệu bắt đầu chưa rõ, không phải do độ khó." | `Thu nhỏ lại`, `Đổi việc gắn vào` |
-| `null` | none | `Thu nhỏ lại` |
+| `{ upgrade, reason: 'steady' }` | "Bạn đã làm {done} trong {window} lần gần nhất, hơn 3 tuần rồi. Thấy nhẹ thì tăng một chút." | `Giảm cường độ`, `Tăng cường độ` |
+| `{ upgrade, reason: 'light' }` | "Bản 2 phút nhẹ là để dễ bắt đầu. Bạn đã làm {done} trong {window} lần gần nhất, muốn thì tăng một chút." on a `start` level; otherwise "Hai lần gần đây bạn thấy nhẹ quá, và đã làm {done} trong {window} lần gần nhất. Muốn thì tăng một chút, giữ nguyên cũng tốt." | `Giảm cường độ`, `Tăng cường độ` |
+| `{ shrink }` | "Lần gần nhất bạn thấy nặng quá. Bước nhỏ hơn vẫn tính là đã làm." | `Giảm cường độ` |
+| `{ cue }` | "Cường độ này đã nhẹ mà vẫn có hôm lỡ. Có thể việc ngay trước chưa đủ để nhắc bạn bắt đầu." | `Giảm cường độ`, `Gắn sau việc khác` |
+| `null` | none | `Giảm cường độ` |
 
-- **Recent line.** "Gần đây bạn thấy mức này {counts}." (for example "nhẹ quá 2 lần, vừa sức 1 lần") shows only when `advice` is `null` and `feel.recent` is not empty, the missed-twice state included.
-- **"Vì sao hỏi điều này?"** opens `#/about/vua-suc`. It shows under the advice line, or under the recent line, whenever `feel.recent` is not empty.
-- **Missed twice (a v1 change).** `advice` is `null` while `rhythm.state === 'missedTwice'`, so `Nâng mức` and every advice line are hidden next to the amber block. v1 could show both.
+- **Recent line.** "Gần đây bạn thấy cường độ này {counts}." (for example "nhẹ quá 2 lần, vừa sức 1 lần") shows only when `advice` is `null` and `feel.recent` is not empty, the missed-twice state included.
+- **Links** under the buttons: "Vì sao lại là 2 phút?" (`#/about/hai-phut`) always, and "Vì sao hỏi điều này?" (`#/about/vua-suc`) whenever `feel.recent` is not empty.
+- **Missed twice (a v1 change).** `advice` is `null` while `rhythm.state === 'missedTwice'`, so the upgrade and every advice line are hidden; the amber block on the main page is the only advice.
 - `shrinkHabit` and `levelUpHabit` also clear `feel` and `feelAsked` from that habit's check-in dated today, so a rating given just before a level change never counts toward the new level. `progress.feelAskedOn` stays, so no other habit is asked that day.
 
-**Vòng thói quen**
-- Tín hiệu = "{sau khi|khi} {anchor}, ở {location}". The Dễ thấy text is not spliced in: it is a setup instruction ("Đặt sách lên bàn ăn từ tối hôm trước") and already has its own row under Bốn đòn bẩy.
-- Mong muốn = `laws.motive`. Hành động = current level. Phần thưởng = `satisfying.reward`.
-- Missing parts show a `Thêm` text button that opens the inline field.
-- Anchor issues (`issuesFor`) follow as Phụ lines. A paused anchor habit is named by its current level (`anchorLabel`): "“{label}” đang tạm dừng nên chưa có gì nhắc bạn bắt đầu thói quen này."
+**Mẹo cho dễ làm**
+- Five rows: Dễ thấy, Hấp dẫn, Dễ làm, Thỏa mãn (`satisfying.reward`, the only reward field) and Mong muốn (`laws.motive`). Each row is its name (Thân 600) over its value, with `Sửa` on the right. An empty row shows its question in Chì instead ("Để gì, ở đâu cho dễ thấy?", "Xong thì được làm việc gì bạn thích?", "Chuẩn bị gì trước cho nhanh?", "Xong rồi, điều gì làm bạn dễ chịu?", "Bạn thật sự muốn điều gì?") with `Thêm`.
+- Rows are edited inline with the fields from Flow B. Then "Chuẩn bị một lần": ticking a task shows the toast "Đã xong một việc chuẩn bị. Từ giờ, bắt đầu thói quen này sẽ dễ hơn."
 
-**Bốn đòn bẩy rows** are edited inline with the fields from Flow B. Ticking a task shows the toast "Xong một việc chuẩn bị. Từ giờ bắt đầu sẽ nhẹ hơn."
+**Chỉnh thói quen**: full-width rows, each named by its action with one line in Chì (its description), and `Thôi thói quen này` apart below in `--color-danger`.
 
-**Actions**
-- **`Đổi việc gắn vào`** opens `/new/anchor` in re-anchor mode: the draft is seeded from the habit, and Tiếp calls `reanchorHabit`.
-- **`Đổi lịch`** opens a dialog with the schedule segmented control, then `Lưu` (`changeSchedule`).
-- **`Sửa`** goes to `/habit/:id/edit`.
-- **`Tạm dừng`** opens a dialog "Tạm dừng đến khi bạn bật lại. Phiếu đã có vẫn giữ nguyên." with `Tạm dừng` and `Hủy`.
-  - While paused, the sheet shows "Đang tạm dừng từ {date}." with `Tiếp tục`.
-- **`Thôi thói quen này`** opens a dialog "Thói quen này sẽ rời khỏi ngày của bạn. Phiếu đã có vẫn được giữ cho người {statement}." with `Thôi thói quen này` and `Giữ lại`.
-  - When dependents are lifted, the toast reads "“{dep}” giờ gắn sau “{newAnchorLabel}”."
+| Row | Line | Does |
+|---|---|---|
+| `Sửa nội dung` | Tên việc, nơi làm, giờ | Goes to `/habit/:id/edit` |
+| `Đổi lịch` | The schedule (`scheduleLabel`) | Dialog with the schedule control, then `Lưu` (`changeSchedule`) |
+| `Gắn sau việc khác` | Đang sau: {anchor} | `/new/anchor` in re-anchor mode; leaving it returns to this page (`reanchorSheet` in the history state) |
+| `Tạm dừng` (active only) | Những ngày dừng không tính là lỡ | Dialog "Tạm dừng thói quen này? Những ngày tạm dừng không tính là lỡ, các lần đã làm vẫn được giữ." with `Tạm dừng` and `Hủy`; confirming returns to the main page with focus on Hôm nay, where `Tiếp tục` is |
+| `Thôi thói quen này` | Có thể hoàn tác ngay sau đó | Dialog "Thói quen này sẽ rời khỏi ngày của bạn. Các lần đã làm vẫn được tính cho người {statement}." with `Thôi thói quen này` and `Giữ lại`; confirming closes the whole sheet (unwinding to the main page's `habitBase` first) |
 
-**The amber missed-twice block** is repeated at the top of the sheet when it applies.
+- Anchor issues (`issuesFor`) follow the `Gắn sau việc khác` row as Phụ lines. A paused anchor habit is named by its current level (`anchorLabel`): "“{label}” đang tạm dừng nên chưa có gì nhắc bạn bắt đầu thói quen này."
+- When dependents are lifted by retiring, the toast reads "“{dep}” giờ gắn sau “{newAnchorLabel}”."
 
 ### T1c Edit habit (`#/habit/:id/edit`)
 
@@ -644,7 +627,7 @@ Wizard frame:
 **W-tiny**
 - Title "Phiên bản 2 phút là gì?", sub "Bước nhỏ nhất vẫn tính là đã làm. Đây là mức bạn ghi lại mỗi ngày."
 - Suggestion chips come from `suggestTwoMinute(behavior)` (§8.6). A tap fills the input.
-- Warning (when `exceedsTwoMinutes`): "Phiên bản này có vẻ dài hơn 2 phút. Thử chỉ bước đầu tiên thôi." with `Thu nhỏ lại` (focuses the input and selects its text) and `Giữ nguyên`.
+- Warning (when `exceedsTwoMinutes`): "Phiên bản này có vẻ dài hơn 2 phút. Thử chỉ bước đầu tiên thôi." with `Giảm cường độ` (focuses the input and selects its text) and `Giữ nguyên`.
 - Footnote "“{behavior}” được giữ làm mức sau này. Bạn tự quyết khi nào nâng lên." and link "Vì sao lại là 2 phút?" opening `#/about/hai-phut`.
 - Primary `Tiếp`. Missing message: "Viết phiên bản 2 phút."
 
@@ -938,7 +921,7 @@ Rules on the path:
 | `missedTwice` | Amber block (copy as in the T1 wireframe) | See below |
 
 Amber block actions:
-- **`Thu nhỏ lại`** (for "thói quen đang hơi khó"): the shrink dialog.
+- **`Giảm cường độ`** (for "thói quen đang hơi khó"): the shrink dialog.
 - **`Đổi việc gắn vào`** (for "tín hiệu chưa đủ rõ"): re-anchor mode.
 - **`Tạm dừng`:** the pause dialog.
 - **Text button `Giữ nguyên, hôm nay tôi làm`:** hides the block for today (`habit.rhythmAckOn = today`, a transient field kept in `progress.rhythmAck[habitId]`). The pending-after-miss shape stays.
@@ -2036,11 +2019,12 @@ src/features/wizard/StepTiny.tsx
 src/features/wizard/StepAnchor.tsx       picker, collapsed prefill, warnings
 src/features/wizard/StepReview.tsx       summary, levers disclosure, start
 src/features/wizard/LeversFields.tsx     four laws + motive fields (also used in edit)
-src/features/habit/HabitSheet.tsx        T1b
-src/features/habit/DotCalendar.tsx       5-week grid with loggable cells
-src/features/habit/LoopChain.tsx         Vòng thói quen
-src/features/habit/LeversChecklist.tsx   Bốn đòn bẩy rows
-src/features/habit/LevelSection.tsx      Mức, shrink/upgrade dialogs; v1.2 advice lines and buttons
+src/features/habit/HabitSheet.tsx        T1b main page, its four items and the page routing
+src/features/habit/ProgressPage.tsx      Tiến độ: the count over the week
+src/features/habit/DotCalendar.tsx       this week's marks, the three-mark legend, earlier weeks, day menu
+src/features/habit/LevelSection.tsx      Cường độ, shrink/upgrade dialogs; v1.2 advice lines and buttons
+src/features/habit/LeversChecklist.tsx   Mẹo cho dễ làm: four levers, the motive, setup tasks
+src/features/habit/ManagePage.tsx        Chỉnh thói quen: actions and anchor issues
 src/features/habit/FeelGroup.tsx         v1.2: Hôm nay feel toggles
 src/features/habit/HabitEdit.tsx         T1c
 src/features/identities/IdentitiesScreen.tsx  T2
@@ -2128,15 +2112,15 @@ Timeline geometry and check-off
 
 Rhythm (verified with demo data)
 - [ ] H5 shows the backfill row "Hôm qua chưa ghi: …" with 3 one-tap answers. "chưa làm" never appears for unconfirmed days.
-- [ ] H3 shows "Hôm qua lỡ một lần, chuyện bình thường. …". H4 shows the amber block with cause wording, "Thu nhỏ lại", "Đổi việc gắn vào", "Tạm dừng" and "Giữ nguyên, hôm nay tôi làm".
+- [ ] H3 shows "Hôm qua lỡ một lần, chuyện bình thường. …". H4 shows the amber block with cause wording, "Giảm cường độ", "Đổi việc gắn vào", "Tạm dừng" and "Giữ nguyên, hôm nay tôi làm".
 - [ ] Marking a demo habit's two latest days unlogged turns the amber block into confirmation rows. No shrink suggestion appears until both days are answered "Không làm".
 - [ ] Each check state differs by shape: pending, pending-after-miss, done, skipped, unscheduled, paused, before start.
 
 Habit sheet and Bản thân
 - [ ] The habit sheet shows "Tổng cộng n phiếu", "Nhịp gần đây: …" and "Đã quay lại ngay sau khi lỡ: …". There is no "lần gần nhất lỡ hai lần" metric anywhere.
 - [ ] The calendar distinguishes done, more, missed, unconfirmed and skipped by shape. Cells within 7 days are editable.
-- [ ] "Thu nhỏ lại" is always visible. On demo H1, "Nâng mức" appears. A newly shrunk level hides it until 21 days pass.
-- [ ] While a habit is missed twice, Mức shows no `Nâng mức`.
+- [ ] "Giảm cường độ" is always visible. On demo H1, "Tăng cường độ" appears. A newly shrunk level hides it until 21 days pass.
+- [ ] While a habit is missed twice, Mức shows no `Tăng cường độ`.
 - [ ] Bản thân shows the cumulative total as the headline and the rolling counts labelled "Nhịp gần đây".
 
 Entry delete and re-anchor
@@ -3626,7 +3610,7 @@ This section is the build spec for v1.2. Where it conflicts with §0–§13, thi
 1. **Nhìn lại tuần (weekly review).** One full screen, R1 (`#/review/:week`), covering one Monday-to-Sunday week. It shows, in this order:
    - last week's "Tuần tới bạn muốn thử chỉnh gì?" note, when there is one;
    - the existing backfill rows for days in that week that have not been answered;
-   - **Tuần qua**: one block per identity, made of the identity sentence (it opens its editor), a strip of the strokes added that week, the cumulative count, and under it that identity's habits, each described in at most two plain sentences. When a habit has `Nâng mức` or `Thu nhỏ lại` advice right now, a button opens that dialog without leaving R1;
+   - **Tuần qua**: one block per identity, made of the identity sentence (it opens its editor), a strip of the strokes added that week, the cumulative count, and under it that identity's habits, each described in at most two plain sentences. When a habit has `Tăng cường độ` or `Giảm cường độ` advice right now, a button opens that dialog without leaving R1;
    - **Đang bớt**: each live break plan's week, given as avoidances (only when there were any), slip cue notes, and a pointer when the plan needs a check or review;
    - **Ngày bình thường**: when one is due, an offer to re-tell and re-rate the day;
    - three optional one-line notes.
@@ -3638,7 +3622,7 @@ This section is the build spec for v1.2. Where it conflicts with §0–§13, thi
    - S3 shows what changed against the previous run: ratings that changed, entries that are new, entries that are gone, how many stayed the same, habits that were built or retired in between, and plans that were started in between.
 
    Each finished re-run is stored as a `ScorecardRun` snapshot. Existing v2 users get a baseline snapshot from the migration.
-3. **Cảm giác vừa sức (Goldilocks feel rating).** A check-off on the Ngày row can turn the toast into "Đã ghi: {action}. Hôm nay bạn thấy mức này thế nào?" with three choices: `Nhẹ quá`, `Vừa sức` and `Nặng quá`.
+3. **Cảm giác vừa sức (Goldilocks feel rating).** A check-off on the Ngày row can turn the toast into "Đã ghi: {action}. Hôm nay bạn thấy cường độ này thế nào?" with three choices: `Nhẹ quá`, `Vừa sức` and `Nặng quá`.
    - It asks at most once a week per habit and at most once a day across all habits. It never asks in a habit's first 7 days. It asks again on the first check-off after a level change.
    - The same control can be opened from the habit sheet's "Hôm nay".
    - One "Nặng quá" adds a shrink line to Mức. Two "Nhẹ quá" in a row change only the wording of the upgrade offer that v1 already makes. "Nhẹ quá" combined with misses points to the cue, not to the difficulty. Nothing ever changes automatically.
@@ -3659,9 +3643,9 @@ This section is the build spec for v1.2. Where it conflicts with §0–§13, thi
 - **Offered, never pushed.** There are no notifications, badges, dots or tab marks. The Ngày offer appears in the foot of Ngày only from 17:00 on Sunday and all day Monday (logical days). `Để sau`, or leaving R1 without saving, hides the offer for that week. Skipped weeks never pile up (§14.2).
 - **Hold identities loosely.** Each identity sentence on R1 is a row that opens its editor. One note under the section says that a "Tôi là người…" sentence can change.
 - **Scorecard without judgement.** S3 uses Mực and Chì only for entries, with no green and no red, and puts changes in one neutral group, "Đánh giá đã đổi". It closes with "Không có thay đổi nào là đúng hay sai…". Only built habits use Mực tím (§1 color rule).
-- **Goldilocks is advice, not automation.** A feel rating never changes a level. It only changes which line and button appear in Mức. `Thu nhỏ lại` is always available.
+- **Goldilocks is advice, not automation.** A feel rating never changes a level. It only changes which line and button appear in Mức. `Giảm cường độ` is always available.
 - **Standardize before you optimize.** A feel rating never makes an upgrade eligible sooner. "Nhẹ quá" only rewords the offer v1 already makes (12 of 14 counted days, 21 days on the level). The two-minute version is meant to feel light, and the copy says so.
-- **Never miss twice wins.** While a habit is `missedTwice`, the amber block is the only advice. There is no advice line and no `Nâng mức` (this is a v1 change). The fact line "Gần đây bạn thấy mức này…" stays.
+- **Never miss twice wins.** While a habit is `missedTwice`, the amber block is the only advice. There is no advice line and no `Tăng cường độ` (this is a v1 change). The fact line "Gần đây bạn thấy cường độ này…" stays.
 - **Confirm before you reflect.** R1 puts the unanswered backfill rows for its week above the habits, so the user answers before reading.
 
 **How the three features connect**
@@ -3756,7 +3740,7 @@ weeklyReviews[week − 7].next ────────────────�
 |---|---|---|
 | Weekly review | The Ngày foot offer (Sunday from 17:00, Monday); Bản thân top row "Nhìn lại tuần" (while the review week is reviewable and unsaved); About card `nhin-lai` → `Nhìn lại tuần` | Bản thân "Nhìn lại" › "Các lần trước" lists saved weeks that have a note. Each opens R1 in notes mode, or in full mode when it is the current review week |
 | Scorecard re-run | R1 "Ngày bình thường" (when due); Bản thân "Nhìn lại" › "Kể lại ngày bình thường" | "Các lần trước" lists every run that has a predecessor. Each opens S3. The baseline is never a row |
-| Feel rating | The check-off toast on a Ngày row, when due | Habit sheet "Hôm nay" (done) › `Ghi cảm giác về mức này`; the Mức advice line or "Gần đây bạn thấy mức này…" |
+| Feel rating | The check-off toast on a Ngày row, when due | Habit sheet "Hôm nay" (done) › `Ghi cảm giác về cường độ này`; the Mức advice line or "Gần đây bạn thấy cường độ này…" |
 
 The toast from the habit sheet's own `Đã làm` never carries choices. The sheet opens its feel group expanded instead.
 
@@ -4057,7 +4041,7 @@ The screens reuse `Screen`, `StepHeader`, `PinnedFooter`, `RowButton`, `SectionH
   - tapping the pressed choice calls `onPick(null)`, which clears it.
 
   A choice **never dismisses** the toast, and the toast object is never replaced, so the timer is not restarted. The pointer hold works as in v1. The focus hold works as in v1, with one rule for choices. A choice pressed with a key or an assistive technology while it has focus (click `detail` 0) keeps the toast held until focus leaves it. That includes the choice the follow-up toast focused itself. A tap on the focused choice (`detail` 1 or more) releases the focus hold, because Chrome and Firefox (Android included) focus a tapped button, and nothing would blur it. A pick on a choice that does not have focus changes no hold. Safari and iPad never focus a tapped button, so focus on another control of the toast, such as `Hoàn tác`, still holds the toast until that control blurs. A click with `detail` 0 on a choice without focus never holds. When that check-in is no longer done, the group hides itself.
-- **Group name.** The choices are a `role="group"` named `vi.habit.feel.askToast`, the toast line's own question ("Hôm nay bạn thấy việc này nhẹ hay nặng?"), so a screen reader hears the question once, in Ngày's plain words. The sheet's `FeelGroup` keeps `vi.habit.feel.ask` ("mức này"), because it sits under the Mức mỗi lần heading.
+- **Group name.** The choices are a `role="group"` named `vi.habit.feel.askToast`, the toast line's own question ("Hôm nay bạn thấy việc này nhẹ hay nặng?"), so a screen reader hears the question once, in Ngày's plain words. The sheet's `FeelGroup` keeps `vi.habit.feel.ask` ("cường độ này"), because it sits under the Cường độ heading.
 - **Never blocks.** The check is saved before the toast appears. Ignoring the toast leaves only `feelAsked` on the check-in.
 - **Undo.** `Hoàn tác` restores the snapshot taken before the check-off, which removes the check-in, its feel and its `feelAsked`. The next check-off asks again.
 - **`Làm nhiều hơn`.** It stays unlabelled as in v1 and drops the undo snapshot. Its follow-up toast carries the same `choices`, with the text `vi.habit.feel.toastMore`. `setSize` keeps `feel` and `feelAsked`. Taps after that apply unlabelled, because `extendUndo` finds no matching snapshot.
@@ -4077,9 +4061,9 @@ The screens reuse `Screen`, `StepHeader`, `PinnedFooter`, `RowButton`, `SectionH
 │ Hôm nay                                      │  Mục
 │ Đã làm hôm nay.                              │
 │ Hôm nay làm nhiều hơn   Bỏ đánh dấu          │
-│ Ghi cảm giác về mức này                      │  text button (collapsed state)
+│ Ghi cảm giác về cường độ này                      │  text button (collapsed state)
 │ ── expanded: ──                              │
-│ Hôm nay bạn thấy mức này thế nào?            │  Phụ, Chì (group name)
+│ Hôm nay bạn thấy cường độ này thế nào?            │  Phụ, Chì (group name)
 │ [ Nhẹ quá ] [✓ Vừa sức ] [ Nặng quá ]        │  FeelGroup, secondary sm, 44px
 │ …                                            │
 │ Mức                                          │  Mục
@@ -4089,10 +4073,10 @@ The screens reuse `Screen`, `StepHeader`, `PinnedFooter`, `RowButton`, `SectionH
 │ 14 trong 14 lần gần nhất, hơn 3 tuần rồi.    │
 │ Muốn thì nâng một chút. Giữ nguyên cũng tốt. │
 │ Vì sao hỏi điều này?                         │  link → #/about/vua-suc
-│ [ Thu nhỏ lại ] [ Nâng mức ]                 │
+│ [ Giảm cường độ ] [ Tăng cường độ ]           │
 ```
 
-- **Hôm nay (done state only, scheduled or bonus).** The text button `Ghi cảm giác về mức này` reveals the `FeelGroup`.
+- **Hôm nay (done state only, scheduled or bonus).** The text button `Ghi cảm giác về cường độ này` reveals the `FeelGroup`.
   - The group opens expanded when today's check-in has `feel` or `feelAsked`.
   - The sheet's own `Đã làm` checks `feelAskDue`. When it is true, it logs with `askFeel: true` and opens the group expanded. Its toast carries no choices.
   - The group calls `setFeel` without a label or toast. Pressed and toggle-off work as on the toast.
@@ -4102,15 +4086,15 @@ The screens reuse `Screen`, `StepHeader`, `PinnedFooter`, `RowButton`, `SectionH
 
 | `advice` | Advice line | Buttons |
 |---|---|---|
-| `{ upgrade, reason: 'steady' }` | v1 `upgradeLine(done, window)` | `Thu nhỏ lại`, `Nâng mức` |
-| `{ upgrade, reason: 'light' }` | `feel.adviceLightStart(done, window)` when `currentLevel.reason === 'start'`, else `feel.adviceLight(done, window)` | `Thu nhỏ lại`, `Nâng mức` |
-| `{ shrink }` | `feel.adviceHeavy` | `Thu nhỏ lại` |
-| `{ cue }` | `feel.adviceCue` | `Thu nhỏ lại`, `Đổi việc gắn vào` (`useStartReanchor`, as in the amber block) |
-| `null` | none | `Thu nhỏ lại` |
+| `{ upgrade, reason: 'steady' }` | v1 `upgradeLine(done, window)` | `Giảm cường độ`, `Tăng cường độ` |
+| `{ upgrade, reason: 'light' }` | `feel.adviceLightStart(done, window)` when `currentLevel.reason === 'start'`, else `feel.adviceLight(done, window)` | `Giảm cường độ`, `Tăng cường độ` |
+| `{ shrink }` | `feel.adviceHeavy` | `Giảm cường độ` |
+| `{ cue }` | `feel.adviceCue` | `Giảm cường độ`, `Đổi việc gắn vào` (`useStartReanchor`, as in the amber block) |
+| `null` | none | `Giảm cường độ` |
 
-- **Recent line.** "Gần đây bạn thấy mức này {counts}." shows only when `advice` is `null` and `feel.recent` is not empty. That includes the missedTwice state, where it is a plain fact.
+- **Recent line.** "Gần đây bạn thấy cường độ này {counts}." shows only when `advice` is `null` and `feel.recent` is not empty. That includes the missedTwice state, where it is a plain fact.
 - **"Vì sao hỏi điều này?"** shows under the advice line, or under the recent line, whenever `feel.recent` is not empty. Like every habit sheet link, its tap area is its text and at least 44px tall (`justify-self: start` in the section grid). It is not a full-width strip above the level buttons.
-- **Missed twice.** `advice` is `null` while `rhythm.state === 'missedTwice'`, so `Nâng mức` is hidden next to the amber block. **This is a v1 change:** v1 could show both.
+- **Missed twice.** `advice` is `null` while `rhythm.state === 'missedTwice'`, so `Tăng cường độ` is hidden next to the amber block. **This is a v1 change:** v1 could show both.
 - **Dialogs.** The shrink and upgrade dialogs do not change. `shrinkHabit` and `levelUpHabit` also clear `feel` and `feelAsked` from that habit's check-in dated today (§14.6). A rating given just before a level change therefore never counts toward the new level and never blocks that habit's next ask, the next day. `progress.feelAskedOn` stays, so the day's one ask stays used and no other habit is asked that day.
 
 #### R1 Nhìn lại tuần (`#/review/:week`, full mode)
@@ -4134,7 +4118,7 @@ The wireframe shows the demo on Monday 19/10/2026.
 │ Tổng cộng 74 phiếu.                          │  Phụ
 │   Mở sách, đọc 1 trang                     › │  RowButton → /habit/:id
 │   Đã làm 9 lần trong tuần qua.               │  sub
-│   Nâng mức                                   │  text button 44px → UpgradeDialog
+│   Tăng cường độ                              │  text button 44px → UpgradeDialog
 │ Tôi là người giữ sức khỏe                  › │
 │ ▢ ⊏                                          │
 │ Tổng cộng 41 phiếu.                          │
@@ -4183,7 +4167,7 @@ The wireframe shows the demo on Monday 19/10/2026.
   - **Strip.** When `added > 0`, a `Tally size="strip"` over `strokes`, with `role="img"` and the label `votesStripLabel(total, added, statement)`, followed by `votesTotal(total)`.
   - **No votes this week.** No strip is drawn. The line is `votesKept(total)`, or `votesZero` when `total === 0`.
   - **Habits.** One `RowButton` per `WeekHabitRow`, indented one step (`--space-4`). The label is the current two-minute text and the sub is `habitWeekLine(row)` (§14.7).
-  - **Advice button.** When `advice.kind` is `upgrade` or `shrink`, a 44px text button `Nâng mức` or `Thu nhỏ lại` follows, with the accessible name `adviceName(label, text)`. It opens the dialog over R1. After a save, the advice is recomputed and the button goes away.
+  - **Advice button.** When `advice.kind` is `upgrade` or `shrink`, a 44px text button `Tăng cường độ` or `Giảm cường độ` follows, with the accessible name `adviceName(label, text)`. It opens the dialog over R1. After a save, the advice is recomputed and the button goes away.
   - **Note.** `identityNote` appears once, at the end of the section.
 - **Đang bớt.** One `RowButton` per entry in `summary.plans`, with the label `plan.row(entry.label)` and the sub `planWeekLine(p)`. Its target is `paths.breakReflect(id)` when `reviewDue`, else `paths.breakPlan(id)`.
 - **Ngày bình thường.** Shows only when `rerunDue`.
@@ -4351,10 +4335,10 @@ No change.
 | Control | Name | Notes |
 |---|---|---|
 | Toast choices | `role="group"`, `aria-label` "Hôm nay bạn thấy việc này nhẹ hay nặng?" (`vi.habit.feel.askToast`) | Buttons "Nhẹ quá", "Vừa sức", "Nặng quá" with `aria-pressed`. The toast text is already announced by the toast slot |
-| Sheet `FeelGroup` | `aria-label` "Hôm nay bạn thấy mức này thế nào?" (`vi.habit.feel.ask`), under Mức mỗi lần; the reveal button is "Ghi cảm giác về mức này" with `aria-expanded` | Same buttons |
+| Sheet `FeelGroup` | `aria-label` "Hôm nay bạn thấy cường độ này thế nào?" (`vi.habit.feel.ask`), under Cường độ; the reveal button is "Ghi cảm giác về cường độ này" with `aria-expanded` | Same buttons |
 | Review offer | Banner text as shown; buttons "Nhìn lại tuần", and "Để sau, nhìn lại tuần" (visible text "Để sau") | Not a live region |
 | R1 identity row | "Sửa câu: Tôi là người {statement}" | |
-| R1 advice button | "Nâng mức: {two-minute text}" or "Thu nhỏ lại: {two-minute text}" | |
+| R1 advice button | "Tăng cường độ: {two-minute text}" or "Giảm cường độ: {two-minute text}" | |
 | Check control | Unchanged: "Đã làm: {action}" | |
 
 - **Bản thân.** Only the top row and the "Nhìn lại" section are new. The identity tallies, counts and plan rows do not change.
@@ -4590,8 +4574,8 @@ export const review = {
     nowMissedTwice: 'Hai lần theo lịch gần nhất đã lỡ. Mở để chọn cách làm nhẹ hơn.',
     recovered: (n: number) => `Đã quay lại ngay sau khi lỡ: ${n} lần.`,
     adviceCue: 'Có thể đổi việc gắn vào.',
-    upgrade: 'Nâng mức',
-    shrink: 'Thu nhỏ lại',
+    upgrade: 'Tăng cường độ',
+    shrink: 'Giảm cường độ',
     adviceName: (action: string, text: string) => `${action}: ${text}`,
   },
 
@@ -4667,22 +4651,22 @@ export const scorecardRun = {
 ```ts
 // copy/vi/habit.ts
 feel: {
-  ask: 'Hôm nay bạn thấy mức này thế nào?',
+  ask: 'Hôm nay bạn thấy cường độ này thế nào?',
   askToast: 'Hôm nay bạn thấy việc này nhẹ hay nặng?',
   toast: (action: string) => `Đã ghi: ${action}. Hôm nay bạn thấy việc này nhẹ hay nặng?`,
   toastMore: 'Đã ghi là làm nhiều hơn. Hôm nay bạn thấy việc này nhẹ hay nặng?',
   options: { light: 'Nhẹ quá', right: 'Vừa sức', heavy: 'Nặng quá' },
   spoken: { light: 'nhẹ quá', right: 'vừa sức', heavy: 'nặng quá' },
-  reveal: 'Ghi cảm giác về mức này',
+  reveal: 'Ghi cảm giác về cường độ này',
   why: 'Vì sao hỏi điều này?',
-  recent: (counts: string) => `Gần đây bạn thấy mức này ${counts}.`,
+  recent: (counts: string) => `Gần đây bạn thấy cường độ này ${counts}.`,
   count: (feel: string, n: number) => `${feel} ${n} lần`,
   adviceLight: (done: number, window: number) =>
-    `Hai lần gần đây bạn thấy mức này nhẹ quá, và đã làm đều ${done} trong ${window} lần gần nhất. Muốn thì nâng một chút. Giữ nguyên cũng tốt: thấy nhàm mà vẫn làm là chuyện bình thường.`,
+    `Hai lần gần đây bạn thấy cường độ này nhẹ quá, và đã làm đều ${done} trong ${window} lần gần nhất. Muốn thì nâng một chút. Giữ nguyên cũng tốt: thấy nhàm mà vẫn làm là chuyện bình thường.`,
   adviceLightStart: (done: number, window: number) =>
     `Bản 2 phút vốn nhẹ là đúng ý. Bạn đã làm đều ${done} trong ${window} lần gần nhất, hơn 3 tuần rồi. Muốn thì nâng một chút. Giữ nguyên cũng tốt.`,
-  adviceHeavy: 'Lần gần đây bạn thấy mức này nặng quá. Thu nhỏ lại một chút cũng được, bước nhỏ hơn vẫn tính là đã làm.',
-  adviceCue: 'Mức này đã nhẹ mà vẫn có hôm bị lỡ. Khi đó thường là do tín hiệu bắt đầu chưa rõ, không phải do độ khó.',
+  adviceHeavy: 'Lần gần đây bạn thấy cường độ này nặng quá. Giảm cường độ một chút cũng được, bước nhỏ hơn vẫn tính là đã làm.',
+  adviceCue: 'Cường độ này đã nhẹ mà vẫn có hôm bị lỡ. Khi đó thường là do tín hiệu bắt đầu chưa rõ, không phải do độ khó.',
 },
 // The cue buttons reuse vi.habit.shrink and the existing 'Đổi việc gắn vào' (reanchor).
 
@@ -4792,7 +4776,7 @@ The owners work in parallel against §14.3 and §14.6, and their files are disjo
 | `src/features/today/BackfillBlock.tsx` | `showLater?: boolean` (default true) |
 | `src/features/habit/FeelGroup.tsx` (new) | Reveal button, three toggles, group name, `setFeel` |
 | `src/features/habit/TodayControls.tsx` | The `FeelGroup` in the done state; the sheet's `Đã làm` uses `askFeel` and opens the group expanded |
-| `src/features/habit/LevelSection.tsx` | Advice lines and buttons (§14.4 table), the recent line, the "Vì sao hỏi điều này?" link, `Nâng mức` hidden while missedTwice |
+| `src/features/habit/LevelSection.tsx` | Advice lines and buttons (§14.4 table), the recent line, the "Vì sao hỏi điều này?" link, `Tăng cường độ` hidden while missedTwice |
 | `src/features/habit/habit.test.tsx`, `src/features/today/today.test.tsx` | Tests |
 | `src/copy/vi/habit.ts` | The `feel` block |
 
@@ -4829,7 +4813,7 @@ The owners work in parallel against §14.3 and §14.6, and their files are disjo
 - **§3:** the five routes.
 - **§4:**
   - T1: the foot offer and the toast choices. Also correct the toast duration line to "5s, or 10s with actions" to match `uiStore`.
-  - T1b: Hôm nay feel, Mức advice table, and `Nâng mức` hidden while missedTwice.
+  - T1b: Hôm nay feel, Mức advice table, and `Tăng cường độ` hidden while missedTwice.
   - T2: the top row and "Nhìn lại".
   - A: the two cards and the card order.
 - **§6:** Scorecard totals 4 +, 4 −, 8 =, plus the v1.2 demo additions.
@@ -4837,7 +4821,7 @@ The owners work in parallel against §14.3 and §14.6, and their files are disjo
 - **§8.5:** `HabitStats.feel`, `advice` and `upgrade.considered`.
 - **§8.11:** the commands, plus the changes to `logDay`, `shrinkHabit`, `levelUpHabit` and `completeOnboarding`.
 - **§10:** the file plan.
-- **§11:** add the checkbox "While a habit is missed twice, Mức shows no `Nâng mức`."
+- **§11:** add the checkbox "While a habit is missed twice, Mức shows no `Tăng cường độ`."
 - **§12:**
   - Reflection keeps only "values check-in, plateau card in context".
   - Refinements drops "Goldilocks feel rating".
@@ -4861,7 +4845,7 @@ Set the device date to the named weekday before loading the demo, because the de
   - H5's backfill row with no `Để sau`. Answering it updates the habit lines;
   - under each identity, the identity row, a Mực tím strip of that week's strokes only, and "Tổng cộng n phiếu.".
 - [ ] **Demo R1 on Monday: habits.**
-  - H1 has a `Nâng mức` button, which opens the dialog over R1.
+  - H1 has a `Tăng cường độ` button, which opens the dialog over R1.
   - H4 reads "Hai lần theo lịch gần nhất đã lỡ. Mở để chọn cách làm nhẹ hơn.".
   - No habit line contains "trong 7", a percentage, a grade or a comparison with another week.
 - [ ] **Demo R1 on Monday: plans.**
@@ -4894,7 +4878,7 @@ Set the device date to the named weekday before loading the demo, because the de
 
 **Feel rating**
 
-- [ ] **Toast asks.** On a weekday, checking demo H5 on its row shows "Đã ghi: Rót cốc nước để sẵn cạnh giường. Hôm nay bạn thấy mức này thế nào?" with three 44px choices on one line, also at 320px wide. Choices are Giấy on Mực with no violet. Row height does not change.
+- [ ] **Toast asks.** On a weekday, checking demo H5 on its row shows "Đã ghi: Rót cốc nước để sẵn cạnh giường. Hôm nay bạn thấy cường độ này thế nào?" with three 44px choices on one line, also at 320px wide. Choices are Giấy on Mực with no violet. Row height does not change.
 - [ ] **One ask a day.** Checking H4 right after H5 shows the plain toast, because there is one ask a day. Checking H1 never asks.
 - [ ] **Choices.**
   - A tap marks a choice pressed and the toast stays open. A tap leaves no hold, Chrome on Android included, so the toast still goes at 10s. A key press on a focused choice holds it until focus leaves.
@@ -4902,14 +4886,14 @@ Set the device date to the named weekday before loading the demo, because the de
   - `Hoàn tác` removes the check-in and the feel, and after undo the next check-off asks again.
 - [ ] **Not asked again.** After asking once and being ignored, the same habit is not asked again for 7 days, or until its level changes. A habit created today is not asked for 7 days, even when it is shrunk in that week.
 - [ ] **Habit sheet.**
-  - Hôm nay (done) shows `Ghi cảm giác về mức này`. It opens already expanded when the toast asked today.
-  - On H5 after one rating, Mức shows "Gần đây bạn thấy mức này vừa sức 1 lần." or the matching counts.
+  - Hôm nay (done) shows `Ghi cảm giác về cường độ này`. It opens already expanded when the toast asked today.
+  - On H5 after one rating, Mức shows "Gần đây bạn thấy cường độ này vừa sức 1 lần." or the matching counts.
 - [ ] **Mức advice in the demo.**
-  - H1 shows "Bản 2 phút vốn nhẹ là đúng ý…" with `Nâng mức`.
-  - H3 shows "Lần gần đây bạn thấy mức này nặng quá…" with only `Thu nhỏ lại`.
-  - H4 (amber) never shows `Nâng mức` or an advice line.
+  - H1 shows "Bản 2 phút vốn nhẹ là đúng ý…" with `Tăng cường độ`.
+  - H3 shows "Lần gần đây bạn thấy cường độ này nặng quá…" with only `Giảm cường độ`.
+  - H4 (amber) never shows `Tăng cường độ` or an advice line.
   - No level changes without the dialog.
-- [ ] **Same-day shrink.** Rating "Nặng quá" and then `Thu nhỏ lại` on the same day leaves no feel on the new level, and H4 checked after it gets the plain toast. The next day's check-off asks again.
+- [ ] **Same-day shrink.** Rating "Nặng quá" and then `Giảm cường độ` on the same day leaves no feel on the new level, and H4 checked after it gets the plain toast. The next day's check-off asks again.
 - [ ] **Reduced motion.** With reduced motion the toast fades and nothing slides.
 
 **Integration, data, quality**
@@ -4930,9 +4914,9 @@ Set the device date to the named weekday before loading the demo, because the de
 
 | Feature | Demo state |
 |---|---|
-| Weekly review | The foot offer from 17:00 on Sunday and all day Monday. The current week unsaved, the previous week saved with three notes, and its `next` quoted on R1. H5's backfill row inside R1. H1 with a `Nâng mức` button. H4 with the "Hai lần theo lịch gần nhất đã lỡ…" line. On Monday, P2 with both slip notes and "Kế hoạch cần chỉnh một chút.", and P1 opening B3 |
+| Weekly review | The foot offer from 17:00 on Sunday and all day Monday. The current week unsaved, the previous week saved with three notes, and its `next` quoted on R1. H5's backfill row inside R1. H1 with a `Tăng cường độ` button. H4 with the "Hai lần theo lịch gần nhất đã lỡ…" line. On Monday, P2 with both slip notes and "Kế hoạch cần chỉnh một chút.", and P1 opening B3 |
 | Scorecard re-run | Re-run R1 (today−30) under "Các lần trước" with the diff in §14.3, the baseline R0 hidden, and `rerunDue` true so R1 offers the re-run |
-| Feel rating | H5 asks on check-off. H4 asks on weekdays when it is the first ask of the day. H1 shows the light advice with `Nâng mức`. H3 shows the heavy shrink line. H4 shows amber only |
+| Feel rating | H5 asks on check-off. H4 asks on weekdays when it is the first ask of the day. H1 shows the light advice with `Tăng cường độ`. H3 shows the heavy shrink line. H4 shows amber only |
 
 ---
 
@@ -4943,7 +4927,7 @@ Set the device date to the named weekday before loading the demo, because the de
 - **UX #4, "Nhịp trong tuần: {done} trong {n} lần theo lịch" and "Trong tuần: {n} lần".** Rejected in favour of behaviour #2 and #4. A 7-day denominator creates a perfect week to chase, and any weekly vote number in text becomes a number to beat. R1 says "Đã làm {n} lần trong tuần qua." and shows the week's votes only as strokes. UX #4's other point holds: "tuần này" was wrong on Monday, so every line uses "tuần qua".
 - **UX #16, past weeks showing recomputed lines with totals counted to `to`.** Rejected in favour of behaviour #1. Even frozen numbers turn the history list into a grade history, so a past week reopens with its notes only.
 - **UX #27, a single "Lần này: …" count sentence on every S3.** Rejected in favour of behaviour #8. "Lần này" invites comparison with the last run. The count sentence appears only on the first-run view, as in O5.
-- **UX #9, carrying the shorter 14-day upgrade path into §2, §4 and §11.** Moot. Behaviour #10 removes the shorter path, so the 21-day gate stands everywhere. Only the missedTwice change to `Nâng mức` goes into §4 and §11.
+- **UX #9, carrying the shorter 14-day upgrade path into §2, §4 and §11.** Moot. Behaviour #10 removes the shorter path, so the 21-day gate stands everywhere. Only the missedTwice change to `Tăng cường độ` goes into §4 and §11.
 - **UX #22, keeping `unconfirmed(n)` as a habit sub sentence.** Not adopted. R1 now renders the actual unanswered rows above the habits (UX #23), so a count of them would repeat the block.
 - **UX #20, the 17:00 threshold also gating the Bản thân top row on Sunday.** Not applied. The threshold only governs the pushed offer. A user who opens Bản thân on Sunday morning can pull the review.
 ---
@@ -4960,8 +4944,9 @@ Each concept now has one name across all screens:
 |---|---|---|---|
 | Vote (one done check-in, drawn as one stroke) | bare "phiếu", "Phiếu cho:", bare counts | "phiếu". The About card says "phiếu bầu" once. A screen that does not explain it writes "phiếu cho người …", and a count always carries its unit ("3 phiếu trong 4 tuần"). Bản thân explains it under its title and calls the drawn stroke "nét gạch" (`identities.lead`; with no active identity, `identities.leadNoStrokes` keeps only the first sentence), and its card link reads "Vì sao gọi là phiếu?". Break-plan surfaces count in "lần". | It is the central metaphor, so it stays. A bare "phiếu" reads as a ticket or a form. |
 | Starting two-minute version | "Phiên bản 2 phút", "Phiên bản 2 phút hiện tại", "Phiên bản nhỏ" | "bản 2 phút", defined in `wizard.tiny.sub` and the "hai-phut" card, used only for the first level | "phiên bản" also names app versions, and after an upgrade the level is no longer two minutes. |
-| Current level | "Mức", "Mức mỗi ngày", "Mỗi ngày:", "Phiên bản 2 phút hiện tại" | "Mức mỗi lần" (heading, edit label); the line "Hiện tại: …"; "mức này" in running text; plain wording on Ngày ("chỉ cần làm như mọi lần") | "Mỗi ngày" is false for non-daily habits, and a bare "Mức" does not say a level of what. |
-| Raise the level | "Nâng mức" | "Nâng lên một chút" (habit sheet and R1) | R1 has no heading that explains "mức". |
+| Current level | "Mức", "Mức mỗi ngày", "Mỗi ngày:", "Phiên bản 2 phút hiện tại", "Mức mỗi lần" and "Hiện tại: …" (2026-10-24) | "Cường độ" (habit sheet page, R1), "Cường độ bây giờ" (edit label), "Bây giờ" over the current level; "cường độ này" in running text; plain wording on Ngày ("chỉ cần làm như mọi lần") | The user asked for a Vietnamese word for intensity; "mức" alone read as a measure, not as how much to do. |
+| Raise the level | "Nâng mức", "Nâng lên một chút" (2026-10-24) | "Tăng cường độ" (habit sheet and R1); "tăng một chút" in advice lines | It pairs with "Giảm cường độ". |
+| Lower the level | "Thu nhỏ lại", "thu nhỏ" (2026-10-24) | "Giảm cường độ" (habit sheet, amber block, R1, W-tiny) | "Thu nhỏ lại" read as shrinking a picture; the user asked for "giảm cường độ". |
 | Full behaviour | "Phiên bản đầy đủ", "mức sau này" | "khi đã quen" | The sheet and the review card already say "Khi đã quen: …". |
 | Anchor | "việc gắn vào", "Thói quen gắn vào", "chỗ gắn", "Đổi việc gắn vào", "Theo việc gắn vào" | noun "việc ngay trước"; verb "gắn sau"; button "Gắn sau việc khác"; time reset "Theo giờ việc ngay trước" | "việc gắn vào" can mean the habit or what it follows, and "chỗ gắn" sounds like a place. |
 | Cue | "tín hiệu" in every form | No noun in the UI. Good habits: row label "Lúc bắt đầu", and in sentences "việc ngay trước … nhắc bạn bắt đầu". Plans: "Ngay trước: …", "thứ gợi ra việc này" for visible reminders, "Lúc đó" for a slip note. | The book term is never explained, and "không có tín hiệu" reads as "no phone signal". |

@@ -13,7 +13,7 @@ import { StepHeader } from '../../ui/Layout';
 import { applyReanchorDraft } from './commit';
 import { isWizardStep, wizardRedirect } from './guards';
 import type { StepFrame } from './parts';
-import { wizardBase, wizardState } from './start';
+import { reanchorSheet, wizardBase, wizardState } from './start';
 import { StepAnchor } from './StepAnchor';
 import { StepBehavior } from './StepBehavior';
 import { StepIdentity } from './StepIdentity';
@@ -69,7 +69,7 @@ export function Wizard(props: { step: string }) {
    *  it set aside comes back) and lands on the sheet. */
   const exitReanchor = () => {
     if (leaving.current) return;
-    const sheet = habitId ? paths.habit(habitId) : paths.today;
+    const sheet = reanchorSheet() ?? (habitId ? paths.habit(habitId) : paths.today);
     if (wizardBase() === undefined) {
       leaving.current = true;
       clearDraft();

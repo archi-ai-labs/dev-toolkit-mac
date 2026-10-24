@@ -19,6 +19,7 @@ import { useReturnFocus } from './useReturnFocus';
 const t = vi.habit.levers;
 
 type Lever = 'obvious' | 'attractive' | 'easy' | 'satisfying';
+type Row = Lever | 'motive';
 
 /** Replaces one lever (undefined removes it). A laws patch replaces habit.laws wholesale, and the
  *  existing task links stay on the lever so an edited cue renames its task instead of adding one. */
@@ -29,12 +30,13 @@ function withLever<K extends Lever>(laws: FourLaws, key: K, value: FourLaws[K] |
   return next;
 }
 
-/** Bốn đòn bẩy, each edited in place with the Flow B fields, then "Chuẩn bị một lần": the one-time
- *  setup tasks, where ticking one says what it buys. SPEC §4 T1b. */
+/** Mẹo cho dễ làm, a page of the habit sheet: the four laws and the motive, each edited in place with
+ *  the Flow B fields, then "Chuẩn bị một lần": the one-time setup tasks, where ticking one says what it
+ *  buys. An empty row shows its question instead of a bare "Thêm". SPEC §4 T1b. */
 export function LeversChecklist({ habit }: { habit: Habit }) {
   const data = useData();
   const sorted = useSortedEntries();
-  const [editing, setEditing] = useState<Lever | null>(null);
+  const [editing, setEditing] = useState<Row | null>(null);
   const done = () => setEditing(null);
   const { laws } = habit;
 
@@ -60,11 +62,11 @@ export function LeversChecklist({ habit }: { habit: Habit }) {
 
   return (
     <>
-      <section className={common.section}>
-        <h3 className={common.heading}>{t.heading}</h3>
+      <section className={common.section} aria-label={vi.habit.sheet.pages.meo}>
         <dl className={styles.list}>
           <LeverRow
             label={t.obvious}
+            prompt={t.prompts.obvious}
             value={laws.obvious?.cue}
             editing={editing === 'obvious'}
             onEdit={() => setEditing('obvious')}
@@ -82,6 +84,7 @@ export function LeversChecklist({ habit }: { habit: Habit }) {
           />
           <LeverRow
             label={t.attractive}
+            prompt={t.prompts.attractive}
             value={attractive ? (attractive.kind === 'bundle' ? t.bundleValue(lowerFirst(attractive.wanted)) : attractive.text) : undefined}
             editing={editing === 'attractive'}
             onEdit={() => setEditing('attractive')}
@@ -89,6 +92,7 @@ export function LeversChecklist({ habit }: { habit: Habit }) {
           />
           <LeverRow
             label={t.easy}
+            prompt={t.prompts.easy}
             value={laws.easy?.prep}
             sub={prepEntry ? t.prepAfter(prepEntry.label) : undefined}
             editing={editing === 'easy'}
@@ -97,6 +101,7 @@ export function LeversChecklist({ habit }: { habit: Habit }) {
           />
           <LeverRow
             label={t.satisfying}
+            prompt={t.prompts.satisfying}
             value={laws.satisfying?.reward}
             editing={editing === 'satisfying'}
             onEdit={() => setEditing('satisfying')}
@@ -111,6 +116,27 @@ export function LeversChecklist({ habit }: { habit: Habit }) {
               />
             }
           />
+          <LeverRow
+            label={t.motive}
+            prompt={t.prompts.motive}
+            value={laws.motive}
+            editing={editing === 'motive'}
+            onEdit={() => setEditing('motive')}
+            editor={
+              <TextLeverEditor
+                label={t.motiveField}
+                placeholder={t.motivePlaceholder}
+                initial={laws.motive}
+                onCancel={done}
+                onSave={(motive) => {
+                  const next: FourLaws = { ...laws };
+                  if (motive) next.motive = motive;
+                  else delete next.motive;
+                  return save(next);
+                }}
+              />
+            }
+          />
         </dl>
       </section>
       {habit.tasks.length > 0 ? <Tasks habitId={habit.id} tasks={habit.tasks} /> : null}
@@ -118,15 +144,17 @@ export function LeversChecklist({ habit }: { habit: Habit }) {
   );
 }
 
+/** "Dễ thấy" over its value (or, while empty, its question in Chì), with Sửa or Thêm on the right. */
 function LeverRow(props: {
   label: string;
+  prompt: string;
   value: string | undefined;
   sub?: string;
   editing: boolean;
   onEdit: () => void;
   editor: ReactNode;
 }) {
-  const { label, value, sub, editing, onEdit, editor } = props;
+  const { label, prompt, value, sub, editing, onEdit, editor } = props;
   const rowRef = useRef<HTMLDivElement>(null);
   useReturnFocus(editing, rowRef);
   const name = lowerFirst(label);
@@ -139,7 +167,7 @@ function LeverRow(props: {
         ) : (
           <>
             <span className={styles.text}>
-              {value ? <span className={styles.main}>{value}</span> : null}
+              {value ? <span className={styles.main}>{value}</span> : <span className={styles.prompt}>{prompt}</span>}
               {sub ? <span className={common.meta}>{sub}</span> : null}
             </span>
             <Button variant="text" className={styles.edit} aria-label={value ? t.editFor(name) : t.addFor(name)} onClick={onEdit}>

@@ -509,7 +509,7 @@ describe('screens R1 opens, and coming back to it', () => {
 });
 
 describe('advice buttons open the habit dialogs over R1', () => {
-  it('Nâng lên một chút pushes nothing; after a save the advice is recomputed and focus goes to the row', async () => {
+  it('Tăng cường độ pushes nothing; after a save the advice is recomputed and focus goes to the row', async () => {
     await openReview();
     const depth = navStateNow().nepDepth;
     // A click focuses the button it lands on (jsdom does not), so the dialog returns focus to it.
@@ -528,7 +528,7 @@ describe('advice buttons open the habit dialogs over R1', () => {
     expect(button(/^Đọc 2 trang/)).toHaveFocus();
   });
 
-  it('Thu nhỏ lại cancelled returns focus to the button that opened it', async () => {
+  it('Giảm cường độ cancelled returns focus to the button that opened it', async () => {
     await openReview();
     const shrink = button(r.habit.adviceName(r.habit.shrink, 'Viết 1 dòng vào sổ'));
     shrink.focus();
@@ -540,7 +540,7 @@ describe('advice buttons open the habit dialogs over R1', () => {
     expect(button(r.habit.adviceName(r.habit.shrink, 'Viết 1 dòng vào sổ'))).toHaveFocus();
   });
 
-  it('Thu nhỏ lại saved: the heavy feel stays with the old level, so the button goes', async () => {
+  it('Giảm cường độ saved: the heavy feel stays with the old level, so the button goes', async () => {
     await openReview();
     const shrink = button(r.habit.adviceName(r.habit.shrink, 'Viết 1 dòng vào sổ'));
     shrink.focus();
@@ -550,7 +550,7 @@ describe('advice buttons open the habit dialogs over R1', () => {
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Mở sổ ra' } });
     fireEvent.click(within(dialog).getByRole('button', { name: copy.common.save }));
     await settle();
-    expect(screen.queryByRole('button', { name: /^Thu nhỏ lại:/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Giảm cường độ:/ })).not.toBeInTheDocument();
     expect(button(/^Mở sổ ra/)).toHaveFocus();
     expect(toast()?.text).toBe(copy.habit.level.shrinkDone);
   });

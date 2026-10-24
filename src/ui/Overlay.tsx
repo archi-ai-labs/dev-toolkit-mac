@@ -144,15 +144,22 @@ export interface SheetProps {
   initialFocus?: RefObject<HTMLElement | null>;
   /** Read on close; used only when the opener has left the document. */
   returnFocus?: () => HTMLElement | null | undefined;
+  /** Rendered above the title: the way back on a page inside the sheet. */
+  lead?: ReactNode;
+  /** Names the page a sheet with several pages shows. A new page while open starts at the top with
+   *  focus on its title, as a newly opened sheet does. */
+  page?: string;
   children: ReactNode;
 }
-export function Sheet({ open, onClose, title, hideTitle, titleSize = 'title', initialFocus, returnFocus, children }: SheetProps) {
+export function Sheet(props: SheetProps) {
+  const { open, onClose, title, hideTitle, titleSize = 'title', initialFocus, returnFocus, lead, page, children } = props;
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const plainSlotRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const fallbackFocus = hideTitle ? panelRef : titleRef;
   useModal(open, onClose, {
     dialog: dialogRef,
@@ -162,6 +169,15 @@ export function Sheet({ open, onClose, title, hideTitle, titleSize = 'title', in
     initialFocus,
     returnFocus,
   });
+
+  const shownPage = useRef(page);
+  useLayoutEffect(() => {
+    if (shownPage.current === page) return;
+    shownPage.current = page;
+    if (!open) return;
+    scrollRef.current?.scrollTo?.({ top: 0 });
+    fallbackFocus.current?.focus({ preventScroll: true });
+  }, [page, open, fallbackFocus]);
 
   return (
     <dialog
@@ -173,9 +189,10 @@ export function Sheet({ open, onClose, title, hideTitle, titleSize = 'title', in
       <div className={styles.scrim} aria-hidden="true" onClick={onClose} />
       <div ref={panelRef} className={styles.sheet} tabIndex={-1}>
         <div className={styles.grabber} aria-hidden="true" />
-        <div className={styles.sheetScroll}>
+        <div ref={scrollRef} className={styles.sheetScroll}>
           {open && (
             <>
+              {lead}
               {!hideTitle && (
                 <h2
                   ref={titleRef}

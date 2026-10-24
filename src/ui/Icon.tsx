@@ -1,7 +1,19 @@
 import type { ReactNode } from 'react';
 import styles from './Icon.module.css';
 
-export type IconName = 'day' | 'self' | 'settings' | 'chevron' | 'back' | 'close' | 'plus' | 'check';
+export type IconName =
+  | 'day'
+  | 'self'
+  | 'settings'
+  | 'chevron'
+  | 'back'
+  | 'close'
+  | 'plus'
+  | 'check'
+  | 'week'
+  | 'steps'
+  | 'bulb'
+  | 'moon';
 
 // 24px grid, 1.75px round strokes: drawn with the same pen as everything else, never filled.
 const SHAPES: Record<IconName, ReactNode> = {
@@ -29,6 +41,20 @@ const SHAPES: Record<IconName, ReactNode> = {
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  week: (
+    <>
+      <rect x="3.75" y="5.25" width="16.5" height="15" rx="2.5" />
+      <path d="M3.75 9.75h16.5M8.25 3.25v4M15.75 3.25v4" />
+    </>
+  ),
+  steps: <path d="M3.75 19.25h5v-4.5h5v-4.5h5V5.75h1.5" />,
+  bulb: (
+    <>
+      <path d="M9.25 17.25h5.5M10 20.25h4" />
+      <path d="M9.25 17.25c0-2.25-3.5-3.75-3.5-7.5a6.25 6.25 0 0 1 12.5 0c0 3.75-3.5 5.25-3.5 7.5" />
+    </>
+  ),
+  moon: <path d="M19.25 14.5A7.75 7.75 0 0 1 9.5 4.75a7.75 7.75 0 1 0 9.75 9.75z" />,
 };
 
 /** Inline SVG, currentColor, aria-hidden. Default size 24. */

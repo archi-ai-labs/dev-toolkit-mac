@@ -1,13 +1,17 @@
-// Thói quen này diễn ra thế nào: the line under the loop when the habit before this one is paused
-// names that habit, so with several stacked habits the reader knows which one to resume.
+// Chỉnh thói quen: the line under "Gắn sau việc khác" when the habit before this one is paused names
+// that habit, so with several stacked habits the reader knows which one to resume.
 import { render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
 import { vi as copy } from '../../copy/vi';
 import { appData, byId, entry, habit, identity } from '../../domain/__fixtures__/builders';
 import type { AppData, Habit } from '../../domain/types';
 import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
-import { LoopChain } from './LoopChain';
+import { ManagePage } from './ManagePage';
+
+vi.mock('../wizard/start', () => ({ useStartReanchor: () => vi.fn() }));
 
 const loop = copy.habit.loop;
 const NOW = new Date(2026, 9, 22, 7, 40); // Thursday 22/10
@@ -25,7 +29,11 @@ function show(read: Habit) {
     habits: byId(read, WRITE),
   });
   useAppStore.setState({ status: 'ready', profile: 'real', data, undo: null, saveState: 'idle', storageKind: 'indexeddb' });
-  render(<LoopChain habit={WRITE} />);
+  render(
+    <Router hook={memoryLocation({ path: '/habit/h2/chinh' }).hook}>
+      <ManagePage habit={WRITE} onPaused={() => {}} onRetire={() => {}} />
+    </Router>,
+  );
 }
 
 beforeEach(() => setFixedNow(NOW));

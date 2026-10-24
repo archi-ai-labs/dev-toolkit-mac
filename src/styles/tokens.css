@@ -12,6 +12,11 @@
   --color-spine: color-mix(in srgb, var(--color-pencil) 45%, transparent);
   --color-border: color-mix(in srgb, var(--color-pencil) 30%, transparent);
   --color-sleep-band: color-mix(in srgb, var(--color-pencil) 8%, transparent);
+  /* Hôm nay and the items on the habit sheet's main page: a step off Trang. */
+  --color-card: color-mix(in srgb, var(--color-pencil) 9%, var(--color-sheet));
+  --color-danger: #A3312A;     /* "Thôi thói quen này" only (6.4:1 on sheet) */
+  --color-attention: #F2B33D;  /* the count of tips not yet used, on the habit sheet */
+  --color-on-attention: #1D1A2B;
   --color-amber-text: #8A5300; /* missed-twice block only */
   --color-amber-bg: #FFF3DC;
   --color-scrim: rgb(29 26 43 / 0.40);
@@ -33,6 +38,7 @@
   --text-body: 400 1rem/1.5rem var(--font-ui);           /* 16/24 */
   --text-meta: 400 0.875rem/1.25rem var(--font-ui);      /* 14/20: times, places, reasons */
   --text-small: 500 0.8125rem/1.125rem var(--font-ui);   /* 13/18: tally count, tab labels, "mới" */
+  --text-number: 700 2.75rem/3rem var(--font-ui);        /* 44/48: the count on Tiến độ */
 
   /* space (8px grid) */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
@@ -76,6 +82,9 @@
     --color-on-violet: #14121D;
     --color-amber-text: #F0B65C;
     --color-amber-bg: #2B2214;
+    --color-danger: #F2A097;
+    --color-attention: #F0B65C;
+    --color-on-attention: #14121D;
     --color-scrim: rgb(0 0 0 / 0.55);
     --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
     --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
@@ -94,6 +103,9 @@
   --color-on-violet: #14121D;
   --color-amber-text: #F0B65C;
   --color-amber-bg: #2B2214;
+  --color-danger: #F2A097;
+  --color-attention: #F0B65C;
+  --color-on-attention: #14121D;
   --color-scrim: rgb(0 0 0 / 0.55);
   --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);

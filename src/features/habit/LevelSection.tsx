@@ -9,13 +9,14 @@ import { Button } from '../../ui/Button';
 import { useStartReanchor } from '../wizard/start';
 import { ShrinkDialog, UpgradeDialog } from './dialogs';
 import common from './habit.module.css';
+import styles from './HabitSheet.module.css';
 import { useFocusWhenLost } from './useFocusWhenLost';
 
 const l = vi.habit.level;
 const f = vi.habit.feel;
 
-/** Mức: the bar in force today, the full version, and at most one advice line from stats.advice
- *  (SPEC §14.4 T1b table). "Thu nhỏ lại" is always offered; "Nâng mức" only with upgrade advice, which
+/** Cường độ, a page of the habit sheet: the bar in force today over the full version, at most one
+ *  advice line from stats.advice (SPEC §14.4 T1b table), and why the bar is this small. "Giảm cường độ" is always offered; "Tăng cường độ" only with upgrade advice, which
  *  still needs 12 of the last 14 counted days and 21 days on the level, and is never given while the
  *  habit is missed twice (the amber block is then the only advice). A feel never changes a level by
  *  itself: it only picks the line and the buttons. */
@@ -28,37 +29,41 @@ export function LevelSection({ habit, stats }: { habit: Habit; stats: HabitStats
   const level = currentLevel(habit, today);
   const { advice, feel } = stats;
 
-  // A saved upgrade takes "Nâng mức" away with the dialog that returns focus to it: focus then waits
-  // on this section's heading, not on <body>.
-  const heading = useRef<HTMLHeadingElement>(null);
-  const arm = useFocusWhenLost(dialog, () => heading.current);
+  // A saved upgrade takes "Tăng cường độ" away with the dialog that returns focus to it: focus then waits
+  // on the new bar, not on <body>.
+  const now = useRef<HTMLDivElement>(null);
+  const arm = useFocusWhenLost(dialog, () => now.current);
 
   const line = adviceLine(advice, level.reason);
   // A plain fact, also next to the amber block; it only shows while no advice line does.
   const recent = advice === null && feel.recent.length > 0 ? f.recent(recentFeelsText(feel.recent)) : undefined;
-  const whyHref = paths.aboutCard('vua-suc');
+  const link = (href: string, text: string) => (
+    <a
+      className={common.link}
+      href={`#${href}`}
+      onClick={(e) => {
+        e.preventDefault();
+        go(href);
+      }}
+    >
+      {text}
+    </a>
+  );
 
   return (
-    <section className={common.section}>
-      <h3 ref={heading} tabIndex={-1} className={common.heading}>
-        {l.heading}
-      </h3>
-      <p className={common.line}>{l.daily(level.text)}</p>
-      <p className={common.line}>{l.whenUsed(habit.behavior)}</p>
+    <div className={styles.page}>
+      <dl className={styles.steps}>
+        <div ref={now} tabIndex={-1} className={styles.stepNow}>
+          <dt className={styles.stepLabel}>{l.now}</dt>
+          <dd className={styles.stepValue}>{level.text}</dd>
+        </div>
+        <div className={styles.stepLater}>
+          <dt className={styles.stepLabel}>{l.later}</dt>
+          <dd className={styles.stepValue}>{habit.behavior}</dd>
+        </div>
+      </dl>
       {line ? <p className={common.meta}>{line}</p> : null}
       {recent ? <p className={common.meta}>{recent}</p> : null}
-      {feel.recent.length > 0 ? (
-        <a
-          className={common.link}
-          href={`#${whyHref}`}
-          onClick={(e) => {
-            e.preventDefault();
-            go(whyHref);
-          }}
-        >
-          {f.why}
-        </a>
-      ) : null}
       <div className={common.actions}>
         <Button variant="secondary" size="sm" onClick={() => setDialog('shrink')}>
           {l.shrink}
@@ -74,6 +79,10 @@ export function LevelSection({ habit, stats }: { habit: Habit; stats: HabitStats
           </Button>
         ) : null}
       </div>
+      <div className={styles.links}>
+        {link(paths.aboutCard('hai-phut'), vi.habit.actions.whyTwoMinutes)}
+        {feel.recent.length > 0 ? link(paths.aboutCard('vua-suc'), f.why) : null}
+      </div>
       {dialog === 'shrink' ? <ShrinkDialog habit={habit} onClose={close} /> : null}
       {dialog === 'upgrade' ? (
         <UpgradeDialog
@@ -84,7 +93,7 @@ export function LevelSection({ habit, stats }: { habit: Habit; stats: HabitStats
           }}
         />
       ) : null}
-    </section>
+    </div>
   );
 }
 

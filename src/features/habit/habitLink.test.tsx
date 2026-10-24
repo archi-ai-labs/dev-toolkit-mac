@@ -1,5 +1,5 @@
-// The habit sheet's text links ("Vì sao hỏi điều này?" in Mức, "Vì sao 2 phút?" in the footer) are grid
-// items of habit.module.css .section and HabitSheet .footer. A grid item stretches to the whole column,
+// The habit sheet's text links ("Vì sao lại là 2 phút?" and "Vì sao hỏi điều này?" on Cường độ) are grid
+// items of habit.module.css .section and HabitSheet .links. A grid item stretches to the whole column,
 // which would make each link a full-width 44px tap strip right above the next buttons. jsdom lays
 // nothing out, so this reads the rules from the stylesheets (as in today/linePWidth).
 import { describe, expect, it } from 'vitest';
@@ -20,7 +20,7 @@ const rule = (css: string, selector: string) => {
 describe('habit sheet links', () => {
   it('sit in grid containers', () => {
     expect(rule(habitCss, '.section')).toContain('display: grid;');
-    expect(rule(sheetCss, '.footer')).toContain('display: grid;');
+    expect(rule(sheetCss, '.links')).toContain('display: grid;');
   });
 
   it('keep their hit area to their text and a 44px height instead of the whole column', () => {

@@ -1,21 +1,16 @@
-/* Seven equal columns across the sheet; every loggable day is a 44px button. */
-.table {
-  inline-size: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
-
-.weekday {
-  padding-block: var(--space-1);
-  font: var(--text-small);
-  color: var(--color-pencil);
-  text-align: center;
+/* Seven equal columns across the sheet; every loggable day is a 44px button around a 24px mark. */
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .cell {
-  padding: 0;
-  text-align: center;
-  vertical-align: middle;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
 }
 
 .day {
@@ -24,8 +19,7 @@
   place-items: center;
   inline-size: var(--tap-min);
   block-size: var(--tap-min);
-  border-radius: var(--radius-sm);
-  vertical-align: middle;
+  border-radius: var(--radius-full);
 }
 
 button.day {
@@ -36,25 +30,43 @@ button.day:active {
   transform: scale(0.96);
 }
 
-/* Today: a short Mực underline under the mark, whatever the mark is. */
+/* Today: a thin Mực ring around the mark, whatever the mark is. */
 .today::after {
   content: '';
   position: absolute;
-  inset-inline: var(--space-3);
-  inset-block-end: var(--space-1);
-  block-size: 2px;
+  inset: 5px;
+  border: 1.5px solid var(--color-ink);
   border-radius: var(--radius-full);
-  background: var(--color-ink);
+  pointer-events: none;
+}
+
+.weekday {
+  font: var(--text-small);
+  color: var(--color-pencil);
+}
+
+.weekdayToday {
+  font-weight: 700;
+  color: var(--color-ink);
 }
 
 .mark {
   display: block;
+  flex: none;
   overflow: visible;
 }
 
 /* Done days are the user's own repetitions: Mực tím. Misses and rests stay quiet in Chì. */
 .fill {
   fill: var(--color-violet);
+}
+
+.onFill {
+  fill: none;
+  stroke: var(--color-on-violet);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .ringViolet {
@@ -66,22 +78,85 @@ button.day:active {
 .ring {
   fill: none;
   stroke: var(--color-pencil);
-  stroke-width: 2;
+  stroke-width: 1.5;
 }
 
 .dashed {
-  stroke-dasharray: 2.4 2.4;
+  stroke-dasharray: 3 3;
 }
 
-.dash {
+.glyph {
   fill: none;
   stroke: var(--color-pencil);
-  stroke-width: 2;
+  stroke-width: 1.75;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.soft {
+  fill: color-mix(in srgb, var(--color-pencil) 22%, transparent);
+}
+
+.dot {
+  fill: var(--color-pencil);
+  opacity: 0.6;
+}
+
+/* One line under the week: mark, word, mark, word. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font: var(--text-small);
+  color: var(--color-pencil);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* "Các tuần trước ›": the chevron turns down while the weeks show. */
+.toggle {
+  justify-self: start;
+  gap: var(--space-1);
+}
+
+.chevron {
+  display: inline-grid;
+  transition: transform var(--dur-expand) var(--ease-out);
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.earlier {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.earlierWeek {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.range {
+  font: var(--text-small);
+  color: var(--color-pencil);
 }
 
 @media (prefers-reduced-motion: reduce) {
   button.day:active {
     transform: none;
+  }
+
+  .chevron {
+    transition: none;
   }
 }

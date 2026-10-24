@@ -1,62 +1,67 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { paths, useNav } from '../../app/routes';
-import { capitalizeFirst, planSentence } from '../../copy/sentences';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useRoute } from 'wouter';
+import { depthNow, isHabitPage, navState, paths, useNav, type HabitPage } from '../../app/routes';
+import { capitalizeFirst, cueLead } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { retireHabit } from '../../domain/commands';
-import { anchorKindOf, anchorLabel, childrenOf } from '../../domain/anchors';
-import { checkInKey } from '../../domain/rhythm';
+import { anchorKindOf, anchorLabel, childrenOf, issuesFor } from '../../domain/anchors';
 import { currentLevel } from '../../domain/schedule';
-import { addDays } from '../../domain/time';
 import type { AppData, DateKey, Habit, HabitStats } from '../../domain/types';
-import { voteStrokes } from '../../domain/votes';
 import { apply } from '../../store/appStore';
 import { useData, useHabit, useHabitStats, useToday } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
-import { Button } from '../../ui/Button';
+import { Icon, type IconName } from '../../ui/Icon';
 import { Dialog, Sheet } from '../../ui/Overlay';
-import { Tally } from '../../ui/Tally';
-import { useStartReanchor } from '../wizard/start';
 import { attempt, undoAction } from './actions';
-import { DotCalendar } from './DotCalendar';
-import { PauseDialog, ScheduleDialog } from './dialogs';
-import common from './habit.module.css';
 import styles from './HabitSheet.module.css';
 import { LeversChecklist } from './LeversChecklist';
 import { LevelSection } from './LevelSection';
-import { LoopChain } from './LoopChain';
+import { ManagePage } from './ManagePage';
 import { MissedTwiceBlock } from './MissedTwiceBlock';
+import { ProgressPage } from './ProgressPage';
 import { TodayControls } from './TodayControls';
-import { useFocusWhenLost } from './useFocusWhenLost';
 
-/** The block shows 12 weeks of strokes; its label counts the last 4 weeks, like the timeline strip. */
-const BLOCK_WINDOW_DAYS = 84;
-const LABEL_WINDOW_DAYS = 28;
+const ICONS: Record<HabitPage, IconName> = { 'tien-do': 'week', muc: 'steps', meo: 'bulb', chinh: 'settings' };
 
-/** "Sau khi pha cà phê, tôi sẽ mở sách, đọc 1 trang ở bàn ăn." A habit whose anchor no longer
- *  resolves (corrupted import) is titled by its action alone. */
-function sheetTitle(data: AppData, habit: Habit, today: DateKey): string {
-  const action = currentLevel(habit, today).text;
+/** "Sau khi pha cà phê, ở bàn ăn": when and where, under the title. A habit whose anchor no longer
+ *  resolves (corrupted import) has only its place. */
+function cueLine(data: AppData, habit: Habit, today: DateKey): string {
   const label = anchorLabel(data, habit.anchor, today);
-  if (!label) return capitalizeFirst(action);
-  return planSentence({ kind: anchorKindOf(data, habit.anchor), anchorLabel: label, action, location: habit.location });
+  const t = vi.habit.loop;
+  return label ? t.cueText(cueLead(anchorKindOf(data, habit.anchor), label), habit.location) : t.cuePlaceOnly(habit.location);
 }
 
-/** T1b Habit sheet (#/habit/:id). SPEC §4 T1b. */
+/** T1b Habit sheet (#/habit/:id and its pages #/habit/:id/:page). SPEC §4 T1b. The main page holds
+ *  only today: the habit, its cue, the Hôm nay card, and four items that each open a page of the
+ *  same sheet with one line on what is inside. A page goes back to the main page with its own button,
+ *  Esc or the system back; retiring from Chỉnh thói quen closes the whole sheet. */
 export function HabitSheet({ id, onClose }: { id: string; onClose: () => void }) {
-  const { go } = useNav();
+  const { go, back, unwind } = useNav();
+  const [, params] = useRoute<{ id: string; page: string }>('/habit/:id/:page');
+  const page = params?.id === id && isHabitPage(params.page) ? params.page : undefined;
   const data = useData();
   const { today } = useToday();
   const habit = useHabit(id);
   const stats = useHabitStats(id);
-  const startReanchor = useStartReanchor();
-  const [dialog, setDialog] = useState<'schedule' | 'pause' | 'retire' | null>(null);
-  const [drawKey, setDrawKey] = useState<string | undefined>(undefined);
-  const closeDialog = () => setDialog(null);
+  const [retiring, setRetiring] = useState(false);
   // "Hôm nay" is where focus waits when the control that had it goes away: the amber block after
-  // an answer, or "Tạm dừng" once the habit is paused.
+  // an answer, or Chỉnh thói quen after "Tạm dừng".
   const todayHeading = useRef<HTMLHeadingElement | null>(null);
   const focusToday = () => todayHeading.current;
-  const paused = useFocusWhenLost(habit?.lifecycle, focusToday);
+
+  // Back on the main page, focus returns to the item whose page just closed (or to Hôm nay after a
+  // pause). The Sheet has put it on the title first; this effect runs after it.
+  const items = useRef<Partial<Record<HabitPage, HTMLAnchorElement | null>>>({});
+  const shownPage = useRef(page);
+  const afterPause = useRef(false);
+  useEffect(() => {
+    const from = shownPage.current;
+    shownPage.current = page;
+    if (page !== undefined || from === undefined) return;
+    const target = afterPause.current ? todayHeading.current : items.current[from];
+    afterPause.current = false;
+    target?.focus();
+  }, [page]);
 
   // A retired habit is history: its sheet has nothing left to adjust. Checked once, because retiring
   // from this sheet closes it with back() and must not navigate a second time.
@@ -68,91 +73,177 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   if (!habit || !stats || habit.lifecycle === 'retired') return null;
 
   const statement = data.identities[habit.identityId]?.statement;
-  const a = vi.habit.actions;
+  const title = capitalizeFirst(currentLevel(habit, today).text);
+  const toMain = () => back(paths.habit(habit.id));
+  // The main page's depth rides along, so retiring from a page can leave the whole sheet at once.
+  const openPage = (p: HabitPage) => go(paths.habitPage(habit.id, p), { state: { habitBase: depthNow() } });
 
   const retire = () => {
     const toastText = retireToast(data, habit, today);
     if (attempt(() => apply(retireHabit, { id: habit.id }, { undoLabel: toastText })) === undefined) return;
-    closeDialog();
-    onClose();
-    showToast({ text: toastText, actions: [undoAction()] });
+    setRetiring(false);
+    const finish = () => {
+      onClose();
+      showToast({ text: toastText, actions: [undoAction()] });
+    };
+    const base = navState().habitBase;
+    if (page !== undefined && typeof base === 'number') unwind(base, finish);
+    else finish();
   };
 
-  const whyHref = paths.aboutCard('hai-phut');
   const retireDialog = vi.habit.retireDialog;
+  const s = vi.habit.sheet;
 
   return (
-    <Sheet open onClose={onClose} title={sheetTitle(data, habit, today)} titleSize="sentence">
-      <div className={styles.content}>
-        <MissedTwiceBlock habit={habit} stats={stats} placement="sheet" focusAfter={focusToday} />
-
-        <TallyBlock habit={habit} stats={stats} statement={statement} drawKey={drawKey} />
-
-        <TodayControls
+    <Sheet
+      open
+      onClose={page ? toMain : onClose}
+      title={page ? s.pages[page] : title}
+      page={page ?? 'main'}
+      lead={
+        page ? (
+          <button type="button" className={styles.back} aria-label={s.backTo(title)} onClick={toMain}>
+            <Icon name="back" size={18} />
+            <span className={styles.backText}>{title}</span>
+          </button>
+        ) : undefined
+      }
+    >
+      {page === 'tien-do' ? <ProgressPage habit={habit} stats={stats} /> : null}
+      {page === 'muc' ? <LevelSection habit={habit} stats={stats} /> : null}
+      {page === 'meo' ? <LeversChecklist habit={habit} /> : null}
+      {page === 'chinh' ? (
+        <ManagePage
           habit={habit}
-          stats={stats}
-          headingRef={todayHeading}
-          onLogged={() => setDrawKey(checkInKey(habit.id, today))}
+          onPaused={() => {
+            afterPause.current = true;
+            toMain();
+          }}
+          onRetire={() => setRetiring(true)}
         />
-
-        <DotCalendar habit={habit} />
-
-        <LevelSection habit={habit} stats={stats} />
-
-        <LoopChain habit={habit} />
-
-        <LeversChecklist habit={habit} />
-
-        <div className={styles.footer}>
-          <div className={common.actions}>
-            <Button variant="text" onClick={() => startReanchor(habit.id)}>
-              {a.reanchor}
-            </Button>
-            <Button variant="text" onClick={() => setDialog('schedule')}>
-              {a.schedule}
-            </Button>
-            <Button variant="text" onClick={() => go(paths.habitEdit(habit.id))}>
-              {a.edit}
-            </Button>
-          </div>
-          <div className={common.actions}>
-            {/* While paused, "Tiếp tục" sits in Hôm nay, next to the line that says since when. */}
-            {habit.lifecycle === 'active' ? (
-              <Button variant="text" onClick={() => setDialog('pause')}>
-                {a.pause}
-              </Button>
-            ) : null}
-            <Button variant="text" onClick={() => setDialog('retire')}>
-              {a.retire}
-            </Button>
-          </div>
-          <a
-            className={common.link}
-            href={`#${whyHref}`}
-            onClick={(e) => {
-              e.preventDefault();
-              go(whyHref);
-            }}
-          >
-            {a.whyTwoMinutes}
-          </a>
+      ) : null}
+      {page === undefined ? (
+        <div className={styles.content}>
+          <p className={styles.cue}>{cueLine(data, habit, today)}</p>
+          <MissedTwiceBlock habit={habit} stats={stats} placement="sheet" focusAfter={focusToday} />
+          <TodayControls habit={habit} stats={stats} headingRef={todayHeading} />
+          <ul className={styles.items}>
+            {(['tien-do', 'muc', 'meo', 'chinh'] as const).map((p) => (
+              <PageItem
+                key={p}
+                href={paths.habitPage(habit.id, p)}
+                icon={ICONS[p]}
+                title={s.pages[p]}
+                sub={statusOf(p, data, habit, stats, today)}
+                count={p === 'meo' ? tipsPending(habit) : 0}
+                itemRef={(el) => {
+                  items.current[p] = el;
+                }}
+                onOpen={() => openPage(p)}
+              />
+            ))}
+          </ul>
         </div>
-      </div>
+      ) : null}
 
-      {dialog === 'schedule' ? <ScheduleDialog habit={habit} onClose={closeDialog} /> : null}
-      {dialog === 'pause' ? <PauseDialog habit={habit} onClose={closeDialog} onPaused={paused} /> : null}
-      {dialog === 'retire' ? (
+      {retiring ? (
         <Dialog
           open
           title={statement ? retireDialog.title(statement) : retireDialog.titleNoIdentity}
-          onClose={closeDialog}
+          onClose={() => setRetiring(false)}
           actions={[
             { label: retireDialog.confirm, onClick: retire },
-            { label: retireDialog.keep, onClick: closeDialog, variant: 'secondary' },
+            { label: retireDialog.keep, onClick: () => setRetiring(false), variant: 'secondary' },
           ]}
         />
       ) : null}
     </Sheet>
+  );
+}
+
+const tipsOf = ({ laws }: Habit) => [laws.obvious, laws.attractive, laws.easy, laws.satisfying, laws.motive];
+
+/** The tips on Mẹo cho dễ làm not used yet: its empty rows. With the status line's "{n} mẹo" they add
+ *  up to the five rows of that page. */
+function tipsPending(habit: Habit): number {
+  return tipsOf(habit).filter((v) => v === undefined).length;
+}
+
+/** The one line under an item of the main page. */
+function statusOf(p: HabitPage, data: AppData, habit: Habit, stats: HabitStats, today: DateKey): string {
+  const s = vi.habit.sheet.status;
+  switch (p) {
+    case 'tien-do':
+      return s.reps(stats.totalReps);
+    case 'muc':
+      switch (stats.advice?.kind) {
+        case 'upgrade':
+          return s.upgrade;
+        case 'shrink':
+          return s.shrink;
+        case 'cue':
+          return s.cue;
+        default:
+          return s.later(habit.behavior);
+      }
+    case 'meo': {
+      const tips = tipsOf(habit).filter((v) => v !== undefined).length;
+      const open = habit.tasks.filter((task) => task.doneAt === undefined).length;
+      if (open > 0) return s.tipsWithTasks(tips, open);
+      return tips > 0 ? s.tips(tips) : s.tipsNone;
+    }
+    case 'chinh':
+      return issuesFor(data, habit, today).length > 0 ? s.manageIssue : s.manage;
+  }
+}
+
+/** A link to a page: icon, name, the status line (its description), chevron. A `count` above 0 shows
+ *  as a yellow number before the chevron, to draw the eye to what can still help. */
+function PageItem(props: {
+  href: string;
+  icon: IconName;
+  title: string;
+  sub: string;
+  count: number;
+  itemRef: (el: HTMLAnchorElement | null) => void;
+  onOpen: () => void;
+}) {
+  const { href, icon, title, sub, count, itemRef, onOpen } = props;
+  const subId = useId();
+  const countId = useId();
+  return (
+    <li>
+      <a
+        ref={itemRef}
+        className={styles.item}
+        href={`#${href}`}
+        aria-label={title}
+        aria-describedby={count > 0 ? `${subId} ${countId}` : subId}
+        onClick={(e) => {
+          e.preventDefault();
+          onOpen();
+        }}
+      >
+        <span className={styles.itemIcon}>
+          <Icon name={icon} size={18} />
+        </span>
+        <span className={styles.itemText}>
+          <span className={styles.itemTitle}>{title}</span>
+          <span id={subId} className={styles.itemSub}>
+            {sub}
+          </span>
+        </span>
+        {count > 0 ? (
+          <span className={styles.badge}>
+            <span aria-hidden="true">{count}</span>
+            <span id={countId} className="visually-hidden">
+              {vi.habit.sheet.status.tipsPending(count)}
+            </span>
+          </span>
+        ) : null}
+        <Icon name="chevron" size={18} />
+      </a>
+    </li>
   );
 }
 
@@ -164,31 +255,4 @@ function retireToast(data: AppData, habit: Habit, today: DateKey): string {
   if (!first || !newAnchor) return vi.habit.retired(currentLevel(habit, today).text);
   if (lifted.length === 1) return vi.habit.lifted(currentLevel(first, today).text, newAnchor);
   return vi.habit.liftedMany(lifted.length, newAnchor);
-}
-
-/** "Phiếu cho người đọc sách", the ô-li block of the last 12 weeks, then the counts. Never a streak. */
-function TallyBlock(props: { habit: Habit; stats: HabitStats; statement: string | undefined; drawKey?: string }) {
-  const { habit, stats, statement, drawKey } = props;
-  const data = useData();
-  const { today } = useToday();
-  const strokes = useMemo(
-    () => voteStrokes(data, { habitId: habit.id }, today, BLOCK_WINDOW_DAYS),
-    [data, habit.id, today],
-  );
-  const windowCount = useMemo(
-    () => strokes.filter((s) => s.date > addDays(today, -LABEL_WINDOW_DAYS)).length,
-    [strokes, today],
-  );
-  const t = vi.habit.tally;
-  const label = statement ? t.label(stats.totalReps, statement, windowCount) : t.labelNoIdentity(stats.totalReps, windowCount);
-
-  return (
-    <section className={common.section}>
-      <h3 className={common.heading}>{statement ? t.heading(statement) : t.headingNoIdentity}</h3>
-      <Tally strokes={strokes} size="block" label={label} drawKey={drawKey} />
-      <p className={styles.total}>{t.total(stats.totalReps)}</p>
-      {stats.recent.scheduled > 0 ? <p className={common.meta}>{t.recent(stats.recent.done, stats.recent.scheduled)}</p> : null}
-      {stats.recoveries > 0 ? <p className={common.meta}>{t.recoveries(stats.recoveries)}</p> : null}
-    </section>
-  );
 }

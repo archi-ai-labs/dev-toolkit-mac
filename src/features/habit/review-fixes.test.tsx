@@ -1,5 +1,5 @@
 // Regression tests: undo-bound toasts, focus when a pressed control goes away, a prep left on a
-// deleted entry, and the cue line of the habit loop (Thói quen này diễn ra thế nào).
+// deleted entry, and the cue line under the habit sheet's title.
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,6 +49,8 @@ function openSheet(data: AppData, status: 'ready' | 'readOnly' = 'ready') {
 }
 
 const store = () => useAppStore.getState().data;
+/** Opens a page of the sheet from its item on the main page. */
+const openPage = (page: keyof typeof h.sheet.pages) => userEvent.click(screen.getByRole('link', { name: h.sheet.pages[page] }));
 const toast = () => useUIStore.getState().toast;
 const todayHeading = () => screen.getByRole('heading', { level: 3, name: h.today.heading });
 
@@ -73,6 +75,7 @@ describe('"Hoàn tác" is tied to the undo snapshot', () => {
 
   it('the retire toast offers it the same way', async () => {
     openSheet(day({ checkIns: WEEK }));
+    await openPage('chinh');
     await userEvent.click(screen.getByRole('button', { name: h.actions.retire }));
     const dialog = screen.getByRole('dialog', { name: h.retireDialog.title('đọc sách') });
     await userEvent.click(within(dialog).getByRole('button', { name: h.retireDialog.confirm }));
@@ -107,7 +110,7 @@ describe('focus stays in the sheet when the pressed control goes away', () => {
     expect(todayHeading()).toHaveFocus();
   });
 
-  it('pausing from the amber block or the footer leaves focus on "Hôm nay"', async () => {
+  it('pausing from the amber block or from Chỉnh thói quen leaves focus on "Hôm nay"', async () => {
     openSheet(day({ checkIns: [...WEEK, missed('h1', '2026-10-20'), missed('h1', '2026-10-21')] }));
     const block = screen.getByText(h.missedTwice.text).closest('div[class]')?.parentElement as HTMLElement;
     await userEvent.click(within(block).getByRole('button', { name: h.missedTwice.pause }));
@@ -120,11 +123,12 @@ describe('focus stays in the sheet when the pressed control goes away', () => {
     expect(store().habits.h1?.lifecycle).toBe('active');
     expect(todayHeading()).toHaveFocus();
 
-    // The footer's "Tạm dừng" (the amber block, back with the habit, has one too).
-    await userEvent.click(screen.getAllByRole('button', { name: h.actions.pause }).at(-1) as HTMLElement);
+    // Chỉnh thói quen's "Tạm dừng" goes back to the main page, where "Tiếp tục" now is.
+    await openPage('chinh');
+    await userEvent.click(screen.getByRole('button', { name: h.actions.pause }));
     const again = screen.getByRole('dialog', { name: h.pauseDialog.title });
     await userEvent.click(within(again).getByRole('button', { name: h.pauseDialog.confirm }));
-    expect(screen.queryByRole('button', { name: h.actions.pause })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: h.today.resume })).toBeInTheDocument();
     expect(todayHeading()).toHaveFocus();
   });
 });
@@ -146,6 +150,7 @@ describe('a prep left on a deleted entry', () => {
 
   it('is not shown as a daily line, and another lever still saves (the prep becomes a one-time task)', async () => {
     const sheet = openSheet(stale());
+    await openPage('meo');
     expect(within(sheet).queryByText(h.levers.prepAfter('Pha cà phê'))).not.toBeInTheDocument();
 
     await userEvent.click(within(sheet).getByRole('button', { name: h.levers.addFor('thỏa mãn') }));
@@ -157,10 +162,11 @@ describe('a prep left on a deleted entry', () => {
     expect(saved?.tasks.map((t) => t.text)).toEqual(['Để sẵn sổ trên bàn']);
   });
 
-  it('the loop saves too', async () => {
+  it('the motive saves too', async () => {
     const sheet = openSheet(stale());
-    await userEvent.click(within(sheet).getByRole('button', { name: h.loop.addFor('mong muốn') }));
-    await userEvent.type(within(sheet).getByRole('textbox', { name: h.loop.motiveField }), 'Thư thả{Enter}');
+    await openPage('meo');
+    await userEvent.click(within(sheet).getByRole('button', { name: h.levers.addFor('mong muốn') }));
+    await userEvent.type(within(sheet).getByRole('textbox', { name: h.levers.motiveField }), 'Thư thả{Enter}');
     expect(store().habits.h1?.laws.motive).toBe('Thư thả');
     expect(store().habits.h1?.laws.easy?.attachToEntryId).toBeUndefined();
   });
@@ -169,19 +175,21 @@ describe('a prep left on a deleted entry', () => {
 describe('a lever save that is refused says so', () => {
   it('keeps the editor open with a toast', async () => {
     const sheet = openSheet(day({ checkIns: WEEK }), 'readOnly');
-    await userEvent.click(within(sheet).getByRole('button', { name: h.loop.addFor('mong muốn') }));
-    await userEvent.type(within(sheet).getByRole('textbox', { name: h.loop.motiveField }), 'Thư thả{Enter}');
+    await openPage('meo');
+    await userEvent.click(within(sheet).getByRole('button', { name: h.levers.addFor('mong muốn') }));
+    await userEvent.type(within(sheet).getByRole('textbox', { name: h.levers.motiveField }), 'Thư thả{Enter}');
     expect(toast()?.text).toBe(h.levers.saveFailed);
-    expect(within(sheet).getByRole('textbox', { name: h.loop.motiveField })).toBeInTheDocument();
+    expect(within(sheet).getByRole('textbox', { name: h.levers.motiveField })).toBeInTheDocument();
   });
 });
 
-describe('Habit loop cue line (Lúc bắt đầu)', () => {
-  it('is when and where; the Dễ thấy setup is not spliced after "thấy"', () => {
+describe('the cue line under the title', () => {
+  it('is when and where; the Dễ thấy setup is not spliced after "thấy"', async () => {
     openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', laws: { obvious: { cue: 'Đặt sách lên bàn ăn từ tối hôm trước' } } })] }));
-    expect(screen.getByText('sau khi pha cà phê, ở bàn ăn')).toBeInTheDocument();
+    expect(screen.getByText('Sau khi pha cà phê, ở bàn ăn')).toBeInTheDocument();
     expect(screen.queryByText(/thấy đặt sách/)).not.toBeInTheDocument();
-    // The setup keeps its own row under Cách để dễ giữ thói quen.
+    // The setup keeps its own row under Mẹo cho dễ làm.
+    await openPage('meo');
     expect(screen.getByText('Đặt sách lên bàn ăn từ tối hôm trước')).toBeInTheDocument();
   });
 });

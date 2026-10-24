@@ -47,6 +47,11 @@ afterEach(() => {
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const draft = () => useDraftStore.getState().draft;
 const checkOf = (action: string) => screen.getByRole('button', { name: copy.today.checkLabel(action) });
+/** Opens a page of the open habit sheet from its item on the main page. */
+async function openHabitPage(page: keyof typeof copy.habit.sheet.pages) {
+  fireEvent.click(within(topDialog()).getByRole('link', { name: copy.habit.sheet.pages[page] }));
+  await settle();
+}
 
 /** Complete except for the commit; anchored on Ăn sáng. */
 const completeDraft: HabitDraft = {
@@ -89,12 +94,13 @@ async function walkToTiny() {
 }
 
 describe('sheets and screens return along the path they came', () => {
-  it('Bản thân -> habit sheet -> edit -> Lưu -> back lands on Bản thân again', async () => {
+  it('Bản thân -> habit sheet -> Chỉnh thói quen -> edit -> Lưu -> back lands on Bản thân again', async () => {
     resetStores(day());
     await openApp('/identities/i1');
     fireEvent.click(screen.getByRole('link', { name: /mở sách, đọc 1 trang/i }));
     await settle();
     expect(hashPath()).toBe('/habit/h1');
+    await openHabitPage('chinh');
     fireEvent.click(within(topDialog()).getByRole('button', { name: copy.habit.actions.edit }));
     await settle();
     expect(hashPath()).toBe('/habit/h1/edit');
@@ -102,6 +108,8 @@ describe('sheets and screens return along the path they came', () => {
     click(copy.common.save);
     await settle();
     expect(store().habits.h1?.location).toBe('ban công');
+    expect(hashPath()).toBe('/habit/h1/chinh');
+    await goBack();
     expect(hashPath()).toBe('/habit/h1');
     await goBack();
     expect(hashPath()).toBe('/identities/i1');
@@ -361,11 +369,12 @@ describe('re-anchoring ("Gắn sau việc khác")', () => {
     expect(hashPath()).toBe('/');
   });
 
-  it('from the habit sheet: picking Ăn sáng and Tiếp re-anchors and returns to the sheet', async () => {
+  it('from Chỉnh thói quen: picking Ăn sáng and Tiếp re-anchors and returns to that page', async () => {
     resetStores(day());
     await openApp();
     fireEvent.click(screen.getByRole('button', { name: 'Sau khi pha cà phê: Mở sách, đọc 1 trang' }));
     await settle();
+    await openHabitPage('chinh');
     fireEvent.click(within(topDialog()).getByRole('button', { name: copy.habit.actions.reanchor }));
     await settle();
     expect(hashPath()).toBe('/new/anchor');
@@ -373,13 +382,14 @@ describe('re-anchoring ("Gắn sau việc khác")', () => {
     click(copy.common.next);
     await settle();
     expect(store().habits.h1?.anchor).toEqual({ type: 'entry', id: 'e2' });
-    expect(hashPath()).toBe('/habit/h1');
+    expect(hashPath()).toBe('/habit/h1/chinh');
     expect(draft()).toBeNull();
   });
 
   it('re-picking its own anchor keeps a habit\'s own time', async () => {
     resetStores(day({ habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' }, timeMin: 425 })] }));
     await openApp('/habit/h1', 1);
+    await openHabitPage('chinh');
     fireEvent.click(within(topDialog()).getByRole('button', { name: copy.habit.actions.reanchor }));
     await settle();
     click(copy.common.next);
@@ -392,10 +402,13 @@ describe('re-anchoring ("Gắn sau việc khác")', () => {
     await openApp();
     fireEvent.click(screen.getByRole('button', { name: 'Sau khi pha cà phê: Mở sách, đọc 1 trang' }));
     await settle();
+    await openHabitPage('chinh');
     fireEvent.click(within(topDialog()).getByRole('button', { name: copy.habit.actions.reanchor }));
     await settle();
     click(copy.common.back);
     await settle();
+    expect(hashPath()).toBe('/habit/h1/chinh');
+    await goBack();
     await goBack();
     expect(hashPath()).toBe('/');
     expect(draft()).toEqual(halfDraft);
@@ -405,6 +418,7 @@ describe('re-anchoring ("Gắn sau việc khác")', () => {
   it('and when it ends with Đóng', async () => {
     resetStores(day(), halfDraft);
     await openApp('/habit/h1', 1);
+    await openHabitPage('chinh');
     fireEvent.click(within(topDialog()).getByRole('button', { name: copy.habit.actions.reanchor }));
     await settle();
     click(copy.common.close);
@@ -450,6 +464,7 @@ describe('a prep line whose entry is deleted', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Sau khi chạy xe đi làm: Mở sách, đọc 1 trang' }));
     await settle();
+    await openHabitPage('meo');
     fireEvent.click(within(topDialog()).getByRole('button', { name: copy.habit.levers.addFor('thỏa mãn') }));
     await settle();
     fireEvent.change(within(topDialog()).getByRole('textbox', { name: copy.habit.levers.satisfyingField }), {

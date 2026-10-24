@@ -233,7 +233,7 @@ describe('R1 over the demo on Monday 19/10 (SPEC §14.8 "Demo R1 on Monday")', (
     expect(screen.getByText(r.identityNote)).toBeInTheDocument();
   });
 
-  it('H1’s "Nâng lên một chút" opens the dialog over R1 without a push; H4 says it was missed twice', async () => {
+  it('H1’s "Tăng cường độ" opens the dialog over R1 without a push; H4 says it was missed twice', async () => {
     await openFromNgay();
     const upgrade = button(r.habit.adviceName(r.habit.upgrade, H1));
     upgrade.focus();
@@ -479,6 +479,17 @@ describe('the feel question over the demo on Thursday (SPEC §14.8 "Feel rating"
     await settle();
     return topDialog();
   };
+  /** Cường độ, from its item on the sheet's main page; the advice and the recent feels live there. */
+  const openLevel = async () => {
+    fireEvent.click(within(topDialog()).getByRole('link', { name: copy.habit.sheet.pages.muc }));
+    await settle();
+    return topDialog();
+  };
+  const backToMain = async () => {
+    fireEvent.click(within(topDialog()).getByRole('button', { name: /^Quay lại /u }));
+    await settle();
+    return topDialog();
+  };
 
   it('H1 never asks; H5 asks with three choices that toggle in place; H4 right after gets the plain toast', async () => {
     const data = await openDemo(THURSDAY);
@@ -528,8 +539,10 @@ describe('the feel question over the demo on Thursday (SPEC §14.8 "Feel rating"
   it('the sheet’s Đã làm asks in the sheet: plain toast, group open; a rating shows as the recent line', async () => {
     const data = await openDemo(THURSDAY);
     const h5 = checkInKey(habitIdOf(data, H5), '2026-10-22');
-    let sheet = await openSheetOf(H5);
+    await openSheetOf(H5);
+    let sheet = await openLevel();
     expect(within(sheet).getByText(f.recent(`${f.spoken.right} 1 lần`))).toBeInTheDocument();
+    sheet = await backToMain();
     fireEvent.click(within(sheet).getByRole('button', { name: copy.habit.today.markDone }));
     await settle();
     sheet = topDialog();
@@ -542,15 +555,17 @@ describe('the feel question over the demo on Thursday (SPEC §14.8 "Feel rating"
     expect(within(group).getByRole('button', { name: f.options.right })).toHaveAttribute('aria-pressed', 'true');
     // A plain unlabelled change: no toast of its own, and the check-off's Hoàn tác goes.
     expect(toast()?.actions ?? []).toEqual([]);
+    sheet = await openLevel();
     expect(within(sheet).getByText(f.recent(`${f.spoken.right} 2 lần`))).toBeInTheDocument();
     expect(within(sheet).getByRole('link', { name: f.why })).toHaveAttribute('href', '#/about/vua-suc');
   });
 
-  it('Mức mỗi lần: H1 the light upgrade with Nâng lên một chút, H3 only the heavy shrink, H4 (amber) no Nâng lên một chút and no advice', async () => {
+  it('Cường độ: H1 the light upgrade with Tăng cường độ, H3 only the heavy shrink, H4 (amber) no Tăng cường độ and no advice', async () => {
     const open = async (text: string) => {
       cleanup();
       await openDemo(THURSDAY);
-      return openSheetOf(text);
+      await openSheetOf(text);
+      return openLevel();
     };
     const l = copy.habit.level;
 
@@ -564,21 +579,24 @@ describe('the feel question over the demo on Thursday (SPEC §14.8 "Feel rating"
     expect(within(sheet).queryByRole('button', { name: l.upgrade })).toBeNull();
     expect(within(sheet).getByRole('button', { name: l.shrink })).toBeInTheDocument();
 
-    sheet = await open(H4);
-    expect(within(sheet).getByText(copy.habit.missedTwice.text)).toBeInTheDocument();
+    cleanup();
+    await openDemo(THURSDAY);
+    expect(within(await openSheetOf(H4)).getByText(copy.habit.missedTwice.text)).toBeInTheDocument();
+    sheet = await openLevel();
     expect(within(sheet).queryByRole('button', { name: l.upgrade })).toBeNull();
     for (const line of [f.adviceHeavy, f.adviceCue, /^Bản 2 phút nhẹ là để/u, /^Hai lần gần đây bạn thấy/u]) {
       expect(within(sheet).queryByText(line)).toBeNull();
     }
   });
 
-  it('"Nặng quá" then Thu nhỏ lại the same day leaves no feel on the new level, asks no other habit that day, and asks again the next day', async () => {
+  it('"Nặng quá" then Giảm cường độ the same day leaves no feel on the new level, asks no other habit that day, and asks again the next day', async () => {
     const data = await openDemo(THURSDAY);
     const id = habitIdOf(data, H5);
     fireEvent.click(checkOf(H5));
     fireEvent.click(within(toastGroup()).getByRole('button', { name: f.options.heavy }));
 
-    let sheet = await openSheetOf(H5);
+    await openSheetOf(H5);
+    let sheet = await openLevel();
     expect(within(sheet).getByText(f.adviceHeavy)).toBeInTheDocument();
     fireEvent.click(within(sheet).getByRole('button', { name: copy.habit.level.shrink }));
     await settle();
@@ -593,6 +611,7 @@ describe('the feel question over the demo on Thursday (SPEC §14.8 "Feel rating"
     expect(within(sheet).queryByText(f.adviceHeavy)).toBeNull();
 
     // The day's one ask stays used (progress.feelAskedOn), so H4 back on Ngày gets the plain toast.
+    await goBack();
     await goBack();
     expect(hashPath()).toBe('/');
     fireEvent.click(checkOf(H4));

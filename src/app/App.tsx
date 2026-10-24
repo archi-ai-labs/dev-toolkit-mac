@@ -30,7 +30,7 @@ import { writeThemeHint } from '../platform/kv';
 import { useAppStore } from '../store/appStore';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { AppShell } from './AppShell';
-import { paths } from './routes';
+import { isHabitPage, paths } from './routes';
 import { LoadingLine, ReadOnlyScreen, RecoveryScreen } from './StatusScreens';
 
 export function App() {
@@ -87,6 +87,9 @@ function Routes() {
   const [location] = useLocation();
   const [isEntry, entry] = useRoute<{ id: string }>('/entry/:id');
   const [isHabit, habit] = useRoute<{ id: string }>('/habit/:id');
+  const [isHabitSub, habitSub] = useRoute<{ id: string; page: string }>('/habit/:id/:page');
+  // '/habit/:id/edit' is its own screen; the other pages stay inside the habit sheet.
+  const habitId = isHabit ? habit.id : isHabitSub && isHabitPage(habitSub.page) ? habitSub.id : undefined;
   const [isPlan, plan] = useRoute<{ id: string }>('/break/:id');
   // '/break/pick' is the B0 screen, not a plan sheet.
   const isPlanSheet = isPlan && plan.id !== 'pick';
@@ -99,13 +102,13 @@ function Routes() {
     return <Redirect to={paths.today} replace />;
   }
 
-  // '/', '/entry/:id', '/habit/:id', '/break/:id' and '/suggest' share one TodayScreen instance, so
-  // opening a sheet keeps the scroll.
-  if (location === paths.today || location === paths.suggest || isEntry || isHabit || isPlanSheet) {
+  // '/', '/entry/:id', '/habit/:id' (and its pages), '/break/:id' and '/suggest' share one TodayScreen
+  // instance, so opening a sheet keeps the scroll.
+  if (location === paths.today || location === paths.suggest || isEntry || habitId !== undefined || isPlanSheet) {
     const sheet = isEntry
       ? { kind: 'entry' as const, id: entry.id }
-      : isHabit
-        ? { kind: 'habit' as const, id: habit.id }
+      : habitId !== undefined
+        ? { kind: 'habit' as const, id: habitId }
         : isPlanSheet
           ? { kind: 'break' as const, id: plan.id }
           : location === paths.suggest

@@ -13,6 +13,7 @@ import { apply } from '../../store/appStore';
 import { useData, useSettings, useToday } from '../../store/selectors';
 import { Button } from '../../ui/Button';
 import { ChipRow } from '../../ui/Field';
+import { cx } from '../../ui/cx';
 import { Icon } from '../../ui/Icon';
 import { attempt, markDone, markRest, setDoneSize, unmark } from './actions';
 import { FeelGroup } from './FeelGroup';
@@ -23,19 +24,17 @@ import { useFocusWhenLost } from './useFocusWhenLost';
 const t = vi.habit.today;
 const REASONS: readonly SkipReason[] = ['sick', 'rest', 'travel', 'other'];
 
-/** "Hôm nay" in the habit sheet: pending (Đã làm, Hôm nay nghỉ + reasons), done (the "làm nhiều hơn"
+/** "Hôm nay", the card at the top of the habit sheet: pending (Đã làm, Hôm nay nghỉ + reasons), done (the "làm nhiều hơn"
  *  toggle, Bỏ đánh dấu, the feel group), skipped (Bỏ ghi nghỉ), and the quieter states: a bonus
- *  "Đã làm" on a day off the schedule or before the start, and "Tiếp tục" while paused. `onLogged`
- *  lets the sheet draw the new tally stroke. SPEC §4 T1b "Hôm nay", Flow C steps 3–6, §14.4 T1b. */
+ *  "Đã làm" on a day off the schedule or before the start, and "Tiếp tục" while paused.
+ *  SPEC §4 T1b "Hôm nay", Flow C steps 3–6, §14.4 T1b. */
 export function TodayControls({
   habit,
   stats,
-  onLogged,
   headingRef,
 }: {
   habit: Habit;
   stats: HabitStats;
-  onLogged: () => void;
   /** The "Hôm nay" heading, for the sheet to send focus to (the amber block above it uses it). */
   headingRef?: RefObject<HTMLHeadingElement | null>;
 }) {
@@ -65,11 +64,11 @@ export function TodayControls({
     if (!changed(markDone(habit.id, today, action, { askFeel: ask }))) return;
     setAsked(ask);
     tap(haptics);
-    onLogged();
   };
 
+  // A bonus rep (off the schedule, before the start) is offered more quietly than a due one.
   const doneButton = (
-    <Button variant="secondary" onClick={done}>
+    <Button variant="secondary" block onClick={done}>
       {t.markDone}
     </Button>
   );
@@ -79,12 +78,19 @@ export function TodayControls({
     case 'pending':
       body = (
         <>
-          <div className={common.actions}>
-            {doneButton}
-            <Button variant="text" aria-expanded={resting} aria-controls={reasonsId} onClick={() => setResting((r) => !r)}>
-              {t.rest}
-            </Button>
-          </div>
+          <p className={common.meta}>{t.pending}</p>
+          <Button variant="primary" onClick={done}>
+            {t.markDone}
+          </Button>
+          <Button
+            variant="text"
+            className={styles.rest}
+            aria-expanded={resting}
+            aria-controls={reasonsId}
+            onClick={() => setResting((r) => !r)}
+          >
+            {t.rest}
+          </Button>
           <div id={reasonsId} hidden={!resting}>
             {resting ? (
               <ChipRow
@@ -144,7 +150,7 @@ export function TodayControls({
       body = (
         <>
           <p className={common.line}>{t.notScheduled}</p>
-          <div className={common.actions}>{doneButton}</div>
+          {doneButton}
         </>
       );
       break;
@@ -153,7 +159,7 @@ export function TodayControls({
       body = (
         <>
           <p className={common.line}>{t.beforeStart(day)}</p>
-          <div className={common.actions}>{doneButton}</div>
+          {doneButton}
         </>
       );
       break;
@@ -176,7 +182,7 @@ export function TodayControls({
   }
 
   return (
-    <section className={common.section}>
+    <section className={cx(common.section, styles.card)}>
       <h3 ref={heading} tabIndex={-1} className={common.heading}>
         {t.heading}
       </h3>

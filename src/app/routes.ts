@@ -5,12 +5,18 @@ import type { BreakLever, BreakStep, DateKey, Id, WizardStep } from '../domain/t
 /** B2 edit parts: the four levers plus the identity and the cue. */
 export type BreakEditPart = BreakLever | 'who' | 'cue';
 
+/** The pages inside the habit sheet, one per item of its main page (SPEC §4 T1b). */
+export const HABIT_PAGES = ['tien-do', 'muc', 'meo', 'chinh'] as const;
+export type HabitPage = (typeof HABIT_PAGES)[number];
+export const isHabitPage = (s: string): s is HabitPage => (HABIT_PAGES as readonly string[]).includes(s);
+
 // Path constants and navigation helpers. Hash routing (#/…), no query strings.
 
 export const paths = {
   today: '/',
   entry: (id: Id) => `/entry/${id}`,
   habit: (id: Id) => `/habit/${id}`,
+  habitPage: (id: Id, page: HabitPage) => `/habit/${id}/${page}`,
   habitEdit: (id: Id) => `/habit/${id}/edit`,
   /** The "Gợi ý chỗ gắn" sheet over Ngày; a route so back closes it like the other sheets. */
   suggest: '/suggest',

@@ -70,8 +70,8 @@ export const wizard = {
     title: 'Nếu chỉ có 2 phút, bạn sẽ làm gì?',
     sub: 'Bản 2 phút là bước nhỏ nhất của việc bạn vừa viết. Mỗi lần chỉ cần làm bước này là đủ để ghi “Đã làm”.',
     warning: 'Việc này có vẻ mất hơn 2 phút. Thử chỉ giữ bước đầu tiên.',
-    shrink: 'Thu nhỏ lại',
-    footnote: (behavior: string) => `“${behavior}” được giữ lại để làm khi đã quen. Bạn tự quyết khi nào nâng lên.`,
+    shrink: 'Giảm cường độ',
+    footnote: (behavior: string) => `“${behavior}” được giữ lại để làm khi đã quen. Bạn tự quyết khi nào tăng cường độ.`,
     why: 'Vì sao lại là 2 phút?',
   },
 

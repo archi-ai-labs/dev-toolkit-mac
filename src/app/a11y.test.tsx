@@ -41,7 +41,8 @@ beforeEach(() => setFixedNow(NOW));
 afterEach(() => setFixedNow(null));
 
 describe('id integrity', () => {
-  for (const path of ['/entry/e1', '/habit/h1', '/settings', '/identities', '/identities/i1', '/habit/h1/edit']) {
+  const habitPages = ['tien-do', 'muc', 'meo', 'chinh'].map((page) => `/habit/h1/${page}`);
+  for (const path of ['/entry/e1', '/habit/h1', ...habitPages, '/settings', '/identities', '/identities/i1', '/habit/h1/edit']) {
     it(path, async () => {
       resetStores(twoIdentities());
       at(path, 1);
@@ -98,7 +99,7 @@ describe('id integrity', () => {
     });
   }
 
-  it('R1 with the Nâng lên một chút dialog open over it', async () => {
+  it('R1 with the Tăng cường độ dialog open over it', async () => {
     resetStores(demo);
     at(`/review/${week}`, 1);
     renderApp();

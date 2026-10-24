@@ -49,9 +49,9 @@ export const review = {
     nowMissedTwice: 'Hai lần gần đây đều lỡ. Mở để chọn cách làm nhẹ hơn.',
     recovered: (n: number) => `Đã quay lại ngay sau khi lỡ: ${n} lần.`,
     adviceCue: 'Có thể thử gắn thói quen này sau một việc khác.',
-    upgrade: 'Nâng lên một chút',
-    shrink: 'Thu nhỏ lại',
-    /** Accessible name of the advice button: "Nâng lên một chút: {current level text}". */
+    upgrade: 'Tăng cường độ',
+    shrink: 'Giảm cường độ',
+    /** Accessible name of the advice button: "Tăng cường độ: {current level text}". */
     adviceName: (action: string, text: string) => `${action}: ${text}`,
   },
 

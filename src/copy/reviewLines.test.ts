@@ -43,7 +43,7 @@ describe('recentFeelsText', () => {
 
   it('reads as the end of the Mức recent line', () => {
     expect(vi.habit.feel.recent(recentFeelsText(['heavy', 'heavy', 'right']))).toBe(
-      'Gần đây bạn thấy mức này vừa sức 1 lần, nặng quá 2 lần.',
+      'Gần đây bạn thấy cường độ này vừa sức 1 lần, nặng quá 2 lần.',
     );
   });
 

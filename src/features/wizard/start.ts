@@ -23,6 +23,12 @@ export function wizardBase(): number | undefined {
   return typeof base === 'number' && Number.isInteger(base) && base >= 0 ? base : undefined;
 }
 
+/** The sheet path a re-anchor returns to: the habit sheet or the page of it that opened the wizard. */
+export function reanchorSheet(): string | undefined {
+  const sheet = navState().reanchorSheet;
+  return typeof sheet === 'string' ? sheet : undefined;
+}
+
 /** History state for another step of the same wizard. */
 export const wizardState = (base: number | undefined): Record<string, unknown> | undefined =>
   base === undefined ? undefined : { wizardBase: base };
@@ -120,10 +126,13 @@ export function useStartReanchor(): (habitId: Id) => void {
   return useCallback(
     (habitId: Id) => {
       startReanchorDraft(habitId);
-      // Leaving the re-anchor step always lands on the habit sheet. Opened from the timeline's amber
-      // block, the sheet is pushed first so that entry exists and is the wizard's base.
-      if (location !== paths.habit(habitId)) go(paths.habit(habitId));
-      go(paths.wizard('anchor'), { state: { wizardBase: depthNow() } });
+      // Leaving the re-anchor step always lands on the habit sheet, on the page it was opened from
+      // (`reanchorSheet`). Opened from the timeline's amber block, the sheet is pushed first so that
+      // entry exists and is the wizard's base.
+      const main = paths.habit(habitId);
+      const onSheet = location === main || location.startsWith(`${main}/`);
+      if (!onSheet) go(main);
+      go(paths.wizard('anchor'), { state: { wizardBase: depthNow(), reanchorSheet: onSheet ? location : main } });
     },
     [go, location],
   );

@@ -16,7 +16,7 @@ import styles from './MissedTwiceBlock.module.css';
 import { useFocusWhenLost } from './useFocusWhenLost';
 
 /** The amber missed-twice block (SPEC §4 T1 wireframe + Flow C "Amber block actions"): cause wording,
- *  `Thu nhỏ lại` (shrink dialog), `Đổi việc gắn vào` (re-anchor), `Tạm dừng` (pause dialog),
+ *  `Giảm cường độ` (shrink dialog), `Đổi việc gắn vào` (re-anchor), `Tạm dừng` (pause dialog),
  *  text button `Giữ nguyên, hôm nay tôi làm` (ackRhythm), link "Vì sao?" -> #/about/khong-lo-hai-lan.
  *  Renders nothing unless stats.rhythm.state === 'missedTwice' and progress.rhythmAck[habit.id] !== today.
  *  Used on the timeline row (placement 'row') and at the top of the habit sheet ('sheet').

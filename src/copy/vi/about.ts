@@ -32,7 +32,7 @@ export const about = {
     },
     'khong-lo-hai-lan': {
       title: 'Không để lỡ hai lần liền',
-      body: 'Ai cũng có ngày lỡ. Một lần lỡ là chuyện bình thường. Điều cần tránh là lỡ luôn cả lần tiếp theo. Khi đã lỡ hai lần, thường là cách làm cần chỉnh: thu nhỏ thói quen lại hoặc gắn nó sau một việc khác.',
+      body: 'Ai cũng có ngày lỡ. Một lần lỡ là chuyện bình thường. Điều cần tránh là lỡ luôn cả lần tiếp theo. Khi đã lỡ hai lần, thường là cách làm cần chỉnh: giảm cường độ hoặc gắn thói quen sau một việc khác.',
     },
     cham: {
       title: 'Kết quả đến chậm hơn công sức',

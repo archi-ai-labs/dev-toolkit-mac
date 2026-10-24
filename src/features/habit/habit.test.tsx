@@ -86,34 +86,69 @@ beforeEach(() => {
 });
 afterEach(() => setFixedNow(null));
 
-describe('T1b tally block and counts', () => {
-  it('titles the sheet with the plan sentence and shows total, recent pace and recoveries', () => {
+const pages = h.sheet.pages;
+/** Opens a page of the sheet from its item on the main page. */
+const openPage = (name: string) => userEvent.click(screen.getByRole('link', { name }));
+const item = (name: string) => screen.getByRole('link', { name });
+const backToMain = () => userEvent.click(screen.getByRole('button', { name: h.sheet.backTo('Mở sách, đọc 1 trang') }));
+/** The big number on Tiến độ, as read: "6 lần". */
+const countText = () => screen.getByText(h.progress.unit).parentElement?.textContent;
+
+describe('T1b main page', () => {
+  it('titles the sheet with the habit, says when and where, and lists the four pages with a line each', () => {
     openSheet(day({ checkIns: WEEK }));
-    expect(screen.getByRole('heading', { name: 'Sau khi pha cà phê, tôi sẽ mở sách, đọc 1 trang ở bàn ăn.' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Phiếu cho người đọc sách' })).toBeInTheDocument();
-    expect(screen.getByText('Tổng cộng 6 phiếu')).toBeInTheDocument();
-    expect(screen.getByText(h.tally.recent(6, 7))).toBeInTheDocument();
-    expect(screen.getByText('Đã quay lại ngay sau khi lỡ: 1 lần')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: h.tally.label(6, 'đọc sách', 6) })).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/lần gần nhất lỡ hai lần|chuỗi|streak/i);
+    expect(screen.getByRole('heading', { level: 2, name: 'Mở sách, đọc 1 trang' })).toBeInTheDocument();
+    expect(screen.getByText('Sau khi pha cà phê, ở bàn ăn')).toBeInTheDocument();
+    expect(item(pages['tien-do'])).toHaveAccessibleDescription('Đã làm 6 lần');
+    expect(item(pages.muc)).toHaveAccessibleDescription('Khi đã quen: Đọc sách 20 phút');
+    expect(item(pages.meo)).toHaveAccessibleDescription(`${h.sheet.status.tipsNone} ${h.sheet.status.tipsPending(5)}`);
+    expect(item(pages.chinh)).toHaveAccessibleDescription(h.sheet.status.manage);
+    expect(item(pages.muc)).toHaveAttribute('href', '#/habit/h1/muc');
+    expect(document.body.textContent).not.toMatch(/phiếu|chuỗi|streak/i);
   });
 
-  it('hides the recent pace with nothing scheduled yet and the recoveries line at zero', () => {
-    openSheet(day({ habits: [habit('h1', { startDate: TODAY })] }));
-    expect(screen.getByText('Tổng cộng 0 phiếu')).toBeInTheDocument();
-    expect(screen.queryByText(/^Gần đây đã làm/u)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Đã quay lại ngay sau khi lỡ/)).not.toBeInTheDocument();
+  it('a page has the habit as its way back, and back on the main page focus returns to its item', async () => {
+    const { location } = openSheet(day({ checkIns: WEEK }));
+    await openPage(pages['tien-do']);
+    expect(location.history?.at(-1)).toBe('/habit/h1/tien-do');
+    expect(screen.getByRole('heading', { level: 2, name: pages['tien-do'] })).toHaveFocus();
+    expect(screen.queryByRole('link', { name: pages.muc })).not.toBeInTheDocument();
+
+    await backToMain();
+    expect(location.history?.at(-1)).toBe('/habit/h1');
+    expect(item(pages['tien-do'])).toHaveFocus();
+  });
+
+  it('Mẹo counts the filled tips and the setup tasks still open, with the empty rows as a yellow number; Cường độ names the advice', () => {
+    const start = '2026-09-20';
+    const reps = Array.from({ length: diffDays(TODAY, start) }, (_, i) => done('h1', addDays(start, i)));
+    openSheet(
+      day({
+        habits: [
+          habit('h1', {
+            startDate: start,
+            laws: { obvious: { cue: 'Đặt sách lên bàn ăn', taskId: 't1' }, motive: 'Thư thả' },
+            tasks: [{ id: 't1', text: 'Đặt sách lên bàn ăn', lever: 'obvious', createdAt: '2026-09-20T00:00:00.000Z' }],
+          }),
+        ],
+        checkIns: reps,
+      }),
+    );
+    expect(item(pages.meo)).toHaveAccessibleDescription('2 mẹo, còn 1 việc chuẩn bị Còn 3 mẹo chưa áp dụng');
+    expect(within(item(pages.meo)).getByText('3')).toHaveAttribute('aria-hidden', 'true');
+    expect(item(pages.muc)).toHaveAccessibleDescription(h.sheet.status.upgrade);
   });
 });
 
 describe('T1b Hôm nay', () => {
   it('pending: Đã làm logs a two-minute rep with the check-off toast', async () => {
     openSheet(day({ checkIns: WEEK }));
+    expect(screen.getByText(h.today.pending)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: h.today.markDone }));
     expect(store().checkIns[`h1|${TODAY}`]).toMatchObject({ status: 'done', size: 'twoMinute' });
     expect(toastText()).toBe('Đã ghi: Mở sách, đọc 1 trang');
     expect(screen.getByText(h.today.done)).toBeInTheDocument();
-    expect(screen.getByText('Tổng cộng 7 phiếu')).toBeInTheDocument();
+    expect(item(pages['tien-do'])).toHaveAccessibleDescription('Đã làm 7 lần');
   });
 
   it('pending: Hôm nay nghỉ offers the four reasons and records a rest that is not a miss', async () => {
@@ -155,40 +190,85 @@ describe('T1b Hôm nay', () => {
   });
 });
 
-describe('T1b calendar', () => {
-  it('labels days by shape and status, and only days inside the backfill window are buttons', () => {
-    openSheet(day({ checkIns: [...WEEK.filter((c) => c.date !== '2026-10-16'), skipped('h1', '2026-10-16'), done('h1', '2026-10-17', 'more')] }));
-    const done20 = screen.getByRole('button', { name: 'Thứ Ba 20/10: đã làm' });
-    expect(done20).toHaveAttribute('data-shape', 'done');
-    expect(screen.getByRole('button', { name: 'Chủ nhật 18/10: không làm' })).toHaveAttribute('data-shape', 'missed');
-    expect(screen.getByRole('button', { name: 'Thứ Sáu 16/10: nghỉ' })).toHaveAttribute('data-shape', 'skipped');
-    expect(screen.getByRole('button', { name: 'Thứ Bảy 17/10: làm nhiều hơn' })).toHaveAttribute('data-shape', 'more');
-    expect(screen.getByRole('button', { name: 'Thứ Năm 22/10, hôm nay: chưa ghi' })).toHaveAttribute('data-shape', 'blank');
-    // 8 days back is outside the window, and before the start: blank, not tappable.
-    expect(screen.getByRole('img', { name: h.calendar.cell('Thứ Tư 14/10', h.calendar.words.notScheduled) })).toBeInTheDocument();
-    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']);
+describe('T1b Tiến độ', () => {
+  const week = () => screen.getByRole('list', { name: h.progress.thisWeek });
+
+  it('one number for every rep so far, also before the first', async () => {
+    openSheet(day({ checkIns: WEEK }));
+    await openPage(pages['tien-do']);
+    expect(countText()).toBe('6 lần');
+    cleanup();
+    openSheet(day({ habits: [habit('h1', { startDate: TODAY })] }));
+    await openPage(pages['tien-do']);
+    expect(countText()).toBe('0 lần');
   });
 
-  it('a past day opens the menu: Không làm records a miss, Chưa ghi clears it', async () => {
+  it('this week: a mark per day over its weekday, "Nay" under today, and three marks named under it', async () => {
+    openSheet(day({ checkIns: [...WEEK.filter((c) => c.date !== '2026-10-20'), done('h1', '2026-10-20', 'more')] }));
+    await openPage(pages['tien-do']);
+    const days = within(week()).getAllByRole('listitem');
+    expect(days.map((d) => d.textContent)).toEqual(['T2', 'T3', 'T4', h.progress.today, 'T6', 'T7', 'CN']);
+    expect(screen.getByRole('button', { name: 'Thứ Hai 19/10: đã làm' })).toHaveAttribute('data-shape', 'done');
+    expect(screen.getByRole('button', { name: 'Thứ Ba 20/10: làm nhiều hơn' })).toHaveAttribute('data-shape', 'more');
+    // Today, due and not logged, is the same open ring as a past day left open.
+    expect(screen.getByRole('button', { name: 'Thứ Năm 22/10, hôm nay: chưa ghi' })).toHaveAttribute('data-shape', 'unconfirmed');
+    expect(screen.getByRole('img', { name: 'Thứ Sáu 23/10: chưa tới' })).toHaveAttribute('data-shape', 'future');
+    const legend = screen.getByRole('list', { name: h.calendar.legendName });
+    expect(within(legend).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['đã làm', 'lỡ', 'nghỉ']);
+  });
+
+  it('earlier weeks wait behind "Các tuần trước", newest first, and only days inside the backfill window are buttons', async () => {
+    openSheet(day({ checkIns: [...WEEK.filter((c) => c.date !== '2026-10-16'), skipped('h1', '2026-10-16')] }));
+    await openPage(pages['tien-do']);
+    const toggle = screen.getByRole('button', { name: h.progress.earlier });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Chủ nhật 18/10: lỡ' })).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('list', { name: h.progress.weekRange('12/10', '18/10') })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chủ nhật 18/10: lỡ' })).toHaveAttribute('data-shape', 'missed');
+    expect(screen.getByRole('button', { name: 'Thứ Sáu 16/10: nghỉ' })).toHaveAttribute('data-shape', 'skipped');
+    // 8 days back is outside the window, and before the start: a dot, not tappable.
+    expect(screen.getByRole('img', { name: h.calendar.cell('Thứ Tư 14/10', h.calendar.words.notScheduled) })).toHaveAttribute('data-shape', 'blank');
+  });
+
+  it('offers only the weeks since the habit started, at most 4 before this one', async () => {
+    openSheet(day({ habits: [habit('h1', { startDate: '2026-10-21' })] }));
+    await openPage(pages['tien-do']);
+    expect(screen.queryByRole('button', { name: h.progress.earlier })).not.toBeInTheDocument();
+    cleanup();
+    openSheet(day({ habits: [habit('h1', { startDate: '2026-06-01' })] }));
+    await openPage(pages['tien-do']);
+    await userEvent.click(screen.getByRole('button', { name: h.progress.earlier }));
+    const ranges = screen.getAllByRole('heading', { level: 4 }).map((el) => el.textContent);
+    expect(ranges).toEqual(['12/10 – 18/10', '05/10 – 11/10', '28/09 – 04/10', '21/09 – 27/09']);
+  });
+
+  it('a past day opens the menu: Lỡ records a miss, Chưa ghi clears it', async () => {
     openSheet(day({ checkIns: WEEK }));
+    await openPage(pages['tien-do']);
     await userEvent.click(screen.getByRole('button', { name: 'Thứ Ba 20/10: đã làm' }));
     const menu = dialogNamed('Thứ Ba 20/10: đã làm');
     for (const label of Object.values(h.calendar.menu)) expect(within(menu).getByRole('button', { name: label })).toBeInTheDocument();
     await userEvent.click(within(menu).getByRole('button', { name: h.calendar.menu.missed }));
     expect(store().checkIns['h1|2026-10-20']).toMatchObject({ status: 'missed' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Thứ Ba 20/10: không làm' }));
-    await userEvent.click(within(dialogNamed('Thứ Ba 20/10: không làm')).getByRole('button', { name: h.calendar.menu.clear }));
+    await userEvent.click(screen.getByRole('button', { name: 'Thứ Ba 20/10: lỡ' }));
+    await userEvent.click(within(dialogNamed('Thứ Ba 20/10: lỡ')).getByRole('button', { name: h.calendar.menu.clear }));
     expect(store().checkIns['h1|2026-10-20']).toBeUndefined();
     expect(screen.getByRole('button', { name: 'Thứ Ba 20/10: chưa ghi' })).toHaveAttribute('data-shape', 'unconfirmed');
   });
 });
 
-describe('T1b Mức mỗi lần', () => {
-  it('Thu nhỏ lại asks for the smaller step, says what is missing, and saves a new level', async () => {
+/** The bar on Cường độ: the value under "Bây giờ". */
+const levelNow = () => screen.getByText(h.level.now).nextElementSibling?.textContent;
+
+describe('T1b Cường độ', () => {
+  it('Giảm cường độ asks for the smaller step, says what is missing, and saves a new level', async () => {
     openSheet(day({ checkIns: WEEK }));
-    expect(screen.getByText(h.level.daily('Mở sách, đọc 1 trang'))).toBeInTheDocument();
-    expect(screen.getByText('Khi đã quen: Đọc sách 20 phút')).toBeInTheDocument();
+    await openPage(pages.muc);
+    expect(levelNow()).toBe('Mở sách, đọc 1 trang');
+    expect(screen.getByText(h.level.later).nextElementSibling).toHaveTextContent('Đọc sách 20 phút');
     expect(screen.queryByRole('button', { name: h.level.upgrade })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: h.level.shrink }));
@@ -202,13 +282,14 @@ describe('T1b Mức mỗi lần', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: copy.common.save }));
     expect(store().habits.h1?.levels.at(-1)).toMatchObject({ from: TODAY, text: 'Chỉ lấy sách ra khỏi giá', reason: 'shrink' });
     expect(toastText()).toBe(h.level.shrinkDone);
-    expect(screen.getByText(h.level.daily('Chỉ lấy sách ra khỏi giá'))).toBeInTheDocument();
+    expect(levelNow()).toBe('Chỉ lấy sách ra khỏi giá');
   });
 
-  it('offers Nâng lên một chút after 12 of 14 and three weeks on the level, then hides it on the new level', async () => {
+  it('offers Tăng cường độ after 12 of 14 and three weeks on the level, then hides it on the new level', async () => {
     const start = '2026-09-20';
     const reps = Array.from({ length: diffDays(TODAY, start) }, (_, i) => done('h1', addDays(start, i)));
     openSheet(day({ habits: [habit('h1', { startDate: start })], checkIns: reps }));
+    await openPage(pages.muc);
     expect(screen.getByText(h.level.upgradeLine(14, 14))).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: h.level.upgrade }));
     const dialog = dialogNamed(h.level.upgradeTitle);
@@ -219,32 +300,32 @@ describe('T1b Mức mỗi lần', () => {
     expect(store().habits.h1?.levels.at(-1)).toMatchObject({ text: 'Đọc 2 trang', reason: 'upgrade' });
     expect(screen.queryByRole('button', { name: h.level.upgrade })).not.toBeInTheDocument();
   });
+
+  it('the why link opens the two-minute card', async () => {
+    const { location } = openSheet(day({ checkIns: WEEK }));
+    await openPage(pages.muc);
+    await userEvent.click(screen.getByRole('link', { name: h.actions.whyTwoMinutes }));
+    expect(location.history?.at(-1)).toBe('/about/hai-phut');
+  });
 });
 
-describe('T1b habit loop (Thói quen này diễn ra thế nào) and the four laws (Cách để dễ giữ thói quen)', () => {
-  it('reads the loop and fills a missing part in place', async () => {
+describe('T1b Mẹo cho dễ làm (the four laws and the motive)', () => {
+  it('an empty row asks its question; the motive is filled in place', async () => {
     openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', laws: { satisfying: { reward: 'Gạch chân câu thích nhất' } } })] }));
-    expect(screen.getByText('sau khi pha cà phê, ở bàn ăn')).toBeInTheDocument();
-    expect(screen.getByText('mở sách, đọc 1 trang')).toBeInTheDocument();
-    expect(screen.getByText('gạch chân câu thích nhất')).toBeInTheDocument();
+    await openPage(pages.meo);
+    expect(screen.getByText('Gạch chân câu thích nhất')).toBeInTheDocument();
+    expect(screen.getByText(h.levers.prompts.motive)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Thêm mong muốn' }));
-    await userEvent.type(screen.getByRole('textbox', { name: h.loop.motiveField }), 'Đầu óc thư thả{Enter}');
+    await userEvent.type(screen.getByRole('textbox', { name: h.levers.motiveField }), 'Đầu óc thư thả{Enter}');
     expect(store().habits.h1?.laws).toEqual({ satisfying: { reward: 'Gạch chân câu thích nhất' }, motive: 'Đầu óc thư thả' });
-    expect(screen.getByText('đầu óc thư thả')).toBeInTheDocument();
-  });
-
-  it('names the days without a cue when the anchor does not cover the schedule', () => {
-    const data = day({ checkIns: WEEK });
-    const e1 = data.entries.e1;
-    if (!e1) throw new Error('fixture');
-    data.entries.e1 = { ...e1, schedule: { kind: 'weekdays' } };
-    openSheet(data);
-    expect(screen.getByText(h.loop.frequencyGap('thứ Bảy và Chủ nhật'))).toBeInTheDocument();
+    expect(screen.getByText('Đầu óc thư thả')).toBeInTheDocument();
+    expect(screen.queryByText(h.levers.prompts.motive)).not.toBeInTheDocument();
   });
 
   it('a lever edited in place creates its one-time task, and ticking the task says what it buys', async () => {
     openSheet(day({ checkIns: WEEK }));
+    await openPage(pages.meo);
     await userEvent.click(screen.getByRole('button', { name: 'Thêm dễ thấy' }));
     await userEvent.type(screen.getByRole('textbox', { name: h.levers.obviousField }), 'Đặt sách lên bàn ăn');
     await userEvent.click(screen.getByRole('button', { name: copy.common.save }));
@@ -260,6 +341,7 @@ describe('T1b habit loop (Thói quen này diễn ra thế nào) and the four law
 
   it('Hấp dẫn switches between a bundle and a reframe', async () => {
     openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', laws: { attractive: { kind: 'bundle', wanted: 'lướt tin 5 phút' } } })] }));
+    await openPage(pages.meo);
     expect(screen.getByText('Sau đó được: lướt tin 5 phút')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Sửa hấp dẫn' }));
     await userEvent.click(screen.getByRole('button', { name: h.levers.reframeLink }));
@@ -268,14 +350,35 @@ describe('T1b habit loop (Thói quen này diễn ra thế nào) and the four law
   });
 });
 
-describe('T1b actions', () => {
-  it('Tạm dừng asks first, then the sheet says since when and offers Tiếp tục', async () => {
-    openSheet(day({ checkIns: WEEK }));
+describe('T1b Chỉnh thói quen', () => {
+  it('each action says what it does, and the cue problems are named under Gắn sau việc khác', async () => {
+    const data = day({ checkIns: WEEK });
+    const e1 = data.entries.e1;
+    if (!e1) throw new Error('fixture');
+    data.entries.e1 = { ...e1, schedule: { kind: 'weekdays' } };
+    openSheet(data);
+    expect(item(pages.chinh)).toHaveAccessibleDescription(h.sheet.status.manageIssue);
+    await openPage(pages.chinh);
+    expect(screen.getByRole('button', { name: h.actions.edit })).toHaveAccessibleDescription(h.actions.editSub);
+    expect(screen.getByRole('button', { name: h.actions.schedule })).toHaveAccessibleDescription(copy.common.schedule.daily);
+    expect(screen.getByRole('button', { name: h.actions.reanchor })).toHaveAccessibleDescription('Đang sau: Pha cà phê');
+    expect(screen.getByText(h.loop.frequencyGap('thứ Bảy và Chủ nhật'))).toBeInTheDocument();
+  });
+
+  it('Tạm dừng asks first, then the main page says since when and offers Tiếp tục', async () => {
+    const { location } = openSheet(day({ checkIns: WEEK }));
+    await openPage(pages.chinh);
     await userEvent.click(screen.getByRole('button', { name: h.actions.pause }));
     await userEvent.click(within(dialogNamed(h.pauseDialog.title)).getByRole('button', { name: h.pauseDialog.confirm }));
     expect(store().habits.h1?.lifecycle).toBe('paused');
+    expect(location.history?.at(-1)).toBe('/habit/h1');
     expect(screen.getByText(h.today.paused(h.today.sinceToday))).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: h.today.heading })).toHaveFocus();
+
+    // While paused, Chỉnh thói quen has no Tạm dừng; "Tiếp tục" is in Hôm nay.
+    await openPage(pages.chinh);
     expect(screen.queryByRole('button', { name: h.actions.pause })).not.toBeInTheDocument();
+    await backToMain();
     await userEvent.click(screen.getByRole('button', { name: h.today.resume }));
     expect(store().habits.h1?.lifecycle).toBe('active');
   });
@@ -288,6 +391,7 @@ describe('T1b actions', () => {
       createdAt: '2026-10-15T00:00:00.000Z',
     });
     const { onClose } = openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15' }), h2], checkIns: WEEK }));
+    await openPage(pages.chinh);
     await userEvent.click(screen.getByRole('button', { name: h.actions.retire }));
     const dialog = dialogNamed(h.retireDialog.title('đọc sách'));
     await userEvent.click(within(dialog).getByRole('button', { name: h.retireDialog.confirm }));
@@ -295,12 +399,13 @@ describe('T1b actions', () => {
     expect(store().habits.h2?.anchor).toEqual({ type: 'entry', id: 'e1' });
     expect(toastText()).toBe('“Viết 1 dòng vào sổ” giờ gắn sau “Pha cà phê”.');
     expect(onClose).toHaveBeenCalled();
-    // Votes stay: the check-ins are untouched.
+    // Reps stay: the check-ins are untouched.
     expect(Object.keys(store().checkIns)).toHaveLength(WEEK.length);
   });
 
   it('Gắn sau việc khác starts the re-anchor wizard and Đổi lịch saves from today on', async () => {
     openSheet(day({ checkIns: WEEK }));
+    await openPage(pages.chinh);
     await userEvent.click(screen.getByRole('button', { name: h.actions.reanchor }));
     expect(startReanchor).toHaveBeenCalledWith('h1');
 
@@ -309,14 +414,14 @@ describe('T1b actions', () => {
     await userEvent.click(within(dialog).getByRole('radio', { name: copy.common.schedule.weekdays }));
     await userEvent.click(within(dialog).getByRole('button', { name: copy.common.save }));
     expect(store().habits.h1?.schedules.at(-1)).toEqual({ from: TODAY, value: { kind: 'weekdays' } });
+    expect(screen.getByRole('button', { name: h.actions.schedule })).toHaveAccessibleDescription(copy.common.schedule.weekdays);
   });
 
-  it('Sửa opens the edit screen and the why link opens the two-minute card', async () => {
+  it('Sửa nội dung opens the edit screen', async () => {
     const { location } = openSheet(day({ checkIns: WEEK }));
+    await openPage(pages.chinh);
     await userEvent.click(screen.getByRole('button', { name: h.actions.edit }));
     expect(location.history?.at(-1)).toBe('/habit/h1/edit');
-    await userEvent.click(screen.getByRole('link', { name: h.actions.whyTwoMinutes }));
-    expect(location.history?.at(-1)).toBe('/about/hai-phut');
   });
 });
 
@@ -359,7 +464,7 @@ describe('amber missed-twice block', () => {
     }
   });
 
-  it('Thu nhỏ lại from the block opens the shrink dialog', async () => {
+  it('Giảm cường độ from the block opens the shrink dialog', async () => {
     openSheet(day({ checkIns: twoMisses }));
     const block = screen.getByText(h.missedTwice.text).closest('div[class]')?.parentElement as HTMLElement;
     await userEvent.click(within(block).getByRole('button', { name: h.missedTwice.shrink }));
@@ -547,7 +652,7 @@ describe('Mức: advice from stats.advice', () => {
   const buttons = () => screen.getAllByRole('button').map((b) => b.textContent);
   const lightFeels: HabitStats['feel'] = { recent: ['light', 'light'], signal: 'light' };
 
-  it('steady upgrade: the v1 line with Thu nhỏ lại and Nâng lên một chút, and no why link without feels', () => {
+  it('steady upgrade: the v1 line with Giảm cường độ and Tăng cường độ, and no why link without feels', () => {
     openLevel({ advice: { kind: 'upgrade', reason: 'steady', done: 14, window: 14 } });
     expect(screen.getByText(h.level.upgradeLine(14, 14))).toBeInTheDocument();
     expect(buttons()).toEqual([h.level.shrink, h.level.upgrade]);
@@ -571,10 +676,10 @@ describe('Mức: advice from stats.advice', () => {
     });
     openLevel({ advice: { kind: 'upgrade', reason: 'light', done: 12, window: 14 }, feel: lightFeels }, later);
     expect(screen.getByText(f.adviceLight(12, 14))).toBeInTheDocument();
-    expect(screen.getByText(h.level.daily('Đọc 2 trang'))).toBeInTheDocument();
+    expect(levelNow()).toBe('Đọc 2 trang');
   });
 
-  it('heavy: the shrink line, and only Thu nhỏ lại', () => {
+  it('heavy: the shrink line, and only Giảm cường độ', () => {
     openLevel({ advice: { kind: 'shrink' }, feel: { recent: ['heavy'], signal: 'heavy' } });
     expect(screen.getByText(f.adviceHeavy)).toBeInTheDocument();
     expect(buttons()).toEqual([h.level.shrink]);
@@ -588,7 +693,7 @@ describe('Mức: advice from stats.advice', () => {
     expect(startReanchor).toHaveBeenCalledWith('h1');
   });
 
-  it('no advice: no line and only Thu nhỏ lại; recent feels show as a fact, with the why link', async () => {
+  it('no advice: no line and only Giảm cường độ; recent feels show as a fact, with the why link', async () => {
     const location = openLevel({ advice: null, feel: { recent: ['right', 'light', 'right'] } });
     expect(screen.getByText(f.recent('nhẹ quá 1 lần, vừa sức 2 lần'))).toBeInTheDocument();
     expect(buttons()).toEqual([h.level.shrink]);
@@ -596,14 +701,14 @@ describe('Mức: advice from stats.advice', () => {
     expect(location.history?.at(-1)).toBe('/about/vua-suc');
   });
 
-  it('no advice and no feels: nothing but the level and Thu nhỏ lại', () => {
+  it('no advice and no feels: nothing but the level and Giảm cường độ', () => {
     openLevel({ advice: null, feel: { recent: [] } });
     expect(screen.queryByText(/Gần đây bạn thấy/)).toBeNull();
     expect(screen.queryByRole('link', { name: f.why })).toBeNull();
     expect(buttons()).toEqual([h.level.shrink]);
   });
 
-  it('missed twice in the sheet: the amber block is the only advice, with no Nâng lên một chút (a v1 change)', () => {
+  it('missed twice in the sheet: the amber block is the only advice, with no Tăng cường độ (a v1 change)', async () => {
     // Done every day from 20/09 to 19/10 (two "Nhẹ quá" at the end), then two misses: still 12 of the
     // last 14 and a month on the level, which v1 offered an upgrade for.
     const start = '2026-09-20';
@@ -613,19 +718,23 @@ describe('Mức: advice from stats.advice', () => {
     });
     openSheet(day({ habits: [habit('h1', { startDate: start })], checkIns: [...reps, missed('h1', '2026-10-20'), missed('h1', '2026-10-21')] }));
     expect(screen.getByText(h.missedTwice.text)).toBeInTheDocument();
+    expect(item(pages.muc)).toHaveAccessibleDescription('Khi đã quen: Đọc sách 20 phút');
+    await openPage(pages.muc);
     expect(screen.queryByRole('button', { name: h.level.upgrade })).toBeNull();
     expect(screen.queryByText(f.adviceLightStart(12, 14))).toBeNull();
     expect(screen.queryByText(h.level.upgradeLine(12, 14))).toBeNull();
     expect(screen.getByText(f.recent('nhẹ quá 2 lần'))).toBeInTheDocument();
   });
 
-  it('after Nâng lên một chút is saved, focus waits on the Mức mỗi lần heading instead of falling to the page', async () => {
+  it('after Tăng cường độ is saved, focus waits on the new bar instead of falling to the page', async () => {
     const start = '2026-09-20';
     const reps = Array.from({ length: diffDays(TODAY, start) }, (_, i) => done('h1', addDays(start, i)));
     openSheet(day({ habits: [habit('h1', { startDate: start })], checkIns: reps }));
+    await openPage(pages.muc);
     await userEvent.click(screen.getByRole('button', { name: h.level.upgrade }));
     await userEvent.type(within(dialogNamed(h.level.upgradeTitle)).getByRole('textbox'), 'Đọc 2 trang{Enter}');
     expect(screen.queryByRole('button', { name: h.level.upgrade })).toBeNull();
-    expect(screen.getByRole('heading', { level: 3, name: h.level.heading })).toHaveFocus();
+    expect(screen.getByText(h.level.now).parentElement).toHaveFocus();
+    expect(levelNow()).toBe('Đọc 2 trang');
   });
 });

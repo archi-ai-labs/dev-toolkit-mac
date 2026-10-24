@@ -30,7 +30,7 @@ describe('feel question on the check-off toast', () => {
     await settle();
     fireEvent.click(check());
     expect(screen.getByText(f.toast(ACTION))).toBeInTheDocument();
-    // Named by the toast line's own question, not the sheet's "mức này" one.
+    // Named by the toast line's own question, not the sheet's "cường độ này" one.
     expect(f.toast(ACTION).endsWith(` ${f.askToast}`)).toBe(true);
     expect(screen.queryByRole('group', { name: f.ask })).toBeNull();
     const asked = toast();
@@ -109,20 +109,29 @@ describe('the demo on a weekday (SPEC §14.8 "What the demo must show")', () => 
     return topDialog();
   }
 
-  it('Mức: H1 offers the light upgrade, H3 only the shrink, and H4 (amber) no Nâng lên một chút and no advice', async () => {
-    let sheet = await openSheetOf(H1);
+  /** Cường độ, from its item on the sheet's main page. */
+  async function openLevel() {
+    fireEvent.click(within(topDialog()).getByRole('link', { name: copy.habit.sheet.pages.muc }));
+    await settle();
+    return topDialog();
+  }
+
+  it('Mức: H1 offers the light upgrade, H3 only the shrink, and H4 (amber) no Tăng cường độ and no advice', async () => {
+    await openSheetOf(H1);
+    let sheet = await openLevel();
     expect(within(sheet).getByText(/^Bản 2 phút nhẹ là để dễ bắt đầu\./u)).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: l.upgrade })).toBeInTheDocument();
     expect(within(sheet).getByRole('link', { name: f.why })).toBeInTheDocument();
     cleanup();
 
-    sheet = await openSheetOf(H3);
+    await openSheetOf(H3);
+    sheet = await openLevel();
     expect(within(sheet).getByText(f.adviceHeavy)).toBeInTheDocument();
     expect(within(sheet).queryByRole('button', { name: l.upgrade })).toBeNull();
     cleanup();
 
-    sheet = await openSheetOf(H4);
-    expect(within(sheet).getByText(copy.habit.missedTwice.text)).toBeInTheDocument();
+    expect(within(await openSheetOf(H4)).getByText(copy.habit.missedTwice.text)).toBeInTheDocument();
+    sheet = await openLevel();
     expect(within(sheet).queryByRole('button', { name: l.upgrade })).toBeNull();
     for (const line of [f.adviceHeavy, f.adviceCue, /^Bản 2 phút nhẹ là để/u, /^Hai lần gần đây bạn thấy/]) {
       expect(within(sheet).queryByText(line)).toBeNull();
