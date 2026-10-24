@@ -24,9 +24,9 @@
   min-inline-size: 0;
 }
 
-/* Current tab: Mực, 600 and a 2px Mực mark on the top edge; the others Chì, 500. */
+/* Current tab: icon and label in Mực tím, label 600, and a Mực tím 22% pill behind the icon; the others Chì, 500.
+   2026-10-24: Mực with a 24×2px mark on the top edge did not stand out. */
 .tab {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -53,21 +53,24 @@
   max-inline-size: 100%;
 }
 
+.mark {
+  display: grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 30px;
+  border-radius: var(--radius-full);
+  transition: background-color var(--dur-fill) var(--ease-out);
+}
+
 .current {
-  color: var(--color-ink);
+  color: var(--color-violet);
 }
 
 .current .label {
   font-weight: 600;
 }
 
-.current::before {
-  content: '';
-  position: absolute;
-  inset-block-start: -1px;
-  inset-inline-start: calc(50% - 12px);
-  inline-size: 24px;
-  block-size: 2px;
-  border-radius: var(--radius-full);
-  background: var(--color-ink);
+/* The icon on the pill: 5.4:1 in light, 4.4:1 in dark (3:1 needed for graphics). */
+.current .mark {
+  background: color-mix(in srgb, var(--color-violet) 22%, transparent);
 }

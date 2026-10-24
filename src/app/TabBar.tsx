@@ -59,7 +59,9 @@ export function TabBar() {
                 aria-current={current ? 'page' : undefined}
                 onClick={onClick}
               >
-                <Icon name={tab.icon} />
+                <span className={styles.mark}>
+                  <Icon name={tab.icon} />
+                </span>
                 <span className={styles.label}>{tab.label}</span>
               </a>
             </li>

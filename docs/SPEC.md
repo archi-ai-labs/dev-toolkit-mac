@@ -70,7 +70,7 @@ This spec is the single source of truth for v1. Where it differs from the archit
 ## 3. Navigation and routes
 
 Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
-- Bottom tab bar on `/`, `/identities` and `/settings` only: **Ngày**, **Bản thân**, **Cài đặt**.
+- Bottom tab bar on `/`, `/identities` and `/settings` only: **Ngày**, **Bản thân**, **Cài đặt**. The current tab has its icon and label in Mực tím (label 600) and a 56×30 Mực tím 22% pill behind the icon; the others are Chì, 500. 2026-10-24: Mực with a 24×2px mark on the top edge did not stand out.
 - Onboarding, wizard, about, review and re-run screens are full-screen with no tab bar.
 - Sheets are routes rendered over `TodayScreen` as `<dialog>`. Every sheet is a history entry: browser back, Android back and iOS swipe-back close the top layer first.
 - A sheet opened by a deep link with no in-app history closes with `navigate('/', { replace: true })`.
