@@ -223,6 +223,7 @@ export interface Settings {
   dayStartMin: Minute; // default 240
   theme: 'system' | 'light' | 'dark'; // default 'system'
   haptics: boolean; // default true
+  skyMotion: boolean; // default true: Ngày's sky moves (clouds, birds, stars); off stills it
   handedness: 'right' | 'left'; // default 'right'
   backfillDays: number; // default 7
   anchorThreshold: { window: number; minDone: number }; // 14 / 10

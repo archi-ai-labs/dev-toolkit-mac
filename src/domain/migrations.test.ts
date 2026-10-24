@@ -7,6 +7,8 @@ import { validateAppData } from './validation';
 const fixtures = import.meta.glob('./__fixtures__/*.json', { eager: true, import: 'default' });
 const v1 = fixtures['./__fixtures__/v1.sample.json'] as Record<string, unknown>;
 const v2 = fixtures['./__fixtures__/v2.sample.json'] as Record<string, unknown>;
+/** An older document's settings once validated: settings added since get their defaults. */
+const withDefaults = (doc: Record<string, unknown>) => ({ skyMotion: true, ...(doc.settings as object) });
 const v3 = fixtures['./__fixtures__/v3.sample.json'] as Record<string, unknown>;
 
 /** The v2 sample's day, non-archived entries in day order, as the baseline snapshot holds it. */
@@ -89,7 +91,14 @@ describe('migrate', () => {
     expect(Object.values(out.entries).some((e) => 'breakPlanId' in e)).toBe(false);
     // v1 had finished onboarding, so it gets a baseline through the v2 -> v3 step.
     expect(Object.keys(out.scorecardRuns)).toEqual([BASELINE_RUN_ID]);
-    expect(out).toEqual({ ...v1, schemaVersion: 3, breakPlans: {}, weeklyReviews: {}, scorecardRuns: out.scorecardRuns });
+    expect(out).toEqual({
+      ...v1,
+      schemaVersion: 3,
+      settings: withDefaults(v1),
+      breakPlans: {},
+      weeklyReviews: {},
+      scorecardRuns: out.scorecardRuns,
+    });
   });
 
   it('drops the reserved entries.*.breakPlanId and any v1 breakPlans', () => {
@@ -167,7 +176,7 @@ describe('v2 -> v3', () => {
       },
     });
     // Nothing else changes: the rest of the document is the v2 one, lifted.
-    expect(out).toEqual({ ...v2, schemaVersion: 3, weeklyReviews: {}, scorecardRuns: out.scorecardRuns });
+    expect(out).toEqual({ ...v2, schemaVersion: 3, settings: withDefaults(v2), weeklyReviews: {}, scorecardRuns: out.scorecardRuns });
   });
 
   it('dates the baseline with the offset of the newest check-in, at the logical day start', () => {

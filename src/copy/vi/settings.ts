@@ -19,6 +19,8 @@ export const settings = {
     handOptions: { right: 'Phải', left: 'Trái' },
     handHint: 'Nút ghi lại ở mục Ngày nằm về phía tay này.',
     haptics: 'Rung khi ghi lại',
+    skyMotion: 'Cảnh chuyển động',
+    skyMotionHint: 'Mây, chim và sao trên nền mục Ngày.',
   },
 
   day: {

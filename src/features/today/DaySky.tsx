@@ -20,29 +20,50 @@ import {
 const NODE_Y = 22;
 /** The moment the arc shows is the one at this height of the viewport: where Ngày puts the next habit. */
 const FOCUS_FRACTION = 0.4;
-/** Things in the sky move for this long after the screen opens or scrolls, then rest (WCAG 2.2.2). */
-const LIVE_MS = 5000;
+/** The clouds move at this share of the scroll more slowly than the rows, up to PARALLAX_MAX px. */
+const PARALLAX = 0.18;
+const PARALLAX_MAX = 60;
 /** The arc: a half circle on the right edge, centre (CX, CY), radius R, in a 40 x 72 box. */
 const CX = 40;
 const CY = 36;
 const R = 22;
 const RAYS = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
 const ARC = `M${CX} ${CY - R} A${R} ${R} 0 0 0 ${CX} ${CY + R}`;
+const CLOUD =
+  'M15 33c-6.5 0-11.5-4-11.5-9.4 0-5 4.2-9 9.7-9.2C14.4 8 20 3.5 26.8 3.5c5.6 0 10.3 3 12.3 7.5 1.6-.9 3.4-1.4 5.4-1.4 5.2 0 9.4 3.4 10.5 8 1.1-.3 2.2-.5 3.4-.5 6.1 0 10.9 4.4 10.9 9.6 0 4.6-3.9 8.3-9 8.3z';
+const CLOUD_SCALE = [1, 0.72, 0.88, 0.8];
+const SPARKLE = 'M5 0C5.3 3.4 6.6 4.7 10 5 6.6 5.3 5.3 6.6 5 10 4.7 6.6 3.4 5.3 0 5 3.4 4.7 4.7 3.4 5 0Z';
+/** Three birds in a loose V: each one's offset in the flock. */
+const FLOCK = [
+  [0, 0],
+  [26, 10],
+  [14, -12],
+] as const;
+
+interface Scene {
+  things: SkyParticle[];
+  /** The waking-up and going-to-bed rows' y: the rays sit by the first, the hills under the last. */
+  top: number;
+  bottom: number;
+}
 
 /** Ngày's sky behind the timeline (SPEC §4 T1 "Sky"): the colours of the day from waking up to going to
- *  bed, the past part veiled down to the now line, a few things moving in each part of the day, and the
- *  sun, then the moon, on a half circle at the right edge, showing the hour being looked at. Purely
- *  decorative: aria-hidden, no pointer events; the sky under the rows, the arc over them in the margin.
- *  Rendered as the first child of the screen, whose rows it finds by [data-time]; `version` repaints
- *  when the day's rows change. */
-export function DaySky(props: { wake: Minute | undefined; sleep: Minute | undefined; version: unknown }) {
-  const { wake, sleep, version } = props;
+ *  bed, a scene for each part of the day (rays and mist at dawn, clouds by day, a flock at sunset,
+ *  fireflies at dusk, stars and a shooting star at night, hills under going to bed), the past part
+ *  veiled down to the now line, and the sun, then the moon, on a half circle at the right edge,
+ *  showing the hour being looked at. Purely decorative: aria-hidden, no pointer events; the sky under
+ *  the rows, the arc over them in the margin. The scene moves while `motion` is on (Cài đặt, "Cảnh
+ *  chuyển động") and never under reduced motion. Rendered as the first child of the screen, whose rows
+ *  it finds by [data-time]; `version` repaints when the day's rows change. */
+export function DaySky(props: { wake: Minute | undefined; sleep: Minute | undefined; motion: boolean; version: unknown }) {
+  const { wake, sleep, motion, version } = props;
   const skyRef = useRef<HTMLDivElement>(null);
+  const farRef = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
   const arcRef = useRef<SVGSVGElement>(null);
-  const day = useRef<{ points: SkyPoint[]; wake: Minute; span: number } | null>(null);
-  const [particles, setParticles] = useState<SkyParticle[]>([]);
-  const [shown, setShown] = useState(false);
+  const day = useRef<{ points: SkyPoint[]; wake: Minute; span: number; cloudsAt?: number } | null>(null);
+  const moving = useRef(false);
+  const [scene, setScene] = useState<Scene | null>(null);
 
   useLayoutEffect(() => {
     // The screen through the sky's own parent: the screen's ref is not attached yet when a child's
@@ -55,19 +76,21 @@ export function DaySky(props: { wake: Minute | undefined; sleep: Minute | undefi
       if (wake === undefined || sleep === undefined || rows.length < 2) {
         day.current = null;
         sky.style.background = '';
-        setShown(false);
-        setParticles((prev) => (prev.length === 0 ? prev : []));
+        setScene(null);
         return;
       }
       const span = daySpan(wake, sleep);
       const points = skyPoints(rows, wake, span);
-      day.current = { points, wake, span };
+      const things = skyParticles(points, wake, span);
+      const clouds = things.filter((t) => t.kind === 'cloud');
+      const cloudsAt = clouds.length > 0 ? clouds.reduce((sum, t) => sum + t.y, 0) / clouds.length : undefined;
+      day.current = { points, wake, span, cloudsAt };
       sky.style.background = skyBackground(points, wake, span);
       paintVeil(screen, veilRef.current, points);
-      const next = skyParticles(points, wake, span);
-      setParticles((prev) => (sameParticles(prev, next) ? prev : next));
-      setShown(true);
+      const next: Scene = { things, top: points[0]?.y ?? 0, bottom: points.at(-1)?.y ?? 0 };
+      setScene((prev) => (prev && sameScene(prev, next) ? prev : next));
       placeArc(screen, arcRef.current, day.current);
+      placeClouds(screen, farRef.current, day.current, moving.current);
     };
     paint();
     if (typeof ResizeObserver === 'undefined') return;
@@ -77,66 +100,61 @@ export function DaySky(props: { wake: Minute | undefined; sleep: Minute | undefi
   }, [wake, sleep, version]);
 
   // The arc mounts once the sky has rows: place the sun on it before the first paint.
+  const shown = scene !== null;
   useLayoutEffect(() => {
     const screen = skyRef.current?.parentElement;
     if (shown && screen) placeArc(screen, arcRef.current, day.current);
   }, [shown]);
 
-  // The arc follows the scroll; the sky's things move for LIVE_MS after each scroll.
+  // The scene moves while the setting is on, never under reduced motion; its things pause in place.
   useEffect(() => {
     const screen = skyRef.current?.parentElement;
     if (!screen) return;
-    const still = prefersReducedMotion();
-    let frame = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const liven = () => {
-      if (still) return;
-      screen.style.setProperty('--sky-play', 'running');
-      clearTimeout(timer);
-      timer = setTimeout(() => screen.style.setProperty('--sky-play', 'paused'), LIVE_MS);
+    moving.current = motion && !prefersReducedMotion();
+    screen.style.setProperty('--sky-play', moving.current ? 'running' : 'paused');
+    placeClouds(screen, farRef.current, day.current, moving.current);
+    return () => {
+      screen.style.removeProperty('--sky-play');
     };
+  }, [motion]);
+
+  // The arc and the clouds follow the scroll.
+  useEffect(() => {
+    const screen = skyRef.current?.parentElement;
+    if (!screen) return;
+    let frame = 0;
     const onScroll = () => {
-      liven();
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         placeArc(screen, arcRef.current, day.current);
+        placeClouds(screen, farRef.current, day.current, moving.current);
       });
     };
-    liven();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
       cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      screen.style.removeProperty('--sky-play');
     };
   }, []);
 
+  const things = scene?.things ?? [];
   return (
     <>
       <div ref={skyRef} className={styles.sky} aria-hidden="true">
-        {particles.map((p) => (
-          <span
-            key={`${p.kind}${p.n}`}
-            className={cx(styles.thing, styles[p.kind])}
-            style={{ left: `${p.x}%`, top: p.y, '--n': p.n } as CSSProperties}
-          >
-            {p.kind === 'cloud' ? (
-              <svg viewBox="0 0 70 26" width="70" height="26">
-                <ellipse cx="35" cy="18" rx="32" ry="7" />
-                <circle cx="26" cy="13" r="9" />
-                <circle cx="42" cy="11" r="11" />
-              </svg>
-            ) : p.kind === 'bird' ? (
-              <svg viewBox="0 0 18 8" width="18" height="8">
-                <path d="M1 6Q5 1 9 6Q13 1 17 6" />
-              </svg>
-            ) : null}
-          </span>
-        ))}
+        {scene ? <div className={styles.sunbeams} style={{ top: scene.top - 60 }} /> : null}
+        {things.filter((t) => t.kind !== 'cloud').map(renderThing)}
+        <div ref={farRef} className={styles.far}>
+          {things.filter((t) => t.kind === 'cloud').map(renderThing)}
+        </div>
+        {scene ? (
+          <svg className={styles.hills} style={{ top: scene.bottom + 40 }} viewBox="0 0 320 120" preserveAspectRatio="none">
+            <path className={styles.hill} d="M0 50Q50 18 105 40T205 34T320 30V120H0Z" />
+            <path className={styles.hill2} d="M0 80Q70 52 135 70T255 62T320 66V120H0Z" />
+          </svg>
+        ) : null}
         <div ref={veilRef} className={styles.veil} />
       </div>
       {shown ? (
@@ -160,6 +178,51 @@ export function DaySky(props: { wake: Minute | undefined; sleep: Minute | undefi
       ) : null}
     </>
   );
+}
+
+/** One thing in the sky. Clouds and the flock cross the whole width, so they take no x. */
+function renderThing(t: SkyParticle) {
+  const key = `${t.kind}${t.n}`;
+  const at = { left: `${t.x}%`, top: t.y, '--n': t.n } as CSSProperties;
+  switch (t.kind) {
+    case 'cloud': {
+      const k = CLOUD_SCALE[t.n % CLOUD_SCALE.length] as number;
+      return (
+        <span key={key} className={cx(styles.thing, styles.cloud)} style={{ top: t.y - 14, '--n': t.n } as CSSProperties}>
+          <svg viewBox="0 0 76 36" width={Math.round(76 * k)} height={Math.round(36 * k)}>
+            <path d={CLOUD} />
+          </svg>
+        </span>
+      );
+    }
+    case 'flock':
+      return (
+        <span key={key} className={cx(styles.thing, styles.flock)} style={{ top: t.y - 10, '--n': t.n } as CSSProperties}>
+          {FLOCK.map(([x, y]) => (
+            <svg key={x} className={styles.bird} style={{ left: x, top: y }} viewBox="0 0 22 12" width="22" height="12">
+              <path className={styles.wingLeft} d="M11 7Q7 2 2 4" />
+              <path className={styles.wingRight} d="M11 7Q15 2 20 4" />
+            </svg>
+          ))}
+        </span>
+      );
+    case 'star': {
+      const size = 7 + (t.n % 3) * 2;
+      return (
+        <svg key={key} className={cx(styles.thing, styles.star)} style={at} viewBox="0 0 10 10" width={size} height={size}>
+          <path d={SPARKLE} />
+        </svg>
+      );
+    }
+    case 'shooting':
+      return (
+        <span key={key} className={cx(styles.thing, styles.shooting)} style={{ ...at, left: '70%' }}>
+          <span className={styles.streak} />
+        </span>
+      );
+    default:
+      return <span key={key} className={cx(styles.thing, styles[t.kind])} style={at} />;
+  }
 }
 
 function measureRows(screen: HTMLElement) {
@@ -220,6 +283,29 @@ function placeArc(screen: HTMLElement, arc: SVGSVGElement | null, day: { points:
   }
 }
 
-function sameParticles(a: readonly SkyParticle[], b: readonly SkyParticle[]): boolean {
-  return a.length === b.length && a.every((p, i) => p.kind === b[i]?.kind && p.x === b[i]?.x && p.y === b[i]?.y);
+/** The clouds' layer lags the rows a little (parallax), around the clouds' middle; still when the scene
+ *  does not move. */
+function placeClouds(
+  screen: HTMLElement,
+  far: HTMLElement | null,
+  day: { cloudsAt?: number } | null,
+  moving: boolean,
+) {
+  if (!far) return;
+  if (!moving || day?.cloudsAt === undefined) {
+    far.style.transform = '';
+    return;
+  }
+  const view = window.innerHeight / 2 - screen.getBoundingClientRect().top;
+  const offset = Math.max(-PARALLAX_MAX, Math.min(PARALLAX_MAX, PARALLAX * (view - day.cloudsAt)));
+  far.style.transform = `translateY(${offset.toFixed(1)}px)`;
+}
+
+function sameScene(a: Scene, b: Scene): boolean {
+  return (
+    a.top === b.top &&
+    a.bottom === b.bottom &&
+    a.things.length === b.things.length &&
+    a.things.every((p, i) => p.kind === b.things[i]?.kind && p.x === b.things[i]?.x && p.y === b.things[i]?.y)
+  );
 }

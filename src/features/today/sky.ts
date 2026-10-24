@@ -20,15 +20,16 @@ export const SKY_STOPS: readonly { at: 'wake' | 'sleep' | Minute; color: string 
   { at: 'sleep', color: 'var(--sky-night)' },
 ];
 
-export type SkyKind = 'mote' | 'cloud' | 'bird' | 'firefly' | 'star';
+export type SkyKind = 'mist' | 'cloud' | 'flock' | 'firefly' | 'star' | 'shooting';
 
 /** What moves in each part of the day, as clock times or the bookends; `every` is the room each one takes (px). */
 export const SKY_BANDS: readonly { kind: SkyKind; from: Minute | 'wake'; to: Minute | 'sleep'; every: number; max: number }[] = [
-  { kind: 'mote', from: 'wake', to: 8 * 60, every: 40, max: 6 },
+  { kind: 'mist', from: 'wake', to: 8 * 60, every: 70, max: 2 },
   { kind: 'cloud', from: 8 * 60 + 30, to: 16 * 60, every: 140, max: 4 },
-  { kind: 'bird', from: 16 * 60 + 30, to: 17 * 60 + 50, every: 60, max: 3 },
+  { kind: 'flock', from: 16 * 60 + 30, to: 18 * 60, every: 200, max: 1 },
   { kind: 'firefly', from: 18 * 60, to: 19 * 60 + 30, every: 50, max: 4 },
-  { kind: 'star', from: 19 * 60, to: 'sleep', every: 28, max: 12 },
+  { kind: 'star', from: 19 * 60, to: 'sleep', every: 30, max: 12 },
+  { kind: 'shooting', from: 20 * 60, to: 'sleep', every: 400, max: 1 },
 ];
 
 /** A timed entry row: how far down the screen its node is, and its time. */

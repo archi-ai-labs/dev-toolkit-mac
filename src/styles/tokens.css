@@ -43,13 +43,18 @@
   /* The past part of the day, laid over the sky down to the now line: light enough that the sky's
      colours still show through (at 0.55 the light sky read as gone). */
   --sky-veil: rgb(246 244 250 / 0.3);
-  /* What moves in the sky, one kind per part of the day. */
-  --sky-mote: rgb(214 100 50 / 0.85);
+  /* What moves in the sky, one kind per part of the day. The hills under going to bed stay faint
+     enough for the sleep band's Chì and the foot's Mực tím to keep 4.5:1. */
+  --sky-rays: rgb(255 210 140 / 0.45);
+  --sky-mist: rgb(255 255 255 / 0.75);
   --sky-cloud: #FFFFFF;
-  --sky-cloud-opacity: 0.9;
-  --sky-bird: rgb(29 26 43 / 0.65);
-  --sky-firefly: rgb(150 120 0 / 0.9);
-  --sky-star: rgb(90 60 180 / 0.75);
+  --sky-cloud-opacity: 0.92;
+  --sky-bird: rgb(29 26 43 / 0.7);
+  --sky-firefly: rgb(200 160 0 / 0.95);
+  --sky-star: #6A55C8;
+  --sky-shooting: #6A55C8;
+  --sky-hill: rgb(90 60 180 / 0.06);
+  --sky-hill-2: rgb(90 60 180 / 0.1);
   /* The sun on the arc: at waking up, at noon, at sunset; the moon after 18:00. */
   --sun-rise: #E8643A;
   --sun-noon: #E9A11B;
@@ -128,12 +133,16 @@
     --sky-pencil: #A3A0BA;
     --sky-glow: rgb(255 196 120 / 0.28);
     --sky-veil: rgb(20 18 29 / 0.5);
-    --sky-mote: rgb(255 199 154 / 0.8);
+    --sky-rays: rgb(255 200 140 / 0.2);
+    --sky-mist: rgb(210 200 255 / 0.16);
     --sky-cloud: #C8D7FF;
-    --sky-cloud-opacity: 0.14;
-    --sky-bird: rgb(236 234 246 / 0.6);
-    --sky-firefly: rgb(217 249 157 / 0.9);
-    --sky-star: rgb(232 228 255 / 0.85);
+    --sky-cloud-opacity: 0.18;
+    --sky-bird: rgb(236 234 246 / 0.8);
+    --sky-firefly: #E9FF9A;
+    --sky-star: #F2EEFF;
+    --sky-shooting: #FFFFFF;
+    --sky-hill: rgb(0 0 0 / 0.22);
+    --sky-hill-2: rgb(0 0 0 / 0.35);
     --sun-rise: #FF8A5B;
     --sun-noon: #FFE07A;
     --sun-set: #FF6B4A;
@@ -170,12 +179,16 @@
   --sky-pencil: #A3A0BA;
   --sky-glow: rgb(255 196 120 / 0.28);
   --sky-veil: rgb(20 18 29 / 0.5);
-  --sky-mote: rgb(255 199 154 / 0.8);
+  --sky-rays: rgb(255 200 140 / 0.2);
+  --sky-mist: rgb(210 200 255 / 0.16);
   --sky-cloud: #C8D7FF;
-  --sky-cloud-opacity: 0.14;
-  --sky-bird: rgb(236 234 246 / 0.6);
-  --sky-firefly: rgb(217 249 157 / 0.9);
-  --sky-star: rgb(232 228 255 / 0.85);
+  --sky-cloud-opacity: 0.18;
+  --sky-bird: rgb(236 234 246 / 0.8);
+  --sky-firefly: #E9FF9A;
+  --sky-star: #F2EEFF;
+  --sky-shooting: #FFFFFF;
+  --sky-hill: rgb(0 0 0 / 0.22);
+  --sky-hill-2: rgb(0 0 0 / 0.35);
   --sun-rise: #FF8A5B;
   --sun-noon: #FFE07A;
   --sun-set: #FF6B4A;

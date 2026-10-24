@@ -33,99 +33,44 @@ export type IconName =
   | 'arrowDown'
   | 'arrowUp';
 
-// 24px grid, 1.75px round strokes: drawn with the same pen as everything else, never filled.
+// 24px grid, 2px round strokes and joins, one weight everywhere (2026-10-24: a hand-drawn set was
+// tried and set aside). Drawn, never filled.
 const SHAPES: Record<IconName, ReactNode> = {
-  day: (
-    <>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2.75v2M12 19.25v2M2.75 12h2M19.25 12h2M5.46 5.46l1.42 1.42M17.12 17.12l1.42 1.42M5.46 18.54l1.42-1.42M17.12 6.88l1.42-1.42" />
-    </>
-  ),
-  self: (
-    <>
-      <circle cx="12" cy="8" r="3.75" />
-      <path d="M4.75 20.25c0-3.9 3.25-6.5 7.25-6.5s7.25 2.6 7.25 6.5" />
-    </>
-  ),
-  settings: (
-    <>
-      <path d="M4 7h8.75M17.25 7H20M4 17h2.75M11.25 17H20" />
-      <circle cx="15" cy="7" r="2.25" />
-      <circle cx="9" cy="17" r="2.25" />
-    </>
-  ),
-  chevron: <path d="M9.5 5.75L15.75 12L9.5 18.25" />,
-  back: <path d="M14.5 5.75L8.25 12L14.5 18.25" />,
+  day: <path d="M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" />,
+  self: <path d="M12 4a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7zM5 20c.6-3.6 3.4-6 7-6s6.4 2.4 7 6" />,
+  settings: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 1 0 4a2 2 0 1 1 0-4zM9 15a2 2 0 1 1 0 4a2 2 0 1 1 0-4z" />,
+  chevron: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
+  back: <path d="M14.5 5.5L8 12l6.5 6.5" />,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
-  week: (
-    <>
-      <rect x="3.75" y="5.25" width="16.5" height="15" rx="2.5" />
-      <path d="M3.75 9.75h16.5M8.25 3.25v4M15.75 3.25v4" />
-    </>
-  ),
-  steps: <path d="M3.75 19.25h5v-4.5h5v-4.5h5V5.75h1.5" />,
-  bulb: (
-    <>
-      <path d="M9.25 17.25h5.5M10 20.25h4" />
-      <path d="M9.25 17.25c0-2.25-3.5-3.75-3.5-7.5a6.25 6.25 0 0 1 12.5 0c0 3.75-3.5 5.25-3.5 7.5" />
-    </>
-  ),
-  moon: <path d="M19.25 14.5A7.75 7.75 0 0 1 9.5 4.75a7.75 7.75 0 1 0 9.75 9.75z" />,
-  eye: (
-    <>
-      <path d="M2.75 12S6.25 5.75 12 5.75 21.25 12 21.25 12 17.75 18.25 12 18.25 2.75 12 2.75 12z" />
-      <circle cx="12" cy="12" r="2.75" />
-    </>
-  ),
-  heart: <path d="M12 19.25s-7.25-4.35-7.25-9.5A4 4 0 0 1 12 7.4a4 4 0 0 1 7.25 2.35c0 5.15-7.25 9.5-7.25 9.5z" />,
-  bolt: <path d="M13.25 3.25l-7.5 10h6l-1 7.5 7.5-10h-6z" />,
-  gift: (
-    <>
-      <rect x="4.25" y="8.75" width="15.5" height="4" rx="1" />
-      <path d="M5.75 12.75v6.5a1 1 0 0 0 1 1h10.5a1 1 0 0 0 1-1v-6.5M12 8.75v11.5" />
-      <path d="M12 8.75C10.5 5.5 7.5 5.25 7.5 7.25S10 8.75 12 8.75zM12 8.75c1.5-3.25 4.5-3.5 4.5-1.5S14 8.75 12 8.75z" />
-    </>
-  ),
-  target: (
-    <>
-      <circle cx="12" cy="12" r="8.25" />
-      <circle cx="12" cy="12" r="4.25" />
-      <circle cx="12" cy="12" r="0.75" />
-    </>
-  ),
-  info: (
-    <>
-      <circle cx="12" cy="12" r="8.25" />
-      <path d="M12 11v5M12 8.1v.01" />
-    </>
-  ),
-  shield: (
-    <>
-      <path d="M12 3.25l7 2.75v5.5c0 4.5-3 7.75-7 9.25-4-1.5-7-4.75-7-9.25V6z" />
-      <path d="M9 12l2 2 4-4" />
-    </>
-  ),
-  swap: <path d="M5 8.5h13.25M15 5.25l3.25 3.25L15 11.75M19 15.5H5.75M9 12.25L5.75 15.5 9 18.75" />,
-  thumbUp: <path d="M7.75 19.25h-3v-8.5h3m0 8.5v-8.5m0 8.5h8.6a2 2 0 0 0 1.95-1.57l1.2-5.5a2 2 0 0 0-1.95-2.43h-4.8l.75-3.25a1.9 1.9 0 0 0-1.85-2.25L7.75 10.75" />,
+  // A week with a day ticked: the calendar of things done.
+  week: <path d="M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8.5 3v4M15.5 3v4M9 15.2l2 2 4-4" />,
+  // Bars rising: how much each time.
+  steps: <path d="M5 20v-4M10 20v-8M15 20V9M20 20V5" />,
+  bulb: <path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.4-3.5-3.9-3.5-7.8a6.5 6.5 0 0 1 13 0c0 3.9-3.5 5.4-3.5 7.8" />,
+  moon: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />,
+  eye: <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6z" />,
+  heart: <path d="M12 20s-7.5-4.5-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.5-7.5 10-7.5 10z" />,
+  bolt: <path d="M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6z" />,
+  gift: <path d="M4 8.5h16v4H4zM5.5 12.5V20h13v-7.5M12 8.5V20M12 8.5C10.5 5 7 4.8 7 7s2.6 1.5 5 1.5zM12 8.5c1.5-3.5 5-3.7 5-1.5s-2.6 1.5-5 1.5z" />,
+  target: <path d="M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17zM12 7.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9zM12 11a1 1 0 1 1 0 2a1 1 0 1 1 0-2z" />,
+  info: <path d="M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17zM12 11v5M12 8v.01" />,
+  shield: <path d="M12 3.5l7 2.6v5.4c0 4.4-2.9 7.6-7 9.1-4.1-1.5-7-4.7-7-9.1V6.1zM9 12l2 2 4-4" />,
+  swap: <path d="M5 8.5h13.5M15.5 5.5l3 3-3 3M19 15.5H5.5M8.5 12.5l-3 3 3 3" />,
+  thumbUp: <path d="M7.5 20H4.5v-9h3m0 9v-9m0 9h8.8a2 2 0 0 0 2-1.6l1.2-5.6a2 2 0 0 0-2-2.4H14.6l.8-3.4a2 2 0 0 0-2-2.4L7.5 11" />,
   // The same hand, turned upside down.
-  thumbDown: <g transform="matrix(1 0 0 -1 0 24)"><path d="M7.75 19.25h-3v-8.5h3m0 8.5v-8.5m0 8.5h8.6a2 2 0 0 0 1.95-1.57l1.2-5.5a2 2 0 0 0-1.95-2.43h-4.8l.75-3.25a1.9 1.9 0 0 0-1.85-2.25L7.75 10.75" /></g>,
-  minus: <path d="M5.75 12h12.5" />,
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="7.25" />
-      <path d="M12 8.25V12l2.75 1.75" />
-    </>
-  ),
-  pencil: <path d="M14.25 6.25l3.5 3.5M5.25 18.75l.9-3.9 9.6-9.6a1.6 1.6 0 0 1 2.25 0l1.25 1.25a1.6 1.6 0 0 1 0 2.25l-9.6 9.6z" />,
-  sort: <path d="M8 18.75V5.25M4.75 8.5 8 5.25l3.25 3.25M16 5.25v13.5M12.75 15.5 16 18.75l3.25-3.25" />,
+  thumbDown: <g transform="matrix(1 0 0 -1 0 24)"><path d="M7.5 20H4.5v-9h3m0 9v-9m0 9h8.8a2 2 0 0 0 2-1.6l1.2-5.6a2 2 0 0 0-2-2.4H14.6l.8-3.4a2 2 0 0 0-2-2.4L7.5 11" /></g>,
+  minus: <path d="M5 12h14" />,
+  clock: <path d="M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16zM12 8v4l3 2" />,
+  pencil: <path d="M14.5 6.5l3 3M5 19l1-4 10-10a2.1 2.1 0 0 1 3 3l-10 10z" />,
+  sort: <path d="M8 19V5M4.5 8.5L8 5l3.5 3.5M16 5v14M12.5 15.5L16 19l3.5-3.5" />,
   // A clock face with an arrow turning back: looking back.
-  history: <path d="M4.75 12a7.25 7.25 0 1 0 2.12-5.13M4.75 5.25v3.5h3.5M12 8.25V12l2.5 1.5" />,
+  history: <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.7h3.7M12 8v4l2.5 1.5" />,
   // Half a sun on the horizon: waking up.
-  sunrise: <path d="M7.25 16.75a4.75 4.75 0 0 1 9.5 0M12 5.25v2.5M5.6 9.6l1.6 1.6M18.4 9.6l-1.6 1.6M3.25 16.75h17.5M8.25 20h7.5" />,
-  arrowDown: <path d="M12 5.25v13.5M6.75 13.5 12 18.75l5.25-5.25" />,
-  arrowUp: <path d="M12 18.75V5.25M6.75 10.5 12 5.25l5.25 5.25" />,
+  sunrise: <path d="M3 17h18M7 17a5 5 0 0 1 10 0M12 5v2.5M5.6 9.6l1.6 1.6M18.4 9.6l-1.6 1.6M8 20.5h8" />,
+  arrowDown: <path d="M12 5v14M6.5 13.5L12 19l5.5-5.5" />,
+  arrowUp: <path d="M12 19V5M6.5 10.5L12 5l5.5 5.5" />,
 };
 
 /** Inline SVG, currentColor, aria-hidden. Default size 24. */
@@ -138,7 +83,7 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

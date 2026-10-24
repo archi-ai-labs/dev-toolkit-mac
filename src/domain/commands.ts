@@ -758,6 +758,10 @@ export const updateSettings: Command<Partial<Settings>> = (data, input) => {
     if (typeof s.haptics !== 'boolean') throw invalid({ haptics: s.haptics });
     next.haptics = s.haptics;
   }
+  if (s.skyMotion !== undefined) {
+    if (typeof s.skyMotion !== 'boolean') throw invalid({ skyMotion: s.skyMotion });
+    next.skyMotion = s.skyMotion;
+  }
   if (s.handedness !== undefined) {
     if (s.handedness !== 'right' && s.handedness !== 'left') throw invalid({ handedness: s.handedness });
     next.handedness = s.handedness;

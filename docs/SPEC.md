@@ -438,7 +438,7 @@ Global rules:
 - **Sleep band.** "Ngủ khoảng 7 tiếng rưỡi", shown when both bookend times are known. Hours are "tiếng", never "giờ": "7 giờ rưỡi" reads as half past seven.
 - **Bookends.** "Thức dậy" shows an 18px half sun in `--color-amber-text` rising over its horizon line, its rays brightening; "Đi ngủ" an 18px moon in Mực tím rocking gently, with a 3px star twinkling at its corner. Both sit in place of the node, centred on it, and move with the sky (below). The spine breaks around the icon (it cannot be covered, the sky shows through), and on the first row it starts under the sun.
 - **Sky** (2026-10-24, `DaySky`, `sky.ts`). Behind the timeline, edge to edge of the column, from 44px above "Thức dậy" to 44px below "Đi ngủ" (fading in and out there; the header and the foot keep the paper). Its colours follow the clock: `--sky-dawn` at waking up, `--sky-morning` 08:00, `--sky-day` 11:00, `--sky-afternoon` 15:00, `--sky-sunset` 17:30, `--sky-dusk` 18:15, `--sky-night` from 19:00 to going to bed; an hour outside the waking day is held at its end (a bed time after midnight counts as the same night). Each colour sits at the y where its hour falls between the timed entry rows (`[data-time]`), so the sky stretches with the day: "Thức dậy" is always at dawn and "Đi ngủ" at night. A soft glow (`--sky-glow`) sits right of the first row. Every stop, and every mix between two, keeps `--sky-pencil` and Mực tím text at 4.5:1 or more; the timeline uses `--sky-pencil` as its Chì (a shade darker in light). Habit and plan cards stay on `--color-card`. No sky with fewer than two timed rows, or without both bookend times.
-- **Things in the sky.** One kind per part of the day, spaced along it: rising motes from waking up to 08:00, drifting clouds 08:30–16:00, gliding birds 16:30–17:50, fireflies 18:00–19:30, twinkling stars from 19:00 to just past going to bed (`--sky-mote`, `-cloud`, `-bird`, `-firefly`, `-star`). A part that shows at least 24px gets one or more (a day of few rows squeezes hours into a short stretch); a shorter one gets none. They, the bookend icons and the sun's rays move only for 5 s after the screen opens or scrolls (`--sky-play`), then rest (WCAG 2.2.2), and never under reduced motion.
+- **The scene** (2026-10-24: dots read as noise; the user asked for life). One kind per part of the day, placed by the clock and spaced along it: at waking up, sunbeams swaying from the top right (`--sky-rays`) and mist drifting by the first rows (`--sky-mist`); 08:30–16:00, clouds crossing the width in their own layer, which lags the rows a little as the page scrolls (0.18 of the scroll around the clouds' middle, at most 60px; `--sky-cloud`, `--sky-cloud-opacity`); 16:30–18:00, a flock of three birds crossing with wings beating (`--sky-bird`); 18:00–19:30, fireflies glowing on and off (`--sky-firefly`); from 19:00 to just past going to bed, four-point stars twinkling (`--sky-star`) and a shooting star every 8 s (`--sky-shooting`); under "Đi ngủ", two faint hills (`--sky-hill`, `--sky-hill-2`, light enough that the sleep band's Chì and the foot's Mực tím keep 4.5:1). A part that shows at least 24px gets one or more of its kind (a day of few rows squeezes hours into a short stretch); a shorter one gets none. The scene, the bookend icons and the sun's rays move without end while `settings.skyMotion` is on (Cài đặt, "Cảnh chuyển động": the way to stop it, WCAG 2.2.2) and stay still when it is off or under reduced motion (`--sky-play`); a still scene still shows each thing, the flock mid-flight.
 - **Sun and moon arc.** A 22px half circle on the column's right edge, centred between the top and the tab bar, over the rows but small enough to stay in the margin (only the noon rays reach a check circle, briefly), `aria-hidden`, no pointer events. 2026-10-24: at 30px under the cards it was hidden most of the time. It shows the hour at 40% of the viewport, the height Ngày opens on: from waking up to 18:00 the sun goes over the arc top to bottom, red and large low down, small and bright with long rays at the top (`--sun-rise`, `--sun-noon`, `--sun-set`); over its last 15 minutes it sets into the edge, and the moon (`--moon`) comes up and goes over the arc from 18:00 to going to bed. The part of the arc behind it is drawn in its colour, the rest dotted.
 - **"Thêm thói quen mới"** at the foot: `startDraft({})`, then the wizard.
 - **Foot, in order:** `Thêm thói quen mới`, the review offer (v1.2), the backup reminder row.
@@ -828,6 +828,8 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
 │ │ Giao diện                     Theo máy › │ │  native <select> over the row
 │ │ Tay cầm máy                       Phải › │ │
 │ │ Rung khi ghi lại                  [●  ]  │ │
+│ │ Cảnh chuyển động                  [●  ]  │ │
+│ │ Mây, chim và sao trên nền mục Ngày.      │ │
 │ └──────────────────────────────────────────┘ │
 │ Ngày                                         │
 │ │ Ngày mới bắt đầu lúc           [04:00]   │ │
@@ -847,6 +849,7 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
    - "Giao diện": `Theo máy`, `Sáng` or `Tối`, chosen with the device's own picker (an invisible `<select>` over the row, named by the row). Writes `settings.theme` and localStorage `nep:theme` (in try/catch).
    - "Tay cầm máy": `Phải` or `Trái`, the same way, with the line "Nút ghi lại ở mục Ngày nằm về phía tay này." as its description.
    - "Rung khi ghi lại": switch, shown only when `navigator.vibrate` exists or the app is native.
+   - "Cảnh chuyển động": switch with the line "Mây, chim và sao trên nền mục Ngày." Writes `settings.skyMotion`; off, Ngày's sky stands still (T1 "The scene").
 2. **Ngày**
    - "Ngày mới bắt đầu lúc": time input at the right, default 04:00, with the line "Việc làm sau nửa đêm nhưng trước giờ này vẫn tính cho hôm trước." as its description.
    - `Sửa ngày bình thường` → `/edit-day`.
@@ -1256,6 +1259,7 @@ export interface Settings {
   dayStartMin: Minute;                     // default 240
   theme: 'system' | 'light' | 'dark';      // default 'system'
   haptics: boolean;                        // default true
+  skyMotion: boolean;                      // default true: Ngày's sky moves; false stills it
   handedness: 'right' | 'left';            // default 'right'
   backfillDays: number;                    // default 7
   anchorThreshold: { window: number; minDone: number };                       // 14 / 10
@@ -2064,7 +2068,7 @@ src/ui/Tally.tsx(+.module.css)     SVG tally on ô-li grid, sizes strip/block/fi
 src/ui/CheckControl.tsx            28px shape per state in 48px hit area, aria-pressed
 src/ui/ErrorBoundary.tsx           fallback with "Tải dữ liệu gốc"
 src/ui/VisuallyHidden.tsx          sr-only text
-src/ui/Icon.tsx                    inline SVG icons (tab bar, chevron, close)
+src/ui/Icon.tsx                    inline SVG icons: 24px grid, 2px round strokes, never filled (2026-10-24)
 
 src/app/App.tsx                    Router(hash), status gates (recovery/readOnly), route table, guards
 src/app/AppShell.tsx               phone column, safe areas, tab bar visibility

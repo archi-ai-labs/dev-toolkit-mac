@@ -135,7 +135,12 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
 
   return (
     <div className={styles.screen}>
-      <DaySky wake={wakeEntry(data.entries)?.timeMin} sleep={sleepEntry(data.entries)?.timeMin} version={items} />
+      <DaySky
+        wake={wakeEntry(data.entries)?.timeMin}
+        sleep={sleepEntry(data.entries)?.timeMin}
+        motion={settings.skyMotion}
+        version={items}
+      />
       <header className={styles.header}>
         <h1 className="visually-hidden">{vi.today.title}</h1>
         <p className={styles.date}>{formatDateLong(today)}</p>

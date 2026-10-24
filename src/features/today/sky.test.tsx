@@ -121,7 +121,9 @@ describe('skyParticles', () => {
   it('puts each kind in its own part of the day', () => {
     const things = skyParticles(POINTS, WAKE, SPAN);
     const ys = (kind: string) => things.filter((p) => p.kind === kind).map((p) => p.y);
-    expect(Math.max(...ys('mote'))).toBeLessThanOrEqual(yAt(POINTS, h(2)) + 40);
+    expect(Math.max(...ys('mist'))).toBeLessThanOrEqual(yAt(POINTS, h(2)));
+    expect(ys('flock')).toHaveLength(1);
+    expect(ys('shooting')).toHaveLength(1);
     expect(Math.min(...ys('star'))).toBeGreaterThanOrEqual(yAt(POINTS, h(13)) - 30);
     expect(Math.max(...ys('star'))).toBeLessThanOrEqual(900 + SKY_FADE_PX);
   });

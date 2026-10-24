@@ -74,13 +74,13 @@ function PlainEntryRow({ item, past }: { item: EntryItem; past: boolean }) {
  *  --sky-play) and stays up under reduced motion. Same pen as Icon. */
 function Sunrise() {
   return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
       {/* A nested viewport cuts the disc at the horizon. */}
-      <svg width="24" height="16.75" viewBox="0 0 24 16.75" overflow="hidden">
-        <circle className={styles.riseDisc} cx="12" cy="16.75" r="4.75" />
+      <svg width="24" height="17" viewBox="0 0 24 17" overflow="hidden">
+        <circle className={styles.riseDisc} cx="12" cy="17" r="5" />
       </svg>
-      <path className={styles.riseRays} d="M12 5.25v2.5M5.6 9.6l1.6 1.6M18.4 9.6l-1.6 1.6" />
-      <path d="M3.25 16.75h17.5M8.25 20h7.5" />
+      <path className={styles.riseRays} d="M12 5v2.5M5.6 9.6l1.6 1.6M18.4 9.6l-1.6 1.6" />
+      <path d="M3 17h18M8 20.5h8" />
     </svg>
   );
 }

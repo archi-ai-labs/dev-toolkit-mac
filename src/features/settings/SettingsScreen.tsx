@@ -207,6 +207,15 @@ function LookGroup({ haptics }: { haptics: boolean }) {
           <Switch label={t.look.haptics} checked={settings.haptics} onChange={setHaptics} />
         </li>
       )}
+      {/* Ngày's sky moves without end while this is on: the way to stop it (WCAG 2.2.2). */}
+      <li className={cx(s.item, s.switchItem)}>
+        <Switch
+          label={t.look.skyMotion}
+          hint={t.look.skyMotionHint}
+          checked={settings.skyMotion}
+          onChange={(on) => apply(updateSettings, { skyMotion: on })}
+        />
+      </li>
     </Group>
   );
 }
