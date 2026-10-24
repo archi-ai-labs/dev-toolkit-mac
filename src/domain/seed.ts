@@ -64,7 +64,8 @@ interface EntrySeed {
   ratingNote?: string;
 }
 
-/** The weekday Scorecard, rows 1–16 of SPEC §6. */
+/** The weekday Scorecard, rows 1–20 of SPEC §6. Rows 9, 11, 13 and 14 fill the working day hour by hour
+ *  (2026-10-24), so the sky on Ngày has every part of the day to show. */
 const ENTRIES: readonly EntrySeed[] = [
   { timeMin: hm(6, 30), label: 'Chuông báo thức reo', kind: 'event', location: 'phòng ngủ', schedule: DAILY, rating: '=', role: 'wake' },
   { timeMin: hm(6, 32), label: 'Lướt điện thoại trên giường', kind: 'action', location: 'phòng ngủ', schedule: DAILY, rating: '-' },
@@ -74,8 +75,12 @@ const ENTRIES: readonly EntrySeed[] = [
   { timeMin: hm(7, 45), label: 'Chạy xe đi làm', kind: 'action', schedule: WEEKDAYS, rating: '=' },
   { timeMin: hm(8, 30), label: 'Ngồi vào bàn, mở laptop', kind: 'action', location: 'văn phòng', schedule: WEEKDAYS, rating: '=' },
   { timeMin: hm(9, 15), label: 'Họp đầu ngày', kind: 'event', location: 'văn phòng', schedule: WEEKDAYS, rating: '=' },
+  { timeMin: hm(10), label: 'Pha trà giữa buổi', kind: 'action', location: 'văn phòng', schedule: WEEKDAYS, rating: '+' },
   { timeMin: hm(11, 45), label: 'Gập laptop đi ăn trưa', kind: 'action', location: 'văn phòng', schedule: WEEKDAYS, rating: '=' },
+  { timeMin: hm(12), label: 'Ăn trưa cùng đồng nghiệp', kind: 'action', location: 'quán cơm', schedule: WEEKDAYS, rating: '+' },
   { timeMin: hm(12, 30), label: 'Lướt mạng xã hội sau bữa trưa', kind: 'action', location: 'văn phòng', schedule: WEEKDAYS, rating: '-' },
+  { timeMin: hm(14), label: 'Họp nhóm buổi chiều', kind: 'event', location: 'văn phòng', schedule: WEEKDAYS, rating: '=' },
+  { timeMin: hm(16), label: 'Đứng dậy rót nước', kind: 'action', location: 'văn phòng', schedule: WEEKDAYS, rating: '+' },
   { timeMin: hm(17, 45), label: 'Hết giờ làm', kind: 'event', location: 'văn phòng', schedule: WEEKDAYS, rating: '=' },
   { timeMin: hm(18, 30), label: 'Về đến nhà', kind: 'action', location: 'phòng khách', schedule: WEEKDAYS, rating: '=' },
   { timeMin: hm(19), label: 'Ăn tối', kind: 'action', location: 'bàn ăn', schedule: DAILY, rating: '+' },
@@ -97,7 +102,7 @@ const ENTRIES: readonly EntrySeed[] = [
 type Mark = { status: 'more' } | { status: 'skipped'; reason: 'sick' } | { status: 'missed' } | { status: 'unlogged' };
 
 interface HabitSeed {
-  key: 'H1' | 'H3' | 'H4' | 'H5';
+  key: 'H1' | 'H3' | 'H4' | 'H5' | 'H6' | 'H7';
   identity: IdentityKey;
   /** 1-based row in ENTRIES, or another habit (chained). */
   anchor: { entry: number } | { habit: 'H1' };
@@ -147,7 +152,7 @@ const HABITS: readonly HabitSeed[] = [
     // three weeks of weekdays earlier was followed by done (one recovery).
     key: 'H4',
     identity: 'health',
-    anchor: { entry: 12 },
+    anchor: { entry: 16 },
     twoMinute: 'Trải thảm, giãn cơ 1 động tác',
     behavior: 'Giãn cơ 10 phút',
     location: 'phòng khách',
@@ -160,7 +165,7 @@ const HABITS: readonly HabitSeed[] = [
     // is older than a week, so today's check-off asks again.
     key: 'H5',
     identity: 'health',
-    anchor: { entry: 13 },
+    anchor: { entry: 17 },
     twoMinute: 'Rót cốc nước để sẵn cạnh giường',
     behavior: 'Uống đủ nước buổi tối',
     location: 'bàn ăn',
@@ -169,12 +174,36 @@ const HABITS: readonly HabitSeed[] = [
     marks: { 1: { status: 'unlogged' } },
     feels: { 9: 'right' },
   },
+  {
+    // onTrack on weekdays, mid-morning: keeps the working day's rows from folding into "n việc khác".
+    key: 'H6',
+    identity: 'code',
+    anchor: { entry: 9 },
+    twoMinute: 'Đọc lại 1 đoạn code của mình',
+    behavior: 'Đọc lại code của mình 15 phút',
+    location: 'văn phòng',
+    schedule: WEEKDAYS,
+    startDaysAgo: 14,
+    marks: {},
+  },
+  {
+    // onTrack with one miss and a recovery, after the afternoon meeting.
+    key: 'H7',
+    identity: 'health',
+    anchor: { entry: 13 },
+    twoMinute: 'Đứng dậy đi 100 bước',
+    behavior: 'Đi bộ 10 phút sau họp',
+    location: 'hành lang',
+    schedule: WEEKDAYS,
+    startDaysAgo: 21,
+    marks: { 5: MISSED },
+  },
 ];
 
-/** H1's Four Laws (row H2 of SPEC §6) and H4's prep, which shows under "Hết giờ làm" (row 11). */
+/** H1's Four Laws (row H2 of SPEC §6) and H4's prep, which shows under "Hết giờ làm" (row 15). */
 const H1_OBVIOUS_CUE = 'Đặt sách lên bàn ăn từ tối hôm trước';
 const H4_PREP = 'Để thảm tập dựng sẵn cạnh sofa';
-const H4_PREP_ENTRY = 11;
+const H4_PREP_ENTRY = 15;
 
 const iso = (d: DateKey, hhmm: string): ISODateTime => `${d}T${hhmm}:00.000Z`;
 
@@ -229,8 +258,8 @@ const PLANS: readonly PlanSeed[] = [
     slips: [{ daysAgo: 4, note: 'vừa tắt báo thức' }],
   },
   {
-    entry: 14,
-    cueEntry: 13,
+    entry: 18,
+    cueEntry: 17,
     identity: 'read',
     startDaysAgo: 5,
     aroundMin: hm(21, 5),
@@ -301,11 +330,11 @@ function demoPlan(seed: PlanSeed, today: DateKey, newId: () => Id, ids: { entry:
 }
 
 /** The baseline the demo person rated on firstDay differs from today's day (SPEC §14.3 R0): "Về đến
- *  nhà" was not in it yet, "Xem điện thoại lúc ăn sáng" (−) was, after row 5, and rows 13 "Ăn tối"
- *  and 15 "Lên giường" were rated =. */
-const R0_WITHOUT_ROW = 12;
+ *  nhà" was not in it yet, "Xem điện thoại lúc ăn sáng" (−) was, after row 5, and rows 17 "Ăn tối"
+ *  and 19 "Lên giường" were rated =. */
+const R0_WITHOUT_ROW = 16;
 const R0_GONE = { label: 'Xem điện thoại lúc ăn sáng', rating: '-' as const, afterRow: 5 };
-const R0_NEUTRAL_ROWS: readonly number[] = [13, 15];
+const R0_NEUTRAL_ROWS: readonly number[] = [17, 19];
 const R1_DAYS_AGO = 30;
 
 /** R0, the gone entry's id and R1 are drawn in that order, after every other id. */
@@ -370,7 +399,7 @@ function history(h: Habit, today: DateKey, marks: Record<number, Mark>, feels: R
   });
 }
 
-/** Deterministic demo profile for a given `today` (SPEC §6): 16 entries, 3 identities, H1, H3, H4, H5
+/** Deterministic demo profile for a given `today` (SPEC §6): 20 entries, 3 identities, H1, H3 to H7
  *  with the exact rhythm states listed there, break plans P1, P2 (SPEC §13.8), and the v1.2 feels,
  *  runs R0 and R1 and last week's review (SPEC §14.3), valid on every weekday. onboardingStep 'done',
  *  ratedAt set. */
@@ -411,7 +440,14 @@ export function makeDemoData(today: DateKey, newId: () => Id, now: ISODateTime):
   });
   const entryId = (row: number): Id => entryIds[row - 1] ?? '';
 
-  const habitIds: Record<HabitSeed['key'], Id> = { H1: newId(), H3: newId(), H4: newId(), H5: newId() };
+  const habitIds: Record<HabitSeed['key'], Id> = {
+    H1: newId(),
+    H3: newId(),
+    H4: newId(),
+    H5: newId(),
+    H6: newId(),
+    H7: newId(),
+  };
   const habits: Record<Id, Habit> = {};
   const checkIns: CheckIns = {};
   for (const seed of HABITS) {

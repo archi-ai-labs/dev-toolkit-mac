@@ -40,6 +40,8 @@ const H1 = 'Đọc sách 20 phút';
 const H3 = 'Ghi lại 1 điều học được hôm qua';
 const H4 = 'Giãn cơ 10 phút';
 const H5 = 'Uống đủ nước buổi tối';
+const H6 = 'Đọc lại code của mình 15 phút';
+const H7 = 'Đi bộ 10 phút sau họp';
 
 function planOn(data: AppData, label: string): BreakPlan {
   const p = Object.values(data.breakPlans).find((x) => data.entries[x.entryId]?.label === label);
@@ -63,15 +65,15 @@ describe('makeDemoData', () => {
       expect(validateAppData(data)).toEqual(data);
     });
 
-    it('has the weekday Scorecard of 16 entries with the bookends at the ends', () => {
+    it('has the weekday Scorecard of 20 entries with the bookends at the ends', () => {
       const seq = sortedEntries(data.entries);
-      expect(seq).toHaveLength(16);
+      expect(seq).toHaveLength(20);
       expect(seq[0]).toMatchObject({ role: 'wake', label: 'Chuông báo thức reo', kind: 'event', timeMin: 390 });
-      expect(seq[15]).toMatchObject({ role: 'sleep', label: 'Đi ngủ', timeMin: 1410, rating: '-', ratingNote: 'Muốn ngủ trước 23:00' });
+      expect(seq[19]).toMatchObject({ role: 'sleep', label: 'Đi ngủ', timeMin: 1410, rating: '-', ratingNote: 'Muốn ngủ trước 23:00' });
       expect(seq.find((e) => e.label === 'Ăn sáng cùng gia đình')?.oftenRushed).toBe(true);
-      expect(seq.filter((e) => e.kind === 'event').map((e) => e.label)).toEqual(['Chuông báo thức reo', 'Họp đầu ngày', 'Hết giờ làm']);
-      // SPEC §6 says "5 +, 4 −, 7 =", but its own table rates 4 / 4 / 8; the table wins.
-      expect(ratingCounts(data.entries)).toEqual({ plus: 4, minus: 4, neutral: 8, unrated: 0 });
+      expect(seq.filter((e) => e.kind === 'event').map((e) => e.label)).toEqual(['Chuông báo thức reo', 'Họp đầu ngày', 'Họp nhóm buổi chiều', 'Hết giờ làm']);
+      // The SPEC §6 table: 7 +, 4 −, 9 = (the working day's four rows add 3 + and 1 =).
+      expect(ratingCounts(data.entries)).toEqual({ plus: 7, minus: 4, neutral: 9, unrated: 0 });
     });
 
     it('has the three identities in order', () => {
@@ -251,8 +253,8 @@ describe('makeDemoData', () => {
       expect(rest).toEqual([]);
       expect(r0).toMatchObject({ kind: 'baseline', on: addDays(today, -41), at: data.progress.ratedAt });
       expect(r1).toMatchObject({ kind: 'rerun', on: addDays(today, -30) });
-      expect(runCounts(r0?.entries ?? [])).toEqual({ plus: 2, minus: 5, neutral: 9, unrated: 0 });
-      expect(runCounts(r1?.entries ?? [])).toEqual({ plus: 4, minus: 4, neutral: 8, unrated: 0 });
+      expect(runCounts(r0?.entries ?? [])).toEqual({ plus: 5, minus: 5, neutral: 10, unrated: 0 });
+      expect(runCounts(r1?.entries ?? [])).toEqual({ plus: 7, minus: 4, neutral: 9, unrated: 0 });
       expect(r0?.entries[5]?.label).toBe('Xem điện thoại lúc ăn sáng');
       expect(rerunDue(data, today)).toBe(true);
     });
@@ -268,7 +270,7 @@ describe('makeDemoData', () => {
       ]);
       expect(diff.added.map((r) => r.label)).toEqual(['Về đến nhà']);
       expect(diff.gone.map((r) => [r.label, r.from])).toEqual([['Xem điện thoại lúc ăn sáng', '-']]);
-      expect(diff.unchanged).toBe(13);
+      expect(diff.unchanged).toBe(17);
       expect(diff.habitsAdded.map((h) => h.text)).toEqual(['Mở sách, đọc 1 trang', 'Trải thảm, giãn cơ 1 động tác']);
       expect(diff.habitsRetired).toEqual([]);
       expect(diff.plansStarted).toEqual([]);
@@ -298,7 +300,7 @@ describe('makeDemoData', () => {
       const week = reviewWeek(today);
       const s = weekSummary(data, week, today);
       const rows = s.identities.flatMap((x) => x.habits);
-      expect(rows.map((r) => r.habit.behavior).sort()).toEqual([H1, H3, H4, H5].sort());
+      expect(rows.map((r) => r.habit.behavior).sort()).toEqual([H1, H3, H4, H5, H6, H7].sort());
       expect(rows.find((r) => r.habit.behavior === H4)?.rhythm).toBe('missedTwice');
       expect(rows.find((r) => r.habit.behavior === H1)?.advice?.kind).toBe('upgrade');
       for (const x of s.identities) expect(x.added).toBe(x.strokes.length);
@@ -349,7 +351,7 @@ describe('makeDemoData', () => {
     const [r0, r1] = runsInOrder(data);
     const gone = r0?.entries.find((e) => !data.entries[e.id]);
     // Identities, entries, habits, H1's task, P1 with its two tasks, P2 with its task.
-    const v11 = 3 + 16 + 4 + 1 + 3 + 2;
+    const v11 = 3 + 20 + 6 + 1 + 3 + 2;
     expect([r0?.id, gone?.id, r1?.id]).toEqual([v11 + 1, v11 + 2, v11 + 3].map((n) => `demo-${String(n).padStart(2, '0')}`));
   });
 });

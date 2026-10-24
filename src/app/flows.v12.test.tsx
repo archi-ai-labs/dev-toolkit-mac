@@ -398,7 +398,7 @@ describe('the Scorecard re-run (SPEC §14.8 "Scorecard re-run")', () => {
     const runsBefore = Object.keys(store().scorecardRuns).length;
     await click(copy.onboarding.rate.skip);
     await click(copy.onboarding.rate.skip);
-    expect(screen.getByText(copy.onboarding.rate.counter(3, 16))).toBeInTheDocument();
+    expect(screen.getByText(copy.onboarding.rate.counter(3, 20))).toBeInTheDocument();
     await click(sr.keepRest);
     expect(hashPath()).toMatch(/^\/scorecard\/runs\/[^/]+$/);
     expect(depth()).toBe(1);
@@ -421,7 +421,7 @@ describe('the Scorecard re-run (SPEC §14.8 "Scorecard re-run")', () => {
     expect(navState()).toMatchObject({ nepDepth: 1, rerunBase: 0 });
     await click(sr.next);
     // Rate every entry by keeping its rating: on the last one the primary is "Xem thay đổi".
-    for (let i = 0; i < 16; i++) await click(copy.onboarding.rate.skip);
+    for (let i = 0; i < 20; i++) await click(copy.onboarding.rate.skip);
     expect(button(sr.finish)).toBeInTheDocument();
     await click(sr.finish);
     expect(hashPath()).toMatch(/^\/scorecard\/runs\/[^/]+$/);
@@ -463,7 +463,7 @@ describe('the Scorecard re-run (SPEC §14.8 "Scorecard re-run")', () => {
     expect(group(sr.diff.added)).toEqual([`=Về đến nhà ${sr.diff.addedRating('không giúp, cũng không cản')}`]);
     expect(group(sr.diff.gone)).toEqual([`−Xem điện thoại lúc ăn sáng ${sr.diff.from('đi ngược')}`]);
     expect(group(sr.diff.habitsAdded)).toEqual([H1, H4]);
-    expect(screen.getByText(sr.diff.unchanged(13))).toBeInTheDocument();
+    expect(screen.getByText(sr.diff.unchanged(17))).toBeInTheDocument();
     expect(screen.getByText(sr.diff.note)).toBeInTheDocument();
     expect(screen.queryByText(/^\d+ việc có giúp/u)).toBeNull();
     expect(screen.queryByRole('button', { name: /Ăn tối/u })).toBeNull();

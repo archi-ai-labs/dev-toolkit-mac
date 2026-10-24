@@ -549,7 +549,7 @@ describe('the demo re-run', () => {
     expect(rowsOf(d.gone).map((t) => t.split(' Trước đây')[0])).toEqual(['Xem điện thoại lúc ăn sáng']);
     expect(rowsOf(d.habitsAdded)).toHaveLength(2);
     expect(container.querySelectorAll(`.${s.square}`)).toHaveLength(2);
-    expect(screen.getByText(d.unchanged(13))).toBeInTheDocument();
+    expect(screen.getByText(d.unchanged(17))).toBeInTheDocument();
     expect(screen.queryByText(/việc có giúp/)).not.toBeInTheDocument();
   });
 

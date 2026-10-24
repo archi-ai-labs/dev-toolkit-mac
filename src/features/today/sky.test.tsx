@@ -4,6 +4,7 @@ import {
   celestial,
   clockAt,
   daySpan,
+  MIN_STOP_PX,
   SKY_FADE_PX,
   skyBackground,
   skyParticles,
@@ -84,6 +85,25 @@ describe('skyBackground', () => {
     expect(bg).toContain(`transparent ${900 + SKY_FADE_PX}px`);
   });
 
+  it('leaves out colours squeezed together, so no thin stripe of sunset shows', () => {
+    // 08:30 to 18:30 in 40px, as a "10 tiếng" gap shows it.
+    const squeezed = skyPoints(
+      [
+        { y: 0, timeMin: h(6.5) },
+        { y: 200, timeMin: h(8.5) },
+        { y: 240, timeMin: h(18.5) },
+        { y: 500, timeMin: h(23) },
+      ],
+      h(6.5),
+      daySpan(h(6.5), h(23)),
+    );
+    const bg = skyBackground(squeezed, h(6.5), daySpan(h(6.5), h(23)));
+    expect(bg).not.toContain('--sky-sunset');
+    expect(bg).toContain('var(--sky-night) 500px');
+    const ys = stopYs(bg);
+    expect(ys.every((y, i) => i === 0 || y - (ys[i - 1] as number) >= MIN_STOP_PX || i === ys.length - 1)).toBe(true);
+  });
+
   it('starts at morning for someone up after 08:00', () => {
     const late = skyPoints(
       [
@@ -93,8 +113,9 @@ describe('skyBackground', () => {
       h(10),
       daySpan(h(10), h(22)),
     );
-    const ys = stopYs(skyBackground(late, h(10), daySpan(h(10), h(22))));
-    expect(ys[1]).toBe(0);
+    const bg = skyBackground(late, h(10), daySpan(h(10), h(22)));
+    expect(bg).toContain('var(--sky-morning) 0px');
+    expect(bg).not.toContain('--sky-dawn');
   });
 });
 

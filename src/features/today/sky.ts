@@ -94,15 +94,30 @@ export function atY(points: readonly SkyPoint[], y: number): number {
 /** How far the sky fades in above waking up and out below going to bed. */
 export const SKY_FADE_PX = 44;
 
+/** Two colours closer than this on screen read as a stripe, not as the sky turning. */
+export const MIN_STOP_PX = 32;
+
 /** The CSS background: the sky gradient from just above waking up to just below going to bed. Outside
- *  it the screen keeps its own paper; the sun's bloom is its own element (DaySky), so it can breathe. */
+ *  it the screen keeps its own paper; the sun's bloom is its own element (DaySky), so it can breathe.
+ *  Hours squeezed into a short stretch (a long gap shown as "10 tiếng") would pile several colours into
+ *  a thin band: a colour closer than MIN_STOP_PX to the one kept before it is left out, one at the same
+ *  y takes its place, and the last one (night, at going to bed) always stays (2026-10-24: a red sunset
+ *  stripe looked out of place). */
 export function skyBackground(points: readonly SkyPoint[], wake: Minute, span: number): string {
   const top = points[0]?.y ?? 0;
   const bottom = points.at(-1)?.y ?? 0;
-  const stops = SKY_STOPS.map((st) => {
+  const placed = SKY_STOPS.map((st) => {
     const at = st.at === 'wake' ? 0 : st.at === 'sleep' ? span : clockAt(st.at, wake, span);
-    return `${st.color} ${Math.round(yAt(points, at))}px`;
+    return { color: st.color, y: Math.round(yAt(points, at)) };
   });
+  const kept: { color: string; y: number }[] = [];
+  placed.forEach((stop, i) => {
+    const before = kept.at(-1);
+    if (!before || stop.y - before.y >= MIN_STOP_PX) kept.push(stop);
+    // At the very same y the later colour is the one that shows (a clock hour before waking up).
+    else if (stop.y === before.y || i === placed.length - 1) kept[kept.length > 1 || stop.y === before.y ? kept.length - 1 : 1] = stop;
+  });
+  const stops = kept.map((st) => `${st.color} ${st.y}px`);
   const fadeIn = `transparent ${Math.round(top - SKY_FADE_PX)}px`;
   const fadeOut = `transparent ${Math.round(bottom + SKY_FADE_PX)}px`;
   return `linear-gradient(to bottom, ${fadeIn}, ${stops.join(', ')}, ${fadeOut})`;

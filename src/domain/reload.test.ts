@@ -123,7 +123,9 @@ describe('documents produced by commands always reload', () => {
               data,
               {
                 draft: {
-                  entryId: e?.id ?? '',
+                  // Mostly a '−' entry, the only kind a plan starts on: with the demo's working-day rows
+                  // a random entry rarely is one, and plan commands went untried.
+                  entryId: (r() < 0.6 ? pick(entries.filter((x) => x.rating === '-')) : e)?.id ?? '',
                   ...(r() < 0.5 && idents[0] ? { identityId: pick(idents)?.id ?? '' } : {}),
                   ...(r() < 0.5 ? { precedingEntryId: pick(entries)?.id ?? '' } : {}),
                   feelings,

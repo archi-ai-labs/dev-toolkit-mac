@@ -124,11 +124,11 @@
     --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
     --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
     --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
-    --sky-dawn: #5A2248;
+    --sky-dawn: #462A57;
     --sky-morning: #183761;
     --sky-day: #11385F;
     --sky-afternoon: #20336E;
-    --sky-sunset: #602036;
+    --sky-sunset: #4A2950;
     --sky-dusk: #422673;
     --sky-night: #221C45;
     --sky-pencil: #A3A0BA;
@@ -171,11 +171,11 @@
   --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
   --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
-  --sky-dawn: #5A2248;
+  --sky-dawn: #462A57;
   --sky-morning: #183761;
   --sky-day: #11385F;
   --sky-afternoon: #20336E;
-  --sky-sunset: #602036;
+  --sky-sunset: #4A2950;
   --sky-dusk: #422673;
   --sky-night: #221C45;
   --sky-pencil: #A3A0BA;

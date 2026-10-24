@@ -437,7 +437,7 @@ Global rules:
 - **Collapsed run.** "{n} việc khác" (48px row). Tapping expands it for the session.
 - **Sleep band.** "Ngủ khoảng 7 tiếng rưỡi", shown when both bookend times are known. Hours are "tiếng", never "giờ": "7 giờ rưỡi" reads as half past seven.
 - **Bookends.** "Thức dậy" shows an 18px half sun in `--color-amber-text` rising over its horizon line, its rays brightening; "Đi ngủ" an 18px moon in Mực tím rocking gently, with a 3px star twinkling at its corner. Both sit in place of the node, centred on it, and move with the sky (below). The spine breaks around the icon (it cannot be covered, the sky shows through), and on the first row it starts under the sun.
-- **Sky** (2026-10-24, `DaySky`, `sky.ts`). Behind the timeline, edge to edge of the column, from 44px above "Thức dậy" to 44px below "Đi ngủ" (fading in and out there; the header and the foot keep the paper). Its colours follow the clock: `--sky-dawn` at waking up, `--sky-morning` 08:00, `--sky-day` 11:00, `--sky-afternoon` 15:00, `--sky-sunset` 17:30, `--sky-dusk` 18:15, `--sky-night` from 19:00 to going to bed; an hour outside the waking day is held at its end (a bed time after midnight counts as the same night). Each colour sits at the y where its hour falls between the timed entry rows (`[data-time]`), so the sky stretches with the day: "Thức dậy" is always at dawn and "Đi ngủ" at night. Every stop, and every mix between two, keeps `--sky-pencil` and Mực tím text at 4.5:1 or more; the timeline uses `--sky-pencil` as its Chì (a shade darker in light). Habit and plan cards stay on `--color-card`. No sky with fewer than two timed rows, or without both bookend times.
+- **Sky** (2026-10-24, `DaySky`, `sky.ts`). Behind the timeline, edge to edge of the column, from 44px above "Thức dậy" to 44px below "Đi ngủ" (fading in and out there; the header and the foot keep the paper). Its colours follow the clock: `--sky-dawn` at waking up, `--sky-morning` 08:00, `--sky-day` 11:00, `--sky-afternoon` 15:00, `--sky-sunset` 17:30, `--sky-dusk` 18:15, `--sky-night` from 19:00 to going to bed; an hour outside the waking day is held at its end (a bed time after midnight counts as the same night). Each colour sits at the y where its hour falls between the timed entry rows (`[data-time]`), so the sky stretches with the day: "Thức dậy" is always at dawn and "Đi ngủ" at night. Every stop, and every mix between two, keeps `--sky-pencil` and Mực tím text at 4.5:1 or more; the timeline uses `--sky-pencil` as its Chì (a shade darker in light). Habit and plan cards stay on `--color-card`. Hours squeezed into a short stretch (a long gap shown as "10 tiếng") would pile several colours into a thin band: a colour closer than 32px (`MIN_STOP_PX`) to the one kept before it is left out, one at the same y takes its place, and night at going to bed always stays (2026-10-24: a thin red sunset band looked out of place; the dark dawn and sunset are plum, not wine red, for the same reason). No sky with fewer than two timed rows, or without both bookend times.
 - **The scene** (2026-10-24: dots read as noise; the user asked for life). One kind per part of the day, placed by the clock and spaced along it: at waking up, the sun's warm bloom centred on the right of the first row, breathing slowly, with a small glare at its heart (`--sky-glow`, `--sky-glow-soft`, `--sky-glare`; no drawn rays: as even stripes, then as soft beams, they looked fake), and a band of mist drifting across the first rows (`--sky-mist`); 08:30–16:00, clouds crossing the width in their own layer, which lags the rows a little as the page scrolls (0.18 of the scroll around the clouds' middle, at most 60px; `--sky-cloud`, `--sky-cloud-opacity`); 16:30–18:00, a flock of three birds crossing with wings beating (`--sky-bird`); 18:00–19:30, fireflies glowing on and off (`--sky-firefly`); from 19:00 to just past going to bed, four-point stars twinkling (`--sky-star`) and a shooting star every 8 s (`--sky-shooting`); under "Đi ngủ", two faint hills (`--sky-hill`, `--sky-hill-2`, light enough that the sleep band's Chì and the foot's Mực tím keep 4.5:1). A part that shows at least 24px gets one or more of its kind (a day of few rows squeezes hours into a short stretch); a shorter one gets none. The scene, the bookend icons and the sun's rays move without end while `settings.skyMotion` is on (Cài đặt, "Cảnh chuyển động": the way to stop it, WCAG 2.2.2) and stay still when it is off or under reduced motion (`--sky-play`); a still scene still shows each thing, the flock mid-flight.
 - **Sun and moon arc.** A 22px half circle on the column's right edge, centred between the top and the tab bar, over the rows but small enough to stay in the margin (only the noon rays reach a check circle, briefly), `aria-hidden`, no pointer events. 2026-10-24: at 30px under the cards it was hidden most of the time. It shows the hour at 40% of the viewport, the height Ngày opens on: from waking up to 18:00 the sun goes over the arc top to bottom, red and large low down, small and bright with long rays at the top (`--sun-rise`, `--sun-noon`, `--sun-set`); over its last 15 minutes it sets into the edge, and the moon (`--moon`) comes up and goes over the arc from 18:00 to going to bed. The part of the arc behind it is drawn in its colour, the rest dotted.
 - **"Thêm thói quen mới"** at the foot: `startDraft({})`, then the wizard.
@@ -1032,7 +1032,7 @@ v1.1 builds this flow. §13 is its full spec and replaces the outline that stood
 
 **Identities:** "đọc sách", "giữ sức khỏe", "viết code cẩn thận".
 
-**Weekday Scorecard** (16 entries including the bookends):
+**Weekday Scorecard** (20 entries including the bookends; rows 9, 11, 13 and 14 fill the working day hour by hour since 2026-10-24, so the sky on Ngày shows every part of the day):
 
 | # | Time | Label | Kind | Location | Schedule | Rating |
 |---|---|---|---|---|---|---|
@@ -1044,16 +1044,20 @@ v1.1 builds this flow. §13 is its full spec and replaces the outline that stood
 | 6 | 07:45 | Chạy xe đi làm | action | (none) | weekdays | = |
 | 7 | 08:30 | Ngồi vào bàn, mở laptop | action | văn phòng | weekdays | = |
 | 8 | 09:15 | Họp đầu ngày | event | văn phòng | weekdays | = |
-| 9 | 11:45 | Gập laptop đi ăn trưa | action | văn phòng | weekdays | = |
-| 10 | 12:30 | Lướt mạng xã hội sau bữa trưa | action | văn phòng | weekdays | − |
-| 11 | 17:45 | Hết giờ làm | event | văn phòng | weekdays | = |
-| 12 | 18:30 | Về đến nhà | action | phòng khách | weekdays | = |
-| 13 | 19:00 | Ăn tối | action | bàn ăn | daily | + |
-| 14 | 21:00 | Xem YouTube trên sofa | action | phòng khách | daily | − |
-| 15 | 22:30 | Lên giường | action | phòng ngủ | daily | + |
-| 16 (sleep) | 23:30 | Đi ngủ | action | phòng ngủ | daily | − (rated "đi ngược" with note "Muốn ngủ trước 23:00") |
+| 9 | 10:00 | Pha trà giữa buổi | action | văn phòng | weekdays | + |
+| 10 | 11:45 | Gập laptop đi ăn trưa | action | văn phòng | weekdays | = |
+| 11 | 12:00 | Ăn trưa cùng đồng nghiệp | action | quán cơm | weekdays | + |
+| 12 | 12:30 | Lướt mạng xã hội sau bữa trưa | action | văn phòng | weekdays | − |
+| 13 | 14:00 | Họp nhóm buổi chiều | event | văn phòng | weekdays | = |
+| 14 | 16:00 | Đứng dậy rót nước | action | văn phòng | weekdays | + |
+| 15 | 17:45 | Hết giờ làm | event | văn phòng | weekdays | = |
+| 16 | 18:30 | Về đến nhà | action | phòng khách | weekdays | = |
+| 17 | 19:00 | Ăn tối | action | bàn ăn | daily | + |
+| 18 | 21:00 | Xem YouTube trên sofa | action | phòng khách | daily | − |
+| 19 | 22:30 | Lên giường | action | phòng ngủ | daily | + |
+| 20 (sleep) | 23:30 | Đi ngủ | action | phòng ngủ | daily | − (rated "đi ngược" with note "Muốn ngủ trước 23:00") |
 
-Totals: 4 +, 4 −, 8 =.
+Totals: 7 +, 4 −, 9 =.
 
 **Habits.** Dates are computed by walking counted days backwards from yesterday, so the states hold on any weekday or weekend.
 
@@ -1062,18 +1066,20 @@ Totals: 4 +, 4 −, 8 =.
 | H1 | đọc sách | entry 4 Pha cà phê | "Mở sách, đọc 1 trang" / "Đọc sách 20 phút" | bàn ăn | daily | today−40 | done on all counted days except: one `skipped` (reason `sick`) at day −12, one confirmed `missed` at day −20 followed by done (1 recovery), three `more` | onTrack, pending today |
 | H2 | đọc sách → laws | — | bundle "lướt tin 5 phút", obvious "Đặt sách lên bàn ăn từ tối hôm trước" (task done), satisfying "Gạch chân câu thích nhất", motive "đầu óc thư thả trước giờ làm" | | | | | |
 | H3 | viết code cẩn thận | habit H1 (chained) | "Viết 1 dòng vào sổ" / "Ghi lại 1 điều học được hôm qua" | bàn ăn | daily | today−18 | done except a confirmed `missed` on the last counted day (yesterday) | missedOnce |
-| H4 | giữ sức khỏe | entry 12 Về đến nhà | "Trải thảm, giãn cơ 1 động tác" / "Giãn cơ 10 phút" | phòng khách | weekdays | today−30 | done mostly. Last 2 counted days confirmed `missed`. Past double miss 3 weeks earlier followed by done | missedTwice |
-| H5 | giữ sức khỏe | entry 13 Ăn tối | "Rót cốc nước để sẵn cạnh giường" / "Uống đủ nước buổi tối" | bàn ăn | daily | today−10 | done except the last counted day, which has NO check-in | unconfirmed (backfill row) |
+| H4 | giữ sức khỏe | entry 16 Về đến nhà | "Trải thảm, giãn cơ 1 động tác" / "Giãn cơ 10 phút" | phòng khách | weekdays | today−30 | done mostly. Last 2 counted days confirmed `missed`. Past double miss 3 weeks earlier followed by done | missedTwice |
+| H5 | giữ sức khỏe | entry 17 Ăn tối | "Rót cốc nước để sẵn cạnh giường" / "Uống đủ nước buổi tối" | bàn ăn | daily | today−10 | done except the last counted day, which has NO check-in | unconfirmed (backfill row) |
+| H6 | viết code cẩn thận | entry 9 Pha trà giữa buổi | "Đọc lại 1 đoạn code của mình" / "Đọc lại code của mình 15 phút" | văn phòng | weekdays | today−14 | done on every counted day | onTrack |
+| H7 | giữ sức khỏe | entry 13 Họp nhóm buổi chiều | "Đứng dậy đi 100 bước" / "Đi bộ 10 phút sau họp" | hành lang | weekdays | today−21 | done except a confirmed `missed` at counted day 5, followed by done | onTrack |
 
-Row H2 is not a separate habit: it lists the Four-Laws data attached to H1.
+Row H2 is not a separate habit: it lists the Four-Laws data attached to H1. H6 and H7 keep the working day's rows from folding into "n việc khác" (Rule 5): an entry with a habit, and its neighbours, always show.
 
 - H1 has a level history: `[{ from: start, text: 'Mở sách, đọc 1 trang', reason: 'start' }]`. It is upgrade-eligible (≥12 of last 14, ≥21 days on level).
-- H4 has an `easy` prep "Để thảm tập dựng sẵn cạnh sofa" with `attachToEntryId` = entry 11, so the prep line shows under "Hết giờ làm".
-- The test `seed.test.ts` asserts that the seed validates and that H1..H5 produce exactly the listed states for every weekday of `today`.
+- H4 has an `easy` prep "Để thảm tập dựng sẵn cạnh sofa" with `attachToEntryId` = entry 15, so the prep line shows under "Hết giờ làm".
+- The test `seed.test.ts` asserts that the seed validates and that H1..H7 produce exactly the listed states for every weekday of `today`.
 
 **v1.2 additions** (§14.3 "Demo seed additions"; ids drawn after every existing draw, so existing ids do not move):
 - **Feel.** H1 has `'light'` at counted days 2 and 9 and `'right'` at day 16, so Mức shows the light upgrade advice on its `start` level. H3 has `'heavy'` at counted days 2 and 6 (shrink advice). H5 has `'right'` at day 9 and is asked again on its next check-off. H4 has none: it is missed twice, so it shows no advice, and it is asked on weekdays.
-- **Scorecard runs.** R0, the baseline, on `today − 41`: the rows above without "Về đến nhà", plus "Xem điện thoại lúc ăn sáng" ('−') after row 5, with "Ăn tối" and "Lên giường" rated '=' (2 +, 5 −, 9 =). R1, a re-run on `today − 30`, with the current rows (4 +, 4 −, 8 =). The re-run is due.
+- **Scorecard runs.** R0, the baseline, on `today − 41`: the rows above without "Về đến nhà", plus "Xem điện thoại lúc ăn sáng" ('−') after row 5, with "Ăn tối" and "Lên giường" rated '=' (5 +, 5 −, 10 =). R1, a re-run on `today − 30`, with the current rows (7 +, 4 −, 9 =). The re-run is due.
 - **Weekly review.** The week before the review week is saved with all three notes: "Để sách sẵn trên bàn ăn từ tối", "Hai tối về muộn, quên giãn cơ" and "Giãn cơ ngay khi thay quần áo". The current review week has no record.
 
 ---
@@ -1804,7 +1810,7 @@ All are `(data, input, ctx) => AppData`:
 | `draft.test.ts` | `visibleSteps` auto-skip; missing keys per step; warning priority and `dismissed`; `canCommit` |
 | `accumulation.test.ts` | `compound(0.01,365)` ≈ 37.78 (±0.01); `compound(-0.01,365)` ≈ 0.0255; `formatCompound` gives "37,8" and "0,03" |
 | `validation.test.ts` / `migrations.test.ts` | malformed, newer version, missing optional fields defaulted; every fixture migrates and validates |
-| `seed.test.ts` | the seed validates; H1–H5 states hold for each of 7 consecutive `today` values |
+| `seed.test.ts` | the seed validates; H1–H7 states hold for each of 7 consecutive `today` values |
 | `purity.test.ts` | grep ban as in the architecture |
 | `copy.test.ts` | see §10 |
 
@@ -3547,7 +3553,7 @@ handHint: 'Đổi bên của nút ghi lại trên các dòng thói quen và các
 | Plan | Entry, identity | Content | Events | State to hold |
 |---|---|---|---|---|
 | P1 | Entry 2 "Lướt điện thoại trên giường", identity "giữ sức khỏe" | Start today−9. Cue entry 1. Feelings tired. Need rest. Statement iAmNot "lướt điện thoại trước khi ra khỏi giường". Invisible "Chuyển cục sạc ra khỏi phòng ngủ" (done at −8). Difficult "Đăng xuất mạng xã hội, không lưu mật khẩu" (done at −7). Point-and-call "Mình sắp lướt điện thoại. Việc này sẽ khiến mình dậy muộn." | 14 avoided over days −9..−1, none on −4. One slip at −4 with note "vừa tắt báo thức". Avoided on −3 | `reviewDue` true, `slipCheckDue` false, recoveries 1, row line = review |
-| P2 | Entry 14 "Xem YouTube trên sofa", identity "đọc sách" | Start today−5. Cue entry 13 "Ăn tối". Need stress. Difficult "Tắt tự động phát tập tiếp theo" (pending). Partner "Lan". Consequence "rửa bát cả tuần" | Avoided at −5 and −4. Slips at −2 (note "vừa ăn tối xong") and −1 (note "mệt sau giờ làm") | `slipCheckDue` true, `reviewDue` false, row line = check, check block shows the pending task and both notes |
+| P2 | Entry 18 "Xem YouTube trên sofa", identity "đọc sách" | Start today−5. Cue entry 17 "Ăn tối". Need stress. Difficult "Tắt tự động phát tập tiếp theo" (pending). Partner "Lan". Consequence "rửa bát cả tuần" | Avoided at −5 and −4. Slips at −2 (note "vừa ăn tối xong") and −1 (note "mệt sau giờ làm") | `slipCheckDue` true, `reviewDue` false, row line = check, check block shows the pending task and both notes |
 
 **Copy**
 
@@ -4068,8 +4074,8 @@ function baselineRuns(o: Record<string, unknown>): Record<string, unknown> {
 | Feel H3 | `'heavy'` at counted days 2 and 6 | `advice { shrink }`, rhythm stays `missedOnce`, `feelAskDue` false |
 | Feel H5 | `'right'` at counted day 9 | `feelAskDue` true (started today−10, no feel in the last 7 days) |
 | Feel H4 | none | `advice null` (missedTwice). `feelAskDue` true on T2–T6, false on T7 and CN (weekdays habit) |
-| Run R0 | `kind 'baseline'`, `on = firstDay`, `at = iso(firstDay, '00:30')` (= `progress.ratedAt`). Its entries are the 16 seed rows **without** row 12 "Về đến nhà", **plus** "Xem điện thoại lúc ăn sáng" ('−', the gone id) after row 5. Rows 13 "Ăn tối" and 15 "Lên giường" are rated '=' | 2 +, 5 −, 9 = |
-| Run R1 | `kind 'rerun'`, `on = today−30`, `at = localIso(today−30, hm(20))`, with the current 16 rows and ratings | 4 +, 4 −, 8 =. Diff R0→R1: changed Ăn tối and Lên giường (= → +); added Về đến nhà; gone Xem điện thoại lúc ăn sáng; unchanged 13; habitsAdded H1 and H4. `rerunDue` is true |
+| Run R0 | `kind 'baseline'`, `on = firstDay`, `at = iso(firstDay, '00:30')` (= `progress.ratedAt`). Its entries are the 20 seed rows **without** row 16 "Về đến nhà", **plus** "Xem điện thoại lúc ăn sáng" ('−', the gone id) after row 5. Rows 17 "Ăn tối" and 19 "Lên giường" are rated '=' | 5 +, 5 −, 10 = |
+| Run R1 | `kind 'rerun'`, `on = today−30`, `at = localIso(today−30, hm(20))`, with the current 20 rows and ratings | 7 +, 4 −, 9 =. Diff R0→R1: changed Ăn tối and Lên giường (= → +); added Về đến nhà; gone Xem điện thoại lúc ăn sáng; unchanged 17; habitsAdded H1 and H4. `rerunDue` is true |
 | Review | `weeklyReviews[w]` = `{ week: w, at: localIso(addDays(w, 6), hm(21)), helped: 'Để sách sẵn trên bàn ăn từ tối', hard: 'Hai tối về muộn, quên giãn cơ', next: 'Giãn cơ ngay khi thay quần áo' }` | Listed under "Các lần trước"; R1 of the current week shows "Tuần trước bạn định thử: “Giãn cơ ngay khi thay quần áo”". The current review week has no record |
 
 Also correct §6's Scorecard totals to 4 +, 4 −, 8 =, which is what `seed.test.ts` already asserts.
@@ -4603,7 +4609,7 @@ Every command has the shape `(data, input, ctx) => AppData`. None bumps the rev,
 | `rhythm.test.ts` (added) | `upgradeEligibility.considered`; `habitStats.feel` and `advice` wired up |
 | `validation.test.ts` (added) | v3 round trip. Unknown `feel` → INVALID_INPUT. `feel` on a skipped check-in dropped. `feelAsked: 'yes'` dropped. A review key differing from its `week` → INVALID_INPUT. A non-Monday review dropped. Empty notes dropped. A run with duplicate entry ids keeps the first. A run with no entries dropped. `reviewDismissedWeek` read. `feelAskedOn` read, and a value that is not a DateKey dropped |
 | `migrations.test.ts` (updated) | `MIGRATIONS` has length 2. The v2 fixture → v3 with a baseline: entries in order, archived excluded, `on` from the newest check-in's offset (the UTC+7 case above), `at === updatedAt`. Onboarding not done → `{}`. No check-ins → UTC date. v1 → v3 through both steps. The v3 fixture validates unchanged. A v4 document → `SCHEMA_NEWER` |
-| `seed.test.ts` (added) | For 7 consecutive `today` values: H1 advice upgrade/light on a `start` level; H3 shrink; H4 null; `feelAskDue` H5 true, H4 true on T2–T6 and false on T7 and CN, H1 and H3 false; R0 counts 2/5/9 and R1 counts 4/4/8; the R0→R1 diff matches §14.3; `rerunDue` true; `weeklyReviews[reviewWeek − 7]` exists with notes; `weekSummary.lastNext` set; `reviewOffered(…, hm(18))` is true exactly on CN and T2. On a T2 `today`, P2's row has `avoided` 2, notes ['mệt sau giờ làm', 'vừa ăn tối xong'] and `checkDue` true |
+| `seed.test.ts` (added) | For 7 consecutive `today` values: H1 advice upgrade/light on a `start` level; H3 shrink; H4 null; `feelAskDue` H5 true, H4 true on T2–T6 and false on T7 and CN, H1 and H3 false; R0 counts 5/5/10 and R1 counts 7/4/9; the R0→R1 diff matches §14.3; `rerunDue` true; `weeklyReviews[reviewWeek − 7]` exists with notes; `weekSummary.lastNext` set; `reviewOffered(…, hm(18))` is true exactly on CN and T2. On a T2 `today`, P2's row has `avoided` 2, notes ['mệt sau giờ làm', 'vừa ăn tối xong'] and `checkDue` true |
 | `appStore.test.ts` (added) | `extendUndo` with a matching label keeps the snapshot, and `revertUndo` restores the state before the check-off (no check-in, no feel, no `feelAsked`). With a different label or no snapshot, `undo` ends null. `keepOnUndo` makes the change on the snapshot too and keeps its label, so `revertUndo` removes the check-in but keeps `reviewDismissedWeek`. Without a snapshot, `undo` stays null |
 | `copy.test.ts` (added) | Walks `vi.review`, `vi.scorecardRun`, `vi.habit.feel` and `vi.identities.reflect`, and lints the outputs of `habitWeekLine`, `planWeekLine` and `recentFeelsText` over samples that cover every branch |
 
