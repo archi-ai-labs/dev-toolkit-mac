@@ -166,6 +166,41 @@
   color: var(--color-pencil);
 }
 
+/* The page-item look of SheetPages: pressed, it shrinks a little instead of tinting. */
+.card {
+  min-block-size: 64px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.card:active {
+  background: var(--color-card);
+  transform: scale(0.98);
+}
+
+.card .chevron {
+  color: var(--color-violet);
+}
+
+.rowIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:active {
+    transform: none;
+  }
+}
+
 /* ---------- SectionHeading ---------- */
 
 .section {

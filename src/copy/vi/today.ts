@@ -28,11 +28,11 @@ export const today = {
   draftDiscardTitle: 'Bỏ thói quen đang thêm dở?',
   draftDiscardConfirm: 'Bỏ',
   draftDiscardKeep: 'Giữ',
-  emptyText:
-    'Chưa có thói quen mới nào. Chạm vào một việc bạn làm mỗi ngày, rồi chọn “Thêm thói quen sau việc này”.',
-  emptySuggest: 'Xem gợi ý',
-  suggestTitle: 'Gắn một thói quen nhỏ vào ngày của bạn',
-  suggestLead: 'Chọn một việc bạn vẫn làm mỗi ngày. Bạn sẽ làm thói quen mới ngay sau việc đó.',
+  /** Over a day with no habit yet, when some rows carry anchorMark. */
+  emptyText: 'Chạm + để thêm thói quen đầu tiên.',
+  /** The same day when no entry suits a first habit, so no row is marked. It points at addHabit at the
+   *  foot: most entries are then rated '−', and their sheet offers to cut down, not to add after them. */
+  emptyTextNoMarks: 'Chạm “Thêm thói quen mới” ở cuối trang để bắt đầu.',
 
   // ----- backfill block (Flow C step 2); the word is always "chưa ghi" -----
   backfillYesterday: (level: string) => `Hôm qua chưa ghi: ${level}`,
@@ -67,6 +67,9 @@ export const today = {
   prepLine: (text: string) => `Chuẩn bị: ${text}`,
   nowLine: (time: string) => `Bây giờ ${time}`,
   collapsed: (n: number) => `${n} việc khác`,
+  /** The pill on the entries suggested for a first habit (spreadFirstHabitAnchors), and its name. */
+  anchorMark: '+ Thói quen',
+  anchorMarkName: (label: string) => `Thêm thói quen sau “${label}”`,
   sleepBand: (duration: string) => `Ngủ ${duration}`,
 
   // ----- habit row (height budget: label + lines A, B, C) -----

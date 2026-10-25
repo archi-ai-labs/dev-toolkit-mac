@@ -57,15 +57,16 @@ function run<T>(fn: () => T): T | undefined {
   }
 }
 
-/** The time prompt under "Khoảng mấy giờ" (SPEC §4 O2 "Out-of-order time"): a timed entry above it is
- *  later (move it by time), or the wake bookend is later (nothing goes above it, so offer its time). */
+/** The time prompt under "Khoảng mấy giờ" (SPEC §4 O2 "Out-of-order time"), one at most: the wake
+ *  bookend is later (nothing goes above it, so offer its time; checked first, as no move fixes it), or a
+ *  timed entry above it is later (move it by time). */
 type TimePrompt = { kind: 'order'; aboveId: Id } | { kind: 'wake'; wakeId: Id };
 
 function timePrompt(data: AppData, id: Id, dayStartMin: Minute): TimePrompt | null {
-  const ooo = outOfOrder(data.entries, id, dayStartMin);
-  if (ooo) return { kind: 'order', aboveId: ooo.above };
   const wake = beforeWake(data.entries, id, dayStartMin);
-  return wake ? { kind: 'wake', wakeId: wake.wakeId } : null;
+  if (wake) return { kind: 'wake', wakeId: wake.wakeId };
+  const ooo = outOfOrder(data.entries, id, dayStartMin);
+  return ooo ? { kind: 'order', aboveId: ooo.above } : null;
 }
 
 /** The entry is still on the day (not deleted while its sheet closes). */
@@ -164,14 +165,14 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
   };
 
   const placeByTime = () => {
-    const placed = run(() => apply(placeEntryByTime, { id }));
-    // Placed right after the wake bookend, the time can still be earlier than waking up.
-    const wake = placed ? beforeWake(placed.entries, id, dayStartMin) : null;
-    answerPrompt(wake ? { kind: 'wake', wakeId: wake.wakeId } : null);
+    run(() => apply(placeEntryByTime, { id }));
+    answerPrompt(null);
   };
 
+  // The earlier wake time alone can leave the entry below later ones: it is placed by time too.
   const moveWake = (wakeId: Id) => {
     if (entry.timeMin !== undefined) run(() => apply(updateEntry, { id: wakeId, patch: { timeMin: entry.timeMin } }));
+    run(() => apply(placeEntryByTime, { id }));
     answerPrompt(null);
   };
 

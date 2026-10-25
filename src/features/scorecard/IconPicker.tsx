@@ -14,8 +14,8 @@ function PlainGlyph({ plain }: { plain: PlainMark }) {
 }
 
 /** A row's icon as the "Biểu tượng" item of its sheet shows it: the one on the timeline. */
-export function IconGlyph({ icon, plain }: { icon: EntryIcon; plain: PlainMark }) {
-  return icon === 'dot' ? <PlainGlyph plain={plain} /> : <ActivityGlyph name={icon} size={18} />;
+export function IconGlyph({ icon, plain, size = 18 }: { icon: EntryIcon; plain: PlainMark; size?: number }) {
+  return icon === 'dot' ? <PlainGlyph plain={plain} /> : <ActivityGlyph name={icon} size={size} />;
 }
 
 /** Biểu tượng page of the entry sheet (T1a) and the habit sheet (T1b). One radio group: "Tự chọn theo

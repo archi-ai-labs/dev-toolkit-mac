@@ -1,11 +1,71 @@
-.list {
+/* One card per part of the day, 8px apart. */
+.cards {
+  display: grid;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.empty {
-  margin: 0;
+.restButton {
+  margin-block-start: var(--space-1);
+}
+
+.rest {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A short row as on Ngày: the time in its own column, the icon, the name, the chevron. No fill, so the
+   three cards above stay the main choice. */
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding-block: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-pencil);
+  text-align: start;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+
+.line:active {
+  background: color-mix(in srgb, var(--color-pencil) 8%, transparent);
+}
+
+.time {
+  flex: none;
+  inline-size: 48px;
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.lineIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.lineLabel {
+  flex: 1;
+  min-inline-size: 0;
   font: var(--text-body);
   color: var(--color-ink);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.emptyText {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-pencil);
 }

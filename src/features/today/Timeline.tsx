@@ -11,8 +11,17 @@ import { pastItems } from './past';
 import { findEntryEl } from './scroll';
 import styles from './Timeline.module.css';
 
-/** The 24h day: buildTimeline() items rendered as one <ol> (SPEC §4 T1 "Timeline items"). */
-export function Timeline({ items, listRef }: { items: readonly TimelineItem[]; listRef: RefObject<HTMLOListElement | null> }) {
+const NO_MARKS: ReadonlySet<Id> = new Set();
+
+/** The 24h day: buildTimeline() items rendered as one <ol> (SPEC §4 T1 "Timeline items"). The entries
+ *  in `marked` carry the "+ Thói quen" pill, which calls onMark with the entry's id. */
+export function Timeline(props: {
+  items: readonly TimelineItem[];
+  listRef: RefObject<HTMLOListElement | null>;
+  marked?: ReadonlySet<Id>;
+  onMark?: (entryId: Id) => void;
+}) {
+  const { items, listRef, marked = NO_MARKS, onMark } = props;
   // After a collapsed run expands, focus moves to its first entry instead of being lost with the button.
   const [focusEntry, setFocusEntry] = useState<Id | null>(null);
   const { nowMin } = useToday();
@@ -33,7 +42,15 @@ export function Timeline({ items, listRef }: { items: readonly TimelineItem[]; l
         const past = i < pastCount;
         switch (item.kind) {
           case 'entry':
-            return <EntryRow key={`e:${item.entry.id}`} item={item} past={past} />;
+            return (
+              <EntryRow
+                key={`e:${item.entry.id}`}
+                item={item}
+                past={past}
+                marked={marked.has(item.entry.id)}
+                onMark={onMark}
+              />
+            );
           case 'habit':
             return (
               <HabitRow

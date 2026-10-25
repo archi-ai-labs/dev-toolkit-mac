@@ -3,6 +3,7 @@ import { byId, entry } from './__fixtures__/builders';
 import {
   SLEEP_ORDER,
   WAKE_ORDER,
+  afterSleep,
   beforeWake,
   gapPx,
   insertAfter,
@@ -197,6 +198,39 @@ describe('beforeWake', () => {
     const es = day(entry('late', { timeMin: hm(1), order: 9000 }));
     expect(beforeWake(es, 'late', 240)).toBeNull();
     expect(beforeWake(es, 'late', 0)).toEqual({ wakeId: 'wake', wakeMin: hm(6, 30) });
+  });
+});
+
+describe('afterSleep', () => {
+  it('reports the sleep bookend for a timed entry later than it, past midnight included', () => {
+    const es = day(entry('lights', { timeMin: hm(23, 30), order: 9000 }), entry('story', { timeMin: hm(0, 30), order: 9500 }));
+    expect(afterSleep(es, 'lights', 240)).toEqual({ sleepId: 'sleep', sleepMin: hm(23) });
+    // 00:30 is the same night with a 04:00 day start.
+    expect(afterSleep(es, 'story', 240)).toEqual({ sleepId: 'sleep', sleepMin: hm(23) });
+  });
+
+  it('is null at or before the sleep time, for bookends, untimed or unknown entries, or an untimed bookend', () => {
+    expect(afterSleep(day(entry('bed', { timeMin: hm(22, 30), order: 9000 })), 'bed', 240)).toBeNull();
+    expect(afterSleep(day(entry('same', { timeMin: hm(23), order: 9000 })), 'same', 240)).toBeNull();
+    expect(afterSleep(day(), 'coffee', 240)).toBeNull();
+    expect(afterSleep(day(), 'sleep', 240)).toBeNull();
+    expect(afterSleep(day(), 'wake', 240)).toBeNull();
+    expect(afterSleep(day(), 'nope', 240)).toBeNull();
+    const late = entry('lights', { timeMin: hm(23, 30), order: 9000 });
+    expect(afterSleep({ ...day(late), sleep: { ...sleep, timeMin: undefined } }, 'lights', 240)).toBeNull();
+    expect(afterSleep({ ...day(late), wake: { ...wake, timeMin: undefined } }, 'lights', 240)).toBeNull();
+  });
+
+  it('has nothing to report when bed time comes before waking up in the logical day', () => {
+    // A night shift: up at 14:00, to bed at 05:00.
+    const es = byId(
+      { ...wake, timeMin: hm(14) },
+      entry('work', { timeMin: hm(22), order: 2000 }),
+      entry('home', { timeMin: hm(4, 30), order: 3000 }),
+      { ...sleep, timeMin: hm(5) },
+    );
+    expect(afterSleep(es, 'work', 240)).toBeNull();
+    expect(afterSleep(es, 'home', 240)).toBeNull();
   });
 });
 

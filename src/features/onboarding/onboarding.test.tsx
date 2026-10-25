@@ -12,6 +12,7 @@ import {
   finishRating,
   rateEntry,
   setOnboardingStep,
+  updateEntry,
   upsertIdentity,
 } from '../../domain/commands';
 import { emptyData } from '../../domain/empty';
@@ -19,6 +20,7 @@ import { sortedEntries } from '../../domain/scorecard';
 import type { OnboardingStep } from '../../domain/types';
 import { setFixedNow } from '../../platform/clock';
 import { apply, useAppStore } from '../../store/appStore';
+import { useBreakDraftStore } from '../../store/breakDraftStore';
 import { useUIStore } from '../../store/uiStore';
 import { IdentityStep } from './IdentityStep';
 import { ListPass } from './ListPass';
@@ -50,9 +52,9 @@ function renderAt(path: string, ui: ReactNode) {
   return { ...view, location };
 }
 
-/** Bookends plus the given labels, in order. */
+/** Bookends at 06:30 and 23:00 (as if O2's two questions were answered), plus the given labels, in order. */
 function seedDay(labels: string[]) {
-  apply(createBookends, {});
+  apply(createBookends, { wakeMin: 390, sleepMin: 1380 });
   for (const label of labels) apply(addEntry, { label });
 }
 
@@ -78,6 +80,7 @@ beforeEach(() => {
   setFixedNow(NOW);
   startHabit.mockReset();
   reducedMotion(false);
+  useUIStore.setState({ toast: null });
 });
 
 afterEach(() => {
@@ -85,15 +88,160 @@ afterEach(() => {
   window.matchMedia = realMatchMedia;
 });
 
-describe('O2 list pass', () => {
+describe('O2 opening questions', () => {
   beforeEach(() => resetStore('list'));
 
-  it('creates the bookends on entering', () => {
+  const group = (name: string) => screen.getByRole('group', { name });
+  const bookends = () => sortedEntries(data().entries).filter((e) => e.role);
+  const timed = () => sortedEntries(data().entries).map((e) => [e.label, e.timeMin]);
+  /** Waits out the moment in which a second time chip counts as the end of a double tap (400 ms). */
+  const pastDoubleTap = () => act(() => new Promise((r) => setTimeout(r, 450)));
+
+  it('creates the bookends on entering and asks for their times first, one tap each', async () => {
+    const user = userEvent.setup();
     renderAt('/onboarding/list', <ListPass mode="onboarding" />);
-    const wake = sortedEntries(data().entries)[0];
-    const sleep = sortedEntries(data().entries).at(-1);
-    expect(wake).toMatchObject({ role: 'wake', timeMin: 390 });
-    expect(sleep).toMatchObject({ role: 'sleep', timeMin: 1380 });
+    expect(bookends().map((e) => [e.role, e.timeMin])).toEqual([
+      ['wake', undefined],
+      ['sleep', undefined],
+    ]);
+    expect(screen.getByRole('button', { name: `Thức dậy, ${t.list.noTime}` })).toBeInTheDocument();
+    expect(within(group(t.list.askWake)).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '05:30',
+      '06:00',
+      '06:30',
+      '07:00',
+      '07:30',
+      '08:00',
+    ]);
+    // Nothing to count or finish yet, and the keyboard stays closed.
+    expect(screen.queryByRole('button', { name: t.list.finish })).toBeNull();
+    expect(screen.queryByText(t.list.count(0))).toBeNull();
+    expect(screen.queryByText(t.list.caret('Thức dậy'))).toBeNull();
+    const field = screen.getByRole('textbox', { name: t.list.askWakeInput });
+    expect(field).not.toHaveFocus();
+    expect(field).toHaveAttribute('placeholder', t.list.askOther(t.list.clockExample.wake));
+
+    await user.click(within(group(t.list.askWake)).getByRole('button', { name: '06:30' }));
+    expect(bookends()[0]?.timeMin).toBe(390);
+    expect(screen.getByRole('button', { name: '06:30, Thức dậy' })).toBeInTheDocument();
+    expect(document.querySelector('[aria-live]')).toHaveTextContent(t.list.askSleep);
+
+    await pastDoubleTap();
+    await user.click(within(group(t.list.askSleep)).getByRole('button', { name: '23:00' }));
+    expect(bookends()[1]?.timeMin).toBe(1380);
+    expect(input()).toHaveFocus();
+    expect(screen.getByText(t.list.caret('Thức dậy'))).toBeInTheDocument();
+    expect(group(t.list.chipsLabel)).toBeInTheDocument();
+    expect(screen.getByText(t.list.count(0))).toBeInTheDocument();
+  });
+
+  it('takes a typed time, keeps a line typed after it, and says when it cannot read one', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    const field = () => screen.getByRole('textbox', { name: t.list.askWakeInput });
+    await user.type(field(), 'sớm{Enter}');
+    expect(field()).toHaveValue('sớm');
+    expect(field()).toHaveAccessibleDescription(t.list.timeUnread(t.list.clockExample.wake));
+    // A focused field's description is not read out again: the live region says it.
+    expect(document.querySelector('[aria-live]')).toHaveTextContent(t.list.timeUnread(t.list.clockExample.wake));
+    await user.clear(field());
+    await user.type(field(), '6h35 tắt báo thức{Enter}');
+    expect(sortedEntries(data().entries).map((e) => [e.label, e.timeMin])).toEqual([
+      ['Thức dậy', 395],
+      ['Tắt báo thức', 395],
+      ['Đi ngủ', undefined],
+    ]);
+    // "11" for bed time is 23:00, and the day is told next.
+    await user.type(screen.getByRole('textbox', { name: t.list.askSleepInput }), '11{Enter}');
+    expect(bookends()[1]?.timeMin).toBe(1380);
+    expect(input()).toHaveFocus();
+    expect(screen.getByText(t.list.caret('Tắt báo thức'))).toBeInTheDocument();
+  });
+
+  it('takes only the time from "6h20 thức dậy"', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    await user.type(screen.getByRole('textbox', { name: t.list.askWakeInput }), '6h20 thức dậy{Enter}');
+    expect(labels()).toEqual(['Thức dậy', 'Đi ngủ']);
+    expect(bookends()[0]?.timeMin).toBe(380);
+  });
+
+  it('puts words typed after the bed time last before Đi ngủ, and keeps the caret in the morning', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    await user.type(screen.getByRole('textbox', { name: t.list.askWakeInput }), '6h35 tắt báo thức{Enter}');
+    await user.type(screen.getByRole('textbox', { name: t.list.askSleepInput }), '23h đọc sách{Enter}');
+    expect(timed()).toEqual([
+      ['Thức dậy', 395],
+      ['Tắt báo thức', 395],
+      ['Đọc sách', 1380],
+      ['Đi ngủ', 1380],
+    ]);
+    expect(screen.getByText(t.list.caret('Tắt báo thức'))).toBeInTheDocument();
+    await user.type(input(), 'Đánh răng{Enter}');
+    expect(labels()).toEqual(['Thức dậy', 'Tắt báo thức', 'Đánh răng', 'Đọc sách', 'Đi ngủ']);
+  });
+
+  it('takes only the time from "23h đi ngủ" at the bed time question', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    await user.click(within(group(t.list.askWake)).getByRole('button', { name: '06:30' }));
+    await user.type(screen.getByRole('textbox', { name: t.list.askSleepInput }), '23h đi ngủ{Enter}');
+    expect(timed()).toEqual([
+      ['Thức dậy', 390],
+      ['Đi ngủ', 1380],
+    ]);
+  });
+
+  it('sets the bookend the words name, read as its own time, and asks the open question again', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    await user.type(screen.getByRole('textbox', { name: t.list.askWakeInput }), '11h đi ngủ{Enter}');
+    expect(timed()).toEqual([
+      ['Thức dậy', undefined],
+      ['Đi ngủ', 1380],
+    ]);
+    expect(group(t.list.askWake)).toBeInTheDocument();
+    await user.click(within(group(t.list.askWake)).getByRole('button', { name: '06:30' }));
+    expect(bookends()[0]?.timeMin).toBe(390);
+    expect(input()).toHaveFocus();
+  });
+
+  it('lets a double tap on a time chip answer only the wake question', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    await user.dblClick(within(group(t.list.askWake)).getByRole('button', { name: '06:30' }));
+    expect(timed()).toEqual([
+      ['Thức dậy', 390],
+      ['Đi ngủ', undefined],
+    ]);
+    expect(group(t.list.askSleep)).toBeInTheDocument();
+  });
+
+  it('starts the day on the hour of a wake time earlier than the day start', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    expect(data().settings.dayStartMin).toBe(240);
+    await user.type(screen.getByRole('textbox', { name: t.list.askWakeInput }), '3h30{Enter}');
+    expect(data().settings.dayStartMin).toBe(180);
+    await user.type(screen.getByRole('textbox', { name: t.list.askSleepInput }), '21h{Enter}');
+    // A line after waking up is not "earlier than waking up".
+    await user.type(input(), '4h15 tập thể dục{Enter}');
+    expect(screen.queryByText(t.list.beforeWake('03:30'))).toBeNull();
+  });
+
+  it('asks the next question after a reload half-way', () => {
+    act(() => void apply(createBookends, { wakeMin: 390 }));
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    expect(group(t.list.askSleep)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: t.list.askSleepInput })).toBeInTheDocument();
+  });
+});
+
+describe('O2 list pass', () => {
+  beforeEach(() => {
+    resetStore('list');
+    act(() => seedDay([]));
   });
 
   it('adds a timed line on Enter, clears the field and keeps focus', async () => {
@@ -140,9 +288,34 @@ describe('O2 list pass', () => {
     await user.type(input(), '8h15 họp{Enter}');
     await user.type(input(), '7h30 ăn sáng{Enter}');
     const list = screen.getByRole('list', { name: t.list.listLabel });
-    expect(within(list).getByText(t.list.outOfOrder('07:30', '08:15'))).toBeInTheDocument();
+    expect(within(list).getByText(t.list.outOfOrder('08:15'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: t.list.move }));
     expect(labels().slice(1, 3)).toEqual(['Ăn sáng', 'Họp']);
+    // The caret stays where the day was being told, and a toast says where the line went.
+    expect(screen.getByText(t.list.caret('Họp'))).toBeInTheDocument();
+    expect(useUIStore.getState().toast?.text).toBe(t.list.moved('Ăn sáng', 'Thức dậy'));
+  });
+
+  it('keeps the row being told where it was on screen when the line moves up', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    await user.type(input(), '8h15 họp{Enter}');
+    await user.type(input(), '7h30 ăn sáng{Enter}');
+    // jsdom lays nothing out: each row sits 50px below the one before it, under a stand-in page scroll.
+    const page = { scrollTop: 0 };
+    Object.defineProperty(document, 'scrollingElement', { configurable: true, get: () => page });
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const rows = [...(this.parentElement?.children ?? [])];
+      return { top: rows.indexOf(this) * 50 - page.scrollTop } as DOMRect;
+    });
+    try {
+      await user.click(screen.getByRole('button', { name: t.list.move }));
+      // "Họp" goes one row down as "Ăn sáng" moves above it; the page follows, so "Họp" stays put.
+      expect(page.scrollTop).toBe(50);
+    } finally {
+      rect.mockRestore();
+      Reflect.deleteProperty(document, 'scrollingElement');
+    }
   });
 
   it('adds a chip after the caret with its defaults and hides it', async () => {
@@ -207,6 +380,10 @@ describe('T4 edit day', () => {
     renderAt('/edit-day', <ListPass mode="editDay" />);
     expect(screen.getByText(t.editDay.inversions(1))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: `08:00, B, ${t.editDay.inversionMark}` })).toBeInTheDocument();
+    // Bookends without a time (an old backup) show the blank mark; only onboarding asks for the time.
+    expect(screen.getByRole('button', { name: `Thức dậy, ${t.list.noTime}` })).toHaveTextContent(t.list.noTimeMark);
+    expect(screen.queryByRole('group', { name: t.list.askWake })).toBeNull();
+    expect(screen.getByRole('textbox', { name: t.list.inputLabel })).toBeInTheDocument();
   });
 
   it('asks where the habits go before deleting the entry they hang off', async () => {
@@ -388,7 +565,12 @@ describe('O5 summary', () => {
   it('shows the counts and finishes onboarding on Xem ngày của tôi', async () => {
     const user = userEvent.setup();
     const { location } = renderAt('/onboarding/summary', <Summary />);
-    expect(screen.getByText(t.counts(0, 0, 0, 5))).toBeInTheDocument();
+    // Read out as one sentence, without the two bookends; drawn as one tile while nothing is rated.
+    expect(screen.getByText(t.counts(0, 0, 0, 3))).toBeInTheDocument();
+    expect(screen.getByText(t.summary.unrated)).toBeInTheDocument();
+    expect(screen.queryByText(copy.today.entry.ratingShort['+'])).toBeNull();
+    // A way out, not the main action, while there is something to pick.
+    expect(screen.getByRole('button', { name: t.summary.seeDay }).className).toMatch(/text/);
     await user.click(screen.getByRole('button', { name: t.summary.seeDay }));
     expect(data().progress.onboardingStep).toBe('done');
     expect(data().progress.firstHabitPromptAt).toBeDefined();
@@ -407,6 +589,104 @@ describe('O5 summary', () => {
     await user.click(first);
     expect(startHabit).toHaveBeenCalledWith({ anchor: expect.objectContaining({ type: 'entry' }) });
     expect(stepWhenStarted).toBe('done');
+  });
+
+  it('opens the other entries as short rows and starts the wizard from one', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/summary', <Summary />);
+    // Thức dậy, A and B are the cards: C is the one left over.
+    expect(screen.getByRole('button', { name: /^Sau khi thức dậy/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: copy.today.collapsed(1) }));
+    expect(screen.queryByRole('button', { name: copy.today.collapsed(1) })).toBeNull();
+    const c = sortedEntries(data().entries).find((e) => e.label === 'C');
+    const row = screen.getByRole('button', { name: 'C' });
+    expect(row).toHaveFocus();
+    await user.click(row);
+    expect(startHabit).toHaveBeenCalledWith({ anchor: { type: 'entry', id: c?.id } });
+  });
+
+  it('gives each card its time, and how often for an entry that is not on every day', () => {
+    act(() => {
+      useAppStore.setState((st) => ({ data: { ...st.data, entries: {} } }));
+      apply(createBookends, { wakeMin: 390, sleepMin: 1380 });
+      // Two daily entries (with Thức dậy), so the cards fall back to those covering the weekdays.
+      apply(addEntry, { label: 'Uống cốc nước' });
+      apply(addEntry, { label: 'Họp nhóm', timeMin: 780, schedule: { kind: 'custom', days: [1, 2, 3, 4, 5, 6] } });
+      apply(addEntry, { label: 'Chạy xe về nhà', timeMin: 1050, schedule: { kind: 'weekdays' } });
+    });
+    rate({ 'Uống cốc nước': '+' });
+    renderAt('/onboarding/summary', <Summary />);
+    // A daily entry without a time has no sub line; a day list keeps its capitals, "ngày làm việc" does not.
+    for (const name of [
+      'Sau khi uống cốc nước',
+      'Sau khi họp nhóm 13:00, T2, T3, T4, T5, T6, T7',
+      'Sau khi chạy xe về nhà 17:30, ngày làm việc',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    const water = sortedEntries(data().entries).find((e) => e.label === 'Uống cốc nước');
+    act(() => void apply(updateEntry, { id: water?.id ?? '', patch: { timeMin: 400 } }));
+    // A daily one with a time shows only the time.
+    expect(screen.getByRole('button', { name: 'Sau khi uống cốc nước 06:40' })).toBeInTheDocument();
+  });
+
+  /** Rates the entries with those labels. */
+  function rate(ratings: Record<string, '+' | '=' | '-'>) {
+    act(() => {
+      for (const e of sortedEntries(data().entries)) {
+        const rating = ratings[e.label];
+        if (rating) apply(rateEntry, { id: e.id, rating });
+      }
+    });
+  }
+
+  it('names the − entries, bookends left out, and opens the pick screen over Ngày for two or more', async () => {
+    rate({ 'Thức dậy': '-', A: '-', C: '-' });
+    const user = userEvent.setup();
+    const { location } = renderAt('/onboarding/summary', <Summary />);
+    expect(screen.getByText(t.counts(0, 2, 0, 1))).toBeInTheDocument();
+    const row = screen.getByRole('button', { name: t.summary.cutDown });
+    expect(row).toHaveAccessibleDescription(t.summary.cutDownNames('A, C', 0));
+    await user.click(row);
+    expect(data().progress.onboardingStep).toBe('done');
+    expect(location.history?.slice(-2)).toEqual(['/', '/break/pick']);
+  });
+
+  it('starts the plan straight away for a single − entry', async () => {
+    useBreakDraftStore.setState({ draft: null });
+    rate({ B: '-' });
+    const user = userEvent.setup();
+    const { location } = renderAt('/onboarding/summary', <Summary />);
+    const b = sortedEntries(data().entries).find((e) => e.label === 'B');
+    await user.click(screen.getByRole('button', { name: t.summary.cutDown }));
+    expect(data().progress.onboardingStep).toBe('done');
+    expect(location.history?.slice(-2)).toEqual(['/', `/break/new/${b?.id}/cue`]);
+  });
+
+  it('counts the rest in the names line from the fourth − entry on', () => {
+    act(() => void apply(addEntry, { label: 'D' }));
+    rate({ A: '-', B: '-', C: '-', D: '-' });
+    renderAt('/onboarding/summary', <Summary />);
+    expect(screen.getByRole('button', { name: t.summary.cutDown })).toHaveAccessibleDescription(
+      t.summary.cutDownNames('A, B, C', 1),
+    );
+  });
+
+  it('has no Bớt row without a − entry', () => {
+    rate({ A: '=', B: '+' });
+    renderAt('/onboarding/summary', <Summary />);
+    expect(screen.queryByRole('button', { name: t.summary.cutDown })).toBeNull();
+  });
+
+  it('offers Sửa ngày when nothing can carry a habit, and makes Xem ngày của tôi the main button', async () => {
+    rate({ 'Thức dậy': '-', A: '-', B: '-', C: '-' });
+    const user = userEvent.setup();
+    const { location } = renderAt('/onboarding/summary', <Summary />);
+    expect(screen.getByText(t.summary.noAnchors)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t.summary.seeDay }).className).toMatch(/primary/);
+    await user.click(screen.getByRole('button', { name: t.summary.editDay }));
+    expect(data().progress.onboardingStep).toBe('done');
+    expect(location.history?.slice(-2)).toEqual(['/', '/edit-day']);
   });
 });
 
@@ -451,7 +731,10 @@ describe('O1 welcome', () => {
 // Review fixes
 
 describe('O2 review fixes', () => {
-  beforeEach(() => resetStore('list'));
+  beforeEach(() => {
+    resetStore('list');
+    act(() => seedDay([]));
+  });
 
   it('announces a new line\'s prompt through a live region that was there before the line', async () => {
     const user = userEvent.setup();
@@ -475,33 +758,94 @@ describe('O2 review fixes', () => {
     renderAt('/onboarding/list', <ListPass mode="onboarding" />);
     await user.type(input(), '5h45 tắt báo thức{Enter}');
     const list = screen.getByRole('list', { name: t.list.listLabel });
-    expect(within(list).getByText(t.list.beforeWake('05:45', 'Thức dậy', '06:30'))).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: t.list.moveWake }));
+    expect(within(list).getByText(t.list.beforeWake('06:30'))).toBeInTheDocument();
+    // The caret line steps aside while the question is open.
+    expect(screen.queryByText(t.list.caret('Tắt báo thức'))).toBeNull();
+    expect(input()).not.toHaveAccessibleDescription(expect.stringContaining(t.list.caret('Tắt báo thức')));
+    await user.click(screen.getByRole('button', { name: t.list.moveWake('05:45') }));
     const [wake, alarm] = sortedEntries(data().entries);
     expect(wake).toMatchObject({ role: 'wake', timeMin: 345 });
     expect(alarm).toMatchObject({ label: 'Tắt báo thức', timeMin: 345 });
     expect(input()).toHaveFocus();
+    // Already right after waking up, the line did not move: the caret stays on it, and no toast.
+    expect(screen.getByText(t.list.caret('Tắt báo thức'))).toBeInTheDocument();
+    expect(useUIStore.getState().toast).toBeNull();
   });
 
   it('"Giữ" leaves the wake time alone', async () => {
     const user = userEvent.setup();
     renderAt('/onboarding/list', <ListPass mode="onboarding" />);
     await user.type(input(), '5h45 tắt báo thức{Enter}');
+    expect(screen.getByRole('button', { name: t.list.keepOrder }).className).toMatch(/keep/);
     await user.click(screen.getByRole('button', { name: t.list.keepOrder }));
     expect(sortedEntries(data().entries)[0]).toMatchObject({ role: 'wake', timeMin: 390 });
-    expect(screen.queryByText(t.list.beforeWake('05:45', 'Thức dậy', '06:30'))).toBeNull();
+    expect(screen.queryByText(t.list.beforeWake('06:30'))).toBeNull();
   });
 
-  it('after "Chuyển" lands a line right after waking up, asks about the wake time next', async () => {
+  it('asks about the wake time first and only once, for a line both early and out of order', async () => {
     const user = userEvent.setup();
     renderAt('/onboarding/list', <ListPass mode="onboarding" />);
     await user.type(input(), '7h đánh răng{Enter}');
     await user.type(input(), '6h tắt báo thức{Enter}');
     const list = screen.getByRole('list', { name: t.list.listLabel });
-    expect(within(list).getByText(t.list.outOfOrder('06:00', '07:00'))).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: t.list.move }));
-    expect(labels().slice(1, 3)).toEqual(['Tắt báo thức', 'Đánh răng']);
-    expect(within(list).getByText(t.list.beforeWake('06:00', 'Thức dậy', '06:30'))).toBeInTheDocument();
+    expect(within(list).getByText(t.list.beforeWake('06:30'))).toBeInTheDocument();
+    expect(within(list).queryByText(t.list.outOfOrder('07:00'))).toBeNull();
+    await user.click(screen.getByRole('button', { name: t.list.moveWake('06:00') }));
+    expect(sortedEntries(data().entries).map((e) => [e.label, e.timeMin])).toEqual([
+      ['Thức dậy', 360],
+      ['Tắt báo thức', 360],
+      ['Đánh răng', 420],
+      ['Đi ngủ', 1380],
+    ]);
+    expect(within(list).queryByText(t.list.outOfOrder('07:00'))).toBeNull();
+    expect(screen.getByText(t.list.caret('Đánh răng'))).toBeInTheDocument();
+  });
+
+  it('keeps the caret at the end of the day after a late line moves up to the morning', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    for (const line of ['7h đánh răng', '22h30 lên giường', '6h20 uống cốc nước']) {
+      await user.type(input(), `${line}{Enter}`);
+    }
+    await user.click(screen.getByRole('button', { name: t.list.moveWake('06:20') }));
+    expect(labels()).toEqual(['Thức dậy', 'Uống cốc nước', 'Đánh răng', 'Lên giường', 'Đi ngủ']);
+    expect(sortedEntries(data().entries)[0]?.timeMin).toBe(380);
+    expect(screen.getByText(t.list.caret('Lên giường'))).toBeInTheDocument();
+    expect(useUIStore.getState().toast?.text).toBe(t.list.moved('Uống cốc nước', 'Thức dậy'));
+    expect(input()).toHaveFocus();
+    // The next line goes where the day was being told.
+    await user.type(input(), 'tắt đèn{Enter}');
+    expect(labels().at(-2)).toBe('Tắt đèn');
+  });
+
+  it('offers a later bed time for a line later than going to bed', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    await user.type(input(), '22h30 lên giường{Enter}');
+    await user.type(input(), '23h30 tắt đèn{Enter}');
+    const list = screen.getByRole('list', { name: t.list.listLabel });
+    expect(within(list).getByText(t.list.afterSleep('23:00'))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: t.list.moveSleep('23:30') }));
+    expect(sortedEntries(data().entries).at(-1)).toMatchObject({ role: 'sleep', timeMin: 1410 });
+    // Already right before going to bed: nothing moves, the caret stays on it, and no toast.
+    expect(labels().slice(-2)).toEqual(['Tắt đèn', 'Đi ngủ']);
+    expect(screen.getByText(t.list.caret('Tắt đèn'))).toBeInTheDocument();
+    expect(useUIStore.getState().toast).toBeNull();
+  });
+
+  it('retimes a bookend typed by name with a time instead of adding it again', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    await user.type(input(), '23h30 đi ngủ{Enter}');
+    await user.type(input(), '6h15 thức dậy{Enter}');
+    expect(sortedEntries(data().entries).map((e) => [e.label, e.timeMin])).toEqual([
+      ['Thức dậy', 375],
+      ['Đi ngủ', 1410],
+    ]);
+    // "dạy" (teach) is not "dậy", and without a time a bookend's name is an ordinary line.
+    await user.type(input(), '7h dạy{Enter}');
+    await user.type(input(), 'đi ngủ{Enter}');
+    expect(labels()).toEqual(['Thức dậy', 'Dạy', 'Đi ngủ', 'Đi ngủ']);
   });
 
   it('returns focus to the row after "Xong" closes the editor', async () => {

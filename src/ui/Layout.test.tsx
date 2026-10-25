@@ -117,4 +117,16 @@ describe('RowButton', () => {
     render(<RowButton label="Thêm câu “Tôi là người…”" onClick={() => {}} />);
     expect(screen.getByRole('button').textContent).toBe('Thêm câu “Tôi là người…”');
   });
+
+  it('shows an icon tile before the text, and the card look only when asked', () => {
+    const { rerender } = render(
+      <RowButton card icon={<svg data-testid="glyph" />} label="Sau khi uống cốc nước" sub="06:20" chevron onClick={() => {}} />,
+    );
+    const button = screen.getByRole('button', { name: 'Sau khi uống cốc nước 06:20' });
+    expect(button.className).toMatch(/card/);
+    expect(button.firstElementChild).toContainElement(screen.getByTestId('glyph'));
+    rerender(<RowButton label="Sau khi uống cốc nước" sub="06:20" onClick={() => {}} />);
+    expect(screen.getByRole('button').className).not.toMatch(/card/);
+    expect(screen.queryByTestId('glyph')).toBeNull();
+  });
 });

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { depthNow, paths, useNav } from '../../app/routes';
+import { paths, useNav } from '../../app/routes';
 import { formatDateLong, relativeDays } from '../../copy/format';
 import { vi } from '../../copy/vi';
 import { dismissBackupReminder } from '../../domain/commands';
 import { diffDays, logicalToday } from '../../domain/time';
 import { sleepEntry, wakeEntry } from '../../domain/scorecard';
 import { nextUp } from '../../domain/timeline';
-import type { AnchorRef, AppData, DateKey, Id, Progress } from '../../domain/types';
+import type { AppData, DateKey, Id, Progress, TimelineItem } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
 import { apply, useAppStore, type SaveState } from '../../store/appStore';
 import { exportBackup, switchProfile } from '../../store/persistence';
@@ -23,10 +23,9 @@ import { setPlanStarted, showToast, useUIStore } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { IdentityText } from '../../ui/IdentityText';
 import { Banner, type BannerAction } from '../../ui/Layout';
-import { Sheet } from '../../ui/Overlay';
 import { PlanSheet } from '../break/PlanSheet';
 import { HabitSheet } from '../habit/HabitSheet';
-import { AnchorSuggestions } from '../onboarding/AnchorSuggestions';
+import { useFirstHabitAnchors } from '../onboarding/flow';
 import { ReviewOffer } from '../review/ReviewOffer';
 import { EntrySheet } from '../scorecard/EntrySheet';
 import { useStartHabit } from '../wizard/start';
@@ -44,15 +43,19 @@ const BACKUP_REMINDER_MIN_CHECKINS = 10;
 /** The row the screen opens on sits at 40% of the viewport height (SPEC §4 T1). */
 const FOCUS_FRACTION = 0.4;
 
-/** A sheet over Ngày; each is its own route, so back closes it (SPEC §3, §13.2). */
+/** A sheet over Ngày; each is its own route, so back closes it (SPEC §3, §13.2). 'suggest' is the old
+ *  #/suggest sheet, gone since the suggestions became marks on the day: the route only leads back to '/'. */
 export type TodaySheet = { kind: 'entry' | 'habit' | 'break'; id: string } | { kind: 'suggest' };
 
-/** T1 Ngày của bạn (#/). Also renders the sheets over itself: #/entry/:id, #/habit/:id, the plan sheet
-  #/break/:id and the empty-day "Gợi ý chỗ gắn" sheet (#/suggest). SPEC §4 T1, Flow C, §13.2. Plays the
-  insertion moment when useUIStore().insertion is set, and focuses a just-started plan's AvoidControl
-  when useUIStore().planStarted is set. The weekly review offer sits in the foot (SPEC §14.2). */
+const NO_MARKS: ReadonlySet<Id> = new Set();
+
+/** T1 Ngày của bạn (#/). Also renders the sheets over itself: #/entry/:id, #/habit/:id and the plan
+  sheet #/break/:id. SPEC §4 T1, Flow C, §13.2. With no habit yet, the entries suggested for a first
+  habit carry "+ Thói quen", which starts the wizard after that entry. Plays the insertion moment when
+  useUIStore().insertion is set, and focuses a just-started plan's AvoidControl when
+  useUIStore().planStarted is set. The weekly review offer sits in the foot (SPEC §14.2). */
 export function TodayScreen(props: { sheet?: TodaySheet }) {
-  const { go, back, unwind } = useNav();
+  const { go, back } = useNav();
   const items = useTimeline();
   const data = useData();
   const { today, nowMin } = useToday();
@@ -64,23 +67,36 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   const storageKind = useAppStore((s) => s.storageKind);
   const saveState = useAppStore((s) => s.saveState);
   const startHabit = useStartHabit();
+  const { top } = useFirstHabitAnchors();
   const demo = profile === 'demo';
 
   const listRef = useRef<HTMLOListElement>(null);
+  const hintRef = useRef<HTMLParagraphElement>(null);
   const addHabitRef = useRef<HTMLButtonElement>(null);
 
+  const hasHabits = Object.values(data.habits).some((h) => h.lifecycle !== 'retired');
+  const marked = useMemo(
+    () => (hasHabits ? NO_MARKS : new Set(top.filter((c) => c.ref.type === 'entry').map((c) => c.ref.id))),
+    [hasHabits, top],
+  );
   const next = useMemo(() => nextUp(items), [items]);
   const { sheet } = props;
+  // The suggestion sheet is gone (the day carries the marks now); an old '/suggest' link lands on the day.
+  const staleSuggest = sheet?.kind === 'suggest';
   useInsertionMoment(listRef);
-  useScrollOnOpen(listRef, today, next);
+  useScrollOnOpen(
+    listRef,
+    hintRef,
+    today,
+    hasHabits ? next : firstMark(items, marked),
+    !hasHabits,
+    sheet !== undefined && !staleSuggest,
+  );
   usePlanStartedFocus(listRef, sheet !== undefined);
   useSaveErrorNotice(saveState, demo);
 
-  const hasHabits = Object.values(data.habits).some((h) => h.lifecycle !== 'retired');
   const unknownHabit = sheet?.kind === 'habit' && data.habits[sheet.id] === undefined;
   const unknownPlan = sheet?.kind === 'break' && data.breakPlans[sheet.id] === undefined;
-  // The suggestions only serve an empty day; '/suggest' with habits falls back to the day itself.
-  const staleSuggest = sheet?.kind === 'suggest' && hasHabits;
   useEffect(() => {
     if (unknownHabit || unknownPlan || staleSuggest) go(paths.today, { replace: true });
   }, [unknownHabit, unknownPlan, staleSuggest, go]);
@@ -108,18 +124,6 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
     const list = listRef.current;
     if (next && list && findHabitEl(list, next)) jumpTo(next);
     else list?.querySelector<HTMLElement>('button')?.focus();
-  };
-
-  // Leave '/suggest' first, so the wizard opens over Ngày: leaving the wizard then lands on the day,
-  // not back on the sheet. A deep-linked '/suggest' (depth 0) has nothing to pop and is replaced.
-  const startFromSuggestion = (anchor: AnchorRef) => {
-    const depth = depthNow();
-    if (depth > 0) {
-      unwind(depth - 1, () => startHabit({ anchor }));
-      return;
-    }
-    go(paths.today, { replace: true });
-    startHabit({ anchor });
   };
 
   const storageText =
@@ -176,17 +180,20 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
 
         {showBackfill ? <BackfillBlock pending={confirmations} onLeave={focusAfterBackfill} /> : null}
 
+        {/* Focused on open (useScrollOnOpen), so a screen reader starts here and not at the first mark. */}
         {hasHabits ? null : (
-          <div className={styles.empty}>
-            <p className={styles.emptyText}>{vi.today.emptyText}</p>
-            <Button variant="secondary" onClick={() => go(paths.suggest)}>
-              {vi.today.emptySuggest}
-            </Button>
-          </div>
+          <p ref={hintRef} tabIndex={-1} className={styles.emptyText}>
+            {marked.size > 0 ? vi.today.emptyText : vi.today.emptyTextNoMarks}
+          </p>
         )}
       </div>
 
-      <Timeline items={items} listRef={listRef} />
+      <Timeline
+        items={items}
+        listRef={listRef}
+        marked={marked}
+        onMark={(id) => startHabit({ anchor: { type: 'entry', id } })}
+      />
 
       <div className={styles.foot}>
         <Button ref={addHabitRef} variant="secondary" block onClick={() => startHabit({})}>
@@ -208,13 +215,6 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
       </div>
 
       <JumpPill items={items} nextId={next} today={today} listRef={listRef} onJump={jumpTo} />
-
-      {hasHabits ? null : (
-        <Sheet open={sheet?.kind === 'suggest'} onClose={() => back()} title={vi.today.suggestTitle}>
-          <p className={styles.lead}>{vi.today.suggestLead}</p>
-          <AnchorSuggestions onPick={startFromSuggestion} />
-        </Sheet>
-      )}
 
       {sheet?.kind === 'entry' ? <EntrySheet key={sheet.id} id={sheet.id} onClose={() => back()} /> : null}
       {sheet?.kind === 'habit' && !unknownHabit ? (
@@ -285,9 +285,25 @@ function backupReminder(
   return days > BACKUP_REMINDER_DAYS ? relativeDays(days) : undefined;
 }
 
-/** On open, and whenever the logical day changes: nextUp at 40% height, else the now line, else the top.
+/** The first entry in day order that carries "+ Thói quen". */
+function firstMark(items: readonly TimelineItem[], marked: ReadonlySet<Id>): Id | undefined {
+  for (const it of items) if (it.kind === 'entry' && marked.has(it.entry.id)) return it.entry.id;
+  return undefined;
+}
+
+/** On open, and whenever the logical day changes. With habits: nextUp (`target`) at 40% height, else
+ *  the now line, else the top. With no habit yet (`firstDay`): the first marked entry (`target`) at 40%
+ *  height, else the top, never the now line (at 13:00 it would hide the morning, where the marks
+ *  usually are); then the short line above the day takes focus, unless a sheet is open over it.
  *  Instant under reduced motion. */
-function useScrollOnOpen(listRef: RefObject<HTMLOListElement | null>, today: DateKey, next: Id | undefined) {
+function useScrollOnOpen(
+  listRef: RefObject<HTMLOListElement | null>,
+  hintRef: RefObject<HTMLElement | null>,
+  today: DateKey,
+  target: Id | undefined,
+  firstDay: boolean,
+  sheetOpen: boolean,
+) {
   const scrolledFor = useRef<DateKey | null>(null);
   useEffect(() => {
     if (scrolledFor.current === today) return;
@@ -298,12 +314,14 @@ function useScrollOnOpen(listRef: RefObject<HTMLOListElement | null>, today: Dat
     if (ui.insertion || ui.planStarted) return;
     const list = listRef.current;
     if (!list) return;
-    const target = (next ? findHabitEl(list, next) : null) ?? findNowEl(list);
+    const row = target ? (firstDay ? findEntryEl(list, target) : findHabitEl(list, target)) : null;
+    const el = row ?? (firstDay ? null : findNowEl(list));
     const smooth = !prefersReducedMotion();
     // The shell keeps the previous screen's offset for the today routes, so "the top" is explicit.
-    if (target) scrollToFraction(target, FOCUS_FRACTION, smooth);
+    if (el) scrollToFraction(el, FOCUS_FRACTION, smooth);
     else document.scrollingElement?.scrollTo?.({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
-  }, [today, next, listRef]);
+    if (firstDay && !sheetOpen) hintRef.current?.focus({ preventScroll: true });
+  }, [today, target, firstDay, sheetOpen, listRef, hintRef]);
 }
 
 /** Right after "Bắt đầu bớt" (SPEC §13.2 History): once the day is showing with no sheet over it, the

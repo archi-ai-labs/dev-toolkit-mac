@@ -29,7 +29,8 @@ export const paths = {
   habit: (id: Id) => `/habit/${id}`,
   habitPage: (id: Id, page: HabitPage) => `/habit/${id}/${page}`,
   habitEdit: (id: Id) => `/habit/${id}/edit`,
-  /** The "Gợi ý chỗ gắn" sheet over Ngày; a route so back closes it like the other sheets. */
+  /** Once the first-habit suggestion sheet over Ngày. Kept so an old link still opens Ngày (it is replaced
+   *  by '/'), now that the suggestions are marks on the day itself. */
   suggest: '/suggest',
   wizard: (step: WizardStep) => `/new/${step}`,
   breakPick: '/break/pick',

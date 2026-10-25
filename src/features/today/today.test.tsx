@@ -286,7 +286,7 @@ describe('blocks above the timeline', () => {
     expect(screen.getByRole('button', { name: t.exportBackup })).toBeInTheDocument();
     expect(screen.getByText(t.demoBanner)).toBeInTheDocument();
     expect(screen.getByText(t.emptyText)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: t.emptySuggest })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xem gợi ý' })).toBeNull();
   });
 
   it('starts a new habit from the foot of the day', async () => {
@@ -352,6 +352,25 @@ describe('scrolling', () => {
     setup(day());
     fireEvent.pointerDown(document.body);
     expect(useUIStore.getState().insertion).toBeNull();
+  });
+
+  it('with no habit yet, opens with the first "+ Thói quen" entry at 40%, not the now line', () => {
+    setup(day({ habits: [] }));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.el.dataset.entryId).toBe('wake');
+    expect(calls[0]?.margin).toBe('40dvh');
+  });
+
+  it('with no habit and no mark, stays at the top rather than going to the now line', () => {
+    const data = day({ habits: [] });
+    for (const e of Object.values(data.entries)) e.rating = '-';
+    setup(data);
+    expect(calls).toEqual([]);
+  });
+
+  it('leaves focus to a sheet opened over a day with no habit', () => {
+    setup(day({ habits: [] }), '/entry/e1', { kind: 'entry', id: 'e1' });
+    expect(screen.getByText(t.emptyText)).not.toHaveFocus();
   });
 });
 
@@ -578,31 +597,54 @@ describe('draft resume block', () => {
   });
 });
 
-describe('"Xem gợi ý" is a route', () => {
-  it('pushes #/suggest, and the sheet follows the route', async () => {
-    const { location, unmount } = setup(day({ habits: [] }));
-    await userEvent.click(screen.getByRole('button', { name: t.emptySuggest }));
-    expect(location.history?.at(-1)).toBe('/suggest');
-    expect(document.querySelector('dialog[open]')).toBeNull(); // this harness does not re-route
-    unmount();
+describe('a day with no habit yet', () => {
+  const markNames = () => screen.queryAllByRole('button', { name: /^Thêm thói quen sau / }).map((b) => b.getAttribute('aria-label'));
 
-    setup(day({ habits: [] }), '/suggest', { kind: 'suggest' });
-    expect(screen.getByRole('dialog', { name: t.suggestTitle })).toBeInTheDocument();
-  });
-
-  it('replaces a deep-linked #/suggest before starting the wizard from a row', async () => {
-    const { location } = setup(day({ habits: [] }), '/suggest', { kind: 'suggest' });
-    const sheet = screen.getByRole('dialog', { name: t.suggestTitle });
-    const rows = within(sheet).getAllByRole('button');
-    await userEvent.click(rows.find((b) => b.textContent?.includes('Pha cà phê')) as HTMLElement);
-    expect(location.history?.at(-1)).toBe('/');
+  it('marks the suggested entries with "+ Thói quen", which starts the wizard after that entry', async () => {
+    setup(day({ habits: [] }));
+    expect(markNames()).toEqual([
+      t.anchorMarkName('Chuông báo thức reo'),
+      t.anchorMarkName('Pha cà phê'),
+      t.anchorMarkName('Ăn sáng'),
+    ]);
+    const mark = screen.getByRole('button', { name: t.anchorMarkName('Pha cà phê') });
+    expect(mark).toHaveTextContent(t.anchorMark);
+    // Beside the row's own button, not inside it: the row still opens its sheet.
+    const row = mark.closest('li') as HTMLElement;
+    expect(row.querySelector('button')).toHaveAccessibleName(/^07:00, Pha cà phê/);
+    await userEvent.click(mark);
     expect(startHabit).toHaveBeenCalledWith({ anchor: { type: 'entry', id: 'e1' } });
   });
 
-  it('falls back to the day when there are habits', () => {
+  it('shows one short line, which takes focus on open, and no suggestion button', () => {
+    setup(day({ habits: [] }));
+    expect(screen.getByText(t.emptyText)).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Xem gợi ý' })).toBeNull();
+  });
+
+  it('drops the line and every mark once there is a habit', () => {
+    setup(day());
+    expect(markNames()).toEqual([]);
+    expect(screen.queryByText(t.emptyText)).toBeNull();
+    expect(screen.queryByText(t.emptyTextNoMarks)).toBeNull();
+  });
+
+  it('with nothing that suits a first habit, points at the foot button and marks none', () => {
+    const data = day({ habits: [] });
+    for (const e of Object.values(data.entries)) e.rating = '-';
+    setup(data);
+    expect(screen.getByText(t.emptyTextNoMarks)).toHaveFocus();
+    expect(markNames()).toEqual([]);
+  });
+
+  it('sends the old #/suggest link to the day, with or without habits', () => {
+    const empty = setup(day({ habits: [] }), '/suggest', { kind: 'suggest' });
+    expect(empty.location.history?.at(-1)).toBe('/');
+    expect(document.querySelector('dialog[open]')).toBeNull();
+    empty.unmount();
     const { location } = setup(day(), '/suggest', { kind: 'suggest' });
     expect(location.history?.at(-1)).toBe('/');
-    expect(screen.queryByRole('dialog', { name: t.suggestTitle })).toBeNull();
+    expect(document.querySelector('dialog[open]')).toBeNull();
   });
 });
 

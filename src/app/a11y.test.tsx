@@ -159,13 +159,25 @@ describe('id integrity', () => {
     expectIntegrity();
   });
 
-  it('the list pass with a prompt, then with an open editor', async () => {
+  it('the list pass asking for the times, with a prompt, then with an open editor', async () => {
     const d = emptyData(NOW.toISOString());
     resetStores({ ...d, progress: { ...d.progress, onboardingStep: 'list' } });
     at('/onboarding/list');
     renderApp();
     await settle();
-    const input = screen.getByRole('textbox', { name: copy.onboarding.list.inputLabel });
+    const list = copy.onboarding.list;
+    // The unread-time error describes the field too.
+    const clock = screen.getByRole('textbox', { name: list.askWakeInput });
+    fireEvent.change(clock, { target: { value: 'sớm' } });
+    fireEvent.keyDown(clock, { key: 'Enter' });
+    await settle();
+    expectIntegrity();
+    fireEvent.click(within(screen.getByRole('group', { name: list.askWake })).getByRole('button', { name: '06:30' }));
+    // Past the 400 ms in which a second time chip counts as the end of a double tap.
+    await settle(450);
+    fireEvent.click(within(screen.getByRole('group', { name: list.askSleep })).getByRole('button', { name: '23:00' }));
+    await settle();
+    const input = screen.getByRole('textbox', { name: list.inputLabel });
     fireEvent.change(input, { target: { value: 'dậy và tắm' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await settle();

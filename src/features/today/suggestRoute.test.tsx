@@ -1,6 +1,6 @@
-// "Xem gợi ý" through the real <App /> and hash history: the sheet is a history entry (SPEC §3),
-// and picking a row leaves that entry before the wizard opens.
-import { fireEvent, render, screen, within } from '@testing-library/react';
+// A day with no habit yet, through the real <App /> and hash history: "+ Thói quen" opens the wizard over
+// Ngày, and the old #/suggest link (once a sheet, SPEC §3) is replaced by #/.
+import { fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../app/App';
@@ -29,7 +29,12 @@ function emptyDay() {
 }
 
 const hash = () => '/' + window.location.hash.replace(/^#?\/?/, '');
-const openSheet = () => document.querySelector('dialog[open]');
+const renderApp = () =>
+  render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
 
 beforeEach(() => {
   setFixedNow(NOW);
@@ -42,43 +47,27 @@ beforeEach(() => {
 });
 afterEach(() => setFixedNow(null));
 
-describe('"Xem gợi ý" sheet', () => {
-  it('closes on browser back instead of leaving Ngày', async () => {
-    render(
-      <StrictMode>
-        <App />
-      </StrictMode>,
-    );
+describe('"+ Thói quen" on a day with no habit yet', () => {
+  it('starts the wizard after that entry, over Ngày', async () => {
+    renderApp();
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: copy.today.emptySuggest }));
-    await settle();
-    expect(hash()).toBe('/suggest');
-    expect(openSheet()).not.toBeNull();
-
-    await goBack();
-    expect(hash()).toBe('/');
-    expect(openSheet()).toBeNull();
-  });
-
-  it('starts the wizard over Ngày, not over the sheet', async () => {
-    render(
-      <StrictMode>
-        <App />
-      </StrictMode>,
-    );
-    await settle();
-    fireEvent.click(screen.getByRole('button', { name: copy.today.emptySuggest }));
-    await settle();
-    const sheet = screen.getByRole('dialog', { name: copy.today.suggestTitle });
-    const row = within(sheet)
-      .getAllByRole('button')
-      .find((b) => b.textContent?.includes('Pha cà phê'));
-    fireEvent.click(row as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: copy.today.anchorMarkName('Pha cà phê') }));
     await settle(60);
     expect(hash()).toMatch(/^\/new\//);
+    expect(useDraftStore.getState().draft?.anchor).toEqual({ type: 'entry', id: 'e1' });
 
-    // The entry under the wizard is Ngày itself: '/suggest' was popped first.
     await goBack(60);
     expect(hash()).toBe('/');
+  });
+
+  it('replaces the old #/suggest link with #/', async () => {
+    window.history.replaceState({ nepDepth: 1 }, '', '#/suggest');
+    renderApp();
+    await settle();
+    expect(hash()).toBe('/');
+    expect(document.querySelector('dialog[open]')).toBeNull();
+    // Replaced, not pushed: back leaves Ngày.
+    await goBack();
+    expect(hash()).toBe('/settings');
   });
 });

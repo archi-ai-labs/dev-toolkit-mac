@@ -178,7 +178,7 @@ describe('odd but valid documents', () => {
     expect(loudErrors()).toEqual([]);
   }, SWEEP_TIMEOUT_MS);
 
-  it('only the bookends and no identity: Ngày, its suggestions and "Thêm thói quen mới" do not crash', async () => {
+  it('only the bookends and no identity: Ngày, "+ Thói quen" and "Thêm thói quen mới" do not crash', async () => {
     const base = appData();
     resetStores(
       appData({
@@ -192,9 +192,14 @@ describe('odd but valid documents', () => {
     at('/', 0);
     renderApp();
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: copy.today.emptySuggest }));
+    // The wake bookend is the only entry a first habit can follow, so it carries the mark; the wizard
+    // asks for the day first.
+    fireEvent.click(screen.getByRole('button', { name: copy.today.anchorMarkName('Thức dậy') }));
     await settle();
+    expect(hashPath()).toBe('/edit-day');
     expect(fallbackShown()).toBe(false);
+    await goBack();
+    expect(hashPath()).toBe('/');
     fireEvent.click(screen.getByRole('button', { name: copy.today.addHabit }));
     await settle();
     expect(hashPath()).toBe('/edit-day');
@@ -223,6 +228,13 @@ describe('first run', () => {
     expect(hashPath()).toBe('/onboarding/list');
     // The bookends exist once, although both O1 and the list pass's mount effect create them.
     expect(Object.values(store().entries).filter((e) => e.role)).toHaveLength(2);
+    // Their times come first, one tap each.
+    fireEvent.click(screen.getByRole('button', { name: '06:30' }));
+    // Past the 400 ms in which a second time chip counts as the end of a double tap.
+    await settle(450);
+    fireEvent.click(screen.getByRole('button', { name: '23:00' }));
+    await settle();
+    expect(Object.values(store().entries).filter((e) => e.role).map((e) => e.timeMin).sort()).toEqual([1380, 390]);
 
     await addLine('6h45 đánh răng');
     await addLine('7h pha cà phê');
@@ -246,7 +258,7 @@ describe('first run', () => {
     await settle();
     expect(hashPath()).toBe('/onboarding/summary');
 
-    fireEvent.click(screen.getByRole('button', { name: /Pha cà phê/ }));
+    fireEvent.click(screen.getByRole('button', { name: /pha cà phê/i }));
     await settle();
     expect(store().progress.onboardingStep).toBe('done');
     expect(useDraftStore.getState().draft?.anchor?.type).toBe('entry');

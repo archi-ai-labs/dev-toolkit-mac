@@ -33,21 +33,14 @@
   margin-block: var(--space-4);
 }
 
-.empty {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-}
+/* The one short line over a day with no habit yet. It takes focus on open (tabIndex -1), only so a
+   screen reader starts there: no ring for it. */
 .emptyText {
-  margin: 0;
   font: var(--text-body);
   color: var(--color-ink);
 }
-
-.lead {
-  margin: 0 0 var(--space-3);
-  font: var(--text-body);
-  color: var(--color-ink);
+.emptyText:focus {
+  outline: none;
 }
 
 .foot {

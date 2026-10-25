@@ -60,6 +60,24 @@
   text-underline-offset: 3px;
 }
 
+/* A bookend without a time: "--:--" in a dashed box, Mực tím while O2 asks for that time. The border
+   takes 1px of the top padding, so the text stays on the other rows' line. */
+.noTime {
+  padding-top: 1px;
+  border: 1px dashed var(--color-spine);
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+
+.asked .noTime {
+  border-color: var(--color-violet);
+}
+
+/* A time just set from an answer shows in Mực tím for a moment, then settles back to Chì. */
+.flash {
+  animation: flash 600ms var(--ease-out);
+}
+
 .labelCol {
   display: grid;
   flex: 1;
@@ -138,6 +156,16 @@
   color: var(--color-pencil);
 }
 
+/* The fix a prompt offers reads as the answer; "Giữ nguyên" steps back. Scoped under .prompt so it wins
+   over the text button's own weight and colour. */
+.prompt .suggest {
+  font-weight: 600;
+}
+
+.prompt .keep {
+  color: var(--color-pencil);
+}
+
 .count {
   margin: var(--space-4) 0 0;
   font: var(--text-meta);
@@ -203,9 +231,20 @@
   }
 }
 
+@keyframes flash {
+  0%,
+  50% {
+    color: var(--color-violet);
+  }
+  100% {
+    color: var(--color-pencil);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .panel,
-  .prompt {
+  .prompt,
+  .flash {
     animation: none;
   }
 }

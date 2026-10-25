@@ -9,6 +9,7 @@ import {
   lowerFirst,
   naturalPair,
   normalizeVi,
+  parseClock,
   parseTimedLine,
   rewardMayConflict,
   samePlace,
@@ -303,6 +304,58 @@ describe('parseTimedLine', () => {
 
   it('keeps digits inside the label when the time is at the end', () => {
     expect(parseTimedLine('đọc 2 trang lúc 6h')).toEqual({ label: 'Đọc 2 trang', timeMin: 360 });
+  });
+});
+
+describe('parseClock', () => {
+  it('reads the leading time, a bare hour included, and keeps what follows', () => {
+    expect(parseClock('6h20', 'wake')).toEqual({ timeMin: 380, rest: '' });
+    expect(parseClock('6', 'wake')).toEqual({ timeMin: 360, rest: '' });
+    expect(parseClock('23h15', 'sleep')).toEqual({ timeMin: 1395, rest: '' });
+    expect(parseClock('6h20 thức dậy', 'wake')).toEqual({ timeMin: 380, rest: 'thức dậy' });
+    expect(parseClock('6h35   tắt báo thức', 'wake')).toEqual({ timeMin: 395, rest: 'tắt báo thức' });
+  });
+
+  it('reads 7 to 12 as the evening for bed time, unless the time names its part of the day', () => {
+    expect(parseClock('11', 'sleep')).toEqual({ timeMin: 1380, rest: '' });
+    expect(parseClock('11h', 'sleep')).toEqual({ timeMin: 1380, rest: '' });
+    expect(parseClock('12', 'sleep')).toEqual({ timeMin: 0, rest: '' });
+    expect(parseClock('11h sáng', 'sleep')).toEqual({ timeMin: 660, rest: '' });
+    expect(parseClock('12h trưa', 'sleep')).toEqual({ timeMin: 720, rest: '' });
+    expect(parseClock('11h đêm', 'sleep')).toEqual({ timeMin: 1380, rest: '' });
+    // Waking up has no such reading.
+    expect(parseClock('11', 'wake')).toEqual({ timeMin: 660, rest: '' });
+  });
+
+  it('reads minutes after a bare hour or a spaced "h", which a timed line would leave in its label', () => {
+    for (const typed of ['6 30', '6.30', '6,30', '6h 30', '6 rưỡi', '6 ruoi']) {
+      expect(parseClock(typed, 'wake')).toEqual({ timeMin: 390, rest: '' });
+    }
+    expect(parseClock('6 30 tắt báo thức', 'wake')).toEqual({ timeMin: 390, rest: 'tắt báo thức' });
+    expect(parseClock('11 30', 'sleep')).toEqual({ timeMin: 1410, rest: '' });
+  });
+
+  it('reads a part of the day typed without diacritics only when it is all that follows the time', () => {
+    expect(parseClock('6h sang', 'wake')).toEqual({ timeMin: 360, rest: '' });
+    expect(parseClock('11h dem', 'sleep')).toEqual({ timeMin: 1380, rest: '' });
+    expect(parseClock('11 sang', 'sleep')).toEqual({ timeMin: 660, rest: '' });
+    expect(parseClock('12 dem', 'sleep')).toEqual({ timeMin: 0, rest: '' });
+    expect(parseClock('7 toi', 'wake')).toEqual({ timeMin: 1140, rest: '' });
+    // "tôi", typed without diacritics, and a line with diacritics keeps the word.
+    expect(parseClock('6h toi tat bao thuc', 'wake')).toEqual({ timeMin: 360, rest: 'toi tat bao thuc' });
+    expect(parseClock('6h sang nhà bà', 'wake')).toEqual({ timeMin: 360, rest: 'sang nhà bà' });
+  });
+
+  it('is null without a leading time', () => {
+    expect(parseClock('sớm', 'wake')).toBeNull();
+    expect(parseClock('25h', 'wake')).toBeNull();
+    expect(parseClock('dậy lúc 6h', 'wake')).toBeNull();
+    expect(parseClock('8 tiếng', 'sleep')).toBeNull();
+  });
+
+  it('is null when digits follow the time, rather than a line named by them', () => {
+    expect(parseClock('6 5', 'wake')).toBeNull();
+    expect(parseClock('6h 5', 'wake')).toBeNull();
   });
 });
 

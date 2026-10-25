@@ -81,7 +81,7 @@ Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
 | `#/onboarding/list` | O2 Kể lại một ngày | |
 | `#/onboarding/identity` | O3 Bạn muốn trở thành người như thế nào | |
 | `#/onboarding/rate` | O4 Đánh giá từng việc | |
-| `#/onboarding/summary` | O5 Đây là một ngày của bạn | |
+| `#/onboarding/summary` | O5 Một ngày của bạn | |
 | `#/` | T1 Ngày của bạn | If `onboardingStep !== 'done'`, redirect to that step's route |
 | `#/entry/:id` | T1a Entry sheet (over T1) | Unknown id → `/` |
 | `#/entry/:id/{bieu-tuong\|gio\|ten\|thu-tu}` | A page of the T1a sheet | As `#/entry/:id` |
@@ -160,7 +160,7 @@ Global rules:
   - Tapping that link hides the block and restores the primary button.
 - **"Khôi phục từ tệp"** opens `#/settings/import` in onboarding mode. A successful import sets `onboardingStep = 'done'` and lands on `/`.
 - **"Xem thử với dữ liệu mẫu"** switches to the demo profile and lands on `/`.
-- **"Kể lại một ngày của tôi"** creates the bookends (see O2) and sets `onboardingStep = 'list'`.
+- **"Kể lại một ngày của tôi"** creates the bookends, still without times (see O2), and sets `onboardingStep = 'list'`.
 
 ### O2 Kể lại một ngày (`#/onboarding/list`)
 
@@ -177,7 +177,7 @@ Global rules:
 │ 06:45  Đánh răng                             │
 │        Pha cà phê                            │
 │ 07:30  Ăn sáng                               │  ← caret row highlighted
-│   Đang thêm sau: Ăn sáng                     │  Phụ, Mực tím
+│   Việc mới sẽ nằm sau “Ăn sáng”              │  Phụ, Mực tím
 │ 23:00  Đi ngủ                                │  bookend (role sleep)
 │ 4 việc                                       │
 │ [          Xong, tôi đã kể hết            ]  │
@@ -189,13 +189,38 @@ Global rules:
 └──────────────────────────────────────────────┘
 ```
 
+Opening, before the day is told (2026-10-25):
+
+```
+┌──────────────────────────────────────────────┐
+│ ‹ Quay lại   ▬▬▬▬▬▬▬▬▬▬▬▬····················│
+│ Kể lại một ngày bình thường, từ lúc thức dậy │
+│ Ghi lần lượt các việc …                      │  Phụ
+│                                              │
+│▌[--:--] Thức dậy                             │  asked: violet bar, dashed violet box, 600
+│ [--:--] Đi ngủ                               │  dashed Chì box; no caret line, count, hint or Xong
+├──────────────────────────────────────────────┤
+│ Mấy giờ bạn thức dậy?                        │  Mực 16/24 600, names the group
+│ ( 05:30 )  ( 06:00 )  ( 06:30 )              │  3 equal columns, 44px tall
+│ ( 07:00 )  ( 07:30 )  ( 08:00 )              │
+│ [ Giờ khác, ví dụ: 6h20                   ]  │  hidden label "Giờ thức dậy"
+└──────────────────────────────────────────────┘
+```
+
 **Behavior**
-- **Bookends.** On entering, two entries are created:
-  - "Thức dậy" with role `wake`, time 06:30, order 1000;
-  - "Đi ngủ" with role `sleep`, time 23:00, order 1_000_000.
+- **Bookends.** On entering, two entries are created when missing (`createBookends`), without a time (2026-10-25: the old preset 06:30 and 23:00 were times nobody chose, and fed the sky and "Ngủ khoảng …" on Ngày):
+  - "Thức dậy" with role `wake`, order 1000;
+  - "Đi ngủ" with role `sleep`, order 1_000_000.
   - They cannot be deleted or moved. Tapping either one edits its label and time.
-- **Input.** `enterkeyhint="next"`. Enter calls `parseTimedLine` then `addEntry` after the caret, clears the field and keeps focus. Empty input plus Enter does nothing.
-- **Caret.** It starts after the wake entry. After each add, it moves to the new entry.
+  - A bookend without a time shows "--:--" in a 1px dashed box in the time column (Chì mờ `--color-spine`; Mực tím while it is the one asked about), and its row is read "Thức dậy, chưa có giờ". Sửa ngày and S1 show the same mark for an old backup and never ask.
+- **Opening questions** (onboarding only, 2026-10-25). Until both bookends have a time, the footer asks for them, one at a time; the state is read off the data, so a reload half-way asks the next one, and a user who had 06:30 and 23:00 from an older build is not asked.
+  - "Mấy giờ bạn thức dậy?" over a grid of six time chips (`ChipRow layout="grid"`: three equal columns, 44px tall, the question in Mực 16/24 600 names the group): 05:30, 06:00, 06:30, 07:00, 07:30, 08:00. Then "Mấy giờ bạn đi ngủ?" with 22:00, 22:30, 23:00, 23:30, 00:00, 00:30, which the footer's live region reads out. One tap answers; there is no Tiếp.
+  - The two grids share their buttons (keyed by position, so focus stays on the cell), so a chip tapped within 400 ms of the last one is ignored, and a held Enter counts once: a double tap on 06:30 must not set the bed time to the 23:00 that took its place.
+  - The input takes any other time: hidden label "Giờ thức dậy" / "Giờ đi ngủ", placeholder "Giờ khác, ví dụ: 6h20" / "… 23h15", no hint. Enter runs `parseClock`, which also reads "6 30", "6.30", "6h 30", "6 rưỡi" and, typed without diacritics, "11h dem". Unread ("sớm", or digits after the time as in "6 5") keeps the text and shows the Field error "Chưa đọc được giờ, thử gõ 6h20", which the footer's live region also reads out. Words after the time become a line at that time, first after Thức dậy for the wake question ("6h35 tắt báo thức"), last before Đi ngủ for the sleep one, where the caret stays on the line it was on. Words that name a bookend add no line: the asked one only takes the time ("6h20 thức dậy"), the other one takes it read as its own time and the open question is asked again ("11h đi ngủ" at the wake question sets Đi ngủ to 23:00).
+  - A wake time earlier than `settings.dayStartMin` (04:00 by default) lowers it to that hour ("3h30" makes the day start at 03:00), or the wake time would count as the end of the day before and every later line would read "earlier than waking up".
+  - While asking, the asked bookend carries the caret's bar and 600 label; the caret line, the counter, the gentle hint and `Xong, tôi đã kể hết` are hidden. The input is not focused on entry (the title is); the answer that completes both times focuses it, so the keyboard opens for the first line. A time just set shows in Mực tím for 0.6 s, then Chì; under reduced motion it stays Chì.
+- **Input.** `enterkeyhint="next"`. Enter calls `parseTimedLine` then `addEntry` after the caret, clears the field and keeps focus. Empty input plus Enter does nothing. A timed line that names a bookend ("23h đi ngủ", "6h15 thức dậy"; for waking also "dậy", "ngủ dậy", "thức giấc", under the accent rule, so "7h dạy" is a line) sets that bookend's time instead of adding a line, without a prompt. Without a time it is an ordinary line.
+- **Caret.** It starts after the wake entry. After each add, it moves to the new entry. The caret line "Việc mới sẽ nằm sau “{label}”" is hidden while a prompt is open under that row.
 - **Tapping a row** expands it in place (row height grows, focus moves into it) with 44px text buttons: `Sửa`, `Lên`, `Xuống`, `Thêm sau việc này`, `Xóa`.
   - `Thêm sau việc này` moves the caret.
   - `Sửa` turns the label into an input and adds a time input and a schedule segmented control (`Hằng ngày | Ngày làm việc | Cuối tuần | Chọn ngày`).
@@ -227,11 +252,14 @@ Global rules:
 
 - **Compound detection.** When the new label contains " và ", " rồi " or ",", an inline prompt appears under the new row:
   - Text: "Tách thành 2 việc: “Dậy” và “đánh răng”?" (the second part is capitalized when stored).
-  - Buttons: `Tách`, `Giữ nguyên`. Helper: "Mỗi việc riêng là một chỗ có thể gắn thói quen mới."
-- **Out-of-order time.** When the new or edited entry's time comes before a timed entry above it (by `dayRel`):
-  - Prompt: "07:30 đang đứng sau 08:15. Chuyển lên đúng chỗ?"
-  - `Chuyển` runs `placeByTime`. `Giữ` keeps the order.
-  - At most one prompt shows at a time; the compound prompt wins.
+  - Buttons: `Tách` (600), `Giữ nguyên` (Chì), as on the time prompts. Helper: "Mỗi việc riêng là một chỗ có thể gắn thói quen mới."
+- **Out-of-order time.** At most one question about the new or edited entry's time, checked in this order (by `dayRel`; 2026-10-25, before it the order prompt came first and could chain into the wake one):
+  1. Earlier than the wake time (`beforeWake`): "Sớm hơn giờ dậy (06:30)." with `Dậy lúc 06:20`.
+  2. Later than the sleep time (`afterSleep`): "Muộn hơn giờ ngủ (23:00)." with `Ngủ lúc 23:30`. "0h30" with bed at 23:00 is the same night; so is "3h" with the day starting at 04:00.
+  3. Earlier than the nearest timed entry above (`outOfOrder`): "Sớm hơn việc ở trên (22:30)." with `Chuyển lên`.
+  - The fix is a 600 Mực tím text button, `Giữ nguyên` a Chì one beside it (one row at 320px). `Dậy lúc` and `Ngủ lúc` set the bookend's time, then every fix runs `placeEntryByTime`. `Giữ nguyên` changes nothing.
+  - When the line just typed (the caret) really moves, the caret goes back to the row above where it was, that row stays where it was on screen (the browser would otherwise follow the moved line up the list), and a success toast says "Đã xếp “Uống cốc nước” sau “Thức dậy”". A line that stays put keeps the caret and gets no toast. An edited line keeps the old behaviour: focus returns to its row.
+  - The compound prompt comes first; its answer may lead to the time question, the one case of two questions for one line.
 - **Counter.** "{n} việc", which excludes the bookends.
 - **Gentle hint** under the counter when there are fewer than 8 entries: "Một ngày thường có 10 đến 20 việc như vậy. Việc nhỏ cũng tính: tắt báo thức, rót nước."
 - **Primary button** "Xong, tôi đã kể hết". It needs at least 3 entries besides the bookends. Tapped too early, it shows "Thêm ít nhất 3 việc nữa để tiếp tục."
@@ -293,37 +321,53 @@ Global rules:
 - **Header link** "Để sau" sets `finishRating` with the unrated entries left null.
 - **On finish:** `progress.ratedAt`, `onboardingStep = 'summary'`.
 
-### O5 Đây là một ngày của bạn (`#/onboarding/summary`)
+### O5 Một ngày của bạn (`#/onboarding/summary`)
+
+2026-10-25: redrawn (design "tong-ket"). The three suggestions used to crowd around waking up, the only big
+button was the way out, and the '−' entries were counted but never named.
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Đây là một ngày của bạn                      │
-│ 4 việc có giúp, 4 việc đi ngược,             │  Câu nối 20/30
-│ 6 việc không ảnh hưởng.                      │
-│ Chưa cần thay đổi gì. Nhìn rõ mình đang làm  │
-│ gì đã là bước đầu.                           │
+│ Một ngày của bạn                             │  Câu hỏi 28/38, focused on entry
+│ 6            6             3                 │  numbers 20/30 600, tabular
+│ + Có giúp    = Bình thường − Đi ngược        │  labels 13/18 Chì, aria-hidden row
 │                                              │
-│ Gắn một thói quen nhỏ vào ngày của bạn       │  Mục 17/24 600
-│ Thói quen mới sẽ đi ngay sau một việc bạn    │
-│ vẫn làm mỗi ngày. Chọn một chỗ:              │
-│                                              │
-│ Pha cà phê                                 › │  48px+ rows, no card
-│ Ngày nào cũng có, đã là việc có giúp bạn.    │
-│ Đánh răng                                  › │
-│ Ngày nào cũng có.                          › │
-│ Chuông báo thức reo                        › │
-│ Ngày nào cũng có, tự xảy ra, không cần nhớ.  │
-│                                              │
-│ [            Xem ngày của tôi              ] │  secondary style
+│ Làm thói quen đầu tiên khi nào?              │  Mục 17/24 600, 32px under the tiles
+│ ┌──────────────────────────────────────────┐ │
+│ │ [ ] Sau khi uống cốc nước              › │ │  card: Thẻ fill, 12px corners, 64px+
+│ │     06:20                                │ │  32px Trang icon tile, Mực tím chevron
+│ └──────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────┐ │
+│ │ [ ] Sau khi ăn trưa                    › │ │  one card per part of the day, 8px apart,
+│ │     12:00                                │ │  in day order
+│ └──────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────┐ │
+│ │ [ ] Sau khi ăn tối                     › │ │
+│ │     19:00                                │ │
+│ └──────────────────────────────────────────┘ │
+│ 9 việc khác                                  │  text button, 4px under the last card
+│                                              │  24px of space, no rule
+│ Bớt một việc đi ngược                      › │  ActionRow: no fill, 56px+
+│ Lướt điện thoại trên giường, Lướt facebook   │  names 14/20 Chì, wrapping
+│ sau bữa trưa, Xem youtube trên sofa          │
+│ Xem ngày của tôi                             │  text button, end of content, not pinned
 └──────────────────────────────────────────────┘
 ```
 
-- **Counts.** `ratingCounts` in that sentence form. When some entries are unrated, a final clause is added: ", {n} việc chưa đánh giá".
-- **The `›` glyph.** It is a disclosure chevron on list rows, not on buttons.
-- **Suggestions.** `rankFirstHabitAnchors(data, 3)`. Tapping one calls `startDraft({ anchor })` and navigates to the first visible wizard step.
-- **No suggestions.** When nothing is eligible, the section shows "Chưa có việc nào diễn ra mỗi ngày. Bạn có thể đổi lịch của một việc trong Sửa ngày." and the button.
-- **"Xem ngày của tôi"** is a secondary button: Trang fill, 1px Mực tím border, Mực tím text.
-- **Leaving this screen either way** sets `onboardingStep = 'done'` and `firstHabitPromptAt`, and calls `navigator.storage?.persist?.()` once.
+No header, no progress bar, no footer. At 375px the screen is about 600px tall and needs no scrolling.
+
+- **Count tiles.** `ratingCounts` over the entries between the bookends (Thức dậy and Đi ngủ are never counted here, whatever their rating). Three equal columns: the number over "{glyph} {label}", the glyph and label from `common.ratingGlyph` and `today.entry.ratingShort`. A count of 0 is in Chì. With some entries unrated, a fourth tile "{n} Chưa đánh giá" follows; with nothing rated at all (`Để sau` on O4) it is the only tile, left-aligned, without a glyph. The row is `aria-hidden`; a visually hidden `vi.onboarding.counts(...)` sentence (the words on the rating buttons) is read instead. Labels wrap on a 320px screen, never cut.
+- **Suggestions** (`AnchorSuggestions`, `useFirstHabitAnchors()` = `spreadFirstHabitAnchors(data, 3)`, §8.7). Each of `top` is a `RowButton card`:
+  - Icon: the entry's timeline icon (`shownIcon`, the plain dot when none), 18px in the 32px tile. The wake bookend shows its name's icon here, not the sunrise.
+  - Name: `cueLead(kind, label)`, "Sau khi uống cốc nước" or "Khi chuông báo thức reo". It wraps, never cut.
+  - Sub: the time "06:20". An entry not on every day adds how often, "07:45, ngày làm việc" (`today.entry.when`). A daily entry without a time has no sub. No reason line.
+  - A tap finishes onboarding, then `useStartHabit()({ anchor })`: the wizard opens with the anchor prefilled (still changeable on its anchor step).
+- **"{n} việc khác"** (`today.collapsed`, the same words as a collapsed run on Ngày) shows when `rest` is not empty. A tap removes it and lists `rest` under the cards as short rows like Ngày's: the time in a 48px Chì column, the icon at 20px in Chì, the name, a Chì chevron, 48px tall, no fill. Focus moves to the first row. A row taps like a card. The cards do not move.
+- **No suggestions.** "Chưa có việc nào hợp để gắn vào." in Chì and a text button `Sửa ngày`, which finishes onboarding and opens `/edit-day` over Ngày (its `Quay lại` lands on Ngày).
+- **Bớt một việc đi ngược.** Shown when an entry between the bookends is rated '−' (the rows of B0, §13.4). The sub names the first three in day order, joined by ", ", then "và {n} việc khác" from the fourth on. One such entry: the tap starts its plan (`useStartBreak(id)`, `/break/new/{id}/cue`). Two or more: it opens B0 (`/break/pick`), whose `Quay lại` lands on Ngày.
+- **"Xem ngày của tôi"** is a text button at the end of the content. With no suggestion it becomes the primary button (Mực tím fill, full width, 52px).
+- **Leaving this screen any way** (a card, a short row, `Sửa ngày`, the Bớt row, `Xem ngày của tôi`) sets `onboardingStep = 'done'` and `firstHabitPromptAt` first, and calls `navigator.storage?.persist?.()` once. Except for a suggestion, it replaces the route with `/`, then pushes what it opens, so Ngày is underneath.
+- **Shared pieces.** `RowButton` (`ui/Layout.tsx`) takes `icon`, an 18px drawing in a 32px Trang tile with `--radius-sm` (the SheetPages page-item tile), and `card`: `--color-card` fill, `--radius-md`, 64px or taller, 8px/12px padding, a Mực tím chevron, and a slight shrink when pressed. Callers that pass neither are unchanged. `IconGlyph` takes an optional `size` (default 18).
 
 ### T1 Ngày của bạn (`#/`)
 
@@ -334,7 +378,8 @@ Global rules:
 | Time column | x16–60, right-aligned, fixed-width box, 14/20 with `tabular-nums` |
 | Spine | x80, 2px, `--color-spine`, `aria-hidden`. 2026-10-25: at x72 for a 10px node; moved so a 28px icon badge clears the time by 6px and the label by 8px |
 | Entry mark | The entry's activity icon in a 28px badge centred on the spine (see "Entry icons" below), or a 10px filled Chì node when it has none. Hollow node, or a dashed badge ring, when not scheduled today |
-| Entry label | x102–374, Thân 16/24 500, max 2 lines, then ellipsis |
+| Entry label | x102–374, Thân 16/24 500, max 2 lines, then ellipsis; x102–270 on a row with "+ Thói quen" |
+| "+ Thói quen" | Only on a day with no habit (empty state below): a 28px pill ending at x374, centred on the label's first line, 44px hit area |
 | Rating | **Not drawn** (2026-10-24: a + = − beside every entry read as noise). It stays in the label's accessible name, "…, đánh giá: có giúp" |
 | Habit branch | from the spine (12px curve) to the habit's node centred at x104: its activity icon, 14px On-violet on a 24px Mực tím disc (7.7:1), or a 6px Mực tím square when it has none (2026-10-25). The curve and the chain connector stop at the node's edge |
 | Chain connector | habits chained after a habit share the column; a vertical 2px Mực tím connector at x104 joins their nodes. No indent at any depth |
@@ -424,7 +469,36 @@ Global rules:
 2. **Demo banner.** "Bạn đang xem dữ liệu mẫu." with `Thoát dữ liệu mẫu`.
 3. **Draft resume.** "Bạn đang thêm dở: {twoMinute or behavior or 'một thói quen mới'}" with `Làm tiếp` and `Bỏ nháp`. `Bỏ nháp` opens a dialog "Bỏ thói quen đang thêm dở?" with `Bỏ` and `Giữ`.
 4. **Backfill block** (see Flow C). Hidden when there are no pending confirmations or when `progress.backfillDismissedOn === today`.
-5. **Empty state.** When there are no active habits: "Chưa có thói quen mới nào. Chạm vào một việc bạn làm mỗi ngày, rồi chọn “Thêm thói quen sau việc này”." with a secondary button `Gợi ý chỗ gắn`, which opens a sheet with the same list as O5.
+5. **Empty state** (2026-10-25, design "ngay-dau": the first Ngày folded 13 of the 17 entries just described into "{n} việc khác", while a three-line hint asked the user to tap them). When there are no active habits:
+   - One line, "Chạm + để thêm thói quen đầu tiên." (Thân, Mực), in place of the old hint and its `Xem gợi ý` button.
+   - The whole day shows, with no "{n} việc khác" (§8.8 rule 5).
+   - The entries in `top` of `useFirstHabitAnchors()` (`spreadFirstHabitAnchors(data, 3)`, the same picks as O5's cards, §8.7; on the sample day Uống cốc nước, Ăn trưa and Ăn tối) carry a **"+ Thói quen"** pill on the right of their row: 28px tall, a 1.5px Mực tím edge over Mực tím 14% on the paper, Mực tím Phụ nhỏ 600, a 44px hit area, centred on the label's first line (y22; a bookend's at y31). It stays Mực tím in the day gone by. A marked row keeps 6.5rem (104px at the default text size, and more as the pill's text grows) clear on the right, so a long label wraps beside the pill and is cut after two lines (its full name is in the entry sheet).
+   - The pill is its own button beside the row's, with the accessible name "Thêm thói quen sau “Uống cốc nước”". A tap is `useStartHabit()({ anchor: { type: 'entry', id } })`, like `+ Thêm thói quen sau việc này` in the entry sheet: the wizard opens over Ngày with that entry prefilled on its anchor step. A day with only the bookends goes to `/edit-day` with the toast, and a draft with typed text first asks whether to continue it (`useStartHabit`).
+   - With nothing eligible, no row is marked and the line reads "Chạm “Thêm thói quen mới” ở cuối trang để bắt đầu." That happens only when Thức dậy is rated '−' (it is daily, so otherwise it is always eligible) and every other entry is '−', vague, under a live plan or not on every weekday. The line points at the foot button rather than at an entry: the sheet of a '−' entry offers `Bắt đầu bớt`, not `+ Thêm thói quen sau việc này` (2026-10-25: the design's "Chạm vào một việc để thêm thói quen đầu tiên." led to that dead end).
+   - On open the line takes focus (`tabIndex=-1`, no ring), so a screen reader starts there, unless a sheet is open over the day.
+   - The line and the pills go away with the first habit, and come back when the last active habit is deleted or retired.
+   - There is no suggestion sheet any more. The old `#/suggest` link is replaced by `#/`.
+
+```
+┌──────────────────────────────────────────────┐
+│ Chủ nhật, 25 tháng 10                        │
+│ Tôi là người giữ sức khỏe và người dành      │
+│ thời gian cho gia đình.                      │
+│ Chạm + để thêm thói quen đầu tiên.           │  Thân, Mực, focused on open
+│ 06:20 ☀  Bắt đầu ngày                        │
+│          Thức dậy                            │
+│ 06:20 ◍  Uống cốc nước       ( + Thói quen ) │  pill: Mực tím edge and text
+│ 06:35 ◍  Tắt báo thức                        │
+│       ◍  Lướt điện thoại trên giường         │  every entry, no "{n} việc khác"
+│ …                                            │
+│ 12:00 ◍  Ăn trưa             ( + Thói quen ) │
+│ ───────── Bây giờ 13:11 ──────────────────── │
+│ …                                            │
+│ 19:00 ◍  Ăn tối              ( + Thói quen ) │
+│ …                                            │
+│ Thêm thói quen mới                           │  secondary button, unchanged
+└──────────────────────────────────────────────┘
+```
 
 **Timeline items** come from `buildTimeline` (§8):
 - An entry row is one button that opens `/entry/:id`. Its accessible name is "06:50, Đánh răng, đánh giá: có giúp". An entry not scheduled today has its label in Chì and the name ends ", hôm nay không có".
@@ -435,7 +509,7 @@ Global rules:
 - **Entry icons** (2026-10-25, `activityIcon.ts`, `ui/activityIcons.tsx`). Each entry is marked on the spine by an activity icon: 16px in a 28px badge centred on the node's y22, a 1.5px ring, its paper face covering the spine. Ahead of now the ring and icon are Chì, in the day gone by Mực tím; an entry not scheduled today has a dashed ring. 73 icons in nine groups ("Ngủ nghỉ"; "Vệ sinh"; "Ăn uống"; "Vận động"; "Làm việc, học"; "Đi lại"; "Việc nhà"; "Giải trí"; "Tinh thần, gia đình"), drawn with the same pen as the app's icons; no icon is named like a group. The icon is the one the user picked on T1a (`entry.icon`); with none, the one the label names (`autoIcon`): the longest keyword found as whole words wins, then the one nearer the start ("Tắm cho con" is the child, not the shower; "Lướt mạng xã hội sau bữa trưa" is the chat bubble, not the meal). A label typed with diacritics must match a keyword's own ("Kiểm tra" is not "trà"), one typed entirely without them matches the folded keywords ("danh rang"), as in §8.4, except one-word keywords with diacritics: folded, they are other common words ("cúng" would be "cùng", "vẽ" would be "về"), so such a label matches them only inside a longer keyword ("di tam" is "đi tắm"). A label that names nothing, and an entry set to "Chỉ chấm tròn" (`'dot'`), keep the plain node, so no wrong picture is guessed. Plan rows (§13.5) carry the same mark, 2px lower with their label. Built habits carry the same icons on a Mực tím disc at the end of their branch (the geometry table above), picked on T1b or named by their two-minute text, then by their full behavior.
 - **The day gone by** (`pastItems`). Rows above the now line, or every row once the day's last timed entry has passed, carry `.past` and `data-past`: their spine segment is Mực tím and 3px, entry icons and nodes are Mực tím and entry labels Chì; the sky over them is veiled (`--sky-veil`: paper at 30% in light, dark at 50% in dark, down to the middle of the now line; at 55% the light sky read as gone). The veil fades in over its first 44px, the sky's own fade, so no edge cuts across the sun's bloom. The rest of the day keeps Mực labels and the full sky, so what is left stands out.
 - **Compressed gap.** For gaps over 120 minutes: a dotted spine segment with the label "5 tiếng" in Phụ Chì.
-- **Collapsed run.** "{n} việc khác" (48px row). Tapping expands it for the session.
+- **Collapsed run.** "{n} việc khác" (48px row), only once an active habit started before today (§8.8 rule 5). Tapping expands it for the session.
 - **Sleep band.** "Ngủ khoảng 7 tiếng rưỡi", shown when both bookend times are known. Hours are "tiếng", never "giờ": "7 giờ rưỡi" reads as half past seven.
 - **Bookends** start and end the day, so they are drawn larger (2026-10-25: an 18px icon on the bare spine read like any other row). "Thức dậy" shows a 22px half sun in `--color-amber-text` rising over its horizon line, its rays brightening; "Đi ngủ" a 22px moon in Mực tím rocking gently, with a 3px star twinkling beside it. Each sits in a 36px disc centred on the node's y22, tinted with its colour (20% amber, 22% Mực tím, over the paper) with a 2px ring of it; the icons keep 4.3:1 on the disc in light and 6.7:1 in dark. Over the label a tag in Chì, Phụ nhỏ 600, says "Bắt đầu ngày" or "Kết thúc ngày" (`aria-hidden`: the row keeps its name); the label is 17/24 600 in Mực, never dimmed by the day gone by, and the time is Mực 600, 4px further left to clear the disc. They move with the sky (below). The spine starts at the sun's centre and stops at the moon's. Bookends have no activity icon and no Biểu tượng page.
 - **Sky** (2026-10-24, `DaySky`, `sky.ts`). Behind the timeline, edge to edge of the column, from 44px above "Thức dậy" to 44px below "Đi ngủ" (fading in and out there; the header and the foot keep the paper). Its colours follow the clock: `--sky-dawn` at waking up, `--sky-morning` 08:00, `--sky-day` 11:00, `--sky-afternoon` 15:00, `--sky-sunset` 17:30, `--sky-dusk` 18:15, `--sky-night` from 19:00 to going to bed; an hour outside the waking day is held at its end (a bed time after midnight counts as the same night). Each colour sits at the y where its hour falls between the timed entry rows (`[data-time]`), so the sky stretches with the day: "Thức dậy" is always at dawn and "Đi ngủ" at night. Every stop, and every mix between two, keeps `--sky-pencil` and Mực tím text at 4.5:1 or more; the timeline uses `--sky-pencil` as its Chì (a shade darker in light). Habit and plan cards stay on `--color-card`. Hours squeezed into a short stretch (a long gap shown as "10 tiếng") would pile several colours into a thin band: a colour closer than 32px (`MIN_STOP_PX`) to the one kept before it is left out, one at the same y takes its place, and night at going to bed always stays (2026-10-24: a thin red sunset band looked out of place; the dark dawn and sunset are plum, not wine red, for the same reason). No sky with fewer than two timed rows, or without both bookend times.
@@ -449,7 +523,7 @@ Global rules:
 - Text: "Tiếp theo: {twoMinute, truncated to 24 chars}". The count of what is left was dropped; the rows show it. Hidden when no habit is pending today.
 - A tap scrolls the next pending habit to 40% of the viewport and moves focus to its check button.
 
-**On open, or when the logical day changes:** scroll so that `nextUp` is at 40% height. If nothing is pending, scroll to the now line. If there is no now line, start at the top. The scroll is instant under reduced motion.
+**On open, or when the logical day changes:** scroll so that `nextUp` is at 40% height. If nothing is pending, scroll to the now line. If there is no now line, start at the top. With no active habit, the first entry with "+ Thói quen" goes to 40% height instead (on the sample day the page stays at the top), else the top, never the now line: at 13:00 it would hide the morning, where the marks usually are. The empty-state line then takes focus. The scroll is instant under reduced motion.
 
 **Toast.** At the top, under the safe area (inside an open sheet or dialog too), sliding in from above; `role=status`, 5s, or 10s with actions (or feel choices). 2026-10-24: at the bottom it sat on the tab bar and footers, and its one neutral colour did not say whether something worked. Every toast has a tone (`showToast({ tone })`, default `'success'`), shown by colour **and** a 20px icon before the text, so colour is never the only cue:
 - `success` (most toasts: a check-off, a save, an undoable change): `--toast-success` green, white text and check icon (5.3:1).
@@ -515,7 +589,7 @@ Main page
 | Item | Status line | Page |
 |---|---|---|
 | Biểu tượng (its icon is the entry's own, as on the timeline) | "Tự chọn: {icon name}" while it follows the label, "Tự chọn: chấm tròn" when the label names nothing, else the picked icon's name or "Chỉ chấm tròn" | One radio group: "Tự chọn theo tên" with the icon the label names now ("Đang chọn: Giường", or "Chưa khớp, đang dùng chấm tròn"), which clears `icon`; "Chỉ chấm tròn" (`'dot'`); then the nine groups, each a heading over a 6-column grid of 44px-or-larger tiles, each tile a radio named by the icon ("Giường"). The picked tile has a Mực tím ring on a 22% wash. A pick saves at once through `updateEntry` and the page stays open |
-| Giờ, nơi, lịch | "{time}, ở {location}, {schedule}", whichever are set | Khoảng mấy giờ (`<input type="time">`, optional, with the out-of-order prompt), Kéo dài khoảng (number, in phút), Ở đâu, Diễn ra (schedule segmented control; `Chọn ngày` reveals the day chips T2 … CN), Lúc này thường vội (switch) |
+| Giờ, nơi, lịch | "{time}, ở {location}, {schedule}", whichever are set | Khoảng mấy giờ (`<input type="time">`, optional, with one time prompt: earlier than waking up first, whose `Đổi giờ` moves the wake time and then places the entry by time, else out of order; no bed-time prompt here; §4 O2), Kéo dài khoảng (number, in phút), Ở đâu, Diễn ra (schedule segmented control; `Chọn ngày` reveals the day chips T2 … CN), Lúc này thường vội (switch) |
 | Tên và ghi chú | The label | Tên việc; Việc này tự xảy ra (switch, sets `kind: 'event'`, with the helper "Ví dụ: chuông báo thức reo, hết giờ làm."); "Vì sao việc này giúp hay cản bạn?" (the rating note) |
 | Thứ tự trong ngày | "Lên, xuống" | "Đang ở giữa “{prev}” và “{next}”." (a `role="status"` line, so a move is read out), then secondary `Lên` and `Xuống` |
 
@@ -896,7 +970,7 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
 ### T4 Sửa ngày bình thường (`#/edit-day`, `#/edit-day/rate`)
 
 - `#/edit-day` reuses the O2 component with existing data and the title "Sửa ngày bình thường".
-  - It shows the summary line `ratingCounts` sentence (§4 O5) under the title, and a text button `Đánh giá lại` → `/edit-day/rate`.
+  - It shows the summary line, the `vi.onboarding.counts` sentence over every entry (bookends included, unlike the O5 tiles), under the title, and a text button `Đánh giá lại` → `/edit-day/rate`.
   - Primary `Xong`.
   - It also shows inversion hints: "Có {n} việc có giờ không theo thứ tự. Chạm vào việc để sửa giờ." (when `timeInversions` is non-empty).
 - `#/edit-day/rate` reuses O4. It starts at the first unrated entry, or the first entry if all are rated. Finishing returns to `/edit-day`.
@@ -952,18 +1026,19 @@ A list of card titles as 56px rows, then one screen per card: title, body, and a
 
 1. **O1.** The user taps `Kể lại một ngày của tôi`. On iOS Safari outside standalone, the add-to-home-screen block is shown first.
 2. **O2.**
-   - The bookends exist from the start.
+   - The bookends exist from the start, without a time.
+   - The user answers "Mấy giờ bạn thức dậy?" with the chip 06:30, then "Mấy giờ bạn đi ngủ?" with 23:00. The keyboard opens on "Việc tiếp theo".
    - The user types "6h45 đánh răng" and presses Enter. The row "06:45 Đánh răng" appears and the caret moves to it.
    - The user taps the chip `Pha cà phê`. It is added with bếp, daily.
    - Typing "dậy và tắm" triggers the split prompt, and `Tách` creates "Dậy" and "Tắm".
-   - Typing "7h30 ăn sáng" after an entry at 08:15 triggers the out-of-order prompt, and `Chuyển` places it correctly.
+   - Typing "7h30 ăn sáng" after an entry at 08:15 asks "Sớm hơn việc ở trên (08:15).", and `Chuyển lên` places it by its time.
    - After at least 3 entries, the user taps `Xong, tôi đã kể hết`.
 3. **O3.** The user taps the chip "đọc sách", then `Tiếp`. Alternatively `Để sau`.
 4. **O4.**
    - One tap per entry, with auto-advance.
    - For "Chạy xe đi làm", the user taps `Không phải ngày nào cũng có?`, then `Ngày làm việc`.
    - After the last entry, the user taps `Xem tổng kết`.
-5. **O5.** The counts sentence appears. The user taps the suggestion "Pha cà phê", which opens the wizard at `behavior` (identity auto-skipped). Alternatively `Xem ngày của tôi`.
+5. **O5.** The count tiles appear. The user taps a card, e.g. "Sau khi pha cà phê", which opens the wizard at `behavior` (identity auto-skipped). Alternatively `Bớt một việc đi ngược` or `Xem ngày của tôi`.
 
 Every step writes `progress.onboardingStep` before navigating. Reopening the app mid-flow resumes on that step with all data.
 
@@ -984,6 +1059,7 @@ Other entry points:
 - **`Thêm thói quen mới` on home:** the anchor is chosen on the anchor step.
 - **`Thêm thói quen cho người này`:** the identity is prefilled.
 - **O5 suggestions:** the anchor is prefilled.
+- **`+ Thói quen` on a day with no habit (§4 T1 empty state):** the anchor is prefilled.
 
 Rules on the path:
 - A wizard reached with an empty scorecard (only bookends) redirects to `/edit-day` with the toast "Kể lại ngày của bạn trước, để thói quen mới có chỗ gắn vào."
@@ -1501,6 +1577,13 @@ startDateFor(anchorEndMin: Minute | undefined, nowMin: Minute, today: DateKey, d
 // unknown or dayRel(anchorEnd) > dayRel(now) -> today; else addDays(today, 1)
 ```
 
+Added 2026-10-25 (moved from `features/onboarding/chips.ts`, which re-exports them for the O2 chips):
+```ts
+type DayPart = 'morning' | 'work' | 'evening'; DAY_PARTS: readonly DayPart[]   // in that order
+dayPartAt(min: Minute, dayStartMin: Minute): DayPart
+// morning before 11:00, work 11:00 to 17:00 (inclusive), evening after; before dayStartMin -> evening
+```
+
 ### 8.2 `schedule.ts`
 
 ```ts
@@ -1521,6 +1604,7 @@ entryScheduledOn(e: ScorecardEntry, d: DateKey): boolean
 - `insertAfter(entries, afterId): number`: returns the order for an insert, always before the sleep bookend.
 - `outOfOrder(entries, id, dayStartMin): { above: Id } | null`: the nearest timed entry above `id` whose `dayRel` is greater. It never reports the wake bookend.
 - `beforeWake(entries, id, dayStartMin): { wakeId: Id; wakeMin: Minute } | null`: the wake bookend, when the timed entry `id` comes earlier in the day (by `dayRel`) than it. No order change can fix this, so the O2 prompt offers to move the wake time instead. Checked before `outOfOrder`.
+- `afterSleep(entries, id, dayStartMin): { sleepId: Id; sleepMin: Minute } | null` (2026-10-25): the mirror of `beforeWake`, when the timed entry `id` comes later in the day than the sleep bookend. Null without both bookend times, and when the sleep time is not after the wake time by `dayRel` (up 14:00, to bed 05:00: a night shift has no "too late"). Checked after `beforeWake`, before `outOfOrder`.
 - `ratingCounts(entries)`: `{ plus, minus, neutral, unrated }`, bookends included.
 - `gapPx(deltaMin)`: `min(40, round(4 * sqrt(max(0, deltaMin))))`.
 
@@ -1536,6 +1620,7 @@ entryScheduledOn(e: ScorecardEntry, d: DateKey): boolean
   - A token followed by "phút", "tiếng" or "p" is a duration and is not parsed as a time.
   - Hours 0–23, minutes 0–59. Invalid tokens are left in the label.
   - The label is trimmed and its first letter capitalized.
+- `parseClock(input, role: 'wake' | 'sleep'): { timeMin: Minute; rest: string } | null` (2026-10-25) reads the answer to O2's opening questions: a time token at the start, a bare hour included ("6" is 06:00), and `rest`, the words after it. It also reads minutes after a bare hour or a spaced "h" ("6 30", "6.30", "6,30", "6h 30", "6 rưỡi" are 06:30), which `parseTimedLine` leaves in the label, and, by the accent rule, a part of the day typed without diacritics when nothing follows it ("11h dem" is 23:00; in "6h toi tat bao thuc", "toi" is "tôi"). For `sleep`, hours 7 to 11 are the evening and 12 is midnight ("11" is 23:00, "12" is 00:00) unless the token names its part of the day ("11h sáng" is 11:00). Null when no valid time leads the line ("sớm", "25h"), and when `rest` starts with a digit ("6 5"): those are more likely minutes in a form not read than a line.
 - `splitCompound(label): [string, string] | null` splits on the first " và ", " rồi " or ",". A decimal comma (a digit on both sides: "1,5 lít", "7,5km") and any separator inside parentheses ("Ăn sáng (bánh mì, sữa)") do not count. Both parts must be at least 2 characters, and the second part is capitalized.
 - `lowerFirst(s)` lowercases the first letter unless the text starts with a name: a first word with another capital ("YouTube", "TV") or a name from the small `LEADING_NAMES` list typed with its capital ("Netflix", "YouTube", "TikTok", "Facebook", "Zalo", "Google", "Hà Nội"). The list matches whatever the case after that first capital, so "Youtube …" and "Tiktok …" keep their capital as well. `copy/sentences.ts` keeps an identical copy.
 - `samePlace(a, b)` compares two locations after `normalizeVi`, dropping trailing punctuation and a leading "ở"/"tại" the user typed, so "ở nhà" and "nhà" are one place (the `sameLocation` score and the `locationDiffers` issue use it). Copy splices a location after "ở" through `placePhrase` (copy/sentences.ts), which drops the same prefix, so no sentence reads "ở ở nhà".
@@ -1692,6 +1777,14 @@ rankFirstHabitAnchors(data, today, n = 3): Candidate[]
 // entries only; excludes sleep, rating '−', vague, and (v1.1) entries with a live plan, whatever their rating;
 // requires daily, falling back to weekdays when fewer than n; same score without location/pair terms
 
+spreadFirstHabitAnchors(data, n = 3): { top: Candidate[]; rest: Candidate[] }   // 2026-10-25, O5 and Ngày's "+ Thói quen"
+// the same pool and scores as rankFirstHabitAnchors, spread over the day: each entry's part is
+// dayPartAt(its time, else the nearest time above it in the day, from any entry, else morning);
+// the best entry of each part (morning, work, evening), the best of the rest when a part has none;
+// top = min(n, pool) entries, rest = the other pool entries, both in day order.
+// Best = higher score, then rated '+', then a time of its own, then not the wake bookend (every day
+// has one; a line the user told says more), then earlier in the day.
+
 wouldCycle(data, habitId, anchor): boolean          // walk anchor chain upward; true if habitId is reached
 stackTail(data, ref: AnchorRef): Habit | undefined  // last habit in depth-first order of the chain under ref
 stackChain(data, habitId): [ScorecardEntry, ...Habit[]]
@@ -1731,6 +1824,8 @@ buildTimeline(data, today, nowMin, opts: { expandedRuns: ReadonlySet<string> }):
    - is not a bookend.
 
    It becomes `{ kind: 'collapsed', entryIds }` unless the run key (first id) is in `expandedRuns`.
+
+   Nothing folds until a habit that is not retired has `startDate < today` (2026-10-25). Before the first habit is past its first day, the whole day the user described shows, and it does not shrink the moment that habit appears. A habit added after its anchor has passed starts tomorrow (`startDateFor`), so the day folds from the day after that.
 6. **Sleep band.** Last, when both bookends have times: `minutes = (wake − sleep + 1440) % 1440`.
 7. **Orphans.** Habits whose anchor cannot be resolved, or that the visited set skips, go into a final `orphans` item.
 8. **Bundle.** `bundle = laws.attractive?.kind === 'bundle' ? { text: wanted, unlocked: today === 'done' } : undefined`.
@@ -1817,14 +1912,14 @@ All are `(data, input, ctx) => AppData`:
 |---|---|
 | `time.test.ts` | `toDateKey` at 06:59 in UTC+7 does not return yesterday; `logicalToday` at 00:40, 03:59 and 04:00 with dayStart 240; `addDays` across 2026-03-08, 2026-11-01, month and year ends, and 2028-02-29; `isLoggable` at the window edges (0, 7, 8); `startDateFor` before, at and after the anchor end, and across midnight |
 | `schedule.test.ts` | `covers` gap lists; `intersectSchedules` normalisation; `scheduleOn` and `currentLevel` with mid-history changes; pause boundaries (`to` exclusive) |
-| `text.test.ts` | every detector with diacritics, folded and NFD input; `parseTimedLine` on "6h45 đánh răng", "đánh răng 6:45", "18g ăn tối", "7 giờ 15 họp", "đọc sách 20 phút" (no time), "25h chạy" (invalid kept); `splitCompound`; `suggestTwoMinute` table and fallback |
+| `text.test.ts` | every detector with diacritics, folded and NFD input; `parseTimedLine` on "6h45 đánh răng", "đánh răng 6:45", "18g ăn tối", "7 giờ 15 họp", "đọc sách 20 phút" (no time), "25h chạy" (invalid kept); `parseClock` on "6h20", "6", "23h15", "6h20 thức dậy" (rest), "6h35 tắt báo thức", "11" and "12" for bed time (23:00, 00:00), "11h sáng" (11:00), "6 30", "6.30", "6h 30" and "6 rưỡi" (06:30), "6h sang" and "11h dem" (read) against "6h toi tat bao thuc" (kept in rest), "sớm", "25h" and "6 5" (null); `splitCompound`; `suggestTwoMinute` table and fallback |
 | `activityIcon.test.ts` | every icon has keywords, lowercase with diacritics, each on one icon only; `autoIcon` on the sample day and the O2 chips; longest keyword, then the earlier; whole words with their own diacritics ("Kiểm tra" is not "trà", "Bánh mì" is not noodles, "Uống cafein" is not coffee); labels typed without diacritics, where a one-word keyword with diacritics never matches ("di ve" is not "vẽ"); keywords unique as matched, with and without diacritics; nothing for an unknown label; `shownIcon` order |
-| `scorecard.test.ts` | midpoint insert; rebalance; inserts never pass the sleep bookend; 00:30 placed after 23:00 with dayStart 04:00; `outOfOrder`; `ratingCounts`; `gapPx(0)=0`, `gapPx(25)=20`, `gapPx(200)=40` |
+| `scorecard.test.ts` | midpoint insert; rebalance; inserts never pass the sleep bookend; 00:30 placed after 23:00 with dayStart 04:00; `outOfOrder`; `beforeWake`; `afterSleep` (23:30 and 00:30 against 23:00 reported; 22:30, exactly 23:00, untimed, bookends, unknown ids and an untimed bookend not; up 14:00 to bed 05:00 never); `ratingCounts`; `gapPx(0)=0`, `gapPx(25)=20`, `gapPx(200)=40` |
 | `rhythm.test.ts` | onTrack; done today repairs; yesterday unlogged gives `unconfirmed` (pending = [yesterday]); confirmed missed gives `missedOnce`; two confirmed gives `missedTwice`; one confirmed plus one unconfirmed gives `unconfirmed`; unlogged older than 7 days gives implicit `missedTwice`; skipped days transparent; pause transparent; before start; weekday habit on Monday with Thu+Fri missed gives `missedTwice`; a schedule change judged per day; bonus rep on an unscheduled day counts in `totalReps` but not `recent`; `recoveries` counts done-after-miss and is unaffected by unconfirmed; `canAnchor` 10/14; `upgradeEligibility` false at 12/14 with 20 days on level, true at 21, and reset by `shrinkHabit` |
 | `votes.test.ts` | `votes` never decreases when a miss is added; retired habits and archived identities keep votes; `pace` window edges; `tallyLayout` for strip at width 218 (9 groups, capacity 45) and field hidden counts; `strokeJitter` determinism and range |
-| `anchors.test.ts` | scoring and order; frequency override bucket; vague penalty; unavailable habit reasons; sleep excluded; `wouldCycle`; `stackTail` depth-first; `suggestReanchor`; `effectiveTime` chain and an unknown time propagating undefined; `rankFirstHabitAnchors` |
-| `timeline.test.ts` | a two-deep chain stays contiguous after the anchor; siblings by stackOrder; moving the anchor entry moves the whole chain; prep line placement; gap item over 120 minutes; now marker only when bracketed; interpolation never sets a displayed time; collapsed run rules (not adjacent to a habit or now); sleep band minutes; orphan after a corrupted import; retired habits hidden while their check-ins survive in votes; `nextUp` |
-| `commands.test.ts` | `archiveEntry` throws with dependents and re-anchors with `reanchorTo`; `retireHabit` lifts children; `reanchorHabit` cycle; `logDay` window; shrink and level-up append; `createHabitFromDraft` creates identity, tasks, startDate and stackOrder |
+| `anchors.test.ts` | scoring and order; frequency override bucket; vague penalty; unavailable habit reasons; sleep excluded; `wouldCycle`; `stackTail` depth-first; `suggestReanchor`; `effectiveTime` chain and an unknown time propagating undefined; `rankFirstHabitAnchors`; `spreadFirstHabitAnchors` on the sample day (Uống cốc nước, Ăn trưa, Ăn tối; 9 more in day order), unrated (the earliest timed entry of each part), one part only, an untimed entry taking the part above, the tie order, the weekday fallback, nothing eligible |
+| `timeline.test.ts` | a two-deep chain stays contiguous after the anchor; siblings by stackOrder; moving the anchor entry moves the whole chain; prep line placement; gap item over 120 minutes; now marker only when bracketed; interpolation never sets a displayed time; collapsed run rules (not adjacent to a habit or now); nothing folds with no habit, or with one starting today or tomorrow, and the day folds from a habit's second day; sleep band minutes; orphan after a corrupted import; retired habits hidden while their check-ins survive in votes; `nextUp` |
+| `commands.test.ts` | `createBookends` makes both bookends once, without times unless given (`wakeMin`, `sleepMin`); `archiveEntry` throws with dependents and re-anchors with `reanchorTo`; `retireHabit` lifts children; `reanchorHabit` cycle; `logDay` window; shrink and level-up append; `createHabitFromDraft` creates identity, tasks, startDate and stackOrder |
 | `draft.test.ts` | `visibleSteps` auto-skip; missing keys per step; warning priority and `dismissed`; `canCommit` |
 | `accumulation.test.ts` | `compound(0.01,365)` ≈ 37.78 (±0.01); `compound(-0.01,365)` ≈ 0.0255; `formatCompound` gives "37,8" and "0,03" |
 | `validation.test.ts` / `migrations.test.ts` | malformed, newer version, missing optional fields defaulted; every fixture migrates and validates |
@@ -2021,11 +2116,11 @@ src/config.ts                      APP_NAME 'Nếp', STORAGE_PREFIX 'nep:', APP_
 
 src/domain/types.ts                all types in §7
 src/domain/errors.ts               DomainError + codes
-src/domain/time.ts                 DateKey/Minute helpers, logical day, isLoggable, startDateFor; v1.2 weekStart, logicalDateOf
+src/domain/time.ts                 DateKey/Minute helpers, logical day, isLoggable, startDateFor; v1.2 weekStart, logicalDateOf; dayPartAt
 src/domain/schedule.ts             schedule sets, covers, intersect, effective-dated lookups, isScheduled
-src/domain/text.ts                 Vietnamese normalisation, detectors, parseTimedLine, splitCompound, suggestions
-src/domain/scorecard.ts            ordering, insertAfter, placeByTime, outOfOrder, beforeWake, inversions, counts, gapPx
-src/domain/anchors.ts              candidates, ranking, first-habit ranking, cycle, chain, tail, reanchor, issues
+src/domain/text.ts                 Vietnamese normalisation, detectors, parseTimedLine, parseClock, splitCompound, suggestions
+src/domain/scorecard.ts            ordering, insertAfter, placeByTime, outOfOrder, beforeWake, afterSleep, inversions, counts, gapPx
+src/domain/anchors.ts              candidates, ranking, first-habit ranking and spread over the day, cycle, chain, tail, reanchor, issues
 src/domain/timeline.ts             buildTimeline, nextUp
 src/domain/rhythm.ts               dayStatus, todayState, rhythm, recent, recoveries, canAnchor, upgrade, calendar, pending
 src/domain/votes.ts                votes, pace, voteStrokes, tallyLayout, strokeJitter, identitySummaries, habitsInDayOrder
@@ -2080,7 +2175,7 @@ src/ui/TextInput.tsx               17px input, optional fixed prefix ("Tôi là 
 src/ui/TimeInput.tsx               native time input wrapper
 src/ui/Segmented.tsx               radiogroup segmented control
 src/ui/ScheduleField.tsx           segmented + custom day chips
-src/ui/ChipRow.tsx                 single horizontally scrolling chip row
+src/ui/ChipRow.tsx                 single horizontally scrolling chip row, or a 3-column grid under a question (in Field.tsx)
 src/ui/Sheet.tsx                   <dialog> bottom sheet tied to a route
 src/ui/Dialog.tsx                  centered <dialog> for confirms (no window.confirm)
 src/ui/Toast.tsx                   role=status toast with up to 2 actions; v1.2 the three feel choices (in Overlay.tsx)
@@ -2105,14 +2200,15 @@ src/app/routes.ts                  path constants, typed navigate, closeSheet()
 src/app/StatusScreens.tsx          Recovery and ReadOnly screens
 
 src/features/onboarding/Welcome.tsx      O1 incl. iOS block
-src/features/onboarding/ListPass.tsx     O2 (also used by /edit-day, and by /scorecard/again in v1.2)
+src/features/onboarding/ListPass.tsx     O2 with its two opening time questions (also used by /edit-day, and by /scorecard/again in v1.2)
 src/features/onboarding/IdentityStep.tsx O3
 src/features/onboarding/RatePass.tsx     O4 (also used by /edit-day/rate, and by /scorecard/again/rate in v1.2)
-src/features/onboarding/Summary.tsx      O5 with first-habit suggestions
-src/features/onboarding/chips.ts         memory-jogger chip data and day-part selection
-src/features/today/TodayScreen.tsx       T1 container, blocks, scroll-on-open, sheets outlet
+src/features/onboarding/Summary.tsx      O5: count tiles, first-habit suggestions, the Bớt row, the way out
+src/features/onboarding/AnchorSuggestions.tsx  first-habit cards and "{n} việc khác" (O5)
+src/features/onboarding/chips.ts         memory-jogger chip data and day-part selection (dayPartAt from domain/time)
+src/features/today/TodayScreen.tsx       T1 container, blocks, first-habit marks, scroll-on-open, sheets outlet
 src/features/today/Timeline.tsx          renders TimelineItem[] as <ol>
-src/features/today/EntryRow.tsx          entry row
+src/features/today/EntryRow.tsx          entry row, its "+ Thói quen" pill
 src/features/today/HabitRow.tsx          habit row with height budget, vote line swap, amber block
 src/features/today/NowMarker.tsx         now line
 src/features/today/GapRow.tsx            compressed gap, collapsed run, sleep band
@@ -2193,17 +2289,19 @@ e2e/app.spec.ts                    optional Playwright at 390x844 light/dark, of
 Onboarding and first run
 - [ ] A fresh profile opens O1. On an iOS Safari user agent outside standalone, the add-to-home-screen block shows before any input.
 - [ ] O1 has "Khôi phục từ tệp" and "Xem thử với dữ liệu mẫu". Both work before onboarding.
-- [ ] O2 shows the bookends "Thức dậy 06:30" and "Đi ngủ 23:00". "6h45 đánh răng" + Enter adds "06:45 Đánh răng" and keeps the keyboard and focus. "đọc sách 20 phút" gets no time.
+- [ ] O2 opens with "Thức dậy" and "Đi ngủ" showing "--:--" and asks "Mấy giờ bạn thức dậy?" over six time chips in a 3 × 2 grid that fits a 320px screen; the keyboard stays closed. Tapping 06:30 sets it and asks "Mấy giờ bạn đi ngủ?"; tapping 23:00 opens the keyboard on "Việc tiếp theo". A double tap on 06:30 answers only the wake question. "sớm" in the time field shows "Chưa đọc được giờ, thử gõ 6h20", and a screen reader says it. "23h đọc sách" at the bed time question adds "Đọc sách" just before "Đi ngủ" while the caret stays in the morning. Reloading after the first answer asks only the second.
+- [ ] Then "6h45 đánh răng" + Enter adds "06:45 Đánh răng" and keeps the keyboard and focus. "đọc sách 20 phút" gets no time. "23h30 đi ngủ" changes the bed time and adds no line.
 - [ ] The chip row is one horizontal line. Used chips disappear.
-- [ ] "dậy và tắm" offers the split. A time earlier than an entry above shows the "Chuyển lên đúng chỗ?" prompt.
+- [ ] "dậy và tắm" offers the split. A time earlier than an entry above shows "Sớm hơn việc ở trên (…)." with `Chuyển lên`. "6h20 uống cốc nước" typed at the end of the day asks one question, "Sớm hơn giờ dậy (06:30).", and `Dậy lúc 06:20` moves the line up with the toast "Đã xếp “Uống cốc nước” sau “Thức dậy”" while the next line still goes at the end. "23h30 tắt đèn" asks "Muộn hơn giờ ngủ (23:00).". `Giữ nguyên` is Chì and stays on the same row as the fix at 320px.
 - [ ] Reloading mid-O2 resumes O2 with every entry.
 - [ ] The first-run order is list, then identity, then rate. The progress label reads "Bước n trên 3".
 - [ ] O4 rating buttons stay in place for every entry, auto-advance, and "Quay lại" re-rates the previous entry. Skipping the identity shows "Về lâu dài, việc này có giúp bạn không?".
-- [ ] O5 shows the counts sentence and 3 ranked anchors with reasons. Tapping one opens the wizard with the anchor prefilled.
+- [ ] O5 shows the count tiles without the bookends and up to 3 cards, one per part of the day where it can. Tapping one opens the wizard with the anchor prefilled. `{n} việc khác` lists the rest. With '−' entries, the Bớt row names them.
 
 Home
 - [ ] The home header shows the date and the identity line. There is no "+ − =" tally on home.
 - [ ] Ngày draws no rating glyph beside an entry; the rating is in the row's accessible name.
+- [ ] With no habit, Ngày shows every entry, "Chạm + để thêm thói quen đầu tiên." and "+ Thói quen" on up to three rows, the O5 picks. A tap opens the wizard with that entry prefilled. The line and the pills go with the first habit, and the day starts folding on that habit's second day. `#/suggest` lands on `#/`.
 
 Wizard
 - [ ] From the home entry row to the saved habit takes ≤7 taps with one identity and an anchor that has a location. The identity step is skipped and the progress reads "Bước 1 trên 4".
@@ -2223,7 +2321,7 @@ Timeline geometry and check-off
 - [ ] The ô-li grid appears only behind tallies, in both themes.
 - [ ] A row shows at most label + 3 lines, except the amber block.
 - [ ] The jump pill sits at the top while the next pending habit is out of view, points up or down to it, and scrolls to it.
-- [ ] A run of 4 or more far-off entries collapses to "{n} việc khác".
+- [ ] Once a habit is past its first day, a run of 4 or more far-off entries collapses to "{n} việc khác".
 - [ ] The now line appears only when bracketed by known times. Interpolated times are never shown.
 - [ ] Gaps over 2h show "{n} tiếng". The sleep band reads "Ngủ khoảng {n} tiếng", never "giờ", which reads as a clock time.
 
@@ -2342,6 +2440,7 @@ This section is the build spec for v1.1 and replaces the Flow D outline in §5. 
 
 1. **Entry sheet (T1a).** It shows the secondary button `Bớt việc này` with a Phụ Chì helper under it.
 2. **About card `bot`.** Its tool button `Chọn việc muốn bớt` opens B0 (`#/break/pick`), a full screen that lists the '−' entries.
+3. **O5 (2026-10-25).** The row `Bớt một việc đi ngược` finishes onboarding, puts Ngày underneath, then starts the plan of the only '−' entry, or opens B0 when there are two or more (§4 O5).
 
 The timeline row of a '−' entry without a live plan is unchanged.
 
@@ -5070,5 +5169,5 @@ Each concept now has one name across all screens:
 | Re-told ordinary day | "Ngày bình thường, {date}" | "Kể lại ngày bình thường" | The history row uses the words of the row that starts a retelling. |
 | Tabs named inside sentences | "trong Ngày", "từ Ngày", "trong Bản thân", "Về Ngày" | "ở mục Ngày", "ở mục Bản thân", "Về mục Ngày"; sections inside a screen are "nhóm" ("nhóm Đã cất") | "trong Ngày" reads as "during the day". |
 | Event entry | "Đây là việc xảy ra với tôi" | "việc tự xảy ra" | "xảy ra với tôi" sounds like a mishap. |
-| Neutral rating "=" | "không ảnh hưởng" | "không giúp cũng không cản" | The O5 summary uses the words on the button just tapped. |
+| Neutral rating "=" | "không ảnh hưởng" | "không giúp cũng không cản" | The O5 summary uses the words on the button just tapped. Since 2026-10-25 its tiles say "= Bình thường" (`today.entry.ratingShort`), and the hidden sentence read with them keeps the button's words. |
 | Resume a paused habit | "bật lại" | "Tiếp tục" | The pause dialog named a control that does not exist. |

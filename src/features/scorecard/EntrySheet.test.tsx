@@ -5,6 +5,7 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { vi as copy } from '../../copy/vi';
 import { appData, avoided, byId, entry, habit, identity, plan } from '../../domain/__fixtures__/builders';
+import { sortedEntries } from '../../domain/scorecard';
 import type { AppData } from '../../domain/types';
 import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
@@ -297,15 +298,19 @@ describe('T1a review fixes', () => {
     expect(screen.getByLabelText(t.timeField)).toHaveFocus();
   });
 
-  it('after "Chuyển" places an entry right after waking up, asks about the wake time next', async () => {
+  it('asks only about the wake time for an entry both early and out of order, and places it after waking up', async () => {
     setup('e2', day(), 'gio');
     const time = screen.getByLabelText(t.timeField);
     await userEvent.clear(time);
     await userEvent.type(time, '06:00');
     await userEvent.tab();
-    expect(screen.getByText(t.outOfOrder('06:00', '07:00'))).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: t.outOfOrderMove }));
     expect(screen.getByText(t.beforeWake('06:00', 'Thức dậy', '06:30'))).toBeInTheDocument();
+    expect(screen.queryByText(t.outOfOrder('06:00', '07:00'))).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: t.beforeWakeMove }));
+    expect(store().entries.wake?.timeMin).toBe(360);
+    expect(sortedEntries(store().entries).map((e) => e.id)).toEqual(['wake', 'e2', 'e1', 'sleep']);
+    expect(screen.queryByText(t.outOfOrder('06:00', '07:00'))).toBeNull();
+    expect(screen.getByLabelText(t.timeField)).toHaveFocus();
   });
 
   it('"Chọn việc khác" hands focus to the selected row of the full list', async () => {

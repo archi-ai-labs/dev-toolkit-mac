@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from 'react';
 import { paths, useNav } from '../../app/routes';
-import { rankFirstHabitAnchors } from '../../domain/anchors';
+import { spreadFirstHabitAnchors } from '../../domain/anchors';
 import { setOnboardingStep } from '../../domain/commands';
 import type { Candidate, OnboardingStep } from '../../domain/types';
 import { apply } from '../../store/appStore';
-import { useData, useToday } from '../../store/selectors';
+import { useData } from '../../store/selectors';
 
 type FlowStep = Exclude<OnboardingStep, 'done'>;
 
@@ -30,11 +30,11 @@ export function useStepTo(): (step: FlowStep) => void {
   );
 }
 
-/** rankFirstHabitAnchors(data, today, 3) for O5 and the home "Gợi ý chỗ gắn" sheet. */
-export function useFirstHabitAnchors(): Candidate[] {
+/** spreadFirstHabitAnchors(data, 3) for O5 and for the "+ Thói quen" marks on a day with no habit yet:
+ *  three picks over the day, and the rest of the usable entries. */
+export function useFirstHabitAnchors(): { top: Candidate[]; rest: Candidate[] } {
   const data = useData();
-  const { today } = useToday();
-  return useMemo(() => rankFirstHabitAnchors(data, today, 3), [data, today]);
+  return useMemo(() => spreadFirstHabitAnchors(data, 3), [data]);
 }
 
 // #/edit-day/rate returns to #/edit-day when it finishes. When the list pass pushed it, going back in

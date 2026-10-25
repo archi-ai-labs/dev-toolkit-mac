@@ -216,6 +216,45 @@
   color: var(--color-pencil);
 }
 
+/* "+ Thói quen" on the entries suggested for a first habit (SPEC §4 T1, empty state): a 28px Mực tím
+   pill at the right edge, centred on the label's first line (y22, a bookend's at y31), with a 44px hit
+   area. The marked row keeps 6.5rem (104px at the default text size) clear on the right so its label
+   never runs under the pill, which grows with the text size. --row-top is the gap the li carries above
+   the row. */
+.marked .row {
+  padding-right: 6.5rem;
+}
+.mark {
+  position: absolute;
+  top: calc(var(--row-top, 0px) + 8px);
+  right: 0;
+  box-sizing: border-box;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1.5px solid var(--color-violet);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-violet) 14%, var(--color-paper));
+  color: var(--color-violet);
+  font: var(--text-small);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.bookend .mark {
+  top: calc(var(--row-top, 0px) + 17px);
+}
+.mark::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.mark:active {
+  transform: scale(0.96);
+}
+
 /* ----- plan mode (SPEC §13.5): an entry with a live break plan. Mực and Chì only; the focus ring is the
    one Mực tím on the row. The label row has the same geometry as a habit row (first line centred at
    y24, with the node); under it a card with a Chì edge: the total, the avoid button, then Line Q. */
@@ -359,7 +398,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .avoid:active {
+  .avoid:active,
+  .mark:active {
     transform: none;
   }
 }

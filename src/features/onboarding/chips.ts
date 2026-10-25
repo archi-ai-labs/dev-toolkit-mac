@@ -1,11 +1,13 @@
 import { vi } from '../../copy/vi';
 import { foldVi } from '../../domain/text';
+import { dayPartAt, type DayPart } from '../../domain/time';
 import type { Id, Minute, Schedule, ScorecardEntry } from '../../domain/types';
 
 // Memory-jogger chips for the list pass (SPEC §4 O2). The row follows the caret's time of day and
 // hides chips whose label is already in the day.
 
-export type DayPart = 'morning' | 'work' | 'evening';
+// The day parts live in the domain, which also spreads the first-habit suggestions over them.
+export { dayPartAt, type DayPart };
 export type ChipKey = keyof typeof vi.onboarding.chips;
 
 export interface MemoryChip {
@@ -71,18 +73,6 @@ const BY_PART: Record<DayPart, readonly ChipKey[]> = {
     'intoBed',
   ],
 };
-
-const MORNING_END: Minute = 11 * 60;
-const WORK_END: Minute = 17 * 60;
-
-/** Morning before 11:00, work 11:00 to 17:00, evening after 17:00. Times between midnight and the
- *  logical day start belong to the night before, so they count as evening. */
-export function dayPartAt(min: Minute, dayStartMin: Minute): DayPart {
-  if (min < dayStartMin) return 'evening';
-  if (min < MORNING_END) return 'morning';
-  if (min <= WORK_END) return 'work';
-  return 'evening';
-}
 
 /** The caret entry's time, or the last known time above it. */
 export function caretMinute(sorted: readonly ScorecardEntry[], caretId: Id | undefined): Minute | undefined {

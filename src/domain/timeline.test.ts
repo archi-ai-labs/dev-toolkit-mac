@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { moveEntry, retireHabit } from './commands';
+import { addDays } from './time';
 import { buildTimeline, nextUp } from './timeline';
 import {
   NOW_ISO,
@@ -336,6 +337,20 @@ describe('collapsed runs', () => {
     expect(build(anchorAtG, EARLY).some((it) => it.kind === 'collapsed')).toBe(false);
   });
 
+  it('shows the whole day until a habit is past its first day', () => {
+    const collapses = (habits: Habit[]) =>
+      build({ ...runDay(), habits: Object.fromEntries(habits.map((h) => [h.id, h])) }, EARLY).some((it) => it.kind === 'collapsed');
+    // No habit yet: nothing folds.
+    expect(collapses([])).toBe(false);
+    // The only habit starts today, or tomorrow (added after its anchor had passed).
+    expect(collapses([makeHabit({ id: 'h', anchor: entryRef('b'), startDate: TODAY })])).toBe(false);
+    expect(collapses([makeHabit({ id: 'h', anchor: entryRef('b'), startDate: addDays(TODAY, 1) })])).toBe(false);
+    // A retired habit from long ago does not count.
+    expect(collapses([makeHabit({ id: 'h', anchor: entryRef('b'), lifecycle: 'retired' })])).toBe(false);
+    // From its second day on, the far-off entries fold.
+    expect(collapses([makeHabit({ id: 'h', anchor: entryRef('b'), startDate: back(1) })])).toBe(true);
+  });
+
   it('drops gap items inside a collapsed run but keeps the one before it', () => {
     const data = makeData({
       entries: [
@@ -469,7 +484,8 @@ describe('break plans (SPEC §13.5)', () => {
   });
 
   describe('collapsing', () => {
-    // wake, a..g (07:00–08:00, no habits), sleep: a..g is one quiet run.
+    // wake (anchors h, so the day folds), a..g (07:00–08:00), sleep: b..g is one quiet run, a being
+    // next to h's anchor.
     const quietDay = () =>
       makeData({
         entries: [
@@ -477,21 +493,27 @@ describe('break plans (SPEC §13.5)', () => {
           ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id, i) => makeEntry({ id, order: 2000 + i * 1000, timeMin: hm(7, i * 10) })),
           sleep(),
         ],
+        habits: [makeHabit({ id: 'h', anchor: entryRef('wake') })],
       });
 
     it('without plans the whole run collapses', () => {
-      expect(seq(build(quietDay(), EARLY))).toContain('C:a,b,c,d,e,f,g');
+      expect(seq(build(quietDay(), EARLY))).toContain('C:b,c,d,e,f,g');
     });
 
     it('a live-plan entry and its direct neighbours never collapse', () => {
       const mid = build(withPlans(quietDay(), plan('p', 'd')), EARLY);
       expect(mid.some((it) => it.kind === 'collapsed')).toBe(false);
       const first = build(withPlans(quietDay(), plan('p', 'a')), EARLY);
-      expect(seq(first)).toEqual(['E:wake', 'E:a', 'E:b', 'C:c,d,e,f,g', 'gap:900', 'E:sleep', 'sleep:450']);
+      expect(seq(first)).toEqual(['E:wake', 'H:h', 'E:a', 'E:b', 'C:c,d,e,f,g', 'gap:900', 'E:sleep', 'sleep:450']);
     });
 
     it('an ended plan does not keep the entry visible', () => {
-      expect(seq(build(withPlans(quietDay(), ended('p', 'd')), EARLY))).toContain('C:a,b,c,d,e,f,g');
+      expect(seq(build(withPlans(quietDay(), ended('p', 'd')), EARLY))).toContain('C:b,c,d,e,f,g');
+    });
+
+    it('a live plan with no habit yet leaves the whole day showing', () => {
+      const day = { ...quietDay(), habits: {} };
+      expect(build(withPlans(day, plan('p', 'd')), EARLY).some((it) => it.kind === 'collapsed')).toBe(false);
     });
   });
 });

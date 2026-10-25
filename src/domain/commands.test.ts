@@ -101,13 +101,23 @@ const scorecard = () =>
   });
 
 describe('scorecard commands', () => {
-  it('createBookends creates wake and sleep once', () => {
+  it('createBookends creates wake and sleep once, without a time: O2 asks for both', () => {
     const first = run(createBookends, emptyData(NOW_ISO), {});
     expect(sortedEntries(first.entries).map((e) => [e.role, e.label, e.timeMin, e.order, e.kind, e.schedule])).toEqual([
-      ['wake', 'Thức dậy', hm(6, 30), 1000, 'action', { kind: 'daily' }],
-      ['sleep', 'Đi ngủ', hm(23), 1_000_000, 'action', { kind: 'daily' }],
+      ['wake', 'Thức dậy', undefined, 1000, 'action', { kind: 'daily' }],
+      ['sleep', 'Đi ngủ', undefined, 1_000_000, 'action', { kind: 'daily' }],
     ]);
+    expect(sortedEntries(first.entries).every((e) => !('timeMin' in e))).toBe(true);
     expect(createBookends(first, {}, makeCtx())).toBe(first);
+  });
+
+  it('createBookends takes the times it is given', () => {
+    const timed = run(createBookends, emptyData(NOW_ISO), { wakeMin: hm(6, 30), sleepMin: hm(23) });
+    expect(sortedEntries(timed.entries).map((e) => [e.role, e.timeMin])).toEqual([
+      ['wake', hm(6, 30)],
+      ['sleep', hm(23)],
+    ]);
+    expect(codeOf(() => run(createBookends, emptyData(NOW_ISO), { wakeMin: 1440 }))).toBe('INVALID_INPUT');
   });
 
   it('addEntry inserts after the caret, before sleep by default, with defaults', () => {

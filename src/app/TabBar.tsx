@@ -10,7 +10,8 @@ interface Tab {
   path: string;
   label: string;
   icon: IconName;
-  /** The entry, habit, plan and suggestion sheets open over Ngày, so Ngày stays the current tab under them. */
+  /** The entry, habit and plan sheets open over Ngày, so Ngày stays the current tab under them (and on the
+   *  old '/suggest' link, on its way to '/'). */
   current: (location: string) => boolean;
 }
 

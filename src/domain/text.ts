@@ -432,6 +432,41 @@ export function parseTimedLine(input: string): { label: string; timeMin?: Minute
   return whole;
 }
 
+/** Minutes after a bare hour or a spaced "h", read only as the answer to a time question (a timed line
+ *  keeps them in its label): "6 30", "6.30", "6h 30" and "6 rưỡi" are 06:30. */
+const CLOCK_MINUTES = /^(\d{1,2})(?:\s*[h.,:]\s*|\s+)(\d{2}|rưỡi|ruoi)(?![\p{L}\p{N}])/iu;
+const PLAIN_PERIOD = /^\s+(sang|trua|chieu|toi|dem)$/iu;
+
+/** The answer to "Mấy giờ bạn thức dậy?" or "Mấy giờ bạn đi ngủ?": a time at the start, a bare hour
+ *  included ("6"), and whatever was typed after it ("6h35 tắt báo thức" -> rest "tắt báo thức").
+ *  For bed time, 7 to 11 is the evening and 12 is midnight ("11" -> 23:00, "12" -> 00:00), unless
+ *  the time names its part of the day ("11h sáng" -> 11:00). Null when no time leads the line, and
+ *  when digits follow the time: those are more likely its minutes in a form not read here than a line. */
+export function parseClock(input: string, role: 'wake' | 'sleep'): { timeMin: Minute; rest: string } | null {
+  const s = input
+    .normalize('NFC')
+    .trim()
+    .replace(CLOCK_MINUTES, (_m, h: string, mm: string) => (/\d/u.test(mm) ? `${h}h${mm}` : `${h}h ${mm}`));
+  const head = readTime(s, 0, true);
+  if (head?.kind !== 'time') return null;
+  let timeMin = head.min;
+  // By the accent rule, "11h dem" in a line typed without diacritics is 23:00. Only with nothing after
+  // it: in "6h toi tat bao thuc", "toi" is "tôi".
+  const plain = viText(s).accented ? undefined : PLAIN_PERIOD.exec(s.slice(head.end))?.[1]?.toLowerCase();
+  const adjust = plain === undefined ? undefined : Object.entries(PERIODS).find(([p]) => foldVi(p) === plain)?.[1];
+  const typedHour = Number(/^\d+/u.exec(s)?.[0]);
+  if (adjust && typedHour <= 12) timeMin = (timeMin + (adjust(typedHour) - typedHour) * 60 + 1440) % 1440;
+  const hour = Math.floor(timeMin / 60);
+  const namesPart = plain !== undefined || /(?:sáng|trưa|chiều|tối|đêm)$/iu.test(s.slice(0, head.end));
+  if (role === 'sleep' && !namesPart) {
+    if (hour >= 7 && hour <= 11) timeMin += 12 * 60;
+    else if (hour === 12) timeMin -= 12 * 60;
+  }
+  const end = plain === undefined ? head.end : s.length;
+  const rest = s.slice(end).replace(new RegExp(`^${SEPARATORS}+`, 'u'), '').replace(/\s+/gu, ' ').trim();
+  return /^\d/u.test(rest) ? null : { timeMin, rest };
+}
+
 // ---------- splitCompound ----------
 
 const COMPOUND_ACCENTED = /\s+(?:và|rồi)\s+|\s*,\s*/giu;

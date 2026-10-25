@@ -138,24 +138,25 @@ export function appendUnder(data: AppData, target: AnchorRef, movers: readonly H
 
 // ----- scorecard -----
 
-const BOOKEND_WAKE_MIN = 6 * 60 + 30;
-const BOOKEND_SLEEP_MIN = 23 * 60;
-
-/** Idempotent. "Thức dậy" role wake 06:30 order 1000, "Đi ngủ" role sleep 23:00 order 1_000_000, both daily, kind action. */
-export const createBookends: Command<Record<string, never>> = (data, _input, ctx) => {
+/** Idempotent. "Thức dậy" role wake order 1000, "Đi ngủ" role sleep order 1_000_000, both daily, kind
+ *  action. No time unless one is given: O2 asks for both before the day is told (SPEC §4 O2). */
+export const createBookends: Command<{ wakeMin?: Minute; sleepMin?: Minute }> = (data, input, ctx) => {
   const active = Object.values(data.entries).filter((e) => !e.archivedAt);
-  const make = (role: 'wake' | 'sleep'): ScorecardEntry => ({
-    id: ctx.newId(),
-    order: role === 'wake' ? WAKE_ORDER : SLEEP_ORDER,
-    role,
-    label: role === 'wake' ? 'Thức dậy' : 'Đi ngủ',
-    kind: 'action',
-    timeMin: role === 'wake' ? BOOKEND_WAKE_MIN : BOOKEND_SLEEP_MIN,
-    schedule: { kind: 'daily' },
-    rating: null,
-    createdAt: ctx.now,
-    updatedAt: ctx.now,
-  });
+  const make = (role: 'wake' | 'sleep'): ScorecardEntry => {
+    const timeMin = role === 'wake' ? input.wakeMin : input.sleepMin;
+    return {
+      id: ctx.newId(),
+      order: role === 'wake' ? WAKE_ORDER : SLEEP_ORDER,
+      role,
+      label: role === 'wake' ? 'Thức dậy' : 'Đi ngủ',
+      kind: 'action',
+      ...(timeMin === undefined ? {} : { timeMin: requireMinute(timeMin, `${role}Min`) }),
+      schedule: { kind: 'daily' },
+      rating: null,
+      createdAt: ctx.now,
+      updatedAt: ctx.now,
+    };
+  };
   const missing = (['wake', 'sleep'] as const).filter((role) => !active.some((e) => e.role === role));
   return missing.length === 0 ? data : putEntries(data, missing.map(make));
 };

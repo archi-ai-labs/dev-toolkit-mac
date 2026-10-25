@@ -4,6 +4,7 @@ import { canAnchor } from './rhythm';
 import { covers, currentLevel, DAILY, isPaused, scheduleDays, scheduleOn } from './schedule';
 import { sortedEntries, wakeEntry } from './scorecard';
 import { isVagueAnchor, naturalPair, samePlace } from './text';
+import { DAY_PARTS, dayPartAt, type DayPart } from './time';
 import type {
   AnchorIssue,
   AnchorRef,
@@ -262,19 +263,71 @@ export function anchorCandidates(
   return { ranked, needsOverride, unavailable };
 }
 
-/** Entries only; excludes sleep, rating '−', vague and entries with a live break plan (whatever their
- *  rating now); daily required (falls back to weekdays when fewer than n); same score without the
- *  location/pair terms. */
-export function rankFirstHabitAnchors(data: AppData, _today: DateKey, n = 3): Candidate[] {
+/** The entries a first habit may go after, in day order: no sleep, no rating '−', nothing vague and no
+ *  entry with a live break plan (whatever its rating now); daily ones, or those covering the weekdays
+ *  when fewer than n are daily. */
+function firstHabitPool(data: AppData, n: number): ScorecardEntry[] {
   const usable = sortedEntries(data.entries).filter(
     (e) => e.role !== 'sleep' && e.rating !== '-' && !isVagueAnchor(e.label) && !livePlanFor(data, e.id),
   );
   const daily = usable.filter((e) => scheduleDays(e.schedule).size === 7);
-  const pool = daily.length >= n ? daily : usable.filter((e) => covers(e.schedule, WEEKDAYS).ok);
-  return pool
+  return daily.length >= n ? daily : usable.filter((e) => covers(e.schedule, WEEKDAYS).ok);
+}
+
+/** Entries only, from firstHabitPool; same score without the location/pair terms. */
+export function rankFirstHabitAnchors(data: AppData, _today: DateKey, n = 3): Candidate[] {
+  return firstHabitPool(data, n)
     .map((e) => entryCandidate(e))
     .sort(byScore)
     .slice(0, n);
+}
+
+interface PoolPick {
+  entry: ScorecardEntry;
+  c: Candidate;
+  part: DayPart;
+  /** Day order. */
+  at: number;
+}
+
+/** Equal scores go to an entry rated '+', then one with a time of its own, then anything but the wake
+ *  bookend (every day has one; a line the user told says more), then the earlier one. */
+const byFirstHabit = (a: PoolPick, b: PoolPick) =>
+  b.c.score - a.c.score ||
+  Number(b.entry.rating === '+') - Number(a.entry.rating === '+') ||
+  Number(b.entry.timeMin !== undefined) - Number(a.entry.timeMin !== undefined) ||
+  Number(a.entry.role === 'wake') - Number(b.entry.role === 'wake') ||
+  a.at - b.at;
+
+/** The first-habit suggestions spread over the day (SPEC §8.7, §4 O5): the best entry of each part of
+ *  the day (dayPartAt), the best of what is left when a part has none, so `top` holds min(n, pool)
+ *  entries. An entry without a time takes the part of the nearest timed entry above it, else morning.
+ *  `top` and `rest` (the other pool entries) are both in day order. */
+export function spreadFirstHabitAnchors(data: AppData, n = 3): { top: Candidate[]; rest: Candidate[] } {
+  const partOf = new Map<Id, DayPart>();
+  let lastTime: Minute | undefined;
+  for (const e of sortedEntries(data.entries)) {
+    lastTime = e.timeMin ?? lastTime;
+    partOf.set(e.id, lastTime === undefined ? 'morning' : dayPartAt(lastTime, data.settings.dayStartMin));
+  }
+  const pool: PoolPick[] = firstHabitPool(data, n).map((entry, at) => ({
+    entry,
+    c: entryCandidate(entry),
+    part: partOf.get(entry.id) ?? 'morning',
+    at,
+  }));
+  const best = [...pool].sort(byFirstHabit);
+  // The first of each part in `best` is that part's winner; with more parts than n the best winners stay.
+  const winners = DAY_PARTS.flatMap((part) => best.find((p) => p.part === part) ?? []).sort(byFirstHabit);
+  const picked = new Set(winners.slice(0, n));
+  for (const p of best) {
+    if (picked.size >= n) break;
+    picked.add(p);
+  }
+  return {
+    top: pool.filter((p) => picked.has(p)).map((p) => p.c),
+    rest: pool.filter((p) => !picked.has(p)).map((p) => p.c),
+  };
 }
 
 /** Walk the anchor chain upward from `anchor`; true if `habitId` is reached. A chain that already

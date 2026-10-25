@@ -157,6 +157,21 @@ export function beforeWake(entries: Entries, id: Id, dayStartMin: Minute): { wak
     : null;
 }
 
+/** The sleep bookend, when the timed entry `id` comes later in the day than it ("23:30 Tắt đèn" against
+ *  "23:00 Đi ngủ"); else null. The mirror of beforeWake, checked after it and before outOfOrder. Needs
+ *  both bookend times, and a sleep time after the wake time within the logical day: a night shift that
+ *  sleeps before it wakes (by dayRel) has no "too late" to report. */
+export function afterSleep(entries: Entries, id: Id, dayStartMin: Minute): { sleepId: Id; sleepMin: Minute } | null {
+  const target = entries[id];
+  if (!target || target.archivedAt || target.role || target.timeMin === undefined) return null;
+  const wake = wakeEntry(entries);
+  const sleep = sleepEntry(entries);
+  if (wake?.timeMin === undefined || sleep?.timeMin === undefined) return null;
+  const sleepRel = dayRel(sleep.timeMin, dayStartMin);
+  if (sleepRel <= dayRel(wake.timeMin, dayStartMin)) return null;
+  return dayRel(target.timeMin, dayStartMin) > sleepRel ? { sleepId: sleep.id, sleepMin: sleep.timeMin } : null;
+}
+
 /** Ids of timed entries whose dayRel is lower than an earlier timed entry's. */
 export function timeInversions(entries: Entries, dayStartMin: Minute): Id[] {
   const out: Id[] = [];

@@ -3,7 +3,8 @@
 // Shared words (Tiếp, Quay lại, Để sau, Giữ nguyên, rating labels, schedule labels) live in common.ts.
 
 export const onboarding = {
-  /** ratingCounts as one sentence (O5, and the T4 summary line). Every count is shown, zeros included. */
+  /** ratingCounts as one sentence (the T4 summary line, and read out on O5, where the two bookends are
+   *  not counted). Every count is shown, zeros included. */
   counts: (plus: number, minus: number, neutral: number, unrated = 0) =>
     `${plus} việc có giúp, ${neutral} việc không giúp cũng không cản, ${minus} việc đi ngược` +
     (unrated > 0 ? `, ${unrated} việc chưa đánh giá.` : '.'),
@@ -38,6 +39,18 @@ export const onboarding = {
     inputLabel: 'Việc tiếp theo',
     inputPlaceholder: 'Việc tiếp theo, ví dụ: Đánh răng',
     inputHint: 'Nhớ giờ thì gõ luôn: 6h45 đánh răng',
+    /** Before the day is told, the footer asks for the two bookend times, one question at a time. The
+     *  question names the grid of time chips; the input takes any other time. */
+    askWake: 'Mấy giờ bạn thức dậy?',
+    askSleep: 'Mấy giờ bạn đi ngủ?',
+    askWakeInput: 'Giờ thức dậy',
+    askSleepInput: 'Giờ đi ngủ',
+    clockExample: { wake: '6h20', sleep: '23h15' },
+    askOther: (example: string) => `Giờ khác, ví dụ: ${example}`,
+    timeUnread: (example: string) => `Chưa đọc được giờ, thử gõ ${example}`,
+    /** In the time column of a bookend without a time; its row's name says noTime instead. */
+    noTimeMark: '--:--',
+    noTime: 'chưa có giờ',
     addAfter: 'Thêm sau việc này',
     labelField: 'Tên việc',
     timeField: 'Khoảng mấy giờ',
@@ -45,13 +58,17 @@ export const onboarding = {
     compound: (first: string, second: string) => `Tách thành 2 việc: “${first}” và “${second}”?`,
     split: 'Tách',
     compoundHelp: 'Tách ra thì sau này bạn có thể gắn thói quen mới ngay sau từng việc.',
-    outOfOrder: (time: string, aboveTime: string) => `Việc lúc ${time} đang nằm sau việc lúc ${aboveTime}. Chuyển lên cho đúng giờ?`,
-    move: 'Chuyển',
+    /** The three time prompts under a line, at most one at a time: earlier than waking up, later than
+     *  going to bed, earlier than the timed line above. Each offers one fix and keepOrder. */
+    outOfOrder: (aboveTime: string) => `Sớm hơn việc ở trên (${aboveTime}).`,
+    move: 'Chuyển lên',
     keepOrder: 'Giữ nguyên',
-    /** The time is earlier than the wake bookend, which nothing can be placed above. */
-    beforeWake: (time: string, wake: string, wakeTime: string) =>
-      `Việc lúc ${time} sớm hơn “${wake}” (${wakeTime}). Đổi giờ “${wake}” thành ${time}?`,
-    moveWake: 'Đổi giờ',
+    beforeWake: (wakeTime: string) => `Sớm hơn giờ dậy (${wakeTime}).`,
+    moveWake: (time: string) => `Dậy lúc ${time}`,
+    afterSleep: (sleepTime: string) => `Muộn hơn giờ ngủ (${sleepTime}).`,
+    moveSleep: (time: string) => `Ngủ lúc ${time}`,
+    /** Toast when a line just typed moved by its time, while the caret stays where the user was. */
+    moved: (label: string, after: string) => `Đã xếp “${label}” sau “${after}”`,
     deleted: (label: string) => `Đã xóa “${label}”`,
     reanchorTitle: (n: number, label: string) =>
       `Có ${n} thói quen đang gắn sau “${label}”. Chuyển sang gắn sau việc nào?`,
@@ -109,11 +126,16 @@ export const onboarding = {
   },
 
   summary: {
-    title: 'Đây là một ngày của bạn',
-    body: 'Chưa cần thay đổi gì. Nhìn rõ mình đang làm gì đã là bước đầu.',
-    attachTitle: 'Gắn một thói quen nhỏ vào ngày của bạn',
-    attachBody: 'Chọn một việc bạn vẫn làm mỗi ngày. Bạn sẽ làm thói quen mới ngay sau việc đó.',
-    noAnchors: 'Chưa có việc nào hợp để gắn thói quen mới. Cần một việc diễn ra đều mỗi ngày và không bị đánh giá là đi ngược. Bạn có thể sửa trong Cài đặt, chọn Sửa ngày bình thường.',
+    title: 'Một ngày của bạn',
+    /** The count tile of entries not rated yet, the only one while nothing is rated (the other three
+     *  show vi.today.entry.ratingShort). */
+    unrated: 'Chưa đánh giá',
+    attachTitle: 'Làm thói quen đầu tiên khi nào?',
+    noAnchors: 'Chưa có việc nào hợp để gắn vào.',
+    editDay: 'Sửa ngày',
+    cutDown: 'Bớt một việc đi ngược',
+    /** Under cutDown: the first three names joined by ", ", then how many more there are. */
+    cutDownNames: (names: string, more: number) => (more > 0 ? `${names} và ${more} việc khác` : names),
     seeDay: 'Xem ngày của tôi',
   },
 

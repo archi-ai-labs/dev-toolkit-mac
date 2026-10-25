@@ -271,22 +271,30 @@ export function ScheduleField({ label, value, onChange, hideLabel }: ScheduleFie
   );
 }
 
-/** One horizontally scrolling row of chips (no wrap). `selected` (when given) becomes aria-pressed. */
+/** One horizontally scrolling row of chips (no wrap), or with `layout="grid"` three equal columns under
+ *  a label set as the question the chips answer (O2's "Mấy giờ bạn thức dậy?"). `selected` (when given)
+ *  becomes aria-pressed. */
 export interface ChipRowProps {
   label?: string;
   chips: readonly { key: string; label: string; selected?: boolean }[];
   onPick: (key: string) => void;
+  layout?: 'scroll' | 'grid';
 }
-export function ChipRow({ label, chips, onPick }: ChipRowProps) {
+export function ChipRow({ label, chips, onPick, layout = 'scroll' }: ChipRowProps) {
   const labelId = useId();
+  const grid = layout === 'grid';
   return (
     <div className={styles.chipRow}>
       {label && (
-        <p id={labelId} className={styles.chipLabel}>
+        <p id={labelId} className={grid ? styles.chipQuestion : styles.chipLabel}>
           {label}
         </p>
       )}
-      <div role={label ? 'group' : undefined} aria-labelledby={label ? labelId : undefined} className={styles.chips}>
+      <div
+        role={label ? 'group' : undefined}
+        aria-labelledby={label ? labelId : undefined}
+        className={grid ? styles.chipGrid : styles.chips}
+      >
         {chips.map((c) => (
           <button
             key={c.key}

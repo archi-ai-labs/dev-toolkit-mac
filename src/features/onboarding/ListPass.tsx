@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,11 +23,30 @@ import {
   moveEntry,
   placeEntryByTime,
   updateEntry,
+  updateSettings,
 } from '../../domain/commands';
 import { isDomainError } from '../../domain/errors';
-import { beforeWake, outOfOrder, ratingCounts, sleepEntry, timeInversions, wakeEntry } from '../../domain/scorecard';
+import {
+  afterSleep,
+  beforeWake,
+  outOfOrder,
+  ratingCounts,
+  sleepEntry,
+  sortedEntries,
+  timeInversions,
+  wakeEntry,
+} from '../../domain/scorecard';
 import { latestRun } from '../../domain/scorecardRuns';
-import { lowerFirst, parseTimedLine, splitCompound } from '../../domain/text';
+import {
+  capitalizeFirst,
+  foldVi,
+  lowerFirst,
+  normalizeVi,
+  parseClock,
+  parseTimedLine,
+  sameText,
+  splitCompound,
+} from '../../domain/text';
 import type { AnchorRef, AppData, Id, Minute, ScorecardEntry } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
 import { newId } from '../../platform/ids';
@@ -47,13 +67,39 @@ import s from './ListPass.module.css';
 const MIN_LISTED = 3;
 const FEW_LISTED = 8;
 
+type BookendRole = 'wake' | 'sleep';
+
+/** The time chips of the two questions O2 opens with, every half hour around the usual times. */
+const ASK_TIMES: Record<BookendRole, readonly Minute[]> = {
+  wake: [5 * 60 + 30, 6 * 60, 6 * 60 + 30, 7 * 60, 7 * 60 + 30, 8 * 60],
+  sleep: [22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30, 0, 30],
+};
+
+/** A time chip tapped this soon after the last one is the end of a double tap: the bed time grid reuses
+ *  the wake grid's buttons, so it would answer with the cell that took the tapped one's place. */
+const DOUBLE_TAP_MS = 400;
+
+/** A tap counts unless it comes within DOUBLE_TAP_MS of the last one that did (kept in `last`). */
+function countsAsTap(last: RefObject<number>): boolean {
+  const now = Date.now();
+  if (now - last.current < DOUBLE_TAP_MS) return false;
+  last.current = now;
+  return true;
+}
+
+/** Typed with a time, these retime the wake bookend instead of adding a line ("6h15 thức dậy"). */
+const WAKE_NAMES = ['Thức dậy', 'Dậy', 'Ngủ dậy', 'Thức giấc'];
+
 /** Where the user was when the prompt appeared decides where focus goes once it is answered. */
 type PromptSource = 'add' | 'edit';
 type Prompt =
   | { kind: 'compound'; id: Id; first: string; second: string; source: PromptSource }
   | { kind: 'order'; id: Id; aboveId: Id; source: PromptSource }
-  /** The time is earlier than the wake bookend, which nothing can move above: offer the wake time. */
-  | { kind: 'wake'; id: Id; wakeId: Id; source: PromptSource };
+  /** Earlier than the wake bookend, which nothing can move above: offer the line's time for waking up. */
+  | { kind: 'wake'; id: Id; wakeId: Id; source: PromptSource }
+  /** Later than the sleep bookend, which nothing can move below: offer it for going to bed. */
+  | { kind: 'sleep'; id: Id; sleepId: Id; source: PromptSource };
+type TimePrompt = Extract<Prompt, { kind: 'order' | 'wake' | 'sleep' }>;
 
 type FocusTarget = { id: Id; action: 'panel' | 'row' | 'up' | 'down' };
 
@@ -66,17 +112,33 @@ function compoundPrompt(data: AppData, id: Id, source: PromptSource): Prompt | n
   return parts ? { kind: 'compound', id, first: parts[0], second: parts[1], source } : null;
 }
 
-function orderPrompt(data: AppData, id: Id, source: PromptSource): Prompt | null {
+/** At most one question about a line's time. The bookends come first: no move can fix those. */
+function timePrompt(data: AppData, id: Id, source: PromptSource): Prompt | null {
   const entry = data.entries[id];
   // Bookends never move, so asking would offer a no-op.
   if (!entry || entry.role || entry.timeMin === undefined) return null;
-  const hit = outOfOrder(data.entries, id, data.settings.dayStartMin);
-  return hit ? { kind: 'order', id, aboveId: hit.above, source } : wakePrompt(data, id, source);
+  const { dayStartMin } = data.settings;
+  const wake = beforeWake(data.entries, id, dayStartMin);
+  if (wake) return { kind: 'wake', id, wakeId: wake.wakeId, source };
+  const sleep = afterSleep(data.entries, id, dayStartMin);
+  if (sleep) return { kind: 'sleep', id, sleepId: sleep.sleepId, source };
+  const hit = outOfOrder(data.entries, id, dayStartMin);
+  return hit ? { kind: 'order', id, aboveId: hit.above, source } : null;
 }
 
-function wakePrompt(data: AppData, id: Id, source: PromptSource): Prompt | null {
-  const wake = beforeWake(data.entries, id, data.settings.dayStartMin);
-  return wake ? { kind: 'wake', id, wakeId: wake.wakeId, source } : null;
+/** Same name under the accent rule of domain/text.ts: "dạy" (teach) is not "dậy", while "day" typed
+ *  without any diacritics is. */
+function sameName(typed: string, name: string): boolean {
+  return normalizeVi(typed) === foldVi(typed) ? foldVi(typed) === foldVi(name) : sameText(typed, name);
+}
+
+/** The bookend a typed label names: its current name, or for the wake entry a usual way to say it. */
+function namedBookend(entries: readonly ScorecardEntry[], label: string): ScorecardEntry | undefined {
+  return entries.find(
+    (e) =>
+      e.role !== undefined &&
+      (sameName(label, e.label) || (e.role === 'wake' && WAKE_NAMES.some((n) => sameName(label, n)))),
+  );
 }
 
 /** The caret entry, else the last entry before the sleep bookend (the wake entry on a fresh day). */
@@ -120,6 +182,8 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
   const [editingId, setEditingId] = useState<Id | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [text, setText] = useState('');
+  const [clockUnread, setClockUnread] = useState(false);
+  const [flashId, setFlashId] = useState<Id | null>(null);
   const [reanchorId, setReanchorId] = useState<Id | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -129,6 +193,8 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
   const footerHeight = useElementHeight(footerRef);
   const pendingFocus = useRef<FocusTarget | null>(null);
   const pendingScroll = useRef<Id | null>(null);
+  const pendingKeep = useRef<{ id: Id; top: number } | null>(null);
+  const lastPickAt = useRef(0);
 
   // Entering the list pass guarantees the bookends (idempotent; O1 normally made them already).
   useEffect(() => {
@@ -159,7 +225,31 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
     }
   });
 
+  // A line moved up the day would take the page with it (the browser's scroll anchoring follows it): the
+  // row being told stays where it was on screen instead. Before paint, so the jump is never drawn.
+  useLayoutEffect(() => {
+    const keep = pendingKeep.current;
+    if (!keep) return;
+    pendingKeep.current = null;
+    const shift = (items.current.get(keep.id)?.getBoundingClientRect().top ?? keep.top) - keep.top;
+    const root = document.scrollingElement;
+    if (root && shift) root.scrollTop += shift;
+  });
+
   const caret = resolveCaret(entries, caretId);
+  const wake = entries.find((e) => e.role === 'wake');
+  const sleep = entries.find((e) => e.role === 'sleep');
+  // Before the day is told, O2 asks when the user wakes up, then when they go to bed. Read off the data,
+  // so a reload half-way asks the next question. Only onboarding asks: elsewhere a bookend without a
+  // time (an old backup) just shows the blank mark.
+  const asking: BookendRole | null =
+    props.mode !== 'onboarding'
+      ? null
+      : wake?.timeMin === undefined
+        ? 'wake'
+        : sleep?.timeMin === undefined
+          ? 'sleep'
+          : null;
   const listedCount = entries.filter((e) => !e.role).length;
   const chips = useMemo(() => chipsFor(entries, caret?.id, dayStartMin), [entries, caret?.id, dayStartMin]);
   // The re-run lead never carries the counts: S1 retells the day before anything is rated again.
@@ -189,18 +279,71 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
     else pendingFocus.current = { id: p.id, action: 'row' };
   };
 
+  const setBookendTime = (id: Id, timeMin: Minute) => {
+    apply(updateEntry, { id, patch: { timeMin } });
+    setFlashId(id);
+  };
+
+  // ----- the two opening questions -----
+
+  /** Sets a bookend's time from O2's questions. Words typed after it ("6h35 tắt báo thức") become a line at
+   *  that time, the first of the day for waking up, the last before going to bed for bed time, unless
+   *  they name that bookend ("6h20 thức dậy"). */
+  const answer = (role: BookendRole, timeMin: Minute, rest = '') => {
+    const bookend = role === 'wake' ? wake : sleep;
+    if (!bookend) return;
+    // A line added for bed time must not pull the caret, and the next line, to the end of the day.
+    if (role === 'sleep') setCaretId(caret?.id ?? null);
+    setBookendTime(bookend.id, timeMin);
+    // Waking up before the day starts would count as the end of the day before, and make every later
+    // line "earlier than waking up": the day starts on the hour the user wakes instead.
+    if (role === 'wake' && timeMin < dayStartMin) apply(updateSettings, { dayStartMin: timeMin - (timeMin % 60) });
+    if (rest && namedBookend(entries, rest) !== bookend) {
+      const id = newId();
+      apply(addEntry, { id, label: capitalizeFirst(rest), timeMin, afterId: role === 'wake' ? bookend.id : undefined });
+      if (role === 'wake') setCaretId(id);
+    }
+    setText('');
+    setClockUnread(false);
+    // With both times in, the day is told next: the keyboard opens for it.
+    if ((role === 'wake' ? sleep : wake)?.timeMin !== undefined) inputRef.current?.focus();
+  };
+
+  const pickTime = (key: string) => {
+    if (!countsAsTap(lastPickAt)) return;
+    const timeMin = asking ? ASK_TIMES[asking][Number(key)] : undefined;
+    if (asking && timeMin !== undefined) answer(asking, timeMin);
+  };
+
   // ----- adding -----
 
   const submit = () => {
     const raw = text.trim();
     if (!raw) return;
+    if (asking) {
+      const read = parseClock(raw, asking);
+      // "11h đi ngủ" typed at the wake question answers the other one, read as a bed time.
+      const role = (read?.rest ? namedBookend(entries, read.rest)?.role : undefined) ?? asking;
+      const clock = role === asking ? read : parseClock(raw, role);
+      if (clock) answer(role, clock.timeMin, clock.rest);
+      else setClockUnread(true);
+      return;
+    }
     const { label, timeMin } = parseTimedLine(raw);
     if (!label) return; // only a time was typed; keep it in the field
+    // "23h đi ngủ" retimes the bookend it names rather than adding a second one.
+    const bookend = timeMin === undefined ? undefined : namedBookend(entries, label);
+    if (bookend && timeMin !== undefined) {
+      setBookendTime(bookend.id, timeMin);
+      setText('');
+      setPrompt(null);
+      return;
+    }
     const id = newId();
     const data = apply(addEntry, { id, label, timeMin, afterId: caret?.id });
     setText('');
     moveCaretTo(id);
-    setPrompt(compoundPrompt(data, id, 'add') ?? orderPrompt(data, id, 'add'));
+    setPrompt(compoundPrompt(data, id, 'add') ?? timePrompt(data, id, 'add'));
   };
 
   const pickChip = (key: string) => {
@@ -227,31 +370,51 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
     const data = apply(addEntry, { id: secondId, label: p.second, afterId: p.id });
     if (caret?.id === p.id) moveCaretTo(secondId);
     // "dậy, đánh răng và tắm" splits one piece at a time; the first part keeps the time.
-    setPrompt(compoundPrompt(data, secondId, p.source) ?? orderPrompt(data, p.id, p.source));
+    setPrompt(compoundPrompt(data, secondId, p.source) ?? timePrompt(data, p.id, p.source));
     focusAfterPrompt(p);
   };
 
   const keepWhole = (p: Extract<Prompt, { kind: 'compound' }>) => {
-    setPrompt(orderPrompt(useAppStore.getState().data, p.id, p.source));
+    setPrompt(timePrompt(useAppStore.getState().data, p.id, p.source));
     focusAfterPrompt(p);
+  };
+
+  /** placeByTime for the line a prompt was about. When the line just typed (the caret) really moves,
+   *  the caret goes back to the row above where it was, so the next line still follows the part of the
+   *  day being told, and a toast says where the line went. An edited line is followed instead. */
+  const relocate = (p: TimePrompt) => {
+    const before = sortedEntries(useAppStore.getState().data.entries);
+    const from = before.findIndex((e) => e.id === p.id);
+    const stay = before[from - 1];
+    const stayTop = stay && items.current.get(stay.id)?.getBoundingClientRect().top;
+    const after = sortedEntries(apply(placeEntryByTime, { id: p.id }).entries);
+    const to = after.findIndex((e) => e.id === p.id);
+    const above = after[to - 1];
+    if (p.source === 'add' && caret?.id === p.id && above && stay?.id !== above.id) {
+      setCaretId(stay?.id ?? null);
+      if (stay && stayTop !== undefined) pendingKeep.current = { id: stay.id, top: stayTop };
+      showToast({ text: t.moved(after[to]?.label ?? '', above.label) });
+    } else {
+      pendingScroll.current = p.id;
+    }
   };
 
   const placeByTime = (p: Extract<Prompt, { kind: 'order' }>) => {
-    const data = apply(placeEntryByTime, { id: p.id });
-    // Placed right after the wake bookend, the time can still be earlier than waking up.
-    setPrompt(wakePrompt(data, p.id, p.source));
-    pendingScroll.current = p.id;
-    focusAfterPrompt(p);
-  };
-
-  const moveWake = (p: Extract<Prompt, { kind: 'wake' }>) => {
-    const timeMin = useAppStore.getState().data.entries[p.id]?.timeMin;
-    if (timeMin !== undefined) apply(updateEntry, { id: p.wakeId, patch: { timeMin } });
+    relocate(p);
     setPrompt(null);
     focusAfterPrompt(p);
   };
 
-  const keepOrder = (p: Extract<Prompt, { kind: 'order' | 'wake' }>) => {
+  // The new bookend time alone can leave the line below later ones ("6h20" typed at the end of the day).
+  const moveBookend = (p: Extract<Prompt, { kind: 'wake' | 'sleep' }>) => {
+    const timeMin = useAppStore.getState().data.entries[p.id]?.timeMin;
+    if (timeMin !== undefined) setBookendTime(p.kind === 'wake' ? p.wakeId : p.sleepId, timeMin);
+    relocate(p);
+    setPrompt(null);
+    focusAfterPrompt(p);
+  };
+
+  const keepOrder = (p: TimePrompt) => {
     setPrompt(null);
     focusAfterPrompt(p);
   };
@@ -336,7 +499,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
   };
 
   const onTimeSaved = (id: Id) => {
-    setPrompt(orderPrompt(useAppStore.getState().data, id, 'edit'));
+    setPrompt(timePrompt(useAppStore.getState().data, id, 'edit'));
   };
 
   // ----- leaving -----
@@ -358,17 +521,29 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
 
   const promptText = (p: Prompt): string => {
     if (p.kind === 'compound') return t.compound(p.first, lowerFirst(p.second));
-    const time = timeText(allEntries[p.id]?.timeMin);
-    if (p.kind === 'wake') {
-      const wake = allEntries[p.wakeId];
-      return t.beforeWake(time, wake?.label ?? '', timeText(wake?.timeMin));
-    }
-    return t.outOfOrder(time, timeText(allEntries[p.aboveId]?.timeMin));
+    if (p.kind === 'wake') return t.beforeWake(timeText(allEntries[p.wakeId]?.timeMin));
+    if (p.kind === 'sleep') return t.afterSleep(timeText(allEntries[p.sleepId]?.timeMin));
+    return t.outOfOrder(timeText(allEntries[p.aboveId]?.timeMin));
   };
 
-  // What the footer's live region says. A new row and its prompt mount in the same commit, and a live
-  // region inserted together with its text is not announced, so the region lives next to the input.
-  const announcement = prompt ? [promptText(prompt), prompt.kind === 'compound' ? t.compoundHelp : ''].join(' ').trim() : '';
+  /** The fix a time prompt offers; the bookend ones name the time they would set. */
+  const fixLabel = (p: TimePrompt): string => {
+    const time = timeText(allEntries[p.id]?.timeMin);
+    return p.kind === 'wake' ? t.moveWake(time) : p.kind === 'sleep' ? t.moveSleep(time) : t.move;
+  };
+
+  // What the footer's live region says: a time it could not read (the Field's error line only describes
+  // the input, and a focused input is not read out again), a line's prompt, or the bed time question once
+  // the wake time is in. A new row and its prompt mount in the same commit, and a live region inserted
+  // together with its text is not announced, so the region lives next to the input.
+  const announcement =
+    asking && clockUnread
+      ? t.timeUnread(t.clockExample[asking])
+      : prompt
+        ? [promptText(prompt), prompt.kind === 'compound' ? t.compoundHelp : ''].join(' ').trim()
+        : asking === 'sleep'
+          ? t.askSleep
+          : '';
 
   const renderPrompt = (p: Prompt) => (
     <div className={s.prompt} onMouseDown={keepKeyboard}>
@@ -379,19 +554,23 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
       <div className={s.actions}>
         {p.kind === 'compound' ? (
           <>
-            <Button variant="text" onClick={() => split(p)}>
+            <Button variant="text" className={s.suggest} onClick={() => split(p)}>
               {t.split}
             </Button>
-            <Button variant="text" onClick={() => keepWhole(p)}>
+            <Button variant="text" className={s.keep} onClick={() => keepWhole(p)}>
               {vi.common.keep}
             </Button>
           </>
         ) : (
           <>
-            <Button variant="text" onClick={() => (p.kind === 'order' ? placeByTime(p) : moveWake(p))}>
-              {p.kind === 'order' ? t.move : t.moveWake}
+            <Button
+              variant="text"
+              className={s.suggest}
+              onClick={() => (p.kind === 'order' ? placeByTime(p) : moveBookend(p))}
+            >
+              {fixLabel(p)}
             </Button>
-            <Button variant="text" onClick={() => keepOrder(p)}>
+            <Button variant="text" className={s.keep} onClick={() => keepOrder(p)}>
               {t.keepOrder}
             </Button>
           </>
@@ -461,28 +640,61 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
       ? vi.onboarding.counts(counts.plus, counts.minus, counts.neutral, counts.unrated)
       : t.lead;
   const showRerate = props.mode === 'editDay';
+  // The caret line is left out while O2 asks for a time, and under a row whose prompt is open.
+  const caretLineShown = !asking && caret !== undefined && prompt?.id !== caret.id;
+  const ask = asking && {
+    question: asking === 'wake' ? t.askWake : t.askSleep,
+    inputLabel: asking === 'wake' ? t.askWakeInput : t.askSleepInput,
+    example: t.clockExample[asking],
+  };
 
   const footer = (
     <div ref={footerRef} className={s.footer}>
-      {chips.length > 0 && (
-        <div onMouseDown={keepKeyboard}>
-          <ChipRow label={t.chipsLabel} chips={chips.map((c) => ({ key: c.key, label: c.label }))} onPick={pickChip} />
+      {asking && ask ? (
+        // Keyed by position: answering the wake question keeps focus on the same cell of the next grid.
+        // A held Enter repeats its click there, so only the first press counts.
+        <div
+          onMouseDown={keepKeyboard}
+          onKeyDown={(e) => {
+            if (e.repeat) e.preventDefault();
+          }}
+        >
+          <ChipRow
+            layout="grid"
+            label={ask.question}
+            chips={ASK_TIMES[asking].map((min, i) => ({ key: String(i), label: formatMin(min) }))}
+            onPick={pickTime}
+          />
         </div>
+      ) : (
+        chips.length > 0 && (
+          <div onMouseDown={keepKeyboard}>
+            <ChipRow label={t.chipsLabel} chips={chips.map((c) => ({ key: c.key, label: c.label }))} onPick={pickChip} />
+          </div>
+        )
       )}
-      <Field label={t.inputLabel} hideLabel hint={t.inputHint}>
+      <Field
+        label={ask ? ask.inputLabel : t.inputLabel}
+        hideLabel
+        hint={ask ? undefined : t.inputHint}
+        error={ask && clockUnread ? t.timeUnread(ask.example) : null}
+      >
         {(c) => (
           <TextInput
             {...c}
             ref={inputRef}
             aria-describedby={
-              [c['aria-describedby'], caret ? caretLineId : undefined].filter(Boolean).join(' ') || undefined
+              [c['aria-describedby'], caretLineShown ? caretLineId : undefined].filter(Boolean).join(' ') || undefined
             }
             value={text}
-            placeholder={t.inputPlaceholder}
+            placeholder={ask ? t.askOther(ask.example) : t.inputPlaceholder}
             enterKeyHint="next"
             autoComplete="off"
             autoCapitalize="sentences"
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setClockUnread(false);
+            }}
             onFocus={() => {
               inputFocused.current = true;
             }}
@@ -528,11 +740,20 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
         <ol className={s.list} aria-label={t.listLabel}>
           {entries.map((e, i) => {
             const expanded = expandedId === e.id;
-            const isCaret = caret?.id === e.id;
+            // While O2 asks for a time, the bookend it asks about carries the caret's mark instead.
+            const isCaret = !asking && caret?.id === e.id;
+            const isAsked = asking !== null && e.role === asking;
             const isInverted = inverted.has(e.id);
+            const noTime = e.role !== undefined && e.timeMin === undefined;
             const time = timeText(e.timeMin);
             const schedule = e.schedule.kind === 'daily' ? '' : scheduleLabel(e.schedule);
-            const name = [time, e.label, schedule, isInverted ? vi.onboarding.editDay.inversionMark : '']
+            const name = [
+              time,
+              e.label,
+              noTime ? t.noTime : '',
+              schedule,
+              isInverted ? vi.onboarding.editDay.inversionMark : '',
+            ]
               .filter(Boolean)
               .join(', ');
             return (
@@ -542,7 +763,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
                   if (el) items.current.set(e.id, el);
                   else items.current.delete(e.id);
                 }}
-                className={cx(s.item, isCaret && s.caretItem)}
+                className={cx(s.item, (isCaret || isAsked) && s.caretItem, isAsked && s.asked)}
               >
                 <button
                   type="button"
@@ -552,7 +773,12 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
                   aria-label={name}
                   onClick={() => toggle(e)}
                 >
-                  <span className={cx(s.time, isInverted && s.inverted)}>{time}</span>
+                  <span
+                    className={cx(s.time, isInverted && s.inverted, noTime && s.noTime, flashId === e.id && s.flash)}
+                    onAnimationEnd={() => setFlashId(null)}
+                  >
+                    {noTime ? t.noTimeMark : time}
+                  </span>
                   <span className={s.labelCol}>
                     <span className={s.label}>{e.label}</span>
                     {schedule && <span className={s.meta}>{schedule}</span>}
@@ -564,7 +790,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
                   </div>
                 )}
                 {prompt?.id === e.id && renderPrompt(prompt)}
-                {isCaret && (
+                {isCaret && caretLineShown && (
                   <p id={caretLineId} className={s.caretLine}>
                     {t.caret(e.label)}
                   </p>
@@ -574,24 +800,29 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
           })}
         </ol>
 
-        <p className={s.count}>{t.count(listedCount)}</p>
-        {listedCount < FEW_LISTED && <p className={s.hint}>{t.fewHint}</p>}
+        {/* Nothing to count or finish before the day has its two times. */}
+        {!asking && (
+          <>
+            <p className={s.count}>{t.count(listedCount)}</p>
+            {listedCount < FEW_LISTED && <p className={s.hint}>{t.fewHint}</p>}
 
-        <div className={s.primary}>
-          {isRerun ? (
-            <Button variant="primary" onClick={toRerunRate}>
-              {sr.next}
-            </Button>
-          ) : isEditDay ? (
-            <Button variant="primary" onClick={() => nav.back()}>
-              {vi.common.done}
-            </Button>
-          ) : (
-            <Button variant="primary" missing={listedCount < MIN_LISTED ? t.finishMissing : null} onClick={finish}>
-              {t.finish}
-            </Button>
-          )}
-        </div>
+            <div className={s.primary}>
+              {isRerun ? (
+                <Button variant="primary" onClick={toRerunRate}>
+                  {sr.next}
+                </Button>
+              ) : isEditDay ? (
+                <Button variant="primary" onClick={() => nav.back()}>
+                  {vi.common.done}
+                </Button>
+              ) : (
+                <Button variant="primary" missing={listedCount < MIN_LISTED ? t.finishMissing : null} onClick={finish}>
+                  {t.finish}
+                </Button>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       {reanchorId && (

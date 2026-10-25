@@ -131,12 +131,17 @@ export function buildTimeline(
   const now = nowIndex(known, dayRel(nowMin, dayStartMin));
   const prep = prepLinesByEntry(stacks, orphans, today);
   const plans: (BreakPlan | undefined)[] = stacks.map((s) => livePlanFor(data, s.entry.id));
-  const runs = quietRuns(
-    stacks,
-    stacks.map((s) => (prep.get(s.entry.id)?.length ?? 0) > 0),
-    plans.map((p) => p !== undefined),
-    now,
-  );
+  // Folding keeps a day with habits readable around them. Until a habit is past its first day, the
+  // whole day the user described shows, so it does not shrink the moment the first habit appears.
+  const settled = Object.values(data.habits).some((h) => h.lifecycle !== 'retired' && h.startDate < today);
+  const runs = settled
+    ? quietRuns(
+        stacks,
+        stacks.map((s) => (prep.get(s.entry.id)?.length ?? 0) > 0),
+        plans.map((p) => p !== undefined),
+        now,
+      )
+    : [];
 
   const items: TimelineItem[] = [];
   for (let i = 0; i < stacks.length; i++) {

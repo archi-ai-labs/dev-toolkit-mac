@@ -22,15 +22,22 @@ export type EntryItem = Extract<TimelineItem, { kind: 'entry' }>;
 
 /** One observed entry. Without a live break plan: a single button that opens /entry/:id, plus its prep
  *  lines (no control). The rating is in the button's name only: the + = − glyph read as noise
- *  (2026-10-24). With a live plan (item.plan): plan mode, SPEC §13.5. */
-export function EntryRow({ item, past = false }: { item: EntryItem; past?: boolean }) {
-  return item.plan ? <PlanEntryRow item={item} row={item.plan} past={past} /> : <PlainEntryRow item={item} past={past} />;
+ *  (2026-10-24). `marked` adds the "+ Thói quen" pill of a day with no habit yet. With a live plan
+ *  (item.plan): plan mode, SPEC §13.5, never marked. */
+export function EntryRow(props: { item: EntryItem; past?: boolean; marked?: boolean; onMark?: (entryId: Id) => void }) {
+  const { item, past = false, marked = false, onMark } = props;
+  return item.plan ? (
+    <PlanEntryRow item={item} row={item.plan} past={past} />
+  ) : (
+    <PlainEntryRow item={item} past={past} marked={marked} onMark={onMark} />
+  );
 }
 
 /** Rows above the now line (`past`): the spine segment is drawn as time gone by, the node or icon in Mực
  *  tím and the label in Chì, so the rest of the day stands out. The bookends start and end the day: a
  *  larger sun or moon, a tag over the label, and the label in Mực whatever the hour. */
-function PlainEntryRow({ item, past }: { item: EntryItem; past: boolean }) {
+function PlainEntryRow(props: { item: EntryItem; past: boolean; marked: boolean; onMark?: (entryId: Id) => void }) {
+  const { item, past, marked, onMark } = props;
   const nav = useNav();
   const { entry, scheduledToday, gapBeforePx } = item;
   const time = entry.timeMin === undefined ? undefined : formatMin(entry.timeMin);
@@ -45,7 +52,13 @@ function PlainEntryRow({ item, past }: { item: EntryItem; past: boolean }) {
     // Padding (not margin) carries the gap so the spine segment runs through it. data-time places the
     // sky (useSky).
     <li
-      className={cx(timeline.item, entry.role && styles.bookend, entry.role === 'sleep' && styles.dayEnd, past && timeline.past)}
+      className={cx(
+        timeline.item,
+        entry.role && styles.bookend,
+        entry.role === 'sleep' && styles.dayEnd,
+        past && timeline.past,
+        marked && styles.marked,
+      )}
       data-entry-id={entry.id}
       data-time={entry.timeMin}
       data-past={past ? '' : undefined}
@@ -74,6 +87,18 @@ function PlainEntryRow({ item, past }: { item: EntryItem; past: boolean }) {
           </>
         )}
       </button>
+      {/* A sibling of the row's button, never inside it: findEntryEl(...).querySelector('button') still
+          finds the row. It stays Mực tím in the day gone by. */}
+      {marked ? (
+        <button
+          type="button"
+          className={styles.mark}
+          aria-label={vi.today.anchorMarkName(entry.label)}
+          onClick={() => onMark?.(entry.id)}
+        >
+          {vi.today.anchorMark}
+        </button>
+      ) : null}
       <PrepLines item={item} />
     </li>
   );

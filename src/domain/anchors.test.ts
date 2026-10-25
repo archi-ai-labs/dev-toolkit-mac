@@ -14,6 +14,7 @@ import {
   issuesFor,
   rankFirstHabitAnchors,
   sameRef,
+  spreadFirstHabitAnchors,
   stackChain,
   stackTail,
   suggestReanchor,
@@ -36,7 +37,7 @@ import {
   sleep,
   wake,
 } from './testFactories';
-import type { AppData, BreakPlan, Candidate } from './types';
+import type { AppData, BreakPlan, Candidate, Rating, Schedule } from './types';
 
 const entries = () => [
   wake({ label: 'Chuông báo thức reo', kind: 'event', location: 'phòng ngủ', rating: '=' }),
@@ -341,6 +342,147 @@ describe('rankFirstHabitAnchors', () => {
   it('returns nothing when no entry is eligible', () => {
     const data = makeData({ entries: [wake({ rating: '-' }), sleep()] });
     expect(rankFirstHabitAnchors(data, TODAY)).toEqual([]);
+  });
+});
+
+describe('spreadFirstHabitAnchors', () => {
+  type Row = [label: string, timeMin: number | undefined, rating: Rating | null, schedule?: Schedule];
+
+  /** Bookends around `rows`, in that order; the wake bookend at 06:20 unless given. */
+  function dayOf(rows: Row[], wakeOver: Parameters<typeof wake>[0] = {}): AppData {
+    return makeData({
+      entries: [
+        wake({ timeMin: hm(6, 20), rating: '=', ...wakeOver }),
+        ...rows.map(([label, timeMin, rating, schedule]: Row, i) =>
+          makeEntry({ id: `e${i + 1}`, order: 2000 + i * 1000, label, timeMin, rating, ...(schedule ? { schedule } : {}) }),
+        ),
+        sleep({ timeMin: hm(23, 30), rating: '+' }),
+      ],
+    });
+  }
+
+  const WEEKDAYS: Schedule = { kind: 'weekdays' };
+  /** The day O5 was drawn on: 15 entries between the bookends, 6 '+', 6 '=' and 3 '−'. */
+  const sampleRows: Row[] = [
+    ['Uống cốc nước', hm(6, 20), '+'],
+    ['Lướt điện thoại trên giường', hm(6, 25), '-'],
+    ['Tắt báo thức', hm(6, 35), '='],
+    ['Đánh răng', hm(6, 50), '+'],
+    ['Pha cà phê', hm(7), '='],
+    ['Ăn sáng', hm(7, 15), '+'],
+    ['Chạy xe đi làm', hm(7, 45), '=', WEEKDAYS],
+    ['Mở laptop', hm(8, 30), '='],
+    ['Ăn trưa', hm(12), '+'],
+    ['Lướt facebook sau bữa trưa', hm(12, 30), '-'],
+    ['Hết giờ làm', hm(17, 30), '='],
+    ['Về đến nhà', hm(18, 15), '='],
+    ['Ăn tối', hm(19), '+'],
+    ['Xem youtube trên sofa', hm(21), '-'],
+    ['Lên giường', hm(22, 30), '+'],
+  ];
+  const labels = (list: Candidate[]) => list.map((c) => c.label);
+
+  it('picks one entry per part of the day on the sample day, the rest in day order', () => {
+    const { top, rest } = spreadFirstHabitAnchors(dayOf(sampleRows));
+    expect(top.map((c) => [c.label, c.timeMin])).toEqual([
+      ['Uống cốc nước', hm(6, 20)],
+      ['Ăn trưa', hm(12)],
+      ['Ăn tối', hm(19)],
+    ]);
+    // Daily entries only, so not "Chạy xe đi làm"; never a '−' entry or the sleep bookend.
+    expect(labels(rest)).toEqual([
+      'Thức dậy',
+      'Tắt báo thức',
+      'Đánh răng',
+      'Pha cà phê',
+      'Ăn sáng',
+      'Mở laptop',
+      'Hết giờ làm',
+      'Về đến nhà',
+      'Lên giường',
+    ]);
+  });
+
+  it('takes the earliest timed entry of each part when nothing is rated, the wake bookend last', () => {
+    const unrated = sampleRows.map(([label, time, , schedule]): Row => [label, time, null, schedule]);
+    const { top, rest } = spreadFirstHabitAnchors(dayOf(unrated, { rating: null }));
+    // 17:30 is after 17:00, so "Hết giờ làm" is the evening's.
+    expect(labels(top)).toEqual(['Uống cốc nước', 'Ăn trưa', 'Hết giờ làm']);
+    expect(rest).toHaveLength(12);
+  });
+
+  it('still gives three when every entry falls in one part of the day', () => {
+    const data = dayOf([
+      ['a', hm(6, 45), '='],
+      ['b', hm(7), '='],
+      ['c', hm(7, 15), '='],
+      ['d', hm(7, 30), '='],
+    ]);
+    const { top, rest } = spreadFirstHabitAnchors(data);
+    expect(labels(top)).toEqual(['a', 'b', 'c']);
+    expect(labels(rest)).toEqual(['Thức dậy', 'd']);
+  });
+
+  it('puts an entry without a time in the part of the nearest timed entry above it', () => {
+    const data = dayOf([
+      ['Đánh răng', hm(6, 45), '='],
+      // Not usable itself, but its time still says where the day is.
+      ['Ăn trưa', hm(12), '-'],
+      ['Rửa bát', undefined, '='],
+      ['Ăn tối', hm(19), '='],
+    ]);
+    const { top } = spreadFirstHabitAnchors(data);
+    expect(top.map((c) => [c.label, c.timeMin])).toEqual([
+      ['Đánh răng', hm(6, 45)],
+      ['Rửa bát', undefined],
+      ['Ăn tối', hm(19)],
+    ]);
+  });
+
+  it('breaks a tie by +, then a time of its own, then anything but the wake bookend', () => {
+    const tie = (rows: Row[]) => labels(spreadFirstHabitAnchors(dayOf(rows), 1).top);
+    expect(tie([['Uống cốc nước', hm(6, 20), '=']])).toEqual(['Uống cốc nước']);
+    expect(
+      tie([
+        ['Tắt báo thức', hm(6, 35), '='],
+        ['Đánh răng', hm(6, 50), '+'],
+      ]),
+    ).toEqual(['Đánh răng']);
+    expect(
+      tie([
+        ['Vươn vai', undefined, '='],
+        ['Tắt báo thức', hm(6, 35), '='],
+      ]),
+    ).toEqual(['Tắt báo thức']);
+    // A higher score still wins over all of these.
+    const event = dayOf([['Đánh răng', hm(6, 50), '+']], { kind: 'event', label: 'Chuông báo thức reo' });
+    expect(labels(spreadFirstHabitAnchors(event, 1).top)).toEqual(['Chuông báo thức reo']);
+  });
+
+  it('falls back to weekday entries when fewer than n are daily', () => {
+    const data = dayOf(
+      [
+        ['Lướt điện thoại trên giường', undefined, '-'],
+        ['Chạy xe đi làm', hm(7, 45), '=', WEEKDAYS],
+        ['Ăn trưa', hm(12), '+'],
+      ],
+      { rating: '-' },
+    );
+    const { top, rest } = spreadFirstHabitAnchors(data);
+    expect(top.map((c) => [c.label, c.schedule.kind])).toEqual([
+      ['Chạy xe đi làm', 'weekdays'],
+      ['Ăn trưa', 'daily'],
+    ]);
+    expect(rest).toEqual([]);
+  });
+
+  it('returns nothing when no entry is eligible', () => {
+    const data = makeData({ entries: [wake({ rating: '-' }), sleep()] });
+    expect(spreadFirstHabitAnchors(data)).toEqual({ top: [], rest: [] });
+  });
+
+  it('leaves rankFirstHabitAnchors as it was on the same day', () => {
+    expect(labels(rankFirstHabitAnchors(dayOf(sampleRows), TODAY))).toEqual(['Thức dậy', 'Uống cốc nước', 'Tắt báo thức']);
   });
 });
 

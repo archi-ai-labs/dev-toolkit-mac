@@ -153,10 +153,20 @@ export interface RowButtonProps {
   dim?: boolean;
   /** Accessible name override. */
   ariaLabel?: string;
+  /** An 18px drawing shown in a 32px Trang tile before the text, as on a sheet's page items. */
+  icon?: ReactNode;
+  /** A card of its own (Thẻ fill, 12px corners, 64px+) with a Mực tím chevron: the screen's main choice. */
+  card?: boolean;
 }
-export function RowButton({ label, sub, onClick, chevron, dim, ariaLabel }: RowButtonProps) {
+export function RowButton({ label, sub, onClick, chevron, dim, ariaLabel, icon, card }: RowButtonProps) {
   return (
-    <button type="button" className={cx(styles.row, dim && styles.dim)} onClick={onClick} aria-label={ariaLabel}>
+    <button
+      type="button"
+      className={cx(styles.row, card && styles.card, dim && styles.dim)}
+      onClick={onClick}
+      aria-label={ariaLabel}
+    >
+      {icon && <span className={styles.rowIcon}>{icon}</span>}
       <span className={styles.rowText}>
         <span className={styles.rowLabel}>{label}</span>
         {/* Keeps label and sub apart in the accessible name; a flex container drops this text node from layout. */}
