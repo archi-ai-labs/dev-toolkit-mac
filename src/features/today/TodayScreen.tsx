@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { paths, useNav } from '../../app/routes';
 import { formatDateLong, relativeDays } from '../../copy/format';
 import { vi } from '../../copy/vi';
@@ -6,10 +6,11 @@ import { dismissBackupReminder } from '../../domain/commands';
 import { diffDays, logicalToday } from '../../domain/time';
 import { sleepEntry, wakeEntry } from '../../domain/scorecard';
 import { nextUp } from '../../domain/timeline';
-import type { AppData, DateKey, Id, Progress, TimelineItem } from '../../domain/types';
+import type { AppData, DateKey, Id, Minute, Progress, TimelineItem } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
 import { apply, useAppStore, type SaveState } from '../../store/appStore';
-import { exportBackup, switchProfile } from '../../store/persistence';
+import { createDraftOf, useDraftStore } from '../../store/draftStore';
+import { exportBackup } from '../../store/persistence';
 import {
   useActiveIdentities,
   useData,
@@ -22,26 +23,29 @@ import {
 import { setPlanStarted, showToast, useUIStore } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { IdentityText } from '../../ui/IdentityText';
-import { Banner, type BannerAction } from '../../ui/Layout';
+import { Banner } from '../../ui/Layout';
 import { PlanSheet } from '../break/PlanSheet';
 import { HabitSheet } from '../habit/HabitSheet';
 import { useFirstHabitAnchors } from '../onboarding/flow';
 import { ReviewOffer } from '../review/ReviewOffer';
 import { EntrySheet } from '../scorecard/EntrySheet';
 import { useStartHabit } from '../wizard/start';
-import { BackfillBlock } from './BackfillBlock';
 import { DaySky } from './DaySky';
-import { DraftResume } from './DraftResume';
 import { useInsertionMoment } from './insertion';
 import { JumpPill } from './JumpPill';
+import { NowChip } from './NowMarker';
 import { avoidButtonOf, checkButtonOf, findEntryEl, findHabitEl, findNowEl, scrollToFraction } from './scroll';
 import { Timeline } from './Timeline';
 import styles from './TodayScreen.module.css';
+import { backfillRows, useWhere, waitingCount, WATCH_CHIP, WATCH_NOW, WATCH_TRAY } from './waiting';
+import { WaitingTray } from './WaitingTray';
 
 const BACKUP_REMINDER_DAYS = 14;
 const BACKUP_REMINDER_MIN_CHECKINS = 10;
 /** The row the screen opens on sits at 40% of the viewport height (SPEC §4 T1). */
 const FOCUS_FRACTION = 0.4;
+/** Ends a jump's hold on the pill where `scrollend` is missing: longer than a smooth scroll down the day. */
+const JUMP_HOLD_MS = 1000;
 
 /** A sheet over Ngày; each is its own route, so back closes it (SPEC §3, §13.2). 'suggest' is the old
  *  #/suggest sheet, gone since the suggestions became marks on the day: the route only leads back to '/'. */
@@ -53,12 +57,14 @@ const NO_MARKS: ReadonlySet<Id> = new Set();
   sheet #/break/:id. SPEC §4 T1, Flow C, §13.2. With no habit yet, the entries suggested for a first
   habit carry "+ Thói quen", which starts the wizard after that entry. Plays the insertion moment when
   useUIStore().insertion is set, and focuses a just-started plan's AvoidControl when
-  useUIStore().planStarted is set. The weekly review offer sits in the foot (SPEC §14.2). */
+  useUIStore().planStarted is set. The weekly review offer sits in the foot (SPEC §14.2). Moving
+  around the day: "Bây giờ" beside the date, the two-part pill at the top, and Ngày's tab tapped again
+  (useUIStore().todayJump) go to the now line or back to the top. */
 export function TodayScreen(props: { sheet?: TodaySheet }) {
   const { go, back } = useNav();
   const items = useTimeline();
   const data = useData();
-  const { today, nowMin } = useToday();
+  const { today, nowMin: clockMin } = useToday();
   const settings = useSettings();
   const progress = useProgress();
   const identities = useActiveIdentities();
@@ -66,6 +72,7 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   const profile = useAppStore((s) => s.profile);
   const storageKind = useAppStore((s) => s.storageKind);
   const saveState = useAppStore((s) => s.saveState);
+  const createDraft = useDraftStore(createDraftOf);
   const startHabit = useStartHabit();
   const { top } = useFirstHabitAnchors();
   const demo = profile === 'demo';
@@ -73,6 +80,9 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   const listRef = useRef<HTMLOListElement>(null);
   const hintRef = useRef<HTMLParagraphElement>(null);
   const addHabitRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const trayRef = useRef<HTMLDivElement>(null);
+  const chipRef = useRef<HTMLButtonElement>(null);
 
   const hasHabits = Object.values(data.habits).some((h) => h.lifecycle !== 'retired');
   const marked = useMemo(
@@ -101,8 +111,10 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
     if (unknownHabit || unknownPlan || staleSuggest) go(paths.today, { replace: true });
   }, [unknownHabit, unknownPlan, staleSuggest, go]);
 
-  const showBackfill = confirmations.length > 0 && progress.backfillDismissedOn !== today;
+  const backfill = progress.backfillDismissedOn === today ? [] : backfillRows(confirmations, data.habits);
   const backupWhen = backupReminder(data, progress, today, settings.dayStartMin, demo);
+  const draft = createDraft?.mode === 'create' ? createDraft : null;
+  const nowMin = useMemo(() => nowLineMin(items), [items]);
 
   const jumpTo = (id: Id) => {
     const row = listRef.current ? findHabitEl(listRef.current, id) : null;
@@ -119,11 +131,26 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
     return row ? (avoidButtonOf(row) ?? row.querySelector<HTMLElement>('button')) : null;
   };
 
-  // The backfill block is about to unmount with the button that had focus: continue at what is next today.
+  // A card of the tray is about to unmount with the button that had focus. Where focus goes next runs
+  // once the card has gone, so a scroll is measured without it: everything below moves up by its
+  // height, and scroll anchoring does not make up for that at the top of the page (nor in Safari).
+  const afterCard = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const then = afterCard.current;
+    afterCard.current = null;
+    then?.();
+  });
+  // The backfill card: continue at what is next today.
   const focusAfterBackfill = () => {
-    const list = listRef.current;
-    if (next && list && findHabitEl(list, next)) jumpTo(next);
-    else list?.querySelector<HTMLElement>('button')?.focus();
+    afterCard.current = () => {
+      const list = listRef.current;
+      if (next && list && findHabitEl(list, next)) jumpTo(next);
+      else list?.querySelector<HTMLElement>('button')?.focus();
+    };
+  };
+  // The draft card, discarded from its dialog: the title, just above where the card was.
+  const focusAfterDraft = () => {
+    afterCard.current = () => titleRef.current?.focus({ preventScroll: true });
   };
 
   const storageText =
@@ -135,7 +162,39 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
           ? vi.today.storageLocal
           : undefined;
   // In the demo too: exportBackup saves the real document, never the sample (the hint says so).
-  const backupAction: BannerAction = { label: vi.today.exportBackup, onClick: () => backup(demo) };
+  const onBackup = () => backup(demo);
+
+  const waiting = waitingCount({ storage: storageText !== undefined, backfillRows: backfill.length, draft: draft !== null });
+  const trayShown = waiting > 0 || demo;
+  const trayWhere = useWhere(trayRef, trayShown, WATCH_TRAY);
+  const nowWhere = useWhere(listRef, items, WATCH_NOW);
+  const chipWhere = useWhere(chipRef, nowMin !== undefined, WATCH_CHIP);
+  const [jumping, setJumping] = useJumping();
+
+  const jumpToNow = () => {
+    const line = listRef.current ? findNowEl(listRef.current) : null;
+    if (!line) return;
+    const smooth = !prefersReducedMotion();
+    scrollToFraction(line, FOCUS_FRACTION, smooth);
+    line.focus({ preventScroll: true });
+    setJumping(smooth);
+  };
+  const jumpToTop = () => {
+    const smooth = !prefersReducedMotion();
+    document.scrollingElement?.scrollTo?.({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+    titleRef.current?.focus({ preventScroll: true });
+    setJumping(smooth);
+  };
+  // Ngày's tab tapped again: to the now line while it is out of view, else to the top, so taps go back
+  // and forth. Only requests made after mount count; an older count is not a tap on this screen.
+  const todayJump = useUIStore((s) => s.todayJump);
+  const seenJump = useRef(todayJump);
+  useEffect(() => {
+    if (todayJump === seenJump.current) return;
+    seenJump.current = todayJump;
+    if (nowMin !== undefined && nowWhere !== 'in') jumpToNow();
+    else jumpToTop();
+  });
 
   return (
     <div className={styles.screen}>
@@ -146,8 +205,15 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
         version={items}
       />
       <header className={styles.header}>
-        <h1 className="visually-hidden">{vi.today.title}</h1>
-        <p className={styles.date}>{formatDateLong(today)}</p>
+        {/* Focused after a jump to the top, or once the draft card is discarded, so a screen reader
+            starts from the title. */}
+        <h1 ref={titleRef} tabIndex={-1} className="visually-hidden">
+          {vi.today.title}
+        </h1>
+        <div className={styles.dateRow}>
+          <p className={styles.date}>{formatDateLong(today)}</p>
+          {nowMin !== undefined ? <NowChip ref={chipRef} nowMin={nowMin} direction="down" onClick={jumpToNow} /> : null}
+        </div>
         {identities.length > 0 ? (
           <a
             className={styles.identity}
@@ -164,29 +230,24 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
         ) : null}
       </header>
 
-      <div className={styles.blocks}>
-        {storageText ? (
-          <Banner text={demo ? `${storageText} ${vi.today.storageDemoHint}` : storageText} actions={[backupAction]} />
-        ) : null}
+      <WaitingTray
+        ref={trayRef}
+        storage={
+          storageText ? { text: demo ? `${storageText} ${vi.today.storageDemoHint}` : storageText, onBackup } : undefined
+        }
+        backfill={backfill.length > 0 ? { pending: backfill, onLeave: focusAfterBackfill } : undefined}
+        draft={draft}
+        onDraftLeave={focusAfterDraft}
+        demo={demo}
+      />
 
-        {demo ? (
-          <Banner
-            text={vi.today.demoBanner}
-            actions={[{ label: vi.today.demoExit, onClick: () => void switchProfile('real') }]}
-          />
-        ) : null}
-
-        <DraftResume />
-
-        {showBackfill ? <BackfillBlock pending={confirmations} onLeave={focusAfterBackfill} /> : null}
-
-        {/* Focused on open (useScrollOnOpen), so a screen reader starts here and not at the first mark. */}
-        {hasHabits ? null : (
-          <p ref={hintRef} tabIndex={-1} className={styles.emptyText}>
-            {marked.size > 0 ? vi.today.emptyText : vi.today.emptyTextNoMarks}
-          </p>
-        )}
-      </div>
+      {/* Not in the tray: nothing waits there yet. Focused on open (useScrollOnOpen), so a screen reader
+          starts here and not at the first mark. */}
+      {hasHabits ? null : (
+        <p ref={hintRef} tabIndex={-1} className={styles.emptyText}>
+          {marked.size > 0 ? vi.today.emptyText : vi.today.emptyTextNoMarks}
+        </p>
+      )}
 
       <Timeline
         items={items}
@@ -199,22 +260,31 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
         <Button ref={addHabitRef} variant="secondary" block onClick={() => startHabit({})}>
           {vi.today.addHabit}
         </Button>
-        {/* In the foot, not above the timeline: the screen opens scrolled to the next habit or the now
-            line, far below the top blocks at the hour the offer is for. "Để sau" unmounts the offer
-            with the button that had focus. */}
-        <ReviewOffer nowMin={nowMin} onLater={() => addHabitRef.current?.focus()} />
+        {/* In the foot, not in the tray: the screen opens scrolled to the next habit or the now line, far
+            below the tray at the hour the offer is for. "Để sau" unmounts the offer with the button
+            that had focus. */}
+        <ReviewOffer nowMin={clockMin} onLater={() => addHabitRef.current?.focus()} />
         {backupWhen ? (
           <Banner
             text={vi.today.backupReminder(backupWhen)}
             actions={[
-              backupAction,
+              { label: vi.today.exportBackup, onClick: onBackup },
               { label: vi.today.backupLater, onClick: () => apply(dismissBackupReminder, {}) },
             ]}
           />
         ) : null}
       </div>
 
-      <JumpPill items={items} nextId={next} today={today} listRef={listRef} onJump={jumpTo} />
+      <JumpPill
+        waiting={waiting}
+        nowMin={nowMin}
+        tray={trayWhere}
+        now={nowWhere}
+        chip={chipWhere}
+        jumping={jumping}
+        onUp={jumpToTop}
+        onNow={jumpToNow}
+      />
 
       {sheet?.kind === 'entry' ? <EntrySheet key={sheet.id} id={sheet.id} onClose={() => back()} /> : null}
       {sheet?.kind === 'habit' && !unknownHabit ? (
@@ -227,8 +297,26 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   );
 }
 
-/** A save that fails mid-session is announced and shown wherever the user has scrolled: the banner sits
- *  above the timeline, which the screen scrolls past on open. The toast slot is a live region.
+/** Whether a jump the screen started is still scrolling, for the pill's "Bây giờ" (quickNav); set it
+ *  to whether the jump scrolls smoothly, as an instant one holds nothing. The hold ends with the
+ *  scroll (`scrollend`, which also comes when the user takes the scroll over), else after JUMP_HOLD_MS. */
+function useJumping() {
+  const [jumping, setJumping] = useState(false);
+  useEffect(() => {
+    if (!jumping) return;
+    const end = () => setJumping(false);
+    window.addEventListener('scrollend', end, { once: true });
+    const timer = setTimeout(end, JUMP_HOLD_MS);
+    return () => {
+      window.removeEventListener('scrollend', end);
+      clearTimeout(timer);
+    };
+  }, [jumping]);
+  return [jumping, setJumping] as const;
+}
+
+/** A save that fails mid-session is announced and shown wherever the user has scrolled: the warning sits
+ *  in the tray above the timeline, which the screen scrolls past on open. The toast slot is a live region.
  *  A toast with actions already up (the check-off whose save just failed, with its Hoàn tác) is not
  *  replaced: the notice waits until it is gone, and is skipped if saving has recovered by then. */
 function useSaveErrorNotice(saveState: SaveState, demo: boolean) {
@@ -255,14 +343,14 @@ function useSaveErrorNotice(saveState: SaveState, demo: boolean) {
   }, [saveState, demo]);
 }
 
-/** "Sao lưu ra tệp" from the storage banner, the save-error toast and the backup reminder. From the demo
+/** "Sao lưu ra tệp" from the storage warning, the save-error toast and the backup reminder. From the demo
  *  the file holds the real data (exportBackup never saves the sample), and the toast says so. */
 function backup(demo: boolean) {
   exportBackup().then(
     (result) => {
       if (result !== 'cancelled') showToast({ text: demo ? vi.today.exportDoneDemo : vi.today.exportDone });
     },
-    // The banner or reminder stays in place, so the user can simply try again.
+    // The warning or reminder stays in place, so the user can simply try again.
     () => showToast({ text: vi.today.exportFailed, tone: 'error' }),
   );
 }
@@ -283,6 +371,12 @@ function backupReminder(
   if (!exportedAt || Number.isNaN(exportedAt.getTime())) return vi.today.backupNever;
   const days = diffDays(today, logicalToday(exportedAt, dayStartMin));
   return days > BACKUP_REMINDER_DAYS ? relativeDays(days) : undefined;
+}
+
+/** The minute on the now line, when the day has one (§8.8 rule 4). */
+function nowLineMin(items: readonly TimelineItem[]): Minute | undefined {
+  for (const it of items) if (it.kind === 'now') return it.nowMin;
+  return undefined;
 }
 
 /** The first entry in day order that carries "+ Thói quen". */

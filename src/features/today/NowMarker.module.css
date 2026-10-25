@@ -10,6 +10,14 @@
   white-space: nowrap;
   color: var(--color-violet);
 }
+/* Focused after a jump only so a screen reader reads the time: the ring is for the keyboard. */
+.now:focus {
+  outline: none;
+}
+.now:focus-visible {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
+}
 /* Doubled to win over the timeline's spine rule, whichever stylesheet loads last. */
 .now.now::before {
   bottom: 50%;
@@ -70,6 +78,22 @@
   background: var(--color-violet);
   color: var(--color-on-violet);
   font-weight: 600;
+}
+
+/* NowChip: the arrow in Mực tím, then the label as on the line, 28px tall inside a 44px hit area. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--tap-min);
+  border-radius: var(--radius-full);
+  color: var(--color-violet);
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chip .label {
+  padding-block: var(--space-1);
 }
 
 @keyframes ping {

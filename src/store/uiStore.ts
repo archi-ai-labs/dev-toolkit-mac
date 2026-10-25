@@ -56,6 +56,9 @@ interface UIState {
   justEndedPlanId: Id | null;
   /** Set when a new service worker is waiting; calling it reloads into the new version. */
   updateReady: (() => void) | null;
+  /** Bumped by a tap on Ngày's tab while on '/': TodayScreen moves between the now line and the top
+   *  (SPEC §3). A count, so two taps in a row are two requests. */
+  todayJump: number;
 }
 
 export const useUIStore = create<UIState>(() => ({
@@ -66,6 +69,7 @@ export const useUIStore = create<UIState>(() => ({
   planStarted: null,
   justEndedPlanId: null,
   updateReady: null,
+  todayJump: 0,
 }));
 
 let nextId = 1;
@@ -132,4 +136,8 @@ export function setJustEndedPlan(planId: Id | null): void {
 
 export function setUpdateReady(reload: (() => void) | null): void {
   useUIStore.setState({ updateReady: reload });
+}
+
+export function requestTodayJump(): void {
+  useUIStore.setState((s) => ({ todayJump: s.todayJump + 1 }));
 }

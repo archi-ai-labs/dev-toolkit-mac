@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { vi as copy } from '../../copy/vi';
-import { habit } from '../../domain/__fixtures__/builders';
-import type { HabitStats, OneTimeTask, TimelineItem } from '../../domain/types';
-import { checkShape, lineA, lineC, lineCInputs, pendingSummary, truncateChars } from './rowLines';
+import type { HabitStats, OneTimeTask } from '../../domain/types';
+import { checkShape, lineA, lineC, lineCInputs } from './rowLines';
 
 const TODAY = '2026-10-22';
 const YESTERDAY = '2026-10-21';
@@ -127,23 +126,5 @@ describe('row height on check-off', () => {
     const first = lineCInputs(null, before);
     const afterCheck = { day: TODAY, state: 'done' as const, rhythm: onTrack };
     expect(lineCInputs(first, afterCheck)).toBe(first);
-  });
-});
-
-describe('jump pill', () => {
-  const item = (id: string, today: HabitStats['today']): TimelineItem =>
-    ({ kind: 'habit', habit: habit(id), stats: { today } }) as unknown as TimelineItem;
-
-  it('counts pending habits and points at nextUp, else the first pending', () => {
-    const items = [item('a', 'done'), item('b', 'pending'), item('c', 'pending'), { kind: 'now', nowMin: 460 } as const];
-    expect(pendingSummary(items, 'c')).toMatchObject({ count: 2, next: { id: 'c' } });
-    expect(pendingSummary(items, undefined)).toMatchObject({ count: 2, next: { id: 'b' } });
-    expect(pendingSummary([item('a', 'done')], undefined)).toEqual({ count: 0, next: undefined });
-  });
-
-  it('truncates the name to 18 characters', () => {
-    expect(truncateChars('Mở sách, đọc 1 trang', 18)).toBe('Mở sách, đọc 1 tra…');
-    expect(truncateChars('Mở sách', 18)).toBe('Mở sách');
-    expect(Array.from(truncateChars('Trải thảm, giãn cơ 1 động tác', 18).replace('…', '')).length).toBeLessThanOrEqual(18);
   });
 });

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
@@ -79,6 +79,22 @@ describe('AppShell today group', () => {
   it('hides the tab bar off the tab routes', () => {
     renderAt('/habit/h1/edit');
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('Ngày tapped on Ngày asks the day to move (todayJump), and stays on \'/\'', () => {
+    const location = renderAt('/');
+    const before = useUIStore.getState().todayJump;
+    fireEvent.click(todayTab());
+    expect(useUIStore.getState().todayJump).toBe(before + 1);
+    expect(location.history).toEqual(['/']);
+  });
+
+  it('Ngày tapped elsewhere goes to \'/\' and asks nothing', () => {
+    const location = renderAt('/settings');
+    const before = useUIStore.getState().todayJump;
+    fireEvent.click(todayTab());
+    expect(location.history?.at(-1)).toBe('/');
+    expect(useUIStore.getState().todayJump).toBe(before);
   });
 });
 

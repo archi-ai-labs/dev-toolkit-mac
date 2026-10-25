@@ -6,7 +6,7 @@ import { placePhrase } from '../sentences';
 export const today = {
   title: 'Ngày của bạn',
 
-  // ----- blocks above the timeline (SPEC §4 T1, in display order) -----
+  // ----- waiting tray above the timeline (SPEC §4 T1, in display order) -----
   storageMemory: 'Dữ liệu hiện chỉ được giữ trong lúc ứng dụng còn mở. Hãy sao lưu ra tệp trước khi đóng.',
   storageSaveError: 'Chưa lưu được thay đổi gần nhất. Hãy sao lưu ra tệp để giữ dữ liệu.',
   /** storageKind 'localstorage': the browser's main store did not open, so this session saves to a
@@ -19,10 +19,14 @@ export const today = {
   exportDone: 'Đã tạo tệp sao lưu.',
   exportDoneDemo: 'Đã tạo tệp sao lưu dữ liệu thật của bạn.',
   exportFailed: 'Chưa tạo được tệp sao lưu. Hãy thử lại.',
-  demoBanner: 'Bạn đang xem dữ liệu mẫu.',
+  demoBanner: 'Dữ liệu mẫu',
+  demoExitShort: 'Thoát',
+  /** The name "Thoát" is read with. */
   demoExit: 'Thoát dữ liệu mẫu',
-  draftResume: (what: string) => `Bạn đang thêm dở: ${what}`,
-  draftFallback: 'một thói quen mới',
+  /** The draft card's name when nothing is typed yet; otherwise the typed two-minute or behavior. */
+  draftNameFallback: 'Thói quen mới',
+  draftShort: 'Đang thêm dở',
+  /** Read before the draft card's name ("Làm tiếp: Thói quen mới, Đang thêm dở"), not shown. */
   draftContinue: 'Làm tiếp',
   draftDiscard: 'Bỏ nháp',
   draftDiscardTitle: 'Bỏ thói quen đang thêm dở?',
@@ -35,11 +39,18 @@ export const today = {
   emptyTextNoMarks: 'Chạm “Thêm thói quen mới” ở cuối trang để bắt đầu.',
 
   // ----- backfill block (Flow C step 2); the word is always "chưa ghi" -----
+  /** The full sentence: a row of R1's list, and the name of the answers on Ngày's card. */
   backfillYesterday: (level: string) => `Hôm qua chưa ghi: ${level}`,
   backfillOn: (day: string, level: string) => `${day} chưa ghi: ${level}`,
+  /** The top line of Ngày's card, over the habit's name. */
+  backfillYesterdayShort: 'Hôm qua chưa ghi',
+  backfillDayShort: (day: string) => `${day} chưa ghi`,
+  /** How the yellow count on Ngày's card is read. */
+  backfillLeft: (n: number) => `Còn ${n} lần chưa ghi`,
   backfillDone: 'Đã làm',
-  backfillSkipped: 'Nghỉ có lý do',
+  backfillSkipped: 'Nghỉ',
   backfillMissed: 'Không làm',
+  /** R1 only: Ngày's card shows one at a time. */
   backfillMore: (n: number) => `Xem thêm ${n} lần chưa ghi`,
   backfillLater: 'Để sau',
 
@@ -110,7 +121,8 @@ export const today = {
   backupReminder: (when: string) => `Dữ liệu chỉ nằm trên máy này. Lần sao lưu gần nhất: ${when}.`,
   backupNever: 'chưa có',
   backupLater: 'Để sau',
-  jumpPill: (name: string) => `Tiếp theo: ${name}`,
+  /** The "↑ 5" part of the floating pill, which shows only the number. */
+  jumpUp: (n: number) => `Lên đầu trang, ${n} việc đang chờ`,
 
   // ----- T1a entry sheet -----
   entry: {

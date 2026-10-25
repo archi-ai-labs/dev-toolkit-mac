@@ -1,0 +1,117 @@
+/* The waiting tray above Ngày's timeline: one card per thing that waits, 8px apart. */
+.tray {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-end: var(--space-5);
+}
+
+/* Every card of the tray; the backfill and draft cards take it too. */
+.card {
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+
+/* An 18px drawing on a 32px Trang tile, as on RowButton's icon. */
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+}
+
+.name {
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.status {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* Storage warning: the full sentence beside the tile, its one button under the sentence. */
+.warning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+}
+.warningText {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+.warning > button {
+  grid-column: 2;
+  justify-self: start;
+}
+
+/* Demo: the tile, "Dữ liệu mẫu", a small "Thoát" at the right. */
+.demo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 56px;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+}
+.demo .name {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Draft: the whole card resumes, except the 44px × at the right, behind a 1px rule. */
+.draft {
+  display: flex;
+  align-items: stretch;
+  min-block-size: 64px;
+}
+.resume {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  text-align: start;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.resume:active {
+  transform: scale(0.98);
+}
+.text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.chevron {
+  flex: none;
+  display: grid;
+  color: var(--color-violet);
+}
+.rule {
+  flex: none;
+  align-self: center;
+  inline-size: 1px;
+  block-size: 32px;
+  background: var(--color-border);
+}
+.discard {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--tap-min);
+  color: var(--color-pencil);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resume:active {
+    transform: none;
+  }
+}

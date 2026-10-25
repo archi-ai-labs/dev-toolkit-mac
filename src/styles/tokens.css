@@ -15,7 +15,7 @@
   /* Hôm nay and the items on the habit sheet's main page: a step off Trang. */
   --color-card: color-mix(in srgb, var(--color-pencil) 9%, var(--color-sheet));
   --color-danger: #A3312A;     /* "Thôi thói quen này" only (6.4:1 on sheet) */
-  --color-attention: #F2B33D;  /* habit and plan sheets only: what is unused (count, dot), the numbers in "Vì sao?" */
+  --color-attention: #F2B33D;  /* what still waits: unused tips on the habit and plan sheets (count, dot), the numbers in "Vì sao?", the backup "!" in Cài đặt, the waiting counts on Ngày */
   --color-on-attention: #1D1A2B;
   --color-amber-text: #8A5300; /* missed-twice block only */
   --color-amber-bg: #FFF3DC;

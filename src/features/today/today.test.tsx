@@ -10,9 +10,11 @@ import type { AppData, Habit, HabitDraft } from '../../domain/types';
 import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
 import { useDraftStore } from '../../store/draftStore';
-import { useUIStore } from '../../store/uiStore';
+import { requestTodayJump, useUIStore } from '../../store/uiStore';
 import { BackfillBlock } from './BackfillBlock';
+import { JumpPill } from './JumpPill';
 import { TodayScreen, type TodaySheet } from './TodayScreen';
+import { quickNav, waitingCount } from './waiting';
 
 const startHabit = vi.fn();
 const resumeDraft = vi.fn();
@@ -64,6 +66,33 @@ function clickToastAction(label: string) {
   act(() => action?.onClick());
 }
 
+/** A stand-in IntersectionObserver (jsdom has none), installed before the screen renders: `report(el,
+ *  where)` tells the observer watching `el` where it is now, as the pill and Ngày's tab read it. */
+function watchPositions() {
+  const watched = new Map<Element, IntersectionObserverCallback>();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      callback: IntersectionObserverCallback;
+      constructor(callback: IntersectionObserverCallback) {
+        this.callback = callback;
+      }
+      observe(el: Element) {
+        watched.set(el, this.callback);
+      }
+      disconnect() {
+        for (const [el, callback] of watched) if (callback === this.callback) watched.delete(el);
+      }
+    },
+  );
+  return (el: Element | null | undefined, where: 'in' | 'above' | 'below') => {
+    const callback = el ? watched.get(el) : undefined;
+    expect(callback).toBeDefined();
+    const entry = { isIntersecting: where === 'in', boundingClientRect: { top: where === 'above' ? -400 : 2000 }, rootBounds: { top: 72 } };
+    act(() => callback?.([entry as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
+  };
+}
+
 beforeEach(() => {
   setFixedNow(NOW);
   startHabit.mockReset();
@@ -73,6 +102,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   setFixedNow(null);
 });
 
@@ -152,9 +182,17 @@ describe('T1 header and timeline', () => {
     expect(checkButton()).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('shows the now line between 07:15 and 23:30', () => {
+  it('shows the now line between 07:15 and 23:30, and "Bây giờ" beside the date', () => {
     setup(day());
-    expect(screen.getByText('Bây giờ 07:40')).toBeInTheDocument();
+    expect(document.querySelector('[data-now]')).toHaveTextContent('Bây giờ 07:40');
+    expect(screen.getByRole('button', { name: 'Bây giờ 07:40' }).closest('header')).not.toBeNull();
+  });
+
+  it('has no "Bây giờ" beside the date when there is no now line', () => {
+    setFixedNow(new Date(2026, 9, 22, 5, 0)); // before waking up at 06:30
+    setup(day());
+    expect(document.querySelector('[data-now]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Bây giờ/ })).toBeNull();
   });
 });
 
@@ -240,15 +278,58 @@ describe('Flow C check-off', () => {
   });
 });
 
-describe('blocks above the timeline', () => {
+describe('waiting tray', () => {
+  const h1 = habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: TODAY });
+  /** Rót cốc nước, daily from 18/10 and never logged: four days chưa ghi, 21/10 the newest. */
+  const fourDays = () =>
+    day({
+      habits: [
+        h1,
+        habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate: '2026-10-18', levels: [{ from: '2026-10-18', text: 'Rót cốc nước', reason: 'start' }] }),
+      ],
+    });
+
   it('asks about yesterday with "chưa ghi" and answers in one tap', async () => {
     const h2 = habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate: '2026-10-20', levels: [{ from: '2026-10-20', text: 'Rót cốc nước', reason: 'start' }] });
-    setup(day({ habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: TODAY }), h2], data: { checkIns: keyed(done('h2', '2026-10-20')) } }));
-    expect(screen.getByText('Hôm qua chưa ghi: Rót cốc nước')).toBeInTheDocument();
+    setup(day({ habits: [h1, h2], data: { checkIns: keyed(done('h2', '2026-10-20')) } }));
     const group = screen.getByRole('group', { name: 'Hôm qua chưa ghi: Rót cốc nước' });
+    expect(screen.getByText(t.backfillYesterdayShort)).toBeInTheDocument();
+    expect(within(group.parentElement as HTMLElement).getByText('Rót cốc nước')).toBeInTheDocument();
+    // One day left: no count.
+    expect(screen.queryByText(/^Còn \d+ lần chưa ghi$/)).toBeNull();
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Đã làm', 'Nghỉ', 'Không làm']);
     await userEvent.click(within(group).getByRole('button', { name: t.backfillMissed }));
     expect(store().checkIns['h2|2026-10-21']).toMatchObject({ status: 'missed' });
-    expect(screen.queryByText('Hôm qua chưa ghi: Rót cốc nước')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /chưa ghi/ })).not.toBeInTheDocument();
+  });
+
+  it('shows one day at a time, newest first, with the count of days left', async () => {
+    setup(fourDays());
+    expect(screen.getAllByRole('group', { name: /chưa ghi/ })).toHaveLength(1);
+    expect(screen.getByText(t.backfillLeft(4))).toBeInTheDocument();
+    const group = screen.getByRole('group', { name: 'Hôm qua chưa ghi: Rót cốc nước' });
+    await userEvent.click(within(group).getByRole('button', { name: t.backfillSkipped }));
+    expect(store().checkIns['h2|2026-10-21']).toMatchObject({ status: 'skipped' });
+    // The next older day in the same place, focus on its first answer, one fewer left.
+    const next = screen.getByRole('group', { name: 'Thứ Ba 20/10 chưa ghi: Rót cốc nước' });
+    expect(screen.getByText('Thứ Ba 20/10 chưa ghi')).toBeInTheDocument();
+    expect(within(next).getByRole('button', { name: t.backfillDone })).toHaveFocus();
+    expect(screen.getByText(t.backfillLeft(3))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Xem thêm/ })).toBeNull();
+  });
+
+  it('a second tap within 400 ms of an answer does not answer the next day', async () => {
+    setup(fourDays());
+    // The next day takes the answered one's place, so the second tap of a double tap lands on it.
+    const answer = () => fireEvent.click(within(screen.getByRole('group', { name: /chưa ghi/ })).getByRole('button', { name: t.backfillMissed }));
+    answer();
+    answer();
+    expect(store().checkIns['h2|2026-10-21']).toMatchObject({ status: 'missed' });
+    expect(store().checkIns['h2|2026-10-20']).toBeUndefined();
+    expect(screen.getByText(t.backfillLeft(3))).toBeInTheDocument();
+    await act(() => new Promise((r) => setTimeout(r, 450)));
+    answer();
+    expect(store().checkIns['h2|2026-10-20']).toMatchObject({ status: 'missed' });
   });
 
   it('"Để sau" hides the backfill block for today', async () => {
@@ -264,11 +345,13 @@ describe('blocks above the timeline', () => {
       draft: { mode: 'create', laws: {}, dismissed: [], startedAt: NOW.toISOString(), behavior: 'Đọc sách 20 phút' },
     });
     setup(day());
-    expect(screen.getByText('Bạn đang thêm dở: Đọc sách 20 phút')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Làm tiếp: Đọc sách 20 phút, Đang thêm dở' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: t.draftDiscard }));
     const dialog = screen.getByRole('dialog', { name: t.draftDiscardTitle });
     await userEvent.click(within(dialog).getByRole('button', { name: t.draftDiscardConfirm }));
     expect(useDraftStore.getState().draft).toBeNull();
+    // The card went with the dialog and the × it would hand focus back to: the title takes it.
+    expect(screen.getByRole('heading', { level: 1, name: t.title })).toHaveFocus();
   });
 
   it('shows the storage, demo and empty-state blocks when they apply', () => {
@@ -282,11 +365,20 @@ describe('blocks above the timeline', () => {
       </Router>,
     );
     // Inside the demo the backup still saves the real data (persistence.exportBackup), and the hint says so.
-    expect(screen.getByText(`${t.storageMemory} ${t.storageDemoHint}`)).toBeInTheDocument();
+    const warning = screen.getByText(`${t.storageMemory} ${t.storageDemoHint}`);
     expect(screen.getByRole('button', { name: t.exportBackup })).toBeInTheDocument();
-    expect(screen.getByText(t.demoBanner)).toBeInTheDocument();
-    expect(screen.getByText(t.emptyText)).toBeInTheDocument();
+    const demo = screen.getByText(t.demoBanner);
+    expect(screen.getByRole('button', { name: t.demoExit })).toHaveTextContent(t.demoExitShort);
+    // The warning first, the demo last; the first-day line is outside the tray, under it.
+    expect(warning.compareDocumentPosition(demo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(demo.parentElement?.parentElement?.contains(screen.getByText(t.emptyText))).toBe(false);
     expect(screen.queryByRole('button', { name: 'Xem gợi ý' })).toBeNull();
+  });
+
+  it('is not there at all when nothing waits', () => {
+    const { container } = setup(day());
+    const header = container.querySelector('header');
+    expect(header?.nextElementSibling?.tagName).toBe('OL');
   });
 
   it('starts a new habit from the foot of the day', async () => {
@@ -297,29 +389,126 @@ describe('blocks above the timeline', () => {
 });
 
 describe('jump pill', () => {
-  it('names the next pending habit and moves focus to its check', async () => {
-    setup(day());
-    await userEvent.click(screen.getByRole('button', { name: t.jumpPill('Mở sách, đọc 1 trang') }));
-    expect(checkButton()).toHaveFocus();
+  const at = (over: Partial<Parameters<typeof quickNav>[0]>) =>
+    quickNav({ trayAbove: true, nowWhere: 'below', chipIn: false, waiting: 5, hasNow: true, jumping: false, ...over });
+
+  it('shows "↑" once the tray is scrolled past and something waits', () => {
+    expect(at({}).up).toBe(true);
+    expect(at({ trayAbove: false }).up).toBe(false);
+    expect(at({ waiting: 0 }).up).toBe(false);
   });
 
-  it('is hidden when nothing is pending', () => {
-    setup(day({ data: { checkIns: keyed(done('h1', TODAY)) } }));
-    expect(screen.queryByRole('button', { name: /Tiếp theo/ })).not.toBeInTheDocument();
+  it('shows "Bây giờ" only while both the now line and the chip beside the date are out of view', () => {
+    expect(at({}).now).toBe('down');
+    expect(at({ nowWhere: 'above' }).now).toBe('up');
+    expect(at({ nowWhere: 'in' }).now).toBeUndefined();
+    expect(at({ chipIn: true }).now).toBeUndefined();
+    expect(at({ hasNow: false }).now).toBeUndefined();
+    // On the way to the now line or the top, the part does not pop in for the trip.
+    expect(at({ jumping: true })).toEqual({ up: true, now: undefined });
+    // At the top of the page: nothing floats over the date.
+    expect(at({ trayAbove: false, chipIn: true })).toEqual({ up: false, now: undefined });
+  });
+
+  it('counts the storage warning, each day chưa ghi and the draft, never the demo', () => {
+    expect(waitingCount({ storage: true, backfillRows: 4, draft: true })).toBe(6);
+    expect(waitingCount({ storage: false, backfillRows: 0, draft: false })).toBe(0);
+  });
+
+  it('"↑ 5" goes back to the tray and "Bây giờ" to the now line, and both step aside for a toast', async () => {
+    const onUp = vi.fn();
+    const onNow = vi.fn();
+    const pill = <JumpPill waiting={5} nowMin={460} tray="above" now="below" chip="above" jumping={false} onUp={onUp} onNow={onNow} />;
+    const { rerender } = render(pill);
+    const up = screen.getByRole('button', { name: t.jumpUp(5) });
+    expect(up).toHaveTextContent(/^5$/);
+    await userEvent.click(up);
+    await userEvent.click(screen.getByRole('button', { name: 'Bây giờ 07:40' }));
+    expect(onUp).toHaveBeenCalledTimes(1);
+    expect(onNow).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      useUIStore.setState({ toast: { id: 1, text: 'Đã ghi', tone: 'success', durationMs: 5000 } });
+    });
+    rerender(pill);
+    expect(screen.queryByRole('button', { name: t.jumpUp(5) })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bây giờ 07:40' })).toBeNull();
+  });
+
+  it('does not float inside the screen while the tray and the chip are in view, and "Tiếp theo" is gone', () => {
+    useDraftStore.setState({ draft: createDraft, stash: null });
+    setup(day());
+    expect(screen.queryByRole('button', { name: t.jumpUp(1) })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Bây giờ 07:40' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Tiếp theo/ })).toBeNull();
+  });
+
+  /** The pill's "Bây giờ", told from the chip beside the date by where it sits. */
+  const pillNow = (header: HTMLElement) =>
+    screen.queryAllByRole('button', { name: 'Bây giờ 07:40' }).filter((b) => !header.contains(b));
+
+  it('inside the screen, floats "↑ n" once the tray is scrolled past, and "Bây giờ" once the chip is gone too', async () => {
+    const report = watchPositions();
+    useDraftStore.setState({ draft: createDraft, stash: null });
+    const h2 = habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate: '2026-10-18', levels: [{ from: '2026-10-18', text: 'Rót cốc nước', reason: 'start' }] });
+    const { container } = setup(day({ habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: TODAY }), h2] }));
+    act(() => useAppStore.setState({ profile: 'demo' }));
+    const header = container.querySelector('header') as HTMLElement;
+    const tray = header.nextElementSibling;
+    // At the top, under a header tall enough to push the tray below the band: nothing points up at it.
+    report(tray, 'below');
+    expect(screen.queryByRole('button', { name: /^Lên đầu trang/ })).toBeNull();
+    report(tray, 'above');
+    // Four days chưa ghi and the draft; the demo card counts nothing.
+    const up = screen.getByRole('button', { name: t.jumpUp(5) });
+    expect(pillNow(header)).toHaveLength(0);
+    report(within(header).getByRole('button', { name: 'Bây giờ 07:40' }), 'above');
+    expect(pillNow(header)).toHaveLength(1);
+    await userEvent.click(up);
+    expect(screen.getByRole('heading', { level: 1, name: t.title })).toHaveFocus();
+  });
+
+  it('holds its "Bây giờ" while a jump is on its way, until the scroll ends (or 1 s without scrollend)', async () => {
+    const report = watchPositions();
+    const { container } = setup(day());
+    const header = container.querySelector('header') as HTMLElement;
+    report(within(header).getByRole('button', { name: 'Bây giờ 07:40' }), 'above');
+    await userEvent.click(pillNow(header)[0] as HTMLElement);
+    expect(document.querySelector('[data-now]')).toHaveFocus();
+    // The now line has not reached the band yet, and the pill does not offer it again on the way.
+    expect(pillNow(header)).toHaveLength(0);
+    act(() => {
+      window.dispatchEvent(new Event('scrollend'));
+    });
+    expect(pillNow(header)).toHaveLength(1);
+
+    vi.useFakeTimers();
+    fireEvent.click(pillNow(header)[0] as HTMLElement);
+    expect(pillNow(header)).toHaveLength(0);
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(pillNow(header)).toHaveLength(1);
   });
 });
 
 describe('scrolling', () => {
   const realScroll = Element.prototype.scrollIntoView;
   let calls: { el: HTMLElement; margin: string }[] = [];
+  // jsdom has no document.scrollingElement, where the jumps to the top scroll.
+  let scrollTo = vi.fn();
   beforeEach(() => {
     calls = [];
     Element.prototype.scrollIntoView = function scrollIntoView(this: HTMLElement) {
       calls.push({ el: this, margin: this.style.scrollMarginTop });
     };
+    scrollTo = vi.fn();
+    Object.defineProperty(document, 'scrollingElement', { value: { scrollTo }, configurable: true });
   });
   afterEach(() => {
     Element.prototype.scrollIntoView = realScroll;
+    Reflect.deleteProperty(document, 'scrollingElement');
+    vi.restoreAllMocks();
   });
 
   it('opens with the next pending habit at 40% of the viewport', () => {
@@ -371,6 +560,85 @@ describe('scrolling', () => {
   it('leaves focus to a sheet opened over a day with no habit', () => {
     setup(day({ habits: [] }), '/entry/e1', { kind: 'entry', id: 'e1' });
     expect(screen.getByText(t.emptyText)).not.toHaveFocus();
+  });
+
+  it('"Bây giờ" beside the date puts the now line at 40% and focuses it', async () => {
+    setup(day());
+    calls = [];
+    await userEvent.click(screen.getByRole('button', { name: 'Bây giờ 07:40' }));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.el.hasAttribute('data-now')).toBe(true);
+    expect(calls[0]?.margin).toBe('40dvh');
+    expect(document.querySelector('[data-now]')).toHaveFocus();
+  });
+
+  it('Ngày\'s tab tapped again goes to the now line while it is out of view', () => {
+    setup(day());
+    calls = [];
+    act(() => requestTodayJump());
+    expect(calls[0]?.el.hasAttribute('data-now')).toBe(true);
+    expect(calls[0]?.margin).toBe('40dvh');
+    expect(document.querySelector('[data-now]')).toHaveFocus();
+  });
+
+  it('and to the top, focusing the title, when there is no now line', () => {
+    setFixedNow(new Date(2026, 9, 22, 5, 0)); // before waking up at 06:30
+    setup(day());
+    calls = [];
+    act(() => requestTodayJump());
+    expect(calls).toEqual([]);
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'smooth' });
+    expect(screen.getByRole('heading', { level: 1, name: t.title })).toHaveFocus();
+  });
+
+  it('and to the top while the now line is in view, then back to it once it is not', () => {
+    const report = watchPositions();
+    setup(day());
+    const line = document.querySelector<HTMLElement>('[data-now]');
+    report(line, 'in');
+    calls = [];
+    act(() => requestTodayJump());
+    expect(calls).toEqual([]);
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'smooth' });
+    expect(screen.getByRole('heading', { level: 1, name: t.title })).toHaveFocus();
+    report(line, 'below');
+    act(() => requestTodayJump());
+    expect(calls.map((c) => c.el)).toEqual([line]);
+    expect(line).toHaveFocus();
+  });
+
+  it('goes to the top at once under reduced motion', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: query === '(prefers-reduced-motion: reduce)', media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList,
+    );
+    setFixedNow(new Date(2026, 9, 22, 5, 0));
+    setup(day());
+    act(() => requestTodayJump());
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'auto' });
+  });
+
+  it('after the last day chưa ghi, scrolls to the next habit once the card has gone', async () => {
+    const h2 = habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate: '2026-10-20', levels: [{ from: '2026-10-20', text: 'Rót cốc nước', reason: 'start' }] });
+    setup(day({ habits: [h2], data: { checkIns: keyed(done('h2', '2026-10-20')) } }));
+    // The rows below move up by the card's height as it goes, so the scroll is measured after that.
+    const cardThere: boolean[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView(this: HTMLElement) {
+      calls.push({ el: this, margin: this.style.scrollMarginTop });
+      cardThere.push(screen.queryByRole('group', { name: /chưa ghi/ }) !== null);
+    };
+    calls = [];
+    const group = screen.getByRole('group', { name: 'Hôm qua chưa ghi: Rót cốc nước' });
+    await userEvent.click(within(group).getByRole('button', { name: t.backfillMissed }));
+    expect(calls.map((c) => c.el.dataset.habitId)).toEqual(['h2']);
+    expect(cardThere).toEqual([false]);
+  });
+
+  it('a tap counted before the screen opened moves nothing', () => {
+    act(() => requestTodayJump());
+    setup(day());
+    expect(calls).toHaveLength(1); // the scroll on open, to the next habit
+    expect(calls[0]?.el.dataset.habitId).toBe('h1');
+    expect(document.querySelector('[data-now]')).not.toHaveFocus();
   });
 });
 
@@ -572,28 +840,39 @@ describe('check control state in words', () => {
 });
 
 describe('draft resume block', () => {
-  it('"Làm tiếp" hands over to the wizard\'s resume, which pushes the steps in order', async () => {
+  const draftCard = (name: string) => screen.queryByRole('button', { name: `${t.draftContinue}: ${name}, ${t.draftShort}` });
+
+  it('the card hands over to the wizard\'s resume, which pushes the steps in order', async () => {
     useDraftStore.setState({ draft: createDraft, stash: null });
     setup(day());
-    await userEvent.click(screen.getByRole('button', { name: t.draftContinue }));
+    const card = draftCard('Viết 1 dòng');
+    expect(card).toHaveTextContent('Viết 1 dòng');
+    expect(card).toHaveTextContent(t.draftShort);
+    await userEvent.click(card as HTMLElement);
     expect(resumeDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a draft with nothing typed yet "Thói quen mới"', () => {
+    useDraftStore.setState({ draft: { ...createDraft, behavior: undefined, twoMinute: '  ' }, stash: null });
+    setup(day());
+    expect(draftCard(t.draftNameFallback)).toBeInTheDocument();
   });
 
   it('never presents a re-anchor draft as a habit being added', () => {
     useDraftStore.setState({ draft: reanchorDraft, stash: null });
     setup(day());
-    expect(screen.queryByText(/Bạn đang thêm dở/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Làm tiếp/ })).toBeNull();
   });
 
   it('shows the create draft a re-anchor session set aside, and "Bỏ nháp" discards that one', async () => {
     useDraftStore.setState({ draft: reanchorDraft, stash: createDraft });
     setup(day());
-    expect(screen.getByText(t.draftResume('Viết 1 dòng'))).toBeInTheDocument();
+    expect(draftCard('Viết 1 dòng')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: t.draftDiscard }));
     const dialog = screen.getByRole('dialog', { name: t.draftDiscardTitle });
     await userEvent.click(within(dialog).getByRole('button', { name: t.draftDiscardConfirm }));
     expect(useDraftStore.getState()).toMatchObject({ draft: null, stash: null });
-    expect(screen.queryByText(/Bạn đang thêm dở/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Làm tiếp/ })).toBeNull();
   });
 });
 
@@ -827,5 +1106,15 @@ describe('BackfillBlock showLater', () => {
     render(<BackfillBlock pending={pending} showLater={false} />);
     expect(screen.getByRole('group', { name: 'Hôm qua chưa ghi: Rót cốc nước' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t.backfillLater })).toBeNull();
+  });
+
+  it('lists three rows, and "Xem thêm" moves focus to the first row it brings in', async () => {
+    useAppStore.setState({ status: 'ready', profile: 'real', data: day({ habits: [h2] }), undo: null });
+    const four = ['2026-10-21', '2026-10-20', '2026-10-19', '2026-10-18'].map((date) => ({ habitId: 'h2', date }));
+    render(<BackfillBlock pending={four} showLater={false} />);
+    expect(screen.getAllByRole('group')).toHaveLength(3);
+    await userEvent.click(screen.getByRole('button', { name: t.backfillMore(1) }));
+    const fourth = screen.getByRole('group', { name: 'Chủ nhật 18/10 chưa ghi: Rót cốc nước' });
+    expect(within(fourth).getByRole('button', { name: t.backfillDone })).toHaveFocus();
   });
 });

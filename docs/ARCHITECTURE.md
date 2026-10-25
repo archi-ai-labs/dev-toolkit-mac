@@ -564,7 +564,7 @@ Rules:
   - check-ins spanning 5 weeks, including one `skipped`, one `more`, and one double miss in the past.
 
   Together these exercise every UI state.
-- Demo lives in its own profile (`ah:data:demo`), so it can never mix with real data. Settings → *"Xem dữ liệu mẫu"* switches profile, and a banner *"Bạn đang xem dữ liệu mẫu · Thoát"* switches back.
+- Demo lives in its own profile (`ah:data:demo`), so it can never mix with real data. Settings → *"Xem dữ liệu mẫu"* switches profile, and the card *"Dữ liệu mẫu"* with *"Thoát"* at the top of Ngày switches back.
 - The same factory feeds the tests and the e2e screenshots.
 
 ---

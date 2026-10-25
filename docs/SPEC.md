@@ -71,6 +71,7 @@ This spec is the single source of truth for v1. Where it differs from the archit
 
 Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
 - Bottom tab bar on `/`, `/identities` and `/settings` only: **Ngày**, **Bản thân**, **Cài đặt**. The current tab has its icon and label in Mực tím (label 600) and a 56×30 Mực tím 22% pill behind the icon; the others are Chì, 500. 2026-10-24: Mực with a 24×2px mark on the top edge did not stand out.
+- Tapping the current tab does nothing, except Ngày on `/` (2026-10-25, design "ngay-top"): it goes to the now line while that line exists and is out of view, else back to the top, so taps go back and forth (`requestTodayJump`, §4 T1 "Moving around the day"). The tab's look does not change. A sheet over Ngày is modal, so the bar cannot be tapped while one is open.
 - Onboarding, wizard, about, review and re-run screens are full-screen with no tab bar.
 - Sheets are routes rendered over `TodayScreen` as `<dialog>`. Every sheet is a history entry: browser back, Android back and iOS swipe-back close the top layer first.
 - A sheet opened by a deep link with no in-app history closes with `navigate('/', { replace: true })`.
@@ -399,14 +400,18 @@ No header, no progress bar, no footer. At 375px the screen is about 600px tall a
 
 ```
 ┌──────────────────────────────────────────────┐
-│     ( ↑ Tiếp theo: Mở sách, đọc 1 trang )    │  jump pill, top, only while the habit is out of view
-│ Thứ Năm, 22 tháng 10                         │  Phụ, Chì
+│ Thứ Năm, 22 tháng 10       ↓ (Bây giờ 07:40) │  Phụ, Chì; "Bây giờ" only with a now line
 │ Tôi là người đọc sách, người giữ sức khỏe    │  22/30 600
 │ và người viết code cẩn thận.                 │
-│                                              │
-│ Hôm qua chưa ghi: Hỏi vợ một câu về ngày     │  backfill block, no box
-│ [ Đã làm ] [ Nghỉ có lý do ] [ Không làm ]   │  44px secondary buttons
-│ Để sau                                       │
+│ ╭──────────────────────────────────────────╮ │  waiting tray: cards, 8px apart
+│ │ Hôm qua chưa ghi (2)              Để sau │ │  backfill card, one day at a time
+│ │ ◉ Hỏi vợ một câu về ngày                 │ │  the habit on its icon disc
+│ │ [ Đã làm ] [ Nghỉ ] [ Không làm ]        │ │  44px secondary buttons
+│ ╰──────────────────────────────────────────╯ │
+│ ╭──────────────────────────────────────────╮ │
+│ │ ✎ Thói quen mới                    › │ × │ │  draft card
+│ │   Đang thêm dở                       │   │ │
+│ ╰──────────────────────────────────────────╯ │
 │                                              │
 │ 06:30 ●  Chuông báo thức reo                 │
 │       │                                      │
@@ -445,7 +450,7 @@ No header, no progress bar, no footer. At 375px the screen is about 600px tall a
 └──────────────────────────────────────────────┘
 ```
 
-**Week dots in the wireframe.** `●` is a day done, `•` a day not done, `◉` today. Each habit (label, lines and check) sits on its card, which the wireframe leaves out.
+**Week dots in the wireframe.** `●` is a day done, `•` a day not done, `◉` today (in the tray, `◉` is the habit's icon disc and `(2)` the yellow count). Each habit (label, lines and check) sits on its card, which the wireframe leaves out.
 
 **Check control shapes.** Shape is the primary signal, the text line is secondary, and color is never the only cue. All shapes are 28px visible, centred in the 48px hit area.
 
@@ -460,24 +465,31 @@ No header, no progress bar, no footer. At 375px the screen is about 600px tall a
 | `paused` | Two 3×12px Chì bars. A tap opens the habit sheet |
 
 **Header**
-- Date line "Thứ Năm, 22 tháng 10".
+- Date line "Thứ Năm, 22 tháng 10", and at its right `↓ Bây giờ 07:40` while there is a now line ("Moving around the day" below).
 - Identity line from `identityLine(activeIdentities)`, drawn in two colours by `IdentityText` (2026-10-24: one colour read as a slogan and hid which part was the user's): the fixed words ("Tôi là người", ", người", " và người", the full stop) in Chì 500, each statement the user wrote in Mực tím 700. It reads as one sentence. Tapping it goes to `/identities`. With no identity the line is omitted.
 - There is no Scorecard tally and no counts in the header.
 
-**Blocks above the timeline,** in this order, each shown only when relevant:
-1. **Storage warning** (persistent). When `storageKind === 'memory'`: "Dữ liệu hiện chỉ được giữ trong lúc ứng dụng còn mở. Hãy sao lưu ra tệp trước khi đóng." with `Sao lưu ra tệp`. When `saveState === 'error'`: "Chưa lưu được thay đổi gần nhất. Hãy sao lưu ra tệp để giữ dữ liệu." with `Sao lưu ra tệp`. When `storageKind === 'localstorage'` (IndexedDB did not open, so this session saves to the fallback): "Trình duyệt chưa mở được kho dữ liệu chính, nên thay đổi đang được lưu tạm ở chỗ khác. Hãy sao lưu ra tệp để giữ dữ liệu." with `Sao lưu ra tệp`. Only one shows, in that order. In the demo the backup still saves the real data (`exportBackup` never saves the sample), and the warning adds "Tệp sao lưu tạo từ đây chứa dữ liệu thật của bạn, không có dữ liệu mẫu." A save that starts failing mid-session also raises the save-error text as a toast with `Sao lưu ra tệp`, after any toast with actions that is showing (a check-off and its `Hoàn tác`) has gone.
-2. **Demo banner.** "Bạn đang xem dữ liệu mẫu." with `Thoát dữ liệu mẫu`.
-3. **Draft resume.** "Bạn đang thêm dở: {twoMinute or behavior or 'một thói quen mới'}" with `Làm tiếp` and `Bỏ nháp`. `Bỏ nháp` opens a dialog "Bỏ thói quen đang thêm dở?" with `Bỏ` and `Giữ`.
-4. **Backfill block** (see Flow C). Hidden when there are no pending confirmations or when `progress.backfillDismissedOn === today`.
-5. **Empty state** (2026-10-25, design "ngay-dau": the first Ngày folded 13 of the 17 entries just described into "{n} việc khác", while a three-line hint asked the user to tap them). When there are no active habits:
-   - One line, "Chạm + để thêm thói quen đầu tiên." (Thân, Mực), in place of the old hint and its `Xem gợi ý` button.
-   - The whole day shows, with no "{n} việc khác" (§8.8 rule 5).
-   - The entries in `top` of `useFirstHabitAnchors()` (`spreadFirstHabitAnchors(data, 3)`, the same picks as O5's cards, §8.7; on the sample day Uống cốc nước, Ăn trưa and Ăn tối) carry a **"+ Thói quen"** pill on the right of their row: 28px tall, a 1.5px Mực tím edge over Mực tím 14% on the paper, Mực tím Phụ nhỏ 600, a 44px hit area, centred on the label's first line (y22; a bookend's at y31). It stays Mực tím in the day gone by. A marked row keeps 6.5rem (104px at the default text size, and more as the pill's text grows) clear on the right, so a long label wraps beside the pill and is cut after two lines (its full name is in the entry sheet).
-   - The pill is its own button beside the row's, with the accessible name "Thêm thói quen sau “Uống cốc nước”". A tap is `useStartHabit()({ anchor: { type: 'entry', id } })`, like `+ Thêm thói quen sau việc này` in the entry sheet: the wizard opens over Ngày with that entry prefilled on its anchor step. A day with only the bookends goes to `/edit-day` with the toast, and a draft with typed text first asks whether to continue it (`useStartHabit`).
-   - With nothing eligible, no row is marked and the line reads "Chạm “Thêm thói quen mới” ở cuối trang để bắt đầu." That happens only when Thức dậy is rated '−' (it is daily, so otherwise it is always eligible) and every other entry is '−', vague, under a live plan or not on every weekday. The line points at the foot button rather than at an entry: the sheet of a '−' entry offers `Bắt đầu bớt`, not `+ Thêm thói quen sau việc này` (2026-10-25: the design's "Chạm vào một việc để thêm thói quen đầu tiên." led to that dead end).
-   - On open the line takes focus (`tabIndex=-1`, no ring), so a screen reader starts there, unless a sheet is open over the day.
-   - The line and the pills go away with the first habit, and come back when the last active habit is deleted or retired.
-   - There is no suggestion sheet any more. The old `#/suggest` link is replaced by `#/`.
+**Waiting tray** (2026-10-25, design "ngay-top": the four blocks above the timeline, each a sentence with up to three buttons, took about 700px of a 375px screen before the day began, and opening Ngày scrolls past them). `WaitingTray` sits between the header and the timeline: one card per thing that waits (`--color-card`, `--radius-md`), 8px apart, in this order, each only when it applies. With none there is no tray and no gap; the timeline starts under the identity line.
+1. **Storage warning** (persistent, always first, never collapsed): an alert icon (18px, Mực) on a 32px Trang tile, the full sentence (Thân, Mực), and `Sao lưu ra tệp` (44px secondary) under it. When `storageKind === 'memory'`: "Dữ liệu hiện chỉ được giữ trong lúc ứng dụng còn mở. Hãy sao lưu ra tệp trước khi đóng." with `Sao lưu ra tệp`. When `saveState === 'error'`: "Chưa lưu được thay đổi gần nhất. Hãy sao lưu ra tệp để giữ dữ liệu." with `Sao lưu ra tệp`. When `storageKind === 'localstorage'` (IndexedDB did not open, so this session saves to the fallback): "Trình duyệt chưa mở được kho dữ liệu chính, nên thay đổi đang được lưu tạm ở chỗ khác. Hãy sao lưu ra tệp để giữ dữ liệu." with `Sao lưu ra tệp`. Only one shows, in that order. In the demo the backup still saves the real data (`exportBackup` never saves the sample), and the warning adds "Tệp sao lưu tạo từ đây chứa dữ liệu thật của bạn, không có dữ liệu mẫu." A save that starts failing mid-session also raises the save-error text as a toast with `Sao lưu ra tệp`, after any toast with actions that is showing (a check-off and its `Hoàn tác`) has gone.
+2. **Backfill card** (see Flow C). Hidden when there are no pending confirmations or when `progress.backfillDismissedOn === today`. One day at a time, the newest first, 12px padding:
+   - Row 1, 44px: "Hôm qua chưa ghi", or "{Thứ Ba 20/10} chưa ghi" for an older day (Phụ 600, Chì); the number of days left in a 22px `--color-attention` pill when it is 2 or more (read "Còn 4 lần chưa ghi"); `Để sau` (text button) at the right edge.
+   - Row 2: the habit's icon on a 24px Mực tím disc, as on its row (`shownIcon`; the 6px square when it has none), and its current level for that day (Thân 600, Mực, at most 2 lines).
+   - Row 3: `Đã làm`, `Nghỉ`, `Không làm` (44px secondary, 8px apart, none filled: the three answers weigh the same) in a `role="group"` named by the full sentence, "Hôm qua chưa ghi: Mở sách, đọc 1 trang". On a 320px screen `Không làm` wraps to a second row.
+   - One tap answers. The next day fades in where the answered one was (160ms, none under reduced motion), focus moves to its `Đã làm` and the count drops. Taps within 400ms of an answer are ignored, so the second tap of a double tap does not answer the next day. The last answer, or `Để sau`, removes the card, and focus moves to the next pending habit's check (else the day's first button), once the card has gone: the scroll to 40% is measured without it, since everything below moves up by its height. There is no `Xem thêm` on Ngày; R1 keeps the list.
+3. **Draft card.** The saved create draft: a pencil (18px, Mực) on a 32px Trang tile; its name, what was typed (`twoMinute`, else `behavior`) or "Thói quen mới" (Thân 600, Mực); "Đang thêm dở" under it (Phụ, Chì); a Mực tím `›`. 64px tall. The card is one button that resumes the draft, read "Làm tiếp: Thói quen mới, Đang thêm dở". At its right edge, behind a 1px rule, a 44px Chì `×` named "Bỏ nháp" opens the dialog "Bỏ thói quen đang thêm dở?" with `Bỏ` and `Giữ`. `Bỏ` takes the card away with the dialog, and focus moves to the hidden title "Ngày của bạn", just above where the card was. A re-anchor draft is never shown here.
+4. **Demo card,** last: it says where the user is, not something to do, so it does not count as waiting. An eye (18px) on a 32px tile, "Dữ liệu mẫu" (Thân 600), and a small secondary `Thoát` (named "Thoát dữ liệu mẫu") at the right. 56px tall.
+
+The yellow counts on the backfill card and the pill widen `--color-attention` to "what still waits" (its note in `tokens.css`).
+
+**Empty state** (2026-10-25, design "ngay-dau": the first Ngày folded 13 of the 17 entries just described into "{n} việc khác", while a three-line hint asked the user to tap them). When there are no active habits (the line sits under the waiting tray, not in it, and does not count as waiting):
+- One line, "Chạm + để thêm thói quen đầu tiên." (Thân, Mực), in place of the old hint and its `Xem gợi ý` button.
+- The whole day shows, with no "{n} việc khác" (§8.8 rule 5).
+- The entries in `top` of `useFirstHabitAnchors()` (`spreadFirstHabitAnchors(data, 3)`, the same picks as O5's cards, §8.7; on the sample day Uống cốc nước, Ăn trưa and Ăn tối) carry a **"+ Thói quen"** pill on the right of their row: 28px tall, a 1.5px Mực tím edge over Mực tím 14% on the paper, Mực tím Phụ nhỏ 600, a 44px hit area, centred on the label's first line (y22; a bookend's at y31). It stays Mực tím in the day gone by. A marked row keeps 6.5rem (104px at the default text size, and more as the pill's text grows) clear on the right, so a long label wraps beside the pill and is cut after two lines (its full name is in the entry sheet).
+- The pill is its own button beside the row's, with the accessible name "Thêm thói quen sau “Uống cốc nước”". A tap is `useStartHabit()({ anchor: { type: 'entry', id } })`, like `+ Thêm thói quen sau việc này` in the entry sheet: the wizard opens over Ngày with that entry prefilled on its anchor step. A day with only the bookends goes to `/edit-day` with the toast, and a draft with typed text first asks whether to continue it (`useStartHabit`).
+- With nothing eligible, no row is marked and the line reads "Chạm “Thêm thói quen mới” ở cuối trang để bắt đầu." That happens only when Thức dậy is rated '−' (it is daily, so otherwise it is always eligible) and every other entry is '−', vague, under a live plan or not on every weekday. The line points at the foot button rather than at an entry: the sheet of a '−' entry offers `Bắt đầu bớt`, not `+ Thêm thói quen sau việc này` (2026-10-25: the design's "Chạm vào một việc để thêm thói quen đầu tiên." led to that dead end).
+- On open the line takes focus (`tabIndex=-1`, no ring), so a screen reader starts there, unless a sheet is open over the day.
+- The line and the pills go away with the first habit, and come back when the last active habit is deleted or retired.
+- There is no suggestion sheet any more. The old `#/suggest` link is replaced by `#/`.
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -505,7 +517,7 @@ No header, no progress bar, no footer. At 375px the screen is about 600px tall a
 - A habit row's accessible name is "Sau khi pha cà phê: Mở sách, đọc 1 trang".
 - The check button carries `aria-pressed` and the name "Đã làm: Mở sách, đọc 1 trang".
 - Prep lines show under their earlier entry in Phụ Chì: "Chuẩn bị: kẹp sẵn bút chì vào trang đang đọc". They have no control.
-- **Now line.** "Bây giờ 07:40", shown only when bracketed (§8.3): a filled Mực tím label (`--color-on-violet`, Phụ 600, `--radius-full`), a 2px Mực tím line across the row, and a 14px Mực tím dot on the spine ringed in paper, which sends out a ring three times when it appears (4.8 s; none under reduced motion). 2026-10-24: a 1px line read as faint.
+- **Now line.** "Bây giờ 07:40", shown only when bracketed (§8.3): a filled Mực tím label (`--color-on-violet`, Phụ 600, `--radius-full`), a 2px Mực tím line across the row, and a 14px Mực tím dot on the spine ringed in paper, which sends out a ring three times when it appears (4.8 s; none under reduced motion). 2026-10-24: a 1px line read as faint. After a jump to it the row takes focus (`tabIndex=-1`, a ring only for the keyboard), so a screen reader reads the time.
 - **Entry icons** (2026-10-25, `activityIcon.ts`, `ui/activityIcons.tsx`). Each entry is marked on the spine by an activity icon: 16px in a 28px badge centred on the node's y22, a 1.5px ring, its paper face covering the spine. Ahead of now the ring and icon are Chì, in the day gone by Mực tím; an entry not scheduled today has a dashed ring. 73 icons in nine groups ("Ngủ nghỉ"; "Vệ sinh"; "Ăn uống"; "Vận động"; "Làm việc, học"; "Đi lại"; "Việc nhà"; "Giải trí"; "Tinh thần, gia đình"), drawn with the same pen as the app's icons; no icon is named like a group. The icon is the one the user picked on T1a (`entry.icon`); with none, the one the label names (`autoIcon`): the longest keyword found as whole words wins, then the one nearer the start ("Tắm cho con" is the child, not the shower; "Lướt mạng xã hội sau bữa trưa" is the chat bubble, not the meal). A label typed with diacritics must match a keyword's own ("Kiểm tra" is not "trà"), one typed entirely without them matches the folded keywords ("danh rang"), as in §8.4, except one-word keywords with diacritics: folded, they are other common words ("cúng" would be "cùng", "vẽ" would be "về"), so such a label matches them only inside a longer keyword ("di tam" is "đi tắm"). A label that names nothing, and an entry set to "Chỉ chấm tròn" (`'dot'`), keep the plain node, so no wrong picture is guessed. Plan rows (§13.5) carry the same mark, 2px lower with their label. Built habits carry the same icons on a Mực tím disc at the end of their branch (the geometry table above), picked on T1b or named by their two-minute text, then by their full behavior.
 - **The day gone by** (`pastItems`). Rows above the now line, or every row once the day's last timed entry has passed, carry `.past` and `data-past`: their spine segment is Mực tím and 3px, entry icons and nodes are Mực tím and entry labels Chì; the sky over them is veiled (`--sky-veil`: paper at 30% in light, dark at 50% in dark, down to the middle of the now line; at 55% the light sky read as gone). The veil fades in over its first 44px, the sky's own fade, so no edge cuts across the sun's bloom. The rest of the day keeps Mực labels and the full sky, so what is left stands out.
 - **Compressed gap.** For gaps over 120 minutes: a dotted spine segment with the label "5 tiếng" in Phụ Chì.
@@ -518,12 +530,23 @@ No header, no progress bar, no footer. At 375px the screen is about 600px tall a
 - **"Thêm thói quen mới"** at the foot: `startDraft({})`, then the wizard.
 - **Foot, in order:** `Thêm thói quen mới`, the review offer (v1.2), the backup reminder row.
 
-**Jump pill**
-- Fixed at the top, centred, as wide as its text: frosted Trang (82%, blurred) with a 1px Mực tím 45% edge, Mực text (Phụ 600), `--radius-full`, `--shadow-float`, and a 32px Mực tím circle with an arrow pointing up or down to where the habit is. It shows only while the next pending habit is out of view (an IntersectionObserver with 72px kept clear at the top and 96px at the bottom) and is gone while that row is on screen. The pill and sheets are the only shadowed surfaces. (2026-10-24: at the bottom, white with a border, it read as a faint notice; then, filled Mực tím at the bottom, the user asked for it at the top in the sky's colours.)
-- Text: "Tiếp theo: {twoMinute, truncated to 24 chars}". The count of what is left was dropped; the rows show it. Hidden when no habit is pending today.
-- A tap scrolls the next pending habit to 40% of the viewport and moves focus to its check button.
+**Moving around the day** (2026-10-25, design "ngay-top": nothing led back to the current hour, the only floating pill went to the next habit, and tapping Ngày again did nothing).
+- **`Bây giờ` beside the date** (`NowChip`): a 16px Mực tím arrow down, then "Bây giờ 13:11" drawn as on the now line (filled Mực tím, `--color-on-violet`, Phụ 600, 28px tall, `--radius-full`), at the right of the 44px date row, with a 44px hit area. On a 320px screen it wraps under the date, at the left. Hidden when there is no now line. A tap scrolls the now line to 40% of the viewport (instant under reduced motion) and focuses it. The time follows the minute.
+- **The pill** (`JumpPill`): the one floating pill, fixed at the top, centred, as wide as its parts: frosted Trang (82%, blurred) with a 1px Mực tím 45% edge, `--radius-full`, `--shadow-float`. The pill and sheets are the only shadowed surfaces. Two parts, each its own 44px button, apart by a 1×24px rule:
+  - `↑ 5`: a 16px Chì arrow up and what waits in the tray, counted in a 22px `--color-attention` pill (the storage warning, each day chưa ghi and the draft count one each; the demo none), read "Lên đầu trang, 5 việc đang chờ". Only once the tray is scrolled past (above the band) and something waits; a tray still below the band at the top of the page, under a tall header, is not up there. A tap goes to the top, as Ngày's tab does below.
+  - `↓ Bây giờ 13:11`, the same `NowChip`, its arrow pointing up or down to the now line. Only while both the now line and the chip beside the date are out of view, so the two never show at once, and not while a smooth jump (the chip, the pill, Ngày's tab) is still scrolling: the page leaves the chip's band long before it reaches the now line's, and the part would show for most of the trip only to drop on arrival. The hold ends with `scrollend`, else after 1s where that event is missing.
+  - Gone when neither part shows (at the top of the page nothing floats over the date), and while a toast shows. Not announced as it shows or hides. Positions come from IntersectionObservers: the tray and the now line count as in view inside a band clear of 72px at the top and 96px at the bottom; the chip, which sits in those top 72px, with the 96px at the bottom only. `quickNav` (in `waiting.ts`) picks the parts and is tested on its own; without IntersectionObserver (jsdom) the tray and the chip count as in view, so the pill does not show, and the screen's tests report positions through a stand-in observer. Each report is read from its latest entry, as several crossings can queue up before the callback runs.
+  - It replaced "Tiếp theo: {twoMinute}" (2026-10-24), which pointed at the next pending habit: the now line sits just above that habit, and opening Ngày still scrolls to it. The tray is then out of view, so `↑ n` says that something waits up there.
+- **Ngày's tab tapped again** on `/` (§3): to the now line while it exists and is out of view, else to the top: the page scrolls to 0 (instant under reduced motion) and the hidden title "Ngày của bạn" takes focus (`tabIndex=-1`). The next tap goes the other way. `useUIStore().todayJump` counts the taps, and only taps after the screen opened count.
 
-**On open, or when the logical day changes:** scroll so that `nextUp` is at 40% height. If nothing is pending, scroll to the now line. If there is no now line, start at the top. With no active habit, the first entry with "+ Thói quen" goes to 40% height instead (on the sample day the page stays at the top), else the top, never the now line: at 13:00 it would hide the morning, where the marks usually are. The empty-state line then takes focus. The scroll is instant under reduced motion.
+```
+┌──────────────────────────────────────────────┐
+│          ( ↑ 5 │ ↓ Bây giờ 13:11 )           │  scrolled into the morning, above now
+│ 06:50 ●  Đánh răng                           │
+│ 07:00 ●  Pha cà phê                          │
+```
+
+**On open, or when the logical day changes:** scroll so that `nextUp` is at 40% height. If nothing is pending, scroll to the now line. If there is no now line, start at the top. The waiting tray is then out of view, and the pill's `↑ n` says what waits there. With no active habit, the first entry with "+ Thói quen" goes to 40% height instead (on the sample day the page stays at the top), else the top, never the now line: at 13:00 it would hide the morning, where the marks usually are. The empty-state line then takes focus. The scroll is instant under reduced motion.
 
 **Toast.** At the top, under the safe area (inside an open sheet or dialog too), sliding in from above; `role=status`, 5s, or 10s with actions (or feel choices). 2026-10-24: at the bottom it sat on the tab bar and footers, and its one neutral colour did not say whether something worked. Every toast has a tone (`showToast({ tone })`, default `'success'`), shown by colour **and** a 20px icon before the text, so colour is never the only cue:
 - `success` (most toasts: a check-off, a save, an undoable change): `--toast-success` green, white text and check icon (5.3:1).
@@ -542,7 +565,7 @@ The check-off and other toasts:
   - After `Làm nhiều hơn`, the follow-up toast "Đã ghi là làm nhiều hơn. Hôm nay bạn thấy cường độ này thế nào?" carries the same choices.
   - The choices take the toast's text colour, with no violet. The three fit on one line at 320px (a 268px content box).
 
-**Review offer (v1.2, §14.2).** A neutral `Banner` in the foot, after `Thêm thói quen mới` and before the backup reminder row, shown only while `reviewOffered(data, today, nowMin)` holds: from 17:00 on a logical Sunday ("Tuần này sắp qua. Bạn có thể dành khoảng một phút để nhìn lại.") and all day on a logical Monday ("Một tuần đã qua. Bạn có thể dành khoảng một phút để nhìn lại."), while the review week is reviewable, unsaved and not dismissed. Its actions are `Nhìn lại tuần`, which opens R1, and `Để sau` (accessible name "Để sau, nhìn lại tuần"), which runs `dismissWeeklyReview` and shows the toast "Bạn vẫn có thể nhìn lại trong Bản thân.", with focus on `Thêm thói quen mới`. The blocks above the timeline do not change.
+**Review offer (v1.2, §14.2).** A neutral `Banner` in the foot, after `Thêm thói quen mới` and before the backup reminder row, shown only while `reviewOffered(data, today, nowMin)` holds: from 17:00 on a logical Sunday ("Tuần này sắp qua. Bạn có thể dành khoảng một phút để nhìn lại.") and all day on a logical Monday ("Một tuần đã qua. Bạn có thể dành khoảng một phút để nhìn lại."), while the review week is reviewable, unsaved and not dismissed. Its actions are `Nhìn lại tuần`, which opens R1, and `Để sau` (accessible name "Để sau, nhìn lại tuần"), which runs `dismissWeeklyReview` and shows the toast "Bạn vẫn có thể nhìn lại trong Bản thân.", with focus on `Thêm thói quen mới`. It is not a card of the waiting tray.
 
 **Backup reminder row.** Shown at the foot when `lastExportAt` is more than 14 days ago (or never), there are at least 10 check-ins, and `backupReminderDismissedOn !== today`. Copy: "Dữ liệu chỉ nằm trên máy này. Lần sao lưu gần nhất: {chưa có | 16 ngày trước}." with `Sao lưu ra tệp` and `Để sau`.
 
@@ -1074,10 +1097,11 @@ Rules on the path:
 ### Flow C: daily check-in
 
 1. **Opening.** The app opens on `/` at the right scroll position (§4 T1).
-2. **Backfill block.**
-   - It lists `pendingConfirmations(data, today)`: (habit, date) pairs with status `unconfirmed`, newest first. The first 3 are shown, then a text button "Xem thêm {n}".
-   - Row copy is "Hôm qua chưa ghi: {currentLevel}" for yesterday, otherwise "{Thứ Ba 20/10} chưa ghi: {currentLevel}".
-   - Buttons: `Đã làm` (`logDay done twoMinute`), `Nghỉ có lý do` (`logDay skipped reason 'other'`), `Không làm` (`logDay missed`). Each is one tap and the row disappears.
+2. **Backfill.**
+   - It asks about `pendingConfirmations(data, today)`: (habit, date) pairs with status `unconfirmed`, newest first.
+   - On Ngày, the backfill card of the waiting tray asks one day at a time: "Hôm qua chưa ghi", or "{Thứ Ba 20/10} chưa ghi", over the habit's current level, with the number of days left from 2 (§4 T1 "Waiting tray", 2026-10-25).
+   - On R1 (§14.4), `BackfillBlock` keeps its list: the first 3 rows, "Hôm qua chưa ghi: {currentLevel}" for yesterday, otherwise "{Thứ Ba 20/10} chưa ghi: {currentLevel}", then a text button "Xem thêm {n} lần chưa ghi", which moves focus to the first row it brings in (it used to drop focus to the top of the page as it went away).
+   - Buttons: `Đã làm` (`logDay done twoMinute`), `Nghỉ` (`logDay skipped reason 'other'`; 2026-10-25, the word the app uses for a rest day, was "Nghỉ có lý do"), `Không làm` (`logDay missed`). Each is one tap, and the day goes away.
    - `Để sau` sets `backfillDismissedOn = today`.
    - The word is always "chưa ghi", never "chưa làm".
 3. **Check-off.**
@@ -2206,14 +2230,17 @@ src/features/onboarding/RatePass.tsx     O4 (also used by /edit-day/rate, and by
 src/features/onboarding/Summary.tsx      O5: count tiles, first-habit suggestions, the Bớt row, the way out
 src/features/onboarding/AnchorSuggestions.tsx  first-habit cards and "{n} việc khác" (O5)
 src/features/onboarding/chips.ts         memory-jogger chip data and day-part selection (dayPartAt from domain/time)
-src/features/today/TodayScreen.tsx       T1 container, blocks, first-habit marks, scroll-on-open, sheets outlet
+src/features/today/TodayScreen.tsx       T1 container, header, first-habit marks, scroll-on-open, jumps (now, top, Ngày's tab), sheets outlet
+src/features/today/WaitingTray.tsx       the waiting tray: storage warning, backfill card, draft card, demo card (2026-10-25)
+src/features/today/DraftResume.tsx       the draft card and its discard dialog
+src/features/today/waiting.ts            waitingCount, quickNav, useWhere (IntersectionObserver), backfillRows
 src/features/today/Timeline.tsx          renders TimelineItem[] as <ol>
 src/features/today/EntryRow.tsx          entry row, its "+ Thói quen" pill
 src/features/today/HabitRow.tsx          habit row with height budget, vote line swap, amber block
-src/features/today/NowMarker.tsx         now line
+src/features/today/NowMarker.tsx         now line, and NowChip (its label as a button: the header, the pill)
 src/features/today/GapRow.tsx            compressed gap, collapsed run, sleep band
-src/features/today/BackfillBlock.tsx     pending confirmations rows (v1.2: showLater, reused on R1)
-src/features/today/JumpPill.tsx          next-up pill
+src/features/today/BackfillBlock.tsx     pending confirmations: the list (v1.2: showLater, R1), the one-day card on Ngày (mode 'one')
+src/features/today/JumpPill.tsx          the floating pill: "↑ n" to the tray, "Bây giờ" to the now line
 src/features/today/insertion.ts          orchestrated insertion controller (cap, interrupt, reduced motion)
 src/features/scorecard/EntrySheet.tsx    T1a
 src/features/scorecard/ReanchorDialog.tsx delete-with-dependents dialog
@@ -2305,7 +2332,7 @@ Home
 
 Wizard
 - [ ] From the home entry row to the saved habit takes ≤7 taps with one identity and an anchor that has a location. The identity step is skipped and the progress reads "Bước 1 trên 4".
-- [ ] The wizard cannot be swiped away. Browser back goes one step back. "Đóng" keeps the draft, and home shows "Bạn đang thêm dở".
+- [ ] The wizard cannot be swiped away. Browser back goes one step back. "Đóng" keeps the draft, and home shows its card, "Đang thêm dở".
 - [ ] A disabled primary explains what is missing when tapped.
 - [ ] A vague anchor ("Giờ làm việc") warns with a keep option. A weekday anchor for a daily habit offers "Chỉ làm ngày làm việc", "Chọn việc khác" and "Vẫn chọn". At most one warning shows at a time.
 - [ ] An event anchor produces "Khi chuông báo thức reo, tôi sẽ …".
@@ -2320,13 +2347,14 @@ Timeline geometry and check-off
 - [ ] A habit row's seven dots never exceed one line, even with demo data. The count beside them equals `totalReps`, as "{n} lần".
 - [ ] The ô-li grid appears only behind tallies, in both themes.
 - [ ] A row shows at most label + 3 lines, except the amber block.
-- [ ] The jump pill sits at the top while the next pending habit is out of view, points up or down to it, and scrolls to it.
+- [ ] `Bây giờ` beside the date goes to the now line. Scrolled away, the pill at the top shows `↑ n` once the waiting tray is scrolled past and something waits, and `Bây giờ` while both the now line and that chip are out of view and no jump is still scrolling; nothing floats over the date at the top. Ngày's tab tapped again moves between the now line and the top.
+- [ ] Nothing waiting: no tray and no gap. The storage warning is the tray's first card, in full.
 - [ ] Once a habit is past its first day, a run of 4 or more far-off entries collapses to "{n} việc khác".
 - [ ] The now line appears only when bracketed by known times. Interpolated times are never shown.
 - [ ] Gaps over 2h show "{n} tiếng". The sleep band reads "Ngủ khoảng {n} tiếng", never "giờ", which reads as a clock time.
 
 Rhythm (verified with demo data)
-- [ ] H5 shows the backfill row "Hôm qua chưa ghi: …" with 3 one-tap answers. "chưa làm" never appears for unconfirmed days.
+- [ ] H5 shows the backfill card "Hôm qua chưa ghi" over the habit, with 3 one-tap answers, one day at a time with the count of days left; a double tap answers one day. "chưa làm" never appears for unconfirmed days.
 - [ ] H3 shows "Hôm qua lỡ một lần, chuyện bình thường. …". H4 shows the amber block with cause wording, "Giảm cường độ", "Đổi việc gắn vào", "Tạm dừng" and "Giữ nguyên, hôm nay tôi làm".
 - [ ] Marking a demo habit's two latest days unlogged turns the amber block into confirmation rows. No shrink suggestion appears until both days are answered "Không làm".
 - [ ] Each check state differs by shape: pending, pending-after-miss, done, skipped, unscheduled, paused, before start.
@@ -4320,7 +4348,7 @@ The wireframe shows the demo on Monday 19/10/2026.
 │ thay quần áo”                                │
 │                                              │
 │ Hôm qua chưa ghi: Rót cốc nước để sẵn …      │  BackfillBlock (range-filtered,
-│ [ Đã làm ] [ Nghỉ có lý do ] [ Không làm ]   │   no Để sau)
+│ [ Đã làm ] [ Nghỉ ] [ Không làm ]            │   no Để sau)
 │                                              │
 │ Tuần qua                                     │  Mục
 │ Tôi là người đọc sách                      › │  RowButton → /identities/:id
@@ -4371,7 +4399,7 @@ The wireframe shows the demo on Monday 19/10/2026.
   - The title is `title` ("Nhìn lại tuần qua").
   - The lead is `lead(formatDayMonth(from), formatDayMonth(to))`, or `leadToday(from)` when `includesToday` (Sunday).
 - **Last week's note.** `lastNext(text)` shows under the lead when `summary.lastNext` is set. It asks nothing back.
-- **Backfill.** `BackfillBlock` renders with `pending = summary.pending` and the new prop `showLater={false}`, when that list is not empty. The copy and the three one-tap answers are unchanged.
+- **Backfill.** `BackfillBlock` renders with `pending = summary.pending` and the new prop `showLater={false}`, when that list is not empty. The copy and the three one-tap answers are unchanged (the second reads `Nghỉ` since 2026-10-25). It stays a list of 3 rows with `Xem thêm`; Ngày shows one day at a time.
 - **Tuần qua.** One block per entry in `summary.identities`:
   - **Identity row.** A `RowButton` with the label `identityRow(statement)` and the `ariaLabel` `identityEditName(statement)`. It opens `/identities/:id`.
   - **Strip.** When `added > 0`, a `Tally size="strip"` over `strokes`, with `role="img"` and the label `votesStripLabel(total, added, statement)`, followed by `votesTotal(total)`.

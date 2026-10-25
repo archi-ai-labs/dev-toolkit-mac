@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
 import { useLocation } from 'wouter';
 import { vi } from '../copy/vi';
+import { requestTodayJump } from '../store/uiStore';
 import { cx } from '../ui/cx';
 import { Icon, type IconName } from '../ui/Icon';
 import { paths, useNav } from './routes';
@@ -37,7 +38,8 @@ const TABS: readonly Tab[] = [
 ];
 
 /** Ngày / Bản thân / Cài đặt: fixed to the bottom of the phone column, above the safe area.
- *  Real links (so they can be opened in a new tab), navigated in-app so history depth is kept. */
+ *  Real links (so they can be opened in a new tab), navigated in-app so history depth is kept.
+ *  The current tab does nothing on a tap, except Ngày on '/' (requestTodayJump). */
 export function TabBar() {
   const [location] = useLocation();
   const { go } = useNav();
@@ -51,6 +53,9 @@ export function TabBar() {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
             e.preventDefault();
             if (location !== tab.path) go(tab.path);
+            // Ngày again, from Ngày itself: TodayScreen goes to the now line or back to the top. A sheet over
+            // Ngày is modal, so the bar cannot be tapped while one is open.
+            else if (tab.path === paths.today) requestTodayJump();
           };
           return (
             <li key={tab.path} className={styles.item}>

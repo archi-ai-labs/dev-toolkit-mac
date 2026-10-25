@@ -1,7 +1,7 @@
 import { lowerFirst, placePhrase } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { addDays } from '../../domain/time';
-import type { DateKey, Habit, HabitStats, Id, OneTimeTask, TimelineItem, TodayState } from '../../domain/types';
+import type { DateKey, HabitStats, OneTimeTask, TodayState } from '../../domain/types';
 
 // What a habit row shows on lines A and C (SPEC §4 T1 "Habit row height budget", Flow C step 7).
 // Pure, so the height-budget rules are testable without rendering.
@@ -80,16 +80,4 @@ export interface LineCInputs {
 }
 export function lineCInputs(frozen: LineCInputs | null, live: LineCInputs): LineCInputs {
   return frozen && frozen.day === live.day && frozen.state !== live.state ? frozen : live;
-}
-
-/** "Mở sách, đọc 1 trang" -> at most 18 characters, then "…" (jump pill). */
-export function truncateChars(s: string, max: number): string {
-  const chars = Array.from(s.trim());
-  return chars.length <= max ? chars.join('') : `${chars.slice(0, max).join('').trimEnd()}…`;
-}
-
-/** Pending habits today in timeline order, and the one the jump pill points at (nextUp, else the first). */
-export function pendingSummary(items: readonly TimelineItem[], nextId: Id | undefined): { count: number; next?: Habit } {
-  const pending = items.flatMap((it) => (it.kind === 'habit' && it.stats.today === 'pending' ? [it.habit] : []));
-  return { count: pending.length, next: pending.find((h) => h.id === nextId) ?? pending[0] };
 }

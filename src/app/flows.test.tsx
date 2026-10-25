@@ -47,6 +47,9 @@ afterEach(() => {
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const draft = () => useDraftStore.getState().draft;
 const checkOf = (action: string) => screen.getByRole('button', { name: copy.today.checkLabel(action) });
+/** The draft card in Ngày's waiting tray, named by what was typed. */
+const draftCard = (name: string) =>
+  screen.queryByRole('button', { name: `${copy.today.draftContinue}: ${name}, ${copy.today.draftShort}` });
 /** Opens a page of the open habit sheet from its item on the main page. */
 async function openHabitPage(page: keyof typeof copy.habit.sheet.pages) {
   fireEvent.click(within(topDialog()).getByRole('link', { name: copy.habit.sheet.pages[page] }));
@@ -143,7 +146,7 @@ describe('sheets and screens return along the path they came', () => {
 });
 
 describe('Ngày on open', () => {
-  it('scrolls to the next pending habit after now, and the jump pill focuses its check', async () => {
+  it('scrolls to the next pending habit after now', async () => {
     const calls: Element[] = [];
     Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
       calls.push(this);
@@ -162,8 +165,6 @@ describe('Ngày on open', () => {
     try {
       await openApp();
       expect(calls.map((el) => (el as HTMLElement).dataset.habitId)).toContain('h2');
-      fireEvent.click(screen.getByRole('button', { name: /^Tiếp theo: Nghe 1 bài podcast/u }));
-      expect(checkOf('Nghe 1 bài podcast')).toHaveFocus();
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     }
@@ -309,7 +310,7 @@ describe('the wizard over Ngày', () => {
     window.addEventListener('error', onError);
     try {
       await openApp();
-      click(copy.today.draftContinue);
+      click(/^Làm tiếp/);
       await settle();
       expect(hashPath()).toBe('/new/review');
       click(w.review.start);
@@ -326,7 +327,7 @@ describe('the wizard over Ngày', () => {
   it('Làm tiếp on a complete draft: "Quay lại sửa" and the header "Quay lại" go one step back', async () => {
     resetStores(day(), completeDraft);
     await openApp();
-    click(copy.today.draftContinue);
+    click(/^Làm tiếp/);
     await settle();
     expect(hashPath()).toBe('/new/review');
     click(w.review.backToEdit);
@@ -341,7 +342,7 @@ describe('the wizard over Ngày', () => {
   it('a draft the user wrote into is not replaced without asking from the foot of Ngày', async () => {
     resetStores(day(), halfDraft);
     await openApp();
-    expect(screen.getByText(copy.today.draftResume('Viết nhật ký 10 phút'))).toBeInTheDocument();
+    expect(draftCard('Viết nhật ký 10 phút')).toBeInTheDocument();
     click(copy.today.addHabit);
     await settle();
     expect(within(topDialog()).getByRole('button', { name: w.pendingDraft.resume })).toBeInTheDocument();
@@ -421,7 +422,7 @@ describe('re-anchoring ("Gắn sau việc khác")', () => {
     await goBack();
     expect(hashPath()).toBe('/');
     expect(draft()).toEqual(halfDraft);
-    expect(screen.getByText(copy.today.draftResume('Viết nhật ký 10 phút'))).toBeInTheDocument();
+    expect(draftCard('Viết nhật ký 10 phút')).toBeInTheDocument();
   });
 
   it('and when it ends with Đóng', async () => {
@@ -445,7 +446,7 @@ describe('re-anchoring ("Gắn sau việc khác")', () => {
       twoMinute: 'Mở sách, đọc 1 trang',
     });
     await openApp();
-    expect(screen.queryByText(copy.today.draftResume('Mở sách, đọc 1 trang'))).toBeNull();
+    expect(draftCard('Mở sách, đọc 1 trang')).toBeNull();
   });
 });
 
