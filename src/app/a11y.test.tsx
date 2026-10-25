@@ -12,6 +12,7 @@ import { addDays } from '../domain/time';
 import { setFixedNow } from '../platform/clock';
 import { newId } from '../platform/ids';
 import { at, day, hashPath, NOW, renderApp, resetStores, settle, TODAY, topDialog } from '../test/appHarness';
+import { HABIT_PAGES } from './routes';
 
 const IDREFS = ['aria-describedby', 'aria-labelledby', 'aria-controls'];
 /** Demo H5: asked about its feel on today's check-off. */
@@ -41,8 +42,8 @@ beforeEach(() => setFixedNow(NOW));
 afterEach(() => setFixedNow(null));
 
 describe('id integrity', () => {
-  const habitPages = ['tien-do', 'muc', 'meo', 'chinh'].map((page) => `/habit/h1/${page}`);
-  for (const path of ['/entry/e1', '/habit/h1', ...habitPages, '/settings', '/identities', '/identities/i1', '/habit/h1/edit']) {
+  const habitPages = HABIT_PAGES.map((page) => `/habit/h1/${page}`);
+  for (const path of ['/entry/e1', '/entry/e1/bieu-tuong', '/habit/h1', ...habitPages, '/settings', '/identities', '/identities/i1', '/habit/h1/edit']) {
     it(path, async () => {
       resetStores(twoIdentities());
       at(path, 1);

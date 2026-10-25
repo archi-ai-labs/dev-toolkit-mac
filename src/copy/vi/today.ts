@@ -44,6 +44,8 @@ export const today = {
   backfillLater: 'Để sau',
 
   // ----- timeline items -----
+  /** Over the label of the two bookends, which the timeline draws larger. */
+  bookendTag: { wake: 'Bắt đầu ngày', sleep: 'Kết thúc ngày' },
   /** "06:50, Đánh răng, đánh giá: có giúp" (+ ", hôm nay không có"). Time and rating are optional.
    *  `planState` (vi.breakPlan.row.entryActive) ends the name of an entry with a live break plan. */
   entryName: (
@@ -109,8 +111,10 @@ export const today = {
 
   // ----- T1a entry sheet -----
   entry: {
-    /** The three items of the main page, each a page of the sheet (SPEC §4 T1a). */
-    pages: { gio: 'Giờ, nơi, lịch', ten: 'Tên và ghi chú', 'thu-tu': 'Thứ tự trong ngày' },
+    /** The items of the main page, each a page of the sheet (SPEC §4 T1a). */
+    pages: { 'bieu-tuong': 'Biểu tượng', gio: 'Giờ, nơi, lịch', ten: 'Tên và ghi chú', 'thu-tu': 'Thứ tự trong ngày' },
+    /** Biểu tượng reached by a link on a bookend (the rest of the page's copy is in vi.icons). */
+    iconFixed: { wake: 'Việc này luôn có mặt trời mọc.', sleep: 'Việc này luôn có mặt trăng.' },
     backTo: (label: string) => `Quay lại ${label}`,
     /** "06:50, ở bếp, hằng ngày": the time and the place when set, then how often. The caller passes the
      *  schedule as it reads mid-sentence. */

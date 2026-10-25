@@ -73,12 +73,13 @@ describe('T1a entry sheet', () => {
     expect(startHabit).toHaveBeenCalledWith({ anchor: { type: 'entry', id: 'e1' } });
   });
 
-  it('lists the three pages with a line each, then Xóa việc này apart', () => {
+  it('lists the four pages with a line each, then Xóa việc này apart', () => {
     const data = day();
     const e1 = data.entries.e1;
     if (e1) data.entries.e1 = { ...e1, location: 'ở bếp', schedule: { kind: 'custom', days: [1, 3, 5] } };
     setup('e1', data);
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(Object.values(t.pages));
+    expect(item('bieu-tuong')).toHaveAccessibleDescription(copy.icons.line(undefined, 'coffee', 'dot'));
     expect(screen.getByText('07:00, T2, T4, T6')).toBeInTheDocument();
     expect(item('gio')).toHaveAccessibleDescription('07:00, ở bếp, T2, T4, T6');
     expect(item('ten')).toHaveAccessibleDescription('Pha cà phê');
@@ -150,10 +151,49 @@ describe('T1a entry sheet', () => {
     expect(screen.getByText(t.orderBetween('Ăn sáng', 'Đi ngủ'))).toBeInTheDocument();
   });
 
-  it('bookends have no order page and no delete, and the sleep entry no add button', async () => {
+  it('Biểu tượng follows the name until a pick, and "Tự chọn theo tên" goes back to it', async () => {
+    setup('e1', day(), 'bieu-tuong');
+    const auto = () => screen.getByRole('radio', { name: new RegExp(`^${copy.icons.auto}`) });
+    expect(auto()).toBeChecked();
+    expect(auto()).toHaveAccessibleName(new RegExp(copy.icons.autoNow(copy.icons.names.coffee)));
+    // Every icon once, by group, each read by its name.
+    expect(screen.getAllByRole('radio')).toHaveLength(2 + 73);
+    const food = screen.getByRole('group', { name: copy.icons.sections.food });
+    expect(within(food).getByRole('radio', { name: copy.icons.names.coffee })).not.toBeChecked();
+
+    await userEvent.click(within(food).getByRole('radio', { name: copy.icons.names.tea }));
+    expect(store().entries.e1?.icon).toBe('tea');
+    expect(within(food).getByRole('radio', { name: copy.icons.names.tea })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: copy.icons.plain('dot') }));
+    expect(store().entries.e1?.icon).toBe('dot');
+    await userEvent.click(auto());
+    expect(store().entries.e1).not.toHaveProperty('icon');
+  });
+
+  it('the Biểu tượng item names the picked icon, or the plain node', () => {
+    const data = day();
+    const e1 = data.entries.e1;
+    const e2 = data.entries.e2;
+    if (e1 && e2) {
+      data.entries.e1 = { ...e1, icon: 'tea' };
+      data.entries.e2 = { ...e2, icon: 'dot' };
+    }
+    setup('e1', data);
+    expect(item('bieu-tuong')).toHaveAccessibleDescription(copy.icons.names.tea);
+    cleanup();
+    setup('e2', data);
+    expect(item('bieu-tuong')).toHaveAccessibleDescription(copy.icons.plain('dot'));
+    cleanup();
+    if (e2) data.entries.e2 = { ...e2, label: 'Gọi cho mẹ' };
+    setup('e2', data);
+    expect(item('bieu-tuong')).toHaveAccessibleDescription(copy.icons.line(undefined, undefined, 'dot'));
+  });
+
+  it('bookends have no order or icon page and no delete, and the sleep entry no add button', async () => {
     setup('sleep');
     expect(screen.queryByRole('button', { name: t.remove })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: t.pages['thu-tu'] })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: t.pages['bieu-tuong'] })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t.addHabit })).not.toBeInTheDocument();
     // Reached by a link anyway, the page says why and both buttons are disabled.
     cleanup();
@@ -163,6 +203,11 @@ describe('T1a entry sheet', () => {
     expect(screen.getByRole('button', { name: t.down })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('button', { name: t.up }));
     expect(store().entries.sleep?.order).toBe(1_000_000);
+    // The icon page, reached by a link, says the moon stays and offers nothing to pick.
+    cleanup();
+    setup('sleep', day(), 'bieu-tuong');
+    expect(screen.getByText(t.iconFixed.sleep)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
   it('keeps the add button for the wake entry', () => {

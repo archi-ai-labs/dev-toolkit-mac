@@ -68,6 +68,30 @@ describe('validateAppData', () => {
     expect(JSON.stringify(frozen)).toBe(before);
   });
 
+  it('keeps a known entry icon and drops one it does not know or one on a bookend', () => {
+    const out = validateAppData(
+      variant((d) => {
+        set('entries.en-coffee.icon', 'tea')(d);
+        set('entries.en-tv.icon', 'dot')(d);
+        set('entries.en-phone.icon', 'rocket')(d);
+        set('entries.en-home.icon', 7)(d);
+        set('entries.en-wake.icon', 'alarm')(d);
+        // A hand-edited file may say null for "not a bookend".
+        set('entries.en-old.role', null)(d);
+        set('entries.en-old.icon', 'book')(d);
+        set('habits.hb-read.icon', 'book')(d);
+      }),
+    );
+    expect(out.habits['hb-read']?.icon).toBe('book');
+    expect(validateAppData(variant(set('habits.hb-read.icon', 'rocket'))).habits['hb-read']).not.toHaveProperty('icon');
+    expect(out.entries['en-old']?.icon).toBe('book');
+    expect(out.entries['en-coffee']?.icon).toBe('tea');
+    expect(out.entries['en-tv']?.icon).toBe('dot');
+    expect(out.entries['en-phone']).not.toHaveProperty('icon');
+    expect(out.entries['en-home']).not.toHaveProperty('icon');
+    expect(out.entries['en-wake']).not.toHaveProperty('icon');
+  });
+
   it('fills defaults for missing optional fields', () => {
     const out = validateAppData(
       variant((d) => {

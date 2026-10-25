@@ -95,16 +95,36 @@ const backToMain = () => userEvent.click(screen.getByRole('button', { name: h.sh
 const countText = () => screen.getByText(h.progress.unit).parentElement?.textContent;
 
 describe('T1b main page', () => {
-  it('titles the sheet with the habit, says when and where, and lists the four pages with a line each', () => {
+  it('titles the sheet with the habit, says when and where, and lists the five pages with a line each', () => {
     openSheet(day({ checkIns: WEEK }));
     expect(screen.getByRole('heading', { level: 2, name: 'Mở sách, đọc 1 trang' })).toBeInTheDocument();
     expect(screen.getByText('Sau khi pha cà phê, ở bàn ăn')).toBeInTheDocument();
     expect(item(pages['tien-do'])).toHaveAccessibleDescription('Đã làm 6 lần');
     expect(item(pages.muc)).toHaveAccessibleDescription('Khi đã quen: Đọc sách 20 phút');
     expect(item(pages.meo)).toHaveAccessibleDescription(`${h.sheet.status.tipsMore} ${h.sheet.status.tipsPending(5)}`);
+    expect(item(pages['bieu-tuong'])).toHaveAccessibleDescription(copy.icons.line(undefined, 'book', 'square'));
     expect(item(pages.chinh)).toHaveAccessibleDescription(h.sheet.status.manage);
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(Object.values(pages));
     expect(item(pages.muc)).toHaveAttribute('href', '#/habit/h1/muc');
     expect(document.body.textContent).not.toMatch(/phiếu|chuỗi|streak/i);
+  });
+
+  it('Biểu tượng follows the habit’s text, then its behavior, until a pick', async () => {
+    openSheet(day());
+    await openPage(pages['bieu-tuong']);
+    const auto = () => screen.getByRole('radio', { name: new RegExp(`^${copy.icons.auto}`) });
+    expect(auto()).toBeChecked();
+    expect(auto()).toHaveAccessibleName(new RegExp(copy.icons.autoNow(copy.icons.names.book)));
+    await userEvent.click(screen.getByRole('radio', { name: copy.icons.names.journal }));
+    expect(store().habits.h1?.icon).toBe('journal');
+    await userEvent.click(screen.getByRole('radio', { name: copy.icons.plain('square') }));
+    expect(store().habits.h1?.icon).toBe('dot');
+    await userEvent.click(auto());
+    expect(store().habits.h1).not.toHaveProperty('icon');
+    cleanup();
+    // A two-minute text that names nothing falls back to the full behavior.
+    openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', behavior: 'Chạy bộ 20 phút', levels: [{ from: '2026-10-15', text: 'Xỏ giày', reason: 'start' }] })] }));
+    expect(item(pages['bieu-tuong'])).toHaveAccessibleDescription(copy.icons.line(undefined, 'run', 'square'));
   });
 
   it('a page has the habit as its way back, and back on the main page focus returns to its item', async () => {

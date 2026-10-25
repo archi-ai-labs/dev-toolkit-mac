@@ -2,6 +2,8 @@
 // Pure data only. Everything persisted lives in AppData; everything in the
 // "derived" section is recomputed and never stored.
 
+import type { EntryIcon } from './activityIcon';
+
 // ---------- primitives ----------
 export type Id = string; // uuid v4 (crypto.randomUUID, getRandomValues fallback)
 export type ISODateTime = string; // Date#toISOString()
@@ -46,6 +48,7 @@ export interface ScorecardEntry {
   rating: Rating | null;
   ratingNote?: string;
   oftenRushed?: boolean;
+  icon?: EntryIcon; // picked by the user; absent: the one the label names (activityIcon.ts). Never on a bookend
   archivedAt?: ISODateTime;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
@@ -93,6 +96,7 @@ export interface Habit {
   tasks: OneTimeTask[];
   lifecycle: HabitLifecycle;
   pauses: { from: DateKey; to?: DateKey }[]; // paused on d iff from <= d < (to ?? ∞)
+  icon?: EntryIcon; // picked by the user; absent: the one its text names (activityIcon.ts)
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
   retiredAt?: ISODateTime;

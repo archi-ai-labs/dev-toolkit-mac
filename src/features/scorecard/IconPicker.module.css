@@ -1,0 +1,132 @@
+/* Biểu tượng page: two option rows, then the icons by group in a 6-column grid (44.7px tiles at 320px,
+   with 4px gaps). The picked one: a Mực tím ring on a 22% tint, as the current tab is marked. */
+.picker {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.options {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.option {
+  /* Holds its visually hidden radio, which would otherwise sit on the sheet and never scroll into view. */
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 36px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--tap-min);
+  padding-block: var(--space-1);
+  color: var(--color-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.radio {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-pencil);
+  border-radius: var(--radius-full);
+}
+.option:has(input:checked) .radio {
+  border-color: var(--color-violet);
+  background: var(--color-violet);
+  box-shadow: inset 0 0 0 3px var(--color-sheet);
+}
+
+.optionIcon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+}
+
+.optionText {
+  display: grid;
+}
+.optionTitle {
+  font: var(--text-body);
+  font-weight: 500;
+}
+.optionSub {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-pencil);
+}
+.square {
+  width: 6px;
+  height: 6px;
+  background: var(--color-violet);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.heading {
+  margin: 0;
+  font: var(--text-meta);
+  font-weight: 600;
+  color: var(--color-pencil);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-block-size: var(--tap-min);
+  box-sizing: border-box;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  color: var(--color-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.tile:active {
+  transform: scale(0.96);
+}
+.tile:has(input:checked) {
+  border-color: var(--color-violet);
+  background: color-mix(in srgb, var(--color-violet) 22%, var(--color-sheet));
+  color: var(--color-violet);
+}
+.tile:has(input:focus-visible) {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile:active {
+    transform: none;
+  }
+}

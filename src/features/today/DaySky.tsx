@@ -16,7 +16,8 @@ import {
   type SkyPoint,
 } from './sky';
 
-/** Where a row's node sits under its top edge (the label's first line). */
+/** Where a row's node sits under its content's top edge (the label's first line). The gap above a row
+ *  is its top padding, so it is added per row. */
 const NODE_Y = 22;
 /** The moment the arc shows is the one at this height of the viewport: where Ngày puts the next habit. */
 const FOCUS_FRACTION = 0.4;
@@ -234,7 +235,7 @@ function renderThing(t: SkyParticle) {
 function measureRows(screen: HTMLElement) {
   const top = screen.getBoundingClientRect().top;
   return Array.from(screen.querySelectorAll<HTMLElement>('[data-time]')).map((row) => ({
-    y: row.getBoundingClientRect().top - top + NODE_Y,
+    y: row.getBoundingClientRect().top - top + (parseFloat(getComputedStyle(row).paddingTop) || 0) + NODE_Y,
     timeMin: Number(row.dataset.time),
   }));
 }

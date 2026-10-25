@@ -13,6 +13,7 @@ export const habit = {
       'tien-do': 'Tiến độ',
       muc: 'Cường độ',
       meo: 'Mẹo cho dễ làm',
+      'bieu-tuong': 'Biểu tượng',
       chinh: 'Chỉnh thói quen',
     },
     /** One short line under each item of the main page, so it says what is inside before a tap. */

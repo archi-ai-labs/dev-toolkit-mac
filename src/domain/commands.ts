@@ -1,3 +1,4 @@
+import { isEntryIcon } from './activityIcon';
 import { assertAnchorTarget, chainRoot, childrenOf, maxStackOrder, sameRef, suggestReanchor } from './anchors';
 import { endedPlan, slipCheckAcked } from './breakCommands';
 import { isLive, slipCheckDue } from './breakPlan';
@@ -204,7 +205,10 @@ export const addEntry: Command<AddEntryInput> = (data, input, ctx) => {
 };
 
 export type EntryPatch = Partial<
-  Pick<ScorecardEntry, 'label' | 'kind' | 'timeMin' | 'durationMin' | 'location' | 'schedule' | 'rating' | 'ratingNote' | 'oftenRushed'>
+  Pick<
+    ScorecardEntry,
+    'label' | 'kind' | 'timeMin' | 'durationMin' | 'location' | 'schedule' | 'rating' | 'ratingNote' | 'oftenRushed' | 'icon'
+  >
 >;
 
 function requireRating(r: unknown): Rating | null {
@@ -242,6 +246,12 @@ export const updateEntry: Command<{ id: Id; patch: EntryPatch }> = (data, { id, 
   if ('oftenRushed' in patch) {
     if (patch.oftenRushed) next.oftenRushed = true;
     else delete next.oftenRushed;
+  }
+  // Cleared, the row goes back to the icon its label names. Bookends keep the sun and the moon.
+  if ('icon' in patch) {
+    if (patch.icon === undefined) delete next.icon;
+    else if (next.role || !isEntryIcon(patch.icon)) throw invalid({ icon: patch.icon });
+    else next.icon = patch.icon;
   }
   return putEntries(data, [next]);
 };
@@ -453,11 +463,12 @@ export const createHabitFromDraft: Command<{ draft: HabitDraft; id?: Id }> = (da
   return next;
 };
 
-export type HabitPatch = Partial<Pick<Habit, 'identityId' | 'behavior' | 'location' | 'timeMin' | 'laws'>>;
+export type HabitPatch = Partial<Pick<Habit, 'identityId' | 'behavior' | 'location' | 'timeMin' | 'laws' | 'icon'>>;
 
 /** A laws patch replaces habit.laws wholesale; tasks for newly set obvious/easy are created as in draftToHabit.
  *  The prep entry goes through patchPrepEntry.
- *  `timeMin` present with undefined resets the habit to the anchor's time ("Theo việc gắn vào"). */
+ *  `timeMin` present with undefined resets the habit to the anchor's time ("Theo việc gắn vào"), and
+ *  `icon` present with undefined lets the row follow its text again. */
 export const updateHabit: Command<{ id: Id; patch: HabitPatch }> = (data, { id, patch }, ctx) => {
   const next: Habit = { ...liveHabit(data, id), updatedAt: ctx.now };
   if (patch.identityId !== undefined) {
@@ -475,6 +486,11 @@ export const updateHabit: Command<{ id: Id; patch: HabitPatch }> = (data, { id, 
     const { laws, tasks } = syncLeverTasks(patchPrepEntry(data, patch.laws, next.laws), next, ctx);
     next.laws = laws;
     next.tasks = tasks;
+  }
+  if ('icon' in patch) {
+    if (patch.icon === undefined) delete next.icon;
+    else if (!isEntryIcon(patch.icon)) throw invalid({ icon: patch.icon });
+    else next.icon = patch.icon;
   }
   return putHabits(data, [next]);
 };

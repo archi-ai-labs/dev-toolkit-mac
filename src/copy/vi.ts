@@ -3,6 +3,7 @@ import { about } from './vi/about';
 import { breakPlan } from './vi/breakPlan';
 import { common } from './vi/common';
 import { habit } from './vi/habit';
+import { icons } from './vi/icons';
 import { identities } from './vi/identities';
 import { onboarding } from './vi/onboarding';
 import { review } from './vi/review';
@@ -25,5 +26,6 @@ export const vi = {
   breakPlan,
   review,
   scorecardRun,
+  icons,
 } as const;
 export type Copy = typeof vi;

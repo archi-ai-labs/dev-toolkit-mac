@@ -23,10 +23,10 @@ export function PageItems({ children }: { children: ReactNode }) {
 
 /** A link to a page: icon, name, the status line (its description), chevron. A `count` above 0 shows
  *  as a yellow number before the chevron, to draw the eye to what can still help; `countLabel` is how
- *  it is read. */
+ *  it is read. `glyph` replaces the icon with any 18px drawing (the entry's own activity icon). */
 export function PageItem(props: {
   href: string;
-  icon: IconName;
+  icon: IconName | { glyph: ReactNode };
   title: string;
   sub: string;
   count?: number;
@@ -50,9 +50,7 @@ export function PageItem(props: {
           onOpen();
         }}
       >
-        <span className={styles.itemIcon}>
-          <Icon name={icon} size={18} />
-        </span>
+        <span className={styles.itemIcon}>{typeof icon === 'string' ? <Icon name={icon} size={18} /> : icon.glyph}</span>
         <span className={styles.itemText}>
           <span className={styles.itemTitle}>{title}</span>
           <span id={subId} className={styles.itemSub}>

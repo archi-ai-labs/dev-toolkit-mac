@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRoute } from 'wouter';
-import { depthNow, isHabitPage, navState, paths, useNav, type HabitPage } from '../../app/routes';
+import { depthNow, HABIT_PAGES, isHabitPage, navState, paths, useNav, type HabitPage } from '../../app/routes';
 import { capitalizeFirst, cueLead } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
-import { retireHabit } from '../../domain/commands';
+import { autoIcon } from '../../domain/activityIcon';
+import { retireHabit, updateHabit } from '../../domain/commands';
 import { anchorKindOf, anchorLabel, childrenOf, issuesFor } from '../../domain/anchors';
 import { currentLevel } from '../../domain/schedule';
 import type { AppData, DateKey, Habit, HabitStats } from '../../domain/types';
@@ -13,6 +14,7 @@ import { showToast } from '../../store/uiStore';
 import type { IconName } from '../../ui/Icon';
 import { Dialog, Sheet } from '../../ui/Overlay';
 import { PageBack, PageItem, PageItems } from '../../ui/SheetPages';
+import { IconPicker, IconGlyph } from '../scorecard/IconPicker';
 import { attempt, undoAction } from './actions';
 import styles from './HabitSheet.module.css';
 import { LeversChecklist } from './LeversChecklist';
@@ -23,7 +25,7 @@ import { ProgressPage } from './ProgressPage';
 import { TIP_COUNT, tipsInUse } from './tips';
 import { TodayControls } from './TodayControls';
 
-const ICONS: Record<HabitPage, IconName> = { 'tien-do': 'week', muc: 'steps', meo: 'bulb', chinh: 'settings' };
+const ICONS: Record<Exclude<HabitPage, 'bieu-tuong'>, IconName> = { 'tien-do': 'week', muc: 'steps', meo: 'bulb', chinh: 'settings' };
 
 /** "Sau khi pha cà phê, ở bàn ăn": when and where, under the title. A habit whose anchor no longer
  *  resolves (corrupted import) has only its place. */
@@ -34,7 +36,7 @@ function cueLine(data: AppData, habit: Habit, today: DateKey): string {
 }
 
 /** T1b Habit sheet (#/habit/:id and its pages #/habit/:id/:page). SPEC §4 T1b. The main page holds
- *  only today: the habit, its cue, the Hôm nay card, and four items that each open a page of the
+ *  only today: the habit, its cue, the Hôm nay card, and five items that each open a page of the
  *  same sheet with one line on what is inside. A page goes back to the main page with its own button,
  *  Esc or the system back; retiring from Chỉnh thói quen closes the whole sheet. */
 export function HabitSheet({ id, onClose }: { id: string; onClose: () => void }) {
@@ -75,7 +77,10 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   if (!habit || !stats || habit.lifecycle === 'retired') return null;
 
   const statement = data.identities[habit.identityId]?.statement;
-  const title = capitalizeFirst(currentLevel(habit, today).text);
+  const text = currentLevel(habit, today).text;
+  const title = capitalizeFirst(text);
+  // The icon follows the two-minute text, then the full behavior, until the user picks one.
+  const auto = autoIcon(text, habit.behavior);
   const toMain = () => back(paths.habit(habit.id));
   // The main page's depth rides along, so retiring from a page can leave the whole sheet at once.
   const openPage = (p: HabitPage) => go(paths.habitPage(habit.id, p), { state: { habitBase: depthNow() } });
@@ -109,6 +114,15 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
       {page === 'tien-do' ? <ProgressPage habit={habit} stats={stats} /> : null}
       {page === 'muc' ? <LevelSection habit={habit} stats={stats} /> : null}
       {page === 'meo' ? <LeversChecklist habit={habit} /> : null}
+      {page === 'bieu-tuong' ? (
+        <IconPicker
+          legend={s.pages['bieu-tuong']}
+          icon={habit.icon}
+          auto={auto}
+          plain="square"
+          onPick={(icon) => attempt(() => apply(updateHabit, { id: habit.id, patch: { icon } }))}
+        />
+      ) : null}
       {page === 'chinh' ? (
         <ManagePage
           habit={habit}
@@ -125,15 +139,15 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
           <MissedTwiceBlock habit={habit} stats={stats} placement="sheet" focusAfter={focusToday} />
           <TodayControls habit={habit} stats={stats} headingRef={todayHeading} />
           <PageItems>
-            {(['tien-do', 'muc', 'meo', 'chinh'] as const).map((p) => {
+            {HABIT_PAGES.map((p) => {
               const unused = p === 'meo' ? TIP_COUNT - tipsInUse(habit.laws) : 0;
               return (
                 <PageItem
                   key={p}
                   href={paths.habitPage(habit.id, p)}
-                  icon={ICONS[p]}
+                  icon={p === 'bieu-tuong' ? { glyph: <IconGlyph icon={habit.icon ?? auto ?? 'dot'} plain="square" /> } : ICONS[p]}
                   title={s.pages[p]}
-                  sub={statusOf(p, data, habit, stats, today)}
+                  sub={p === 'bieu-tuong' ? vi.icons.line(habit.icon, auto, 'square') : statusOf(p, data, habit, stats, today)}
                   count={unused}
                   countLabel={s.status.tipsPending(unused)}
                   itemRef={(el) => {
@@ -163,8 +177,8 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
 }
 
 
-/** The one line under an item of the main page. */
-function statusOf(p: HabitPage, data: AppData, habit: Habit, stats: HabitStats, today: DateKey): string {
+/** The one line under an item of the main page (Biểu tượng's comes from vi.icons.line). */
+function statusOf(p: Exclude<HabitPage, 'bieu-tuong'>, data: AppData, habit: Habit, stats: HabitStats, today: DateKey): string {
   const s = vi.habit.sheet.status;
   switch (p) {
     case 'tien-do':

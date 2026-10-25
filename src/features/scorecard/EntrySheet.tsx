@@ -4,6 +4,7 @@ import { depthNow, ENTRY_PAGES, isEntryPage, navState, paths, useNav, type Entry
 import { formatMin, scheduleLabel } from '../../copy/format';
 import { capitalizeFirst, lowerFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
+import { autoIcon, shownIcon } from '../../domain/activityIcon';
 import { avoidedTotal, canStartPlan, isLive as isLivePlan, latestPlanFor } from '../../domain/breakPlan';
 import {
   archiveEntry,
@@ -28,12 +29,14 @@ import { useStartBreak } from '../break/start';
 import { useStartHabit } from '../wizard/start';
 import { TextCommitField, TimeCommitField } from './CommitFields';
 import styles from './EntrySheet.module.css';
+import { IconGlyph, IconPicker } from './IconPicker';
 import { ReanchorDialog } from './ReanchorDialog';
 
 const t = vi.today.entry;
 const RATINGS: readonly Rating[] = ['+', '=', '-'];
 const RATING_ICONS: Record<Rating, IconName> = { '+': 'thumbUp', '=': 'minus', '-': 'thumbDown' };
-const PAGE_ICONS: Record<EntryPage, IconName> = { gio: 'clock', ten: 'pencil', 'thu-tu': 'sort' };
+const PAGE_ICONS: Record<Exclude<EntryPage, 'bieu-tuong'>, IconName> = { gio: 'clock', ten: 'pencil', 'thu-tu': 'sort' };
+
 
 /** "06:50, hằng ngày" under the title; with `withPlace`, "06:50, ở bếp, hằng ngày" for Giờ, nơi, lịch. */
 function whenLine(entry: ScorecardEntry, withPlace: boolean): string {
@@ -252,9 +255,11 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
     </div>
   );
 
-  // Bookends keep their place (the wake entry first, sleep last), so they have no Thứ tự page to open.
-  const pages = ENTRY_PAGES.filter((p) => p !== 'thu-tu' || !isBookend);
+  // Bookends keep their place (the wake entry first, sleep last) and the sun and the moon, so they have
+  // no Thứ tự or Biểu tượng page to open.
+  const pages = ENTRY_PAGES.filter((p) => (p !== 'thu-tu' && p !== 'bieu-tuong') || !isBookend);
   const itemSub: Record<EntryPage, string> = {
+    'bieu-tuong': vi.icons.line(entry.icon, autoIcon(entry.label), 'dot'),
     gio: whenLine(entry, true),
     ten: entry.label,
     'thu-tu': t.orderSub,
@@ -268,7 +273,20 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
       page={page ?? 'main'}
       lead={page ? <PageBack title={entry.label} label={t.backTo(entry.label)} onClick={toMain} /> : undefined}
     >
-      {page === 'gio' ? (
+      {page === 'bieu-tuong' ? (
+        // A bookend reached by a link: it keeps the sun or the moon, and says so.
+        entry.role ? (
+          <p className={styles.orderAt}>{t.iconFixed[entry.role]}</p>
+        ) : (
+          <IconPicker
+            legend={t.pages['bieu-tuong']}
+            icon={entry.icon}
+            auto={autoIcon(entry.label)}
+            plain="dot"
+            onPick={(icon) => save({ icon })}
+          />
+        )
+      ) : page === 'gio' ? (
         <div className={styles.fields}>
           {timeField}
 
@@ -439,7 +457,7 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
               <PageItem
                 key={p}
                 href={paths.entryPage(id, p)}
-                icon={PAGE_ICONS[p]}
+                icon={p === 'bieu-tuong' ? { glyph: <IconGlyph icon={shownIcon(entry)} plain="dot" /> } : PAGE_ICONS[p]}
                 title={t.pages[p]}
                 sub={itemSub[p]}
                 itemRef={(el) => {

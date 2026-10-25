@@ -53,22 +53,79 @@
   background: var(--color-paper);
 }
 
-/* Waking up and going to bed: the sun and the moon on the spine, 18px centred on the node's y22. The
-   spine breaks around the icon (the sky shows through it, so nothing can cover the line); on the first
-   row it simply starts under the sun. --row-top is the gap above the row. */
+/* An entry's activity icon (activityIcon.ts): 16px in a 28px badge centred on the node's y22, whose
+   paper face covers the spine. Ahead in Chì, past in Mực tím, not on today with a dashed ring. */
+.badge {
+  position: absolute;
+  top: 8px;
+  left: calc(var(--tl-spine-x) - 14px);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--color-pencil);
+  border-radius: var(--radius-full);
+  background: var(--color-paper);
+  color: var(--color-pencil);
+}
+.badgeOff {
+  border-style: dashed;
+}
+.badgePast {
+  border-color: var(--color-violet);
+  color: var(--color-violet);
+}
+
+/* Waking up and going to bed start and end the day: the sun and the moon at 22px in a 36px tinted
+   disc with a 2px ring, centred on the node's y22 over the spine, a Chì tag over a 17px Mực label, and
+   the time in Mực 600. 2026-10-25: an 18px icon on the bare spine read like any other row. The icons
+   on the disc keep 4.3:1 (light) and 6.7:1 (dark). */
+.bookend .row {
+  padding-block: 1px 8px;
+}
+.bookend .time {
+  /* The line centred on y22, and 4px further left so the time stays clear of the disc. */
+  margin: 0 4px 0 -4px;
+  padding-top: 11px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
 .bookendIcon {
   position: absolute;
-  top: 13px;
-  left: calc(var(--tl-spine-x) - 9px);
+  top: 4px;
+  left: calc(var(--tl-spine-x) - 18px);
+  box-sizing: border-box;
   display: grid;
-  width: 18px;
-  height: 18px;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid currentColor;
+  border-radius: var(--radius-full);
 }
 .bookendIcon.wake {
   color: var(--color-amber-text);
+  background: color-mix(in srgb, var(--color-amber-text) 20%, var(--color-paper));
 }
 .bookendIcon.sleep {
   color: var(--color-violet);
+  background: color-mix(in srgb, var(--color-violet) 22%, var(--color-paper));
+}
+/* The day ends at the moon: the spine stops at its centre (--row-top is the gap above the row). Doubled
+   to win over the timeline's own spine rule, whichever stylesheet loads last. */
+.dayEnd.dayEnd::before {
+  bottom: auto;
+  height: calc(var(--row-top, 0px) + 22px);
+}
+.bookendText {
+  grid-column: 3;
+  display: grid;
+  padding-left: 8px;
+}
+.bookendTag {
+  font: var(--text-small);
+  font-weight: 600;
+  color: var(--color-pencil);
 }
 
 /* The bookends move with the sky (DaySky's --sky-play: 5 s after the screen opens or scrolls). */
@@ -98,8 +155,8 @@
 }
 .moonStar {
   position: absolute;
-  top: -3px;
-  right: -5px;
+  top: 6px;
+  right: 6px;
   width: 3px;
   height: 3px;
   border-radius: var(--radius-full);
@@ -107,21 +164,23 @@
   animation-name: twinkle;
   animation-duration: 1.4s;
 }
+/* Each starts on its visible frame (sun up, rays and star bright), where a paused animation rests when
+   Cảnh chuyển động is off; `alternate` makes the motion the same either way. */
 @keyframes sunUp {
-  from { transform: translateY(5px); }
-  to { transform: translateY(0); }
+  from { transform: translateY(0); }
+  to { transform: translateY(5px); }
 }
 @keyframes raysUp {
-  from { opacity: 0.25; }
-  to { opacity: 1; }
+  from { opacity: 1; }
+  to { opacity: 0.25; }
 }
 @keyframes rock {
   from { transform: rotate(-14deg); }
   to { transform: rotate(10deg); }
 }
 @keyframes twinkle {
-  from { opacity: 0.2; }
-  to { opacity: 1; }
+  from { opacity: 1; }
+  to { opacity: 0.2; }
 }
 @media (prefers-reduced-motion: reduce) {
   .riseDisc,
@@ -131,20 +190,6 @@
     animation: none;
   }
 }
-/* Doubled to win over the timeline's own spine rule, whichever stylesheet loads last. */
-.bookend.bookend::before {
-  background: linear-gradient(
-    to bottom,
-    var(--spine) calc(var(--row-top, 0px) + 11px),
-    transparent calc(var(--row-top, 0px) + 11px) calc(var(--row-top, 0px) + 33px),
-    var(--spine) calc(var(--row-top, 0px) + 33px)
-  );
-}
-.bookend.bookend.bookend:first-child::before {
-  top: 33px;
-  background: var(--spine);
-}
-
 .label {
   grid-column: 3;
   display: -webkit-box;
@@ -158,6 +203,10 @@
 }
 .dim {
   color: var(--color-pencil);
+}
+.bookendLabel {
+  grid-column: 1;
+  font: var(--text-section);
 }
 
 .prep {
@@ -189,6 +238,9 @@
 
 .planNode {
   top: 19px;
+}
+.planBadge {
+  top: 10px;
 }
 
 .planLabel {

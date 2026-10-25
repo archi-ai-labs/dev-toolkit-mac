@@ -3,6 +3,7 @@ import { paths, useNav } from '../../app/routes';
 import { formatMin } from '../../copy/format';
 import { feelToastLine, habitRowName, voteLine } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
+import { shownIcon } from '../../domain/activityIcon';
 import { clearDay, completeTask, logDay, setFeel, setSize } from '../../domain/commands';
 import { isDomainError } from '../../domain/errors';
 import { feelAskDue } from '../../domain/feel';
@@ -13,6 +14,7 @@ import { tap } from '../../platform/device';
 import { apply, revertUndo } from '../../store/appStore';
 import { useData, useProgress, useSettings, useToday } from '../../store/selectors';
 import { showToast, type ToastChoices } from '../../store/uiStore';
+import { ActivityGlyph } from '../../ui/activityIcons';
 import { cx } from '../../ui/cx';
 import { CheckControl } from '../../ui/Tally';
 import { WeekDots } from '../../ui/WeekDots';
@@ -129,6 +131,7 @@ export function HabitRow({ item, continuesChain, orphan = false, past = false }:
   };
 
   const name = orphan || !item.anchorLabel ? action : habitRowName(item.anchorKind, item.anchorLabel, action);
+  const icon = shownIcon({ label: action, icon: habit.icon }, habit.behavior);
   const showTime = settings.handedness === 'right' && habit.timeMin !== undefined;
 
   return (
@@ -137,9 +140,15 @@ export function HabitRow({ item, continuesChain, orphan = false, past = false }:
       data-habit-id={habit.id}
       data-past={past ? '' : undefined}
     >
-      <span className={styles.branch} data-insert-part="branch" aria-hidden="true">
+      <span className={cx(styles.branch, icon !== 'dot' && styles.withIcon)} data-insert-part="branch" aria-hidden="true">
         {orphan ? null : item.chained ? <span className={styles.up} /> : <span className={styles.curve} />}
-        <span className={styles.square} />
+        {icon === 'dot' ? (
+          <span className={styles.square} />
+        ) : (
+          <span className={styles.node}>
+            <ActivityGlyph name={icon} size={14} />
+          </span>
+        )}
         {continuesChain ? <span className={styles.down} /> : null}
       </span>
 

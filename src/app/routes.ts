@@ -6,12 +6,12 @@ import type { BreakLever, BreakStep, DateKey, Id, WizardStep } from '../domain/t
 export type BreakEditPart = BreakLever | 'who' | 'cue';
 
 /** The pages inside the habit sheet, one per item of its main page (SPEC §4 T1b). */
-export const HABIT_PAGES = ['tien-do', 'muc', 'meo', 'chinh'] as const;
+export const HABIT_PAGES = ['tien-do', 'muc', 'meo', 'bieu-tuong', 'chinh'] as const;
 export type HabitPage = (typeof HABIT_PAGES)[number];
 export const isHabitPage = (s: string): s is HabitPage => (HABIT_PAGES as readonly string[]).includes(s);
 
 /** The pages inside the entry sheet, one per item of its main page (SPEC §4 T1a). */
-export const ENTRY_PAGES = ['gio', 'ten', 'thu-tu'] as const;
+export const ENTRY_PAGES = ['bieu-tuong', 'gio', 'ten', 'thu-tu'] as const;
 export type EntryPage = (typeof ENTRY_PAGES)[number];
 export const isEntryPage = (s: string): s is EntryPage => (ENTRY_PAGES as readonly string[]).includes(s);
 

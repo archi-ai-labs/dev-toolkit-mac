@@ -177,6 +177,16 @@ describe('scorecard commands', () => {
     expect(codeOf(() => run(updateEntry, data, { id: 'nope', patch: {} }))).toBe('NOT_FOUND');
   });
 
+  it('updateEntry sets and clears the icon, and never puts one on a bookend', () => {
+    const data = scorecard();
+    const a = run(updateEntry, data, { id: 'e1', patch: { icon: 'tea' } });
+    expect(entryIn(a, 'e1').icon).toBe('tea');
+    expect(entryIn(run(updateEntry, a, { id: 'e1', patch: { icon: 'dot' } }), 'e1').icon).toBe('dot');
+    expect('icon' in entryIn(run(updateEntry, a, { id: 'e1', patch: { icon: undefined } }), 'e1')).toBe(false);
+    expect(codeOf(() => run(updateEntry, data, { id: 'e1', patch: { icon: 'rocket' as never } }))).toBe('INVALID_INPUT');
+    expect(codeOf(() => run(updateEntry, data, { id: 'wake', patch: { icon: 'alarm' } }))).toBe('INVALID_INPUT');
+  });
+
   it('moveEntry swaps with a neighbour, never moves bookends or crosses them', () => {
     const data = scorecard();
     expect(order(run(moveEntry, data, { id: 'e2', dir: 'up' }))).toEqual(['wake', 'e2', 'e1', 'e3', 'sleep']);
@@ -410,6 +420,21 @@ describe('archiveEntry and prep lines (laws.easy.attachToEntryId)', () => {
     const a = run(archiveEntry, prepped(), { id: 'e2' });
     const laws = { ...habitIn(a, 'h3').laws, motive: 'đi nhẹ nhàng' };
     expect(codeOf(() => run(updateHabit, a, { id: 'h3', patch: { laws } }))).toBe('ok');
+  });
+});
+
+describe('updateHabit icon', () => {
+  const data = () => makeData({ entries: Object.values(scorecard().entries), habits: [makeHabit({ id: 'h1', anchor: entryRef('e1') })] });
+
+  it('sets an icon or the plain square, and clears it with undefined', () => {
+    const a = run(updateHabit, data(), { id: 'h1', patch: { icon: 'book' } });
+    expect(habitIn(a, 'h1').icon).toBe('book');
+    expect(habitIn(run(updateHabit, a, { id: 'h1', patch: { icon: 'dot' } }), 'h1').icon).toBe('dot');
+    expect('icon' in habitIn(run(updateHabit, a, { id: 'h1', patch: { icon: undefined } }), 'h1')).toBe(false);
+  });
+
+  it('refuses a value it does not know', () => {
+    expect(codeOf(() => run(updateHabit, data(), { id: 'h1', patch: { icon: 'rocket' as never } }))).toBe('INVALID_INPUT');
   });
 });
 

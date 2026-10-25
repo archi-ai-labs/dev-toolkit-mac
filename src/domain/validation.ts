@@ -1,3 +1,4 @@
+import { isEntryIcon } from './activityIcon';
 import { FIRST_REVIEW_DAYS } from './breakPlan';
 import { DomainError } from './errors';
 import { migrate } from './migrations';
@@ -238,6 +239,9 @@ function entry(v: unknown, path: string, key: string): ScorecardEntry {
       oftenRushed: bool,
       archivedAt: isoTime,
     }),
+    // An icon this version does not know (from a newer list) is dropped, not refused: the row goes back
+    // to the icon its label names. Bookends never carry one.
+    ...(absent(o.role) && isEntryIcon(o.icon) ? { icon: o.icon } : {}),
     createdAt: isoTime(o.createdAt, `${path}.createdAt`),
     updatedAt: isoTime(o.updatedAt, `${path}.updatedAt`),
   };
@@ -305,6 +309,8 @@ function habit(v: unknown, path: string, key: string): Habit {
       const pz = obj(x, p);
       return { from: dateKey(pz.from, `${p}.from`), ...optional<{ to: string }>(pz, p, { to: dateKey }) };
     }),
+    // As on entries: an icon this version does not know is dropped, and the row follows its text.
+    ...(isEntryIcon(o.icon) ? { icon: o.icon } : {}),
     createdAt: isoTime(o.createdAt, `${path}.createdAt`),
     updatedAt: isoTime(o.updatedAt, `${path}.updatedAt`),
     ...optional<Habit>(o, path, { retiredAt: isoTime }),

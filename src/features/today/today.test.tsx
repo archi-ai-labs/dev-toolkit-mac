@@ -93,6 +93,52 @@ describe('T1 header and timeline', () => {
     expect(screen.getByRole('button', { name: '07:15, Ăn sáng, đánh giá: có giúp, hôm nay không có' })).toBeInTheDocument();
   });
 
+  it('marks each entry with its icon (picked, else from its name, else the node) and tags the bookends', () => {
+    const data = day();
+    data.entries.e2 = entry('e2', { label: 'Gọi cho mẹ', timeMin: 435, order: 3000, rating: '+' });
+    data.entries.e3 = entry('e3', { label: 'Gọi cho bố', timeMin: 1300, order: 4000, rating: '+', icon: 'pillow' });
+    data.entries.e4 = entry('e4', { label: 'Pha trà', timeMin: 1380, order: 5000, rating: '+', icon: 'dot' });
+    setup(data);
+    const row = (name: RegExp) => screen.getByRole('button', { name }).closest('li') as HTMLElement;
+    const mark = (li: HTMLElement) => li.querySelector('[class*="badge"], [class*="node"]');
+    // Pha cà phê names a cup; Gọi cho mẹ names nothing; Gọi cho bố names nothing but was given the
+    // pillow; Pha trà names the teapot but was set to the plain node.
+    expect(mark(row(/Pha cà phê/))?.className).toMatch(/badge/);
+    expect(mark(row(/Pha cà phê/))?.querySelector('svg')).not.toBeNull();
+    expect(mark(row(/Gọi cho mẹ/))?.className).toMatch(/node/);
+    expect(mark(row(/Gọi cho bố/))?.className).toMatch(/badge/);
+    expect(mark(row(/Pha trà/))?.className).toMatch(/node/);
+    // The bookends: the sun and the moon in a disc, a tag over the label, the label never dimmed.
+    const wake = row(/Chuông báo thức reo/);
+    expect(within(wake).getByText(t.bookendTag.wake)).toBeInTheDocument();
+    expect(within(wake).getByText('Chuông báo thức reo').className).not.toMatch(/dim/);
+    expect(within(row(/Đi ngủ/)).getByText(t.bookendTag.sleep)).toBeInTheDocument();
+    // The tag is for the eye; the row is still named by its time and label.
+    expect(screen.getByRole('button', { name: /^06:30, Chuông báo thức reo/ })).toBeInTheDocument();
+  });
+
+  it('ends a habit’s branch in its icon on a disc, or in the square when it has none', () => {
+    const level = (text: string) => [{ from: TODAY, text, reason: 'start' as const }];
+    const data = day({
+      habits: [
+        habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: TODAY }),
+        habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate: TODAY, icon: 'dot', levels: level('Rót cốc nước') }),
+        habit('h3', { anchor: { type: 'habit', id: 'h1' }, startDate: TODAY, behavior: 'Chạy bộ 20 phút', levels: level('Xỏ giày') }),
+        habit('h4', { anchor: { type: 'habit', id: 'h2' }, startDate: TODAY, behavior: 'Gọi cho mẹ', levels: level('Làm 1 lần') }),
+      ],
+    });
+    setup(data);
+    const branch = (id: string) => document.querySelector(`[data-habit-id="${id}"] [data-insert-part="branch"]`) as HTMLElement;
+    const hasDisc = (id: string) => /withIcon/.test(branch(id).className) && !!branch(id).querySelector('[class*="node"] svg');
+    const hasSquare = (id: string) => !/withIcon/.test(branch(id).className) && !!branch(id).querySelector('[class*="square"]');
+    // h1 "Mở sách, đọc 1 trang" names a book; h2 names a glass of water but was set to the square;
+    // h3 "Xỏ giày" names nothing, its behavior names a run; h4 names nothing anywhere.
+    expect(hasDisc('h1')).toBe(true);
+    expect(hasSquare('h2')).toBe(true);
+    expect(hasDisc('h3')).toBe(true);
+    expect(hasSquare('h4')).toBe(true);
+  });
+
   it('renders the habit right after its anchor with its name, "mới", the week dots and an unpressed check', () => {
     setup(day());
     const rows = screen.getAllByRole('listitem');

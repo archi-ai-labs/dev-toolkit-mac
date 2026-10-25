@@ -3,6 +3,7 @@ import { paths, useNav } from '../../app/routes';
 import { formatMin } from '../../copy/format';
 import { lowerFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
+import { shownIcon, type EntryIcon } from '../../domain/activityIcon';
 import { completePlanTask, logAvoided } from '../../domain/breakCommands';
 import { isDomainError } from '../../domain/errors';
 import type { AppData, Id, PlanRow, TimelineItem } from '../../domain/types';
@@ -11,6 +12,7 @@ import { apply, revertUndo } from '../../store/appStore';
 import { useData, useSettings } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
 import { cx } from '../../ui/cx';
+import { ActivityGlyph } from '../../ui/activityIcons';
 import { Icon } from '../../ui/Icon';
 import styles from './EntryRow.module.css';
 import { atDailyCap, avoidHint, avoidToast, isDailyCapError, lineQ, statusLine } from './planLines';
@@ -25,8 +27,9 @@ export function EntryRow({ item, past = false }: { item: EntryItem; past?: boole
   return item.plan ? <PlanEntryRow item={item} row={item.plan} past={past} /> : <PlainEntryRow item={item} past={past} />;
 }
 
-/** Rows above the now line (`past`): the spine segment is drawn as time gone by, the node in Mực tím
- *  and the label in Chì, so the rest of the day stands out. */
+/** Rows above the now line (`past`): the spine segment is drawn as time gone by, the node or icon in Mực
+ *  tím and the label in Chì, so the rest of the day stands out. The bookends start and end the day: a
+ *  larger sun or moon, a tag over the label, and the label in Mực whatever the hour. */
 function PlainEntryRow({ item, past }: { item: EntryItem; past: boolean }) {
   const nav = useNav();
   const { entry, scheduledToday, gapBeforePx } = item;
@@ -38,35 +41,63 @@ function PlainEntryRow({ item, past }: { item: EntryItem; past: boolean }) {
     scheduledToday,
   );
 
-  // The gap above the row also moves the break in the spine around a bookend's icon.
-  const style = gapBeforePx > 0 ? ({ paddingTop: gapBeforePx, '--row-top': `${gapBeforePx}px` } as CSSProperties) : undefined;
-
   return (
     // Padding (not margin) carries the gap so the spine segment runs through it. data-time places the
     // sky (useSky).
     <li
-      className={cx(timeline.item, entry.role && styles.bookend, past && timeline.past)}
+      className={cx(timeline.item, entry.role && styles.bookend, entry.role === 'sleep' && styles.dayEnd, past && timeline.past)}
       data-entry-id={entry.id}
       data-time={entry.timeMin}
       data-past={past ? '' : undefined}
-      style={style}
+      style={gapBeforePx > 0 ? ({ paddingTop: gapBeforePx, '--row-top': `${gapBeforePx}px` } as CSSProperties) : undefined}
     >
       <button type="button" className={styles.row} aria-label={name} onClick={() => nav.go(paths.entry(entry.id))}>
         <span className={styles.time} aria-hidden="true">
           {time ? <time dateTime={time}>{time}</time> : null}
         </span>
         {entry.role ? (
-          // Waking up and going to bed get the sun and the moon in place of the node.
-          <span className={cx(styles.bookendIcon, styles[entry.role])} aria-hidden="true">
-            {entry.role === 'wake' ? <Sunrise /> : <Moonset />}
-          </span>
+          <>
+            <span className={cx(styles.bookendIcon, styles[entry.role])} aria-hidden="true">
+              {entry.role === 'wake' ? <Sunrise /> : <Moonset />}
+            </span>
+            <span className={styles.bookendText}>
+              <span className={styles.bookendTag} aria-hidden="true">
+                {vi.today.bookendTag[entry.role]}
+              </span>
+              <span className={cx(styles.label, styles.bookendLabel)}>{entry.label}</span>
+            </span>
+          </>
         ) : (
-          <span className={cx(styles.node, !scheduledToday && styles.hollow, past && styles.nodePast)} aria-hidden="true" />
+          <>
+            <EntryMark icon={shownIcon(entry)} past={past} scheduledToday={scheduledToday} />
+            <span className={cx(styles.label, (past || !scheduledToday) && styles.dim)}>{entry.label}</span>
+          </>
         )}
-        <span className={cx(styles.label, (past || !scheduledToday) && styles.dim)}>{entry.label}</span>
       </button>
       <PrepLines item={item} />
     </li>
+  );
+}
+
+/** What sits on the spine for an entry: its activity icon in a badge, or the plain node when it has none
+ *  (activityIcon.ts). `plan` lines it up with a plan row's label, 2px lower. */
+function EntryMark(props: { icon: EntryIcon; past: boolean; scheduledToday: boolean; plan?: boolean }) {
+  const { icon, past, scheduledToday, plan = false } = props;
+  if (icon === 'dot') {
+    return (
+      <span
+        className={cx(styles.node, plan && styles.planNode, !scheduledToday && styles.hollow, past && styles.nodePast)}
+        aria-hidden="true"
+      />
+    );
+  }
+  return (
+    <span
+      className={cx(styles.badge, plan && styles.planBadge, !scheduledToday && styles.badgeOff, past && styles.badgePast)}
+      aria-hidden="true"
+    >
+      <ActivityGlyph name={icon} size={16} />
+    </span>
   );
 }
 
@@ -74,7 +105,7 @@ function PlainEntryRow({ item, past }: { item: EntryItem; past: boolean }) {
  *  --sky-play) and stays up under reduced motion. Same pen as Icon. */
 function Sunrise() {
   return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
       {/* A nested viewport cuts the disc at the horizon. */}
       <svg width="24" height="17" viewBox="0 0 24 17" overflow="hidden">
         <circle className={styles.riseDisc} cx="12" cy="17" r="5" />
@@ -90,7 +121,7 @@ function Moonset() {
   return (
     <>
       <span className={styles.moonRock}>
-        <Icon name="moon" size={18} />
+        <Icon name="moon" size={22} />
       </span>
       <span className={styles.moonStar} />
     </>
@@ -175,7 +206,7 @@ function PlanEntryRow({ item, row, past }: { item: EntryItem; row: PlanRow; past
             {time}
           </time>
         ) : null}
-        <span className={cx(styles.node, styles.planNode, !scheduledToday && styles.hollow, past && styles.nodePast)} aria-hidden="true" />
+        <EntryMark icon={shownIcon(entry)} past={past} scheduledToday={scheduledToday} plan />
 
         <button
           type="button"

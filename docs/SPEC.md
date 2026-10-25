@@ -84,9 +84,9 @@ Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
 | `#/onboarding/summary` | O5 Đây là một ngày của bạn | |
 | `#/` | T1 Ngày của bạn | If `onboardingStep !== 'done'`, redirect to that step's route |
 | `#/entry/:id` | T1a Entry sheet (over T1) | Unknown id → `/` |
-| `#/entry/:id/{gio\|ten\|thu-tu}` | A page of the T1a sheet | As `#/entry/:id` |
+| `#/entry/:id/{bieu-tuong\|gio\|ten\|thu-tu}` | A page of the T1a sheet | As `#/entry/:id` |
 | `#/habit/:id` | T1b Habit sheet (over T1) | Unknown id → `/` |
-| `#/habit/:id/{tien-do\|muc\|meo\|chinh}` | A page of the T1b sheet | Unknown id → `/`; another page name → `/` |
+| `#/habit/:id/{tien-do\|muc\|meo\|bieu-tuong\|chinh}` | A page of the T1b sheet | Unknown id → `/`; another page name → `/` |
 | `#/habit/:id/edit` | T1c Edit habit (full screen) | |
 | `#/new/:step` | W Wizard: `identity`, `behavior`, `tiny`, `anchor`, `review` | No draft → `/`. Ratings neither finished nor deferred → `/onboarding/rate`. A step not in `visibleSteps(draft)` → first visible step |
 | `#/identities` | T2 Bạn đang trở thành | |
@@ -331,18 +331,18 @@ Global rules:
 
 | Element | Position |
 |---|---|
-| Time column | x16–56, right-aligned, fixed-width box, 14/20 with `tabular-nums` |
-| Spine | x68, 2px, `--color-spine`, `aria-hidden` |
-| Entry node | 10px filled Chì circle centred on the spine. Hollow when not scheduled today |
-| Entry label | x84–374, Thân 16/24 500, max 2 lines, then ellipsis |
+| Time column | x16–60, right-aligned, fixed-width box, 14/20 with `tabular-nums` |
+| Spine | x80, 2px, `--color-spine`, `aria-hidden`. 2026-10-25: at x72 for a 10px node; moved so a 28px icon badge clears the time by 6px and the label by 8px |
+| Entry mark | The entry's activity icon in a 28px badge centred on the spine (see "Entry icons" below), or a 10px filled Chì node when it has none. Hollow node, or a dashed badge ring, when not scheduled today |
+| Entry label | x102–374, Thân 16/24 500, max 2 lines, then ellipsis |
 | Rating | **Not drawn** (2026-10-24: a + = − beside every entry read as noise). It stays in the label's accessible name, "…, đánh giá: có giúp" |
-| Habit branch | from the spine to x88 (12px curve), then a 6px Mực tím square node at x88 |
-| Chain connector | habits chained after a habit share the column; a vertical 2px Mực tím connector at x88 joins them. No indent at any depth |
-| Habit card | `--color-card`, `--radius-md`, from x97 (just right of the square node) to the right edge, behind the label, its lines and the check |
-| Habit label | x104–318, Thân 16/24 600, Mực |
-| Habit lines | the lines under the label start at x104, max width 214px |
+| Habit branch | from the spine (12px curve) to the habit's node centred at x104: its activity icon, 14px On-violet on a 24px Mực tím disc (7.7:1), or a 6px Mực tím square when it has none (2026-10-25). The curve and the chain connector stop at the node's edge |
+| Chain connector | habits chained after a habit share the column; a vertical 2px Mực tím connector at x104 joins their nodes. No indent at any depth |
+| Habit card | `--color-card`, `--radius-md`, from x119 (3px clear of the disc) to the right edge, behind the label, its lines and the check |
+| Habit label | x126–318, Thân 16/24 600, Mực |
+| Habit lines | the lines under the label start at x126, max width 214px |
 | Check control | visible 28px at centre x352; hit area 48×48 at x328–376 |
-| Label hit area | x84–320, which opens the habit sheet. The 8px gap to the check hit area is dead space |
+| Label hit area | x102–320, which opens the habit sheet. The 8px gap to the check hit area is dead space |
 
 **Left-handed mode** (`settings.handedness = 'left'`) mirrors only the check control: it moves into the time column (visible centre x36, hit area x12–60). Habit rows show no time. Nothing else moves.
 
@@ -432,11 +432,12 @@ Global rules:
 - The check button carries `aria-pressed` and the name "Đã làm: Mở sách, đọc 1 trang".
 - Prep lines show under their earlier entry in Phụ Chì: "Chuẩn bị: kẹp sẵn bút chì vào trang đang đọc". They have no control.
 - **Now line.** "Bây giờ 07:40", shown only when bracketed (§8.3): a filled Mực tím label (`--color-on-violet`, Phụ 600, `--radius-full`), a 2px Mực tím line across the row, and a 14px Mực tím dot on the spine ringed in paper, which sends out a ring three times when it appears (4.8 s; none under reduced motion). 2026-10-24: a 1px line read as faint.
-- **The day gone by** (`pastItems`). Rows above the now line, or every row once the day's last timed entry has passed, carry `.past` and `data-past`: their spine segment is Mực tím and 3px, entry nodes are Mực tím and entry labels Chì; the sky over them is veiled (`--sky-veil`: paper at 30% in light, dark at 50% in dark, down to the middle of the now line; at 55% the light sky read as gone). The veil fades in over its first 44px, the sky's own fade, so no edge cuts across the sun's bloom. The rest of the day keeps Mực labels and the full sky, so what is left stands out.
+- **Entry icons** (2026-10-25, `activityIcon.ts`, `ui/activityIcons.tsx`). Each entry is marked on the spine by an activity icon: 16px in a 28px badge centred on the node's y22, a 1.5px ring, its paper face covering the spine. Ahead of now the ring and icon are Chì, in the day gone by Mực tím; an entry not scheduled today has a dashed ring. 73 icons in nine groups ("Ngủ nghỉ"; "Vệ sinh"; "Ăn uống"; "Vận động"; "Làm việc, học"; "Đi lại"; "Việc nhà"; "Giải trí"; "Tinh thần, gia đình"), drawn with the same pen as the app's icons; no icon is named like a group. The icon is the one the user picked on T1a (`entry.icon`); with none, the one the label names (`autoIcon`): the longest keyword found as whole words wins, then the one nearer the start ("Tắm cho con" is the child, not the shower; "Lướt mạng xã hội sau bữa trưa" is the chat bubble, not the meal). A label typed with diacritics must match a keyword's own ("Kiểm tra" is not "trà"), one typed entirely without them matches the folded keywords ("danh rang"), as in §8.4, except one-word keywords with diacritics: folded, they are other common words ("cúng" would be "cùng", "vẽ" would be "về"), so such a label matches them only inside a longer keyword ("di tam" is "đi tắm"). A label that names nothing, and an entry set to "Chỉ chấm tròn" (`'dot'`), keep the plain node, so no wrong picture is guessed. Plan rows (§13.5) carry the same mark, 2px lower with their label. Built habits carry the same icons on a Mực tím disc at the end of their branch (the geometry table above), picked on T1b or named by their two-minute text, then by their full behavior.
+- **The day gone by** (`pastItems`). Rows above the now line, or every row once the day's last timed entry has passed, carry `.past` and `data-past`: their spine segment is Mực tím and 3px, entry icons and nodes are Mực tím and entry labels Chì; the sky over them is veiled (`--sky-veil`: paper at 30% in light, dark at 50% in dark, down to the middle of the now line; at 55% the light sky read as gone). The veil fades in over its first 44px, the sky's own fade, so no edge cuts across the sun's bloom. The rest of the day keeps Mực labels and the full sky, so what is left stands out.
 - **Compressed gap.** For gaps over 120 minutes: a dotted spine segment with the label "5 tiếng" in Phụ Chì.
 - **Collapsed run.** "{n} việc khác" (48px row). Tapping expands it for the session.
 - **Sleep band.** "Ngủ khoảng 7 tiếng rưỡi", shown when both bookend times are known. Hours are "tiếng", never "giờ": "7 giờ rưỡi" reads as half past seven.
-- **Bookends.** "Thức dậy" shows an 18px half sun in `--color-amber-text` rising over its horizon line, its rays brightening; "Đi ngủ" an 18px moon in Mực tím rocking gently, with a 3px star twinkling at its corner. Both sit in place of the node, centred on it, and move with the sky (below). The spine breaks around the icon (it cannot be covered, the sky shows through), and on the first row it starts under the sun.
+- **Bookends** start and end the day, so they are drawn larger (2026-10-25: an 18px icon on the bare spine read like any other row). "Thức dậy" shows a 22px half sun in `--color-amber-text` rising over its horizon line, its rays brightening; "Đi ngủ" a 22px moon in Mực tím rocking gently, with a 3px star twinkling beside it. Each sits in a 36px disc centred on the node's y22, tinted with its colour (20% amber, 22% Mực tím, over the paper) with a 2px ring of it; the icons keep 4.3:1 on the disc in light and 6.7:1 in dark. Over the label a tag in Chì, Phụ nhỏ 600, says "Bắt đầu ngày" or "Kết thúc ngày" (`aria-hidden`: the row keeps its name); the label is 17/24 600 in Mực, never dimmed by the day gone by, and the time is Mực 600, 4px further left to clear the disc. They move with the sky (below). The spine starts at the sun's centre and stops at the moon's. Bookends have no activity icon and no Biểu tượng page.
 - **Sky** (2026-10-24, `DaySky`, `sky.ts`). Behind the timeline, edge to edge of the column, from 44px above "Thức dậy" to 44px below "Đi ngủ" (fading in and out there; the header and the foot keep the paper). Its colours follow the clock: `--sky-dawn` at waking up, `--sky-morning` 08:00, `--sky-day` 11:00, `--sky-afternoon` 15:00, `--sky-sunset` 17:30, `--sky-dusk` 18:15, `--sky-night` from 19:00 to going to bed; an hour outside the waking day is held at its end (a bed time after midnight counts as the same night). Each colour sits at the y where its hour falls between the timed entry rows (`[data-time]`), so the sky stretches with the day: "Thức dậy" is always at dawn and "Đi ngủ" at night. Every stop, and every mix between two, keeps `--sky-pencil` and Mực tím text at 4.5:1 or more; the timeline uses `--sky-pencil` as its Chì (a shade darker in light). Habit and plan cards stay on `--color-card`. Hours squeezed into a short stretch (a long gap shown as "10 tiếng") would pile several colours into a thin band: a colour closer than 32px (`MIN_STOP_PX`) to the one kept before it is left out, one at the same y takes its place, and night at going to bed always stays (2026-10-24: a thin red sunset band looked out of place; the dark dawn and sunset are plum, not wine red, for the same reason). No sky with fewer than two timed rows, or without both bookend times.
 - **The scene** (2026-10-24: dots read as noise; the user asked for life). One kind per part of the day, placed by the clock and spaced along it: at waking up, the sun's warm bloom centred on the right of the first row, breathing slowly, with a small glare at its heart (`--sky-glow`, `--sky-glow-soft`, `--sky-glare`; no drawn rays: as even stripes, then as soft beams, they looked fake), and a band of mist drifting across the first rows (`--sky-mist`); 08:30–16:00, clouds crossing the width in their own layer, which lags the rows a little as the page scrolls (0.18 of the scroll around the clouds' middle, at most 60px; `--sky-cloud`, `--sky-cloud-opacity`); 16:30–18:00, a flock of three birds crossing with wings beating (`--sky-bird`); 18:00–19:30, fireflies glowing on and off (`--sky-firefly`); from 19:00 to just past going to bed, four-point stars twinkling (`--sky-star`) and a shooting star every 8 s (`--sky-shooting`); under "Đi ngủ", two faint hills (`--sky-hill`, `--sky-hill-2`, light enough that the sleep band's Chì and the foot's Mực tím keep 4.5:1). A part that shows at least 24px gets one or more of its kind (a day of few rows squeezes hours into a short stretch); a shorter one gets none. The scene, the bookend icons and the sun's rays move without end while `settings.skyMotion` is on (Cài đặt, "Cảnh chuyển động": the way to stop it, WCAG 2.2.2) and stay still when it is off or under reduced motion (`--sky-play`); a still scene still shows each thing, the flock mid-flight.
 - **Sun and moon arc.** A 22px half circle on the column's right edge, centred between the top and the tab bar, over the rows but small enough to stay in the margin (only the noon rays reach a check circle, briefly), `aria-hidden`, no pointer events. 2026-10-24: at 30px under the cards it was hidden most of the time. It shows the hour at 40% of the viewport, the height Ngày opens on: from waking up to 18:00 the sun goes over the arc top to bottom, red and large low down, small and bright with long rays at the top (`--sun-rise`, `--sun-noon`, `--sun-set`); over its last 15 minutes it sets into the edge, and the moon (`--moon`) comes up and goes over the arc from 18:00 to going to bed. The part of the arc behind it is drawn in its colour, the rest dotted.
@@ -475,7 +476,7 @@ The check-off and other toasts:
 
 Bottom `<dialog>`, max height 90dvh, 20px top radius, Trang background, `--shadow-sheet`. Closing returns to the same scroll position.
 
-The sheet is grouped like T1b (2026-10-24). The main page holds what is decided about the entry: what to do next with it, and its rating. Three items open pages of the same sheet for its fields, `#/entry/:id/{gio|ten|thu-tu}`. Each page has the label above its title as the way back (`Quay lại {label}`); that button, Esc, the scrim and the system back return to the main page, where focus goes back to the item that opened the page.
+The sheet is grouped like T1b (2026-10-24). The main page holds what is decided about the entry: what to do next with it, and its rating. Four items open pages of the same sheet for its fields, `#/entry/:id/{bieu-tuong|gio|ten|thu-tu}`. Each page has the label above its title as the way back (`Quay lại {label}`); that button, Esc, the scrim and the system back return to the main page, where focus goes back to the item that opened the page.
 
 ```
 Main page
@@ -490,6 +491,8 @@ Main page
 │ │Có giúp│ │Bình thường│ │Đi ngược │  │
 │ └──────┘ └──────────┘ └─────────┘  │
 │ Vì sao cần ghi lại ngày?           │  text link → #/about/nhin
+│ [💧] Biểu tượng                  › │  the entry's own icon
+│     Tự chọn: Nước                  │
 │ [◷] Giờ, nơi, lịch               › │
 │     06:50, hằng ngày               │
 │ [✎] Tên và ghi chú               › │
@@ -511,19 +514,20 @@ Main page
 
 | Item | Status line | Page |
 |---|---|---|
+| Biểu tượng (its icon is the entry's own, as on the timeline) | "Tự chọn: {icon name}" while it follows the label, "Tự chọn: chấm tròn" when the label names nothing, else the picked icon's name or "Chỉ chấm tròn" | One radio group: "Tự chọn theo tên" with the icon the label names now ("Đang chọn: Giường", or "Chưa khớp, đang dùng chấm tròn"), which clears `icon`; "Chỉ chấm tròn" (`'dot'`); then the nine groups, each a heading over a 6-column grid of 44px-or-larger tiles, each tile a radio named by the icon ("Giường"). The picked tile has a Mực tím ring on a 22% wash. A pick saves at once through `updateEntry` and the page stays open |
 | Giờ, nơi, lịch | "{time}, ở {location}, {schedule}", whichever are set | Khoảng mấy giờ (`<input type="time">`, optional, with the out-of-order prompt), Kéo dài khoảng (number, in phút), Ở đâu, Diễn ra (schedule segmented control; `Chọn ngày` reveals the day chips T2 … CN), Lúc này thường vội (switch) |
 | Tên và ghi chú | The label | Tên việc; Việc này tự xảy ra (switch, sets `kind: 'event'`, with the helper "Ví dụ: chuông báo thức reo, hết giờ làm."); "Vì sao việc này giúp hay cản bạn?" (the rating note) |
 | Thứ tự trong ngày | "Lên, xuống" | "Đang ở giữa “{prev}” và “{next}”." (a `role="status"` line, so a move is read out), then secondary `Lên` and `Xuống` |
 
 - Every field saves on blur through `updateEntry`.
-- **Bookends** have no Thứ tự item: the wake entry stays first and sleep last. Reached by a link, the page says "Việc này luôn ở đầu ngày." or "… cuối ngày." and both buttons are disabled.
+- **Bookends** have no Thứ tự item: the wake entry stays first and sleep last. Reached by a link, the page says "Việc này luôn ở đầu ngày." or "… cuối ngày." and both buttons are disabled. They have no Biểu tượng item either, since they keep the sun and the moon; reached by a link, that page says "Việc này luôn có mặt trời mọc." or "Việc này luôn có mặt trăng." and offers nothing to pick.
 - **`Xóa việc này`**, a full-width row apart at the bottom in `--color-danger`, with "Có thể hoàn tác ngay sau đó". Hidden for bookends.
   - With no dependents, it archives the entry and shows the toast "Đã xóa “{label}”" with `Hoàn tác`.
   - With dependents (`ANCHOR_HAS_DEPENDENTS`), a dialog appears: "Có {n} thói quen đang gắn sau “{label}”. Chuyển sang gắn sau việc nào?" It shows the default `suggestReanchor` as a selected row and `Chọn việc khác`, which expands the full entry list, then `Chuyển và xóa` and `Hủy`.
 
 ### T1b Habit sheet (`#/habit/:id`)
 
-The sheet is grouped (2026-10-24: everything laid out at once read as a pile). The main page holds only today; four items each open a page of the same sheet, `#/habit/:id/{tien-do|muc|meo|chinh}`. Each page has the habit above its title as the way back (`Quay lại {habit}`); that button, Esc, the scrim and the system back all return to the main page, where focus goes back to the item that opened the page. A new page starts at the top with focus on its title (`Sheet` `page` prop).
+The sheet is grouped (2026-10-24: everything laid out at once read as a pile). The main page holds only today; five items each open a page of the same sheet, `#/habit/:id/{tien-do|muc|meo|bieu-tuong|chinh}`. Each page has the habit above its title as the way back (`Quay lại {habit}`); that button, Esc, the scrim and the system back all return to the main page, where focus goes back to the item that opened the page. A new page starts at the top with focus on its title (`Sheet` `page` prop).
 
 ```
 Main page                                     Tiến độ
@@ -542,6 +546,8 @@ Main page                                     Tiến độ
 │     Khi đã quen: Đọc sách 20 phút  │
 │ [◌] Mẹo cho dễ làm           (3) › │
 │     Thêm mẹo giúp tăng khả năng…   │
+│ [📖] Biểu tượng                  › │  the habit's own icon
+│     Tự chọn: Đọc sách              │
 │ [≡] Chỉnh thói quen              › │
 │     Lịch, tạm dừng, thôi           │
 └────────────────────────────────────┘
@@ -550,13 +556,14 @@ Main page                                     Tiến độ
 **Main page**
 - The title is the current level (`capitalizeFirst`), with the cue under it in Phụ: "{Sau khi|Khi} {anchor}, ở {location}". The Dễ thấy text is not spliced in: it is a setup instruction with its own row on Mẹo cho dễ làm.
 - The amber missed-twice block sits between the cue and Hôm nay when it applies.
-- Hôm nay is the one card with the day's own buttons (below). The four items are links (`aria-label` = the name, the status line as `aria-describedby`), each a 64px card row with a pencil icon:
+- Hôm nay is the one card with the day's own buttons (below). The five items are links (`aria-label` = the name, the status line as `aria-describedby`), each a 64px card row with a pencil icon:
 
 | Item | Status line |
 |---|---|
 | Tiến độ | "Đã làm {n} lần", or "Chưa làm lần nào" |
 | Cường độ | "Gợi ý: tăng cường độ", "Gợi ý: giảm cường độ" or "Gợi ý: gắn sau việc khác" by `stats.advice`; otherwise "Khi đã quen: {behavior}" |
 | Mẹo cho dễ làm | "Thêm mẹo giúp tăng khả năng hình thành thói quen" while a tip is unused (no number: no study measured the tips together, and the studies measure different things); then "Còn {k} việc chuẩn bị" while setup tasks are open, else "Đang dùng đủ 5 mẹo". A yellow number (`--color-attention`) before the chevron counts the unused tips, read as "Còn {n} mẹo chưa áp dụng". Each time the main page shows, it bumps and sends out a fading halo three times (3.6 s, under WCAG 2.2.2's 5 s), then stays still; none under reduced motion. |
+| Biểu tượng (its icon is the habit's own, as on the timeline) | As on T1a, with the habit's plain mark named as the timeline draws it: "Tự chọn: {icon name}" while it follows the text, "Tự chọn: ô vuông" when nothing matches, else the picked icon's name or "Chỉ ô vuông" (the small Mực tím square, previewed as such). The page is T1a's Biểu tượng page; "Tự chọn theo tên" reads the current two-minute text, then the full behavior when the text names nothing ("Xỏ giày" behind "Chạy bộ 20 phút" is the shoe). A pick saves through `updateHabit` |
 | Chỉnh thói quen | "Lịch, tạm dừng, thôi", or "Có một điều nên xem lại" while `issuesFor` finds an anchor issue |
 
 - The sheet never says "phiếu" (2026-10-24: the word read as strange). The count is "lần".
@@ -1134,6 +1141,7 @@ export interface ScorecardEntry {
   rating: Rating | null;
   ratingNote?: string;
   oftenRushed?: boolean;
+  icon?: EntryIcon;           // 2026-10-25: picked on T1a; absent = the icon the label names. Never on a bookend
   // v1.1: the reserved `breakPlanId` is removed; livePlanFor(data, entryId) derives the live plan (§13.3)
   archivedAt?: ISODateTime;
   createdAt: ISODateTime;
@@ -1182,6 +1190,7 @@ export interface Habit {
   tasks: OneTimeTask[];
   lifecycle: HabitLifecycle;
   pauses: { from: DateKey; to?: DateKey }[];  // paused on d iff from <= d < (to ?? ∞)
+  icon?: EntryIcon;           // 2026-10-25: picked on T1b; absent = the icon its text, then its behavior, names
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
   retiredAt?: ISODateTime;
@@ -1455,6 +1464,8 @@ export type TimelineItem =
   | { kind: 'sleep'; minutes: number }
   | { kind: 'orphans'; habits: Habit[] };
 ```
+
+`entry.icon` and `habit.icon` (2026-10-25) need no schema bump. The validator keeps a value it knows (`isEntryIcon`) and drops any other, or one on a bookend, without refusing the document, so a backup from a later build with more icons still loads and those rows go back to the icon their label names. An older build drops the field the same way; its next save forgets a picked icon, nothing else, which is why the bump that protects plan data (§13.3) is not worth it here.
 
 **Storage keys** (prefix `config.STORAGE_PREFIX = 'nep:'`):
 
@@ -1761,7 +1772,7 @@ All are `(data, input, ctx) => AppData`:
 | Command | Input | Notes |
 |---|---|---|
 | `addEntry` | `{ label; kind?; timeMin?; location?; schedule?; afterId? }` | |
-| `updateEntry` | `{ id; patch }` | |
+| `updateEntry` | `{ id; patch }` | 2026-10-25: `patch.icon` sets an `EntryIcon` (an activity icon or `'dot'`) and `undefined` clears it, so the row follows its label again. `INVALID_INPUT` for an unknown value or on a bookend |
 | `moveEntry` | `{ id; dir }` | No-op for bookends. Never moves across the bookends |
 | `rateEntry` | `{ id; rating; note? }` | |
 | `archiveEntry` | `{ id; reanchorTo? }` | Moves attached prep lines (§8.7). v1.1: also ends the entry's live break plan in the same command, so one undo restores both |
@@ -1771,7 +1782,7 @@ All are `(data, input, ctx) => AppData`:
 | `upsertIdentity` | `{ id?; statement; desiredOutcome? }` | |
 | `archiveIdentity`, `restoreIdentity` | `{ id }` | Archive throws `INVALID_INPUT` while active habits exist |
 | `createHabitFromDraft` | `{ draft }` | v1.1: when `draft.breakPlanId` names a live plan, sets its `replacementHabitId` to the new habit, and acks the plan's two-slips check when it is due. A missing or ended plan is ignored |
-| `updateHabit` | `{ id; patch }` | An unknown new `attachToEntryId` is `INVALID_INPUT`. An archived one (laws read before the delete) keeps the stored live prep entry, else the prep becomes a one-time task |
+| `updateHabit` | `{ id; patch }` | 2026-10-25: `patch.icon` sets an `EntryIcon`, `undefined` clears it; an unknown value is `INVALID_INPUT`. An unknown new `attachToEntryId` is `INVALID_INPUT`. An archived one (laws read before the delete) keeps the stored live prep entry, else the prep becomes a one-time task |
 | `editCurrentLevel` | `{ id; text }` | |
 | `logDay` | `{ habitId; date; status; size?; reason?; askFeel? }` | Throws `DATE_NOT_LOGGABLE` outside `isLoggable`. v1.2: `status 'done'` with `askFeel` writes `feelAsked: true` and sets `progress.feelAskedOn = ctx.today`; done over an existing done keeps `feel` and `feelAsked`; every other replacement drops both |
 | `clearDay` | `{ habitId; date }` | |
@@ -1807,6 +1818,7 @@ All are `(data, input, ctx) => AppData`:
 | `time.test.ts` | `toDateKey` at 06:59 in UTC+7 does not return yesterday; `logicalToday` at 00:40, 03:59 and 04:00 with dayStart 240; `addDays` across 2026-03-08, 2026-11-01, month and year ends, and 2028-02-29; `isLoggable` at the window edges (0, 7, 8); `startDateFor` before, at and after the anchor end, and across midnight |
 | `schedule.test.ts` | `covers` gap lists; `intersectSchedules` normalisation; `scheduleOn` and `currentLevel` with mid-history changes; pause boundaries (`to` exclusive) |
 | `text.test.ts` | every detector with diacritics, folded and NFD input; `parseTimedLine` on "6h45 đánh răng", "đánh răng 6:45", "18g ăn tối", "7 giờ 15 họp", "đọc sách 20 phút" (no time), "25h chạy" (invalid kept); `splitCompound`; `suggestTwoMinute` table and fallback |
+| `activityIcon.test.ts` | every icon has keywords, lowercase with diacritics, each on one icon only; `autoIcon` on the sample day and the O2 chips; longest keyword, then the earlier; whole words with their own diacritics ("Kiểm tra" is not "trà", "Bánh mì" is not noodles, "Uống cafein" is not coffee); labels typed without diacritics, where a one-word keyword with diacritics never matches ("di ve" is not "vẽ"); keywords unique as matched, with and without diacritics; nothing for an unknown label; `shownIcon` order |
 | `scorecard.test.ts` | midpoint insert; rebalance; inserts never pass the sleep bookend; 00:30 placed after 23:00 with dayStart 04:00; `outOfOrder`; `ratingCounts`; `gapPx(0)=0`, `gapPx(25)=20`, `gapPx(200)=40` |
 | `rhythm.test.ts` | onTrack; done today repairs; yesterday unlogged gives `unconfirmed` (pending = [yesterday]); confirmed missed gives `missedOnce`; two confirmed gives `missedTwice`; one confirmed plus one unconfirmed gives `unconfirmed`; unlogged older than 7 days gives implicit `missedTwice`; skipped days transparent; pause transparent; before start; weekday habit on Monday with Thu+Fri missed gives `missedTwice`; a schedule change judged per day; bonus rep on an unscheduled day counts in `totalReps` but not `recent`; `recoveries` counts done-after-miss and is unaffected by unconfirmed; `canAnchor` 10/14; `upgradeEligibility` false at 12/14 with 20 days on level, true at 21, and reset by `shrinkHabit` |
 | `votes.test.ts` | `votes` never decreases when a miss is added; retired habits and archived identities keep votes; `pace` window edges; `tallyLayout` for strip at width 218 (9 groups, capacity 45) and field hidden counts; `strokeJitter` determinism and range |
@@ -2081,6 +2093,10 @@ src/ui/CheckControl.tsx            28px shape per state in 48px hit area, aria-p
 src/ui/ErrorBoundary.tsx           fallback with "Tải dữ liệu gốc"
 src/ui/VisuallyHidden.tsx          sr-only text
 src/ui/Icon.tsx                    inline SVG icons: 24px grid, 2px round strokes, never filled (2026-10-24)
+src/ui/activityIcons.tsx           the 73 activity icons of the timeline, same pen (2026-10-25)
+src/ui/iconSections.ts             their nine picker groups, in order
+src/domain/activityIcon.ts         icon keys, keywords, autoIcon and shownIcon (2026-10-25)
+src/features/scorecard/IconPicker.tsx  the Biểu tượng page of T1a and T1b
 
 src/app/App.tsx                    Router(hash), status gates (recovery/readOnly), route table, guards
 src/app/AppShell.tsx               phone column, safe areas, tab bar visibility
@@ -2973,10 +2989,10 @@ Main page                                     Cách bớt
 
 | Element | Position and style |
 |---|---|
-| Time, spine, node | Unchanged: time x16–56, spine x68, 10px Chì node, hollow when not scheduled today. The time shows in left-handed mode too: nothing takes its column |
-| Label | x84–374, Thân 16/24 500, Mực (Chì when not scheduled today), at most 2 lines. The label hit area opens `/break/:id` |
+| Time, spine, mark | As on a plain row: time x16–60, spine x80, the entry's icon badge or 10px Chì node (hollow, or a dashed ring, when not scheduled today), centred on the label's y24. The time shows in left-handed mode too: nothing takes its column |
+| Label | x102–374, Thân 16/24 500, Mực (Chì when not scheduled today), at most 2 lines. The label hit area opens `/break/:id` |
 | Rating glyph | Not drawn, as on every row. The rating stays in the accessible name |
-| Card | From x84 to the right edge, `--color-card`, `--radius-md`, a 3px Chì left edge, 8px 12px 4px padding. It holds, in order: the status line, the avoid button, Line Q |
+| Card | From x102 to the right edge, `--color-card`, `--radius-md`, a 3px Chì left edge, 8px 12px 4px padding. It holds, in order: the status line, the avoid button, Line Q |
 | Status line | Phụ, Chì: "Đang bớt, đã tránh {n} lần" (`avoidedTotal`, which a slip never lowers), or "Đang bớt, chưa tránh lần nào" |
 | Avoid button | "Vừa tránh được" with the 16px shield icon, a Mực outlined pill, 32px visible in a 44px hit area, inside `[data-avoid-slot]` (focus after a start or a task tick finds it there) |
 | Line Q | Phụ 14/20, `--color-ink`, a plain `<button>` with class `planLine` (a 1px `--color-pencil` underline and a 44px minimum height), never a `ui/Button`. From `plan.line`: `check` shows "Hai lần gần đây đều lỡ làm. Mở để chỉnh kế hoạch." and opens `/break/:id`. `task` is a 44px checkbox row "Làm một lần: {lowerFirst(text)}" with `accent-color: var(--color-ink)` that runs `completePlanTask`, and it may wrap to 2 lines. `review` shows "Đến lúc nhìn lại kế hoạch này" and opens `/break/:id/reflect` |

@@ -1,12 +1,14 @@
-/* Timeline geometry, SPEC §4 T1 at 390px, shifted 4px right because "06:30" is ~43px wide in
-   Be Vietnam Pro 14px and needs a 44px time column. Coordinates are relative to the content box
-   (page x minus the 16px gutter), so the spine at page x72 is at 56px. */
+/* Timeline geometry, SPEC §4 T1 at 390px. "06:30" is ~43px wide in Be Vietnam Pro 14px and needs a
+   44px time column; the spine sits 20px past it so a 28px icon badge clears the time by 6px and the
+   label by 8px (2026-10-25: the spine was at 56px for a 10px node). Coordinates are relative to the
+   content box (page x minus the 16px gutter), so the spine at page x80 is at 64px. */
 .timeline {
   --tl-time-w: 44px; /* time column, page x16–60 */
-  --tl-spine-x: 56px; /* spine centre, page x72 */
-  --tl-label-x: 72px; /* entry label and habit label hit area start, page x88 */
-  --tl-habit-x: 76px; /* habit node and chain connector centre, page x92 */
-  --tl-habit-text-x: 88px; /* habit label and its lines, page x104 */
+  --tl-spine-x: 64px; /* spine centre, page x80 */
+  --tl-label-x: 86px; /* entry label and habit label hit area start, page x102 */
+  --tl-habit-x: 88px; /* habit node and chain connector centre, page x104: 12px past the 12px curve */
+  --tl-habit-card-x: 103px; /* habit card's left edge, 3px clear of the 24px icon disc, page x119 */
+  --tl-habit-text-x: 110px; /* habit label and its lines, page x126 */
   --tl-lines-max: 214px;
 
   position: relative;
