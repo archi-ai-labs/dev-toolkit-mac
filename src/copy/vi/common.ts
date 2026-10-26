@@ -8,6 +8,8 @@ export const common = {
   cancel: 'Hủy',
   done: 'Xong',
   later: 'Để sau',
+  /** The "+n" chip at the end of a row of choices, read out in full. */
+  moreChoices: (n: number) => `Xem thêm ${n} lựa chọn`,
   undo: 'Hoàn tác',
   keep: 'Giữ nguyên',
   rewrite: 'Viết lại',

@@ -102,6 +102,8 @@
   border-radius: var(--radius-full);
   background: var(--color-sheet);
   color: var(--color-violet);
+  font: var(--text-section);
+  font-variant-numeric: tabular-nums;
 }
 
 .pathStep:last-child .pathMark {

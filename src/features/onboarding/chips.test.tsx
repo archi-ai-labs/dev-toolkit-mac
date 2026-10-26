@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { vi as copy } from '../../copy/vi';
 import type { ScorecardEntry } from '../../domain/types';
-import { caretMinute, chipByKey, chipsFor, dayPartAt } from './chips';
+import { caretMinute, chipByKey, chipGroups, chipsFor, dayPartAt } from './chips';
 
 const at = (h: number, m = 0) => h * 60 + m;
 const chip = copy.onboarding.chips;
@@ -75,6 +75,24 @@ describe('chipsFor', () => {
 
   it('defaults to the morning set when no time is known', () => {
     expect(chipsFor([entry('x', 'x')], 'x', 240).map((c) => c.key)).toContain('alarmOff');
+  });
+});
+
+describe('chipGroups', () => {
+  it('lists every chip once, under the first part it fits, minus what is in the day', () => {
+    const day = [entry('w', 'wake', at(6, 30), 'wake'), entry('c', chip.makeCoffee.label)];
+    const groups = chipGroups(day);
+    const keys = groups.flatMap((g) => g.chips.map((c) => c.key));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).not.toContain('makeCoffee');
+    const work = groups.find((g) => g.part === 'work')?.chips.map((c) => c.key);
+    expect(work).toEqual(['lunch', 'closeLaptop', 'workEnds']);
+  });
+
+  it('leaves out a part with nothing left', () => {
+    const work = ['lunch', 'closeLaptop', 'workEnds'] as const;
+    const day = work.map((k) => entry(k, chip[k].label));
+    expect(chipGroups(day).map((g) => g.part)).toEqual(['morning', 'evening']);
   });
 });
 

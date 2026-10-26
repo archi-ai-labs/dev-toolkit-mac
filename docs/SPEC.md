@@ -133,7 +133,8 @@ Global rules:
 - **Drawings** live in `features/onboarding/art.tsx`, flat filled shapes, no outlines and no stick figures. `Screen` takes `art`, a drawing between the header and the title, 12px above it; it is `aria-hidden` and carries no text. Colours are the `--art-*` tokens in `tokens.css` (violet, sun, leaf, ink, rice grain, hills, dawn and night skies, glass …), with light and dark values. No drawing shows a person, so none says a gender.
 - **Motion** plays once when a drawing appears. Only small idle touches repeat, and only while the screen waits for an answer: stars, chimney smoke, the alarm clock, the waving arm, the dream cycle, the jars' bob. `transform-box: fill-box` turns each part about itself; a CSS transform replaces the SVG `transform` attribute, so tilted parts sit inside a wrapping `<g>`.
 - **Reduced motion** shows the final frame: no movement, no ringing lines, no floating "z", no confetti, the first dream standing still, no typed example, and the card does not fly (the next one comes at once).
-- **Short screens** (`max-height: 700px`, e.g. 320×640 or 375×667) keep each step's field or card above the fold: a drawing is at most 112px tall, centred, and O4's card lies flat (icon left, name and time right) over 44px jars.
+- **Short screens** (`max-height: 700px`, e.g. 320×640 or 375×667) keep each step's field or card above the fold: a drawing is at most 112px tall, centred, and O4's deck shrinks with the height (below 760px the card's icon is 44px and its name Thân 600; below 700px 36px and Phụ 600, over 44px jars).
+- **Step header** (2026-10-27; before, a progress bar). O2, O3 and O4's card mode number the three steps instead: `StepHeader numbered` draws 24px circles 1, 2, 3 joined by dotted Mực tím lines, between `‹ Quay lại` and the right-hand link. Done steps are Mực tím nhạt filled with a Mực tím number, the current one Mực tím filled with a Trang number, the ones ahead outlined; the last is leaf green (`--art-leaf-deep`) until it is reached. The row keeps the progress bar's `role="progressbar"` and "Bước {i} trên 3". The same three numbers sit on O1's wave, so the header says where on that walk one is.
 
 ### O1 Chào (`#/onboarding`)
 
@@ -144,7 +145,7 @@ Global rules:
 │ Bắt đầu từ chính ngày của bạn                │  Câu hỏi 28/38 600
 │ Mất khoảng 3 phút.                           │  Thân
 │                                              │
-│   (◷)  ∿∿∿∿∿∿∿  (☺)  ∿∿∿∿∿∿∿  (❦)            │  34px marks on a dotted wave
+│   (1)  ∿∿∿∿∿∿∿  (2)  ∿∿∿∿∿∿∿  (3)            │  34px numbered marks on a dotted wave
 │ Kể lại      Bạn muốn trở     Gắn thói        │  Phụ nhỏ, centred, wrapping
 │ một ngày    thành ai         quen nhỏ        │  in their columns
 │                                              │
@@ -158,7 +159,7 @@ Global rules:
 │ 3. Mở Nếp từ màn hình chính.                 │
 │ Tôi vẫn dùng trong Safari                    │  text button
 │                                              │
-│ [        Kể lại một ngày của tôi           ] │  primary
+│ [        Bắt đầu kể lại một ngày           ] │  primary
 │ Khôi phục từ tệp                             │  text button
 │ Xem thử với dữ liệu mẫu                      │  text button
 └──────────────────────────────────────────────┘
@@ -169,16 +170,16 @@ Global rules:
   - Tapping that link hides the block and restores the primary button.
 - **"Khôi phục từ tệp"** opens `#/settings/import` in onboarding mode. A successful import sets `onboardingStep = 'done'` and lands on `/`.
 - **"Xem thử với dữ liệu mẫu"** switches to the demo profile and lands on `/`.
-- **"Kể lại một ngày của tôi"** creates the bookends, still without times (see O2), and sets `onboardingStep = 'list'`.
+- **"Bắt đầu kể lại một ngày"** (2026-10-27; before, "Kể lại một ngày của tôi") creates the bookends, still without times (see O2), and sets `onboardingStep = 'list'`.
 - **Drawing** (`DawnArt`, 2026-10-26): the moon fades as the sun rises behind the back hill (1.4 s), smoke curls from the house, and four moments of a day pop up along the path to it, a cup, a laptop, a bowl and a book, 300 ms apart; then a sprout grows by the door.
-- **The three steps** (`welcome.path`, an `<ol>` named "Các bước"): Kể lại một ngày, Bạn muốn trở thành ai, Gắn thói quen nhỏ (2026-10-26: "Kể ngày" and "Người muốn thành" did not read as Vietnamese), each under a 34px Mực tím circle with its icon (`clock`, `self`, `sprout`; the last one leaf green), joined by a dotted wave (2026-10-26; before, a straight dashed line) that runs from the first mark's centre to the last, two waves crossing the middle mark, scaled evenly with the width. From 1.1 s the wave draws itself left to right in 1 s, and each mark bounces in (with its name fading in) as the line reaches it: 1.1 s, 1.6 s, 2.1 s. Then a small Mực tím nhạt light runs along the wave in 3 s, passing under the middle mark, every 4 s while the screen waits. Names wrap balanced over their lines. Reduced motion: the wave and the marks are there at once, no light. The body was cut to "Mất khoảng 3 phút." since the steps say the rest.
+- **The three steps** (`welcome.path`, an `<ol>` named "Các bước"): Kể lại một ngày, Bạn muốn trở thành ai, Gắn thói quen nhỏ (2026-10-26: "Kể ngày" and "Người muốn thành" did not read as Vietnamese), each under a 34px Mực tím circle with its number 1, 2, 3 (2026-10-27; before, an icon each: the numbers come back in each step's header; the last one leaf green), joined by a dotted wave (2026-10-26; before, a straight dashed line) that runs from the first mark's centre to the last, two waves crossing the middle mark, scaled evenly with the width. From 1.1 s the wave draws itself left to right in 1 s, and each mark bounces in (with its name fading in) as the line reaches it: 1.1 s, 1.6 s, 2.1 s. Then a small Mực tím nhạt light runs along the wave in 3 s, passing under the middle mark, every 4 s while the screen waits. Names wrap balanced over their lines. Reduced motion: the wave and the marks are there at once, no light. The body was cut to "Mất khoảng 3 phút." since the steps say the rest.
 
 ### O2 Kể lại một ngày (`#/onboarding/list`)
 
 ```
 ┌──────────────────────────────────────────────┐
 │ ‹ Quay lại                                   │
-│ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬··························     │  progress "Bước 1 trên 3"
+│ (1)·························(2)··········(3) │  numbered, "Bước 1 trên 3"
 │ Kể lại một ngày bình thường, từ lúc thức dậy │  28/38
 │ Mỗi dòng một việc, chưa cần đánh giá.        │  Phụ
 │                                              │
@@ -191,7 +192,7 @@ Global rules:
 │ 4 việc                  ( Xong, kể hết rồi ) │  count, hint; small pill
 ├──────────────────────────────────────────────┤
 │ Gợi ý để nhớ lại:                            │
-│ (Ra khỏi nhà)(Uống cốc nước)(Tắm)(Ăn sáng) → │  1 row, horizontal scroll
+│ (Ra khỏi nhà)(Uống cốc nước)(Tắm)  (+16)     │  1 line; "+n" opens the sheet
 │ [ Việc tiếp theo, ví dụ: Đánh răng        ]  │  input 17px, pinned
 │ Nhớ giờ thì gõ luôn: 6h45 đánh răng          │
 └──────────────────────────────────────────────┘
@@ -201,7 +202,7 @@ Opening, before the day is told (2026-10-25):
 
 ```
 ┌──────────────────────────────────────────────┐
-│ ‹ Quay lại   ▬▬▬▬▬▬▬▬▬▬▬▬····················│
+│ ‹ Quay lại   (1)···········(2)···········(3) │
 │ Kể lại một ngày bình thường, từ lúc thức dậy │
 │ Mỗi dòng một việc, chưa cần đánh giá.        │  Phụ
 │                                              │
@@ -232,8 +233,9 @@ Opening, before the day is told (2026-10-25):
 - **Tapping a row** expands it in place (row height grows, focus moves into it) with a bar of five equal buttons under it (2026-10-26; before, five text buttons that wrapped over two lines): an icon over a short name, 56px tall, on a Thẻ card the full width of the row (back over the time column). `Sửa` (pencil), `Lên` (arrow up), `Xuống` (arrow down), `Thêm sau` (plus; read "Thêm sau việc này"), `Xóa` (trash, in `--color-danger`). The bar is a group named by the entry. A move that cannot be made (`Lên` right after Thức dậy, `Xuống` right before Đi ngủ) keeps its place, dimmed and `aria-disabled`, so nothing shifts under the finger; after a move, focus stays on the button just used.
   - `Thêm sau việc này` moves the caret.
   - `Sửa` turns the label into an input and adds a time input and a schedule segmented control (`Hằng ngày | Ngày làm việc | Cuối tuần | Chọn ngày`).
-  - There is no long-press and no drag anywhere in the app.
-- **Chips.** One horizontally scrolling row. The set follows the caret's time of day: the caret entry's time, or the last known time above it. Morning is before 11:00, work is 11:00 to 17:00, evening is after 17:00. Chips already added are hidden. Tapping a chip adds it after the caret with its defaults.
+  - There is no long-press anywhere in the app, and the only drag is O4's card (2026-10-27), which a tap on a jar always does as well.
+- **Chips** (2026-10-27; before, one row that scrolled sideways, where the chips off screen were never seen). One line over the input: the caret's part of the day first, then the rest of the day, as many as fit, and a dashed `+n` chip (read "Xem thêm {n} lựa chọn") for the others. The part follows the caret's time: the caret entry's time, or the last known time above it. Morning is before 11:00, work is 11:00 to 17:00, evening is after 17:00. Chips already added are hidden. Tapping a chip adds it after the caret with its defaults.
+  - `+n` opens the sheet "Gợi ý để nhớ lại": every chip not yet added, under Buổi sáng, Giờ làm and Buổi tối, each chip once (one that fits two parts, like Pha cà phê, shows under the first), then `Xong`. It stays open for several picks; each one goes after the caret and leaves the sheet. A part with nothing left is left out.
 
 | Chip | Defaults (location, schedule, kind) |
 |---|---|
@@ -285,18 +287,17 @@ Opening, before the day is told (2026-10-25):
 
 ### O3 Bạn muốn trở thành người như thế nào (`#/onboarding/identity`)
 
-- Progress "Bước 2 trên 3".
+- Numbered header "Bước 2 trên 3", with the text button `Để sau` at its right (2026-10-27; before, under the primary, which made the step scroll at 375×812).
 - **Title:** "Bạn muốn trở thành người như thế nào?"
-- **Body:** "Một câu thôi. Câu này dùng để đánh giá từng việc ở bước sau. Sửa lại lúc nào cũng được."
+- **Lead:** "Một câu ngắn, sửa lại lúc nào cũng được." (2026-10-27; the three sentences before took four lines, and the drawing already says what the sentence is for.)
 - **Field:** fixed prefix label **Tôi là người** followed by an input. Placeholder "đọc sách".
-- **Chips** (one row): "đọc sách", "giữ sức khỏe", "ngủ đủ giấc", "viết code cẩn thận", "học điều mới mỗi ngày", "có mặt cho gia đình". Tapping one fills the input.
+- **Chips** (wrapping, at most two lines; a `+n` chip shows the rest in place): "đọc sách", "giữ sức khỏe", "ngủ đủ giấc", "viết code cẩn thận", "học điều mới mỗi ngày", "có mặt cho gia đình". Tapping one fills the input.
 - **Outcome warning** (when `looksLikeOutcome` fires on blur or on Tiếp):
   - Text: "Câu này nghe giống một kết quả. Thử viết về người làm được điều đó, ví dụ: “Tôi là người vận động mỗi ngày”."
   - Buttons: `Viết lại`, `Giữ câu này`.
-- **Collapsed link** "Thêm kết quả mong muốn (không bắt buộc)" reveals a field with placeholder "giảm 5 kg trước Tết".
-- **Link** "Thêm một người nữa" adds a second field, up to 3.
+- **Two links on one row** under the chips: "Thêm một câu nữa" adds a second field, up to 3; "Thêm kết quả mong muốn" reveals a field with placeholder "giảm 5 kg trước Tết" ("(không bắt buộc)" was dropped: nothing on the step is required).
 - **Primary** "Tiếp". With an empty statement it shows "Viết vài chữ sau “Tôi là người”, hoặc chọn Để sau."
-- **Text button** "Để sau" skips. The rating question then uses the fallback.
+- **`Để sau`** in the header skips. The rating question then uses the fallback. The footer holds only `Tiếp`.
 - **On Tiếp:** `upsertIdentity` for each statement, `progress.identityAt`, `onboardingStep = 'rate'`.
 - **Drawing** (`DreamArt`, 2026-10-26): Hạt nếp, a grain of sticky rice with a sprout on its head and a smiling face (the app's name; a person in a hoodie read as a man), waves, with a thought cloud above. While the field is empty the cloud shows six dreams in turn, 1.5 s each, in the order of the chips (a book, a running shoe, the moon, a laptop with code, a bulb, a house with a heart), and the chip of the dream shown lights up with a Mực tím edge on the same clock. Once there is a statement the cycle stops: a chip's own dream pops into the cloud, and words of one's own show a sparkle.
 
@@ -334,8 +335,13 @@ Opening, before the day is told (2026-10-25):
   - `Không phải ngày nào cũng có?` opens an inline schedule segmented control for the focused row.
 - The rating buttons form a `radiogroup` with the accessible name of the question. Each radio's name is its label text. The glyphs are `aria-hidden`.
 - **End of list.** The primary button "Xem tổng kết" replaces the three buttons.
-- **Jars** (every mode, 2026-10-26). The three answers sit side by side, each a jar over its label ("{glyph} {label}", the full `common.ratingLabel`, so the name read out is the words on screen), 132px or taller, `--radius-md`, a 1px border, a 2px Mực border when checked. A jar (64px wide) holds one small card per entry rated into it (up to 18 drawn) with the count on the glass; the '+' jar is violet, the others Chì. A new card drops in when a count grows. Each radio is described by "{n} việc" (`rate.jarCount`), from a hidden element outside the button. Before the first rating of the first run the jars bob one after another every 2.4 s. There is no pointer: it would lean the answer towards '+'.
-- **One card at a time** (onboarding only, 2026-10-26). Instead of the list, the entry being asked is one card in the middle: its icon in a 48px circle (the sunrise and the moon for the bookends), its name in Mục 17/24 600, its time in Chì. Up to two paler cards show behind it while entries are left. The reason and schedule panels open under the card. A tap flies the card into the jar just tapped (420 ms: it shrinks, turns and fades), then the next card slides up; under reduced motion the next one comes at once. Sửa ngày and S2 keep the list. The card takes the free height, so the jars stay at the bottom of the screen.
+- **Jars** (every mode, 2026-10-26). The three answers sit side by side, each a jar over its label ("{glyph} {label}", the full `common.ratingLabel`, so the name read out is the words on screen), 132px or taller, `--radius-md`, a 1px border, a 2px Mực border when checked. A jar (64px wide) holds one small card per entry rated into it (up to 15 drawn, clipped by its outline) with the count on a paper label. The three differ in shape and colour, and none reads as a warning (2026-10-27; before, three alike, two of them Chì): '+' a tall violet jar with a cork and a sprout on it; '=' a low screw-top jar in Chì with a ribbed lid (`--art-lid`); '−' a round sand pot (`--art-sand`) with a cloth tied over its mouth. A new card drops in when a count grows. Each radio is described by "{n} việc" (`rate.jarCount`), from a hidden element outside the button. Before the first rating of the first run the jars bob one after another every 2.4 s. There is no pointer: it would lean the answer towards '+'.
+- **One card at a time** (onboarding only, 2026-10-26). Instead of the list, the entry being asked is one card in the middle. Sửa ngày and S2 keep the list. The card area takes the free height, so the jars stay at the bottom of the screen.
+  - **A playing card** (2026-10-27): portrait 112:158, 14px corners. Its top 62% is a sky for the entry's part of the day (`CardSky`): morning before 11:00 a pink dawn with the sun low, noon to 14:00 a blue sky with the sun high, afternoon to 18:00 orange with the sun sinking, then night with the moon and stars (each edge against the day's start, so 01:00 is still night). An entry without a time takes the part of the one before it. The time sits in one corner only, top left, in a pill (dark on night cards); the icon in a 52px disc on the seam (the sunrise and the moon for the bookends); the name under it, 17/21 600, two lines at most. The card keeps the same colours in both themes. The next two cards lean out behind it with their own skies.
+  - **Size.** The deck is as wide as the height allows, `clamp(104px, (100dvh − 570px) × 112/158, min(208px, 56vw))`: 172px wide on a 375×812 screen, so the jars, the text buttons and the count fit without scrolling.
+  - **Count.** "{i}/{n}" in Mực tím, Phụ nhỏ 600, centred under the deck (`aria-hidden`: the card's name is read as the question's subject). The header's "Việc {i} trên {n}" is only for Sửa ngày and S2.
+  - **Drag** (the one drag in the app). The card follows the finger (`touch-action: none`, pointer capture) and leans with it, up to 14°, lifted by `--shadow-lift`. A jar under the finger, or up to 32px above it, lights up (Mực tím edge and tint) and its jar rises 4px. Let go over a jar and it rates the entry exactly as a tap would; let go elsewhere, or after less than 8px, and the card eases back. A tap on a jar stays the way for a single pointer and for screen readers.
+  - A rating flies the card into its jar (420 ms: it shrinks, turns and fades, from where the drag left it), then the next card slides up; under reduced motion the next one comes at once. The reason and schedule panels open under the card.
 - **Header link** "Để sau" sets `finishRating` with the unrated entries left null.
 - **On finish:** `progress.ratedAt`, `onboardingStep = 'summary'`.
 
@@ -1988,6 +1994,7 @@ All are `(data, input, ctx) => AppData`:
   --grid-minor: color-mix(in srgb, var(--color-violet) 10%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 22%, transparent);
   --shadow-sheet: 0 -8px 24px rgb(29 26 43 / 0.12);
+  --shadow-lift: 0 14px 28px rgb(29 26 43 / 0.28);   /* a card picked up and dragged (O4) */
   /* v1.1: inner colour of hollow (pencil) tally strokes. Overlay.module.css sets it to
      var(--color-sheet) on .sheet and .confirm (§13.5) */
   --tally-surface: var(--color-paper);
@@ -2048,6 +2055,7 @@ All are `(data, input, ctx) => AppData`:
     --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
     --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
     --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+    --shadow-lift: 0 14px 28px rgb(0 0 0 / 0.55);
   }
 }
 :root[data-theme="dark"] { /* identical block to the one above */ }
@@ -2092,7 +2100,7 @@ All are `(data, input, ctx) => AppData`:
   - sheet: translateY `--dur-sheet`;
   - toast: fade `--dur-fill`;
   - rating auto-advance: 200ms (420ms on the first run, while the card flies into its jar).
-- **Onboarding drawings** (2026-10-26) are the one place where things move unasked: each drawing plays once, and a few idle touches repeat while the step waits (§4, "Onboarding drawings and motion"). Their colours are the `--art-*` group, set for light and dark like the rest; nothing outside `features/onboarding/art` uses it.
+- **Onboarding drawings** (2026-10-26) are the one place where things move unasked: each drawing plays once, and a few idle touches repeat while the step waits (§4, "Onboarding drawings and motion"). Their colours are the `--art-*` group, set for light and dark like the rest; outside `features/onboarding` only the step header's last number uses it. The jars add `--art-lid`, `--art-lid-deep`, `--art-sand`, `--art-sand-deep` and `--art-label`. O4's playing cards use `--art-card-*`, `--art-moon` and one sky, sun and hill set per part of the day (`--art-sky-morning`, `--art-hill-noon-deep` …), defined in light `:root` only, so a card looks the same in both themes.
 - **The one orchestrated moment** plays after `Bắt đầu`:
   1. Scroll the anchor to 35% height (`--dur-open`).
   2. Rows below translate open by the new row's height (`--dur-open`).
@@ -2214,11 +2222,11 @@ src/ui/TextInput.tsx               17px input, optional fixed prefix ("Tôi là 
 src/ui/TimeInput.tsx               native time input wrapper
 src/ui/Segmented.tsx               radiogroup segmented control
 src/ui/ScheduleField.tsx           segmented + custom day chips
-src/ui/ChipRow.tsx                 single horizontally scrolling chip row, or a 3-column grid under a question (in Field.tsx)
+src/ui/ChipRow.tsx                 chips wrapping over at most `lines` lines with a "+n" chip, or a 3-column grid under a question (in Field.tsx)
 src/ui/Sheet.tsx                   <dialog> bottom sheet tied to a route
 src/ui/Dialog.tsx                  centered <dialog> for confirms (no window.confirm)
 src/ui/Toast.tsx                   role=status toast with up to 2 actions; v1.2 the three feel choices (in Overlay.tsx)
-src/ui/StepHeader.tsx              back, progress bar with accurate aria-label, close
+src/ui/StepHeader.tsx              back, progress bar or numbered steps with accurate aria-label, close
 src/ui/PinnedFooter.tsx            sticky footer above keyboard/safe area
 src/ui/EmptyState.tsx              text + action
 src/ui/Banner.tsx                  persistent warning banner (storage, demo, v1.2 review offer; action ariaLabel)
@@ -2333,7 +2341,7 @@ Onboarding and first run
 - [ ] O1 has "Khôi phục từ tệp" and "Xem thử với dữ liệu mẫu". Both work before onboarding.
 - [ ] O2 opens with "Thức dậy" and "Đi ngủ" showing "--:--" and asks "Mấy giờ bạn thức dậy?" over six time chips in a 3 × 2 grid that fits a 320px screen; the keyboard stays closed. Tapping 06:30 sets it and asks "Mấy giờ bạn đi ngủ?"; tapping 23:00 opens the keyboard on "Việc tiếp theo". A double tap on 06:30 answers only the wake question. "sớm" in the time field shows "Chưa đọc được giờ, thử gõ 6h20", and a screen reader says it. "23h đọc sách" at the bed time question adds "Đọc sách" just before "Đi ngủ" while the caret stays in the morning. Reloading after the first answer asks only the second.
 - [ ] Then "6h45 đánh răng" + Enter adds "06:45 Đánh răng" and keeps the keyboard and focus. "đọc sách 20 phút" gets no time. "23h30 đi ngủ" changes the bed time and adds no line.
-- [ ] The chip row is one horizontal line. Used chips disappear.
+- [ ] The suggestion row is one line ending in "+n", which opens every suggestion left by part of the day, each once. Used chips disappear.
 - [ ] "dậy và tắm" offers the split. A time earlier than an entry above shows "Sớm hơn việc ở trên (…)." with `Chuyển lên`. "6h20 uống cốc nước" typed at the end of the day asks one question, "Sớm hơn giờ dậy (06:30).", and `Dậy lúc 06:20` moves the line up with the toast "Đã xếp “Uống cốc nước” sau “Thức dậy”" while the next line still goes at the end. "23h30 tắt đèn" asks "Muộn hơn giờ ngủ (23:00).". `Giữ nguyên` is Chì and stays on the same row as the fix at 320px.
 - [ ] Reloading mid-O2 resumes O2 with every entry.
 - [ ] The first-run order is list, then identity, then rate. The progress label reads "Bước n trên 3".
@@ -2776,10 +2784,10 @@ Color rule on plan surfaces:
 │ ở phòng ngủ                             Đổi  │  text button
 │                                              │
 │ Lúc đó bạn thường cảm thấy thế nào?          │  Mục
-│ (Mệt)(Chán)(Căng thẳng)(Lo lắng)(Cô đơn)(… → │  ChipRow, multi-select
+│ (Mệt)(Chán)(Căng thẳng)(Lo lắng)(Cô đơn)     │  ChipRow, multi-select, wrapping (2 lines, then +n)
 │                                              │
 │ Việc này đang đáp ứng nhu cầu gì?            │  Mục
-│ (Giảm căng thẳng)(Nghỉ cho đỡ mệt)(Giải… →   │  ChipRow, single-select
+│ (Giảm căng thẳng)(Nghỉ cho đỡ mệt)(+n)       │  ChipRow, single-select, wrapping
 │                                              │
 │ Thêm người thường ở cạnh lúc đó (không bắt   │  text button
 │ buộc)                                        │
@@ -3837,7 +3845,7 @@ Every milestone ends green on `npm run check` (types, oxlint, both Vitest projec
 - [ ] Loading a v1 document writes a `premigrate` backup and changes nothing on screen. A v1.1 backup imported into the v1.0 build shows "Bản sao lưu này được tạo bởi phiên bản mới hơn…". A v1.0 tab left open goes read-only after the v1.1 tab saves.
 - [ ] Every new target is at least 44px, and the control is 48px. axe passes on B0–B4 and the wizard in both themes. Focus rings are visible, with the double ring on violet buttons.
 - [ ] `npm run test:run` passes the copy lint. No new string contains " — ", " · ", %, an all-caps word, "Thoả", "Xoá", "Huỷ" or "khoẻ".
-- [ ] At 320px width there is no horizontal scroll, and the chip rows scroll inside themselves.
+- [ ] At 320px width there is no horizontal scroll, and the chip rows wrap, at most two lines, then "+n".
 
 ---
 

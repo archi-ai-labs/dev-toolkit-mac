@@ -1,5 +1,7 @@
 import {
+  useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -279,11 +281,75 @@ export interface ChipRowProps {
   /** `className` adds a screen's own touch to one chip (O3 lights them in turn with its drawing). */
   chips: readonly { key: string; label: string; selected?: boolean; className?: string }[];
   onPick: (key: string) => void;
-  layout?: 'scroll' | 'grid';
+  /** 'wrap' (default): chips run onto new lines, at most `lines` of them; what does not fit folds
+   *  into a last "+n" chip. 'grid': short answers in three equal columns. Nothing scrolls sideways. */
+  layout?: 'wrap' | 'grid';
+  lines?: number;
+  /** What "+n" does; by default it shows the rest in place. */
+  onMore?: () => void;
 }
-export function ChipRow({ label, chips, onPick, layout = 'scroll' }: ChipRowProps) {
+export function ChipRow({ label, chips, onPick, layout = 'wrap', lines = 2, onMore }: ChipRowProps) {
   const labelId = useId();
   const grid = layout === 'grid';
+  const boxRef = useRef<HTMLDivElement>(null);
+  // How many chips show before "+n"; null while they are all laid out to be measured.
+  const [shown, setShown] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const [width, setWidth] = useState(0);
+  const firstHiddenRef = useRef<number | null>(null);
+  const keys = chips.map((c) => c.key).join('|');
+
+  // A new set of chips, or a new width, is measured again from all of them.
+  const [measuredFor, setMeasuredFor] = useState({ keys, width });
+  if (measuredFor.keys !== keys || measuredFor.width !== width) {
+    setMeasuredFor({ keys, width });
+    setShown(null);
+  }
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (grid || !box || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setWidth(Math.round(box.clientWidth)));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [grid]);
+
+  // Before paint: find the first chip that starts past the last allowed line and fold from there,
+  // one chip earlier each time "+n" itself would spill over.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (grid || open || !box) return;
+    const kids = [...box.children].filter((el): el is HTMLElement => el instanceof HTMLElement);
+    const tops = [...new Set(kids.map((el) => el.offsetTop))].sort((a, b) => a - b);
+    const lineOf = (el: HTMLElement) => tops.indexOf(el.offsetTop);
+    if (shown === null) {
+      const over = kids.findIndex((el) => lineOf(el) >= lines);
+      if (over > 0) setShown(over);
+      return;
+    }
+    const more = kids.at(-1);
+    if (more && lineOf(more) >= lines && shown > 1) setShown(shown - 1);
+  }, [grid, open, shown, lines, keys, width]);
+
+  // Opened in place, focus goes to the first chip that was folded away.
+  useEffect(() => {
+    const at = firstHiddenRef.current;
+    if (!open || at === null) return;
+    firstHiddenRef.current = null;
+    boxRef.current?.querySelectorAll<HTMLButtonElement>('button')[at]?.focus();
+  }, [open]);
+
+  const folded = !grid && !open && shown !== null && shown < chips.length;
+  const visible = folded ? chips.slice(0, shown) : chips;
+  const more = () => {
+    if (onMore) {
+      onMore();
+      return;
+    }
+    firstHiddenRef.current = shown;
+    setOpen(true);
+  };
+
   return (
     <div className={styles.chipRow}>
       {label && (
@@ -294,9 +360,10 @@ export function ChipRow({ label, chips, onPick, layout = 'scroll' }: ChipRowProp
       <div
         role={label ? 'group' : undefined}
         aria-labelledby={label ? labelId : undefined}
+        ref={boxRef}
         className={grid ? styles.chipGrid : styles.chips}
       >
-        {chips.map((c) => (
+        {visible.map((c) => (
           <button
             key={c.key}
             type="button"
@@ -308,6 +375,16 @@ export function ChipRow({ label, chips, onPick, layout = 'scroll' }: ChipRowProp
             {c.label}
           </button>
         ))}
+        {folded && (
+          <button
+            type="button"
+            className={cx(styles.chip, styles.moreChip)}
+            aria-label={vi.common.moreChoices(chips.length - visible.length)}
+            onClick={more}
+          >
+            +{chips.length - visible.length}
+          </button>
+        )}
       </div>
     </div>
   );

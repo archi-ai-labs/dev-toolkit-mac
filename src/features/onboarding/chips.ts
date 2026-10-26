@@ -1,6 +1,6 @@
 import { vi } from '../../copy/vi';
 import { foldVi } from '../../domain/text';
-import { dayPartAt, type DayPart } from '../../domain/time';
+import { DAY_PARTS, dayPartAt, type DayPart } from '../../domain/time';
 import type { Id, Minute, Schedule, ScorecardEntry } from '../../domain/types';
 
 // Memory-jogger chips for the list pass (SPEC §4 O2). The row follows the caret's time of day and
@@ -108,4 +108,20 @@ export function chipsFor(
   return BY_PART[part]
     .map((k) => chipByKey(k))
     .filter((c): c is MemoryChip => c !== undefined && !listed.has(foldVi(c.label)));
+}
+
+/** Every chip not yet in the day, by part of the day (the "+n" sheet of O2). A chip that fits two parts
+ *  shows only under the first, so the sheet lists each once. Parts with nothing left are left out. */
+export function chipGroups(sorted: readonly ScorecardEntry[]): { part: DayPart; chips: MemoryChip[] }[] {
+  const seen = new Set(sorted.map((e) => foldVi(e.label)));
+  return DAY_PARTS.map((part) => ({
+    part,
+    chips: BY_PART[part]
+      .map((k) => chipByKey(k))
+      .filter((c): c is MemoryChip => {
+        if (c === undefined || seen.has(foldVi(c.label))) return false;
+        seen.add(foldVi(c.label));
+        return true;
+      }),
+  })).filter((g) => g.chips.length > 0);
 }

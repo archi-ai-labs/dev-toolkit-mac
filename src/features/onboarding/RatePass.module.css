@@ -152,66 +152,114 @@
   margin-top: var(--space-4);
 }
 
-.stack {
+/* A deck of portrait playing cards, centred: a sky for the part of the day over a paper face, the time
+   in the top left, the icon on the seam, the name below. The two behind lean out with the next skies.
+   As tall as the room between the question and the jars allows (about 570px of the screen is theirs),
+   from 104px to 208px wide. */
+.deck {
   position: relative;
-  display: grid;
-  min-height: 150px;
-  padding-top: var(--space-3);
+  inline-size: clamp(104px, calc((100dvh - 570px) * 112 / 158), min(208px, 56vw));
+  aspect-ratio: 112 / 158;
+  margin: var(--space-3) auto 0;
 }
 
-.card {
-  grid-area: 1 / 1;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: var(--color-card);
-}
-
-.back1,
-.back2 {
-  align-self: stretch;
-  background: color-mix(in srgb, var(--color-card) 70%, var(--color-paper));
+.playCard {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--art-card-paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent);
 }
 
 .back1 {
-  margin: calc(-1 * var(--space-2)) var(--space-3) var(--space-2);
+  transform: rotate(-4deg) translate(-6px, 3px);
 }
 
 .back2 {
-  margin: calc(-1 * var(--space-3)) var(--space-5) var(--space-3);
+  transform: rotate(6deg) translate(8px, 5px);
 }
 
+.sky {
+  position: absolute;
+  inset: 0 0 38%;
+  inline-size: 100%;
+  block-size: 62%;
+}
+
+/* The card being asked: picked up and dragged towards a jar, it follows the finger and leans with it;
+   let go elsewhere, it eases back. */
 .front {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  padding: var(--space-5) var(--space-4);
-  border-color: color-mix(in srgb, var(--color-violet) 35%, transparent);
-  text-align: center;
-  animation: cardIn 320ms var(--ease-out) both;
+  touch-action: none;
+  cursor: grab;
+  transition: transform 220ms var(--ease-out);
+  animation: cardIn 320ms var(--ease-out) backwards;
 }
 
-.cardIcon {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-sheet);
-  color: var(--color-pencil);
-}
-
-.cardLabel {
-  font: var(--text-section);
-  color: var(--color-ink);
-  overflow-wrap: anywhere;
+.dragging {
+  cursor: grabbing;
+  transition: none;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent),
+    var(--shadow-lift);
 }
 
 .cardTime {
-  font: var(--text-meta);
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--art-card-pill);
+  color: var(--art-ink);
+  font: var(--text-small);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--color-pencil);
+}
+
+.cardTimeNight {
+  background: var(--art-card-pill-night);
+  color: var(--art-moon);
+}
+
+.cardIcon {
+  position: absolute;
+  inset-block-start: 62%;
+  inset-inline-start: 50%;
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: var(--radius-full);
+  background: var(--art-card-disc);
+  color: var(--art-violet-deep);
+  box-shadow: 0 0 0 3px var(--art-card-paper);
+  transform: translate(-50%, -50%);
+}
+
+.cardLabel {
+  position: absolute;
+  inset-inline: var(--space-2);
+  inset-block-end: var(--space-4);
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--art-ink);
+  font: var(--text-section);
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* How far through the deck: "1/6". */
+.deckCount {
+  margin: var(--space-3) 0 0;
+  color: var(--color-violet);
+  font: var(--text-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .cardPanel {
@@ -264,9 +312,20 @@
   border: 2px solid var(--color-ink);
 }
 
+/* A dragged card over this jar: it lights up and rises to take it. */
+.hot {
+  border-color: var(--color-violet);
+  background: color-mix(in srgb, var(--color-violet) 12%, var(--color-sheet));
+}
+
+.hot .jar {
+  transform: translateY(-4px);
+}
+
 .jar {
   display: block;
   width: 64px;
+  transition: transform var(--dur-press) var(--ease-out);
 }
 
 .jarLabel {
@@ -292,26 +351,30 @@
   column-gap: var(--space-5);
 }
 
-/* A short phone: the card lies flat and the jars shrink, so the card stays above the answers. */
-@media (max-height: 700px) {
-  .stack {
-    min-height: 0;
-  }
-
-  .front {
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    justify-items: start;
-    column-gap: var(--space-3);
-    row-gap: 0;
-    padding: var(--space-3) var(--space-4);
-    text-align: start;
-  }
-
+/* A shorter phone: the deck already shrinks with the height; its icon and name follow, and under 700px
+   the jars too, so the card stays above the answers. */
+@media (max-height: 760px) {
   .cardIcon {
-    grid-row: span 2;
-    width: 40px;
-    height: 40px;
+    inline-size: 44px;
+    block-size: 44px;
+  }
+
+  .cardLabel {
+    inset-block-end: var(--space-3);
+    font: var(--text-body);
+    font-weight: 600;
+  }
+}
+
+@media (max-height: 700px) {
+  .cardIcon {
+    inline-size: 36px;
+    block-size: 36px;
+  }
+
+  .cardLabel {
+    font: var(--text-meta);
+    font-weight: 600;
   }
 
   .rating {

@@ -1,11 +1,12 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { depthNow, paths, useNav, type Nav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { formatMin } from '../../copy/format';
 import { peopleParts } from '../../copy/sentences';
 import { shownIcon } from '../../domain/activityIcon';
 import { finishRating, rateEntry, updateEntry } from '../../domain/commands';
-import type { Id, Rating, ScorecardEntry } from '../../domain/types';
+import { dayRel } from '../../domain/time';
+import type { Id, Minute, Rating, ScorecardEntry } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
 import { apply, useAppStore } from '../../store/appStore';
 import { useActiveIdentities, useSortedEntries } from '../../store/selectors';
@@ -16,11 +17,26 @@ import { Icon } from '../../ui/Icon';
 import { PinnedFooter, StepHeader, VisuallyHidden } from '../../ui/Layout';
 import { IconGlyph } from '../scorecard/IconPicker';
 import { rerunBaseNow, useFinishRerun } from '../scorecard/rerun';
-import { Jar } from './art';
+import { CardSky, Jar, type CardPeriod } from './art';
 import { clearRateOpenedFromList, useStepTo, wasRateOpenedFromList } from './flow';
 import s from './RatePass.module.css';
 
 const RATINGS: readonly Rating[] = ['+', '=', '-'];
+/** How far above a jar a dragged card still counts as over it, in px. */
+const JAR_REACH = 32;
+/** A drag shorter than this is a slip of the finger, not a throw. */
+const DRAG_MIN = 8;
+
+/** A card's part of the day by its time: morning before 11:00, noon to 14:00, afternoon to 18:00, then
+ *  night (each against the day's own start, so 01:00 is still the night before). */
+function periodAt(min: Minute, dayStartMin: Minute): CardPeriod {
+  const at = dayRel(min, dayStartMin);
+  const edge = (h: number) => dayRel(h * 60, dayStartMin);
+  return at < edge(11) ? 'morning' : at < edge(14) ? 'noon' : at < edge(18) ? 'afternoon' : 'night';
+}
+
+/** The card leans with the finger, up to 14°. */
+const turnOf = (dx: number) => Math.max(-14, Math.min(14, dx / 12));
 const ADVANCE_MS = 200;
 /** The first-run pass shows one card at a time; a rating sends it into its jar before the next. */
 const FLY_MS = 420;
@@ -100,6 +116,25 @@ export function RatePass(props: { mode: RatePassMode }) {
   }, [emptyAtOpen, nav]);
 
   const total = entries.length;
+  const dayStartMin = useAppStore((st) => st.data.settings.dayStartMin);
+  // An entry without a time takes the part of the day of the last timed one above it.
+  const periods = useMemo(() => {
+    const out: CardPeriod[] = [];
+    for (const e of entries) {
+      out.push(e.timeMin !== undefined ? periodAt(e.timeMin, dayStartMin) : (out.at(-1) ?? 'morning'));
+    }
+    return out;
+  }, [entries, dayStartMin]);
+
+  // The first run's card can be dragged into a jar, as well as rated by tapping one.
+  const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null);
+  const [hot, setHot] = useState<Rating | null>(null);
+  const dragStart = useRef<{ x: number; y: number; id: number } | null>(null);
+  const dragAt = useRef<{ dx: number; dy: number } | null>(null);
+  const endDrag = () => {
+    dragAt.current = null;
+    setDrag(null);
+  };
   const atEnd = index >= total;
   const focused = atEnd ? undefined : entries[index];
   const anyRated = entries.some((e) => e.rating !== null);
@@ -165,28 +200,72 @@ export function RatePass(props: { mode: RatePassMode }) {
     // The pause lets the chosen button show as selected before the next entry takes over; in the first
     // run the card flies into the jar meanwhile.
     if (prefersReducedMotion()) {
+      endDrag();
       goTo(next);
       return;
     }
     if (cardMode) flyToJar(rating);
-    advanceTimer.current = setTimeout(() => goTo(next), cardMode ? FLY_MS : ADVANCE_MS);
+    advanceTimer.current = setTimeout(
+      () => {
+        endDrag();
+        goTo(next);
+      },
+      cardMode ? FLY_MS : ADVANCE_MS,
+    );
   };
 
   const flyToJar = (rating: Rating) => {
     const card = cardRef.current;
     const jar = radios.current[RATINGS.indexOf(rating)];
     if (!card || !jar || typeof card.animate !== 'function') return;
+    // A dragged card starts from where the finger left it; its place in the layout is that minus the drag.
+    const at = dragAt.current;
     const from = card.getBoundingClientRect();
     const to = jar.getBoundingClientRect();
-    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
-    const dy = to.top + to.height / 3 - (from.top + from.height / 2);
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2 - (at?.dx ?? 0));
+    const dy = to.top + to.height / 3 - (from.top + from.height / 2 - (at?.dy ?? 0));
     card.animate(
       [
-        { transform: 'none', opacity: 1 },
+        { transform: at ? `translate(${at.dx}px, ${at.dy}px) rotate(${turnOf(at.dx)}deg)` : 'none', opacity: 1 },
         { transform: `translate(${dx}px, ${dy}px) scale(0.2) rotate(-14deg)`, opacity: 0 },
       ],
       { duration: FLY_MS, easing: 'cubic-bezier(0.45, 0, 0.75, 1)', fill: 'forwards' },
     );
+  };
+
+  const jarAt = (x: number, y: number): Rating | null => {
+    for (const [i, r] of RATINGS.entries()) {
+      const b = radios.current[i]?.getBoundingClientRect();
+      if (b && x >= b.left && x <= b.right && y >= b.top - JAR_REACH && y <= b.bottom) return r;
+    }
+    return null;
+  };
+
+  const onCardDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    dragStart.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const onCardMove = (e: PointerEvent<HTMLDivElement>) => {
+    const start = dragStart.current;
+    if (!start || start.id !== e.pointerId) return;
+    const at = { dx: e.clientX - start.x, dy: e.clientY - start.y };
+    dragAt.current = at;
+    setDrag(at);
+    setHot(jarAt(e.clientX, e.clientY));
+  };
+
+  // Let go over a jar, the card goes into it; anywhere else, it springs back onto the deck.
+  const onCardUp = (e: PointerEvent<HTMLDivElement>) => {
+    const start = dragStart.current;
+    if (!start || start.id !== e.pointerId) return;
+    dragStart.current = null;
+    setHot(null);
+    const at = dragAt.current;
+    const target = e.type === 'pointerup' ? jarAt(e.clientX, e.clientY) : null;
+    if (target && at && Math.hypot(at.dx, at.dy) > DRAG_MIN) rate(target);
+    else endDrag();
   };
 
   const openPanel = (p: Exclude<Panel, null>) => {
@@ -305,12 +384,14 @@ export function RatePass(props: { mode: RatePassMode }) {
         <StepHeader
           step={isRerun ? 2 : isEditDay ? undefined : 3}
           total={isRerun ? 2 : isEditDay ? undefined : 3}
+          numbered={cardMode}
           onBack={back}
           right={{ label: isRerun ? vi.scorecardRun.keepRest : vi.common.later, onClick: finish }}
         />
       </div>
       <div className={s.top}>
-        {focused && <p className={s.counter}>{counter}</p>}
+        {/* The first run counts under its deck instead ("1/6"). */}
+        {focused && !cardMode && <p className={s.counter}>{counter}</p>}
         <h1 ref={titleRef} id={questionId} tabIndex={-1} className={s.question}>
           {people.length > 0 ? (
             <>
@@ -327,23 +408,46 @@ export function RatePass(props: { mode: RatePassMode }) {
 
       {cardMode && focused ? (
         <div className={s.cardArea}>
-          <div className={s.stack}>
-            {left > 1 && <div className={cx(s.card, s.back2)} aria-hidden="true" />}
-            {left > 0 && <div className={cx(s.card, s.back1)} aria-hidden="true" />}
-            <div key={focused.id} ref={cardRef} className={cx(s.card, s.front)}>
+          {/* A deck of playing cards: the next entries' skies peek out behind the one being asked. */}
+          <div className={s.deck}>
+            {[2, 1].map((k) =>
+              left >= k ? (
+                <div key={k} className={cx(s.playCard, k === 2 ? s.back2 : s.back1)} aria-hidden="true">
+                  <CardSky period={periods[index + k] ?? 'morning'} className={s.sky} />
+                </div>
+              ) : null,
+            )}
+            <div
+              key={focused.id}
+              ref={cardRef}
+              className={cx(s.playCard, s.front, drag && s.dragging)}
+              style={drag ? { transform: `translate(${drag.dx}px, ${drag.dy}px) rotate(${turnOf(drag.dx)}deg)` } : undefined}
+              onPointerDown={onCardDown}
+              onPointerMove={onCardMove}
+              onPointerUp={onCardUp}
+              onPointerCancel={onCardUp}
+            >
+              <CardSky period={periods[index] ?? 'morning'} className={s.sky} />
+              {focused.timeMin !== undefined && (
+                <span className={cx(s.cardTime, periods[index] === 'night' && s.cardTimeNight)}>
+                  {formatMin(focused.timeMin)}
+                </span>
+              )}
               <span className={s.cardIcon} aria-hidden="true">
                 {focused.role ? (
-                  <Icon name={focused.role === 'wake' ? 'sunrise' : 'moon'} size={26} />
+                  <Icon name={focused.role === 'wake' ? 'sunrise' : 'moon'} size={24} />
                 ) : (
-                  <IconGlyph icon={shownIcon(focused)} plain="dot" size={26} />
+                  <IconGlyph icon={shownIcon(focused)} plain="dot" size={24} />
                 )}
               </span>
               <span id={labelId(index)} className={s.cardLabel}>
                 {focused.label}
               </span>
-              {focused.timeMin !== undefined && <span className={s.cardTime}>{formatMin(focused.timeMin)}</span>}
             </div>
           </div>
+          <p className={s.deckCount} aria-hidden="true">
+            {index + 1}/{total}
+          </p>
           {renderPanel(focused)}
         </div>
       ) : (
@@ -408,12 +512,12 @@ export function RatePass(props: { mode: RatePassMode }) {
                   aria-checked={focused.rating === r}
                   tabIndex={i === tabStop ? 0 : -1}
                   aria-describedby={`${ids}-jar-${i}`}
-                  className={s.rating}
+                  className={cx(s.rating, hot === r && s.hot)}
                   onClick={() => rate(r)}
                   onKeyDown={onRadioKey(i)}
                 >
                   <span className={s.jar} aria-hidden="true">
-                    <Jar count={jarCounts[r]} tone={r === '+' ? 'violet' : 'pencil'} />
+                    <Jar count={jarCounts[r]} kind={r} />
                   </span>
                   <span className={s.jarLabel}>
                     <span aria-hidden="true">{vi.common.ratingGlyph[r]} </span>

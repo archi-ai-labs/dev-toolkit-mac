@@ -24,7 +24,7 @@ export const onboarding = {
       'Mở Nếp từ màn hình chính.',
     ],
     iosStay: 'Tôi vẫn dùng trong Safari',
-    start: 'Kể lại một ngày của tôi',
+    start: 'Bắt đầu kể lại một ngày',
     restore: 'Khôi phục từ tệp',
     demo: 'Xem thử với dữ liệu mẫu',
   },
@@ -40,6 +40,9 @@ export const onboarding = {
     finish: 'Xong, kể hết rồi',
     finishMissing: (left: number) => `Kể thêm ${left} việc nữa`,
     chipsLabel: 'Gợi ý để nhớ lại:',
+    /** The sheet behind the row's "+n": every suggestion left, by part of the day. */
+    chipsSheet: 'Gợi ý để nhớ lại',
+    chipParts: { morning: 'Buổi sáng', work: 'Giờ làm', evening: 'Buổi tối' },
     inputLabel: 'Việc tiếp theo',
     inputPlaceholder: 'Việc tiếp theo, ví dụ: Đánh răng',
     inputHint: 'Nhớ giờ thì gõ luôn: 6h45 đánh răng',
@@ -97,7 +100,7 @@ export const onboarding = {
 
   identity: {
     title: 'Bạn muốn trở thành người như thế nào?',
-    body: 'Viết một câu ngắn về người bạn muốn trở thành. Ở bước sau, bạn sẽ xem từng việc trong ngày có giúp bạn thành người đó không. Sửa lại lúc nào cũng được.',
+    body: 'Một câu ngắn, sửa lại lúc nào cũng được.',
     placeholder: 'đọc sách',
     /** Accessible name of the n-th statement field (1-based); the visible prefix is "Tôi là người". */
     statementLabel: (n: number) => (n <= 1 ? 'Tôi là người' : `Tôi là người, câu thứ ${n}`),
@@ -112,7 +115,7 @@ export const onboarding = {
     outcomeWarning:
       'Câu này giống một kết quả muốn đạt hơn là một kiểu người. Thử viết về việc bạn sẽ làm đều đặn, ví dụ: “Tôi là người vận động mỗi ngày”.',
     keepStatement: 'Giữ câu này',
-    addOutcome: 'Thêm kết quả mong muốn (không bắt buộc)',
+    addOutcome: 'Thêm kết quả mong muốn',
     outcomeLabel: 'Kết quả mong muốn',
     outcomePlaceholder: 'giảm 5 kg trước Tết',
     addAnother: 'Thêm một câu nữa',

@@ -23,6 +23,7 @@
   --grid-minor: color-mix(in srgb, var(--color-violet) 10%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 22%, transparent);
   --shadow-sheet: 0 -8px 24px rgb(29 26 43 / 0.12);
+  --shadow-lift: 0 14px 28px rgb(29 26 43 / 0.28);   /* a card picked up and dragged (O4) */
   /* The surface behind a tally: the core colour of hollow (pencil) strokes. Resolved here from
      this element's --color-paper, so it follows both themes below; Overlay.module.css sets it to
      --color-sheet on sheets and dialogs (SPEC §13.5). */
@@ -83,6 +84,35 @@
   --art-grain: #FFF9EC;
   --art-grain-shade: #F0E4C8;
   --art-grain-edge: #D8C8A4;
+  /* The rating jars: '=' screw lid, '−' sand pot, and the paper label each count sits on. */
+  --art-lid: #8F8AA8;
+  --art-lid-deep: #6F6A8A;
+  --art-sand: #D69A62;
+  --art-sand-deep: #B57B45;
+  --art-label: #FFFFFF;
+  /* Rating cards (O4): a sky per part of the day over a paper face. Not redefined for dark: a card
+     looks the same on either paper. */
+  --art-card-paper: #F6F2FF;
+  --art-card-disc: #FFFFFF;
+  --art-card-pill: rgb(255 255 255 / 0.75);
+  --art-card-pill-night: rgb(20 18 40 / 0.55);
+  --art-moon: #E8E4FF;
+  --art-sky-morning: #FFD9C2;
+  --art-sky-morning-top: #E9D5F5;
+  --art-hill-morning: #D9BCE8;
+  --art-hill-morning-deep: #C7A9DE;
+  --art-sky-noon: #BFE3F5;
+  --art-sun-noon: #F7C948;
+  --art-hill-noon: #A6DDB3;
+  --art-hill-noon-deep: #6DBB84;
+  --art-sky-afternoon: #F8C79A;
+  --art-sky-afternoon-top: #F3B486;
+  --art-sun-afternoon: #F08A4B;
+  --art-hill-afternoon: #D99A74;
+  --art-hill-afternoon-deep: #B97A5C;
+  --art-sky-night: #2E2A63;
+  --art-hill-night: #3B3478;
+  --art-hill-night-deep: #1F1B45;
   --art-white: #FFFFFF;
   --art-hill-back: #E2DAF7;
   --art-hill-front: #D3C7F3;
@@ -163,6 +193,7 @@
     --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
     --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
     --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+    --shadow-lift: 0 14px 28px rgb(0 0 0 / 0.55);
     --sky-dawn: #462A57;
     --sky-morning: #183761;
     --sky-day: #11385F;
@@ -200,6 +231,11 @@
     --art-grain: #F4EEDF;
     --art-grain-shade: #DDD2BA;
     --art-grain-edge: #C9BC9F;
+    --art-lid: #7E7A96;
+    --art-lid-deep: #5B5670;
+    --art-sand: #E9B98E;
+    --art-sand-deep: #C98F62;
+    --art-label: #ECEAF6;
     --art-white: #ECEAF6;
     --art-hill-back: #2B2550;
     --art-hill-front: #3A3266;
@@ -238,6 +274,7 @@
   --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
   --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+  --shadow-lift: 0 14px 28px rgb(0 0 0 / 0.55);
   --sky-dawn: #462A57;
   --sky-morning: #183761;
   --sky-day: #11385F;
@@ -275,6 +312,11 @@
   --art-grain: #F4EEDF;
   --art-grain-shade: #DDD2BA;
   --art-grain-edge: #C9BC9F;
+  --art-lid: #7E7A96;
+  --art-lid-deep: #5B5670;
+  --art-sand: #E9B98E;
+  --art-sand-deep: #C98F62;
+  --art-label: #ECEAF6;
   --art-white: #ECEAF6;
   --art-hill-back: #2B2550;
   --art-hill-front: #3A3266;

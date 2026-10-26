@@ -192,23 +192,26 @@
   color: var(--color-pencil);
 }
 
-/* Bleeds into the gutters so the row visibly runs off the edge. */
+/* Chips run onto new lines inside the column (2026-10-26; before, one row scrolled sideways past the
+   screen's edge and cut its last chip). ChipRow folds what passes its last line into "+n". */
 .chips {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  margin-inline: calc(-1 * var(--gutter));
-  padding-inline: var(--gutter);
   padding-block: var(--space-1);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-padding-inline: var(--gutter);
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
 }
 
 .chip {
   flex: none;
+  max-inline-size: 100%;
+}
+
+.moreChip {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--color-violet) 60%, transparent);
+  color: var(--color-violet);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .chipQuestion {

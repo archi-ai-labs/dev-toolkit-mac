@@ -60,10 +60,11 @@ import { cx } from '../../ui/cx';
 import { ChipRow, Field, TextInput } from '../../ui/Field';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Screen, StepHeader } from '../../ui/Layout';
+import { Sheet } from '../../ui/Overlay';
 import { IconGlyph } from '../scorecard/IconPicker';
 import { rerunBaseNow } from '../scorecard/rerun';
 import { DayStrip, RoomArt, type StripKey } from './art';
-import { chipByKey, chipsFor } from './chips';
+import { chipByKey, chipGroups, chipsFor } from './chips';
 import { EntryEditor } from './EntryEditor';
 import { markRateOpenedFromList, useStepTo } from './flow';
 import { ReanchorDialog } from './ReanchorDialog';
@@ -239,6 +240,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
   const [caretId, setCaretId] = useState<Id | null>(null);
   /** The row just added: it slides in, and its dot pulses on the day strip. */
   const [addedId, setAddedId] = useState<Id | null>(null);
+  const [moreChips, setMoreChips] = useState(false);
   const [expandedId, setExpandedId] = useState<Id | null>(null);
   const [editingId, setEditingId] = useState<Id | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
@@ -312,7 +314,14 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
           ? 'sleep'
           : null;
   const listedCount = entries.filter((e) => !e.role).length;
-  const chips = useMemo(() => chipsFor(entries, caret?.id, dayStartMin), [entries, caret?.id, dayStartMin]);
+  // The caret's part of the day leads; the rest of the day follows, so the row's "+n" counts what the sheet lists.
+  const chips = useMemo(() => {
+    const near = chipsFor(entries, caret?.id, dayStartMin);
+    const rest = chipGroups(entries)
+      .flatMap((g) => g.chips)
+      .filter((c) => !near.some((n) => n.key === c.key));
+    return [...near, ...rest];
+  }, [entries, caret?.id, dayStartMin]);
   // The re-run lead never carries the counts: S1 retells the day before anything is rated again.
   const counts = useMemo(() => (props.mode === 'editDay' ? ratingCounts(allEntries) : null), [props.mode, allEntries]);
   const inverted = useMemo(
@@ -716,7 +725,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
   ) : isEditDay ? (
     <StepHeader onBack={() => nav.back()} />
   ) : (
-    <StepHeader step={1} total={3} onBack={() => stepTo('welcome')} />
+    <StepHeader step={1} total={3} numbered onBack={() => stepTo('welcome')} />
   );
 
   const title = isRerun ? sr.listTitle : isEditDay ? vi.onboarding.editDay.title : t.title;
@@ -757,7 +766,14 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
       ) : (
         chips.length > 0 && (
           <div onMouseDown={keepKeyboard}>
-            <ChipRow label={t.chipsLabel} chips={chips.map((c) => ({ key: c.key, label: c.label }))} onPick={pickChip} />
+            {/* One line above the input; "+n" opens every suggestion left. */}
+            <ChipRow
+              label={t.chipsLabel}
+              chips={chips.map((c) => ({ key: c.key, label: c.label }))}
+              onPick={pickChip}
+              lines={1}
+              onMore={() => setMoreChips(true)}
+            />
           </div>
         )
       )}
@@ -948,6 +964,24 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
           </>
         )}
       </div>
+
+      {moreChips && (
+        // Stays open for several picks: each one goes after the caret and leaves the sheet.
+        <Sheet open title={t.chipsSheet} onClose={() => setMoreChips(false)}>
+          <div className={s.chipSheet}>
+            {chipGroups(entries).map((g) => (
+              <ChipRow
+                key={g.part}
+                label={t.chipParts[g.part]}
+                chips={g.chips.map((c) => ({ key: c.key, label: c.label }))}
+                onPick={pickChip}
+                lines={Infinity}
+              />
+            ))}
+            <Button onClick={() => setMoreChips(false)}>{vi.common.done}</Button>
+          </div>
+        </Sheet>
+      )}
 
       {reanchorId && (
         <ReanchorDialog

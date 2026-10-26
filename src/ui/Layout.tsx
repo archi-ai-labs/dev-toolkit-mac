@@ -75,15 +75,18 @@ export function Screen({
   );
 }
 
-/** Wizard/onboarding header: "‹ Quay lại", a progress bar labelled "Bước i trên n", optional right action. */
+/** Wizard/onboarding header: "‹ Quay lại", a progress bar labelled "Bước i trên n", optional right action.
+ *  `numbered` draws the steps as numbered marks on a dotted line instead (onboarding, matching the
+ *  three parts listed on O1): done ones tinted, the current one filled, the last one leaf green. */
 export interface StepHeaderProps {
   step?: number;
   total?: number;
+  numbered?: boolean;
   onBack?: () => void;
   backLabel?: string;
   right?: { label: string; onClick: () => void };
 }
-export function StepHeader({ step, total, onBack, backLabel, right }: StepHeaderProps) {
+export function StepHeader({ step, total, numbered, onBack, backLabel, right }: StepHeaderProps) {
   const progress =
     step !== undefined && total !== undefined && total > 0
       ? { step: Math.min(Math.max(step, 1), total), total }
@@ -104,11 +107,27 @@ export function StepHeader({ step, total, onBack, backLabel, right }: StepHeader
           aria-valuemax={progress.total}
           aria-valuenow={progress.step}
           aria-valuetext={vi.common.stepOf(progress.step, progress.total)}
-          className={styles.progress}
+          className={cx(styles.progress, numbered && styles.numbers)}
         >
-          {Array.from({ length: progress.total }, (_, i) => (
-            <span key={i} className={cx(styles.segment, i < progress.step && styles.segmentDone)} />
-          ))}
+          {Array.from({ length: progress.total }, (_, i) =>
+            numbered ? (
+              <span key={i} className={styles.numberStep}>
+                {i > 0 && <span className={styles.numberLine} />}
+                <span
+                  className={cx(
+                    styles.number,
+                    i + 1 < progress.step && styles.numberDone,
+                    i + 1 === progress.step && styles.numberNow,
+                    i === progress.total - 1 && styles.numberLast,
+                  )}
+                >
+                  {i + 1}
+                </span>
+              </span>
+            ) : (
+              <span key={i} className={cx(styles.segment, i < progress.step && styles.segmentDone)} />
+            ),
+          )}
         </div>
       ) : (
         <span className={styles.spacer} />

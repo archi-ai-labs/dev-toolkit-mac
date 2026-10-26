@@ -1,13 +1,6 @@
-.body {
-  margin: 0;
-  font: var(--text-body);
-  color: var(--color-ink);
-}
-
 .statements {
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--space-5);
 }
 
 .statement {
@@ -42,14 +35,10 @@
   margin-top: var(--space-4);
 }
 
-.actions {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-1);
-}
-
-.actions > :first-child {
-  justify-self: stretch;
+.moreLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
 }
 
 /* The chips light up one after another, on the drawing's clock (DREAM_MS 1.5s each, six in 9s). */

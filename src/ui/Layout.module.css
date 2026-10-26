@@ -98,6 +98,61 @@
   background: var(--color-ink);
 }
 
+/* Numbered steps (onboarding): 24px marks joined by a dotted line, as on O1. */
+.numbers {
+  align-items: center;
+  gap: 0;
+}
+
+.numberStep {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.numberStep + .numberStep {
+  flex: 1;
+}
+
+.numberLine {
+  flex: 1;
+  min-inline-size: var(--space-3);
+  margin-inline: var(--space-2);
+  border-block-start: 1.5px dotted color-mix(in srgb, var(--color-violet) 50%, transparent);
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1.5px solid var(--color-violet);
+  border-radius: var(--radius-full);
+  background: var(--color-paper);
+  color: var(--color-violet);
+  font: var(--text-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.numberLast {
+  border-color: var(--art-leaf-deep);
+  color: var(--art-leaf-deep);
+}
+
+.numberDone {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--color-violet) 22%, var(--color-paper));
+  color: var(--color-violet);
+}
+
+.numberNow {
+  border-color: var(--color-violet);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+}
+
 .spacer {
   flex: 1;
 }

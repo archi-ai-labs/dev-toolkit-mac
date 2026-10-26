@@ -141,22 +141,33 @@ export function IdentityStep() {
   const chipIndex = (t.chips as readonly string[]).indexOf(activeStatement);
   const dream = activeStatement === '' ? undefined : chipIndex >= 0 ? chipIndex : ('own' as const);
 
-  const header = <StepHeader step={2} total={3} onBack={() => stepTo('list')} />;
+  // Để sau sits in the header, as on the rating step, so the screen fits a phone without scrolling.
+  const header = (
+    <StepHeader
+      step={2}
+      total={3}
+      numbered
+      onBack={() => stepTo('list')}
+      right={{ label: vi.common.later, onClick: () => stepTo('rate') }}
+    />
+  );
 
   const footer = (
-    <div className={s.actions}>
-      <Button variant="primary" missing={filled.length === 0 ? t.missing : null} onClick={next}>
-        {vi.common.next}
-      </Button>
-      <Button variant="text" onClick={() => stepTo('rate')}>
-        {vi.common.later}
-      </Button>
-    </div>
+    <Button variant="primary" missing={filled.length === 0 ? t.missing : null} onClick={next}>
+      {vi.common.next}
+    </Button>
   );
 
   return (
-    <Screen title={t.title} titleSize="question" focusTitle header={header} art={<DreamArt dream={dream} />} footer={footer}>
-      <p className={s.body}>{t.body}</p>
+    <Screen
+      title={t.title}
+      titleSize="question"
+      focusTitle
+      header={header}
+      art={<DreamArt dream={dream} />}
+      lead={t.body}
+      footer={footer}
+    >
 
       <div className={s.statements}>
         {rows.map((r, i) => {
@@ -228,7 +239,7 @@ export function IdentityStep() {
       </div>
 
       <div className={s.more}>
-        {outcomeOpen ? (
+        {outcomeOpen && (
           <Field label={t.outcomeLabel}>
             {(c) => (
               <TextInput
@@ -242,24 +253,27 @@ export function IdentityStep() {
               />
             )}
           </Field>
-        ) : (
-          <Button
-            variant="text"
-            aria-expanded={false}
-            onClick={() => {
-              focusOutcome.current = true;
-              setOutcomeOpen(true);
-            }}
-          >
-            {t.addOutcome}
-          </Button>
         )}
-
-        {rows.length < MAX_STATEMENTS && (
-          <Button variant="text" onClick={addRow}>
-            {t.addAnother}
-          </Button>
-        )}
+        {/* The two optional extras share one row. */}
+        <div className={s.moreLinks}>
+          {rows.length < MAX_STATEMENTS && (
+            <Button variant="text" onClick={addRow}>
+              {t.addAnother}
+            </Button>
+          )}
+          {!outcomeOpen && (
+            <Button
+              variant="text"
+              aria-expanded={false}
+              onClick={() => {
+                focusOutcome.current = true;
+                setOutcomeOpen(true);
+              }}
+            >
+              {t.addOutcome}
+            </Button>
+          )}
+        </div>
       </div>
     </Screen>
   );

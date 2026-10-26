@@ -89,7 +89,7 @@ export function Summary() {
               RATINGS.map((r) => (
                 <div key={r} className={s.jarTile}>
                   <span className={s.jar}>
-                    <Jar count={tileValue[r]} tone={r === '+' ? 'violet' : 'pencil'} pour />
+                    <Jar count={tileValue[r]} kind={r} pour />
                   </span>
                   <span className={s.label}>
                     <span className={s.glyph}>{vi.common.ratingGlyph[r]}</span>

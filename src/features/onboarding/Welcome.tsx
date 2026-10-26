@@ -6,14 +6,10 @@ import { isIOS, isNative, isStandalone } from '../../platform/env';
 import { apply } from '../../store/appStore';
 import { switchProfile } from '../../store/persistence';
 import { Button } from '../../ui/Button';
-import { Icon, type IconName } from '../../ui/Icon';
 import { Screen } from '../../ui/Layout';
 import { DawnArt } from './art';
 import { useStepTo } from './flow';
 import s from './Welcome.module.css';
-
-/** One small mark per part of onboarding, in the order of vi.onboarding.welcome.path. */
-const PATH_ICONS: readonly IconName[] = ['clock', 'self', 'sprout'];
 
 /** The line through the three marks, from the first centre to the last (viewBox 200 × 34): two waves,
  *  crossing the middle mark. */
@@ -114,8 +110,9 @@ export function Welcome() {
               className={s.pathStep}
               style={{ '--at': `${WAVE_AT + (WAVE_MS * i) / (all.length - 1)}ms` } as CSSProperties}
             >
+              {/* The number each step's header carries again; the list itself is read as numbered. */}
               <span className={s.pathMark} aria-hidden="true">
-                <Icon name={PATH_ICONS[i] ?? 'clock'} size={18} />
+                {i + 1}
               </span>
               {step}
             </li>

@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEvent, ReactNode } from 'react';
+import { useId, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { cx } from '../../ui/cx';
 import s from './art.module.css';
 
@@ -7,9 +7,15 @@ import s from './art.module.css';
 
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
-function Svg(props: { viewBox: string; className?: string; children: ReactNode }) {
+function Svg(props: { viewBox: string; className?: string; fill?: boolean; children: ReactNode }) {
   return (
-    <svg className={cx(s.art, props.className)} viewBox={props.viewBox} aria-hidden="true" focusable="false">
+    <svg
+      className={cx(s.art, props.className)}
+      viewBox={props.viewBox}
+      preserveAspectRatio={props.fill ? 'none' : undefined}
+      aria-hidden="true"
+      focusable="false"
+    >
       {props.children}
     </svg>
   );
@@ -323,59 +329,99 @@ export function DreamArt({ dream }: { dream?: number | 'own' }) {
   );
 }
 
-/** Where the small cards sit inside a jar, bottom row first: three to a row, each a little askew. */
-const JAR_SLOTS = Array.from({ length: 18 }, (_, i) => {
+/** Where the small cards sit inside a jar, bottom row first: three to a row, each a little askew. The
+ *  jar's own outline clips the ones near its walls. */
+const JAR_SLOTS = Array.from({ length: 15 }, (_, i) => {
   const row = Math.floor(i / 3);
   const col = i % 3;
   const shift = row % 2 ? 3 : 0;
-  return { x: 16 + col * 17 + shift, y: 76 - row * 9.5, turn: [-8, 6, -4, 10, -6, 4][(i + row) % 6] ?? 0 };
+  return { x: 17 + col * 15 + shift, y: 80 - row * 9, turn: [-8, 6, -4, 10, -6, 4][(i + row) % 6] ?? 0 };
 });
 
-/** A glass jar holding one small card per entry rated into it (up to 18 drawn), with the count on the
- *  glass. The newest card drops in when the count grows. */
-/** A glass jar holding one small card per entry (up to 18) with the count on the glass. The newest card
- *  drops in when the count grows; `pour` drops them all in one after another (the summary). */
-export function Jar({ count, tone, pour }: { count: number; tone: 'violet' | 'pencil'; pour?: boolean }) {
-  const color = tone === 'violet' ? 'var(--art-violet)' : 'var(--color-pencil)';
-  const lid = tone === 'violet' ? 'var(--art-violet-deep)' : 'var(--art-leg)';
+/** The three jars of the rating step, told apart by shape and colour, none of them a warning: '+' a tall
+ *  violet jar with a sprout on its cork, '=' a low screw-top jar in Chì, '−' a round pot in sand with a
+ *  cloth tied over its mouth. */
+const JARS = {
+  '+': {
+    color: 'var(--art-violet)',
+    body: 'M27 21C15 26 13 34 13 44V78C13 87 19 93 28 93H52C61 93 67 87 67 78V44C67 34 65 26 53 21Z',
+    top: (
+      <>
+        <path d="M40 10V4" stroke="var(--art-leaf-deep)" strokeWidth="2" strokeLinecap="round" />
+        <path d="M40 6C40 2 43 0 48 0C48 4 45 6 40 6Z" fill="var(--art-leaf)" />
+        <path d="M40 7C40 4 37 2 33 2C33 5 36 7 40 7Z" fill="var(--art-leaf-deep)" />
+        <rect x="27" y="10" width="26" height="11" rx="3" fill="var(--art-violet-deep)" />
+      </>
+    ),
+    label: { x: 24, y: 40, w: 32, h: 20, r: 5 },
+  },
+  '=': {
+    color: 'var(--color-pencil)',
+    body: 'M15 34C10 37 8 41 8 47V80C8 88 14 93 22 93H58C66 93 72 88 72 80V47C72 41 70 37 65 34Z',
+    top: (
+      <>
+        <rect x="13" y="22" width="54" height="12" rx="3" fill="var(--art-lid)" />
+        <path d="M19 25v6M25 25v6M31 25v6M37 25v6M43 25v6M49 25v6M55 25v6M61 25v6" stroke="var(--art-lid-deep)" strokeWidth="1.4" />
+      </>
+    ),
+    label: { x: 28, y: 48, w: 24, h: 22, r: 11 },
+  },
+  '-': {
+    color: 'var(--art-sand)',
+    body: 'M18 31C6 39 5 53 7 65C9 83 21 93 40 93S71 83 73 65C75 53 74 39 62 31Z',
+    top: (
+      <>
+        <path d="M20 31C18 22 26 16 40 16S62 22 60 31C55 34 48 35 40 35S25 34 20 31Z" fill="var(--art-sand)" />
+        <path d="M22 30C26 32 33 33 40 33S54 32 58 30" stroke="var(--art-sand-deep)" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+        <path d="M24 31l-3 7M56 31l3 7" stroke="var(--art-sand-deep)" strokeWidth="1.6" strokeLinecap="round" />
+      </>
+    ),
+    label: { x: 25, y: 49, w: 30, h: 20, r: 10 },
+  },
+} as const;
+
+/** A glass jar holding one small card per entry (up to 15 drawn), the count on its label. The newest
+ *  card drops in when the count grows; `pour` drops them all in one after another (the summary). */
+export function Jar({ count, kind, pour }: { count: number; kind: '+' | '=' | '-'; pour?: boolean }) {
+  const jar = JARS[kind];
+  const clipId = useId();
   const shown = JAR_SLOTS.slice(0, Math.min(count, JAR_SLOTS.length));
+  const { label } = jar;
   return (
-    <Svg viewBox="0 0 80 92">
-      <rect x="18" y="6" width="44" height="10" rx="4" fill={lid} />
-      <rect x="22" y="16" width="36" height="6" fill={color} opacity=".3" />
-      <path
-        d="M22 22C10 28 10 38 10 46V74C10 84 16 90 26 90H54C64 90 70 84 70 74V46C70 38 70 28 58 22Z"
-        fill="var(--art-glass)"
-        stroke={color}
-        strokeWidth="2"
-      />
-      {shown.map((slot, i) => (
-        <g key={i} transform={`rotate(${slot.turn} ${slot.x + 7} ${slot.y + 4.5})`}>
-          <rect
-            className={pour || i === shown.length - 1 ? s.drop : undefined}
-            style={pour ? delay(400 + i * 90) : undefined}
-            key={i === shown.length - 1 ? count : undefined}
-            x={slot.x}
-            y={slot.y}
-            width="14"
-            height="9"
-            rx="2"
-            fill={color}
-            opacity={tone === 'violet' ? 1 : 0.8}
-          />
-        </g>
-      ))}
-      <path d="M17 44V72" stroke="var(--art-white)" strokeOpacity=".25" strokeWidth="3" strokeLinecap="round" />
+    <Svg viewBox="0 0 80 96">
+      <defs>
+        <clipPath id={clipId}>
+          <path d={jar.body} />
+        </clipPath>
+      </defs>
+      {jar.top}
+      <path d={jar.body} fill="var(--art-glass)" stroke={jar.color} strokeWidth="2" />
+      <g clipPath={`url(#${clipId})`}>
+        {shown.map((slot, i) => (
+          <g key={i} transform={`rotate(${slot.turn} ${slot.x + 6.5} ${slot.y + 4})`}>
+            <rect
+              className={pour || i === shown.length - 1 ? s.drop : undefined}
+              style={pour ? delay(400 + i * 90) : undefined}
+              key={i === shown.length - 1 ? count : undefined}
+              x={slot.x}
+              y={slot.y}
+              width="13"
+              height="8"
+              rx="2"
+              fill={jar.color}
+            />
+          </g>
+        ))}
+      </g>
+      <path d="M17 48V72" stroke="var(--art-white)" strokeOpacity=".25" strokeWidth="3" strokeLinecap="round" />
+      <rect x={label.x} y={label.y} width={label.w} height={label.h} rx={label.r} fill="var(--art-label)" />
       <text
-        x="40"
-        y="44"
+        x={label.x + label.w / 2}
+        y={label.y + label.h / 2 + 5}
         textAnchor="middle"
-        fontSize="18"
+        fontSize="14"
         fontWeight="700"
-        fill="var(--color-ink)"
-        stroke="var(--color-paper)"
-        strokeWidth="4"
-        paintOrder="stroke"
+        fill="var(--art-ink)"
       >
         {count}
       </text>
@@ -519,5 +565,59 @@ export function Confetti() {
         <rect key={p.x} className={cx(s.piece, s.tb)} style={delay(p.w)} x={p.x} y="0" width="6" height="10" rx="2" fill={p.c} />
       ))}
     </svg>
+  );
+}
+
+/** The part of the day a rating card belongs to, which paints its sky. */
+export type CardPeriod = 'morning' | 'noon' | 'afternoon' | 'night';
+
+const HILLS = 'M0 76C30 64 70 66 112 74V98H0Z';
+const HILLS_FRONT = 'M0 88C40 80 80 82 112 86V98H0Z';
+
+/** The sky on the top of a rating card (O4): a pink dawn with the sun low, a blue noon with it high, an
+ *  orange afternoon with it sinking, a night with the moon. Fills its box, whatever its shape. The
+ *  card keeps these colours in both themes. */
+export function CardSky({ period, className }: { period: CardPeriod; className?: string }) {
+  return (
+    <Svg viewBox="0 0 112 98" className={className} fill>
+      {period === 'morning' && (
+        <>
+          <rect width="112" height="98" fill="var(--art-sky-morning)" />
+          <rect width="112" height="40" fill="var(--art-sky-morning-top)" />
+          <circle cx="30" cy="70" r="14" fill="var(--art-sun)" />
+          <path d={HILLS} fill="var(--art-hill-morning)" />
+          <path d={HILLS_FRONT} fill="var(--art-hill-morning-deep)" />
+        </>
+      )}
+      {period === 'noon' && (
+        <>
+          <rect width="112" height="98" fill="var(--art-sky-noon)" />
+          <circle cx="58" cy="26" r="13" fill="var(--art-sun-noon)" />
+          <path d="M58 6v-4M58 46v4M38 26h-4M78 26h4" stroke="var(--art-sun-noon)" strokeWidth="2" strokeLinecap="round" />
+          <path d={HILLS} fill="var(--art-hill-noon)" />
+          <path d={HILLS_FRONT} fill="var(--art-hill-noon-deep)" />
+        </>
+      )}
+      {period === 'afternoon' && (
+        <>
+          <rect width="112" height="98" fill="var(--art-sky-afternoon)" />
+          <rect width="112" height="34" fill="var(--art-sky-afternoon-top)" />
+          <circle cx="82" cy="58" r="14" fill="var(--art-sun-afternoon)" />
+          <path d={HILLS} fill="var(--art-hill-afternoon)" />
+          <path d={HILLS_FRONT} fill="var(--art-hill-afternoon-deep)" />
+        </>
+      )}
+      {period === 'night' && (
+        <>
+          <rect width="112" height="98" fill="var(--art-sky-night)" />
+          <path d="M84 18a10 10 0 1 0 8 16a8 8 0 1 1-8-16z" fill="var(--art-moon)" />
+          <circle cx="24" cy="20" r="1.4" fill="var(--art-moon)" />
+          <circle cx="44" cy="34" r="1" fill="var(--art-moon)" />
+          <circle cx="62" cy="14" r="1.2" fill="var(--art-moon)" />
+          <path d={HILLS} fill="var(--art-hill-night)" />
+          <path d={HILLS_FRONT} fill="var(--art-hill-night-deep)" />
+        </>
+      )}
+    </Svg>
   );
 }

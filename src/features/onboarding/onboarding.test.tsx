@@ -61,6 +61,8 @@ function seedDay(labels: string[]) {
 const data = () => useAppStore.getState().data;
 const labels = () => sortedEntries(data().entries).map((e) => e.label);
 const input = () => screen.getByRole('textbox', { name: t.list.inputLabel });
+/** The first run's count under its deck of cards: "2/4". */
+const deckCount = (i: number, n: number) => `${i}/${n}`;
 
 function reducedMotion(on: boolean) {
   window.matchMedia = (query: string) =>
@@ -515,12 +517,12 @@ describe('O4 rate pass', () => {
     const user = userEvent.setup();
     renderAt('/onboarding/rate', <RatePass mode="onboarding" />);
     expect(screen.getByText(t.rate.firstNote)).toBeInTheDocument();
-    expect(screen.getByText(t.rate.counter(1, 4))).toBeInTheDocument();
+    expect(screen.getByText(deckCount(1, 4))).toBeInTheDocument();
     const plus = within(ratingGroup()).getByRole('radio', { name: copy.common.ratingLabel['+'] });
     expect(plus).toHaveAccessibleDescription(t.rate.jarCount(0));
     await user.click(plus);
     expect(sortedEntries(data().entries)[0]?.rating).toBe('+');
-    expect(screen.getByText(t.rate.counter(2, 4))).toBeInTheDocument();
+    expect(screen.getByText(deckCount(2, 4))).toBeInTheDocument();
     // Each jar says how many entries went into it.
     expect(within(ratingGroup()).getByRole('radio', { name: copy.common.ratingLabel['+'] })).toHaveAccessibleDescription(
       t.rate.jarCount(1),
@@ -531,7 +533,7 @@ describe('O4 rate pass', () => {
     const previousEntry = screen.getAllByRole('button', { name: copy.common.back }).at(-1);
     if (!previousEntry) throw new Error('no Quay lại');
     await user.click(previousEntry);
-    expect(screen.getByText(t.rate.counter(1, 4))).toBeInTheDocument();
+    expect(screen.getByText(deckCount(1, 4))).toBeInTheDocument();
     expect(within(ratingGroup()).getByRole('radio', { name: copy.common.ratingLabel['+'] })).toBeChecked();
   });
 
@@ -541,9 +543,35 @@ describe('O4 rate pass', () => {
     const neutral = within(ratingGroup()).getByRole('radio', { name: copy.common.ratingLabel['='] });
     await user.click(neutral);
     expect(neutral).toBeChecked();
-    expect(screen.getByText(t.rate.counter(1, 4))).toBeInTheDocument();
-    expect(await screen.findByText(t.rate.counter(2, 4))).toBeInTheDocument();
+    expect(screen.getByText(deckCount(1, 4))).toBeInTheDocument();
+    expect(await screen.findByText(deckCount(2, 4))).toBeInTheDocument();
     expect(neutral).not.toBeChecked();
+  });
+
+  it('rates by dragging the card into a jar, and lets a card dropped elsewhere go back', () => {
+    reducedMotion(true);
+    renderAt('/onboarding/rate', <RatePass mode="onboarding" />);
+    const jars = within(ratingGroup()).getAllByRole('radio');
+    jars.forEach((jar, i) => {
+      jar.getBoundingClientRect = () => ({ left: 100 * i, right: 100 * i + 90, top: 600, bottom: 720, width: 90, height: 120, x: 100 * i, y: 600, toJSON: () => ({}) });
+    });
+    const card = screen.getByText('Thức dậy').parentElement;
+    if (!card) throw new Error('no card');
+    const at = (clientX: number, clientY: number) => ({ clientX, clientY, pointerId: 1, isPrimary: true, button: 0 });
+
+    // Dropped short of the jars: nothing is rated.
+    fireEvent.pointerDown(card, at(150, 200));
+    fireEvent.pointerMove(card, at(150, 400));
+    fireEvent.pointerUp(card, at(150, 400));
+    expect(sortedEntries(data().entries)[0]?.rating).toBeNull();
+
+    // Over Bình thường, its jar lights up; let go, the entry goes into it.
+    fireEvent.pointerDown(card, at(150, 200));
+    fireEvent.pointerMove(card, at(145, 650));
+    expect(jars[1]?.className).toMatch(/hot/);
+    fireEvent.pointerUp(card, at(145, 650));
+    expect(sortedEntries(data().entries)[0]?.rating).toBe('=');
+    expect(screen.getByText(deckCount(2, 4))).toBeInTheDocument();
   });
 
   it('asks about the identity when there is one', () => {
@@ -977,9 +1005,9 @@ describe('O4 review fixes', () => {
     const user = userEvent.setup();
     renderAt('/onboarding/rate', <RatePass mode="onboarding" />);
     await user.click(screen.getByRole('radio', { name: copy.common.ratingLabel['+'] }));
-    expect(screen.getByText(t.rate.counter(2, 4))).toBeInTheDocument();
+    expect(screen.getByText(deckCount(2, 4))).toBeInTheDocument();
     await user.click(screen.getAllByRole('button', { name: copy.common.back }).at(-1) as HTMLElement);
-    expect(screen.getByText(t.rate.counter(1, 4))).toBeInTheDocument();
+    expect(screen.getByText(deckCount(1, 4))).toBeInTheDocument();
     // The first entry was rated "Có giúp", which is its tab stop.
     expect(screen.getByRole('radio', { name: copy.common.ratingLabel['+'] })).toHaveFocus();
   });
