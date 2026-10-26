@@ -39,12 +39,6 @@
 }
 
 /* Under the title, pulled up toward it: when the entry happens. */
-.when {
-  margin: calc(-1 * var(--space-3)) 0 0;
-  font: var(--text-meta);
-  color: var(--color-pencil);
-}
-
 /* "Việc này giúp hay cản bạn?": three tiles, icon over a short name. Each is a radio, so arrow keys move
    the choice; the checked tile is outlined in Mực tím like the radio it replaces. */
 .rating {

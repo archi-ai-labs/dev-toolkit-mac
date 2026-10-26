@@ -1,8 +1,10 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { vi } from '../../copy/vi';
 import type { PlainMark } from '../../copy/vi/icons';
 import type { ActivityIcon, EntryIcon } from '../../domain/activityIcon';
 import { ActivityGlyph } from '../../ui/activityIcons';
+import { cx } from '../../ui/cx';
+import { Icon } from '../../ui/Icon';
 import { ICON_SECTIONS } from '../../ui/iconSections';
 import styles from './IconPicker.module.css';
 
@@ -16,6 +18,53 @@ function PlainGlyph({ plain }: { plain: PlainMark }) {
 /** A row's icon as the "Biểu tượng" item of its sheet shows it: the one on the timeline. */
 export function IconGlyph({ icon, plain, size = 18 }: { icon: EntryIcon; plain: PlainMark; size?: number }) {
   return icon === 'dot' ? <PlainGlyph plain={plain} /> : <ActivityGlyph name={icon} size={size} />;
+}
+
+/** The row's icon beside its sheet's title (T1a, T1b): a 40px tile, round for an entry and square for a
+ *  habit, as the timeline draws them. With `href` it carries a small pencil and opens the Biểu tượng
+ *  page, read "Đổi biểu tượng" and described by `line`; without (a bookend's sun or moon) it is only a
+ *  picture. */
+export function IconTitleTile(props: {
+  glyph: ReactNode;
+  plain: PlainMark;
+  line?: string;
+  href?: string;
+  onOpen?: () => void;
+  linkRef?: (el: HTMLAnchorElement | null) => void;
+}) {
+  const { glyph, plain, line, href, onOpen, linkRef } = props;
+  const lineId = useId();
+  const shape = cx(styles.tile, plain === 'dot' ? styles.tileRound : styles.tileSquare);
+  if (href === undefined) {
+    return (
+      <span className={shape} aria-hidden="true">
+        {glyph}
+      </span>
+    );
+  }
+  return (
+    <a
+      ref={linkRef}
+      className={shape}
+      href={`#${href}`}
+      aria-label={t.change}
+      aria-describedby={line === undefined ? undefined : lineId}
+      onClick={(e) => {
+        e.preventDefault();
+        onOpen?.();
+      }}
+    >
+      <span aria-hidden="true">{glyph}</span>
+      <span className={styles.pencil} aria-hidden="true">
+        <Icon name="pencil" size={11} />
+      </span>
+      {line === undefined ? null : (
+        <span id={lineId} className="visually-hidden">
+          {line}
+        </span>
+      )}
+    </a>
+  );
 }
 
 /** Biểu tượng page of the entry sheet (T1a) and the habit sheet (T1b). One radio group: "Tự chọn theo

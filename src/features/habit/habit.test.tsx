@@ -90,28 +90,38 @@ const pages = h.sheet.pages;
 /** Opens a page of the sheet from its item on the main page. */
 const openPage = (name: string) => userEvent.click(screen.getByRole('link', { name }));
 const item = (name: string) => screen.getByRole('link', { name });
+/** The habit's icon beside the title, the way to Biểu tượng. */
+const iconLink = () => screen.getByRole('link', { name: copy.icons.change });
 const backToMain = () => userEvent.click(screen.getByRole('button', { name: h.sheet.backTo('Mở sách, đọc 1 trang') }));
 /** The big number on Tiến độ, as read: "6 lần". */
 const countText = () => screen.getByText(h.progress.unit).parentElement?.textContent;
 
 describe('T1b main page', () => {
-  it('titles the sheet with the habit, says when and where, and lists the five pages with a line each', () => {
+  it('titles the sheet with the habit and its icon, says when and where, and lists four pages with a line each', () => {
     openSheet(day({ checkIns: WEEK }));
     expect(screen.getByRole('heading', { level: 2, name: 'Mở sách, đọc 1 trang' })).toBeInTheDocument();
     expect(screen.getByText('Sau khi pha cà phê, ở bàn ăn')).toBeInTheDocument();
     expect(item(pages['tien-do'])).toHaveAccessibleDescription('Đã làm 6 lần');
     expect(item(pages.muc)).toHaveAccessibleDescription('Khi đã quen: Đọc sách 20 phút');
     expect(item(pages.meo)).toHaveAccessibleDescription(`${h.sheet.status.tipsMore} ${h.sheet.status.tipsPending(5)}`);
-    expect(item(pages['bieu-tuong'])).toHaveAccessibleDescription(copy.icons.line(undefined, 'book', 'square'));
     expect(item(pages.chinh)).toHaveAccessibleDescription(h.sheet.status.manage);
-    expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(Object.values(pages));
+    // The icon comes right after the title, then the items; Biểu tượng is no item of its own.
+    expect(iconLink()).toHaveAccessibleDescription(copy.icons.line(undefined, 'book', 'square'));
+    expect(iconLink()).toHaveAttribute('href', '#/habit/h1/bieu-tuong');
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual([
+      copy.icons.change,
+      pages['tien-do'],
+      pages.muc,
+      pages.meo,
+      pages.chinh,
+    ]);
     expect(item(pages.muc)).toHaveAttribute('href', '#/habit/h1/muc');
     expect(document.body.textContent).not.toMatch(/phiếu|chuỗi|streak/i);
   });
 
   it('Biểu tượng follows the habit’s text, then its behavior, until a pick', async () => {
     openSheet(day());
-    await openPage(pages['bieu-tuong']);
+    await userEvent.click(iconLink());
     const auto = () => screen.getByRole('radio', { name: new RegExp(`^${copy.icons.auto}`) });
     expect(auto()).toBeChecked();
     expect(auto()).toHaveAccessibleName(new RegExp(copy.icons.autoNow(copy.icons.names.book)));
@@ -121,10 +131,13 @@ describe('T1b main page', () => {
     expect(store().habits.h1?.icon).toBe('dot');
     await userEvent.click(auto());
     expect(store().habits.h1).not.toHaveProperty('icon');
+    // Back on the main page, focus returns to the icon it was opened from.
+    await backToMain();
+    expect(document.activeElement).toBe(iconLink());
     cleanup();
     // A two-minute text that names nothing falls back to the full behavior.
     openSheet(day({ habits: [habit('h1', { startDate: '2026-10-15', behavior: 'Chạy bộ 20 phút', levels: [{ from: '2026-10-15', text: 'Xỏ giày', reason: 'start' }] })] }));
-    expect(item(pages['bieu-tuong'])).toHaveAccessibleDescription(copy.icons.line(undefined, 'run', 'square'));
+    expect(iconLink()).toHaveAccessibleDescription(copy.icons.line(undefined, 'run', 'square'));
   });
 
   it('a page has the habit as its way back, and back on the main page focus returns to its item', async () => {

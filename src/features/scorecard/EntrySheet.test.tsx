@@ -53,6 +53,8 @@ function setup(id: string, data = day(), page?: EntryPage) {
 const store = () => useAppStore.getState().data;
 const sheet = () => screen.getAllByRole('dialog')[0] as HTMLElement;
 const item = (page: EntryPage) => screen.getByRole('link', { name: t.pages[page] });
+/** The entry's icon beside the title, the way to Biểu tượng. */
+const iconLink = () => screen.getByRole('link', { name: copy.icons.change });
 
 beforeEach(() => {
   setFixedNow(NOW);
@@ -74,13 +76,19 @@ describe('T1a entry sheet', () => {
     expect(startHabit).toHaveBeenCalledWith({ anchor: { type: 'entry', id: 'e1' } });
   });
 
-  it('lists the four pages with a line each, then Xóa việc này apart', () => {
+  it('has its icon beside the title, lists three pages with a line each, then Xóa việc này apart', () => {
     const data = day();
     const e1 = data.entries.e1;
     if (e1) data.entries.e1 = { ...e1, location: 'ở bếp', schedule: { kind: 'custom', days: [1, 3, 5] } };
     setup('e1', data);
-    expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual(Object.values(t.pages));
-    expect(item('bieu-tuong')).toHaveAccessibleDescription(copy.icons.line(undefined, 'coffee', 'dot'));
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual([
+      copy.icons.change,
+      t.pages.gio,
+      t.pages.ten,
+      t.pages['thu-tu'],
+    ]);
+    expect(iconLink()).toHaveAccessibleDescription(copy.icons.line(undefined, 'coffee', 'dot'));
+    expect(iconLink()).toHaveAttribute('href', '#/entry/e1/bieu-tuong');
     expect(screen.getByText('07:00, T2, T4, T6')).toBeInTheDocument();
     expect(item('gio')).toHaveAccessibleDescription('07:00, ở bếp, T2, T4, T6');
     expect(item('ten')).toHaveAccessibleDescription('Pha cà phê');
@@ -171,7 +179,7 @@ describe('T1a entry sheet', () => {
     expect(store().entries.e1).not.toHaveProperty('icon');
   });
 
-  it('the Biểu tượng item names the picked icon, or the plain node', () => {
+  it('the icon beside the title names the picked icon, or the plain node, and opens Biểu tượng', async () => {
     const data = day();
     const e1 = data.entries.e1;
     const e2 = data.entries.e2;
@@ -179,22 +187,28 @@ describe('T1a entry sheet', () => {
       data.entries.e1 = { ...e1, icon: 'tea' };
       data.entries.e2 = { ...e2, icon: 'dot' };
     }
-    setup('e1', data);
-    expect(item('bieu-tuong')).toHaveAccessibleDescription(copy.icons.names.tea);
+    const { location } = setup('e1', data);
+    expect(iconLink()).toHaveAccessibleDescription(copy.icons.names.tea);
+    await userEvent.click(iconLink());
+    expect(location.history?.at(-1)).toBe('/entry/e1/bieu-tuong');
+    expect(screen.getByRole('radio', { name: copy.icons.names.tea })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: t.backTo('Pha cà phê') }));
+    expect(document.activeElement).toBe(iconLink());
     cleanup();
     setup('e2', data);
-    expect(item('bieu-tuong')).toHaveAccessibleDescription(copy.icons.plain('dot'));
+    expect(iconLink()).toHaveAccessibleDescription(copy.icons.plain('dot'));
     cleanup();
     if (e2) data.entries.e2 = { ...e2, label: 'Gọi cho mẹ' };
     setup('e2', data);
-    expect(item('bieu-tuong')).toHaveAccessibleDescription(copy.icons.line(undefined, undefined, 'dot'));
+    expect(iconLink()).toHaveAccessibleDescription(copy.icons.line(undefined, undefined, 'dot'));
   });
 
   it('bookends have no order or icon page and no delete, and the sleep entry no add button', async () => {
     setup('sleep');
     expect(screen.queryByRole('button', { name: t.remove })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: t.pages['thu-tu'] })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: t.pages['bieu-tuong'] })).not.toBeInTheDocument();
+    // The moon beside the title is only a picture.
+    expect(screen.queryByRole('link', { name: copy.icons.change })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t.addHabit })).not.toBeInTheDocument();
     // Reached by a link anyway, the page says why and both buttons are disabled.
     cleanup();

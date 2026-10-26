@@ -131,6 +131,34 @@
   margin-block-end: var(--space-4);
 }
 
+/* A title with its Phụ line and, before them on screen, an aside (the row's icon) centred on both. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+
+.headText {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.head .title {
+  margin-block-end: 0;
+}
+
+.titleSub {
+  margin-block-start: var(--space-1);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.titleAside {
+  order: -1;
+  flex: none;
+}
+
 .titleConfirm {
   font: var(--text-section);
 }

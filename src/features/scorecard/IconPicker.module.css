@@ -130,3 +130,55 @@
     transform: none;
   }
 }
+
+/* The icon beside a sheet's title: a 40px Trang tile on the sheet, with a Mực tím pencil on its corner
+   when it opens the Biểu tượng page. Its hit area grows to 48px. */
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border: 1px solid var(--color-border);
+  background: var(--color-card);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+a.tile::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+a.tile:active {
+  transform: scale(0.94);
+}
+
+.tileRound {
+  border-radius: var(--radius-full);
+}
+
+.tileSquare {
+  border-radius: var(--radius-md);
+}
+
+.pencil {
+  position: absolute;
+  inset: auto -5px -5px auto;
+  display: grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  border: 2px solid var(--color-sheet);
+  border-radius: var(--radius-full);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.tile:active {
+    transform: none;
+  }
+}

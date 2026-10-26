@@ -10,10 +10,12 @@ export const icons = {
   /** The page's first two choices. "Tự chọn" follows the name until the user picks; the second keeps the
    *  row's plain mark, named as the row draws it. */
   auto: 'Tự chọn theo tên',
+  /** The icon beside a sheet's title, a link to the Biểu tượng page; described by `line`. */
+  change: 'Đổi biểu tượng',
   autoNow: (name: string) => `Đang chọn: ${name}`,
   autoNone: (plain: PlainMark) => `Chưa khớp, đang dùng ${PLAIN[plain]}`,
   plain: (plain: PlainMark) => `Chỉ ${PLAIN[plain]}`,
-  /** The line under the "Biểu tượng" item: the picked icon, or what the name gives while nothing is. */
+  /** What the icon beside a sheet's title shows: the picked icon, or what the name gives while nothing is. */
   line: (picked: EntryIcon | undefined, auto: ActivityIcon | undefined, plain: PlainMark): string =>
     picked === 'dot'
       ? icons.plain(plain)

@@ -144,13 +144,19 @@ export interface SheetProps {
   returnFocus?: () => HTMLElement | null | undefined;
   /** Rendered above the title: the way back on a page inside the sheet. */
   lead?: ReactNode;
+  /** A Phụ line under the title, part of the header: when and where on the entry and habit sheets. */
+  titleSub?: ReactNode;
+  /** Shown before the title and its line on screen but read after them, so focus on the title comes
+   *  first: the row's icon on the entry and habit sheets. */
+  titleAside?: ReactNode;
   /** Names the page a sheet with several pages shows. A new page while open starts at the top with
    *  focus on its title, as a newly opened sheet does. */
   page?: string;
   children: ReactNode;
 }
 export function Sheet(props: SheetProps) {
-  const { open, onClose, title, hideTitle, titleSize = 'title', initialFocus, returnFocus, lead, page, children } = props;
+  const { open, onClose, title, hideTitle, titleSize = 'title', initialFocus, returnFocus, lead, titleSub, titleAside, page } =
+    props;
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
@@ -177,6 +183,17 @@ export function Sheet(props: SheetProps) {
     fallbackFocus.current?.focus({ preventScroll: true });
   }, [page, open, fallbackFocus]);
 
+  const heading = (
+    <h2
+      ref={titleRef}
+      id={titleId}
+      tabIndex={-1}
+      className={cx(styles.title, titleSize === 'sentence' ? styles.titleSentence : styles.titleLarge)}
+    >
+      {title}
+    </h2>
+  );
+
   return (
     <dialog
       ref={dialogRef}
@@ -191,17 +208,19 @@ export function Sheet(props: SheetProps) {
           {open && (
             <>
               {lead}
-              {!hideTitle && (
-                <h2
-                  ref={titleRef}
-                  id={titleId}
-                  tabIndex={-1}
-                  className={cx(styles.title, titleSize === 'sentence' ? styles.titleSentence : styles.titleLarge)}
-                >
-                  {title}
-                </h2>
-              )}
-              {children}
+              {!hideTitle &&
+                (titleSub === undefined && titleAside === undefined ? (
+                  heading
+                ) : (
+                  <div className={styles.head}>
+                    <div className={styles.headText}>
+                      {heading}
+                      {titleSub !== undefined && <div className={styles.titleSub}>{titleSub}</div>}
+                    </div>
+                    {titleAside !== undefined && <div className={styles.titleAside}>{titleAside}</div>}
+                  </div>
+                ))}
+              {props.children}
             </>
           )}
         </div>

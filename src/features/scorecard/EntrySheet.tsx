@@ -29,7 +29,7 @@ import { useStartBreak } from '../break/start';
 import { useStartHabit } from '../wizard/start';
 import { TextCommitField, TimeCommitField } from './CommitFields';
 import styles from './EntrySheet.module.css';
-import { IconGlyph, IconPicker } from './IconPicker';
+import { IconGlyph, IconPicker, IconTitleTile } from './IconPicker';
 import { ReanchorDialog } from './ReanchorDialog';
 
 const t = vi.today.entry;
@@ -256,11 +256,12 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
     </div>
   );
 
-  // Bookends keep their place (the wake entry first, sleep last) and the sun and the moon, so they have
-  // no Thứ tự or Biểu tượng page to open.
-  const pages = ENTRY_PAGES.filter((p) => (p !== 'thu-tu' && p !== 'bieu-tuong') || !isBookend);
-  const itemSub: Record<EntryPage, string> = {
-    'bieu-tuong': vi.icons.line(entry.icon, autoIcon(entry.label), 'dot'),
+  // Bookends keep their place (the wake entry first, sleep last), so they have no Thứ tự page. Biểu tượng
+  // opens from the icon beside the title, not from an item.
+  const pages = ENTRY_PAGES.filter(
+    (p): p is Exclude<EntryPage, 'bieu-tuong'> => p !== 'bieu-tuong' && (p !== 'thu-tu' || !isBookend),
+  );
+  const itemSub: Record<Exclude<EntryPage, 'bieu-tuong'>, string> = {
     gio: whenLine(entry, true),
     ten: entry.label,
     'thu-tu': t.orderSub,
@@ -272,6 +273,24 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
       onClose={page ? toMain : onClose}
       title={page ? t.pages[page] : entry.label}
       page={page ?? 'main'}
+      titleSub={page ? undefined : whenLine(entry, false)}
+      titleAside={
+        page ? undefined : entry.role ? (
+          // The sun or the moon stays, so there is nothing to change.
+          <IconTitleTile glyph={<Icon name={entry.role === 'wake' ? 'sunrise' : 'moon'} size={22} />} plain="dot" />
+        ) : (
+          <IconTitleTile
+            glyph={<IconGlyph icon={shownIcon(entry)} plain="dot" size={22} />}
+            plain="dot"
+            line={vi.icons.line(entry.icon, autoIcon(entry.label), 'dot')}
+            href={paths.entryPage(id, 'bieu-tuong')}
+            linkRef={(el) => {
+              items.current['bieu-tuong'] = el;
+            }}
+            onOpen={() => go(paths.entryPage(id, 'bieu-tuong'))}
+          />
+        )
+      }
       lead={page ? <PageBack title={entry.label} label={t.backTo(entry.label)} onClick={toMain} /> : undefined}
     >
       {page === 'bieu-tuong' ? (
@@ -381,8 +400,6 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
         </div>
       ) : (
         <div className={styles.content}>
-          <p className={styles.when}>{whenLine(entry, false)}</p>
-
           {livePlan ? (
             // Not an anchor while it has a plan, so no "+ Thêm thói quen sau việc này".
             <div className={styles.plan}>
@@ -458,7 +475,7 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
               <PageItem
                 key={p}
                 href={paths.entryPage(id, p)}
-                icon={p === 'bieu-tuong' ? { glyph: <IconGlyph icon={shownIcon(entry)} plain="dot" /> } : PAGE_ICONS[p]}
+                icon={PAGE_ICONS[p]}
                 title={t.pages[p]}
                 sub={itemSub[p]}
                 itemRef={(el) => {

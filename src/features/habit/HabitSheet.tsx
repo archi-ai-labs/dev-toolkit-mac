@@ -14,7 +14,7 @@ import { showToast } from '../../store/uiStore';
 import type { IconName } from '../../ui/Icon';
 import { Dialog, Sheet } from '../../ui/Overlay';
 import { PageBack, PageItem, PageItems } from '../../ui/SheetPages';
-import { IconPicker, IconGlyph } from '../scorecard/IconPicker';
+import { IconGlyph, IconPicker, IconTitleTile } from '../scorecard/IconPicker';
 import { attempt, undoAction } from './actions';
 import styles from './HabitSheet.module.css';
 import { LeversChecklist } from './LeversChecklist';
@@ -25,7 +25,10 @@ import { ProgressPage } from './ProgressPage';
 import { TIP_COUNT, tipsInUse } from './tips';
 import { TodayControls } from './TodayControls';
 
-const ICONS: Record<Exclude<HabitPage, 'bieu-tuong'>, IconName> = { 'tien-do': 'week', muc: 'steps', meo: 'bulb', chinh: 'settings' };
+type ItemPage = Exclude<HabitPage, 'bieu-tuong'>;
+const ICONS: Record<ItemPage, IconName> = { 'tien-do': 'week', muc: 'steps', meo: 'bulb', chinh: 'settings' };
+/** The main page's items; Biểu tượng opens from the icon beside the title. */
+const ITEM_PAGES = HABIT_PAGES.filter((p): p is ItemPage => p !== 'bieu-tuong');
 
 /** "Sau khi pha cà phê, ở bàn ăn": when and where, under the title. A habit whose anchor no longer
  *  resolves (corrupted import) has only its place. */
@@ -107,6 +110,21 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
       onClose={page ? toMain : onClose}
       title={page ? s.pages[page] : title}
       page={page ?? 'main'}
+      titleSub={page ? undefined : cueLine(data, habit, today)}
+      titleAside={
+        page ? undefined : (
+          <IconTitleTile
+            glyph={<IconGlyph icon={habit.icon ?? auto ?? 'dot'} plain="square" size={22} />}
+            plain="square"
+            line={vi.icons.line(habit.icon, auto, 'square')}
+            href={paths.habitPage(habit.id, 'bieu-tuong')}
+            linkRef={(el) => {
+              items.current['bieu-tuong'] = el;
+            }}
+            onOpen={() => openPage('bieu-tuong')}
+          />
+        )
+      }
       lead={
         page ? <PageBack title={title} label={s.backTo(title)} onClick={toMain} /> : undefined
       }
@@ -135,19 +153,18 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
       ) : null}
       {page === undefined ? (
         <div className={styles.content}>
-          <p className={styles.cue}>{cueLine(data, habit, today)}</p>
           <MissedTwiceBlock habit={habit} stats={stats} placement="sheet" focusAfter={focusToday} />
           <TodayControls habit={habit} stats={stats} headingRef={todayHeading} />
           <PageItems>
-            {HABIT_PAGES.map((p) => {
+            {ITEM_PAGES.map((p) => {
               const unused = p === 'meo' ? TIP_COUNT - tipsInUse(habit.laws) : 0;
               return (
                 <PageItem
                   key={p}
                   href={paths.habitPage(habit.id, p)}
-                  icon={p === 'bieu-tuong' ? { glyph: <IconGlyph icon={habit.icon ?? auto ?? 'dot'} plain="square" /> } : ICONS[p]}
+                  icon={ICONS[p]}
                   title={s.pages[p]}
-                  sub={p === 'bieu-tuong' ? vi.icons.line(habit.icon, auto, 'square') : statusOf(p, data, habit, stats, today)}
+                  sub={statusOf(p, data, habit, stats, today)}
                   count={unused}
                   countLabel={s.status.tipsPending(unused)}
                   itemRef={(el) => {
@@ -177,8 +194,8 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
 }
 
 
-/** The one line under an item of the main page (Biểu tượng's comes from vi.icons.line). */
-function statusOf(p: Exclude<HabitPage, 'bieu-tuong'>, data: AppData, habit: Habit, stats: HabitStats, today: DateKey): string {
+/** The one line under an item of the main page. */
+function statusOf(p: ItemPage, data: AppData, habit: Habit, stats: HabitStats, today: DateKey): string {
   const s = vi.habit.sheet.status;
   switch (p) {
     case 'tien-do':

@@ -9,7 +9,7 @@ describe('icon picker groups', () => {
     expect([...listed].sort()).toEqual([...ACTIVITY_ICONS].sort());
   });
 
-  it('say on the Biểu tượng item what the row shows and why', () => {
+  it('say beside a sheet’s title what the row shows and why', () => {
     expect(vi.icons.line(undefined, 'coffee', 'dot')).toBe('Tự chọn: Cà phê');
     expect(vi.icons.line(undefined, undefined, 'dot')).toBe('Tự chọn: chấm tròn');
     expect(vi.icons.line('tea', 'coffee', 'dot')).toBe('Trà');

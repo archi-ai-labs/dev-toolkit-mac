@@ -590,13 +590,13 @@ The check-off and other toasts:
 
 Bottom `<dialog>`, max height 90dvh, 20px top radius, Trang background, `--shadow-sheet`. Closing returns to the same scroll position.
 
-The sheet is grouped like T1b (2026-10-24). The main page holds what is decided about the entry: what to do next with it, and its rating. Four items open pages of the same sheet for its fields, `#/entry/:id/{bieu-tuong|gio|ten|thu-tu}`. Each page has the label above its title as the way back (`Quay lại {label}`); that button, Esc, the scrim and the system back return to the main page, where focus goes back to the item that opened the page.
+The sheet is grouped like T1b (2026-10-24). The main page holds what is decided about the entry: what to do next with it, and its rating. Three items open pages of the same sheet for its fields, and the icon beside the title opens a fourth, `#/entry/:id/{bieu-tuong|gio|ten|thu-tu}`. Each page has the label above its title as the way back (`Quay lại {label}`); that button, Esc, the scrim and the system back return to the main page, where focus goes back to the item or the icon that opened the page.
 
 ```
 Main page
 ┌────────────────────────────────────┐
 │ ───                                │
-│ Uống cốc nước                      │  Tiêu đề
+│ (💧) Uống cốc nước                 │  40px icon with a pencil, Tiêu đề
 │ 06:50, hằng ngày                   │  Phụ
 │ [ + Thêm thói quen sau việc này  ] │  secondary
 │ Việc này giúp hay cản bạn?         │  Thân 600 (legend)
@@ -605,8 +605,6 @@ Main page
 │ │Có giúp│ │Bình thường│ │Đi ngược │  │
 │ └──────┘ └──────────┘ └─────────┘  │
 │ Vì sao cần ghi lại ngày?           │  text link → #/about/nhin
-│ [💧] Biểu tượng                  › │  the entry's own icon
-│     Tự chọn: Nước                  │
 │ [◷] Giờ, nơi, lịch               › │
 │     06:50, hằng ngày               │
 │ [✎] Tên và ghi chú               › │
@@ -621,6 +619,7 @@ Main page
 
 **Main page**
 - **Title:** the label (Tiêu đề 22/30), with "{time}, {schedule}" under it in Phụ ("06:50, hằng ngày"; the schedule is lowercased mid-line except a day list such as "T2, T4").
+- **Icon** (2026-10-26; before, a Biểu tượng item among the others): the entry's own icon, as on the timeline, in a 40px round tile (Thẻ, 1px border) before the title, centred on the title and the line under it (both in the sheet's header: `Sheet` `titleSub`), with an 18px Mực tím pencil on its corner. It is a link to the Biểu tượng page (`Sheet` `titleAside`: drawn before the title, read after it, so focus on the title comes first), named "Đổi biểu tượng" and described by "Tự chọn: {icon name}" while it follows the label, "Tự chọn: chấm tròn" when the label names nothing, else the picked icon's name or "Chỉ chấm tròn". Its hit area is 48px. The page: one radio group, "Tự chọn theo tên" with the icon the label names now ("Đang chọn: Giường", or "Chưa khớp, đang dùng chấm tròn"), which clears `icon`; "Chỉ chấm tròn" (`'dot'`); then the nine groups, each a heading over a 6-column grid of 44px-or-larger tiles, each tile a radio named by the icon ("Giường"). The picked tile has a Mực tím ring on a 22% wash. A pick saves at once through `updateEntry` and the page stays open.
 - **Next step:** secondary `+ Thêm thói quen sau việc này`. Hidden for `role: 'sleep'`. When ratings are neither finished nor deferred, it is replaced by the text button "Đánh giá từng việc trước khi thêm thói quen" → `/edit-day/rate`. The break-plan block of §13.4 T1a takes this place on a '−' entry or one with a plan.
 - **"Việc này giúp hay cản bạn?"** Three tiles side by side, icon over a short name: Có giúp (thumb up), Bình thường (a dash), Đi ngược (thumb down). Each tile is a radio of one group (`rateEntry` on change), so arrow keys move the choice; the checked tile has a Mực tím outline over a faint violet wash.
 - **Link** "Vì sao cần ghi lại ngày?" opens `#/about/nhin`.
@@ -628,26 +627,25 @@ Main page
 
 | Item | Status line | Page |
 |---|---|---|
-| Biểu tượng (its icon is the entry's own, as on the timeline) | "Tự chọn: {icon name}" while it follows the label, "Tự chọn: chấm tròn" when the label names nothing, else the picked icon's name or "Chỉ chấm tròn" | One radio group: "Tự chọn theo tên" with the icon the label names now ("Đang chọn: Giường", or "Chưa khớp, đang dùng chấm tròn"), which clears `icon`; "Chỉ chấm tròn" (`'dot'`); then the nine groups, each a heading over a 6-column grid of 44px-or-larger tiles, each tile a radio named by the icon ("Giường"). The picked tile has a Mực tím ring on a 22% wash. A pick saves at once through `updateEntry` and the page stays open |
 | Giờ, nơi, lịch | "{time}, ở {location}, {schedule}", whichever are set | Khoảng mấy giờ (`<input type="time">`, optional, with one time prompt: earlier than waking up first, whose `Đổi giờ` moves the wake time and then places the entry by time, else out of order; no bed-time prompt here; §4 O2), Kéo dài khoảng (number, in phút), Ở đâu, Diễn ra (schedule segmented control; `Chọn ngày` reveals the day chips T2 … CN), Lúc này thường vội (switch) |
 | Tên và ghi chú | The label | Tên việc; Việc này tự xảy ra (switch, sets `kind: 'event'`, with the helper "Ví dụ: chuông báo thức reo, hết giờ làm."); "Vì sao việc này giúp hay cản bạn?" (the rating note) |
 | Thứ tự trong ngày | "Lên, xuống" | "Đang ở giữa “{prev}” và “{next}”." (a `role="status"` line, so a move is read out), then secondary `Lên` and `Xuống` |
 
 - Every field saves on blur through `updateEntry`.
-- **Bookends** have no Thứ tự item: the wake entry stays first and sleep last. Reached by a link, the page says "Việc này luôn ở đầu ngày." or "… cuối ngày." and both buttons are disabled. They have no Biểu tượng item either, since they keep the sun and the moon; reached by a link, that page says "Việc này luôn có mặt trời mọc." or "Việc này luôn có mặt trăng." and offers nothing to pick.
+- **Bookends** have no Thứ tự item: the wake entry stays first and sleep last. Reached by a link, the page says "Việc này luôn ở đầu ngày." or "… cuối ngày." and both buttons are disabled. They keep the sun and the moon, so the tile beside the title is only a picture, with no pencil and no link; reached by a link, the Biểu tượng page says "Việc này luôn có mặt trời mọc." or "Việc này luôn có mặt trăng." and offers nothing to pick.
 - **`Xóa việc này`**, a full-width row apart at the bottom in `--color-danger`, with "Có thể hoàn tác ngay sau đó". Hidden for bookends.
   - With no dependents, it archives the entry and shows the toast "Đã xóa “{label}”" with `Hoàn tác`.
   - With dependents (`ANCHOR_HAS_DEPENDENTS`), a dialog appears: "Có {n} thói quen đang gắn sau “{label}”. Chuyển sang gắn sau việc nào?" It shows the default `suggestReanchor` as a selected row and `Chọn việc khác`, which expands the full entry list, then `Chuyển và xóa` and `Hủy`.
 
 ### T1b Habit sheet (`#/habit/:id`)
 
-The sheet is grouped (2026-10-24: everything laid out at once read as a pile). The main page holds only today; five items each open a page of the same sheet, `#/habit/:id/{tien-do|muc|meo|bieu-tuong|chinh}`. Each page has the habit above its title as the way back (`Quay lại {habit}`); that button, Esc, the scrim and the system back all return to the main page, where focus goes back to the item that opened the page. A new page starts at the top with focus on its title (`Sheet` `page` prop).
+The sheet is grouped (2026-10-24: everything laid out at once read as a pile). The main page holds only today; four items and the icon beside the title each open a page of the same sheet, `#/habit/:id/{tien-do|muc|meo|bieu-tuong|chinh}`. Each page has the habit above its title as the way back (`Quay lại {habit}`); that button, Esc, the scrim and the system back all return to the main page, where focus goes back to the item or the icon that opened the page. A new page starts at the top with focus on its title (`Sheet` `page` prop).
 
 ```
 Main page                                     Tiến độ
 ┌────────────────────────────────────┐        ┌────────────────────────────────────┐
 │ ───                                │        │ ‹ Mở sách, đọc 1 trang             │
-│ Mở sách, đọc 1 trang               │ Tiêu đề│ Tiến độ                            │
+│ [📖] Mở sách, đọc 1 trang          │ Tiêu đề│ Tiến độ                            │
 │ Sau khi pha cà phê, ở bàn ăn       │ Phụ    │                18                  │ 44/48 700, tím
 │ ┌ Hôm nay ───────────────────────┐ │ card   │                lần                 │
 │ │ Chưa làm                       │ │        │ Tuần này                           │
@@ -660,25 +658,24 @@ Main page                                     Tiến độ
 │     Khi đã quen: Đọc sách 20 phút  │
 │ [◌] Mẹo cho dễ làm           (3) › │
 │     Thêm mẹo giúp tăng khả năng…   │
-│ [📖] Biểu tượng                  › │  the habit's own icon
-│     Tự chọn: Đọc sách              │
 │ [≡] Chỉnh thói quen              › │
 │     Lịch, tạm dừng, thôi           │
 └────────────────────────────────────┘
 ```
 
 **Main page**
-- The title is the current level (`capitalizeFirst`), with the cue under it in Phụ: "{Sau khi|Khi} {anchor}, ở {location}". The Dễ thấy text is not spliced in: it is a setup instruction with its own row on Mẹo cho dễ làm.
+- The title is the current level (`capitalizeFirst`), after the habit's own icon in a 40px square tile (`--radius-md`) with a pencil, as on T1a: a link named "Đổi biểu tượng" to the Biểu tượng page, described as below. The cue sits under it in Phụ: "{Sau khi|Khi} {anchor}, ở {location}". The Dễ thấy text is not spliced in: it is a setup instruction with its own row on Mẹo cho dễ làm.
 - The amber missed-twice block sits between the cue and Hôm nay when it applies.
-- Hôm nay is the one card with the day's own buttons (below). The five items are links (`aria-label` = the name, the status line as `aria-describedby`), each a 64px card row with a pencil icon:
+- Hôm nay is the one card with the day's own buttons (below). The four items are links (`aria-label` = the name, the status line as `aria-describedby`), each a 64px card row with an icon:
 
 | Item | Status line |
 |---|---|
 | Tiến độ | "Đã làm {n} lần", or "Chưa làm lần nào" |
 | Cường độ | "Gợi ý: tăng cường độ", "Gợi ý: giảm cường độ" or "Gợi ý: gắn sau việc khác" by `stats.advice`; otherwise "Khi đã quen: {behavior}" |
 | Mẹo cho dễ làm | "Thêm mẹo giúp tăng khả năng hình thành thói quen" while a tip is unused (no number: no study measured the tips together, and the studies measure different things); then "Còn {k} việc chuẩn bị" while setup tasks are open, else "Đang dùng đủ 5 mẹo". A yellow number (`--color-attention`) before the chevron counts the unused tips, read as "Còn {n} mẹo chưa áp dụng". Each time the main page shows, it bumps and sends out a fading halo three times (3.6 s, under WCAG 2.2.2's 5 s), then stays still; none under reduced motion. |
-| Biểu tượng (its icon is the habit's own, as on the timeline) | As on T1a, with the habit's plain mark named as the timeline draws it: "Tự chọn: {icon name}" while it follows the text, "Tự chọn: ô vuông" when nothing matches, else the picked icon's name or "Chỉ ô vuông" (the small Mực tím square, previewed as such). The page is T1a's Biểu tượng page; "Tự chọn theo tên" reads the current two-minute text, then the full behavior when the text names nothing ("Xỏ giày" behind "Chạy bộ 20 phút" is the shoe). A pick saves through `updateHabit` |
 | Chỉnh thói quen | "Lịch, tạm dừng, thôi", or "Có một điều nên xem lại" while `issuesFor` finds an anchor issue |
+
+- **Biểu tượng** (from the icon beside the title, 2026-10-26; before, an item): described as on T1a, with the habit's plain mark named as the timeline draws it: "Tự chọn: {icon name}" while it follows the text, "Tự chọn: ô vuông" when nothing matches, else the picked icon's name or "Chỉ ô vuông" (the small Mực tím square, previewed as such). The page is T1a's Biểu tượng page; "Tự chọn theo tên" reads the current two-minute text, then the full behavior when the text names nothing ("Xỏ giày" behind "Chạy bộ 20 phút" is the shoe). A pick saves through `updateHabit`.
 
 - The sheet never says "phiếu" (2026-10-24: the word read as strange). The count is "lần".
 
