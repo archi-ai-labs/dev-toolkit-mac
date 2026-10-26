@@ -33,26 +33,52 @@
   margin-bottom: var(--space-2);
 }
 
-/* The three parts of onboarding (welcome.path): marks joined by a dashed line, popping in after the
-   drawing. A long name wraps inside its own column. */
+/* The three parts of onboarding (welcome.path) on a gentle wave. After the dawn scene the line draws
+   itself left to right; each mark pops as the line reaches it (its --at), then a light runs along the
+   line every 4 s. A long name wraps inside its own column, balanced over its lines. */
 .path {
+  position: relative;
+  margin-top: var(--space-5);
+}
+
+/* From the first mark's centre to the last's: (100% - 2 gaps) / 6 is half a column. Scaled evenly, so it
+   is centred on the marks' 17px line whatever its height. */
+.wave {
+  position: absolute;
+  inset-block-start: 17px;
+  inset-inline: calc((100% - 2 * var(--space-2)) / 6);
+  display: block;
+  width: auto;
+  overflow: visible;
+  transform: translateY(-50%);
+  animation: drawWave var(--wave-ms) linear var(--wave-at) both;
+}
+
+.wave path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-violet) 50%, transparent);
+  stroke-width: 1.5px;
+  stroke-dasharray: 1px 6px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.runner {
+  fill: var(--art-lavender);
+}
+
+.pathSteps {
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: var(--space-2);
-  margin: var(--space-5) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
   font: var(--text-small);
   color: var(--color-pencil);
   text-align: center;
-}
-
-.path::before {
-  content: '';
-  position: absolute;
-  inset: 17px 16.6% auto;
-  border-top: 1.5px dashed color-mix(in srgb, var(--color-violet) 45%, transparent);
+  text-wrap: balance;
 }
 
 .pathStep {
@@ -60,7 +86,11 @@
   display: grid;
   justify-items: center;
   gap: var(--space-1);
-  animation: pathIn 360ms var(--ease-out) both;
+  animation: pathIn 300ms ease-out var(--at, 0ms) both;
+}
+
+.pathStep .pathMark {
+  animation: markPop 480ms cubic-bezier(0.3, 1.5, 0.5, 1) var(--at, 0ms) both;
 }
 
 .pathMark {
@@ -79,15 +109,35 @@
   color: var(--art-leaf);
 }
 
+@keyframes drawWave {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
 @keyframes pathIn {
   from {
     opacity: 0;
-    transform: scale(0.6);
+  }
+}
+
+@keyframes markPop {
+  from {
+    transform: scale(0.3);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pathStep {
+  .wave,
+  .pathStep,
+  .pathStep .pathMark {
     animation: none;
+  }
+
+  .runner {
+    display: none;
   }
 }

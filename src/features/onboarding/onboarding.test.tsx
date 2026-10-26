@@ -333,7 +333,7 @@ describe('O2 list pass', () => {
     const user = userEvent.setup();
     const { location } = renderAt('/onboarding/list', <ListPass mode="onboarding" />);
     await user.click(screen.getByRole('button', { name: t.list.finish }));
-    expect(screen.getByRole('alert')).toHaveTextContent(t.list.finishMissing);
+    expect(screen.getByRole('alert')).toHaveTextContent(t.list.finishMissing(3));
     expect(data().progress.onboardingStep).toBe('list');
 
     for (const line of ['đánh răng', 'pha cà phê', 'ăn sáng']) await user.type(input(), `${line}{Enter}`);

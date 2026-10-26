@@ -168,8 +168,24 @@
   color: var(--color-pencil);
 }
 
+/* The end of the list: the count and its hint on the left, a small pill on the right (dimmed until 3
+   entries, its note under it). Wraps under the text only when there is no room beside it. */
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-block: var(--space-4) var(--space-5);
+}
+
+.endText {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
 .count {
-  margin: var(--space-4) 0 0;
+  margin: 0;
   font: var(--text-meta);
   color: var(--color-pencil);
 }
@@ -180,8 +196,9 @@
   color: var(--color-pencil);
 }
 
-.primary {
-  margin-block: var(--space-5);
+.done {
+  border-radius: var(--radius-full);
+  white-space: nowrap;
 }
 
 .footer {

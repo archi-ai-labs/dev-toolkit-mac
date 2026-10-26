@@ -144,7 +144,7 @@ Global rules:
 │ Bắt đầu từ chính ngày của bạn                │  Câu hỏi 28/38 600
 │ Mất khoảng 3 phút.                           │  Thân
 │                                              │
-│   (◷)  - - - -  (☺)  - - - -  (❦)            │  34px marks on a dashed line
+│   (◷)  ∿∿∿∿∿∿∿  (☺)  ∿∿∿∿∿∿∿  (❦)            │  34px marks on a dotted wave
 │ Kể lại      Bạn muốn trở     Gắn thói        │  Phụ nhỏ, centred, wrapping
 │ một ngày    thành ai         quen nhỏ        │  in their columns
 │                                              │
@@ -171,7 +171,7 @@ Global rules:
 - **"Xem thử với dữ liệu mẫu"** switches to the demo profile and lands on `/`.
 - **"Kể lại một ngày của tôi"** creates the bookends, still without times (see O2), and sets `onboardingStep = 'list'`.
 - **Drawing** (`DawnArt`, 2026-10-26): the moon fades as the sun rises behind the back hill (1.4 s), smoke curls from the house, and four moments of a day pop up along the path to it, a cup, a laptop, a bowl and a book, 300 ms apart; then a sprout grows by the door.
-- **The three steps** (`welcome.path`, an `<ol>` named "Các bước"): Kể lại một ngày, Bạn muốn trở thành ai, Gắn thói quen nhỏ (2026-10-26: "Kể ngày" and "Người muốn thành" did not read as Vietnamese), each under a 34px Mực tím circle with its icon (`clock`, `self`, `sprout`; the last one leaf green), joined by a dashed line. They pop in one after another from 1.2 s, 250 ms apart. The body was cut to "Mất khoảng 3 phút." since the steps say the rest.
+- **The three steps** (`welcome.path`, an `<ol>` named "Các bước"): Kể lại một ngày, Bạn muốn trở thành ai, Gắn thói quen nhỏ (2026-10-26: "Kể ngày" and "Người muốn thành" did not read as Vietnamese), each under a 34px Mực tím circle with its icon (`clock`, `self`, `sprout`; the last one leaf green), joined by a dotted wave (2026-10-26; before, a straight dashed line) that runs from the first mark's centre to the last, two waves crossing the middle mark, scaled evenly with the width. From 1.1 s the wave draws itself left to right in 1 s, and each mark bounces in (with its name fading in) as the line reaches it: 1.1 s, 1.6 s, 2.1 s. Then a small Mực tím nhạt light runs along the wave in 3 s, passing under the middle mark, every 4 s while the screen waits. Names wrap balanced over their lines. Reduced motion: the wave and the marks are there at once, no light. The body was cut to "Mất khoảng 3 phút." since the steps say the rest.
 
 ### O2 Kể lại một ngày (`#/onboarding/list`)
 
@@ -180,9 +180,7 @@ Global rules:
 │ ‹ Quay lại                                   │
 │ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬··························     │  progress "Bước 1 trên 3"
 │ Kể lại một ngày bình thường, từ lúc thức dậy │  28/38
-│ Chỉ ghi lại, chưa cần đánh giá. Mỗi dòng một │  Phụ
-│ việc. Mỗi chỗ nối giữa hai việc là một chỗ   │
-│ có thể gắn thói quen mới.                    │
+│ Mỗi dòng một việc, chưa cần đánh giá.        │  Phụ
 │                                              │
 │ 06:30  Thức dậy                              │  bookend (role wake)
 │ 06:45  Đánh răng                             │
@@ -190,8 +188,7 @@ Global rules:
 │ 07:30  Ăn sáng                               │  ← caret row highlighted
 │   Việc mới sẽ nằm sau “Ăn sáng”              │  Phụ, Mực tím
 │ 23:00  Đi ngủ                                │  bookend (role sleep)
-│ 4 việc                                       │
-│ [          Xong, tôi đã kể hết            ]  │
+│ 4 việc                  ( Xong, kể hết rồi ) │  count, hint; small pill
 ├──────────────────────────────────────────────┤
 │ Gợi ý để nhớ lại:                            │
 │ (Ra khỏi nhà)(Uống cốc nước)(Tắm)(Ăn sáng) → │  1 row, horizontal scroll
@@ -206,7 +203,7 @@ Opening, before the day is told (2026-10-25):
 ┌──────────────────────────────────────────────┐
 │ ‹ Quay lại   ▬▬▬▬▬▬▬▬▬▬▬▬····················│
 │ Kể lại một ngày bình thường, từ lúc thức dậy │
-│ Ghi lần lượt các việc …                      │  Phụ
+│ Mỗi dòng một việc, chưa cần đánh giá.        │  Phụ
 │                                              │
 │▌[--:--] Thức dậy                             │  asked: violet bar, dashed violet box, 600
 │ [--:--] Đi ngủ                               │  dashed Chì box; no caret line, count, hint or Xong
@@ -229,7 +226,7 @@ Opening, before the day is told (2026-10-25):
   - The two grids share their buttons (keyed by position, so focus stays on the cell), so a chip tapped within 400 ms of the last one is ignored, and a held Enter counts once: a double tap on 06:30 must not set the bed time to the 23:00 that took its place.
   - The input takes any other time: hidden label "Giờ thức dậy" / "Giờ đi ngủ", placeholder "Giờ khác, ví dụ: 6h20" / "… 23h15", no hint. Enter runs `parseClock`, which also reads "6 30", "6.30", "6h 30", "6 rưỡi" and, typed without diacritics, "11h dem". Unread ("sớm", or digits after the time as in "6 5") keeps the text and shows the Field error "Chưa đọc được giờ, thử gõ 6h20", which the footer's live region also reads out. Words after the time become a line at that time, first after Thức dậy for the wake question ("6h35 tắt báo thức"), last before Đi ngủ for the sleep one, where the caret stays on the line it was on. Words that name a bookend add no line: the asked one only takes the time ("6h20 thức dậy"), the other one takes it read as its own time and the open question is asked again ("11h đi ngủ" at the wake question sets Đi ngủ to 23:00).
   - A wake time earlier than `settings.dayStartMin` (04:00 by default) lowers it to that hour ("3h30" makes the day start at 03:00), or the wake time would count as the end of the day before and every later line would read "earlier than waking up".
-  - While asking, the asked bookend carries the caret's bar and 600 label; the caret line, the counter, the gentle hint and `Xong, tôi đã kể hết` are hidden. The input is not focused on entry (the title is); the answer that completes both times focuses it, so the keyboard opens for the first line. A time just set shows in Mực tím for 0.6 s, then Chì; under reduced motion it stays Chì.
+  - While asking, the asked bookend carries the caret's bar and 600 label; the caret line, the counter, the gentle hint and `Xong, kể hết rồi` are hidden. The input is not focused on entry (the title is); the answer that completes both times focuses it, so the keyboard opens for the first line. A time just set shows in Mực tím for 0.6 s, then Chì; under reduced motion it stays Chì.
 - **Input.** `enterkeyhint="next"`. Enter calls `parseTimedLine` then `addEntry` after the caret, clears the field and keeps focus. Empty input plus Enter does nothing. A timed line that names a bookend ("23h đi ngủ", "6h15 thức dậy"; for waking also "dậy", "ngủ dậy", "thức giấc", under the accent rule, so "7h dạy" is a line) sets that bookend's time instead of adding a line, without a prompt. Without a time it is an ordinary line.
 - **Caret.** It starts after the wake entry. After each add, it moves to the new entry. The caret line "Việc mới sẽ nằm sau “{label}”" is hidden while a prompt is open under that row.
 - **Tapping a row** expands it in place (row height grows, focus moves into it) with 44px text buttons: `Sửa`, `Lên`, `Xuống`, `Thêm sau việc này`, `Xóa`.
@@ -272,8 +269,9 @@ Opening, before the day is told (2026-10-25):
   - When the line just typed (the caret) really moves, the caret goes back to the row above where it was, that row stays where it was on screen (the browser would otherwise follow the moved line up the list), and a success toast says "Đã xếp “Uống cốc nước” sau “Thức dậy”". A line that stays put keeps the caret and gets no toast. An edited line keeps the old behaviour: focus returns to its row.
   - The compound prompt comes first; its answer may lead to the time question, the one case of two questions for one line.
 - **Counter.** "{n} việc", which excludes the bookends.
-- **Gentle hint** under the counter when there are fewer than 8 entries: "Một ngày thường có 10 đến 20 việc như vậy. Việc nhỏ cũng tính: tắt báo thức, rót nước."
-- **Primary button** "Xong, tôi đã kể hết". It needs at least 3 entries besides the bookends. Tapped too early, it shows "Thêm ít nhất 3 việc nữa để tiếp tục."
+- **Gentle hint** under the counter when there are fewer than 8 entries: "Thường có 10 đến 20 việc, việc nhỏ cũng tính."
+- **End row** (2026-10-26; before, a full-width primary under the hint, which took a lot of room and sat apart from the list): the counter and the hint on the left, and on the right a small primary pill "Xong, kể hết rồi" (44px, `--radius-full`, `Button size="sm"`). It needs at least 3 entries besides the bookends: until then it is dimmed (`aria-disabled`), and a tap shows under it "Kể thêm {n} việc nữa" with the number still missing. The pill drops under the text only when the row has no room for both. Sửa ngày (`Xong`) and S1 (`Tiếp`) end their list with the same row.
+- **Lead** (2026-10-26): "Mỗi dòng một việc, chưa cần đánh giá." The old three sentences took four lines; what a habit attaches to is said on O1 and on O5.
   - On success: `finishListing`, `onboardingStep = 'identity'`.
 - **Persistence.** Every add saves (debounced). Reopening the app resumes this screen with all entries.
 - **Drawings and motion** (onboarding only, 2026-10-26):
@@ -1069,7 +1067,7 @@ A list of card titles as 56px rows, then one screen per card: title, body, and a
    - The user taps the chip `Pha cà phê`. It is added with bếp, daily.
    - Typing "dậy và tắm" triggers the split prompt, and `Tách` creates "Dậy" and "Tắm".
    - Typing "7h30 ăn sáng" after an entry at 08:15 asks "Sớm hơn việc ở trên (08:15).", and `Chuyển lên` places it by its time.
-   - After at least 3 entries, the user taps `Xong, tôi đã kể hết`.
+   - After at least 3 entries, the user taps `Xong, kể hết rồi`.
 3. **O3.** The user taps the chip "đọc sách", then `Tiếp`. Alternatively `Để sau`.
 4. **O4.**
    - One tap per entry, with auto-advance.

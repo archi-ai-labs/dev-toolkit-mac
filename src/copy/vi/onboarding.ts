@@ -31,13 +31,14 @@ export const onboarding = {
 
   list: {
     title: 'Kể lại một ngày bình thường, từ lúc thức dậy',
-    lead: 'Ghi lần lượt các việc bạn làm trong một ngày, mỗi dòng một việc. Chưa cần đánh giá. Sau này, thói quen mới sẽ được gắn ngay sau một việc trong danh sách.',
+    lead: 'Mỗi dòng một việc, chưa cần đánh giá.',
     listLabel: 'Các việc trong ngày',
     caret: (label: string) => `Việc mới sẽ nằm sau “${label}”`,
     count: (n: number) => `${n} việc`,
-    fewHint: 'Một ngày thường có 10 đến 20 việc như vậy. Việc nhỏ cũng tính: tắt báo thức, rót nước.',
-    finish: 'Xong, tôi đã kể hết',
-    finishMissing: 'Cần ít nhất 3 việc giữa lúc thức dậy và lúc đi ngủ để tiếp tục.',
+    fewHint: 'Thường có 10 đến 20 việc, việc nhỏ cũng tính.',
+    /** The small button beside the count; tapped with fewer than 3 entries, it says how many are left. */
+    finish: 'Xong, kể hết rồi',
+    finishMissing: (left: number) => `Kể thêm ${left} việc nữa`,
     chipsLabel: 'Gợi ý để nhớ lại:',
     inputLabel: 'Việc tiếp theo',
     inputPlaceholder: 'Việc tiếp theo, ví dụ: Đánh răng',

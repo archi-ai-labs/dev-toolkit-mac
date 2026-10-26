@@ -871,27 +871,35 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
         {/* Nothing to count or finish before the day has its two times. */}
         {!asking && (
           <>
-            <p className={s.count}>
-              {t.count(listedCount)}
-              {onboarding && listedCount > 0 && (
-                <svg key={listedCount} className={s.spark} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-                  <path d="M10 2v5M10 13v5M2 10h5M13 10h5" />
-                </svg>
-              )}
-            </p>
-            {listedCount < FEW_LISTED && <p className={s.hint}>{t.fewHint}</p>}
-
-            <div className={s.primary}>
+            {/* One row at the end of the list: the count and its hint, then a small way on. */}
+            <div className={s.end}>
+              <div className={s.endText}>
+                <p className={s.count}>
+                  {t.count(listedCount)}
+                  {onboarding && listedCount > 0 && (
+                    <svg key={listedCount} className={s.spark} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                      <path d="M10 2v5M10 13v5M2 10h5M13 10h5" />
+                    </svg>
+                  )}
+                </p>
+                {listedCount < FEW_LISTED && <p className={s.hint}>{t.fewHint}</p>}
+              </div>
               {isRerun ? (
-                <Button variant="primary" onClick={toRerunRate}>
+                <Button size="sm" block={false} className={s.done} onClick={toRerunRate}>
                   {sr.next}
                 </Button>
               ) : isEditDay ? (
-                <Button variant="primary" onClick={() => nav.back()}>
+                <Button size="sm" block={false} className={s.done} onClick={() => nav.back()}>
                   {vi.common.done}
                 </Button>
               ) : (
-                <Button variant="primary" missing={listedCount < MIN_LISTED ? t.finishMissing : null} onClick={finish}>
+                <Button
+                  size="sm"
+                  block={false}
+                  className={s.done}
+                  missing={listedCount < MIN_LISTED ? t.finishMissing(MIN_LISTED - listedCount) : null}
+                  onClick={finish}
+                >
                   {t.finish}
                 </Button>
               )}
