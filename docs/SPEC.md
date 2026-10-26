@@ -145,8 +145,8 @@ Global rules:
 │ Mất khoảng 3 phút.                           │  Thân
 │                                              │
 │   (◷)  - - - -  (☺)  - - - -  (❦)            │  34px marks on a dashed line
-│ Một ngày    Người bạn muốn   Thói quen       │  Phụ nhỏ, centred, wrapping
-│ thường      trở thành        đầu tiên        │  in their columns
+│ Kể lại      Bạn muốn trở     Gắn thói        │  Phụ nhỏ, centred, wrapping
+│ một ngày    thành ai         quen nhỏ        │  in their columns
 │                                              │
 │ [iOS, not standalone only]                   │
 │ Trên iPhone, hãy thêm Nếp vào màn hình chính │
@@ -171,7 +171,7 @@ Global rules:
 - **"Xem thử với dữ liệu mẫu"** switches to the demo profile and lands on `/`.
 - **"Kể lại một ngày của tôi"** creates the bookends, still without times (see O2), and sets `onboardingStep = 'list'`.
 - **Drawing** (`DawnArt`, 2026-10-26): the moon fades as the sun rises behind the back hill (1.4 s), smoke curls from the house, and four moments of a day pop up along the path to it, a cup, a laptop, a bowl and a book, 300 ms apart; then a sprout grows by the door.
-- **The three steps** (`welcome.path`, an `<ol>` named "Các bước"): Một ngày thường, Người bạn muốn trở thành, Thói quen đầu tiên (2026-10-26: "Kể ngày" and "Người muốn thành" did not read as Vietnamese), each under a 34px Mực tím circle with its icon (`clock`, `self`, `sprout`; the last one leaf green), joined by a dashed line. They pop in one after another from 1.2 s, 250 ms apart. The body was cut to "Mất khoảng 3 phút." since the steps say the rest.
+- **The three steps** (`welcome.path`, an `<ol>` named "Các bước"): Kể lại một ngày, Bạn muốn trở thành ai, Gắn thói quen nhỏ (2026-10-26: "Kể ngày" and "Người muốn thành" did not read as Vietnamese), each under a 34px Mực tím circle with its icon (`clock`, `self`, `sprout`; the last one leaf green), joined by a dashed line. They pop in one after another from 1.2 s, 250 ms apart. The body was cut to "Mất khoảng 3 phút." since the steps say the rest.
 
 ### O2 Kể lại một ngày (`#/onboarding/list`)
 

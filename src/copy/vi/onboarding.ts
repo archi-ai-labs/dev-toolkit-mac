@@ -14,7 +14,7 @@ export const onboarding = {
     body: 'Mất khoảng 3 phút.',
     /** The three parts of onboarding under the drawing, as a list. */
     pathLabel: 'Các bước',
-    path: ['Một ngày thường', 'Người bạn muốn trở thành', 'Thói quen đầu tiên'],
+    path: ['Kể lại một ngày', 'Bạn muốn trở thành ai', 'Gắn thói quen nhỏ'],
     iosIntro:
       'Trên iPhone, hãy thêm Nếp vào màn hình chính trước khi bắt đầu. Những gì bạn ghi trong Safari sẽ không hiện khi mở Nếp từ màn hình chính.',
     /** Rendered as an ordered list; the numbers come from the list, not the strings. */
