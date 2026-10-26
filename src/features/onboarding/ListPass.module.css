@@ -2,7 +2,9 @@
 
 .content {
   --time-col: 44px;
-  --label-start: calc(var(--time-col) + var(--space-3));
+  --icon-col: 24px;
+  /* Time, mark, then the name: prompts and panels line up with the name. */
+  --label-start: calc(var(--time-col) + var(--space-3) + var(--icon-col) + var(--space-3));
 }
 
 .editDayTools {
@@ -246,5 +248,80 @@
   .prompt,
   .flash {
     animation: none;
+  }
+}
+
+/* O2's day strip, above the list once both times are in. */
+.strip {
+  margin-top: var(--space-4);
+}
+
+/* The entry's activity mark between the time and the name, as on Ngày but smaller. */
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-sheet);
+  color: var(--color-pencil);
+}
+
+.bookendIcon {
+  border-color: var(--color-violet);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+}
+
+/* A row just added slides up into place. */
+.added {
+  animation: slideIn 280ms var(--ease-out) both;
+}
+
+/* A small spark by the count each time it grows. */
+.spark {
+  width: 14px;
+  height: 14px;
+  margin-inline-start: var(--space-1);
+  vertical-align: -2px;
+  fill: none;
+  stroke: var(--art-sun);
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: spark 900ms var(--ease-out) both;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes spark {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .added,
+  .spark {
+    animation: none;
+  }
+
+  .spark {
+    display: none;
   }
 }

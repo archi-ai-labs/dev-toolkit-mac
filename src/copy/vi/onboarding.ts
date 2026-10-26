@@ -11,7 +11,10 @@ export const onboarding = {
 
   welcome: {
     title: 'Bắt đầu từ chính ngày của bạn',
-    body: 'Trước khi thêm thói quen mới, hãy xem một ngày bình thường của bạn đang có những gì. Mất khoảng 3 phút.',
+    body: 'Mất khoảng 3 phút.',
+    /** The three parts of onboarding under the drawing, as a list. */
+    pathLabel: 'Các bước',
+    path: ['Một ngày thường', 'Người bạn muốn trở thành', 'Thói quen đầu tiên'],
     iosIntro:
       'Trên iPhone, hãy thêm Nếp vào màn hình chính trước khi bắt đầu. Những gì bạn ghi trong Safari sẽ không hiện khi mở Nếp từ màn hình chính.',
     /** Rendered as an ordered list; the numbers come from the list, not the strings. */
@@ -39,6 +42,8 @@ export const onboarding = {
     inputLabel: 'Việc tiếp theo',
     inputPlaceholder: 'Việc tiếp theo, ví dụ: Đánh răng',
     inputHint: 'Nhớ giờ thì gõ luôn: 6h45 đánh răng',
+    /** Typed out in the empty field before the first entry, to show the form inputHint describes. */
+    inputExample: '6h45 đánh răng',
     /** Before the day is told, the footer asks for the two bookend times, one question at a time. The
      *  question names the grid of time chips; the input takes any other time. */
     askWake: 'Mấy giờ bạn thức dậy?',
@@ -110,10 +115,14 @@ export const onboarding = {
   },
 
   rate: {
-    question: 'Việc này có giúp bạn trở thành người bạn muốn không?',
+    /** Before the person, who is drawn in their own colour (peopleParts). */
+    questionLead: 'Việc này có giúp bạn thành',
+    question: (people: string) => `Việc này có giúp bạn thành ${people}?`,
     questionNoIdentity: 'Về lâu dài, việc này có giúp bạn không?',
     firstNote: 'Không có đúng sai. Cùng một việc có thể tốt với người này và không tốt với người khác.',
     counter: (i: number, n: number) => `Việc ${i} trên ${n}`,
+    /** Under each jar's name: how many entries it holds. */
+    jarCount: (n: number) => `${n} việc`,
     listLabel: 'Các việc trong ngày',
     rated: (spoken: string) => `đánh giá: ${spoken}`,
     unrated: 'chưa đánh giá',

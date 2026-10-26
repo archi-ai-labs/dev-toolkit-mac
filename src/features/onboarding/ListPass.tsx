@@ -47,6 +47,8 @@ import {
   sameText,
   splitCompound,
 } from '../../domain/text';
+import { shownIcon } from '../../domain/activityIcon';
+import { dayRel } from '../../domain/time';
 import type { AnchorRef, AppData, Id, Minute, ScorecardEntry } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
 import { newId } from '../../platform/ids';
@@ -56,8 +58,11 @@ import { dismissToast, showToast } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { ChipRow, Field, TextInput } from '../../ui/Field';
+import { Icon } from '../../ui/Icon';
 import { Screen, StepHeader } from '../../ui/Layout';
+import { IconGlyph } from '../scorecard/IconPicker';
 import { rerunBaseNow } from '../scorecard/rerun';
+import { DayStrip, RoomArt } from './art';
 import { chipByKey, chipsFor } from './chips';
 import { EntryEditor } from './EntryEditor';
 import { markRateOpenedFromList, useStepTo } from './flow';
@@ -159,6 +164,31 @@ function useElementHeight(ref: RefObject<HTMLElement | null>): number {
   return height;
 }
 
+/** Types `example` into the empty field's placeholder, twice, to show the form of a line before the
+ *  first one is typed; null once done, with nothing to show, or under reduced motion. */
+function useTypedExample(example: string | null): string | null {
+  const [shown, setShown] = useState<string | null>(null);
+  useEffect(() => {
+    if (!example || prefersReducedMotion()) return;
+    let tick = 0;
+    let round = 0;
+    const timer = setInterval(() => {
+      tick += 1;
+      if (tick <= example.length) setShown(example.slice(0, tick));
+      else if (tick > example.length + 12) {
+        tick = 0;
+        round += 1;
+        if (round >= 2) {
+          clearInterval(timer);
+          setShown(null);
+        }
+      }
+    }, 110);
+    return () => clearInterval(timer);
+  }, [example]);
+  return example ? shown : null;
+}
+
 /** O2 Kể lại một ngày (#/onboarding/list); also #/edit-day with mode 'editDay' (title "Sửa ngày bình thường"),
  *  and S1 #/scorecard/again with mode 'rerun' (SPEC §14.4). SPEC §4 O2, T4. */
 export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
@@ -178,6 +208,8 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
   const lastRunOn = useAppStore((st) => (isRerun ? latestRun(st.data)?.on : undefined));
 
   const [caretId, setCaretId] = useState<Id | null>(null);
+  /** The row just added: it slides in, and its dot pulses on the day strip. */
+  const [addedId, setAddedId] = useState<Id | null>(null);
   const [expandedId, setExpandedId] = useState<Id | null>(null);
   const [editingId, setEditingId] = useState<Id | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
@@ -259,8 +291,30 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
     [isEditDay, allEntries, dayStartMin],
   );
 
+  const onboarding = props.mode === 'onboarding';
+  // The day strip: each listed entry by its time between waking up and going to bed; one without a
+  // time sits just after the entry above it.
+  const dayPoints = useMemo(() => {
+    const wakeMin = entries.find((e) => e.role === 'wake')?.timeMin;
+    const sleepMin = entries.find((e) => e.role === 'sleep')?.timeMin;
+    if (wakeMin === undefined || sleepMin === undefined) return [];
+    const start = dayRel(wakeMin, dayStartMin);
+    const span = Math.max(1, dayRel(sleepMin, dayStartMin) - start);
+    const points: { id: Id; at: number }[] = [];
+    for (const e of entries) {
+      if (e.role) continue;
+      const last = points.at(-1)?.at ?? 0;
+      const at = e.timeMin === undefined ? Math.min(1, last + 0.02) : (dayRel(e.timeMin, dayStartMin) - start) / span;
+      points.push({ id: e.id, at });
+    }
+    return points;
+  }, [entries, dayStartMin]);
+  const newestPoint = dayPoints.findIndex((d) => d.id === addedId);
+  const typedExample = useTypedExample(onboarding && !asking && listedCount === 0 && text === '' ? t.inputExample : null);
+
   const moveCaretTo = (id: Id) => {
     setCaretId(id);
+    setAddedId(id);
     pendingScroll.current = id;
   };
 
@@ -687,7 +741,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
               [c['aria-describedby'], caretLineShown ? caretLineId : undefined].filter(Boolean).join(' ') || undefined
             }
             value={text}
-            placeholder={ask ? t.askOther(ask.example) : t.inputPlaceholder}
+            placeholder={ask ? t.askOther(ask.example) : (typedExample ?? t.inputPlaceholder)}
             enterKeyHint="next"
             autoComplete="off"
             autoCapitalize="sentences"
@@ -722,7 +776,8 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
       titleSize="question"
       focusTitle
       header={header}
-      lead={lead}
+      art={asking ? <RoomArt time={asking} /> : undefined}
+      lead={asking ? undefined : lead}
       footer={footer}
     >
       <div className={s.content} style={{ '--list-footer-h': `${Math.round(footerHeight)}px` } as CSSProperties}>
@@ -734,6 +789,12 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
               </Button>
             )}
             {inverted.size > 0 && <p className={s.hint}>{vi.onboarding.editDay.inversions(inverted.size)}</p>}
+          </div>
+        )}
+
+        {onboarding && !asking && (
+          <div className={s.strip}>
+            <DayStrip points={dayPoints.map((d) => d.at)} newest={newestPoint >= 0 ? newestPoint : undefined} />
           </div>
         )}
 
@@ -763,7 +824,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
                   if (el) items.current.set(e.id, el);
                   else items.current.delete(e.id);
                 }}
-                className={cx(s.item, (isCaret || isAsked) && s.caretItem, isAsked && s.asked)}
+                className={cx(s.item, (isCaret || isAsked) && s.caretItem, isAsked && s.asked, addedId === e.id && s.added)}
               >
                 <button
                   type="button"
@@ -778,6 +839,13 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
                     onAnimationEnd={() => setFlashId(null)}
                   >
                     {noTime ? t.noTimeMark : time}
+                  </span>
+                  <span className={cx(s.icon, e.role && s.bookendIcon)} aria-hidden="true">
+                    {e.role ? (
+                      <Icon name={e.role === 'wake' ? 'sunrise' : 'moon'} size={14} />
+                    ) : (
+                      <IconGlyph icon={shownIcon(e)} plain="dot" size={14} />
+                    )}
                   </span>
                   <span className={s.labelCol}>
                     <span className={s.label}>{e.label}</span>
@@ -803,7 +871,14 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
         {/* Nothing to count or finish before the day has its two times. */}
         {!asking && (
           <>
-            <p className={s.count}>{t.count(listedCount)}</p>
+            <p className={s.count}>
+              {t.count(listedCount)}
+              {onboarding && listedCount > 0 && (
+                <svg key={listedCount} className={s.spark} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                  <path d="M10 2v5M10 13v5M2 10h5M13 10h5" />
+                </svg>
+              )}
+            </p>
             {listedCount < FEW_LISTED && <p className={s.hint}>{t.fewHint}</p>}
 
             <div className={s.primary}>

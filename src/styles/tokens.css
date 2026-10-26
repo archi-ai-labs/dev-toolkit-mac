@@ -66,6 +66,41 @@
   --toast-success: #1F7A4A;
   --toast-error: #A3312A;
   --toast-on-tone: #FFFFFF;
+  /* Onboarding drawings (features/onboarding/art): flat shapes, decorative only, never carrying text.
+     The ink lines, the sun and the leaves keep their colours in both themes; the scenery and the rice
+     grain (O3's Hạt nếp) follow the paper. */
+  --art-violet: #8E74E8;
+  --art-violet-deep: #6C55C9;
+  --art-lavender: #B7A8F2;
+  --art-sun: #F2B33D;
+  --art-sun-deep: #C9862A;
+  --art-sun-light: #FFE2A3;
+  --art-leaf: #6DBB84;
+  --art-leaf-deep: #4E9B66;
+  --art-leaf-light: #A6DDB3;
+  --art-ink: #2E2747;
+  --art-cheek: rgb(255 138 91 / 0.45);
+  --art-grain: #FFF9EC;
+  --art-grain-shade: #F0E4C8;
+  --art-grain-edge: #D8C8A4;
+  --art-white: #FFFFFF;
+  --art-hill-back: #E2DAF7;
+  --art-hill-front: #D3C7F3;
+  --art-grass: #B9ABE8;
+  --art-frame: #C9BEF0;
+  --art-wood: #B3A7DA;
+  --art-wood-deep: #9E91CC;
+  --art-leg: #8C80BA;
+  --art-star: #9C8FD6;
+  --art-shadow: rgb(29 26 43 / 0.14);
+  --art-glass: rgb(90 60 180 / 0.05);
+  --art-dawn-top: #B7A6F0;
+  --art-dawn-bottom: #FFC3A6;
+  --art-night-top: #3B3478;
+  --art-night-bottom: #5D51AC;
+  --art-far-hill: #8A7CC9;
+  --art-far-hill-night: #2A2458;
+  --art-clock-face: #FFF6E5;
 
   /* type (Be Vietnam Pro only) */
   --font-ui: 'Be Vietnam Pro', system-ui, sans-serif;
@@ -155,6 +190,33 @@
     --moon: #E8E4FF;
     --shadow-float: 0 6px 20px rgb(0 0 0 / 0.45);
     --toast-error: #B23A33;
+    --art-violet: #A890FF;
+    --art-violet-deep: #8A72E6;
+    --art-lavender: #CFC4FF;
+    --art-sun: #F0B65C;
+    --art-sun-deep: #C9922F;
+    --art-leaf: #8BCB9A;
+    --art-leaf-deep: #6FB585;
+    --art-grain: #F4EEDF;
+    --art-grain-shade: #DDD2BA;
+    --art-grain-edge: #C9BC9F;
+    --art-white: #ECEAF6;
+    --art-hill-back: #2B2550;
+    --art-hill-front: #3A3266;
+    --art-grass: #5B4F94;
+    --art-frame: #3A3266;
+    --art-wood: #5B5480;
+    --art-wood-deep: #433D63;
+    --art-leg: #3A3550;
+    --art-star: #E8E4FF;
+    --art-shadow: rgb(0 0 0 / 0.3);
+    --art-glass: rgb(255 255 255 / 0.05);
+    --art-dawn-top: #4A3D8F;
+    --art-dawn-bottom: #C86A6E;
+    --art-night-top: #1B1640;
+    --art-night-bottom: #3A2F78;
+    --art-far-hill: #2B2550;
+    --art-far-hill-night: #17132F;
   }
 }
 
@@ -203,4 +265,31 @@
   --moon: #E8E4FF;
   --shadow-float: 0 6px 20px rgb(0 0 0 / 0.45);
   --toast-error: #B23A33;
+  --art-violet: #A890FF;
+  --art-violet-deep: #8A72E6;
+  --art-lavender: #CFC4FF;
+  --art-sun: #F0B65C;
+  --art-sun-deep: #C9922F;
+  --art-leaf: #8BCB9A;
+  --art-leaf-deep: #6FB585;
+  --art-grain: #F4EEDF;
+  --art-grain-shade: #DDD2BA;
+  --art-grain-edge: #C9BC9F;
+  --art-white: #ECEAF6;
+  --art-hill-back: #2B2550;
+  --art-hill-front: #3A3266;
+  --art-grass: #5B4F94;
+  --art-frame: #3A3266;
+  --art-wood: #5B5480;
+  --art-wood-deep: #433D63;
+  --art-leg: #3A3550;
+  --art-star: #E8E4FF;
+  --art-shadow: rgb(0 0 0 / 0.3);
+  --art-glass: rgb(255 255 255 / 0.05);
+  --art-dawn-top: #4A3D8F;
+  --art-dawn-bottom: #C86A6E;
+  --art-night-top: #1B1640;
+  --art-night-bottom: #3A2F78;
+  --art-far-hill: #2B2550;
+  --art-far-hill-night: #17132F;
 }

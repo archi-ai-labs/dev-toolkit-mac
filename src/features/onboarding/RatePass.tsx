@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { depthNow, paths, useNav, type Nav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { formatMin } from '../../copy/format';
-import { identityLine } from '../../copy/sentences';
+import { peopleParts } from '../../copy/sentences';
+import { shownIcon } from '../../domain/activityIcon';
 import { finishRating, rateEntry, updateEntry } from '../../domain/commands';
 import type { Id, Rating, ScorecardEntry } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
@@ -11,13 +12,18 @@ import { useActiveIdentities, useSortedEntries } from '../../store/selectors';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Field, ScheduleField, TextInput } from '../../ui/Field';
+import { Icon } from '../../ui/Icon';
 import { PinnedFooter, StepHeader, VisuallyHidden } from '../../ui/Layout';
+import { IconGlyph } from '../scorecard/IconPicker';
 import { rerunBaseNow, useFinishRerun } from '../scorecard/rerun';
+import { Jar } from './art';
 import { clearRateOpenedFromList, useStepTo, wasRateOpenedFromList } from './flow';
 import s from './RatePass.module.css';
 
 const RATINGS: readonly Rating[] = ['+', '=', '-'];
 const ADVANCE_MS = 200;
+/** The first-run pass shows one card at a time; a rating sends it into its jar before the next. */
+const FLY_MS = 420;
 
 type Panel = 'reason' | 'schedule' | null;
 
@@ -50,6 +56,9 @@ export function RatePass(props: { mode: RatePassMode }) {
   // its finish label and what finishing does.
   const isEditDay = props.mode !== 'onboarding';
   const isRerun = props.mode === 'rerun';
+  // The first run asks one card at a time and drops it into a jar; Sửa ngày and S2 keep the whole list,
+  // where earlier answers stay in view.
+  const cardMode = props.mode === 'onboarding';
   const nav = useNav();
   const stepTo = useStepTo();
   const finishRerun = useFinishRerun();
@@ -69,6 +78,8 @@ export function RatePass(props: { mode: RatePassMode }) {
   const typingReason = typing && panel === 'reason';
 
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
   const items = useRef(new Map<Id, HTMLLIElement>());
   const radios = useRef<(HTMLButtonElement | null)[]>([]);
@@ -129,11 +140,12 @@ export function RatePass(props: { mode: RatePassMode }) {
   useEffect(() => {
     if (!focusPanel.current || !panel || !focused) return;
     focusPanel.current = false;
-    const li = items.current.get(focused.id);
+    // One panel at a time: under the focused row, or under the card in the first run.
+    const root = screenRef.current;
     const target =
       panel === 'reason'
-        ? li?.querySelector<HTMLElement>('[data-panel] input')
-        : li?.querySelector<HTMLElement>('[data-panel] [role="radio"][tabindex="0"]');
+        ? root?.querySelector<HTMLElement>('[data-panel] input')
+        : root?.querySelector<HTMLElement>('[data-panel] [role="radio"][tabindex="0"]');
     target?.focus();
   }, [panel, focused]);
 
@@ -150,9 +162,31 @@ export function RatePass(props: { mode: RatePassMode }) {
     apply(rateEntry, { id: focused.id, rating, note });
     clearTimeout(advanceTimer.current);
     const next = index + 1;
-    // The pause lets the chosen button show as selected before the next entry takes over.
-    if (prefersReducedMotion()) goTo(next);
-    else advanceTimer.current = setTimeout(() => goTo(next), ADVANCE_MS);
+    // The pause lets the chosen button show as selected before the next entry takes over; in the first
+    // run the card flies into the jar meanwhile.
+    if (prefersReducedMotion()) {
+      goTo(next);
+      return;
+    }
+    if (cardMode) flyToJar(rating);
+    advanceTimer.current = setTimeout(() => goTo(next), cardMode ? FLY_MS : ADVANCE_MS);
+  };
+
+  const flyToJar = (rating: Rating) => {
+    const card = cardRef.current;
+    const jar = radios.current[RATINGS.indexOf(rating)];
+    if (!card || !jar || typeof card.animate !== 'function') return;
+    const from = card.getBoundingClientRect();
+    const to = jar.getBoundingClientRect();
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 3 - (from.top + from.height / 2);
+    card.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(0.2) rotate(-14deg)`, opacity: 0 },
+      ],
+      { duration: FLY_MS, easing: 'cubic-bezier(0.45, 0, 0.75, 1)', fill: 'forwards' },
+    );
   };
 
   const openPanel = (p: Exclude<Panel, null>) => {
@@ -216,13 +250,55 @@ export function RatePass(props: { mode: RatePassMode }) {
     radios.current[to]?.focus();
   };
 
-  const question = statements.length > 0 ? t.question : t.questionNoIdentity;
+  const people = peopleParts(statements);
+  const jarCounts: Record<Rating, number> = { '+': 0, '=': 0, '-': 0 };
+  for (const e of entries) if (e.rating) jarCounts[e.rating] += 1;
   const counter = focused ? t.counter(index + 1, total) : '';
 
   if (emptyAtOpen) return null;
 
+  const renderPanel = (e: ScorecardEntry) =>
+    panel === 'reason' ? (
+      <div data-panel className={cx(s.panel, cardMode && s.cardPanel)}>
+        <Field label={t.reasonLabel}>
+          {(c) => (
+            <TextInput
+              {...c}
+              value={reason}
+              autoComplete="off"
+              autoCapitalize="sentences"
+              enterKeyHint="done"
+              onChange={(ev) => setReason(ev.target.value)}
+              onFocus={() => setTyping(true)}
+              onBlur={() => {
+                setTyping(false);
+                saveReason();
+              }}
+              onKeyDown={(ev) => {
+                if (!isPlainEnter(ev)) return;
+                ev.preventDefault();
+                saveReason();
+                // Done typing: the next step is the rating, and leaving the field closes the keyboard.
+                radios.current[tabStop]?.focus();
+              }}
+            />
+          )}
+        </Field>
+      </div>
+    ) : panel === 'schedule' ? (
+      <div data-panel className={cx(s.panel, s.panelWide)}>
+        <ScheduleField
+          label={t.scheduleLabel}
+          value={e.schedule}
+          onChange={(schedule) => apply(updateEntry, { id: e.id, patch: { schedule } })}
+        />
+      </div>
+    ) : null;
+
+  const left = total - index - 1;
+
   return (
-    <div className={cx(s.screen, typingReason && s.typing)}>
+    <div ref={screenRef} className={cx(s.screen, typingReason && s.typing)}>
       {/* Only the question part is sticky: with the header in it as well, the pinned layers left no room
           for the focused row on a short phone. */}
       <div className={s.header}>
@@ -236,84 +312,77 @@ export function RatePass(props: { mode: RatePassMode }) {
       <div className={s.top}>
         {focused && <p className={s.counter}>{counter}</p>}
         <h1 ref={titleRef} id={questionId} tabIndex={-1} className={s.question}>
-          {question}
+          {people.length > 0 ? (
+            <>
+              {t.questionLead}{' '}
+              {people.map((p, i) => (p.own ? <span key={i} className={s.own}>{p.text}</span> : p.text))}?
+            </>
+          ) : (
+            t.questionNoIdentity
+          )}
         </h1>
-        {statements.length > 0 && <p className={s.identity}>{identityLine(statements)}</p>}
       </div>
 
       {!anyRated && <p className={s.note}>{t.firstNote}</p>}
 
-      <ol className={s.list} aria-label={t.listLabel}>
-        {entries.map((e, i) => {
-          const isFocused = i === index;
-          const time = e.timeMin === undefined ? '' : formatMin(e.timeMin);
-          const ratingText = e.rating ? t.rated(vi.common.ratingSpoken[e.rating]) : t.unrated;
-          return (
-            <li
-              key={e.id}
-              ref={(el) => {
-                if (el) items.current.set(e.id, el);
-                else items.current.delete(e.id);
-              }}
-              className={s.item}
-            >
-              <button
-                type="button"
-                className={cx(s.row, isFocused && s.focused)}
-                aria-current={isFocused || undefined}
-                aria-label={[time, e.label, ratingText].filter(Boolean).join(', ')}
-                onClick={() => goTo(i)}
+      {cardMode && focused ? (
+        <div className={s.cardArea}>
+          <div className={s.stack}>
+            {left > 1 && <div className={cx(s.card, s.back2)} aria-hidden="true" />}
+            {left > 0 && <div className={cx(s.card, s.back1)} aria-hidden="true" />}
+            <div key={focused.id} ref={cardRef} className={cx(s.card, s.front)}>
+              <span className={s.cardIcon} aria-hidden="true">
+                {focused.role ? (
+                  <Icon name={focused.role === 'wake' ? 'sunrise' : 'moon'} size={26} />
+                ) : (
+                  <IconGlyph icon={shownIcon(focused)} plain="dot" size={26} />
+                )}
+              </span>
+              <span id={labelId(index)} className={s.cardLabel}>
+                {focused.label}
+              </span>
+              {focused.timeMin !== undefined && <span className={s.cardTime}>{formatMin(focused.timeMin)}</span>}
+            </div>
+          </div>
+          {renderPanel(focused)}
+        </div>
+      ) : (
+        <ol className={s.list} aria-label={t.listLabel}>
+          {entries.map((e, i) => {
+            const isFocused = i === index;
+            const time = e.timeMin === undefined ? '' : formatMin(e.timeMin);
+            const ratingText = e.rating ? t.rated(vi.common.ratingSpoken[e.rating]) : t.unrated;
+            return (
+              <li
+                key={e.id}
+                ref={(el) => {
+                  if (el) items.current.set(e.id, el);
+                  else items.current.delete(e.id);
+                }}
+                className={s.item}
               >
-                <span className={s.time}>{time}</span>
-                <span id={labelId(i)} className={s.label}>
-                  {e.label}
-                </span>
-                <span className={s.glyph} aria-hidden="true">
-                  {e.rating ? vi.common.ratingGlyph[e.rating] : ''}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  className={cx(s.row, isFocused && s.focused)}
+                  aria-current={isFocused || undefined}
+                  aria-label={[time, e.label, ratingText].filter(Boolean).join(', ')}
+                  onClick={() => goTo(i)}
+                >
+                  <span className={s.time}>{time}</span>
+                  <span id={labelId(i)} className={s.label}>
+                    {e.label}
+                  </span>
+                  <span className={s.glyph} aria-hidden="true">
+                    {e.rating ? vi.common.ratingGlyph[e.rating] : ''}
+                  </span>
+                </button>
 
-              {isFocused && panel === 'reason' && (
-                <div data-panel className={s.panel}>
-                  <Field label={t.reasonLabel}>
-                    {(c) => (
-                      <TextInput
-                        {...c}
-                        value={reason}
-                        autoComplete="off"
-                        autoCapitalize="sentences"
-                        enterKeyHint="done"
-                        onChange={(ev) => setReason(ev.target.value)}
-                        onFocus={() => setTyping(true)}
-                        onBlur={() => {
-                          setTyping(false);
-                          saveReason();
-                        }}
-                        onKeyDown={(ev) => {
-                          if (!isPlainEnter(ev)) return;
-                          ev.preventDefault();
-                          saveReason();
-                          // Done typing: the next step is the rating, and leaving the field closes the keyboard.
-                          radios.current[tabStop]?.focus();
-                        }}
-                      />
-                    )}
-                  </Field>
-                </div>
-              )}
-              {isFocused && panel === 'schedule' && (
-                <div data-panel className={cx(s.panel, s.panelWide)}>
-                  <ScheduleField
-                    label={t.scheduleLabel}
-                    value={e.schedule}
-                    onChange={(schedule) => apply(updateEntry, { id: e.id, patch: { schedule } })}
-                  />
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+                {isFocused && renderPanel(e)}
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       <VisuallyHidden>
         <span aria-live="polite">{focused ? `${counter}, ${focused.label}` : ''}</span>
@@ -322,7 +391,12 @@ export function RatePass(props: { mode: RatePassMode }) {
       <PinnedFooter sticky={!typingReason}>
         <div ref={footerRef} className={s.zone}>
           {focused ? (
-            <div role="radiogroup" aria-labelledby={questionId} aria-describedby={labelId(index)} className={s.ratings}>
+            <div
+              role="radiogroup"
+              aria-labelledby={questionId}
+              aria-describedby={labelId(index)}
+              className={cx(s.ratings, cardMode && !anyRated && s.invite)}
+            >
               {RATINGS.map((r, i) => (
                 <button
                   key={r}
@@ -333,15 +407,25 @@ export function RatePass(props: { mode: RatePassMode }) {
                   role="radio"
                   aria-checked={focused.rating === r}
                   tabIndex={i === tabStop ? 0 : -1}
+                  aria-describedby={`${ids}-jar-${i}`}
                   className={s.rating}
                   onClick={() => rate(r)}
                   onKeyDown={onRadioKey(i)}
                 >
-                  <span className={s.ratingGlyph} aria-hidden="true">
-                    {vi.common.ratingGlyph[r]}
+                  <span className={s.jar} aria-hidden="true">
+                    <Jar count={jarCounts[r]} tone={r === '+' ? 'violet' : 'pencil'} />
                   </span>
-                  <span>{vi.common.ratingLabel[r]}</span>
+                  <span className={s.jarLabel}>
+                    <span aria-hidden="true">{vi.common.ratingGlyph[r]} </span>
+                    {vi.common.ratingLabel[r]}
+                  </span>
                 </button>
+              ))}
+              {/* Outside the buttons so the count is their description, not part of their name. */}
+              {RATINGS.map((r, i) => (
+                <span key={r} id={`${ids}-jar-${i}`} hidden>
+                  {t.jarCount(jarCounts[r])}
+                </span>
               ))}
             </div>
           ) : (

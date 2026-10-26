@@ -484,9 +484,15 @@ describe('O4 rate pass', () => {
     renderAt('/onboarding/rate', <RatePass mode="onboarding" />);
     expect(screen.getByText(t.rate.firstNote)).toBeInTheDocument();
     expect(screen.getByText(t.rate.counter(1, 4))).toBeInTheDocument();
-    await user.click(within(ratingGroup()).getByRole('radio', { name: copy.common.ratingLabel['+'] }));
+    const plus = within(ratingGroup()).getByRole('radio', { name: copy.common.ratingLabel['+'] });
+    expect(plus).toHaveAccessibleDescription(t.rate.jarCount(0));
+    await user.click(plus);
     expect(sortedEntries(data().entries)[0]?.rating).toBe('+');
     expect(screen.getByText(t.rate.counter(2, 4))).toBeInTheDocument();
+    // Each jar says how many entries went into it.
+    expect(within(ratingGroup()).getByRole('radio', { name: copy.common.ratingLabel['+'] })).toHaveAccessibleDescription(
+      t.rate.jarCount(1),
+    );
     expect(screen.queryByText(t.rate.firstNote)).not.toBeInTheDocument();
 
     // The header's "‹ Quay lại" leaves the step; the one under the answers goes to the previous entry.
@@ -511,7 +517,7 @@ describe('O4 rate pass', () => {
   it('asks about the identity when there is one', () => {
     act(() => void apply(upsertIdentity, { statement: 'đọc sách' }));
     renderAt('/onboarding/rate', <RatePass mode="onboarding" />);
-    expect(screen.getByRole('radiogroup', { name: t.rate.question })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: t.rate.question('người đọc sách') })).toBeInTheDocument();
   });
 
   it('finishes with Xem tổng kết after the last entry', async () => {

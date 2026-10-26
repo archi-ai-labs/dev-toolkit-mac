@@ -276,7 +276,8 @@ export function ScheduleField({ label, value, onChange, hideLabel }: ScheduleFie
  *  becomes aria-pressed. */
 export interface ChipRowProps {
   label?: string;
-  chips: readonly { key: string; label: string; selected?: boolean }[];
+  /** `className` adds a screen's own touch to one chip (O3 lights them in turn with its drawing). */
+  chips: readonly { key: string; label: string; selected?: boolean; className?: string }[];
   onPick: (key: string) => void;
   layout?: 'scroll' | 'grid';
 }
@@ -299,7 +300,7 @@ export function ChipRow({ label, chips, onPick, layout = 'scroll' }: ChipRowProp
           <button
             key={c.key}
             type="button"
-            className={cx(styles.chip, c.selected && styles.selected)}
+            className={cx(styles.chip, c.selected && styles.selected, c.className)}
             aria-pressed={c.selected}
             data-label={c.label}
             onClick={() => onPick(c.key)}

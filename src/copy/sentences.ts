@@ -102,6 +102,12 @@ export function identityParts(statements: readonly string[], period = true): { t
   return parts;
 }
 
+/** identityParts without "Tôi là": "người đọc sách và người giữ sức khỏe", for a sentence that names
+ *  the person mid-way (O4's question). [] -> []. */
+export function peopleParts(statements: readonly string[]): { text: string; own: boolean }[] {
+  return identityParts(statements, false).map((p, i) => (i === 0 ? { text: 'người ', own: false } : p));
+}
+
 /** "a", "a và b", "a, b và c". */
 function joinVi(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');

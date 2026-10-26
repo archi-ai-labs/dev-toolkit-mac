@@ -18,6 +18,8 @@ export interface ScreenProps {
   /** Line under the title, Phụ size. */
   lead?: ReactNode;
   header?: ReactNode;
+  /** A drawing above the title (the onboarding steps). Decorative: it carries no text. */
+  art?: ReactNode;
   footer?: ReactNode;
   focusTitle?: boolean;
   /** With focusTitle: focus the title again whenever this changes (e.g. the route's id). */
@@ -35,6 +37,7 @@ export function Screen({
   hideTitle,
   lead,
   header,
+  art,
   footer,
   focusTitle,
   focusKey,
@@ -53,6 +56,7 @@ export function Screen({
   return (
     <div className={cx(styles.screen, footer ? styles.hasFooter : styles.noFooter)}>
       {header && <div className={styles.header}>{header}</div>}
+      {art && <div className={styles.art}>{art}</div>}
       <h1
         ref={setTitleRef}
         tabIndex={-1}

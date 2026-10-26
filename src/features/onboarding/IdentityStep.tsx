@@ -7,10 +7,14 @@ import { apply, useAppStore } from '../../store/appStore';
 import { Button } from '../../ui/Button';
 import { ChipRow, Field, TextInput } from '../../ui/Field';
 import { Screen, StepHeader } from '../../ui/Layout';
+import { DreamArt } from './art';
 import { useStepTo } from './flow';
 import s from './IdentityStep.module.css';
 
 const MAX_STATEMENTS = 3;
+
+/** While nothing is written, each chip lights up as the drawing dreams of it. */
+const CUES = [s.cue0, s.cue1, s.cue2, s.cue3, s.cue4, s.cue5];
 
 interface Row {
   key: number;
@@ -132,6 +136,10 @@ export function IdentityStep() {
   };
 
   const activeStatement = cleanStatement(rows.find((r) => r.key === activeKey)?.statement ?? '');
+  // The drawing dreams of every chip in turn until something is written, then of the chip it matches,
+  // or of a sparkle for words of the user's own.
+  const chipIndex = (t.chips as readonly string[]).indexOf(activeStatement);
+  const dream = activeStatement === '' ? undefined : chipIndex >= 0 ? chipIndex : ('own' as const);
 
   const header = <StepHeader step={2} total={3} onBack={() => stepTo('list')} />;
 
@@ -147,7 +155,7 @@ export function IdentityStep() {
   );
 
   return (
-    <Screen title={t.title} titleSize="question" focusTitle header={header} footer={footer}>
+    <Screen title={t.title} titleSize="question" focusTitle header={header} art={<DreamArt dream={dream} />} footer={footer}>
       <p className={s.body}>{t.body}</p>
 
       <div className={s.statements}>
@@ -209,7 +217,12 @@ export function IdentityStep() {
 
       <div className={s.chips}>
         <ChipRow
-          chips={t.chips.map((chip) => ({ key: chip, label: chip, selected: chip === activeStatement }))}
+          chips={t.chips.map((chip, i) => ({
+            key: chip,
+            label: chip,
+            selected: chip === activeStatement,
+            className: dream === undefined ? CUES[i] : undefined,
+          }))}
           onPick={(chip) => setStatement(activeKey, chip)}
         />
       </div>

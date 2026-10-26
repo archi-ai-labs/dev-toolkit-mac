@@ -1,5 +1,14 @@
-/* The counts as tiles in the lead slot (8px under the title, +4px here): a number over its label, with
-   the glyph of the rating button just tapped. Equal columns; one tile alone hugs the left edge. */
+/* The paper pieces fall from the title down over the jars. */
+.counts {
+  position: relative;
+}
+
+.counts > svg {
+  inset-block-start: -72px;
+}
+
+/* The counts in the lead slot (8px under the title, +4px here): a jar per rating with its label under
+   it, then a number tile for what is not rated. Equal columns; one tile alone hugs the left edge. */
 .tiles {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -16,6 +25,25 @@
 .tile {
   display: grid;
   min-inline-size: 0;
+}
+
+/* Beside the jars the number tile sits level with their labels. */
+.jarTile + .tile {
+  align-content: end;
+  text-align: center;
+}
+
+.jarTile {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.jar {
+  display: block;
+  inline-size: 64px;
 }
 
 .number {

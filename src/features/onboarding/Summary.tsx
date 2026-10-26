@@ -13,6 +13,7 @@ import { Screen, SectionHeading, VisuallyHidden } from '../../ui/Layout';
 import { ActionRow, ActionRows } from '../../ui/SheetPages';
 import { useStartBreak } from '../break/start';
 import { AnchorSuggestions } from './AnchorSuggestions';
+import { Confetti, Jar } from './art';
 import { useFirstHabitAnchors } from './flow';
 import s from './Summary.module.css';
 
@@ -80,16 +81,26 @@ export function Summary() {
       titleSize="question"
       focusTitle
       lead={
-        <>
+        <div className={s.counts}>
           <VisuallyHidden>{vi.onboarding.counts(counts.plus, counts.minus, counts.neutral, counts.unrated)}</VisuallyHidden>
+          {/* The three jars of the rating step, poured again with what went into each. */}
           <div className={cx(s.tiles, !rated && s.single)} aria-hidden="true">
             {rated &&
               RATINGS.map((r) => (
-                <Tile key={r} value={tileValue[r]} label={vi.today.entry.ratingShort[r]} glyph={vi.common.ratingGlyph[r]} />
+                <div key={r} className={s.jarTile}>
+                  <span className={s.jar}>
+                    <Jar count={tileValue[r]} tone={r === '+' ? 'violet' : 'pencil'} pour />
+                  </span>
+                  <span className={s.label}>
+                    <span className={s.glyph}>{vi.common.ratingGlyph[r]}</span>
+                    {vi.today.entry.ratingShort[r]}
+                  </span>
+                </div>
               ))}
             {counts.unrated > 0 && <Tile value={counts.unrated} label={t.unrated} />}
           </div>
-        </>
+          {rated && <Confetti />}
+        </div>
       }
     >
       <section className={s.attach} aria-labelledby={headingId}>

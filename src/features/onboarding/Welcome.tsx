@@ -6,9 +6,14 @@ import { isIOS, isNative, isStandalone } from '../../platform/env';
 import { apply } from '../../store/appStore';
 import { switchProfile } from '../../store/persistence';
 import { Button } from '../../ui/Button';
+import { Icon, type IconName } from '../../ui/Icon';
 import { Screen } from '../../ui/Layout';
+import { DawnArt } from './art';
 import { useStepTo } from './flow';
 import s from './Welcome.module.css';
+
+/** One small mark per part of onboarding, in the order of vi.onboarding.welcome.path. */
+const PATH_ICONS: readonly IconName[] = ['clock', 'self', 'sprout'];
 
 // iOS keeps Safari and the home-screen app in separate storage, so onboarding done in a Safari tab
 // would be invisible to the installed app. The block asks first; it never blocks.
@@ -73,8 +78,18 @@ export function Welcome() {
   );
 
   return (
-    <Screen title={t.title} titleSize="question" focusTitle footer={footer}>
+    <Screen title={t.title} titleSize="question" focusTitle art={<DawnArt />} footer={footer}>
       <p className={s.body}>{t.body}</p>
+      <ol className={s.path} aria-label={t.pathLabel}>
+        {t.path.map((step, i) => (
+          <li key={step} className={s.pathStep} style={{ animationDelay: `${1200 + i * 250}ms` }}>
+            <span className={s.pathMark} aria-hidden="true">
+              <Icon name={PATH_ICONS[i] ?? 'clock'} size={18} />
+            </span>
+            {step}
+          </li>
+        ))}
+      </ol>
       {showIos && (
         <div className={s.ios}>
           <p className={s.body}>{t.iosIntro}</p>

@@ -18,6 +18,10 @@
   margin-block-end: var(--space-4);
 }
 
+.art {
+  margin-block-end: var(--space-3);
+}
+
 .title {
   color: var(--color-ink);
   outline: none;

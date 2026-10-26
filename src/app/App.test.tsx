@@ -252,7 +252,8 @@ describe('first run', () => {
       const radio = screen.queryAllByRole('radio')[0];
       if (!radio) break;
       fireEvent.click(radio);
-      await settle(260);
+      // The first run flies the card into its jar (420ms) before the next one comes.
+      await settle(480);
     }
     fireEvent.click(screen.getByRole('button', { name: o.rate.finish }));
     await settle();

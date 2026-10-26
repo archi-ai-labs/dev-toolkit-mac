@@ -7,6 +7,41 @@
   list-style: none;
 }
 
+/* Room above the first card for the sprout, so it never covers the heading's last word on a narrow
+   screen: 16px here plus the heading's 8px is the sprout's 24px over the card. */
+.first {
+  position: relative;
+  margin-block-start: var(--space-4);
+}
+
+/* Its stem stands on the card's top edge (the card paints over the last 2px). */
+.sprout {
+  position: absolute;
+  inset-block-start: -24px;
+  inset-inline-end: var(--space-6);
+  inline-size: 26px;
+  pointer-events: none;
+}
+
+.first > button {
+  animation: nod 700ms var(--ease-out) 2200ms;
+}
+
+@keyframes nod {
+  30% {
+    transform: translateY(-3px) scale(1.015);
+  }
+  60% {
+    transform: translateY(1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .first > button {
+    animation: none;
+  }
+}
+
 .restButton {
   margin-block-start: var(--space-1);
 }

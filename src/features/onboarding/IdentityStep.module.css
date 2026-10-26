@@ -51,3 +51,57 @@
 .actions > :first-child {
   justify-self: stretch;
 }
+
+/* The chips light up one after another, on the drawing's clock (DREAM_MS 1.5s each, six in 9s). */
+.cue0,
+.cue1,
+.cue2,
+.cue3,
+.cue4,
+.cue5 {
+  animation: cue 9s infinite;
+}
+
+.cue1 {
+  animation-delay: 1.5s;
+}
+
+.cue2 {
+  animation-delay: 3s;
+}
+
+.cue3 {
+  animation-delay: 4.5s;
+}
+
+.cue4 {
+  animation-delay: 6s;
+}
+
+.cue5 {
+  animation-delay: 7.5s;
+}
+
+@keyframes cue {
+  0%,
+  15% {
+    border-color: var(--color-violet);
+    background: color-mix(in srgb, var(--color-violet) 18%, transparent);
+  }
+  17%,
+  100% {
+    border-color: var(--color-spine);
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cue0,
+  .cue1,
+  .cue2,
+  .cue3,
+  .cue4,
+  .cue5 {
+    animation: none;
+  }
+}

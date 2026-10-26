@@ -129,16 +129,24 @@ Global rules:
 - **Hit areas:** 44px minimum. Check controls are 48px.
 - **No loading screen.** Until hydrate finishes, only the body background renders. If hydrate takes longer than 1000ms, a centered Phụ-size line appears: "Đang mở dữ liệu trên máy…".
 
+**Onboarding drawings and motion** (2026-10-26). The five steps read as a short walk, not a form: each has a flat drawing and a small movement that points at the answer.
+- **Drawings** live in `features/onboarding/art.tsx`, flat filled shapes, no outlines and no stick figures. `Screen` takes `art`, a drawing between the header and the title, 12px above it; it is `aria-hidden` and carries no text. Colours are the `--art-*` tokens in `tokens.css` (violet, sun, leaf, ink, rice grain, hills, dawn and night skies, glass …), with light and dark values. No drawing shows a person, so none says a gender.
+- **Motion** plays once when a drawing appears. Only small idle touches repeat, and only while the screen waits for an answer: stars, chimney smoke, the alarm clock, the waving arm, the dream cycle, the jars' bob. `transform-box: fill-box` turns each part about itself; a CSS transform replaces the SVG `transform` attribute, so tilted parts sit inside a wrapping `<g>`.
+- **Reduced motion** shows the final frame: no movement, no ringing lines, no floating "z", no confetti, the first dream standing still, no typed example, and the card does not fly (the next one comes at once).
+- **Short screens** (`max-height: 700px`, e.g. 320×640 or 375×667) keep each step's field or card above the fold: a drawing is at most 112px tall, centred, and O4's card lies flat (icon left, name and time right) over 44px jars.
+
 ### O1 Chào (`#/onboarding`)
 
 ```
 ┌──────────────────────────────────────────────┐
 │                                              │
+│       (dawn: hills, a house, the sun rising) │  DawnArt, max 340px
 │ Bắt đầu từ chính ngày của bạn                │  Câu hỏi 28/38 600
+│ Mất khoảng 3 phút.                           │  Thân
 │                                              │
-│ Trước khi thêm thói quen mới, hãy xem một    │  Thân
-│ ngày bình thường của bạn đang có những gì.   │
-│ Mất khoảng 3 phút.                           │
+│   (◷)  - - - -  (☺)  - - - -  (❦)            │  34px marks on a dashed line
+│ Một ngày    Người bạn muốn   Thói quen       │  Phụ nhỏ, centred, wrapping
+│ thường      trở thành        đầu tiên        │  in their columns
 │                                              │
 │ [iOS, not standalone only]                   │
 │ Trên iPhone, hãy thêm Nếp vào màn hình chính │
@@ -162,6 +170,8 @@ Global rules:
 - **"Khôi phục từ tệp"** opens `#/settings/import` in onboarding mode. A successful import sets `onboardingStep = 'done'` and lands on `/`.
 - **"Xem thử với dữ liệu mẫu"** switches to the demo profile and lands on `/`.
 - **"Kể lại một ngày của tôi"** creates the bookends, still without times (see O2), and sets `onboardingStep = 'list'`.
+- **Drawing** (`DawnArt`, 2026-10-26): the moon fades as the sun rises behind the back hill (1.4 s), smoke curls from the house, and four moments of a day pop up along the path to it, a cup, a laptop, a bowl and a book, 300 ms apart; then a sprout grows by the door.
+- **The three steps** (`welcome.path`, an `<ol>` named "Các bước"): Một ngày thường, Người bạn muốn trở thành, Thói quen đầu tiên (2026-10-26: "Kể ngày" and "Người muốn thành" did not read as Vietnamese), each under a 34px Mực tím circle with its icon (`clock`, `self`, `sprout`; the last one leaf green), joined by a dashed line. They pop in one after another from 1.2 s, 250 ms apart. The body was cut to "Mất khoảng 3 phút." since the steps say the rest.
 
 ### O2 Kể lại một ngày (`#/onboarding/list`)
 
@@ -266,6 +276,12 @@ Opening, before the day is told (2026-10-25):
 - **Primary button** "Xong, tôi đã kể hết". It needs at least 3 entries besides the bookends. Tapped too early, it shows "Thêm ít nhất 3 việc nữa để tiếp tục."
   - On success: `finishListing`, `onboardingStep = 'identity'`.
 - **Persistence.** Every add saves (debounced). Reopening the app resumes this screen with all entries.
+- **Drawings and motion** (onboarding only, 2026-10-26):
+  - While a bookend time is asked, the lead gives way to a bedroom (`RoomArt`): for waking, the sun peeks into the window and the alarm clock on the table wiggles with ringing lines every 3 s; for bed, the moon and stars, a lamp's glow, the clock at 11 and a floating "z".
+  - Once both times are set, a **day strip** sits above the list: the sun at the left, the moon at the right, a dashed line between, and one dot per listed entry at its place between waking up and bed (`dayRel`); an entry without a time sits just after the one above it. The newest dot pulses.
+  - The empty input types its example out in the placeholder, "6h45 đánh răng", 110 ms a letter, twice with a pause, then stops; it only runs while nothing is listed and the field is empty.
+  - A new row slides in, and a small spark flashes by the counter each time it grows.
+- **Row icons** (every mode): a 24px column between the time and the name shows the entry's timeline icon (`IconGlyph`, `shownIcon`, the plain dot when none) at 14px, the sunrise and the moon for the bookends.
 
 ### O3 Bạn muốn trở thành người như thế nào (`#/onboarding/identity`)
 
@@ -282,6 +298,7 @@ Opening, before the day is told (2026-10-25):
 - **Primary** "Tiếp". With an empty statement it shows "Viết vài chữ sau “Tôi là người”, hoặc chọn Để sau."
 - **Text button** "Để sau" skips. The rating question then uses the fallback.
 - **On Tiếp:** `upsertIdentity` for each statement, `progress.identityAt`, `onboardingStep = 'rate'`.
+- **Drawing** (`DreamArt`, 2026-10-26): Hạt nếp, a grain of sticky rice with a sprout on its head and a smiling face (the app's name; a person in a hoodie read as a man), waves, with a thought cloud above. While the field is empty the cloud shows six dreams in turn, 1.5 s each, in the order of the chips (a book, a running shoe, the moon, a laptop with code, a bulb, a house with a heart), and the chip of the dream shown lights up with a Mực tím edge on the same clock. Once there is a statement the cycle stops: a chip's own dream pops into the cloud, and words of one's own show a sparkle.
 
 ### O4 Đánh giá từng việc (`#/onboarding/rate`)
 
@@ -289,9 +306,7 @@ Opening, before the day is told (2026-10-25):
 ┌──────────────────────────────────────────────┐
 │ ‹ Quay lại                    Việc 5 trên 14 │
 │ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬··········      │  "Bước 3 trên 3"
-│ Việc này có giúp bạn trở thành người bạn     │  22/30 600, sticky
-│ muốn không?                                  │
-│ Tôi là người đọc sách                        │  Phụ
+│ Việc này có giúp bạn thành người đọc sách?   │  22/30 600, sticky; the person in Mực tím
 │                                              │
 │ 06:30  Thức dậy                           =  │  compact list, Chì
 │ 06:45  Đánh răng                          +  │
@@ -309,7 +324,7 @@ Opening, before the day is told (2026-10-25):
 └──────────────────────────────────────────────┘
 ```
 
-- **Question.** With an identity: "Việc này có giúp bạn trở thành người bạn muốn không?", with identity lines below joined by `identityLine`. With no identity: "Về lâu dài, việc này có giúp bạn không?"
+- **Question.** With an identity (2026-10-26): "Việc này có giúp bạn thành người đọc sách?", the people from `peopleParts` ("người đọc sách và người giữ sức khỏe"), their own words in Mực tím; the identity line under it is gone. `rate.question(people)` is the same sentence as one string. With no identity: "Về lâu dài, việc này có giúp bạn không?"
 - **First-time note** (shown above the list until the first rating): "Không có đúng sai. Cùng một việc có thể tốt với người này và không tốt với người khác."
 - **The three buttons** stay fixed in the bottom zone. A tap calls `rateEntry` and auto-advances after 200ms (immediately under reduced motion). The compact list scrolls the focused row to 40% height.
 - **Text buttons:**
@@ -319,6 +334,8 @@ Opening, before the day is told (2026-10-25):
   - `Không phải ngày nào cũng có?` opens an inline schedule segmented control for the focused row.
 - The rating buttons form a `radiogroup` with the accessible name of the question. Each radio's name is its label text. The glyphs are `aria-hidden`.
 - **End of list.** The primary button "Xem tổng kết" replaces the three buttons.
+- **Jars** (every mode, 2026-10-26). The three answers sit side by side, each a jar over its label ("{glyph} {label}", the full `common.ratingLabel`, so the name read out is the words on screen), 132px or taller, `--radius-md`, a 1px border, a 2px Mực border when checked. A jar (64px wide) holds one small card per entry rated into it (up to 18 drawn) with the count on the glass; the '+' jar is violet, the others Chì. A new card drops in when a count grows. Each radio is described by "{n} việc" (`rate.jarCount`), from a hidden element outside the button. Before the first rating of the first run the jars bob one after another every 2.4 s. There is no pointer: it would lean the answer towards '+'.
+- **One card at a time** (onboarding only, 2026-10-26). Instead of the list, the entry being asked is one card in the middle: its icon in a 48px circle (the sunrise and the moon for the bookends), its name in Mục 17/24 600, its time in Chì. Up to two paler cards show behind it while entries are left. The reason and schedule panels open under the card. A tap flies the card into the jar just tapped (420 ms: it shrinks, turns and fades), then the next card slides up; under reduced motion the next one comes at once. Sửa ngày and S2 keep the list. The card takes the free height, so the jars stay at the bottom of the screen.
 - **Header link** "Để sau" sets `finishRating` with the unrated entries left null.
 - **On finish:** `progress.ratedAt`, `onboardingStep = 'summary'`.
 
@@ -330,12 +347,12 @@ button was the way out, and the '−' entries were counted but never named.
 ```
 ┌──────────────────────────────────────────────┐
 │ Một ngày của bạn                             │  Câu hỏi 28/38, focused on entry
-│ 6            6             3                 │  numbers 20/30 600, tabular
+│  [jar 6]      [jar 6]      [jar 3]           │  the O4 jars, poured again
 │ + Có giúp    = Bình thường − Đi ngược        │  labels 13/18 Chì, aria-hidden row
 │                                              │
 │ Làm thói quen đầu tiên khi nào?              │  Mục 17/24 600, 32px under the tiles
 │ ┌──────────────────────────────────────────┐ │
-│ │ [ ] Sau khi uống cốc nước              › │ │  card: Thẻ fill, 12px corners, 64px+
+│ │ [ ] Sau khi uống cốc nước          ❦   › │ │  card: Thẻ fill, 12px corners, 64px+; sprout
 │ │     06:20                                │ │  32px Trang icon tile, Mực tím chevron
 │ └──────────────────────────────────────────┘ │
 │ ┌──────────────────────────────────────────┐ │
@@ -357,8 +374,8 @@ button was the way out, and the '−' entries were counted but never named.
 
 No header, no progress bar, no footer. At 375px the screen is about 600px tall and needs no scrolling.
 
-- **Count tiles.** `ratingCounts` over the entries between the bookends (Thức dậy and Đi ngủ are never counted here, whatever their rating). Three equal columns: the number over "{glyph} {label}", the glyph and label from `common.ratingGlyph` and `today.entry.ratingShort`. A count of 0 is in Chì. With some entries unrated, a fourth tile "{n} Chưa đánh giá" follows; with nothing rated at all (`Để sau` on O4) it is the only tile, left-aligned, without a glyph. The row is `aria-hidden`; a visually hidden `vi.onboarding.counts(...)` sentence (the words on the rating buttons) is read instead. Labels wrap on a 320px screen, never cut.
-- **Suggestions** (`AnchorSuggestions`, `useFirstHabitAnchors()` = `spreadFirstHabitAnchors(data, 3)`, §8.7). Each of `top` is a `RowButton card`:
+- **Count jars** (2026-10-26; before, a number over each label). `ratingCounts` over the entries between the bookends (Thức dậy and Đi ngủ are never counted here, whatever their rating). Three equal columns: the O4 jar (64px) over "{glyph} {label}", the glyph and label from `common.ratingGlyph` and `today.entry.ratingShort`. The cards pour into each jar one after another (from 400 ms, 90 ms apart), and a few paper pieces fall once from the title over the jars (2.4 s) when anything is rated. With some entries unrated, a fourth tile "{n} Chưa đánh giá" follows; with nothing rated at all (`Để sau` on O4) it is the only tile, left-aligned, without a glyph. The row is `aria-hidden`; a visually hidden `vi.onboarding.counts(...)` sentence (the words on the rating buttons) is read instead. Labels wrap on a 320px screen, never cut.
+- **Suggestions** (`AnchorSuggestions`, `useFirstHabitAnchors()` = `spreadFirstHabitAnchors(data, 3)`, §8.7). A sprout grows on the top edge of the first card (from 1.5 s) and the card nods once at 2.2 s: a place to start. Each of `top` is a `RowButton card`:
   - Icon: the entry's timeline icon (`shownIcon`, the plain dot when none), 18px in the 32px tile. The wake bookend shows its name's icon here, not the sunrise.
   - Name: `cueLead(kind, label)`, "Sau khi uống cốc nước" or "Khi chuông báo thức reo". It wraps, never cut.
   - Sub: the time "06:20". An entry not on every day adds how often, "07:45, ngày làm việc" (`today.entry.when`). A daily entry without a time has no sub. No reason line.
@@ -368,7 +385,7 @@ No header, no progress bar, no footer. At 375px the screen is about 600px tall a
 - **Bớt một việc đi ngược.** Shown when an entry between the bookends is rated '−' (the rows of B0, §13.4). The sub names the first three in day order, joined by ", ", then "và {n} việc khác" from the fourth on. One such entry: the tap starts its plan (`useStartBreak(id)`, `/break/new/{id}/cue`). Two or more: it opens B0 (`/break/pick`), whose `Quay lại` lands on Ngày.
 - **"Xem ngày của tôi"** is a text button at the end of the content. With no suggestion it becomes the primary button (Mực tím fill, full width, 52px).
 - **Leaving this screen any way** (a card, a short row, `Sửa ngày`, the Bớt row, `Xem ngày của tôi`) sets `onboardingStep = 'done'` and `firstHabitPromptAt` first, and calls `navigator.storage?.persist?.()` once. Except for a suggestion, it replaces the route with `/`, then pushes what it opens, so Ngày is underneath.
-- **Shared pieces.** `RowButton` (`ui/Layout.tsx`) takes `icon`, an 18px drawing in a 32px Trang tile with `--radius-sm` (the SheetPages page-item tile), and `card`: `--color-card` fill, `--radius-md`, 64px or taller, 8px/12px padding, a Mực tím chevron, and a slight shrink when pressed. Callers that pass neither are unchanged. `IconGlyph` takes an optional `size` (default 18).
+- **Shared pieces.** `RowButton` (`ui/Layout.tsx`) takes `icon`, an 18px drawing in a 32px Trang tile with `--radius-sm` (the SheetPages page-item tile), and `card`: `--color-card` fill, `--radius-md`, 64px or taller, 8px/12px padding, a Mực tím chevron, and a slight shrink when pressed. Callers that pass neither are unchanged. `IconGlyph` takes an optional `size` (default 18). `ChipRow` chips take an optional `className` (O3's lit chip), and the icon set has `sprout`.
 
 ### T1 Ngày của bạn (`#/`)
 
@@ -993,7 +1010,7 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
 ### T4 Sửa ngày bình thường (`#/edit-day`, `#/edit-day/rate`)
 
 - `#/edit-day` reuses the O2 component with existing data and the title "Sửa ngày bình thường".
-  - It shows the summary line, the `vi.onboarding.counts` sentence over every entry (bookends included, unlike the O5 tiles), under the title, and a text button `Đánh giá lại` → `/edit-day/rate`.
+  - It shows the summary line, the `vi.onboarding.counts` sentence over every entry (bookends included, unlike the O5 jars), under the title, and a text button `Đánh giá lại` → `/edit-day/rate`.
   - Primary `Xong`.
   - It also shows inversion hints: "Có {n} việc có giờ không theo thứ tự. Chạm vào việc để sửa giờ." (when `timeInversions` is non-empty).
 - `#/edit-day/rate` reuses O4. It starts at the first unrated entry, or the first entry if all are rated. Finishing returns to `/edit-day`.
@@ -1061,7 +1078,7 @@ A list of card titles as 56px rows, then one screen per card: title, body, and a
    - One tap per entry, with auto-advance.
    - For "Chạy xe đi làm", the user taps `Không phải ngày nào cũng có?`, then `Ngày làm việc`.
    - After the last entry, the user taps `Xem tổng kết`.
-5. **O5.** The count tiles appear. The user taps a card, e.g. "Sau khi pha cà phê", which opens the wizard at `behavior` (identity auto-skipped). Alternatively `Bớt một việc đi ngược` or `Xem ngày của tôi`.
+5. **O5.** The count jars fill up. The user taps a card, e.g. "Sau khi pha cà phê", which opens the wizard at `behavior` (identity auto-skipped). Alternatively `Bớt một việc đi ngược` or `Xem ngày của tôi`.
 
 Every step writes `progress.onboardingStep` before navigating. Reopening the app mid-flow resumes on that step with all data.
 
@@ -2077,7 +2094,8 @@ All are `(data, input, ctx) => AppData`:
   - row expand: `--dur-expand`;
   - sheet: translateY `--dur-sheet`;
   - toast: fade `--dur-fill`;
-  - rating auto-advance: 200ms.
+  - rating auto-advance: 200ms (420ms on the first run, while the card flies into its jar).
+- **Onboarding drawings** (2026-10-26) are the one place where things move unasked: each drawing plays once, and a few idle touches repeat while the step waits (§4, "Onboarding drawings and motion"). Their colours are the `--art-*` group, set for light and dark like the rest; nothing outside `features/onboarding/art` uses it.
 - **The one orchestrated moment** plays after `Bắt đầu`:
   1. Scroll the anchor to 35% height (`--dur-open`).
   2. Rows below translate open by the new row's height (`--dur-open`).
@@ -2164,7 +2182,7 @@ src/domain/*.test.ts               tests in §8.12, plus purity.test.ts
 
 src/copy/vi.ts                     every UI string (as const + interpolation fns), grouped by screen; about.* cards
 src/copy/vi/review.ts              v1.2: R1 and the Ngày offer (§14.7); vi/scorecardRun.ts: S1–S3
-src/copy/sentences.ts              planSentence, placePhrase, identityLine, identityParts, voteLine, lowerFirst, reasonLine
+src/copy/sentences.ts              planSentence, placePhrase, identityLine, identityParts, peopleParts, voteLine, lowerFirst, reasonLine
 src/copy/reviewLines.ts            v1.2: recentFeelsText, habitWeekLine, planWeekLine
 src/copy/format.ts                 formatMin, parseHHmm, formatDateVi, formatDuration, formatCompound, scheduleLabel, relativeDays, formatDayMonth
 src/copy/copy.test.ts              banned-phrase, spelling, metaphor, emptiness lint; v1.2 reflection rules over reviewLines samples

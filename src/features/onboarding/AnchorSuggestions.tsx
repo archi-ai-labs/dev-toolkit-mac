@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon';
 import { RowButton } from '../../ui/Layout';
 import { IconGlyph } from '../scorecard/IconPicker';
 import { useStartHabit } from '../wizard/start';
+import { SproutArt } from './art';
 import { useFirstHabitAnchors } from './flow';
 import s from './AnchorSuggestions.module.css';
 
@@ -76,8 +77,10 @@ export function AnchorSuggestions(props: AnchorSuggestionsProps) {
   return (
     <>
       <ul className={s.cards}>
-        {top.map((c) => (
-          <li key={refKey(c.ref)}>
+        {top.map((c, i) => (
+          <li key={refKey(c.ref)} className={i === 0 ? s.first : undefined}>
+            {/* A sprout grows on the first card, which then nods once: a place to start. */}
+            {i === 0 && <SproutArt className={s.sprout} />}
             <RowButton
               card
               icon={<IconGlyph icon={iconOf(c)} plain="dot" />}

@@ -38,9 +38,8 @@
   outline: none;
 }
 
-.identity {
-  font: var(--text-meta);
-  color: var(--color-pencil);
+.own {
+  color: var(--color-violet);
 }
 
 .note {
@@ -146,6 +145,80 @@
   }
 }
 
+/* The first run: one card for the entry being asked, with the next ones stacked behind it. It takes
+   the free height, so the jars stay at the bottom near the thumb rather than under a short card. */
+.cardArea {
+  flex: 1 0 auto;
+  margin-top: var(--space-4);
+}
+
+.stack {
+  position: relative;
+  display: grid;
+  min-height: 150px;
+  padding-top: var(--space-3);
+}
+
+.card {
+  grid-area: 1 / 1;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-card);
+}
+
+.back1,
+.back2 {
+  align-self: stretch;
+  background: color-mix(in srgb, var(--color-card) 70%, var(--color-paper));
+}
+
+.back1 {
+  margin: calc(-1 * var(--space-2)) var(--space-3) var(--space-2);
+}
+
+.back2 {
+  margin: calc(-1 * var(--space-3)) var(--space-5) var(--space-3);
+}
+
+.front {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+  border-color: color-mix(in srgb, var(--color-violet) 35%, transparent);
+  text-align: center;
+  animation: cardIn 320ms var(--ease-out) both;
+}
+
+.cardIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-sheet);
+  color: var(--color-pencil);
+}
+
+.cardLabel {
+  font: var(--text-section);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.cardTime {
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-pencil);
+}
+
+.cardPanel {
+  padding-inline-start: 0;
+  padding-top: var(--space-3);
+}
+
 /* Bottom zone: the three answers never move between entries. */
 .zone {
   display: grid;
@@ -153,25 +226,27 @@
   padding-top: var(--space-3);
 }
 
+/* Three jars side by side: each holds one small card per entry rated into it. */
 .ratings {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
 .rating {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-1);
   width: 100%;
-  min-height: 56px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-pencil);
+  min-height: 132px;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-sheet);
   color: var(--color-ink);
-  font: var(--text-body);
-  font-weight: 500;
-  text-align: start;
+  font: var(--text-small);
+  text-align: center;
   -webkit-user-select: none;
   user-select: none;
   transition:
@@ -185,20 +260,88 @@
 
 /* Selected: a heavier Mực border, padding trimmed by the extra pixel so nothing shifts. */
 .rating[aria-checked='true'] {
-  padding-inline: calc(var(--space-4) - 1px);
+  padding: calc(var(--space-2) - 1px) calc(var(--space-1) - 1px);
   border: 2px solid var(--color-ink);
 }
 
-.ratingGlyph {
-  flex: 0 0 var(--space-5);
-  font: var(--text-section);
-  text-align: center;
+.jar {
+  display: block;
+  width: 64px;
+}
+
+.jarLabel {
+  font-weight: 600;
+}
+
+/* Before the first answer the jars bob one after another, to say they are what you tap. */
+.invite .jar {
+  animation: bob 2.4s ease-in-out infinite;
+}
+
+.invite .rating:nth-child(2) .jar {
+  animation-delay: 0.2s;
+}
+
+.invite .rating:nth-child(3) .jar {
+  animation-delay: 0.4s;
 }
 
 .textActions {
   display: flex;
   flex-wrap: wrap;
   column-gap: var(--space-5);
+}
+
+/* A short phone: the card lies flat and the jars shrink, so the card stays above the answers. */
+@media (max-height: 700px) {
+  .stack {
+    min-height: 0;
+  }
+
+  .front {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    justify-items: start;
+    column-gap: var(--space-3);
+    row-gap: 0;
+    padding: var(--space-3) var(--space-4);
+    text-align: start;
+  }
+
+  .cardIcon {
+    grid-row: span 2;
+    width: 40px;
+    height: 40px;
+  }
+
+  .rating {
+    min-height: 0;
+  }
+
+  .jar {
+    width: 44px;
+  }
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+}
+
+@keyframes bob {
+  0%,
+  70%,
+  100% {
+    transform: none;
+  }
+  80% {
+    transform: translateY(-5px);
+  }
+  90% {
+    transform: translateY(1px);
+  }
 }
 
 @keyframes reveal {
@@ -219,7 +362,9 @@
     transform: none;
   }
 
-  .panel {
+  .panel,
+  .front,
+  .invite .jar {
     animation: none;
   }
 }

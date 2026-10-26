@@ -3,6 +3,7 @@ import styles from './Icon.module.css';
 
 export type IconName =
   | 'day'
+  | 'sprout'
   | 'self'
   | 'settings'
   | 'chevron'
@@ -74,6 +75,8 @@ const SHAPES: Record<IconName, ReactNode> = {
   arrowUp: <path d="M12 19V5M6.5 10.5L12 5l5.5 5.5" />,
   // Something went wrong: a ring with an exclamation mark.
   alert: <path d="M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17zM12 7.5v5.5M12 16.5v.01" />,
+  // A first habit: a stem with two leaves.
+  sprout: <path d="M12 20.5V12M12 12C12 8.5 9.5 6 5.5 6c0 3.5 2.5 6 6.5 6zM12 10c0-3.5 2.5-6 6.5-6 0 3.5-2.5 6-6.5 6z" />,
 };
 
 /** Inline SVG, currentColor, aria-hidden. Default size 24. */
