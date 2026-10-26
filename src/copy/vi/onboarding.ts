@@ -58,6 +58,10 @@ export const onboarding = {
     noTimeMark: '--:--',
     noTime: 'chưa có giờ',
     addAfter: 'Thêm sau việc này',
+    /** The same button in a row's bar of five, where the row is right above it; read as addAfter. */
+    addAfterShort: 'Thêm sau',
+    /** A mark under the day strip. */
+    stripHour: (h: number) => `${h}h`,
     labelField: 'Tên việc',
     timeField: 'Khoảng mấy giờ',
     scheduleField: 'Diễn ra',

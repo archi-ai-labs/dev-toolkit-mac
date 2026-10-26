@@ -113,6 +113,48 @@
   animation: fall 2.4s ease-in both;
 }
 
+/* O2's day strip. Its label sits on the arrow drawn 8.5 units down the 40-unit-tall drawing. */
+.strip {
+  position: relative;
+}
+
+.stripPick {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.litRing {
+  animation: litRing 1.2s ease-out 2;
+  opacity: 0;
+}
+
+.stripLabel {
+  position: absolute;
+  inset-block-end: 78.75%;
+  max-inline-size: 70%;
+  overflow: hidden;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+  font: var(--text-small);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: labelIn 200ms ease-out both;
+}
+
+/* Near the sun or the moon the label leans inward, its arrow still under its own end. */
+.labelStart {
+  transform: translateX(-16px);
+}
+
+.labelEnd {
+  transform: translateX(calc(-100% + 16px));
+}
+
 @keyframes sunRise {
   from {
     transform: translateY(46px);
@@ -279,6 +321,24 @@
   }
 }
 
+@keyframes litRing {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes labelIn {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .art *,
   .confetti {
@@ -287,8 +347,13 @@
 
   .ring,
   .zz,
-  .confetti {
+  .confetti,
+  .litRing {
     display: none;
+  }
+
+  .stripLabel {
+    animation: none;
   }
 
   /* The first dream stands still. */

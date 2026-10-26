@@ -58,11 +58,11 @@ import { dismissToast, showToast } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { ChipRow, Field, TextInput } from '../../ui/Field';
-import { Icon } from '../../ui/Icon';
+import { Icon, type IconName } from '../../ui/Icon';
 import { Screen, StepHeader } from '../../ui/Layout';
 import { IconGlyph } from '../scorecard/IconPicker';
 import { rerunBaseNow } from '../scorecard/rerun';
-import { DayStrip, RoomArt } from './art';
+import { DayStrip, RoomArt, type StripKey } from './art';
 import { chipByKey, chipsFor } from './chips';
 import { EntryEditor } from './EntryEditor';
 import { markRateOpenedFromList, useStepTo } from './flow';
@@ -70,6 +70,8 @@ import { ReanchorDialog } from './ReanchorDialog';
 import s from './ListPass.module.css';
 
 const MIN_LISTED = 3;
+/** The hours marked under the day strip. */
+const STRIP_HOURS = [12, 18];
 const FEW_LISTED = 8;
 
 type BookendRole = 'wake' | 'sleep';
@@ -189,6 +191,33 @@ function useTypedExample(example: string | null): string | null {
   return example ? shown : null;
 }
 
+/** A button of an open row's bar: an icon over a short name. `off` dims it and ignores taps (still
+ *  focusable, read as unavailable); `name` reads a fuller name than the one shown; `action` lets focus
+ *  come back to it after a move. */
+function Tool(props: {
+  icon: IconName;
+  label: string;
+  onClick: () => void;
+  off?: boolean;
+  danger?: boolean;
+  name?: string;
+  action?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={cx(s.tool, props.danger && s.toolDanger)}
+      data-action={props.action}
+      aria-label={props.name}
+      aria-disabled={props.off || undefined}
+      onClick={props.off ? undefined : props.onClick}
+    >
+      <Icon name={props.icon} size={20} />
+      <span>{props.label}</span>
+    </button>
+  );
+}
+
 /** O2 Kể lại một ngày (#/onboarding/list); also #/edit-day with mode 'editDay' (title "Sửa ngày bình thường"),
  *  and S1 #/scorecard/again with mode 'rerun' (SPEC §14.4). SPEC §4 O2, T4. */
 export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
@@ -242,7 +271,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
       const li = items.current.get(focus.id);
       const target =
         (focus.action === 'up' || focus.action === 'down'
-          ? li?.querySelector<HTMLElement>(`[data-action="${focus.action}"] button`)
+          ? li?.querySelector<HTMLElement>(`[data-action="${focus.action}"]`)
           : null) ??
         (focus.action === 'row' ? null : li?.querySelector<HTMLElement>('[data-panel] input, [data-panel] button')) ??
         li?.querySelector<HTMLElement>('[data-row]');
@@ -294,12 +323,16 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
   const onboarding = props.mode === 'onboarding';
   // The day strip: each listed entry by its time between waking up and going to bed; one without a
   // time sits just after the entry above it.
-  const dayPoints = useMemo(() => {
+  const { dayPoints, dayTicks } = useMemo(() => {
     const wakeMin = entries.find((e) => e.role === 'wake')?.timeMin;
     const sleepMin = entries.find((e) => e.role === 'sleep')?.timeMin;
-    if (wakeMin === undefined || sleepMin === undefined) return [];
+    if (wakeMin === undefined || sleepMin === undefined) return { dayPoints: [], dayTicks: [] };
     const start = dayRel(wakeMin, dayStartMin);
     const span = Math.max(1, dayRel(sleepMin, dayStartMin) - start);
+    // Noon and 18h, when they fall well inside the day (not on top of the sun or the moon).
+    const ticks = STRIP_HOURS.map((h) => ({ at: (dayRel(h * 60, dayStartMin) - start) / span, label: t.stripHour(h) })).filter(
+      (tick) => tick.at > 0.1 && tick.at < 0.9,
+    );
     const points: { id: Id; at: number }[] = [];
     for (const e of entries) {
       if (e.role) continue;
@@ -307,9 +340,14 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
       const at = e.timeMin === undefined ? Math.min(1, last + 0.02) : (dayRel(e.timeMin, dayStartMin) - start) / span;
       points.push({ id: e.id, at });
     }
-    return points;
-  }, [entries, dayStartMin]);
+    return { dayPoints: points, dayTicks: ticks };
+  }, [entries, dayStartMin, t]);
   const newestPoint = dayPoints.findIndex((d) => d.id === addedId);
+  // The open row lights its mark on the strip, with its time and name over it.
+  const openEntry = expandedId === null ? undefined : entries.find((e) => e.id === expandedId);
+  const litIndex = openEntry ? dayPoints.findIndex((d) => d.id === openEntry.id) : -1;
+  const litKey: StripKey | undefined = openEntry?.role ?? (litIndex >= 0 ? litIndex : undefined);
+  const litLabel = openEntry ? [timeText(openEntry.timeMin), openEntry.label].filter(Boolean).join(' ') : undefined;
   const typedExample = useTypedExample(onboarding && !asking && listedCount === 0 && text === '' ? t.inputExample : null);
 
   const moveCaretTo = (id: Id) => {
@@ -492,6 +530,19 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
     pendingFocus.current = { id: e.id, action: 'row' };
   };
 
+  // A tap on the day strip opens the entry drawn nearest to it and brings its row into view.
+  const pickFromStrip = (key: StripKey) => {
+    const target =
+      typeof key === 'number' ? entries.find((e) => e.id === dayPoints[key]?.id) : entries.find((e) => e.role === key);
+    if (!target) return;
+    if (expandedId === target.id) {
+      items.current.get(target.id)?.scrollIntoView?.({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      return;
+    }
+    toggle(target);
+    pendingScroll.current = target.id;
+  };
+
   const startEdit = (e: ScorecardEntry) => {
     setEditingId(e.id);
     pendingFocus.current = { id: e.id, action: 'panel' };
@@ -645,34 +696,17 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
         </EntryEditor>
       );
     }
-    // Never across a bookend: the wake entry stays first, the sleep entry last.
+    // Never across a bookend: the wake entry stays first, the sleep entry last. A move that cannot be
+    // made keeps its place in the bar, dimmed, so the buttons never shift under the finger.
     const canUp = entries[i - 1] !== undefined && entries[i - 1]?.role !== 'wake';
     const canDown = entries[i + 1] !== undefined && entries[i + 1]?.role !== 'sleep';
     return (
-      <div className={s.actions}>
-        <Button variant="text" onClick={() => startEdit(e)}>
-          {vi.common.edit}
-        </Button>
-        {canUp && (
-          <span data-action="up">
-            <Button variant="text" onClick={() => move(e, 'up')}>
-              {vi.common.up}
-            </Button>
-          </span>
-        )}
-        {canDown && (
-          <span data-action="down">
-            <Button variant="text" onClick={() => move(e, 'down')}>
-              {vi.common.down}
-            </Button>
-          </span>
-        )}
-        <Button variant="text" onClick={() => addAfter(e)}>
-          {t.addAfter}
-        </Button>
-        <Button variant="text" onClick={() => remove(e)}>
-          {vi.common.remove}
-        </Button>
+      <div className={s.toolbar} role="group" aria-label={e.label}>
+        <Tool icon="pencil" label={vi.common.edit} onClick={() => startEdit(e)} />
+        <Tool icon="arrowUp" label={vi.common.up} off={!canUp} action="up" onClick={() => move(e, 'up')} />
+        <Tool icon="arrowDown" label={vi.common.down} off={!canDown} action="down" onClick={() => move(e, 'down')} />
+        <Tool icon="plus" label={t.addAfterShort} name={t.addAfter} onClick={() => addAfter(e)} />
+        <Tool icon="trash" label={vi.common.remove} danger onClick={() => remove(e)} />
       </div>
     );
   };
@@ -794,7 +828,14 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
 
         {onboarding && !asking && (
           <div className={s.strip}>
-            <DayStrip points={dayPoints.map((d) => d.at)} newest={newestPoint >= 0 ? newestPoint : undefined} />
+            <DayStrip
+              points={dayPoints.map((d) => d.at)}
+              newest={newestPoint >= 0 ? newestPoint : undefined}
+              lit={litKey}
+              litLabel={litLabel}
+              ticks={dayTicks}
+              onPick={pickFromStrip}
+            />
           </div>
         )}
 

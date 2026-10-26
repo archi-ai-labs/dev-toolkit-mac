@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -351,8 +351,40 @@ describe('O2 list pass', () => {
     await user.click(screen.getByRole('button', { name: 'A' }));
     await user.click(screen.getByRole('button', { name: copy.common.down }));
     expect(labels().slice(1, 3)).toEqual(['B', 'A']);
-    // A is now right above the sleep bookend: no Xuống any more.
-    expect(screen.queryByRole('button', { name: copy.common.down })).not.toBeInTheDocument();
+    // A is now right above the sleep bookend: Xuống stays in its place in the bar, unavailable.
+    const down = screen.getByRole('button', { name: copy.common.down });
+    expect(down).toHaveAttribute('aria-disabled', 'true');
+    expect(down).toHaveFocus();
+    await user.click(down);
+    expect(labels().slice(1, 3)).toEqual(['B', 'A']);
+  });
+
+  it('opens a row with a bar of five, and lights its mark on the day strip with its time and name', async () => {
+    const user = userEvent.setup();
+    act(() => seedDay(['A', 'B']));
+    const { container } = renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    const label = () => container.querySelector('[class*="stripLabel"]');
+    expect(label()).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'A' }));
+    const bar = screen.getByRole('group', { name: 'A' });
+    expect(within(bar).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      copy.common.edit,
+      copy.common.up,
+      copy.common.down,
+      t.list.addAfter,
+      copy.common.remove,
+    ]);
+    // A comes right after Thức dậy: it cannot go up.
+    expect(within(bar).getByRole('button', { name: copy.common.up })).toHaveAttribute('aria-disabled', 'true');
+    expect(label()).toHaveTextContent(/^A$/);
+
+    // A tap near the end of the strip opens what is drawn there: Đi ngủ's moon.
+    const strip = container.querySelector('[class*="stripPick"]');
+    if (!(strip instanceof HTMLElement)) throw new Error('no strip');
+    strip.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 40, right: 300, bottom: 40, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.click(strip, { clientX: 290 });
+    expect(screen.getByRole('button', { name: '23:00, Đi ngủ' })).toHaveAttribute('aria-expanded', 'true');
+    expect(label()).toHaveTextContent('23:00 Đi ngủ');
   });
 });
 

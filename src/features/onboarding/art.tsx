@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { cx } from '../../ui/cx';
 import s from './art.module.css';
 
@@ -383,39 +383,108 @@ export function Jar({ count, tone, pour }: { count: number; tone: 'violet' | 'pe
   );
 }
 
+/** One of the strip's marks: a listed entry by its index, or the sun or the moon of a bookend. */
+export type StripKey = number | 'wake' | 'sleep';
+const STRIP_W = 300;
+const SUN_X = 12;
+const MOON_X = 286;
+const LINE_START = 26;
+const LINE_END = 274;
+
 /** O2's day so far: the sun at waking up, the moon at bed time, one dot per entry placed by its time
- *  (0..1 along the day); the newest one pulses. */
-export function DayStrip({ points, newest }: { points: readonly number[]; newest?: number }) {
-  const x = (p: number) => 24 + Math.max(0, Math.min(1, p)) * 252;
+ *  (0..1 along the day), with marks for the hours in `ticks`. The newest dot pulses; the `lit` one (the
+ *  row open below) grows, rings twice and carries `litLabel` over it. Decorative to a screen reader: the
+ *  list says the same. With `onPick`, a tap picks the nearest mark. */
+export function DayStrip(props: {
+  points: readonly number[];
+  newest?: number;
+  lit?: StripKey;
+  litLabel?: string;
+  ticks?: readonly { at: number; label: string }[];
+  onPick?: (key: StripKey) => void;
+}) {
+  const { points, newest, lit, litLabel, ticks = [], onPick } = props;
+  const x = (p: number) => LINE_START + Math.max(0, Math.min(1, p)) * (LINE_END - LINE_START);
+  const xOf = (key: StripKey) => (key === 'wake' ? SUN_X : key === 'sleep' ? MOON_X : x(points[key] ?? 0));
+  const litX = lit === undefined ? undefined : xOf(lit);
+
+  // A tap anywhere on the strip picks what is drawn nearest to it: dots crowd in the morning, so
+  // hitting one exactly is not asked for.
+  const pick = (e: MouseEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    if (!onPick || box.width === 0) return;
+    const at = ((e.clientX - box.left) / box.width) * STRIP_W;
+    const keys: StripKey[] = ['wake', ...points.map((_, i) => i), 'sleep'];
+    let best: StripKey = 'wake';
+    for (const key of keys) if (Math.abs(xOf(key) - at) < Math.abs(xOf(best) - at)) best = key;
+    onPick(best);
+  };
+
   return (
-    <Svg viewBox="0 0 300 40">
-      <circle cx="12" cy="20" r="6" fill="var(--art-sun)" />
-      <path d="M12 9V5M4 13l-3-3M20 13l3-3" stroke="var(--art-sun)" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M286 12a8 8 0 1 0 6 13a6 6 0 1 1-6-13z" fill="var(--art-star)" />
-      <path
-        d="M24 20C80 17 140 23 200 19S260 18 276 20"
-        fill="none"
-        stroke="var(--color-pencil)"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeDasharray="2 5"
-      />
-      {points.map((p, i) => (
-        <circle key={i} cx={x(p)} cy="20" r={i === newest ? 4.5 : 3.5} fill="var(--art-violet)" />
-      ))}
-      {newest !== undefined && points[newest] !== undefined && (
-        <circle
-          key={`pulse-${points.length}`}
-          className={cx(s.pulse, s.tb)}
-          cx={x(points[newest] ?? 0)}
-          cy="20"
-          r="5"
-          fill="none"
-          stroke="var(--art-violet)"
-          strokeWidth="2"
+    <div className={cx(s.strip, onPick && s.stripPick)} onClick={pick}>
+      <Svg viewBox={`0 0 ${STRIP_W} 40`}>
+        <circle cx={SUN_X} cy="20" r="6" fill="var(--art-sun)" />
+        <path d="M12 9V5M4 13l-3-3M20 13l3-3" stroke="var(--art-sun)" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M286 12a8 8 0 1 0 6 13a6 6 0 1 1-6-13z" fill="var(--art-star)" />
+        <path
+          d={`M${LINE_START} 20H${LINE_END}`}
+          stroke="var(--color-pencil)"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeDasharray="2 5"
         />
+        {ticks.map((t) => (
+          <g key={t.label}>
+            <path d={`M${x(t.at)} 25v3.5`} stroke="var(--color-spine)" strokeWidth="1.4" strokeLinecap="round" />
+            <text x={x(t.at)} y="38" textAnchor="middle" fontSize="8.5" fill="var(--color-pencil)">
+              {t.label}
+            </text>
+          </g>
+        ))}
+        {points.map((p, i) =>
+          i === lit ? null : <circle key={i} cx={x(p)} cy="20" r={i === newest ? 4 : 3.2} fill="var(--art-violet)" />,
+        )}
+        {newest !== undefined && newest !== lit && points[newest] !== undefined && (
+          <circle
+            key={`pulse-${points.length}`}
+            className={cx(s.pulse, s.tb)}
+            cx={x(points[newest] ?? 0)}
+            cy="20"
+            r="5"
+            fill="none"
+            stroke="var(--art-violet)"
+            strokeWidth="2"
+          />
+        )}
+        {litX !== undefined && (
+          <g key={`lit-${String(lit)}`}>
+            <circle
+              className={cx(s.litRing, s.tb)}
+              cx={litX}
+              cy="20"
+              r={typeof lit === 'number' ? 6 : 10}
+              fill="none"
+              stroke="var(--art-lavender)"
+              strokeWidth="2"
+            />
+            {typeof lit === 'number' && (
+              <circle cx={litX} cy="20" r="5.5" fill="var(--art-lavender)" stroke="var(--color-paper)" strokeWidth="2" />
+            )}
+            <path d={`M${litX - 4} 8.5h8l-4 4.5z`} fill="var(--color-violet)" />
+          </g>
+        )}
+      </Svg>
+      {litX !== undefined && litLabel && (
+        <span
+          key={`label-${String(lit)}`}
+          className={cx(s.stripLabel, litX < 80 ? s.labelStart : litX > STRIP_W - 80 ? s.labelEnd : undefined)}
+          style={{ left: `${(litX / STRIP_W) * 100}%` }}
+          aria-hidden="true"
+        >
+          {litLabel}
+        </span>
       )}
-    </Svg>
+    </div>
   );
 }
 

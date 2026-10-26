@@ -129,6 +129,58 @@
   column-gap: var(--space-4);
 }
 
+/* An open row's actions: five equal buttons, an icon over a short name, on a card the full width of the
+   row (back over the time column, as the editor). A move that cannot be made stays, dimmed. */
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0 calc(-1 * var(--label-start, 52px));
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+
+.tool {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-block-size: 56px;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-violet);
+  font: var(--text-small);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+
+.tool:active {
+  background: color-mix(in srgb, var(--color-violet) 12%, transparent);
+}
+
+.tool > span {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.toolDanger {
+  color: var(--color-danger);
+}
+
+.tool[aria-disabled='true'] {
+  color: color-mix(in srgb, var(--color-pencil) 45%, transparent);
+  cursor: default;
+}
+
+.tool[aria-disabled='true']:active {
+  background: transparent;
+}
+
 /* The editor takes the full width under the row, back over the time column: the seven day chips of
    "Chọn ngày" need it to keep their tap size on a 360px phone. */
 .editor {
