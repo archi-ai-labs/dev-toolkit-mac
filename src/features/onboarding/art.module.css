@@ -43,6 +43,11 @@
   animation: popIn 360ms var(--ease-out) both;
 }
 
+/* A dream's place in O3's bubble; it slides over when another dream joins or leaves. */
+.dreamSlot {
+  transition: transform 320ms var(--ease-out);
+}
+
 .grow {
   animation: grow 700ms var(--ease-out) 1500ms both;
 }
@@ -343,6 +348,10 @@
   .art *,
   .confetti {
     animation: none !important;
+  }
+
+  .dreamSlot {
+    transition: none;
   }
 
   .ring,

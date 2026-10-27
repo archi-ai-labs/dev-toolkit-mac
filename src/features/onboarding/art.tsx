@@ -281,11 +281,37 @@ const GRAIN = 'M100 44C121 44 131 70 129 98C127 124 115 142 100 142S73 124 71 98
 /** One dream's turn; IdentityStep.module.css lights the chips on the same clock. */
 const DREAM_MS = 1500;
 
-/** O3: a person in a hoodie, waving, dreaming of who they want to be. `dream` is the chip that matches
- *  the statement (its index), 'own' for words of their own, or undefined to cycle through every chip. */
-export function DreamArt({ dream }: { dream?: number | 'own' }) {
+/** A statement's dream: the index of the chip it matches, or 'own' for words of the user's own. */
+export type Dream = number | 'own';
+
+const dreamOf = (d: Dream) => (d === 'own' ? OWN_DREAM : DREAMS[d]);
+
+/** Every dream is drawn in a 48-unit box centred here. */
+const DREAM_CX = 204;
+const DREAM_CY = 39;
+
+/** Where each of n dreams sits in the bubble: one at full size, two side by side, three in a row, each
+ *  smaller so the row stays inside the bubble's 90-unit waist. */
+const DREAM_SLOTS: Record<number, readonly { dx: number; dy: number; k: number }[]> = {
+  1: [{ dx: 0, dy: 0, k: 1 }],
+  2: [
+    { dx: -22, dy: 4, k: 0.78 },
+    { dx: 22, dy: 4, k: 0.78 },
+  ],
+  3: [
+    { dx: -30, dy: 4, k: 0.62 },
+    { dx: 0, dy: 4, k: 0.62 },
+    { dx: 30, dy: 4, k: 0.62 },
+  ],
+};
+
+/** O3: Hạt nếp waving, dreaming of who they want to be. With no statement the bubble cycles through every
+ *  chip's dream; otherwise it holds one dream per statement (up to three), which slide aside as another
+ *  joins. `className` lets the step shrink the scene to make room for more fields. */
+export function DreamArt({ dreams, className }: { dreams: readonly { key: number; dream: Dream }[]; className?: string }) {
+  const slots = DREAM_SLOTS[Math.min(dreams.length, 3)] ?? [];
   return (
-    <Svg viewBox="0 0 300 160" className={s.scene}>
+    <Svg viewBox="0 0 300 160" className={cx(s.scene, className)}>
       {/* Hạt nếp, a grain of sticky rice with a sprout on its head: the app's name, and no one's gender. */}
       <ellipse cx="100" cy="148" rx="34" ry="5" fill="var(--art-shadow)" />
       <path d="M73 104C64 110 62 118 64 124" stroke="var(--art-grain-edge)" strokeWidth="9" strokeLinecap="round" fill="none" />
@@ -317,14 +343,41 @@ export function DreamArt({ dream }: { dream?: number | 'own' }) {
         strokeOpacity=".5"
         strokeWidth="1.5"
       />
-      {dream === undefined
+      {dreams.length === 0
         ? DREAMS.map((d, i) => (
             <g key={i} className={cx(s.cue, i === 0 && s.cueFirst)} style={delay(i * DREAM_MS)}>
               {d}
             </g>
           ))
-        : <g className={cx(s.popIn, s.tb)}>{dream === 'own' ? OWN_DREAM : DREAMS[dream]}</g>}
+        : dreams.slice(0, 3).map(({ key, dream }, i) => {
+            const slot = slots[i] ?? { dx: 0, dy: 0, k: 1 };
+            // The slot moves with a CSS transform, so a dream slides when another joins or leaves; the
+            // pop-in sits on the inner group, keyed by the dream, so a changed statement pops again.
+            return (
+              <g
+                key={key}
+                className={s.dreamSlot}
+                style={{
+                  transformOrigin: `${DREAM_CX}px ${DREAM_CY}px`,
+                  transform: `translate(${slot.dx}px, ${slot.dy}px) scale(${slot.k})`,
+                }}
+              >
+                <g key={String(dream)} className={cx(s.popIn, s.tb)}>
+                  {dreamOf(dream)}
+                </g>
+              </g>
+            );
+          })}
       <Star x={256} y={27} size={6} />
+    </Svg>
+  );
+}
+
+/** A statement's dream on its own, as in the bubble: the small mark at the end of its field. */
+export function DreamMark({ dream, className }: { dream: Dream; className?: string }) {
+  return (
+    <Svg viewBox={`${DREAM_CX - 24} ${DREAM_CY - 24} 48 48`} className={className}>
+      {dreamOf(dream)}
     </Svg>
   );
 }

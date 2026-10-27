@@ -52,14 +52,16 @@ export function Field({ label, hint, error, hideLabel, children }: FieldProps) {
   );
 }
 
-/** 17px text input (no iOS zoom). `prefix` renders a fixed leading label, e.g. "Tôi là người".
- *  `className` and `style` size the box; every other prop goes to the <input>. The prefix is
- *  decoration: the accessible name comes from Field's label or `aria-label`. */
+/** 17px text input (no iOS zoom). `prefix` renders a fixed leading label, e.g. "Tôi là người", and
+ *  `suffix` a small trailing mark (O3's dream). `className` and `style` size the box; every other prop
+ *  goes to the <input>. Prefix and suffix are decoration: the accessible name comes from Field's label
+ *  or `aria-label`. */
 export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'prefix'> {
   prefix?: string;
+  suffix?: ReactNode;
   ref?: Ref<HTMLInputElement>;
 }
-export function TextInput({ prefix, ref, className, style, type = 'text', ...rest }: TextInputProps) {
+export function TextInput({ prefix, suffix, ref, className, style, type = 'text', ...rest }: TextInputProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const setRef = useMemo(() => mergeRefs(ref, inputRef), [ref]);
   // A tap on the prefix or the padding lands in the input, as if the whole box were the field.
@@ -77,6 +79,11 @@ export function TextInput({ prefix, ref, className, style, type = 'text', ...res
         </span>
       )}
       <input {...rest} ref={setRef} type={type} className={styles.input} />
+      {suffix && (
+        <span className={styles.suffix} aria-hidden="true">
+          {suffix}
+        </span>
+      )}
     </div>
   );
 }
@@ -273,9 +280,9 @@ export function ScheduleField({ label, value, onChange, hideLabel }: ScheduleFie
   );
 }
 
-/** One horizontally scrolling row of chips (no wrap), or with `layout="grid"` three equal columns under
- *  a label set as the question the chips answer (O2's "Mấy giờ bạn thức dậy?"). `selected` (when given)
- *  becomes aria-pressed. */
+/** Chips that wrap over a few lines, or with `layout="grid"` three equal columns under a label set as
+ *  the question the chips answer (O2's "Mấy giờ bạn thức dậy?"). `selected` (when given) becomes
+ *  aria-pressed, and a selected chip is never folded away. */
 export interface ChipRowProps {
   label?: string;
   /** `className` adds a screen's own touch to one chip (O3 lights them in turn with its drawing). */
@@ -339,7 +346,9 @@ export function ChipRow({ label, chips, onPick, layout = 'wrap', lines = 2, onMo
     boxRef.current?.querySelectorAll<HTMLButtonElement>('button')[at]?.focus();
   }, [open]);
 
-  const folded = !grid && !open && shown !== null && shown < chips.length;
+  // A chosen chip must stay in sight, so a fold that would hide one shows them all instead.
+  const folded =
+    !grid && !open && shown !== null && shown < chips.length && !chips.slice(shown).some((c) => c.selected);
   const visible = folded ? chips.slice(0, shown) : chips;
   const more = () => {
     if (onMore) {

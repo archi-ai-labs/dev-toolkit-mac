@@ -55,6 +55,12 @@
   white-space: nowrap;
 }
 
+.suffix {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
 .input {
   flex: 1;
   min-inline-size: 0;

@@ -119,6 +119,8 @@ export const onboarding = {
     outcomeLabel: 'Kết quả mong muốn',
     outcomePlaceholder: 'giảm 5 kg trước Tết',
     addAnother: 'Thêm một câu nữa',
+    /** A chip tapped when all three statements are written. */
+    full: 'Đã đủ ba câu. Bỏ bớt một câu rồi chọn câu khác.',
     missing: 'Viết vài chữ sau “Tôi là người”, hoặc chọn Để sau.',
   },
 

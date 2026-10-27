@@ -483,6 +483,51 @@ describe('O3 identity step', () => {
     expect(location.history.at(-1)).toBe('/onboarding/rate');
   });
 
+  it('turns each chip into a statement of its own, drops it on a second tap, and stops at three', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/identity', <IdentityStep />);
+    const [a, b, c, d] = t.identity.chips;
+    const chip = (label: string | undefined) => screen.getByRole('button', { name: label });
+    const values = () => screen.getAllByRole('textbox').map((el) => (el as HTMLInputElement).value);
+
+    await user.click(chip(a));
+    await user.click(chip(b));
+    expect(values()).toEqual([a, b]);
+    expect(chip(a)).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(chip(a));
+    expect(values()).toEqual([b]);
+    expect(chip(a)).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(chip(a));
+    await user.click(chip(c));
+    expect(values()).toEqual([b, a, c]);
+    await user.click(chip(d));
+    expect(screen.getByText(t.identity.full)).toBeInTheDocument();
+    expect(values()).toEqual([b, a, c]);
+
+    await user.click(screen.getByRole('button', { name: copy.common.next }));
+    expect(Object.values(data().identities).map((i) => i.statement)).toEqual([b, a, c]);
+  });
+
+  it('lights the chip a typed statement matches, and archives a saved one a chip takes away', async () => {
+    act(() => {
+      apply(upsertIdentity, { statement: 'đọc sách' });
+      apply(upsertIdentity, { statement: 'giữ sức khỏe' });
+    });
+    const user = userEvent.setup();
+    renderAt('/onboarding/identity', <IdentityStep />);
+    const typed = screen.getAllByRole('textbox')[1] as HTMLInputElement;
+    await user.clear(typed);
+    await user.type(typed, 'Ngu du giac');
+    expect(screen.getByRole('button', { name: t.identity.chips[2] })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: t.identity.chips[0] }));
+    await user.click(screen.getByRole('button', { name: copy.common.next }));
+    const live = Object.values(data().identities).filter((i) => !i.archivedAt);
+    expect(live.map((i) => i.statement)).toEqual(['Ngu du giac']);
+  });
+
   it('warns once about an outcome, then keeps it when asked', async () => {
     const user = userEvent.setup();
     renderAt('/onboarding/identity', <IdentityStep />);

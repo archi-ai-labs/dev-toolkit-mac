@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { vi } from '../../copy/vi';
 import { archiveIdentity, upsertIdentity } from '../../domain/commands';
-import { looksLikeOutcome } from '../../domain/text';
+import { foldVi, looksLikeOutcome } from '../../domain/text';
 import type { Id } from '../../domain/types';
 import { apply, useAppStore } from '../../store/appStore';
 import { Button } from '../../ui/Button';
+import { cx } from '../../ui/cx';
 import { ChipRow, Field, TextInput } from '../../ui/Field';
 import { Screen, StepHeader } from '../../ui/Layout';
-import { DreamArt } from './art';
+import { DreamArt, DreamMark, type Dream } from './art';
 import { useStepTo } from './flow';
 import s from './IdentityStep.module.css';
 
@@ -28,16 +29,14 @@ interface Initial {
   outcome: string;
 }
 
-let nextRowKey = 1;
-
 function initialState(): Initial {
   const saved = Object.values(useAppStore.getState().data.identities)
     .filter((i) => !i.archivedAt)
     .sort((a, b) => a.order - b.order)
     .slice(0, MAX_STATEMENTS);
-  if (saved.length === 0) return { rows: [{ key: nextRowKey++, statement: '' }], outcome: '' };
+  if (saved.length === 0) return { rows: [{ key: 1, statement: '' }], outcome: '' };
   return {
-    rows: saved.map((i) => ({ key: nextRowKey++, id: i.id, statement: i.statement })),
+    rows: saved.map((i, n) => ({ key: n + 1, id: i.id, statement: i.statement })),
     outcome: saved[0]?.desiredOutcome ?? '',
   };
 }
@@ -46,6 +45,16 @@ function initialState(): Initial {
 const prefixPattern = new RegExp(`^${vi.common.identityPrefix}\\s+`, 'iu');
 const cleanStatement = (raw: string) => raw.normalize('NFC').trim().replace(prefixPattern, '').trim();
 
+const CHIPS: readonly string[] = vi.onboarding.identity.chips;
+/** A statement and a chip are the same when they read the same without accents or case. */
+const sameAs = (a: string, b: string) => foldVi(a) === foldVi(b);
+/** The chip a statement matches (its index), or 'own'; nothing for an empty one. */
+function dreamFor(statement: string): Dream | undefined {
+  if (statement === '') return undefined;
+  const at = CHIPS.findIndex((c) => sameAs(c, statement));
+  return at >= 0 ? at : 'own';
+}
+
 /** O3 (#/onboarding/identity). SPEC §4 O3. */
 export function IdentityStep() {
   const t = vi.onboarding.identity;
@@ -53,10 +62,15 @@ export function IdentityStep() {
   const baseId = useId();
   const [initial] = useState(initialState);
   const [rows, setRows] = useState<Row[]>(initial.rows);
+  // Row keys count up per mount. A ref rather than a module counter: a hot reload re-runs the module
+  // but keeps the rows, and a counter back at 1 would hand a new row the key of an old one.
+  const lastKey = useRef(initial.rows.length);
   const [outcome, setOutcome] = useState(initial.outcome);
   const [outcomeOpen, setOutcomeOpen] = useState(initial.outcome !== '');
-  /** The chips fill the statement field the user last touched. */
-  const [activeKey, setActiveKey] = useState<number>(() => initial.rows[0]?.key ?? 0);
+  /** Saved identities whose rows a chip took away; archived on Tiếp, like a statement cleared by hand. */
+  const [dropped, setDropped] = useState<readonly Id[]>([]);
+  /** A chip was tapped with three statements written. */
+  const [full, setFull] = useState(false);
   /** Row whose statement currently shows the outcome warning (at most one). */
   const [warningKey, setWarningKey] = useState<number | null>(null);
   /** "Giữ câu này" answers as `${rowKey}|${statement}`, so the same text never warns twice. */
@@ -89,13 +103,41 @@ export function IdentityStep() {
   const setStatement = (key: number, statement: string) => {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, statement } : r)));
     if (warningKey === key) setWarningKey(null);
+    setFull(false);
   };
 
   const addRow = () => {
-    const key = nextRowKey++;
+    const key = ++lastKey.current;
     focusAfterRender.current = key;
     setRows((rs) => [...rs, { key, statement: '' }]);
-    setActiveKey(key);
+  };
+
+  /** A lit chip takes its statement away: the row goes, or is emptied when it is the only one. */
+  const dropRow = (r: Row) => {
+    setFull(false);
+    if (warningKey === r.key) setWarningKey(null);
+    if (rows.length === 1) {
+      setStatement(r.key, '');
+      return;
+    }
+    setRows((rs) => rs.filter((x) => x.key !== r.key));
+    const id = r.id;
+    if (id) setDropped((d) => [...d, id]);
+  };
+
+  // Each lit chip is one statement. An unlit one fills the first empty field, or adds a field.
+  const pickChip = (chip: string) => {
+    const lit = rows.find((r) => sameAs(cleanStatement(r.statement), chip));
+    if (lit) {
+      dropRow(lit);
+      return;
+    }
+    const empty = rows.find((r) => cleanStatement(r.statement) === '');
+    if (empty) setStatement(empty.key, chip);
+    else if (rows.length < MAX_STATEMENTS) {
+      const key = ++lastKey.current;
+      setRows((rs) => [...rs, { key, statement: chip }]);
+    } else setFull(true);
   };
 
   const rewrite = (key: number) => {
@@ -132,14 +174,18 @@ export function IdentityStep() {
         apply(archiveIdentity, { id: r.id });
       }
     }
+    for (const id of dropped) apply(archiveIdentity, { id });
     stepTo('rate');
   };
 
-  const activeStatement = cleanStatement(rows.find((r) => r.key === activeKey)?.statement ?? '');
-  // The drawing dreams of every chip in turn until something is written, then of the chip it matches,
-  // or of a sparkle for words of the user's own.
-  const chipIndex = (t.chips as readonly string[]).indexOf(activeStatement);
-  const dream = activeStatement === '' ? undefined : chipIndex >= 0 ? chipIndex : ('own' as const);
+  // The drawing dreams of every chip in turn until something is written, then of each statement: the
+  // chip it matches, or a sparkle for words of the user's own. Each field ends in its own dream.
+  const dreamOfRow = new Map(rows.map((r) => [r.key, dreamFor(cleanStatement(r.statement))]));
+  const dreams = rows.flatMap((r) => {
+    const dream = dreamOfRow.get(r.key);
+    return dream === undefined ? [] : [{ key: r.key, dream }];
+  });
+  const isLit = (chip: string) => rows.some((r) => sameAs(cleanStatement(r.statement), chip));
 
   // Để sau sits in the header, as on the rating step, so the screen fits a phone without scrolling.
   const header = (
@@ -164,7 +210,17 @@ export function IdentityStep() {
       titleSize="question"
       focusTitle
       header={header}
-      art={<DreamArt dream={dream} />}
+      art={
+        <DreamArt
+          dreams={dreams}
+          className={cx(
+            s.dream,
+            rows.length === 2 && s.rows2,
+            rows.length >= 3 && s.rows3,
+            outcomeOpen && s.withOutcome,
+          )}
+        />
+      }
       lead={t.body}
       footer={footer}
     >
@@ -173,6 +229,7 @@ export function IdentityStep() {
         {rows.map((r, i) => {
           const warningId = `${baseId}-warning-${r.key}`;
           const showWarning = warningKey === r.key;
+          const dream = dreamOfRow.get(r.key);
           return (
             <div key={r.key} className={s.statement}>
               <Field label={t.statementLabel(i + 1)} hideLabel>
@@ -188,11 +245,11 @@ export function IdentityStep() {
                       undefined
                     }
                     prefix={vi.common.identityPrefix}
+                    suffix={dream !== undefined && <DreamMark key={String(dream)} dream={dream} className={s.mark} />}
                     placeholder={t.placeholder}
                     value={r.statement}
                     autoComplete="off"
                     autoCapitalize="none"
-                    onFocus={() => setActiveKey(r.key)}
                     onChange={(e) => setStatement(r.key, e.target.value)}
                     onBlur={() => {
                       if (needsWarning(r)) setWarningKey(r.key);
@@ -231,11 +288,14 @@ export function IdentityStep() {
           chips={t.chips.map((chip, i) => ({
             key: chip,
             label: chip,
-            selected: chip === activeStatement,
-            className: dream === undefined ? CUES[i] : undefined,
+            selected: isLit(chip),
+            className: dreams.length === 0 ? CUES[i] : undefined,
           }))}
-          onPick={(chip) => setStatement(activeKey, chip)}
+          onPick={pickChip}
         />
+        <p className={s.full} aria-live="polite">
+          {full ? t.full : ''}
+        </p>
       </div>
 
       <div className={s.more}>
