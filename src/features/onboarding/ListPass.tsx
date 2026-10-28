@@ -68,6 +68,7 @@ import { chipByKey, chipGroups, chipsFor } from './chips';
 import { EntryEditor } from './EntryEditor';
 import { markRateOpenedFromList, useStepTo } from './flow';
 import { ReanchorDialog } from './ReanchorDialog';
+import { SAMPLE_ICONS, SAMPLE_KEYS, sampleDayInputs, type SampleKey } from './sampleDays';
 import s from './ListPass.module.css';
 
 const MIN_LISTED = 3;
@@ -258,6 +259,14 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
   const pendingScroll = useRef<Id | null>(null);
   const pendingKeep = useRef<{ id: Id; top: number } | null>(null);
   const lastPickAt = useRef(0);
+  const samplesTitleRef = useRef<HTMLHeadingElement>(null);
+  const focusSamples = useRef(false);
+  // The bed-time answer that brings the sample days in hands focus to their title once it is drawn.
+  useEffect(() => {
+    if (!focusSamples.current || !samplesTitleRef.current) return;
+    focusSamples.current = false;
+    samplesTitleRef.current.focus({ preventScroll: true });
+  });
 
   // Entering the list pass guarantees the bookends (idempotent; O1 normally made them already).
   useEffect(() => {
@@ -314,6 +323,8 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
           ? 'sleep'
           : null;
   const listedCount = entries.filter((e) => !e.role).length;
+  // While the day is nearly empty, onboarding offers sample days under it (SPEC §4 O2, Ngày mẫu).
+  const offersSamples = props.mode === 'onboarding' && listedCount < MIN_LISTED;
   // The caret's part of the day leads; the rest of the day follows, so the row's "+n" counts what the sheet lists.
   const chips = useMemo(() => {
     const near = chipsFor(entries, caret?.id, dayStartMin);
@@ -406,8 +417,12 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
     }
     setText('');
     setClockUnread(false);
-    // With both times in, the day is told next: the keyboard opens for it.
-    if ((role === 'wake' ? sleep : wake)?.timeMin !== undefined) inputRef.current?.focus();
+    // With both times in, the day is told next: the keyboard opens for it, unless the sample days are
+    // on offer, which an open keyboard would cover. Focus then goes to their title, and a tap on the
+    // input opens the keyboard.
+    if ((role === 'wake' ? sleep : wake)?.timeMin === undefined) return;
+    if (offersSamples) focusSamples.current = true;
+    else inputRef.current?.focus();
   };
 
   const pickTime = (key: string) => {
@@ -445,6 +460,31 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
     setText('');
     moveCaretTo(id);
     setPrompt(compoundPrompt(data, id, 'add') ?? timePrompt(data, id, 'add'));
+  };
+
+  // A sample day adds what the day lacks in one go, under one "Hoàn tác" (SPEC §4 O2, Ngày mẫu).
+  const pickSample = (key: SampleKey) => {
+    const inputs = sampleDayInputs(key, entries, dayStartMin, newId);
+    const last = inputs.at(-1);
+    if (!last?.id) return;
+    const text = vi.onboarding.samples.added(inputs.length, vi.onboarding.samples.days[key]);
+    inputs.forEach((input, i) => apply(addEntry, input, i === 0 ? { undoLabel: text } : { extendUndo: text }));
+    moveCaretTo(last.id);
+    setPrompt(null);
+    collapse();
+    const toastId = showToast({
+      text,
+      actions: [
+        {
+          label: vi.common.undo,
+          onClick: () => {
+            revertUndo();
+            dismissToast(toastId);
+          },
+          undo: true,
+        },
+      ],
+    });
   };
 
   const pickChip = (key: string) => {
@@ -928,7 +968,9 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
         {/* Nothing to count or finish before the day has its two times. */}
         {!asking && (
           <>
-            {/* One row at the end of the list: the count and its hint, then a small way on. */}
+            {/* One row at the end of the list: the count and its hint, then a small way on. With nothing
+                told yet, the sample days take its place: "0 việc" says nothing, and Xong cannot go on. */}
+            {!(onboarding && listedCount === 0) && (
             <div className={s.end}>
               <div className={s.endText}>
                 <p className={s.count}>
@@ -961,6 +1003,27 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
                 </Button>
               )}
             </div>
+            )}
+
+            {/* Only while the day is nearly empty: once it has a few entries, the user is telling it. */}
+            {offersSamples && (
+              <section className={s.samples} aria-labelledby={`${ids}-samples`}>
+                <h2 id={`${ids}-samples`} ref={samplesTitleRef} tabIndex={-1} className={s.samplesTitle}>
+                  {vi.onboarding.samples.title}
+                </h2>
+                <p className={s.samplesLead}>{vi.onboarding.samples.lead}</p>
+                <div className={s.sampleGrid}>
+                  {SAMPLE_KEYS.map((key) => (
+                    <button key={key} type="button" className={s.sample} onClick={() => pickSample(key)}>
+                      <span className={s.sampleIcon} aria-hidden="true">
+                        <IconGlyph icon={SAMPLE_ICONS[key]} plain="dot" size={20} />
+                      </span>
+                      <span className={s.sampleName}>{vi.onboarding.samples.days[key]}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
           </>
         )}
       </div>

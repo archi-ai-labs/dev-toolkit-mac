@@ -61,6 +61,7 @@ function seedDay(labels: string[]) {
 const data = () => useAppStore.getState().data;
 const labels = () => sortedEntries(data().entries).map((e) => e.label);
 const input = () => screen.getByRole('textbox', { name: t.list.inputLabel });
+const samplesTitle = () => screen.getByRole('heading', { name: copy.onboarding.samples.title });
 /** The first run's count under its deck of cards: "2/4". */
 const deckCount = (i: number, n: number) => `${i}/${n}`;
 
@@ -131,10 +132,12 @@ describe('O2 opening questions', () => {
     await pastDoubleTap();
     await user.click(within(group(t.list.askSleep)).getByRole('button', { name: '23:00' }));
     expect(bookends()[1]?.timeMin).toBe(1380);
-    expect(input()).toHaveFocus();
+    // The sample days are on offer: their title takes focus, so no keyboard covers them.
+    expect(samplesTitle()).toHaveFocus();
     expect(screen.getByText(t.list.caret('Thức dậy'))).toBeInTheDocument();
     expect(group(t.list.chipsLabel)).toBeInTheDocument();
-    expect(screen.getByText(t.list.count(0))).toBeInTheDocument();
+    // Nothing told yet: the sample days stand where "0 việc" and Xong would.
+    expect(screen.queryByText(t.list.count(0))).toBeNull();
   });
 
   it('takes a typed time, keeps a line typed after it, and says when it cannot read one', async () => {
@@ -156,7 +159,7 @@ describe('O2 opening questions', () => {
     // "11" for bed time is 23:00, and the day is told next.
     await user.type(screen.getByRole('textbox', { name: t.list.askSleepInput }), '11{Enter}');
     expect(bookends()[1]?.timeMin).toBe(1380);
-    expect(input()).toHaveFocus();
+    expect(samplesTitle()).toHaveFocus();
     expect(screen.getByText(t.list.caret('Tắt báo thức'))).toBeInTheDocument();
   });
 
@@ -206,7 +209,7 @@ describe('O2 opening questions', () => {
     expect(group(t.list.askWake)).toBeInTheDocument();
     await user.click(within(group(t.list.askWake)).getByRole('button', { name: '06:30' }));
     expect(bookends()[0]?.timeMin).toBe(390);
-    expect(input()).toHaveFocus();
+    expect(samplesTitle()).toHaveFocus();
   });
 
   it('lets a double tap on a time chip answer only the wake question', async () => {
@@ -334,16 +337,39 @@ describe('O2 list pass', () => {
   it('asks for 3 entries before finishing, then moves on to the identity step', async () => {
     const user = userEvent.setup();
     const { location } = renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    // With nothing told, the sample days take the end row's place.
+    expect(screen.queryByRole('button', { name: t.list.finish })).toBeNull();
+    await user.type(input(), 'đánh răng{Enter}');
     await user.click(screen.getByRole('button', { name: t.list.finish }));
-    expect(screen.getByRole('alert')).toHaveTextContent(t.list.finishMissing(3));
+    expect(screen.getByRole('alert')).toHaveTextContent(t.list.finishMissing(2));
     expect(data().progress.onboardingStep).toBe('list');
 
-    for (const line of ['đánh răng', 'pha cà phê', 'ăn sáng']) await user.type(input(), `${line}{Enter}`);
+    for (const line of ['pha cà phê', 'ăn sáng']) await user.type(input(), `${line}{Enter}`);
     expect(screen.getByText(t.list.count(3))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: t.list.finish }));
     expect(data().progress.onboardingStep).toBe('identity');
     expect(data().progress.listedAt).toBeDefined();
     expect(location.history.at(-1)).toBe('/onboarding/identity');
+  });
+
+  it('fills the day from a sample day under one Hoàn tác, and hides the samples once the day is told', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/list', <ListPass mode="onboarding" />);
+    const samples = () => screen.queryByRole('region', { name: copy.onboarding.samples.title });
+    const office = copy.onboarding.samples.days.office;
+    await user.click(within(samples()!).getByRole('button', { name: new RegExp(office) }));
+
+    const added = labels().length - 2;
+    expect(added).toBeGreaterThanOrEqual(14);
+    expect(labels()).toContain(copy.onboarding.chips.lunch.label);
+    expect(labels().at(-1)).toBe('Đi ngủ');
+    expect(samples()).toBeNull();
+    const toast = useUIStore.getState().toast;
+    expect(toast?.text).toBe(copy.onboarding.samples.added(added, office));
+
+    act(() => toast?.actions?.[0]?.onClick());
+    expect(labels()).toEqual(['Thức dậy', 'Đi ngủ']);
+    expect(samples()).not.toBeNull();
   });
 
   it('moves an entry down with Xuống and never past the sleep bookend', async () => {
