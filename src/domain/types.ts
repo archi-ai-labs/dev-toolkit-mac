@@ -227,6 +227,7 @@ export interface Settings {
   dayStartMin: Minute; // default 240
   theme: 'system' | 'light' | 'dark'; // default 'system'
   haptics: boolean; // default true
+  sound: boolean; // default true: a pencil's sound when something is logged (SPEC §9 "Sound")
   skyMotion: boolean; // default true: Ngày's sky moves (clouds, birds, stars); off stills it
   handedness: 'right' | 'left'; // default 'right'
   backfillDays: number; // default 7

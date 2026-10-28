@@ -8,8 +8,9 @@ import { finishRating, rateEntry, updateEntry } from '../../domain/commands';
 import { dayRel } from '../../domain/time';
 import type { Id, Minute, Rating, ScorecardEntry } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
+import { playCue, type Cue } from '../../platform/sound';
 import { apply, useAppStore } from '../../store/appStore';
-import { useActiveIdentities, useSortedEntries } from '../../store/selectors';
+import { useActiveIdentities, useSettings, useSortedEntries } from '../../store/selectors';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Field, ScheduleField, TextInput } from '../../ui/Field';
@@ -40,6 +41,8 @@ const turnOf = (dx: number) => Math.max(-14, Math.min(14, dx / 12));
 const ADVANCE_MS = 200;
 /** The first-run pass shows one card at a time; a rating sends it into its jar before the next. */
 const FLY_MS = 420;
+/** Each jar lands its card with its own pitch: Có giúp higher, Đi ngược lower. */
+const DROP: Record<Rating, Cue> = { '+': 'dropHigh', '=': 'dropMid', '-': 'dropLow' };
 
 type Panel = 'reason' | 'schedule' | null;
 
@@ -75,6 +78,7 @@ export function RatePass(props: { mode: RatePassMode }) {
   // The first run asks one card at a time and drops it into a jar; Sửa ngày and S2 keep the whole list,
   // where earlier answers stay in view.
   const cardMode = props.mode === 'onboarding';
+  const { sound } = useSettings();
   const nav = useNav();
   const stepTo = useStepTo();
   const finishRerun = useFinishRerun();
@@ -198,8 +202,10 @@ export function RatePass(props: { mode: RatePassMode }) {
     clearTimeout(advanceTimer.current);
     const next = index + 1;
     // The pause lets the chosen button show as selected before the next entry takes over; in the first
-    // run the card flies into the jar meanwhile.
-    if (prefersReducedMotion()) {
+    // run the card flies into the jar meanwhile, and lands with a sound just before it vanishes.
+    const still = prefersReducedMotion();
+    if (cardMode) playCue(DROP[rating], sound, still ? 0 : FLY_MS - 40);
+    if (still) {
       endDrag();
       goTo(next);
       return;

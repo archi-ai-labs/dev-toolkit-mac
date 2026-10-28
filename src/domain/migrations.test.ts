@@ -8,7 +8,7 @@ const fixtures = import.meta.glob('./__fixtures__/*.json', { eager: true, import
 const v1 = fixtures['./__fixtures__/v1.sample.json'] as Record<string, unknown>;
 const v2 = fixtures['./__fixtures__/v2.sample.json'] as Record<string, unknown>;
 /** An older document's settings once validated: settings added since get their defaults. */
-const withDefaults = (doc: Record<string, unknown>) => ({ skyMotion: true, ...(doc.settings as object) });
+const withDefaults = (doc: Record<string, unknown>) => ({ skyMotion: true, sound: true, ...(doc.settings as object) });
 const v3 = fixtures['./__fixtures__/v3.sample.json'] as Record<string, unknown>;
 
 /** The v2 sample's day, non-archived entries in day order, as the baseline snapshot holds it. */

@@ -5,6 +5,7 @@ import { clearSlip, logAvoided, logSlip, unlogAvoided } from '../../domain/break
 import { AVOID_DAILY_CAP, avoidedOn, avoidedTotal, slipOn } from '../../domain/breakPlan';
 import type { BreakPlan, DateKey } from '../../domain/types';
 import { tap } from '../../platform/device';
+import { playCue } from '../../platform/sound';
 import { apply } from '../../store/appStore';
 import { useData, useSettings, useToday } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
@@ -27,7 +28,7 @@ const r = vi.breakPlan.row;
 export function PlanToday({ plan, headingRef }: { plan: BreakPlan; headingRef?: RefObject<HTMLHeadingElement | null> }) {
   const data = useData();
   const { today } = useToday();
-  const { haptics } = useSettings();
+  const { haptics, sound } = useSettings();
   const [dialog, setDialog] = useState<{ mode: 'new' | 'edit'; date: DateKey } | null>(null);
   const ownHeading = useRef<HTMLHeadingElement | null>(null);
   const heading = headingRef ?? ownHeading;
@@ -50,6 +51,7 @@ export function PlanToday({ plan, headingRef }: { plan: BreakPlan; headingRef?: 
     const text = avoidLoggedLine(total, statement);
     if (!attempt(() => apply(logAvoided, { planId: plan.id }, { undoLabel: text }))) return;
     tap(haptics);
+    playCue('check', sound);
     showToast({ text, actions: [undoAction()] });
   };
 
@@ -57,6 +59,7 @@ export function PlanToday({ plan, headingRef }: { plan: BreakPlan; headingRef?: 
     const text = s.unlogged;
     if (!attempt(() => apply(unlogAvoided, { planId: plan.id }, { undoLabel: text }))) return;
     arm();
+    playCue('erase', sound);
     showToast({ text, actions: [undoAction()] });
   };
 

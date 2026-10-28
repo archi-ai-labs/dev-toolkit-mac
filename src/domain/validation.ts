@@ -47,6 +47,7 @@ export function defaultSettings(): Settings {
     dayStartMin: 240,
     theme: 'system',
     haptics: true,
+    sound: true,
     skyMotion: true,
     handedness: 'right',
     backfillDays: 7,
@@ -192,6 +193,7 @@ function settings(v: unknown, path: string): Settings {
     dayStartMin: absent(o.dayStartMin) ? d.dayStartMin : minute(o.dayStartMin, at('dayStartMin')),
     theme: absent(o.theme) ? d.theme : oneOf(o.theme, at('theme'), ['system', 'light', 'dark'] as const),
     haptics: absent(o.haptics) ? d.haptics : bool(o.haptics, at('haptics')),
+    sound: absent(o.sound) ? d.sound : bool(o.sound, at('sound')),
     skyMotion: absent(o.skyMotion) ? d.skyMotion : bool(o.skyMotion, at('skyMotion')),
     handedness: absent(o.handedness)
       ? d.handedness

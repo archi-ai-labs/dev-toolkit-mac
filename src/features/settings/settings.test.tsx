@@ -22,6 +22,8 @@ const persistence = vi.hoisted(() => ({
   replaceAll: vi.fn(),
 }));
 vi.mock('../../store/persistence', () => persistence);
+const sound = vi.hoisted(() => ({ canPlaySound: vi.fn(() => false), playCue: vi.fn() }));
+vi.mock('../../platform/sound', () => sound);
 
 const t = copy.settings;
 const NOW = new Date('2026-10-22T10:00:00+07:00');
@@ -58,6 +60,8 @@ afterEach(() => {
   setFixedNow(null);
   setUserAgent(realUserAgent);
   Reflect.deleteProperty(window.navigator, 'vibrate');
+  sound.canPlaySound.mockReturnValue(false);
+  sound.playCue.mockReset();
 });
 
 describe('T3 Cài đặt', () => {
@@ -117,6 +121,24 @@ describe('T3 Cài đặt', () => {
     await user.click(toggle);
     expect(data().settings.haptics).toBe(true);
     expect(vibrate).toHaveBeenCalled();
+  });
+
+  it('offers the sound switch only where the browser can play sound, and answers with a stroke', async () => {
+    const user = userEvent.setup();
+    const first = renderAt('/settings', <SettingsScreen />);
+    expect(screen.queryByRole('switch', { name: t.look.sound })).not.toBeInTheDocument();
+    first.unmount();
+
+    sound.canPlaySound.mockReturnValue(true);
+    renderAt('/settings', <SettingsScreen />);
+    const toggle = screen.getByRole('switch', { name: t.look.sound });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(toggle);
+    expect(data().settings.sound).toBe(false);
+    expect(sound.playCue).not.toHaveBeenCalled();
+    await user.click(toggle);
+    expect(data().settings.sound).toBe(true);
+    expect(sound.playCue).toHaveBeenCalledWith('stroke', true);
   });
 
   it('changes when a new day starts, and ignores a cleared field', () => {

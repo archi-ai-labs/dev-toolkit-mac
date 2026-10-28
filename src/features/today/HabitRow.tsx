@@ -7,10 +7,11 @@ import { shownIcon } from '../../domain/activityIcon';
 import { clearDay, completeTask, logDay, setFeel, setSize } from '../../domain/commands';
 import { isDomainError } from '../../domain/errors';
 import { feelAskDue } from '../../domain/feel';
-import { calendarCells } from '../../domain/rhythm';
+import { calendarCells, isLastPending } from '../../domain/rhythm';
 import { currentLevel } from '../../domain/schedule';
 import type { AppData, DateKey, Habit, Id, TimelineItem } from '../../domain/types';
 import { tap } from '../../platform/device';
+import { playCue, type Cue } from '../../platform/sound';
 import { apply, revertUndo } from '../../store/appStore';
 import { useData, useProgress, useSettings, useToday } from '../../store/selectors';
 import { showToast, type ToastChoices } from '../../store/uiStore';
@@ -112,10 +113,14 @@ export function HabitRow({ item, continuesChain, orphan = false, past = false }:
     // Keep line C as it was before this tap (see lineCInputs) so the row never changes height.
     const snapshot = lineCInputs(frozen, live);
     const amberHeight = amberRef.current?.getBoundingClientRect().height ?? null;
+    let cue: Cue;
     if (done) {
       if (!uncheck(habit.id, today)) return;
       setVoteShown(false);
+      cue = 'erase';
     } else {
+      // Asked before the check-off, which takes this habit off the pending ones too.
+      cue = isLastPending(data, habit.id, today) ? 'square' : 'stroke';
       // pending, after a miss, skipped, or a bonus vote on an unscheduled / before-start day.
       if (!checkOff(data, habit, action, today)) return;
       flashVote();
@@ -123,6 +128,7 @@ export function HabitRow({ item, continuesChain, orphan = false, past = false }:
     setFrozen(snapshot);
     setAmberHold(amberHeight);
     tap(settings.haptics);
+    playCue(cue, settings.sound);
   };
 
   const onTask = (taskId: Id) => {

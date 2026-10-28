@@ -352,7 +352,7 @@ Opening, before the day is told (2026-10-25):
   - **Size.** The deck is as wide as the height allows, `clamp(104px, (100dvh − 570px) × 112/158, min(208px, 56vw))`: 172px wide on a 375×812 screen, so the jars, the text buttons and the count fit without scrolling.
   - **Count.** "{i}/{n}" in Mực tím, Phụ nhỏ 600, centred under the deck (`aria-hidden`: the card's name is read as the question's subject). The header's "Việc {i} trên {n}" is only for Sửa ngày and S2.
   - **Drag** (the one drag in the app). The card follows the finger (`touch-action: none`, pointer capture) and leans with it, up to 14°, lifted by `--shadow-lift`. A jar under the finger, or up to 32px above it, lights up (Mực tím edge and tint) and its jar rises 4px. Let go over a jar and it rates the entry exactly as a tap would; let go elsewhere, or after less than 8px, and the card eases back. A tap on a jar stays the way for a single pointer and for screen readers.
-  - A rating flies the card into its jar (420 ms: it shrinks, turns and fades, from where the drag left it), then the next card slides up; under reduced motion the next one comes at once. The reason and schedule panels open under the card.
+  - A rating flies the card into its jar (420 ms: it shrinks, turns and fades, from where the drag left it) and lands with its jar's sound (§9 "Sound"), then the next card slides up; under reduced motion the next one comes at once. The reason and schedule panels open under the card.
 - **Header link** "Để sau" sets `finishRating` with the unrated entries left null.
 - **On finish:** `progress.ratedAt`, `onboardingStep = 'summary'`.
 
@@ -969,6 +969,7 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
 │ │ Giao diện                     Theo máy › │ │  native <select> over the row
 │ │ Tay cầm máy                       Phải › │ │
 │ │ Rung khi ghi lại                  [●  ]  │ │
+│ │ Âm thanh khi ghi lại              [●  ]  │ │
 │ │ Cảnh chuyển động                  [●  ]  │ │
 │ │ Mây, chim và sao trên nền mục Ngày.      │ │
 │ └──────────────────────────────────────────┘ │
@@ -990,6 +991,7 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
    - "Giao diện": `Theo máy`, `Sáng` or `Tối`, chosen with the device's own picker (an invisible `<select>` over the row, named by the row). Writes `settings.theme` and localStorage `nep:theme` (in try/catch).
    - "Tay cầm máy": `Phải` or `Trái`, the same way, with the line "Nút ghi lại ở mục Ngày nằm về phía tay này." as its description.
    - "Rung khi ghi lại": switch, shown only when `navigator.vibrate` exists or the app is native.
+   - "Âm thanh khi ghi lại": switch, on by default, shown only where the browser has Web Audio. Writes `settings.sound`; turning it on answers with one pencil stroke (§9 "Sound").
    - "Cảnh chuyển động": switch with the line "Mây, chim và sao trên nền mục Ngày." Writes `settings.skyMotion`; off, Ngày's sky stands still (T1 "The scene").
 2. **Ngày**
    - "Ngày mới bắt đầu lúc": time input at the right, default 04:00, with the line "Việc làm sau nửa đêm nhưng trước giờ này vẫn tính cho hôm trước." as its description.
@@ -1136,7 +1138,7 @@ Rules on the path:
    - `Để sau` sets `backfillDismissedOn = today`.
    - The word is always "chưa ghi", never "chưa làm".
 3. **Check-off.**
-   - A tap on the check gives haptic `tap()`, fills the circle (120ms), draws the new tally stroke (220ms), shows the vote line for 3s, and shows the toast.
+   - A tap on the check gives haptic `tap()` and the `stroke` sound (`square` when it was the last habit still pending today; §9 "Sound"), fills the circle (120ms), draws the new tally stroke (220ms), shows the vote line for 3s, and shows the toast.
    - A bundle line flips to "Giờ bạn được: …".
    - A tap on an unscheduled or before-start habit logs a done check-in. The vote line reads "+1 phiếu cho người {statement}" the same way, and rhythm is unaffected.
    - v1.2: when `feelAskDue` holds, the toast also asks how the level felt (§4 T1 "Feel choices"). Bonus taps and backfill rows never ask.
@@ -1411,6 +1413,7 @@ export interface Settings {
   dayStartMin: Minute;                     // default 240
   theme: 'system' | 'light' | 'dark';      // default 'system'
   haptics: boolean;                        // default true
+  sound: boolean;                          // default true: the pencil sounds of §9 "Sound"
   skyMotion: boolean;                      // default true: Ngày's sky moves; false stills it
   handedness: 'right' | 'left';            // default 'right'
   backfillDays: number;                    // default 7
@@ -2121,6 +2124,20 @@ All are `(data, input, ctx) => AppData`:
   The total is capped at `--dur-orchestrated-max` (800ms). Input is never blocked. Any pointerdown, keydown or wheel finishes it instantly.
 - **`prefers-reduced-motion: reduce`:** every transform and draw becomes a 100ms opacity fade or nothing, and scrolling is instant.
 
+**Sound** (`platform/sound.ts`; 2026-10-28: an HB pencil on paper, picked by ear over a soft 2B, a hard 2H, a wooden set and a bell set)
+- Made in the browser with Web Audio, so nothing is downloaded; without Web Audio there is no sound and no switch. Each cue follows a tap, the only time a browser starts audio. On iOS the audio session is `ambient`: the silent switch mutes the cues and music already playing goes on. Cues play only while `settings.sound` is on (Cài đặt, "Âm thanh khi ghi lại", default on), alongside haptics, never instead of them.
+- The pencil: one second of paper grain (noise whose loudness jumps every 0.4–2.4 ms, with a rare crackle) through a high-pass at 1.2 kHz, a +7 dB peak at 3.5 kHz and a low-pass at 8 kHz, at 0.75 of full volume. A stroke is loudest and brightest midway and starts with a 35 ms knock of the lead touching down.
+
+| Cue | When | Sound |
+|---|---|---|
+| `stroke` | A habit logged (T1 check, `Đã làm` on the habit sheet); the sound switch turned on | One 150 ms stroke |
+| `square` | That habit was the last active one still pending today (`isLastPending`) | Four 150 ms sides 40 ms apart, then a 220 ms diagonal: a tally square |
+| `check` | `Vừa tránh được` on the row or the plan sheet | 70 ms down, then 140 ms up |
+| `erase` | A done habit un-checked (T1 re-tap, `Bỏ đánh dấu`), `Bỏ ghi` on the plan sheet, any toast's `Hoàn tác` | An eraser, four rubs in 340 ms |
+| `dropHigh`, `dropMid`, `dropLow` | O4's first run: a card lands in Có giúp, Không giúp, cũng không cản or Đi ngược, 380 ms into its 420 ms flight (at once under reduced motion) | A soft thud, then a 60 ms stroke, from higher to lower |
+
+- Nothing else makes a sound: a rest day, `Bỏ ghi nghỉ`, a slip, and every other screen stay quiet.
+
 **Fonts** (`styles/fonts.ts`)
 ```ts
 import '@fontsource/be-vietnam-pro/latin-400.css';
@@ -2216,6 +2233,7 @@ src/platform/kv.ts                 KVStore + openKV (idb → localStorage → me
 src/platform/clock.ts              useClock (30s aligned tick, visibility, resume), makeCtx
 src/platform/ids.ts                newId with getRandomValues fallback
 src/platform/haptics.ts            tap(): navigator.vibrate?.(10) when settings.haptics
+src/platform/sound.ts              playCue(): a pencil on paper (Web Audio) when settings.sound; canPlaySound
 src/platform/files.ts              exportJson (Web Share files → <a download>), pickJsonFile
 src/platform/sw.ts                 registerSW + update toast gating
 src/platform/lifecycle.ts          onHide(flush), onResume(refresh)
@@ -2919,7 +2937,7 @@ Color rule on plan surfaces:
 **The avoid button** (2026-10-24: a Chì square with a "+" in the rating column did not say what it was for)
 - "Vừa tránh được" with a 16px shield icon: a Mực outlined pill, 32px visible (Phụ 600) inside a 44px hit area, on the row's card under the label (2026-10-24: at 44px it outweighed the rows around it). It has a single state that never changes during the day, which avoids a "done today" look.
 - **On tap.**
-  - Haptic `tap()`.
+  - Haptic `tap()` and the `check` sound (§9 "Sound").
   - The line over it, "Đang bớt, đã tránh {n} lần", counts one more.
   - A toast with `Hoàn tác` appears: "Đã ghi thêm một lần tránh được. Tổng cộng {n} lần." When the plan's `identityId` names an active identity, the toast is "Đã ghi thêm một lần tránh được, đúng như người {statement} sẽ làm. Tổng cộng {n} lần." (`avoidLoggedLine`, which drops trailing punctuation the statement was saved with, so "đọc sách." never gives ".."). This text is plain, with no tally and no vote.
 - **At the daily cap** (20): the toast "Mỗi ngày ghi được tối đa 20 lần." and nothing is written.

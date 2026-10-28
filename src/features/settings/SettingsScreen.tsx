@@ -7,6 +7,7 @@ import { diffDays, logicalToday } from '../../domain/time';
 import type { DateKey, ISODateTime, Minute, Settings } from '../../domain/types';
 import { tap } from '../../platform/device';
 import { canVibrate, isAndroid, isIOS, isNative, isStandalone } from '../../platform/env';
+import { canPlaySound, playCue } from '../../platform/sound';
 import { apply, useAppStore } from '../../store/appStore';
 import { exportBackup, switchProfile, wipeAll } from '../../store/persistence';
 import { useProgress, useSettings, useToday } from '../../store/selectors';
@@ -37,6 +38,7 @@ function readPlatform() {
   const standalone = isStandalone();
   return {
     haptics: canVibrate() || !web,
+    sound: canPlaySound(),
     // Safari and the home-screen app keep separate storage, so data has to travel by file.
     iosSafari: web && ios && !standalone,
     // "Màn hình chính" is a phone idea: desktop browsers get no install steps.
@@ -51,7 +53,7 @@ export function SettingsScreen() {
 
   return (
     <Screen title={t.title}>
-      <LookGroup haptics={platform.haptics} />
+      <LookGroup haptics={platform.haptics} sound={platform.sound} />
       <DayGroup />
       <DataGroup iosSafari={platform.iosSafari} install={platform.install} />
       <MethodGroup />
@@ -175,7 +177,7 @@ function SelectRow<T extends string>(props: {
 const THEMES: readonly Settings['theme'][] = ['system', 'light', 'dark'];
 const HANDS: readonly Settings['handedness'][] = ['right', 'left'];
 
-function LookGroup({ haptics }: { haptics: boolean }) {
+function LookGroup({ haptics, sound }: { haptics: boolean; sound: boolean }) {
   const settings = useSettings();
 
   // App.tsx mirrors settings.theme onto <html data-theme> and the first-paint hint.
@@ -185,6 +187,10 @@ function LookGroup({ haptics }: { haptics: boolean }) {
     apply(updateSettings, { haptics: on });
     // Turning it on answers with the buzz it enables.
     if (on) tap(true);
+  };
+  const setSound = (on: boolean) => {
+    apply(updateSettings, { sound: on });
+    if (on) playCue('stroke', true);
   };
 
   return (
@@ -205,6 +211,11 @@ function LookGroup({ haptics }: { haptics: boolean }) {
       {haptics && (
         <li className={cx(s.item, s.switchItem)}>
           <Switch label={t.look.haptics} checked={settings.haptics} onChange={setHaptics} />
+        </li>
+      )}
+      {sound && (
+        <li className={cx(s.item, s.switchItem)}>
+          <Switch label={t.look.sound} checked={settings.sound} onChange={setSound} />
         </li>
       )}
       {/* Ngày's sky moves without end while this is on: the way to stop it (WCAG 2.2.2). */}

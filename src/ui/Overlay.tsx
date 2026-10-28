@@ -14,7 +14,8 @@ import { createPortal } from 'react-dom';
 import { vi } from '../copy/vi';
 import { FEELS } from '../domain/feel';
 import type { Feel } from '../domain/types';
-import { useCheckInFeel } from '../store/selectors';
+import { playCue } from '../platform/sound';
+import { useCheckInFeel, useSettings } from '../store/selectors';
 import { closeConfirm, dismissToast, useUIStore, type Toast, type ToastChoices, type ToastTone } from '../store/uiStore';
 import { Button } from './Button';
 import { cx } from './cx';
@@ -467,6 +468,7 @@ function ToastView(props: {
   /** The control inside the toast that last took focus, until focus leaves the toast. */
   const focusedInside = useRef<HTMLElement | null>(null);
   const actions = toast.actions?.slice(0, 2) ?? [];
+  const { sound } = useSettings();
   const hasActions = actions.length > 0;
   const rated = useCheckInFeel(toast.choices);
   // The choices rate one check-in: once it is no longer done (undone, unmarked), they go.
@@ -542,6 +544,7 @@ function ToastView(props: {
               className={styles.toastAction}
               onClick={() => {
                 a.onClick();
+                if (a.undo) playCue('erase', sound);
                 // Only this toast: the action may have raised a new one.
                 dismissToast(toast.id);
               }}

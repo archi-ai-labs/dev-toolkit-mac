@@ -61,6 +61,18 @@ export function todayState(h: Habit, checkIns: CheckIns, today: DateKey): TodayS
   return isScheduled(h, today) ? 'pending' : 'notScheduled';
 }
 
+/** True when `habitId` is the only active habit still pending today, so logging it leaves nothing
+ *  waiting (the sound of a closed tally square, SPEC §9 "Sound"). */
+export function isLastPending(data: AppData, habitId: Id, today: DateKey): boolean {
+  let self = false;
+  for (const h of Object.values(data.habits)) {
+    if (h.lifecycle !== 'active' || todayState(h, data.checkIns, today) !== 'pending') continue;
+    if (h.id !== habitId) return false;
+    self = true;
+  }
+  return self;
+}
+
 /** Yesterday, the day before, … down to `floor` (inclusive), at most MAX_WALK days. */
 function* daysBackFrom(today: DateKey, floor: DateKey): Generator<DateKey> {
   let d = addDays(today, -1);

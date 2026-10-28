@@ -8,6 +8,7 @@ import { completePlanTask, logAvoided } from '../../domain/breakCommands';
 import { isDomainError } from '../../domain/errors';
 import type { AppData, Id, PlanRow, TimelineItem } from '../../domain/types';
 import { tap } from '../../platform/device';
+import { playCue } from '../../platform/sound';
 import { apply, revertUndo } from '../../store/appStore';
 import { useData, useSettings } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
@@ -200,6 +201,7 @@ function PlanEntryRow({ item, row, past }: { item: EntryItem; row: PlanRow; past
       return;
     }
     tap(settings.haptics);
+    playCue('check', settings.sound);
     // The toast is the announcement: no extra live region (SPEC §13.5).
     showToast({ text, actions: [{ label: vi.common.undo, onClick: () => revertUndo(), undo: true }] });
   };

@@ -7,6 +7,7 @@
     "dayStartMin": 240,
     "theme": "dark",
     "haptics": false,
+    "sound": true,
     "skyMotion": true,
     "handedness": "left",
     "backfillDays": 7,

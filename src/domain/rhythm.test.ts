@@ -6,6 +6,7 @@ import {
   dayStatus,
   getCheckIn,
   habitStats,
+  isLastPending,
   pendingConfirmations,
   recent,
   recoveries,
@@ -79,6 +80,18 @@ describe('todayState', () => {
   });
   it('keeps a confirmed miss for today pending: today is never a miss', () => {
     expect(todayState(H(), ins(checkIn('h', TODAY, 'missed')), TODAY)).toBe('pending');
+  });
+  it('knows the last habit still pending today', () => {
+    const a = makeHabit({ id: 'a', startDate: back(30) });
+    const b = makeHabit({ id: 'b', startDate: back(30) });
+    const paused = makeHabit({ id: 'p', startDate: back(30), lifecycle: 'paused', pauses: [{ from: back(2) }] });
+    const both = makeData({ habits: [a, b, paused] });
+    expect(isLastPending(both, 'a', TODAY)).toBe(false);
+    const bDone = makeData({ habits: [a, b, paused], checkIns: [checkIn('b', TODAY, 'skipped', 'sick')] });
+    expect(isLastPending(bDone, 'a', TODAY)).toBe(true);
+    // A habit that is not pending itself (done, or a bonus rep on an off day) closes nothing.
+    expect(isLastPending(bDone, 'b', TODAY)).toBe(false);
+    expect(isLastPending(makeData({ habits: [a] }), 'a', TODAY)).toBe(true);
   });
   it('shows a bonus rep before the start date as done, without touching the rhythm numbers', () => {
     // Flow B after the cue has passed: the habit starts tomorrow, the user taps the dotted check today.

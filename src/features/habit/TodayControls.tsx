@@ -4,11 +4,12 @@ import { lowerFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { resumeHabit } from '../../domain/commands';
 import { feelAskDue } from '../../domain/feel';
-import { getCheckIn } from '../../domain/rhythm';
+import { getCheckIn, isLastPending } from '../../domain/rhythm';
 import { currentLevel } from '../../domain/schedule';
 import { addDays } from '../../domain/time';
 import type { Habit, HabitStats, SkipReason } from '../../domain/types';
 import { tap } from '../../platform/device';
+import { playCue } from '../../platform/sound';
 import { apply } from '../../store/appStore';
 import { useData, useSettings, useToday } from '../../store/selectors';
 import { Button } from '../../ui/Button';
@@ -40,7 +41,7 @@ export function TodayControls({
 }) {
   const data = useData();
   const { today } = useToday();
-  const { haptics } = useSettings();
+  const { haptics, sound } = useSettings();
   const [resting, setResting] = useState(false);
   // The sheet's own Đã làm asked how the level felt: the feel group below opens expanded.
   const [asked, setAsked] = useState(false);
@@ -61,9 +62,11 @@ export function TodayControls({
 
   const done = () => {
     const ask = feelAskDue(data, habit, today);
+    const last = isLastPending(data, habit.id, today);
     if (!changed(markDone(habit.id, today, action, { askFeel: ask }))) return;
     setAsked(ask);
     tap(haptics);
+    playCue(last ? 'square' : 'stroke', sound);
   };
 
   // A bonus rep (off the schedule, before the start) is offered more quietly than a due one.
@@ -122,7 +125,9 @@ export function TodayControls({
             <Button
               variant="text"
               onClick={() => {
-                if (changed(unmark(habit.id, today))) setAsked(false);
+                if (!changed(unmark(habit.id, today))) return;
+                setAsked(false);
+                playCue('erase', sound);
               }}
             >
               {t.unmark}
