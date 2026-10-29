@@ -22,7 +22,7 @@ vi.mock('idb-keyval', async (importOriginal) => {
 });
 
 import { emptyData } from '../domain/empty';
-import type { AppData } from '../domain/types';
+import type { AppData, HabitDraft } from '../domain/types';
 import { setFixedNow } from '../platform/clock';
 import { openKV, type KVStore } from '../platform/kv';
 import { useAppStore } from './appStore';
@@ -127,5 +127,61 @@ describe('a returning user whose IndexedDB cannot be written at launch', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('a document a localStorage launch left behind, once IndexedDB opens', () => {
+  const DRAFT: HabitDraft = { mode: 'create', laws: {}, dismissed: [], startedAt: NOW.toISOString(), behavior: 'Đọc sách' };
+  const nepKeys = () =>
+    Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '')
+      .filter((k) => k.startsWith('nep:'))
+      .sort();
+
+  beforeEach(async () => {
+    // The first launch: IndexedDB hung, so the user onboarded and logged in localStorage.
+    await idb.del('nep:data:real');
+    localStorage.setItem('nep:data:real', JSON.stringify(userDoc()));
+    localStorage.setItem('nep:draft', JSON.stringify(DRAFT));
+    localStorage.setItem('nep:backup:corrupt:2026-10-01T00:00:00.000Z', '{"rev":3,');
+    localStorage.setItem('nep:profile', 'real');
+    localStorage.setItem('nep:theme', 'dark');
+  });
+
+  it('moves it and its draft into IndexedDB, announces its rev, and clears the localStorage copies', async () => {
+    const otherTab = new BroadcastChannel('nep');
+    const seen: unknown[] = [];
+    otherTab.onmessage = (e: MessageEvent) => seen.push(e.data);
+    try {
+      const kv = await openKV();
+      expect(kv.kind).toBe('indexeddb');
+      await initPersistence(kv);
+      expect(state().status).toBe('ready');
+      expect(state().data.identities.i1?.statement).toBe('đọc sách');
+      expect(useDraftStore.getState().draft).toEqual(DRAFT);
+      expect((JSON.parse((await idb.get('nep:data:real')) ?? '{}') as AppData).rev).toBe(40);
+      expect(await idb.get('nep:draft')).toBe(JSON.stringify(DRAFT));
+      expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']);
+      await vi.waitFor(() => expect(seen).toContainEqual({ type: 'rev', rev: 40, profile: 'real' }));
+    } finally {
+      otherTab.close();
+    }
+  });
+
+  it('leaves a value that does not decode alone, and starts fresh in IndexedDB', async () => {
+    localStorage.setItem('nep:data:real', '{broken');
+    await initPersistence(await openKV());
+    expect(state().status).toBe('ready');
+    expect(state().data.progress.onboardingStep).toBe('welcome');
+    expect(localStorage.getItem('nep:data:real')).toBe('{broken');
+  });
+
+  it('keeps the localStorage copies while IndexedDB refuses the move', async () => {
+    const kv = await openKV();
+    idbControl.set = 'reject';
+    await initPersistence(kv);
+    expect(state().data.identities.i1?.statement).toBe('đọc sách');
+    expect(state().saveState).toBe('error');
+    expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
+    expect(localStorage.getItem('nep:draft')).toBe(JSON.stringify(DRAFT));
   });
 });

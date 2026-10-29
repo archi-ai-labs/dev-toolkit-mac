@@ -150,6 +150,12 @@ function localStorageKV(): KVStore | null {
   };
 }
 
+/** localStorage as a store, without the probe: what a launch that fell back to it may have left
+ *  there, for persistence to move into IndexedDB or delete. Null when site data is blocked. */
+export function legacyLocalStore(): KVStore | null {
+  return localStorageKV();
+}
+
 /** Probe IndexedDB via idb-keyval (write/read/delete a probe key, 1500 ms timeout, one retry at
  *  5000 ms after a timeout), then localStorage (same probe), then memory. */
 export async function openKV(): Promise<KVStore> {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { paths, useNav } from '../../app/routes';
+import { MAX_BACKUP_BYTES } from '../../config';
 import { formatDateNumeric } from '../../copy/format';
 import { vi } from '../../copy/vi';
 import { completeOnboarding } from '../../domain/commands';
@@ -39,7 +40,8 @@ function previewLine(data: AppData, exportedAt: ISODateTime): string {
 async function readBackup(file: File): Promise<Step> {
   let text: string;
   try {
-    text = await readFileText(file);
+    // A file far larger than any backup is refused unread, as a file that is not a backup.
+    text = await readFileText(file, MAX_BACKUP_BYTES);
   } catch {
     return { kind: 'error', message: t.invalid };
   }

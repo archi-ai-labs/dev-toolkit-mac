@@ -1,6 +1,14 @@
 import { createStore, set as idbSet } from 'idb-keyval';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dataLivesInIndexedDB, memoryKV, openKV, readThemeHint, writeThemeHint, type KVStore } from './kv';
+import {
+  dataLivesInIndexedDB,
+  legacyLocalStore,
+  memoryKV,
+  openKV,
+  readThemeHint,
+  writeThemeHint,
+  type KVStore,
+} from './kv';
 
 // Fault injection for idb-keyval writes; reads and everything else stay real (fake-indexeddb).
 const idbControl = vi.hoisted(() => ({ set: 'ok' as 'ok' | 'reject' | 'hang' }));
@@ -218,6 +226,33 @@ describe('localStorage store', () => {
       throw new DOMException('quota', 'QuotaExceededError');
     });
     await expect(kv.set('nep:data:real', 'v')).rejects.toThrow();
+  });
+});
+
+describe('legacyLocalStore', () => {
+  it('reads and deletes what a localStorage launch left, without writing a probe', async () => {
+    localStorage.setItem('nep:data:real', '{"rev":3}');
+    localStorage.setItem('nep:theme', 'dark');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const ls = legacyLocalStore();
+    expect(ls?.kind).toBe('localstorage');
+    expect(await ls?.get('nep:data:real')).toBe('{"rev":3}');
+    expect(await ls?.keys('nep:data:')).toEqual(['nep:data:real']);
+    await ls?.del('nep:data:real');
+    expect(localStorage.getItem('nep:data:real')).toBeNull();
+    expect(localStorage.getItem('nep:theme')).toBe('dark');
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('is null when touching localStorage throws', () => {
+    vi.stubGlobal('localStorage', undefined);
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+    expect(legacyLocalStore()).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,7 @@ vi.mock('../platform/device', async (importOriginal) => ({
   reloadPage: vi.fn(),
 }));
 
+import { MAX_BACKUP_BYTES } from '../config';
 import { vi as copy } from '../copy/vi';
 import { emptyData } from '../domain/empty';
 import { makeBackup } from '../domain/validation';
@@ -32,6 +33,12 @@ function inRouter(ui: ReactNode, path = '/') {
 }
 
 const backupFile = (body: string) => new File([body], 'nep-sao-luu-2026-10-20.json', { type: 'application/json' });
+
+function fileInputOf(): HTMLInputElement {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error('no file input');
+  return input;
+}
 
 function validBackup(): string {
   const data = emptyData('2026-10-01T00:00:00.000Z');
@@ -130,16 +137,41 @@ describe('RecoveryScreen', () => {
     expect(persistence.replaceAll).not.toHaveBeenCalled();
   });
 
-  it('starts over', async () => {
+  it('refuses a file larger than any backup without reading it', async () => {
+    inRouter(<RecoveryScreen />);
+    const file = backupFile(validBackup());
+    Object.defineProperty(file, 'size', { value: MAX_BACKUP_BYTES + 1 });
+    const read = vi.spyOn(file, 'text');
+    await userEvent.upload(fileInputOf(), file);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.status.restore.invalid);
+    expect(read).not.toHaveBeenCalled();
+    expect(persistence.replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('asks before starting over, and does nothing on "Hủy"', async () => {
     inRouter(<RecoveryScreen />);
     await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu lại' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(copy.status.recovery.startOver.title);
+    expect(dialog).toHaveTextContent(copy.status.recovery.startOver.body);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(persistence.startFresh).not.toHaveBeenCalled();
+  });
+
+  it('starts over once confirmed', async () => {
+    const location = inRouter(<RecoveryScreen />);
+    await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu lại' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Bắt đầu lại' }));
     expect(persistence.startFresh).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(location.history?.at(-1)).toBe('/onboarding'));
   });
 
   it('says so when starting over was refused, and keeps the screen', async () => {
     vi.mocked(persistence.startFresh).mockRejectedValueOnce(new Error('snapshot failed'));
     const location = inRouter(<RecoveryScreen />);
     await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu lại' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Bắt đầu lại' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Chưa bắt đầu lại được. Dữ liệu gốc vẫn được giữ nguyên.');
     expect(location.history?.at(-1)).toBe('/');
     expect(screen.getByRole('button', { name: 'Bắt đầu lại' })).toBeEnabled();

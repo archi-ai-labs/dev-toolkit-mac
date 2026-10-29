@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
+import { MAX_BACKUP_BYTES } from '../config';
 import { formatDateNumeric } from '../copy/format';
 import { vi } from '../copy/vi';
 import { toDateKey } from '../domain/time';
@@ -10,6 +11,7 @@ import { downloadRaw, replaceAll, retryLoad, startFresh } from '../store/persist
 import { showToast, useUIStore } from '../store/uiStore';
 import { Button } from '../ui/Button';
 import { Screen } from '../ui/Layout';
+import { Dialog } from '../ui/Overlay';
 import { paths, useNav } from './routes';
 import styles from './StatusScreens.module.css';
 
@@ -34,7 +36,8 @@ type Restore =
 /** status 'recovery': SPEC §4 "Full-screen states". The import route cannot render while this
  *  screen is up, so "Khôi phục từ tệp" restores in place: pick, preview, confirm. When storage
  *  could not be read at all (no corrupt value is held), "Thử lại" comes first: the data is most
- *  likely intact and only needs another attempt. */
+ *  likely intact and only needs another attempt. "Bắt đầu lại" asks first, as the wipe does: it
+ *  replaces the only copy of the data the user can still download from here. */
 export function RecoveryScreen() {
   const copy = vi.status.recovery;
   const { go } = useNav();
@@ -44,6 +47,7 @@ export function RecoveryScreen() {
   const [note, setNote] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [askStartOver, setAskStartOver] = useState(false);
 
   const pickFile = () => fileInput.current?.click();
 
@@ -55,7 +59,7 @@ export function RecoveryScreen() {
     setFailure(null);
     let text: string;
     try {
-      text = await readFileText(file);
+      text = await readFileText(file, MAX_BACKUP_BYTES);
     } catch {
       setRestore({ kind: 'error', message: vi.status.restore.invalid });
       return;
@@ -163,11 +167,28 @@ export function RecoveryScreen() {
             <Button variant="secondary" block onClick={pickFile}>
               {restore.kind === 'error' ? vi.status.restore.chooseOther : copy.importBackup}
             </Button>
-            <Button variant="text" onClick={() => void onStartFresh()} aria-busy={busy || undefined}>
+            <Button variant="text" onClick={() => setAskStartOver(true)} aria-busy={busy || undefined}>
               {copy.startFresh}
             </Button>
           </div>
         )}
+        <Dialog
+          open={askStartOver}
+          title={copy.startOver.title}
+          body={copy.startOver.body}
+          onClose={() => setAskStartOver(false)}
+          actions={[
+            {
+              label: copy.startFresh,
+              onClick: () => {
+                // Closed first, so a refusal is reported on the screen rather than behind the dialog.
+                setAskStartOver(false);
+                void onStartFresh();
+              },
+            },
+            { label: vi.common.cancel, onClick: () => setAskStartOver(false) },
+          ]}
+        />
       </Screen>
     </div>
   );

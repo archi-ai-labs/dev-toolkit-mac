@@ -22,7 +22,7 @@ import {
   registerServiceWorker,
   requestPersist,
 } from '../platform/device';
-import { dataLivesInIndexedDB, openKV, type KVStore } from '../platform/kv';
+import { dataLivesInIndexedDB, legacyLocalStore, openKV, type KVStore } from '../platform/kv';
 import { apply, useAppStore, type Profile } from './appStore';
 import { clearBreakDraft } from './breakDraftStore';
 import { createDraftOf, useDraftStore } from './draftStore';
@@ -34,8 +34,11 @@ import { setUpdateReady, showToast, useUIStore } from './uiStore';
 // Invariants:
 // - Nothing is written while status is 'recovery' or 'readOnly': a document that failed to load is
 //   never overwritten without the user choosing to.
-// - A destructive step (import, wipe, start over) never runs unless the snapshot of what it replaces
-//   was written: the copy the UI promises is a precondition, not a best effort.
+// - A destructive step (import, start over) never runs unless the snapshot of what it replaces was
+//   written: the copy is a precondition, not a best effort. The wipe is the exception: the user asked
+//   for everything on the device to go, so it keeps no copy and removes the snapshots too.
+// - A rev read from outside this tab (a stored value, an imported file) counts for at most MAX_REV,
+//   so rev + 1 always advances and other tabs keep adopting newer revisions.
 // - Every write goes through one queue, so a save, a cross-tab re-read and an import never interleave.
 // - The draft is kept per profile: 'nep:draft' belongs to the real profile, the demo draft lives
 //   under 'nep:draft:demo', so peeking at the demo never loses a real draft. Only the create draft
@@ -49,7 +52,7 @@ import { setUpdateReady, showToast, useUIStore } from './uiStore';
 // - While the demo is open, the real document stays in memory (Session.real): a backup taken from
 //   the demo is of the user's data, and real edits whose save was failing are not dropped.
 
-export type SnapshotReason = 'premigrate' | 'preimport' | 'prewipe' | 'corrupt';
+export type SnapshotReason = 'premigrate' | 'preimport' | 'corrupt';
 
 const KEYS = {
   profile: `${STORAGE_PREFIX}profile`,
@@ -62,6 +65,12 @@ const SAVE_DEBOUNCE_MS = 300;
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
 const SNAPSHOTS_PER_REASON = 3;
+/** The same cap validateAppData clamps rev to. Far above any real edit count, and far enough below
+ *  2^53 that rev + 1 is still exact: at 2^53 it stops changing and cross-tab sync freezes. */
+const MAX_REV = 2 ** 50;
+/** localStorage keys a launch that fell back to it may have left: every copy of the user's data.
+ *  The theme hint and the IndexedDB marker ('nep:kv') are not data and stay. */
+const LEGACY_LOCAL_PREFIXES = [`${STORAGE_PREFIX}data:`, `${STORAGE_PREFIX}draft`, KEYS.backups, KEYS.profile];
 /** A failed read at launch is tried again after these pauses before the recovery screen shows. */
 const READ_RETRY_MS = [150, 500];
 /** The update toast waits outside these flows, so a reload never interrupts them. */
@@ -188,12 +197,12 @@ async function readDraft(kv: KVStore, profile: Profile): Promise<HabitDraft | nu
   }
 }
 
-/** rev of a stored document, without validating it; 0 when unknown. */
+/** rev of a stored document, without validating it; 0 when unknown, at most MAX_REV. */
 function revOf(raw: string | undefined): number {
   if (raw === undefined) return 0;
   try {
     const rev = (JSON.parse(raw) as { rev?: unknown } | null)?.rev;
-    return typeof rev === 'number' && Number.isFinite(rev) ? rev : 0;
+    return typeof rev === 'number' && Number.isFinite(rev) ? Math.min(rev, MAX_REV) : 0;
   } catch {
     return 0;
   }
@@ -375,16 +384,72 @@ async function snapshot(kv: KVStore, reason: SnapshotReason, raw: string): Promi
   let at = currentDate().getTime();
   while (taken.has(`${prefix}${new Date(at).toISOString()}`)) at += 1;
   const key = `${prefix}${new Date(at).toISOString()}`;
-  try {
-    await kv.set(key, raw);
-  } catch {
-    return false;
-  }
+  if (!(await writeMakingRoom(kv, key, raw))) return false;
   // Prune among the older keys only: after the clock moved back, the key just written can sort
   // first, and it is the one copy this call exists to keep.
   const stale = [...existing].sort().slice(0, Math.max(0, existing.length - (SNAPSHOTS_PER_REASON - 1)));
   for (const k of stale) await kv.del(k).catch(() => {});
   return true;
+}
+
+/** A write refused for want of space. Duck-typed like isAbort in device.ts; older Firefox names it
+ *  NS_ERROR_DOM_QUOTA_REACHED. */
+const isQuotaError = (e: unknown) => {
+  const name = typeof e === 'object' && e !== null ? (e as { name?: unknown }).name : undefined;
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED';
+};
+
+/** kv.set for a snapshot. A full store (localStorage holds about 5 MB) gives up the oldest snapshots,
+ *  of any reason, one at a time until the new one fits: pruning only after a write would leave a
+ *  store near its quota locked, every import and start over refused for want of their copy. Any
+ *  other error frees nothing, since deleting copies would not make that write succeed. */
+async function writeMakingRoom(kv: KVStore, key: string, raw: string): Promise<boolean> {
+  let evictable: string[] | undefined;
+  for (;;) {
+    try {
+      await kv.set(key, raw);
+      return true;
+    } catch (e) {
+      if (!isQuotaError(e)) return false;
+      evictable ??= await snapshotsOldestFirst(kv, key);
+      const oldest = evictable.shift();
+      if (oldest === undefined) return false;
+      await kv.del(oldest).catch(() => {});
+    }
+  }
+}
+
+/** Every snapshot key but `except`, oldest first by the timestamp after the reason. */
+async function snapshotsOldestFirst(kv: KVStore, except: string): Promise<string[]> {
+  let all: string[];
+  try {
+    all = await kv.keys(KEYS.backups);
+  } catch {
+    return [];
+  }
+  const at = (k: string) => {
+    const rest = k.slice(KEYS.backups.length);
+    return rest.slice(rest.indexOf(':') + 1);
+  };
+  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return all.filter((k) => k !== except).sort((a, b) => order(at(a), at(b)) || order(a, b));
+}
+
+/** Removes every snapshot (not a secure erase; see wipeAll). */
+async function deleteSnapshots(kv: KVStore): Promise<void> {
+  const keys = await kv.keys(KEYS.backups).catch(() => [] as string[]);
+  for (const k of keys) await kv.del(k).catch(() => {});
+}
+
+/** Removes what a launch that fell back to localStorage left there (LEGACY_LOCAL_PREFIXES); for when
+ *  the store in use is another one. */
+async function clearLegacyLocal(): Promise<void> {
+  const ls = legacyLocalStore();
+  if (!ls) return;
+  for (const prefix of LEGACY_LOCAL_PREFIXES) {
+    const keys = await ls.keys(prefix).catch(() => [] as string[]);
+    for (const k of keys) await ls.del(k).catch(() => {});
+  }
 }
 
 /** snapshot, or throw: the destructive step that follows is only allowed with its copy in place. */
@@ -475,6 +540,30 @@ async function readParkedReal(s: Session): Promise<Session['real']> {
   return { data: bumpRev(loaded.data), saved: false };
 }
 
+/** IndexedDB opened and holds no document, but localStorage does: an earlier launch fell back to it
+ *  (an IndexedDB open that hung, kv.ts) and the user kept going there. That document is stored into
+ *  IndexedDB like any save, and once it is there the localStorage copies go, so the data neither
+ *  hides behind onboarding nor outlives a wipe. A value that does not decode is left alone, and so
+ *  are the copies while the write is failing (the wipe still removes them). Returns false when
+ *  nothing was adopted. */
+async function adoptLegacyLocal(s: Session): Promise<boolean> {
+  const ls = legacyLocalStore();
+  if (!ls) return false;
+  const loaded = await readDocument(ls, 'real');
+  if (session !== s || loaded.kind !== 'ok') return false;
+  if (loaded.migrated) await snapshot(s.kv, 'premigrate', loaded.raw);
+  const own = await readDraft(s.kv, 'real');
+  const draft = own ?? (await readDraft(ls, 'real'));
+  if (session !== s) return false;
+  const data = loaded.migrated ? bumpRev(loaded.data) : loaded.data;
+  commitReady(s, 'real', data, draft, false);
+  // A draft from localStorage is not in IndexedDB yet: writeData stores it after the document.
+  if (!own) s.lastSavedDraft = null;
+  await enqueue(s, () => writeData(s));
+  if (session === s && s.lastSavedData === data) await clearLegacyLocal();
+  return true;
+}
+
 /** Loads one profile's document and draft into the stores and sets status. */
 async function loadProfile(s: Session, profile: Profile): Promise<void> {
   const loaded = await readDocumentPatiently(s.kv, profile);
@@ -523,6 +612,8 @@ async function loadProfile(s: Session, profile: Profile): Promise<void> {
         enterRecovery(profile, undefined);
         return;
       }
+      if (profile === 'real' && s.kv.kind === 'indexeddb' && (await adoptLegacyLocal(s))) return;
+      if (session !== s) return;
       const draft = await readDraft(s.kv, profile);
       if (session !== s) return;
       commitReady(s, profile, emptyData(ctx.now), draft, false);
@@ -756,8 +847,9 @@ export async function switchProfile(p: Profile): Promise<void> {
   if (from === 'demo') await discardDemo(s.kv);
 }
 
-/** The real document as a snapshot before an import or wipe must hold it: the in-memory copy when
- *  loaded (it is the freshest), else what storage holds now. Throws when storage cannot be read. */
+/** The real document as an import's snapshot must hold it (and a wipe counts its rev): the in-memory
+ *  copy when loaded (it is the freshest), else what storage holds now. Throws when storage cannot be
+ *  read. */
 async function currentRealRaw(s: Session): Promise<string | undefined> {
   const st = useAppStore.getState();
   if (st.profile === 'real' && st.status === 'ready') return JSON.stringify(st.data);
@@ -768,8 +860,10 @@ async function currentRealRaw(s: Session): Promise<string | undefined> {
 
 /** Import: write a 'preimport' snapshot of the current document, then replace it.
  *  An import always lands in the real profile (a demo profile is left), with a rev above every
- *  copy other tabs may hold, so they adopt it. The stale draft is dropped. Throws, and changes
- *  nothing, when the snapshot cannot be written. */
+ *  copy other tabs may hold, so they adopt it: this tab's, the stored one (another tab may have
+ *  saved a newer one) and, capped, the file's own, the only hint left when the stored value does not
+ *  parse. The stale draft is dropped. Throws, and changes nothing, when the snapshot cannot be
+ *  written. */
 export async function replaceAll(data: AppData): Promise<void> {
   const s = requireSession();
   assertWritable();
@@ -778,7 +872,13 @@ export async function replaceAll(data: AppData): Promise<void> {
     const st = useAppStore.getState();
     const current = await currentRealRaw(s);
     if (current !== undefined) await snapshotOrThrow(s.kv, 'preimport', current);
-    const baseRev = Math.max(revOf(current), st.profile === 'real' ? st.data.rev : 0, s.real?.data.rev ?? 0, data.rev);
+    const baseRev = Math.max(
+      revOf(current),
+      revOf(await storedRaw(s.kv, 'real')),
+      st.profile === 'real' ? st.data.rev : 0,
+      s.real?.data.rev ?? 0,
+      Math.min(data.rev, MAX_REV),
+    );
     const next: AppData = { ...data, rev: baseRev + 1, updatedAt: currentDate().toISOString() };
     if (st.profile === 'demo') {
       await setStoredProfile(s.kv, 'real');
@@ -789,9 +889,12 @@ export async function replaceAll(data: AppData): Promise<void> {
   });
 }
 
-/** "Xóa toàn bộ": 'prewipe' snapshot, reset to emptyData, clear the draft.
- *  Wipes the real document and any demo; snapshots stay (the copy promises one is kept). Throws, and
- *  changes nothing, when that snapshot cannot be written. */
+/** "Xóa toàn bộ": reset to emptyData, clear the drafts and the demo, then delete every snapshot and
+ *  whatever a localStorage fallback left, since the dialog says everything on the device goes. No
+ *  copy is kept: until the empty document is stored, the old one is still the stored one, and a
+ *  failed write is retried like any save. Deleting is not a secure erase: the browser can keep the
+ *  bytes on disk until it compacts its files. Throws, and changes nothing, when storage cannot be
+ *  read for the rev. */
 export async function wipeAll(): Promise<void> {
   const s = requireSession();
   assertWritable();
@@ -799,13 +902,20 @@ export async function wipeAll(): Promise<void> {
   await enqueue(s, async () => {
     const st = useAppStore.getState();
     const current = await currentRealRaw(s);
-    if (current !== undefined) await snapshotOrThrow(s.kv, 'prewipe', current);
-    const baseRev = Math.max(revOf(current), st.profile === 'real' ? st.data.rev : 0, s.real?.data.rev ?? 0);
+    const baseRev = Math.max(
+      revOf(current),
+      revOf(await storedRaw(s.kv, 'real')),
+      st.profile === 'real' ? st.data.rev : 0,
+      s.real?.data.rev ?? 0,
+    );
     const fresh: AppData = { ...emptyData(currentDate().toISOString()), rev: baseRev + 1 };
     await setStoredProfile(s.kv, 'real');
     await discardDemo(s.kv);
     await s.kv.del(KEYS.draft('real')).catch(() => {});
+    // Whatever the write returns: a failed one is retried, and the user asked for the copies to go.
     await writeAndAdopt(s, 'real', fresh);
+    await deleteSnapshots(s.kv);
+    if (s.kv.kind !== 'localstorage') await clearLegacyLocal();
   });
 }
 

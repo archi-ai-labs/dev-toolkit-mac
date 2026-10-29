@@ -58,7 +58,10 @@ function downloadBlob(filename: string, blob: Blob): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function readFileText(file: File): Promise<string> {
+/** The file as text. A file over `maxBytes` is refused without being read: the size is known from
+ *  the picker, while reading it whole is what exhausts memory. */
+export function readFileText(file: File, maxBytes: number): Promise<string> {
+  if (file.size > maxBytes) return Promise.reject(new Error('file too large'));
   if (typeof file.text === 'function') return file.text();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

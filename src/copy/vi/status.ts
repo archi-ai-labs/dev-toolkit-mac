@@ -15,6 +15,11 @@ export const status = {
     retryFailed: 'Vẫn chưa đọc được dữ liệu đã lưu. Bạn có thể thử lại sau ít phút.',
     /** "Bắt đầu lại" refused: the stored value could not be read or its copy could not be kept. */
     startFreshFailed: 'Chưa bắt đầu lại được. Dữ liệu gốc vẫn được giữ nguyên.',
+    /** Asked before "Bắt đầu lại" replaces the stored value; confirmed with startFresh's own label. */
+    startOver: {
+      title: 'Bắt đầu lại từ đầu?',
+      body: 'Dữ liệu chưa đọc được sẽ không mở được trong Nếp nữa. Muốn giữ thì hãy tải dữ liệu gốc về trước.',
+    },
   },
   /** The recovery screen restores a backup in place: the import route is not reachable from it. */
   restore: {

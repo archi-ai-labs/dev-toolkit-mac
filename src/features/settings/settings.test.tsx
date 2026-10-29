@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
+import { MAX_BACKUP_BYTES } from '../../config';
 import { vi as copy } from '../../copy/vi';
 import { emptyData } from '../../domain/empty';
 import { checkIn, makeData, makeHabit } from '../../domain/testFactories';
@@ -323,6 +324,17 @@ describe('T3a Khôi phục từ tệp', () => {
     expect(screen.getByRole('button', { name: t.import.chooseOther })).toBeInTheDocument();
     chooseFile('not json');
     expect(await screen.findByRole('alert')).toHaveTextContent(t.import.invalid);
+  });
+
+  it('refuses a file larger than any backup without reading it', async () => {
+    renderAt('/settings/import', <ImportFlow />);
+    const file = new File([backupJson()], 'nep-sao-luu-2026-10-20.json', { type: 'application/json' });
+    Object.defineProperty(file, 'size', { value: MAX_BACKUP_BYTES + 1 });
+    const read = vi.spyOn(file, 'text');
+    Object.defineProperty(fileInput(), 'files', { value: [file], configurable: true });
+    fireEvent.change(fileInput());
+    expect(await screen.findByRole('alert')).toHaveTextContent(t.import.invalid);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('asks for an update when the backup is newer', async () => {

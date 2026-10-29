@@ -725,6 +725,35 @@ describe('replaceAll', () => {
     expect(await kv.raw.get('nep:data:demo')).toBeUndefined();
     expect((await storedDoc(kv))?.identities.i1?.statement).toBe('đọc sách');
   });
+
+  it('counts a file rev of 2^53 as 2^50, so later edits still advance it', async () => {
+    useFakeTimers();
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) });
+    await initPersistence(kv);
+    await replaceAll(doc({ rev: 2 ** 53 }));
+    expect(state().data.rev).toBe(2 ** 50 + 1);
+    expect((await storedDoc(kv))?.rev).toBe(2 ** 50 + 1);
+    change();
+    await flush();
+    expect((await storedDoc(kv))?.rev).toBe(2 ** 50 + 2);
+  });
+
+  it('puts the import above a newer revision another tab stored', async () => {
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) });
+    await initPersistence(kv);
+    await kv.raw.set('nep:data:real', json(doc({ rev: 9 }))); // the announcement never arrived
+    await replaceAll(doc({ rev: 1 }));
+    expect(state().data.rev).toBe(10);
+    expect((await storedDoc(kv))?.rev).toBe(10);
+  });
+
+  it('counts a stored rev of 2^53 as 2^50', async () => {
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) });
+    await initPersistence(kv);
+    await kv.raw.set('nep:data:real', json(doc({ rev: 2 ** 53 })));
+    await replaceAll(doc({ rev: 1 }));
+    expect(state().data.rev).toBe(2 ** 50 + 1);
+  });
 });
 
 describe('destructive steps need their snapshot', () => {
@@ -741,13 +770,14 @@ describe('destructive steps need their snapshot', () => {
     expect(await kv.raw.get('nep:draft')).toBe(json(DRAFT));
   });
 
-  it('wipeAll refuses and changes nothing when the prewipe copy cannot be written', async () => {
+  it('wipeAll keeps no copy, so a store that refuses snapshots does not block it', async () => {
     const kv = spyKV({ 'nep:data:real': json(doc({ rev: 7 })) });
     await initPersistence(kv);
     failSnapshots(kv);
-    await expect(wipeAll()).rejects.toThrow();
-    expect((await storedDoc(kv))?.identities.i1?.statement).toBe('đọc sách');
-    expect(state().data.progress.onboardingStep).toBe('done');
+    await wipeAll();
+    expect(kv.set.mock.calls.filter(([k]) => k.startsWith('nep:backup:'))).toEqual([]);
+    expect((await storedDoc(kv))?.progress.onboardingStep).toBe('welcome');
+    expect(await kv.raw.keys('nep:backup:')).toEqual([]);
   });
 
   it('startFresh refuses, and the recovery screen stays, when the corrupt copy cannot be written', async () => {
@@ -759,6 +789,67 @@ describe('destructive steps need their snapshot', () => {
     await expect(startFresh()).rejects.toThrow();
     expect(state().status).toBe('recovery');
     expect(await kv.raw.get('nep:data:real')).toBe(raw);
+  });
+
+  /** A store that refuses, as a full localStorage does, a write that would take its values past `cap` characters. */
+  function quotaKV(initial: Record<string, string>, cap: number): SpyKV {
+    const kv = spyKV(initial, 'localstorage');
+    kv.set.mockImplementation(async (k, v) => {
+      let used = 0;
+      for (const key of await kv.raw.keys('')) if (key !== k) used += (await kv.raw.get(key))?.length ?? 0;
+      if (used + v.length > cap) throw new DOMException('quota', 'QuotaExceededError');
+      await kv.raw.set(k, v);
+    });
+    return kv;
+  }
+
+  it('frees the oldest snapshots, of any reason, to make room for the copy an import needs', async () => {
+    const current = json(doc({ rev: 7 }));
+    const older = json(doc({ rev: 1 }));
+    const kv = quotaKV(
+      {
+        'nep:data:real': current,
+        'nep:backup:preimport:2026-09-02T00:00:00.000Z': older,
+        'nep:backup:corrupt:2026-09-01T00:00:00.000Z': older,
+        'nep:backup:premigrate:2026-09-03T00:00:00.000Z': older,
+      },
+      Math.floor(current.length * 4.5),
+    );
+    await initPersistence(kv);
+    await replaceAll(doc({ rev: 1, identities: {} }));
+    expect(state().data.identities).toEqual({});
+    expect((await storedDoc(kv))?.identities).toEqual({});
+    // Only the oldest had to go; the copy of what the import replaced is there.
+    expect((await kv.raw.keys('nep:backup:')).sort()).toEqual([
+      'nep:backup:preimport:2026-09-02T00:00:00.000Z',
+      `nep:backup:preimport:${NOW_ISO}`,
+      'nep:backup:premigrate:2026-09-03T00:00:00.000Z',
+    ]);
+    expect(JSON.parse((await kv.raw.get(`nep:backup:preimport:${NOW_ISO}`)) ?? 'null')).toEqual(JSON.parse(current));
+  });
+
+  it('refuses, changing nothing, only when even one copy cannot fit', async () => {
+    const current = json(doc({ rev: 7 }));
+    const kv = quotaKV(
+      { 'nep:data:real': current, 'nep:backup:corrupt:2026-09-01T00:00:00.000Z': '{"rev":3,' },
+      Math.floor(current.length * 1.5),
+    );
+    await initPersistence(kv);
+    await expect(replaceAll(doc({ rev: 1, identities: {} }))).rejects.toThrow();
+    expect(await kv.raw.get('nep:data:real')).toBe(current);
+    expect(state().data.identities.i1).toBeDefined();
+    expect(await kv.raw.keys('nep:backup:preimport:')).toEqual([]);
+  });
+
+  it('frees nothing when a snapshot write fails for a reason other than a full store', async () => {
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 7 })), 'nep:backup:corrupt:2026-09-01T00:00:00.000Z': '{"rev":3,' });
+    await initPersistence(kv);
+    kv.set.mockImplementation(async (k, v) => {
+      if (k.startsWith('nep:backup:')) throw new Error('io');
+      await kv.raw.set(k, v);
+    });
+    await expect(replaceAll(doc({ rev: 1 }))).rejects.toThrow();
+    expect(await kv.raw.keys('nep:backup:')).toEqual(['nep:backup:corrupt:2026-09-01T00:00:00.000Z']);
   });
 
   it('replaceAll from recovery refuses while the stored value cannot be read', async () => {
@@ -775,12 +866,23 @@ describe('destructive steps need their snapshot', () => {
 });
 
 describe('wipeAll', () => {
-  it('snapshots, then resets to empty data and clears every draft and the demo', async () => {
+  /** One snapshot of each reason an earlier build could have written, the user's data in each. */
+  const SNAPSHOTS: Record<string, string> = {
+    'nep:backup:premigrate:2026-09-01T00:00:00.000Z': json(doc({ rev: 1 })),
+    'nep:backup:preimport:2026-09-02T00:00:00.000Z': json(doc({ rev: 2 })),
+    'nep:backup:corrupt:2026-09-03T00:00:00.000Z': '{"rev":3,',
+    'nep:backup:prewipe:2026-09-04T00:00:00.000Z': json(doc({ rev: 4 })),
+  };
+
+  afterEach(() => localStorage.clear());
+
+  it('resets to empty data, clears every draft and the demo, and leaves no snapshot behind', async () => {
     const kv = spyKV({
       'nep:data:real': json(doc({ rev: 7 })),
       'nep:data:demo': json(doc({ rev: 2 })),
       'nep:draft': json(DRAFT),
       'nep:draft:demo': json(DRAFT),
+      ...SNAPSHOTS,
     });
     await initPersistence(kv);
     await wipeAll();
@@ -790,9 +892,55 @@ describe('wipeAll', () => {
     expect(state().data.rev).toBe(8);
     expect(useDraftStore.getState().draft).toBeNull();
     for (const k of ['nep:draft', 'nep:draft:demo', 'nep:data:demo']) expect(await kv.raw.get(k)).toBeUndefined();
-    const prewipe = JSON.parse((await kv.raw.get(`nep:backup:prewipe:${NOW_ISO}`)) ?? 'null') as AppData;
-    expect(prewipe.identities.i1?.statement).toBe('đọc sách');
     expect((await storedDoc(kv))?.rev).toBe(8);
+    expect(await kv.raw.keys('nep:backup:')).toEqual([]);
+    expect(kv.set.mock.calls.filter(([k]) => k.startsWith('nep:backup:'))).toEqual([]);
+  });
+
+  it('leaves no snapshot when the first write fails, and the retry stores the empty document later', async () => {
+    useFakeTimers();
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 7 })), ...SNAPSHOTS });
+    await initPersistence(kv);
+    failWrites(kv, (k) => k === 'nep:data:real');
+    await wipeAll();
+    expect(state().saveState).toBe('error');
+    expect(state().data.progress.onboardingStep).toBe('welcome');
+    // Until the retry lands, the stored document is the old one: nothing is lost, and no copy is left.
+    expect((await storedDoc(kv))?.identities.i1?.statement).toBe('đọc sách');
+    expect(await kv.raw.keys('nep:backup:')).toEqual([]);
+    healWrites(kv);
+    await advance(5_000);
+    expect(state().saveState).toBe('idle');
+    expect((await storedDoc(kv))?.progress.onboardingStep).toBe('welcome');
+    expect((await storedDoc(kv))?.rev).toBe(8);
+    expect(await kv.raw.keys('nep:backup:')).toEqual([]);
+  });
+
+  it('removes what a localStorage fallback left, and keeps the theme and the IndexedDB marker', async () => {
+    const left: Record<string, string> = {
+      'nep:data:real': json(doc({ rev: 3 })),
+      'nep:data:demo': json(doc({ rev: 1 })),
+      'nep:draft': json(DRAFT),
+      'nep:draft:demo': json(DRAFT),
+      'nep:backup:preimport:2026-09-02T00:00:00.000Z': json(doc({ rev: 2 })),
+      'nep:profile': 'demo',
+      'nep:theme': 'dark',
+      'nep:kv': 'indexeddb',
+    };
+    for (const [k, v] of Object.entries(left)) localStorage.setItem(k, v);
+    await initPersistence(spyKV({ 'nep:data:real': json(doc({ rev: 7 })) }, 'indexeddb'));
+    await wipeAll();
+    const kept = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '');
+    expect(kept.filter((k) => k.startsWith('nep:')).sort()).toEqual(['nep:kv', 'nep:theme']);
+  });
+
+  it('lands above a newer revision another tab stored', async () => {
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) });
+    await initPersistence(kv);
+    await kv.raw.set('nep:data:real', json(doc({ rev: 9 }))); // the announcement never arrived
+    await wipeAll();
+    expect(state().data.rev).toBe(10);
+    expect((await storedDoc(kv))?.rev).toBe(10);
   });
 });
 
@@ -977,6 +1125,17 @@ describe('startFresh', () => {
     await initPersistence(kv);
     await startFresh();
     expect(state().data.rev).toBe(5);
+  });
+
+  it('starts over from a broken value carrying rev 2^53 with a document that loads again', async () => {
+    const kv = spyKV({ 'nep:data:real': json({ schemaVersion: SCHEMA_VERSION, rev: 2 ** 53 }) });
+    await initPersistence(kv);
+    expect(state().status).toBe('recovery');
+    await startFresh();
+    expect((await storedDoc(kv))?.rev).toBe(2 ** 50 + 1);
+    await initPersistence(kv);
+    expect(state().status).toBe('ready');
+    expect(state().data.progress.onboardingStep).toBe('welcome');
   });
 });
 

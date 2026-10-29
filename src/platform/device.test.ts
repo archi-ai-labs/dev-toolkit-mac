@@ -193,7 +193,15 @@ describe('shareText', () => {
 
 describe('readFileText', () => {
   it('reads a picked file as text', async () => {
-    expect(await readFileText(new File(['{"kind":"nep-backup"}'], 'b.json'))).toBe('{"kind":"nep-backup"}');
+    expect(await readFileText(new File(['{"kind":"nep-backup"}'], 'b.json'), 1024)).toBe('{"kind":"nep-backup"}');
+  });
+
+  it('rejects a file over maxBytes without reading it, and reads one right at the cap', async () => {
+    const file = new File(['{"kind":"nep-backup"}'], 'b.json');
+    const read = vi.spyOn(file, 'text');
+    await expect(readFileText(file, file.size - 1)).rejects.toThrow();
+    expect(read).not.toHaveBeenCalled();
+    expect(await readFileText(file, file.size)).toBe('{"kind":"nep-backup"}');
   });
 });
 
