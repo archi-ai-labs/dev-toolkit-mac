@@ -13,9 +13,12 @@ import {
   weekRange,
   weekSummary,
 } from './review';
-import { avoidedEvent, checkIn, doneRange, habitIn, hm, makeCtx, makeData, makeEntry, makeHabit, makeIdentity, makePlan, sleep, slipEvent, wake } from './testFactories';
-import { addDays, logicalToday } from './time';
-import type { AppData, CheckIn, CheckIns, DateKey, Habit, ScorecardRun, WeeklyReview } from './types';
+import { habitStatsFor } from './rhythm';
+import { avoidedEvent, checkIn, doneRange, habitIn, hm, makeCtx, makeData, makeEntry, makeHabit, makeIdentity, makePlan, NOW_ISO, sleep, slipEvent, wake } from './testFactories';
+import { addDays, diffDays, logicalToday } from './time';
+import type { AppData, CheckIn, CheckIns, DateKey, Habit, ScorecardRun, WeekSummary, WeeklyReview } from './types';
+import { makeBackup, parseBackup } from './validation';
+import { habitsInDayOrder, voteStrokes, votes } from './votes';
 
 // The week of 12/10/2026 (T2) to 18/10 (CN), reviewed from Monday 19/10 on.
 const MON = '2026-10-19';
@@ -447,6 +450,43 @@ describe('weekSummary', () => {
     expect(withRun.lastRun).toEqual(r);
     expect(withRun.rerunDue).toBe(false);
   });
+
+  it('gives every identity the votes, strokes and rows the per-identity scans gave it', () => {
+    let listed = 0;
+    let strokes = 0;
+    let left = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const dt = randomWeek(seed);
+      for (const today of [MON, TUE, SAT, SUN, '2026-10-26']) {
+        const week = reviewWeek(today);
+        const got = weekSummary(dt, week, today).identities;
+        expect(got, `seed ${seed} on ${today}`).toStrictEqual(oldWeekIdentities(dt, week, today));
+        listed += got.length;
+        strokes += got.reduce((n, x) => n + x.added, 0);
+        left += Object.keys(dt.identities).length - got.length;
+      }
+    }
+    expect(listed).toBeGreaterThan(1000);
+    expect(strokes).toBeGreaterThan(5000);
+    expect(left).toBeGreaterThan(500);
+  });
+
+  it('sums 500 identities over 30,000 check-ins of an accepted import in one pass, not two per identity', () => {
+    const identities = Array.from({ length: 500 }, (_, i) => makeIdentity({ id: `i${i}`, order: i }));
+    const habits = Array.from({ length: 1000 }, (_, i) => daily(`h${i}`, '2026-09-01', { identityId: `i${i >> 1}` }));
+    // 30 done days each, from 19/09 to the week's Sunday.
+    const checkIns = habits.flatMap((h) => doneRange(h.id, '2026-09-19', '2026-10-18'));
+    const parsed = parseBackup(JSON.stringify(makeBackup(done({ identities, habits, checkIns }), NOW_ISO, 'test')));
+    if (!parsed.ok) throw new Error('the import limits refuse the document');
+    expect(Object.keys(parsed.data.checkIns)).toHaveLength(30_000);
+    const started = performance.now();
+    const s = weekSummary(parsed.data, LAST_WEEK, MON);
+    // About 0.2 s alone, where two scans of every check-in per identity took about 15 s. The bound
+    // leaves room for the whole suite running in parallel.
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(s.identities).toHaveLength(500);
+    expect(s.identities[0]).toMatchObject({ identity: { id: 'i0' }, total: 60, added: 14 });
+  }, 30_000);
 });
 
 describe('reflectHistory', () => {
@@ -483,3 +523,73 @@ describe('reflectHistory', () => {
     expect(reflectHistory(data)).toEqual([]);
   });
 });
+
+/** From a seeded LCG: five identities (tied orders, two archived, one never given a habit), up to 16
+ *  habits under them and under a missing identity, some retired, some started after the week, some
+ *  anchored to nothing, and done, skipped and missed check-ins from 20/09 to past the week, of an
+ *  unknown habit too, logged at different hours and some days late. */
+function randomWeek(seed: number): AppData {
+  let s = seed >>> 0;
+  const r = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+  const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)] as T;
+  const archivedAt = '2026-10-01T00:00:00.000Z';
+  const identities = [
+    makeIdentity({ id: 'a', order: 1 }),
+    makeIdentity({ id: 'b', order: 1, createdAt: '2026-01-01T00:00:00.000Z' }),
+    makeIdentity({ id: 'c', order: 0, archivedAt }),
+    makeIdentity({ id: 'd', order: 2 }),
+    makeIdentity({ id: 'e', order: 3, archivedAt }),
+  ];
+  const habitIds = Array.from({ length: int(0, 16) }, (_, i) => `h${i}`);
+  const habits = habitIds.map((id) =>
+    daily(id, addDays('2026-09-20', int(0, 40)), {
+      identityId: pick(['a', 'a', 'b', 'c', 'd', 'gone']),
+      anchor: { type: 'entry', id: pick(['e1', 'e1', 'nope']) },
+      stackOrder: int(0, 2),
+      lifecycle: pick(['active', 'active', 'paused', 'retired'] as const),
+    }),
+  );
+  const checkIns = [...habitIds, 'ghost'].flatMap((id) =>
+    Array.from({ length: 40 }, (_, k) => addDays('2026-09-20', k)).flatMap((date): CheckIn[] => {
+      if (r() < 0.4) return [];
+      const roll = r();
+      const c = roll < 0.75 ? checkIn(id, date, 'done') : roll < 0.9 ? checkIn(id, date, 'skipped') : checkIn(id, date, 'missed');
+      return [{ ...c, loggedAt: `${addDays(date, pick([0, 0, 1, 3]))}T${pick(['01', '01', '13', '23'])}:00:00.000Z` }];
+    }),
+  );
+  return done({ entries: [wake(), makeEntry({ id: 'e1', order: 2000, timeMin: hm(7) }), sleep()], identities, habits, checkIns });
+}
+
+// ---------- the per-identity scans weekSummary's identities replaced ----------
+// Kept here only, as the reference the new version must match.
+
+function oldWeekIdentities(dt: AppData, week: DateKey, today: DateKey): WeekSummary['identities'] {
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const { from, to } = weekRange(week, today);
+  const statsOf = habitStatsFor(dt, today);
+  const rows = habitsInDayOrder(dt)
+    .filter((h) => h.startDate <= to)
+    .map((habit) => {
+      const stats = statsOf(habit);
+      const w = weekHabit(habit, dt.checkIns, week, today, dt.settings.backfillDays);
+      return { habit, week: w, rhythm: stats.rhythm.state, advice: stats.advice };
+    });
+  const ordered = Object.values(dt.identities).sort(
+    (a, b) =>
+      Number(a.archivedAt !== undefined) - Number(b.archivedAt !== undefined) ||
+      a.order - b.order ||
+      cmp(a.createdAt, b.createdAt) ||
+      cmp(a.id, b.id),
+  );
+  const windowDays = diffDays(to, from) + 1;
+  return ordered.flatMap((identity) => {
+    const habits = rows.filter((r) => r.habit.identityId === identity.id);
+    const strokes = voteStrokes(dt, { identityId: identity.id }, to, windowDays);
+    if (habits.length === 0 && strokes.length === 0) return [];
+    return [{ identity, total: votes(dt, identity.id), added: strokes.length, strokes, habits }];
+  });
+}

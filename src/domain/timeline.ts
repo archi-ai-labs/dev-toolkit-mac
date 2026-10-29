@@ -199,8 +199,8 @@ export function buildTimeline(
   if (wakeMin !== undefined && sleepMin !== undefined) {
     items.push({ kind: 'sleep', minutes: (wakeMin - sleepMin + 1440) % 1440 });
   }
-  // Rule 7.
-  if (orphans.length > 0) items.push({ kind: 'orphans', habits: orphans });
+  // Rule 7. The orphans' stats come from statsOf too: a damaged import can leave a thousand of them.
+  if (orphans.length > 0) items.push({ kind: 'orphans', habits: orphans.map((habit) => ({ habit, stats: statsOf(habit) })) });
   return items;
 }
 

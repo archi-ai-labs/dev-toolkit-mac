@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { diffDays } from '../../domain/time';
-import type { Habit, Id, TimelineItem } from '../../domain/types';
-import { useHabitStatsOf, useSettings, useToday } from '../../store/selectors';
+import type { Habit, HabitStats, Id, TimelineItem } from '../../domain/types';
+import { useSettings, useToday } from '../../store/selectors';
 import { EntryRow } from './EntryRow';
 import { CollapsedRow, GapRow, SleepBand } from './GapRow';
 import { HabitRow, type HabitItem } from './HabitRow';
@@ -71,17 +71,17 @@ export function Timeline(props: {
           case 'sleep':
             return <SleepBand key="sleep" minutes={item.minutes} />;
           case 'orphans':
-            return item.habits.map((h) => <OrphanRow key={`h:${h.id}`} habit={h} />);
+            return item.habits.map(({ habit, stats }) => <OrphanRow key={`h:${habit.id}`} habit={habit} stats={stats} />);
         }
       })}
     </ol>
   );
 }
 
-/** A habit whose anchor cannot be resolved (e.g. after a damaged import). Still checkable. */
-function OrphanRow({ habit }: { habit: Habit }) {
+/** A habit whose anchor cannot be resolved (e.g. after a damaged import). Still checkable. `stats` comes
+ *  from buildTimeline, so the rows share one reading of the check-ins. */
+function OrphanRow({ habit, stats }: { habit: Habit; stats: HabitStats }) {
   const { today } = useToday();
-  const stats = useHabitStatsOf()(habit);
   const wanted = habit.laws.attractive?.kind === 'bundle' ? habit.laws.attractive.wanted : undefined;
   const item: HabitItem = {
     kind: 'habit',

@@ -11,13 +11,14 @@ import type {
   DayStatus,
   Habit,
   HabitWeek,
+  Id,
   Identity,
   Minute,
   ScorecardRun,
   WeekSummary,
   WeeklyReview,
 } from './types';
-import { habitsInDayOrder, voteStrokes, votes } from './votes';
+import { habitsInDayOrder, votesByIdentity } from './votes';
 
 // Nhìn lại tuần (SPEC §14.2, §14.6 review). Reads only AppData and the today / nowMin passed in.
 // A week runs Monday to Sunday in logical days and is named by its Monday. Reflection, not a report
@@ -171,12 +172,20 @@ export function weekSummary(data: AppData, week: DateKey, today: DateKey): WeekS
   const ordered = Object.values(data.identities).sort(
     (a, b) => Number(a.archivedAt !== undefined) - Number(b.archivedAt !== undefined) || byOrder(a, b),
   );
-  const windowDays = diffDays(to, from) + 1;
+  // One pass over the check-ins and one over the rows for every identity, not two scans per identity:
+  // an import may hold 500 identities and tens of thousands of check-ins.
+  const voted = votesByIdentity(data, to, diffDays(to, from) + 1);
+  const rowsOf = new Map<Id, typeof rows>();
+  for (const r of rows) {
+    const list = rowsOf.get(r.habit.identityId);
+    if (list) list.push(r);
+    else rowsOf.set(r.habit.identityId, [r]);
+  }
   const identities = ordered.flatMap((identity) => {
-    const habits = rows.filter((r) => r.habit.identityId === identity.id);
-    const strokes = voteStrokes(data, { identityId: identity.id }, to, windowDays);
+    const habits = rowsOf.get(identity.id) ?? [];
+    const { total, strokes } = voted.get(identity.id) ?? { total: 0, strokes: [] };
     if (habits.length === 0 && strokes.length === 0) return [];
-    return [{ identity, total: votes(data, identity.id), added: strokes.length, strokes, habits }];
+    return [{ identity, total, added: strokes.length, strokes, habits }];
   });
 
   const inRange = (d: DateKey) => d >= from && d <= to;

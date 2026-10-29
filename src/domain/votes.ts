@@ -30,6 +30,12 @@ const identityOf = (data: AppData, c: CheckIn): Id | undefined => data.habits[c.
 /** (today − days, today] */
 const inWindow = (date: DateKey, today: DateKey, days: number) => date > addDays(today, -days) && date <= today;
 
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The stroke order: by (date, loggedAt), then by key, so it never depends on the order of the store. */
+const chronological = ([ka, a]: [CheckInKey, DoneCheckIn], [kb, b]: [CheckInKey, DoneCheckIn]) =>
+  compare(a.date, b.date) || compare(a.loggedAt, b.loggedAt) || compare(ka, kb);
+
 /** Cumulative done check-ins whose habit.identityId === identityId (retired habits and
  *  archived identities included). The headline number everywhere. */
 export function votes(data: AppData, identityId: Id): number {
@@ -53,11 +59,36 @@ export function voteStrokes(
     'habitId' in filter ? c.habitId === filter.habitId : identityOf(data, c) === filter.identityId;
   return doneCheckIns(data)
     .filter(([, c]) => matches(c) && (windowDays === undefined || inWindow(c.date, today, windowDays)))
-    .sort(([ka, a], [kb, b]) => compare(a.date, b.date) || compare(a.loggedAt, b.loggedAt) || compare(ka, kb))
+    .sort(chronological)
     .map(([key, c]) => ({ key, date: c.date }));
 }
 
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/** votes(data, id) and voteStrokes(data, { identityId: id }, today, windowDays) for every identity at
+ *  once, from one pass over the check-ins instead of two per identity. An identity with no done
+ *  check-in has no entry. */
+export function votesByIdentity(
+  data: AppData,
+  today: DateKey,
+  windowDays: number,
+): Map<Id, { total: number; strokes: VoteStroke[] }> {
+  const groups = new Map<Id, { total: number; recent: [CheckInKey, DoneCheckIn][] }>();
+  const after = addDays(today, -windowDays);
+  for (const pair of doneCheckIns(data)) {
+    const { date } = pair[1];
+    const id = identityOf(data, pair[1]);
+    if (id === undefined) continue;
+    let g = groups.get(id);
+    if (!g) groups.set(id, (g = { total: 0, recent: [] }));
+    g.total++;
+    // inWindow, with the window start worked out once.
+    if (date > after && date <= today) g.recent.push(pair);
+  }
+  const out = new Map<Id, { total: number; strokes: VoteStroke[] }>();
+  for (const [id, { total, recent }] of groups) {
+    out.set(id, { total, strokes: recent.sort(chronological).map(([key, c]) => ({ key, date: c.date })) });
+  }
+  return out;
+}
 
 const TALLY: Record<TallySize, { side: number; pitch: number; maxRows: number }> = {
   strip: { side: 16, pitch: 24, maxRows: 1 },

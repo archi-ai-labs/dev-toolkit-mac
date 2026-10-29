@@ -540,4 +540,6 @@ export type TimelineItem =
   | { kind: 'gap'; minutes: number }
   | { kind: 'collapsed'; entryIds: Id[] }
   | { kind: 'sleep'; minutes: number }
-  | { kind: 'orphans'; habits: Habit[] };
+  /** Each with its stats from the same habitStatsFor as the habit items, so no row reads the
+   *  check-ins again. */
+  | { kind: 'orphans'; habits: { habit: Habit; stats: HabitStats }[] };

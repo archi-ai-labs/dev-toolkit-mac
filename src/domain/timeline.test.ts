@@ -45,7 +45,7 @@ function seq(items: readonly TimelineItem[]): string[] {
       case 'sleep':
         return `sleep:${it.minutes}`;
       case 'orphans':
-        return `O:${it.habits.map((h) => h.id).join(',')}`;
+        return `O:${it.habits.map((o) => o.habit.id).join(',')}`;
     }
   });
 }
@@ -398,6 +398,45 @@ describe('orphans', () => {
     const items = build(data, EARLY);
     expect(seq(items).at(-1)).toBe('O:archived,loopA,loopB,missing');
     expect(seq(items)).toContain('H:ok');
+  });
+
+  // One placed habit and three anchored to an entry that does not exist: one done today after a miss,
+  // one done only weeks ago, one never done.
+  const orphanDay = () => {
+    const habits = [
+      makeHabit({ id: 'placed', anchor: entryRef('e1') }),
+      ...['o1', 'o2', 'o3'].map((id, i) => makeHabit({ id, anchor: entryRef('nope'), startDate: back(30 + i) })),
+    ];
+    const checkIns = [
+      ...doneRange('o1', back(12), TODAY, [back(4)]),
+      checkIn('o1', back(4), 'missed'),
+      ...doneRange('o2', back(30), back(20)),
+      ...doneRange('placed', back(5), back(1)),
+    ];
+    return makeData({ entries: dayOf(), habits, checkIns });
+  };
+  const orphansOf = (items: readonly TimelineItem[]) =>
+    items.flatMap((it) => (it.kind === 'orphans' ? it.habits : []));
+
+  it('gives each orphan the stats habitStats gives it alone', () => {
+    const data = orphanDay();
+    const orphans = orphansOf(build(data, EARLY));
+    expect(orphans.map((o) => o.habit.id)).toEqual(['o1', 'o2', 'o3']);
+    for (const { habit, stats } of orphans) expect(stats, habit.id).toStrictEqual(habitStats(data, habit, TODAY));
+    expect(orphans[0]?.stats.today).toBe('done');
+  });
+
+  it('asks the stats it is given once per orphan, so the rows do not each read the check-ins', () => {
+    const data = orphanDay();
+    const statsOf = habitStatsFor(data, TODAY);
+    const asked = new Map<string, number>();
+    const counting = (h: Habit) => {
+      asked.set(h.id, (asked.get(h.id) ?? 0) + 1);
+      return statsOf(h);
+    };
+    const orphans = orphansOf(buildTimeline(data, TODAY, EARLY, { expandedRuns: NONE, stats: counting }));
+    expect(Object.fromEntries(asked)).toEqual({ placed: 1, o1: 1, o2: 1, o3: 1 });
+    for (const { habit, stats } of orphans) expect(stats).toBe(statsOf(habit));
   });
 });
 

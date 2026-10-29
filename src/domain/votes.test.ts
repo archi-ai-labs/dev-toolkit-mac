@@ -6,7 +6,16 @@ import { sortedEntries } from './scorecard';
 import { makeDemoData } from './seed';
 import { addDays } from './time';
 import type { AppData, CheckIn, Habit, IdentitySummary } from './types';
-import { habitsInDayOrder, identitySummaries, pace, strokeJitter, tallyLayout, voteStrokes, votes } from './votes';
+import {
+  habitsInDayOrder,
+  identitySummaries,
+  pace,
+  strokeJitter,
+  tallyLayout,
+  voteStrokes,
+  votes,
+  votesByIdentity,
+} from './votes';
 
 const TODAY = '2026-10-22';
 const d = (n: number) => addDays(TODAY, -n);
@@ -199,6 +208,33 @@ describe('identitySummaries', () => {
     // About 2 s alone; the bounds leave room for the whole suite running in parallel.
     expect(performance.now() - started).toBeLessThan(15_000);
   }, 30_000);
+});
+
+describe('votesByIdentity', () => {
+  it('gives every identity the votes and strokes votes and voteStrokes give it alone', () => {
+    let strokes = 0;
+    const same = (dt: AppData, today: string, label: string) => {
+      const known = new Set([...Object.keys(dt.identities), ...Object.values(dt.habits).map((h) => h.identityId)]);
+      for (const windowDays of [1, 7, 30]) {
+        const all = votesByIdentity(dt, today, windowDays);
+        for (const id of [...known, 'nobody']) {
+          const total = votes(dt, id);
+          const alone = { total, strokes: voteStrokes(dt, { identityId: id }, today, windowDays) };
+          expect(all.get(id) ?? { total: 0, strokes: [] }, `${label}, ${id}, ${windowDays} days`).toStrictEqual(alone);
+          // Only an identity with a vote has an entry.
+          expect(all.has(id), `${label}, ${id}`).toBe(total > 0);
+          strokes += alone.strokes.length;
+        }
+        expect([...all.keys()].filter((id) => !known.has(id)), label).toEqual([]);
+      }
+    };
+    for (let seed = 1; seed <= 300; seed++) same(randomVotes(seed), TODAY, `seed ${seed}`);
+    for (const [name, raw] of Object.entries(fixtures)) {
+      const dt = migrate(structuredClone(raw));
+      for (const today of ['2026-09-06', '2026-10-15', '2026-10-21']) same(dt, today, `${name} on ${today}`);
+    }
+    expect(strokes).toBeGreaterThan(4000);
+  });
 });
 
 let n = 0;
