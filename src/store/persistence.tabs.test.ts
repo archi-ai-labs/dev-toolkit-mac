@@ -133,10 +133,9 @@ describe('a tab on localStorage while another tab moves the data into IndexedDB'
 });
 
 describe('a document an older build stored at rev 2^53', () => {
-  // Skipped until validateAppData restarts a stored rev above 2^52 at REV_RESTART (2^50) instead of
-  // clamping it to MAX_REV (rev-clamp-never-heals, in src/domain/validation.ts, owned elsewhere).
-  // Until then both tabs load 2^52, A's save of 2^52 + 1 is read back as 2^52 and B never adopts it.
-  it.skip('syncs between two tabs, and a relaunch after an edit keeps the stored rev', async () => {
+  // validateAppData restarts a stored rev above 2^52 at REV_RESTART (2^50); clamping it to the cap
+  // instead would read A's save of 2^52 + 1 back as 2^52, and B would never adopt it.
+  it('syncs between two tabs, and a relaunch after an edit keeps the stored rev', async () => {
     const setup = await openTab();
     await (await setup.kv.openKV()).set('nep:data:real', JSON.stringify(userDoc(2 ** 53)));
 

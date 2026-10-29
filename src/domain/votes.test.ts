@@ -196,8 +196,9 @@ describe('identitySummaries', () => {
     expect(first?.habits).toHaveLength(depth);
     expect(first).toMatchObject({ total: 2, p7: 2, p30: 2 });
     expect(() => weekSummary(dt, reviewWeek(TODAY), TODAY)).not.toThrow();
-    expect(performance.now() - started).toBeLessThan(5000);
-  });
+    // About 2 s alone; the bounds leave room for the whole suite running in parallel.
+    expect(performance.now() - started).toBeLessThan(15_000);
+  }, 30_000);
 });
 
 let n = 0;

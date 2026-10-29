@@ -1073,7 +1073,7 @@ A list of card titles as 56px rows, then one screen per card: title, body, and a
   - Body "Dữ liệu gốc vẫn được giữ nguyên trên máy. Bạn có thể tải về để giữ lại, rồi khôi phục từ một bản sao lưu hoặc bắt đầu lại."
   - Buttons: `Tải dữ liệu gốc`, `Khôi phục từ tệp`, and `Bắt đầu lại` (keeps the `corrupt` backup).
   - `Bắt đầu lại` asks first, in the same dialog component as the wipe, with `Bắt đầu lại` and `Hủy`. Its body says the unreadable data will no longer open in Nếp and suggests `Tải dữ liệu gốc` first; the strings are in `vi.status.recovery`. `Hủy` changes nothing, and only the confirm calls `startFresh`.
-- **Read-only** (`status: 'readOnly'`): "Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục." with `Tải lại`.
+- **Read-only** (`status: 'readOnly'`): "Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục." with `Tải lại`. When the reason is that another window moved this window's localStorage data into IndexedDB (§7 storage keys), the title is "Dữ liệu đã được chuyển sang chỗ lưu chính. Tải lại để tiếp tục." instead, and the window saves nothing more.
 - **Update available** (toast, never shown while the hash starts with `#/new/`, `#/onboarding`, `#/break/new/`, `#/review/` or `#/scorecard/again`): "Đã có bản cập nhật." with `Tải lại`.
 - **ErrorBoundary:** "Đã có lỗi khi hiển thị màn hình này. Dữ liệu của bạn không bị ảnh hưởng." with `Về mục Ngày`, `Mở Cài đặt` and `Tải dữ liệu gốc`. The boundary sits inside the shell, around the routed screen, so the tab bar stays on screen and a tap on another tab clears the error. `Mở Cài đặt` reaches `Xóa toàn bộ dữ liệu` and `Khôi phục từ tệp` even when stored data makes Ngày, the installed app's start screen, throw on every launch.
 

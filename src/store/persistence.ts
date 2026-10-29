@@ -10,7 +10,7 @@ import { checkInKey } from '../domain/rhythm';
 import { makeDemoData } from '../domain/seed';
 import { toDateKey } from '../domain/time';
 import { SCHEMA_VERSION, type AppData, type HabitDraft, type ISODateTime } from '../domain/types';
-import { defaultSettings, makeBackup, repairPlans } from '../domain/validation';
+import { defaultSettings, makeBackup, REV_RESTART, repairPlans } from '../domain/validation';
 import { currentDate, makeCtx } from '../platform/clock';
 import {
   broadcastRev,
@@ -74,10 +74,10 @@ const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
 const SNAPSHOTS_PER_REASON = 3;
 /** Far above any real edit count, and well under 2^53, where rev + 1 stops changing and cross-tab
- *  sync freezes: a document that starts here counts up exactly for years. Must equal validation's
- *  REV_RESTART, the value validateAppData restarts a frozen stored rev at, so a stored document and
- *  an import land on the same count; import it from there once validation exports it. */
-const OUTSIDE_REV_CAP = 2 ** 50;
+ *  sync freezes: a document that starts here counts up exactly for years. It is the value
+ *  validateAppData restarts a frozen stored rev at, so a stored document and an import land on the
+ *  same count. */
+const OUTSIDE_REV_CAP = REV_RESTART;
 /** localStorage keys a launch that fell back to it may have left: every copy of the user's data.
  *  The theme hint and the IndexedDB marker ('nep:kv') are not data and stay. */
 const LEGACY_LOCAL_PREFIXES = [`${STORAGE_PREFIX}data:`, `${STORAGE_PREFIX}draft`, KEYS.backups, KEYS.profile];

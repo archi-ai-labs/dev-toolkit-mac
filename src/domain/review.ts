@@ -1,5 +1,5 @@
 import { isLive, reviewDue, slipCheckDue } from './breakPlan';
-import { dayStatus, getCheckIn, habitStats, pendingConfirmations } from './rhythm';
+import { dayStatus, getCheckIn, habitStatsFor, pendingConfirmations } from './rhythm';
 import { isPaused, isScheduled, scheduleDays, scheduleOn } from './schedule';
 import { sortedEntries } from './scorecard';
 import { latestRun, rerunDue, runsInOrder } from './scorecardRuns';
@@ -154,10 +154,11 @@ export function weekSummary(data: AppData, week: DateKey, today: DateKey): WeekS
   const { from, to, includesToday } = weekRange(week, today);
   const { backfillDays } = data.settings;
 
+  const statsOf = habitStatsFor(data, today);
   const rows = habitsInDayOrder(data)
     .filter((h) => h.startDate <= to)
     .map((habit) => {
-      const stats = habitStats(data, habit, today);
+      const stats = statsOf(habit);
       return {
         habit,
         week: weekHabit(habit, data.checkIns, week, today, backfillDays),

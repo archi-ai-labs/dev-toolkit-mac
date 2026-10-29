@@ -572,7 +572,8 @@ describe('the day walks, against the day-by-day walk they replaced', () => {
       const { data, today } = randomDoc(seed);
       expectSameStats(data, today, `seed ${seed}`);
     }
-  });
+    // The old day-by-day walk is the slow side; with the whole suite in parallel it passes 5 s.
+  }, 60_000);
 
   it('give the same numbers on the sample document of every schema version and on the demo', () => {
     for (const [name, raw] of Object.entries(fixtures)) {

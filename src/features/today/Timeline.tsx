@@ -1,8 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { habitStats } from '../../domain/rhythm';
 import { diffDays } from '../../domain/time';
 import type { Habit, Id, TimelineItem } from '../../domain/types';
-import { useData, useSettings, useToday } from '../../store/selectors';
+import { useHabitStatsOf, useSettings, useToday } from '../../store/selectors';
 import { EntryRow } from './EntryRow';
 import { CollapsedRow, GapRow, SleepBand } from './GapRow';
 import { HabitRow, type HabitItem } from './HabitRow';
@@ -81,9 +80,8 @@ export function Timeline(props: {
 
 /** A habit whose anchor cannot be resolved (e.g. after a damaged import). Still checkable. */
 function OrphanRow({ habit }: { habit: Habit }) {
-  const data = useData();
   const { today } = useToday();
-  const stats = habitStats(data, habit, today);
+  const stats = useHabitStatsOf()(habit);
   const wanted = habit.laws.attractive?.kind === 'bundle' ? habit.laws.attractive.wanted : undefined;
   const item: HabitItem = {
     kind: 'habit',
