@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { livePlanFor, planRow } from './breakPlan';
 import { moveEntry, retireHabit } from './commands';
+import { habitStats, habitStatsFor } from './rhythm';
 import { addDays } from './time';
 import { buildTimeline, nextUp } from './timeline';
+import { makeBackup, parseBackup } from './validation';
 import {
   NOW_ISO,
   TODAY,
@@ -517,3 +520,116 @@ describe('break plans (SPEC §13.5)', () => {
     });
   });
 });
+
+describe('one read of the document per day', () => {
+  it('gives the day each habit and entry gives alone: habitStats per row, livePlanFor per entry', () => {
+    let rows = 0;
+    let planRows = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const data = randomDay(seed);
+      for (const nowMin of [EARLY, hm(7, 5), hm(12)]) {
+        const items = build(data, nowMin);
+        const alone = buildTimeline(data, TODAY, nowMin, {
+          expandedRuns: NONE,
+          stats: (h) => habitStats(data, h, TODAY),
+        });
+        expect(items, `seed ${seed}`).toStrictEqual(alone);
+        for (const it of items) {
+          if (it.kind === 'habit') rows++;
+          if (it.kind !== 'entry') continue;
+          const live = livePlanFor(data, it.entry.id);
+          if (live) planRows++;
+          expect(it.plan, `seed ${seed}, ${it.entry.id}`).toStrictEqual(live ? planRow(data, live, TODAY) : undefined);
+        }
+      }
+    }
+    expect(rows).toBeGreaterThan(500);
+    expect(planRows).toBeGreaterThan(100);
+  });
+
+  it('keeps the stats it is given, so the minute tick does not work them out again', () => {
+    const habits = [makeHabit({ id: 'h1', anchor: entryRef('e1') }), makeHabit({ id: 'h2', anchor: habitRef('h1') })];
+    const data = makeData({ entries: dayOf(), habits, checkIns: doneRange('h1', back(20), back(1)) });
+    const statsOf = habitStatsFor(data, TODAY);
+    const first = buildTimeline(data, TODAY, hm(7), { expandedRuns: NONE, stats: statsOf });
+    const next = buildTimeline(data, TODAY, hm(7, 1), { expandedRuns: NONE, stats: statsOf });
+    const stats = (items: TimelineItem[]) => items.flatMap((it) => (it.kind === 'habit' ? [it.stats] : []));
+    expect(stats(first).length).toBeGreaterThan(0);
+    stats(first).forEach((s, i) => expect(stats(next)[i]).toBe(s));
+  });
+
+  it('builds a day of 1000 habits started ten years ago, each done on its start date, in well under a second', () => {
+    const start = back(3650);
+    const habits = Array.from({ length: 1000 }, (_, i) =>
+      makeHabit({ id: `h${i}`, anchor: entryRef(i % 2 ? 'e1' : 'e2'), startDate: start, stackOrder: i }),
+    );
+    const built = makeData({ entries: dayOf(), habits, checkIns: habits.map((h) => checkIn(h.id, start, 'done')) });
+    const parsed = parseBackup(JSON.stringify(makeBackup(built, NOW_ISO, 'test')));
+    if (!parsed.ok) throw new Error('the import limits refuse the document');
+    const started = performance.now();
+    const items = build(parsed.data, EARLY);
+    // Before the walks were driven by the check-ins this took about 7 s.
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(items.filter((it) => it.kind === 'habit')).toHaveLength(1000);
+  });
+});
+
+/** A day from a seeded LCG: up to eight entries (some untimed, some archived), up to twelve habits
+ *  anchored to entries, to each other and to nothing, with check-ins over the last three weeks, and
+ *  plans on the entries, several on one entry, some ended, with events. */
+function randomDay(seed: number): AppData {
+  let s = seed >>> 0;
+  const r = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+  const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)] as T;
+  const entryIds = Array.from({ length: int(1, 8) }, (_, i) => `e${i}`);
+  const entries = [
+    wake(),
+    ...entryIds.map((id, i) =>
+      makeEntry({
+        id,
+        order: 2000 + i * 1000,
+        ...(r() < 0.8 ? { timeMin: hm(6, 40) + i * int(5, 90) } : {}),
+        ...(r() < 0.1 ? { archivedAt: NOW_ISO } : {}),
+        schedule: pick([{ kind: 'daily' }, { kind: 'weekdays' }] as const),
+      }),
+    ),
+    sleep(),
+  ];
+  const habitIds = Array.from({ length: int(0, 12) }, (_, i) => `h${i}`);
+  const habits = habitIds.map((id, i) =>
+    makeHabit({
+      id,
+      anchor: i > 0 && r() < 0.35 ? habitRef(pick(habitIds.slice(0, i))) : entryRef(pick([...entryIds, 'wake', 'gone'])),
+      startDate: back(int(-1, 40)),
+      stackOrder: int(0, 2),
+      lifecycle: pick(['active', 'active', 'active', 'paused', 'retired'] as const),
+      ...(r() < 0.2 ? { pauses: [{ from: back(int(0, 10)) }] } : {}),
+    }),
+  );
+  const checkIns = habitIds.flatMap((id) =>
+    Array.from({ length: 21 }, (_, k) => back(k)).flatMap((date) =>
+      r() < 0.6 ? [r() < 0.85 ? checkIn(id, date, 'done') : checkIn(id, date, 'missed')] : [],
+    ),
+  );
+  const plans: BreakPlan[] = Array.from({ length: int(0, 4) }, (_, i) => ({
+    id: `p${i}`,
+    entryId: pick(entryIds),
+    cue: { feelings: [] },
+    invisible: [],
+    difficult: [],
+    events: Array.from({ length: int(0, 12) }, (_, k) => {
+      const date = back(int(0, 30));
+      return { date, at: `${date}T0${k % 10}:00:00.000Z`, type: pick(['avoided', 'avoided', 'slip'] as const) };
+    }),
+    reviews: [],
+    startDate: back(30),
+    status: pick(['active', 'active', 'ended'] as const),
+    createdAt: pick([NOW_ISO, '2026-10-01T00:00:00.000Z']),
+    updatedAt: NOW_ISO,
+  }));
+  return { ...makeData({ entries, habits, checkIns }), breakPlans: Object.fromEntries(plans.map((p) => [p.id, p])) };
+}

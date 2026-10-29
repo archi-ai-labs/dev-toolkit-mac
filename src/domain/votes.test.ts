@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { appData, byId, done, entry, habit, identity, keyed, missed, skipped } from './__fixtures__/builders';
+import { appData, byId, done, entry, habit, identity, keyed, missed, skipped, T0 } from './__fixtures__/builders';
+import { migrate } from './migrations';
+import { reviewWeek, weekSummary } from './review';
+import { sortedEntries } from './scorecard';
+import { makeDemoData } from './seed';
 import { addDays } from './time';
-import type { AppData, CheckIn } from './types';
-import { identitySummaries, pace, strokeJitter, tallyLayout, voteStrokes, votes } from './votes';
+import type { AppData, CheckIn, Habit, IdentitySummary } from './types';
+import { habitsInDayOrder, identitySummaries, pace, strokeJitter, tallyLayout, voteStrokes, votes } from './votes';
 
 const TODAY = '2026-10-22';
 const d = (n: number) => addDays(TODAY, -n);
@@ -161,4 +165,129 @@ describe('identitySummaries', () => {
     expect(s[0]).toMatchObject({ total: 2, p7: 1, p30: 2 });
     expect(s[2]).toMatchObject({ habits: [], total: 1, p7: 0, p30: 0 });
   });
+
+  it('gives the same order and numbers as the recursive walk and the per-identity counts', () => {
+    const same = (dt: AppData, today: string, label: string) => {
+      expect(ids(habitsInDayOrder(dt)), label).toEqual(ids(oldHabitsInDayOrder(dt)));
+      expect(identitySummaries(dt, today), label).toStrictEqual(oldIdentitySummaries(dt, today));
+    };
+    for (let seed = 1; seed <= 300; seed++) same(randomVotes(seed), TODAY, `seed ${seed}`);
+    for (const [name, raw] of Object.entries(fixtures)) {
+      const dt = migrate(structuredClone(raw));
+      for (const today of ['2026-09-06', '2026-10-15', '2026-10-21']) same(dt, today, `${name} on ${today}`);
+    }
+    for (const built of ['2026-03-09', '2026-10-22']) {
+      const demo = makeDemoData(built, () => `id${(n += 1)}`, T0);
+      for (const today of [built, addDays(built, 6), addDays(built, 31)]) same(demo, today, `demo of ${built} on ${today}`);
+    }
+  });
+
+  it('orders a 20,000-deep chain without recursion, the same as the recursive walk', () => {
+    const depth = 20_000;
+    const chain = Array.from({ length: depth }, (_, i) =>
+      habit(`c${i}`, { anchor: i === 0 ? { type: 'entry', id: 'e1' } : { type: 'habit', id: `c${i - 1}` } }),
+    );
+    // Listed newest first, so only the walk can put c0 first.
+    const dt = data([done('c0', d(1)), done(`c${depth - 1}`, d(2))], { habits: byId(...[...chain].reverse()) });
+    const started = performance.now();
+    // The recursive walk visits c0, c1, … in order, and overflows the call stack long before this depth.
+    expect(ids(habitsInDayOrder(dt))).toEqual(ids(chain));
+    const [first] = identitySummaries(dt, TODAY);
+    expect(first?.habits).toHaveLength(depth);
+    expect(first).toMatchObject({ total: 2, p7: 2, p30: 2 });
+    expect(() => weekSummary(dt, reviewWeek(TODAY), TODAY)).not.toThrow();
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
 });
+
+let n = 0;
+const ids = (hs: readonly Habit[]) => hs.map((h) => h.id);
+const fixtures = import.meta.glob('./__fixtures__/*.json', { eager: true, import: 'default' });
+
+/** Up to 40 habits over a few entries and identities, from a seeded LCG: anchors to entries (missing
+ *  ones too) and to other habits (itself, loops, missing ones), few stackOrder and createdAt values so
+ *  ties are common, some retired, and done, skipped and missed check-ins around today, including ones
+ *  of habits that do not exist. */
+function randomVotes(seed: number): AppData {
+  let s = seed >>> 0;
+  const r = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)] as T;
+  const identityIds = ['i1', 'i2', 'i3'];
+  const habitIds = Array.from({ length: Math.floor(r() * 41) }, (_, i) => `h${i}`);
+  const habits = habitIds.map((id) => {
+    const roll = r();
+    return habit(id, {
+      identityId: pick([...identityIds, 'gone']),
+      anchor:
+        roll < 0.4
+          ? { type: 'entry', id: pick(['e1', 'e2', 'gone']) }
+          : roll < 0.95
+            ? { type: 'habit', id: pick(habitIds) }
+            : { type: 'habit', id: 'gone' },
+      stackOrder: pick([0, 1, 1, 2]),
+      createdAt: pick(['2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z']),
+      lifecycle: pick(['active', 'active', 'paused', 'retired'] as const),
+    });
+  });
+  const checkIns = Array.from({ length: Math.floor(r() * 60) }, () => {
+    const date = d(Math.floor(r() * 45) - 3);
+    const id = pick([...habitIds, 'ghost']);
+    const roll = r();
+    return roll < 0.7 ? done(id, date) : roll < 0.85 ? skipped(id, date) : missed(id, date);
+  });
+  return appData({
+    identities: byId(
+      identity('i1', { order: 2 }),
+      identity('i2', { order: 1 }),
+      identity('i3', { order: 2, createdAt: '2025-12-01T00:00:00.000Z', archivedAt: T0 }),
+    ),
+    entries: byId(entry('e1', { order: 1000 }), entry('e2', { order: pick([500, 2000]) })),
+    habits: byId(...habits),
+    checkIns: keyed(...checkIns),
+  });
+}
+
+// ---------- the recursive walk and per-identity counts habitsInDayOrder and identitySummaries replaced ----------
+// Kept here only, as the reference the new versions must match.
+
+function oldHabitsInDayOrder(dt: AppData): Habit[] {
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const live = Object.values(dt.habits)
+    .filter((h) => h.lifecycle !== 'retired')
+    .sort((a, b) => a.stackOrder - b.stackOrder || cmp(a.createdAt, b.createdAt) || cmp(a.id, b.id));
+  const children = new Map<string, Habit[]>();
+  for (const h of live) {
+    const k = `${h.anchor.type}:${h.anchor.id}`;
+    children.set(k, [...(children.get(k) ?? []), h]);
+  }
+  const out: Habit[] = [];
+  const seen = new Set<string>();
+  const visit = (key: string) => {
+    for (const h of children.get(key) ?? []) {
+      if (seen.has(h.id)) continue;
+      seen.add(h.id);
+      out.push(h);
+      visit(`habit:${h.id}`);
+    }
+  };
+  for (const e of sortedEntries(dt.entries)) visit(`entry:${e.id}`);
+  const rest = live.filter((h) => !seen.has(h.id)).sort((a, b) => cmp(a.createdAt, b.createdAt));
+  return [...out, ...rest];
+}
+
+function oldIdentitySummaries(dt: AppData, today: string): IdentitySummary[] {
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const ordered = oldHabitsInDayOrder(dt);
+  return Object.values(dt.identities)
+    .sort((a, b) => a.order - b.order || cmp(a.createdAt, b.createdAt) || cmp(a.id, b.id))
+    .map((i) => ({
+      identity: i,
+      habits: ordered.filter((h) => h.identityId === i.id),
+      total: votes(dt, i.id),
+      p7: pace(dt, i.id, today, 7),
+      p30: pace(dt, i.id, today, 30),
+    }));
+}

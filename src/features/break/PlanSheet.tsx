@@ -291,7 +291,8 @@ function CueLine({ plan }: { plan: BreakPlan }) {
 
 function Recoveries({ plan, entry }: { plan: BreakPlan; entry: ScorecardEntry }) {
   const { today } = useToday();
-  const n = planRecoveries(plan, entry, today);
+  // Reads every event of the plan: not again on a minute tick or a render that changes neither.
+  const n = useMemo(() => planRecoveries(plan, entry, today), [plan, entry, today]);
   return n > 0 ? <p className={styles.meta}>{s.recoveries(n)}</p> : null;
 }
 

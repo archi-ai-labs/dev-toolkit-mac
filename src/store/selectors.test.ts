@@ -3,10 +3,18 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { appData, byId, done, habit, identity, keyed } from '../domain/__fixtures__/builders';
 import { runsInOrder } from '../domain/scorecardRuns';
 import { makeDemoData } from '../domain/seed';
-import type { AppData, CheckIn, DateKey } from '../domain/types';
+import type { AppData, CheckIn, DateKey, TimelineItem } from '../domain/types';
 import { setFixedNow } from '../platform/clock';
 import { useAppStore } from './appStore';
-import { useCheckInFeel, useReflectHistory, useReviewOffer, useRunDiff, useWeekSummary } from './selectors';
+import {
+  useCheckInFeel,
+  useHabitStatsOf,
+  useReflectHistory,
+  useReviewOffer,
+  useRunDiff,
+  useTimeline,
+  useWeekSummary,
+} from './selectors';
 
 // The v1.2 selectors (SPEC §14.2, §14.4): thin wrappers over the domain, read with the pinned clock.
 
@@ -66,6 +74,25 @@ describe('useRunDiff', () => {
     expect(first?.diff.first).toBe(true);
 
     expect(renderHook(() => useRunDiff('nope')).result.current).toBeUndefined();
+  });
+});
+
+describe('useTimeline', () => {
+  it('keeps the habit stats over a minute tick and works them out again on the next day', () => {
+    demoOn('2026-10-22');
+    const { result } = renderHook(() => ({ items: useTimeline(), statsOf: useHabitStatsOf() }));
+    const stats = (items: TimelineItem[]) => items.flatMap((it) => (it.kind === 'habit' ? [it.stats] : []));
+    const before = result.current;
+    expect(stats(before.items).length).toBeGreaterThan(0);
+
+    act(() => setFixedNow(new Date(2026, 9, 22, 7, 41)));
+    const tick = result.current;
+    expect(tick.items).not.toBe(before.items);
+    expect(tick.statsOf).toBe(before.statsOf);
+    stats(before.items).forEach((s, i) => expect(stats(tick.items)[i]).toBe(s));
+
+    act(() => setFixedNow(new Date(2026, 9, 23, 7, 41)));
+    expect(result.current.statsOf).not.toBe(before.statsOf);
   });
 });
 

@@ -109,34 +109,60 @@ export function habitsInDayOrder(data: AppData): Habit[] {
   const children = new Map<string, Habit[]>();
   for (const h of live) {
     const k = `${h.anchor.type}:${h.anchor.id}`;
-    children.set(k, [...(children.get(k) ?? []), h]);
+    const kids = children.get(k);
+    if (kids) kids.push(h);
+    else children.set(k, [h]);
   }
 
   const out: Habit[] = [];
   const seen = new Set<Id>();
-  const visit = (key: string) => {
-    for (const h of children.get(key) ?? []) {
+  for (const e of sortedEntries(data.entries)) {
+    // Depth-first with an explicit stack of sibling lists, like anchors.dayStacks: a chain thousands
+    // deep must not overflow the call stack.
+    const stack: { kids: readonly Habit[]; next: number }[] = [{ kids: children.get(`entry:${e.id}`) ?? [], next: 0 }];
+    for (let top = stack.at(-1); top; top = stack.at(-1)) {
+      const h = top.kids[top.next++];
+      if (!h) {
+        stack.pop();
+        continue;
+      }
       if (seen.has(h.id)) continue;
       seen.add(h.id);
       out.push(h);
-      visit(`habit:${h.id}`);
+      stack.push({ kids: children.get(`habit:${h.id}`) ?? [], next: 0 });
     }
-  };
-  for (const e of sortedEntries(data.entries)) visit(`entry:${e.id}`);
-  const rest = live.filter((h) => !seen.has(h.id)).sort((a, b) => compare(a.createdAt, b.createdAt));
-  return [...out, ...rest];
+  }
+  for (const h of live.filter((x) => !seen.has(x.id)).sort((a, b) => compare(a.createdAt, b.createdAt))) out.push(h);
+  return out;
 }
 
-/** All identities (archived too) by order, with their non-retired habits in timeline order. */
+/** All identities (archived too) by order, with their non-retired habits in timeline order. One pass
+ *  over the check-ins for every identity's numbers, not three per identity. */
 export function identitySummaries(data: AppData, today: DateKey): IdentitySummary[] {
-  const ordered = habitsInDayOrder(data);
+  const habitsOf = new Map<Id, Habit[]>();
+  for (const h of habitsInDayOrder(data)) {
+    const list = habitsOf.get(h.identityId);
+    if (list) list.push(h);
+    else habitsOf.set(h.identityId, [h]);
+  }
+  const counts = new Map<Id, { total: number; p7: number; p30: number }>();
+  const after7 = addDays(today, -7);
+  const after30 = addDays(today, -30);
+  for (const [, c] of doneCheckIns(data)) {
+    const id = identityOf(data, c);
+    if (id === undefined) continue;
+    let n = counts.get(id);
+    if (!n) counts.set(id, (n = { total: 0, p7: 0, p30: 0 }));
+    n.total++;
+    // inWindow, with the window starts worked out once.
+    if (c.date <= today && c.date > after7) n.p7++;
+    if (c.date <= today && c.date > after30) n.p30++;
+  }
   return Object.values(data.identities)
     .sort((a, b) => a.order - b.order || compare(a.createdAt, b.createdAt) || compare(a.id, b.id))
     .map((identity) => ({
       identity,
-      habits: ordered.filter((h) => h.identityId === identity.id),
-      total: votes(data, identity.id),
-      p7: pace(data, identity.id, today, 7),
-      p30: pace(data, identity.id, today, 30),
+      habits: habitsOf.get(identity.id) ?? [],
+      ...(counts.get(identity.id) ?? { total: 0, p7: 0, p30: 0 }),
     }));
 }

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { shrinkHabit } from './commands';
+import { feelSignal, levelAdvice, recentFeels } from './feel';
+import { migrate } from './migrations';
 import {
   calendarCells,
   canAnchor,
   dayStatus,
   getCheckIn,
   habitStats,
+  habitStatsFor,
   isLastPending,
   pendingConfirmations,
   recent,
@@ -15,13 +18,17 @@ import {
   totalReps,
   upgradeEligibility,
 } from './rhythm';
+import { currentLevel, isPaused, isScheduled } from './schedule';
+import { makeDemoData } from './seed';
 import {
+  NOW_ISO,
   TODAY,
   back,
   checkIn,
   doneRange,
   entryRef,
   habitRef,
+  idGen,
   makeCtx,
   makeData,
   makeEntry,
@@ -30,7 +37,22 @@ import {
   wake,
   type HabitInit,
 } from './testFactories';
-import type { CheckIn, CheckIns, Feel, Habit } from './types';
+import { addDays, diffDays, maxDateKey } from './time';
+import type {
+  AppData,
+  CheckIn,
+  CheckIns,
+  DateKey,
+  DayStatus,
+  Feel,
+  Habit,
+  HabitStats,
+  Id,
+  Schedule,
+  Settings,
+  Weekday,
+} from './types';
+import { makeBackup, parseBackup } from './validation';
 
 const BF = 7;
 const ins = (...list: CheckIn[]): CheckIns =>
@@ -543,3 +565,397 @@ describe('habitStats', () => {
     expect(s.advice).toBeNull();
   });
 });
+
+describe('the day walks, against the day-by-day walk they replaced', () => {
+  it('give the same numbers on random habits: pauses, schedule changes, retired habits, early, late and DST-side check-ins', () => {
+    for (let seed = 1; seed <= 400; seed++) {
+      const { data, today } = randomDoc(seed);
+      expectSameStats(data, today, `seed ${seed}`);
+    }
+  });
+
+  it('give the same numbers on the sample document of every schema version and on the demo', () => {
+    for (const [name, raw] of Object.entries(fixtures)) {
+      const data = migrate(structuredClone(raw));
+      for (const today of FIXTURE_DAYS) expectSameStats(data, today, `${name} on ${today}`);
+    }
+    for (const built of ['2026-03-09', '2026-10-22', '2026-11-02']) {
+      const demo = makeDemoData(built, idGen(), NOW_ISO);
+      for (const today of [built, addDays(built, 3), addDays(built, 40)]) {
+        expectSameStats(demo, today, `demo of ${built} on ${today}`);
+      }
+    }
+  });
+
+  it('give the same numbers across 2,000 pauses and work out 100,000 of them in well under a second', () => {
+    let s = 11;
+    const r = () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 2 ** 32;
+    };
+    // One-day pauses scattered over the last ten years in no order, and the review's 100,000 copies of
+    // one pause long before the start.
+    const scattered = (n: number) =>
+      Array.from({ length: n }, () => {
+        const from = back(1 + Math.floor(r() * 3700));
+        return { from, to: addDays(from, 1 + Math.floor(r() * 3)) };
+      });
+    const start = back(3650);
+    const checkIns = Array.from({ length: 400 }, () =>
+      r() < 0.7 ? checkIn('h', back(Math.floor(r() * 3700)), 'done') : checkIn('h', back(Math.floor(r() * 3700)), 'missed'),
+    );
+
+    const few = makeHabit({ id: 'h', startDate: start, pauses: scattered(2000) });
+    const fewData = makeData({ habits: [few], checkIns });
+    expect(habitStats(fewData, few, TODAY)).toStrictEqual(oldHabitStats(fewData, few, TODAY));
+    expect(pendingConfirmations(fewData, TODAY)).toStrictEqual(oldPendingConfirmations(fewData, TODAY));
+
+    const old = Array.from({ length: 100_000 }, () => ({ from: '2000-01-01', to: '2000-01-02' }));
+    for (const pauses of [scattered(100_000), old]) {
+      const h = makeHabit({ id: 'h', startDate: start, pauses });
+      const data = makeData({ habits: [h], checkIns });
+      const started = performance.now();
+      habitStats(data, h, TODAY);
+      pendingConfirmations(data, TODAY);
+      // The day-by-day walk took about 4 s on the old pauses: every day scanned every pause.
+      expect(performance.now() - started).toBeLessThan(1000);
+    }
+  });
+
+  it('work out 1000 habits started ten years ago, each done on its start date, in well under a second', () => {
+    const start = back(3650);
+    const habits = Array.from({ length: 1000 }, (_, i) => makeHabit({ id: `h${i}`, startDate: start, stackOrder: i }));
+    const built = makeData({ habits, checkIns: habits.map((h) => checkIn(h.id, start, 'done')) });
+    const parsed = parseBackup(JSON.stringify(makeBackup(built, NOW_ISO, 'test')));
+    if (!parsed.ok) throw new Error('the import limits refuse the document');
+    const { data } = parsed;
+
+    const started = performance.now();
+    const all = Object.values(data.habits).map(habitStatsFor(data, TODAY));
+    pendingConfirmations(data, TODAY);
+    const elapsed = performance.now() - started;
+
+    // The day-by-day walk took about 7 s: 3660 days per habit for recoveries alone.
+    expect(elapsed).toBeLessThan(1000);
+    const first = Object.values(data.habits).slice(0, 3);
+    expect(all.slice(0, 3)).toStrictEqual(first.map((h) => oldHabitStats(data, h, TODAY)));
+    expect(all.every((x) => x.totalReps === 1 && x.recoveries === 0)).toBe(true);
+  });
+});
+
+const fixtures = import.meta.glob('./__fixtures__/*.json', { eager: true, import: 'default' });
+/** Days around the samples' check-ins (2026-09-06 … 2026-10-20) and habits (from 2026-09-02). */
+const FIXTURE_DAYS: DateKey[] = ['2026-09-01', '2026-09-06', '2026-10-08', '2026-10-15', '2026-10-21', '2026-10-22', '2026-11-30'];
+
+function expectSameStats(data: AppData, today: DateKey, label: string): void {
+  const { checkIns, settings } = data;
+  const bf = settings.backfillDays;
+  const statsOf = habitStatsFor(data, today);
+  for (const h of Object.values(data.habits)) {
+    const at = `${label}, habit ${h.id}`;
+    const old = oldHabitStats(data, h, today);
+    expect(habitStats(data, h, today), at).toStrictEqual(old);
+    expect(statsOf(h), at).toStrictEqual(old);
+    // The single-habit exports look check-ins up by key instead of reading them all.
+    expect(rhythm(h, checkIns, today, bf), at).toStrictEqual(old.rhythm);
+    expect(recent(h, checkIns, today, bf), at).toStrictEqual(old.recent);
+    for (const n of [0, 1, 2.5, 7]) {
+      expect(recent(h, checkIns, today, bf, n), at).toStrictEqual(oldRecent(h, checkIns, today, bf, n));
+    }
+    expect(recoveries(h, checkIns, today, bf), at).toBe(old.recoveries);
+    expect(totalReps(h.id, checkIns), at).toBe(old.totalReps);
+    expect(canAnchor(h, checkIns, today, settings.anchorThreshold, bf), at).toStrictEqual(old.canAnchor);
+    expect(upgradeEligibility(h, checkIns, today, settings.upgradeThreshold, bf), at).toStrictEqual(old.upgrade);
+  }
+  expect(pendingConfirmations(data, today), label).toStrictEqual(oldPendingConfirmations(data, today));
+}
+
+/** Up to six habits from a seeded LCG, around a today near a DST change (America/New_York 2026-03-08
+ *  and 2026-11-01, Europe 2026-03-29 and 2026-10-25), near a leap day, or anywhere in two years: schedule
+ *  changes (now and then listed out of order), weekday, weekend and custom schedules, open, overlapping,
+ *  empty and future pauses, paused and retired habits, ten-year-old habits that reach MAX_WALK, habits
+ *  anchored to each other, and check-ins before the start, on days off, today, in the future and of a
+ *  habit that does not exist. The settings vary the backfill and both windows. */
+function randomDoc(seed: number): { data: AppData; today: DateKey } {
+  let s = seed >>> 0;
+  const r = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+  const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)] as T;
+  const today = pick([
+    addDays('2026-03-08', int(-20, 20)),
+    addDays('2026-11-01', int(-20, 20)),
+    addDays('2026-03-29', int(-10, 10)),
+    addDays('2026-10-25', int(-10, 10)),
+    addDays('2028-02-29', int(-5, 5)),
+    addDays('2026-10-30', int(-400, 400)),
+  ]);
+  const near = (lo: number, hi: number) => addDays(today, int(lo, hi));
+  const byFrom = <T extends { from: DateKey }>(a: T, b: T) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
+  const schedule = (): Schedule => {
+    const roll = r();
+    if (roll < 0.35) return { kind: 'daily' };
+    if (roll < 0.55) return { kind: 'weekdays' };
+    if (roll < 0.65) return { kind: 'weekends' };
+    const days = [...new Set(Array.from({ length: int(1, 4) }, () => int(0, 6) as Weekday))].sort((a, b) => a - b);
+    return { kind: 'custom', days };
+  };
+
+  const habits: Habit[] = [];
+  const checkIns: CheckIn[] = [];
+  const count = int(1, 6);
+  for (let i = 0; i < count; i++) {
+    const id: Id = `h${i}`;
+    const roll = r();
+    const startDate = roll < 0.12 ? near(-3700, -3590) : roll < 0.2 ? near(0, 3) : near(-120, -1);
+    const age = Math.max(0, diffDays(today, startDate));
+
+    const schedules = [
+      { from: startDate, value: schedule() },
+      ...Array.from({ length: int(0, 3) }, () => ({ from: near(-age - 5, 5), value: schedule() })),
+    ];
+    if (r() < 0.85) schedules.sort(byFrom);
+    const levels = [
+      { from: startDate, text: 'mức đầu', reason: 'start' as const },
+      ...Array.from({ length: int(0, 2) }, () => ({ from: near(-age, 3), text: 'mức sau', reason: 'upgrade' as const })),
+    ].sort(byFrom);
+    const pauses: Habit['pauses'] = Array.from({ length: pick([0, 0, 1, 2, 4, 8]) }, () => {
+      const from = near(-age - 20, 5);
+      return r() < 0.2 ? { from } : { from, to: addDays(from, int(-2, 45)) };
+    });
+    if (r() < 0.08) pauses.push({ from: addDays(startDate, int(0, 30)) });
+    if (age > 400 && r() < 0.5) {
+      const from = near(-age, -200);
+      pauses.push({ from, to: addDays(from, int(100, 2000)) });
+    }
+
+    habits.push(
+      makeHabit({
+        id,
+        startDate,
+        schedules,
+        levels,
+        pauses,
+        lifecycle: pick(['active', 'active', 'active', 'paused', 'retired'] as const),
+        anchor: i > 0 && r() < 0.3 ? habitRef(`h${int(0, i - 1)}`) : entryRef('e1'),
+        stackOrder: int(0, 2),
+      }),
+    );
+
+    const add = (date: DateKey) => {
+      const roll = r();
+      if (roll < 0.6) {
+        const done = checkIn(id, date, 'done', pick(['twoMinute', 'more'] as const));
+        checkIns.push(r() < 0.3 ? ({ ...done, feel: pick(['light', 'right', 'heavy'] as const) } as CheckIn) : done);
+      } else if (roll < 0.8) checkIns.push(checkIn(id, date, 'skipped', 'rest'));
+      else checkIns.push(checkIn(id, date, 'missed'));
+    };
+    // A stretch up to a few days past today, dense or sparse, then days anywhere from before the start
+    // on, and around the MAX_WALK edge for the oldest habits.
+    const density = pick([0, 0.3, 0.7, 0.95]);
+    for (let d = Math.min(age + 3, 60); d >= -3; d--) if (r() < density) add(addDays(today, -d));
+    for (let k = int(0, 12); k > 0; k--) add(near(-age - 15, 4));
+    if (age > 3000) for (let k = 0; k < 6; k++) add(addDays(today, -3660 + int(-3, 3)));
+  }
+  checkIns.push(checkIn('ghost', near(-10, 0), 'done'));
+
+  const settings: Partial<Settings> = {
+    backfillDays: pick([0, 1, 3, 7, 7, 7, 14, 30]),
+    anchorThreshold: { window: pick([14, 14, 0, 1, 7, 45]), minDone: int(0, 14) },
+    upgradeThreshold: { window: pick([14, 14, 3, 40]), minDone: int(0, 14), minDaysOnLevel: pick([0, 5, 21]) },
+  };
+  return { data: makeData({ habits, checkIns, settings }), today };
+}
+
+// ---------- the day-by-day walks the HabitDays walks replaced ----------
+// Kept here only, as the reference the new walks must match: each reads dayStatus one day at a time.
+
+const OLD_MAX_WALK = 3660;
+const oldIsMiss = (s: DayStatus) => s === 'missed' || s === 'implicitMiss';
+const oldIsConsidered = (s: DayStatus) => s === 'done' || oldIsMiss(s);
+
+function* oldDaysBackFrom(today: DateKey, floor: DateKey): Generator<DateKey> {
+  let d = addDays(today, -1);
+  for (let i = 0; i < OLD_MAX_WALK && d >= floor; i++, d = addDays(d, -1)) yield d;
+}
+
+function oldTodayCountsAsDone(h: Habit, checkIns: CheckIns, today: DateKey): boolean {
+  return getCheckIn(checkIns, h.id, today)?.status === 'done' && isScheduled(h, today);
+}
+
+function oldLastConsidered(
+  h: Habit,
+  checkIns: CheckIns,
+  today: DateKey,
+  backfillDays: number,
+  n: number,
+  floor: DateKey = h.startDate,
+): { date: DateKey; done: boolean }[] {
+  const out: { date: DateKey; done: boolean }[] = [];
+  if (n <= 0) return out;
+  if (today >= floor && oldTodayCountsAsDone(h, checkIns, today)) out.push({ date: today, done: true });
+  for (const d of oldDaysBackFrom(today, floor)) {
+    if (out.length >= n) break;
+    const s = dayStatus(h, checkIns, d, today, backfillDays);
+    if (oldIsConsidered(s)) out.push({ date: d, done: s === 'done' });
+  }
+  return out;
+}
+
+function oldRhythm(h: Habit, checkIns: CheckIns, today: DateKey, backfillDays: number): HabitStats['rhythm'] {
+  if (getCheckIn(checkIns, h.id, today)?.status === 'done') return { state: 'onTrack', pending: [] };
+  const collected: { date: DateKey; status: DayStatus }[] = [];
+  for (const d of oldDaysBackFrom(today, h.startDate)) {
+    const s = dayStatus(h, checkIns, d, today, backfillDays);
+    if (s === 'notCounted' || s === 'skipped') continue;
+    if (s === 'done') break;
+    collected.push({ date: d, status: s });
+    if (collected.length === 2) break;
+  }
+  const lastMiss = collected.find((c) => oldIsMiss(c.status))?.date;
+  const withMiss = lastMiss === undefined ? {} : { lastMiss };
+  if (collected.length === 0) return { state: 'onTrack', pending: [] };
+  const pending = collected.filter((c) => c.status === 'unconfirmed').map((c) => c.date);
+  if (pending.length > 0) return { state: 'unconfirmed', pending, ...withMiss };
+  return { state: collected.length === 1 ? 'missedOnce' : 'missedTwice', pending: [], ...withMiss };
+}
+
+function oldRecent(h: Habit, checkIns: CheckIns, today: DateKey, backfillDays: number, n = 30) {
+  const days = oldLastConsidered(h, checkIns, today, backfillDays, n);
+  return { done: days.filter((d) => d.done).length, scheduled: days.length };
+}
+
+function oldRecoveries(h: Habit, checkIns: CheckIns, today: DateKey, backfillDays: number): number {
+  const statuses: DayStatus[] = [];
+  for (const d of oldDaysBackFrom(today, h.startDate)) statuses.push(dayStatus(h, checkIns, d, today, backfillDays));
+  statuses.reverse();
+  if (oldTodayCountsAsDone(h, checkIns, today)) statuses.push('done');
+  let count = 0;
+  let prev: DayStatus | undefined;
+  for (const s of statuses) {
+    if (!oldIsConsidered(s)) continue;
+    if (s === 'done' && prev !== undefined && oldIsMiss(prev)) count++;
+    prev = s;
+  }
+  return count;
+}
+
+function oldTotalReps(habitId: Id, checkIns: CheckIns): number {
+  let n = 0;
+  for (const c of Object.values(checkIns)) if (c.habitId === habitId && c.status === 'done') n++;
+  return n;
+}
+
+function oldCanAnchor(
+  h: Habit,
+  checkIns: CheckIns,
+  today: DateKey,
+  threshold: Settings['anchorThreshold'],
+  backfillDays: number,
+): HabitStats['canAnchor'] {
+  const days = oldLastConsidered(h, checkIns, today, backfillDays, threshold.window);
+  const done = days.filter((d) => d.done).length;
+  return {
+    ok: done >= threshold.minDone && h.lifecycle === 'active',
+    done,
+    needed: threshold.minDone,
+    window: threshold.window,
+    considered: days.length,
+  };
+}
+
+function oldUpgradeEligibility(
+  h: Habit,
+  checkIns: CheckIns,
+  today: DateKey,
+  threshold: Settings['upgradeThreshold'],
+  backfillDays: number,
+): HabitStats['upgrade'] {
+  const level = currentLevel(h, today);
+  const daysOnLevel = diffDays(today, level.from);
+  const days = oldLastConsidered(h, checkIns, today, backfillDays, threshold.window, maxDateKey(h.startDate, level.from));
+  const done = days.filter((d) => d.done).length;
+  return {
+    eligible:
+      daysOnLevel >= threshold.minDaysOnLevel &&
+      days.length >= threshold.window &&
+      done >= threshold.minDone &&
+      h.lifecycle === 'active',
+    done,
+    window: threshold.window,
+    daysOnLevel,
+    considered: days.length,
+  };
+}
+
+function oldDayPositions(data: AppData): Map<Id, number> {
+  const children = new Map<string, Habit[]>();
+  for (const h of Object.values(data.habits)) {
+    if (h.lifecycle === 'retired') continue;
+    const key = `${h.anchor.type}:${h.anchor.id}`;
+    const kids = children.get(key);
+    if (kids) kids.push(h);
+    else children.set(key, [h]);
+  }
+  for (const kids of children.values()) {
+    kids.sort((a, b) => a.stackOrder - b.stackOrder || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+  }
+  const pos = new Map<Id, number>();
+  const entries = Object.values(data.entries)
+    .filter((e) => !e.archivedAt)
+    .sort((a, b) => a.order - b.order);
+  for (const e of entries) {
+    const stack: { kids: readonly Habit[]; next: number }[] = [{ kids: children.get(`entry:${e.id}`) ?? [], next: 0 }];
+    for (let top = stack.at(-1); top; top = stack.at(-1)) {
+      const h = top.kids[top.next++];
+      if (!h) {
+        stack.pop();
+        continue;
+      }
+      if (pos.has(h.id)) continue;
+      pos.set(h.id, pos.size);
+      stack.push({ kids: children.get(`habit:${h.id}`) ?? [], next: 0 });
+    }
+  }
+  return pos;
+}
+
+function oldPendingConfirmations(data: AppData, today: DateKey): { habitId: Id; date: DateKey }[] {
+  const { backfillDays } = data.settings;
+  const out: { habitId: Id; date: DateKey; pos: number }[] = [];
+  const positions = oldDayPositions(data);
+  for (const h of Object.values(data.habits)) {
+    if (h.lifecycle !== 'active' || isPaused(h, today)) continue;
+    for (let b = 1; b <= backfillDays; b++) {
+      const date = addDays(today, -b);
+      if (dayStatus(h, data.checkIns, date, today, backfillDays) === 'unconfirmed') {
+        out.push({ habitId: h.id, date, pos: positions.get(h.id) ?? Number.MAX_SAFE_INTEGER });
+      }
+    }
+  }
+  out.sort((a, b) => (a.date === b.date ? a.pos - b.pos : a.date < b.date ? 1 : -1));
+  return out.map(({ habitId, date }) => ({ habitId, date }));
+}
+
+function oldHabitStats(data: AppData, h: Habit, today: DateKey): HabitStats {
+  const { backfillDays, anchorThreshold, upgradeThreshold } = data.settings;
+  const { checkIns } = data;
+  const state = oldRhythm(h, checkIns, today, backfillDays);
+  const upgrade = oldUpgradeEligibility(h, checkIns, today, upgradeThreshold, backfillDays);
+  const recentFeel = recentFeels(h, checkIns, today);
+  const signal = feelSignal(recentFeel);
+  const feel: HabitStats['feel'] = signal === undefined ? { recent: recentFeel } : { recent: recentFeel, signal };
+  return {
+    today: todayState(h, checkIns, today),
+    rhythm: state,
+    totalReps: oldTotalReps(h.id, checkIns),
+    recent: oldRecent(h, checkIns, today, backfillDays),
+    recoveries: oldRecoveries(h, checkIns, today, backfillDays),
+    canAnchor: oldCanAnchor(h, checkIns, today, anchorThreshold, backfillDays),
+    upgrade,
+    feel,
+    advice: levelAdvice(h, { rhythm: state, upgrade, feel }, upgradeThreshold),
+  };
+}

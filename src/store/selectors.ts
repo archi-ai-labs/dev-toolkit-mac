@@ -4,7 +4,7 @@ import { avoidedTotal, isLive, livePlanFor } from '../domain/breakPlan';
 import { feelOn } from '../domain/feel';
 import { own } from '../domain/records';
 import { reflectHistory, reviewOffered, reviewWeek, weekSummary, type ReflectHistoryItem } from '../domain/review';
-import { getCheckIn, habitStats, pendingConfirmations } from '../domain/rhythm';
+import { getCheckIn, habitStats, habitStatsFor, pendingConfirmations } from '../domain/rhythm';
 import { sortedEntries } from '../domain/scorecard';
 import { previousRun, scorecardDiff } from '../domain/scorecardRuns';
 import { weekdayOf } from '../domain/time';
@@ -13,7 +13,9 @@ import type {
   BreakPlan,
   DateKey,
   Feel,
+  Habit,
   HabitDraft,
+  HabitStats,
   Id,
   Identity,
   Minute,
@@ -27,9 +29,10 @@ import { useClock } from '../platform/clock';
 import { useAppStore } from './appStore';
 import { useUIStore } from './uiStore';
 
-// Hooks wrapping domain derivations. Each recomputes on [data, today, nowMin]; n < 200 items,
-// so no finer memoisation is needed. An id that may come from the route is looked up with `own`, so
-// '#/habit/constructor' finds no habit rather than Object's constructor.
+// Hooks wrapping domain derivations, each recomputed on what it reads. Habit stats walk each habit's
+// days, so they are kept per [data, today] and not redone on the minute tick that moves the day's now
+// marker. An id that may come from the route is looked up with `own`, so '#/habit/constructor' finds
+// no habit rather than Object's constructor.
 
 export const useData = () => useAppStore((s) => s.data);
 export const useSettings = () => useAppStore((s) => s.data.settings);
@@ -54,11 +57,23 @@ export function useActiveIdentities(): Identity[] {
   );
 }
 
+/** habitStatsFor the current document and day: one function for every row of the day, which works each
+ *  habit's stats out once and keeps them until the document or the day changes. */
+export function useHabitStatsOf(): (h: Habit) => HabitStats {
+  const data = useData();
+  const { today } = useToday();
+  return useMemo(() => habitStatsFor(data, today), [data, today]);
+}
+
 export function useTimeline() {
   const data = useData();
   const { today, nowMin } = useToday();
   const expandedRuns = useUIStore((s) => s.expandedRuns);
-  return useMemo(() => buildTimeline(data, today, nowMin, { expandedRuns }), [data, today, nowMin, expandedRuns]);
+  const stats = useHabitStatsOf();
+  return useMemo(
+    () => buildTimeline(data, today, nowMin, { expandedRuns, stats }),
+    [data, today, nowMin, expandedRuns, stats],
+  );
 }
 
 export function useHabit(id: Id | undefined) {

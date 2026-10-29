@@ -1,8 +1,8 @@
 import { own } from './records';
-import { entryScheduledOn } from './schedule';
+import { scheduleDays } from './schedule';
 import { sortedEntries } from './scorecard';
 import { keywords } from './text';
-import { addDays, diffDays } from './time';
+import { addDays, diffDays, weekdayOf } from './time';
 import type {
   AnchorRef,
   AppData,
@@ -62,6 +62,19 @@ function plansOn(data: AppData, entryId: Id): BreakPlan[] {
 /** Live plan on entryId (newest createdAt if repair missed a duplicate). */
 export function livePlanFor(data: AppData, entryId: Id): BreakPlan | undefined {
   return plansOn(data, entryId).find(isLive);
+}
+
+/** livePlanFor for every entry at once, in one pass over the plans: asking livePlanFor for each row of
+ *  the day rescans every plan per row. Entries without a live plan are absent. */
+export function livePlansByEntry(data: AppData): Map<Id, BreakPlan> {
+  const out = new Map<Id, BreakPlan>();
+  for (const p of Object.values(data.breakPlans)) {
+    if (!isLive(p)) continue;
+    const kept = out.get(p.entryId);
+    // Strictly newer only: on a full tie the stable sort in plansOn keeps the earlier one too.
+    if (!kept || newestFirst(p, kept) < 0) out.set(p.entryId, p);
+  }
+  return out;
 }
 
 /** Any status, newest createdAt. */
@@ -182,19 +195,39 @@ export function latestSlip(plan: BreakPlan, today: DateKey): DateKey | undefined
   return latest;
 }
 
-const scheduledOn = (entry: ScorecardEntry | undefined, d: DateKey) => entry === undefined || entryScheduledOn(entry, d);
+/** entryScheduledOn with the entry's weekdays read once, for walks that ask about many days. undefined
+ *  counts every day as scheduled. */
+function scheduledOn(entry: ScorecardEntry | undefined): (d: DateKey) => boolean {
+  if (entry === undefined) return () => true;
+  const days = scheduleDays(entry.schedule);
+  return (d) => days.has(weekdayOf(d));
+}
+
+/** The plan's events by day, in one pass, for walks that look days up: the first slip of each day (the
+ *  one slipOn finds) and whether the day has an avoidance. */
+function eventsByDay(plan: BreakPlan): Map<DateKey, { slip?: PlanEvent; avoided: boolean }> {
+  const days = new Map<DateKey, { slip?: PlanEvent; avoided: boolean }>();
+  for (const ev of plan.events) {
+    let day = days.get(ev.date);
+    if (!day) days.set(ev.date, (day = { avoided: false }));
+    if (ev.type === 'slip') day.slip ??= ev;
+    else if (isAvoided(ev)) day.avoided = true;
+  }
+  return days;
+}
 
 /** The slips counted by slipRun, newest first. */
 function runSlips(plan: BreakPlan, entry: ScorecardEntry | undefined, today: DateKey): PlanEvent[] {
   const last = latestSlip(plan, today);
   if (last === undefined) return [];
-  const eventDays = new Set(plan.events.map((ev) => ev.date));
+  const days = eventsByDay(plan);
+  const scheduled = scheduledOn(entry);
   const out: PlanEvent[] = [];
   for (let i = 0; i < SLIP_WALK_DAYS; i++) {
     const d = addDays(last, -i);
-    const slip = slipOn(plan, d);
-    if (slip) out.push(slip);
-    else if (scheduledOn(entry, d) || eventDays.has(d)) break;
+    const day = days.get(d);
+    if (day?.slip) out.push(day.slip);
+    else if (scheduled(d) || day) break;
   }
   return out;
 }
@@ -225,15 +258,18 @@ export function slipCheckDue(plan: BreakPlan, entry: ScorecardEntry | undefined,
 }
 
 /** For each slip day s <= today: the first later day (<= today) that is scheduled or has any event counts
- *  when it has an avoided event and no slip. */
+ *  when it has an avoided event and no slip. The events are read into one map by day first, so the cost
+ *  is the events plus a short walk per slip day (an entry has a day on its schedule every week). */
 export function planRecoveries(plan: BreakPlan, entry: ScorecardEntry | undefined, today: DateKey): number {
-  const eventDays = new Set(plan.events.map((ev) => ev.date));
-  const slipDays = [...new Set(plan.events.filter((ev) => ev.type === 'slip' && ev.date <= today).map((ev) => ev.date))];
+  const days = eventsByDay(plan);
+  const scheduled = scheduledOn(entry);
   let count = 0;
-  for (const s of slipDays) {
+  for (const [s, slipDay] of days) {
+    if (!slipDay.slip || s > today) continue;
     for (let d = addDays(s, 1), i = 0; d <= today && i < MAX_WALK; d = addDays(d, 1), i++) {
-      if (!eventDays.has(d) && !scheduledOn(entry, d)) continue;
-      if (avoidedOn(plan, d) > 0 && !slipOn(plan, d)) count++;
+      const day = days.get(d);
+      if (!day && !scheduled(d)) continue;
+      if (day?.avoided && !day.slip) count++;
       break;
     }
   }

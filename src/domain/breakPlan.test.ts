@@ -12,6 +12,7 @@ import {
   latestPlanFor,
   latestSlip,
   livePlanFor,
+  livePlansByEntry,
   looksRecurring,
   pendingTasks,
   planLine,
@@ -23,15 +24,20 @@ import {
   replacementNeed,
   reviewDue,
   ROW_WINDOW_DAYS,
+  SLIP_CHECK_FRESH_DAYS,
+  SLIP_WALK_DAYS,
   slipCheckDue,
   slipOn,
   slipRun,
   slipRunNotes,
   usedLevers,
 } from './breakPlan';
-import { NOW_ISO, TODAY, back, entryIn, entryRef, hm, makeData, makeEntry, sleep, wake } from './testFactories';
-import { addDays, weekdayOf } from './time';
-import type { AppData, BreakPlan, DateKey, Id, PlanEvent, PlanTask, ScorecardEntry } from './types';
+import { migrate } from './migrations';
+import { entryScheduledOn } from './schedule';
+import { makeDemoData } from './seed';
+import { NOW_ISO, TODAY, back, entryIn, entryRef, hm, idGen, makeData, makeEntry, sleep, wake } from './testFactories';
+import { addDays, diffDays, weekdayOf } from './time';
+import type { AppData, BreakPlan, DateKey, Id, PlanEvent, PlanTask, Schedule, ScorecardEntry, Weekday } from './types';
 
 // TODAY (2026-10-22) is a Thursday: back(3) is Monday 19, back(6) Friday 16.
 
@@ -687,3 +693,155 @@ describe('replacementNeed (SPEC replacementChips)', () => {
     expect(replacementNeed(plan({}))).toBeUndefined();
   });
 });
+
+describe('the events by day, against the walks over the event list they replaced', () => {
+  it('give the same recoveries, slip runs and notes on random plans, events in any order', () => {
+    for (let seed = 1; seed <= 400; seed++) {
+      const { plan, entry, today } = randomPlan(seed);
+      expectSameSlips(plan, entry, today, `seed ${seed}`);
+    }
+  });
+
+  it('give the same answers on the plans of the sample documents and of the demo', () => {
+    const docs: [string, AppData, DateKey[]][] = Object.entries(fixtures).map(([name, raw]) => [
+      name,
+      migrate(structuredClone(raw)),
+      ['2026-09-10', '2026-10-15', '2026-10-21', '2026-11-30'],
+    ]);
+    for (const built of ['2026-03-09', '2026-10-22']) {
+      docs.push([`demo of ${built}`, makeDemoData(built, idGen(), NOW_ISO), [built, addDays(built, 2), addDays(built, 20)]]);
+    }
+    let plans = 0;
+    for (const [name, data, days] of docs) {
+      for (const p of Object.values(data.breakPlans)) {
+        plans++;
+        for (const today of days) expectSameSlips(p, data.entries[p.entryId], today, `${name}, ${p.id} on ${today}`);
+      }
+    }
+    expect(plans).toBeGreaterThan(3);
+  });
+
+  it('livePlansByEntry picks the plan livePlanFor picks for every entry', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      let s = seed;
+      const r = () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 2 ** 32;
+      };
+      const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)] as T;
+      // Few entries, createdAt values and statuses, so several plans share an entry and ties are common.
+      const plans = Array.from({ length: Math.floor(r() * 8) }, (_, i) =>
+        makePlan({
+          id: `p${i}`,
+          entryId: pick(['e1', 'e2', 'e3', 'gone']),
+          createdAt: pick(['2026-10-01T00:00:00.000Z', '2026-10-02T00:00:00.000Z']),
+          status: pick(['active', 'active', 'ended'] as const),
+        }),
+      );
+      const data = withPlans(day(), ...plans);
+      const index = livePlansByEntry(data);
+      for (const entryId of ['e1', 'e2', 'e3', 'gone', 'wake']) {
+        expect(index.get(entryId), `seed ${seed}, ${entryId}`).toBe(livePlanFor(data, entryId));
+      }
+    }
+  });
+
+  it('count recoveries over 40,000 events in well under a second', () => {
+    const plan = (days: number) => {
+      const events: PlanEvent[] = [];
+      for (let i = days; i >= 1; i--) events.push(slip(back(i)), avoided(back(i)));
+      return { ...makePlan({ id: 'p', entryId: 'x' }), events };
+    };
+    const small = plan(2000);
+    expect(planRecoveries(small, daily, TODAY)).toBe(oldPlanRecoveries(small, daily, TODAY));
+    const big = plan(20_000);
+    const started = performance.now();
+    const n = planRecoveries(big, daily, TODAY);
+    // The walk over the event list took about 8 s: every slip day scanned every event.
+    expect(performance.now() - started).toBeLessThan(500);
+    // Each next day holds a slip as well as an avoidance, so none counts.
+    expect(n).toBe(0);
+  });
+});
+
+const fixtures = import.meta.glob('./__fixtures__/*.json', { eager: true, import: 'default' });
+
+function expectSameSlips(plan: BreakPlan, entry: ScorecardEntry | undefined, today: DateKey, label: string): void {
+  expect(planRecoveries(plan, entry, today), label).toBe(oldPlanRecoveries(plan, entry, today));
+  const run = oldRunSlips(plan, entry, today);
+  expect(slipRun(plan, entry, today), label).toBe(run.length);
+  expect(slipRunNotes(plan, entry, today), label).toEqual(run.map((ev) => ev.cueNote?.trim() ?? '').filter((n) => n !== ''));
+  expect(slipCheckDue(plan, entry, today), label).toBe(
+    isLive(plan) &&
+      latestSlip(plan, today) !== undefined &&
+      !(plan.slipCheckAckOn !== undefined && plan.slipCheckAckOn >= (latestSlip(plan, today) as DateKey)) &&
+      diffDays(today, latestSlip(plan, today) as DateKey) <= SLIP_CHECK_FRESH_DAYS &&
+      run.length >= 2,
+  );
+}
+
+/** A plan from a seeded LCG around a today near a DST change: slips (each with its own note, so the
+ *  first slip of a day is told apart from the others) and avoidances on random days up to a few days
+ *  past today, several on a day, in no order; an entry that is daily, on weekdays, on weekends, on one
+ *  day a week, or missing. */
+function randomPlan(seed: number): { plan: BreakPlan; entry: ScorecardEntry | undefined; today: DateKey } {
+  let s = seed >>> 0;
+  const r = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+  const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)] as T;
+  const today = pick([addDays('2026-03-08', int(-15, 15)), addDays('2026-11-01', int(-15, 15)), addDays(TODAY, int(-30, 30))]);
+  const span = pick([5, 14, 40]);
+  const events: PlanEvent[] = Array.from({ length: int(0, 30) }, (_, i) => {
+    const date = addDays(today, int(-span, 3));
+    return r() < 0.45
+      ? { date, at: `${date}T12:${pad(i % 60)}:00.000Z`, type: 'slip', ...(r() < 0.7 ? { cueNote: ` ghi chú ${i} ` } : {}) }
+      : { date, at: `${date}T02:${pad(i % 60)}:00.000Z`, type: 'avoided' };
+  });
+  const schedule = pick<Schedule>([
+    { kind: 'daily' },
+    { kind: 'weekdays' },
+    { kind: 'weekends' },
+    { kind: 'custom', days: [int(0, 6) as Weekday] },
+  ]);
+  const entry = r() < 0.15 ? undefined : makeEntry({ id: 'x', schedule });
+  const acked = r() < 0.2 ? { slipCheckAckOn: addDays(today, int(-5, 0)) } : {};
+  const status = r() < 0.1 ? ('ended' as const) : ('active' as const);
+  return { plan: { ...makePlan({ id: 'p', entryId: 'x', status, ...acked }), events }, entry, today };
+}
+
+// ---------- the walks over the event list that eventsByDay replaced ----------
+// Kept here only, as the reference the map lookups must match.
+
+const OLD_MAX_WALK = 3660;
+const oldScheduledOn = (entry: ScorecardEntry | undefined, d: DateKey) => entry === undefined || entryScheduledOn(entry, d);
+
+function oldRunSlips(plan: BreakPlan, entry: ScorecardEntry | undefined, today: DateKey): PlanEvent[] {
+  const last = latestSlip(plan, today);
+  if (last === undefined) return [];
+  const eventDays = new Set(plan.events.map((ev) => ev.date));
+  const out: PlanEvent[] = [];
+  for (let i = 0; i < SLIP_WALK_DAYS; i++) {
+    const d = addDays(last, -i);
+    const found = slipOn(plan, d);
+    if (found) out.push(found);
+    else if (oldScheduledOn(entry, d) || eventDays.has(d)) break;
+  }
+  return out;
+}
+
+function oldPlanRecoveries(plan: BreakPlan, entry: ScorecardEntry | undefined, today: DateKey): number {
+  const eventDays = new Set(plan.events.map((ev) => ev.date));
+  const slipDays = [...new Set(plan.events.filter((ev) => ev.type === 'slip' && ev.date <= today).map((ev) => ev.date))];
+  let count = 0;
+  for (const s of slipDays) {
+    for (let d = addDays(s, 1), i = 0; d <= today && i < OLD_MAX_WALK; d = addDays(d, 1), i++) {
+      if (!eventDays.has(d) && !oldScheduledOn(entry, d)) continue;
+      if (avoidedOn(plan, d) > 0 && !slipOn(plan, d)) count++;
+      break;
+    }
+  }
+  return count;
+}

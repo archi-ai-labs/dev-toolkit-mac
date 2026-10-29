@@ -1,10 +1,10 @@
 import { anchorEnds, anchorKindOf, anchorLabel, dayStacks, issuesFor, type DayStack } from './anchors';
-import { livePlanFor, planRow } from './breakPlan';
-import { habitStats } from './rhythm';
+import { livePlansByEntry, planRow } from './breakPlan';
+import { habitStatsFor } from './rhythm';
 import { entryScheduledOn, isScheduled } from './schedule';
 import { gapPx, sleepEntry, wakeEntry } from './scorecard';
 import { dayRel, diffDays } from './time';
-import type { AnchorRef, AppData, BreakPlan, DateKey, Habit, Id, Minute, TimelineItem } from './types';
+import type { AnchorRef, AppData, BreakPlan, DateKey, Habit, HabitStats, Id, Minute, TimelineItem } from './types';
 
 // The 24h day view. SPEC §8.8 rules 1–9, plus break-plan rows (SPEC §13.5).
 
@@ -97,9 +97,16 @@ function prepLinesByEntry(
   return out;
 }
 
-/** `endOf` is one anchorEnds(data) for the whole day, so each chain is walked once, not once per row. */
-function habitItem(data: AppData, h: Habit, today: DateKey, endOf: (ref: AnchorRef) => Minute | undefined): HabitItem {
-  const stats = habitStats(data, h, today);
+/** `endOf` is one anchorEnds(data) for the whole day, so each chain is walked once, not once per row;
+ *  `statsOf` is one habitStatsFor(data, today), so the check-ins are read once, not once per row. */
+function habitItem(
+  data: AppData,
+  h: Habit,
+  today: DateKey,
+  endOf: (ref: AnchorRef) => Minute | undefined,
+  statsOf: (h: Habit) => HabitStats,
+): HabitItem {
+  const stats = statsOf(h);
   const timeMin = h.timeMin ?? endOf(h.anchor);
   const attractive = h.laws.attractive;
   return {
@@ -118,15 +125,18 @@ function habitItem(data: AppData, h: Habit, today: DateKey, endOf: (ref: AnchorR
   };
 }
 
+/** `opts.stats`, when given, must be habitStatsFor(data, today): a caller that rebuilds the day every
+ *  minute keeps one per (data, today), so the minute tick does not work the stats out again. */
 export function buildTimeline(
   data: AppData,
   today: DateKey,
   nowMin: Minute,
-  opts: { expandedRuns: ReadonlySet<string> },
+  opts: { expandedRuns: ReadonlySet<string>; stats?: (h: Habit) => HabitStats },
 ): TimelineItem[] {
   const { dayStartMin } = data.settings;
   const stacks = dayStacks(data);
   const endOf = anchorEnds(data);
+  const statsOf = opts.stats ?? habitStatsFor(data, today);
   const placed = new Set(stacks.flatMap((s) => s.habits.map((h) => h.id)));
   const orphans = Object.values(data.habits)
     .filter((h) => h.lifecycle !== 'retired' && !placed.has(h.id))
@@ -135,7 +145,8 @@ export function buildTimeline(
   const known = stacks.map((s) => (s.entry.timeMin === undefined ? undefined : dayRel(s.entry.timeMin, dayStartMin)));
   const now = nowIndex(known, dayRel(nowMin, dayStartMin));
   const prep = prepLinesByEntry(stacks, orphans, today);
-  const plans: (BreakPlan | undefined)[] = stacks.map((s) => livePlanFor(data, s.entry.id));
+  const livePlans = livePlansByEntry(data);
+  const plans: (BreakPlan | undefined)[] = stacks.map((s) => livePlans.get(s.entry.id));
   // Folding keeps a day with habits readable around them. Until a habit is past its first day, the
   // whole day the user described shows, so it does not shrink the moment the first habit appears.
   const settled = Object.values(data.habits).some((h) => h.lifecycle !== 'retired' && h.startDate < today);
@@ -147,6 +158,7 @@ export function buildTimeline(
         now,
       )
     : [];
+  const runAt = new Map(runs.map((run) => [run[0], run]));
 
   const items: TimelineItem[] = [];
   for (let i = 0; i < stacks.length; i++) {
@@ -161,7 +173,7 @@ export function buildTimeline(
     const compressed = delta > COMPRESS_GAP_MIN;
     if (compressed) items.push({ kind: 'gap', minutes: delta });
 
-    const run = runs.find(([start]) => start === i);
+    const run = runAt.get(i);
     if (run && !opts.expandedRuns.has(entry.id)) {
       items.push({ kind: 'collapsed', entryIds: stacks.slice(run[0], run[1]).map((s) => s.entry.id) });
       i = run[1] - 1;
@@ -178,7 +190,7 @@ export function buildTimeline(
       gapBeforePx: compressed ? 0 : gapPx(delta),
       ...(plan ? { plan: planRow(data, plan, today) } : {}),
     });
-    for (const h of habits) items.push(habitItem(data, h, today, endOf));
+    for (const h of habits) items.push(habitItem(data, h, today, endOf, statsOf));
   }
 
   // Rule 6.
