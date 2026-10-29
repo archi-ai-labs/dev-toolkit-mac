@@ -3,6 +3,7 @@ import { paths, useNav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { editCurrentLevel, updateHabit, type HabitPatch } from '../../domain/commands';
 import { anchorEnd, chainRoot } from '../../domain/anchors';
+import { own } from '../../domain/records';
 import type { Command, FourLaws, Habit, Id, Identity, Minute } from '../../domain/types';
 import { apply } from '../../store/appStore';
 import { useActiveIdentities, useData, useHabit } from '../../store/selectors';
@@ -66,7 +67,7 @@ function EditForm({ habit }: { habit: Habit }) {
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const inherited = anchorEnd(data, habit.anchor);
-  const statement = data.identities[form.identityId]?.statement;
+  const statement = own(data.identities, form.identityId)?.statement;
   const anchorEntryId = chainRoot(data, habit.anchor)?.id;
   const missing = !form.behavior.trim()
     ? t.missingBehavior
@@ -93,8 +94,9 @@ function EditForm({ habit }: { habit: Habit }) {
   };
 
   // The habit's own identity stays listed even if it is not among the active ones.
-  const own = data.identities[habit.identityId];
-  const options: Identity[] = own && !identities.some((i) => i.id === own.id) ? [...identities, own] : identities;
+  const current = own(data.identities, habit.identityId);
+  const options: Identity[] =
+    current && !identities.some((i) => i.id === current.id) ? [...identities, current] : identities;
 
   return (
     <Screen

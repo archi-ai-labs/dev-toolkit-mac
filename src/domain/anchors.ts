@@ -81,26 +81,64 @@ export function anchorLocation(data: AppData, ref: AnchorRef): string | undefine
   return loc ? loc : undefined;
 }
 
-function endOf(data: AppData, ref: AnchorRef, seen: Set<Id>): Minute | undefined {
-  if (ref.type === 'entry') {
-    const e = data.entries[ref.id];
-    return e?.timeMin === undefined ? undefined : wrapMin(e.timeMin + (e.durationMin ?? 0));
-  }
-  const h = data.habits[ref.id];
-  if (!h || seen.has(h.id)) return undefined;
-  seen.add(h.id);
-  const start = h.timeMin ?? endOf(data, h.anchor, seen);
-  return start === undefined ? undefined : wrapMin(start + HABIT_MINUTES);
+function entryEnd(e: ScorecardEntry | undefined): Minute | undefined {
+  return e?.timeMin === undefined ? undefined : wrapMin(e.timeMin + (e.durationMin ?? 0));
+}
+
+/** anchorEnd for any number of refs into one document. Each habit's end is worked out once and kept,
+ *  so the ends of a whole day cost O(H) where separate anchorEnd calls cost O(H × chain depth). The
+ *  chain is walked in a loop, not recursively, so no depth overflows the stack. Build one per document:
+ *  the kept ends go stale once the document changes. */
+export function anchorEnds(data: AppData): (ref: AnchorRef) => Minute | undefined {
+  const ends = new Map<Id, Minute | undefined>();
+  return (ref) => {
+    // Up the chain to a known end: an entry, a habit with its own time, one already worked out, or a
+    // dead end (an unknown habit, or a loop in corrupted data, which leaves every habit on it unknown).
+    const path: Id[] = [];
+    const onPath = new Set<Id>();
+    let base: Minute | undefined;
+    let cur = ref;
+    for (;;) {
+      if (cur.type === 'entry') {
+        base = entryEnd(data.entries[cur.id]);
+        break;
+      }
+      if (ends.has(cur.id)) {
+        base = ends.get(cur.id);
+        break;
+      }
+      const h = data.habits[cur.id];
+      if (!h || onPath.has(h.id)) {
+        base = undefined;
+        break;
+      }
+      path.push(h.id);
+      onPath.add(h.id);
+      if (h.timeMin !== undefined) {
+        base = h.timeMin;
+        break;
+      }
+      cur = h.anchor;
+    }
+    // Back down: each habit ends HABIT_MINUTES after what it follows, wrapped at every step in the same
+    // order the chain reads, so a fractional duration rounds the same way whatever the walk.
+    let end = base;
+    for (let i = path.length - 1; i >= 0; i--) {
+      end = end === undefined ? undefined : wrapMin(end + HABIT_MINUTES);
+      ends.set(path[i] as Id, end);
+    }
+    return end;
+  };
 }
 
 /** entry: timeMin + (durationMin ?? 0); habit: effectiveTime(habit) + 2; undefined if unknown anywhere. */
 export function anchorEnd(data: AppData, ref: AnchorRef): Minute | undefined {
-  return endOf(data, ref, new Set());
+  return anchorEnds(data)(ref);
 }
 
-/** h.timeMin ?? anchorEnd(h.anchor). */
+/** h.timeMin ?? anchorEnd(h.anchor). A chain that loops back to `h` has no end, as does any loop. */
 export function effectiveTime(data: AppData, h: Habit): Minute | undefined {
-  return h.timeMin ?? endOf(data, h.anchor, new Set([h.id]));
+  return h.timeMin ?? anchorEnd(data, h.anchor);
 }
 
 const byStack = (a: Habit, b: Habit) =>
@@ -114,6 +152,25 @@ export function childrenOf(data: AppData, ref: AnchorRef): Habit[] {
     .filter((h) => h.lifecycle !== 'retired' && sameRef(h.anchor, ref))
     .sort(byStack);
 }
+
+const refKey = (ref: AnchorRef) => `${ref.type}:${ref.id}`;
+
+/** childrenOf for every ref at once, in one pass over the habits: walking a whole day with childrenOf
+ *  rescans every habit at every node, which is O(H²). Refs without children are absent. */
+function childrenIndex(data: AppData): Map<string, Habit[]> {
+  const index = new Map<string, Habit[]>();
+  for (const h of Object.values(data.habits)) {
+    if (h.lifecycle === 'retired') continue;
+    const key = refKey(h.anchor);
+    const kids = index.get(key);
+    if (kids) kids.push(h);
+    else index.set(key, [h]);
+  }
+  for (const kids of index.values()) kids.sort(byStack);
+  return index;
+}
+
+const NO_HABITS: readonly Habit[] = [];
 
 /** Largest stackOrder among the non-retired children of `ref` (0 when it has none). */
 export function maxStackOrder(data: AppData, ref: AnchorRef, exclude: ReadonlySet<Id> = new Set()): number {
@@ -130,18 +187,28 @@ export interface DayStack {
 
 /** The sequence of the day view (SPEC §8.8 rule 1): active entries in order, each with its stack. */
 export function dayStacks(data: AppData): DayStack[] {
+  const index = childrenIndex(data);
+  const kidsOf = (ref: AnchorRef) => index.get(refKey(ref)) ?? NO_HABITS;
+  // A guard only: a habit sits in its anchor's list alone, so the walk meets it at most once anyway.
   const seen = new Set<Id>();
-  const collect = (ref: AnchorRef, out: Habit[]) => {
-    for (const h of childrenOf(data, ref)) {
-      if (seen.has(h.id)) continue;
-      seen.add(h.id);
-      out.push(h);
-      collect({ type: 'habit', id: h.id }, out);
-    }
-  };
   return sortedEntries(data.entries).map((entry) => {
     const habits: Habit[] = [];
-    collect({ type: 'entry', id: entry.id }, habits);
+    // Depth-first with an explicit stack of sibling lists, so a chain thousands deep cannot overflow
+    // the call stack: each habit is followed by the habits chained after it, then by its next sibling.
+    const stack: { kids: readonly Habit[]; next: number }[] = [
+      { kids: kidsOf({ type: 'entry', id: entry.id }), next: 0 },
+    ];
+    for (let top = stack.at(-1); top; top = stack.at(-1)) {
+      const h = top.kids[top.next++];
+      if (!h) {
+        stack.pop();
+        continue;
+      }
+      if (seen.has(h.id)) continue;
+      seen.add(h.id);
+      habits.push(h);
+      stack.push({ kids: kidsOf({ type: 'habit', id: h.id }), next: 0 });
+    }
     return { entry, habits };
   });
 }
@@ -192,13 +259,19 @@ function entryCandidate(e: ScorecardEntry, draft?: HabitDraft): Candidate {
   };
 }
 
-function habitCandidate(data: AppData, h: Habit, draft: HabitDraft, today: DateKey): { c: Candidate; ok: boolean } {
+function habitCandidate(
+  data: AppData,
+  h: Habit,
+  draft: HabitDraft,
+  today: DateKey,
+  endOf: (ref: AnchorRef) => Minute | undefined,
+): { c: Candidate; ok: boolean } {
   const ref: AnchorRef = { type: 'habit', id: h.id };
   const label = currentLevel(h, today).text;
   const schedule = scheduleOn(h, today);
   const rushed = !!draft.anchorRushed && sameRef(draft.anchor, ref);
   const s = score({ label, kind: 'habit', schedule, location: h.location, rushed }, draft);
-  const timeMin = effectiveTime(data, h);
+  const timeMin = h.timeMin ?? endOf(h.anchor);
   const { ok, done, needed, window, considered } = canAnchor(
     h,
     data.checkIns,
@@ -236,6 +309,7 @@ export function anchorCandidates(
   const ranked: Candidate[] = [];
   const needsOverride: Candidate[] = [];
   const unavailable: Candidate[] = [];
+  const endOf = anchorEnds(data);
 
   const place = (c: Candidate) => {
     const { ok, gap } = covers(c.schedule, habitSchedule);
@@ -254,7 +328,7 @@ export function anchorCandidates(
     for (const h of habits) {
       if (h.lifecycle !== 'active') continue;
       if (moving && wouldCycle(data, moving, { type: 'habit', id: h.id })) continue;
-      const { c, ok } = habitCandidate(data, h, draft, today);
+      const { c, ok } = habitCandidate(data, h, draft, today, endOf);
       if (ok) place(c);
       else unavailable.push({ ...c, reasons: [...c.reasons, 'notConsistent'] });
     }
@@ -348,13 +422,12 @@ export function wouldCycle(data: AppData, habitId: Id, anchor: AnchorRef): boole
 /** Last habit in depth-first order of the chain under `ref`. `excludeHabitId` and everything stacked
  *  on it are ignored (the habit being re-anchored cannot become its own anchor). */
 export function stackTail(data: AppData, ref: AnchorRef, excludeHabitId?: Id): Habit | undefined {
+  const index = childrenIndex(data);
   let tail: Habit | undefined;
   let cur = ref;
   const seen = new Set<Id>();
   for (;;) {
-    const last = childrenOf(data, cur)
-      .filter((h) => h.id !== excludeHabitId && !seen.has(h.id))
-      .at(-1);
+    const last = (index.get(refKey(cur)) ?? NO_HABITS).findLast((h) => h.id !== excludeHabitId && !seen.has(h.id));
     if (!last) return tail;
     seen.add(last.id);
     tail = last;

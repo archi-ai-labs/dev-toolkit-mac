@@ -4,6 +4,7 @@ import { vi } from '../../copy/vi';
 import { createBreakPlan } from '../../domain/breakCommands';
 import { BREAK_STEPS, breakDraftHasContent } from '../../domain/breakDraft';
 import { isDomainError } from '../../domain/errors';
+import { own } from '../../domain/records';
 import { sortedEntries } from '../../domain/scorecard';
 import type { AppData, BreakDraft, ScorecardEntry } from '../../domain/types';
 import { currentHash } from '../../platform/device';
@@ -82,7 +83,7 @@ export function BreakWizard(props: { entryId: string; step: string }) {
     });
   }, [guardKind, guardTo, guardWithin, entryId, go, unwind]);
 
-  const entry = data.entries[entryId];
+  const entry = own(data.entries, entryId);
   if (guard || !draft || !entry || !isBreakStep(step)) return null;
 
   const index = BREAK_STEPS.indexOf(step);

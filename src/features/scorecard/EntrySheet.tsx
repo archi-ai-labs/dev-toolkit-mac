@@ -15,6 +15,7 @@ import {
   type EntryPatch,
 } from '../../domain/commands';
 import { isDomainError } from '../../domain/errors';
+import { own } from '../../domain/records';
 import { beforeWake, outOfOrder } from '../../domain/scorecard';
 import type { AnchorRef, AppData, Id, Minute, Rating, ScorecardEntry } from '../../domain/types';
 import { apply, revertUndo, useAppStore } from '../../store/appStore';
@@ -71,7 +72,7 @@ function timePrompt(data: AppData, id: Id, dayStartMin: Minute): TimePrompt | nu
 
 /** The entry is still on the day (not deleted while its sheet closes). */
 const isLive = (id: Id) => {
-  const e = useAppStore.getState().data.entries[id];
+  const e = own(useAppStore.getState().data.entries, id);
   return e !== undefined && e.archivedAt === undefined;
 };
 
@@ -93,7 +94,7 @@ function orderLine(prev: string | undefined, next: string | undefined): string |
 export function EntrySheet(props: { id: string; onClose: () => void }) {
   const { id, onClose } = props;
   const { go, back, unwind } = useNav();
-  const entry = useAppStore((s) => s.data.entries[id]);
+  const entry = useAppStore((s) => own(s.data.entries, id));
   const progress = useProgress();
   const { dayStartMin } = useSettings();
   const sorted = useSortedEntries();
@@ -194,7 +195,7 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
   // guard replaces it with Ngày.
   const leaveDeleted = () => {
     const { fromPlan, planBase } = navState();
-    const overPlan = typeof fromPlan === 'string' && useAppStore.getState().data.breakPlans[fromPlan]?.entryId === id;
+    const overPlan = typeof fromPlan === 'string' && own(useAppStore.getState().data.breakPlans, fromPlan)?.entryId === id;
     if (!overPlan) {
       onClose();
       return;

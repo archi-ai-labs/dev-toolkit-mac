@@ -17,8 +17,9 @@ export function missingText(m: DraftMissing | undefined): string | null {
 const PREFIX = new RegExp(`^${vi.common.identityPrefix}\\s+`, 'iu');
 export const cleanStatement = (raw: string): string => raw.normalize('NFC').trim().replace(PREFIX, '').trim();
 
-/** Trailing punctuation goes: the pieces are spliced into sentences that add their own. */
-export const clause = (text: string): string => text.trim().replace(/[.!?…;,:]+$/u, '').trim();
+/** Trailing punctuation goes: the pieces are spliced into sentences that add their own. The lookbehind
+ *  starts the match only where the run of marks starts, so a long run inside the text stays linear. */
+export const clause = (text: string): string => text.trim().replace(/(?<![.!?…;,:])[.!?…;,:]+$/u, '').trim();
 
 /** The two-minute version once written, else the full behavior. */
 export function draftAction(draft: HabitDraft): string {

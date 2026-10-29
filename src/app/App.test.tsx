@@ -146,6 +146,32 @@ describe('every route renders without the error boundary', () => {
       ['/review/2026-09-28', '/identities', false],
       ['/scorecard/runs/nope', '/identities', false],
     ]);
+
+    // Names every plain object answers to are unknown ids too: a record must not find Object's
+    // constructor or prototype under them.
+    const routes: [string, string][] = [
+      ['/habit/:id', '/'],
+      ['/habit/:id/edit', '/'],
+      ['/entry/:id', '/'],
+      ['/identities/:id', '/identities'],
+      ['/break/:id', '/'],
+      ['/break/:id/reflect', '/'],
+      ['/break/:id/contract', '/'],
+      ['/break/:id/edit/hide', '/'],
+      ['/break/new/:id/cue', '/'],
+      ['/scorecard/runs/:id', '/identities'],
+    ];
+    const inherited = [];
+    const expected = [];
+    for (const name of ['constructor', '__proto__', 'toString']) {
+      for (const [route, landed] of routes) {
+        const path = route.replace(':id', name);
+        inherited.push(await visit(day(), path));
+        expected.push([path, landed, false]);
+      }
+    }
+    expect(inherited.map((r) => [r.path, r.landed, r.crashed])).toEqual(expected);
+    expect(loudErrors()).toEqual([]);
   }, SWEEP_TIMEOUT_MS);
 });
 

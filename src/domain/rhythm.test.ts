@@ -484,6 +484,19 @@ describe('pendingConfirmations', () => {
       { habitId: 'h', date: back(2) },
     ]);
   });
+
+  it('orders a 20,000-deep chain without recursion, in chain order', () => {
+    const depth = 20_000;
+    const chain = Array.from({ length: depth }, (_, i) =>
+      makeHabit({ id: `c${i}`, anchor: i === 0 ? entryRef('e1') : habitRef(`c${i - 1}`), startDate: back(30) }),
+    );
+    // Listed newest first, so only the day order can put c0 first.
+    const data = makeData({ habits: [...chain].reverse(), settings: { backfillDays: 1 } });
+    const started = performance.now();
+    const pending = pendingConfirmations(data, TODAY);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(pending.map((p) => p.habitId)).toEqual(chain.map((h) => h.id));
+  });
 });
 
 describe('habitStats', () => {

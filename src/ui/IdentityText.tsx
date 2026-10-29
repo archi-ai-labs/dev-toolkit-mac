@@ -9,8 +9,10 @@ export function IdentityText({ statements, period }: { statements: readonly stri
   return (
     <>
       {identityParts(statements, period).map((p, i) => {
-        const lead = /^\s*/u.exec(p.text)?.[0] ?? '';
-        const trail = /\s*$/u.exec(p.text)?.[0] ?? '';
+        // trimStart/trimEnd strip the same whitespace as \s, in linear time: /\s*$/ retried every
+        // whitespace run inside a long statement, which is quadratic.
+        const lead = p.text.slice(0, p.text.length - p.text.trimStart().length);
+        const trail = p.text.slice(p.text.trimEnd().length);
         return (
           <Fragment key={i}>
             {lead}

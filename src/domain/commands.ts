@@ -4,6 +4,7 @@ import { endedPlan, slipCheckAcked } from './breakCommands';
 import { isLive, slipCheckDue } from './breakPlan';
 import { canCommit, draftToHabit, dropStalePrep, nextIdentityOrder, syncLeverTasks } from './draft';
 import { DomainError } from './errors';
+import { own } from './records';
 import { recordScorecardRun } from './reflectCommands';
 import { checkInKey, getCheckIn } from './rhythm';
 import { normalizeSchedule, sameSchedule, scheduleDays } from './schedule';
@@ -80,13 +81,13 @@ function requireSchedule(s: Schedule): Schedule {
 }
 
 function activeEntry(data: AppData, id: Id): ScorecardEntry {
-  const e = data.entries[id];
+  const e = own(data.entries, id);
   if (!e || e.archivedAt) throw new DomainError('NOT_FOUND', { entryId: id });
   return e;
 }
 
 function habitOf(data: AppData, id: Id): Habit {
-  const h = data.habits[id];
+  const h = own(data.habits, id);
   if (!h) throw new DomainError('NOT_FOUND', { habitId: id });
   return h;
 }
@@ -99,7 +100,7 @@ function liveHabit(data: AppData, id: Id): Habit {
 }
 
 function identityOf(data: AppData, id: Id): Identity {
-  const i = data.identities[id];
+  const i = own(data.identities, id);
   if (!i) throw new DomainError('NOT_FOUND', { identityId: id });
   return i;
 }

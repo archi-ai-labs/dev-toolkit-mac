@@ -4,7 +4,7 @@ import { isDomainError } from './errors';
 import { makeDemoData } from './seed';
 import { addDays } from './time';
 import type { AppData, BreakFeeling, BreakLever, BreakNeed, Ctx, HabitDraft, Schedule } from './types';
-import { validateAppData } from './validation';
+import { makeBackup, parseBackup, validateAppData } from './validation';
 import { emptyData } from './empty';
 
 // Every document the commands produce must load again after a reload (JSON round trip, then
@@ -206,4 +206,21 @@ describe('documents produced by commands always reload', () => {
       if (seed % 2) expect(planApplied).toBeGreaterThan(20);
     });
   }
+});
+
+describe('documents brought in by a backup always reload', () => {
+  it('a backup whose live plan starts on 9999-12-31 reloads after import', () => {
+    const demo = makeDemoData(TODAY, ctx.newId, ctx.now);
+    const live = Object.values(demo.breakPlans).find((p) => p.status === 'active');
+    if (!live) throw new Error('the demo data has no live plan');
+    // Without reviewOn, repairPlans derives it from startDate; 9999-12-31 + 7 days has a five-digit year.
+    const { reviewOn: _dropped, ...plan } = { ...live, startDate: '9999-12-31' };
+    const data: AppData = { ...demo, breakPlans: { ...demo.breakPlans, [plan.id]: plan } };
+    const parsed = parseBackup(JSON.stringify(makeBackup(data, ctx.now, '1.2.0')));
+    if (!parsed.ok) throw new Error(`rejected: ${parsed.reason}`);
+    expect(parsed.data.breakPlans[plan.id]?.reviewOn).toBe('9999-12-31');
+    roundTrip(parsed.data);
+    // A backup made after the import imports again.
+    expect(parseBackup(JSON.stringify(makeBackup(parsed.data, ctx.now, '1.2.0'))).ok).toBe(true);
+  });
 });

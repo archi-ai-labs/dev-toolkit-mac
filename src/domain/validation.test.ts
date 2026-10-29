@@ -2,8 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { DomainError } from './errors';
 import { BASELINE_RUN_ID } from './migrations';
 import { reflectHistory } from './review';
+import { addDays } from './time';
 import { SCHEMA_VERSION, type AppData, type BreakPlan } from './types';
-import { backupSummary, defaultProgress, defaultSettings, makeBackup, parseBackup, repairPlans, validateAppData } from './validation';
+import {
+  backupSummary,
+  defaultProgress,
+  defaultSettings,
+  IMPORT_LIMITS,
+  makeBackup,
+  MAX_BACKUP_CHARS,
+  MAX_REV,
+  parseBackup,
+  repairPlans,
+  validateAppData,
+} from './validation';
 
 const fixtures = import.meta.glob('./__fixtures__/*.json', { eager: true, import: 'default' });
 /** The current-schema sample: validateAppData expects a migrated document. */
@@ -41,6 +53,25 @@ function deepFreeze<T>(x: T): T {
     Object.freeze(x);
   }
   return x;
+}
+
+/** A copy of the sample habit hb-read under another id. */
+const habitCopy = (id: string): Json => ({ ...(structuredClone((sample as AppData).habits['hb-read']) as unknown as Json), id });
+
+/** `d` with an entry stored under the key '__proto__'. Built through JSON text: in an object literal or
+ *  by assignment, __proto__ sets the prototype instead of adding a key. */
+function protoKeyed(d: Json): Json {
+  const entry = { ...(sample as AppData).entries['en-coffee'], id: '__proto__' };
+  return JSON.parse(JSON.stringify(d).replace('"entries":{', `"entries":{"__proto__":${JSON.stringify(entry)},`)) as Json;
+}
+
+/** The sample with `key` filled up to `n` records, copies of `templateId` under fresh ids. */
+function filled(key: 'habits' | 'entries' | 'identities' | 'breakPlans', templateId: string, n: number): Json {
+  return variant((d) => {
+    const rec = d[key] as Record<string, Json>;
+    const template = rec[templateId];
+    for (let i = 0; Object.keys(rec).length < n; i++) rec[`x${i}`] = { ...structuredClone(template), id: `x${i}` };
+  });
 }
 
 function failure(raw: unknown): { code: string; detail: unknown } {
@@ -175,6 +206,13 @@ describe('validateAppData', () => {
     expect(validateAppData(empty)).toEqual(empty);
   });
 
+  it('clamps a rev above 2^50, so the next edit still counts up, and keeps one at or below it', () => {
+    for (const rev of [2 ** 53, 2 ** 53 + 2, 1e308, MAX_REV + 1]) expect(validateAppData(variant(set('rev', rev))).rev).toBe(MAX_REV);
+    expect(validateAppData(variant(set('rev', MAX_REV))).rev).toBe(MAX_REV);
+    expect(validateAppData(variant(set('rev', MAX_REV - 1))).rev).toBe(MAX_REV - 1);
+    expect(MAX_REV + 1).not.toBe(MAX_REV);
+  });
+
   it('throws SCHEMA_NEWER for a newer document', () => {
     expect(failure(variant(set('schemaVersion', SCHEMA_VERSION + 1)))).toEqual({ code: 'SCHEMA_NEWER', detail: 4 });
   });
@@ -222,6 +260,13 @@ describe('validateAppData', () => {
     ['progress missing', variant(remove('progress')), 'progress'],
     ['onboarding step unknown', variant(set('progress.onboardingStep', 'later')), 'progress.onboardingStep'],
     ['rhythmAck value', variant(set('progress.rhythmAck.hb-read', 'today')), 'progress.rhythmAck.hb-read'],
+    // Names every plain object answers to: data.habits['constructor'] would find a function.
+    ['an anchor id Object.prototype has', variant(set('habits.hb-read.anchor', { type: 'habit', id: 'constructor' })), 'habits.hb-read.anchor.id'],
+    ['an identityId Object.prototype has', variant(set('habits.hb-read.identityId', 'hasOwnProperty')), 'habits.hb-read.identityId'],
+    ['a plan entryId Object.prototype has', variant(set('breakPlans.bp-phone.entryId', 'toString')), 'breakPlans.bp-phone.entryId'],
+    ['a plan cue Object.prototype has', variant(set('breakPlans.bp-phone.cue.precedingEntryId', 'valueOf')), 'breakPlans.bp-phone.cue.precedingEntryId'],
+    ['a record key Object.prototype has', variant(set('habits.constructor', habitCopy('constructor'))), 'habits.constructor'],
+    ['a __proto__ record key', protoKeyed(variant()), 'entries.__proto__'],
   ];
   it.each(wrongShapes)('rejects %s with INVALID_INPUT at its path', (_name, raw, path) => {
     expect(failure(raw)).toEqual({ code: 'INVALID_INPUT', detail: path });
@@ -283,6 +328,91 @@ describe('backups', () => {
 
   it('summarises active entries, live habits and done check-ins for the preview', () => {
     expect(backupSummary(data)).toEqual({ entries: 7, habits: 2, done: 3 });
+  });
+
+  it('gives back data that reads back the same after a reload (JSON, then validateAppData)', () => {
+    const v2 = fixtures['./__fixtures__/v2.sample.json'] as Json;
+    for (const file of [envelope({}), envelope({ appVersion: '1.1.0', data: v2 })]) {
+      const parsed = parseBackup(file);
+      if (!parsed.ok) throw new Error(`rejected: ${parsed.reason}`);
+      expect(validateAppData(JSON.parse(JSON.stringify(parsed.data)))).toEqual(parsed.data);
+    }
+  });
+
+  it('refuses ids that Object.prototype answers to, as keys and as references', () => {
+    const files = [
+      envelope({ data: variant(set('habits.hb-run.anchor', { type: 'habit', id: 'constructor' })) }),
+      envelope({ data: variant(set('habits.hb-read.identityId', '__proto__')) }),
+      envelope({ data: variant(set('breakPlans.bp-phone.entryId', 'toString')) }),
+      envelope({ data: variant(set('breakPlans.bp-phone.replacementHabitId', 'hasOwnProperty')) }),
+      envelope({ data: variant(set('breakPlans.bp-phone.cue.precedingEntryId', 'valueOf')) }),
+      envelope({ data: variant(set('habits.constructor', habitCopy('constructor'))) }),
+      envelope({ data: protoKeyed(variant()) }),
+    ];
+    expect(files.map(parseBackup)).toEqual(files.map(() => ({ ok: false, reason: 'invalid' })));
+    // An ordinary unknown id is still only a dangling reference.
+    expect(parseBackup(envelope({ data: variant(set('habits.hb-run.anchor', { type: 'habit', id: 'nope' })) })).ok).toBe(true);
+  });
+
+  it('takes a rev above 2^50 down to it', () => {
+    const parsed = parseBackup(envelope({ data: variant(set('rev', 2 ** 53)) }));
+    expect(parsed.ok && parsed.data.rev).toBe(MAX_REV);
+  });
+
+  describe('import limits', () => {
+    const counts: ['habits' | 'entries' | 'identities' | 'breakPlans', string][] = [
+      ['habits', 'hb-read'],
+      ['entries', 'en-coffee'],
+      ['identities', 'id-read'],
+      // Ended plans count too.
+      ['breakPlans', 'bp-tv'],
+    ];
+    it.each(counts)('accepts %s at the limit and refuses one more', (key, template) => {
+      expect(parseBackup(envelope({ data: filled(key, template, IMPORT_LIMITS[key]) })).ok).toBe(true);
+      expect(parseBackup(envelope({ data: filled(key, template, IMPORT_LIMITS[key] + 1) }))).toEqual({ ok: false, reason: 'invalid' });
+    });
+
+    it('refuses a string longer than the text limit anywhere, keys included', () => {
+      const long = 'a'.repeat(IMPORT_LIMITS.textChars + 1);
+      const longKey = variant((d) => {
+        (d.identities as Json)[long] = { ...(structuredClone((sample as AppData).identities['id-read']) as unknown as Json), id: long };
+      });
+      for (const doc of [variant(set('entries.en-coffee.label', long)), variant(set('habits.hb-read.levels.0.text', long)), longKey]) {
+        expect(parseBackup(envelope({ data: doc }))).toEqual({ ok: false, reason: 'invalid' });
+      }
+      const atLimit = 'a'.repeat(IMPORT_LIMITS.textChars);
+      expect(parseBackup(envelope({ data: variant(set('entries.en-coffee.label', atLimit)) })).ok).toBe(true);
+    });
+
+    it('refuses a text longer than MAX_BACKUP_CHARS before parsing it', () => {
+      expect(IMPORT_LIMITS.backupChars).toBe(MAX_BACKUP_CHARS);
+      // Trailing whitespace keeps the JSON valid, so only the length can refuse it.
+      const padded = envelope({}) + ' '.repeat(MAX_BACKUP_CHARS);
+      expect(parseBackup(padded)).toEqual({ ok: false, reason: 'invalid' });
+      expect(parseBackup(`${envelope({})}   `).ok).toBe(true);
+    });
+
+    it('accepts a heavy but real document: a plan with 7,300 events and a 10,000-character note', () => {
+      // A year of the most a plan logs: AVOID_DAILY_CAP (20) avoidances a day.
+      const events = Array.from({ length: 365 * 20 }, (_, i) => {
+        const date = addDays('2025-10-01', Math.floor(i / 20));
+        return { date, at: `${date}T02:${String(i % 20).padStart(2, '0')}:00.000Z`, type: 'avoided' };
+      });
+      const heavy = variant((d) => {
+        set('breakPlans.bp-phone.events', events)(d);
+        set('entries.en-coffee.ratingNote', 'n'.repeat(10_000))(d);
+      });
+      const parsed = parseBackup(envelope({ data: heavy }));
+      if (!parsed.ok) throw new Error(`rejected: ${parsed.reason}`);
+      expect(parsed.data.breakPlans['bp-phone']?.events).toHaveLength(7300);
+      expect(parsed.data.entries['en-coffee']?.ratingNote).toHaveLength(10_000);
+    });
+
+    it('never applies to validateAppData, so a stored document over them still loads', () => {
+      const long = 'a'.repeat(IMPORT_LIMITS.textChars + 1);
+      expect(Object.keys(validateAppData(filled('habits', 'hb-read', IMPORT_LIMITS.habits + 1)).habits)).toHaveLength(1001);
+      expect(validateAppData(variant(set('entries.en-coffee.label', long))).entries['en-coffee']?.label).toBe(long);
+    });
   });
 });
 
@@ -438,6 +568,22 @@ describe('break plans', () => {
       )[PHONE];
       expect(out?.reviewOn).toBe('2026-10-14');
       expect(out).not.toHaveProperty('endedAt');
+    });
+
+    it('a reviewOn derived from startDate is always a valid DateKey', () => {
+      // startDate + 7 past 9999-12-31 has a five-digit year, which the next load would refuse.
+      const reviewOn = (startDate: string) => {
+        const out = plansOf(
+          variant((d) => {
+            set(`breakPlans.${PHONE}.startDate`, startDate)(d);
+            remove(`breakPlans.${PHONE}.reviewOn`)(d);
+          }),
+        );
+        expect(() => validateAppData(JSON.parse(JSON.stringify({ ...(sample as AppData), breakPlans: out })))).not.toThrow();
+        return out[PHONE]?.reviewOn;
+      };
+      // The last start whose first review still fits keeps startDate + 7; later ones fall back to startDate.
+      expect(['9999-12-24', '9999-12-25', '9999-12-31'].map(reviewOn)).toEqual(['9999-12-31', '9999-12-25', '9999-12-31']);
     });
 
     it('drops an unknown cue entry, identity or replacement, and keeps a retired replacement', () => {

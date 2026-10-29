@@ -247,23 +247,35 @@ function dayPositions(data: AppData): Map<Id, number> {
   for (const h of Object.values(data.habits)) {
     if (h.lifecycle === 'retired') continue;
     const key = `${h.anchor.type}:${h.anchor.id}`;
-    children.set(key, [...(children.get(key) ?? []), h]);
+    const kids = children.get(key);
+    if (kids) kids.push(h);
+    else children.set(key, [h]);
   }
-  const pos = new Map<Id, number>();
-  const visit = (key: string) => {
-    const kids = [...(children.get(key) ?? [])].sort(
+  for (const kids of children.values()) {
+    kids.sort(
       (a, b) => a.stackOrder - b.stackOrder || (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0),
     );
-    for (const h of kids) {
-      if (pos.has(h.id)) continue;
-      pos.set(h.id, pos.size);
-      visit(`habit:${h.id}`);
-    }
-  };
+  }
+  const pos = new Map<Id, number>();
   const entries = Object.values(data.entries)
     .filter((e) => !e.archivedAt)
     .sort((a, b) => a.order - b.order);
-  for (const e of entries) visit(`entry:${e.id}`);
+  for (const e of entries) {
+    // Depth-first with an explicit stack, like dayStacks: a chain thousands deep must not overflow.
+    const stack: { kids: readonly Habit[]; next: number }[] = [
+      { kids: children.get(`entry:${e.id}`) ?? [], next: 0 },
+    ];
+    for (let top = stack.at(-1); top; top = stack.at(-1)) {
+      const h = top.kids[top.next++];
+      if (!h) {
+        stack.pop();
+        continue;
+      }
+      if (pos.has(h.id)) continue;
+      pos.set(h.id, pos.size);
+      stack.push({ kids: children.get(`habit:${h.id}`) ?? [], next: 0 });
+    }
+  }
   return pos;
 }
 

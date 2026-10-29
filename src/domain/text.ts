@@ -26,12 +26,17 @@ export function sameText(a: string | undefined, b: string | undefined): boolean 
   return na !== '' && na === normalizeVi(b);
 }
 
+// End-anchored trims start only where their run starts (the lookbehind). Without it a long run that
+// does not end the text is retried from each of its characters, which is quadratic: a crafted backup
+// froze Ngày that way.
+const TRAILING_MARKS = /(?<![.!?…;,:])[.!?…;,:]+$/u;
+
 /** The place a location names, for comparing two locations: normalizeVi, then trailing punctuation
  *  and a leading "ở"/"tại" the user typed are dropped ("Ở nhà." -> "nhà"). Copy splices locations the
  *  same way (copy/sentences.ts placePhrase). */
 function placeKey(s: string): string {
   return normalizeVi(s)
-    .replace(/[.!?…;,:]+$/u, '')
+    .replace(TRAILING_MARKS, '')
     .trim()
     .replace(/^(?:ở|tại)(?:\s+|$)/u, '');
 }
@@ -426,7 +431,8 @@ export function parseTimedLine(input: string): { label: string; timeMin?: Minute
     const tail = readTime(s, p, lucM !== null);
     if (tail?.kind !== 'time' || !/^[\s.!]*$/u.test(s.slice(tail.end))) continue;
     const labelEnd = lucM ? p - (lucM[1] ?? '').length : p;
-    const label = s.slice(0, labelEnd).replace(new RegExp(`${SEPARATORS}+$`, 'u'), '');
+    // The lookbehind keeps this trim linear, as for TRAILING_MARKS.
+    const label = s.slice(0, labelEnd).replace(new RegExp(`(?<!${SEPARATORS})${SEPARATORS}+$`, 'u'), '');
     return label.trim() ? { label: tidyLabel(label), timeMin: tail.min } : whole;
   }
   return whole;
@@ -530,7 +536,7 @@ function prepareFor(behavior: string): string | undefined {
     .replace(FREQUENCY, ' ')
     .replace(/\s+/gu, ' ')
     .trim()
-    .replace(/[\s,.;:\-–—]+$/u, '');
+    .replace(/(?<![\s,.;:\-–—])[\s,.;:\-–—]+$/u, ''); // linear, as for TRAILING_MARKS
   return core ? `Chuẩn bị để ${lowerFirst(core)}` : undefined;
 }
 

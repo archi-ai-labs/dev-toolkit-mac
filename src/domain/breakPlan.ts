@@ -1,3 +1,4 @@
+import { own } from './records';
 import { entryScheduledOn } from './schedule';
 import { sortedEntries } from './scorecard';
 import { keywords } from './text';
@@ -71,7 +72,7 @@ export function latestPlanFor(data: AppData, entryId: Id): BreakPlan | undefined
 /** notFound: unknown or archived; bookend: role set; hasPlan: livePlanFor exists; notMinus: rating !== '-'.
  *  hasPlan is checked before the rating, so an entry re-rated while its plan runs still leads to that plan. */
 export function canStartPlan(data: AppData, entryId: Id): CanStartPlan {
-  const e = data.entries[entryId];
+  const e = own(data.entries, entryId);
   if (!e || e.archivedAt) return { ok: false, reason: 'notFound' };
   if (e.role) return { ok: false, reason: 'bookend' };
   const live = livePlanFor(data, entryId);

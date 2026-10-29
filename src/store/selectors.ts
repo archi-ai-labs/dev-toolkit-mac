@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { anchorCandidates } from '../domain/anchors';
 import { avoidedTotal, isLive, livePlanFor } from '../domain/breakPlan';
 import { feelOn } from '../domain/feel';
+import { own } from '../domain/records';
 import { reflectHistory, reviewOffered, reviewWeek, weekSummary, type ReflectHistoryItem } from '../domain/review';
 import { getCheckIn, habitStats, pendingConfirmations } from '../domain/rhythm';
 import { sortedEntries } from '../domain/scorecard';
@@ -27,7 +28,8 @@ import { useAppStore } from './appStore';
 import { useUIStore } from './uiStore';
 
 // Hooks wrapping domain derivations. Each recomputes on [data, today, nowMin]; n < 200 items,
-// so no finer memoisation is needed.
+// so no finer memoisation is needed. An id that may come from the route is looked up with `own`, so
+// '#/habit/constructor' finds no habit rather than Object's constructor.
 
 export const useData = () => useAppStore((s) => s.data);
 export const useSettings = () => useAppStore((s) => s.data.settings);
@@ -60,14 +62,14 @@ export function useTimeline() {
 }
 
 export function useHabit(id: Id | undefined) {
-  return useAppStore((s) => (id ? s.data.habits[id] : undefined));
+  return useAppStore((s) => (id ? own(s.data.habits, id) : undefined));
 }
 
 export function useHabitStats(id: Id | undefined) {
   const data = useData();
   const { today } = useToday();
   return useMemo(() => {
-    const h = id ? data.habits[id] : undefined;
+    const h = id ? own(data.habits, id) : undefined;
     return h ? habitStats(data, h, today) : undefined;
   }, [data, id, today]);
 }
@@ -93,7 +95,7 @@ export function usePendingConfirmations() {
 // ---------- break plans (v1.1) ----------
 
 export function usePlan(id: Id | undefined): BreakPlan | undefined {
-  return useAppStore((s) => (id ? s.data.breakPlans[id] : undefined));
+  return useAppStore((s) => (id ? own(s.data.breakPlans, id) : undefined));
 }
 
 export function useLivePlan(entryId: Id | undefined): BreakPlan | undefined {
@@ -175,7 +177,7 @@ export interface RunDiffView {
 export function useRunDiff(id: Id): RunDiffView | undefined {
   const data = useData();
   return useMemo(() => {
-    const run = data.scorecardRuns[id];
+    const run = own(data.scorecardRuns, id);
     if (!run) return undefined;
     const previous = previousRun(data, id);
     return { run, ...(previous ? { previous } : {}), diff: scorecardDiff(data, previous, run) };

@@ -2,6 +2,7 @@ import { isEntryIcon } from './activityIcon';
 import { FIRST_REVIEW_DAYS } from './breakPlan';
 import { DomainError } from './errors';
 import { migrate } from './migrations';
+import { isInheritedName, own } from './records';
 import { isMondayKey, reviewNote } from './review';
 import { addDays, isDateKey } from './time';
 import {
@@ -81,8 +82,10 @@ function str(v: unknown, path: string): string {
   return typeof v === 'string' ? v : fail(path);
 }
 
+/** A non-empty string that no plain object already answers to: the whole app reads `data.habits[id]`
+ *  as undefined for an id it does not hold, and 'constructor' would find a function there. */
 function id(v: unknown, path: string): string {
-  return typeof v === 'string' && v.length > 0 ? v : fail(path);
+  return typeof v === 'string' && v.length > 0 && !isInheritedName(v) ? v : fail(path);
 }
 
 function num(v: unknown, path: string, opts: { int?: boolean; min?: number; max?: number } = {}): number {
@@ -119,7 +122,11 @@ function list<T>(v: unknown, path: string, item: (x: unknown, path: string) => T
 function record<T>(v: unknown, path: string, item: (x: unknown, path: string, key: string) => T): Record<string, T> {
   const o = obj(v, path);
   const out: Record<string, T> = {};
-  for (const [k, x] of Object.entries(o)) out[k] = item(x, `${path}.${k}`, k);
+  for (const [k, x] of Object.entries(o)) {
+    // Assigning a parsed '__proto__' key would re-parent `out` rather than add an entry.
+    if (isInheritedName(k)) fail(`${path}.${k}`);
+    out[k] = item(x, `${path}.${k}`, k);
+  }
   return out;
 }
 
@@ -432,6 +439,13 @@ function breakPlan(v: unknown, path: string, key: string): BreakPlan {
   };
 }
 
+/** startDate + 7, unless that runs past 9999-12-31: the repaired document is stored and read back by
+ *  this validator, so a derived date must be a DateKey too. The plan's own start is one. */
+function firstReviewOn(startDate: DateKey): DateKey {
+  const due = addDays(startDate, FIRST_REVIEW_DAYS);
+  return isDateKey(due) ? due : startDate;
+}
+
 /** Newest createdAt first, id breaking a tie: the same pick as breakPlan.livePlanFor. */
 const newerPlan = (a: BreakPlan, b: BreakPlan) => (compareText(b.createdAt, a.createdAt) || compareText(b.id, a.id)) < 0;
 
@@ -440,7 +454,7 @@ const newerPlan = (a: BreakPlan, b: BreakPlan) => (compareText(b.createdAt, a.cr
  *  - A live plan on an archived entry or a bookend is ended (endedAt = updatedAt, reviewOn removed).
  *  - Of several live plans on one entry, the newest by createdAt stays live; the others are ended.
  *  - ended: endedAt defaults to updatedAt and reviewOn is removed. active: reviewOn defaults to
- *    startDate + 7 and endedAt is removed.
+ *    startDate + 7 (startDate itself when that would pass 9999-12-31) and endedAt is removed.
  *  - An unknown cue.precedingEntryId, identityId or replacementHabitId is dropped. A replacement that is
  *    retired stays: it is history.
  *  Returns fresh plan objects; the input is not mutated. */
@@ -452,7 +466,7 @@ export function repairPlans(
 ): Record<Id, BreakPlan> {
   const live = new Map<Id, BreakPlan>();
   for (const [key, p] of Object.entries(plans)) {
-    const e = entries[p.entryId];
+    const e = own(entries, p.entryId);
     if (!e) return fail(`breakPlans.${key}.entryId`);
     if (p.status !== 'active' || e.archivedAt || e.role) continue;
     const cur = live.get(p.entryId);
@@ -469,13 +483,13 @@ export function repairPlans(
       next.endedAt ??= next.updatedAt;
       delete next.reviewOn;
     } else {
-      next.reviewOn ??= addDays(next.startDate, FIRST_REVIEW_DAYS);
+      next.reviewOn ??= firstReviewOn(next.startDate);
       delete next.endedAt;
     }
     const cueId = next.cue.precedingEntryId;
-    if (cueId !== undefined && !entries[cueId]) delete next.cue.precedingEntryId;
-    if (next.identityId !== undefined && !identities[next.identityId]) delete next.identityId;
-    if (next.replacementHabitId !== undefined && !habits[next.replacementHabitId]) delete next.replacementHabitId;
+    if (cueId !== undefined && !own(entries, cueId)) delete next.cue.precedingEntryId;
+    if (next.identityId !== undefined && !own(identities, next.identityId)) delete next.identityId;
+    if (next.replacementHabitId !== undefined && !own(habits, next.replacementHabitId)) delete next.replacementHabitId;
     out[key] = next;
   }
   return out;
@@ -575,6 +589,12 @@ function checkBookends(entries: Record<string, ScorecardEntry>): void {
   }
 }
 
+/** The highest rev a document keeps. Past 2^53, rev + 1 === rev, and a tab adopts another tab's save
+ *  only for a strictly higher rev, so a frozen counter silently ends sync between tabs. A larger rev
+ *  (a crafted backup) is lowered rather than refused, so a document stored that way repairs itself on
+ *  its next load; 2^50 still leaves room for every edit a person makes. */
+export const MAX_REV = 2 ** 50;
+
 /** Throws DomainError('INVALID_INPUT', detail) on a wrong shape; returns a copy with defaults filled.
  *  Expects schemaVersion === SCHEMA_VERSION (run migrate() first); a newer one throws SCHEMA_NEWER. */
 export function validateAppData(raw: unknown): AppData {
@@ -588,7 +608,7 @@ export function validateAppData(raw: unknown): AppData {
   // Read in document order, so the first error reported is the first one in the file.
   const head = {
     schemaVersion: SCHEMA_VERSION,
-    rev: num(o.rev, 'rev', { int: true, min: 0 }),
+    rev: Math.min(num(o.rev, 'rev', { int: true, min: 0 }), MAX_REV),
     createdAt: isoTime(o.createdAt, 'createdAt'),
     updatedAt: isoTime(o.updatedAt, 'updatedAt'),
     settings: settings(o.settings, 'settings'),
@@ -616,10 +636,46 @@ export function makeBackup(data: AppData, exportedAt: ISODateTime, appVersion: s
 
 const BACKUP_FORMAT = 1;
 
-/** JSON.parse -> BackupFile shape -> migrate -> validate. */
+/** The largest backup text parseBackup reads, in UTF-16 units: about 100 MB of plain JSON. */
+export const MAX_BACKUP_CHARS = 100 * 1024 * 1024;
+
+/** What a backup may bring in. A crafted file can be valid yet hold thousands of habits, and every
+ *  render of Ngày grows with them. The counts sit far above anything built by hand (selectors assume
+ *  well under 200 items) and include retired habits and ended plans. Plan events, check-ins and run
+ *  entries get no count, because a heavy user legitimately logs thousands; the file size bounds them.
+ *  Only parseBackup applies these, never validateAppData: a document already stored always loads. */
+export const IMPORT_LIMITS = {
+  habits: 1000,
+  entries: 2000,
+  identities: 500,
+  breakPlans: 1000,
+  /** Any one string in the migrated document, record keys included, in UTF-16 units. */
+  textChars: 20_000,
+  /** The whole backup text, checked before JSON.parse. */
+  backupChars: MAX_BACKUP_CHARS,
+} as const;
+
+/** True when some string in `v`, a key or a value at any depth, is longer than `max`. `v` is a
+ *  validated document, so the depth is that of its shape. */
+function hasLongText(v: unknown, max: number): boolean {
+  if (typeof v === 'string') return v.length > max;
+  if (Array.isArray(v)) return v.some((x) => hasLongText(x, max));
+  if (isObj(v)) return Object.entries(v).some(([k, x]) => k.length > max || hasLongText(x, max));
+  return false;
+}
+
+function checkImportLimits(d: AppData): void {
+  for (const key of ['habits', 'entries', 'identities', 'breakPlans'] as const) {
+    if (Object.keys(d[key]).length > IMPORT_LIMITS[key]) fail(key);
+  }
+  if (hasLongText(d, IMPORT_LIMITS.textChars)) fail('$');
+}
+
+/** JSON.parse -> BackupFile shape -> migrate -> validate -> IMPORT_LIMITS -> the reload check. */
 export function parseBackup(
   text: string,
 ): { ok: true; data: AppData; exportedAt: ISODateTime } | { ok: false; reason: 'invalid' | 'newer' } {
+  if (text.length > IMPORT_LIMITS.backupChars) return { ok: false, reason: 'invalid' };
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -635,7 +691,12 @@ export function parseBackup(
     return { ok: false, reason: 'invalid' };
   }
   try {
-    return { ok: true, data: migrate(parsed.data), exportedAt: parsed.exportedAt };
+    const data = migrate(parsed.data);
+    checkImportLimits(data);
+    // The import is stored, and the next launch reads it back through JSON and validateAppData. A
+    // document that would not survive that trip is refused now, not found broken at the next launch.
+    validateAppData(JSON.parse(JSON.stringify(data)));
+    return { ok: true, data, exportedAt: parsed.exportedAt };
   } catch (e) {
     if (e instanceof DomainError && e.code === 'SCHEMA_NEWER') return { ok: false, reason: 'newer' };
     if (e instanceof DomainError) return { ok: false, reason: 'invalid' };

@@ -47,8 +47,10 @@ export function lowerFirst(s: string): string {
   return s.charAt(0).toLocaleLowerCase('vi') + s.slice(1);
 }
 
-/** Pieces are spliced into a sentence that adds its own punctuation. */
-const clause = (s: string) => s.trim().replace(/[.!?…;,:]+$/u, '').trim();
+/** Pieces are spliced into a sentence that adds its own punctuation. The lookbehind lets a match start
+ *  only where a run of marks starts: without it, a long run that does not end the text is retried from
+ *  each of its marks, which is quadratic and froze Ngày on a crafted statement. */
+const clause = (s: string) => s.trim().replace(/(?<![.!?…;,:])[.!?…;,:]+$/u, '').trim();
 
 /** The place as it reads after "ở": trailing punctuation and a leading "ở"/"tại" the user typed are
  *  dropped, so "ở nhà." gives "nhà" and copy that writes "ở {place}" never says "ở ở nhà".

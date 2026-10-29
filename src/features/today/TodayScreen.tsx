@@ -3,6 +3,7 @@ import { paths, useNav } from '../../app/routes';
 import { formatDateLong, relativeDays } from '../../copy/format';
 import { vi } from '../../copy/vi';
 import { dismissBackupReminder } from '../../domain/commands';
+import { own } from '../../domain/records';
 import { diffDays, logicalToday } from '../../domain/time';
 import { sleepEntry, wakeEntry } from '../../domain/scorecard';
 import { nextUp } from '../../domain/timeline';
@@ -105,8 +106,8 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   usePlanStartedFocus(listRef, sheet !== undefined);
   useSaveErrorNotice(saveState, demo);
 
-  const unknownHabit = sheet?.kind === 'habit' && data.habits[sheet.id] === undefined;
-  const unknownPlan = sheet?.kind === 'break' && data.breakPlans[sheet.id] === undefined;
+  const unknownHabit = sheet?.kind === 'habit' && own(data.habits, sheet.id) === undefined;
+  const unknownPlan = sheet?.kind === 'break' && own(data.breakPlans, sheet.id) === undefined;
   useEffect(() => {
     if (unknownHabit || unknownPlan || staleSuggest) go(paths.today, { replace: true });
   }, [unknownHabit, unknownPlan, staleSuggest, go]);

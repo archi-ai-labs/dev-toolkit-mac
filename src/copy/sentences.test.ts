@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LEADING_NAMES as DOMAIN_NAMES, lowerFirst as domainLowerFirst } from '../domain/text';
 import type { Candidate, CandidateReason } from '../domain/types';
+import { parseStatement } from '../features/break/guards';
+import { clause as wizardClause } from '../features/wizard/helpers';
 import {
   LEADING_NAMES,
   avoidLoggedLine,
@@ -395,5 +397,50 @@ describe('noteWithChip', () => {
     expect(noteWithChip('vừa tắt báo thức', 'Mệt')).toBe('vừa tắt báo thức, mệt');
     expect(noteWithChip('vừa ăn tối xong. ', 'Chán')).toBe('vừa ăn tối xong, chán');
     expect(noteWithChip('mệt,', 'Chán')).toBe('mệt, chán');
+  });
+});
+
+describe('trailing marks', () => {
+  // The trim before the lookbehind, kept only as the reference: same output, but a long run of marks
+  // that does not end the text made it quadratic.
+  const oldClause = (s: string) => s.trim().replace(/[.!?…;,:]+$/u, '').trim();
+
+  /** Fixed cases plus short strings over letters, spaces and marks, from a seeded LCG. */
+  function samples(): string[] {
+    let x = 7;
+    const r = () => {
+      x = (x * 1664525 + 1013904223) >>> 0;
+      return x / 2 ** 32;
+    };
+    const alphabet = ['a', 'đ', ' ', '.', ',', '!', '?', '…', ';', ':', '-'];
+    const random = Array.from({ length: 400 }, () =>
+      Array.from({ length: Math.floor(r() * 12) }, () => alphabet[Math.floor(r() * alphabet.length)]).join(''),
+    );
+    return ['Pha cà phê...', '...', 'a.b.', 'a!?', '…', 'x', '', ' đọc sách .  ', 'Hà Nội; ', 'a.,;:!?…', 'a . . .', ...random];
+  }
+
+  it('drops the same marks as before, here and in the wizard and plan copies', () => {
+    for (const s of samples()) {
+      expect(voteLine(s)).toBe(`+1 lần là người ${oldClause(s)}`);
+      expect(wizardClause(s)).toBe(oldClause(s));
+      expect(parseStatement(s).text).toBe(oldClause(s.normalize('NFC')));
+    }
+  });
+
+  it('stays linear on a long run of marks inside the text', () => {
+    const long = `a${'.'.repeat(200_000)}b`;
+    const runs: [string, () => unknown][] = [
+      ['identityParts', () => identityParts([long])],
+      ['placePhrase', () => placePhrase(long)],
+      ['habitRowName', () => habitRowName('action', long, long)],
+      ['wizard clause', () => wizardClause(long)],
+      ['parseStatement', () => parseStatement(long)],
+    ];
+    for (const [name, run] of runs) {
+      const started = performance.now();
+      run();
+      expect(performance.now() - started, name).toBeLessThan(500);
+    }
+    expect(placePhrase(long)).toBe(long);
   });
 });

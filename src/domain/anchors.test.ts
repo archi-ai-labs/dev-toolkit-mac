@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   anchorCandidates,
   anchorEnd,
+  anchorEnds,
   anchorKindOf,
   anchorLabel,
   anchorLocation,
@@ -19,8 +20,10 @@ import {
   stackTail,
   suggestReanchor,
   wouldCycle,
+  type DayStack,
 } from './anchors';
 import { isDomainError } from './errors';
+import { sortedEntries } from './scorecard';
 import {
   NOW_ISO,
   TODAY,
@@ -37,7 +40,7 @@ import {
   sleep,
   wake,
 } from './testFactories';
-import type { AppData, BreakPlan, Candidate, Rating, Schedule } from './types';
+import type { AnchorRef, AppData, BreakPlan, Candidate, Habit, Rating, Schedule } from './types';
 
 const entries = () => [
   wake({ label: 'Chuông báo thức reo', kind: 'event', location: 'phòng ngủ', rating: '=' }),
@@ -191,7 +194,164 @@ describe('childrenOf, dayStacks and stackTail', () => {
     expect(stackTail(data, entryRef('e2'), 'hC')?.id).toBe('hB');
     expect(stackTail(data, entryRef('e2'), 'hA')?.id).toBe('hD');
   });
+
+  it('gives the same answers as the recursive walks on random forests with loops, retired habits and ties', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const data = randomForest(seed);
+      const habits = Object.values(data.habits);
+      const shown = (stacks: DayStack[]) => stacks.map((s) => [s.entry.id, s.habits.map((h) => h.id)]);
+      expect(shown(dayStacks(data)), `seed ${seed}`).toEqual(shown(oldDayStacks(data)));
+      expect(habits.map((h) => effectiveTime(data, h)), `seed ${seed}`).toEqual(habits.map((h) => oldEffectiveTime(data, h)));
+
+      const refs: AnchorRef[] = [
+        ...Object.keys(data.entries).map(entryRef),
+        ...habits.map((h) => habitRef(h.id)),
+        entryRef('gone'),
+        habitRef('gone'),
+      ];
+      // One shared anchorEnds, asked in a scrambled order, keeps the ends it worked out along the way.
+      const scrambled = [...refs].sort((a, b) => hash(`${seed}${a.id}`) - hash(`${seed}${b.id}`));
+      const endOf = anchorEnds(data);
+      expect(scrambled.map(endOf), `seed ${seed}`).toEqual(scrambled.map((r) => oldAnchorEnd(data, r)));
+      expect(refs.map((r) => anchorEnd(data, r)), `seed ${seed}`).toEqual(refs.map((r) => oldAnchorEnd(data, r)));
+
+      for (const exclude of [undefined, habits[seed % Math.max(1, habits.length)]?.id]) {
+        expect(
+          refs.map((r) => stackTail(data, r, exclude)?.id),
+          `seed ${seed}`,
+        ).toEqual(refs.map((r) => oldStackTail(data, r, exclude)?.id));
+      }
+    }
+  });
+
+  it('orders a 20,000-deep chain without recursion, the same as the recursive walk', () => {
+    const depth = 20_000;
+    const chain = Array.from({ length: depth }, (_, i) =>
+      makeHabit({ id: `c${i}`, anchor: i === 0 ? entryRef('e1') : habitRef(`c${i - 1}`) }),
+    );
+    const data = makeData({ habits: chain });
+    const started = performance.now();
+    const stacks = dayStacks(data);
+    const endOf = anchorEnds(data);
+    const times = chain.map((h) => h.timeMin ?? endOf(h.anchor));
+    const tail = stackTail(data, entryRef('e1'));
+    const lastEnd = anchorEnd(data, habitRef(`c${depth - 1}`));
+    const elapsed = performance.now() - started;
+
+    // The recursive walk visits c0, c1, … in order; each habit starts 2 minutes after the one before.
+    expect(stacks.find((s) => s.entry.id === 'e1')?.habits.map((h) => h.id)).toEqual(chain.map((h) => h.id));
+    expect(times.every((t, i) => t === (hm(7) + 2 * i) % 1440)).toBe(true);
+    expect(tail?.id).toBe(`c${depth - 1}`);
+    expect(lastEnd).toBe((hm(7) + 2 * depth) % 1440);
+    expect(elapsed).toBeLessThan(2000);
+  });
 });
+
+// ---------- the recursive walks dayStacks, anchorEnd and stackTail replaced ----------
+// Kept here only, as the reference the iterative versions must match.
+
+const OLD_HABIT_MINUTES = 2;
+const oldWrapMin = (m: number) => ((m % 1440) + 1440) % 1440;
+
+function oldEndOf(data: AppData, ref: AnchorRef, seen: Set<string>): number | undefined {
+  if (ref.type === 'entry') {
+    const e = data.entries[ref.id];
+    return e?.timeMin === undefined ? undefined : oldWrapMin(e.timeMin + (e.durationMin ?? 0));
+  }
+  const h = data.habits[ref.id];
+  if (!h || seen.has(h.id)) return undefined;
+  seen.add(h.id);
+  const start = h.timeMin ?? oldEndOf(data, h.anchor, seen);
+  return start === undefined ? undefined : oldWrapMin(start + OLD_HABIT_MINUTES);
+}
+
+const oldAnchorEnd = (data: AppData, ref: AnchorRef) => oldEndOf(data, ref, new Set());
+const oldEffectiveTime = (data: AppData, h: Habit) => h.timeMin ?? oldEndOf(data, h.anchor, new Set([h.id]));
+
+function oldDayStacks(data: AppData): DayStack[] {
+  const seen = new Set<string>();
+  const collect = (ref: AnchorRef, out: Habit[]) => {
+    for (const h of childrenOf(data, ref)) {
+      if (seen.has(h.id)) continue;
+      seen.add(h.id);
+      out.push(h);
+      collect({ type: 'habit', id: h.id }, out);
+    }
+  };
+  return sortedEntries(data.entries).map((entry) => {
+    const habits: Habit[] = [];
+    collect({ type: 'entry', id: entry.id }, habits);
+    return { entry, habits };
+  });
+}
+
+function oldStackTail(data: AppData, ref: AnchorRef, excludeHabitId?: string): Habit | undefined {
+  let tail: Habit | undefined;
+  let cur = ref;
+  const seen = new Set<string>();
+  for (;;) {
+    const last = childrenOf(data, cur)
+      .filter((h) => h.id !== excludeHabitId && !seen.has(h.id))
+      .at(-1);
+    if (!last) return tail;
+    seen.add(last.id);
+    tail = last;
+    cur = { type: 'habit', id: last.id };
+  }
+}
+
+/** A deterministic hash, for a scrambled but repeatable order. */
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Up to 40 habits over a handful of entries, from a seeded LCG: anchors to entries (archived ones and
+ *  missing ones too), to other habits (itself, loops, missing ones), with few stackOrder and createdAt
+ *  values so ties are common, some retired, some with their own time, fractional entry durations. */
+function randomForest(seed: number): AppData {
+  let s = seed >>> 0;
+  const r = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)] as T;
+  const entryIds = ['e1', 'e2', 'e3', 'e4', 'e5'].slice(0, 1 + Math.floor(r() * 5));
+  const entries = [
+    wake(),
+    ...entryIds.map((id, i) =>
+      makeEntry({
+        id,
+        order: pick([2000, 3000, 3000, 4000]) + i,
+        ...(r() < 0.7 ? { timeMin: Math.floor(r() * 1440) } : {}),
+        ...(r() < 0.5 ? { durationMin: pick([0, 5, 2.5, 0.1, 30]) } : {}),
+        ...(r() < 0.15 ? { archivedAt: NOW_ISO } : {}),
+      }),
+    ),
+    sleep(),
+  ];
+  const count = Math.floor(r() * 41);
+  const habitIds = Array.from({ length: count }, (_, i) => `h${i}`);
+  const habits = habitIds.map((id) => {
+    const roll = r();
+    const anchor: AnchorRef =
+      roll < 0.4
+        ? entryRef(pick([...entryIds, 'wake', 'sleep', 'gone']))
+        : roll < 0.95
+          ? habitRef(pick(habitIds))
+          : habitRef('gone');
+    return makeHabit({
+      id,
+      anchor,
+      stackOrder: pick([0, 1, 1, 2]),
+      createdAt: pick(['2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z']),
+      lifecycle: pick(['active', 'active', 'paused', 'retired'] as const),
+      ...(r() < 0.2 ? { timeMin: Math.floor(r() * 1440) } : {}),
+    });
+  });
+  return makeData({ entries, habits });
+}
 
 describe('wouldCycle', () => {
   it('is true when the anchor chain reaches the habit', () => {

@@ -1,10 +1,10 @@
-import { anchorKindOf, anchorLabel, dayStacks, effectiveTime, issuesFor, type DayStack } from './anchors';
+import { anchorEnds, anchorKindOf, anchorLabel, dayStacks, issuesFor, type DayStack } from './anchors';
 import { livePlanFor, planRow } from './breakPlan';
 import { habitStats } from './rhythm';
 import { entryScheduledOn, isScheduled } from './schedule';
 import { gapPx, sleepEntry, wakeEntry } from './scorecard';
 import { dayRel, diffDays } from './time';
-import type { AppData, BreakPlan, DateKey, Habit, Id, Minute, TimelineItem } from './types';
+import type { AnchorRef, AppData, BreakPlan, DateKey, Habit, Id, Minute, TimelineItem } from './types';
 
 // The 24h day view. SPEC §8.8 rules 1–9, plus break-plan rows (SPEC §13.5).
 
@@ -89,14 +89,18 @@ function prepLinesByEntry(
   for (const h of [...stacks.flatMap((s) => s.habits), ...orphans]) {
     const easy = h.laws.easy;
     if (h.lifecycle !== 'active' || !isScheduled(h, today) || !easy?.attachToEntryId || !easy.prep.trim()) continue;
-    out.set(easy.attachToEntryId, [...(out.get(easy.attachToEntryId) ?? []), { habitId: h.id, text: easy.prep }]);
+    const line = { habitId: h.id, text: easy.prep };
+    const lines = out.get(easy.attachToEntryId);
+    if (lines) lines.push(line);
+    else out.set(easy.attachToEntryId, [line]);
   }
   return out;
 }
 
-function habitItem(data: AppData, h: Habit, today: DateKey): HabitItem {
+/** `endOf` is one anchorEnds(data) for the whole day, so each chain is walked once, not once per row. */
+function habitItem(data: AppData, h: Habit, today: DateKey, endOf: (ref: AnchorRef) => Minute | undefined): HabitItem {
   const stats = habitStats(data, h, today);
-  const timeMin = effectiveTime(data, h);
+  const timeMin = h.timeMin ?? endOf(h.anchor);
   const attractive = h.laws.attractive;
   return {
     kind: 'habit',
@@ -122,6 +126,7 @@ export function buildTimeline(
 ): TimelineItem[] {
   const { dayStartMin } = data.settings;
   const stacks = dayStacks(data);
+  const endOf = anchorEnds(data);
   const placed = new Set(stacks.flatMap((s) => s.habits.map((h) => h.id)));
   const orphans = Object.values(data.habits)
     .filter((h) => h.lifecycle !== 'retired' && !placed.has(h.id))
@@ -173,7 +178,7 @@ export function buildTimeline(
       gapBeforePx: compressed ? 0 : gapPx(delta),
       ...(plan ? { plan: planRow(data, plan, today) } : {}),
     });
-    for (const h of habits) items.push(habitItem(data, h, today));
+    for (const h of habits) items.push(habitItem(data, h, today, endOf));
   }
 
   // Rule 6.

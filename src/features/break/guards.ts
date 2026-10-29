@@ -3,6 +3,7 @@ import { planCueLine } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { BREAK_STEPS } from '../../domain/breakDraft';
 import { canStartPlan, isLive, livePlanFor, planTopic, reviewDue } from '../../domain/breakPlan';
+import { own } from '../../domain/records';
 import { sameText } from '../../domain/text';
 import type { AppData, BreakDraft, BreakPlan, BreakStep, DateKey, Id, PlanTaskLever, ScorecardEntry } from '../../domain/types';
 
@@ -22,7 +23,7 @@ export type WizardGuard =
 
 /** BW, in the route table's order: entry gone, canStartPlan refusals, the draft, the step. */
 export function wizardGuard(data: AppData, draft: BreakDraft | null, entryId: Id, step: string): WizardGuard | null {
-  const entry = data.entries[entryId];
+  const entry = own(data.entries, entryId);
   if (!entry || entry.archivedAt) return { kind: 'replace', to: paths.today };
   const can = canStartPlan(data, entryId);
   if (!can.ok) {
@@ -40,7 +41,7 @@ export function wizardGuard(data: AppData, draft: BreakDraft | null, entryId: Id
 
 /** B2: unknown plan -> '/'; ended plan or unknown part -> the plan sheet. */
 export function planEditGuard(data: AppData, id: Id, part: string): string | null {
-  const plan = data.breakPlans[id];
+  const plan = own(data.breakPlans, id);
   if (!plan) return paths.today;
   if (!isLive(plan) || !isEditPart(part)) return paths.breakPlan(id);
   return null;
@@ -48,7 +49,7 @@ export function planEditGuard(data: AppData, id: Id, part: string): string | nul
 
 /** B3: unknown plan -> '/'; not active, or no review due -> the plan sheet. */
 export function planReflectGuard(data: AppData, id: Id, today: DateKey): string | null {
-  const plan = data.breakPlans[id];
+  const plan = own(data.breakPlans, id);
   if (!plan) return paths.today;
   if (!isLive(plan) || !reviewDue(plan, today)) return paths.breakPlan(id);
   return null;
@@ -56,7 +57,7 @@ export function planReflectGuard(data: AppData, id: Id, today: DateKey): string 
 
 /** B4: unknown plan -> '/'; ended -> the plan sheet; neither partner nor consequence -> its edit part. */
 export function planContractGuard(data: AppData, id: Id): string | null {
-  const plan = data.breakPlans[id];
+  const plan = own(data.breakPlans, id);
   if (!plan) return paths.today;
   if (!isLive(plan)) return paths.breakPlan(id);
   if (!hasContract(plan)) return paths.breakEdit(id, 'contract');
@@ -104,7 +105,8 @@ export function parseStatement(raw: string): { kind?: StatementKind; text: strin
   let text = raw.normalize('NFC').trim();
   const typed = PREFIXES.find(([, re]) => re.test(text));
   if (typed) text = text.replace(typed[1], '');
-  return { kind: typed?.[0], text: text.trim().replace(/[.!?…;,:]+$/u, '').trim() };
+  // The lookbehind starts the match only where the run of marks starts: linear on a long inner run.
+  return { kind: typed?.[0], text: text.trim().replace(/(?<![.!?…;,:])[.!?…;,:]+$/u, '').trim() };
 }
 
 export const cleanStatementText = (raw: string): string => parseStatement(raw).text;

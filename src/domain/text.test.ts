@@ -476,3 +476,59 @@ describe('keywords', () => {
     expect(first('')).toBe(false);
   });
 });
+
+describe('trailing trims', () => {
+  /** Short strings over two letters, spaces and every trimmed mark, from a seeded LCG. */
+  function samples(n: number): string[] {
+    let x = 11;
+    const r = () => {
+      x = (x * 1664525 + 1013904223) >>> 0;
+      return x / 2 ** 32;
+    };
+    const alphabet = ['x', 'y', ' ', '.', ',', ';', ':', '!', '?', '…', '-', '–', '—'];
+    return Array.from({ length: n }, () =>
+      Array.from({ length: Math.floor(r() * 10) }, () => alphabet[Math.floor(r() * alphabet.length)]).join(''),
+    );
+  }
+
+  it('samePlace compares the same places as before', () => {
+    // placeKey before the lookbehind, kept only as the reference.
+    const oldKey = (s: string) =>
+      normalizeVi(s)
+        .replace(/[.!?…;,:]+$/u, '')
+        .trim()
+        .replace(/^(?:ở|tại)(?:\s+|$)/u, '');
+    const oldSame = (a: string, b: string) => oldKey(a) !== '' && oldKey(a) === oldKey(b);
+    const places = [...samples(80), 'ở nhà.', 'nhà', 'Tại bàn ăn!?', 'bàn ăn'].flatMap((s) => [s, `ở ${s}`]);
+    for (const a of places) for (const b of places) expect(samePlace(a, b), `${a} | ${b}`).toBe(oldSame(a, b));
+  });
+
+  it('the "Chuẩn bị để …" fallback drops the same trailing separators as before', () => {
+    for (const b of samples(400)) {
+      const core = b.replace(/\s+/gu, ' ').trim().replace(/[\s,.;:\-–—]+$/u, '');
+      expect(suggestTwoMinute(b), b).toEqual(core ? [`Chuẩn bị để ${core}`] : []);
+    }
+  });
+
+  it('a time at the end of a line leaves the label without its separators', () => {
+    expect(parseTimedLine('đánh răng, 6:45')).toEqual({ label: 'Đánh răng', timeMin: 405 });
+    expect(parseTimedLine('đánh răng - ; 6:45')).toEqual({ label: 'Đánh răng', timeMin: 405 });
+    expect(parseTimedLine('a.b – 6:45')).toEqual({ label: 'A.b', timeMin: 405 });
+    expect(parseTimedLine(', ; 6:45')).toEqual({ label: ', ; 6:45' });
+  });
+
+  it('stays linear on a long run of separators inside the text', () => {
+    const marks = `a${'.'.repeat(200_000)}b`;
+    const separators = `a${' ,'.repeat(100_000)}b`;
+    const runs: [string, () => unknown][] = [
+      ['samePlace', () => samePlace(marks, 'nhà')],
+      ['suggestTwoMinute', () => suggestTwoMinute(separators)],
+      ['parseTimedLine', () => parseTimedLine(`${separators} 6:45`)],
+    ];
+    for (const [name, run] of runs) {
+      const started = performance.now();
+      run();
+      expect(performance.now() - started, name).toBeLessThan(500);
+    }
+  });
+});
