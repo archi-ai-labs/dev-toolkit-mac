@@ -524,14 +524,14 @@ Keys, all prefixed `ah:` (from `config.STORAGE_PREFIX`):
 | `ah:profile` | `'real' \| 'demo'` |
 | `ah:data:real` / `ah:data:demo` | `AppData` JSON |
 | `ah:draft` | `HabitDraft` JSON |
-| `ah:backup:<reason>:<iso>` | raw snapshots, reason ∈ `premigrate`, `preimport`, `corrupt`; keep the newest 3 per reason. Older builds also wrote `prewipe`; a launch deletes any such key it finds |
+| `ah:backup:<reason>:<iso>` | raw snapshots, reason ∈ `premigrate`, `preimport`, `corrupt`; keep the newest 3 per reason. Older builds also wrote `prewipe`; a launch deletes any such key it finds, after the old-wipe check in Hydrate step 2 |
 | localStorage `ah:theme` | first-paint theme only, read synchronously in `index.html`, wrapped in try/catch |
 
 If the KV falls back to memory, a persistent, polite banner is shown: *"Dữ liệu hiện chỉ được giữ trong phiên này. Bạn có thể xuất bản sao lưu trong Cài đặt."*
 
 **Hydrate (`store/persistence.ts`)**
 1. Read `ah:profile`, then `ah:data:<profile>`.
-2. If the key is missing, create a fresh `emptyData(ctx)` and send the user to onboarding. A launch on IndexedDB first adopts a document that a localStorage-fallback launch left behind, both when the key is missing and when it holds only an untouched first-run document (SPEC §7 "Storage keys").
+2. If the key is missing, create a fresh `emptyData(ctx)` and send the user to onboarding. A launch on IndexedDB first adopts a document that a localStorage-fallback launch left behind, both when the key is missing and when it holds only an untouched first-run document (SPEC §7 "Storage keys"). The localStorage copies go once the adopted document is stored; when that first write fails, they go after the first later write of the real document that lands. An older build's wipe never touched localStorage, so before it reads the document, whichever profile opens, a launch removes that document when the newest `prewipe` key is later than its `updatedAt` (compared as times): the wipe wins over the rescue.
 3. If `JSON.parse` or validation fails, save the raw value under `backup:corrupt`. Enter `status: 'recovery'`, a screen offering *"Tải dữ liệu gốc"* (raw export) and *"Bắt đầu lại"*. Never overwrite silently.
 4. If `schemaVersion < SCHEMA_VERSION`, save the raw value under `backup:premigrate`, then `migrate()`, `validate()`, save.
 5. If `schemaVersion > SCHEMA_VERSION` (an older cached app meeting newer data), enter `status: 'readOnly'`. Block every write and call `updateSW(true)`. Copy: *"Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục."*
@@ -573,7 +573,7 @@ Rules:
   - Afterwards set `progress.lastExportAt`.
 - Import: `<input type="file" accept="application/json,.json">` (works in a Capacitor webview), then `parseBackup()` → `migrate` → `validate`, then the import limits and the reload check (SPEC §7 "Import limits").
 - Show a preview with counts (*"12 việc trong ngày, 3 thói quen, 84 lần đã làm"*) and confirm **replace**. Merge is out of scope for v1.
-- A `preimport` backup is written before the replace, and the replace runs only once that copy is stored. When the store is full, the import is refused and nothing changes: no older snapshot is deleted to make room. Start over on the recovery screen needs its `corrupt` copy the same way.
+- A `preimport` backup is written before the replace, and the replace runs only once that copy is stored. When the store has no room for that copy, the import is refused and nothing changes: no older snapshot is deleted to make room. If the copy fits but the new document does not, the import is kept in memory like any failed save: the save-error banner shows and the write is retried. Start over on the recovery screen needs its `corrupt` copy the same way.
 
 **Seed / demo data.**
 - `domain/seed.ts: makeDemoData(today, newId): AppData` builds a typical day for a Vietnamese engineer (about 18 entries, mixed ratings, two `event`s), 2 identities, and 3 habits:

@@ -282,6 +282,98 @@ describe('a document a localStorage launch left behind, once IndexedDB opens', (
       expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
     });
 
+    it('clears the localStorage copies once a retry stores the document whose first write failed', async () => {
+      const kv = await openKV();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      idbControl.set = 'reject';
+      await initPersistence(kv);
+      expect(state().saveState).toBe('error');
+      expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
+      idbControl.set = 'ok';
+      await vi.advanceTimersByTimeAsync(5000);
+      await vi.waitFor(() => expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']));
+      expect(state().saveState).toBe('idle');
+      expect(await storedRev()).toBe(41);
+      expect(await idb.get('nep:draft')).toBe(JSON.stringify(DRAFT));
+    });
+
+    it('clears them when the demo, opened while that write was failing, stores the document', async () => {
+      const kv = await openKV();
+      idbControl.set = 'reject';
+      await initPersistence(kv);
+      await switchProfile('demo');
+      expect(state().profile).toBe('demo');
+      expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
+      idbControl.set = 'ok';
+      await flush();
+      expect(await storedRev()).toBe(41);
+      expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']);
+    });
+
+    describe('after an older build wiped IndexedDB, which left localStorage as it was', () => {
+      const WIPED = '2026-10-15T00:00:00.000Z';
+
+      beforeEach(async () => {
+        // That wipe stored a copy of the document it replaced, then the empty document.
+        await idb.set(`nep:backup:prewipe:${WIPED}`, JSON.stringify({ ...userDoc(), rev: 500 }));
+        await idb.set('nep:data:real', JSON.stringify({ ...emptyData(WIPED), rev: 501 }));
+      });
+
+      it('opens onboarding and removes the localStorage copies, so the next launch does too', async () => {
+        await initPersistence(await openKV());
+        expect(state().status).toBe('ready');
+        expect(state().data.progress.onboardingStep).toBe('welcome');
+        expect(state().data.identities).toEqual({});
+        expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']);
+        // The prewipe copy still goes, after the check that needed it.
+        expect(await idb.keys('nep:backup:prewipe:')).toEqual([]);
+        expect(await storedRev()).toBe(501);
+        stopPersistence();
+        reset();
+        await initPersistence(await openKV());
+        expect(state().data.progress.onboardingStep).toBe('welcome');
+        expect(state().data.identities).toEqual({});
+      });
+
+      it('is honoured on a launch into the demo, which deletes the prewipe copy before the user leaves it', async () => {
+        await idb.set('nep:profile', 'demo');
+        await initPersistence(await openKV());
+        expect(state().profile).toBe('demo');
+        expect(await idb.keys('nep:backup:prewipe:')).toEqual([]);
+        expect(localStorage.getItem('nep:data:real')).toBeNull();
+        await switchProfile('real');
+        expect(state().data.progress.onboardingStep).toBe('welcome');
+        expect(state().data.identities).toEqual({});
+        expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']);
+      });
+
+      it('counts a prewipe copy left in localStorage too', async () => {
+        await idb.del(`nep:backup:prewipe:${WIPED}`);
+        localStorage.setItem(`nep:backup:prewipe:${WIPED}`, JSON.stringify(userDoc()));
+        await initPersistence(await openKV());
+        expect(state().data.progress.onboardingStep).toBe('welcome');
+        expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']);
+      });
+
+      it('compares the times, not the strings, of the wipe and the last edit', async () => {
+        // 2026-10-14T23:00Z, an hour before the wipe, though as a string it sorts after it.
+        localStorage.setItem('nep:data:real', JSON.stringify({ ...userDoc(), updatedAt: '2026-10-15T06:00:00.000+07:00' }));
+        await initPersistence(await openKV());
+        expect(state().data.progress.onboardingStep).toBe('welcome');
+        expect(localStorage.getItem('nep:data:real')).toBeNull();
+      });
+
+      it('still moves a document last edited after that wipe', async () => {
+        const later = { ...userDoc(), updatedAt: '2026-10-20T00:00:00.000Z' };
+        localStorage.setItem('nep:data:real', JSON.stringify(later));
+        await initPersistence(await openKV());
+        expect(state().data.identities.i1?.statement).toBe('đọc sách');
+        expect(await storedRev()).toBe(502);
+        expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']);
+        expect(await idb.keys('nep:backup:prewipe:')).toEqual([]);
+      });
+    });
+
     it('is checked when the user leaves the demo a launch opened into', async () => {
       await idb.set('nep:profile', 'demo');
       await initPersistence(await openKV());

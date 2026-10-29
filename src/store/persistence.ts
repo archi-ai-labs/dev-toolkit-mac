@@ -108,6 +108,10 @@ interface Session {
   markerAtLaunch: boolean;
   /** Set once this localStorage session found its data moved into IndexedDB; it never saves again. */
   moved: boolean;
+  /** Set when adoptLegacyLocal's write did not land: the localStorage copies go after the first
+   *  later write of the real document that does (clearAdoptedCopies). Only an IndexedDB session
+   *  adopts, so only one sets it. */
+  adoptedCopiesLeft: boolean;
 }
 
 let session: Session | null = null;
@@ -223,6 +227,18 @@ function revOf(raw: string | undefined): number {
     return typeof rev === 'number' && Number.isFinite(rev) ? Math.min(rev, OUTSIDE_REV_CAP) : 0;
   } catch {
     return 0;
+  }
+}
+
+/** updatedAt of a stored document in ms, without validating it; NaN when unknown. Compared as a
+ *  time, not as a string: an imported or migrated updatedAt need not be a UTC 'Z' string. */
+function editedAtOf(raw: string | undefined): number {
+  if (raw === undefined) return NaN;
+  try {
+    const at = (JSON.parse(raw) as { updatedAt?: unknown } | null)?.updatedAt;
+    return typeof at === 'string' ? Date.parse(at) : NaN;
+  } catch {
+    return NaN;
   }
 }
 
@@ -347,6 +363,7 @@ async function writeData(s: Session): Promise<void> {
   broadcastRev(data.rev, profile);
   // A draft removal waits for the document that absorbed it (see writeDraft).
   await writeDraft(s);
+  if (profile === 'real') await clearAdoptedCopies(s);
 }
 
 /** While the demo is open, keeps trying to store a real document whose save was failing when the
@@ -370,6 +387,7 @@ async function writeParkedReal(s: Session): Promise<boolean> {
   if (session !== s || s.real !== real) return true;
   s.real = { data: real.data, saved: true };
   broadcastRev(real.data.rev, 'real');
+  await clearAdoptedCopies(s);
   return true;
 }
 
@@ -425,7 +443,8 @@ async function snapshot(kv: KVStore, reason: SnapshotReason, raw: string): Promi
  *  now, so nothing rotates them out) and no screen reads: each holds data the user asked to delete.
  *  From the store in use, and from localStorage too when that is not it, since a wipe on a launch
  *  that fell back there left its copy there. Every other key stays: the localStorage document may
- *  still be adopted (adoptLegacyLocal), or be another tab's live store. */
+ *  still be adopted (adoptLegacyLocal), or be another tab's live store. One that such a wipe came
+ *  after was already removed (honourOldWipe), since these keys are the only sign of the wipe. */
 async function deleteOldWipeCopies(s: Session): Promise<void> {
   const prefix = `${KEYS.backups}prewipe:`;
   const stores = s.kv.kind === 'localstorage' ? [s.kv] : [s.kv, legacyLocalStore()];
@@ -451,6 +470,43 @@ async function clearLegacyLocal(): Promise<void> {
     const keys = await ls.keys(prefix).catch(() => [] as string[]);
     for (const k of keys) await ls.del(k).catch(() => {});
   }
+}
+
+/** The localStorage copies adoptLegacyLocal could not remove because its write failed go after the
+ *  first later write of the real document that lands, from writeData or, while the demo is open,
+ *  writeParkedReal. Kept, they would open as the user's data, older than IndexedDB's, on a later
+ *  launch that falls back to localStorage, and that launch's edits would be stranded there. */
+async function clearAdoptedCopies(s: Session): Promise<void> {
+  if (!s.adoptedCopiesLeft || session !== s) return;
+  s.adoptedCopiesLeft = false;
+  await clearLegacyLocal();
+}
+
+/** An older build's wipe wrote a 'prewipe' copy and the empty document into its store and never
+ *  touched localStorage, so a document a fallback launch had left there stayed (adoptLegacyLocal).
+ *  When the newest prewipe key, in either store, is later than that document's last edit, the user
+ *  asked for it to go: its copies are removed before deleteOldWipeCopies takes away the only sign of
+ *  the wipe, so no later path adopts it (this launch, leaving the demo it opened into, the next
+ *  launch). A wipe older than that edit says nothing about the document, which may still be adopted.
+ *  Runs first on a launch whatever profile opens, and only where localStorage is not the store in
+ *  use, as for deleteOldWipeCopies. */
+async function honourOldWipe(s: Session): Promise<void> {
+  if (s.kv.kind === 'localstorage') return;
+  const ls = legacyLocalStore();
+  // Listing reads no value: a launch with no document left in localStorage, nearly every one, stops
+  // here without a call to IndexedDB.
+  if (!ls || (await ls.keys(KEYS.data('real')).catch(() => [] as string[])).length === 0) return;
+  const prefix = `${KEYS.backups}prewipe:`;
+  const wipes: number[] = [];
+  for (const kv of [s.kv, ls]) {
+    for (const k of await kv.keys(prefix).catch(() => [] as string[])) wipes.push(Date.parse(k.slice(prefix.length)));
+  }
+  const wipedAt = Math.max(-Infinity, ...wipes.filter(Number.isFinite));
+  if (wipedAt === -Infinity) return;
+  const raw = await ls.get(KEYS.data('real')).catch(() => undefined);
+  // An undated document does not decode, so it is never adopted and is left alone.
+  if (session !== s || !(wipedAt > editedAtOf(raw))) return;
+  await clearLegacyLocal();
 }
 
 /** snapshot, or throw: the destructive step that follows is only allowed with its copy in place. */
@@ -594,9 +650,10 @@ function untouched(data: AppData): boolean {
 /** IndexedDB opened and holds no document, but localStorage does: an earlier launch fell back to it
  *  (an IndexedDB open that hung, kv.ts) and the user kept going there. That document is stored into
  *  IndexedDB like any save, and once it is there the localStorage copies go, so the data neither
- *  hides behind onboarding nor outlives a wipe. A value that does not decode is left alone, and so
- *  are the copies while the write is failing (the wipe still removes them). Returns false when
- *  nothing was adopted.
+ *  hides behind onboarding nor outlives a wipe. A value that does not decode is left alone. While
+ *  the write is failing the copies stay, and they go after the first later write that lands
+ *  (clearAdoptedCopies); the wipe still removes them. A document an older build's wipe came after
+ *  is never met here: honourOldWipe removed it at launch. Returns false when nothing was adopted.
  *
  *  `replacing` is the raw IndexedDB document when there is one, which must be untouched: an older
  *  build met the empty IndexedDB with onboarding and stored that first-run document, stranding the
@@ -624,7 +681,9 @@ async function adoptLegacyLocal(s: Session, replacing?: string): Promise<boolean
   // A draft from localStorage is not in IndexedDB yet: writeData stores it after the document.
   if (!own) s.lastSavedDraft = null;
   await enqueue(s, () => writeData(s));
-  if (session === s && s.lastSavedData === data) await clearLegacyLocal();
+  if (session !== s) return true;
+  if (s.lastSavedData === data) await clearLegacyLocal();
+  else s.adoptedCopiesLeft = true;
   return true;
 }
 
@@ -850,6 +909,7 @@ export async function initPersistence(kv?: KVStore): Promise<void> {
     real: null,
     markerAtLaunch: dataLivesInIndexedDB(),
     moved: false,
+    adoptedCopiesLeft: false,
   };
   session = s;
   useAppStore.setState({ storageKind: store.kind });
@@ -867,6 +927,9 @@ export async function initPersistence(kv?: KVStore): Promise<void> {
  *  profile, and any other unexpected failure shows the recovery screen (whose "Bắt đầu lại" still
  *  snapshots the stored value before replacing it). */
 async function hydrate(s: Session, profile: Profile): Promise<void> {
+  // Before any load can adopt the localStorage document, and before any prewipe key is deleted.
+  await honourOldWipe(s);
+  if (session !== s) return;
   try {
     await loadProfile(s, profile);
     return;
@@ -949,7 +1012,8 @@ async function currentRealRaw(s: Session): Promise<string | undefined> {
  *  copy other tabs may hold, so they adopt it: this tab's, the stored one (another tab may have
  *  saved a newer one) and, capped, the file's own, the only hint left when the stored value does not
  *  parse. The stale draft is dropped. Throws, and changes nothing, when the snapshot cannot be
- *  written. */
+ *  written. When the snapshot is stored but the new document is not, the import stays in memory
+ *  with the save error and is retried like any save (writeAndAdopt). */
 export async function replaceAll(data: AppData): Promise<void> {
   const s = requireSession();
   await flushWritable();
