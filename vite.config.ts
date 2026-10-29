@@ -2,6 +2,8 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { cspPlugin } from './build/csp.ts';
+import { guardOpenInEditor } from './build/devGuards.ts';
 
 // Product name and colours: src/config.ts APP_NAME and SPEC §9 tokens. They are repeated here
 // because the config is type-checked on its own (tsconfig.node.json) and cannot import app code.
@@ -49,8 +51,12 @@ export default defineConfig({
       },
       devOptions: { enabled: false },
     }),
+    // After VitePWA: the policy must hash the final HTML (build/csp.ts).
+    cspPlugin(),
+    guardOpenInEditor(),
   ],
-  server: { host: true },
+  // No server.host: dev and preview listen on localhost only, and preview.host falls back to
+  // server.host. The phone on Wi-Fi uses `npm run dev:lan` (README).
   test: {
     projects: [
       {
@@ -58,7 +64,7 @@ export default defineConfig({
         test: {
           name: 'domain',
           environment: 'node',
-          include: ['src/domain/**/*.test.ts', 'src/copy/**/*.test.ts'],
+          include: ['src/domain/**/*.test.ts', 'src/copy/**/*.test.ts', 'build/**/*.test.ts'],
         },
       },
       {

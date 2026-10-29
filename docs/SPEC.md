@@ -998,6 +998,7 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
    - `Sửa ngày bình thường` → `/edit-day`.
 3. **Dữ liệu**
    - `Sao lưu ra tệp`, with the line "Dữ liệu chỉ nằm trên máy này" and, at the right, when the last backup was: "Chưa có", "Hôm nay" or "{n} ngày trước" (read as "Lần sao lưu gần nhất: …"). Before the first backup a yellow "!" (`--color-attention`) follows it. The tap makes the backup: the toast "Đã tạo tệp sao lưu." and `lastExportAt` is set. In the demo the line is "Bạn đang xem dữ liệu mẫu. Tệp sao lưu tạo từ đây vẫn chứa dữ liệu thật của bạn, không có dữ liệu mẫu." and no date shows.
+     - The backup file is pretty-printed JSON with no password: anyone who gets the file, in a chat or a cloud folder, can read every entry, statement and plan note. The UI says so in a few words beside the backup (`vi.settings.data`); encryption is not offered, because a forgotten passphrase would lose the data.
    - `Khôi phục từ tệp` → `/settings/import`.
    - `Xem thử dữ liệu mẫu`, or `Thoát dữ liệu mẫu` in the demo profile. Outside the demo, its line is "Dữ liệu thật của bạn được giữ riêng và không thay đổi khi bạn xem dữ liệu mẫu."
    - Under the card, iOS Safari non-standalone only: "Dùng Nếp từ màn hình chính" with its body and `Sao lưu ra tệp`.
@@ -1005,15 +1006,16 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
 4. **Phương pháp**
    - `Về phương pháp` → `/about`.
 5. **`Xóa toàn bộ dữ liệu`**, a row apart in `--color-danger`, with no group heading.
-   - A dialog "Xóa toàn bộ dữ liệu trên máy này?" with the body "Mọi việc, thói quen và các lần đã ghi trên máy này sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.", and `Xóa toàn bộ` and `Hủy`. No screen restores the `prewipe` snapshot, so the copy promises no kept copy.
-   - It writes a `prewipe` backup, resets to `emptyData`, and goes to `/onboarding`.
+   - A dialog "Xóa toàn bộ dữ liệu trên máy này?" with the body "Mọi việc, thói quen và các lần đã ghi trên máy này sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.", and `Xóa toàn bộ` and `Hủy`. The wipe keeps no copy, and the copy promises none.
+   - It resets to `emptyData`, deletes every `nep:backup:*` snapshot (`premigrate`, `preimport`, `prewipe` and `corrupt` alike, so no `prewipe` copy outlives the wipe), removes any document an earlier localStorage-fallback launch left in localStorage (§7 storage keys), and goes to `/onboarding`.
+   - Deleting from IndexedDB or localStorage is not a secure erase: the bytes can stay on disk until the browser compacts its files.
 6. **Credit line** (Phụ Chì): "Ứng dụng dựa trên các ý tưởng trong sách Atomic Habits của James Clear. Nội dung được viết lại theo cách hiểu riêng, không trích nguyên văn."
 
 ### T3a Khôi phục từ tệp (`#/settings/import`)
 
 1. Title "Khôi phục từ tệp", body "Chọn tệp sao lưu .json đã tạo từ Nếp.", button `Chọn tệp` (`<input type="file" accept="application/json,.json">`).
 2. The file is checked with `parseBackup` → `migrate` → `validate`:
-   - Invalid JSON or shape: "Tệp này không phải bản sao lưu hợp lệ." with `Chọn tệp khác`.
+   - Invalid JSON or shape, or a file over the import limits (§7 "Import limits"): "Nếp không đọc được tệp này. Hãy chọn tệp sao lưu có tên bắt đầu bằng “nep-sao-luu”." with `Chọn tệp khác`. A file over 100 MB gets the same message without being read.
    - A newer schema: "Bản sao lưu này được tạo bởi phiên bản mới hơn. Hãy cập nhật ứng dụng rồi thử lại."
 3. The preview shows:
    - "Bản sao lưu ngày {dd/MM/yyyy}: {e} việc trong ngày, {h} thói quen, {c} lần đã làm."
@@ -1070,9 +1072,10 @@ A list of card titles as 56px rows, then one screen per card: title, body, and a
   - Title "Không đọc được dữ liệu đã lưu".
   - Body "Dữ liệu gốc vẫn được giữ nguyên trên máy. Bạn có thể tải về để giữ lại, rồi khôi phục từ một bản sao lưu hoặc bắt đầu lại."
   - Buttons: `Tải dữ liệu gốc`, `Khôi phục từ tệp`, and `Bắt đầu lại` (keeps the `corrupt` backup).
+  - `Bắt đầu lại` asks first, in the same dialog component as the wipe, with `Bắt đầu lại` and `Hủy`. Its body says the unreadable data will no longer open in Nếp and suggests `Tải dữ liệu gốc` first; the strings are in `vi.status.recovery`. `Hủy` changes nothing, and only the confirm calls `startFresh`.
 - **Read-only** (`status: 'readOnly'`): "Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục." with `Tải lại`.
 - **Update available** (toast, never shown while the hash starts with `#/new/`, `#/onboarding`, `#/break/new/`, `#/review/` or `#/scorecard/again`): "Đã có bản cập nhật." with `Tải lại`.
-- **ErrorBoundary:** "Đã có lỗi khi hiển thị màn hình này. Dữ liệu của bạn không bị ảnh hưởng." with `Về Ngày` and `Tải dữ liệu gốc`.
+- **ErrorBoundary:** "Đã có lỗi khi hiển thị màn hình này. Dữ liệu của bạn không bị ảnh hưởng." with `Về mục Ngày`, `Mở Cài đặt` and `Tải dữ liệu gốc`. The boundary sits inside the shell, around the routed screen, so the tab bar stays on screen and a tap on another tab clears the error. `Mở Cài đặt` reaches `Xóa toàn bộ dữ liệu` and `Khôi phục từ tệp` even when stored data makes Ngày, the installed app's start screen, throw on every launch.
 
 ---
 
@@ -1608,8 +1611,25 @@ export type TimelineItem =
 | `nep:profile` | `'real' \| 'demo'` |
 | `nep:data:real`, `nep:data:demo` | `AppData` JSON string |
 | `nep:draft` | `HabitDraft` JSON |
-| `nep:backup:<premigrate\|preimport\|prewipe\|corrupt>:<iso>` | Raw snapshots, newest 3 kept per reason |
+| `nep:backup:<premigrate\|preimport\|prewipe\|corrupt>:<iso>` | Raw snapshots, newest 3 kept per reason. No screen reads them back. `Xóa toàn bộ` deletes every one of them, so none outlives a wipe (T3 item 5) |
 | localStorage `nep:theme` | First-paint theme, read in `index.html` inside try/catch |
+| localStorage `nep:data:*`, `nep:draft*`, `nep:backup:*` | Written only by a launch whose store fell back to localStorage (IndexedDB hung or failed). When a later launch opens IndexedDB and finds no `nep:data:real` there, it adopts the localStorage document into IndexedDB instead of starting onboarding, then removes these localStorage keys. `Xóa toàn bộ` removes them too. `nep:theme` and the store marker `nep:kv` stay |
+
+**Import limits.** `parseBackup` refuses a backup over any of these limits with the existing "invalid" message (T3a, and the restore on the recovery screen). The cost of building Ngày grows faster than linearly with the number of habits, and a crafted file with thousands of them froze or crashed that screen on every launch. The limits sit far above anything a person creates in the UI.
+
+| What | Limit |
+|---|---|
+| Habits, retired ones included | 1,000 |
+| Scorecard entries | 2,000 |
+| Identities | 500 |
+| Break plans | 1,000 |
+| Any text field | 20,000 characters |
+| The backup file | 100 MB, checked from the file's size before it is read |
+
+- Only an import is checked against them. A stored document over a limit still loads at launch, so data already on the device never lands on the recovery screen because of them.
+- Lists that grow with use (plan events, check-ins, run entries) have no count of their own; the file-size limit bounds them.
+- Validation refuses a record key or reference named after an `Object.prototype` member (`constructor`, `toString`, `__proto__`, `hasOwnProperty`, `valueOf` and the rest), because the app relies on `data.habits[id]` being `undefined` for an unknown id. App ids are UUIDs or fixed seed ids such as `hb-read` and `baseline`, so no real document holds one.
+- Validation clamps `rev` to 2^50. At 2^53 adding 1 no longer changes the value, so other tabs would stop adopting newer revisions and each tab's autosave would overwrite the other's edits.
 
 **Schema version and migrations**
 - `SCHEMA_VERSION = 3` since v1.2. `migrations.ts` exports `MIGRATIONS: readonly Migration[]` and `migrate(raw)`, as in the architecture. v1 shipped version 1 with no migrations; v1.1 adds `MIGRATIONS[0]` (v1 → v2), which drops `entries.*.breakPlanId` and resets `breakPlans` to `{}` (§13.3). v1.2 adds `MIGRATIONS[1]` (v2 → v3), which starts `weeklyReviews` empty and gives a document with onboarding done a baseline run (`BASELINE_RUN_ID`) of its entries as last saved (§14.3). `BackupFile.format` stays 1.
@@ -2159,15 +2179,16 @@ import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 ## 10. Tech
 
 **Dependencies:** exactly the architecture's §1 pins, with `@fontsource-variable/fraunces` removed.
-- Runtime: react, react-dom 19.3.0; wouter 3.13.0; zustand 5.0.15; idb-keyval 6.3.0; @fontsource/be-vietnam-pro 5.3.0.
+- Runtime: react, react-dom 19.3.1; wouter 3.13.0; zustand 5.0.15; idb-keyval 6.3.0; workbox-window 7.4.1 (shipped through the PWA register module); @fontsource/be-vietnam-pro 5.3.0.
 - Dev: as listed in the architecture.
-- Install with `npm install --before=2026-10-08` and `save-exact`.
+- Install with `npm ci`. `.npmrc` sets `save-exact`, `min-release-age=14` (the 14-day cooling-off rule), `ignore-scripts=true` and `allow-git=none`, and `package.json` `devEngines` requires Node `^24.15.0 || >=26.0.0` and npm `>=11.11.0`. The architecture's §1 has the security exception (`--min-release-age=0` for one vetted fix, named in the commit), the vite floor of 8.3.3, the plain `npm audit` rule and the date (2026-11-05) from which the remaining `^`/`~` ranges are pinned.
 
 **Scripts and config:** as in the architecture (§1 and §9), with these changes:
 - `manifest.name/short_name = 'Nếp'` and `lang: 'vi'`.
 - Theme colors as in §9.
-- The CSP plugin is production-only.
-- The vitest projects are `domain` and `ui`.
+- The CSP plugin (`build/csp.ts`) is production-only. It writes the architecture §9 policy as a `<meta>` right after the charset, with the sha256 of the inline theme script computed on each build, and runs after VitePWA. The host adds the headers a `<meta>` cannot carry, and the app is deployed only on a dedicated origin (architecture §9 "Deploy").
+- `dev` and `preview` listen on localhost only; `dev:lan` and `preview:lan` add `--host` for the phone on a trusted Wi-Fi. The dev-only `build/devGuards.ts` answers 403 to `/__open-in-editor` requests whose `Sec-Fetch-Site` is anything but `same-origin` or missing.
+- The vitest projects are `domain` (which also runs `build/**/*.test.ts`) and `ui`.
 
 **Routing mode:** wouter `useHashLocation`, `base: './'`.
 
@@ -2175,8 +2196,10 @@ import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 
 ```
 index.html                         lang="vi", viewport-fit=cover, interactive-widget=resizes-content, theme-color, no-flash theme script
-vite.config.ts                     base './', react, VitePWA (prompt, manual register), CSP build plugin, vitest projects
-.npmrc                             save-exact=true
+vite.config.ts                     base './', react, VitePWA (prompt, manual register), CSP build plugin after it, dev /__open-in-editor guard, no server.host, vitest projects
+build/csp.ts                       production CSP meta: policy, sha256 of the inline script(s), cspPlugin (+ csp.test.ts)
+build/devGuards.ts                 dev-only guard: 403 on cross-site /__open-in-editor (+ devGuards.test.ts)
+.npmrc                             save-exact=true, min-release-age=14, ignore-scripts=true, allow-git=none
 .oxlintrc.json                     react, typescript, oxc, jsx-a11y; no-restricted-globals alert/confirm/prompt
 tsconfig.app.json                  strict, noUncheckedIndexedAccess, noImplicitOverride, erasableSyntaxOnly, types
 public/icon.svg                    source icon (tally group)

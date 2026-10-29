@@ -25,20 +25,26 @@ Support floor: iOS/iPadOS 16+ (Safari and WKWebView) and Android WebView/Chrome 
 ## 1. Dependencies and version policy
 
 **Policy**
-- Pin exact versions (`.npmrc`: `save-exact=true`) and commit `package-lock.json`.
-- Cooling-off rule: a version is adopted only after it has been public for 14 days or more. Install with `npm install --before=<today-14d>`; today's cutoff is `2026-10-08`.
-- The scaffold's lockfile currently has some newer patches (react 19.3.1, vite 8.3.5, vitest 5.0.5, user-event 14.6.8, @types/node 24.19.2, oxlint 1.89.0). Pin them back to the compliant patches below. All of these are patch-level changes inside the same minor.
-- Tooling vs runtime: shipped JS = react, react-dom, wouter, zustand, idb-keyval, workbox-window (pulled in through the PWA register module), and the font CSS. Everything else is dev-only.
+- Pin exact versions (`.npmrc`: `save-exact=true`) and commit `package-lock.json`. Set up and reinstall with `npm ci`, which installs exactly what the lockfile names.
+- Cooling-off rule: a version is adopted only after it has been public for 14 days or more. `.npmrc` enforces it with `min-release-age=14`, so `npm install` and `npm update` never resolve anything younger. It replaces the old `npm install --before=<date>`; npm refuses `--before` while `min-release-age` is set.
+- Security exception: a vetted security fix may skip the wait for that one command, `npm install <pkg>@<fixed> --min-release-age=0`, and the commit message names the package and the advisory. The dev server is the one tool that listens on a socket, so a Vite security release qualifies. Never pin vite below 8.3.3: 8.3.0 to 8.3.2 carry the six dev-server advisories of Oct 2026 (GHSA-9jrq-w75r-8gcw, GHSA-rq7h-c2jc-7f22, GHSA-698v-4r3x-3vcv, GHSA-r825-w8mm-5pxw, GHSA-587h-7wmj-h5pm, GHSA-vfpm-58rq-9qcg).
+- `ignore-scripts=true`: no dependency's `preinstall`, `install` or `postinstall` runs, which is where the 2025 npm worms ran. `npm run <name>` still runs its own script but skips `pre<name>`/`post<name>` hooks, so scripts chain with `&&`. Today only fsevents (dev, optional, macOS) declares an install script, and it ships a prebuilt binary. A later dependency that needs one, such as a Capacitor plugin, is reviewed with `npm view <pkg> scripts` and then run once with `npm rebuild <pkg> --ignore-scripts=false`.
+- `allow-git=none`: no dependency may come from a git URL. Every `resolved` in the lockfile is on `https://registry.npmjs.org/` with a `sha512-` integrity.
+- `devEngines` in `package.json`: Node `^24.15.0 || >=26.0.0` and npm `>=11.11.0`, both `onFail: "error"`. An older npm ignores `min-release-age` with only a warning, so npm stops with `EBADDEVENGINES` before `install`, `ci` or `run` instead.
+- Ranges still to pin: `package.json` keeps `^`/`~` ranges on react, react-dom and most devDependencies. The lockfile pins every tarball by sha512, so a range only floats on `npm update` or a lockfile regeneration, and `min-release-age` bounds that. vite 8.3.5 and the rolldown 1.2.15 it builds with turn 14 days old on 2026-11-04. From 2026-11-05, replace each range with the locked version in the tables below. Before that, exact pins fail under the gate (`ERESOLVE` on vite 8.3.5), and a lockfile regenerated from scratch resolves older patches than the locked ones (vite 8.3.4, still above 8.3.3).
+- Audit with plain `npm audit`, never `--omit=dev` alone. The generated `sw.js` bundles workbox-core, workbox-precaching, workbox-routing and workbox-strategies, which stay dev packages through workbox-build, so an advisory on any `workbox-*` package counts as a runtime one. `sw.js` also carries the AMD loader of `@trickfilm400/rollup-plugin-off-main-thread`, a one-maintainer prerelease fork that workbox-build 7.4 depends on; review its diff whenever workbox-build changes.
+- Tooling vs runtime: shipped JS = react, react-dom, wouter, zustand, idb-keyval, workbox-window (pulled in through the PWA register module, so it sits in `dependencies`), the workbox runtime inside `sw.js`, and the font CSS. Everything else is dev-only.
 - Capacitor packages are not installed in v1. They are listed here so phase 2 has fixed targets.
 
-**Runtime `dependencies`**
+**Runtime `dependencies`** (the versions in `package-lock.json`)
 
 | Package | Pin |
 |---|---|
-| react / react-dom | 19.3.0 |
+| react / react-dom | 19.3.1 |
 | wouter | 3.13.0 |
 | zustand | 5.0.15 |
 | idb-keyval | 6.3.0 |
+| workbox-window | 7.4.1 |
 | @fontsource/be-vietnam-pro | 5.3.0 |
 | @fontsource-variable/fraunces | 5.3.0 |
 
@@ -46,33 +52,34 @@ Support floor: iOS/iPadOS 16+ (Safari and WKWebView) and Android WebView/Chrome 
 
 | Package | Pin | Note |
 |---|---|---|
-| vite | 8.3.4 | |
+| vite | 8.3.5 | Never below 8.3.3 |
 | @vitejs/plugin-react | 6.1.2 | Oxc transform. React Compiler stays off |
 | typescript | 6.0.3 | Keep 6.x. TS 7 (native) is a separate migration |
 | @types/react / @types/react-dom | 19.3.0 | |
-| @types/node | 24.19.1 | |
+| @types/node | 24.19.2 | |
 | vite-plugin-pwa | 2.0.0 | peer `vite ^8` is supported |
-| workbox-window | 7.4.1 | Matches the plugin's workbox |
-| vitest / @vitest/coverage-v8 | 5.0.3 | Must match each other |
-| jsdom | 29.1.1 | Already in the scaffold |
+| vitest / @vitest/coverage-v8 | 5.0.5 | Must match each other |
+| jsdom | 29.1.1 | Already in the scaffold. `build/csp.test.ts` also parses HTML with it |
 | @testing-library/react | 16.3.3 | |
-| @testing-library/user-event | 14.6.7 | |
+| @testing-library/user-event | 14.6.8 | |
 | @testing-library/jest-dom | 7.0.1 | Use the `@testing-library/jest-dom/vitest` entry |
 | fake-indexeddb | 6.2.5 | |
 | axe-core | 4.14.0 | Called directly; no wrapper package |
-| oxlint | 1.87.0 | |
+| oxlint | 1.89.0 | |
 | @playwright/test | 1.64.0 | Optional e2e |
 | @axe-core/playwright | 4.13.0 | Optional e2e |
 | @vite-pwa/assets-generator | 2.0.0 | One-off icon generation; PNGs are committed |
 
-**Phase 2 (Capacitor), not installed now:** `@capacitor/core`, `@capacitor/cli`, `@capacitor/ios`, `@capacitor/android` at 8.5.3; `@capacitor/app` 8.1.2; `@capacitor/haptics` 8.0.2; `@capacitor/share` 8.0.3; `@capacitor/filesystem` 8.1.4; `@capacitor/status-bar` 8.0.4. Re-check the 14-day rule on the day of install.
+**Phase 2 (Capacitor), not installed now:** `@capacitor/core`, `@capacitor/cli`, `@capacitor/ios`, `@capacitor/android` at 8.5.3; `@capacitor/app` 8.1.2; `@capacitor/haptics` 8.0.2; `@capacitor/share` 8.0.3; `@capacitor/filesystem` 8.1.4; `@capacitor/status-bar` 8.0.4. `min-release-age` re-checks the 14-day rule on the day of install. Run `npm view <pkg> scripts` on each one first, because `ignore-scripts` skips any install script it declares.
 
 **Scripts**
 ```json
 {
-  "dev": "vite --host",
+  "dev": "vite",
+  "dev:lan": "vite --host",
   "build": "tsc -b && vite build",
-  "preview": "vite preview --host",
+  "preview": "vite preview",
+  "preview:lan": "vite preview --host",
   "lint": "oxlint",
   "typecheck": "tsc -b",
   "test": "vitest",
@@ -84,6 +91,9 @@ Support floor: iOS/iPadOS 16+ (Safari and WKWebView) and Android WebView/Chrome 
   "icons": "pwa-assets-generator --preset minimal-2023 public/icon.svg"
 }
 ```
+`dev` and `preview` listen on localhost only: `vite.config.ts` sets no `server.host`, and `preview.host` falls back to it. The `:lan` variants bind every interface for the phone on a trusted Wi-Fi. They serve plain HTTP, so a peer on that network can read and alter what the phone loads; use the sample data there (README). `build/devGuards.ts` also refuses cross-site requests to the dev server's `/__open-in-editor`, which any web page could otherwise fire at `localhost:5173`.
+
+The dev origin `http://localhost:5173` (`.claude/launch.json` pins that port) is shared with every other Vite project on the default port. Their pages can open IndexedDB `nep` there, and a service worker one of them registers at `/` can answer this app's dev navigations. Enter only sample data on the dev server.
 
 **Config changes to the scaffold**
 - `tsconfig.app.json`:
@@ -786,7 +796,19 @@ Hash routing (`#/…`) with wouter, and no query strings. Wizard context lives i
 <link rel="apple-touch-icon" href="./apple-touch-icon-180x180.png">
 <script>/* try { read localStorage 'ah:theme' → set <html data-theme> } catch {} */</script>
 ```
-Do **not** set `maximum-scale` or `user-scalable=no`. A production-only `transformIndexHtml` plugin (`apply: 'build'`) adds a CSP meta: `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'`. This makes it visible that nothing leaves the device.
+Do **not** set `maximum-scale` or `user-scalable=no`.
+
+**Content-Security-Policy.** `build/csp.ts` (`cspPlugin()`, `apply: 'build'`) writes the policy into `index.html` as a `<meta http-equiv>` right after `<meta charset>`, so it precedes every script. The dev server gets none, since its React Refresh preamble is inline script.
+```
+default-src 'none'; script-src 'self' 'sha256-…'; style-src 'self'; img-src 'self'; font-src 'self';
+connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'
+```
+- The `sha256-…` source is computed on every build from the inline theme script in the final HTML, after CRLF is turned into LF as a browser's parser does. Editing the snippet therefore never ships a stale hash. The plugin has `enforce: 'post'` with a post-order hook and sits after `VitePWA(...)` in `plugins`, so it hashes the HTML after vite-plugin-pwa's own post hook. It throws when `<meta charset>` is missing, rather than ship a page without the policy.
+- No `'unsafe-inline'` or `'unsafe-eval'` anywhere. React writes style props through CSSOM, which CSP does not govern; if a dependency ever calls `setAttribute('style')`, add `style-src-attr 'unsafe-inline'` rather than widening `style-src`. If a small asset is ever inlined as a `data:` URI (`build.assetsInlineLimit`), set that limit to 0 or add `data:` to that one directive. `form-action 'none'` holds because the only form calls `preventDefault` first.
+- No Trusted Types: `require-trusted-types-for 'script'` refuses workbox-window's `register('./sw.js')`.
+- What it does: injected or inline script is refused, and code running in the page cannot send data to another host with `fetch`, `sendBeacon`, an image pixel or a WebSocket. It cannot stop a top-level navigation (`location = …`), and a compromised build tool can rewrite the meta itself, so it is containment, not a guarantee.
+- A `<meta>` policy cannot carry `frame-ancestors`, `sandbox` or reporting; the host sends `frame-ancestors` as a header (Deploy, below).
+- `build/csp.test.ts` checks the hash against jsdom's parser, the CRLF case, the meta's place before the first script, the absence of `unsafe-*` and Trusted Types, `enforce: 'post'`, and the throw without a charset.
 
 **`vite.config.ts` (essentials)**
 ```ts
@@ -816,11 +838,14 @@ export default defineConfig({
       },
       devOptions: { enabled: false },
     }),
+    cspPlugin(),                    // build only, after VitePWA: hashes the final HTML (build/csp.ts)
+    guardOpenInEditor(),            // dev only: 403 on cross-site /__open-in-editor (build/devGuards.ts)
   ],
+  // no server.host: dev and preview stay on localhost; `npm run dev:lan` for the phone
   test: {
     projects: [
       { extends: true, test: { name: 'domain', environment: 'node',
-          include: ['src/domain/**/*.test.ts', 'src/copy/**/*.test.ts'] } },
+          include: ['src/domain/**/*.test.ts', 'src/copy/**/*.test.ts', 'build/**/*.test.ts'] } },
       { extends: true, test: { name: 'ui', environment: 'jsdom',
           include: ['src/**/*.test.tsx', 'src/store/**/*.test.ts', 'src/platform/**/*.test.ts'],
           setupFiles: ['src/test/setup.ts'] } },
@@ -832,6 +857,33 @@ export default defineConfig({
 - `platform/sw.ts` calls `registerSW` from `virtual:pwa-register`, guarded by `!isNative() && 'serviceWorker' in navigator`. `onNeedRefresh` shows a toast *"Đã có bản cập nhật · Tải lại"*. The toast is never shown while `location.hash` starts with `#/new/`.
 - There is no runtime caching, because the app makes no network requests.
 - `APP_NAME` lives in `src/config.ts` as the single place to change the product name (proposed working name: *"Từng chút"*).
+
+**Deploy (static host)**
+
+The host is not chosen yet. These rules decide the choice and its configuration.
+
+1. **A dedicated origin only:** its own subdomain (`nep.<domain>`), a custom domain, or a per-project host subdomain (`<project>.pages.dev`, `<project>.netlify.app`). Never a path on a shared origin such as `<user>.github.io/<repo>/`. IndexedDB `nep`, localStorage `nep:*`, `BroadcastChannel('nep')` and service-worker registrations belong to the origin, not the path, so any other page on a shared origin can read, overwrite or wipe the whole history. A service worker that page registers at `/` also controls Nếp's first visit. `base: './'` stays, for Capacitor.
+2. **No host-injected script:** turn off any analytics, beacon or snippet injection the host offers. The CSP refuses such a script, but the service worker would still precache the injected `index.html`. Keep access-log retention minimal.
+3. **What the host sees:** user data never leaves the device. `registerSW({ immediate: true })` does make the browser fetch `sw.js` from the host to check for updates on launches while online, so the host learns the IP address, user agent and time of each app open. Docs and copy that say nothing leaves the device mean the user's data, not this.
+4. **Headers the host must send** (for example `public/_headers` on Netlify or Cloudflare Pages; the file has no extension, so the precache globs skip it):
+
+   | Header | Value |
+   |---|---|
+   | `Content-Security-Policy` | `frame-ancestors 'none'` and nothing else. A `<meta>` cannot carry it. Never copy the meta policy here: both are enforced, and a static `sha256` in a header goes stale on the next theme-script edit and blocks the script while the build-computed meta is still right |
+   | `X-Frame-Options` | `DENY` |
+   | `X-Content-Type-Options` | `nosniff` |
+   | `Referrer-Policy` | `no-referrer` |
+   | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=(), web-share=(self), clipboard-write=(self)` |
+   | `Cross-Origin-Opener-Policy` | `same-origin` (no popup is opened, and Web Share and the clipboard are unaffected) |
+   | `Cache-Control` | `no-cache` on `index.html`, `sw.js` and `manifest.webmanifest`; `public, max-age=31536000, immutable` on `assets/*` and `workbox-*.js` |
+   | `Strict-Transport-Security` | `max-age=31536000`, HTTPS only, with plain HTTP redirected |
+
+   The cache rules matter because Workbox fetches revisioned precache entries with `cache: 'reload'`, which skips the browser's HTTP cache but not a CDN. A CDN that keeps `index.html` can hand a new service worker an old `index.html` that points at hashed assets the deploy already removed, and the app is then blank offline until the CDN entry expires. A cached `sw.js` delays every update the same way. `navigateFallback: 'index.html'` answers every navigation in scope, so if other pages ever share the app's path tree, list them in `navigateFallbackDenylist`.
+5. **Check after every deploy:**
+   - `curl -sI https://<host>/` shows every header above, and `curl -sI https://<host>/sw.js` shows `Cache-Control: no-cache`.
+   - `curl -s https://<host>/index.html` is byte-identical to `dist/index.html`, so nothing was injected. The production URL's path is `/` on an origin that serves nothing else.
+   - In Chrome and in iOS Safari, onboarding, Ngày, Bản thân and Cài đặt log no CSP violation, and DevTools → Application → Service Workers shows `sw.js` activated.
+6. **Capacitor (phase 2):** the same `dist` runs under `capacitor://localhost` on iOS and `https://localhost` on Android. `'self'` is expected to match both, and the native bridge is injected as a user script that the page CSP does not govern. Smoke-test the first iOS simulator build and read its console. Only if it shows CSP refusals, add `capacitor://localhost` to the refused directives behind a build flag in `build/csp.ts`; do not add it ahead of time. The service worker is off natively, so `worker-src` does not apply there.
 
 **Capacitor readiness rules (v1 code must already follow these)**
 1. Hash routing plus `base: './'`, so it works under `capacitor://localhost`, `https://localhost` and static hosting.
@@ -849,7 +901,7 @@ export default defineConfig({
 8. Lifecycle: `platform/lifecycle.ts` exposes `onHide(flush)` and `onResume(refreshClock)`. Web wires them to `visibilitychange`/`pagehide`. Native wires `App` `pause`/`resume`, and `backButton` closes an open `<dialog>` first, then calls `history.back()` or minimises.
 9. IDs via `getRandomValues` fallback (see section 0). No `crypto.subtle` requirement.
 
-**Phase 2 steps (not now):** add the Capacitor packages, `capacitor.config.ts` (`appId` placeholder, `webDir: 'dist'`), `npx cap add ios android`, the native adapters, set the iOS deployment target to 16, and generate splash and icons from `public/icon.svg`.
+**Phase 2 steps (not now):** add the Capacitor packages, `capacitor.config.ts` (`appId` placeholder, `webDir: 'dist'`), `npx cap add ios android`, the native adapters, set the iOS deployment target to 16, generate splash and icons from `public/icon.svg`, and run the CSP smoke test on an iOS simulator (Deploy, item 6).
 
 ---
 
@@ -897,7 +949,7 @@ export default defineConfig({
 
 | Layer | Tool | What |
 |---|---|---|
-| Domain unit (node) | Vitest | Every function in section 7, plus commands, migrations (fixtures), validation (malformed, newer version, missing fields), seed (passes validation, renders every rhythm state), purity grep test |
+| Domain unit (node) | Vitest | Every function in section 7, plus commands, migrations (fixtures), validation (malformed, newer version, missing fields), seed (passes validation, renders every rhythm state), purity grep test. The `build/*.test.ts` files run here too: the CSP policy and hash (`csp.test.ts`), the `/__open-in-editor` guard and the localhost-only dev and preview servers (`devGuards.test.ts`) |
 | Time zones | `test:tz` (`TZ=America/New_York`) | `toDateKey`, `logicalToday`, `addDays` across DST days, month and year ends, 2028-02-29 |
 | Copy lint | Vitest over `copy/vi.ts` | Bans guilt or progress-leak phrases: *đừng bỏ cuộc, thất bại, làm hỏng, chuỗi bị, 21 ngày, 66 ngày, TODO, đang phát triển, sắp ra mắt, coming soon, lorem*. Every string non-empty |
 | Store + persistence | jsdom + `fake-indexeddb/auto` | Hydrate empty / migrated / corrupt / newer-version, debounced save + flush, profile switch, undo, export → import round trip equality |
@@ -916,7 +968,7 @@ Conventions:
 Each step ends green on `npm run check`.
 
 **M0 Setup**
-1. `.npmrc` (`save-exact=true`), `package.json` pins and scripts, `npm install --before=2026-10-08`.
+1. `.npmrc` (`save-exact=true`, `min-release-age=14`, `ignore-scripts=true`, `allow-git=none`), `package.json` pins, `devEngines` and scripts, then `npm ci` (section 1).
 2. `tsconfig.app.json` strict flags, `.oxlintrc.json` (+jsx-a11y), `vite.config.ts` (base, PWA, test projects).
 3. `index.html` (lang, viewport, theme script). Delete scaffold assets. `src/config.ts`.
 4. `src/test/setup.ts`, `src/test/a11y.ts`.
@@ -967,12 +1019,12 @@ Each step ends green on `npm run check`.
 **M7 Supporting screens**
 
 30. `features/identities/*` + tests
-31. `features/settings/*` (backup/export, import preview, demo profile, day start, theme, wipe with `prewipe` backup) + tests
+31. `features/settings/*` (backup/export, import preview, demo profile, day start, theme, a wipe that keeps no copy on the device) + tests
 32. `features/about/AboutMethod` (paraphrased content, illustrative `compound`)
 
 **M8 PWA, a11y, polish**
 
-33. `public/icon.svg` → `npm run icons` → commit PNGs. `platform/sw.ts` and the update toast. Production CSP plugin.
+33. `public/icon.svg` → `npm run icons` → commit PNGs. `platform/sw.ts` and the update toast. Production CSP plugin (`build/csp.ts`) and the dev `/__open-in-editor` guard (`build/devGuards.ts`).
 34. axe pass on all screens. Optional Playwright e2e (mobile viewport, offline reload, light/dark contrast).
 35. README: run, test, backup advice, the Capacitor phase-2 checklist from section 9.
 

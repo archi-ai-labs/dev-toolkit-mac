@@ -22,3 +22,22 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Test and PWA dev output
+coverage
+dev-dist
+
+# Secrets and signing files (env files, certificates, the Capacitor phase's keystores and profiles)
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+*.keystore
+keystore.properties
+*.mobileprovision
+
+# Claude Code: nested worktree checkouts and per-machine settings
+.claude/worktrees/
+.claude/settings.local.json
