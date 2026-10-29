@@ -4,6 +4,7 @@ import {
   dataLivesInIndexedDB,
   legacyLocalStore,
   memoryKV,
+  onLocalDataChange,
   openKV,
   readThemeHint,
   writeThemeHint,
@@ -206,6 +207,32 @@ describe('IndexedDB marker', () => {
       throw new DOMException('blocked', 'SecurityError');
     });
     expect(dataLivesInIndexedDB()).toBe(false);
+  });
+});
+
+describe('onLocalDataChange', () => {
+  const fire = (key: string | null, storageArea: Storage | null = localStorage) =>
+    window.dispatchEvent(new StorageEvent('storage', { key, storageArea }));
+
+  it("hears another tab change the marker or the real document, or clear localStorage", () => {
+    const cb = vi.fn();
+    const off = onLocalDataChange(cb);
+    fire('nep:kv');
+    fire('nep:data:real');
+    fire(null);
+    expect(cb).toHaveBeenCalledTimes(3);
+    off();
+    fire('nep:kv');
+    expect(cb).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores every other key, and sessionStorage', () => {
+    const cb = vi.fn();
+    const off = onLocalDataChange(cb);
+    for (const key of ['nep:theme', 'nep:draft', 'nep:data:demo', 'nep:backup:corrupt:2026-10-01T00:00:00.000Z']) fire(key);
+    fire('nep:kv', sessionStorage);
+    expect(cb).not.toHaveBeenCalled();
+    off();
   });
 });
 

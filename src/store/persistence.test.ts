@@ -1,3 +1,4 @@
+import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Browser-only effects (share sheet, persist prompt, service worker) are observed, not performed.
@@ -44,6 +45,7 @@ import {
   startFresh,
   stopPersistence,
   switchProfile,
+  useReadOnlyReason,
   wipeAll,
 } from './persistence';
 import { dismissToast, showToast, useUIStore } from './uiStore';
@@ -384,6 +386,117 @@ describe('an empty fallback store where IndexedDB held the data', () => {
   });
 });
 
+describe('a localStorage session whose data another tab moved into IndexedDB', () => {
+  afterEach(() => localStorage.clear());
+
+  const reason = () => renderHook(() => useReadOnlyReason()).result.current;
+  /** What another tab's change to localStorage fires in this one. */
+  const storageEvent = (key: string | null) =>
+    window.dispatchEvent(new StorageEvent('storage', { key, storageArea: localStorage }));
+
+  it('stops saving at the next save once another tab opened IndexedDB, and says the data moved', async () => {
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) }, 'localstorage');
+    await initPersistence(kv);
+    kv.set.mockClear();
+    localStorage.setItem('nep:kv', 'indexeddb');
+    change(rename('chạy bộ'));
+    useDraftStore.setState({ draft: DRAFT });
+    await flush();
+    expect(state().status).toBe('readOnly');
+    expect(reason()).toBe('moved');
+    expect(device.checkForAppUpdate).not.toHaveBeenCalled();
+    expect(kv.set).not.toHaveBeenCalled();
+    await expect(replaceAll(doc({ rev: 1 }))).rejects.toThrow();
+    await expect(wipeAll()).rejects.toThrow();
+    await expect(switchProfile('demo')).rejects.toThrow();
+    expect(kv.set).not.toHaveBeenCalled();
+    expect((await storedDoc(kv))?.identities.i1?.statement).toBe('đọc sách');
+  });
+
+  it('hears it from the storage event, before any edit', async () => {
+    useFakeTimers();
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) }, 'localstorage');
+    await initPersistence(kv);
+    kv.set.mockClear();
+    localStorage.setItem('nep:kv', 'indexeddb');
+    storageEvent('nep:kv');
+    await advance(0);
+    expect(state().status).toBe('readOnly');
+    change();
+    await advance(10_000);
+    expect(kv.set).not.toHaveBeenCalled();
+  });
+
+  it('tells by the document leaving localStorage when the marker was already set at launch', async () => {
+    localStorage.setItem('nep:kv', 'indexeddb');
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) }, 'localstorage');
+    await initPersistence(kv);
+    expect(state().status).toBe('ready');
+    // The adopting tab's clearLegacyLocal.
+    await kv.raw.del('nep:data:real');
+    storageEvent('nep:data:real');
+    await until(() => state().status === 'readOnly');
+    expect(reason()).toBe('moved');
+    change();
+    await flush();
+    expect(await kv.raw.get('nep:data:real')).toBeUndefined();
+  });
+
+  it('tells by the document leaving localStorage at the next save, without the event', async () => {
+    localStorage.setItem('nep:kv', 'indexeddb');
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) }, 'localstorage');
+    await initPersistence(kv);
+    await kv.raw.del('nep:data:real');
+    change();
+    await flush();
+    expect(state().status).toBe('readOnly');
+    expect(await kv.raw.get('nep:data:real')).toBeUndefined();
+  });
+
+  it('keeps saving while its data stays: a marker set at launch, other keys changing', async () => {
+    localStorage.setItem('nep:kv', 'indexeddb');
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) }, 'localstorage');
+    await initPersistence(kv);
+    localStorage.setItem('nep:theme', 'dark');
+    storageEvent('nep:theme');
+    storageEvent('nep:kv');
+    change(rename('chạy bộ'));
+    await flush();
+    expect(state().status).toBe('ready');
+    expect((await storedDoc(kv))?.identities.i1?.statement).toBe('chạy bộ');
+  });
+
+  it('a first run on localStorage stops too, once IndexedDB opened elsewhere', async () => {
+    const kv = spyKV({}, 'localstorage');
+    await initPersistence(kv);
+    expect(state().data.progress.onboardingStep).toBe('welcome');
+    localStorage.setItem('nep:kv', 'indexeddb');
+    change();
+    await flush();
+    expect(state().status).toBe('readOnly');
+    expect((await storedDoc(kv))?.rev).toBe(0);
+  });
+
+  it('never applies to a session on IndexedDB', async () => {
+    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 5 })) }, 'indexeddb');
+    await initPersistence(kv);
+    localStorage.setItem('nep:kv', 'indexeddb');
+    storageEvent('nep:kv');
+    storageEvent(null);
+    change(rename('chạy bộ'));
+    await flush();
+    expect(state().status).toBe('ready');
+    expect((await storedDoc(kv))?.identities.i1?.statement).toBe('chạy bộ');
+  });
+
+  it('a newer schema still says a new version came', async () => {
+    const kv = spyKV({ 'nep:data:real': json({ ...doc(), schemaVersion: SCHEMA_VERSION + 1 }) }, 'localstorage');
+    await initPersistence(kv);
+    expect(state().status).toBe('readOnly');
+    expect(reason()).toBe('newer');
+  });
+});
+
 describe('autosave', () => {
   it('writes once, 300 ms after the last change of a burst', async () => {
     useFakeTimers();
@@ -669,6 +782,63 @@ describe('snapshots', () => {
     expect(await kv.raw.get(`nep:backup:corrupt:${NOW_ISO}`)).toBe(raw);
   });
 
+  describe("an older build's wipe copies", () => {
+    const OTHERS: Record<string, string> = {
+      'nep:backup:premigrate:2026-09-01T00:00:00.000Z': json(doc({ rev: 1 })),
+      'nep:backup:preimport:2026-09-02T00:00:00.000Z': json(doc({ rev: 2 })),
+      'nep:backup:corrupt:2026-09-03T00:00:00.000Z': '{"rev":3,',
+    };
+    const PREWIPE = {
+      'nep:backup:prewipe:2026-09-04T00:00:00.000Z': json(doc({ rev: 4 })),
+      'nep:backup:prewipe:2026-09-05T00:00:00.000Z': json(doc({ rev: 5 })),
+    };
+    const localKeys = () =>
+      Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '')
+        .filter((k) => k.startsWith('nep:'))
+        .sort();
+
+    afterEach(() => localStorage.clear());
+
+    it('are deleted once the launch loaded, and every other snapshot stays', async () => {
+      const kv = spyKV({ 'nep:data:real': json(doc({ rev: 7 })), ...OTHERS, ...PREWIPE }, 'indexeddb');
+      await initPersistence(kv);
+      expect(state().status).toBe('ready');
+      expect((await kv.raw.keys('nep:backup:')).sort()).toEqual(Object.keys(OTHERS).sort());
+      expect(await kv.raw.get('nep:data:real')).toBe(json(doc({ rev: 7 })));
+    });
+
+    it('are deleted from localStorage too, where every other key stays', async () => {
+      const left: Record<string, string> = {
+        'nep:data:real': json(doc({ rev: 3 })),
+        'nep:draft': json(DRAFT),
+        'nep:backup:preimport:2026-09-02T00:00:00.000Z': json(doc({ rev: 2 })),
+        'nep:backup:prewipe:2026-09-04T00:00:00.000Z': json(doc({ rev: 4 })),
+        'nep:theme': 'dark',
+        'nep:kv': 'indexeddb',
+      };
+      for (const [k, v] of Object.entries(left)) localStorage.setItem(k, v);
+      await initPersistence(spyKV({ 'nep:data:real': json(doc({ rev: 7 })) }, 'indexeddb'));
+      expect(localKeys()).toEqual(Object.keys(left).filter((k) => !k.includes(':prewipe:')).sort());
+    });
+
+    it('are deleted from a localStorage store in use', async () => {
+      const kv = spyKV({ 'nep:data:real': json(doc({ rev: 7 })), ...OTHERS, ...PREWIPE }, 'localstorage');
+      await initPersistence(kv);
+      expect((await kv.raw.keys('nep:backup:')).sort()).toEqual(Object.keys(OTHERS).sort());
+    });
+
+    it('stay while the launch shows the recovery screen or goes read-only, since nothing is written then', async () => {
+      const broken = spyKV({ 'nep:data:real': '{broken', ...PREWIPE });
+      await initPersistence(broken);
+      expect(state().status).toBe('recovery');
+      expect((await broken.raw.keys('nep:backup:prewipe:')).sort()).toEqual(Object.keys(PREWIPE).sort());
+      const newer = spyKV({ 'nep:data:real': json({ ...doc(), schemaVersion: SCHEMA_VERSION + 1 }), ...PREWIPE });
+      await initPersistence(newer);
+      expect(state().status).toBe('readOnly');
+      expect((await newer.raw.keys('nep:backup:prewipe:')).sort()).toEqual(Object.keys(PREWIPE).sort());
+    });
+  });
+
   it('keeps the newest 3 per reason', async () => {
     const kv = spyKV();
     await initPersistence(kv);
@@ -791,65 +961,21 @@ describe('destructive steps need their snapshot', () => {
     expect(await kv.raw.get('nep:data:real')).toBe(raw);
   });
 
-  /** A store that refuses, as a full localStorage does, a write that would take its values past `cap` characters. */
-  function quotaKV(initial: Record<string, string>, cap: number): SpyKV {
-    const kv = spyKV(initial, 'localstorage');
-    kv.set.mockImplementation(async (k, v) => {
-      let used = 0;
-      for (const key of await kv.raw.keys('')) if (key !== k) used += (await kv.raw.get(key))?.length ?? 0;
-      if (used + v.length > cap) throw new DOMException('quota', 'QuotaExceededError');
-      await kv.raw.set(k, v);
-    });
-    return kv;
-  }
-
-  it('frees the oldest snapshots, of any reason, to make room for the copy an import needs', async () => {
+  it('a full store refuses the import, and gives up no older snapshot to make room', async () => {
+    const older: Record<string, string> = {
+      'nep:backup:corrupt:2026-09-01T00:00:00.000Z': '{"rev":3,',
+      'nep:backup:preimport:2026-09-02T00:00:00.000Z': json(doc({ rev: 2 })),
+      'nep:backup:premigrate:2026-09-03T00:00:00.000Z': json(doc({ rev: 1 })),
+    };
     const current = json(doc({ rev: 7 }));
-    const older = json(doc({ rev: 1 }));
-    const kv = quotaKV(
-      {
-        'nep:data:real': current,
-        'nep:backup:preimport:2026-09-02T00:00:00.000Z': older,
-        'nep:backup:corrupt:2026-09-01T00:00:00.000Z': older,
-        'nep:backup:premigrate:2026-09-03T00:00:00.000Z': older,
-      },
-      Math.floor(current.length * 4.5),
-    );
+    const kv = spyKV({ 'nep:data:real': current, ...older }, 'localstorage');
     await initPersistence(kv);
-    await replaceAll(doc({ rev: 1, identities: {} }));
-    expect(state().data.identities).toEqual({});
-    expect((await storedDoc(kv))?.identities).toEqual({});
-    // Only the oldest had to go; the copy of what the import replaced is there.
-    expect((await kv.raw.keys('nep:backup:')).sort()).toEqual([
-      'nep:backup:preimport:2026-09-02T00:00:00.000Z',
-      `nep:backup:preimport:${NOW_ISO}`,
-      'nep:backup:premigrate:2026-09-03T00:00:00.000Z',
-    ]);
-    expect(JSON.parse((await kv.raw.get(`nep:backup:preimport:${NOW_ISO}`)) ?? 'null')).toEqual(JSON.parse(current));
-  });
-
-  it('refuses, changing nothing, only when even one copy cannot fit', async () => {
-    const current = json(doc({ rev: 7 }));
-    const kv = quotaKV(
-      { 'nep:data:real': current, 'nep:backup:corrupt:2026-09-01T00:00:00.000Z': '{"rev":3,' },
-      Math.floor(current.length * 1.5),
-    );
-    await initPersistence(kv);
+    failSnapshots(kv);
     await expect(replaceAll(doc({ rev: 1, identities: {} }))).rejects.toThrow();
     expect(await kv.raw.get('nep:data:real')).toBe(current);
     expect(state().data.identities.i1).toBeDefined();
-    expect(await kv.raw.keys('nep:backup:preimport:')).toEqual([]);
-  });
-
-  it('frees nothing when a snapshot write fails for a reason other than a full store', async () => {
-    const kv = spyKV({ 'nep:data:real': json(doc({ rev: 7 })), 'nep:backup:corrupt:2026-09-01T00:00:00.000Z': '{"rev":3,' });
-    await initPersistence(kv);
-    kv.set.mockImplementation(async (k, v) => {
-      if (k.startsWith('nep:backup:')) throw new Error('io');
-      await kv.raw.set(k, v);
-    });
-    await expect(replaceAll(doc({ rev: 1 }))).rejects.toThrow();
-    expect(await kv.raw.keys('nep:backup:')).toEqual(['nep:backup:corrupt:2026-09-01T00:00:00.000Z']);
+    expect((await kv.raw.keys('nep:backup:')).sort()).toEqual(Object.keys(older).sort());
+    expect(kv.del.mock.calls.filter(([k]) => k.startsWith('nep:backup:'))).toEqual([]);
   });
 
   it('replaceAll from recovery refuses while the stored value cannot be read', async () => {

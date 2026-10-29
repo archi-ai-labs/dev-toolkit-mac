@@ -10,6 +10,7 @@ vi.mock('../store/persistence', () => ({
   replaceAll: vi.fn(async () => {}),
   retryLoad: vi.fn(async () => {}),
   startFresh: vi.fn(async () => {}),
+  useReadOnlyReason: vi.fn(() => 'newer'),
 }));
 vi.mock('../platform/device', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../platform/device')>()),
@@ -227,5 +228,18 @@ describe('ReadOnlyScreen', () => {
     inRouter(<ReadOnlyScreen />);
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
     expect(device.reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the data moved, not that a new version came, when another window moved it', async () => {
+    vi.mocked(persistence.useReadOnlyReason).mockReturnValue('moved');
+    try {
+      inRouter(<ReadOnlyScreen />);
+      expect(screen.getByRole('heading', { level: 1, name: copy.status.readOnly.moved })).toHaveFocus();
+      expect(screen.queryByText(copy.status.readOnly.title)).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+      expect(device.reloadPage).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.mocked(persistence.useReadOnlyReason).mockReturnValue('newer');
+    }
   });
 });

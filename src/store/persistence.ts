@@ -1,3 +1,4 @@
+import { create } from 'zustand';
 import { APP_VERSION, STORAGE_PREFIX } from '../config';
 import { vi } from '../copy/vi';
 import { markExported } from '../domain/commands';
@@ -23,7 +24,7 @@ import {
   registerServiceWorker,
   requestPersist,
 } from '../platform/device';
-import { dataLivesInIndexedDB, legacyLocalStore, openKV, type KVStore } from '../platform/kv';
+import { dataLivesInIndexedDB, legacyLocalStore, onLocalDataChange, openKV, type KVStore } from '../platform/kv';
 import { apply, useAppStore, type Profile } from './appStore';
 import { clearBreakDraft } from './breakDraftStore';
 import { createDraftOf, useDraftStore } from './draftStore';
@@ -52,8 +53,14 @@ import { setUpdateReady, showToast, useUIStore } from './uiStore';
 //   read-only (SPEC §13.3, §14.3).
 // - While the demo is open, the real document stays in memory (Session.real): a backup taken from
 //   the demo is of the user's data, and real edits whose save was failing are not dropped.
+// - A session on the localStorage store stops saving once another tab has moved the data into
+//   IndexedDB (dataMovedAway): its saves would land in a copy no later launch reads.
 
 export type SnapshotReason = 'premigrate' | 'preimport' | 'corrupt';
+
+/** Why status is 'readOnly': storage holds a newer schema, or another tab moved this localStorage
+ *  session's data into IndexedDB. ReadOnlyScreen words its title by it. */
+export type ReadOnlyReason = 'newer' | 'moved';
 
 const KEYS = {
   profile: `${STORAGE_PREFIX}profile`,
@@ -66,9 +73,10 @@ const SAVE_DEBOUNCE_MS = 300;
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
 const SNAPSHOTS_PER_REASON = 3;
-/** Far above any real edit count, and a quarter of the MAX_REV validateAppData clamps to: a document
- *  that starts here can count up for years before a reload would lower it under another tab's copy.
- *  At 2^53 rev + 1 stops changing and cross-tab sync freezes. */
+/** Far above any real edit count, and well under 2^53, where rev + 1 stops changing and cross-tab
+ *  sync freezes: a document that starts here counts up exactly for years. Must equal validation's
+ *  REV_RESTART, the value validateAppData restarts a frozen stored rev at, so a stored document and
+ *  an import land on the same count; import it from there once validation exports it. */
 const OUTSIDE_REV_CAP = 2 ** 50;
 /** localStorage keys a launch that fell back to it may have left: every copy of the user's data.
  *  The theme hint and the IndexedDB marker ('nep:kv') are not data and stay. */
@@ -96,9 +104,17 @@ interface Session {
   corruptSnapshotSaved: boolean;
   /** The real document while the demo profile is loaded; `saved` is false when it is not yet in storage. */
   real: { data: AppData; saved: boolean } | null;
+  /** The IndexedDB marker as this session found it at launch (see dataMovedAway). */
+  markerAtLaunch: boolean;
+  /** Set once this localStorage session found its data moved into IndexedDB; it never saves again. */
+  moved: boolean;
 }
 
 let session: Session | null = null;
+const readOnlyReasonStore = create<{ reason: ReadOnlyReason }>(() => ({ reason: 'newer' }));
+
+/** Why the app is read-only, for ReadOnlyScreen. Set before status turns 'readOnly'. */
+export const useReadOnlyReason = (): ReadOnlyReason => readOnlyReasonStore((st) => st.reason);
 
 // ---------- reading ----------
 
@@ -303,6 +319,8 @@ function clearTimers(s: Session): void {
 
 async function writeData(s: Session): Promise<void> {
   if (session !== s) return;
+  // Only a localStorage session can be left behind, and only it pays the check's read.
+  if (s.kv.kind === 'localstorage' && ((await stopIfMoved(s)) || session !== s)) return;
   const realSaved = await writeParkedReal(s);
   if (session !== s) return;
   const st = useAppStore.getState();
@@ -356,7 +374,9 @@ async function writeParkedReal(s: Session): Promise<boolean> {
 }
 
 async function writeDraft(s: Session): Promise<void> {
-  if (session !== s || useAppStore.getState().status !== 'ready') return;
+  if (session !== s) return;
+  if (s.kv.kind === 'localstorage' && ((await stopIfMoved(s)) || session !== s)) return;
+  if (useAppStore.getState().status !== 'ready') return;
   const draft = createDraftOf(useDraftStore.getState());
   if (draft === s.lastSavedDraft) return;
   // A wizard commit puts the habit in the document and clears the draft at once. Until that
@@ -386,7 +406,14 @@ async function snapshot(kv: KVStore, reason: SnapshotReason, raw: string): Promi
   let at = currentDate().getTime();
   while (taken.has(`${prefix}${new Date(at).toISOString()}`)) at += 1;
   const key = `${prefix}${new Date(at).toISOString()}`;
-  if (!(await writeMakingRoom(kv, key, raw))) return false;
+  // A full store refuses the copy, and so the step that needs it. Older snapshots are not given up
+  // to make room: the step's own write would then fail for want of the same room, after its refusal
+  // could no longer be clean, and neither store says how much room is left.
+  try {
+    await kv.set(key, raw);
+  } catch {
+    return false;
+  }
   // Prune among the older keys only: after the clock moved back, the key just written can sort
   // first, and it is the one copy this call exists to keep.
   const stale = [...existing].sort().slice(0, Math.max(0, existing.length - (SNAPSHOTS_PER_REASON - 1)));
@@ -394,47 +421,19 @@ async function snapshot(kv: KVStore, reason: SnapshotReason, raw: string): Promi
   return true;
 }
 
-/** A write refused for want of space. Duck-typed like isAbort in device.ts; older Firefox names it
- *  NS_ERROR_DOM_QUOTA_REACHED. */
-const isQuotaError = (e: unknown) => {
-  const name = typeof e === 'object' && e !== null ? (e as { name?: unknown }).name : undefined;
-  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED';
-};
-
-/** kv.set for a snapshot. A full store (localStorage holds about 5 MB) gives up the oldest snapshots,
- *  of any reason, one at a time until the new one fits: pruning only after a write would leave a
- *  store near its quota locked, every import and start over refused for want of their copy. Any
- *  other error frees nothing, since deleting copies would not make that write succeed. */
-async function writeMakingRoom(kv: KVStore, key: string, raw: string): Promise<boolean> {
-  let evictable: string[] | undefined;
-  for (;;) {
-    try {
-      await kv.set(key, raw);
-      return true;
-    } catch (e) {
-      if (!isQuotaError(e)) return false;
-      evictable ??= await snapshotsOldestFirst(kv, key);
-      const oldest = evictable.shift();
-      if (oldest === undefined) return false;
-      await kv.del(oldest).catch(() => {});
-    }
+/** Removes the 'prewipe' copies only an older build's wipe wrote (SnapshotReason has no 'prewipe'
+ *  now, so nothing rotates them out) and no screen reads: each holds data the user asked to delete.
+ *  From the store in use, and from localStorage too when that is not it, since a wipe on a launch
+ *  that fell back there left its copy there. Every other key stays: the localStorage document may
+ *  still be adopted (adoptLegacyLocal), or be another tab's live store. */
+async function deleteOldWipeCopies(s: Session): Promise<void> {
+  const prefix = `${KEYS.backups}prewipe:`;
+  const stores = s.kv.kind === 'localstorage' ? [s.kv] : [s.kv, legacyLocalStore()];
+  for (const kv of stores) {
+    if (!kv) continue;
+    const keys = await kv.keys(prefix).catch(() => [] as string[]);
+    for (const k of keys) await kv.del(k).catch(() => {});
   }
-}
-
-/** Every snapshot key but `except`, oldest first by the timestamp after the reason. */
-async function snapshotsOldestFirst(kv: KVStore, except: string): Promise<string[]> {
-  let all: string[];
-  try {
-    all = await kv.keys(KEYS.backups);
-  } catch {
-    return [];
-  }
-  const at = (k: string) => {
-    const rest = k.slice(KEYS.backups.length);
-    return rest.slice(rest.indexOf(':') + 1);
-  };
-  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-  return all.filter((k) => k !== except).sort((a, b) => order(at(a), at(b)) || order(a, b));
 }
 
 /** Removes every snapshot (not a secure erase; see wipeAll). */
@@ -515,11 +514,46 @@ function commitReady(s: Session, profile: Profile, data: AppData, draft: HabitDr
   resetDrafts(draft);
 }
 
-function enterReadOnly(s: Session, profile: Profile): void {
+function enterReadOnly(s: Session, profile: Profile, reason: ReadOnlyReason = 'newer'): void {
   clearTimers(s);
+  readOnlyReasonStore.setState({ reason });
   useAppStore.setState({ status: 'readOnly', profile, undo: null });
   resetDrafts(null);
-  checkForAppUpdate();
+  // Only a newer schema needs the newer build; data moved away needs a reload of this one.
+  if (reason === 'newer') checkForAppUpdate();
+}
+
+/** True when this session runs on the localStorage store and another tab has since moved its data
+ *  into IndexedDB: that tab opened IndexedDB (the marker this launch did not find is now set), or it
+ *  adopted the document and removed it here (adoptLegacyLocal; a wipe there removes it too). In a
+ *  tab on localStorage only, nothing removes the real document once stored. rev cannot tell: the
+ *  adoption keeps the document's rev, so this tab hears nothing above its own. */
+async function dataMovedAway(s: Session): Promise<boolean> {
+  if (s.kv.kind !== 'localstorage') return false;
+  if (!s.markerAtLaunch && dataLivesInIndexedDB()) return true;
+  const st = useAppStore.getState();
+  const hadReal = st.profile === 'real' ? s.lastSavedData !== null : s.real?.saved === true;
+  if (!hadReal) return false;
+  try {
+    return (await s.kv.get(KEYS.data('real'))) === undefined;
+  } catch {
+    return false;
+  }
+}
+
+/** Once the data moved away (dataMovedAway), this session never saves again: its edits would go to
+ *  a copy no later launch reads, lost without a word. It goes read-only and asks for a reload, which
+ *  opens the data where it now is. Unsaved edits of this tab are dropped, as when another tab's newer
+ *  revision is adopted. Returns true from then on. */
+async function stopIfMoved(s: Session): Promise<boolean> {
+  if (s.moved) return true;
+  // Only a ready session saves by itself: the recovery screen writes only on the user's choice, and
+  // read-only never does.
+  if (useAppStore.getState().status !== 'ready' || !(await dataMovedAway(s))) return false;
+  if (session !== s || useAppStore.getState().status !== 'ready') return false;
+  s.moved = true;
+  enterReadOnly(s, useAppStore.getState().profile, 'moved');
+  return true;
 }
 
 /** The parked real document is used on the way back from the demo when storage has nothing better:
@@ -542,22 +576,50 @@ async function readParkedReal(s: Session): Promise<Session['real']> {
   return { data: bumpRev(loaded.data), saved: false };
 }
 
+/** A document no one has used: onboarding not finished, and not one record of any kind. It is what
+ *  an older build stored on its first launch with a working IndexedDB (see adoptLegacyLocal). */
+function untouched(data: AppData): boolean {
+  const records = [
+    data.identities,
+    data.entries,
+    data.habits,
+    data.checkIns,
+    data.breakPlans,
+    data.weeklyReviews,
+    data.scorecardRuns,
+  ];
+  return data.progress.onboardingStep !== 'done' && records.every((r) => Object.keys(r).length === 0);
+}
+
 /** IndexedDB opened and holds no document, but localStorage does: an earlier launch fell back to it
  *  (an IndexedDB open that hung, kv.ts) and the user kept going there. That document is stored into
  *  IndexedDB like any save, and once it is there the localStorage copies go, so the data neither
  *  hides behind onboarding nor outlives a wipe. A value that does not decode is left alone, and so
  *  are the copies while the write is failing (the wipe still removes them). Returns false when
- *  nothing was adopted. */
-async function adoptLegacyLocal(s: Session): Promise<boolean> {
+ *  nothing was adopted.
+ *
+ *  `replacing` is the raw IndexedDB document when there is one, which must be untouched: an older
+ *  build met the empty IndexedDB with onboarding and stored that first-run document, stranding the
+ *  user's data in localStorage. Such a document holds nothing, so a localStorage document whose
+ *  onboarding is done replaces it, one rev above both (capped, as every rev read from outside the
+ *  tab) so an open tab adopts it. One the user already filled again on that build holds records and
+ *  is never replaced: two documents cannot be merged by guesswork. */
+async function adoptLegacyLocal(s: Session, replacing?: string): Promise<boolean> {
   const ls = legacyLocalStore();
   if (!ls) return false;
   const loaded = await readDocument(ls, 'real');
   if (session !== s || loaded.kind !== 'ok') return false;
+  if (replacing !== undefined && loaded.data.progress.onboardingStep !== 'done') return false;
   if (loaded.migrated) await snapshot(s.kv, 'premigrate', loaded.raw);
   const own = await readDraft(s.kv, 'real');
   const draft = own ?? (await readDraft(ls, 'real'));
   if (session !== s) return false;
-  const data = loaded.migrated ? bumpRev(loaded.data) : loaded.data;
+  const data =
+    replacing !== undefined
+      ? { ...loaded.data, rev: Math.max(revOf(replacing), revOf(loaded.raw)) + 1 }
+      : loaded.migrated
+        ? bumpRev(loaded.data)
+        : loaded.data;
   commitReady(s, 'real', data, draft, false);
   // A draft from localStorage is not in IndexedDB yet: writeData stores it after the document.
   if (!own) s.lastSavedDraft = null;
@@ -599,6 +661,14 @@ async function loadProfile(s: Session, profile: Profile): Promise<void> {
 
   switch (loaded.kind) {
     case 'ok': {
+      // A user an older build stranded (adoptLegacyLocal). The untouched check comes first, so the
+      // localStorage read happens only until the IndexedDB document holds anything: that document
+      // is the marker that the check ran. A launch straight into the demo keeps the IndexedDB
+      // document behind it as it is (readParkedReal), so a backup from there has the empty one; the
+      // check runs when the user leaves the demo, which loads the real profile here.
+      if (profile === 'real' && s.kv.kind === 'indexeddb' && untouched(loaded.data)) {
+        if ((await adoptLegacyLocal(s, loaded.raw)) || session !== s) return;
+      }
       if (loaded.migrated) await snapshot(s.kv, 'premigrate', loaded.raw);
       const draft = await readDraft(s.kv, profile);
       if (session !== s) return;
@@ -740,6 +810,8 @@ function startSubscriptions(s: Session): void {
       else if (rev > st.data.rev) void refreshFromStorage(s);
     }),
   );
+  // Told at once rather than at the next save: a tab left open on a screen saves nothing to check by.
+  if (s.kv.kind === 'localstorage') s.unsubs.push(onLocalDataChange(() => void stopIfMoved(s)));
 }
 
 function requireSession(): Session {
@@ -749,6 +821,14 @@ function requireSession(): Session {
 
 function assertWritable(): void {
   if (useAppStore.getState().status === 'readOnly') throw new DomainError('INVALID_INPUT', 'readOnly');
+}
+
+/** flush, then assertWritable again: the flush may have found the data moved away (stopIfMoved),
+ *  and the step that follows writes to the store left behind. */
+async function flushWritable(): Promise<void> {
+  assertWritable();
+  await flush();
+  assertWritable();
 }
 
 // ---------- public API ----------
@@ -768,6 +848,8 @@ export async function initPersistence(kv?: KVStore): Promise<void> {
     unsubs: [],
     corruptSnapshotSaved: false,
     real: null,
+    markerAtLaunch: dataLivesInIndexedDB(),
+    moved: false,
   };
   session = s;
   useAppStore.setState({ storageKind: store.kind });
@@ -777,6 +859,8 @@ export async function initPersistence(kv?: KVStore): Promise<void> {
   if (session !== s) return;
   startSubscriptions(s);
   registerServiceWorker(offerUpdate);
+  // After a load that worked only: nothing is written while recovery or read-only.
+  if (useAppStore.getState().status === 'ready') await enqueue(s, () => deleteOldWipeCopies(s));
 }
 
 /** Never leaves the app on the loading line: a demo that cannot be built falls back to the real
@@ -833,7 +917,7 @@ export async function switchProfile(p: Profile): Promise<void> {
   assertWritable();
   const from = useAppStore.getState().profile;
   if (from === p) return;
-  await flush();
+  await flushWritable();
   if (from === 'real') {
     const st = useAppStore.getState();
     s.real = st.status === 'ready' ? { data: st.data, saved: st.data === s.lastSavedData } : null;
@@ -868,8 +952,7 @@ async function currentRealRaw(s: Session): Promise<string | undefined> {
  *  written. */
 export async function replaceAll(data: AppData): Promise<void> {
   const s = requireSession();
-  assertWritable();
-  await flush();
+  await flushWritable();
   await enqueue(s, async () => {
     const st = useAppStore.getState();
     const current = await currentRealRaw(s);
@@ -899,8 +982,7 @@ export async function replaceAll(data: AppData): Promise<void> {
  *  read for the rev. */
 export async function wipeAll(): Promise<void> {
   const s = requireSession();
-  assertWritable();
-  await flush();
+  await flushWritable();
   await enqueue(s, async () => {
     const st = useAppStore.getState();
     const current = await currentRealRaw(s);

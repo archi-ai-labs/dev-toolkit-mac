@@ -35,6 +35,8 @@ export const status = {
   },
   readOnly: {
     title: 'Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục.',
+    /** The title instead when another window moved this one's data to the browser's main store. */
+    moved: 'Dữ liệu đã được chuyển sang chỗ lưu chính. Tải lại để tiếp tục.',
     reload: 'Tải lại',
   },
   update: {

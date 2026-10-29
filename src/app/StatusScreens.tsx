@@ -7,7 +7,7 @@ import type { AppData } from '../domain/types';
 import { backupSummary, parseBackup } from '../domain/validation';
 import { readFileText, reloadPage } from '../platform/device';
 import { useAppStore } from '../store/appStore';
-import { downloadRaw, replaceAll, retryLoad, startFresh } from '../store/persistence';
+import { downloadRaw, replaceAll, retryLoad, startFresh, useReadOnlyReason } from '../store/persistence';
 import { showToast, useUIStore } from '../store/uiStore';
 import { Button } from '../ui/Button';
 import { Screen } from '../ui/Layout';
@@ -201,13 +201,15 @@ function previewLine(data: AppData, exportedAt: string): string {
   return vi.status.restore.preview(date, entries, habits, done);
 }
 
-/** status 'readOnly': "Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục." with `Tải lại`.
- *  A waiting service worker is activated first, so the reload lands on the new version. */
+/** status 'readOnly': "Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục." with `Tải lại`, or,
+ *  when another tab moved this localStorage session's data into IndexedDB, the moved title. A
+ *  waiting service worker is activated first, so the reload lands on the new version. */
 export function ReadOnlyScreen() {
   const updateReady = useUIStore((s) => s.updateReady);
+  const reason = useReadOnlyReason();
   return (
     <div className={styles.frame}>
-      <Screen title={vi.status.readOnly.title} focusTitle>
+      <Screen title={reason === 'moved' ? vi.status.readOnly.moved : vi.status.readOnly.title} focusTitle>
         <div className={styles.actions}>
           <Button onClick={() => (updateReady ? updateReady() : reloadPage())}>{vi.status.readOnly.reload}</Button>
         </div>

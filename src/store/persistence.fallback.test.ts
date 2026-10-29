@@ -21,13 +21,14 @@ vi.mock('idb-keyval', async (importOriginal) => {
   };
 });
 
+import { appData, byId, entry, habit, identity } from '../domain/__fixtures__/builders';
 import { emptyData } from '../domain/empty';
 import type { AppData, HabitDraft } from '../domain/types';
 import { setFixedNow } from '../platform/clock';
 import { openKV, type KVStore } from '../platform/kv';
 import { useAppStore } from './appStore';
 import { useDraftStore } from './draftStore';
-import { flush, initPersistence, stopPersistence } from './persistence';
+import { flush, initPersistence, stopPersistence, switchProfile } from './persistence';
 
 const NOW = new Date('2026-10-22T07:30:00+07:00');
 const CREATED = '2026-10-01T01:00:00.000Z';
@@ -183,5 +184,113 @@ describe('a document a localStorage launch left behind, once IndexedDB opens', (
     expect(state().saveState).toBe('error');
     expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
     expect(localStorage.getItem('nep:draft')).toBe(JSON.stringify(DRAFT));
+  });
+
+  describe('behind the empty document an older build then stored in IndexedDB', () => {
+    const storedRev = async () => (JSON.parse((await idb.get('nep:data:real')) ?? '{}') as AppData).rev;
+
+    beforeEach(async () => {
+      // A later launch on the older build: IndexedDB opened, held nothing, and onboarding stored this.
+      await idb.set('nep:data:real', JSON.stringify(emptyData(CREATED)));
+    });
+
+    it('moves it into IndexedDB one rev above, and clears the localStorage copies', async () => {
+      const otherTab = new BroadcastChannel('nep');
+      const seen: unknown[] = [];
+      otherTab.onmessage = (e: MessageEvent) => seen.push(e.data);
+      try {
+        await initPersistence(await openKV());
+        expect(state().status).toBe('ready');
+        expect(state().data.progress.onboardingStep).toBe('done');
+        expect(state().data.identities.i1?.statement).toBe('đọc sách');
+        expect(useDraftStore.getState().draft).toEqual(DRAFT);
+        expect(await storedRev()).toBe(41);
+        expect(await idb.get('nep:draft')).toBe(JSON.stringify(DRAFT));
+        expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']);
+        await vi.waitFor(() => expect(seen).toContainEqual({ type: 'rev', rev: 41, profile: 'real' }));
+      } finally {
+        otherTab.close();
+      }
+    });
+
+    it('counts both revs, each at most 2^50, so a tab still on the empty document adopts it', async () => {
+      await idb.set('nep:data:real', JSON.stringify({ ...emptyData(CREATED), rev: 60 }));
+      await initPersistence(await openKV());
+      expect(state().data.rev).toBe(61);
+      stopPersistence();
+      reset();
+      await idb.set('nep:data:real', JSON.stringify({ ...emptyData(CREATED), rev: 60 }));
+      localStorage.setItem('nep:data:real', JSON.stringify({ ...userDoc(), rev: 2 ** 53 }));
+      await initPersistence(await openKV());
+      expect(state().data.identities.i1?.statement).toBe('đọc sách');
+      expect(await storedRev()).toBe(2 ** 50 + 1);
+    });
+
+    it('never replaces an IndexedDB document that holds a record', async () => {
+      const used = appData({
+        rev: 3,
+        identities: byId(identity('i1')),
+        entries: byId(entry('e1')),
+        habits: byId(habit('h1')),
+      });
+      await idb.set('nep:data:real', JSON.stringify(used));
+      await initPersistence(await openKV());
+      expect(state().status).toBe('ready');
+      expect(state().data.habits.h1).toBeDefined();
+      expect(state().data.progress.onboardingStep).not.toBe('done');
+      expect(await idb.get('nep:data:real')).toBe(JSON.stringify(used));
+      expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
+    });
+
+    it('never replaces one whose onboarding is done, even with no record yet', async () => {
+      const finished = emptyData(CREATED);
+      finished.progress.onboardingStep = 'done';
+      await idb.set('nep:data:real', JSON.stringify(finished));
+      await initPersistence(await openKV());
+      expect(state().data.identities).toEqual({});
+      expect(await idb.get('nep:data:real')).toBe(JSON.stringify(finished));
+      expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
+    });
+
+    it('leaves a localStorage document whose onboarding is not done where it is', async () => {
+      localStorage.setItem('nep:data:real', JSON.stringify({ ...emptyData(CREATED), rev: 9 }));
+      await initPersistence(await openKV());
+      expect(state().data.rev).toBe(0);
+      expect(await storedRev()).toBe(0);
+      expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify({ ...emptyData(CREATED), rev: 9 }));
+    });
+
+    it('reads localStorage only while the IndexedDB document is untouched', async () => {
+      await idb.set('nep:data:real', JSON.stringify(userDoc()));
+      const getItem = vi.spyOn(Storage.prototype, 'getItem');
+      try {
+        await initPersistence(await openKV());
+        expect(state().data.rev).toBe(40);
+        expect(getItem.mock.calls.filter(([k]) => k === 'nep:data:real')).toEqual([]);
+      } finally {
+        getItem.mockRestore();
+      }
+    });
+
+    it('keeps the localStorage copies while IndexedDB refuses the write', async () => {
+      const kv = await openKV();
+      idbControl.set = 'reject';
+      await initPersistence(kv);
+      expect(state().data.identities.i1?.statement).toBe('đọc sách');
+      expect(state().saveState).toBe('error');
+      expect(await storedRev()).toBe(0);
+      expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
+    });
+
+    it('is checked when the user leaves the demo a launch opened into', async () => {
+      await idb.set('nep:profile', 'demo');
+      await initPersistence(await openKV());
+      expect(state().profile).toBe('demo');
+      expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
+      await switchProfile('real');
+      expect(state().data.identities.i1?.statement).toBe('đọc sách');
+      expect(await storedRev()).toBe(41);
+      expect(localStorage.getItem('nep:data:real')).toBeNull();
+    });
   });
 });

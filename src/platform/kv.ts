@@ -26,7 +26,8 @@ const THEME_KEY = `${STORAGE_PREFIX}theme`;
  *  user whose IndexedDB failed to open from a first run. */
 const MARKER_KEY = `${STORAGE_PREFIX}kv`;
 /** The real document (store/persistence.ts KEYS.data('real')); its presence decides whether an
- *  IndexedDB that cannot be written is still the store to use. */
+ *  IndexedDB that cannot be written is still the store to use, and its removal from localStorage
+ *  tells a session there that the data moved (onLocalDataChange). */
 const REAL_DATA_KEY = `${STORAGE_PREFIX}data:real`;
 
 class KVTimeout extends Error {}
@@ -181,6 +182,21 @@ export function dataLivesInIndexedDB(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Calls `cb` when another tab sets or removes the IndexedDB marker or the real document in
+ *  localStorage, or clears it: what a session on the localStorage store watches to learn that its
+ *  data was moved into IndexedDB. The 'storage' event never reaches the tab that made the change.
+ *  Returns an unsubscribe. */
+export function onLocalDataChange(cb: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const listener = (e: StorageEvent) => {
+    // sessionStorage changes fire the same event.
+    if (e.storageArea !== null && e.storageArea !== localStorageOrNull()) return;
+    if (e.key === null || e.key === MARKER_KEY || e.key === REAL_DATA_KEY) cb();
+  };
+  window.addEventListener('storage', listener);
+  return () => window.removeEventListener('storage', listener);
 }
 
 export function memoryKV(initial?: Record<string, string>): KVStore {
