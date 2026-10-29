@@ -204,7 +204,7 @@ describe('copy lint (SPEC §10)', () => {
 });
 
 describe('the data copy promises only what Cài đặt does (SPEC §4 T3)', () => {
-  it('wipe and import promise no kept copy, since no screen restores the prewipe or preimport snapshot', () => {
+  it('wipe and import promise no kept copy, since the wipe keeps none and no screen restores a preimport snapshot', () => {
     const { wipe, import: restore } = vi.settings;
     const lines = { 'wipe.title': wipe.title, 'wipe.body': wipe.body, replaceNote: restore.replaceNote, replaceNoteDemo: restore.replaceNoteDemo };
     const promises = Object.entries(lines).filter(([, s]) => /đổi ý|bản sao|phòng khi|giữ lại một/iu.test(s));

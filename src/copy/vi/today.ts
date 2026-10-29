@@ -16,8 +16,8 @@ export const today = {
   /** Appended to a storage warning inside the demo: "Sao lưu ra tệp" there saves the real data. */
   storageDemoHint: 'Tệp sao lưu tạo từ đây chứa dữ liệu thật của bạn, không có dữ liệu mẫu.',
   exportBackup: 'Sao lưu ra tệp',
-  exportDone: 'Đã tạo tệp sao lưu.',
-  exportDoneDemo: 'Đã tạo tệp sao lưu dữ liệu thật của bạn.',
+  exportDone: 'Đã tạo tệp sao lưu. Tệp không có mật khẩu.',
+  exportDoneDemo: 'Đã tạo tệp sao lưu dữ liệu thật của bạn. Tệp không có mật khẩu.',
   exportFailed: 'Chưa tạo được tệp sao lưu. Hãy thử lại.',
   demoBanner: 'Dữ liệu mẫu',
   demoExitShort: 'Thoát',

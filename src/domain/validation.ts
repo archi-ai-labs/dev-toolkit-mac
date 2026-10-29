@@ -592,8 +592,9 @@ function checkBookends(entries: Record<string, ScorecardEntry>): void {
 /** The highest rev a document keeps. Past 2^53, rev + 1 === rev, and a tab adopts another tab's save
  *  only for a strictly higher rev, so a frozen counter silently ends sync between tabs. A larger rev
  *  (a crafted backup) is lowered rather than refused, so a document stored that way repairs itself on
- *  its next load; 2^50 still leaves room for every edit a person makes. */
-export const MAX_REV = 2 ** 50;
+ *  its next load. Persistence counts a rev from outside the tab for at most 2^50, so a document built
+ *  on one keeps counting up to this cap and is never lowered under a tab that holds it. */
+export const MAX_REV = 2 ** 52;
 
 /** Throws DomainError('INVALID_INPUT', detail) on a wrong shape; returns a copy with defaults filled.
  *  Expects schemaVersion === SCHEMA_VERSION (run migrate() first); a newer one throws SCHEMA_NEWER. */

@@ -4,6 +4,7 @@ import { markExported } from '../domain/commands';
 import { emptyData } from '../domain/empty';
 import { DomainError, isDomainError } from '../domain/errors';
 import { migrate, schemaVersionOf } from '../domain/migrations';
+import { own } from '../domain/records';
 import { checkInKey } from '../domain/rhythm';
 import { makeDemoData } from '../domain/seed';
 import { toDateKey } from '../domain/time';
@@ -37,8 +38,8 @@ import { setUpdateReady, showToast, useUIStore } from './uiStore';
 // - A destructive step (import, start over) never runs unless the snapshot of what it replaces was
 //   written: the copy is a precondition, not a best effort. The wipe is the exception: the user asked
 //   for everything on the device to go, so it keeps no copy and removes the snapshots too.
-// - A rev read from outside this tab (a stored value, an imported file) counts for at most MAX_REV,
-//   so rev + 1 always advances and other tabs keep adopting newer revisions.
+// - A rev read from outside this tab (a stored value, an imported file) counts for at most
+//   OUTSIDE_REV_CAP, so rev + 1 always advances and other tabs keep adopting newer revisions.
 // - Every write goes through one queue, so a save, a cross-tab re-read and an import never interleave.
 // - The draft is kept per profile: 'nep:draft' belongs to the real profile, the demo draft lives
 //   under 'nep:draft:demo', so peeking at the demo never loses a real draft. Only the create draft
@@ -65,9 +66,10 @@ const SAVE_DEBOUNCE_MS = 300;
 const RETRY_FIRST_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
 const SNAPSHOTS_PER_REASON = 3;
-/** The same cap validateAppData clamps rev to. Far above any real edit count, and far enough below
- *  2^53 that rev + 1 is still exact: at 2^53 it stops changing and cross-tab sync freezes. */
-const MAX_REV = 2 ** 50;
+/** Far above any real edit count, and a quarter of the MAX_REV validateAppData clamps to: a document
+ *  that starts here can count up for years before a reload would lower it under another tab's copy.
+ *  At 2^53 rev + 1 stops changing and cross-tab sync freezes. */
+const OUTSIDE_REV_CAP = 2 ** 50;
 /** localStorage keys a launch that fell back to it may have left: every copy of the user's data.
  *  The theme hint and the IndexedDB marker ('nep:kv') are not data and stay. */
 const LEGACY_LOCAL_PREFIXES = [`${STORAGE_PREFIX}data:`, `${STORAGE_PREFIX}draft`, KEYS.backups, KEYS.profile];
@@ -197,12 +199,12 @@ async function readDraft(kv: KVStore, profile: Profile): Promise<HabitDraft | nu
   }
 }
 
-/** rev of a stored document, without validating it; 0 when unknown, at most MAX_REV. */
+/** rev of a stored document, without validating it; 0 when unknown, at most OUTSIDE_REV_CAP. */
 function revOf(raw: string | undefined): number {
   if (raw === undefined) return 0;
   try {
     const rev = (JSON.parse(raw) as { rev?: unknown } | null)?.rev;
-    return typeof rev === 'number' && Number.isFinite(rev) ? Math.min(rev, MAX_REV) : 0;
+    return typeof rev === 'number' && Number.isFinite(rev) ? Math.min(rev, OUTSIDE_REV_CAP) : 0;
   } catch {
     return 0;
   }
@@ -218,7 +220,7 @@ const bumpRev = (data: AppData): AppData => ({ ...data, rev: data.rev + 1 });
  *  longer has goes; repairPlans settles the rest (an archived entry ends its plan, a missing cue,
  *  identity or replacement is dropped). */
 function withPlans(adopted: AppData, plans: AppData['breakPlans']): AppData {
-  const kept = Object.fromEntries(Object.entries(plans).filter(([, p]) => adopted.entries[p.entryId]));
+  const kept = Object.fromEntries(Object.entries(plans).filter(([, p]) => own(adopted.entries, p.entryId)));
   return { ...adopted, breakPlans: repairPlans(adopted.entries, kept, adopted.habits, adopted.identities) };
 }
 
@@ -877,7 +879,7 @@ export async function replaceAll(data: AppData): Promise<void> {
       revOf(await storedRaw(s.kv, 'real')),
       st.profile === 'real' ? st.data.rev : 0,
       s.real?.data.rev ?? 0,
-      Math.min(data.rev, MAX_REV),
+      Math.min(data.rev, OUTSIDE_REV_CAP),
     );
     const next: AppData = { ...data, rev: baseRev + 1, updatedAt: currentDate().toISOString() };
     if (st.profile === 'demo') {

@@ -517,7 +517,7 @@ Keys, all prefixed `ah:` (from `config.STORAGE_PREFIX`):
 | `ah:profile` | `'real' \| 'demo'` |
 | `ah:data:real` / `ah:data:demo` | `AppData` JSON |
 | `ah:draft` | `HabitDraft` JSON |
-| `ah:backup:<reason>:<iso>` | raw snapshots, reason ∈ `premigrate`, `preimport`, `prewipe`, `corrupt`; keep the newest 3 per reason |
+| `ah:backup:<reason>:<iso>` | raw snapshots, reason ∈ `premigrate`, `preimport`, `corrupt` (older builds also wrote `prewipe`); keep the newest 3 per reason |
 | localStorage `ah:theme` | first-paint theme only, read synchronously in `index.html`, wrapped in try/catch |
 
 If the KV falls back to memory, a persistent, polite banner is shown: *"Dữ liệu hiện chỉ được giữ trong phiên này. Bạn có thể xuất bản sao lưu trong Cài đặt."*

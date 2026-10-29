@@ -26,6 +26,7 @@ dist-ssr
 # Test and PWA dev output
 coverage
 dev-dist
+.vitest
 
 # Secrets and signing files (env files, certificates, the Capacitor phase's keystores and profiles)
 .env

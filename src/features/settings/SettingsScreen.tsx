@@ -400,7 +400,7 @@ function WipeGroup() {
     if (busy) return;
     setBusy(true);
     try {
-      // Writes a 'prewipe' snapshot, then resets to emptyData; onboarding starts over.
+      // Resets to emptyData and deletes every snapshot and leftover copy; onboarding starts over.
       await wipeAll();
       setOpen(false);
       go(paths.onboarding.welcome, { replace: true });
