@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { vi } from '../../copy/vi';
 import { looksLikeOutcome, sameText } from '../../domain/text';
 import { Button } from '../../ui/Button';
@@ -63,7 +63,7 @@ export function StatementEditor({
   const submitValue = () =>
     onSubmit({ statement, desiredOutcome: withOutcome && outcomeOpen ? outcomeText.trim() : undefined });
 
-  const submit = (e: FormEvent) => {
+  const submit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!statement) return;
     // A statement the user already saved is never questioned again.

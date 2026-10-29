@@ -128,7 +128,7 @@ export function registerServiceWorker(onNeedRefresh: (reload: () => void) => voi
     .then(({ registerSW }) => {
       const updateSW = registerSW({
         immediate: true,
-        onNeedRefresh: () => onNeedRefresh(() => void updateSW(true)),
+        onNeedRefresh: () => onNeedRefresh(() => void updateSW()),
         onRegisteredSW: (_url, registration) => {
           swRegistration = registration;
         },
