@@ -1007,7 +1007,7 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
    - `Về phương pháp` → `/about`.
 5. **`Xóa toàn bộ dữ liệu`**, a row apart in `--color-danger`, with no group heading.
    - A dialog "Xóa toàn bộ dữ liệu trên máy này?" with the body "Mọi việc, thói quen và các lần đã ghi trên máy này sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.", and `Xóa toàn bộ` and `Hủy`. The wipe keeps no copy, and the copy promises none.
-   - It resets to `emptyData`, deletes every `nep:backup:*` snapshot (`premigrate`, `preimport`, `prewipe` and `corrupt` alike, so no `prewipe` copy outlives the wipe), removes any document an earlier localStorage-fallback launch left in localStorage (§7 storage keys), and goes to `/onboarding`.
+   - It resets to `emptyData`, deletes every `nep:backup:*` snapshot (`premigrate`, `preimport` and `corrupt` alike, plus any `prewipe` an older build wrote, so no snapshot outlives the wipe), removes any document an earlier localStorage-fallback launch left in localStorage (§7 storage keys), and goes to `/onboarding`.
    - Deleting from IndexedDB or localStorage is not a secure erase: the bytes can stay on disk until the browser compacts its files.
 6. **Credit line** (Phụ Chì): "Ứng dụng dựa trên các ý tưởng trong sách Atomic Habits của James Clear. Nội dung được viết lại theo cách hiểu riêng, không trích nguyên văn."
 
@@ -1015,14 +1015,14 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
 
 1. Title "Khôi phục từ tệp", body "Chọn tệp sao lưu .json đã tạo từ Nếp.", button `Chọn tệp` (`<input type="file" accept="application/json,.json">`).
 2. The file is checked with `parseBackup` → `migrate` → `validate`:
-   - Invalid JSON or shape, or a file over the import limits (§7 "Import limits"): "Nếp không đọc được tệp này. Hãy chọn tệp sao lưu có tên bắt đầu bằng “nep-sao-luu”." with `Chọn tệp khác`. A file over 100 MB gets the same message without being read.
+   - Invalid JSON or shape, or a file over the import limits (§7 "Import limits"): "Nếp không đọc được tệp này. Hãy chọn tệp sao lưu có tên bắt đầu bằng “nep-sao-luu”." with `Chọn tệp khác`. A file over 100 MB gets the same message without being read. A free-text value longer than 20,000 characters is no reason to refuse: it is cut to that length (§7 "Import limits").
    - A newer schema: "Bản sao lưu này được tạo bởi phiên bản mới hơn. Hãy cập nhật ứng dụng rồi thử lại."
 3. The preview shows:
    - "Bản sao lưu ngày {dd/MM/yyyy}: {e} việc trong ngày, {h} thói quen, {c} lần đã làm."
    - When current data exists: "Dữ liệu hiện tại trên máy sẽ được thay thế. Một bản sao của dữ liệu hiện tại được giữ lại trên máy."
    - Primary `Khôi phục`, text button `Hủy`.
 4. On confirm:
-   - Write a `preimport` backup, then `replaceAll`.
+   - Write a `preimport` backup, then `replaceAll`. When that backup cannot be written (a full store), nothing is replaced and the error step shows "Chưa khôi phục được. Hãy thử lại."; no older snapshot is deleted to make room.
    - Show the toast "Đã khôi phục dữ liệu." and go to `/`. From onboarding, also set `onboardingStep = 'done'`.
 
 ### T4 Sửa ngày bình thường (`#/edit-day`, `#/edit-day/rate`)
@@ -1611,11 +1611,12 @@ export type TimelineItem =
 | `nep:profile` | `'real' \| 'demo'` |
 | `nep:data:real`, `nep:data:demo` | `AppData` JSON string |
 | `nep:draft` | `HabitDraft` JSON |
-| `nep:backup:<premigrate\|preimport\|prewipe\|corrupt>:<iso>` | Raw snapshots, newest 3 kept per reason. No screen reads them back. `Xóa toàn bộ` deletes every one of them, so none outlives a wipe (T3 item 5) |
+| `nep:backup:<premigrate\|preimport\|corrupt>:<iso>` | Raw snapshots, newest 3 kept per reason. No screen reads them back. An import writes its `preimport` copy, and the recovery screen's `Bắt đầu lại` its `corrupt` copy, before replacing anything; when that write fails (a full store, for example), the step is refused and nothing changes, and no other snapshot is deleted to make room. `Xóa toàn bộ` deletes every snapshot, so none outlives a wipe (T3 item 5) |
+| `nep:backup:prewipe:<iso>` | Written only by older builds, as a copy of the whole document before a wipe. Nothing writes or reads it now. A launch deletes every such key it finds, so a copy left by a wipe made before the update does not stay on the device |
 | localStorage `nep:theme` | First-paint theme, read in `index.html` inside try/catch |
-| localStorage `nep:data:*`, `nep:draft*`, `nep:backup:*` | Written only by a launch whose store fell back to localStorage (IndexedDB hung or failed). When a later launch opens IndexedDB and finds no `nep:data:real` there, it adopts the localStorage document into IndexedDB instead of starting onboarding, then removes these localStorage keys. `Xóa toàn bộ` removes them too. `nep:theme` and the store marker `nep:kv` stay |
+| localStorage `nep:data:*`, `nep:draft*`, `nep:backup:*` | Written only by a launch whose store fell back to localStorage (IndexedDB hung or failed). A later launch that opens IndexedDB adopts the localStorage `nep:data:real` document into IndexedDB instead of starting onboarding, then removes these localStorage keys. It adopts when IndexedDB holds no `nep:data:real`, or only an untouched first-run document (onboarding not finished, nothing recorded), such as the one an older build stored on its first IndexedDB launch; an IndexedDB document that holds records is never replaced. A tab still running on the localStorage store stops saving and asks for a reload once another tab has moved the data into IndexedDB, so its later edits are never left behind in localStorage. `Xóa toàn bộ` removes these keys too. `nep:theme` and the store marker `nep:kv` stay |
 
-**Import limits.** `parseBackup` refuses a backup over any of these limits with the existing "invalid" message (T3a, and the restore on the recovery screen). The cost of building Ngày grows faster than linearly with the number of habits, and a crafted file with thousands of them froze or crashed that screen on every launch. The limits sit far above anything a person creates in the UI.
+**Import limits.** `parseBackup` refuses a backup over any count or size limit below with the existing "invalid" message (T3a, and the restore on the recovery screen). Ngày (`buildTimeline`), the plan sheet (`planRecoveries`) and the vote summaries (Bản thân, the identity detail, the weekly review) run in about linear time in the size of the document, since none walks every day since a habit's start; these limits bound that size, so a crafted file cannot freeze or crash those screens on every launch. The limits sit far above anything a person creates in the UI.
 
 | What | Limit |
 |---|---|
@@ -1623,13 +1624,18 @@ export type TimelineItem =
 | Scorecard entries | 2,000 |
 | Identities | 500 |
 | Break plans | 1,000 |
-| Any text field | 20,000 characters |
+| Levels, schedules, pauses and tasks of one habit | 1,000 of each |
+| Levels, schedules, pauses and tasks of all habits together | 50,000 |
+| A free-text value (label, statement, outcome, note, plan text) | Cut to its first 20,000 characters (code points); never a reason to refuse |
+| An id or record key | 20,000 characters; a longer one is refused |
 | The backup file | 100 MB, checked from the file's size before it is read |
 
-- Only an import is checked against them. A stored document over a limit still loads at launch, so data already on the device never lands on the recovery screen because of them.
-- Lists that grow with use (plan events, check-ins, run entries) have no count of their own; the file-size limit bounds them.
+- The UI caps every free-text input at `MAX_TEXT` (20,000 characters), and every command that stores text clamps to it, so the app never creates a text an import would cut and its own backup restores unchanged. A field with a smaller cap of its own keeps it, such as the weekly review notes (200).
+- After the counts and the cut, the document must load again through the launch validation (the reload check); a file whose document would not is refused.
+- Only an import is checked against them. A stored document over a limit, or with a text from before `MAX_TEXT`, still loads at launch as it is, so data already on the device never lands on the recovery screen because of them; only restoring its backup cuts such a text.
+- Lists that grow with use (plan events, check-ins, run entries) have no count of their own; the file-size limit bounds them, and the derivations above stay about linear in them.
 - Validation refuses a record key or reference named after an `Object.prototype` member (`constructor`, `toString`, `__proto__`, `hasOwnProperty`, `valueOf` and the rest), because the app relies on `data.habits[id]` being `undefined` for an unknown id. App ids are UUIDs or fixed seed ids such as `hb-read` and `baseline`, so no real document holds one.
-- Validation clamps `rev` to 2^52, and persistence counts a rev from outside the tab (an imported file, a stored value) for at most 2^50, so a document built on one keeps counting up and a reload never lowers it under another tab's copy. At 2^53 adding 1 no longer changes the value, so other tabs would stop adopting newer revisions and each tab's autosave would overwrite the other's edits.
+- Validation keeps a `rev` up to 2^52 and restarts a larger one at 2^50, and persistence counts a rev from outside the tab (an imported file, a stored value) for at most 2^50, so a document built on one keeps counting up and a reload never lowers it under another tab's copy. A rev above 2^52 can only come from a crafted file an older build imported; restarting it at 2^50, rather than pinning it at 2^52 where every save would be lowered again on the next load, lets tabs that load it adopt each other's saves. At 2^53 adding 1 no longer changes the value, so other tabs would stop adopting newer revisions and each tab's autosave would overwrite the other's edits.
 
 **Schema version and migrations**
 - `SCHEMA_VERSION = 3` since v1.2. `migrations.ts` exports `MIGRATIONS: readonly Migration[]` and `migrate(raw)`, as in the architecture. v1 shipped version 1 with no migrations; v1.1 adds `MIGRATIONS[0]` (v1 → v2), which drops `entries.*.breakPlanId` and resets `breakPlans` to `{}` (§13.3). v1.2 adds `MIGRATIONS[1]` (v2 → v3), which starts `weeklyReviews` empty and gives a document with onboarding done a baseline run (`BASELINE_RUN_ID`) of its entries as last saved (§14.3). `BackupFile.format` stays 1.
@@ -1749,8 +1755,10 @@ recent(h, checkIns, today, backfillDays, n = 30): { done; scheduled }
 // Unconfirmed, skipped and notCounted days are excluded from both numbers.
 
 recoveries(h, checkIns, today, backfillDays): number
-// chronological walk startDate..today over days with status in {done, missed, implicitMiss}
-// (today only if done); count each 'done' whose previous such day is missed or implicitMiss.
+// over days startDate..today with status in {done, missed, implicitMiss} (today only if done), count
+// each 'done' whose previous such day is missed or implicitMiss. That walk defines the count, not
+// the cost: the count is worked out from the habit's done check-ins rather than by visiting every
+// day since startDate, so Ngày stays about linear in the document (§7 "Import limits").
 
 totalReps(habitId, checkIns): number      // all done check-ins, any day (bonus days included)
 
@@ -2181,13 +2189,13 @@ import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 **Dependencies:** exactly the architecture's §1 pins, with `@fontsource-variable/fraunces` removed.
 - Runtime: react, react-dom 19.3.1; wouter 3.13.0; zustand 5.0.15; idb-keyval 6.3.0; workbox-window 7.4.1 (shipped through the PWA register module); @fontsource/be-vietnam-pro 5.3.0.
 - Dev: as listed in the architecture.
-- Install with `npm ci`. `.npmrc` sets `save-exact`, `min-release-age=14` (the 14-day cooling-off rule), `ignore-scripts=true` and `allow-git=none`, and `package.json` `devEngines` requires Node `^24.15.0 || >=26.0.0` and npm `>=11.11.0`. The architecture's §1 has the security exception (`--min-release-age=0` for one vetted fix, named in the commit), the vite floor of 8.3.3, the plain `npm audit` rule and the date (2026-11-05) from which the remaining `^`/`~` ranges are pinned.
+- Install with `npm ci`. `.npmrc` sets `save-exact`, `min-release-age=14` (the 14-day cooling-off rule), `ignore-scripts=true` and `allow-git=none`, and `package.json` `devEngines` requires Node `^24.0.0 || >=26.0.0` and npm `>=11.11.0`, both with `onFail: "error"`. npm older than 10.9 ignores `devEngines` and also skips `min-release-age` and `allow-git` without a warning, so these rules hold only when npm 11.11 or later runs the command. Node 24.22.2 is recommended for its security fixes but not required. The architecture's §1 has the security exception (`--min-release-age=0` for one vetted fix, named in the commit), the vite floor of 8.3.3, the plain `npm audit` rule and the date (2026-11-05) from which the remaining `^`/`~` ranges are pinned.
 
 **Scripts and config:** as in the architecture (§1 and §9), with these changes:
 - `manifest.name/short_name = 'Nếp'` and `lang: 'vi'`.
 - Theme colors as in §9.
 - The CSP plugin (`build/csp.ts`) is production-only. It writes the architecture §9 policy as a `<meta>` right after the charset, with the sha256 of the inline theme script computed on each build, and runs after VitePWA. The host adds the headers a `<meta>` cannot carry, and the app is deployed only on a dedicated origin (architecture §9 "Deploy").
-- `dev` and `preview` listen on localhost only; `dev:lan` and `preview:lan` add `--host` for the phone on a trusted Wi-Fi. The dev-only `build/devGuards.ts` answers 403 to `/__open-in-editor` requests whose `Sec-Fetch-Site` is anything but `same-origin` or missing.
+- `dev` and `preview` listen on localhost only; `dev:lan` and `preview:lan` add `--host` for the phone on a trusted Wi-Fi. Under `dev:lan` a peer on that network can still read the project source and alter what the phone loads over plain HTTP, so the phone uses the sample data. The dev-only `build/devGuards.ts` answers 403 to every `/__open-in-editor` request that does not come from a loopback address (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`), and to one whose `Sec-Fetch-Site` is anything but `same-origin` or missing.
 - The vitest projects are `domain` (which also runs `build/**/*.test.ts`) and `ui`.
 
 **Routing mode:** wouter `useHashLocation`, `base: './'`.
@@ -2198,7 +2206,7 @@ import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 index.html                         lang="vi", viewport-fit=cover, interactive-widget=resizes-content, theme-color, no-flash theme script
 vite.config.ts                     base './', react, VitePWA (prompt, manual register), CSP build plugin after it, dev /__open-in-editor guard, no server.host, vitest projects
 build/csp.ts                       production CSP meta: policy, sha256 of the inline script(s), cspPlugin (+ csp.test.ts)
-build/devGuards.ts                 dev-only guard: 403 on cross-site /__open-in-editor (+ devGuards.test.ts)
+build/devGuards.ts                 dev-only guard: 403 on /__open-in-editor unless loopback and not cross-site (+ devGuards.test.ts)
 .npmrc                             save-exact=true, min-release-age=14, ignore-scripts=true, allow-git=none
 .oxlintrc.json                     react, typescript, oxc, jsx-a11y; no-restricted-globals alert/confirm/prompt
 tsconfig.app.json                  strict, noUncheckedIndexedAccess, noImplicitOverride, erasableSyntaxOnly, types
@@ -2447,7 +2455,8 @@ Entry delete and re-anchor
 
 Settings, import and storage
 - [ ] "Sao lưu ra tệp" downloads or shares `nep-sao-luu-YYYY-MM-DD.json`.
-- [ ] Import of a bad file shows "Tệp này không phải bản sao lưu hợp lệ.". A valid file shows the preview counts and replaces the data on confirm, and a `preimport` backup exists.
+- [ ] Import of a bad file shows "Nếp không đọc được tệp này. Hãy chọn tệp sao lưu có tên bắt đầu bằng “nep-sao-luu”.". A valid file shows the preview counts and replaces the data on confirm, and a `preimport` backup exists. A backup whose note is longer than 20,000 characters restores, with that note cut to 20,000.
+- [ ] No text field takes more than 20,000 characters. `Xóa toàn bộ dữ liệu` leaves no `nep:backup:*` key in IndexedDB or localStorage.
 - [ ] Blocking IndexedDB and localStorage (private mode simulation) shows the persistent memory banner. A forced write failure shows the save-error banner and the check-off stays visible.
 
 Copy, accessibility and PWA

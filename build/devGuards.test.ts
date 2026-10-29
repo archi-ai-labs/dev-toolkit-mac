@@ -15,25 +15,49 @@ function pluginNames(): string[] {
   return names;
 }
 
-/** Sends a fake request through the guard and reports what it did. */
-function send(headers: Record<string, string>) {
+/** Sends a fake request through the guard and reports what it did. It comes from this machine
+ *  unless `socket` says otherwise; null stands for a request that carries no socket at all. */
+function send(headers: Record<string, string>, socket: { remoteAddress?: string } | null = { remoteAddress: '127.0.0.1' }) {
   const res = { statusCode: 200, end: vi.fn() };
   const next = vi.fn();
-  openInEditorGuard({ headers } as never, res as never, next);
+  openInEditorGuard((socket ? { headers, socket } : { headers }) as never, res as never, next);
   return { status: res.statusCode, ended: res.end.mock.calls.length > 0, passed: next.mock.calls.length > 0 };
 }
 
+const PASSED = { status: 200, ended: false, passed: true };
+const REFUSED = { status: 403, ended: true, passed: false };
+
 describe('/__open-in-editor guard', () => {
   it.each(['cross-site', 'same-site', 'none'])('refuses a request whose Sec-Fetch-Site is %s', (site) => {
-    expect(send({ 'sec-fetch-site': site })).toEqual({ status: 403, ended: true, passed: false });
+    expect(send({ 'sec-fetch-site': site })).toEqual(REFUSED);
   });
 
   it("lets the error overlay's same-origin fetch through", () => {
-    expect(send({ 'sec-fetch-site': 'same-origin' })).toEqual({ status: 200, ended: false, passed: true });
+    expect(send({ 'sec-fetch-site': 'same-origin' })).toEqual(PASSED);
   });
 
   it('lets a request with no Sec-Fetch-Site through', () => {
-    expect(send({})).toEqual({ status: 200, ended: false, passed: true });
+    expect(send({})).toEqual(PASSED);
+  });
+
+  it.each(['127.0.0.1', '::1', '::ffff:127.0.0.1'])('takes %s as this machine and still applies the header rule', (remoteAddress) => {
+    expect(send({}, { remoteAddress })).toEqual(PASSED);
+    expect(send({ 'sec-fetch-site': 'same-origin' }, { remoteAddress })).toEqual(PASSED);
+    expect(send({ 'sec-fetch-site': 'cross-site' }, { remoteAddress })).toEqual(REFUSED);
+  });
+
+  // Under `npm run dev:lan` a peer's curl carries no Sec-Fetch-Site, so only the address stops it.
+  it.each(['192.168.1.20', '10.0.0.7', 'fe80::1c2b:3aff:fe4d:5e6f', '::ffff:192.168.1.20', '127.0.0.2'])(
+    'refuses a request from %s whatever its Sec-Fetch-Site',
+    (remoteAddress) => {
+      expect(send({}, { remoteAddress })).toEqual(REFUSED);
+      expect(send({ 'sec-fetch-site': 'same-origin' }, { remoteAddress })).toEqual(REFUSED);
+    },
+  );
+
+  it('refuses a request whose socket reports no address', () => {
+    expect(send({}, {})).toEqual(REFUSED);
+    expect(send({}, null)).toEqual(REFUSED);
   });
 
   it('is mounted on /__open-in-editor, by the dev server only', () => {
@@ -48,8 +72,21 @@ describe('/__open-in-editor guard', () => {
 });
 
 describe('vite.config.ts', () => {
-  const scripts = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { scripts: Record<string, string> })
-    .scripts;
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    scripts: Record<string, string>;
+    devEngines: Record<string, unknown>;
+  };
+  const scripts = pkg.scripts;
+
+  // packageManager is the min-release-age guard: npm before 11.11 does not know that setting.
+  // runtime only shuts out Node lines the tooling does not support (vitest: ^24 || >=26), so the
+  // preview still starts on any Node 24; 24.22.2 is recommended in the docs, not enforced here.
+  it('requires npm 11.11 and Node 24 or 26+, and stops npm on either', () => {
+    expect(pkg.devEngines).toEqual({
+      runtime: { name: 'node', version: '^24.0.0 || >=26.0.0', onFail: 'error' },
+      packageManager: { name: 'npm', version: '>=11.11.0', onFail: 'error' },
+    });
+  });
 
   it('keeps dev and preview on localhost unless a :lan script asks for the network', () => {
     expect(config.server?.host).toBeUndefined();

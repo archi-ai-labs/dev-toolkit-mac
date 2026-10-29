@@ -30,7 +30,10 @@ Support floor: iOS/iPadOS 16+ (Safari and WKWebView) and Android WebView/Chrome 
 - Security exception: a vetted security fix may skip the wait for that one command, `npm install <pkg>@<fixed> --min-release-age=0`, and the commit message names the package and the advisory. The dev server is the one tool that listens on a socket, so a Vite security release qualifies. Never pin vite below 8.3.3: 8.3.0 to 8.3.2 carry the six dev-server advisories of Oct 2026 (GHSA-9jrq-w75r-8gcw, GHSA-rq7h-c2jc-7f22, GHSA-698v-4r3x-3vcv, GHSA-r825-w8mm-5pxw, GHSA-587h-7wmj-h5pm, GHSA-vfpm-58rq-9qcg).
 - `ignore-scripts=true`: no dependency's `preinstall`, `install` or `postinstall` runs, which is where the 2025 npm worms ran. `npm run <name>` still runs its own script but skips `pre<name>`/`post<name>` hooks, so scripts chain with `&&`. Today only fsevents (dev, optional, macOS) declares an install script, and it ships a prebuilt binary. A later dependency that needs one, such as a Capacitor plugin, is reviewed with `npm view <pkg> scripts` and then run once with `npm rebuild <pkg> --ignore-scripts=false`.
 - `allow-git=none`: no dependency may come from a git URL. Every `resolved` in the lockfile is on `https://registry.npmjs.org/` with a `sha512-` integrity.
-- `devEngines` in `package.json`: Node `^24.15.0 || >=26.0.0` and npm `>=11.11.0`, both `onFail: "error"`. An older npm ignores `min-release-age` with only a warning, so npm stops with `EBADDEVENGINES` before `install`, `ci` or `run` instead.
+- `devEngines` in `package.json`: Node `^24.0.0 || >=26.0.0` and npm `>=11.11.0`, both `onFail: "error"`.
+  - The npm entry is the one that guards installs. npm 10.9 and later read `devEngines`, so npm 10.9 to 11.10 stop with `EBADDEVENGINES` before `install`, `ci`, `update` or `run`.
+  - npm older than 10.9 ignores `devEngines`, `min-release-age` and `allow-git` without a warning. The cooling-off and no-git rules therefore hold only when npm 11.11 or later runs the command: check `npm -v` before installing.
+  - The Node range sets no patch floor, so the dev server (`.claude/launch.json` starts it with `npm run dev`), the preview and every script start on any Node 24 release. No locked package needs more: vitest asks for `^22.12.0 || ^24.0.0 || >=26.0.0`. Use Node 24.22.2, which carries the Node 24 security releases up to 24.22.1 (24.17.0, 24.18.1, 24.22.1); that is a recommendation, not a floor in `devEngines`.
 - Ranges still to pin: `package.json` keeps `^`/`~` ranges on react, react-dom and most devDependencies. The lockfile pins every tarball by sha512, so a range only floats on `npm update` or a lockfile regeneration, and `min-release-age` bounds that. vite 8.3.5 and the rolldown 1.2.15 it builds with turn 14 days old on 2026-11-04. From 2026-11-05, replace each range with the locked version in the tables below. Before that, exact pins fail under the gate (`ERESOLVE` on vite 8.3.5), and a lockfile regenerated from scratch resolves older patches than the locked ones (vite 8.3.4, still above 8.3.3).
 - Audit with plain `npm audit`, never `--omit=dev` alone. The generated `sw.js` bundles workbox-core, workbox-precaching, workbox-routing and workbox-strategies, which stay dev packages through workbox-build, so an advisory on any `workbox-*` package counts as a runtime one. `sw.js` also carries the AMD loader of `@trickfilm400/rollup-plugin-off-main-thread`, a one-maintainer prerelease fork that workbox-build 7.4 depends on; review its diff whenever workbox-build changes.
 - Tooling vs runtime: shipped JS = react, react-dom, wouter, zustand, idb-keyval, workbox-window (pulled in through the PWA register module, so it sits in `dependencies`), the workbox runtime inside `sw.js`, and the font CSS. Everything else is dev-only.
@@ -91,7 +94,11 @@ Support floor: iOS/iPadOS 16+ (Safari and WKWebView) and Android WebView/Chrome 
   "icons": "pwa-assets-generator --preset minimal-2023 public/icon.svg"
 }
 ```
-`dev` and `preview` listen on localhost only: `vite.config.ts` sets no `server.host`, and `preview.host` falls back to it. The `:lan` variants bind every interface for the phone on a trusted Wi-Fi. They serve plain HTTP, so a peer on that network can read and alter what the phone loads; use the sample data there (README). `build/devGuards.ts` also refuses cross-site requests to the dev server's `/__open-in-editor`, which any web page could otherwise fire at `localhost:5173`.
+`dev` and `preview` listen on localhost only: `vite.config.ts` sets no `server.host`, and `preview.host` falls back to it. The `:lan` variants bind every interface for the phone on a trusted Wi-Fi. They serve plain HTTP, so a peer on that network can read and alter what the phone loads, and under `dev:lan` it can also read the project source the dev server serves; use the sample data there (README).
+
+`build/devGuards.ts` guards the dev server's `/__open-in-editor`, which opens any absolute path in the developer's editor. It answers 403 unless both rules pass:
+- The request comes from a loopback address (`127.0.0.1`, `::1` or `::ffff:127.0.0.1`, read from `req.socket.remoteAddress`). This stops a peer on the Wi-Fi under `dev:lan`, whose curl sends no Fetch Metadata. The developer's own browser on `http://<mac-ip>:5173` arrives from the LAN address too, so click-to-open works only from `localhost`.
+- Its `Sec-Fetch-Site` is `same-origin` (Vite's error overlay) or missing (command-line tools). This stops any web page open in the developer's browser, which could otherwise fire the route at `localhost:5173` with an `<img>`.
 
 The dev origin `http://localhost:5173` (`.claude/launch.json` pins that port) is shared with every other Vite project on the default port. Their pages can open IndexedDB `nep` there, and a service worker one of them registers at `/` can answer this app's dev navigations. Enter only sample data on the dev server.
 
@@ -517,14 +524,14 @@ Keys, all prefixed `ah:` (from `config.STORAGE_PREFIX`):
 | `ah:profile` | `'real' \| 'demo'` |
 | `ah:data:real` / `ah:data:demo` | `AppData` JSON |
 | `ah:draft` | `HabitDraft` JSON |
-| `ah:backup:<reason>:<iso>` | raw snapshots, reason ∈ `premigrate`, `preimport`, `corrupt` (older builds also wrote `prewipe`); keep the newest 3 per reason |
+| `ah:backup:<reason>:<iso>` | raw snapshots, reason ∈ `premigrate`, `preimport`, `corrupt`; keep the newest 3 per reason. Older builds also wrote `prewipe`; a launch deletes any such key it finds |
 | localStorage `ah:theme` | first-paint theme only, read synchronously in `index.html`, wrapped in try/catch |
 
 If the KV falls back to memory, a persistent, polite banner is shown: *"Dữ liệu hiện chỉ được giữ trong phiên này. Bạn có thể xuất bản sao lưu trong Cài đặt."*
 
 **Hydrate (`store/persistence.ts`)**
 1. Read `ah:profile`, then `ah:data:<profile>`.
-2. If the key is missing, create a fresh `emptyData(ctx)` and send the user to onboarding.
+2. If the key is missing, create a fresh `emptyData(ctx)` and send the user to onboarding. A launch on IndexedDB first adopts a document that a localStorage-fallback launch left behind, both when the key is missing and when it holds only an untouched first-run document (SPEC §7 "Storage keys").
 3. If `JSON.parse` or validation fails, save the raw value under `backup:corrupt`. Enter `status: 'recovery'`, a screen offering *"Tải dữ liệu gốc"* (raw export) and *"Bắt đầu lại"*. Never overwrite silently.
 4. If `schemaVersion < SCHEMA_VERSION`, save the raw value under `backup:premigrate`, then `migrate()`, `validate()`, save.
 5. If `schemaVersion > SCHEMA_VERSION` (an older cached app meeting newer data), enter `status: 'readOnly'`. Block every write and call `updateSW(true)`. Copy: *"Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục."*
@@ -543,6 +550,8 @@ If the KV falls back to memory, a persistent, polite banner is shown: *"Dữ li�
 - After each save, post `{ rev }` on `BroadcastChannel('ah')`.
 - A tab that receives a higher `rev` than its own re-hydrates.
 - On `visibilitychange` → visible, a tab re-reads storage and adopts it if the stored `rev` is higher.
+- A tab still on the localStorage store stops saving and asks for a reload once another tab has moved the data into IndexedDB, since neither tab would read the other's store again (SPEC §7 "Storage keys").
+- Validation keeps a `rev` up to 2^52 and restarts a larger one at 2^50, and a rev read from outside the tab counts for at most 2^50, so `rev + 1` always changes the value (SPEC §7 "Import limits").
 - Last writer wins, which is acceptable for one person. Capacitor has a single webview, so this path is inert there.
 
 **Migrations (`domain/migrations.ts`)**
@@ -562,9 +571,9 @@ Rules:
   - Web: `navigator.canShare({ files })` → `navigator.share`. Otherwise a Blob URL with `<a download>`.
   - Native (phase 2): Filesystem `Cache` + Share.
   - Afterwards set `progress.lastExportAt`.
-- Import: `<input type="file" accept="application/json,.json">` (works in a Capacitor webview), then `parseBackup()` → `migrate` → `validate`.
+- Import: `<input type="file" accept="application/json,.json">` (works in a Capacitor webview), then `parseBackup()` → `migrate` → `validate`, then the import limits and the reload check (SPEC §7 "Import limits").
 - Show a preview with counts (*"12 việc trong ngày, 3 thói quen, 84 lần đã làm"*) and confirm **replace**. Merge is out of scope for v1.
-- A `preimport` backup is written before the replace.
+- A `preimport` backup is written before the replace, and the replace runs only once that copy is stored. When the store is full, the import is refused and nothing changes: no older snapshot is deleted to make room. Start over on the recovery screen needs its `corrupt` copy the same way.
 
 **Seed / demo data.**
 - `domain/seed.ts: makeDemoData(today, newId): AppData` builds a typical day for a Vietnamese engineer (about 18 entries, mixed ratings, two `event`s), 2 identities, and 3 habits:
@@ -605,7 +614,7 @@ type Command<I> = (data: AppData, input: I, ctx: Ctx) => AppData;
 3. Bumps `rev` and `updatedAt`.
 4. Sets state and schedules a save.
 
-Features never mutate `data` directly. Derived data comes from `store/selectors.ts` hooks: `useTimeline()`, `useHabitStats(id)`, `useIdentityVotes()`, `useAnchorCandidates(draft)`. Each wraps a domain function in `useMemo([data, today, nowMin])`. With n < 200 items no further memoisation is needed.
+Features never mutate `data` directly. Derived data comes from `store/selectors.ts` hooks: `useTimeline()`, `useHabitStats(id)`, `useIdentityVotes()`, `useAnchorCandidates(draft)`. Each wraps a domain function in `useMemo([data, today, nowMin])`. With n < 200 items no further memoisation is needed. Ngày (`buildTimeline`), the plan sheet (`planRecoveries`) and the vote summaries run in about linear time in the size of the document: none walks every day since a habit's start, so a crafted import at the SPEC §7 limits cannot freeze them.
 
 **Commands (`domain/commands.ts`), all `(data, input, ctx) => AppData`**
 
@@ -839,7 +848,7 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
     cspPlugin(),                    // build only, after VitePWA: hashes the final HTML (build/csp.ts)
-    guardOpenInEditor(),            // dev only: 403 on cross-site /__open-in-editor (build/devGuards.ts)
+    guardOpenInEditor(),            // dev only: 403 on /__open-in-editor unless loopback and same-origin or no header (build/devGuards.ts)
   ],
   // no server.host: dev and preview stay on localhost; `npm run dev:lan` for the phone
   test: {
@@ -949,7 +958,7 @@ The host is not chosen yet. These rules decide the choice and its configuration.
 
 | Layer | Tool | What |
 |---|---|---|
-| Domain unit (node) | Vitest | Every function in section 7, plus commands, migrations (fixtures), validation (malformed, newer version, missing fields), seed (passes validation, renders every rhythm state), purity grep test. The `build/*.test.ts` files run here too: the CSP policy and hash (`csp.test.ts`), the `/__open-in-editor` guard and the localhost-only dev and preview servers (`devGuards.test.ts`) |
+| Domain unit (node) | Vitest | Every function in section 7, plus commands, migrations (fixtures), validation (malformed, newer version, missing fields), seed (passes validation, renders every rhythm state), purity grep test. The `build/*.test.ts` files run here too: the CSP policy and hash (`csp.test.ts`), the `/__open-in-editor` guard (loopback and Fetch Metadata), the localhost-only dev and preview servers and the `devEngines` ranges (`devGuards.test.ts`) |
 | Time zones | `test:tz` (`TZ=America/New_York`) | `toDateKey`, `logicalToday`, `addDays` across DST days, month and year ends, 2028-02-29 |
 | Copy lint | Vitest over `copy/vi.ts` | Bans guilt or progress-leak phrases: *đừng bỏ cuộc, thất bại, làm hỏng, chuỗi bị, 21 ngày, 66 ngày, TODO, đang phát triển, sắp ra mắt, coming soon, lorem*. Every string non-empty |
 | Store + persistence | jsdom + `fake-indexeddb/auto` | Hydrate empty / migrated / corrupt / newer-version, debounced save + flush, profile switch, undo, export → import round trip equality |

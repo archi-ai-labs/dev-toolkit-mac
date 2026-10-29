@@ -6,21 +6,27 @@ Bản đầu tiên chỉ có giao diện web. Code đã tuân theo các ràng bu
 
 ## Chạy app
 
-Cần Node 24 từ bản 24.15 (hoặc Node 26 trở lên) và npm 11.11 trở lên. Với phiên bản cũ hơn, mọi lệnh `npm` trong repo dừng ở lỗi `EBADDEVENGINES` vì `package.json` khai báo `devEngines`.
+Cần Node 24 hoặc Node 26 trở lên, cùng npm 11.11 trở lên. Nên dùng Node 24.22.2 vì bản này có đủ các bản vá bảo mật của Node 24 đến 24.22.1, dù repo không bắt buộc bản này.
+
+Với Node hoặc npm nằm ngoài các khoảng trên, `npm install`, `npm ci`, `npm update` và `npm run` dừng ở lỗi `EBADDEVENGINES` vì `package.json` khai báo `devEngines`. Riêng npm cũ hơn 10.9 không đọc `devEngines` và không báo gì, đồng thời bỏ qua `min-release-age` và `allow-git` trong `.npmrc`. Hãy kiểm tra `npm -v` trước khi cài gói, vì các quy định cài gói dưới đây chỉ có hiệu lực với npm 11.11 trở lên.
 
 ```bash
 npm ci
 ```
 
-`npm ci` cài đúng các phiên bản đã khoá trong `package-lock.json`. File `.npmrc` không cài release nào chưa đủ 14 ngày, không chạy script `preinstall`, `install`, `postinstall` của gói và không nhận gói lấy từ git. Quy định cập nhật gói và ngoại lệ cho bản vá bảo mật nằm ở mục 1 của `docs/ARCHITECTURE.md`.
+`npm ci` cài đúng các phiên bản đã khoá trong `package-lock.json`, kể cả bản chưa đủ 14 ngày như vite 8.3.5 và rolldown 1.2.15 (đủ 14 ngày vào ngày 4/11/2026). Thiết lập `min-release-age=14` trong `.npmrc` chỉ ngăn `npm install` và `npm update` chọn release chưa đủ 14 ngày. `.npmrc` cũng tắt script `preinstall`, `install`, `postinstall` của gói và chặn gói lấy từ git.
+
+Quy định cập nhật gói và ngoại lệ cho bản vá bảo mật nằm ở mục 1 của `docs/ARCHITECTURE.md`.
 
 ```bash
 npm run dev
 ```
 
-Dev server chỉ nghe ở `http://localhost:5173` nên máy khác trong mạng không mở được. Muốn thử trên điện thoại, chạy `npm run dev:lan` khi máy tính và điện thoại cùng một mạng Wi-Fi tin cậy, rồi mở `http://<ip-máy>:5173`.
+Dev server chỉ nghe ở `http://localhost:5173` nên máy khác trong mạng không mở được. Muốn thử trên điện thoại, chạy `npm run dev:lan` khi máy tính và điện thoại cùng một mạng Wi-Fi tin cậy, rồi mở `http://<ip-máy>:5173`. `npm run preview` và `npm run preview:lan` chia localhost và mạng LAN theo cùng cách cho bản build.
 
-Kết nối của `dev:lan` là HTTP thường nên người cùng mạng đọc và sửa được trang. Trên điện thoại, hãy chọn "Xem thử với dữ liệu mẫu" thay cho dữ liệu thật. `npm run preview` và `npm run preview:lan` chia localhost và mạng LAN theo cùng cách cho bản build.
+Kết nối của `dev:lan` là HTTP thường nên người cùng mạng đọc và sửa được trang. Người cùng mạng cũng đọc được mã nguồn của project qua dev server. Đường `/__open-in-editor`, nơi dev server mở file trong editor, chỉ nhận request từ chính máy tính nên máy khác trong mạng không mở được file nào.
+
+Trên điện thoại, hãy chọn "Xem thử với dữ liệu mẫu" thay cho dữ liệu thật.
 
 Origin `http://localhost:5173` dùng chung với mọi project Vite khác chạy ở cổng mặc định nên trang của project khác đọc được dữ liệu đã nhập ở đây. Lúc dev chỉ nên dùng dữ liệu mẫu.
 
@@ -55,7 +61,7 @@ Tài liệu thiết kế nằm trong `docs/`: `SPEC.md` là nguồn dữ liệu 
 
 Dữ liệu chỉ nằm trong trình duyệt của máy đang dùng. Mỗi lần đổi máy hoặc đổi trình duyệt, người dùng chọn "Sao lưu ra tệp" ở máy cũ rồi "Khôi phục từ tệp" ở máy mới. Tệp sao lưu là văn bản JSON không mã hoá và không có mật khẩu nên ai có tệp cũng đọc được toàn bộ dữ liệu.
 
-Trên iPhone, Safari và app thêm vào màn hình chính giữ dữ liệu riêng nên cần thêm Nếp vào màn hình chính trước khi bắt đầu. Trước mỗi lần nhập tệp hoặc nâng schema, app tự lưu một bản chụp trên máy và giữ 3 bản gần nhất cho mỗi loại.
+Trên iPhone, Safari và app thêm vào màn hình chính giữ dữ liệu riêng nên cần thêm Nếp vào màn hình chính trước khi bắt đầu. Trước mỗi lần nhập tệp hoặc nâng schema, app tự lưu một bản chụp trên máy và giữ 3 bản gần nhất cho mỗi loại. Khi máy hết chỗ cho bản chụp này, app không nhập tệp và giữ nguyên dữ liệu đang có.
 
 "Xóa toàn bộ dữ liệu" xoá dữ liệu cùng mọi bản chụp, kể cả bản do lần mở app trước để lại trong localStorage, và không giữ bản sao nào trên máy. Lệnh xoá của IndexedDB hay localStorage không phải xoá an toàn: dữ liệu cũ có thể còn trên ổ đĩa đến khi trình duyệt dọn file.
 
