@@ -176,6 +176,11 @@ describe('T3 Cài đặt', () => {
     expect(toast()).toBeUndefined();
   });
 
+  it('says in the backup toast, demo or not, that the file has no password', () => {
+    expect(t.data.backupDone).toMatch(/Tệp không có mật khẩu\.$/u);
+    expect(t.data.backupDoneDemo).toMatch(/Tệp không có mật khẩu\.$/u);
+  });
+
   it('ties the handedness hint to its picker', () => {
     renderAt('/settings', <SettingsScreen />);
     expect(screen.getByRole('combobox', { name: t.look.hand })).toHaveAccessibleDescription(t.look.handHint);

@@ -45,6 +45,8 @@ export const status = {
     title: 'Đã có lỗi khi hiển thị màn hình này. Dữ liệu của bạn không bị ảnh hưởng.',
     backToToday: 'Về mục Ngày',
     downloadRaw: 'Tải dữ liệu gốc',
+    /** Where Xóa toàn bộ and Khôi phục từ tệp stay reachable when stored data breaks Ngày itself. */
+    openSettings: 'Mở Cài đặt',
   },
   /** Filename stems; the date is appended as YYYY-MM-DD. */
   files: {

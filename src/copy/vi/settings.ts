@@ -38,10 +38,12 @@ export const settings = {
     lastBackupNever: 'chưa có',
     lastBackupToday: 'hôm nay',
     lastBackupDaysAgo: (n: number) => `${n} ngày trước`,
-    backupDone: 'Đã tạo tệp sao lưu.',
+    /** The file is plain JSON that anyone holding it can read; the toast says so, rather than a longer
+     *  row note. */
+    backupDone: 'Đã tạo tệp sao lưu. Tệp không có mật khẩu.',
     /** In the demo: a backup holds the real data, never the sample. */
     demoNote: 'Bạn đang xem dữ liệu mẫu. Tệp sao lưu tạo từ đây vẫn chứa dữ liệu thật của bạn, không có dữ liệu mẫu.',
-    backupDoneDemo: 'Đã tạo tệp sao lưu dữ liệu thật của bạn.',
+    backupDoneDemo: 'Đã tạo tệp sao lưu dữ liệu thật của bạn. Tệp không có mật khẩu.',
     backupFailed: 'Chưa tạo được tệp sao lưu. Hãy thử lại.',
     iosTitle: 'Dùng Nếp từ màn hình chính',
     iosBody:

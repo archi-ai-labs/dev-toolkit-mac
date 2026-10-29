@@ -1,6 +1,7 @@
 import { useInsertionEffect, useRef, type ReactNode } from 'react';
 import { useLocation } from 'wouter';
 import { cx } from '../ui/cx';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { ConfirmHost, ToastHost } from '../ui/Overlay';
 import styles from './AppShell.module.css';
 import { paths } from './routes';
@@ -17,6 +18,10 @@ const showsTabBar = (location: string): boolean =>
  *  '/', '/entry/:id', '/habit/:id', '/break/:id', '/suggest', '/identities' and '/settings', and ToastHost and
  *  ConfirmHost mounted once.
  *
+ *  A screen that fails to render is replaced inside <main> by the ErrorBoundary fallback, so the tab bar
+ *  stays: stored data that breaks Ngày, where the installed app opens, must not hide the way to
+ *  Cài đặt. Tapping a tab leaves the failed route, which clears the error.
+ *
  *  Custom properties for anything fixed or sticky near the bottom (footers; toasts sit at the top):
  *  - `--chrome-bottom`: height of the fixed tab bar including the safe area (0px when hidden);
  *  - `--free-bottom`: safe-area inset still to clear (0px when the tab bar already covers it);
@@ -29,7 +34,9 @@ export function AppShell(props: { children: ReactNode }) {
 
   return (
     <div className={cx(styles.shell, withTabs && styles.withTabs)}>
-      <main className={styles.main}>{props.children}</main>
+      <main className={styles.main}>
+        <ErrorBoundary>{props.children}</ErrorBoundary>
+      </main>
       {withTabs && <TabBar />}
       <ToastHost />
       <ConfirmHost />

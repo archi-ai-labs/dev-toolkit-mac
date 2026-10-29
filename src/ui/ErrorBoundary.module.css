@@ -1,6 +1,14 @@
-/* The fallback replaces AppShell, so it carries the same phone column. The plain buttons are used
-   only when the styled primitives themselves failed to render. */
-.frame {
+/* Inside AppShell the fallback is one more screen in <main>, under the shell's column and tab bar.
+   Outside it (the last-resort boundary around the shell) it replaces AppShell, so it carries the same
+   phone column. The plain buttons are used only when the styled primitives themselves failed to render. */
+.fill {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.column {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -60,4 +68,18 @@
   border: 1px solid var(--color-violet);
   background: var(--color-sheet);
   color: var(--color-violet);
+}
+
+/* Like Button's text variant: no box, Mực tím text, 44px hit area. */
+.text {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-violet);
+  font: var(--text-body);
+  font-weight: 500;
+  text-align: start;
+  touch-action: manipulation;
+  cursor: pointer;
 }

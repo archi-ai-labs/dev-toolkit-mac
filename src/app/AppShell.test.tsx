@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi as vitest } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 import { vi } from '../copy/vi';
@@ -95,6 +95,60 @@ describe('AppShell today group', () => {
     fireEvent.click(todayTab());
     expect(location.history?.at(-1)).toBe('/');
     expect(useUIStore.getState().todayJump).toBe(before);
+  });
+});
+
+describe('AppShell when a screen fails to render', () => {
+  const crash = { on: true };
+  function Fragile() {
+    if (crash.on) throw new Error('render failed');
+    return <p>Content</p>;
+  }
+  function renderFailingAt(path: string) {
+    const location = memoryLocation({ path, record: true });
+    render(
+      <Router hook={location.hook}>
+        <AppShell>
+          <Fragile />
+        </AppShell>
+      </Router>,
+    );
+    return location;
+  }
+  const fallbackTitle = () => screen.queryByRole('heading', { level: 1, name: vi.status.errorBoundary.title });
+
+  beforeEach(() => {
+    crash.on = true;
+    // React reports caught render errors on the console; the boundary is the thing under test.
+    vitest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vitest.restoreAllMocks();
+  });
+
+  it('keeps the tab bar under the fallback, so the installed app opened on a broken Ngày is not stuck', () => {
+    renderFailingAt('/');
+    expect(fallbackTitle()).toBeInTheDocument();
+    expect(screen.getByRole('navigation')).toBeInTheDocument();
+    expect(todayTab()).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('a tab tap leaves the failed screen and clears the error', () => {
+    const location = renderFailingAt('/');
+    crash.on = false;
+    fireEvent.click(screen.getByRole('link', { name: vi.common.tabs.identities }));
+    expect(location.history?.at(-1)).toBe('/identities');
+    expect(screen.getByText('Content')).toBeInTheDocument();
+    expect(fallbackTitle()).not.toBeInTheDocument();
+  });
+
+  it('"Mở Cài đặt" opens Cài đặt, with the tab bar', () => {
+    const location = renderFailingAt('/');
+    crash.on = false;
+    fireEvent.click(screen.getByRole('button', { name: vi.status.errorBoundary.openSettings }));
+    expect(location.history).toEqual(['/settings']);
+    expect(screen.getByText('Content')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: vi.common.tabs.settings })).toHaveAttribute('aria-current', 'page');
   });
 });
 

@@ -67,6 +67,23 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('heading', { level: 1, name: TITLE })).toHaveFocus();
     expect(screen.getByRole('button', { name: copy.status.errorBoundary.backToToday })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tải dữ liệu gốc' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mở Cài đặt' })).toBeInTheDocument();
+  });
+
+  it('"Mở Cài đặt" replaces the failed route with Cài đặt and renders again', async () => {
+    const location = renderAt('/');
+    crash.on = false;
+    await userEvent.click(screen.getByRole('button', { name: copy.status.errorBoundary.openSettings }));
+    await waitFor(() => expect(screen.getByText('Ngày của bạn')).toBeInTheDocument());
+    expect(location.history).toEqual(['/settings']);
+  });
+
+  it('"Mở Cài đặt" on Cài đặt itself retries in place', async () => {
+    const location = renderAt('/settings');
+    crash.on = false;
+    await userEvent.click(screen.getByRole('button', { name: copy.status.errorBoundary.openSettings }));
+    expect(screen.getByText('Ngày của bạn')).toBeInTheDocument();
+    expect(location.history).toEqual(['/settings']);
   });
 
   it('"Về mục Ngày" goes to Ngày and renders again', async () => {
@@ -92,9 +109,25 @@ describe('ErrorBoundary', () => {
 
   it('falls back to plain HTML when the styled primitives fail too', async () => {
     layoutControl.broken = true;
-    renderAt('/settings');
+    const location = renderAt('/');
     expect(screen.getByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Tải dữ liệu gốc' }));
     expect(persistence.downloadRaw).toHaveBeenCalledTimes(1);
+    crash.on = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Mở Cài đặt' }));
+    await waitFor(() => expect(screen.getByText('Ngày của bạn')).toBeInTheDocument());
+    expect(location.history).toEqual(['/settings']);
+  });
+
+  it('outside the shell, shows the same fallback', () => {
+    render(
+      <Router hook={memoryLocation({ path: '/' }).hook}>
+        <ErrorBoundary outsideShell>
+          <Fragile />
+        </ErrorBoundary>
+      </Router>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: TITLE })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Mở Cài đặt' })).toBeInTheDocument();
   });
 });

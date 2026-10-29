@@ -64,8 +64,10 @@ function Gate() {
   if (status === 'loading') return slow ? <LoadingLine text={vi.common.loadingSlow} /> : null;
   if (status === 'recovery') return <RecoveryScreen />;
   if (status === 'readOnly') return <ReadOnlyScreen />;
+  // AppShell catches a failed screen itself and keeps the tab bar. This boundary only catches the
+  // shell's own parts (tab bar, toast and confirm hosts), which would otherwise leave a blank page.
   return (
-    <ErrorBoundary>
+    <ErrorBoundary outsideShell>
       <AppShell>
         <Routes />
       </AppShell>
