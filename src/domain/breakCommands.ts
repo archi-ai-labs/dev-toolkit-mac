@@ -11,6 +11,7 @@ import {
 } from './breakPlan';
 import { DomainError } from './errors';
 import { sameText } from './text';
+import { storedText } from './textLimit';
 import { addDays, isDateKey } from './time';
 import type {
   AppData,
@@ -103,11 +104,12 @@ const samePlan = (a: BreakPlan, b: BreakPlan) => sameValue({ ...a, updatedAt: ''
 
 // ----- field checks -----
 
-/** Trimmed text, or undefined for an empty one (which clears an optional field). */
+/** Text as stored (storedText: trimmed, at most MAX_TEXT code points), or undefined for an empty one
+ *  (which clears an optional field). Every plan text goes through here, task texts included. */
 function optText(v: unknown, field: string): string | undefined {
   if (v === undefined) return undefined;
   if (typeof v !== 'string') throw invalid({ field });
-  return v.trim() || undefined;
+  return storedText(v) || undefined;
 }
 
 function requireFeelings(v: unknown): BreakFeeling[] {

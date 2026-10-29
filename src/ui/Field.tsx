@@ -14,6 +14,7 @@ import {
 import { vi } from '../copy/vi';
 import { weekdayShort } from '../copy/format';
 import { normalizeSchedule, scheduleDays } from '../domain/schedule';
+import { MAX_TEXT } from '../domain/textLimit';
 import type { Minute, Schedule, Weekday } from '../domain/types';
 import { cx, mergeRefs } from './cx';
 import styles from './Field.module.css';
@@ -55,13 +56,25 @@ export function Field({ label, hint, error, hideLabel, children }: FieldProps) {
 /** 17px text input (no iOS zoom). `prefix` renders a fixed leading label, e.g. "Tôi là người", and
  *  `suffix` a small trailing mark (O3's dream). `className` and `style` size the box; every other prop
  *  goes to the <input>. Prefix and suffix are decoration: the accessible name comes from Field's label
- *  or `aria-label`. */
+ *  or `aria-label`. `maxLength` defaults to MAX_TEXT, the longest text a command stores, so a paste
+ *  stops where the save would cut it; a field with a shorter cap passes its own. The browser counts
+ *  UTF-16 units, and a text never has fewer of those than code points, so the field stops at or before
+ *  the stored limit. */
 export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'prefix'> {
   prefix?: string;
   suffix?: ReactNode;
   ref?: Ref<HTMLInputElement>;
 }
-export function TextInput({ prefix, suffix, ref, className, style, type = 'text', ...rest }: TextInputProps) {
+export function TextInput({
+  prefix,
+  suffix,
+  ref,
+  className,
+  style,
+  type = 'text',
+  maxLength = MAX_TEXT,
+  ...rest
+}: TextInputProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const setRef = useMemo(() => mergeRefs(ref, inputRef), [ref]);
   // A tap on the prefix or the padding lands in the input, as if the whole box were the field.
@@ -78,7 +91,7 @@ export function TextInput({ prefix, suffix, ref, className, style, type = 'text'
           {prefix}
         </span>
       )}
-      <input {...rest} ref={setRef} type={type} className={styles.input} />
+      <input {...rest} ref={setRef} type={type} maxLength={maxLength} className={styles.input} />
       {suffix && (
         <span className={styles.suffix} aria-hidden="true">
           {suffix}

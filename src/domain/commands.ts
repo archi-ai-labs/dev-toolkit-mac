@@ -10,6 +10,7 @@ import { checkInKey, getCheckIn } from './rhythm';
 import { normalizeSchedule, sameSchedule, scheduleDays } from './schedule';
 import { insertAfter, placeByTime, SLEEP_ORDER, sortedEntries, WAKE_ORDER } from './scorecard';
 import { sameText } from './text';
+import { storedText } from './textLimit';
 import { isDateKey, isLoggable } from './time';
 import type {
   AnchorRef,
@@ -53,14 +54,45 @@ const invalid = (detail: unknown): DomainError => new DomainError('INVALID_INPUT
 
 const isMinute = (m: unknown): m is Minute => Number.isInteger(m) && (m as number) >= 0 && (m as number) < 1440;
 
+// Every text a command stores goes through storedText: trimmed and at most MAX_TEXT code points, so a
+// document the app writes always restores from its own backup unchanged.
+
 function requireText(s: unknown, field: string): string {
-  const t = typeof s === 'string' ? s.trim() : '';
+  const t = typeof s === 'string' ? storedText(s) : '';
   if (!t) throw invalid({ field });
   return t;
 }
 
-/** Trimmed text, or undefined for an empty one (which clears an optional field). */
-const optionalText = (s: string): string | undefined => s.trim() || undefined;
+/** Stored text, or undefined for an empty one (which clears an optional field). */
+const optionalText = (s: string): string | undefined => storedText(s) || undefined;
+
+/** Every lever text as it will be stored; task and entry ids, and a lever left out, are kept as they are. */
+function storedLaws(laws: FourLaws): FourLaws {
+  const { motive, obvious, attractive: a, easy, satisfying } = laws;
+  return {
+    ...laws,
+    ...(motive === undefined ? {} : { motive: storedText(motive) }),
+    ...(obvious ? { obvious: { ...obvious, cue: storedText(obvious.cue) } } : {}),
+    ...(a ? { attractive: a.kind === 'bundle' ? { ...a, wanted: storedText(a.wanted) } : { ...a, text: storedText(a.text) } } : {}),
+    ...(easy ? { easy: { ...easy, prep: storedText(easy.prep) } } : {}),
+    ...(satisfying ? { satisfying: { ...satisfying, reward: storedText(satisfying.reward) } } : {}),
+  };
+}
+
+/** The draft with every text it stores as it will be stored. draftToHabit trims them again, which
+ *  changes nothing, and still finds a field emptied here missing. */
+function storedDraft(draft: HabitDraft): HabitDraft {
+  const opt = (s: string | undefined) => (s === undefined ? undefined : storedText(s));
+  const id = draft.identity;
+  return {
+    ...draft,
+    identity: id && 'statement' in id ? { statement: storedText(id.statement), desiredOutcome: opt(id.desiredOutcome) } : id,
+    behavior: opt(draft.behavior),
+    twoMinute: opt(draft.twoMinute),
+    location: opt(draft.location),
+    laws: storedLaws(draft.laws),
+  };
+}
 
 function requireMinute(m: unknown, field: string): Minute {
   if (!isMinute(m)) throw invalid({ field, value: m });
@@ -445,7 +477,9 @@ export const restoreIdentity: Command<{ id: Id }> = (data, { id }, ctx) => {
  *  replacementHabitId; a missing or ended plan is ignored (SPEC §13.6). A replacement is one of the ways
  *  the two-slips check offers to adjust, so linking it also acks a due check. The ack waits for the
  *  commit, not the hand-off, because the wizard can still be abandoned. */
-export const createHabitFromDraft: Command<{ draft: HabitDraft; id?: Id }> = (data, { draft, id }, ctx) => {
+export const createHabitFromDraft: Command<{ draft: HabitDraft; id?: Id }> = (data, input, ctx) => {
+  const { id } = input;
+  const draft = storedDraft(input.draft);
   if (draft.mode !== 'create') throw invalid({ mode: draft.mode });
   if (!canCommit(draft)) throw new DomainError('DRAFT_INCOMPLETE');
   if (id !== undefined && data.habits[id]) throw invalid({ id, reason: 'exists' });
@@ -485,7 +519,7 @@ export const updateHabit: Command<{ id: Id; patch: HabitPatch }> = (data, { id, 
     else next.timeMin = requireMinute(patch.timeMin, 'timeMin');
   }
   if (patch.laws !== undefined) {
-    const { laws, tasks } = syncLeverTasks(patchPrepEntry(data, patch.laws, next.laws), next, ctx);
+    const { laws, tasks } = syncLeverTasks(patchPrepEntry(data, storedLaws(patch.laws), next.laws), next, ctx);
     next.laws = laws;
     next.tasks = tasks;
   }

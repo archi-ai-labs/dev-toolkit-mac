@@ -41,6 +41,7 @@ import { emptyData } from './empty';
 import { isDomainError } from './errors';
 import { isPaused } from './schedule';
 import { sortedEntries } from './scorecard';
+import { MAX_TEXT } from './textLimit';
 import {
   NOW_ISO,
   TODAY,
@@ -788,6 +789,74 @@ describe('v1.1 exports', () => {
   it('archiveEntry without a plan leaves breakPlans untouched', () => {
     const data = scorecard();
     expect(archiveEntry(data, { id: 'e3' }, makeCtx()).breakPlans).toBe(data.breakPlans);
+  });
+});
+
+describe('text length', () => {
+  /** `tag`, then more than MAX_TEXT emoji, between spaces: what a paste past an input's cap could send. */
+  const long = (tag: string) => `  ${tag}${'😀'.repeat(MAX_TEXT)}  `;
+  /** The same text as stored: trimmed and cut after MAX_TEXT code points, never inside an emoji. */
+  const cut = (tag: string) => `${tag}${'😀'.repeat(MAX_TEXT - Array.from(tag).length)}`;
+
+  it('addEntry, updateEntry and rateEntry cut a label, place or note to MAX_TEXT code points', () => {
+    const a = run(addEntry, scorecard(), { id: 'n', label: long('l'), location: long('p') });
+    expect(entryIn(a, 'n')).toMatchObject({ label: cut('l'), location: cut('p') });
+    const b = run(updateEntry, a, { id: 'n', patch: { label: long('L'), location: long('P'), ratingNote: long('N') } });
+    expect(entryIn(b, 'n')).toMatchObject({ label: cut('L'), location: cut('P'), ratingNote: cut('N') });
+    expect(entryIn(run(rateEntry, b, { id: 'n', rating: '+', note: long('R') }), 'n').ratingNote).toBe(cut('R'));
+    // Text that fits is stored as before: trimmed.
+    expect(entryIn(run(updateEntry, b, { id: 'n', patch: { label: ` ${'x'.repeat(MAX_TEXT)} ` } }), 'n').label).toBe('x'.repeat(MAX_TEXT));
+  });
+
+  it('upsertIdentity cuts the statement and the desired outcome, and finds the identity by the cut statement', () => {
+    const a = run(upsertIdentity, makeData(), { id: 'i', statement: long('s'), desiredOutcome: long('o') });
+    expect(a.identities.i).toMatchObject({ statement: cut('s'), desiredOutcome: cut('o') });
+    // The same long statement again updates that identity instead of adding one.
+    const b = run(upsertIdentity, a, { statement: `${long('s')}tail`, desiredOutcome: 'đọc 12 cuốn' });
+    expect(Object.keys(b.identities)).toEqual(['ident', 'i']);
+    expect(b.identities.i?.desiredOutcome).toBe('đọc 12 cuốn');
+  });
+
+  it('createHabitFromDraft cuts every text of the draft, its lever texts and the tasks made from them', () => {
+    const draft = completeDraft({
+      identity: { statement: long('s'), desiredOutcome: long('o') },
+      behavior: long('b'),
+      twoMinute: long('t'),
+      location: long('p'),
+      laws: {
+        motive: long('m'),
+        obvious: { cue: long('c') },
+        attractive: { kind: 'bundle', wanted: long('w') },
+        easy: { prep: long('e') },
+        satisfying: { reward: long('r') },
+      },
+    });
+    const a = run(createHabitFromDraft, makeData(), { draft, id: 'h' });
+    const h = habitIn(a, 'h');
+    expect(h).toMatchObject({ behavior: cut('b'), location: cut('p'), levels: [{ text: cut('t') }] });
+    expect(h.laws).toMatchObject({
+      motive: cut('m'),
+      obvious: { cue: cut('c') },
+      attractive: { kind: 'bundle', wanted: cut('w') },
+      easy: { prep: cut('e') },
+      satisfying: { reward: cut('r') },
+    });
+    expect(h.tasks.map((t) => t.text)).toEqual([cut('c'), cut('e')]);
+    expect(a.identities[h.identityId]).toMatchObject({ statement: cut('s'), desiredOutcome: cut('o') });
+    const reframe = completeDraft({ laws: { attractive: { kind: 'reframe', text: long('f') } } });
+    expect(habitIn(run(createHabitFromDraft, makeData(), { draft: reframe, id: 'h' }), 'h').laws.attractive).toEqual({ kind: 'reframe', text: cut('f') });
+  });
+
+  it('updateHabit, editCurrentLevel, shrinkHabit, levelUpHabit and addTask cut their texts', () => {
+    const data = makeData({ habits: [makeHabit({ id: 'h' })] });
+    const a = run(updateHabit, data, { id: 'h', patch: { behavior: long('b'), location: long('p'), laws: { obvious: { cue: long('c') }, motive: long('m') } } });
+    expect(habitIn(a, 'h')).toMatchObject({ behavior: cut('b'), location: cut('p'), laws: { obvious: { cue: cut('c') }, motive: cut('m') } });
+    expect(habitIn(a, 'h').tasks.map((t) => t.text)).toEqual([cut('c')]);
+    expect(habitIn(run(editCurrentLevel, data, { id: 'h', text: long('t') }), 'h').levels.at(-1)?.text).toBe(cut('t'));
+    expect(habitIn(run(shrinkHabit, data, { id: 'h', text: long('s') }), 'h').levels.at(-1)?.text).toBe(cut('s'));
+    expect(habitIn(run(levelUpHabit, data, { id: 'h', text: long('u') }), 'h').levels.at(-1)?.text).toBe(cut('u'));
+    const task = run(addTask, data, { habitId: 'h', text: long('k'), lever: 'easy', id: 'k' });
+    expect(habitIn(task, 'h').tasks.find((t) => t.id === 'k')?.text).toBe(cut('k'));
   });
 });
 

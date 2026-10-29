@@ -42,6 +42,7 @@ import {
   slipEvent,
   wake,
 } from './testFactories';
+import { MAX_TEXT } from './textLimit';
 import { logicalToday } from './time';
 import type { AppData, BreakPlan, Command, PlanEvent } from './types';
 import { validateAppData } from './validation';
@@ -820,6 +821,53 @@ describe('createHabitFromDraft from a plan', () => {
       code: 'ANCHOR_NOT_ELIGIBLE',
       detail: { anchor: entryRef('minus'), reason: 'breakPlan' },
     });
+  });
+});
+
+describe('text length', () => {
+  /** `tag`, then more than MAX_TEXT emoji, between spaces: what a paste past an input's cap could send. */
+  const long = (tag: string) => `  ${tag}${'😀'.repeat(MAX_TEXT)}  `;
+  /** The same text as stored: trimmed and cut after MAX_TEXT code points, never inside an emoji. */
+  const cut = (tag: string) => `${tag}${'😀'.repeat(MAX_TEXT - Array.from(tag).length)}`;
+
+  it('createBreakPlan cuts every text it stores to MAX_TEXT code points', () => {
+    const out = run(createBreakPlan, scene(), {
+      draft: makeBreakDraft({
+        people: long('p'),
+        need: 'other',
+        needNote: long('n'),
+        hide: [long('h')],
+        block: [long('b')],
+        statementText: long('s'),
+        unattractive: { reframe: long('r'), pointAndCall: long('c') },
+        unsatisfying: { partner: long('a'), consequence: long('q') },
+      }),
+    });
+    expect(planIn(out, 'id-1')).toMatchObject({
+      cue: { people: cut('p') },
+      needNote: cut('n'),
+      invisible: [{ text: cut('h') }],
+      difficult: [{ text: cut('b') }],
+      statement: { kind: 'iAmNot', text: cut('s') },
+      unattractive: { reframe: cut('r'), pointAndCall: cut('c') },
+      unsatisfying: { partner: cut('a'), consequence: cut('q') },
+    });
+  });
+
+  it('updateBreakPlan, addPlanTask and logSlip cut their texts, and a duplicate is found by the cut text', () => {
+    const a = run(updateBreakPlan, withPlan(), {
+      id: 'p',
+      patch: { cue: { feelings: [], people: long('p') }, statement: { kind: 'iAm', text: long('s') }, unsatisfying: { partner: long('a') } },
+    });
+    expect(planIn(a, 'p')).toMatchObject({ cue: { people: cut('p') }, statement: { text: cut('s') }, unsatisfying: { partner: cut('a') } });
+    const b = run(addPlanTask, a, { planId: 'p', lever: 'hide', text: long('t'), id: 't' });
+    expect(planIn(b, 'p').invisible.find((t) => t.id === 't')?.text).toBe(cut('t'));
+    expect(failure(() => run(addPlanTask, b, { planId: 'p', lever: 'block', text: `${long('t')}more` }))).toEqual({
+      code: 'INVALID_INPUT',
+      detail: { reason: 'duplicate' },
+    });
+    const slip = run(logSlip, b, { planId: 'p', cueNote: long('n') });
+    expect(planIn(slip, 'p').events.find((e) => e.type === 'slip')?.cueNote).toBe(cut('n'));
   });
 });
 

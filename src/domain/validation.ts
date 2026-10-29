@@ -4,6 +4,7 @@ import { DomainError } from './errors';
 import { migrate } from './migrations';
 import { isInheritedName, own } from './records';
 import { isMondayKey, reviewNote } from './review';
+import { clampText, MAX_TEXT } from './textLimit';
 import { addDays, isDateKey } from './time';
 import {
   SCHEMA_VERSION,
@@ -83,7 +84,10 @@ function str(v: unknown, path: string): string {
 }
 
 /** A non-empty string that no plain object already answers to: the whole app reads `data.habits[id]`
- *  as undefined for an id it does not hold, and 'constructor' would find a function there. */
+ *  as undefined for an id it does not hold, and 'constructor' would find a function there.
+ *  This also refuses such a document at launch, not only on import, with no repair. That is accepted:
+ *  every id the app makes is a UUID or a fixed seed id ('baseline', 'hb-read'), and no migration
+ *  renames one, so only a crafted or hand-edited file imported on an older build can hold one. */
 function id(v: unknown, path: string): string {
   return typeof v === 'string' && v.length > 0 && !isInheritedName(v) ? v : fail(path);
 }
@@ -589,12 +593,19 @@ function checkBookends(entries: Record<string, ScorecardEntry>): void {
   }
 }
 
-/** The highest rev a document keeps. Past 2^53, rev + 1 === rev, and a tab adopts another tab's save
- *  only for a strictly higher rev, so a frozen counter silently ends sync between tabs. A larger rev
- *  (a crafted backup) is lowered rather than refused, so a document stored that way repairs itself on
- *  its next load. Persistence counts a rev from outside the tab for at most 2^50, so a document built
- *  on one keeps counting up to this cap and is never lowered under a tab that holds it. */
+/** The highest rev a document keeps as it is. Past 2^53, rev + 1 === rev, and a tab adopts another
+ *  tab's save only for a strictly higher rev, so a frozen counter silently ends sync between tabs. A
+ *  larger rev (a crafted backup, or one an older build stored from such a file) is not refused: it
+ *  restarts at REV_RESTART, from where it counts up exactly and stays under this cap, so the document
+ *  heals on its next load and keeps syncing. Pinning it at the cap instead lowered every later save
+ *  back to the cap, and no tab adopted another's edit again. A rev at or below the cap is kept as it
+ *  is. Nothing the app builds comes near it; a document an older build stored right at the cap can
+ *  still cross it while two tabs are open, and then heals when they relaunch. */
 export const MAX_REV = 2 ** 52;
+
+/** Where a rev above MAX_REV restarts. Persistence counts a rev from outside the tab (an imported file,
+ *  a stored value) for at most this much, so every rev it builds on stays far below MAX_REV. */
+export const REV_RESTART = 2 ** 50;
 
 /** Throws DomainError('INVALID_INPUT', detail) on a wrong shape; returns a copy with defaults filled.
  *  Expects schemaVersion === SCHEMA_VERSION (run migrate() first); a newer one throws SCHEMA_NEWER. */
@@ -606,10 +617,11 @@ export function validateAppData(raw: unknown): AppData {
   if (o.schemaVersion !== SCHEMA_VERSION) fail('schemaVersion');
   const entries = record(o.entries, 'entries', entry);
   checkBookends(entries);
+  const rev = num(o.rev, 'rev', { int: true, min: 0 });
   // Read in document order, so the first error reported is the first one in the file.
   const head = {
     schemaVersion: SCHEMA_VERSION,
-    rev: Math.min(num(o.rev, 'rev', { int: true, min: 0 }), MAX_REV),
+    rev: rev > MAX_REV ? REV_RESTART : rev,
     createdAt: isoTime(o.createdAt, 'createdAt'),
     updatedAt: isoTime(o.updatedAt, 'updatedAt'),
     settings: settings(o.settings, 'settings'),
@@ -640,39 +652,105 @@ const BACKUP_FORMAT = 1;
 /** The largest backup text parseBackup reads, in UTF-16 units: about 100 MB of plain JSON. */
 export const MAX_BACKUP_CHARS = 100 * 1024 * 1024;
 
-/** What a backup may bring in. A crafted file can be valid yet hold thousands of habits, and every
- *  render of Ngày grows with them. The counts sit far above anything built by hand (selectors assume
- *  well under 200 items) and include retired habits and ended plans. Plan events, check-ins and run
- *  entries get no count, because a heavy user legitimately logs thousands; the file size bounds them.
+/** What a backup may bring in. A crafted file can be valid yet hold thousands of habits, or a habit
+ *  with a hundred thousand pauses, and every render of Ngày grows with them. The counts sit far above
+ *  anything built by hand (selectors assume well under 200 items) and include retired habits and ended
+ *  plans. Plan events, check-ins and run entries get no count, because a heavy user legitimately logs
+ *  thousands; the file size bounds them. A file over a count is refused; free text over its length is
+ *  cut instead, so a user's own backup always restores.
  *  Only parseBackup applies these, never validateAppData: a document already stored always loads. */
 export const IMPORT_LIMITS = {
   habits: 1000,
   entries: 2000,
   identities: 500,
   breakPlans: 1000,
-  /** Any one string in the migrated document, record keys included, in UTF-16 units. */
-  textChars: 20_000,
+  /** Each of one habit's levels, schedules, pauses and tasks. The UI adds one per change the user makes. */
+  habitList: 1000,
+  /** Those four lists summed over every habit: a thousand habits with full lists would still freeze Ngày. */
+  habitListsTotal: 50_000,
+  /** Free text (a label, a note, a statement…) longer than this, in code points, is cut to it. */
+  textChars: MAX_TEXT,
+  /** Any other string, record keys included (an id, a timestamp), in UTF-16 units. No UI makes one
+   *  this long, and cutting an id would break what refers to it, so a longer one refuses the file. */
+  idChars: MAX_TEXT,
   /** The whole backup text, checked before JSON.parse. */
   backupChars: MAX_BACKUP_CHARS,
 } as const;
 
-/** True when some string in `v`, a key or a value at any depth, is longer than `max`. `v` is a
- *  validated document, so the depth is that of its shape. */
-function hasLongText(v: unknown, max: number): boolean {
-  if (typeof v === 'string') return v.length > max;
-  if (Array.isArray(v)) return v.some((x) => hasLongText(x, max));
-  if (isObj(v)) return Object.entries(v).some(([k, x]) => k.length > max || hasLongText(x, max));
-  return false;
+/** The fields whose string value is text a person typed: every field the validators read with str().
+ *  A name some other record uses for a code (a plan review's `cue` and `helped`) changes nothing there,
+ *  because validation keeps a code short. A free-text field missing here is refused when over-long,
+ *  as every string was before, so forgetting one fails safe. */
+const FREE_TEXT_FIELDS: ReadonlySet<string> = new Set([
+  'statement',
+  'desiredOutcome',
+  'label',
+  'location',
+  'ratingNote',
+  'behavior',
+  'text',
+  'motive',
+  'cue',
+  'wanted',
+  'prep',
+  'reward',
+  'people',
+  'needNote',
+  'reframe',
+  'pointAndCall',
+  'partner',
+  'consequence',
+  'cueNote',
+  'helped',
+  'hard',
+  'next',
+]);
+
+/** `v` with every free-text value cut to IMPORT_LIMITS.textChars code points (clampText). Any other
+ *  string over IMPORT_LIMITS.idChars, a record key included, fails. `field` is the key `v` sits under;
+ *  an array passes its own to its items. A record keyed by ids holds objects or short codes, so a key
+ *  that happens to match a field name changes nothing. `v` is a validated document, so the depth is
+ *  that of its shape, and a branch with nothing to cut is returned as it is. */
+function cutLongText(v: unknown, field: string): unknown {
+  if (typeof v === 'string') {
+    if (FREE_TEXT_FIELDS.has(field)) return clampText(v, IMPORT_LIMITS.textChars);
+    return v.length > IMPORT_LIMITS.idChars ? fail(field) : v;
+  }
+  if (Array.isArray(v)) {
+    const out = v.map((x) => cutLongText(x, field));
+    return out.some((x, i) => x !== v[i]) ? out : v;
+  }
+  if (!isObj(v)) return v;
+  let out: Obj | undefined;
+  for (const [k, x] of Object.entries(v)) {
+    if (k.length > IMPORT_LIMITS.idChars) fail(field);
+    const y = cutLongText(x, k);
+    if (y !== x) (out ??= { ...v })[k] = y;
+  }
+  return out ?? v;
 }
 
-function checkImportLimits(d: AppData): void {
+const HABIT_LISTS = ['levels', 'schedules', 'pauses', 'tasks'] as const;
+
+/** Refuses a document over an IMPORT_LIMITS count, an over-long id or key, and returns it with its
+ *  over-long free text cut. */
+function applyImportLimits(d: AppData): AppData {
   for (const key of ['habits', 'entries', 'identities', 'breakPlans'] as const) {
     if (Object.keys(d[key]).length > IMPORT_LIMITS[key]) fail(key);
   }
-  if (hasLongText(d, IMPORT_LIMITS.textChars)) fail('$');
+  let listed = 0;
+  for (const [key, h] of Object.entries(d.habits)) {
+    for (const list of HABIT_LISTS) {
+      if (h[list].length > IMPORT_LIMITS.habitList) fail(`habits.${key}.${list}`);
+      listed += h[list].length;
+    }
+  }
+  if (listed > IMPORT_LIMITS.habitListsTotal) fail('habits');
+  return cutLongText(d, '$') as AppData;
 }
 
-/** JSON.parse -> BackupFile shape -> migrate -> validate -> IMPORT_LIMITS -> the reload check. */
+/** JSON.parse -> BackupFile shape -> migrate -> validate -> IMPORT_LIMITS (counts refused, free text
+ *  cut) -> the reload check. */
 export function parseBackup(
   text: string,
 ): { ok: true; data: AppData; exportedAt: ISODateTime } | { ok: false; reason: 'invalid' | 'newer' } {
@@ -692,8 +770,7 @@ export function parseBackup(
     return { ok: false, reason: 'invalid' };
   }
   try {
-    const data = migrate(parsed.data);
-    checkImportLimits(data);
+    const data = applyImportLimits(migrate(parsed.data));
     // The import is stored, and the next launch reads it back through JSON and validateAppData. A
     // document that would not survive that trip is refused now, not found broken at the next launch.
     validateAppData(JSON.parse(JSON.stringify(data)));

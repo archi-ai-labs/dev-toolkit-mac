@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as C from './commands';
 import { isDomainError } from './errors';
 import { makeDemoData } from './seed';
+import { MAX_TEXT } from './textLimit';
 import { addDays } from './time';
 import type { AppData, BreakFeeling, BreakLever, BreakNeed, Ctx, HabitDraft, Schedule } from './types';
 import { makeBackup, parseBackup, validateAppData } from './validation';
@@ -224,3 +225,98 @@ describe('documents brought in by a backup always reload', () => {
     expect(parseBackup(JSON.stringify(makeBackup(parsed.data, ctx.now, '1.2.0'))).ok).toBe(true);
   });
 });
+
+describe('documents typed at any length restore from their own backup', () => {
+  it('stores every text at most MAX_TEXT code points long, so an import of its backup cuts nothing', () => {
+    /** More than MAX_TEXT emoji after a tag that keeps the texts apart (tasks refuse a duplicate). */
+    const long = (tag: string) => ` ${tag}${'😀'.repeat(MAX_TEXT)} `;
+    let data = makeDemoData(TODAY, ctx.newId, ctx.now);
+    const livePlanOn = (entryId: string) => Object.values(data.breakPlans).some((p) => p.entryId === entryId && p.status === 'active');
+    const entry = Object.values(data.entries).find((e) => !e.role && !e.archivedAt && !livePlanOn(e.id));
+    const habit = Object.values(data.habits).find((h) => h.lifecycle === 'active');
+    const plan = Object.values(data.breakPlans).find((p) => p.status === 'active');
+    if (!entry || !habit || !plan) throw new Error('the demo data lacks a free entry, a live habit or a live plan');
+    const laws = {
+      motive: long('motive'),
+      obvious: { cue: long('cue') },
+      attractive: { kind: 'bundle' as const, wanted: long('wanted') },
+      easy: { prep: long('prep') },
+      satisfying: { reward: long('reward') },
+    };
+    const steps: ((d: AppData) => AppData)[] = [
+      (d) => C.addEntry(d, { label: long('label'), location: long('place'), afterId: entry.id }, ctx),
+      (d) => C.updateEntry(d, { id: entry.id, patch: { label: long('Label'), location: long('Place'), ratingNote: long('note') } }, ctx),
+      (d) => C.rateEntry(d, { id: entry.id, rating: '-', note: long('Note') }, ctx),
+      (d) => C.upsertIdentity(d, { statement: long('statement'), desiredOutcome: long('outcome') }, ctx),
+      (d) => {
+        const draft: HabitDraft = {
+          mode: 'create',
+          anchor: { type: 'entry', id: entry.id },
+          identity: { statement: long('Statement'), desiredOutcome: long('Outcome') },
+          behavior: long('behavior'),
+          twoMinute: long('two'),
+          location: long('where'),
+          schedule: { kind: 'daily' },
+          laws,
+          dismissed: [],
+          startedAt: ctx.now,
+        };
+        return C.createHabitFromDraft(d, { draft }, ctx);
+      },
+      (d) => C.updateHabit(d, { id: habit.id, patch: { behavior: long('Behavior'), location: long('Where'), laws } }, ctx),
+      (d) => C.editCurrentLevel(d, { id: habit.id, text: long('level') }, ctx),
+      (d) => C.levelUpHabit(d, { id: habit.id, text: long('Level') }, ctx),
+      (d) => C.addTask(d, { habitId: habit.id, text: long('task'), lever: 'easy' }, ctx),
+      (d) =>
+        C.createBreakPlan(
+          d,
+          {
+            draft: {
+              entryId: entry.id,
+              feelings: ['tired'],
+              people: long('people'),
+              need: 'other',
+              needNote: long('need'),
+              hide: [long('hide')],
+              block: [long('block')],
+              statementKind: 'iAmNot',
+              statementText: long('iAmNot'),
+              unattractive: { reframe: long('reframe'), pointAndCall: long('call') },
+              unsatisfying: { partner: long('partner'), consequence: long('consequence') },
+              startedAt: ctx.now,
+            },
+          },
+          ctx,
+        ),
+      (d) =>
+        C.updateBreakPlan(
+          d,
+          {
+            id: plan.id,
+            patch: { statement: { kind: 'iAm', text: long('iAm') }, cue: { feelings: [], people: long('People') }, unsatisfying: { partner: long('Partner') } },
+          },
+          ctx,
+        ),
+      (d) => C.addPlanTask(d, { planId: plan.id, lever: 'hide', text: long('Hide') }, ctx),
+      (d) => C.logSlip(d, { planId: plan.id, cueNote: long('slip') }, ctx),
+      // A re-run copies the day's labels, the cut ones included.
+      (d) => C.recordScorecardRun(d, {}, ctx),
+    ];
+    for (const step of steps) data = step(data);
+
+    const typed = stringValues(data).filter((s) => s.includes('😀'));
+    expect(typed.length).toBeGreaterThan(30);
+    expect(typed.every((s) => Array.from(s).length === MAX_TEXT)).toBe(true);
+    const parsed = parseBackup(JSON.stringify(makeBackup(data, ctx.now, '1.2.0')));
+    if (!parsed.ok) throw new Error(`rejected: ${parsed.reason}`);
+    expect(parsed.data).toEqual(validateAppData(JSON.parse(JSON.stringify(data))));
+  });
+});
+
+/** Every string value in `v`, at any depth. */
+function stringValues(v: unknown): string[] {
+  if (typeof v === 'string') return [v];
+  if (Array.isArray(v)) return v.flatMap(stringValues);
+  if (typeof v === 'object' && v !== null) return Object.values(v).flatMap(stringValues);
+  return [];
+}

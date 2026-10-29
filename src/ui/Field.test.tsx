@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi as vitest } from 'vitest';
 import { vi } from '../copy/vi';
 import { weekdayShort } from '../copy/format';
+import { MAX_TEXT } from '../domain/textLimit';
 import type { Schedule, Weekday } from '../domain/types';
 import { Field, ScheduleField, Segmented, Switch, TextInput, TimeInput } from './Field';
 
@@ -208,6 +209,25 @@ describe('Field wiring', () => {
       </Field>,
     );
     expect(screen.getByRole('textbox', { name: vi.common.identityPrefix })).toHaveValue('reads');
+  });
+
+  it('stops a text at MAX_TEXT, the longest a command stores, unless the caller sets its own cap', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Field label="Where">{(c) => <TextInput {...c} />}</Field>
+        <TextInput aria-label="Note" maxLength={200} />
+        {/* MoreFields passes its optional cap through, often as undefined. */}
+        <TextInput aria-label="Plan" maxLength={undefined} />
+      </>,
+    );
+    const where = screen.getByRole('textbox', { name: 'Where' });
+    expect(where).toHaveAttribute('maxlength', String(MAX_TEXT));
+    expect(screen.getByRole('textbox', { name: 'Note' })).toHaveAttribute('maxlength', '200');
+    expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveAttribute('maxlength', String(MAX_TEXT));
+    await user.click(where);
+    await user.paste('x'.repeat(MAX_TEXT + 5));
+    expect(where).toHaveValue('x'.repeat(MAX_TEXT));
   });
 
   it('maps the native time value to minutes and empty to undefined', () => {

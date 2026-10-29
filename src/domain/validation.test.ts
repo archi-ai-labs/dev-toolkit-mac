@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from './errors';
-import { BASELINE_RUN_ID } from './migrations';
-import { reflectHistory } from './review';
+import { BASELINE_RUN_ID, migrate } from './migrations';
+import { reflectHistory, reviewNote } from './review';
+import { makeDemoData } from './seed';
+import { MAX_TEXT } from './textLimit';
 import { addDays } from './time';
-import { SCHEMA_VERSION, type AppData, type BreakPlan } from './types';
+import { SCHEMA_VERSION, type AppData, type BreakPlan, type ISODateTime } from './types';
 import {
   backupSummary,
   defaultProgress,
@@ -14,6 +16,7 @@ import {
   MAX_REV,
   parseBackup,
   repairPlans,
+  REV_RESTART,
   validateAppData,
 } from './validation';
 
@@ -73,6 +76,33 @@ function filled(key: 'habits' | 'entries' | 'identities' | 'breakPlans', templat
     for (let i = 0; Object.keys(rec).length < n; i++) rec[`x${i}`] = { ...structuredClone(template), id: `x${i}` };
   });
 }
+
+/** The value at a dotted path, or undefined when the path no longer leads anywhere. */
+function valueAt(root: unknown, path: string): unknown {
+  let cur = root;
+  for (const p of path.split('.')) cur = typeof cur === 'object' && cur !== null ? (cur as Json)[p] : undefined;
+  return cur;
+}
+
+/** The dotted path of every string value in `v` (not keys). */
+function stringPaths(v: unknown, path = ''): string[] {
+  if (typeof v === 'string') return [path];
+  const child = (k: string | number) => (path ? `${path}.${k}` : String(k));
+  if (Array.isArray(v)) return v.flatMap((x, i) => stringPaths(x, child(i)));
+  if (typeof v === 'object' && v !== null) return Object.entries(v).flatMap(([k, x]) => stringPaths(x, child(k)));
+  return [];
+}
+
+/** Where a current-schema document holds text a person typed, by position, written from types.ts. */
+const TEXT_SLOTS = [
+  /^identities\.[^.]+\.(statement|desiredOutcome)$/,
+  /^entries\.[^.]+\.(label|location|ratingNote)$/,
+  /^habits\.[^.]+\.(behavior|location|(levels|tasks)\.\d+\.text|laws\.(motive|obvious\.cue|attractive\.(wanted|text)|easy\.prep|satisfying\.reward))$/,
+  /^breakPlans\.[^.]+\.(statement\.text|cue\.people|needNote|(invisible|difficult)\.\d+\.text|unattractive\.(reframe|pointAndCall)|unsatisfying\.(partner|consequence)|events\.\d+\.cueNote)$/,
+  /^weeklyReviews\.[^.]+\.(helped|hard|next)$/,
+  /^scorecardRuns\.[^.]+\.entries\.\d+\.label$/,
+];
+const isTextPath = (path: string) => TEXT_SLOTS.some((re) => re.test(path));
 
 function failure(raw: unknown): { code: string; detail: unknown } {
   try {
@@ -206,11 +236,33 @@ describe('validateAppData', () => {
     expect(validateAppData(empty)).toEqual(empty);
   });
 
-  it('clamps a rev above 2^50, so the next edit still counts up, and keeps one at or below it', () => {
-    for (const rev of [2 ** 53, 2 ** 53 + 2, 1e308, MAX_REV + 1]) expect(validateAppData(variant(set('rev', rev))).rev).toBe(MAX_REV);
-    expect(validateAppData(variant(set('rev', MAX_REV))).rev).toBe(MAX_REV);
-    expect(validateAppData(variant(set('rev', MAX_REV - 1))).rev).toBe(MAX_REV - 1);
-    expect(MAX_REV + 1).not.toBe(MAX_REV);
+  it('restarts a rev above MAX_REV at REV_RESTART and keeps one at or below it', () => {
+    for (const rev of [MAX_REV + 1, MAX_REV + 2, Number.MAX_SAFE_INTEGER, 2 ** 53, 2 ** 53 + 2, 1e308]) {
+      expect(validateAppData(variant(set('rev', rev))).rev, String(rev)).toBe(REV_RESTART);
+    }
+    for (const rev of [0, 5, REV_RESTART, REV_RESTART + 1, MAX_REV - 1, MAX_REV]) {
+      expect(validateAppData(variant(set('rev', rev))).rev, String(rev)).toBe(rev);
+    }
+    expect(REV_RESTART).toBe(2 ** 50);
+    expect(MAX_REV).toBe(2 ** 52);
+  });
+
+  it('heals a frozen rev on its next load: every later save reloads as saved, above what an open tab holds', () => {
+    // An older build stored a crafted import's rev, 2^53, where rev + 1 === rev.
+    let stored = JSON.stringify(variant(set('rev', 2 ** 53)));
+    let tabA = validateAppData(JSON.parse(stored));
+    const tabB = validateAppData(JSON.parse(stored));
+    for (let save = 1; save <= 3; save++) {
+      tabA = { ...tabA, rev: tabA.rev + 1 };
+      stored = JSON.stringify(tabA);
+      const reread = validateAppData(JSON.parse(stored)).rev;
+      expect(reread).toBe(REV_RESTART + save);
+      // Tab B adopts a stored rev strictly above its own.
+      expect(reread).toBeGreaterThan(tabB.rev);
+    }
+    // Round one pinned it at the cap instead: the first save already reloaded no higher than tab B.
+    const oldRev = (rev: number) => Math.min(rev, MAX_REV);
+    expect(oldRev(oldRev(2 ** 53) + 1)).toBe(oldRev(2 ** 53));
   });
 
   it('throws SCHEMA_NEWER for a newer document', () => {
@@ -354,9 +406,13 @@ describe('backups', () => {
     expect(parseBackup(envelope({ data: variant(set('habits.hb-run.anchor', { type: 'habit', id: 'nope' })) })).ok).toBe(true);
   });
 
-  it('takes a rev above 2^50 down to it', () => {
-    const parsed = parseBackup(envelope({ data: variant(set('rev', 2 ** 53)) }));
-    expect(parsed.ok && parsed.data.rev).toBe(MAX_REV);
+  it('restarts an imported rev above MAX_REV at REV_RESTART and keeps one at or below it', () => {
+    const revOf = (rev: number) => {
+      const parsed = parseBackup(envelope({ data: variant(set('rev', rev)) }));
+      return parsed.ok ? parsed.data.rev : parsed.reason;
+    };
+    expect([2 ** 53, 1e308, MAX_REV + 1].map(revOf)).toEqual([REV_RESTART, REV_RESTART, REV_RESTART]);
+    expect([MAX_REV, 7].map(revOf)).toEqual([MAX_REV, 7]);
   });
 
   describe('import limits', () => {
@@ -372,16 +428,133 @@ describe('backups', () => {
       expect(parseBackup(envelope({ data: filled(key, template, IMPORT_LIMITS[key] + 1) }))).toEqual({ ok: false, reason: 'invalid' });
     });
 
-    it('refuses a string longer than the text limit anywhere, keys included', () => {
-      const long = 'a'.repeat(IMPORT_LIMITS.textChars + 1);
+    it('cuts free text to MAX_TEXT code points and refuses an id or key that long', () => {
+      expect(IMPORT_LIMITS.textChars).toBe(MAX_TEXT);
+      expect(IMPORT_LIMITS.idChars).toBe(MAX_TEXT);
+      const long = 'a'.repeat(MAX_TEXT + 1);
+      const cut = parseBackup(envelope({ data: variant(set('entries.en-coffee.label', long)) }));
+      expect(cut.ok && cut.data.entries['en-coffee']?.label).toBe('a'.repeat(MAX_TEXT));
+      const atLimit = 'a'.repeat(MAX_TEXT);
+      expect(parseBackup(envelope({ data: variant(set('entries.en-coffee.label', atLimit)) }))).toMatchObject({ ok: true });
+
       const longKey = variant((d) => {
         (d.identities as Json)[long] = { ...(structuredClone((sample as AppData).identities['id-read']) as unknown as Json), id: long };
       });
-      for (const doc of [variant(set('entries.en-coffee.label', long)), variant(set('habits.hb-read.levels.0.text', long)), longKey]) {
+      const longAck = variant(set(`progress.rhythmAck.${long}`, '2026-10-21'));
+      for (const doc of [longKey, longAck, variant(set('habits.hb-read.anchor.id', long)), variant(set('habits.hb-read.identityId', long))]) {
         expect(parseBackup(envelope({ data: doc }))).toEqual({ ok: false, reason: 'invalid' });
       }
-      const atLimit = 'a'.repeat(IMPORT_LIMITS.textChars);
-      expect(parseBackup(envelope({ data: variant(set('entries.en-coffee.label', atLimit)) })).ok).toBe(true);
+    });
+
+    it("restores the app's own backup with a 50,000-character note, cut to 20,000 code points", () => {
+      // The app stored it (validateAppData takes any length at launch) and exported it.
+      const own = validateAppData(variant(set('entries.en-coffee.ratingNote', 'n'.repeat(50_000))));
+      const parsed = parseBackup(JSON.stringify(makeBackup(own, '2026-10-30T01:00:00.000Z', '1.2.0')));
+      if (!parsed.ok) throw new Error(`rejected: ${parsed.reason}`);
+      const note = parsed.data.entries['en-coffee']?.ratingNote ?? '';
+      expect(note).toBe('n'.repeat(MAX_TEXT));
+      // Everything else comes back as it was.
+      expect(parsed.data).toEqual({ ...own, entries: { ...own.entries, 'en-coffee': { ...own.entries['en-coffee'], ratingNote: note } } });
+      // The cut document's own backup restores unchanged.
+      expect(parseBackup(JSON.stringify(makeBackup(parsed.data, '2026-10-30T02:00:00.000Z', '1.2.0')))).toMatchObject({ ok: true, data: parsed.data });
+    });
+
+    it('counts a note in code points, so 20,000 emoji stay whole and a longer one is never cut inside a pair', () => {
+      const noteOf = (note: string) => {
+        const parsed = parseBackup(envelope({ data: variant(set('entries.en-coffee.ratingNote', note)) }));
+        if (!parsed.ok) throw new Error(`rejected: ${parsed.reason}`);
+        return parsed.data.entries['en-coffee']?.ratingNote ?? '';
+      };
+      const emoji = '😀'.repeat(MAX_TEXT);
+      expect(noteOf(emoji)).toBe(emoji);
+      const cut = noteOf(`a${emoji}`);
+      expect(cut).toBe(`a${'😀'.repeat(MAX_TEXT - 1)}`);
+      expect(Array.from(cut)).toHaveLength(MAX_TEXT);
+      expect(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(cut)).toBe(false);
+    });
+
+    it('cuts every free-text field of the sample and refuses every other string made that long', () => {
+      // Parses as a date, so a timestamp field passes validation and only the length can refuse it.
+      const long = `Oct 22 2026 (${'x'.repeat(MAX_TEXT)})`;
+      expect(Number.isNaN(Date.parse(long))).toBe(false);
+      const paths = stringPaths(variant());
+      let cut = 0;
+      let refused = 0;
+      for (const path of paths) {
+        const parsed = parseBackup(envelope({ data: variant(set(path, long)) }));
+        if (!isTextPath(path)) {
+          // Refused, or dropped by a repair (a plan's unknown cue entry, identity or replacement): never stored.
+          if (!parsed.ok) refused++;
+          else expect(valueAt(parsed.data, path), path).toBeUndefined();
+          continue;
+        }
+        if (!parsed.ok) throw new Error(`${path} rejected: ${parsed.reason}`);
+        // Weekly review notes keep their own 200-character cap.
+        expect(valueAt(parsed.data, path), path).toBe(path.startsWith('weeklyReviews.') ? reviewNote(long) : long.slice(0, MAX_TEXT));
+        cut++;
+      }
+      expect(cut).toBeGreaterThan(60);
+      expect(refused).toBeGreaterThan(100);
+    });
+
+    const HABIT_LISTS = ['levels', 'schedules', 'pauses', 'tasks'] as const;
+    /** Entry n of a habit list, valid on its own: a distinct date for a dated list, a distinct id for a task. */
+    const listItem = (list: (typeof HABIT_LISTS)[number], n: number): Json => {
+      const from = addDays('2000-01-01', 2 * n);
+      if (list === 'levels') return { from, text: 'Đọc 1 trang', reason: 'shrink' };
+      if (list === 'schedules') return { from, value: { kind: 'daily' } };
+      if (list === 'pauses') return { from, to: addDays(from, 1) };
+      return { id: `tk-${n}`, text: 'Mua sách', lever: 'easy', createdAt: '2026-10-01T00:00:00.000Z' };
+    };
+    const withList = (habitId: string, list: (typeof HABIT_LISTS)[number], n: number) =>
+      set(`habits.${habitId}.${list}`, Array.from({ length: n }, (_, i) => listItem(list, i)));
+
+    it.each(HABIT_LISTS)("accepts 1,000 of a habit's %s and refuses 1,001", (list) => {
+      expect(IMPORT_LIMITS.habitList).toBe(1000);
+      expect(parseBackup(envelope({ data: variant(withList('hb-read', list, 1000)) })).ok).toBe(true);
+      expect(parseBackup(envelope({ data: variant(withList('hb-read', list, 1001)) }))).toEqual({ ok: false, reason: 'invalid' });
+    });
+
+    it('refuses more than 50,000 habit list items across the document', () => {
+      expect(IMPORT_LIMITS.habitListsTotal).toBe(50_000);
+      /** The sample plus habits with one level, one schedule and up to 1,000 pauses each, bringing the
+       *  four lists to exactly `total` across the document. */
+      const upTo = (total: number) =>
+        variant((d) => {
+          const habits = d.habits as Record<string, Json>;
+          const listed = Object.values(habits).reduce((n, h) => n + HABIT_LISTS.reduce((m, l) => m + (h[l] as unknown[]).length, 0), 0);
+          const copies = Math.ceil((total - listed) / 1002);
+          let pauses = total - listed - 2 * copies;
+          for (let i = 0; i < copies; i++) {
+            const id = `hx${i}`;
+            const n = Math.min(1000, pauses);
+            pauses -= n;
+            habits[id] = {
+              ...habitCopy(id),
+              levels: [listItem('levels', 0)],
+              schedules: [listItem('schedules', 0)],
+              tasks: [],
+              laws: {},
+              pauses: Array.from({ length: n }, (_, j) => listItem('pauses', j)),
+            };
+          }
+        });
+      expect(parseBackup(envelope({ data: upTo(50_000) })).ok).toBe(true);
+      expect(parseBackup(envelope({ data: upTo(50_001) }))).toEqual({ ok: false, reason: 'invalid' });
+    });
+
+    it('refuses a habit with 100,000 pauses quickly, and cuts a 20-million-character label quickly', () => {
+      const pauses = variant(withList('hb-read', 'pauses', 100_000));
+      let started = performance.now();
+      expect(parseBackup(envelope({ data: pauses }))).toEqual({ ok: false, reason: 'invalid' });
+      expect(performance.now() - started).toBeLessThan(2000);
+
+      const label = variant(set('entries.en-coffee.label', 'đ'.repeat(20_000_000)));
+      const text = envelope({ data: label });
+      started = performance.now();
+      const parsed = parseBackup(text);
+      expect(performance.now() - started).toBeLessThan(2000);
+      expect(parsed.ok && parsed.data.entries['en-coffee']?.label).toBe('đ'.repeat(MAX_TEXT));
     });
 
     it('refuses a text longer than MAX_BACKUP_CHARS before parsing it', () => {
@@ -408,10 +581,12 @@ describe('backups', () => {
       expect(parsed.data.entries['en-coffee']?.ratingNote).toHaveLength(10_000);
     });
 
-    it('never applies to validateAppData, so a stored document over them still loads', () => {
+    it('never applies to validateAppData, so a stored document over them still loads as it is', () => {
       const long = 'a'.repeat(IMPORT_LIMITS.textChars + 1);
       expect(Object.keys(validateAppData(filled('habits', 'hb-read', IMPORT_LIMITS.habits + 1)).habits)).toHaveLength(1001);
       expect(validateAppData(variant(set('entries.en-coffee.label', long))).entries['en-coffee']?.label).toBe(long);
+      expect(validateAppData(variant(withList('hb-read', 'pauses', IMPORT_LIMITS.habitList + 1))).habits['hb-read']?.pauses).toHaveLength(1001);
+      expect(validateAppData(variant(set('habits.hb-read.anchor.id', long))).habits['hb-read']?.anchor.id).toBe(long);
     });
   });
 });
@@ -739,3 +914,124 @@ describe('reflection records', () => {
     expect(failure(variant(edit))).toEqual({ code: 'INVALID_INPUT', detail: path });
   });
 });
+
+// ---------- import limits against round one ----------
+
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+// Pairs, lone surrogates, a combining mark and spaces; a long text uses only single-unit pieces, so
+// round one's UTF-16 count and the code-point cut agree on where it ends.
+const SHORT_PIECES = ['a', 'é', 'Đ', ' ', '\n', '😀', '👍🏽', '\ud83d', '\ude00', '́', '.'];
+const LONG_PIECES = ['a', 'é', 'Đ', 'ọ', ' ', '.', '́'];
+const randomFrom = (pieces: readonly string[]) => (r: () => number, n: number) =>
+  Array.from({ length: n }, () => pieces[Math.floor(r() * pieces.length)] ?? '').join('');
+const randomText = randomFrom(SHORT_PIECES);
+const randomLongText = randomFrom(LONG_PIECES);
+
+describe('import limits against round one', () => {
+  let n = 0;
+  const demo = makeDemoData('2026-10-22', () => `demo-${++n}`, '2026-10-22T00:30:00.000Z') as unknown as Json;
+  const bases = [...['v1', 'v2', 'v3'].map((v) => fixtures[`./__fixtures__/${v}.sample.json`] as Json), demo];
+  const file = (data: Json) =>
+    JSON.stringify({ kind: 'nep-backup', format: 1, appVersion: '1.2.0', exportedAt: '2026-10-30T01:00:00.000Z', data });
+  const INVALID = { ok: false, reason: 'invalid' };
+
+  it("gives round one's answer once long free text is cut, and refuses a habit list over its cap", () => {
+    const tally = { same: 0, cut: 0, lists: 0, refused: 0 };
+    for (let seed = 1; seed <= 300; seed++) {
+      const r = rng(seed);
+      const doc = structuredClone(bases[seed % bases.length]) as Json;
+      const paths = stringPaths(doc);
+      const pickFrom = (xs: string[]) => xs[Math.floor(r() * xs.length)] ?? '';
+      // Short edits anywhere, which may break the document: then both must refuse it alike.
+      for (let k = Math.floor(r() * 4); k > 0; k--) set(pickFrom(paths), randomText(r, Math.floor(r() * 12)))(doc);
+      // The same document with its long free text cut by the reference cut, for round one to read.
+      const precut = structuredClone(doc);
+      let long = false;
+      if (r() < 0.4) {
+        const path = pickFrom(paths.filter(isTextPath));
+        const text = randomLongText(r, MAX_TEXT + 1 + Math.floor(r() * 5000));
+        set(path, text)(doc);
+        set(path, Array.from(text).slice(0, MAX_TEXT).join(''))(precut);
+        long = true;
+      }
+      // An over-long id, key or timestamp: refused by both, unless a repair drops it.
+      if (r() < 0.2) {
+        const path = pickFrom(paths.filter((p) => !isTextPath(p)));
+        const stamp = `Oct 22 2026 (${'x'.repeat(MAX_TEXT)})`;
+        for (const d of [doc, precut]) set(path, stamp)(d);
+      }
+      let listsOver = false;
+      const habitIds = Object.keys(doc.habits as Json);
+      if (r() < 0.25 && habitIds.length > 0) {
+        const count = 1000 + Math.floor(r() * 2);
+        const pauses = Array.from({ length: count }, (_, i) => ({ from: addDays('2000-01-01', 2 * i), to: addDays('2000-01-01', 2 * i + 1) }));
+        const id = pickFrom(habitIds);
+        for (const d of [doc, precut]) ((d.habits as Record<string, Json>)[id] ?? {}).pauses = pauses;
+        listsOver = count > 1000;
+      }
+      const want = listsOver ? INVALID : oldParseBackup(file(precut));
+      expect(parseBackup(file(doc)), `seed ${seed}`).toEqual(want);
+      if (listsOver) tally.lists++;
+      else if (!want.ok) tally.refused++;
+      else if (long) tally.cut++;
+      else tally.same++;
+    }
+    for (const count of Object.values(tally)) expect(count).toBeGreaterThan(20);
+  });
+});
+
+// ---------- round one's import limits, which refused any string over 20,000 UTF-16 units ----------
+// Kept here only, as the reference parseBackup must match wherever no free text is over MAX_TEXT and
+// no habit list over its cap.
+
+const OLD_LIMITS = { habits: 1000, entries: 2000, identities: 500, breakPlans: 1000, textChars: 20_000, backupChars: 100 * 1024 * 1024 } as const;
+
+function oldHasLongText(v: unknown, max: number): boolean {
+  if (typeof v === 'string') return v.length > max;
+  if (Array.isArray(v)) return v.some((x) => oldHasLongText(x, max));
+  if (typeof v === 'object' && v !== null) return Object.entries(v).some(([k, x]) => k.length > max || oldHasLongText(x, max));
+  return false;
+}
+
+function oldCheckImportLimits(d: AppData): void {
+  for (const key of ['habits', 'entries', 'identities', 'breakPlans'] as const) {
+    if (Object.keys(d[key]).length > OLD_LIMITS[key]) throw new DomainError('INVALID_INPUT', key);
+  }
+  if (oldHasLongText(d, OLD_LIMITS.textChars)) throw new DomainError('INVALID_INPUT', '$');
+}
+
+function oldParseBackup(
+  text: string,
+): { ok: true; data: AppData; exportedAt: ISODateTime } | { ok: false; reason: 'invalid' | 'newer' } {
+  if (text.length > OLD_LIMITS.backupChars) return { ok: false, reason: 'invalid' };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: 'invalid' };
+  }
+  const p = parsed as Json;
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) || p.kind !== 'nep-backup' || typeof p.format !== 'number') {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (p.format > 1) return { ok: false, reason: 'newer' };
+  if (p.format !== 1 || typeof p.appVersion !== 'string') return { ok: false, reason: 'invalid' };
+  if (typeof p.exportedAt !== 'string' || Number.isNaN(Date.parse(p.exportedAt))) return { ok: false, reason: 'invalid' };
+  try {
+    const data = migrate(p.data);
+    oldCheckImportLimits(data);
+    validateAppData(JSON.parse(JSON.stringify(data)));
+    return { ok: true, data, exportedAt: p.exportedAt };
+  } catch (e) {
+    if (e instanceof DomainError && e.code === 'SCHEMA_NEWER') return { ok: false, reason: 'newer' };
+    if (e instanceof DomainError) return { ok: false, reason: 'invalid' };
+    throw e;
+  }
+}
