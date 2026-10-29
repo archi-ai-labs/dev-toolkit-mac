@@ -409,7 +409,7 @@ export type TimelineItem =
       stats: HabitStats; isNew: boolean; issues: AnchorIssue[] }
   | { kind: 'reward'; habitId: Id; text: string; unlocked: boolean; depth: number }
   | { kind: 'now'; nowMin: Minute }
-  | { kind: 'orphans'; habits: Habit[] };
+  | { kind: 'orphans'; habits: { habit: Habit; stats: HabitStats }[] };
 
 export type AnchorIssue =
   | { code: 'frequencyGap'; days: Weekday[] }        // habit days with no cue
@@ -531,7 +531,7 @@ If the KV falls back to memory, a persistent, polite banner is shown: *"Dữ li�
 
 **Hydrate (`store/persistence.ts`)**
 1. Read `ah:profile`, then `ah:data:<profile>`.
-2. If the key is missing, create a fresh `emptyData(ctx)` and send the user to onboarding. A launch on IndexedDB first adopts a document that a localStorage-fallback launch left behind, both when the key is missing and when it holds only an untouched first-run document (SPEC §7 "Storage keys"). The localStorage copies go once the adopted document is stored; when that first write fails, they go after the first later write of the real document that lands. An older build's wipe never touched localStorage, so before it reads the document, whichever profile opens, a launch removes that document when the newest `prewipe` key is later than its `updatedAt` (compared as times): the wipe wins over the rescue.
+2. If the key is missing, create a fresh `emptyData(ctx)` and send the user to onboarding. A launch on IndexedDB first adopts a document that a localStorage-fallback launch left behind, both when the key is missing and when it holds only an untouched first-run document (SPEC §7 "Storage keys"). The localStorage copies go once the adopted document is stored; when that first write fails, they go after the first later write of the real document that lands. An older build's wipe never touched localStorage, so before it reads the document, whichever profile opens, a launch removes that document when the newest `prewipe` key is later than its `updatedAt` (compared as times): the wipe wins over the rescue. When the `prewipe` keys cannot be listed even after retries, that launch neither adopts the document nor deletes a `prewipe` key, and the next launch checks again.
 3. If `JSON.parse` or validation fails, save the raw value under `backup:corrupt`. Enter `status: 'recovery'`, a screen offering *"Tải dữ liệu gốc"* (raw export) and *"Bắt đầu lại"*. Never overwrite silently.
 4. If `schemaVersion < SCHEMA_VERSION`, save the raw value under `backup:premigrate`, then `migrate()`, `validate()`, save.
 5. If `schemaVersion > SCHEMA_VERSION` (an older cached app meeting newer data), enter `status: 'readOnly'`. Block every write and call `updateSW(true)`. Copy: *"Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục."*

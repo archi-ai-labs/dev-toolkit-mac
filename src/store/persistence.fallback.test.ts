@@ -7,15 +7,18 @@ vi.mock('../platform/device', async (importOriginal) => {
   return { ...real, requestPersist: vi.fn(async () => true), registerServiceWorker: vi.fn(), checkForAppUpdate: vi.fn() };
 });
 
-const idbControl = vi.hoisted(() => ({ set: 'ok' as 'ok' | 'reject' | 'hang' }));
+const idbControl = vi.hoisted(() => ({ set: 'ok' as 'ok' | 'reject' | 'hang', setFail: 0, keysFail: 0 }));
 vi.mock('idb-keyval', async (importOriginal) => {
   const real = await importOriginal<typeof import('idb-keyval')>();
   return {
     ...real,
+    // keysFail: how many listings throw before they answer again.
+    keys: (...args: Parameters<typeof real.keys>) =>
+      idbControl.keysFail > 0 && idbControl.keysFail-- > 0 ? Promise.reject(new DOMException('io', 'UnknownError')) : real.keys(...args),
     set: (...args: Parameters<typeof real.set>) =>
       idbControl.set === 'hang'
         ? new Promise<void>(() => {})
-        : idbControl.set === 'reject'
+        : idbControl.set === 'reject' || (idbControl.setFail > 0 && idbControl.setFail-- > 0)
           ? Promise.reject(new DOMException('disk full', 'QuotaExceededError'))
           : real.set(...args),
   };
@@ -28,7 +31,7 @@ import { setFixedNow } from '../platform/clock';
 import { openKV, type KVStore } from '../platform/kv';
 import { useAppStore } from './appStore';
 import { useDraftStore } from './draftStore';
-import { flush, initPersistence, stopPersistence, switchProfile } from './persistence';
+import { flush, initPersistence, replaceAll, stopPersistence, switchProfile } from './persistence';
 
 const NOW = new Date('2026-10-22T07:30:00+07:00');
 const CREATED = '2026-10-01T01:00:00.000Z';
@@ -69,6 +72,8 @@ beforeEach(async () => {
   setFixedNow(NOW);
   localStorage.clear();
   idbControl.set = 'ok';
+  idbControl.setFail = 0;
+  idbControl.keysFail = 0;
   reset();
   // An earlier launch: the user's document lives in IndexedDB.
   idb = await openKV();
@@ -80,6 +85,8 @@ afterEach(async () => {
   setFixedNow(null);
   vi.useRealTimers();
   idbControl.set = 'ok';
+  idbControl.setFail = 0;
+  idbControl.keysFail = 0;
   for (const k of await idb.keys('')) await idb.del(k);
 });
 
@@ -297,6 +304,19 @@ describe('a document a localStorage launch left behind, once IndexedDB opens', (
       expect(await idb.get('nep:draft')).toBe(JSON.stringify(DRAFT));
     });
 
+    it('clears them when an import lands while that write was failing', async () => {
+      const kv = await openKV();
+      idbControl.set = 'reject';
+      await initPersistence(kv);
+      expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
+      // The save replaceAll flushes first fails once more; the import's own write is the one that lands.
+      idbControl.set = 'ok';
+      idbControl.setFail = 1;
+      await replaceAll({ ...userDoc(), identities: {} });
+      expect(state().saveState).toBe('idle');
+      expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']);
+    });
+
     it('clears them when the demo, opened while that write was failing, stores the document', async () => {
       const kv = await openKV();
       idbControl.set = 'reject';
@@ -361,6 +381,31 @@ describe('a document a localStorage launch left behind, once IndexedDB opens', (
         await initPersistence(await openKV());
         expect(state().data.progress.onboardingStep).toBe('welcome');
         expect(localStorage.getItem('nep:data:real')).toBeNull();
+      });
+
+      it('neither adopts nor deletes the prewipe copy while its key cannot be listed, and the next launch honours it', async () => {
+        // Every listing on this launch throws, retries included.
+        idbControl.keysFail = 1000;
+        await initPersistence(await openKV());
+        expect(state().status).toBe('ready');
+        expect(state().data.identities).toEqual({});
+        expect(localStorage.getItem('nep:data:real')).toBe(JSON.stringify(userDoc()));
+        idbControl.keysFail = 0;
+        expect(await idb.keys('nep:backup:prewipe:')).toEqual([`nep:backup:prewipe:${WIPED}`]);
+        stopPersistence();
+        reset();
+        await initPersistence(await openKV());
+        expect(state().data.identities).toEqual({});
+        expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']);
+        expect(await idb.keys('nep:backup:prewipe:')).toEqual([]);
+      });
+
+      it('tries the listing again before it gives up', async () => {
+        idbControl.keysFail = 1;
+        await initPersistence(await openKV());
+        expect(state().data.identities).toEqual({});
+        expect(nepKeys()).toEqual(['nep:kv', 'nep:theme']);
+        expect(await idb.keys('nep:backup:prewipe:')).toEqual([]);
       });
 
       it('still moves a document last edited after that wipe', async () => {

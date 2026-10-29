@@ -112,6 +112,10 @@ interface Session {
    *  later write of the real document that does (clearAdoptedCopies). Only an IndexedDB session
    *  adopts, so only one sets it. */
   adoptedCopiesLeft: boolean;
+  /** Set when honourOldWipe could not list the prewipe keys, even after retries. Whether the user
+   *  wiped after the localStorage document's last edit is then unknown, so this launch neither adopts
+   *  that document nor deletes a prewipe key; the next launch checks again. */
+  wipeUnknown: boolean;
 }
 
 let session: Session | null = null;
@@ -473,8 +477,8 @@ async function clearLegacyLocal(): Promise<void> {
 }
 
 /** The localStorage copies adoptLegacyLocal could not remove because its write failed go after the
- *  first later write of the real document that lands, from writeData or, while the demo is open,
- *  writeParkedReal. Kept, they would open as the user's data, older than IndexedDB's, on a later
+ *  first later write of the real document that lands, from writeData, writeAndAdopt (an import) or,
+ *  while the demo is open, writeParkedReal. Kept, they would open as the user's data, older than IndexedDB's, on a later
  *  launch that falls back to localStorage, and that launch's edits would be stranded there. */
 async function clearAdoptedCopies(s: Session): Promise<void> {
   if (!s.adoptedCopiesLeft || session !== s) return;
@@ -499,7 +503,15 @@ async function honourOldWipe(s: Session): Promise<void> {
   const prefix = `${KEYS.backups}prewipe:`;
   const wipes: number[] = [];
   for (const kv of [s.kv, ls]) {
-    for (const k of await kv.keys(prefix).catch(() => [] as string[])) wipes.push(Date.parse(k.slice(prefix.length)));
+    const keys = await listPatiently(kv, prefix);
+    if (session !== s) return;
+    // A listing that keeps failing is not "no wipe": adopting then would bring back what the user
+    // deleted, and deleteOldWipeCopies would remove the only sign of it.
+    if (!keys) {
+      s.wipeUnknown = true;
+      return;
+    }
+    for (const k of keys) wipes.push(Date.parse(k.slice(prefix.length)));
   }
   const wipedAt = Math.max(-Infinity, ...wipes.filter(Number.isFinite));
   if (wipedAt === -Infinity) return;
@@ -507,6 +519,20 @@ async function honourOldWipe(s: Session): Promise<void> {
   // An undated document does not decode, so it is never adopted and is left alone.
   if (session !== s || !(wipedAt > editedAtOf(raw))) return;
   await clearLegacyLocal();
+}
+
+/** kv.keys(prefix), tried again after short pauses while storage throws; undefined when it never
+ *  answers. */
+async function listPatiently(kv: KVStore, prefix: string): Promise<string[] | undefined> {
+  for (const ms of [0, ...READ_RETRY_MS]) {
+    if (ms) await new Promise((r) => setTimeout(r, ms));
+    try {
+      return await kv.keys(prefix);
+    } catch {
+      // tried again below
+    }
+  }
+  return undefined;
 }
 
 /** snapshot, or throw: the destructive step that follows is only allowed with its copy in place. */
@@ -546,6 +572,8 @@ async function writeAndAdopt(s: Session, profile: Profile, data: AppData): Promi
   resetDrafts(null);
   if (ok) broadcastRev(data.rev, profile);
   else scheduleRetry(s);
+  // An import that lands is a write of the real document like any other (clearAdoptedCopies).
+  if (ok && profile === 'real') await clearAdoptedCopies(s);
   return ok;
 }
 
@@ -663,7 +691,7 @@ function untouched(data: AppData): boolean {
  *  is never replaced: two documents cannot be merged by guesswork. */
 async function adoptLegacyLocal(s: Session, replacing?: string): Promise<boolean> {
   const ls = legacyLocalStore();
-  if (!ls) return false;
+  if (!ls || s.wipeUnknown) return false;
   const loaded = await readDocument(ls, 'real');
   if (session !== s || loaded.kind !== 'ok') return false;
   if (replacing !== undefined && loaded.data.progress.onboardingStep !== 'done') return false;
@@ -910,6 +938,7 @@ export async function initPersistence(kv?: KVStore): Promise<void> {
     markerAtLaunch: dataLivesInIndexedDB(),
     moved: false,
     adoptedCopiesLeft: false,
+    wipeUnknown: false,
   };
   session = s;
   useAppStore.setState({ storageKind: store.kind });
@@ -920,7 +949,7 @@ export async function initPersistence(kv?: KVStore): Promise<void> {
   startSubscriptions(s);
   registerServiceWorker(offerUpdate);
   // After a load that worked only: nothing is written while recovery or read-only.
-  if (useAppStore.getState().status === 'ready') await enqueue(s, () => deleteOldWipeCopies(s));
+  if (useAppStore.getState().status === 'ready' && !s.wipeUnknown) await enqueue(s, () => deleteOldWipeCopies(s));
 }
 
 /** Never leaves the app on the loading line: a demo that cannot be built falls back to the real
