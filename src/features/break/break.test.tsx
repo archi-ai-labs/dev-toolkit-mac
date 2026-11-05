@@ -201,7 +201,7 @@ describe('B1 main page and Tiến độ', () => {
 });
 
 describe('B1 Hôm nay', () => {
-  it('Đã tránh được logs one avoidance with the identity toast and Hoàn tác; Ghi nhầm takes it back', async () => {
+  it('Vừa tránh được logs one avoidance with the identity toast and Hoàn tác; Ghi nhầm takes it back', async () => {
     openSheet(day([P1]), 'p1');
     const today = section(s.today);
     await userEvent.click(within(today).getByRole('button', { name: s.avoid }));

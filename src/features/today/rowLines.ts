@@ -11,7 +11,7 @@ export interface LineA {
   place?: string;
   /** "Giờ bạn được: lướt tin 5 phút" once today is done. */
   unlocked?: string;
-  /** "+1 phiếu cho người đọc sách", shown for 3 s after check-off. */
+  /** "+1 lần là người đọc sách", shown for 3 s after check-off. */
   vote?: string;
   active: 'place' | 'unlocked' | 'vote';
 }

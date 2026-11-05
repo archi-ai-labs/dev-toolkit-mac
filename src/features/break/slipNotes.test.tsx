@@ -113,7 +113,7 @@ describe('the note reads mid-sentence', () => {
   });
 });
 
-describe('Đã tránh được on the sheet', () => {
+describe('Vừa tránh được on the sheet', () => {
   it('names an identity saved with its full stop without doubling it', async () => {
     openSheet(data([plan('p1', { identityId: 'i1' })], 'đọc sách.'));
     await userEvent.click(screen.getByRole('button', { name: s.avoid }));

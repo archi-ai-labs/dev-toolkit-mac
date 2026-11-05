@@ -408,7 +408,7 @@ describe('reviewLines over every branch (SPEC §14.7)', () => {
       weekStripLabel: weekStripLabel(74, 3, 'đọc sách.'),
     };
     expect(outputs.feelToastLine).toBe('Đã ghi: Rót cốc nước để sẵn cạnh giường. Hôm nay bạn thấy việc này nhẹ hay nặng?');
-    expect(outputs.weekStripLabel).toBe('74 phiếu cho người đọc sách, 3 lần trong tuần qua');
+    expect(outputs.weekStripLabel).toBe('74 lần là người đọc sách, 3 lần trong tuần qua');
     expect(Object.entries(outputs).flatMap(([path, text]) => lintReflection(path, text))).toEqual([]);
   });
 });

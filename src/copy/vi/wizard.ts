@@ -37,7 +37,7 @@ export const wizard = {
   // ----- W-identity -----
   identity: {
     title: 'Thói quen này giúp bạn trở thành ai?',
-    sub: 'Mỗi lần làm thói quen này là một phiếu bầu cho người bạn muốn trở thành.',
+    sub: 'Mỗi lần làm thói quen này là thêm một lần bạn là người mình muốn trở thành.',
     option: (statement: string) => `Tôi là người ${statement}`,
     other: 'Tự viết câu khác…',
     placeholder: 'đọc sách',
@@ -127,7 +127,7 @@ export const wizard = {
   // ----- W-review -----
   review: {
     title: 'Xem lại và bắt đầu',
-    votesFor: (statement: string) => `Mỗi lần làm là một phiếu cho người ${statement}`,
+    votesFor: (statement: string) => `Mỗi lần làm là thêm một lần là người ${statement}`,
     later: (behavior: string) => `Khi đã quen: ${behavior}`,
     startToday: (schedule: string) => `${schedule}, bắt đầu từ hôm nay.`,
     startTomorrow: (schedule: string, anchor: string) =>

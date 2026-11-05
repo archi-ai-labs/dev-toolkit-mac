@@ -147,7 +147,8 @@
 .factNumber {
   font: var(--text-title);
   font-weight: 700;
-  color: var(--color-attention);
+  /* Yellow stays for fills: as text on Trang it fell to 1.9:1 in the light theme. */
+  color: var(--color-amber-text);
 }
 
 .factText {

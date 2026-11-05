@@ -52,7 +52,7 @@
   border-radius: var(--radius-md);
 }
 
-/* "Hôm nay lỡ làm" centred under the wide Đã tránh được. */
+/* "Hôm nay lỡ làm" centred under the wide Vừa tránh được. */
 .centered {
   justify-self: center;
   justify-content: center;

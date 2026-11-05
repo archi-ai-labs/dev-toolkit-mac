@@ -20,7 +20,7 @@ import { SlipDialog } from './SlipDialog';
 const s = vi.breakPlan.sheet;
 const r = vi.breakPlan.row;
 
-/** "Hôm nay", the card at the top of the plan sheet's main page (SPEC §13.4 B1): a wide `Đã tránh được`
+/** "Hôm nay", the card at the top of the plan sheet's main page (SPEC §13.4 B1): a wide `Vừa tránh được`
  *  (the row's command), today's count with `Ghi nhầm, bỏ 1 lần`, and `Hôm nay lỡ làm` centred under it,
  *  which logs the slip first and then asks for the cue. The dialog is bound to the date of its slip, so
  *  a note saved after the logical day rolled over still goes on that slip. Active plans only.

@@ -154,13 +154,8 @@ export function IdentityStep() {
     inputs.current.get(r.key)?.focus();
   };
 
-  const next = () => {
-    const offending = filled.find(needsWarning);
-    if (offending) {
-      setWarningKey(offending.key);
-      inputs.current.get(offending.key)?.focus();
-      return;
-    }
+  /** Writes what is on screen: each statement upserted, a cleared or dropped saved one archived. */
+  const save = () => {
     const outcomeOwner = filled[0]?.key;
     for (const r of rows) {
       const statement = cleanStatement(r.statement);
@@ -175,7 +170,24 @@ export function IdentityStep() {
       }
     }
     for (const id of dropped) apply(archiveIdentity, { id });
+  };
+
+  const next = () => {
+    const offending = filled.find(needsWarning);
+    if (offending) {
+      setWarningKey(offending.key);
+      inputs.current.get(offending.key)?.focus();
+      return;
+    }
+    save();
     stepTo('rate');
+  };
+
+  // Quay lại keeps what was typed: the step reopens from the saved identities. The outcome warning
+  // waits for Tiếp.
+  const back = () => {
+    save();
+    stepTo('list');
   };
 
   // The drawing dreams of every chip in turn until something is written, then of each statement: the
@@ -193,7 +205,7 @@ export function IdentityStep() {
       step={2}
       total={3}
       numbered
-      onBack={() => stepTo('list')}
+      onBack={back}
       right={{ label: vi.common.later, onClick: () => stepTo('rate') }}
     />
   );

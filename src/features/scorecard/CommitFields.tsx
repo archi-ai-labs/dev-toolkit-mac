@@ -1,30 +1,12 @@
-import { useEffect, useId, useRef, useState, type FocusEvent, type HTMLAttributes } from 'react';
+import { useId, useState, type FocusEvent, type HTMLAttributes } from 'react';
 import type { Minute } from '../../domain/types';
 import { Field, TextInput, TimeInput } from '../../ui/Field';
+import { useCommitOnUnmount } from './commitOnUnmount';
 import styles from './EntrySheet.module.css';
 
 // Fields that keep a local draft and save it when focus leaves them (SPEC §4 T1a "each saved on blur").
 // They also save on unmount, because closing a sheet with Esc or back can unmount a focused input
 // before its blur reaches React.
-
-/** Keeps the latest value of `v` readable from cleanup functions. */
-function useLatest<T>(v: T) {
-  const ref = useRef(v);
-  useEffect(() => {
-    ref.current = v;
-  });
-  return ref;
-}
-
-function useCommitOnUnmount(dirty: () => boolean, commit: () => void) {
-  const latest = useLatest({ dirty, commit });
-  useEffect(
-    () => () => {
-      if (latest.current.dirty()) latest.current.commit();
-    },
-    [latest],
-  );
-}
 
 /** The stored value can change underneath (a save, undo, another tab): the draft follows it.
  *  Adjusting state during render, not in an effect, avoids a stale frame. */

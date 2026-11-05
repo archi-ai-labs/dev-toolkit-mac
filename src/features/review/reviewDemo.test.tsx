@@ -58,13 +58,13 @@ describe('demo R1 on Monday', () => {
     expect(screen.queryByRole('button', { name: copy.today.backfillLater })).not.toBeInTheDocument();
   });
 
-  it('gives every identity its row, a strip and "Tổng cộng n phiếu cho người này."', async () => {
+  it('gives every identity its row, a strip and "Tổng cộng n lần là người này."', async () => {
     await openDemoReview();
     for (const statement of ['đọc sách', 'giữ sức khỏe', 'viết code cẩn thận']) {
       expect(button(r.identityEditName(statement))).toBeInTheDocument();
     }
-    expect(screen.getAllByRole('img', { name: / phiếu cho người .+ lần trong tuần qua$/u }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/^Tổng cộng \d+ phiếu cho người này\.$/u).length).toBe(3);
+    expect(screen.getAllByRole('img', { name: / lần là người .+ lần trong tuần qua$/u }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Tổng cộng \d+ lần là người này\.$/u).length).toBe(3);
   });
 
   it('H1 offers Tăng cường độ over R1, H4 says it was missed twice, and no line grades the week', async () => {

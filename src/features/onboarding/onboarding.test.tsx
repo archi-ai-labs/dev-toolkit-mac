@@ -22,6 +22,7 @@ import { setFixedNow } from '../../platform/clock';
 import { apply, useAppStore } from '../../store/appStore';
 import { useBreakDraftStore } from '../../store/breakDraftStore';
 import { useUIStore } from '../../store/uiStore';
+import { EntryEditor } from './EntryEditor';
 import { IdentityStep } from './IdentityStep';
 import { ListPass } from './ListPass';
 import { RatePass } from './RatePass';
@@ -1063,6 +1064,17 @@ describe('O3 review fixes', () => {
     await user.click(screen.getByRole('button', { name: t.identity.addOutcome }));
     expect(screen.getByRole('textbox', { name: t.identity.outcomeLabel })).toHaveFocus();
   });
+
+  it('keeps what was typed on "Quay lại", and the step reopens with it', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderAt('/onboarding/identity', <IdentityStep />);
+    await user.type(screen.getByRole('textbox', { name: t.identity.statementLabel(1) }), 'chạy bộ mỗi sáng');
+    await user.click(screen.getAllByRole('button', { name: copy.common.back })[0] as HTMLElement);
+    expect(Object.values(data().identities).map((i) => i.statement)).toEqual(['chạy bộ mỗi sáng']);
+    unmount();
+    renderAt('/onboarding/identity', <IdentityStep />);
+    expect(screen.getByRole('textbox', { name: t.identity.statementLabel(1) })).toHaveValue('chạy bộ mỗi sáng');
+  });
 });
 
 describe('O4 review fixes', () => {
@@ -1105,6 +1117,42 @@ describe('O4 review fixes', () => {
     expect(screenEl.className).not.toMatch(/typing/);
     expect((screenEl.lastElementChild as HTMLElement).className).not.toMatch(/footerStatic/);
     expect(sortedEntries(data().entries)[0]?.ratingNote).toBe('vì vội');
+  });
+
+  it('keeps a reason still in its field when the card is answered without leaving it (a drag)', async () => {
+    const user = userEvent.setup();
+    renderAt('/onboarding/rate', <RatePass mode="onboarding" />);
+    await user.click(screen.getByRole('button', { name: t.rate.addReason }));
+    await user.type(screen.getByRole('textbox', { name: t.rate.reasonLabel }), 'giúp tỉnh táo');
+    // fireEvent leaves the focus in the field, as a drag does.
+    fireEvent.click(screen.getByRole('radio', { name: copy.common.ratingLabel['+'] }));
+    const first = sortedEntries(data().entries)[0];
+    expect(first?.rating).toBe('+');
+    expect(first?.ratingNote).toBe('giúp tỉnh táo');
+  });
+});
+
+describe('EntryEditor', () => {
+  beforeEach(() => {
+    resetStore('done');
+    act(() => seedDay(['Đánh răng']));
+  });
+
+  it('saves a label still being typed when it unmounts (Android back), and nothing when nothing changed', async () => {
+    const user = userEvent.setup();
+    const entry = sortedEntries(data().entries).find((e) => e.label === 'Đánh răng');
+    if (!entry) throw new Error('missing entry');
+    const rev = data().rev;
+    const quiet = render(<EntryEditor entry={entry} withSchedule onTimeSaved={() => {}} onDone={() => {}} />);
+    quiet.unmount();
+    expect(data().rev).toBe(rev);
+
+    const { unmount } = render(<EntryEditor entry={entry} withSchedule onTimeSaved={() => {}} onDone={() => {}} />);
+    const field = screen.getByRole('textbox', { name: t.list.labelField });
+    await user.clear(field);
+    await user.type(field, 'đánh răng + dùng chỉ nha khoa');
+    unmount();
+    expect(data().entries[entry.id]?.label).toBe('Đánh răng + dùng chỉ nha khoa');
   });
 });
 

@@ -9,9 +9,8 @@ import { sleepEntry, wakeEntry } from '../../domain/scorecard';
 import { nextUp } from '../../domain/timeline';
 import type { AppData, DateKey, Id, Minute, Progress, TimelineItem } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
-import { apply, useAppStore, type SaveState } from '../../store/appStore';
+import { apply, useAppStore } from '../../store/appStore';
 import { createDraftOf, useDraftStore } from '../../store/draftStore';
-import { exportBackup } from '../../store/persistence';
 import {
   useActiveIdentities,
   useData,
@@ -21,7 +20,7 @@ import {
   useTimeline,
   useToday,
 } from '../../store/selectors';
-import { setPlanStarted, showToast, useUIStore } from '../../store/uiStore';
+import { setPlanStarted, useUIStore } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { IdentityText } from '../../ui/IdentityText';
 import { Banner } from '../../ui/Layout';
@@ -38,6 +37,7 @@ import { NowChip } from './NowMarker';
 import { avoidButtonOf, checkButtonOf, findEntryEl, findHabitEl, findNowEl, scrollToFraction } from './scroll';
 import { Timeline } from './Timeline';
 import styles from './TodayScreen.module.css';
+import { backup } from '../../app/saveErrorNotice';
 import { awaySpan } from '../../domain/away';
 import { reminderAskDue } from '../../domain/reminder';
 import { backfillRows, useWhere, waitingCount, WATCH_CHIP, WATCH_NOW, WATCH_TRAY } from './waiting';
@@ -106,7 +106,6 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
     sheet !== undefined && !staleSuggest,
   );
   usePlanStartedFocus(listRef, sheet !== undefined);
-  useSaveErrorNotice(saveState, demo);
 
   const unknownHabit = sheet?.kind === 'habit' && own(data.habits, sheet.id) === undefined;
   const unknownPlan = sheet?.kind === 'break' && own(data.breakPlans, sheet.id) === undefined;
@@ -343,42 +342,6 @@ function useJumping() {
  *  in the tray above the timeline, which the screen scrolls past on open. The toast slot is a live region.
  *  A toast with actions already up (the check-off whose save just failed, with its Hoàn tác) is not
  *  replaced: the notice waits until it is gone, and is skipped if saving has recovered by then. */
-function useSaveErrorNotice(saveState: SaveState, demo: boolean) {
-  useEffect(() => {
-    if (saveState !== 'error') return;
-    const notice = () => {
-      if (useAppStore.getState().saveState !== 'error') return;
-      showToast({
-        text: demo ? `${vi.today.storageSaveError} ${vi.today.storageDemoHint}` : vi.today.storageSaveError,
-        tone: 'error',
-        actions: [{ label: vi.today.exportBackup, onClick: () => backup(demo) }],
-      });
-    };
-    if (!useUIStore.getState().toast?.actions?.length) {
-      notice();
-      return;
-    }
-    const unsub = useUIStore.subscribe((st) => {
-      if (st.toast?.actions?.length) return;
-      unsub();
-      notice();
-    });
-    return unsub;
-  }, [saveState, demo]);
-}
-
-/** "Sao lưu ra tệp" from the storage warning, the save-error toast and the backup reminder. From the demo
- *  the file holds the real data (exportBackup never saves the sample), and the toast says so. */
-function backup(demo: boolean) {
-  exportBackup().then(
-    (result) => {
-      if (result !== 'cancelled') showToast({ text: demo ? vi.today.exportDoneDemo : vi.today.exportDone });
-    },
-    // The warning or reminder stays in place, so the user can simply try again.
-    () => showToast({ text: vi.today.exportFailed, tone: 'error' }),
-  );
-}
-
 /** The "Lần sao lưu gần nhất" wording when the backup reminder row should show, else undefined:
  *  last export more than 14 days ago (or never), at least 10 check-ins, not dismissed today. */
 function backupReminder(

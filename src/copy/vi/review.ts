@@ -27,10 +27,10 @@ export const review = {
   identityRow: (statement: string) => `Tôi là người ${statement}`,
   identityEditName: (statement: string) => `Sửa câu: Tôi là người ${statement}`,
   votesStripLabel: (total: number, n: number, statement: string) =>
-    `${total} phiếu cho người ${statement}, ${n} lần trong tuần qua`,
-  votesTotal: (total: number) => `Tổng cộng ${total} phiếu cho người này.`,
-  votesKept: (total: number) => `Tổng cộng ${total} phiếu cho người này, không mất phiếu nào.`,
-  votesZero: 'Chưa có phiếu nào. Mỗi lần làm sẽ là một phiếu cho người này.',
+    `${total} lần là người ${statement}, ${n} lần trong tuần qua`,
+  votesTotal: (total: number) => `Tổng cộng ${total} lần là người này.`,
+  votesKept: (total: number) => `Tổng cộng ${total} lần là người này, không mất lần nào.`,
+  votesZero: 'Chưa có lần nào. Mỗi lần làm là thêm một lần là người này.',
   identityNote: 'Câu “Tôi là người…” không cần giữ mãi. Thấy không còn hợp với mình, bạn sửa lại lúc nào cũng được.',
 
   /** Habit sub lines on R1, joined by copy/reviewLines.habitWeekLine (at most two sentences). */

@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
+import { useSaveErrorNotice } from '../../app/saveErrorNotice';
 import { vi as copy } from '../../copy/vi';
 import { appData, byId, done, entry, habit, identity, keyed, missed, skipped } from '../../domain/__fixtures__/builders';
 import { addDays } from '../../domain/time';
@@ -718,8 +719,10 @@ describe('storage warnings', () => {
     expect(screen.queryByText(t.storageMemory)).toBeNull();
   });
 
+  // The toast comes from AppShell (src/app/saveErrorNotice.ts), on every screen; the banner from Ngày.
   it('raises the save error as a toast with "Sao lưu ra tệp" when a save fails mid-session', () => {
     setup(day());
+    renderHook(() => useSaveErrorNotice());
     expect(toast()).toBeNull();
     act(() => useAppStore.setState({ saveState: 'error' }));
     expect(screen.getByText(t.storageSaveError)).toBeInTheDocument(); // the banner
@@ -729,6 +732,7 @@ describe('storage warnings', () => {
 
   it('waits for an actionable toast (a check-off with Hoàn tác) before raising the save error', () => {
     setup(day());
+    renderHook(() => useSaveErrorNotice());
     act(() => {
       useUIStore.setState({ toast: { id: 1, text: 'Đã ghi', tone: 'success', actions: [{ label: 'Hoàn tác', onClick: () => {}, undo: true }], durationMs: 10_000 } });
       useAppStore.setState({ saveState: 'error' });
@@ -740,6 +744,7 @@ describe('storage warnings', () => {
 
   it('skips the deferred save-error toast when saving recovered meanwhile', () => {
     setup(day());
+    renderHook(() => useSaveErrorNotice());
     act(() => {
       useUIStore.setState({ toast: { id: 1, text: 'Đã ghi', tone: 'success', actions: [{ label: 'Hoàn tác', onClick: () => {} }], durationMs: 10_000 } });
       useAppStore.setState({ saveState: 'error' });
@@ -757,6 +762,7 @@ describe('storage warnings', () => {
         <TodayScreen />
       </Router>,
     );
+    renderHook(() => useSaveErrorNotice());
     expect(screen.getByText(`${t.storageSaveError} ${t.storageDemoHint}`)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: t.exportBackup })).toBeInTheDocument();
     expect(toast()?.text).toBe(`${t.storageSaveError} ${t.storageDemoHint}`);

@@ -233,7 +233,7 @@ Opening, before the day is told (2026-10-25):
 - **Caret.** It starts after the wake entry. After each add, it moves to the new entry. The caret line "Việc mới sẽ nằm sau “{label}”" is hidden while a prompt is open under that row.
 - **Tapping a row** expands it in place (row height grows, focus moves into it) with a bar of five equal buttons under it (2026-10-26; before, five text buttons that wrapped over two lines): an icon over a short name, 56px tall, on a Thẻ card the full width of the row (back over the time column). `Sửa` (pencil), `Lên` (arrow up), `Xuống` (arrow down), `Thêm sau` (plus; read "Thêm sau việc này"), `Xóa` (trash, in `--color-danger`). The bar is a group named by the entry. A move that cannot be made (`Lên` right after Thức dậy, `Xuống` right before Đi ngủ) keeps its place, dimmed and `aria-disabled`, so nothing shifts under the finger; after a move, focus stays on the button just used.
   - `Thêm sau việc này` moves the caret.
-  - `Sửa` turns the label into an input and adds a time input and a schedule segmented control (`Hằng ngày | Ngày làm việc | Cuối tuần | Chọn ngày`).
+  - `Sửa` turns the label into an input and adds a time input and a schedule segmented control (`Hằng ngày | Ngày làm việc | Cuối tuần | Chọn ngày`). The label and the time save on blur, and also when the editor goes while a field still has focus (Android back; 2026-11-06), without the order check then.
   - There is no long-press anywhere in the app, and the only drag is O4's card (2026-10-27), which a tap on a jar always does as well.
 - **Chips** (2026-10-27; before, one row that scrolled sideways, where the chips off screen were never seen). One line over the input: the caret's part of the day first, then the rest of the day, as many as fit, and a dashed `+n` chip (read "Xem thêm {n} lựa chọn") for the others. The part follows the caret's time: the caret entry's time, or the last known time above it. Morning is before 11:00, work is 11:00 to 17:00, evening is after 17:00. Chips already added are hidden. Tapping a chip adds it after the caret with its defaults.
   - `+n` opens the sheet "Gợi ý để nhớ lại": every chip not yet added, under Buổi sáng, Giờ làm and Buổi tối, each chip once (one that fits two parts, like Pha cà phê, shows under the first), then `Xong`. It stays open for several picks; each one goes after the caret and leaves the sheet. A part with nothing left is left out.
@@ -310,6 +310,7 @@ Opening, before the day is told (2026-10-25):
 - **Primary** "Tiếp". With an empty statement it shows "Viết vài chữ sau “Tôi là người”, hoặc chọn Để sau."
 - **`Để sau`** in the header skips. The rating question then uses the fallback. The footer holds only `Tiếp`.
 - **On Tiếp:** `upsertIdentity` for each statement, `archiveIdentity` for each saved one cleared or taken away, `progress.identityAt`, `onboardingStep = 'rate'`.
+- **On the header's Quay lại** (2026-11-06: what was typed was lost): the same writes without the outcome warning, then back to the list, so the step reopens with the statements and the outcome.
 - **Drawing** (`DreamArt`, 2026-10-26): Hạt nếp, a grain of sticky rice with a sprout on its head and a smiling face (the app's name; a person in a hoodie read as a man), waves, with a thought cloud above. While the field is empty the cloud shows six dreams in turn, 1.5 s each, in the order of the chips (a book, a running shoe, the moon, a laptop with code, a bulb, a house with a heart), and the chip of the dream shown lights up with a Mực tím edge on the same clock. Once there is a statement the cycle stops and the cloud holds one dream per statement, in field order (2026-10-27; before, only the field touched last): one at full size, two side by side at 78%, three in a row at 62%, so the row stays inside the cloud. A new dream pops in and the others slide aside (320 ms; at once under reduced motion).
 - **Room for three statements** (2026-10-27). The drawing gives up height as fields are added, so the fields, the chips and the links stay above `Tiếp`: its height is `clamp(88px, 100dvh − rest, 181px)`, where rest is everything else on the screen at 375px wide, 543px with one statement, 62px more per field and 90px more with the outcome field (44px back once three statements and the outcome field empty the link row). At 375×812 that is 181px for one or two statements, 145px for three, 99px for three with the outcome field. Below 88px the dreams would be too small to tell apart, so a short phone scrolls instead; the opened `+n`, the outcome warning and the "đủ ba câu" line also scroll.
 
@@ -343,7 +344,7 @@ Opening, before the day is told (2026-10-25):
 - **Text buttons:**
   - `Quay lại` moves focus to the previous row so it can be re-rated.
   - `Bỏ qua` leaves `rating: null` and advances.
-  - `Thêm lý do` opens an inline input "Vì sao?" on the focused row.
+  - `Thêm lý do` opens an inline input "Vì sao?" on the focused row. A rating given while the reason still has focus (a drag keeps it there) saves the reason first (2026-11-06).
   - `Không phải ngày nào cũng có?` opens an inline schedule segmented control for the focused row.
 - The rating buttons form a `radiogroup` with the accessible name of the question. Each radio's name is its label text. The glyphs are `aria-hidden`.
 - **End of list.** The primary button "Xem tổng kết" replaces the three buttons.
@@ -505,7 +506,7 @@ No header, no progress bar, no footer. At 375px the screen is about 600px tall a
 - There is no Scorecard tally and no counts in the header.
 
 **Waiting tray** (2026-10-25, design "ngay-top": the four blocks above the timeline, each a sentence with up to three buttons, took about 700px of a 375px screen before the day began, and opening Ngày scrolls past them). `WaitingTray` sits between the header and the timeline: one card per thing that waits (`--color-card`, `--radius-md`), 8px apart, in this order, each only when it applies. With none there is no tray and no gap; the timeline starts under the identity line.
-1. **Storage warning** (persistent, always first, never collapsed): an alert icon (18px, Mực) on a 32px Trang tile, the full sentence (Thân, Mực), and `Sao lưu ra tệp` (44px secondary) under it. When `storageKind === 'memory'`: "Dữ liệu hiện chỉ được giữ trong lúc ứng dụng còn mở. Hãy sao lưu ra tệp trước khi đóng." with `Sao lưu ra tệp`. When `saveState === 'error'`: "Chưa lưu được thay đổi gần nhất. Hãy sao lưu ra tệp để giữ dữ liệu." with `Sao lưu ra tệp`. When `storageKind === 'localstorage'` (IndexedDB did not open, so this session saves to the fallback): "Trình duyệt chưa mở được kho dữ liệu chính, nên thay đổi đang được lưu tạm ở chỗ khác. Hãy sao lưu ra tệp để giữ dữ liệu." with `Sao lưu ra tệp`. Only one shows, in that order. In the demo the backup still saves the real data (`exportBackup` never saves the sample), and the warning adds "Tệp sao lưu tạo từ đây chứa dữ liệu thật của bạn, không có dữ liệu mẫu." A save that starts failing mid-session also raises the save-error text as a toast with `Sao lưu ra tệp`, after any toast with actions that is showing (a check-off and its `Hoàn tác`) has gone.
+1. **Storage warning** (persistent, always first, never collapsed): an alert icon (18px, Mực) on a 32px Trang tile, the full sentence (Thân, Mực), and `Sao lưu ra tệp` (44px secondary) under it. When `storageKind === 'memory'`: "Dữ liệu hiện chỉ được giữ trong lúc ứng dụng còn mở. Hãy sao lưu ra tệp trước khi đóng." with `Sao lưu ra tệp`. When `saveState === 'error'`: "Chưa lưu được thay đổi gần nhất. Hãy sao lưu ra tệp để giữ dữ liệu." with `Sao lưu ra tệp`; the same sentence also comes as an error toast with `Sao lưu ra tệp` on whatever screen is open (AppShell, `useSaveErrorNotice`; 2026-11-06, it used to come only on Ngày), after any toast with actions has gone. When `storageKind === 'localstorage'` (IndexedDB did not open, so this session saves to the fallback): "Trình duyệt chưa mở được kho dữ liệu chính, nên thay đổi đang được lưu tạm ở chỗ khác. Hãy sao lưu ra tệp để giữ dữ liệu." with `Sao lưu ra tệp`. Only one shows, in that order. In the demo the backup still saves the real data (`exportBackup` never saves the sample), and the warning adds "Tệp sao lưu tạo từ đây chứa dữ liệu thật của bạn, không có dữ liệu mẫu." A save that starts failing mid-session also raises the save-error text as a toast with `Sao lưu ra tệp`, after any toast with actions that is showing (a check-off and its `Hoàn tác`) has gone.
 2. **Away card** (2026-11-05: after ten days away, three habits meant 21 one-tap questions, and answering "Nghỉ" to all of them still left "Hai lần gần đây đều lỡ" on every habit). In the backfill card's place, never beside it, when `awaySpan` finds three or more days in a row just before today with nothing logged at all (no check-in of any habit, no avoided or slip of any plan) and one of them still waits for an answer or already counts as missed for an active habit. A day already paused for every active habit ends the stretch, so the day after `Tôi đi vắng` counts nothing twice. The stretch starts no earlier than the first active habit's start date and reaches back as far as the rhythm walks (3660 days), so it covers days the backfill window has already turned into misses and leaves no older silent day for "missed twice". Hidden when `progress.backfillDismissedOn === today` or `progress.awayDeclinedOn === today`. A 1px `--color-attention` rule round the card; a suitcase (18px, `--color-attention`) on a 32px Trang tile; "Vắng {n} ngày" (Thân 600, Mực) over "{13/10} đến {21/10} chưa ghi gì" (Phụ, Chì); then:
    - `Tôi đi vắng` (primary, full width): `markAway` turns the stretch into a past pause of every habit that is not retired (`{ from, to: today }`, from the habit's start date at the earliest, joined with any pause it touches; a habit paused now gets the part before its open pause began), with the undo label "Đã tạm dừng {n} ngày vắng" and that toast with `Hoàn tác`. A paused day counts neither as done nor as missed (§8.5), so nothing in the stretch is asked again and the rhythm walks past it; check-ins are untouched and the habit stays active. On the rows and in Tiến độ those days show as paused (T1b).
    - `Ghi từng ngày` (text): `declineAway` sets `progress.awayDeclinedOn = today`, and the backfill card takes the place for the rest of the day, with focus on its `Đã làm` and no scroll.
@@ -800,7 +801,7 @@ Wizard frame:
 - **Interruptions.** At most one per screen; priority order is defined per step. Every interruption has a keep option.
 
 **W-identity** (only when the active identity count ≠ 1; with exactly 1 it is preselected and skipped)
-- Title "Thói quen này giúp bạn trở thành ai?", sub "Mỗi lần làm là một phiếu cho người này."
+- Title "Thói quen này giúp bạn trở thành ai?", sub "Mỗi lần làm thói quen này là thêm một lần bạn là người mình muốn trở thành." (2026-11-06: "phiếu" left the counts, as on Ngày)
 - **With 2 or more identities:** radios "Tôi là người {statement}", plus `Một người khác…` which reveals the prefixed input. The most recently created identity is preselected.
 - **With 0 identities:** the prefixed input directly, plus the O3 chips.
 - Outcome warning as in O3. Primary `Tiếp`. Missing message: "Chọn hoặc viết một người."
@@ -3018,7 +3019,7 @@ Main page                                     Cách bớt
 │ │ …                               ││ (due)  │ ╎ + Thêm cách                     ╎ │
 │ └─────────────────────────────────┘│        │ └╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┘ │
 │ ┌ Hôm nay ───────────────────────┐ │ card   │ ┌ Khó làm hơn ───────────────── ✓ ┐ │ card, check
-│ │ [ ⛨      Đã tránh được       ] │ │        │ │ Làm cho việc này mất công hơn   │ │
+│ │ [ ⛨      Vừa tránh được      ] │ │        │ │ Làm cho việc này mất công hơn   │ │
 │ │          Hôm nay lỡ làm        │ │        │ │ [ ] Tắt tự động phát tập tiếp…  │ │
 │ └────────────────────────────────┘ │        │ │ Sửa                             │ │
 │ [▦] Tiến độ                      › │        │ └─────────────────────────────────┘ │
@@ -3045,7 +3046,7 @@ Main page                                     Cách bớt
   - **Review block.** "Đến lúc nhìn lại kế hoạch này" with secondary `Nhìn lại` → `/break/:id/reflect`, and the text button `Để sau`. `Để sau` runs `snoozePlanReview` and shows the toast "Đã dời lần nhìn lại sang tuần sau."
   - A due block that goes away takes the pressed button with it: focus waits on the Hôm nay heading.
 - **Hôm nay**, the one card with the day's own buttons.
-  - A full-width primary `Đã tránh được` with a shield icon, the same command as the row.
+  - A full-width primary `Vừa tránh được` with a shield icon, the same command and the same name as the row (2026-11-06: it read `Đã tránh được`, a second name for one action).
   - When n > 0: "Hôm nay đã tránh {n} lần." with the text button `Ghi nhầm, bỏ 1 lần`. That runs `unlogAvoided` and shows the toast "Đã bỏ 1 lần ghi nhầm."
   - The text button `Hôm nay lỡ làm`, centred under it. Once a slip is logged today, it is replaced by "Hôm nay đã ghi một lần lỡ làm.", then "Lúc đó: {note}" (when there is a note), then `Sửa ghi chú` and `Ghi nhầm, bỏ đi`. `Ghi nhầm, bỏ đi` runs `clearSlip` and shows the toast "Đã bỏ lần lỡ làm ghi nhầm." with `Hoàn tác`.
 - The four items are links (`aria-label` = the name, the status line as `aria-describedby`), as on T1b:
@@ -3571,7 +3572,7 @@ export const breakPlan = {
 
   // ----- timeline row -----
   row: {
-    avoidName: (label: string) => `Đã tránh được: ${label}`,
+    avoidName: (label: string) => `Vừa tránh được: ${label}`,
     avoidHint: 'chạm mỗi khi bạn vừa tránh được',
     avoidHintSome: (n: number) => `hôm nay đã ghi ${n} lần, chạm mỗi khi bạn vừa tránh được`,
     count: (n: number) => `Đã tránh ${n} lần`,
@@ -3604,7 +3605,7 @@ export const breakPlan = {
     pileEmpty: 'Chưa có lần nào. Mỗi lần tránh được là một nét ở đây.',
     recoveries: (n: number) => `Đã quay lại ngay sau khi lỡ: ${n} lần`,
     today: 'Hôm nay',
-    avoid: 'Đã tránh được',
+    avoid: 'Vừa tránh được',
     todayCount: (n: number) => `Hôm nay đã tránh ${n} lần.`,
     unlog: 'Ghi nhầm, bỏ 1 lần',
     unlogged: 'Đã bỏ 1 lần ghi nhầm.',
@@ -3912,7 +3913,7 @@ Every milestone ends green on `npm run check` (types, oxlint, both Vitest projec
 - [ ] The label of a plan row opens the plan sheet. "Sửa việc này" on the sheet opens the entry sheet.
 - [ ] Demo P1's row shows "Đến lúc nhìn lại kế hoạch này". Demo P2's row shows "Kế hoạch cần chỉnh một chút" on one line. Neither uses amber or red.
 - [ ] A plan entry never folds into "{n} việc khác".
-- [ ] A screen reader reads the label as "…, đánh giá: đi ngược, đang bớt" and the control as "Đã tránh được: …" with its hint, and announces the toast once after a tap.
+- [ ] A screen reader reads the label as "…, đánh giá: đi ngược, đang bớt" and the control as "Vừa tránh được: …" with its hint, and announces the toast once after a tap.
 
 **Plan sheet, slips, check, review**
 - [ ] "Hôm nay lỡ làm" opens "Đã ghi. Tín hiệu lúc đó là gì?" without opening the keyboard, and a feeling chip fills the note. The pile and total are unchanged afterwards. A second slip on the same day edits the note instead of adding one.
@@ -4906,10 +4907,10 @@ export const review = {
   identityRow: (statement: string) => `Tôi là người ${statement}`,
   identityEditName: (statement: string) => `Sửa câu: Tôi là người ${statement}`,
   votesStripLabel: (total: number, n: number, statement: string) =>
-    `${total} phiếu cho người ${statement}, ${n} lần trong tuần qua`,
-  votesTotal: (total: number) => `Tổng cộng ${total} phiếu.`,
-  votesKept: (total: number) => `Tổng cộng ${total} phiếu, vẫn còn nguyên.`,
-  votesZero: 'Lần làm đầu tiên sẽ là phiếu đầu tiên.',
+    `${total} lần là người ${statement}, ${n} lần trong tuần qua`,
+  votesTotal: (total: number) => `Tổng cộng ${total} lần là người này.`,
+  votesKept: (total: number) => `Tổng cộng ${total} lần là người này, không mất lần nào.`,
+  votesZero: 'Chưa có lần nào. Mỗi lần làm là thêm một lần là người này.',
   identityNote: 'Câu “Tôi là người…” không cần giữ mãi. Thấy không còn hợp với mình, bạn sửa lại lúc nào cũng được.',
 
   habit: {

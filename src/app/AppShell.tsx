@@ -4,6 +4,7 @@ import { cx } from '../ui/cx';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { ConfirmHost, ToastHost } from '../ui/Overlay';
 import styles from './AppShell.module.css';
+import { useSaveErrorNotice } from './saveErrorNotice';
 import { paths } from './routes';
 import { TabBar } from './TabBar';
 
@@ -31,6 +32,7 @@ export function AppShell(props: { children: ReactNode }) {
   const [location] = useLocation();
   const withTabs = showsTabBar(location);
   useScrollTopOnNavigate(location);
+  useSaveErrorNotice();
 
   return (
     <div className={cx(styles.shell, withTabs && styles.withTabs)}>

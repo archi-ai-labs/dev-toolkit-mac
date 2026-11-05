@@ -189,7 +189,7 @@ export const breakPlan = {
     pileEmpty: 'Chưa có lần nào. Mỗi lần tránh được là một nét ở đây.',
     recoveries: (n: number) => `Tránh được ngay sau một lần lỡ làm: ${n} lần`,
     today: 'Hôm nay',
-    avoid: 'Đã tránh được',
+    avoid: 'Vừa tránh được',
     todayCount: (n: number) => `Hôm nay đã tránh ${n} lần.`,
     unlog: 'Ghi nhầm, bỏ 1 lần',
     unlogged: 'Đã bỏ 1 lần ghi nhầm.',

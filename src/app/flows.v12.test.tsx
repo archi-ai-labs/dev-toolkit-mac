@@ -231,9 +231,9 @@ describe('R1 over the demo on Monday 19/10 (SPEC §14.8 "Demo R1 on Monday")', (
     const identities = Object.values(data.identities);
     expect(identities).toHaveLength(3);
     for (const i of identities) expect(button(r.identityEditName(i.statement))).toBeInTheDocument();
-    const strips = screen.getAllByRole('img', { name: / phiếu cho người .+, \d+ lần trong tuần qua$/u });
+    const strips = screen.getAllByRole('img', { name: / lần là người .+, \d+ lần trong tuần qua$/u });
     expect(strips.length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/^Tổng cộng \d+ phiếu cho người này(, không mất phiếu nào)?\.$/u)).toHaveLength(3);
+    expect(screen.getAllByText(/^Tổng cộng \d+ lần là người này(, không mất lần nào)?\.$/u)).toHaveLength(3);
     // Reflection, not a report card.
     expect(document.body.textContent).not.toMatch(/trong 7|\/7|%|tốt nhất|tuần trước có/u);
     expect(screen.getByText(r.identityNote)).toBeInTheDocument();

@@ -196,7 +196,9 @@ export function RatePass(props: { mode: RatePassMode }) {
 
   const rate = (rating: Rating) => {
     if (!focused) return;
-    // Keep a reason typed for this entry (it was saved on blur, just before this tap).
+    // Keep a reason typed for this entry. A tap on a jar blurs the field and saves it first; a drag
+    // keeps the focus in the field, so it is saved here.
+    if (panel === 'reason') saveReason();
     const note = useAppStore.getState().data.entries[focused.id]?.ratingNote;
     apply(rateEntry, { id: focused.id, rating, note });
     clearTimeout(advanceTimer.current);

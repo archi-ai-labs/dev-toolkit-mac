@@ -4,6 +4,7 @@ import { updateEntry } from '../../domain/commands';
 import { capitalizeFirst } from '../../domain/text';
 import type { Id, Minute, ScorecardEntry } from '../../domain/types';
 import { apply, useAppStore } from '../../store/appStore';
+import { useCommitOnUnmount } from '../scorecard/commitOnUnmount';
 import { Button } from '../../ui/Button';
 import { Field, ScheduleField, TextInput, TimeInput } from '../../ui/Field';
 import s from './ListPass.module.css';
@@ -48,6 +49,23 @@ export function EntryEditor(props: EntryEditorProps) {
     apply(updateEntry, { id: entry.id, patch: { timeMin: time } });
     props.onTimeSaved(entry.id);
   };
+
+  // Android back while a field is focused unmounts it before its blur: what was typed is saved then,
+  // without the order check, since the list is leaving with it.
+  useCommitOnUnmount(
+    () => {
+      const cur = stored();
+      const next = capitalizeFirst(label.trim());
+      return cur !== undefined && ((next !== '' && next !== cur.label) || cur.timeMin !== time);
+    },
+    () => {
+      const cur = stored();
+      if (!cur) return;
+      const next = capitalizeFirst(label.trim());
+      const patch = { ...(next !== '' && next !== cur.label ? { label: next } : {}), ...(cur.timeMin !== time ? { timeMin: time } : {}) };
+      apply(updateEntry, { id: entry.id, patch });
+    },
+  );
 
   return (
     <div className={s.editor}>
