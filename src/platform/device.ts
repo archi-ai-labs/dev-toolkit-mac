@@ -19,10 +19,15 @@ export function tap(enabled: boolean): void {
 const isAbort = (e: unknown) => typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'AbortError';
 
 /** Web Share with files when available, else <a download> with a Blob URL. */
-export async function exportJsonFile(filename: string, json: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const type = 'application/json';
+export function exportJsonFile(filename: string, json: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  return exportFile(filename, json, 'application/json');
+}
+
+/** A text file through the share sheet when the browser can share files (so a calendar file can go
+ *  straight to Lịch), else a download. */
+export async function exportFile(filename: string, text: string, type: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
   if (hasNavigator() && typeof File === 'function' && typeof navigator.share === 'function') {
-    const file = new File([json], filename, { type });
+    const file = new File([text], filename, { type });
     const shareable = (() => {
       try {
         return navigator.canShare?.({ files: [file] }) === true;
@@ -40,7 +45,7 @@ export async function exportJsonFile(filename: string, json: string): Promise<'s
       }
     }
   }
-  downloadBlob(filename, new Blob([json], { type }));
+  downloadBlob(filename, new Blob([text], { type }));
   return 'downloaded';
 }
 

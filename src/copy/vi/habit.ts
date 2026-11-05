@@ -95,6 +95,7 @@ export const habit = {
       unconfirmed: 'chưa ghi',
       skipped: 'nghỉ',
       notScheduled: 'không có lịch',
+      paused: 'tạm dừng',
       future: 'chưa tới',
     },
     /** Three marks, one word each, under the week. */
@@ -103,6 +104,7 @@ export const habit = {
       done: 'đã làm',
       missed: 'lỡ',
       skipped: 'nghỉ',
+      paused: 'tạm dừng',
     },
     menu: {
       done: 'Đã làm',

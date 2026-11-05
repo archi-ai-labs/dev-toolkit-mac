@@ -26,6 +26,24 @@ export const settings = {
     skyMotionHint: 'Mây, chim và sao trên nền mục Ngày.',
   },
 
+  /** The evening reminder (SPEC §4 T3b): a row in Ngày, and its page. */
+  reminder: {
+    row: 'Nhắc ghi lại',
+    title: 'Nhắc ghi lại',
+    time: 'Mỗi tối lúc',
+    beforeBed: 'Trước giờ đi ngủ 30 phút',
+    calendar: 'Thêm vào Lịch',
+    calendarSub: 'Lịch của máy nhắc mỗi ngày',
+    changeHint: 'Đổi giờ thì xóa lời nhắc cũ trong Lịch rồi thêm lại.',
+    /** iPhone has no Lịch in its share sheet: the file goes through Tệp. */
+    openHint: 'Trên iPhone: chọn Lưu vào Tệp, mở tệp trong ứng dụng Tệp rồi chọn Thêm tất cả.',
+    made: 'Đã tạo tệp nhắc.',
+    /** The calendar event's name and alert. */
+    eventTitle: 'Ghi lại hôm nay trong Nếp',
+    eventNote: 'Mở Nếp từ màn hình chính.',
+    fileName: 'nhac-ghi-lai-nep.ics',
+  },
+
   day: {
     heading: 'Ngày',
     start: 'Ngày mới bắt đầu lúc',

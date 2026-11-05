@@ -94,6 +94,7 @@ Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
 | `#/identities/:id` | T2a Identity detail | |
 | `#/settings` | T3 Cài đặt | |
 | `#/settings/import` | T3a Khôi phục từ tệp | |
+| `#/settings/reminder` | T3b Nhắc ghi lại | |
 | `#/edit-day` | T4 Sửa ngày bình thường (reuses the list pass) | |
 | `#/edit-day/rate` | T4a Đánh giá lại (reuses the rate pass) | |
 | `#/about` | A Về phương pháp (card list) | |
@@ -505,13 +506,19 @@ No header, no progress bar, no footer. At 375px the screen is about 600px tall a
 
 **Waiting tray** (2026-10-25, design "ngay-top": the four blocks above the timeline, each a sentence with up to three buttons, took about 700px of a 375px screen before the day began, and opening Ngày scrolls past them). `WaitingTray` sits between the header and the timeline: one card per thing that waits (`--color-card`, `--radius-md`), 8px apart, in this order, each only when it applies. With none there is no tray and no gap; the timeline starts under the identity line.
 1. **Storage warning** (persistent, always first, never collapsed): an alert icon (18px, Mực) on a 32px Trang tile, the full sentence (Thân, Mực), and `Sao lưu ra tệp` (44px secondary) under it. When `storageKind === 'memory'`: "Dữ liệu hiện chỉ được giữ trong lúc ứng dụng còn mở. Hãy sao lưu ra tệp trước khi đóng." with `Sao lưu ra tệp`. When `saveState === 'error'`: "Chưa lưu được thay đổi gần nhất. Hãy sao lưu ra tệp để giữ dữ liệu." with `Sao lưu ra tệp`. When `storageKind === 'localstorage'` (IndexedDB did not open, so this session saves to the fallback): "Trình duyệt chưa mở được kho dữ liệu chính, nên thay đổi đang được lưu tạm ở chỗ khác. Hãy sao lưu ra tệp để giữ dữ liệu." with `Sao lưu ra tệp`. Only one shows, in that order. In the demo the backup still saves the real data (`exportBackup` never saves the sample), and the warning adds "Tệp sao lưu tạo từ đây chứa dữ liệu thật của bạn, không có dữ liệu mẫu." A save that starts failing mid-session also raises the save-error text as a toast with `Sao lưu ra tệp`, after any toast with actions that is showing (a check-off and its `Hoàn tác`) has gone.
-2. **Backfill card** (see Flow C). Hidden when there are no pending confirmations or when `progress.backfillDismissedOn === today`. One day at a time, the newest first, 12px padding:
+2. **Away card** (2026-11-05: after ten days away, three habits meant 21 one-tap questions, and answering "Nghỉ" to all of them still left "Hai lần gần đây đều lỡ" on every habit). In the backfill card's place, never beside it, when `awaySpan` finds three or more days in a row just before today with nothing logged at all (no check-in of any habit, no avoided or slip of any plan) and one of them still waits for an answer or already counts as missed for an active habit. A day already paused for every active habit ends the stretch, so the day after `Tôi đi vắng` counts nothing twice. The stretch starts no earlier than the first active habit's start date and reaches back as far as the rhythm walks (3660 days), so it covers days the backfill window has already turned into misses and leaves no older silent day for "missed twice". Hidden when `progress.backfillDismissedOn === today` or `progress.awayDeclinedOn === today`. A 1px `--color-attention` rule round the card; a suitcase (18px, `--color-attention`) on a 32px Trang tile; "Vắng {n} ngày" (Thân 600, Mực) over "{13/10} đến {21/10} chưa ghi gì" (Phụ, Chì); then:
+   - `Tôi đi vắng` (primary, full width): `markAway` turns the stretch into a past pause of every habit that is not retired (`{ from, to: today }`, from the habit's start date at the earliest, joined with any pause it touches; a habit paused now gets the part before its open pause began), with the undo label "Đã tạm dừng {n} ngày vắng" and that toast with `Hoàn tác`. A paused day counts neither as done nor as missed (§8.5), so nothing in the stretch is asked again and the rhythm walks past it; check-ins are untouched and the habit stays active. On the rows and in Tiến độ those days show as paused (T1b).
+   - `Ghi từng ngày` (text): `declineAway` sets `progress.awayDeclinedOn = today`, and the backfill card takes the place for the rest of the day, with focus on its `Đã làm` and no scroll.
+   - `Để sau` (text, Chì): `dismissBackfill`, as on the backfill card, hides both for today.
+   - The other answers remove the card, and focus moves as after the backfill card's last answer. The away, backfill and reminder cards share one 400ms tap guard, so the second tap of a double tap never answers the card that moves up. The card counts as one waiting thing.
+3. **Backfill card** (see Flow C). Hidden when there are no pending confirmations, when the away card shows, or when `progress.backfillDismissedOn === today`. One day at a time, the newest first, 12px padding:
    - Row 1, 44px: "Hôm qua chưa ghi", or "{Thứ Ba 20/10} chưa ghi" for an older day (Phụ 600, Chì); the number of days left in a 22px `--color-attention` pill when it is 2 or more (read "Còn 4 lần chưa ghi"); `Để sau` (text button) at the right edge.
    - Row 2: the habit's icon on a 24px Mực tím disc, as on its row (`shownIcon`; the 6px square when it has none), and its current level for that day (Thân 600, Mực, at most 2 lines).
    - Row 3: `Đã làm`, `Nghỉ`, `Không làm` (44px secondary, 8px apart, none filled: the three answers weigh the same) in a `role="group"` named by the full sentence, "Hôm qua chưa ghi: Mở sách, đọc 1 trang". On a 320px screen `Không làm` wraps to a second row.
    - One tap answers. The next day fades in where the answered one was (160ms, none under reduced motion), focus moves to its `Đã làm` and the count drops. Taps within 400ms of an answer are ignored, so the second tap of a double tap does not answer the next day. The last answer, or `Để sau`, removes the card, and focus moves to the next pending habit's check (else the day's first button), once the card has gone: the scroll to 40% is measured without it, since everything below moves up by its height. There is no `Xem thêm` on Ngày; R1 keeps the list.
-3. **Draft card.** The saved create draft: a pencil (18px, Mực) on a 32px Trang tile; its name, what was typed (`twoMinute`, else `behavior`) or "Thói quen mới" (Thân 600, Mực); "Đang thêm dở" under it (Phụ, Chì); a Mực tím `›`. 64px tall. The card is one button that resumes the draft, read "Làm tiếp: Thói quen mới, Đang thêm dở". At its right edge, behind a 1px rule, a 44px Chì `×` named "Bỏ nháp" opens the dialog "Bỏ thói quen đang thêm dở?" with `Bỏ` and `Giữ`. `Bỏ` takes the card away with the dialog, and focus moves to the hidden title "Ngày của bạn", just above where the card was. A re-anchor draft is never shown here.
-4. **Demo card,** last: it says where the user is, not something to do, so it does not count as waiting. An eye (18px) on a 32px tile, "Dữ liệu mẫu" (Thân 600), and a small secondary `Thoát` (named "Thoát dữ liệu mẫu") at the right. 56px tall.
+4. **Reminder card** (2026-11-05), once: when the first non-retired habit is at least three days old, no `settings.reminderMin` is set and `progress.reminderAskedOn` is unset; never in the demo (`reminderAskDue`). The away card's layout without its yellow rule: a clock (18px, Mực tím) on a 32px Trang tile, "Nhắc ghi lại mỗi tối?" over the time, "22:30, trước giờ đi ngủ 30 phút" (or the time alone when it is not from the bed time), then `Đặt giờ nhắc` (primary, full width) and `Không cần` (text, Chì, centred). Either answer sets `progress.reminderAskedOn = today` (`answerReminderAsk`); `Đặt giờ nhắc` then opens T3b. Counts as one waiting thing.
+5. **Draft card.** The saved create draft: a pencil (18px, Mực) on a 32px Trang tile; its name, what was typed (`twoMinute`, else `behavior`) or "Thói quen mới" (Thân 600, Mực); "Đang thêm dở" under it (Phụ, Chì); a Mực tím `›`. 64px tall. The card is one button that resumes the draft, read "Làm tiếp: Thói quen mới, Đang thêm dở". At its right edge, behind a 1px rule, a 44px Chì `×` named "Bỏ nháp" opens the dialog "Bỏ thói quen đang thêm dở?" with `Bỏ` and `Giữ`. `Bỏ` takes the card away with the dialog, and focus moves to the hidden title "Ngày của bạn", just above where the card was. A re-anchor draft is never shown here.
+6. **Demo card,** last: it says where the user is, not something to do, so it does not count as waiting. An eye (18px) on a 32px tile, "Dữ liệu mẫu" (Thân 600), and a small secondary `Thoát` (named "Thoát dữ liệu mẫu") at the right. 56px tall.
 
 The yellow counts on the backfill card and the pill widen `--color-attention` to "what still waits" (its note in `tokens.css`).
 
@@ -709,7 +716,7 @@ Main page                                     Tiến độ
 **Tiến độ** (2026-10-24: the ô-li block, the counts and a five-week table with a legend sentence were too many words)
 - One number: `totalReps`, every rep since the start, over "lần". It never resets after a miss. Mực tím once it is above 0.
 - "Tuần này": seven 24px marks in 44px cells, Monday first, each over its weekday ("T2" … "CN"); today's reads "Nay" in Mực 700 and has a thin Mực ring around its mark.
-- Under the week, always the same three marks and words: đã làm, lỡ, nghỉ (`<ul aria-label="Các dấu trên lịch">`). No hint sentence.
+- Under the week, always the same three marks and words: đã làm, lỡ, nghỉ (`<ul aria-label="Các dấu trên lịch">`), and a fourth, tạm dừng, only while a paused day is on the calendar (2026-11-05). No hint sentence.
 - `Các tuần trước ›` (`aria-expanded`) shows the earlier weeks since the start week, at most 4, newest first, each under its range "12/10 – 18/10". A habit started this week has no toggle.
 
 | Cell | Mark |
@@ -719,9 +726,11 @@ Main page                                     Tiến độ
 | missed (confirmed or implicit) | Chì ring with a cross |
 | unconfirmed, and today when due with nothing logged | Dashed Chì ring |
 | skipped | Soft Chì disc with a moon |
-| not scheduled, paused, before start, future | Small dot |
+| paused with nothing logged (a pause, an away stretch included; `CalendarCell.paused`) | Soft Chì disc |
+| not scheduled, before start, future | Small dot |
 
-- Cell labels follow the pattern "Thứ Ba 21/10: đã làm". The words are đã làm, làm nhiều hơn, lỡ, chưa ghi, nghỉ, không có lịch, chưa tới.
+- Cell labels follow the pattern "Thứ Ba 21/10: đã làm". The words are đã làm, làm nhiều hơn, lỡ, chưa ghi, nghỉ, tạm dừng, không có lịch, chưa tới.
+- On a habit row's week dots, a paused day with nothing logged is a hollow Chì ring (2026-11-05; the dashed ring already means "chưa ghi").
 - Cells within `isLoggable` are 44px buttons. A tap opens a small menu: `Đã làm`, `Nghỉ có lý do`, `Lỡ`, `Chưa ghi`.
 
 **Cường độ**
@@ -996,6 +1005,7 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
    - "Cảnh chuyển động": switch with the line "Mây, chim và sao trên nền mục Ngày." Writes `settings.skyMotion`; off, Ngày's sky stands still (T1 "The scene").
 2. **Ngày**
    - "Ngày mới bắt đầu lúc": time input at the right, default 04:00, with the line "Việc làm sau nửa đêm nhưng trước giờ này vẫn tính cho hôm trước." as its description.
+   - `Nhắc ghi lại`, with the reminder's time at the right (`reminderMin`), → `/settings/reminder` (T3b). Not in the demo.
    - `Sửa ngày bình thường` → `/edit-day`.
 3. **Dữ liệu**
    - `Sao lưu ra tệp`, with the line "Dữ liệu chỉ nằm trên máy này" and, at the right, when the last backup was: "Chưa có", "Hôm nay" or "{n} ngày trước" (read as "Lần sao lưu gần nhất: …"). Before the first backup a yellow "!" (`--color-attention`) follows it. The tap makes the backup: the toast "Đã tạo tệp sao lưu. Tệp không có mật khẩu." and `lastExportAt` is set. In the demo the line is "Bạn đang xem dữ liệu mẫu. Tệp sao lưu tạo từ đây vẫn chứa dữ liệu thật của bạn, không có dữ liệu mẫu." and no date shows.
@@ -1011,6 +1021,16 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
    - It resets to `emptyData`, deletes every `nep:backup:*` snapshot (`premigrate`, `preimport` and `corrupt` alike, plus any `prewipe` an older build wrote, so no snapshot outlives the wipe), removes any document an earlier localStorage-fallback launch left in localStorage (§7 storage keys), and goes to `/onboarding`.
    - Deleting from IndexedDB or localStorage is not a secure erase: the bytes can stay on disk until the browser compacts its files.
 6. **Credit line** (Phụ Chì): "Ứng dụng dựa trên các ý tưởng trong sách Atomic Habits của James Clear. Nội dung được viết lại theo cách hiểu riêng, không trích nguyên văn."
+
+### T3b Nhắc ghi lại (`#/settings/reminder`)
+
+2026-11-05. The app has no server and sends no notification (§12): the phone's own calendar rings, from a file the user adds once. The file holds only the time, the event's name and the app's address, nothing about the habits.
+- Header: back to Cài đặt. Title "Nhắc ghi lại".
+- A card of two rows:
+  - "Mỗi tối lúc": time input at the right. Until the user sets one it shows 30 minutes before the normal day's bed time ("Trước giờ đi ngủ 30 phút" under the label), else 21:30 (`reminderMin`). A change writes `settings.reminderMin`; a cleared field keeps the time shown.
+  - `Thêm vào Lịch`, with the line "Lịch của máy nhắc mỗi ngày": builds `reminderIcs` (one VEVENT from today at that time in floating local time, `RRULE:FREQ=DAILY`, five minutes long, a display alarm at its start, the summary "Ghi lại hôm nay trong Nếp" and the note "Mở Nếp từ màn hình chính.", a UID from the document's `createdAt`, a SEQUENCE that grows with the time it was made; no link to the app, since on iPhone an https link opens Safari, whose storage is not the home-screen app's) and hands `nhac-ghi-lai-nep.ics` (`text/calendar`) to the share sheet, else downloads it. Unless the share was cancelled, it then writes the time shown into `settings.reminderMin` when none was set, sets `progress.reminderAskedOn` and shows the toast "Đã tạo tệp nhắc."
+- Under the card (Phụ, Chì): "Đổi giờ thì xóa lời nhắc cũ trong Lịch rồi thêm lại." and, since the iPhone share sheet has no Lịch, "Trên iPhone: chọn Lưu vào Tệp, mở tệp trong ứng dụng Tệp rồi chọn Thêm tất cả." Not verified on a phone yet: iPhone through Tệp, and Android phones whose only calendar is Google Calendar (its phone app may not open .ics files).
+- An iOS Shortcuts automation that opens the app was considered and left out: an https link opens Safari, whose storage is not the home-screen app's (README), so it would open an empty Nếp.
 
 ### T3a Khôi phục từ tệp (`#/settings/import`)
 
@@ -1419,6 +1439,7 @@ export interface Settings {
   haptics: boolean;                        // default true
   sound: boolean;                          // default true: the pencil sounds of §9 "Sound"
   skyMotion: boolean;                      // default true: Ngày's sky moves; false stills it
+  reminderMin?: Minute;                    // T3b: the evening reminder's time once set; unset shows bed time − 30 or 21:30
   handedness: 'right' | 'left';            // default 'right'
   backfillDays: number;                    // default 7
   anchorThreshold: { window: number; minDone: number };                       // 14 / 10
@@ -1435,6 +1456,8 @@ export interface Progress {
   firstHabitPromptAt?: ISODateTime;
   lastExportAt?: ISODateTime;
   backfillDismissedOn?: DateKey;
+  awayDeclinedOn?: DateKey;                // "Ghi từng ngày" on the away card (T1 waiting tray)
+  reminderAskedOn?: DateKey;               // the reminder card on Ngày was answered (T1 waiting tray)
   backupReminderDismissedOn?: DateKey;
   rhythmAck: Record<Id, DateKey>;          // "Giữ nguyên, hôm nay tôi làm"
   reviewDismissedWeek?: DateKey;           // v1.2: "Để sau" on the Ngày offer, or R1 opened or left unsaved
@@ -1774,7 +1797,7 @@ upgradeEligibility(h, checkIns, today, {window, minDone, minDaysOnLevel}, backfi
 // eligible = daysOnLevel >= minDaysOnLevel && considered.length >= window && done >= minDone && lifecycle === 'active'
 // v1.2: also returns considered = considered.length (feel.ts reads it for the cue advice)
 
-calendarCells(h, checkIns, today, backfillDays, weeks = 5): { date; status: DayStatus; size?: 'twoMinute' | 'more'; isToday: boolean; loggable: boolean }[]
+calendarCells(h, checkIns, today, backfillDays, weeks = 5): { date; status: DayStatus; size?: 'twoMinute' | 'more'; isToday: boolean; loggable: boolean; paused: boolean }[]
 // Monday-first grid ending with the week containing today
 
 pendingConfirmations(data, today): { habitId; date }[]
@@ -2230,6 +2253,8 @@ src/domain/scorecard.ts            ordering, insertAfter, placeByTime, outOfOrde
 src/domain/anchors.ts              candidates, ranking, first-habit ranking and spread over the day, cycle, chain, tail, reanchor, issues
 src/domain/timeline.ts             buildTimeline, nextUp
 src/domain/rhythm.ts               dayStatus, todayState, rhythm, recent, recoveries, canAnchor, upgrade, calendar, pending
+src/domain/away.ts                 awaySpan (T1 away card), withPause
+src/domain/reminder.ts             reminderMin, reminderAskDue, reminderIcs (T3b)
 src/domain/votes.ts                votes, pace, voteStrokes, votesByIdentity, tallyLayout, strokeJitter, identitySummaries, habitsInDayOrder
 src/domain/accumulation.ts         compound
 src/domain/commands.ts             all commands in §8.11 (re-exports breakCommands and reflectCommands)
@@ -2324,6 +2349,8 @@ src/features/today/EntryRow.tsx          entry row, its "+ Thói quen" pill
 src/features/today/HabitRow.tsx          habit row with height budget, vote line swap, amber block
 src/features/today/NowMarker.tsx         now line, and NowChip (its label as a button: the header, the pill)
 src/features/today/GapRow.tsx            compressed gap, collapsed run, sleep band
+src/features/today/AwayCard.tsx          the away card of the waiting tray (markAway, declineAway)
+src/features/today/ReminderAskCard.tsx   the one-time reminder card of the waiting tray
 src/features/today/BackfillBlock.tsx     pending confirmations: the list (v1.2: showLater, R1), the one-day card on Ngày (mode 'one')
 src/features/today/JumpPill.tsx          the floating pill: "↑ n" to the tray, "Bây giờ" to the now line
 src/features/today/insertion.ts          orchestrated insertion controller (cap, interrupt, reduced motion)
@@ -2357,6 +2384,7 @@ src/features/identities/IdentityDetail.tsx    T2a
 src/features/identities/ReflectSection.tsx    v1.2: Bản thân top row and "Nhìn lại"
 src/features/settings/SettingsScreen.tsx      T3
 src/features/settings/ImportFlow.tsx          T3a
+src/features/settings/ReminderScreen.tsx      T3b
 src/features/about/AboutList.tsx              A
 src/features/about/AboutCard.tsx              A1
 src/features/**/*.test.tsx                    component tests per §11
@@ -2490,7 +2518,7 @@ The v1.1 acceptance checklist is in §13.8, and the v1.2 one (weekly review, Sco
 - **Reflection:** values check-in, plateau card in context. v1.2 ships the weekly review and the Scorecard re-run with its snapshots and diff (§14); what stays out of them is listed in §14.1.
 - **Refinements:** decisive-moment stars, "Thử nghiệm" tag, social-norm field, weekend or second-day templates, per-place view. v1.2 ships the Goldilocks feel rating (§14).
 - **Interactions:** drag-and-drop reordering, long-press actions of any kind, placing mode with draggable slots.
-- **Platform:** reminders and notifications of any kind, widgets, lock-screen check-off; the Capacitor wrap and native adapters (phase 2; packages listed in the architecture are not installed).
+- **Platform:** notifications sent by the app (push or local), widgets, lock-screen check-off; the only reminder is a calendar file the user adds to the phone's own calendar (T3b, 2026-11-05), and nothing leaves the device for it; the Capacitor wrap and native adapters (phase 2; packages listed in the architecture are not installed).
 - **Data:** sync, accounts, backend, multi-device merge, import merge (import replaces only); analytics, telemetry, network requests of any kind.
 - **Charts:** charts, sparklines, growth projections or any use of compounding math on user data. v1.2 keeps this ban (§14.1 "Decision on charts").
 

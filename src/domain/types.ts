@@ -229,6 +229,7 @@ export interface Settings {
   haptics: boolean; // default true
   sound: boolean; // default true: a pencil's sound when something is logged (SPEC §9 "Sound")
   skyMotion: boolean; // default true: Ngày's sky moves (clouds, birds, stars); off stills it
+  reminderMin?: Minute; // the evening reminder's time once the user set one (SPEC §4 T3b); unset shows a default
   handedness: 'right' | 'left'; // default 'right'
   backfillDays: number; // default 7
   anchorThreshold: { window: number; minDone: number }; // 14 / 10
@@ -245,6 +246,8 @@ export interface Progress {
   firstHabitPromptAt?: ISODateTime;
   lastExportAt?: ISODateTime;
   backfillDismissedOn?: DateKey;
+  awayDeclinedOn?: DateKey; // "Ghi từng ngày" on the away card: the per-day card for the rest of that day
+  reminderAskedOn?: DateKey; // the day the one-time reminder card on Ngày was answered
   backupReminderDismissedOn?: DateKey;
   rhythmAck: Record<Id, DateKey>; // "Giữ nguyên, hôm nay tôi làm"
   reviewDismissedWeek?: DateKey; // "Để sau" on the Ngày review offer, or leaving R1 unsaved
@@ -413,6 +416,7 @@ export interface CalendarCell {
   isToday: boolean;
   isFuture: boolean;
   loggable: boolean; // isLoggable(date, today, backfillDays)
+  paused: boolean; // inside a pause, an away stretch included (SPEC §4 T1 "Away")
 }
 
 export type AnchorIssue =

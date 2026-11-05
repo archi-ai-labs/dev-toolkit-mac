@@ -26,7 +26,7 @@ function weeksShown(habit: Habit, today: DateKey): number {
 }
 
 /** Shape is the signal (SPEC §4 T1b Tiến độ); colour never carries meaning on its own. */
-type Shape = 'done' | 'more' | 'missed' | 'unconfirmed' | 'skipped' | 'blank' | 'future';
+type Shape = 'done' | 'more' | 'missed' | 'unconfirmed' | 'skipped' | 'paused' | 'blank' | 'future';
 const LEGEND: readonly ('done' | 'missed' | 'skipped')[] = ['done', 'missed', 'skipped'];
 
 /** A due today with nothing logged is the dashed "chưa ghi" ring, like a past day left open. */
@@ -43,6 +43,7 @@ function shapeOf(cell: CalendarCell, dueToday: boolean): Shape {
     case 'skipped':
       return 'skipped';
     case 'notCounted':
+      if (cell.paused) return 'paused';
       return cell.isToday && dueToday ? 'unconfirmed' : 'blank';
   }
 }
@@ -86,7 +87,7 @@ export function DotCalendar({ habit }: { habit: Habit }) {
           {p.thisWeek}
         </h3>
         <Week cells={thisWeek} labelledBy={headingId} dueToday={dueToday} onOpen={open} weekdays />
-        <Legend />
+        <Legend paused={weeks.some((w) => w.some((cell) => shapeOf(cell, dueToday) === 'paused'))} />
       </section>
       {earlier.length > 0 ? (
         <section className={common.section}>
@@ -176,12 +177,14 @@ function Day(props: { cell: CalendarCell; dueToday: boolean; onOpen: (label: str
   );
 }
 
-/** Always the same three marks, so the row reads the same before and after the first rep. */
-function Legend() {
+/** Always the same three marks, so the row reads the same before and after the first rep; a fourth,
+ *  "tạm dừng", only while a paused day is on the calendar. */
+function Legend({ paused }: { paused: boolean }) {
   const c = vi.habit.calendar;
+  const marks: readonly (typeof LEGEND[number] | 'paused')[] = paused ? [...LEGEND, 'paused'] : LEGEND;
   return (
     <ul className={styles.legend} aria-label={c.legendName}>
-      {LEGEND.map((s) => (
+      {marks.map((s) => (
         <li key={s} className={styles.legendItem}>
           <Mark shape={s} size={14} />
           {c.legend[s]}
@@ -222,6 +225,7 @@ function Mark({ shape, size = 24 }: { shape: Shape; size?: number }) {
           <path className={styles.glyph} d="M15.75 13.5A4.5 4.5 0 0 1 10.5 8.25a4.5 4.5 0 1 0 5.25 5.25z" />
         </>
       )}
+      {shape === 'paused' && <circle className={styles.soft} cx="12" cy="12" r="11" />}
       {(shape === 'blank' || shape === 'future') && <circle className={styles.dot} cx="12" cy="12" r="1.75" />}
     </svg>
   );

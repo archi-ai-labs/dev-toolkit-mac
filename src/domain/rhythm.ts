@@ -495,6 +495,7 @@ export function calendarCells(
       isToday: date === today,
       isFuture,
       loggable: isLoggable(date, today, backfillDays),
+      paused: isPaused(h, date),
     };
     if (c?.status === 'done') cell.size = c.size;
     if (c?.status === 'skipped') cell.skipReason = c.reason;

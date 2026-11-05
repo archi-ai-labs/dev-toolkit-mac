@@ -38,6 +38,8 @@ import { NowChip } from './NowMarker';
 import { avoidButtonOf, checkButtonOf, findEntryEl, findHabitEl, findNowEl, scrollToFraction } from './scroll';
 import { Timeline } from './Timeline';
 import styles from './TodayScreen.module.css';
+import { awaySpan } from '../../domain/away';
+import { reminderAskDue } from '../../domain/reminder';
 import { backfillRows, useWhere, waitingCount, WATCH_CHIP, WATCH_NOW, WATCH_TRAY } from './waiting';
 import { WaitingTray } from './WaitingTray';
 
@@ -112,7 +114,15 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
     if (unknownHabit || unknownPlan || staleSuggest) go(paths.today, { replace: true });
   }, [unknownHabit, unknownPlan, staleSuggest, go]);
 
-  const backfill = progress.backfillDismissedOn === today ? [] : backfillRows(confirmations, data.habits);
+  const backfillHidden = progress.backfillDismissedOn === today;
+  // Three or more silent days ask once for the whole stretch, unless "Ghi từng ngày" chose the
+  // per-day card for today.
+  const away = useMemo(
+    () => (backfillHidden || progress.awayDeclinedOn === today ? null : awaySpan(data, today)),
+    [backfillHidden, progress.awayDeclinedOn, data, today],
+  );
+  const backfill = backfillHidden || away ? [] : backfillRows(confirmations, data.habits);
+  const askReminder = reminderAskDue(data, today, demo);
   const backupWhen = backupReminder(data, progress, today, settings.dayStartMin, demo);
   const draft = createDraft?.mode === 'create' ? createDraft : null;
   const nowMin = useMemo(() => nowLineMin(items), [items]);
@@ -149,6 +159,11 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
       else list?.querySelector<HTMLElement>('button')?.focus();
     };
   };
+  // "Ghi từng ngày": the per-day card takes the away card's place, and focus goes to its first answer
+  // without scrolling the day.
+  const focusBackfillCard = () => {
+    afterCard.current = () => trayRef.current?.querySelector<HTMLElement>('[data-backfill] [role="group"] button')?.focus({ preventScroll: true });
+  };
   // The draft card, discarded from its dialog: the title, just above where the card was.
   const focusAfterDraft = () => {
     afterCard.current = () => titleRef.current?.focus({ preventScroll: true });
@@ -165,7 +180,13 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   // In the demo too: exportBackup saves the real document, never the sample (the hint says so).
   const onBackup = () => backup(demo);
 
-  const waiting = waitingCount({ storage: storageText !== undefined, backfillRows: backfill.length, draft: draft !== null });
+  const waiting = waitingCount({
+    storage: storageText !== undefined,
+    away: away !== null,
+    backfillRows: backfill.length,
+    reminder: askReminder,
+    draft: draft !== null,
+  });
   const trayShown = waiting > 0 || demo;
   const trayWhere = useWhere(trayRef, trayShown, WATCH_TRAY);
   const nowWhere = useWhere(listRef, items, WATCH_NOW);
@@ -236,7 +257,9 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
         storage={
           storageText ? { text: demo ? `${storageText} ${vi.today.storageDemoHint}` : storageText, onBackup } : undefined
         }
+        away={away ? { span: away, onLeave: focusAfterBackfill, onOneByOne: focusBackfillCard } : undefined}
         backfill={backfill.length > 0 ? { pending: backfill, onLeave: focusAfterBackfill } : undefined}
+        reminder={askReminder ? { onLeave: focusAfterBackfill } : undefined}
         draft={draft}
         onDraftLeave={focusAfterDraft}
         demo={demo}

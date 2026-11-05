@@ -22,6 +22,7 @@ import { ReviewRedirect } from '../features/review/ReviewRedirect';
 import { WeeklyReview } from '../features/review/WeeklyReview';
 import { RunDiffScreen } from '../features/scorecard/RunDiff';
 import { ImportFlow } from '../features/settings/ImportFlow';
+import { ReminderScreen } from '../features/settings/ReminderScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { TodayScreen } from '../features/today/TodayScreen';
 import { Wizard } from '../features/wizard/Wizard';
@@ -143,6 +144,7 @@ function Routes() {
       <Route path="/identities/:id">{(p: { id: string }) => <IdentityDetail id={p.id} />}</Route>
       <Route path={paths.settings} component={SettingsScreen} />
       <Route path={paths.importFlow} component={ImportFlow} />
+      <Route path={paths.reminder} component={ReminderScreen} />
       <Route path={paths.editDay}>{() => <ListPass mode="editDay" />}</Route>
       <Route path={paths.editDayRate}>{() => <RatePass mode="editDay" />}</Route>
       <Route path={paths.about} component={AboutList} />

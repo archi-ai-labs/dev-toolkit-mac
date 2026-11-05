@@ -58,6 +58,8 @@ export function HabitRow({ item, continuesChain, orphan = false, past = false }:
         date: c.date,
         done: c.status === 'done',
         isToday: c.isToday,
+        // As on Tiến độ: a past or present paused day with nothing logged, never a future one.
+        paused: c.paused && !c.isFuture && c.status === 'notCounted',
       })),
     [habit, data.checkIns, today, data.settings.backfillDays],
   );

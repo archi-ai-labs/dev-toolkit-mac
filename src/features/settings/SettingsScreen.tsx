@@ -1,8 +1,10 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { paths, useNav } from '../../app/routes';
+import { formatMin } from '../../copy/format';
 import { capitalizeFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { updateSettings } from '../../domain/commands';
+import { reminderMin } from '../../domain/reminder';
 import { diffDays, logicalToday } from '../../domain/time';
 import type { DateKey, ISODateTime, Minute, Settings } from '../../domain/types';
 import { tap } from '../../platform/device';
@@ -96,7 +98,7 @@ function Group({ heading, children, after }: { heading: string; children: ReactN
 
 /** A row that does something (opens a screen, makes a backup): a button named by `label`, described by
  *  its line and its value. `attention` adds the yellow "!" used for what still needs doing. */
-function ButtonRow(props: {
+export function ButtonRow(props: {
   label: string;
   sub?: string;
   value?: string;
@@ -253,6 +255,8 @@ function LookGroup({ haptics, sound }: { haptics: boolean; sound: boolean }) {
 function DayGroup() {
   const { go } = useNav();
   const dayStartMin = useSettings().dayStartMin;
+  const reminder = reminderMin(useAppStore((st) => st.data));
+  const demo = useAppStore((st) => st.profile) === 'demo';
   const id = useId();
   const hintId = useId();
   return (
@@ -280,6 +284,8 @@ function DayGroup() {
           </span>
         </div>
       </li>
+      {/* Not in the demo: the reminder belongs to the real profile. */}
+      {!demo && <ButtonRow label={t.reminder.row} value={formatMin(reminder.min)} onClick={() => go(paths.reminder)} />}
       <ButtonRow label={t.method.editDay} onClick={() => go(paths.editDay)} />
     </Group>
   );

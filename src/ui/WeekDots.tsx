@@ -7,6 +7,8 @@ export interface WeekDay {
   date: DateKey;
   done: boolean;
   isToday: boolean;
+  /** Inside a pause, an away stretch included: a hollow Chì ring, counted neither way. */
+  paused?: boolean;
 }
 
 /** This week as seven dots, Monday first: Mực tím on a day something was done, today ringed in Mực.
@@ -18,7 +20,7 @@ export function WeekDots(props: { days: readonly WeekDay[]; label: string; count
     <div className={styles.week}>
       <span role="img" aria-label={label} className={styles.dots}>
         {days.map((d) => (
-          <span key={d.date} className={cx(styles.dot, d.done && styles.done, d.isToday && styles.today, fresh && d.isToday && styles.fresh)} />
+          <span key={d.date} className={cx(styles.dot, d.done && styles.done, !d.done && d.paused && styles.paused, d.isToday && styles.today, fresh && d.isToday && styles.fresh)} />
         ))}
       </span>
       {count}

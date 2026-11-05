@@ -13,19 +13,17 @@ import { ActivityGlyph } from '../../ui/activityIcons';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import styles from './BackfillBlock.module.css';
-import { backfillRows } from './waiting';
+import { backfillRows, countsAsTap } from './waiting';
 import tray from './WaitingTray.module.css';
 
 const SHOWN = 3;
-/** After an answer on the card, taps are ignored this long: the next day takes the same place, and a
- *  double tap would answer it too. */
-const ANSWER_GUARD_MS = 400;
-
 type Answer = 'done' | 'skipped' | 'missed';
 type Pending = { habitId: Id; date: DateKey };
 
 interface BackfillProps {
   pending: readonly Pending[];
+  /** The tray's tap guard (countsAsTap); the card keeps its own when none is given. */
+  guard?: RefObject<number>;
   onLeave?: () => void;
   showLater?: boolean;
 }
@@ -50,14 +48,6 @@ function logAnswer(habitId: Id, date: DateKey, answer: Answer): boolean {
     if (isDomainError(e)) return false;
     throw e;
   }
-}
-
-/** A tap counts unless it comes within ANSWER_GUARD_MS of the last one that did (kept in `last`). */
-function countsAsTap(last: RefObject<number>): boolean {
-  const now = Date.now();
-  if (now - last.current < ANSWER_GUARD_MS) return false;
-  last.current = now;
-  return true;
 }
 
 function later(onLeave: (() => void) | undefined) {
@@ -165,11 +155,12 @@ function BackfillList({ pending, onLeave, showLater = true }: BackfillProps) {
  *  "Để sau"; row 2 the habit, on its icon disc; row 3 the three answers, none filled, since they weigh
  *  the same. An answer brings in the next day where this one was, fading in, with focus on its first
  *  answer. */
-function BackfillCard({ pending, onLeave, showLater = true }: BackfillProps) {
+function BackfillCard({ pending, onLeave, showLater = true, guard }: BackfillProps) {
   const data = useData();
   const { today } = useToday();
   const dayRef = useRef<HTMLDivElement>(null);
-  const lastTap = useRef(Number.NEGATIVE_INFINITY);
+  const ownTap = useRef(Number.NEGATIVE_INFINITY);
+  const lastTap = guard ?? ownTap;
   const refocus = useRef(false);
   // Only a day that follows an answer fades in, not the first one.
   const [answered, setAnswered] = useState(false);
@@ -202,7 +193,7 @@ function BackfillCard({ pending, onLeave, showLater = true }: BackfillProps) {
   };
 
   return (
-    <div className={cx(tray.card, styles.card)}>
+    <div className={cx(tray.card, styles.card)} data-backfill>
       <div className={styles.head}>
         <p className={styles.day}>{yesterday ? vi.today.backfillYesterdayShort : vi.today.backfillDayShort(day)}</p>
         {rows.length >= 2 ? (

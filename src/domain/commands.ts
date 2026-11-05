@@ -1,4 +1,5 @@
 import { isEntryIcon } from './activityIcon';
+import { withPause } from './away';
 import { assertAnchorTarget, chainRoot, childrenOf, maxStackOrder, sameRef, suggestReanchor } from './anchors';
 import { endedPlan, slipCheckAcked } from './breakCommands';
 import { isLive, slipCheckDue } from './breakPlan';
@@ -783,6 +784,32 @@ export const ackRhythm: Command<{ habitId: Id }> = (data, { habitId }, ctx) => {
 export const dismissBackfill: Command<Record<string, never>> = (data, _input, ctx) =>
   patchProgress(data, { backfillDismissedOn: ctx.today });
 
+/** "Tôi đi vắng" (SPEC §4 T1 "Away"): [from, to) becomes a past pause of every habit that is not
+ *  retired, from its start date at the earliest. A paused day counts neither as done nor as missed, so
+ *  nothing in the stretch is asked about again and the rhythm walks past it. Check-ins are left alone.
+ *  A habit paused now gets the part of the stretch before its open pause began. */
+export const markAway: Command<{ from: DateKey; to: DateKey }> = (data, { from, to }, ctx) => {
+  if (!isDateKey(from) || !isDateKey(to) || from >= to || to > ctx.today) throw invalid({ from, to });
+  const changed: Habit[] = [];
+  for (const h of Object.values(data.habits)) {
+    if (h.lifecycle === 'retired') continue;
+    const start = from < h.startDate ? h.startDate : from;
+    const open = h.pauses.find((p) => p.to === undefined)?.from;
+    const end = open !== undefined && open < to ? open : to;
+    if (start >= end) continue;
+    changed.push({ ...h, pauses: withPause(h.pauses, start, end), updatedAt: ctx.now });
+  }
+  return putHabits(data, changed);
+};
+
+/** "Ghi từng ngày" on the away card: the per-day card instead, for the rest of today. */
+export const declineAway: Command<Record<string, never>> = (data, _input, ctx) =>
+  patchProgress(data, { awayDeclinedOn: ctx.today });
+
+/** Either answer to the one-time reminder card on Ngày (SPEC §4 T1 "Reminder card"). */
+export const answerReminderAsk: Command<Record<string, never>> = (data, _input, ctx) =>
+  patchProgress(data, { reminderAskedOn: ctx.today });
+
 export const dismissBackupReminder: Command<Record<string, never>> = (data, _input, ctx) =>
   patchProgress(data, { backupReminderDismissedOn: ctx.today });
 
@@ -810,6 +837,7 @@ export const updateSettings: Command<Partial<Settings>> = (data, input) => {
     if (typeof s.haptics !== 'boolean') throw invalid({ haptics: s.haptics });
     next.haptics = s.haptics;
   }
+  if (s.reminderMin !== undefined) next.reminderMin = requireMinute(s.reminderMin, 'reminderMin');
   if (s.sound !== undefined) {
     if (typeof s.sound !== 'boolean') throw invalid({ sound: s.sound });
     next.sound = s.sound;

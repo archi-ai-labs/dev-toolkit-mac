@@ -53,6 +53,17 @@ export const today = {
   /** R1 only: Ngày's card shows one at a time. */
   backfillMore: (n: number) => `Xem thêm ${n} lần chưa ghi`,
   backfillLater: 'Để sau',
+  // ----- away card (SPEC §4 T1 "Away"): silent days become paused days in one answer -----
+  awayTitle: (n: number) => `Vắng ${n} ngày`,
+  awayRange: (from: string, last: string) => `${from} đến ${last} chưa ghi gì`,
+  awayYes: 'Tôi đi vắng',
+  awayOneByOne: 'Ghi từng ngày',
+  awayDone: (n: number) => `Đã tạm dừng ${n} ngày vắng`,
+  // ----- reminder card (SPEC §4 T1 "Reminder card"): asked once -----
+  reminderAskTitle: 'Nhắc ghi lại mỗi tối?',
+  reminderAskWhen: (time: string, beforeBed: boolean) => (beforeBed ? `${time}, trước giờ đi ngủ 30 phút` : time),
+  reminderAskYes: 'Đặt giờ nhắc',
+  reminderAskNo: 'Không cần',
 
   // ----- timeline items -----
   /** Over the label of the two bookends, which the timeline draws larger. */

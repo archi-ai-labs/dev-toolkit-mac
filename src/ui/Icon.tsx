@@ -35,7 +35,8 @@ export type IconName =
   | 'arrowDown'
   | 'arrowUp'
   | 'alert'
-  | 'trash';
+  | 'trash'
+  | 'suitcase';
 
 // 24px grid, 2px round strokes and joins, one weight everywhere (2026-10-24: a hand-drawn set was
 // tried and set aside). Drawn, never filled.
@@ -79,6 +80,7 @@ const SHAPES: Record<IconName, ReactNode> = {
   // Something went wrong: a ring with an exclamation mark.
   alert: <path d="M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17zM12 7.5v5.5M12 16.5v.01" />,
   trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5" />,
+  suitcase: <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M5 7h14v12H5zM9 7v12M15 7v12" />,
   // A first habit: a stem with two leaves.
   sprout: <path d="M12 20.5V12M12 12C12 8.5 9.5 6 5.5 6c0 3.5 2.5 6 6.5 6zM12 10c0-3.5 2.5-6 6.5-6 0 3.5-2.5 6-6.5 6z" />,
 };

@@ -206,6 +206,7 @@ function settings(v: unknown, path: string): Settings {
     haptics: absent(o.haptics) ? d.haptics : bool(o.haptics, at('haptics')),
     sound: absent(o.sound) ? d.sound : bool(o.sound, at('sound')),
     skyMotion: absent(o.skyMotion) ? d.skyMotion : bool(o.skyMotion, at('skyMotion')),
+    ...optional<Settings>(o, path, { reminderMin: minute }),
     handedness: absent(o.handedness)
       ? d.handedness
       : oneOf(o.handedness, at('handedness'), ['right', 'left'] as const),
@@ -517,6 +518,8 @@ function progress(v: unknown, path: string): Progress {
       firstHabitPromptAt: isoTime,
       lastExportAt: isoTime,
       backfillDismissedOn: dateKey,
+      awayDeclinedOn: dateKey,
+      reminderAskedOn: dateKey,
       backupReminderDismissedOn: dateKey,
       reviewDismissedWeek: dateKey,
     }),

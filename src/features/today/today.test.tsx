@@ -46,6 +46,9 @@ function day(over: { habits?: Habit[]; data?: Partial<AppData> } = {}): AppData 
   });
 }
 
+/** "Ghi từng ngày" chosen today: the per-day card even after three silent days. */
+const perDay = (d: AppData): AppData => ({ ...d, progress: { ...d.progress, awayDeclinedOn: TODAY } });
+
 function setup(data: AppData, path = '/', sheet?: TodaySheet) {
   useAppStore.setState({ status: 'ready', profile: 'real', data, undo: null, saveState: 'idle', storageKind: 'indexeddb' });
   const location = memoryLocation({ path, record: true });
@@ -281,13 +284,16 @@ describe('Flow C check-off', () => {
 describe('waiting tray', () => {
   const h1 = habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: TODAY });
   /** Rót cốc nước, daily from 18/10 and never logged: four days chưa ghi, 21/10 the newest. */
+  // Four silent days would show the away card (awayCard.test.tsx); "Ghi từng ngày" was chosen today.
   const fourDays = () =>
-    day({
-      habits: [
-        h1,
-        habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate: '2026-10-18', levels: [{ from: '2026-10-18', text: 'Rót cốc nước', reason: 'start' }] }),
-      ],
-    });
+    perDay(
+      day({
+        habits: [
+          h1,
+          habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate: '2026-10-18', levels: [{ from: '2026-10-18', text: 'Rót cốc nước', reason: 'start' }] }),
+        ],
+      }),
+    );
 
   it('asks about yesterday with "chưa ghi" and answers in one tap', async () => {
     const h2 = habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate: '2026-10-20', levels: [{ from: '2026-10-20', text: 'Rót cốc nước', reason: 'start' }] });
@@ -411,8 +417,9 @@ describe('jump pill', () => {
   });
 
   it('counts the storage warning, each day chưa ghi and the draft, never the demo', () => {
-    expect(waitingCount({ storage: true, backfillRows: 4, draft: true })).toBe(6);
-    expect(waitingCount({ storage: false, backfillRows: 0, draft: false })).toBe(0);
+    expect(waitingCount({ storage: true, away: false, backfillRows: 4, draft: true })).toBe(6);
+    expect(waitingCount({ storage: false, away: false, backfillRows: 0, draft: false })).toBe(0);
+    expect(waitingCount({ storage: false, away: true, backfillRows: 0, draft: false })).toBe(1);
   });
 
   it('"↑ 5" goes back to the tray and "Bây giờ" to the now line, and both step aside for a toast', async () => {
@@ -451,7 +458,7 @@ describe('jump pill', () => {
     const report = watchPositions();
     useDraftStore.setState({ draft: createDraft, stash: null });
     const h2 = habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate: '2026-10-18', levels: [{ from: '2026-10-18', text: 'Rót cốc nước', reason: 'start' }] });
-    const { container } = setup(day({ habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: TODAY }), h2] }));
+    const { container } = setup(perDay(day({ habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: TODAY }), h2] })));
     act(() => useAppStore.setState({ profile: 'demo' }));
     const header = container.querySelector('header') as HTMLElement;
     const tray = header.nextElementSibling;

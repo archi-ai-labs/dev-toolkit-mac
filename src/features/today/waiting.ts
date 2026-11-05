@@ -74,8 +74,14 @@ export function quickNav(s: {
 
 /** The number on "↑": the storage warning, each unlogged day and the draft count one each. The demo
  *  card only says where the user is, so it counts nothing. */
-export function waitingCount(s: { storage: boolean; backfillRows: number; draft: boolean }): number {
-  return (s.storage ? 1 : 0) + s.backfillRows + (s.draft ? 1 : 0);
+export function waitingCount(s: {
+  storage: boolean;
+  away: boolean;
+  backfillRows: number;
+  reminder?: boolean;
+  draft: boolean;
+}): number {
+  return (s.storage ? 1 : 0) + (s.away ? 1 : 0) + s.backfillRows + (s.reminder ? 1 : 0) + (s.draft ? 1 : 0);
 }
 
 /** The backfill rows that can be shown: those whose habit is still in the data. */
@@ -84,4 +90,17 @@ export function backfillRows<T extends { habitId: Id; date: DateKey }>(
   habits: AppData['habits'],
 ): T[] {
   return pending.filter((p) => habits[p.habitId] !== undefined);
+}
+
+/** After an answer on a card of the tray, taps are ignored this long: the next card or day takes the
+ *  same place, and a double tap would answer it too. */
+const ANSWER_GUARD_MS = 400;
+
+/** A tap counts unless it comes within ANSWER_GUARD_MS of the last one that did (kept in `last`, one
+ *  per tray, so an answer on the away card also guards the card that moves up into its place). */
+export function countsAsTap(last: RefObject<number>): boolean {
+  const now = Date.now();
+  if (now - last.current < ANSWER_GUARD_MS) return false;
+  last.current = now;
+  return true;
 }

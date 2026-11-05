@@ -44,6 +44,7 @@ export const paths = {
   identity: (id: Id) => `/identities/${id}`,
   settings: '/settings',
   importFlow: '/settings/import',
+  reminder: '/settings/reminder',
   editDay: '/edit-day',
   editDayRate: '/edit-day/rate',
   about: '/about',
