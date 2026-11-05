@@ -73,6 +73,8 @@ Nếp phải chạy trên một origin riêng: subdomain riêng như `nep.<domai
 
 Bản build có chính sách Content-Security-Policy (CSP) trong `index.html`, do `build/csp.ts` sinh ra. Chính sách này chỉ cho chạy script của chính app và chặn mọi request tới origin khác. Header mà host phải gửi và bước kiểm tra sau mỗi lần deploy nằm ở mục 9 của `docs/ARCHITECTURE.md`.
 
+Nếp deploy lên Netlify. `netlify.toml` khai báo lệnh build, thư mục `dist` và bản Node, còn `public/_headers` khai báo header. Header này chặn trang khác nhúng Nếp vào iframe, bật HSTS và đặt cache cho từng loại file. Trong trang quản trị Netlify, hãy để trống Snippet injection và tắt Netlify Drawer ở deploy preview vì cả hai đều chèn script vào `index.html`.
+
 ## Đóng gói native bằng Capacitor
 
 Các việc dưới đây chưa làm trong bản web:

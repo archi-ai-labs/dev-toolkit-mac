@@ -869,12 +869,12 @@ export default defineConfig({
 
 **Deploy (static host)**
 
-The host is not chosen yet. These rules decide the choice and its configuration.
+The host is Netlify (2026-11-06): `netlify.toml` holds the build settings (`npm run build`, publish `dist`, `NODE_VERSION` 24.22.2, which ships npm 11.19.1) and `public/_headers` the response headers. The rules below hold for any host.
 
 1. **A dedicated origin only:** its own subdomain (`nep.<domain>`), a custom domain, or a per-project host subdomain (`<project>.pages.dev`, `<project>.netlify.app`). Never a path on a shared origin such as `<user>.github.io/<repo>/`. IndexedDB `nep`, localStorage `nep:*`, `BroadcastChannel('nep')` and service-worker registrations belong to the origin, not the path, so any other page on a shared origin can read, overwrite or wipe the whole history. A service worker that page registers at `/` also controls Nếp's first visit. `base: './'` stays, for Capacitor.
-2. **No host-injected script:** turn off any analytics, beacon or snippet injection the host offers. The CSP refuses such a script, but the service worker would still precache the injected `index.html`. Keep access-log retention minimal.
+2. **No host-injected script:** turn off any analytics, beacon or snippet injection the host offers. The CSP refuses such a script, but the service worker would still precache the injected `index.html`. Keep access-log retention minimal. On Netlify: leave Site configuration → Build & deploy → Post processing → Snippet injection empty, and turn off the Netlify Drawer (collaboration toolbar) on deploy previews, which injects a script into their `index.html`.
 3. **What the host sees:** user data never leaves the device. `registerSW({ immediate: true })` does make the browser fetch `sw.js` from the host to check for updates on launches while online, so the host learns the IP address, user agent and time of each app open. Docs and copy that say nothing leaves the device mean the user's data, not this.
-4. **Headers the host must send** (for example `public/_headers` on Netlify or Cloudflare Pages; the file has no extension, so the precache globs skip it):
+4. **Headers the host must send**, written in `public/_headers` (Netlify syntax; the file has no extension, so the precache globs skip it). Each path gets `Cache-Control` from one rule only, so the result is the same whether Netlify merges or overrides a header that several matching rules set:
 
    | Header | Value |
    |---|---|
@@ -889,7 +889,7 @@ The host is not chosen yet. These rules decide the choice and its configuration.
 
    The cache rules matter because Workbox fetches revisioned precache entries with `cache: 'reload'`, which skips the browser's HTTP cache but not a CDN. A CDN that keeps `index.html` can hand a new service worker an old `index.html` that points at hashed assets the deploy already removed, and the app is then blank offline until the CDN entry expires. A cached `sw.js` delays every update the same way. `navigateFallback: 'index.html'` answers every navigation in scope, so if other pages ever share the app's path tree, list them in `navigateFallbackDenylist`.
 5. **Check after every deploy:**
-   - `curl -sI https://<host>/` shows every header above, and `curl -sI https://<host>/sw.js` shows `Cache-Control: no-cache`.
+   - `curl -sI https://<host>/` shows every header above, with exactly one `strict-transport-security` line holding a single `max-age` (the file's value replaces Netlify's default rather than joining it), and `curl -sI https://<host>/sw.js` shows `Cache-Control: no-cache`.
    - `curl -s https://<host>/index.html` is byte-identical to `dist/index.html`, so nothing was injected. The production URL's path is `/` on an origin that serves nothing else.
    - In Chrome and in iOS Safari, onboarding, Ngày, Bản thân and Cài đặt log no CSP violation, and DevTools → Application → Service Workers shows `sw.js` activated.
 6. **Capacitor (phase 2):** the same `dist` runs under `capacitor://localhost` on iOS and `https://localhost` on Android. `'self'` is expected to match both, and the native bridge is injected as a user script that the page CSP does not govern. Smoke-test the first iOS simulator build and read its console. Only if it shows CSP refusals, add `capacitor://localhost` to the refused directives behind a build flag in `build/csp.ts`; do not add it ahead of time. The service worker is off natively, so `worker-src` does not apply there.
