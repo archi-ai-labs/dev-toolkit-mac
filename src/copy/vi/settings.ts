@@ -4,6 +4,8 @@
 
 export const settings = {
   title: 'Cài đặt',
+  /** Above the groups while a downloaded version waits; its button is vi.status.update.reload. */
+  updateReady: 'Có bản mới',
 
   method: {
     heading: 'Phương pháp',

@@ -24,6 +24,7 @@ import {
   registerServiceWorker,
   requestPersist,
 } from '../platform/device';
+import { isStandalone } from '../platform/env';
 import { dataLivesInIndexedDB, legacyLocalStore, onLocalDataChange, openKV, type KVStore } from '../platform/kv';
 import { apply, useAppStore, type Profile } from './appStore';
 import { clearBreakDraft } from './breakDraftStore';
@@ -116,6 +117,8 @@ interface Session {
    *  wiped after the localStorage document's last edit is then unknown, so this launch neither adopts
    *  that document nor deletes a prewipe key; the next launch checks again. */
   wipeUnknown: boolean;
+  /** When the service worker last asked the host for a new version (launch, then resumes). */
+  lastUpdateCheck: number;
 }
 
 let session: Session | null = null;
@@ -873,6 +876,17 @@ function offerUpdate(reload: () => void): void {
   tryShow();
 }
 
+/** A home-screen app is resumed far more often than launched, and a resume never navigates, so the
+ *  browser's own update check does not run: ask on resume, at most once an hour. */
+const UPDATE_CHECK_EVERY_MS = 60 * 60 * 1000;
+
+function checkForUpdateOnResume(s: Session): void {
+  const now = currentDate().getTime();
+  if (now - s.lastUpdateCheck < UPDATE_CHECK_EVERY_MS) return;
+  s.lastUpdateCheck = now;
+  checkForAppUpdate();
+}
+
 // ---------- subscriptions ----------
 
 function startSubscriptions(s: Session): void {
@@ -889,7 +903,10 @@ function startSubscriptions(s: Session): void {
       if (draft !== createDraftOf(prev) && draft !== s.lastSavedDraft) scheduleDraftSave(s);
     }),
     onHide(() => void flush()),
-    onResume(() => void (useAppStore.getState().status === 'recovery' ? recheckRecovery(s) : refreshFromStorage(s))),
+    onResume(() => {
+      checkForUpdateOnResume(s);
+      void (useAppStore.getState().status === 'recovery' ? recheckRecovery(s) : refreshFromStorage(s));
+    }),
     onRemoteRev((rev, profile) => {
       const st = useAppStore.getState();
       if (profile !== st.profile) return;
@@ -939,6 +956,8 @@ export async function initPersistence(kv?: KVStore): Promise<void> {
     moved: false,
     adoptedCopiesLeft: false,
     wipeUnknown: false,
+    // registerSW({ immediate: true }) checks at launch.
+    lastUpdateCheck: currentDate().getTime(),
   };
   session = s;
   useAppStore.setState({ storageKind: store.kind });
@@ -948,6 +967,12 @@ export async function initPersistence(kv?: KVStore): Promise<void> {
   if (session !== s) return;
   startSubscriptions(s);
   registerServiceWorker(offerUpdate);
+  // The request made when onboarding finished may have come from a browser tab that was refused. The
+  // installed app asks again at every launch; persist() answers at once when it is already granted.
+  const st = useAppStore.getState();
+  if (st.status === 'ready' && st.profile === 'real' && st.data.progress.onboardingStep === 'done' && isStandalone()) {
+    void requestPersist();
+  }
   // After a load that worked only: nothing is written while recovery or read-only.
   if (useAppStore.getState().status === 'ready' && !s.wipeUnknown) await enqueue(s, () => deleteOldWipeCopies(s));
 }

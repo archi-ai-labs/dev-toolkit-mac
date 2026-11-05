@@ -61,13 +61,33 @@
   outline: none;
 }
 
-.grabber {
+.sheetTop {
+  position: relative;
   flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding-inline-end: var(--space-1);
+}
+
+.grabber {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: 50%;
+  translate: -50% 0;
   inline-size: 36px;
   block-size: 4px;
-  margin: var(--space-2) auto var(--space-1);
   border-radius: var(--radius-full);
   background: var(--color-spine);
+}
+
+.sheetClose {
+  display: grid;
+  place-items: center;
+  inline-size: var(--tap-min);
+  block-size: var(--tap-min);
+  border-radius: var(--radius-full);
+  color: var(--color-pencil);
+  touch-action: manipulation;
 }
 
 .sheetScroll {
@@ -75,7 +95,7 @@
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-3) var(--gutter) calc(var(--space-5) + var(--inset-bottom));
+  padding: var(--space-2) var(--gutter) calc(var(--space-5) + var(--inset-bottom));
 }
 
 /* ---------- Dialog ---------- */

@@ -73,7 +73,7 @@ Routing uses **wouter 3.13 with `useHashLocation`**, with no query strings.
 - Bottom tab bar on `/`, `/identities` and `/settings` only: **Ngày**, **Bản thân**, **Cài đặt**. The current tab has its icon and label in Mực tím (label 600) and a 56×30 Mực tím 22% pill behind the icon; the others are Chì, 500. 2026-10-24: Mực with a 24×2px mark on the top edge did not stand out.
 - Tapping the current tab does nothing, except Ngày on `/` (2026-10-25, design "ngay-top"): it goes to the now line while that line exists and is out of view, else back to the top, so taps go back and forth (`requestTodayJump`, §4 T1 "Moving around the day"). The tab's look does not change. A sheet over Ngày is modal, so the bar cannot be tapped while one is open.
 - Onboarding, wizard, about, review and re-run screens are full-screen with no tab bar.
-- Sheets are routes rendered over `TodayScreen` as `<dialog>`. Every sheet is a history entry: browser back, Android back and iOS swipe-back close the top layer first.
+- Sheets are routes rendered over `TodayScreen` as `<dialog>`. Every sheet is a history entry: browser back, Android back and iOS swipe-back close the top layer first. A home-screen app on iOS has no back swipe, so every sheet also has its own close button (2026-11-05, §4 T1a).
 - A sheet opened by a deep link with no in-app history closes with `navigate('/', { replace: true })`.
 
 | Route | Screen | Guard |
@@ -401,7 +401,7 @@ No header, no progress bar, no footer. At 375px the screen is about 600px tall a
 - **No suggestions.** "Chưa có việc nào hợp để gắn vào." in Chì and a text button `Sửa ngày`, which finishes onboarding and opens `/edit-day` over Ngày (its `Quay lại` lands on Ngày).
 - **Bớt một việc đi ngược.** Shown when an entry between the bookends is rated '−' (the rows of B0, §13.4). The sub names the first three in day order, joined by ", ", then "và {n} việc khác" from the fourth on. One such entry: the tap starts its plan (`useStartBreak(id)`, `/break/new/{id}/cue`). Two or more: it opens B0 (`/break/pick`), whose `Quay lại` lands on Ngày.
 - **"Xem ngày của tôi"** is a text button at the end of the content. With no suggestion it becomes the primary button (Mực tím fill, full width, 52px).
-- **Leaving this screen any way** (a card, a short row, `Sửa ngày`, the Bớt row, `Xem ngày của tôi`) sets `onboardingStep = 'done'` and `firstHabitPromptAt` first, and calls `navigator.storage?.persist?.()` once. Except for a suggestion, it replaces the route with `/`, then pushes what it opens, so Ngày is underneath.
+- **Leaving this screen any way** (a card, a short row, `Sửa ngày`, the Bớt row, `Xem ngày của tôi`) sets `onboardingStep = 'done'` and `firstHabitPromptAt` first, and calls `navigator.storage?.persist?.()` once. The installed app (home screen) asks again at every launch of the real profile once onboarding is done, since a browser tab may have been refused (2026-11-05); `persist()` answers at once when already granted. Except for a suggestion, it replaces the route with `/`, then pushes what it opens, so Ngày is underneath.
 - **Shared pieces.** `RowButton` (`ui/Layout.tsx`) takes `icon`, an 18px drawing in a 32px Trang tile with `--radius-sm` (the SheetPages page-item tile), and `card`: `--color-card` fill, `--radius-md`, 64px or taller, 8px/12px padding, a Mực tím chevron, and a slight shrink when pressed. Callers that pass neither are unchanged. `IconGlyph` takes an optional `size` (default 18). `ChipRow` chips take an optional `className` (O3's lit chip), and the icon set has `sprout`.
 
 ### T1 Ngày của bạn (`#/`)
@@ -605,7 +605,7 @@ The check-off and other toasts:
 
 ### T1a Entry sheet (`#/entry/:id`)
 
-Bottom `<dialog>`, max height 90dvh, 20px top radius, Trang background, `--shadow-sheet`. Closing returns to the same scroll position.
+Bottom `<dialog>`, max height 90dvh, 20px top radius, Trang background, `--shadow-sheet`. Closing returns to the same scroll position. A 44px top row holds the grabber at its centre and, at its right, a 44px close button (`close` icon in Chì, named "Đóng") on every page of the sheet; the row sits outside the scrolling content, so the button stays in reach on a long sheet (2026-11-05: in the installed iPhone app a full sheet left only a thin strip of scrim to tap).
 
 The sheet is grouped like T1b (2026-10-24). The main page holds what is decided about the entry: what to do next with it, and its rating. Three items open pages of the same sheet for its fields, and the icon beside the title opens a fourth, `#/entry/:id/{bieu-tuong|gio|ten|thu-tu}`. Each page has the label above its title as the way back (`Quay lại {label}`); that button, Esc, the scrim and the system back return to the main page, where focus goes back to the item or the icon that opened the page.
 
@@ -987,6 +987,7 @@ Groups are cards of rows (2026-10-24, the same look as the sheets): a Mục head
 └──────────────────────────────────────────────┘
 ```
 
+0. **Có bản mới** (2026-11-05), only while a downloaded version waits (`uiStore.updateReady`): a card above the groups with a `refresh` icon in Mực tím, "Có bản mới" and a small primary `Tải lại`, which runs the same reload as the update toast.
 1. **Hiển thị**
    - "Giao diện": `Theo máy`, `Sáng` or `Tối`, chosen with the device's own picker (an invisible `<select>` over the row, named by the row). Writes `settings.theme` and localStorage `nep:theme` (in try/catch).
    - "Tay cầm máy": `Phải` or `Trái`, the same way, with the line "Nút ghi lại ở mục Ngày nằm về phía tay này." as its description.
@@ -1074,7 +1075,7 @@ A list of card titles as 56px rows, then one screen per card: title, body, and a
   - Buttons: `Tải dữ liệu gốc`, `Khôi phục từ tệp`, and `Bắt đầu lại` (keeps the `corrupt` backup).
   - `Bắt đầu lại` asks first, in the same dialog component as the wipe, with `Bắt đầu lại` and `Hủy`. Its body says the unreadable data will no longer open in Nếp and suggests `Tải dữ liệu gốc` first; the strings are in `vi.status.recovery`. `Hủy` changes nothing, and only the confirm calls `startFresh`.
 - **Read-only** (`status: 'readOnly'`): "Đã có phiên bản mới của ứng dụng. Tải lại để tiếp tục." with `Tải lại`. When the reason is that another window moved this window's localStorage data into IndexedDB (§7 storage keys), the title is "Dữ liệu đã được chuyển sang chỗ lưu chính. Tải lại để tiếp tục." instead, and the window saves nothing more.
-- **Update available** (toast, never shown while the hash starts with `#/new/`, `#/onboarding`, `#/break/new/`, `#/review/` or `#/scorecard/again`): "Đã có bản cập nhật." with `Tải lại`.
+- **Update available** (toast, never shown while the hash starts with `#/new/`, `#/onboarding`, `#/break/new/`, `#/review/` or `#/scorecard/again`): "Đã có bản cập nhật." with `Tải lại`. The service worker looks for a new version at launch and, since a home-screen app is resumed far more than launched, again when the app comes back to the screen, at most once an hour. While a downloaded version waits, Cài đặt opens with the row "Có bản mới" and `Tải lại` above its groups (§4 T3), so a toast replaced by the next one is not the only way to it.
 - **ErrorBoundary:** "Đã có lỗi khi hiển thị màn hình này. Dữ liệu của bạn không bị ảnh hưởng." with `Về mục Ngày`, `Mở Cài đặt` and `Tải dữ liệu gốc`. The boundary sits inside the shell, around the routed screen, so the tab bar stays on screen and a tap on another tab clears the error. `Mở Cài đặt` reaches `Xóa toàn bộ dữ liệu` and `Khôi phục từ tệp` even when stored data makes Ngày, the installed app's start screen, throw on every launch.
 
 ---
@@ -2268,7 +2269,7 @@ src/platform/sound.ts              playCue(): a pencil on paper (Web Audio) when
 src/platform/files.ts              exportJson (Web Share files → <a download>), pickJsonFile
 src/platform/sw.ts                 registerSW + update toast gating
 src/platform/lifecycle.ts          onHide(flush), onResume(refresh)
-src/platform/persist.ts            requestPersist() once
+src/platform/persist.ts            requestPersist(): once per session; again at every launch of the installed app
 src/platform/kv.test.ts            probe fallbacks with fake-indexeddb
 
 src/styles/tokens.css              §9 tokens

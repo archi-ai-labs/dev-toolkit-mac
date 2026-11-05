@@ -128,7 +128,7 @@ function useModal(open: boolean, onClose: () => void, refs: ModalRefs) {
 // ---------------------------------------------------------------------------------------------
 
 /** Bottom sheet on a native <dialog> (showModal): max-height 90dvh, 20px top radius, Trang,
- *  --shadow-sheet, grabber, Esc and scrim tap call onClose. Focus returns to the opener, or to
+ *  --shadow-sheet, grabber, a close button at its top right; the button, Esc and a scrim tap call onClose. Focus returns to the opener, or to
  *  `returnFocus()` when the opener is no longer in the document.
  *  On open, focus goes to `initialFocus`, else an element with `data-autofocus`, else the title.
  *  Children render only while open. */
@@ -204,7 +204,14 @@ export function Sheet(props: SheetProps) {
     >
       <div className={styles.scrim} aria-hidden="true" onClick={onClose} />
       <div ref={panelRef} className={styles.sheet} tabIndex={-1}>
-        <div className={styles.grabber} aria-hidden="true" />
+        {/* Outside the scroll, so it stays in reach on a long sheet. A home-screen app on iOS has no
+            back swipe, and the scrim above a full sheet is a thin strip. */}
+        <div className={styles.sheetTop}>
+          <div className={styles.grabber} aria-hidden="true" />
+          <button type="button" className={styles.sheetClose} aria-label={vi.common.close} onClick={onClose}>
+            <Icon name="close" size={22} />
+          </button>
+        </div>
         <div ref={scrollRef} className={styles.sheetScroll}>
           {open && (
             <>

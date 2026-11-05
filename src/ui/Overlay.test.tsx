@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi as vitest } from 'vitest';
+import { vi } from '../copy/vi';
 import { askConfirm, showToast, useUIStore } from '../store/uiStore';
 import { PinnedFooter } from './Layout';
 import { ConfirmHost, Dialog, Sheet, ToastHost } from './Overlay';
@@ -112,6 +113,19 @@ describe('Sheet', () => {
     );
     expect(screen.getByRole('dialog', { name: 'Make coffee' })).toBeInTheDocument();
     expect(screen.getByText('Fields')).toBeInTheDocument();
+  });
+
+  it('has a close button outside the scrolling content, which asks the owner to close', () => {
+    const onClose = vitest.fn();
+    render(
+      <Sheet open onClose={onClose} title="Make coffee">
+        <p>Fields</p>
+      </Sheet>,
+    );
+    const close = screen.getByRole('button', { name: vi.common.close });
+    expect(close.closest('[class*="sheetScroll"]')).toBeNull();
+    fireEvent.click(close);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 

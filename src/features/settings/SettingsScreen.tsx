@@ -11,7 +11,7 @@ import { canPlaySound, playCue } from '../../platform/sound';
 import { apply, useAppStore } from '../../store/appStore';
 import { exportBackup, switchProfile, wipeAll } from '../../store/persistence';
 import { useProgress, useSettings, useToday } from '../../store/selectors';
-import { showToast } from '../../store/uiStore';
+import { showToast, useUIStore } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Switch, TimeInput } from '../../ui/Field';
@@ -53,6 +53,7 @@ export function SettingsScreen() {
 
   return (
     <Screen title={t.title}>
+      <UpdateRow />
       <LookGroup haptics={platform.haptics} sound={platform.sound} />
       <DayGroup />
       <DataGroup iosSafari={platform.iosSafari} install={platform.install} />
@@ -64,6 +65,24 @@ export function SettingsScreen() {
 }
 
 /** A group: its Mục heading over a card of rows. */
+/** While a downloaded version waits: the update toast is easy to lose (the next toast replaces it),
+ *  and this row keeps the way to it. */
+function UpdateRow() {
+  const reload = useUIStore((st) => st.updateReady);
+  if (!reload) return null;
+  return (
+    <div className={cx(s.card, s.update)}>
+      <span className={s.updateIcon} aria-hidden="true">
+        <Icon name="refresh" size={20} />
+      </span>
+      <p className={s.rowTitle}>{t.updateReady}</p>
+      <Button size="sm" block={false} onClick={reload}>
+        {vi.status.update.reload}
+      </Button>
+    </div>
+  );
+}
+
 function Group({ heading, children, after }: { heading: string; children: ReactNode; after?: ReactNode }) {
   const headingId = useId();
   return (

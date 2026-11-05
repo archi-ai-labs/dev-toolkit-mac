@@ -30,6 +30,7 @@ export type IconName =
   | 'pencil'
   | 'sort'
   | 'history'
+  | 'refresh'
   | 'sunrise'
   | 'arrowDown'
   | 'arrowUp'
@@ -70,6 +71,7 @@ const SHAPES: Record<IconName, ReactNode> = {
   sort: <path d="M8 19V5M4.5 8.5L8 5l3.5 3.5M16 5v14M12.5 15.5L16 19l3.5-3.5" />,
   // A clock face with an arrow turning back: looking back.
   history: <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.7h3.7M12 8v4l2.5 1.5" />,
+  refresh: <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4.5H15" />,
   // Half a sun on the horizon: waking up.
   sunrise: <path d="M3 17h18M7 17a5 5 0 0 1 10 0M12 5v2.5M5.6 9.6l1.6 1.6M18.4 9.6l-1.6 1.6M8 20.5h8" />,
   arrowDown: <path d="M12 5v14M6.5 13.5L12 19l5.5-5.5" />,

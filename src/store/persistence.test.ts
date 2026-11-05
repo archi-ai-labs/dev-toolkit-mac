@@ -1346,6 +1346,50 @@ describe('durable storage request', () => {
     await initPersistence(spyKV({ 'nep:profile': 'demo' }));
     expect(device.requestPersist).not.toHaveBeenCalled();
   });
+
+  it('asks again at every launch of the installed app once onboarding is done, never in a browser tab', async () => {
+    const onboarded = doc();
+    const midway = doc();
+    midway.progress = { ...midway.progress, onboardingStep: 'summary' };
+    await initPersistence(spyKV({ 'nep:data:real': json(onboarded) }));
+    expect(device.requestPersist).not.toHaveBeenCalled();
+    stopPersistence();
+
+    Object.defineProperty(navigator, 'standalone', { configurable: true, value: true });
+    try {
+      await initPersistence(spyKV({ 'nep:data:real': json(midway) }));
+      expect(device.requestPersist).not.toHaveBeenCalled();
+      stopPersistence();
+      await initPersistence(spyKV({ 'nep:data:real': json(onboarded) }));
+      expect(device.requestPersist).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (navigator as unknown as Record<string, unknown>).standalone;
+    }
+  });
+});
+
+describe('update check on resume', () => {
+  const resume = () => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+    } finally {
+      delete (document as unknown as Record<string, unknown>).visibilityState;
+    }
+  };
+
+  it('asks for a new version when the app comes back, at most once an hour', async () => {
+    await initPersistence(spyKV({ 'nep:data:real': json(doc({ rev: 5 })) }));
+    // Launch already checked.
+    resume();
+    expect(device.checkForAppUpdate).not.toHaveBeenCalled();
+    setFixedNow(new Date(NOW.getTime() + 61 * 60_000));
+    resume();
+    expect(device.checkForAppUpdate).toHaveBeenCalledTimes(1);
+    setFixedNow(new Date(NOW.getTime() + 90 * 60_000));
+    resume();
+    expect(device.checkForAppUpdate).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('service worker update', () => {

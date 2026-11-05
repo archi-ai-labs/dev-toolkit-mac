@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,7 +53,7 @@ function setUserAgent(ua: string) {
 beforeEach(() => {
   setFixedNow(NOW);
   Object.values(persistence).forEach((f) => f.mockReset());
-  useUIStore.setState({ toast: null });
+  useUIStore.setState({ toast: null, updateReady: null });
   load(onboarded(makeData()));
 });
 
@@ -122,6 +122,17 @@ describe('T3 Cài đặt', () => {
     await user.click(toggle);
     expect(data().settings.haptics).toBe(true);
     expect(vibrate).toHaveBeenCalled();
+  });
+
+  it('offers a downloaded version above the groups until it is taken', async () => {
+    const user = userEvent.setup();
+    renderAt('/settings', <SettingsScreen />);
+    expect(screen.queryByText(t.updateReady)).not.toBeInTheDocument();
+    const reload = vi.fn();
+    act(() => useUIStore.setState({ updateReady: reload }));
+    expect(screen.getByText(t.updateReady)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: copy.status.update.reload }));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('offers the sound switch only where the browser can play sound, and answers with a stroke', async () => {
