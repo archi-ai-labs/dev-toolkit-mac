@@ -1595,6 +1595,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <div class="krow2"><label class="kt" for="clipAuto">Auto-paste on select</label><span class="kfx" id="clipAutoFx"><svg class="i" aria-hidden="true"><use href="#i-paste"/></svg><span>into the app you are typing in</span></span><button class="tgl" type="button" role="switch" aria-checked="false" id="clipAuto"></button></div>
       <div class="krow2"><label class="kt" for="clipLock"><span class="tipped" id="clipHelp">Clear when the Mac locks</span></label><span class="kfx" aria-hidden="true"><svg class="i"><use href="#i-lock"/></svg>→<svg class="i"><use href="#i-trash"/></svg></span><button class="tgl" type="button" role="switch" aria-checked="false" id="clipLock"></button></div>
     </div>
+    <div class="kblk" id="clipRules" data-no-tr></div>
   </section>
 </main>
 <main id="set" class="view page" data-sec="lang">
@@ -2453,6 +2454,10 @@ function clipPaint() {
     : `<div class="clip-pv-empty">${st.items.length ? L('Pick an item on the left to see its full text.', 'Chọn một mục bên trái để xem toàn văn.') : L(`Hold ${esc(st.shortcut)} in any app to open this list quickly,<br>press ${esc(st.translateShortcut)} with English text selected to translate it.`, `Giữ ${esc(st.shortcut)} ở bất kỳ app nào để mở nhanh danh sách này,<br>bấm ${esc(st.translateShortcut)} khi đang bôi đen chữ tiếng Anh để dịch.`)}</div>`;
   $('#clipAuto').setAttribute('aria-checked', String(!!st.autoPaste));
   $('#clipLock').setAttribute('aria-checked', String(!!st.clearOnLock));
+  const rules = st.decodeRules || [];
+  $('#clipRules').hidden = !rules.length;
+  $('#clipRules').innerHTML = `<p class="khint">${esc(L('Decode with', 'Giải mã bằng'))} <kbd>${esc(st.translateShortcut)}</kbd></p>` + rules.map((r, i) =>
+    `<div class="krow2"><label class="kt" for="clipRule${i}">${esc(r.name)}</label><span class="kfx">${esc(r.detail)}</span><button class="tgl" type="button" role="switch" aria-checked="${!!r.on}" id="clipRule${i}" data-rule="${esc(r.id)}"></button></div>`).join('');
   const langName = id => (st.langs || []).find(l => l.id === id)?.name || id;
   const from = st.sourceLang || 'auto', to = st.targetLang || 'vi';
   $('#clipFromW').textContent = L('Translate from', 'Dịch từ');
@@ -2517,6 +2522,7 @@ $('#clipQ').addEventListener('keydown', e => {
 $('#clipPause').onclick = () => clipSend({ pause: true });
 $('#clipAuto').onclick = () => clipSend({ autoPaste: true });
 $('#clipLock').onclick = () => clipSend({ clearOnLock: true });
+$('#clipRules').onclick = e => { const t = e.target.closest('[data-rule]'); if (t) clipSend({ decodeRule: t.dataset.rule }) };
 $('#clipEng').onclick = e => {
   const key = e.target.closest('[data-key-for]'); if (key) return clipKeyPop(key.dataset.keyFor, key);
   const t = e.target.closest('[role=switch][data-v]'); if (t) clipSend({ engine: t.dataset.v });

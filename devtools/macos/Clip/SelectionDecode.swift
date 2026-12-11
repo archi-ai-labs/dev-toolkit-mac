@@ -10,17 +10,28 @@ struct Decoded: Equatable {
     var rows: [Row]
     var copy: String      // what ↩ / ⌘C copies
     var copyLabel: String // "local time", "payload"…
+    struct Link: Equatable {
+        var label: String
+        var url: String
+    }
+    var links: [Link] = [] // opened in the browser on click, never fetched by the app
 }
 
-/// Recognises timestamps, Mongo ObjectIds, JWTs, JSON, Base64 and percent-encoding in a selection.
+/// Recognises timestamps, Mongo ObjectIds, TRON addresses and hashes, JWTs, JSON, Base64 and percent-encoding in a selection.
 /// The translate hotkey (⌃⇧T T) shows these rows instead of a translation: a timestamp has nothing to translate.
 /// Pure and offline; the checks are strict so ordinary words and numbers still go to translation.
 enum SelectionDecode {
-    static func decode(_ raw: String, now: Date = Date(), zone: TimeZone = .current) -> Decoded? {
+    /// Rules the user can switch off in Settings, by stable id. The built-in decoders above JSON are always on.
+    static let optionalRules = [TronDecode.addressRule, TronDecode.hashRule]
+
+    static func decode(_ raw: String, now: Date = Date(), zone: TimeZone = .current, disabled: Set<String> = []) -> Decoded? {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty, s.utf8.count <= 200_000 else { return nil }
         let f = Formats(now: now, zone: zone)
-        return objectId(s, f) ?? timestamp(s, f) ?? jwt(s, f) ?? json(s) ?? base64(s) ?? percent(s)
+        // TRON rules run before Base64: a T… address and 64 hex both pass its character check.
+        let address = disabled.contains(TronDecode.addressRule.id) ? nil : TronDecode.address(s)
+        let hash = disabled.contains(TronDecode.hashRule.id) ? nil : TronDecode.hash(s)
+        return objectId(s, f) ?? timestamp(s, f) ?? address ?? hash ?? jwt(s, f) ?? json(s) ?? base64(s) ?? percent(s)
     }
 
     // MARK: Timestamp

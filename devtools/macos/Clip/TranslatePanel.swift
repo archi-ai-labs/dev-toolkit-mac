@@ -334,7 +334,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         titleLabel.stringValue = L("Decode", "Giải mã")
         subtitleLabel.stringValue = d.kind
         engineSwitch.isHidden = true
-        openButton.isHidden = onOpen == nil
+        openButton.isHidden = onOpen == nil || !d.links.isEmpty   // values with links (TRON) have no page tool
 
         let shown = source.count > 400 ? String(source.prefix(400)) + "…" : source
         addCard(title: L("Original", "Gốc"), tools: [], body: [Self.wrapping(shown, size: 12.5, color: Palette.soft, mono: true, width: inner)])
@@ -349,6 +349,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let copy = primaryButton(L("Copy", "Chép"), accent: Palette.indigoFill) { [weak self] in self?.copyMain() }
         addCard(title: mainTitle, accent: Palette.indigo, tools: [copy],
                 body: [Self.wrapping(mainValue, size: long ? 12.5 : 15, weight: long ? .regular : .semibold, color: Palette.ink, mono: true, width: inner)])
+        if !d.links.isEmpty { addLinks(d.links) }
         let rest = isMain ? Array(d.rows.dropFirst()) : d.rows.filter { $0.value != d.copy }
         let n = min(rest.count, 9)
         hintLabel.stringValue = L("↩ copy \(d.copyLabel)", "↩ chép \(d.copyLabel)")
@@ -399,7 +400,32 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         return Self.wrapping(out, width: inner)
     }
 
+    /// Explorer links for the decoded value. Opened in the browser only on click; the app never fetches them.
+    private func addLinks(_ links: [Decoded.Link]) {
+        let line = NSStackView()
+        line.orientation = .horizontal; line.spacing = 8; line.alignment = .centerY
+        for link in links {
+            let b = NSButton(title: link.label, image: NSImage(systemSymbolName: "arrow.up.right.square", accessibilityDescription: nil)!,
+                             target: self, action: #selector(linkPressed(_:)))
+            b.bezelStyle = .push
+            b.controlSize = .small
+            b.imagePosition = .imageTrailing
+            b.toolTip = link.url
+            b.setAccessibilityLabel(L("Open \(link.label) in the browser", "Mở \(link.label) trên trình duyệt"))
+            primaryActions[ObjectIdentifier(b)] = { [weak self] in
+                guard let url = URL(string: link.url) else { return }
+                NSWorkspace.shared.open(url)
+                if self?.pinned == false { self?.close() }
+            }
+            line.addArrangedSubview(b)
+        }
+        addCard(title: L("Open in the browser", "Mở trên trình duyệt"), tools: [], body: [line])
+    }
+    @objc private func linkPressed(_ sender: NSButton) { primaryActions[ObjectIdentifier(sender)]?() }
+
     private static func symbol(for kind: String) -> String {
+        if kind.contains("TRON") { return "wallet.pass" }
+        if kind.contains("64") { return "number" }
         if kind.hasPrefix("Timestamp") || kind.hasPrefix("Mongo") { return "clock" }
         if kind.hasPrefix("JWT") { return "key" }
         if kind.contains("JSON") { return "curlybraces" }

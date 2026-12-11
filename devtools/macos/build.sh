@@ -16,7 +16,7 @@ swiftc -O -target $target -o "$tmp/run-tests" "$here"/Stats/Stats.swift "$here"/
 "$tmp/run-tests"
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
 swiftc -O -target $app_target -o "$tmp/run-clip-tests" "$here/Lang.swift" "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
-  "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/SelectionDecode.swift \
+  "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift \
   "$here/Tests/Clip/main.swift"
 "$tmp/run-clip-tests"
 # Open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.

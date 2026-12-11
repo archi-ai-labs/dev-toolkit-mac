@@ -345,7 +345,7 @@ do {
 do {
     let now = Date(timeIntervalSince1970: 1_796_000_000)
     let hcm = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
-    func dec(_ s: String) -> Decoded? { SelectionDecode.decode(s, now: now, zone: hcm) }
+    func dec(_ s: String, off: Set<String> = []) -> Decoded? { SelectionDecode.decode(s, now: now, zone: hcm, disabled: off) }
 
     let ts = dec(" 1731200000 \n")
     check(ts?.kind == "Timestamp (giây)", "seconds timestamp: \(String(describing: ts?.kind))")
@@ -377,6 +377,25 @@ do {
 
     check(dec("a%20b%26c%3D%C4%91")?.copy == "a b&c=đ", "percent-encoding")
     check(dec("100% sure") == nil, "a lone % is not percent-encoding")
+
+    // TRON: USDT contract, base58 ↔ hex
+    let usdt = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", usdtHex = "41a614f803b6fd780986a42c78ec9c7f77e6ded13c"
+    let addr = dec(usdt)
+    check(addr?.kind == "Địa chỉ TRON" && addr?.copy == usdtHex, "TRON address → hex: \(String(describing: addr?.copy))")
+    check(addr?.rows.contains { $0.value == "0xa614f803b6fd780986a42c78ec9c7f77e6ded13c" } == true, "EVM form")
+    check(addr?.links.map(\.url) == ["https://tronscan.org/#/address/\(usdt)", "https://nile.tronscan.org/#/address/\(usdt)"], "address links")
+    check(dec(usdtHex.uppercased().replacingOccurrences(of: "41A6", with: "41a6"))?.rows.contains { $0.value == usdt } == true, "hex 41… → base58")
+    check(dec("TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6u")?.kind != "Địa chỉ TRON", "one wrong character fails the checksum")
+    check(TronDecode.base58Address(fromHex: usdtHex) == usdt && TronDecode.hexAddress(fromBase58: usdt) == usdtHex, "round trip")
+    check(dec(usdt, off: ["tron.address"])?.kind != "Địa chỉ TRON", "switched-off rule falls through")
+
+    let tx = String(repeating: "ab", count: 32)
+    check(dec(tx)?.kind == "Mã băm 64 hex" && dec("0x" + tx.uppercased())?.copy == tx, "64-hex hash, with 0x and uppercase")
+    check(dec(tx)?.links.first?.url == "https://tronscan.org/#/transaction/\(tx)", "transaction link")
+    check(dec(String(tx.dropLast())) == nil || dec(String(tx.dropLast()))?.kind != "Mã băm 64 hex", "63 hex is not a hash")
+    check(dec(tx + "a")?.kind != "Mã băm 64 hex", "65 hex is not a hash")
+    check(dec(tx, off: ["tron.hash"])?.kind != "Mã băm 64 hex", "hash rule can be switched off")
+    check(dec("673004000000000000000000")?.kind == "Mongo ObjectId", "24 hex stays an ObjectId")
 }
 
 // English text: the same functions with the language switched.

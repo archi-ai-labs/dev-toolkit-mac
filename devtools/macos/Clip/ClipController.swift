@@ -21,6 +21,12 @@ final class ClipController: NSObject {
         static let translateEngines = "clip.translateEngines"
         static let translateSource = "clip.translateSource"
         static let translateTarget = "clip.translateTarget"
+        static let decodeRulesOff = "clip.decodeRulesOff"   // ids of optional ⌃⇧T T rules the user switched off
+    }
+
+    private var decodeRulesOff: Set<String> {
+        get { Set(defaults.stringArray(forKey: Pref.decodeRulesOff) ?? []) }
+        set { defaults.set(newValue.sorted(), forKey: Pref.decodeRulesOff) }
     }
 
     private let store = ClipStore()
@@ -128,7 +134,8 @@ final class ClipController: NSObject {
             Task { await self.translate(source) }
         }
         translatePanel.onOpen = { [weak self] decoded, source in
-            self?.onOpenTool?(Self.tool(for: decoded.kind), source)
+            guard let tool = Self.tool(for: decoded.kind) else { return }
+            self?.onOpenTool?(tool, source)
         }
         observeLockAndSleep()
         VaultStore.preloadCatalog()
@@ -208,6 +215,7 @@ final class ClipController: NSObject {
             }.map { ["name": $0.name, "kinds": $0.kinds.map(\.rawValue)] },
             "shortcut": HotkeyPrefs.binding(HotkeyPrefs.clip).label,
             "translateShortcut": HotkeyPrefs.binding(HotkeyPrefs.translate).label,
+            "decodeRules": SelectionDecode.optionalRules.map { ["id": $0.id, "name": $0.name(), "detail": $0.detail(), "on": !decodeRulesOff.contains($0.id)] },
             "sourceLang": sourceLang.rawValue,
             "targetLang": targetLang.rawValue,
             "langs": TranslateLang.allCases.map { ["id": $0.rawValue, "name": $0.name] },
@@ -227,6 +235,9 @@ final class ClipController: NSObject {
         else if body["pause"] != nil { togglePause() }
         else if body["autoPaste"] != nil { toggleAutoPaste() }
         else if body["clearOnLock"] != nil { toggleClearOnLock() }
+        else if let id = body["decodeRule"] as? String, SelectionDecode.optionalRules.contains(where: { $0.id == id }) {
+            if decodeRulesOff.contains(id) { decodeRulesOff.remove(id) } else { decodeRulesOff.insert(id) }
+        }
         else if body["grant"] != nil { grantAccessibility() }
         else if let e = body["engine"] as? String, let picked = TranslateEngine(rawValue: e) {
             toggle(picked)
@@ -286,7 +297,7 @@ final class ClipController: NSObject {
             translatePanel.showError((error as? TranslateError)?.message ?? "\(error)")
             return
         }
-        if let decoded = SelectionDecode.decode(source) {   // a timestamp or a token: decode it, nothing to translate
+        if let decoded = SelectionDecode.decode(source, disabled: decodeRulesOff) {   // a timestamp or a token: decode it, nothing to translate
             translatePanel.showDecoded(source: source, decoded)
             return
         }
@@ -294,12 +305,14 @@ final class ClipController: NSObject {
     }
 
     /// The page tool for a decoded kind. Kinds are labels (some bilingual): their stable prefixes decide.
-    static func tool(for kind: String) -> String {
+    /// Nil for kinds with no page tool (TRON values: the panel offers explorer links instead).
+    static func tool(for kind: String) -> String? {
         if kind.hasPrefix("Timestamp") || kind.hasPrefix("Mongo") { return "ts" }
         if kind.hasPrefix("JWT") { return "jwt" }
         if kind.hasPrefix("Base64") { return "b64" }
         if kind.hasPrefix("JSON") { return "json" }
-        return "url"
+        if kind == "URL encoding" || kind == "Mã hoá URL" { return "url" }
+        return nil
     }
 
     /// Translates `source` with every model that is on, into the chosen target language.
