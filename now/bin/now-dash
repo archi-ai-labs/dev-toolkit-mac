@@ -16,7 +16,8 @@ OPEN=1
 [[ "${1:-}" == "--no-open" ]] && OPEN=0
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PORT="${NOW_PORT:-4400}"
+PORT="$("$ROOT/bin/gateway-port")"
+export NOW_PORT="$PORT"
 URL="http://localhost:${PORT}"
 LABEL="io.github.archi-ai-labs.now-dash"
 PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"

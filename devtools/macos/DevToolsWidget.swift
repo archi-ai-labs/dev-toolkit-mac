@@ -42,13 +42,12 @@ func stamp(_ d: Date, utc: Bool = false) -> String {
 
 // MARK: - Click feedback
 // A widget cannot animate on its own, so each button stores a short-lived "flash" that the
-// timeline shows for a few seconds (button turns green with a check mark), plus a short sound.
+// timeline shows for a few seconds (button turns green with a check mark). No sound.
 let flashSeconds: TimeInterval = 4
 
-func flash(_ id: String, sound: String = "Pop") {
+func flash(_ id: String) {
     store.set(id, forKey: "flash")
     store.set(Date().timeIntervalSince1970, forKey: "flashAt")
-    NSSound(named: NSSound.Name(sound))?.play()
 }
 
 // MARK: - Intents (run inside the widget extension when a button is clicked)
@@ -82,7 +81,7 @@ struct ConvertClipboardIntent: AppIntent {
         } else {
             store.removeObject(forKey: "input")
             store.set(input.isEmpty ? "Clipboard empty or not readable" : "Not a timestamp: \(input)", forKey: "status")
-            flash("error", sound: "Funk")
+            flash("error")
         }
         return .result()
     }

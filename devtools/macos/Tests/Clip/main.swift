@@ -174,7 +174,9 @@ do {
     check(request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21", "api version header")
     let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
     check(body["model"] as? String == "claude-haiku-5-5", "model id")
-    check((body["output_config"] as? [String: Any])?["effort"] as? String == "low", "effort low")
+    let output = body["output_config"] as? [String: Any] ?? [:]
+    check(output["effort"] as? String == "low", "effort low")
+    check((output["format"] as? [String: Any])?["type"] as? String == "json_schema", "claude reply is json")
     check(body["temperature"] == nil && body["thinking"] == nil, "no temperature / thinking fields")
     check((body["max_tokens"] as? Int ?? 0) >= 4000, "max_tokens has headroom")
     let messages = body["messages"] as? [[String: Any]] ?? []
@@ -202,6 +204,70 @@ do {
     if case .failed = HaikuAPI.parse(status: 200, data: json("not json")) {} else { check(false, "garbage must fail") }
 }
 
+// MARK: OpenRouterAPI (offline: request building + fixture responses, no network)
+
+do {
+    let request = try! OpenRouterAPI.makeRequest(text: "Hello\nworld", apiKey: "sk-or-test")
+    check(request.url?.absoluteString == "https://openrouter.ai/api/v1/chat/completions", "openrouter endpoint")
+    check(request.httpMethod == "POST", "openrouter POST")
+    check(request.value(forHTTPHeaderField: "authorization") == "Bearer sk-or-test", "bearer key, not a body field")
+    let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
+    check(body["model"] as? String == "openrouter/free", "free router model id")
+    check((body["max_tokens"] as? Int ?? 0) >= 4000, "openrouter max_tokens")
+    let messages = body["messages"] as? [[String: Any]] ?? []
+    check(messages.count == 2 && messages[0]["role"] as? String == "system" && (messages[0]["content"] as? String ?? "").contains("\"translation\""), "same json shape as Haiku")
+    check((body["response_format"] as? [String: Any])?["type"] as? String == "json_schema", "openrouter json schema")
+    check(messages[1]["content"] as? String == "Hello\nworld", "openrouter user text verbatim")
+    check(!(String(data: request.httpBody ?? Data(), encoding: .utf8) ?? "").contains("sk-or-test"), "key stays out of the body")
+
+    func json(_ s: String) -> Data { Data(s.utf8) }
+    let ok = json(#"{"choices":[{"message":{"role":"assistant","content":"  Xin chào  "},"finish_reason":"stop"}]}"#)
+    check(OpenRouterAPI.parse(status: 200, data: ok) == .translated("Xin chào"), "string content trimmed")
+    let parts = json(#"{"choices":[{"message":{"content":[{"type":"text","text":"Dòng 1"},{"type":"text","text":"Dòng 2"}]},"finish_reason":"stop"}]}"#)
+    check(OpenRouterAPI.parse(status: 200, data: parts) == .translated("Dòng 1Dòng 2"), "content parts joined")
+    let cut = json(#"{"choices":[{"message":{"content":"Một phần"},"finish_reason":"length"}]}"#)
+    check(OpenRouterAPI.parse(status: 200, data: cut) == .translated("Một phần …"), "length marked")
+    let empty = json(#"{"choices":[{"message":{"content":"  "}}]}"#)
+    check(OpenRouterAPI.parse(status: 200, data: empty) == .failed("OpenRouter không trả về bản dịch."), "blank content")
+    let unauthorized = json(#"{"error":{"message":"Missing Authentication header","code":401}}"#)
+    if case .failed(let m) = OpenRouterAPI.parse(status: 401, data: unauthorized) {
+        check(m.hasPrefix("API key sai") && m.contains("Missing Authentication header"), "openrouter 401: \(m)")
+    } else { check(false, "openrouter 401 must fail") }
+    if case .failed = OpenRouterAPI.parse(status: 200, data: json("not json")) {} else { check(false, "openrouter garbage must fail") }
+}
+
+// MARK: AiProxyAPI (the local port Clip now calls — no network)
+
+do {
+    let chat = try! AiProxyAPI.makeChatRequest(base: "http://127.0.0.1:4400", model: "openrouter/free", text: "Hello\nworld")
+    check(chat.url?.absoluteString == "http://127.0.0.1:4400/v1/chat/completions", "chat stays on the local port")
+    check(chat.value(forHTTPHeaderField: "authorization") == nil, "vendor key is not on the chat request")
+    let body = (try? JSONSerialization.jsonObject(with: chat.httpBody ?? Data())) as? [String: Any] ?? [:]
+    check(body["model"] as? String == "openrouter/free", "model id")
+    let messages = body["messages"] as? [[String: Any]] ?? []
+    check(messages.count == 2 && (messages[0]["content"] as? String ?? "").contains("\"translation\""), "system prompt kept")
+    check((body["response_format"] as? [String: Any])?["type"] as? String == "json_schema", "chat request forces json")
+    check(messages[1]["content"] as? String == "Hello\nworld", "user text verbatim")
+    check(!(String(data: chat.httpBody ?? Data(), encoding: .utf8) ?? "").contains("sk-"), "chat body has no key")
+
+    let key = try! AiProxyAPI.makeKeyRequest(base: "http://127.0.0.1:4400", provider: "claude", apiKey: "sk-ant-test")
+    check(key.url?.absoluteString == "http://127.0.0.1:4400/api/ai/keys", "key goes to the local port")
+    check(key.url?.absoluteString.contains("sk-ant-test") == false, "key stays out of the URL")
+    let keyBody = (try? JSONSerialization.jsonObject(with: key.httpBody ?? Data())) as? [String: Any] ?? [:]
+    check(keyBody["provider"] as? String == "claude" && keyBody["apiKey"] as? String == "sk-ant-test", "key body")
+
+    func json(_ s: String) -> Data { Data(s.utf8) }
+    let ok = json(#"{"choices":[{"message":{"content":"  Xin chào  "},"finish_reason":"stop"}]}"#)
+    check(AiProxyAPI.parse(status: 200, data: ok) == .translated("Xin chào"), "proxy text trimmed")
+    let cut = json(#"{"choices":[{"message":{"content":"Một phần"},"finish_reason":"length"}]}"#)
+    check(AiProxyAPI.parse(status: 200, data: cut) == .translated("Một phần …"), "proxy length marked")
+    let missing = json(#"{"error":{"message":"Thiếu khóa cho claude. Đặt ANTHROPIC_API_KEY.","type":"missing_key"}}"#)
+    if case .failed(let m) = AiProxyAPI.parse(status: 401, data: missing) {
+        check(m.hasPrefix("Cổng AI chưa có API key") && m.contains("ANTHROPIC_API_KEY"), "proxy 401: \(m)")
+    } else { check(false, "proxy 401 must fail") }
+    if case .failed = AiProxyAPI.parse(status: 200, data: json("not json")) {} else { check(false, "proxy garbage must fail") }
+}
+
 // MARK: Haiku term notes + dictionary entries (pure text, no network, no dictionary needed)
 
 do {
@@ -215,7 +281,22 @@ do {
     check(onlyMarker.translation == "x :: y", "empty translation falls back to the reply without the marker: \(onlyMarker.translation)")
     let many = HaikuAPI.splitTerms("T\n@@TERMS@@\n" + (1...9).map { "t\($0) :: m" }.joined(separator: "\n"))
     check(many.terms.count == HaikuAPI.maxTerms, "terms capped at \(HaikuAPI.maxTerms)")
-    check(HaikuAPI.systemPrompt.contains(HaikuAPI.termsMarker), "prompt names the marker")
+    check(HaikuAPI.systemPrompt.contains("\"translation\"") && HaikuAPI.systemPrompt.contains("\"terms\"") && HaikuAPI.systemPrompt.contains("Vietnamese") && HaikuAPI.systemPrompt.contains("word by word"), "prompt names the json keys and stays word by word")
+    let pair = HaikuAPI.prompt(from: "Japanese", to: "English")
+    check(pair.contains("Japanese") && pair.contains("English") && pair.contains("\"translation\""), "prompt takes the language pair")
+    let jsonReply = #"{"translation":"Chúng ta sẽ băng qua","terms":[{"term":"cross that bridge","gloss":"băng qua cây cầu đó","other":"tính khi tới lúc"},{"term":"x","gloss":"","other":""}]}"#
+    if case .ready(let text, let terms) = HaikuAPI.decode(jsonReply) {
+        check(text == "Chúng ta sẽ băng qua", "json translation: \(text)")
+        check(terms == [.init(term: "cross that bridge", meaning: "băng qua cây cầu đó | tính khi tới lúc")], "empty term dropped: \(terms)")
+    } else { check(false, "json reply must decode") }
+    let fenced = "```json\n{\"translation\":\"Xin chào\",\"terms\":[]}\n```"
+    if case .ready(let text, let terms) = HaikuAPI.decode(fenced) {
+        check(text == "Xin chào" && terms.isEmpty, "fenced json: \(text)")
+    } else { check(false, "fenced json must decode") }
+    if case .unreadable = HaikuAPI.decode("{not json") {} else { check(false, "broken json must not be shown") }
+    if case .ready(let text, _) = HaikuAPI.decode("Xin chào") {
+        check(text == "Xin chào", "plain sentence still shown")
+    } else { check(false, "plain sentence must decode") }
 
     let setUp = DictEntry.parse("set up | ,set 'ʌp | động từ 1 yết lên; nêu lên 2 đưa ra (một thuyết) 3 thành lập; mở ▸ he wants to set up a business anh ấy muốn mở doanh nghiệp ▸ x y 4 thu xếp 5 chuẩn bị từ đồng nghĩa establish, found, launchtừ trái nghĩa abolish")
     check(setUp?.head == "set up" && setUp?.ipa == ",set 'ʌp", "head + IPA: \(String(describing: setUp))")

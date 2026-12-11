@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/popover.css">
 <script>
+  // Playground là trang riêng trên cổng. Đổi ngay, trước khi vẽ bảng NOW.
+  if (new URLSearchParams(location.search).get('view') === 'playground') location.replace('/playground.html');
   // Nền theo macOS, như Dev Tools. Chạy đồng bộ trước nhịp vẽ đầu để không nháy trắng.
   document.documentElement.setAttribute('data-theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 </script>

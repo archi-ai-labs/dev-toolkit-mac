@@ -9,6 +9,8 @@ import { PORT, SESSIONS_DIR, TASKS_DIR } from './src/config.js';
 import { buildState } from './src/state.js';
 import { badgeOf } from './src/badge.js';
 import { reqUrl } from './src/reqpath.js';
+import { handleAi } from './src/ai/proxy.js';
+import { handleMcp } from './mcp/server.js';
 import {
   accrue, buy, cancelBreak, emptyLedger, observeRest, petView, readLedger, resolveBreak,
   startBreak, wear, writeLedger, ITEMS, MOVES, SLOTS,
@@ -587,6 +589,16 @@ async function handle(req, res) {
     res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }).end('đường dẫn hỏng');
     return;
   }
+
+  // MCP cùng cổng với dashboard và cổng AI. Không mở process thứ hai.
+  if (url.pathname === '/mcp') {
+    await handleMcp(req, res);
+    return;
+  }
+
+  // Cổng AI trả false cho mọi đường dashboard. Nó không được chờ lượt quét NOW:
+  // một request chat chậm không liên quan tới việc badge còn tươi hay không.
+  if (await handleAi(req, res, url)) return;
 
   // Trả lời tức thì, KHÔNG chờ lượt quét. Dùng để kiểm tra "server đã chạy chưa";
   // hỏi `/api/state` cho việc này sẽ timeout trong lúc quét lần đầu và khiến

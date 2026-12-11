@@ -2,6 +2,9 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<script>
+try { var dtTheme = window.APP_THEME || localStorage.getItem('dt.theme'); if (dtTheme && dtTheme !== 'system') document.documentElement.dataset.theme = dtTheme; } catch (e) {}
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dev Tools</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230B7A83'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='15' font-weight='700' fill='white' text-anchor='middle'%3E%7B%7D%3C/text%3E%3C/svg%3E">
@@ -13,6 +16,7 @@
   --line:#DADDE2;--rule:#ECEEF1;--hover:#F3F5F7;--field:#F7F8FA;
   --acc:#0B7A83;--acc-ink:#fff;--acc-soft:#0B7A8318;--ann:#A0570A;
   --k:#1F4E8C;--s:#2C7348;--m:#7A3E9D;--l:#B03A2E;--err:#C2362B;--err-bg:#FBE9E7;
+  --ok:#237040;--warn:#96590A;--bad:#C2362B;--ok-bg:#2E8A4F17;--warn-bg:#B7700B1C;
   /* data series that are not status: never red or orange */
   --sys:#6B5FA8;--wired:#4F6D7A;
   /* rail (always dark) and hero */
@@ -20,7 +24,12 @@
   --shadow:0 0 0 1px var(--line),0 1px 2px #0000000d;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --num:var(--mono);
   --r:10px;
+  /* Shape. Named themes override these; System keeps the values the controls were drawn with. */
+  --r-ctrl:8px;--r-card:12px;--r-nav:8px;--r-rail:10px;--r-kbd:4px;
+  --elev:0 1px 0 color-mix(in srgb,var(--ink) 5%,transparent);
+  --card-shadow:var(--shadow);
   /* motion tokens (precise): xs press/hover, sm small things and colour, md dropdowns, tabs, cards, pages.
      Enter decelerates, exit accelerates and is shorter than the enter. */
   --dur-xs:.1s;--dur-sm:.15s;--dur-md:.2s;--dur-data:.4s;
@@ -31,10 +40,79 @@
   --line:#32363C;--rule:#2A2E33;--hover:#292D33;--field:#1B1E22;
   --acc:#3FB8C1;--acc-ink:#0A1B1D;--acc-soft:#3FB8C11F;--ann:#E1A653;
   --k:#7FB0F0;--s:#8CCB9C;--m:#C79BE6;--l:#F08A7E;--err:#FF7A6E;--err-bg:#3A1F1D;
+  --ok:#5CC487;--warn:#E8A94A;--bad:#FF7A6E;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;
   --sys:#A99BE6;--wired:#9DB4C0;
   --rail:#0F1113;--grid:#34393F;--chip:#2A2E33;
   --shadow:0 0 0 1px var(--line),0 1px 2px #00000040;
 }}
+/* Named themes override the system appearance. Each one sets every token the dark query sets,
+   so a light theme stays light on a dark Mac and a dark theme stays dark on a light Mac.
+   Shape tokens (--r-*, --sans, --num, --elev, --card-shadow) change the drawing, not only the paint. */
+html[data-theme=paper]{color-scheme:light;
+  --bg:#F3F4F1;--surface:#FBFBFA;--ink:#1C1E1A;--mute:#4E534C;--faint:#6E746C;
+  --line:#D5D8D2;--rule:#E4E6E1;--hover:#E8EAE6;--field:#F7F8F6;
+  --acc:#1F4D3A;--acc-ink:#fff;--acc-soft:#1F4D3A18;--ann:#8A5A12;
+  --k:#1F4E8C;--s:#2C7348;--m:#7A3E9D;--l:#B03A2E;--err:#C2362B;--err-bg:#FBE9E7;
+  --ok:#237040;--warn:#96590A;--bad:#C2362B;--ok-bg:#2E8A4F17;--warn-bg:#B7700B1C;--bad-bg:#C2362B17;
+  --sys:#6B5FA8;--wired:#4F6D7A;--rail:#1A1E1C;--grid:#C9CEC8;--chip:#E6E8E4;
+  --shadow:none;
+  --sans:"Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;
+  --num:"Iowan Old Style",Palatino,Georgia,serif;
+  --r-ctrl:0px;--r-card:0px;--r-nav:0px;--r-rail:2px;--r-kbd:0px;
+  --elev:none;--card-shadow:none}
+html[data-theme=paper] .hero-big{color:var(--ink);font-weight:560}
+html[data-theme=paper] body{line-height:1.55}
+html[data-theme=paper] .btn:not(.icon-only):not(.pri){background:transparent;border-width:0 0 1px;box-shadow:none}
+html[data-theme=paper] :is(.inp,.sel,textarea,.dd-btn){background:transparent;border-width:0 0 1px;box-shadow:none}
+html[data-theme=paper] :is(.tool,.card,.set-block){background:transparent;border:0;border-bottom:1px solid var(--line);box-shadow:none}
+html[data-theme=carbon]{color-scheme:dark;
+  --bg:#17191C;--surface:#212429;--ink:#E4E7EB;--mute:#949DA9;--faint:#5F6772;
+  --line:#32363C;--rule:#2A2E33;--hover:#292D33;--field:#1B1E22;
+  --acc:#3FB8C1;--acc-ink:#0A1B1D;--acc-soft:#3FB8C11F;--ann:#E1A653;
+  --k:#7FB0F0;--s:#8CCB9C;--m:#C79BE6;--l:#F08A7E;--err:#FF7A6E;--err-bg:#3A1F1D;
+  --ok:#5CC487;--warn:#E8A94A;--bad:#FF7A6E;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;--bad-bg:#FF7A6E1F;
+  --sys:#A99BE6;--wired:#9DB4C0;--rail:#0F1113;--grid:#34393F;--chip:#2A2E33;
+  --shadow:none;
+  --sans:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r-ctrl:2px;--r-card:2px;--r-nav:2px;--r-rail:2px;--r-kbd:2px;
+  --elev:none;--card-shadow:inset 2px 0 0 var(--acc)}
+html[data-theme=carbon] body{font-size:12.5px;letter-spacing:-.01em}
+html[data-theme=carbon] .btn{box-shadow:none}
+html[data-theme=phosphor]{color-scheme:dark;
+  --bg:#0E1411;--surface:#15201B;--ink:#E5F6EC;--mute:#A7CDB8;--faint:#6E8F7C;
+  --line:#24352C;--rule:#1C2B24;--hover:#1B2A23;--field:#101A16;
+  --acc:#3DDC97;--acc-ink:#062117;--acc-soft:#3DDC971F;--ann:#E1A653;
+  --k:#8FCBB0;--s:#8FCBB0;--m:#C7E6D4;--l:#F0B4A8;--err:#FF8D82;--err-bg:#3A201C;
+  --ok:#5CC487;--warn:#E8A94A;--bad:#FF8D82;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;--bad-bg:#FF8D821F;
+  --sys:#A7CDB8;--wired:#8FB9A4;--rail:#0A100E;--grid:#2A4034;--chip:#1C2C24;
+  --shadow:none;
+  --sans:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r-ctrl:0px;--r-card:0px;--r-nav:0px;--r-rail:0px;--r-kbd:0px;
+  --elev:none;--card-shadow:none}
+html[data-theme=phosphor] body{font-size:12.5px}
+html[data-theme=phosphor] .btn:not(.pri){background:transparent;border-color:var(--acc);color:var(--acc);box-shadow:none}
+html[data-theme=phosphor] .btn:not(.pri) .i{color:currentColor}
+html[data-theme=phosphor] :is(.tool,.card,.set-block){border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));box-shadow:none}
+html[data-theme=phosphor] :is(.hero-big,.epoch){text-shadow:0 0 16px color-mix(in srgb,var(--acc) 65%,transparent)}
+html[data-theme=phosphor] :is(.inp,.sel,textarea){caret-color:var(--acc)}
+html[data-theme=dusk]{color-scheme:dark;
+  --bg:#141722;--surface:#1C2233;--ink:#E7EAF6;--mute:#B4B9D1;--faint:#7E84A0;
+  --line:#2C3348;--rule:#242B3E;--hover:#262D42;--field:#121624;
+  --acc:#8EB4FF;--acc-ink:#0E1528;--acc-soft:#8EB4FF1F;--ann:#E1A653;
+  --k:#A9C4FF;--s:#8CCB9C;--m:#C7B6F0;--l:#F0B4A8;--err:#FF8D82;--err-bg:#3A201C;
+  --ok:#5CC487;--warn:#E8A94A;--bad:#FF8D82;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;--bad-bg:#FF8D821F;
+  --sys:#B4B9D1;--wired:#9AA6C4;--rail:#0E1018;--grid:#2E364C;--chip:#262D42;
+  --shadow:0 12px 28px -16px rgb(6 10 24 / .7);
+  --num:var(--sans);
+  --r-ctrl:999px;--r-card:20px;--r-nav:999px;--r-rail:14px;--r-kbd:6px;
+  --elev:0 6px 16px -8px rgb(8 12 30 / .55);--card-shadow:var(--shadow)}
+html[data-theme=dusk] :is(.tool,.card,.set-block){border-color:transparent}
+.themes button[data-theme=paper]{border-radius:2px}
+.themes button[data-theme=paper] .tn{font-family:Palatino,Georgia,serif}
+.themes button[data-theme=carbon]{border-radius:2px}
+.themes button[data-theme=carbon] .tn,.themes button[data-theme=phosphor] .tn{font-family:ui-monospace,Menlo,monospace}
+.themes button[data-theme=phosphor]{border-radius:0}
+.themes button[data-theme=dusk]{border-radius:18px}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:13.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
@@ -60,7 +138,7 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
    160px here = DevTools.subnavWidth (the NOW view is placed right of it). */
 .subnav{display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);min-height:0;overflow:hidden auto;white-space:nowrap}
 .subnav-h{font:600 10.5px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mute);padding:0 8px 8px}
-.subnav a{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:8px;color:var(--ink);text-decoration:none;font:500 13px var(--sans)}
+.subnav a{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:var(--r-nav);color:var(--ink);text-decoration:none;font:500 13px var(--sans)}
 .subnav a svg{width:16px;height:16px;flex:none;color:var(--mute)}
 .subnav a:hover{background:var(--chip)}
 .subnav a[aria-current=page]{background:var(--chip);color:var(--ink);font-weight:600}
@@ -74,7 +152,7 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .subnav-sep{font:600 10.5px var(--sans);color:var(--faint);padding:14px 10px 4px;display:flex;align-items:center;gap:4px}
 .subnav a.ext{height:30px;font-weight:450;color:var(--mute)}
 .subnav a.ext::after{content:"↗";margin-left:auto;color:var(--faint);font-size:12px}
-.nav a{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:var(--rail-ink);text-decoration:none;transition:background var(--dur-sm) var(--ease-std),color var(--dur-sm) var(--ease-std)}
+.nav a{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r-rail);color:var(--rail-ink);text-decoration:none;transition:background var(--dur-sm) var(--ease-std),color var(--dur-sm) var(--ease-std)}
 .nav a svg{width:18px;height:18px}
 .nav a:hover{background:var(--rail-hover);color:#fff}
 .nav a[aria-current=page]{background:var(--rail-on);color:#fff}
@@ -121,8 +199,8 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 /* page */
 :root{--ok:#237040;--warn:#96590A;--bad:#C2362B;--ok-bg:#2E8A4F17;--warn-bg:#B7700B1C;--bad-bg:#C2362B17;--info:var(--mute)}
 @media (prefers-color-scheme:dark){:root{--ok:#5CC487;--warn:#E8A94A;--bad:#FF7A6E;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;--bad-bg:#FF7A6E1F}}
-#sys,#ports,#clipset{padding:18px 22px 40px}
-body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=clipset] #clipset{display:block}
+#sys,#ports,#clipset,#set,#aiport{padding:18px 22px 40px}
+body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=clipset] #clipset,body[data-tab=set] #set,body[data-tab=aiport] #aiport{display:block}
 /* ---------- Clip (clipboard stack, history from the app, RAM only) ----------
    Two panes that fit the 600 px panel: a compact list (only it scrolls) and the chosen clip in full. */
 body[data-tab=clip] #clip{display:flex}
@@ -173,14 +251,9 @@ body[data-tab=vault] #vault{display:flex}
 #vault{height:100%;flex-direction:column;gap:10px;padding:16px 20px 14px;box-sizing:border-box}
 #vaultN{font:600 11.5px var(--mono);color:var(--mute);padding:1px 7px;border-radius:99px;background:var(--rule)}
 #vaultN:empty{display:none}
-/* One hue per kind of secret. None of them is red, orange, green or the teal accent: those already mean
-   danger, attention, done and "clickable" here. The label always sits next to the colour (not-color-alone). */
-:root{--k-api:#3352D6;--k-token:#7A3FC4;--k-pass:#B0286E;--k-conn:#0A6E9E;--k-pkey:#6E6500;--k-other:var(--mute)}
-@media (prefers-color-scheme:dark){:root{--k-api:#8EA2FF;--k-token:#C09BFF;--k-pass:#F383BD;--k-conn:#62BCE8;--k-pkey:#D3C45A}}
-[data-k=api-key]{--kc:var(--k-api)}[data-k=token]{--kc:var(--k-token)}[data-k=password]{--kc:var(--k-pass)}
-[data-k=connection]{--kc:var(--k-conn)}[data-k=private-key]{--kc:var(--k-pkey)}[data-k=other]{--kc:var(--k-other)}
+/* Kinds are told apart by the icon, not by hue: coloured type sank into the bezel. */
 .vault-kd{display:inline-flex;align-items:center;gap:4px;padding:1px 7px 1px 5px;border-radius:99px;font:600 11px/1.5 var(--sans);white-space:nowrap;
-  color:var(--kc);background:color-mix(in srgb,var(--kc) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--kc) 22%,transparent)}
+  color:var(--ink);background:var(--rule);box-shadow:inset 0 0 0 1px var(--line)}
 .vault-kd .i{width:12px;height:12px;color:currentColor}
 /* Row 1: search alone. Row 2: sort and "+ Add filter" (a list of kinds with colour and count). Row 3, only while
    filtering: the kinds that are on, as removable chips. An item shows when it has any of them (OR, as is usual). */
@@ -192,9 +265,9 @@ body[data-tab=vault] #vault{display:flex}
 .vault-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:-2px}   /* own row, only while filtering */
 #vaultChips > *{flex:none;white-space:nowrap}   /* id beats the chips' all:unset */
 .vault-chips .vault-kd{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:2px 9px 2px 7px;border-radius:99px;cursor:pointer;
-  font:600 12px var(--sans);color:var(--kc);background:color-mix(in srgb,var(--kc) 11%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--kc) 28%,transparent);
+  font:600 12px var(--sans);color:var(--ink);background:var(--rule);box-shadow:inset 0 0 0 1px var(--line);
   transition:background var(--dur-sm,.12s) ease,color var(--dur-sm,.12s) ease}
-.vault-chips .vault-kd:hover{background:color-mix(in srgb,var(--kc) 20%,transparent)}
+.vault-chips .vault-kd:hover{background:var(--hover)}
 .vault-chips .vault-kd:active{transform:scale(.97)}
 .vault-chips .vault-kd:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .vault-chips .x{font-size:13px;line-height:1;opacity:.75}
@@ -212,12 +285,16 @@ body[data-tab=vault] #vault{display:flex}
 .vault-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:4px;border-radius:11px;background:var(--surface);border:1px solid var(--line)}
 .vault-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px 7px 10px;border-radius:7px}
 .vault-row:hover,.vault-row:focus-within{background:var(--hover)}
-.vault-row .tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.vault-row .tx{min-width:0;display:flex;flex-direction:column;gap:2px;cursor:pointer}
 .vault-row .l1{display:flex;align-items:center;gap:6px;min-width:0}
 .vault-row .nm{font:600 12.5px/1.4 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
 .vault-row .kds{display:flex;gap:4px;flex:none}
 .vault-row .sub{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vault-row .act{display:flex;align-items:center;gap:4px}
+.vault-row .star{color:var(--ann);border-color:color-mix(in srgb,var(--ann) 55%,var(--line))}
+.vault-row .star .i{color:var(--ann)}
+.vault-row .star.on{background:color-mix(in srgb,var(--ann) 18%,var(--surface))}
+.vault-row .star.on .i{fill:currentColor}
 .btn.icon-only{padding:1px 5px;min-width:24px;min-height:24px;justify-content:center}
 .vault-empty{padding:28px 12px;text-align:center;color:var(--mute);font-size:12.5px}
 .vault-empty .btn{margin-top:10px}
@@ -229,7 +306,7 @@ body[data-tab=vault] #vault{display:flex}
 .sys-head h1 .i{width:17px;height:17px;color:var(--mute)}
 .sys-head .pill{margin-left:auto}
 .sys-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px 15px;display:flex;flex-direction:column;gap:10px;min-width:0;position:relative;overflow:hidden}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:14px 16px 15px;display:flex;flex-direction:column;gap:10px;min-width:0;position:relative;overflow:hidden}
 .card::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--lv,transparent)}
 .card[data-lv=ok]{--lv:var(--ok)}.card[data-lv=warn]{--lv:var(--warn)}.card[data-lv=bad]{--lv:var(--bad)}
 .card-h{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--mute)}
@@ -375,8 +452,8 @@ button.big.warn{color:var(--warn)}button.big.bad{color:var(--bad)}
 .content{min-width:0;min-height:0;overflow:auto}
 
 /* ---------- shared controls ---------- */
-.btn{position:relative;display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px 11px;font-size:13px;font-weight:500;cursor:pointer;line-height:1.5;white-space:nowrap;
-  box-shadow:0 1px 0 color-mix(in srgb,var(--ink) 5%,transparent);transition:transform var(--dur-xs) var(--ease-std),background var(--dur-sm) var(--ease-std)}
+.btn{position:relative;display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-ctrl);padding:4px 11px;font-size:13px;font-weight:500;cursor:pointer;line-height:1.5;white-space:nowrap;
+  box-shadow:var(--elev);transition:transform var(--dur-xs) var(--ease-std),background var(--dur-sm) var(--ease-std)}
 .btn .i{width:14px;height:14px;color:var(--mute)}
 .btn:hover{background:var(--hover)}
 .btn:active{transform:scale(.97)}   /* press-scale: feedback < 100 ms */
@@ -386,34 +463,34 @@ button.big.warn{color:var(--warn)}button.big.bad{color:var(--bad)}
 .btn.sm{padding:1px 8px;font-size:12.5px}
 /* touch-target-size: invisible hit area, the control keeps its look */
 .btn.sm::after,.seg button::after,.subtabs button::after,.jtabs button::after,.pill::after{content:"";position:absolute;inset:-3px 0}
-.inp,.sel{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:14px var(--mono)}
+.inp,.sel{background:var(--field);border:1px solid var(--line);border-radius:var(--r-ctrl);padding:6px 10px;font:14px var(--mono)}
 .inp::placeholder,.dt input::placeholder{color:var(--mute)}
 .inp:focus,.dt input:focus{outline:none;border-color:var(--acc);background:var(--surface);box-shadow:0 0 0 3px var(--acc-soft)}
-.seg{position:relative;display:inline-flex;padding:2px;gap:2px;border-radius:8px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
-.seg button{position:relative;display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:2px 10px;font-size:12.5px;font-weight:500;cursor:pointer;border-radius:6px;color:var(--mute)}
+.seg{position:relative;display:inline-flex;padding:2px;gap:2px;border-radius:var(--r-ctrl);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.seg button{position:relative;display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:2px 10px;font-size:12.5px;font-weight:500;cursor:pointer;border-radius:max(0px,calc(var(--r-ctrl) - 2px));color:var(--mute)}
 .seg button{z-index:1;transition:color var(--dur-md) var(--ease-std)}
 .seg button[aria-pressed=true]{color:var(--ink)}
 /* sliding background shared by .seg and .jtabs (tab-indicator-shared) */
-.slide-ind{position:absolute;z-index:0;border-radius:6px;background:var(--surface);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 18%,transparent);
+.slide-ind{position:absolute;z-index:0;border-radius:max(0px,calc(var(--r-ctrl) - 2px));background:var(--surface);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 18%,transparent);
   transition:left var(--dur-md) var(--ease-std),width var(--dur-md) var(--ease-std)}
 .tog{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute);cursor:pointer;user-select:none;min-height:24px}
 .tog input{accent-color:var(--acc);margin:0}
 .s{color:var(--s)} .m{color:var(--m)} .l{color:var(--l)}
 .ann{color:var(--mute);font-style:italic;padding-left:2ch;font-family:var(--mono)}
-kbd{font:12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface)}
+kbd{font:12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-kbd);padding:0 5px;background:var(--surface)}
 
 /* custom dropdown (custom-dropdown): the real <select> stays hidden and keeps .value + change events */
 .dd{position:relative;display:inline-block}
 .dd > select{display:none}
-.dd-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font:13px var(--sans);cursor:pointer;white-space:nowrap;max-width:100%}
+.dd-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px 0 10px;border:1px solid var(--line);border-radius:var(--r-ctrl);background:var(--surface);font:13px var(--sans);cursor:pointer;white-space:nowrap;max-width:100%}
 .dd-btn:hover{background:var(--hover)}
 .dd-btn .i{width:12px;height:12px;color:var(--mute);margin-left:auto}
 .dd-btn span{overflow:hidden;text-overflow:ellipsis}
 .dd.sm .dd-btn{height:26px;font-size:12.5px;padding:0 6px 0 8px}
-.dd-list{position:fixed;z-index:30;min-width:160px;max-height:260px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;
+.dd-list{position:fixed;z-index:30;box-sizing:border-box;min-width:160px;max-height:260px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;
   box-shadow:0 12px 32px -8px #0000004d,0 2px 6px #00000014;font-size:13px;transform-origin:top left;animation:ddIn var(--dur-md) var(--ease-in)}
 @keyframes ddIn{from{opacity:0;transform:scale(.97)}}   /* popover-origin-scale */
-.dd-list li{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.dd-list li{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 10px 6px 8px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dd-list li .i{width:13px;height:13px;visibility:hidden}
 .dd-list li[aria-selected=true]{font-weight:600}
 .dd-list li[aria-selected=true] .i{visibility:visible}
@@ -426,7 +503,7 @@ body[data-tab=json] #json{display:flex}
 /* NOW tab: the app lays its own web view (now/public/popover.html, served by now/server.js) over this area.
    An iframe cannot show it: WebKit leaves an http frame inside this file:// page blank. The page here only
    carries the states shown before that view is up: loading, and server down. */
-body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
+body[data-tab=now] #now,body[data-tab=nowsess] #now,body[data-tab=playground] #now{display:block;height:100%}
 .now-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute)}
 .now-state p{margin:0;max-width:44ch}
 .now-acts{display:flex;gap:8px}
@@ -460,7 +537,7 @@ body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 .tool{container-type:inline-size}
 @container (max-width:440px){.row{grid-template-columns:1fr;gap:2px}.row .hint{display:none}.tool .zrow .cpv{grid-column:1}}
 .cards > .tool.solo{grid-column:1 / -1}
-.tool{position:relative;background:var(--surface);border-radius:12px;box-shadow:var(--shadow);padding:14px 16px 16px;min-width:0}
+.tool{position:relative;background:var(--surface);border-radius:var(--r-card);box-shadow:var(--card-shadow);padding:14px 16px 16px;min-width:0}
 h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;display:flex;align-items:center;gap:9px}
 .chip{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--chip);color:var(--ink);flex:none}
 .chip .i{width:14px;height:14px}
@@ -479,7 +556,7 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .ring.wrap .pr{transition:none}
 .ring text{font:600 15px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
 .ring .u{font:500 9px var(--sans);fill:var(--mute)}
-.epoch{position:relative;display:block;font:650 44px/1.1 var(--mono);letter-spacing:-.035em;background:none;border:0;padding:0;margin:4px 0 6px;cursor:pointer;font-variant-numeric:tabular-nums;color:var(--ink);border-radius:6px}
+.epoch{position:relative;display:block;font:650 44px/1.1 var(--num);letter-spacing:-.035em;background:none;border:0;padding:0;margin:4px 0 6px;cursor:pointer;font-variant-numeric:tabular-nums;color:var(--ink);border-radius:6px}
 .epoch .tail{color:var(--acc)}
 .epoch:hover{opacity:.85}
 .hero-sub{position:relative;display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:12.5px}
@@ -496,7 +573,7 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .hero.pg h1 b{transition:none}
 .hero-top{position:absolute;right:16px;top:12px;z-index:2;display:flex;gap:6px;align-items:center}
 .hero-big{position:relative;display:block;margin:4px 0 6px;max-width:calc(100% - 300px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  font:650 40px/1.1 var(--mono);letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--pg,var(--ink)) 85%,var(--ink))}
+  font:650 40px/1.1 var(--num);letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--pg,var(--ink)) 85%,var(--ink))}
 .hero-big small{font:500 14px var(--sans);letter-spacing:0;color:var(--mute);margin-left:6px}
 .hero-big.word{font-family:var(--sans);font-size:32px;letter-spacing:-.02em}
 .hero-big.empty{font:500 22px/44px var(--sans);letter-spacing:0;color:var(--faint)}
@@ -506,10 +583,61 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .hero.pg .hs b{font:500 12.5px var(--sans);color:var(--ink)}.hero.pg .hs b.n{font-family:var(--mono)}
 .hero.pg .hs.warn b{color:var(--warn);font-weight:650}.hero.pg .hs.bad b{color:var(--bad);font-weight:650}
 .hero.pg .hc{color:var(--faint);overflow:hidden;text-overflow:ellipsis}
-#h-json{--pg:#2F6FD0}#h-enc{--pg:#5B57D6}#h-chain{--pg:#0E8FA8}#h-gen{--pg:#C0479B}#h-now{--pg:#7A4FD0}
+#h-json{--pg:#2F6FD0}#h-enc{--pg:#5B57D6}#h-chain{--pg:#0E8FA8}#h-gen{--pg:#C0479B}#h-now{--pg:#7A4FD0}#h-aiport{--pg:#7A4FD0}
 #h-sys{--pg:#2E9A5E}#h-ports{--pg:#13897A}#h-clip{--pg:#2B7FA8}#h-vault{--pg:#5E6E9A}#h-clipset{--pg:#6F7F2E}
 @media (prefers-color-scheme:dark){.hero-big{color:color-mix(in srgb,var(--pg,var(--ink)) 70%,#fff)}}
-#sys>.hero.pg,#ports>.hero.pg,#clipset>.hero.pg{margin:-18px -22px 16px}
+#sys>.hero.pg,#ports>.hero.pg,#clipset>.hero.pg,#set>.hero.pg,#aiport>.hero.pg{margin:-18px -22px 16px}
+.ai-d{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.ai-scene-box{position:relative;height:380px;border:1px solid var(--rule);border-radius:var(--r-card);background:radial-gradient(120% 90% at 40% 30%,color-mix(in srgb,var(--surface) 70%,var(--bg)),var(--bg));overflow:hidden}
+.ai-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ai-scene [data-id]{cursor:pointer}
+.ai-scene text{font-family:var(--sans);pointer-events:none}
+.ai-list{max-height:380px;overflow:auto;padding:1px 2px 1px 1px}
+.ai-grp{margin:0 0 6px;font-size:11px;font-weight:650;letter-spacing:.04em;color:var(--mute)}
+.ai-list>*+.ai-grp{margin-top:12px}
+.ai-node{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:8px 10px;margin:0 0 6px;transition:border-color var(--dur-sm) var(--ease-std)}
+.ai-node[data-plugged="0"]{background:transparent;border-style:dashed}
+.ai-node.sel{border-color:var(--acc)}
+.ai-node.flash{animation:aiFlash .9s var(--ease-std)}
+@keyframes aiFlash{from{box-shadow:0 0 0 1px var(--acc),0 0 0 4px var(--acc-soft)}to{box-shadow:0 0 0 1px transparent,0 0 0 4px transparent}}
+.ai-top{display:flex;align-items:center;gap:8px;margin:0 0 4px}
+.ai-node h3{flex:1;min-width:0;margin:0;font-size:13.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-logo{flex:none;width:20px;height:20px;border-radius:min(6px,var(--r-ctrl));display:grid;place-items:center;font:700 10px/1 var(--sans);color:#fff}
+.ai-node .ai-st{margin:0 0 2px}
+.ai-node .ai-url{margin:0}
+.ai-models{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.ai-chip{font:11.5px var(--mono);background:var(--chip);color:var(--ink);border-radius:var(--r-ctrl);padding:1px 6px}
+@media (max-width:760px){.ai-d{grid-template-columns:1fr}.ai-list{max-height:none}}
+@media (prefers-reduced-motion:reduce){.ai-node.flash{animation:none}}
+.ai-empty{margin:14px auto 0;color:var(--mute);font-size:12.5px;max-width:36ch;text-align:center}
+.ai-picks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.ai-picks button{min-height:64px;text-align:left;padding:10px 12px;font-weight:650}
+.ai-st{display:flex;align-items:flex-start;gap:8px;margin:0 0 6px;font-size:12.5px;line-height:1.4}
+.ai-st::before{content:"";width:12px;height:12px;margin-top:3px;flex:none;background:var(--img-ok) center/contain no-repeat}
+.ai-st.warn{color:var(--warn)}
+.ai-st.warn::before{background-image:var(--img-warn)}
+.ai-url{margin:0 0 8px;color:var(--mute);font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-acts{display:flex;flex-wrap:wrap;gap:6px}
+.ai-err{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin:0 0 12px;padding:14px 16px;border-radius:var(--r-card);background:var(--bad-bg);color:var(--bad)}
+.ai-err p{margin:0;max-width:52ch}
+#aiMsg:empty{display:none}
+.ai-back{position:fixed;inset:0;z-index:40;background:#0000004d;display:grid;place-items:center;padding:16px}
+.ai-back[hidden]{display:none}
+.ai-dlg{width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);color:var(--ink);border-radius:14px;padding:16px 16px 14px;box-shadow:var(--card-shadow)}
+.ai-dlg h2{margin:0 0 10px;font-size:16px}
+.ai-dlg .inp{width:100%;box-sizing:border-box;margin-bottom:2px}
+.ai-dlg .lab{margin-top:10px}
+.ai-dlg fieldset{border:0;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 14px}
+.ai-dlg legend{width:100%;padding:0;font-size:12px;font-weight:500;color:var(--mute)}
+.ai-dlg .seg{margin-top:4px}
+#aiEditKeyBox .dd{display:block}
+#aiEditKeyBox .dd-btn{width:100%;justify-content:space-between}
+.ai-dlg .seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 18%,transparent)}
+.ai-field-err{margin:4px 0 0;color:var(--bad);font-size:12.5px}
+.ai-dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+@media (prefers-color-scheme:dark){.btn.danger{color:#1a120f}}
+@media (max-width:720px){.ai-picks{grid-template-columns:1fr}}
 #clip>.hero.pg,#vault>.hero.pg{margin:-16px -20px 2px}
 #json>.hero.pg{margin:0 -20px}
 
@@ -740,7 +868,123 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   transition:background var(--dur-sm) var(--ease-std),color var(--dur-sm) var(--ease-std)}
 .kbtn .i{width:18px;height:18px}
 .kbtn .lang-t{font:600 12px var(--sans);letter-spacing:.04em}
+.kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
+#set .set-block{display:none}
+#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate{display:block}
+.set-block{margin:0;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card)}
+.set-block h2{margin:0 0 4px;font-size:15px;font-weight:650}
+.set-block .help{margin:0 0 12px;color:var(--mute)}
+.set-choice,.themes{display:flex;flex-wrap:wrap;gap:8px}
+.set-choice button[role=checkbox][aria-checked=false]{color:var(--mute)}
+.set-choice button[role=checkbox][aria-checked=true]{background:color-mix(in srgb,var(--acc) 16%,var(--field))}
+.lang-pair{display:flex;align-items:center;gap:8px}
+.lang-pair .dd{flex:1;min-width:0}
+.lang-pair .dd-btn{width:100%}
+.lang-arrow{color:var(--mute);font-size:16px}
+.dd-list.clip-key-pop{display:flex;flex-direction:column;overflow:hidden;max-height:320px;padding:8px}
+.clip-key-pop ul{flex:1 1 auto;min-height:0;overflow:auto;margin:6px 0 0;padding:0;list-style:none}
+.clip-key-pop .inp{width:100%;box-sizing:border-box}
+.clip-key-pop .help{margin:6px 2px 0}
+.set-choice button,.key-row .btn{min-height:32px}
+.set-choice button{border:1px solid var(--line);background:var(--field);border-radius:var(--r-ctrl);padding:6px 12px;cursor:pointer}
+.set-choice button[aria-checked=true]{border-color:var(--ink);font-weight:650;box-shadow:0 0 0 1px var(--ink)}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+.themes button{display:flex;flex-direction:column;align-items:stretch;gap:0;min-height:44px;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--field);cursor:pointer;text-align:left}
+.themes button[aria-checked=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.themes .tn{font-weight:650;display:flex;align-items:center;gap:6px;padding:7px 10px;border-top:1px solid var(--rule)}
+.themes .tn .i{margin-left:auto;opacity:0}
+.themes button[aria-checked=true] .tn .i{opacity:1}
+.set-err{margin:8px 0 0;color:var(--err)}
+/* ---- Settings: the layout explains, words only in hover hints ---- */
+/* Language: one segmented switch, the thumb slides to the picked side. */
+.lang-seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;border-radius:calc(var(--r-ctrl) + 3px);background:var(--chip);border:1px solid var(--line)}
+.lang-seg .seg-thumb{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 2);border-radius:var(--r-ctrl);background:var(--surface);box-shadow:0 1px 2px #0000002a,0 0 0 1px var(--line);transition:transform var(--dur-sm) var(--ease-std)}
+.lang-seg:has([data-lang=vi][aria-checked=true]) .seg-thumb{transform:translateX(100%)}
+.lang-seg button{all:unset;position:relative;z-index:1;cursor:pointer;min-width:104px;padding:7px 18px;border-radius:var(--r-ctrl);display:flex;flex-direction:column;align-items:center;gap:1px}
+.lang-seg button b{font:700 18px var(--sans);letter-spacing:.03em}
+.lang-seg button span{font-size:11.5px;color:var(--mute)}
+.lang-seg button[aria-checked=false] b{color:var(--mute)}
+.lang-seg button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+/* Theme: each card is a small drawing of the app in that theme (its type, corners, accent). */
+.tshot{display:flex;height:70px;background:var(--tb)}
+.tshot > i{width:14px;background:var(--tr)}
+.ts-sb{flex:1;min-width:0;padding:9px;display:flex;flex-direction:column;gap:6px}
+.ts-card{display:flex;align-items:center;gap:6px;padding:6px 7px;background:var(--ts);border-radius:var(--trc);box-shadow:0 0 0 1px var(--tl)}
+.ts-aa{font:700 13px var(--tf);color:var(--ti)}
+.ts-pill{margin-left:auto;width:20px;height:9px;border-radius:var(--tbr);background:var(--ta)}
+.ts-ln{height:4px;width:68%;border-radius:2px;background:var(--tl)}
+/* Shortcuts: each row reads as a sentence, keys drawn as keycaps; click the keys to change them. */
+.key-row{display:grid;grid-template-columns:minmax(150px,max-content) auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--rule)}
+.key-row:first-of-type{border-top:0}
+.kcaps{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:8px}
+.kcaps:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.kcap{box-sizing:border-box;min-width:26px;height:26px;padding:0 6px;display:inline-grid;place-items:center;font:600 12.5px var(--sans);border-radius:var(--r-kbd);background:var(--surface);border:1px solid var(--line);border-bottom-width:3px;color:var(--ink)}
+.kcaps:hover .kcap{border-color:var(--mute)}
+.kcj{font-size:11.5px;color:var(--mute)}
+.kcaps.listen .kcap{border-style:dashed;color:var(--mute)}
+.kar{color:var(--mute)}
+.kact{font-weight:550}
+.kslot{margin-left:auto;display:flex;align-items:center;gap:8px}
+.kslot[hidden]{display:none}
+.kdot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.key-row .key-reset{width:30px;padding:0;justify-content:center}
+/* Default gateway: a big port number next to the server state; a changed number shows old → new until restart. */
+.gate-live{display:flex;flex-direction:column;gap:12px}
+.gstat{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;padding:3px 9px;border-radius:99px;background:var(--chip);color:var(--mute)}
+.gstat[data-s=on]{background:var(--ok-bg);color:var(--ok)}
+.gstat[data-s=wait],.gstat[data-s=off]{background:var(--warn-bg);color:var(--warn)}
+.gstat[hidden]{display:none}
+.portflow{display:flex;align-items:baseline;gap:10px;font:700 30px/1.15 var(--num);letter-spacing:-.02em}
+.portflow s{color:var(--mute);font-weight:500;text-decoration-thickness:2px}
+.portflow s[hidden],.pf-ar[hidden]{display:none}
+.pf-ar{color:var(--mute);font-size:20px}
+.pf-in{all:unset;width:5.2ch;font:inherit;color:var(--ink);border-bottom:2px dashed var(--line)}
+.pf-in:hover{border-bottom-color:var(--mute)}
+.pf-in:focus{border-bottom:2px solid var(--acc)}
+.pf-in:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:2px}
+.pf-in[aria-invalid=true]{border-bottom-color:var(--err)}
+/* Kho settings: a sentence, two zones (on this Mac / over the internet), switches with their effect. */
+.kset{padding:2px 16px}
+.kblk{padding:14px 0;border-top:1px solid var(--rule)}
+.kblk:first-child{border-top:0}
+.ksent{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.ksent .dd-btn{font-weight:600;min-width:128px}
+#clipSwap[aria-disabled=true]{color:var(--mute);cursor:not-allowed;background:transparent}
+.khint{margin:8px 0 0;font-size:12px;color:var(--mute)}
+.mzones{display:grid;grid-template-columns:auto minmax(0,1fr);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+.mz-l{display:flex;align-items:center;gap:6px;padding:0 12px;font-size:12px;font-weight:650;color:var(--mute);background:var(--chip);border-right:1px solid var(--line);white-space:nowrap}
+.mz-r{min-width:0;padding:8px;display:flex;flex-direction:column;gap:6px}
+.mz-l.net,.mz-r.net{border-top:1px dashed var(--mute)}
+.mcard{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:7px 10px;border-radius:var(--r-ctrl);border:1px solid var(--line);background:var(--surface)}
+.mname{font-weight:600;flex:none}
+.keychip{all:unset;box-sizing:border-box;cursor:pointer;margin-left:auto;min-width:min(100%,150px);max-width:100%;display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 9px;border-radius:6px;background:var(--chip);font:12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.keychip > span{overflow:hidden;text-overflow:ellipsis}
+.keychip:hover{box-shadow:inset 0 0 0 1px var(--mute)}
+.keychip.missing{background:var(--warn-bg);color:var(--warn);font:600 12px var(--sans)}
+.keychip:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.mcard[data-off] .mname,.mcard[data-off] .keychip{opacity:.55}
+.tgl{appearance:none;-webkit-appearance:none;margin:0;padding:0;border:0;flex:none;position:relative;width:32px;height:20px;border-radius:99px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--mute);cursor:pointer;transition:background var(--dur-sm) var(--ease-std)}
+.tgl::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--mute);transition:transform var(--dur-sm) var(--ease-std),background var(--dur-sm)}
+.tgl[aria-checked=true]{background:var(--acc);box-shadow:none}
+.tgl[aria-checked=true]::after{transform:translateX(12px);background:#fff}
+.tgl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.krow2{display:flex;align-items:center;gap:12px;padding:6px 0}
+.krow2 .kt{flex:1;cursor:pointer}
+.kfx{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--mute)}
+.kfx .i{width:14px;height:14px}
+
+/* Hover hints: the label stays short, the detail shows on hover or keyboard focus, one idea per line.
+   The bubble is display:none while hidden so it never widens the page (an invisible max-content box still scrolls). */
+.tipped{text-decoration:underline dotted color-mix(in srgb,var(--mute) 80%,transparent);text-underline-offset:3px;text-decoration-thickness:1px;cursor:help}
+[data-tip]{position:relative}
+[data-tip]::after{content:attr(data-tip);display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:30;width:max-content;max-width:min(300px,70vw);
+  white-space:pre-line;text-align:left;padding:7px 10px;border-radius:8px;background:#2A2E34;color:#fff;font:500 12px/1.5 var(--sans);letter-spacing:0;
+  text-transform:none;box-shadow:0 4px 14px #0000003d;pointer-events:none}
+[data-tip]:hover::after,[data-tip]:focus-visible::after{display:block}
+.set-block h2{display:flex;align-items:center;margin:0 0 12px}
+.set-block h2 .tipped{font:inherit}
+
 .kbtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .kbtn::after{content:attr(aria-label);position:absolute;left:calc(100% + 10px);top:50%;transform:translate(-4px,-50%);padding:4px 9px;border-radius:7px;
   background:#2A2E34;color:#fff;font:500 12px var(--sans);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity var(--dur-sm) var(--ease-in),transform var(--dur-sm) var(--ease-in);box-shadow:0 4px 14px #0000003d}
@@ -780,37 +1024,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .cron-fields span{display:block;font-size:11.5px;color:var(--mute)}
 .curl-note{margin:8px 0 0}
 
-/* ---------- Liquid Glass (macOS 26/27) ----------
-   HIG Materials: glass is for the navigation layer only, never the content layer.
-   The menu bar app puts an NSGlassEffectView (regular) under this page and sets html.glass (DevTools.swift);
-   the page column then goes transparent so that glass shows, while the rail and the content column stay solid.
-   A web page cannot draw real glass: backdrop-filter only sees web content, never the desktop.
-   Reduce Transparency or Increase Contrast: the app removes html.glass (it watches the macOS settings), so every
-   surface stays solid (contrast-aa). Not a media query: WKWebView answers false to prefers-reduced-transparency,
-   whatever its value, so a query here would never turn glass on. */
-  html.glass body{background:transparent}
-  html.glass .content{background:var(--bg)}
-  /* The rail keeps its dark solid strip (chosen 09/12, option C): it is the top level, the page column under it is the
-     second level, and two different materials keep the two levels apart. Only the page column shows the glass. */
-  html.glass .subnav{background:transparent;border-right:0;box-shadow:inset -1px 0 0 color-mix(in srgb,var(--ink) 10%,transparent)}
-  html.glass .subnav a:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
-  html.glass .subnav a[aria-current=page]{background:color-mix(in srgb,var(--ink) 10%,transparent)}
-  html.glass .subnav a .cnt .pv{box-shadow:none}
-
-  /* Floating layers (dropdown, explanation bubble, ⌘K, toast): one glass recipe.
-     They sit over web content, so backdrop-filter is honest here. The fill stays at least 86% / 94% opaque so that
-     --mute text keeps 4.5:1 even over black or white; the look comes from the light top edge and the dark rim (27 style). */
-  html.glass :is(.dd-list,.tip,.pal,#toast){
-    --glass-fill:color-mix(in srgb,var(--surface) 86%,transparent);
-    --glass-rim:0 0 0 1px rgb(0 0 0 / .14);--glass-top:inset 0 1px 0 rgb(255 255 255 / .9);
-    background:var(--glass-fill);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);border-color:transparent}
-  @media (prefers-color-scheme:dark){html.glass :is(.dd-list,.tip,.pal,#toast){
-    --glass-fill:color-mix(in srgb,var(--surface) 94%,transparent);
-    --glass-rim:0 0 0 1px rgb(0 0 0 / .6);--glass-top:inset 0 1px 0 rgb(255 255 255 / .14)}}
-  html.glass .dd-list{box-shadow:var(--glass-top),var(--glass-rim),0 10px 28px -8px rgb(0 0 0 / .25)}
-  html.glass .tip{box-shadow:var(--glass-top),var(--glass-rim),0 18px 48px -12px rgb(0 0 0 / .35)}
-  html.glass .pal{box-shadow:var(--glass-top),var(--glass-rim),0 24px 60px -12px #00000066}
-  html.glass #toast{color:var(--ink);box-shadow:var(--glass-top),var(--glass-rim),0 8px 24px -8px rgb(0 0 0 / .3)}
 </style>
 </head>
 <body data-tab="ts">
@@ -834,6 +1047,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-id" viewBox="0 0 16 16"><rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M4.5 6.5v3M7 6.5v3h1.2a1.5 1.5 0 0 0 0-3z"/><path d="M11 6.5h1.5M11 9.5h1.5"/></symbol>
   <symbol id="i-db" viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></symbol>
   <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="8" r="2.75"/><path d="M7.75 8h6.5M12 8v2.5M10 8v1.75"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 1.8 9.7 6.1h4.6L10.6 8.8l1.2 4.4L8 10.7 4.2 13.2l1.2-4.4L1.7 6.1h4.6z"/></symbol>
   <symbol id="i-hash" viewBox="0 0 16 16"><path d="M3 6h10.5M2.5 10H13M6.5 2.5l-1 11M10.5 2.5l-1 11"/></symbol>
   <symbol id="i-paste" viewBox="0 0 16 16"><rect x="3.5" y="2.75" width="9" height="11.5" rx="1.5"/><path d="M6 2.75h4v2H6z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.5a1 1 0 0 1 1-1h6.5"/></symbol>
@@ -863,7 +1077,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-term" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M4.5 6.25l2 1.75-2 1.75M8.25 10h3.25"/></symbol>
   <symbol id="i-apps" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 4.5h6M12 4.5h1.5M2.5 11.5h1.5M7.5 11.5h6"/><circle cx="10.25" cy="4.5" r="1.75"/><circle cx="5.75" cy="11.5" r="1.75"/></symbol>
-  <symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
+  <symbol id="i-mac" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M6 14h4M8 11v3"/></symbol><symbol id="i-cloud" viewBox="0 0 16 16"><path d="M4.5 12.5h7a2.8 2.8 0 0 0 .4-5.6A4 4 0 0 0 4.2 7.6a2.5 2.5 0 0 0 .3 4.9Z"/></symbol><symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
 </svg>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <pattern id="pat-json" width="44" height="30" patternUnits="userSpaceOnUse"><text x="4" y="20" font-family="ui-monospace,Menlo" font-size="15" fill="var(--grid)">{ }</text></pattern>
@@ -877,6 +1091,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <pattern id="pat-clip" width="72" height="56" patternUnits="userSpaceOnUse"><g fill="none" stroke="var(--grid)" stroke-width="1.1"><rect x="8" y="9" width="34" height="24" rx="4"/><rect x="12" y="5" width="34" height="24" rx="4" fill="var(--surface)"/><path d="M18 13h18M18 18h12" stroke-linecap="round"/></g></pattern>
   <pattern id="pat-vault" width="40" height="40" patternUnits="userSpaceOnUse"><g fill="none" stroke="var(--grid)" stroke-width="1.1"><circle cx="20" cy="16" r="6"/><path d="M20 22v8" stroke-linecap="round"/></g></pattern>
   <pattern id="pat-clipset" width="48" height="30" patternUnits="userSpaceOnUse"><g fill="none" stroke="var(--grid)" stroke-width="1.1"><path d="M4 9h14M28 9h16M4 21h4M18 21h26" stroke-linecap="round"/><circle cx="23" cy="9" r="3"/><circle cx="13" cy="21" r="3"/></g></pattern>
+  <pattern id="pat-set" width="48" height="30" patternUnits="userSpaceOnUse"><g fill="none" stroke="var(--grid)" stroke-width="1.1"><path d="M4 8h16M4 15h10M4 22h13" stroke-linecap="round"/><circle cx="32" cy="8" r="3"/><circle cx="26" cy="15" r="3"/><circle cx="34" cy="22" r="3"/></g></pattern>
 </defs></svg>
 <nav class="rail" aria-label="Tools">
   <span class="logo" aria-hidden="true">{ }</span>
@@ -892,7 +1107,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </div>
   <span class="sp"></span>
   <button type="button" class="kbtn" id="palBtn" aria-label="Command bar (⌘K)" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
-  <button type="button" class="kbtn" id="langBtn" data-no-tr><span class="lang-t" aria-hidden="true"></span></button>
+  <button type="button" class="kbtn" id="setBtn" aria-label="Settings"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></button>
   <button class="mini" id="mini" hidden aria-label="Open the System tab">
     <span class="mini-i">CPU<span class="mini-v" id="miniCpu"></span><span class="meter" id="miniCpuBar"></span></span>
     <span class="mini-i">RAM<span class="mini-v" id="miniRam"></span><span class="meter" id="miniRamBar"></span></span>
@@ -908,11 +1123,17 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#generate" data-tab="gen" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Generate</a>
   <a href="#now" data-tab="now" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Overview</a>
   <a href="#sessions" data-tab="nowsess" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Sessions<span class="cnt" id="sessNav"></span></a>
+  <a href="#ai-port" data-tab="aiport" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>AI port</a>
+  <a href="#playground" data-tab="playground" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Playground</a>
   <a href="#system" data-tab="sys" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg>System</a>
   <a href="#ports" data-tab="ports" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Open ports<span class="cnt" id="portsNav"></span></a>
   <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>History</a>
   <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Vault</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="lang" hidden><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Language</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="gate" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Default gateway</a>
 </nav>
 <div class="content" id="content">
 
@@ -1211,6 +1432,125 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </div>
 </main>
 
+<main id="aiport" class="view page">
+  <section class="hero pg" id="h-aiport"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-now)"/></svg><div class="hero-top"><button type="button" class="btn sm" id="aiCopy" disabled><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Copy address</button><button type="button" class="btn sm pri" id="aiAdd" disabled><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add node…</button></div><h1><b>AI port</b> · <span data-hl>Plugged in</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <div id="aiMsg" role="status"></div>
+  <p class="vh" id="aiLead">Plugged nodes stand on the rack, wired to the port. The others wait on the shelf in front.</p>
+  <div class="ai-d" id="aiBoard">
+    <div class="ai-scene-box"><svg class="ai-scene" id="aiScene" aria-hidden="true" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="ai-list" id="aiList"></div>
+  </div>
+</main>
+<div class="ai-back" id="aiNodeBack" hidden>
+  <div class="ai-dlg" id="aiNodeDlg" role="dialog" aria-modal="true" aria-labelledby="aiNodeTitle">
+    <h2 id="aiNodeTitle">Add to the port</h2>
+    <div class="ai-picks" id="aiPicks">
+      <button type="button" class="btn" data-pick="openrouter">OpenRouter</button>
+      <button type="button" class="btn" data-pick="claude">Claude</button>
+      <button type="button" class="btn" data-pick="local">Ollama local</button>
+      <button type="button" class="btn" data-pick="custom">Another port</button>
+    </div>
+    <form id="aiNodeForm">
+      <div id="aiFields" hidden>
+      <label class="lab" for="aiNodeId">Name</label>
+      <input class="inp" id="aiNodeId" required aria-required="true" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="e.g. box">
+      <p class="ai-field-err" id="aiNodeIdErr" hidden></p>
+      <label class="lab" for="aiNodeUrl">Address</label>
+      <input class="inp" id="aiNodeUrl" type="url" required aria-required="true" autocomplete="off" spellcheck="false" placeholder="e.g. http://127.0.0.1:8188/v1">
+      <p class="ai-field-err" id="aiNodeUrlErr" hidden></p>
+      <span class="lab" id="aiNodeModeLab">Kind</span>
+      <div class="seg" id="aiNodeMode" role="group" aria-labelledby="aiNodeModeLab">
+        <button type="button" aria-pressed="true" data-mode="key">API key</button>
+        <button type="button" aria-pressed="false" data-mode="local">On this Mac</button>
+      </div>
+      <span class="lab" id="aiNodeAdLab">Talks like</span>
+      <div class="seg" id="aiNodeAdapter" role="group" aria-labelledby="aiNodeAdLab">
+        <button type="button" aria-pressed="true" data-adapter="openai">OpenAI</button>
+        <button type="button" aria-pressed="false" data-adapter="anthropic">Claude</button>
+      </div>
+      <label class="lab" for="aiNodeModel">Model</label>
+      <input class="inp" id="aiNodeModel" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="e.g. your-image-model">
+      <p class="help" id="aiNodeModelHelp">Leave this empty for a Mac node. Call it as the node name, a slash, then the model name.</p>
+      <p class="ai-field-err" id="aiNodeModelErr" hidden></p>
+      <fieldset>
+        <legend>Can do</legend>
+        <label class="tog"><input type="checkbox" name="aiCap" value="language" checked>Language</label>
+        <label class="tog"><input type="checkbox" name="aiCap" value="image">Image</label>
+        <label class="tog"><input type="checkbox" name="aiCap" value="video">Video</label>
+      </fieldset>
+      <p class="ai-field-err" id="aiNodeCapErr" hidden></p>
+      <p class="help" id="aiNodeHint" role="status"></p>
+      <div class="ai-dlg-acts">
+        <button type="button" class="btn" id="aiNodeKeep">Leave on shelf</button>
+        <button type="submit" class="btn pri" id="aiNodeSave">Plug in</button>
+      </div>
+      </div>
+      <div class="ai-dlg-acts">
+        <button type="button" class="btn" id="aiNodeCancel">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div class="ai-back" id="aiKeyBack" hidden>
+  <div class="ai-dlg" id="aiKeyDlg" role="dialog" aria-modal="true" aria-labelledby="aiKeyTitle">
+    <h2 id="aiKeyTitle">Enter key</h2>
+    <p class="help" id="aiKeyHelp">The key stays in memory until NOW restarts. It is not written to a file.</p>
+    <form id="aiKeyForm">
+      <label class="lab" for="aiKeyInput">API key</label>
+      <input class="inp" id="aiKeyInput" type="password" required aria-required="true" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="e.g. sk-or-…">
+      <p class="ai-field-err" id="aiKeyErr" hidden></p>
+      <p class="help" id="aiKeyHint" role="status"></p>
+      <div class="ai-dlg-acts">
+        <button type="button" class="btn" id="aiKeyCancel">Cancel</button>
+        <button type="submit" class="btn pri" id="aiKeySave">Save key</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div class="ai-back" id="aiEditBack" hidden>
+  <div class="ai-dlg" id="aiEditDlg" role="dialog" aria-modal="true" aria-labelledby="aiEditTitle">
+    <h2 id="aiEditTitle">Edit</h2>
+    <p class="help" id="aiEditKind"></p>
+    <form id="aiEditForm">
+      <label class="lab" for="aiEditUrl">Address</label>
+      <input class="inp" id="aiEditUrl" type="url" required aria-required="true" autocomplete="off" spellcheck="false" placeholder="e.g. http://127.0.0.1:11434/v1">
+      <p class="ai-field-err" id="aiEditUrlErr" hidden></p>
+      <label class="lab" for="aiEditModel">Model</label>
+      <input class="inp" id="aiEditModel" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="e.g. llama3">
+      <p class="help" id="aiEditModelHelp"></p>
+      <p class="ai-field-err" id="aiEditModelErr" hidden></p>
+      <fieldset>
+        <legend>Can do</legend>
+        <label class="tog"><input type="checkbox" name="aiEditCap" value="language" checked>Language</label>
+        <label class="tog"><input type="checkbox" name="aiEditCap" value="image">Image</label>
+        <label class="tog"><input type="checkbox" name="aiEditCap" value="video">Video</label>
+      </fieldset>
+      <p class="ai-field-err" id="aiEditCapErr" hidden></p>
+      <div id="aiEditKeyBox">
+        <span class="lab" id="aiEditKeyLab">API key</span>
+        <p class="help" id="aiEditKeyState"></p>
+        <span class="dd"><button type="button" class="dd-btn" id="aiVaultBtn" aria-haspopup="listbox" aria-expanded="false"><span id="aiVaultShown"></span><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button></span>
+        <input type="hidden" id="aiVaultName" value="">
+      </div>
+      <p class="help" id="aiEditHint" role="status"></p>
+      <div class="ai-dlg-acts">
+        <button type="button" class="btn" id="aiEditCancel">Cancel</button>
+        <button type="submit" class="btn pri" id="aiEditSave">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div class="ai-back" id="aiAskBack" hidden>
+  <div class="ai-dlg" id="aiAsk" role="alertdialog" aria-modal="true" aria-labelledby="aiAskTitle" aria-describedby="aiAskBody">
+    <h2 id="aiAskTitle"></h2>
+    <p id="aiAskBody"></p>
+    <div class="ai-dlg-acts">
+      <button type="button" class="btn" id="aiAskStay">Stay</button>
+      <button type="button" class="btn danger" id="aiAskGo">Continue</button>
+    </div>
+  </div>
+</div>
+
 <main id="clip" class="view page">
   <section class="hero pg" id="h-clip"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-clip)"/></svg><div class="hero-top"><button class="btn sm" id="clipPause" type="button"></button><button class="btn sm" id="clipClear" type="button"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Delete all</button></div><h1><b>History</b> · <span data-hl>Kept</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div id="clipWarn"></div>
@@ -1232,18 +1572,67 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </div>
   <div class="vault-chips" id="vaultChips" role="group" aria-label="Active filters"></div>
   <ul class="vault-list" id="vaultList" aria-label="Vault items"></ul>
-  <p class="help vault-help">Values stay in the Keychain and are never shown here. Every use, edit or delete asks for Touch ID or your Mac password; after copying, the clipboard clears itself in 45 seconds.</p>
+  <p class="help vault-help">Values stay in the Keychain and are never shown here. A key already chosen for translation is used and copied without asking. Every other copy, and every edit or delete, asks for Touch ID or your Mac password; after copying, the clipboard clears itself in 45 seconds.</p>
 </main>
 <main id="clipset" class="view page">
   <section class="hero pg" id="h-clipset"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-clipset)"/></svg><div class="hero-top"></div><h1><b>Clipboard settings</b> · <span data-hl>Translate with</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
-  <section class="clip-foot card" aria-label="Clipboard settings">
-    <label class="chk"><input type="checkbox" id="clipAuto">Auto-paste on select</label>
-    <label class="chk"><input type="checkbox" id="clipLock">Clear when the Mac locks</label>
-    <span class="sep" aria-hidden="true"></span>
-    <span class="grp">Translate (<kbd id="clipTrKey"></kbd>) with
-      <span class="seg" id="clipEng" role="group" aria-label="Translation source"><button type="button" data-v="apple">Apple, offline</button><button type="button" data-v="haiku">Claude Haiku</button></span>
-      <button class="btn sm" id="clipKey" type="button"></button></span>
-    <p class="help" id="clipHelp"></p>
+  <section class="kset card" aria-label="Clipboard settings">
+    <div class="kblk">
+      <p class="ksent"><span id="clipFromW" data-no-tr></span>
+        <span class="dd"><button type="button" class="dd-btn" id="clipFrom" aria-haspopup="listbox" aria-expanded="false"><span></span><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button></span>
+        <span id="clipToW" data-no-tr></span>
+        <span class="dd"><button type="button" class="dd-btn" id="clipTo" aria-haspopup="listbox" aria-expanded="false"><span></span><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button></span>
+        <button type="button" class="btn sm icon-only" id="clipSwap" aria-label="Swap languages" data-tip="Swap languages"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg></button></p>
+      <p class="khint" id="clipLangLabel" data-no-tr></p>
+    </div>
+    <div class="kblk">
+      <div class="mzones" id="clipEng" role="group" aria-label="Translation models">
+        <span class="mz-l tipped" tabindex="0" id="clipZoneMac"><svg class="i" aria-hidden="true"><use href="#i-mac"/></svg>On this Mac</span><div class="mz-r" data-zone="mac"></div>
+        <span class="mz-l net tipped" tabindex="0" id="clipZoneNet"><svg class="i" aria-hidden="true"><use href="#i-cloud"/></svg>Over the internet</span><div class="mz-r net" data-zone="net"></div>
+      </div>
+    </div>
+    <div class="kblk">
+      <div class="krow2"><label class="kt" for="clipAuto">Auto-paste on select</label><span class="kfx" id="clipAutoFx"><svg class="i" aria-hidden="true"><use href="#i-paste"/></svg><span>into the app you are typing in</span></span><button class="tgl" type="button" role="switch" aria-checked="false" id="clipAuto"></button></div>
+      <div class="krow2"><label class="kt" for="clipLock"><span class="tipped" id="clipHelp">Clear when the Mac locks</span></label><span class="kfx" aria-hidden="true"><svg class="i"><use href="#i-lock"/></svg>→<svg class="i"><use href="#i-trash"/></svg></span><button class="tgl" type="button" role="switch" aria-checked="false" id="clipLock"></button></div>
+    </div>
+  </section>
+</main>
+<main id="set" class="view page" data-sec="lang">
+  <section class="hero pg" id="h-set"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-set)"/></svg><div class="hero-top"></div><h1><b>Settings</b> · <span data-hl>Language</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <section class="set-block" id="set-lang" aria-labelledby="setLangH">
+    <h2 id="setLangH"><span class="tipped" tabindex="0" data-tip="The panel, the menu and NOW use this language.">Language</span></h2>
+    <div class="lang-seg" id="setLang" role="radiogroup" aria-label="Language">
+      <span class="seg-thumb" aria-hidden="true"></span>
+      <button type="button" role="radio" data-lang="en" data-no-tr><b>EN</b><span>English</span></button>
+      <button type="button" role="radio" data-lang="vi" data-no-tr><b>VI</b><span>Tiếng Việt</span></button>
+    </div>
+  </section>
+  <section class="set-block" id="set-theme" aria-labelledby="setThemeH">
+    <h2 id="setThemeH"><span class="tipped" tabindex="0" data-tip="Each theme changes the type, the corners and how controls are drawn.">Theme</span></h2>
+    <div class="themes" id="setThemes" role="radiogroup" aria-label="Theme">
+      <button type="button" role="radio" data-theme="system" data-tip="Follows the appearance of this Mac"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#F2F3F5;--ts:#FFFFFF;--ti:#1A1D21;--ta:#0B7A83;--tl:#DADDE2;--tr:#1C1F24;--trc:6px;--tbr:5px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">System<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+      <button type="button" role="radio" data-theme="paper" data-tip="Serif and flat rules, always light"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#F3F4F1;--ts:#FBFBFA;--ti:#1C1E1A;--ta:#1F4D3A;--tl:#D5D8D2;--tr:#1A1E1C;--trc:0;--tbr:0;--tf:Palatino,Georgia,serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Paper<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+      <button type="button" role="radio" data-theme="carbon" data-tip="Monospace and square, always dark"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#17191C;--ts:#212429;--ti:#E4E7EB;--ta:#3FB8C1;--tl:#32363C;--tr:#0F1113;--trc:2px;--tbr:2px;--tf:ui-monospace,Menlo,monospace"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Carbon<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+      <button type="button" role="radio" data-theme="phosphor" data-tip="Terminal: square, with a green glow"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#0E1411;--ts:#15201B;--ti:#E5F6EC;--ta:#3DDC97;--tl:#24352C;--tr:#0A100E;--trc:0;--tbr:0;--tf:ui-monospace,Menlo,monospace"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Phosphor<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+      <button type="button" role="radio" data-theme="dusk" data-tip="Rounded controls and a soft shadow"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#141722;--ts:#1C2233;--ti:#E7EAF6;--ta:#8EB4FF;--tl:#2C3348;--tr:#0E1018;--trc:10px;--tbr:99px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Dusk<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+    </div>
+  </section>
+  <section class="set-block" id="set-keys" aria-labelledby="setKeysH">
+    <h2 id="setKeysH"><span class="tipped" tabindex="0" data-tip="Pick a chord with at least one of Command, Option, Control or Shift.">Shortcuts</span></h2>
+    <div class="key-row" data-id="open"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open Dev Tools</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <div class="key-row" data-id="clip"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open History; tap again to step back, release to paste</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <div class="key-row" data-id="translate"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">translate the selected text</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <div class="key-row" data-id="palette"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open the command bar</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <p class="set-err" id="setKeyErr" role="alert" hidden></p>
+  </section>
+  <section class="set-block" id="set-gate" aria-labelledby="setGateH">
+    <h2 id="setGateH"><span class="tipped" tabindex="0" data-tip="The AI port and MCP share this number.&#10;MCP is at /mcp on the same process.&#10;A new port is used after the server starts again.">Default gateway</span></h2>
+    <div class="gate-live">
+      <div class="line"><span class="gstat" id="gateStat" hidden></span><button class="btn sm url-copy" id="gateCopy" type="button" aria-label="Copy MCP address" data-tip="Copy MCP address"><code id="mcpUrl">http://127.0.0.1:4400/mcp</code><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+      <div class="portflow"><s id="gateOld" hidden></s><span class="pf-ar" id="gateArrow" aria-hidden="true" hidden>→</span><input class="pf-in" id="gatePort" type="text" inputmode="numeric" pattern="[0-9]*" value="4400" aria-label="Port" placeholder="e.g. 4400" autocomplete="off" spellcheck="false"></div>
+      <div class="line" id="gateAct" hidden><button class="btn sm pri" id="gateSave" type="button">Save and restart</button><button class="btn sm" id="gateUndo" type="button">Cancel</button></div>
+    </div>
+    <p class="set-err" id="gateErr" role="alert" hidden></p>
   </section>
 </main>
 <main id="sys" class="view page">
@@ -1374,7 +1763,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <kbd>Esc</kbd>
   </div>
   <ul id="palList" role="listbox" aria-label="Results"></ul>
-  <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> select</span><span><kbd>↩</kbd> copy or open</span><span><kbd>⌘K</kbd> open and close</span></div>
+  <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> select</span><span><kbd>↩</kbd> copy or open</span><span><kbd id="palHot" data-no-tr>⌘K</kbd> open and close</span></div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -1392,6 +1781,24 @@ const LOC = LANG === 'vi' ? 'vi-VN' : 'en-GB';   // numbers and dates, same choi
 const plural = (n, one, many = one + 's') => n === 1 ? one : many;
 document.documentElement.lang = LANG;
 const VI_STATIC = {
+  "open Dev Tools": "mở Dev Tools",
+  "open History; tap again to step back, release to paste": "mở Lịch sử; bấm tiếp để lùi, thả để dán",
+  "translate the selected text": "dịch chữ đang bôi đen",
+  "open the command bar": "mở thanh lệnh",
+  "Reset to default": "Đặt lại mặc định",
+  "Save and restart": "Lưu và chạy lại",
+  "e.g. 4400": "VD: 4400",
+  "Swap languages": "Đảo chiều",
+  "On this Mac": "Trên máy",
+  "Over the internet": "Qua mạng",
+  "Translation models": "Model dịch",
+  "into the app you are typing in": "vào app đang gõ",
+  "The panel, the menu and NOW use this language.": "Bảng, menu và NOW dùng ngôn ngữ này.",
+  "Each theme changes the type, the corners and how controls are drawn.": "Mỗi giao diện đổi kiểu chữ, độ bo góc và cách vẽ nút.",
+  "Pick a chord with at least one of Command, Option, Control or Shift.": "Tổ hợp cần ít nhất một phím Command, Option, Control hoặc Shift.",
+  "The AI port and MCP share this number.\nMCP is at /mcp on the same process.\nA new port is used after the server starts again.": "AI port và MCP dùng chung cổng này.\nMCP ở /mcp trên cùng tiến trình.\nCổng mới có hiệu lực sau khi server chạy lại.",
+  "Translate": "Dịch",
+  "Models": "Model",
 /*@VI_STATIC@*/
   ") with": ") bằng",
   "1 day": "1 ngày",
@@ -1413,7 +1820,62 @@ const VI_STATIC = {
   "Address": "Địa chỉ",
   "Add…": "Thêm…",
   "AI": "AI",
+  "AI port": "Cổng AI",
+  "Default gateway": "Cổng mặc định",
+  "The AI port and MCP share this number. MCP is at /mcp on the same process. A new port is used after the server starts again.": "Cổng AI và MCP dùng chung một số. MCP nằm ở /mcp trên cùng process. Cổng mới có hiệu lực sau khi server khởi động lại.",
+  "Copy MCP address": "Chép địa chỉ MCP",
+  "Restart AI port": "Khởi động lại cổng AI",
+  "Saved. Restart the process to use the new port.": "Đã lưu. Khởi động lại process để dùng cổng mới.",
+  "Saved.": "Đã lưu.",
+  "Could not save.": "Không lưu được.",
+  "Open this page in Dev Tools to save the ports.": "Mở trang này trong Dev Tools để lưu cổng.",
+  "Port must be a number from 1024 to 65535.": "Cổng phải là số từ 1024 đến 65535.",
+  "Playground": "Sân thử",
   "AI: Claude projects and sessions": "AI: dự án và phiên Claude",
+  "Copy address": "Chép địa chỉ",
+  "Sources": "Nguồn",
+  "Plugged in": "Đang cắm",
+  "Add node…": "Thêm node…",
+  "Add node": "Thêm node",
+  "Not plugged": "Chưa cắm",
+  "Port": "Cổng",
+  "Plugged nodes stand on the rack, wired to the port. The others wait on the shelf in front.": "Node đang cắm đứng trên rack, có dây nối vào cổng. Node khác chờ trên kệ phía trước.",
+  "Add to the port": "Thêm vào cổng",
+  "Another port": "Cổng khác",
+  "Drop a node on the outlet.": "Thả node vào ổ cắm.",
+  "Nothing stored.": "Kho đang trống.",
+  "Keep": "Giữ",
+  "Replace": "Đổi",
+  "Remove": "Gỡ",
+  "New key": "Khóa mới",
+  "The new key stays in memory until NOW restarts. It is not written to a file.": "Khóa mới nằm trong bộ nhớ tới khi NOW khởi động lại. Không ghi ra file.",
+  "Edit": "Sửa",
+  "Save": "Lưu",
+  "e.g. http://127.0.0.1:11434/v1": "VD: http://127.0.0.1:11434/v1",
+  "e.g. llama3": "VD: llama3",
+  "e.g. box": "VD: box",
+  "e.g. http://127.0.0.1:8188/v1": "VD: http://127.0.0.1:8188/v1",
+  "e.g. your-image-model": "VD: your-image-model",
+  "e.g. sk-or-…": "VD: sk-or-…",
+  "Kind": "Kiểu",
+  "API key": "Khóa API",
+  "On this Mac": "Trên máy này",
+  "Talks like": "Nói chuyện kiểu",
+  "OpenAI": "OpenAI",
+  "Claude": "Claude",
+  "Model": "Model",
+  "Leave this empty for a Mac node. Call it as the node name, a slash, then the model name.": "Để trống nếu là máy này. Gọi bằng tên node, dấu gạch chéo, rồi tên model.",
+  "Can do": "Làm được",
+  "Image": "Ảnh",
+  "Video": "Video",
+  "Cancel": "Huỷ",
+  "Leave on shelf": "Để trên kệ",
+  "Plug in": "Cắm vào cổng",
+  "Enter key": "Nhập khóa",
+  "The key stays in memory until NOW restarts. It is not written to a file.": "Khóa nằm trong bộ nhớ tới khi NOW khởi động lại. Không ghi ra file.",
+  "Save key": "Lưu khóa",
+  "Stay": "Ở lại",
+  "Continue": "Tiếp tục",
   "Amount": "Số lượng",
   "Amount, in": "Số lượng, tính bằng",
   "Apple, offline": "Apple, offline",
@@ -1607,6 +2069,7 @@ const VI_STATIC = {
   "Translate (": "Dịch (",
   "Translate with": "Dịch bằng",
   "Translation source": "Nguồn dịch",
+  "Translation models. Every checked model translates.": "Model dịch. Mỗi model được tick đều được dịch.",
   "Tree view": "Dạng cây",
   "TRON": "TRON",
   "Type a command or paste a value": "Gõ lệnh hoặc dán giá trị",
@@ -1629,7 +2092,7 @@ const VI_STATIC = {
   "v4 random": "v4 ngẫu nhiên",
   "v7 time-ordered": "v7 theo thời gian",
   "Value": "Giá trị",
-  "Values stay in the Keychain and are never shown here. Every use, edit or delete asks for Touch ID or your Mac password; after copying, the clipboard clears itself in 45 seconds.": "Giá trị nằm trong Keychain, không hiện ở đây. Mỗi lần dùng, sửa hay xoá đều hỏi Touch ID hoặc mật khẩu máy; chép xong clipboard tự xoá sau 45 giây.",
+  "Values stay in the Keychain and are never shown here. A key already chosen for translation is used and copied without asking. Every other copy, and every edit or delete, asks for Touch ID or your Mac password; after copying, the clipboard clears itself in 45 seconds.": "Giá trị nằm trong Keychain, không hiện ở đây. Khóa đã chọn để dịch thì dùng và chép không cần hỏi. Mọi lần chép khác, và mọi lần sửa hay xoá, đều hỏi Touch ID hoặc mật khẩu máy; chép xong clipboard tự xoá sau 45 giây.",
   "Vault": "Két",
   "Vault items": "Các mục trong Két",
   "Version": "Phiên bản",
@@ -1641,8 +2104,35 @@ const VI_STATIC = {
   "Your Mac, drawn from live measurements": "Máy Mac của bạn, vẽ từ số đo trực tiếp",
   "Your ports": "Cổng của bạn",
   "· Unix right now": "· Unix lúc này",
+  "Language": "Ngôn ngữ",
+  "Theme": "Giao diện",
+  "Shortcuts": "Phím tắt",
+  "The panel, the menu and NOW use this language.": "Bảng, menu và NOW dùng ngôn ngữ này.",
+  "Each theme changes the type, the corners and how controls are drawn. System still follows this Mac.": "Mỗi giao diện đổi kiểu chữ, góc bo và cách vẽ nút. Hệ thống vẫn đi theo máy Mac này.",
+  "Follows the appearance of this Mac": "Đi theo giao diện của máy Mac này",
+  "Paper": "Giấy",
+  "Serif and flat rules, always light": "Chữ có chân, kẻ ngang, luôn sáng",
+  "Carbon": "Than",
+  "Monospace and square, always dark": "Chữ đơn cách, vuông, luôn tối",
+  "Phosphor": "Photpho",
+  "Terminal: square, with a green glow": "Terminal: vuông, sáng xanh",
+  "Dusk": "Chạng vạng",
+  "Rounded controls and a soft shadow": "Bo tròn, bóng mềm",
+  "Pick a chord with at least one of Command, Option, Control or Shift. Translate still means press the chord twice.": "Chọn tổ hợp có ít nhất một phím Command, Option, Control hoặc Shift. Dịch vẫn là bấm tổ hợp hai lần.",
+  "Open Dev Tools": "Mở Dev Tools",
+  "Clipboard history": "Lịch sử clipboard",
+  "Hold the modifiers, tap the key to step back, release to paste": "Giữ phím bổ trợ, bấm phím chính để lùi, thả để dán",
+  "Translate selection": "Dịch vùng chọn",
+  "Press twice": "Bấm hai lần",
+  "Change": "Đổi",
+  "Reset": "Đặt lại",
+  "Press a shortcut": "Bấm phím tắt",
+  "Needs a modifier: Command, Option, Control or Shift.": "Cần một phím bổ trợ: Command, Option, Control hoặc Shift.",
+  "That key can't be a shortcut.": "Phím đó không dùng làm phím tắt được.",
+  "That shortcut is already used by another action.": "Phím tắt đó đang dùng cho việc khác.",
+  "That shortcut is taken by another app.": "App khác đang chiếm phím tắt đó.",
 };
-const STATIC_ATTRS = ['aria-label', 'title', 'placeholder', 'data-glabel'];
+const STATIC_ATTRS = ['aria-label', 'title', 'placeholder', 'data-glabel', 'data-tip'];
 /* Returns the English strings with no Vietnamese entry (the self-test prints them). */
 function translateStatic(root = document.body) {
   const miss = new Set(), vi = LANG === 'vi';
@@ -1653,6 +2143,9 @@ function translateStatic(root = document.body) {
   return [...miss];
 }
 const STATIC_MISSING = translateStatic();
+/* Screen readers get the hover hint as the element's description. */
+const tipSync = (root = document) => root.querySelectorAll('[data-tip]').forEach(el => el.setAttribute('aria-description', el.dataset.tip));
+tipSync();
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v } catch { return d } },
   set(k, v) { try { localStorage.setItem(k, v) } catch {} }
@@ -1863,13 +2356,26 @@ function clipRail(st) {
 
 /* ================= tabs ================= */
 function setTab(t) {
+  if (t !== 'aiport' && document.body.dataset.tab === 'aiport' && (aiNodeDirty() || aiEditDirty() || aiKeyDirty())) {
+    if ($('#aiAskBack').hidden) {
+      aiPendingTab = t;
+      if (aiNodeDirty()) aiTryCloseNode();
+      else if (aiEditDirty()) aiTryCloseEdit();
+      else aiTryCloseKey();
+    }
+    return false;
+  }
   document.body.dataset.tab = t;
   if (t === 'now' || t === 'nowsess') heroAi();
+  if (t === 'playground') heroSet('now', { title: 'Playground', label: L('Try a model', 'Thử một model'), empty: L('Pick a model and send', 'Chọn model rồi gửi'), subs: [] });
+  if (t === 'aiport') aiLoad();
   const grp = TAB_GRP[t] || 'dev';
   document.body.dataset.grp = grp;
   const mark = (a, on) => on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.querySelectorAll('.nav a').forEach(a => mark(a, a.dataset.grp === grp));
-  document.querySelectorAll('.subnav [data-g]').forEach(a => { a.hidden = a.dataset.g !== grp; if (a.tagName === 'A') mark(a, a.dataset.tab === t) });
+  const setBtn = $('#setBtn');
+  if (grp === 'set') setBtn.setAttribute('aria-current', 'page'); else setBtn.removeAttribute('aria-current');
+  document.querySelectorAll('.subnav [data-g]').forEach(a => { a.hidden = a.dataset.g !== grp; if (a.tagName === 'A') mark(a, grp === 'set' ? a.dataset.sec === setSec : a.dataset.tab === t) });
   $('#subnavH').textContent = GRP_HEAD[grp][0]; $('#subnav').setAttribute('aria-label', GRP_HEAD[grp][1]);
   if (t === 'json' && J.tab === 'viewer') buildViewer();
   $('#content').scrollTop = 0;
@@ -1882,6 +2388,8 @@ function setTab(t) {
   if (t !== 'vault') vaultMenuClose();
   vaultHint(t === 'vault');
   if (t === 'vault') { vaultResetFilters(); vaultLoad(); $('#vaultQ').focus({ preventScroll: true }) }
+  if (t === 'set') heroSettings();
+  return true;
 }
 
 /* ================= Clip (clipboard stack) =================
@@ -1943,18 +2451,43 @@ function clipPaint() {
       <span class="sp"></span><span class="keys"><kbd>↑</kbd><kbd>↓</kbd> ${L('select', 'chọn')} · <kbd>↩</kbd> ${paste ? L('paste', 'dán') : L('copy', 'chép')}</span>
       <button class="btn sm" type="button" data-act="del" aria-label="${L('Delete this item from history', 'Xoá mục này khỏi lịch sử')}"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>${L('Delete', 'Xoá')}</button></div>`
     : `<div class="clip-pv-empty">${st.items.length ? L('Pick an item on the left to see its full text.', 'Chọn một mục bên trái để xem toàn văn.') : L(`Hold ${esc(st.shortcut)} in any app to open this list quickly,<br>press ${esc(st.translateShortcut)} with English text selected to translate it.`, `Giữ ${esc(st.shortcut)} ở bất kỳ app nào để mở nhanh danh sách này,<br>bấm ${esc(st.translateShortcut)} khi đang bôi đen chữ tiếng Anh để dịch.`)}</div>`;
-  $('#clipAuto').checked = st.autoPaste;
-  $('#clipLock').checked = st.clearOnLock;
-  $('#clipTrKey').textContent = st.translateShortcut;
-  $('#clipEng').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.engine)));
-  heroSet('clipset', { label: L('Translate with', 'Dịch bằng'), big: st.engine === 'haiku' ? 'Claude Haiku' : 'Apple', word: true, subs: [[L('Keeps up to', 'Giữ tối đa'), st.capacity, L(plural(st.capacity, 'item'), 'mục')], [L('Auto-paste', 'Tự dán'), st.autoPaste ? L('on', 'bật') : L('off', 'tắt')]] });
-  $('#clipKey').textContent = st.haikuKeyReady ? L('Change API key', 'Đổi API key') : L('Enter API key', 'Nhập API key');
-  $('#clipKey').hidden = st.engine !== 'haiku';
-  $('#clipHelp').innerHTML = L(
-    (st.engine === 'haiku' ? 'Claude Haiku translates and explains hard words, but <b>the selected text is sent to Anthropic</b>' + (st.haikuKeyReady ? '.' : ', and needs an API key.') : 'Apple translates on this Mac; the text never leaves it.')
-    + ' History is kept in RAM only: quitting Dev Tools clears it.',
-    (st.engine === 'haiku' ? 'Claude Haiku dịch kèm giải thích từ khó, nhưng <b>chữ bôi đen được gửi lên Anthropic</b>' + (st.haikuKeyReady ? '.' : ', và cần API key.') : 'Apple dịch ngay trên máy, chữ không rời máy.')
-    + ' Lịch sử chỉ nằm trong RAM: thoát Dev Tools là mất.');
+  $('#clipAuto').setAttribute('aria-checked', String(!!st.autoPaste));
+  $('#clipLock').setAttribute('aria-checked', String(!!st.clearOnLock));
+  const langName = id => (st.langs || []).find(l => l.id === id)?.name || id;
+  const from = st.sourceLang || 'auto', to = st.targetLang || 'vi';
+  $('#clipFromW').textContent = L('Translate from', 'Dịch từ');
+  $('#clipToW').textContent = L('to', 'sang');
+  $('#clipFrom span').textContent = langName(from);
+  $('#clipTo span').textContent = langName(to);
+  const swap = $('#clipSwap');
+  swap.setAttribute('aria-disabled', String(from === 'auto'));
+  swap.dataset.tip = from === 'auto' ? L('Pick a source language to swap.\nDetect only works as the source.', 'Chọn ngôn ngữ nguồn để đảo.\nTự nhận chỉ dùng được ở bên nguồn.') : L('Swap languages', 'Đảo chiều');
+  $('#clipLangLabel').innerHTML = esc(L('Select text, then press', 'Bôi đen chữ rồi bấm')) + ' <kbd></kbd>';
+  $('#clipLangLabel kbd').textContent = st.translateShortcut;
+  const engines = st.engines && st.engines.length ? st.engines : [st.engine];
+  const short = { apple: 'Apple', haiku: 'Haiku', openrouter: 'OpenRouter' };
+  const names = engines.map(e => short[e] || e).join(' + ');
+  heroSet('clipset', { label: L('Translate with', 'Dịch bằng'), big: langName(from) + ' → ' + langName(to), word: true, subs: [[L('Models', 'Model'), names, ''], [L('Auto-paste', 'Tự dán'), st.autoPaste ? L('on', 'bật') : L('off', 'tắt')]] });
+  // Models sit in the zone that says where the text goes; a cloud model carries its own key.
+  const byEngine = st.vaultByEngine || {};
+  const full = { apple: 'Apple', haiku: 'Claude Haiku', openrouter: 'OpenRouter' };
+  const card = e => {
+    const on = engines.includes(e);
+    let chip = '';
+    if (e !== 'apple') {
+      const key = byEngine[e] || (e === 'haiku' && st.haikuKeyReady ? L('Keychain key', 'Key trong Keychain') : '');
+      chip = `<button type="button" class="keychip${key ? '' : ' missing'}" data-key-for="${e}" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(L('Key for', 'Key cho') + ' ' + full[e] + ': ' + (key || L('none yet', 'chưa có')))}"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span>${esc(key || L('Pick a key', 'Chọn key'))}</span></button>`;
+    }
+    return `<div class="mcard"${on ? '' : ' data-off'}><button type="button" class="tgl" role="switch" aria-checked="${on}" data-v="${e}" aria-label="${full[e]}"></button><span class="mname">${full[e]}</span>${chip}</div>`;
+  };
+  if (clipPop && $('#clipEng').contains(clipPop.btn)) clipPopClose();
+  $('#clipEng [data-zone=mac]').innerHTML = card('apple');
+  $('#clipEng [data-zone=net]').innerHTML = card('haiku') + card('openrouter');
+  $('#clipZoneMac').dataset.tip = L('Stays on this Mac.\nReturns one sentence.', 'Ở trên máy.\nTrả về một câu.');
+  $('#clipZoneNet').dataset.tip = L('The selected text is sent to the provider.\nWord by word, plus other readings.', 'Đoạn chữ được gửi lên nhà cung cấp.\nSát từng từ, kèm cách hiểu khác.')
+    + (engines.some(e => byEngine[e]) ? L('\nA Vault key is read without asking again; its value never shows here.', '\nKey trong Két được lấy không hỏi lại; giá trị không hiện ở đây.') : '');
+  $('#clipHelp').dataset.tip = L('History lives in RAM only: quitting Dev Tools clears it too.', 'Lịch sử chỉ nằm trong RAM: thoát Dev Tools cũng mất.');
+  tipSync($('#clipset'));
 }
 function clipMove(d) {
   const items = clipShown(); if (!items.length) return;
@@ -1982,10 +2515,110 @@ $('#clipQ').addEventListener('keydown', e => {
   else if (e.key === 'Enter' && clipText(clipSel) != null) { e.preventDefault(); clipSend({ pick: clipText(clipSel) }) }
 });
 $('#clipPause').onclick = () => clipSend({ pause: true });
-$('#clipAuto').onchange = () => clipSend({ autoPaste: true });
-$('#clipLock').onchange = () => clipSend({ clearOnLock: true });
-$('#clipEng').onclick = e => { const b = e.target.closest('button'); if (b) clipSend({ engine: b.dataset.v }) };
-$('#clipKey').onclick = () => clipSend({ enterKey: true });
+$('#clipAuto').onclick = () => clipSend({ autoPaste: true });
+$('#clipLock').onclick = () => clipSend({ clearOnLock: true });
+$('#clipEng').onclick = e => {
+  const key = e.target.closest('[data-key-for]'); if (key) return clipKeyPop(key.dataset.keyFor, key);
+  const t = e.target.closest('[role=switch][data-v]'); if (t) clipSend({ engine: t.dataset.v });
+};
+$('#clipSwap').onclick = async () => {
+  const st = clipState; if (!st || (st.sourceLang || 'auto') === 'auto') return;
+  const from = st.sourceLang, to = st.targetLang || 'vi';
+  try { await clipBridge().postMessage({ sourceLang: to }) } catch {}
+  clipSend({ targetLang: from });
+};
+$('#clipFrom').onclick = () => clipLangPop('source', $('#clipFrom'));
+$('#clipTo').onclick = () => clipLangPop('target', $('#clipTo'));
+let clipPop = null;
+function clipPopClose() {
+  if (!clipPop) return;
+  clipPop.btn.setAttribute('aria-expanded', 'false');
+  clipPop.el.remove();
+  clipPop = null;
+}
+function clipPlace(el, btn) {
+  if (el.parentNode !== document.body) document.body.appendChild(el);
+  el.style.zIndex = '50';
+  const r = btn.getBoundingClientRect();
+  const width = Math.max(r.width, 240);
+  el.style.width = width + 'px';
+  let left = Math.max(8, r.left);
+  if (left + width > innerWidth - 8) left = Math.max(8, innerWidth - width - 8);
+  el.style.left = left + 'px';
+  el.style.maxHeight = 'none';
+  const want = el.offsetHeight;
+  const gap = 4;
+  const below = innerHeight - r.bottom - gap - 8;
+  const above = r.top - gap - 8;
+  const openUp = below < Math.min(want, 160) && above > below;
+  const room = Math.max(96, Math.floor(openUp ? above : below));
+  el.style.maxHeight = Math.min(320, room) + 'px';
+  const h = el.offsetHeight;
+  el.style.top = Math.max(8, (openUp ? r.top - h - gap : r.bottom + gap)) + 'px';
+  btn.setAttribute('aria-expanded', 'true');
+  clipPop = { el, btn };
+}
+function clipLangPop(which, btn) {
+  if (clipPop?.btn === btn) return clipPopClose();
+  clipPopClose();
+  const cur = which === 'source' ? (clipState.sourceLang || 'auto') : (clipState.targetLang || 'vi');
+  const opts = (clipState.langs || []).filter(l => which === 'source' || l.id !== 'auto');
+  const ul = document.createElement('ul');
+  ul.className = 'dd-list'; ul.setAttribute('role', 'listbox');
+  ul.innerHTML = opts.map(l => `<li role="option" data-id="${esc(l.id)}" aria-selected="${l.id === cur}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${esc(l.name)}</li>`).join('');
+  ul.onclick = e => {
+    const li = e.target.closest('[data-id]'); if (!li) return;
+    const id = li.dataset.id;
+    clipPopClose();
+    clipSend(which === 'source' ? { sourceLang: id } : { targetLang: id });
+  };
+  clipPlace(ul, btn);
+}
+function clipKeyPop(engine, btn) {
+  if (clipPop?.btn === btn) return clipPopClose();
+  clipPopClose();
+  const box = document.createElement('div');
+  box.className = 'dd-list clip-key-pop';
+  box.innerHTML = `<input class="inp" type="search" placeholder="${esc(L('Type a key name', 'Gõ tên khóa'))}" aria-label="${esc(L('Find a key', 'Tìm khóa'))}" autocomplete="off" spellcheck="false"><ul role="listbox"></ul><p class="help"></p>`;
+  const input = box.querySelector('input'), ul = box.querySelector('ul'), more = box.querySelector('p');
+  const paint = () => {
+    const q = input.value.trim().toLowerCase();
+    const chosen = (clipState.vaultByEngine || {})[engine] || '';
+    const rows = [];
+    if (engine === 'haiku') {
+      const label = L('Key typed into the Keychain', 'Key đã nhập vào Keychain');
+      if (!q || label.toLowerCase().includes(q)) rows.push({ vault: '', label, on: !chosen });
+      rows.push({ enter: true, label: clipState.haikuKeyReady ? L('Type a new key…', 'Nhập key mới…') : L('Type a key…', 'Nhập key…') });
+    }
+    for (const k of clipState.vaultKeys || []) {
+      if (q && !k.name.toLowerCase().includes(q)) continue;
+      rows.push({ vault: k.name, label: k.name, on: k.name === chosen });
+    }
+    const shown = rows.slice(0, 8);
+    ul.innerHTML = shown.length ? shown.map(r => r.enter ? `<li role="option" data-enter="1" aria-selected="false"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg>${esc(r.label)}</li>` : `<li role="option" data-vault="${esc(r.vault)}" aria-selected="${r.on}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${esc(r.label)}</li>`).join('')
+      : `<li role="option" aria-disabled="true">${esc(L('No key matches.', 'Không khóa nào khớp.'))}</li>`;
+    const rest = rows.length - shown.length;
+    more.hidden = rest <= 0;
+    more.textContent = rest > 0 ? L(`${rest} more. Keep typing.`, `Còn ${rest}. Gõ tiếp.`) : '';
+  };
+  input.oninput = () => { paint(); clipPlace(box, btn) };
+  input.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); clipPopClose(); btn.focus() } };
+  ul.onclick = e => {
+    if (e.target.closest('[data-enter]')) { clipPopClose(); return clipSend({ enterKey: true }) }
+    const li = e.target.closest('[data-vault]'); if (!li) return;
+    const vault = li.dataset.vault;
+    clipPopClose();
+    clipSend({ vaultKey: vault, for: engine });
+  };
+  paint();
+  clipPlace(box, btn);
+  input.focus();
+}
+document.addEventListener('mousedown', e => {
+  if (!clipPop) return;
+  if (clipPop.el.contains(e.target) || clipPop.btn.contains(e.target)) return;
+  clipPopClose();
+});
 $('#clipClear').onclick = () => {
   const b = $('#clipClear');
   if (!clipArmed) {
@@ -2014,7 +2647,7 @@ document.addEventListener('keydown', e => {
    and "+ Add filter". Row 3, only while filtering, holds the kinds that are on as removable chips (any of them matches). */
 const vaultBridge = () => window.webkit?.messageHandlers?.vault;
 let vaultItems = [], vaultKinds = new Set(), vaultSort = 'name', vaultMenuAt = null;
-/* Ids match VaultKind in Swift; colours come from [data-k] in the stylesheet. */
+/* Ids match VaultKind in Swift. Kinds are told apart by the icon. */
 const VAULT_KIND = { 'api-key': ['API key', 'i-key'], token: ['Token', 'i-id'], password: [L('Password', 'Mật khẩu'), 'i-lock'],
   connection: [L('Connection', 'Kết nối'), 'i-db'], 'private-key': [L('Private key', 'Khoá riêng'), 'i-file'], other: [L('Other', 'Khác'), 'i-hash'] };
 const VAULT_SORT = { name: L('Name A–Z', 'Tên A–Z'), recent: L('Recently edited first', 'Mới sửa trước') };
@@ -2054,7 +2687,8 @@ function vaultPaint() {
   $('#vaultList').innerHTML = shown.length ? shown.map(e => `<li class="vault-row" data-name="${esc(e.name)}">
       <span class="tx"><span class="l1"><span class="nm" title="${esc(e.name)}">${esc(e.name)}</span><span class="kds">${e.kinds.map(vaultKd).join('')}</span></span>
         <span class="sub" title="${esc(e.note)}">${esc([e.note, e.modified && L('Edited ', 'Sửa ') + day(e.modified)].filter(Boolean).join(' · '))}</span></span>
-      <span class="act"><button class="btn sm" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy', 'Chép')}</button>
+      <span class="act"><button class="btn sm pri" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy', 'Chép')}</button>
+        <button class="btn sm icon-only star${e.star ? ' on' : ''}" type="button" data-act="star" aria-pressed="${e.star ? 'true' : 'false'}" aria-label="${e.star ? L('Remove star from', 'Bỏ sao') : L('Star', 'Gắn sao')} ${esc(e.name)}"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
         <button class="btn sm icon-only" type="button" data-act="edit" aria-label="${L('Edit', 'Sửa')} ${esc(e.name)}" title="${L('Edit type, note or value', 'Sửa loại, ghi chú hoặc giá trị')}"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button>
         <button class="btn sm icon-only" type="button" data-act="remove" aria-label="${L('Delete', 'Xoá')} ${esc(e.name)}" title="${L('Delete', 'Xoá')}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></span></li>`).join('')
     : `<li class="vault-empty">${vaultItems.length ? `${L('No matches.', 'Không mục nào khớp.')}<br><button class="btn sm" type="button" data-act="reset">${L('Show all', 'Xem tất cả')}</button>`
@@ -2165,6 +2799,11 @@ $('#vaultList').addEventListener('click', e => {
   if (b.dataset.act === 'add') return vaultSend({ add: true });
   if (b.dataset.act === 'reset') { vaultResetFilters(); vaultPaint(); return $('#vaultQ').focus() }
   const name = b.closest('.vault-row')?.dataset.name; if (name) vaultSend({ [b.dataset.act]: name });
+});
+$('#vaultList').addEventListener('dblclick', e => {
+  if (e.target.closest('.act, button')) return;
+  const name = e.target.closest('.vault-row')?.dataset.name;
+  if (name) vaultSend({ copy: name });
 });
 $('#vaultAdd').onclick = () => vaultSend({ add: true });
 $('#vaultQ').oninput = vaultPaint;
@@ -2336,7 +2975,7 @@ setInterval(() => { if (nowPanel && TAB_GRP[document.body.dataset.tab] === 'sys'
 const nowBridge = () => window.webkit?.messageHandlers?.now;
 let nowLive = false, nowBusy = false, nowPanel = false, nowSeq = 0, nowSlow = 0, nowView = null;
 /* The AI group's pages all live in the NOW view; each tab opens its own screen of it (popover.html?view=…). */
-const NOW_VIEW = { now: 'overview', nowsess: 'sessions' };
+const NOW_VIEW = { now: 'overview', nowsess: 'sessions', playground: 'playground' };
 const nowTabView = () => NOW_VIEW[document.body.dataset.tab];
 function nowPanelShown(on) {
   nowPanel = on; on ? nowWake() : nowSleep();
@@ -2374,6 +3013,888 @@ function nowSleep() {
   $('#nowState').hidden = true;
 }
 $('#nowRetry').onclick = () => nowWake();
+
+/* AI port: the page is file:// and cannot fetch localhost. The app bridge calls /api/ai.
+   Config is the board: shelf on the left, the port on the right. Drag is a shortcut; each node has a button. */
+let aiData = null, aiSeq = 0, aiNodeSnap = '', aiPendingTab = null, aiAskJob = null;
+const aiTouched = new Set();
+const AI_TEMPLATES = {
+  openai: { mode: 'key', adapter: 'openai', url: 'https://openrouter.ai/api/v1', title: () => L('OpenAI-style port', 'Cổng kiểu OpenAI') },
+  anthropic: { mode: 'key', adapter: 'anthropic', url: 'https://api.anthropic.com', title: () => L('Claude-style port', 'Cổng kiểu Claude') },
+  machine: { mode: 'local', adapter: 'openai', url: 'http://127.0.0.1:11434/v1', title: () => 'Ollama local' },
+};
+function aiMode() { return $('#aiNodeMode [aria-pressed=true]')?.dataset.mode || 'key' }
+function aiAdapter() { return $('#aiNodeAdapter [aria-pressed=true]')?.dataset.adapter || 'openai' }
+function aiCaps() { return [...document.querySelectorAll('#aiNodeForm input[name=aiCap]:checked')].map(el => el.value) }
+function aiNodeSnapNow() {
+  return JSON.stringify({ id: $('#aiNodeId').value, url: $('#aiNodeUrl').value, mode: aiMode(), adapter: aiAdapter(), model: $('#aiNodeModel').value, caps: aiCaps() });
+}
+function aiNodeDirty() {
+  const back = document.getElementById('aiNodeBack');
+  return !!back && !back.hidden && aiNodeSnapNow() !== aiNodeSnap;
+}
+function aiKeyDirty() {
+  const back = document.getElementById('aiKeyBack');
+  return !!back && !back.hidden && $('#aiKeyInput').value.length > 0;
+}
+function aiPress(bar, attr, value) {
+  bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === value)));
+}
+async function aiCall(method, path, body) {
+  const msg = { ai: true, method, path };
+  if (body !== undefined) msg.body = body;
+  try { return await nowBridge()?.postMessage(msg) || { down: true } }
+  catch { return { down: true } }
+}
+function aiFail(data) {
+  const msg = data?.error?.message || L('The AI port is not answering.', 'Cổng AI không trả lời.');
+  if (!$('#aiEditBack').hidden) { $('#aiEditHint').textContent = msg; return }
+  if (!$('#aiNodeBack').hidden) { $('#aiNodeHint').textContent = msg; return }
+  if (!$('#aiKeyBack').hidden) { $('#aiKeyErr').hidden = false; $('#aiKeyErr').textContent = msg; return }
+  $('#aiMsg').className = 'ai-err';
+  $('#aiMsg').textContent = msg;
+}
+function aiNodeRefresh(force) {
+  if (force) ['id', 'url', 'model', 'cap'].forEach(k => aiTouched.add(k));
+  const id = $('#aiNodeId').value.trim();
+  const url = $('#aiNodeUrl').value.trim();
+  const model = $('#aiNodeModel').value.trim();
+  const local = aiMode() === 'local';
+  const problems = {};
+  if (!/^[a-z][a-z0-9-]{0,31}$/.test(id)) problems.id = L('Use a short lowercase name, such as box.', 'Tên viết thường, bắt đầu bằng chữ, chỉ chữ, số và dấu gạch. Ví dụ: box.');
+  let urlOk = false;
+  try { const u = new URL(url); urlOk = u.protocol === 'http:' || u.protocol === 'https:' } catch { urlOk = false }
+  if (!urlOk) problems.url = L('Start the address with http:// or https://. For example, http://127.0.0.1:8188/v1.', 'Địa chỉ bắt đầu bằng http:// hoặc https://. Ví dụ: http://127.0.0.1:8188/v1.');
+  if (!local && !model) problems.model = L('Name the model on that port. For example, openrouter/free.', 'Điền model của cổng đó. Ví dụ: openrouter/free.');
+  if (!aiCaps().length) problems.cap = L('Choose at least one: language, image or video.', 'Chọn ít nhất một: ngôn ngữ, ảnh hoặc video.');
+  const map = { id: 'aiNodeIdErr', url: 'aiNodeUrlErr', model: 'aiNodeModelErr', cap: 'aiNodeCapErr' };
+  const inputs = { id: 'aiNodeId', url: 'aiNodeUrl', model: 'aiNodeModel' };
+  for (const key of Object.keys(map)) {
+    const on = !!problems[key] && aiTouched.has(key);
+    const el = $('#' + map[key]);
+    el.hidden = !on; el.textContent = on ? problems[key] : '';
+    const input = inputs[key] ? $('#' + inputs[key]) : null;
+    if (!input) continue;
+    if (on) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', map[key]) }
+    else { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby') }
+  }
+  const hint = [];
+  if (problems.id) hint.push(L('name', 'tên'));
+  if (problems.url) hint.push(L('address', 'địa chỉ'));
+  if (problems.model) hint.push(L('model', 'model'));
+  if (problems.cap) hint.push(L('a capability', 'một năng lực'));
+  if (!$('#aiNodeHint').dataset.lock) $('#aiNodeHint').textContent = hint.length ? L('Still needed: ', 'Còn thiếu: ') + hint.join(', ') : '';
+  const bad = Object.keys(problems).length > 0;
+  $('#aiNodeSave').disabled = bad;
+  $('#aiNodeKeep').disabled = bad;
+  $('#aiNodeModelHelp').hidden = !local;
+  return problems;
+}
+function aiOpenAdd(kind, push) {
+  const t = AI_TEMPLATES[kind] || null;
+  const form = kind === 'custom' || !!t;
+  aiTouched.clear();
+  delete $('#aiNodeHint').dataset.lock;
+  $('#aiPicks').hidden = form;
+  $('#aiFields').hidden = !form;
+  $('#aiNodeTitle').textContent = form ? L('Another port', 'Cổng khác') : L('Add to the port', 'Thêm vào cổng');
+  $('#aiNodeId').value = '';
+  $('#aiNodeUrl').value = t ? t.url : '';
+  aiPress($('#aiNodeMode'), 'mode', t ? t.mode : 'key');
+  aiPress($('#aiNodeAdapter'), 'adapter', t ? t.adapter : 'openai');
+  $('#aiNodeModel').value = '';
+  document.querySelectorAll('#aiNodeForm input[name=aiCap]').forEach(el => { el.checked = el.value === 'language' });
+  $('#aiNodeBack').hidden = false;
+  aiNodeSnap = aiNodeSnapNow();
+  if (form) aiNodeRefresh();
+  if (push !== false) history.replaceState(null, '', '#ai-node');
+  (form ? $('#aiNodeId') : $('#aiPicks button')).focus();
+}
+async function aiPick(id) {
+  if (id === 'custom') return aiOpenAdd('custom', false);
+  const p = aiData?.providers?.find(x => x.id === id);
+  if (!p) return;
+  aiNodeSnap = aiNodeSnapNow();
+  aiCloseNode();
+  if (p.plugged === false) await aiPlug(id, true);
+  if (!p.ready) aiOpenEdit(id);
+}
+function aiCloseNode() {
+  $('#aiNodeBack').hidden = true;
+  if (location.hash === '#ai-node') history.replaceState(null, '', '#ai-port');
+  $('#aiAdd').focus();
+}
+function aiAfterLeave() {
+  const n = aiPendingTab;
+  aiPendingTab = null;
+  if (n) goTab(n);
+}
+function aiTryCloseNode() {
+  if (!aiNodeDirty()) { aiCloseNode(); aiAfterLeave(); return }
+  aiAsk({
+    title: L('Discard this node?', 'Bỏ node này?'),
+    body: L('The name and address you typed will be dropped.', 'Tên và địa chỉ vừa gõ sẽ bị bỏ.'),
+    go: L('Discard changes', 'Bỏ thay đổi'),
+    danger: true,
+    back: $('#aiNodeCancel'),
+    run: () => { aiCloseNode(); aiAfterLeave() },
+  });
+}
+function aiOpenKey(id, push) {
+  const p = aiData?.providers?.find(x => x.id === id);
+  if (!p || p.mode !== 'key') return;
+  $('#aiKeyTitle').textContent = L('Enter key', 'Nhập khóa') + ' · ' + id;
+  $('#aiKeyForm').dataset.id = id;
+  $('#aiKeyInput').value = '';
+  $('#aiKeyErr').hidden = true;
+  $('#aiKeyHint').textContent = '';
+  $('#aiKeyBack').hidden = false;
+  aiKeyRefresh();
+  if (push !== false) history.replaceState(null, '', '#ai-key-' + encodeURIComponent(id));
+  $('#aiKeyInput').focus();
+}
+function aiCloseKey() {
+  $('#aiKeyInput').value = '';
+  $('#aiKeyBack').hidden = true;
+  if (location.hash.startsWith('#ai-key-')) history.replaceState(null, '', '#ai-port');
+  const id = $('#aiKeyForm').dataset.id;
+  document.querySelector(`[data-act="key"][data-id="${CSS.escape(id || '')}"]`)?.focus();
+}
+function aiTryCloseKey() {
+  if (!aiKeyDirty()) { aiCloseKey(); aiAfterLeave(); return }
+  aiAsk({
+    title: L('Discard this key?', 'Bỏ khóa vừa gõ?'),
+    body: L('The key you typed will be dropped. Nothing was saved.', 'Khóa vừa gõ sẽ bị bỏ. Chưa lưu gì.'),
+    go: L('Discard changes', 'Bỏ thay đổi'),
+    danger: true,
+    back: $('#aiKeyCancel'),
+    run: () => { aiCloseKey(); aiAfterLeave() },
+  });
+}
+function aiKeyRefresh() {
+  const missing = !$('#aiKeyInput').value.trim();
+  $('#aiKeySave').disabled = missing;
+  $('#aiKeyHint').textContent = missing ? L('Still needed: key', 'Còn thiếu: khóa') : '';
+}
+function aiAsk(job) {
+  aiAskJob = job;
+  $('#aiAskTitle').textContent = job.title;
+  $('#aiAskBody').textContent = job.body;
+  $('#aiAskGo').textContent = job.go;
+  $('#aiAskGo').classList.toggle('danger', !!job.danger);
+  $('#aiAskBack').hidden = false;
+  $('#aiAskStay').focus();
+}
+function aiAskStay() {
+  const back = aiAskJob?.back || null;
+  aiAskJob = null;
+  aiPendingTab = null;
+  $('#aiAskBack').hidden = true;
+  back?.focus();
+}
+/* The board is an isometric scene beside a list. The list holds every control and all the text;
+   the SVG is a picture of the same state (aria-hidden). Motion plays once per change and stops
+   (the page opens on the final state, no opening scene): a plugged block hops from the shelf to the rack and its
+   cable draws, an unplugged one does the reverse. The repeating motion is the signal on the wires and the lamps that
+   blink with it, asked for by the user: it runs only while this tab is on screen. Reduced motion jumps to the end, no signal. */
+const AI_BRAND = { openrouter: '#6467F2', groq: '#F55036', claude: '#D97757', local: '#7A8491' };
+const AI_NAME = { openrouter: 'OpenRouter', groq: 'Groq', claude: 'Claude', local: 'Ollama local' };
+const AI_SHORT = { openrouter: 'OpenRouter', groq: 'Groq', claude: 'Claude', local: 'Ollama' };
+const AI_MARK = { openrouter: 'OR', groq: 'G', claude: '✳', local: 'O' };
+function aiBrand(id) {
+  if (AI_BRAND[id]) return AI_BRAND[id];
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `hsl(${h} 55% 52%)`;
+}
+const aiName = p => AI_NAME[p.id] || p.id;
+const aiMark = p => AI_MARK[p.id] || p.id.slice(0, 2).toUpperCase();
+function aiNodeCard(p, plugged, selected) {
+  const warn = !p.ready;
+  const text = p.mode !== 'key' ? L('Runs on this Mac', 'Chạy trên máy')
+    : p.vault ? L('Vault ', 'Két ') + p.vault
+    : !p.ready ? L('Needs a key', 'Cần khóa')
+    : p.keyFrom === 'env' ? L('Uses ', 'Dùng ') + (p.apiKeyEnv || '')
+    : L('Key in memory', 'Khóa trong bộ nhớ');
+  const builtin = p.builtin === true || (p.builtin == null && ['openrouter', 'groq', 'claude', 'local'].includes(p.id));
+  const del = builtin ? '' : `<button type="button" class="btn sm danger" data-act="del" data-id="${esc(p.id)}">${esc(L('Delete', 'Xoá'))}</button>`;
+  const host = String(p.baseUrl || '').replace(/^https?:\/\//, '');
+  const edit = `<button type="button" class="btn sm" data-act="edit" data-id="${esc(p.id)}">${esc(L('Edit…', 'Sửa…'))}</button>`;
+  const mainBtn = plugged
+    ? `<button type="button" class="btn sm" data-act="unplug" data-id="${esc(p.id)}">${esc(L('Unplug', 'Gỡ'))}</button>`
+    : `<button type="button" class="btn sm" data-act="plug" data-id="${esc(p.id)}">${esc(L('Plug in', 'Cắm'))}</button>`;
+  const models = (p.models || []).map(m => m.id).filter(Boolean);
+  const chips = models.length
+    ? models.slice(0, 2).map(m => `<span class="ai-chip" title="${esc(p.id + '/' + m)}">${esc(m.split('/').pop())}</span>`).join('') + (models.length > 2 ? `<span class="ai-chip">+${models.length - 2}</span>` : '')
+    : p.mode === 'local' ? `<span class="ai-chip">${esc(L('any local model', 'mọi model trên máy'))}</span>` : '';
+  return `<article class="ai-node${selected ? ' sel' : ''}" data-id="${esc(p.id)}" data-plugged="${plugged ? '1' : '0'}">`
+    + `<div class="ai-top"><span class="ai-logo" style="background:${aiBrand(p.id)}" aria-hidden="true">${esc(aiMark(p))}</span><h3>${esc(aiName(p))}</h3><span class="ai-acts">${edit}${mainBtn}${del}</span></div>`
+    + `<p class="ai-st${warn ? ' warn' : ''}">${esc(text)}</p><p class="ai-url">${esc(host)}</p>${chips ? `<div class="ai-models">${chips}</div>` : ''}</article>`;
+}
+
+const aiScene = (() => {
+  const C = Math.cos(Math.PI / 6), S = 0.5;
+  const P = (x, y, z) => [(x - y) * C, (x + y) * S - z];
+  const f1 = v => v.toFixed(1);
+  const poly = pts => pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ');
+  const HUB = { x: 0, y: 0, w: 104, d: 104, h: 46 };
+  const BW = 66, BH = 24, GAP = 92, RACK_Y = 19, SHELF_Y = 196;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  function bez(x1, y1, x2, y2) {
+    const f = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+    return x => { let lo = 0, hi = 1, t = x; for (let i = 0; i < 24; i++) { t = (lo + hi) / 2; if (f(t, x1, x2) < x) lo = t; else hi = t } return f(t, y1, y2) };
+  }
+  /* same curves as --ease-std, --ease-in, --ease-out */
+  const easeStd = bez(.2, 0, 0, 1), easeIn = bez(.05, .7, .1, 1), easeOut = bez(.3, 0, .8, .15);
+  const mix = (c, pct, base) => `color-mix(in srgb, ${c} ${pct}%, ${base})`;
+
+  let nodes = [], sel = null, hover = null, loaded = false, cap = 4;
+  const pos = {}, cable = {}, flash = {};
+  const hub = { z: 0, a: 1 };
+  let anims = [], raf = 0;
+  const svg = () => document.getElementById('aiScene');
+
+  function slot(id) {
+    const on = nodes.filter(n => n.plugged), off = nodes.filter(n => !n.plugged);
+    const i = on.findIndex(n => n.id === id);
+    return i >= 0 ? { x: 150 + i * GAP, y: RACK_Y, sock: i } : { x: 60 + off.findIndex(n => n.id === id) * GAP, y: SHELF_Y, sock: 0 };
+  }
+  /* Signal on the wires: while the page is on screen, a light runs from the port down each cable,
+     one cable after another. It stops when the popover hides or the tab changes; reduced motion: none. */
+  const SIGNAL_MS = 2600;
+  const signalOn = () => !reduce.matches && !document.hidden && document.body.dataset.tab === 'aiport'
+    && !!svg() && nodes.some(n => n.plugged && n.ready && cable[n.id] >= 1);
+  function kick() { if (!raf && (anims.length || signalOn())) raf = requestAnimationFrame(loop) }
+  function tween(dur, delay, ease, fn, done) {
+    if (reduce.matches) { dur = 0; delay = 0 }
+    anims.push({ t0: performance.now() + delay, dur, ease, fn, done });
+    kick();
+  }
+  function loop(now) {
+    raf = 0;
+    const doneFns = [];
+    anims = anims.filter(a => {
+      if (now < a.t0) return true;
+      const k = a.dur <= 0 ? 1 : Math.min(1, (now - a.t0) / a.dur);
+      a.fn(k >= 1 ? 1 : a.ease(k), k);
+      if (k >= 1) { if (a.done) doneFns.push(a.done); return false }
+      return true;
+    });
+    doneFns.forEach(f => f());
+    clock = now;
+    draw();
+    kick();
+  }
+  let clock = 0;
+  document.addEventListener('visibilitychange', kick);
+
+  function box(x, y, z, w, d, h, f) {
+    const st = `stroke="${f.edge}" stroke-width="1"${f.dash ? ' stroke-dasharray="3 3"' : ''}`;
+    return `<polygon points="${poly([P(x, y + d, z + h), P(x + w, y + d, z + h), P(x + w, y + d, z), P(x, y + d, z)])}" style="fill:${f.left}" ${st}/>`
+      + `<polygon points="${poly([P(x + w, y, z + h), P(x + w, y + d, z + h), P(x + w, y + d, z), P(x + w, y, z)])}" style="fill:${f.right}" ${st}/>`
+      + `<polygon points="${poly([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)])}" style="fill:${f.top}" stroke="${f.topEdge || f.edge}" stroke-width="${f.topW || 1}"${f.dash ? ' stroke-dasharray="3 3"' : ''}/>`;
+  }
+  const mat = (a, b, c, d, x, y, z) => { const [e, f] = P(x, y, z); return `matrix(${a},${b},${c},${d},${f1(e)},${f1(f)})` };
+  const onTop = (x, y, z) => mat(C, S, -C, S, x, y, z);
+  const onLeft = (x, y, z) => mat(C, S, 0, 1, x, y, z);
+  const onRight = (x, y, z) => mat(C, -S, 0, 1, x, y, z);
+  const line = (a, b) => `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}"/>`;
+
+  function floor() {
+    const span = cap * GAP;
+    let g = '';
+    for (let x = -46; x <= 160 + span; x += 46) g += line(P(x, -46, 0), P(x, 322, 0));
+    for (let y = -46; y <= 322; y += 46) g += line(P(-46, y, 0), P(160 + span, y, 0));
+    return `<g stroke="var(--line)" stroke-opacity=".55" stroke-width="1">${g}</g>`
+      + box(138, 8, 0, span, 88, 5, { top: mix('var(--surface)', 75, 'var(--bg)'), left: mix('var(--surface)', 55, '#000'), right: mix('var(--surface)', 40, '#000'), edge: 'var(--line)' })
+      + `<text transform="${onTop(142, 104, 0)}" x="4" y="9" font-size="11" font-weight="700" letter-spacing=".1em" style="fill:var(--mute)">${esc(L('PLUGGED IN', 'ĐANG CẮM'))}</text>`
+      + `<polygon points="${poly([P(50, 186, 0), P(50 + span, 186, 0), P(50 + span, 272, 0), P(50, 272, 0)])}" fill="none" style="stroke:var(--faint)" stroke-dasharray="4 4"/>`
+      + `<text transform="${onTop(54, 276, 0)}" x="0" y="9" font-size="11" font-weight="700" letter-spacing=".1em" style="fill:var(--mute)">${esc(L('NOT PLUGGED', 'CHƯA CẮM'))}</text>`;
+  }
+  const sockAt = i => ({ x: HUB.x + 23 + (i % 4) * 20, y: HUB.y + 35 + Math.floor(i / 4) * 22 });
+  function hubSvg(portNum) {
+    const z = hub.z, { x, y, w, d, h } = HUB;
+    const live = nodes.filter(n => n.plugged && cable[n.id] >= 1);
+    const used = new Set(live.map(n => Math.round(pos[n.id].sock)));
+    let s = `<g opacity="${hub.a}">`
+      + `<polygon points="${poly([P(x + 6, y + 6, 0), P(x + w + 14, y + 6, 0), P(x + w + 14, y + d + 14, 0), P(x + 6, y + d + 14, 0)])}" fill="#000" opacity=".3"/>`
+      + box(x, y, z, w, d, h, { top: mix('var(--surface)', 88, '#fff'), left: mix('var(--surface)', 82, '#000'), right: mix('var(--surface)', 62, '#000'), edge: mix('var(--line)', 80, '#fff') })
+      + `<polygon points="${poly([P(x, y + d, z + 12), P(x + w, y + d, z + 12), P(x + w, y + d, z + 9), P(x, y + d, z + 9)])}" style="fill:var(--acc)" opacity=".85"/>`
+      + `<text transform="${onLeft(x, y + d, z + h)}" x="10" y="20" font-size="10" font-weight="700" letter-spacing=".12em" style="fill:var(--mute)">${esc(L('AI PORT', 'CỔNG AI'))}</text>`
+      + `<text transform="${onRight(x + w, y + d, z + h)}" x="${d / 2}" y="27" text-anchor="middle" font-size="17" font-weight="700" style="font-family:var(--mono);fill:var(--ink)">${esc(String(portNum))}</text>`;
+    const ph = phases();
+    const sockBlink = new Map(live.map(n => [Math.round(pos[n.id].sock), blink(ph?.get(n.id), 0, .18)]));
+    const count = Math.max(4, Math.ceil(nodes.filter(n => n.plugged).length / 4) * 4);
+    for (let i = 0; i < Math.min(count, 8); i++) {
+      const c = sockAt(i), on = used.has(i), b = sockBlink.get(i) || 0;
+      const fill = b ? mix('var(--ok, #2E8A4F)', Math.round(25 + b * 75), 'var(--bg)') : 'var(--bg)';
+      s += `<polygon points="${poly([P(c.x - 6, c.y - 6, z + h), P(c.x + 6, c.y - 6, z + h), P(c.x + 6, c.y + 6, z + h), P(c.x - 6, c.y + 6, z + h)])}" style="fill:${fill};stroke:${on ? 'var(--ok, #2E8A4F)' : 'var(--line)'}" stroke-width="${on ? 1.5 : 1}"/>`;
+    }
+    const kind = !live.length ? 'off' : live.some(n => !n.ready) ? 'warn' : 'ok';
+    const lb = ph ? Math.max(0, ...[...ph.values()].map(v => blink(v, 0, .2))) : 0;
+    return s + lampSvg(x + w - 20, y + 20, z + h, kind, kind === 'ok' ? Math.min(1, .3 + .35 * breath(0) + .7 * lb) : kind === 'warn' ? .35 : 0) + '</g>';
+  }
+  function nodeSvg(n) {
+    const p = pos[n.id], b = aiBrand(n.id), z = p.z + p.lift, { x, y } = p;
+    const ghost = !n.plugged && !p.hop;
+    const f = ghost
+      ? { top: mix('var(--surface)', 55, 'var(--bg)'), left: mix('var(--surface)', 30, 'var(--bg)'), right: 'var(--bg)', edge: 'var(--faint)', dash: true }
+      : { top: b, left: mix(b, 70, '#000'), right: mix(b, 52, '#000'), edge: mix(b, 70, '#fff') };
+    if (hover === n.id || sel === n.id || flash[n.id] > 0) { f.topEdge = 'var(--acc)'; f.topW = 1.5 + flash[n.id] * 2 }
+    const sh = Math.max(0, 1 - z / 140), grow = z * .12;
+    const mark = aiMark(n);
+    let s = `<g data-id="${esc(n.id)}" opacity="${p.a}">`
+      + `<polygon points="${poly([P(x + 4 - grow, y + 4 - grow, 0), P(x + BW + 8 + grow, y + 4 - grow, 0), P(x + BW + 8 + grow, y + BW + 8 + grow, 0), P(x + 4 - grow, y + BW + 8 + grow, 0)])}" fill="#000" opacity="${(ghost ? .12 : .32) * sh}"/>`
+      + box(x, y, z, BW, BW, BH, f)
+      + `<text transform="${onTop(x + BW / 2, y + BW / 2, z + BH)}" text-anchor="middle" dominant-baseline="central" font-size="${mark.length > 1 ? 17 : 22}" font-weight="800" style="fill:${ghost ? 'var(--faint)' : '#fff'}">${esc(mark)}</text>`
+      + `<text transform="${onLeft(x, y + BW, z + BH)}" x="${BW / 2}" y="${BH / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="650" style="fill:${ghost ? 'var(--mute)' : '#ffffffe6'}">${esc(AI_SHORT[n.id] || n.id.slice(0, 9))}</text>`;
+    const kind = !n.plugged ? null : n.ready ? 'ok' : 'warn';
+    if (kind) {
+      /* running: slow breath, plus a swell when the signal lands; missing key: steady amber */
+      const level = kind === 'ok' ? Math.min(1, .3 + .35 * breath(p.x / 500) + .7 * blink(phases()?.get(n.id), .6, .25)) : .35;
+      s += lampSvg(x + BW - 15, y + 15, z + BH, kind, level);
+    }
+    return s + '</g>';
+  }
+  function cablePt(n, t) {
+    const p = pos[n.id], c = sockAt(Math.round(p.sock));
+    const a = [c.x, c.y, HUB.h + hub.z], e = [p.x + BW / 2, p.y + BW / 2, p.z + p.lift + BH];
+    const up = 64 + (e[0] - a[0]) * .08, b1 = [a[0], a[1], a[2] + up], b2 = [e[0], e[1], e[2] + up], u = 1 - t;
+    const q = [0, 1, 2].map(j => u ** 3 * a[j] + 3 * u * u * t * b1[j] + 3 * u * t * t * b2[j] + t ** 3 * e[j]);
+    return P(q[0], q[1], q[2]);
+  }
+  /* Where each live cable is in its signal cycle: 0–.6 travelling, .6–.85 arriving, else idle. Null when off. */
+  function phases() {
+    if (!signalOn()) return null;
+    const live = nodes.filter(n => n.plugged && n.ready && cable[n.id] >= 1 && !pos[n.id].hop);
+    return new Map(live.map((n, i) => [n.id, ((clock / SIGNAL_MS) + i / Math.max(live.length, 1)) % 1]));
+  }
+  /* blink: rises from 0 and falls back to 0 inside the window (sin²), so a lamp never jumps on or off */
+  const blink = (ph, from, len) => ph == null || ph < from || ph > from + len ? 0 : Math.sin(Math.PI * (ph - from) / len) ** 2;
+  /* breath: slow, even swell for the lamps of running nodes, 0…1 */
+  const breath = off => .5 - .5 * Math.cos(2 * Math.PI * (clock / 2400 + off));
+  /* one light per cable per cycle, staggered so the lights leave the port in turn */
+  function signalSvg() {
+    const ph = phases(); if (!ph) return '';
+    return nodes.filter(n => ph.has(n.id)).map(n => {
+      const phase = ph.get(n.id);
+      if (phase > .6) {
+        /* arrival: a ring opens on the node's top and fades */
+        if (phase > .85) return '';
+        const k = (phase - .6) / .25, [ex, ey] = cablePt(n, 1);
+        return `<circle cx="${f1(ex)}" cy="${f1(ey)}" r="${f1(5 + k * 14)}" fill="none" stroke="#fff" stroke-width="${f1(2 - k * 1.5)}" opacity="${f1(.8 * (1 - k))}"/>`;
+      }
+      const t = easeStd(phase / .6);
+      const dots = [[0, 4, 1], [.04, 3.2, .6], [.08, 2.4, .35], [.12, 1.8, .18]].map(([lag, r, o]) => {
+        if (t - lag < 0) return '';
+        const [x, y] = cablePt(n, t - lag);
+        return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="#fff" opacity="${o}"/>`;
+      }).join('');
+      const [hx, hy] = cablePt(n, t);
+      return `<circle cx="${f1(hx)}" cy="${f1(hy)}" r="12" style="fill:${aiBrand(n.id)}" opacity=".3"/><circle cx="${f1(hx)}" cy="${f1(hy)}" r="7" fill="#fff" opacity=".22"/>` + dots;
+    }).join('');
+  }
+  function cableSvg(n) {
+    const k = cable[n.id]; if (!(k > 0)) return '';
+    const m = Math.max(1, Math.round(k * 32)), pts = [];
+    for (let i = 0; i <= m; i++) pts.push(cablePt(n, i / 32));
+    const d = 'M' + pts.map(q => f1(q[0]) + ',' + f1(q[1])).join(' L');
+    return `<path d="${d}" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="6" stroke-linecap="round"/>`
+      + `<path d="${d}" fill="none" stroke="${n.ready ? aiBrand(n.id) : 'var(--warn, #B7700B)'}" stroke-width="3" stroke-linecap="round"${n.ready ? '' : ' stroke-dasharray="5 5"'}/>`
+      + `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1" stroke-linecap="round" transform="translate(-.6,-.8)"/>`;
+  }
+  let portNum = 4400;
+  function fit() {
+    const span = cap * GAP;
+    const pts = [P(50, 290, 0), P(160 + span, 8, 0), P(110 + span, 290, 0), P(0, 0, 118), P(150, 19, 104)];
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys);
+    svg().setAttribute('viewBox', `${Math.round(x0 - 12)} ${Math.round(y0 - 12)} ${Math.round(Math.max(...xs) - x0 + 24)} ${Math.round(Math.max(...ys) - y0 + 24)}`);
+  }
+  /* Flat label over each block, so "running or not" reads without decoding colours. */
+  function pillSvg(n) {
+    const p = pos[n.id];
+    /* running nodes carry no label: the green lamp already says it */
+    if (n.plugged && n.ready) return '';
+    const st = !n.plugged ? ['off', L('Not plugged', 'Chưa cắm')] : ['warn', L('Needs a key', 'Cần khóa')];
+    const tone = { warn: 'var(--warn, #B7700B)', off: 'var(--faint)' }[st[0]];
+    const [cx, cy] = P(p.x + BW / 2, p.y + BW / 2, p.z + p.lift + BH + 30);
+    const w = Math.round(st[1].length * 6.6 + 26), h = 20, x = cx - w / 2, y = cy - h / 2;
+    return `<g opacity="${p.a}"><line x1="${f1(cx)}" y1="${f1(y + h)}" x2="${f1(cx)}" y2="${f1(cy + 16)}" style="stroke:${tone}" stroke-opacity=".5"/>`
+      + `<rect x="${f1(x)}" y="${f1(y)}" width="${w}" height="${h}" rx="${h / 2}" style="fill:${mix(tone, st[0] === 'off' ? 8 : 16, 'var(--bg)')};stroke:${tone}" stroke-width="1"${st[0] === 'off' ? ' stroke-dasharray="3 2"' : ''}/>`
+      + `<circle cx="${f1(x + 11)}" cy="${f1(cy)}" r="3.5" style="fill:${st[0] === 'off' ? 'none' : tone};stroke:${tone}"/>`
+      + `<text x="${f1(x + 19)}" y="${f1(cy)}" dominant-baseline="central" font-size="11.5" font-weight="650" style="fill:${st[0] === 'off' ? 'var(--mute)' : tone}">${esc(st[1])}</text></g>`;
+  }
+  /* A lamp: dark bezel, vivid core, specular dot and a soft halo whose size follows level (0…1).
+     Lamps are light sources, so they use fixed vivid colours in every theme. */
+  const LAMP = { ok: ['#3BE07F', 'aiGlowOk'], warn: ['#FFB224', 'aiGlowWarn'], off: ['#6B7280', ''] };
+  function lampSvg(x, y, z, kind, level) {
+    /* drawn in the top face's own plane, so the LED sits recessed in the block and its light spills over the face */
+    const [c, glow] = LAMP[kind];
+    return `<g transform="${onTop(x, y, z)}">`
+      + (glow ? `<circle r="${f1(15 + level * 11)}" fill="url(#${glow})" opacity="${f1(.18 + level * .62)}"/>` : '')
+      /* core keeps its pure colour; brightness shows only in the halo, never by washing to white */
+      + `<circle r="6" style="fill:${c}"/>`
+      + '</g>';
+  }
+  function draw() {
+    const el = svg(); if (!el) return;
+    const on = nodes.filter(n => n.plugged && !pos[n.id].hop), off = nodes.filter(n => !n.plugged && !pos[n.id].hop), hop = nodes.filter(n => pos[n.id].hop);
+    const order = a => [...a].sort((m, n) => (pos[m.id].x + pos[m.id].y) - (pos[n.id].x + pos[n.id].y));
+    /* glows are radial gradients, not blur filters: a blur re-rasterises every frame and made the lamps stutter */
+    el.innerHTML = '<defs>' + [['aiGlowW', '#fff'], ['aiGlowOk', '#3BE07F'], ['aiGlowWarn', '#FFB224']]
+      .map(([id, c]) => `<radialGradient id="${id}"><stop offset="0" style="stop-color:${c}" stop-opacity="1"/><stop offset=".45" style="stop-color:${c}" stop-opacity=".45"/><stop offset="1" style="stop-color:${c}" stop-opacity="0"/></radialGradient>`).join('') + '</defs>'
+      + floor() + hubSvg(portNum) + order(on).map(nodeSvg).join('') + nodes.map(cableSvg).join('') + signalSvg() + order(off).map(nodeSvg).join('') + hop.map(nodeSvg).join('')
+      + order(nodes).map(pillSvg).join('');
+  }
+  function hopTo(id, done) {
+    const p = pos[id], s = slot(id), fx = p.x, fy = p.y;
+    p.hop = true;
+    tween(560, 0, easeStd, (k, raw) => { p.x = fx + (s.x - fx) * k; p.y = fy + (s.y - fy) * k; p.z = 64 * Math.sin(Math.PI * raw) },
+      () => { p.z = 0; p.hop = false; p.sock = s.sock; done?.() });
+  }
+  function settle(except) {
+    for (const n of nodes) {
+      if (except.has(n.id)) continue;
+      const p = pos[n.id], s = slot(n.id), fx = p.x, fy = p.y, fs = p.sock;
+      if (fx === s.x && fy === s.y && fs === s.sock) continue;
+      tween(240, 0, easeStd, k => { p.x = fx + (s.x - fx) * k; p.y = fy + (s.y - fy) * k; p.sock = fs + (s.sock - fs) * k });
+    }
+  }
+  const flashNode = id => tween(700, 0, easeStd, k => { flash[id] = 1 - k });
+
+  /* New data from the port. Changed nodes animate; the first call plays the opening once. */
+  function update(list, port) {
+    portNum = port || 4400;
+    const prev = new Map(nodes.map(n => [n.id, n.plugged]));
+    nodes = list.map(p => ({ id: p.id, plugged: p.plugged !== false, ready: !!p.ready }));
+    cap = Math.max(4, nodes.filter(n => n.plugged).length, nodes.filter(n => !n.plugged).length);
+    for (const id of Object.keys(pos)) if (!nodes.some(n => n.id === id)) { delete pos[id]; delete cable[id]; delete flash[id] }
+    const moved = new Set();
+    for (const n of nodes) {
+      const s = slot(n.id);
+      if (!pos[n.id]) {
+        pos[n.id] = { x: s.x, y: s.y, z: loaded ? 60 : 0, lift: 0, a: loaded ? 0 : 1, sock: s.sock, hop: false };
+        cable[n.id] = 0; flash[n.id] = 0;
+        if (loaded) {
+          const p = pos[n.id]; moved.add(n.id);
+          tween(420, 0, easeIn, k => { p.z = 60 * (1 - k); p.a = k }, () => { if (n.plugged) tween(380, 0, easeIn, k => { cable[n.id] = k }) });
+        } else if (n.plugged) cable[n.id] = 1;
+        continue;
+      }
+      const was = prev.get(n.id);
+      if (was === n.plugged) continue;
+      moved.add(n.id);
+      if (n.plugged) hopTo(n.id, () => tween(380, 0, easeIn, k => { cable[n.id] = k }, () => flashNode(n.id)));
+      else { const c0 = cable[n.id]; tween(200, 0, easeOut, k => { cable[n.id] = c0 * (1 - k) }, () => hopTo(n.id)) }
+    }
+    settle(moved);
+    fit();
+    loaded = true;
+    clock = performance.now();
+    draw();
+    kick();
+  }
+  function select(id) { sel = id; draw() }
+  function setHover(id) {
+    if (id === hover) return;
+    const prev = hover; hover = id;
+    for (const [nid, to] of [[prev, 0], [id, 5]]) {
+      if (!nid || !pos[nid]) continue;
+      const p = pos[nid], from = p.lift;
+      tween(150, 0, easeStd, k => { p.lift = from + (to - from) * k });
+    }
+    if (!anims.length) draw();
+  }
+  return { update, select, setHover, redraw: draw };
+})();
+
+let aiSel = null;
+function aiDraw() {
+  const providers = aiData?.providers || [];
+  const port = providers.filter(p => p.plugged !== false);
+  const shelf = providers.filter(p => p.plugged === false);
+  if (aiSel && !providers.some(p => p.id === aiSel)) aiSel = null;
+  $('#aiList').setAttribute('aria-label', L('Nodes', 'Các node'));
+  $('#aiList').innerHTML =
+    `<h3 class="ai-grp">${esc(L('PLUGGED IN', 'ĐANG CẮM'))} · ${port.length}</h3>`
+    + (port.map(p => aiNodeCard(p, true, p.id === aiSel)).join('') || `<p class="ai-empty">${esc(L('Nothing plugged in. Plug a node in below.', 'Chưa cắm node nào. Cắm một node ở dưới.'))}</p>`)
+    + `<h3 class="ai-grp">${esc(L('NOT PLUGGED', 'CHƯA CẮM'))} · ${shelf.length}</h3>`
+    + (shelf.map(p => aiNodeCard(p, false, p.id === aiSel)).join('') || `<p class="ai-empty">${esc(L('Every node is plugged in.', 'Mọi node đã cắm.'))}</p>`);
+  aiScene.update(providers, aiData?.port);
+}
+function aiSelect(id) {
+  aiSel = aiSel === id ? null : id;
+  for (const el of document.querySelectorAll('#aiList .ai-node')) el.classList.toggle('sel', el.dataset.id === aiSel);
+  aiScene.select(aiSel);
+  const row = aiSel && document.querySelector(`#aiList .ai-node[data-id="${CSS.escape(aiSel)}"]`);
+  if (!row) return;
+  row.scrollIntoView({ block: 'nearest' });
+  row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+}
+async function aiPlug(id, plugged) {
+  const data = await aiCall('POST', '/api/ai/nodes/' + encodeURIComponent(id) + '/plug', { plugged });
+  if (!data || data.down || data.error) return aiFail(data);
+  toast((plugged ? L('Plugged in ', 'Đã cắm ') : L('Removed ', 'Đã gỡ ')) + id);
+  aiLoad();
+}
+async function aiSaveNode(plugged) {
+  const problems = aiNodeRefresh(true);
+  if (Object.keys(problems).length) {
+    const first = ['id', 'url', 'model'].find(k => problems[k]);
+    if (first) $('#' + { id: 'aiNodeId', url: 'aiNodeUrl', model: 'aiNodeModel' }[first]).focus();
+    return;
+  }
+  delete $('#aiNodeHint').dataset.lock;
+  const model = $('#aiNodeModel').value.trim();
+  const body = {
+    id: $('#aiNodeId').value.trim(), mode: aiMode(), adapter: aiAdapter(),
+    baseUrl: $('#aiNodeUrl').value.trim(), plugged,
+    models: model ? [{ id: model, capabilities: aiCaps() }] : [],
+  };
+  const data = await aiCall('POST', '/api/ai/nodes', body);
+  if (!data || data.down || data.error) { $('#aiNodeHint').dataset.lock = '1'; return aiFail(data) }
+  aiNodeSnap = aiNodeSnapNow();
+  aiCloseNode();
+  toast((plugged ? L('Plugged in ', 'Đã cắm ') : L('Left on the shelf: ', 'Để trên kệ: ')) + body.id);
+  aiLoad();
+}
+async function aiRemove(id) {
+  const data = await aiCall('DELETE', '/api/ai/nodes/' + encodeURIComponent(id));
+  if (!data || data.down || data.error) return aiFail(data);
+  toast(L('Deleted ', 'Đã xoá ') + id);
+  aiLoad();
+}
+let aiEditSnap = '';
+function aiEditCaps() { return [...document.querySelectorAll('#aiEditForm input[name=aiEditCap]:checked')].map(el => el.value) }
+let aiVaultItems = [];
+function aiVaultStored(p) {
+  if (!p || p.mode !== 'key') return '';
+  if (typeof p.vault === 'string') return p.vault;
+  return aiVaultItems.includes(p.apiKeyEnv) ? p.apiKeyEnv : '';
+}
+function aiVaultLabel(name, envName) {
+  return name ? name : L('Environment variable ', 'Biến ') + (envName || '');
+}
+function aiVaultPaint() {
+  const p = aiData?.providers?.find(x => x.id === $('#aiEditForm').dataset.id);
+  $('#aiVaultShown').textContent = aiVaultLabel($('#aiVaultName').value, p?.apiKeyEnv || '');
+}
+function aiEditSnapNow() {
+  return JSON.stringify({ url: $('#aiEditUrl').value, model: $('#aiEditModel').value, caps: aiEditCaps(), vault: $('#aiVaultName').value });
+}
+function aiEditDirty() {
+  const back = document.getElementById('aiEditBack');
+  return !!back && !back.hidden && aiEditSnapNow() !== aiEditSnap;
+}
+function aiEditName(p) { return p.id === 'local' ? 'Ollama local' : p.id }
+function aiOpenEdit(id, push) {
+  const p = aiData?.providers?.find(x => x.id === id);
+  if (!p) return;
+  const model = p.models?.[0];
+  $('#aiEditTitle').textContent = L('Edit ', 'Sửa ') + aiEditName(p);
+  $('#aiEditKind').textContent = p.mode === 'local'
+    ? L('On this Mac. Other apps call ', 'Trên máy này. App khác gọi ') + p.id + '/…'
+    : L('This node uses an API key.', 'Node này dùng khóa API.');
+  $('#aiEditForm').dataset.id = id;
+  $('#aiEditUrl').value = p.baseUrl || '';
+  $('#aiEditModel').value = model?.id || '';
+  const caps = model?.capabilities || ['language'];
+  document.querySelectorAll('#aiEditForm input[name=aiEditCap]').forEach(el => { el.checked = caps.includes(el.value) });
+  $('#aiVaultName').value = typeof p.vault === 'string' ? p.vault : '';
+  $('#aiEditKeyBox').hidden = p.mode !== 'key';
+  if (p.mode === 'key') {
+    $('#aiEditKeyState').textContent = L('The value stays in the Vault. Choosing it asks once. Later use does not ask again, and this screen never shows the value.', 'Giá trị nằm trong Két. Chọn một lần. Lần sau không hỏi lại, và màn này không hiện giá trị.');
+    aiVaultPaint();
+    aiVaultLoad(p);
+  }
+  $('#aiEditModelHelp').textContent = p.mode === 'local' ? L('Leave the model empty to call ', 'Để trống model thì gọi ') + p.id + '/name.' : '';
+  $('#aiEditUrlErr').hidden = true; $('#aiEditModelErr').hidden = true; $('#aiEditCapErr').hidden = true;
+  delete $('#aiEditHint').dataset.lock;
+  $('#aiEditBack').hidden = false;
+  aiEditSnap = aiEditSnapNow();
+  aiEditProblems();
+  if (push !== false) history.replaceState(null, '', '#ai-edit-' + encodeURIComponent(id));
+  $('#aiEditUrl').focus();
+}
+function aiCloseEdit() {
+  if (clipPop?.btn === $('#aiVaultBtn')) clipPopClose();
+  $('#aiEditBack').hidden = true;
+  if (location.hash.startsWith('#ai-edit-')) history.replaceState(null, '', '#ai-port');
+  const id = $('#aiEditForm').dataset.id;
+  document.querySelector(`[data-act="edit"][data-id="${CSS.escape(id || '')}"]`)?.focus();
+}
+function aiTryCloseEdit() {
+  if (!aiEditDirty()) { aiCloseEdit(); aiAfterLeave(); return }
+  aiAsk({
+    title: L('Discard these edits?', 'Bỏ phần vừa sửa?'),
+    body: L('The address and model you changed will be dropped.', 'Địa chỉ và model vừa sửa sẽ bị bỏ.'),
+    go: L('Discard changes', 'Bỏ thay đổi'),
+    danger: true,
+    back: $('#aiEditCancel'),
+    run: () => { aiCloseEdit(); aiAfterLeave() },
+  });
+}
+function aiEditProblems() {
+  const p = aiData?.providers?.find(x => x.id === $('#aiEditForm').dataset.id);
+  const url = $('#aiEditUrl').value.trim();
+  const model = $('#aiEditModel').value.trim();
+  let urlOk = false;
+  try { const u = new URL(url); urlOk = u.protocol === 'http:' || u.protocol === 'https:' } catch { urlOk = false }
+  const problems = {};
+  if (!urlOk) problems.url = L('Start the address with http:// or https://. For example, http://127.0.0.1:11434/v1.', 'Địa chỉ bắt đầu bằng http:// hoặc https://. Ví dụ: http://127.0.0.1:11434/v1.');
+  if (p?.mode === 'key' && !model) problems.model = L('Name the model on that port. For example, openrouter/free.', 'Điền model của cổng đó. Ví dụ: openrouter/free.');
+  if (!aiEditCaps().length) problems.cap = L('Choose at least one: language, image or video.', 'Chọn ít nhất một: ngôn ngữ, ảnh hoặc video.');
+  $('#aiEditUrlErr').hidden = !problems.url; $('#aiEditUrlErr').textContent = problems.url || '';
+  $('#aiEditModelErr').hidden = !problems.model; $('#aiEditModelErr').textContent = problems.model || '';
+  $('#aiEditCapErr').hidden = !problems.cap; $('#aiEditCapErr').textContent = problems.cap || '';
+  if (problems.url) { $('#aiEditUrl').setAttribute('aria-invalid', 'true'); $('#aiEditUrl').setAttribute('aria-describedby', 'aiEditUrlErr') }
+  else { $('#aiEditUrl').removeAttribute('aria-invalid'); $('#aiEditUrl').removeAttribute('aria-describedby') }
+  const hint = [];
+  if (problems.url) hint.push(L('address', 'địa chỉ'));
+  if (problems.model) hint.push(L('model', 'model'));
+  if (problems.cap) hint.push(L('a capability', 'một năng lực'));
+  if (!$('#aiEditHint').dataset.lock) $('#aiEditHint').textContent = hint.length ? L('Still needed: ', 'Còn thiếu: ') + hint.join(', ') : '';
+  $('#aiEditSave').disabled = Object.keys(problems).length > 0;
+  return problems;
+}
+async function aiCommitEdit() {
+  const id = $('#aiEditForm').dataset.id;
+  const p = aiData?.providers?.find(x => x.id === id);
+  if (!p) return;
+  const model = $('#aiEditModel').value.trim();
+  const vaultName = $('#aiVaultName').value;
+  const vaultChanged = p.mode === 'key' && vaultName !== aiVaultStored(p);
+  const saved = await aiCall('POST', '/api/ai/nodes/' + encodeURIComponent(id), {
+    baseUrl: $('#aiEditUrl').value.trim(),
+    models: model ? [{ id: model, capabilities: aiEditCaps() }] : [],
+    ...(vaultChanged ? { vault: vaultName } : {}),
+  });
+  if (!saved || saved.down || saved.error) { $('#aiEditHint').dataset.lock = '1'; return aiFail(saved) }
+  if (vaultChanged) {
+    let pushed = null;
+    try { pushed = await nowBridge()?.postMessage({ aiVault: true, provider: id, name: vaultName }) } catch { pushed = { error: 'vault' } }
+    if (!pushed || pushed.down || pushed.error || pushed.ok !== true) {
+      $('#aiEditHint').dataset.lock = '1';
+      $('#aiEditHint').textContent = L('Could not read that Vault item. The name is saved. It will be tried again the next time Dev Tools opens.', 'Chưa đọc được mục Két đó. Tên đã lưu. Lần mở Dev Tools sau sẽ thử lại.');
+      return;
+    }
+  }
+  aiEditSnap = aiEditSnapNow();
+  aiCloseEdit();
+  toast(L('Saved ', 'Đã lưu ') + aiEditName(p));
+  aiLoad();
+}
+function aiSaveEdit(e) {
+  e.preventDefault();
+  delete $('#aiEditHint').dataset.lock;
+  const problems = aiEditProblems();
+  if (Object.keys(problems).length) {
+    if (problems.url) $('#aiEditUrl').focus();
+    else if (problems.model) $('#aiEditModel').focus();
+    return;
+  }
+  const p = aiData.providers.find(x => x.id === $('#aiEditForm').dataset.id);
+  const url = $('#aiEditUrl').value.trim();
+  const model = $('#aiEditModel').value.trim();
+  const oldModel = p.models?.[0]?.id || '';
+  const lines = [];
+  if (url !== (p.baseUrl || '')) lines.push(L('Address', 'Địa chỉ') + ': ' + (p.baseUrl || '—') + ' → ' + url);
+  if (model !== oldModel) lines.push(L('Model', 'Model') + ': ' + (oldModel || '—') + ' → ' + (model || '—'));
+  const oldCaps = (p.models?.[0]?.capabilities || []).join(', ');
+  const caps = aiEditCaps().join(', ');
+  if (model && caps !== oldCaps) lines.push(L('Can do', 'Làm được') + ': ' + (oldCaps || '—') + ' → ' + caps);
+  if (p.mode === 'key') {
+    const next = $('#aiVaultName').value;
+    const prev = aiVaultStored(p);
+    if (next !== prev) lines.push(L('Key', 'Khóa') + ': ' + aiVaultLabel(prev, p.apiKeyEnv) + ' → ' + aiVaultLabel(next, p.apiKeyEnv));
+  }
+  if (!lines.length) { aiEditSnap = aiEditSnapNow(); aiCloseEdit(); return }
+  aiAsk({
+    title: L('Save changes?', 'Lưu thay đổi?'),
+    body: lines.join(' '),
+    go: L('Save', 'Lưu'),
+    danger: false,
+    back: $('#aiEditSave'),
+    run: () => aiCommitEdit(),
+  });
+}
+function aiSyncHash() {
+  if (document.body.dataset.tab !== 'aiport' || !aiData) return;
+  if (!$('#aiAskBack').hidden) return;
+  if (location.hash === '#ai-node' && $('#aiNodeBack').hidden) aiOpenAdd(null, false);
+  if (location.hash.startsWith('#ai-edit-') && $('#aiEditBack').hidden) aiOpenEdit(decodeURIComponent(location.hash.slice('#ai-edit-'.length)), false);
+  if (location.hash.startsWith('#ai-key-') && $('#aiKeyBack').hidden) aiOpenKey(decodeURIComponent(location.hash.slice('#ai-key-'.length)), false);
+}
+async function aiLoad() {
+  if (document.body.dataset.tab !== 'aiport') return;
+  const seq = ++aiSeq;
+  const slow = setTimeout(() => {
+    if (seq === aiSeq && !aiData) $('#aiMsg').textContent = L('Reading the AI port…', 'Đang đọc cổng AI…');
+  }, 300);
+  let data = null;
+  try { data = await nowBridge()?.postMessage('ai') } catch { data = { down: true } }
+  clearTimeout(slow);
+  if (seq !== aiSeq || document.body.dataset.tab !== 'aiport') return;
+  const down = !data || data.down || !Array.isArray(data.providers);
+  $('#aiCopy').disabled = !data?.baseUrl;
+  $('#aiAdd').disabled = down;
+  $('#aiLead').hidden = down;
+  $('#aiBoard').hidden = down;
+  if (down) {
+    aiData = null;
+    heroSet('aiport', { title: L('AI port', 'Cổng AI'), label: L('Plugged in', 'Đang cắm'), empty: L("NOW isn't responding", 'NOW chưa trả lời'), ctx: L('the server usually comes back within a few seconds', 'server thường lên lại sau vài giây') });
+    $('#aiMsg').className = 'ai-err';
+    $('#aiMsg').innerHTML = `<p>${L('The NOW server is not running, so the AI port has nothing to configure.', 'Server NOW chưa chạy nên cổng AI chưa cấu hình được.')}</p><button type="button" class="btn" id="aiRetry">${L('Retry', 'Thử lại')}</button>`;
+    $('#aiRetry').onclick = () => aiLoad();
+    return;
+  }
+  aiData = data;
+  $('#aiMsg').className = '';
+  $('#aiMsg').textContent = '';
+  const plugged = data.providers.filter(p => p.plugged !== false);
+  const need = plugged.filter(p => !p.ready).length;
+  heroSet('aiport', {
+    title: L('AI port', 'Cổng AI'), label: L('Plugged in', 'Đang cắm'), big: plugged.length, unit: 'node',
+    subs: [need ? [L('Need a key', 'Cần khóa'), need, '', 'warn'] : null],
+    ctx: (data.baseUrl || '').replace(/^https?:\/\//, ''),
+  });
+  const skipped = (data.ignored || []).map(i => i.reason || i.id || '').filter(Boolean);
+  if (skipped.length) {
+    $('#aiMsg').className = 'ai-st warn';
+    $('#aiMsg').textContent = L('One entry was skipped: ', 'Một mục bị bỏ: ') + skipped[0];
+  }
+  aiDraw();
+  aiSyncHash();
+}
+function aiConfirmUnplug(id) {
+  aiAsk({
+    title: L('Remove from port?', 'Gỡ khỏi cổng?'),
+    body: L(id + ' goes back to the shelf. Apps cannot call it until you plug it in again.', id + ' về lại kệ. App khác không gọi được cho tới khi cắm lại.'),
+    go: L('Remove from port', 'Gỡ khỏi cổng'),
+    danger: true,
+    back: document.querySelector(`[data-act="unplug"][data-id="${CSS.escape(id)}"]`),
+    run: () => aiPlug(id, false),
+  });
+}
+$('#aiBoard').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'edit') aiOpenEdit(b.dataset.id);
+  if (b.dataset.act === 'plug') aiPlug(b.dataset.id, true);
+  if (b.dataset.act === 'unplug') aiConfirmUnplug(b.dataset.id);
+  if (b.dataset.act === 'del') aiAsk({
+    title: L('Delete this node?', 'Xoá node này?'),
+    body: L(b.dataset.id + ' is removed. This cannot be undone.', b.dataset.id + ' bị xoá. Không hoàn tác được.'),
+    go: L('Delete node', 'Xoá node'),
+    danger: true,
+    back: b,
+    run: () => aiRemove(b.dataset.id),
+  });
+  if (b.dataset.act === 'template') aiOpenAdd(b.dataset.kind);
+});
+$('#aiScene').addEventListener('pointermove', e => aiScene.setHover(e.target.closest('[data-id]')?.dataset.id ?? null));
+$('#aiScene').addEventListener('pointerleave', () => aiScene.setHover(null));
+$('#aiScene').addEventListener('click', e => { const id = e.target.closest('[data-id]')?.dataset.id; if (id) aiSelect(id) });
+async function aiVaultLoad(p) {
+  let rows = [];
+  try { rows = await vaultBridge()?.postMessage('list') || [] } catch { rows = [] }
+  if ($('#aiEditForm').dataset.id !== p.id || $('#aiEditBack').hidden) return;
+  aiVaultItems = rows.map(r => r && r.name).filter(Boolean);
+  if (typeof p.vault !== 'string' && aiVaultItems.includes(p.apiKeyEnv) && $('#aiVaultName').value === '' && aiEditSnapNow() === aiEditSnap) {
+    $('#aiVaultName').value = p.apiKeyEnv;
+    aiEditSnap = aiEditSnapNow();
+  }
+  aiVaultPaint();
+}
+function aiVaultPop() {
+  const btn = $('#aiVaultBtn');
+  if (clipPop?.btn === btn) return clipPopClose();
+  clipPopClose();
+  const p = aiData?.providers?.find(x => x.id === $('#aiEditForm').dataset.id);
+  const envName = p?.apiKeyEnv || '';
+  const box = document.createElement('div');
+  box.className = 'dd-list clip-key-pop';
+  box.innerHTML = `<input class="inp" type="search" placeholder="${esc(L('Type a key name', 'Gõ tên khóa'))}" aria-label="${esc(L('Find a key', 'Tìm khóa'))}" autocomplete="off" spellcheck="false"><ul role="listbox"></ul><p class="help"></p>`;
+  const input = box.querySelector('input'), ul = box.querySelector('ul'), more = box.querySelector('p');
+  const paint = () => {
+    const q = input.value.trim().toLowerCase();
+    const chosen = $('#aiVaultName').value;
+    const rows = [{ vault: '', label: aiVaultLabel('', envName) }];
+    for (const name of aiVaultItems) rows.push({ vault: name, label: name });
+    const shown = rows.filter(r => !q || r.label.toLowerCase().includes(q)).slice(0, 8);
+    ul.innerHTML = shown.length ? shown.map(r => `<li role="option" data-vault="${esc(r.vault)}" aria-selected="${r.vault === chosen}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${esc(r.label)}</li>`).join('')
+      : `<li role="option" aria-disabled="true">${esc(L('No key matches.', 'Không khóa nào khớp.'))}</li>`;
+    const rest = rows.filter(r => !q || r.label.toLowerCase().includes(q)).length - shown.length;
+    more.hidden = rest <= 0;
+    more.textContent = rest > 0 ? L(`${rest} more. Keep typing.`, `Còn ${rest}. Gõ tiếp.`) : '';
+  };
+  input.oninput = () => { paint(); clipPlace(box, btn) };
+  input.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); clipPopClose(); btn.focus() } };
+  ul.onclick = e => {
+    const li = e.target.closest('[data-vault]'); if (!li) return;
+    $('#aiVaultName').value = li.dataset.vault;
+    aiVaultPaint();
+    clipPopClose();
+    btn.focus();
+  };
+  paint();
+  clipPlace(box, btn);
+  input.focus();
+}
+$('#aiVaultBtn').onclick = () => aiVaultPop();
+$('#aiPicks').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) aiPick(b.dataset.pick) };
+$('#aiAdd').onclick = () => aiOpenAdd(null);
+$('#aiCopy').onclick = () => { if (aiData?.baseUrl) copy(aiData.baseUrl, L('address', 'địa chỉ')) };
+$('#aiNodeMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; aiPress($('#aiNodeMode'), 'mode', b.dataset.mode); aiNodeRefresh() };
+$('#aiNodeAdapter').onclick = e => { const b = e.target.closest('button'); if (!b) return; aiPress($('#aiNodeAdapter'), 'adapter', b.dataset.adapter); aiNodeRefresh() };
+$('#aiNodeForm').addEventListener('input', () => { delete $('#aiNodeHint').dataset.lock; aiNodeRefresh() });
+$('#aiNodeForm').addEventListener('focusout', e => {
+  const key = { aiNodeId: 'id', aiNodeUrl: 'url', aiNodeModel: 'model' }[e.target.id];
+  if (key) { aiTouched.add(key); aiNodeRefresh() }
+});
+$('#aiNodeForm').onsubmit = e => { e.preventDefault(); aiSaveNode(true) };
+$('#aiNodeKeep').onclick = () => aiSaveNode(false);
+$('#aiNodeCancel').onclick = () => aiTryCloseNode();
+$('#aiNodeForm').querySelectorAll('input[name=aiCap]').forEach(el => el.addEventListener('change', () => { aiTouched.add('cap'); aiNodeRefresh() }));
+$('#aiKeyForm').addEventListener('input', () => { $('#aiKeyErr').hidden = true; aiKeyRefresh() });
+$('#aiKeyForm').onsubmit = async e => {
+  e.preventDefault();
+  const id = $('#aiKeyForm').dataset.id;
+  const apiKey = $('#aiKeyInput').value.trim();
+  if (!apiKey) return aiKeyRefresh();
+  const data = await aiCall('POST', '/api/ai/keys', { provider: id, apiKey });
+  if (!data || data.down || data.error) return aiFail(data);
+  $('#aiKeyInput').value = '';
+  aiCloseKey();
+  toast(L('Key saved for ', 'Đã lưu khóa cho ') + id);
+  aiLoad();
+};
+$('#aiEditForm').addEventListener('input', () => { delete $('#aiEditHint').dataset.lock; aiEditProblems() });
+$('#aiEditForm').onsubmit = aiSaveEdit;
+$('#aiEditCancel').onclick = () => aiTryCloseEdit();
+$('#aiKeyCancel').onclick = () => aiTryCloseKey();
+$('#aiAskStay').onclick = () => aiAskStay();
+$('#aiAskGo').onclick = () => { const job = aiAskJob; aiAskJob = null; $('#aiAskBack').hidden = true; job?.run() };
+document.addEventListener('keydown', e => {
+  const top = !$('#aiAskBack').hidden ? $('#aiAsk') : !$('#aiEditBack').hidden ? $('#aiEditDlg') : !$('#aiKeyBack').hidden ? $('#aiKeyDlg') : !$('#aiNodeBack').hidden ? $('#aiNodeDlg') : null;
+  if (!top) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (top === $('#aiAsk')) aiAskStay();
+    else if (top === $('#aiEditDlg')) aiTryCloseEdit();
+    else if (top === $('#aiKeyDlg')) aiTryCloseKey();
+    else aiTryCloseNode();
+    return;
+  }
+  if (e.key !== 'Tab') return;
+  const items = [...top.querySelectorAll('button, input')].filter(el => !el.disabled && !el.closest('[hidden]'));
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+});
+
 $('#nowRestart').onclick = async () => {
   const b = $('#nowRestart');
   b.disabled = true; b.textContent = L('Restarting…', 'Đang khởi động lại…');
@@ -2427,23 +3948,26 @@ document.querySelectorAll('main .subtabs').forEach(bar => {
   setGroup(page.id, LS.get('dt.grp.' + page.id, names[0]));
 });
 addEventListener('resize', placeInds);
-const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess' };
-const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', sys: 'sys', ports: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip' };
+const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#playground': 'playground', '#settings': 'set' };
+const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', playground: 'ai', sys: 'sys', ports: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
-const GRP_HEAD = { dev: [L('Developer', 'Lập trình'), L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')] };
+const GRP_HEAD = { dev: [L('Developer', 'Lập trình'), L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
+let setSec = 'lang';
 // Every section opens on its first page: nothing remembers where the user was.
 const firstOf = g => Object.keys(TAB_GRP).find(k => TAB_GRP[k] === g);
-const tabFromHash = () => location.hash === '#dev' ? 'ts' : HASH_TAB[location.hash] || null;
+const tabFromHash = () => location.hash === '#dev' ? 'ts' : (location.hash === '#ai-node' || location.hash.startsWith('#ai-key-') || location.hash.startsWith('#ai-edit-')) ? 'aiport' : HASH_TAB[location.hash] || null;
 /* Rail and column links switch in place and keep the address in step, so a hash that is already current still switches.
    A rail button opens the first page of its group. */
-function goTab(t) { setTab(t); history.replaceState(null, '', TAB_HASH[t] || '#') }
+function goTab(t) { if (setTab(t) === false) return; history.replaceState(null, '', TAB_HASH[t] || '#') }
 document.querySelectorAll('.nav a[data-grp]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); goTab(firstOf(a.dataset.grp)) }));
 $('#subnav').addEventListener('click', e => {
   const a = e.target.closest('a'); if (!a) return;
   e.preventDefault();
+  if (a.dataset.sec) { setSec = a.dataset.sec; goTab('set'); return }
   goTab(a.dataset.tab);
 });
-window.addEventListener('hashchange', () => { const t = tabFromHash(); if (t) setTab(t) });
+$('#setBtn').onclick = () => { setSec = 'lang'; goTab('set') };
+window.addEventListener('hashchange', () => { const t = tabFromHash(); if (!t) return; if (setTab(t) === false) history.replaceState(null, '', '#ai-node') });
 
 /* ================= TIMESTAMP PAGE ================= */
 /* A result line is a real button: Tab reaches it, Enter/Space copy its value. */
@@ -4965,20 +6489,240 @@ palList.addEventListener('mousedown', e => e.preventDefault());
 palList.addEventListener('click', e => { const li = e.target.closest('[role=option]'); if (li) palRun(+li.dataset.i) });
 $('#palBack').onclick = () => palClose();
 $('#palBtn').onclick = palOpen;
-/* Language: the app re-injects APP_LANG and reloads the page (the hash keeps the tab). */
-{
-  const b = $('#langBtn'), next = LANG === 'vi' ? 'en' : 'vi';
-  b.querySelector('.lang-t').textContent = LANG.toUpperCase();
-  b.setAttribute('aria-label', L('Language: English. Switch to Tiếng Việt', 'Ngôn ngữ: Tiếng Việt. Chuyển sang English'));
-  b.onclick = () => {
-    const app = window.webkit?.messageHandlers?.lang;
-    if (app) return app.postMessage(next);
-    try { localStorage.setItem('dt.lang', next) } catch {}
-    location.reload();
-  };
+/* Settings: language, theme, and the four chords. Global chords are registered by the app;
+   in a plain browser only the command bar changes, and the choice is remembered in localStorage. */
+const MOD = { cmd: 256, shift: 512, opt: 2048, ctrl: 4096 };
+const VK = { KeyA:0,KeyS:1,KeyD:2,KeyF:3,KeyH:4,KeyG:5,KeyZ:6,KeyX:7,KeyC:8,KeyV:9,KeyB:11,KeyQ:12,KeyW:13,KeyE:14,KeyR:15,KeyY:16,KeyT:17,Digit1:18,Digit2:19,Digit3:20,Digit4:21,Digit6:22,Digit5:23,Equal:24,Digit9:25,Digit7:26,Minus:27,Digit8:28,Digit0:29,BracketRight:30,KeyO:31,KeyU:32,BracketLeft:33,KeyI:34,KeyP:35,Enter:36,KeyL:37,KeyJ:38,Quote:39,KeyK:40,Semicolon:41,Backslash:42,Comma:43,Slash:44,KeyN:45,KeyM:46,Period:47,Space:49,Backquote:50 };
+const HOT_DEFAULT = {
+  open: { keyCode: 17, mods: MOD.ctrl | MOD.opt, code: 'KeyT', label: '⌃⌥T', symbol: '⌃⌥' },
+  clip: { keyCode: 9, mods: MOD.cmd | MOD.shift, code: 'KeyV', label: '⌘⇧V', symbol: '⌘⇧' },
+  translate: { keyCode: 17, mods: MOD.ctrl | MOD.shift, code: 'KeyT', label: '⌃⇧T T', symbol: '⌃⇧' },
+  palette: { keyCode: 40, mods: MOD.cmd, code: 'KeyK', label: '⌘K', symbol: '⌘' },
+};
+function loadHot() {
+  if (window.APP_HOTKEYS) return window.APP_HOTKEYS;
+  try { const s = localStorage.getItem('dt.hotkeys'); if (s) return JSON.parse(s) } catch {}
+  return JSON.parse(JSON.stringify(HOT_DEFAULT));
 }
+let HOT = loadHot();
+const THEME_NAME = { system: ['System', 'Hệ thống'], paper: ['Paper', 'Giấy'], carbon: ['Carbon', 'Than'], phosphor: ['Phosphor', 'Photpho'], dusk: ['Dusk', 'Chạng vạng'] };
+function themeId() { return document.documentElement.dataset.theme || 'system' }
+function heroSettings() {
+  const sec = setSec || 'lang';
+  document.getElementById('set').dataset.sec = sec;
+  const theme = L(...(THEME_NAME[themeId()] || THEME_NAME.system));
+  if (sec === 'theme') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Theme', 'Giao diện'), big: theme, word: true, subs: [] });
+  else if (sec === 'keys') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Shortcuts', 'Phím tắt'), big: '4', subs: [] });
+  else if (sec === 'gate') {
+    heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Default gateway', 'Cổng mặc định'), big: ($('#gatePort') && $('#gatePort').value) || '4400', subs: [] });
+    loadGate();
+  }
+  else heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Language', 'Ngôn ngữ'), big: LANG === 'vi' ? 'Tiếng Việt' : 'English', word: true, subs: [] });
+}
+function paintChoice(root, attr, current) {
+  root.querySelectorAll(`[${attr}]`).forEach(b => b.setAttribute('aria-checked', b.getAttribute(attr) === current ? 'true' : 'false'));
+}
+function pickLang(next) {
+  if (next === LANG) return;
+  const app = window.webkit?.messageHandlers?.lang;
+  if (app) return app.postMessage(next);
+  try { localStorage.setItem('dt.lang', next) } catch {}
+  location.reload();
+}
+function paintTheme(id, persist) {
+  if (!THEME_NAME[id]) return;
+  if (id === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = id;
+  LS.set('dt.theme', id);
+  paintChoice($('#setThemes'), 'data-theme', id);
+  if (document.body.dataset.tab === 'set' && setSec !== 'gate') heroSettings();
+  if (!persist) return;
+  const app = window.webkit?.messageHandlers?.cfg;
+  if (app) app.postMessage({ theme: id }).catch(() => {});
+}
+function applyTheme(id) { paintTheme(id, true) }
+window.paintTheme = paintTheme;
+function matchHot(e, id) {
+  const b = HOT[id]; if (!b) return false;
+  const mods = b.mods | 0;
+  return e.code === b.code && e.metaKey === !!(mods & MOD.cmd) && e.shiftKey === !!(mods & MOD.shift) && e.altKey === !!(mods & MOD.opt) && e.ctrlKey === !!(mods & MOD.ctrl);
+}
+/* Keycaps for a chord: "⌘⇧V" → ⌘ ⇧ + V. History is held, Translate is pressed twice. */
+function keyCaps(id, b) {
+  const label = String(b.label || '');
+  const mods = (label.match(/^[⌃⌥⇧⌘]*/) || [''])[0];
+  const key = label.slice(mods.length).split(' ')[0];
+  return [...mods].map(m => `<span class="kcap">${m}</span>`).join('')
+    + `<span class="kcj">${id === 'clip' ? L('hold +', 'giữ +') : '+'}</span><span class="kcap">${esc(key)}</span>`
+    + (id === 'translate' ? '<span class="kcj">× 2</span>' : '');
+}
+function paintKeys() {
+  document.querySelectorAll('.key-row').forEach(row => {
+    const id = row.dataset.id, b = HOT[id] || HOT_DEFAULT[id], d = HOT_DEFAULT[id];
+    const btn = row.querySelector('.key-change');
+    btn.classList.remove('listen');
+    btn.innerHTML = keyCaps(id, b);
+    btn.setAttribute('aria-label', L('Change shortcut', 'Đổi phím tắt') + ': ' + b.label);
+    row.querySelector('.kslot').hidden = (b.keyCode | 0) === d.keyCode && (b.mods | 0) === d.mods;
+  });
+  const pal = HOT.palette || HOT_DEFAULT.palette;
+  $('#palHot').textContent = pal.label;
+  $('#palBtn').setAttribute('aria-label', L('Command bar', 'Thanh lệnh') + ' (' + pal.label + ')');
+}
+function keyErr(msg) {
+  const el = $('#setKeyErr');
+  el.hidden = !msg;
+  el.textContent = msg || '';
+}
+function chordFromEvent(e, id) {
+  if (!e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey) return { error: L('Needs a modifier: Command, Option, Control or Shift.', 'Cần một phím bổ trợ: Command, Option, Control hoặc Shift.') };
+  const keyCode = VK[e.code];
+  if (keyCode == null || e.key === 'Escape') return { error: L("That key can't be a shortcut.", 'Phím đó không dùng làm phím tắt được.') };
+  let mods = 0, symbol = '';
+  if (e.ctrlKey) { mods |= MOD.ctrl; symbol += '⌃' }
+  if (e.altKey) { mods |= MOD.opt; symbol += '⌥' }
+  if (e.shiftKey) { mods |= MOD.shift; symbol += '⇧' }
+  if (e.metaKey) { mods |= MOD.cmd; symbol += '⌘' }
+  const glyph = e.key.length === 1 ? e.key.toUpperCase() : (e.code === 'Space' ? 'Space' : e.code.replace(/^Key/, ''));
+  const label = id === 'translate' ? symbol + glyph + ' ' + glyph : symbol + glyph;
+  return { id, keyCode, mods, code: e.code, label, symbol };
+}
+let keyCapture = null;
+async function saveHot(body) {
+  const app = window.webkit?.messageHandlers?.prefs;
+  if (!app) {
+    const id = body.reset || body.id;
+    HOT = { ...HOT, [id]: body.reset ? HOT_DEFAULT[id] : body };
+    try { localStorage.setItem('dt.hotkeys', JSON.stringify(HOT)) } catch {}
+    paintKeys(); keyErr('');
+    return;
+  }
+  let res;
+  try { res = await app.postMessage(body) } catch { keyErr(L("That shortcut is taken by another app.", 'App khác đang chiếm phím tắt đó.')); return }
+  if (res && res.hotkeys) HOT = res.hotkeys;
+  paintKeys();
+  if (!res || res.ok) { keyErr(''); return }
+  keyErr(res.reason === 'same'
+    ? L('That shortcut is already used by another action.', 'Phím tắt đó đang dùng cho việc khác.')
+    : L('That shortcut is taken by another app.', 'App khác đang chiếm phím tắt đó.'));
+}
+function armKey(row) {
+  keyCapture = row;
+  const btn = row.querySelector('.key-change');
+  btn.classList.add('listen');
+  btn.innerHTML = `<span class="kcap">?</span><span class="kcj">${L('Press a shortcut', 'Bấm phím tắt')}</span>`;
+  keyErr('');
+}
+document.querySelectorAll('#set-lang [data-lang]').forEach(b => {
+  b.setAttribute('aria-checked', b.dataset.lang === LANG ? 'true' : 'false');
+  b.onclick = () => { paintChoice($('#setLang'), 'data-lang', b.dataset.lang); setTimeout(() => pickLang(b.dataset.lang), 170) };
+});
+$('#setLang').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  e.preventDefault();
+  const buttons = [...$('#setLang').querySelectorAll('[data-lang]')];
+  const i = buttons.findIndex(b => b.getAttribute('aria-checked') === 'true');
+  buttons[(i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length].click();
+});
+if (window.APP_THEME && THEME_NAME[window.APP_THEME]) paintTheme(window.APP_THEME, false);
+else paintChoice($('#setThemes'), 'data-theme', themeId());
+$('#setThemes').addEventListener('click', e => { const b = e.target.closest('[data-theme]'); if (b) applyTheme(b.dataset.theme) });
+$('#setThemes').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const buttons = [...$('#setThemes').querySelectorAll('[data-theme]')];
+  const i = buttons.findIndex(b => b.getAttribute('aria-checked') === 'true');
+  if (i < 0) return;
+  e.preventDefault();
+  buttons[(i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length].click();
+});
+document.querySelectorAll('.key-row').forEach(row => {
+  row.querySelector('.key-change').onclick = () => armKey(row);
+  row.querySelector('.key-reset').onclick = () => { keyCapture = null; saveHot({ reset: row.dataset.id }) };
+});
+paintKeys();
+function gateErr(msg) {
+  const el = $('#gateErr');
+  el.hidden = !msg;
+  el.textContent = msg || '';
+}
+function mcpAddress() {
+  const port = String($('#gatePort').value || '4400').replace(/\D/g, '') || '4400';
+  return 'http://127.0.0.1:' + port + '/mcp';
+}
+/* Default gateway. gateSaved: the port in the settings file. gateRun: the server answered (null: unknown,
+   outside the app). gateBusy: restarting. A changed number shows "old → new" until it is saved and restarted. */
+let gateSaved = null, gateRun = null, gateBusy = false;
+function gatePaint() {
+  const inp = $('#gatePort');
+  const v = inp.value.replace(/\D/g, ''); if (v !== inp.value) inp.value = v;
+  const changed = gateSaved != null && v !== String(gateSaved);
+  const bad = !v || +v < 1024 || +v > 65535;
+  inp.setAttribute('aria-invalid', String(changed && bad));
+  $('#gateOld').textContent = gateSaved ?? '';
+  $('#gateOld').hidden = $('#gateArrow').hidden = !changed;
+  $('#gateAct').hidden = !changed;
+  $('#gateSave').disabled = bad;
+  $('#mcpUrl').textContent = mcpAddress();
+  const st = $('#gateStat');
+  const [s, text] = gateBusy ? ['wait', '◷ ' + L('Restarting…', 'Đang chạy lại…')]
+    : changed ? ['wait', '◷ ' + L('Restarts on save', 'Chạy lại khi lưu')]
+    : gateRun === true ? ['on', '✓ ' + L('Running', 'Đang chạy')]
+    : gateRun === false ? ['off', '! ' + L('Not running', 'Chưa chạy')] : ['', ''];
+  st.hidden = !s; st.dataset.s = s; st.textContent = text;
+  gateErr(changed && bad ? L('Port must be a number from 1024 to 65535.', 'Cổng phải là số từ 1024 đến 65535.') : '');
+}
+async function loadGate() {
+  const app = window.webkit?.messageHandlers?.cfg;
+  if (!app) { if (gateSaved == null) gateSaved = $('#gatePort').value; gatePaint(); return }
+  let data;
+  try { data = await app.postMessage({ read: true }) } catch { return }
+  if (!data) return;
+  gateSaved = String(data.gatewayPort ?? 4400);
+  gateRun = typeof data.running === 'boolean' ? data.running : null;
+  if (document.activeElement !== $('#gatePort')) $('#gatePort').value = gateSaved;
+  gatePaint();
+  if (document.body.dataset.tab === 'set' && setSec === 'gate') {
+    heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Default gateway', 'Cổng mặc định'), big: gateSaved, subs: [] });
+  }
+}
+async function saveGate() {
+  const gatewayPort = Number($('#gatePort').value);
+  if (!Number.isInteger(gatewayPort) || gatewayPort < 1024 || gatewayPort > 65535) { gatePaint(); return }
+  const app = window.webkit?.messageHandlers?.cfg;
+  if (!app) { gateErr(L('Open this page in Dev Tools to save the ports.', 'Mở trang này trong Dev Tools để lưu cổng.')); return }
+  let res;
+  try { res = await app.postMessage({ save: true, gatewayPort }) } catch { gateErr(L('Could not save.', 'Không lưu được.')); return }
+  if (!res || res.ok === false) { gateErr(L('Port must be a number from 1024 to 65535.', 'Cổng phải là số từ 1024 đến 65535.')); return }
+  gateSaved = String(res.gatewayPort ?? gatewayPort);
+  if (res.restartGateway) {
+    gateBusy = true; gatePaint();
+    try { await app.postMessage({ restart: 'gateway' }) } catch {}
+    setTimeout(async () => { gateBusy = false; await loadGate() }, 8000);
+  } else gatePaint();
+  heroSettings();
+}
+$('#gatePort').addEventListener('input', gatePaint);
+$('#gatePort').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!$('#gateAct').hidden) saveGate() } else if (e.key === 'Escape' && gateSaved != null) { $('#gatePort').value = gateSaved; gatePaint() } });
+$('#gateSave').onclick = () => saveGate();
+$('#gateUndo').onclick = () => { $('#gatePort').value = gateSaved ?? '4400'; gatePaint(); $('#gatePort').focus() };
+$('#gateCopy').onclick = () => { navigator.clipboard.writeText($('#mcpUrl').textContent); toast(L('Copied', 'Đã chép')) };
+window.addEventListener('keydown', e => {
+  if (!keyCapture) return;
+  if (e.key === 'Escape') { e.preventDefault(); keyCapture = null; paintKeys(); return }
+  if (['Meta', 'Shift', 'Alt', 'Control'].includes(e.key)) return;
+  e.preventDefault(); e.stopPropagation();
+  const row = keyCapture;
+  const chord = chordFromEvent(e, row.dataset.id);
+  keyCapture = null;
+  paintKeys();
+  if (chord.error) { keyErr(chord.error); return }
+  const clash = Object.keys(HOT).some(other => other !== chord.id && HOT[other] && (HOT[other].keyCode | 0) === chord.keyCode && (HOT[other].mods | 0) === chord.mods);
+  if (clash) { keyErr(L('That shortcut is already used by another action.', 'Phím tắt đó đang dùng cho việc khác.')); return }
+  saveHot(chord);
+}, true);
 document.addEventListener('keydown', e => {
-  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); palEl.hidden ? palOpen() : palClose() }
+  if (keyCapture) return;
+  if (matchHot(e, 'palette')) { e.preventDefault(); palEl.hidden ? palOpen() : palClose() }
 });
 
 /* "Open in Dev Tools" from the ⌃⇧T panel: the app passes the tool that fits the decoded value and the value itself. */

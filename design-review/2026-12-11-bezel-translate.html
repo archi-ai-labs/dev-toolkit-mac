@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bezel và panel dịch: hiện tại và đề xuất</title>
+<!--
+motion-brief
+system: saas
+platform: [web-desktop]   # mock of two AppKit panels
+personality: precise
+material: "HUD tối của macOS; panel dịch giữ bảng màu teal đã duyệt ngày 9/12"
+signature: "không thêm hiệu ứng mới; chỉ đổi trạng thái tức thì"
+budget: "0 hiệu ứng expressive"
+never: ["không animate khi nhấn V (phải tức thì)", "không lặp", "không spinner quay mãi khi đã có kết quả"]
+effects:
+  - { id: skeleton-shimmer, where: "KHÔNG dùng", why: "bị từ chối, xem rejected" }
+rejected:
+  - { id: skeleton-shimmer, why: "lặp vô hạn; dùng chữ 'Đang dịch · 1,2 giây' đếm lên là đủ báo trạng thái" }
+outside_library: []
+-->
+<style>
+:root{color-scheme:dark;
+  --page:#0F1113;--ink:#E8EAED;--soft:#CDD1D6;--quiet:#A2A9B2;--faint:#6B727C;
+  --body:#1A1C20;--card:#25282D;--line:#363A41;--hover:#2F3339;
+  --teal:#3FB8C1;--tealFill:#0B7A83;--ok:#5CC487;--warn:#E8A94A;--warnBg:#E8A94A14;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:13px/1.45 var(--sans)}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:20px;margin:0 0 6px}
+h2{font-size:16px;margin:34px 0 4px}
+.lead{color:var(--quiet);margin:0 0 14px;max-width:86ch}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.col h3{font-size:12px;letter-spacing:.06em;color:var(--quiet);margin:0 0 8px;font-weight:600}
+.shot{width:100%;height:auto;border-radius:14px;display:block}
+.list{background:#17191C;border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:14px 0 0}
+.list ol{margin:0;padding-left:20px;color:var(--quiet)}
+.list li{margin:5px 0}
+.list b{color:var(--ink);font-weight:600}
+.ask{border-left:3px solid var(--warn);padding:8px 12px;background:var(--warnBg);border-radius:0 8px 8px 0;margin:12px 0 0;color:var(--soft)}
+.ask b{color:var(--ink)}
+.demo{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+button{font:inherit}
+.btn{font-size:12.5px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:3px 9px;cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn[aria-pressed=true]{border-color:var(--teal);color:var(--teal)}
+.btn:focus-visible,.chipT:focus-visible,.copy:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+/* ===== translate panel ===== */
+.tp{width:560px;max-width:100%;background:var(--body);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px #0008}
+.tp .hd{height:46px;background:linear-gradient(90deg,#0A666E,#0E7680);display:flex;align-items:center;gap:8px;padding:0 8px 0 14px;color:#fff}
+.tp .hd .t{font-weight:600}
+.tp .hd .s{color:#ffffffe0;font-size:12px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp .hd .ic{width:28px;height:28px;display:grid;place-items:center;border:0;background:transparent;color:#fff;cursor:pointer;border-radius:6px}
+.tp .hd .ic:hover{background:#ffffff1f}
+.tp .bd{padding:12px;display:flex;flex-direction:column;gap:10px;max-height:520px;overflow:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px 11px}
+.card.main{border:1.5px solid var(--teal)}
+.card .top{display:flex;align-items:center;gap:6px;min-height:24px}
+.card .ttl{font-size:11px;font-weight:600;color:var(--quiet)}
+.card .meta{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.card .sp{flex:1}
+.src{color:var(--soft);margin-top:4px}
+.res{font-size:16px;font-weight:600;margin-top:4px}
+.card:not(.main) .res{font-size:14px;font-weight:500;color:var(--soft)}
+.copy{display:inline-flex;align-items:center;gap:5px;font-size:12px;border-radius:6px;padding:2px 9px;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--soft)}
+.copy.pri{background:var(--tealFill);border-color:var(--tealFill);color:#fff;font-weight:600}
+.copy:hover{filter:brightness(1.12)}
+.models{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 2px}
+.models .lbl{font-size:11px;color:var(--quiet);margin-right:2px}
+.chipT{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--quiet);cursor:pointer}
+.chipT[aria-pressed=true]{border-color:var(--teal);color:var(--ink);background:#3FB8C114}
+.chipT .dot{width:6px;height:6px;border-radius:50%;background:var(--faint)}
+.chipT[aria-pressed=true] .dot{background:var(--teal)}
+.chipT.add{border-style:dashed}
+.terms{margin-top:8px;border-top:1px solid var(--line);padding-top:7px;display:grid;grid-template-columns:max-content 1fr;gap:3px 12px}
+.terms .h{grid-column:1/-1;font-size:11px;font-weight:600;color:var(--quiet);margin-bottom:2px}
+.terms .k{font-weight:600}
+.terms .v{color:var(--soft)}
+.terms .v small{color:var(--faint);font-size:11.5px}
+.err{border-left:3px solid var(--warn)}
+.err .msg{color:var(--warn);margin-top:4px}
+.err .why{color:var(--quiet);font-size:12px;margin-top:2px}
+.err .acts{display:flex;gap:6px;margin-top:8px}
+.wait{color:var(--quiet);margin-top:4px;font-variant-numeric:tabular-nums}
+.tp .ft{height:30px;border-top:1px solid var(--line);display:flex;align-items:center;padding:0 14px;color:var(--quiet);font-size:11px;gap:6px}
+kbd{font:11px var(--sans);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--soft);background:#ffffff08}
+.badge{font-size:10.5px;color:var(--warn);border:1px solid #E8A94A55;border-radius:4px;padding:0 4px}
+
+/* ===== bezel ===== */
+.bz{width:500px;max-width:100%;border-radius:14px;overflow:hidden;background:rgba(40,42,46,.92);backdrop-filter:blur(30px);box-shadow:0 18px 50px #0009;border:1px solid #ffffff14}
+.bz .top{display:flex;align-items:center;gap:8px;padding:12px 16px 0}
+.bz .pos{font-weight:600;font-variant-numeric:tabular-nums}
+.bz .kind{font-size:11px;color:var(--soft);border:1px solid #ffffff26;border-radius:5px;padding:0 6px}
+.bz .facts{font-size:12px;color:var(--quiet)}
+.bz .sp{flex:1}
+.bz .act{font-size:11.5px;color:var(--teal)}
+.bz .pv{margin:10px 16px 0;padding:10px 12px;border-radius:8px;background:#0000002e;min-height:118px;max-height:118px;overflow:hidden;white-space:pre-wrap;word-break:break-word;font-size:13px;position:relative}
+.bz .pv.code{font-family:var(--mono);font-size:12.5px}
+.bz .pv.link{font-size:14px}
+.bz .pv.link .host{font-weight:600}
+.bz .pv.link .path{color:var(--quiet)}
+.bz .pv .more{position:absolute;right:10px;bottom:6px;font-size:11px;color:var(--quiet);background:rgba(30,32,35,.95);padding:0 4px;border-radius:4px}
+.bz .stack{list-style:none;margin:8px 8px 0;padding:0}
+.bz .stack li{display:grid;grid-template-columns:22px 70px minmax(0,1fr);gap:6px;align-items:center;padding:3px 8px;border-radius:6px;color:var(--quiet);font-size:12px;cursor:pointer}
+.bz .stack li .n{color:var(--faint);font-variant-numeric:tabular-nums;text-align:right}
+.bz .stack li .k{font-size:11px;color:var(--faint)}
+.bz .stack li .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bz .stack li[aria-current=true]{background:#3FB8C126;color:var(--ink)}
+.bz .stack li[aria-current=true] .n,.bz .stack li[aria-current=true] .k{color:var(--soft)}
+.bz .stack li:hover:not([aria-current=true]){background:#ffffff0d}
+.bz .hint{display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 16px 12px;font-size:11.5px;color:var(--quiet)}
+.bz .hint span{display:inline-flex;gap:4px;align-items:center}
+.bz .vault{display:flex;align-items:center;gap:8px;height:38px;padding:0 16px;background:#00000038;border-top:1px solid #ffffff1a;color:var(--soft);font-size:12.5px;cursor:pointer}
+.bz .vault:hover{background:#00000055}
+.bz .vault .c{color:var(--faint);font-size:11.5px}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Bezel và panel dịch: hiện tại và đề xuất</h1>
+  <p class="lead">Ảnh "hiện tại" render bằng chính code Swift đang có (dữ liệu mẫu). Bản "đề xuất" bấm được. Duyệt theo số mục; chưa sửa code Swift.</p>
+
+  <h2>1. Panel dịch (kết quả lấy từ AI về)</h2>
+  <div class="cols">
+    <div class="col"><h3>HIỆN TẠI</h3><img class="shot" width="1120" height="1094" src="shots/2026-12-11-translate-now.png" alt="Panel dịch hiện tại: thanh chọn model xanh dương, ba thẻ viền màu, mỗi thẻ một nút Chép đặc, lỗi OpenRouter bị cắt"></div>
+    <div class="col"><h3>ĐỀ XUẤT</h3>
+      <div class="demo" role="group" aria-label="Trạng thái mẫu">
+        <button type="button" class="btn" data-st="done" aria-pressed="true">Có kết quả</button>
+        <button type="button" class="btn" data-st="wait" aria-pressed="false">Đang dịch</button>
+        <button type="button" class="btn" data-st="cut" aria-pressed="false">Bị cắt vì dài</button>
+      </div>
+      <div class="tp" id="tp"></div>
+    </div>
+  </div>
+  <div class="list"><ol>
+    <li><b>Dịch tự nhiên làm bản chính, nghĩa sát chữ xuống phần "Từ khó".</b> Prompt hiện tại (Cursor đổi) bắt dịch sát từng từ, nên ra câu "đã bị phản đối dùng". Đề xuất: câu dịch là tiếng Việt tự nhiên; mỗi từ khó có "nghĩa sát chữ" và "cách hiểu trong ngữ cảnh" trên hai dòng riêng, bỏ dấu <code>|</code>.</li>
+    <li><b>Mỗi thẻ ghi rõ ai trả lời và mất bao lâu</b>: "Groq · gpt-oss-120b · 1,2 giây · 412 token", "Apple · trên máy · 0,3 giây". Với OpenRouter free ghi model thật mà nó chọn (cổng 4400 đã trả trường <code>model</code> và <code>usage</code>, chỉ chưa đọc).</li>
+    <li><b>Chọn model bằng các nút tròn nhỏ</b> thay cho thanh xanh dương hệ thống dài hết ngang. Danh sách lấy từ <b>node đang cắm ở Cổng AI</b> (Groq, OpenRouter…) cộng Apple, không cố định Apple/Haiku/OpenRouter; nút "+ Cổng AI" mở trang cổng.</li>
+    <li><b>Một nút Chép đặc màu</b>, ở thẻ chính (kết quả đầu tiên xong). Thẻ khác dùng nút viền. Chỉ thẻ chính có viền teal; lỗi chỉ có vạch cam bên trái.</li>
+    <li><b>Lỗi nói ngắn bằng lời thường + hướng xử lý</b>: "OpenRouter hết lượt miễn phí hôm nay" kèm nút "Thử lại" và "Dịch bằng" một model khác đang cắm. Chi tiết kỹ thuật thu vào một dòng nhỏ, không bị cắt giữa chừng.</li>
+    <li><b>Đang dịch: đếm giây</b> ("Đang dịch · 1,4 giây"), không spinner. Bản bị cắt vì quá dài có nhãn "Bị cắt" thay cho dấu "…" lặng lẽ.</li>
+    <li>Bỏ dòng phụ đề khó hiểu "Sát từng từ. Góc dịch khác nằm ở từng model cloud."; đầu panel ghi "Anh → Việt · 3 model".</li>
+  </ol>
+  <p class="ask"><b>Cần bạn chốt mục 1:</b> bạn có chủ ý muốn dịch sát từng từ (Cursor làm theo yêu cầu của bạn?) hay muốn câu tự nhiên như bản 9/12?</p></div>
+
+  <h2>2. Bezel (giữ ⌘⇧ + V)</h2>
+  <div class="cols">
+    <div class="col"><h3>HIỆN TẠI</h3><img class="shot" width="1000" height="588" src="shots/2026-12-11-bezel-now.png" alt="Bezel hiện tại: số đếm mờ, một khối chữ mono, dòng gợi ý rất mờ, thanh Két to"></div>
+    <div class="col"><h3>ĐỀ XUẤT</h3>
+      <p class="lead" style="margin:0 0 8px">Bấm vào trang rồi nhấn <kbd>V</kbd> / <kbd>↓</kbd> / <kbd>↑</kbd>, hoặc bấm một dòng.</p>
+      <div class="bz" id="bz" tabindex="0" aria-label="Bezel mẫu"></div>
+    </div>
+  </div>
+  <div class="list"><ol start="8">
+    <li><b>Thấy trước các mục kế tiếp.</b> Dưới khung xem trước là 5 dòng ngắn của ngăn xếp, dòng đang chọn tô sáng. Biết nhấn V thêm mấy lần thì tới thứ cần dán, thay vì nhấn mò.</li>
+    <li><b>Ghi loại nội dung</b> (Code, Liên kết, Đoạn văn, Số…) bằng <code>ClipKind</code> có sẵn, kèm số dòng và ký tự. Code dùng chữ mono; liên kết hiện tên miền đậm và đường dẫn mờ; văn bản thường dùng chữ thường, không mono.</li>
+    <li><b>Khung xem trước cao cố định</b>, mục dài có nhãn "+12 dòng" ở góc. Bezel không còn nhảy cao thấp, và không còn khoảng trống lớn khi mục ngắn.</li>
+    <li><b>Gợi ý phím đọc được</b>: phím vẽ thành nút nhỏ, màu chữ đủ tương phản (hiện đang là màu mờ cấp 3, khó đọc). Thay ký hiệu ⎋ đang hiện thành icon lạ bằng chữ "esc".</li>
+    <li><b>Ghi rõ thả phím sẽ làm gì</b> ở góc trên: "thả phím để dán" hoặc "thả phím để chép".</li>
+    <li><b>Thanh Két gọn hơn</b>: cao 38 thay vì 44, căn trái, ghi số mục đã ghim ("Két · 3 mục ghim").</li>
+  </ol></div>
+</div>
+
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* ===== translate panel ===== */
+const MODELS = [
+  { id: 'apple', name: 'Apple', on: true },
+  { id: 'groq', name: 'Groq', on: true },
+  { id: 'openrouter', name: 'OpenRouter', on: true },
+  { id: 'claude', name: 'Claude', on: false },
+];
+let tpState = 'done', waitT = 0, waitTimer = 0;
+function tp() {
+  const on = MODELS.filter(m => m.on);
+  const chip = m => `<button type="button" class="chipT" data-m="${m.id}" aria-pressed="${m.on}"><span class="dot" aria-hidden="true"></span>${m.name}</button>`;
+  const copyBtn = (pri) => `<button type="button" class="copy${pri ? ' pri' : ''}" title="Chép${pri ? ' (↩)' : ''}"><span aria-hidden="true">⧉</span> Chép</button>`;
+  const secs = t => t.toFixed(1).replace('.', ',') + ' giây';
+  const cards = [];
+  if (on.some(m => m.id === 'groq')) {
+    if (tpState === 'wait') cards.push(`<div class="card main"><div class="top"><span class="ttl">Groq</span><span class="meta">gpt-oss-120b</span></div><div class="wait">Đang dịch · ${secs(waitT)}</div></div>`);
+    else cards.push(`<div class="card main"><div class="top"><span class="ttl">Groq</span><span class="meta">gpt-oss-120b · 1,2 giây · 412 token</span><span class="sp"></span>${tpState === 'cut' ? '<span class="badge" title="Model dừng vì chạm giới hạn độ dài">Bị cắt</span>' : ''}${copyBtn(true)}</div>
+      <div class="res">API này đã lỗi thời và sẽ bị gỡ trong bản phát hành tới.</div>
+      <div class="terms"><span class="h">Từ khó</span>
+        <span class="k">deprecated</span><span class="v">không còn khuyến dùng, sắp bị bỏ<br><small>sát chữ: bị phản đối</small></span>
+        <span class="k">release</span><span class="v">bản phát hành (phiên bản mới ra)<br><small>sát chữ: sự thả ra</small></span>
+      </div></div>`);
+  }
+  if (on.some(m => m.id === 'apple')) cards.push(`<div class="card"><div class="top"><span class="ttl">Apple</span><span class="meta">trên máy · 0,3 giây</span><span class="sp"></span>${copyBtn(false)}</div><div class="res">API này không được dùng nữa và sẽ bị xóa trong bản phát hành tiếp theo.</div></div>`);
+  if (on.some(m => m.id === 'openrouter')) cards.push(`<div class="card err"><div class="top"><span class="ttl">OpenRouter</span><span class="meta">openrouter/free</span></div><div class="msg">Hết lượt miễn phí hôm nay.</div><div class="why">Nguồn trả 429 · free-models-per-day. Lượt mới mở lại lúc 07:00.</div><div class="acts"><button type="button" class="copy">Thử lại</button><button type="button" class="copy">Dịch bằng Claude</button></div></div>`);
+  if (on.some(m => m.id === 'claude')) cards.push(`<div class="card"><div class="top"><span class="ttl">Claude</span><span class="meta">claude-haiku-5-5 · 2,1 giây · 380 token</span><span class="sp"></span>${copyBtn(false)}</div><div class="res">API này đã bị ngừng khuyến dùng và sẽ bị loại bỏ ở bản phát hành tới.</div></div>`);
+  document.getElementById('tp').innerHTML = `
+    <div class="hd"><span aria-hidden="true">💬</span><span class="t">Anh → Việt</span><span class="s">· ${on.length} model</span>
+      <button type="button" class="ic" title="Ghim bảng" aria-label="Ghim bảng">📌</button><button type="button" class="ic" title="Đóng (esc)" aria-label="Đóng">✕</button></div>
+    <div class="bd">
+      <div class="card"><div class="top"><span class="ttl">Gốc · 12 từ</span><span class="sp"></span><button type="button" class="ic copy" title="Nghe câu gốc" aria-label="Nghe câu gốc">🔈</button></div><div class="src">This API is deprecated and will be removed in the next release.</div></div>
+      <div class="models" role="group" aria-label="Dịch bằng"><span class="lbl">Dịch bằng</span>${MODELS.map(chip).join('')}<button type="button" class="chipT add" title="Mở Cổng AI để cắm thêm node">+ Cổng AI</button></div>
+      ${cards.join('') || '<div class="card"><div class="wait">Bật ít nhất một model ở trên.</div></div>'}
+    </div>
+    <div class="ft"><kbd>↩</kbd> chép bản Groq <span>·</span> <kbd>esc</kbd> đóng</div>`;
+}
+document.getElementById('tp').addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  const m = MODELS.find(x => x.id === b.dataset.m); m.on = !m.on; tp();
+});
+for (const b of document.querySelectorAll('[data-st]')) b.onclick = () => {
+  tpState = b.dataset.st;
+  document.querySelectorAll('[data-st]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  clearInterval(waitTimer); waitT = 0;
+  if (tpState === 'wait') waitTimer = setInterval(() => { waitT += .1; if (waitT > 9.9) clearInterval(waitTimer); tp() }, 100);
+  tp();
+};
+tp();
+
+/* ===== bezel ===== */
+const CLIPS = [
+  { kind: 'Code', text: 'func render() {\n    guard mode != .vault else { return }\n    shownText = text\n}' },
+  { kind: 'Code', text: '{\n  "model": "openai/gpt-oss-120b",\n  "max_tokens": 4000\n}' },
+  { kind: 'Liên kết', text: 'https://github.com/archi-ai-labs/dev-toolkit-mac/pull/42' },
+  { kind: 'Đoạn văn', text: 'Cổng AI chạy ở 127.0.0.1:4400. Mọi app trên máy gọi một địa chỉ, cổng tự chuyển tới Groq, OpenRouter hay Claude.\nKhóa nằm trong Két, không ghi ra file.\nGỡ một node thì app gọi model đó nhận lỗi 404.\nDòng 4\nDòng 5\nDòng 6\nDòng 7\nDòng 8\nDòng 9' },
+  { kind: 'Số', text: '1731200000' },
+  { kind: 'Văn bản', text: 'hoanldp/dev-toolkit' },
+];
+let bi = 0;
+function oneLine(t) { return t.trim().replace(/\s+/g, ' ') }
+function bz() {
+  const c = CLIPS[bi], lines = c.text.split('\n').length;
+  let pv;
+  if (c.kind === 'Liên kết') { const u = new URL(c.text); pv = `<div class="pv link"><span class="host">${esc(u.host)}</span><span class="path">${esc(u.pathname)}</span></div>` }
+  else {
+    const shown = c.text.split('\n').slice(0, 5).join('\n'), rest = lines - 5;
+    pv = `<div class="pv${c.kind === 'Code' ? ' code' : ''}">${esc(shown)}${rest > 0 ? `<span class="more">+${rest} dòng</span>` : ''}</div>`;
+  }
+  const from = Math.max(0, Math.min(bi - 1, CLIPS.length - 5));
+  const rows = CLIPS.slice(from, from + 5).map((x, j) => { const i = from + j; return `<li data-i="${i}" aria-current="${i === bi}"><span class="n">${i + 1}</span><span class="k">${x.kind}</span><span class="t">${esc(oneLine(x.text))}</span></li>` }).join('');
+  document.getElementById('bz').innerHTML = `
+    <div class="top"><span class="pos">${bi + 1} / ${CLIPS.length}</span><span class="kind">${c.kind}</span><span class="facts">${lines > 1 ? lines + ' dòng · ' : ''}${c.text.length} ký tự</span><span class="sp"></span><span class="act">thả phím để dán</span></div>
+    ${pv}
+    <ul class="stack" aria-label="Ngăn xếp">${rows}</ul>
+    <div class="hint"><span><kbd>V</kbd> <kbd>↓</kbd> mục cũ hơn</span><span><kbd>↑</kbd> mới hơn</span><span><kbd>1</kbd>–<kbd>9</kbd> chọn nhanh</span><span><kbd>⌫</kbd> xoá mục</span><span><kbd>esc</kbd> huỷ</span></div>
+    <div class="vault" role="button" tabindex="0"><span aria-hidden="true">🔑</span>Két <span class="c">· 3 mục ghim</span></div>`;
+}
+const bzEl = document.getElementById('bz');
+bzEl.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'v' || k === 'arrowdown') bi = Math.min(bi + 1, CLIPS.length - 1);
+  else if (k === 'arrowup') bi = Math.max(bi - 1, 0);
+  else if (/^[1-9]$/.test(k) && +k <= CLIPS.length) bi = +k - 1;
+  else return;
+  e.preventDefault(); bz();
+});
+bzEl.addEventListener('click', e => { const li = e.target.closest('[data-i]'); if (li) { bi = +li.dataset.i; bz() } });
+bz();
+</script>
+</body>
+</html>

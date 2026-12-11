@@ -1,0 +1,13 @@
+{
+  "name": "dev-toolkit-mcp",
+  "private": true,
+  "type": "module",
+  "description": "MCP server đọc và sửa config Dev Tools. Không đọc, không ghi chuỗi khóa.",
+  "engines": {
+    "node": ">=18.10"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^3.25.76"
+  }
+}

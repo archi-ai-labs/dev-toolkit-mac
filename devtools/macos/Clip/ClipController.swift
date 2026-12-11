@@ -10,33 +10,28 @@ import WebKit
 /// sandbox guarantee no longer applies, so the code itself must never send `store` anywhere.
 @MainActor
 final class ClipController: NSObject {
-    /// Same as Jumpcut on this Mac: ⌘⇧V. Hold ⌘⇧ and press V to walk back, release to paste.
-    private enum Shortcut {
-        static let keyCode = UInt32(kVK_ANSI_V)
-        static let carbonModifiers = UInt32(cmdKey | shiftKey)
-        static let holdModifiers: NSEvent.ModifierFlags = [.command, .shift]
-        static let holdSymbol = "⌘⇧"
-        static let label = "⌘⇧V"
-    }
-
-    /// ⌃⇧T twice (DeepL-style). Not ⌘⇧T (reopen tab in browsers), not ⌃⌥T (opens Dev Tools).
-    private enum TranslateShortcut {
-        static let keyCode = UInt32(kVK_ANSI_T)
-        static let carbonModifiers = UInt32(controlKey | shiftKey)
-        static let doublePressWindow: TimeInterval = 0.5
-        static let label = "⌃⇧T T"
-    }
+    /// The translate shortcut is a double tap, the same way DeepL uses one chord twice.
+    private let translateDoublePress: TimeInterval = 0.5
 
     /// Only these switches are persisted. Prefixed: Dev Tools shares the same UserDefaults.
     private enum Pref {
         static let autoPaste = "clip.autoPaste"
         static let clearOnLock = "clip.clearOnLock"
         static let translateEngine = "clip.translateEngine"
+        static let translateEngines = "clip.translateEngines"
+        static let translateSource = "clip.translateSource"
+        static let translateTarget = "clip.translateTarget"
     }
 
     private let store = ClipStore()
     private let watcher = PasteboardWatcher()
     private var bezel: BezelController!
+    /// Set by the app once the vault exists: a name chosen in the bezel, and whether to type it.
+    var onVaultUse: ((String, Bool) -> Void)?
+    /// Reads one Vault value already chosen for translation. The secret stays in this process.
+    var onVaultValue: ((String, @escaping (String?) -> Void) -> Void)?
+    /// No starred key: the bezel's Vault control opens the panel on the Vault tab.
+    var onOpenVault: (() -> Void)?
     private var hotKey: HotKey?
     private var translateHotKey: HotKey?
     private var lastTranslatePress: Date?
@@ -44,6 +39,9 @@ final class ClipController: NSObject {
     private lazy var grabber = SelectionGrabber(watcher: watcher)
     private let appleTranslator = AppleTranslator()
     private let haikuClient = HaikuClient()
+    private let openRouterClient = OpenRouterClient()
+    /// One result per model for this sentence and this language pair. Switching back does not translate again.
+    private var tabCache: [TranslateEngine: (source: String, pair: String, text: String, terms: [HaikuAPI.Term])] = [:]
     private let translatePanel = TranslatePanel()
     private let defaults = UserDefaults.standard
 
@@ -60,39 +58,117 @@ final class ClipController: NSObject {
         get { TranslateEngine(rawValue: defaults.string(forKey: Pref.translateEngine) ?? "") ?? .apple }
         set { defaults.set(newValue.rawValue, forKey: Pref.translateEngine) }
     }
+    /// Every model with a ring. Order is always Apple, Haiku, OpenRouter. At least one stays on.
+    private var engines: [TranslateEngine] {
+        get {
+            let raw = defaults.string(forKey: Pref.translateEngines) ?? ""
+            let picked = Set(raw.split(separator: ",").compactMap { TranslateEngine(rawValue: String($0)) })
+            let ordered = TranslateEngine.order.filter { picked.contains($0) }
+            return ordered.isEmpty ? [engine] : ordered
+        }
+        set {
+            let ordered = TranslateEngine.order.filter { newValue.contains($0) }
+            let kept = ordered.isEmpty ? [TranslateEngine.apple] : ordered
+            defaults.set(kept.map(\.rawValue).joined(separator: ","), forKey: Pref.translateEngines)
+            defaults.set(kept[0].rawValue, forKey: Pref.translateEngine)
+        }
+    }
+    private var sourceLang: TranslateLang {
+        get { TranslateLang(rawValue: defaults.string(forKey: Pref.translateSource) ?? "") ?? .auto }
+        set { defaults.set(newValue.rawValue, forKey: Pref.translateSource) }
+    }
+    private var targetLang: TranslateLang {
+        get {
+            let stored = TranslateLang(rawValue: defaults.string(forKey: Pref.translateTarget) ?? "") ?? .vi
+            return stored == .auto ? .vi : stored
+        }
+        set { defaults.set((newValue == .auto ? TranslateLang.vi : newValue).rawValue, forKey: Pref.translateTarget) }
+    }
 
     func start() {
         defaults.register(defaults: [Pref.autoPaste: true, Pref.clearOnLock: true,
-                                     Pref.translateEngine: TranslateEngine.apple.rawValue])
-        bezel = BezelController(store: store, holdModifiers: Shortcut.holdModifiers,
-                                holdSymbol: Shortcut.holdSymbol) { [weak self] text in self?.choose(text) }
+                                     Pref.translateEngine: TranslateEngine.apple.rawValue,
+                                     Pref.translateSource: TranslateLang.auto.rawValue,
+                                     Pref.translateTarget: TranslateLang.vi.rawValue])
+        if defaults.object(forKey: Pref.translateEngines) == nil {
+            defaults.set(engine.rawValue, forKey: Pref.translateEngines)
+        }
+        let clip = HotkeyPrefs.binding(HotkeyPrefs.clip)
+        bezel = BezelController(store: store, holdModifiers: clip.nsMods,
+                                holdSymbol: clip.symbol) { [weak self] text in self?.choose(text) }
         bezel.willAutoPaste = { [weak self] in self?.canAutoPaste ?? false }
+        bezel.vaultRows = {
+            let starred = VaultFavorites.names()
+            return VaultStore.catalogSnapshot().compactMap { entry -> (name: String, kind: String, kindId: String)? in
+                guard starred.contains(entry.name) else { return nil }
+                let kind = entry.kinds.first
+                return (name: entry.name, kind: kind?.label ?? "", kindId: kind?.rawValue ?? "")
+            }
+        }
+        bezel.onVaultPick = { [weak self] name, paste in self?.onVaultUse?(name, paste) }
+        bezel.onOpenVault = { [weak self] in self?.onOpenVault?() }
+        bezel.hasVault = { !VaultStore.catalogSnapshot().isEmpty }
 
         watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?() }
         watcher.start()
 
-        hotKey = HotKey(id: 1, keyCode: Shortcut.keyCode, modifiers: Shortcut.carbonModifiers) { [weak self] in
-            self?.bezel.trigger()
-        }
-        translateHotKey = HotKey(id: 2, keyCode: TranslateShortcut.keyCode,
-                                 modifiers: TranslateShortcut.carbonModifiers) { [weak self] in
-            self?.translatePressed()
-        }
+        bindClipHotkeys()
         translatePanel.onCopy = { [weak self] translation in
             self?.store.push(translation)
             self?.watcher.write(translation)
         }
-        // Apple ⇄ Claude Haiku in the panel header: remember the choice and translate the same text again.
-        translatePanel.onEngine = { [weak self] engine, source in
+        // The panel's model row is the same set as Settings. Turning one on translates it; a cached one is shown again.
+        translatePanel.onEngines = { [weak self] chosen, source in
             guard let self else { return }
-            self.engine = engine
+            let turningOnHaiku = chosen.contains(.haiku) && !self.engines.contains(.haiku)
+            self.engines = chosen
+            if turningOnHaiku, VaultKeyChoice.name(for: .haiku) == nil, KeyStore.sessionRead() == nil {
+                self.enterAPIKey()
+            }
             Task { await self.translate(source) }
         }
         translatePanel.onOpen = { [weak self] decoded, source in
             self?.onOpenTool?(Self.tool(for: decoded.kind), source)
         }
         observeLockAndSleep()
+        VaultStore.preloadCatalog()
+        KeyStore.preloadPresence { [weak self] in self?.onChange?() }
+        // No Vault preload here: the AI port usually still holds the key, and a read after a rebuild
+        // can bring up the Keychain dialog. The key is read only when the port answers 401.
 
+    }
+
+    /// Register both clipboard shortcuts from the saved bindings. A failure leaves that one nil
+    /// (`hotKeyMissing` on the snapshot) and does not unregister the other.
+    private func bindClipHotkeys() {
+        let clip = HotkeyPrefs.binding(HotkeyPrefs.clip)
+        hotKey = nil
+        hotKey = HotKey(id: 1, keyCode: clip.keyCode, modifiers: clip.carbonMods) { [weak self] in
+            self?.bezel.trigger()
+        }
+        let translate = HotkeyPrefs.binding(HotkeyPrefs.translate)
+        translateHotKey = nil
+        translateHotKey = HotKey(id: 2, keyCode: translate.keyCode, modifiers: translate.carbonMods) { [weak self] in
+            self?.translatePressed()
+        }
+        bezel.setHold(modifiers: clip.nsMods, symbol: clip.symbol)
+    }
+
+    /// Install `next` for `id` (`clip` or `translate`). If macOS rejects it, the previous chord is put back.
+    func tryRebind(_ id: String, to next: HotkeyBinding) -> Bool {
+        let previousClip = HotkeyPrefs.binding(HotkeyPrefs.clip)
+        let previousTranslate = HotkeyPrefs.binding(HotkeyPrefs.translate)
+        HotkeyPrefs.save(id, next)
+        bindClipHotkeys()
+        let ok = id == HotkeyPrefs.clip ? hotKey != nil : translateHotKey != nil
+        if !ok {
+            HotkeyPrefs.save(HotkeyPrefs.clip, previousClip)
+            HotkeyPrefs.save(HotkeyPrefs.translate, previousTranslate)
+            bindClipHotkeys()
+            return false
+        }
+        onChange?()
+        return true
     }
 
     func stop() { store.clear() }
@@ -118,8 +194,23 @@ final class ClipController: NSObject {
             "capacity": store.capacity, "paused": watcher.isPaused,
             "autoPaste": autoPaste, "needsAccessibility": !Paster.hasPermission, "clearOnLock": clearOnLock,
             "hotKeyMissing": hotKey == nil, "translateHotKeyMissing": translateHotKey == nil,
-            "clipboardDenied": clipboardDenied, "engine": engine.rawValue, "haikuKeyReady": KeyStore.hasKey(),
-            "shortcut": Shortcut.label, "translateShortcut": TranslateShortcut.label,
+            "clipboardDenied": clipboardDenied, "engine": engines[0].rawValue,
+            "engines": engines.map(\.rawValue), "haikuKeyReady": KeyStore.present,
+            "vaultKey": VaultKeyChoice.name(for: .haiku) ?? "",
+            "vaultByEngine": [
+                "haiku": VaultKeyChoice.name(for: .haiku) ?? "",
+                "openrouter": VaultKeyChoice.name(for: .openrouter) ?? "",
+            ],
+            "vaultKeys": VaultStore.catalogSnapshot().sorted { a, b in
+                let ak = a.kinds.contains(.apiKey), bk = b.kinds.contains(.apiKey)
+                if ak != bk { return ak && !bk }
+                return a.name < b.name
+            }.map { ["name": $0.name, "kinds": $0.kinds.map(\.rawValue)] },
+            "shortcut": HotkeyPrefs.binding(HotkeyPrefs.clip).label,
+            "translateShortcut": HotkeyPrefs.binding(HotkeyPrefs.translate).label,
+            "sourceLang": sourceLang.rawValue,
+            "targetLang": targetLang.rawValue,
+            "langs": TranslateLang.allCases.map { ["id": $0.rawValue, "name": $0.name] },
         ]
     }
 
@@ -137,7 +228,28 @@ final class ClipController: NSObject {
         else if body["autoPaste"] != nil { toggleAutoPaste() }
         else if body["clearOnLock"] != nil { toggleClearOnLock() }
         else if body["grant"] != nil { grantAccessibility() }
-        else if let e = body["engine"] as? String { e == "haiku" ? useHaiku() : useApple() }
+        else if let e = body["engine"] as? String, let picked = TranslateEngine(rawValue: e) {
+            toggle(picked)
+        } else if let name = body["vaultKey"] as? String {
+            let target = TranslateEngine(rawValue: body["for"] as? String ?? "") ?? .haiku
+            let provider = target == .haiku ? "claude" : "openrouter"
+            if name.isEmpty {
+                VaultKeyChoice.save(nil, for: target)
+            } else {
+                AiVaultPush.remember(provider: provider, name: name)
+                AiVaultPush.push(provider: provider, name: name) { _ in }
+            }
+            tabCache = tabCache.filter { $0.key != target }
+            refreshOpenTranslation()
+        } else if let code = body["sourceLang"] as? String, let lang = TranslateLang(rawValue: code) {
+            sourceLang = lang
+            tabCache.removeAll()
+            refreshOpenTranslation()
+        } else if let code = body["targetLang"] as? String, let lang = TranslateLang(rawValue: code), lang != .auto {
+            targetLang = lang
+            tabCache.removeAll()
+            refreshOpenTranslation()
+        }
         else if body["enterKey"] != nil { enterAPIKey() }
         else if body["deleteKey"] != nil { deleteAPIKey() }
         onChange?()
@@ -157,7 +269,7 @@ final class ClipController: NSObject {
 
     private func translatePressed() {
         let now = Date()
-        if let last = lastTranslatePress, now.timeIntervalSince(last) < TranslateShortcut.doublePressWindow {
+        if let last = lastTranslatePress, now.timeIntervalSince(last) < translateDoublePress {
             lastTranslatePress = nil
             Task { await translateSelection() }
         } else {
@@ -169,10 +281,9 @@ final class ClipController: NSObject {
         guard !isTranslating else { return }
         isTranslating = true
         defer { isTranslating = false }
-        let engine = self.engine
         let source: String
         do { source = try await grabber.grab() } catch {
-            translatePanel.showError((error as? TranslateError)?.message ?? "\(error)", engine: engine)
+            translatePanel.showError((error as? TranslateError)?.message ?? "\(error)")
             return
         }
         if let decoded = SelectionDecode.decode(source) {   // a timestamp or a token: decode it, nothing to translate
@@ -191,24 +302,101 @@ final class ClipController: NSObject {
         return "url"
     }
 
-    /// Translates `source` with the current engine into the panel (also used when the engine is switched there).
+    /// Translates `source` with every model that is on, into the chosen target language.
+    /// A model already filled for this sentence and this pair is shown again.
+    private var translateGeneration = 0
+
     private func translate(_ source: String) async {
-        let engine = self.engine
-        translatePanel.showLoading(source: source, engine: engine, entry: WordLookup.lookup(source))
-        do {
-            switch engine {
-            case .apple:
-                translatePanel.showResult(try await appleTranslator.translate(source))
-            case .haiku:
-                guard let key = KeyStore.read() else {
-                    throw TranslateError(message: L("No API key yet: Clip › Settings › Claude Haiku › Enter API key", "Chưa có API key: Kho › Cài đặt › Claude Haiku › Nhập API key"))
-                }
-                let reply = try await haikuClient.translate(source, apiKey: key)
-                translatePanel.showResult(reply.translation, terms: reply.terms)
-            }
-        } catch {
-            translatePanel.showError((error as? TranslateError)?.message ?? "\(error)", source: source, engine: engine)
+        translateGeneration += 1
+        let generation = translateGeneration
+        let from = TranslateLang.resolve(source, preference: sourceLang)
+        let to = targetLang
+        let pair = from.rawValue + ">" + to.rawValue
+        let direction = "\(from.name) → \(to.name)"
+        let entry = from == .en ? WordLookup.lookup(source) : nil
+        if from == to {
+            tabCache.removeAll()
+            translatePanel.showSlots(source: source, slots: [], entry: entry, direction: direction, speech: from.speech,
+                                      notice: L("This text is already \(to.name). Nothing to translate.", "Đoạn này đã là \(to.name). Không dịch lại."))
+            return
         }
+        let chosen = engines
+        tabCache = tabCache.filter { $0.value.source == source && $0.value.pair == pair }
+        var slots: [TranslateSlot] = chosen.map { engine in
+            if let hit = tabCache[engine] {
+                return TranslateSlot(engine: engine, text: hit.text, terms: hit.terms, error: nil, loading: false)
+            }
+            return TranslateSlot(engine: engine, text: nil, terms: [], error: nil, loading: true)
+        }
+        func paint() {
+            guard generation == translateGeneration else { return }
+            translatePanel.showSlots(source: source, slots: slots, entry: entry, direction: direction, speech: from.speech, notice: nil)
+        }
+        paint()
+        let pending = slots.enumerated().filter(\.element.loading).map { (index: $0.offset, engine: $0.element.engine) }
+        await withTaskGroup(of: (Int, TranslateEngine, String?, [HaikuAPI.Term], String?).self) { group in
+            for item in pending {
+                group.addTask {
+                    do {
+                        let reply = try await self.one(item.engine, source, from: from, to: to)
+                        return (item.index, item.engine, reply.0, reply.1, nil)
+                    } catch {
+                        let message = (error as? TranslateError)?.message ?? "\(error)"
+                        return (item.index, item.engine, nil, [], message)
+                    }
+                }
+            }
+            for await result in group {
+                guard generation == translateGeneration else { continue }
+                let (index, engine, text, terms, message) = result
+                if let text {
+                    tabCache[engine] = (source, pair, text, terms)
+                    slots[index] = TranslateSlot(engine: engine, text: text, terms: terms, error: nil, loading: false)
+                } else {
+                    slots[index] = TranslateSlot(engine: engine, text: nil, terms: [], error: message, loading: false)
+                }
+                paint()
+            }
+        }
+    }
+
+    private func one(_ engine: TranslateEngine, _ source: String, from: TranslateLang, to: TranslateLang) async throws -> (String, [HaikuAPI.Term]) {
+        switch engine {
+        case .apple:
+            return (try await appleTranslator.translate(source, from: from, to: to), [])
+        case .haiku:
+            let missing = L("No API key yet: Clip › Settings › Claude Haiku › Enter API key, or pick one from the Vault", "Chưa có API key: Kho › Cài đặt › Claude Haiku › Nhập API key, hoặc chọn một mục trong Két")
+            let reply = try await haikuClient.translate(source, apiKey: { try await self.cloudKey(engine: .haiku, missing: missing) }, from: from, to: to)
+            return (reply.translation, reply.terms)
+        case .openrouter:
+            let missing = L("No API key yet: Clip › Settings › OpenRouter › pick a key from the Vault", "Chưa có API key: Kho › Cài đặt › OpenRouter › chọn khóa trong Két")
+            let reply = try await openRouterClient.translate(source, apiKey: { try await self.cloudKey(engine: .openrouter, missing: missing) }, from: from, to: to)
+            return (reply.translation, reply.terms)
+        }
+    }
+
+    /// Settings changed while the panel is open: refill it for the same sentence. Cached models are not requested again.
+    private func refreshOpenTranslation() {
+        guard translatePanel.isShowing, !translatePanel.currentSource.isEmpty else { return }
+        let source = translatePanel.currentSource
+        Task { await translate(source) }
+    }
+
+    /// Turns one model on or off. The last model stays on.
+    private func toggle(_ picked: TranslateEngine) {
+        var next = engines
+        let turningOn = !next.contains(picked)
+        if turningOn {
+            next.append(picked)
+        } else {
+            guard next.count > 1 else { return }
+            next.removeAll { $0 == picked }
+        }
+        engines = next
+        if turningOn, picked == .haiku, VaultKeyChoice.name(for: .haiku) == nil, KeyStore.sessionRead() == nil {
+            enterAPIKey()
+        }
+        refreshOpenTranslation()
     }
 
     // MARK: Actions
@@ -223,17 +411,32 @@ final class ClipController: NSObject {
     }
     @objc private func toggleClearOnLock() { clearOnLock.toggle() }
     @objc private func clearAll() { store.clear() }
-    @objc private func useApple() { engine = .apple }
-    @objc private func useHaiku() {
-        engine = .haiku
-        if !KeyStore.hasKey() { enterAPIKey() }
+
+    /// A Vault item wins over a key typed into the Keychain. Both are kept after the first read.
+    private func cloudKey(engine: TranslateEngine, missing: String) async throws -> String {
+        if let name = VaultKeyChoice.name(for: engine) { return try await vaultValue(name) }
+        if engine == .haiku, let typed = KeyStore.sessionRead(), !typed.isEmpty { return typed }
+        throw TranslateError(message: missing)
+    }
+
+    private func vaultValue(_ name: String) async throws -> String {
+        guard let onVaultValue else {
+            throw TranslateError(message: L("The Vault isn't available.", "Két chưa sẵn sàng."))
+        }
+        let value: String? = await withCheckedContinuation { cont in
+            onVaultValue(name) { cont.resume(returning: $0) }
+        }
+        guard let value, !value.isEmpty else {
+            throw TranslateError(message: L("Couldn't read \(name) from the Vault. The item is gone, or the Keychain refused.", "Không đọc được \(name) từ Két. Mục không còn, hoặc Keychain từ chối."))
+        }
+        return value
     }
 
     @objc private func enterAPIKey() {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = L("Claude (Anthropic) API key", "API key Claude (Anthropic)")
-        alert.informativeText = L("Paste the API key (sk-ant-…). The key is stored in the macOS Keychain. It is only used when you pick Claude Haiku to translate: your selected text is then sent to Anthropic.", "Dán API key (sk-ant-…). Key được cất trong Keychain của macOS. Chỉ dùng khi chọn dịch bằng Claude Haiku: khi đó text bạn bôi đen được gửi lên Anthropic.")
+        alert.informativeText = L("Paste the API key (sk-ant-…). The key is stored in the macOS Keychain. When you pick Claude Haiku, Dev Tools hands it to the local AI port, which sends the selected text to Anthropic.", "Dán API key (sk-ant-…). Key được cất trong Keychain của macOS. Khi chọn Claude Haiku, Dev Tools đưa key cho cổng AI local, và cổng đó gửi chữ bôi đen lên Anthropic.")
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
         field.placeholderString = L("e.g. sk-ant-...", "VD: sk-ant-...")
         alert.accessoryView = field
@@ -253,7 +456,11 @@ final class ClipController: NSObject {
 
     @objc private func deleteAPIKey() {
         KeyStore.delete()
-        if engine == .haiku { engine = .apple }
+        if engines.contains(.haiku), VaultKeyChoice.name(for: .haiku) == nil {
+            var next = engines
+            next.removeAll { $0 == .haiku }
+            engines = next
+        }
     }
 
     /// The pasteboard was written outside the watcher (the vault): treat it as seen, record nothing.
@@ -299,7 +506,7 @@ final class ClipController: NSObject {
 }
 
 /// Page → app for the Clip tab: "state" → snapshot; {pick|copy|remove: text}, {clear|pause|autoPaste|clearOnLock|grant|enterKey|deleteKey: true},
-/// {engine: "apple"|"haiku"} → the new snapshot.
+/// {engine: "apple"|"haiku"|"openrouter"}, {vaultKey: name} → the new snapshot. The vault value itself never comes back.
 final class ClipHistoryBridge: NSObject, WKScriptMessageHandlerWithReply {
     let clip: ClipController
     init(_ clip: ClipController) { self.clip = clip }

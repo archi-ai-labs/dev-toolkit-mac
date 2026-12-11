@@ -78,6 +78,19 @@ Chạy lại `build.sh` sau mỗi lần sửa mã Swift, `devtools/index.html` h
 launchctl kickstart -k gui/$(id -u)/io.github.archi-ai-labs.now-dash
 ```
 
+## Cổng AI
+
+NOW cũng trả một API chat kiểu OpenAI trên cùng cổng (`127.0.0.1:4400`). App khác đặt base URL thành `http://127.0.0.1:4400/v1`.
+
+Mỗi nguồn thuộc một trong hai kiểu:
+
+- **key** — OpenRouter (`OPENROUTER_API_KEY`, model `openrouter/free`), Groq (`GROQ_API_KEY`, model `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) và Claude (`ANTHROPIC_API_KEY`, model `claude-haiku-5-5`). Khi dịch từ Dev Tools, app còn đưa khóa trong Keychain vào bộ nhớ của cổng. Khóa không ghi ra file. Groq là một cổng trên cửa này; bản dịch của Clip vẫn là Apple, Haiku và OpenRouter.
+- **local** — không khóa. Trên popover node này tên là **Ollama local**, nói với `http://127.0.0.1:11434/v1`. Gọi model dạng `local/<tên>` (tên model Ollama đã có).
+
+`GET /v1/models` liệt kê model kèm năng lực gắn trước: `language`, `image`, hoặc `video`. Lọc bằng `?capability=image`. Chưa gắn model ảnh hay video nào cho tới khi bạn khai id upstream.
+
+Trên popover, mục Cổng AI có hai cột: node bên trái, cổng bên phải. Kéo node vào cổng, hoặc bấm Cắm vào cổng. Node thiếu khóa có nút Nhập khóa…. Nút Thêm node… tạo một cổng mới. File `~/.now-dashboard/ai.json` vẫn dùng được; dạng nằm ở [`now/ai.example.json`](now/ai.example.json): `mode` là `key` hoặc `local`, `adapter` là `openai` (mọi cổng hiểu chat OpenAI) hoặc `anthropic`. Bản dịch Haiku và OpenRouter của Clip đi qua cổng này. Apple Translation vẫn chạy trên máy.
+
 ## Gỡ cài đặt
 
 ```bash

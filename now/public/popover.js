@@ -272,9 +272,13 @@ async function load() {
   }
 }
 
-load();
-loadPet();
-setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+if (VIEW === 'playground') {
+  location.replace('/playground.html');
+} else {
+  load();
+  loadPet();
+  setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+}
 
 /* ── Thẻ hover của hạn mức ─────────────────────────────────────────────────────────────
    Theo hiệu ứng tooltip-delay của dm-web: chuột phải DỪNG 500ms mới mở (lướt qua thì

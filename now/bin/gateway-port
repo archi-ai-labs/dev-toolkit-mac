@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# In cổng AI đang cấu hình. File settings thắng số NOW_PORT đã nướng trong plist.
+# Thiếu file, hoặc cổng trong file không hợp lệ, thì NOW_PORT, rồi 4400.
+set -euo pipefail
+
+file="${DT_SETTINGS:-$HOME/.now-dashboard/settings.json}"
+fallback="${NOW_PORT:-4400}"
+
+if [[ -f "$file" ]]; then
+  port="$(python3 -c '
+import json, sys
+try:
+    doc = json.load(open(sys.argv[1], encoding="utf-8"))
+    n = doc.get("gateway", {}).get("port") if isinstance(doc, dict) else None
+    if isinstance(n, int) and not isinstance(n, bool) and 1024 <= n <= 65535:
+        print(n)
+except Exception:
+    pass
+' "$file" 2>/dev/null || true)"
+  if [[ -n "${port:-}" ]]; then
+    printf '%s\n' "$port"
+    exit 0
+  fi
+fi
+
+printf '%s\n' "$fallback"

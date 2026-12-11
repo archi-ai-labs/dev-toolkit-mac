@@ -9,10 +9,12 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PORT="${NOW_PORT:-4400}"
+PORT="$("$ROOT/bin/gateway-port")"
 LAUNCH_AGENTS_DIR="$HOME/Library/LaunchAgents"
 SERVICE_LABEL="io.github.archi-ai-labs.now-dash"
+MCP_LABEL="io.github.archi-ai-labs.dev-toolkit-mcp"
 PLIST_DEST="$LAUNCH_AGENTS_DIR/$SERVICE_LABEL.plist"
+MCP_DEST="$LAUNCH_AGENTS_DIR/$MCP_LABEL.plist"
 uid="$(id -u)"
 
 # ── Gỡ app thanh menu cũ ─────────────────────────────────────────────────────
@@ -30,6 +32,11 @@ if [[ -d "$OLD_APP" ]]; then
   fi
 fi
 
+# ── MCP server ───────────────────────────────────────────────────────────────
+if [[ -f "$ROOT/mcp/package.json" ]]; then
+  (cd "$ROOT/mcp" && npm install --omit=dev)
+fi
+
 # ── LaunchAgent ──────────────────────────────────────────────────────────────
 mkdir -p "$LAUNCH_AGENTS_DIR"
 sed -e "s|__ROOT__|$ROOT|g" -e "s|__HOME__|$HOME|g" -e "s|__PORT__|$PORT|g" \
@@ -45,6 +52,10 @@ echo "Đã cài LaunchAgent: $PLIST_DEST"
 
 NOW_PORT="$PORT" "$ROOT/bin/now-dash" --no-open \
   || echo "Service chưa lên — log: ~/.now-dashboard/service.err.log" >&2
+
+# MCP trước đây có LaunchAgent riêng trên 4401 — gỡ nếu còn, MCP giờ nằm trên cổng AI.
+launchctl bootout "gui/$uid/$MCP_LABEL" 2>/dev/null || true
+rm -f "$MCP_DEST"
 
 if launchctl print-disabled "gui/$uid" 2>/dev/null | grep -q "\"$SERVICE_LABEL\" => disabled"; then
   echo "⚠ macOS đang TẮT $SERVICE_LABEL — nó sẽ không tự lên khi đăng nhập." >&2
