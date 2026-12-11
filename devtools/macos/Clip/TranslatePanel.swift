@@ -7,6 +7,7 @@ final class TranslatePanelWindow: NSPanel {
     var onEscape: (() -> Void)?
     var onCopy: (() -> Void)?
     var onDigit: ((Int) -> Void)?
+    var onLetter: ((Character) -> Bool)?   // true when the panel used the key (O, N open explorer links)
     var hasTextSelection: () -> Bool = { false }
 
     override var canBecomeKey: Bool { true }
@@ -26,6 +27,7 @@ final class TranslatePanelWindow: NSPanel {
                 if !command, let ch = event.charactersIgnoringModifiers, let n = Int(ch), (1...9).contains(n) {
                     onDigit?(n); return
                 }
+                if !command, let c = event.charactersIgnoringModifiers?.lowercased().first, onLetter?(c) == true { return }
             }
         }
         super.sendEvent(event)
@@ -349,11 +351,12 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let copy = primaryButton(L("Copy", "Chép"), accent: Palette.indigoFill) { [weak self] in self?.copyMain() }
         addCard(title: mainTitle, accent: Palette.indigo, tools: [copy],
                 body: [Self.wrapping(mainValue, size: long ? 12.5 : 15, weight: long ? .regular : .semibold, color: Palette.ink, mono: true, width: inner)])
-        if !d.links.isEmpty { addLinks(d.links) }
+        if !d.links.isEmpty { addLinks(d.links, caution: d.caution) }
         let rest = isMain ? Array(d.rows.dropFirst()) : d.rows.filter { $0.value != d.copy }
         let n = min(rest.count, 9)
         hintLabel.stringValue = L("↩ copy \(d.copyLabel)", "↩ chép \(d.copyLabel)")
-            + (n > 0 ? L("  ·  1–\(n): copy a row", "  ·  1–\(n): chép dòng") : "") + L("  ·  Esc: close", "  ·  Esc: đóng")
+            + (d.links.isEmpty ? "" : L("  ·  O: Tronscan  ·  N: Nile", "  ·  O: mở Tronscan  ·  N: mở Nile"))
+            + (n > 1 ? L("  ·  1–\(n): copy a row", "  ·  1–\(n): chép dòng") : n == 1 ? L("  ·  1: copy the row", "  ·  1: chép dòng") : "") + L("  ·  Esc: close", "  ·  Esc: đóng")
         guard !rest.isEmpty else { return }
         let list = NSStackView()
         list.orientation = .vertical; list.spacing = 0; list.alignment = .leading
@@ -400,32 +403,61 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         return Self.wrapping(out, width: inner)
     }
 
-    /// Explorer links for the decoded value. Opened in the browser only on click; the app never fetches them.
-    private func addLinks(_ links: [Decoded.Link]) {
-        let line = NSStackView()
-        line.orientation = .horizontal; line.spacing = 8; line.alignment = .centerY
-        for link in links {
-            let b = NSButton(title: link.label, image: NSImage(systemSymbolName: "arrow.up.right.square", accessibilityDescription: nil)!,
-                             target: self, action: #selector(linkPressed(_:)))
-            b.bezelStyle = .push
-            b.controlSize = .small
-            b.imagePosition = .imageTrailing
-            b.toolTip = link.url
-            b.setAccessibilityLabel(L("Open \(link.label) in the browser", "Mở \(link.label) trên trình duyệt"))
-            primaryActions[ObjectIdentifier(b)] = { [weak self] in
-                guard let url = URL(string: link.url) else { return }
-                NSWorkspace.shared.open(url)
-                if self?.pinned == false { self?.close() }
+    /// Explorer links for the decoded value: one line per thing it could be, a full-width button per network.
+    /// Opened in the browser only on click (or O / N); the app never fetches them.
+    private func addLinks(_ links: [Decoded.Link], caution: String?) {
+        var body: [NSView] = []
+        var targets: [String] = []
+        for l in links where !targets.contains(l.target) { targets.append(l.target) }
+        for target in targets {
+            let line = NSStackView()
+            line.orientation = .horizontal; line.spacing = 8; line.alignment = .centerY
+            line.distribution = .fill
+            let name = Self.label(target, size: 13, weight: .semibold, color: Palette.ink)
+            name.widthAnchor.constraint(equalToConstant: 104).isActive = true
+            line.addArrangedSubview(name)
+            let buttons = NSStackView()
+            buttons.orientation = .horizontal; buttons.spacing = 8; buttons.distribution = .fillEqually
+            for link in links where link.target == target {
+                let mainnet = link.network == "Tronscan"
+                let title = mainnet ? L("Tronscan · mainnet", "Tronscan · mainnet") : L("Nile · testnet", "Nile · testnet")
+                let b = NSButton(title: title, image: NSImage(systemSymbolName: "arrow.up.right", accessibilityDescription: nil)!,
+                                 target: self, action: #selector(linkPressed(_:)))
+                b.bezelStyle = .push
+                b.controlSize = .large
+                b.font = .systemFont(ofSize: 13, weight: .medium)
+                b.imagePosition = .imageTrailing
+                b.toolTip = "\(link.url)\n" + L("Key: \(mainnet ? "O" : "N")", "Phím \(mainnet ? "O" : "N")")
+                b.setAccessibilityLabel(L("Open \(target) on \(title) in the browser", "Mở \(target) trên \(title) bằng trình duyệt"))
+                primaryActions[ObjectIdentifier(b)] = { [weak self] in self?.open(link) }
+                buttons.addArrangedSubview(b)
             }
-            line.addArrangedSubview(b)
+            line.addArrangedSubview(buttons)
+            line.translatesAutoresizingMaskIntoConstraints = false
+            line.widthAnchor.constraint(equalToConstant: inner).isActive = true
+            body.append(line)
         }
-        addCard(title: L("Open in the browser", "Mở trên trình duyệt"), tools: [], body: [line])
+        if let caution {
+            let s = NSMutableAttributedString()
+            s.append(Self.attr("⚠︎ ", size: 12.5, color: Palette.warn, weight: .semibold))
+            s.append(Self.attr(caution, size: 12.5, color: Palette.warn))
+            body.append(Self.wrapping(s, width: inner))
+        }
+        addCard(title: L("Open in the browser", "Mở trên trình duyệt"), tools: [], body: body)
     }
     @objc private func linkPressed(_ sender: NSButton) { primaryActions[ObjectIdentifier(sender)]?() }
 
-    private static func symbol(for kind: String) -> String {
+    private func open(_ link: Decoded.Link) {
+        guard let url = URL(string: link.url) else { return }
+        NSWorkspace.shared.open(url)
+        if !pinned { close() }
+    }
+
+    static func symbol(for kind: String) -> String {
+        let k = kind.lowercased()
+        if k.contains("block") { return "cube" }
+        if k.contains("giao dịch") || k.contains("transaction") { return "arrow.left.arrow.right" }
         if kind.contains("TRON") { return "wallet.pass" }
-        if kind.contains("64") { return "number" }
         if kind.hasPrefix("Timestamp") || kind.hasPrefix("Mongo") { return "clock" }
         if kind.hasPrefix("JWT") { return "key" }
         if kind.contains("JSON") { return "curlybraces" }
@@ -651,6 +683,13 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.onEscape = { [weak self] in self?.close() }
         panel.onCopy = { [weak self] in self?.copyMain() }
+        panel.onLetter = { [weak self] c in
+            guard let self, let d = self.decoded, !d.links.isEmpty else { return false }
+            let network = c == "o" ? "Tronscan" : c == "n" ? "Nile" : nil
+            guard let network, let link = d.links.first(where: { $0.network == network }) else { return false }
+            self.open(link)
+            return true
+        }
         panel.onDigit = { [weak self] n in
             guard let self, n <= self.rows.count else { return }
             self.rows[n - 1].copyNow()

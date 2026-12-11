@@ -10,11 +10,15 @@ struct Decoded: Equatable {
     var rows: [Row]
     var copy: String      // what ↩ / ⌘C copies
     var copyLabel: String // "local time", "payload"…
+    /// One explorer page. `target` names what it shows ("Wallet", "Transaction", "Block #N"): the panel draws
+    /// one line per target with its network buttons.
     struct Link: Equatable {
-        var label: String
+        var target: String
+        var network: String
         var url: String
     }
     var links: [Link] = [] // opened in the browser on click, never fetched by the app
+    var caution: String?   // a warning shown under the links (e.g. this could be a private key)
 }
 
 /// Recognises timestamps, Mongo ObjectIds, TRON addresses and hashes, JWTs, JSON, Base64 and percent-encoding in a selection.

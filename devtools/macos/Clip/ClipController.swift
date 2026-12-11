@@ -22,7 +22,15 @@ final class ClipController: NSObject {
         static let translateSource = "clip.translateSource"
         static let translateTarget = "clip.translateTarget"
         static let decodeRulesOff = "clip.decodeRulesOff"   // ids of optional ⌃⇧T T rules the user switched off
+        static let autoDecode = "clip.autoDecode"           // show the badge when a selection decodes, no hotkey
     }
+
+    private var autoDecode: Bool {
+        get { defaults.bool(forKey: Pref.autoDecode) }
+        set { defaults.set(newValue, forKey: Pref.autoDecode); applyAutoDecode() }
+    }
+    private let selectionWatcher = SelectionWatcher()
+    private let badge = SelectionBadge()
 
     private var decodeRulesOff: Set<String> {
         get { Set(defaults.stringArray(forKey: Pref.decodeRulesOff) ?? []) }
@@ -92,7 +100,7 @@ final class ClipController: NSObject {
     }
 
     func start() {
-        defaults.register(defaults: [Pref.autoPaste: true, Pref.clearOnLock: true,
+        defaults.register(defaults: [Pref.autoPaste: true, Pref.clearOnLock: true, Pref.autoDecode: true,
                                      Pref.translateEngine: TranslateEngine.apple.rawValue,
                                      Pref.translateSource: TranslateLang.auto.rawValue,
                                      Pref.translateTarget: TranslateLang.vi.rawValue])
@@ -138,6 +146,9 @@ final class ClipController: NSObject {
             self?.onOpenTool?(tool, source)
         }
         observeLockAndSleep()
+        selectionWatcher.onActivity = { [weak self] in self?.badge.hide() }
+        selectionWatcher.onSelection = { [weak self] text in self?.selectionChanged(text) }
+        applyAutoDecode()
         VaultStore.preloadCatalog()
         KeyStore.preloadPresence { [weak self] in self?.onChange?() }
         // No Vault preload here: the AI port usually still holds the key, and a read after a rebuild
@@ -215,6 +226,7 @@ final class ClipController: NSObject {
             }.map { ["name": $0.name, "kinds": $0.kinds.map(\.rawValue)] },
             "shortcut": HotkeyPrefs.binding(HotkeyPrefs.clip).label,
             "translateShortcut": HotkeyPrefs.binding(HotkeyPrefs.translate).label,
+            "autoDecode": autoDecode,
             "decodeRules": SelectionDecode.optionalRules.map { ["id": $0.id, "name": $0.name(), "detail": $0.detail(), "on": !decodeRulesOff.contains($0.id)] },
             "sourceLang": sourceLang.rawValue,
             "targetLang": targetLang.rawValue,
@@ -235,6 +247,7 @@ final class ClipController: NSObject {
         else if body["pause"] != nil { togglePause() }
         else if body["autoPaste"] != nil { toggleAutoPaste() }
         else if body["clearOnLock"] != nil { toggleClearOnLock() }
+        else if body["autoDecode"] != nil { autoDecode.toggle() }
         else if let id = body["decodeRule"] as? String, SelectionDecode.optionalRules.contains(where: { $0.id == id }) {
             if decodeRulesOff.contains(id) { decodeRulesOff.remove(id) } else { decodeRulesOff.insert(id) }
         }
@@ -302,6 +315,22 @@ final class ClipController: NSObject {
             return
         }
         await translate(source)
+    }
+
+    // MARK: Decode on selection (no hotkey)
+
+    private func applyAutoDecode() {
+        if autoDecode { selectionWatcher.start() } else { selectionWatcher.stop(); badge.hide() }
+    }
+
+    /// Decode only: a selection that is not a machine value does nothing. It never translates, never reaches
+    /// the clip history, and never sends anything over the network.
+    private func selectionChanged(_ text: String) {
+        guard text != badge.shownText,
+              let decoded = SelectionDecode.decode(text, disabled: decodeRulesOff) else { return }
+        badge.show(text: text, label: decoded.kind, symbol: TranslatePanel.symbol(for: decoded.kind)) { [weak self] in
+            self?.translatePanel.showDecoded(source: text, decoded)
+        }
     }
 
     /// The page tool for a decoded kind. Kinds are labels (some bilingual): their stable prefixes decide.

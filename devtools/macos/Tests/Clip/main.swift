@@ -390,11 +390,16 @@ do {
     check(dec(usdt, off: ["tron.address"])?.kind != "Địa chỉ TRON", "switched-off rule falls through")
 
     let tx = String(repeating: "ab", count: 32)
-    check(dec(tx)?.kind == "Mã băm 64 hex" && dec("0x" + tx.uppercased())?.copy == tx, "64-hex hash, with 0x and uppercase")
-    check(dec(tx)?.links.first?.url == "https://tronscan.org/#/transaction/\(tx)", "transaction link")
-    check(dec(String(tx.dropLast())) == nil || dec(String(tx.dropLast()))?.kind != "Mã băm 64 hex", "63 hex is not a hash")
-    check(dec(tx + "a")?.kind != "Mã băm 64 hex", "65 hex is not a hash")
-    check(dec(tx, off: ["tron.hash"])?.kind != "Mã băm 64 hex", "hash rule can be switched off")
+    check(dec(tx)?.kind == "Giao dịch TRON" && dec("0x" + tx.uppercased())?.copy == tx, "64-hex transaction, with 0x and uppercase")
+    check(dec(tx)?.links.map(\.url) == ["https://tronscan.org/#/transaction/\(tx)", "https://nile.tronscan.org/#/transaction/\(tx)"], "transaction links")
+    check(dec(tx)?.caution != nil && dec(tx)?.rows.count == 1, "private-key caution, not a row")
+    let block = dec("00000000054aa9ffd2acfa25f408edad18589fb56edef2dc6233e4243d9eaef9")   // mainnet block 88779263
+    check(block?.kind == "Block TRON #88779263" && block?.links.first?.url == "https://tronscan.org/#/block/88779263", "block ID → number: \(String(describing: block?.kind))")
+    check(block?.caution == nil, "a block ID is not a private key")
+    check(dec(String(repeating: "0", count: 64))?.kind == "Giao dịch TRON", "block number 0 is not a block")
+    check(dec(String(tx.dropLast()))?.kind != "Giao dịch TRON", "63 hex is not a hash")
+    check(dec(tx + "a")?.kind != "Giao dịch TRON", "65 hex is not a hash")
+    check(dec(tx, off: ["tron.hash"])?.kind != "Giao dịch TRON", "hash rule can be switched off")
     check(dec("673004000000000000000000")?.kind == "Mongo ObjectId", "24 hex stays an ObjectId")
 }
 

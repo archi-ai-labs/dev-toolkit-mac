@@ -18,7 +18,7 @@ enum TronDecode {
                                         detail: { L("T… ↔ hex 41…, with Tronscan and Nile links", "T… ↔ hex 41…, kèm link Tronscan và Nile") })
     static let hashRule = DecodeRule(id: "tron.hash",
                                      name: { L("64-hex hash", "Mã băm 64 hex") },
-                                     detail: { L("Links to the transaction on Tronscan and Nile", "Link tới giao dịch trên Tronscan và Nile") })
+                                     detail: { L("Transaction or block, with Tronscan and Nile links", "Giao dịch hoặc block, kèm link Tronscan và Nile") })
 
     static let mainnet = "https://tronscan.org/#"
     static let nile = "https://nile.tronscan.org/#"
@@ -39,8 +39,7 @@ enum TronDecode {
                               .init(label: "Base58", value: base58),
                               .init(label: L("EVM (20 bytes)", "EVM (20 byte)"), value: "0x" + hex.dropFirst(2))],
                        copy: hex, copyLabel: "hex",
-                       links: [.init(label: "Tronscan", url: "\(mainnet)/address/\(base58)"),
-                               .init(label: "Nile Tronscan", url: "\(nile)/address/\(base58)")])
+                       links: links(L("Wallet", "Ví"), "address/\(base58)"))
     }
 
     /// `T…` → `41…` (lowercase), or nil when the checksum is wrong or the prefix is not mainnet 0x41.
@@ -65,16 +64,30 @@ enum TronDecode {
 
     // MARK: 64-hex hash
 
+    /// A block ID starts with the block number in its first 8 bytes, so it opens with eight zeros;
+    /// a transaction ID (a SHA-256) does so about once in 4 billion. Anything else is treated as a transaction.
     static func hash(_ s: String) -> Decoded? {
         guard s.range(of: #"^(0x)?[0-9a-fA-F]{64}$"#, options: .regularExpression) != nil else { return nil }
         let h = String(s.suffix(64)).lowercased()
-        return Decoded(kind: L("64-hex hash", "Mã băm 64 hex"),
-                       rows: [.init(label: L("Hash", "Mã băm"), value: h),
-                              .init(label: L("Could be", "Có thể là"), value: L("a transaction ID, a block ID or a private key",
-                                                                                 "mã giao dịch, mã block hoặc khoá bí mật"))],
-                       copy: h, copyLabel: L("hash", "mã băm"),
-                       links: [.init(label: L("Transaction · Tronscan", "Giao dịch · Tronscan"), url: "\(mainnet)/transaction/\(h)"),
-                               .init(label: L("Transaction · Nile", "Giao dịch · Nile"), url: "\(nile)/transaction/\(h)")])
+        if h.hasPrefix("00000000"), let n = UInt64(h.prefix(16), radix: 16), n > 0 {
+            return Decoded(kind: L("TRON block #\(n)", "Block TRON #\(n)"),
+                           rows: [.init(label: L("Block ID", "Mã block"), value: h),
+                                  .init(label: L("Block number", "Số block"), value: String(n))],
+                           copy: h, copyLabel: L("block ID", "mã block"),
+                           links: links("Block", "block/\(n)"))   // the number is already in the header
+        }
+        return Decoded(kind: L("TRON transaction", "Giao dịch TRON"),
+                       rows: [.init(label: L("Transaction ID", "Mã giao dịch"), value: h)],
+                       copy: h, copyLabel: L("transaction ID", "mã giao dịch"),
+                       links: links(L("Transaction", "Giao dịch"), "transaction/\(h)"),
+                       caution: L("64 hex can also be a private key. If it is one, do not paste it into any website.",
+                                  "64 hex cũng có thể là khoá bí mật. Nếu đúng vậy, đừng dán nó vào trang web nào."))
+    }
+
+    /// The same page on mainnet and on Nile: a value does not say which network it belongs to.
+    private static func links(_ target: String, _ path: String) -> [Decoded.Link] {
+        [.init(target: target, network: "Tronscan", url: "\(mainnet)/\(path)"),
+         .init(target: target, network: "Nile", url: "\(nile)/\(path)")]
     }
 
     // MARK: Base58Check
