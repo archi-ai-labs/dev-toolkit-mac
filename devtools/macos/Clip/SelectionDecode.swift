@@ -13,12 +13,17 @@ struct Decoded: Equatable {
     /// One explorer page. `target` names what it shows ("Wallet", "Transaction", "Block #N"): the panel draws
     /// one line per target with its network buttons.
     struct Link: Equatable {
-        var target: String
-        var network: String
-        var url: String
+        var target: String   // what it opens ("Wallet", "File"): one line per target in the panel
+        var title: String    // the button ("Tronscan · mainnet", "Cursor")
+        var url: String      // http(s) opens the browser; cursor:// opens the editor; reveal:<path> shows it in Finder
+        var key: String? = nil     // a letter that opens it from the panel (O, N…)
+        var symbol: String = "globe"   // SF Symbol before the title: globe means a web page
+        var isWeb: Bool { url.hasPrefix("http") }
     }
-    var links: [Link] = [] // opened in the browser on click, never fetched by the app
+    var links: [Link] = [] // opened only on click, never fetched by the app
     var caution: String?   // a warning shown under the links (e.g. this could be a private key)
+    var swatch: [Double]?  // r, g, b, a in 0…1: a colour sample above the values
+    var autoOpen = false   // structured data (JSON, an object): open the panel at once instead of the small button
 }
 
 /// Recognises timestamps, Mongo ObjectIds, TRON addresses and hashes, JWTs, JSON, Base64 and percent-encoding in a selection.
@@ -26,16 +31,25 @@ struct Decoded: Equatable {
 /// Pure and offline; the checks are strict so ordinary words and numbers still go to translation.
 enum SelectionDecode {
     /// Rules the user can switch off in Settings, by stable id. The built-in decoders above JSON are always on.
-    static let optionalRules = [TronDecode.addressRule, TronDecode.hashRule]
+    static let optionalRules = [TronDecode.addressRule, TronDecode.hashRule, DevDecode.pathRule, DevDecode.dateRule,
+                                DevDecode.colorRule, DevDecode.objectRule]
 
     static func decode(_ raw: String, now: Date = Date(), zone: TimeZone = .current, disabled: Set<String> = []) -> Decoded? {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty, s.utf8.count <= 200_000 else { return nil }
         let f = Formats(now: now, zone: zone)
         // TRON rules run before Base64: a T… address and 64 hex both pass its character check.
-        let address = disabled.contains(TronDecode.addressRule.id) ? nil : TronDecode.address(s)
-        let hash = disabled.contains(TronDecode.hashRule.id) ? nil : TronDecode.hash(s)
-        return objectId(s, f) ?? timestamp(s, f) ?? address ?? hash ?? jwt(s, f) ?? json(s) ?? base64(s) ?? percent(s)
+        func on(_ r: DecodeRule) -> Bool { !disabled.contains(r.id) }
+        // In order: the first that recognises the text wins. Base64 is near the end: many values pass its check.
+        let steps: [() -> Decoded?] = [
+            { objectId(s, f) }, { timestamp(s, f) },
+            { on(TronDecode.addressRule) ? TronDecode.address(s) : nil }, { on(TronDecode.hashRule) ? TronDecode.hash(s) : nil },
+            { jwt(s, f) }, { json(s) }, { on(DevDecode.objectRule) ? object(s) : nil },
+            { on(DevDecode.pathRule) ? DevDecode.path(s) : nil }, { on(DevDecode.dateRule) ? DevDecode.date(s, f) : nil },
+            { on(DevDecode.colorRule) ? DevDecode.color(s) : nil }, { base64(s) }, { percent(s) },
+        ]
+        for step in steps { if let d = step() { return d } }
+        return nil
     }
 
     // MARK: Timestamp
@@ -108,7 +122,17 @@ enum SelectionDecode {
         let count = (v as? [String: Any]).map { L("\($0.count) \($0.count == 1 ? "key" : "keys")", "\($0.count) khoá") } ?? (v as? [Any]).map { L("\($0.count) \($0.count == 1 ? "item" : "items")", "\($0.count) phần tử") } ?? ""
         let text = pretty(v, compact: false)
         return Decoded(kind: "JSON · \(count)", rows: [.init(label: L("Formatted, keys sorted A–Z", "Đã định dạng, khoá xếp A–Z"), value: text)],
-                       copy: text, copyLabel: L("formatted JSON", "JSON đã định dạng"))
+                       copy: text, copyLabel: L("formatted JSON", "JSON đã định dạng"), autoOpen: true)
+    }
+
+    /// A JavaScript or Python object that is almost JSON: shown as the strict JSON it means.
+    private static func object(_ s: String) -> Decoded? {
+        guard let fixed = DevDecode.relaxedJSON(s), let v = jsonObject(Data(fixed.utf8)) else { return nil }
+        let text = pretty(v, compact: false)
+        let count = (v as? [String: Any]).map { L("\($0.count) \($0.count == 1 ? "key" : "keys")", "\($0.count) khoá") } ?? (v as? [Any]).map { L("\($0.count) items", "\($0.count) phần tử") } ?? ""
+        return Decoded(kind: L("Object → JSON · \(count)", "Object → JSON · \(count)"),
+                       rows: [.init(label: L("As strict JSON, keys sorted A–Z", "Thành JSON chuẩn, khoá xếp A–Z"), value: text)],
+                       copy: text, copyLabel: "JSON", autoOpen: true)
     }
 
     // MARK: Base64

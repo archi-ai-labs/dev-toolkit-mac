@@ -401,6 +401,42 @@ do {
     check(dec(tx + "a")?.kind != "Giao dịch TRON", "65 hex is not a hash")
     check(dec(tx, off: ["tron.hash"])?.kind != "Giao dịch TRON", "hash rule can be switched off")
     check(dec("673004000000000000000000")?.kind == "Mongo ObjectId", "24 hex stays an ObjectId")
+
+    // File path: only paths that exist (injected), opened at the line
+    DevDecode.fileExists = { p in (p == "/repo/src/App.swift" || p == "/repo/src", p == "/repo/src") }
+    let file = dec("/repo/src/App.swift:42:7")
+    check(file?.kind == "Đường dẫn file" && file?.copy == "/repo/src/App.swift", "file path: \(String(describing: file?.kind))")
+    check(file?.links.first?.url == "cursor://file/repo/src/App.swift:42:7", "Cursor at line and column: \(String(describing: file?.links.first?.url))")
+    check(file?.links.last?.url == "reveal:/repo/src/App.swift", "reveal in Finder")
+    check(dec("/repo/src")?.kind == "Đường dẫn thư mục", "folder path")
+    check(dec("/not/here.swift:3") == nil, "a path that does not exist is left alone")
+    check(dec("and/or something") == nil, "a sentence with a slash is not a path")
+
+    // Date as text
+    let iso = dec("2024-11-10T00:53:20Z")
+    check(iso?.kind == "Ngày giờ (ISO 8601)" && iso?.copy == "2024-11-10 07:53:20 +07:00", "ISO date: \(String(describing: iso?.copy))")
+    check(iso?.rows.contains { $0.value == "1731200000" } == true, "ISO date → Unix seconds")
+    check(dec("2024-11-10T07:53:20.123+07:00")?.rows.contains { $0.value == "1731200000123" } == true, "fractional seconds with offset → ms")
+    check(dec("Sun, 10 Nov 2024 00:53:20 +0000")?.kind == "Ngày giờ (RFC 2822)", "RFC 2822 date")
+    check(dec("2024-11-10 07:53:20")?.copy == "2024-11-10 07:53:20 +07:00", "no zone: read as local time")
+    check(dec("2024-13-45") == nil, "an impossible date is not a date")
+
+    // Colour
+    let col = dec("#4A4FB0")
+    check(col?.kind == "Màu" && col?.copy == "#4A4FB0" && col?.swatch?.count == 4, "hex colour with swatch")
+    check(col?.rows.contains { $0.value == "rgb(74 79 176)" } == true, "hex → rgb")
+    check(dec("rgb(74, 79, 176)")?.copy == "#4A4FB0", "rgb() → hex")
+    check(dec("hsl(0, 100%, 50%)")?.copy == "#FF0000", "hsl() → hex")
+    check(dec("#fff8")?.copy == "#FFFFFF88", "short hex with alpha")
+    check(dec("#123")?.kind != "Màu", "#123 is an issue number, not a colour")
+
+    // Object that is almost JSON, and JSON opens on its own
+    let obj = dec("{name: 'Hoa', ok: True, n: 1e3, list: [1, 2,], none: None, // note\n}")
+    check(obj?.kind == "Object → JSON · 5 khoá" && obj?.autoOpen == true, "JS/Python object: \(String(describing: obj?.kind))")
+    check(obj?.copy.contains("\"name\" : \"Hoa\"") == true && obj?.copy.contains("\"none\" : null") == true, "converted values")
+    check(dec("{a: foo()}") == nil || dec("{a: foo()}")?.kind.hasPrefix("Object") == false, "code is not an object")
+    check(dec(#"{"a":1}"#)?.autoOpen == true, "JSON opens the panel at once")
+    check(dec("#4A4FB0", off: ["dev.color"])?.kind != "Màu", "colour rule can be switched off")
 }
 
 // English text: the same functions with the language switched.

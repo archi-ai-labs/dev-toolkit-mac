@@ -86,8 +86,8 @@ enum TronDecode {
 
     /// The same page on mainnet and on Nile: a value does not say which network it belongs to.
     private static func links(_ target: String, _ path: String) -> [Decoded.Link] {
-        [.init(target: target, network: "Tronscan", url: "\(mainnet)/\(path)"),
-         .init(target: target, network: "Nile", url: "\(nile)/\(path)")]
+        [.init(target: target, title: "Tronscan · mainnet", url: "\(mainnet)/\(path)", key: "O"),
+         .init(target: target, title: "Nile · testnet", url: "\(nile)/\(path)", key: "N")]
     }
 
     // MARK: Base58Check

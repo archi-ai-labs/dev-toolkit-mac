@@ -141,12 +141,14 @@ final class ClipController: NSObject {
             }
             Task { await self.translate(source) }
         }
+        translatePanel.canOpen = { Self.tool(for: $0.kind) != nil }
         translatePanel.onOpen = { [weak self] decoded, source in
             guard let tool = Self.tool(for: decoded.kind) else { return }
             self?.onOpenTool?(tool, source)
         }
         observeLockAndSleep()
         selectionWatcher.onActivity = { [weak self] in self?.badge.hide() }
+        selectionWatcher.onMouseDown = { [weak self] in self?.translatePanel.closeIfPassive() }
         selectionWatcher.onSelection = { [weak self] text in self?.selectionChanged(text) }
         applyAutoDecode()
         VaultStore.preloadCatalog()
@@ -328,7 +330,11 @@ final class ClipController: NSObject {
     private func selectionChanged(_ text: String) {
         guard text != badge.shownText,
               let decoded = SelectionDecode.decode(text, disabled: decodeRulesOff) else { return }
-        badge.show(text: text, label: decoded.kind, symbol: TranslatePanel.symbol(for: decoded.kind)) { [weak self] in
+        if decoded.autoOpen {   // JSON or an object: nothing to think about, show it formatted at once
+            translatePanel.showDecoded(source: text, decoded, takeKeys: false)
+            return
+        }
+        badge.show(text: text, label: decoded.kind) { [weak self] in
             self?.translatePanel.showDecoded(source: text, decoded)
         }
     }
@@ -339,7 +345,8 @@ final class ClipController: NSObject {
         if kind.hasPrefix("Timestamp") || kind.hasPrefix("Mongo") { return "ts" }
         if kind.hasPrefix("JWT") { return "jwt" }
         if kind.hasPrefix("Base64") { return "b64" }
-        if kind.hasPrefix("JSON") { return "json" }
+        if kind.hasPrefix("JSON") || kind.hasPrefix("Object") { return "json" }
+        if kind.hasPrefix("Date") || kind.hasPrefix("Ngày giờ") { return "ts" }
         if kind == "URL encoding" || kind == "Mã hoá URL" { return "url" }
         return nil
     }
