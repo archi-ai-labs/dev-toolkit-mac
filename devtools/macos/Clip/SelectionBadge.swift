@@ -58,6 +58,8 @@ final class SelectionWatcher {
     var onMouseDown: (() -> Void)?
     private var monitors: [Any] = []
     private var downAt: NSPoint = .zero
+    /// UsageClock time of the mouse-up that made the last selection (for the time-to-badge measure).
+    private(set) var selectedAt: UInt64 = 0
     static let maxLength = 5_000
 
     var isRunning: Bool { !monitors.isEmpty }
@@ -86,6 +88,7 @@ final class SelectionWatcher {
         let up = NSEvent.mouseLocation
         let dragged = hypot(up.x - downAt.x, up.y - downAt.y) > 4
         guard dragged || clicks >= 2 else { return }
+        selectedAt = UsageClock.now()
         // The app updates its selection on mouse-up; ask a moment later.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             guard let self, NSWorkspace.shared.frontmostApplication?.processIdentifier != getpid() else { return }
@@ -97,9 +100,13 @@ final class SelectionWatcher {
     }
 }
 
-/// Small pill next to the pointer: the Dev Tools logo and what the selection decodes to. Neutral card colours,
+/// Small pill next to the pointer: the Dev Tools logo and what the selection decodes to, and a Translate
+/// segment when the decoded value (or the selection) reads as prose in another language. Neutral card colours,
 /// like a system popover, so it does not shout over the user's text. It never takes the keyboard:
-/// the user's next key still goes to their app. A click opens the full decode panel.
+/// the user's next key still goes to their app. A click opens the full decode panel, or translates.
+///
+/// Usage log: `badge.shown` when it appears, `badge.outcome` when it goes (decode, translate, timeout,
+/// dismissed, replaced) with how long it was up. Never the text.
 @MainActor
 final class SelectionBadge {
     private final class BadgePanel: NSPanel {
@@ -107,15 +114,25 @@ final class SelectionBadge {
         override var canBecomeMain: Bool { false }
     }
 
-    private final class PillView: NSView {
+    /// The rounded card both segments sit in. It clips their hover fill to its corners.
+    private final class CardView: NSView {
+        override var wantsUpdateLayer: Bool { true }
+        override func updateLayer() {
+            layer?.cornerRadius = bounds.height / 2
+            layer?.masksToBounds = true
+            layer?.backgroundColor = TranslatePanel.Palette.card.cgColor
+            layer?.borderColor = TranslatePanel.Palette.cardLine.cgColor
+            layer?.borderWidth = 1
+        }
+    }
+
+    /// One clickable part of the pill.
+    private final class SegmentView: NSView {
         var onClick: (() -> Void)?
         private var hover = false { didSet { needsDisplay = true } }
         override var wantsUpdateLayer: Bool { true }
         override func updateLayer() {
-            layer?.cornerRadius = bounds.height / 2
-            layer?.backgroundColor = (hover ? TranslatePanel.Palette.hover : TranslatePanel.Palette.card).cgColor
-            layer?.borderColor = TranslatePanel.Palette.cardLine.cgColor
-            layer?.borderWidth = 1
+            layer?.backgroundColor = (hover ? TranslatePanel.Palette.hover : NSColor.clear).cgColor
         }
         override func updateTrackingAreas() {
             trackingAreas.forEach(removeTrackingArea)
@@ -127,15 +144,24 @@ final class SelectionBadge {
         override func mouseUp(with event: NSEvent) { onClick?() }
         override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
         override func accessibilityPerformPress() -> Bool { onClick?(); return true }
+        func reset() { hover = false }
     }
 
     private let panel = BadgePanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-    private let pill = PillView()
+    private let card = CardView()
+    private let decodeSegment = SegmentView()
+    private let translateSegment = SegmentView()
+    private let divider = NSBox()
     private let icon = NSImageView()
     private let title = NSTextField(labelWithString: "")
     private var hideTimer: Timer?
     private var action: (() -> Void)?
+    private var translateAction: (() -> Void)?
     private(set) var shownText: String?
+    /// For the usage log: when it appeared (monotonic) and what it showed.
+    private var shownAt: UInt64?
+    private var shownKind = ""
+    static let lifetime: TimeInterval = 6
 
     var isShowing: Bool { panel.isVisible }
 
@@ -147,12 +173,12 @@ final class SelectionBadge {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
-        pill.wantsLayer = true
-        pill.onClick = { [weak self] in
-            let act = self?.action
-            self?.hide()
-            act?()
-        }
+        card.wantsLayer = true
+        decodeSegment.wantsLayer = true
+        translateSegment.wantsLayer = true
+        decodeSegment.onClick = { [weak self] in self?.finish("decode") }
+        translateSegment.onClick = { [weak self] in self?.finish("translate") }
+
         icon.image = NSApp.applicationIconImage
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.translatesAutoresizingMaskIntoConstraints = false
@@ -163,30 +189,73 @@ final class SelectionBadge {
         let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)!)
         chevron.contentTintColor = TranslatePanel.Palette.quiet
         chevron.symbolConfiguration = .init(pointSize: 10, weight: .bold)
-        let row = NSStackView(views: [icon, title, chevron])
-        row.orientation = .horizontal; row.spacing = 6; row.alignment = .centerY
-        row.edgeInsets = NSEdgeInsets(top: 0, left: 6, bottom: 0, right: 10)
+        fill(decodeSegment, with: [icon, title, chevron], insets: NSEdgeInsets(top: 0, left: 6, bottom: 0, right: 10))
+
+        let globe = NSImageView(image: NSImage(systemSymbolName: "translate", accessibilityDescription: nil)!)
+        globe.contentTintColor = TranslatePanel.Palette.teal
+        globe.symbolConfiguration = .init(pointSize: 12, weight: .semibold)
+        let translateTitle = NSTextField(labelWithString: L("Translate", "Dịch"))
+        translateTitle.textColor = TranslatePanel.Palette.teal
+        translateTitle.font = .systemFont(ofSize: 12.5, weight: .semibold)
+        fill(translateSegment, with: [globe, translateTitle], insets: NSEdgeInsets(top: 0, left: 9, bottom: 0, right: 11))
+
+        divider.boxType = .custom
+        divider.borderWidth = 0
+        divider.fillColor = TranslatePanel.Palette.cardLine
+        divider.translatesAutoresizingMaskIntoConstraints = false
+        divider.widthAnchor.constraint(equalToConstant: 1).isActive = true
+
+        let row = NSStackView(views: [decodeSegment, divider, translateSegment])
+        row.orientation = .horizontal; row.spacing = 0; row.alignment = .centerY
         row.translatesAutoresizingMaskIntoConstraints = false
-        pill.addSubview(row)
+        card.addSubview(row)
         NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: pill.leadingAnchor), row.trailingAnchor.constraint(equalTo: pill.trailingAnchor),
-            row.topAnchor.constraint(equalTo: pill.topAnchor), row.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
+            row.leadingAnchor.constraint(equalTo: card.leadingAnchor), row.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+            row.topAnchor.constraint(equalTo: card.topAnchor), row.bottomAnchor.constraint(equalTo: card.bottomAnchor),
             row.heightAnchor.constraint(equalToConstant: 28),
+            decodeSegment.heightAnchor.constraint(equalTo: row.heightAnchor),
+            translateSegment.heightAnchor.constraint(equalTo: row.heightAnchor),
+            divider.heightAnchor.constraint(equalToConstant: 16),
         ])
-        pill.setAccessibilityElement(true)
-        pill.setAccessibilityRole(.button)
-        panel.contentView = pill
+        for segment in [decodeSegment, translateSegment] {
+            segment.setAccessibilityElement(true)
+            segment.setAccessibilityRole(.button)
+        }
+        translateSegment.setAccessibilityLabel(L("Translate", "Dịch"))
+        translateSegment.toolTip = L("Translate this text", "Dịch đoạn này")
+        panel.contentView = card
+    }
+
+    private func fill(_ segment: SegmentView, with views: [NSView], insets: NSEdgeInsets) {
+        let stack = NSStackView(views: views)
+        stack.orientation = .horizontal; stack.spacing = 6; stack.alignment = .centerY
+        stack.edgeInsets = insets
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        segment.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: segment.leadingAnchor), stack.trailingAnchor.constraint(equalTo: segment.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: segment.topAnchor), stack.bottomAnchor.constraint(equalTo: segment.bottomAnchor),
+        ])
     }
 
     /// Shows `label` (what was recognised) next to the pointer; `onOpen` runs when it is clicked.
-    func show(text: String, label: String, onOpen: @escaping () -> Void) {
+    /// With `onTranslate`, a Translate segment sits beside it. `selectedAt` (UsageClock) is when the
+    /// selection was made, for the time-to-badge measure.
+    func show(text: String, label: String, selectedAt: UInt64? = nil, onTranslate: (() -> Void)? = nil, onOpen: @escaping () -> Void) {
+        if shownAt != nil { finish("replaced") }
         shownText = text
         action = onOpen
+        translateAction = onTranslate
+        shownKind = label
         title.stringValue = label
-        pill.toolTip = L("Click to decode (or press ⌃⇧T T)", "Bấm để giải mã (hoặc ⌃⇧T T)")
-        pill.setAccessibilityLabel(L("Decode: \(label)", "Giải mã: \(label)"))
-        pill.layoutSubtreeIfNeeded()
-        let size = NSSize(width: ceil(pill.fittingSize.width), height: 28)
+        let offerTranslate = onTranslate != nil
+        translateSegment.isHidden = !offerTranslate
+        divider.isHidden = !offerTranslate
+        decodeSegment.reset(); translateSegment.reset()
+        decodeSegment.toolTip = L("Click to decode (or press ⌃⇧T T)", "Bấm để giải mã (hoặc ⌃⇧T T)")
+        decodeSegment.setAccessibilityLabel(L("Decode: \(label)", "Giải mã: \(label)"))
+        card.layoutSubtreeIfNeeded()
+        let size = NSSize(width: ceil(card.fittingSize.width), height: 28)
         let mouse = NSEvent.mouseLocation
         let visible = (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main)?.visibleFrame
             ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -194,17 +263,31 @@ final class SelectionBadge {
         origin.x = min(max(origin.x, visible.minX + 4), visible.maxX - size.width - 4)
         origin.y = min(max(origin.y, visible.minY + 4), visible.maxY - size.height - 4)
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
-        pill.needsDisplay = true
+        card.needsDisplay = true
         panel.orderFrontRegardless()
+        shownAt = UsageClock.now()
+        var props: [String: Any] = ["kind": label, "translate": offerTranslate]
+        if let selectedAt { props["ms"] = UsageClock.ms(since: selectedAt) }
+        UsageLog.shared.log("badge.shown", props)
         hideTimer?.invalidate()
-        hideTimer = Timer.scheduledTimer(withTimeInterval: 6, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.hide() }
+        hideTimer = Timer.scheduledTimer(withTimeInterval: Self.lifetime, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.finish("timeout") }
         }
     }
 
-    func hide() {
+    /// Hidden by a click or a key press elsewhere.
+    func hide() { finish("dismissed") }
+
+    private func finish(_ outcome: String) {
+        let act = outcome == "decode" ? action : outcome == "translate" ? translateAction : nil
+        if let shownAt {
+            UsageLog.shared.log("badge.outcome", ["outcome": outcome, "kind": shownKind, "ms": UsageClock.ms(since: shownAt)])
+        }
+        shownAt = nil
         hideTimer?.invalidate(); hideTimer = nil
         shownText = nil
+        action = nil; translateAction = nil
         panel.orderOut(nil)
+        act?()
     }
 }

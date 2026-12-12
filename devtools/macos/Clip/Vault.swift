@@ -289,8 +289,9 @@ final class VaultController {
 
     private func copy(_ name: String) {
         guard known(name) else { onChange(); return onNotice(L("\(name) is no longer in the Vault.", "\(name) không còn trong Két.")) }
-        if chosenForTranslation(name) { deliver(name, paste: false); return }
-        unlock(L("use \(name) from the Vault", "dùng \(name) trong Két")) { [self] in deliver(name, paste: false) }
+        let started = UsageClock.now()
+        if chosenForTranslation(name) { deliver(name, paste: false, usage: ("page", false, started)); return }
+        unlock(L("use \(name) from the Vault", "dùng \(name) trong Két")) { [self] in deliver(name, paste: false, usage: ("page", true, started)) }
     }
 
     /// Reads the key already chosen for translation. No Touch ID: choosing it was the confirmation.
@@ -303,13 +304,18 @@ final class VaultController {
     /// `paste` types it into the app that was frontmost (the bezel never became the active app).
     func copyFromBezel(_ name: String, paste: Bool) {
         guard known(name) else { onChange(); return onNotice(L("\(name) is no longer in the Vault.", "\(name) không còn trong Két.")) }
-        if chosenForTranslation(name) { deliver(name, paste: paste); return }
-        unlock(L("use \(name) from the Vault", "dùng \(name) trong Két")) { [self] in deliver(name, paste: paste) }
+        let started = UsageClock.now()
+        if chosenForTranslation(name) { deliver(name, paste: paste, usage: ("bezel", false, started)); return }
+        unlock(L("use \(name) from the Vault", "dùng \(name) trong Két")) { [self] in deliver(name, paste: paste, usage: ("bezel", true, started)) }
     }
 
-    private func deliver(_ name: String, paste: Bool) {
+    /// `usage`: where it was asked from, whether it needed an unlock, and when (UsageClock) — logged as
+    /// `vault.use` once the value is on the clipboard. The name is never logged.
+    private func deliver(_ name: String, paste: Bool, usage: (source: String, unlock: Bool, started: UInt64)) {
         VaultMemory.secret(name) { [weak self] value in
             guard let self else { return }
+            UsageLog.shared.log("vault.use", ["source": usage.source, "paste": paste, "unlock": usage.unlock,
+                                              "ok": value != nil, "ms": UsageClock.ms(since: usage.started)])
             guard let value else {
                 self.alert(L("Couldn't read \(name)", "Không đọc được \(name)"), L("Keychain refused. Open Keychain Access and search for \"\(VaultStore.service)\".", "Keychain từ chối. Mở Keychain Access, tìm \"\(VaultStore.service)\"."))
                 return

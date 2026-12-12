@@ -55,6 +55,11 @@ final class BezelController: NSObject, NSWindowDelegate {
     private var index = 0
     private var shownText: String?
     private var mode: Mode = .held
+    /// Usage log (`hotkey.clip`): when this opening started, how, how many extra presses, and how it ended.
+    private var openedAt: UInt64?
+    private var openedMode = ""
+    private var steps = 0
+    private var outcome = "cancel"
     private var modifierTimer: Timer?
     private var pointerOnStrip = false
     private var vaultFocus = 0
@@ -96,27 +101,42 @@ final class BezelController: NSObject, NSWindowDelegate {
     func trigger() {
         if isVisible {
             if showingNotice || mode == .vault { return }
+            steps += 1
             step(+1)
             return
         }
+        openedAt = UsageClock.now(); steps = 0; outcome = "cancel"
         if store.isEmpty {
             let rows = vaultRows()
             if !rows.isEmpty {
                 mode = .vault
+                openedMode = "vault"
                 show()
                 showVaultList(rows)
                 return
             }
             if hasVault() {
+                openedMode = "openVault"
+                logOpening(outcome: "openVault")
                 onOpenVault()
                 return
             }
+            openedMode = "empty"
+            logOpening(outcome: "empty")
             showNothing()
             return
         }
         index = 0
         mode = NSEvent.modifierFlags.isSuperset(of: holdModifiers) ? .held : .sticky
+        openedMode = mode == .held ? "held" : "sticky"
         show()
+    }
+
+    /// One `hotkey.clip` event per opening. Never the clip text or the Vault name.
+    private func logOpening(outcome: String) {
+        guard let openedAt else { return }
+        UsageLog.shared.log("hotkey.clip", ["mode": openedMode, "outcome": outcome, "steps": steps, "ms": UsageClock.ms(since: openedAt)])
+        self.openedAt = nil
     }
 
     func cancel() {
@@ -310,6 +330,7 @@ final class BezelController: NSObject, NSWindowDelegate {
         guard isVisible else { return }
         isVisible = false
         panel.orderOut(nil)
+        logOpening(outcome: outcome)
     }
 
     private func positionOnActiveScreen() {
@@ -415,6 +436,7 @@ final class BezelController: NSObject, NSWindowDelegate {
 
     private func commit() {
         guard isVisible, mode != .vault, let chosen = shownText else { return }
+        outcome = "clip"
         hide()
         onCommit(chosen)
     }
@@ -515,6 +537,7 @@ final class BezelController: NSObject, NSWindowDelegate {
         guard isVisible, mode == .vault, !vaultPicked else { return }
         vaultPicked = true
         let paste = willAutoPaste()
+        outcome = "vault"
         hide()
         onVaultPick(name, paste)
     }

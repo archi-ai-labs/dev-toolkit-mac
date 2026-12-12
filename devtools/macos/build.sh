@@ -22,6 +22,9 @@ swiftc -O -target $app_target -o "$tmp/run-clip-tests" "$here/Lang.swift" "$here
 # Open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.
 swiftc -O -target $app_target -o "$tmp/run-port-tests" "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
 "$tmp/run-port-tests"
+# Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
+swiftc -O -target $app_target -o "$tmp/run-usage-tests" "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
+"$tmp/run-usage-tests"
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
 #    NOW's status colours are read from its stylesheet at build time (Now/make-tones.py stops the build if it can't).

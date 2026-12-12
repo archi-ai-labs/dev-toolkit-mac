@@ -174,6 +174,48 @@ final class PrefsBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
+/// Page → app for Settings › Usage and the popover's tab trail.
+/// `{tab}` (no reply needed), `{summary: days}` → numbers for the dashboard, `{export: true}` → writes a CSV to
+/// Downloads and shows it in Finder, `{clear: true}` → deletes the log. The raw log never crosses into the page.
+final class UsageBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onTab: (String) -> Void = { _ in }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
+        if let tab = body["tab"] as? String {
+            MainActor.assumeIsolated { onTab(tab) }
+            return replyHandler(["ok": true], nil)
+        }
+        if body["clear"] != nil {
+            UsageLog.shared.clear()
+            return replyHandler(["ok": true], nil)
+        }
+        if body["export"] != nil {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let csv = UsageLog.shared.csv()
+                let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd-HHmm"
+                let url = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent("dev-tools-usage-\(fmt.string(from: Date())).csv")
+                let ok = (try? csv.write(to: url, atomically: true, encoding: .utf8)) != nil
+                DispatchQueue.main.async {
+                    if ok { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                    replyHandler(ok ? ["ok": true, "file": url.lastPathComponent] : ["ok": false], nil)
+                }
+            }
+            return
+        }
+        let days = min(max(body["summary"] as? Int ?? 30, 1), 3650)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let end = Date()
+            let since = Calendar.current.date(byAdding: .day, value: -(days - 1), to: Calendar.current.startOfDay(for: end)) ?? end
+            let events = UsageLog.shared.events(since: since)
+            var summary = UsageSummary.make(events, days: days, end: end)
+            summary["since"] = UsageLog.shared.firstEventTime() ?? 0
+            DispatchQueue.main.async { replyHandler(summary, nil) }
+        }
+    }
+}
+
 /// Page → app: cổng AI, cổng MCP, theme. Trả lời `{ok, …}`.
 final class CfgBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onMessage: ([String: Any]) -> [String: Any] = { _ in ["ok": false] }
@@ -304,12 +346,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.addScriptMessageHandler(cfgBridge, contentWorld: .page, name: "cfg")
         prefsBridge.onHotkey = { [weak self] in self?.applyHotkey($0) ?? ["ok": false, "reason": "bad"] }
         ucc.addScriptMessageHandler(prefsBridge, contentWorld: .page, name: "prefs")
-        sys.onOpen = { [weak self] in self?.popover.performClose(nil); self?.openActivityMonitor() }
+        sys.onOpen = { [weak self] in self?.closePopover(reason: "activityMonitor"); self?.openActivityMonitor() }
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
+        let usageBridge = UsageBridge()
+        usageBridge.onTab = { [weak self] tab in self?.usageTab(tab) }
+        ucc.addScriptMessageHandler(usageBridge, contentWorld: .page, name: "usage")
         ucc.addScriptMessageHandler(ClipHistoryBridge(clipController), contentWorld: .page, name: "cliphist")
         // Vault: names only cross into the page; values go from the keychain to the pasteboard.
         let vault = VaultController(clip: clipController)
@@ -328,7 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         clipController.onOpenVault = { [weak self] in
             guard let self else { return }
             if self.loaded { self.switchTab("vault") } else { self.pendingTab = "vault" }
-            self.show()
+            self.show(via: "vault")
         }
         VaultStore.onCatalog = { [weak self] in
             self?.web.evaluateJavaScript("window.vaultLoad && vaultLoad(); window.clipLoad && clipLoad()")
@@ -376,7 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         clipController.start()
         // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
         clipController.onChange = { [weak self] in self?.web.evaluateJavaScript("window.clipLoad && clipLoad()") }
-        clipController.onPickFromPage = { [weak self] in self?.popover.performClose(nil); NSApp.hide(nil) }
+        clipController.onPickFromPage = { [weak self] in self?.closePopover(reason: "pick"); NSApp.hide(nil) }
         // ⌃⇧T panel › Open in Dev Tools: open the panel on the tool that fits, with the value filled in.
         clipController.onOpenTool = { [weak self] tool, value in self?.openTool(tool, value) }
         startStats()
@@ -384,7 +429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
     }
 
-    func applicationWillTerminate(_ n: Notification) { clipController.stop() }
+    func applicationWillTerminate(_ n: Notification) { clipController.stop(); UsageLog.shared.flush() }
 
     // MARK: Language
 
@@ -472,12 +517,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     @objc func toggleShowQuota() { showQuota.toggle(); updateStatusImage(); refreshNowBadge() }
-    @objc func openNowTab() { switchTab("now"); show() }
+    @objc func openNowTab() { switchTab("now"); show(via: "menu") }
     @objc func openNowWindow() { NowClient.openDashboard() }
     @objc func restartNowServer() { NowClient.restartServer { [weak self] in self?.refreshNowBadge() } }
 
     /// The NOW tab holds a live connection that keeps the server scanning; drop it while the panel is closed.
     func popoverDidClose(_ n: Notification) {
+        logPopoverClose()
         closeNowView()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
     }
@@ -790,7 +836,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     // Launching the app again (Dock, Spotlight) opens the panel.
-    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(); return false }
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(via: "reopen"); return false }
 
     @objc func clicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
@@ -804,9 +850,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         AiVaultPush.pushSaved()
     }
 
-    func toggle() { popover.isShown ? popover.performClose(nil) : show() }
+    func toggle(via: String = "icon") {
+        if popover.isShown { closePopover(reason: via) } else { show(via: via) }
+    }
 
-    func show() {
+    // MARK: Usage log of the popover (popover.open / popover.close). Tab ids only, never page content.
+    private var popoverOpenedAt: UInt64?
+    private var popoverVia = ""
+    private var popoverTabs: [String] = []
+    private var popoverCloseReason: String?
+
+    /// Closes the popover and records why. Closing by clicking outside or Esc has no call site: "outside".
+    func closePopover(reason: String) {
+        guard popover.isShown else { return }
+        popoverCloseReason = reason
+        popover.performClose(nil)
+    }
+
+    /// The page switched tab while the popover is open (UsageBridge).
+    func usageTab(_ tab: String) {
+        guard popoverOpenedAt != nil, popoverTabs.last != tab, popoverTabs.count < 40 else { return }
+        popoverTabs.append(tab)
+    }
+
+    private func logPopoverClose() {
+        guard let openedAt = popoverOpenedAt else { return }
+        var seen: [String] = []
+        for tab in popoverTabs where !seen.contains(tab) { seen.append(tab) }
+        UsageLog.shared.log("popover.close", ["ms": UsageClock.ms(since: openedAt), "via": popoverVia,
+                                              "reason": popoverCloseReason ?? "outside", "tabs": seen.joined(separator: " "),
+                                              "switches": max(popoverTabs.count - 1, 0)])
+        popoverOpenedAt = nil
+        popoverCloseReason = nil
+        popoverTabs = []
+    }
+
+    func show(via: String = "other") {
+        if !popover.isShown {
+            popoverOpenedAt = UsageClock.now()
+            popoverVia = via
+            popoverTabs = []
+            popoverCloseReason = nil
+            UsageLog.shared.log("popover.open", ["via": via])
+            web.evaluateJavaScript("document.body.dataset.tab") { [weak self] tab, _ in
+                guard let self, let tab = tab as? String, self.popoverTabs.isEmpty else { return }
+                self.popoverTabs = [tab]
+            }
+        }
         guard let b = item.button else { return }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
@@ -887,8 +977,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         closedEvery = v
     }
 
-    @objc func openFromMenu() { show() }
-    @objc func openSystemTab() { switchTab("sys"); show() }
+    @objc func openFromMenu() { show(via: "menu") }
+    @objc func openSystemTab() { switchTab("sys"); show(via: "menu") }
     @objc func reload() { web.reloadFromOrigin() }
     @objc func toggleLogin() {
         do {
@@ -911,7 +1001,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        edit.addItem(withTitle: "Close", action: #selector(closePopover), keyEquivalent: "w").target = self
+        edit.addItem(withTitle: "Close", action: #selector(closePopoverFromMenu), keyEquivalent: "w").target = self
         edit.addItem(withTitle: "Reload", action: #selector(reload), keyEquivalent: "r").target = self
         NSApp.mainMenu = main
     }
@@ -1046,7 +1136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
-            show()
+            show(via: "url")
         }
     }
     func switchTab(_ t: String) { web.evaluateJavaScript("setTab('\(t)')") }
@@ -1054,13 +1144,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// Fills a page tool with a value (window.openFromApp in index.html). The value goes in as a JSON string literal.
     func openTool(_ tool: String, _ value: String) {
         guard let data = try? JSONSerialization.data(withJSONObject: [tool, value]), let args = String(data: data, encoding: .utf8) else { return }
-        show()
+        show(via: "decodePanel")
         let js = "window.openFromApp && openFromApp(...\(args))"
         if loaded { web.evaluateJavaScript(js) } else { pendingJS = js }
     }
     var pendingJS: String?
 
-    @objc func closePopover() { popover.performClose(nil) }
+    @objc func closePopoverFromMenu() { closePopover(reason: "cmdW") }
 
     func registerHotKey() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -1071,7 +1161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
             guard key.signature == OSType(0x44455654) else { return OSStatus(eventNotHandledErr) }
             let me = Unmanaged<AppDelegate>.fromOpaque(ctx!).takeUnretainedValue()
-            DispatchQueue.main.async { me.toggle() }
+            DispatchQueue.main.async { me.toggle(via: "hotkey") }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
         _ = registerOpen(HotkeyPrefs.binding(HotkeyPrefs.open))

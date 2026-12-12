@@ -300,6 +300,11 @@ final class ClipController: NSObject {
             Task { await translateSelection() }
         } else {
             lastTranslatePress = now
+            // Usage log: a press that is still alone when the window closes never became a double tap.
+            DispatchQueue.main.asyncAfter(deadline: .now() + translateDoublePress) { [weak self] in
+                guard let self, self.lastTranslatePress == now else { return }
+                UsageLog.shared.log("hotkey.translate", ["press": "single"])
+            }
         }
     }
 
@@ -307,15 +312,23 @@ final class ClipController: NSObject {
         guard !isTranslating else { return }
         isTranslating = true
         defer { isTranslating = false }
+        let started = UsageClock.now()
+        func logPress(_ result: String) {
+            UsageLog.shared.log("hotkey.translate", ["press": "double", "result": result, "grabMs": UsageClock.ms(since: started),
+                                                     "app": NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""])
+        }
         let source: String
         do { source = try await grabber.grab() } catch {
+            logPress("error")
             translatePanel.showError((error as? TranslateError)?.message ?? "\(error)")
             return
         }
         if let decoded = SelectionDecode.decode(source, disabled: decodeRulesOff) {   // a timestamp or a token: decode it, nothing to translate
+            logPress("decode")
             translatePanel.showDecoded(source: source, decoded)
             return
         }
+        logPress("translate")
         await translate(source)
     }
 
@@ -325,16 +338,27 @@ final class ClipController: NSObject {
         if autoDecode { selectionWatcher.start() } else { selectionWatcher.stop(); badge.hide() }
     }
 
-    /// Decode only: a selection that is not a machine value does nothing. It never translates, never reaches
-    /// the clip history, and never sends anything over the network.
+    /// A selection that is not a machine value does nothing. One that decodes shows the badge; when the decoded
+    /// value (or the selection) also reads as prose in another language, the badge offers Translate beside Decode.
+    /// It translates only when that is pressed (cloud models then get the text), never reaches the clip history,
+    /// and otherwise sends nothing over the network. Logs a `selection` event: kind and size, never the text.
     private func selectionChanged(_ text: String) {
-        guard text != badge.shownText,
-              let decoded = SelectionDecode.decode(text, disabled: decodeRulesOff) else { return }
+        guard text != badge.shownText else { return }
+        let decoded = SelectionDecode.decode(text, disabled: decodeRulesOff)
+        let offer = decoded.flatMap { TranslateOffer.text(source: text, decoded: $0.copy, target: targetLang.rawValue) }
+        UsageLog.shared.log("selection", [
+            "app": NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "",
+            "len": UsageText.lengthBucket(text), "decoded": decoded != nil, "kind": decoded?.kind ?? "",
+            "translatable": offer != nil || (decoded == nil && TranslateOffer.translatable(text, target: targetLang.rawValue)),
+            "autoOpen": decoded?.autoOpen ?? false,
+        ])
+        guard let decoded else { return }
         if decoded.autoOpen {   // JSON or an object: nothing to think about, show it formatted at once
             translatePanel.showDecoded(source: text, decoded, takeKeys: false)
             return
         }
-        badge.show(text: text, label: decoded.kind) { [weak self] in
+        let onTranslate: (() -> Void)? = offer.map { prose in { [weak self] in Task { await self?.translate(prose) } } }
+        badge.show(text: text, label: decoded.kind, selectedAt: selectionWatcher.selectedAt, onTranslate: onTranslate) { [weak self] in
             self?.translatePanel.showDecoded(source: text, decoded)
         }
     }
@@ -386,10 +410,15 @@ final class ClipController: NSObject {
         await withTaskGroup(of: (Int, TranslateEngine, String?, [HaikuAPI.Term], String?).self) { group in
             for item in pending {
                 group.addTask {
+                    let started = UsageClock.now()
                     do {
                         let reply = try await self.one(item.engine, source, from: from, to: to)
+                        UsageLog.shared.log("translate.engine", ["engine": item.engine.rawValue, "ok": true, "ms": UsageClock.ms(since: started),
+                                                                 "len": UsageText.lengthBucket(source)])
                         return (item.index, item.engine, reply.0, reply.1, nil)
                     } catch {
+                        UsageLog.shared.log("translate.engine", ["engine": item.engine.rawValue, "ok": false, "ms": UsageClock.ms(since: started),
+                                                                 "len": UsageText.lengthBucket(source)])
                         let message = (error as? TranslateError)?.message ?? "\(error)"
                         return (item.index, item.engine, nil, [], message)
                     }

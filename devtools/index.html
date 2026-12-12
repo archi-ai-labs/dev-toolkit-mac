@@ -871,7 +871,35 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
 #set .set-block{display:none}
-#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate{display:block}
+#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage{display:block}
+/* Settings › Usage: insight → numbers → daily chart → breakdowns → tables (analytics-order). Numbers only, no text the user selected. */
+.us-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.us-head h2{margin:0 auto 0 0}
+.us-insight{margin:0 0 12px;font-size:14px;font-weight:550}
+.us-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-bottom:14px}
+.us-kpi{display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:10px 12px;background:var(--field);border:1px solid var(--rule);border-radius:var(--r-ctrl)}
+.us-kpi small{color:var(--mute);font-size:12px}
+.us-kpi b{font:600 20px var(--num);font-variant-numeric:tabular-nums}
+.us-kpi em{font-style:normal;color:var(--mute);font-size:12px}
+.us-sec{margin:0 0 14px}
+.us-sec h3{margin:0 0 6px;font-size:13px;font-weight:650}
+.us-sec .help{margin:0 0 8px;font-size:12px}
+.us-chart{display:block;width:100%;height:150px}
+.us-chart text{fill:var(--mute);font:11px var(--sans)}
+.us-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px;font-size:12px;color:var(--mute)}
+.us-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.us-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.us-bars{display:grid;grid-template-columns:minmax(90px,max-content) 1fr max-content;gap:4px 8px;align-items:center;font-size:12.5px}
+.us-bars .tr{height:8px;background:var(--rule);border-radius:4px;overflow:hidden}
+.us-bars .tr span{display:block;height:100%;background:var(--acc);border-radius:4px}
+.us-bars .tr span.q{background:var(--wired)}
+.us-bars .n{text-align:right;white-space:nowrap;font:12.5px var(--num);font-variant-numeric:tabular-nums}
+.us-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.us-tbl th{text-align:left;color:var(--mute);font-weight:550;border-bottom:1px solid var(--line);padding:4px 6px}
+.us-tbl td{border-bottom:1px solid var(--rule);padding:4px 6px}
+.us-tbl .n{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
+.us-empty{padding:18px 4px;color:var(--mute)}
+.us-note{margin:8px 0 0;font-size:12px;color:var(--mute)}
 .set-block{margin:0;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card)}
 .set-block h2{margin:0 0 4px;font-size:15px;font-weight:650}
 .set-block .help{margin:0 0 12px;color:var(--mute)}
@@ -1052,6 +1080,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-paste" viewBox="0 0 16 16"><rect x="3.5" y="2.75" width="9" height="11.5" rx="1.5"/><path d="M6 2.75h4v2H6z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.5a1 1 0 0 1 1-1h6.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+<symbol id="i-bars" viewBox="0 0 16 16"><path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"/></symbol>
+<symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.5h10"/></symbol>
   <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.75h5l3 3v9.5H4zM9 1.75v3h3"/></symbol>
   <symbol id="i-format" viewBox="0 0 16 16"><path d="M2 3.5h12M5 6.5h9M5 9.5h9M2 12.5h12"/></symbol>
   <symbol id="i-squeeze" viewBox="0 0 16 16"><path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/></symbol>
@@ -1134,6 +1164,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="gate" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Default gateway</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="usage" hidden><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Usage</a>
 </nav>
 <div class="content" id="content">
 
@@ -1635,6 +1666,22 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </div>
     <p class="set-err" id="gateErr" role="alert" hidden></p>
   </section>
+  <section class="set-block" id="set-usage" aria-labelledby="setUsageH">
+    <div class="us-head">
+      <h2 id="setUsageH"><span class="tipped" tabindex="0" data-tip="Counted on this Mac only. Never the text you select, your clips or Vault names.">Usage</span></h2>
+      <div class="seg" id="usRange" role="group" aria-label="Period">
+        <button type="button" data-days="7" aria-pressed="false">7 days</button>
+        <button type="button" data-days="30" aria-pressed="true">30 days</button>
+        <button type="button" data-days="90" aria-pressed="false">90 days</button>
+        <button type="button" data-days="3650" aria-pressed="false">All</button>
+      </div>
+      <button type="button" class="btn sm" id="usExport"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Export CSV</button>
+      <button type="button" class="btn sm" id="usClear"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Delete all…</button>
+    </div>
+    <div id="usBody" aria-live="polite"><p class="us-empty">Loading…</p></div>
+    <p class="us-note">Selections are counted only when Decode on selection is on, Accessibility is allowed, and the text is selected with the mouse (up to 5,000 characters).</p>
+    <p class="set-err" id="usErr" role="alert" hidden></p>
+  </section>
 </main>
 <main id="sys" class="view page">
   <section class="hero pg" id="h-sys"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-sys)"/></svg><div class="hero-top"><button class="pill" id="sysAll" hidden></button></div><h1><b>System</b> · <span data-hl>CPU</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span><span class="hc" id="sysHost"></span></div></section>
@@ -1823,6 +1870,17 @@ const VI_STATIC = {
   "AI": "AI",
   "AI port": "Cổng AI",
   "Default gateway": "Cổng mặc định",
+  "Usage": "Mức dùng",
+  "Counted on this Mac only. Never the text you select, your clips or Vault names.": "Chỉ đếm trên máy này. Không bao giờ lưu chữ bạn bôi đen, nội dung clip hay tên mục Két.",
+  "Period": "Khoảng thời gian",
+  "7 days": "7 ngày",
+  "30 days": "30 ngày",
+  "90 days": "90 ngày",
+  "All": "Tất cả",
+  "Export CSV": "Xuất CSV",
+  "Delete all…": "Xoá hết…",
+  "Loading…": "Đang tải…",
+  "Selections are counted only when Decode on selection is on, Accessibility is allowed, and the text is selected with the mouse (up to 5,000 characters).": "Chỉ đếm lần bôi đen khi bật Giải mã khi bôi đen, đã cấp quyền Accessibility, và bôi đen bằng chuột (tối đa 5.000 ký tự).",
   "The AI port and MCP share this number. MCP is at /mcp on the same process. A new port is used after the server starts again.": "Cổng AI và MCP dùng chung một số. MCP nằm ở /mcp trên cùng process. Cổng mới có hiệu lực sau khi server khởi động lại.",
   "Copy MCP address": "Chép địa chỉ MCP",
   "Restart AI port": "Khởi động lại cổng AI",
@@ -2367,6 +2425,7 @@ function setTab(t) {
     return false;
   }
   document.body.dataset.tab = t;
+  try { window.webkit?.messageHandlers?.usage?.postMessage({ tab: t === 'set' ? 'set-' + setSec : t }).catch(() => {}) } catch {}
   if (t === 'now' || t === 'nowsess') heroAi();
   if (t === 'playground') heroSet('now', { title: 'Playground', label: L('Try a model', 'Thử một model'), empty: L('Pick a model and send', 'Chọn model rồi gửi'), subs: [] });
   if (t === 'aiport') aiLoad();
@@ -3192,6 +3251,7 @@ function aiAsk(job) {
   $('#aiAskTitle').textContent = job.title;
   $('#aiAskBody').textContent = job.body;
   $('#aiAskGo').textContent = job.go;
+  $('#aiAskStay').textContent = job.stay || L('Stay', 'Ở lại');
   $('#aiAskGo').classList.toggle('danger', !!job.danger);
   $('#aiAskBack').hidden = false;
   $('#aiAskStay').focus();
@@ -6518,12 +6578,181 @@ function loadHot() {
 let HOT = loadHot();
 const THEME_NAME = { system: ['System', 'Hệ thống'], paper: ['Paper', 'Giấy'], carbon: ['Carbon', 'Than'], phosphor: ['Phosphor', 'Photpho'], dusk: ['Dusk', 'Chạng vạng'] };
 function themeId() { return document.documentElement.dataset.theme || 'system' }
+/* ================= Settings › Usage =================
+   The app keeps a local log of interactions (UsageLog.swift) and sends only totals here. */
+const usageBridge = () => window.webkit?.messageHandlers?.usage;
+let usageDays = 30, usageGen = 0;
+const US_ESC = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const US_PCT = r => Math.round(r * 100) + '%';
+function usDur(ms) {
+  if (!ms) return '0';
+  if (ms < 1000) return nInt(ms) + ' ms';
+  if (ms < 60000) return (ms / 1000).toLocaleString(LOC, { maximumFractionDigits: 1 }) + ' s';
+  return (ms / 60000).toLocaleString(LOC, { maximumFractionDigits: 1 }) + L(' min', ' phút');
+}
+const US_LABEL = {
+  decode: () => L('Opened decode', 'Mở giải mã'), translate: () => L('Translated', 'Dịch'),
+  timeout: () => L('Went away by itself (6 s)', 'Tự ẩn sau 6 giây'), dismissed: () => L('Closed by a click or key elsewhere', 'Tắt do click hay gõ phím chỗ khác'),
+  replaced: () => L('Replaced by a new selection', 'Bị lần bôi đen mới thay'),
+  icon: () => L('Menu bar icon', 'Biểu tượng menu bar'), hotkey: () => L('Shortcut', 'Phím tắt'), menu: () => L('Menu', 'Menu'),
+  vault: () => L('Vault from ⌘⇧V', 'Két từ ⌘⇧V'), url: () => L('Widget or link', 'Widget hoặc link'), reopen: () => L('Dock', 'Dock'),
+  decodePanel: () => L('Decode panel', 'Panel giải mã'), other: () => L('Other', 'Khác'), outside: () => L('Click outside or Esc', 'Click ra ngoài hoặc Esc'), pick: () => L('Picked a clip', 'Chọn một clip'),
+  link: () => L('Opened a link', 'Mở link'), activityMonitor: () => L('Opened Activity Monitor', 'Mở Activity Monitor'), cmdW: () => L('⌘W', '⌘W'),
+  app: () => L('Closed by the app', 'App tự đóng'),
+  clip: () => L('Pasted a clip', 'Dán một clip'), cancel: () => L('Cancelled', 'Huỷ'), empty: () => L('Nothing to show', 'Không có gì để hiện'),
+  openVault: () => L('Opened the Vault page', 'Mở trang Két'), held: () => L('Held', 'Giữ phím'), sticky: () => L('Tapped', 'Bấm nhả'),
+  page: () => L('Vault page', 'Trang Két'), bezel: () => L('⌘⇧V panel', 'Bảng ⌘⇧V'),
+  apple: () => 'Apple', haiku: () => 'Claude Haiku', openrouter: () => 'OpenRouter', error: () => L('Error', 'Lỗi'),
+};
+const usLabel = k => (US_LABEL[k] ? US_LABEL[k]() : k) || L('(none)', '(không có)');
+function usTabLabel(id) {
+  if (id.startsWith('set-')) { const a = document.querySelector(`.subnav a[data-sec="${id.slice(4)}"]`); return a ? L('Settings', 'Cài đặt') + ' › ' + a.textContent.trim() : id }
+  const a = document.querySelector(`.subnav a[data-tab="${id}"]`);
+  const known = { vault: L('Vault', 'Két'), clip: L('History', 'Lịch sử'), clipset: L('Clipboard settings', 'Cài đặt clipboard') }[id];
+  return known || (a && a.textContent.replace(/\d+$/, '').trim()) || id;
+}
+/* Rows of label · bar · number. `rows` are {key, n}; `fmt` turns a key into words. */
+function usBars(rows, fmt, total, quiet) {
+  if (!rows || !rows.length) return `<p class="help">${L('Nothing yet.', 'Chưa có gì.')}</p>`;
+  const max = Math.max(1, ...rows.map(r => r.n)), sum = total || rows.reduce((a, r) => a + r.n, 0);
+  return `<div class="us-bars">${rows.map(r => `<span>${US_ESC(fmt(r.key))}</span><span class="tr" aria-hidden="true"><span${quiet ? ' class="q"' : ''} style="width:${(r.n / max * 100).toFixed(1)}%"></span></span><span class="n">${nInt(r.n)}${sum ? ` · ${US_PCT(r.n / sum)}` : ''}</span>`).join('')}</div>`;
+}
+/* Daily stacked bars, axis from 0 (honest-charts). Every bar has a title with the exact numbers. */
+const US_SERIES = [
+  ['selections', '--acc', () => L('Selections', 'Bôi đen')],
+  ['hotkeys', '--sys', () => L('Shortcuts', 'Phím tắt')],
+  ['popovers', '--wired', () => L('Opened Dev Tools', 'Mở Dev Tools')],
+  ['vault', '--k', () => L('Vault', 'Két')],
+];
+function usChart(daily) {
+  const W = 600, H = 150, top = 8, bottom = 20, left = 28;
+  const tot = daily.map(d => US_SERIES.reduce((a, [k]) => a + (d[k] || 0), 0));
+  const max = Math.max(1, ...tot), step = (W - left) / daily.length, bw = Math.max(1, Math.min(18, step * .7));
+  const y = v => H - bottom - v / max * (H - top - bottom);
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  let out = `<line x1="${left}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="${css('--line')}"/>`;
+  out += `<text x="${left - 4}" y="${y(max) + 4}" text-anchor="end">${nInt(max)}</text><text x="${left - 4}" y="${y(0) + 4}" text-anchor="end">0</text>`;
+  const labelEvery = Math.ceil(daily.length / 8);
+  daily.forEach((d, i) => {
+    const x = left + i * step + (step - bw) / 2;
+    let base = 0;
+    const title = `${d.day}: ` + US_SERIES.map(([k, , n]) => `${n()} ${nInt(d[k] || 0)}`).join(', ');
+    out += `<g><title>${US_ESC(title)}</title>`;
+    for (const [k, c] of US_SERIES) {
+      const v = d[k] || 0; if (!v) continue;
+      out += `<rect x="${x.toFixed(1)}" y="${y(base + v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(base) - y(base + v)).toFixed(1)}" fill="${css(c)}"/>`;
+      base += v;
+    }
+    out += `<rect x="${(left + i * step).toFixed(1)}" y="${top}" width="${step.toFixed(1)}" height="${H - top - bottom}" fill="transparent"/></g>`;
+    const last = i === daily.length - 1;
+    if ((i % labelEvery === 0 && (last || daily.length - 1 - i >= labelEvery / 2 + .5)) || last) out += `<text x="${(last ? W : x + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="${last ? 'end' : 'middle'}">${US_ESC(d.day.slice(5).split('-').reverse().join('/'))}</text>`;
+  });
+  return `<svg class="us-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${US_ESC(L('Interactions per day', 'Tương tác theo ngày'))}">${out}</svg>
+    <div class="us-legend">${US_SERIES.map(([k, c, n]) => `<span><i style="background:var(${c})"></i>${US_ESC(n())} ${nInt(daily.reduce((a, d) => a + (d[k] || 0), 0))}</span>`).join('')}</div>`;
+}
+/* One sentence worth knowing, only when there is enough data to say it (analytics-order). */
+function usInsight(u) {
+  const b = u.badge, p = u.popover, h = u.hotkey;
+  if (b.shown >= 10 && b.clickRate < .2) {
+    const why = b.dismissed >= b.timeout ? L('most are closed by a click or key elsewhere', 'phần lớn bị tắt do click hay gõ phím chỗ khác') : L('most go away by themselves after 6 s', 'phần lớn tự ẩn sau 6 giây');
+    return L(`The decode pill is clicked only ${US_PCT(b.clickRate)} of the time; ${why}.`, `Pill giải mã chỉ được bấm ${US_PCT(b.clickRate)} số lần hiện; ${why}.`);
+  }
+  if (h.translateSingle + h.translateDouble >= 10 && h.translateSingle > h.translateDouble)
+    return L(`⌃⇧T is pressed once more often than twice (${h.translateSingle} vs ${h.translateDouble}): the double tap may be hard to hit.`, `⌃⇧T bị bấm một lần nhiều hơn bấm đúp (${h.translateSingle} so với ${h.translateDouble}): bấm đúp có thể khó.`);
+  if (p.opens >= 10 && p.dwellP50 < 3000) return L(`Half the time Dev Tools is open under ${usDur(p.dwellP50)}: most visits are quick checks.`, `Một nửa số lần, Dev Tools mở chưa tới ${usDur(p.dwellP50)}: phần lớn chỉ xem nhanh.`);
+  if (b.shown >= 10) return L(`The decode pill is clicked ${US_PCT(b.clickRate)} of the time it shows.`, `Pill giải mã được bấm ${US_PCT(b.clickRate)} số lần hiện.`);
+  return '';
+}
+function usTable(head, rows) {
+  if (!rows.length) return `<p class="help">${L('Nothing yet.', 'Chưa có gì.')}</p>`;
+  return `<table class="us-tbl"><thead><tr>${head.map(([t, n]) => `<th${n ? ' class="n"' : ''}>${US_ESC(t)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${head[i][1] ? ' class="n"' : ''}>${US_ESC(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function usagePaint(u) {
+  const body = $('#usBody');
+  if (!u.events) {
+    heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), empty: L('No data yet', 'Chưa có dữ liệu'), subs: [] });
+    body.innerHTML = `<p class="us-empty">${US_ESC(L('Nothing recorded in this period. Numbers appear as you select text, use the shortcuts, the Vault, or open Dev Tools.', 'Chưa ghi nhận gì trong khoảng này. Số liệu sẽ có khi bạn bôi đen, dùng phím tắt, dùng Két hay mở Dev Tools.'))}</p>`;
+    return;
+  }
+  const b = u.badge, p = u.popover, h = u.hotkey, sel = u.selection, v = u.vault;
+  const since = u.since ? new Date(u.since).toLocaleDateString(LOC) : '';
+  heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), big: nInt(u.events), unit: L('events', 'sự kiện'),
+    subs: [[L('Selections', 'Bôi đen'), nInt(sel.total)], [L('Opened Dev Tools', 'Mở Dev Tools'), nInt(p.opens)]], ctx: since && L('Since ' + since, 'Từ ' + since) });
+  const insight = usInsight(u);
+  const kpi = (label, value, note) => `<div class="us-kpi"><small>${US_ESC(label)}</small><b>${US_ESC(value)}</b><em>${US_ESC(note || '')}</em></div>`;
+  const outcomes = ['decode', 'translate', 'timeout', 'dismissed'].map(k => ({ key: k, n: b[k] || 0 })).filter(r => r.n);
+  body.innerHTML = `
+    ${insight ? `<p class="us-insight">${US_ESC(insight)}</p>` : ''}
+    <div class="us-kpis">
+      ${kpi(L('Selections', 'Lần bôi đen'), nInt(sel.total), L(`${nInt(sel.decodable)} decodable · ${nInt(sel.translatable)} translatable`, `${nInt(sel.decodable)} giải mã được · ${nInt(sel.translatable)} dịch được`))}
+      ${kpi(L('Pill clicked', 'Pill được bấm'), b.shown ? US_PCT(b.clickRate) : '–', L(`of ${nInt(b.shown)} shown`, `trên ${nInt(b.shown)} lần hiện`))}
+      ${kpi(L('Dev Tools open, median', 'Mở Dev Tools, trung vị'), p.opens ? usDur(p.dwellP50) : '–', L(`p90 ${usDur(p.dwellP90)} · ${nInt(p.opens)} opens`, `p90 ${usDur(p.dwellP90)} · ${nInt(p.opens)} lần`))}
+      ${kpi(L('Shortcuts', 'Phím tắt'), nInt(h.translateDouble + h.clip), L(`⌃⇧T T ${nInt(h.translateDouble)} · ⌘⇧V ${nInt(h.clip)}`, `⌃⇧T T ${nInt(h.translateDouble)} · ⌘⇧V ${nInt(h.clip)}`))}
+      ${kpi(L('Vault uses', 'Lần dùng Két'), nInt(v.uses), v.uses ? L(`median ${usDur(v.p50)}`, `trung vị ${usDur(v.p50)}`) : '')}
+    </div>
+    <div class="us-sec"><h3>${US_ESC(L('Per day', 'Theo ngày'))}</h3>${usChart(u.daily)}</div>
+    <div class="us-grid">
+      <div class="us-sec"><h3>${US_ESC(L('What happens to the pill', 'Pill ra sao sau khi hiện'))}</h3>
+        <p class="help">${US_ESC(L(`Shows ${usDur(b.latencyP50)} after the selection (median) and stays ${usDur(b.dwellP50)}.`, `Hiện sau khi bôi đen ${usDur(b.latencyP50)} (trung vị), ở lại ${usDur(b.dwellP50)}.`))}</p>
+        ${usBars(outcomes, usLabel, b.shown)}</div>
+      <div class="us-sec"><h3>${US_ESC(L('How long Dev Tools stays open', 'Dev Tools mở bao lâu'))}</h3>${usBars(p.dwellHist.map(r => ({ key: r.label, n: r.n })), k => k, 0, true)}</div>
+      <div class="us-sec"><h3>${US_ESC(L('Opened from', 'Mở từ'))}</h3>${usBars(p.via, usLabel)}</div>
+      <div class="us-sec"><h3>${US_ESC(L('Closed by', 'Đóng bằng'))}</h3>${usBars(p.reasons, usLabel)}</div>
+      <div class="us-sec"><h3>${US_ESC(L('Pages visited', 'Trang đã xem'))}</h3>${usBars(p.tabs, usTabLabel, 0, true)}</div>
+      <div class="us-sec"><h3>${US_ESC(L('⌃⇧T presses', 'Lần bấm ⌃⇧T'))}</h3>
+        <p class="help">${US_ESC(L('A single press that never became a double may mean the double tap is hard to hit.', 'Bấm một lần mà không thành bấm đúp có thể là do bấm đúp khó.'))}</p>
+        ${usBars([{ key: 'double', n: h.translateDouble }, { key: 'single', n: h.translateSingle }].filter(r => r.n), k => k === 'double' ? L('Double (opened)', 'Bấm đúp (mở panel)') : L('Single only', 'Chỉ một lần'))}</div>
+      <div class="us-sec"><h3>${US_ESC(L('⌘⇧V panel', 'Bảng ⌘⇧V'))}</h3>${usBars(h.clipOutcomes, usLabel)}</div>
+      <div class="us-sec"><h3>${US_ESC(L('Decoded kinds', 'Loại giải mã'))}</h3>${usBars(sel.kinds.slice(0, 8), k => k, 0, true)}</div>
+    </div>
+    <div class="us-grid">
+      <div class="us-sec"><h3>${US_ESC(L('Translation engines', 'Engine dịch'))}</h3>${usTable(
+        [[L('Engine', 'Engine')], [L('Runs', 'Lần'), 1], [L('Errors', 'Lỗi'), 1], [L('Median', 'Trung vị'), 1], ['p90', 1]],
+        u.engines.map(e => [usLabel(e.engine), nInt(e.n), nInt(e.errors), usDur(e.p50), usDur(e.p90)]))}</div>
+      <div class="us-sec"><h3>${US_ESC(L('Apps where you select', 'App nơi bạn bôi đen'))}</h3>${usTable(
+        [[L('App', 'App')], [L('Selections', 'Lần'), 1]], sel.apps.map(a => [a.key, nInt(a.n)]))}</div>
+    </div>`;
+}
+async function usageLoad() {
+  const app = usageBridge(), gen = ++usageGen;
+  $('#usErr').hidden = true;
+  if (!app) { $('#usBody').innerHTML = `<p class="us-empty">${US_ESC(L('Open this page inside Dev Tools to see usage.', 'Mở trang này trong Dev Tools để xem mức dùng.'))}</p>`; return }
+  try {
+    const u = await app.postMessage({ summary: usageDays });
+    if (gen === usageGen && u) usagePaint(u);
+  } catch {
+    if (gen !== usageGen) return;
+    $('#usErr').textContent = L('Couldn\'t read the usage log.', 'Không đọc được log mức dùng.'); $('#usErr').hidden = false;
+  }
+}
+$('#usRange').addEventListener('click', e => {
+  const b = e.target.closest('button[data-days]'); if (!b) return;
+  usageDays = Number(b.dataset.days);
+  $('#usRange').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+  usageLoad();
+});
+$('#usExport').onclick = async () => {
+  const app = usageBridge(); if (!app) return;
+  const btn = $('#usExport'); btn.disabled = true;
+  try {
+    const r = await app.postMessage({ export: true });
+    $('#usErr').hidden = !!r?.ok;
+    if (!r?.ok) $('#usErr').textContent = L('Couldn\'t write the CSV to Downloads.', 'Không ghi được file CSV vào Downloads.');
+  } finally { btn.disabled = false }
+};
+$('#usClear').onclick = () => aiAsk({
+  title: L('Delete all usage data?', 'Xoá hết dữ liệu mức dùng?'),
+  body: L('Every recorded interaction since the first day is deleted from this Mac. This can\'t be undone. Export a CSV first to keep a copy.', 'Mọi tương tác đã ghi từ ngày đầu sẽ bị xoá khỏi máy. Không hoàn tác được. Muốn giữ bản sao thì Xuất CSV trước.'),
+  go: L('Delete all', 'Xoá hết'), stay: L('Cancel', 'Huỷ'), danger: true, back: $('#usClear'),
+  run: async () => { try { await usageBridge()?.postMessage({ clear: true }) } catch {} usageLoad(); $('#usClear').focus() },
+});
 function heroSettings() {
   const sec = setSec || 'lang';
   document.getElementById('set').dataset.sec = sec;
   const theme = L(...(THEME_NAME[themeId()] || THEME_NAME.system));
   if (sec === 'theme') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Theme', 'Giao diện'), big: theme, word: true, subs: [] });
   else if (sec === 'keys') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Shortcuts', 'Phím tắt'), big: '4', subs: [] });
+  else if (sec === 'usage') { heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), empty: L('Loading…', 'Đang tải…'), subs: [] }); usageLoad() }
   else if (sec === 'gate') {
     heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Default gateway', 'Cổng mặc định'), big: ($('#gatePort') && $('#gatePort').value) || '4400', subs: [] });
     loadGate();
