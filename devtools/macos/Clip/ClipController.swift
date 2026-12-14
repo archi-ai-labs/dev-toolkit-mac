@@ -150,6 +150,10 @@ final class ClipController: NSObject {
         selectionWatcher.onActivity = { [weak self] in self?.badge.hide() }
         selectionWatcher.onMouseDown = { [weak self] in self?.translatePanel.closeIfPassive() }
         selectionWatcher.onSelection = { [weak self] text in self?.selectionChanged(text) }
+        selectionWatcher.readByCopy = { [weak self] in
+            guard let self, !self.isTranslating else { return nil }
+            return try? await self.grabber.grab()
+        }
         applyAutoDecode()
         VaultStore.preloadCatalog()
         KeyStore.preloadPresence { [weak self] in self?.onChange?() }
@@ -350,7 +354,7 @@ final class ClipController: NSObject {
             "app": NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "",
             "len": UsageText.lengthBucket(text), "decoded": decoded != nil, "kind": decoded?.kind ?? "",
             "translatable": offer != nil || (decoded == nil && TranslateOffer.translatable(text, target: targetLang.rawValue)),
-            "autoOpen": decoded?.autoOpen ?? false,
+            "autoOpen": decoded?.autoOpen ?? false, "via": selectionWatcher.lastVia,
         ])
         guard let decoded else { return }
         if decoded.autoOpen {   // JSON or an object: nothing to think about, show it formatted at once
