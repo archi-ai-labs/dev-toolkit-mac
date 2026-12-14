@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khảo sát giao diện: đề xuất sửa để duyệt</title>
+<!--
+  MẪU TRANG KHẢO SÁT (quy tắc consult-before-changing). Cách dùng:
+  1. Chép file này vào dự án, vd. design-review/2026-12-01-settings.html (ảnh chụp để cạnh, vd. design-review/shots/).
+  2. Chỉ sửa khối <script id="report" type="application/json"> bên dưới. Không sửa phần còn lại.
+  3. Mỗi mục: id (F1, F2…), where (trang · vùng), file (đường dẫn:dòng), rule (id quy tắc), rule_text (câu quy tắc),
+     strength ("must" | "should" | "bug"), basis ("rule" | "design-md" | "opinion"; mục ý kiến tối đa 5),
+     problem (đang sai gì, lời thường), proposal (sẽ sửa thế nào), effort ("nhỏ" | "vừa" | "lớn"),
+     before / after: { "img": "shots/f1-before.png" } hoặc { "html": "<button>…</button>", "css": "…" } hoặc { "text": "…" }.
+     Ngoài items: "not_checked": ["Trang Bảo mật: cần đăng nhập", …] — phần chưa kiểm được và vì sao (để [] nếu kiểm đủ).
+     "coverage": BẮT BUỘC, một dòng cho MỌI quy tắc [cố định] và [bắt buộc] trong RULES.md (kể cả quy tắc tưởng không liên quan):
+       { "rule": "entry-form-in-dialog", "status": "pass" | "fail" | "unchecked" | "n/a", "items": ["F3"], "note": "…" }
+       pass = đã đối chiếu, không lệch; fail = có lệch, "items" trỏ tới mục tương ứng (mọi fail phải có mục);
+       unchecked = chưa kiểm được, "note" nói vì sao; n/a = phạm vi không có thứ quy tắc nói tới, "note" nói vì sao.
+       Bảng này để lộ ra chỗ chưa kiểm, không để lặng lẽ bỏ sót một quy tắc bắt buộc.
+  4. Mở bằng trình duyệt. Người dùng chọn Duyệt / Bỏ / Cần bàn, ghi chú, rồi bấm "Chép kết quả" và dán lại cho Claude.
+  Chữ trong trang theo đúng quy tắc của skill: một ngôn ngữ, màu mang nghĩa (cam = chờ, đỏ chỉ cho lỗi), không dùng màu làm dấu hiệu duy nhất.
+-->
+<style>
+  :root { --ink: #111; --ink-2: #5c5c5c; --line: #d9d9d9; --wash: #f4f4f4; --warn: #8f5300; --warn-soft: #fdeccd; --good: #1b7a3a; --good-soft: #e3f3e8; --bad: #b3261e; --r: 10px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff; font: 400 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 120px; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+  .lead { margin: 6px 0 0; color: var(--ink-2); max-width: 75ch; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-2); }
+  .meta b { color: var(--ink); }
+  .how { margin: 20px 0 0; padding: 12px 16px; background: var(--wash); border-radius: var(--r); font-size: 14px; }
+  .how ol { margin: 4px 0 0; padding-left: 20px; }
+  .filters { display: flex; gap: 8px; margin: 24px 0 12px; flex-wrap: wrap; }
+  .filters button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .item { border: 1px solid var(--line); border-radius: var(--r); margin: 0 0 20px; overflow: hidden; }
+  .item.d-approve { border-color: var(--good); }
+  .item.d-discuss { border-color: var(--warn); }
+  .ihead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 16px 10px; }
+  .ihead h2 { margin: 0; font-size: 17px; }
+  .fid { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .badge { font-size: 12px; font-weight: 600; border-radius: 4px; padding: 1px 7px; border: 1px solid var(--line); }
+  .badge.must { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .badge.bug { color: var(--bad); border-color: var(--bad); }
+  .badge.basis { font-weight: 500; color: var(--ink-2); }
+  .badge.basis.opinion { border-style: dashed; }
+  .where { font-size: 13px; color: var(--ink-2); }
+  .where code { font-size: 12px; background: var(--wash); padding: 1px 5px; border-radius: 4px; }
+  .rule { margin: 0 16px; padding: 8px 12px; border-left: 3px solid var(--ink); font-size: 14px; }
+  .rule code { font-size: 12px; color: var(--ink-2); }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 16px; }
+  .side h3 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .side.now h3 { color: var(--ink-2); }
+  .side p { margin: 8px 0 0; font-size: 14px; }
+  .vis { border: 1px solid var(--line); border-radius: 8px; background: var(--wash); min-height: 120px; display: grid; place-items: center; overflow: hidden; }
+  .vis img { display: block; max-width: 100%; height: auto; }
+  .vis iframe { width: 100%; height: 180px; border: 0; background: #fff; }
+  .vis .txt { padding: 16px; font-size: 14px; color: var(--ink-2); white-space: pre-line; }
+  .decide { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-top: 1px solid var(--line); background: #fafafa; }
+  .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-left: 1px solid var(--ink); background: #fff; padding: 6px 14px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .seg button:first-child { border-left: 0; }
+  .seg button[aria-checked="true"].approve { background: var(--good-soft); color: var(--good); font-weight: 700; }
+  .seg button[aria-checked="true"].skip { background: var(--ink); color: #fff; font-weight: 700; }
+  .seg button[aria-checked="true"].discuss { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
+  .effort { font-size: 13px; color: var(--ink-2); }
+  .note { flex: 1 1 260px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; resize: vertical; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--ink); }
+  .bar .in { max-width: 1180px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+  .count { font-size: 14px; }
+  .count .pend { color: var(--warn); background: var(--warn-soft); border-radius: 999px; padding: 2px 9px; font-weight: 700; }
+  .copy { margin-left: auto; border: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+  .copied { font-size: 13px; color: var(--good); }
+  .cov { margin: 28px 0 0; }
+  .cov h2 { margin: 0 0 4px; font-size: 18px; }
+  .cov .sum { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
+  .cov table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .cov th, .cov td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .cov th { font-size: 13px; color: var(--ink-2); font-weight: 600; }
+  .cov code { font-size: 12px; }
+  .st { white-space: nowrap; font-weight: 600; }
+  .st.pass { color: var(--good); }
+  .st.fail { color: var(--bad); }
+  .st.unchecked { color: var(--warn); }
+  .st.na { color: var(--ink-2); font-weight: 500; }
+  @media (max-width: 760px) { .cmp { grid-template-columns: 1fr; } .copy { margin-left: 0; } }
+</style>
+</head>
+<body>
+<!-- ===== DỮ LIỆU: Claude chỉ sửa khối này ===== -->
+<script id="report" type="application/json">
+{
+ "id": "devtools-cursor-ai-port-2026-12-11",
+ "title": "Phần Cursor vừa làm: Cổng AI, Cài đặt, Sân thử",
+ "site": "Dev Tools (popover 1040×600, tiếng Việt, nền tối)",
+ "scope": "Diff chưa commit trong devtools/index.html: trang Cổng AI và 4 dialog, trang Cài đặt (Ngôn ngữ, Giao diện, Phím tắt, Cổng mặc định), tiêu đề Sân thử",
+ "date": "11/12/2026",
+ "not_checked": [
+  "Cài đặt Kho (chọn model dịch): trang cần dữ liệu từ app, trong trình duyệt hiện trống",
+  "Sân thử: nội dung tải từ NOW trong app, chỉ xem được tiêu đề",
+  "Bảng dịch và panel Clip viết bằng Swift (BezelController, TranslatePanel): chưa chụp",
+  "Chế độ sáng và 4 theme còn lại: chỉ xem nền tối",
+  "Trang dựng lại trong trình duyệt với bridge giả, dùng dữ liệu thật của cổng 4400"
+ ],
+ "coverage": [
+  {
+   "rule": "attention-is-warm",
+   "status": "pass",
+   "note": "Claude “Cần khóa” dùng cam + dấu !"
+  },
+  {
+   "rule": "contrast-aa",
+   "status": "unchecked",
+   "note": "Chưa đo bằng công cụ; nhìn ảnh chụp thì chữ phụ đủ đọc"
+  },
+  {
+   "rule": "green-means-done",
+   "status": "pass",
+   "note": "“Sẵn sàng” xanh lá + dấu ✓"
+  },
+  {
+   "rule": "home-link-distinct",
+   "status": "n/a",
+   "note": "Popover không có link home"
+  },
+  {
+   "rule": "not-color-alone",
+   "status": "pass",
+   "note": "Trạng thái có icon ✓ / ! khác hình"
+  },
+  {
+   "rule": "red-means-danger",
+   "status": "pass",
+   "note": "Đỏ chỉ ở nút Xoá node tự thêm và “Bỏ thay đổi”"
+  },
+  {
+   "rule": "control-placement",
+   "status": "pass",
+   "note": "Sửa / Gỡ / Cắm nằm trên từng thẻ"
+  },
+  {
+   "rule": "custom-dropdown",
+   "status": "pass",
+   "note": "Chọn mục Két trong dialog Sửa là dropdown tự vẽ; các <select> lint báo nằm ở trang Thời gian, không thuộc phần mới"
+  },
+  {
+   "rule": "focus-return",
+   "status": "pass",
+   "note": "Đóng dialog Sửa bằng Esc, focus về đúng nút Sửa…"
+  },
+  {
+   "rule": "gesture-has-alternative",
+   "status": "pass",
+   "note": "Kéo node vào ổ có nút Cắm / Gỡ thay thế"
+  },
+  {
+   "rule": "keyboard-reachable",
+   "status": "pass",
+   "note": "Mọi điều khiển mới là <button>"
+  },
+  {
+   "rule": "touch-target-size",
+   "status": "pass",
+   "note": "btn.sm cao 23 px nhưng có ::after nới vùng bấm"
+  },
+  {
+   "rule": "visible-focus",
+   "status": "unchecked",
+   "note": "Chưa duyệt bằng Tab qua từng nút"
+  },
+  {
+   "rule": "icon-use",
+   "status": "pass",
+   "note": "Nút chính hero có icon; nút trên thẻ là chữ ngắn"
+  },
+  {
+   "rule": "real-brand-logos",
+   "status": "fail",
+   "items": [
+    "F2"
+   ]
+  },
+  {
+   "rule": "clear-breadcrumb",
+   "status": "n/a",
+   "note": "Popover không có breadcrumb"
+  },
+  {
+   "rule": "current-item",
+   "status": "pass",
+   "note": "Mục menu đang ở tô nền trung tính"
+  },
+  {
+   "rule": "headings-in-order",
+   "status": "pass",
+   "note": "h1 hero, h2 trong dialog và thẻ Cài đặt"
+  },
+  {
+   "rule": "key-control-prominent",
+   "status": "pass",
+   "note": "“Thêm node…” là nút chính trên hero"
+  },
+  {
+   "rule": "sidebar-app-nav",
+   "status": "pass",
+   "note": "Menu dọc trái có sẵn"
+  },
+  {
+   "rule": "one-ui-language",
+   "status": "pass",
+   "note": "Bật tiếng Việt thì mọi chữ mới đều dịch; lint báo do chuỗi gốc tiếng Anh trong mã"
+  },
+  {
+   "rule": "example-placeholder",
+   "status": "pass",
+   "note": "Bản tiếng Việt hiện “VD: …”; bản gốc tiếng Anh dùng “e.g.”"
+  },
+  {
+   "rule": "aligned-form-grid",
+   "status": "pass",
+   "note": "Dialog một cột, nhãn trên ô"
+  },
+  {
+   "rule": "char-limit-counter",
+   "status": "n/a",
+   "note": "Không có ô giới hạn ký tự"
+  },
+  {
+   "rule": "form-errors",
+   "status": "pass",
+   "note": "Lỗi hiện dưới ô sau khi rời ô (focusout)"
+  },
+  {
+   "rule": "form-submit",
+   "status": "unchecked",
+   "note": "Chưa thử gửi thiếu ô ở dialog Thêm"
+  },
+  {
+   "rule": "input-types",
+   "status": "pass",
+   "note": "Địa chỉ type=url, khóa type=password, tắt tự sửa"
+  },
+  {
+   "rule": "paste-and-autofill",
+   "status": "pass",
+   "note": "Không chặn dán ở dialog mới (chỗ chặn dán lint báo ở dòng 5115, phần cũ)"
+  },
+  {
+   "rule": "required-mark-warm",
+   "status": "n/a",
+   "note": "Không dùng dấu *"
+  },
+  {
+   "rule": "confirm-changes",
+   "status": "unchecked",
+   "note": "Chưa bấm thử Xoá node tự thêm (không có node tự thêm trong dữ liệu thật)"
+  },
+  {
+   "rule": "delete-on-item",
+   "status": "pass",
+   "note": "Nút Xoá nằm trên thẻ node tự thêm"
+  },
+  {
+   "rule": "unsaved-changes-guard",
+   "status": "pass",
+   "note": "Có alertdialog Ở lại / Tiếp tục khi rời dialog đã sửa"
+  },
+  {
+   "rule": "list-tools",
+   "status": "n/a",
+   "note": "4 node, không phải danh sách quản lý dài"
+  },
+  {
+   "rule": "analytics-order",
+   "status": "n/a",
+   "note": "Không có trang phân tích"
+  },
+  {
+   "rule": "entry-form-in-dialog",
+   "status": "pass",
+   "note": "Thêm, Sửa, Nhập khóa đều là dialog có hash"
+  },
+  {
+   "rule": "home-says-what-next",
+   "status": "n/a",
+   "note": "Không phải trang đầu app"
+  },
+  {
+   "rule": "separate-staff-login",
+   "status": "n/a",
+   "note": "Không có đăng nhập"
+  },
+  {
+   "rule": "tab-own-content",
+   "status": "fail",
+   "note": "Hero Cài đặt lặp lại nội dung thẻ bên dưới",
+   "items": [
+    "F7"
+   ]
+  },
+  {
+   "rule": "clear-page-regions",
+   "status": "pass",
+   "note": "Thanh icon, menu, hero, nội dung tách rõ"
+  },
+  {
+   "rule": "content-earns-space",
+   "status": "fail",
+   "items": [
+    "F7",
+    "F8"
+   ]
+  },
+  {
+   "rule": "equal-height-cards",
+   "status": "pass",
+   "note": "Hai thẻ cùng hàng cao bằng nhau ở dữ liệu hiện tại (rủi ro ở F3)"
+  },
+  {
+   "rule": "reflow-320",
+   "status": "n/a",
+   "note": "Popover macOS cố định 1040×600"
+  },
+  {
+   "rule": "same-content-same-look",
+   "status": "fail",
+   "items": [
+    "F10"
+   ]
+  },
+  {
+   "rule": "allow-zoom",
+   "status": "n/a",
+   "note": "WKWebView trong popover"
+  },
+  {
+   "rule": "alt-text-for-meaning",
+   "status": "pass",
+   "note": "Hình nền hero aria-hidden"
+  },
+  {
+   "rule": "illustration-beside-text",
+   "status": "n/a",
+   "note": "Không có minh hoạ mới"
+  },
+  {
+   "rule": "illustration-plays-once",
+   "status": "n/a",
+   "note": "Không có minh hoạ động mới"
+  },
+  {
+   "rule": "no-fake-numbers",
+   "status": "pass",
+   "note": "Số trên trang là dữ liệu thật"
+  },
+  {
+   "rule": "page-banner-always",
+   "status": "pass",
+   "note": "Hero có trên mọi trang"
+  },
+  {
+   "rule": "brand-before-build",
+   "status": "n/a",
+   "note": "App đã có nhận diện"
+  },
+  {
+   "rule": "consult-before-changing",
+   "status": "pass",
+   "note": "Đang ở chế độ tư vấn, chưa sửa code"
+  },
+  {
+   "rule": "mock-options-on-reject",
+   "status": "n/a",
+   "note": "Chưa có phương án bị chê"
+  },
+  {
+   "rule": "remove-exactly-what-asked",
+   "status": "n/a",
+   "note": "Không có yêu cầu bỏ"
+  },
+  {
+   "rule": "report-feedback-to-library",
+   "status": "n/a",
+   "note": "Chưa có góp ý về quy tắc"
+  }
+ ],
+ "items": [
+  {
+   "id": "F1",
+   "where": "Cổng AI · dialog Sửa node",
+   "file": "devtools/index.html:3278, 3345",
+   "rule": "(không có quy tắc riêng)",
+   "rule_text": "Lỗi mất dữ liệu: lưu form không được âm thầm xoá thứ người dùng không đụng tới.",
+   "strength": "bug",
+   "basis": "opinion",
+   "effort": "vừa",
+   "problem": "Groq có 3 model (gpt-oss-120b, gpt-oss-20b, qwen3.8-27b) nhưng dialog Sửa chỉ có một ô Model, điền model đầu tiên. Bấm Lưu (kể cả chỉ để đổi khóa) gửi models: [model đó], server thay cả danh sách (now/src/ai/catalog.js:425–435), nên mất 2 model kia.",
+   "proposal": "Ô Model thành danh sách: mỗi model một dòng (tên + Làm được + nút xoá), nút “Thêm model”. Lưu gửi đủ danh sách. Tối thiểu: chỉ gửi models khi người dùng sửa ô đó.",
+   "before": {
+    "img": "shots/2026-12-11-ai-edit-groq.jpg"
+   },
+   "after": {
+    "html": "<div class='c' style='width:320px'><b>Sửa Groq<\/b><div class='h'>MODEL<\/div><div class='r'><span class='chip'>openai/gpt-oss-120b<\/span><span class='m'>Ngôn ngữ<\/span><\/div><div class='r'><span class='chip'>openai/gpt-oss-20b<\/span><span class='m'>Ngôn ngữ<\/span><\/div><div class='r'><span class='chip'>qwen/qwen3.8-27b<\/span><span class='m'>Ngôn ngữ<\/span><\/div><span class='btn'>+ Thêm model<\/span><\/div>",
+    "css": "body{margin:0;padding:16px;background:#1c1f24;color:#e7e9ee;font:13px/1.45 system-ui}.c{background:#262b33;border:1px solid #363c47;border-radius:10px;padding:10px 12px;width:240px}.c b{font-size:14px}.r{display:flex;align-items:center;gap:8px}.m{font:12px ui-monospace,monospace;color:#aab2bf}.ok{color:#5cc487}.w{color:#e8a94a}.chip{display:inline-block;font:11.5px ui-monospace,monospace;background:#323844;border-radius:6px;padding:2px 6px;margin:2px 4px 0 0}.btn{display:inline-block;border:1px solid #4a5160;border-radius:6px;padding:2px 8px;font-size:12px;margin-top:8px;margin-right:4px}.logo{width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-weight:700;font-size:11px;color:#fff}.h{font-size:11px;letter-spacing:.04em;color:#9aa3af;margin:12px 0 6px}.dim{opacity:.6}.grid{display:flex;gap:10px;flex-wrap:wrap}"
+   }
+  },
+  {
+   "id": "F2",
+   "where": "Cổng AI · thẻ node và dialog Thêm vào cổng",
+   "file": "devtools/index.html:1434–1437, 3175–3182",
+   "rule": "real-brand-logos",
+   "rule_text": "Nền tảng (YouTube, Facebook, TikTok…) luôn hiện bằng logo thật của nó, không dùng chip chữ hay chấm màu.",
+   "strength": "must",
+   "basis": "rule",
+   "effort": "vừa",
+   "problem": "OpenRouter, Groq, Claude, Ollama chỉ là chữ trên thẻ và 4 nút chọn trong dialog Thêm. Bốn nút to giống hệt nhau, phải đọc mới phân biệt được.",
+   "proposal": "Thêm logo thật (SVG) cạnh tên trên thẻ node, trong dialog Thêm và dialog Sửa. “Cổng khác” dùng icon ổ cắm chung.",
+   "before": {
+    "img": "shots/2026-12-11-ai-add.jpg"
+   },
+   "after": {
+    "html": "<div class='grid'><div class='c' style='width:150px'><div class='r'><span class='logo' style='background:#6467f2'>OR<\/span><b>OpenRouter<\/b><\/div><\/div><div class='c' style='width:150px'><div class='r'><span class='logo' style='background:#f55036'>G<\/span><b>Groq<\/b><\/div><\/div><div class='c' style='width:150px'><div class='r'><span class='logo' style='background:#d97757'>✳<\/span><b>Claude<\/b><\/div><\/div><div class='c' style='width:150px'><div class='r'><span class='logo' style='background:#444'>🦙<\/span><b>Ollama local<\/b><\/div><\/div><\/div><p class='m'>Khối màu chỉ là chỗ giữ; bản thật dùng SVG logo của từng hãng.<\/p>",
+    "css": "body{margin:0;padding:16px;background:#1c1f24;color:#e7e9ee;font:13px/1.45 system-ui}.c{background:#262b33;border:1px solid #363c47;border-radius:10px;padding:10px 12px;width:240px}.c b{font-size:14px}.r{display:flex;align-items:center;gap:8px}.m{font:12px ui-monospace,monospace;color:#aab2bf}.ok{color:#5cc487}.w{color:#e8a94a}.chip{display:inline-block;font:11.5px ui-monospace,monospace;background:#323844;border-radius:6px;padding:2px 6px;margin:2px 4px 0 0}.btn{display:inline-block;border:1px solid #4a5160;border-radius:6px;padding:2px 8px;font-size:12px;margin-top:8px;margin-right:4px}.logo{width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-weight:700;font-size:11px;color:#fff}.h{font-size:11px;letter-spacing:.04em;color:#9aa3af;margin:12px 0 6px}.dim{opacity:.6}.grid{display:flex;gap:10px;flex-wrap:wrap}"
+   }
+  },
+  {
+   "id": "F3",
+   "where": "Cổng AI · dòng trạng thái trên thẻ node",
+   "file": "devtools/index.html:3169",
+   "rule": "plain-words",
+   "rule_text": "Chữ giao diện dùng từ người dùng vẫn nói; không hiện mã trạng thái, ID nội bộ, null hay thuật ngữ kỹ thuật.",
+   "strength": "should",
+   "basis": "rule",
+   "effort": "nhỏ",
+   "problem": "Thẻ OpenRouter ghi “Két OPEN_ROUTER_API_KEY_1”: tên biến dài, gãy hai dòng, làm thẻ OpenRouter cao hơn Groq nếu tên dài hơn. Thông tin này chỉ cần khi sửa.",
+   "proposal": "Dòng trạng thái chỉ còn “✓ Có khóa (Két)”; tên mục Két hiện trong dialog Sửa và tooltip.",
+   "before": {
+    "img": "shots/2026-12-11-ai-board.jpg"
+   },
+   "after": {
+    "html": "<div class='c'><b>OpenRouter<\/b><div class='r ok'>✓ <span>Có khóa · Két<\/span><\/div><div class='m'>openrouter.ai/api/v1<\/div><\/div>",
+    "css": "body{margin:0;padding:16px;background:#1c1f24;color:#e7e9ee;font:13px/1.45 system-ui}.c{background:#262b33;border:1px solid #363c47;border-radius:10px;padding:10px 12px;width:240px}.c b{font-size:14px}.r{display:flex;align-items:center;gap:8px}.m{font:12px ui-monospace,monospace;color:#aab2bf}.ok{color:#5cc487}.w{color:#e8a94a}.chip{display:inline-block;font:11.5px ui-monospace,monospace;background:#323844;border-radius:6px;padding:2px 6px;margin:2px 4px 0 0}.btn{display:inline-block;border:1px solid #4a5160;border-radius:6px;padding:2px 8px;font-size:12px;margin-top:8px;margin-right:4px}.logo{width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-weight:700;font-size:11px;color:#fff}.h{font-size:11px;letter-spacing:.04em;color:#9aa3af;margin:12px 0 6px}.dim{opacity:.6}.grid{display:flex;gap:10px;flex-wrap:wrap}"
+   }
+  },
+  {
+   "id": "F4",
+   "where": "Cổng AI · thẻ node",
+   "file": "devtools/index.html:3166–3190",
+   "rule": "(ý kiến)",
+   "rule_text": "Thẻ nên hiện thứ người dùng cần để dùng node: tên model để gọi.",
+   "strength": "should",
+   "basis": "opinion",
+   "effort": "vừa",
+   "problem": "Thẻ hiện địa chỉ upstream (api.groq.com/openai/v1) nhưng không hiện model nào. Muốn biết gọi “groq/openai/gpt-oss-120b” phải mở dialog Sửa, mà dialog đó cũng chỉ hiện 1 model.",
+   "proposal": "Thay dòng địa chỉ bằng chip model (tối đa 3, “+n” nếu nhiều hơn); bấm chip thì chép tên đầy đủ để gọi. Địa chỉ upstream chuyển vào dialog Sửa.",
+   "before": {
+    "img": "shots/2026-12-11-ai-board.jpg"
+   },
+   "after": {
+    "html": "<div class='c'><b>Groq<\/b><div class='r ok'>✓ <span>Có khóa · Két<\/span><\/div><span class='chip'>gpt-oss-120b<\/span><span class='chip'>gpt-oss-20b<\/span><span class='chip'>qwen3.8-27b<\/span><br><span class='btn'>Sửa…<\/span><span class='btn'>Gỡ<\/span><\/div>",
+    "css": "body{margin:0;padding:16px;background:#1c1f24;color:#e7e9ee;font:13px/1.45 system-ui}.c{background:#262b33;border:1px solid #363c47;border-radius:10px;padding:10px 12px;width:240px}.c b{font-size:14px}.r{display:flex;align-items:center;gap:8px}.m{font:12px ui-monospace,monospace;color:#aab2bf}.ok{color:#5cc487}.w{color:#e8a94a}.chip{display:inline-block;font:11.5px ui-monospace,monospace;background:#323844;border-radius:6px;padding:2px 6px;margin:2px 4px 0 0}.btn{display:inline-block;border:1px solid #4a5160;border-radius:6px;padding:2px 8px;font-size:12px;margin-top:8px;margin-right:4px}.logo{width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-weight:700;font-size:11px;color:#fff}.h{font-size:11px;letter-spacing:.04em;color:#9aa3af;margin:12px 0 6px}.dim{opacity:.6}.grid{display:flex;gap:10px;flex-wrap:wrap}"
+   }
+  },
+  {
+   "id": "F5",
+   "where": "Cổng AI · nút “Kho”",
+   "file": "devtools/index.html:1419, 1820",
+   "rule": "plain-words",
+   "rule_text": "Chữ giao diện dùng từ người dùng vẫn nói; không hiện mã trạng thái, ID nội bộ, null hay thuật ngữ kỹ thuật.",
+   "strength": "should",
+   "basis": "rule",
+   "effort": "nhỏ",
+   "problem": "“Shelf” dịch là “Kho”, trùng tên nhóm Kho (lịch sử chép và Két) ở thanh bên. Cùng một chữ chỉ hai thứ khác nhau; người mới không đoán được “Kho 2” là 2 node chưa cắm.",
+   "proposal": "Đổi thành “Chưa cắm · 2”.",
+   "before": {
+    "text": "[ Kho 2 ]  (hình chồng khay)"
+   },
+   "after": {
+    "text": "[ Chưa cắm · 2 ]"
+   }
+  },
+  {
+   "id": "F6",
+   "where": "Cổng AI · mở kho node chưa cắm",
+   "file": "devtools/index.html:3595",
+   "rule": "(ý kiến)",
+   "rule_text": "Node đang cắm và chưa cắm phải phân biệt được ngay khi nhìn, không chỉ qua nhãn nút.",
+   "strength": "should",
+   "basis": "opinion",
+   "effort": "vừa",
+   "problem": "Bấm Kho thì Claude và Ollama hiện thành hàng thẻ ngay dưới hàng đang cắm, cùng kiểu thẻ, không có tiêu đề. Chỉ khác ở nút “Cắm” và “Gỡ”. Ollama chưa cắm mà vẫn ghi “✓ Sẵn sàng”, dễ hiểu nhầm là đang chạy qua cổng. Khi kho mở, thanh nối của ổ 4400 còn thò ra một đoạn bên phải Groq.",
+   "proposal": "Hai nhóm có tiêu đề: “Đang cắm” (thẻ đặc, nối vào ổ) và “Chưa cắm” (thẻ mờ, viền đứt, trạng thái “Chưa cắm”). Không cần nút mở kho nữa. Nếu muốn gọn nhất: bỏ hình ổ cắm, làm danh sách hai nhóm.",
+   "before": {
+    "img": "shots/2026-12-11-ai-shelf-open.jpg"
+   },
+   "after": {
+    "html": "<div class='h'>ĐANG CẮM · 2<\/div><div class='grid'><div class='c' style='width:170px'><b>OpenRouter<\/b><div class='ok'>✓ Có khóa<\/div><\/div><div class='c' style='width:170px'><b>Groq<\/b><div class='ok'>✓ Có khóa<\/div><\/div><\/div><div class='h'>CHƯA CẮM · 2<\/div><div class='grid dim'><div class='c' style='width:170px;border-style:dashed'><b>Claude<\/b><div class='w'>! Cần khóa<\/div><span class='btn'>Cắm<\/span><\/div><div class='c' style='width:170px;border-style:dashed'><b>Ollama local<\/b><div>○ Chưa cắm<\/div><span class='btn'>Cắm<\/span><\/div><\/div>",
+    "css": "body{margin:0;padding:16px;background:#1c1f24;color:#e7e9ee;font:13px/1.45 system-ui}.c{background:#262b33;border:1px solid #363c47;border-radius:10px;padding:10px 12px;width:240px}.c b{font-size:14px}.r{display:flex;align-items:center;gap:8px}.m{font:12px ui-monospace,monospace;color:#aab2bf}.ok{color:#5cc487}.w{color:#e8a94a}.chip{display:inline-block;font:11.5px ui-monospace,monospace;background:#323844;border-radius:6px;padding:2px 6px;margin:2px 4px 0 0}.btn{display:inline-block;border:1px solid #4a5160;border-radius:6px;padding:2px 8px;font-size:12px;margin-top:8px;margin-right:4px}.logo{width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-weight:700;font-size:11px;color:#fff}.h{font-size:11px;letter-spacing:.04em;color:#9aa3af;margin:12px 0 6px}.dim{opacity:.6}.grid{display:flex;gap:10px;flex-wrap:wrap}"
+   }
+  },
+  {
+   "id": "F7",
+   "where": "Cài đặt · cả 4 mục",
+   "file": "devtools/index.html:6268–6274",
+   "rule": "content-earns-space",
+   "rule_text": "Khối cao theo nội dung, ít thì gom một hàng; trạng thái bình thường không cần làm gì thì ẩn; dòng vô mục đích thì bỏ.",
+   "strength": "must",
+   "basis": "rule",
+   "effort": "vừa",
+   "problem": "Mỗi mục Cài đặt là một trang riêng với hero cao ~90 px. Số to trên hero vô nghĩa: “4” ở Phím tắt, “4400” lặp đúng ô bên dưới, “Tiếng Việt” lặp nút đang chọn. Trang Ngôn ngữ chỉ có 2 nút, 2/3 màn hình trống.",
+   "proposal": "Gộp thành một trang Cài đặt cuộn dọc: Ngôn ngữ, Giao diện, Phím tắt, Cổng, mỗi mục một thẻ. Menu bên trái thành neo nhảy tới thẻ. Hero chỉ còn tiêu đề “Cài đặt”, bỏ số to.",
+   "before": {
+    "img": "shots/2026-12-11-set-lang.jpg"
+   },
+   "after": {
+    "html": "<div style='font-size:18px;font-weight:600;margin-bottom:10px'>Cài đặt<\/div><div class='c' style='width:420px'><b>Ngôn ngữ<\/b><br><span class='btn'>English<\/span><span class='btn' style='border-color:#e7e9ee'>Tiếng Việt<\/span><\/div><div class='c' style='width:420px;margin-top:8px'><b>Giao diện<\/b><div class='m'>5 thẻ theme…<\/div><\/div><div class='c' style='width:420px;margin-top:8px'><b>Phím tắt<\/b><div class='m'>4 dòng…<\/div><\/div>",
+    "css": "body{margin:0;padding:16px;background:#1c1f24;color:#e7e9ee;font:13px/1.45 system-ui}.c{background:#262b33;border:1px solid #363c47;border-radius:10px;padding:10px 12px;width:240px}.c b{font-size:14px}.r{display:flex;align-items:center;gap:8px}.m{font:12px ui-monospace,monospace;color:#aab2bf}.ok{color:#5cc487}.w{color:#e8a94a}.chip{display:inline-block;font:11.5px ui-monospace,monospace;background:#323844;border-radius:6px;padding:2px 6px;margin:2px 4px 0 0}.btn{display:inline-block;border:1px solid #4a5160;border-radius:6px;padding:2px 8px;font-size:12px;margin-top:8px;margin-right:4px}.logo{width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-weight:700;font-size:11px;color:#fff}.h{font-size:11px;letter-spacing:.04em;color:#9aa3af;margin:12px 0 6px}.dim{opacity:.6}.grid{display:flex;gap:10px;flex-wrap:wrap}"
+   }
+  },
+  {
+   "id": "F8",
+   "where": "Cài đặt · Phím tắt",
+   "file": "devtools/index.html:1614–1617",
+   "rule": "content-earns-space",
+   "rule_text": "Khối cao theo nội dung, ít thì gom một hàng; trạng thái bình thường không cần làm gì thì ẩn; dòng vô mục đích thì bỏ.",
+   "strength": "should",
+   "basis": "rule",
+   "effort": "nhỏ",
+   "problem": "Dòng nào cũng có nút “Đặt lại”, kể cả khi phím đang là mặc định: 4 nút không làm gì.",
+   "proposal": "Chỉ hiện “Đặt lại” ở dòng đã đổi khác mặc định, kèm chữ nhỏ “Mặc định: ⌃⌥T”.",
+   "before": {
+    "img": "shots/2026-12-11-set-keys.jpg"
+   },
+   "after": {
+    "html": "<div class='c' style='width:460px'><div class='r' style='justify-content:space-between'><span>Mở Dev Tools<\/span><span><span class='chip'>⌃⌥T<\/span><span class='btn'>Đổi<\/span><\/span><\/div><div class='r' style='justify-content:space-between;margin-top:6px'><span>Thanh lệnh<br><span class='m'>Mặc định: ⌘K<\/span><\/span><span><span class='chip'>⌘J<\/span><span class='btn'>Đổi<\/span><span class='btn'>Đặt lại<\/span><\/span><\/div><\/div>",
+    "css": "body{margin:0;padding:16px;background:#1c1f24;color:#e7e9ee;font:13px/1.45 system-ui}.c{background:#262b33;border:1px solid #363c47;border-radius:10px;padding:10px 12px;width:240px}.c b{font-size:14px}.r{display:flex;align-items:center;gap:8px}.m{font:12px ui-monospace,monospace;color:#aab2bf}.ok{color:#5cc487}.w{color:#e8a94a}.chip{display:inline-block;font:11.5px ui-monospace,monospace;background:#323844;border-radius:6px;padding:2px 6px;margin:2px 4px 0 0}.btn{display:inline-block;border:1px solid #4a5160;border-radius:6px;padding:2px 8px;font-size:12px;margin-top:8px;margin-right:4px}.logo{width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;font-weight:700;font-size:11px;color:#fff}.h{font-size:11px;letter-spacing:.04em;color:#9aa3af;margin:12px 0 6px}.dim{opacity:.6}.grid{display:flex;gap:10px;flex-wrap:wrap}"
+   }
+  },
+  {
+   "id": "F9",
+   "where": "AI · Sân thử",
+   "file": "devtools/index.html:2345",
+   "rule": "page-title-matches-nav",
+   "rule_text": "h1 và <title> dùng đúng chữ của mục menu, link, nút đã dẫn tới.",
+   "strength": "should",
+   "basis": "rule",
+   "effort": "nhỏ",
+   "problem": "Menu ghi “Sân thử” nhưng tiêu đề trang ghi “Playground” (chuỗi cứng, không qua L()).",
+   "proposal": "Tiêu đề dùng L('Playground', 'Sân thử').",
+   "before": {
+    "img": "shots/2026-12-11-playground.jpg"
+   },
+   "after": {
+    "text": "Sân thử · Thử một model"
+   }
+  },
+  {
+   "id": "F10",
+   "where": "Cổng AI · tiêu đề dialog Sửa",
+   "file": "devtools/index.html:3267",
+   "rule": "same-content-same-look",
+   "rule_text": "Nội dung cùng loại cùng một cách trên mọi trang; đổi một trang thì đổi hết.",
+   "strength": "should",
+   "basis": "rule",
+   "effort": "nhỏ",
+   "problem": "Thẻ ghi “OpenRouter”, “Groq” nhưng dialog ghi “Sửa openrouter”, “Sửa groq” (aiEditName trả id). Thẻ và dialog có hai bảng tên riêng.",
+   "proposal": "Một hàm tên hiển thị dùng chung cho thẻ, dialog Sửa và dialog Thêm.",
+   "before": {
+    "text": "Sửa openrouter"
+   },
+   "after": {
+    "text": "Sửa OpenRouter"
+   }
+  }
+ ]
+}
+</script>
+<!-- ===== HẾT DỮ LIỆU ===== -->
+
+<div class="wrap">
+  <h1 id="title"></h1>
+  <p class="lead">Mỗi mục là một điểm chưa ổn của giao diện hiện tại, kèm đề xuất sửa đặt bên cạnh. Chưa có gì bị sửa: Claude chỉ sửa các mục bạn duyệt.</p>
+  <ul class="meta" id="meta"></ul>
+  <div class="how">
+    <b>Cách duyệt</b>
+    <ol>
+      <li>Xem từng mục: bên trái là hiện tại, bên phải là đề xuất.</li>
+      <li>Chọn <b>✓ Duyệt</b>, <b>✕ Bỏ</b> hoặc <b>? Cần bàn</b>; ghi chú nếu muốn sửa khác đi.</li>
+      <li>Bấm <b>Chép kết quả</b> ở thanh dưới, dán vào cuộc trò chuyện với Claude.</li>
+    </ol>
+  </div>
+  <div class="filters" role="group" aria-label="Lọc mục">
+    <button type="button" data-f="all" aria-pressed="true">Tất cả</button>
+    <button type="button" data-f="open" aria-pressed="false">Chưa quyết</button>
+    <button type="button" data-f="must" aria-pressed="false">Bắt buộc và lỗi</button>
+  </div>
+  <div id="items"></div>
+</div>
+
+<div class="bar" role="region" aria-label="Kết quả duyệt">
+  <div class="in">
+    <span class="count" id="count" role="status"></span>
+    <span class="copied" id="copied" role="status"></span>
+    <button type="button" class="copy" id="copy">Chép kết quả</button>
+  </div>
+</div>
+
+<script>
+const R = JSON.parse(document.getElementById("report").textContent);
+const KEY = "consult:" + R.id;
+const STRENGTH = { must: "Bắt buộc", should: "Nên", bug: "Lỗi" };
+const BASIS = { rule: "Theo quy tắc", "design-md": "Theo DESIGN.md", opinion: "Ý kiến của Claude" };
+const CHOICES = [["approve", "✓", "Duyệt"], ["skip", "✕", "Bỏ"], ["discuss", "?", "Cần bàn"]];
+const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+const state = Object.fromEntries(R.items.map((it) => [it.id, saved[it.id] || { d: "", note: "" }]));
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+let filter = "all";
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function vis(v, label) {
+  if (!v) return `<div class="vis"><div class="txt">Không có</div></div>`;
+  // lint-ui-allow image-dimensions ảnh chụp do Claude điền, không biết trước kích thước; khung .vis đã giữ chỗ (min-height)
+  if (v.img) return `<div class="vis"><img src="${esc(v.img)}" alt="${esc(label)}"></div>`;
+  if (v.html) {
+    const doc = `<!doctype html><meta charset="utf-8"><style>${v.css || ""}</style>${v.html}`;
+    return `<div class="vis"><iframe sandbox title="${esc(label)}" srcdoc="${esc(doc)}"></iframe></div>`;
+  }
+  return `<div class="vis"><div class="txt">${esc(v.text)}</div></div>`;
+}
+
+document.getElementById("title").textContent = "Khảo sát: " + R.title;
+document.title = "Khảo sát: " + R.title;
+document.getElementById("meta").innerHTML =
+  `<li>Trang: <b>${esc(R.site)}</b></li><li>Phạm vi: <b>${esc(R.scope)}</b></li><li>Ngày: <b>${esc(R.date)}</b></li><li><b>${R.items.length}</b> mục</li>`;
+
+function render() {
+  const box = document.getElementById("items");
+  box.innerHTML = R.items.filter((it) =>
+    filter === "all" || (filter === "open" && !state[it.id].d) || (filter === "must" && it.strength !== "should")
+  ).map((it) => {
+    const s = state[it.id];
+    return `<article class="item ${s.d ? "d-" + s.d : ""}" aria-labelledby="h-${esc(it.id)}">
+      <div class="ihead">
+        <h2 id="h-${esc(it.id)}"><span class="fid">${esc(it.id)}</span> · ${esc(it.where)}</h2>
+        <span class="badge ${esc(it.strength)}">${STRENGTH[it.strength] || esc(it.strength)}</span>
+        ${it.basis ? `<span class="badge basis ${esc(it.basis)}">${BASIS[it.basis] || esc(it.basis)}</span>` : ""}
+        <span class="where"><code>${esc(it.file)}</code></span>
+      </div>
+      <p class="rule">${esc(it.rule_text)} <code>${esc(it.rule)}</code></p>
+      <div class="cmp">
+        <div class="side now"><h3>Hiện tại</h3>${vis(it.before, it.id + " hiện tại")}<p>${esc(it.problem)}</p></div>
+        <div class="side"><h3>Đề xuất</h3>${vis(it.after, it.id + " đề xuất")}<p>${esc(it.proposal)}</p></div>
+      </div>
+      <div class="decide">
+        <div class="seg" role="radiogroup" aria-label="Quyết định cho ${esc(it.id)}">
+          ${CHOICES.map(([k, g, t]) => `<button type="button" role="radio" class="${k}" data-id="${esc(it.id)}" data-d="${k}" aria-checked="${s.d === k}" tabindex="${s.d === k || (!s.d && k === "approve") ? 0 : -1}"><span aria-hidden="true">${g}</span>${t}</button>`).join("")}
+        </div>
+        <span class="effort">Công sửa: ${esc(it.effort)}</span>
+        <textarea class="note" data-id="${esc(it.id)}" rows="1" placeholder="VD: giữ font cũ, chỉ đổi màu" aria-label="Ghi chú cho ${esc(it.id)}">${esc(s.note)}</textarea>
+      </div>
+    </article>`;
+  }).join("") || `<p>Không còn mục nào khớp bộ lọc.</p>`;
+  const cov = R.coverage || [];
+  const ST = { pass: ["✓", "Đạt"], fail: ["✕", "Vi phạm"], unchecked: ["◷", "Chưa kiểm"], "n/a": ["–", "Không áp dụng"] };
+  if (cov.length) {
+    const nOf = (k) => cov.filter((c) => c.status === k).length;
+    box.insertAdjacentHTML("beforeend", `<section class="cov" aria-labelledby="cov-h"><h2 id="cov-h">Quy tắc bắt buộc đã đối chiếu (${cov.length})</h2>
+      <p class="sum">✓ ${nOf("pass")} đạt · ✕ ${nOf("fail")} vi phạm · ◷ ${nOf("unchecked")} chưa kiểm · – ${nOf("n/a")} không áp dụng</p>
+      <table><thead><tr><th scope="col">Quy tắc</th><th scope="col">Kết quả</th><th scope="col">Ghi chú</th></tr></thead><tbody>
+      ${cov.map((c) => { const [g, t] = ST[c.status] || ["?", esc(c.status)]; return `<tr><td><code>${esc(c.rule)}</code></td>
+        <td><span class="st ${c.status === "n/a" ? "na" : esc(c.status)}"><span aria-hidden="true">${g}</span> ${t}${(c.items || []).length ? " · " + c.items.map(esc).join(", ") : ""}</span></td>
+        <td>${esc(c.note || "")}</td></tr>`; }).join("")}
+      </tbody></table></section>`);
+  } else box.insertAdjacentHTML("beforeend", `<section class="how" aria-labelledby="cov-h"><b id="cov-h">Chưa có bảng đối chiếu quy tắc bắt buộc</b><p style="margin:4px 0 0">Báo cáo này chưa cho biết quy tắc bắt buộc nào đã được kiểm. Nhờ Claude điền "coverage" trước khi duyệt.</p></section>`);
+  const nc = R.not_checked || [];
+  if (nc.length) box.insertAdjacentHTML("beforeend", `<section class="how" aria-labelledby="nc-h"><b id="nc-h">Chưa kiểm được</b><ul>${nc.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
+  count();
+}
+
+function count() {
+  const n = (d) => R.items.filter((it) => state[it.id].d === d).length;
+  const open = R.items.length - n("approve") - n("skip") - n("discuss");
+  document.getElementById("count").innerHTML =
+    `${open ? `<span class="pend">◷ ${open} chưa quyết</span> · ` : ""}✓ ${n("approve")} duyệt · ✕ ${n("skip")} bỏ · ? ${n("discuss")} cần bàn`;
+}
+
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-d]");
+  if (b) { const s = state[b.dataset.id]; s.d = s.d === b.dataset.d ? "" : b.dataset.d; save(); render(); document.querySelector(`[data-id="${CSS.escape(b.dataset.id)}"][data-d="${b.dataset.d}"]`)?.focus(); return; }
+  const f = ev.target.closest("[data-f]");
+  if (f) { filter = f.dataset.f; document.querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", x === f)); render(); }
+});
+document.addEventListener("keydown", (ev) => {
+  const b = ev.target.closest?.("[role=radio]");
+  if (!b || !["ArrowRight", "ArrowLeft"].includes(ev.key)) return;
+  ev.preventDefault();
+  const all = [...b.parentElement.children];
+  const n = all[(all.indexOf(b) + (ev.key === "ArrowRight" ? 1 : -1) + all.length) % all.length];
+  n.click();
+});
+document.addEventListener("input", (ev) => {
+  const t = ev.target.closest("textarea[data-id]");
+  if (t) { state[t.dataset.id].note = t.value; save(); }
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const pick = (d) => R.items.filter((it) => state[it.id].d === d);
+  const line = (it) => it.id + (state[it.id].note ? ` (${state[it.id].note})` : "");
+  const open = R.items.filter((it) => !state[it.id].d);
+  const text = [
+    `Kết quả khảo sát: ${R.title} (${R.id})`,
+    `Duyệt: ${pick("approve").map(line).join("; ") || "không"}`,
+    `Bỏ: ${pick("skip").map(line).join("; ") || "không"}`,
+    `Cần bàn: ${pick("discuss").map(line).join("; ") || "không"}`,
+    open.length ? `Chưa quyết: ${open.map((it) => it.id).join(", ")}` : "",
+  ].filter(Boolean).join("\n");
+  const msg = document.getElementById("copied");
+  try { await navigator.clipboard.writeText(text); msg.textContent = "Đã chép. Dán vào cuộc trò chuyện với Claude."; }
+  catch { msg.textContent = ""; prompt("Chép đoạn này:", text); }
+});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cài đặt: hướng mới cho từng component</title>
+<!--
+motion-brief
+system: saas
+platform: [web-desktop]
+personality: precise
+material: "giấy phẳng, viền 1px, nền đặc như app Dev Tools (không kính)"
+signature: "thumb trượt dưới lựa chọn đang bật (150ms, --ease-std), dùng chung cho mọi nhóm chọn một"
+budget: "0 hiệu ứng expressive"
+never: ["không nảy", "không glow", "không lặp vô hạn"]
+effects:
+  - { id: press-scale, where: "nút, phím", why: "feedback <100ms" }
+  - { id: segmented-thumb, where: "Ngôn ngữ B", why: "continuity: thấy lựa chọn chuyển từ đâu sang đâu" }
+rejected:
+  - { id: scroll-reveal, why: "saas: nội dung có sẵn" }
+outside_library: ["segmented-thumb"]
+-->
+<style>
+:root{
+  --bg:#F2F3F5;--surface:#FFFFFF;--ink:#1A1D21;--mute:#565F6B;--faint:#9AA2AD;
+  --line:#DADDE2;--rule:#ECEEF1;--hover:#F3F5F7;--field:#F7F8FA;
+  --acc:#0B7A83;--acc-ink:#fff;--acc-soft:#0B7A8318;
+  --ok:#237040;--warn:#96590A;--err:#C2362B;--ok-bg:#2E8A4F17;--warn-bg:#B7700B1C;
+  --rail:#1C1F24;--rail-ink:#A9B0BA;--chip:#EEF0F2;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  --r-ctrl:8px;--r-card:12px;--r-kbd:5px;
+  --dur-xs:.1s;--dur-sm:.15s;--ease-std:cubic-bezier(.2,0,0,1);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#17191C;--surface:#212429;--ink:#E4E7EB;--mute:#949DA9;--faint:#5F6772;
+  --line:#32363C;--rule:#2A2E33;--hover:#292D33;--field:#1B1E22;
+  --acc:#3FB8C1;--acc-ink:#0A1B1D;--acc-soft:#3FB8C11F;
+  --ok:#5CC487;--warn:#E8A94A;--err:#FF7A6E;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;
+  --rail:#0F1113;--chip:#2A2E33;
+}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 var(--sans)}
+header.top{padding:28px 32px 8px;max-width:1280px;margin:auto}
+header.top h1{margin:0 0 6px;font-size:22px;letter-spacing:-.01em}
+header.top p{margin:0;color:var(--mute);max-width:72ch}
+main{max-width:1280px;margin:auto;padding:8px 32px 120px;display:flex;flex-direction:column;gap:28px}
+.comp > h2{margin:0 0 10px;font-size:15px;display:flex;align-items:baseline;gap:10px}
+.comp > h2 small{font-weight:500;color:var(--mute);font-size:12px}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.opts{grid-template-columns:1fr}}
+.opt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);display:flex;flex-direction:column;min-width:0}
+.opt.cur{background:transparent;border-style:dashed}
+.opt-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--rule)}
+.opt-h b{font-size:12.5px}
+.opt-h .tag{font:600 10.5px var(--mono);padding:1px 6px;border-radius:5px;background:var(--chip);color:var(--mute)}
+.opt-h label{margin-left:auto;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--mute);font-size:12px;min-height:24px}
+.opt-h input{accent-color:var(--acc);width:15px;height:15px;margin:0}
+.opt:has(.opt-h input:checked){border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.stage{padding:18px 16px;flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:150px}
+.why{margin:0;padding:10px 14px 12px;border-top:1px solid var(--rule);color:var(--mute);font-size:12px}
+.why b{color:var(--ink);font-weight:600}
+
+/* shared bits */
+button{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 11px;border:1px solid var(--line);border-radius:var(--r-ctrl);background:var(--field);cursor:pointer;transition:transform var(--dur-xs) var(--ease-std),background var(--dur-sm)}
+.btn:hover{background:var(--hover)}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:transparent;font-weight:600}
+.btn.icon{width:30px;padding:0;justify-content:center}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.i{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.mute{color:var(--mute)}
+.dd{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-ctrl);background:var(--field);cursor:pointer}
+kbd{font:12px var(--mono);padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:var(--field)}
+.tipped{text-decoration:underline dotted var(--mute);text-underline-offset:3px;cursor:help}
+.choice{display:flex;gap:8px;flex-wrap:wrap}
+.choice button{min-height:30px;padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-ctrl);background:var(--field);cursor:pointer}
+.choice button[aria-checked=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);font-weight:650}
+
+/* 1. Language */
+.lang-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lang-card{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--field);display:flex;flex-direction:column}
+.lang-card .mini{display:flex;height:62px}
+.lang-card .mini i{width:14px;background:var(--rail)}
+.lang-card .mini div{flex:1;padding:8px 9px;display:flex;flex-direction:column;gap:3px;background:var(--surface)}
+.lang-card .mini small{font-size:9.5px;color:var(--mute)}
+.lang-card .mini strong{font-size:13px;letter-spacing:-.01em}
+.lang-card .mini span{font-size:9.5px;color:var(--mute)}
+.lang-card .nm{padding:7px 9px;font-weight:600;display:flex;align-items:center;gap:6px;border-top:1px solid var(--rule)}
+.lang-card .nm svg{margin-left:auto;opacity:0;color:var(--ok)}
+.lang-card[aria-checked=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.lang-card[aria-checked=true] .nm svg{opacity:1}
+.lang-card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;border-radius:10px;background:var(--chip);border:1px solid var(--line);align-self:flex-start}
+.seg .thumb{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/2);border-radius:7px;background:var(--surface);box-shadow:0 1px 2px #0000002a,0 0 0 1px var(--line);transition:transform var(--dur-sm) var(--ease-std)}
+.seg button{all:unset;position:relative;z-index:1;cursor:pointer;padding:6px 18px;border-radius:7px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:92px}
+.seg button b{font:700 17px var(--sans);letter-spacing:.02em}
+.seg button span{font-size:11px;color:var(--mute)}
+.seg button[aria-checked=false] b{color:var(--mute)}
+.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+
+/* 2. Theme */
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.tcard{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:var(--field)}
+.tcard .shot{height:58px;display:flex;background:var(--tb)}
+.tcard .shot i{width:12px;background:var(--tr)}
+.tcard .shot div{flex:1;padding:7px;display:flex;flex-direction:column;gap:5px}
+.tcard .shot .card{background:var(--ts);border-radius:var(--trc);padding:5px 6px;display:flex;align-items:center;gap:5px;box-shadow:0 0 0 1px var(--tl)}
+.tcard .shot .aa{font:700 12px var(--tf);color:var(--ti)}
+.tcard .shot .pill{margin-left:auto;width:18px;height:8px;border-radius:var(--tbr);background:var(--ta)}
+.tcard .shot .ln{height:4px;border-radius:2px;background:var(--tl);width:70%}
+.tcard .nm{padding:5px 8px;font-weight:600;font-size:12px;display:flex;align-items:center;gap:5px;border-top:1px solid var(--rule)}
+.tcard .nm svg{margin-left:auto;opacity:0;color:var(--ok)}
+.tcard[aria-checked=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.tcard[aria-checked=true] .nm svg{opacity:1}
+.tcard:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.tryon{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--tb,var(--bg));transition:background var(--dur-sm)}
+.tryon .demo{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--trc,10px);background:var(--ts,var(--surface));color:var(--ti,var(--ink));font-family:var(--tf,var(--sans));box-shadow:0 0 0 1px var(--tl,var(--line));transition:all var(--dur-sm)}
+.tryon .demo .pill{margin-left:auto;padding:3px 9px;border-radius:var(--tbr,8px);background:var(--ta,var(--acc));color:#fff;font-size:11px;font-weight:650}
+.tryon .names{display:flex;gap:6px;flex-wrap:wrap}
+.tryon .names button{padding:3px 9px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);cursor:pointer;font-size:12px;min-height:26px}
+.tryon .names button[aria-checked=true]{border-color:var(--ink);font-weight:650}
+.tryon .note{font-size:11.5px;color:var(--mute);min-height:16px}
+
+/* 3. Shortcuts */
+.krows{display:flex;flex-direction:column}
+.krow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--rule)}
+.krow:first-child{border-top:0}
+.caps{all:unset;cursor:pointer;display:flex;gap:4px;padding:3px;border-radius:8px}
+.caps:focus-visible{outline:2px solid var(--acc)}
+.cap{min-width:26px;height:26px;padding:0 6px;display:grid;place-items:center;font:600 12.5px var(--sans);border-radius:var(--r-kbd);background:var(--surface);border:1px solid var(--line);border-bottom-width:3px;color:var(--ink);transition:transform var(--dur-xs),background var(--dur-sm),border-color var(--dur-sm)}
+.caps:hover .cap{border-color:var(--mute)}
+.caps.listen .cap{border-style:dashed;color:var(--mute)}
+.caps.listen .cap.on{border-style:solid;background:var(--acc-soft);border-color:var(--acc);color:var(--ink);transform:translateY(1px);border-bottom-width:2px}
+.caps .x2{font:600 11px var(--mono);color:var(--mute);align-self:center;margin-left:2px}
+.dirty{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.sent{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--rule);font-size:12.5px}
+.sent:first-child{border-top:0}
+.sent .act{font-weight:600}
+.sent .ar{color:var(--faint)}
+.sent .k{display:inline-flex;gap:3px}
+
+/* 4. Gateway */
+.addr{display:flex;align-items:center;border:1px solid var(--line);border-radius:var(--r-ctrl);background:var(--field);font:12.5px var(--mono);overflow:hidden;min-height:34px}
+.addr .fix{padding:0 0 0 10px;color:var(--mute);white-space:nowrap}
+.addr input{all:unset;width:5ch;padding:3px 4px;margin:0 1px;border-radius:5px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font-weight:700;text-align:center}
+.addr input:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.addr input[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--err)}
+.addr .tail{color:var(--mute)}
+.addr .copy{all:unset;margin-left:auto;cursor:pointer;display:grid;place-items:center;width:34px;align-self:stretch;border-left:1px solid var(--line);color:var(--mute)}
+.addr .copy:hover{background:var(--hover);color:var(--ink)}
+.addr .copy:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.err{color:var(--err);font-size:12px;margin:0}
+.stat{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 8px;border-radius:99px;background:var(--ok-bg);color:var(--ok);font-weight:600}
+.stat.pend{background:var(--warn-bg);color:var(--warn)}
+.portflow{display:flex;align-items:center;gap:8px;font:700 22px var(--mono)}
+.portflow s{color:var(--faint);font-weight:500;text-decoration-thickness:2px}
+.portflow input{all:unset;width:5ch;font:inherit;border-bottom:2px dashed var(--line);text-align:center}
+.portflow input:focus{border-bottom-color:var(--acc);border-bottom-style:solid}
+
+/* 5. Translate pair */
+.sentence{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.sentence .dd{font-weight:600}
+.big-pair{display:flex;align-items:center;gap:10px}
+.code{all:unset;cursor:pointer;flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 6px;border-radius:10px;border:1px solid var(--line);background:var(--field)}
+.code b{font:700 24px var(--mono);letter-spacing:.04em}
+.code span{font-size:11.5px;color:var(--mute)}
+.code:hover{border-color:var(--mute)}
+.code:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.code.auto b{color:var(--mute)}
+
+/* 6. Models + keys */
+.zones{display:grid;grid-template-columns:auto 1fr;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.zone-l{writing-mode:initial;display:flex;align-items:center;gap:6px;padding:0 10px;font-size:11.5px;font-weight:650;color:var(--mute);background:var(--chip);border-right:1px solid var(--line);white-space:nowrap}
+.zone-r{min-width:0;padding:8px;display:flex;flex-direction:column;gap:6px}
+.zones .zone-l.net{border-top:1px dashed var(--mute)}
+.zones .zone-r.net{border-top:1px dashed var(--mute)}
+.mcard{min-width:0;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface)}
+.mcard .nm{font-weight:600;flex:none}
+.mcard .keychip{all:unset;cursor:pointer;margin-left:auto;display:inline-flex;align-items:center;gap:5px;font:11.5px var(--mono);padding:3px 8px;border-radius:6px;background:var(--chip);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mcard .keychip.missing{background:var(--warn-bg);color:var(--warn);font-family:var(--sans);font-weight:600}
+.mcard .keychip:focus-visible{outline:2px solid var(--acc)}
+.mcard[data-off] .nm,.mcard[data-off] .keychip{opacity:.45}
+.sw{all:unset;cursor:pointer;flex:none;width:30px;height:18px;border-radius:99px;background:var(--line);position:relative;transition:background var(--dur-sm)}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0004;transition:transform var(--dur-sm) var(--ease-std)}
+.sw[aria-checked=true]{background:var(--acc)}
+.sw[aria-checked=true]::after{transform:translateX(12px)}
+.sw:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.samples{display:flex;flex-direction:column;gap:8px}
+.scard{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);align-items:start}
+.scard .top{grid-column:2;display:flex;align-items:center;gap:6px;font-weight:600}
+.scard .top .where{font:500 10.5px var(--sans);display:inline-flex;align-items:center;gap:3px;color:var(--mute);padding:1px 6px;border-radius:5px;background:var(--chip)}
+.scard .out{grid-column:2;font-size:12px;color:var(--mute)}
+.scard .out em{color:var(--ink);font-style:normal;font-weight:600}
+.scard .sw{margin-top:1px;grid-column:1;grid-row:1 / span 3}
+.scard .keychip{all:unset;grid-column:2;justify-self:start;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:11.5px var(--mono);padding:2px 7px;border-radius:6px;background:var(--chip)}
+.scard[data-off] .out,.scard[data-off] .keychip{opacity:.45}
+.src{font-size:11.5px;color:var(--mute)}
+.src kbd{font-size:11px}
+
+/* 7. History */
+.hrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--rule)}
+.hrow:first-child{border-top:0}
+.hrow .t{flex:1}
+.fx{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--mute)}
+.fx .i{width:13px;height:13px}
+.ram{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:var(--chip)}
+.ram .bar{flex:1;height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:flex}
+.ram .bar i{background:var(--acc);width:23%}
+.ram b{font:700 15px var(--mono)}
+
+/* results bar */
+.result{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 32px;display:flex;align-items:center;gap:12px;z-index:5}
+.result textarea{flex:1;font:12px var(--mono);color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 8px;resize:none}
+.result output{flex:1;font:12px var(--mono);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:#2A2E34;color:#fff;padding:7px 12px;border-radius:8px;font-size:12.5px;opacity:0;transition:opacity var(--dur-sm);pointer-events:none}
+.toast.on{opacity:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-check" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5"/></symbol>
+  <symbol id="ic-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H10"/></symbol>
+  <symbol id="ic-swap" viewBox="0 0 16 16"><path d="M3 5.5h10M10.5 3 13 5.5 10.5 8M13 10.5H3M5.5 8 3 10.5 5.5 13"/></symbol>
+  <symbol id="ic-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+  <symbol id="ic-key" viewBox="0 0 16 16"><circle cx="5.5" cy="10.5" r="2.8"/><path d="m7.5 8.5 6-6M11.5 4.5l1.5 1.5M10 6l1.2 1.2"/></symbol>
+  <symbol id="ic-mac" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M6 14h4M8 11v3"/></symbol>
+  <symbol id="ic-cloud" viewBox="0 0 16 16"><path d="M4.5 12.5h7a2.8 2.8 0 0 0 .4-5.6A4 4 0 0 0 4.2 7.6a2.5 2.5 0 0 0 .3 4.9Z"/></symbol>
+  <symbol id="ic-reset" viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5V5h2.5"/></symbol>
+  <symbol id="ic-lock" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+  <symbol id="ic-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9"/></symbol>
+  <symbol id="ic-paste" viewBox="0 0 16 16"><rect x="4" y="3" width="8" height="11" rx="1.5"/><path d="M6.5 2h3v2h-3z"/></symbol>
+  <symbol id="ic-ram" viewBox="0 0 16 16"><rect x="2" y="5" width="12" height="6" rx="1"/><path d="M5 11v2M8 11v2M11 11v2M5 7.5h1M8 7.5h1M11 7.5h1"/></symbol>
+</svg>
+
+<header class="top">
+  <h1>Cài đặt: hướng mới cho từng component</h1>
+  <p>Mỗi hàng là một component trong hai trang Cài đặt. Cột đầu là bản đang chạy, hai cột sau là hai hướng khác nhau, bấm thử được. Chọn một ô ở mỗi hàng, rồi bấm “Chép lựa chọn” ở đáy và dán lại cho Claude.</p>
+</header>
+
+<main id="main"></main>
+
+<div class="result">
+  <output id="pick">Chưa chọn gì</output>
+  <textarea id="pickText" readonly rows="3" aria-label="Lựa chọn để chép" hidden></textarea>
+  <button class="btn pri" type="button" id="copyPick"><svg class="i" aria-hidden="true"><use href="#ic-copy"/></svg>Chép lựa chọn</button>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const ic = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#ic-${id}"/></svg>`;
+const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600) };
+
+const THEMES = [
+  { name: 'System', sw: ['#F2F3F5', '#0B7A83', '#17191C'], bg: '#F2F3F5', surf: '#fff', ink: '#1A1D21', acc: '#0B7A83', line: '#DADDE2', rail: '#1C1F24', rc: '6px', br: '5px', font: '-apple-system,system-ui,sans-serif' },
+  { name: 'Paper', sw: ['#F3F4F1', '#1F4D3A', '#1C1E1A'], bg: '#F3F4F1', surf: '#FBFBF8', ink: '#1C1E1A', acc: '#1F4D3A', line: '#D6D8D0', rail: '#2B2F28', rc: '1px', br: '1px', font: 'Palatino,Georgia,serif' },
+  { name: 'Carbon', sw: ['#17191C', '#3FB8C1', '#E4E7EB'], bg: '#17191C', surf: '#212429', ink: '#E4E7EB', acc: '#3FB8C1', line: '#32363C', rail: '#0F1113', rc: '1px', br: '1px', font: 'ui-monospace,Menlo,monospace' },
+  { name: 'Phosphor', sw: ['#0E1411', '#3DDC97', '#E5F6EC'], bg: '#0E1411', surf: '#131C17', ink: '#E5F6EC', acc: '#3DDC97', line: '#22332A', rail: '#08100C', rc: '0', br: '0', font: 'ui-monospace,Menlo,monospace' },
+  { name: 'Dusk', sw: ['#141722', '#8EB4FF', '#E7EAF6'], bg: '#141722', surf: '#1D2130', ink: '#E7EAF6', acc: '#8EB4FF', line: '#2D3346', rail: '#0D0F17', rc: '10px', br: '99px', font: '-apple-system,system-ui,sans-serif' },
+];
+const KEYS = [
+  { name: 'Mở Dev Tools', mods: ['⌃', '⌥'], key: 'T', verb: 'mở Dev Tools' },
+  { name: 'Lịch sử chép', mods: ['⌘', '⇧'], key: 'V', hold: true, tip: 1, verb: 'mở Lịch sử, bấm V để lùi, thả để dán' },
+  { name: 'Dịch vùng chọn', mods: ['⌃', '⇧'], key: 'T', twice: true, tip: 1, verb: 'dịch chữ đang bôi đen' },
+  { name: 'Thanh lệnh', mods: ['⌘'], key: 'K', verb: 'mở thanh lệnh' },
+];
+
+/* Each component: a title, then [current, A, B]; each option has html, a why line and an init(stage). */
+const COMPS = [
+{ id: 'lang', title: 'Ngôn ngữ', where: 'Cài đặt › Ngôn ngữ', opts: [
+  { name: 'Hiện tại', html: `<div class="choice" role="radiogroup" aria-label="Ngôn ngữ"><button role="radio" aria-checked="false">English</button><button role="radio" aria-checked="true">Tiếng Việt</button></div>`,
+    why: 'Hai nút chữ. Gọn, nhưng không thấy chọn xong app trông thế nào.' },
+  { name: 'Xem trước', html: `<div class="lang-cards" role="radiogroup" aria-label="Ngôn ngữ">
+      <button class="lang-card" role="radio" aria-checked="false"><span class="mini"><i></i><div><small>Settings · Language</small><strong>English</strong><span>Models Apple · Auto-paste on</span></div></span><span class="nm">English ${ic('check')}</span></button>
+      <button class="lang-card" role="radio" aria-checked="true"><span class="mini"><i></i><div><small>Cài đặt · Ngôn ngữ</small><strong>Tiếng Việt</strong><span>Model Apple · Tự dán bật</span></div></span><span class="nm">Tiếng Việt ${ic('check')}</span></button></div>`,
+    why: '<b>Mỗi lựa chọn là ảnh thu nhỏ của chính app</b> ở ngôn ngữ đó: nhìn là biết, không cần câu “Bảng, menu và NOW dùng ngôn ngữ này”.',
+    init: s => radio(s, '.lang-card') },
+  { name: 'Công tắc trượt', html: `<div class="seg" role="radiogroup" aria-label="Ngôn ngữ"><span class="thumb" aria-hidden="true"></span><button role="radio" aria-checked="false"><b>EN</b><span>English</span></button><button role="radio" aria-checked="true"><b>VI</b><span>Tiếng Việt</span></button></div>`,
+    why: '<b>Mã lớn, thumb trượt</b> qua lại như công tắc của macOS. Nhỏ, rõ, có chuyển động 150 ms cho thấy đã đổi.',
+    init: s => { const seg = $('.seg', s); const paint = () => { const i = [...seg.querySelectorAll('button')].findIndex(b => b.getAttribute('aria-checked') === 'true'); seg.querySelector('.thumb').style.transform = `translateX(${i * 100}%)` }; radio(s, '.seg button', paint); paint() } },
+]},
+{ id: 'theme', title: 'Giao diện', where: 'Cài đặt › Giao diện', opts: [
+  { name: 'Hiện tại', html: `<div class="choice" style="flex-direction:column;align-items:stretch">${['System','Paper','Carbon','Phosphor','Dusk'].map((n, i) => `<button role="radio" aria-checked="${i === 0}" style="display:flex;align-items:center;gap:8px"><span style="display:flex;width:60px;height:14px;border-radius:3px;overflow:hidden;border:1px solid var(--line)">${THEMES[i].sw.map(c => `<i style="flex:1;background:${c}"></i>`).join('')}</span>${n}</button>`).join('')}</div>`,
+    why: 'Dải 3 màu + tên. Màu thì thấy, nhưng kiểu chữ, độ bo góc (thứ thật sự khác giữa các giao diện) thì không.' },
+  { name: 'Ảnh thu nhỏ', html: `<div class="thumbs" role="radiogroup" aria-label="Giao diện">${THEMES.map((t, i) => `<button class="tcard" role="radio" aria-checked="${i === 0}" style="${tvars(t)}"><span class="shot"><i></i><div><span class="card"><span class="aa">Aa</span><span class="pill"></span></span><span class="ln"></span></div></span><span class="nm">${t.name} ${ic('check')}</span></button>`).join('')}</div>`,
+    why: '<b>Mỗi thẻ vẽ một mẩu app thật</b>: chữ “Aa” đúng font, thẻ đúng độ bo, nút đúng màu nhấn. Khác biệt hiện ra bằng hình, không cần mô tả.',
+    init: s => radio(s, '.tcard') },
+  { name: 'Thử khi rê', html: `<div class="tryon"><div class="demo"><b>Aa</b> Cài đặt · Giao diện<span class="pill">Lưu</span></div><div class="names" role="radiogroup" aria-label="Giao diện">${THEMES.map((t, i) => `<button role="radio" aria-checked="${i === 0}" data-i="${i}">${t.name}</button>`).join('')}</div><div class="note" aria-live="polite"></div></div>`,
+    why: '<b>Rê chuột lên tên là cả khung đổi theo ngay</b>, rời ra thì về lại; bấm mới giữ. Như thử áo: không cần đọc mô tả.',
+    init: s => { const box = $('.tryon', s), note = $('.note', s); let keep = 0;
+      const show = i => { box.setAttribute('style', tvars(THEMES[i])); note.textContent = i === keep ? '' : `Đang xem thử ${THEMES[i].name}. Bấm để giữ.` };
+      s.querySelectorAll('.names button').forEach(b => { const i = +b.dataset.i;
+        b.onmouseenter = b.onfocus = () => show(i); b.onmouseleave = b.onblur = () => show(keep);
+        b.onclick = () => { keep = i; s.querySelectorAll('.names button').forEach(x => x.setAttribute('aria-checked', String(x === b))); show(i) } });
+      show(0) } },
+]},
+{ id: 'keys', title: 'Phím tắt', where: 'Cài đặt › Phím tắt', opts: [
+  { name: 'Hiện tại', html: `<div class="krows">${KEYS.map(k => `<div class="krow"><span class="${k.tip ? 'tipped' : ''}">${k.name}</span><kbd>${k.mods.join('')}${k.key}${k.twice ? ' ' + k.key : ''}</kbd><span class="row"><button class="btn" style="min-height:26px">Đổi</button><button class="btn icon" style="min-height:26px;width:26px" aria-label="Đặt lại">${ic('reset')}</button></span></div>`).join('')}</div>`,
+    why: 'Tên, ô phím, hai nút. Hai nút lặp lại ở mọi dòng, còn ý “giữ phím bổ trợ, bấm để lùi” phải hover mới thấy.' },
+  { name: 'Phím thật', html: `<div class="krows">${KEYS.map((k, i) => `<div class="krow" data-i="${i}"><span>${k.name}</span><button class="caps" aria-label="${k.name}: ${k.mods.join('')}${k.key}. Bấm để đổi">${capsHtml(k)}</button><span class="slot"></span></div>`).join('')}</div>`,
+    why: '<b>Phím tắt vẽ thành phím bấm thật; bấm vào phím là đổi.</b> Lúc đổi, phím sáng lên theo ngón tay đang giữ. Dấu chấm cam + nút ↺ chỉ hiện ở dòng đã đổi khác mặc định. Thử: bấm một phím rồi gõ ⌘⇧K.',
+    init: s => initCaps(s) },
+  { name: 'Câu hướng dẫn', html: `<div>${KEYS.map(k => `<div class="sent"><span class="k">${k.mods.map(m => `<span class="cap">${m}</span>`).join('')}${k.hold ? '<span class="mute">giữ +</span>' : '<span class="mute">+</span>'}<span class="cap">${k.key}</span>${k.twice ? '<span class="mute">× 2</span>' : ''}</span><span class="ar">→</span><span class="act">${k.verb}</span></div>`).join('')}</div>`,
+    why: '<b>Mỗi dòng đọc thành câu</b>: “⌘⇧ giữ + V → mở Lịch sử, bấm V để lùi”. Cách dùng nằm ngay trong bố cục, không cần hover. Bấm vào phím để đổi như hướng A.' },
+]},
+{ id: 'gate', title: 'Cổng mặc định', where: 'Cài đặt › Cổng mặc định', opts: [
+  { name: 'Hiện tại', html: `<div class="row"><label class="row mute">Cổng <input value="4400" style="width:64px;min-height:30px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font:13px var(--mono);padding:0 8px"></label><button class="btn" style="font:12px var(--mono)">http://127.0.0.1:4400/mcp ${ic('copy')}</button><button class="btn pri">Lưu</button></div>`,
+    why: 'Ô cổng và địa chỉ đứng cạnh nhau nhưng là hai thứ; nút Lưu luôn hiện kể cả khi chưa đổi gì.' },
+  { name: 'Địa chỉ là ô nhập', html: `<div class="addr"><span class="fix">http://127.0.0.1:</span><input inputmode="numeric" value="4400" aria-label="Cổng"><span class="tail">/mcp</span><button class="copy" aria-label="Chép địa chỉ MCP">${ic('copy')}</button></div><div class="row act" hidden><button class="btn pri">Lưu</button><button class="btn undo">Huỷ</button></div><p class="err" role="alert" hidden></p>`,
+    why: '<b>Cổng nằm ngay trong địa chỉ</b>: sửa số là thấy địa chỉ mới. Lưu, Huỷ chỉ hiện khi đã đổi. Gõ thử 99999 để xem báo lỗi.',
+    init: s => initAddr(s) },
+  { name: 'Trạng thái sống', html: `<div class="row"><span class="stat">${ic('check')} Đang chạy</span><span class="mute" style="font:12px var(--mono)">127.0.0.1/mcp</span></div><div class="portflow"><s hidden>4400</s><span class="arr mute" hidden>→</span><input inputmode="numeric" value="4400" aria-label="Cổng"></div><div class="row act" hidden><button class="btn pri">Lưu và chạy lại</button></div>`,
+    why: '<b>Số cổng to, kèm trạng thái server.</b> Đổi số thì hiện “4400 → 4500” và trạng thái chuyển cam “Chờ chạy lại”: thấy ngay cổng mới chưa có hiệu lực, không cần câu giải thích.',
+    init: s => initFlow(s) },
+]},
+{ id: 'pair', title: 'Cặp ngôn ngữ dịch', where: 'Kho › Cài đặt › Dịch', opts: [
+  { name: 'Hiện tại', html: `<div class="row"><span class="tipped mute">Dịch</span><span class="dd" style="flex:1">Từ: Tự nhận ${ic('down')}</span><span class="mute">→</span><span class="dd" style="flex:1">Sang: Tiếng Việt ${ic('down')}</span></div>`,
+    why: 'Nhãn “Dịch” + hai dropdown. Chữ “Từ:”, “Sang:” lặp trong nút.' },
+  { name: 'Câu', html: `<div class="sentence">Dịch từ <button class="dd" data-l="from">Tự nhận ${ic('down')}</button> sang <button class="dd" data-l="to">Tiếng Việt ${ic('down')}</button><button class="btn icon" aria-label="Đảo chiều">${ic('swap')}</button></div><p class="src">Bôi đen chữ rồi bấm <kbd>⌃⇧T</kbd> hai lần</p>`,
+    why: '<b>Cả dòng đọc thành câu</b>, không cần nhãn bên trái. Nút ⇄ đảo chiều. Dòng nhỏ dưới nói cách dùng, chỉ một lần ở đây.',
+    init: s => initSwap(s, '.dd') },
+  { name: 'Mã lớn', html: `<div class="big-pair"><button class="code auto" data-l="from"><b>AUTO</b><span>Tự nhận</span></button><button class="btn icon" aria-label="Đảo chiều">${ic('swap')}</button><button class="code" data-l="to"><b>VI</b><span>Tiếng Việt</span></button></div>`,
+    why: '<b>Hai mã ngôn ngữ to</b> như bảng chọn của từ điển; ô “Tự nhận” màu xám vì là tự động. Bấm mã để mở danh sách, ⇄ để đảo.',
+    init: s => initSwap(s, '.code') },
+]},
+{ id: 'models', title: 'Model dịch và key', where: 'Kho › Cài đặt › Model, Key', opts: [
+  { name: 'Hiện tại', html: `<div class="choice"><button role="checkbox" aria-checked="true">✓ Apple, offline</button><button role="checkbox" aria-checked="false">Claude Haiku</button><button role="checkbox" aria-checked="true">✓ OpenRouter</button></div><div class="row"><span class="mute" style="width:70px">OpenRouter</span><span class="dd" style="flex:1;font:12px var(--mono)">OPEN_ROUTER_API_KEY_1 ${ic('down')}</span></div>`,
+    why: 'Model và key ở hai dòng khác nhau. Model nào gửi chữ lên mạng phải hover mới biết.' },
+  { name: 'Hai vùng', html: `<div class="zones">
+      <span class="zone-l">${ic('mac')} Trên máy</span><div class="zone-r">${mcard('apple', 'Apple', true)}</div>
+      <span class="zone-l net">${ic('cloud')} Qua mạng</span><div class="zone-r net">${mcard('haiku', 'Claude Haiku', false, '')}${mcard('openrouter', 'OpenRouter', true, 'OPEN_ROUTER_API_KEY_1')}</div></div>`,
+    why: '<b>Vị trí nói thay chữ</b>: model nằm vùng “Qua mạng” là gửi chữ lên nhà cung cấp. <b>Key nằm ngay trong thẻ model</b>; thiếu key thì chip cam “Chọn key”. Công tắc bật/tắt từng model.',
+    init: s => initSw(s, '.mcard') },
+  { name: 'Mẫu kết quả', html: `<div class="samples">
+      ${scard('Apple', 'mac', 'Trên máy', 'take a header → <em>đánh đầu</em>', true)}
+      ${scard('Claude Haiku', 'cloud', 'Qua mạng', 'take a header → <em>lao đầu xuống</em> · take: lao · header: cú đánh đầu', false, '')}
+      ${scard('OpenRouter', 'cloud', 'Qua mạng', 'take a header → <em>nhảy lao đầu</em> · cách hiểu khác bên dưới', true, 'OPEN_ROUTER_API_KEY_1')}</div>`,
+    why: '<b>Mỗi model kèm một câu dịch mẫu</b> theo đúng kiểu của nó: Apple một câu, Haiku và OpenRouter sát từng từ. Thấy khác biệt thay vì đọc mô tả. Thẻ cao hơn hướng A.',
+    init: s => initSw(s, '.scard') },
+]},
+{ id: 'history', title: 'Lịch sử', where: 'Kho › Cài đặt › Lịch sử', opts: [
+  { name: 'Hiện tại', html: `<div class="row"><span class="tipped mute">Lịch sử</span><label class="row"><input type="checkbox" checked> Tự dán khi chọn</label><label class="row"><input type="checkbox"> Xoá khi khoá máy</label></div>`,
+    why: 'Hai ô tick. “Chỉ nằm trong RAM” phải hover nhãn.' },
+  { name: 'Công tắc + hệ quả', html: `<div><div class="hrow"><span class="t">Tự dán khi chọn</span><span class="fx">${ic('paste')} dán vào app đang gõ</span><button class="sw" role="switch" aria-checked="true" aria-label="Tự dán khi chọn"></button></div><div class="hrow"><span class="t">Xoá khi khoá máy</span><span class="fx">${ic('lock')} → ${ic('trash')}</span><button class="sw" role="switch" aria-checked="false" aria-label="Xoá khi khoá máy"></button></div></div>`,
+    why: '<b>Công tắc kiểu macOS, cạnh là icon hệ quả</b>: khoá → thùng rác. Đọc hình là hiểu, không cần nhãn phụ.',
+    init: s => initSw(s, '.hrow') },
+  { name: 'Đồng hồ RAM', html: `<div class="ram">${ic('ram')}<b>23</b><span class="mute">mục · chỉ trong RAM</span><span class="bar" aria-hidden="true"><i></i></span><button class="btn icon" aria-label="Xoá hết lịch sử">${ic('trash')}</button></div><div class="hrow"><span class="t">Tự dán khi chọn</span><button class="sw" role="switch" aria-checked="true" aria-label="Tự dán khi chọn"></button></div><div class="hrow"><span class="t">Xoá khi khoá máy</span><button class="sw" role="switch" aria-checked="false" aria-label="Xoá khi khoá máy"></button></div>`,
+    why: '<b>Một dải RAM cho thấy lịch sử đang chiếm bao nhiêu và nằm ở đâu</b>; cạnh là nút xoá hết (có hỏi lại). Ý “thoát app là mất” hiện bằng chữ “chỉ trong RAM” ngay đó.',
+    init: s => initSw(s, '.hrow') },
+]},
+];
+
+function tvars(t) { return `--tb:${t.bg};--ts:${t.surf};--ti:${t.ink};--ta:${t.acc};--tl:${t.line};--tr:${t.rail};--trc:${t.rc};--tbr:${t.br};--tf:${t.font}` }
+function capsHtml(k) { return k.mods.map(m => `<span class="cap">${m}</span>`).join('') + `<span class="cap">${k.key}</span>` + (k.twice ? '<span class="x2">×2</span>' : '') }
+function mcard(id, name, on, key) {
+  const chip = key === undefined ? '' : key ? `<button class="keychip" aria-label="Key của ${name}: ${key}. Bấm để đổi">${ic('key')}${key}</button>` : `<button class="keychip missing">${ic('key')}Chọn key</button>`;
+  return `<div class="mcard"${on ? '' : ' data-off'}><button class="sw" role="switch" aria-checked="${on}" aria-label="${name}"></button><span class="nm">${name}</span>${chip}</div>`;
+}
+function scard(name, icon, where, out, on, key) {
+  const chip = key === undefined ? '' : `<button class="keychip"${key ? '' : ' style="background:var(--warn-bg);color:var(--warn);font-family:var(--sans);font-weight:600"'}>${ic('key')}${key || 'Chọn key'}</button>`;
+  return `<div class="scard"${on ? '' : ' data-off'}><button class="sw" role="switch" aria-checked="${on}" aria-label="${name}"></button><span class="top">${name}<span class="where">${ic(icon)}${where}</span></span><span class="out">${out}</span>${chip}</div>`;
+}
+
+function radio(stage, sel, after) {
+  const items = [...stage.querySelectorAll(sel)];
+  const pick = b => { items.forEach(x => x.setAttribute('aria-checked', String(x === b))); after && after() };
+  items.forEach((b, i) => { b.onclick = () => pick(b);
+    b.onkeydown = e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); const n = items[(i + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length]; pick(n); n.focus() } });
+}
+function initSw(stage, rowSel) {
+  stage.querySelectorAll('.sw').forEach(sw => sw.onclick = () => {
+    const on = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', String(on));
+    const row = sw.closest(rowSel); if (row && row.matches('.mcard,.scard')) row.toggleAttribute('data-off', !on);
+  });
+  stage.querySelectorAll('.keychip').forEach(k => k.onclick = () => toast('Mở danh sách key của Két (bản thật)'));
+}
+function initSwap(stage, sel) {
+  const [a, b] = stage.querySelectorAll(sel);
+  stage.querySelector('[aria-label="Đảo chiều"]').onclick = () => {
+    if (a.classList.contains('auto') || /Tự nhận/.test(a.textContent)) { toast('“Tự nhận” chỉ dùng được ở bên nguồn'); return }
+    const t = a.innerHTML; a.innerHTML = b.innerHTML; b.innerHTML = t;
+  };
+  [a, b].forEach(x => x.onclick = () => toast('Mở danh sách ngôn ngữ (bản thật)'));
+}
+function initAddr(stage) {
+  const inp = $('input', stage), act = $('.act', stage), err = $('.err', stage); let saved = '4400';
+  const check = () => { const v = inp.value.replace(/\D/g, ''); if (v !== inp.value) inp.value = v;
+    const bad = !v || +v < 1024 || +v > 65535; inp.setAttribute('aria-invalid', String(bad));
+    err.hidden = !bad; err.textContent = bad ? 'Cổng từ 1024 đến 65535.' : '';
+    act.hidden = v === saved; act.querySelector('.pri').disabled = bad };
+  inp.oninput = check;
+  act.querySelector('.pri').onclick = () => { saved = inp.value; check(); toast('Đã lưu cổng ' + saved) };
+  act.querySelector('.undo').onclick = () => { inp.value = saved; check() };
+  $('.copy', stage).onclick = async () => toast(await copyText(`http://127.0.0.1:${inp.value}/mcp`) ? 'Đã chép' : 'Trình duyệt chặn chép tự động');
+}
+function initFlow(stage) {
+  const inp = $('input', stage), old = $('s', stage), arr = $('.arr', stage), act = $('.act', stage), stat = $('.stat', stage); let run = '4400';
+  const paint = () => { const v = inp.value.replace(/\D/g, ''); inp.value = v; const ch = v && v !== run;
+    old.hidden = arr.hidden = act.hidden = !ch; old.textContent = run;
+    stat.classList.toggle('pend', !!ch); stat.innerHTML = ch ? '◷ Chờ chạy lại' : ic('check') + ' Đang chạy' };
+  inp.oninput = paint;
+  act.querySelector('button').onclick = () => { run = inp.value; paint(); toast('Server chạy lại ở cổng ' + run) };
+}
+function initCaps(stage) {
+  const DEF = KEYS.map(k => k.mods.join('') + k.key);
+  let live = null;
+  const stop = () => { if (!live) return; live.btn.classList.remove('listen'); live.btn.innerHTML = capsHtml(live.k); live = null };
+  stage.querySelectorAll('.krow').forEach(row => {
+    const i = +row.dataset.i, btn = $('.caps', row), slot = $('.slot', row);
+    const k = { ...KEYS[i], mods: [...KEYS[i].mods] };
+    const mark = () => { const dirty = k.mods.join('') + k.key !== DEF[i];
+      slot.innerHTML = dirty ? `<span class="row" style="gap:6px"><span class="dirty" aria-hidden="true"></span><button class="btn icon" aria-label="Đặt lại ${k.name}" style="min-height:26px;width:26px">${ic('reset')}</button></span>` : '';
+      const r = slot.querySelector('button'); if (r) r.onclick = () => { k.mods = [...KEYS[i].mods]; k.key = KEYS[i].key; btn.innerHTML = capsHtml(k); mark() } };
+    btn.onclick = () => { stop(); live = { btn, k };
+      btn.classList.add('listen');
+      btn.innerHTML = ['⌃', '⌥', '⇧', '⌘'].map(m => `<span class="cap" data-m="${m}">${m}</span>`).join('') + '<span class="cap">?</span>' };
+    btn.onkeydown = e => { if (!live || live.btn !== btn) return; e.preventDefault();
+      const on = { '⌃': e.ctrlKey, '⌥': e.altKey, '⇧': e.shiftKey, '⌘': e.metaKey };
+      btn.querySelectorAll('[data-m]').forEach(c => c.classList.toggle('on', on[c.dataset.m]));
+      if (e.key === 'Escape') { stop(); return }
+      if (['Meta', 'Shift', 'Alt', 'Control'].includes(e.key)) return;
+      if (!Object.values(on).some(Boolean)) { toast('Cần thêm ⌘, ⌥, ⌃ hoặc ⇧'); return }
+      k.mods = ['⌃', '⌥', '⇧', '⌘'].filter(m => on[m]); k.key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+      stop(); mark(); toast('Đã đổi: ' + k.mods.join('') + k.key) };
+    btn.onkeyup = e => { if (live && live.btn === btn) { const on = { '⌃': e.ctrlKey, '⌥': e.altKey, '⇧': e.shiftKey, '⌘': e.metaKey }; btn.querySelectorAll('[data-m]').forEach(c => c.classList.toggle('on', on[c.dataset.m])) } };
+    btn.onblur = () => { if (live && live.btn === btn) stop() };
+  });
+}
+
+/* render */
+const LET = ['Giữ hiện tại', 'A', 'B'];
+$('#main').innerHTML = COMPS.map(c => `<section class="comp" aria-labelledby="h-${c.id}"><h2 id="h-${c.id}">${c.title} <small>${c.where}</small></h2><div class="opts">${c.opts.map((o, i) => `
+  <article class="opt${i ? '' : ' cur'}"><div class="opt-h"><span class="tag">${i ? LET[i] : 'Hiện tại'}</span><b>${o.name}</b><label><input type="radio" name="p-${c.id}" value="${i}"> Chọn</label></div>
+  <div class="stage" data-c="${c.id}" data-o="${i}">${o.html}</div><p class="why">${o.why}</p></article>`).join('')}</div></section>`).join('');
+COMPS.forEach(c => c.opts.forEach((o, i) => o.init && o.init($(`.stage[data-c="${c.id}"][data-o="${i}"]`))));
+const summary = () => COMPS.map(c => { const v = $(`input[name="p-${c.id}"]:checked`); return v ? `${c.title}: ${v.value === '0' ? 'giữ hiện tại' : LET[v.value] + ' (' + c.opts[v.value].name + ')'}` : null }).filter(Boolean);
+document.addEventListener('change', e => { if (e.target.name?.startsWith('p-')) $('#pick').textContent = summary().join(' · ') || 'Chưa chọn gì' });
+/* The page may open as a file or inside a sandboxed frame where navigator.clipboard is missing or refused.
+   Try it, then the old execCommand copy; if both fail, show the text selected so ⌘C works. */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true } catch {}
+  const ta = Object.assign(document.createElement('textarea'), { value: text });
+  ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.append(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy') } catch {}
+  ta.remove(); return ok;
+}
+$('#copyPick').onclick = async () => {
+  const s = summary(); if (!s.length) { toast('Chọn ít nhất một hàng trước'); return }
+  const text = 'Kết quả chọn component Cài đặt:\n' + s.join('\n');
+  const box = $('#pickText');
+  if (await copyText(text)) { box.hidden = true; toast('Đã chép ' + s.length + ' lựa chọn'); return }
+  box.hidden = false; box.value = text; box.focus(); box.select();
+  toast('Trình duyệt chặn chép tự động. Chữ đã được bôi đen, bấm ⌘C.');
+};
+</script>
+</body>
+</html>

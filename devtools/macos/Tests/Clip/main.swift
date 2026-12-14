@@ -174,7 +174,9 @@ do {
     check(request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21", "api version header")
     let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
     check(body["model"] as? String == "claude-haiku-5-5", "model id")
-    check((body["output_config"] as? [String: Any])?["effort"] as? String == "low", "effort low")
+    let output = body["output_config"] as? [String: Any] ?? [:]
+    check(output["effort"] as? String == "low", "effort low")
+    check((output["format"] as? [String: Any])?["type"] as? String == "json_schema", "claude reply is json")
     check(body["temperature"] == nil && body["thinking"] == nil, "no temperature / thinking fields")
     check((body["max_tokens"] as? Int ?? 0) >= 4000, "max_tokens has headroom")
     let messages = body["messages"] as? [[String: Any]] ?? []
@@ -202,6 +204,70 @@ do {
     if case .failed = HaikuAPI.parse(status: 200, data: json("not json")) {} else { check(false, "garbage must fail") }
 }
 
+// MARK: OpenRouterAPI (offline: request building + fixture responses, no network)
+
+do {
+    let request = try! OpenRouterAPI.makeRequest(text: "Hello\nworld", apiKey: "sk-or-test")
+    check(request.url?.absoluteString == "https://openrouter.ai/api/v1/chat/completions", "openrouter endpoint")
+    check(request.httpMethod == "POST", "openrouter POST")
+    check(request.value(forHTTPHeaderField: "authorization") == "Bearer sk-or-test", "bearer key, not a body field")
+    let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
+    check(body["model"] as? String == "openrouter/free", "free router model id")
+    check((body["max_tokens"] as? Int ?? 0) >= 4000, "openrouter max_tokens")
+    let messages = body["messages"] as? [[String: Any]] ?? []
+    check(messages.count == 2 && messages[0]["role"] as? String == "system" && (messages[0]["content"] as? String ?? "").contains("\"translation\""), "same json shape as Haiku")
+    check((body["response_format"] as? [String: Any])?["type"] as? String == "json_schema", "openrouter json schema")
+    check(messages[1]["content"] as? String == "Hello\nworld", "openrouter user text verbatim")
+    check(!(String(data: request.httpBody ?? Data(), encoding: .utf8) ?? "").contains("sk-or-test"), "key stays out of the body")
+
+    func json(_ s: String) -> Data { Data(s.utf8) }
+    let ok = json(#"{"choices":[{"message":{"role":"assistant","content":"  Xin chào  "},"finish_reason":"stop"}]}"#)
+    check(OpenRouterAPI.parse(status: 200, data: ok) == .translated("Xin chào"), "string content trimmed")
+    let parts = json(#"{"choices":[{"message":{"content":[{"type":"text","text":"Dòng 1"},{"type":"text","text":"Dòng 2"}]},"finish_reason":"stop"}]}"#)
+    check(OpenRouterAPI.parse(status: 200, data: parts) == .translated("Dòng 1Dòng 2"), "content parts joined")
+    let cut = json(#"{"choices":[{"message":{"content":"Một phần"},"finish_reason":"length"}]}"#)
+    check(OpenRouterAPI.parse(status: 200, data: cut) == .translated("Một phần …"), "length marked")
+    let empty = json(#"{"choices":[{"message":{"content":"  "}}]}"#)
+    check(OpenRouterAPI.parse(status: 200, data: empty) == .failed("OpenRouter không trả về bản dịch."), "blank content")
+    let unauthorized = json(#"{"error":{"message":"Missing Authentication header","code":401}}"#)
+    if case .failed(let m) = OpenRouterAPI.parse(status: 401, data: unauthorized) {
+        check(m.hasPrefix("API key sai") && m.contains("Missing Authentication header"), "openrouter 401: \(m)")
+    } else { check(false, "openrouter 401 must fail") }
+    if case .failed = OpenRouterAPI.parse(status: 200, data: json("not json")) {} else { check(false, "openrouter garbage must fail") }
+}
+
+// MARK: AiProxyAPI (the local port Clip now calls — no network)
+
+do {
+    let chat = try! AiProxyAPI.makeChatRequest(base: "http://127.0.0.1:4400", model: "openrouter/free", text: "Hello\nworld")
+    check(chat.url?.absoluteString == "http://127.0.0.1:4400/v1/chat/completions", "chat stays on the local port")
+    check(chat.value(forHTTPHeaderField: "authorization") == nil, "vendor key is not on the chat request")
+    let body = (try? JSONSerialization.jsonObject(with: chat.httpBody ?? Data())) as? [String: Any] ?? [:]
+    check(body["model"] as? String == "openrouter/free", "model id")
+    let messages = body["messages"] as? [[String: Any]] ?? []
+    check(messages.count == 2 && (messages[0]["content"] as? String ?? "").contains("\"translation\""), "system prompt kept")
+    check((body["response_format"] as? [String: Any])?["type"] as? String == "json_schema", "chat request forces json")
+    check(messages[1]["content"] as? String == "Hello\nworld", "user text verbatim")
+    check(!(String(data: chat.httpBody ?? Data(), encoding: .utf8) ?? "").contains("sk-"), "chat body has no key")
+
+    let key = try! AiProxyAPI.makeKeyRequest(base: "http://127.0.0.1:4400", provider: "claude", apiKey: "sk-ant-test")
+    check(key.url?.absoluteString == "http://127.0.0.1:4400/api/ai/keys", "key goes to the local port")
+    check(key.url?.absoluteString.contains("sk-ant-test") == false, "key stays out of the URL")
+    let keyBody = (try? JSONSerialization.jsonObject(with: key.httpBody ?? Data())) as? [String: Any] ?? [:]
+    check(keyBody["provider"] as? String == "claude" && keyBody["apiKey"] as? String == "sk-ant-test", "key body")
+
+    func json(_ s: String) -> Data { Data(s.utf8) }
+    let ok = json(#"{"choices":[{"message":{"content":"  Xin chào  "},"finish_reason":"stop"}]}"#)
+    check(AiProxyAPI.parse(status: 200, data: ok) == .translated("Xin chào"), "proxy text trimmed")
+    let cut = json(#"{"choices":[{"message":{"content":"Một phần"},"finish_reason":"length"}]}"#)
+    check(AiProxyAPI.parse(status: 200, data: cut) == .translated("Một phần …"), "proxy length marked")
+    let missing = json(#"{"error":{"message":"Thiếu khóa cho claude. Đặt ANTHROPIC_API_KEY.","type":"missing_key"}}"#)
+    if case .failed(let m) = AiProxyAPI.parse(status: 401, data: missing) {
+        check(m.hasPrefix("Cổng AI chưa có API key") && m.contains("ANTHROPIC_API_KEY"), "proxy 401: \(m)")
+    } else { check(false, "proxy 401 must fail") }
+    if case .failed = AiProxyAPI.parse(status: 200, data: json("not json")) {} else { check(false, "proxy garbage must fail") }
+}
+
 // MARK: Haiku term notes + dictionary entries (pure text, no network, no dictionary needed)
 
 do {
@@ -215,7 +281,22 @@ do {
     check(onlyMarker.translation == "x :: y", "empty translation falls back to the reply without the marker: \(onlyMarker.translation)")
     let many = HaikuAPI.splitTerms("T\n@@TERMS@@\n" + (1...9).map { "t\($0) :: m" }.joined(separator: "\n"))
     check(many.terms.count == HaikuAPI.maxTerms, "terms capped at \(HaikuAPI.maxTerms)")
-    check(HaikuAPI.systemPrompt.contains(HaikuAPI.termsMarker), "prompt names the marker")
+    check(HaikuAPI.systemPrompt.contains("\"translation\"") && HaikuAPI.systemPrompt.contains("\"terms\"") && HaikuAPI.systemPrompt.contains("Vietnamese") && HaikuAPI.systemPrompt.contains("word by word"), "prompt names the json keys and stays word by word")
+    let pair = HaikuAPI.prompt(from: "Japanese", to: "English")
+    check(pair.contains("Japanese") && pair.contains("English") && pair.contains("\"translation\""), "prompt takes the language pair")
+    let jsonReply = #"{"translation":"Chúng ta sẽ băng qua","terms":[{"term":"cross that bridge","gloss":"băng qua cây cầu đó","other":"tính khi tới lúc"},{"term":"x","gloss":"","other":""}]}"#
+    if case .ready(let text, let terms) = HaikuAPI.decode(jsonReply) {
+        check(text == "Chúng ta sẽ băng qua", "json translation: \(text)")
+        check(terms == [.init(term: "cross that bridge", meaning: "băng qua cây cầu đó | tính khi tới lúc")], "empty term dropped: \(terms)")
+    } else { check(false, "json reply must decode") }
+    let fenced = "```json\n{\"translation\":\"Xin chào\",\"terms\":[]}\n```"
+    if case .ready(let text, let terms) = HaikuAPI.decode(fenced) {
+        check(text == "Xin chào" && terms.isEmpty, "fenced json: \(text)")
+    } else { check(false, "fenced json must decode") }
+    if case .unreadable = HaikuAPI.decode("{not json") {} else { check(false, "broken json must not be shown") }
+    if case .ready(let text, _) = HaikuAPI.decode("Xin chào") {
+        check(text == "Xin chào", "plain sentence still shown")
+    } else { check(false, "plain sentence must decode") }
 
     let setUp = DictEntry.parse("set up | ,set 'ʌp | động từ 1 yết lên; nêu lên 2 đưa ra (một thuyết) 3 thành lập; mở ▸ he wants to set up a business anh ấy muốn mở doanh nghiệp ▸ x y 4 thu xếp 5 chuẩn bị từ đồng nghĩa establish, found, launchtừ trái nghĩa abolish")
     check(setUp?.head == "set up" && setUp?.ipa == ",set 'ʌp", "head + IPA: \(String(describing: setUp))")
@@ -264,7 +345,7 @@ do {
 do {
     let now = Date(timeIntervalSince1970: 1_796_000_000)
     let hcm = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
-    func dec(_ s: String) -> Decoded? { SelectionDecode.decode(s, now: now, zone: hcm) }
+    func dec(_ s: String, off: Set<String> = []) -> Decoded? { SelectionDecode.decode(s, now: now, zone: hcm, disabled: off) }
 
     let ts = dec(" 1731200000 \n")
     check(ts?.kind == "Timestamp (giây)", "seconds timestamp: \(String(describing: ts?.kind))")
@@ -296,6 +377,66 @@ do {
 
     check(dec("a%20b%26c%3D%C4%91")?.copy == "a b&c=đ", "percent-encoding")
     check(dec("100% sure") == nil, "a lone % is not percent-encoding")
+
+    // TRON: USDT contract, base58 ↔ hex
+    let usdt = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", usdtHex = "41a614f803b6fd780986a42c78ec9c7f77e6ded13c"
+    let addr = dec(usdt)
+    check(addr?.kind == "Địa chỉ TRON" && addr?.copy == usdtHex, "TRON address → hex: \(String(describing: addr?.copy))")
+    check(addr?.rows.contains { $0.value == "0xa614f803b6fd780986a42c78ec9c7f77e6ded13c" } == true, "EVM form")
+    check(addr?.links.map(\.url) == ["https://tronscan.org/#/address/\(usdt)", "https://nile.tronscan.org/#/address/\(usdt)"], "address links")
+    check(dec(usdtHex.uppercased().replacingOccurrences(of: "41A6", with: "41a6"))?.rows.contains { $0.value == usdt } == true, "hex 41… → base58")
+    check(dec("TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6u")?.kind != "Địa chỉ TRON", "one wrong character fails the checksum")
+    check(TronDecode.base58Address(fromHex: usdtHex) == usdt && TronDecode.hexAddress(fromBase58: usdt) == usdtHex, "round trip")
+    check(dec(usdt, off: ["tron.address"])?.kind != "Địa chỉ TRON", "switched-off rule falls through")
+
+    let tx = String(repeating: "ab", count: 32)
+    check(dec(tx)?.kind == "Giao dịch TRON" && dec("0x" + tx.uppercased())?.copy == tx, "64-hex transaction, with 0x and uppercase")
+    check(dec(tx)?.links.map(\.url) == ["https://tronscan.org/#/transaction/\(tx)", "https://nile.tronscan.org/#/transaction/\(tx)"], "transaction links")
+    check(dec(tx)?.caution != nil && dec(tx)?.rows.count == 1, "private-key caution, not a row")
+    let block = dec("00000000054aa9ffd2acfa25f408edad18589fb56edef2dc6233e4243d9eaef9")   // mainnet block 88779263
+    check(block?.kind == "Block TRON #88779263" && block?.links.first?.url == "https://tronscan.org/#/block/88779263", "block ID → number: \(String(describing: block?.kind))")
+    check(block?.caution == nil, "a block ID is not a private key")
+    check(dec(String(repeating: "0", count: 64))?.kind == "Giao dịch TRON", "block number 0 is not a block")
+    check(dec(String(tx.dropLast()))?.kind != "Giao dịch TRON", "63 hex is not a hash")
+    check(dec(tx + "a")?.kind != "Giao dịch TRON", "65 hex is not a hash")
+    check(dec(tx, off: ["tron.hash"])?.kind != "Giao dịch TRON", "hash rule can be switched off")
+    check(dec("673004000000000000000000")?.kind == "Mongo ObjectId", "24 hex stays an ObjectId")
+
+    // File path: only paths that exist (injected), opened at the line
+    DevDecode.fileExists = { p in (p == "/repo/src/App.swift" || p == "/repo/src", p == "/repo/src") }
+    let file = dec("/repo/src/App.swift:42:7")
+    check(file?.kind == "Đường dẫn file" && file?.copy == "/repo/src/App.swift", "file path: \(String(describing: file?.kind))")
+    check(file?.links.first?.url == "cursor://file/repo/src/App.swift:42:7", "Cursor at line and column: \(String(describing: file?.links.first?.url))")
+    check(file?.links.last?.url == "reveal:/repo/src/App.swift", "reveal in Finder")
+    check(dec("/repo/src")?.kind == "Đường dẫn thư mục", "folder path")
+    check(dec("/not/here.swift:3") == nil, "a path that does not exist is left alone")
+    check(dec("and/or something") == nil, "a sentence with a slash is not a path")
+
+    // Date as text
+    let iso = dec("2024-11-10T00:53:20Z")
+    check(iso?.kind == "Ngày giờ (ISO 8601)" && iso?.copy == "2024-11-10 07:53:20 +07:00", "ISO date: \(String(describing: iso?.copy))")
+    check(iso?.rows.contains { $0.value == "1731200000" } == true, "ISO date → Unix seconds")
+    check(dec("2024-11-10T07:53:20.123+07:00")?.rows.contains { $0.value == "1731200000123" } == true, "fractional seconds with offset → ms")
+    check(dec("Sun, 10 Nov 2024 00:53:20 +0000")?.kind == "Ngày giờ (RFC 2822)", "RFC 2822 date")
+    check(dec("2024-11-10 07:53:20")?.copy == "2024-11-10 07:53:20 +07:00", "no zone: read as local time")
+    check(dec("2024-13-45") == nil, "an impossible date is not a date")
+
+    // Colour
+    let col = dec("#4A4FB0")
+    check(col?.kind == "Màu" && col?.copy == "#4A4FB0" && col?.swatch?.count == 4, "hex colour with swatch")
+    check(col?.rows.contains { $0.value == "rgb(74 79 176)" } == true, "hex → rgb")
+    check(dec("rgb(74, 79, 176)")?.copy == "#4A4FB0", "rgb() → hex")
+    check(dec("hsl(0, 100%, 50%)")?.copy == "#FF0000", "hsl() → hex")
+    check(dec("#fff8")?.copy == "#FFFFFF88", "short hex with alpha")
+    check(dec("#123")?.kind != "Màu", "#123 is an issue number, not a colour")
+
+    // Object that is almost JSON, and JSON opens on its own
+    let obj = dec("{name: 'Hoa', ok: True, n: 1e3, list: [1, 2,], none: None, // note\n}")
+    check(obj?.kind == "Object → JSON · 5 khoá" && obj?.autoOpen == true, "JS/Python object: \(String(describing: obj?.kind))")
+    check(obj?.copy.contains("\"name\" : \"Hoa\"") == true && obj?.copy.contains("\"none\" : null") == true, "converted values")
+    check(dec("{a: foo()}") == nil || dec("{a: foo()}")?.kind.hasPrefix("Object") == false, "code is not an object")
+    check(dec(#"{"a":1}"#)?.autoOpen == true, "JSON opens the panel at once")
+    check(dec("#4A4FB0", off: ["dev.color"])?.kind != "Màu", "colour rule can be switched off")
 }
 
 // English text: the same functions with the language switched.

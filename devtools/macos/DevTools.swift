@@ -20,29 +20,213 @@ final class ClipBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
-/// Page → app messages from the AI tabs: {open: "overview" | "sessions"} → show that screen of the NOW view if the
+/// Page → app messages from the AI tabs: {open: "overview" | "sessions" | "playground"} → show that screen of the NOW view if the
 /// server answers (replies whether it did), "close" → hide it, "restart" → restart the server, then reply whether it
 /// answers. Each AI tab is a screen of the NOW page shown in place, never a link out to the full dashboard.
 final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onOpen: (String, @escaping (Bool) -> Void) -> Void = { $1(false) }
     var onClose: () -> Void = {}
-    static let views: Set<String> = ["overview", "sessions"]
+    static let views: Set<String> = ["overview", "sessions", "playground"]
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
-        if let d = m.body as? [String: Any], let view = d["open"] as? String {
-            guard Self.views.contains(view) else { return replyHandler(nil, "unknown view") }
-            return onOpen(view) { replyHandler($0, nil) }
+        if let d = m.body as? [String: Any] {
+            if let view = d["open"] as? String {
+                guard Self.views.contains(view) else { return replyHandler(nil, "unknown view") }
+                return onOpen(view) { replyHandler($0, nil) }
+            }
+            // file:// cannot call the port. Only /api/ai, so the page cannot aim this at another host.
+            if (d["aiVault"] as? Bool) == true {
+                let provider = d["provider"] as? String ?? ""
+                let name = d["name"] as? String ?? ""
+                AiVaultPush.push(provider: provider, name: name) { ok in
+                    replyHandler(ok ? ["ok": true] : ["error": "vault"], nil)
+                }
+                return
+            }
+            if (d["ai"] as? Bool) == true {
+                let method = (d["method"] as? String) ?? "GET"
+                let path = (d["path"] as? String) ?? "/api/ai"
+                guard ["GET", "POST", "DELETE"].contains(method),
+                      path.range(of: "^/api/ai(/[A-Za-z0-9._~%-]+)*$", options: .regularExpression) != nil,
+                      let url = URL(string: NowClient.base + path) else {
+                    return replyHandler(["down": true], nil)
+                }
+                var req = URLRequest(url: url)
+                req.httpMethod = method
+                req.timeoutInterval = 5
+                if let body = d["body"] {
+                    req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                }
+                URLSession.shared.dataTask(with: req) { data, _, _ in
+                    let obj: Any = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? ["down": true]
+                    DispatchQueue.main.async { replyHandler(obj, nil) }
+                }.resume()
+                return
+            }
         }
         switch m.body as? String {
         case "open": onOpen("overview") { replyHandler($0, nil) }
         case "close": onClose(); replyHandler(true, nil)
         case "restart": NowClient.restartServer { NowClient.ping { replyHandler($0, nil) } }
+        case "ai":
+            // The page is a file:// document, so it cannot fetch the port itself (no CORS, and a
+            // wildcard would let any site spend the key). The app asks localhost and returns the JSON.
+            var req = URLRequest(url: URL(string: "\(NowClient.base)/api/ai")!)
+            req.timeoutInterval = 3
+            URLSession.shared.dataTask(with: req) { data, response, _ in
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                let obj: Any = (code == 200 ? data.flatMap { try? JSONSerialization.jsonObject(with: $0) } : nil) ?? ["down": true]
+                DispatchQueue.main.async { replyHandler(obj, nil) }
+            }.resume()
         default: replyHandler(nil, "unknown message")
         }
     }
 }
 
-/// Page → app: `"en"` or `"vi"` from the panel's language button.
+/// The page names a Vault item. This process reads the Keychain once per name, keeps the value
+/// in memory, and posts it to NOW. The reply never contains the secret. A later read of the
+/// same name does not ask again: choosing the name was the confirmation, and VaultMemory
+/// holds the value for this run.
+enum AiVaultPush {
+    static func push(provider: String, name: String, done: @escaping @MainActor (Bool) -> Void) {
+        let idOk = provider.range(of: "^[a-z][a-z0-9-]{0,31}$", options: .regularExpression) != nil
+        let nameOk = name.isEmpty || name.range(of: "^[A-Z_][A-Z0-9_]{0,63}$", options: .regularExpression) != nil
+        guard idOk, nameOk else { DispatchQueue.main.async { done(false) }; return }
+        if provider == "claude" { VaultKeyChoice.save(name.isEmpty ? nil : name, for: .haiku) }
+        if provider == "openrouter" { VaultKeyChoice.save(name.isEmpty ? nil : name, for: .openrouter) }
+        if name.isEmpty {
+            send(method: "DELETE", path: "/api/ai/keys/\(provider)", body: nil, done: done)
+            return
+        }
+        VaultMemory.secret(name) { value in
+            guard let value else { done(false); return }
+            send(method: "POST", path: "/api/ai/keys", body: ["provider": provider, "apiKey": value], done: done)
+        }
+    }
+
+    /// Clip picked a name. Store it on the node so the next launch uses the same item.
+    /// Launch itself does not call this, so an implicit match is not written until someone chooses it.
+    static func remember(provider: String, name: String) {
+        let enc = provider.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? provider
+        send(method: "POST", path: "/api/ai/nodes/\(enc)", body: ["vault": name]) { _ in }
+    }
+
+    /// Once, after the Vault list is in memory, for keys NOW does not hold yet. A stored name wins. An empty name means
+    /// the environment variable. No name at all uses the Vault item that matches the
+    /// variable, when that item exists.
+    static func pushSaved() {
+        var req = URLRequest(url: URL(string: "\(NowClient.base)/api/ai")!)
+        req.timeoutInterval = 3
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            guard let data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let providers = json["providers"] as? [[String: Any]] else { return }
+            let known = Set(VaultStore.catalogSnapshot().map(\.name))
+            var pairs: [(String, String)] = []
+            for item in providers {
+                guard (item["mode"] as? String) == "key", let id = item["id"] as? String else { continue }
+                // NOW outlives an app rebuild and still holds this key: reading it again would only
+                // bring up the Keychain dialog for the new build.
+                if (item["keyFrom"] as? String) == "memory" { continue }
+                let stored = item["vault"] as? String
+                if stored == "" { continue }
+                if let stored, !stored.isEmpty { pairs.append((id, stored)); continue }
+                if let envName = item["apiKeyEnv"] as? String, known.contains(envName) {
+                    pairs.append((id, envName))
+                }
+            }
+            DispatchQueue.main.async { step(pairs, 0) }
+        }.resume()
+    }
+
+    private static func step(_ pairs: [(String, String)], _ index: Int) {
+        guard index < pairs.count else { return }
+        let (id, name) = pairs[index]
+        push(provider: id, name: name) { _ in step(pairs, index + 1) }
+    }
+
+    private static func send(method: String, path: String, body: [String: String]?, done: @escaping @MainActor (Bool) -> Void) {
+        guard let url = URL(string: NowClient.base + path) else { DispatchQueue.main.async { done(false) }; return }
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.timeoutInterval = 5
+        if let body {
+            req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        URLSession.shared.dataTask(with: req) { data, response, _ in
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let ok = (200...299).contains(code)
+            DispatchQueue.main.async { done(ok && data != nil) }
+        }.resume()
+    }
+}
+
+/// Page → app: a shortcut edit from Settings. Body is `{id, keyCode, mods, code, label, symbol}` or `{reset: id}`.
+/// Replies `{ok, reason?, hotkeys}`.
+final class PrefsBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onHotkey: ([String: Any]) -> [String: Any] = { _ in ["ok": false, "reason": "bad"] }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
+        replyHandler(onHotkey(body), nil)
+    }
+}
+
+/// Page → app for Settings › Usage and the popover's tab trail.
+/// `{tab}` (no reply needed), `{summary: days}` → numbers for the dashboard, `{export: true}` → writes a CSV to
+/// Downloads and shows it in Finder, `{clear: true}` → deletes the log. The raw log never crosses into the page.
+final class UsageBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onTab: (String) -> Void = { _ in }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
+        if let tab = body["tab"] as? String {
+            MainActor.assumeIsolated { onTab(tab) }
+            return replyHandler(["ok": true], nil)
+        }
+        if body["clear"] != nil {
+            UsageLog.shared.clear()
+            return replyHandler(["ok": true], nil)
+        }
+        if body["export"] != nil {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let csv = UsageLog.shared.csv()
+                let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd-HHmm"
+                let url = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent("dev-tools-usage-\(fmt.string(from: Date())).csv")
+                let ok = (try? csv.write(to: url, atomically: true, encoding: .utf8)) != nil
+                DispatchQueue.main.async {
+                    if ok { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                    replyHandler(ok ? ["ok": true, "file": url.lastPathComponent] : ["ok": false], nil)
+                }
+            }
+            return
+        }
+        let days = min(max(body["summary"] as? Int ?? 30, 1), 3650)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let end = Date()
+            let since = Calendar.current.date(byAdding: .day, value: -(days - 1), to: Calendar.current.startOfDay(for: end)) ?? end
+            let events = UsageLog.shared.events(since: since)
+            var summary = UsageSummary.make(events, days: days, end: end)
+            summary["since"] = UsageLog.shared.firstEventTime() ?? 0
+            DispatchQueue.main.async { replyHandler(summary, nil) }
+        }
+    }
+}
+
+/// Page → app: cổng AI, cổng MCP, theme. Trả lời `{ok, …}`.
+final class CfgBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onMessage: ([String: Any]) -> [String: Any] = { _ in ["ok": false] }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
+        replyHandler(onMessage(body), nil)
+    }
+}
+
+/// Page → app: `"en"` or `"vi"` from Settings.
 final class LangBridge: NSObject, WKScriptMessageHandler {
     var onPick: (Lang) -> Void = { _ in }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
@@ -75,6 +259,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     let nowBridge = NowBridge()
     let portsBridge = PortsBridge()
     let langBridge = LangBridge()
+    let cfgBridge = CfgBridge()
+    let prefsBridge = PrefsBridge()
     var ucc: WKUserContentController!
     var nowUcc = WKUserContentController()
 
@@ -148,6 +334,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        AppSettings.seedDefaults()
         buildMainMenu()
 
         // Replace navigator.clipboard with a native bridge (file:// pages have limited clipboard access in WebKit).
@@ -155,12 +342,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.addScriptMessageHandler(clip, contentWorld: .page, name: "clip")
         langBridge.onPick = { [weak self] in self?.setLanguage($0) }
         ucc.add(langBridge, name: "lang")
-        sys.onOpen = { [weak self] in self?.popover.performClose(nil); self?.openActivityMonitor() }
+        cfgBridge.onMessage = { [weak self] in self?.handleCfg($0) ?? ["ok": false] }
+        ucc.addScriptMessageHandler(cfgBridge, contentWorld: .page, name: "cfg")
+        prefsBridge.onHotkey = { [weak self] in self?.applyHotkey($0) ?? ["ok": false, "reason": "bad"] }
+        ucc.addScriptMessageHandler(prefsBridge, contentWorld: .page, name: "prefs")
+        sys.onOpen = { [weak self] in self?.closePopover(reason: "activityMonitor"); self?.openActivityMonitor() }
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
+        let usageBridge = UsageBridge()
+        usageBridge.onTab = { [weak self] tab in self?.usageTab(tab) }
+        ucc.addScriptMessageHandler(usageBridge, contentWorld: .page, name: "usage")
         ucc.addScriptMessageHandler(ClipHistoryBridge(clipController), contentWorld: .page, name: "cliphist")
         // Vault: names only cross into the page; values go from the keychain to the pasteboard.
         let vault = VaultController(clip: clipController)
@@ -171,6 +365,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             self?.web.evaluateJavaScript("window.toast && toast(\(json)[0])")
         }
         ucc.addScriptMessageHandler(VaultBridge(vault), contentWorld: .page, name: "vault")
+        clipController.onVaultUse = { [weak vault] name, paste in vault?.copyFromBezel(name, paste: paste) }
+        clipController.onVaultValue = { [weak vault] name, done in
+            guard let vault else { done(nil); return }
+            vault.readForApp(name, done: done)
+        }
+        clipController.onOpenVault = { [weak self] in
+            guard let self else { return }
+            if self.loaded { self.switchTab("vault") } else { self.pendingTab = "vault" }
+            self.show(via: "vault")
+        }
+        VaultStore.onCatalog = { [weak self] in
+            self?.web.evaluateJavaScript("window.vaultLoad && vaultLoad(); window.clipLoad && clipLoad()")
+            self?.pushVaultOnce()
+        }
         installPageScripts()
         let cfg = WKWebViewConfiguration()
         cfg.userContentController = ucc
@@ -182,23 +390,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.loadFileURL(html, allowingReadAccessTo: html.deletingLastPathComponent())
 
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
-        // Liquid Glass (HIG Materials: navigation layer only): the page is transparent and sits in a regular glass view;
-        // index.html (html.glass) keeps the rail and the content column solid, so only the page column shows the glass.
-        // With Reduce Transparency or Increase Contrast the system draws this glass solid and the page paints every surface.
-        web.setValue(false, forKey: "drawsBackground")
-        let glass = NSGlassEffectView(frame: web.frame)
-        glass.style = .regular
-        glass.autoresizingMask = [.width, .height]
-        web.autoresizingMask = [.width, .height]
-        glass.contentView = web
         let box = NSView(frame: web.frame)
-        box.addSubview(glass)
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
-                                                          object: nil, queue: .main) { [weak self] _ in
-            guard let self else { return }
-            self.installPageScripts()   // later loads and reloads
-            self.web.evaluateJavaScript("document.documentElement.classList.toggle('glass', \(Self.glassOn))")
-        }
+        web.autoresizingMask = [.width, .height]
+        box.addSubview(web)
         nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
         let vc = NSViewController(); vc.view = box
@@ -227,28 +421,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         clipController.start()
         // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
         clipController.onChange = { [weak self] in self?.web.evaluateJavaScript("window.clipLoad && clipLoad()") }
-        clipController.onPickFromPage = { [weak self] in self?.popover.performClose(nil); NSApp.hide(nil) }
+        clipController.onPickFromPage = { [weak self] in self?.closePopover(reason: "pick"); NSApp.hide(nil) }
         // ⌃⇧T panel › Open in Dev Tools: open the panel on the tool that fits, with the value filled in.
         clipController.onOpenTool = { [weak self] tool, value in self?.openTool(tool, value) }
         startStats()
         startNow()
+        AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
     }
 
-    func applicationWillTerminate(_ n: Notification) { clipController.stop() }
+    func applicationWillTerminate(_ n: Notification) { clipController.stop(); UsageLog.shared.flush() }
 
     // MARK: Language
 
-    /// Liquid Glass in index.html (html.glass) unless the user asked for Reduce Transparency or Increase Contrast.
-    /// Decided here, not by a media query: WKWebView answers false to prefers-reduced-transparency whatever its value.
-    static var glassOn: Bool {
-        let w = NSWorkspace.shared
-        return !w.accessibilityDisplayShouldReduceTransparency && !w.accessibilityDisplayShouldIncreaseContrast
-    }
-
-    /// Scripts that run before each page's own code: the clipboard bridge, the display language and the glass switch.
+    /// Scripts that run before each page's own code: the clipboard bridge and the display language.
     /// Re-installed on a language change, then the pages reload and pick the new value up.
     func installPageScripts() {
         let lang = Lang.current.rawValue
+        let theme = AppSettings.load().theme
+        let themeJS = (theme != nil && AppSettings.themes.contains(theme!)) ? "window.APP_THEME = '\(theme!)';" : ""
         ucc.removeAllUserScripts()
         ucc.addUserScript(WKUserScript(source: """
           Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
@@ -256,7 +446,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             readText: () => window.webkit.messageHandlers.clip.postMessage({ read: true })
           }});
           window.APP_LANG = '\(lang)'; document.documentElement.lang = '\(lang)';
-          document.documentElement.classList.toggle('glass', \(Self.glassOn));
+          \(themeJS)
+          window.APP_HOTKEYS = \(Self.hotkeyJSON());
           """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // The NOW page keeps its own language in localStorage; set it before its modules read it.
         nowUcc.removeAllUserScripts()
@@ -267,6 +458,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func setLanguage(_ l: Lang) {
         guard l != Lang.current else { return }
         Lang.current = l
+        AppSettings.setLanguage(l.rawValue)
         installPageScripts()
         loaded = false
         web.reload()   // the hash keeps the open tab
@@ -325,12 +517,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     @objc func toggleShowQuota() { showQuota.toggle(); updateStatusImage(); refreshNowBadge() }
-    @objc func openNowTab() { switchTab("now"); show() }
+    @objc func openNowTab() { switchTab("now"); show(via: "menu") }
     @objc func openNowWindow() { NowClient.openDashboard() }
     @objc func restartNowServer() { NowClient.restartServer { [weak self] in self?.refreshNowBadge() } }
 
     /// The NOW tab holds a live connection that keeps the server scanning; drop it while the panel is closed.
     func popoverDidClose(_ n: Notification) {
+        logPopoverClose()
         closeNowView()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
     }
@@ -404,7 +597,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         v.navigationDelegate = self
         v.setValue(false, forKey: "drawsBackground")
         v.isHidden = true
-        box.addSubview(v)   // on top of the glass view that holds the main page
+        box.addSubview(v, positioned: .above, relativeTo: web)
         nowWeb = v
         return v
     }
@@ -418,7 +611,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         decisionHandler(.cancel)
         // Only the NOW page itself may use these doors, never a page it navigated to.
-        guard let page = w.url, page.host == "localhost", page.port.map(String.init) == NowConfig.port else { return }
+        guard let page = w.url, page.host == "localhost", page.port.map(String.init) == String(AppSettings.gatewayPort) else { return }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func param(_ name: String) -> String? { items.first { $0.name == name }?.value }
 
@@ -631,7 +824,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let quota = showQuota ? nowBadge : nil
         item.length = StatusImage.width(showStats: showStats, quota: quota) + 6
         item.button?.image = StatusImage.make(showStats: showStats, cpu: cpuText, ram: ramText, hot: showStats && hot, quota: quota)
-        item.button?.toolTip = "Dev Tools  (⌃⌥T) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "")
+        let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
+        item.button?.toolTip = "Dev Tools  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "")
     }
 
     @objc func toggleShowStats() { showStats.toggle(); updateStatusImage() }
@@ -642,15 +836,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     // Launching the app again (Dock, Spotlight) opens the panel.
-    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(); return false }
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(via: "reopen"); return false }
 
     @objc func clicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
     }
 
-    func toggle() { popover.isShown ? popover.performClose(nil) : show() }
+    private var vaultPushed = false
+    /// One pass per launch. Later reads of the same Vault name stay in memory and do not ask again.
+    func pushVaultOnce() {
+        guard !vaultPushed else { return }
+        vaultPushed = true
+        AiVaultPush.pushSaved()
+    }
 
-    func show() {
+    func toggle(via: String = "icon") {
+        if popover.isShown { closePopover(reason: via) } else { show(via: via) }
+    }
+
+    // MARK: Usage log of the popover (popover.open / popover.close). Tab ids only, never page content.
+    private var popoverOpenedAt: UInt64?
+    private var popoverVia = ""
+    private var popoverTabs: [String] = []
+    private var popoverCloseReason: String?
+
+    /// Closes the popover and records why. Closing by clicking outside or Esc has no call site: "outside".
+    func closePopover(reason: String) {
+        guard popover.isShown else { return }
+        popoverCloseReason = reason
+        popover.performClose(nil)
+    }
+
+    /// The page switched tab while the popover is open (UsageBridge).
+    func usageTab(_ tab: String) {
+        guard popoverOpenedAt != nil, popoverTabs.last != tab, popoverTabs.count < 40 else { return }
+        popoverTabs.append(tab)
+    }
+
+    private func logPopoverClose() {
+        guard let openedAt = popoverOpenedAt else { return }
+        var seen: [String] = []
+        for tab in popoverTabs where !seen.contains(tab) { seen.append(tab) }
+        UsageLog.shared.log("popover.close", ["ms": UsageClock.ms(since: openedAt), "via": popoverVia,
+                                              "reason": popoverCloseReason ?? "outside", "tabs": seen.joined(separator: " "),
+                                              "switches": max(popoverTabs.count - 1, 0)])
+        popoverOpenedAt = nil
+        popoverCloseReason = nil
+        popoverTabs = []
+    }
+
+    func show(via: String = "other") {
+        if !popover.isShown {
+            popoverOpenedAt = UsageClock.now()
+            popoverVia = via
+            popoverTabs = []
+            popoverCloseReason = nil
+            UsageLog.shared.log("popover.open", ["via": via])
+            web.evaluateJavaScript("document.body.dataset.tab") { [weak self] tab, _ in
+                guard let self, let tab = tab as? String, self.popoverTabs.isEmpty else { return }
+                self.popoverTabs = [tab]
+            }
+        }
         guard let b = item.button else { return }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
@@ -688,7 +934,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let quota = m.addItem(withTitle: L("Show Claude Quota in Menu Bar", "Hiện hạn mức Claude trên thanh menu"), action: #selector(toggleShowQuota), keyEquivalent: "")
         quota.state = showQuota ? .on : .off
         m.addItem(.separator())
-        m.addItem(withTitle: L("Open  (⌃⌥T)", "Mở  (⌃⌥T)"), action: #selector(openFromMenu), keyEquivalent: "")
+        let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
+        m.addItem(withTitle: L("Open  (\(openKey))", "Mở  (\(openKey))"), action: #selector(openFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("Reload", "Tải lại"), action: #selector(reload), keyEquivalent: "")
         m.addItem(.separator())
         m.addItem(languageItem())
@@ -730,8 +977,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         closedEvery = v
     }
 
-    @objc func openFromMenu() { show() }
-    @objc func openSystemTab() { switchTab("sys"); show() }
+    @objc func openFromMenu() { show(via: "menu") }
+    @objc func openSystemTab() { switchTab("sys"); show(via: "menu") }
     @objc func reload() { web.reloadFromOrigin() }
     @objc func toggleLogin() {
         do {
@@ -754,7 +1001,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        edit.addItem(withTitle: "Close", action: #selector(closePopover), keyEquivalent: "w").target = self
+        edit.addItem(withTitle: "Close", action: #selector(closePopoverFromMenu), keyEquivalent: "w").target = self
         edit.addItem(withTitle: "Reload", action: #selector(reload), keyEquivalent: "r").target = self
         NSApp.mainMenu = main
     }
@@ -816,12 +1063,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func probeLang(_ w: WKWebView) {
         if langProbe.step == 0 { langProbe.saved = UserDefaults.standard.object(forKey: Lang.key) }
         let js = "JSON.stringify({ lang: LANG, html: document.documentElement.lang, hash: location.hash, " +
-                 "tab: document.querySelector('#subnav a[data-tab=ts]').textContent.trim(), button: $('#langBtn').textContent, missing: STATIC_MISSING })"
+                 "tab: document.querySelector('#subnav a[data-tab=ts]').textContent.trim(), button: document.querySelector('#set-lang [aria-checked=true]').textContent.trim(), missing: STATIC_MISSING })"
         w.evaluateJavaScript(js) { [self] r, e in
             print("probe-lang \(langProbe.step):", r ?? e as Any, "· menu:", languageItem().title, "· native:", L("Copy", "Chép"))
             if langProbe.step == 0 {
                 langProbe.step = 1
-                w.evaluateJavaScript("location.hash = '#json'; $('#langBtn').click()")
+                w.evaluateJavaScript("location.hash = '#json'; document.querySelector('#set-lang [data-lang=\"' + (LANG === 'vi' ? 'en' : 'vi') + '\"]').click()")
             } else {
                 if let v = langProbe.saved { UserDefaults.standard.set(v, forKey: Lang.key) } else { UserDefaults.standard.removeObject(forKey: Lang.key) }
                 exit(0)
@@ -889,7 +1136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
-            show()
+            show(via: "url")
         }
     }
     func switchTab(_ t: String) { web.evaluateJavaScript("setTab('\(t)')") }
@@ -897,13 +1144,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// Fills a page tool with a value (window.openFromApp in index.html). The value goes in as a JSON string literal.
     func openTool(_ tool: String, _ value: String) {
         guard let data = try? JSONSerialization.data(withJSONObject: [tool, value]), let args = String(data: data, encoding: .utf8) else { return }
-        show()
+        show(via: "decodePanel")
         let js = "window.openFromApp && openFromApp(...\(args))"
         if loaded { web.evaluateJavaScript(js) } else { pendingJS = js }
     }
     var pendingJS: String?
 
-    @objc func closePopover() { popover.performClose(nil) }
+    @objc func closePopoverFromMenu() { closePopover(reason: "cmdW") }
 
     func registerHotKey() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -914,12 +1161,126 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
             guard key.signature == OSType(0x44455654) else { return OSStatus(eventNotHandledErr) }
             let me = Unmanaged<AppDelegate>.fromOpaque(ctx!).takeUnretainedValue()
-            DispatchQueue.main.async { me.toggle() }
+            DispatchQueue.main.async { me.toggle(via: "hotkey") }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
+        _ = registerOpen(HotkeyPrefs.binding(HotkeyPrefs.open))
+    }
+
+    /// Install the open-panel chord. The caller has already unregistered the previous one.
+    private func registerOpen(_ binding: HotkeyBinding) -> Bool {
+        var ref: EventHotKeyRef?
         let id = EventHotKeyID(signature: OSType(0x44455654), id: 1) // 'DEVT'
-        RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(controlKey | optionKey), id,
-                            GetApplicationEventTarget(), 0, &hotKey)
+        let status = RegisterEventHotKey(binding.keyCode, binding.carbonMods, id, GetApplicationEventTarget(), 0, &ref)
+        guard status == noErr, let ref else { return false }
+        hotKey = ref
+        return true
+    }
+
+    /// Swap the open-panel chord. A rejection from macOS puts the previous chord back and saves nothing.
+    private func tryRebindOpen(_ next: HotkeyBinding) -> Bool {
+        let previous = HotkeyPrefs.binding(HotkeyPrefs.open)
+        if let hotKey { UnregisterEventHotKey(hotKey); self.hotKey = nil }
+        if registerOpen(next) {
+            HotkeyPrefs.save(HotkeyPrefs.open, next)
+            updateStatusImage()
+            return true
+        }
+        _ = registerOpen(previous)
+        return false
+    }
+
+    private func applyHotkey(_ body: [String: Any]) -> [String: Any] {
+        let resetting = body["reset"] as? String
+        let id = resetting ?? (body["id"] as? String) ?? ""
+        guard HotkeyPrefs.ids.contains(id) else { return ["ok": false, "reason": "bad"] }
+        let next = resetting != nil ? HotkeyPrefs.fallback(id) : HotkeyPrefs.parse(body)
+        guard let next else { return ["ok": false, "reason": "bad"] }
+        if HotkeyPrefs.conflicts(id, next) {
+            return ["ok": false, "reason": "same", "hotkeys": HotkeyPrefs.snapshot()]
+        }
+        let ok: Bool
+        switch id {
+        case HotkeyPrefs.open: ok = tryRebindOpen(next)
+        case HotkeyPrefs.clip, HotkeyPrefs.translate: ok = clipController.tryRebind(id, to: next)
+        default:
+            HotkeyPrefs.save(id, next)
+            ok = true
+        }
+        if ok { AppSettings.setHotkeys(HotkeyPrefs.snapshot()) }
+        return ["ok": ok, "reason": ok ? "ok" : "taken", "hotkeys": HotkeyPrefs.snapshot()]
+    }
+
+    private func handleCfg(_ body: [String: Any]) -> [String: Any] {
+        if body["read"] as? Bool == true {
+            return [
+                "ok": true,
+                "gatewayPort": AppSettings.gatewayPort,
+                "mcpUrl": AppSettings.mcpURL,
+                "running": nowBadge.live,   // last badge poll reached the server
+            ]
+        }
+        if let theme = body["theme"] as? String {
+            guard AppSettings.themes.contains(theme) else { return ["ok": false, "error": "theme"] }
+            AppSettings.setTheme(theme)
+            return ["ok": true]
+        }
+        if body["restart"] as? String == "gateway" {
+            NowClient.restartServer { [weak self] in self?.refreshNowBadge() }
+            return ["ok": true]
+        }
+        if body["save"] as? Bool == true {
+            guard let gateway = intField(body["gatewayPort"]) else {
+                return ["ok": false, "error": "port"]
+            }
+            return AppSettings.setGatewayPort(gateway)
+        }
+        return ["ok": false]
+    }
+
+    private func intField(_ raw: Any?) -> Int? {
+        if let n = raw as? Int { return n }
+        if let n = raw as? NSNumber { return n.intValue }
+        return nil
+    }
+
+    /// File settings đổi từ MCP hoặc từ một lần ghi khác. Không ghi lại file.
+    private func applyLive(_ stored: AppSettings.Stored) {
+        if let hotkeys = stored.hotkeys { applyStoredHotkeys(hotkeys) }
+        if let raw = stored.language, let lang = Lang(rawValue: raw), lang != Lang.current {
+            Lang.current = lang
+            installPageScripts()
+            loaded = false
+            web.reload()
+            if let v = nowWeb, !v.isHidden { v.reload() }
+            refreshNowBadge()
+            return
+        }
+        if let theme = stored.theme, AppSettings.themes.contains(theme),
+           let data = try? JSONSerialization.data(withJSONObject: [theme]),
+           let json = String(data: data, encoding: .utf8) {
+            web.evaluateJavaScript("window.paintTheme && paintTheme(\(json)[0], false)")
+        }
+    }
+
+    private func applyStoredHotkeys(_ raw: [String: [String: Any]]) {
+        for id in HotkeyPrefs.ids {
+            guard let body = raw[id], let next = HotkeyPrefs.parse(body) else { continue }
+            if HotkeyPrefs.binding(id) == next { continue }
+            if HotkeyPrefs.conflicts(id, next) { continue }
+            switch id {
+            case HotkeyPrefs.open: _ = tryRebindOpen(next)
+            case HotkeyPrefs.clip, HotkeyPrefs.translate: _ = clipController.tryRebind(id, to: next)
+            default: HotkeyPrefs.save(id, next)
+            }
+        }
+        web.evaluateJavaScript("window.APP_HOTKEYS = \(Self.hotkeyJSON()); if (window.loadHot) { HOT = loadHot(); paintKeys() }")
+    }
+
+    private static func hotkeyJSON() -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: HotkeyPrefs.snapshot()),
+              let text = String(data: data, encoding: .utf8) else { return "{}" }
+        return text
     }
 }
 

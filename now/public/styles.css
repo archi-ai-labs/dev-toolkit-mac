@@ -313,7 +313,7 @@ button { font: inherit; color: inherit; background: none; border: none; margin: 
 
 .pulse {
   display: flex; align-items: center; gap: 7px; flex: none;
-  font: 500 12px var(--sans); color: var(--text-2);
+  font: 500 12px var(--sans); color: var(--text-2); text-decoration: none;
   background: none; border: 1px solid var(--border); padding: 5px 10px; cursor: pointer;
   border-radius: 999px; transition: background 0.12s, color 0.12s;
 }

@@ -29,7 +29,7 @@ struct NowBadge {
 
 /// Talks to the NOW server (now/server.js), which runs on its own under launchd.
 enum NowClient {
-    static let base = "http://localhost:\(NowConfig.port)"
+    static var base: String { "http://localhost:\(AppSettings.gatewayPort)" }
     static let serviceLabel = "io.github.archi-ai-labs.now-dash"
 
     static func fetchBadge(_ done: @escaping (NowBadge) -> Void) {

@@ -7,6 +7,7 @@ final class TranslatePanelWindow: NSPanel {
     var onEscape: (() -> Void)?
     var onCopy: (() -> Void)?
     var onDigit: ((Int) -> Void)?
+    var onLetter: ((Character) -> Bool)?   // true when the panel used the key (O, N open explorer links)
     var hasTextSelection: () -> Bool = { false }
 
     override var canBecomeKey: Bool { true }
@@ -26,6 +27,7 @@ final class TranslatePanelWindow: NSPanel {
                 if !command, let ch = event.charactersIgnoringModifiers, let n = Int(ch), (1...9).contains(n) {
                     onDigit?(n); return
                 }
+                if !command, let c = event.charactersIgnoringModifiers?.lowercased().first, onLetter?(c) == true { return }
             }
         }
         super.sendEvent(event)
@@ -46,11 +48,27 @@ final class SolidPanelView: NSView {
 
 /// Coloured band at the top: teal when translating, indigo when decoding. It says what the panel is doing
 /// before anything is read, and holds the panel-wide tools (engine switch, open in Dev Tools, pin, close).
+/// The band is the drag handle: the window is borderless, so there is no title bar to grab.
 final class PanelHeaderView: NSView {
     var colors: (NSColor, NSColor) = (.black, .black) { didSet { needsDisplay = true } }
     override var isFlipped: Bool { true }
     override func draw(_ dirtyRect: NSRect) {
         NSGradient(starting: colors.0, ending: colors.1)?.draw(in: bounds, angle: 0)
+    }
+
+    /// Buttons and the engine switch keep their clicks. The title and the empty band move the window.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let hit = super.hitTest(point) else { return nil }
+        var view: NSView? = hit
+        while let current = view, current !== self {
+            if current is NSButton || current is NSSegmentedControl { return hit }
+            view = current.superview
+        }
+        return self
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
     }
 }
 
@@ -152,7 +170,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private let headerIcon = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
-    private let engineSwitch = NSSegmentedControl(labels: ["Apple", "Claude Haiku"], trackingMode: .selectOne, target: nil, action: nil)
+    private let engineSwitch = NSSegmentedControl(labels: ["Apple", "Haiku", "OpenRouter"], trackingMode: .selectAny, target: nil, action: nil)
     private let openButton = NSButton()
     private let pinButton = NSButton()
     private let closeButton = NSButton()
@@ -162,27 +180,32 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private let speech = AVSpeechSynthesizer()
 
     private var source = ""
-    private var engine: TranslateEngine?
+    private var chosen: [TranslateEngine] = [.apple]
+    private var slots: [TranslateSlot] = []
     private var entry: DictEntry?
-    private var translation: String?
-    private var terms: [HaikuAPI.Term] = []
     private var error: String?
-    private var startedAt = Date()
-    private var elapsed: TimeInterval?
+    private var direction = ""
+    private var speechCode = "en-US"
+    private var notice: String?
     private var decoded: Decoded?
     private var rows: [PanelRowView] = []
     private var pinned = false
     private var primaryActions: [ObjectIdentifier: () -> Void] = [:]
+    private var suppressEngineChange = false
+
+    var isShowing: Bool { panel.isVisible }
+    var currentSource: String { source }
 
     /// Called with the text the user copies (main result, a row, the dictionary entry).
     var onCopy: ((String) -> Void)?
-    /// The user switched Apple ⇄ Claude Haiku in the header: translate the same text again.
-    /// Until the controller sets it, the switch is hidden (no control that does nothing).
-    var onEngine: ((TranslateEngine, String) -> Void)?
+    /// The highlighted models changed. Translate the same text with that set.
+    var onEngines: (([TranslateEngine], String) -> Void)?
     /// "Open in Dev Tools" on a decoded value; the button is hidden until this is set.
     var onOpen: ((Decoded, String) -> Void)?
+    /// Whether "Open in Dev Tools" has a page for this kind.
+    var canOpen: (Decoded) -> Bool = { _ in true }
 
-    static let width: CGFloat = 500
+    static let width: CGFloat = 560
     private static let maxBody: CGFloat = 470
     private static let maxSource = 2_000
     private static let headerHeight: CGFloat = 46
@@ -229,28 +252,38 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
 
     // MARK: Public
 
-    func showLoading(source: String, engine: TranslateEngine, entry: DictEntry? = nil) {
-        self.source = source; self.engine = engine; self.entry = entry
-        translation = nil; terms = []; error = nil; elapsed = nil; startedAt = Date(); decoded = nil
-        render(resetPosition: !panel.isVisible || !pinned)
+    func showSlots(source: String, slots: [TranslateSlot], entry: DictEntry?, direction: String, speech: String, notice: String?) {
+        let place = !panel.isVisible || (!pinned && self.source != source)
+        self.source = source
+        self.slots = slots
+        self.chosen = slots.map(\.engine)
+        self.entry = entry
+        self.direction = direction
+        self.speechCode = speech
+        self.notice = notice
+        self.error = nil
+        self.decoded = nil
+        render(resetPosition: place)
     }
 
     /// A machine value (timestamp, JWT, Base64, JSON…) was selected: show it decoded instead of translated.
-    func showDecoded(source: String, _ d: Decoded) {
-        self.source = source; entry = nil; translation = nil; terms = []; error = nil; elapsed = nil; decoded = d
+    /// `takeKeys: false` shows the panel without the keyboard (opened by a selection, not by the user): typing
+    /// stays in their app, and `closeIfPassive()` drops it on their next click elsewhere.
+    func showDecoded(source: String, _ d: Decoded, takeKeys: Bool = true) {
+        self.source = source; entry = nil; slots = []; error = nil; notice = nil; decoded = d
+        self.takeKeys = takeKeys
         render(resetPosition: !panel.isVisible || !pinned)
     }
 
-    func showResult(_ text: String, terms: [HaikuAPI.Term] = []) {
-        translation = text; self.terms = terms; error = nil; decoded = nil
-        elapsed = Date().timeIntervalSince(startedAt)
-        render(resetPosition: false)
+    private var takeKeys = true
+
+    func closeIfPassive() {
+        if panel.isVisible, !panel.isKeyWindow, !pinned { close() }
     }
 
-    func showError(_ message: String, source: String? = nil, engine: TranslateEngine? = nil) {
-        if let engine { self.engine = engine }
+    func showError(_ message: String, source: String? = nil) {
         if let source { self.source = source } else if !panel.isVisible { self.source = ""; entry = nil }
-        translation = nil; terms = []; error = message; elapsed = nil; decoded = nil
+        slots = []; error = message; notice = nil; decoded = nil
         render(resetPosition: !panel.isVisible)
     }
 
@@ -262,6 +295,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     // MARK: Content
 
     private func render(resetPosition: Bool) {
+        defer { takeKeys = true }
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         rows = []; primaryActions = [:]
         if let d = decoded { renderDecoded(d) } else { renderTranslation() }
@@ -277,13 +311,12 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private func renderTranslation() {
         header.colors = Palette.tealBand
         headerIcon.image = NSImage(systemSymbolName: "character.bubble", accessibilityDescription: nil)
-        titleLabel.stringValue = L("English → Vietnamese", "Anh → Việt")
-        subtitleLabel.stringValue = engine == .haiku ? L("sent to Anthropic", "gửi lên Anthropic") : L("offline, stays on this Mac", "offline, không rời máy")
-        engineSwitch.isHidden = onEngine == nil
-        engineSwitch.selectedSegment = engine == .haiku ? 1 : 0
+        titleLabel.stringValue = direction.isEmpty ? L("Translate", "Dịch") : direction
+        subtitleLabel.stringValue = L("Word by word. Other readings sit on each cloud model.", "Sát từng từ. Góc dịch khác nằm ở từng model cloud.")
         openButton.isHidden = true
-        hintLabel.stringValue = translation != nil ? L("↩ or ⌘C: copy translation  ·  Esc: close", "↩ hoặc ⌘C: chép bản dịch  ·  Esc: đóng")
-                                                   : L("Esc: close", "Esc: đóng")
+        let ready = slots.contains { $0.text != nil }
+        setHint(ready ? [(["↩", "⌘C"], L("copy the first translation", "chép bản dịch đầu")), (["Esc"], L("close", "đóng"))]
+                      : [(["Esc"], L("close", "đóng"))])
 
         if !source.isEmpty {
             let words = source.split(whereSeparator: \.isWhitespace).count
@@ -293,31 +326,19 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
                     body: [Self.wrapping(shown.trimmingCharacters(in: .whitespacesAndNewlines), size: 13, color: Palette.soft, width: inner)])
         }
 
-        if let error {
-            addCard(title: L("Translation", "Bản dịch"), accent: Palette.warn, tools: [],
-                    body: [Self.wrapping("⚠︎ " + error, size: 13.5, color: Palette.warn, width: inner)])
-        } else if let translation {
-            let copy = primaryButton(L("Copy", "Chép"), accent: Palette.tealFill) { [weak self] in self?.copyMain() }
-            let title = L("Translation", "Bản dịch") + (elapsed.map { $0 >= 0.05 ? " · " + seconds($0) : "" } ?? "")
-            addCard(title: title, accent: Palette.teal, tools: [copy],
-                    body: [Self.wrapping(translation, size: 16, weight: .semibold, color: Palette.ink, width: inner)])
+        if let notice {
+            addCard(title: nil, accent: Palette.teal, tools: [], body: [Self.wrapping(notice, size: 14, color: Palette.ink, width: inner)])
+        } else if slots.isEmpty {
+            let body = Self.wrapping("⚠︎ " + (error ?? L("Translating…", "Đang dịch…")), size: 13.5, color: error == nil ? Palette.quiet : Palette.warn, width: inner)
+            addCard(title: nil, accent: error == nil ? Palette.teal : Palette.warn, tools: [], body: [body])
         } else {
-            addCard(title: L("Translation", "Bản dịch"), accent: Palette.teal, tools: [],
-                    body: [Self.wrapping(L("Translating…", "Đang dịch…"), size: 14, color: Palette.quiet, width: inner)])
+            addEngineSwitch()
+            for slot in slots { addModelCard(slot) }
         }
 
         if let entry {
-            let copy = iconButton("doc.on.doc", L("Copy dictionary entry", "Chép mục từ điển"), #selector(copyDictionary))
-            addCard(title: L("Lạc Việt dictionary", "Từ điển Lạc Việt"), tools: [copy], body: [dictionaryField(entry)])
-        }
-        if !terms.isEmpty {
-            let s = NSMutableAttributedString()
-            for (i, t) in terms.enumerated() {
-                if i > 0 { s.append(Self.attr("\n", size: 6, color: .clear)) }
-                s.append(Self.attr(t.term, size: 13, color: Palette.ink, weight: .semibold))
-                s.append(Self.attr("  " + t.meaning, size: 13, color: Palette.soft))
-            }
-            addCard(title: L("Hard terms", "Giải thích từ khó"), tools: [], body: [Self.wrapping(s, width: inner)])
+            let copyEntry = iconButton("doc.on.doc", L("Copy dictionary entry", "Chép mục từ điển"), #selector(copyDictionary))
+            addCard(title: L("Lạc Việt dictionary", "Từ điển Lạc Việt"), tools: [copyEntry], body: [dictionaryField(entry)])
         }
     }
 
@@ -327,10 +348,11 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         titleLabel.stringValue = L("Decode", "Giải mã")
         subtitleLabel.stringValue = d.kind
         engineSwitch.isHidden = true
-        openButton.isHidden = onOpen == nil
+        openButton.isHidden = onOpen == nil || !canOpen(d)   // only kinds with a page tool (time, JWT, JSON…)
 
         let shown = source.count > 400 ? String(source.prefix(400)) + "…" : source
         addCard(title: L("Original", "Gốc"), tools: [], body: [Self.wrapping(shown, size: 12.5, color: Palette.soft, mono: true, width: inner)])
+        if let c = d.swatch, c.count == 4 { addSwatch(NSColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: c[3])) }
 
         // The main card holds what ↩ copies: the first row when that is the copy target (a time), otherwise the
         // whole copy target (JWT payload, formatted JSON, decoded text) under its own name.
@@ -342,10 +364,14 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let copy = primaryButton(L("Copy", "Chép"), accent: Palette.indigoFill) { [weak self] in self?.copyMain() }
         addCard(title: mainTitle, accent: Palette.indigo, tools: [copy],
                 body: [Self.wrapping(mainValue, size: long ? 12.5 : 15, weight: long ? .regular : .semibold, color: Palette.ink, mono: true, width: inner)])
+        if !d.links.isEmpty { addLinks(d.links, caution: d.caution) }
         let rest = isMain ? Array(d.rows.dropFirst()) : d.rows.filter { $0.value != d.copy }
         let n = min(rest.count, 9)
-        hintLabel.stringValue = L("↩ copy \(d.copyLabel)", "↩ chép \(d.copyLabel)")
-            + (n > 0 ? L("  ·  1–\(n): copy a row", "  ·  1–\(n): chép dòng") : "") + L("  ·  Esc: close", "  ·  Esc: đóng")
+        var hint: [(keys: [String], text: String)] = [(["↩"], L("copy \(d.copyLabel)", "chép \(d.copyLabel)"))]
+        for l in d.links { if let k = l.key { hint.append(([k], l.title.components(separatedBy: " · ")[0])) } }
+        if n > 0 { hint.append((n > 1 ? ["1", "\(n)"] : ["1"], L("copy a row", "chép dòng"))) }
+        hint.append((["Esc"], L("close", "đóng")))
+        setHint(hint)
         guard !rest.isEmpty else { return }
         let list = NSStackView()
         list.orientation = .vertical; list.spacing = 0; list.alignment = .leading
@@ -392,7 +418,137 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         return Self.wrapping(out, width: inner)
     }
 
-    private static func symbol(for kind: String) -> String {
+    /// Explorer links for the decoded value: one line per thing it could be, a full-width button per network.
+    /// Opened in the browser only on click (or O / N); the app never fetches them.
+    private func addLinks(_ links: [Decoded.Link], caution: String?) {
+        var body: [NSView] = []
+        var targets: [String] = []
+        for l in links where !targets.contains(l.target) { targets.append(l.target) }
+        for target in targets {
+            let line = NSStackView()
+            line.orientation = .horizontal; line.spacing = 8; line.alignment = .centerY
+            line.distribution = .fill
+            let name = Self.label(target, size: 13, weight: .semibold, color: Palette.ink)
+            name.widthAnchor.constraint(equalToConstant: 104).isActive = true
+            line.addArrangedSubview(name)
+            let buttons = NSStackView()
+            buttons.orientation = .horizontal; buttons.spacing = 8; buttons.distribution = .fillEqually
+            for link in links where link.target == target {
+                let title = link.title
+                let b = NSButton(title: title, target: self, action: #selector(linkPressed(_:)))
+                b.bezelStyle = .push
+                b.controlSize = .large
+                // [globe] Tronscan · mainnet ↗: a web page opens. Its key (O / N) is in the footer and the tooltip.
+                let t = NSMutableAttributedString()
+                t.append(Self.symbol(link.symbol, size: 12.5))
+                t.append(NSAttributedString(string: "  " + title + "  ", attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: Palette.ink]))
+                t.append(Self.symbol("arrow.up.right", size: 10.5, color: Palette.quiet))
+                b.attributedTitle = t
+                b.toolTip = link.url.replacingOccurrences(of: "reveal:", with: "") + (link.key.map { L("\nKey: \($0)", "\nPhím \($0)") } ?? "")
+                b.setAccessibilityLabel(L("Open \(target) with \(title)", "Mở \(target) bằng \(title)"))
+                primaryActions[ObjectIdentifier(b)] = { [weak self] in self?.open(link) }
+                buttons.addArrangedSubview(b)
+            }
+            line.addArrangedSubview(buttons)
+            line.translatesAutoresizingMaskIntoConstraints = false
+            line.widthAnchor.constraint(equalToConstant: inner).isActive = true
+            body.append(line)
+        }
+        if let caution {
+            let s = NSMutableAttributedString()
+            s.append(Self.attr("⚠︎ ", size: 12.5, color: Palette.warn, weight: .semibold))
+            s.append(Self.attr(caution, size: 12.5, color: Palette.warn))
+            body.append(Self.wrapping(s, width: inner))
+        }
+        addCard(title: links.allSatisfy(\.isWeb) ? L("Open in the browser", "Mở trên trình duyệt") : L("Open", "Mở"), tools: [], body: body)
+    }
+    /// A sample of the decoded colour, on a checkerboard so transparency shows.
+    private func addSwatch(_ color: NSColor) {
+        let v = NSView()
+        v.wantsLayer = true
+        v.layer?.cornerRadius = 8
+        v.layer?.masksToBounds = true
+        let checker = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { r in
+            NSColor(white: 0.85, alpha: 1).setFill(); r.fill()
+            NSColor(white: 1, alpha: 1).setFill()
+            NSRect(x: 0, y: 0, width: 6, height: 6).fill(); NSRect(x: 6, y: 6, width: 6, height: 6).fill()
+            return true
+        }
+        v.layer?.backgroundColor = NSColor(patternImage: checker).cgColor
+        let fill = CALayer()
+        fill.backgroundColor = color.cgColor
+        fill.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        fill.frame = NSRect(x: 0, y: 0, width: inner, height: 48)
+        v.layer?.addSublayer(fill)
+        v.translatesAutoresizingMaskIntoConstraints = false
+        v.widthAnchor.constraint(equalToConstant: inner).isActive = true
+        v.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        v.setAccessibilityElement(true)
+        v.setAccessibilityLabel(L("Colour sample", "Ô màu mẫu"))
+        addCard(title: nil, tools: [], body: [v])
+    }
+
+    /// The footer: each shortcut drawn as a key with a border, then what it does.
+    private func setHint(_ items: [(keys: [String], text: String)]) {
+        let out = NSMutableAttributedString()
+        let text: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.quiet]
+        for (i, item) in items.enumerated() {
+            if i > 0 { out.append(NSAttributedString(string: "     ", attributes: text)) }
+            for (k, key) in item.keys.enumerated() {
+                if k > 0 { out.append(NSAttributedString(string: key.count == 1 && Int(key) != nil ? "–" : " ", attributes: text)) }
+                let a = NSTextAttachment()
+                a.image = Self.keycap(key)
+                a.bounds = NSRect(x: 0, y: -4, width: a.image!.size.width, height: a.image!.size.height)
+                out.append(NSAttributedString(attachment: a))
+            }
+            out.append(NSAttributedString(string: " " + item.text, attributes: text))
+        }
+        hintLabel.attributedStringValue = out
+    }
+
+    /// A key as on a keyboard: the label in a rounded square. Drawn when shown, so it follows light and dark mode.
+    static func keycap(_ key: String, height: CGFloat = 16) -> NSImage {
+        let font = NSFont.systemFont(ofSize: key.count > 1 ? 9.5 : 10.5, weight: .semibold)
+        let label = NSAttributedString(string: key, attributes: [.font: font, .foregroundColor: Palette.soft])
+        let width = max(height, ceil(label.size().width) + 8)
+        return NSImage(size: NSSize(width: width, height: height), flipped: false) { r in
+            let box = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 4, yRadius: 4)
+            Palette.card.setFill(); box.fill()
+            Palette.quiet.withAlphaComponent(0.7).setStroke(); box.lineWidth = 1; box.stroke()
+            let size = label.size()
+            label.draw(at: NSPoint(x: (r.width - size.width) / 2, y: (r.height - size.height) / 2 + 0.5))
+            return true
+        }
+    }
+
+    private static func symbol(_ name: String, size: CGFloat, color: NSColor = Palette.ink) -> NSAttributedString {
+        let a = NSTextAttachment()
+        a.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: size, weight: .medium).applying(.init(paletteColors: [color])))
+        if let img = a.image { a.bounds = NSRect(x: 0, y: -2, width: img.size.width, height: img.size.height) }
+        return NSAttributedString(attachment: a)
+    }
+
+    @objc private func linkPressed(_ sender: NSButton) { primaryActions[ObjectIdentifier(sender)]?() }
+
+    private func open(_ link: Decoded.Link) {
+        if link.url.hasPrefix("reveal:") {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: String(link.url.dropFirst(7)))])
+        } else if let url = URL(string: link.url) {
+            NSWorkspace.shared.open(url)
+        }
+        if !pinned { close() }
+    }
+
+    static func symbol(for kind: String) -> String {
+        let k = kind.lowercased()
+        if k.hasPrefix("colour") || k.hasPrefix("màu") { return "paintpalette" }
+        if k.contains("path") || k.contains("đường dẫn") { return "doc.text.magnifyingglass" }
+        if k.hasPrefix("date") || k.hasPrefix("ngày giờ") { return "calendar" }
+        if k.hasPrefix("object") { return "curlybraces" }
+        if k.contains("block") { return "cube" }
+        if k.contains("giao dịch") || k.contains("transaction") { return "arrow.left.arrow.right" }
+        if kind.contains("TRON") { return "wallet.pass" }
         if kind.hasPrefix("Timestamp") || kind.hasPrefix("Mongo") { return "clock" }
         if kind.hasPrefix("JWT") { return "key" }
         if kind.contains("JSON") { return "curlybraces" }
@@ -401,6 +557,51 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     }
 
     // MARK: Building blocks
+
+    /// The model row sits above the result cards. Original and Lạc Việt are separate and do not follow a model.
+    private func addEngineSwitch() {
+        engineSwitch.isHidden = onEngines == nil
+        suppressEngineChange = true
+        let on = Set(chosen)
+        for i in 0..<engineSwitch.segmentCount {
+            engineSwitch.setSelected(on.contains(TranslateEngine.from(segment: i)), forSegment: i)
+        }
+        suppressEngineChange = false
+        engineSwitch.constraints.filter { $0.firstAttribute == .width }.forEach { $0.isActive = false }
+        engineSwitch.widthAnchor.constraint(equalToConstant: inner).isActive = true
+        let note = Self.label(L("Every highlighted model translates.", "Mỗi model đang bật đều được dịch."), size: 11, color: Palette.quiet)
+        addCard(title: nil, tools: [], body: [note, engineSwitch])
+    }
+
+    private func addModelCard(_ slot: TranslateSlot) {
+        let body: NSView
+        let accent: NSColor
+        if let message = slot.error {
+            body = Self.wrapping("⚠︎ " + message, size: 13.5, color: Palette.warn, width: inner)
+            accent = Palette.warn
+        } else if let text = slot.text {
+            body = Self.wrapping(text, size: 16, weight: .semibold, color: Palette.ink, width: inner)
+            accent = Palette.teal
+        } else {
+            body = Self.wrapping(L("Translating…", "Đang dịch…"), size: 14, color: Palette.quiet, width: inner)
+            accent = Palette.teal
+        }
+        var parts = [body]
+        if !slot.terms.isEmpty {
+            let s = NSMutableAttributedString()
+            s.append(Self.attr(L("Other readings", "Góc dịch khác"), size: 11, color: Palette.quiet, weight: .semibold))
+            for t in slot.terms {
+                s.append(Self.attr("\n", size: 6, color: .clear))
+                s.append(Self.attr(t.term, size: 13, color: Palette.ink, weight: .semibold))
+                s.append(Self.attr("  " + t.meaning, size: 13, color: Palette.soft))
+            }
+            parts.append(Self.wrapping(s, width: inner))
+        }
+        let copy = slot.text.map { text in
+            primaryButton(L("Copy", "Chép"), accent: Palette.tealFill) { [weak self] in self?.onCopy?(text) }
+        }
+        addCard(title: slot.engine.chip, accent: accent, tools: copy.map { [$0] } ?? [], body: parts)
+    }
 
     private func addCard(title: String?, accent: NSColor? = nil, tools: [NSView], body: [NSView], inset: CGFloat = 12) {
         let card = PanelCardView()
@@ -499,7 +700,9 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     // MARK: Actions
 
     private func copyMain() {
-        if let decoded { onCopy?(decoded.copy) } else if let translation { onCopy?(translation) } else { return }
+        if let decoded { onCopy?(decoded.copy) }
+        else if let text = slots.first(where: { $0.text != nil })?.text { onCopy?(text) }
+        else { return }
         if !pinned { close() }
     }
 
@@ -516,14 +719,27 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     @objc private func speakSource() {
         if speech.isSpeaking { speech.stopSpeaking(at: .immediate); return }
         let u = AVSpeechUtterance(string: String(source.prefix(600)))
-        u.voice = AVSpeechSynthesisVoice(language: "en-US")   // the source is always English
+        u.voice = AVSpeechSynthesisVoice(language: speechCode)
         speech.speak(u)
     }
 
     @objc private func engineChanged() {
-        let e: TranslateEngine = engineSwitch.selectedSegment == 1 ? .haiku : .apple
-        guard e != engine, !source.isEmpty else { return }
-        onEngine?(e, source)
+        if suppressEngineChange || source.isEmpty { return }
+        var picked: [TranslateEngine] = []
+        for i in 0..<engineSwitch.segmentCount where engineSwitch.isSelected(forSegment: i) {
+            picked.append(TranslateEngine.from(segment: i))
+        }
+        if picked.isEmpty {
+            suppressEngineChange = true
+            let on = Set(chosen)
+            for i in 0..<engineSwitch.segmentCount {
+                engineSwitch.setSelected(on.contains(TranslateEngine.from(segment: i)), forSegment: i)
+            }
+            suppressEngineChange = false
+            return
+        }
+        guard picked != chosen else { return }
+        onEngines?(picked, source)
     }
 
     @objc private func openInDevTools() {
@@ -550,6 +766,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = false
         panel.isReleasedWhenClosed = false
+        panel.isMovable = true
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -557,6 +774,12 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.onEscape = { [weak self] in self?.close() }
         panel.onCopy = { [weak self] in self?.copyMain() }
+        panel.onLetter = { [weak self] c in
+            guard let self, let d = self.decoded, !d.links.isEmpty else { return false }
+            guard let link = d.links.first(where: { $0.key?.lowercased() == String(c) }) else { return false }
+            self.open(link)
+            return true
+        }
         panel.onDigit = { [weak self] n in
             guard let self, n <= self.rows.count else { return }
             self.rows[n - 1].copyNow()
@@ -578,12 +801,14 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         subtitleLabel.lineBreakMode = .byTruncatingTail
         subtitleLabel.setContentCompressionResistancePriority(.init(200), for: .horizontal)
         engineSwitch.target = self; engineSwitch.action = #selector(engineChanged)
-        engineSwitch.controlSize = .small
-        engineSwitch.appearance = NSAppearance(named: .darkAqua)          // white labels on the band
-        engineSwitch.selectedSegmentBezelColor = NSColor.white.withAlphaComponent(0.3)
-        engineSwitch.setAccessibilityLabel(L("Translator", "Bộ dịch"))
-        engineSwitch.setToolTip(L("Translate on this Mac with Apple", "Dịch tại máy bằng Apple"), forSegment: 0)
-        engineSwitch.setToolTip(L("Send to Claude Haiku: better wording, explains hard terms", "Gửi lên Claude Haiku: dịch hay hơn, kèm giải thích từ khó"), forSegment: 1)
+        engineSwitch.controlSize = .regular
+        engineSwitch.segmentDistribution = .fillEqually
+        engineSwitch.translatesAutoresizingMaskIntoConstraints = false
+        engineSwitch.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        engineSwitch.setAccessibilityLabel(L("Translation models. Every highlighted model translates.", "Model dịch. Mỗi model đang bật đều được dịch."))
+        engineSwitch.setToolTip(L("On or off. Every highlighted model translates.", "Bật hoặc tắt. Mỗi model đang bật đều được dịch."), forSegment: 0)
+        engineSwitch.setToolTip(L("On or off. Every highlighted model translates.", "Bật hoặc tắt. Mỗi model đang bật đều được dịch."), forSegment: 1)
+        engineSwitch.setToolTip(L("On or off. Every highlighted model translates.", "Bật hoặc tắt. Mỗi model đang bật đều được dịch."), forSegment: 2)
         let headerButtons: [(NSButton, String, String, Selector)] = [
             (openButton, "arrow.up.forward.square", L("Open in Dev Tools", "Mở trong Dev Tools"), #selector(openInDevTools)),
             (pinButton, "pin", L("Pin (stays open)", "Ghim bảng (không tự đóng)"), #selector(togglePin)),
@@ -601,7 +826,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
             b.heightAnchor.constraint(equalToConstant: 28).isActive = true
         }
         let flex = NSView(); flex.setContentHuggingPriority(.init(1), for: .horizontal)
-        let bar = NSStackView(views: [headerIcon, titleLabel, subtitleLabel, flex, engineSwitch, openButton, pinButton, closeButton])
+        let bar = NSStackView(views: [headerIcon, titleLabel, subtitleLabel, flex, openButton, pinButton, closeButton])
         bar.orientation = .horizontal; bar.spacing = 7; bar.alignment = .centerY
         bar.setCustomSpacing(10, after: subtitleLabel)
         bar.edgeInsets = NSEdgeInsets(top: 0, left: 14, bottom: 0, right: 8)
@@ -673,7 +898,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         panel.setFrame(frame, display: true)
         header.needsDisplay = true
         scrollView.documentView?.scroll(.zero)
-        panel.makeKeyAndOrderFront(nil)
+        if takeKeys { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
     }
 
     private static func originNearMouse(size: NSSize) -> NSPoint {

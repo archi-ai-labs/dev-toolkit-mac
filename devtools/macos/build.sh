@@ -16,12 +16,15 @@ swiftc -O -target $target -o "$tmp/run-tests" "$here"/Stats/Stats.swift "$here"/
 "$tmp/run-tests"
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
 swiftc -O -target $app_target -o "$tmp/run-clip-tests" "$here/Lang.swift" "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
-  "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/SelectionDecode.swift \
+  "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift \
   "$here/Tests/Clip/main.swift"
 "$tmp/run-clip-tests"
 # Open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.
 swiftc -O -target $app_target -o "$tmp/run-port-tests" "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
 "$tmp/run-port-tests"
+# Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
+swiftc -O -target $app_target -o "$tmp/run-usage-tests" "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
+"$tmp/run-usage-tests"
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
 #    NOW's status colours are read from its stylesheet at build time (Now/make-tones.py stops the build if it can't).
@@ -36,7 +39,7 @@ enum NowConfig {
 SWIFT
 swiftc -O -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
   "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
-  -framework AppKit -framework WebKit -framework Carbon \
+  -framework AppKit -framework WebKit -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
 
 # 2. Widget extension. Compiled in two steps so the compiler emits the constant values that

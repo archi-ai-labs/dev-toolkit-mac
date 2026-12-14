@@ -1,0 +1,140 @@
+import http from 'node:http';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { z } from 'zod';
+
+import { configKeys, configRename, configSet, configSetType, readFull } from '../src/config-doc.js';
+
+const pathField = z.array(z.string()).min(1).describe('Đường dẫn. Ví dụ ["ai","providers","groq","apiKeyEnv"].');
+
+function textResult(value) {
+  if (value && value.error) {
+    return { isError: true, content: [{ type: 'text', text: value.error }] };
+  }
+  return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] };
+}
+
+export function createMcpServer({ settingsFile, aiFile } = {}) {
+  const files = () => ({
+    settingsFile,
+    aiFile,
+    fetchImpl: globalThis.fetch,
+  });
+  const server = new McpServer({ name: 'dev-toolkit-config', version: '1.0.0' });
+
+  server.registerTool('config_read', {
+    description: 'Đọc full config đã lưu: cổng AI, ngôn ngữ, theme, phím tắt, nguồn AI. MCP cùng cổng AI, đường /mcp. Không có chuỗi khóa.',
+    inputSchema: z.object({}).strict(),
+  }, async () => textResult(await readFull(files())));
+
+  server.registerTool('config_keys', {
+    description: 'Liệt kê từng đường dẫn kèm tên và loại. Dùng path này cho config_rename, config_set_type và config_set.',
+    inputSchema: z.object({}).strict(),
+  }, async () => {
+    const doc = await readFull(files());
+    return textResult(configKeys(doc));
+  });
+
+  server.registerTool('config_rename', {
+    description: 'Đổi tên. path trỏ tới id của nguồn người dùng, apiKeyEnv, vault, hoặc id của model. Không đổi id openrouter, groq, claude, local.',
+    inputSchema: z.object({
+      path: pathField,
+      name: z.string().describe('Tên mới.'),
+    }).strict(),
+  }, async ({ path: keyPath, name }) => textResult(configRename({ ...files(), path: keyPath, name })));
+
+  server.registerTool('config_set_type', {
+    description: 'Đổi loại. language (en|vi), theme (system|paper|carbon|phosphor|dusk), mode (key|local), adapter (openai|anthropic), capabilities (mảng language|image|video).',
+    inputSchema: z.object({
+      path: pathField,
+      type: z.union([z.string(), z.array(z.string())]).describe('Loại mới.'),
+    }).strict(),
+  }, async ({ path: keyPath, type }) => textResult(configSetType({ ...files(), path: keyPath, type })));
+
+  server.registerTool('config_set', {
+    description: 'Ghi giá trị không phải chuỗi khóa: gateway.port, language, theme, một phím tắt, baseUrl, plugged, passthrough, upstream. Có apiKey, token, secret, authorization hoặc password thì từ chối cả request. Đổi cổng trả restartRequired.',
+    inputSchema: z.object({
+      path: pathField,
+      value: z.any().describe('Giá trị mới. Không được là chuỗi khóa.'),
+    }).strict(),
+  }, async ({ path: keyPath, value }) => textResult(configSet({ ...files(), path: keyPath, value })));
+
+  return server;
+}
+
+function reject(res, status, message) {
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message }, id: null }));
+}
+
+/** Phục vụ một request MCP trên đường /mcp của process NOW. Trả true khi đã xử lý. */
+export async function handleMcp(req, res, { settingsFile, aiFile } = {}) {
+  if (req.method !== 'POST' && req.method !== 'GET' && req.method !== 'DELETE') {
+    reject(res, 405, 'POST.');
+    return true;
+  }
+  const mcp = createMcpServer({ settingsFile, aiFile });
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  });
+  res.on('close', () => {
+    transport.close().catch(() => {});
+    mcp.close().catch(() => {});
+  });
+  try {
+    await mcp.connect(transport);
+    await transport.handleRequest(req, res);
+  } catch (err) {
+    if (!res.headersSent) reject(res, 500, 'MCP gặp lỗi nội bộ.');
+    else res.end();
+    console.error('[now-dash] mcp', err instanceof Error ? err.message : err);
+  }
+  return true;
+}
+
+/** Chỉ dùng trong test: một HTTP server tối giản chỉ có /mcp. */
+export function createHttpServer({ settingsFile, aiFile } = {}) {
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url || '/', 'http://127.0.0.1');
+    if (url.pathname !== '/mcp') {
+      reject(res, 404, 'Không có đường này.');
+      return;
+    }
+    await handleMcp(req, res, { settingsFile, aiFile });
+  });
+}
+
+export function listen(httpServer, port, host = '127.0.0.1') {
+  return new Promise((resolve, rejectListen) => {
+    const onError = (err) => {
+      httpServer.off('listening', onListening);
+      rejectListen(err);
+    };
+    const onListening = () => {
+      httpServer.off('error', onError);
+      const address = httpServer.address();
+      resolve(typeof address === 'object' && address ? address.port : port);
+    };
+    httpServer.once('error', onError);
+    httpServer.once('listening', onListening);
+    httpServer.listen(port, host);
+  });
+}
+
+export async function start({ port = 0, settingsFile, aiFile } = {}) {
+  const httpServer = createHttpServer({ settingsFile, aiFile });
+  const bound = await listen(httpServer, port);
+  return {
+    port: bound,
+    close: () => new Promise((resolve) => httpServer.close(() => resolve())),
+  };
+}
+
+const entry = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : '';
+if (import.meta.url === entry) {
+  console.error('MCP nằm trên process NOW: http://127.0.0.1:<cổng>/mcp (mặc định 4400). Không chạy file này riêng.');
+  process.exit(64);
+}

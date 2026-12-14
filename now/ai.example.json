@@ -1,0 +1,33 @@
+{
+  "providers": [
+    {
+      "id": "openrouter",
+      "models": [
+        {
+          "id": "openrouter/free",
+          "upstream": "openrouter/free",
+          "capabilities": ["language"]
+        },
+        {
+          "id": "pen",
+          "upstream": "your-image-model",
+          "capabilities": ["image"]
+        }
+      ]
+    },
+    {
+      "id": "box",
+      "mode": "local",
+      "adapter": "openai",
+      "baseUrl": "http://127.0.0.1:8188/v1",
+      "passthrough": true,
+      "models": [
+        {
+          "id": "box-clip",
+          "upstream": "clip",
+          "capabilities": ["video"]
+        }
+      ]
+    }
+  ]
+}

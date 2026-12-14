@@ -35,6 +35,9 @@ find_node() {
   return 1
 }
 
+PORT="$("$ROOT/bin/gateway-port")"
+export NOW_PORT="$PORT"
+
 if ! NODE="$(find_node)"; then
   # In ra stderr để nó vào StandardErrorPath của plist — không có dòng này thì triệu
   # chứng duy nhất là "dashboard không lên", và log rỗng.
