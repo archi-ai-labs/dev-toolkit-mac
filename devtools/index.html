@@ -199,8 +199,8 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 /* page */
 :root{--ok:#237040;--warn:#96590A;--bad:#C2362B;--ok-bg:#2E8A4F17;--warn-bg:#B7700B1C;--bad-bg:#C2362B17;--info:var(--mute)}
 @media (prefers-color-scheme:dark){:root{--ok:#5CC487;--warn:#E8A94A;--bad:#FF7A6E;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;--bad-bg:#FF7A6E1F}}
-#sys,#ports,#clipset,#set,#aiport{padding:18px 22px 40px}
-body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=clipset] #clipset,body[data-tab=set] #set,body[data-tab=aiport] #aiport{display:block}
+#sys,#ports,#health,#clipset,#set,#aiport{padding:18px 22px 40px}
+body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=health] #health,body[data-tab=clipset] #clipset,body[data-tab=set] #set,body[data-tab=aiport] #aiport{display:block}
 /* ---------- Clip (clipboard stack, history from the app, RAM only) ----------
    Two panes that fit the 600 px panel: a compact list (only it scrolls) and the chosen clip in full. */
 body[data-tab=clip] #clip{display:flex}
@@ -495,6 +495,7 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;b
 .dd-list li[aria-selected=true]{font-weight:600}
 .dd-list li[aria-selected=true] .i{visibility:visible}
 .dd-list li.act{background:var(--hover)}
+.dd-ic{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;color:var(--mute)}
 
 .view{display:none;animation:viewIn var(--dur-md) var(--ease-in)}   /* page-crossfade: pages are peers, so fade only, no slide */
 @keyframes viewIn{from{opacity:0}}
@@ -586,7 +587,7 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 #h-json{--pg:#2F6FD0}#h-enc{--pg:#5B57D6}#h-chain{--pg:#0E8FA8}#h-gen{--pg:#C0479B}#h-now{--pg:#7A4FD0}#h-aiport{--pg:#7A4FD0}
 #h-sys{--pg:#2E9A5E}#h-ports{--pg:#13897A}#h-clip{--pg:#2B7FA8}#h-vault{--pg:#5E6E9A}#h-clipset{--pg:#6F7F2E}
 @media (prefers-color-scheme:dark){.hero-big{color:color-mix(in srgb,var(--pg,var(--ink)) 70%,#fff)}}
-#sys>.hero.pg,#ports>.hero.pg,#clipset>.hero.pg,#set>.hero.pg,#aiport>.hero.pg{margin:-18px -22px 16px}
+#sys>.hero.pg,#ports>.hero.pg,#health>.hero.pg,#clipset>.hero.pg,#set>.hero.pg,#aiport>.hero.pg{margin:-18px -22px 16px}
 .ai-d{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
 .ai-scene-box{position:relative;height:380px;border:1px solid var(--rule);border-radius:var(--r-card);background:radial-gradient(120% 90% at 40% 30%,color-mix(in srgb,var(--surface) 70%,var(--bg)),var(--bg));overflow:hidden}
 .ai-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -672,6 +673,143 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .zrow .cpv:focus-visible{outline:2px solid var(--acc)}
 .cards > .tool:not(.solo) .row{grid-template-columns:104px minmax(0,1fr) auto;gap:10px}
 #ports .sys-head .btn{margin-left:auto}
+/* ---------- Máy › Sức khoẻ (Mac Health: battery, SSD, RAM/swap, history from the LaunchAgent) ---------- */
+.hl-alerts{display:grid;gap:8px;margin:0 0 14px}
+.hl-alert{display:grid;grid-template-columns:20px minmax(0,1fr);gap:1px 10px;padding:10px 14px;border-radius:10px;background:var(--warn-bg);border:1px solid color-mix(in srgb,var(--warn) 32%,transparent)}
+.hl-alert[data-lv=bad]{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
+.hl-alert .ic{grid-row:span 2;width:20px;height:20px;margin-top:1px;border-radius:99px;display:grid;place-items:center;font:700 11px var(--mono);background:var(--warn);color:var(--surface)}
+.hl-alert[data-lv=bad] .ic{background:var(--bad)}
+.hl-alert .t{font-weight:650;color:var(--ink)}
+.hl-alert .a{font-size:12.5px;color:var(--ink)}
+.hl-ok{display:flex;align-items:center;gap:8px;margin:0 0 14px;color:var(--ok);font-weight:600}
+.hl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.hl-big{display:flex;align-items:baseline;gap:6px;font:650 28px/1.1 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--ink)}
+.hl-big small{font:500 12.5px var(--sans);letter-spacing:0;color:var(--mute)}
+.hl-rows{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:12.5px}
+.hl-rows dt{color:var(--mute);white-space:nowrap}
+.hl-rows dd{margin:0;text-align:right;color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.hl-rows dd .soft{color:var(--mute);font-weight:400}
+.hl-rows dd.warn{color:var(--warn);font-weight:650}
+.hl-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.hl-chart{margin:0;position:relative}
+.hl-chart figcaption{display:flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:600;color:var(--mute)}
+.hl-chart figcaption b{margin-left:auto;font:650 13px var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
+.hl-chart svg{display:block;width:100%;height:92px;margin-top:8px;overflow:visible}
+.hl-chart .bar{fill:var(--acc)}.hl-chart .bar.over{fill:var(--warn)}
+.hl-chart .hov{fill:var(--hover);opacity:0}.hl-chart .hov.on{opacity:1}
+.hl-chart .lim{stroke:var(--warn);stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+.hl-chart .base{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.hl-chart .ln{fill:none;stroke:var(--acc);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.hl-axis{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:11px;color:var(--faint)}
+.hl-axis .lim-l{color:var(--warn)}
+.hl-empty{display:grid;place-items:center;height:92px;margin-top:8px;border:1px dashed var(--line);border-radius:8px;color:var(--faint);font-size:12px;text-align:center;padding:0 12px}
+.hl-tip{position:absolute;z-index:5;pointer-events:none;background:var(--ink);color:var(--surface);font-size:11.5px;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-100%)}
+.hl-procs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.hl-procs table{width:100%;border-collapse:collapse;font-size:12.5px}
+.hl-procs td{padding:4px 0;border-top:1px solid var(--rule);vertical-align:baseline}
+.hl-procs td:first-child{color:var(--faint);width:20px;font:500 11px var(--mono)}
+.hl-procs td.nm{overflow-wrap:anywhere;padding-right:10px}
+.hl-procs td.nm small{display:block;color:var(--mute);font-size:11px}
+.hl-procs td.v{text-align:right;font:500 12.5px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.hl-procs td.v.warn{color:var(--warn);font-weight:700}
+.hl-procs .none{color:var(--mute);font-size:12.5px;margin:0}
+.hl-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--mute)}
+.hl-foot .sp{flex:1}
+.hl-days{margin-top:12px;font-size:12.5px}
+.hl-days summary{cursor:pointer;color:var(--mute);font-weight:600}
+.hl-days table{width:100%;border-collapse:collapse;margin-top:8px;font:12px var(--mono)}
+.hl-days th{text-align:right;font:600 11.5px var(--sans);color:var(--mute);padding:4px 6px}
+.hl-days td{text-align:right;padding:3px 6px;border-top:1px solid var(--rule)}
+.hl-days th:first-child,.hl-days td:first-child{text-align:left}
+.hl-more{all:unset;cursor:pointer;display:block;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--acc)}
+/* How the Mac is used decides what to watch: kept for resale, or a local server on 24/7. */
+.hl-use{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 12px;font-size:12.5px;color:var(--mute)}
+.card-h .hl-det{margin-left:auto;display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--mute);cursor:pointer}
+.card-h .hl-det:hover{background:var(--hover);color:var(--ink)}
+.card-h .hl-det:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card-h .hl-det .i{width:15px;height:15px}
+.card .card-h:has(.hl-det){padding-right:0;white-space:nowrap}
+.hl-viz{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 14px;margin:4px 0 2px}
+.hl-viz svg{width:100px;height:42px;overflow:visible}
+.hl-viz .ghost{fill:none;stroke:var(--mute);stroke-width:1.4;stroke-dasharray:4 3}
+.hl-viz .body{fill:color-mix(in srgb,var(--ok) 28%,transparent);stroke:var(--ok);stroke-width:2}
+.hl-viz .nub{fill:var(--ok)}
+.hl-viz svg[data-lv=warn] .body{fill:color-mix(in srgb,var(--warn) 28%,transparent);stroke:var(--warn)}.hl-viz svg[data-lv=warn] .nub{fill:var(--warn)}
+.hl-viz .stick{fill:none;stroke:var(--mute);stroke-width:1.6}
+.hl-viz .pin{stroke:var(--faint);stroke-width:1.4}
+.hl-viz .good{fill:color-mix(in srgb,var(--ok) 55%,transparent)}
+.hl-viz .lost{fill:url(#hl-hatch)}
+.hl-viz .swap{fill:color-mix(in srgb,var(--mute) 45%,transparent);stroke:var(--mute);stroke-width:1.2;stroke-dasharray:3 2}
+.hl-viz .swap.over{fill:color-mix(in srgb,var(--warn) 45%,transparent);stroke:var(--warn)}
+.hl-viz .txt b{font:650 28px/1.1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
+.hl-viz .txt{display:flex;flex-direction:column;min-width:0}
+.hl-viz .txt b small{font:600 15px var(--sans);color:var(--ink);margin-left:2px}
+.hl-viz .txt span{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.hl-warn{grid-column:1/-1;margin:0;font-size:12px;font-weight:600;color:var(--warn)}
+.hl-sub{margin:6px 0 0;font-size:12.5px;color:var(--mute)}
+.hl-watch{margin:0 0 12px}
+.hl-watch ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.hl-watch li{border-top:1px solid var(--rule)}
+.hl-w-row{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 6px;border-radius:6px;cursor:pointer;font-size:12.5px}
+.hl-w-row:hover{background:var(--hover)}
+.hl-w-row:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.hl-watch .ic{width:18px;height:18px;border-radius:99px;display:grid;place-items:center;font:700 11px var(--mono);background:var(--chip);color:var(--mute)}
+.hl-watch li[data-lv=ok] .ic{background:var(--ok-bg);color:var(--ok)}
+.hl-watch li[data-lv=warn] .ic{background:var(--warn);color:var(--surface)}
+.hl-watch li[data-lv=bad] .ic{background:var(--bad);color:var(--surface)}
+.hl-watch .k{font-weight:600;color:var(--ink)}
+.hl-watch .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.hl-watch li[data-lv=warn] .v{color:var(--warn)}.hl-watch li[data-lv=bad] .v{color:var(--bad)}
+.hl-watch .fix{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:0 6px 10px 34px;font-size:12px;color:var(--ink)}
+.hl-det-list{display:grid;gap:10px;max-height:min(62vh,560px);overflow:auto;overscroll-behavior:contain;margin:0 0 4px;padding-right:2px}
+.hl-det-h{display:flex;align-items:center;gap:8px}
+.hl-det-h svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;color:var(--mute)}
+.hl-det-wrap.more .hl-det-list{-webkit-mask-image:linear-gradient(#000 calc(100% - 48px),transparent);mask-image:linear-gradient(#000 calc(100% - 48px),transparent)}
+.hl-m{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:12.5px;transition:background .15s ease,border-color .15s ease}
+.hl-m:hover,.hl-m:focus-visible{background:var(--hover)}
+.hl-m:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+/* What it is and what is normal open on hover or focus: the list stays a list of numbers until one is looked at. */
+.hl-m .more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease}
+.hl-m .more>div{overflow:hidden}
+.hl-m:hover .more,.hl-m:focus-within .more,.hl-m[data-focus] .more{grid-template-rows:1fr}
+@media (prefers-reduced-motion:reduce){.hl-m .more{transition:none}}
+.hl-m[data-lv=warn]{border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.hl-m[data-lv=bad]{border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.hl-m[data-focus]{box-shadow:0 0 0 2px var(--acc)}
+.hl-m header{display:flex;align-items:center;gap:8px}
+.hl-m header .k{font-weight:650;color:var(--ink)}
+.hl-m header b{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ink)}
+.hl-m .st{font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--chip);color:var(--mute);white-space:nowrap}
+.hl-m[data-lv=ok] .st{background:var(--ok-bg);color:var(--ok)}
+.hl-m .st.cmp{background:var(--chip);color:var(--ink)}
+.hl-m .st.cmp.up{color:var(--warn);background:var(--warn-bg)}
+.hl-m[data-lv=warn] .st{background:var(--warn-bg);color:var(--warn)}
+.hl-m[data-lv=bad] .st{background:var(--bad-bg);color:var(--bad)}
+.hl-m p{margin:6px 0 0;color:var(--mute)}
+.hl-m .norm span,.hl-m .todo>span{display:block;font-size:11px;font-weight:650;color:var(--faint);margin-bottom:1px}
+.hl-m .norm{color:var(--ink)}
+.hl-m .todo{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--warn-bg)}
+.hl-m[data-lv=bad] .todo{background:var(--bad-bg)}
+.hl-m .todo>span{color:var(--ink)}
+.hl-m .todo ol{margin:2px 0 8px;padding-left:18px;color:var(--ink)}
+.hl-m .todo li+li{margin-top:2px}
+/* "More below": a pill pinned to the bottom of the scroll area while there is more page under it.
+   Its arrow nudges three times when it appears, then stays still. */
+.more-hint{position:sticky;bottom:0;height:0;display:flex;justify-content:center;pointer-events:none;z-index:6}
+.more-hint button{position:relative;top:-50px}
+.more-hint button,.more-btn{display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:99px;border:0;background:var(--acc);color:var(--acc-ink);box-shadow:0 4px 16px rgb(0 0 0/.35);cursor:pointer;opacity:0;transform:translateY(8px);transition:opacity .2s ease,transform .2s ease}
+.more-hint.on button,.hl-det-wrap.more .more-btn{opacity:1;transform:none;pointer-events:auto}
+.more-hint button:hover,.more-btn:hover{filter:brightness(1.1)}
+.more-hint .i,.more-btn .i{width:18px;height:18px;stroke-width:2.2}
+.hl-det-wrap{position:relative}
+.more-btn{position:absolute;left:50%;bottom:6px;margin-left:-17px;pointer-events:none}
+.hl-det-wrap.more .more-btn .i{animation:more-nudge 1s ease-in-out .3s 3}
+@keyframes more-nudge{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
+.more-hint.on .i{animation:more-nudge 1s ease-in-out .3s 3}
+@media (prefers-reduced-motion:reduce){.more-hint.on .i,.hl-det-wrap.more .more-btn .i{animation:none}.more-hint button,.more-btn{transition:none}}
+@media (max-width:640px){.hl-watch ul{grid-template-columns:minmax(0,1fr)}}
+.hl-more:hover{text-decoration:underline}.hl-more:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+#healthBox[aria-busy=true]{opacity:.6;transition:opacity var(--dur-sm) var(--ease-std)}
 .ports-sum{display:flex;gap:6px;flex-wrap:wrap}
 .pv{display:inline-flex;align-items:center;gap:5px;font:600 11.5px var(--sans);padding:1px 8px 1px 6px;border-radius:99px;white-space:nowrap;border:1px solid transparent}
 .pv b{font:700 11px var(--mono);width:12px;text-align:center}
@@ -1107,7 +1245,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-term" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M4.5 6.25l2 1.75-2 1.75M8.25 10h3.25"/></symbol>
   <symbol id="i-apps" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 4.5h6M12 4.5h1.5M2.5 11.5h1.5M7.5 11.5h6"/><circle cx="10.25" cy="4.5" r="1.75"/><circle cx="5.75" cy="11.5" r="1.75"/></symbol>
-  <symbol id="i-mac" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M6 14h4M8 11v3"/></symbol><symbol id="i-cloud" viewBox="0 0 16 16"><path d="M4.5 12.5h7a2.8 2.8 0 0 0 .4-5.6A4 4 0 0 0 4.2 7.6a2.5 2.5 0 0 0 .3 4.9Z"/></symbol><symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.9h.01"/></symbol><symbol id="i-laptop" viewBox="0 0 16 16"><rect x="3" y="3.5" width="10" height="7" rx="1"/><path d="M1.5 12.5h13"/></symbol><symbol id="i-server" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.75h.01M4.5 11.25h.01M8 4.75h3.5M8 11.25h3.5"/></symbol><symbol id="i-mac" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M6 14h4M8 11v3"/></symbol><symbol id="i-cloud" viewBox="0 0 16 16"><path d="M4.5 12.5h7a2.8 2.8 0 0 0 .4-5.6A4 4 0 0 0 4.2 7.6a2.5 2.5 0 0 0 .3 4.9Z"/></symbol><symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
 </svg>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <pattern id="pat-json" width="44" height="30" patternUnits="userSpaceOnUse"><text x="4" y="20" font-family="ui-monospace,Menlo" font-size="15" fill="var(--grid)">{ }</text></pattern>
@@ -1157,6 +1295,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#playground" data-tab="playground" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Playground</a>
   <a href="#system" data-tab="sys" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg>System</a>
   <a href="#ports" data-tab="ports" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Open ports<span class="cnt" id="portsNav"></span></a>
+  <a href="#health" data-tab="health" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Health<span class="cnt" id="healthNav"></span></a>
   <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>History</a>
   <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Vault</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
@@ -1167,6 +1306,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#settings" data-tab="set" data-g="set" data-sec="usage" hidden><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Usage</a>
 </nav>
 <div class="content" id="content">
+<div class="more-hint" id="moreHint" aria-hidden="true"><button type="button" tabindex="-1" title="More below"><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button></div>
 
 <!-- ================= TIMESTAMP ================= -->
 <main id="ts" class="view">
@@ -1571,6 +1711,15 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </form>
   </div>
 </div>
+<div class="ai-back" id="hlDetBack" hidden>
+  <div class="ai-dlg" id="hlDet" role="dialog" aria-modal="true" aria-labelledby="hlDetTitle">
+    <h2 class="hl-det-h"><span id="hlDetIc" aria-hidden="true"></span><span id="hlDetTitle"></span></h2>
+    <div class="hl-det-wrap"><div class="hl-det-list" id="hlDetList"></div>
+      <button type="button" class="more-btn" id="hlDetMore" tabindex="-1" aria-hidden="true" title="More below"><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button></div>
+    <div class="ai-dlg-acts"><button type="button" class="btn" id="hlDetClose">Close</button></div>
+  </div>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hl-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--rule)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--mute)" stroke-width="1.8"/></pattern></defs></svg>
 <div class="ai-back" id="aiAskBack" hidden>
   <div class="ai-dlg" id="aiAsk" role="alertdialog" aria-modal="true" aria-labelledby="aiAskTitle" aria-describedby="aiAskBody">
     <h2 id="aiAskTitle"></h2>
@@ -1740,6 +1889,32 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div id="portsOut"></div>
     <p class="help" id="portsMsg" role="status"></p>
   </section>
+</main>
+
+<main id="health" class="view page">
+  <section class="hero pg" id="h-health"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-sys)"/></svg><div class="hero-top"><button type="button" class="btn sm" id="healthNow"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Measure now</button></div><h1><b>Mac health</b> · <span data-hl>Battery, SSD and memory</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <div id="healthBox">
+    <div class="hl-use"><span id="hlUseL">This Mac is used</span>
+      <select class="sel" id="hlUse" aria-labelledby="hlUseL">
+        <option value="personal" data-icon="i-laptop">Personal, keep its value</option>
+        <option value="server" data-icon="i-server">Local server, on 24/7</option>
+      </select>
+    </div>
+    <div id="hlAlerts"></div>
+    <div class="hl-grid">
+      <section class="card" id="hlBat"><div class="card-h"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="4.5" width="11" height="7" rx="1.5"/><path d="M14.25 7v2"/></svg>Battery<button type="button" class="hl-det" data-det="bat" aria-haspopup="dialog" aria-label="Battery details" title="Battery details"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button></div><div class="hl-body"></div></section>
+      <section class="card" id="hlSsd"><div class="card-h"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M1.75 9.5h12.5M11.5 11h.01"/></svg>SSD<button type="button" class="hl-det" data-det="ssd" aria-haspopup="dialog" aria-label="SSD details" title="SSD details"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button></div><div class="hl-body"></div></section>
+      <section class="card" id="hlMem"><div class="card-h"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="4.5" width="12.5" height="7" rx="1.25"/><path d="M4.5 7v2M7 7v2M9.5 7v2M12 7v2M4 11.5v2M12 11.5v2"/></svg>Memory and swap<button type="button" class="hl-det" data-det="mem" aria-haspopup="dialog" aria-label="Memory and swap details" title="Memory and swap details"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button></div><div class="hl-body"></div></section>
+    </div>
+    <section class="card hl-watch" aria-labelledby="hlWatchH"><div class="card-h" id="hlWatchH"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg><span id="hlWatchT">What to watch</span></div><ul id="hlWatch"></ul></section>
+    <section class="card"><div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Last 30 days</div><div class="hl-charts" id="hlCharts"></div>
+      <details class="hl-days"><summary>Daily numbers</summary><div id="hlDays"></div></details></section>
+    <div class="hl-procs" style="margin-top:12px">
+      <section class="card"><div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Top processes by RAM</div><div id="hlRam"></div></section>
+      <section class="card"><div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>Wrote most to the SSD</div><div id="hlWrite"></div></section>
+    </div>
+    <div class="hl-foot" id="hlFoot"></div>
+  </div>
 </main>
 
 <!-- ================= GENERATE ================= -->
@@ -1946,6 +2121,24 @@ const VI_STATIC = {
   "Batch": "Hàng loạt",
   "Batch convert": "Đổi hàng loạt",
   "Battery": "Pin",
+  "Battery, SSD and memory": "Pin, SSD và bộ nhớ",
+  "Daily numbers": "Số theo ngày",
+  "Health": "Sức khoẻ",
+  "Last 30 days": "30 ngày qua",
+  "Mac health": "Sức khoẻ máy",
+  "This Mac is used": "Máy này dùng để",
+  "Personal, keep its value": "Cá nhân, giữ giá",
+  "Local server, on 24/7": "Chạy local 24/7",
+  "Details…": "Chi tiết…",
+  "What to watch": "Cần chú ý",
+  "More below": "Còn nữa bên dưới",
+  "Battery details": "Chi tiết pin",
+  "SSD details": "Chi tiết SSD",
+  "Memory and swap details": "Chi tiết bộ nhớ và swap",
+  "Measure now": "Đo ngay",
+  "Memory and swap": "Bộ nhớ và swap",
+  "Top processes by RAM": "Tiến trình dùng nhiều RAM",
+  "Wrote most to the SSD": "Ghi nhiều nhất vào SSD",
   "Bitcoin": "Bitcoin",
   "Blockchain": "Blockchain",
   "Blockchain tools": "Công cụ blockchain",
@@ -2443,6 +2636,7 @@ function setTab(t) {
   if (typeof xrLoop === 'function') xrLoop();
   NOW_VIEW[t] ? nowWake() : nowSleep();
   if (grp === 'sys') portsLoad();
+  if (t === 'health') healthLoad();
   if (t === 'clip') clipFresh();
   if (t === 'clipset') clipLoad();
   if (t !== 'vault') vaultMenuClose();
@@ -2907,6 +3101,510 @@ function portsSince(sec) {
   const t = new Date(Date.now() - sec * 1000), p = n => String(n).padStart(2, '0');
   return `${p(t.getHours())}:${p(t.getMinutes())} ${p(t.getDate())}/${p(t.getMonth() + 1)}`;
 }
+/* ================= Máy › Sức khoẻ (Mac Health) =================
+   The app's `health` bridge returns a fresh reading plus the history the LaunchAgent stored (HealthBridge.swift).
+   Read only: nothing here changes a setting; "Measure now" stores one reading like the agent does. */
+const healthBridge = () => window.webkit?.messageHandlers?.health;
+let HEALTH = null, healthBusy = false;
+const HL_OPEN = new Set();   // lists the user expanded past the first 5
+/* First 5 items, the rest behind one "Show N more" button (remembered while the page is open). */
+const hlMore = (id, items, row, wrap = r => r) => {
+  const open = HL_OPEN.has(id), shown = open ? items : items.slice(0, 5), rest = items.length - 5;
+  return wrap(shown.map(row).join('')) + (rest > 0 ? `<button type="button" class="hl-more" data-more="${id}" aria-expanded="${open}">${open ? L('Show less', 'Thu gọn') : L(`Show ${rest} more`, `Xem thêm ${rest}`)}</button>` : '');
+};
+const hlE = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hlN = (v, d = 1) => (+v).toLocaleString(LOC, { maximumFractionDigits: d, minimumFractionDigits: 0 });
+const hlGB = (v, d = 1) => `${hlN(v, d)} GB`;
+const hlBytes = b => b >= 1e9 ? hlGB(b / 1e9) : `${hlN(b / 1e6, 0)} MB`;
+const GIB = 1024 ** 3;
+const hlDayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hlApp = (app, x) => x.appLabels?.[app] ?? app;
+const hlProc = (p, x) => !p.app || p.app === p.name ? hlE(p.name) : `${hlE(hlApp(p.app, x))}<small>${hlE(p.name)}</small>`;
+const hlRow = (k, v, warn) => `<dt>${k}</dt><dd${warn ? ' class="warn"' : ''}>${warn ? '<span aria-hidden="true">! </span>' : ''}${v}</dd>`;
+const hlSoft = s => `<span class="soft">${s}</span>`;
+
+/* How the Mac is used: "personal" (keep its resale value) or "server" (a local server on 24/7).
+   It decides how SSD hours read as time, and what the "What to watch" card checks. */
+let HL_USE = (() => { try { return localStorage.getItem('dt.healthUse') === 'server' ? 'server' : 'personal' } catch { return 'personal' } })();
+const HL_HOURS_PER_DAY = { personal: 8, server: 24 };
+/* A number of days as something people can picture: days, months or years. */
+function hlSpan(days) {
+  if (days < 45) return L(`${hlN(days, 0)} ${plural(Math.round(days), 'day')}`, `${hlN(days, 0)} ngày`);
+  if (days < 730) return L(`${hlN(days / 30.4, 0)} months`, `${hlN(days / 30.4, 0)} tháng`);
+  return L(`${hlN(days / 365, 1)} years`, `${hlN(days / 365, 1)} năm`);
+}
+/* Card pictures. Each card shows one picture and one number; every other figure is under Details….
+   Battery: the battery itself shrinks next to a dashed outline of its size when new, so it never reads as the charge level.
+   SSD: a drive stick, the worn share hatched. Memory: a RAM stick filled to what is in use, swap spilling out beside it. */
+const hlViz = (svg, big, unit, label, warns = []) => `<div class="hl-viz">${svg}<div class="txt"><b>${big}<small>${unit}</small></b><span>${label}</span></div>${warns.length
+  ? `<p class="hl-warn"><span aria-hidden="true">! </span>${warns.join(' · ')}</p>` : ''}</div>`;
+function hlBatterySvg(cap, low) {
+  const w = Math.max(20, 112 * Math.min(100, cap) / 100);
+  return `<svg viewBox="0 0 124 50" role="img" aria-label="${hlE(L(`The battery now holds ${cap}% of what it held new`, `Pin giờ chỉ chứa được ${cap}% so với lúc mới`))}" data-lv="${low ? 'warn' : 'ok'}">
+    <rect class="ghost" x="1" y="1" width="112" height="46" rx="7"/><rect class="ghost" x="114.5" y="16" width="6" height="16" rx="2"/>
+    <rect class="body" x="1" y="1" width="${w.toFixed(1)}" height="46" rx="7"/><rect class="nub" x="${(w + 2.5).toFixed(1)}" y="16" width="5" height="16" rx="2"/></svg>`;
+}
+function hlSsdSvg(used) {
+  const inner = 100, worn = inner * Math.min(100, used) / 100;
+  return `<svg viewBox="0 0 124 50" role="img" aria-label="${hlE(L(`SSD ${used}% worn`, `SSD đã mòn ${used}%`))}">
+    <rect class="stick" x="1" y="7" width="120" height="36" rx="3"/>
+    ${[0, 1, 2, 3, 4].map(i => `<line class="pin" x1="${5 + i * 2.4}" x2="${5 + i * 2.4}" y1="14" y2="36"/>`).join('')}
+    <rect class="good" x="18" y="12" width="${(inner - worn).toFixed(1)}" height="26" rx="2"/>
+    ${worn > 0 ? `<rect class="lost" x="${(18 + inner - worn).toFixed(1)}" y="12" width="${worn.toFixed(1)}" height="26" rx="2"/>` : ''}</svg>`;
+}
+function hlRamSvg(usedPct, swapGB, ramGB, high) {
+  const W = 88, fill = usedPct != null ? W * usedPct / 100 : 0, sw = swapGB > 0.05 ? Math.min(28, Math.max(6, 28 * swapGB / Math.max(ramGB * .5, 1))) : 0;
+  return `<svg viewBox="0 0 124 50" role="img" aria-label="${hlE(L(`RAM ${usedPct ?? '?'}% in use, ${hlGB(swapGB)} spilled to swap on the SSD`, `RAM đang dùng ${usedPct ?? '?'}%, tràn ${hlGB(swapGB)} sang swap trên SSD`))}">
+    <rect class="stick" x="1" y="5" width="${W + 4}" height="34" rx="2"/>
+    ${Array.from({ length: 14 }, (_, i) => `<line class="pin" x1="${5 + i * 6.2}" x2="${5 + i * 6.2}" y1="41" y2="46"/>`).join('')}
+    <rect class="good" x="3" y="7" width="${fill.toFixed(1)}" height="30" rx="1"/>
+    ${sw ? `<rect class="swap${high ? ' over' : ''}" x="${W + 9}" y="12" width="${sw.toFixed(1)}" height="20" rx="2"/>` : ''}</svg>`;
+}
+
+async function healthLoad(msg = 'summary') {
+  if (!healthBridge() || healthBusy) return;
+  healthBusy = true; $('#healthBox').setAttribute('aria-busy', 'true'); $('#healthNow').disabled = true;
+  try { HEALTH = await healthBridge().postMessage(msg) } catch (e) { HEALTH = { error: String(e?.message || e) } }
+  healthBusy = false; $('#healthBox').removeAttribute('aria-busy'); $('#healthNow').disabled = false;
+  healthPaint(HEALTH);
+}
+
+function healthPaint(x) {
+  if (!x || x.error || !x.sample) {
+    heroSet('health', { label: L('Battery, SSD and memory', 'Pin, SSD và bộ nhớ'), empty: L('Could not read the Mac', 'Chưa đọc được máy'), ctx: x?.error || '' });
+    return;
+  }
+  const s = x.sample, d = x.derived, t = x.limits, al = x.alerts || [];
+  // Card states and their warning line come from the same list as What to watch and Details, for this Mac's use.
+  HL_METRICS = hlMetrics(x);
+  const offs = g => HL_METRICS.filter(m => m.group === g && (m.lv === 'warn' || m.lv === 'bad'));
+  const cardLv = g => offs(g).some(m => m.lv === 'bad') ? 'bad' : offs(g).length ? 'warn' : 'ok';
+  const cardWarns = g => offs(g).map(m => hlE(m.name));   // the numbers are one click away, in Details
+  const bad = al.filter(a => a.level === 'bad').length, warn = al.length - bad;
+  // Hero: how many things need attention, and the three numbers people look for.
+  heroSet('health', {
+    label: al.length ? L('Needs attention', 'Cần chú ý') : L('Status', 'Tình trạng'), big: al.length ? al.length : L('All fine', 'Ổn'), word: !al.length,
+    unit: al.length ? L(plural(al.length, 'alert'), 'cảnh báo') : '', tone: bad ? 'bad' : warn ? 'warn' : 'ok',
+    subs: [
+      s.battery?.maxCapacity != null && [L('Battery', 'Pin'), `${s.battery.maxCapacity}%`, L('of original', 'dung lượng gốc'), s.battery.maxCapacity < t.batteryCapacityPercent ? 'warn' : ''],
+      s.ssd && [L('SSD wear', 'SSD mòn'), `${s.ssd.percentUsed}%`],
+      ['Swap', hlGB(s.swapUsed / GIB), '', s.swapUsed / GIB > t.swapUsedGB ? 'warn' : ''],
+    ],
+  });
+  $('#healthNav').innerHTML = al.length ? `<span class="pv ${bad ? 'close' : 'review'}" title="${hlE(L(`${al.length} ${plural(al.length, 'alert')}`, `${al.length} cảnh báo`))}">${al.length}</span>` : '';
+
+  $('#hlAlerts').innerHTML = al.length
+    ? hlMore('alerts', al, a => `<div class="hl-alert" role="listitem" data-lv="${a.level}"><span class="ic" aria-hidden="true">${a.level === 'bad' ? '‼' : '!'}</span><span class="t">${hlE(a.title)}</span><span class="a">${hlE(a.advice)}</span></div>`,
+        r => `<div class="hl-alerts" role="list">${r}</div>`)
+    : `<p class="hl-ok"><span aria-hidden="true">✓</span>${L('All within limits', 'Mọi chỉ số trong ngưỡng')}</p>`;
+
+  // Battery
+  const b = s.battery, batEl = $('#hlBat');
+  if (!b) { batEl.dataset.lv = ''; batEl.querySelector('.hl-body').innerHTML = `<p class="help">${L('This Mac has no battery.', 'Máy này không có pin.')}</p>` }
+  else {
+    const capLow = b.maxCapacity != null && b.maxCapacity < t.batteryCapacityPercent, hot = b.tempC != null && b.tempC > t.batteryTempC;
+    const condOk = !b.condition || ['Good', 'Normal'].includes(b.condition);
+    batEl.dataset.lv = cardLv('bat');
+    batEl.querySelector('.hl-body').innerHTML = b.maxCapacity != null
+      ? hlViz(hlBatterySvg(b.maxCapacity, capLow), b.maxCapacity, '%', L('of new', 'so với lúc mới'),
+          cardWarns('bat'))
+      : `<div class="hl-big">–</div>`;
+  }
+
+  // SSD
+  const ssdEl = $('#hlSsd'), x2 = s.ssd;
+  if (!x2) {
+    ssdEl.dataset.lv = '';
+    ssdEl.querySelector('.hl-body').innerHTML = `<p class="help">${s.ssdError === 'missing'
+      ? `${L('Needs', 'Cần')} <code>brew install smartmontools</code>` : L('Unreadable', 'Không đọc được')}</p>`;
+  } else {
+    const writeHigh = d.ssdPerDay != null && d.ssdPerDay > t.ssdWriteGBPerDay;
+    ssdEl.dataset.lv = cardLv('ssd');
+    const lifeDays = d.ssdDaysLeft ?? (d.ssdPowerHoursLeft != null ? d.ssdPowerHoursLeft / HL_HOURS_PER_DAY[HL_USE] : null);
+    ssdEl.querySelector('.hl-body').innerHTML = hlViz(hlSsdSvg(x2.percentUsed), x2.percentUsed, '%', L('worn', 'đã mòn'),
+      cardWarns('ssd'))
+      + (lifeDays != null ? `<p class="hl-sub">${L(`≈ ${hlSpan(lifeDays)} left`, `Còn ≈ ${hlSpan(lifeDays)}`)}</p>` : '');
+  }
+
+  // Memory and swap
+  const memEl = $('#hlMem'), swapGB = s.swapUsed / GIB, swapHigh = swapGB > t.swapUsedGB;
+  const outHigh = d.swapOutPerDay != null && d.swapOutPerDay > t.swapOutGBPerDay;
+  const upDays = (s.ts - s.bootTime) / 86400;
+  memEl.dataset.lv = cardLv('mem');
+  const ramGB = s.ramTotal / GIB, usedPct = s.memFreePercent != null ? 100 - s.memFreePercent : null;
+  memEl.querySelector('.hl-body').innerHTML = hlViz(hlRamSvg(usedPct, swapGB, ramGB, swapHigh), hlN(swapGB), 'GB', 'swap',
+    cardWarns('mem'));
+
+  hlWatchPaint(x);
+  healthCharts(x);
+
+  // Processes
+  const ramLim = t.procFootprintGB;
+  const ram = s.topRAM || [];
+  $('#hlRam').innerHTML = ram.length ? hlMore('ram', ram, (p, i) => { const g = p.footprint / GIB, over = g > ramLim;
+    return `<tr><td>${i + 1}</td><td class="nm">${hlProc(p, x)}</td><td class="v${over ? ' warn' : ''}">${over ? '<span aria-hidden="true">! </span>' : ''}${hlGB(g)}</td></tr>` }, r => `<table>${r}</table>`) : `<p class="none">–</p>`;
+  const wr = (s.topWrite || []).filter(p => p.written > 0);
+  $('#hlWrite').innerHTML = wr.length ? hlMore('write', wr, (p, i) => `<tr><td>${i + 1}</td><td class="nm">${hlProc(p, x)}</td><td class="v">${hlBytes(p.written)}</td></tr>`, r => `<table>${r}</table>`)
+    : `<p class="none">${L('After two readings', 'Sau hai lần đo')}</p>`;
+
+  // Footer: readings, the agent, missing tools, limits.
+  const hints = [];
+  if (s.missing?.includes('smartctl')) hints.push(`<code title="${L('SSD numbers', 'Số liệu SSD')}">brew install smartmontools</code>`);
+  $('#hlFoot').innerHTML = `<span>${L(`${x.readings24h} readings/24 h`, `${x.readings24h} bản đo/24 giờ`)} · ${x.agent
+    ? L(`every ${t.intervalMinutes} min`, `mỗi ${t.intervalMinutes} phút`) : `<b>${L('auto off', 'chưa tự đo')}</b>`}</span>${hints.map(h => `<span>· ${h}</span>`).join('')}<span class="sp"></span>`
+    + (x.agent ? '' : `<button type="button" class="btn sm" id="hlInstall">${L('Turn on', 'Bật tự đo')}</button>`)
+    + `<button type="button" class="btn sm" id="hlLimits">${L('Limits', 'Ngưỡng')}</button>`;
+}
+
+/* ---- Every number the page explains, in one list: the cards' "What to watch", Details… and their actions all read it.
+   Each: id, group (bat|ssd|mem), name, value, lv (ok · warn · bad · info), what it is, what is normal,
+   steps when it is not, an optional button that does the first step, and the uses it matters for. */
+const HL_ACT = {
+  battery: () => ({ label: L('Open Battery settings', 'Mở Cài đặt Pin'), msg: { open: 'battery' } }),
+  activity: () => ({ label: L('Open Activity Monitor', 'Mở Activity Monitor'), msg: { open: 'activity' } }),
+  batt: () => ({ label: L('Install batt in Terminal', 'Cài batt trong Terminal'), msg: { run: 'batt' } }),
+  smartctl: () => ({ label: L('Install smartctl in Terminal', 'Cài smartctl trong Terminal'), msg: { run: 'smartctl' } }),
+  writers: () => ({ label: L('Show apps that write most', 'Xem app ghi nhiều nhất'), scroll: '#hlWrite' }),
+  ram: () => ({ label: L('Show apps using most RAM', 'Xem app tốn RAM nhất'), scroll: '#hlRam' }),
+};
+/* Common yardsticks, not this Mac's own average.
+   - Battery: Apple rates MacBook batteries to keep 80% of their capacity at 1,000 cycles (straight line in between).
+   - SSD writes: an everyday Mac writes about 20 GB a day over about 8 powered-on hours, so ≈ 2.5 GB an hour.
+     This is a rough figure for ordinary use (browser, office, chat), an estimate rather than a measured standard. */
+const HL_REF = { appleCapAt: 80, appleCycles: 1000, gbPerDay: 20, gbPerHour: 2.5 };
+/* A ratio against the yardstick, as a chip: ▲ 14× above it, ▼ 3× below it, ≈ when within 1.5×. */
+function hlRatio(x) {
+  if (!(x > 0) || !isFinite(x)) return null;
+  if (x >= 1.5) return { t: L(`▲ ${hlN(x, x < 10 ? 1 : 0)}× usual`, `▲ gấp ${hlN(x, x < 10 ? 1 : 0)} lần thường`), up: true };
+  if (x <= 1 / 1.5) return { t: L(`▼ ${hlN(1 / x, 1 / x < 10 ? 1 : 0)}× below usual`, `▼ ít hơn ${hlN(1 / x, 1 / x < 10 ? 1 : 0)} lần`), down: true };
+  return { t: L('≈ usual', '≈ mức thường') };
+}
+const hlTxt = t => ({ t });
+function hlMetrics(x) {
+  const s = x.sample, d = x.derived, t = x.limits, b = s.battery, z = s.ssd, out = [];
+  const server = HL_USE === 'server';
+  const m = o => out.push(o);
+  const both = h => L(`≈ ${hlSpan(h / 24)} running 24/7 · ≈ ${hlSpan(h / 8)} at 8 h a day`, `≈ ${hlSpan(h / 24)} nếu chạy 24/7 · ≈ ${hlSpan(h / 8)} nếu dùng 8 giờ/ngày`);
+  if (b) {
+    if (b.maxCapacity != null) m({ id: 'cap', group: 'bat', uses: ['personal'], name: L('Battery capacity', 'Dung lượng pin'), value: `${b.maxCapacity}%`,
+      lv: b.maxCapacity < t.batteryCapacityPercent ? 'warn' : 'ok',
+      what: L('How much a full charge holds now, against the battery when new.', 'Sạc đầy giờ chứa được bao nhiêu so với pin lúc mới.'),
+      normal: L(`${t.batteryCapacityPercent}% or more. Below that macOS says the battery needs service, and buyers pay less.`, `Từ ${t.batteryCapacityPercent}% trở lên. Dưới mức này macOS báo cần bảo dưỡng, người mua trả giá thấp hơn.`),
+      ...(() => {
+        if (b.cycles == null) return {};
+        const expLost = (100 - HL_REF.appleCapAt) * Math.min(b.cycles, HL_REF.appleCycles) / HL_REF.appleCycles, lost = 100 - b.maxCapacity;
+        return { chip: expLost > 0.5 ? hlRatio(lost / expLost) : null,
+          ref: L(`Apple's rating: 80% left after 1,000 cycles. At ${b.cycles} cycles a battery should have about ${hlN(100 - expLost, 0)}%; this one lost ${lost}% against ≈ ${hlN(expLost, 0)}%.`,
+                 `Chuẩn Apple: còn 80% sau 1.000 chu kỳ. Với ${b.cycles} chu kỳ, pin nên còn khoảng ${hlN(100 - expLost, 0)}%; pin này mất ${lost}% so với ≈ ${hlN(expLost, 0)}%.`) };
+      })(),
+      fix: [L('If the battery no longer lasts the day: replace it at Apple or an authorised service provider.', 'Nếu pin không còn đủ dùng trong ngày: thay pin ở Apple hoặc nơi được Apple uỷ quyền.'),
+            L('Turn on a charge limit so what is left wears slower.', 'Bật giới hạn sạc để phần còn lại xuống chậm hơn.')], act: HL_ACT.battery() });
+    const condOk = !b.condition || ['Good', 'Normal'].includes(b.condition);
+    m({ id: 'cond', group: 'bat', uses: [], name: L('Condition', 'Tình trạng pin'), value: b.condition ? (condOk ? L('Good', 'Tốt') : b.condition) : '–', lv: condOk ? 'ok' : 'bad',
+      what: L('What macOS itself says about the battery.', 'macOS tự đánh giá pin.'),
+      normal: L('Good (Normal).', 'Tốt (Normal).'),
+      fix: [L('macOS recommends service: back up, then take the Mac to Apple to check the battery.', 'macOS khuyên bảo dưỡng: sao lưu rồi mang máy tới Apple kiểm tra pin.')], act: HL_ACT.battery() });
+    if (b.cycles != null) m({ id: 'cycles', group: 'bat', uses: ['personal'], name: L('Charge cycles', 'Chu kỳ sạc'), value: `${b.cycles}${b.designCycles ? ` / ${b.designCycles}` : ''}`,
+      lv: b.designCycles && b.cycles > b.designCycles * .8 ? 'warn' : 'ok',
+      what: L('One cycle is 100% of the battery used, added up over any number of charges.', 'Một chu kỳ là dùng hết 100% pin, cộng dồn qua nhiều lần sạc.'),
+      normal: L(`Under ${b.designCycles ? Math.round(b.designCycles * .8) : 800} (80% of what it is built for). Fewer cycles sell for more.`, `Dưới ${b.designCycles ? Math.round(b.designCycles * .8) : 800} (80% số chu kỳ thiết kế). Ít chu kỳ thì bán được giá hơn.`),
+      fix: [L('At a desk, keep it plugged in instead of running the battery down.', 'Ngồi bàn thì cắm sạc, đừng xả pin xuống thấp.'), L('Set a charge limit of about 80%.', 'Đặt giới hạn sạc khoảng 80%.')], act: HL_ACT.battery() });
+    if (b.fullMAh && b.designMAh) m({ id: 'mah', group: 'bat', uses: [], name: L('Full charge', 'Sạc đầy chứa được'), value: `${hlN(b.fullMAh, 0)} / ${hlN(b.designMAh, 0)} mAh`, lv: 'info',
+      what: L(`Now ${hlN(b.fullMAh, 0)} mAh against ${hlN(b.designMAh, 0)} mAh when new: the same wear as the percentage, in the battery's own unit.`, `Giờ ${hlN(b.fullMAh, 0)} mAh so với ${hlN(b.designMAh, 0)} mAh lúc mới: cùng độ chai như số phần trăm, tính bằng đơn vị của pin.`),
+      normal: L('The closer to the design figure, the better.', 'Càng gần số lúc mới càng tốt.') });
+    {
+      const w = b.voltageMV != null && b.amperageMA != null ? Math.abs(b.voltageMV * b.amperageMA) / 1e6 : null;
+      const state = b.onAC ? (b.charging ? L('charging', 'đang sạc') : L('plugged in, not charging', 'cắm sạc, không sạc')) : L('on battery', 'đang chạy pin');
+      m({ id: 'power', group: 'bat', uses: [], name: L('Charge now', 'Pin lúc này'), value: `${b.percent}% · ${state}`, lv: 'info',
+        what: [w != null && w > .1 && (b.amperageMA < 0 ? L(`Drawing ${hlN(w)} W from the battery.`, `Đang lấy ${hlN(w)} W từ pin.`) : L(`Taking in ${hlN(w)} W.`, `Đang nạp ${hlN(w)} W.`)),
+               b.adapterW && L(`Charger: ${b.adapterW} W.`, `Bộ sạc: ${b.adapterW} W.`),
+               b.voltageMV && L(`Voltage ${hlN(b.voltageMV / 1000, 2)} V.`, `Điện áp ${hlN(b.voltageMV / 1000, 2)} V.`)].filter(Boolean).join(' ') || L('The charge at this reading.', 'Mức pin lúc đo.'),
+        normal: L('Changes all day; it says nothing about the battery health.', 'Đổi liên tục trong ngày; không nói lên độ chai của pin.') });
+    }
+    if (b.tempC != null) m({ id: 'btemp', group: 'bat', uses: ['personal', 'server'], name: L('Battery temperature', 'Nhiệt độ pin'), value: `${hlN(b.tempC)} °C`,
+      lv: b.tempC > t.batteryTempC ? 'warn' : 'ok',
+      what: L('Heat wears a battery faster than use does.', 'Nóng làm pin mòn nhanh hơn cả việc dùng.'),
+      normal: L(`Under ${t.batteryTempC} °C; around 30–35 °C in normal use.`, `Dưới ${t.batteryTempC} °C; dùng bình thường khoảng 30–35 °C.`),
+      hint: L('Find what heats it and give it air.', 'Tìm app làm nóng máy, để máy thoáng.'),
+      fix: [L('Put the Mac on a hard surface with the vents clear, not on a bed or blanket.', 'Kê máy trên mặt cứng, thoáng khe tản nhiệt, không đặt trên chăn đệm.'),
+            L('Find what is using the CPU and quit it.', 'Tìm app đang chiếm CPU và tắt nó.'), L('Avoid heavy work while charging.', 'Tránh vừa sạc vừa chạy nặng.')], act: HL_ACT.activity() });
+    if (d.batteryDropPerMonth != null) {
+      const drop = d.batteryDropPerMonth, toLimit = b.maxCapacity != null && drop > 0 ? (b.maxCapacity - t.batteryCapacityPercent) / drop : null;
+      m({ id: 'drop', group: 'bat', uses: [], name: L('Capacity lost per month', 'Dung lượng mất mỗi tháng'), value: `${hlN(drop)}%`, lv: 'info',
+        what: toLimit > 0 ? L(`At this pace it reaches ${t.batteryCapacityPercent}% in about ${hlSpan(toLimit * 30.4)}.`, `Theo tốc độ này, khoảng ${hlSpan(toLimit * 30.4)} nữa thì xuống ${t.batteryCapacityPercent}%.`)
+          : L('From the readings of the last weeks.', 'Tính từ các lần đo mấy tuần qua.'),
+        normal: L('The lower the better.', 'Càng thấp càng tốt.') });
+    }
+    const unknown = s.missing?.includes('batt'), lim = s.chargeLimit, capAt = server ? 80 : t.chargeAbovePercent;
+    m({ id: 'limit', group: 'bat', uses: ['personal', 'server'], name: L('Charge limit', 'Giới hạn sạc'),
+      value: unknown ? L('Unknown', 'Chưa đọc được') : lim != null ? `${lim}%` : L('Not set', 'Chưa đặt'),
+      lv: lim != null && lim <= capAt ? 'ok' : server && b.onAC ? 'warn' : 'info',
+      what: L('The highest charge the Mac allows, so the battery does not sit at 100%.', 'Mức sạc cao nhất máy cho phép, để pin không nằm ở 100% lâu.'),
+      normal: server ? L('50–80% for a Mac plugged in all the time: at 100% the battery swells.', '50–80% với máy cắm sạc suốt ngày: để 100% lâu pin dễ phồng.')
+                     : L('Optimised charging on, or a limit of about 80%.', 'Bật Sạc pin tối ưu, hoặc giới hạn khoảng 80%.'),
+      hint: unknown ? L('Needs batt to read and set it.', 'Cần batt để đọc và đặt giới hạn.') : L('Set it to 80%.', 'Đặt về 80%.'),
+      fix: unknown ? [L('Dev Tools reads the limit with batt. Press the button: Terminal opens, installs batt and sets 80% (it asks your Mac password once).', 'Dev Tools đọc giới hạn qua batt. Bấm nút: Terminal mở, cài batt và đặt 80% (hỏi mật khẩu máy một lần).'),
+                     L('Already use AlDente? Set the limit there instead.', 'Đang dùng AlDente thì đặt giới hạn trong AlDente.')]
+        : [L('In Terminal: batt limit 80', 'Trong Terminal gõ: batt limit 80')],
+      act: unknown ? HL_ACT.batt() : HL_ACT.battery() });
+  }
+  if (z) {
+    m({ id: 'worn', group: 'ssd', uses: ['personal'], name: L('SSD wear', 'SSD đã mòn'), value: `${z.percentUsed}%`, lv: z.percentUsed >= 80 ? 'warn' : 'ok',
+      what: L('Share of the write endurance the maker promises that is used up.', 'Phần độ bền ghi nhà sản xuất cam kết đã dùng hết.'),
+      normal: L('Under 10% reads as almost new. 100% is the promise running out, not the SSD failing.', 'Dưới 10% coi như còn mới. 100% là hết mốc cam kết, chưa phải SSD hỏng.'),
+      fix: [L('Back up with Time Machine regularly.', 'Sao lưu Time Machine đều đặn.'), L('Write less: find the apps that write most.', 'Giảm ghi: tìm app ghi nhiều nhất.')], act: HL_ACT.writers() });
+    m({ id: 'spare', group: 'ssd', uses: [], name: L('Spare blocks', 'Khối dự phòng'), value: `${z.spare}%`, lv: z.spare < 100 ? 'warn' : 'ok',
+      what: L('Blocks kept to replace worn ones.', 'Khối để thay cho khối bị mòn.'),
+      normal: L('100%.', '100%.'),
+      fix: [L('The SSD has started replacing worn blocks: back up now.', 'SSD đã bắt đầu thay khối mòn: sao lưu ngay.'), L('Take the Mac to Apple to check the SSD.', 'Mang máy tới Apple kiểm tra SSD.')] });
+    m({ id: 'errors', group: 'ssd', uses: [], name: L('Media errors', 'Lỗi dữ liệu'), value: `${z.mediaErrors}`, lv: z.mediaErrors > 0 ? 'bad' : 'ok',
+      what: L('Data the SSD could not read back correctly.', 'Dữ liệu SSD không đọc lại được đúng.'),
+      normal: L('Always 0.', 'Luôn là 0.'),
+      fix: [L('Back up now, before anything else.', 'Sao lưu ngay, trước mọi việc khác.'), L('Take the Mac to Apple: the SSD is soldered to the board.', 'Mang máy tới Apple: SSD hàn trên bo mạch.')] });
+    if (z.criticalWarning != null) m({ id: 'critical', group: 'ssd', uses: [], name: L('SSD warning flag', 'Cờ cảnh báo SSD'), value: z.criticalWarning ? `0x${z.criticalWarning.toString(16)}` : L('None', 'Không có'), lv: z.criticalWarning ? 'bad' : 'ok',
+      what: L('The SSD raises it for low spare, heat, read-only mode or failing memory.', 'SSD tự bật cờ này khi hết khối dự phòng, quá nóng, chuyển sang chỉ đọc hoặc bộ nhớ hỏng.'),
+      normal: L('None (0).', 'Không có (0).'),
+      fix: [L('Back up now.', 'Sao lưu ngay.'), L('Take the Mac to Apple to check the SSD.', 'Mang máy tới Apple kiểm tra SSD.')] });
+    if (z.errorLogEntries != null) m({ id: 'errlog', group: 'ssd', uses: [], name: L('Error log entries', 'Mục nhật ký lỗi'), value: hlN(z.errorLogEntries, 0), lv: z.errorLogEntries > 0 ? 'warn' : 'ok',
+      what: L('Errors the SSD controller logged, including ones it recovered from.', 'Lỗi bộ điều khiển SSD đã ghi lại, kể cả lỗi tự khắc phục được.'),
+      normal: L('0, or a number that does not grow.', '0, hoặc một số không tăng thêm.'),
+      fix: [L('Watch whether it grows over the next readings.', 'Theo dõi xem số này có tăng qua các lần đo.'), L('If it grows: back up and have the SSD checked.', 'Nếu tăng: sao lưu và mang SSD đi kiểm tra.')] });
+    m({ id: 'read', group: 'ssd', uses: [], name: L('Read', 'Đã đọc'), value: `${hlN(z.unitsRead * 512000 / 1e12, 0)} TB`, lv: 'info',
+      chip: z.unitsWritten > 0 ? hlTxt(L(`${hlN(z.unitsRead / z.unitsWritten, 1)}× what was written`, `gấp ${hlN(z.unitsRead / z.unitsWritten, 1)} lần lượng ghi`)) : null,
+      what: L('Total read since new.', 'Tổng đã đọc từ lúc mới.'), normal: L('Reading does not wear an SSD.', 'Đọc không làm SSD mòn.') });
+    const writtenGB = z.unitsWritten * 512000 / 1e9, perHour = z.powerOnHours > 0 ? writtenGB / z.powerOnHours : null;
+    const ratedGB = z.percentUsed > 0 ? writtenGB / (z.percentUsed / 100) : null;   // what this SSD's own wear says it can take
+    m({ id: 'written', group: 'ssd', uses: [], name: L('Written', 'Đã ghi'), value: `${hlN(writtenGB / 1000, 0)} TB`, lv: 'info',
+      chip: perHour != null ? hlRatio(perHour / HL_REF.gbPerHour) : null,
+      ref: perHour != null ? L(`${hlGB(perHour)} per powered-on hour, against ≈ ${HL_REF.gbPerHour} GB for everyday use (an estimate: about ${HL_REF.gbPerDay} GB over an 8-hour day).`,
+                               `${hlGB(perHour)} mỗi giờ máy bật, so với ≈ ${hlN(HL_REF.gbPerHour)} GB khi dùng phổ thông (ước lượng chung: khoảng ${HL_REF.gbPerDay} GB cho một ngày 8 giờ).`) : '',
+      what: L('Total written since new.', 'Tổng đã ghi từ lúc mới.'),
+      normal: L('Wear follows what is written.', 'Độ mòn đi theo lượng ghi.') });
+    const usualMonth = ratedGB ? HL_REF.gbPerDay * 30 / ratedGB * 100 : null;   // % a month at everyday writing
+    if (d.wear30d) m({ id: 'wear30', group: 'ssd', uses: [], name: L('Wear in the last 30 days', 'Mòn thêm 30 ngày qua'), value: `+${d.wear30d.delta}%`, lv: 'info',
+      // No ratio: the SSD counts wear in whole percents, so one month's +1% would read as a huge multiple.
+      chip: usualMonth ? hlTxt(L(`usual ≈ ${hlN(usualMonth, 2)}%/month`, `thường ≈ ${hlN(usualMonth, 2)}%/tháng`)) : null,
+      ref: usualMonth ? L(`At everyday writing (≈ ${HL_REF.gbPerDay} GB a day, an estimate) this SSD would wear about ${hlN(usualMonth, 2)}% a month. The SSD reports wear in whole percents, so one month can jump by 1%.`,
+                          `Nếu ghi kiểu phổ thông (≈ ${HL_REF.gbPerDay} GB/ngày, ước lượng chung), SSD này chỉ mòn khoảng ${hlN(usualMonth, 2)}% mỗi tháng. SSD báo mòn theo từng 1%, nên một tháng có thể nhảy lên 1%.`) : '',
+      what: L(`Over ${hlN(d.wear30d.days, 0)} days of readings.`, `Trong ${hlN(d.wear30d.days, 0)} ngày có số đo.`), normal: L('0–1% a month.', '0–1% mỗi tháng.') });
+    if (z.powerCycles != null) m({ id: 'pcycles', group: 'ssd', uses: [], name: L('Power cycles', 'Số lần bật máy'), value: hlN(z.powerCycles, 0), lv: 'info',
+      chip: z.powerCycles > 0 ? hlTxt(L(`once per ${hlN(z.powerOnHours / z.powerCycles, 0)} h on`, `1 lần / ${hlN(z.powerOnHours / z.powerCycles, 0)} giờ bật`)) : null,
+      what: L('Times the SSD was powered up.', 'Số lần SSD được cấp điện khởi động.'), normal: L('Only to know.', 'Chỉ để biết.') });
+    m({ id: 'hours', group: 'ssd', uses: ['personal', 'server'], name: L('Hours powered on', 'Số giờ máy bật'), value: `${hlN(z.powerOnHours, 0)} ${L('h', 'giờ')}`, lv: 'info',
+      chip: hlTxt(L(`≈ ${hlSpan(z.powerOnHours / 8)} at 8 h a day`, `≈ ${hlSpan(z.powerOnHours / 8)} nếu 8 giờ/ngày`)),
+      what: both(z.powerOnHours), normal: L('Only to know how long the Mac has run.', 'Chỉ để biết máy đã chạy bao lâu.') });
+    if (d.ssdPerDay != null) m({ id: 'perday', group: 'ssd', uses: ['server'], name: L('SSD written per day', 'SSD ghi mỗi ngày'), value: hlGB(d.ssdPerDay, 0),
+      chip: hlRatio(d.ssdPerDay / HL_REF.gbPerDay),
+      ref: L(`Everyday use writes about ${HL_REF.gbPerDay} GB a day (an estimate).`, `Dùng phổ thông ghi khoảng ${HL_REF.gbPerDay} GB mỗi ngày (ước lượng chung).`),
+      lv: d.ssdPerDay > t.ssdWriteGBPerDay ? 'warn' : 'ok',
+      what: L('Every write wears the SSD a little.', 'Mỗi lần ghi làm SSD mòn đi một chút.'),
+      normal: L(`Under ${t.ssdWriteGBPerDay} GB a day.`, `Dưới ${t.ssdWriteGBPerDay} GB mỗi ngày.`),
+      fix: [L('Find the apps that write most (list below).', 'Tìm app ghi nhiều nhất (bảng bên dưới).'), L('Move Docker, databases and logs to an external disk.', 'Chuyển Docker, database, log sang ổ ngoài.'), L('High swap writes too: quit heavy apps.', 'Swap cao cũng ghi SSD: tắt bớt app nặng.')], act: HL_ACT.writers() });
+    const daysLeft = d.ssdDaysLeft ?? (d.ssdPowerHoursLeft != null ? d.ssdPowerHoursLeft / HL_HOURS_PER_DAY[HL_USE] : null);
+    if (daysLeft != null) m({ id: 'life', group: 'ssd', uses: ['server'], name: L('SSD life left', 'SSD còn dùng được'), value: `≈ ${hlSpan(daysLeft)}`,
+      lv: daysLeft < 3 * 365 ? 'warn' : 'ok',
+      what: d.ssdDaysLeft != null ? L('From how fast the wear moved in the last 30 days.', 'Tính theo tốc độ mòn 30 ngày qua.') : both(d.ssdPowerHoursLeft),
+      normal: L('Several years. The SSD is soldered: when it wears out, the board is replaced.', 'Vài năm trở lên. SSD hàn trên bo: mòn hết là thay cả bo.'),
+      fix: [L('Write less: find the apps that write most.', 'Giảm ghi: tìm app ghi nhiều nhất.'), L('Move heavy writes to an external disk.', 'Chuyển phần ghi nặng sang ổ ngoài.')], act: HL_ACT.writers() });
+    if (z.unsafeShutdowns != null) m({ id: 'unsafe', group: 'ssd', uses: ['server'], name: L('Unsafe shutdowns', 'Tắt máy đột ngột'), value: hlN(z.unsafeShutdowns, 0), lv: 'info',
+      chip: z.powerCycles > 0 ? hlTxt(L(`${hlN(z.unsafeShutdowns / z.powerCycles * 100, 0)}% of starts`, `${hlN(z.unsafeShutdowns / z.powerCycles * 100, 0)}% số lần bật`)) : null,
+      what: L('Power cuts and forced shutdowns (holding the power button).', 'Mất điện và tắt nguồn cưỡng bức (giữ nút nguồn).'),
+      normal: L('Grows slowly. A Mac on 24/7 should sit behind a UPS.', 'Tăng chậm. Máy chạy 24/7 nên cắm qua UPS.') });
+    if (z.tempC != null) m({ id: 'stemp', group: 'ssd', uses: ['server'], name: L('SSD temperature', 'Nhiệt độ SSD'), value: `${hlN(z.tempC)} °C`, lv: z.tempC > 70 ? 'warn' : 'ok',
+      what: L('Above 70 °C for long, the SSD slows itself down to cool.', 'Trên 70 °C lâu, SSD tự chạy chậm lại để hạ nhiệt.'),
+      normal: L('Under 70 °C.', 'Dưới 70 °C.'),
+      fix: [L('Keep the vents clear.', 'Để thoáng khe tản nhiệt.'), L('Find what writes heavily and pause it.', 'Tìm việc đang ghi nặng và tạm dừng.')], act: HL_ACT.writers() });
+  }
+  const swapGB = s.swapUsed / GIB, upDays = (s.ts - s.bootTime) / 86400;
+  m({ id: 'ram', group: 'mem', uses: [], name: 'RAM', value: hlGB(s.ramTotal / GIB, 0) + (s.memFreePercent != null ? ` · ${L('free', 'trống')} ${s.memFreePercent}%` : ''), lv: 'info',
+    what: L('Memory free as macOS counts it (compressed memory counts as used).', 'Bộ nhớ trống theo cách macOS tính (bộ nhớ nén tính là đang dùng).'),
+    normal: L('Usually above 20%. Low for long means the Mac swaps a lot.', 'Thường trên 20%. Thấp kéo dài thì máy dùng swap nhiều.') });
+  m({ id: 'swap', group: 'mem', uses: ['server'], name: 'Swap', value: s.swapTotal ? `${hlN(swapGB)} / ${hlGB(s.swapTotal / GIB)}` : hlGB(swapGB), lv: swapGB > t.swapUsedGB ? 'warn' : 'ok',
+    what: L('Memory that did not fit in RAM, kept on the SSD.', 'Phần bộ nhớ không vừa RAM, đẩy xuống SSD.'),
+    normal: L(`Under ${t.swapUsedGB} GB.`, `Dưới ${t.swapUsedGB} GB.`),
+    hint: L('Quit the app that uses most memory.', 'Tắt app tốn bộ nhớ nhất.'),
+    fix: [L('Quit the app that uses most memory (Activity Monitor › Memory).', 'Tắt app tốn bộ nhớ nhất (Activity Monitor › Bộ nhớ).'), L('Restart the Mac to clear swap.', 'Khởi động lại máy để xoá swap.')], act: HL_ACT.activity() });
+  if (d.swapOutPerDay != null) m({ id: 'swapout', group: 'mem', uses: [], name: L('Swap-out per day', 'Swap-out mỗi ngày'), value: hlGB(d.swapOutPerDay, 0),
+    lv: d.swapOutPerDay > t.swapOutGBPerDay ? 'warn' : 'ok',
+    what: L('How much memory was written to the SSD in the last 24 h.', 'Lượng bộ nhớ đẩy xuống SSD trong 24 giờ qua.'),
+    normal: L(`Under ${t.swapOutGBPerDay} GB a day.`, `Dưới ${t.swapOutGBPerDay} GB mỗi ngày.`),
+    fix: [L('Find the apps using most RAM and quit or restart them.', 'Tìm app tốn RAM nhất, tắt hoặc mở lại.'), L('Give Docker less memory if it runs.', 'Giảm RAM cấp cho Docker nếu đang chạy.')], act: HL_ACT.ram() });
+  if (s.swapins > 0 || s.swapouts > 0) m({ id: 'swapboot', group: 'mem', uses: [], name: L('Swap since restart', 'Swap từ lần khởi động'), value: `↓ ${hlGB(s.swapouts / GIB, 0)} · ↑ ${hlGB(s.swapins / GIB, 0)}`, lv: 'info',
+    chip: s.ramTotal > 0 ? hlTxt(L(`↓ ${hlN(s.swapouts / s.ramTotal, 1)}× the RAM`, `↓ bằng ${hlN(s.swapouts / s.ramTotal, 1)} lần RAM`)) : null,
+    what: L('↓ written out to the SSD, ↑ read back into RAM, since the last restart.', '↓ đẩy xuống SSD, ↑ đọc lại vào RAM, tính từ lần khởi động gần nhất.'),
+    normal: L('Small next to the RAM size.', 'Nhỏ so với dung lượng RAM.') });
+  if (s.dockerMem != null) m({ id: 'docker', group: 'mem', uses: [], name: 'Docker', value: hlGB(s.dockerMem / GIB), lv: 'info',
+    chip: s.ramTotal > 0 ? hlTxt(L(`${hlN(s.dockerMem / s.ramTotal * 100, 0)}% of RAM`, `${hlN(s.dockerMem / s.ramTotal * 100, 0)}% RAM`)) : null,
+    what: L('Memory Docker Desktop keeps for its VM, used or not.', 'RAM Docker Desktop giữ cho máy ảo, dùng hay không cũng giữ.'),
+    normal: L('As little as your containers need.', 'Vừa đủ cho các container.') });
+  m({ id: 'uptime', group: 'mem', uses: ['personal', 'server'], name: L('Since restart', 'Từ lần khởi động'), value: upDays < 1 ? L(`${Math.floor(upDays * 24)} h`, `${Math.floor(upDays * 24)} giờ`) : hlSpan(upDays),
+    lv: !server && upDays > t.uptimeDays ? 'warn' : server ? 'info' : 'ok',
+    what: L('How long since the Mac last restarted.', 'Thời gian từ lần khởi động lại gần nhất.'),
+    normal: server ? L('Long is fine for a server; restart after macOS updates.', 'Chạy lâu không sao với máy chủ; khởi động lại sau khi cập nhật macOS.')
+                   : L(`Restart about once every ${t.uptimeDays} days: it clears swap and finishes updates.`, `Khởi động lại khoảng mỗi ${t.uptimeDays} ngày: xoá swap và hoàn tất cập nhật.`),
+    fix: [L('Save your work, then Apple menu › Restart.', 'Lưu việc đang làm, rồi chọn menu Apple › Khởi động lại.')] });
+  return out;
+}
+const HL_LV = { ok: ['✓', () => L('Normal', 'Bình thường')], warn: ['!', () => L('Needs attention', 'Cần chú ý')], bad: ['‼', () => L('Abnormal', 'Bất thường')], info: ['•', () => L('To know', 'Để biết')] };
+const hlActBtn = (mt, cls = 'btn sm') => mt.act ? `<button type="button" class="${cls}" data-act="${mt.id}">${hlE(mt.act.label)}</button>` : '';
+let HL_METRICS = [];
+/* An info row says how it compares instead of a bare "To know"; a row with a state keeps its state and adds the ratio. */
+const hlChip = mt => {
+  const c = mt.chip; if (!c) return '';
+  const chip = `<span class="st cmp${c.up ? ' up' : ''}">${hlE(c.t)}</span>`;
+  if (mt.lv === 'info') return chip;
+  const [ic, word] = HL_LV[mt.lv];
+  // Above the everyday yardstick but under the alert limit: say "within limit", not "normal".
+  const w = mt.lv === 'ok' && c.up ? L('Within limit', 'Trong ngưỡng') : word();
+  return `${chip}<span class="st"><span aria-hidden="true">${ic}</span> ${w}</span>`;
+};
+
+/* "What to watch": only the name, the number and its state. A problem shows its first step and the button that does it;
+   the rest (what it is, what is normal) is one click away, in Details. */
+function hlWatchPaint(x) {
+  const items = HL_METRICS.filter(mt => mt.uses.includes(HL_USE) || mt.lv === 'warn' || mt.lv === 'bad');
+  $('#hlWatchT').textContent = HL_USE === 'server' ? L('What to watch on a 24/7 server', 'Cần chú ý khi chạy 24/7') : L('What to watch to keep its value', 'Cần chú ý để giữ giá');
+  $('#hlWatch').innerHTML = items.map(mt => {
+    const [ic, word] = HL_LV[mt.lv], off = mt.lv === 'warn' || mt.lv === 'bad';
+    return `<li data-lv="${mt.lv}"><button type="button" class="hl-w-row" data-metric="${mt.id}" title="${hlE(mt.what)}" aria-haspopup="dialog">
+      <span class="ic" aria-hidden="true">${ic}</span><span class="k">${hlE(mt.name)}</span><span class="v"><span class="vh">${word()}: </span>${hlE(mt.value)}</span></button>
+      ${off ? `<div class="fix"><span>${hlE(mt.hint || mt.fix?.[0] || '')}</span>${hlActBtn(mt)}</div>` : ''}</li>`;
+  }).join('');
+}
+
+/* Details…: the guide. For each number: where it stands, what it is, what is normal, and when it is not, what to do now. */
+let hlDetOpener = null;
+function hlDetailBlocks(group, focus) {
+  return HL_METRICS.filter(mt => mt.group === group).map(mt => {
+    const [ic, word] = HL_LV[mt.lv], off = mt.lv === 'warn' || mt.lv === 'bad';
+    return `<section class="hl-m" data-lv="${mt.lv}" id="hlm-${mt.id}" tabindex="0"${mt.id === focus ? ' data-focus' : ''}>
+      <header><span class="k">${hlE(mt.name)}</span><b>${hlE(mt.value)}</b>${hlChip(mt) || `<span class="st"><span aria-hidden="true">${ic}</span> ${word()}</span>`}</header>
+      <div class="more"><div><p class="what">${hlE(mt.what)}</p>
+      ${mt.ref ? `<p class="norm"><span>${L('Compared with', 'So với mốc chung')}</span>${hlE(mt.ref)}</p>` : ''}
+      ${mt.normal ? `<p class="norm"><span>${L('Normal', 'Bình thường')}</span>${hlE(mt.normal)}</p>` : ''}</div></div>
+      ${off && mt.fix?.length ? `<div class="todo"><span>${L('What to do now', 'Cần làm ngay')}</span><ol>${mt.fix.map(f => `<li>${hlE(f)}</li>`).join('')}</ol>${hlActBtn(mt, 'btn sm pri')}</div>` : ''}
+    </section>`;
+  }).join('');
+}
+function hlDetOpen(group, opener, focus) {
+  if (!HEALTH?.sample) return;
+  hlDetOpener = opener;
+  // The dialog wears the card's own icon and title.
+  const card = { bat: '#hlBat', ssd: '#hlSsd', mem: '#hlMem' }[group];
+  $('#hlDetIc').innerHTML = $(`${card} .card-h > svg`)?.outerHTML || '';
+  $('#hlDetTitle').textContent = { bat: L('Battery', 'Pin'), ssd: 'SSD', mem: L('Memory and swap', 'Bộ nhớ và swap') }[group];
+  $('#hlDetList').innerHTML = hlDetailBlocks(group, focus) || `<p>${L('No reading.', 'Chưa đo được.')}</p>`;
+  $('#hlDetBack').hidden = false;
+  hlDetFade();
+  const f = focus && $(`#hlm-${focus}`);
+  if (f) f.scrollIntoView({ block: 'nearest' });
+  $('#hlDetClose').focus();
+}
+/* The list fades at the bottom while more rows sit under it. */
+const hlDetFade = () => { const l = $('#hlDetList'); l.parentElement.classList.toggle('more', l.scrollHeight - l.scrollTop - l.clientHeight > 8) };
+$('#hlDetMore').onclick = () => $('#hlDetList').scrollBy({ top: $('#hlDetList').clientHeight * .8, behavior: 'smooth' });
+$('#hlDetList').addEventListener('scroll', hlDetFade, { passive: true });
+function hlDetClose() { $('#hlDetBack').hidden = true; hlDetOpener?.focus(); hlDetOpener = null }
+async function hlDoAct(id, btn) {
+  const mt = HL_METRICS.find(m => m.id === id); if (!mt?.act) return;
+  if (mt.act.scroll) { if (!$('#hlDetBack').hidden) hlDetClose(); $(mt.act.scroll)?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
+  const ok = await healthBridge()?.postMessage(mt.act.msg).catch(() => false);
+  toast(ok ? (mt.act.msg.run ? L('Terminal opened: follow it, then press Measure now', 'Đã mở Terminal: làm theo trong đó, xong bấm Đo ngay') : L('Opened', 'Đã mở')) : L('Could not open it', 'Không mở được'));
+}
+$('#hlDetClose').onclick = hlDetClose;
+$('#hlDetBack').addEventListener('click', e => {
+  if (e.target === $('#hlDetBack')) return hlDetClose();
+  const a = e.target.closest('[data-act]'); if (a) hlDoAct(a.dataset.act, a);
+});
+document.addEventListener('keydown', e => {
+  if ($('#hlDetBack').hidden) return;
+  if (e.key === 'Escape') { e.preventDefault(); hlDetClose() }
+  else if (e.key === 'Tab') {   // keep focus inside the dialog
+    const f = [...$('#hlDet').querySelectorAll('button,[tabindex="0"]')], i = f.indexOf(document.activeElement);
+    e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+  }
+});
+$('#hlUse').addEventListener('change', e => {
+  HL_USE = e.target.value === 'server' ? 'server' : 'personal';
+  try { localStorage.setItem('dt.healthUse', HL_USE) } catch {}
+  if (HEALTH?.sample) healthPaint(HEALTH);
+});
+$('#hlUse').value = HL_USE; $('#hlUse')._ddPaint?.();
+
+/* Four small single-series charts over the last 30 calendar days (days without a reading stay empty).
+   Bars for daily amounts, a line for the slow percentages; the dashed line is the alert limit. */
+function healthCharts(x) {
+  const t = x.limits, byDay = Object.fromEntries((x.days || []).map(r => [r.day, r]));
+  const slots = [], now = new Date();
+  for (let i = 29; i >= 0; i--) { const d = new Date(now); d.setDate(d.getDate() - i); slots.push(hlDayKey(d)) }
+  const specs = [
+    { id: 'swap', title: L('Swap, daily peak', 'Swap cao nhất mỗi ngày'), key: 'swapMax', kind: 'bar', unit: 'GB', fmt: v => hlGB(v), limit: t.swapUsedGB },
+    { id: 'written', title: L('SSD written per day', 'SSD ghi mỗi ngày'), key: 'written', kind: 'bar', unit: 'GB', fmt: v => hlGB(v, 0), limit: t.ssdWriteGBPerDay },
+    { id: 'used', title: L('SSD wear (Percentage Used)', 'Độ mòn SSD (Percentage Used)'), key: 'used', kind: 'line', fmt: v => `${v}%` },
+    { id: 'cap', title: L('Battery capacity (Maximum Capacity)', 'Dung lượng pin (Maximum Capacity)'), key: 'cap', kind: 'line', fmt: v => `${v}%`, limit: t.batteryCapacityPercent },
+  ];
+  const label = k => new Date(k + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'numeric' });
+  $('#hlCharts').innerHTML = specs.map(c => {
+    const vals = slots.map(k => byDay[k]?.[c.key] ?? null), have = vals.filter(v => v != null);
+    const latest = have.length ? c.fmt(have[have.length - 1]) : '–';
+    const head = `<figcaption>${c.title}<b>${latest}</b></figcaption>`;
+    const need = c.kind === 'bar' ? 1 : 2;
+    if (have.length < need) return `<figure class="hl-chart">${head}<div class="hl-empty">${(c.key === 'written' || c.key === 'used') && !x.sample.ssd ? L('Needs smartctl', 'Cần smartctl') : L('Not enough data yet', 'Chưa đủ dữ liệu')}</div></figure>`;
+    const W = 300, H = 92, n = slots.length, step = W / n;
+    let lo, hi;
+    if (c.kind === 'bar') { lo = 0; hi = Math.max(...have, c.limit ?? 0) * 1.1 || 1 }
+    else { lo = Math.min(...have, c.limit ?? Infinity) - 2; hi = Math.max(...have) + 2 }
+    const y = v => H - (v - lo) / (hi - lo) * H;
+    let marks = '';
+    if (c.kind === 'bar') marks = vals.map((v, i) => v == null ? '' : `<rect class="bar${c.limit != null && v > c.limit ? ' over' : ''}" x="${(i * step + 1).toFixed(1)}" y="${y(v).toFixed(1)}" width="${(step - 2).toFixed(1)}" height="${Math.max(1, H - y(v)).toFixed(1)}" rx="2"/>`).join('');
+    else {
+      const pts = vals.map((v, i) => v == null ? null : `${(i * step + step / 2).toFixed(1)},${y(v).toFixed(1)}`).filter(Boolean);
+      marks = `<polyline class="ln" points="${pts.join(' ')}"/>`;
+    }
+    const lim = c.limit != null && c.limit <= hi && c.limit >= lo ? `<line class="lim" x1="0" x2="${W}" y1="${y(c.limit).toFixed(1)}" y2="${y(c.limit).toFixed(1)}"/>` : '';
+    const hov = vals.map((v, i) => `<rect class="hov" data-i="${i}" x="${(i * step).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}"/>`).join('');
+    const axis = `<div class="hl-axis"><span>${label(slots[0])}</span>${c.limit != null ? `<span class="lim-l">┄ ${L('limit', 'ngưỡng')} ${c.fmt(c.limit)}</span>` : `<span>${c.fmt(Math.round(lo + 2))} – ${c.fmt(Math.round(hi - 2))}</span>`}<span>${L('today', 'hôm nay')}</span></div>`;
+    return `<figure class="hl-chart" data-c="${c.id}">${head}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${hlE(c.title)}">${hov}<line class="base" x1="0" x2="${W}" y1="${H}" y2="${H}"/>${lim}${marks}</svg>${axis}</figure>`;
+  }).join('');
+  // Hover: one tooltip per chart, the day and its value.
+  $('#hlCharts').querySelectorAll('.hl-chart[data-c]').forEach(fig => {
+    const c = specs.find(s => s.id === fig.dataset.c), svg = fig.querySelector('svg');
+    let tip = null;
+    const off = () => { tip?.remove(); tip = null; svg.querySelectorAll('.hov.on').forEach(r => r.classList.remove('on')) };
+    svg.addEventListener('pointermove', e => {
+      const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(29, Math.floor((e.clientX - r.left) / r.width * 30)));
+      const row = byDay[slots[i]], v = row?.[c.key];
+      off(); svg.querySelector(`.hov[data-i="${i}"]`)?.classList.add('on');
+      tip = document.createElement('div'); tip.className = 'hl-tip';
+      tip.textContent = `${label(slots[i])}: ${v != null ? c.fmt(v) : L('no reading', 'chưa đo')}${row ? ` · ${row.n} ${L(plural(row.n, 'reading'), 'bản đo')}` : ''}`;
+      const fr = fig.getBoundingClientRect();
+      tip.style.left = `${Math.min(Math.max(e.clientX - fr.left, 60), fr.width - 60)}px`; tip.style.top = `${r.top - fr.top - 4}px`;
+      fig.appendChild(tip);
+    });
+    svg.addEventListener('pointerleave', off);
+  });
+  // The same numbers as a table, for reading exact values.
+  const rows = (x.days || []).slice().reverse();
+  const head = `<thead><tr><th>${L('Day', 'Ngày')}</th><th>${L('Swap peak', 'Swap cao nhất')}</th><th>Swap-out</th><th>${L('SSD written', 'SSD ghi')}</th><th>${L('SSD wear', 'Mòn SSD')}</th><th>${L('Battery', 'Pin')}</th><th>${L('Readings', 'Bản đo')}</th></tr></thead>`;
+  $('#hlDays').innerHTML = rows.length ? hlMore('days', rows, r =>
+    `<tr><td>${label(r.day)}</td><td>${hlGB(r.swapMax)}</td><td>${hlGB(r.swapOut)}</td><td>${r.written != null ? hlGB(r.written, 0) : '–'}</td><td>${r.used != null ? r.used + '%' : '–'}</td><td>${r.cap != null ? r.cap + '%' : '–'}</td><td>${r.n}</td></tr>`,
+    r => `<table>${head}<tbody>${r}</tbody></table>`) : `<p class="help">–</p>`;
+}
+
+$('#healthNow').addEventListener('click', () => healthLoad({ collect: true }));
+$('#healthBox').addEventListener('click', e => {
+  const det = e.target.closest('[data-det]'); if (det) return hlDetOpen(det.dataset.det, det);
+  const row = e.target.closest('[data-metric]'); if (row) { const mt = HL_METRICS.find(m => m.id === row.dataset.metric); return mt && hlDetOpen(mt.group, row, mt.id) }
+  const act = e.target.closest('[data-act]'); if (act) return hlDoAct(act.dataset.act, act);
+  const b = e.target.closest('[data-more]'); if (!b || !HEALTH) return;
+  HL_OPEN.has(b.dataset.more) ? HL_OPEN.delete(b.dataset.more) : HL_OPEN.add(b.dataset.more);
+  healthPaint(HEALTH);
+});
+$('#hlFoot').addEventListener('click', e => {
+  if (e.target.closest('#hlInstall')) healthLoad({ install: true });
+  if (e.target.closest('#hlLimits')) healthBridge()?.postMessage({ config: true });
+});
+
 async function portsLoad() {
   if (!portsBridge()) return;
   $('#portsBox').hidden = false;
@@ -4019,8 +4717,8 @@ document.querySelectorAll('main .subtabs').forEach(bar => {
   setGroup(page.id, LS.get('dt.grp.' + page.id, names[0]));
 });
 addEventListener('resize', placeInds);
-const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#playground': 'playground', '#settings': 'set' };
-const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', playground: 'ai', sys: 'sys', ports: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
+const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#playground': 'playground', '#settings': 'set' };
+const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', playground: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: [L('Developer', 'Lập trình'), L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
 let setSec = 'lang';
@@ -6349,7 +7047,10 @@ function ddEnhance(sel) {
   btn.setAttribute('role', 'combobox'); btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', id);
   btn.innerHTML = '<span></span><svg class="i"><use href="#i-expand"/></svg>';
   wrap.appendChild(btn);
-  sel._ddPaint = () => { const o = sel.selectedOptions[0]; btn.firstChild.textContent = o ? o.textContent : ''; btn.setAttribute('aria-label', (lab ? lab + ': ' : '') + btn.firstChild.textContent) };
+  // An option with data-icon shows that icon before its text, on the button and in the list.
+  sel._ddPaint = () => { const o = sel.selectedOptions[0], t = btn.querySelector('span'); t.textContent = o ? o.textContent : ''; btn.querySelector('.dd-ic')?.remove();
+    if (o?.dataset.icon) btn.insertAdjacentHTML('afterbegin', `<svg class="dd-ic" aria-hidden="true"><use href="#${o.dataset.icon}"/></svg>`);
+    btn.setAttribute('aria-label', (lab ? lab + ': ' : '') + t.textContent) };
   sel._ddPaint();
   btn.onclick = () => ddOpen?.btn === btn ? ddClose(true) : ddShow(sel, btn, id);
   btn.onkeydown = e => {
@@ -6364,7 +7065,7 @@ function ddShow(sel, btn, id) {
   [...sel.options].forEach((o, i) => {
     const li = document.createElement('li');
     li.id = `${id}-${i}`; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', o.selected);
-    li.innerHTML = '<svg class="i"><use href="#i-check"/></svg>'; li.append(o.textContent);
+    li.innerHTML = '<svg class="i"><use href="#i-check"/></svg>' + (o.dataset.icon ? `<svg class="dd-ic" aria-hidden="true"><use href="#${o.dataset.icon}"/></svg>` : ''); li.append(o.textContent);
     li.onmousedown = e => e.preventDefault(); li.onclick = () => ddPick(i); li.onmousemove = () => ddAct(i);
     ul.appendChild(li);
   });
@@ -6416,6 +7117,20 @@ $('#content').addEventListener('scroll', () => ddClose(), { passive: true });
 document.querySelectorAll('select.sel, select.zsel').forEach(ddEnhance);
 new MutationObserver(ms => { for (const m of ms) for (const nd of m.addedNodes) if (nd.nodeType === 1 && nd.querySelector?.('select.zsel')) nd.querySelectorAll('select.zsel').forEach(ddEnhance) })
   .observe($('#content'), { childList: true, subtree: true });
+
+/* "More below": shown while the page goes on under the fold; one press scrolls most of a screen.
+   It lives at the end of #content so position:sticky pins it to the bottom edge. */
+{
+  const c = $('#content'), h = $('#moreHint'), ro = new ResizeObserver(() => upd());
+  let was = false;
+  const upd = () => { const more = c.scrollHeight - c.scrollTop - c.clientHeight > 60; if (more !== was) { was = more; h.classList.toggle('on', more) } };
+  c.appendChild(h);
+  ro.observe(c); [...c.children].forEach(v => v !== h && ro.observe(v));
+  c.addEventListener('scroll', upd, { passive: true });
+  let raf = 0;
+  new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(upd) }).observe(c, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+  h.querySelector('button').onclick = () => c.scrollBy({ top: c.clientHeight * .8, behavior: 'smooth' });
+}
 
 /* ================= command palette (⌘K) =================
    One box for everything: type a command ("uuid 5", "sha256 abc", "now") or paste a value (timestamp, JWT, JSON, cron,

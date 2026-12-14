@@ -26,6 +26,10 @@ swiftc -O -target $app_target -o "$tmp/run-port-tests" "$here/Lang.swift" "$here
 swiftc -O -target $app_target -o "$tmp/run-usage-tests" "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
 "$tmp/run-usage-tests"
 
+# Mac Health rules (Health/HealthModel.swift, HealthRules.swift): made-up samples, no live system.
+swiftc -O -target $app_target -o "$tmp/run-health-tests" "$here/Lang.swift" "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here/Tests/Health/main.swift"
+"$tmp/run-health-tests"
+
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
 #    NOW's status colours are read from its stylesheet at build time (Now/make-tones.py stops the build if it can't).
 now_root=${here:h:h}/now
@@ -38,7 +42,7 @@ enum NowConfig {
 }
 SWIFT
 swiftc -O -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
-  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
+  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
   -framework AppKit -framework WebKit -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
 

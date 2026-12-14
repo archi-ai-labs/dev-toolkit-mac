@@ -13,6 +13,12 @@ if CommandLine.arguments.contains("--print") {
     exit(0)
 }
 
+// `DevTools --health …` (Mac Health, also `mac-health …`): readings, status, report, LaunchAgent. Never starts the
+// menu bar app, so a reading run by launchd puts no second icon in the menu bar.
+if let i = CommandLine.arguments.firstIndex(of: "--health") {
+    exit(HealthCLI.main(Array(CommandLine.arguments.dropFirst(i + 1))))
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
