@@ -148,7 +148,7 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .subnav a .cnt{position:absolute;left:21px;top:3px;display:flex}
 .subnav a .cnt .pv{padding:0 4px;font:700 10px/14px var(--mono);min-width:15px;height:15px;justify-content:center;box-sizing:border-box;border-width:0;box-shadow:0 0 0 2px var(--surface)}
 .subnav a .cnt .pv.review{background:var(--warn);color:var(--surface)}
-.subnav a .cnt .pv.live{background:var(--acc);color:var(--acc-ink)}
+.subnav a .cnt .pv.live{background:var(--acc);color:var(--acc-ink)}.subnav a .cnt .pv.wait{background:var(--warn);color:var(--surface)}
 .subnav-sep{font:600 10.5px var(--sans);color:var(--faint);padding:14px 10px 4px;display:flex;align-items:center;gap:4px}
 .subnav a.ext{height:30px;font-weight:450;color:var(--mute)}
 .subnav a.ext::after{content:"↗";margin-left:auto;color:var(--faint);font-size:12px}
@@ -2535,13 +2535,16 @@ function sysRail() {
 /* AI: pushed by the app from NOW's /api/badge: the rest reminder (dot = warn, bang/flood = bad) and a broken
    reading (expired token…). How much quota goes unused is not a danger, so it is not counted. */
 window.setAiAlert = a => {
-  const bad = a.level === 'bang' || a.level === 'flood' ? 1 : 0, rest = a.level === 'dot' ? 1 : 0, broken = a.note ? 1 : 0;
+  const bad = a.level === 'bang' || a.level === 'flood' ? 1 : 0, rest = a.level === 'dot' ? 1 : 0, broken = a.note ? 1 : 0, wait = a.waiting | 0;
   AI_LAST = a; heroAi();
-  railBadge('ai', bad, rest + broken, [(bad || rest) && (a.say || L('time for a short break', 'nên nghỉ một chút')), broken && L("NOW can't read its data", 'NOW chưa đọc được số liệu')]);
+  // Sessions waiting for the user count on the AI icon too: work piled up on your side is worth a badge.
+  railBadge('ai', bad, rest + broken + wait, [(bad || rest) && (a.say || L('time for a short break', 'nên nghỉ một chút')), broken && L("NOW can't read its data", 'NOW chưa đọc được số liệu'), wait && L(`${wait} ${plural(wait, 'session')} waiting for you`, `${wait} phiên chờ bạn`)]);
   // Awake Claude sessions: the number on the icon corner of "Sessions", like the port count on "Open ports".
   const n = a.awake | 0, nav = $('#sessNav');
   nav.textContent = '';
-  if (n) { const b = document.createElement('span'); b.className = 'pv live'; b.title = L(`${n} ${plural(n, 'session')} awake`, `${n} phiên đang thức`); b.textContent = n; nav.append(b) }
+  // Waiting sessions win the corner (warn tone): that is what needs you. Otherwise the awake count.
+  if (wait) { const b = document.createElement('span'); b.className = 'pv wait'; b.title = L(`${wait} ${plural(wait, 'session')} waiting for you · ${n} awake`, `${wait} phiên chờ bạn · ${n} đang thức`); b.textContent = wait; nav.append(b) }
+  else if (n) { const b = document.createElement('span'); b.className = 'pv live'; b.title = L(`${n} ${plural(n, 'session')} awake`, `${n} phiên đang thức`); b.textContent = n; nav.append(b) }
 };
 
 /* ================= page headers ================= */

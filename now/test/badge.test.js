@@ -85,7 +85,7 @@ test('không có hạn mức nào trong trạng thái: vẫn trả huy hiệu, k
   assert.equal(b.ok, true);
   assert.equal(b.quota.text, '—');
   assert.equal(b.quota.stale, true, 'không biết gì thì phải coi là số cũ, không phải số tươi');
-  assert.deepEqual(b.work, { awake: 0, hot: 0 });
+  assert.deepEqual(b.work, { awake: 0, hot: 0, waiting: 0, waitingList: [] });
 });
 
 /**
@@ -268,4 +268,16 @@ test('quota.week: khung 7 ngày cho đầu trang AI của Dev Tools', () => {
   // Khung đã qua mốc reset hay không đọc được: không gửi số không có thật.
   assert.equal(badgeOf(healthy({ sevenDay: { used: 41, expired: true } }), NOW).quota.week, null);
   assert.equal(badgeOf({ quota: { ok: false } }, NOW).quota.week, null);
+});
+
+test('work.waiting: đếm phiên đang thức đã xong lượt, chờ người (không tính phiên ngủ hay đang chạy)', () => {
+  const b = badgeOf({
+    projects: [{ name: 'Kho', sessions: [{ id: 'a', title: 'Sửa lỗi', ccdId: 'local_a', status: 'idle' }, { id: 'b', status: 'busy' }, { id: 'c', status: 'idle', sleeping: true }] }],
+    unassignedSessions: [{ id: 'd', short: 'd1', status: 'idle' }],
+  }, NOW);
+  assert.equal(b.work.waiting, 2);
+  assert.deepEqual(b.work.waitingList, [
+    { id: 'a', title: 'Sửa lỗi', project: 'Kho', ccdId: 'local_a' },
+    { id: 'd', title: 'd1', project: null, ccdId: null },
+  ]);
 });

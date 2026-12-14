@@ -283,6 +283,16 @@ const GO_ICON = html`<svg viewBox="0 0 24 24" width="11" height="11" fill="none"
 
 /** Số của nguồn này là ảnh chụp cũ (vd. Antigravity đang tắt nên không hỏi được): nói rõ
  * số từ bao giờ và cách làm mới, không thì phần trăm cũ trông y như số của bây giờ. */
+/** Lời nhắc của Claude, cộng một nút làm luôn việc nó bảo: token Claude Code hết hạn hay
+ * chưa đăng nhập thì mở Terminal chạy sẵn `claude` (Dev Tools chặn `now://claude-login`,
+ * chỉ chạy đúng lệnh đó). */
+function claudeNote(q) {
+  const note = quotaNote(q);
+  if (!note || !['token-expired', 'no-auth'].includes(q?.degraded)) return note;
+  return html`${note}<button type="button" class="dt-termbtn" data-claude-login title="${t('dt.claudeLoginTitle')}">
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5"/><path d="M12 19h8"/></svg>${t('dt.claudeLogin')}</button>`;
+}
+
 function staleNote(src, name) {
   if (!src?.stale || src.at == null) return '';
   // Chỉ mời mở app khi app đang đóng thật. App mở rồi mà vẫn không đọc được (vd. Antigravity
@@ -366,7 +376,17 @@ function appDoors(s) {
   </div>`;
 }
 
-function sessionsPage(s) {
+/** Nút gạt "báo khi phiên chờ bạn". Trạng thái do Dev Tools giữ (thông báo phải chạy cả khi
+ * popover đóng): trang nhận nó qua `?notify=1`, gạt thì gửi `now://notify?on=…`. */
+function notifySwitch(on, ring) {
+  return html`<div class="dt-notify ${on ? 'on' : ''} ${ring ? 'ring' : ''}">
+    <svg class="dt-notify-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+    <span class="dt-notify-b"><span id="dt-notify-l">${t('dt.notifyLabel')}</span><span class="dt-notify-s">${t('dt.notifySub')}</span></span>
+    <button type="button" class="dt-switch" role="switch" aria-checked="${on ? 'true' : 'false'}" aria-labelledby="dt-notify-l" data-notify><span class="dt-switch-k"></span></button>
+  </div>`;
+}
+
+function sessionsPage(s, opts = {}) {
   const groups = [
     ...(s?.projects ?? []).map((p) => ({ name: p.name, list: p.sessions ?? [] })),
     { name: t('sessions.unassigned'), list: s?.unassignedSessions ?? [] },
@@ -382,6 +402,7 @@ function sessionsPage(s) {
       <span class="dt-meta">${t('dt.sSummary', { awake: st.awake ?? 0, total: st.sessions ?? 0, wait })} · ${t('mb.scan', { ago: ago(Date.now() - (s?.generatedAt ?? Date.now())) })}</span>
     </header>
     ${appDoors(s)}
+    ${notifySwitch(!!opts.notify, !!opts.ring)}
     <section class="dt-card dt-fill dt-sesspage">
       ${groups.length
         ? groups.map((g) => {
@@ -400,7 +421,7 @@ function sessionsPage(s) {
 }
 
 export function devtoolsView(s, opts = {}) {
-  if (opts.view === 'sessions') return sessionsPage(s);
+  if (opts.view === 'sessions') return sessionsPage(s, opts);
   const o = { tall: true, inline: false, est: 'mid', ...opts };
   const ui = o.ui ?? {};
   const b = briefing(s, { greet: false });
@@ -415,7 +436,7 @@ export function devtoolsView(s, opts = {}) {
   const quotaCard = (swap) => card(
     t('dt.quota'),
     html`<div class="mb-wrap dt-flat dt-quota">
-      ${quotaGroup('Claude', claude, o, null, quotaNote(s?.quota))}
+      ${quotaGroup('Claude', claude, o, null, claudeNote(s?.quota))}
       ${cursor.length ? quotaGroup('Cursor', cursor, o, s?.cursor) : ''}
       ${ag.length ? quotaGroup('Antigravity', ag, o, s?.agQuota) : ''}
     </div>`,

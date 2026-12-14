@@ -4,6 +4,14 @@ import AppKit
 ///
 /// The app knows no quota rule: text, tone and alert level are all decided by the server
 /// (now/src/badge.js), so the menu bar and the dashboard can never disagree.
+/// One Claude session that finished its turn and waits for the user (`work.waitingList` of /api/badge).
+struct WaitingSession {
+    let id: String
+    let title: String
+    let project: String?
+    let ccdId: String?
+}
+
 struct NowBadge {
     var quotaText = "—"
     var tip = "NOW: server not reachable"
@@ -18,6 +26,10 @@ struct NowBadge {
     var note: String?
     /// Claude sessions awake right now, for the count on the AI column's "Phiên" link.
     var awake = 0
+    /// Awake sessions that finished their turn and wait for the user (the Phiên page's "chờ bạn").
+    var waiting = 0
+    /// Those waiting sessions, so the app can notify for the ones that just started waiting.
+    var waitingList: [WaitingSession] = []
     /// The 7-day window from /api/badge `quota.week`, for the AI page header: percent used, ms until it runs out
     /// at the current pace (nil when it will not), and whether there is enough data to project.
     var weekUsed: Double?
@@ -54,7 +66,13 @@ enum NowClient {
                     b.weekExhaustMs = (wk["exhaustInMs"] as? NSNumber)?.doubleValue
                     b.weekKnown = (wk["known"] as? Bool) ?? false
                 }
-                if let w = root["work"] as? [String: Any], let n = w["awake"] as? Int { b.awake = n }
+                if let w = root["work"] as? [String: Any], let n = w["awake"] as? Int {
+                    b.awake = n; b.waiting = w["waiting"] as? Int ?? 0
+                    b.waitingList = (w["waitingList"] as? [[String: Any]] ?? []).compactMap { x in
+                        guard let id = x["id"] as? String else { return nil }
+                        return WaitingSession(id: id, title: x["title"] as? String ?? id, project: x["project"] as? String, ccdId: x["ccdId"] as? String)
+                    }
+                }
                 if let a = root["alert"] as? [String: Any], let level = a["level"] as? String {
                     b.alertLevel = level
                     if let say = a["say"] as? String, !say.isEmpty { b.tip += "\n\(say)"; b.alertSay = say }

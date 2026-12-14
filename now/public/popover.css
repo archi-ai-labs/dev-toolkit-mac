@@ -342,3 +342,54 @@ button.dt-srow:hover .dt-shint, button.dt-srow:focus-visible .dt-shint { opacity
 }
 .dt-stale-go:hover { background: var(--hover); }
 .dt-stale-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Nút làm luôn việc lời nhắc token bảo: chạy `claude` trong Terminal. */
+.dt-termbtn {
+  justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0 11px;
+  padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+  font: inherit; font-size: 12px; font-weight: 500; color: var(--text); cursor: pointer;
+  transition: background-color 150ms cubic-bezier(.2,0,0,1), transform 150ms cubic-bezier(.2,0,0,1);
+}
+.dt-termbtn svg { color: var(--accent); }
+.dt-termbtn:hover { background: var(--hover); transform: translateY(-1px); }
+.dt-termbtn:active { transform: scale(.97); transition-duration: 100ms; }
+.dt-termbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .dt-termbtn:hover, .dt-termbtn:active { transform: none; } }
+
+/* Công tắc "báo khi phiên chờ bạn" trên trang Phiên. */
+.dt-notify {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; flex: none;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.dt-notify-ic { justify-self: center; color: var(--mute); transform-origin: 50% 8%; transition: color 200ms cubic-bezier(.2,0,0,1); }
+.dt-notify.on .dt-notify-ic { color: var(--accent); }
+/* Gạt bật: chuông lắc quanh móc treo, biên độ tắt dần (~0,7 s), rồi đứng yên. */
+.dt-notify.ring .dt-notify-ic { animation: dt-bell 700ms cubic-bezier(.36,.07,.19,.97) both; }
+@keyframes dt-bell {
+  0% { transform: rotate(0); }
+  12% { transform: rotate(18deg); }
+  26% { transform: rotate(-15deg); }
+  40% { transform: rotate(11deg); }
+  54% { transform: rotate(-7deg); }
+  68% { transform: rotate(4deg); }
+  82% { transform: rotate(-2deg); }
+  100% { transform: rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) { .dt-notify.ring .dt-notify-ic { animation: none; } }
+.dt-notify-b { display: flex; flex-direction: column; min-width: 0; }
+.dt-notify-b > :first-child { font-size: 13px; font-weight: 600; color: var(--text); }
+.dt-notify-s { font-size: 11.5px; color: var(--mute); }
+.dt-switch {
+  position: relative; width: 36px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 11px;
+  background: var(--line); cursor: pointer; transition: background-color 200ms cubic-bezier(.2,0,0,1);
+}
+.dt-switch-k {
+  position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform 200ms cubic-bezier(.2,0,0,1);
+}
+.dt-switch[aria-checked="true"] { background: var(--accent); }
+.dt-switch[aria-checked="true"] .dt-switch-k { transform: translateX(14px); }
+.dt-switch:active .dt-switch-k { width: 21px; }
+.dt-switch[aria-checked="true"]:active .dt-switch-k { transform: translateX(11px); }
+.dt-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .dt-switch, .dt-switch-k { transition: none; } }

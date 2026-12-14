@@ -7,6 +7,7 @@ import SystemConfiguration
 import WebKit
 import Carbon.HIToolbox
 import ServiceManagement
+import UserNotifications
 
 final class ClipBridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
@@ -247,7 +248,7 @@ final class SysBridge: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDelegate, NSPopoverDelegate, UNUserNotificationCenterDelegate {
     let selfTest = CommandLine.arguments.contains("--selftest")
     var item: NSStatusItem!
     let popover = NSPopover()
@@ -266,6 +267,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     // Claude quota from the NOW server, polled every 30 s (the server's own scan rhythm; asking more often
     // only returns the same numbers). Drawn next to CPU/RAM unless turned off in the right-click menu.
+    /// Off by default: a macOS notification when a Claude session finishes its turn and waits for you.
+    /// Switched on the Phiên page (`now://notify?on=1|0`).
+    static let notifyWaitingKey = "notifyWaitingSessions"
+    var notifyWaiting: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.notifyWaitingKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.notifyWaitingKey) }
+    }
+    /// Waiting session ids at the last reading. nil until the first reading, so sessions that were already
+    /// waiting when the app started (or when the switch went on) do not all ring at once.
+    var seenWaiting: Set<String>?
+
     static let showQuotaKey = "showClaudeQuotaInMenuBar"
     var showQuota: Bool {
         get { UserDefaults.standard.object(forKey: Self.showQuotaKey) as? Bool ?? true }
@@ -334,6 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        UNUserNotificationCenter.current().delegate = self
         AppSettings.seedDefaults()
         buildMainMenu()
 
@@ -503,7 +516,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// Runs even when the menu bar hides the quota: the AI page header and rail badge use the same reading.
     func refreshNowBadge() {
-        NowClient.fetchBadge { [weak self] b in self?.nowBadge = b; self?.updateStatusImage(); self?.pushNowAlertToPage() }
+        NowClient.fetchBadge { [weak self] b in
+            self?.nowBadge = b; self?.updateStatusImage(); self?.pushNowAlertToPage(); self?.notifyNewlyWaiting(b)
+        }
     }
 
     /// The AI section's rail badge and the awake-session count on its "Sessions" link (window.setAiAlert in index.html).
@@ -512,9 +527,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let b = nowBadge
         let week: Any = b.live && b.weekUsed != nil
             ? ["used": b.weekUsed!, "exhaustInMs": b.weekExhaustMs as Any? ?? NSNull(), "known": b.weekKnown] as [String: Any] : NSNull()
-        let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "live": b.live, "week": week]
+        let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "waiting": b.live ? b.waiting : 0, "live": b.live, "week": week]
         guard let data = try? JSONSerialization.data(withJSONObject: a), let json = String(data: data, encoding: .utf8) else { return }
         web.evaluateJavaScript("window.setAiAlert && setAiAlert(\(json))")
+    }
+
+    /// Ring once for each session that started waiting since the last reading (every 30 s). A session that goes
+    /// busy and comes back to waiting rings again: that is a new turn to review.
+    func notifyNewlyWaiting(_ b: NowBadge) {
+        guard b.live else { return }
+        let now = Set(b.waitingList.map(\.id))
+        defer { seenWaiting = now }
+        guard notifyWaiting, let before = seenWaiting else { return }
+        for x in b.waitingList where !before.contains(x.id) {
+            let c = UNMutableNotificationContent()
+            c.title = L("A Claude session is waiting for you", "Phiên Claude chờ bạn duyệt")
+            c.body = x.project.map { "\(x.title) · \($0)" } ?? x.title
+            c.sound = .default
+            c.threadIdentifier = "claude-waiting"
+            if let ccd = x.ccdId { c.userInfo = ["ccdId": ccd] }
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "claude-waiting-\(x.id)", content: c, trigger: nil))
+        }
+    }
+
+    func setNotifyWaiting(_ on: Bool) {
+        notifyWaiting = on
+        seenWaiting = Set(nowBadge.waitingList.map(\.id))   // only sessions that start waiting from now on
+        if on { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+    }
+
+    // Show the banner even while Dev Tools is in front, and open the session when its notification is clicked.
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification,
+                                withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .sound])
+    }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse,
+                                withCompletionHandler done: @escaping () -> Void) {
+        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_"),
+           var u = URLComponents(string: "claude://code/continue") {
+            u.queryItems = [URLQueryItem(name: "session", value: ccd)]
+            if let url = u.url { NSWorkspace.shared.open(url) }
+        }
+        done()
     }
 
     @objc func toggleShowQuota() { showQuota.toggle(); updateStatusImage(); refreshNowBadge() }
@@ -547,7 +601,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             self.nowOpenDone = done
             v.alphaValue = 0
             v.isHidden = false
-            let page = view == "overview" ? "popover.html?header=0" : "popover.html?view=\(view)&header=0"
+            let notify = self.notifyWaiting ? "&notify=1" : ""
+            let page = view == "overview" ? "popover.html?header=0\(notify)" : "popover.html?view=\(view)&header=0\(notify)"
             v.load(URLRequest(url: URL(string: "\(NowClient.base)/\(page)")!))
             // A page that never reports back is shown anyway after 4 s.
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
@@ -622,6 +677,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             guard let text = param("text"), !text.isEmpty else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
+        case ("now", "notify"):
+            // The Phiên page's switch. The popover stays open.
+            setNotifyWaiting(param("on") == "1")
+        case ("now", "claude-login"):
+            // The quota note's button when the Claude Code token expired: open Terminal running `claude`,
+            // which refreshes the token. Only this fixed command; the page cannot pass one in.
+            let script = FileManager.default.temporaryDirectory.appendingPathComponent("devtools-claude-login.command")
+            // Run in a folder of its own, not ~: Claude Code remembers "trust" for a normal folder but
+            // asks again every session for the home folder.
+            let body = "#!/bin/zsh -l\nmkdir -p ~/.now-dashboard/claude-login && cd ~/.now-dashboard/claude-login\nclear\nclaude\nexec zsh -l\n"
+            guard (try? body.write(to: script, atomically: true, encoding: .utf8)) != nil,
+                  (try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)) != nil,
+                  let term = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { return }
+            NSWorkspace.shared.open([script], withApplicationAt: term, configuration: NSWorkspace.OpenConfiguration())
+            popover.performClose(nil)
         case ("now", "app"):
             // The Phiên page's app buttons: bring Claude or Antigravity to the front. Only these two.
             let apps = ["claude": "com.anthropic.claudefordesktop", "antigravity": "com.google.antigravity"]
