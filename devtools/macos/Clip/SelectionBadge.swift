@@ -60,7 +60,16 @@ final class SelectionWatcher {
     private var downAt: NSPoint = .zero
     /// UsageClock time of the mouse-up that made the last selection (for the time-to-badge measure).
     private(set) var selectedAt: UInt64 = 0
+    /// How the last selection was read: "ax" (Accessibility) or "copy" (⌘C fallback). For the usage log.
+    private(set) var lastVia = "ax"
     static let maxLength = 5_000
+
+    /// Apps whose text views do not give their selection to Accessibility. There, and only there, a selection
+    /// is read the way ⌃⇧T T reads it: ⌘C, then the previous clipboard is put back and nothing reaches the
+    /// clip history (SelectionGrabber). Elsewhere a selection never touches the clipboard.
+    static let copyFallbackApps: Set<String> = ["ru.keepcoder.Telegram"]
+    /// Reads the selection by ⌘C for `copyFallbackApps`; nil when nothing was selected.
+    var readByCopy: (() async -> String?)?
 
     var isRunning: Bool { !monitors.isEmpty }
 
@@ -91,10 +100,23 @@ final class SelectionWatcher {
         selectedAt = UsageClock.now()
         // The app updates its selection on mouse-up; ask a moment later.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-            guard let self, NSWorkspace.shared.frontmostApplication?.processIdentifier != getpid() else { return }
+            guard let self, let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() else { return }
+            let bundle = front.bundleIdentifier ?? ""
             SelectedText.read { [weak self] text in
-                guard let self, let text, text.count <= Self.maxLength else { return }
-                self.onSelection?(text)
+                guard let self else { return }
+                if let text {
+                    guard text.count <= Self.maxLength else { return }
+                    self.lastVia = "ax"
+                    self.onSelection?(text)
+                    return
+                }
+                guard Self.copyFallbackApps.contains(bundle), let readByCopy = self.readByCopy else { return }
+                Task { @MainActor [weak self] in
+                    guard let text = await readByCopy(), text.count <= Self.maxLength,
+                          NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle else { return }
+                    self?.lastVia = "copy"
+                    self?.onSelection?(text)
+                }
             }
         }
     }
