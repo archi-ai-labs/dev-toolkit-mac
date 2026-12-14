@@ -351,6 +351,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
+        ucc.addScriptMessageHandler(HealthBridge(), contentWorld: .page, name: "health")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
         let usageBridge = UsageBridge()
         usageBridge.onTab = { [weak self] tab in self?.usageTab(tab) }
@@ -1133,7 +1134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var pendingTab: String?
     @objc func handleURL(_ e: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = e.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let u = URL(string: s) else { return }
-        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
+        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show(via: "url")
