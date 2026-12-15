@@ -55,4 +55,5 @@ if ! NODE="$(find_node)"; then
 fi
 
 # Vùng nhớ tạm nhỏ của V8: server gần như luôn rảnh, để mặc định thì nó giữ thêm vài chục MB rác.
-exec "$NODE" --max-semi-space-size=2 "$ROOT/server.js"
+# `--expose-gc` để server tự dọn sau mỗi lượt quét nền (`tidy` trong server.js).
+exec "$NODE" --max-semi-space-size=2 --expose-gc "$ROOT/server.js"

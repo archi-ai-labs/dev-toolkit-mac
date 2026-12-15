@@ -835,6 +835,16 @@ const SCAN_MS = { watched: 30_000, idle: 60_000 };
  * request tới trong 5 giây ấy là ca có thật, và nó sẽ ném ReferenceError.
  */
 let scanTimer = null;
+
+/**
+ * Trả rác của lượt quét khi không ai xem. V8 chỉ dọn khi vùng nhớ đầy, mà server rảnh thì
+ * hàng giờ chưa đầy, nên nó ôm vài chục MB không dùng. `gc` chỉ có khi chạy với
+ * `--expose-gc` (bin/now-dash-service); chạy tay thì bỏ qua.
+ */
+function tidy() {
+  if (!clients.size) globalThis.gc?.();
+}
+
 function scheduleScan() {
   scanTimer = setTimeout(async () => {
     try {
@@ -844,10 +854,12 @@ function scheduleScan() {
     } catch (err) {
       console.error('[now-dash] lượt quét nền lỗi:', err.message);
     }
+    tidy();
     scheduleScan();
   }, clients.size ? SCAN_MS.watched : SCAN_MS.idle);
   scanTimer.unref?.();
 }
+tidy();
 scheduleScan();
 
 /**

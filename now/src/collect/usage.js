@@ -277,16 +277,26 @@ async function scanFile(file) {
   const hit = fileCache.get(file);
   // File co lại nghĩa là nó đã bị viết đè chứ không phải nối thêm — mốc đọc cũ
   // trỏ vào giữa một dòng khác hẳn, nên bỏ hết và đọc lại từ đầu.
-  const resume = hit && st.size >= hit.offset ? hit : { offset: 0, rows: [] };
+  const resume = hit && st.size >= hit.offset ? hit : { offset: 0, rows: [], repeats: 0 };
   if (hit === resume && st.size === hit.offset) return hit.rows;
 
+  // Một lượt gọi ghi ra nhiều dòng (mỗi khối nội dung một dòng), cùng `requestId`. Lượt cộng
+  // dưới chỉ lấy dòng đầu, nên các dòng lặp trong cùng file không cần giữ, chỉ cần đếm. Trùng
+  // GIỮA các file thì vẫn giữ: file gốc bị dọn là bản chép phải thế chỗ.
   const rows = resume.rows.slice();
+  const ids = new Set(rows.map((r) => r.id));
+  let { repeats } = resume;
   const consumed = await readUsageLines(file, resume.offset, st.size, (line) => {
     const row = parseUsageLine(line);
-    if (row?.id) rows.push(shareStrings(row));
+    if (!row?.id) return;
+    if (ids.has(row.id)) repeats += 1;
+    else {
+      ids.add(row.id);
+      rows.push(shareStrings(row));
+    }
   });
 
-  fileCache.set(file, { offset: resume.offset + consumed, rows });
+  fileCache.set(file, { offset: resume.offset + consumed, rows, repeats });
   return rows;
 }
 
@@ -703,7 +713,8 @@ export async function collectUsage({ force = false, hosts = null, windows = [] }
     scanMs: Date.now() - t0,
     files: files.length,
     requests: rows.length,
-    duplicates: perFile.reduce((n, l) => n + (l?.length ?? 0), 0) - rows.length,
+    duplicates: files.reduce((n, f) => n + (fileCache.get(f)?.repeats ?? 0), 0)
+      + perFile.reduce((n, l) => n + (l?.length ?? 0), 0) - rows.length,
     series,
     droppedDays: dropped,
     windowDays: USAGE_DAYS,

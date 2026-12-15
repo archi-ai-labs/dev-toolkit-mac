@@ -36,7 +36,9 @@ export function parseStoreHead(text) {
   const ccdId = text.match(/"sessionId"\s*:\s*"(local_[^"]+)"/)?.[1] ?? null;
   const cliSessionId = text.match(/"cliSessionId"\s*:\s*"([^"]+)"/)?.[1] ?? null;
   if (!ccdId || !cliSessionId) return null;
-  return { ccdId, cliSessionId, archived: /"isArchived"\s*:\s*true/.test(text) };
+  // Chuỗi cắt ra từ regex vẫn trỏ vào cả mẩu 8KB; chép ra để mẩu ấy được dọn.
+  const own = (s) => Buffer.from(s).toString();
+  return { ccdId: own(ccdId), cliSessionId: own(cliSessionId), archived: /"isArchived"\s*:\s*true/.test(text) };
 }
 
 /** Đi sâu tối đa `depth` cấp: sổ xếp theo <workspace>/<project>/local_*.json. */
