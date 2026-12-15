@@ -1845,7 +1845,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="kblk">
       <h2 id="setAboutH">Dev Tools</h2>
       <p class="ab-what">A menu bar app for everyday developer work: tools, clipboard history, quick translation, Mac health and your Claude sessions.</p>
-      <div class="krow2"><span class="kt">Version <b id="abVer" data-no-tr></b></span><span class="kfx" id="abFrom"></span><button type="button" class="btn sm pri" id="abUpdate" hidden></button></div>
+      <div class="krow2"><span class="kt">Version <b id="abVer" data-no-tr></b></span><span class="kfx" id="abFrom" role="status"></span><button type="button" class="btn sm pri" id="abUpdate" hidden></button></div>
+      <p class="set-err" id="abUpdErr" role="alert" data-no-tr hidden></p>
       <div class="krow2"><span class="kt">Made by <b data-no-tr>archi-ai-labs</b></span><button type="button" class="btn sm" id="abSource"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Source code on GitHub ↗</button></div>
     </div>
     <div class="kblk">
@@ -7805,10 +7806,15 @@ const srvWhy = p => p === 'node' ? L('The NOW server needs Node.js 18.10 or late
   : p === 'move' ? L('Dev Tools is running from a temporary place. Drag it into Applications, open it from there, then turn the server on.', 'Dev Tools đang chạy từ chỗ tạm. Kéo app vào Applications, mở lại từ đó rồi bật server.') : '';
 function appErrText(s) {
   return s.error === 'off' ? L("A background service didn't stop. Try again in a few seconds.", 'Có dịch vụ nền chưa dừng. Hãy thử lại sau vài giây.')
-    : s.error === 'update' ? L("Terminal didn't open. Run the install command from the GitHub page instead.", 'Không mở được Terminal. Hãy chạy lệnh cài ở trang GitHub.')
     : s.error === 'server' ? (s.server ? L("The NOW server isn't answering yet. Wait a few seconds; the log is ~/.now-dashboard/service.err.log.", 'Server NOW chưa trả lời. Chờ vài giây; log nằm ở ~/.now-dashboard/service.err.log.')
       : L("The NOW server didn't switch. Try again; the log is ~/.now-dashboard/service.err.log.", 'Server NOW chưa đổi được. Hãy thử lại; log nằm ở ~/.now-dashboard/service.err.log.')) : srvWhy(s.error) || s.error;
 }
+/* Why an update failed. The version in use is still there in every case. */
+const updWhy = p => ({
+  network: L("The update didn't download. Check the network, then press Update again.", 'Chưa tải được bản mới. Kiểm tra mạng rồi bấm Cập nhật lần nữa.'),
+  check: L('The download failed its safety check, so it was not installed. Press Update to download it again.', 'File tải về không qua được bước kiểm an toàn nên chưa cài. Bấm Cập nhật để tải lại.'),
+  folder: L("Dev Tools can't replace itself in this folder. Move it to Applications in your home folder, or run the install command from the GitHub page.", 'Dev Tools không có quyền thay bản mới ở thư mục này. Chuyển app vào Applications trong thư mục nhà, hoặc chạy lệnh cài ở trang GitHub.'),
+})[p] || L("The update didn't finish. Press Update again, or run the install command from the GitHub page.", 'Chưa cập nhật xong. Bấm Cập nhật lần nữa, hoặc chạy lệnh cài ở trang GitHub.');
 async function appSend(body) {
   let s;
   try { s = await appCtl()?.postMessage(body) } catch {}
@@ -7866,10 +7872,14 @@ function aboutPaint() {
   heroSet('set', { title, label, big: `Dev Tools ${s.version}`, word: true, subs: [] });
   const built = Date.parse(s.built || ''), when = built ? new Date(built).toLocaleString(LOC, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   $('#abVer').textContent = [s.version, s.commit, when].filter(Boolean).join(' · ');
-  $('#abFrom').textContent = s.update ? L('opens Terminal and runs the installer', 'mở Terminal và chạy lệnh cài')
+  $('#abFrom').textContent = s.updating ? L('downloading, then Dev Tools reopens by itself', 'đang tải, xong Dev Tools tự mở lại')
+    : s.update ? L('Dev Tools closes and reopens', 'Dev Tools sẽ đóng rồi tự mở lại')
     : s.packaged ? L('downloaded from GitHub', 'tải từ GitHub') : L('built from source on this Mac', 'build từ mã nguồn trên máy này');
   $('#abUpdate').hidden = !s.update;
-  $('#abUpdate').textContent = L(`Update to ${s.update}`, `Cập nhật lên ${s.update}`);
+  $('#abUpdate').disabled = !!s.updating;
+  $('#abUpdate').textContent = s.updating ? L('Updating…', 'Đang cập nhật…') : L(`Update to ${s.update}`, `Cập nhật lên ${s.update}`);
+  $('#abUpdErr').hidden = !s.updateProblem;
+  $('#abUpdErr').textContent = s.updateProblem ? updWhy(s.updateProblem) : '';
   const on = v => v ? ['on', '✓ ' + L('On', 'Đang bật')] : ['', '○ ' + L('Off', 'Đang tắt')];
   const row = ([id, name, note, st]) => `<div class="ab-part"><div><b>${esc(name)}</b><small>${esc(note)}</small></div>`
     + (st ? `<span class="gstat" data-s="${st[0]}">${st[1]}</span>` : '')

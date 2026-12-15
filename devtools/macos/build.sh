@@ -7,8 +7,8 @@
 # Re-run after editing index.html, *.swift, Stats/*.swift, Now/*.swift, DevToolsWidget.swift or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.3.0
-build=4
+version=1.4.0
+build=5
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -33,6 +33,9 @@ swiftc -O -target $app_target -o "$tmp/run-clip-tests" "$here/Lang.swift" "$here
 # Open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.
 swiftc -O -target $app_target -o "$tmp/run-port-tests" "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
 "$tmp/run-port-tests"
+# New versions: which release is offered, and the line its notes carry for the notification.
+swiftc -O -target $app_target -o "$tmp/run-release-tests" "$here"/Tools/ReleaseFeed.swift "$here/Tests/Release/main.swift"
+"$tmp/run-release-tests"
 # Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
 swiftc -O -target $app_target -o "$tmp/run-usage-tests" "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
 "$tmp/run-usage-tests"
@@ -136,6 +139,7 @@ if [[ -n "$package" ]]; then
   for f in server.js package.json ai.example.json LICENSE bin launchd src public; do cp -R "$now_root/$f" "$now_in/"; done
   for f in server.js package.json package-lock.json; do cp "$now_root/mcp/$f" "$now_in/mcp/"; done
   (cd "$now_in/mcp" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --silent)
+  cp "$here/../../get.sh" "$app/Contents/Resources/get.sh"   # Settings › About › Update runs it
 fi
 
 # 4. Sign inside-out. Widget extensions must be sandboxed.

@@ -72,7 +72,9 @@ Until they are granted, the Settings button shows how many are missing.
 
 ## Update
 
-Settings › About shows a button when a new version is out. Running the install command again does the same.
+When a new version is out, Dev Tools sends one notification with **Update** and **Later**. The version also stays offered in the right-click menu and in Settings › About. Nothing is installed until you press Update; then Dev Tools downloads it, checks it, closes and reopens by itself.
+
+Running the install command again does the same. Versions before 1.4.0 update through Terminal.
 
 ## Build from source
 

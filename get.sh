@@ -6,6 +6,9 @@
 # "Dev Tools.app" in ~/Applications and opens it. Asks for no password and writes nothing else: the background
 # services are switched on later, from inside the app (Settings › About lists them).
 #
+# The app carries a copy of this file and runs it for Settings › About › Update, with DEVTOOLS_APP set to where it is.
+# Exit codes it reads: 3 network, 4 checksum or signature, 5 folder not writable, 1 anything else.
+#
 # The app is not notarized by Apple: the certificate check below stands in for that.
 set -euo pipefail
 
@@ -14,10 +17,10 @@ main() {
   local bundle_id="local.devtools.menubar"
   local certificate="82f422b1ee233438f2c83dc6f6a52f987a65b637"   # SHA-1 of the release certificate, see package.sh
   local releases="${DEVTOOLS_RELEASES:-https://api.github.com/repos/$repo/releases?per_page=30}"   # tests point it at a file
-  local app="$HOME/Applications/Dev Tools.app"
+  local app="${DEVTOOLS_APP:-$HOME/Applications/Dev Tools.app}"
   local uid=$(id -u)
 
-  stop() { print -u2 "Dev Tools was not installed. $1"; exit 1; }
+  stop() { print -u2 "Dev Tools was not installed. $1"; exit ${2:-1}; }
 
   [[ "$(uname -m)" == arm64 ]] || stop "This Mac has an Intel chip; Apple Silicon (M1 or later) is needed."
   local macos=$(sw_vers -productVersion)
@@ -26,33 +29,41 @@ main() {
   work=$(mktemp -d -t dev-tools)
   trap 'rm -rf "$work"' EXIT
 
+  # A connection that hangs gives up, so the app does not say "Updating…" for ever.
+  local -a patience=(--connect-timeout 20 --speed-limit 1000 --speed-time 30)
+
   # The list is newest first. The repository also releases NOW (v*) and its plugin, so only devtools--v* counts.
-  curl -fsSL "$releases" -o "$work/releases.json" || stop "GitHub could not be reached. Check the network and try again."
+  curl -fsSL $patience "$releases" -o "$work/releases.json" || stop "GitHub could not be reached. Check the network and try again." 3
   local url=$(grep -oE '"browser_download_url": *"[^"]*/devtools--v[^"/]*/Dev-Tools-[^"/]*\.zip"' "$work/releases.json" | head -1 | cut -d'"' -f4 || true)
   [[ -n "$url" ]] || stop "There is no prebuilt download yet. To build it yourself: https://github.com/$repo#build-from-source"
 
   print "Downloading ${url:t}…"
-  curl -fL --progress-bar "$url" -o "$work/app.zip" || stop "The download stopped. Try again."
-  curl -fsSL "$url.sha256" -o "$work/app.sha256" || stop "The checksum could not be downloaded. Try again."
+  curl -fL $patience --progress-bar "$url" -o "$work/app.zip" || stop "The download stopped. Try again." 3
+  curl -fsSL $patience "$url.sha256" -o "$work/app.sha256" || stop "The checksum could not be downloaded. Try again." 3
   [[ "$(shasum -a 256 "$work/app.zip" | cut -d' ' -f1)" == "$(cut -d' ' -f1 "$work/app.sha256")" ]] \
-    || stop "The download is damaged (checksum differs). Try again."
+    || stop "The download is damaged (checksum differs). Try again." 4
 
   ditto -x -k "$work/app.zip" "$work/new"
   local new="$work/new/Dev Tools.app"
   local signer="identifier \"$bundle_id\" and certificate leaf = H\"$certificate\""
-  codesign --verify --deep --strict -R="$signer" "$new" 2>/dev/null || stop "The app is not signed by this project."
+  codesign --verify --deep --strict -R="$signer" "$new" 2>/dev/null || stop "The app is not signed by this project." 4
 
-  # Replace the app. The old copy is put back if the new one cannot be moved in.
+  mkdir -p "${app:h}" 2>/dev/null || true
+  [[ -w "${app:h}" && ( ! -d "$app" || -w "$app" ) ]] || stop "${app:h} cannot be written to." 5
+
+  # Replace the app. The old copy is put back, and opened again, if the new one cannot be moved in.
   local changed_signer=
   if [[ -d "$app" ]]; then
     codesign --verify -R="$signer" "$app" 2>/dev/null || changed_signer=1
-    if pkill -f "^$app/Contents/MacOS/DevTools\$" 2>/dev/null; then sleep 1; fi
-    mv "$app" "$work/old.app"
+    # -a: when the app started this script it is an ancestor, which pkill leaves out otherwise.
+    if pkill -a -f "^$app/Contents/MacOS/DevTools\$" 2>/dev/null; then
+      for _ in {1..50}; do pgrep -a -f "^$app/Contents/MacOS/DevTools\$" >/dev/null || break; sleep 0.1; done
+    fi
+    mv "$app" "$work/old.app" || { open "$app"; stop "${app:h} could not be written to. The previous version is still in place." 5; }
   fi
-  mkdir -p "$HOME/Applications"
   if ! ditto "$new" "$app"; then
-    [[ ! -d "$work/old.app" ]] || { rm -rf "$app"; mv "$work/old.app" "$app"; }
-    stop "~/Applications could not be written to. The previous version is back in place."
+    [[ ! -d "$work/old.app" ]] || { rm -rf "$app"; mv "$work/old.app" "$app"; open "$app"; }
+    stop "${app:h} could not be written to. The previous version is back in place." 5
   fi
 
   # An app signed by someone else (built from source) had its own Accessibility grant, which macOS keeps showing as on

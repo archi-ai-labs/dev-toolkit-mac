@@ -219,6 +219,8 @@ enum AppControl {
                 missing = (accessibility ? 0 : 1) + (notifications != "on" && (waiting || notifyHealth) ? 1 : 0)
                 var about: [String: Any] = ["version": Release.current, "commit": Release.commit, "built": Release.built, "packaged": NowClient.bundled, "parts": parts]
                 if let v = Release.update { about["update"] = v }
+                about["updating"] = Release.installing
+                if let p = Release.problem { about["updateProblem"] = p }
                 if let p = serverProblem { about["problem"] = p }
                 done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,
                       "notifyWaiting": waiting, "notifyHealth": notifyHealth, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
@@ -274,6 +276,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onGranted: () -> Void = {}
     var onNotifyWaiting: (Bool) -> Void = { _ in }
     var onServer: (Bool, @escaping (Bool) -> Void) -> Void = { $1(false) }
+    var onUpdate: () -> Void = {}
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
@@ -313,7 +316,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             if let url = pages[site].flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
             return reply()
         }
-        if body["update"] != nil { return reply(error: Release.runInstaller() ? nil : "update") }
+        if body["update"] != nil { onUpdate(); return reply() }
         if let on = body["server"] as? Bool { return onServer(on) { reply(error: $0 ? nil : AppControl.serverProblem ?? "server") } }
         if let kind = body["notify"] as? String, let on = body["on"] as? Bool {
             if kind == "waiting" { onNotifyWaiting(on) } else if kind == "health" { AppControl.notifyHealth = on }

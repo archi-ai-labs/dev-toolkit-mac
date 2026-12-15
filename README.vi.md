@@ -72,7 +72,9 @@ Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
 
 ## Cập nhật
 
-Cài đặt › Giới thiệu hiện nút cập nhật khi có bản mới. Chạy lại lệnh cài cũng được.
+Khi có bản mới, Dev Tools gửi một thông báo với hai nút **Cập nhật** và **Để sau**. Bản mới cũng hiện trong menu chuột phải và ở Cài đặt › Giới thiệu. Chỉ khi bạn bấm Cập nhật thì Dev Tools mới tải về, kiểm file, rồi tự đóng và mở lại.
+
+Chạy lại lệnh cài cũng được. Các bản trước 1.4.0 cập nhật qua Terminal.
 
 ## Build từ mã nguồn
 
