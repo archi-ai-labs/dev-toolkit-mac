@@ -35,6 +35,15 @@ find_node() {
   return 1
 }
 
+# `--check`: in đường dẫn node sẽ dùng rồi thoát; thiếu node hoặc node cũ hơn 18.10 thì thoát 78.
+# Dev Tools hỏi câu này trước khi bật server, để báo thiếu Node thay vì báo "server không lên".
+if [[ "${1:-}" == "--check" ]]; then
+  NODE="$(find_node)" || exit 78
+  "$NODE" -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 18 || (a === 18 && b >= 10) ? 0 : 78)' || exit 78
+  echo "$NODE"
+  exit 0
+fi
+
 PORT="$("$ROOT/bin/gateway-port")"
 export NOW_PORT="$PORT"
 
@@ -45,4 +54,8 @@ if ! NODE="$(find_node)"; then
   exit 78 # EX_CONFIG
 fi
 
-exec "$NODE" "$ROOT/server.js"
+# Vùng nhớ tạm nhỏ của V8: server gần như luôn rảnh, để mặc định thì nó giữ thêm vài chục MB rác.
+# `--expose-gc` để server tự dọn sau mỗi lượt quét nền (`tidy` trong server.js).
+# `MallocSpaceEfficient`: macOS trả phần nhớ vụn cho máy thay vì giữ lại, bớt khoảng 25 MB.
+export MallocSpaceEfficient=1
+exec "$NODE" --max-semi-space-size=2 --expose-gc "$ROOT/server.js"

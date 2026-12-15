@@ -10,7 +10,6 @@ import { buildState } from './src/state.js';
 import { badgeOf } from './src/badge.js';
 import { reqUrl } from './src/reqpath.js';
 import { handleAi } from './src/ai/proxy.js';
-import { handleMcp } from './mcp/server.js';
 import {
   accrue, buy, cancelBreak, emptyLedger, observeRest, petView, readLedger, resolveBreak,
   startBreak, wear, writeLedger, ITEMS, MOVES, SLOTS,
@@ -59,6 +58,7 @@ function getState({ force = false, watched = clients.size > 0, badge = false } =
     })
     .finally(() => {
       building = null;
+      setTimeout(tidy, 200).unref(); // sau khi người hỏi đã nhận câu trả lời
     });
   return building;
 }
@@ -592,6 +592,8 @@ async function handle(req, res) {
 
   // MCP cùng cổng với dashboard và cổng AI. Không mở process thứ hai.
   if (url.pathname === '/mcp') {
+    // Nạp khi có người gọi: thư viện MCP chiếm khoảng 15 MB, mà phần lớn máy không dùng tới.
+    const { handleMcp } = await import('./mcp/server.js');
     await handleMcp(req, res);
     return;
   }
@@ -835,6 +837,17 @@ const SCAN_MS = { watched: 30_000, idle: 60_000 };
  * request tới trong 5 giây ấy là ca có thật, và nó sẽ ném ReferenceError.
  */
 let scanTimer = null;
+
+/**
+ * Trả rác của lượt dựng khi không ai xem. V8 chỉ dọn khi vùng nhớ đầy, mà server rảnh thì
+ * hàng giờ chưa đầy, nên nó ôm vài chục MB không dùng. `last-resort` trả luôn các trang trống
+ * cho máy thay vì giữ lại. `gc` chỉ có khi chạy với `--expose-gc` (bin/now-dash-service);
+ * chạy tay thì bỏ qua.
+ */
+function tidy() {
+  if (!clients.size && !building) globalThis.gc?.({ type: 'major', execution: 'sync', flavor: 'last-resort' });
+}
+
 function scheduleScan() {
   scanTimer = setTimeout(async () => {
     try {

@@ -75,13 +75,41 @@ final class PanelHeaderView: NSView {
 /// A section of the panel: a card on the grey body. The main result's card gets a coloured border.
 final class PanelCardView: NSView {
     var accent: NSColor?
+    /// Set on the main result: the whole card copies on click, not just its Copy button.
+    var onClick: (() -> Void)?
+    private var tracking: NSTrackingArea?
+    private var hover = false {
+        didSet { guard hover != oldValue else { return }; Motion.crossfade(layer); needsDisplay = true }
+    }
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() {
-        layer?.backgroundColor = TranslatePanel.Palette.card.cgColor
+        let tint = hover ? accent : nil
+        layer?.backgroundColor = (tint.map { TranslatePanel.Palette.card.blended(withFraction: 0.07, of: $0) ?? TranslatePanel.Palette.card }
+                                  ?? TranslatePanel.Palette.card).cgColor
         layer?.cornerRadius = 10
-        layer?.borderWidth = accent == nil ? 1 : 1.5
+        layer?.borderWidth = accent == nil ? 1 : (hover ? 2 : 1.5)
         layer?.borderColor = (accent ?? TranslatePanel.Palette.cardLine).cgColor
     }
+    override func updateTrackingAreas() {
+        if let tracking { removeTrackingArea(tracking); self.tracking = nil }
+        if onClick != nil {
+            let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+            addTrackingArea(t); tracking = t
+        }
+        super.updateTrackingAreas()
+    }
+    override func mouseEntered(with event: NSEvent) { hover = true }
+    override func mouseExited(with event: NSEvent) { hover = false }
+    override func mouseDown(with event: NSEvent) {
+        guard onClick != nil else { return super.mouseDown(with: event) }
+        Motion.press(self, to: 0.985)
+    }
+    override func mouseUp(with event: NSEvent) {
+        guard let onClick else { return super.mouseUp(with: event) }
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { onClick() }
+    }
+    override func resetCursorRects() { if onClick != nil { addCursorRect(bounds, cursor: .pointingHand) } }
+    override func accessibilityPerformPress() -> Bool { onClick?(); return onClick != nil }
 }
 
 /// One decoded line: label, value, copy icon. Click (or its number key) copies the value and shows a tick.
@@ -89,7 +117,7 @@ final class PanelRowView: NSView {
     let value: String
     var onCopy: ((String) -> Void)?
     private let icon = NSImageView()
-    private var hover = false { didSet { needsDisplay = true; refreshIcon() } }
+    private var hover = false { didSet { guard hover != oldValue else { return }; Motion.crossfade(layer); needsDisplay = true; refreshIcon() } }
     private var justCopied = false
     private var tracking: NSTrackingArea?
 
@@ -149,12 +177,205 @@ final class PanelRowView: NSView {
         justCopied = true; refreshIcon()
         icon.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: L("Copied", "Đã chép"))
         icon.contentTintColor = TranslatePanel.Palette.ok
+        Motion.flash(self, TranslatePanel.Palette.okWash)
+        icon.wantsLayer = true; Motion.pop(icon)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             guard let self else { return }
             self.justCopied = false; self.refreshIcon()
             self.icon.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
             self.icon.contentTintColor = TranslatePanel.Palette.quiet
         }
+    }
+}
+
+/// Small, quick feedback motions for the panel. Each one answers "did that register?": a hover fades in, a press
+/// dips, a copy flashes green. All are skipped when Reduce Motion is on (the state still changes, only without motion).
+@MainActor
+enum Motion {
+    static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// Fades whatever the layer changes to next (background, border, contents) over `d` seconds.
+    static func crossfade(_ layer: CALayer?, _ d: CFTimeInterval = 0.12) {
+        guard !reduced, let layer else { return }
+        let t = CATransition(); t.type = .fade; t.duration = d
+        layer.add(t, forKey: "crossfade")
+    }
+
+    /// Scales around the view's centre (layer-backed views anchor at a corner, so the centre is worked out).
+    private static func around(_ v: NSView, _ k: CGFloat) -> NSValue {
+        guard let layer = v.layer else { return NSValue(caTransform3D: CATransform3DIdentity) }
+        let cx = layer.bounds.width * (0.5 - layer.anchorPoint.x), cy = layer.bounds.height * (0.5 - layer.anchorPoint.y)
+        var t = CATransform3DMakeTranslation(cx, cy, 0)
+        t = CATransform3DScale(t, k, k, 1)
+        return NSValue(caTransform3D: CATransform3DTranslate(t, -cx, -cy, 0))
+    }
+
+    /// A press: dips to 96 % and springs back in 0.22 s.
+    static func press(_ v: NSView, to k: CGFloat = 0.96) {
+        guard !reduced, let layer = v.layer else { return }
+        let a = CAKeyframeAnimation(keyPath: "transform")
+        a.values = [around(v, 1), around(v, k), around(v, 1)]
+        a.keyTimes = [0, 0.35, 1]
+        a.duration = 0.22
+        a.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+        layer.add(a, forKey: "press")
+    }
+
+    /// A confirmation: grows a little past full size and settles (a tick appearing).
+    static func pop(_ v: NSView) {
+        guard !reduced, let layer = v.layer else { return }
+        let a = CAKeyframeAnimation(keyPath: "transform")
+        a.values = [around(v, 0.6), around(v, 1.15), around(v, 1)]
+        a.keyTimes = [0, 0.55, 1]
+        a.duration = 0.28
+        a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(a, forKey: "pop")
+    }
+
+    /// Washes the view's background with `color`, then fades back to what it was, over 0.6 s.
+    static func flash(_ v: NSView, _ color: NSColor) {
+        guard !reduced, let layer = v.layer else { return }
+        var from: CGColor = color.cgColor
+        v.effectiveAppearance.performAsCurrentDrawingAppearance { from = color.cgColor }
+        let a = CABasicAnimation(keyPath: "backgroundColor")
+        a.fromValue = from
+        a.toValue = layer.backgroundColor ?? NSColor.clear.cgColor
+        a.duration = 0.6
+        a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(a, forKey: "flash")
+    }
+}
+
+/// Resolves a dynamic colour for the view's light or dark appearance.
+@MainActor
+func cg(_ c: NSColor, in v: NSView) -> CGColor {
+    var out = c.cgColor
+    v.effectiveAppearance.performAsCurrentDrawingAppearance { out = c.cgColor }
+    return out
+}
+
+/// White glyph button in the coloured header (open, pin, close): a soft white disc fades in under the pointer.
+final class HeaderButton: NSButton {
+    private var tracking: NSTrackingArea?
+    private var hover = false { didSet { guard hover != oldValue else { return }; Motion.crossfade(layer); needsDisplay = true } }
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {
+        layer?.cornerRadius = 7
+        layer?.backgroundColor = hover ? NSColor.white.withAlphaComponent(0.18).cgColor : NSColor.clear.cgColor
+    }
+    override func updateTrackingAreas() {
+        if let tracking { removeTrackingArea(tracking) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self)
+        addTrackingArea(t); tracking = t
+        super.updateTrackingAreas()
+    }
+    override func mouseEntered(with event: NSEvent) { hover = true }
+    override func mouseExited(with event: NSEvent) { hover = false }
+    override func mouseDown(with event: NSEvent) { Motion.press(self, to: 0.9); super.mouseDown(with: event) }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+}
+
+/// The filled Copy button. Brightens under the pointer, dips on press, and turns
+/// green with a tick after a copy. Drawn here because the system push button has no hover state.
+final class PanelFillButton: NSButton {
+    var fill: NSColor { didSet { needsDisplay = true } }
+    var hot = false { didSet { guard hot != oldValue else { return }; Motion.crossfade(layer); needsDisplay = true } }
+    private var tracking: NSTrackingArea?
+
+    init(_ title: String, symbol: String, fill: NSColor, target: AnyObject?, action: Selector) {
+        self.fill = fill
+        super.init(frame: .zero)
+        self.target = target; self.action = action
+        isBordered = false; bezelStyle = .regularSquare
+        wantsLayer = true
+        set(title, symbol: symbol)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func set(_ title: String, symbol: String) {
+        let t = NSMutableAttributedString()
+        let a = NSTextAttachment()
+        a.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold).applying(.init(paletteColors: [.white])))
+        if let img = a.image { a.bounds = NSRect(x: 0, y: -1.5, width: img.size.width, height: img.size.height) }
+        t.append(NSAttributedString(attachment: a))
+        t.append(NSAttributedString(string: " " + title, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white]))
+        attributedTitle = t
+        setAccessibilityLabel(title)
+        invalidateIntrinsicContentSize()
+    }
+    override var intrinsicContentSize: NSSize {
+        let s = attributedTitle.size()
+        return NSSize(width: ceil(s.width) + 22, height: 24)
+    }
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {
+        layer?.cornerRadius = 7
+        layer?.backgroundColor = (hot ? fill.blended(withFraction: 0.16, of: .white) ?? fill : fill).cgColor
+        layer?.shadowColor = NSColor.black.cgColor
+        layer?.shadowOpacity = hot ? 0.18 : 0
+        layer?.shadowRadius = 3
+        layer?.shadowOffset = CGSize(width: 0, height: -1)
+        layer?.masksToBounds = false
+    }
+    override func updateTrackingAreas() {
+        if let tracking { removeTrackingArea(tracking) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self)
+        addTrackingArea(t); tracking = t
+        super.updateTrackingAreas()
+    }
+    override func mouseEntered(with event: NSEvent) { hot = true }
+    override func mouseExited(with event: NSEvent) { hot = false }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+}
+
+/// Full-width pill that opens a link ([globe] Tronscan · mainnet ↗). Under the pointer it takes an indigo tint and
+/// border and its arrow turns indigo, so the user sees which one a click (or its key) will open.
+final class PanelPillButton: NSButton {
+    private let normal: NSAttributedString
+    private let hot: NSAttributedString
+    private var tracking: NSTrackingArea?
+    private var hover = false { didSet { guard hover != oldValue else { return }; Motion.crossfade(layer); paint() } }
+
+    init(title: NSAttributedString, hot: NSAttributedString, target: AnyObject?, action: Selector) {
+        normal = title; self.hot = hot
+        super.init(frame: .zero)
+        self.target = target; self.action = action
+        isBordered = false; bezelStyle = .regularSquare
+        wantsLayer = true
+        attributedTitle = title
+        translatesAutoresizingMaskIntoConstraints = false
+        heightAnchor.constraint(equalToConstant: 34).isActive = true
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {
+        layer?.cornerRadius = 17
+        layer?.backgroundColor = cg(hover ? TranslatePanel.Palette.pillHot : TranslatePanel.Palette.pill, in: self)
+        layer?.borderWidth = 1
+        layer?.borderColor = hover ? cg(TranslatePanel.Palette.indigo.withAlphaComponent(0.55), in: self) : NSColor.clear.cgColor
+    }
+    private func paint() {
+        attributedTitle = hover ? hot : normal
+        needsDisplay = true
+    }
+    override func updateTrackingAreas() {
+        if let tracking { removeTrackingArea(tracking) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self)
+        addTrackingArea(t); tracking = t
+        super.updateTrackingAreas()
+    }
+    override func mouseEntered(with event: NSEvent) { hover = true }
+    override func mouseExited(with event: NSEvent) { hover = false }
+    override func mouseDown(with event: NSEvent) { Motion.press(self); super.mouseDown(with: event) }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+
+    /// Its key (O / N) was pressed: light it up and dip it as if clicked, so the keyboard gets the same feedback.
+    func flash() {
+        hover = true
+        Motion.press(self)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.hover = false }
     }
 }
 
@@ -171,9 +392,9 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private let titleLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
     private let engineSwitch = NSSegmentedControl(labels: ["Apple", "Haiku", "OpenRouter"], trackingMode: .selectAny, target: nil, action: nil)
-    private let openButton = NSButton()
-    private let pinButton = NSButton()
-    private let closeButton = NSButton()
+    private let openButton = HeaderButton()
+    private let pinButton = HeaderButton()
+    private let closeButton = HeaderButton()
     private let stack = NSStackView()
     private let scrollView = NSScrollView()
     private let hintLabel = NSTextField(labelWithString: "")
@@ -190,6 +411,10 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private var decoded: Decoded?
     private var rows: [PanelRowView] = []
     private var pinned = false
+    private var linkButtons: [String: PanelPillButton] = [:]
+    private var copyButtons: Set<ObjectIdentifier> = []
+    private weak var mainCopy: PanelFillButton?
+    private var renderCount = 0
     private var primaryActions: [ObjectIdentifier: () -> Void] = [:]
     private var suppressEngineChange = false
 
@@ -232,6 +457,11 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         static let teal = dyn(0x0B7A83, 0x3FB8C1)
         static let indigo = dyn(0x4A4FB0, 0x8E93EA)
         static let wordClass = teal
+        static let pill = dyn(0xECEEF1, 0x30343A)
+        static let pillHot = dyn(0xE6E7FA, 0x33365A)   // indigo tint under the pointer; ink stays ≥ 10:1
+        static let okWash = dyn(0xDDF1E4, 0x1F3A2A)    // a copied row flashes this, then fades back
+        // the Copy button after a copy: deep green in both modes, white text ≥ 4.5:1
+        static let okFill = NSColor(srgbRed: 0x23 / 255, green: 0x70 / 255, blue: 0x40 / 255, alpha: 1)
         // filled Copy buttons: the same deep tone in light and dark, so white text keeps ≥ 4.5:1 (5.1 and 6.6)
         static let tealFill = NSColor(srgbRed: 0x0B / 255, green: 0x7A / 255, blue: 0x83 / 255, alpha: 1)
         static let indigoFill = NSColor(srgbRed: 0x4A / 255, green: 0x4F / 255, blue: 0xB0 / 255, alpha: 1)
@@ -297,7 +527,8 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private func render(resetPosition: Bool) {
         defer { takeKeys = true }
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        rows = []; primaryActions = [:]
+        rows = []; primaryActions = [:]; linkButtons = [:]; copyButtons = []; mainCopy = nil
+        renderCount += 1
         if let d = decoded { renderDecoded(d) } else { renderTranslation() }
         present(resetPosition: resetPosition)
     }
@@ -362,8 +593,9 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let mainValue = isMain ? first.value : d.copy
         let long = mainValue.count > 80 || mainValue.contains("\n")
         let copy = primaryButton(L("Copy", "Chép"), accent: Palette.indigoFill) { [weak self] in self?.copyMain() }
-        addCard(title: mainTitle, accent: Palette.indigo, tools: [copy],
-                body: [Self.wrapping(mainValue, size: long ? 12.5 : 15, weight: long ? .regular : .semibold, color: Palette.ink, mono: true, width: inner)])
+        let mainField = Self.wrapping(mainValue, size: long ? 12.5 : 15, weight: long ? .regular : .semibold, color: Palette.ink, mono: true, width: inner)
+        let mainCard = addCard(title: mainTitle, accent: Palette.indigo, tools: [copy], body: [mainField])
+        copyOnClick(mainCard, copy, text: mainField)
         if !d.links.isEmpty { addLinks(d.links, caution: d.caution) }
         let rest = isMain ? Array(d.rows.dropFirst()) : d.rows.filter { $0.value != d.copy }
         let n = min(rest.count, 9)
@@ -435,15 +667,16 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
             buttons.orientation = .horizontal; buttons.spacing = 8; buttons.distribution = .fillEqually
             for link in links where link.target == target {
                 let title = link.title
-                let b = NSButton(title: title, target: self, action: #selector(linkPressed(_:)))
-                b.bezelStyle = .push
-                b.controlSize = .large
                 // [globe] Tronscan · mainnet ↗: a web page opens. Its key (O / N) is in the footer and the tooltip.
-                let t = NSMutableAttributedString()
-                t.append(Self.symbol(link.symbol, size: 12.5))
-                t.append(NSAttributedString(string: "  " + title + "  ", attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: Palette.ink]))
-                t.append(Self.symbol("arrow.up.right", size: 10.5, color: Palette.quiet))
-                b.attributedTitle = t
+                func face(_ arrow: NSColor) -> NSAttributedString {
+                    let t = NSMutableAttributedString()
+                    t.append(Self.symbol(link.symbol, size: 12.5))
+                    t.append(NSAttributedString(string: "  " + title + "  ", attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: Palette.ink]))
+                    t.append(Self.symbol("arrow.up.right", size: 10.5, color: arrow))
+                    return t
+                }
+                let b = PanelPillButton(title: face(Palette.quiet), hot: face(Palette.indigo), target: self, action: #selector(linkPressed(_:)))
+                linkButtons[link.url] = b
                 b.toolTip = link.url.replacingOccurrences(of: "reveal:", with: "") + (link.key.map { L("\nKey: \($0)", "\nPhím \($0)") } ?? "")
                 b.setAccessibilityLabel(L("Open \(target) with \(title)", "Mở \(target) bằng \(title)"))
                 primaryActions[ObjectIdentifier(b)] = { [weak self] in self?.open(link) }
@@ -600,10 +833,12 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let copy = slot.text.map { text in
             primaryButton(L("Copy", "Chép"), accent: Palette.tealFill) { [weak self] in self?.onCopy?(text) }
         }
-        addCard(title: slot.engine.chip, accent: accent, tools: copy.map { [$0] } ?? [], body: parts)
+        let card = addCard(title: slot.engine.chip, accent: accent, tools: copy.map { [$0] } ?? [], body: parts)
+        if let copy, let field = body as? NSTextField { copyOnClick(card, copy, text: field) }
     }
 
-    private func addCard(title: String?, accent: NSColor? = nil, tools: [NSView], body: [NSView], inset: CGFloat = 12) {
+    @discardableResult
+    private func addCard(title: String?, accent: NSColor? = nil, tools: [NSView], body: [NSView], inset: CGFloat = 12) -> PanelCardView {
         let card = PanelCardView()
         card.accent = accent
         card.wantsLayer = true
@@ -632,6 +867,22 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         ])
         stack.addArrangedSubview(card)
         card.widthAnchor.constraint(equalToConstant: Self.width - 24).isActive = true
+        return card
+    }
+
+    /// The whole card copies, the same as its Copy button. The card shows its own hover; the button lights up only
+    /// under the pointer. The text stops being selectable (a click must copy, not start a selection).
+    private func copyOnClick(_ card: PanelCardView, _ button: PanelFillButton, text: NSTextField) {
+        text.isSelectable = false
+        card.toolTip = L("Click to copy (↩)", "Bấm để chép (↩)")
+        card.onClick = { [weak self, weak button] in
+            guard let self, let button else { return }
+            self.primaryPressed(button)
+        }
+        card.setAccessibilityElement(true)
+        card.setAccessibilityRole(.button)
+        card.setAccessibilityLabel(L("Copy: ", "Chép: ") + text.stringValue)
+        card.updateTrackingAreas()
     }
 
     private func iconButton(_ symbol: String, _ tip: String, _ action: Selector) -> NSButton {
@@ -648,18 +899,38 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         return b
     }
 
-    private func primaryButton(_ title: String, accent: NSColor, _ action: @escaping () -> Void) -> NSButton {
-        let b = NSButton(title: title, image: NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)!,
-                         target: self, action: #selector(primaryPressed(_:)))
-        b.bezelStyle = .push
-        b.controlSize = .small
-        b.bezelColor = accent
-        b.imagePosition = .imageLeading
+    private func primaryButton(_ title: String, accent: NSColor, _ action: @escaping () -> Void) -> PanelFillButton {
+        let b = PanelFillButton(title, symbol: "doc.on.doc", fill: accent, target: self, action: #selector(primaryPressed(_:)))
         b.toolTip = L("Copy (↩)", "Chép (↩)")
+        b.wantsLayer = true
         primaryActions[ObjectIdentifier(b)] = action
+        copyButtons.insert(ObjectIdentifier(b))
+        if mainCopy == nil { mainCopy = b }   // ↩ copies the first result: its button confirms
         return b
     }
-    @objc private func primaryPressed(_ sender: NSButton) { primaryActions[ObjectIdentifier(sender)]?() }
+    @objc private func primaryPressed(_ sender: NSButton) {
+        Motion.press(sender)
+        primaryActions[ObjectIdentifier(sender)]?()
+        if copyButtons.contains(ObjectIdentifier(sender)) { confirmCopied(sender) }
+    }
+
+    /// The Copy button turns green with a tick for a moment: the click (or ↩) registered.
+    private func confirmCopied(_ b: NSButton) {
+        guard let b = b as? PanelFillButton else { return }
+        if b.fill == Palette.okFill { Motion.pop(b); return }   // already showing "Copied"
+        let accent = b.fill
+        b.set(L("Copied", "Đã chép"), symbol: "checkmark")
+        b.fill = Palette.okFill
+        Motion.pop(b)
+        NSAccessibility.post(element: b, notification: .announcementRequested,
+                             userInfo: [.announcement: L("Copied", "Đã chép"), .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        let shown = renderCount
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self, weak b] in
+            guard let self, let b, self.renderCount == shown else { return }
+            b.set(L("Copy", "Chép"), symbol: "doc.on.doc")
+            b.fill = accent
+        }
+    }
 
     static func label(_ s: String, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor) -> NSTextField {
         let f = NSTextField(labelWithString: s)
@@ -703,7 +974,15 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         if let decoded { onCopy?(decoded.copy) }
         else if let text = slots.first(where: { $0.text != nil })?.text { onCopy?(text) }
         else { return }
-        if !pinned { close() }
+        if let b = mainCopy { Motion.press(b); confirmCopied(b) }
+        guard !pinned else { return }
+        if Motion.reduced { close(); return }
+        // Long enough to see "Copied", short enough not to wait for it. A new result in the meantime keeps the panel.
+        let shown = renderCount
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            guard let self, self.renderCount == shown, !self.pinned else { return }
+            self.close()
+        }
     }
 
     @objc private func copyDictionary() {
@@ -751,6 +1030,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     @objc private func togglePin() {
         pinned.toggle()
         pinButton.image = NSImage(systemSymbolName: pinned ? "pin.fill" : "pin", accessibilityDescription: nil)
+        Motion.pop(pinButton)
         pinButton.toolTip = pinned ? L("Unpin (closes when you click elsewhere)", "Bỏ ghim (bảng tự đóng khi bấm ra ngoài)")
                                    : L("Pin (stays open)", "Ghim bảng (không tự đóng)")
         pinButton.setAccessibilityLabel(pinButton.toolTip)
@@ -777,7 +1057,12 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         panel.onLetter = { [weak self] c in
             guard let self, let d = self.decoded, !d.links.isEmpty else { return false }
             guard let link = d.links.first(where: { $0.key?.lowercased() == String(c) }) else { return false }
-            self.open(link)
+            if let b = self.linkButtons[link.url], !Motion.reduced {
+                b.flash()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in self?.open(link) }
+            } else {
+                self.open(link)
+            }
             return true
         }
         panel.onDigit = { [weak self] n in
@@ -888,6 +1173,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         let clampedBody = min(max(bodyHeight, 60), Self.maxBody)
         let height = Self.headerHeight + clampedBody + Self.footerHeight + 1
 
+        let opening = !panel.isVisible
         var frame = panel.frame
         frame.size = NSSize(width: Self.width, height: height)
         if resetPosition || !panel.isVisible {
@@ -895,10 +1181,36 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         } else {
             frame.origin.y += panel.frame.height - height // grow downwards, keep the top edge
         }
-        panel.setFrame(frame, display: true)
         header.needsDisplay = true
         scrollView.documentView?.scroll(.zero)
+        guard opening, !Motion.reduced else {
+            panel.alphaValue = 1
+            panel.setFrame(frame, display: true)
+            if takeKeys { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+            return
+        }
+        panel.alphaValue = 0
+        panel.setFrame(frame.offsetBy(dx: 0, dy: 6), display: true)
+        let cards = stack.arrangedSubviews.prefix(6)
+        cards.forEach { $0.alphaValue = 0 }
         if takeKeys { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.18
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0, 0, 1)
+            panel.animator().alphaValue = 1
+            panel.animator().setFrame(frame, display: true)
+        }
+        let shown = renderCount
+        for (i, card) in cards.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.04 + 0.035 * Double(i)) { [weak self, weak card] in
+                guard let self, let card, self.renderCount == shown else { card?.alphaValue = 1; return }
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.16
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    card.animator().alphaValue = 1
+                }
+            }
+        }
     }
 
     private static func originNearMouse(size: NSSize) -> NSPoint {

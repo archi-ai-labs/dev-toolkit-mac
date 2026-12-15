@@ -3,6 +3,7 @@ import path from 'node:path';
 import { HOME, TRANSCRIPTS_DIR, USAGE_ROLLUP, USAGE_DAYS } from '../config.js';
 import { mapLimit } from '../lib/sh.js';
 import { efficiencyOf } from './efficiency.js';
+import { pack, unpack } from './rowpack.js';
 
 /**
  * Đọc lượng token đã tiêu của Claude Code, từ chính transcript trên máy.
@@ -185,28 +186,64 @@ export function parseUsageLine(line) {
  */
 const fileCache = new Map();
 
-/** Đọc `[from, to)` rồi cắt ở dấu xuống dòng CUỐI nằm trong đoạn. */
-async function readTail(file, from, to) {
+/** Mỗi lần đọc một khúc: cả file vào bộ nhớ thì lượt quét nguội từng lên đỉnh 2,1 GB (transcript 3 GB). */
+const CHUNK = 1 << 18;
+/** Vùng đọc dùng lại giữa các file: xin mới cho từng file làm vụn bộ nhớ ngoài heap. */
+const spare = [];
+const USAGE_MARK = Buffer.from('"usage"');
+
+/**
+ * Đọc `[from, to)` theo khúc, gọi `onLine(chuỗi)` cho mỗi dòng TRỌN VẸN có chữ `"usage"`.
+ * Trả số byte đã dùng, tức tới hết dấu xuống dòng cuối: dòng cụt ở đuôi để lượt sau đọc lại.
+ *
+ * Cắt và lọc theo BYTE chứ không theo ký tự: mốc đọc lần sau là một vị trí byte, mà tiếng
+ * Việt trong transcript là UTF-8 nhiều byte. Lọc trước khi giải mã cũng là chỗ tiết kiệm:
+ * bốn phần năm số dòng không bao giờ thành chuỗi.
+ */
+export async function readUsageLines(file, from, to, onLine) {
   let fh;
+  let consumed = 0;
+  const own = spare.pop() ?? { buf: Buffer.allocUnsafeSlow(CHUNK), held: Buffer.allocUnsafeSlow(CHUNK) };
+  const { buf } = own;
+  let heldBytes = 0; // phần đầu của một dòng chưa thấy dấu xuống dòng, nằm trong `own.held`
+  const hold = (part) => {
+    const need = heldBytes + part.length;
+    if (need > own.held.length) {
+      const bigger = Buffer.allocUnsafeSlow(Math.max(need, own.held.length * 2));
+      own.held.copy(bigger, 0, 0, heldBytes);
+      own.held = bigger;
+    }
+    part.copy(own.held, heldBytes);
+    heldBytes = need;
+  };
   try {
     fh = await fs.open(file, 'r');
-    const buf = Buffer.alloc(to - from);
-    const { bytesRead } = await fh.read(buf, 0, buf.length, from);
-    const chunk = buf.subarray(0, bytesRead);
-    // Cắt theo BYTE chứ không theo ký tự: mốc đọc lần sau là một vị trí byte, mà
-    // tiếng Việt trong transcript là UTF-8 nhiều byte — lệch một nhịp là hỏng
-    // toàn bộ phần đuôi còn lại của file.
-    const nl = chunk.lastIndexOf(0x0a);
-    if (nl < 0) return { text: '', consumed: 0 };
-    return { text: chunk.subarray(0, nl + 1).toString('utf8'), consumed: nl + 1 };
+    for (let pos = from; pos < to; ) {
+      const { bytesRead } = await fh.read(buf, 0, Math.min(buf.length, to - pos), pos);
+      if (!bytesRead) break;
+      pos += bytesRead;
+      let start = 0;
+      for (let nl; start < bytesRead && (nl = buf.indexOf(0x0a, start)) >= 0 && nl < bytesRead; start = nl + 1) {
+        let line = buf.subarray(start, nl);
+        if (heldBytes) {
+          hold(line);
+          line = own.held.subarray(0, heldBytes);
+        }
+        consumed += line.length + 1;
+        heldBytes = 0;
+        if (line.includes(USAGE_MARK)) onLine(line.toString('utf8'));
+      }
+      if (start < bytesRead) hold(buf.subarray(start, bytesRead));
+    }
   } catch {
-    return { text: '', consumed: 0 };
+    /* file vừa bị dọn hoặc không đọc được: giữ phần đã đọc, lượt sau đọc tiếp từ đó */
   } finally {
+    spare.push(own);
     await fh?.close();
   }
+  return consumed;
 }
 
-/** Mọi `*.jsonl` dưới thư mục transcript (một cấp con cho mỗi cwd). */
 async function findTranscripts(dir) {
   let entries;
   try {
@@ -229,24 +266,32 @@ async function scanFile(file) {
     st = await fs.stat(file);
   } catch {
     fileCache.delete(file);
-    return [];
+    return;
   }
 
   const hit = fileCache.get(file);
   // File co lại nghĩa là nó đã bị viết đè chứ không phải nối thêm — mốc đọc cũ
   // trỏ vào giữa một dòng khác hẳn, nên bỏ hết và đọc lại từ đầu.
-  const resume = hit && st.size >= hit.offset ? hit : { offset: 0, rows: [] };
-  if (hit === resume && st.size === hit.offset) return hit.rows;
+  const resume = hit && st.size >= hit.offset ? hit : { offset: 0, packed: null, repeats: 0 };
+  if (hit === resume && st.size === hit.offset) return;
 
-  const { text, consumed } = await readTail(file, resume.offset, st.size);
-  const rows = resume.rows.slice();
-  for (const line of text.split('\n')) {
+  // Một lượt gọi ghi ra nhiều dòng (mỗi khối nội dung một dòng), cùng `requestId`. Lượt cộng
+  // dưới chỉ lấy dòng đầu, nên các dòng lặp trong cùng file không cần giữ, chỉ cần đếm. Trùng
+  // GIỮA các file thì vẫn giữ: file gốc bị dọn là bản chép phải thế chỗ.
+  const rows = resume.packed ? unpack(resume.packed) : [];
+  const ids = new Set(rows.map((r) => r.id));
+  let { repeats } = resume;
+  const consumed = await readUsageLines(file, resume.offset, st.size, (line) => {
     const row = parseUsageLine(line);
-    if (row?.id) rows.push(row);
-  }
+    if (!row?.id) return;
+    if (ids.has(row.id)) repeats += 1;
+    else {
+      ids.add(row.id);
+      rows.push(row);
+    }
+  });
 
-  fileCache.set(file, { offset: resume.offset + consumed, rows });
-  return rows;
+  fileCache.set(file, { offset: resume.offset + consumed, packed: pack(rows), repeats });
 }
 
 /* ── Sổ cộng dồn ──────────────────────────────────────────────────────────── */
@@ -458,7 +503,8 @@ export async function collectUsage({ force = false, hosts = null, windows = [] }
 
   const t0 = Date.now();
   const files = await findTranscripts(TRANSCRIPTS_DIR);
-  const perFile = await mapLimit(files, 8, scanFile);
+  await mapLimit(files, 3, scanFile); // mỗi lượt cầm một vùng đọc; rộng hơn không nhanh hơn mà đỉnh bộ nhớ cao hơn
+  spare.length = 0;
 
   // Transcript bị Claude Code dọn thì không còn nằm trong danh sách quét nữa, nên
   // `scanFile` không bao giờ được gọi cho nó — hàng của nó sẽ nằm lại trong cache
@@ -483,9 +529,12 @@ export async function collectUsage({ force = false, hosts = null, windows = [] }
   // sử cũ nằm dưới một sessionId mới.
   const seen = new Set();
   const rows = [];
-  for (const list of perFile) {
-    if (!list) continue; // `mapLimit` trả null cho file làm `scanFile` ném
-    for (const r of list) {
+  let duplicates = 0;
+  for (const file of files) {
+    const held = fileCache.get(file);
+    if (!held) continue; // file vừa bị dọn giữa chừng
+    duplicates += held.repeats + held.packed.n;
+    for (const r of unpack(held.packed)) {
       if (seen.has(r.id)) continue;
       seen.add(r.id);
       rows.push(r);
@@ -662,7 +711,7 @@ export async function collectUsage({ force = false, hosts = null, windows = [] }
     scanMs: Date.now() - t0,
     files: files.length,
     requests: rows.length,
-    duplicates: perFile.reduce((n, l) => n + (l?.length ?? 0), 0) - rows.length,
+    duplicates: duplicates - rows.length,
     series,
     droppedDays: dropped,
     windowDays: USAGE_DAYS,

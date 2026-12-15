@@ -30,6 +30,17 @@ export function badgeOf(s, now = Date.now(), pet = null, lang = 'vi') {
   const verdict = bind?.verdict ?? 'unknown';
   const awake = s?.stats?.awake ?? 0;
   const hot = s?.stats?.hotDecisions ?? 0;
+  // Phiên đang thức mà đã xong lượt, chờ người trả lời: đúng nhóm "chờ bạn" trên trang Phiên.
+  // Đây là số đáng báo (việc đang tồn ở phía người), khác `awake` chỉ là số phiên còn mở.
+  const waitingList = [
+    ...(s?.projects ?? []).flatMap((p) => (p.sessions ?? []).map((x) => ({ x, project: p.name ?? null }))),
+    ...(s?.unassignedSessions ?? []).map((x) => ({ x, project: null })),
+  ]
+    .filter(({ x }) => !x.sleeping && x.status === 'idle')
+    // Dev Tools so danh sách này giữa hai lượt đọc để báo phiên VỪA chuyển sang chờ: cần một
+    // id bền (`id`), tên để in lên thông báo, và `ccdId` để bấm thông báo là mở đúng phiên.
+    .map(({ x, project }) => ({ id: x.id ?? x.short, title: x.title ?? x.name ?? x.short ?? null, project, ccdId: x.ccdId ?? null }));
+  const waiting = waitingList.length;
   const why = degradedKey(q);
 
   // Một bậc ngồi-lâu, dùng chung cho cả `rest` lẫn `alert` bên dưới. Tính một lần ở đây vì
@@ -83,7 +94,7 @@ export function badgeOf(s, now = Date.now(), pet = null, lang = 'vi') {
     // Không có mục thứ hai trên thanh menu nữa (bản trước có, và hai mục cùng mở một
     // popover thì chỉ là hai cái nút giống hệt nhau). Hai con số này vẫn đi kèm để
     // tooltip và popover khỏi phải hỏi thêm một lượt /api/state.
-    work: { awake, hot },
+    work: { awake, hot, waiting, waitingList },
     // ── Ngồi lâu — kênh duy nhất của lời nhắc nghỉ đi được RA NGOÀI popover ──
     //
     // Trước trường này, toàn bộ hệ nhắc nghỉ (thanh tập trung, câu nhắc, năm động tác có

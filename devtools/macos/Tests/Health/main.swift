@@ -79,6 +79,12 @@ let left = HealthRules.derive(month).ssdDaysLeft ?? 0
 check(abs(left - 88.0 / (2.0 / 20.0)) < 0.01, "days left from 30-day wear: \(left)")
 check(HealthRules.derive([sample(t0, used: 10), sample(t0 + 3 * D, used: 10)]).ssdDaysLeft == nil, "no wear yet: no estimate")
 check(abs((HealthRules.derive([sample(t0, poh: 8000, used: 10)]).ssdPowerHoursLeft ?? 0) - 72_000) < 0.01, "lifetime estimate")
+// Life left from writes: 10% worn by 100 TB → 10 TB per 1%; 1 TB in 10 days → 100 GB/day; 90% left = 900 TB → 9,000 days.
+let perTB = 1e12 / HealthRules.ssdUnit
+let pace = HealthRules.derive([sample(t0, units: 99 * perTB, used: 10), sample(t0 + 10 * D, units: 100 * perTB, used: 10)])
+check(abs((pace.ssdAvgGBPerDay ?? 0) - 100) < 0.01 && abs((pace.ssdAvgDays ?? 0) - 10) < 0.01, "average writes over the readings")
+check(abs((pace.ssdDaysLeftByWrites ?? 0) - 9000) < 0.1, "days left from writes: \(String(describing: pace.ssdDaysLeftByWrites))")
+check(HealthRules.derive([sample(t0, used: 10)]).ssdDaysLeftByWrites == nil, "one reading: no pace, no estimate")
 
 // Battery.
 check(keys([sample(t0, cap: 79)]).contains("bat.capacity") && !keys([sample(t0, cap: 80)]).contains("bat.capacity"), "capacity under 80%")

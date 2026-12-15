@@ -18,6 +18,9 @@ enum HealthRules {
         var swapOutGBPerDay: Double?              // last 24 h
         var ssdWear30d: (delta: Int, days: Double)?
         var ssdDaysLeft: Double?                  // from the wear of the last 30 days; nil until it moved
+        var ssdAvgGBPerDay: Double?               // all readings of the last 30 days
+        var ssdAvgDays: Double?                   // how many days that average covers
+        var ssdDaysLeftByWrites: Double?          // at that average; 1% of wear = written so far ÷ wear so far
         var ssdPowerHoursLeft: Double?            // from the wear since new: rough, but known from the first reading
         var batteryDropPerMonth: Double?          // Maximum Capacity points lost per 30 days
         static func == (a: Derived, b: Derived) -> Bool {
@@ -64,6 +67,15 @@ enum HealthRules {
             let days = (last.ts - a.ts) / day
             d.ssdWear30d = (pb - pa, days)
             if pb > pa, days >= 7 { d.ssdDaysLeft = Double(100 - pb) / (Double(pb - pa) / days) }
+        }
+        // Life left at the real pace of writing: the same readings, averaged over as many days as there are (up to 30).
+        if let a = m.first, let sa = a.ssd, let sb = last.ssd, last.ts - a.ts >= hour, sb.unitsWritten >= sa.unitsWritten {
+            let days = (last.ts - a.ts) / day, avg = (sb.unitsWritten - sa.unitsWritten) * ssdUnit / gb / days
+            d.ssdAvgGBPerDay = avg; d.ssdAvgDays = days
+            if avg > 0, sb.percentUsed > 0, sb.percentUsed < 100 {
+                let perPercent = sb.unitsWritten * ssdUnit / gb / Double(sb.percentUsed)
+                d.ssdDaysLeftByWrites = perPercent * Double(100 - sb.percentUsed) / avg
+            }
         }
         if let s = last.ssd, s.percentUsed > 0, s.percentUsed < 100 {
             d.ssdPowerHoursLeft = s.powerOnHours / Double(s.percentUsed) * Double(100 - s.percentUsed)
@@ -130,7 +142,7 @@ enum HealthRules {
         // RAM and swap
         let top = last.topRAM.max { $0.footprint < $1.footprint }
         let hog = top.map { L(" \(label($0)) uses the most (\(gbText($0.footprint / gib))).",
-                              " \(label($0)) đang dùng nhiều nhất (\(gbText($0.footprint / gib)).") } ?? ""
+                              " \(label($0)) đang dùng nhiều nhất (\(gbText($0.footprint / gib))).") } ?? ""
         if last.swapUsed / gib > t.swapUsedGB {
             add("swap.used", .warn, L("Swap at \(gbText(last.swapUsed / gib)) (limit \(gbText(t.swapUsedGB)))",
                                       "Swap đang dùng \(gbText(last.swapUsed / gib)) (ngưỡng \(gbText(t.swapUsedGB)))"),

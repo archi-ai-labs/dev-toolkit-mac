@@ -1,4 +1,4 @@
-# dev-toolkit-mac
+# Dev Tools
 
 *🇬🇧 English · 🇻🇳 [Tiếng Việt](README.vi.md)*
 
@@ -11,51 +11,55 @@
 - **NOW tab:** your NOW boards, open Claude sessions and quota for Claude, Cursor and Antigravity, served by the local NOW server in [`now/`](now/README.md).
 - **Desktop widget** with CPU and RAM.
 
-Everything is built from source on your Mac. There are no prebuilt downloads.
-
-## Requirements
-
-| | |
-|---|---|
-| Mac | Apple Silicon (arm64) |
-| macOS | 26 or later (the translator uses the Translation framework) |
-| Xcode | Full Xcode, not only the Command Line Tools: the build calls `xcodebuild` and `appintentsmetadataprocessor`. Open it once to accept the license. |
-| Node.js | 18.10 or later, for the NOW server. nvm and Homebrew installs are both found. |
-| Python 3 | The one that ships with Xcode is enough. |
-
 ## Install
 
-1. Clone the repo somewhere it will stay. The NOW server runs from this folder, so moving or deleting it breaks the NOW tab until you build again.
+```bash
+curl -fsSL https://raw.githubusercontent.com/archi-ai-labs/dev-toolkit-mac/main/get.sh | zsh
+```
 
-   ```bash
-   git clone https://github.com/archi-ai-labs/dev-toolkit-mac.git ~/Projects/dev-toolkit-mac
-   ```
+It needs a Mac with Apple Silicon and macOS 26 or later. No Xcode, no password.
 
-2. Optional but recommended: create a local signing certificate, once. Without it macOS forgets the Accessibility permission (needed for auto-paste) after every rebuild.
+[`get.sh`](get.sh) downloads the newest release, checks its checksum and that it is signed with this project's certificate, puts **Dev Tools** in `~/Applications` and opens it. The app is not notarized by Apple, so use the command instead of downloading the zip in a browser: macOS blocks that copy until you allow it in System Settings › Privacy & Security.
 
-   ```bash
-   ~/Projects/dev-toolkit-mac/devtools/macos/make-cert.sh
-   ```
+The NOW server comes with the app and is off. It is the part behind the AI tab, the AI port, MCP, and translating with Claude Haiku or OpenRouter. To turn it on in Settings › General you need [Node.js](https://nodejs.org) 18.10 or later.
 
-   It works offline and only adds a self-signed certificate named "dev-toolkit-mac local signing" to your login keychain.
+## What it puts on your Mac
 
-3. Build and install:
+Settings › About lists this with what is there right now, and has the button to remove it.
 
-   ```bash
-   ~/Projects/dev-toolkit-mac/devtools/macos/build.sh
-   ```
+| What | Name you may see | When |
+|---|---|---|
+| The app and its widget | Dev Tools in `~/Applications`; DevTools in Activity Monitor | On install |
+| NOW server | Dev Tools NOW Server in Login Items; `node` in Activity Monitor; LaunchAgent `io.github.archi-ai-labs.now-dash` | When you turn it on |
+| Mac Health readings | Dev Tools Mac Health in Login Items; LaunchAgent `local.devtools.mac-health`, the `mac-health` command in `~/.local/bin`, a log in `~/Library/Logs` | When you turn on automatic readings |
+| Data | `~/Library/Application Support/Dev Tools`, `~/.now-dashboard` | As you use it |
+| API keys and secret Vault items | Keychain items starting with “Dev Tools” | When you save one |
 
-   The script runs the unit tests, builds `~/Applications/Dev Tools.app` with its widget, installs the NOW server as a LaunchAgent (`io.github.archi-ai-labs.now-dash`, port 4400), then launches the app. The icon appears in the menu bar.
+macOS shows “can run in the background” once for each of the two services, when you turn it on.
 
-   To use another port for NOW, run `NOW_PORT=4500 ./build.sh`.
+Once a day the downloaded app asks GitHub for the list of releases, to offer an update. Nothing about your Mac is sent.
 
 ## First run
 
-- **Open:** ⌃⌥T, or click the menu bar icon.
-- **Auto-paste** from the clipboard stack needs Accessibility. Grant it when the app asks, or in System Settings › Privacy & Security › Accessibility.
+The panel opens by itself. The first time, it opens on **Settings › General**, where you grant the permissions and can turn on "Open when the Mac starts".
+
+- **Accessibility:** paste for you and read the text you select.
+- **Notifications:** a Claude session is waiting for you, or a Mac Health alert. Each has its own switch.
+
+Until they are granted, the Settings button shows how many are missing.
+
 - **Translate with Claude Haiku** needs your Anthropic API key. Enter it in Dev Tools › Clip › Settings; it is stored in the macOS Keychain, never in a file. Only the text you select is sent to Anthropic. The Apple Translation engine works offline and needs no key.
-- **Start at login:** right-click the menu bar icon and turn on "Open at Login".
-- **Language:** English by default; switch to Vietnamese with the language button in the panel.
+- **Language:** English by default; switch to Vietnamese in Settings › Language.
+
+## Open, quit, turn off
+
+| To | Do this |
+|---|---|
+| Open it again after quitting | ⌘Space, type Dev Tools, press Return |
+| Show the panel while it is running | ⌃⌥T, or click the menu bar icon |
+| Quit | Settings › General › Quit Dev Tools, or right-click the icon. The NOW server and Mac Health readings keep running. |
+| Remove it | Settings › About › Remove Dev Tools…. The app goes to the Trash and its services are removed; your data and keys stay. |
+| Turn everything off | Settings › General › Turn off completely…. This also stops NOW and Mac Health, and they stay off after a restart until you open Dev Tools again. |
 
 ## Shortcuts
 
@@ -68,9 +72,28 @@ Everything is built from source on your Mac. There are no prebuilt downloads.
 
 ## Update
 
+Settings › About shows a button when a new version is out. Running the install command again does the same.
+
+## Build from source
+
+| | |
+|---|---|
+| Xcode | Full Xcode, not only the Command Line Tools: the build calls `xcodebuild` and `appintentsmetadataprocessor`. Open it once to accept the license. |
+| Node.js | 18.10 or later, for the NOW server. nvm and Homebrew installs are both found. |
+| Python 3 | The one that ships with Xcode is enough. |
+
 ```bash
-cd ~/Projects/dev-toolkit-mac && git pull && devtools/macos/build.sh
+git clone https://github.com/archi-ai-labs/dev-toolkit-mac.git ~/Projects/dev-toolkit-mac && ~/Projects/dev-toolkit-mac/install.sh
 ```
+
+`install.sh` lists whatever is missing, then builds the app, installs it in `~/Applications` and opens it. To update: `git pull && ./install.sh`.
+
+- Keep the folder where it is. The NOW server runs from it, so after moving it run `install.sh` again.
+- The installer adds a self-signed certificate, “Dev Tools local signing”, to your login keychain. It stays on this Mac and lets macOS remember the Accessibility permission across builds.
+- For another port: `NOW_PORT=4500 ./install.sh`.
+- Switching between a source build and the download changes the signature: grant Accessibility once more.
+
+To make the download, run [`devtools/macos/package.sh`](devtools/macos/package.sh). It writes the zip and its checksum to `build/` and prints the command that publishes them.
 
 Run `build.sh` again after any change to the Swift sources, `devtools/index.html` or `now/public/styles.css`. The NOW server reads its own files live; restart it only after changing `now/src`:
 
@@ -107,7 +130,7 @@ If you created the signing certificate, delete "dev-toolkit-mac local signing" i
 
 - **`xcodebuild` or `appintentsmetadataprocessor` not found:** install full Xcode, then `sudo xcode-select -s /Applications/Xcode.app`.
 - **The build stops at the tests:** a test failed; its output names the case. Nothing installed has been touched yet.
-- **The NOW tab is empty:** check the server with `curl -s localhost:4400 >/dev/null && echo up`. If it is down, run `now/bin/install-service`, which also finds Node from nvm.
+- **The NOW tab is empty:** check the server with `curl -s localhost:4400 >/dev/null && echo up`. If it is down, turn it on in Settings › General. If that fails, run `now/bin/install-service`, which also finds Node from nvm.
 - **Auto-paste stopped after a rebuild:** you are building without the signing certificate. Run `make-cert.sh`, rebuild, and grant Accessibility one last time.
 
 ## Repo layout

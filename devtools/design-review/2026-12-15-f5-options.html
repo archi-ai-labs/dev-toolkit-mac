@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><title>F5: tiêu đề nhóm ở cột trang con</title>
+<style>
+  body{margin:0;padding:28px;background:#121316;color:#e8e8ea;font:14px -apple-system,system-ui,sans-serif}
+  h1{font-size:18px;margin:0 0 4px}
+  .lead{color:#a0a3aa;margin:0 0 22px;max-width:70ch}
+  .row{display:grid;grid-template-columns:repeat(3,220px);gap:22px}
+  figure{margin:0}
+  figcaption{font-weight:600;margin-bottom:8px}
+  figcaption small{display:block;font-weight:400;color:#a0a3aa;margin-top:2px}
+  .col{background:#1b1c20;border:1px solid #2c2e33;border-radius:10px;padding:16px 10px}
+  .it{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;font-size:14px}
+  .it.on{background:#2a2c31}
+  .it i{width:14px;height:14px;border:1.5px solid #a0a3aa;border-radius:3px;display:inline-block}
+  .a{font:600 10.5px -apple-system,system-ui;letter-spacing:.05em;text-transform:uppercase;color:#a0a3aa;padding:0 10px 10px}
+  .b{font:600 12px -apple-system,system-ui;color:#a0a3aa;padding:0 10px 10px}
+  .c{font:650 15px -apple-system,system-ui;color:#e8e8ea;padding:0 10px 12px}
+</style>
+<h1>F5: tiêu đề nhóm ở cột trang con</h1>
+<p class="lead">Chỉ đổi dòng chữ nhỏ trên cùng của cột (đang là “MÁY”). Các mục bên dưới giữ nguyên. Chọn A, B hoặc C.</p>
+<div class="row">
+  <figure><figcaption>A. Giữ như hiện tại<small>IN HOA nhỏ, giãn chữ</small></figcaption>
+    <div class="col"><div class="a">Máy</div><div class="it on"><i></i>Hệ thống</div><div class="it"><i></i>Cổng đang mở</div><div class="it"><i></i>Sức khoẻ</div></div></figure>
+  <figure><figcaption>B. Viết hoa kiểu câu (đề xuất)<small>“Máy”, cùng cỡ nhỏ, màu phụ: dấu tiếng Việt dễ đọc hơn</small></figcaption>
+    <div class="col"><div class="b">Máy</div><div class="it on"><i></i>Hệ thống</div><div class="it"><i></i>Cổng đang mở</div><div class="it"><i></i>Sức khoẻ</div></div></figure>
+  <figure><figcaption>C. Thành tiêu đề rõ<small>“Máy” to, đậm, màu chữ chính: thấy ngay đang ở nhóm nào</small></figcaption>
+    <div class="col"><div class="c">Máy</div><div class="it on"><i></i>Hệ thống</div><div class="it"><i></i>Cổng đang mở</div><div class="it"><i></i>Sức khoẻ</div></div></figure>
+</div>
+</html>

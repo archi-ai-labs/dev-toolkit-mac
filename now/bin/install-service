@@ -6,7 +6,13 @@
 # NOW nằm trong Dev Tools (devtools/macos/build.sh gọi script này). Script này còn gỡ
 # "NOW Dashboard.app" cũ và mục đăng nhập của nó, để thanh menu không có hai icon cùng
 # đọc một server.
+#
+# `--off`: cài xong để TẮT, không mở cổng nào. Dev Tools dùng cờ này cho máy mới cài; bật ở
+# Cài đặt › Chung. Gõ tay không có cờ thì bật luôn.
 set -euo pipefail
+
+OFF=0
+[[ "${1:-}" == "--off" ]] && OFF=1
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT="$("$ROOT/bin/gateway-port")"
@@ -33,13 +39,25 @@ if [[ -d "$OLD_APP" ]]; then
 fi
 
 # ── MCP server ───────────────────────────────────────────────────────────────
-if [[ -f "$ROOT/mcp/package.json" ]]; then
+# Bản tải về mang sẵn node_modules trong app: app đã ký, không được ghi thêm gì vào đó.
+if [[ "$ROOT" != *.app/Contents/* && -f "$ROOT/mcp/package.json" ]]; then
   (cd "$ROOT/mcp" && npm install --omit=dev)
 fi
 
 # ── LaunchAgent ──────────────────────────────────────────────────────────────
+# File launchd chạy. Chỉ ghi khi nội dung khác: xem giải thích trong plist.
+LAUNCHER="$HOME/Library/Application Support/Dev Tools/bin/Dev Tools NOW Server"
+launcher_text="#!/bin/bash
+# Part of Dev Tools: starts the NOW server. Switch it off in Dev Tools › Settings › General.
+exec \"$ROOT/bin/now-dash-service\""
+if [[ "$(cat "$LAUNCHER" 2>/dev/null || true)" != "$launcher_text" ]]; then
+  mkdir -p "$(dirname "$LAUNCHER")"
+  printf '%s\n' "$launcher_text" >"$LAUNCHER"
+  chmod 755 "$LAUNCHER"
+fi
+
 mkdir -p "$LAUNCH_AGENTS_DIR"
-sed -e "s|__ROOT__|$ROOT|g" -e "s|__HOME__|$HOME|g" -e "s|__PORT__|$PORT|g" \
+sed -e "s|__LAUNCHER__|$LAUNCHER|g" -e "s|__ROOT__|$ROOT|g" -e "s|__HOME__|$HOME|g" -e "s|__PORT__|$PORT|g" \
   "$ROOT/launchd/$SERVICE_LABEL.plist" >"$PLIST_DEST"
 plutil -lint "$PLIST_DEST" >/dev/null
 launchctl bootout "gui/$uid/$SERVICE_LABEL" 2>/dev/null || true
@@ -50,6 +68,15 @@ for _ in $(seq 1 40); do
 done
 echo "Đã cài LaunchAgent: $PLIST_DEST"
 
+if (( OFF )); then
+  launchctl disable "gui/$uid/$SERVICE_LABEL"
+  launchctl bootout "gui/$uid/$MCP_LABEL" 2>/dev/null || true
+  rm -f "$MCP_DEST"
+  echo "Server NOW đang tắt. Bật ở Dev Tools › Cài đặt › Chung."
+  exit 0
+fi
+
+launchctl enable "gui/$uid/$SERVICE_LABEL"
 NOW_PORT="$PORT" "$ROOT/bin/now-dash" --no-open \
   || echo "Service chưa lên — log: ~/.now-dashboard/service.err.log" >&2
 

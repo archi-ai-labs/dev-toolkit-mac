@@ -7,6 +7,7 @@ import SystemConfiguration
 import WebKit
 import Carbon.HIToolbox
 import ServiceManagement
+import UserNotifications
 
 final class ClipBridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
@@ -247,11 +248,11 @@ final class SysBridge: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDelegate, NSPopoverDelegate, UNUserNotificationCenterDelegate {
     let selfTest = CommandLine.arguments.contains("--selftest")
     var item: NSStatusItem!
-    let popover = NSPopover()
-    var web: WKWebView!
+    var popover = NSPopover()   // a new one after each sleep: a closed popover keeps 10 MB or more of its last picture
+    var web: PanelWebView!
     var hotKey: EventHotKeyRef?
     let clip = ClipBridge()
     let clipController = ClipController()   // ⌘⇧V clipboard stack + ⌃⇧T T translate (Clip/)
@@ -266,6 +267,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     // Claude quota from the NOW server, polled every 30 s (the server's own scan rhythm; asking more often
     // only returns the same numbers). Drawn next to CPU/RAM unless turned off in the right-click menu.
+    /// Off by default: a macOS notification when a Claude session finishes its turn and waits for you.
+    /// Switched on the Phiên page (`now://notify?on=1|0`).
+    static let notifyWaitingKey = "notifyWaitingSessions"
+    var notifyWaiting: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.notifyWaitingKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.notifyWaitingKey) }
+    }
+    /// Waiting session ids at the last reading. nil until the first reading, so sessions that were already
+    /// waiting when the app started (or when the switch went on) do not all ring at once.
+    var seenWaiting: Set<String>?
+
     static let showQuotaKey = "showClaudeQuotaInMenuBar"
     var showQuota: Bool {
         get { UserDefaults.standard.object(forKey: Self.showQuotaKey) as? Bool ?? true }
@@ -334,6 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        UNUserNotificationCenter.current().delegate = self
         AppSettings.seedDefaults()
         buildMainMenu()
 
@@ -353,6 +366,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
         ucc.addScriptMessageHandler(HealthBridge(), contentWorld: .page, name: "health")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
+        let appBridge = AppControlBridge()
+        appBridge.onGranted = { [weak self] in self?.openGeneral(via: "granted") }
+        appBridge.onNotifyWaiting = { [weak self] in self?.setNotifyWaiting($0) }
+        appBridge.onServer = { [weak self] on, done in self?.setServer(on, done) ?? done(false) }
+        ucc.addScriptMessageHandler(appBridge, contentWorld: .page, name: "app")
         let usageBridge = UsageBridge()
         usageBridge.onTab = { [weak self] tab in self?.usageTab(tab) }
         ucc.addScriptMessageHandler(usageBridge, contentWorld: .page, name: "usage")
@@ -381,27 +399,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             self?.pushVaultOnce()
         }
         installPageScripts()
-        let cfg = WKWebViewConfiguration()
-        cfg.userContentController = ucc
-        cfg.websiteDataStore = .default()
-
-        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1040, height: 600), configuration: cfg)
-        let html = Bundle.main.url(forResource: "index", withExtension: "html")!
-        web.navigationDelegate = self
-        web.loadFileURL(html, allowingReadAccessTo: html.deletingLastPathComponent())
+        web = makePanelWeb(NSRect(x: 0, y: 0, width: 1040, height: 600))
+        loadPanel()
 
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
-        let box = NSView(frame: web.frame)
-        web.autoresizingMask = [.width, .height]
-        box.addSubview(web)
+        fillPopover()
         nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
-        let vc = NSViewController(); vc.view = box
-        popover.contentViewController = vc
-        popover.contentSize = web.frame.size
-        popover.behavior = .transient
-        popover.delegate = self
-        popover.animates = true   // popover-origin-scale: the system fade out of the menu bar icon, honours Reduce Motion
 
         item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
         if let b = item.button {
@@ -426,8 +430,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         // ⌃⇧T panel › Open in Dev Tools: open the panel on the tool that fits, with the value filled in.
         clipController.onOpenTool = { [weak self] tool, value in self?.openTool(tool, value) }
         startStats()
-        startNow()
+        AppControl.resume { [weak self] in self?.startNow() }
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
+        // Someone opened the app: show the panel, or a launch looks like nothing happened. Silent at login.
+        if AppControl.openedByPerson() {
+            if AppControl.takeSetupTurn() { pendingTab = "set" }
+            showWhenLoaded = true
+        }
     }
 
     func applicationWillTerminate(_ n: Notification) { clipController.stop(); UsageLog.shared.flush() }
@@ -494,7 +503,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     // MARK: NOW (Claude quota)
 
     func startNow() {
-        NowClient.ensureServer { [weak self] in self?.refreshNowBadge() }
+        AppControl.refreshServer { [weak self] in
+            self?.updateStatusImage()
+            self?.web.evaluateJavaScript("window.appLoad && appLoad()")
+            if AppControl.serverOn { NowClient.ensureServer { self?.refreshNowBadge() } }
+        }
+        AppControl.snapshot { _ in }   // the permission count for the right-click menu
         let t = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.refreshNowBadge() }
         t.tolerance = 5
         RunLoop.main.add(t, forMode: .common)
@@ -503,7 +517,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// Runs even when the menu bar hides the quota: the AI page header and rail badge use the same reading.
     func refreshNowBadge() {
-        NowClient.fetchBadge { [weak self] b in self?.nowBadge = b; self?.updateStatusImage(); self?.pushNowAlertToPage() }
+        guard AppControl.serverOn else {
+            nowBadge = NowBadge(); seenWaiting = nil
+            updateStatusImage(); pushNowAlertToPage()
+            return
+        }
+        NowClient.fetchBadge { [weak self] b in
+            self?.nowBadge = b; self?.updateStatusImage(); self?.pushNowAlertToPage(); self?.notifyNewlyWaiting(b)
+            if b.live { self?.sendKeys() }
+        }
     }
 
     /// The AI section's rail badge and the awake-session count on its "Sessions" link (window.setAiAlert in index.html).
@@ -512,14 +534,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let b = nowBadge
         let week: Any = b.live && b.weekUsed != nil
             ? ["used": b.weekUsed!, "exhaustInMs": b.weekExhaustMs as Any? ?? NSNull(), "known": b.weekKnown] as [String: Any] : NSNull()
-        let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "live": b.live, "week": week]
+        let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "waiting": b.live ? b.waiting : 0, "live": b.live, "week": week]
         guard let data = try? JSONSerialization.data(withJSONObject: a), let json = String(data: data, encoding: .utf8) else { return }
         web.evaluateJavaScript("window.setAiAlert && setAiAlert(\(json))")
+    }
+
+    /// Ring once for each session that started waiting since the last reading (every 30 s). A session that goes
+    /// busy and comes back to waiting rings again: that is a new turn to review.
+    func notifyNewlyWaiting(_ b: NowBadge) {
+        guard b.live else { return }
+        let now = Set(b.waitingList.map(\.id))
+        defer { seenWaiting = now }
+        guard notifyWaiting, let before = seenWaiting else { return }
+        for x in b.waitingList where !before.contains(x.id) {
+            let c = UNMutableNotificationContent()
+            c.title = L("A Claude session is waiting for you", "Phiên Claude chờ bạn duyệt")
+            c.body = x.project.map { "\(x.title) · \($0)" } ?? x.title
+            c.sound = .default
+            c.threadIdentifier = "claude-waiting"
+            if let ccd = x.ccdId { c.userInfo = ["ccdId": ccd] }
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "claude-waiting-\(x.id)", content: c, trigger: nil))
+        }
+    }
+
+    func setNotifyWaiting(_ on: Bool) {
+        notifyWaiting = on
+        seenWaiting = Set(nowBadge.waitingList.map(\.id))   // only sessions that start waiting from now on
+        if on { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+    }
+
+    // Show the banner even while Dev Tools is in front, and open the session when its notification is clicked.
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification,
+                                withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .sound])
+    }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse,
+                                withCompletionHandler done: @escaping () -> Void) {
+        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_"),
+           var u = URLComponents(string: "claude://code/continue") {
+            u.queryItems = [URLQueryItem(name: "session", value: ccd)]
+            if let url = u.url { NSWorkspace.shared.open(url) }
+        }
+        done()
     }
 
     @objc func toggleShowQuota() { showQuota.toggle(); updateStatusImage(); refreshNowBadge() }
     @objc func openNowTab() { switchTab("now"); show(via: "menu") }
     @objc func openNowWindow() { NowClient.openDashboard() }
+    @objc func toggleNowServer() {
+        let on = !AppControl.serverOn
+        setServer(on) { [weak self] ok in
+            self?.web.evaluateJavaScript("window.appLoad && appLoad()")
+            guard !ok else { return }
+            if on, AppControl.serverProblem != nil { self?.openGeneral(via: "menu"); return }   // the page says what is missing, with the fix
+            let a = NSAlert()
+            a.messageText = on ? L("The NOW server didn't start", "Server NOW chưa chạy được") : L("The NOW server didn't stop", "Server NOW chưa dừng")
+            a.informativeText = L("The log is in ~/.now-dashboard/service.err.log.", "Log nằm ở ~/.now-dashboard/service.err.log.")
+            NSApp.activate(ignoringOtherApps: true)
+            a.runModal()
+        }
+    }
+    func setServer(_ on: Bool, _ done: @escaping (Bool) -> Void) {
+        if !on { closeNowView() }
+        AppControl.setServer(on) { [weak self] ok in self?.refreshNowBadge(); done(ok) }
+    }
     @objc func restartNowServer() { NowClient.restartServer { [weak self] in self?.refreshNowBadge() } }
 
     /// The NOW tab holds a live connection that keeps the server scanning; drop it while the panel is closed.
@@ -527,6 +605,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         logPopoverClose()
         closeNowView()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
+        sleepPanelSoon()
     }
 
     /// Bumped on every open and close of the NOW view, so a fade that ends late never undoes a newer open or close.
@@ -547,7 +626,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             self.nowOpenDone = done
             v.alphaValue = 0
             v.isHidden = false
-            let page = view == "overview" ? "popover.html?header=0" : "popover.html?view=\(view)&header=0"
+            let notify = self.notifyWaiting ? "&notify=1" : ""
+            let page = view == "overview" ? "popover.html?header=0\(notify)" : "popover.html?view=\(view)&header=0\(notify)"
             v.load(URLRequest(url: URL(string: "\(NowClient.base)/\(page)")!))
             // A page that never reports back is shown anyway after 4 s.
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
@@ -567,13 +647,111 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func closeNowView() {
         nowGen += 1   // also cancels an open still pinging or loading
         nowOpenDone?(false); nowOpenDone = nil
-        guard let v = nowWeb, !v.isHidden else { return }
+        guard let v = nowWeb else { return }
+        dropNowSoon(v)   // also when it is hidden already: the new nowGen has just cancelled the earlier drop
+        guard !v.isHidden else { return }
         let gen = nowGen
         fade(v, to: 0, duration: 0.1) { [weak self] in
             guard let self, gen == self.nowGen else { return }
             v.isHidden = true
             v.load(URLRequest(url: URL(string: "about:blank")!))
         }
+    }
+
+    /// Kept for a moment so switching tabs back stays quick; a blank page still holds about 45 MB.
+    private func dropNowSoon(_ v: WKWebView) {
+        let gen = nowGen
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.panelRest) { [weak self] in
+            guard let self, gen == self.nowGen, self.nowWeb === v else { return }
+            v.removeFromSuperview()
+            self.nowWeb = nil
+        }
+    }
+
+    // MARK: The panel's page
+
+    static let keepPanelKey = "keepPanelReady"
+    /// Keep the page in memory while the panel is closed, so it opens at once. Off (the default): it is dropped a few
+    /// seconds after closing, and what was typed comes back with it. Loading it again takes about 0.15 s.
+    static var keepPanel: Bool {
+        get { UserDefaults.standard.object(forKey: keepPanelKey) as? Bool ?? false }
+        set { UserDefaults.standard.set(newValue, forKey: keepPanelKey) }
+    }
+    private var panelURL: URL?   // with the hash of the tab that was open
+    private var panelTyped: String?   // window.panelKeep() of the page that was dropped; only ever in memory
+    private static let panelRest: TimeInterval = 15
+    /// Memory of everything, in MB, measured after the panel was last freed (Settings › Usage shows it).
+    static var restingMB: Double?
+    private var panelSleep: DispatchWorkItem?
+    private var viaWhenLoaded = "launch"
+
+    func makePanelWeb(_ frame: NSRect) -> PanelWebView {
+        let cfg = WKWebViewConfiguration()
+        cfg.userContentController = ucc
+        cfg.websiteDataStore = .default()
+        let v = PanelWebView(frame: frame, configuration: cfg)
+        v.navigationDelegate = self
+        v.autoresizingMask = [.width, .height]
+        return v
+    }
+
+    func loadPanel() {
+        let html = Bundle.main.url(forResource: "index", withExtension: "html")!
+        web.loadFileURL(panelURL ?? html, allowingReadAccessTo: html.deletingLastPathComponent())
+    }
+
+    func sleepPanelSoon() {
+        panelSleep?.cancel()
+        guard !Self.keepPanel else { return }
+        let w = DispatchWorkItem { [weak self] in self?.sleepPanel() }
+        panelSleep = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.panelRest, execute: w)
+    }
+
+    /// A web view gives its process back only when it is gone, so an unloaded one takes its place.
+    private func sleepPanel() {
+        web.evaluateJavaScript("window.panelKeep ? panelKeep() : null") { [weak self] typed, _ in
+            MainActor.assumeIsolated { self?.dropPanel(typed: typed as? String) }
+        }
+    }
+
+    private func dropPanel(typed: String?) {
+        guard !Self.keepPanel, !popover.isShown, loaded, !showWhenLoaded, let old = web else { return }
+        panelTyped = typed
+        panelURL = old.url
+        let fresh = makePanelWeb(old.frame)
+        fresh.asleep = true
+        old.navigationDelegate = nil
+        nowGen += 1
+        nowWeb?.removeFromSuperview(); nowWeb = nil
+        popover.delegate = nil
+        popover.contentViewController = nil
+        popover = NSPopover()
+        web = fresh
+        fillPopover()
+        loaded = false
+        // Once the old page's process has ended.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, self.web.asleep, self.nowWeb == nil else { return }
+            DispatchQueue.global(qos: .utility).async {
+                AppMemory.giveBack()
+                Thread.sleep(forTimeInterval: 1)
+                let mb = Double(AppMemory.read().values.reduce(0, +)) / 1_048_576
+                DispatchQueue.main.async { if self.web.asleep { Self.restingMB = mb } }
+            }
+        }
+    }
+
+    private func fillPopover() {
+        let box = NSView(frame: NSRect(origin: .zero, size: web.frame.size))
+        web.frame = box.bounds
+        box.addSubview(web)
+        let vc = NSViewController(); vc.view = box
+        popover.contentViewController = vc
+        popover.contentSize = box.frame.size
+        popover.behavior = .transient
+        popover.delegate = self
+        popover.animates = true   // popover-origin-scale: the system fade out of the menu bar icon, honours Reduce Motion
     }
 
     /// Same motion tokens as index.html: enter 0.2 s decelerating, exit 0.1 s accelerating; none with Reduce Motion.
@@ -622,22 +800,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             guard let text = param("text"), !text.isEmpty else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
+        case ("now", "notify"):
+            // The Phiên page's switch. The popover stays open.
+            setNotifyWaiting(param("on") == "1")
+        case ("now", "claude-login"):
+            // The quota note's button when the Claude Code token expired: open Terminal running `claude`,
+            // which refreshes the token. Only this fixed command; the page cannot pass one in.
+            let script = FileManager.default.temporaryDirectory.appendingPathComponent("devtools-claude-login.command")
+            // Run in a folder of its own, not ~: Claude Code remembers "trust" for a normal folder but
+            // asks again every session for the home folder.
+            let body = "#!/bin/zsh -l\nmkdir -p ~/.now-dashboard/claude-login && cd ~/.now-dashboard/claude-login\nclear\nclaude\nexec zsh -l\n"
+            guard (try? body.write(to: script, atomically: true, encoding: .utf8)) != nil,
+                  (try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)) != nil,
+                  let term = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { return }
+            NSWorkspace.shared.open([script], withApplicationAt: term, configuration: NSWorkspace.OpenConfiguration())
+            popover.performClose(nil)
         case ("now", "app"):
             // The Phiên page's app buttons: bring Claude or Antigravity to the front. Only these two.
             let apps = ["claude": "com.anthropic.claudefordesktop", "antigravity": "com.google.antigravity"]
             guard let id = param("name").flatMap({ apps[$0] }),
                   let at = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
             NSWorkspace.shared.openApplication(at: at, configuration: NSWorkspace.OpenConfiguration())
-            popover.performClose(nil)
+            closePopover(reason: "link")
         case ("now", _):
             NowClient.openDashboard(view: param("view"))
-            popover.performClose(nil)
+            closePopover(reason: "link")
         case ("claude", "code"):
             // Claude Code links: `code/new` opens a DRAFT session (the user still presses send),
             // `code/continue?session=local_…` opens an existing one. Nothing runs from here.
             guard ["/new", "/continue"].contains(url.path) else { return }
             NSWorkspace.shared.open(url)
-            popover.performClose(nil)
+            closePopover(reason: "link")
         default:
             return
         }
@@ -822,7 +1015,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let cpuText = cpu.map { Fmt.percent($0.total) } ?? "–"
         let ramText = memory.map { Fmt.percent($0.usedPercent) } ?? "–"
         let hot = (cpu?.total ?? 0) >= Level.hotPercent || (memory?.usedPercent ?? 0) >= Level.hotPercent
-        let quota = showQuota ? nowBadge : nil
+        let quota = showQuota && AppControl.serverOn ? nowBadge : nil
         item.length = StatusImage.width(showStats: showStats, quota: quota) + 6
         item.button?.image = StatusImage.make(showStats: showStats, cpu: cpuText, ram: ramText, hot: showStats && hot, quota: quota)
         let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
@@ -843,12 +1036,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
     }
 
-    private var vaultPushed = false
-    /// One pass per launch. Later reads of the same Vault name stay in memory and do not ask again.
+    private var vaultReady = false
+    private var keysSentTo: Int?   // the server process that has been given the keys
     func pushVaultOnce() {
-        guard !vaultPushed else { return }
-        vaultPushed = true
-        AiVaultPush.pushSaved()
+        guard !vaultReady else { return }
+        vaultReady = true
+        sendKeys()
+    }
+    /// The server keeps the keys in memory only, so each new server process gets them once. Keys read earlier in this
+    /// run stay in VaultMemory and are not asked for again.
+    func sendKeys() {
+        guard vaultReady else { return }
+        NowClient.serverPID { [weak self] pid in
+            guard let self, let pid, pid != self.keysSentTo else { return }
+            self.keysSentTo = pid
+            AiVaultPush.pushSaved()
+        }
     }
 
     func toggle(via: String = "icon") {
@@ -887,6 +1090,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     func show(via: String = "other") {
+        panelSleep?.cancel()
+        if web.asleep {   // didFinish shows it once the page is there
+            web.asleep = false
+            showWhenLoaded = true
+            viaWhenLoaded = via
+            return loadPanel()
+        }
         if !popover.isShown {
             popoverOpenedAt = UsageClock.now()
             popoverVia = via
@@ -904,7 +1114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sampleNetAndDiskIfStale()
         pushStatsToPage()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(true)")
-        web.evaluateJavaScript("window.clipFresh && clipFresh()")
+        web.evaluateJavaScript("window.clipFresh && clipFresh(); window.appLoad && appLoad()")
         popover.contentViewController?.view.window?.makeKey()
         web.window?.makeFirstResponder(web)
     }
@@ -929,11 +1139,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         stats.state = showStats ? .on : .off
         m.addItem(scanSpeedItem())
         m.addItem(.separator())
-        m.addItem(withTitle: L("Open NOW Tab", "Mở tab NOW"), action: #selector(openNowTab), keyEquivalent: "")
-        m.addItem(withTitle: L("Open NOW Dashboard in a Window", "Mở bảng NOW trong cửa sổ riêng"), action: #selector(openNowWindow), keyEquivalent: "")
-        m.addItem(withTitle: L("Restart NOW Server", "Khởi động lại máy chủ NOW"), action: #selector(restartNowServer), keyEquivalent: "")
-        let quota = m.addItem(withTitle: L("Show Claude Quota in Menu Bar", "Hiện hạn mức Claude trên thanh menu"), action: #selector(toggleShowQuota), keyEquivalent: "")
-        quota.state = showQuota ? .on : .off
+        let server = m.addItem(withTitle: L("NOW Server, Port \(AppSettings.gatewayPort)", "Server NOW, cổng \(AppSettings.gatewayPort)"), action: #selector(toggleNowServer), keyEquivalent: "")
+        server.state = AppControl.serverOn ? .on : .off
+        if AppControl.serverOn {
+            m.addItem(withTitle: L("Open NOW Tab", "Mở tab NOW"), action: #selector(openNowTab), keyEquivalent: "")
+            m.addItem(withTitle: L("Open NOW Dashboard in a Window", "Mở bảng NOW trong cửa sổ riêng"), action: #selector(openNowWindow), keyEquivalent: "")
+            m.addItem(withTitle: L("Restart NOW Server", "Khởi động lại server NOW"), action: #selector(restartNowServer), keyEquivalent: "")
+            let quota = m.addItem(withTitle: L("Show Claude Quota in Menu Bar", "Hiện hạn mức Claude trên thanh menu"), action: #selector(toggleShowQuota), keyEquivalent: "")
+            quota.state = showQuota ? .on : .off
+        }
         m.addItem(.separator())
         let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
         m.addItem(withTitle: L("Open  (\(openKey))", "Mở  (\(openKey))"), action: #selector(openFromMenu), keyEquivalent: "")
@@ -943,6 +1157,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let login = m.addItem(withTitle: L("Open at Login", "Mở cùng macOS"), action: #selector(toggleLogin), keyEquivalent: "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         m.addItem(.separator())
+        let general = m.addItem(withTitle: L("Permissions and Startup", "Quyền và khởi động"), action: #selector(openGeneralFromMenu), keyEquivalent: "")
+        if AppControl.missing > 0 { general.badge = NSMenuItemBadge(count: AppControl.missing) }
+        AppControl.snapshot { _ in }   // fresh count for the next time the menu opens
+        m.addItem(withTitle: L("About Dev Tools", "Giới thiệu Dev Tools"), action: #selector(openAboutFromMenu), keyEquivalent: "")
+        m.addItem(withTitle: L("Turn Off Completely…", "Tắt hẳn…"), action: #selector(turnOffCompletely), keyEquivalent: "")
         m.addItem(withTitle: L("Quit Dev Tools", "Thoát Dev Tools"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for i in m.items where i.action != nil && i.action != #selector(NSApplication.terminate(_:)) { i.target = self }
         item.menu = m
@@ -979,6 +1198,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     @objc func openFromMenu() { show(via: "menu") }
+    @objc func openGeneralFromMenu() { openGeneral(via: "menu") }
+    /// Settings › About: what Dev Tools is and everything it put on this Mac.
+    @objc func openAboutFromMenu() { runInPage("setSec = 'about'; goTab('set')"); show(via: "menu") }
+    /// Settings › General: permissions, Open at Login, Quit.
+    func openGeneral(via: String) {
+        runInPage("setSec = 'app'; goTab('set')")
+        show(via: via)
+    }
+
+    @objc func turnOffCompletely() {
+        let a = NSAlert()
+        a.messageText = L("Turn Dev Tools off completely?", "Tắt hẳn Dev Tools?")
+        a.informativeText = L("The app, the NOW server and the Mac Health readings stop, and stay off after a restart. Tools that use NOW's port lose it.\n\nTo turn everything back on: press ⌘Space, type Dev Tools, press Return.",
+                              "App, server NOW và phần đo sức khoẻ máy đều dừng, khởi động lại máy cũng không tự chạy. Công cụ đang dùng cổng của NOW sẽ mất kết nối.\n\nMuốn bật lại tất cả: bấm ⌘Space, gõ Dev Tools, bấm Return.")
+        a.addButton(withTitle: L("Turn Off", "Tắt hẳn"))
+        a.addButton(withTitle: L("Cancel", "Huỷ"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        AppControl.turnOff {
+            let e = NSAlert()
+            e.messageText = L("A background service didn't stop", "Có dịch vụ nền chưa dừng")
+            e.informativeText = L("Dev Tools is still open. Try again in a few seconds.", "Dev Tools vẫn đang mở. Hãy thử lại sau vài giây.")
+            e.runModal()
+        }
+    }
     @objc func openSystemTab() { switchTab("sys"); show(via: "menu") }
     @objc func reload() { web.reloadFromOrigin() }
     @objc func toggleLogin() {
@@ -1011,8 +1255,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if w === nowWeb { if w.url?.scheme != "about" { revealNowView() }; return }
         guard w === web else { return }
         loaded = true
+        if let typed = panelTyped, let data = try? JSONSerialization.data(withJSONObject: [typed]), let json = String(data: data, encoding: .utf8) {
+            panelTyped = nil
+            web.evaluateJavaScript("panelRestore(\(json)[0])")
+        }
         if let t = pendingTab { pendingTab = nil; switchTab(t) }
         if let js = pendingJS { pendingJS = nil; web.evaluateJavaScript(js) }
+        if showWhenLoaded { showWhenLoaded = false; show(via: viaWhenLoaded); viaWhenLoaded = "launch" }
+        else if !popover.isShown { sleepPanelSoon() }   // opened silently at login
         if popover.isShown { w.evaluateJavaScript("nowPanelShown(true)") }
         pushStatsToPage()
         pushNowAlertToPage()
@@ -1132,6 +1382,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     // devtools://json and devtools://timestamp (used by the widget) open the panel on that tab.
     var loaded = false
     var pendingTab: String?
+    var showWhenLoaded = false
     @objc func handleURL(_ e: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = e.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let u = URL(string: s) else { return }
         let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
@@ -1140,14 +1391,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             show(via: "url")
         }
     }
-    func switchTab(_ t: String) { web.evaluateJavaScript("setTab('\(t)')") }
+    func switchTab(_ t: String) { if loaded { web.evaluateJavaScript("setTab('\(t)')") } else { pendingTab = t } }
+    /// Now, or as soon as the page is loaded.
+    func runInPage(_ js: String) { if loaded { web.evaluateJavaScript(js) } else { pendingJS = js } }
 
     /// Fills a page tool with a value (window.openFromApp in index.html). The value goes in as a JSON string literal.
     func openTool(_ tool: String, _ value: String) {
         guard let data = try? JSONSerialization.data(withJSONObject: [tool, value]), let args = String(data: data, encoding: .utf8) else { return }
         show(via: "decodePanel")
-        let js = "window.openFromApp && openFromApp(...\(args))"
-        if loaded { web.evaluateJavaScript(js) } else { pendingJS = js }
+        runInPage("window.openFromApp && openFromApp(...\(args))")
     }
     var pendingJS: String?
 

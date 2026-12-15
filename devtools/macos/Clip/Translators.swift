@@ -261,6 +261,9 @@ private func translateViaPort(session: URLSession, provider: String, model: Stri
     } catch let error as TranslateError {
         throw error
     } catch {
+        guard AppControl.serverOn else {
+            throw TranslateError(message: L("Cloud translation goes through the NOW server, which is off. Turn it on in Settings › General.", "Dịch qua mạng cần server NOW, mà server đang tắt. Bật ở Cài đặt › Chung."))
+        }
         throw TranslateError(message: L("The local AI port isn't answering. NOW has to be running on this Mac.", "Cổng AI local không trả lời. NOW phải đang chạy trên máy này."))
     }
 }
@@ -314,15 +317,18 @@ enum KeyStore {
         delete(account: account)
         var item = base(account)
         item[kSecValueData as String] = Data(key.utf8)
+        item[kSecAttrLabel as String] = "Dev Tools · \(account)"   // the name Keychain Access and macOS prompts show
         item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
         if let access = KeychainTrust.access() { item[kSecAttrAccess as String] = access }
         let ok = SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+        if ok { KeychainTrust.sealed(base(account), key) }
         if ok, account == defaultAccount { remember(key) }
         return ok
     }
 
     static func delete(account: String = defaultAccount) {
         SecItemDelete(base(account) as CFDictionary)
+        KeychainTrust.forget(base(account))
         if account == defaultAccount {
             gate.sync {
                 present = false

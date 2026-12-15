@@ -340,6 +340,23 @@ do {
     check(!ClipFilter.shouldRecord(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]), "concealed value not recorded")
 }
 
+// MARK: PublicVault (Két, public side: pure rules only, the file is not touched)
+
+do {
+    let a = PublicEntry(name: "TRON_ADDR", value: "TXYZ", note: "", modified: 1)
+    let b = PublicEntry(name: "SSH_PUB", value: "ssh-ed25519 AAAA", note: "laptop", modified: 2)
+    let list = PublicVault.upserting(PublicVault.upserting([], a), b)
+    check(list.map(\.name) == ["TRON_ADDR", "SSH_PUB"], "upsert adds new names at the end: \(list.map(\.name))")
+    let replaced = PublicVault.upserting(list, PublicEntry(name: "TRON_ADDR", value: "TNEW", note: "x", modified: 3))
+    check(replaced.count == 2 && replaced[0].value == "TNEW" && replaced[1] == b, "upsert replaces in place: \(replaced)")
+    check(!PublicVault.looksSecret(name: "SSH_PUB", value: "ssh-ed25519 AAAAC3Nza"), "an SSH public key is fine")
+    check(!PublicVault.looksSecret(name: "TRON_ADDR", value: "TJRabPrwbZy45sbavfcjinPJC18kjpRTv8"), "a wallet address is fine")
+    check(PublicVault.looksSecret(name: "DEPLOY", value: "-----BEGIN OPENSSH PRIVATE KEY-----\nabc"), "a private key block is a secret")
+    check(PublicVault.looksSecret(name: "OPENAI", value: "sk-proj-abc"), "an sk- key is a secret")
+    check(PublicVault.looksSecret(name: "GITHUB_TOKEN", value: "abc"), "a TOKEN name is a secret")
+    check(PublicVault.looksSecret(name: "WALLET_SEED", value: "abandon abandon"), "a SEED name is a secret")
+}
+
 // MARK: SelectionDecode (translate hotkey decodes machine values instead of translating them)
 
 do {

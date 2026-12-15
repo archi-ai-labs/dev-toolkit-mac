@@ -11,14 +11,17 @@
 #   ./make-cert.sh            create it (no-op if it already exists)
 set -euo pipefail
 
-NAME="${SIGN_ID:-dev-toolkit-mac local signing}"
+NAME="${SIGN_ID:-Dev Tools local signing}"
+OLD_NAME="dev-toolkit-mac local signing"   # kept where it exists: a new one would reset the Accessibility permission
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 OPENSSL=/usr/bin/openssl   # LibreSSL shipped with macOS: its .p12 imports cleanly
 
-if security find-certificate -c "$NAME" "$KEYCHAIN" >/dev/null 2>&1; then
-  echo "✔ Đã có chứng chỉ “$NAME” trong Keychain, không tạo lại."
-  exit 0
-fi
+for have in "$NAME" "$OLD_NAME"; do
+  if security find-certificate -c "$have" "$KEYCHAIN" >/dev/null 2>&1; then
+    echo "✔ Đã có chứng chỉ “$have” trong Keychain, không tạo lại."
+    exit 0
+  fi
+done
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

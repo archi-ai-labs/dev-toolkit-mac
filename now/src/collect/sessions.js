@@ -192,7 +192,8 @@ export async function collectSessions() {
   try {
     files = (await fs.readdir(SESSIONS_DIR)).filter((f) => f.endsWith('.json'));
   } catch {
-    return { sessions: [], ghosts: 0 };
+    // Máy chưa từng chạy Claude Code thì chưa có thư mục này: không có phiên nào, nhưng người gọi
+    // vẫn cần `hosts` và `procs` (thiếu chúng thì lượt quét đầu ném lỗi và server sập).
   }
 
   // Hai lượt quét độc lập nhau: bảng tiến trình đọc `ps`, bảng id archive đọc sổ

@@ -4,6 +4,14 @@ import AppKit
 ///
 /// The app knows no quota rule: text, tone and alert level are all decided by the server
 /// (now/src/badge.js), so the menu bar and the dashboard can never disagree.
+/// One Claude session that finished its turn and waits for the user (`work.waitingList` of /api/badge).
+struct WaitingSession {
+    let id: String
+    let title: String
+    let project: String?
+    let ccdId: String?
+}
+
 struct NowBadge {
     var quotaText = "—"
     var tip = "NOW: server not reachable"
@@ -18,6 +26,10 @@ struct NowBadge {
     var note: String?
     /// Claude sessions awake right now, for the count on the AI column's "Phiên" link.
     var awake = 0
+    /// Awake sessions that finished their turn and wait for the user (the Phiên page's "chờ bạn").
+    var waiting = 0
+    /// Those waiting sessions, so the app can notify for the ones that just started waiting.
+    var waitingList: [WaitingSession] = []
     /// The 7-day window from /api/badge `quota.week`, for the AI page header: percent used, ms until it runs out
     /// at the current pace (nil when it will not), and whether there is enough data to project.
     var weekUsed: Double?
@@ -31,6 +43,19 @@ struct NowBadge {
 enum NowClient {
     static var base: String { "http://localhost:\(AppSettings.gatewayPort)" }
     static let serviceLabel = "io.github.archi-ai-labs.now-dash"
+    /// A download carries the server inside the app; a copy built from source runs the one in the repository.
+    static let bundled = NowConfig.root.isEmpty
+    static let root = bundled ? (Bundle.main.resourcePath ?? "") + "/now" : NowConfig.root
+    static var agentPath: String { NSHomeDirectory() + "/Library/LaunchAgents/\(serviceLabel).plist" }
+    /// Opened from the Downloads folder or a disk image, macOS may run the app from a temporary place that is gone after
+    /// a restart: a service must not be pointed there.
+    static var inTemporaryPlace: Bool {
+        Bundle.main.bundlePath.contains("/AppTranslocation/") || Bundle.main.bundlePath.hasPrefix("/Volumes/")
+    }
+    /// True when the service is missing or still runs another copy (the app was moved, or was built from source before).
+    static var agentOutdated: Bool {
+        NSDictionary(contentsOfFile: agentPath)?["WorkingDirectory"] as? String != root
+    }
 
     static func fetchBadge(_ done: @escaping (NowBadge) -> Void) {
         var req = URLRequest(url: URL(string: "\(base)/api/badge?lang=\(Lang.current.rawValue)")!)
@@ -54,7 +79,13 @@ enum NowClient {
                     b.weekExhaustMs = (wk["exhaustInMs"] as? NSNumber)?.doubleValue
                     b.weekKnown = (wk["known"] as? Bool) ?? false
                 }
-                if let w = root["work"] as? [String: Any], let n = w["awake"] as? Int { b.awake = n }
+                if let w = root["work"] as? [String: Any], let n = w["awake"] as? Int {
+                    b.awake = n; b.waiting = w["waiting"] as? Int ?? 0
+                    b.waitingList = (w["waitingList"] as? [[String: Any]] ?? []).compactMap { x in
+                        guard let id = x["id"] as? String else { return nil }
+                        return WaitingSession(id: id, title: x["title"] as? String ?? id, project: x["project"] as? String, ccdId: x["ccdId"] as? String)
+                    }
+                }
                 if let a = root["alert"] as? [String: Any], let level = a["level"] as? String {
                     b.alertLevel = level
                     if let say = a["say"] as? String, !say.isEmpty { b.tip += "\n\(say)"; b.alertSay = say }
@@ -74,9 +105,23 @@ enum NowClient {
         }.resume()
     }
 
-    /// Asks launchd to start the server if it is down (`now-dash --no-open` bootstraps the LaunchAgent).
+    /// The running server's process, nil when it does not answer.
+    static func serverPID(_ done: @escaping (Int?) -> Void) {
+        var req = URLRequest(url: URL(string: "\(base)/api/ping")!)
+        req.timeoutInterval = 2
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            DispatchQueue.main.async { done(json?["pid"] as? Int) }
+        }.resume()
+    }
+
+    /// Asks launchd to start the server if it is down (`now-dash --no-open` bootstraps the LaunchAgent). A download
+    /// installs the LaunchAgent itself the first time; from source, build.sh does that.
     static func ensureServer(then done: (() -> Void)? = nil) {
-        run("\(NowConfig.root)/bin/now-dash", ["--no-open"], then: done)
+        // The scripts fall back to 4400 unless told the port this app was built for.
+        let env = ["NOW_PORT": String(AppSettings.gatewayPort)]
+        if bundled, agentOutdated, !inTemporaryPlace { return run("\(root)/bin/install-service", [], env: env, then: done) }
+        run("\(root)/bin/now-dash", ["--no-open"], env: env, then: done)
     }
 
     /// Restarts the server. Its first scan takes 4–6 s, so `done` runs after it can answer.
@@ -98,11 +143,12 @@ enum NowClient {
         }
     }
 
-    private static func run(_ path: String, _ args: [String], then done: (() -> Void)?) {
+    private static func run(_ path: String, _ args: [String], env: [String: String] = [:], then done: (() -> Void)?) {
         DispatchQueue.global(qos: .utility).async {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: path)
             p.arguments = args
+            p.environment = ProcessInfo.processInfo.environment.merging(env) { $1 }
             p.standardOutput = FileHandle.nullDevice
             p.standardError = FileHandle.nullDevice
             try? p.run()

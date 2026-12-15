@@ -48,3 +48,20 @@ test('encodeCwd khớp cách Claude Code đặt tên thư mục transcript', () 
     'gạch dưới trong tên thư mục cũng thành gạch ngang — sai chỗ này là mất tên phiên',
   );
 });
+
+test('máy chưa từng chạy Claude Code: vẫn trả đủ hosts và bảng tiến trình', async () => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const home = await mkdtemp(`${tmpdir()}/now-empty-home-`);
+  try {
+    const url = new URL('../src/collect/sessions.js', import.meta.url).href;
+    const code = `const r = await (await import(${JSON.stringify(url)})).collectSessions();
+      console.log(JSON.stringify([r.sessions.length, r.ghosts, !!r.hosts, r.procs?.args instanceof Map]));`;
+    const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, HOME: home } });
+    assert.deepEqual(JSON.parse(stdout), [0, 0, true, true]);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

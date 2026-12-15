@@ -10,6 +10,10 @@ import { livePet, stampPet } from './lib/petmath.js';
 const root = document.getElementById('dt');
 /** Màn nào của NOW: Dev Tools mở `popover.html` cho Tổng quan, `?view=sessions` cho mục Phiên. */
 const VIEW = new URLSearchParams(location.search).get('view') ?? 'overview';
+// Công tắc "báo khi phiên chờ bạn": Dev Tools giữ trạng thái thật, trang chỉ phản chiếu nó.
+let NOTIFY = new URLSearchParams(location.search).get('notify') === '1';
+// Chuông lắc một lần ngay lúc gạt bật. Hạ cờ sau khi lắc xong để lượt vẽ lại 30 s sau không lắc nữa.
+let RING = false;
 /** `?header=0`: Dev Tools vẽ đầu trang của riêng nó phía trên khung này, nên trang bỏ dòng tiêu đề .dt-top của mình. */
 if (new URLSearchParams(location.search).get('header') === '0') document.documentElement.classList.add('dt-noheader');
 const REFRESH_MS = 30_000;
@@ -113,7 +117,7 @@ function swapCards(to) {
 function render() {
   const live = livePet(pet);
   const focused = document.activeElement?.classList.contains('dt-in');
-  mount(root, devtoolsView(state, { pet: live, bump, ui, view: VIEW }));
+  mount(root, devtoolsView(state, { notify: NOTIFY, ring: RING, pet: live, bump, ui, view: VIEW }));
   if (focused) {
     const inp = root.querySelector('.dt-in');
     inp?.focus();
@@ -205,6 +209,15 @@ root.addEventListener('click', (e) => {
     ui.draft = '';
     return render();
   }
+
+  if (e.target.closest('[data-notify]')) {
+    NOTIFY = !NOTIFY;
+    RING = NOTIFY;
+    if (RING) setTimeout(() => { RING = false; }, 900);
+    leave(`now://notify?on=${NOTIFY ? 1 : 0}`);
+    return render();
+  }
+  if (e.target.closest('[data-claude-login]')) return leave('now://claude-login');
 
   const app = e.target.closest('[data-app]');
   if (app) return leave(`now://app?${new URLSearchParams({ name: app.dataset.app })}`);
