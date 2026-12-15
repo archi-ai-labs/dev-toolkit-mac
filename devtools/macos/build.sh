@@ -98,6 +98,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSUIElement</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>LSEnvironment</key><dict><key>MallocSpaceEfficient</key><string>1</string></dict>
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>local.devtools</string>
     <key>CFBundleURLSchemes</key><array><string>devtools</string></array>

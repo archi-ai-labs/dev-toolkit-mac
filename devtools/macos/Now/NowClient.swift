@@ -105,6 +105,16 @@ enum NowClient {
         }.resume()
     }
 
+    /// The running server's process, nil when it does not answer.
+    static func serverPID(_ done: @escaping (Int?) -> Void) {
+        var req = URLRequest(url: URL(string: "\(base)/api/ping")!)
+        req.timeoutInterval = 2
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            DispatchQueue.main.async { done(json?["pid"] as? Int) }
+        }.resume()
+    }
+
     /// Asks launchd to start the server if it is down (`now-dash --no-open` bootstraps the LaunchAgent). A download
     /// installs the LaunchAgent itself the first time; from source, build.sh does that.
     static func ensureServer(then done: (() -> Void)? = nil) {

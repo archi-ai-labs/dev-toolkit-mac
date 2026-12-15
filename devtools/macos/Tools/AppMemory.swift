@@ -33,6 +33,16 @@ enum AppMemory {
         return out
     }
 
+    /// Once the panel's page is gone: WebKit leaves its drawing process running (15 MB) and starts a new one when a page
+    /// needs it, as after a crash. The process that stores page data is left alone. Then the app's own free pages.
+    static func giveBack() {
+        let me = getpid()
+        let mine = processes().filter { $0 != me && path($0).hasSuffix("/com.apple.WebKit.GPU") && responsible(for: $0) == me }
+        let pages = processes().contains { $0 != me && path($0).hasSuffix("/com.apple.WebKit.WebContent") && responsible(for: $0) == me }
+        if !pages { mine.forEach { kill($0, SIGTERM) } }
+        malloc_zone_pressure_relief(nil, 0)
+    }
+
     private static func processes() -> [pid_t] {
         var pids = [pid_t](repeating: 0, count: 8192)
         let n = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))

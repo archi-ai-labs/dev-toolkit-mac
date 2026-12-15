@@ -251,7 +251,7 @@ final class SysBridge: NSObject, WKScriptMessageHandler {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavigationDelegate, NSPopoverDelegate, UNUserNotificationCenterDelegate {
     let selfTest = CommandLine.arguments.contains("--selftest")
     var item: NSStatusItem!
-    let popover = NSPopover()
+    var popover = NSPopover()   // a new one after each sleep: a closed popover keeps 10 MB or more of its last picture
     var web: PanelWebView!
     var hotKey: EventHotKeyRef?
     let clip = ClipBridge()
@@ -403,16 +403,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         loadPanel()
 
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
-        let box = NSView(frame: web.frame)
-        box.addSubview(web)
+        fillPopover()
         nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
-        let vc = NSViewController(); vc.view = box
-        popover.contentViewController = vc
-        popover.contentSize = web.frame.size
-        popover.behavior = .transient
-        popover.delegate = self
-        popover.animates = true   // popover-origin-scale: the system fade out of the menu bar icon, honours Reduce Motion
 
         item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
         if let b = item.button {
@@ -531,6 +524,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         NowClient.fetchBadge { [weak self] b in
             self?.nowBadge = b; self?.updateStatusImage(); self?.pushNowAlertToPage(); self?.notifyNewlyWaiting(b)
+            if b.live { self?.sendKeys() }
         }
     }
 
@@ -728,17 +722,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let fresh = makePanelWeb(old.frame)
         fresh.asleep = true
         old.navigationDelegate = nil
-        old.superview?.replaceSubview(old, with: fresh)
+        nowGen += 1
+        nowWeb?.removeFromSuperview(); nowWeb = nil
+        popover.delegate = nil
+        popover.contentViewController = nil
+        popover = NSPopover()
         web = fresh
+        fillPopover()
         loaded = false
         // Once the old page's process has ended.
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             guard let self, self.web.asleep, self.nowWeb == nil else { return }
             DispatchQueue.global(qos: .utility).async {
+                AppMemory.giveBack()
+                Thread.sleep(forTimeInterval: 1)
                 let mb = Double(AppMemory.read().values.reduce(0, +)) / 1_048_576
                 DispatchQueue.main.async { if self.web.asleep { Self.restingMB = mb } }
             }
         }
+    }
+
+    private func fillPopover() {
+        let box = NSView(frame: NSRect(origin: .zero, size: web.frame.size))
+        web.frame = box.bounds
+        box.addSubview(web)
+        let vc = NSViewController(); vc.view = box
+        popover.contentViewController = vc
+        popover.contentSize = box.frame.size
+        popover.behavior = .transient
+        popover.delegate = self
+        popover.animates = true   // popover-origin-scale: the system fade out of the menu bar icon, honours Reduce Motion
     }
 
     /// Same motion tokens as index.html: enter 0.2 s decelerating, exit 0.1 s accelerating; none with Reduce Motion.
@@ -1023,12 +1036,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
     }
 
-    private var vaultPushed = false
-    /// One pass per launch. Later reads of the same Vault name stay in memory and do not ask again.
+    private var vaultReady = false
+    private var keysSentTo: Int?   // the server process that has been given the keys
     func pushVaultOnce() {
-        guard !vaultPushed else { return }
-        vaultPushed = true
-        AiVaultPush.pushSaved()
+        guard !vaultReady else { return }
+        vaultReady = true
+        sendKeys()
+    }
+    /// The server keeps the keys in memory only, so each new server process gets them once. Keys read earlier in this
+    /// run stay in VaultMemory and are not asked for again.
+    func sendKeys() {
+        guard vaultReady else { return }
+        NowClient.serverPID { [weak self] pid in
+            guard let self, let pid, pid != self.keysSentTo else { return }
+            self.keysSentTo = pid
+            AiVaultPush.pushSaved()
+        }
     }
 
     func toggle(via: String = "icon") {

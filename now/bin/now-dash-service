@@ -56,4 +56,6 @@ fi
 
 # Vùng nhớ tạm nhỏ của V8: server gần như luôn rảnh, để mặc định thì nó giữ thêm vài chục MB rác.
 # `--expose-gc` để server tự dọn sau mỗi lượt quét nền (`tidy` trong server.js).
+# `MallocSpaceEfficient`: macOS trả phần nhớ vụn cho máy thay vì giữ lại, bớt khoảng 25 MB.
+export MallocSpaceEfficient=1
 exec "$NODE" --max-semi-space-size=2 --expose-gc "$ROOT/server.js"
