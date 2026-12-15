@@ -1,0 +1,332 @@
+import AppKit
+import ServiceManagement
+import UserNotifications
+import WebKit
+
+/// Settings › General: the permissions Dev Tools needs, which notifications to send, the NOW server's switch,
+/// Open at Login, Quit, and "Turn off completely".
+///
+/// Quitting only closes the menu bar app: the NOW server (KeepAlive) and the Mac Health readings belong to launchd and
+/// carry on, because other tools use NOW's port. Turning off stops those too and keeps them off across a restart of the
+/// Mac, until Dev Tools is opened again (`resume`).
+enum AppControl {
+    /// What "Turn off completely" switched off, so the next launch puts back exactly that. Absent when nothing is off.
+    private static let offKey = "turnedOffServices"
+    private static let loginMark = "login"
+    private static let setupSeenKey = "setupShown"
+    private static var services: [String] { [NowClient.serviceLabel, HealthCLI.label] }
+    private static var domain: String { "gui/\(getuid())" }
+
+    /// `--probe-missing` next to `--probe-tab set`: draw the page as on a Mac that has granted nothing yet.
+    private static let probeMissing = CommandLine.arguments.contains("--probe-missing")
+    static var isTestCopy: Bool {
+        CommandLine.arguments.contains { $0 == "--selftest" || $0.hasPrefix("--probe-") }
+    }
+
+    // MARK: Launch
+
+    /// True when someone opened the app (Spotlight, Finder, `open`), false when macOS started it at login or it was run
+    /// as a bare binary. Only meaningful inside applicationDidFinishLaunching.
+    static func openedByPerson() -> Bool {
+        guard !isTestCopy, let e = NSAppleEventManager.shared().currentAppleEvent,
+              e.eventID == AEEventID(kAEOpenApplication) else { return false }
+        return e.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue != OSType(keyAELaunchedAsLogInItem)
+    }
+
+    /// The first open without Accessibility lands on Settings › General. Once: someone who declines is not sent there again.
+    static func takeSetupTurn() -> Bool {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: setupSeenKey) else { return false }
+        defaults.set(true, forKey: setupSeenKey)
+        return !Paster.hasPermission
+    }
+
+    /// Undoes `turnOff`. Runs before the NOW server is asked for: a disabled launchd job cannot be started.
+    static func resume(then done: @escaping () -> Void) {
+        guard !isTestCopy, let off = UserDefaults.standard.stringArray(forKey: offKey) else { return done() }
+        DispatchQueue.global(qos: .userInitiated).async {
+            for label in off where services.contains(label) {
+                launchctl(["enable", "\(domain)/\(label)"])
+                launchctl(["bootstrap", domain, plist(label)])
+            }
+            DispatchQueue.main.async {
+                if off.contains(loginMark) { try? SMAppService.mainApp.register() }
+                UserDefaults.standard.removeObject(forKey: offKey)
+                done()
+            }
+        }
+    }
+
+    // MARK: Turning off
+
+    /// Stops and disables the background services, takes the app out of the login items, then quits.
+    /// `failed` runs instead when a service is still there afterwards; what was switched off stays noted.
+    /// `removing`: also takes the services, the mac-health command and the app itself away (see `remove`).
+    static func turnOff(removing: Bool = false, failed: @escaping () -> Void) {
+        let login = SMAppService.mainApp.status == .enabled
+        DispatchQueue.global(qos: .userInitiated).async {
+            let running = services.filter(isLoaded)
+            // Noted first: if the app dies halfway, the next launch still turns everything back on.
+            let earlier = UserDefaults.standard.stringArray(forKey: offKey) ?? []
+            UserDefaults.standard.set(Array(Set(earlier + running + (login ? [loginMark] : []))), forKey: offKey)
+            for label in running {
+                launchctl(["disable", "\(domain)/\(label)"])
+                launchctl(["bootout", "\(domain)/\(label)"])
+            }
+            var left = running
+            for _ in 0..<32 {   // bootout returns before launchd has let go
+                left = left.filter(isLoaded)
+                if left.isEmpty { break }
+                usleep(250_000)
+            }
+            let stopped = left.isEmpty
+            DispatchQueue.main.async {
+                guard stopped else { return failed() }
+                if login { try? SMAppService.mainApp.unregister() }
+                if removing { return remove(failed: failed) }
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    /// After everything stopped. Data, API keys and the Vault stay, so a new install picks up where this one left off;
+    /// Settings › About lists where they are. The app goes to the Trash.
+    private static func remove(failed: @escaping () -> Void) {
+        NSWorkspace.shared.recycle([Bundle.main.bundleURL]) { _, error in
+            DispatchQueue.main.async {
+                guard error == nil else { return failed() }
+                for label in services {
+                    try? FileManager.default.removeItem(atPath: plist(label))
+                    launchctl(["enable", "\(domain)/\(label)"])   // no "off" note left behind for a later install
+                }
+                if let text = try? String(contentsOf: HealthCLI.commandURL, encoding: .utf8), text.contains("part of Dev Tools") {
+                    try? FileManager.default.removeItem(at: HealthCLI.commandURL)
+                }
+                try? FileManager.default.removeItem(at: HealthCLI.launcherURL.deletingLastPathComponent())
+                UserDefaults.standard.removeObject(forKey: offKey)
+                UserDefaults.standard.removeObject(forKey: setupSeenKey)
+                exec("/usr/bin/tccutil", ["reset", "Accessibility", Bundle.main.bundleIdentifier ?? "local.devtools.menubar"])
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    private static func plist(_ label: String) -> String { NSHomeDirectory() + "/Library/LaunchAgents/\(label).plist" }
+    private static func isLoaded(_ label: String) -> Bool { launchctl(["print", "\(domain)/\(label)"]) == 0 }
+
+    @discardableResult
+    private static func launchctl(_ args: [String]) -> Int32 { exec("/bin/launchctl", args) }
+    @discardableResult
+    private static func exec(_ path: String, _ args: [String], env: [String: String] = [:]) -> Int32 {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        p.environment = ProcessInfo.processInfo.environment.merging(env) { $1 }
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return -1 }
+        p.waitUntilExit()
+        return p.terminationStatus
+    }
+
+    // MARK: NOW server (port 4400)
+
+    /// launchd holds the answer, not a copy here: on = its agent is installed and not disabled. A new install writes the
+    /// agent disabled (`install-service --off`), so nothing listens until someone turns it on.
+    private(set) static var serverOn = false
+    /// Why the last switch-on was refused: "node" (Node.js missing or older than 18.10) or "move" (the app is not in
+    /// Applications yet). Kept until the next try, so every page that offers the switch can say it.
+    private(set) static var serverProblem: String?
+    private static func findProblem() -> String? {
+        if NowClient.bundled, NowClient.inTemporaryPlace { return "move" }
+        // The same PATH launchd gives the server, so both find the same Node.
+        let path = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        return exec(NowClient.root + "/bin/now-dash-service", ["--check"], env: ["PATH": path]) == 0 ? nil : "node"
+    }
+    private static func readServer() -> Bool {
+        guard FileManager.default.fileExists(atPath: plist(NowClient.serviceLabel)) else { return false }
+        let list = HealthCollect.run("/bin/launchctl", ["print-disabled", domain]).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        return !list.contains("\"\(NowClient.serviceLabel)\" => disabled")
+    }
+    static func refreshServer(_ done: @escaping () -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let on = readServer()
+            DispatchQueue.main.async { serverOn = on; done() }
+        }
+    }
+    /// Turning on returns once the server answers (or gave up); turning off once launchd has let go of it.
+    /// `done(false)` when it did not end up as asked.
+    static func setServer(_ on: Bool, _ done: @escaping (Bool) -> Void) {
+        let target = "\(domain)/\(NowClient.serviceLabel)"
+        func finish() { refreshServer { NowClient.ping { up in done(up == on && serverOn == on) } } }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let problem = on ? findProblem() : nil
+            DispatchQueue.main.async { serverProblem = problem }
+            if problem != nil { return DispatchQueue.main.async { done(false) } }
+            launchctl([on ? "enable" : "disable", target])
+            if on { DispatchQueue.main.async { NowClient.ensureServer(then: finish) }; return }
+            launchctl(["bootout", target])
+            for _ in 0..<32 where isLoaded(NowClient.serviceLabel) { usleep(250_000) }
+            DispatchQueue.main.async(execute: finish)
+        }
+    }
+
+    // MARK: Notifications
+
+    static let healthKey = "notifyHealthAlerts"
+    /// Mac Health alerts, on unless switched off. Also read by the agent's own process: same bundle, same defaults.
+    static var notifyHealth: Bool {
+        get { UserDefaults.standard.object(forKey: healthKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: healthKey) }
+    }
+
+    // MARK: State and permissions
+
+    /// Permissions still to grant, for the badge on the gear and in the right-click menu. Notifications count only while
+    /// at least one kind is switched on.
+    private(set) static var missing = 0
+
+    /// Everything Dev Tools has put on this Mac, for Settings › About: id → path, only what is there now.
+    private static var parts: [String: String] {
+        let home = NSHomeDirectory()
+        return ["app": Bundle.main.bundlePath, "server": NowClient.agentPath, "health": HealthCLI.agentURL.path,
+                "command": HealthCLI.commandURL.path, "data": HealthStore.directory.path, "nowData": home + "/.now-dashboard",
+                "log": home + "/Library/Logs/DevTools-mac-health.log"].filter { FileManager.default.fileExists(atPath: $0.value) }
+    }
+    static func reveal(_ id: String) {
+        guard let path = parts[id] else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+
+    /// `notifications`: "on" | "ask" (never asked) | "off" (declined). `login`: "on" | "off" | "approve" (macOS waits for
+    /// the switch in System Settings).
+    static func snapshot(_ done: @escaping ([String: Any]) -> Void) {
+        Release.checkDaily()
+        UNUserNotificationCenter.current().getNotificationSettings { s in
+            let note = switch s.authorizationStatus {
+            case .notDetermined: "ask"
+            case .denied: "off"
+            default: "on"
+            }
+            DispatchQueue.main.async {
+                let login = switch SMAppService.mainApp.status {
+                case .enabled: "on"
+                case .requiresApproval: "approve"
+                default: "off"
+                }
+                let accessibility = !probeMissing && Paster.hasPermission, notifications = probeMissing ? "ask" : note
+                let waiting = UserDefaults.standard.bool(forKey: AppDelegate.notifyWaitingKey)
+                missing = (accessibility ? 0 : 1) + (notifications != "on" && (waiting || notifyHealth) ? 1 : 0)
+                var about: [String: Any] = ["version": Release.current, "packaged": NowClient.bundled, "parts": parts]
+                if let v = Release.update { about["update"] = v }
+                if let p = serverProblem { about["problem"] = p }
+                done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,
+                      "notifyWaiting": waiting, "notifyHealth": notifyHealth, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
+                      "healthReadings": FileManager.default.fileExists(atPath: HealthCLI.agentURL.path)]) { $1 })
+            }
+        }
+    }
+
+    private static var grantTimer: Timer?
+    /// Asks macOS for Accessibility, then watches for the switch for three minutes: the panel closes as soon as System
+    /// Settings comes forward, so `granted` brings it back.
+    static func askAccessibility(granted: @escaping () -> Void) {
+        if Paster.hasPermission || Paster.requestPermission() { return granted() }
+        Paster.openAccessibilitySettings()
+        grantTimer?.invalidate()
+        let until = Date().addingTimeInterval(180)
+        grantTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { t in
+            if Paster.hasPermission { t.invalidate(); granted() } else if Date() > until { t.invalidate() }
+        }
+    }
+
+    /// macOS shows its question once; after a "Don't Allow" only System Settings can change the answer.
+    static func askNotifications(_ done: @escaping () -> Void) {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { s in
+            guard s.authorizationStatus == .denied else {
+                center.requestAuthorization(options: [.alert, .sound]) { _, _ in DispatchQueue.main.async(execute: done) }
+                return
+            }
+            DispatchQueue.main.async {
+                let id = Bundle.main.bundleIdentifier ?? ""
+                if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") { NSWorkspace.shared.open(url) }
+                done()
+            }
+        }
+    }
+
+    /// Returns an error text, nil when it worked.
+    static func setLogin(_ on: Bool) -> String? {
+        let service = SMAppService.mainApp
+        if on, service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems(); return nil }
+        do { if on { try service.register() } else { try service.unregister() } } catch { return error.localizedDescription }
+        if on, service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        return nil
+    }
+}
+
+/// Page → app for Settings › General: `{read}`, `{grant: "accessibility" | "notifications"}`, `{login: Bool}`,
+/// `{notify: "waiting" | "health", on: Bool}`, `{server: Bool}`, `{quit: true}`, `{off: true}`,
+/// `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
+/// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. Every other reply is the fresh snapshot, plus `error` when something failed.
+final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onGranted: () -> Void = {}
+    var onNotifyWaiting: (Bool) -> Void = { _ in }
+    var onServer: (Bool, @escaping (Bool) -> Void) -> Void = { $1(false) }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
+        func reply(error: String? = nil) {
+            AppControl.snapshot { s in
+                var s = s
+                if let error { s["error"] = error }
+                replyHandler(s, nil)
+            }
+        }
+        func replyMemory() {
+            let keep = AppDelegate.keepPanel, resting = AppDelegate.restingMB
+            DispatchQueue.global(qos: .userInitiated).async {
+                var out: [String: Any] = ["mb": AppMemory.read().mapValues { Double($0) / 1_048_576 }, "keepPanel": keep]
+                if let resting { out["resting"] = resting }
+                out["health"] = FileManager.default.fileExists(atPath: HealthCLI.agentURL.path)
+                out["healthEvery"] = HealthStore.loadThresholds().intervalMinutes
+                DispatchQueue.main.async { replyHandler(out, nil) }
+            }
+        }
+        if body["memory"] != nil { return replyMemory() }
+        if let part = body["part"] as? String, let on = body["on"] as? Bool {
+            if part == "panel" { AppDelegate.keepPanel = on }
+            guard part == "health" else { return replyMemory() }
+            DispatchQueue.global(qos: .userInitiated).async {
+                if on { _ = HealthCLI.install(); HealthBridge.askNotifications() } else { _ = HealthCLI.uninstall() }
+                DispatchQueue.main.async { replyMemory() }
+            }
+            return
+        }
+        if body["quit"] != nil { replyHandler([:] as [String: Any], nil); NSApp.terminate(nil); return }
+        if body["off"] != nil { AppControl.turnOff { reply(error: "off") }; return }
+        if body["remove"] != nil { AppControl.turnOff(removing: true) { reply(error: "off") }; return }
+        if let id = body["show"] as? String { AppControl.reveal(id); return reply() }
+        if let site = body["open"] as? String {
+            let pages = ["source": "https://github.com/\(Release.repo)", "node": "https://nodejs.org/en/download"]
+            if let url = pages[site].flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
+            return reply()
+        }
+        if body["update"] != nil { return reply(error: Release.runInstaller() ? nil : "update") }
+        if let on = body["server"] as? Bool { return onServer(on) { reply(error: $0 ? nil : AppControl.serverProblem ?? "server") } }
+        if let kind = body["notify"] as? String, let on = body["on"] as? Bool {
+            if kind == "waiting" { onNotifyWaiting(on) } else if kind == "health" { AppControl.notifyHealth = on }
+            // Switching one on is the moment to ask macOS, if it was never asked. Declined earlier: the row above says so.
+            guard on else { return reply() }
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in DispatchQueue.main.async { reply() } }
+            return
+        }
+        if let on = body["login"] as? Bool { return reply(error: AppControl.setLogin(on)) }
+        switch body["grant"] as? String {
+        case "accessibility": AppControl.askAccessibility(granted: onGranted); reply()
+        case "notifications": AppControl.askNotifications { reply() }
+        default: reply()
+        }
+    }
+}

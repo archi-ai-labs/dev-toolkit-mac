@@ -43,6 +43,19 @@ struct NowBadge {
 enum NowClient {
     static var base: String { "http://localhost:\(AppSettings.gatewayPort)" }
     static let serviceLabel = "io.github.archi-ai-labs.now-dash"
+    /// A download carries the server inside the app; a copy built from source runs the one in the repository.
+    static let bundled = NowConfig.root.isEmpty
+    static let root = bundled ? (Bundle.main.resourcePath ?? "") + "/now" : NowConfig.root
+    static var agentPath: String { NSHomeDirectory() + "/Library/LaunchAgents/\(serviceLabel).plist" }
+    /// Opened from the Downloads folder or a disk image, macOS may run the app from a temporary place that is gone after
+    /// a restart: a service must not be pointed there.
+    static var inTemporaryPlace: Bool {
+        Bundle.main.bundlePath.contains("/AppTranslocation/") || Bundle.main.bundlePath.hasPrefix("/Volumes/")
+    }
+    /// True when the service is missing or still runs another copy (the app was moved, or was built from source before).
+    static var agentOutdated: Bool {
+        NSDictionary(contentsOfFile: agentPath)?["WorkingDirectory"] as? String != root
+    }
 
     static func fetchBadge(_ done: @escaping (NowBadge) -> Void) {
         var req = URLRequest(url: URL(string: "\(base)/api/badge?lang=\(Lang.current.rawValue)")!)
@@ -92,9 +105,13 @@ enum NowClient {
         }.resume()
     }
 
-    /// Asks launchd to start the server if it is down (`now-dash --no-open` bootstraps the LaunchAgent).
+    /// Asks launchd to start the server if it is down (`now-dash --no-open` bootstraps the LaunchAgent). A download
+    /// installs the LaunchAgent itself the first time; from source, build.sh does that.
     static func ensureServer(then done: (() -> Void)? = nil) {
-        run("\(NowConfig.root)/bin/now-dash", ["--no-open"], then: done)
+        // The scripts fall back to 4400 unless told the port this app was built for.
+        let env = ["NOW_PORT": String(AppSettings.gatewayPort)]
+        if bundled, agentOutdated, !inTemporaryPlace { return run("\(root)/bin/install-service", [], env: env, then: done) }
+        run("\(root)/bin/now-dash", ["--no-open"], env: env, then: done)
     }
 
     /// Restarts the server. Its first scan takes 4–6 s, so `done` runs after it can answer.
@@ -116,11 +133,12 @@ enum NowClient {
         }
     }
 
-    private static func run(_ path: String, _ args: [String], then done: (() -> Void)?) {
+    private static func run(_ path: String, _ args: [String], env: [String: String] = [:], then done: (() -> Void)?) {
         DispatchQueue.global(qos: .utility).async {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: path)
             p.arguments = args
+            p.environment = ProcessInfo.processInfo.environment.merging(env) { $1 }
             p.standardOutput = FileHandle.nullDevice
             p.standardError = FileHandle.nullDevice
             try? p.run()

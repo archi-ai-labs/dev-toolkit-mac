@@ -1,4 +1,4 @@
-# dev-toolkit-mac
+# Dev Tools
 
 *🇬🇧 [English](README.md) · 🇻🇳 Tiếng Việt*
 
@@ -11,51 +11,55 @@
 - **Tab NOW:** các bảng NOW, phiên Claude đang mở, hạn mức Claude, Cursor và Antigravity, lấy từ server NOW chạy trên máy trong [`now/`](now/README.vi.md).
 - **Widget màn hình nền** hiện CPU và RAM.
 
-Mọi thứ được build từ mã nguồn trên máy bạn. Không có bản dựng sẵn để tải.
-
-## Yêu cầu
-
-| | |
-|---|---|
-| Máy | Mac Apple Silicon (arm64) |
-| macOS | 26 trở lên (bộ dịch dùng framework Translation) |
-| Xcode | Xcode đầy đủ, không chỉ Command Line Tools: bản build gọi `xcodebuild` và `appintentsmetadataprocessor`. Mở Xcode một lần để đồng ý giấy phép. |
-| Node.js | 18.10 trở lên, cho server NOW. Cài bằng nvm hay Homebrew đều được. |
-| Python 3 | Bản đi kèm Xcode là đủ. |
-
 ## Cài đặt
 
-1. Clone repo vào chỗ sẽ để lâu dài. Server NOW chạy thẳng từ thư mục này, nên dời hay xoá nó thì tab NOW hỏng cho tới khi build lại.
+```bash
+curl -fsSL https://raw.githubusercontent.com/archi-ai-labs/dev-toolkit-mac/main/get.sh | zsh
+```
 
-   ```bash
-   git clone https://github.com/archi-ai-labs/dev-toolkit-mac.git ~/Projects/dev-toolkit-mac
-   ```
+Cần máy Mac Apple Silicon và macOS 26 trở lên. Không cần Xcode, không hỏi mật khẩu.
 
-2. Không bắt buộc nhưng nên làm: tạo chứng chỉ ký cục bộ, một lần duy nhất. Không có nó, mỗi lần build lại macOS sẽ quên quyền Trợ năng (cần cho tự dán).
+[`get.sh`](get.sh) tải bản phát hành mới nhất, kiểm checksum và chữ ký bằng chứng chỉ của dự án, đặt **Dev Tools** vào `~/Applications` rồi mở lên. App chưa được Apple notarize, nên hãy dùng lệnh này thay vì tải file zip bằng trình duyệt: macOS sẽ chặn bản tải bằng trình duyệt tới khi bạn cho phép ở Cài đặt hệ thống › Quyền riêng tư & Bảo mật.
 
-   ```bash
-   ~/Projects/dev-toolkit-mac/devtools/macos/make-cert.sh
-   ```
+Server NOW đi kèm app và đang tắt. Nó chạy tab AI, cổng AI, MCP và phần dịch bằng Claude Haiku, OpenRouter. Muốn bật ở Cài đặt › Chung thì máy cần [Node.js](https://nodejs.org) 18.10 trở lên.
 
-   Script chạy offline, chỉ thêm một chứng chỉ tự ký tên "dev-toolkit-mac local signing" vào keychain đăng nhập.
+## Dev Tools đặt gì lên máy bạn
 
-3. Build và cài:
+Cài đặt › Giới thiệu liệt kê đúng những gì đang có trên máy, kèm nút gỡ.
 
-   ```bash
-   ~/Projects/dev-toolkit-mac/devtools/macos/build.sh
-   ```
+| Thành phần | Tên bạn có thể thấy | Khi nào có |
+|---|---|---|
+| App và widget | Dev Tools trong `~/Applications`; DevTools trong Activity Monitor | Lúc cài |
+| Server NOW | Dev Tools NOW Server trong Mục đăng nhập; `node` trong Activity Monitor; LaunchAgent `io.github.archi-ai-labs.now-dash` | Khi bạn bật |
+| Đo sức khoẻ máy | Dev Tools Mac Health trong Mục đăng nhập; LaunchAgent `local.devtools.mac-health`, lệnh `mac-health` trong `~/.local/bin`, log trong `~/Library/Logs` | Khi bạn bật đo tự động |
+| Dữ liệu | `~/Library/Application Support/Dev Tools`, `~/.now-dashboard` | Trong lúc dùng |
+| Khoá API và mục Két bí mật | Mục Keychain có tên bắt đầu bằng “Dev Tools” | Khi bạn lưu |
 
-   Script chạy unit test, build `~/Applications/Dev Tools.app` kèm widget, cài server NOW thành LaunchAgent (`io.github.archi-ai-labs.now-dash`, cổng 4400), rồi mở app. Icon hiện trên thanh menu.
+macOS báo “can run in the background” một lần cho mỗi dịch vụ, lúc bạn bật nó.
 
-   Muốn NOW chạy cổng khác thì gõ `NOW_PORT=4500 ./build.sh`.
+Mỗi ngày một lần, bản tải về hỏi GitHub danh sách bản phát hành để báo có bản mới. Không gửi gì về máy bạn.
 
 ## Lần chạy đầu
 
-- **Mở app:** ⌃⌥T, hoặc bấm icon trên thanh menu.
-- **Tự dán** từ kho bộ nhớ tạm cần quyền Trợ năng. Cấp khi app hỏi, hoặc vào Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Trợ năng.
+Bảng tự mở. Lần đầu, nó mở ở **Cài đặt › Chung**, nơi bạn cấp quyền và bật được "Mở cùng macOS".
+
+- **Trợ năng:** tự dán và đọc chữ đang bôi đen.
+- **Thông báo:** phiên Claude đang chờ bạn, hoặc cảnh báo sức khoẻ máy. Mỗi loại có công tắc riêng.
+
+Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
+
 - **Dịch bằng Claude Haiku** cần API key Anthropic của bạn. Nhập ở Dev Tools › Kho › Cài đặt; key được cất trong Keychain của macOS, không bao giờ nằm trong file. Chỉ đoạn chữ bạn bôi đen được gửi lên Anthropic. Bộ dịch Apple Translation chạy offline, không cần key.
-- **Mở cùng macOS:** chuột phải icon thanh menu, bật "Mở cùng macOS".
-- **Ngôn ngữ:** mặc định tiếng Anh; đổi sang tiếng Việt bằng nút ngôn ngữ trong bảng.
+- **Ngôn ngữ:** mặc định tiếng Anh; đổi sang tiếng Việt ở Settings › Language.
+
+## Mở, thoát, tắt hẳn
+
+| Muốn | Làm |
+|---|---|
+| Mở lại sau khi thoát | ⌘Space, gõ Dev Tools, bấm Return |
+| Hiện bảng khi app đang chạy | ⌃⌥T, hoặc bấm icon trên thanh menu |
+| Thoát | Cài đặt › Chung › Thoát Dev Tools, hoặc chuột phải icon. Server NOW và phần đo sức khoẻ máy vẫn chạy. |
+| Gỡ khỏi máy | Cài đặt › Giới thiệu › Gỡ Dev Tools…. App vào Thùng rác, các dịch vụ bị gỡ; dữ liệu và khoá được giữ lại. |
+| Tắt hẳn mọi thứ | Cài đặt › Chung › Tắt hẳn…. NOW và phần đo sức khoẻ cũng dừng, khởi động lại máy cũng không tự chạy, cho tới khi bạn mở lại Dev Tools. |
 
 ## Phím tắt
 
@@ -68,9 +72,28 @@ Mọi thứ được build từ mã nguồn trên máy bạn. Không có bản d
 
 ## Cập nhật
 
+Cài đặt › Giới thiệu hiện nút cập nhật khi có bản mới. Chạy lại lệnh cài cũng được.
+
+## Build từ mã nguồn
+
+| | |
+|---|---|
+| Xcode | Xcode đầy đủ, không chỉ Command Line Tools: bản build gọi `xcodebuild` và `appintentsmetadataprocessor`. Mở Xcode một lần để đồng ý giấy phép. |
+| Node.js | 18.10 trở lên, cho server NOW. Cài bằng nvm hay Homebrew đều được. |
+| Python 3 | Bản đi kèm Xcode là đủ. |
+
 ```bash
-cd ~/Projects/dev-toolkit-mac && git pull && devtools/macos/build.sh
+git clone https://github.com/archi-ai-labs/dev-toolkit-mac.git ~/Projects/dev-toolkit-mac && ~/Projects/dev-toolkit-mac/install.sh
 ```
+
+`install.sh` liệt kê thứ còn thiếu, rồi build app, cài vào `~/Applications` và mở lên. Cập nhật: `git pull && ./install.sh`.
+
+- Để nguyên thư mục này tại chỗ. Server NOW chạy từ đó, nên dời đi thì chạy lại `install.sh`.
+- Trình cài thêm một chứng chỉ tự ký, “Dev Tools local signing”, vào keychain đăng nhập. Nó chỉ nằm trên máy bạn, giúp macOS nhớ quyền Trợ năng sau mỗi lần build.
+- Muốn cổng khác: `NOW_PORT=4500 ./install.sh`.
+- Chuyển qua lại giữa bản build và bản tải về thì chữ ký đổi: cấp lại quyền Trợ năng một lần.
+
+Muốn tạo bản tải về thì chạy [`devtools/macos/package.sh`](devtools/macos/package.sh). Nó ghi file zip và checksum vào `build/`, rồi in lệnh phát hành.
 
 Chạy lại `build.sh` sau mỗi lần sửa mã Swift, `devtools/index.html` hay `now/public/styles.css`. Server NOW đọc file của nó trực tiếp; chỉ cần khởi động lại khi sửa `now/src`:
 
@@ -107,7 +130,7 @@ Nếu đã tạo chứng chỉ ký, xoá "dev-toolkit-mac local signing" trong K
 
 - **Không tìm thấy `xcodebuild` hay `appintentsmetadataprocessor`:** cài Xcode đầy đủ, rồi chạy `sudo xcode-select -s /Applications/Xcode.app`.
 - **Build dừng ở bước test:** có test hỏng, output ghi rõ ca nào. App đang cài chưa bị đụng tới.
-- **Tab NOW trống:** kiểm tra server bằng `curl -s localhost:4400 >/dev/null && echo up`. Server không chạy thì gõ `now/bin/install-service`; script này tự tìm Node của nvm.
+- **Tab NOW trống:** kiểm tra server bằng `curl -s localhost:4400 >/dev/null && echo up`. Server không chạy thì bật ở Cài đặt › Chung. Vẫn không lên thì gõ `now/bin/install-service`; script này tự tìm Node của nvm.
 - **Tự dán ngừng chạy sau khi build lại:** bạn đang build không có chứng chỉ ký. Chạy `make-cert.sh`, build lại, rồi cấp quyền Trợ năng lần cuối.
 
 ## Cấu trúc repo

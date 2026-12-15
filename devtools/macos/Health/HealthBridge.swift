@@ -117,6 +117,7 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
             "derived": [
                 "ssdPerDay": opt(d.ssdWriteGBPerDay), "ssdPerPowerHour": opt(d.ssdWriteGBPerPowerHour),
                 "ssdLifetimePerPowerHour": opt(d.ssdLifetimeGBPerPowerHour), "swapOutPerDay": opt(d.swapOutGBPerDay),
+                "ssdAvgPerDay": opt(d.ssdAvgGBPerDay), "ssdAvgDays": opt(d.ssdAvgDays), "ssdDaysLeftByWrites": opt(d.ssdDaysLeftByWrites),
                 "ssdDaysLeft": opt(d.ssdDaysLeft), "ssdPowerHoursLeft": opt(d.ssdPowerHoursLeft),
                 "wear30d": d.ssdWear30d.map { ["delta": $0.delta, "days": $0.days] as Any } ?? NSNull(),
                 "batteryDropPerMonth": opt(d.batteryDropPerMonth),

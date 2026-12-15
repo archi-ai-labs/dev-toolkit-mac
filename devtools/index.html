@@ -137,7 +137,8 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 /* second column: the pages of the group picked in the rail. Every group has one, so the column never opens or closes.
    160px here = DevTools.subnavWidth (the NOW view is placed right of it). */
 .subnav{display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);min-height:0;overflow:hidden auto;white-space:nowrap}
-.subnav-h{font:600 10.5px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mute);padding:0 8px 8px}
+/* The group's name as the column's title (F5, 15/12): sentence case, ink, bold; it says which group you are in. */
+.subnav-h{font:650 15px/1.3 var(--sans);letter-spacing:-.01em;color:var(--ink);padding:0 8px 10px}
 .subnav a{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:var(--r-nav);color:var(--ink);text-decoration:none;font:500 13px var(--sans)}
 .subnav a svg{width:16px;height:16px;flex:none;color:var(--mute)}
 .subnav a:hover{background:var(--chip)}
@@ -159,11 +160,11 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .nav a:focus-visible{outline-color:#fff}
 /* Rail badge: how many things in that section need you. Red disc = something dangerous, orange square =
    needs attention (two shapes, not only two colours); the name bubble spells out what they are. */
-.nav a .rb{position:absolute;top:2px;right:1px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;box-sizing:border-box;
+:is(.nav a,.kbtn) .rb{position:absolute;top:2px;right:1px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;box-sizing:border-box;
   font:700 10px/1 var(--sans);font-variant-numeric:tabular-nums;color:#fff;box-shadow:0 0 0 2px var(--rail);pointer-events:none;
   animation:rbIn var(--dur-sm) var(--ease-in)}
-.nav a .rb.bad{background:#C9302C;border-radius:99px}
-.nav a .rb.warn{background:#E8A94A;color:#1C1F24;border-radius:4px}
+:is(.nav a,.kbtn) .rb.bad{background:#C9302C;border-radius:99px}
+:is(.nav a,.kbtn) .rb.warn{background:#E8A94A;color:#1C1F24;border-radius:4px}
 @keyframes rbIn{from{opacity:0;transform:scale(.6)}}
 /* name bubble on hover / focus */
 .nav a::after{content:attr(aria-label);position:absolute;left:calc(100% + 10px);top:50%;transform:translate(-4px,-50%);padding:4px 9px;border-radius:7px;
@@ -212,9 +213,12 @@ body[data-tab=clip] #clip{display:flex}
 #clipWarn:empty{display:none}
 .clip-warn{display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:7px 12px;border-radius:9px;background:var(--warn-bg);font-size:12.5px}
 .clip-warn::before{content:"";width:12px;height:12px;flex:none;background:var(--img-warn) center/contain no-repeat}
-#clipClear.confirm{border-color:var(--err);color:var(--err)}
 .clip-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,300px) minmax(0,1fr);gap:12px}
 .clip-side{min-height:0;display:flex;flex-direction:column;gap:8px}
+.clip-body.empty{grid-template-columns:1fr}.clip-body.empty .clip-q,.clip-body.empty .clip-pv{display:none}
+.clip-body.empty .clip-empty{display:grid;gap:8px;justify-items:center;padding:48px 20px;line-height:1.6}
+.clip-body.empty .clip-empty b{color:var(--ink);font-size:15px}
+.clip-empty kbd{display:inline-block;min-width:18px;padding:0 5px;margin:0 1px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--surface);color:var(--ink);font:500 12px/1.5 var(--sans);text-align:center}
 .clip-q{width:100%;box-sizing:border-box}
 .clip-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:4px;border-radius:11px;background:var(--surface);border:1px solid var(--line)}
 .clip-row{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:16px 22px minmax(0,1fr);gap:8px;align-items:center;padding:6px 8px;border-radius:7px;cursor:pointer}
@@ -290,6 +294,9 @@ body[data-tab=vault] #vault{display:flex}
 .vault-row .nm{font:600 12.5px/1.4 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
 .vault-row .kds{display:flex;gap:4px;flex:none}
 .vault-row .sub{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vault-side{margin:0 0 10px}.vault-side .n{font:600 10.5px var(--mono);color:var(--mute);margin-left:2px}
+.vault-pub-help{display:none}#vault[data-side=public] .vault-pub-help{display:block}#vault[data-side=public] .vault-help:not(.vault-pub-help){display:none}
+.vault-row .sub .val{font:500 11px var(--mono);color:var(--ink)}
 .vault-row .act{display:flex;align-items:center;gap:4px}
 .vault-row .star{color:var(--ann);border-color:color-mix(in srgb,var(--ann) 55%,var(--line))}
 .vault-row .star .i{color:var(--ann)}
@@ -744,9 +751,13 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .hl-viz .txt b{font:650 28px/1.1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
 .hl-viz .txt{display:flex;flex-direction:column;min-width:0}
 .hl-viz .txt b small{font:600 15px var(--sans);color:var(--ink);margin-left:2px}
-.hl-viz .txt span{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.hl-viz .txt>span{font-size:12.5px;color:var(--mute);white-space:nowrap}
 .hl-warn{grid-column:1/-1;margin:0;font-size:12px;font-weight:600;color:var(--warn)}
 .hl-sub{margin:6px 0 0;font-size:12.5px;color:var(--mute)}
+.hl-how{padding:0;border:0;background:none;font:inherit;color:var(--acc);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.hl-how:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:3px}
+.hl-m .calc{margin:2px 0 0;padding-left:18px;color:var(--ink);font-variant-numeric:tabular-nums}
+.hl-m .calc li+li{margin-top:2px}
 .hl-watch{margin:0 0 12px}
 .hl-watch ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
 .hl-watch li{border-top:1px solid var(--rule)}
@@ -809,6 +820,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 @media (prefers-reduced-motion:reduce){.more-hint.on .i,.hl-det-wrap.more .more-btn .i{animation:none}.more-hint button,.more-btn{transition:none}}
 @media (max-width:640px){.hl-watch ul{grid-template-columns:minmax(0,1fr)}}
 .hl-more:hover{text-decoration:underline}.hl-more:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+.hl-mark{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:6px;border-radius:99px;background:var(--warn);color:var(--surface);font:700 11px var(--sans);vertical-align:middle;cursor:help}
 #healthBox[aria-busy=true]{opacity:.6;transition:opacity var(--dur-sm) var(--ease-std)}
 .ports-sum{display:flex;gap:6px;flex-wrap:wrap}
 .pv{display:inline-flex;align-items:center;gap:5px;font:600 11.5px var(--sans);padding:1px 8px 1px 6px;border-radius:99px;white-space:nowrap;border:1px solid transparent}
@@ -1009,7 +1021,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
 #set .set-block{display:none}
-#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage{display:block}
+#set[data-sec=app] #set-app,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem{display:block}
 /* Settings › Usage: insight → numbers → daily chart → breakdowns → tables (analytics-order). Numbers only, no text the user selected. */
 .us-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .us-head h2{margin:0 auto 0 0}
@@ -1040,6 +1052,28 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .us-note{margin:8px 0 0;font-size:12px;color:var(--mute)}
 .set-block{margin:0;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card)}
 .set-block h2{margin:0 0 4px;font-size:15px;font-weight:650}
+#set-app,#set-about,#set-mem{padding-block:0}
+#set-mem{margin-bottom:12px}
+#set-mem .set-err{margin:0 0 12px}
+.mem-row{display:flex;align-items:center;gap:14px;padding:8px 0}
+.mem-row > .t{flex:1;min-width:0;cursor:inherit}
+.mem-row label.t{cursor:pointer}
+.mem-row b{display:block;font-weight:600}
+.mem-row small{display:block;font-size:12px;color:var(--mute)}
+.mem-row .tr{flex:none;width:110px;height:8px;background:var(--rule);border-radius:4px;overflow:hidden}
+.mem-row .tr span{display:block;height:100%;background:var(--acc);border-radius:4px}
+.mem-row .n{flex:none;width:96px;text-align:right;white-space:nowrap;font:13px var(--num);font-variant-numeric:tabular-nums}
+.mem-row .n[data-q]{color:var(--mute);font-family:var(--sans);font-size:12px}
+.mem-row .sp{flex:none;width:32px}
+#set-app .set-err{margin:2px 0 8px}
+#set-about .set-err{margin:0 0 14px}
+.set-err .btn{margin-left:8px;color:var(--ink)}
+.set-err[data-s=wait]{color:var(--warn)}
+.ab-what{margin:0 0 8px;max-width:66ch}
+.ab-part{display:flex;align-items:center;gap:12px;padding:7px 0}
+.ab-part > div{flex:1;min-width:0}
+.ab-part b{display:block;font-weight:600}
+.ab-part small{display:block;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
 .set-block .help{margin:0 0 12px;color:var(--mute)}
 .set-choice,.themes{display:flex;flex-wrap:wrap;gap:8px}
 .set-choice button[role=checkbox][aria-checked=false]{color:var(--mute)}
@@ -1232,7 +1266,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-tree" viewBox="0 0 16 16"><rect x="1.75" y="2" width="5" height="3.5" rx="1"/><rect x="9.25" y="6.25" width="5" height="3.5" rx="1"/><rect x="9.25" y="11" width="5" height="3.5" rx="1"/><path d="M4.25 5.5v7.25h5M4.25 8h5"/></symbol>
   <symbol id="i-text" viewBox="0 0 16 16"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h7"/></symbol>
   <symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></symbol>
-  <symbol id="i-pulse" viewBox="0 0 16 16"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></symbol>
+  <symbol id="i-ai" viewBox="0 0 16 16"><path d="M3 3.25h10a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H7.5L4.5 14v-2.25H3a1 1 0 0 1-1-1v-6.5a1 1 0 0 1 1-1z"/><path d="M8 5.25l.65 1.6 1.6.65-1.6.65L8 9.75l-.65-1.6-1.6-.65 1.6-.65z"/></symbol><symbol id="i-pulse" viewBox="0 0 16 16"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v2.5H11"/></symbol>
   <symbol id="i-chain" viewBox="0 0 16 16"><path d="M8 1.75 13.5 4.9v6.2L8 14.25 2.5 11.1V4.9L8 1.75Z"/><path d="M2.5 4.9 8 8l5.5-3.1M8 8v6.25"/></symbol>
 <symbol id="i-tron" viewBox="0 0 16 16"><path d="M2 2.5 14 5 8 14.25 2 2.5ZM2 2.5l6.5 5L14 5M8.5 7.5 8 14.25"/></symbol>
@@ -1245,7 +1279,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-term" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M4.5 6.25l2 1.75-2 1.75M8.25 10h3.25"/></symbol>
   <symbol id="i-apps" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 4.5h6M12 4.5h1.5M2.5 11.5h1.5M7.5 11.5h6"/><circle cx="10.25" cy="4.5" r="1.75"/><circle cx="5.75" cy="11.5" r="1.75"/></symbol>
-  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.9h.01"/></symbol><symbol id="i-laptop" viewBox="0 0 16 16"><rect x="3" y="3.5" width="10" height="7" rx="1"/><path d="M1.5 12.5h13"/></symbol><symbol id="i-server" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.75h.01M4.5 11.25h.01M8 4.75h3.5M8 11.25h3.5"/></symbol><symbol id="i-mac" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M6 14h4M8 11v3"/></symbol><symbol id="i-cloud" viewBox="0 0 16 16"><path d="M4.5 12.5h7a2.8 2.8 0 0 0 .4-5.6A4 4 0 0 0 4.2 7.6a2.5 2.5 0 0 0 .3 4.9Z"/></symbol><symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c4 4 4 8.5 0 12.5M8 1.75c-4 4-4 8.5 0 12.5"/></symbol><symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.9h.01"/></symbol><symbol id="i-laptop" viewBox="0 0 16 16"><rect x="3" y="3.5" width="10" height="7" rx="1"/><path d="M1.5 12.5h13"/></symbol><symbol id="i-server" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.75h.01M4.5 11.25h.01M8 4.75h3.5M8 11.25h3.5"/></symbol><symbol id="i-mac" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M6 14h4M8 11v3"/></symbol><symbol id="i-cloud" viewBox="0 0 16 16"><path d="M4.5 12.5h7a2.8 2.8 0 0 0 .4-5.6A4 4 0 0 0 4.2 7.6a2.5 2.5 0 0 0 .3 4.9Z"/></symbol><symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
 </svg>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <pattern id="pat-json" width="44" height="30" patternUnits="userSpaceOnUse"><text x="4" y="20" font-family="ui-monospace,Menlo" font-size="15" fill="var(--grid)">{ }</text></pattern>
@@ -1267,7 +1301,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="ng"><span class="ng-l" aria-hidden="true">Dev</span>
       <a href="#dev" data-grp="dev" aria-label="Developer tools"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg></a></div>
     <div class="ng" id="ngAi" hidden><span class="ng-l" aria-hidden="true">AI</span>
-      <a href="#now" data-grp="ai" id="navNow" aria-label="AI: Claude projects and sessions"><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg></a></div>
+      <a href="#now" data-grp="ai" id="navNow" aria-label="AI: Claude projects and sessions"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg></a></div>
     <div class="ng" id="ngSys" hidden><span class="ng-l" aria-hidden="true">Mac</span>
       <a href="#system" data-grp="sys" id="navSys" aria-label="Mac: system"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg></a></div>
     <div class="ng" id="ngClip" hidden><span class="ng-l" aria-hidden="true">Clip</span>
@@ -1283,13 +1317,13 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </button>
 </nav>
 <nav class="subnav" id="subnav" aria-label="Developer tools">
-  <span class="subnav-h" id="subnavH">Developer</span>
+  <span class="subnav-h" id="subnavH">Dev</span>
   <a href="#timestamp" data-tab="ts" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Time</a>
   <a href="#json" data-tab="json" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-json"/></svg>JSON</a>
   <a href="#encode" data-tab="enc" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Encode</a>
   <a href="#chain" data-tab="chain" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-chain"/></svg>Blockchain</a>
   <a href="#generate" data-tab="gen" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Generate</a>
-  <a href="#now" data-tab="now" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Overview</a>
+  <a href="#now" data-tab="now" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>Overview</a>
   <a href="#sessions" data-tab="nowsess" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Sessions<span class="cnt" id="sessNav"></span></a>
   <a href="#ai-port" data-tab="aiport" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>AI port</a>
   <a href="#playground" data-tab="playground" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Playground</a>
@@ -1299,11 +1333,13 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>History</a>
   <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Vault</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="app" id="navApp" hidden><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>General<span class="cnt" id="permNav"></span></a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="lang" hidden><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Language</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="gate" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Default gateway</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="usage" hidden><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Usage</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="about" id="navAbout" hidden><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>About<span class="cnt" id="updNav"></span></a>
 </nav>
 <div class="content" id="content">
 <div class="more-hint" id="moreHint" aria-hidden="true"><button type="button" tabindex="-1" title="More below"><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button></div>
@@ -1599,6 +1635,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="now-acts" id="nowActs" hidden>
       <button type="button" class="btn" id="nowRetry"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Retry</button>
       <button type="button" class="btn" id="nowRestart">Restart server</button>
+      <button type="button" class="btn pri" id="nowOn" hidden>Turn on server</button>
     </div>
   </div>
 </main>
@@ -1744,6 +1781,9 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 </main>
 <main id="vault" class="view page">
   <section class="hero pg" id="h-vault"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-vault)"/></svg><div class="hero-top"><button class="btn sm pri" id="vaultAdd" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add…</button></div><h1><b>Vault</b> · <span data-hl>Stored</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <div class="vault-side"><div class="subtabs own" id="vaultSide" role="tablist" aria-label="Vault type"><span class="ind" aria-hidden="true"></span>
+    <button type="button" role="tab" data-side="secret"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><span class="t">Secret</span><span class="n"></span></button>
+    <button type="button" role="tab" data-side="public"><svg class="i" aria-hidden="true"><use href="#i-unlock"/></svg><span class="t">Public</span><span class="n"></span></button></div></div>
   <input class="inp clip-q" id="vaultQ" type="search" placeholder="GITHUB_TOKEN" aria-label="Search the Vault by name, type or note" autocomplete="off" spellcheck="false">
   <div class="vault-bar" role="group" aria-label="Sort and filter by type">
     <span class="dd"><button class="dd-btn" id="vaultSortBtn" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="vaultMenu"><svg class="i lead" aria-hidden="true"><use href="#i-sort"/></svg><span></span><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button></span>
@@ -1753,6 +1793,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <div class="vault-chips" id="vaultChips" role="group" aria-label="Active filters"></div>
   <ul class="vault-list" id="vaultList" aria-label="Vault items"></ul>
   <p class="help vault-help">Values stay in the Keychain and are never shown here. A key already chosen for translation is used and copied without asking. Every other copy, and every edit or delete, asks for Touch ID or your Mac password; after copying, the clipboard clears itself in 45 seconds.</p>
+  <p class="help vault-help vault-pub-help">Public items need no hiding: public keys, wallet addresses, account ids. They are stored in a plain file on this Mac (not the Keychain), shown here, and copied or edited without Touch ID. Keep anything secret on the Secret tab.</p>
 </main>
 <main id="clipset" class="view page">
   <section class="hero pg" id="h-clipset"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-clipset)"/></svg><div class="hero-top"></div><h1><b>Clipboard settings</b> · <span data-hl>Translate with</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
@@ -1780,6 +1821,46 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 </main>
 <main id="set" class="view page" data-sec="lang">
   <section class="hero pg" id="h-set"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-set)"/></svg><div class="hero-top"></div><h1><b>Settings</b> · <span data-hl>Language</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <section class="set-block" id="set-app" aria-labelledby="setAppH">
+    <div class="kblk">
+      <h2 id="setAppH">Permissions</h2>
+      <div class="krow2"><span class="kt">Accessibility</span><span class="kfx">paste for you, read the text you select</span><span class="gstat" id="axStat" hidden></span><button type="button" class="btn sm" id="axGrant" hidden>Grant access…</button></div>
+      <div class="krow2"><span class="kt">Notifications</span><span class="kfx">needed for the kinds switched on below</span><span class="gstat" id="ntStat" hidden></span><button type="button" class="btn sm" id="ntGrant" hidden></button></div>
+    </div>
+    <div class="kblk">
+      <h2>Notify me when</h2>
+      <div class="krow2"><label class="kt" for="ntWait">A Claude session waits for me</label><span class="kfx" id="ntWaitFx">needs the NOW server</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntWait"></button></div>
+      <div class="krow2"><label class="kt" for="ntHealth">Mac Health finds a problem</label><span class="kfx" id="ntHealthFx">automatic readings are off</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntHealth"></button></div>
+    </div>
+    <div class="kblk">
+      <h2>Turning on and off</h2>
+      <div class="krow2"><label class="kt" for="appServer"><span class="tipped" tabindex="0" data-tip="Runs the AI tab, the AI port and MCP.&#10;Claude Haiku and OpenRouter translate through it.&#10;Apple Translation works without it.">NOW server</span></label><span class="kfx" id="appServerFx" role="status"></span><button class="tgl" type="button" role="switch" aria-checked="false" id="appServer"></button></div>
+      <p class="set-err" id="appErr" role="alert" hidden></p>
+      <div class="krow2"><label class="kt" for="appLogin">Open when the Mac starts</label><span class="kfx" id="appLoginFx" hidden>waiting for your OK in System Settings</span><button class="tgl" type="button" role="switch" aria-checked="false" id="appLogin"></button></div>
+      <div class="krow2"><span class="kt">Open again after quitting</span><span class="kfx"><kbd data-no-tr>⌘</kbd><kbd data-no-tr>Space</kbd><span>then type</span><b data-no-tr>Dev Tools</b></span></div>
+      <div class="krow2"><span class="kt"><span class="tipped" tabindex="0" data-tip="Quit closes the menu bar app.&#10;The NOW server and Mac Health readings keep running.&#10;Turn off completely stops those too.">Quit</span></span><button type="button" class="btn sm" id="appQuit">Quit Dev Tools</button><button type="button" class="btn sm" id="appOff">Turn off completely…</button></div>
+    </div>
+  </section>
+  <section class="set-block" id="set-about" aria-labelledby="setAboutH">
+    <div class="kblk">
+      <h2 id="setAboutH">Dev Tools</h2>
+      <p class="ab-what">A menu bar app for everyday developer work: tools, clipboard history, quick translation, Mac health and your Claude sessions.</p>
+      <div class="krow2"><span class="kt">Version <b id="abVer" data-no-tr></b></span><span class="kfx" id="abFrom"></span><button type="button" class="btn sm pri" id="abUpdate" hidden></button></div>
+      <div class="krow2"><span class="kt">Made by <b data-no-tr>archi-ai-labs</b></span><button type="button" class="btn sm" id="abSource"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Source code on GitHub ↗</button></div>
+    </div>
+    <div class="kblk">
+      <h2>What runs on this Mac</h2>
+      <div id="abRuns" data-no-tr></div>
+    </div>
+    <div class="kblk">
+      <h2>What it stores on this Mac</h2>
+      <div id="abFiles" data-no-tr></div>
+    </div>
+    <div class="kblk">
+      <div class="krow2"><span class="kt">Remove from this Mac</span><span class="kfx">your data and keys stay</span><button type="button" class="btn sm" id="abRemove">Remove Dev Tools…</button></div>
+    </div>
+    <p class="set-err" id="abErr" role="alert" hidden></p>
+  </section>
   <section class="set-block" id="set-lang" aria-labelledby="setLangH">
     <h2 id="setLangH"><span class="tipped" tabindex="0" data-tip="The panel, the menu and NOW use this language.">Language</span></h2>
     <div class="lang-seg" id="setLang" role="radiogroup" aria-label="Language">
@@ -1809,11 +1890,22 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <section class="set-block" id="set-gate" aria-labelledby="setGateH">
     <h2 id="setGateH"><span class="tipped" tabindex="0" data-tip="The AI port and MCP share this number.&#10;MCP is at /mcp on the same process.&#10;A new port is used after the server starts again.">Default gateway</span></h2>
     <div class="gate-live">
-      <div class="line"><span class="gstat" id="gateStat" hidden></span><button class="btn sm url-copy" id="gateCopy" type="button" aria-label="Copy MCP address" data-tip="Copy MCP address"><code id="mcpUrl">http://127.0.0.1:4400/mcp</code><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+      <div class="line"><span class="gstat" id="gateStat" hidden></span><button class="btn sm" id="gateOn" type="button" hidden>Turn on server</button><button class="btn sm url-copy" id="gateCopy" type="button" aria-label="Copy MCP address" data-tip="Copy MCP address"><code id="mcpUrl">http://127.0.0.1:4400/mcp</code><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
       <div class="portflow"><s id="gateOld" hidden></s><span class="pf-ar" id="gateArrow" aria-hidden="true" hidden>→</span><input class="pf-in" id="gatePort" type="text" inputmode="numeric" pattern="[0-9]*" value="4400" aria-label="Port" placeholder="e.g. 4400" autocomplete="off" spellcheck="false"></div>
       <div class="line" id="gateAct" hidden><button class="btn sm pri" id="gateSave" type="button">Save and restart</button><button class="btn sm" id="gateUndo" type="button">Cancel</button></div>
     </div>
     <p class="set-err" id="gateErr" role="alert" hidden></p>
+  </section>
+  <section class="set-block" id="set-mem" aria-labelledby="setMemH">
+    <div class="kblk">
+      <h2 id="setMemH"><span class="tipped" tabindex="0" data-tip="Measured as Activity Monitor does, every 3 seconds while this page is open.">Memory in use now</span></h2>
+      <div id="memParts" data-no-tr></div>
+    </div>
+    <div class="kblk">
+      <h2><span class="tipped" tabindex="0" data-tip="They run inside the menu bar app, so macOS gives them no number of their own.&#10;Turning them off frees very little memory.">Inside the menu bar app</span></h2>
+      <div id="memIn" data-no-tr></div>
+      <p class="set-err" id="memErr" role="alert" hidden></p>
+    </div>
   </section>
   <section class="set-block" id="set-usage" aria-labelledby="setUsageH">
     <div class="us-head">
@@ -2004,6 +2096,40 @@ const LOC = LANG === 'vi' ? 'vi-VN' : 'en-GB';   // numbers and dates, same choi
 const plural = (n, one, many = one + 's') => n === 1 ? one : many;
 document.documentElement.lang = LANG;
 const VI_STATIC = {
+  "General": "Chung",
+  "About": "Giới thiệu",
+  "A menu bar app for everyday developer work: tools, clipboard history, quick translation, Mac health and your Claude sessions.": "App thanh menu cho việc hằng ngày của dân lập trình: công cụ, lịch sử chép, dịch nhanh, sức khoẻ máy và các phiên Claude.",
+  "Version": "Phiên bản",
+  "Made by": "Tác giả",
+  "Source code on GitHub ↗": "Mã nguồn trên GitHub ↗",
+  "What runs on this Mac": "Những gì chạy trên máy này",
+  "What it stores on this Mac": "Những gì lưu trên máy này",
+  "Remove from this Mac": "Gỡ khỏi máy này",
+  "your data and keys stay": "dữ liệu và khoá được giữ lại",
+  "Remove Dev Tools…": "Gỡ Dev Tools…",
+  "Permissions": "Quyền",
+  "Accessibility": "Trợ năng",
+  "paste for you, read the text you select": "tự dán, đọc chữ đang bôi đen",
+  "Grant access…": "Cấp quyền…",
+  "Notifications": "Thông báo",
+  "needed for the kinds switched on below": "cần cho các loại đang bật bên dưới",
+  "Notify me when": "Báo cho tôi khi",
+  "A Claude session waits for me": "Phiên Claude chờ tôi",
+  "needs the NOW server": "cần bật server NOW",
+  "Mac Health finds a problem": "Sức khoẻ máy có vấn đề",
+  "automatic readings are off": "chưa bật đo tự động",
+  "NOW server": "Server NOW",
+  "Runs the AI tab, the AI port and MCP.\nClaude Haiku and OpenRouter translate through it.\nApple Translation works without it.": "Chạy tab AI, cổng AI và MCP.\nDịch bằng Claude Haiku, OpenRouter cũng đi qua đây.\nApple Translation không cần server này.",
+  "Turn on server": "Bật server",
+  "Turning on and off": "Bật và tắt",
+  "Open when the Mac starts": "Mở cùng macOS",
+  "waiting for your OK in System Settings": "chờ bạn cho phép trong Cài đặt hệ thống",
+  "Open again after quitting": "Mở lại sau khi thoát",
+  "then type": "rồi gõ",
+  "Quit": "Thoát",
+  "Quit closes the menu bar app.\nThe NOW server and Mac Health readings keep running.\nTurn off completely stops those too.": "Thoát chỉ đóng app trên thanh menu.\nServer NOW và phần đo sức khoẻ máy vẫn chạy.\nTắt hẳn thì dừng cả hai.",
+  "Quit Dev Tools": "Thoát Dev Tools",
+  "Turn off completely…": "Tắt hẳn…",
   "open Dev Tools": "mở Dev Tools",
   "open History; tap again to step back, release to paste": "mở Lịch sử; bấm tiếp để lùi, thả để dán",
   "translate the selected text": "dịch chữ đang bôi đen",
@@ -2046,6 +2172,10 @@ const VI_STATIC = {
   "AI port": "Cổng AI",
   "Default gateway": "Cổng mặc định",
   "Usage": "Mức dùng",
+  "Memory in use now": "Bộ nhớ đang dùng",
+  "Measured as Activity Monitor does, every 3 seconds while this page is open.": "Đo như Activity Monitor, 3 giây một lần khi đang mở trang này.",
+  "Inside the menu bar app": "Nằm trong app thanh menu",
+  "They run inside the menu bar app, so macOS gives them no number of their own.\nTurning them off frees very little memory.": "Các phần này chạy trong app thanh menu nên macOS không có số riêng.\nTắt đi chỉ bớt được rất ít bộ nhớ.",
   "Counted on this Mac only. Never the text you select, your clips or Vault names.": "Chỉ đếm trên máy này. Không bao giờ lưu chữ bạn bôi đen, nội dung clip hay tên mục Két.",
   "Period": "Khoảng thời gian",
   "7 days": "7 ngày",
@@ -2187,7 +2317,7 @@ const VI_STATIC = {
   "Delete all": "Xoá hết",
   "Detects the network and checks the checksum: TRON (T…, 41…), EVM such as Ethereum, BNB Chain, Polygon (0x…), Bitcoin (1…, 3…, bc1…), Solana. Nothing is sent over the network.": "Tự nhận mạng và kiểm checksum: TRON (T…, 41…), EVM như Ethereum, BNB Chain, Polygon (0x…), Bitcoin (1…, 3…, bc1…), Solana. Không gửi gì lên mạng.",
   "Dev": "Dev",
-  "Developer": "Lập trình",
+  "Developer": "Dev",
   "Developer tools": "Công cụ lập trình",
   "Direction": "Chiều",
   "Disk": "Ổ cứng",
@@ -2346,6 +2476,10 @@ const VI_STATIC = {
   "Value": "Giá trị",
   "Values stay in the Keychain and are never shown here. A key already chosen for translation is used and copied without asking. Every other copy, and every edit or delete, asks for Touch ID or your Mac password; after copying, the clipboard clears itself in 45 seconds.": "Giá trị nằm trong Keychain, không hiện ở đây. Khóa đã chọn để dịch thì dùng và chép không cần hỏi. Mọi lần chép khác, và mọi lần sửa hay xoá, đều hỏi Touch ID hoặc mật khẩu máy; chép xong clipboard tự xoá sau 45 giây.",
   "Vault": "Két",
+  "Vault type": "Loại trong Két",
+  "Public items need no hiding: public keys, wallet addresses, account ids. They are stored in a plain file on this Mac (not the Keychain), shown here, and copied or edited without Touch ID. Keep anything secret on the Secret tab.": "Mục công khai không cần giấu: public key, địa chỉ ví, mã tài khoản. Chúng được lưu trong một file thường trên máy (không qua Keychain), hiện ở đây, chép và sửa không cần Touch ID. Thứ gì bí mật thì để ở thẻ Bí mật.",
+  "Secret": "Bí mật",
+  "Public": "Công khai",
   "Vault items": "Các mục trong Két",
   "Version": "Phiên bản",
   "View mode": "Chế độ xem",
@@ -2516,9 +2650,9 @@ document.querySelectorAll('.seg, .jtabs').forEach(bar => {
 /* ================= rail badges =================
    One number per section: what in it is dangerous (bad) or needs a look (warn). The words go into the link's
    name, so the hover bubble and screen readers say what the number counts. */
-document.querySelectorAll('.nav a').forEach(a => { a.dataset.name = a.getAttribute('aria-label') });
+document.querySelectorAll('.nav a, #setBtn').forEach(a => { a.dataset.name = a.getAttribute('aria-label') });
 function railBadge(grp, bad, warn, words) {
-  const a = document.querySelector(`.nav a[data-grp="${grp}"]`); if (!a) return;
+  const a = grp === 'set' ? $('#setBtn') : document.querySelector(`.nav a[data-grp="${grp}"]`); if (!a) return;
   let b = a.querySelector('.rb');
   if (!bad && !warn) { b?.remove(); a.setAttribute('aria-label', a.dataset.name); return }
   if (!b) { b = document.createElement('span'); b.setAttribute('aria-hidden', 'true'); a.appendChild(b) }
@@ -2592,6 +2726,7 @@ function heroAi() {
   const a = AI_LAST, sess = document.body.dataset.tab === 'nowsess';
   const h = document.getElementById('h-now'); if (!h) return;
   h.querySelector('.ill rect').setAttribute('fill', `url(#pat-${sess ? 'sess' : 'now'})`);
+  if (serverOff()) return heroSet('now', { title: sess ? L('Sessions', 'Phiên') : L('Overview', 'Tổng quan'), label: 'NOW', empty: L('NOW is off', 'NOW đang tắt'), subs: [] });
   if (!a || !a.live) return heroSet('now', { title: sess ? L('Sessions', 'Phiên') : L('Overview', 'Tổng quan'), label: sess ? L('Awake', 'Đang thức') : L('Quota, 7 days', 'Quota 7 ngày'), empty: L("NOW isn't responding", 'NOW chưa trả lời'), ctx: L('the NOW server runs separately and usually comes back within a few seconds', 'server NOW chạy riêng, thường lên lại sau vài giây') });
   if (sess) return heroSet('now', { title: L('Sessions', 'Phiên'), label: L('Awake', 'Đang thức'), big: a.awake | 0, unit: L(plural(a.awake | 0, 'session'), 'phiên'), subs: [], ctx: 'Claude Code' });
   const w = a.week;
@@ -2645,7 +2780,7 @@ function setTab(t) {
   if (t !== 'vault') vaultMenuClose();
   vaultHint(t === 'vault');
   if (t === 'vault') { vaultResetFilters(); vaultLoad(); $('#vaultQ').focus({ preventScroll: true }) }
-  if (t === 'set') heroSettings();
+  if (t === 'set') { heroSettings(); appLoad() }
   return true;
 }
 
@@ -2655,7 +2790,9 @@ function setTab(t) {
    and paste it into the app you were typing in (copy it only, without Accessibility). "Delete all" turns into
    "Really delete?" for 4 s. */
 const clipBridge = () => window.webkit?.messageHandlers?.cliphist;
-let clipState = null, clipArmed = false, clipArmTimer = 0, clipSel = 0, clipSelText = null;  // selection follows the text: the stack shifts when a clip arrives
+/* A shortcut as keycaps: "⌘⇧V" → ⌘ ⇧ V, "⌃⇧T T" → ⌃ ⇧ T  T (a space separates presses). */
+const kbdKeys = sc => String(sc || '').trim().split(/\s+/).map(ch => (ch.match(/[⌘⇧⌃⌥]|[^⌘⇧⌃⌥]+/g) || []).map(k => `<kbd>${esc(k)}</kbd>`).join('')).join(' ');
+let clipState = null, clipSel = 0, clipSelText = null;  // selection follows the text: the stack shifts when a clip arrives
 const CLIP_ICON = { link: 'i-link', email: 'i-id', number: 'i-hash', code: 'i-code', paragraph: 'i-list', text: 'i-file', color: 'i-file' };
 const clipLines = t => t.split('\n').length;
 const clipWords = t => (t.trim().match(/\S+/g) || []).length;
@@ -2698,7 +2835,10 @@ function clipPaint() {
   $('#clipList').innerHTML = items.length ? items.map(c => `<li role="presentation"><button class="clip-row" type="button" role="option" id="clipR${c.i}" data-i="${c.i}" aria-selected="${c.i === clipSel}" tabindex="${c.i === clipSel ? 0 : -1}">
       <span class="no">${c.n <= 9 ? c.n : ''}</span><span class="kd" title="${esc(c.kind)}">${clipKindMark(c)}</span>
       <span class="tx"><span class="t1">${esc(clipFirstLine(c.text))}</span><span class="t2">${esc(c.sub)}</span></span></button></li>`).join('')
-    : `<li class="clip-empty" role="presentation">${st.items.length ? L('No items match the filter.', 'Không mục nào khớp bộ lọc.') : L(`Nothing here yet.<br>Copy something (⌘C) in any app, then come back.`, `Chưa có mục nào.<br>Chép gì đó (⌘C) ở bất kỳ app nào rồi quay lại đây.`)}</li>`;
+    : `<li class="clip-empty" role="presentation">${st.items.length ? L('No items match the filter.', 'Không mục nào khớp bộ lọc.')
+      : `<b>${L('Nothing here yet', 'Chưa có mục nào')}</b><span>${L(`Copy something (${kbdKeys('⌘C')}) in any app and it shows here.`, `Chép gì đó (${kbdKeys('⌘C')}) ở bất kỳ app nào, nó sẽ hiện ở đây.`)}</span>
+        <span>${L(`Hold ${kbdKeys(st.shortcut)} in any app to open this list quickly.`, `Giữ ${kbdKeys(st.shortcut)} ở bất kỳ app nào để mở nhanh danh sách này.`)}</span>
+        <span>${L(`Select English text and press ${kbdKeys(st.translateShortcut)} to translate it.`, `Bôi đen chữ tiếng Anh rồi bấm ${kbdKeys(st.translateShortcut)} để dịch.`)}</span>`}</li>`;
   const c = st.items[clipSel] && items.length ? { ...st.items[clipSel], n: clipSel + 1 } : null;
   $('#clipPv').innerHTML = c ? `<div class="clip-pv-h"><span class="kd">${clipKindMark(c)}${esc(c.kind)}</span>
       <span>${L(`${c.text.length.toLocaleString(LOC)} ${plural(c.text.length, 'character')} · ${clipWords(c.text).toLocaleString(LOC)} ${plural(clipWords(c.text), 'word')}${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} lines` : ''}`, `${c.text.length.toLocaleString(LOC)} ký tự · ${clipWords(c.text).toLocaleString(LOC)} từ${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} dòng` : ''}`)}</span><span class="sp"></span><span>${c.n === 1 ? L('Newest', 'Mới nhất') : L(`#${c.n} from the top`, `Thứ ${c.n} từ trên`)}</span></div>
@@ -2707,7 +2847,10 @@ function clipPaint() {
       ${paste ? '<button class="btn sm" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>' + L('Copy only', 'Chỉ chép') + '</button>' : ''}
       <span class="sp"></span><span class="keys"><kbd>↑</kbd><kbd>↓</kbd> ${L('select', 'chọn')} · <kbd>↩</kbd> ${paste ? L('paste', 'dán') : L('copy', 'chép')}</span>
       <button class="btn sm" type="button" data-act="del" aria-label="${L('Delete this item from history', 'Xoá mục này khỏi lịch sử')}"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>${L('Delete', 'Xoá')}</button></div>`
-    : `<div class="clip-pv-empty">${st.items.length ? L('Pick an item on the left to see its full text.', 'Chọn một mục bên trái để xem toàn văn.') : L(`Hold ${esc(st.shortcut)} in any app to open this list quickly,<br>press ${esc(st.translateShortcut)} with English text selected to translate it.`, `Giữ ${esc(st.shortcut)} ở bất kỳ app nào để mở nhanh danh sách này,<br>bấm ${esc(st.translateShortcut)} khi đang bôi đen chữ tiếng Anh để dịch.`)}</div>`;
+    : `<div class="clip-pv-empty">${L('Pick an item on the left to see its full text.', 'Chọn một mục bên trái để xem toàn văn.')}</div>`;
+  // No items yet: one how-to block across the page, no filter box and no empty preview beside it.
+  $('#clip .clip-body').classList.toggle('empty', !st.items.length);
+  $('#clipClear').disabled = !st.items.length;   // nothing to delete
   $('#clipAuto').setAttribute('aria-checked', String(!!st.autoPaste));
   $('#clipLock').setAttribute('aria-checked', String(!!st.clearOnLock));
   const rules = st.decodeRules || [];
@@ -2887,14 +3030,14 @@ document.addEventListener('mousedown', e => {
   clipPopClose();
 });
 $('#clipClear').onclick = () => {
-  const b = $('#clipClear');
-  if (!clipArmed) {
-    clipArmed = true; b.classList.add('confirm'); b.lastChild.textContent = L('Really delete?', 'Xoá thật?');
-    clipArmTimer = setTimeout(() => { clipArmed = false; b.classList.remove('confirm'); b.lastChild.textContent = L('Delete all', 'Xoá hết') }, 4000);
-    return;
-  }
-  clearTimeout(clipArmTimer); clipArmed = false; b.classList.remove('confirm'); b.lastChild.textContent = L('Delete all', 'Xoá hết');
-  clipSend({ clear: true });
+  const n = clipState?.items?.length || 0; if (!n) return;
+  aiAsk({
+    title: L(`Delete ${n} ${plural(n, 'item')} from the history?`, `Xoá ${n} mục trong lịch sử?`),
+    body: L("This can't be undone.", 'Không hoàn tác được.'),
+    go: L(`Delete ${n} ${plural(n, 'item')}`, `Xoá ${n} mục`), stay: L('Cancel', 'Huỷ'), danger: true,
+    back: $('#clipClear'),
+    run: () => clipSend({ clear: true }),
+  });
 };
 /* ↑↓ choose, ↩ pastes the chosen clip, 1–9 paste straight away, Delete removes, / jumps to the filter. */
 document.addEventListener('keydown', e => {
@@ -2914,9 +3057,19 @@ document.addEventListener('keydown', e => {
    and "+ Add filter". Row 3, only while filtering, holds the kinds that are on as removable chips (any of them matches). */
 const vaultBridge = () => window.webkit?.messageHandlers?.vault;
 let vaultItems = [], vaultKinds = new Set(), vaultSort = 'name', vaultMenuAt = null;
+/* Two separate types: Secret (Keychain, Touch ID) and Public (plain file, value shown). One tab at a time. */
+let vaultSide = LS.get('dt.vaultSide', 'secret') === 'public' ? 'public' : 'secret';
+const vaultOnSide = () => vaultItems.filter(e => !!e.pub === (vaultSide === 'public'));
+function vaultSideSet(side, focus) {
+  if (side !== vaultSide) { vaultSide = side; LS.set('dt.vaultSide', side); vaultResetFilters() }
+  vaultPaint();
+  if (focus) $(`#vaultSide [data-side=${side}]`).focus();
+}
 /* Ids match VaultKind in Swift. Kinds are told apart by the icon. */
 const VAULT_KIND = { 'api-key': ['API key', 'i-key'], token: ['Token', 'i-id'], password: [L('Password', 'Mật khẩu'), 'i-lock'],
-  connection: [L('Connection', 'Kết nối'), 'i-db'], 'private-key': [L('Private key', 'Khoá riêng'), 'i-file'], other: [L('Other', 'Khác'), 'i-hash'] };
+  connection: [L('Connection', 'Kết nối'), 'i-db'], 'private-key': [L('Private key', 'Khoá riêng'), 'i-file'], other: [L('Other', 'Khác'), 'i-hash'],
+  /* Public side (Clip/PublicVault.swift): stored in a plain file, the value is shown and copied without Touch ID. */
+  public: [L('Public', 'Công khai'), 'i-unlock'] };
 const VAULT_SORT = { name: L('Name A–Z', 'Tên A–Z'), recent: L('Recently edited first', 'Mới sửa trước') };
 const vaultFold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const vaultKd = k => `<span class="vault-kd" data-k="${esc(k)}"><svg class="i" aria-hidden="true"><use href="#${(VAULT_KIND[k] || VAULT_KIND.other)[1]}"/></svg>${esc((VAULT_KIND[k] || VAULT_KIND.other)[0])}</span>`;
@@ -2930,36 +3083,50 @@ function vaultResetFilters() { $('#vaultQ').value = ''; vaultKinds.clear() }
 /* Items passing the search and the given kinds (empty = any kind). */
 function vaultMatch(kinds) {
   const q = vaultFold($('#vaultQ').value.trim());
-  return vaultItems.filter(e => (!kinds.size || e.kinds.some(k => kinds.has(k)))
-    && (!q || vaultFold([e.name, e.note, ...e.kinds.map(k => VAULT_KIND[k]?.[0] || '')].join(' ')).includes(q)));
+  return vaultOnSide().filter(e => (!kinds.size || e.kinds.some(k => kinds.has(k)))
+    && (!q || vaultFold([e.name, e.note, e.pub ? e.value : '', ...e.kinds.map(k => VAULT_KIND[k]?.[0] || '')].join(' ')).includes(q)));
 }
 function vaultPaint() {
   for (const k of vaultKinds) if (!VAULT_KIND[k]) vaultKinds.delete(k);
   const shown = vaultMatch(vaultKinds).sort(vaultSort === 'recent' ? (a, b) => b.modified - a.modified : (a, b) => a.name.localeCompare(b.name));
   const filtered = vaultKinds.size || $('#vaultQ').value.trim();
-  heroSet('vault', { label: L('Stored', 'Đang cất'), big: vaultItems.length, unit: L(plural(vaultItems.length, 'item'), 'mục'), subs: [filtered && [L('Showing', 'Đang hiện'), shown.length], [L('Types', 'Loại'), new Set(vaultItems.flatMap(x => x.kinds)).size]], ctx: L('after a copy, the clipboard clears itself in 45 s', 'chép xong, clipboard tự xoá sau 45 giây') });
+  const side = vaultOnSide(), pubSide = vaultSide === 'public';
+  for (const b of document.querySelectorAll('#vaultSide [data-side]')) {
+    const on = b.dataset.side === vaultSide, n = vaultItems.filter(e => !!e.pub === (b.dataset.side === 'public')).length;
+    b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; b.querySelector('.n').textContent = n || '';
+  }
+  $('#vault').dataset.side = vaultSide;
+  { const b = $('#vaultSide [aria-selected=true]'), ind = $('#vaultSide .ind'); if (b && b.offsetWidth) { ind.style.left = b.offsetLeft + 'px'; ind.style.width = b.offsetWidth + 'px' } }
+  heroSet('vault', { label: pubSide ? L('Public', 'Công khai') : L('Stored', 'Đang cất'), big: side.length, unit: L(plural(side.length, 'item'), 'mục'),
+    subs: [filtered && [L('Showing', 'Đang hiện'), shown.length], !pubSide && [L('Types', 'Loại'), new Set(side.flatMap(x => x.kinds)).size]],
+    ctx: pubSide ? L('shown here, copied without Touch ID', 'hiện ở đây, chép không cần Touch ID') : L('after a copy, the clipboard clears itself in 45 s', 'chép xong, clipboard tự xoá sau 45 giây') });
   const picked = [...vaultKinds], base = vaultMatch(new Set());
-  $('.vault-bar').hidden = !vaultItems.length;   // nothing to sort or filter yet
+  $('.vault-bar').hidden = !side.length;   // nothing to sort or filter yet
+  // Public items have one type, so there is nothing to filter by.
+  $('#vaultAddFilter').closest('.dd').hidden = pubSide; $('.vault-sep').hidden = pubSide;
   const sb = $('#vaultSortBtn');
   sb.querySelector('span').textContent = VAULT_SORT[vaultSort]; sb.setAttribute('aria-label', L('Sort: ', 'Sắp xếp: ') + VAULT_SORT[vaultSort]);
   const fb = $('#vaultAddFilter');
   fb.classList.toggle('on', picked.length > 0);
   fb.setAttribute('aria-label', L('Add filter by type', 'Thêm bộ lọc theo loại') + (picked.length ? L(', filtering by ', ', đang lọc ') + picked.map(k => VAULT_KIND[k][0]).join(', ') : ''));
   // Default "All": the filter is off. Adding a kind replaces it; "Clear filter" or "All" in the list brings it back.
-  $('#vaultChips').innerHTML = !vaultItems.length ? '' : !picked.length
+  $('#vaultChips').innerHTML = !side.length || pubSide ? '' : !picked.length
     ? `<button type="button" class="all" aria-label="${L('Showing all types. Open the list to filter', 'Đang hiện tất cả loại. Mở danh sách để lọc')}">${L('All', 'Tất cả')}</button>`
     : picked.map(k => `<button type="button" class="vault-kd" data-k="${k}" aria-label="${L('Remove filter', 'Gỡ bộ lọc')} ${esc(VAULT_KIND[k][0])}"><svg class="i" aria-hidden="true"><use href="#${VAULT_KIND[k][1]}"/></svg>${esc(VAULT_KIND[k][0])}<span class="x" aria-hidden="true">×</span></button>`).join('')
       + `<button type="button" class="clear">${L('Clear filter', 'Bỏ lọc')}</button>`;
   const day = ms => ms ? new Date(ms).toLocaleDateString(LOC, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
-  $('#vaultList').innerHTML = shown.length ? shown.map(e => `<li class="vault-row" data-name="${esc(e.name)}">
-      <span class="tx"><span class="l1"><span class="nm" title="${esc(e.name)}">${esc(e.name)}</span><span class="kds">${e.kinds.map(vaultKd).join('')}</span></span>
-        <span class="sub" title="${esc(e.note)}">${esc([e.note, e.modified && L('Edited ', 'Sửa ') + day(e.modified)].filter(Boolean).join(' · '))}</span></span>
+  const rows = list => list.map(e => `<li class="vault-row" data-name="${esc(e.name)}">
+      <span class="tx"><span class="l1"><span class="nm" title="${esc(e.name)}">${esc(e.name)}</span><span class="kds">${e.pub ? '' : e.kinds.map(vaultKd).join('')}</span></span>
+        <span class="sub" title="${esc(e.pub ? e.value : e.note)}">${e.pub ? `<span class="val">${esc(e.value)}</span>${e.note ? ' · ' + esc(e.note) : ''}` : esc([e.note, e.modified && L('Edited ', 'Sửa ') + day(e.modified)].filter(Boolean).join(' · '))}</span></span>
       <span class="act"><button class="btn sm pri" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy', 'Chép')}</button>
         <button class="btn sm icon-only star${e.star ? ' on' : ''}" type="button" data-act="star" aria-pressed="${e.star ? 'true' : 'false'}" aria-label="${e.star ? L('Remove star from', 'Bỏ sao') : L('Star', 'Gắn sao')} ${esc(e.name)}"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
-        <button class="btn sm icon-only" type="button" data-act="edit" aria-label="${L('Edit', 'Sửa')} ${esc(e.name)}" title="${L('Edit type, note or value', 'Sửa loại, ghi chú hoặc giá trị')}"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button>
-        <button class="btn sm icon-only" type="button" data-act="remove" aria-label="${L('Delete', 'Xoá')} ${esc(e.name)}" title="${L('Delete', 'Xoá')}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></span></li>`).join('')
-    : `<li class="vault-empty">${vaultItems.length ? `${L('No matches.', 'Không mục nào khớp.')}<br><button class="btn sm" type="button" data-act="reset">${L('Show all', 'Xem tất cả')}</button>`
-      : `${L('The vault is empty.', 'Két chưa có mục nào.')}<br><button class="btn sm" type="button" data-act="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${L('Add the first item…', 'Thêm mục đầu tiên…')}</button>`}</li>`;
+        <button class="btn sm icon-only" type="button" data-act="edit" aria-label="${L('Edit', 'Sửa')} ${esc(e.name)}" title="${e.pub ? L('Edit value or note', 'Sửa giá trị hoặc ghi chú') : L('Edit type, note or value', 'Sửa loại, ghi chú hoặc giá trị')}"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+        <button class="btn sm icon-only" type="button" data-act="remove" aria-label="${L('Delete', 'Xoá')} ${esc(e.name)}" title="${L('Delete', 'Xoá')}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></span></li>`).join('');
+  const addPub = `<button class="btn sm" type="button" data-act="add-public"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${L('Add public key…', 'Thêm public key…')}</button>`;
+  $('#vaultList').innerHTML = shown.length ? rows(shown)
+    : side.length ? `<li class="vault-empty">${L('No matches.', 'Không mục nào khớp.')}<br><button class="btn sm" type="button" data-act="reset">${L('Show all', 'Xem tất cả')}</button></li>`
+    : pubSide ? `<li class="vault-empty">${L('No public items yet: public keys, wallet addresses, account ids.', 'Chưa có mục công khai nào: public key, địa chỉ ví, mã tài khoản.')}<br>${addPub}</li>`
+    : `<li class="vault-empty">${L('No secrets yet.', 'Chưa có bí mật nào.')}<br><button class="btn sm" type="button" data-act="add"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${L('Add the first item…', 'Thêm mục đầu tiên…')}</button></li>`;
   if (vaultMenuAt) vaultMenuFill();
 }
 /* The "Sort" and "Add filter" lists, drawn like the other dropdowns (.dd-list). The filter list stays open so
@@ -3041,6 +3208,7 @@ $('#vaultChips').addEventListener('click', e => {
 });
 /* Search hint: example names are typed into the placeholder, then erased, in a loop, while the box is empty and the
    Vault tab is open. Only the placeholder changes, so nothing moves on screen. Reduced motion: a fixed example. */
+const VAULT_PUB_HINTS = ['TRON_ADDR', 'ssh-ed25519', L('wallet', 'ví'), 'PUBKEY'];
 const VAULT_HINTS = ['GITHUB_TOKEN', L('password', 'mật khẩu'), 'DATABASE_URL', 'api key', 'OPENAI'];
 let vaultHintTimer = 0;
 function vaultHint(on) {
@@ -3051,12 +3219,12 @@ function vaultHint(on) {
   const step = () => {
     if (document.body.dataset.tab !== 'vault') return vaultHint(false);
     if (q.value) { q.placeholder = L('Search the vault', 'Tìm trong Két'); vaultHintTimer = setTimeout(step, 600); return }
-    const word = VAULT_HINTS[w];
+    const hints = vaultSide === 'public' ? VAULT_PUB_HINTS : VAULT_HINTS, word = hints[w % hints.length];
     i += del ? -1 : 1;
     q.placeholder = word.slice(0, i) + (del && !i ? '' : '▏');
     let wait = del ? 44 : 106;   // 20% slower than the first cut: easier to read
     if (!del && i >= word.length) { del = true; wait = 1875 }
-    else if (del && i <= 0) { del = false; w = (w + 1) % VAULT_HINTS.length; wait = 440 }
+    else if (del && i <= 0) { del = false; w = (w + 1) % 60; wait = 440 }
     vaultHintTimer = setTimeout(step, wait);
   };
   step();
@@ -3064,6 +3232,7 @@ function vaultHint(on) {
 $('#vaultList').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'add') return vaultSend({ add: true });
+  if (b.dataset.act === 'add-public') return vaultSend({ add: 'public' });
   if (b.dataset.act === 'reset') { vaultResetFilters(); vaultPaint(); return $('#vaultQ').focus() }
   const name = b.closest('.vault-row')?.dataset.name; if (name) vaultSend({ [b.dataset.act]: name });
 });
@@ -3072,7 +3241,11 @@ $('#vaultList').addEventListener('dblclick', e => {
   const name = e.target.closest('.vault-row')?.dataset.name;
   if (name) vaultSend({ copy: name });
 });
-$('#vaultAdd').onclick = () => vaultSend({ add: true });
+$('#vaultAdd').onclick = () => vaultSend({ add: vaultSide === 'public' ? 'public' : true });
+$('#vaultSide').addEventListener('click', e => { const b = e.target.closest('[data-side]'); if (b) vaultSideSet(b.dataset.side) });
+$('#vaultSide').addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); vaultSideSet(vaultSide === 'public' ? 'secret' : 'public', true) }
+});
 $('#vaultQ').oninput = vaultPaint;
 $('#vaultQ').addEventListener('keydown', e => {
   if (e.key === 'Enter') { const b = $('#vaultList [data-act=copy]'); if (b) { e.preventDefault(); b.click() } }
@@ -3136,11 +3309,36 @@ function hlSpan(days) {
   if (days < 730) return L(`${hlN(days / 30.4, 0)} months`, `${hlN(days / 30.4, 0)} tháng`);
   return L(`${hlN(days / 365, 1)} years`, `${hlN(days / 365, 1)} năm`);
 }
+/* SSD life left, one answer for the card and Details: days, and the sum behind it, step by step.
+   From the real pace of writing (average of up to 30 days); before an hour of readings, from powered-on hours. */
+function hlSsdLife(z, d) {
+  if (!z || !(z.percentUsed > 0) || z.percentUsed >= 100) return null;
+  const left = 100 - z.percentUsed, tb = z.unitsWritten * 512000 / 1e12, perPct = tb / z.percentUsed, hrs = d.ssdPowerHoursLeft;
+  const worst = hrs != null ? [L(`For comparison, powered on 24/7 at its average since new: ${hlN(z.powerOnHours, 0)} h ÷ ${z.percentUsed}% × ${left}% ≈ ${hlN(hrs, 0)} h ≈ ${hlSpan(hrs / 24)}. That is the low end.`,
+                                 `Để so sánh, nếu bật 24/24 với nhịp trung bình từ lúc mới: ${hlN(z.powerOnHours, 0)} giờ ÷ ${z.percentUsed}% × ${left}% ≈ ${hlN(hrs, 0)} giờ ≈ ${hlSpan(hrs / 24)}. Đây là mức thấp.`)] : [];
+  if (d.ssdDaysLeftByWrites != null) {
+    const avg = d.ssdAvgPerDay, n = d.ssdAvgDays;
+    return { days: d.ssdDaysLeftByWrites, pctDays: perPct * 1000 / avg, byWrites: true, short: n < 7, calc: [
+      L(`1% of wear: ${hlN(tb, 1)} TB written ÷ ${z.percentUsed}% worn ≈ ${hlN(perPct, 1)} TB`, `1% mòn: đã ghi ${hlN(tb, 1)} TB ÷ đã mòn ${z.percentUsed}% ≈ ${hlN(perPct, 1)} TB`),
+      L(`Writes per day: ≈ ${hlGB(avg, 0)}, average of ${hlN(n, 1)} days of readings`, `Ghi mỗi ngày: ≈ ${hlGB(avg, 0)}, trung bình ${hlN(n, 1)} ngày đo`),
+      // In days, not months: multiplying the rounded figure by hand must give the same answer.
+      L(`Time for 1%: ${hlN(perPct, 1)} TB ÷ ${hlGB(avg, 0)} a day ≈ ${hlN(perPct * 1000 / avg, 0)} days`, `Thời gian mòn 1%: ${hlN(perPct, 1)} TB ÷ ${hlGB(avg, 0)} mỗi ngày ≈ ${hlN(perPct * 1000 / avg, 0)} ngày`),
+      L(`Left: ${left} × ${hlN(perPct * 1000 / avg, 0)} days ≈ ${hlSpan(d.ssdDaysLeftByWrites)}`, `Còn lại ${left}%: ${left} × ${hlN(perPct * 1000 / avg, 0)} ngày ≈ ${hlSpan(d.ssdDaysLeftByWrites)}`),
+      ...worst] };
+  }
+  if (hrs == null) return null;
+  const h = HL_HOURS_PER_DAY[HL_USE];
+  return { days: hrs / h, calc: [
+    L(`1% of wear: ${hlN(z.powerOnHours, 0)} h powered on ÷ ${z.percentUsed}% worn ≈ ${hlN(z.powerOnHours / z.percentUsed, 0)} h`, `1% mòn: máy đã bật ${hlN(z.powerOnHours, 0)} giờ ÷ đã mòn ${z.percentUsed}% ≈ ${hlN(z.powerOnHours / z.percentUsed, 0)} giờ`),
+    L(`Left: ${left}% ≈ ${hlN(hrs, 0)} h`, `Còn lại: ${left}% ≈ ${hlN(hrs, 0)} giờ`),
+    L(`Assuming ${h} h a day: ≈ ${hlSpan(hrs / h)}. After an hour of readings this uses the real writes per day.`, `Giả định ${h} giờ/ngày: ≈ ${hlSpan(hrs / h)}. Sau 1 giờ đo sẽ tính theo lượng ghi thật mỗi ngày.`)] };
+}
 /* Card pictures. Each card shows one picture and one number; every other figure is under Details….
    Battery: the battery itself shrinks next to a dashed outline of its size when new, so it never reads as the charge level.
    SSD: a drive stick, the worn share hatched. Memory: a RAM stick filled to what is in use, swap spilling out beside it. */
-const hlViz = (svg, big, unit, label, warns = []) => `<div class="hl-viz">${svg}<div class="txt"><b>${big}<small>${unit}</small></b><span>${label}</span></div>${warns.length
-  ? `<p class="hl-warn"><span aria-hidden="true">! </span>${warns.join(' · ')}</p>` : ''}</div>`;
+/* A warning is told once, in the banner above; the card only marks it ("!" beside the number, the words on hover). */
+const hlViz = (svg, big, unit, label, warns = []) => `<div class="hl-viz">${svg}<div class="txt"><b>${big}<small>${unit}</small>${warns.length
+  ? `<span class="hl-mark" title="${hlE(warns.join(' · '))}"><span aria-hidden="true">!</span><span class="vh">${hlE(warns.join(' · '))}</span></span>` : ''}</b><span>${label}</span></div></div>`;
 function hlBatterySvg(cap, low) {
   const w = Math.max(20, 112 * Math.min(100, cap) / 100);
   return `<svg viewBox="0 0 124 50" role="img" aria-label="${hlE(L(`The battery now holds ${cap}% of what it held new`, `Pin giờ chỉ chứa được ${cap}% so với lúc mới`))}" data-lv="${low ? 'warn' : 'ok'}">
@@ -3223,10 +3421,10 @@ function healthPaint(x) {
   } else {
     const writeHigh = d.ssdPerDay != null && d.ssdPerDay > t.ssdWriteGBPerDay;
     ssdEl.dataset.lv = cardLv('ssd');
-    const lifeDays = d.ssdDaysLeft ?? (d.ssdPowerHoursLeft != null ? d.ssdPowerHoursLeft / HL_HOURS_PER_DAY[HL_USE] : null);
+    const life = hlSsdLife(x2, d);
     ssdEl.querySelector('.hl-body').innerHTML = hlViz(hlSsdSvg(x2.percentUsed), x2.percentUsed, '%', L('worn', 'đã mòn'),
       cardWarns('ssd'))
-      + (lifeDays != null ? `<p class="hl-sub">${L(`≈ ${hlSpan(lifeDays)} left`, `Còn ≈ ${hlSpan(lifeDays)}`)}</p>` : '');
+      + (life ? `<p class="hl-sub">${L(`≈ ${hlSpan(life.days)} left`, `Còn ≈ ${hlSpan(life.days)}`)} · <button type="button" class="hl-how" data-metric="life" aria-haspopup="dialog">${L('How it is worked out', 'Cách tính')}</button></p>` : '');
   }
 
   // Memory and swap
@@ -3403,12 +3601,21 @@ function hlMetrics(x) {
       what: L('Every write wears the SSD a little.', 'Mỗi lần ghi làm SSD mòn đi một chút.'),
       normal: L(`Under ${t.ssdWriteGBPerDay} GB a day.`, `Dưới ${t.ssdWriteGBPerDay} GB mỗi ngày.`),
       fix: [L('Find the apps that write most (list below).', 'Tìm app ghi nhiều nhất (bảng bên dưới).'), L('Move Docker, databases and logs to an external disk.', 'Chuyển Docker, database, log sang ổ ngoài.'), L('High swap writes too: quit heavy apps.', 'Swap cao cũng ghi SSD: tắt bớt app nặng.')], act: HL_ACT.writers() });
-    const daysLeft = d.ssdDaysLeft ?? (d.ssdPowerHoursLeft != null ? d.ssdPowerHoursLeft / HL_HOURS_PER_DAY[HL_USE] : null);
-    if (daysLeft != null) m({ id: 'life', group: 'ssd', uses: ['server'], name: L('SSD life left', 'SSD còn dùng được'), value: `≈ ${hlSpan(daysLeft)}`,
-      lv: daysLeft < 3 * 365 ? 'warn' : 'ok',
-      what: d.ssdDaysLeft != null ? L('From how fast the wear moved in the last 30 days.', 'Tính theo tốc độ mòn 30 ngày qua.') : both(d.ssdPowerHoursLeft),
+    const life = hlSsdLife(z, d);
+    if (life) m({ id: 'life', group: 'ssd', uses: ['server'], name: L('SSD life left', 'SSD còn dùng được'), value: `≈ ${hlSpan(life.days)}`,
+      lv: life.days < 3 * 365 ? 'warn' : 'ok', calc: life.calc,
+      what: (life.byWrites ? L('If you keep writing as much as now.', 'Nếu vẫn ghi nhiều như hiện nay.') : L('From its wear since new.', 'Tính theo độ mòn từ lúc mới.'))
+        + (life.short ? L(' Under a week of readings so far, so this can still move a lot.', ' Mới đo chưa đủ một tuần nên số này còn thay đổi nhiều.') : '')
+        + L(' An estimate: the SSD reports wear in whole percents.', ' Đây là ước lượng: SSD chỉ báo độ mòn theo từng 1%.'),
       normal: L('Several years. The SSD is soldered: when it wears out, the board is replaced.', 'Vài năm trở lên. SSD hàn trên bo: mòn hết là thay cả bo.'),
       fix: [L('Write less: find the apps that write most.', 'Giảm ghi: tìm app ghi nhiều nhất.'), L('Move heavy writes to an external disk.', 'Chuyển phần ghi nặng sang ổ ngoài.')], act: HL_ACT.writers() });
+    // What the write rate means if it carries on. 1% of wear ≈ bytes written so far ÷ Percentage Used: this disk's
+    // own figure, so an estimate (ước lượng), not the maker's rating.
+    const perPct = z.percentUsed > 0 ? z.unitsWritten * 512000 / z.percentUsed : null;
+    if (perPct) m({ id: 'wearpace', group: 'ssd', uses: [], name: L('1% of wear', '1% mòn'), value: L(`≈ ${hlN(perPct / 1e12, 1)} TB written`, `≈ ${hlN(perPct / 1e12, 1)} TB ghi`), lv: 'info',
+      chip: life?.byWrites ? hlTxt(L(`+1% in ≈ ${hlSpan(life.pctDays)}`, `+1% sau ≈ ${hlSpan(life.pctDays)}`)) : null,
+      what: L('How much this SSD writes for each 1% of wear, from what it wrote so far. The steps are under “SSD life left”.', 'SSD này ghi chừng đó thì mòn thêm 1%, tính từ lượng đã ghi tới nay. Các bước tính nằm ở mục “SSD còn dùng được”.'),
+      normal: L('Only to know.', 'Chỉ để biết.') });
     if (z.unsafeShutdowns != null) m({ id: 'unsafe', group: 'ssd', uses: ['server'], name: L('Unsafe shutdowns', 'Tắt máy đột ngột'), value: hlN(z.unsafeShutdowns, 0), lv: 'info',
       chip: z.powerCycles > 0 ? hlTxt(L(`${hlN(z.unsafeShutdowns / z.powerCycles * 100, 0)}% of starts`, `${hlN(z.unsafeShutdowns / z.powerCycles * 100, 0)}% số lần bật`)) : null,
       what: L('Power cuts and forced shutdowns (holding the power button).', 'Mất điện và tắt nguồn cưỡng bức (giữ nút nguồn).'),
@@ -3432,6 +3639,16 @@ function hlMetrics(x) {
     what: L('How much memory was written to the SSD in the last 24 h.', 'Lượng bộ nhớ đẩy xuống SSD trong 24 giờ qua.'),
     normal: L(`Under ${t.swapOutGBPerDay} GB a day.`, `Dưới ${t.swapOutGBPerDay} GB mỗi ngày.`),
     fix: [L('Find the apps using most RAM and quit or restart them.', 'Tìm app tốn RAM nhất, tắt hoặc mở lại.'), L('Give Docker less memory if it runs.', 'Giảm RAM cấp cho Docker nếu đang chạy.')], act: HL_ACT.ram() });
+  // If swap-out carries on at this pace: the last 24 h, else the average since the restart.
+  const swapDay = d.swapOutPerDay != null ? d.swapOutPerDay * GIB : s.swapouts / Math.max(upDays, 1 / 24);
+  const wearPct = z?.percentUsed > 0 ? z.unitsWritten * 512000 / z.percentUsed : null;
+  if (swapDay > 0) m({ id: 'swappace', group: 'mem', uses: [], name: L('At this pace', 'Nhịp độ này'),
+    value: L(`1 TB in ≈ ${hlSpan(1e12 / swapDay)}`, `1 TB sau ≈ ${hlSpan(1e12 / swapDay)}`), lv: 'info',
+    chip: wearPct ? hlTxt(L(`+1% SSD wear in ≈ ${hlSpan(wearPct / swapDay)}`, `SSD mòn thêm 1% sau ≈ ${hlSpan(wearPct / swapDay)}`)) : null,
+    what: L(`${hlGB(swapDay / GIB, 0)} a day${d.swapOutPerDay == null ? ' (average since restart)' : ''}. Swap writes straight to the SSD: it wears it (soldered: a worn SSD means a new board) and slows apps.`,
+            `${hlGB(swapDay / GIB, 0)} mỗi ngày${d.swapOutPerDay == null ? ' (trung bình từ lần khởi động)' : ''}. Swap ghi thẳng xuống SSD: làm SSD mòn (hàn trên bo, hỏng là thay cả bo) và làm app chậm.`),
+    normal: L('Swapping now and then is fine; tens of GB a day for days is not.', 'Thỉnh thoảng swap không sao; vài chục GB mỗi ngày kéo dài nhiều ngày thì nên giảm.'),
+    fix: [L('Give Docker less memory.', 'Giảm RAM cấp cho Docker.'), L('Quit heavy apps and tabs.', 'Đóng app và tab nặng.'), L('Restart every few days.', 'Khởi động lại vài ngày một lần.')] });
   if (s.swapins > 0 || s.swapouts > 0) m({ id: 'swapboot', group: 'mem', uses: [], name: L('Swap since restart', 'Swap từ lần khởi động'), value: `↓ ${hlGB(s.swapouts / GIB, 0)} · ↑ ${hlGB(s.swapins / GIB, 0)}`, lv: 'info',
     chip: s.ramTotal > 0 ? hlTxt(L(`↓ ${hlN(s.swapouts / s.ramTotal, 1)}× the RAM`, `↓ bằng ${hlN(s.swapouts / s.ramTotal, 1)} lần RAM`)) : null,
     what: L('↓ written out to the SSD, ↑ read back into RAM, since the last restart.', '↓ đẩy xuống SSD, ↑ đọc lại vào RAM, tính từ lần khởi động gần nhất.'),
@@ -3471,7 +3688,7 @@ function hlWatchPaint(x) {
     const [ic, word] = HL_LV[mt.lv], off = mt.lv === 'warn' || mt.lv === 'bad';
     return `<li data-lv="${mt.lv}"><button type="button" class="hl-w-row" data-metric="${mt.id}" title="${hlE(mt.what)}" aria-haspopup="dialog">
       <span class="ic" aria-hidden="true">${ic}</span><span class="k">${hlE(mt.name)}</span><span class="v"><span class="vh">${word()}: </span>${hlE(mt.value)}</span></button>
-      ${off ? `<div class="fix"><span>${hlE(mt.hint || mt.fix?.[0] || '')}</span>${hlActBtn(mt)}</div>` : ''}</li>`;
+      ${off && mt.act ? `<div class="fix">${hlActBtn(mt)}</div>` : ''}</li>`;
   }).join('');
 }
 
@@ -3484,6 +3701,7 @@ function hlDetailBlocks(group, focus) {
       <header><span class="k">${hlE(mt.name)}</span><b>${hlE(mt.value)}</b>${hlChip(mt) || `<span class="st"><span aria-hidden="true">${ic}</span> ${word()}</span>`}</header>
       <div class="more"><div><p class="what">${hlE(mt.what)}</p>
       ${mt.ref ? `<p class="norm"><span>${L('Compared with', 'So với mốc chung')}</span>${hlE(mt.ref)}</p>` : ''}
+      ${mt.calc ? `<div class="norm"><span>${L('How it is worked out', 'Cách tính')}</span><ol class="calc">${mt.calc.map(c => `<li>${hlE(c)}</li>`).join('')}</ol></div>` : ''}
       ${mt.normal ? `<p class="norm"><span>${L('Normal', 'Bình thường')}</span>${hlE(mt.normal)}</p>` : ''}</div></div>
       ${off && mt.fix?.length ? `<div class="todo"><span>${L('What to do now', 'Cần làm ngay')}</span><ol>${mt.fix.map(f => `<li>${hlE(f)}</li>`).join('')}</ol>${hlActBtn(mt, 'btn sm pri')}</div>` : ''}
     </section>`;
@@ -3757,7 +3975,11 @@ function nowShow(msg, actions) {
   $('#nowState').hidden = false;
   $('#nowMsg').textContent = msg;
   $('#nowActs').hidden = !actions;
+  const off = serverOff();
+  $('#nowOn').hidden = !off; $('#nowRetry').hidden = $('#nowRestart').hidden = off;
 }
+/* Turned off on purpose (the state after a new install) is not a fault: one button turns it on, right here. */
+const nowOffMsg = () => L('The NOW server is off. It reads your Claude projects and sessions on this Mac only.', 'Server NOW đang tắt. Nó đọc dự án và phiên Claude, chỉ trên máy này.');
 async function nowWake() {
   const view = nowTabView();
   if (!nowPanel || !view || (nowLive && nowView === view) || !nowBridge()) return;
@@ -3771,6 +3993,9 @@ async function nowWake() {
   if (seq !== nowSeq) return;   // left the tab while it was opening: nowSleep already closed it
   nowBusy = false;
   if (!nowPanel || !nowTabView()) { if (up) nowBridge().postMessage('close'); return }
+  if (!up) { await appLoad(); heroAi() }
+  if (seq !== nowSeq || !nowTabView()) return;
+  if (!up && serverOff()) return nowShow(srvWhy(appState.problem) || nowOffMsg(), true);
   if (!up) return nowShow(L('The NOW server is not running, so there is no project or Claude session data yet.', 'Server NOW chưa chạy nên chưa có số liệu dự án và phiên Claude.'), true);
   nowLive = true; nowView = view;
   $('#nowState').hidden = true;
@@ -3784,6 +4009,12 @@ function nowSleep() {
   $('#nowState').hidden = true;
 }
 $('#nowRetry').onclick = () => nowWake();
+$('#nowOn').onclick = async () => {
+  nowShow(L('Turning on the NOW server…', 'Đang bật server NOW…'), false);
+  const s = await appSend({ server: true });
+  if (s?.error) return nowShow(appErrText(s), true);
+  nowWake();
+};
 
 /* AI port: the page is file:// and cannot fetch localhost. The app bridge calls /api/ai.
    Config is the board: shelf on the left, the port on the right. Drag is a shortcut; each node has a button. */
@@ -4515,6 +4746,15 @@ async function aiLoad() {
   $('#aiBoard').hidden = down;
   if (down) {
     aiData = null;
+    await appLoad();
+    if (seq !== aiSeq || document.body.dataset.tab !== 'aiport') return;
+    if (serverOff()) {
+      heroSet('aiport', { title: L('AI port', 'Cổng AI'), label: 'NOW', empty: L('NOW is off', 'NOW đang tắt'), subs: [] });
+      $('#aiMsg').className = '';
+      $('#aiMsg').innerHTML = `<p>${srvWhy(appState.problem) || L('The AI port is part of the NOW server, which is off.', 'Cổng AI nằm trong server NOW, mà server đang tắt.')}</p><button type="button" class="btn pri" id="aiOn">${L('Turn on server', 'Bật server')}</button>`;
+      $('#aiOn').onclick = async () => { $('#aiOn').disabled = true; $('#aiOn').textContent = L('Turning on…', 'Đang bật…'); await appSend({ server: true }); aiLoad() };
+      return;
+    }
     heroSet('aiport', { title: L('AI port', 'Cổng AI'), label: L('Plugged in', 'Đang cắm'), empty: L("NOW isn't responding", 'NOW chưa trả lời'), ctx: L('the server usually comes back within a few seconds', 'server thường lên lại sau vài giây') });
     $('#aiMsg').className = 'ai-err';
     $('#aiMsg').innerHTML = `<p>${L('The NOW server is not running, so the AI port has nothing to configure.', 'Server NOW chưa chạy nên cổng AI chưa cấu hình được.')}</p><button type="button" class="btn" id="aiRetry">${L('Retry', 'Thử lại')}</button>`;
@@ -4572,7 +4812,7 @@ async function aiVaultLoad(p) {
   let rows = [];
   try { rows = await vaultBridge()?.postMessage('list') || [] } catch { rows = [] }
   if ($('#aiEditForm').dataset.id !== p.id || $('#aiEditBack').hidden) return;
-  aiVaultItems = rows.map(r => r && r.name).filter(Boolean);
+  aiVaultItems = rows.filter(r => r && !r.pub).map(r => r.name);   // public items are never API keys
   if (typeof p.vault !== 'string' && aiVaultItems.includes(p.apiKeyEnv) && $('#aiVaultName').value === '' && aiEditSnapNow() === aiEditSnap) {
     $('#aiVaultName').value = p.apiKeyEnv;
     aiEditSnap = aiEditSnapNow();
@@ -4698,7 +4938,7 @@ function placeInd(G) {
 function placeInds() { Object.values(GROUPS).forEach(placeInd); SLIDES.forEach(placeSlide) }
 /* Show the card that holds `el` (paste shortcuts, "/" focus). */
 function showGroupOf(el) { const sec = el.closest('.cards > .tool'), page = el.closest('main'); if (sec && page) setGroup(page.id, sec.dataset.group) }
-document.querySelectorAll('main .subtabs').forEach(bar => {
+document.querySelectorAll('main .subtabs:not(.own)').forEach(bar => {
   const page = bar.closest('main'), secs = [...page.querySelectorAll('.cards > .tool')], names = [];
   for (const sec of secs) if (!names.includes(sec.dataset.group)) names.push(sec.dataset.group);
   const ind = document.createElement('span'); ind.className = 'ind'; ind.setAttribute('aria-hidden', 'true'); bar.appendChild(ind);
@@ -4723,8 +4963,10 @@ addEventListener('resize', placeInds);
 const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#playground': 'playground', '#settings': 'set' };
 const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', playground: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
-const GRP_HEAD = { dev: [L('Developer', 'Lập trình'), L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
-let setSec = 'lang';
+const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
+ L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
+const appCtl = () => window.webkit?.messageHandlers?.app;
+let setSec = appCtl() ? 'app' : 'lang';   // General needs the app: permissions, login item, quit
 // Every section opens on its first page: nothing remembers where the user was.
 const firstOf = g => Object.keys(TAB_GRP).find(k => TAB_GRP[k] === g);
 const tabFromHash = () => location.hash === '#dev' ? 'ts' : (location.hash === '#ai-node' || location.hash.startsWith('#ai-key-') || location.hash.startsWith('#ai-edit-')) ? 'aiport' : HASH_TAB[location.hash] || null;
@@ -4738,7 +4980,7 @@ $('#subnav').addEventListener('click', e => {
   if (a.dataset.sec) { setSec = a.dataset.sec; goTab('set'); return }
   goTab(a.dataset.tab);
 });
-$('#setBtn').onclick = () => { setSec = 'lang'; goTab('set') };
+$('#setBtn').onclick = () => { setSec = appCtl() ? 'app' : 'lang'; goTab('set') };
 window.addEventListener('hashchange', () => { const t = tabFromHash(); if (!t) return; if (setTab(t) === false) history.replaceState(null, '', '#ai-node') });
 
 /* ================= TIMESTAMP PAGE ================= */
@@ -7158,6 +7400,13 @@ function palTools() {
       list.push(palGo(sec.dataset.glabel, title, ic, () => { goTab(t); setGroup(t, sec.dataset.group) }));
     }
   }
+  if (appCtl()) {
+    const general = L('General', 'Chung');
+    list.push(palGo(L('Permissions and startup', 'Quyền và khởi động'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }),
+      palGo(L('About Dev Tools: what it put on this Mac', 'Giới thiệu Dev Tools: đã cài gì lên máy'), L('Settings', 'Cài đặt'), 'i-info', () => { setSec = 'about'; goTab('set') }),
+      palGo(L('Quit Dev Tools', 'Thoát Dev Tools'), general, 'i-x', () => appSend({ quit: true })),
+      palGo(L('Turn off completely…', 'Tắt hẳn…'), general, 'i-x', () => { setSec = 'app'; goTab('set'); appAskOff() }));
+  }
   return list;
 }
 function palAnswers(q) {
@@ -7431,6 +7680,79 @@ function usagePaint(u) {
         [[L('App', 'App')], [L('Selections', 'Lần'), 1]], sel.apps.map(a => [a.key, nInt(a.n)]))}</div>
     </div>`;
 }
+/* Settings › Usage, first card: memory of each part of Dev Tools, with the switch that stops it. The rows are built once
+   and then only their numbers change, so a switch keeps the keyboard focus while the numbers refresh. */
+let mem = null, memGen = 0, memBusy = '';
+const MEM_PARTS = () => [
+  ['server', L('NOW server', 'Server NOW'), () => L('AI tab, AI port and MCP. Off: Claude Haiku and OpenRouter stop translating.', 'Tab AI, cổng AI và MCP. Tắt thì Claude Haiku và OpenRouter ngừng dịch.')],
+  ['panel', L('Keep this window in memory', 'Giữ cửa sổ này trong bộ nhớ'), () => memOn('panel')
+    ? L('Stays in memory after you close it, so it opens at once.', 'Đóng rồi vẫn giữ trong bộ nhớ, để lần sau mở ngay.')
+    : L('In use because the window is open. Freed 15 seconds after you close it; what you typed is kept.', 'Đang tốn vì cửa sổ đang mở. Đóng lại 15 giây thì trả bộ nhớ, chữ đang gõ vẫn còn.')],
+  ['health', L('Mac Health readings', 'Đo sức khoẻ máy'), () => L(`Measures for a few seconds every ${mem.healthEvery} minutes, then exits.`, `Cứ ${mem.healthEvery} phút đo vài giây rồi thoát.`)],
+  ['app', L('Menu bar app', 'App thanh menu'), () => L('Always runs while Dev Tools is open.', 'Luôn chạy khi Dev Tools đang mở.')],
+  ['widget', L('Desktop widget', 'Widget màn hình nền'), () => L('To stop it, remove the widget from the desktop.', 'Muốn tắt, gỡ widget khỏi màn hình nền.')],
+];
+const MEM_IN = () => [
+  ['clip', L('Clipboard history', 'Lịch sử clipboard'), () => L('Off: what you copy is not recorded.', 'Tắt thì không ghi những gì bạn chép.')],
+  ['decode', L('Show when text is selected', 'Tự hiện khi bôi đen'), () => L('The small button next to the pointer.', 'Nút nhỏ cạnh con trỏ.')],
+];
+const memOn = id => ({ server: !!appState?.server, panel: !!mem.keepPanel, health: !!mem.health, clip: !clipState?.paused, decode: !!clipState?.autoDecode })[id];
+function memRow([id, name], sized) {
+  const sw = id !== 'app' && id !== 'widget', t = sw ? 'label' : 'div';
+  return `<div class="mem-row" data-part="${id}"><${t} class="t"${sw ? ` for="mem-${id}"` : ''}><b>${esc(name)}</b><small></small></${t}>`
+    + (sized ? '<span class="tr" aria-hidden="true"><span></span></span><span class="n"></span>' : '')
+    + (sw ? `<button class="tgl" type="button" role="switch" aria-checked="false" id="mem-${id}"></button>` : '<span class="sp"></span>') + '</div>';
+}
+function memPaint() {
+  if (!mem) return;
+  if (!$('#memParts').children.length) {
+    $('#memParts').innerHTML = MEM_PARTS().map(r => memRow(r, true)).join('')
+      + `<div class="mem-row" data-part="total"><div class="t"><b>${L('Total now', 'Tổng lúc này')}</b></div><span class="n"></span><span class="sp"></span></div>`
+      + `<div class="mem-row" data-part="resting" hidden><div class="t"><b>${L('Total with the window closed', 'Tổng khi đóng cửa sổ')}</b><small>${L('Measured the last time it was freed.', 'Đo ở lần trả bộ nhớ gần nhất.')}</small></div><span class="n"></span><span class="sp"></span></div>`;
+    $('#memIn').innerHTML = MEM_IN().map(r => memRow(r, false)).join('');
+  }
+  const max = Math.max(1, ...Object.values(mem.mb)), row = id => $(`#set-mem [data-part="${id}"]`);
+  for (const [id, , note] of [...MEM_PARTS(), ...MEM_IN()]) {
+    const el = row(id), n = mem.mb[id], sw = el.querySelector('button'), num = el.querySelector('.n');
+    el.querySelector('small').textContent = note();
+    const busy = memBusy === id || (id === 'server' && serverBusy), on = sw && memOn(id);
+    if (sw) { sw.setAttribute('aria-checked', String(busy ? !on : on)); sw.setAttribute('aria-disabled', String(busy)) }
+    if (id === 'widget') el.hidden = n == null;
+    if (!num) continue;
+    el.querySelector('.tr > span').style.width = `${((n || 0) / max * 100).toFixed(1)}%`;
+    num.toggleAttribute('data-q', busy || n == null);
+    num.textContent = busy ? (on ? L('turning off…', 'đang tắt…') : L('turning on…', 'đang bật…'))
+      : n != null ? `${nInt(n)} MB` : on ? L('resting', 'đang nghỉ') : L('off', 'đã tắt');
+  }
+  row('total').querySelector('.n').textContent = `${nInt(Object.values(mem.mb).reduce((a, b) => a + b, 0))} MB`;
+  row('resting').hidden = mem.keepPanel || mem.resting == null;
+  row('resting').querySelector('.n').textContent = `${nInt(mem.resting || 0)} MB`;
+}
+async function memLoad(body = { memory: true }) {
+  const app = appCtl(); $('#set-mem').hidden = !app; if (!app) return;
+  const gen = ++memGen;
+  try {
+    const [m, c] = await Promise.all([app.postMessage(body), clipBridge()?.postMessage('state')]);
+    if (gen !== memGen || !m?.mb) return;
+    mem = m; if (c) clipState = c;
+    $('#memErr').hidden = true;
+  } catch {
+    if (gen !== memGen) return;
+    $('#memErr').textContent = L("Couldn't measure the memory.", 'Không đo được bộ nhớ.'); $('#memErr').hidden = false;
+  }
+  memPaint();
+}
+$('#set-mem').addEventListener('click', async e => {
+  const b = e.target.closest('button[role=switch]'); if (!b || !mem || memBusy || serverBusy) return;
+  const id = b.id.slice(4), on = !memOn(id);
+  if (id === 'clip' || id === 'decode') { await clipSend(id === 'clip' ? { pause: true } : { autoDecode: true }); return memPaint() }
+  memBusy = id; memGen++; memPaint();
+  if (id === 'server') { await appServer(on); memBusy = ''; await memLoad() }
+  else { const done = memLoad({ part: id, on }); await done; memBusy = ''; memPaint() }
+  if (id === 'server' && appState?.server !== on) { $('#memErr').textContent = appErrText(appState?.error ? appState : { ...appState, error: 'server' }); $('#memErr').hidden = false }
+  if (id === 'health') appLoad();
+});
+setInterval(() => { if (nowPanel && !memBusy && !serverBusy && document.body.dataset.tab === 'set' && setSec === 'usage') memLoad() }, 3000);
 async function usageLoad() {
   const app = usageBridge(), gen = ++usageGen;
   $('#usErr').hidden = true;
@@ -7464,17 +7786,148 @@ $('#usClear').onclick = () => aiAsk({
   go: L('Delete all', 'Xoá hết'), stay: L('Cancel', 'Huỷ'), danger: true, back: $('#usClear'),
   run: async () => { try { await usageBridge()?.postMessage({ clear: true }) } catch {} usageLoad(); $('#usClear').focus() },
 });
+/* Settings › General. The app answers every message with the state macOS reports right now, so nothing is remembered
+   here: a permission taken away in System Settings shows the next time the panel opens. */
+let appState = null;
+function appErr(msg, node) {
+  for (const el of [$('#appErr'), $('#abErr')]) {
+    el.hidden = !msg; el.textContent = msg || ''; el.dataset.s = node ? 'wait' : '';
+    if (!node) continue;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn sm'; b.textContent = L('Get Node.js ↗', 'Tải Node.js ↗');
+    b.insertAdjacentHTML('afterbegin', '<svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>');
+    b.onclick = () => appSend({ open: 'node' });
+    el.append(b);
+  }
+}
+/* What stops the NOW server from being switched on: each says how to fix it. */
+const srvWhy = p => p === 'node' ? L('The NOW server needs Node.js 18.10 or later, which is not on this Mac. Install it from nodejs.org, then turn the server on again.', 'Server NOW cần Node.js 18.10 trở lên mà máy này chưa có. Cài từ nodejs.org rồi bật server lần nữa.')
+  : p === 'move' ? L('Dev Tools is running from a temporary place. Drag it into Applications, open it from there, then turn the server on.', 'Dev Tools đang chạy từ chỗ tạm. Kéo app vào Applications, mở lại từ đó rồi bật server.') : '';
+function appErrText(s) {
+  return s.error === 'off' ? L("A background service didn't stop. Try again in a few seconds.", 'Có dịch vụ nền chưa dừng. Hãy thử lại sau vài giây.')
+    : s.error === 'update' ? L("Terminal didn't open. Run the install command from the GitHub page instead.", 'Không mở được Terminal. Hãy chạy lệnh cài ở trang GitHub.')
+    : s.error === 'server' ? (s.server ? L("The NOW server isn't answering yet. Wait a few seconds; the log is ~/.now-dashboard/service.err.log.", 'Server NOW chưa trả lời. Chờ vài giây; log nằm ở ~/.now-dashboard/service.err.log.')
+      : L("The NOW server didn't switch. Try again; the log is ~/.now-dashboard/service.err.log.", 'Server NOW chưa đổi được. Hãy thử lại; log nằm ở ~/.now-dashboard/service.err.log.')) : srvWhy(s.error) || s.error;
+}
+async function appSend(body) {
+  let s;
+  try { s = await appCtl()?.postMessage(body) } catch {}
+  if (!s || s.login == null) return null;
+  appState = s;
+  const why = s.error || (s.server ? '' : s.problem);   // a refused switch-on stays said until it works
+  appErr(why && appErrText({ ...s, error: why }), why === 'node');
+  const n = s.missing | 0, say = L(`${n} ${plural(n, 'permission')} not granted yet`, `${n} quyền chưa cấp`);
+  railBadge('set', 0, n, [say]);
+  $('#permNav').innerHTML = n ? `<span class="pv review" title="${esc(say)}">${n}</span>` : '';
+  $('#updNav').innerHTML = s.update ? `<span class="pv review" title="${esc(L(`Version ${s.update} is out`, `Có bản ${s.update}`))}">1</span>` : '';
+  appPaint();
+  return s;
+}
+function appLoad() { return appSend({ read: true }) }   // also off this page: the gear's badge and the AI tabs use it
+const serverOff = () => appState?.server === false;
+let serverBusy = false;
+async function appServer(on) {
+  if (serverBusy) return;
+  serverBusy = true; appPaint();
+  await appSend({ server: on });
+  serverBusy = false; appPaint();
+}
+window.appLoad = appLoad;
+function appPaint() {
+  if (document.body.dataset.tab !== 'set') return;
+  gatePaint();
+  if (setSec === 'about') return aboutPaint();
+  if (setSec !== 'app') return;
+  const s = appState, title = L('Settings', 'Cài đặt'), label = L('General', 'Chung');
+  if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
+  const missing = s.missing | 0;
+  heroSet('set', missing ? { title, label, big: missing, unit: L(plural(missing, 'permission') + ' not granted yet', 'quyền chưa cấp'), tone: 'warn', subs: [] }
+    : { title, label, big: L('All permissions granted', 'Đã cấp đủ quyền'), word: true, subs: [] });
+  const stat = (id, on) => { const el = $(id); el.hidden = false; el.dataset.s = on ? 'on' : 'off'; el.textContent = on ? '✓ ' + L('Granted', 'Đã cấp') : '! ' + L('Not yet', 'Chưa cấp') };
+  stat('#axStat', s.accessibility); stat('#ntStat', s.notifications === 'on');
+  const ax = $('#axGrant'), nt = $('#ntGrant');
+  ax.hidden = s.accessibility; nt.hidden = s.notifications === 'on';
+  ax.classList.toggle('pri', !s.accessibility);
+  nt.classList.toggle('pri', s.accessibility);   // one main button: Accessibility first
+  nt.textContent = s.notifications === 'off' ? L('Open System Settings…', 'Mở Cài đặt hệ thống…') : L('Allow…', 'Cho phép…');
+  $('#appLogin').setAttribute('aria-checked', String(s.login === 'on'));
+  $('#appLoginFx').hidden = s.login !== 'approve';
+  const sw = (id, on) => $(id).setAttribute('aria-checked', String(!!on));
+  sw('#ntWait', s.notifyWaiting); sw('#ntHealth', s.notifyHealth); sw('#appServer', serverBusy ? !s.server : s.server);
+  $('#ntWaitFx').hidden = s.server; $('#ntHealthFx').hidden = s.healthReadings;
+  $('#appServer').setAttribute('aria-disabled', String(serverBusy));
+  $('#appServerFx').textContent = serverBusy ? (s.server ? L('turning off…', 'đang tắt…') : L('turning on…', 'đang bật…')) : L(`port ${s.port}`, `cổng ${s.port}`);
+}
+/* Settings › About: what Dev Tools is, and everything it put on this Mac with the name macOS shows for it, so nobody has
+   to wonder what a background item is. Only what is there now is listed. */
+function aboutPaint() {
+  const s = appState, title = L('Settings', 'Cài đặt'), label = L('About', 'Giới thiệu');
+  if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
+  heroSet('set', { title, label, big: `Dev Tools ${s.version}`, word: true, subs: [] });
+  $('#abVer').textContent = s.version;
+  $('#abFrom').textContent = s.update ? L('opens Terminal and runs the installer', 'mở Terminal và chạy lệnh cài')
+    : s.packaged ? L('downloaded from GitHub', 'tải từ GitHub') : L('built from source on this Mac', 'build từ mã nguồn trên máy này');
+  $('#abUpdate').hidden = !s.update;
+  $('#abUpdate').textContent = L(`Update to ${s.update}`, `Cập nhật lên ${s.update}`);
+  const on = v => v ? ['on', '✓ ' + L('On', 'Đang bật')] : ['', '○ ' + L('Off', 'Đang tắt')];
+  const row = ([id, name, note, st]) => `<div class="ab-part"><div><b>${esc(name)}</b><small>${esc(note)}</small></div>`
+    + (st ? `<span class="gstat" data-s="${st[0]}">${st[1]}</span>` : '')
+    + (s.parts?.[id] ? `<button type="button" class="btn sm" data-show="${id}" aria-label="${esc(L(`Show ${name} in Finder`, `Hiện ${name} trong Finder`))}">${L('Show in Finder', 'Hiện trong Finder')}</button>` : '') + '</div>';
+  $('#abRuns').innerHTML = [
+    ['app', 'Dev Tools', L('The menu bar app and the desktop widget. Activity Monitor: DevTools.', 'App thanh menu và widget màn hình nền. Trong Activity Monitor: DevTools.'), on(true)],
+    ['server', L('NOW server', 'Server NOW'), L(`Background service on port ${s.port}. Login Items: Dev Tools NOW Server. Activity Monitor: node.`, `Dịch vụ nền ở cổng ${s.port}. Trong Mục đăng nhập: Dev Tools NOW Server. Trong Activity Monitor: node.`), on(s.server)],
+    ['health', L('Mac Health readings', 'Đo sức khoẻ máy'), L('Measures this Mac every few minutes, then exits. Login Items: Dev Tools Mac Health.', 'Cứ vài phút đo một lần rồi thoát. Trong Mục đăng nhập: Dev Tools Mac Health.'), on(s.healthReadings)],
+  ].map(row).join('');
+  $('#abFiles').innerHTML = [
+    ['data', L('Dev Tools data', 'Dữ liệu Dev Tools'), L('Health history, usage log, Vault items that are not secret, and copies of your keys that only this Mac opens, with Touch ID', 'Lịch sử sức khoẻ máy, nhật ký sử dụng, mục Két không bí mật, và bản khoá đã mã hoá chỉ mở được trên máy này bằng Touch ID')],
+    ['nowData', L('NOW server data', 'Dữ liệu server NOW'), L('Port and AI settings, quota history, logs', 'Cài đặt cổng và AI, lịch sử hạn mức, log')],
+    ['command', L('mac-health command', 'Lệnh mac-health'), L('Shows the Mac Health readings in Terminal', 'Xem số đo sức khoẻ máy trong Terminal')],
+    ['log', L('Mac Health log', 'Log sức khoẻ máy'), L('One line for each alert', 'Mỗi cảnh báo một dòng')],
+  ].filter(x => s.parts?.[x[0]]).concat([
+    ['', L('API keys and secret Vault items', 'Khoá API và mục Két bí mật'), L('In the macOS Keychain, under names starting with “Dev Tools”. Keys saved by older versions: “local.clipstack”.', 'Nằm trong Keychain của macOS, tên bắt đầu bằng “Dev Tools”. Khoá lưu từ bản cũ tên “local.clipstack”.')],
+  ], s.packaged ? [] : [
+    ['', L('Signing certificate', 'Chứng chỉ ký app'), L('In the Keychain, name ending in “local signing”. Made when building from source, so macOS remembers the permissions.', 'Trong Keychain, tên kết thúc bằng “local signing”. Tạo lúc build từ mã nguồn, để macOS nhớ quyền đã cấp.')],
+  ]).map(row).join('');
+}
+$('#set-about').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (b) appSend({ show: b.dataset.show }) });
+$('#abSource').onclick = () => appSend({ open: 'source' });
+$('#abUpdate').onclick = () => appSend({ update: true });
+$('#abRemove').onclick = () => aiAsk({
+  title: L('Remove Dev Tools from this Mac?', 'Gỡ Dev Tools khỏi máy này?'),
+  body: L("The app goes to the Trash. The NOW server, the Mac Health readings, the mac-health command and the Accessibility permission are removed. Tools that use NOW's port lose it. Your data folders and Keychain items stay.",
+    'App được chuyển vào Thùng rác. Server NOW, phần đo sức khoẻ máy, lệnh mac-health và quyền Trợ năng bị gỡ. Công cụ đang dùng cổng của NOW sẽ mất kết nối. Thư mục dữ liệu và khoá trong Keychain được giữ lại.'),
+  go: L('Remove', 'Gỡ'), stay: L('Cancel', 'Huỷ'), danger: true, back: $('#abRemove'),
+  run: async () => { const b = $('#abRemove'); b.disabled = true; await appSend({ remove: true }); b.disabled = false; b.focus() },
+});
+function appAskOff() {
+  aiAsk({
+    title: L('Turn Dev Tools off completely?', 'Tắt hẳn Dev Tools?'),
+    body: L("The app, the NOW server and the Mac Health readings stop, and stay off after a restart. Tools that use NOW's port lose it. To turn everything back on: press ⌘Space, type Dev Tools, press Return.",
+      'App, server NOW và phần đo sức khoẻ máy đều dừng, khởi động lại máy cũng không tự chạy. Công cụ đang dùng cổng của NOW sẽ mất kết nối. Muốn bật lại tất cả: bấm ⌘Space, gõ Dev Tools, bấm Return.'),
+    go: L('Turn off', 'Tắt hẳn'), stay: L('Cancel', 'Huỷ'), danger: true, back: $('#appOff'),
+    run: async () => { const b = $('#appOff'); b.disabled = true; await appSend({ off: true }); b.disabled = false; b.focus() },
+  });
+}
+$('#axGrant').onclick = () => appSend({ grant: 'accessibility' });
+$('#ntGrant').onclick = () => appSend({ grant: 'notifications' });
+$('#appLogin').onclick = () => appSend({ login: appState?.login !== 'on' });
+$('#ntWait').onclick = () => appSend({ notify: 'waiting', on: !appState?.notifyWaiting });
+$('#ntHealth').onclick = () => appSend({ notify: 'health', on: !appState?.notifyHealth });
+$('#appServer').onclick = () => appServer(serverOff());
+$('#appQuit').onclick = () => appSend({ quit: true });
+$('#appOff').onclick = appAskOff;
 function heroSettings() {
   const sec = setSec || 'lang';
   document.getElementById('set').dataset.sec = sec;
   const theme = L(...(THEME_NAME[themeId()] || THEME_NAME.system));
   if (sec === 'theme') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Theme', 'Giao diện'), big: theme, word: true, subs: [] });
   else if (sec === 'keys') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Shortcuts', 'Phím tắt'), big: '4', subs: [] });
-  else if (sec === 'usage') { heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), empty: L('Loading…', 'Đang tải…'), subs: [] }); usageLoad() }
+  else if (sec === 'usage') { heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), empty: L('Loading…', 'Đang tải…'), subs: [] }); usageLoad(); memLoad() }
   else if (sec === 'gate') {
     heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Default gateway', 'Cổng mặc định'), big: ($('#gatePort') && $('#gatePort').value) || '4400', subs: [] });
     loadGate();
   }
+  else if (sec === 'app' || sec === 'about') appPaint();
   else heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Language', 'Ngôn ngữ'), big: LANG === 'vi' ? 'Tiếng Việt' : 'English', word: true, subs: [] });
 }
 function paintChoice(root, attr, current) {
@@ -7622,7 +8075,12 @@ function gatePaint() {
   $('#gateSave').disabled = bad;
   $('#mcpUrl').textContent = mcpAddress();
   const st = $('#gateStat');
-  const [s, text] = gateBusy ? ['wait', '◷ ' + L('Restarting…', 'Đang chạy lại…')]
+  const off = serverOff();
+  $('#gateOn').hidden = !off || serverBusy;
+  $('#gateSave').textContent = off ? L('Save', 'Lưu') : L('Save and restart', 'Lưu và chạy lại');
+  const [s, text] = serverBusy ? ['wait', '◷ ' + (off ? L('Turning on…', 'Đang bật…') : L('Turning off…', 'Đang tắt…'))]
+    : off ? ['idle', '○ ' + L('Off', 'Đang tắt')]
+    : gateBusy ? ['wait', '◷ ' + L('Restarting…', 'Đang chạy lại…')]
     : changed ? ['wait', '◷ ' + L('Restarts on save', 'Chạy lại khi lưu')]
     : gateRun === true ? ['on', '✓ ' + L('Running', 'Đang chạy')]
     : gateRun === false ? ['off', '! ' + L('Not running', 'Chưa chạy')] : ['', ''];
@@ -7652,7 +8110,7 @@ async function saveGate() {
   try { res = await app.postMessage({ save: true, gatewayPort }) } catch { gateErr(L('Could not save.', 'Không lưu được.')); return }
   if (!res || res.ok === false) { gateErr(L('Port must be a number from 1024 to 65535.', 'Cổng phải là số từ 1024 đến 65535.')); return }
   gateSaved = String(res.gatewayPort ?? gatewayPort);
-  if (res.restartGateway) {
+  if (res.restartGateway && !serverOff()) {
     gateBusy = true; gatePaint();
     try { await app.postMessage({ restart: 'gateway' }) } catch {}
     setTimeout(async () => { gateBusy = false; await loadGate() }, 8000);
@@ -7661,6 +8119,7 @@ async function saveGate() {
 }
 $('#gatePort').addEventListener('input', gatePaint);
 $('#gatePort').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!$('#gateAct').hidden) saveGate() } else if (e.key === 'Escape' && gateSaved != null) { $('#gatePort').value = gateSaved; gatePaint() } });
+$('#gateOn').onclick = async () => { await appServer(true); await loadGate(); if (serverOff() && appState.error) gateErr(appErrText(appState)) };
 $('#gateSave').onclick = () => saveGate();
 $('#gateUndo').onclick = () => { $('#gatePort').value = gateSaved ?? '4400'; gatePaint(); $('#gatePort').focus() };
 $('#gateCopy').onclick = () => { navigator.clipboard.writeText($('#mcpUrl').textContent); toast(L('Copied', 'Đã chép')) };
@@ -7684,6 +8143,21 @@ document.addEventListener('keydown', e => {
 });
 
 /* "Open in Dev Tools" from the ⌃⇧T panel: the app passes the tool that fits the decoded value and the value itself. */
+/* The app drops this page a few minutes after the panel closes, to free its memory, and loads it again on the next open.
+   What was typed into the tools goes along; tabs and modes are remembered by the page already. */
+const KEEP_IN = '#ts,#json,#enc,#chain,#gen', keepFields = () => [...document.querySelectorAll(KEEP_IN)].flatMap(m => [...m.querySelectorAll('input[id],textarea[id]')]).concat($('#clipQ'), $('#vaultQ'));
+const keepVal = el => el.type === 'checkbox' ? el.checked : el.value;
+window.panelKeep = () => JSON.stringify({ sec: setSec, fields: Object.fromEntries(keepFields().map(el => [el.id, keepVal(el)])) });
+window.panelRestore = json => {
+  const { sec, fields } = JSON.parse(json);
+  for (const el of keepFields()) {
+    const v = fields[el.id];
+    if (v === undefined || v === keepVal(el)) continue;
+    if (el.type === 'checkbox') el.checked = v; else el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  if (sec !== setSec) { setSec = sec; if (document.body.dataset.tab === 'set') goTab('set') }
+};
 window.openFromApp = (tool, value) => {
   if (tool === 'json') {
     goTab('json'); jin.value = value; jvalidate();
@@ -7714,6 +8188,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.
 { const t = tabFromHash() || 'ts'; const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) ? 'ts' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) $('#navVault').remove();
+if (!appCtl()) { $('#navApp').remove(); $('#navAbout').remove() }
 </script>
 </body>
 </html>

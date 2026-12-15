@@ -12,6 +12,10 @@ import UserNotifications
 enum HealthCLI {
     static let label = "local.devtools.mac-health"
     static var agentURL: URL { URL(fileURLWithPath: NSHomeDirectory() + "/Library/LaunchAgents/\(label).plist") }
+    /// What launchd runs: a small script outside the app that never changes between versions. Pointing launchd at the
+    /// app's own binary made macOS see a new service after every update: it announced "can run in the background" again,
+    /// and refused to start the job until it was loaded anew. The file name is what Login Items shows.
+    static var launcherURL: URL { HealthStore.directory.appendingPathComponent("bin/Dev Tools Mac Health") }
     static var commandURL: URL { URL(fileURLWithPath: NSHomeDirectory() + "/.local/bin/mac-health") }
 
     static func main(_ args: [String]) -> Int32 {
@@ -53,6 +57,8 @@ enum HealthCLI {
         let active = HealthRules.alerts(history, t)
         let sent = store.state("alertsSent", as: [String: Double].self) ?? [:]
         let (send, state) = HealthRules.toNotify(active, sent: sent, now: s.ts, repeatHours: t.repeatHours)
+        // Switched off in Settings › General: not noted as sent either, so switching it on reports what is still wrong.
+        guard send.isEmpty || AppControl.notifyHealth else { return 0 }
         store.setState("alertsSent", state)
         if !send.isEmpty { notify(send) }
         return 0
@@ -197,7 +203,11 @@ enum HealthCLI {
                     + (d.ssdWriteGBPerPowerHour.map { L(" (\(gb($0))/powered hour)", " (\(gb($0))/giờ chạy)") } ?? "")
             }
             out.append(r)
-            if let days = d.ssdDaysLeft {
+            if let days = d.ssdDaysLeftByWrites, let avg = d.ssdAvgGBPerDay, let span = d.ssdAvgDays {
+                let perPercent = x.unitsWritten * HealthRules.ssdUnit / 1e12 / Double(x.percentUsed)
+                out.append("      " + L("estimated \(n(days / 365, 1)) years left at \(gb(avg))/day (average of \(n(span, 1)) days): 1% of wear is about \(n(perPercent, 1)) TB, \(100 - x.percentUsed)% left",
+                                        "ước lượng còn \(n(days / 365, 1)) năm nếu ghi \(gb(avg))/ngày (trung bình \(n(span, 1)) ngày đo): 1% mòn ứng với khoảng \(n(perPercent, 1)) TB, còn \(100 - x.percentUsed)%"))
+            } else if let days = d.ssdDaysLeft {
                 out.append("      " + L("estimated \(n(days / 365, 1)) years left at the last 30 days' wear",
                                         "ước lượng còn \(n(days / 365, 1)) năm theo độ mòn 30 ngày qua"))
             } else if let left = d.ssdPowerHoursLeft {
@@ -256,7 +266,7 @@ enum HealthCLI {
         let logs = NSHomeDirectory() + "/Library/Logs/DevTools-mac-health.log"
         let plist: [String: Any] = [
             "Label": label,
-            "ProgramArguments": [exe, "--health", "collect"],
+            "ProgramArguments": [launcherURL.path, "collect"],
             "StartInterval": t.intervalMinutes * 60,
             "RunAtLoad": true,
             "ProcessType": "Background",
@@ -267,8 +277,14 @@ enum HealthCLI {
         do {
             try FileManager.default.createDirectory(at: agentURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: agentURL)
+            let launcher = "#!/bin/sh\n# Part of Dev Tools: takes the Mac Health readings. Switch it off in Dev Tools › Mac › Health.\nexec \"\(exe)\" --health \"$@\"\n"
+            if (try? String(contentsOf: launcherURL, encoding: .utf8)) != launcher {   // untouched when it is the same
+                try FileManager.default.createDirectory(at: launcherURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try launcher.write(to: launcherURL, atomically: true, encoding: .utf8)
+                try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcherURL.path)
+            }
             try FileManager.default.createDirectory(at: commandURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try "#!/bin/sh\n# Mac Health, part of Dev Tools (dev-toolkit-mac).\nexec \"\(exe)\" --health \"$@\"\n"
+            try "#!/bin/sh\n# Mac Health, part of Dev Tools (https://github.com/archi-ai-labs/dev-toolkit-mac).\nexec \"\(exe)\" --health \"$@\"\n"
                 .write(to: commandURL, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: commandURL.path)
         } catch {
@@ -280,6 +296,7 @@ enum HealthCLI {
             if HealthCollect.run("/bin/launchctl", ["print", "gui/\(uid)/\(label)"]).map({ $0.isEmpty }) ?? true { break }
             usleep(250_000)
         }
+        _ = HealthCollect.run("/bin/launchctl", ["enable", "gui/\(uid)/\(label)"])   // "Turn off completely" had disabled it
         _ = HealthCollect.run("/bin/launchctl", ["bootstrap", "gui/\(uid)", agentURL.path])
         print(L("Readings every \(t.intervalMinutes) minutes: \(agentURL.path)", "Đã bật đo mỗi \(t.intervalMinutes) phút: \(agentURL.path)"))
         print(L("Command: \(commandURL.path)  ·  limits: \(HealthStore.configURL.path)", "Lệnh: \(commandURL.path)  ·  ngưỡng: \(HealthStore.configURL.path)"))
@@ -289,6 +306,7 @@ enum HealthCLI {
     static func uninstall() -> Int32 {
         _ = HealthCollect.run("/bin/launchctl", ["bootout", "gui/\(getuid())/\(label)"])
         try? FileManager.default.removeItem(at: agentURL)
+        try? FileManager.default.removeItem(at: launcherURL)
         try? FileManager.default.removeItem(at: commandURL)
         print(L("Automatic readings off. History stays in \(HealthStore.dbURL.path)", "Đã tắt đo tự động. Lịch sử vẫn ở \(HealthStore.dbURL.path)"))
         return 0

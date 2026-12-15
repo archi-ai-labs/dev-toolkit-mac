@@ -17,6 +17,7 @@ final class ClipController: NSObject {
     private enum Pref {
         static let autoPaste = "clip.autoPaste"
         static let clearOnLock = "clip.clearOnLock"
+        static let paused = "clip.paused"                   // recording switched off by the person; stays off after a relaunch
         static let translateEngine = "clip.translateEngine"
         static let translateEngines = "clip.translateEngines"
         static let translateSource = "clip.translateSource"
@@ -124,6 +125,7 @@ final class ClipController: NSObject {
         bezel.hasVault = { !VaultStore.catalogSnapshot().isEmpty }
 
         watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?() }
+        watcher.isPaused = defaults.bool(forKey: Pref.paused)
         watcher.start()
 
         bindClipHotkeys()
@@ -483,7 +485,10 @@ final class ClipController: NSObject {
 
     // MARK: Actions
 
-    @objc private func togglePause() { watcher.isPaused.toggle() }
+    @objc private func togglePause() {
+        watcher.isPaused.toggle()
+        defaults.set(watcher.isPaused, forKey: Pref.paused)
+    }
     @objc private func toggleAutoPaste() {
         autoPaste.toggle()
         if autoPaste && !Paster.hasPermission { grantAccessibility() }
