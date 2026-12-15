@@ -185,25 +185,67 @@ export function parseUsageLine(line) {
  */
 const fileCache = new Map();
 
-/** Đọc `[from, to)` rồi cắt ở dấu xuống dòng CUỐI nằm trong đoạn. */
-async function readTail(file, from, to) {
+/** Mỗi lần đọc một khúc: cả file vào bộ nhớ thì lượt quét nguội từng lên đỉnh 2,1 GB (transcript 3 GB). */
+const CHUNK = 1 << 20;
+const USAGE_MARK = Buffer.from('"usage"');
+
+/**
+ * Đọc `[from, to)` theo khúc, gọi `onLine(chuỗi)` cho mỗi dòng TRỌN VẸN có chữ `"usage"`.
+ * Trả số byte đã dùng, tức tới hết dấu xuống dòng cuối: dòng cụt ở đuôi để lượt sau đọc lại.
+ *
+ * Cắt và lọc theo BYTE chứ không theo ký tự: mốc đọc lần sau là một vị trí byte, mà tiếng
+ * Việt trong transcript là UTF-8 nhiều byte. Lọc trước khi giải mã cũng là chỗ tiết kiệm:
+ * bốn phần năm số dòng không bao giờ thành chuỗi.
+ */
+export async function readUsageLines(file, from, to, onLine) {
   let fh;
+  let consumed = 0;
   try {
     fh = await fs.open(file, 'r');
-    const buf = Buffer.alloc(to - from);
-    const { bytesRead } = await fh.read(buf, 0, buf.length, from);
-    const chunk = buf.subarray(0, bytesRead);
-    // Cắt theo BYTE chứ không theo ký tự: mốc đọc lần sau là một vị trí byte, mà
-    // tiếng Việt trong transcript là UTF-8 nhiều byte — lệch một nhịp là hỏng
-    // toàn bộ phần đuôi còn lại của file.
-    const nl = chunk.lastIndexOf(0x0a);
-    if (nl < 0) return { text: '', consumed: 0 };
-    return { text: chunk.subarray(0, nl + 1).toString('utf8'), consumed: nl + 1 };
+    const buf = Buffer.allocUnsafe(Math.min(CHUNK, to - from));
+    let held = []; // các khúc của một dòng chưa thấy dấu xuống dòng
+    let heldBytes = 0;
+    for (let pos = from; pos < to; ) {
+      const { bytesRead } = await fh.read(buf, 0, Math.min(buf.length, to - pos), pos);
+      if (!bytesRead) break;
+      pos += bytesRead;
+      let start = 0;
+      for (let nl; start < bytesRead && (nl = buf.indexOf(0x0a, start)) >= 0 && nl < bytesRead; start = nl + 1) {
+        let line = buf.subarray(start, nl);
+        if (heldBytes) line = Buffer.concat([...held, line]);
+        consumed += line.length + 1;
+        held = [];
+        heldBytes = 0;
+        if (line.includes(USAGE_MARK)) onLine(line.toString('utf8'));
+      }
+      if (start < bytesRead) {
+        held.push(Buffer.from(buf.subarray(start, bytesRead))); // chép ra: `buf` bị ghi đè ở vòng sau
+        heldBytes += bytesRead - start;
+      }
+    }
   } catch {
-    return { text: '', consumed: 0 };
+    /* file vừa bị dọn hoặc không đọc được: giữ phần đã đọc, lượt sau đọc tiếp từ đó */
   } finally {
     await fh?.close();
   }
+  return consumed;
+}
+
+/**
+ * Một bản duy nhất cho mỗi chuỗi lặp lại. Vài trăm nghìn hàng chỉ mang vài trăm giá trị
+ * cwd, model, phiên khác nhau, mà `JSON.parse` tạo bản mới cho từng hàng.
+ */
+const strings = new Map();
+const SHARED = ['day', 'model', 'speed', 'cwd', 'entry', 'session', 'mcp', 'skill', 'plugin'];
+function shareStrings(row) {
+  for (const k of SHARED) {
+    const v = row[k];
+    if (typeof v !== 'string') continue;
+    const one = strings.get(v);
+    if (one === undefined) strings.set(v, v);
+    else row[k] = one;
+  }
+  return row;
 }
 
 /** Mọi `*.jsonl` dưới thư mục transcript (một cấp con cho mỗi cwd). */
@@ -238,12 +280,11 @@ async function scanFile(file) {
   const resume = hit && st.size >= hit.offset ? hit : { offset: 0, rows: [] };
   if (hit === resume && st.size === hit.offset) return hit.rows;
 
-  const { text, consumed } = await readTail(file, resume.offset, st.size);
   const rows = resume.rows.slice();
-  for (const line of text.split('\n')) {
+  const consumed = await readUsageLines(file, resume.offset, st.size, (line) => {
     const row = parseUsageLine(line);
-    if (row?.id) rows.push(row);
-  }
+    if (row?.id) rows.push(shareStrings(row));
+  });
 
   fileCache.set(file, { offset: resume.offset + consumed, rows });
   return rows;

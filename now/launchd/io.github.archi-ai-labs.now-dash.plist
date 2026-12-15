@@ -14,11 +14,14 @@
   <key>Label</key>
   <string>io.github.archi-ai-labs.now-dash</string>
 
-  <!-- Gọi qua bin/now-dash-service chứ không gọi thẳng node: đường dẫn node của nvm mang
+  <!-- File khởi động nhỏ do install-service ghi ra, nằm ngoài repo và ngoài app; nó gọi tiếp now-dash-service.
+       Tên nó là tên macOS hiện ở Login Items. Nó không đổi khi cập nhật, vì file này đổi là macOS coi như
+       dịch vụ mới và bật lại thông báo "can run in the background".
+       Gọi qua script chứ không gọi thẳng node: đường dẫn node của nvm mang
        số phiên bản, nâng node một lần là plist trỏ vào thư mục đã biến mất. -->
   <key>ProgramArguments</key>
   <array>
-    <string>__ROOT__/bin/now-dash-service</string>
+    <string>__LAUNCHER__</string>
   </array>
 
   <key>WorkingDirectory</key>

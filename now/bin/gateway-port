@@ -7,16 +7,9 @@ file="${DT_SETTINGS:-$HOME/.now-dashboard/settings.json}"
 fallback="${NOW_PORT:-4400}"
 
 if [[ -f "$file" ]]; then
-  port="$(python3 -c '
-import json, sys
-try:
-    doc = json.load(open(sys.argv[1], encoding="utf-8"))
-    n = doc.get("gateway", {}).get("port") if isinstance(doc, dict) else None
-    if isinstance(n, int) and not isinstance(n, bool) and 1024 <= n <= 65535:
-        print(n)
-except Exception:
-    pass
-' "$file" 2>/dev/null || true)"
+  # plutil có sẵn trong mọi macOS; python3 chỉ có khi đã cài Xcode hoặc Command Line Tools.
+  port="$(/usr/bin/plutil -extract gateway.port raw -expect integer -o - "$file" 2>/dev/null || true)"
+  if ! [[ "$port" =~ ^[0-9]{4,5}$ ]] || (( port < 1024 || port > 65535 )); then port=""; fi
   if [[ -n "${port:-}" ]]; then
     printf '%s\n' "$port"
     exit 0
