@@ -370,6 +370,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onGranted = { [weak self] in self?.openGeneral(via: "granted") }
         appBridge.onNotifyWaiting = { [weak self] in self?.setNotifyWaiting($0) }
         appBridge.onServer = { [weak self] on, done in self?.setServer(on, done) ?? done(false) }
+        appBridge.onUpdate = { [weak self] in self?.installUpdate() }
         ucc.addScriptMessageHandler(appBridge, contentWorld: .page, name: "app")
         let usageBridge = UsageBridge()
         usageBridge.onTab = { [weak self] tab in self?.usageTab(tab) }
@@ -432,6 +433,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         startStats()
         AppControl.resume { [weak self] in self?.startNow() }
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
+        Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
+        Release.startChecking()
         // Someone opened the app: show the panel, or a launch looks like nothing happened. Silent at login.
         if AppControl.openedByPerson() {
             if AppControl.takeSetupTurn() { pendingTab = "set" }
@@ -570,6 +573,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse,
                                 withCompletionHandler done: @escaping () -> Void) {
+        if r.notification.request.content.categoryIdentifier == Release.category {
+            if r.actionIdentifier == Release.updateAction { updateFromMenu() }
+            else if r.actionIdentifier == UNNotificationDefaultActionIdentifier { openAbout(via: "update") }
+            return done()
+        }
         if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_"),
            var u = URLComponents(string: "claude://code/continue") {
             u.queryItems = [URLQueryItem(name: "session", value: ccd)]
@@ -1160,6 +1168,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let general = m.addItem(withTitle: L("Permissions and Startup", "Quyền và khởi động"), action: #selector(openGeneralFromMenu), keyEquivalent: "")
         if AppControl.missing > 0 { general.badge = NSMenuItemBadge(count: AppControl.missing) }
         AppControl.snapshot { _ in }   // fresh count for the next time the menu opens
+        if let v = Release.update {
+            let title = Release.installing ? L("Updating to \(v)…", "Đang cập nhật lên \(v)…") : L("Update to \(v)", "Cập nhật lên \(v)")
+            m.addItem(withTitle: title, action: Release.installing ? #selector(openAboutFromMenu) : #selector(updateFromMenu), keyEquivalent: "")
+        }
         m.addItem(withTitle: L("About Dev Tools", "Giới thiệu Dev Tools"), action: #selector(openAboutFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("Turn Off Completely…", "Tắt hẳn…"), action: #selector(turnOffCompletely), keyEquivalent: "")
         m.addItem(withTitle: L("Quit Dev Tools", "Thoát Dev Tools"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -1200,7 +1212,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     @objc func openFromMenu() { show(via: "menu") }
     @objc func openGeneralFromMenu() { openGeneral(via: "menu") }
     /// Settings › About: what Dev Tools is and everything it put on this Mac.
-    @objc func openAboutFromMenu() { runInPage("setSec = 'about'; goTab('set')"); show(via: "menu") }
+    @objc func openAboutFromMenu() { openAbout(via: "menu") }
+    func openAbout(via: String) { runInPage("setSec = 'about'; goTab('set')"); show(via: via) }
+    /// Settings › About shows the progress, and the reason when it fails.
+    @objc func updateFromMenu() { installUpdate(); openAbout(via: "update") }
+    func installUpdate() {
+        guard Release.update != nil else { return }
+        Release.install { [weak self] in Release.onChange(); self?.openAbout(via: "update") }
+    }
     /// Settings › General: permissions, Open at Login, Quit.
     func openGeneral(via: String) {
         runInPage("setSec = 'app'; goTab('set')")
