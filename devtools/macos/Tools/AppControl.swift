@@ -217,7 +217,7 @@ enum AppControl {
                 let accessibility = !probeMissing && Paster.hasPermission, notifications = probeMissing ? "ask" : note
                 let waiting = UserDefaults.standard.bool(forKey: AppDelegate.notifyWaitingKey)
                 missing = (accessibility ? 0 : 1) + (notifications != "on" && (waiting || notifyHealth) ? 1 : 0)
-                var about: [String: Any] = ["version": Release.current, "packaged": NowClient.bundled, "parts": parts]
+                var about: [String: Any] = ["version": Release.current, "commit": Release.commit, "built": Release.built, "packaged": NowClient.bundled, "parts": parts]
                 if let v = Release.update { about["update"] = v }
                 if let p = serverProblem { about["problem"] = p }
                 done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,

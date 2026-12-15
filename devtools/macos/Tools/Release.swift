@@ -11,6 +11,10 @@ enum Release {
 
     static var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
+    /// Which source this copy was built from and when, so two builds of one version can be told apart.
+    static var commit: String { Bundle.main.object(forInfoDictionaryKey: "DevToolsCommit") as? String ?? "" }
+    static var built: String { Bundle.main.object(forInfoDictionaryKey: "DevToolsBuilt") as? String ?? "" }
+
     /// The version to offer, nil when this one is the newest known.
     static var update: String? {
         guard NowClient.bundled, let v = UserDefaults.standard.string(forKey: latestKey), isNewer(v, than: current) else { return nil }

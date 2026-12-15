@@ -7,8 +7,11 @@
 # Re-run after editing index.html, *.swift, Stats/*.swift, Now/*.swift, DevToolsWidget.swift or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.2.0
-build=3
+version=1.3.0
+build=4
+# Shown in Settings › About next to the version; "+" means files were changed after that commit.
+commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
+if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
 package=
 out="$HOME/Applications"
 if [[ "${1:-}" == "--package" ]]; then package=1; out=${2:?which folder?}; out=${out:A}; fi
@@ -95,6 +98,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$build</string>
+  <key>DevToolsCommit</key><string>$commit</string>
+  <key>DevToolsBuilt</key><string>$(date -u +%Y-%m-%dT%H:%M:%SZ)</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSUIElement</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>

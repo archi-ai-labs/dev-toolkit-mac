@@ -7864,7 +7864,8 @@ function aboutPaint() {
   const s = appState, title = L('Settings', 'Cài đặt'), label = L('About', 'Giới thiệu');
   if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
   heroSet('set', { title, label, big: `Dev Tools ${s.version}`, word: true, subs: [] });
-  $('#abVer').textContent = s.version;
+  const built = Date.parse(s.built || ''), when = built ? new Date(built).toLocaleString(LOC, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  $('#abVer').textContent = [s.version, s.commit, when].filter(Boolean).join(' · ');
   $('#abFrom').textContent = s.update ? L('opens Terminal and runs the installer', 'mở Terminal và chạy lệnh cài')
     : s.packaged ? L('downloaded from GitHub', 'tải từ GitHub') : L('built from source on this Mac', 'build từ mã nguồn trên máy này');
   $('#abUpdate').hidden = !s.update;

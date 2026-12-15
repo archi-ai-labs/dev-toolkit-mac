@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khảo sát giao diện: đề xuất sửa để duyệt</title>
+<!--
+  MẪU TRANG KHẢO SÁT (quy tắc consult-before-changing). Cách dùng:
+  1. Chép file này vào dự án, vd. design-review/2026-12-01-settings.html (ảnh chụp để cạnh, vd. design-review/shots/).
+  2. Chỉ sửa khối <script id="report" type="application/json"> bên dưới. Không sửa phần còn lại.
+  3. Mỗi mục: id (F1, F2…), where (trang · vùng), file (đường dẫn:dòng), rule (id quy tắc), rule_text (câu quy tắc),
+     strength ("must" | "should" | "bug"), basis ("rule" | "design-md" | "opinion"; mục ý kiến tối đa 5),
+     problem (đang sai gì, lời thường), proposal (sẽ sửa thế nào), effort ("nhỏ" | "vừa" | "lớn"),
+     before / after: { "img": "shots/f1-before.png" } hoặc { "html": "<button>…</button>", "css": "…" } hoặc { "text": "…" }.
+     Ngoài items: "not_checked": ["Trang Bảo mật: cần đăng nhập", …] — phần chưa kiểm được và vì sao (để [] nếu kiểm đủ).
+     "coverage": BẮT BUỘC, một dòng cho MỌI quy tắc [cố định] và [bắt buộc] trong RULES.md (kể cả quy tắc tưởng không liên quan):
+       { "rule": "entry-form-in-dialog", "status": "pass" | "fail" | "unchecked" | "n/a", "items": ["F3"], "note": "…" }
+       pass = đã đối chiếu, không lệch; fail = có lệch, "items" trỏ tới mục tương ứng (mọi fail phải có mục);
+       unchecked = chưa kiểm được, "note" nói vì sao; n/a = phạm vi không có thứ quy tắc nói tới, "note" nói vì sao.
+       Bảng này để lộ ra chỗ chưa kiểm, không để lặng lẽ bỏ sót một quy tắc bắt buộc.
+  4. Mở bằng trình duyệt. Người dùng chọn Duyệt / Bỏ / Cần bàn, ghi chú, rồi bấm "Chép kết quả" và dán lại cho Claude.
+  Chữ trong trang theo đúng quy tắc của skill: một ngôn ngữ, màu mang nghĩa (cam = chờ, đỏ chỉ cho lỗi), không dùng màu làm dấu hiệu duy nhất.
+-->
+<style>
+  :root { --ink: #111; --ink-2: #5c5c5c; --line: #d9d9d9; --wash: #f4f4f4; --warn: #8f5300; --warn-soft: #fdeccd; --good: #1b7a3a; --good-soft: #e3f3e8; --bad: #b3261e; --r: 10px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff; font: 400 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 120px; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+  .lead { margin: 6px 0 0; color: var(--ink-2); max-width: 75ch; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 16px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-2); }
+  .meta b { color: var(--ink); }
+  .how { margin: 20px 0 0; padding: 12px 16px; background: var(--wash); border-radius: var(--r); font-size: 14px; }
+  .how ol { margin: 4px 0 0; padding-left: 20px; }
+  .filters { display: flex; gap: 8px; margin: 24px 0 12px; flex-wrap: wrap; }
+  .filters button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .item { border: 1px solid var(--line); border-radius: var(--r); margin: 0 0 20px; overflow: hidden; }
+  .item.d-approve { border-color: var(--good); }
+  .item.d-discuss { border-color: var(--warn); }
+  .ihead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 16px 10px; }
+  .ihead h2 { margin: 0; font-size: 17px; }
+  .fid { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .badge { font-size: 12px; font-weight: 600; border-radius: 4px; padding: 1px 7px; border: 1px solid var(--line); }
+  .badge.must { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .badge.bug { color: var(--bad); border-color: var(--bad); }
+  .badge.basis { font-weight: 500; color: var(--ink-2); }
+  .badge.basis.opinion { border-style: dashed; }
+  .where { font-size: 13px; color: var(--ink-2); }
+  .where code { font-size: 12px; background: var(--wash); padding: 1px 5px; border-radius: 4px; }
+  .rule { margin: 0 16px; padding: 8px 12px; border-left: 3px solid var(--ink); font-size: 14px; }
+  .rule code { font-size: 12px; color: var(--ink-2); }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 16px; }
+  .side h3 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .side.now h3 { color: var(--ink-2); }
+  .side p { margin: 8px 0 0; font-size: 14px; }
+  .vis { border: 1px solid var(--line); border-radius: 8px; background: var(--wash); min-height: 120px; display: grid; place-items: center; overflow: hidden; }
+  .vis img { display: block; max-width: 100%; height: auto; }
+  .vis iframe { width: 100%; height: 180px; border: 0; background: #fff; }
+  .vis .txt { padding: 16px; font-size: 14px; color: var(--ink-2); white-space: pre-line; }
+  .decide { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-top: 1px solid var(--line); background: #fafafa; }
+  .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-left: 1px solid var(--ink); background: #fff; padding: 6px 14px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .seg button:first-child { border-left: 0; }
+  .seg button[aria-checked="true"].approve { background: var(--good-soft); color: var(--good); font-weight: 700; }
+  .seg button[aria-checked="true"].skip { background: var(--ink); color: #fff; font-weight: 700; }
+  .seg button[aria-checked="true"].discuss { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
+  .effort { font-size: 13px; color: var(--ink-2); }
+  .note { flex: 1 1 260px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; resize: vertical; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--ink); }
+  .bar .in { max-width: 1180px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+  .count { font-size: 14px; }
+  .count .pend { color: var(--warn); background: var(--warn-soft); border-radius: 999px; padding: 2px 9px; font-weight: 700; }
+  .copy { margin-left: auto; border: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+  .copied { font-size: 13px; color: var(--good); }
+  .cov { margin: 28px 0 0; }
+  .cov h2 { margin: 0 0 4px; font-size: 18px; }
+  .cov .sum { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
+  .cov table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .cov th, .cov td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .cov th { font-size: 13px; color: var(--ink-2); font-weight: 600; }
+  .cov code { font-size: 12px; }
+  .st { white-space: nowrap; font-weight: 600; }
+  .st.pass { color: var(--good); }
+  .st.fail { color: var(--bad); }
+  .st.unchecked { color: var(--warn); }
+  .st.na { color: var(--ink-2); font-weight: 500; }
+  @media (max-width: 760px) { .cmp { grid-template-columns: 1fr; } .copy { margin-left: 0; } }
+</style>
+</head>
+<body>
+<!-- ===== DỮ LIỆU: Claude chỉ sửa khối này ===== -->
+<script id="report" type="application/json">
+{
+ "id": "devtools-2026-12-15",
+ "title": "Dev Tools: rà theo dm-web",
+ "site": "Dev Tools (app menu bar macOS)",
+ "scope": "Popover: Thời gian, Hệ thống, Cổng đang mở, Sức khoẻ, Lịch sử Clip, Cài đặt",
+ "date": "15/12/2026",
+ "not_checked": [
+  "Tab JSON, Mã hoá, Blockchain, Tạo mã, NOW, Két, AI: chưa chụp, chỉ chạy lint",
+  "Bàn phím và trình đọc màn hình: chưa thử trên app thật",
+  "Chế độ sáng: chỉ chụp chế độ tối",
+  "Tương phản: chưa đo bằng công cụ"
+ ],
+ "coverage": [
+  {
+   "rule": "attention-is-warm",
+   "status": "pass",
+   "note": "Cảnh báo, ‘Xem lại’, chờ quyền đều cam"
+  },
+  {
+   "rule": "contrast-aa",
+   "status": "unchecked",
+   "note": "Chưa đo tương phản bằng công cụ; nhìn ảnh không thấy chữ quá nhạt"
+  },
+  {
+   "rule": "green-means-done",
+   "status": "pass",
+   "note": "‘Bình thường’ xanh kèm ✓"
+  },
+  {
+   "rule": "home-link-distinct",
+   "status": "n/a",
+   "note": "App không có trang chủ; logo là nút mở trang Dev"
+  },
+  {
+   "rule": "not-color-alone",
+   "status": "pass",
+   "note": "✓ ! ‼ kèm màu ở Sức khoẻ, Cổng, Hệ thống"
+  },
+  {
+   "rule": "red-means-danger",
+   "status": "pass",
+   "note": "Đỏ chỉ ở nút xác nhận xoá"
+  },
+  {
+   "rule": "control-placement",
+   "status": "pass",
+   "note": "Đo ngay, Làm mới ở góc hero của chính trang"
+  },
+  {
+   "rule": "custom-dropdown",
+   "status": "pass",
+   "note": "<select> được ddEnhance đổi thành dropdown tự vẽ; lint báo nhầm"
+  },
+  {
+   "rule": "focus-return",
+   "status": "unchecked",
+   "note": "Chưa thử bàn phím trên app thật"
+  },
+  {
+   "rule": "gesture-has-alternative",
+   "status": "n/a",
+   "note": "Không có kéo, vuốt"
+  },
+  {
+   "rule": "keyboard-reachable",
+   "status": "unchecked",
+   "note": "Chưa thử bàn phím trên app thật"
+  },
+  {
+   "rule": "scroll-more-hint",
+   "status": "pass",
+   "note": "Hộp chi tiết Sức khoẻ có mũi tên ↓"
+  },
+  {
+   "rule": "shortcut-as-keycap",
+   "status": "fail",
+   "items": [
+    "F2"
+   ]
+  },
+  {
+   "rule": "touch-target-size",
+   "status": "pass",
+   "note": "Nút nhỏ nhất ~26px"
+  },
+  {
+   "rule": "visible-focus",
+   "status": "unchecked",
+   "note": "Lint báo 3 chỗ; chưa thử trên app"
+  },
+  {
+   "rule": "external-link-marked",
+   "status": "unchecked",
+   "note": "Chỉ thấy link NOW ↗; chưa xem hết"
+  },
+  {
+   "rule": "icon-use",
+   "status": "fail",
+   "items": [
+    "F6"
+   ]
+  },
+  {
+   "rule": "real-brand-logos",
+   "status": "n/a",
+   "note": "Không có logo nền tảng"
+  },
+  {
+   "rule": "clear-breadcrumb",
+   "status": "pass",
+   "note": "Hero ‘Nhóm · Trang’ một hàng"
+  },
+  {
+   "rule": "current-item",
+   "status": "pass",
+   "note": "Mục đang ở nền xám, không tô màu nhấn"
+  },
+  {
+   "rule": "headings-in-order",
+   "status": "unchecked",
+   "note": "Chưa chạy kiểm cây tiêu đề"
+  },
+  {
+   "rule": "key-control-prominent",
+   "status": "pass"
+  },
+  {
+   "rule": "sidebar-app-nav",
+   "status": "pass",
+   "note": "Cột icon + cột trang con"
+  },
+  {
+   "rule": "example-placeholder",
+   "status": "pass",
+   "note": "Bản tiếng Việt dùng ‘VD:’; lint đọc bản tiếng Anh"
+  },
+  {
+   "rule": "one-ui-language",
+   "status": "pass",
+   "note": "Markup tiếng Anh có bản dịch; ‘Dev’ cố ý giữ"
+  },
+  {
+   "rule": "aligned-form-grid",
+   "status": "pass",
+   "note": "Form Thời gian nhãn trên ô"
+  },
+  {
+   "rule": "char-limit-counter",
+   "status": "n/a",
+   "note": "Không có ô giới hạn ký tự"
+  },
+  {
+   "rule": "form-errors",
+   "status": "unchecked",
+   "note": "Chưa thử nhập sai ở các tab Dev"
+  },
+  {
+   "rule": "form-submit",
+   "status": "n/a",
+   "note": "Công cụ đổi ngay khi gõ, không có nút gửi"
+  },
+  {
+   "rule": "input-types",
+   "status": "unchecked",
+   "note": "Chưa xem hết các ô"
+  },
+  {
+   "rule": "paste-and-autofill",
+   "status": "pass",
+   "note": "Bắt dán chỉ khi không gõ ở ô nào; lint báo nhầm"
+  },
+  {
+   "rule": "required-mark-warm",
+   "status": "n/a",
+   "note": "Không có trường bắt buộc"
+  },
+  {
+   "rule": "confirm-changes",
+   "status": "fail",
+   "items": [
+    "F1"
+   ]
+  },
+  {
+   "rule": "delete-on-item",
+   "status": "unchecked",
+   "note": "Xoá từng mục Clip bằng phím Delete; chưa xem nút trên mục"
+  },
+  {
+   "rule": "unsaved-changes-guard",
+   "status": "n/a",
+   "note": "Không có form cần lưu"
+  },
+  {
+   "rule": "warning-has-fix",
+   "status": "pass",
+   "note": "Cổng có hướng dẫn khi mở rộng; Sức khoẻ có nút làm luôn"
+  },
+  {
+   "rule": "list-tools",
+   "status": "pass",
+   "note": "Clip, Két có ô lọc"
+  },
+  {
+   "rule": "analytics-order",
+   "status": "pass",
+   "note": "Sức khoẻ: cảnh báo → thẻ số → biểu đồ → bảng"
+  },
+  {
+   "rule": "entry-form-in-dialog",
+   "status": "unchecked",
+   "note": "Chưa xem Két (thêm mục)"
+  },
+  {
+   "rule": "home-says-what-next",
+   "status": "n/a",
+   "note": "Không có trang đầu tổng"
+  },
+  {
+   "rule": "quiet-until-asked",
+   "status": "pass",
+   "note": "Thẻ Sức khoẻ chỉ số + nhãn, chi tiết ở nút (i)"
+  },
+  {
+   "rule": "separate-staff-login",
+   "status": "n/a",
+   "note": "App một người dùng"
+  },
+  {
+   "rule": "tab-own-content",
+   "status": "fail",
+   "items": [
+    "F4"
+   ]
+  },
+  {
+   "rule": "clear-page-regions",
+   "status": "pass"
+  },
+  {
+   "rule": "content-earns-space",
+   "status": "fail",
+   "items": [
+    "F3"
+   ]
+  },
+  {
+   "rule": "equal-height-cards",
+   "status": "pass",
+   "note": "3 thẻ Sức khoẻ cao bằng nhau"
+  },
+  {
+   "rule": "reflow-320",
+   "status": "n/a",
+   "note": "Popover cố định 1040px, không co hẹp"
+  },
+  {
+   "rule": "same-content-same-look",
+   "status": "pass"
+  },
+  {
+   "rule": "allow-zoom",
+   "status": "n/a",
+   "note": "Trang trong WKWebView của app"
+  },
+  {
+   "rule": "alt-text-for-meaning",
+   "status": "pass",
+   "note": "Không có <img> mang nghĩa"
+  },
+  {
+   "rule": "illustration-beside-text",
+   "status": "pass",
+   "note": "Hoạ tiết chỉ ở hero"
+  },
+  {
+   "rule": "illustration-plays-once",
+   "status": "unchecked",
+   "note": "Chưa xem animation hero"
+  },
+  {
+   "rule": "no-fake-numbers",
+   "status": "pass",
+   "note": "Không có minh hoạ có số"
+  },
+  {
+   "rule": "page-banner-always",
+   "status": "pass",
+   "note": "Mỗi trang có hero"
+  },
+  {
+   "rule": "picture-own-meaning",
+   "status": "pass",
+   "note": "Pin vẽ thu nhỏ cạnh khung lúc mới, không phải mức sạc"
+  },
+  {
+   "rule": "brand-before-build",
+   "status": "n/a",
+   "note": "Đã có logo, màu"
+  },
+  {
+   "rule": "consult-before-changing",
+   "status": "pass",
+   "note": "Báo cáo này, chưa sửa code"
+  },
+  {
+   "rule": "mock-options-on-reject",
+   "status": "n/a"
+  },
+  {
+   "rule": "remove-exactly-what-asked",
+   "status": "n/a"
+  },
+  {
+   "rule": "report-feedback-to-library",
+   "status": "n/a"
+  }
+ ],
+ "items": [
+  {
+   "id": "F1",
+   "where": "Kho › Lịch sử · nút Xoá hết",
+   "file": "devtools/index.html:2900",
+   "rule": "confirm-changes",
+   "rule_text": "Xoá, lưu thay đổi hỏi lại bằng hộp thoại nói rõ mất, đổi gì; không hỏi inline.",
+   "strength": "must",
+   "basis": "rule",
+   "effort": "nhỏ",
+   "problem": "Bấm Xoá hết thì nút đổi thành “Xoá thật?” trong 4 giây, bấm lần nữa là xoá hết lịch sử. Không nói xoá bao nhiêu mục, không nói là không lấy lại được; bấm nhầm hai lần liền là mất.",
+   "proposal": "Mở hộp thoại: “Xoá 23 mục trong lịch sử?”, dòng phụ “Không hoàn tác được.”, nút Huỷ (được chọn sẵn) và nút đỏ “Xoá 23 mục”. Esc đóng.",
+   "before": {
+    "img": "shots/2026-12-15-f1-before.png"
+   },
+   "after": {
+    "html": "<div class='d'><b>Xoá 23 mục trong lịch sử?<\/b><p>Không hoàn tác được.<\/p><div class='a'><button class='c'>Huỷ<\/button><button class='x'>Xoá 23 mục<\/button><\/div><\/div>",
+    "css": "body{margin:0;padding:20px;background:#1e2024;color:#e8e8ea;font:13px -apple-system,system-ui,sans-serif}.d{background:#2a2d32;border:1px solid #3a3d44;border-radius:12px;padding:16px;max-width:320px}.d p{color:#a0a3aa;margin:6px 0 14px}.a{display:flex;gap:8px;justify-content:flex-end}button{font:inherit;border-radius:7px;padding:5px 12px;border:1px solid #4a4d55;background:#2a2d32;color:#e8e8ea}.c{outline:2px solid #4fb3bf;outline-offset:1px}.x{background:#c2362b;border-color:#c2362b;color:#fff}"
+   }
+  },
+  {
+   "id": "F2",
+   "where": "Kho › Lịch sử · gợi ý khi trống",
+   "file": "devtools/index.html:2721",
+   "rule": "shortcut-as-keycap",
+   "rule_text": "Phím tắt vẽ thành keycap (<kbd>), chỉ ở dòng gợi ý và tooltip, không gắn lên nút.",
+   "strength": "must",
+   "basis": "design-md",
+   "effort": "nhỏ",
+   "problem": "“Giữ ⌘⇧V… bấm ⌃⇧T T…” viết phím tắt bằng chữ trơn lẫn vào câu, khó thấy đó là phím để bấm. DESIGN.md ngày 12/12 đã chốt vẽ phím có viền.",
+   "proposal": "Vẽ mỗi phím thành ô có viền: ⌘ ⇧ V và ⌃ ⇧ T T, như dòng gợi ý chân panel.",
+   "before": {
+    "img": "shots/2026-12-15-f2-before.png"
+   },
+   "after": {
+    "html": "<p>Giữ <kbd>⌘<\/kbd><kbd>⇧<\/kbd><kbd>V<\/kbd> ở bất kỳ app nào để mở nhanh danh sách này.<\/p><p>Bôi đen chữ tiếng Anh rồi bấm <kbd>⌃<\/kbd><kbd>⇧<\/kbd><kbd>T<\/kbd> <kbd>T<\/kbd> để dịch.<\/p>",
+    "css": "body{margin:0;padding:20px;background:#1e2024;color:#e8e8ea;font:13px -apple-system,system-ui,sans-serif}p{color:#a0a3aa;text-align:center}kbd{display:inline-block;min-width:18px;padding:1px 5px;margin:0 1px;border:1px solid #4a4d55;border-bottom-width:2px;border-radius:5px;background:#2a2d32;color:#e8e8ea;font:12px -apple-system,system-ui}"
+   }
+  },
+  {
+   "id": "F3",
+   "where": "Kho › Lịch sử · khi chưa có mục nào",
+   "file": "devtools/index.html:2721",
+   "rule": "content-earns-space",
+   "rule_text": "Khối cao theo nội dung, ít thì gom một hàng; dòng vô mục đích thì bỏ.",
+   "strength": "must",
+   "basis": "rule",
+   "effort": "vừa",
+   "problem": "Chưa có mục nào mà vẫn vẽ hai ô lớn cùng trống (danh sách và xem trước), cộng ô lọc. Ô phải chỉ có một dòng gợi ý giữa khoảng trống lớn.",
+   "proposal": "Khi chưa có mục: ẩn ô lọc và ô xem trước, chỉ còn một khối giữa trang “Chưa có mục nào” + cách dùng (phím tắt dạng keycap, F2). Có mục thì trở lại hai cột như cũ.",
+   "before": {
+    "img": "shots/2026-12-15-f3-before.png"
+   },
+   "after": {
+    "html": "<div class='e'><b>Chưa có mục nào<\/b><p>Chép gì đó (<kbd>⌘<\/kbd><kbd>C<\/kbd>) ở bất kỳ app nào, nó sẽ hiện ở đây.<\/p><p>Giữ <kbd>⌘<\/kbd><kbd>⇧<\/kbd><kbd>V<\/kbd> để mở nhanh danh sách.<\/p><\/div>",
+    "css": "body{margin:0;padding:20px;background:#1e2024;color:#e8e8ea;font:13px -apple-system,system-ui,sans-serif}.e{border:1px dashed #3a3d44;border-radius:12px;padding:22px;text-align:center}.e p{color:#a0a3aa;margin:6px 0 0}kbd{display:inline-block;padding:1px 5px;border:1px solid #4a4d55;border-bottom-width:2px;border-radius:5px;background:#2a2d32;color:#e8e8ea;font:12px -apple-system,system-ui}"
+   }
+  },
+  {
+   "id": "F4",
+   "where": "Máy › Sức khoẻ · cảnh báo swap-out",
+   "file": "devtools/index.html (healthPaint, hlWatchPaint)",
+   "rule": "tab-own-content",
+   "rule_text": "Mỗi tab hay trang trả lời một câu hỏi riêng; không lặp nội dung.",
+   "strength": "should",
+   "basis": "rule",
+   "effort": "vừa",
+   "problem": "Cùng một cảnh báo swap-out hiện 3 lần trên một màn: banner cam (tiêu đề + lời khuyên dài), dòng “! Swap-out mỗi ngày” dưới thẻ Bộ nhớ, và dòng trong bảng “Cần chú ý” kèm lời khuyên lần nữa.",
+   "proposal": "Giữ banner là chỗ duy nhất có lời khuyên và nút làm luôn. Thẻ Bộ nhớ chỉ đổi viền cam, bỏ dòng chữ. Bảng “Cần chú ý” giữ dòng số 39 GB màu cam nhưng bỏ câu lời khuyên lặp.",
+   "before": {
+    "img": "shots/2026-12-15-f4-before.png"
+   },
+   "after": {
+    "text": "Banner: Swap-out 39 GB/ngày (ngưỡng 20 GB) + lời khuyên + nút.\nThẻ Bộ nhớ: viền cam, không thêm chữ.\nBảng Cần chú ý: ! Swap-out mỗi ngày · 39 GB (không lặp lời khuyên)."
+   }
+  },
+  {
+   "id": "F5",
+   "where": "Cột trang con · tiêu đề nhóm",
+   "file": "devtools/index.html:140",
+   "rule": "sentence-case",
+   "rule_text": "Tiêu đề, nút, tab, nhãn viết hoa kiểu câu; không IN HOA, kể cả bằng text-transform.",
+   "strength": "should",
+   "basis": "rule",
+   "effort": "nhỏ",
+   "problem": "CSS .subnav-h ép IN HOA: “LẬP TRÌNH”, “MÁY”, “KHO”, “CÀI ĐẶT”. Chữ có dấu viết hoa nhỏ khó đọc hơn.",
+   "proposal": "Bỏ text-transform:uppercase, viết “Lập trình”, “Máy”… cỡ 12px đậm 600, màu chữ phụ.",
+   "before": {
+    "img": "shots/2026-12-15-f5-before.png"
+   },
+   "after": {
+    "html": "<div class='h'>Lập trình<\/div><div class='i'>Thời gian<\/div><div class='i'>JSON<\/div>",
+    "css": "body{margin:0;padding:20px;background:#1e2024;color:#e8e8ea;font:13px -apple-system,system-ui,sans-serif}.h{font-size:12px;font-weight:600;color:#a0a3aa;margin-bottom:10px}.i{padding:6px 0;font-size:14px}"
+   }
+  },
+  {
+   "id": "F6",
+   "where": "Cột icon trái (AI) và Máy › Sức khoẻ",
+   "file": "devtools/index.html:1273, 1301",
+   "rule": "icon-use",
+   "rule_text": "Nút, mục menu có icon khi nhận ra ngay.",
+   "strength": "should",
+   "basis": "opinion",
+   "effort": "nhỏ",
+   "problem": "Nhóm AI ở cột trái và mục Sức khoẻ cùng dùng icon nhịp tim (i-pulse). Hai thứ khác hẳn nhau nhưng cùng hình, nhìn lướt dễ nhầm.",
+   "proposal": "Giữ nhịp tim cho Sức khoẻ (đúng nghĩa). Đổi icon AI sang hình tia lấp lánh hoặc bong bóng chat.",
+   "before": {
+    "img": "shots/2026-12-15-f6-before.png"
+   },
+   "after": {
+    "text": "AI: ✦ (tia lấp lánh)\nSức khoẻ: nhịp tim (giữ nguyên)"
+   }
+  },
+  {
+   "id": "F7",
+   "where": "Cột icon trái · nhóm Dev",
+   "file": "devtools/index.html:1270",
+   "rule": "consistent-placement",
+   "rule_text": "Thành phần lặp lại cùng vị trí, cùng thứ tự, cùng tên trên mọi trang.",
+   "strength": "should",
+   "basis": "rule",
+   "effort": "nhỏ",
+   "problem": "Cột trái ghi “Dev”, cột trang con cùng nhóm ghi “Lập trình”. Hai nhóm kia (Máy, Kho) cùng tên ở hai chỗ.",
+   "proposal": "Dùng một tên cho cả hai chỗ. Đề xuất “Dev”, vì cột trái chỉ rộng khoảng 50 px; nếu muốn “Lập trình” thì cột trái phải rút thành “LT” hoặc bỏ chữ.",
+   "before": {
+    "img": "shots/2026-12-15-f7-before.png"
+   },
+   "after": {
+    "text": "Cột trái: Dev\nTiêu đề trang con: Dev"
+   }
+  },
+  {
+   "id": "F8",
+   "where": "Máy › Sức khoẻ · lời khuyên swap",
+   "file": "devtools/macos/Health/HealthRules.swift:133",
+   "rule": "plain-words",
+   "rule_text": "(lỗi chữ, không thuộc quy tắc nào)",
+   "strength": "bug",
+   "basis": "rule",
+   "effort": "nhỏ",
+   "problem": "Lời khuyên tiếng Việt thiếu dấu đóng ngoặc: “Máy ảo (Virtualization) đang dùng nhiều nhất (2,0 GB. Giảm RAM…”.",
+   "proposal": "Thêm “)”: “…đang dùng nhiều nhất (2,0 GB). Giảm RAM…”.",
+   "before": {
+    "text": "…đang dùng nhiều nhất (2,0 GB. Giảm RAM cấp cho Docker…"
+   },
+   "after": {
+    "text": "…đang dùng nhiều nhất (2,0 GB). Giảm RAM cấp cho Docker…"
+   }
+  }
+ ]
+}
+</script>
+<!-- ===== HẾT DỮ LIỆU ===== -->
+
+<div class="wrap">
+  <h1 id="title"></h1>
+  <p class="lead">Mỗi mục là một điểm chưa ổn của giao diện hiện tại, kèm đề xuất sửa đặt bên cạnh. Chưa có gì bị sửa: Claude chỉ sửa các mục bạn duyệt.</p>
+  <ul class="meta" id="meta"></ul>
+  <div class="how">
+    <b>Cách duyệt</b>
+    <ol>
+      <li>Xem từng mục: bên trái là hiện tại, bên phải là đề xuất.</li>
+      <li>Chọn <b>✓ Duyệt</b>, <b>✕ Bỏ</b> hoặc <b>? Cần bàn</b>; ghi chú nếu muốn sửa khác đi.</li>
+      <li>Bấm <b>Chép kết quả</b> ở thanh dưới, dán vào cuộc trò chuyện với Claude.</li>
+    </ol>
+  </div>
+  <div class="filters" role="group" aria-label="Lọc mục">
+    <button type="button" data-f="all" aria-pressed="true">Tất cả</button>
+    <button type="button" data-f="open" aria-pressed="false">Chưa quyết</button>
+    <button type="button" data-f="must" aria-pressed="false">Bắt buộc và lỗi</button>
+  </div>
+  <div id="items"></div>
+</div>
+
+<div class="bar" role="region" aria-label="Kết quả duyệt">
+  <div class="in">
+    <span class="count" id="count" role="status"></span>
+    <span class="copied" id="copied" role="status"></span>
+    <button type="button" class="copy" id="copy">Chép kết quả</button>
+  </div>
+</div>
+
+<script>
+const R = JSON.parse(document.getElementById("report").textContent);
+const KEY = "consult:" + R.id;
+const STRENGTH = { must: "Bắt buộc", should: "Nên", bug: "Lỗi" };
+const BASIS = { rule: "Theo quy tắc", "design-md": "Theo DESIGN.md", opinion: "Ý kiến của Claude" };
+const CHOICES = [["approve", "✓", "Duyệt"], ["skip", "✕", "Bỏ"], ["discuss", "?", "Cần bàn"]];
+const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+const state = Object.fromEntries(R.items.map((it) => [it.id, saved[it.id] || { d: "", note: "" }]));
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+let filter = "all";
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function vis(v, label) {
+  if (!v) return `<div class="vis"><div class="txt">Không có</div></div>`;
+  // lint-ui-allow image-dimensions ảnh chụp do Claude điền, không biết trước kích thước; khung .vis đã giữ chỗ (min-height)
+  if (v.img) return `<div class="vis"><img src="${esc(v.img)}" alt="${esc(label)}"></div>`;
+  if (v.html) {
+    const doc = `<!doctype html><meta charset="utf-8"><style>${v.css || ""}</style>${v.html}`;
+    return `<div class="vis"><iframe sandbox title="${esc(label)}" srcdoc="${esc(doc)}"></iframe></div>`;
+  }
+  return `<div class="vis"><div class="txt">${esc(v.text)}</div></div>`;
+}
+
+document.getElementById("title").textContent = "Khảo sát: " + R.title;
+document.title = "Khảo sát: " + R.title;
+document.getElementById("meta").innerHTML =
+  `<li>Trang: <b>${esc(R.site)}</b></li><li>Phạm vi: <b>${esc(R.scope)}</b></li><li>Ngày: <b>${esc(R.date)}</b></li><li><b>${R.items.length}</b> mục</li>`;
+
+function render() {
+  const box = document.getElementById("items");
+  box.innerHTML = R.items.filter((it) =>
+    filter === "all" || (filter === "open" && !state[it.id].d) || (filter === "must" && it.strength !== "should")
+  ).map((it) => {
+    const s = state[it.id];
+    return `<article class="item ${s.d ? "d-" + s.d : ""}" aria-labelledby="h-${esc(it.id)}">
+      <div class="ihead">
+        <h2 id="h-${esc(it.id)}"><span class="fid">${esc(it.id)}</span> · ${esc(it.where)}</h2>
+        <span class="badge ${esc(it.strength)}">${STRENGTH[it.strength] || esc(it.strength)}</span>
+        ${it.basis ? `<span class="badge basis ${esc(it.basis)}">${BASIS[it.basis] || esc(it.basis)}</span>` : ""}
+        <span class="where"><code>${esc(it.file)}</code></span>
+      </div>
+      <p class="rule">${esc(it.rule_text)} <code>${esc(it.rule)}</code></p>
+      <div class="cmp">
+        <div class="side now"><h3>Hiện tại</h3>${vis(it.before, it.id + " hiện tại")}<p>${esc(it.problem)}</p></div>
+        <div class="side"><h3>Đề xuất</h3>${vis(it.after, it.id + " đề xuất")}<p>${esc(it.proposal)}</p></div>
+      </div>
+      <div class="decide">
+        <div class="seg" role="radiogroup" aria-label="Quyết định cho ${esc(it.id)}">
+          ${CHOICES.map(([k, g, t]) => `<button type="button" role="radio" class="${k}" data-id="${esc(it.id)}" data-d="${k}" aria-checked="${s.d === k}" tabindex="${s.d === k || (!s.d && k === "approve") ? 0 : -1}"><span aria-hidden="true">${g}</span>${t}</button>`).join("")}
+        </div>
+        <span class="effort">Công sửa: ${esc(it.effort)}</span>
+        <textarea class="note" data-id="${esc(it.id)}" rows="1" placeholder="VD: giữ font cũ, chỉ đổi màu" aria-label="Ghi chú cho ${esc(it.id)}">${esc(s.note)}</textarea>
+      </div>
+    </article>`;
+  }).join("") || `<p>Không còn mục nào khớp bộ lọc.</p>`;
+  const cov = R.coverage || [];
+  const ST = { pass: ["✓", "Đạt"], fail: ["✕", "Vi phạm"], unchecked: ["◷", "Chưa kiểm"], "n/a": ["–", "Không áp dụng"] };
+  if (cov.length) {
+    const nOf = (k) => cov.filter((c) => c.status === k).length;
+    box.insertAdjacentHTML("beforeend", `<section class="cov" aria-labelledby="cov-h"><h2 id="cov-h">Quy tắc bắt buộc đã đối chiếu (${cov.length})</h2>
+      <p class="sum">✓ ${nOf("pass")} đạt · ✕ ${nOf("fail")} vi phạm · ◷ ${nOf("unchecked")} chưa kiểm · – ${nOf("n/a")} không áp dụng</p>
+      <table><thead><tr><th scope="col">Quy tắc</th><th scope="col">Kết quả</th><th scope="col">Ghi chú</th></tr></thead><tbody>
+      ${cov.map((c) => { const [g, t] = ST[c.status] || ["?", esc(c.status)]; return `<tr><td><code>${esc(c.rule)}</code></td>
+        <td><span class="st ${c.status === "n/a" ? "na" : esc(c.status)}"><span aria-hidden="true">${g}</span> ${t}${(c.items || []).length ? " · " + c.items.map(esc).join(", ") : ""}</span></td>
+        <td>${esc(c.note || "")}</td></tr>`; }).join("")}
+      </tbody></table></section>`);
+  } else box.insertAdjacentHTML("beforeend", `<section class="how" aria-labelledby="cov-h"><b id="cov-h">Chưa có bảng đối chiếu quy tắc bắt buộc</b><p style="margin:4px 0 0">Báo cáo này chưa cho biết quy tắc bắt buộc nào đã được kiểm. Nhờ Claude điền "coverage" trước khi duyệt.</p></section>`);
+  const nc = R.not_checked || [];
+  if (nc.length) box.insertAdjacentHTML("beforeend", `<section class="how" aria-labelledby="nc-h"><b id="nc-h">Chưa kiểm được</b><ul>${nc.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
+  count();
+}
+
+function count() {
+  const n = (d) => R.items.filter((it) => state[it.id].d === d).length;
+  const open = R.items.length - n("approve") - n("skip") - n("discuss");
+  document.getElementById("count").innerHTML =
+    `${open ? `<span class="pend">◷ ${open} chưa quyết</span> · ` : ""}✓ ${n("approve")} duyệt · ✕ ${n("skip")} bỏ · ? ${n("discuss")} cần bàn`;
+}
+
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-d]");
+  if (b) { const s = state[b.dataset.id]; s.d = s.d === b.dataset.d ? "" : b.dataset.d; save(); render(); document.querySelector(`[data-id="${CSS.escape(b.dataset.id)}"][data-d="${b.dataset.d}"]`)?.focus(); return; }
+  const f = ev.target.closest("[data-f]");
+  if (f) { filter = f.dataset.f; document.querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-pressed", x === f)); render(); }
+});
+document.addEventListener("keydown", (ev) => {
+  const b = ev.target.closest?.("[role=radio]");
+  if (!b || !["ArrowRight", "ArrowLeft"].includes(ev.key)) return;
+  ev.preventDefault();
+  const all = [...b.parentElement.children];
+  const n = all[(all.indexOf(b) + (ev.key === "ArrowRight" ? 1 : -1) + all.length) % all.length];
+  n.click();
+});
+document.addEventListener("input", (ev) => {
+  const t = ev.target.closest("textarea[data-id]");
+  if (t) { state[t.dataset.id].note = t.value; save(); }
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const pick = (d) => R.items.filter((it) => state[it.id].d === d);
+  const line = (it) => it.id + (state[it.id].note ? ` (${state[it.id].note})` : "");
+  const open = R.items.filter((it) => !state[it.id].d);
+  const text = [
+    `Kết quả khảo sát: ${R.title} (${R.id})`,
+    `Duyệt: ${pick("approve").map(line).join("; ") || "không"}`,
+    `Bỏ: ${pick("skip").map(line).join("; ") || "không"}`,
+    `Cần bàn: ${pick("discuss").map(line).join("; ") || "không"}`,
+    open.length ? `Chưa quyết: ${open.map((it) => it.id).join(", ")}` : "",
+  ].filter(Boolean).join("\n");
+  const msg = document.getElementById("copied");
+  try { await navigator.clipboard.writeText(text); msg.textContent = "Đã chép. Dán vào cuộc trò chuyện với Claude."; }
+  catch { msg.textContent = ""; prompt("Chép đoạn này:", text); }
+});
+render();
+</script>
+</body>
+</html>
