@@ -750,6 +750,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
+    /// Clicks in an open panel that does not run go nowhere (PanelPulse says why). Once for each opening: a new page in
+    /// place of the dead one, on the same tab, with what was typed when the old one can still tell.
+    private func checkPulse() {
+        guard let page = web else { return }
+        PanelPulse.check(page) { [weak self] frames in
+            guard let self, self.web === page, self.loaded, self.popover.isShown else { return }
+            PanelPulse.ask(page, "window.panelKeep ? panelKeep() : null", within: 0.5) { typed in
+                guard self.web === page, self.popover.isShown, let box = page.superview else { return }
+                UsageLog.shared.log("popover.revived", ["frames": frames])
+                self.panelTyped = typed as? String
+                self.panelURL = page.url
+                let fresh = self.makePanelWeb(page.frame)
+                page.navigationDelegate = nil
+                box.replaceSubview(page, with: fresh)
+                self.web = fresh
+                self.loaded = false
+                self.loadPanel()
+                fresh.window?.makeFirstResponder(fresh)
+            }
+        }
+    }
     private func fillPopover() {
         let box = NSView(frame: NSRect(origin: .zero, size: web.frame.size))
         web.frame = box.bounds
@@ -1125,6 +1146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.evaluateJavaScript("window.clipFresh && clipFresh(); window.appLoad && appLoad()")
         popover.contentViewController?.view.window?.makeKey()
         web.window?.makeFirstResponder(web)
+        checkPulse()
     }
 
     func showMenu() {
