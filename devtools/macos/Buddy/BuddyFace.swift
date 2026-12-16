@@ -1,0 +1,224 @@
+import CoreGraphics
+import Foundation
+
+// The floating buddy's face as numbers: no AppKit, no clock, no screen. Tested in Tests/Buddy.
+
+/// What the buddy is feeling. Each one follows a real state (see BuddyController), never a random show.
+enum Mood: String, CaseIterable {
+    case bored, curious, sleepy, happy, surprised, annoyed, thinking, working, asking, worried
+    /// The answer is coming in. The next three are what thinking looks like when it takes a while (see ThinkingScene).
+    case talking, reading, scratching, itching
+    /// Picked up and carried to another spot.
+    case carried
+}
+
+/// Every number the drawing needs. Moods are points in this space and the face glides between them.
+struct FaceParams: Equatable {
+    /// 0 = wide open, 1 = shut. At rest the eyes are open and calm.
+    var lid: Double = 0.14
+    /// Lower lid, pushed up by a smile.
+    var lowerLid: Double = 0
+    /// Radians, mirrored between the eyes: positive drops the outer corner (worried), negative the inner one (cross).
+    var lidTilt: Double = 0
+    var pupil: Double = 1
+    var browRaise: Double = 0
+    /// Extra raise of the left brow only: the "oh really" look.
+    var browSkew: Double = 0
+    var browTilt: Double = 0
+    var mouthWidth: Double = 15
+    var mouthOpen: Double = 1
+    /// Positive smiles, negative frowns.
+    var mouthCurve: Double = 2.5
+    var blush: Double = 0
+    /// Vertical stretch of the whole body: a small jump when surprised.
+    var stretch: Double = 0
+    /// 0 = arms hang, 1 = arms up.
+    var arms: Double = 0
+    /// 1 = slumped and asleep.
+    var rest: Double = 0
+    /// 1 = an open book in both hands, and reading glasses.
+    var book: Double = 0
+    /// 1 = the right hand is at the head, or at the ear as far as `ear` goes.
+    var scratch: Double = 0
+    var ear: Double = 0
+    /// 1 = dangling from somebody's hand.
+    var held: Double = 0
+    /// This moment of the struggle, -1...1: one arm goes up while the other comes down, and the legs kick. Set by `alive`.
+    var flail: Double = 0
+    var kick: Double = 0
+
+    static func of(_ mood: Mood) -> FaceParams {
+        switch mood {
+        case .bored: FaceParams()
+        case .curious: FaceParams(lid: 0.08, pupil: 1.1, browRaise: 3, browSkew: 2.5, mouthWidth: 11, mouthOpen: 4, mouthCurve: 0)
+        case .sleepy: FaceParams(lid: 0.8, lidTilt: 0.06, pupil: 0.95, browRaise: -3, mouthWidth: 9, mouthOpen: 2.4, mouthCurve: 0, rest: 1)
+        case .happy: FaceParams(lid: 0.12, lowerLid: 0.42, pupil: 1.12, browRaise: 4, mouthWidth: 25, mouthOpen: 4.5, mouthCurve: 7, blush: 1, arms: 1)
+        case .surprised: FaceParams(lid: -0.05, pupil: 0.72, browRaise: 8, mouthWidth: 13, mouthOpen: 9, mouthCurve: 0, stretch: 0.06, arms: 0.75)
+        case .annoyed: FaceParams(lid: 0.42, lidTilt: -0.24, pupil: 0.9, browRaise: -4, browTilt: -0.34, mouthWidth: 17, mouthOpen: 0.8, mouthCurve: -4)
+        case .thinking: FaceParams(lid: 0.24, pupil: 0.95, browRaise: 1, browSkew: 5, mouthWidth: 12, mouthOpen: 1, mouthCurve: -1)
+        case .working: FaceParams(lid: 0.3, lowerLid: 0.12, lidTilt: -0.1, browRaise: -2, browTilt: -0.14, mouthWidth: 13, mouthOpen: 0.9, mouthCurve: 1.5)
+        case .asking: FaceParams(lid: 0.05, pupil: 1.16, browRaise: 5, browSkew: 3, browTilt: 0.14, mouthWidth: 10, mouthOpen: 5, mouthCurve: 0, arms: 0.5)
+        case .worried: FaceParams(lid: 0.2, lidTilt: 0.2, browRaise: 4, browTilt: 0.34, mouthWidth: 18, mouthOpen: 1, mouthCurve: -5)
+        case .talking: FaceParams(lid: 0.1, pupil: 1.05, browRaise: 3, mouthWidth: 19, mouthOpen: 3.6, mouthCurve: 4, blush: 0.35, arms: 0.25)
+        case .reading: FaceParams(lid: 0.24, browRaise: 2, mouthWidth: 10, mouthOpen: 1, mouthCurve: 0.6, book: 1)
+        case .scratching: FaceParams(lid: 0.18, pupil: 0.92, browRaise: 3, browSkew: 5, browTilt: 0.12, mouthWidth: 14, mouthOpen: 1, mouthCurve: -3, scratch: 1)
+        case .itching: FaceParams(lid: 0.8, browRaise: 2, mouthWidth: 16, mouthOpen: 1, mouthCurve: 4, blush: 0.5, scratch: 1, ear: 1)
+        case .carried: FaceParams(lid: -0.03, pupil: 0.82, browRaise: 6, browTilt: 0.2, mouthWidth: 22, mouthOpen: 5.4, mouthCurve: 3, stretch: 0.04, arms: 0.55, held: 1)
+        }
+    }
+
+    /// With the movement of this moment: a speaking mouth, and a body that bobs along.
+    func alive(_ mood: Mood, _ beat: Double) -> FaceParams {
+        var p = self
+        if mood == .carried { p.flail = held * 0.5 * sin(beat * 15); p.kick = held * sin(beat * 15 + 1.1); return p }
+        guard mood == .talking, beat > 0 else { return self }
+        p.mouthOpen = Beat.mouth(beat); p.stretch += 0.006 * (p.mouthOpen - 1)
+        return p
+    }
+
+    private static let fields: [WritableKeyPath<FaceParams, Double>] = [
+        \.lid, \.lowerLid, \.lidTilt, \.pupil, \.browRaise, \.browSkew, \.browTilt, \.mouthWidth, \.mouthOpen, \.mouthCurve, \.blush, \.stretch, \.arms, \.rest, \.book, \.scratch, \.ear, \.held,
+    ]
+
+    /// Moves a share `k` (0...1) of the way to `target`. Snaps when close, so a settled face stops redrawing.
+    func eased(to target: FaceParams, _ k: Double) -> FaceParams {
+        var out = self, far = false
+        for f in Self.fields {
+            let gap = target[keyPath: f] - out[keyPath: f]
+            out[keyPath: f] += gap * k
+            if abs(gap) > 0.004 { far = true }
+        }
+        return far ? out : target
+    }
+}
+
+/// What a long wait looks like: every question opens with another act, and they take turns until the answer comes.
+enum ThinkingScene {
+    private static let acts: [(mood: Mood, length: Double)] = [(.reading, 6.4), (.scratching, 2.6), (.reading, 6.4), (.itching, 2.6)]
+    static let pause = 0.4
+
+    /// `turn`: how many questions came before this one.
+    static func pick(after seconds: Double, turn: Int) -> Mood {
+        guard seconds >= pause else { return .thinking }
+        let round = acts.reduce(0) { $0 + $1.length }
+        // The first act may start in the middle of the round; go there, then walk on.
+        var left = (seconds - pause).truncatingRemainder(dividingBy: round), i = turn % acts.count
+        while left >= acts[i].length { left -= acts[i].length; i = (i + 1) % acts.count }
+        return acts[i].mood
+    }
+}
+
+/// The small repeated movements: the mouth of speech, a hand that scratches, a page that turns. Time comes in steps, so
+/// nothing is drawn more often than it has to be.
+enum Beat {
+    static let page = 2.2, flip = 0.5
+    /// Jumps of the eyes along a line, per second.
+    static let glances = 1.8
+    static let acts: Set<Mood> = [.talking, .reading, .scratching, .itching]   // .carried wants every frame
+    /// Seconds since the mood began, in steps. While a page lies still, so does this.
+    static func at(_ mood: Mood, _ t: Double) -> Double {
+        switch mood {
+        case .talking: (t * 10).rounded(.down) / 10
+        case .carried: (t * 30).rounded(.down) / 30
+        case .scratching, .itching: (t * 15).rounded(.down) / 15
+        case .reading: (t / page).rounded(.down) + (min(1, t.truncatingRemainder(dividingBy: page) / flip) * 8).rounded(.down) / 8
+        default: 0
+        }
+    }
+    /// How far the mouth is open while speaking: syllables of different sizes, with a short breath now and then.
+    static func mouth(_ beat: Double) -> Double {
+        guard beat.truncatingRemainder(dividingBy: 2.3) < 2 else { return 1 }
+        return 1.2 + 4 * abs(sin(beat * 8.1) * 0.65 + sin(beat * 13.7 + 1) * 0.35)
+    }
+    /// Along the line and back to the start of the next one, towards the page.
+    static func line(_ t: Double) -> CGVector { CGVector(dx: -4.5 + 3 * (t * glances).rounded(.down).truncatingRemainder(dividingBy: 4), dy: -6) }
+}
+
+/// The body hanging from the hand that carries it: it trails behind, overshoots when the hand stops, and comes to rest.
+struct Swing: Equatable {
+    /// Radians, counterclockwise. Negative while the hand goes right: the body is left behind.
+    private(set) var angle = 0.0
+    private var speed = 0.0
+    static let limit = 0.42
+    private static let pull = 10.0, drag = 4.4
+
+    var still: Bool { angle == 0 && speed == 0 }
+
+    /// `hand`: how fast the hand goes sideways, points per second. `wriggle`: a small push of its own.
+    mutating func step(hand: Double, wriggle: Double = 0, dt: Double) {
+        let aim = max(-0.36, min(0.36, -hand / 2400)) + wriggle
+        // Short steps, so a late frame never throws it off.
+        let n = max(1, Int((dt * 120).rounded(.up))), h = dt / Double(n)
+        for _ in 0..<n {
+            speed += (Self.pull * Self.pull * (aim - angle) - Self.drag * speed) * h
+            angle += speed * h
+            if abs(angle) > Self.limit { angle = angle < 0 ? -Self.limit : Self.limit; speed = 0 }
+        }
+        if aim == 0, abs(angle) < 0.006, abs(speed) < 0.05 { self = Swing() }
+    }
+
+    /// Turning around the middle instead of the grip keeps the whole body inside its window; moving the window by this much
+    /// puts the grip back under the hand. `grip`: from the middle of the body.
+    func shift(grip: CGVector) -> CGVector {
+        CGVector(dx: grip.dx - (grip.dx * cos(angle) - grip.dy * sin(angle)), dy: grip.dy - (grip.dx * sin(angle) + grip.dy * cos(angle)))
+    }
+}
+
+/// Where the pupils look.
+enum Gaze {
+    /// Offset from the eye's centre towards the cursor. Grows with distance, never past `reach`.
+    static func offset(eye: CGPoint, cursor: CGPoint, reach: CGSize, softness: Double = 130) -> CGVector {
+        let dx = cursor.x - eye.x, dy = cursor.y - eye.y, d = hypot(dx, dy)
+        guard d > 0.5 else { return .zero }
+        let k = 1 - exp(-d / softness)
+        return CGVector(dx: dx / d * k * reach.width, dy: dy / d * k * reach.height)
+    }
+
+    /// Frame-rate independent easing: the share of the gap closed after `dt` seconds.
+    static func share(dt: Double, time: Double) -> Double { 1 - exp(-max(dt, 0) / time) }
+
+    static func eased(_ from: CGVector, to: CGVector, _ k: Double) -> CGVector {
+        let gx = to.dx - from.dx, gy = to.dy - from.dy
+        if abs(gx) < 0.03, abs(gy) < 0.03 { return to }
+        return CGVector(dx: from.dx + gx * k, dy: from.dy + gy * k)
+    }
+}
+
+/// Random blinks, now and then a double one.
+struct Blinker {
+    static let length = 0.17
+    private(set) var next: Double
+    private var started: Double?
+    private var again = false
+    private let random: (ClosedRange<Double>) -> Double
+
+    init(now: Double, random: @escaping (ClosedRange<Double>) -> Double = { .random(in: $0) }) {
+        self.random = random
+        next = now + random(2...6)
+    }
+
+    /// 0 = open, 1 = shut, at time `now`.
+    mutating func amount(now: Double) -> Double {
+        if started == nil, now >= next { started = now }
+        guard let s = started else { return 0 }
+        let t = (now - s) / Self.length
+        if t >= 1 {
+            started = nil
+            let double = !again && random(0...1) < 0.18
+            again = double
+            next = now + (double ? 0.09 : random(2...6))
+            return 0
+        }
+        return t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6
+    }
+}
+
+/// Which mood shows when nothing is going on: bored, curious while the pointer is near, asleep after a quiet minute.
+enum IdleMood {
+    static let nearby = 170.0
+    static let sleepAfter = 90.0
+    static func pick(distance: Double, stillFor: Double) -> Mood {
+        if stillFor >= sleepAfter { return .sleepy }
+        return distance < nearby && stillFor < 4 ? .curious : .bored
+    }
+}

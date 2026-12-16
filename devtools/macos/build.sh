@@ -7,8 +7,8 @@
 # Re-run after editing index.html, *.swift, Stats/*.swift, Now/*.swift, DevToolsWidget.swift or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.4.0
-build=5
+version=1.11.0
+build=17
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -44,6 +44,11 @@ swiftc -O -target $app_target -o "$tmp/run-usage-tests" "$here"/Clip/UsageLog.sw
 swiftc -O -target $app_target -o "$tmp/run-health-tests" "$here/Lang.swift" "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here/Tests/Health/main.swift"
 "$tmp/run-health-tests"
 
+# Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
+swiftc -O -target $app_target -o "$tmp/run-buddy-tests" "$here/Lang.swift" "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift \
+  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Stats/Stats.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
+"$tmp/run-buddy-tests"
+
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
 #    NOW's status colours are read from its stylesheet at build time (Now/make-tones.py stops the build if it can't).
 now_root=${here:h:h}/now
@@ -58,7 +63,7 @@ enum NowConfig {
 }
 SWIFT
 swiftc -O -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
-  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
+  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
   -framework AppKit -framework WebKit -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
 

@@ -106,6 +106,7 @@ enum AppControl {
                 UserDefaults.standard.removeObject(forKey: offKey)
                 UserDefaults.standard.removeObject(forKey: setupSeenKey)
                 exec("/usr/bin/tccutil", ["reset", "Accessibility", Bundle.main.bundleIdentifier ?? "local.devtools.menubar"])
+                exec("/usr/bin/tccutil", ["reset", "ScreenCapture", Bundle.main.bundleIdentifier ?? "local.devtools.menubar"])
                 NSApp.terminate(nil)
             }
         }
@@ -224,6 +225,7 @@ enum AppControl {
                 if let p = serverProblem { about["problem"] = p }
                 done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,
                       "notifyWaiting": waiting, "notifyHealth": notifyHealth, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
+                      "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && ScreenAccess.granted,
                       "healthReadings": FileManager.default.fileExists(atPath: HealthCLI.agentURL.path)]) { $1 })
             }
         }
@@ -268,15 +270,24 @@ enum AppControl {
     }
 }
 
-/// Page → app for Settings › General: `{read}`, `{grant: "accessibility" | "notifications"}`, `{login: Bool}`,
+/// Page → app for Settings › General: `{read}`, `{grant: "accessibility" | "notifications" | "screen"}`, `{login: Bool}`,
 /// `{notify: "waiting" | "health", on: Bool}`, `{server: Bool}`, `{quit: true}`, `{off: true}`,
-/// `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
+/// `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
 /// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. Every other reply is the fresh snapshot, plus `error` when something failed.
 final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onGranted: () -> Void = {}
     var onNotifyWaiting: (Bool) -> Void = { _ in }
     var onServer: (Bool, @escaping (Bool) -> Void) -> Void = { $1(false) }
     var onUpdate: () -> Void = {}
+    var onBuddy: (Bool) -> Void = { _ in }
+    var onBuddyAgent: (Bool) -> Void = { _ in }
+    var onBuddyInfo: (Bool) -> Void = { _ in }
+    var onBuddyItems: ([InfoItem]) -> Void = { _ in }
+    var onBuddyStyle: (InfoStyle) -> Void = { _ in }
+    var onBuddyNews: (Bool) -> Void = { _ in }
+    var onBuddyTopics: (Set<NewsTopic>) -> Void = { _ in }
+    var onBuddyLook: (BuddyLook) -> Void = { _ in }
+    var onBuddyModel: (String) -> Bool = { _ in false }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
@@ -325,10 +336,27 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in DispatchQueue.main.async { reply() } }
             return
         }
+        if let on = body["buddy"] as? Bool { onBuddy(on); return reply() }
+        if let on = body["buddyAgent"] as? Bool { onBuddyAgent(on); return reply() }
+        if let on = body["buddyInfo"] as? Bool { onBuddyInfo(on); return reply() }
+        if let names = body["buddyItems"] as? [String] { let items = InfoItem.read(names); if !items.isEmpty { onBuddyItems(items) }; return reply() }
+        if let style = (body["buddyStyle"] as? String).flatMap(InfoStyle.init) { onBuddyStyle(style); return reply() }
+        if let on = body["buddyNews"] as? Bool { onBuddyNews(on); return reply() }
+        if let names = body["buddyTopics"] as? [String] { onBuddyTopics(NewsTopic.read(names)); return reply() }
+        if body["looks"] != nil { Task { await LocalAI.shared.check(); replyHandler(BuddyCatalog.page(), nil) }; return }
+        if let who = (body["buddyLook"] as? String).flatMap(BuddyCharacter.init), let tint = body["tint"] as? Int, BuddyArt.tints.contains(tint) {
+            onBuddyLook(BuddyLook(character: who, tint: tint))
+            return replyHandler(BuddyCatalog.page(), nil)
+        }
+        if let pick = body["buddyModel"] as? String {
+            let done = onBuddyModel(pick)
+            return replyHandler(BuddyCatalog.page().merging(["busy": !done]) { $1 }, nil)
+        }
         if let on = body["login"] as? Bool { return reply(error: AppControl.setLogin(on)) }
         switch body["grant"] as? String {
         case "accessibility": AppControl.askAccessibility(granted: onGranted); reply()
         case "notifications": AppControl.askNotifications { reply() }
+        case "screen": ScreenAccess.request(); ScreenAccess.openSettings(); reply()
         default: reply()
         }
     }

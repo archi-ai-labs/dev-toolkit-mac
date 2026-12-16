@@ -44,6 +44,7 @@ Mỗi ngày một lần, bản tải về hỏi GitHub danh sách bản phát h�
 Bảng tự mở. Lần đầu, nó mở ở **Cài đặt › Chung**, nơi bạn cấp quyền và bật được "Mở cùng macOS".
 
 - **Trợ năng:** tự dán và đọc chữ đang bôi đen.
+- **Ghi màn hình:** chỉ khi bạn bật giao việc cho [nhân vật nổi](#nhân-vật-nổi-thử-nghiệm). Không phần nào khác dùng quyền này.
 - **Thông báo:** phiên Claude đang chờ bạn, hoặc cảnh báo sức khoẻ máy. Mỗi loại có công tắc riêng.
 
 Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
@@ -115,6 +116,34 @@ Mỗi nguồn thuộc một trong hai kiểu:
 `GET /v1/models` liệt kê model kèm năng lực gắn trước: `language`, `image`, hoặc `video`. Lọc bằng `?capability=image`. Chưa gắn model ảnh hay video nào cho tới khi bạn khai id upstream.
 
 Trên popover, mục Cổng AI có hai cột: node bên trái, cổng bên phải. Kéo node vào cổng, hoặc bấm Cắm vào cổng. Node thiếu khóa có nút Nhập khóa…. Nút Thêm node… tạo một cổng mới. File `~/.now-dashboard/ai.json` vẫn dùng được; dạng nằm ở [`now/ai.example.json`](now/ai.example.json): `mode` là `key` hoặc `local`, `adapter` là `openai` (mọi cổng hiểu chat OpenAI) hoặc `anthropic`. Bản dịch Haiku và OpenRouter của Clip đi qua cổng này. Apple Translation vẫn chạy trên máy.
+
+## Nhân vật nổi (thử nghiệm)
+
+Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong chín nhân vật, màu và model trả lời (Claude Opus, Sonnet, Haiku, Fable, model miễn phí của OpenRouter, hoặc model chạy trên máy này qua Ollama) ở **Cài đặt › Thử nghiệm**, hoặc ngay trong khung chat: bấm vào hình nhân vật để đổi, bấm vào tên model dưới tiêu đề để đổi model. Lúc nghĩ, nó mở sách tra cứu hoặc gãi đầu. Mắt nó nhìn theo chuột, và bạn trò chuyện được với nó. Nhấc lên kéo đi thì nó đong đưa, vung tay đạp chân. Đây là ý tưởng đang thử: **mặc định tắt**, bạn bật tắt ở **Cài đặt › Thử nghiệm** hoặc trong menu chuột phải. Tắt rồi thì không còn gì chạy.
+
+| Phần | Cần gì | Gửi gì ra ngoài |
+|---|---|---|
+| Nhân vật | không cần gì | không gửi gì |
+| Dải thông tin và lời nhắc | không cần gì | không gửi gì |
+| Trò chuyện | một khoá API bạn chọn trong Két | chữ bạn gõ, tới Anthropic hoặc OpenRouter |
+| Trò chuyện bằng AI trên máy | [Ollama](https://ollama.com/download) và một model, không cần khoá | không gửi gì |
+| Giao việc (công tắc riêng, cũng mặc định tắt) | quyền Ghi màn hình và Trợ năng | việc bạn giao và ảnh màn hình lúc làm, tới Anthropic |
+
+Hai phần thêm có công tắc riêng, ở **Cài đặt › Thử nghiệm** và trong menu chuột phải:
+
+- **Dải thông tin** cạnh nhân vật: chọn tối đa 4 mục trong giờ, CPU, RAM, pin, mạng, ổ đĩa trống, hạn mức Claude, phiên Claude chờ bạn; hiện dạng một dòng, bảng nhỏ hoặc số to. Bấm vào số để mở trang của nó.
+- **Lời nhắc** bằng bong bóng thoại, không phát tiếng: phiên Claude chờ bạn, hạn mức Claude sắp cạn sớm, cảnh báo Sức khoẻ máy hoặc máy sắp hết bộ nhớ, tới lúc nghỉ giải lao. Không muốn loại nào thì tắt loại đó. Nó đợi khi bạn rời máy hoặc khi đang trả lời, và cách nhau ít nhất 10 phút, trừ phiên Claude.
+
+Muốn trò chuyện bằng AI trên máy thì mở Ollama, tải một model (ví dụ `ollama pull gemma3:4b`, khoảng 3 GB), rồi chọn nó trong danh sách model. Nhân vật tự tìm thấy ở `127.0.0.1:11434`. Model cloud của Ollama không hiện trong danh sách, vì chúng gửi chữ bạn gõ tới máy chủ của họ. Khi đổi từ AI trên máy sang Claude hay OpenRouter, đoạn trò chuyện trước đó không bị gửi theo. AI trên máy chỉ trò chuyện được; giao việc cần Claude.
+
+Giao việc có màn riêng: bấm chuột phải vào nhân vật, chọn **Giao việc…**. Việc này dùng khoá Anthropic của bạn và tính tiền vào đó. Luật nằm trong code, không chỉ trong lời dặn AI (`devtools/macos/Buddy/BuddyGuard.swift` và `BuddyAgent.swift`):
+
+- Nó đưa kế hoạch đánh số kèm các app cần dùng, bạn duyệt rồi mới làm. Trước khi duyệt, và trong lúc chờ bạn trả lời, nó không chụp được màn hình.
+- Nó hỏi lại khi một bước hỏng hai lần hoặc cần app ngoài kế hoạch; hai điều này do code chặn. Nó cũng được dặn phải hỏi khi cần đổi các bước, nhưng chỗ này chỉ AI tự nhận ra được.
+- Nó không bao giờ đụng vào trình quản lý mật khẩu, Keychain Access, terminal, trình soạn script, hộp hỏi mật khẩu của macOS, ô mật khẩu và chính Dev Tools. Các app đó cũng không có trong ảnh chụp.
+- Nó hỏi trước những nút gửi, mua, xoá, cho phép, và những nút nó không đọc được tên. Nó xét theo tên nút, nên nút đặt tên gây hiểu nhầm vẫn có thể lọt: hãy để mắt khi nó làm.
+- Nó dừng sau 30 thao tác hoặc 5 phút làm việc; nhìn màn hình không tính là thao tác, và đồng hồ dừng lại trong lúc nó chờ bạn. Bấm Esc là dừng ngay.
+- Bạn luôn được ưu tiên: nhích chuột thì nó đợi; bấm, gõ hay cuộn thì nó dừng tay và hỏi rồi mới làm tiếp.
 
 ## Gỡ cài đặt
 

@@ -256,6 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var hotKey: EventHotKeyRef?
     let clip = ClipBridge()
     let clipController = ClipController()   // ⌘⇧V clipboard stack + ⌃⇧T T translate (Clip/)
+    let buddy = BuddyController()           // the experimental floating character (Buddy/), off by default
     let sys = SysBridge()
     let nowBridge = NowBridge()
     let portsBridge = PortsBridge()
@@ -371,6 +372,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onNotifyWaiting = { [weak self] in self?.setNotifyWaiting($0) }
         appBridge.onServer = { [weak self] on, done in self?.setServer(on, done) ?? done(false) }
         appBridge.onUpdate = { [weak self] in self?.installUpdate() }
+        appBridge.onBuddy = { [weak self] on in self?.buddy.set(on: on) }
+        appBridge.onBuddyAgent = { [weak self] on in self?.buddy.set(agent: on) }
+        appBridge.onBuddyInfo = { [weak self] in self?.buddy.set(info: $0) }
+        appBridge.onBuddyItems = { [weak self] in self?.buddy.set(infoItems: $0) }
+        appBridge.onBuddyStyle = { [weak self] in self?.buddy.set(infoStyle: $0) }
+        appBridge.onBuddyNews = { [weak self] in self?.buddy.set(news: $0) }
+        appBridge.onBuddyTopics = { [weak self] in self?.buddy.set(topics: $0) }
+        appBridge.onBuddyLook = { [weak self] look in self?.buddy.set(look: look) }
+        appBridge.onBuddyModel = { [weak self] pick in self?.buddy.set(model: pick) ?? false }
         ucc.addScriptMessageHandler(appBridge, contentWorld: .page, name: "app")
         let usageBridge = UsageBridge()
         usageBridge.onTab = { [weak self] tab in self?.usageTab(tab) }
@@ -390,6 +400,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             guard let vault else { done(nil); return }
             vault.readForApp(name, done: done)
         }
+        buddy.readKey = { [weak vault] name, done in if let vault { vault.readForApp(name, done: done) } else { done(nil) } }
+        buddy.addKey = { [weak vault] in vault?.handle(["add": true]) }
+        buddy.openSettings = { [weak self] in self?.runInPage("setSec = 'lab'; goTab('set')"); self?.show(via: "buddy") }
+        buddy.openInfo = { [weak self] in self?.openFromBuddy($0) }
+        buddy.openNotice = { [weak self] in self?.openNotice($0) }
+        buddy.wantFeed = { [weak self] in
+            guard let self else { return }
+            if BuddyCompany.wantsNetAndDisk { self.sampleNetAndDiskIfStale() }
+            self.feedBuddy()
+        }
+        buddy.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
         clipController.onOpenVault = { [weak self] in
             guard let self else { return }
             if self.loaded { self.switchTab("vault") } else { self.pendingTab = "vault" }
@@ -398,6 +419,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         VaultStore.onCatalog = { [weak self] in
             self?.web.evaluateJavaScript("window.vaultLoad && vaultLoad(); window.clipLoad && clipLoad()")
             self?.pushVaultOnce()
+            self?.buddy.refresh()
         }
         installPageScripts()
         web = makePanelWeb(NSRect(x: 0, y: 0, width: 1040, height: 600))
@@ -432,6 +454,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         clipController.onOpenTool = { [weak self] tool, value in self?.openTool(tool, value) }
         startStats()
         AppControl.resume { [weak self] in self?.startNow() }
+        AgentGuard.ownShortcuts = {
+            HotkeyPrefs.ids.filter { $0 != HotkeyPrefs.palette }.map { id in   // ⌘K works only inside the panel
+                let b = HotkeyPrefs.binding(id), m = b.nsMods
+                let pairs: [(NSEvent.ModifierFlags, KeyChord.Mod)] = [(.command, .command), (.shift, .shift), (.option, .option), (.control, .control)]
+                return (UInt16(b.keyCode), Set(pairs.filter { m.contains($0.0) }.map(\.1)))
+            }
+        }
+        if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
         Release.startChecking()
@@ -442,7 +472,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
-    func applicationWillTerminate(_ n: Notification) { clipController.stop(); UsageLog.shared.flush() }
+    func applicationWillTerminate(_ n: Notification) { buddy.stop(); clipController.stop(); UsageLog.shared.flush() }
 
     // MARK: Language
 
@@ -578,11 +608,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             else if r.actionIdentifier == UNNotificationDefaultActionIdentifier { openAbout(via: "update") }
             return done()
         }
-        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_"),
-           var u = URLComponents(string: "claude://code/continue") {
-            u.queryItems = [URLQueryItem(name: "session", value: ccd)]
-            if let url = u.url { NSWorkspace.shared.open(url) }
-        }
+        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_") { openClaudeSession(ccd) }
         done()
     }
 
@@ -884,7 +910,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// Network/disk are due on this tick: always while the panel is open, else per the Scan Speed setting.
     func netDiskDue() -> Bool {
         if popover.isShown || lastSampleTime == 0 { return true }
-        let every = closedEvery
+        // The buddy may be showing these: then they are read even when nothing else needs them.
+        let every = BuddyCompany.wantsNetAndDisk ? (closedEvery < 0 ? 10 : min(closedEvery, 10)) : closedEvery
         if every < 0 { return false }
         return ProcessInfo.processInfo.systemUptime - lastSampleTime >= max(every, statsInterval) - 0.6
     }
@@ -908,6 +935,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         dashboard.cpuHistory = cpuHistory.values
         dashboard.memory = memory
         updateStatusImage()
+        feedBuddy()
         if popover.isShown { pushStatsToPage() }
     }
 
@@ -1179,6 +1207,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             quota.state = showQuota ? .on : .off
         }
         m.addItem(.separator())
+        let character = m.addItem(withTitle: L("Floating Buddy (Experimental)", "Nhân vật nổi (Thử nghiệm)"), action: #selector(toggleBuddy), keyEquivalent: "")
+        character.state = buddy.isOn ? .on : .off
+        m.addItem(.separator())
         let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
         m.addItem(withTitle: L("Open  (\(openKey))", "Mở  (\(openKey))"), action: #selector(openFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("Reload", "Tải lại"), action: #selector(reload), keyEquivalent: "")
@@ -1232,6 +1263,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     @objc func openFromMenu() { show(via: "menu") }
+    @objc func toggleBuddy() { buddy.set(on: !buddy.isOn) }
     @objc func openGeneralFromMenu() { openGeneral(via: "menu") }
     /// Settings › About: what Dev Tools is and everything it put on this Mac.
     @objc func openAboutFromMenu() { openAbout(via: "menu") }

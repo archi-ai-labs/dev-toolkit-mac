@@ -1,0 +1,45 @@
+import AppKit
+
+/// What the buddy needs from the rest of the app. Nothing here measures anything new, except macOS's one-number verdict on memory.
+extension AppDelegate {
+    func feedBuddy() {
+        guard buddy.isOn else { return }
+        var r = BuddyReading()
+        r.cpu = cpu?.total; r.ram = memory?.usedPercent
+        var level: Int32 = 0, size = MemoryLayout<Int32>.size
+        if sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0, level > 0 { r.pressure = Int(level) }
+        if net != nil { r.down = rxRate; r.up = txRate }
+        r.diskFree = disk.map { Double($0.free) }
+        let b = nowBadge, live = AppControl.serverOn && b.live, sure = live && b.fresh
+        if live { r.quota = b.quotaText; r.quotaFresh = b.fresh; r.waiting = b.waiting }
+        let left = sure && b.weekKnown ? b.weekExhaustMs.map { $0 / 1000 } : nil
+        r.quotaShort = left != nil
+        buddy.company?.feed(r, waiting: live ? b.waitingList.map { .init(id: $0.id, title: $0.title, open: $0.ccdId) } : nil, quotaLeft: left,
+                            rest: sure ? b.alertLevel.flatMap { l in b.alertSay.map { (l, $0) } } : nil)
+    }
+
+    func openFromBuddy(_ item: InfoItem) {
+        switch item {
+        case .clock: if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") { NSWorkspace.shared.open(u) }
+        case .cpu, .ram, .battery, .network, .disk: switchTab("sys"); show(via: "buddy")
+        case .quota: switchTab("now"); show(via: "buddy")
+        case .sessions: switchTab("nowsess"); show(via: "buddy")
+        }
+    }
+
+    func openNotice(_ place: BuddyNotice.Place) {
+        switch place {
+        case .session(let id): openClaudeSession(id)
+        case .sessions: openFromBuddy(.sessions)
+        case .ai: openFromBuddy(.quota)
+        case .system: openFromBuddy(.ram)
+        case .health: switchTab("health"); show(via: "buddy")
+        }
+    }
+
+    func openClaudeSession(_ id: String) {
+        guard id.hasPrefix("local_"), var u = URLComponents(string: "claude://code/continue") else { return openFromBuddy(.sessions) }
+        u.queryItems = [URLQueryItem(name: "session", value: id)]
+        if let url = u.url { NSWorkspace.shared.open(url) }
+    }
+}

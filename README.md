@@ -44,6 +44,7 @@ Once a day the downloaded app asks GitHub for the list of releases, to offer an 
 The panel opens by itself. The first time, it opens on **Settings › General**, where you grant the permissions and can turn on "Open when the Mac starts".
 
 - **Accessibility:** paste for you and read the text you select.
+- **Screen Recording:** only if you switch on tasks for the [floating buddy](#floating-buddy-experimental). Nothing else uses it.
 - **Notifications:** a Claude session is waiting for you, or a Mac Health alert. Each has its own switch.
 
 Until they are granted, the Settings button shows how many are missing.
@@ -115,6 +116,34 @@ Each source is one of two kinds:
 `GET /v1/models` lists models with a capability chosen ahead of time: `language`, `image`, or `video`. Filter with `?capability=image`. No image or video model is wired until you name its upstream id.
 
 In the popover, AI port is two columns: nodes on the left, the port on the right. Drag a node onto the port, or press Plug in. A node that still needs a key has Enter key…. Add node… creates another port. `~/.now-dashboard/ai.json` still works; the shape is [`now/ai.example.json`](now/ai.example.json): `mode` is `key` or `local`, `adapter` is `openai` (any OpenAI-compatible port) or `anthropic`. Clip's Haiku and OpenRouter translators use this port. Apple Translation stays on the Mac.
+
+## Floating buddy (experimental)
+
+A small character that floats above your windows. Pick one of nine characters, its color and the model that answers (Claude Opus, Sonnet, Haiku, Fable, OpenRouter's free models, or a model on this Mac through Ollama) in **Settings › Experimental**, or in the chat window: click its picture to change the character, and the name under the title to change the model. While it thinks, it looks things up in a book or scratches its head. Its eyes follow the pointer, and you can chat with it. Pick it up and it swings from your hand and kicks. It is an idea we are trying out: **off by default**, and you switch it on and off in **Settings › Experimental** or in the right-click menu. Switched off, nothing of it runs.
+
+| Part | What it needs | What leaves your Mac |
+|---|---|---|
+| The character | nothing | nothing |
+| Strip of numbers and reminders | nothing | nothing |
+| Chat | an API key you pick from the Vault | what you type, to Anthropic or OpenRouter |
+| Chat with a model on this Mac | [Ollama](https://ollama.com/download) and a model, no key | nothing |
+| Tasks (a second switch, also off) | Screen Recording and Accessibility | the task, and screenshots while it works, to Anthropic |
+
+Both extras have their own switch, in **Settings › Experimental** and in the right-click menu:
+
+- **Strip of numbers** beside the buddy: up to 4 of time, CPU, RAM, battery, network, free disk space, Claude quota and Claude sessions waiting for you, as one line, a small table or one big number. Click a number to open its page.
+- **Reminders** in a silent speech bubble: a Claude session waits for you, Claude quota runs out early, a Mac Health alert or very low memory, time for a break. Switch off the ones you don't want. It waits while you are away or the buddy is answering, and leaves at least 10 minutes between reminders, except for sessions.
+
+To chat with a model on this Mac, open Ollama, download a model (for example `ollama pull gemma3:4b`, about 3 GB), then pick it from the list of models. The buddy finds it by itself at `127.0.0.1:11434`. Ollama's cloud models are left out, because they send your words to its servers. When you change from a model on this Mac to Claude or OpenRouter, the earlier conversation is not sent along. Models on this Mac can only chat; tasks need Claude.
+
+Tasks have their own screen: right-click the buddy, then **Give a task…**. They use your own Anthropic key and are billed to it. The rules are in the code, not only in the prompt (`devtools/macos/Buddy/BuddyGuard.swift` and `BuddyAgent.swift`):
+
+- It shows a numbered plan and the apps it needs, and starts only after you approve. Before that, and while it waits for your answer, it cannot take a screenshot.
+- It asks again when a step fails twice or it needs an app outside the plan. Both are enforced in code. It is also told to ask when the steps have to change, but only the model can notice that.
+- It never touches password managers, Keychain Access, terminals, script editors, the password prompts of macOS, password fields or Dev Tools itself. Those apps are also left out of the screenshots.
+- It asks before buttons that send, buy, delete or allow something, and before buttons it can't read. It judges a button by its name, so a misleading name can get past it: keep an eye on it while it works.
+- It stops after 30 actions or 5 minutes of work; looking at the screen is not counted as an action, and the clock waits while it waits for you. Press Esc to stop it at once.
+- You come first: move the mouse and it waits, click, type or scroll and it lets go and asks before going on.
 
 ## Uninstall
 

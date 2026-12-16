@@ -1,0 +1,607 @@
+import AppKit
+import SwiftUI
+
+/// The chat window: takes the keyboard without making Dev Tools the active app, and stays out of screen captures.
+final class ChatPanel: NSPanel {
+    static let size = CGSize(width: 420, height: 600)
+    init() {
+        super.init(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isFloatingPanel = true
+        level = .floating
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = true
+        hidesOnDeactivate = false
+        canHide = false   // picking a clip hides the app; this window stays
+        isReleasedWhenClosed = false
+        sharingType = .none
+        title = L("Buddy", "Bạn nhỏ")
+    }
+    override var canBecomeKey: Bool { true }
+    var onEscape: () -> Void = {}
+    override func cancelOperation(_ sender: Any?) { onEscape() }
+}
+
+enum Tone {
+    typealias P = TranslatePanel.Palette
+    static let body = Color(nsColor: P.body), card = Color(nsColor: P.card), line = Color(nsColor: P.cardLine)
+    static let ink = Color(nsColor: P.ink), quiet = Color(nsColor: P.quiet), warn = Color(nsColor: P.warn), ok = Color(nsColor: P.ok)
+    static let fill = Color(nsColor: P.indigoFill), pill = Color(nsColor: P.pill), accent = Color(nsColor: P.indigo)
+}
+
+/// Two screens that never mix: talking, and giving a task. Each shows its own words and one thing to do.
+struct BuddyChatView: View {
+    @ObservedObject var chat: BuddyChat
+    var close: () -> Void
+    /// The two answers to what the buddy says by itself.
+    var act: () -> Void, dismiss: () -> Void
+    var menu: () -> NSMenu
+    var addKey: () -> Void
+    var models: () -> NSMenu
+    var pick: (BuddyLook) -> Void
+    @FocusState private var typing: Bool
+    @State private var atEnd = true
+    private static let edge: CGFloat = 20
+
+    private var lines: [BuddyChat.Line] { chat.lines.filter { $0.mode == chat.mode } }
+    private var empty: Bool { lines.isEmpty && chat.run == nil }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            if chat.choosing { LookPicker(now: chat.look, pick: pick) { chat.choosing = false; typing = true } } else { talk }
+        }
+        .frame(width: ChatPanel.size.width, height: ChatPanel.size.height)
+        .background(Tone.card)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Tone.line))
+        .foregroundStyle(Tone.ink)
+        .font(.system(size: 14))
+        .onAppear { typing = true }
+        .onChange(of: chat.run != nil) { chat.choosing = false }   // a plan to approve is never hidden
+    }
+
+    @ViewBuilder private var talk: some View {
+        if let n = chat.notice {
+            NoticeView(notice: n, act: act, close: dismiss)
+                .padding(.leading, 14).padding(.trailing, 6).padding(.top, 6).padding(.bottom, 14)
+                .background(Tone.pill, in: RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 16).padding(.bottom, 8)
+        }
+        if empty { Spacer(minLength: 0); hello; Spacer(minLength: 0) } else { transcript }
+        if let run = chat.run { TaskCard(chat: chat, run: run).fixedSize(horizontal: false, vertical: true).layoutPriority(1) }
+        if chat.ready || chat.run != nil || chat.busy { box } else if chat.provider.needsKey { keyCard } else { LocalCard(chat: chat) }
+    }
+
+    /// Who answers, and by which model. The rest is behind ⋯.
+    private var header: some View {
+        HStack(spacing: 10) {
+            if chat.choosing || chat.mode == .task {
+                if chat.run == nil {
+                    IconButton("chevron.left", L("Back to the chat", "Về trò chuyện")) { if chat.choosing { chat.choosing = false } else { chat.mode = .talk }; typing = true }.disabled(chat.busy)
+                }
+                Text(chat.choosing ? L("Character", "Nhân vật") : L("Give a task", "Giao việc")).font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            } else {
+                if !empty {
+                    Button { chat.choosing = true } label: {
+                        Portrait(look: chat.look, width: 34)
+                            .overlay(alignment: .bottomTrailing) {   // says that it can be changed
+                                Image(systemName: "pencil").font(.system(size: 8, weight: .bold)).foregroundStyle(Tone.quiet).frame(width: 15, height: 15)
+                                    .background(Tone.card, in: Circle()).overlay(Circle().strokeBorder(Tone.line)).offset(x: 4, y: 2)
+                            }
+                            .contentShape(Rectangle())
+                    }
+                        .buttonStyle(.plain).help(L("Change character", "Đổi nhân vật")).accessibilityLabel(L("Change character", "Đổi nhân vật"))
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(L("Buddy", "Bạn nhỏ")).font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                        Text(L("Experimental", "Thử nghiệm")).font(.system(size: 11)).foregroundStyle(Tone.quiet)
+                    }
+                    modelButton
+                }
+            }
+            Spacer()
+            IconButton("ellipsis", L("Options", "Tuỳ chọn")) { menu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil) }
+            IconButton("xmark", L("Close", "Đóng"), action: close)
+        }
+        .padding(.leading, (chat.choosing || chat.mode == .task) && chat.run == nil ? 12 : Self.edge).padding(.trailing, 12).frame(height: 60)
+    }
+
+    private var modelButton: some View {
+        Button { models().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil) } label: {
+            HStack(spacing: 4) { Text(chat.provider.name).lineLimit(1).truncationMode(.middle); Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)) }
+                .font(.system(size: 12)).foregroundStyle(Tone.quiet).frame(minHeight: 24).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!chat.free)
+        .help(L("Change the model", "Đổi model")).accessibilityLabel(L("Model: \(chat.provider.name). Change", "Model: \(chat.provider.name). Đổi"))
+    }
+
+    private var transcript: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    ForEach(lines) { l in
+                        LineView(line: l, last: l.id == lines.last?.id, writing: chat.busy && l.id == lines.last?.id, again: { chat.again() }).equatable()
+                    }
+                    if chat.busy, lines.last?.who == .me {
+                        Text(chat.mode == .task ? L("Planning…", "Đang lập kế hoạch…") : L("Thinking…", "Đang nghĩ…")).foregroundStyle(Tone.quiet)
+                    }
+                    Color.clear.frame(height: 1).id("end")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Self.edge).padding(.top, 8)
+            }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height - $0.visibleRect.maxY < 40 } action: { atEnd = $1 }
+            // Reading further up is not interrupted; a question of one's own always comes into view.
+            .onChange(of: lines.last?.text) { if atEnd { scroll.scrollTo("end", anchor: .bottom) } }
+            .onChange(of: lines.count) { if atEnd || lines.last?.who == .me { scroll.scrollTo("end", anchor: .bottom) } }
+            .overlay(alignment: .bottom) {
+                if !atEnd {
+                    Button { scroll.scrollTo("end", anchor: .bottom) } label: {
+                        Image(systemName: "arrow.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Tone.ink).frame(width: 32, height: 32)
+                            .background(Tone.card, in: Circle()).overlay(Circle().strokeBorder(Tone.line)).contentShape(Circle())
+                    }
+                    .buttonStyle(.plain).padding(.bottom, 6).help(L("Newest message", "Tin mới nhất")).accessibilityLabel(L("Newest message", "Tin mới nhất"))
+                }
+            }
+        }
+    }
+
+    /// Beginnings of a question. They go into the box, never straight to the company.
+    private var starts: [(String, String)] {
+        chat.mode == .task
+            ? [(L("Make a note", "Tạo ghi chú"), L("Make a new note titled with today's date", "Tạo ghi chú mới có tiêu đề là ngày hôm nay")),
+               (L("Open Downloads", "Mở thư mục Tải về"), L("Open the Downloads folder in Finder", "Mở thư mục Tải về trong Finder"))]
+            : [(L("Translate", "Dịch"), L("Translate into Vietnamese: ", "Dịch sang tiếng Anh: ")),
+               (L("Explain an error", "Giải thích lỗi"), L("Explain this error and how to fix it: ", "Giải thích lỗi này và cách sửa: ")),
+               (L("Shorten a text", "Viết gọn lại"), L("Rewrite this shorter: ", "Viết lại đoạn này cho gọn: "))]
+    }
+
+    /// Nothing said yet: the buddy itself, one line, a few ways to begin.
+    private var hello: some View {
+        VStack(spacing: 0) {
+            Portrait(look: chat.look, width: 104)
+            if chat.mode == .talk {
+                Button { chat.choosing = true } label: { Text(L("Change character", "Đổi nhân vật")).font(.system(size: 12)).foregroundStyle(Tone.quiet).frame(minHeight: 24).padding(.horizontal, 8).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+            }
+            Text(chat.mode == .task ? L("What should I do for you?", "Bạn muốn tôi làm gì?") : L("What can I help with?", "Tôi giúp gì được bạn?")).font(.system(size: 20, weight: .semibold)).padding(.top, 10)
+            Text(chat.mode == .task
+                 ? L("I show you a plan first. Nothing happens until you approve it.", "Tôi đưa kế hoạch trước, bạn duyệt rồi tôi mới làm.")
+                 : !chat.provider.needsKey ? L("Your words stay on this Mac and are not saved.", "Chữ bạn gõ ở lại trên máy này, không lưu lại.")
+                 : L("Your words go to \(chat.provider.company) and are not saved here.", "Chữ bạn gõ được gửi tới \(chat.provider.company), không lưu lại ở đây."))
+                .font(.system(size: 13)).foregroundStyle(Tone.quiet).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+            if chat.ready {
+                HStack(spacing: 8) {
+                    ForEach(starts, id: \.0) { name, text in
+                        Button { chat.draft = text; typing = true } label: {
+                            Text(name).font(.system(size: 13)).lineLimit(1).padding(.horizontal, 12).frame(minHeight: 32).background(Tone.pill, in: Capsule()).contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.top, 22)
+                // The way to the other screen, only for those who switched tasks on.
+                if chat.mode == .talk, chat.agentOn, chat.provider.canAct {
+                    Button { chat.mode = .task; typing = true } label: {
+                        HStack(spacing: 4) { Text(L("Give me a task on this Mac", "Giao việc trên máy này")); Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)) }
+                            .font(.system(size: 13)).foregroundStyle(Tone.accent).frame(minHeight: 28).padding(.horizontal, 8).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).padding(.top, 12)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity).padding(.horizontal, Self.edge)
+    }
+
+    private var keyCard: some View {
+        let keys = BuddyController.keys(for: chat.provider)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(keys.isEmpty ? L("You need an \(chat.provider.company) API key", "Cần một khoá API \(chat.provider.company)") : L("Pick your \(chat.provider.company) API key", "Chọn khoá API \(chat.provider.company) của bạn")).font(.system(size: 14, weight: .semibold))
+            Text(keys.isEmpty
+                 ? L("Create one on their site, then add it to the Vault with \(chat.provider.keyWords[0]) in its name. API use is billed on its own, apart from a chat subscription.", "Tạo khoá trên trang của họ, rồi thêm vào Két với tên có chữ \(chat.provider.keyWords[0]). Dùng API tính tiền riêng, không nằm trong gói chat hằng tháng.")
+                 : L("From your Vault, sent only to \(chat.provider.company). Requests are billed to that account.", "Lấy từ Két, chỉ gửi tới \(chat.provider.company). Chi phí tính vào tài khoản đó."))
+                .font(.system(size: 13)).foregroundStyle(Tone.quiet).fixedSize(horizontal: false, vertical: true)
+            if !keys.isEmpty {
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(keys, id: \.self) { k in
+                            Button { chat.choose(key: k) } label: {
+                                HStack(spacing: 8) { Image(systemName: "key").foregroundStyle(Tone.quiet); Text(k).lineLimit(1).truncationMode(.middle); Spacer() }
+                                    .font(.system(size: 13)).padding(.horizontal, 12).frame(height: 36).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).background(Tone.card, in: RoundedRectangle(cornerRadius: 9))
+                        }
+                    }
+                }
+                .scrollIndicators(keys.count > 3 ? .visible : .never)
+                .frame(height: min(CGFloat(keys.count) * 42 - 6, 120))
+            }
+            HStack {
+                Choice(L("Add a key to the Vault…", "Thêm khoá vào Két…"), main: keys.isEmpty, raised: true, action: addKey)
+                Choice(L("Create a key…", "Tạo khoá…"), raised: true) { if let u = URL(string: chat.provider.keysPage) { NSWorkspace.shared.open(u) } }
+            }
+            .font(.system(size: 13))
+            if keys.isEmpty, let other = ChatProviders.all.first(where: { $0.id != chat.provider.id && !BuddyController.keys(for: $0).isEmpty }) {
+                Choice(L("Chat with \(other.name) instead", "Chat bằng \(other.name)"), raised: true) { chat.choose(provider: other.pick) }.font(.system(size: 13))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+        .background(Tone.pill, in: RoundedRectangle(cornerRadius: 14)).padding(16)
+    }
+
+    /// The words and the button that sends them, nothing else.
+    @ViewBuilder private var box: some View {
+        let asked = if case .waiting(.question)? = chat.run?.state { true } else { false }
+        if chat.run == nil || asked {
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField(asked ? L("e.g. The Work folder", "VD: Thư mục Công việc") : chat.mode == .task ? L("e.g. Make a note with today's date", "VD: Tạo ghi chú ghi ngày hôm nay") : L("e.g. Explain this error", "VD: Giải thích lỗi này giúp tôi"), text: $chat.draft, axis: .vertical)
+                    .textFieldStyle(.plain).lineLimit(1...6).focused($typing)
+                    .onSubmit { chat.send(); typing = true }
+                    .padding(.vertical, 7)
+                if chat.busy { RoundButton("stop.fill", L("Stop", "Dừng")) { chat.stop() } }
+                else { RoundButton("arrow.up", L("Send", "Gửi")) { chat.send() }.disabled(chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+            }
+            .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
+            .background(Tone.body, in: RoundedRectangle(cornerRadius: 20, style: .circular))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .circular).strokeBorder(typing ? Tone.accent : Tone.line))
+            .padding(16)
+        }
+    }
+}
+
+/// What is missing before a model on this Mac can answer, and the way to get it. Looks again by itself while it is in view.
+private struct LocalCard: View {
+    @ObservedObject var chat: BuddyChat
+    private var app: URL? { ["/Applications/Ollama.app", NSHomeDirectory() + "/Applications/Ollama.app"].first(where: FileManager.default.fileExists).map { URL(fileURLWithPath: $0) } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            switch chat.here {
+            case .unknown: Text(L("Looking for Ollama…", "Đang tìm Ollama…")).foregroundStyle(Tone.quiet)
+            case .off:
+                if let app {
+                    title(L("Ollama is not running", "Ollama chưa chạy"))
+                    words(L("Open it, and I connect by myself once it is ready.", "Mở Ollama lên, khi nó sẵn sàng tôi tự nối."))
+                    Choice(L("Open Ollama", "Mở Ollama"), main: true) { NSWorkspace.shared.openApplication(at: app, configuration: .init()) }
+                } else {
+                    title(L("You need Ollama", "Cần cài Ollama"))
+                    words(L("A free app that runs AI models on this Mac. No key needed.", "App miễn phí, chạy model AI ngay trên máy này. Không cần khoá."))
+                    Choice(L("Get Ollama…", "Tải Ollama…"), main: true) { NSWorkspace.shared.open(URL(string: "https://ollama.com/download")!) }
+                }
+            case .models(let have) where have.isEmpty:
+                title(L("Ollama has no model yet", "Ollama chưa có model"))
+                words(L("Run this in Terminal. It downloads about 3 GB; I connect by myself when it is done.", "Chạy lệnh này trong Terminal. Tải khoảng 3 GB, xong tôi tự nối."))
+                CodeBox(code: "ollama pull gemma3:4b")
+            case .models(let have):
+                title(L("Pick a model on this Mac", "Chọn model trên máy này"))
+                if let gone = (chat.provider as? LocalProvider)?.model { words(L("Ollama no longer has \(gone).", "Ollama không còn \(gone).")) }
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(have, id: \.self) { m in
+                            Button { chat.choose(provider: LocalProvider(model: m).pick) } label: {
+                                HStack { Text(m).lineLimit(1).truncationMode(.middle); Spacer() }.font(.system(size: 13)).padding(.horizontal, 12).frame(height: 36).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).background(Tone.card, in: RoundedRectangle(cornerRadius: 9))
+                        }
+                    }
+                }
+                .scrollIndicators(have.count > 3 ? .visible : .never)
+                .frame(height: min(CGFloat(have.count) * 42 - 6, 120))
+            }
+        }
+        .font(.system(size: 13))
+        .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+        .background(Tone.pill, in: RoundedRectangle(cornerRadius: 14)).padding(16)
+        .task(id: chat.shown) { while chat.shown, !Task.isCancelled { await chat.checkHere(); try? await Task.sleep(for: .seconds(3)) } }
+    }
+    private func title(_ s: String) -> some View { Text(s).font(.system(size: 14, weight: .semibold)) }
+    private func words(_ s: String) -> some View { Text(s).foregroundStyle(Tone.quiet).fixedSize(horizontal: false, vertical: true) }
+}
+
+private struct RoundButton: View {
+    var icon: String, name: String, action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    init(_ icon: String, _ name: String, action: @escaping () -> Void) { self.icon = icon; self.name = name; self.action = action }
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(enabled ? Color.white : Tone.quiet)
+                .frame(width: 32, height: 32).background(enabled ? Tone.fill : Tone.pill, in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain).help(name).accessibilityLabel(name)
+    }
+}
+
+/// Only a line whose words changed is laid out again: an answer in progress redraws itself, not the whole talk.
+private struct LineView: View, Equatable {
+    var line: BuddyChat.Line, last: Bool, writing: Bool, again: () -> Void
+    @State private var near = false
+    nonisolated static func == (a: LineView, b: LineView) -> Bool {
+        a.line.id == b.line.id && a.line.text == b.line.text && a.line.again == b.line.again && a.last == b.last && a.writing == b.writing
+    }
+
+    var body: some View {
+        switch line.who {
+        case .me:
+            HStack { Spacer(minLength: 56); Text(line.text).textSelection(.enabled).lineSpacing(3).padding(.horizontal, 14).padding(.vertical, 9).background(Tone.pill, in: RoundedRectangle(cornerRadius: 16)) }
+        case .buddy:
+            VStack(alignment: .leading, spacing: 6) {
+                Answer(text: line.text)
+                // Always there under the newest answer; under older ones when the pointer is near.
+                if !writing { CopyButton(L("Copy answer", "Chép câu trả lời"), line.text).padding(.leading, -6).opacity(last || near ? 1 : 0.01) }
+            }
+            .contentShape(Rectangle()).onHover { near = $0 }
+        case .note:
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: line.again ? "exclamationmark.triangle" : "info.circle")
+                    Text(line.text).textSelection(.enabled).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: 13)).foregroundStyle(line.again ? Tone.warn : Tone.quiet)
+                if line.again { Choice(L("Try again", "Thử lại"), action: again) }
+            }
+        }
+    }
+}
+
+/// An answer as the model meant it: headings, lists, code.
+private struct Answer: View {
+    var text: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(BuddyText.pieces(text).enumerated()), id: \.offset) { _, p in
+                switch p {
+                case .text(let s): words(s)
+                case .heading(let s): words(s).font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                case .item(let mark, let depth, let s):
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(mark).monospacedDigit().foregroundStyle(Tone.quiet).frame(minWidth: 14, alignment: .trailing)
+                        words(s)
+                    }
+                    .padding(.leading, CGFloat(depth) * 14)
+                case .code(let s): CodeBox(code: s)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func words(_ s: String) -> some View { Text(BuddyText.inline(s)).lineSpacing(4).tint(Tone.accent).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+}
+
+private struct CodeBox: View {
+    var code: String
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            ScrollView(.horizontal) {
+                Text(code).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).fixedSize().lineSpacing(3).padding(.vertical, 11).padding(.leading, 14).padding(.trailing, 40)
+            }
+            .scrollIndicators(.automatic)
+            CopyButton(L("Copy code", "Chép đoạn code"), code).background(Tone.body, in: RoundedRectangle(cornerRadius: 10)).padding(5)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tone.body, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Tone.line))
+    }
+}
+
+/// Turns into a tick for a moment: the only sign that a copy worked.
+private struct CopyButton: View {
+    var name: String, text: String
+    @State private var done = false
+    init(_ name: String, _ text: String) { self.name = name; self.text = text }
+    var body: some View {
+        Button {
+            NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+            done = true
+            Task { try? await Task.sleep(for: .seconds(1.4)); done = false }
+        } label: {
+            Image(systemName: done ? "checkmark" : "square.on.square").font(.system(size: 12)).foregroundStyle(done ? Tone.ok : Tone.quiet).frame(width: 26, height: 26).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(name).accessibilityLabel(done ? L("Copied", "Đã chép") : name)
+    }
+}
+
+/// The plan, the progress and every question of a task. One place, so there is one thing to read and one thing to press.
+private struct TaskCard: View {
+    @ObservedObject var chat: BuddyChat
+    var run: AgentRun
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            switch run.state {
+            case .ready:
+                title(L("My plan: \(run.plan.steps.count) steps", "Kế hoạch của tôi: \(run.plan.steps.count) bước"))
+                steps(run.plan, done: 0, current: nil)
+                apps(run.plan)
+                if chat.granted.screen && chat.granted.control {
+                    quiet(L("While I work I take screenshots and send them to Anthropic. At most 30 actions and 5 minutes. Stop me any time with the Stop button or Esc.", "Khi làm, tôi chụp màn hình và gửi ảnh cho Anthropic. Tối đa 30 thao tác và 5 phút. Dừng lúc nào cũng được bằng nút Dừng hoặc phím Esc."))
+                } else {
+                    missing
+                }
+                HStack {
+                    Choice(L("Approve and run", "Duyệt và chạy"), main: true) { chat.approve() }.disabled(!(chat.granted.screen && chat.granted.control))
+                    Choice(L("Not now", "Bỏ qua")) { run.stop() }
+                }
+            case .running:
+                steps(run.plan, done: run.step, current: run.step)
+                progress
+            case .waiting(let ask):
+                question(ask)
+            case .ended: EmptyView()
+            }
+        }
+        .font(.system(size: 13))
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tone.body, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Tone.line)).padding(16)
+    }
+
+    private var progress: some View {
+        let s = Int(run.seconds)
+        return HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                if !run.now.isEmpty { Text(L("Just now: ", "Vừa xong: ") + run.now).lineLimit(1) }
+                Text(L("\(run.actions)/30 actions", "\(run.actions)/30 thao tác") + " · " + String(format: "%d:%02d/5:00", s / 60, s % 60)).monospacedDigit().foregroundStyle(Tone.quiet)
+            }
+            Spacer()
+            Choice(L("Stop", "Dừng")) { run.stop() }
+            if chat.escapeWorks { Text("Esc").font(.system(size: 11)).foregroundStyle(Tone.quiet).padding(.horizontal, 5).padding(.vertical, 2).overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Tone.line)) }
+        }
+    }
+
+    @ViewBuilder private func question(_ ask: AgentRun.Ask) -> some View {
+        switch ask {
+        case .action(let what, let why):
+            title(L("May I \(what)?", "Cho tôi \(what) nhé?")); Text(why).fixedSize(horizontal: false, vertical: true)
+            buttons(L("Allow this time", "Cho phép lần này"), no: L("Don't allow", "Không cho"))
+        case .app(let name):
+            title(L("May I use \(name)?", "Cho tôi dùng \(name) nhé?")); quiet(L("It isn't in the plan you approved. Your yes lasts until this task ends.", "App này không có trong kế hoạch bạn duyệt. Đồng ý thì tôi dùng tới khi xong việc này."))
+            buttons(L("Allow", "Cho phép"), no: L("Don't allow", "Không cho"))
+        case .blocked(let why):
+            title(L("I'm not allowed to do this part", "Phần này tôi không được làm")); Text(why).fixedSize(horizontal: false, vertical: true)
+            quiet(L("Do it yourself, then let me go on.", "Bạn tự làm phần này rồi cho tôi làm tiếp."))
+            HStack { Choice(L("Go on", "Làm tiếp"), main: true) { run.answer(.yes) }; Choice(L("Stop the task", "Dừng việc")) { run.stop() } }
+        case .failed(let step, let why):
+            title(L("This step failed twice", "Bước này hỏng hai lần")); if !step.isEmpty { Text(step) }; quiet(why)
+            HStack { Choice(L("Try again", "Thử lại"), main: true) { run.answer(.yes) }; Choice(L("Stop the task", "Dừng việc")) { run.stop() } }
+        case .touched:
+            title(L("You're using the Mac, so I let go", "Bạn đang dùng máy nên tôi dừng tay"))
+            quiet(L("Finish what you're doing, then let me go on.", "Bạn làm xong rồi cho tôi làm tiếp."))
+            HStack { Choice(L("Go on", "Làm tiếp"), main: true) { run.answer(.yes) }; Choice(L("Stop the task", "Dừng việc")) { run.stop() } }
+        case .plan(let p, let why):
+            title(L("The plan has to change: \(p.steps.count) steps", "Cần đổi kế hoạch: \(p.steps.count) bước")); quiet(why)
+            steps(p, done: 0, current: nil); apps(p)
+            HStack { Choice(L("Approve the new plan", "Duyệt kế hoạch mới"), main: true) { run.answer(.yes) }; Choice(L("Stop the task", "Dừng việc")) { run.stop() } }
+        case .question(let q):
+            title(q)
+            HStack { quiet(L("Answer below, or stop.", "Trả lời ở ô dưới, hoặc dừng.")); Spacer(); Choice(L("Stop the task", "Dừng việc")) { run.stop() } }
+        }
+    }
+
+    private func buttons(_ yes: String, no: String) -> some View {
+        HStack { Choice(yes, main: true) { run.answer(.yes) }; Choice(no) { run.answer(.no) }; Spacer(); Choice(L("Stop the task", "Dừng việc")) { run.stop() } }
+    }
+
+    private var missing: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(L("I still need a macOS permission for this:", "Để làm việc này, macOS cần bạn cấp quyền:"), systemImage: "exclamationmark.triangle").foregroundStyle(Tone.warn)
+            if !chat.granted.screen { HStack { Text(L("Screen Recording", "Ghi màn hình")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { ScreenAccess.request(); ScreenAccess.openSettings() } } }
+            if !chat.granted.control { HStack { Text(L("Accessibility", "Trợ năng")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { if !Paster.requestPermission() { Paster.openAccessibilitySettings() } } } }
+            HStack { quiet(L("macOS may ask to reopen Dev Tools.", "macOS có thể yêu cầu mở lại Dev Tools.")); Spacer(); Choice(L("Check again", "Kiểm tra lại")) { chat.checkAccess() } }
+        }
+    }
+
+    private func title(_ s: String) -> some View { Text(s).font(.system(size: 14, weight: .semibold)).fixedSize(horizontal: false, vertical: true) }
+    private func quiet(_ s: String) -> some View { Text(s).foregroundStyle(Tone.quiet).fixedSize(horizontal: false, vertical: true) }
+    private func apps(_ p: AgentPlan) -> some View { Text(L("Apps: ", "Dùng app: ") + p.apps.joined(separator: ", ")) }
+
+    private func steps(_ p: AgentPlan, done: Int, current: Int?) -> some View {
+        StepList(plan: p, done: done, current: current, room: chat.granted.screen && chat.granted.control ? 180 : 120)
+    }
+}
+
+/// Takes the height its steps need, up to `room`, then scrolls: the steps never disappear and the buttons never leave the window.
+private struct StepList: View {
+    var plan: AgentPlan, done: Int, current: Int?, room: CGFloat
+    @State private var height: CGFloat = 60
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(Array(plan.steps.enumerated()), id: \.offset) { i, s in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Group {
+                            if i < done { Image(systemName: "checkmark").foregroundStyle(Tone.ok).accessibilityLabel(L("Done", "Xong")) }
+                            else if i == current { Image(systemName: "arrow.right").foregroundStyle(Tone.accent).accessibilityLabel(L("Now", "Đang làm")) }
+                            else { Text("\(i + 1).").monospacedDigit().foregroundStyle(Tone.quiet) }
+                        }
+                        .frame(width: 20, alignment: .trailing)
+                        Text(s).fontWeight(i == current ? .semibold : .regular).foregroundStyle(i < done ? Tone.quiet : Tone.ink).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollIndicators(height > room ? .visible : .never)
+        .frame(height: min(height, room))
+    }
+}
+
+// MARK: Choosing a character
+
+struct Portrait: View {
+    var look: BuddyLook, width: CGFloat
+    /// Drawing one takes a few milliseconds, and the chat shows the same one beside every answer.
+    @MainActor private static var drawn: [BuddyLook: CGImage] = [:]
+    private var picture: CGImage? {
+        if let i = Self.drawn[look] { return i }
+        let i = BuddyArt.portrait(look, scale: 1.2)
+        Self.drawn[look] = i
+        return i
+    }
+    var body: some View {
+        if let image = picture {
+            Image(decorative: image, scale: 1).resizable().interpolation(.high).frame(width: width, height: width * BuddyArt.size.height / BuddyArt.size.width)
+        }
+    }
+}
+
+/// Every character and its colours. A click shows on the buddy at once.
+private struct LookPicker: View {
+    var now: BuddyLook, pick: (BuddyLook) -> Void, done: () -> Void
+
+    private func tile(_ look: BuddyLook, _ name: String, on: Bool, width: CGFloat) -> some View {
+        Button { pick(look) } label: {
+            VStack(spacing: 1) { Portrait(look: look, width: width); Text(name).font(.system(size: 11, weight: on ? .semibold : .regular)).lineLimit(1) }
+                .frame(maxWidth: .infinity).padding(.vertical, 4)
+                .background(on ? Tone.pill : .clear, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? Tone.accent : .clear, lineWidth: 1.5)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 4) {
+                ForEach(BuddyCharacter.allCases, id: \.self) { c in tile(BuddyLook(character: c), c.name, on: c == now.character, width: 78) }
+            }
+            Divider().overlay(Tone.line)
+            HStack(spacing: 6) { ForEach(BuddyArt.tints, id: \.self) { t in tile(BuddyLook(character: now.character, tint: t), BuddyCatalog.tintName(t), on: t == now.tint, width: 60) } }
+            Spacer(minLength: 0)
+            HStack { Spacer(); Choice(L("Done", "Xong"), main: true, action: done) }
+        }
+        .padding(.horizontal, 16).padding(.bottom, 16)
+    }
+}
+
+// MARK: Small parts
+
+struct Choice: View {
+    /// `raised`: on a grey ground, where a grey button would vanish.
+    var title: String, main: Bool, raised: Bool, action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    init(_ title: String, main: Bool = false, raised: Bool = false, action: @escaping () -> Void) { self.title = title; self.main = main; self.raised = raised; self.action = action }
+    var body: some View {
+        Button(action: action) {
+            Text(title).fontWeight(main ? .semibold : .regular).lineLimit(1).padding(.horizontal, 10).frame(minHeight: 28)
+                .foregroundStyle(main ? Color.white : Tone.ink)
+                .background(main ? Tone.fill : raised ? Tone.card : Tone.pill, in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).opacity(enabled ? 1 : 0.45)
+    }
+}
+
+struct IconButton: View {
+    var icon: String, name: String, action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    init(_ icon: String, _ name: String, action: @escaping () -> Void) { self.icon = icon; self.name = name; self.action = action }
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 12, weight: .semibold)).foregroundStyle(Tone.quiet)
+                .frame(width: 28, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).opacity(enabled ? 1 : 0.45).help(name).accessibilityLabel(name)
+    }
+}
