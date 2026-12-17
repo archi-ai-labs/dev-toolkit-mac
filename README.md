@@ -45,6 +45,7 @@ The panel opens by itself. The first time, it opens on **Settings › General**,
 
 - **Accessibility:** paste for you and read the text you select.
 - **Screen Recording:** only if you switch on tasks for the [floating buddy](#floating-buddy-experimental). Nothing else uses it.
+- **Microphone and Speech Recognition:** only when you talk to the floating buddy, asked the first time you click its microphone or hold its key.
 - **Notifications:** a Claude session is waiting for you, or a Mac Health alert. Each has its own switch.
 
 Until they are granted, the Settings button shows how many are missing.
@@ -119,20 +120,58 @@ In the popover, AI port is two columns: nodes on the left, the port on the right
 
 ## Floating buddy (experimental)
 
-A small character that floats above your windows. Pick one of nine characters, its color and the model that answers (Claude Opus, Sonnet, Haiku, Fable, OpenRouter's free models, or a model on this Mac through Ollama) in **Settings › Experimental**, or in the chat window: click its picture to change the character, and the name under the title to change the model. While it thinks, it looks things up in a book or scratches its head. Its eyes follow the pointer, and you can chat with it. Pick it up and it swings from your hand and kicks. It is an idea we are trying out: **off by default**, and you switch it on and off in **Settings › Experimental** or in the right-click menu. Switched off, nothing of it runs.
+A small character that floats above your windows. Pick one of nine characters, its color and the AI that answers (none at all, Claude Code or Antigravity with your own plan, Claude, Groq or OpenRouter with an API key, or a model on this Mac) in **Settings › Experimental**, or in the chat window: click its picture to change the character, and the pill under the text box to change the AI. While it thinks, it looks things up in a book or scratches its head. Its eyes follow the pointer, and you can chat with it. Pick it up and it swings from your hand and kicks. It comes in three sizes: large, medium and small, and its windows in three looks: **Glass** (see-through), **Compact** (dark and dense, keyboard first) and **Companion** (light and warm). Right-click the buddy, or press ⋯ in the chat, for a small panel with every option; arrows, Return and Esc work in it, and in the Compact look you can type to find an option. It is an idea we are trying out: **off by default**, and you switch it on and off in **Settings › Experimental** or in the right-click panel. Switched off, nothing of it runs.
 
 | Part | What it needs | What leaves your Mac |
 |---|---|---|
 | The character | nothing | nothing |
 | Strip of numbers and reminders | nothing | nothing |
-| Chat | an API key you pick from the Vault | what you type, to Anthropic or OpenRouter |
-| Chat with a model on this Mac | [Ollama](https://ollama.com/download) and a model, no key | nothing |
+| Reminders you set, focus timer, finished commands, watched ports, what you copy or drop on it | nothing | nothing; text you drop is read on this Mac, and only **Ask the chat** puts it in the text box, where you still press Return |
+| Sitting on the window you work in (Lively only, its own switch) | nothing: it reads window positions, not their contents | nothing |
+| Chat, offline (the default) | nothing | nothing: it answers simple questions about this Mac (CPU, RAM, battery, disk, network, ports, open apps, the time) from its own readings |
+| Chat through an AI tool on this Mac (Claude Code, Antigravity; Cursor and Codex later) | the tool installed and signed in by you | what you type, the earlier turns, your instructions and what it remembers about you, and (the same switch) the Mac's readings, through that tool, to its company, billed to your own plan |
+| Chat with an API key (Claude, Groq, OpenRouter) | an API key you pick from the Vault | what you type, your instructions and what it remembers about you, and (a switch, on by default) the Mac's readings, the titles of waiting Claude sessions and, with Claude, what it looks up in Dev Tools, to that company |
+| Talking instead of typing | Microphone and Speech Recognition, asked for the first time you use it | the sound, to Apple, unless macOS can turn your language into text on this Mac |
+| Chat with a model on this Mac | [Ollama](https://ollama.com/download) and a model, or any OpenAI-compatible server at `localhost`, no key | nothing |
 | Tasks (a second switch, also off) | Screen Recording and Accessibility | the task, and screenshots while it works, to Anthropic |
 
-Both extras have their own switch, in **Settings › Experimental** and in the right-click menu:
+Both extras have their own switch, in **Settings › Experimental** and in the right-click panel:
 
 - **Strip of numbers** beside the buddy: up to 4 of time, CPU, RAM, battery, network, free disk space, Claude quota and Claude sessions waiting for you, as one line, a small table or one big number. Click a number to open its page.
-- **Reminders** in a silent speech bubble: a Claude session waits for you, Claude quota runs out early, a Mac Health alert or very low memory, time for a break. Switch off the ones you don't want. It waits while you are away or the buddy is answering, and leaves at least 10 minutes between reminders, except for sessions.
+- **Reminders** in a silent speech bubble: a Claude session waits for you, Claude quota runs out early, a Mac Health alert or very low memory, time for a break. Switch off the ones you don't want. It waits while you are away or the buddy is answering, and spaces them by how lively it is (below), except for sessions. Each one goes away by itself after 10 seconds.
+
+**How lively it is** decides how much it does by itself, so it keeps you company without getting in the way. Pick it in **Settings › Experimental** or the right-click panel (**How lively ›**):
+
+| | What it does by itself | At most |
+|---|---|---|
+| **Quiet** | nothing: only what you asked for and what needs you | — |
+| **Balanced** (default) | adds quota, Mac health, breaks (after 50 minutes at the keyboard without a 5-minute pause it does a few pull-ups and drinks a glass of water, and tells you to do the same), a small sign when you copy something it can decode, a face that follows the Mac, holiday hats | 4 an hour, 10 minutes apart |
+| **Lively** | adds strolls: it walks a little way along the bottom of the screen and back, legs stepping, while the readings strip stays where it is (the first about 30 seconds after you pick Lively, then every 3 to 5 minutes; only when it stands at the bottom of the screen, never while the chat is open), sitting on the window you work in, a few words about what you copy, sleepy late at night | 8 an hour, 5 minutes apart |
+
+At every level it comes when you asked for it: a reminder you set, the end of a focus timer, a command that finished, something you dropped on it. What needs you comes too: a waiting Claude session, memory almost full, a port you watch. Whatever the level, it waits while you type, are away, on a call or showing slides; one bubble at a time, and several of the same kind become one ("3 commands finished"). Close the same kind three times in a row and it stays quiet about it until tomorrow; switch it back on in Settings. A notice you never saw makes that kind wait longer next time.
+
+- **Reminders you set:** in the chat, write "remind me at 3:30 to call Lan", "remind me in 20 min to stand up" or "nhắc tôi 3 giờ chiều họp": a message that starts with "remind me" or "nhắc tôi" and has a time. It answers on this Mac, without the model. Remove one from the right-click panel (**Your reminders ›**). A reminder missed while the Mac slept comes later, saying when it was due.
+- **Focus for 25 minutes** and **Quiet for an hour** (or until tomorrow morning) in the right-click panel.
+- **A command finished:** add `; open -g "devtools://buddy/done?code=$?&title=npm%20test"` to a long command in Terminal. Dev Tools stays in the background; it says whether the command failed, and nothing more.
+- **Ports to watch:** list up to 8 in Settings, and it says when a server on one of them starts or stops.
+- **What you copy:** a JWT, a timestamp, JSON, Base64 and the like get a small sign you can click to decode; an error log gets **Ask the chat**. It never shows what you copied, and it says nothing while Dev Tools is in front.
+- **Drop something on it:** text to decode, translate or ask about; a picture to read its text (on this Mac, with Vision); a file to get its SHA-256.
+- **Rub its head** back and forth with the pointer and it is happy.
+
+What the chat knows, each part with its own control in **Settings › Experimental**:
+
+- **How the Mac is doing:** ask "How is my Mac doing?" and it answers from the readings Dev Tools already takes, never guessed ones. With Claude it also looks things up in Dev Tools when the question needs it: ports and their git projects, the busiest processes, the network, the disk, open apps, and file names in your home folder (Spotlight). Each lookup shows as a step above the answer, with a summary of its reasoning; click a step to see exactly what was sent. Command lines, the clipboard history and the Vault are never sent. Files go as paths from your home folder (`~/…`), and the network lookup sends the Mac's local addresses, router and DNS servers.
+- **Buttons under an answer:** it can offer to open an app, a Dev Tools page, an https link, or open or show a file in your home folder. The button names what it opens and nothing happens until you press it. Programs, scripts and anything in `~/Library` are never opened.
+- **New conversation:** the pencil at the top of the chat starts over; Undo brings the old one back for 8 seconds.
+- **Instructions** sent with every answer, and **things it remembers about you**: it remembers something only when you ask and then press Remember, and you can forget each one in Settings.
+- **Changes to its own settings:** ask "make yourself smaller" and a button appears under the answer. Nothing changes until you press it, and only the buddy's size, character, look, strip and reminders can change this way.
+- **The chat is kept** on this Mac between launches (`~/Library/Application Support/Dev Tools/buddy-chat.json`); switching that off deletes it.
+- **Pick the AI in the chat:** the pill under the text box (AI, model, how hard it thinks), or just say it: "use groq", "kết nối AI". Commands: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/help`. `/ai other localhost:1234 qwen3` adds an OpenAI-compatible server.
+- **Use the Dev Tools AI port:** the buddy talks to the port at `127.0.0.1:4400` and can pick any model plugged in on the AI port tab, with the keys the port holds. OpenRouter and Groq on their own keys let you pick each model; the OpenRouter list has a find box and marks free ones.
+- **AI tools run locked:** Dev Tools starts your own copy of the tool, in an empty folder, with its tools switched off or read-only (Claude Code with no tools, Antigravity in plan mode). It never reads or keeps the tool's sign-in; **Sign in** opens the tool's own login in Terminal. The first time, macOS may ask whether the tool can use its Keychain item.
+- **A key pasted into the chat** is not sent or kept: add it to the Vault instead.
+- **Questions at hand** above the text box: one click asks them. Write your own in Settings.
+- **Talk instead of typing:** click the microphone, or hold Control-Option-V anywhere. The words land in the text box and nothing is sent until you press Return. It stops listening after a minute.
 
 To chat with a model on this Mac, open Ollama, download a model (for example `ollama pull gemma3:4b`, about 3 GB), then pick it from the list of models. The buddy finds it by itself at `127.0.0.1:11434`. Ollama's cloud models are left out, because they send your words to its servers. When you change from a model on this Mac to Claude or OpenRouter, the earlier conversation is not sent along. Models on this Mac can only chat; tasks need Claude.
 

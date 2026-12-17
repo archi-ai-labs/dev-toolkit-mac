@@ -29,12 +29,19 @@ struct BuddyFacts {
 }
 
 struct BuddyNotice: Equatable {
-    enum Place: Equatable { case session(String), sessions, ai, health, system }
-    var topic: NewsTopic, title: String, detail: String
+    /// Where its button leads. `here`: the button does something on the spot (BuddyCompany holds what); `none`: no button.
+    enum Place: Equatable { case session(String), sessions, ai, health, system, ports, here, none }
+    /// nil for what is not one of the reminder topics: a finished command, a reminder you set, a port, the clipboard.
+    var topic: NewsTopic?, title: String, detail: String
     var button: String, place: Place
+    var cue: BuddyCue? = nil
+    /// More buttons, after the main one (what to do with something dropped on it).
+    var choices: [String] = []
 }
 
 struct BuddyNews {
+    /// How long a reminder stays before it goes away by itself, in seconds.
+    static let shownFor = 10.0
     /// Between two notices that are not about a session.
     static let gap = 600.0
     /// A trouble that goes on is mentioned again after this long.
@@ -48,7 +55,7 @@ struct BuddyNews {
 
     /// The next thing worth saying, or nil. `free`: the person is not in the middle of something with the buddy. What can't
     /// be said now is said later, if it is still true.
-    mutating func next(_ f: BuddyFacts, wants: Set<NewsTopic>, free: Bool, now: Double) -> BuddyNotice? {
+    mutating func next(_ f: BuddyFacts, wants: Set<NewsTopic>, free: Bool, now: Double, gap: Double = BuddyNews.gap) -> BuddyNotice? {
         told = told.filter { now - $0.value < Self.again && $0.value <= now }
         if f.rest == nil { told = told.filter { !$0.key.hasPrefix("rest.") } }   // rested: the next time counts again
 
@@ -66,7 +73,7 @@ struct BuddyNews {
                                   detail: new.prefix(3).map(\.title).joined(separator: ", ") + (new.count > 3 ? "…" : ""), button: L("Open sessions", "Mở trang Phiên"), place: .sessions)
             }
         }
-        guard free, now - last >= Self.gap else { return nil }
+        guard free, now - last >= gap else { return nil }
         func fresh(_ key: String) -> Bool { told[key] == nil }
         var pick: (String, BuddyNotice)?
         if wants.contains(.health), f.memoryCritical, fresh("memory") {

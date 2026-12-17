@@ -10,6 +10,8 @@ enum Mood: String, CaseIterable {
     case talking, reading, scratching, itching
     /// Picked up and carried to another spot.
     case carried
+    /// Out for a stroll, and the two moves it makes when you have worked a long time without a break (see Workout).
+    case walking, pullUp, drinking
 }
 
 /// Every number the drawing needs. Moods are points in this space and the face glides between them.
@@ -46,6 +48,15 @@ struct FaceParams: Equatable {
     /// This moment of the struggle, -1...1: one arm goes up while the other comes down, and the legs kick. Set by `alive`.
     var flail: Double = 0
     var kick: Double = 0
+    /// 1 = walking: the legs step and the arms swing. `stride`, -1...1, is where the step is; set by `alive`.
+    var walk: Double = 0
+    var stride: Double = 0
+    /// 1 = hanging from a bar with both hands. `lift`, 0...1, is how far it has pulled itself up; set by `alive`.
+    var bar: Double = 0
+    var lift: Double = 0
+    /// 1 = a glass of water at the mouth in the right hand. `sip`, 0...1, is how far it is tipped; set by `alive`.
+    var glass: Double = 0
+    var sip: Double = 0
 
     static func of(_ mood: Mood) -> FaceParams {
         switch mood {
@@ -64,6 +75,9 @@ struct FaceParams: Equatable {
         case .scratching: FaceParams(lid: 0.18, pupil: 0.92, browRaise: 3, browSkew: 5, browTilt: 0.12, mouthWidth: 14, mouthOpen: 1, mouthCurve: -3, scratch: 1)
         case .itching: FaceParams(lid: 0.8, browRaise: 2, mouthWidth: 16, mouthOpen: 1, mouthCurve: 4, blush: 0.5, scratch: 1, ear: 1)
         case .carried: FaceParams(lid: -0.03, pupil: 0.82, browRaise: 6, browTilt: 0.2, mouthWidth: 22, mouthOpen: 5.4, mouthCurve: 3, stretch: 0.04, arms: 0.55, held: 1)
+        case .walking: FaceParams(lid: 0.1, pupil: 1.05, browRaise: 2, mouthWidth: 16, mouthOpen: 1.2, mouthCurve: 4.5, blush: 0.3, walk: 1)
+        case .pullUp: FaceParams(lid: 0.34, lidTilt: -0.08, browRaise: -1, browTilt: -0.16, mouthWidth: 15, mouthOpen: 1, mouthCurve: -1.5, blush: 0.7, bar: 1)
+        case .drinking: FaceParams(lid: 0.62, lowerLid: 0.2, browRaise: 2, mouthWidth: 8, mouthOpen: 3, mouthCurve: 0, blush: 0.3, glass: 1)
         }
     }
 
@@ -71,13 +85,17 @@ struct FaceParams: Equatable {
     func alive(_ mood: Mood, _ beat: Double) -> FaceParams {
         var p = self
         if mood == .carried { p.flail = held * 0.5 * sin(beat * 15); p.kick = held * sin(beat * 15 + 1.1); return p }
-        guard mood == .talking, beat > 0 else { return self }
+        if walk > 0.02 { p.stride = sin(beat * 2 * .pi * Walking.cadence); p.flail = 0.22 * walk * p.stride }
+        if bar > 0.02 { p.lift = Workout.lift(beat) }
+        if glass > 0.02 { p.sip = Workout.sip(beat) }
+        guard mood == .talking, beat > 0 else { return p }
         p.mouthOpen = Beat.mouth(beat); p.stretch += 0.006 * (p.mouthOpen - 1)
         return p
     }
 
     private static let fields: [WritableKeyPath<FaceParams, Double>] = [
         \.lid, \.lowerLid, \.lidTilt, \.pupil, \.browRaise, \.browSkew, \.browTilt, \.mouthWidth, \.mouthOpen, \.mouthCurve, \.blush, \.stretch, \.arms, \.rest, \.book, \.scratch, \.ear, \.held,
+        \.walk, \.bar, \.glass,
     ]
 
     /// Moves a share `k` (0...1) of the way to `target`. Snaps when close, so a settled face stops redrawing.
@@ -114,13 +132,13 @@ enum Beat {
     static let page = 2.2, flip = 0.5
     /// Jumps of the eyes along a line, per second.
     static let glances = 1.8
-    static let acts: Set<Mood> = [.talking, .reading, .scratching, .itching]   // .carried wants every frame
+    static let acts: Set<Mood> = [.talking, .reading, .scratching, .itching, .pullUp, .drinking]   // .carried wants every frame; .walking too, for the bob of the window
     /// Seconds since the mood began, in steps. While a page lies still, so does this.
     static func at(_ mood: Mood, _ t: Double) -> Double {
         switch mood {
         case .talking: (t * 10).rounded(.down) / 10
         case .carried: (t * 30).rounded(.down) / 30
-        case .scratching, .itching: (t * 15).rounded(.down) / 15
+        case .scratching, .itching, .walking, .pullUp, .drinking: (t * 15).rounded(.down) / 15
         case .reading: (t / page).rounded(.down) + (min(1, t.truncatingRemainder(dividingBy: page) / flip) * 8).rounded(.down) / 8
         default: 0
         }
@@ -132,6 +150,82 @@ enum Beat {
     }
     /// Along the line and back to the start of the next one, towards the page.
     static func line(_ t: Double) -> CGVector { CGVector(dx: -4.5 + 3 * (t * glances).rounded(.down).truncatingRemainder(dividingBy: 4), dy: -6) }
+}
+
+/// A stroll: steps, the bob of each step and the lean into it. The window itself is moved by BuddyLife.
+enum Walking {
+    /// Whole steps a second (left and right), and how fast the window goes along, in points a second.
+    static let cadence = 1.0, speed = 62.0
+    /// Up and down with each step, in canvas units: twice a cycle, highest between the steps. A character without legs
+    /// hops instead, higher.
+    static func bob(_ stride: Double, legs: Bool) -> Double { (legs ? 3.2 : 7) * (1 - abs(stride)) }
+    /// Degrees it leans into the way it goes: a little, and a little more mid-step.
+    static func lean(toRight: Bool, _ stride: Double) -> Double { (toRight ? -1 : 1) * (4 + 1.5 * abs(stride)) }
+    /// Along the way, 0...1 of the distance at 0...1 of the time: eases in and out over the first and last fifth.
+    static func along(_ t: Double) -> Double {
+        let t = min(1, max(0, t)), e = 0.2, v = 1 / (1 - e)        // top speed, so the whole way is covered
+        if t < e { return v * t * t / (2 * e) }
+        if t > 1 - e { let r = 1 - t; return 1 - v * r * r / (2 * e) }
+        return v * (t - e / 2)
+    }
+}
+
+/// What it does when you have worked a long time without a break: three pull-ups on a bar, then a glass of water.
+/// It shows you rather than tells you; a short line says why.
+enum Workout {
+    static let reps = 3, rep = 1.7, hang = 0.5, drink = 4.2
+    /// How far the body hangs below where it stands, in canvas units, when the arms are straight.
+    static let drop = 12.0
+    /// Seconds for the whole routine.
+    static var length: Double { hang + Double(reps) * rep + drink }
+    /// What it is doing `t` seconds in; nil when it is over.
+    static func mood(at t: Double) -> Mood? {
+        if t < 0 { return nil }
+        if t < hang + Double(reps) * rep { return .pullUp }
+        if t < length { return .drinking }
+        return nil
+    }
+    /// How far it has pulled up, 0...1: up quickly, a breath at the top, down slowly. `beat` counts from the start.
+    static func lift(_ beat: Double) -> Double {
+        let t = beat - hang
+        guard t > 0, t < Double(reps) * rep else { return 0 }
+        let p = t.truncatingRemainder(dividingBy: rep) / rep
+        func smooth(_ x: Double) -> Double { let x = min(1, max(0, x)); return x * x * (3 - 2 * x) }
+        if p < 0.35 { return smooth(p / 0.35) }
+        if p < 0.5 { return 1 }
+        return 1 - smooth((p - 0.5) / 0.5)
+    }
+    /// How far the glass is tipped, 0...1: raised, three sips, lowered. `beat` counts from the start of drinking.
+    static func sip(_ beat: Double) -> Double {
+        let t = beat
+        guard t > 0 else { return 0 }
+        if t < 0.6 { return 0.35 * t / 0.6 }
+        if t > drink - 0.6 { return max(0, 0.35 * (drink - t) / 0.6) }
+        return 0.35 + 0.65 * abs(sin((t - 0.6) / (drink - 1.2) * 3 * .pi))
+    }
+}
+
+/// How long you have worked without a break, from how long the keyboard and mouse have been still. Five quiet minutes
+/// count as a break. Once you have gone on for `due` without one, it nudges once, then again after another stretch.
+struct WorkStreak: Equatable {
+    static let rest = 300.0, due = 50 * 60.0
+    private(set) var since: Double?
+    private(set) var nudged = -Double.infinity
+    private var fed: Double?
+
+    /// `idle`: seconds since the last key or mouse event. True when it is time to nudge, which it then counts as done.
+    /// A long gap between two feeds is the Mac asleep: that was a break too.
+    mutating func feed(idle: Double, now: Double) -> Bool {
+        defer { fed = now }
+        if idle >= Self.rest || fed.map({ now - $0 >= Self.rest }) == true { since = nil; nudged = -.infinity; if idle >= Self.rest { return false } }
+        let start = since ?? now - idle
+        since = start
+        guard idle < 60, now - start >= Self.due, now - nudged >= Self.due else { return false }
+        nudged = now
+        return true
+    }
+    /// Minutes worked so far, for the words.
+    func minutes(now: Double) -> Int { since.map { Int((now - $0) / 60) } ?? 0 }
 }
 
 /// The body hanging from the hand that carries it: it trails behind, overshoots when the hand stops, and comes to rest.

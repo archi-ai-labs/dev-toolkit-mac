@@ -34,6 +34,8 @@ extension AppDelegate {
         case .ai: openFromBuddy(.quota)
         case .system: openFromBuddy(.ram)
         case .health: switchTab("health"); show(via: "buddy")
+        case .ports: switchTab("ports"); show(via: "buddy")
+        case .here, .none: break
         }
     }
 

@@ -272,7 +272,7 @@ enum AppControl {
 
 /// Page → app for Settings › General: `{read}`, `{grant: "accessibility" | "notifications" | "screen"}`, `{login: Bool}`,
 /// `{notify: "waiting" | "health", on: Bool}`, `{server: Bool}`, `{quit: true}`, `{off: true}`,
-/// `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
+/// `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddySize: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{buddyTheme: id}`, `{buddyKnowsMac | buddyChanges | buddyKeepChat: Bool}`, `{buddyInstructions: String}`, `{buddyPresets: [String]}`, `{buddyPresetsReset: true}`, `{buddyForget | buddyRemember: String}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
 /// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. Every other reply is the fresh snapshot, plus `error` when something failed.
 final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onGranted: () -> Void = {}
@@ -284,10 +284,15 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onBuddyInfo: (Bool) -> Void = { _ in }
     var onBuddyItems: ([InfoItem]) -> Void = { _ in }
     var onBuddyStyle: (InfoStyle) -> Void = { _ in }
+    var onBuddySize: (BuddySize) -> Void = { _ in }
     var onBuddyNews: (Bool) -> Void = { _ in }
     var onBuddyTopics: (Set<NewsTopic>) -> Void = { _ in }
     var onBuddyLook: (BuddyLook) -> Void = { _ in }
     var onBuddyModel: (String) -> Bool = { _ in false }
+    /// `{buddyAI: act, id}` from a row of Settings › Experimental › AI.
+    var onBuddyAI: (String, String) -> Bool = { _, _ in false }
+    /// The look, what the chat knows and keeps, and the questions at hand: `BuddyController.set(mind:)` reads the keys.
+    var onBuddyMind: ([String: Any]) -> Void = { _ in }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
@@ -341,13 +346,20 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
         if let on = body["buddyInfo"] as? Bool { onBuddyInfo(on); return reply() }
         if let names = body["buddyItems"] as? [String] { let items = InfoItem.read(names); if !items.isEmpty { onBuddyItems(items) }; return reply() }
         if let style = (body["buddyStyle"] as? String).flatMap(InfoStyle.init) { onBuddyStyle(style); return reply() }
+        if let size = (body["buddySize"] as? String).flatMap(BuddySize.init) { onBuddySize(size); return reply() }
         if let on = body["buddyNews"] as? Bool { onBuddyNews(on); return reply() }
+        if !Set(body.keys).isDisjoint(with: BuddyController.mindKeys) { onBuddyMind(body); return reply() }
         if let names = body["buddyTopics"] as? [String] { onBuddyTopics(NewsTopic.read(names)); return reply() }
         if body["looks"] != nil { Task { await LocalAI.shared.check(); replyHandler(BuddyCatalog.page(), nil) }; return }
         if let who = (body["buddyLook"] as? String).flatMap(BuddyCharacter.init), let tint = body["tint"] as? Int, BuddyArt.tints.contains(tint) {
             onBuddyLook(BuddyLook(character: who, tint: tint))
             return replyHandler(BuddyCatalog.page(), nil)
         }
+        if let act = body["buddyAI"] as? String, let id = body["id"] as? String {
+            let done = onBuddyAI(act, id)
+            return replyHandler(BuddyCatalog.page().merging(["busy": !done]) { $1 }, nil)
+        }
+        if body["aiCheck"] != nil { Task { await ToolCheck.run(); replyHandler(BuddyCatalog.page(), nil) }; return }
         if let pick = body["buddyModel"] as? String {
             let done = onBuddyModel(pick)
             return replyHandler(BuddyCatalog.page().merging(["busy": !done]) { $1 }, nil)

@@ -22,6 +22,7 @@ final class BesidePanel<Content: View>: NSPanel {
         isReleasedWhenClosed = false
         sharingType = .none
         becomesKeyOnlyIfNeeded = true
+        appearance = BuddyTheme.now.appearance
         let host = Host(rootView: content)
         host.sizingOptions = []   // the controller sizes the window, so it can keep it beside the buddy
         contentView = host
@@ -51,11 +52,15 @@ struct InfoStrip: View {
             case .big: big
             }
         }
-        .font(.system(size: 12)).foregroundStyle(Tone.ink).monospacedDigit()
-        .background(Tone.card, in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Tone.line))
+        .font(.system(size: 12, design: BuddyTheme.now.mono ? .monospaced : .default)).foregroundStyle(Tone.ink).monospacedDigit()
+        .buddySurface(radius: corner)
         .fixedSize()
         .accessibilityElement(children: .contain).accessibilityLabel(L("Information", "Thông tin"))
+    }
+
+    /// A pill in the glass look when it is one line; the cards keep their corners.
+    private var corner: CGFloat {
+        switch BuddyTheme.now { case .glass: style == .line ? 13 : 14; case .compact: 6; case .warm: 12 }
     }
 
     private func button(_ r: InfoRow, @ViewBuilder _ label: () -> some View) -> some View {
@@ -156,6 +161,8 @@ extension InfoItem {
 /// The words and the two buttons. In the bubble, and at the top of the chat when that is open.
 struct NoticeView: View {
     var notice: BuddyNotice, act: () -> Void, close: () -> Void
+    /// One of `notice.choices` was picked, by its place in the list.
+    var pick: (Int) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -165,9 +172,39 @@ struct NoticeView: View {
                 IconButton("xmark", L("Dismiss", "Bỏ qua"), action: close)
             }
             if !notice.detail.isEmpty { Text(notice.detail).font(.system(size: 13)).foregroundStyle(Tone.quiet).lineLimit(4).fixedSize(horizontal: false, vertical: true).padding(.trailing, 8) }
-            Choice(notice.button, main: true, action: act)
+            if notice.place != .none || !notice.choices.isEmpty {
+                // Several choices wrap onto as many lines as they need; each stays one tap.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { buttons }
+                    VStack(alignment: .leading, spacing: 6) { buttons }
+                }
+            }
         }
         .foregroundStyle(Tone.ink)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if notice.place != .none { Choice(notice.button, main: true, action: act) }
+        ForEach(Array(notice.choices.enumerated()), id: \.offset) { i, c in Choice(c, main: notice.place == .none && i == 0, action: { pick(i) }) }
+    }
+}
+
+/// A small sign beside the buddy: what kind of thing you just copied, and one click to open it. No words of its own
+/// beyond that, no face pulled, gone in a few seconds.
+struct Badge: View {
+    var text: String, icon: String
+    var act: () -> Void, hover: (Bool) -> Void
+    var body: some View {
+        Button(action: act) {
+            Label(text, systemImage: icon).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                .padding(.horizontal, 10).frame(minHeight: 26)
+                .background(Tone.solid, in: Capsule()).overlay(Capsule().stroke(Tone.line, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).foregroundStyle(Tone.ink).fixedSize()
+        .environment(\.colorScheme, BuddyTheme.now.scheme)
+        .onHover(perform: hover)
+        .accessibilityLabel(text)
     }
 }
 
@@ -177,23 +214,25 @@ struct Bubble: View {
     /// From the left edge to the tip of the tail. nil: the bubble stands beside the buddy and needs none.
     var tail: CGFloat?
     var act: () -> Void, close: () -> Void, hover: (Bool) -> Void
+    var pick: (Int) -> Void = { _ in }
 
     var body: some View {
-        NoticeView(notice: notice, act: act, close: close)
+        NoticeView(notice: notice, act: act, close: close, pick: pick)
             .padding(.leading, 12).padding(.trailing, 6).padding(.top, 6).padding(.bottom, 12)
             .frame(width: Self.width, alignment: .leading)
             .padding(.bottom, Self.tailHeight)
-            .background { Shape(tail: tail).fill(Tone.card); Shape(tail: tail).stroke(Tone.line, lineWidth: 1) }
+            .background { Shape(tail: tail, corner: BuddyTheme.now.inner).fill(Tone.solid); Shape(tail: tail, corner: BuddyTheme.now.inner).stroke(Tone.line, lineWidth: 1) }
+            .environment(\.colorScheme, BuddyTheme.now.scheme)
             .onHover(perform: hover)
             .accessibilityElement(children: .contain).accessibilityLabel(L("Buddy says", "Bạn nhỏ nhắn"))
     }
 
     /// One outline for the box and its tail, so the border runs around both.
     private struct Shape: SwiftUI.Shape {
-        var tail: CGFloat?
+        var tail: CGFloat?, corner: CGFloat
         func path(in r: CGRect) -> Path {
             let box = CGRect(x: r.minX + 0.5, y: r.minY + 0.5, width: r.width - 1, height: r.height - Bubble.tailHeight - 1)
-            let body = Path(roundedRect: box, cornerRadius: 12)
+            let body = Path(roundedRect: box, cornerRadius: corner, style: .continuous)
             guard let tail else { return body }
             var t = Path()
             t.move(to: CGPoint(x: tail - 8, y: box.maxY - 1)); t.addLine(to: CGPoint(x: tail, y: r.maxY - 1)); t.addLine(to: CGPoint(x: tail + 8, y: box.maxY - 1)); t.closeSubpath()

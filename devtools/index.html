@@ -1109,7 +1109,37 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 #set-app .set-err{margin:2px 0 8px}
 #set-lab .krow2[hidden],#set-lab .set-choice[hidden]{display:none}
 #set-lab .set-choice{margin-top:8px}
+#set-lab:not([data-sub]) .kblk[data-lab],#set-lab[data-sub] .kblk:not([data-lab]){display:none}
+#set-lab[data-sub=look] .kblk[data-lab]:not([data-lab=look]),#set-lab[data-sub=strip] .kblk[data-lab]:not([data-lab=strip]),#set-lab[data-sub=remind] .kblk[data-lab]:not([data-lab=remind]),#set-lab[data-sub=chat] .kblk[data-lab]:not([data-lab=chat]),#set-lab[data-sub=task] .kblk[data-lab]:not([data-lab=task]){display:none}
+#set-lab .lab-back{display:none;align-items:center;gap:12px;padding:14px 0 4px}
+#set-lab[data-sub] .lab-back{display:flex}
+#set-lab .lab-back h2{margin:0}
+#set-lab[data-sub] .kblk[data-lab]{border-top:0}
+#set-lab[data-sub] .kblk[data-lab]~.kblk[data-lab]{border-top:1px solid var(--rule)}
+.lab-ai{display:flex;align-items:center;gap:10px;min-height:40px;padding:2px 0}
+.lab-ai-mark{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:13px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.lab-ai-name{flex:none;font-weight:600}
+.lab-ai-st{flex:1;min-width:0;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab-ai-on{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--mute)}
+.lab-ai-on .i{width:14px;height:14px}
+.lab-more,.lab-go{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.lab-more{color:var(--mute);font-size:13px}
+.lab-go .kt{flex:none}
+.lab-go .kfx{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab-ch{color:var(--mute);font-size:18px;line-height:1}
+.lab-go:hover .kt,.lab-more:hover{text-decoration:underline}
+.lab-go:focus-visible,.lab-more:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+#set-lab .krow2 .set-choice{margin:0 0 0 auto}
+#set-lab #labTints+.krow2{margin-top:12px}
 #set-lab #labStyles{margin-top:12px}
+#set-lab .lab-lbl{display:block;margin:16px 0 6px;font-size:13px;font-weight:600}
+#set-lab .lab-txt{display:block;width:100%;max-width:66ch;box-sizing:border-box;resize:vertical;font:13px/1.5 var(--sans,inherit)}
+#set-lab .lab-count{margin:4px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#set-lab .lab-reset{margin-left:auto}
+#set-lab .lab-mem{list-style:none;margin:8px 0 0;padding:0;max-width:66ch;display:grid;gap:4px}
+#set-lab .lab-mem li{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;border:1px solid var(--line);border-radius:var(--r-ctrl);font-size:13px}
+#set-lab .lab-mem li span{flex:1;min-width:0;overflow-wrap:anywhere}
+#set-lab .lab-mem li.none{border-style:dashed;color:var(--mute);padding:8px 10px}
 #set-lab .set-choice button[aria-disabled=true]{opacity:.5;cursor:default}
 #set-lab .looks{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}
 #set-lab .looks.tints{grid-template-columns:repeat(4,minmax(0,120px));margin-top:8px}
@@ -1120,6 +1150,9 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 #set-lab .models .tn{overflow-wrap:anywhere}
 #set-lab .models .ab{padding:0 10px 8px;font-size:12px;color:var(--mute)}
 #set-lab .us-note{margin:0 0 12px;max-width:66ch;font-size:13px}
+.lab-port{max-width:240px}
+.lab-code{display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.lab-code code{overflow-wrap:anywhere}
 #set-about .set-err{margin:0 0 14px}
 .set-err .btn{margin-left:8px;color:var(--ink)}
 .set-err[data-s=wait]{color:var(--warn)}
@@ -1908,18 +1941,39 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </div>
   </section>
   <section class="set-block" id="set-lab" aria-labelledby="setLabH">
+    <div class="lab-back" id="labBack"><button type="button" class="btn sm" id="labBackBtn"><span aria-hidden="true">‹</span><span>Floating buddy</span></button><h2 id="labSubH" data-no-tr></h2></div>
     <div class="kblk">
       <h2 id="setLabH">Floating buddy</h2>
       <p class="us-note">An idea we are trying out. It may change or go away, and you can switch it off at any time: nothing of it keeps running.</p>
       <div class="krow2"><label class="kt" for="buddyOn">Show the buddy on screen</label><span class="kfx">its eyes follow the pointer; click it to chat</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyOn"></button></div>
-      <div class="krow2"><span class="kt">What it needs</span><span class="kfx">no permission; to chat, an API key you pick from the Vault</span></div>
+      <div class="krow2"><span class="kt">What it needs</span><span class="kfx">nothing; an AI is up to you</span></div>
     </div>
     <div class="kblk">
+      <h2 id="labAIH">AI that answers</h2>
+      <div id="labAI" role="list" aria-labelledby="labAIH" data-no-tr></div>
+      <button type="button" class="lab-more" id="labAIMore" aria-expanded="false" data-no-tr hidden></button>
+      <div id="labAIRest" role="list" data-no-tr hidden></div>
+      <p class="set-err" id="labModelErr" role="alert" hidden></p>
+    </div>
+    <div class="kblk lab-nav" id="labNav">
+      <button type="button" class="lab-go" data-go="look"><span class="kt">Character and look</span><span class="kfx">character, color, size, windows</span><span class="lab-ch" aria-hidden="true">›</span></button>
+      <button type="button" class="lab-go" data-go="strip"><span class="kt">Strip of numbers</span><span class="kfx">beside the buddy</span><span class="lab-ch" aria-hidden="true">›</span></button>
+      <button type="button" class="lab-go" data-go="remind"><span class="kt">Reminders and liveliness</span><span class="kfx">what it says, how often, ports</span><span class="lab-ch" aria-hidden="true">›</span></button>
+      <button type="button" class="lab-go" data-go="chat"><span class="kt">What the chat knows</span><span class="kfx">readings, instructions, memory</span><span class="lab-ch" aria-hidden="true">›</span></button>
+      <button type="button" class="lab-go" data-go="task"><span class="kt">Tasks on this Mac</span><span class="kfx">mouse and keyboard, after you approve</span><span class="lab-ch" aria-hidden="true">›</span></button>
+    </div>
+    <div class="kblk" data-lab="look">
       <h2 id="labLooksH">Character</h2>
       <div class="themes looks" id="labLooks" role="radiogroup" aria-labelledby="labLooksH" data-no-tr></div>
       <div class="themes looks tints" id="labTints" role="radiogroup" aria-label="Color" data-no-tr></div>
+      <div class="krow2"><span class="kt" id="labSizesH">Size</span><div class="set-choice" id="labSizes" role="radiogroup" aria-labelledby="labSizesH" data-no-tr></div></div>
     </div>
-    <div class="kblk">
+    <div class="kblk" data-lab="look">
+      <h2 id="labThemesH">Look of its windows</h2>
+      <p class="us-note">The chat, the strip, the bubble and the right-click panel. Also in the panel: right-click the buddy, then Look.</p>
+      <div class="themes models" id="labThemes" role="radiogroup" aria-labelledby="labThemesH" data-no-tr></div>
+    </div>
+    <div class="kblk" data-lab="strip">
       <h2>Information beside the buddy</h2>
       <div class="krow2"><label class="kt" for="buddyInfo">Show a small strip of numbers</label><span class="kfx" id="buddyInfoFx">switch the buddy on first</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyInfo"></button></div>
       <div id="labInfo" hidden>
@@ -1928,18 +1982,44 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
         <div class="themes models" id="labStyles" role="radiogroup" aria-label="Style" data-no-tr></div>
       </div>
     </div>
-    <div class="kblk">
+    <div class="kblk" data-lab="remind">
       <h2>Reminders</h2>
-      <p class="us-note">A speech bubble when something needs you, with no sound. Never during a task or an answer, and at least 10 minutes apart, except for Claude sessions. macOS notifications keep their own switches in General.</p>
+      <p class="us-note">A speech bubble when something needs you, with no sound. Never during a task or an answer, and spaced by how lively it is (below), except for Claude sessions. It goes away by itself after 10 seconds. macOS notifications keep their own switches in General.</p>
       <div class="krow2"><label class="kt" for="buddyNews">Let the buddy remind me</label><span class="kfx" id="buddyNewsFx">switch the buddy on first</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyNews"></button></div>
       <div class="set-choice" id="labTopics" role="group" aria-label="Remind me about" data-no-tr hidden></div>
     </div>
-    <div class="kblk">
-      <h2 id="labModelsH">Model that answers</h2>
-      <div class="themes models" id="labModels" role="radiogroup" aria-labelledby="labModelsH" data-no-tr></div>
-      <p class="set-err" id="labModelErr" role="alert" hidden></p>
+    <div class="kblk" data-lab="remind">
+      <h2 id="labEnergyH">How lively it is</h2>
+      <p class="us-note">Who started something decides. What you asked for (a finished command, your reminders, the focus timer, something you drop on it) comes at every level, and so does what needs you (a waiting Claude session, memory almost full, a watched port). The level decides only the rest. It waits while you type, are away, on a call or showing slides; and what you close three times in a row stays quiet for a day.</p>
+      <div class="themes models" id="labEnergy" role="radiogroup" aria-labelledby="labEnergyH" data-no-tr></div>
+      <div class="krow2"><label class="kt" for="buddyPerch">Sit on the window I work in</label><span class="kfx" id="buddyPerchFx">Lively only</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyPerch"></button></div>
+      <label class="kt lab-lbl" for="labPorts">Ports to watch</label>
+      <input class="inp lab-port" id="labPorts" inputmode="numeric" spellcheck="false" placeholder="e.g. 3000, 5173">
+      <p class="us-note lab-count">It says when a server on one of these starts or stops. Up to 8, separated by commas.</p>
+      <h3 class="lab-lbl" id="labDoneH">Hear when a long command finishes</h3>
+      <p class="us-note">Add this to the end of the command in Terminal. Dev Tools stays in the background; only the title and whether it failed are passed on.</p>
+      <div class="lab-code"><code id="labDone" data-no-tr>; open -g "devtools://buddy/done?code=$?&amp;title=npm%20test"</code><button type="button" class="btn sm" id="labDoneCopy">Copy</button></div>
+      <h3 class="lab-lbl" id="labMutedH" hidden>Quiet for a day because you closed them</h3>
+      <ul class="lab-mem" id="labMuted" aria-labelledby="labMutedH" data-no-tr hidden></ul>
     </div>
-    <div class="kblk">
+    <div class="kblk" data-lab="chat">
+      <h2>What the chat knows</h2>
+      <p class="us-note">With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Tools when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.</p>
+      <div class="krow2"><label class="kt" for="buddyKnowsMac">Tell it how the Mac is doing</label><span class="kfx">readings with each question, lookups when needed</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyKnowsMac"></button></div>
+      <div class="krow2"><label class="kt" for="buddyChanges">Let it offer to change these settings</label><span class="kfx">a button under the answer; nothing changes until you press it</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyChanges"></button></div>
+      <div class="krow2"><label class="kt" for="buddyKeepChat">Keep the chat</label><span class="kfx">on this Mac only; switching it off deletes what was kept</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyKeepChat"></button></div>
+      <label class="kt lab-lbl" for="labInstr">Instructions for every answer</label>
+      <textarea class="inp lab-txt" id="labInstr" rows="3" spellcheck="false" placeholder="e.g. Answer briefly. I write iOS apps in Swift."></textarea>
+      <p class="us-note lab-count" id="labInstrCount" aria-live="polite" data-no-tr></p>
+      <label class="kt lab-lbl" for="labPresets">Questions at hand</label>
+      <textarea class="inp lab-txt" id="labPresets" rows="4" spellcheck="false" placeholder="e.g. How is the Mac doing?"></textarea>
+      <p class="us-note lab-count">One per line, up to 8. A click on one in the chat asks it.<button type="button" class="btn sm lab-reset" id="labPresetsReset">Back to the defaults</button></p>
+      <h3 class="lab-lbl" id="labMemH">What it remembers about you</h3>
+      <p class="us-note">Only what you asked it to remember and then pressed Remember for. Up to 30 things, sent with each question.</p>
+      <ul class="lab-mem" id="labMem" aria-labelledby="labMemH" data-no-tr></ul>
+      <p class="us-note" id="labMemUndo" role="status" data-no-tr hidden></p>
+    </div>
+    <div class="kblk" data-lab="task">
       <h2>Let it do tasks on this Mac</h2>
       <p class="us-note">You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.</p>
       <div class="krow2"><label class="kt" for="buddyAgent">Allow tasks</label><span class="kfx" id="buddyAgentFx">switch the buddy on first</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyAgent"></button></div>
@@ -2220,18 +2300,58 @@ const VI_STATIC = {
   "An idea we are trying out. It may change or go away, and you can switch it off at any time: nothing of it keeps running.": "Đây là ý tưởng đang thử. Nó có thể thay đổi hoặc bị bỏ, và bạn tắt lúc nào cũng được: tắt rồi thì không còn gì chạy ngầm.",
   "Character": "Nhân vật",
   "Color": "Màu",
+  "Size": "Cỡ",
   "Information beside the buddy": "Thông tin bên cạnh nhân vật",
   "Show a small strip of numbers": "Hiện dải số liệu nhỏ",
   "Style": "Kiểu hiển thị",
   "Reminders": "Lời nhắc",
-  "A speech bubble when something needs you, with no sound. Never during a task or an answer, and at least 10 minutes apart, except for Claude sessions. macOS notifications keep their own switches in General.": "Bong bóng thoại khi có việc cần bạn để ý, không phát tiếng. Không chen ngang lúc đang trả lời hay làm việc, và cách nhau ít nhất 10 phút, trừ phiên Claude chờ bạn. Thông báo của macOS có công tắc riêng ở trang Chung.",
+  "A speech bubble when something needs you, with no sound. Never during a task or an answer, and spaced by how lively it is (below), except for Claude sessions. It goes away by itself after 10 seconds. macOS notifications keep their own switches in General.": "Bong bóng thoại khi có việc cần bạn để ý, không phát tiếng. Không chen ngang lúc đang trả lời hay làm việc. Mỗi lời nhắc tự tắt sau 10 giây; cách nhau bao lâu tuỳ mức năng nổ (bên dưới), trừ phiên Claude chờ bạn. Thông báo của macOS có công tắc riêng ở trang Chung.",
   "Let the buddy remind me": "Cho nhân vật nhắc tôi",
   "Remind me about": "Nhắc về",
+  "Look of its windows": "Giao diện",
+  "How lively it is": "Mức năng nổ",
+  "Who started something decides. What you asked for (a finished command, your reminders, the focus timer, something you drop on it) comes at every level, and so does what needs you (a waiting Claude session, memory almost full, a watched port). The level decides only the rest. It waits while you type, are away, on a call or showing slides; and what you close three times in a row stays quiet for a day.": "Ai bắt đầu thì quyết định. Việc bạn nhờ (lệnh chạy xong, lời hẹn, hẹn giờ tập trung, thứ bạn thả lên nhân vật) đến ở mọi mức, việc cần bạn (phiên Claude chờ, máy sắp hết bộ nhớ, cổng đang canh) cũng vậy. Mức năng nổ chỉ quyết phần còn lại. Nhân vật chờ khi bạn đang gõ, vắng mặt, đang gọi hay trình chiếu; thứ gì bạn đóng ba lần liền thì im một ngày.",
+  "Sit on the window I work in": "Ngồi trên cửa sổ đang dùng",
+  "Lively only": "Chỉ ở mức Năng nổ",
+  "Ports to watch": "Cổng cần canh",
+  "e.g. 3000, 5173": "VD: 3000, 5173",
+  "It says when a server on one of these starts or stops. Up to 8, separated by commas.": "Nhân vật báo khi server ở một trong các cổng này bật hay tắt. Tối đa 8 cổng, cách nhau bằng dấu phẩy.",
+  "Hear when a long command finishes": "Báo khi lệnh chạy lâu xong",
+  "Add this to the end of the command in Terminal. Dev Tools stays in the background; only the title and whether it failed are passed on.": "Thêm đoạn này vào cuối lệnh trong Terminal. Dev Tools vẫn ở phía sau; chỉ tên lệnh và việc nó có lỗi hay không được báo sang.",
+  "Quiet for a day because you closed them": "Đang im một ngày vì bạn đã đóng",
+  "The chat, the strip, the bubble and the right-click panel. Also in the panel: right-click the buddy, then Look.": "Áp cho khung chat, dải số, bong bóng nhắc và bảng chuột phải. Đổi nhanh trong bảng: bấm chuột phải vào nhân vật, chọn Giao diện.",
+  "What the chat knows": "Những gì cuộc trò chuyện biết",
+  "Tell it how the Mac is doing": "Cho biết tình hình máy",
+  "With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Tools when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.": "Bật công tắc đầu, mỗi câu hỏi kèm CPU, RAM, pin, ổ đĩa trống, hạn mức Claude và tên các phiên Claude đang chờ, gửi tới công ty của model bạn chọn. Với Claude, khi câu hỏi cần, nó còn tra thêm trong Dev Tools (các cổng và dự án của chúng, tiến trình đang ngốn máy, mạng kèm địa chỉ IP, router và DNS, app đang mở, tên file trong thư mục nhà dạng ~/) rồi gửi kết quả đi; mỗi lần tra hiện thành một bước trên câu trả lời. Nó không bao giờ đọc lịch sử chép hay Két. Dùng AI trên máy này thì không gì rời khỏi máy.",
+  "readings with each question, lookups when needed": "số liệu máy kèm mỗi câu hỏi, tra thêm khi cần",
+  "Let it offer to change these settings": "Cho phép đề xuất đổi cài đặt",
+  "a button under the answer; nothing changes until you press it": "hiện nút dưới câu trả lời; bạn bấm thì mới đổi",
+  "Keep the chat": "Giữ cuộc trò chuyện",
+  "on this Mac only; switching it off deletes what was kept": "chỉ lưu trên máy này; tắt đi là xoá phần đã lưu",
+  "Instructions for every answer": "Lời dặn cho mọi câu trả lời",
+  "e.g. Answer briefly. I write iOS apps in Swift.": "VD: Trả lời ngắn gọn. Tôi viết app iOS bằng Swift.",
+  "Questions at hand": "Câu soạn sẵn",
+  "e.g. How is the Mac doing?": "VD: Máy đang thế nào?",
+  "One per line, up to 8. A click on one in the chat asks it.": "Mỗi dòng một câu, tối đa 8 câu. Bấm vào câu trong khung chat là hỏi luôn.",
+  "Back to the defaults": "Về câu mặc định",
+  "What it remembers about you": "Điều nó nhớ về bạn",
+  "Only what you asked it to remember and then pressed Remember for. Up to 30 things, sent with each question.": "Chỉ những gì bạn bảo nó nhớ rồi bấm Nhớ. Tối đa 30 điều, gửi kèm mỗi câu hỏi.",
   "Model that answers": "Model trả lời",
+  "Strip of numbers": "Dải số liệu",
+  "AI that answers": "AI trả lời",
+  "nothing; an AI is up to you": "không cần gì; dùng AI hay không là tuỳ bạn",
+  "Character and look": "Nhân vật và giao diện",
+  "character, color, size, windows": "nhân vật, màu, cỡ, cửa sổ",
+  "beside the buddy": "cạnh nhân vật",
+  "Reminders and liveliness": "Lời nhắc và mức năng nổ",
+  "what it says, how often, ports": "nhắc gì, bao lâu một lần, cổng",
+  "readings, instructions, memory": "số liệu máy, lời dặn, ghi nhớ",
+  "Tasks on this Mac": "Giao việc trên máy",
+  "mouse and keyboard, after you approve": "dùng chuột và bàn phím, sau khi bạn duyệt",
   "Show the buddy on screen": "Hiện nhân vật trên màn hình",
   "its eyes follow the pointer; click it to chat": "mắt nhìn theo chuột; bấm vào để trò chuyện",
   "What it needs": "Cần gì",
-  "no permission; to chat, an API key you pick from the Vault": "không cần quyền nào; muốn trò chuyện thì chọn một khoá API trong Két",
+  "no permission; to chat, an API key you pick from the Vault; to talk to it, Microphone and Speech Recognition, asked for the first time": "không cần quyền nào; muốn trò chuyện thì chọn một khoá API trong Két; muốn nói với nó thì cần quyền Micro và Nhận dạng giọng nói, hỏi lần đầu dùng",
   "Let it do tasks on this Mac": "Cho nó làm việc trên máy này",
   "You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.": "Bạn giao việc, nó đưa kế hoạch đánh số, bạn duyệt rồi nó mới làm. Khi làm, nó dùng chuột và bàn phím, và gửi ảnh chụp màn hình cho Anthropic. Nó không bao giờ đụng vào trình quản lý mật khẩu hay terminal, hỏi trước những nút gửi, mua hoặc xoá, và dừng sau 30 thao tác hoặc 5 phút. Bấm Esc là dừng ngay.",
   "Allow tasks": "Cho phép giao việc",
@@ -8288,14 +8408,16 @@ function labPaint() {
   }
   $('#labInfo').hidden = !info; $('#labTopics').hidden = !news;
   if (x) {
-    const held = document.activeElement?.closest('#labItems,#labTopics,#labStyles'), at = held && document.activeElement.dataset.id;
+    const held = document.activeElement?.closest('#labItems,#labTopics,#labStyles,#labSizes'), at = held && document.activeElement.dataset.id;
     const full = x.items.filter(o => o.on).length >= x.most, last = x.items.filter(o => o.on).length === 1;
     const box = (o, off) => `<button type="button" role="checkbox" aria-checked="${o.on}" aria-disabled="${!!off}" data-id="${esc(o.id)}">${o.on ? '✓ ' : ''}${esc(o.name)}</button>`;
     $('#labItemsNote').textContent = full ? L(`Showing ${x.most}, the most there is room for. Switch one off to pick another.`, `Đang hiện ${x.most} mục, tối đa rồi. Bỏ một mục để chọn mục khác.`) : L(`Pick up to ${x.most}. Click a number on the strip to open its page.`, `Chọn tối đa ${x.most} mục. Bấm vào số trên dải để mở trang của nó.`);
     $('#labItems').innerHTML = x.items.map(o => box(o, o.on ? last : full)).join('');
     $('#labTopics').innerHTML = x.topics.map(o => box(o)).join('');
     $('#labStyles').innerHTML = x.styles.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.style}" tabindex="${o.id === x.style ? 0 : -1}" data-id="${esc(o.id)}"><span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(o.about)}</span></button>`).join('');
+    $('#labSizes').innerHTML = x.sizes.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.size}" tabindex="${o.id === x.size ? 0 : -1}" data-id="${esc(o.id)}">${o.id === x.size ? '✓ ' : ''}${esc(o.name)}</button>`).join('');
     if (at) held.querySelector(`[data-id="${CSS.escape(at)}"]`)?.focus();   // the keyboard stays where it was
+    labMind(x);
   }
   if (s.buddyPicks !== labPicks) { labPicks = s.buddyPicks; labSend({ looks: true }) }
   const need = (row, stat, btn, ok) => {
@@ -8305,6 +8427,44 @@ function labPaint() {
   need('#labScreen', '#scStat', '#scGrant', s.screen); need('#labControl', '#labAxStat', '#labAxGrant', s.accessibility);
   $('#scGrant').classList.toggle('pri', !s.screen); $('#labAxGrant').classList.toggle('pri', !!s.screen);   // one main button at a time
 }
+/* What the chat knows, and how its windows look. The two boxes are saved a moment after typing stops and never
+   rewritten while they have the focus, so a reply cannot take words away from under the cursor. */
+function labMind(x) {
+  const held = !!document.activeElement?.closest('#labThemes');
+  $('#labThemes').innerHTML = x.themes.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.theme}" tabindex="${o.id === x.theme ? 0 : -1}" data-id="${esc(o.id)}"><span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(o.about)}</span></button>`).join('');
+  if (held) $('#labThemes').querySelector('[aria-checked=true]')?.focus();   // the keyboard follows the choice
+  if (x.energies) labEnergy(x);
+  for (const [id, on] of [['#buddyKnowsMac', x.knowsMac], ['#buddyChanges', x.changes], ['#buddyKeepChat', x.keepChat]]) $(id).setAttribute('aria-checked', String(!!on));
+  if (document.activeElement !== $('#labInstr')) $('#labInstr').value = x.instructions;
+  if (document.activeElement !== $('#labPresets')) $('#labPresets').value = x.presets.join('\n');
+  $('#labInstr').maxLength = x.longest;
+  labCount(x.longest);
+  $('#labMem').innerHTML = x.memory.length
+    ? x.memory.map(m => `<li><span>${esc(m)}</span><button type="button" class="btn sm" data-forget="${esc(m)}" aria-label="${esc(L(`Forget: ${m}`, `Quên: ${m}`))}">${esc(L('Forget', 'Quên'))}</button></li>`).join('')
+    : `<li class="none">${esc(L('Nothing yet. Say “remember that…” in the chat.', 'Chưa có gì. Nói “nhớ giúp tôi là…” trong khung chat.'))}</li>`;
+}
+/* How lively it is: the three levels with what each adds, the perch switch, the ports, what it keeps quiet about. */
+function labEnergy(x) {
+  const held = !!document.activeElement?.closest('#labEnergy');
+  $('#labEnergy').innerHTML = x.energies.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.energy}" tabindex="${o.id === x.energy ? 0 : -1}" data-id="${esc(o.id)}"><span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(o.about)}</span><span class="ab">${esc(o.does)}</span></button>`).join('');
+  if (held) $('#labEnergy').querySelector('[aria-checked=true]')?.focus();
+  const lively = x.energy === 'lively';
+  $('#buddyPerch').setAttribute('aria-checked', String(!!x.perch && lively));
+  $('#buddyPerch').disabled = !lively;
+  $('#buddyPerchFx').hidden = lively;
+  if (document.activeElement !== $('#labPorts')) $('#labPorts').value = x.ports.join(', ');
+  const muted = x.muted || [];
+  $('#labMutedH').hidden = $('#labMuted').hidden = !muted.length;
+  $('#labMuted').innerHTML = muted.map(m => `<li><span>${esc(m.name)}</span><button type="button" class="btn sm" data-unmute="${esc(m.id)}" aria-label="${esc(L(`Switch back on: ${m.name}`, `Bật lại: ${m.name}`))}">${esc(L('Switch back on', 'Bật lại'))}</button></li>`).join('');
+}
+function labCount(most) {
+  const n = $('#labInstr').value.length;
+  $('#labInstrCount').textContent = L(`${n}/${most} characters. Sent with each question.`, `${n}/${most} ký tự. Gửi kèm mỗi câu hỏi.`);
+}
+let labForgot = null, labForgotTimer = 0;
+const labTyping = {};
+/* One timer per box; leaving the box saves at once, so switching boxes or pressing a button never drops an edit. */
+const labSave = (key, read, now) => { clearTimeout(labTyping[key]); if (now) appSend({ [key]: read() }); else labTyping[key] = setTimeout(() => appSend({ [key]: read() }), 600) };
 /* The characters, their colours and the models. Their pictures are big, so they come by their own message, only when this
    page is open and something was picked (here or in the chat window). */
 let labPicks = null, labData = null;
@@ -8316,14 +8476,49 @@ async function labSend(body) {
   const tile = (kind, o, on, inner) => `<button type="button" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-${kind}="${esc(o.id)}">${inner}</button>`;
   const name = o => `<span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span>`;
   const pic = o => `<img src="${esc(o.image)}" alt="" width="72" height="74">${name(o)}`;
-  const held = document.activeElement?.closest('#labLooks,#labTints,#labModels')?.id;   // the keyboard stays where it was
+  const held = document.activeElement?.closest('#labLooks,#labTints')?.id;   // the keyboard stays where it was
   $('#labLooks').innerHTML = d.characters.map(o => tile('look', o, o.id === d.character, pic(o))).join('');
   $('#labTints').innerHTML = d.tints.map(o => tile('tint', o, +o.id === d.tint, pic(o))).join('');
-  $('#labModels').innerHTML = d.models.map(o => tile('model', o, o.id === d.model, `${name(o)}<span class="ab">${esc(o.about)}</span>`)).join('');
   if (held) $(`#${held} [aria-checked=true]`)?.focus();
+  labAI(d.ai || []);
   $('#labModelErr').hidden = !d.busy;
-  $('#labModelErr').textContent = d.busy ? L('The buddy is still busy. Pick a model once it is done.', 'Nhân vật đang bận. Đợi xong rồi đổi model.') : '';
+  $('#labModelErr').textContent = d.busy ? L('The buddy is still busy. Try again once it is done.', 'Nhân vật đang bận. Đợi xong rồi thử lại.') : '';
+  if (!labChecked) { labChecked = true; labSend({ aiCheck: true }) }   // asks Claude Code whether it is signed in, once
 }
+/* Settings › Experimental › AI: one line an AI (sign, name, status, one button). What can answer comes first; the rest
+   (not installed, not supported, not running) waits behind "Other". */
+let labChecked = false, labRestOpen = false;
+function labAI(rows) {
+  const held = document.activeElement?.closest('#labAI,#labAIRest') ? document.activeElement.dataset.id : null;
+  const row = r => `<div class="lab-ai" role="listitem"><span class="lab-ai-mark" style="--c:${esc(r.tint)}" aria-hidden="true">${esc(r.mark)}</span><span class="lab-ai-name">${esc(r.name)}</span><span class="lab-ai-st">${esc(r.status)}</span>`
+    + (r.on ? `<span class="lab-ai-on"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${L('In use', 'Đang dùng')}</span>`
+            : r.act ? `<button type="button" class="btn sm" data-act="${esc(r.act)}" data-id="${esc(r.id)}" aria-label="${esc(r.label + ': ' + r.name)}">${esc(r.label)}</button>` : '')
+    + '</div>';
+  const main = rows.filter(r => r.ok || r.on || r.act), rest = rows.filter(r => !main.includes(r));
+  $('#labAI').innerHTML = main.map(row).join('');
+  $('#labAIRest').innerHTML = rest.map(row).join('');
+  const more = $('#labAIMore');
+  more.hidden = !rest.length;
+  more.setAttribute('aria-expanded', labRestOpen);
+  more.innerHTML = `${L('Other', 'Khác')} <b>${rest.length}</b><span class="lab-ch" aria-hidden="true">${labRestOpen ? '⌄' : '›'}</span>`;
+  $('#labAIRest').hidden = !labRestOpen || !rest.length;
+  if (held) $(`#labAI [data-id="${held}"],#labAIRest [data-id="${held}"]`)?.focus();
+}
+$('#labAIMore').onclick = () => { labRestOpen = !labRestOpen; labAI(labData?.ai || []) };
+$('#set-lab').addEventListener('click', e => {
+  const b = e.target.closest('[data-act][data-id]');
+  if (b) return labSend({ buddyAI: b.dataset.act, id: b.dataset.id });
+  const go = e.target.closest('[data-go]');
+  if (go) return labSub(go.dataset.go, go.querySelector('.kt').textContent);
+});
+function labSub(page, title) {
+  const s = $('#set-lab');
+  if (page) { s.dataset.sub = page; $('#labSubH').textContent = title; $('#labBackBtn').focus() }
+  else { const from = s.dataset.sub; delete s.dataset.sub; $(`#labNav [data-go="${from}"]`)?.focus() }
+  s.scrollIntoView?.({ block: 'start' });
+}
+$('#labBackBtn').onclick = () => labSub(null);
+$('#set-lab').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#set-lab').dataset.sub) { e.stopPropagation(); labSub(null) } });
 /* Settings › About: what Dev Tools is, and everything it put on this Mac with the name macOS shows for it, so nobody has
    to wonder what a background item is. Only what is there now is listed. */
 function aboutPaint() {
@@ -8392,10 +8587,46 @@ const labFlip = (e, list, key) => {
 $('#labItems').onclick = e => labFlip(e, appState.buddyExtras.items, 'buddyItems');
 $('#labTopics').onclick = e => labFlip(e, appState.buddyExtras.topics, 'buddyTopics');
 $('#labStyles').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyStyle: b.dataset.id }) };
+$('#labSizes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddySize: b.dataset.id }) };
 $('#labLooks').onclick = e => { const b = e.target.closest('[data-look]'); if (b) labSend({ buddyLook: b.dataset.look, tint: 0 }) };
 $('#labTints').onclick = e => { const b = e.target.closest('[data-tint]'); if (b) labSend({ buddyLook: labData.character, tint: +b.dataset.tint }) };
-$('#labModels').onclick = e => { const b = e.target.closest('[data-model]'); if (b) labSend({ buddyModel: b.dataset.model }) };
-for (const id of ['#labLooks', '#labTints', '#labModels', '#labStyles']) $(id).addEventListener('keydown', e => {
+for (const id of ['#labLooks', '#labTints', '#labStyles', '#labSizes']) $(id).addEventListener('keydown', e => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
+  e.preventDefault();
+  const all = [...$(id).querySelectorAll('button')], i = all.indexOf(document.activeElement);
+  all[(i + step + all.length) % all.length].click();
+});
+$('#labThemes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyTheme: b.dataset.id }) };
+$('#labEnergy').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyEnergy: b.dataset.id }) };
+$('#buddyPerch').onclick = () => { if (appState?.buddyExtras?.energy === 'lively') appSend({ buddyPerch: !appState.buddyExtras.perch }) };
+/* Ports: numbers only, saved when the box is left or Return is pressed. */
+const labPorts = () => [...new Set(($('#labPorts').value.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 65535))].slice(0, 8);
+$('#labPorts').onchange = () => appSend({ buddyPorts: labPorts() });
+$('#labPorts').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#labPorts').blur() } };
+$('#labMuted').onclick = e => { const b = e.target.closest('[data-unmute]'); if (b) appSend({ buddyUnmute: b.dataset.unmute }) };
+$('#labDoneCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('#labDone').textContent.trim()); $('#labDoneCopy').textContent = L('Copied', 'Đã sao chép') } catch {}
+  setTimeout(() => { $('#labDoneCopy').textContent = L('Copy', 'Sao chép') }, 1500);
+};
+$('#buddyKnowsMac').onclick = () => appSend({ buddyKnowsMac: !appState?.buddyExtras?.knowsMac });
+$('#buddyChanges').onclick = () => appSend({ buddyChanges: !appState?.buddyExtras?.changes });
+$('#buddyKeepChat').onclick = () => appSend({ buddyKeepChat: !appState?.buddyExtras?.keepChat });
+$('#labInstr').oninput = () => { labCount(appState?.buddyExtras?.longest ?? 2000); labSave('buddyInstructions', () => $('#labInstr').value) };
+$('#labPresets').oninput = () => labSave('buddyPresets', () => $('#labPresets').value.split('\n'));
+$('#labInstr').onchange = () => labSave('buddyInstructions', () => $('#labInstr').value, true);
+$('#labPresets').onchange = () => labSave('buddyPresets', () => $('#labPresets').value.split('\n'), true);
+$('#labPresetsReset').onclick = () => { clearTimeout(labTyping.buddyPresets); $('#labPresets').blur(); appSend({ buddyPresetsReset: true }) };
+/* Forgetting is undone from the line that says it happened, for a few seconds. */
+$('#labMem').onclick = e => {
+  const b = e.target.closest('[data-forget]'); if (!b) return;
+  labForgot = b.dataset.forget; appSend({ buddyForget: labForgot });
+  const u = $('#labMemUndo'); u.hidden = false;
+  u.innerHTML = `${esc(L(`Forgot “${labForgot}”.`, `Đã quên “${labForgot}”.`))} <button type="button" class="btn sm" id="labMemBack">${esc(L('Undo', 'Hoàn tác'))}</button>`;
+  $('#labMemBack').onclick = () => { appSend({ buddyRemember: labForgot }); u.hidden = true; clearTimeout(labForgotTimer) };
+  clearTimeout(labForgotTimer); labForgotTimer = setTimeout(() => { u.hidden = true }, 8000);
+  $('#labMemBack').focus();
+};
+for (const id of ['#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
   e.preventDefault();
   const all = [...$(id).querySelectorAll('button')], i = all.indexOf(document.activeElement);

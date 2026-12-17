@@ -45,6 +45,7 @@ Bảng tự mở. Lần đầu, nó mở ở **Cài đặt › Chung**, nơi b�
 
 - **Trợ năng:** tự dán và đọc chữ đang bôi đen.
 - **Ghi màn hình:** chỉ khi bạn bật giao việc cho [nhân vật nổi](#nhân-vật-nổi-thử-nghiệm). Không phần nào khác dùng quyền này.
+- **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro hoặc giữ phím nói.
 - **Thông báo:** phiên Claude đang chờ bạn, hoặc cảnh báo sức khoẻ máy. Mỗi loại có công tắc riêng.
 
 Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
@@ -119,20 +120,58 @@ Trên popover, mục Cổng AI có hai cột: node bên trái, cổng bên phả
 
 ## Nhân vật nổi (thử nghiệm)
 
-Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong chín nhân vật, màu và model trả lời (Claude Opus, Sonnet, Haiku, Fable, model miễn phí của OpenRouter, hoặc model chạy trên máy này qua Ollama) ở **Cài đặt › Thử nghiệm**, hoặc ngay trong khung chat: bấm vào hình nhân vật để đổi, bấm vào tên model dưới tiêu đề để đổi model. Lúc nghĩ, nó mở sách tra cứu hoặc gãi đầu. Mắt nó nhìn theo chuột, và bạn trò chuyện được với nó. Nhấc lên kéo đi thì nó đong đưa, vung tay đạp chân. Đây là ý tưởng đang thử: **mặc định tắt**, bạn bật tắt ở **Cài đặt › Thử nghiệm** hoặc trong menu chuột phải. Tắt rồi thì không còn gì chạy.
+Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong chín nhân vật, màu và AI trả lời (không dùng AI, Claude Code hay Antigravity bằng gói của bạn, Claude, Groq hay OpenRouter bằng khoá API, hoặc mô hình trên máy này) ở **Cài đặt › Thử nghiệm**, hoặc ngay trong khung chat: bấm vào hình nhân vật để đổi, bấm nút dưới ô gõ để đổi AI. Lúc nghĩ, nó mở sách tra cứu hoặc gãi đầu. Mắt nó nhìn theo chuột, và bạn trò chuyện được với nó. Nhấc lên kéo đi thì nó đong đưa, vung tay đạp chân. Có ba cỡ: to, vừa và nhỏ, và ba giao diện cho các cửa sổ của nó: **Kính lỏng** (trong suốt), **Gọn** (tối, gọn, dùng bàn phím là chính) và **Bạn đồng hành** (sáng, ấm). Bấm chuột phải vào nhân vật, hoặc bấm ⋯ trong khung chat, để mở bảng nhỏ có mọi tuỳ chọn; trong bảng dùng được phím mũi tên, Return và Esc, và ở giao diện Gọn thì gõ vài chữ để tìm tuỳ chọn. Đây là ý tưởng đang thử: **mặc định tắt**, bạn bật tắt ở **Cài đặt › Thử nghiệm** hoặc trong bảng chuột phải. Tắt rồi thì không còn gì chạy.
 
 | Phần | Cần gì | Gửi gì ra ngoài |
 |---|---|---|
 | Nhân vật | không cần gì | không gửi gì |
 | Dải thông tin và lời nhắc | không cần gì | không gửi gì |
-| Trò chuyện | một khoá API bạn chọn trong Két | chữ bạn gõ, tới Anthropic hoặc OpenRouter |
-| Trò chuyện bằng AI trên máy | [Ollama](https://ollama.com/download) và một model, không cần khoá | không gửi gì |
+| Lời hẹn, hẹn giờ tập trung, lệnh chạy xong, cổng đang canh, thứ bạn chép hay thả lên nhân vật | không cần gì | không gửi gì; chữ bạn thả lên được đọc trên máy này, và chỉ nút **Hỏi trong chat** mới đưa chữ vào ô gõ, bạn vẫn phải bấm Return |
+| Ngồi trên cửa sổ đang dùng (chỉ ở mức Năng nổ, có công tắc riêng) | không cần gì: nó đọc vị trí cửa sổ, không đọc nội dung | không gửi gì |
+| Trò chuyện ngoại tuyến (mặc định) | không cần gì | không gửi gì: nó trả lời câu đơn giản về máy (CPU, RAM, pin, ổ đĩa, mạng, cổng, app đang mở, giờ) bằng số liệu của chính máy |
+| Trò chuyện qua công cụ AI trên máy (Claude Code, Antigravity; Cursor và Codex sau) | công cụ đã cài và bạn tự đăng nhập | chữ bạn gõ, các lượt trước, lời dặn và điều nó nhớ về bạn, và (cùng công tắc) số liệu máy, qua công cụ đó, tới công ty của nó, tính vào gói của bạn |
+| Trò chuyện bằng khoá API (Claude, Groq, OpenRouter) | một khoá API bạn chọn trong Két | chữ bạn gõ, lời dặn và điều nó nhớ về bạn, và (có công tắc, mặc định bật) số liệu máy, tên các phiên Claude đang chờ và, với Claude, những gì nó tra trong Dev Tools, tới công ty đó |
+| Nói thay vì gõ | quyền Micro và Nhận dạng giọng nói, hỏi lần đầu bạn dùng | âm thanh, tới Apple, trừ khi macOS chuyển được ngôn ngữ của bạn thành chữ ngay trên máy |
+| Trò chuyện bằng AI trên máy | [Ollama](https://ollama.com/download) và một model, hoặc máy chủ chuẩn OpenAI ở `localhost`, không cần khoá | không gửi gì |
 | Giao việc (công tắc riêng, cũng mặc định tắt) | quyền Ghi màn hình và Trợ năng | việc bạn giao và ảnh màn hình lúc làm, tới Anthropic |
 
-Hai phần thêm có công tắc riêng, ở **Cài đặt › Thử nghiệm** và trong menu chuột phải:
+Hai phần thêm có công tắc riêng, ở **Cài đặt › Thử nghiệm** và trong bảng chuột phải:
 
 - **Dải thông tin** cạnh nhân vật: chọn tối đa 4 mục trong giờ, CPU, RAM, pin, mạng, ổ đĩa trống, hạn mức Claude, phiên Claude chờ bạn; hiện dạng một dòng, bảng nhỏ hoặc số to. Bấm vào số để mở trang của nó.
-- **Lời nhắc** bằng bong bóng thoại, không phát tiếng: phiên Claude chờ bạn, hạn mức Claude sắp cạn sớm, cảnh báo Sức khoẻ máy hoặc máy sắp hết bộ nhớ, tới lúc nghỉ giải lao. Không muốn loại nào thì tắt loại đó. Nó đợi khi bạn rời máy hoặc khi đang trả lời, và cách nhau ít nhất 10 phút, trừ phiên Claude.
+- **Lời nhắc** bằng bong bóng thoại, không phát tiếng: phiên Claude chờ bạn, hạn mức Claude sắp cạn sớm, cảnh báo Sức khoẻ máy hoặc máy sắp hết bộ nhớ, tới lúc nghỉ giải lao. Không muốn loại nào thì tắt loại đó. Nó đợi khi bạn rời máy hoặc khi đang trả lời, và cách nhau bao lâu tuỳ mức năng nổ (bên dưới), trừ phiên Claude. Mỗi lời nhắc tự tắt sau 10 giây.
+
+**Mức năng nổ** quyết định nhân vật tự làm bao nhiêu, để nó là bạn đồng hành chứ không làm phiền. Chọn ở **Cài đặt › Thử nghiệm** hoặc bảng chuột phải (**Mức năng nổ ›**):
+
+| | Tự làm những gì | Tối đa |
+|---|---|---|
+| **Im lặng** | không gì cả: chỉ việc bạn nhờ và việc cần bạn | — |
+| **Vừa phải** (mặc định) | thêm hạn mức, sức khoẻ máy, nghỉ giải lao (làm liền 50 phút không rời máy 5 phút thì nó hít xà vài cái, uống cốc nước và rủ bạn làm theo), dấu nhỏ khi bạn chép thứ giải mã được, nét mặt theo tình trạng máy, mũ ngày lễ | 4 lần mỗi giờ, cách nhau 10 phút |
+| **Năng nổ** | thêm đi dạo: bước chân đi một đoạn dọc đáy màn hình rồi quay về, dải thông số đứng yên chỗ cũ (lần đầu khoảng 30 giây sau khi chọn Năng nổ, sau đó 3–5 phút một lần; chỉ khi nó đứng ở đáy màn hình, không đi khi khung chat đang mở), ngồi trên cửa sổ đang dùng, vài lời về thứ bạn vừa chép, buồn ngủ khi khuya | 8 lần mỗi giờ, cách nhau 5 phút |
+
+Ở mức nào nó cũng đến khi bạn nhờ: lời hẹn bạn đặt, hết giờ tập trung, lệnh đã chạy xong, thứ bạn thả lên nó. Việc cần bạn cũng vậy: phiên Claude đang chờ, máy sắp hết bộ nhớ, cổng bạn canh. Mức nào cũng thế, nó chờ khi bạn đang gõ, vắng mặt, đang gọi hay trình chiếu; mỗi lúc chỉ một bong bóng, nhiều tin cùng loại gộp làm một ("3 lệnh đã chạy xong"). Đóng một loại ba lần liền thì nó im về loại đó tới mai; bật lại trong Cài đặt. Tin bạn không kịp thấy thì lần sau loại đó chờ lâu hơn.
+
+- **Lời hẹn:** trong khung chat, gõ "nhắc tôi lúc 15:30 gọi Lan", "nhắc tôi 20 phút nữa đứng dậy" hay "remind me at 3pm": câu bắt đầu bằng "nhắc tôi" hoặc "remind me" và có giờ. Nó trả lời ngay trên máy, không qua model. Xoá lời hẹn trong bảng chuột phải (**Lời hẹn ›**). Lời hẹn bị lỡ lúc máy ngủ sẽ đến sau, ghi rõ giờ hẹn.
+- **Tập trung 25 phút** và **Im lặng 1 giờ** (hoặc tới sáng mai) trong bảng chuột phải.
+- **Lệnh chạy xong:** thêm `; open -g "devtools://buddy/done?code=$?&title=npm%20test"` vào cuối lệnh chạy lâu trong Terminal. Dev Tools vẫn ở phía sau; nó chỉ báo lệnh có lỗi hay không.
+- **Cổng cần canh:** ghi tối đa 8 cổng trong Cài đặt, nó báo khi server ở cổng đó bật hay tắt.
+- **Thứ bạn chép:** JWT, timestamp, JSON, Base64… có dấu nhỏ để bấm giải mã; log lỗi có nút **Hỏi trong chat**. Nó không bao giờ hiện thứ bạn đã chép, và im khi Dev Tools đang ở phía trước.
+- **Thả đồ lên nhân vật:** chữ để giải mã, dịch hay hỏi; ảnh để đọc chữ trong ảnh (trên máy, bằng Vision); file để lấy SHA-256.
+- **Xoa đầu** bằng cách rê chuột qua lại trên đầu nó, nó sẽ vui.
+
+Những gì cuộc trò chuyện biết, mỗi phần có chỗ chỉnh riêng ở **Cài đặt › Thử nghiệm**:
+
+- **Tình hình máy:** hỏi "Máy đang thế nào?" thì nó trả lời theo số liệu Dev Tools đang đo, không đoán số. Với Claude, khi câu hỏi cần, nó còn tra thêm trong Dev Tools: các cổng và dự án git của chúng, tiến trình đang ngốn máy, mạng, ổ đĩa, app đang mở, và tên file trong thư mục nhà (Spotlight). Mỗi lần tra hiện thành một bước trên câu trả lời, kèm tóm tắt suy nghĩ; bấm vào bước để xem đúng những gì đã gửi đi. Dòng lệnh, lịch sử chép và Két không bao giờ bị gửi. File được gửi dưới dạng đường dẫn tính từ thư mục nhà (`~/…`), và lần tra mạng gửi địa chỉ IP trong mạng, router và DNS của máy.
+- **Nút dưới câu trả lời:** nó có thể đề xuất mở một app, một trang của Dev Tools, một link https, hoặc mở hay hiện một file trong thư mục nhà. Nút ghi rõ sẽ mở gì, và bạn bấm thì mới chạy. Chương trình, script và mọi thứ trong `~/Library` không bao giờ được mở.
+- **Cuộc trò chuyện mới:** nút bút chì ở đầu khung chat mở trang mới; bấm Hoàn tác trong 8 giây để lấy lại cuộc cũ.
+- **Lời dặn** gửi kèm mọi câu trả lời, và **điều nó nhớ về bạn**: nó chỉ nhớ khi bạn bảo rồi bấm Nhớ, và bạn xoá từng điều trong Cài đặt.
+- **Đổi cài đặt của chính nó:** bảo "thu nhỏ bạn lại" thì một nút hiện dưới câu trả lời. Bạn bấm thì mới đổi, và cách này chỉ đổi được cỡ, nhân vật, giao diện, dải số và lời nhắc.
+- **Giữ cuộc trò chuyện** trên máy này giữa các lần mở (`~/Library/Application Support/Dev Tools/buddy-chat.json`); tắt đi là xoá phần đã lưu.
+- **Chọn AI ngay trong chat:** nút dưới ô gõ (AI, mô hình, mức suy nghĩ), hoặc nói luôn: "dùng groq", "kết nối AI". Lệnh: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/help`. `/ai other localhost:1234 qwen3` thêm một máy chủ chuẩn OpenAI.
+- **Dùng Cổng AI của Dev Tools:** nhân vật nói với cổng `127.0.0.1:4400` và chọn được mọi model đã cắm ở tab Cổng AI, dùng khoá cổng đang giữ. OpenRouter và Groq dùng khoá riêng thì chọn được từng model; danh sách OpenRouter có ô tìm và ghi "miễn phí".
+- **Công cụ AI chạy bị khoá:** Dev Tools mở bản công cụ của chính bạn, trong một thư mục trống, tắt công cụ hoặc chỉ cho đọc (Claude Code không công cụ, Antigravity chế độ plan). Nó không đọc, không giữ thông tin đăng nhập của công cụ; nút **Đăng nhập** mở lệnh đăng nhập của chính công cụ trong Terminal. Lần đầu, macOS có thể hỏi công cụ có được dùng mục Keychain của nó không.
+- **Khoá dán vào chat** không được gửi hay lưu: hãy cất vào Két.
+- **Câu soạn sẵn** trên ô gõ: bấm một cái là hỏi. Tự viết câu của bạn trong Cài đặt.
+- **Nói thay vì gõ:** bấm nút micro, hoặc giữ Control-Option-V ở bất cứ đâu. Chữ hiện vào ô gõ, bạn bấm Return thì mới gửi. Nó thôi nghe sau một phút.
 
 Muốn trò chuyện bằng AI trên máy thì mở Ollama, tải một model (ví dụ `ollama pull gemma3:4b`, khoảng 3 GB), rồi chọn nó trong danh sách model. Nhân vật tự tìm thấy ở `127.0.0.1:11434`. Model cloud của Ollama không hiện trong danh sách, vì chúng gửi chữ bạn gõ tới máy chủ của họ. Khi đổi từ AI trên máy sang Claude hay OpenRouter, đoạn trò chuyện trước đó không bị gửi theo. AI trên máy chỉ trò chuyện được; giao việc cần Claude.
 

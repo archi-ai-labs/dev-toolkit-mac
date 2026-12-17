@@ -47,6 +47,18 @@ struct ListeningPort {
 }
 
 enum Ports {
+    /// Port → the program listening on it. One lsof call, nothing else: the buddy's watch of pinned ports.
+    static func listening() -> [Int: String] {
+        var out: [Int: String] = [:], name = ""
+        for line in run("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fcn"]).split(separator: "\n") {
+            guard let tag = line.first else { continue }
+            let value = String(line.dropFirst())
+            if tag == "c" { name = value }
+            if tag == "n", let colon = value.lastIndex(of: ":"), let port = Int(value[value.index(after: colon)...]) { out[port] = out[port] ?? name }
+        }
+        return out
+    }
+
     /// Listening TCP ports of the current user's processes (lsof without sudo sees only those),
     /// one entry per (process, port), sorted by port.
     static func list() -> [ListeningPort] {

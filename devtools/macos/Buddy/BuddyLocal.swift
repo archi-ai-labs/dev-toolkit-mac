@@ -27,8 +27,8 @@ struct LocalProvider: ChatProvider {
     }
 
     /// The key is never used, whatever is handed in. Loading a model into memory takes a while, hence the long wait.
-    func chatRequest(_ turns: [ChatTurn], key: String, tasks: Bool) throws -> URLRequest {
-        try ChatProviders.post(LocalAI.home + "/v1/chat/completions", headers: [:], body: OpenChat.body(model ?? "", turns, longest: 8_000), timeout: 300)
+    func chatRequest(_ turns: [ChatTurn], key: String, system: String) throws -> URLRequest {
+        try ChatProviders.post(LocalAI.home + "/v1/chat/completions", headers: [:], body: OpenChat.body(model ?? "", turns, longest: 8_000, system: system), timeout: 300)
     }
     func read(line: String) -> ChatEvent? { OpenChat.read(line, from: company) }
     func problem(status: Int, body: Data) -> String { ChatProviders.problem(company, status: status, body: body) }

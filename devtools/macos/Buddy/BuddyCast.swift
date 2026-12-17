@@ -32,6 +32,23 @@ enum BuddyCharacter: String, CaseIterable {
         }
     }
 
+    /// Where the day's hat rests: the middle of its brim on the canvas, how much bigger than drawn, and how far it leans right
+    /// (degrees). Chosen by eye for each character, so that it sits on the head, clear of the antenna, the rays and the leaf,
+    /// and stays inside the window.
+    var hat: (at: CGPoint, scale: CGFloat, tilt: CGFloat) {
+        switch self {
+        case .screen: (CGPoint(x: 138, y: 31), 1.2, 12)
+        case .round: (CGPoint(x: 106, y: 29), 1.2, 10)
+        case .planet: (CGPoint(x: 96, y: 34), 1.2, 10)
+        case .sun: (CGPoint(x: 102, y: 41), 1.2, 8)
+        case .fluff: (CGPoint(x: 106, y: 31), 1.2, 10)
+        case .ghost: (CGPoint(x: 124, y: 27), 1.2, 18)
+        case .mushroom: (CGPoint(x: 146, y: 30), 1.2, 26)
+        case .octopus: (CGPoint(x: 132, y: 27), 1.2, 18)
+        case .mochi: (CGPoint(x: 148, y: 76), 1.2, 26)
+        }
+    }
+
     /// Where the eyes are, on the canvas.
     var eyes: [CGPoint] {
         func pair(_ x: CGFloat, _ y: CGFloat, _ gap: CGFloat) -> [CGPoint] { [CGPoint(x: x - gap, y: y), CGPoint(x: x + gap, y: y)] }
@@ -51,7 +68,9 @@ enum BuddyCharacter: String, CaseIterable {
     /// The piece of the window, in whole points, that holds eyes, brows, cheeks and mouth while awake.
     var faceFrame: CGRect {
         let y = eyes[0].y, a = BuddyArt.place(CGPoint(x: 43, y: y + 62)), b = BuddyArt.place(CGPoint(x: 157, y: y - 56))
-        return CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y).integral
+        // On a grid of 4 points, so that it starts and ends on a whole pixel at every size.
+        let x = (a.x / 4).rounded(.down) * 4, low = (a.y / 4).rounded(.down) * 4
+        return CGRect(x: x, y: low, width: (b.x / 4).rounded(.up) * 4 - x, height: (b.y / 4).rounded(.up) * 4 - low)
     }
 
     /// The common mood, with this character's own manners.
@@ -100,10 +119,14 @@ enum BuddyCharacter: String, CaseIterable {
     }
 
     /// Whether this arm is busy, and so drawn in front of the body by `drawProps`.
-    static func busy(_ p: FaceParams, left: Bool) -> Bool { p.book > 0.02 || (!left && p.scratch > 0.02) }
+    static func busy(_ p: FaceParams, left: Bool) -> Bool { p.book > 0.02 || (!left && (p.scratch > 0.02 || p.glass > 0.02)) }
+
+    /// The ones that walk on legs; the others hop along.
+    var legs: Bool { [.screen, .round, .fluff, .mushroom, .octopus].contains(self) }
 
     /// The arms that hang or are raised.
     private func arms(_ pen: BuddyPen, _ p: FaceParams) {
+        if p.bar > 0.02 { return grip(pen, p) }
         let l = limb
         for side: CGFloat in [-1, 1] where !Self.busy(p, left: side < 0) {
             let k = CGFloat(max(0, min(1, p.arms + Double(side) * p.flail)))
@@ -119,8 +142,16 @@ enum BuddyCharacter: String, CaseIterable {
         }
     }
 
-    /// A leg or a foot: kicks around its hip while the buddy is carried.
+    /// A leg or a foot: kicks around its hip while the buddy is carried, and steps while it walks.
     private func leg(_ pen: BuddyPen, _ p: FaceParams, _ side: CGFloat, hip: CGPoint, _ draw: () -> Void) {
+        if p.held <= 0.02, p.walk > 0.02 {
+            // One leg swings forward as the other goes back; the one coming forward is lifted off the ground.
+            let w = CGFloat(min(1, p.walk)), s = CGFloat(p.stride)
+            pen.c.saveGState(); pen.c.translateBy(x: 0, y: -max(0, side * s) * 5 * w)
+            pen.turned(side * s * 17 * w, around: hip.x, hip.y, draw)
+            pen.c.restoreGState()
+            return
+        }
         guard p.held > 0.02 else { return draw() }
         let kick = CGFloat(p.kick)
         pen.c.saveGState(); pen.c.translateBy(x: 0, y: -side * kick * 3)
@@ -242,7 +273,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .ghost:
             let raised = k
             let sheet = BuddyPen.path("M44 100C42 48 70 18 104 18C142 18 162 50 160 94C159 126 168 148 188 158C172 172 154 168 144 158C140 178 120 184 109 166C100 184 79 183 73 164C62 175 46 168 45 150C44 132 44 118 44 100Z")
-            if raised > 0.02 { arms(pen, p) }
+            if raised > 0.02 || p.bar > 0.02 { arms(pen, p) }   // behind the sheet; on the bar the hands show above it
             pen.fade(sheet, t(0xFFFFFF), t(0xD8CEF8))
             pen.inside(sheet) {
                 pen.fill("M134 16C158 66 138 128 154 190L210 200L210 10Z", pen.t(0xB9ABEE, 0.45))
@@ -382,6 +413,7 @@ enum BuddyCharacter: String, CaseIterable {
     }
 
     func drawProps(_ pen: BuddyPen, _ p: FaceParams, _ beat: Double) {
+        if p.glass > 0.02 { drawGlass(pen, p) }
         var book = CGFloat(max(0, min(1, p.book))), hand = CGFloat(max(0, min(1, p.scratch)))
         guard book > 0.02 || hand > 0.02 else { return }
         if book + hand > 1 { let sum = book + hand; book /= sum; hand /= sum }   // going from one to the other
@@ -426,6 +458,111 @@ enum BuddyCharacter: String, CaseIterable {
                 for (color, w) in [(BuddyPen.rgb(0xFFFFFF, 0.9), 5.4), (BuddyPen.rgb(0x4A3B52), 2.8)] as [(CGColor, CGFloat)] { pen.line(at(x, y), at((x + b.x) / 2, (y + b.y) / 2), b, w, color, ends: 0.8) }
             }
         }
+    }
+
+    // MARK: Pull-ups and a glass of water
+
+    /// The bar's height on the canvas: a little above the head, inside the window.
+    private var barY: CGFloat {
+        switch self {
+        case .screen: 8
+        case .round: 14
+        case .planet: 20
+        case .sun: 24
+        case .fluff: 14
+        case .ghost: 8
+        case .mushroom, .octopus: 4
+        case .mochi: 30
+        }
+    }
+    /// Where the mouth is, for the glass.
+    private var mouthAt: CGPoint {
+        switch self {
+        case .screen: at(100, 112)
+        case .round: at(100, 131)
+        case .planet: at(101, 113)
+        case .sun: at(100, 117)
+        case .fluff: at(100, 137)
+        case .ghost: at(102, 108)
+        case .mushroom: at(100, 151)
+        case .octopus: at(101, 120)
+        case .mochi: at(100, 137)
+        }
+    }
+
+    /// An arm from the shoulder to `hand` through two bends, with the dark rim that keeps it apart from the body.
+    private func reach(_ pen: BuddyPen, _ q: [CGPoint], _ side: CGFloat) {
+        let l = limb
+        pen.fill(BuddyPen.stroke(q[0], q[1], q[2], q[3], (l.widths.0 + 1, l.widths.1 + 3.6, l.widths.2 + 3.6)), pen.t(shade))
+        pen.fade(BuddyPen.stroke(q[0], q[1], q[2], q[3], l.widths), pen.t(l.left), pen.t(side < 0 ? l.left : l.right))
+    }
+    private func palm(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat) {
+        let l = limb, r = l.arm ? max(5, l.widths.2 * 0.62) : 10
+        pen.fill(BuddyPen.oval(c.x, c.y, r + 1.8, r * 0.94 + 1.8), pen.t(shade))
+        pen.fade(BuddyPen.oval(c.x, c.y, r, r * 0.94), pen.t(l.left), pen.t(side < 0 ? l.left : l.right))
+    }
+
+    /// The bar, in a layer of its own that stays put while the body goes up and down (BuddyArt.Layers).
+    func drawBar(_ pen: BuddyPen, _ p: FaceParams) {
+        let y = barY
+        pen.c.saveGState(); pen.c.setAlpha(CGFloat(min(1, p.bar))); pen.c.beginTransparencyLayer(auxiliaryInfo: nil)
+        // A steel bar with dark ends: it has to show on a light wallpaper and on a dark one.
+        pen.fill(BuddyPen.box(31, y - 5, 138, 10, 5), BuddyPen.rgb(0x39414D))
+        pen.fade(BuddyPen.box(34, y - 3.5, 132, 7, 3.5), BuddyPen.rgb(0xE3E8EE), BuddyPen.rgb(0x9AA4B1))
+        for x: CGFloat in [31, 157] { pen.fill(BuddyPen.box(x, y - 7, 12, 14, 4), BuddyPen.rgb(0x4A5563)) }
+        pen.c.endTransparencyLayer(); pen.c.restoreGState()
+    }
+
+    /// How far below where it stands the body is drawn, in canvas units: it hangs from the bar and pulls itself up.
+    static func hang(_ p: FaceParams) -> Double { Workout.drop * min(1, p.bar) * (1 - p.lift) }
+
+    /// Both hands on the bar, straight above the shoulders, the arms going up behind the head. The body is drawn `hang`
+    /// lower, so the hands reach that much higher to stay on the bar.
+    private func grip(_ pen: BuddyPen, _ p: FaceParams) {
+        let y = barY - CGFloat(Self.hang(p)), l = limb, k = CGFloat(min(1, p.bar))
+        pen.c.saveGState(); pen.c.setAlpha(k); pen.c.beginTransparencyLayer(auxiliaryInfo: nil)
+        for side: CGFloat in [-1, 1] {
+            let s0 = l.arm ? l.up[0] : at(150, 110), s = at(100 + side * (s0.x - 100), s0.y)
+            let hand = at(100 + side * min(64, abs(s.x - 100) - 2), y + 1)
+            if l.arm {
+                // Straight while it hangs; the elbows go out as it pulls itself up, never past the window.
+                let bend = min(20 * CGFloat(p.lift), 96 - abs(s.x - 100))
+                let a = mix(s, hand, 0.33), b = mix(s, hand, 0.66)
+                reach(pen, [s, at(a.x + side * bend, a.y), at(b.x + side * bend * 0.8, b.y), hand], side)
+            }
+            palm(pen, hand, side)
+        }
+        pen.c.endTransparencyLayer(); pen.c.restoreGState()
+    }
+
+    /// A glass of water in the right hand, tipped to the mouth by `sip`.
+    private func drawGlass(_ pen: BuddyPen, _ p: FaceParams) {
+        let k = CGFloat(min(1, p.glass)), tip = CGFloat(p.sip), m = mouthAt, l = limb
+        // The glass stands beside the mouth and leans into it as it is tipped; the hand holds its lower half.
+        let c = at(m.x + 24 - 6 * tip, m.y - 4 - 3 * tip)
+        let hand = at(c.x + 9, c.y + 7)
+        pen.c.saveGState(); pen.c.setAlpha(k); pen.c.beginTransparencyLayer(auxiliaryInfo: nil)
+        if l.arm {
+            let s = l.down[0]
+            reach(pen, [s, at(s.x + 14, s.y + 12), at(hand.x + 26, hand.y + 22), hand], 1)
+        }
+        pen.turned(-(12 + 58 * tip), around: c.x, c.y) {
+            let w: CGFloat = 21, h: CGFloat = 28, top = c.y - h / 2
+            let cup = CGMutablePath()
+            cup.move(to: at(c.x - w / 2, top)); cup.addLine(to: at(c.x + w / 2, top))
+            cup.addLine(to: at(c.x + w * 0.4, top + h)); cup.addLine(to: at(c.x - w * 0.4, top + h)); cup.closeSubpath()
+            pen.fill(cup, BuddyPen.rgb(0xFFFFFF, 0.5))
+            // Water, level as the glass is held: it stays level while the glass turns.
+            pen.inside(cup) {
+                pen.turned(12 + 58 * tip, around: c.x, c.y) {
+                    pen.fade(BuddyPen.box(c.x - w * 1.5, c.y - h * 0.08, w * 3, h * 1.5, 0), BuddyPen.rgb(0x7CC8F5), BuddyPen.rgb(0x2E8FD8))
+                }
+            }
+            pen.c.addPath(cup); pen.c.setStrokeColor(BuddyPen.rgb(0x41607A)); pen.c.setLineWidth(1.8); pen.c.setLineJoin(.round); pen.c.strokePath()
+            pen.line(at(c.x - w * 0.3, top + 4), at(c.x - w * 0.32, top + 11), at(c.x - w * 0.3, top + 18), 2, BuddyPen.rgb(0xFFFFFF, 0.8), ends: 0.6)
+        }
+        palm(pen, hand, 1)
+        pen.c.endTransparencyLayer(); pen.c.restoreGState()
     }
 
     /// An open book, seen from above its far edge, with a page that turns now and then.
@@ -703,6 +840,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .reading: return (["....", "####", "####", ".##."], ["....", "####", "####", ".##."], [".####."])
         case .scratching: return (open, ["....", "....", "####", "####"], ["#..##..", ".##..##"])
         case .carried: return ([".##.", "#..#", "#..#", "#..#", ".##."], [".##.", "#..#", "#..#", "#..#", ".##."], [".######.", "########", "########", ".######."])
+        case .walking: return (open, open, ["#....#", ".####."])
+        case .pullUp: return (["....", "....", "####", "####"], ["....", "....", "####", "####"], ["########", "#.#.#.##"])
+        case .drinking: return (shut, shut, ["..##..", "..##.."])
         case .itching: return (["#...", ".##.", "...#", ".##.", "#..."], ["...#", ".##.", "#...", ".##.", "...#"], ["#....#", ".####."])
         }
     }

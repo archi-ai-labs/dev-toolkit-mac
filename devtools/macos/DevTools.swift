@@ -377,10 +377,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onBuddyInfo = { [weak self] in self?.buddy.set(info: $0) }
         appBridge.onBuddyItems = { [weak self] in self?.buddy.set(infoItems: $0) }
         appBridge.onBuddyStyle = { [weak self] in self?.buddy.set(infoStyle: $0) }
+        appBridge.onBuddySize = { [weak self] in self?.buddy.set(size: $0) }
+        appBridge.onBuddyMind = { [weak self] in self?.buddy.set(mind: $0) }
         appBridge.onBuddyNews = { [weak self] in self?.buddy.set(news: $0) }
         appBridge.onBuddyTopics = { [weak self] in self?.buddy.set(topics: $0) }
         appBridge.onBuddyLook = { [weak self] look in self?.buddy.set(look: look) }
         appBridge.onBuddyModel = { [weak self] pick in self?.buddy.set(model: pick) ?? false }
+        PortProvider.port = AppSettings.gatewayPort
+        PortProvider.listed = BuddySettings.models("port")
+        appBridge.onBuddyAI = { [weak self] act, id in self?.buddy.settings(ai: act, id) ?? false }
         ucc.addScriptMessageHandler(appBridge, contentWorld: .page, name: "app")
         let usageBridge = UsageBridge()
         usageBridge.onTab = { [weak self] tab in self?.usageTab(tab) }
@@ -411,6 +416,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             self.feedBuddy()
         }
         buddy.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
+        clipController.onCopied = { [weak self] text in MainActor.assumeIsolated { self?.buddy.copied(text) } }
+        buddy.decodedKind = { [weak self] in self?.clipController.decodedKind($0) }
+        buddy.openDecoded = { [weak self] in self?.clipController.openDecoded($0) }
+        buddy.translate = { [weak self] in self?.clipController.translateText($0) }
         clipController.onOpenVault = { [weak self] in
             guard let self else { return }
             if self.loaded { self.switchTab("vault") } else { self.pendingTab = "vault" }
@@ -1458,6 +1467,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var showWhenLoaded = false
     @objc func handleURL(_ e: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = e.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let u = URL(string: s) else { return }
+        // devtools://buddy/done?code=$?&title=…: a command you ran is finished. The buddy says so; the panel stays shut.
+        if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
         let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }

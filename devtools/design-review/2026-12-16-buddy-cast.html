@@ -1,0 +1,89 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>Buddy: 8 nhân vật</title>
+<style>
+body{margin:0;font:500 15px -apple-system,system-ui,sans-serif;background:#f4f1ea;color:#26222b}
+main{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding:24px;width:1552px;box-sizing:border-box}
+section{border-radius:24px;padding:16px 16px 20px;text-align:center}
+h2{font-size:20px;margin:4px 0 0}p{margin:2px 0 0;opacity:.75;font-size:14px}
+.row{display:flex;justify-content:space-around;align-items:end;margin-top:8px}
+.row div{font-size:13px}
+</style><main></main>
+<script>
+const P=(d,f,x='')=>`<path d="${d}" fill="${f}" ${x}/>`, C=(x,y,r,f,e='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`, E=(x,y,a,b,f,e='')=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${e}/>`
+const S=(d,c,w,x='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`
+const both=f=>f(-1)+f(1), shade=(id,body,sh)=>`<clipPath id="${id}">${body}</clipPath><g clip-path="url(#${id})">${sh}</g>`
+let n=0; const uid=()=>'c'+(++n)
+const up=(x,y,w,c,s=6)=>S(`M${x-w} ${y+w*.45}Q${x} ${y-w*.95} ${x+w} ${y+w*.45}`,c,s)   // mắt cười
+const down=(x,y,w,c,s=6)=>S(`M${x-w} ${y}Q${x} ${y+w*.8} ${x+w} ${y}`,c,s)               // mắt nhắm
+const grin=(x,y,w,h,c,t)=>{const i=uid(),d=`M${x-w} ${y}Q${x} ${y+h*.22} ${x+w} ${y}Q${x+w*.9} ${y+h} ${x} ${y+h}Q${x-w*.9} ${y+h} ${x-w} ${y}Z`;return P(d,c)+`<clipPath id="${i}"><path d="${d}"/></clipPath>`+E(x,y+h*1.02,w*.62,h*.42,t,`clip-path="url(#${i})"`)}
+const zz=c=>`<g fill="${c}" font-family="ui-rounded,system-ui" font-weight="800"><text x="158" y="48" font-size="24">z</text><text x="174" y="28" font-size="17">z</text></g>`
+
+const cast=[
+['Sao Thổ','Tròn, có vành đai. Điềm tĩnh, hơi tự mãn','#2b2350','#fff',m=>{
+ const i=uid(),b='<circle cx="100" cy="104" r="62"/>',ink='#3b1450'
+ const ring=f=>`<g transform="rotate(-16 100 112)">${f}</g>`
+ return ring(S('M14 112A86 22 0 0 1 186 112','#ffd06b',13)+S('M14 112A86 22 0 0 1 186 112','#fff0bd',3))
+ +C(100,104,62,'#ff7a6b')+shade(i,b,E(88,66,80,20,'#ff9d7f','transform="rotate(-16 100 104)"')+E(100,164,90,24,'#e4507a','transform="rotate(-16 100 104)"')+C(64,62,9,'#ffc2a0')+C(132,64,5,'#ffc2a0'))
+ +ring(S('M14 112A86 22 0 0 0 186 112','#ffd06b',13)+S('M22 119A86 22 0 0 0 178 119','#e8a23e',3))
+ +(m==1?up(80,92,10,ink)+up(122,92,10,ink)+`<g transform="translate(0 -6)">${''}</g>`
+  :m==2?down(80,92,10,ink)+down(122,92,10,ink)+zz('#ffd06b')
+  :both(s=>{const x=101+s*21;return E(x,90,11,13,'#fff')+C(x+3,93,7.5,ink)+C(x+5.5,90,2.4,'#fff')+P(`M${x-13} 88Q${x-13} 74 ${x} 74Q${x+13} 74 ${x+13} 88Q${x} 83 ${x-13} 88Z`,'#ff8a77')+S(`M${x-12} 87Q${x} 82 ${x+12} 87`,ink,3.5)}))
+ +(m==1?grin(101,150,14,13,ink,'#ff9db0').replace(/^/,''):m==2?E(101,150,5,4,ink):S('M92 150Q104 157 114 147',ink,4.5))}],
+['Mặt Trời','Mặt cười, tia xoay chậm. Lúc nào cũng hào hứng','#ffe9b0','#4b2a00',m=>{
+ const ink='#5a2600';let r='';for(let k=0;k<12;k++)r+=`<g transform="rotate(${k*30} 100 100)">${k%2?`<rect x="92" y="14" width="16" height="36" rx="8" fill="#ffb01f"/>`:P('M84 48Q100 -8 116 48Z','#ff8a1f')}</g>`
+ const i=uid();return r+C(100,100,59,'#ffd02e')+shade(i,'<circle cx="100" cy="100" r="59"/>',P('M30 130Q100 190 170 120V180H30Z','#ffb01f')+E(76,62,20,9,'#fff0a3','transform="rotate(-28 76 62)"'))
+ +both(s=>E(100+s*41,112,9,6.5,'#ff7d4d','opacity=".75"'))
+ +(m==2?down(78,94,9,ink)+down(122,94,9,ink)+S('M92 122Q100 127 108 122',ink,5)+zz('#c46a00')
+ :m==1?up(78,92,11,ink,7)+up(122,92,11,ink,7)+grin(100,108,31,32,ink,'#ff6b57')
+ :both(s=>E(100+s*21,90,7.5,12,ink)+C(100+s*21+2,85,3,'#fff'))+S('M70 112Q100 146 130 112',ink,6.5)+S('M65 110L74 108M135 110L126 108',ink,5))}],
+['Bông Xù','Cục lông một mắt, hai răng nanh. Tò mò','#d8f3e6','#143b34',m=>{
+ const fur=(R,r,k,o=0)=>{let d='';for(let a=0;a<k;a++){const t=a/k*6.2832+o,u=(a+.5)/k*6.2832+o,q=R+(a%3)*3;d+=`${a?'L':'M'}${100+r*Math.cos(t)} ${108+r*Math.sin(t)}Q${100+(R-6)*Math.cos((t+u)/2)} ${108+(R-6)*Math.sin((t+u)/2)} ${100+q*Math.cos(u+.1)} ${108+q*Math.sin(u+.1)}`}return d+'Z'}
+ const ink='#241046'
+ return both(s=>S(`M${100+s*24} 160V184`,'#4b2a9c',11)+E(100+s*29,187,14,7,'#4b2a9c'))+both(s=>P(`M${100+s*18} 52Q${100+s*22} 22 ${100+s*44} 14Q${100+s*44} 42 ${100+s*36} 58Z`,'#ffcf5c'))
+ +P(fur(75,58,22),'#6a3fd1')+P(fur(64,50,20,.12),'#8a5cf0')
+ +(m==1?S('M72 102Q100 66 128 102',ink,9):m==2?C(100,94,30,'#7448dd')+S('M71 98Q100 116 129 98',ink,6)+zz('#6a3fd1')
+ :C(100,94,31,'#fff')+C(105,96,18,'#12b59a')+C(106,96,11,ink)+C(111,90,4.5,'#fff')+C(101,102,2.2,'#fff')+P('M68 90A32 32 0 0 1 132 90Q100 70 68 90Z','#6a3fd1'))
+ +(m==1?grin(100,124,24,22,ink,'#ff7f9f')+P('M84 127L89 136L94 128ZM106 128L111 136L116 127Z','#fff'):S('M84 136Q100 144 116 136',ink,5)+P('M87 138L91 147L96 140ZM104 140L109 147L113 138Z','#fff'))}],
+['Ma Lười','Bay lơ lửng, đuôi uốn, tay thõng. Ngủ nhiều','#243447','#fff',m=>{
+ const ink='#27324a',d='M46 100C44 46 72 22 104 22C140 22 160 52 158 96C157 130 166 150 182 162C164 172 150 168 142 160C136 178 118 182 108 166C98 182 78 180 72 164C62 172 50 166 48 150C46 134 46 118 46 100Z'
+ const i=uid();return E(106,190,42,5,'#000','opacity=".22"')+P(d,'#f6f3ff')+shade(i,P(d,''),P('M130 20C150 70 130 130 150 190H200V20Z','#d4cdf5')+E(76,52,14,9,'#fff','transform="rotate(-35 76 52)"'))
+ +(m==1?S('M50 112Q28 98 26 78','#f6f3ff',15)+S('M154 108Q176 94 176 74','#e2dcfa',15):S('M66 124Q58 130 60 141','#d9d1f7',13)+S('M138 124Q146 130 144 141','#bcb1ea',13))
+ +both(s=>E(102+s*36,104,9,5.5,'#ff9fc0','opacity=".8"'))
+ +(m==1?up(82,84,10,ink)+up(122,84,10,ink)+grin(102,98,14,20,ink,'#ff7f9f'):m==2?down(82,88,10,ink)+down(122,88,10,ink)+E(102,108,6,8,ink)+zz('#b9d0ff')
+ :E(82,86,8,13,ink)+E(122,86,8,13,ink)+C(85,80,3,'#fff')+C(125,80,3,'#fff')+E(102,106,5,4,ink))}],
+['Màn Hình','Máy tính cổ, mặt là điểm sáng. Dân kỹ thuật','#cfe6ff','#0d2740',m=>{
+ const g='#7dffb5',px=a=>a.map(([x,y,w=1,h=1])=>`<rect x="${52+x*8}" y="${56+y*8}" width="${w*8-1.2}" height="${h*8-1.2}" rx="1.5" fill="${g}"/>`).join('')
+ return both(s=>`<rect x="${s<0?58:122}" y="158" width="20" height="26" rx="7" fill="#e0562f"/>`)+both(s=>S(m==1?`M${100+s*70} 112Q${100+s*92} 100 ${100+s*90} 76`:`M${100+s*70} 112Q${100+s*88} 122 ${100+s*86} 142`,'#e0562f',10))
+ +S('M100 34V18','#b98a5c',6)+C(100,14,8,m==2?'#b98a5c':'#ff6a3d')
+ +`<rect x="26" y="32" width="148" height="134" rx="26" fill="#d9b48a"/><rect x="26" y="32" width="148" height="124" rx="26" fill="#fbe3c2"/><rect x="40" y="45" width="120" height="86" rx="18" fill="#c99f72"/><rect x="43" y="48" width="114" height="82" rx="16" fill="#12302c"/>`
+ +P('M60 48H92L64 130H59Q43 130 43 114V64Q43 48 60 48Z','#fff','opacity=".07"')
+ +C(142,143,6,'#ff6a3d')+C(124,143,6,'#3aa6ff')+S('M44 139H82M44 147H70','#d9b48a',4)
+ +(m==1?px([[1,2],[2,1],[3,2],[8,2],[9,1],[10,2],[3,5],[4,6],[5,6],[6,6],[7,6],[8,5]]):m==2?px([[1,2,3],[8,2,3],[5,6,2]])+`<text x="126" y="70" font-size="16" font-weight="800" fill="${g}">zz</text>`
+ :px([[2,1,2,3],[8,1,2,3],[4,6,4],[8,5]]))}],
+['Nấm Lùn','Mũ to hơn người. Nhút nhát, hay nghĩ','#ffd9d2','#4a1420',m=>{
+ const ink='#4b2331',cap='M100 14C150 14 188 52 188 88C188 104 170 110 100 110C30 110 12 104 12 88C12 52 50 14 100 14Z',i=uid()
+ return both(s=>E(100+s*24,184,16,9,'#e2b48c'))+P('M60 92C52 130 46 182 100 182C154 182 148 130 140 92Z','#ffeeda')+P('M128 100C134 140 132 172 112 181C154 178 148 130 140 92Z','#f3cfae')
+ +both(s=>S(m==1?`M${100+s*46} 136Q${100+s*66} 132 ${100+s*70} 116`:`M${100+s*46} 140Q${100+s*58} 148 ${100+s*52} 160`,'#f3cfae',10))
+ +(m==1?up(82,132,8,ink,5)+up(118,132,8,ink,5)+grin(100,142,12,16,ink,'#ff7f7f'):m==2?down(82,132,8,ink,5)+down(118,132,8,ink,5)+E(100,150,4,3.5,ink)
+ :both(s=>C(100+s*18,130,9,ink)+C(100+s*18-3,126,3.4,'#fff')+C(100+s*18+3,134,1.6,'#fff'))+S('M95 149Q100 153 105 149',ink,4))
+ +both(s=>E(100+s*31,145,7,4.5,'#ff8f8f','opacity=".8"'))
+ +P('M30 100Q100 126 170 100Q150 112 100 112T30 100Z','#b3203a','opacity=".5"')+P(cap,'#ee4056')+shade(i,P(cap,''),P('M10 92Q100 124 190 84V120H10Z','#c92a48')+E(56,56,17,14,'#fff3e6','transform="rotate(-30 56 56)"')+E(112,38,20,14,'#fff3e6')+E(158,74,13,15,'#fff3e6')+E(96,82,10,7,'#fff3e6')+E(20,88,10,10,'#fff3e6'))+(m==2?`<g transform="translate(14 -16)">${zz('#b3203a')}</g>`:'')}],
+['Bạch Tuộc','Sáu chân quăn, mắt lườm. Đa nhiệm, cà khịa','#ffe1ee','#0a3550',m=>{
+ const ink='#08283f',a='#14a3b8',b='#0c7f97',leg=(x,d,c)=>S(d,c,17)
+ return leg(0,'M70 136Q60 172 34 166Q20 160 28 148',b)+leg(0,'M130 136Q140 172 166 166Q180 160 172 148',b)+leg(0,'M84 140Q82 184 58 186',a)+leg(0,'M116 140Q118 184 142 186',a)
+ +leg(0,m==1?'M56 120Q22 118 18 88':'M56 124Q26 138 14 120',a)+leg(0,m==1?'M144 120Q178 118 182 88':'M144 124Q174 138 186 120',a)
+ +P('M100 18C146 18 162 54 156 88C152 110 150 128 140 146Q100 166 60 146C50 128 48 110 44 88C38 54 54 18 100 18Z','#1fc0cf')+P('M128 24C158 40 160 72 155 92C152 112 150 128 140 146Q122 154 108 155C140 130 146 74 128 24Z',a)
+ +E(72,42,13,8,'#a5f2f0','transform="rotate(-35 72 42)"')+C(94,32,4,'#a5f2f0')+C(138,58,4,'#7fe3e6')+C(130,46,2.6,'#7fe3e6')
+ +(m==1?up(78,92,12,ink)+up(122,92,12,ink)+grin(100,110,16,20,ink,'#ff86a8'):m==2?down(78,96,12,ink)+down(122,96,12,ink)+E(100,122,5,5,ink)+zz('#0c7f97')
+ :P('M62 88H94A16 17 0 0 1 62 88Z','#fff')+P('M106 88H138A16 17 0 0 1 106 88Z','#fff')+P('M76 88H92A8 12 0 0 1 76 88Z',ink)+P('M120 88H136A8 12 0 0 1 120 88Z',ink)+C(87,92,2.2,'#fff')+C(131,92,2.2,'#fff')+S('M60 88H96M104 88H140',ink,5)+S('M106 72L136 66',ink,5)+S('M92 120Q106 124 114 114',ink,5))}],
+['Bánh Nếp','Mềm, ngủ thì xẹp xuống. Hiền, dễ dỗ','#e3edc8','#3c2a1c',m=>{
+ const ink='#4a2c3a',d=m==2?'M16 160C14 122 56 104 100 104C146 104 186 122 184 160C182 182 150 184 100 184C50 184 18 182 16 160Z':'M24 140C26 92 60 62 98 62C140 62 174 92 176 140C178 176 150 184 100 184C50 184 22 176 24 140Z',y=m==2?24:0,i=uid()
+ return P(d,'#ffb3c7')+shade(i,P(d,''),P('M10 166Q100 190 190 150V200H10Z','#f48aa9')+E(64,(m==2?122:90),22,9,'#ffe0e8','transform="rotate(-24 64 '+(m==2?122:90)+')"'))
+ +(m==2?'':P('M100 64C84 40 64 42 58 54C72 66 88 68 100 64Z','#4fae5a')+P('M100 64C108 34 134 30 144 42C134 60 116 68 100 64Z','#6ccb6f'))+(m==2?P('M100 106C84 84 64 88 58 98C72 108 88 110 100 106Z','#4fae5a')+P('M100 106C110 80 134 78 144 88C134 102 116 110 100 106Z','#6ccb6f'):'')
+ +both(s=>E(100+s*44,138+y,11,7,'#ff6f95','opacity=".7"'))
+ +(m==1?up(82,124,8,ink,5.5)+up(118,124,8,ink,5.5)+grin(100,132,11,15,ink,'#ff6f8a')+S('M28 130Q10 118 12 102','#ffb3c7',14)+S('M172 130Q190 118 188 102','#ffb3c7',14)
+ :m==2?down(82,124+y,8,ink,5.5)+down(118,124+y,8,ink,5.5)+S('M95 139Q100 143 105 139'.replace(/139/g,139+y-4).replace('143',143+y-4),ink,4.5)+zz('#c2557a')
+ :C(82,126,6.5,ink)+C(118,126,6.5,ink)+C(84,123.5,2.2,'#fff')+C(120,123.5,2.2,'#fff')+S('M90 134Q95 141 100 135Q105 141 110 134',ink,4.5))}],
+]
+document.querySelector('main').innerHTML=cast.map(([a,b,bg,fg,f])=>{const s=(m,w)=>`<svg viewBox="0 0 200 200" width="${w}" height="${w}" overflow="visible">${f(m)}</svg>`
+return `<section style="background:${bg};color:${fg}">${s(0,220)}<div class="row"><div>${s(1,112)}<br>Vui</div><div>${s(2,112)}<br>Ngủ</div><div>${s(0,48)}<br>Cỡ nhỏ</div></div><h2>${a}</h2><p>${b}</p></section>`}).join('')
+</script></html>

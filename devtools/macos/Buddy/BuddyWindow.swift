@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// The floating window. Never becomes the active app, joins every Space, and stays out of all screen captures.
 final class BuddyPanel: NSPanel {
@@ -19,6 +20,9 @@ final class BuddyPanel: NSPanel {
     override var canBecomeKey: Bool { false }
 }
 
+/// Something dropped on the buddy.
+enum BuddyDrop { case text(String), image(NSImage), file(URL) }
+
 /// The character. Reads the pointer's position (`NSEvent.mouseLocation`: no permission, all screens) about 30 times a
 /// second and redraws only when something on the face actually moved.
 final class BuddyView: NSView {
@@ -28,6 +32,13 @@ final class BuddyView: NSView {
     var onMoved: (CGPoint) -> Void = { _ in }
     /// Being carried: where the window would be without the swing.
     var onCarry: (CGPoint) -> Void = { _ in }
+    /// The pointer rubbed back and forth over its head.
+    var onPet: () -> Void = {}
+    /// Something was dropped on it.
+    var onDrop: (BuddyDrop) -> Void = { _ in }
+    /// A hat for the day, or nil.
+    var day: BuddyDay? { get { art.day } set { art.day = newValue } }
+    private var pets = PetSense()
     /// Set by the controller. nil: the buddy follows the pointer and gets bored or sleepy by itself.
     var mood: Mood? {
         didSet {
@@ -46,6 +57,10 @@ final class BuddyView: NSView {
 
     private let art = BuddyArt.Layers()
     var look: BuddyLook { get { art.look } set { art.look = newValue; settled = nil } }
+    /// Everything is drawn in the large size's points; the layers are scaled, and drawn with just the pixels that needs.
+    var zoom: CGFloat = 1 { didSet { if zoom != oldValue { rescale(); pose(); settled = nil } } }
+    private func rescale() { art.rescale((window?.backingScaleFactor ?? 2) * zoom) }
+    private var middle: CGPoint { CGPoint(x: BuddyArt.middle.x * zoom, y: BuddyArt.middle.y * zoom) }
     private var face = (params: FaceParams(), gaze: [CGVector.zero, .zero], blink: 0.0)
     private var drawn = Mood.bored
     private var timer: Timer?
@@ -58,6 +73,19 @@ final class BuddyView: NSView {
     /// From the moment it is picked up until it hangs still again: where the window belongs, swing aside.
     private(set) var home: CGPoint?
     private var held = false, grip = CGVector.zero, swing = Swing(), handAt = CGPoint.zero, hand = 0.0, turned = 0.0, turns = 0
+    /// Out for a stroll, and which way: true is to the right. BuddyLife moves the window; this only walks.
+    var walking: Bool? { didSet { if walking != oldValue { wake(); settled = nil; if walking == nil { stepped = (0, 0); pose() } } } }
+    /// The bob and lean of this moment of the walk, in canvas units and degrees.
+    private var stepped = (bob: 0.0, lean: 0.0)
+    /// Pull-ups, then a glass of water: when it started (uptime).
+    private var workoutAt: Double?
+    var exercising: Bool { workoutAt != nil }
+    /// Shows you a short break: a few pull-ups and a drink. Not with Reduce Motion: the words say it then.
+    @discardableResult func workout() -> Bool {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return false }
+        workoutAt = ProcessInfo.processInfo.systemUptime; wake(); settled = nil
+        return true
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -66,9 +94,10 @@ final class BuddyView: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(L("Buddy", "Bạn nhỏ"))
+        registerForDraggedTypes([.fileURL, .string, .tiff, .png])
     }
     required init?(coder: NSCoder) { fatalError() }
-    override func viewDidChangeBackingProperties() { if let s = window?.backingScaleFactor { art.rescale(s) } }
+    override func viewDidChangeBackingProperties() { if window != nil { rescale() } }
 
     // MARK: Ticking
 
@@ -93,17 +122,35 @@ final class BuddyView: NSView {
         last = now
         if home != nil { sway(now, dt) }
         let at = pointer()
-        if at != cursor { cursor = at; movedAt = now }
         let origin = window.frame.origin
-        let middle = CGPoint(x: origin.x + BuddyArt.middle.x, y: origin.y + BuddyArt.middle.y)
+        if at != cursor {
+            cursor = at; movedAt = now
+            // Over the top half of the window, not while carried.
+            let head = CGRect(x: origin.x, y: origin.y + self.middle.y, width: window.frame.width, height: window.frame.height - self.middle.y)
+            if !held, pets.move(x: at.x, t: now, overHead: head.contains(at)) { onPet() }
+        }
+        let middle = CGPoint(x: origin.x + self.middle.x, y: origin.y + self.middle.y)
         if let f = flash, now >= f.until { flash = nil }
-        var shown = held ? .carried : flash?.mood ?? mood ?? IdleMood.pick(distance: hypot(at.x - middle.x, at.y - middle.y), stillFor: now - movedAt)
+        var routine: Mood?
+        if let w = workoutAt {
+            routine = Workout.mood(at: now - w)
+            if routine == nil { workoutAt = nil; flash = (.happy, now + 2) }   // done: pleased with itself
+        }
+        // A question asked meanwhile comes first: the routine goes on in the background and may be over when it is answered.
+        let chatting = mood.map { [.thinking, .working, .asking, .talking, .reading, .scratching, .itching].contains($0) } == true
+        var shown = held ? .carried : walking != nil ? .walking : chatting ? mood! : routine ?? flash?.mood ?? mood ?? IdleMood.pick(distance: hypot(at.x - middle.x, at.y - middle.y), stillFor: now - movedAt)
 
         if shown == .thinking { shown = ThinkingScene.pick(after: now - moodAt, turn: max(0, questions)) }
         if shown != drawn { drawnSince = now }
         let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion   // no blinking, no gliding between moods
         let blink = shown == .sleepy || calm ? 0 : blinker.amount(now: now)
         let acting = now - drawnSince, step = calm ? 0 : Beat.at(shown, acting)
+        if let right = walking {
+            // The bob and the lean follow the clock, not the steps of the drawing, so the body glides.
+            let s = calm ? 0 : sin(acting * 2 * .pi * Walking.cadence)
+            let next = (Walking.bob(s, legs: look.character.legs), Walking.lean(toRight: right, s))
+            if next != stepped { stepped = next; pose() }
+        }
         // Nothing moved and the face has settled: most ticks end here.
         let scene = (at, origin, shown, shown == .reading && !calm ? (acting * Beat.glances).rounded(.down) : 0)
         art.stir(!calm && shown != .sleepy && shown != .carried)
@@ -115,7 +162,10 @@ final class BuddyView: NSView {
             case .thinking: CGVector(dx: 4, dy: 7)   // looks up while it thinks
             case .scratching: CGVector(dx: -4, dy: 6)
             case .reading: calm ? CGVector(dx: 0, dy: -6) : Beat.line(acting)
-            default: Gaze.offset(eye: CGPoint(x: origin.x + eye.x, y: origin.y + eye.y), cursor: at, reach: BuddyArt.reach)
+            case .walking: CGVector(dx: walking == true ? 6 : -6, dy: -1)   // where it is going
+            case .pullUp: CGVector(dx: 0, dy: 7)                               // up at the bar
+            case .drinking: CGVector(dx: 3, dy: 1)
+            default: Gaze.offset(eye: CGPoint(x: origin.x + eye.x * zoom, y: origin.y + eye.y * zoom), cursor: at, reach: BuddyArt.reach)
             }
             return Gaze.eased(face.gaze[i], to: target, k)
         }
@@ -133,12 +183,14 @@ final class BuddyView: NSView {
 
     /// Stretched by a mood, then turned around its middle by the swing.
     private func pose() {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        let s = stretched, m = BuddyArt.middle
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, s = still ? 0 : stretched, m = BuddyArt.middle
         turned = swing.angle
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        let turn = CATransform3DTranslate(CATransform3DRotate(CATransform3DMakeTranslation(m.x, m.y, 0), swing.angle, 0, 0, 1), -m.x, -m.y, 0)
-        art.root.transform = CATransform3DConcat(Self.tall(s), turn)
+        let turn = CATransform3DTranslate(CATransform3DRotate(CATransform3DMakeTranslation(m.x, m.y, 0), still ? 0 : swing.angle, 0, 0, 1), -m.x, -m.y, 0)
+        // A step: leans around its feet into the way it goes, and comes off the ground between steps.
+        let feet = CGPoint(x: m.x, y: 14), lean = still ? 0 : stepped.lean * .pi / 180, up = still ? 0 : CGFloat(stepped.bob) * BuddyArt.zoom
+        let step = CATransform3DTranslate(CATransform3DTranslate(CATransform3DRotate(CATransform3DMakeTranslation(feet.x, feet.y, 0), lean, 0, 0, 1), -feet.x, -feet.y, 0), 0, up, 0)
+        art.root.transform = CATransform3DConcat(CATransform3DConcat(CATransform3DConcat(Self.tall(s), step), turn), CATransform3DMakeScale(zoom, zoom, 1))
         CATransaction.commit()
     }
 
@@ -165,7 +217,7 @@ final class BuddyView: NSView {
     private func pickUp(at p: CGPoint, from origin: CGPoint) {
         held = true; turns = 0; home = origin; handAt = origin; hand = 0
         // Always from above its middle: it hangs, however it was grabbed.
-        grip = CGVector(dx: max(-24, min(24, p.x - origin.x - BuddyArt.middle.x)), dy: max(38, p.y - origin.y - BuddyArt.middle.y))
+        grip = CGVector(dx: max(-24 * zoom, min(24 * zoom, p.x - origin.x - middle.x)), dy: max(38 * zoom, p.y - origin.y - middle.y))
     }
 
     /// Shows a mood for a moment, then goes back to what it was doing.
@@ -173,7 +225,10 @@ final class BuddyView: NSView {
 
     // MARK: Mouse: click to talk, drag to move, right-click for the menu
 
-    override func hitTest(_ point: NSPoint) -> NSView? { art.covers(convert(point, from: superview)) ? self : nil }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let p = convert(point, from: superview)
+        return art.covers(CGPoint(x: p.x / zoom, y: p.y / zoom)) ? self : nil
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
@@ -202,6 +257,22 @@ final class BuddyView: NSView {
         onPoke()
     }
     override func rightMouseDown(with event: NSEvent) { onMenu(event) }
+
+    // MARK: Dropped on it
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { react(.curious, for: 1.5); return .copy }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let pb = sender.draggingPasteboard
+        if let u = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first {
+            let isImage = (try? u.resourceValues(forKeys: [.contentTypeKey]).contentType)?.conforms(to: .image) ?? false
+            if isImage, let img = NSImage(contentsOf: u) { onDrop(.image(img)) } else { onDrop(.file(u)) }
+            return true
+        }
+        if let s = pb.string(forType: .string), !s.isEmpty { onDrop(.text(s)); return true }
+        if let img = NSImage(pasteboard: pb) { onDrop(.image(img)); return true }
+        return false
+    }
     override func accessibilityPerformPress() -> Bool { onPoke(); return true }
 }
 
@@ -215,5 +286,9 @@ enum BuddyPlace {
         }
         guard let main = screens.first else { return .zero }
         return CGPoint(x: main.maxX - size.width - 24, y: main.minY + 12)
+    }
+    /// Another size in the same spot: the feet stay where they are, and all of it stays on the screen.
+    static func resized(_ b: CGRect, to s: CGSize, area: CGRect) -> CGPoint {
+        CGPoint(x: min(max(b.midX - s.width / 2, area.minX), max(area.minX, area.maxX - s.width)), y: min(max(b.minY, area.minY), max(area.minY, area.maxY - s.height)))
     }
 }

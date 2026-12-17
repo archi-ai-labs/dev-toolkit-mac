@@ -106,8 +106,11 @@ enum BesidePlace {
             let x = clamp(b.midX - s.width / 2, area.minX + 8, area.maxX - s.width - 8)
             return (CGRect(x: x, y: top, width: s.width, height: s.height), clamp(b.midX - x, 24, s.width - 24))
         }
-        let left = b.minX - s.width - 4, x = left >= area.minX + 8 ? left : b.maxX + 4
-        return (CGRect(x: x, y: clamp(b.maxY - s.height - 10, area.minY + 8, area.maxY - s.height - 4), width: s.width, height: s.height), nil)
+        let y = clamp(b.maxY - s.height - 10, area.minY + 8, area.maxY - s.height - 4)
+        // A small buddy is shorter than the bubble, which then reaches down to the strip: stand clear of both.
+        let near = strip.flatMap { $0.minY < y + s.height && $0.maxY > y ? $0 : nil }
+        let left = min(b.minX, near?.minX ?? b.minX) - s.width - 4, x = left >= area.minX + 8 ? left : max(b.maxX, near?.maxX ?? b.maxX) + 4
+        return (CGRect(x: x, y: y, width: s.width, height: s.height), nil)
     }
     /// Left of the buddy and of its strip, or right of them when there is no room.
     static func chat(_ s: CGSize, buddy b: CGRect, strip: CGRect?, area: CGRect) -> CGPoint {
