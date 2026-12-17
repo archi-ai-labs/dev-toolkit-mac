@@ -741,3 +741,95 @@ test('sửa địa chỉ một node, khóa trong body không được ghi ra fil
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đi đúng nguồn, không lộ ra', async () => {
+  const seen = [];
+  const upstream = await listen(async (req, res) => {
+    await sink(req);
+    seen.push({ url: req.url, auth: req.headers.authorization || null });
+    if (req.url === '/v1/models' && req.headers.authorization === 'Bearer sk-live-or') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ data: [{ id: 'b/model' }, { id: 'a/model' }, { id: 'a/model' }] }));
+    } else if (req.url === '/local/v1/models') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ object: 'list', data: [{ id: 'qwen4:latest' }] }));
+    } else { res.writeHead(500); res.end('lỗi Bearer sk-live-or'); }
+  });
+  const base = origin(upstream);
+  const catalog = mergeCatalog({ providers: [
+    { id: 'openrouter', baseUrl: `${base}/v1` },
+    { id: 'local', baseUrl: `${base}/local/v1` },
+    { id: 'groq', baseUrl: `${base}/groq/v1` },
+    { id: 'claude', plugged: false },
+  ] });
+  const memory = new Map([['openrouter', 'sk-live-or']]);
+  const server = await gateway(createHandler({ load: () => catalog, memory, env: {} }));
+  try {
+    const r = await call(server, 'GET', '/api/ai/live');
+    assert.equal(r.status, 200);
+    assert.ok(!r.text.includes('sk-live-or'));
+    const by = Object.fromEntries(r.json.providers.map((p) => [p.id, p]));
+    assert.deepEqual(by.openrouter.models, ['a/model', 'b/model']);
+    assert.equal(by.openrouter.total, 2);
+    assert.deepEqual(by.local.models, ['qwen4:latest']);
+    assert.equal(by.groq.ok, false);
+    assert.equal(by.groq.reason, 'no-key');
+    assert.equal(by.claude, undefined);
+    assert.equal(seen.find((x) => x.url === '/local/v1/models').auth, null);
+  } finally { await stop(server); await stop(upstream); }
+});
+
+test('GET /api/ai/live: nguồn im thì timeout, nguồn tắt thì unreachable, không treo', async () => {
+  const quiet = await listen(() => { /* không trả lời */ });
+  const dead = await listen(() => {});
+  const deadBase = origin(dead);
+  await stop(dead);
+  const catalog = mergeCatalog({ providers: [
+    { id: 'local', baseUrl: `${origin(quiet)}/v1` },
+    { id: 'box', mode: 'local', adapter: 'openai', baseUrl: `${deadBase}/v1`, models: [] },
+    { id: 'openrouter', plugged: false }, { id: 'groq', plugged: false }, { id: 'claude', plugged: false },
+  ] });
+  const server = await gateway(createHandler({ load: () => catalog, memory: new Map(), env: {}, liveMs: 300 }));
+  try {
+    const r = await call(server, 'GET', '/api/ai/live');
+    const by = Object.fromEntries(r.json.providers.map((p) => [p.id, p]));
+    assert.equal(by.local.reason, 'timeout');
+    assert.equal(by.box.reason, 'unreachable');
+  } finally { await stop(server); await stop(quiet); }
+});
+
+test('GET /api/ai/live: mỗi nguồn hỏi một lần rồi giữ 1 giờ, đổi địa chỉ thì hỏi lại', async () => {
+  let hits = 0;
+  const upstream = await listen(async (req, res) => {
+    await sink(req);
+    hits += 1;
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ data: [{ id: 'm' }] }));
+  });
+  const base = origin(upstream);
+  let clock = 1_000_000;
+  let catalog = mergeCatalog({ providers: [
+    { id: 'local', baseUrl: `${base}/v1` },
+    { id: 'openrouter', plugged: false }, { id: 'groq', plugged: false }, { id: 'claude', plugged: false },
+  ] });
+  const server = await gateway(createHandler({ load: () => catalog, memory: new Map(), env: {}, now: () => clock }));
+  try {
+    const first = await call(server, 'GET', '/api/ai/live');
+    await Promise.all([call(server, 'GET', '/api/ai/live'), call(server, 'GET', '/api/ai/live')]);
+    assert.equal(hits, 1);
+    assert.equal(first.json.providers[0].at, 1_000_000);
+    assert.equal(first.json.providers[0].next, 1_000_000 + 60 * 60_000);
+    clock += 59 * 60_000;
+    await call(server, 'GET', '/api/ai/live');
+    assert.equal(hits, 1);
+    clock += 2 * 60_000;
+    await call(server, 'GET', '/api/ai/live');
+    assert.equal(hits, 2);
+    catalog = mergeCatalog({ providers: [
+      { id: 'local', baseUrl: `${base}/other/v1` },
+      { id: 'openrouter', plugged: false }, { id: 'groq', plugged: false }, { id: 'claude', plugged: false },
+    ] });
+    await call(server, 'GET', '/api/ai/live');
+    assert.equal(hits, 3);
+  } finally { await stop(server); await stop(upstream); }
+});

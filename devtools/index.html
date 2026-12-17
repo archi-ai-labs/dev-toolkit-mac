@@ -643,6 +643,42 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .ai-dlg .seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 18%,transparent)}
 .ai-field-err{margin:4px 0 0;color:var(--bad);font-size:12.5px}
 .ai-dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+/* Models on the port */
+.ai-scene [data-hub]{cursor:pointer}
+.ai-dlg.aim{width:min(760px,calc(100vw - 32px))}
+
+.aim-src{border-top:1px solid var(--line);padding:12px 0 4px}
+.aim-src:first-child{border-top:0;padding-top:4px}
+.aim-h{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:13.5px;font-weight:650}
+.aim-h .ai-logo{flex:none}
+.aim-src .ai-st{margin:0 0 8px;font-size:12.5px;color:var(--mute)}
+.aim-src .ai-st.warn{color:var(--warn)}
+.aim-src .ai-st.wait::before{background:none;border:1.5px solid var(--faint);border-radius:50%;box-sizing:border-box}
+.aim-row{display:grid;grid-template-columns:minmax(0,1.4fr) 14px minmax(0,1fr) 86px 28px 28px;align-items:center;gap:6px;margin:0 0 6px}
+.aim-row .inp{margin:0;font:12.5px var(--mono);min-width:0}
+.aim-arrow{color:var(--faint);font-size:12px}
+.aim-up{font:12px var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aim-tag{font-size:11.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.aim-tag.ok{color:var(--ok)}
+.aim-tag.warn{color:var(--warn)}
+.ai-dlg .btn:disabled{opacity:.45;cursor:default}
+.aim-ib{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:7px;background:none;color:var(--mute);cursor:pointer}
+.aim-ib:hover{background:var(--chip);color:var(--ink)}
+.aim-ib[aria-disabled=true]{opacity:.4;cursor:default}
+.aim-ib.del:not([aria-disabled=true]):hover{color:var(--bad)}
+.aim-ib:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.aim-err{grid-column:1/-1;margin:-2px 0 4px;color:var(--bad);font-size:12px}
+.aim-note{margin:0 0 6px;font-size:12.5px;color:var(--mute)}
+.aim-note code{font:12px var(--mono);color:var(--ink)}
+.aim-pick{margin:4px 0 6px;padding:8px;border:1px solid var(--line);border-radius:10px}
+.aim-pick .inp{width:100%;box-sizing:border-box;margin:0 0 6px}
+.aim-pick ul{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto}
+.aim-pick li button{display:flex;align-items:center;gap:6px;width:100%;min-height:28px;padding:3px 6px;border:0;border-radius:6px;background:none;color:var(--ink);font:12px var(--mono);text-align:left;cursor:pointer}
+.aim-pick li button:hover,.aim-pick li button:focus-visible{background:var(--chip)}
+.aim-pick li button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.aim-pick li button .i{flex:none;color:var(--mute)}
+.aim-pick .aim-more{margin:4px 6px 0;font-size:12px;color:var(--mute)}
+@media (max-width:640px){.aim-row{grid-template-columns:minmax(0,1fr) auto 28px 28px}.aim-row .inp{grid-column:1/3}.aim-arrow{display:none}.aim-up{grid-column:1;grid-row:2}.aim-tag{grid-column:2/5;grid-row:2}}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 @media (prefers-color-scheme:dark){.btn.danger{color:#1a120f}}
 @media (max-width:720px){.ai-picks{grid-template-columns:1fr}}
@@ -1654,7 +1690,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 </main>
 
 <main id="aiport" class="view page">
-  <section class="hero pg" id="h-aiport"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-now)"/></svg><div class="hero-top"><button type="button" class="btn sm" id="aiCopy" disabled><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Copy address</button><button type="button" class="btn sm pri" id="aiAdd" disabled><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add node…</button></div><h1><b>AI port</b> · <span data-hl>Plugged in</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <section class="hero pg" id="h-aiport"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-now)"/></svg><div class="hero-top"><button type="button" class="btn sm" id="aiCopy" disabled><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Copy address</button><button type="button" class="btn sm" id="aiModels" disabled><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>Models…</button><button type="button" class="btn sm pri" id="aiAdd" disabled><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add node…</button></div><h1><b>AI port</b> · <span data-hl>Plugged in</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div id="aiMsg" role="status"></div>
   <p class="vh" id="aiLead">Plugged nodes stand on the rack, wired to the port. The others wait on the shelf in front.</p>
   <div class="ai-d" id="aiBoard">
@@ -1759,6 +1795,18 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
         <button type="submit" class="btn pri" id="aiEditSave">Save</button>
       </div>
     </form>
+  </div>
+</div>
+<div class="ai-back" id="aiModelsBack" hidden>
+  <div class="ai-dlg aim" id="aiModelsDlg" role="dialog" aria-modal="true" aria-labelledby="aiModelsTitle">
+    <h2 id="aiModelsTitle">Models on the port</h2>
+    <p class="help" id="aiModelsLead">Callers use the name on the left. The port asks each source for its list once, then at most once an hour.</p>
+    <div id="aiModelsBody"></div>
+    <p class="help" id="aiModelsHint" role="status"></p>
+    <div class="ai-dlg-acts">
+      <button type="button" class="btn" id="aiModelsClose">Close</button>
+      <button type="button" class="btn pri" id="aiModelsSave" disabled>Save</button>
+    </div>
   </div>
 </div>
 <div class="ai-back" id="hlDetBack" hidden>
@@ -2277,6 +2325,9 @@ const VI_STATIC = {
   "Sources": "Nguồn",
   "Plugged in": "Đang cắm",
   "Add node…": "Thêm node…",
+"Models…": "Model ở cổng…",
+"Models on the port": "Model ở cổng",
+"Callers use the name on the left. The port asks each source for its list once, then at most once an hour.": "Gọi bằng tên bên trái. Cổng hỏi danh sách của từng nguồn một lần, sau đó tối đa 1 giờ một lần.",
   "Add node": "Thêm node",
   "Not plugged": "Chưa cắm",
   "Port": "Cổng",
@@ -2823,11 +2874,12 @@ function clipRail(st) {
 
 /* ================= tabs ================= */
 function setTab(t) {
-  if (t !== 'aiport' && document.body.dataset.tab === 'aiport' && (aiNodeDirty() || aiEditDirty() || aiKeyDirty())) {
+  if (t !== 'aiport' && document.body.dataset.tab === 'aiport' && (aiNodeDirty() || aiEditDirty() || aiKeyDirty() || aiModelsDirty())) {
     if ($('#aiAskBack').hidden) {
       aiPendingTab = t;
       if (aiNodeDirty()) aiTryCloseNode();
       else if (aiEditDirty()) aiTryCloseEdit();
+      else if (aiModelsDirty()) aiTryCloseModels();
       else aiTryCloseKey();
     }
     return false;
@@ -4395,7 +4447,7 @@ const aiScene = (() => {
     const z = hub.z, { x, y, w, d, h } = HUB;
     const live = nodes.filter(n => n.plugged && cable[n.id] >= 1);
     const used = new Set(live.map(n => Math.round(pos[n.id].sock)));
-    let s = `<g opacity="${hub.a}">`
+    let s = `<g data-hub="1" opacity="${hub.a}">`
       + `<polygon points="${poly([P(x + 6, y + 6, 0), P(x + w + 14, y + 6, 0), P(x + w + 14, y + d + 14, 0), P(x + 6, y + d + 14, 0)])}" fill="#000" opacity=".3"/>`
       + box(x, y, z, w, d, h, { top: mix('var(--surface)', 88, '#fff'), left: mix('var(--surface)', 82, '#000'), right: mix('var(--surface)', 62, '#000'), edge: mix('var(--line)', 80, '#fff') })
       + `<polygon points="${poly([P(x, y + d, z + 12), P(x + w, y + d, z + 12), P(x + w, y + d, z + 9), P(x, y + d, z + 9)])}" style="fill:var(--acc)" opacity=".85"/>`
@@ -4746,7 +4798,8 @@ async function aiCommitEdit() {
   const vaultChanged = p.mode === 'key' && vaultName !== aiVaultStored(p);
   const saved = await aiCall('POST', '/api/ai/nodes/' + encodeURIComponent(id), {
     baseUrl: $('#aiEditUrl').value.trim(),
-    models: model ? [{ id: model, capabilities: aiEditCaps() }] : [],
+    /* the form edits the first model only; the rest stay (Models… edits them all) */
+    models: model ? [{ id: model, upstream: model === p.models?.[0]?.id ? p.models[0].upstream : model, capabilities: aiEditCaps() }, ...(p.models || []).slice(1)] : [],
     ...(vaultChanged ? { vault: vaultName } : {}),
   });
   if (!saved || saved.down || saved.error) { $('#aiEditHint').dataset.lock = '1'; return aiFail(saved) }
@@ -4803,8 +4856,250 @@ function aiSyncHash() {
   if (!$('#aiAskBack').hidden) return;
   if (location.hash === '#ai-node' && $('#aiNodeBack').hidden) aiOpenAdd(null, false);
   if (location.hash.startsWith('#ai-edit-') && $('#aiEditBack').hidden) aiOpenEdit(decodeURIComponent(location.hash.slice('#ai-edit-'.length)), false);
+  if (location.hash === '#ai-models' && $('#aiModelsBack').hidden) aiOpenModels(false);
   if (location.hash.startsWith('#ai-key-') && $('#aiKeyBack').hidden) aiOpenKey(decodeURIComponent(location.hash.slice('#ai-key-'.length)), false);
 }
+/* Models on the port: the port asks every plugged source for its list (/api/ai/live) and shows the name callers
+   use here beside the real model. Rename, add from the source's list, remove; Save asks first. */
+let aimLive = null, aimDraft = null, aimOrig = '', aimFrom = null;
+const aimPick = new Map();   // source id → filter text while its add list is open
+const aimSources = () => (aiData?.providers || []).filter(p => p.plugged !== false);
+const aimSnap = () => JSON.stringify(aimDraft || {});
+function aiModelsDirty() { return !$('#aiModelsBack').hidden && !!aimDraft && aimSnap() !== aimOrig }
+function aimReset() {
+  aimDraft = {};
+  for (const p of aimSources()) aimDraft[p.id] = (p.models || []).map(m => ({ id: m.id, upstream: m.upstream || m.id, capabilities: m.capabilities?.length ? m.capabilities : ['language'] }));
+  aimOrig = aimSnap();
+}
+function aiOpenModels(push, from) {
+  if (!aiData) return;
+  aimFrom = from || $('#aiModels');
+  aimReset(); aimPick.clear();
+  $('#aiModelsBack').hidden = false;
+  if (push !== false) history.replaceState(null, '', '#ai-models');
+  aimAsk();
+  $('#aiModelsClose').focus();
+}
+function aiCloseModels() {
+  $('#aiModelsBack').hidden = true;
+  aimDraft = null; aimLive = null;
+  if (location.hash === '#ai-models') history.replaceState(null, '', '#ai-port');
+  (aimFrom && document.contains(aimFrom) ? aimFrom : $('#aiModels'))?.focus();
+}
+function aiTryCloseModels() {
+  if (!aiModelsDirty()) { aiCloseModels(); aiAfterLeave(); return }
+  aiAsk({
+    title: L('Discard these edits?', 'Bỏ phần vừa sửa?'),
+    body: L('The names you changed, added or removed will be dropped.', 'Các tên vừa đổi, thêm hay bỏ sẽ không được lưu.'),
+    go: L('Discard changes', 'Bỏ thay đổi'),
+    danger: true,
+    back: $('#aiModelsClose'),
+    run: () => { aiCloseModels(); aiAfterLeave() },
+  });
+}
+async function aimAsk() {
+  aimLive = null; aimDraw();
+  const data = await aiCall('GET', '/api/ai/live');
+  if ($('#aiModelsBack').hidden) return;
+  aimLive = (!data || data.down || data.error || !Array.isArray(data.providers)) ? { failed: true } : Object.fromEntries(data.providers.map(x => [x.id, x]));
+  aimDraw();
+}
+function aimStatus(p) {
+  const host = String(p.baseUrl || '').replace(/^https?:\/\//, '').split('/')[0];
+  if (!aimLive) return ['wait', L('Asking…', 'Đang hỏi…')];
+  if (aimLive.failed) return ['warn', L('The port did not answer.', 'Cổng không trả lời.')];
+  const r = aimLive[p.id];
+  if (!r) return ['warn', L('No answer.', 'Không có trả lời.')];
+  const hm = t => new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+  const when = r.at ? L(` · asked at ${hm(r.at)}, next after ${hm(r.next)}`, ` · hỏi lúc ${hm(r.at)}, hỏi lại sau ${hm(r.next)}`) : '';
+  if (r.ok) return ['', L(`${r.total} models`, `${r.total} model`) + when];
+  if (r.reason === 'http' && r.status === 429) return ['warn', L('The source says too many requests.', 'Nguồn báo hỏi quá nhiều lần.') + when];
+  return ['warn', ({
+    'no-key': L('Needs a key before it can be asked.', 'Cần khóa mới hỏi được.'),
+    timeout: L(`${host} did not answer within 4 seconds.`, `${host} không trả lời sau 4 giây.`),
+    unreachable: L(`Cannot reach ${host}.`, `Không tới được ${host}.`),
+    http: L(`${host} returned error ${r.status}.`, `${host} báo lỗi ${r.status}.`),
+  }[r.reason] || L(`${host} sent an answer the port cannot read.`, `${host} trả lời kiểu cổng không đọc được.`)) + when];
+}
+/* Name problems: callers find a model by this name across every source, so it must be unique. */
+function aimProblems() {
+  const out = new Map(), seen = new Map();
+  for (const p of aimSources()) for (const [i, m] of (aimDraft[p.id] || []).entries()) {
+    const k = p.id + '|' + i, name = m.id.trim();
+    if (!name) out.set(k, L('Type a name.', 'Điền tên gọi.'));
+    else if (/\s/.test(name)) out.set(k, L('No spaces in the name.', 'Tên không có dấu cách.'));
+    else seen.set(name, [...(seen.get(name) || []), [k, aiName(p)]]);
+  }
+  /* every row of a clash is marked, so the row just typed in shows it too */
+  for (const rows of seen.values()) if (rows.length > 1) {
+    const where = [...new Set(rows.map(r => r[1]))].join(', ');
+    for (const [k] of rows) out.set(k, L(`Used twice (${where}). Each name must be different.`, `Tên bị trùng (${where}). Mỗi tên phải khác nhau.`));
+  }
+  return out;
+}
+function aimRefresh() {
+  const probs = aimProblems();
+  for (const el of document.querySelectorAll('#aiModelsBody .aim-err')) {
+    const msg = probs.get(el.dataset.k) || '';
+    el.textContent = msg; el.hidden = !msg;
+    const inp = document.getElementById(el.id.replace('-err', ''));
+    if (inp) { if (msg) { inp.setAttribute('aria-invalid', 'true'); inp.setAttribute('aria-describedby', el.id) } else { inp.removeAttribute('aria-invalid'); inp.removeAttribute('aria-describedby') } }
+  }
+  const dirty = aiModelsDirty();
+  $('#aiModelsSave').disabled = !dirty || probs.size > 0;
+  $('#aiModelsHint').textContent = probs.size ? L('Fix the names marked in red to save.', 'Sửa các tên báo đỏ để lưu.') : '';
+}
+const aimAlias = (up, taken) => {
+  const base = up.replace(/:latest$/, '');
+  let name = base, n = 2;
+  while (taken.has(name)) name = `${base}-${n++}`;
+  return name;
+};
+function aimPickHtml(p, i) {
+  const r = aimLive && !aimLive.failed ? aimLive[p.id] : null;
+  if (!r?.ok) return `<p class="aim-note">${esc(L('The list appears once the source answers.', 'Danh sách hiện khi nguồn trả lời.'))}</p>`;
+  const have = new Set((aimDraft[p.id] || []).map(m => m.upstream));
+  const q = (aimPick.get(p.id) || '').trim().toLowerCase();
+  const left = r.models.filter(m => !have.has(m) && (!q || m.toLowerCase().includes(q)));
+  const shown = left.slice(0, 40);
+  return `<input class="inp" id="aim-q-${i}" data-q="${esc(p.id)}" type="search" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="${esc(L('Filter models of ', 'Lọc model của ') + aiName(p))}" placeholder="${esc(L('e.g. llama', 'VD: llama'))}" value="${esc(aimPick.get(p.id) || '')}">`
+    + (shown.length ? `<ul>${shown.map(m => `<li><button type="button" data-add="${esc(p.id)}" data-up="${esc(m)}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${esc(m)}</button></li>`).join('')}</ul>` : `<p class="aim-more">${esc(q ? L('Nothing matches.', 'Không có model khớp.') : L('Every model is already on the port.', 'Mọi model đã có ở cổng.'))}</p>`)
+    + (left.length > shown.length ? `<p class="aim-more">${esc(L(`${left.length - shown.length} more. Type to filter.`, `Còn ${left.length - shown.length} model. Gõ để lọc.`))}</p>` : '');
+}
+function aimDraw(focusKey) {
+  const body = $('#aiModelsBody');
+  const act = document.activeElement;
+  const keep = focusKey || (body.contains(act) && act.id ? act.id : null);
+  const caret = keep && act?.id === keep && 'selectionStart' in act ? act.selectionStart : null;
+  const list = aimSources();
+  body.innerHTML = list.length ? list.map((p, si) => {
+    const r = aimLive && !aimLive.failed ? aimLive[p.id] : null;
+    const live = r?.ok ? new Set(r.models) : null;
+    const [tone, text] = aimStatus(p);
+    const rows = aimDraft[p.id] || [];
+    const lastKey = p.mode === 'key' && rows.length <= 1;
+    const rowHtml = rows.map((m, i) => {
+      const id = `aim-${si}-${i}`, found = live ? live.has(m.upstream) || r.total > r.models.length : null;
+      const tag = found == null ? '<span></span>' : found
+        ? `<span class="aim-tag ok">✓ ${esc(L('there', 'có'))}</span>`
+        : `<span class="aim-tag warn" title="${esc(L('The source no longer lists this model.', 'Nguồn không còn model này.'))}">! ${esc(L('missing', 'không thấy'))}</span>`;
+      const delAttr = lastKey ? ` aria-disabled="true" title="${esc(L('A source with a key needs at least one model.', 'Nguồn dùng khóa cần ít nhất một model.'))}"` : ` title="${esc(L('Remove from the port', 'Bỏ khỏi cổng'))}"`;
+      return `<div class="aim-row"><input class="inp" id="${id}" data-src="${esc(p.id)}" data-i="${i}" value="${esc(m.id)}" title="${esc(m.id)}" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="${esc(L('Name at the port for ', 'Tên gọi ở cổng cho ') + m.upstream)}" placeholder="${esc(L('e.g. qwen4', 'VD: qwen4'))}">`
+        + `<span class="aim-arrow" aria-hidden="true">→</span><span class="aim-up" title="${esc(m.upstream)}">${esc(m.upstream)}</span>${tag}`
+        + `<button type="button" class="aim-ib" data-copy="${id}" aria-label="${esc(L('Copy name ', 'Chép tên ') + m.id)}" title="${esc(L('Copy name', 'Chép tên gọi'))}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>`
+        + `<button type="button" class="aim-ib del" data-del="${esc(p.id)}" data-i="${i}" aria-label="${esc(L('Remove ', 'Bỏ ') + m.id)}"${delAttr}><svg class="i" aria-hidden="true"><use href="#i-bin"/></svg></button>`
+        + `<p class="aim-err" id="${id}-err" data-k="${esc(p.id)}|${i}" role="alert" hidden></p></div>`;
+    }).join('');
+    const open = aimPick.has(p.id);
+    const note = !rows.length && p.mode === 'local'
+      ? `<p class="aim-note">${esc(L('No names yet: call any model as ', 'Chưa đặt tên: gọi mọi model bằng '))}<code>${esc(p.id)}/&lt;model&gt;</code></p>` : '';
+    return `<section class="aim-src" aria-labelledby="aim-h-${si}"><h3 class="aim-h" id="aim-h-${si}"><span class="ai-logo" style="background:${aiBrand(p.id)}" aria-hidden="true">${esc(aiMark(p))}</span>${esc(aiName(p))}</h3>`
+      + `<p class="ai-st${tone ? ' ' + tone : ''}">${esc(text)}</p>${note}${rowHtml}`
+      + `<button type="button" class="btn sm" data-aimpick="${esc(p.id)}" aria-expanded="${open}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${esc(L('Add model…', 'Thêm model…'))}</button>`
+      + (open ? `<div class="aim-pick">${aimPickHtml(p, si)}</div>` : '') + '</section>';
+  }).join('') : `<p class="ai-empty">${esc(L('Nothing plugged in.', 'Chưa cắm nguồn nào.'))}</p>`;
+  if (keep) {
+    const el = document.getElementById(keep);
+    if (el) { el.focus(); if (caret != null && 'setSelectionRange' in el) try { el.setSelectionRange(caret, caret) } catch {} }
+  }
+  aimRefresh();
+}
+function aimChanges() {
+  const lines = [];
+  let risky = false;
+  for (const p of aimSources()) {
+    const was = JSON.parse(aimOrig)[p.id] || [], now = aimDraft[p.id] || [];
+    const byUp = new Map(was.map(m => [m.upstream, m.id]));
+    const nowUp = new Set(now.map(m => m.upstream));
+    const add = [], ren = [], del = [];
+    for (const m of now) {
+      if (!byUp.has(m.upstream)) add.push(m.id);
+      else if (byUp.get(m.upstream) !== m.id.trim()) ren.push(byUp.get(m.upstream) + ' → ' + m.id.trim());
+    }
+    for (const m of was) if (!nowUp.has(m.upstream)) del.push(m.id);
+    if (ren.length || del.length) risky = true;
+    const parts = [];
+    if (add.length) parts.push(L('add ', 'thêm ') + add.join(', '));
+    if (ren.length) parts.push(L('rename ', 'đổi ') + ren.join(', '));
+    if (del.length) parts.push(L('remove ', 'bỏ ') + del.join(', '));
+    if (parts.length) lines.push({ id: p.id, text: aiName(p) + ': ' + parts.join('; ') });
+  }
+  return { lines, risky };
+}
+function aimSave() {
+  if ($('#aiModelsSave').disabled) return;
+  const { lines, risky } = aimChanges();
+  if (!lines.length) return;
+  aiAsk({
+    title: L('Save the models on the port?', 'Lưu model ở cổng?'),
+    body: lines.map(x => x.text).join('. ') + '.' + (risky ? L(' Callers using an old name will get an error.', ' Ai còn gọi tên cũ sẽ bị báo lỗi.') : ''),
+    go: L('Save', 'Lưu'),
+    back: $('#aiModelsSave'),
+    run: () => aimCommit(lines.map(x => x.id)),
+  });
+}
+async function aimCommit(ids) {
+  $('#aiModelsSave').disabled = true;
+  $('#aiModelsHint').textContent = L('Saving…', 'Đang lưu…');
+  for (const id of ids) {
+    const models = aimDraft[id].map(m => ({ id: m.id.trim(), upstream: m.upstream, capabilities: m.capabilities }));
+    const saved = await aiCall('POST', '/api/ai/nodes/' + encodeURIComponent(id), { models });
+    if (!saved || saved.down || saved.error) {
+      $('#aiModelsHint').textContent = (saved?.error?.message || L('The AI port is not answering.', 'Cổng AI không trả lời.')) + ' ' + L('Nothing after this source was saved.', 'Từ nguồn này trở đi chưa lưu.');
+      $('#aiModelsSave').disabled = false;
+      $('#aiModelsSave').focus();
+      return;
+    }
+  }
+  toast(L('Saved the models on the port', 'Đã lưu model ở cổng'));
+  await aiLoad();
+  if ($('#aiModelsBack').hidden) return;
+  aimReset();
+  aimDraw();
+  $('#aiModelsClose').focus();
+}
+$('#aiModels').onclick = e => aiOpenModels(true, e.currentTarget);
+$('#aiModelsClose').onclick = () => aiTryCloseModels();
+$('#aiModelsSave').onclick = () => aimSave();
+$('#aiModelsBody').addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.q != null) { aimPick.set(t.dataset.q, t.value); aimDraw(t.id); return }
+  if (t.dataset.src == null) return;
+  aimDraft[t.dataset.src][+t.dataset.i].id = t.value;
+  t.title = t.value;
+  const btn = t.parentElement.querySelector('[data-copy]');
+  if (btn) btn.setAttribute('aria-label', L('Copy name ', 'Chép tên ') + t.value.trim());
+  aimRefresh();
+});
+$('#aiModelsBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.copy) { const v = document.getElementById(b.dataset.copy)?.value.trim(); if (v) copy(v, v); return }
+  if (b.dataset.del) {
+    if (b.getAttribute('aria-disabled') === 'true') return;
+    const rows = aimDraft[b.dataset.del], i = +b.dataset.i;
+    rows.splice(i, 1);
+    const si = aimSources().findIndex(p => p.id === b.dataset.del);
+    aimDraw(rows.length ? `aim-${si}-${Math.min(i, rows.length - 1)}` : null);
+    if (!rows.length) document.querySelector(`#aiModelsBody [data-aimpick="${CSS.escape(b.dataset.del)}"]`)?.focus();
+    return;
+  }
+  if (b.dataset.aimpick) {
+    const id = b.dataset.aimpick, si = aimSources().findIndex(p => p.id === id);
+    if (aimPick.has(id)) { aimPick.delete(id); aimDraw(); document.querySelector(`#aiModelsBody [data-aimpick="${CSS.escape(id)}"]`)?.focus() }
+    else { aimPick.set(id, ''); aimDraw(`aim-q-${si}`); if (!document.getElementById(`aim-q-${si}`)) document.querySelector(`#aiModelsBody [data-aimpick="${CSS.escape(id)}"]`)?.focus() }
+    return;
+  }
+  if (b.dataset.add) {
+    const id = b.dataset.add, up = b.dataset.up, si = aimSources().findIndex(p => p.id === id);
+    const taken = new Set(Object.values(aimDraft).flat().map(m => m.id.trim()));
+    aimDraft[id].push({ id: aimAlias(up, taken), upstream: up, capabilities: ['language'] });
+    aimDraw(`aim-${si}-${aimDraft[id].length - 1}`);
+    document.getElementById(`aim-${si}-${aimDraft[id].length - 1}`)?.select();
+  }
+});
+$('#aiModelsBody').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset.src != null) { e.preventDefault(); aimSave() }
+});
 async function aiLoad() {
   if (document.body.dataset.tab !== 'aiport') return;
   const seq = ++aiSeq;
@@ -4818,6 +5113,7 @@ async function aiLoad() {
   const down = !data || data.down || !Array.isArray(data.providers);
   $('#aiCopy').disabled = !data?.baseUrl;
   $('#aiAdd').disabled = down;
+  $('#aiModels').disabled = down;
   $('#aiLead').hidden = down;
   $('#aiBoard').hidden = down;
   if (down) {
@@ -4883,7 +5179,7 @@ $('#aiBoard').addEventListener('click', e => {
 });
 $('#aiScene').addEventListener('pointermove', e => aiScene.setHover(e.target.closest('[data-id]')?.dataset.id ?? null));
 $('#aiScene').addEventListener('pointerleave', () => aiScene.setHover(null));
-$('#aiScene').addEventListener('click', e => { const id = e.target.closest('[data-id]')?.dataset.id; if (id) aiSelect(id) });
+$('#aiScene').addEventListener('click', e => { if (e.target.closest('[data-hub]')) return aiOpenModels(true, $('#aiModels')); const id = e.target.closest('[data-id]')?.dataset.id; if (id) aiSelect(id) });
 async function aiVaultLoad(p) {
   let rows = [];
   try { rows = await vaultBridge()?.postMessage('list') || [] } catch { rows = [] }
@@ -4965,11 +5261,12 @@ $('#aiKeyCancel').onclick = () => aiTryCloseKey();
 $('#aiAskStay').onclick = () => aiAskStay();
 $('#aiAskGo').onclick = () => { const job = aiAskJob; aiAskJob = null; $('#aiAskBack').hidden = true; job?.run() };
 document.addEventListener('keydown', e => {
-  const top = !$('#aiAskBack').hidden ? $('#aiAsk') : !$('#aiEditBack').hidden ? $('#aiEditDlg') : !$('#aiKeyBack').hidden ? $('#aiKeyDlg') : !$('#aiNodeBack').hidden ? $('#aiNodeDlg') : null;
+  const top = !$('#aiAskBack').hidden ? $('#aiAsk') : !$('#aiModelsBack').hidden ? $('#aiModelsDlg') : !$('#aiEditBack').hidden ? $('#aiEditDlg') : !$('#aiKeyBack').hidden ? $('#aiKeyDlg') : !$('#aiNodeBack').hidden ? $('#aiNodeDlg') : null;
   if (!top) return;
   if (e.key === 'Escape') {
     e.preventDefault();
     if (top === $('#aiAsk')) aiAskStay();
+    else if (top === $('#aiModelsDlg')) aiTryCloseModels();
     else if (top === $('#aiEditDlg')) aiTryCloseEdit();
     else if (top === $('#aiKeyDlg')) aiTryCloseKey();
     else aiTryCloseNode();
@@ -5045,7 +5342,7 @@ const appCtl = () => window.webkit?.messageHandlers?.app;
 let setSec = appCtl() ? 'app' : 'lang';   // General needs the app: permissions, login item, quit
 // Every section opens on its first page: nothing remembers where the user was.
 const firstOf = g => Object.keys(TAB_GRP).find(k => TAB_GRP[k] === g);
-const tabFromHash = () => location.hash === '#dev' ? 'ts' : (location.hash === '#ai-node' || location.hash.startsWith('#ai-key-') || location.hash.startsWith('#ai-edit-')) ? 'aiport' : HASH_TAB[location.hash] || null;
+const tabFromHash = () => location.hash === '#dev' ? 'ts' : (location.hash === '#ai-node' || location.hash === '#ai-models' || location.hash.startsWith('#ai-key-') || location.hash.startsWith('#ai-edit-')) ? 'aiport' : HASH_TAB[location.hash] || null;
 /* Rail and column links switch in place and keep the address in step, so a hash that is already current still switches.
    A rail button opens the first page of its group. */
 function goTab(t) { if (setTab(t) === false) return; history.replaceState(null, '', TAB_HASH[t] || '#') }
