@@ -100,8 +100,14 @@ async function liveOf(provider, ctx) {
   let json;
   try { json = await res.json(); } catch { return { ...base, ok: false, reason: 'bad-reply', ms: Date.now() - t0 }; }
   const list = Array.isArray(json?.data) ? json.data : Array.isArray(json?.models) ? json.models : [];
-  const ids = [...new Set(list.map((m) => (typeof m === 'string' ? m : m?.id || m?.name)).filter((x) => typeof x === 'string' && x))].sort();
-  return { ...base, ok: true, ms: Date.now() - t0, total: ids.length, models: ids.slice(0, LIVE_CAP) };
+  const idOf = (m) => (typeof m === 'string' ? m : m?.id || m?.name);
+  const ids = [...new Set(list.map(idOf).filter((x) => typeof x === 'string' && x))].sort();
+  /* OpenRouter kèm giá mỗi model: giá vào và ra đều 0 (hoặc tên đuôi :free) là miễn phí. */
+  const zero = (v) => v !== undefined && v !== null && v !== '' && Number(v) === 0;
+  const free = [...new Set(list.filter((m) => m && typeof m === 'object'
+    && ((zero(m.pricing?.prompt) && zero(m.pricing?.completion)) || String(idOf(m)).endsWith(':free')))
+    .map(idOf).filter((x) => typeof x === 'string' && x))].sort();
+  return { ...base, ok: true, ms: Date.now() - t0, total: ids.length, models: ids.slice(0, LIVE_CAP), free };
 }
 
 async function liveCached(provider, ctx) {

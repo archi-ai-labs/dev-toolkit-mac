@@ -749,7 +749,7 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
     seen.push({ url: req.url, auth: req.headers.authorization || null });
     if (req.url === '/v1/models' && req.headers.authorization === 'Bearer sk-live-or') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ data: [{ id: 'b/model' }, { id: 'a/model' }, { id: 'a/model' }] }));
+      res.end(JSON.stringify({ data: [{ id: 'b/model', pricing: { prompt: '0', completion: '0' } }, { id: 'a/model', pricing: { prompt: '0.000001', completion: '0' } }, { id: 'a/model' }, { id: 'c/x:free' }] }));
     } else if (req.url === '/local/v1/models') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ object: 'list', data: [{ id: 'qwen4:latest' }] }));
@@ -769,8 +769,10 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
     assert.equal(r.status, 200);
     assert.ok(!r.text.includes('sk-live-or'));
     const by = Object.fromEntries(r.json.providers.map((p) => [p.id, p]));
-    assert.deepEqual(by.openrouter.models, ['a/model', 'b/model']);
-    assert.equal(by.openrouter.total, 2);
+    assert.deepEqual(by.openrouter.models, ['a/model', 'b/model', 'c/x:free']);
+    assert.equal(by.openrouter.total, 3);
+    assert.deepEqual(by.openrouter.free, ['b/model', 'c/x:free']);
+    assert.deepEqual(by.local.free, []);
     assert.deepEqual(by.local.models, ['qwen4:latest']);
     assert.equal(by.groq.ok, false);
     assert.equal(by.groq.reason, 'no-key');

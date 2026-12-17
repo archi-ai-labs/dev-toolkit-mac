@@ -671,7 +671,12 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .aim-note{margin:0 0 6px;font-size:12.5px;color:var(--mute)}
 .aim-note code{font:12px var(--mono);color:var(--ink)}
 .aim-pick{margin:4px 0 6px;padding:8px;border:1px solid var(--line);border-radius:10px}
-.aim-pick .inp{width:100%;box-sizing:border-box;margin:0 0 6px}
+.aim-qrow{display:flex;gap:6px;align-items:center;margin:0 0 6px}
+.aim-qrow .inp{flex:1;min-width:0;margin:0}
+.aim-free{white-space:nowrap}
+.aim-free[aria-pressed=true]{background:var(--chip);font-weight:650}
+.aim-mname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aim-freetag{flex:none;font:11px var(--sans);color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:0 6px}
 .aim-pick ul{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto}
 .aim-pick li button{display:flex;align-items:center;gap:6px;width:100%;min-height:28px;padding:3px 6px;border:0;border-radius:6px;background:none;color:var(--ink);font:12px var(--mono);text-align:left;cursor:pointer}
 .aim-pick li button:hover,.aim-pick li button:focus-visible{background:var(--chip)}
@@ -4955,15 +4960,29 @@ const aimAlias = (up, taken) => {
   while (taken.has(name)) name = `${base}-${n++}`;
   return name;
 };
+const aimFree = new Set();   // sources with "free only" on
+/* The add list: the source's live list, filtered as you type. A name the list does not have can still be typed
+   in full and added. OpenRouter marks free models, so they can be found without remembering the name. */
 function aimPickHtml(p, i) {
   const r = aimLive && !aimLive.failed ? aimLive[p.id] : null;
-  if (!r?.ok) return `<p class="aim-note">${esc(L('The list appears once the source answers.', 'Danh sách hiện khi nguồn trả lời.'))}</p>`;
+  const list = r?.ok ? r.models : [];
+  const free = new Set(r?.ok ? r.free || [] : []);
   const have = new Set((aimDraft[p.id] || []).map(m => m.upstream));
-  const q = (aimPick.get(p.id) || '').trim().toLowerCase();
-  const left = r.models.filter(m => !have.has(m) && (!q || m.toLowerCase().includes(q)));
+  const raw = (aimPick.get(p.id) || '').trim(), q = raw.toLowerCase();
+  const onlyFree = aimFree.has(p.id) && free.size > 0;
+  const left = list.filter(m => !have.has(m) && (!onlyFree || free.has(m)) && (!q || m.toLowerCase().includes(q)));
   const shown = left.slice(0, 40);
-  return `<input class="inp" id="aim-q-${i}" data-q="${esc(p.id)}" type="search" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="${esc(L('Filter models of ', 'Lọc model của ') + aiName(p))}" placeholder="${esc(L('e.g. llama', 'VD: llama'))}" value="${esc(aimPick.get(p.id) || '')}">`
-    + (shown.length ? `<ul>${shown.map(m => `<li><button type="button" data-add="${esc(p.id)}" data-up="${esc(m)}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${esc(m)}</button></li>`).join('')}</ul>` : `<p class="aim-more">${esc(q ? L('Nothing matches.', 'Không có model khớp.') : L('Every model is already on the port.', 'Mọi model đã có ở cổng.'))}</p>`)
+  const typed = raw && !/\s/.test(raw) && !have.has(raw) && !list.includes(raw);
+  const freeTag = m => free.has(m) ? `<span class="aim-freetag">${esc(L('free', 'miễn phí'))}</span>` : '';
+  const items = (typed ? `<li><button type="button" data-add="${esc(p.id)}" data-up="${esc(raw)}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${esc(L(`Add “${raw}” as typed`, `Thêm “${raw}” đúng như gõ`))}</button></li>` : '')
+    + shown.map(m => `<li><button type="button" data-add="${esc(p.id)}" data-up="${esc(m)}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="aim-mname">${esc(m)}</span>${freeTag(m)}</button></li>`).join('');
+  const empty = !r?.ok ? L('The source has not answered: type the exact model name to add it.', 'Nguồn chưa trả lời: gõ đúng tên model để thêm.')
+    : q ? L('Not in the list. Type the full name to add it as typed.', 'Không có trong danh sách. Gõ đủ tên để thêm đúng như gõ.')
+    : L('Every model is already on the port.', 'Mọi model đã có ở cổng.');
+  return `<div class="aim-qrow"><input class="inp" id="aim-q-${i}" data-q="${esc(p.id)}" type="search" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="${esc(L('Find or type a model of ', 'Tìm hoặc gõ model của ') + aiName(p))}" placeholder="${esc(L('e.g. llama, or a full model name', 'VD: llama, hoặc gõ đủ tên model'))}" value="${esc(aimPick.get(p.id) || '')}">`
+    + (free.size ? `<button type="button" class="btn sm aim-free" id="aim-f-${i}" data-aimfree="${esc(p.id)}" aria-pressed="${onlyFree}">${onlyFree ? '✓ ' : ''}${esc(L(`Free only · ${free.size}`, `Chỉ miễn phí · ${free.size}`))}</button>` : '') + '</div>'
+    + (items ? `<ul>${items}</ul>` : '')
+    + (!items || (!shown.length && typed) ? `<p class="aim-more">${esc(empty)}</p>` : '')
     + (left.length > shown.length ? `<p class="aim-more">${esc(L(`${left.length - shown.length} more. Type to filter.`, `Còn ${left.length - shown.length} model. Gõ để lọc.`))}</p>` : '');
 }
 function aimDraw(focusKey) {
@@ -4981,7 +5000,7 @@ function aimDraw(focusKey) {
     const rowHtml = rows.map((m, i) => {
       const id = `aim-${si}-${i}`, found = live ? live.has(m.upstream) || r.total > r.models.length : null;
       const tag = found == null ? '<span></span>' : found
-        ? `<span class="aim-tag ok">✓ ${esc(L('there', 'có'))}</span>`
+        ? `<span class="aim-tag ok">✓ ${esc(r.free?.includes(m.upstream) ? L('free', 'miễn phí') : L('there', 'có'))}</span>`
         : `<span class="aim-tag warn" title="${esc(L('The source no longer lists this model.', 'Nguồn không còn model này.'))}">! ${esc(L('missing', 'không thấy'))}</span>`;
       const delAttr = lastKey ? ` aria-disabled="true" title="${esc(L('A source with a key needs at least one model.', 'Nguồn dùng khóa cần ít nhất một model.'))}"` : ` title="${esc(L('Remove from the port', 'Bỏ khỏi cổng'))}"`;
       return `<div class="aim-row"><input class="inp" id="${id}" data-src="${esc(p.id)}" data-i="${i}" value="${esc(m.id)}" title="${esc(m.id)}" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="${esc(L('Name at the port for ', 'Tên gọi ở cổng cho ') + m.upstream)}" placeholder="${esc(L('e.g. qwen4', 'VD: qwen4'))}">`
@@ -5083,6 +5102,12 @@ $('#aiModelsBody').addEventListener('click', e => {
     if (!rows.length) document.querySelector(`#aiModelsBody [data-aimpick="${CSS.escape(b.dataset.del)}"]`)?.focus();
     return;
   }
+  if (b.dataset.aimfree) {
+    const id = b.dataset.aimfree;
+    if (aimFree.has(id)) aimFree.delete(id); else aimFree.add(id);
+    aimDraw(b.id);
+    return;
+  }
   if (b.dataset.aimpick) {
     const id = b.dataset.aimpick, si = aimSources().findIndex(p => p.id === id);
     if (aimPick.has(id)) { aimPick.delete(id); aimDraw(); document.querySelector(`#aiModelsBody [data-aimpick="${CSS.escape(id)}"]`)?.focus() }
@@ -5098,6 +5123,12 @@ $('#aiModelsBody').addEventListener('click', e => {
   }
 });
 $('#aiModelsBody').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset.q != null) {
+    e.preventDefault();
+    const opts = e.target.closest('.aim-pick')?.querySelectorAll('[data-add]') || [];
+    if (opts.length === 1 || (opts.length && opts[0].dataset.up === e.target.value.trim())) opts[0].click();
+    return;
+  }
   if (e.key === 'Enter' && e.target.dataset.src != null) { e.preventDefault(); aimSave() }
 });
 async function aiLoad() {
