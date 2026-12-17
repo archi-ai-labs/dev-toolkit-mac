@@ -16,7 +16,11 @@ enum StatusImage {
     static let braceWidth: CGFloat = 8
     /// Space between a brace and what it holds.
     static let bracePad: CGFloat = 2
-    static let statsWidth: CGFloat = 43   // fits "CPU 100%" with a gap
+    /// Measured, not guessed: the wider label, a gap, and "100%". Fixed, so the icon does not move as the numbers change.
+    static let statsWidth: CGFloat = {
+        let label = ["CPU", "RAM"].map { ($0 as NSString).size(withAttributes: [.font: labelFont]).width }.max() ?? 0
+        return ceil(label + 3 + ("100%" as NSString).size(withAttributes: [.font: valueFont]).width)
+    }()
     /// Space around the thin divider between the machine stats and the Claude quota.
     static let quotaGap: CGFloat = 9
     /// Room for the alert mark, added only while an alert shows.

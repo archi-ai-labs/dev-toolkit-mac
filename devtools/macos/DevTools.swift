@@ -21,13 +21,13 @@ final class ClipBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
-/// Page → app messages from the AI tabs: {open: "overview" | "sessions" | "playground"} → show that screen of the NOW view if the
+/// Page → app messages from the AI tabs: {open: "overview" | "sessions"} → show that screen of the NOW view if the
 /// server answers (replies whether it did), "close" → hide it, "restart" → restart the server, then reply whether it
 /// answers. Each AI tab is a screen of the NOW page shown in place, never a link out to the full dashboard.
 final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onOpen: (String, @escaping (Bool) -> Void) -> Void = { $1(false) }
     var onClose: () -> Void = {}
-    static let views: Set<String> = ["overview", "sessions", "playground"]
+    static let views: Set<String> = ["overview", "sessions"]
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         if let d = m.body as? [String: Any] {
@@ -256,6 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var hotKey: EventHotKeyRef?
     let clip = ClipBridge()
     let clipController = ClipController()   // ⌘⇧V clipboard stack + ⌃⇧T T translate (Clip/)
+    let buddy = BuddyController()           // the experimental floating character (Buddy/), off by default
     let sys = SysBridge()
     let nowBridge = NowBridge()
     let portsBridge = PortsBridge()
@@ -371,6 +372,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onNotifyWaiting = { [weak self] in self?.setNotifyWaiting($0) }
         appBridge.onServer = { [weak self] on, done in self?.setServer(on, done) ?? done(false) }
         appBridge.onUpdate = { [weak self] in self?.installUpdate() }
+        appBridge.onBuddy = { [weak self] on in self?.buddy.set(on: on) }
+        appBridge.onBuddyAgent = { [weak self] on in self?.buddy.set(agent: on) }
+        appBridge.onBuddyInfo = { [weak self] in self?.buddy.set(info: $0) }
+        appBridge.onBuddyItems = { [weak self] in self?.buddy.set(infoItems: $0) }
+        appBridge.onBuddyStyle = { [weak self] in self?.buddy.set(infoStyle: $0) }
+        appBridge.onBuddySize = { [weak self] in self?.buddy.set(size: $0) }
+        appBridge.onBuddyMind = { [weak self] in self?.buddy.set(mind: $0) }
+        appBridge.onBuddyNews = { [weak self] in self?.buddy.set(news: $0) }
+        appBridge.onBuddyTopics = { [weak self] in self?.buddy.set(topics: $0) }
+        appBridge.onBuddyLook = { [weak self] look in self?.buddy.set(look: look) }
+        appBridge.onBuddyModel = { [weak self] pick in self?.buddy.set(model: pick) ?? false }
+        PortProvider.port = AppSettings.gatewayPort
+        PortProvider.listed = BuddySettings.models("port")
+        appBridge.onBuddyAI = { [weak self] act, id in self?.buddy.settings(ai: act, id) ?? false }
         ucc.addScriptMessageHandler(appBridge, contentWorld: .page, name: "app")
         let usageBridge = UsageBridge()
         usageBridge.onTab = { [weak self] tab in self?.usageTab(tab) }
@@ -390,6 +405,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             guard let vault else { done(nil); return }
             vault.readForApp(name, done: done)
         }
+        buddy.readKey = { [weak vault] name, done in if let vault { vault.readForApp(name, done: done) } else { done(nil) } }
+        buddy.addKey = { [weak vault] in vault?.handle(["add": true]) }
+        buddy.openSettings = { [weak self] in self?.runInPage("setSec = 'lab'; goTab('set')"); self?.show(via: "buddy") }
+        buddy.openInfo = { [weak self] in self?.openFromBuddy($0) }
+        buddy.openNotice = { [weak self] in self?.openNotice($0) }
+        buddy.wantFeed = { [weak self] in
+            guard let self else { return }
+            if BuddyCompany.wantsNetAndDisk { self.sampleNetAndDiskIfStale() }
+            self.feedBuddy()
+        }
+        buddy.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
+        clipController.onCopied = { [weak self] text in MainActor.assumeIsolated { self?.buddy.copied(text) } }
+        buddy.decodedKind = { [weak self] in self?.clipController.decodedKind($0) }
+        buddy.openDecoded = { [weak self] in self?.clipController.openDecoded($0) }
+        buddy.translate = { [weak self] in self?.clipController.translateText($0) }
         clipController.onOpenVault = { [weak self] in
             guard let self else { return }
             if self.loaded { self.switchTab("vault") } else { self.pendingTab = "vault" }
@@ -398,6 +428,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         VaultStore.onCatalog = { [weak self] in
             self?.web.evaluateJavaScript("window.vaultLoad && vaultLoad(); window.clipLoad && clipLoad()")
             self?.pushVaultOnce()
+            self?.buddy.refresh()
         }
         installPageScripts()
         web = makePanelWeb(NSRect(x: 0, y: 0, width: 1040, height: 600))
@@ -432,6 +463,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         clipController.onOpenTool = { [weak self] tool, value in self?.openTool(tool, value) }
         startStats()
         AppControl.resume { [weak self] in self?.startNow() }
+        AgentGuard.ownShortcuts = {
+            HotkeyPrefs.ids.filter { $0 != HotkeyPrefs.palette }.map { id in   // ⌘K works only inside the panel
+                let b = HotkeyPrefs.binding(id), m = b.nsMods
+                let pairs: [(NSEvent.ModifierFlags, KeyChord.Mod)] = [(.command, .command), (.shift, .shift), (.option, .option), (.control, .control)]
+                return (UInt16(b.keyCode), Set(pairs.filter { m.contains($0.0) }.map(\.1)))
+            }
+        }
+        if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
         Release.startChecking()
@@ -442,7 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
-    func applicationWillTerminate(_ n: Notification) { clipController.stop(); UsageLog.shared.flush() }
+    func applicationWillTerminate(_ n: Notification) { buddy.stop(); clipController.stop(); UsageLog.shared.flush() }
 
     // MARK: Language
 
@@ -578,11 +617,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             else if r.actionIdentifier == UNNotificationDefaultActionIdentifier { openAbout(via: "update") }
             return done()
         }
-        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_"),
-           var u = URLComponents(string: "claude://code/continue") {
-            u.queryItems = [URLQueryItem(name: "session", value: ccd)]
-            if let url = u.url { NSWorkspace.shared.open(url) }
-        }
+        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_") { openClaudeSession(ccd) }
         done()
     }
 
@@ -750,6 +785,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
+    /// Clicks in an open panel that does not run go nowhere (PanelPulse says why). Once for each opening: a new page in
+    /// place of the dead one, on the same tab, with what was typed when the old one can still tell.
+    private func checkPulse() {
+        guard let page = web else { return }
+        PanelPulse.check(page) { [weak self] frames in
+            guard let self, self.web === page, self.loaded, self.popover.isShown else { return }
+            PanelPulse.ask(page, "window.panelKeep ? panelKeep() : null", within: 0.5) { typed in
+                guard self.web === page, self.popover.isShown, let box = page.superview else { return }
+                UsageLog.shared.log("popover.revived", ["frames": frames])
+                self.panelTyped = typed as? String
+                self.panelURL = page.url
+                let fresh = self.makePanelWeb(page.frame)
+                page.navigationDelegate = nil
+                box.replaceSubview(page, with: fresh)
+                self.web = fresh
+                self.loaded = false
+                self.loadPanel()
+                fresh.window?.makeFirstResponder(fresh)
+            }
+        }
+    }
     private func fillPopover() {
         let box = NSView(frame: NSRect(origin: .zero, size: web.frame.size))
         web.frame = box.bounds
@@ -863,7 +919,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// Network/disk are due on this tick: always while the panel is open, else per the Scan Speed setting.
     func netDiskDue() -> Bool {
         if popover.isShown || lastSampleTime == 0 { return true }
-        let every = closedEvery
+        // The buddy may be showing these: then they are read even when nothing else needs them.
+        let every = BuddyCompany.wantsNetAndDisk ? (closedEvery < 0 ? 10 : min(closedEvery, 10)) : closedEvery
         if every < 0 { return false }
         return ProcessInfo.processInfo.systemUptime - lastSampleTime >= max(every, statsInterval) - 0.6
     }
@@ -887,6 +944,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         dashboard.cpuHistory = cpuHistory.values
         dashboard.memory = memory
         updateStatusImage()
+        feedBuddy()
         if popover.isShown { pushStatsToPage() }
     }
 
@@ -1125,6 +1183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.evaluateJavaScript("window.clipFresh && clipFresh(); window.appLoad && appLoad()")
         popover.contentViewController?.view.window?.makeKey()
         web.window?.makeFirstResponder(web)
+        checkPulse()
     }
 
     func showMenu() {
@@ -1156,6 +1215,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             let quota = m.addItem(withTitle: L("Show Claude Quota in Menu Bar", "Hiện hạn mức Claude trên thanh menu"), action: #selector(toggleShowQuota), keyEquivalent: "")
             quota.state = showQuota ? .on : .off
         }
+        m.addItem(.separator())
+        let character = m.addItem(withTitle: L("Floating Buddy (Experimental)", "Nhân vật nổi (Thử nghiệm)"), action: #selector(toggleBuddy), keyEquivalent: "")
+        character.state = buddy.isOn ? .on : .off
         m.addItem(.separator())
         let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
         m.addItem(withTitle: L("Open  (\(openKey))", "Mở  (\(openKey))"), action: #selector(openFromMenu), keyEquivalent: "")
@@ -1210,6 +1272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     @objc func openFromMenu() { show(via: "menu") }
+    @objc func toggleBuddy() { buddy.set(on: !buddy.isOn) }
     @objc func openGeneralFromMenu() { openGeneral(via: "menu") }
     /// Settings › About: what Dev Tools is and everything it put on this Mac.
     @objc func openAboutFromMenu() { openAbout(via: "menu") }
@@ -1404,6 +1467,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var showWhenLoaded = false
     @objc func handleURL(_ e: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = e.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let u = URL(string: s) else { return }
+        // devtools://buddy/done?code=$?&title=…: a command you ran is finished. The buddy says so; the panel stays shut.
+        if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
         let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }

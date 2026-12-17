@@ -57,6 +57,88 @@ function statusOf(catalog, memory, env) {
   };
 }
 
+/** Hỏi thật mỗi nguồn: tổng thời gian phải dưới 5 giây mà app chờ cầu nối. */
+const LIVE_MS = 4000;
+const LIVE_CAP = 3000;
+/**
+ * Hỏi nguồn dồn dập dễ bị chặn vì rate limit: mỗi nguồn chỉ hỏi lần đầu, rồi tối đa 1 giờ một lần.
+ * Lỗi mạng (máy LAN tắt, hết giờ) giữ 5 phút để bật máy lên là thấy; 429 cũng giữ 1 giờ.
+ * Đổi địa chỉ hay kiểu cổng là nguồn mới, hỏi lại ngay. Chỉ trong bộ nhớ.
+ */
+export const LIVE_TTL_MS = 60 * 60_000;
+const LIVE_RETRY_MS = 5 * 60_000;
+
+/**
+ * Danh sách model nguồn đang có, hỏi thẳng `/models` của nguồn (Anthropic: `/v1/models`).
+ * Khóa chỉ gửi tới đúng địa chỉ của nguồn đó, như lúc chat; kết quả không bao giờ chứa khóa
+ * hay chữ lỗi thô (chữ lỗi có thể lẫn header).
+ */
+async function liveOf(provider, ctx) {
+  const t0 = Date.now();
+  const base = { id: provider.id };
+  const state = keyState(provider, ctx.memory, ctx.env);
+  if (!state.ready) return { ...base, ok: false, reason: 'no-key' };
+  const apiKey = keyValue(provider, ctx.memory, ctx.env);
+  const anthropic = provider.adapter === 'anthropic';
+  const url = anthropic ? `${provider.baseUrl}/v1/models?limit=1000` : `${provider.baseUrl}/models`;
+  const headers = { accept: 'application/json' };
+  if (anthropic) {
+    if (apiKey) headers['x-api-key'] = apiKey;
+    headers['anthropic-version'] = provider.apiVersion || '2023-06-01';
+  } else if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+  let res;
+  try {
+    res = await ctx.fetchImpl(url, { headers, signal: AbortSignal.timeout(ctx.liveMs ?? LIVE_MS) });
+  } catch (err) {
+    const timeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+    return { ...base, ok: false, reason: timeout ? 'timeout' : 'unreachable', ms: Date.now() - t0 };
+  }
+  if (!res.ok) {
+    res.body?.cancel?.().catch(() => {});
+    return { ...base, ok: false, reason: 'http', status: res.status, ms: Date.now() - t0 };
+  }
+  let json;
+  try { json = await res.json(); } catch { return { ...base, ok: false, reason: 'bad-reply', ms: Date.now() - t0 }; }
+  const list = Array.isArray(json?.data) ? json.data : Array.isArray(json?.models) ? json.models : [];
+  const idOf = (m) => (typeof m === 'string' ? m : m?.id || m?.name);
+  const ids = [...new Set(list.map(idOf).filter((x) => typeof x === 'string' && x))].sort();
+  /* OpenRouter kèm giá mỗi model: giá vào và ra đều 0 (hoặc tên đuôi :free) là miễn phí. */
+  const zero = (v) => v !== undefined && v !== null && v !== '' && Number(v) === 0;
+  const free = [...new Set(list.filter((m) => m && typeof m === 'object'
+    && ((zero(m.pricing?.prompt) && zero(m.pricing?.completion)) || String(idOf(m)).endsWith(':free')))
+    .map(idOf).filter((x) => typeof x === 'string' && x))].sort();
+  /* Model chat: chỉ trả ra chữ. Model làm nhạc, làm ảnh (vd. lyria) trả ra thứ khác nên không tính. */
+  const outs = (m) => m?.architecture?.output_modalities;
+  const chat = [...new Set(list.filter((m) => Array.isArray(outs(m)) && outs(m).length === 1 && outs(m)[0] === 'text')
+    .map(idOf).filter((x) => typeof x === 'string' && x))].sort();
+  return { ...base, ok: true, ms: Date.now() - t0, total: ids.length, models: ids.slice(0, LIVE_CAP), free, chat };
+}
+
+async function liveCached(provider, ctx) {
+  const key = `${provider.id}|${provider.adapter}|${provider.baseUrl}`;
+  const now = ctx.now();
+  const hit = ctx.liveCache.get(key);
+  if (hit && now < hit.until) return { ...hit.result, at: hit.at, next: hit.until };
+  const pending = ctx.livePending.get(key);
+  if (pending) return pending;
+  const job = liveOf(provider, ctx).then((result) => {
+    ctx.livePending.delete(key);
+    if (result.reason === 'no-key') return result;   // chưa gửi gì đi, có khóa là hỏi ngay
+    const keep = result.ok || (result.reason === 'http' && result.status === 429) ? ctx.liveTtl : LIVE_RETRY_MS;
+    const entry = { at: now, until: now + keep, result };
+    ctx.liveCache.set(key, entry);
+    return { ...result, at: entry.at, next: entry.until };
+  });
+  ctx.livePending.set(key, job);
+  return job;
+}
+
+async function liveAll(ctx) {
+  const catalog = ctx.load();
+  const plugged = catalog.providers.filter((p) => p.plugged !== false);
+  return { port: PORT, providers: await Promise.all(plugged.map((p) => liveCached(p, ctx))) };
+}
+
 async function chat(req, res, ctx) {
   const raw = await readBody(req);
   let body;
@@ -165,8 +247,11 @@ export function createHandler({
   fetchImpl = globalThis.fetch,
   timeoutMs = TIMEOUT_MS,
   file = configPath,
+  liveMs = LIVE_MS,
+  liveTtl = LIVE_TTL_MS,
+  now = Date.now,
 } = {}) {
-  const ctx = { load, memory, env, fetchImpl, timeoutMs, file };
+  const ctx = { load, memory, env, fetchImpl, timeoutMs, file, liveMs, liveTtl, now, liveCache: new Map(), livePending: new Map() };
 
   return async function handleAi(req, res, url) {
     if (!url || !isAiPath(url.pathname)) return false;
@@ -188,6 +273,11 @@ export function createHandler({
       if (url.pathname === '/api/ai') {
         if (req.method !== 'GET') throw expose(405, 'GET.', 'method_not_allowed');
         sendJson(res, 200, statusOf(ctx.load(), ctx.memory, ctx.env));
+        return true;
+      }
+      if (url.pathname === '/api/ai/live') {
+        if (req.method !== 'GET') throw expose(405, 'GET.', 'method_not_allowed');
+        sendJson(res, 200, await liveAll(ctx));
         return true;
       }
       if (url.pathname === '/api/ai/nodes') {

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Nhân vật nổi: ba hướng thiết kế</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;background:#0e0e10;color:#eee;-webkit-font-smoothing:antialiased}
+.frame{position:relative;width:1180px;height:760px;overflow:hidden;margin:0 0 24px}
+.wall{position:absolute;inset:0}
+.cap{position:absolute;left:24px;top:18px;font:600 15px/1.2 -apple-system;letter-spacing:.2px;padding:6px 12px;border-radius:999px;z-index:9}
+.cap small{font-weight:400;opacity:.75;margin-left:8px}
+.win{position:absolute}
+.code{position:absolute;left:24px;top:70px;width:250px;height:640px;border-radius:12px;padding:44px 16px;font:11px/1.9 "SF Mono",Menlo,monospace}
+.buddy{position:absolute;width:150px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1}
+
+/* ───────── A. Kính lỏng ───────── */
+#a .wall{background:radial-gradient(900px 600px at 80% 10%,#3b5bdb 0,transparent 60%),radial-gradient(700px 500px at 10% 90%,#7b2ff7 0,transparent 60%),radial-gradient(600px 500px at 60% 80%,#0ca678 0,transparent 55%),#141824}
+#a .cap{background:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(20px)}
+#a .code{background:rgba(20,22,30,.7);color:#9aa4bf}
+#a .glass{background:rgba(28,30,40,.52);backdrop-filter:blur(34px) saturate(190%);-webkit-backdrop-filter:blur(34px) saturate(190%);border:1px solid rgba(255,255,255,.16);box-shadow:0 20px 60px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+#a .chat{left:300px;top:64px;width:420px;height:640px;border-radius:30px;display:flex;flex-direction:column;color:#f2f3f7}
+#a .head{padding:14px 14px 10px 16px;gap:10px}
+#a .head img{width:38px;height:38px}
+#a .name{font:600 15px/1.2 -apple-system}
+#a .model{font-size:12px;color:rgba(255,255,255,.62);display:flex;align-items:center;gap:2px}
+#a .ib{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);color:rgba(255,255,255,.8)}
+#a .talk{flex:1;padding:6px 18px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+#a .me{align-self:flex-end;max-width:78%;background:rgba(10,132,255,.9);color:#fff;padding:8px 14px;border-radius:20px 20px 6px 20px}
+#a .bot{max-width:92%;color:#eef0f6}
+#a .bot b{font-weight:600}
+#a .offer{margin-top:10px;padding:10px 10px 10px 14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);gap:10px}
+#a .offer .t{flex:1;font-weight:500}
+#a .btn{height:30px;padding:0 14px;border-radius:999px;display:inline-flex;align-items:center;font-weight:600;font-size:13px}
+#a .pri{background:#0a84ff;color:#fff}
+#a .sec{background:rgba(255,255,255,.1);color:#fff}
+#a .chips{padding:4px 16px 10px;display:flex;gap:6px;flex-wrap:wrap}
+#a .chip{height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;font-size:12.5px;color:rgba(255,255,255,.88)}
+#a .comp{margin:0 12px 12px;height:48px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);padding:0 6px 0 18px;gap:6px}
+#a .ph{flex:1;color:rgba(255,255,255,.45)}
+#a .send{width:36px;height:36px;border-radius:50%;background:#0a84ff;color:#fff;display:grid;place-items:center}
+#a .mic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.85)}
+#a .strip{right:20px;top:690px;height:34px;border-radius:999px;padding:0 14px;gap:12px;font:500 12.5px/1 -apple-system;color:#fff;font-variant-numeric:tabular-nums}
+#a .strip .k{color:rgba(255,255,255,.55);font-weight:400;margin-right:4px}
+#a .strip .d{width:1px;height:14px;background:rgba(255,255,255,.18)}
+#a .warn{color:#ffd166}
+#a .panel{left:868px;top:96px;width:280px;border-radius:26px;padding:14px;color:#f2f3f7}
+#a .panel .who{gap:10px;margin-bottom:12px}
+#a .panel .who img{width:44px;height:44px}
+#a .panel .sub{font-size:12px;color:rgba(255,255,255,.6)}
+#a .wide{width:100%;justify-content:center;height:36px;margin-bottom:12px}
+#a .lbl{font-size:12px;color:rgba(255,255,255,.6);margin:2px 4px 6px}
+#a .seg{display:flex;background:rgba(255,255,255,.08);border-radius:999px;padding:3px;margin-bottom:10px}
+#a .seg span{flex:1;text-align:center;height:28px;line-height:28px;border-radius:999px;font-weight:500;color:rgba(255,255,255,.75)}
+#a .seg .on{background:rgba(255,255,255,.22);color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+#a .tg{height:36px;padding:0 6px;gap:10px}
+#a .sw{width:36px;height:22px;border-radius:999px;background:#30d158;position:relative}
+#a .sw::after{content:"";position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff}
+#a .sw.off{background:rgba(255,255,255,.2)}#a .sw.off::after{right:auto;left:2px}
+#a .it{height:34px;padding:0 6px;gap:10px;border-radius:10px;color:rgba(255,255,255,.92)}
+#a .it.hl{background:rgba(255,255,255,.1)}
+#a .sep{height:1px;background:rgba(255,255,255,.12);margin:6px 4px}
+
+/* ───────── B. Gọn, bàn phím trước ───────── */
+#b .wall{background:linear-gradient(160deg,#20232a 0,#0f1115 60%),#0f1115}
+#b .cap{background:#fff;color:#111}
+#b .code{background:#16181d;color:#6b7385;border:1px solid #23262d}
+#b .solid{background:#18181b;border:1px solid #2c2c31;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+#b .chat{left:300px;top:64px;width:440px;height:640px;border-radius:14px;display:flex;flex-direction:column;color:#e7e7ea}
+#b .head{height:46px;padding:0 12px;gap:10px;border-bottom:1px solid #26262b}
+#b .head img{width:24px;height:24px}
+#b .name{font-weight:600}
+#b .pill{font:500 11.5px/1 "SF Mono",Menlo,monospace;padding:5px 8px;border-radius:6px;background:#25252a;color:#a1a1aa;display:flex;gap:4px;align-items:center}
+#b kbd{font:500 11px/1 "SF Mono",Menlo,monospace;padding:3px 6px;border-radius:5px;background:#26262b;color:#a1a1aa;border:1px solid #33333a}
+#b .talk{flex:1;padding:14px 16px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+#b .msg{display:grid;grid-template-columns:72px 1fr;gap:8px}
+#b .who{font:500 11.5px/1.9 "SF Mono",Menlo,monospace;color:#71717a}
+#b .who.bt{color:#f59e0b}
+#b .txt{color:#e7e7ea}
+#b .num{font-family:"SF Mono",Menlo,monospace;color:#fff}
+#b .offer{margin-top:8px;border:1px solid #33333a;border-radius:8px;padding:8px 10px;gap:8px;background:#1f1f23}
+#b .offer .t{flex:1}
+#b .ok{color:#fff;background:#3b82f6;border-color:#3b82f6}
+#b .sugg{border-top:1px solid #26262b;padding:8px 8px 4px}
+#b .sg{height:30px;padding:0 10px;border-radius:6px;gap:10px;color:#c4c4cc}
+#b .sg.hl{background:#26262b;color:#fff}
+#b .sg .slash{font-family:"SF Mono",Menlo,monospace;color:#71717a}
+#b .comp{height:48px;border-top:1px solid #26262b;padding:0 12px;gap:10px}
+#b .ph{flex:1;color:#71717a}
+#b .prompt{font:600 14px "SF Mono",Menlo,monospace;color:#f59e0b}
+#b .mic{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;background:#26262b;color:#d4d4d8}
+#b .hint{height:28px;padding:0 12px;border-top:1px solid #26262b;font-size:11.5px;color:#71717a;gap:14px}
+#b .strip{right:20px;top:694px;height:26px;border-radius:7px;padding:0 10px;gap:10px;font:500 11.5px/1 "SF Mono",Menlo,monospace;color:#e4e4e7;background:#0b0b0d;border:1px solid #2c2c31}
+#b .strip .k{color:#71717a;margin-right:3px}
+#b .strip .d{color:#3f3f46}
+#b .warn{color:#f59e0b}
+#b .panel{left:862px;top:84px;width:300px;border-radius:12px;color:#e7e7ea;overflow:hidden}
+#b .search{height:42px;padding:0 12px;gap:8px;border-bottom:1px solid #26262b;color:#71717a}
+#b .grp{font:500 11px/1 -apple-system;color:#71717a;padding:10px 12px 6px;text-transform:none}
+#b .it{height:32px;margin:0 6px;padding:0 8px;border-radius:6px;gap:10px}
+#b .it.hl{background:#2a2a30}
+#b .it .grow{color:#e7e7ea}
+#b .seg{display:flex;gap:4px;margin:0 12px 6px}
+#b .seg span{flex:1;height:28px;line-height:26px;text-align:center;border:1px solid #33333a;border-radius:6px;color:#a1a1aa}
+#b .seg .on{border-color:#f59e0b;color:#fff;background:#2a2418}
+#b .chk{font-family:"SF Mono",Menlo,monospace;color:#22c55e;width:14px}
+#b .foot{border-top:1px solid #26262b;margin-top:6px;height:34px;padding:0 12px;gap:12px;font-size:11.5px;color:#71717a}
+
+/* ───────── C. Bạn đồng hành ───────── */
+#c .wall{background:linear-gradient(135deg,#f6d8c4 0,#e9e4f5 50%,#cfe6e0 100%)}
+#c .cap{background:#3a2a20;color:#fff}
+#c .code{background:rgba(255,255,255,.55);color:#8a7a6c;border:1px solid rgba(255,255,255,.7)}
+#c .paper{background:#fffaf3;border:1px solid #efe3d2;box-shadow:0 18px 50px rgba(90,60,30,.18)}
+#c .chat{left:300px;top:64px;width:420px;height:640px;border-radius:28px;display:flex;flex-direction:column;color:#3a2a20}
+#c .head{padding:16px 16px 12px;gap:12px}
+#c .av{width:58px;height:58px;border-radius:20px;background:#fbe7d8;display:grid;place-items:center}
+#c .av img{width:50px}
+#c .name{font:700 17px/1.2 -apple-system;color:#3a2a20}
+#c .mood{font-size:12.5px;color:#9a7f6a;display:flex;align-items:center;gap:6px}
+#c .dot{width:7px;height:7px;border-radius:50%;background:#3fb27f}
+#c .ib{width:32px;height:32px;border-radius:12px;display:grid;place-items:center;color:#8a6f5c;background:#f6ece0}
+#c .talk{flex:1;padding:4px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+#c .me{align-self:flex-end;max-width:78%;background:#e9683c;color:#fff;padding:9px 14px;border-radius:20px 20px 6px 20px}
+#c .bot{max-width:88%;background:#f4ebde;padding:10px 14px;border-radius:20px 20px 20px 6px;color:#3a2a20}
+#c .offer{margin-top:10px;background:#fff;border:1px solid #efe3d2;border-radius:16px;padding:10px;gap:10px}
+#c .ico{width:34px;height:34px;border-radius:12px;background:#fdeee3;color:#e9683c;display:grid;place-items:center}
+#c .offer .t{flex:1;font-weight:600;font-size:13px}
+#c .btn{height:30px;padding:0 14px;border-radius:12px;display:inline-flex;align-items:center;font-weight:600}
+#c .pri{background:#e9683c;color:#fff}
+#c .sec{color:#8a6f5c}
+#c .chips{padding:6px 16px 10px;display:flex;gap:6px;flex-wrap:wrap}
+#c .chip{height:30px;padding:0 12px;border-radius:12px;background:#fff;border:1px solid #efe3d2;display:flex;align-items:center;font-size:12.5px;color:#6b5444}
+#c .comp{margin:0 12px 12px;min-height:52px;border-radius:20px;background:#fff;border:1px solid #efe3d2;padding:0 8px 0 16px;gap:6px}
+#c .ph{flex:1;color:#b39e8c}
+#c .mic{width:38px;height:38px;border-radius:14px;display:grid;place-items:center;color:#e9683c;background:#fdeee3}
+#c .send{width:38px;height:38px;border-radius:14px;background:#e9683c;color:#fff;display:grid;place-items:center}
+#c .strip{right:20px;top:690px;gap:6px}
+#c .tag{background:#fffaf3;border:1px solid #efe3d2;border-radius:12px;padding:5px 9px;box-shadow:0 4px 12px rgba(90,60,30,.12);font-variant-numeric:tabular-nums;color:#3a2a20}
+#c .tag .k{display:block;font-size:10.5px;color:#9a7f6a;line-height:1.2}
+#c .tag .v{font:700 14px/1.25 -apple-system}
+#c .tag.warn{background:#fff4dc;border-color:#f2d58e}
+#c .tag.warn .k{color:#9a6b00}
+#c .panel{left:874px;top:24px;width:272px;border-radius:26px;padding:16px;color:#3a2a20}
+#c .pc{flex-direction:column;align-items:center;text-align:center;gap:2px;margin-bottom:10px}
+#c .pc .av{width:64px;height:64px;border-radius:22px}
+#c .pc .av img{width:56px}
+#c .wide{width:100%;justify-content:center;height:38px;margin-bottom:12px;border-radius:14px}
+#c .sizes{display:flex;gap:6px;margin-bottom:10px}
+#c .sizes div{flex:1;border:1px solid #efe3d2;border-radius:14px;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:6px;font-size:12px;color:#6b5444;background:#fff}
+#c .sizes .on{border:2px solid #e9683c;color:#3a2a20;font-weight:600}
+#c .sizes img{margin-bottom:2px}
+#c .tg{height:36px;padding:0 4px;gap:10px}
+#c .sw{width:36px;height:22px;border-radius:999px;background:#e9683c;position:relative}
+#c .sw::after{content:"";position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff}
+#c .sw.off{background:#e3d6c6}#c .sw.off::after{right:auto;left:2px}
+#c .it{height:34px;padding:0 4px;gap:10px;color:#4a372a}
+#c .it svg{color:#b08f78}
+#c .sep{height:1px;background:#efe3d2;margin:6px 0}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M14 10l6-6M14 10h5M14 10V5M10 14l-6 6M10 14H5M10 14v5"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M5 18l-1 3 4-2h9a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7"/></symbol>
+<symbol id="task" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></symbol>
+<symbol id="face" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 0 0 7 0"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 1 1 0 4"/></symbol>
+<symbol id="power" viewBox="0 0 24 24"><path d="M12 3v8M7 6a8 8 0 1 0 10 0"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+</defs></svg>
+
+<!-- ═════════════ A ═════════════ -->
+<section class="frame" id="a"><div class="wall"></div>
+<div class="cap">A · Kính lỏng<small>theo kiểu kính trong suốt của macOS 26, chữ của nhân vật không đóng khung</small></div>
+<div class="code">func feed() {<br>&nbsp;&nbsp;let r = sample()<br>&nbsp;&nbsp;buddy.show(r)<br>}<br><br>// TODO: cache<br>struct Reading {<br>&nbsp;&nbsp;var cpu: Double<br>&nbsp;&nbsp;var ram: Double<br>}</div>
+<div class="win glass chat">
+  <div class="row head"><img src="shots/2026-12-17-directions/screen.png"><div class="grow"><div class="name">Màn Hình</div><div class="model">Claude Haiku 5.5<svg class="i" style="width:13px;height:13px"><use href="#down"/></svg></div></div><div class="ib"><svg class="i"><use href="#more"/></svg></div><div class="ib"><svg class="i"><use href="#x"/></svg></div></div>
+  <div class="talk">
+    <div class="me">Máy đang thế nào?</div>
+    <div class="bot">Máy đang khoẻ: CPU <b>18%</b>, RAM <b>64%</b>, bộ nhớ không bị ép. Ổ đĩa còn <b>112 GB</b>. Hạn mức Claude đã dùng <b>34%</b> trong 5 giờ và <b>61%</b> trong tuần; theo nhịp này tuần sẽ cạn sớm khoảng 2 tiếng.</div>
+    <div class="me">Thu nhỏ bạn lại đi</div>
+    <div class="bot">Được, bấm Đổi là tôi nhỏ lại ngay.
+      <div class="row offer"><svg class="i"><use href="#shrink"/></svg><span class="t">Đổi cỡ nhân vật thành Nhỏ</span><span class="btn sec">Thôi</span><span class="btn pri">Đổi</span></div></div>
+  </div>
+  <div class="chips"><span class="chip">Máy đang thế nào?</span><span class="chip">Còn bao nhiêu hạn mức Claude?</span><span class="chip">Dev Tools làm được gì?</span></div>
+  <div class="row comp"><span class="ph">Hỏi gì đó… VD: Máy đang thế nào?</span><span class="mic"><svg class="i" style="width:18px;height:18px"><use href="#mic"/></svg></span><span class="send"><svg class="i"><use href="#up"/></svg></span></div>
+</div>
+<div class="win glass panel">
+  <div class="row who"><img src="shots/2026-12-17-directions/screen.png"><div><div style="font-weight:600;font-size:15px">Màn Hình</div><div class="sub">Đang rảnh · Claude Haiku 5.5</div></div></div>
+  <div class="btn pri wide row"><svg class="i"><use href="#chat"/></svg>Trò chuyện</div>
+  <div class="lbl">Cỡ</div><div class="seg"><span>To</span><span class="on">Vừa</span><span>Nhỏ</span></div>
+  <div class="row tg"><svg class="i"><use href="#bars"/></svg><span class="grow">Dải số liệu</span><span class="sw"></span></div>
+  <div class="row tg"><svg class="i"><use href="#bell"/></svg><span class="grow">Lời nhắc</span><span class="sw off"></span></div>
+  <div class="sep"></div>
+  <div class="row it hl"><svg class="i"><use href="#task"/></svg>Giao việc…</div>
+  <div class="row it"><svg class="i"><use href="#face"/></svg>Đổi nhân vật…</div>
+  <div class="row it"><svg class="i"><use href="#gear"/></svg>Cài đặt…</div>
+  <div class="sep"></div>
+  <div class="row it"><svg class="i"><use href="#power"/></svg>Tắt nhân vật</div>
+</div>
+<img class="buddy" src="shots/2026-12-17-directions/screen.png" style="left:960px;top:540px">
+<div class="win glass row strip"><span>14:05</span><span class="d"></span><span><span class="k">CPU</span>18%</span><span class="d"></span><span><span class="k">RAM</span>64%</span><span class="d"></span><span class="warn"><span class="k" style="color:inherit;opacity:.8">Claude</span>34% · 61%</span></div>
+</section>
+
+<!-- ═════════════ B ═════════════ -->
+<section class="frame" id="b"><div class="wall"></div>
+<div class="cap">B · Gọn, bàn phím trước<small>nền đặc, chữ số đơn cách, gõ phím là làm được hết</small></div>
+<div class="code">func feed() {<br>&nbsp;&nbsp;let r = sample()<br>&nbsp;&nbsp;buddy.show(r)<br>}<br><br>// TODO: cache<br>struct Reading {<br>&nbsp;&nbsp;var cpu: Double<br>&nbsp;&nbsp;var ram: Double<br>}</div>
+<div class="win solid chat">
+  <div class="row head"><img src="shots/2026-12-17-directions/screen.png"><span class="name">Màn Hình</span><span class="pill">haiku-5.5<svg class="i" style="width:12px;height:12px"><use href="#down"/></svg></span><span class="grow"></span><kbd>⌘K</kbd><kbd>esc</kbd></div>
+  <div class="talk">
+    <div class="msg"><span class="who">bạn</span><span class="txt">Máy đang thế nào?</span></div>
+    <div class="msg"><span class="who bt">màn hình</span><span class="txt">Máy đang khoẻ. CPU <span class="num">18%</span>, RAM <span class="num">64%</span>, bộ nhớ không bị ép, ổ đĩa còn <span class="num">112 GB</span>. Hạn mức Claude <span class="num">34%</span> / 5 giờ, <span class="num">61%</span> / tuần; theo nhịp này tuần sẽ cạn sớm khoảng 2 tiếng.</span></div>
+    <div class="msg"><span class="who">bạn</span><span class="txt">Thu nhỏ bạn lại đi</span></div>
+    <div class="msg"><span class="who bt">màn hình</span><span class="txt">Được, đổi cỡ ở đây:
+      <div class="row offer"><svg class="i"><use href="#shrink"/></svg><span class="t">Đổi cỡ nhân vật thành Nhỏ</span><kbd>esc Thôi</kbd><kbd class="ok">⏎ Đổi</kbd></div></span></div>
+  </div>
+  <div class="sugg">
+    <div class="row sg hl"><span class="slash">/</span><span class="grow">Máy đang thế nào?</span><kbd>⏎</kbd></div>
+    <div class="row sg"><span class="slash">/</span><span class="grow">Còn bao nhiêu hạn mức Claude?</span></div>
+    <div class="row sg"><span class="slash">/</span><span class="grow">Dev Tools làm được gì?</span></div>
+  </div>
+  <div class="row comp"><span class="prompt">›</span><span class="ph">Hỏi gì đó, hoặc gõ / để chọn câu soạn sẵn</span><span class="mic"><svg class="i"><use href="#mic"/></svg></span></div>
+  <div class="row hint"><span><kbd>⏎</kbd> gửi</span><span><kbd>⇧⏎</kbd> xuống dòng</span><span>giữ <kbd>⌥ Space</kbd> để nói</span></div>
+</div>
+<div class="win solid panel">
+  <div class="row search"><svg class="i"><use href="#search"/></svg><span class="grow">Gõ để tìm…</span><kbd>esc</kbd></div>
+  <div class="grp">Nhân vật</div>
+  <div class="row it hl"><svg class="i"><use href="#chat"/></svg><span class="grow">Trò chuyện</span><kbd>⏎</kbd></div>
+  <div class="row it"><svg class="i"><use href="#task"/></svg><span class="grow">Giao việc…</span><kbd>⌘T</kbd></div>
+  <div class="row it"><svg class="i"><use href="#face"/></svg><span class="grow">Đổi nhân vật…</span></div>
+  <div class="grp">Cỡ</div>
+  <div class="seg"><span>To</span><span class="on">Vừa</span><span>Nhỏ</span></div>
+  <div class="grp">Hiển thị</div>
+  <div class="row it"><span class="chk">✓</span><span class="grow">Dải số liệu</span></div>
+  <div class="row it"><span class="chk"></span><span class="grow">Lời nhắc</span></div>
+  <div class="grp">Khác</div>
+  <div class="row it"><svg class="i"><use href="#gear"/></svg><span class="grow">Cài đặt…</span><kbd>⌘,</kbd></div>
+  <div class="row it"><svg class="i"><use href="#power"/></svg><span class="grow">Tắt nhân vật</span></div>
+  <div class="row foot"><span><kbd>↑↓</kbd> chọn</span><span><kbd>⏎</kbd> mở</span></div>
+</div>
+<img class="buddy" src="shots/2026-12-17-directions/screen.png" style="left:960px;top:540px">
+<div class="win row strip"><span>14:05</span><span class="d">│</span><span><span class="k">cpu</span>18%</span><span class="d">│</span><span><span class="k">ram</span>64%</span><span class="d">│</span><span class="warn"><span class="k" style="color:inherit">claude</span>34·61%</span></div>
+</section>
+
+<!-- ═════════════ C ═════════════ -->
+<section class="frame" id="c"><div class="wall"></div>
+<div class="cap">C · Bạn đồng hành<small>sáng, ấm, màu lấy theo nhân vật, dải số thành thẻ nhỏ</small></div>
+<div class="code">func feed() {<br>&nbsp;&nbsp;let r = sample()<br>&nbsp;&nbsp;buddy.show(r)<br>}<br><br>// TODO: cache<br>struct Reading {<br>&nbsp;&nbsp;var cpu: Double<br>&nbsp;&nbsp;var ram: Double<br>}</div>
+<div class="win paper chat">
+  <div class="row head"><div class="av"><img src="shots/2026-12-17-directions/screen.png"></div><div class="grow"><div class="name">Màn Hình</div><div class="mood"><span class="dot"></span>Đang vui · Claude Haiku 5.5<svg class="i" style="width:13px;height:13px"><use href="#down"/></svg></div></div><div class="ib"><svg class="i"><use href="#more"/></svg></div><div class="ib"><svg class="i"><use href="#x"/></svg></div></div>
+  <div class="talk">
+    <div class="me">Máy đang thế nào?</div>
+    <div class="bot">Máy đang khoẻ nha: CPU 18%, RAM 64%, bộ nhớ không bị ép, ổ đĩa còn 112 GB. Hạn mức Claude đã dùng 34% trong 5 giờ, 61% trong tuần; cứ nhịp này thì tuần cạn sớm khoảng 2 tiếng.</div>
+    <div class="me">Thu nhỏ bạn lại đi</div>
+    <div class="bot">Được thôi! Bấm Đổi là tôi nhỏ lại.
+      <div class="row offer"><span class="ico"><svg class="i"><use href="#shrink"/></svg></span><span class="t">Đổi cỡ nhân vật thành Nhỏ</span><span class="btn sec">Để sau</span><span class="btn pri">Đổi</span></div></div>
+  </div>
+  <div class="chips"><span class="chip">Máy đang thế nào?</span><span class="chip">Còn bao nhiêu hạn mức Claude?</span><span class="chip">Dev Tools làm được gì?</span></div>
+  <div class="row comp"><span class="ph">Nói với Màn Hình… VD: Máy đang thế nào?</span><span class="mic"><svg class="i" style="width:18px;height:18px"><use href="#mic"/></svg></span><span class="send"><svg class="i"><use href="#up"/></svg></span></div>
+</div>
+<div class="win paper panel">
+  <div class="row pc"><div class="av"><img src="shots/2026-12-17-directions/screen.png"></div><div style="font-weight:700;font-size:16px">Màn Hình</div><div class="mood" style="justify-content:center"><span class="dot"></span>Đang vui</div></div>
+  <div class="btn pri wide row"><svg class="i"><use href="#chat"/></svg>Trò chuyện</div>
+  <div class="sizes"><div><img src="shots/2026-12-17-directions/screen.png" width="34">To</div><div class="on"><img src="shots/2026-12-17-directions/screen.png" width="26">Vừa</div><div><img src="shots/2026-12-17-directions/screen.png" width="18">Nhỏ</div></div>
+  <div class="row tg"><svg class="i" style="color:#b08f78"><use href="#bars"/></svg><span class="grow">Dải số liệu</span><span class="sw"></span></div>
+  <div class="row tg"><svg class="i" style="color:#b08f78"><use href="#bell"/></svg><span class="grow">Lời nhắc</span><span class="sw off"></span></div>
+  <div class="sep"></div>
+  <div class="row it"><svg class="i"><use href="#task"/></svg>Giao việc…</div>
+  <div class="row it"><svg class="i"><use href="#face"/></svg>Đổi nhân vật…</div>
+  <div class="row it"><svg class="i"><use href="#gear"/></svg>Cài đặt…</div>
+  <div class="row it"><svg class="i"><use href="#power"/></svg>Tắt nhân vật</div>
+</div>
+<img class="buddy" src="shots/2026-12-17-directions/screen.png" style="left:940px;top:572px;width:118px">
+<div class="win row strip"><div class="tag"><span class="k">Th 5 17/12</span><span class="v">14:05</span></div><div class="tag"><span class="k">CPU</span><span class="v">18%</span></div><div class="tag"><span class="k">RAM</span><span class="v">64%</span></div><div class="tag warn"><span class="k">Claude · cạn sớm</span><span class="v">34% · 61%</span></div></div>
+</section>
+</body></html>

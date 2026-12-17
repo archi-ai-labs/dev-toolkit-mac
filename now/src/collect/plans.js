@@ -1,5 +1,7 @@
 import fs from 'node:fs/promises';
 import { CLAUDE_PROFILE } from '../config.js';
+import { readCursorEmail } from './cursor.js';
+import { agAccountEmail, agStoredEmail } from './agquota.js';
 
 /**
  * Ba công cụ đang trả tiền hằng tháng đứng ở BẬC GÓI nào.
@@ -66,6 +68,14 @@ export function parseClaudeTier(raw) {
  * và bậc thật nằm ở trường tổ chức — nên thứ tự này KHÔNG kiểm tra được bằng dữ liệu ở
  * đây, nó đến từ nghĩa của hai cái tên. Đọc phòng thủ: hỏng thì trả `null`, không ném.
  */
+/** Danh tính tối thiểu để nhận ra tài khoản: email, tên tổ chức. Chuỗi rỗng là `null`. */
+export function accountOf(acc) {
+  const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const email = str(acc?.emailAddress);
+  if (!email) return null;
+  return { email, org: str(acc?.organizationName), orgType: str(acc?.organizationType) };
+}
+
 export async function collectClaudePlan() {
   let acc;
   try {
@@ -91,6 +101,9 @@ export async function collectClaudePlan() {
     // Khối này do Claude Code làm mới, không phải dashboard. Cũ tới mức nào là chuyện
     // dashboard không điều khiển được, nên nó phải NÓI RA thay vì im lặng tin.
     fetchedAt: Number.isFinite(acc.profileFetchedAt) ? acc.profileFetchedAt : null,
+    // Tài khoản đang đăng nhập Claude Code: gói này là CỦA AI. Máy có nhiều tài khoản (cá nhân,
+    // công ty) thì đây là chỗ duy nhất biết con số hạn mức đang tính cho tài khoản nào.
+    account: accountOf(acc),
   };
 }
 
@@ -131,9 +144,10 @@ export function agPlan(agQuota) {
 
 /** Cả ba bậc gói, gom về một chỗ để giao diện không phải tự nhớ nguồn nào đọc kiểu gì. */
 export async function collectPlans({ cursor, agQuota }) {
+  const withEmail = (p, email) => (p.ok && email ? { ...p, account: { email } } : p);
   return {
     claude: await collectClaudePlan().catch(() => ({ ok: false, reason: 'broken' })),
-    cursor: cursorPlan(cursor),
-    antigravity: agPlan(agQuota),
+    cursor: withEmail(cursorPlan(cursor), cursor?.ok ? await readCursorEmail().catch(() => null) : null),
+    antigravity: withEmail(agPlan(agQuota), agAccountEmail() ?? (await agStoredEmail())),
   };
 }

@@ -1,0 +1,125 @@
+import Foundation
+
+// The small strip of numbers beside the buddy. Pure: the app hands in what it already measured. Tested in Tests/Buddy.
+
+/// What the app knows at this moment. nil: not known, shown as a dash.
+struct BuddyReading: Equatable {
+    var cpu: Double?, ram: Double?
+    /// macOS's own verdict on memory: 1 normal, 2 warning, 4 critical.
+    var pressure = 1
+    var battery: Int?, onAC = false
+    var down: Double?, up: Double?          // bytes per second
+    var diskFree: Double?                   // bytes
+    /// Claude quota as the menu bar writes it: 5 hours · 7 days. `quotaShort`: at this pace the week runs out early.
+    var quota: String?, quotaFresh = true, quotaShort = false
+    /// Claude sessions that finished their turn and wait for the person.
+    var waiting: Int?
+}
+
+enum InfoItem: String, CaseIterable {
+    case clock, cpu, ram, battery, network, disk, quota, sessions
+    static let most = 4
+    static let usual: [InfoItem] = [.clock, .cpu, .ram]
+
+    var name: String {
+        switch self {
+        case .clock: L("Time and date", "Giờ và ngày")
+        case .cpu: "CPU"
+        case .ram: "RAM"
+        case .battery: L("Battery", "Pin")
+        case .network: L("Network speed", "Tốc độ mạng")
+        case .disk: L("Free disk space", "Ổ đĩa còn trống")
+        case .quota: L("Claude quota (5 hours · 7 days)", "Hạn mức Claude (5 giờ · 7 ngày)")
+        case .sessions: L("Claude sessions waiting for you", "Phiên Claude chờ bạn")
+        }
+    }
+
+    /// Saved names to items, in the order they are listed; unknown ones and those past the limit are dropped.
+    static func read(_ saved: [String]?) -> [InfoItem] {
+        guard let saved else { return usual }
+        return Array(allCases.filter { saved.contains($0.rawValue) }.prefix(most))
+    }
+}
+
+enum InfoStyle: String, CaseIterable {
+    case line, card, big
+    var name: String {
+        switch self {
+        case .line: L("One line", "Một dòng")
+        case .card: L("Small table", "Bảng nhỏ")
+        case .big: L("Big number", "Số to")
+        }
+    }
+    var about: String {
+        switch self {
+        case .line: L("everything side by side", "các mục nằm cạnh nhau")
+        case .card: L("one row each, with bars", "mỗi mục một hàng, có thanh mức")
+        case .big: L("the first item large, the rest below", "mục đầu hiện to, các mục khác ở dưới")
+        }
+    }
+}
+
+struct InfoRow: Equatable, Identifiable {
+    enum Tone { case normal, warn, dim }
+    var item: InfoItem, label: String, value: String
+    var more: String?          // only where there is room
+    var share: Double?         // 0...1, drawn as a bar
+    var tone = Tone.normal
+    var id: InfoItem { item }
+
+    static func rows(_ items: [InfoItem], _ r: BuddyReading, now: Date, calendar: Calendar = .current) -> [InfoRow] {
+        func percent(_ v: Double?) -> String { v.map { Fmt.percent($0) } ?? "—" }
+        func part(_ v: Double?) -> Double? { v.map { min(max($0 / 100, 0), 1) } }
+        return items.map { item in
+            switch item {
+            case .clock:
+                let c = calendar.dateComponents([.hour, .minute, .day, .month, .weekday], from: now), d = (c.weekday ?? 1) - 1
+                let day = L(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d], ["CN", "Th 2", "Th 3", "Th 4", "Th 5", "Th 6", "Th 7"][d])
+                return InfoRow(item: item, label: day + String(format: " %02d/%02d", c.day ?? 0, c.month ?? 0), value: String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0))
+            case .cpu: return InfoRow(item: item, label: "CPU", value: percent(r.cpu), share: part(r.cpu), tone: r.cpu == nil ? .dim : .normal)
+            case .ram: return InfoRow(item: item, label: "RAM", value: percent(r.ram), share: part(r.ram), tone: r.ram == nil ? .dim : r.pressure >= 2 ? .warn : .normal)
+            case .battery:
+                // The same 20% at which macOS warns.
+                return InfoRow(item: item, label: r.onAC && r.battery != nil ? L("Battery, plugged in", "Pin, cắm sạc") : L("Battery", "Pin"), value: r.battery.map { "\($0)%" } ?? "—",
+                               share: r.battery.map { Double($0) / 100 }, tone: r.battery == nil ? .dim : !r.onAC && r.battery! <= 20 ? .warn : .normal)
+            case .network:
+                return InfoRow(item: item, label: L("Network", "Mạng"), value: r.down.map { "↓ " + Fmt.rate($0) } ?? "—", more: r.up.map { "↑ " + Fmt.rate($0) }, tone: r.down == nil ? .dim : .normal)
+            case .disk: return InfoRow(item: item, label: L("Disk free", "Ổ đĩa trống"), value: r.diskFree.map { Fmt.bytes($0) } ?? "—", tone: r.diskFree == nil ? .dim : .normal)
+            case .quota: return InfoRow(item: item, label: "Claude", value: r.quota ?? "—", tone: r.quota == nil || !r.quotaFresh ? .dim : r.quotaShort ? .warn : .normal)
+            case .sessions: return InfoRow(item: item, label: L("Waiting for you", "Phiên chờ bạn"), value: r.waiting.map(String.init) ?? "—", tone: r.waiting == nil ? .dim : r.waiting! > 0 ? .warn : .normal)
+            }
+        }
+    }
+}
+
+/// Where the strip, the bubble and the chat go around the buddy. Pure. Tested in Tests/Buddy.
+enum BesidePlace {
+    /// Under the feet when there is room, otherwise over the head.
+    static func strip(_ s: CGSize, buddy b: CGRect, area: CGRect) -> CGRect {
+        let y = b.minY - s.height - 2 >= area.minY + 2 ? b.minY - s.height - 2 : min(b.maxY + 2, area.maxY - s.height - 4)
+        return CGRect(x: clamp(b.midX - s.width / 2, area.minX + 8, area.maxX - s.width - 8), y: y, width: s.width, height: s.height)
+    }
+    /// Over the head, and over the strip if that is there; beside the buddy when the top of the screen is too near.
+    static func bubble(_ s: CGSize, buddy b: CGRect, strip: CGRect?, area: CGRect) -> (frame: CGRect, tail: CGFloat?) {
+        let top = max(b.maxY, strip.map { $0.minY > b.midY ? $0.maxY + 2 : b.maxY } ?? b.maxY)
+        if top + s.height <= area.maxY - 4 {
+            let x = clamp(b.midX - s.width / 2, area.minX + 8, area.maxX - s.width - 8)
+            return (CGRect(x: x, y: top, width: s.width, height: s.height), clamp(b.midX - x, 24, s.width - 24))
+        }
+        let y = clamp(b.maxY - s.height - 10, area.minY + 8, area.maxY - s.height - 4)
+        // A small buddy is shorter than the bubble, which then reaches down to the strip: stand clear of both.
+        let near = strip.flatMap { $0.minY < y + s.height && $0.maxY > y ? $0 : nil }
+        let left = min(b.minX, near?.minX ?? b.minX) - s.width - 4, x = left >= area.minX + 8 ? left : max(b.maxX, near?.maxX ?? b.maxX) + 4
+        return (CGRect(x: x, y: y, width: s.width, height: s.height), nil)
+    }
+    /// Left of the buddy and of its strip, or right of them when there is no room.
+    static func chat(_ s: CGSize, buddy b: CGRect, strip: CGRect?, area: CGRect) -> CGPoint {
+        let y = clamp(b.minY + 12, area.minY + 8, area.maxY - s.height - 8)
+        // Only a strip the chat would actually run into pushes it further away.
+        let near = strip.flatMap { $0.minY < y + s.height && $0.maxY > y ? $0 : nil }
+        var x = min(b.minX + 8, near.map { $0.minX - 6 } ?? .infinity) - s.width
+        if x < area.minX + 8 { x = max(b.maxX - 8, near.map { $0.maxX + 6 } ?? -.infinity) }
+        return CGPoint(x: clamp(x, area.minX + 8, area.maxX - s.width - 8), y: y)
+    }
+    private static func clamp(_ v: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat { min(max(v, low), max(low, high)) }
+}

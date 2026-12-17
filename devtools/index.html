@@ -511,7 +511,7 @@ body[data-tab=json] #json{display:flex}
 /* NOW tab: the app lays its own web view (now/public/popover.html, served by now/server.js) over this area.
    An iframe cannot show it: WebKit leaves an http frame inside this file:// page blank. The page here only
    carries the states shown before that view is up: loading, and server down. */
-body[data-tab=now] #now,body[data-tab=nowsess] #now,body[data-tab=playground] #now{display:block;height:100%}
+body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 .now-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute)}
 .now-state p{margin:0;max-width:44ch}
 .now-acts{display:flex;gap:8px}
@@ -643,6 +643,47 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .ai-dlg .seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 18%,transparent)}
 .ai-field-err{margin:4px 0 0;color:var(--bad);font-size:12.5px}
 .ai-dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+/* Models on the port */
+.ai-scene [data-hub]{cursor:pointer}
+.ai-dlg.aim{width:min(760px,calc(100vw - 32px))}
+
+.aim-src{border-top:1px solid var(--line);padding:12px 0 4px}
+.aim-src:first-child{border-top:0;padding-top:4px}
+.aim-h{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:13.5px;font-weight:650}
+.aim-h .ai-logo{flex:none}
+.aim-src .ai-st{margin:0 0 8px;font-size:12.5px;color:var(--mute)}
+.aim-src .ai-st.warn{color:var(--warn)}
+.aim-src .ai-st.wait::before{background:none;border:1.5px solid var(--faint);border-radius:50%;box-sizing:border-box}
+.aim-row{display:grid;grid-template-columns:minmax(0,1.4fr) 14px minmax(0,1fr) 86px 28px 28px;align-items:center;gap:6px;margin:0 0 6px}
+.aim-row .inp{margin:0;font:12.5px var(--mono);min-width:0}
+.aim-arrow{color:var(--faint);font-size:12px}
+.aim-up{font:12px var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aim-tag{font-size:11.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.aim-tag.ok{color:var(--ok)}
+.aim-tag.warn{color:var(--warn)}
+.ai-dlg .btn:disabled{opacity:.45;cursor:default}
+.aim-ib{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:7px;background:none;color:var(--mute);cursor:pointer}
+.aim-ib:hover{background:var(--chip);color:var(--ink)}
+.aim-ib[aria-disabled=true]{opacity:.4;cursor:default}
+.aim-ib.del:not([aria-disabled=true]):hover{color:var(--bad)}
+.aim-ib:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.aim-err{grid-column:1/-1;margin:-2px 0 4px;color:var(--bad);font-size:12px}
+.aim-note{margin:0 0 6px;font-size:12.5px;color:var(--mute)}
+.aim-note code{font:12px var(--mono);color:var(--ink)}
+.aim-pick{margin:4px 0 6px;padding:8px;border:1px solid var(--line);border-radius:10px}
+.aim-qrow{display:flex;gap:6px;align-items:center;margin:0 0 6px}
+.aim-qrow .inp{flex:1;min-width:0;margin:0}
+.aim-free{white-space:nowrap}
+.aim-free[aria-pressed=true]{background:var(--chip);font-weight:650}
+.aim-mname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aim-freetag{flex:none;font:11px var(--sans);color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:0 6px}
+.aim-pick ul{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto}
+.aim-pick li button{display:flex;align-items:center;gap:6px;width:100%;min-height:28px;padding:3px 6px;border:0;border-radius:6px;background:none;color:var(--ink);font:12px var(--mono);text-align:left;cursor:pointer}
+.aim-pick li button:hover,.aim-pick li button:focus-visible{background:var(--chip)}
+.aim-pick li button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.aim-pick li button .i{flex:none;color:var(--mute)}
+.aim-pick .aim-more{margin:4px 6px 0;font-size:12px;color:var(--mute)}
+@media (max-width:640px){.aim-row{grid-template-columns:minmax(0,1fr) auto 28px 28px}.aim-row .inp{grid-column:1/3}.aim-arrow{display:none}.aim-up{grid-column:1;grid-row:2}.aim-tag{grid-column:2/5;grid-row:2}}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 @media (prefers-color-scheme:dark){.btn.danger{color:#1a120f}}
 @media (max-width:720px){.ai-picks{grid-template-columns:1fr}}
@@ -1021,7 +1062,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
 #set .set-block{display:none}
-#set[data-sec=app] #set-app,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem{display:block}
+#set[data-sec=app] #set-app,#set[data-sec=lab] #set-lab,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem{display:block}
 /* Settings › Usage: insight → numbers → daily chart → breakdowns → tables (analytics-order). Numbers only, no text the user selected. */
 .us-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .us-head h2{margin:0 auto 0 0}
@@ -1052,7 +1093,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .us-note{margin:8px 0 0;font-size:12px;color:var(--mute)}
 .set-block{margin:0;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card)}
 .set-block h2{margin:0 0 4px;font-size:15px;font-weight:650}
-#set-app,#set-about,#set-mem{padding-block:0}
+#set-app,#set-about,#set-lab,#set-mem{padding-block:0}
 #set-mem{margin-bottom:12px}
 #set-mem .set-err{margin:0 0 12px}
 .mem-row{display:flex;align-items:center;gap:14px;padding:8px 0}
@@ -1066,6 +1107,52 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .mem-row .n[data-q]{color:var(--mute);font-family:var(--sans);font-size:12px}
 .mem-row .sp{flex:none;width:32px}
 #set-app .set-err{margin:2px 0 8px}
+#set-lab .krow2[hidden],#set-lab .set-choice[hidden]{display:none}
+#set-lab .set-choice{margin-top:8px}
+#set-lab:not([data-sub]) .kblk[data-lab],#set-lab[data-sub] .kblk:not([data-lab]){display:none}
+#set-lab[data-sub=look] .kblk[data-lab]:not([data-lab=look]),#set-lab[data-sub=strip] .kblk[data-lab]:not([data-lab=strip]),#set-lab[data-sub=remind] .kblk[data-lab]:not([data-lab=remind]),#set-lab[data-sub=chat] .kblk[data-lab]:not([data-lab=chat]),#set-lab[data-sub=task] .kblk[data-lab]:not([data-lab=task]){display:none}
+#set-lab .lab-back{display:none;align-items:center;gap:12px;padding:14px 0 4px}
+#set-lab[data-sub] .lab-back{display:flex}
+#set-lab .lab-back h2{margin:0}
+#set-lab[data-sub] .kblk[data-lab]{border-top:0}
+#set-lab[data-sub] .kblk[data-lab]~.kblk[data-lab]{border-top:1px solid var(--rule)}
+.lab-ai{display:flex;align-items:center;gap:10px;min-height:40px;padding:2px 0}
+.lab-ai-mark{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:13px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.lab-ai-name{flex:none;font-weight:600}
+.lab-ai-st{flex:1;min-width:0;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab-ai-on{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--mute)}
+.lab-ai-on .i{width:14px;height:14px}
+.lab-more,.lab-go{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.lab-more{color:var(--mute);font-size:13px}
+.lab-go .kt{flex:none}
+.lab-go .kfx{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab-ch{color:var(--mute);font-size:18px;line-height:1}
+.lab-go:hover .kt,.lab-more:hover{text-decoration:underline}
+.lab-go:focus-visible,.lab-more:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+#set-lab .krow2 .set-choice{margin:0 0 0 auto}
+#set-lab #labTints+.krow2{margin-top:12px}
+#set-lab #labStyles{margin-top:12px}
+#set-lab .lab-lbl{display:block;margin:16px 0 6px;font-size:13px;font-weight:600}
+#set-lab .lab-txt{display:block;width:100%;max-width:66ch;box-sizing:border-box;resize:vertical;font:13px/1.5 var(--sans,inherit)}
+#set-lab .lab-count{margin:4px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#set-lab .lab-reset{margin-left:auto}
+#set-lab .lab-mem{list-style:none;margin:8px 0 0;padding:0;max-width:66ch;display:grid;gap:4px}
+#set-lab .lab-mem li{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;border:1px solid var(--line);border-radius:var(--r-ctrl);font-size:13px}
+#set-lab .lab-mem li span{flex:1;min-width:0;overflow-wrap:anywhere}
+#set-lab .lab-mem li.none{border-style:dashed;color:var(--mute);padding:8px 10px}
+#set-lab .set-choice button[aria-disabled=true]{opacity:.5;cursor:default}
+#set-lab .looks{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}
+#set-lab .looks.tints{grid-template-columns:repeat(4,minmax(0,120px));margin-top:8px}
+#set-lab .looks .tn{padding-inline:8px;gap:2px;white-space:nowrap}
+#set-lab .looks img{display:block;width:72px;max-width:90%;height:auto;margin:6px auto 2px}
+#set-lab .looks .tn,#set-lab .models .tn{border-top:0;font-size:13px;padding-top:4px}
+#set-lab .models{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+#set-lab .models .tn{overflow-wrap:anywhere}
+#set-lab .models .ab{padding:0 10px 8px;font-size:12px;color:var(--mute)}
+#set-lab .us-note{margin:0 0 12px;max-width:66ch;font-size:13px}
+.lab-port{max-width:240px}
+.lab-code{display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.lab-code code{overflow-wrap:anywhere}
 #set-about .set-err{margin:0 0 14px}
 .set-err .btn{margin-left:8px;color:var(--ink)}
 .set-err[data-s=wait]{color:var(--warn)}
@@ -1326,7 +1413,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#now" data-tab="now" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>Overview</a>
   <a href="#sessions" data-tab="nowsess" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Sessions<span class="cnt" id="sessNav"></span></a>
   <a href="#ai-port" data-tab="aiport" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>AI port</a>
-  <a href="#playground" data-tab="playground" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Playground</a>
   <a href="#system" data-tab="sys" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg>System</a>
   <a href="#ports" data-tab="ports" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Open ports<span class="cnt" id="portsNav"></span></a>
   <a href="#health" data-tab="health" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Health<span class="cnt" id="healthNav"></span></a>
@@ -1339,6 +1425,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="gate" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Default gateway</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="usage" hidden><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Usage</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="lab" id="navLab" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Experimental</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="about" id="navAbout" hidden><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>About<span class="cnt" id="updNav"></span></a>
 </nav>
 <div class="content" id="content">
@@ -1641,7 +1728,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 </main>
 
 <main id="aiport" class="view page">
-  <section class="hero pg" id="h-aiport"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-now)"/></svg><div class="hero-top"><button type="button" class="btn sm" id="aiCopy" disabled><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Copy address</button><button type="button" class="btn sm pri" id="aiAdd" disabled><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add node…</button></div><h1><b>AI port</b> · <span data-hl>Plugged in</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <section class="hero pg" id="h-aiport"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-now)"/></svg><div class="hero-top"><button type="button" class="btn sm" id="aiCopy" disabled><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Copy address</button><button type="button" class="btn sm" id="aiModels" disabled><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>Models…</button><button type="button" class="btn sm pri" id="aiAdd" disabled><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add node…</button></div><h1><b>AI port</b> · <span data-hl>Plugged in</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div id="aiMsg" role="status"></div>
   <p class="vh" id="aiLead">Plugged nodes stand on the rack, wired to the port. The others wait on the shelf in front.</p>
   <div class="ai-d" id="aiBoard">
@@ -1748,6 +1835,18 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </form>
   </div>
 </div>
+<div class="ai-back" id="aiModelsBack" hidden>
+  <div class="ai-dlg aim" id="aiModelsDlg" role="dialog" aria-modal="true" aria-labelledby="aiModelsTitle">
+    <h2 id="aiModelsTitle">Models on the port</h2>
+    <p class="help" id="aiModelsLead">Callers use the name on the left. The port asks each source for its list once, then at most once an hour.</p>
+    <div id="aiModelsBody"></div>
+    <p class="help" id="aiModelsHint" role="status"></p>
+    <div class="ai-dlg-acts">
+      <button type="button" class="btn" id="aiModelsClose">Close</button>
+      <button type="button" class="btn pri" id="aiModelsSave" disabled>Save</button>
+    </div>
+  </div>
+</div>
 <div class="ai-back" id="hlDetBack" hidden>
   <div class="ai-dlg" id="hlDet" role="dialog" aria-modal="true" aria-labelledby="hlDetTitle">
     <h2 class="hl-det-h"><span id="hlDetIc" aria-hidden="true"></span><span id="hlDetTitle"></span></h2>
@@ -1839,6 +1938,93 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <div class="krow2"><label class="kt" for="appLogin">Open when the Mac starts</label><span class="kfx" id="appLoginFx" hidden>waiting for your OK in System Settings</span><button class="tgl" type="button" role="switch" aria-checked="false" id="appLogin"></button></div>
       <div class="krow2"><span class="kt">Open again after quitting</span><span class="kfx"><kbd data-no-tr>⌘</kbd><kbd data-no-tr>Space</kbd><span>then type</span><b data-no-tr>Dev Tools</b></span></div>
       <div class="krow2"><span class="kt"><span class="tipped" tabindex="0" data-tip="Quit closes the menu bar app.&#10;The NOW server and Mac Health readings keep running.&#10;Turn off completely stops those too.">Quit</span></span><button type="button" class="btn sm" id="appQuit">Quit Dev Tools</button><button type="button" class="btn sm" id="appOff">Turn off completely…</button></div>
+    </div>
+  </section>
+  <section class="set-block" id="set-lab" aria-labelledby="setLabH">
+    <div class="lab-back" id="labBack"><button type="button" class="btn sm" id="labBackBtn"><span aria-hidden="true">‹</span><span>Floating buddy</span></button><h2 id="labSubH" data-no-tr></h2></div>
+    <div class="kblk">
+      <h2 id="setLabH">Floating buddy</h2>
+      <p class="us-note">An idea we are trying out. It may change or go away, and you can switch it off at any time: nothing of it keeps running.</p>
+      <div class="krow2"><label class="kt" for="buddyOn">Show the buddy on screen</label><span class="kfx">its eyes follow the pointer; click it to chat</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyOn"></button></div>
+      <div class="krow2"><span class="kt">What it needs</span><span class="kfx">nothing; an AI is up to you</span></div>
+    </div>
+    <div class="kblk">
+      <h2 id="labAIH">AI that answers</h2>
+      <div id="labAI" role="list" aria-labelledby="labAIH" data-no-tr></div>
+      <button type="button" class="lab-more" id="labAIMore" aria-expanded="false" data-no-tr hidden></button>
+      <div id="labAIRest" role="list" data-no-tr hidden></div>
+      <p class="set-err" id="labModelErr" role="alert" hidden></p>
+    </div>
+    <div class="kblk lab-nav" id="labNav">
+      <button type="button" class="lab-go" data-go="look"><span class="kt">Character and look</span><span class="kfx">character, color, size, windows</span><span class="lab-ch" aria-hidden="true">›</span></button>
+      <button type="button" class="lab-go" data-go="strip"><span class="kt">Strip of numbers</span><span class="kfx">beside the buddy</span><span class="lab-ch" aria-hidden="true">›</span></button>
+      <button type="button" class="lab-go" data-go="remind"><span class="kt">Reminders and liveliness</span><span class="kfx">what it says, how often, ports</span><span class="lab-ch" aria-hidden="true">›</span></button>
+      <button type="button" class="lab-go" data-go="chat"><span class="kt">What the chat knows</span><span class="kfx">readings, instructions, memory</span><span class="lab-ch" aria-hidden="true">›</span></button>
+      <button type="button" class="lab-go" data-go="task"><span class="kt">Tasks on this Mac</span><span class="kfx">mouse and keyboard, after you approve</span><span class="lab-ch" aria-hidden="true">›</span></button>
+    </div>
+    <div class="kblk" data-lab="look">
+      <h2 id="labLooksH">Character</h2>
+      <div class="themes looks" id="labLooks" role="radiogroup" aria-labelledby="labLooksH" data-no-tr></div>
+      <div class="themes looks tints" id="labTints" role="radiogroup" aria-label="Color" data-no-tr></div>
+      <div class="krow2"><span class="kt" id="labSizesH">Size</span><div class="set-choice" id="labSizes" role="radiogroup" aria-labelledby="labSizesH" data-no-tr></div></div>
+    </div>
+    <div class="kblk" data-lab="look">
+      <h2 id="labThemesH">Look of its windows</h2>
+      <p class="us-note">The chat, the strip, the bubble and the right-click panel. Also in the panel: right-click the buddy, then Look.</p>
+      <div class="themes models" id="labThemes" role="radiogroup" aria-labelledby="labThemesH" data-no-tr></div>
+    </div>
+    <div class="kblk" data-lab="strip">
+      <h2>Information beside the buddy</h2>
+      <div class="krow2"><label class="kt" for="buddyInfo">Show a small strip of numbers</label><span class="kfx" id="buddyInfoFx">switch the buddy on first</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyInfo"></button></div>
+      <div id="labInfo" hidden>
+        <p class="us-note" id="labItemsNote"></p>
+        <div class="set-choice" id="labItems" role="group" aria-labelledby="labItemsNote" data-no-tr></div>
+        <div class="themes models" id="labStyles" role="radiogroup" aria-label="Style" data-no-tr></div>
+      </div>
+    </div>
+    <div class="kblk" data-lab="remind">
+      <h2>Reminders</h2>
+      <p class="us-note">A speech bubble when something needs you, with no sound. Never during a task or an answer, and spaced by how lively it is (below), except for Claude sessions. It goes away by itself after 10 seconds. macOS notifications keep their own switches in General.</p>
+      <div class="krow2"><label class="kt" for="buddyNews">Let the buddy remind me</label><span class="kfx" id="buddyNewsFx">switch the buddy on first</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyNews"></button></div>
+      <div class="set-choice" id="labTopics" role="group" aria-label="Remind me about" data-no-tr hidden></div>
+    </div>
+    <div class="kblk" data-lab="remind">
+      <h2 id="labEnergyH">How lively it is</h2>
+      <p class="us-note">Who started something decides. What you asked for (a finished command, your reminders, the focus timer, something you drop on it) comes at every level, and so does what needs you (a waiting Claude session, memory almost full, a watched port). The level decides only the rest. It waits while you type, are away, on a call or showing slides; and what you close three times in a row stays quiet for a day.</p>
+      <div class="themes models" id="labEnergy" role="radiogroup" aria-labelledby="labEnergyH" data-no-tr></div>
+      <div class="krow2"><label class="kt" for="buddyPerch">Sit on the window I work in</label><span class="kfx" id="buddyPerchFx">Lively only</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyPerch"></button></div>
+      <label class="kt lab-lbl" for="labPorts">Ports to watch</label>
+      <input class="inp lab-port" id="labPorts" inputmode="numeric" spellcheck="false" placeholder="e.g. 3000, 5173">
+      <p class="us-note lab-count">It says when a server on one of these starts or stops. Up to 8, separated by commas.</p>
+      <h3 class="lab-lbl" id="labDoneH">Hear when a long command finishes</h3>
+      <p class="us-note">Add this to the end of the command in Terminal. Dev Tools stays in the background; only the title and whether it failed are passed on.</p>
+      <div class="lab-code"><code id="labDone" data-no-tr>; open -g "devtools://buddy/done?code=$?&amp;title=npm%20test"</code><button type="button" class="btn sm" id="labDoneCopy">Copy</button></div>
+      <h3 class="lab-lbl" id="labMutedH" hidden>Quiet for a day because you closed them</h3>
+      <ul class="lab-mem" id="labMuted" aria-labelledby="labMutedH" data-no-tr hidden></ul>
+    </div>
+    <div class="kblk" data-lab="chat">
+      <h2>What the chat knows</h2>
+      <p class="us-note">With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Tools when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.</p>
+      <div class="krow2"><label class="kt" for="buddyKnowsMac">Tell it how the Mac is doing</label><span class="kfx">readings with each question, lookups when needed</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyKnowsMac"></button></div>
+      <div class="krow2"><label class="kt" for="buddyChanges">Let it offer to change these settings</label><span class="kfx">a button under the answer; nothing changes until you press it</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyChanges"></button></div>
+      <div class="krow2"><label class="kt" for="buddyKeepChat">Keep the chat</label><span class="kfx">on this Mac only; switching it off deletes what was kept</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyKeepChat"></button></div>
+      <label class="kt lab-lbl" for="labInstr">Instructions for every answer</label>
+      <textarea class="inp lab-txt" id="labInstr" rows="3" spellcheck="false" placeholder="e.g. Answer briefly. I write iOS apps in Swift."></textarea>
+      <p class="us-note lab-count" id="labInstrCount" aria-live="polite" data-no-tr></p>
+      <label class="kt lab-lbl" for="labPresets">Questions at hand</label>
+      <textarea class="inp lab-txt" id="labPresets" rows="4" spellcheck="false" placeholder="e.g. How is the Mac doing?"></textarea>
+      <p class="us-note lab-count">One per line, up to 8. A click on one in the chat asks it.<button type="button" class="btn sm lab-reset" id="labPresetsReset">Back to the defaults</button></p>
+      <h3 class="lab-lbl" id="labMemH">What it remembers about you</h3>
+      <p class="us-note">Only what you asked it to remember and then pressed Remember for. Up to 30 things, sent with each question.</p>
+      <ul class="lab-mem" id="labMem" aria-labelledby="labMemH" data-no-tr></ul>
+      <p class="us-note" id="labMemUndo" role="status" data-no-tr hidden></p>
+    </div>
+    <div class="kblk" data-lab="task">
+      <h2>Let it do tasks on this Mac</h2>
+      <p class="us-note">You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.</p>
+      <div class="krow2"><label class="kt" for="buddyAgent">Allow tasks</label><span class="kfx" id="buddyAgentFx">switch the buddy on first</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyAgent"></button></div>
+      <div class="krow2" id="labScreen" hidden><span class="kt">Screen Recording</span><span class="kfx">looks at the screen, only during a task you approved</span><span class="gstat" id="scStat"></span><button type="button" class="btn sm" id="scGrant">Grant access…</button></div>
+      <div class="krow2" id="labControl" hidden><span class="kt">Accessibility</span><span class="kfx">clicks, types, and reads what a button says before pressing it</span><span class="gstat" id="labAxStat"></span><button type="button" class="btn sm" id="labAxGrant">Grant access…</button></div>
     </div>
   </section>
   <section class="set-block" id="set-about" aria-labelledby="setAboutH">
@@ -2109,6 +2295,70 @@ const VI_STATIC = {
   "your data and keys stay": "dữ liệu và khoá được giữ lại",
   "Remove Dev Tools…": "Gỡ Dev Tools…",
   "Permissions": "Quyền",
+  "Experimental": "Thử nghiệm",
+  "Floating buddy": "Nhân vật nổi",
+  "An idea we are trying out. It may change or go away, and you can switch it off at any time: nothing of it keeps running.": "Đây là ý tưởng đang thử. Nó có thể thay đổi hoặc bị bỏ, và bạn tắt lúc nào cũng được: tắt rồi thì không còn gì chạy ngầm.",
+  "Character": "Nhân vật",
+  "Color": "Màu",
+  "Size": "Cỡ",
+  "Information beside the buddy": "Thông tin bên cạnh nhân vật",
+  "Show a small strip of numbers": "Hiện dải số liệu nhỏ",
+  "Style": "Kiểu hiển thị",
+  "Reminders": "Lời nhắc",
+  "A speech bubble when something needs you, with no sound. Never during a task or an answer, and spaced by how lively it is (below), except for Claude sessions. It goes away by itself after 10 seconds. macOS notifications keep their own switches in General.": "Bong bóng thoại khi có việc cần bạn để ý, không phát tiếng. Không chen ngang lúc đang trả lời hay làm việc. Mỗi lời nhắc tự tắt sau 10 giây; cách nhau bao lâu tuỳ mức năng nổ (bên dưới), trừ phiên Claude chờ bạn. Thông báo của macOS có công tắc riêng ở trang Chung.",
+  "Let the buddy remind me": "Cho nhân vật nhắc tôi",
+  "Remind me about": "Nhắc về",
+  "Look of its windows": "Giao diện",
+  "How lively it is": "Mức năng nổ",
+  "Who started something decides. What you asked for (a finished command, your reminders, the focus timer, something you drop on it) comes at every level, and so does what needs you (a waiting Claude session, memory almost full, a watched port). The level decides only the rest. It waits while you type, are away, on a call or showing slides; and what you close three times in a row stays quiet for a day.": "Ai bắt đầu thì quyết định. Việc bạn nhờ (lệnh chạy xong, lời hẹn, hẹn giờ tập trung, thứ bạn thả lên nhân vật) đến ở mọi mức, việc cần bạn (phiên Claude chờ, máy sắp hết bộ nhớ, cổng đang canh) cũng vậy. Mức năng nổ chỉ quyết phần còn lại. Nhân vật chờ khi bạn đang gõ, vắng mặt, đang gọi hay trình chiếu; thứ gì bạn đóng ba lần liền thì im một ngày.",
+  "Sit on the window I work in": "Ngồi trên cửa sổ đang dùng",
+  "Lively only": "Chỉ ở mức Năng nổ",
+  "Ports to watch": "Cổng cần canh",
+  "e.g. 3000, 5173": "VD: 3000, 5173",
+  "It says when a server on one of these starts or stops. Up to 8, separated by commas.": "Nhân vật báo khi server ở một trong các cổng này bật hay tắt. Tối đa 8 cổng, cách nhau bằng dấu phẩy.",
+  "Hear when a long command finishes": "Báo khi lệnh chạy lâu xong",
+  "Add this to the end of the command in Terminal. Dev Tools stays in the background; only the title and whether it failed are passed on.": "Thêm đoạn này vào cuối lệnh trong Terminal. Dev Tools vẫn ở phía sau; chỉ tên lệnh và việc nó có lỗi hay không được báo sang.",
+  "Quiet for a day because you closed them": "Đang im một ngày vì bạn đã đóng",
+  "The chat, the strip, the bubble and the right-click panel. Also in the panel: right-click the buddy, then Look.": "Áp cho khung chat, dải số, bong bóng nhắc và bảng chuột phải. Đổi nhanh trong bảng: bấm chuột phải vào nhân vật, chọn Giao diện.",
+  "What the chat knows": "Những gì cuộc trò chuyện biết",
+  "Tell it how the Mac is doing": "Cho biết tình hình máy",
+  "With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Tools when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.": "Bật công tắc đầu, mỗi câu hỏi kèm CPU, RAM, pin, ổ đĩa trống, hạn mức Claude và tên các phiên Claude đang chờ, gửi tới công ty của model bạn chọn. Với Claude, khi câu hỏi cần, nó còn tra thêm trong Dev Tools (các cổng và dự án của chúng, tiến trình đang ngốn máy, mạng kèm địa chỉ IP, router và DNS, app đang mở, tên file trong thư mục nhà dạng ~/) rồi gửi kết quả đi; mỗi lần tra hiện thành một bước trên câu trả lời. Nó không bao giờ đọc lịch sử chép hay Két. Dùng AI trên máy này thì không gì rời khỏi máy.",
+  "readings with each question, lookups when needed": "số liệu máy kèm mỗi câu hỏi, tra thêm khi cần",
+  "Let it offer to change these settings": "Cho phép đề xuất đổi cài đặt",
+  "a button under the answer; nothing changes until you press it": "hiện nút dưới câu trả lời; bạn bấm thì mới đổi",
+  "Keep the chat": "Giữ cuộc trò chuyện",
+  "on this Mac only; switching it off deletes what was kept": "chỉ lưu trên máy này; tắt đi là xoá phần đã lưu",
+  "Instructions for every answer": "Lời dặn cho mọi câu trả lời",
+  "e.g. Answer briefly. I write iOS apps in Swift.": "VD: Trả lời ngắn gọn. Tôi viết app iOS bằng Swift.",
+  "Questions at hand": "Câu soạn sẵn",
+  "e.g. How is the Mac doing?": "VD: Máy đang thế nào?",
+  "One per line, up to 8. A click on one in the chat asks it.": "Mỗi dòng một câu, tối đa 8 câu. Bấm vào câu trong khung chat là hỏi luôn.",
+  "Back to the defaults": "Về câu mặc định",
+  "What it remembers about you": "Điều nó nhớ về bạn",
+  "Only what you asked it to remember and then pressed Remember for. Up to 30 things, sent with each question.": "Chỉ những gì bạn bảo nó nhớ rồi bấm Nhớ. Tối đa 30 điều, gửi kèm mỗi câu hỏi.",
+  "Model that answers": "Model trả lời",
+  "Strip of numbers": "Dải số liệu",
+  "AI that answers": "AI trả lời",
+  "nothing; an AI is up to you": "không cần gì; dùng AI hay không là tuỳ bạn",
+  "Character and look": "Nhân vật và giao diện",
+  "character, color, size, windows": "nhân vật, màu, cỡ, cửa sổ",
+  "beside the buddy": "cạnh nhân vật",
+  "Reminders and liveliness": "Lời nhắc và mức năng nổ",
+  "what it says, how often, ports": "nhắc gì, bao lâu một lần, cổng",
+  "readings, instructions, memory": "số liệu máy, lời dặn, ghi nhớ",
+  "Tasks on this Mac": "Giao việc trên máy",
+  "mouse and keyboard, after you approve": "dùng chuột và bàn phím, sau khi bạn duyệt",
+  "Show the buddy on screen": "Hiện nhân vật trên màn hình",
+  "its eyes follow the pointer; click it to chat": "mắt nhìn theo chuột; bấm vào để trò chuyện",
+  "What it needs": "Cần gì",
+  "no permission; to chat, an API key you pick from the Vault; to talk to it, Microphone and Speech Recognition, asked for the first time": "không cần quyền nào; muốn trò chuyện thì chọn một khoá API trong Két; muốn nói với nó thì cần quyền Micro và Nhận dạng giọng nói, hỏi lần đầu dùng",
+  "Let it do tasks on this Mac": "Cho nó làm việc trên máy này",
+  "You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.": "Bạn giao việc, nó đưa kế hoạch đánh số, bạn duyệt rồi nó mới làm. Khi làm, nó dùng chuột và bàn phím, và gửi ảnh chụp màn hình cho Anthropic. Nó không bao giờ đụng vào trình quản lý mật khẩu hay terminal, hỏi trước những nút gửi, mua hoặc xoá, và dừng sau 30 thao tác hoặc 5 phút. Bấm Esc là dừng ngay.",
+  "Allow tasks": "Cho phép giao việc",
+  "switch the buddy on first": "bật nhân vật trước đã",
+  "Screen Recording": "Ghi màn hình",
+  "looks at the screen, only during a task you approved": "nhìn màn hình, chỉ trong lúc làm việc bạn đã duyệt",
+  "clicks, types, and reads what a button says before pressing it": "bấm, gõ, và đọc tên nút trước khi bấm",
   "Accessibility": "Trợ năng",
   "paste for you, read the text you select": "tự dán, đọc chữ đang bôi đen",
   "Grant access…": "Cấp quyền…",
@@ -2195,12 +2445,14 @@ const VI_STATIC = {
   "Could not save.": "Không lưu được.",
   "Open this page in Dev Tools to save the ports.": "Mở trang này trong Dev Tools để lưu cổng.",
   "Port must be a number from 1024 to 65535.": "Cổng phải là số từ 1024 đến 65535.",
-  "Playground": "Sân thử",
   "AI: Claude projects and sessions": "AI: dự án và phiên Claude",
   "Copy address": "Chép địa chỉ",
   "Sources": "Nguồn",
   "Plugged in": "Đang cắm",
   "Add node…": "Thêm node…",
+"Models…": "Model ở cổng…",
+"Models on the port": "Model ở cổng",
+"Callers use the name on the left. The port asks each source for its list once, then at most once an hour.": "Gọi bằng tên bên trái. Cổng hỏi danh sách của từng nguồn một lần, sau đó tối đa 1 giờ một lần.",
   "Add node": "Thêm node",
   "Not plugged": "Chưa cắm",
   "Port": "Cổng",
@@ -2747,11 +2999,12 @@ function clipRail(st) {
 
 /* ================= tabs ================= */
 function setTab(t) {
-  if (t !== 'aiport' && document.body.dataset.tab === 'aiport' && (aiNodeDirty() || aiEditDirty() || aiKeyDirty())) {
+  if (t !== 'aiport' && document.body.dataset.tab === 'aiport' && (aiNodeDirty() || aiEditDirty() || aiKeyDirty() || aiModelsDirty())) {
     if ($('#aiAskBack').hidden) {
       aiPendingTab = t;
       if (aiNodeDirty()) aiTryCloseNode();
       else if (aiEditDirty()) aiTryCloseEdit();
+      else if (aiModelsDirty()) aiTryCloseModels();
       else aiTryCloseKey();
     }
     return false;
@@ -2759,7 +3012,6 @@ function setTab(t) {
   document.body.dataset.tab = t;
   try { window.webkit?.messageHandlers?.usage?.postMessage({ tab: t === 'set' ? 'set-' + setSec : t }).catch(() => {}) } catch {}
   if (t === 'now' || t === 'nowsess') heroAi();
-  if (t === 'playground') heroSet('now', { title: 'Playground', label: L('Try a model', 'Thử một model'), empty: L('Pick a model and send', 'Chọn model rồi gửi'), subs: [] });
   if (t === 'aiport') aiLoad();
   const grp = TAB_GRP[t] || 'dev';
   document.body.dataset.grp = grp;
@@ -3965,7 +4217,7 @@ setInterval(() => { if (nowPanel && TAB_GRP[document.body.dataset.tab] === 'sys'
 const nowBridge = () => window.webkit?.messageHandlers?.now;
 let nowLive = false, nowBusy = false, nowPanel = false, nowSeq = 0, nowSlow = 0, nowView = null;
 /* The AI group's pages all live in the NOW view; each tab opens its own screen of it (popover.html?view=…). */
-const NOW_VIEW = { now: 'overview', nowsess: 'sessions', playground: 'playground' };
+const NOW_VIEW = { now: 'overview', nowsess: 'sessions' };
 const nowTabView = () => NOW_VIEW[document.body.dataset.tab];
 function nowPanelShown(on) {
   nowPanel = on; on ? nowWake() : nowSleep();
@@ -4320,7 +4572,7 @@ const aiScene = (() => {
     const z = hub.z, { x, y, w, d, h } = HUB;
     const live = nodes.filter(n => n.plugged && cable[n.id] >= 1);
     const used = new Set(live.map(n => Math.round(pos[n.id].sock)));
-    let s = `<g opacity="${hub.a}">`
+    let s = `<g data-hub="1" opacity="${hub.a}">`
       + `<polygon points="${poly([P(x + 6, y + 6, 0), P(x + w + 14, y + 6, 0), P(x + w + 14, y + d + 14, 0), P(x + 6, y + d + 14, 0)])}" fill="#000" opacity=".3"/>`
       + box(x, y, z, w, d, h, { top: mix('var(--surface)', 88, '#fff'), left: mix('var(--surface)', 82, '#000'), right: mix('var(--surface)', 62, '#000'), edge: mix('var(--line)', 80, '#fff') })
       + `<polygon points="${poly([P(x, y + d, z + 12), P(x + w, y + d, z + 12), P(x + w, y + d, z + 9), P(x, y + d, z + 9)])}" style="fill:var(--acc)" opacity=".85"/>`
@@ -4671,7 +4923,8 @@ async function aiCommitEdit() {
   const vaultChanged = p.mode === 'key' && vaultName !== aiVaultStored(p);
   const saved = await aiCall('POST', '/api/ai/nodes/' + encodeURIComponent(id), {
     baseUrl: $('#aiEditUrl').value.trim(),
-    models: model ? [{ id: model, capabilities: aiEditCaps() }] : [],
+    /* the form edits the first model only; the rest stay (Models… edits them all) */
+    models: model ? [{ id: model, upstream: model === p.models?.[0]?.id ? p.models[0].upstream : model, capabilities: aiEditCaps() }, ...(p.models || []).slice(1)] : [],
     ...(vaultChanged ? { vault: vaultName } : {}),
   });
   if (!saved || saved.down || saved.error) { $('#aiEditHint').dataset.lock = '1'; return aiFail(saved) }
@@ -4728,8 +4981,278 @@ function aiSyncHash() {
   if (!$('#aiAskBack').hidden) return;
   if (location.hash === '#ai-node' && $('#aiNodeBack').hidden) aiOpenAdd(null, false);
   if (location.hash.startsWith('#ai-edit-') && $('#aiEditBack').hidden) aiOpenEdit(decodeURIComponent(location.hash.slice('#ai-edit-'.length)), false);
+  if (location.hash === '#ai-models' && $('#aiModelsBack').hidden) aiOpenModels(false);
   if (location.hash.startsWith('#ai-key-') && $('#aiKeyBack').hidden) aiOpenKey(decodeURIComponent(location.hash.slice('#ai-key-'.length)), false);
 }
+/* Models on the port: the port asks every plugged source for its list (/api/ai/live) and shows the name callers
+   use here beside the real model. Rename, add from the source's list, remove; Save asks first. */
+let aimLive = null, aimDraft = null, aimOrig = '', aimFrom = null;
+const aimPick = new Map();   // source id → filter text while its add list is open
+const aimSources = () => (aiData?.providers || []).filter(p => p.plugged !== false);
+const aimSnap = () => JSON.stringify(aimDraft || {});
+function aiModelsDirty() { return !$('#aiModelsBack').hidden && !!aimDraft && aimSnap() !== aimOrig }
+function aimReset() {
+  aimDraft = {};
+  for (const p of aimSources()) aimDraft[p.id] = (p.models || []).map(m => ({ id: m.id, upstream: m.upstream || m.id, capabilities: m.capabilities?.length ? m.capabilities : ['language'] }));
+  aimOrig = aimSnap();
+}
+function aiOpenModels(push, from) {
+  if (!aiData) return;
+  aimFrom = from || $('#aiModels');
+  aimReset(); aimPick.clear();
+  $('#aiModelsBack').hidden = false;
+  if (push !== false) history.replaceState(null, '', '#ai-models');
+  aimAsk();
+  $('#aiModelsClose').focus();
+}
+function aiCloseModels() {
+  $('#aiModelsBack').hidden = true;
+  aimDraft = null; aimLive = null;
+  if (location.hash === '#ai-models') history.replaceState(null, '', '#ai-port');
+  (aimFrom && document.contains(aimFrom) ? aimFrom : $('#aiModels'))?.focus();
+}
+function aiTryCloseModels() {
+  if (!aiModelsDirty()) { aiCloseModels(); aiAfterLeave(); return }
+  aiAsk({
+    title: L('Discard these edits?', 'Bỏ phần vừa sửa?'),
+    body: L('The names you changed, added or removed will be dropped.', 'Các tên vừa đổi, thêm hay bỏ sẽ không được lưu.'),
+    go: L('Discard changes', 'Bỏ thay đổi'),
+    danger: true,
+    back: $('#aiModelsClose'),
+    run: () => { aiCloseModels(); aiAfterLeave() },
+  });
+}
+async function aimAsk() {
+  aimLive = null; aimDraw();
+  const data = await aiCall('GET', '/api/ai/live');
+  if ($('#aiModelsBack').hidden) return;
+  aimLive = (!data || data.down || data.error || !Array.isArray(data.providers)) ? { failed: true } : Object.fromEntries(data.providers.map(x => [x.id, x]));
+  aimDraw();
+}
+function aimStatus(p) {
+  const host = String(p.baseUrl || '').replace(/^https?:\/\//, '').split('/')[0];
+  if (!aimLive) return ['wait', L('Asking…', 'Đang hỏi…')];
+  if (aimLive.failed) return ['warn', L('The port did not answer.', 'Cổng không trả lời.')];
+  const r = aimLive[p.id];
+  if (!r) return ['warn', L('No answer.', 'Không có trả lời.')];
+  const hm = t => new Date(t).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+  const when = r.at ? L(` · asked at ${hm(r.at)}, next after ${hm(r.next)}`, ` · hỏi lúc ${hm(r.at)}, hỏi lại sau ${hm(r.next)}`) : '';
+  if (r.ok) return ['', L(`${r.total} models`, `${r.total} model`) + when];
+  if (r.reason === 'http' && r.status === 429) return ['warn', L('The source says too many requests.', 'Nguồn báo hỏi quá nhiều lần.') + when];
+  return ['warn', ({
+    'no-key': L('Needs a key before it can be asked.', 'Cần khóa mới hỏi được.'),
+    timeout: L(`${host} did not answer within 4 seconds.`, `${host} không trả lời sau 4 giây.`),
+    unreachable: L(`Cannot reach ${host}.`, `Không tới được ${host}.`),
+    http: L(`${host} returned error ${r.status}.`, `${host} báo lỗi ${r.status}.`),
+  }[r.reason] || L(`${host} sent an answer the port cannot read.`, `${host} trả lời kiểu cổng không đọc được.`)) + when];
+}
+/* Name problems: callers find a model by this name across every source, so it must be unique. */
+function aimProblems() {
+  const out = new Map(), seen = new Map();
+  for (const p of aimSources()) for (const [i, m] of (aimDraft[p.id] || []).entries()) {
+    const k = p.id + '|' + i, name = m.id.trim();
+    if (!name) out.set(k, L('Type a name.', 'Điền tên gọi.'));
+    else if (/\s/.test(name)) out.set(k, L('No spaces in the name.', 'Tên không có dấu cách.'));
+    else seen.set(name, [...(seen.get(name) || []), [k, aiName(p)]]);
+  }
+  /* every row of a clash is marked, so the row just typed in shows it too */
+  for (const rows of seen.values()) if (rows.length > 1) {
+    const where = [...new Set(rows.map(r => r[1]))].join(', ');
+    for (const [k] of rows) out.set(k, L(`Used twice (${where}). Each name must be different.`, `Tên bị trùng (${where}). Mỗi tên phải khác nhau.`));
+  }
+  return out;
+}
+function aimRefresh() {
+  const probs = aimProblems();
+  for (const el of document.querySelectorAll('#aiModelsBody .aim-err')) {
+    const msg = probs.get(el.dataset.k) || '';
+    el.textContent = msg; el.hidden = !msg;
+    const inp = document.getElementById(el.id.replace('-err', ''));
+    if (inp) { if (msg) { inp.setAttribute('aria-invalid', 'true'); inp.setAttribute('aria-describedby', el.id) } else { inp.removeAttribute('aria-invalid'); inp.removeAttribute('aria-describedby') } }
+  }
+  const dirty = aiModelsDirty();
+  $('#aiModelsSave').disabled = !dirty || probs.size > 0;
+  $('#aiModelsHint').textContent = probs.size ? L('Fix the names marked in red to save.', 'Sửa các tên báo đỏ để lưu.') : '';
+}
+const aimAlias = (up, taken) => {
+  const base = up.replace(/:latest$/, '');
+  let name = base, n = 2;
+  while (taken.has(name)) name = `${base}-${n++}`;
+  return name;
+};
+const aimFree = new Set();   // sources with "free only" on
+/* The add list: the source's live list, filtered as you type. A name the list does not have can still be typed
+   in full and added. OpenRouter marks free models, so they can be found without remembering the name. */
+function aimPickHtml(p, i) {
+  const r = aimLive && !aimLive.failed ? aimLive[p.id] : null;
+  const list = r?.ok ? r.models : [];
+  /* the filter keeps free chat models (text out); OpenRouter also lists free music models such as lyria */
+  const chat = r?.ok && r.chat?.length ? new Set(r.chat) : null;
+  const free = new Set((r?.ok ? r.free || [] : []).filter(m => !chat || chat.has(m)));
+  const have = new Set((aimDraft[p.id] || []).map(m => m.upstream));
+  const raw = (aimPick.get(p.id) || '').trim(), q = raw.toLowerCase();
+  const onlyFree = aimFree.has(p.id) && free.size > 0;
+  const left = list.filter(m => !have.has(m) && (!onlyFree || free.has(m)) && (!q || m.toLowerCase().includes(q)));
+  const shown = left.slice(0, 40);
+  const typed = raw && !/\s/.test(raw) && !have.has(raw) && !list.includes(raw);
+  const freeTag = m => free.has(m) ? `<span class="aim-freetag">${esc(L('free', 'miễn phí'))}</span>` : '';
+  const items = (typed ? `<li><button type="button" data-add="${esc(p.id)}" data-up="${esc(raw)}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${esc(L(`Add “${raw}” as typed`, `Thêm “${raw}” đúng như gõ`))}</button></li>` : '')
+    + shown.map(m => `<li><button type="button" data-add="${esc(p.id)}" data-up="${esc(m)}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="aim-mname">${esc(m)}</span>${freeTag(m)}</button></li>`).join('');
+  const empty = !r?.ok ? L('The source has not answered: type the exact model name to add it.', 'Nguồn chưa trả lời: gõ đúng tên model để thêm.')
+    : q ? L('Not in the list. Type the full name to add it as typed.', 'Không có trong danh sách. Gõ đủ tên để thêm đúng như gõ.')
+    : L('Every model is already on the port.', 'Mọi model đã có ở cổng.');
+  return `<div class="aim-qrow"><input class="inp" id="aim-q-${i}" data-q="${esc(p.id)}" type="search" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="${esc(L('Find or type a model of ', 'Tìm hoặc gõ model của ') + aiName(p))}" placeholder="${esc(L('e.g. llama, or a full model name', 'VD: llama, hoặc gõ đủ tên model'))}" value="${esc(aimPick.get(p.id) || '')}">`
+    + (free.size ? `<button type="button" class="btn sm aim-free" id="aim-f-${i}" data-aimfree="${esc(p.id)}" aria-pressed="${onlyFree}">${onlyFree ? '✓ ' : ''}${esc(chat ? L(`Free chat · ${free.size}`, `Chat miễn phí · ${free.size}`) : L(`Free only · ${free.size}`, `Chỉ miễn phí · ${free.size}`))}</button>` : '') + '</div>'
+    + (items ? `<ul>${items}</ul>` : '')
+    + (!items || (!shown.length && typed) ? `<p class="aim-more">${esc(empty)}</p>` : '')
+    + (left.length > shown.length ? `<p class="aim-more">${esc(L(`${left.length - shown.length} more. Type to filter.`, `Còn ${left.length - shown.length} model. Gõ để lọc.`))}</p>` : '');
+}
+function aimDraw(focusKey) {
+  const body = $('#aiModelsBody');
+  const act = document.activeElement;
+  const keep = focusKey || (body.contains(act) && act.id ? act.id : null);
+  const caret = keep && act?.id === keep && 'selectionStart' in act ? act.selectionStart : null;
+  const list = aimSources();
+  body.innerHTML = list.length ? list.map((p, si) => {
+    const r = aimLive && !aimLive.failed ? aimLive[p.id] : null;
+    const live = r?.ok ? new Set(r.models) : null;
+    const [tone, text] = aimStatus(p);
+    const rows = aimDraft[p.id] || [];
+    const lastKey = p.mode === 'key' && rows.length <= 1;
+    const rowHtml = rows.map((m, i) => {
+      const id = `aim-${si}-${i}`, found = live ? live.has(m.upstream) || r.total > r.models.length : null;
+      const tag = found == null ? '<span></span>' : found
+        ? `<span class="aim-tag ok">✓ ${esc(r.free?.includes(m.upstream) ? L('free', 'miễn phí') : L('there', 'có'))}</span>`
+        : `<span class="aim-tag warn" title="${esc(L('The source no longer lists this model.', 'Nguồn không còn model này.'))}">! ${esc(L('missing', 'không thấy'))}</span>`;
+      const delAttr = lastKey ? ` aria-disabled="true" title="${esc(L('A source with a key needs at least one model.', 'Nguồn dùng khóa cần ít nhất một model.'))}"` : ` title="${esc(L('Remove from the port', 'Bỏ khỏi cổng'))}"`;
+      return `<div class="aim-row"><input class="inp" id="${id}" data-src="${esc(p.id)}" data-i="${i}" value="${esc(m.id)}" title="${esc(m.id)}" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="${esc(L('Name at the port for ', 'Tên gọi ở cổng cho ') + m.upstream)}" placeholder="${esc(L('e.g. qwen4', 'VD: qwen4'))}">`
+        + `<span class="aim-arrow" aria-hidden="true">→</span><span class="aim-up" title="${esc(m.upstream)}">${esc(m.upstream)}</span>${tag}`
+        + `<button type="button" class="aim-ib" data-copy="${id}" aria-label="${esc(L('Copy name ', 'Chép tên ') + m.id)}" title="${esc(L('Copy name', 'Chép tên gọi'))}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>`
+        + `<button type="button" class="aim-ib del" data-del="${esc(p.id)}" data-i="${i}" aria-label="${esc(L('Remove ', 'Bỏ ') + m.id)}"${delAttr}><svg class="i" aria-hidden="true"><use href="#i-bin"/></svg></button>`
+        + `<p class="aim-err" id="${id}-err" data-k="${esc(p.id)}|${i}" role="alert" hidden></p></div>`;
+    }).join('');
+    const open = aimPick.has(p.id);
+    const note = !rows.length && p.mode === 'local'
+      ? `<p class="aim-note">${esc(L('No names yet: call any model as ', 'Chưa đặt tên: gọi mọi model bằng '))}<code>${esc(p.id)}/&lt;model&gt;</code></p>` : '';
+    return `<section class="aim-src" aria-labelledby="aim-h-${si}"><h3 class="aim-h" id="aim-h-${si}"><span class="ai-logo" style="background:${aiBrand(p.id)}" aria-hidden="true">${esc(aiMark(p))}</span>${esc(aiName(p))}</h3>`
+      + `<p class="ai-st${tone ? ' ' + tone : ''}">${esc(text)}</p>${note}${rowHtml}`
+      + `<button type="button" class="btn sm" data-aimpick="${esc(p.id)}" aria-expanded="${open}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${esc(L('Add model…', 'Thêm model…'))}</button>`
+      + (open ? `<div class="aim-pick">${aimPickHtml(p, si)}</div>` : '') + '</section>';
+  }).join('') : `<p class="ai-empty">${esc(L('Nothing plugged in.', 'Chưa cắm nguồn nào.'))}</p>`;
+  if (keep) {
+    const el = document.getElementById(keep);
+    if (el) { el.focus(); if (caret != null && 'setSelectionRange' in el) try { el.setSelectionRange(caret, caret) } catch {} }
+  }
+  aimRefresh();
+}
+function aimChanges() {
+  const lines = [];
+  let risky = false;
+  for (const p of aimSources()) {
+    const was = JSON.parse(aimOrig)[p.id] || [], now = aimDraft[p.id] || [];
+    const byUp = new Map(was.map(m => [m.upstream, m.id]));
+    const nowUp = new Set(now.map(m => m.upstream));
+    const add = [], ren = [], del = [];
+    for (const m of now) {
+      if (!byUp.has(m.upstream)) add.push(m.id);
+      else if (byUp.get(m.upstream) !== m.id.trim()) ren.push(byUp.get(m.upstream) + ' → ' + m.id.trim());
+    }
+    for (const m of was) if (!nowUp.has(m.upstream)) del.push(m.id);
+    if (ren.length || del.length) risky = true;
+    const parts = [];
+    if (add.length) parts.push(L('add ', 'thêm ') + add.join(', '));
+    if (ren.length) parts.push(L('rename ', 'đổi ') + ren.join(', '));
+    if (del.length) parts.push(L('remove ', 'bỏ ') + del.join(', '));
+    if (parts.length) lines.push({ id: p.id, text: aiName(p) + ': ' + parts.join('; ') });
+  }
+  return { lines, risky };
+}
+function aimSave() {
+  if ($('#aiModelsSave').disabled) return;
+  const { lines, risky } = aimChanges();
+  if (!lines.length) return;
+  aiAsk({
+    title: L('Save the models on the port?', 'Lưu model ở cổng?'),
+    body: lines.map(x => x.text).join('. ') + '.' + (risky ? L(' Callers using an old name will get an error.', ' Ai còn gọi tên cũ sẽ bị báo lỗi.') : ''),
+    go: L('Save', 'Lưu'),
+    back: $('#aiModelsSave'),
+    run: () => aimCommit(lines.map(x => x.id)),
+  });
+}
+async function aimCommit(ids) {
+  $('#aiModelsSave').disabled = true;
+  $('#aiModelsHint').textContent = L('Saving…', 'Đang lưu…');
+  for (const id of ids) {
+    const models = aimDraft[id].map(m => ({ id: m.id.trim(), upstream: m.upstream, capabilities: m.capabilities }));
+    const saved = await aiCall('POST', '/api/ai/nodes/' + encodeURIComponent(id), { models });
+    if (!saved || saved.down || saved.error) {
+      $('#aiModelsHint').textContent = (saved?.error?.message || L('The AI port is not answering.', 'Cổng AI không trả lời.')) + ' ' + L('Nothing after this source was saved.', 'Từ nguồn này trở đi chưa lưu.');
+      $('#aiModelsSave').disabled = false;
+      $('#aiModelsSave').focus();
+      return;
+    }
+  }
+  toast(L('Saved the models on the port', 'Đã lưu model ở cổng'));
+  await aiLoad();
+  if ($('#aiModelsBack').hidden) return;
+  aimReset();
+  aimDraw();
+  $('#aiModelsClose').focus();
+}
+$('#aiModels').onclick = e => aiOpenModels(true, e.currentTarget);
+$('#aiModelsClose').onclick = () => aiTryCloseModels();
+$('#aiModelsSave').onclick = () => aimSave();
+$('#aiModelsBody').addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.q != null) { aimPick.set(t.dataset.q, t.value); aimDraw(t.id); return }
+  if (t.dataset.src == null) return;
+  aimDraft[t.dataset.src][+t.dataset.i].id = t.value;
+  t.title = t.value;
+  const btn = t.parentElement.querySelector('[data-copy]');
+  if (btn) btn.setAttribute('aria-label', L('Copy name ', 'Chép tên ') + t.value.trim());
+  aimRefresh();
+});
+$('#aiModelsBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.copy) { const v = document.getElementById(b.dataset.copy)?.value.trim(); if (v) copy(v, v); return }
+  if (b.dataset.del) {
+    if (b.getAttribute('aria-disabled') === 'true') return;
+    const rows = aimDraft[b.dataset.del], i = +b.dataset.i;
+    rows.splice(i, 1);
+    const si = aimSources().findIndex(p => p.id === b.dataset.del);
+    aimDraw(rows.length ? `aim-${si}-${Math.min(i, rows.length - 1)}` : null);
+    if (!rows.length) document.querySelector(`#aiModelsBody [data-aimpick="${CSS.escape(b.dataset.del)}"]`)?.focus();
+    return;
+  }
+  if (b.dataset.aimfree) {
+    const id = b.dataset.aimfree;
+    if (aimFree.has(id)) aimFree.delete(id); else aimFree.add(id);
+    aimDraw(b.id);
+    return;
+  }
+  if (b.dataset.aimpick) {
+    const id = b.dataset.aimpick, si = aimSources().findIndex(p => p.id === id);
+    if (aimPick.has(id)) { aimPick.delete(id); aimDraw(); document.querySelector(`#aiModelsBody [data-aimpick="${CSS.escape(id)}"]`)?.focus() }
+    else { aimPick.set(id, ''); aimDraw(`aim-q-${si}`); if (!document.getElementById(`aim-q-${si}`)) document.querySelector(`#aiModelsBody [data-aimpick="${CSS.escape(id)}"]`)?.focus() }
+    return;
+  }
+  if (b.dataset.add) {
+    const id = b.dataset.add, up = b.dataset.up, si = aimSources().findIndex(p => p.id === id);
+    const taken = new Set(Object.values(aimDraft).flat().map(m => m.id.trim()));
+    aimDraft[id].push({ id: aimAlias(up, taken), upstream: up, capabilities: ['language'] });
+    aimDraw(`aim-${si}-${aimDraft[id].length - 1}`);
+    document.getElementById(`aim-${si}-${aimDraft[id].length - 1}`)?.select();
+  }
+});
+$('#aiModelsBody').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset.q != null) {
+    e.preventDefault();
+    const opts = e.target.closest('.aim-pick')?.querySelectorAll('[data-add]') || [];
+    if (opts.length === 1 || (opts.length && opts[0].dataset.up === e.target.value.trim())) opts[0].click();
+    return;
+  }
+  if (e.key === 'Enter' && e.target.dataset.src != null) { e.preventDefault(); aimSave() }
+});
 async function aiLoad() {
   if (document.body.dataset.tab !== 'aiport') return;
   const seq = ++aiSeq;
@@ -4743,6 +5266,7 @@ async function aiLoad() {
   const down = !data || data.down || !Array.isArray(data.providers);
   $('#aiCopy').disabled = !data?.baseUrl;
   $('#aiAdd').disabled = down;
+  $('#aiModels').disabled = down;
   $('#aiLead').hidden = down;
   $('#aiBoard').hidden = down;
   if (down) {
@@ -4808,7 +5332,7 @@ $('#aiBoard').addEventListener('click', e => {
 });
 $('#aiScene').addEventListener('pointermove', e => aiScene.setHover(e.target.closest('[data-id]')?.dataset.id ?? null));
 $('#aiScene').addEventListener('pointerleave', () => aiScene.setHover(null));
-$('#aiScene').addEventListener('click', e => { const id = e.target.closest('[data-id]')?.dataset.id; if (id) aiSelect(id) });
+$('#aiScene').addEventListener('click', e => { if (e.target.closest('[data-hub]')) return aiOpenModels(true, $('#aiModels')); const id = e.target.closest('[data-id]')?.dataset.id; if (id) aiSelect(id) });
 async function aiVaultLoad(p) {
   let rows = [];
   try { rows = await vaultBridge()?.postMessage('list') || [] } catch { rows = [] }
@@ -4890,11 +5414,12 @@ $('#aiKeyCancel').onclick = () => aiTryCloseKey();
 $('#aiAskStay').onclick = () => aiAskStay();
 $('#aiAskGo').onclick = () => { const job = aiAskJob; aiAskJob = null; $('#aiAskBack').hidden = true; job?.run() };
 document.addEventListener('keydown', e => {
-  const top = !$('#aiAskBack').hidden ? $('#aiAsk') : !$('#aiEditBack').hidden ? $('#aiEditDlg') : !$('#aiKeyBack').hidden ? $('#aiKeyDlg') : !$('#aiNodeBack').hidden ? $('#aiNodeDlg') : null;
+  const top = !$('#aiAskBack').hidden ? $('#aiAsk') : !$('#aiModelsBack').hidden ? $('#aiModelsDlg') : !$('#aiEditBack').hidden ? $('#aiEditDlg') : !$('#aiKeyBack').hidden ? $('#aiKeyDlg') : !$('#aiNodeBack').hidden ? $('#aiNodeDlg') : null;
   if (!top) return;
   if (e.key === 'Escape') {
     e.preventDefault();
     if (top === $('#aiAsk')) aiAskStay();
+    else if (top === $('#aiModelsDlg')) aiTryCloseModels();
     else if (top === $('#aiEditDlg')) aiTryCloseEdit();
     else if (top === $('#aiKeyDlg')) aiTryCloseKey();
     else aiTryCloseNode();
@@ -4961,8 +5486,8 @@ document.querySelectorAll('main .subtabs:not(.own)').forEach(bar => {
   setGroup(page.id, LS.get('dt.grp.' + page.id, names[0]));
 });
 addEventListener('resize', placeInds);
-const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#playground': 'playground', '#settings': 'set' };
-const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', playground: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
+const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#settings': 'set' };
+const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
  L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
@@ -4970,7 +5495,7 @@ const appCtl = () => window.webkit?.messageHandlers?.app;
 let setSec = appCtl() ? 'app' : 'lang';   // General needs the app: permissions, login item, quit
 // Every section opens on its first page: nothing remembers where the user was.
 const firstOf = g => Object.keys(TAB_GRP).find(k => TAB_GRP[k] === g);
-const tabFromHash = () => location.hash === '#dev' ? 'ts' : (location.hash === '#ai-node' || location.hash.startsWith('#ai-key-') || location.hash.startsWith('#ai-edit-')) ? 'aiport' : HASH_TAB[location.hash] || null;
+const tabFromHash = () => location.hash === '#dev' ? 'ts' : (location.hash === '#ai-node' || location.hash === '#ai-models' || location.hash.startsWith('#ai-key-') || location.hash.startsWith('#ai-edit-')) ? 'aiport' : HASH_TAB[location.hash] || null;
 /* Rail and column links switch in place and keep the address in step, so a hash that is already current still switches.
    A rail button opens the first page of its group. */
 function goTab(t) { if (setTab(t) === false) return; history.replaceState(null, '', TAB_HASH[t] || '#') }
@@ -7404,6 +7929,7 @@ function palTools() {
   if (appCtl()) {
     const general = L('General', 'Chung');
     list.push(palGo(L('Permissions and startup', 'Quyền và khởi động'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }),
+      palGo(L('Floating buddy (experimental)', 'Nhân vật nổi (thử nghiệm)'), L('Settings', 'Cài đặt'), 'i-star', () => { setSec = 'lab'; goTab('set') }),
       palGo(L('About Dev Tools: what it put on this Mac', 'Giới thiệu Dev Tools: đã cài gì lên máy'), L('Settings', 'Cài đặt'), 'i-info', () => { setSec = 'about'; goTab('set') }),
       palGo(L('Quit Dev Tools', 'Thoát Dev Tools'), general, 'i-x', () => appSend({ quit: true })),
       palGo(L('Turn off completely…', 'Tắt hẳn…'), general, 'i-x', () => { setSec = 'app'; goTab('set'); appAskOff() }));
@@ -7843,6 +8369,7 @@ function appPaint() {
   if (document.body.dataset.tab !== 'set') return;
   gatePaint();
   if (setSec === 'about') return aboutPaint();
+  if (setSec === 'lab') return labPaint();
   if (setSec !== 'app') return;
   const s = appState, title = L('Settings', 'Cài đặt'), label = L('General', 'Chung');
   if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
@@ -7864,6 +8391,134 @@ function appPaint() {
   $('#appServer').setAttribute('aria-disabled', String(serverBusy));
   $('#appServerFx').textContent = serverBusy ? (s.server ? L('turning off…', 'đang tắt…') : L('turning on…', 'đang bật…')) : L(`port ${s.port}`, `cổng ${s.port}`);
 }
+/* Settings › Experimental: the floating buddy. Both switches start off; its permissions are asked for only once tasks are on. */
+function labPaint() {
+  const s = appState, title = L('Settings', 'Cài đặt'), label = L('Experimental', 'Thử nghiệm');
+  if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
+  const tasks = s.buddy && s.buddyAgent;
+  heroSet('set', { title, label, big: s.buddy ? L('Buddy is on', 'Nhân vật đang bật') : L('Buddy is off', 'Nhân vật đang tắt'), word: true, subs: [] });
+  $('#buddyOn').setAttribute('aria-checked', String(!!s.buddy));
+  $('#buddyAgent').setAttribute('aria-checked', String(!!tasks));
+  $('#buddyAgent').setAttribute('aria-disabled', String(!s.buddy));
+  $('#buddyAgentFx').hidden = !!s.buddy && !tasks;
+  $('#buddyAgentFx').textContent = tasks ? L('right-click the buddy, then Give a task…', 'bấm chuột phải vào nhân vật, chọn Giao việc…') : L('switch the buddy on first', 'bật nhân vật trước đã');
+  const x = s.buddyExtras, info = s.buddy && x?.info, news = s.buddy && x?.news;
+  for (const [id, on] of [['#buddyInfo', info], ['#buddyNews', news]]) {
+    $(id).setAttribute('aria-checked', String(!!on)); $(id).setAttribute('aria-disabled', String(!s.buddy)); $(id + 'Fx').hidden = !!s.buddy;
+  }
+  $('#labInfo').hidden = !info; $('#labTopics').hidden = !news;
+  if (x) {
+    const held = document.activeElement?.closest('#labItems,#labTopics,#labStyles,#labSizes'), at = held && document.activeElement.dataset.id;
+    const full = x.items.filter(o => o.on).length >= x.most, last = x.items.filter(o => o.on).length === 1;
+    const box = (o, off) => `<button type="button" role="checkbox" aria-checked="${o.on}" aria-disabled="${!!off}" data-id="${esc(o.id)}">${o.on ? '✓ ' : ''}${esc(o.name)}</button>`;
+    $('#labItemsNote').textContent = full ? L(`Showing ${x.most}, the most there is room for. Switch one off to pick another.`, `Đang hiện ${x.most} mục, tối đa rồi. Bỏ một mục để chọn mục khác.`) : L(`Pick up to ${x.most}. Click a number on the strip to open its page.`, `Chọn tối đa ${x.most} mục. Bấm vào số trên dải để mở trang của nó.`);
+    $('#labItems').innerHTML = x.items.map(o => box(o, o.on ? last : full)).join('');
+    $('#labTopics').innerHTML = x.topics.map(o => box(o)).join('');
+    $('#labStyles').innerHTML = x.styles.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.style}" tabindex="${o.id === x.style ? 0 : -1}" data-id="${esc(o.id)}"><span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(o.about)}</span></button>`).join('');
+    $('#labSizes').innerHTML = x.sizes.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.size}" tabindex="${o.id === x.size ? 0 : -1}" data-id="${esc(o.id)}">${o.id === x.size ? '✓ ' : ''}${esc(o.name)}</button>`).join('');
+    if (at) held.querySelector(`[data-id="${CSS.escape(at)}"]`)?.focus();   // the keyboard stays where it was
+    labMind(x);
+  }
+  if (s.buddyPicks !== labPicks) { labPicks = s.buddyPicks; labSend({ looks: true }) }
+  const need = (row, stat, btn, ok) => {
+    $(row).hidden = !tasks; $(btn).hidden = !!ok;
+    $(stat).dataset.s = ok ? 'on' : 'off'; $(stat).textContent = ok ? '✓ ' + L('Granted', 'Đã cấp') : '! ' + L('Not yet', 'Chưa cấp');
+  };
+  need('#labScreen', '#scStat', '#scGrant', s.screen); need('#labControl', '#labAxStat', '#labAxGrant', s.accessibility);
+  $('#scGrant').classList.toggle('pri', !s.screen); $('#labAxGrant').classList.toggle('pri', !!s.screen);   // one main button at a time
+}
+/* What the chat knows, and how its windows look. The two boxes are saved a moment after typing stops and never
+   rewritten while they have the focus, so a reply cannot take words away from under the cursor. */
+function labMind(x) {
+  const held = !!document.activeElement?.closest('#labThemes');
+  $('#labThemes').innerHTML = x.themes.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.theme}" tabindex="${o.id === x.theme ? 0 : -1}" data-id="${esc(o.id)}"><span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(o.about)}</span></button>`).join('');
+  if (held) $('#labThemes').querySelector('[aria-checked=true]')?.focus();   // the keyboard follows the choice
+  if (x.energies) labEnergy(x);
+  for (const [id, on] of [['#buddyKnowsMac', x.knowsMac], ['#buddyChanges', x.changes], ['#buddyKeepChat', x.keepChat]]) $(id).setAttribute('aria-checked', String(!!on));
+  if (document.activeElement !== $('#labInstr')) $('#labInstr').value = x.instructions;
+  if (document.activeElement !== $('#labPresets')) $('#labPresets').value = x.presets.join('\n');
+  $('#labInstr').maxLength = x.longest;
+  labCount(x.longest);
+  $('#labMem').innerHTML = x.memory.length
+    ? x.memory.map(m => `<li><span>${esc(m)}</span><button type="button" class="btn sm" data-forget="${esc(m)}" aria-label="${esc(L(`Forget: ${m}`, `Quên: ${m}`))}">${esc(L('Forget', 'Quên'))}</button></li>`).join('')
+    : `<li class="none">${esc(L('Nothing yet. Say “remember that…” in the chat.', 'Chưa có gì. Nói “nhớ giúp tôi là…” trong khung chat.'))}</li>`;
+}
+/* How lively it is: the three levels with what each adds, the perch switch, the ports, what it keeps quiet about. */
+function labEnergy(x) {
+  const held = !!document.activeElement?.closest('#labEnergy');
+  $('#labEnergy').innerHTML = x.energies.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.energy}" tabindex="${o.id === x.energy ? 0 : -1}" data-id="${esc(o.id)}"><span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(o.about)}</span><span class="ab">${esc(o.does)}</span></button>`).join('');
+  if (held) $('#labEnergy').querySelector('[aria-checked=true]')?.focus();
+  const lively = x.energy === 'lively';
+  $('#buddyPerch').setAttribute('aria-checked', String(!!x.perch && lively));
+  $('#buddyPerch').disabled = !lively;
+  $('#buddyPerchFx').hidden = lively;
+  if (document.activeElement !== $('#labPorts')) $('#labPorts').value = x.ports.join(', ');
+  const muted = x.muted || [];
+  $('#labMutedH').hidden = $('#labMuted').hidden = !muted.length;
+  $('#labMuted').innerHTML = muted.map(m => `<li><span>${esc(m.name)}</span><button type="button" class="btn sm" data-unmute="${esc(m.id)}" aria-label="${esc(L(`Switch back on: ${m.name}`, `Bật lại: ${m.name}`))}">${esc(L('Switch back on', 'Bật lại'))}</button></li>`).join('');
+}
+function labCount(most) {
+  const n = $('#labInstr').value.length;
+  $('#labInstrCount').textContent = L(`${n}/${most} characters. Sent with each question.`, `${n}/${most} ký tự. Gửi kèm mỗi câu hỏi.`);
+}
+let labForgot = null, labForgotTimer = 0;
+const labTyping = {};
+/* One timer per box; leaving the box saves at once, so switching boxes or pressing a button never drops an edit. */
+const labSave = (key, read, now) => { clearTimeout(labTyping[key]); if (now) appSend({ [key]: read() }); else labTyping[key] = setTimeout(() => appSend({ [key]: read() }), 600) };
+/* The characters, their colours and the models. Their pictures are big, so they come by their own message, only when this
+   page is open and something was picked (here or in the chat window). */
+let labPicks = null, labData = null;
+async function labSend(body) {
+  let d;
+  try { d = await appCtl()?.postMessage(body) } catch {}
+  if (!d || !d.characters) return;
+  labData = d; labPicks = `${d.character} ${d.tint} ${d.model}`;
+  const tile = (kind, o, on, inner) => `<button type="button" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-${kind}="${esc(o.id)}">${inner}</button>`;
+  const name = o => `<span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span>`;
+  const pic = o => `<img src="${esc(o.image)}" alt="" width="72" height="74">${name(o)}`;
+  const held = document.activeElement?.closest('#labLooks,#labTints')?.id;   // the keyboard stays where it was
+  $('#labLooks').innerHTML = d.characters.map(o => tile('look', o, o.id === d.character, pic(o))).join('');
+  $('#labTints').innerHTML = d.tints.map(o => tile('tint', o, +o.id === d.tint, pic(o))).join('');
+  if (held) $(`#${held} [aria-checked=true]`)?.focus();
+  labAI(d.ai || []);
+  $('#labModelErr').hidden = !d.busy;
+  $('#labModelErr').textContent = d.busy ? L('The buddy is still busy. Try again once it is done.', 'Nhân vật đang bận. Đợi xong rồi thử lại.') : '';
+  if (!labChecked) { labChecked = true; labSend({ aiCheck: true }) }   // asks Claude Code whether it is signed in, once
+}
+/* Settings › Experimental › AI: one line an AI (sign, name, status, one button). What can answer comes first; the rest
+   (not installed, not supported, not running) waits behind "Other". */
+let labChecked = false, labRestOpen = false;
+function labAI(rows) {
+  const held = document.activeElement?.closest('#labAI,#labAIRest') ? document.activeElement.dataset.id : null;
+  const row = r => `<div class="lab-ai" role="listitem"><span class="lab-ai-mark" style="--c:${esc(r.tint)}" aria-hidden="true">${esc(r.mark)}</span><span class="lab-ai-name">${esc(r.name)}</span><span class="lab-ai-st">${esc(r.status)}</span>`
+    + (r.on ? `<span class="lab-ai-on"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${L('In use', 'Đang dùng')}</span>`
+            : r.act ? `<button type="button" class="btn sm" data-act="${esc(r.act)}" data-id="${esc(r.id)}" aria-label="${esc(r.label + ': ' + r.name)}">${esc(r.label)}</button>` : '')
+    + '</div>';
+  const main = rows.filter(r => r.ok || r.on || r.act), rest = rows.filter(r => !main.includes(r));
+  $('#labAI').innerHTML = main.map(row).join('');
+  $('#labAIRest').innerHTML = rest.map(row).join('');
+  const more = $('#labAIMore');
+  more.hidden = !rest.length;
+  more.setAttribute('aria-expanded', labRestOpen);
+  more.innerHTML = `${L('Other', 'Khác')} <b>${rest.length}</b><span class="lab-ch" aria-hidden="true">${labRestOpen ? '⌄' : '›'}</span>`;
+  $('#labAIRest').hidden = !labRestOpen || !rest.length;
+  if (held) $(`#labAI [data-id="${held}"],#labAIRest [data-id="${held}"]`)?.focus();
+}
+$('#labAIMore').onclick = () => { labRestOpen = !labRestOpen; labAI(labData?.ai || []) };
+$('#set-lab').addEventListener('click', e => {
+  const b = e.target.closest('[data-act][data-id]');
+  if (b) return labSend({ buddyAI: b.dataset.act, id: b.dataset.id });
+  const go = e.target.closest('[data-go]');
+  if (go) return labSub(go.dataset.go, go.querySelector('.kt').textContent);
+});
+function labSub(page, title) {
+  const s = $('#set-lab');
+  if (page) { s.dataset.sub = page; $('#labSubH').textContent = title; $('#labBackBtn').focus() }
+  else { const from = s.dataset.sub; delete s.dataset.sub; $(`#labNav [data-go="${from}"]`)?.focus() }
+  s.scrollIntoView?.({ block: 'start' });
+}
+$('#labBackBtn').onclick = () => labSub(null);
+$('#set-lab').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#set-lab').dataset.sub) { e.stopPropagation(); labSub(null) } });
 /* Settings › About: what Dev Tools is, and everything it put on this Mac with the name macOS shows for it, so nobody has
    to wonder what a background item is. Only what is there now is listed. */
 function aboutPaint() {
@@ -7921,6 +8576,64 @@ function appAskOff() {
 }
 $('#axGrant').onclick = () => appSend({ grant: 'accessibility' });
 $('#ntGrant').onclick = () => appSend({ grant: 'notifications' });
+$('#buddyOn').onclick = () => appSend({ buddy: !appState?.buddy });
+$('#buddyAgent').onclick = () => { if (appState?.buddy) appSend({ buddyAgent: !appState.buddyAgent }) };
+$('#buddyInfo').onclick = () => { if (appState?.buddy) appSend({ buddyInfo: !appState.buddyExtras?.info }) };
+$('#buddyNews').onclick = () => { if (appState?.buddy) appSend({ buddyNews: !appState.buddyExtras?.news }) };
+const labFlip = (e, list, key) => {
+  const b = e.target.closest('[data-id]'); if (!b || b.getAttribute('aria-disabled') === 'true') return;
+  appSend({ [key]: list.filter(o => o.on !== (o.id === b.dataset.id)).map(o => o.id) });
+};
+$('#labItems').onclick = e => labFlip(e, appState.buddyExtras.items, 'buddyItems');
+$('#labTopics').onclick = e => labFlip(e, appState.buddyExtras.topics, 'buddyTopics');
+$('#labStyles').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyStyle: b.dataset.id }) };
+$('#labSizes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddySize: b.dataset.id }) };
+$('#labLooks').onclick = e => { const b = e.target.closest('[data-look]'); if (b) labSend({ buddyLook: b.dataset.look, tint: 0 }) };
+$('#labTints').onclick = e => { const b = e.target.closest('[data-tint]'); if (b) labSend({ buddyLook: labData.character, tint: +b.dataset.tint }) };
+for (const id of ['#labLooks', '#labTints', '#labStyles', '#labSizes']) $(id).addEventListener('keydown', e => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
+  e.preventDefault();
+  const all = [...$(id).querySelectorAll('button')], i = all.indexOf(document.activeElement);
+  all[(i + step + all.length) % all.length].click();
+});
+$('#labThemes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyTheme: b.dataset.id }) };
+$('#labEnergy').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyEnergy: b.dataset.id }) };
+$('#buddyPerch').onclick = () => { if (appState?.buddyExtras?.energy === 'lively') appSend({ buddyPerch: !appState.buddyExtras.perch }) };
+/* Ports: numbers only, saved when the box is left or Return is pressed. */
+const labPorts = () => [...new Set(($('#labPorts').value.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 65535))].slice(0, 8);
+$('#labPorts').onchange = () => appSend({ buddyPorts: labPorts() });
+$('#labPorts').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#labPorts').blur() } };
+$('#labMuted').onclick = e => { const b = e.target.closest('[data-unmute]'); if (b) appSend({ buddyUnmute: b.dataset.unmute }) };
+$('#labDoneCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('#labDone').textContent.trim()); $('#labDoneCopy').textContent = L('Copied', 'Đã sao chép') } catch {}
+  setTimeout(() => { $('#labDoneCopy').textContent = L('Copy', 'Sao chép') }, 1500);
+};
+$('#buddyKnowsMac').onclick = () => appSend({ buddyKnowsMac: !appState?.buddyExtras?.knowsMac });
+$('#buddyChanges').onclick = () => appSend({ buddyChanges: !appState?.buddyExtras?.changes });
+$('#buddyKeepChat').onclick = () => appSend({ buddyKeepChat: !appState?.buddyExtras?.keepChat });
+$('#labInstr').oninput = () => { labCount(appState?.buddyExtras?.longest ?? 2000); labSave('buddyInstructions', () => $('#labInstr').value) };
+$('#labPresets').oninput = () => labSave('buddyPresets', () => $('#labPresets').value.split('\n'));
+$('#labInstr').onchange = () => labSave('buddyInstructions', () => $('#labInstr').value, true);
+$('#labPresets').onchange = () => labSave('buddyPresets', () => $('#labPresets').value.split('\n'), true);
+$('#labPresetsReset').onclick = () => { clearTimeout(labTyping.buddyPresets); $('#labPresets').blur(); appSend({ buddyPresetsReset: true }) };
+/* Forgetting is undone from the line that says it happened, for a few seconds. */
+$('#labMem').onclick = e => {
+  const b = e.target.closest('[data-forget]'); if (!b) return;
+  labForgot = b.dataset.forget; appSend({ buddyForget: labForgot });
+  const u = $('#labMemUndo'); u.hidden = false;
+  u.innerHTML = `${esc(L(`Forgot “${labForgot}”.`, `Đã quên “${labForgot}”.`))} <button type="button" class="btn sm" id="labMemBack">${esc(L('Undo', 'Hoàn tác'))}</button>`;
+  $('#labMemBack').onclick = () => { appSend({ buddyRemember: labForgot }); u.hidden = true; clearTimeout(labForgotTimer) };
+  clearTimeout(labForgotTimer); labForgotTimer = setTimeout(() => { u.hidden = true }, 8000);
+  $('#labMemBack').focus();
+};
+for (const id of ['#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
+  e.preventDefault();
+  const all = [...$(id).querySelectorAll('button')], i = all.indexOf(document.activeElement);
+  all[(i + step + all.length) % all.length].click();
+});
+$('#scGrant').onclick = () => appSend({ grant: 'screen' });
+$('#labAxGrant').onclick = () => appSend({ grant: 'accessibility' });
 $('#appLogin').onclick = () => appSend({ login: appState?.login !== 'on' });
 $('#ntWait').onclick = () => appSend({ notify: 'waiting', on: !appState?.notifyWaiting });
 $('#ntHealth').onclick = () => appSend({ notify: 'health', on: !appState?.notifyHealth });
@@ -7938,7 +8651,7 @@ function heroSettings() {
     heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Default gateway', 'Cổng mặc định'), big: ($('#gatePort') && $('#gatePort').value) || '4400', subs: [] });
     loadGate();
   }
-  else if (sec === 'app' || sec === 'about') appPaint();
+  else if (sec === 'app' || sec === 'about' || sec === 'lab') appPaint();
   else heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Language', 'Ngôn ngữ'), big: LANG === 'vi' ? 'Tiếng Việt' : 'English', word: true, subs: [] });
 }
 function paintChoice(root, attr, current) {
@@ -8199,7 +8912,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.
 { const t = tabFromHash() || 'ts'; const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) ? 'ts' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) $('#navVault').remove();
-if (!appCtl()) { $('#navApp').remove(); $('#navAbout').remove() }
+if (!appCtl()) { $('#navApp').remove(); $('#navAbout').remove(); $('#navLab').remove() }
 </script>
 </body>
 </html>

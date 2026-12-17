@@ -73,3 +73,11 @@ test('Antigravity đóng thì bậc gói nói LÝ DO, không nói "chưa có gó
   assert.equal(agPlan({ ok: true, plan: { label: 'Pro', raw: 'TEAMS_TIER_PRO' } }).label, 'Pro');
   assert.equal(agPlan({ ok: true, plan: { label: 'Pro' } }).derived, false, 'server tự khai — không phải suy ra');
 });
+
+test('accountOf: email + tổ chức từ oauthAccount, không email thì null', async () => {
+  const { accountOf } = await import('../src/collect/plans.js');
+  assert.deepEqual(accountOf({ emailAddress: ' a@b.co ', organizationName: 'Org', organizationType: 'claude_max' }),
+    { email: 'a@b.co', org: 'Org', orgType: 'claude_max' });
+  assert.equal(accountOf({ organizationName: 'Org' }), null);
+  assert.equal(accountOf(null), null);
+});

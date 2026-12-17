@@ -302,13 +302,29 @@ function staleNote(src, name) {
   return html`<div class="dt-stale" role="note"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${t('dt.qStale', { ago: ago(Date.now() - src.at) })}${why}${app ? html` · <button type="button" class="dt-stale-go" data-app="${app}">${t('dt.qStaleOpen', { name })}</button>` : ''}</div>`;
 }
 
+/** Gói và tài khoản của một công cụ, in nhỏ cạnh tên nhóm: "Max 20x · ai@x.com". */
+const PLAN_OF = { Claude: 'claude', Cursor: 'cursor', Antigravity: 'antigravity' };
+function planTag(name, plans) {
+  const p = plans?.[PLAN_OF[name]];
+  if (!p?.ok) return '';
+  const label = p.label ?? (Number.isFinite(p.cents) ? t('dt.planCents', { usd: p.cents / 100 }) : null);
+  const email = p.account?.email ?? null;
+  if (!label && !email) return '';
+  const tip = [
+    label && (p.derived ? t('dt.planDerived', { label }) : t('dt.planTip', { label })),
+    email && t('dt.planAccount', { email }),
+    p.account?.org && t('dt.planOrg', { org: p.account.org }),
+  ].filter(Boolean).join('\n');
+  return html`<span class="dt-plan" title="${tip}">${label ? html`<b>${label}</b>` : ''}${label && email ? html`<span class="dt-plan-sep" aria-hidden="true">·</span>` : ''}${email ? html`<span class="dt-plan-mail">${email}</span>` : ''}</span>`;
+}
+
 function quotaGroup(name, rows, o, src, note = '') {
   const app = APP_OF[name];
   const head = app
     ? html`<button type="button" class="mb-agent-n dt-appname" data-app="${app}" title="${t('dt.appOpen', { name })}">${name}<span class="dt-appname-go">${GO_ICON}</span></button>`
     : html`<span class="mb-agent-n">${name}</span>`;
   return html`<div class="mb-agent">
-    <div class="mb-agent-h">${head}<span class="rule"></span></div>
+    <div class="mb-agent-h">${head}${planTag(name, o.plans)}<span class="rule"></span></div>
     ${staleNote(src, name)}
     ${rows.length ? rows.map((r) => quotaWin(r, o)) : html`<div class="mb-none mb-none-sm">${t('mb.noSource', { name })}</div>`}
     ${note}
@@ -422,7 +438,7 @@ function sessionsPage(s, opts = {}) {
 
 export function devtoolsView(s, opts = {}) {
   if (opts.view === 'sessions') return sessionsPage(s, opts);
-  const o = { tall: true, inline: false, est: 'mid', ...opts };
+  const o = { tall: true, inline: false, est: 'mid', plans: s?.plans, ...opts };
   const ui = o.ui ?? {};
   const b = briefing(s, { greet: false });
   const st = s?.stats ?? {};

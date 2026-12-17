@@ -124,7 +124,7 @@ final class ClipController: NSObject {
         bezel.onOpenVault = { [weak self] in self?.onOpenVault?() }
         bezel.hasVault = { !VaultStore.catalogSnapshot().isEmpty }
 
-        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?() }
+        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?(); self?.onCopied?(text) }
         watcher.isPaused = defaults.bool(forKey: Pref.paused)
         watcher.start()
 
@@ -203,6 +203,17 @@ final class ClipController: NSObject {
 
     /// Called whenever the history or a switch changes, so an open Clip tab can repaint.
     var onChange: (() -> Void)?
+    /// A text went into the history (not while paused): the buddy may point at what it is. Called on the main thread.
+    var onCopied: ((String) -> Void)?
+    /// What the decoder calls this text, with the decoders switched off in Settings left out. nil: not a machine value.
+    func decodedKind(_ text: String) -> String? { SelectionDecode.decode(text, disabled: decodeRulesOff)?.kind }
+    /// Translates a text dropped on the buddy, in the translate panel, with the engines chosen there.
+    func translateText(_ text: String) { Task { await translate(text) } }
+    /// Shows the decoded text in the same panel as the translate hotkey.
+    func openDecoded(_ text: String) {
+        guard let d = SelectionDecode.decode(text, disabled: decodeRulesOff) else { return }
+        translatePanel.showDecoded(source: text, d)
+    }
     /// Called before a clip chosen in the popover is pasted: the popover must close and give focus back.
     var onPickFromPage: (() -> Void)?
     /// "Open in Dev Tools" in the ⌃⇧T panel: which page tool fits the decoded value (ts, jwt, json, b64, url) and the value.

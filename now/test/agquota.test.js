@@ -246,3 +246,25 @@ test('cổng không đáp 2xx thì trang là null', async () => {
     server.close();
   }
 });
+
+test('pickAgEmail: chỉ nhận chuỗi giống email, thiếu thì null', async () => {
+  const { pickAgEmail } = await import('../src/collect/agquota.js');
+  assert.equal(pickAgEmail({ userStatus: { email: 'a@b.co' } }), 'a@b.co');
+  assert.equal(pickAgEmail({ userStatus: { email: '' } }), null);
+  assert.equal(pickAgEmail({}), null);
+});
+
+test('agStoredEmail: email đăng nhập gần nhất trong app_storage.json, hỏng/thiếu thì null', async () => {
+  const { agStoredEmail } = await import('../src/collect/agquota.js');
+  const fs = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'agstore-'));
+  const f = path.join(dir, 'app_storage.json');
+  await fs.writeFile(f, JSON.stringify({ 'agy.onboarding.lastLoginUsername': 'a@b.co' }));
+  assert.equal(await agStoredEmail(f), 'a@b.co');
+  await fs.writeFile(f, '{ hỏng');
+  assert.equal(await agStoredEmail(f), null);
+  assert.equal(await agStoredEmail(path.join(dir, 'missing.json')), null);
+  await fs.rm(dir, { recursive: true });
+});

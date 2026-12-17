@@ -412,6 +412,8 @@ export const SESSION_HOST_FILE = path.join(DATA_DIR, 'session-hosts.json');
  * (protobuf, không có tài liệu — xem `collect/antigravity.js`).
  */
 export const ANTIGRAVITY_DIR = path.join(HOME, '.gemini', 'antigravity');
+/** Kho cài đặt của app Antigravity: có email lần đăng nhập gần nhất (xem `agStoredEmail`). */
+export const AG_APP_STORAGE = path.join(HOME, 'Library', 'Application Support', 'Antigravity', 'app_storage.json');
 export const ANTIGRAVITY_SUMMARIES = path.join(ANTIGRAVITY_DIR, 'agyhub_summaries_proto.pb');
 export const ANTIGRAVITY_CONVOS = path.join(ANTIGRAVITY_DIR, 'conversations');
 

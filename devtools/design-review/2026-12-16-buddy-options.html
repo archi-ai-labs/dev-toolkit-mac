@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nhân vật mới cho Dev Tools: 4 phương án</title>
+<style>
+  :root { --bg:#16171a; --card:#1f2024; --line:#34363c; --text:#ececee; --sub:#b4b7be; --focus:#9db4ff }
+  * { box-sizing:border-box }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system,system-ui,sans-serif }
+  main { max-width:1240px; margin:0 auto }
+  h1 { font-size:24px; line-height:1.3; margin:0 0 4px }
+  h2 { font-size:20px; line-height:1.3; margin:0 }
+  p { margin:0; max-width:75ch }
+  .lead { color:var(--sub); margin-bottom:24px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr)); gap:24px }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:12px }
+  .why { color:var(--sub); min-height:4.5em }
+  .stages { display:grid; grid-template-columns:1fr 1fr; border-radius:8px; overflow:hidden }
+  .stage { padding:16px 8px; display:flex; justify-content:center }
+  .stage svg { width:100%; max-width:220px; height:auto; display:block }
+  .light { background:#f3f3f1 } .dark { background:#2b2c30 }
+  .moods { display:grid; grid-template-columns:repeat(5,1fr); gap:8px }
+  .moods button { font:inherit; font-size:13px; line-height:1.3; color:var(--text); background:none; border:1px solid transparent; border-radius:8px; padding:4px 0 8px; cursor:pointer; min-width:0 }
+  .moods button:hover { background:#292b30 }
+  .moods button[aria-pressed=true] { background:#303238; border-color:#8b8f99; font-weight:600 }
+  .moods button:focus-visible { outline:2px solid var(--focus); outline-offset:2px }
+  .moods svg { width:100%; height:auto; display:block }
+  @media (max-width:480px) { body { padding:16px } section { padding:12px } .moods { grid-template-columns:repeat(2,1fr) } .moods svg { max-width:110px; margin:0 auto } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Nhân vật mới cho Dev Tools: 4 phương án</h1>
+  <p class="lead">Rê chuột để mắt nhìn theo. Bấm một biểu cảm để xem trên nền sáng và nền tối.</p>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+// lid: 0 mở, 1 nhắm. low: mi dưới đẩy lên khi cười. tilt > 0: lo, < 0: bực. act: riêng từng nhân vật (xoay, nhấn, dang tay).
+const base = { lid:.12, low:0, tilt:0, size:1, mw:16, mo:0, mc:3, rot:0, drop:0, spread:0, blush:0, fix:null }
+const moods = {
+  'Rảnh': {},
+  'Tò mò': { lid:0, size:1.1, mw:9, mo:5, mc:0, rot:7, spread:2 },
+  'Buồn ngủ': { lid:.72, size:.95, mw:9, mo:2, mc:0, rot:-5, drop:5, spread:-3 },
+  'Vui': { lid:0, low:.6, size:1.08, mw:28, mo:5, mc:8, drop:-3, spread:5, blush:1 },
+  'Ngạc nhiên': { lid:0, size:.78, mw:13, mo:11, mc:0, drop:-7, spread:10 },
+  'Bị chọc nhiều': { lid:.34, tilt:-17, size:.92, mw:18, mo:0, mc:-5, rot:-8, spread:-4 },
+  'Đang nghĩ': { lid:.2, mw:11, mo:0, mc:0, rot:12, fix:[-.6,-.9] },
+  'Đang làm': { lid:.28, low:.2, tilt:-7, mw:13, mo:0, mc:2, rot:30, drop:8, spread:-6, fix:[0,.6] },
+  'Hỏi bạn': { lid:0, size:1.16, tilt:5, mw:9, mo:6, mc:0, rot:-12, drop:-2, spread:4 },
+  'Gặp lỗi': { lid:.22, tilt:17, size:.95, mw:20, mo:0, mc:-6, rot:-16, drop:4, spread:-2 },
+}
+let uid = 0
+const n = v => +v.toFixed(2)
+
+function mouth(x, y, p, ink, k = 1) {
+  const w = p.mw * k / 2, o = p.mo * k * 1.33, b = p.mc * k * 1.33, t = y - p.mc * k / 2
+  return `<path d="M${n(x-w)} ${n(t)}C${n(x-w)} ${n(t-o+b)} ${n(x+w)} ${n(t-o+b)} ${n(x+w)} ${n(t)}C${n(x+w)} ${n(t+o+b)} ${n(x-w)} ${n(t+o+b)} ${n(x-w)} ${n(t)}Z" fill="${ink}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>`
+}
+// Mi mắt cong, cùng màu với thân: phủ lên tròng mắt từ trên và dưới.
+function lids(r, p, side, color, crease) {
+  const t = -1.3*r + p.lid*2.1*r, l = 1.35*r - p.low*.85*r, a = -p.tilt*side
+  return `<g transform="rotate(${n(a)})"><path d="M${-2*r} ${-3*r}H${2*r}V${n(t)}Q0 ${n(t+.5*r)} ${-2*r} ${n(t)}Z" fill="${color}" stroke="${crease}" stroke-width="2.5"/></g>
+    <path d="M${-2*r} ${3*r}H${2*r}V${n(l)}Q0 ${n(l-.5*r)} ${-2*r} ${n(l)}Z" fill="${color}" stroke="${crease}" stroke-width="2.5"/>`
+}
+// Mắt là một vạch đứng, không có lòng trắng. Vui thì thành vòng cung.
+function bar(x, y, w, h, p, side, ink, skin) {
+  if (p.low > .4) return `<path d="M${x-w} ${y+4}Q${x} ${y-h*.6} ${x+w} ${y+4}" fill="none" stroke="${ink}" stroke-width="${w*.62}" stroke-linecap="round"/>`
+  const H = Math.max(4.5, h*p.size*(1-p.lid*.95)), W = p.lid > .85 ? w*1.5 : w
+  const cut = p.tilt ? `<g transform="translate(${x} ${n(y-H*.28)}) rotate(${n(-p.tilt*1.35*side)})"><rect x="${-w*1.6}" y="-16" width="${w*3.2}" height="16" fill="${skin}"/></g>` : ''
+  return `<rect x="${n(x-W/2)}" y="${n(y-H/2)}" width="${n(W)}" height="${n(H)}" rx="${n(Math.min(W,H)/2)}" fill="${ink}"/>${cut}`
+}
+
+const art = {
+  nut(p, g) {
+    const id = 'n' + uid++, pts = [...Array(6)].map((_, i) => { const a = Math.PI/3*i; return `${n(60*Math.cos(a))},${n(60*Math.sin(a))}` }).join(' ')
+    const r = 33, ir = 19*p.size
+    return `<g transform="translate(90 ${n(74+p.drop*.5)}) rotate(${n(p.rot)})">
+      <polygon points="${pts}" transform="translate(0 5)" fill="#3f5157" stroke="#3f5157" stroke-width="16" stroke-linejoin="round"/>
+      <polygon points="${pts}" fill="#9fb4b8" stroke="#9fb4b8" stroke-width="16" stroke-linejoin="round"/>
+      <circle r="47" fill="#c3d2d3"/>
+      <circle r="${r+5}" fill="#3f5157"/></g>
+      <g transform="translate(90 ${n(74+p.drop*.5)})"><clipPath id="${id}"><circle r="${r}"/></clipPath><g clip-path="url(#${id})">
+      <circle r="${r}" fill="#132a2c"/>
+      <g transform="translate(${n(g[0]*12)} ${n(g[1]*11)})"><circle r="${n(ir)}" fill="#2fc7ae"/><circle r="${n(ir*.52)}" fill="#0b1e20"/><circle cx="${n(-ir*.42)}" cy="${n(-ir*.42)}" r="${n(ir*.2)}" fill="#fff"/></g>
+      ${lids(r, p, 1, '#86a0a5', '#3f5157')}</g></g>`
+  },
+  key(p, g) {
+    const d = Math.max(0, p.drop*1.1), up = Math.min(0, p.drop*.8), y = d + up, ink = '#2a2433', skin = '#fff3df'
+    return `<g transform="translate(0 ${n(up)})"><path d="M44 30Q45 14 60 14H120Q135 14 136 30L148 112Q150 132 130 132H50Q30 132 32 112Z" fill="#c9573f"/></g>
+      <g transform="translate(0 ${n(y)})"><rect x="42" y="12" width="96" height="96" rx="20" fill="#e9825f"/><rect x="46" y="12" width="88" height="86" rx="18" fill="${skin}"/>
+      ${p.blush ? `<g fill="#f3ab8f" opacity="${n(p.blush)}"><ellipse cx="59" cy="69" rx="7" ry="4"/><ellipse cx="121" cy="69" rx="7" ry="4"/></g>` : ''}
+      <g transform="translate(${n(g[0]*8)} ${n(g[1]*6)})">${bar(73, 50, 11, 25, p, 1, ink, skin)}${bar(107, 50, 11, 25, p, -1, ink, skin)}${mouth(90, 77, p, ink, .9)}</g></g>`
+  },
+  toad(p, g) {
+    const eye = (x, side) => {
+      const id = 't' + uid++, r = 18
+      return `<circle cx="${x}" cy="40" r="25" fill="#a9744a"/><g transform="translate(${x} 40)"><clipPath id="${id}"><circle r="${r}"/></clipPath><g clip-path="url(#${id})"><circle r="${r}" fill="#f4c64f"/>
+        <g transform="translate(${n(g[0]*7)} ${n(g[1]*7)})"><rect x="${n(-11*p.size)}" y="${n(-7*p.size)}" width="${n(22*p.size)}" height="${n(14*p.size)}" rx="${n(7*p.size)}" fill="#2b1a12"/><circle cx="${n(-5*p.size)}" cy="${n(-2.5*p.size)}" r="2.6" fill="#fff"/></g>
+        ${lids(r, p, side, '#8f5d39', '#5f3a22')}</g></g>`
+    }
+    const s = p.drop * .5, wide = { ...p, mw: p.mw*2 + 12 }
+    return `<g transform="translate(0 ${n(Math.min(0, s))})">
+      <ellipse cx="42" cy="124" rx="24" ry="11" fill="#8f5d39"/><ellipse cx="138" cy="124" rx="24" ry="11" fill="#8f5d39"/>
+      <path d="M90 ${n(34+s)}C136 ${n(34+s)} 158 64 158 94C158 122 130 132 90 132S22 122 22 94C22 64 44 ${n(34+s)} 90 ${n(34+s)}Z" fill="#a9744a"/>
+      <path d="M90 94C122 94 136 102 136 112C136 126 116 132 90 132S44 126 44 112C44 102 58 94 90 94Z" fill="#f1dcb8"/>
+      <g fill="#8f5d39"><circle cx="36" cy="82" r="4.5"/><circle cx="46" cy="94" r="3"/><circle cx="145" cy="84" r="4.5"/><circle cx="134" cy="95" r="3"/><circle cx="90" cy="46" r="3.5"/></g>
+      ${p.blush ? `<g fill="#e58e6a" opacity="${n(p.blush)}"><ellipse cx="46" cy="80" rx="8" ry="4.5"/><ellipse cx="134" cy="80" rx="8" ry="4.5"/></g>` : ''}
+      <g transform="translate(0 ${n(s)})">${eye(55, 1)}${eye(125, -1)}</g>${mouth(90, 82, wide, '#4a2a1a')}</g>`
+  },
+  brace(p, g) {
+    const ink = '#fff0c9', skin = '#33264f', lean = p.tilt ? p.tilt*.5 : p.spread*.8
+    const arm = side => `<g transform="translate(${90+side*(58+p.spread*.6)} ${74}) scale(${side} 1) rotate(${n(lean)})"><path d="M-12 -46Q3 -46 3 -31V-13Q3 0 15 0Q3 0 3 13V31Q3 46 -12 46" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><path d="M-12 -46Q3 -46 3 -31V-13Q3 0 15 0Q3 0 3 13V31Q3 46 -12 46" fill="none" stroke="#8e5bd8" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></g>`
+    return `${arm(-1)}${arm(1)}<g transform="translate(0 ${n(p.drop*.7)})"><rect x="49" y="33" width="82" height="82" rx="36" fill="${skin}" stroke="#fff" stroke-width="3.5"/>
+      ${p.blush ? `<g fill="#c46fb0" opacity="${n(p.blush)}"><ellipse cx="62" cy="83" rx="7" ry="4"/><ellipse cx="118" cy="83" rx="7" ry="4"/></g>` : ''}
+      <g transform="translate(${n(g[0]*7)} ${n(g[1]*6)})">${bar(76, 67, 10, 20, p, 1, ink, skin)}${bar(104, 67, 10, 20, p, -1, ink, skin)}${mouth(90, 91, p, ink, .75)}</g></g>`
+  },
+}
+
+const options = [
+  ['nut', 'A. Đai ốc', 'Một con ốc sáu cạnh, lỗ ren là con mắt duy nhất. Gắn thẳng với chữ “Tools”, dáng nhận ra ngay. Đang làm thì xoay như được vặn. Không có miệng nên biểu cảm kín hơn ba hướng kia.'],
+  ['key', 'B. Phím', 'Một mũ phím trên bàn phím. Mắt là hai vạch mực, không có lòng trắng. Đang làm thì bị nhấn lún xuống. Hiền, sáng, dễ đọc ở cỡ nhỏ.'],
+  ['toad', 'C. Cóc', 'Cóc nâu kiểu “cậu ông Trời”. Hai mắt nhô khỏi đầu, con ngươi nằm ngang, miệng rộng. Nhiều biểu cảm nhất và có nét Việt Nam, nhưng ít liên quan tới công cụ lập trình.'],
+  ['brace', 'D. Ngoặc', 'Thân tím than đứng giữa hai dấu ngoặc nhọn làm tay. Ngạc nhiên thì dang ra, tập trung thì khép lại. Đậm chất lập trình nhất.'],
+]
+const svg = inner => `<svg viewBox="0 0 180 146" aria-hidden="true">${inner}</svg>`
+const faces = []
+for (const [kind, title, why] of options) {
+  const el = document.createElement('section')
+  el.innerHTML = `<h2>${title}</h2><p class="why">${why}</p>
+    <div class="stages"><div class="stage light">${svg('')}</div><div class="stage dark">${svg('')}</div></div>
+    <div class="moods" role="group" aria-label="Biểu cảm của ${title}">${Object.entries(moods).map(([m, v], i) => { const p = { ...base, ...v }; return `<button type="button" aria-pressed="${!i}" data-mood="${m}">${svg(art[kind](p, p.fix || [.25, .1]))}${m}</button>` }).join('')}</div>`
+  const face = { kind, el, views: [...el.querySelectorAll('.stage svg')], now: { ...base }, to: { ...base }, gaze: [[0,0],[0,0]] }
+  el.querySelector('.moods').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return
+    el.querySelectorAll('.moods button').forEach(x => x.setAttribute('aria-pressed', x === b))
+    face.to = { ...base, ...moods[b.dataset.mood] }; wake()
+  })
+  grid.append(el); faces.push(face)
+}
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+let pointer = null, running = false, blink = 0
+function wake() { if (!running) { running = true; requestAnimationFrame(step) } }
+function step() {
+  let moving = blink > 0
+  for (const f of faces) {
+    for (const k in base) if (k !== 'fix') { const d = f.to[k] - f.now[k]; if (Math.abs(d) < .01 || calm.matches) f.now[k] = f.to[k]; else { f.now[k] += d*.2; moving = true } }
+    f.views.forEach((v, i) => {
+      const r = v.getBoundingClientRect(), dx = pointer ? pointer.x - r.x - r.width/2 : 0, dy = pointer ? pointer.y - r.y - r.height*.45 : 0, d = Math.hypot(dx, dy) || 1, k = 1 - Math.exp(-d/130)
+      const want = f.to.fix || [dx/d*k, dy/d*k]
+      for (const a of [0, 1]) { const q = want[a] - f.gaze[i][a]; if (Math.abs(q) < .01 || calm.matches) f.gaze[i][a] = want[a]; else { f.gaze[i][a] += q*.22; moving = true } }
+      v.innerHTML = art[f.kind]({ ...f.now, lid: Math.max(f.now.lid, blink > 0 ? Math.sin(Math.min(1, blink)*Math.PI) : 0) }, f.gaze[i])
+    })
+  }
+  blink = Math.max(0, blink - .1)
+  running = moving; if (moving) requestAnimationFrame(step)
+}
+addEventListener('pointermove', e => { pointer = { x: e.clientX, y: e.clientY }; wake() })
+setInterval(() => { if (!calm.matches && !document.hidden) { blink = 1; wake() } }, 4200)
+wake()
+</script>
+</body>
+</html>

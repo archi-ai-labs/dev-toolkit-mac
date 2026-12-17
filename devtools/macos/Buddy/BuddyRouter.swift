@@ -1,0 +1,150 @@
+import Foundation
+
+// What the chat answers by itself, before any AI: commands that start with /, setting up which AI answers, and (with no AI)
+// simple questions about the Mac. Pure.
+
+enum ChatCommand: String, CaseIterable {
+    case new, clear, task, ai, model, offline, help
+
+    var about: String {
+        switch self {
+        case .new: L("New conversation", "Cuộc trò chuyện mới")
+        case .clear: L("Clear the conversation", "Xoá cuộc trò chuyện")
+        case .task: L("Give a task", "Giao việc")
+        case .ai: L("Choose the AI", "Chọn AI")
+        case .model: L("Choose the model", "Chọn mô hình")
+        case .offline: L("Answer without AI", "Trả lời không cần AI")
+        case .help: L("What I can do", "Mình làm được gì")
+        }
+    }
+    /// Other names for it. Commands are English words only.
+    var also: [String] {
+        switch self {
+        case .new: []
+        case .clear: ["reset"]
+        case .task: ["agent"]
+        case .ai: ["setup", "connect"]
+        case .model: ["models"]
+        case .offline: []
+        case .help: ["?"]
+        }
+    }
+    /// The commands a half-typed "/…" may still be.
+    static func matching(_ draft: String) -> [ChatCommand] {
+        guard draft.hasPrefix("/"), !draft.contains(" ") else { return [] }
+        let w = draft.dropFirst().lowercased()
+        return allCases.filter { w.isEmpty || $0.rawValue.hasPrefix(w) || $0.also.contains { $0.hasPrefix(w) } }
+    }
+}
+
+/// A question about the Mac that needs no AI.
+enum MacQuestion: String, CaseIterable {
+    case status, quota, cpu, ram, battery, disk, network, ports, apps, busy, time, devtools, size, hello
+
+    var words: [String] {
+        switch self {
+        case .status: ["máy đang thế nào", "máy thế nào", "tình trạng máy", "máy sao rồi", "how is my mac", "how's my mac", "mac doing"]
+        case .quota: ["hạn mức", "quota", "usage limit", "rate limit"]
+        case .devtools: ["dev tools làm được", "dev tools có gì", "what can dev tools"]
+        case .size: ["thu nhỏ", "phóng to", "to lên", "nhỏ lại", "smaller", "bigger"]
+        case .cpu: ["cpu", "chip", "vi xử lý", "processor"]
+        case .ram: ["ram", "bộ nhớ", "memory"]
+        case .battery: [" pin ", " pin?", "battery", "sạc"]
+        case .disk: ["ổ đĩa", "ổ cứng", "dung lượng", "disk", "storage", "còn trống", "free space"]
+        case .network: ["mạng", "wifi", "wi-fi", "địa chỉ ip", " ip", "ip ", "internet", "network", "dns", "router"]
+        case .ports: ["cổng", "port", "server", "localhost"]
+        case .apps: ["app nào", "ứng dụng", "app đang mở", "open apps", "apps"]
+        case .busy: ["tiến trình", "process", "ngốn", "nặng máy", "chậm", "lag", "busy"]
+        case .time: ["mấy giờ", "giờ rồi", "hôm nay", "ngày mấy", "what time", "date today", "thứ mấy"]
+        case .hello: ["xin chào", " chào", "hello", " hi ", " hey ", " alo "]
+        }
+    }
+}
+
+enum BuddyRoute: Equatable {
+    case command(ChatCommand)
+    /// "dùng groq": the connection to switch to, by its id.
+    case use(String)
+    /// "kết nối AI": show the ways.
+    case setup
+    case mac([MacQuestion])
+}
+
+enum BuddyRouter {
+    /// Anywhere in the message: "my key is sk-ant-…" too.
+    static func looksLikeKey(_ text: String) -> Bool {
+        text.split(whereSeparator: { $0.isWhitespace || "\"'`:=,;()<>".contains($0) }).contains { w in
+            w.count >= 20 && ["sk-ant-", "sk-or-", "gsk_", "sk-proj-", "AIza"].contains { w.hasPrefix($0) }
+        }
+    }
+
+    /// What to do with what was typed, or nil to hand it to the AI. `offline`: there is no AI, so questions are answered here.
+    static func route(_ text: String, offline: Bool) -> BuddyRoute? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.hasPrefix("/") {
+            let word = t.dropFirst().split(separator: " ").first.map { $0.lowercased() } ?? ""
+            if let c = ChatCommand.allCases.first(where: { $0.rawValue == word || $0.also.contains(word) }) { return .command(c) }
+            return .command(.help)
+        }
+        let low = " " + t.lowercased() + " "
+        // Only a message that is nothing but "switch to X" is taken as one: "how do I use claude code hooks?" goes to the AI.
+        var bare = t.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " .!?,"))
+        for filler in [" nhé", " nha", " đi", " thôi", " luôn", " giúp mình", " giúp tôi", " please", " instead"] where bare.hasSuffix(filler) { bare.removeLast(filler.count) }
+        if let verb = ["dùng ", "chuyển sang ", "đổi sang ", "kết nối ", "kết nối với ", "use ", "switch to ", "connect ", "connect to "].filter({ bare.hasPrefix($0) }).max(by: { $0.count < $1.count }) {
+            let rest = String(bare.dropFirst(verb.count)).trimmingCharacters(in: .whitespaces)
+            if let c = Connection.all.first(where: { $0.words.contains(rest) }) { return .use(c.id) }
+            if ["ai", "model", "mô hình", "ai khác", "model khác", "mô hình khác", "an ai", "another ai", "another model"].contains(rest) { return .setup }
+        }
+        if ["cài ai", "cài đặt ai", "thiết lập ai", "setup ai", "set up ai", "chọn ai", "đổi ai"].contains(bare) { return .setup }
+        guard offline else { return nil }
+        let found = MacQuestion.allCases.filter { q in q.words.contains { low.contains($0) } }
+        // "chào, cpu sao rồi": the question, not the greeting. "Máy thế nào" says it all; the parts it covers are not repeated.
+        var asked = found.count > 1 ? found.filter { $0 != .hello } : found
+        if asked.contains(.status) { asked.removeAll { [.cpu, .ram, .battery, .disk].contains($0) } }
+        return .mac(asked)
+    }
+}
+
+/// Answers made of the Mac's own numbers, in plain words. `reading` is what the strip shows.
+enum OfflineAnswer {
+    static func text(_ q: MacQuestion, _ r: BuddyReading, now: Date = Date(), lookups: (MacQuestion) -> String? = { _ in nil }) -> String {
+        switch q {
+        case .status:
+            let parts = [MacQuestion.cpu, .ram, .battery, .disk].map { text($0, r) }.filter { $0 != unknown && $0 != noBattery }
+            return parts.isEmpty ? unknown : parts.joined(separator: " ")
+        case .quota:
+            guard let q = r.quota else { return L("I can't see the Claude quota yet. Turn on Claude in the menu bar.", "Mình chưa thấy hạn mức Claude. Bật mục Claude trên thanh menu nhé.") }
+            return L("Claude quota used (5 hours · 7 days): \(q).", "Hạn mức Claude đã dùng (5 giờ · 7 ngày): \(q).") + (r.quotaShort ? L(" At this pace the week runs out early.", " Cứ đà này sẽ hết trước cuối tuần.") : "")
+        case .devtools:
+            return L("Dev Tools shows CPU, RAM and Claude quota in the menu bar, keeps your clipboard, watches ports and health, and holds API keys in the Vault.",
+                     "Dev Tools hiện CPU, RAM, hạn mức Claude trên thanh menu, giữ lịch sử chép, canh cổng và sức khoẻ máy, cất khoá API trong Két.")
+        case .size: return L("Right-click me, then Size.", "Bấm chuột phải vào mình, chọn Cỡ.")
+        case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + ($0 > 80 ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
+        case .ram:
+            guard let m = r.ram else { return unknown }
+            let p = r.pressure >= 4 ? L(" Memory is almost full.", " Bộ nhớ sắp đầy.") : r.pressure >= 2 ? L(" Memory is getting tight.", " Bộ nhớ hơi căng.") : ""
+            return L("Memory is \(Int(m.rounded()))% used.", "RAM đang dùng \(Int(m.rounded()))%.") + p
+        case .battery:
+            guard let b = r.battery else { return noBattery }
+            return L("Battery at \(b)%", "Pin còn \(b)%") + (r.onAC ? L(", charging.", ", đang cắm sạc.") : ".")
+        case .disk:
+            return r.diskFree.map { L("\(Fmt.bytes($0)) free on the disk.", "Ổ đĩa còn trống \(Fmt.bytes($0)).") } ?? unknown
+        case .time:
+            let f = DateFormatter(); f.locale = Locale(identifier: Lang.current == .vi ? "vi_VN" : "en_US"); f.dateFormat = Lang.current == .vi ? "H:mm, EEEE d/M/yyyy" : "h:mm a, EEEE, MMMM d"
+            return L("It's \(f.string(from: now)).", "Bây giờ là \(f.string(from: now)).")
+        case .hello: return L("Hi! I'm offline, so I can answer simple things about this Mac. Type / to see what I can do.", "Chào bạn! Mình đang ngoại tuyến, hỏi mình về máy nhé. Gõ / để xem mình làm được gì.")
+        case .network, .ports, .apps, .busy: return lookups(q) ?? unknown
+        }
+    }
+    static var noBattery: String { L("I can't see a battery on this Mac.", "Mình không thấy pin trên máy này.") }
+    static var unknown: String { L("I don't have that number yet. Try again in a moment.", "Mình chưa có số này. Thử lại sau chút nhé.") }
+    /// Nothing matched: what it can do without AI.
+    static var cannot: String {
+        L("Offline I can only answer simple things: CPU, RAM, battery, disk, network, ports, open apps, the time. Type /ai to connect an AI.",
+          "Ngoại tuyến mình chỉ trả lời được câu đơn giản: CPU, RAM, pin, ổ đĩa, mạng, cổng, app đang mở, giờ. Gõ /ai để kết nối AI.")
+    }
+    static var help: String {
+        L("Type / for commands. Ask me about CPU, RAM, battery, disk, network, ports or open apps. /ai picks the AI that answers.",
+          "Gõ / để xem lệnh. Hỏi mình về CPU, RAM, pin, ổ đĩa, mạng, cổng hay app đang mở. /ai để chọn AI trả lời.")
+    }
+}
