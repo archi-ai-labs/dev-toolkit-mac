@@ -107,7 +107,11 @@ async function liveOf(provider, ctx) {
   const free = [...new Set(list.filter((m) => m && typeof m === 'object'
     && ((zero(m.pricing?.prompt) && zero(m.pricing?.completion)) || String(idOf(m)).endsWith(':free')))
     .map(idOf).filter((x) => typeof x === 'string' && x))].sort();
-  return { ...base, ok: true, ms: Date.now() - t0, total: ids.length, models: ids.slice(0, LIVE_CAP), free };
+  /* Model chat: chỉ trả ra chữ. Model làm nhạc, làm ảnh (vd. lyria) trả ra thứ khác nên không tính. */
+  const outs = (m) => m?.architecture?.output_modalities;
+  const chat = [...new Set(list.filter((m) => Array.isArray(outs(m)) && outs(m).length === 1 && outs(m)[0] === 'text')
+    .map(idOf).filter((x) => typeof x === 'string' && x))].sort();
+  return { ...base, ok: true, ms: Date.now() - t0, total: ids.length, models: ids.slice(0, LIVE_CAP), free, chat };
 }
 
 async function liveCached(provider, ctx) {

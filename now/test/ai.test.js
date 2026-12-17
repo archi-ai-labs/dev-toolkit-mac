@@ -749,7 +749,7 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
     seen.push({ url: req.url, auth: req.headers.authorization || null });
     if (req.url === '/v1/models' && req.headers.authorization === 'Bearer sk-live-or') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ data: [{ id: 'b/model', pricing: { prompt: '0', completion: '0' } }, { id: 'a/model', pricing: { prompt: '0.000001', completion: '0' } }, { id: 'a/model' }, { id: 'c/x:free' }] }));
+      res.end(JSON.stringify({ data: [{ id: 'b/model', pricing: { prompt: '0', completion: '0' }, architecture: { output_modalities: ['text'] } }, { id: 'a/model', pricing: { prompt: '0.000001', completion: '0' } }, { id: 'a/model' }, { id: 'c/x:free', architecture: { output_modalities: ['text', 'audio'] } }] }));
     } else if (req.url === '/local/v1/models') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ object: 'list', data: [{ id: 'qwen4:latest' }] }));
@@ -772,6 +772,7 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
     assert.deepEqual(by.openrouter.models, ['a/model', 'b/model', 'c/x:free']);
     assert.equal(by.openrouter.total, 3);
     assert.deepEqual(by.openrouter.free, ['b/model', 'c/x:free']);
+    assert.deepEqual(by.openrouter.chat, ['b/model']);
     assert.deepEqual(by.local.free, []);
     assert.deepEqual(by.local.models, ['qwen4:latest']);
     assert.equal(by.groq.ok, false);

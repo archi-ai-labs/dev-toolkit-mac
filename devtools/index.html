@@ -4966,7 +4966,9 @@ const aimFree = new Set();   // sources with "free only" on
 function aimPickHtml(p, i) {
   const r = aimLive && !aimLive.failed ? aimLive[p.id] : null;
   const list = r?.ok ? r.models : [];
-  const free = new Set(r?.ok ? r.free || [] : []);
+  /* the filter keeps free chat models (text out); OpenRouter also lists free music models such as lyria */
+  const chat = r?.ok && r.chat?.length ? new Set(r.chat) : null;
+  const free = new Set((r?.ok ? r.free || [] : []).filter(m => !chat || chat.has(m)));
   const have = new Set((aimDraft[p.id] || []).map(m => m.upstream));
   const raw = (aimPick.get(p.id) || '').trim(), q = raw.toLowerCase();
   const onlyFree = aimFree.has(p.id) && free.size > 0;
@@ -4980,7 +4982,7 @@ function aimPickHtml(p, i) {
     : q ? L('Not in the list. Type the full name to add it as typed.', 'Không có trong danh sách. Gõ đủ tên để thêm đúng như gõ.')
     : L('Every model is already on the port.', 'Mọi model đã có ở cổng.');
   return `<div class="aim-qrow"><input class="inp" id="aim-q-${i}" data-q="${esc(p.id)}" type="search" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="${esc(L('Find or type a model of ', 'Tìm hoặc gõ model của ') + aiName(p))}" placeholder="${esc(L('e.g. llama, or a full model name', 'VD: llama, hoặc gõ đủ tên model'))}" value="${esc(aimPick.get(p.id) || '')}">`
-    + (free.size ? `<button type="button" class="btn sm aim-free" id="aim-f-${i}" data-aimfree="${esc(p.id)}" aria-pressed="${onlyFree}">${onlyFree ? '✓ ' : ''}${esc(L(`Free only · ${free.size}`, `Chỉ miễn phí · ${free.size}`))}</button>` : '') + '</div>'
+    + (free.size ? `<button type="button" class="btn sm aim-free" id="aim-f-${i}" data-aimfree="${esc(p.id)}" aria-pressed="${onlyFree}">${onlyFree ? '✓ ' : ''}${esc(chat ? L(`Free chat · ${free.size}`, `Chat miễn phí · ${free.size}`) : L(`Free only · ${free.size}`, `Chỉ miễn phí · ${free.size}`))}</button>` : '') + '</div>'
     + (items ? `<ul>${items}</ul>` : '')
     + (!items || (!shown.length && typed) ? `<p class="aim-more">${esc(empty)}</p>` : '')
     + (left.length > shown.length ? `<p class="aim-more">${esc(L(`${left.length - shown.length} more. Type to filter.`, `Còn ${left.length - shown.length} model. Gõ để lọc.`))}</p>` : '');
