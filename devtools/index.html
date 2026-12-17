@@ -511,7 +511,7 @@ body[data-tab=json] #json{display:flex}
 /* NOW tab: the app lays its own web view (now/public/popover.html, served by now/server.js) over this area.
    An iframe cannot show it: WebKit leaves an http frame inside this file:// page blank. The page here only
    carries the states shown before that view is up: loading, and server down. */
-body[data-tab=now] #now,body[data-tab=nowsess] #now,body[data-tab=playground] #now{display:block;height:100%}
+body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 .now-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute)}
 .now-state p{margin:0;max-width:44ch}
 .now-acts{display:flex;gap:8px}
@@ -1339,7 +1339,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#now" data-tab="now" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>Overview</a>
   <a href="#sessions" data-tab="nowsess" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Sessions<span class="cnt" id="sessNav"></span></a>
   <a href="#ai-port" data-tab="aiport" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>AI port</a>
-  <a href="#playground" data-tab="playground" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Playground</a>
   <a href="#system" data-tab="sys" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg>System</a>
   <a href="#ports" data-tab="ports" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Open ports<span class="cnt" id="portsNav"></span></a>
   <a href="#health" data-tab="health" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Health<span class="cnt" id="healthNav"></span></a>
@@ -2273,7 +2272,6 @@ const VI_STATIC = {
   "Could not save.": "Không lưu được.",
   "Open this page in Dev Tools to save the ports.": "Mở trang này trong Dev Tools để lưu cổng.",
   "Port must be a number from 1024 to 65535.": "Cổng phải là số từ 1024 đến 65535.",
-  "Playground": "Sân thử",
   "AI: Claude projects and sessions": "AI: dự án và phiên Claude",
   "Copy address": "Chép địa chỉ",
   "Sources": "Nguồn",
@@ -2837,7 +2835,6 @@ function setTab(t) {
   document.body.dataset.tab = t;
   try { window.webkit?.messageHandlers?.usage?.postMessage({ tab: t === 'set' ? 'set-' + setSec : t }).catch(() => {}) } catch {}
   if (t === 'now' || t === 'nowsess') heroAi();
-  if (t === 'playground') heroSet('now', { title: 'Playground', label: L('Try a model', 'Thử một model'), empty: L('Pick a model and send', 'Chọn model rồi gửi'), subs: [] });
   if (t === 'aiport') aiLoad();
   const grp = TAB_GRP[t] || 'dev';
   document.body.dataset.grp = grp;
@@ -4043,7 +4040,7 @@ setInterval(() => { if (nowPanel && TAB_GRP[document.body.dataset.tab] === 'sys'
 const nowBridge = () => window.webkit?.messageHandlers?.now;
 let nowLive = false, nowBusy = false, nowPanel = false, nowSeq = 0, nowSlow = 0, nowView = null;
 /* The AI group's pages all live in the NOW view; each tab opens its own screen of it (popover.html?view=…). */
-const NOW_VIEW = { now: 'overview', nowsess: 'sessions', playground: 'playground' };
+const NOW_VIEW = { now: 'overview', nowsess: 'sessions' };
 const nowTabView = () => NOW_VIEW[document.body.dataset.tab];
 function nowPanelShown(on) {
   nowPanel = on; on ? nowWake() : nowSleep();
@@ -5039,8 +5036,8 @@ document.querySelectorAll('main .subtabs:not(.own)').forEach(bar => {
   setGroup(page.id, LS.get('dt.grp.' + page.id, names[0]));
 });
 addEventListener('resize', placeInds);
-const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#playground': 'playground', '#settings': 'set' };
-const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', playground: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
+const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#settings': 'set' };
+const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
  L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };

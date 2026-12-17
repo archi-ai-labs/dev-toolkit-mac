@@ -21,13 +21,13 @@ final class ClipBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
-/// Page → app messages from the AI tabs: {open: "overview" | "sessions" | "playground"} → show that screen of the NOW view if the
+/// Page → app messages from the AI tabs: {open: "overview" | "sessions"} → show that screen of the NOW view if the
 /// server answers (replies whether it did), "close" → hide it, "restart" → restart the server, then reply whether it
 /// answers. Each AI tab is a screen of the NOW page shown in place, never a link out to the full dashboard.
 final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onOpen: (String, @escaping (Bool) -> Void) -> Void = { $1(false) }
     var onClose: () -> Void = {}
-    static let views: Set<String> = ["overview", "sessions", "playground"]
+    static let views: Set<String> = ["overview", "sessions"]
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         if let d = m.body as? [String: Any] {
