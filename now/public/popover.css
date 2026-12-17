@@ -393,3 +393,9 @@ button.dt-srow:hover .dt-shint, button.dt-srow:focus-visible .dt-shint { opacity
 .dt-switch[aria-checked="true"]:active .dt-switch-k { transform: translateX(11px); }
 .dt-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .dt-switch, .dt-switch-k { transition: none; } }
+
+/* Gói + tài khoản cạnh tên nhóm trong thẻ Hạn mức. Tên gói đậm vừa, email mờ và tự cắt. */
+.dt-plan { display: inline-flex; align-items: baseline; min-width: 0; max-width: 60%; font-size: 11.5px; color: var(--mute); white-space: nowrap; }
+.dt-plan b { font-weight: 600; color: var(--text-2, var(--text)); }
+.dt-plan-sep { margin: 0 5px; color: var(--faint); }
+.dt-plan-mail { overflow: hidden; text-overflow: ellipsis; min-width: 0; }

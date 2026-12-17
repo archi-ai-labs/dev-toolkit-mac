@@ -7,6 +7,7 @@ import {
   AG_QUOTA_TTL_MS,
   AG_RPC_METHOD,
   AG_STATUS_METHOD,
+  AG_APP_STORAGE,
   ANTIGRAVITY_DIR,
 } from '../config.js';
 import { run } from '../lib/sh.js';
@@ -231,6 +232,34 @@ async function post(port, token, method = AG_RPC_METHOD, body = { forceRefresh: 
  * đống đó mà lọt vào ảnh chụp trên đĩa thì mỗi lượt ghi đệm lại chép thêm một bản danh
  * tính người dùng ra chỗ chẳng ai cần tới nó.
  */
+/**
+ * Email tài khoản Antigravity, để giao diện nói "gói nào, của tài khoản nào".
+ * CHỈ giữ trong bộ nhớ (`agEmail`), không bao giờ vào `memo` hay ảnh chụp trên đĩa — đúng lý do
+ * ở `pickAgPlan` bên dưới. Server NOW chỉ nghe ở 127.0.0.1.
+ */
+let agEmail = null;
+export const agAccountEmail = () => agEmail;
+
+/**
+ * Khi app tắt thì không hỏi được `GetUserStatus`. Antigravity vẫn ghi email lần đăng nhập gần
+ * nhất vào `app_storage.json` (`agy.onboarding.lastLoginUsername`), đọc nguội được. Đó là
+ * tài khoản ĐĂNG NHẬP GẦN NHẤT, gần như luôn là tài khoản đang dùng.
+ */
+export async function agStoredEmail(file = AG_APP_STORAGE) {
+  try {
+    const d = JSON.parse(await fs.readFile(file, 'utf8'));
+    const e = d?.['agy.onboarding.lastLoginUsername'];
+    return typeof e === 'string' && e.includes('@') ? e.trim() : null;
+  } catch {
+    return null;
+  }
+}
+export function pickAgEmail(body) {
+  const us = body?.userStatus;
+  const e = us?.email ?? us?.userEmail ?? us?.accountEmail ?? null;
+  return typeof e === 'string' && e.includes('@') ? e : null;
+}
+
 export function pickAgPlan(body) {
   const info = body?.userStatus?.planStatus?.planInfo;
   const label = typeof info?.planName === 'string' && info.planName ? info.planName : null;
@@ -396,6 +425,7 @@ async function fetchFresh(procs, now) {
   // này tồn tại, còn bậc gói thì hàng tháng mới đổi một lần. Đánh sập cái đầu vì cái sau
   // là đổi một con số đang sống lấy một cái nhãn gần như tĩnh.
   const st = await post(endpoint.port, endpoint.token, AG_STATUS_METHOD, {});
+  if (st.ok) agEmail = pickAgEmail(st.body) ?? agEmail;
   return { ok: true, at: now, body: res.body, plan: st.ok ? pickAgPlan(st.body) : null };
 }
 

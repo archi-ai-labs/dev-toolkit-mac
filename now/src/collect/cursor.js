@@ -382,6 +382,17 @@ export function parseCursorUsage(body, agg, at, now = Date.now(), an = null, san
  * khoá giải mã. Gộp chung thì màn hình bảo người dùng đi đăng nhập lại một tài khoản
  * vẫn đang đăng nhập.
  */
+/** Email tài khoản Cursor (`cursorAuth/cachedEmail`), chỉ để hiện cạnh tên gói. Không có thì `null`. */
+export async function readCursorEmail() {
+  const out = await run(
+    'sqlite3',
+    [`file:${CURSOR_STATE_DB}?mode=ro`, "select value from ItemTable where key='cursorAuth/cachedEmail'"],
+    { timeout: 5000 },
+  ).catch(() => '');
+  const e = String(out).trim();
+  return e.includes('@') ? e : null;
+}
+
 export async function readCursorAuth() {
   const out = await run(
     'sqlite3',
