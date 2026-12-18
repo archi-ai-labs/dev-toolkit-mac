@@ -4,6 +4,10 @@
 
 *Trước bản 1.18 app tên là Dev Tools. Cập nhật sẽ tự đổi tên, giữ nguyên quyền, khoá và dữ liệu.*
 
+[![Xem video 55 giây](devtools/media/dev-buddy-poster.jpg)](devtools/media/dev-buddy.mp4)
+
+*▶ [Xem video 55 giây](devtools/media/dev-buddy.mp4).*
+
 **Dev Buddy** là một app thanh menu macOS gom các việc vặt hằng ngày của dân lập trình:
 
 - **Icon thanh menu:** xem nhanh CPU, RAM và hạn mức Claude; chuột phải để mở bảng điều khiển.
