@@ -6,14 +6,14 @@ import WebKit
 /// and the Clip tab of the popover (ClipBridge below gives the page the history only when it asks).
 ///
 /// History lives only in RAM, is never written to disk and is never handed to the web page.
-/// Since the merge it shares a process with Dev Tools (which has network access): the old
+/// Since the merge it shares a process with Dev Buddy (which has network access): the old
 /// sandbox guarantee no longer applies, so the code itself must never send `store` anywhere.
 @MainActor
 final class ClipController: NSObject {
     /// The translate shortcut is a double tap, the same way DeepL uses one chord twice.
     private let translateDoublePress: TimeInterval = 0.5
 
-    /// Only these switches are persisted. Prefixed: Dev Tools shares the same UserDefaults.
+    /// Only these switches are persisted. Prefixed: Dev Buddy shares the same UserDefaults.
     private enum Pref {
         static let autoPaste = "clip.autoPaste"
         static let clearOnLock = "clip.clearOnLock"
@@ -216,7 +216,7 @@ final class ClipController: NSObject {
     }
     /// Called before a clip chosen in the popover is pasted: the popover must close and give focus back.
     var onPickFromPage: (() -> Void)?
-    /// "Open in Dev Tools" in the ⌃⇧T panel: which page tool fits the decoded value (ts, jwt, json, b64, url) and the value.
+    /// "Open in Dev Buddy" in the ⌃⇧T panel: which page tool fits the decoded value (ts, jwt, json, b64, url) and the value.
     var onOpenTool: ((String, String) -> Void)?
 
     /// What the Clip tab shows. The history crosses into the page only while it asks for it.
@@ -532,7 +532,7 @@ final class ClipController: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = L("Claude (Anthropic) API key", "API key Claude (Anthropic)")
-        alert.informativeText = L("Paste the API key (sk-ant-…). The key is stored in the macOS Keychain. When you pick Claude Haiku, Dev Tools hands it to the local AI port, which sends the selected text to Anthropic.", "Dán API key (sk-ant-…). Key được cất trong Keychain của macOS. Khi chọn Claude Haiku, Dev Tools đưa key cho cổng AI local, và cổng đó gửi chữ bôi đen lên Anthropic.")
+        alert.informativeText = L("Paste the API key (sk-ant-…). The key is stored in the macOS Keychain. When you pick Claude Haiku, Dev Buddy hands it to the local AI port, which sends the selected text to Anthropic.", "Dán API key (sk-ant-…). Key được cất trong Keychain của macOS. Khi chọn Claude Haiku, Dev Buddy đưa key cho cổng AI local, và cổng đó gửi chữ bôi đen lên Anthropic.")
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
         field.placeholderString = L("e.g. sk-ant-...", "VD: sk-ant-...")
         alert.accessoryView = field

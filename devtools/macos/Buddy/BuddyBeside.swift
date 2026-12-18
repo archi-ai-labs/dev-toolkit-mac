@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Never takes the keyboard, follows the buddy to every Space, stays out of screen captures.
 final class BesidePanel<Content: View>: NSPanel {
-    /// Buttons answer the first click although Dev Tools is not the active app.
+    /// Buttons answer the first click although Dev Buddy is not the active app.
     private final class Host: NSHostingView<Content> {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     }

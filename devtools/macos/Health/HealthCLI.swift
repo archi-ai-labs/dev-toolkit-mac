@@ -66,7 +66,7 @@ enum HealthCLI {
 
     // MARK: notifications
 
-    /// From the app's own bundle, so they show as Dev Tools. If macOS has not allowed that (or the answer does
+    /// From the app's own bundle, so they show as Dev Buddy. If macOS has not allowed that (or the answer does
     /// not come in time), AppleScript's `display notification` still gets the words out.
     static let alertNote = Notification.Name("local.devtools.mac-health.alerts")
 
@@ -76,7 +76,7 @@ enum HealthCLI {
         if !NSRunningApplication.runningApplications(withBundleIdentifier: "local.devtools.menubar").isEmpty,
            let data = try? JSONEncoder().encode(alerts), let json = String(data: data, encoding: .utf8) {
             DistributedNotificationCenter.default().postNotificationName(alertNote, object: nil, userInfo: ["alerts": json], deliverImmediately: true)
-            fputs("mac-health: \(alerts.count) alert(s) handed to Dev Tools\n", stderr)
+            fputs("mac-health: \(alerts.count) alert(s) handed to Dev Buddy\n", stderr)
             return
         }
         fputs(post(alerts), stderr)
@@ -260,11 +260,26 @@ enum HealthCLI {
     static func mbText(_ b: Double) -> String { b >= 1e9 ? HealthRules.gbText(b / 1e9) : "\(HealthRules.numText(b / 1e6, 0)) MB" }
     static func pad(_ s: String, _ w: Int) -> String { s.count >= w ? String(s.prefix(w)) : s + String(repeating: " ", count: w - s.count) }
 
+    /// The launcher and the command run this app by its path. After the app moved (Dev Tools.app became Dev Buddy.app,
+    /// or it was dragged elsewhere) they point at nothing: point them here. launchd keeps running the same launcher file,
+    /// so nothing is reloaded and Login Items sees no new item.
+    static func followApp() {
+        guard let exe = Bundle.main.executablePath, exe.contains(".app/") else { return }
+        for url in [launcherURL, commandURL] {
+            guard let text = try? String(contentsOf: url, encoding: .utf8), text.contains("--health"),
+                  let r = text.range(of: #"exec "[^"]*" --health"#, options: .regularExpression) else { continue }
+            let now = "exec \"\(exe)\" --health"
+            guard text[r] != now else { continue }
+            try? text.replacingCharacters(in: r, with: now).write(to: url, atomically: true, encoding: .utf8)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        }
+    }
+
     // MARK: install / uninstall
 
     static func install() -> Int32 {
         guard let exe = Bundle.main.executablePath, exe.contains(".app/") else {
-            fputs("mac-health: " + L("run install from the built Dev Tools.app", "chạy install từ Dev Tools.app đã build") + "\n", stderr); return 1
+            fputs("mac-health: " + L("run install from the built Dev Buddy.app", "chạy install từ Dev Buddy.app đã build") + "\n", stderr); return 1
         }
         HealthStore.ensureConfig()
         let t = HealthStore.loadThresholds()

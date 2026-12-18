@@ -29,7 +29,7 @@ enum Effort: String, CaseIterable {
 
 // MARK: AI tools on this Mac
 
-/// An AI tool the person installed and signed in to. It is run as it is, with its own sign-in: Dev Tools never reads or
+/// An AI tool the person installed and signed in to. It is run as it is, with its own sign-in: Dev Buddy never reads or
 /// keeps its credentials. It runs with no tools of its own (or read-only where it has no such switch), in an empty folder.
 enum CLITool: String, CaseIterable {
     case claude, antigravity, cursor, codex
@@ -306,7 +306,7 @@ struct OfflineProvider: ChatProvider {
 }
 
 /// The list "AI" picks from: one row a way of connecting, its models one level down.
-/// Dev Tools' own AI port on this Mac: it holds the keys and lists the models of every source plugged into it.
+/// Dev Buddy' own AI port on this Mac: it holds the keys and lists the models of every source plugged into it.
 struct PortProvider: ChatProvider {
     var model: String?
     let id = "port", keyWords: [String] = [], keyStart = "", keysPage = "", canAct = false
@@ -316,7 +316,7 @@ struct PortProvider: ChatProvider {
     nonisolated(unsafe) static var listed: [String] = []
     static var address: String { "http://127.0.0.1:\(port)/v1" }
     var pick: String { "port" + (model.map { ":" + $0 } ?? "") }
-    var name: String { model ?? L("Dev Tools AI port", "Cổng AI Dev Tools") }
+    var name: String { model ?? L("Dev Buddy AI port", "Cổng AI Dev Buddy") }
     var about: String { L("Models plugged into the AI port", "Model đã cắm vào Cổng AI") }
     var company: String { L("AI port", "Cổng AI") }
     var needsKey: Bool { false }
@@ -358,7 +358,7 @@ struct Connection: Identifiable, Equatable {
         Connection(id: "cli.antigravity", name: "Antigravity", kind: .tool(.antigravity), mark: "A", tint: 0x4285F4),
         Connection(id: "cli.cursor", name: "Cursor", kind: .tool(.cursor), mark: "C", tint: 0x8A8A8A),
         Connection(id: "cli.codex", name: "Codex", kind: .tool(.codex), mark: "◎", tint: 0x10A37F),
-        Connection(id: "port", name: L("Dev Tools AI port", "Cổng AI Dev Tools"), kind: .port, mark: "{}", tint: 0x14A3A3),
+        Connection(id: "port", name: L("Dev Buddy AI port", "Cổng AI Dev Buddy"), kind: .port, mark: "{}", tint: 0x14A3A3),
         Connection(id: "claude", name: L("Claude (API key)", "Claude (khoá API)"), kind: .key, mark: "✳", tint: 0xD97757),
         Connection(id: "groq", name: "Groq", kind: .key, mark: "G", tint: 0xF55036),
         Connection(id: "openrouter", name: "OpenRouter", kind: .key, mark: "R", tint: 0x6467F2),

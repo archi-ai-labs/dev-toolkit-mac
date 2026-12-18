@@ -3,7 +3,7 @@ import Foundation
 
 /// The characters the person can pick from. Drawn on BuddyPen's 200 × 200 canvas.
 enum BuddyCharacter: String, CaseIterable {
-    case screen, round, planet, sun, fluff, ghost, mushroom, octopus, mochi
+    case screen, round, planet, sun, fluff, ghost, mushroom, octopus, mochi, axolotl, cat, cactus
 
     var name: String {
         switch self {
@@ -16,6 +16,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .mushroom: L("Mushroom", "Nấm Lùn")
         case .octopus: L("Octopus", "Bạch Tuộc")
         case .mochi: L("Mochi", "Bánh Nếp")
+        case .axolotl: L("Axolotl", "Kỳ Nhông")
+        case .cat: L("Cat", "Mèo Mướp")
+        case .cactus: L("Cactus", "Xương Rồng")
         }
     }
 
@@ -29,6 +32,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .mushroom: [0, 45, 180, 270]
         case .octopus: [0, 90, 180, 310]
         case .mochi: [0, 60, 180, 270]
+        case .axolotl: [0, 160, 200, 300]
+        case .cat: [0, 30, 200, 280]
+        case .cactus: [0, 40, 180, 300]
         }
     }
 
@@ -46,6 +52,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .mushroom: (CGPoint(x: 146, y: 30), 1.2, 26)
         case .octopus: (CGPoint(x: 132, y: 27), 1.2, 18)
         case .mochi: (CGPoint(x: 148, y: 76), 1.2, 26)
+        case .axolotl: (CGPoint(x: 112, y: 46), 1.15, 10)
+        case .cat: (CGPoint(x: 100, y: 44), 1.05, 6)
+        case .cactus: (CGPoint(x: 90, y: 30), 1.1, -8)
         }
     }
 
@@ -62,6 +71,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .mushroom: pair(100, 133, 18)
         case .octopus: pair(100, 88, 21)
         case .mochi: pair(100, 124, 20)
+        case .axolotl: pair(100, 90, 27)
+        case .cat: pair(100, 92, 28)
+        case .cactus: pair(100, 78, 20)
         }
     }
 
@@ -115,6 +127,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .mushroom: Limb(down: [at(144, 134), at(158, 138), at(160, 150), at(152, 160)], up: [at(144, 140), at(162, 138), at(170, 126), at(172, 110)], widths: (11, 11, 11), left: 0xFAE0C3, right: 0xECC39B)
         case .octopus: Limb(down: [at(142, 120), at(164, 146), at(186, 138), at(184, 114)], up: [at(142, 120), at(170, 138), at(194, 112), at(180, 84)], widths: (25, 17, 6), left: 0x1BB3C6, right: 0x14A0B6)
         case .mochi: Limb(down: [at(160, 150), at(168, 152), at(172, 156), at(174, 160)], up: [at(158, 134), at(180, 126), at(188, 112), at(186, 96)], widths: (17, 15, 13), left: 0xFFC1D2, right: 0xF59AB5)
+        case .axolotl: Limb(down: [at(128, 136), at(138, 142), at(141, 150), at(139, 158)], up: [at(128, 134), at(146, 124), at(154, 110), at(152, 96)], widths: (12, 11, 10), left: 0xFFE4E7, right: 0xF4BCC4)
+        case .cat: Limb(down: [at(130, 132), at(140, 138), at(143, 148), at(140, 158)], up: [at(130, 130), at(148, 120), at(156, 106), at(154, 92)], widths: (13, 12, 11), left: 0xFFC98A, right: 0xF2994A)
+        case .cactus: Limb(down: [at(144, 108), at(160, 108), at(168, 98), at(168, 82)], up: [at(144, 104), at(162, 94), at(170, 76), at(168, 58)], widths: (17, 16, 15), left: 0x86D672, right: 0x4BA95E)
         }
     }
 
@@ -122,7 +137,7 @@ enum BuddyCharacter: String, CaseIterable {
     static func busy(_ p: FaceParams, left: Bool) -> Bool { p.book > 0.02 || (!left && (p.scratch > 0.02 || p.glass > 0.02)) }
 
     /// The ones that walk on legs; the others hop along.
-    var legs: Bool { [.screen, .round, .fluff, .mushroom, .octopus].contains(self) }
+    var legs: Bool { [.screen, .round, .fluff, .mushroom, .octopus, .axolotl, .cat].contains(self) }
 
     /// The arms that hang or are raised.
     private func arms(_ pen: BuddyPen, _ p: FaceParams) {
@@ -354,6 +369,91 @@ enum BuddyCharacter: String, CaseIterable {
             pen.fade(l1, BuddyPen.rgb(0x6CC870), BuddyPen.rgb(0x37934A)); pen.fade(l2, BuddyPen.rgb(0x9BE08F), BuddyPen.rgb(0x4DAF5A))
             pen.line(at(96, 61), at(80, 50), at(62, 48), 1.8, BuddyPen.rgb(0x2B7A3C, 0.7), ends: 0.3); pen.line(at(104, 60), at(120, 46), at(142, 36), 1.8, BuddyPen.rgb(0x2B7A3C, 0.6), ends: 0.3)
             pen.c.restoreGState()
+
+        case .axolotl:
+            // Drawn after the Buyback salamander: a wide head over a small body, an upturned tail and three coral gills a side.
+            let tail = BuddyPen.path("M126 160C150 164 168 150 174 124C176 112 186 108 188 120C192 150 170 176 136 176Z")
+            pen.fade(tail, t(0xFFE4E7), t(0xF4B9C2), lean: 0)
+            pen.inside(tail) { pen.fill("M150 170C170 160 180 140 182 118L200 110L200 190L150 190Z", pen.t(0xF59AA6, 0.55)) }
+            for side: CGFloat in [-1, 1] {
+                leg(pen, p, side, hip: at(100 + side * 17, 166)) {
+                    pen.fill(BuddyPen.stroke(at(100 + side * 17, 164), at(100 + side * 18, 172), at(100 + side * 19, 178), at(100 + side * 20, 182), (18, 17, 15)), t(0xF7CBD1))
+                    pen.fade(BuddyPen.oval(100 + side * 21, 184, 12, 6.5), t(0xFFE4E7), t(0xEFB0BA))
+                }
+            }
+            arms(pen, p)
+            let body = BuddyPen.path("M70 124C66 150 70 176 100 178C130 176 134 150 130 124Z")
+            pen.fade(body, t(0xFFEAED), t(0xF6C4CB))
+            pen.inside(body) { pen.fill(BuddyPen.oval(100, 158, 20, 16), pen.t(0xFFF6F7, 0.7)) }
+            // Gills behind the head: smooth fingers, pale at the root.
+            for side: CGFloat in [-1, 1] {
+                for (root, bend, tip) in [(at(56, 66), at(42, 50), at(36, 30)), (at(54, 82), at(34, 74), at(18, 62)), (at(56, 98), at(36, 98), at(18, 92))] {
+                    func m(_ q: CGPoint) -> CGPoint { at(100 + side * (100 - q.x), q.y) }
+                    let finger = BuddyPen.stroke(m(root), m(mix(root, bend, 0.6)), m(bend), m(tip), (22, 19, 14))
+                    pen.fade(finger, t(0xFF8E8C), t(0xEC5A63), lean: 0)
+                    pen.inside(finger) { pen.fill(BuddyPen.oval(m(root).x, m(root).y, 18, 16), pen.t(0xFFD5D6, 0.85)) }
+                    pen.fill(BuddyPen.oval(m(tip).x, m(tip).y, 7, 6.8), t(0xEC5A63))
+                }
+            }
+            let head = BuddyPen.path("M100 40C140 40 166 58 166 88C166 116 140 132 100 132C60 132 34 116 34 88C34 58 60 40 100 40Z")
+            pen.fade(head, t(0xFFEFF1), t(0xF8CBD2))
+            pen.inside(head) {
+                pen.fill("M36 104C56 140 150 142 166 96L180 150L20 150Z", pen.t(0xEFA0AC, 0.3))
+                pen.glow(74, 56, 44, white(0.5))
+                pen.line(at(50, 72), at(58, 54), at(82, 47), 5, white(0.85), ends: 0.2)
+            }
+            pen.fill(BuddyPen.oval(92, 47, 3, 2.2), white(0.85))
+
+        case .cat:
+            // A ginger cat: the tail curls up behind, ears with pink insides, a cream muzzle and whiskers.
+            pen.fade(BuddyPen.stroke(at(126, 166), at(166, 160), at(180, 128), at(168, 100), (15, 13, 11)), t(0xFFB866), t(0xE5822E), lean: 0)
+            for (y, w) in [(126.0, 2.0), (112, 2.0)] { pen.line(at(172, y - 4), at(180, y), at(184, y + 6), 3, pen.t(0xC9641E, 0.6 * w / 2), ends: 0.4) }
+            for side: CGFloat in [-1, 1] { leg(pen, p, side, hip: at(100 + side * 20, 166)) { pen.fade(BuddyPen.oval(100 + side * 22, 180, 15, 8.5), t(0xFFD9A6), t(0xEFA05C)) } }
+            arms(pen, p)
+            let body = BuddyPen.path("M68 122C62 150 66 178 100 178C134 178 138 150 132 122Z")
+            pen.fade(body, t(0xFFC98A), t(0xF0923F))
+            pen.inside(body) { pen.fill(BuddyPen.oval(100, 158, 20, 17), pen.t(0xFFF1DC, 0.9)) }
+            for side: CGFloat in [-1, 1] {
+                func m(_ x: CGFloat, _ y: CGFloat) -> CGPoint { at(100 + side * (100 - x), y) }
+                let ear = CGMutablePath(); ear.move(to: m(40, 80)); ear.addQuadCurve(to: m(50, 22), control: m(36, 44)); ear.addQuadCurve(to: m(92, 50), control: m(68, 30)); ear.closeSubpath()
+                pen.fade(ear, t(0xFFC98A), t(0xF0923F), lean: 0)
+                let inner = CGMutablePath(); inner.move(to: m(50, 66)); inner.addQuadCurve(to: m(54, 34), control: m(46, 46)); inner.addQuadCurve(to: m(80, 52), control: m(66, 38)); inner.closeSubpath()
+                pen.fill(inner, t(0xFFA3A8))
+            }
+            let head = BuddyPen.path("M100 40C144 40 166 62 166 92C166 122 140 138 100 138C60 138 34 122 34 92C34 62 56 40 100 40Z")
+            pen.fade(head, t(0xFFD39C), t(0xF39C4C))
+            pen.inside(head) {
+                pen.fill("M36 108C56 146 150 148 166 100L180 150L20 150Z", pen.t(0xD9712A, 0.25))
+                for (x, h) in [(88.0, 14.0), (100, 18), (112, 14)] { pen.line(at(x, 41), at(x, 41 + h * 0.6), at(x, 41 + h), 4, pen.t(0xD9712A, 0.75), ends: 0.8) }
+                pen.fill(BuddyPen.oval(100, 116, 26, 16), pen.t(0xFFF3E2, 0.95))
+                pen.glow(70, 60, 44, white(0.4))
+                pen.line(at(48, 78), at(56, 58), at(78, 50), 5, white(0.7), ends: 0.2)
+            }
+            pen.fill(BuddyPen.oval(100, 108, 4.5, 3.2), t(0xF27A8A))
+            for side: CGFloat in [-1, 1] { for dy: CGFloat in [-4, 4] { pen.line(at(100 + side * 30, 112 + dy), at(100 + side * 46, 110 + dy * 1.6), at(100 + side * 60, 108 + dy * 2.4), 1.8, pen.t(0x7A4A2A, 0.55), ends: 0.4) } }
+
+        case .cactus:
+            // A cactus in a clay pot: the arms are its branches, with a pink flower on top.
+            arms(pen, p)
+            let stem = BuddyPen.path("M100 30C132 30 144 52 144 80L144 146L56 146L56 80C56 52 68 30 100 30Z")
+            pen.fade(stem, t(0x9BE283), t(0x3E9F57))
+            pen.inside(stem) {
+                for x: CGFloat in [74, 100, 126] { pen.line(at(x, 40), at(x + (x - 100) * 0.1, 94), at(x + (x - 100) * 0.12, 146), 3, pen.t(0x2F8A48, 0.35), ends: 0) }
+                pen.fill("M124 30C150 70 146 120 128 150L160 150L160 30Z", pen.t(0x2F7F45, 0.25))
+                pen.line(at(66, 90), at(66, 58), at(84, 40), 5, white(0.55), ends: 0.2)
+            }
+            for (x, y) in [(66.0, 112.0), (86, 126), (114, 122), (134, 108), (128, 64), (72, 66)] {
+                pen.line(at(x - 3, y - 3), at(x, y), at(x + 3, y - 3), 1.8, pen.t(0xF4FFE8, 0.9), ends: 0.5)
+            }
+            for k in 0..<5 {
+                pen.turned(CGFloat(k) * 72, around: 114, 30) { pen.fade(BuddyPen.oval(114, 21, 6, 9), t(0xFF9CBE), t(0xF25C8E), lean: 0) }
+            }
+            pen.fill(BuddyPen.oval(114, 30, 5, 5), BuddyPen.rgb(0xFFD54A))
+            let pot = BuddyPen.path("M60 152L140 152L132 186Q100 190 68 186Z")
+            pen.fade(pot, t(0xEE8A5C), t(0xB9532E))
+            pen.inside(pot) { pen.fill("M118 150L144 150L136 190L112 190Z", pen.t(0x8E3A1E, 0.25)) }
+            pen.fade(BuddyPen.box(52, 140, 96, 16, 5), t(0xF6A27A), t(0xD5683E))
+            pen.line(at(60, 145), at(100, 144), at(140, 145), 2.4, white(0.45), ends: 0.2)
         }
     }
 
@@ -385,6 +485,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .mushroom: (at(164, 42), at(178, 92))
         case .octopus: (at(141, 31), at(163, 78))
         case .mochi: (at(142, 78), at(172, 122))
+        case .axolotl: (at(138, 48), at(162, 84))
+        case .cat: (at(128, 46), at(160, 88))
+        case .cactus: (at(128, 42), at(148, 72))
         }
     }
     /// The body's colour, darker: the rim of a hand in front of it.
@@ -399,6 +502,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .mushroom: 0xB98455
         case .octopus: 0x0A7188
         case .mochi: 0xDB6A8E
+        case .axolotl: 0xD98593
+        case .cat: 0xC9702A
+        case .cactus: 0x2F7F45
         }
     }
     /// The top of the open book: under the eyes.
@@ -407,6 +513,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .screen: 136
         case .mushroom: 152
         case .mochi: 148
+        case .axolotl: 124
+        case .cat: 128
+        case .cactus: 116
         case .fluff: 140
         default: 134
         }
@@ -473,6 +582,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .ghost: 8
         case .mushroom, .octopus: 4
         case .mochi: 30
+        case .axolotl: 14
+        case .cat: 10
+        case .cactus: 6
         }
     }
     /// Where the mouth is, for the glass.
@@ -487,6 +599,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .mushroom: at(100, 151)
         case .octopus: at(101, 120)
         case .mochi: at(100, 137)
+        case .axolotl: at(100, 108)
+        case .cat: at(100, 114)
+        case .cactus: at(100, 100)
         }
     }
 
@@ -624,6 +739,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .mushroom: 0x4A2030
         case .octopus: 0x062B40
         case .mochi: 0x54283C
+        case .axolotl: 0x231829
+        case .cat: 0x3A2214
+        case .cactus: 0x173A22
         case .round: 0x143D36
         }
         return BuddyPen.rgb(hex)
@@ -645,6 +763,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .mushroom: (31, 148, 7.5, 0.7, 0xFF7D7D)
         case .octopus: (36, 111, 8, 0, 0xFF7FA6)
         case .mochi: (42, 138, 10.5, 0.75, 0xFF5A88)
+        case .axolotl: (40, 104, 8.5, 0.8, 0xFF7A88)
+        case .cat: (44, 110, 8, 0.6, 0xFF8A7A)
+        case .cactus: (32, 94, 8, 0.7, 0xFF7F9A)
         case .fluff, .screen: nil
         }
         if let b = blush {
@@ -665,10 +786,10 @@ enum BuddyCharacter: String, CaseIterable {
             for i in 0...1 { lidded(pen, eyes[i], i == 0 ? -1 : 1, s, pen.t(lid), p, look[i], blink) }
             mouth(pen, m, p, 1.25)
         default:
-            let s: CGSize = switch self { case .sun: CGSize(width: 8, height: 12.5); case .ghost: CGSize(width: 8.5, height: 13); case .mushroom: CGSize(width: 9, height: 10); default: CGSize(width: 7, height: 7.8) }
+            let s: CGSize = switch self { case .sun: CGSize(width: 8, height: 12.5); case .ghost: CGSize(width: 8.5, height: 13); case .mushroom: CGSize(width: 9, height: 10); case .axolotl: CGSize(width: 8.5, height: 10); case .cat: CGSize(width: 8.5, height: 10.5); case .cactus: CGSize(width: 8, height: 9.5); default: CGSize(width: 7, height: 7.8) }
             for i in 0...1 { dot(pen, eyes[i], i == 0 ? -1 : 1, s, p, look[i], blink) }
-            let m: (CGPoint, CGFloat) = switch self { case .sun: (at(100, 117), 1.45); case .ghost: (at(102, 108), 1.15); case .mushroom: (at(100, 151), 1); default: (at(100, 137), 1.05) }
-            if self == .mochi, p.mouthOpen < 2.2, p.mouthCurve > 0, mood != .happy {
+            let m: (CGPoint, CGFloat) = switch self { case .sun: (at(100, 117), 1.45); case .ghost: (at(102, 108), 1.15); case .mushroom: (at(100, 151), 1); case .axolotl: (at(100, 108), 1.2); case .cat: (at(100, 114), 1.1); case .cactus: (at(100, 100), 1.1); default: (at(100, 137), 1.05) }
+            if self == .mochi || self == .cat, p.mouthOpen < 2.2, p.mouthCurve > 0, mood != .happy {
                 // Two small curves, like a cat's.
                 let w = CGFloat(p.mouthWidth) * 0.62
                 pen.line(at(100 - w, m.0.y - 1), at(100 - w * 0.5, m.0.y + 7), at(100, m.0.y), 3.6, ink, ends: 0.6); pen.line(at(100, m.0.y), at(100 + w * 0.5, m.0.y + 7), at(100 + w, m.0.y - 1), 3.6, ink, ends: 0.6)
@@ -810,7 +931,7 @@ enum BuddyCharacter: String, CaseIterable {
     }
 
     private func snore(_ pen: BuddyPen, _ a: CGFloat) {
-        let color: CGColor = self == .planet ? pen.t(0xFFD77A, a) : self == .ghost ? pen.t(0xC6B9F1, a) : self == .fluff ? pen.t(0x9C74F7, a) : self == .sun ? BuddyPen.rgb(0xC96A00, a) : self == .mushroom ? pen.t(0xD42A4B, a) : self == .octopus ? pen.t(0x14A2BA, a) : self == .round ? pen.t(0x348A69, a) : pen.t(0xE3648C, a)
+        let color: CGColor = self == .planet ? pen.t(0xFFD77A, a) : self == .ghost ? pen.t(0xC6B9F1, a) : self == .fluff ? pen.t(0x9C74F7, a) : self == .sun ? BuddyPen.rgb(0xC96A00, a) : self == .mushroom ? pen.t(0xD42A4B, a) : self == .octopus ? pen.t(0x14A2BA, a) : self == .round ? pen.t(0x348A69, a) : self == .axolotl ? pen.t(0xEC5A63, a) : self == .cat ? pen.t(0xE07A2A, a) : self == .cactus ? pen.t(0x3FA15A, a) : pen.t(0xE3648C, a)
         for (x, y, s) in [(166.0, 34.0, 11.0), (182.0, 16.0, 7.5)] {
             let y = self == .mochi ? y + 34 : y, w: CGFloat = s * 0.3
             let z = CGMutablePath(); z.addLines(between: [at(x, y), at(x + s, y), at(x, y + s), at(x + s, y + s)])

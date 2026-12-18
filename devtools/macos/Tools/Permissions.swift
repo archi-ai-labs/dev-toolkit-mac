@@ -3,7 +3,7 @@ import AVFoundation
 import Speech
 import UserNotifications
 
-/// The one place Dev Tools asks macOS for a permission and reads the answer. Every feature and every page calls
+/// The one place Dev Buddy asks macOS for a permission and reads the answer. Every feature and every page calls
 /// `request` and `state` here; the rules (who needs what, the count) are in Tools/PermissionRules.swift.
 ///
 /// A click shows macOS's own question when it has not asked yet. When it has (or for Accessibility, which has no

@@ -6,7 +6,7 @@
 try { var dtTheme = window.APP_THEME || localStorage.getItem('dt.theme'); if (dtTheme && dtTheme !== 'system') document.documentElement.dataset.theme = dtTheme; } catch (e) {}
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dev Tools</title>
+<title>Dev Buddy</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230B7A83'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='15' font-weight='700' fill='white' text-anchor='middle'%3E%7B%7D%3C/text%3E%3C/svg%3E">
 <!-- Fully offline: no network access of any kind. Inline script/style only; images only from data: URIs. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'">
@@ -1955,8 +1955,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <div class="krow2"><label class="kt" for="appServer"><span class="tipped" tabindex="0" data-tip="Runs the AI tab, the AI port and MCP.&#10;Claude Haiku and OpenRouter translate through it.&#10;Apple Translation works without it.">NOW server</span></label><span class="kfx" id="appServerFx" role="status"></span><button class="tgl" type="button" role="switch" aria-checked="false" id="appServer"></button></div>
       <p class="set-err" id="appErr" role="alert" hidden></p>
       <div class="krow2"><label class="kt" for="appLogin">Open when the Mac starts</label><span class="kfx" id="appLoginFx" hidden>waiting for your OK in System Settings</span><button class="tgl" type="button" role="switch" aria-checked="false" id="appLogin"></button></div>
-      <div class="krow2"><span class="kt">Open again after quitting</span><span class="kfx"><kbd data-no-tr>⌘</kbd><kbd data-no-tr>Space</kbd><span>then type</span><b data-no-tr>Dev Tools</b></span></div>
-      <div class="krow2"><span class="kt"><span class="tipped" tabindex="0" data-tip="Quit closes the menu bar app.&#10;The NOW server and Mac Health readings keep running.&#10;Turn off completely stops those too.">Quit</span></span><button type="button" class="btn sm" id="appQuit">Quit Dev Tools</button><button type="button" class="btn sm" id="appOff">Turn off completely…</button></div>
+      <div class="krow2"><span class="kt">Open again after quitting</span><span class="kfx"><kbd data-no-tr>⌘</kbd><kbd data-no-tr>Space</kbd><span>then type</span><b data-no-tr>Dev Buddy</b></span></div>
+      <div class="krow2"><span class="kt"><span class="tipped" tabindex="0" data-tip="Quit closes the menu bar app.&#10;The NOW server and Mac Health readings keep running.&#10;Turn off completely stops those too.">Quit</span></span><button type="button" class="btn sm" id="appQuit">Quit Dev Buddy</button><button type="button" class="btn sm" id="appOff">Turn off completely…</button></div>
     </div>
   </section>
   <section class="set-block" id="set-work" aria-labelledby="setWorkH">
@@ -2036,14 +2036,14 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <input class="inp lab-port" id="labPorts" inputmode="numeric" spellcheck="false" placeholder="e.g. 3000, 5173">
       <p class="us-note lab-count">It says when a server on one of these starts or stops. Up to 8, separated by commas.</p>
       <h3 class="lab-lbl" id="labDoneH">Hear when a long command finishes</h3>
-      <p class="us-note">Add this to the end of the command in Terminal. Dev Tools stays in the background; only the title and whether it failed are passed on.</p>
+      <p class="us-note">Add this to the end of the command in Terminal. Dev Buddy stays in the background; only the title and whether it failed are passed on.</p>
       <div class="lab-code"><code id="labDone" data-no-tr>; open -g "devtools://buddy/done?code=$?&amp;title=npm%20test"</code><button type="button" class="btn sm" id="labDoneCopy">Copy</button></div>
       <h3 class="lab-lbl" id="labMutedH" hidden>Quiet for a day because you closed them</h3>
       <ul class="lab-mem" id="labMuted" aria-labelledby="labMutedH" data-no-tr hidden></ul>
     </div>
     <div class="kblk" data-lab="chat">
       <h2>What the chat knows</h2>
-      <p class="us-note">With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Tools when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.</p>
+      <p class="us-note">With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Buddy when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.</p>
       <div class="krow2"><label class="kt" for="buddyKnowsMac">Tell it how the Mac is doing</label><span class="kfx">readings with each question, lookups when needed</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyKnowsMac"></button></div>
       <div class="krow2"><label class="kt" for="buddyChanges">Let it offer to change these settings</label><span class="kfx">a button under the answer; nothing changes until you press it</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyChanges"></button></div>
       <div class="krow2"><label class="kt" for="buddyKeepChat">Keep the chat</label><span class="kfx">on this Mac only; switching it off deletes what was kept</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyKeepChat"></button></div>
@@ -2067,7 +2067,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </section>
   <section class="set-block" id="set-about" aria-labelledby="setAboutH">
     <div class="kblk">
-      <h2 id="setAboutH">Dev Tools</h2>
+      <h2 id="setAboutH">Dev Buddy</h2>
       <p class="ab-what">A menu bar app for everyday developer work: tools, clipboard history, quick translation, Mac health and your Claude sessions.</p>
       <div class="krow2"><span class="kt">Version <b id="abVer" data-no-tr></b></span><span class="kfx" id="abFrom" role="status"></span><button type="button" class="btn sm pri" id="abUpdate" hidden></button></div>
       <p class="set-err" id="abUpdErr" role="alert" data-no-tr hidden></p>
@@ -2082,7 +2082,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <div id="abFiles" data-no-tr></div>
     </div>
     <div class="kblk">
-      <div class="krow2"><span class="kt">Remove from this Mac</span><span class="kfx">your data and keys stay</span><button type="button" class="btn sm" id="abRemove">Remove Dev Tools…</button></div>
+      <div class="krow2"><span class="kt">Remove from this Mac</span><span class="kfx">your data and keys stay</span><button type="button" class="btn sm" id="abRemove">Remove Dev Buddy…</button></div>
     </div>
     <p class="set-err" id="abErr" role="alert" hidden></p>
   </section>
@@ -2106,7 +2106,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </section>
   <section class="set-block" id="set-keys" aria-labelledby="setKeysH">
     <h2 id="setKeysH"><span class="tipped" tabindex="0" data-tip="Pick a chord with at least one of Command, Option, Control or Shift.">Shortcuts</span></h2>
-    <div class="key-row" data-id="open"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open Dev Tools</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <div class="key-row" data-id="open"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open Dev Buddy</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="clip"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open History; tap again to step back, release to paste</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="translate"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">translate the selected text</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="palette"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open the command bar</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
@@ -2331,7 +2331,7 @@ const VI_STATIC = {
   "What it stores on this Mac": "Những gì lưu trên máy này",
   "Remove from this Mac": "Gỡ khỏi máy này",
   "your data and keys stay": "dữ liệu và khoá được giữ lại",
-  "Remove Dev Tools…": "Gỡ Dev Tools…",
+  "Remove Dev Buddy…": "Gỡ Dev Buddy…",
   "Permissions": "Quyền",
 "Permissions…": "Quyền…",
 "Only what a feature you switched on needs. Turning a feature off does not take a permission back: System Settings › Privacy & Security does.": "Chỉ những quyền mà tính năng đang bật cần. Tắt tính năng không thu lại quyền: thu lại trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật.",
@@ -2368,12 +2368,12 @@ const VI_STATIC = {
   "e.g. 3000, 5173": "VD: 3000, 5173",
   "It says when a server on one of these starts or stops. Up to 8, separated by commas.": "Nhân vật báo khi server ở một trong các cổng này bật hay tắt. Tối đa 8 cổng, cách nhau bằng dấu phẩy.",
   "Hear when a long command finishes": "Báo khi lệnh chạy lâu xong",
-  "Add this to the end of the command in Terminal. Dev Tools stays in the background; only the title and whether it failed are passed on.": "Thêm đoạn này vào cuối lệnh trong Terminal. Dev Tools vẫn ở phía sau; chỉ tên lệnh và việc nó có lỗi hay không được báo sang.",
+  "Add this to the end of the command in Terminal. Dev Buddy stays in the background; only the title and whether it failed are passed on.": "Thêm đoạn này vào cuối lệnh trong Terminal. Dev Buddy vẫn ở phía sau; chỉ tên lệnh và việc nó có lỗi hay không được báo sang.",
   "Quiet for a day because you closed them": "Đang im một ngày vì bạn đã đóng",
   "The chat, the strip, the bubble and the right-click panel. Also in the panel: right-click the buddy, then Look.": "Áp cho khung chat, dải số, bong bóng nhắc và bảng chuột phải. Đổi nhanh trong bảng: bấm chuột phải vào nhân vật, chọn Giao diện.",
   "What the chat knows": "Những gì cuộc trò chuyện biết",
   "Tell it how the Mac is doing": "Cho biết tình hình máy",
-  "With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Tools when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.": "Bật công tắc đầu, mỗi câu hỏi kèm CPU, RAM, pin, ổ đĩa trống, hạn mức Claude và tên các phiên Claude đang chờ, gửi tới công ty của model bạn chọn. Với Claude, khi câu hỏi cần, nó còn tra thêm trong Dev Tools (các cổng và dự án của chúng, tiến trình đang ngốn máy, mạng kèm địa chỉ IP, router và DNS, app đang mở, tên file trong thư mục nhà dạng ~/) rồi gửi kết quả đi; mỗi lần tra hiện thành một bước trên câu trả lời. Nó không bao giờ đọc lịch sử chép hay Két. Dùng AI trên máy này thì không gì rời khỏi máy.",
+  "With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Buddy when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.": "Bật công tắc đầu, mỗi câu hỏi kèm CPU, RAM, pin, ổ đĩa trống, hạn mức Claude và tên các phiên Claude đang chờ, gửi tới công ty của model bạn chọn. Với Claude, khi câu hỏi cần, nó còn tra thêm trong Dev Buddy (các cổng và dự án của chúng, tiến trình đang ngốn máy, mạng kèm địa chỉ IP, router và DNS, app đang mở, tên file trong thư mục nhà dạng ~/) rồi gửi kết quả đi; mỗi lần tra hiện thành một bước trên câu trả lời. Nó không bao giờ đọc lịch sử chép hay Két. Dùng AI trên máy này thì không gì rời khỏi máy.",
   "readings with each question, lookups when needed": "số liệu máy kèm mỗi câu hỏi, tra thêm khi cần",
   "Let it offer to change these settings": "Cho phép đề xuất đổi cài đặt",
   "a button under the answer; nothing changes until you press it": "hiện nút dưới câu trả lời; bạn bấm thì mới đổi",
@@ -2430,9 +2430,9 @@ const VI_STATIC = {
   "then type": "rồi gõ",
   "Quit": "Thoát",
   "Quit closes the menu bar app.\nThe NOW server and Mac Health readings keep running.\nTurn off completely stops those too.": "Thoát chỉ đóng app trên thanh menu.\nServer NOW và phần đo sức khoẻ máy vẫn chạy.\nTắt hẳn thì dừng cả hai.",
-  "Quit Dev Tools": "Thoát Dev Tools",
+  "Quit Dev Buddy": "Thoát Dev Buddy",
   "Turn off completely…": "Tắt hẳn…",
-  "open Dev Tools": "mở Dev Tools",
+  "open Dev Buddy": "mở Dev Buddy",
   "open History; tap again to step back, release to paste": "mở Lịch sử; bấm tiếp để lùi, thả để dán",
   "translate the selected text": "dịch chữ đang bôi đen",
   "open the command bar": "mở thanh lệnh",
@@ -2494,7 +2494,7 @@ const VI_STATIC = {
   "Saved. Restart the process to use the new port.": "Đã lưu. Khởi động lại process để dùng cổng mới.",
   "Saved.": "Đã lưu.",
   "Could not save.": "Không lưu được.",
-  "Open this page in Dev Tools to save the ports.": "Mở trang này trong Dev Tools để lưu cổng.",
+  "Open this page in Dev Buddy to save the ports.": "Mở trang này trong Dev Buddy để lưu cổng.",
   "Port must be a number from 1024 to 65535.": "Cổng phải là số từ 1024 đến 65535.",
   "AI: Claude projects and sessions": "AI: dự án và phiên Claude",
   "Copy address": "Chép địa chỉ",
@@ -2810,7 +2810,7 @@ const VI_STATIC = {
   "Dusk": "Chạng vạng",
   "Rounded controls and a soft shadow": "Bo tròn, bóng mềm",
   "Pick a chord with at least one of Command, Option, Control or Shift. Translate still means press the chord twice.": "Chọn tổ hợp có ít nhất một phím Command, Option, Control hoặc Shift. Dịch vẫn là bấm tổ hợp hai lần.",
-  "Open Dev Tools": "Mở Dev Tools",
+  "Open Dev Buddy": "Mở Dev Buddy",
   "Clipboard history": "Lịch sử clipboard",
   "Hold the modifiers, tap the key to step back, release to paste": "Giữ phím bổ trợ, bấm phím chính để lùi, thả để dán",
   "Translate selection": "Dịch vùng chọn",
@@ -3125,7 +3125,7 @@ function clipPaint() {
   const at = clipSelText == null ? -1 : st.items.findIndex(c => c.text === clipSelText);
   clipSel = at >= 0 && items.some(c => c.i === at) ? at : (items[0]?.i ?? 0);
   clipSelText = st.items[clipSel]?.text ?? null;
-  heroSet('clip', { label: L('Holding', 'Đang giữ'), big: st.items.length, unit: L(`/ ${st.capacity} ${plural(st.capacity, 'item')}`, `/ ${st.capacity} mục`), subs: [[L('Recording', 'Ghi'), st.paused ? L('paused', 'đang tạm dừng') : L('on', 'đang ghi'), '', st.paused ? 'warn' : '']], ctx: L('kept in RAM only: quitting Dev Tools clears it', 'chỉ nằm trong RAM: thoát Dev Tools là mất') });
+  heroSet('clip', { label: L('Holding', 'Đang giữ'), big: st.items.length, unit: L(`/ ${st.capacity} ${plural(st.capacity, 'item')}`, `/ ${st.capacity} mục`), subs: [[L('Recording', 'Ghi'), st.paused ? L('paused', 'đang tạm dừng') : L('on', 'đang ghi'), '', st.paused ? 'warn' : '']], ctx: L('kept in RAM only: quitting Dev Buddy clears it', 'chỉ nằm trong RAM: thoát Dev Buddy là mất') });
   $('#clipPause').textContent = st.paused ? L('Resume recording', 'Tiếp tục ghi') : L('Pause recording', 'Tạm dừng ghi');
   $('#clipPause').classList.toggle('pri', st.paused);
   $('#clipClear').disabled = !st.items.length;
@@ -3197,7 +3197,7 @@ function clipPaint() {
   $('#clipZoneMac').dataset.tip = L('Stays on this Mac.\nReturns one sentence.', 'Ở trên máy.\nTrả về một câu.');
   $('#clipZoneNet').dataset.tip = L('The selected text is sent to the provider.\nWord by word, plus other readings.', 'Đoạn chữ được gửi lên nhà cung cấp.\nSát từng từ, kèm cách hiểu khác.')
     + (engines.some(e => byEngine[e]) ? L('\nA Vault key is read without asking again; its value never shows here.', '\nKey trong Két được lấy không hỏi lại; giá trị không hiện ở đây.') : '');
-  $('#clipHelp').dataset.tip = L('History lives in RAM only: quitting Dev Tools clears it too.', 'Lịch sử chỉ nằm trong RAM: thoát Dev Tools cũng mất.');
+  $('#clipHelp').dataset.tip = L('History lives in RAM only: quitting Dev Buddy clears it too.', 'Lịch sử chỉ nằm trong RAM: thoát Dev Buddy cũng mất.');
   tipSync($('#clipset'));
 }
 function clipMove(d) {
@@ -3849,7 +3849,7 @@ function hlMetrics(x) {
       normal: server ? L('50–80% for a Mac plugged in all the time: at 100% the battery swells.', '50–80% với máy cắm sạc suốt ngày: để 100% lâu pin dễ phồng.')
                      : L('Optimised charging on, or a limit of about 80%.', 'Bật Sạc pin tối ưu, hoặc giới hạn khoảng 80%.'),
       hint: unknown ? L('Needs batt to read and set it.', 'Cần batt để đọc và đặt giới hạn.') : L('Set it to 80%.', 'Đặt về 80%.'),
-      fix: unknown ? [L('Dev Tools reads the limit with batt. Press the button: Terminal opens, installs batt and sets 80% (it asks your Mac password once).', 'Dev Tools đọc giới hạn qua batt. Bấm nút: Terminal mở, cài batt và đặt 80% (hỏi mật khẩu máy một lần).'),
+      fix: unknown ? [L('Dev Buddy reads the limit with batt. Press the button: Terminal opens, installs batt and sets 80% (it asks your Mac password once).', 'Dev Buddy đọc giới hạn qua batt. Bấm nút: Terminal mở, cài batt và đặt 80% (hỏi mật khẩu máy một lần).'),
                      L('Already use AlDente? Set the limit there instead.', 'Đang dùng AlDente thì đặt giới hạn trong AlDente.')]
         : [L('In Terminal: batt limit 80', 'Trong Terminal gõ: batt limit 80')],
       act: unknown ? HL_ACT.batt() : HL_ACT.battery() });
@@ -4985,7 +4985,7 @@ async function aiCommitEdit() {
     try { pushed = await nowBridge()?.postMessage({ aiVault: true, provider: id, name: vaultName }) } catch { pushed = { error: 'vault' } }
     if (!pushed || pushed.down || pushed.error || pushed.ok !== true) {
       $('#aiEditHint').dataset.lock = '1';
-      $('#aiEditHint').textContent = L('Could not read that Vault item. The name is saved. It will be tried again the next time Dev Tools opens.', 'Chưa đọc được mục Két đó. Tên đã lưu. Lần mở Dev Tools sau sẽ thử lại.');
+      $('#aiEditHint').textContent = L('Could not read that Vault item. The name is saved. It will be tried again the next time Dev Buddy opens.', 'Chưa đọc được mục Két đó. Tên đã lưu. Lần mở Dev Buddy sau sẽ thử lại.');
       return;
     }
   }
@@ -7212,7 +7212,7 @@ const M = {
   dns: { title: 'DNS', vi: L('Domain name server', 'Máy chủ phân giải tên miền'), info: true,
     what: L('The server that turns a domain name (google.com) into an IP address. 100.100.100.100 is the Tailscale DNS; 1.1.1.1 and 8.8.8.8 belong to Cloudflare and Google. If DNS is slow or broken, websites open slowly even when the network is fine.', 'Máy chủ đổi tên miền (google.com) thành địa chỉ IP. 100.100.100.100 là DNS của Tailscale; 1.1.1.1 và 8.8.8.8 là của Cloudflare và Google. DNS chậm hoặc lỗi thì web mở chậm dù mạng vẫn tốt.') },
   publicip: { title: 'Public IP', vi: L('The IP the Internet sees', 'IP mà Internet nhìn thấy'), info: true,
-    what: L('The address websites see, assigned by your ISP to the router. All devices at home share one public IP. The Look up button asks api.ipify.org: the only request Dev Tools sends outside, and only when you click.', 'Địa chỉ mà các website nhìn thấy, do nhà mạng cấp cho router. Mọi thiết bị trong nhà dùng chung một IP công khai. Nút Tra cứu hỏi api.ipify.org: request duy nhất Dev Tools gửi ra ngoài, chỉ khi bạn bấm.') },
+    what: L('The address websites see, assigned by your ISP to the router. All devices at home share one public IP. The Look up button asks api.ipify.org: the only request Dev Buddy sends outside, and only when you click.', 'Địa chỉ mà các website nhìn thấy, do nhà mạng cấp cho router. Mọi thiết bị trong nhà dùng chung một IP công khai. Nút Tra cứu hỏi api.ipify.org: request duy nhất Dev Buddy gửi ra ngoài, chỉ khi bạn bấm.') },
 };
 
 function levelOf(key, s) {
@@ -7981,12 +7981,12 @@ function palTools() {
   }
   if (appCtl()) {
     const general = L('General', 'Chung');
-    list.push(palGo(L('Permissions: what Dev Tools may do', 'Quyền: Dev Tools được làm gì'), general, 'i-lock', () => { setSec = 'perm'; goTab('set') }),
+    list.push(palGo(L('Permissions: what Dev Buddy may do', 'Quyền: Dev Buddy được làm gì'), general, 'i-lock', () => { setSec = 'perm'; goTab('set') }),
       palGo(L('Notifications and startup', 'Thông báo và khởi động'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }),
       palGo(L('Floating buddy (experimental)', 'Nhân vật nổi (thử nghiệm)'), L('Settings', 'Cài đặt'), 'i-star', () => { setSec = 'lab'; goTab('set') }),
       palGo(L('Work mode: Normal, Remote or Custom', 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh'), L('Settings', 'Cài đặt'), 'i-mac', () => { setSec = 'work'; goTab('set') }),
-      palGo(L('About Dev Tools: what it put on this Mac', 'Giới thiệu Dev Tools: đã cài gì lên máy'), L('Settings', 'Cài đặt'), 'i-info', () => { setSec = 'about'; goTab('set') }),
-      palGo(L('Quit Dev Tools', 'Thoát Dev Tools'), general, 'i-x', () => appSend({ quit: true })),
+      palGo(L('About Dev Buddy: what it put on this Mac', 'Giới thiệu Dev Buddy: đã cài gì lên máy'), L('Settings', 'Cài đặt'), 'i-info', () => { setSec = 'about'; goTab('set') }),
+      palGo(L('Quit Dev Buddy', 'Thoát Dev Buddy'), general, 'i-x', () => appSend({ quit: true })),
       palGo(L('Turn off completely…', 'Tắt hẳn…'), general, 'i-x', () => { setSec = 'app'; goTab('set'); appAskOff() }));
   }
   return list;
@@ -8170,7 +8170,7 @@ function usBars(rows, fmt, total, quiet) {
 const US_SERIES = [
   ['selections', '--acc', () => L('Selections', 'Bôi đen')],
   ['hotkeys', '--sys', () => L('Shortcuts', 'Phím tắt')],
-  ['popovers', '--wired', () => L('Opened Dev Tools', 'Mở Dev Tools')],
+  ['popovers', '--wired', () => L('Opened Dev Buddy', 'Mở Dev Buddy')],
   ['vault', '--k', () => L('Vault', 'Két')],
 ];
 function usChart(daily) {
@@ -8208,7 +8208,7 @@ function usInsight(u) {
   }
   if (h.translateSingle + h.translateDouble >= 10 && h.translateSingle > h.translateDouble)
     return L(`⌃⇧T is pressed once more often than twice (${h.translateSingle} vs ${h.translateDouble}): the double tap may be hard to hit.`, `⌃⇧T bị bấm một lần nhiều hơn bấm đúp (${h.translateSingle} so với ${h.translateDouble}): bấm đúp có thể khó.`);
-  if (p.opens >= 10 && p.dwellP50 < 3000) return L(`Half the time Dev Tools is open under ${usDur(p.dwellP50)}: most visits are quick checks.`, `Một nửa số lần, Dev Tools mở chưa tới ${usDur(p.dwellP50)}: phần lớn chỉ xem nhanh.`);
+  if (p.opens >= 10 && p.dwellP50 < 3000) return L(`Half the time Dev Buddy is open under ${usDur(p.dwellP50)}: most visits are quick checks.`, `Một nửa số lần, Dev Buddy mở chưa tới ${usDur(p.dwellP50)}: phần lớn chỉ xem nhanh.`);
   if (b.shown >= 10) return L(`The decode pill is clicked ${US_PCT(b.clickRate)} of the time it shows.`, `Pill giải mã được bấm ${US_PCT(b.clickRate)} số lần hiện.`);
   return '';
 }
@@ -8220,13 +8220,13 @@ function usagePaint(u) {
   const body = $('#usBody');
   if (!u.events) {
     heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), empty: L('No data yet', 'Chưa có dữ liệu'), subs: [] });
-    body.innerHTML = `<p class="us-empty">${US_ESC(L('Nothing recorded in this period. Numbers appear as you select text, use the shortcuts, the Vault, or open Dev Tools.', 'Chưa ghi nhận gì trong khoảng này. Số liệu sẽ có khi bạn bôi đen, dùng phím tắt, dùng Két hay mở Dev Tools.'))}</p>`;
+    body.innerHTML = `<p class="us-empty">${US_ESC(L('Nothing recorded in this period. Numbers appear as you select text, use the shortcuts, the Vault, or open Dev Buddy.', 'Chưa ghi nhận gì trong khoảng này. Số liệu sẽ có khi bạn bôi đen, dùng phím tắt, dùng Két hay mở Dev Buddy.'))}</p>`;
     return;
   }
   const b = u.badge, p = u.popover, h = u.hotkey, sel = u.selection, v = u.vault;
   const since = u.since ? new Date(u.since).toLocaleDateString(LOC) : '';
   heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), big: nInt(u.events), unit: L('events', 'sự kiện'),
-    subs: [[L('Selections', 'Bôi đen'), nInt(sel.total)], [L('Opened Dev Tools', 'Mở Dev Tools'), nInt(p.opens)]], ctx: since && L('Since ' + since, 'Từ ' + since) });
+    subs: [[L('Selections', 'Bôi đen'), nInt(sel.total)], [L('Opened Dev Buddy', 'Mở Dev Buddy'), nInt(p.opens)]], ctx: since && L('Since ' + since, 'Từ ' + since) });
   const insight = usInsight(u);
   const kpi = (label, value, note) => `<div class="us-kpi"><small>${US_ESC(label)}</small><b>${US_ESC(value)}</b><em>${US_ESC(note || '')}</em></div>`;
   const outcomes = ['decode', 'translate', 'timeout', 'dismissed'].map(k => ({ key: k, n: b[k] || 0 })).filter(r => r.n);
@@ -8235,7 +8235,7 @@ function usagePaint(u) {
     <div class="us-kpis">
       ${kpi(L('Selections', 'Lần bôi đen'), nInt(sel.total), L(`${nInt(sel.decodable)} decodable · ${nInt(sel.translatable)} translatable`, `${nInt(sel.decodable)} giải mã được · ${nInt(sel.translatable)} dịch được`))}
       ${kpi(L('Pill clicked', 'Pill được bấm'), b.shown ? US_PCT(b.clickRate) : '–', L(`of ${nInt(b.shown)} shown`, `trên ${nInt(b.shown)} lần hiện`))}
-      ${kpi(L('Dev Tools open, median', 'Mở Dev Tools, trung vị'), p.opens ? usDur(p.dwellP50) : '–', L(`p90 ${usDur(p.dwellP90)} · ${nInt(p.opens)} opens`, `p90 ${usDur(p.dwellP90)} · ${nInt(p.opens)} lần`))}
+      ${kpi(L('Dev Buddy open, median', 'Mở Dev Buddy, trung vị'), p.opens ? usDur(p.dwellP50) : '–', L(`p90 ${usDur(p.dwellP90)} · ${nInt(p.opens)} opens`, `p90 ${usDur(p.dwellP90)} · ${nInt(p.opens)} lần`))}
       ${kpi(L('Shortcuts', 'Phím tắt'), nInt(h.translateDouble + h.clip), L(`⌃⇧T T ${nInt(h.translateDouble)} · ⌘⇧V ${nInt(h.clip)}`, `⌃⇧T T ${nInt(h.translateDouble)} · ⌘⇧V ${nInt(h.clip)}`))}
       ${kpi(L('Vault uses', 'Lần dùng Két'), nInt(v.uses), v.uses ? L(`median ${usDur(v.p50)}`, `trung vị ${usDur(v.p50)}`) : '')}
     </div>
@@ -8244,7 +8244,7 @@ function usagePaint(u) {
       <div class="us-sec"><h3>${US_ESC(L('What happens to the pill', 'Pill ra sao sau khi hiện'))}</h3>
         <p class="help">${US_ESC(L(`Shows ${usDur(b.latencyP50)} after the selection (median) and stays ${usDur(b.dwellP50)}.`, `Hiện sau khi bôi đen ${usDur(b.latencyP50)} (trung vị), ở lại ${usDur(b.dwellP50)}.`))}</p>
         ${usBars(outcomes, usLabel, b.shown)}</div>
-      <div class="us-sec"><h3>${US_ESC(L('How long Dev Tools stays open', 'Dev Tools mở bao lâu'))}</h3>${usBars(p.dwellHist.map(r => ({ key: r.label, n: r.n })), k => k, 0, true)}</div>
+      <div class="us-sec"><h3>${US_ESC(L('How long Dev Buddy stays open', 'Dev Buddy mở bao lâu'))}</h3>${usBars(p.dwellHist.map(r => ({ key: r.label, n: r.n })), k => k, 0, true)}</div>
       <div class="us-sec"><h3>${US_ESC(L('Opened from', 'Mở từ'))}</h3>${usBars(p.via, usLabel)}</div>
       <div class="us-sec"><h3>${US_ESC(L('Closed by', 'Đóng bằng'))}</h3>${usBars(p.reasons, usLabel)}</div>
       <div class="us-sec"><h3>${US_ESC(L('Pages visited', 'Trang đã xem'))}</h3>${usBars(p.tabs, usTabLabel, 0, true)}</div>
@@ -8262,7 +8262,7 @@ function usagePaint(u) {
         [[L('App', 'App')], [L('Selections', 'Lần'), 1]], sel.apps.map(a => [a.key, nInt(a.n)]))}</div>
     </div>`;
 }
-/* Settings › Usage, first card: memory of each part of Dev Tools, with the switch that stops it. The rows are built once
+/* Settings › Usage, first card: memory of each part of Dev Buddy, with the switch that stops it. The rows are built once
    and then only their numbers change, so a switch keeps the keyboard focus while the numbers refresh. */
 let mem = null, memGen = 0, memBusy = '';
 const MEM_PARTS = () => [
@@ -8271,7 +8271,7 @@ const MEM_PARTS = () => [
     ? L('Stays in memory after you close it, so it opens at once.', 'Đóng rồi vẫn giữ trong bộ nhớ, để lần sau mở ngay.')
     : L('In use because the window is open. Freed 15 seconds after you close it; what you typed is kept.', 'Đang tốn vì cửa sổ đang mở. Đóng lại 15 giây thì trả bộ nhớ, chữ đang gõ vẫn còn.')],
   ['health', L('Mac Health readings', 'Đo sức khoẻ máy'), () => L(`Measures for a few seconds every ${mem.healthEvery} minutes, then exits.`, `Cứ ${mem.healthEvery} phút đo vài giây rồi thoát.`)],
-  ['app', L('Menu bar app', 'App thanh menu'), () => L('Always runs while Dev Tools is open.', 'Luôn chạy khi Dev Tools đang mở.')],
+  ['app', L('Menu bar app', 'App thanh menu'), () => L('Always runs while Dev Buddy is open.', 'Luôn chạy khi Dev Buddy đang mở.')],
   ['widget', L('Desktop widget', 'Widget màn hình nền'), () => L('To stop it, remove the widget from the desktop.', 'Muốn tắt, gỡ widget khỏi màn hình nền.')],
 ];
 const MEM_IN = () => [
@@ -8338,7 +8338,7 @@ setInterval(() => { if (nowPanel && !memBusy && !serverBusy && document.body.dat
 async function usageLoad() {
   const app = usageBridge(), gen = ++usageGen;
   $('#usErr').hidden = true;
-  if (!app) { $('#usBody').innerHTML = `<p class="us-empty">${US_ESC(L('Open this page inside Dev Tools to see usage.', 'Mở trang này trong Dev Tools để xem mức dùng.'))}</p>`; return }
+  if (!app) { $('#usBody').innerHTML = `<p class="us-empty">${US_ESC(L('Open this page inside Dev Buddy to see usage.', 'Mở trang này trong Dev Buddy để xem mức dùng.'))}</p>`; return }
   try {
     const u = await app.postMessage({ summary: usageDays });
     if (gen === usageGen && u) usagePaint(u);
@@ -8384,7 +8384,7 @@ function appErr(msg, node) {
 }
 /* What stops the NOW server from being switched on: each says how to fix it. */
 const srvWhy = p => p === 'node' ? L('The NOW server needs Node.js 18.10 or later, which is not on this Mac. Install it from nodejs.org, then turn the server on again.', 'Server NOW cần Node.js 18.10 trở lên mà máy này chưa có. Cài từ nodejs.org rồi bật server lần nữa.')
-  : p === 'move' ? L('Dev Tools is running from a temporary place. Drag it into Applications, open it from there, then turn the server on.', 'Dev Tools đang chạy từ chỗ tạm. Kéo app vào Applications, mở lại từ đó rồi bật server.') : '';
+  : p === 'move' ? L('Dev Buddy is running from a temporary place. Drag it into Applications, open it from there, then turn the server on.', 'Dev Buddy đang chạy từ chỗ tạm. Kéo app vào Applications, mở lại từ đó rồi bật server.') : '';
 function appErrText(s) {
   return s.error === 'off' ? L("A background service didn't stop. Try again in a few seconds.", 'Có dịch vụ nền chưa dừng. Hãy thử lại sau vài giây.')
     : s.error === 'server' ? (s.server ? L("The NOW server isn't answering yet. Wait a few seconds; the log is ~/.now-dashboard/service.err.log.", 'Server NOW chưa trả lời. Chờ vài giây; log nằm ở ~/.now-dashboard/service.err.log.')
@@ -8394,7 +8394,7 @@ function appErrText(s) {
 const updWhy = p => ({
   network: L("The update didn't download. Check the network, then press Update again.", 'Chưa tải được bản mới. Kiểm tra mạng rồi bấm Cập nhật lần nữa.'),
   check: L('The download failed its safety check, so it was not installed. Press Update to download it again.', 'File tải về không qua được bước kiểm an toàn nên chưa cài. Bấm Cập nhật để tải lại.'),
-  folder: L("Dev Tools can't replace itself in this folder. Move it to Applications in your home folder, or run the install command from the GitHub page.", 'Dev Tools không có quyền thay bản mới ở thư mục này. Chuyển app vào Applications trong thư mục nhà, hoặc chạy lệnh cài ở trang GitHub.'),
+  folder: L("Dev Buddy can't replace itself in this folder. Move it to Applications in your home folder, or run the install command from the GitHub page.", 'Dev Buddy không có quyền thay bản mới ở thư mục này. Chuyển app vào Applications trong thư mục nhà, hoặc chạy lệnh cài ở trang GitHub.'),
 })[p] || L("The update didn't finish. Press Update again, or run the install command from the GitHub page.", 'Chưa cập nhật xong. Bấm Cập nhật lần nữa, hoặc chạy lệnh cài ở trang GitHub.');
 async function appSend(body) {
   let s;
@@ -8650,16 +8650,16 @@ function labSub(page, title) {
 }
 $('#labBackBtn').onclick = () => labSub(null);
 $('#set-lab').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#set-lab').dataset.sub) { e.stopPropagation(); labSub(null) } });
-/* Settings › About: what Dev Tools is, and everything it put on this Mac with the name macOS shows for it, so nobody has
+/* Settings › About: what Dev Buddy is, and everything it put on this Mac with the name macOS shows for it, so nobody has
    to wonder what a background item is. Only what is there now is listed. */
 function aboutPaint() {
   const s = appState, title = L('Settings', 'Cài đặt'), label = L('About', 'Giới thiệu');
   if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
-  heroSet('set', { title, label, big: `Dev Tools ${s.version}`, word: true, subs: [] });
+  heroSet('set', { title, label, big: `Dev Buddy ${s.version}`, word: true, subs: [] });
   const built = Date.parse(s.built || ''), when = built ? new Date(built).toLocaleString(LOC, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   $('#abVer').textContent = [s.version, s.commit, when].filter(Boolean).join(' · ');
-  $('#abFrom').textContent = s.updating ? L('downloading, then Dev Tools reopens by itself', 'đang tải, xong Dev Tools tự mở lại')
-    : s.update ? L('Dev Tools closes and reopens', 'Dev Tools sẽ đóng rồi tự mở lại')
+  $('#abFrom').textContent = s.updating ? L('downloading, then Dev Buddy reopens by itself', 'đang tải, xong Dev Buddy tự mở lại')
+    : s.update ? L('Dev Buddy closes and reopens', 'Dev Buddy sẽ đóng rồi tự mở lại')
     : s.packaged ? L('downloaded from GitHub', 'tải từ GitHub') : L('built from source on this Mac', 'build từ mã nguồn trên máy này');
   $('#abUpdate').hidden = !s.update;
   $('#abUpdate').disabled = !!s.updating;
@@ -8671,12 +8671,12 @@ function aboutPaint() {
     + (st ? `<span class="gstat" data-s="${st[0]}">${st[1]}</span>` : '')
     + (s.parts?.[id] ? `<button type="button" class="btn sm" data-show="${id}" aria-label="${esc(L(`Show ${name} in Finder`, `Hiện ${name} trong Finder`))}">${L('Show in Finder', 'Hiện trong Finder')}</button>` : '') + '</div>';
   $('#abRuns').innerHTML = [
-    ['app', 'Dev Tools', L('The menu bar app and the desktop widget. Activity Monitor: DevTools.', 'App thanh menu và widget màn hình nền. Trong Activity Monitor: DevTools.'), on(true)],
+    ['app', 'Dev Buddy', L('The menu bar app and the desktop widget. Activity Monitor: DevTools.', 'App thanh menu và widget màn hình nền. Trong Activity Monitor: DevTools.'), on(true)],
     ['server', L('NOW server', 'Server NOW'), L(`Background service on port ${s.port}. Login Items: Dev Tools NOW Server. Activity Monitor: node.`, `Dịch vụ nền ở cổng ${s.port}. Trong Mục đăng nhập: Dev Tools NOW Server. Trong Activity Monitor: node.`), on(s.server)],
     ['health', L('Mac Health readings', 'Đo sức khoẻ máy'), L('Measures this Mac every few minutes, then exits. Login Items: Dev Tools Mac Health.', 'Cứ vài phút đo một lần rồi thoát. Trong Mục đăng nhập: Dev Tools Mac Health.'), on(s.healthReadings)],
   ].map(row).join('');
   $('#abFiles').innerHTML = [
-    ['data', L('Dev Tools data', 'Dữ liệu Dev Tools'), L('Health history, usage log, Vault items that are not secret, and copies of your keys that only this Mac opens, with Touch ID or your Mac password', 'Lịch sử sức khoẻ máy, nhật ký sử dụng, mục Két không bí mật, và bản khoá đã mã hoá chỉ mở được trên máy này bằng Touch ID hoặc mật khẩu máy')],
+    ['data', L('Dev Buddy data', 'Dữ liệu Dev Buddy'), L('Health history, usage log, Vault items that are not secret, and copies of your keys that only this Mac opens, with Touch ID or your Mac password', 'Lịch sử sức khoẻ máy, nhật ký sử dụng, mục Két không bí mật, và bản khoá đã mã hoá chỉ mở được trên máy này bằng Touch ID hoặc mật khẩu máy')],
     ['nowData', L('NOW server data', 'Dữ liệu server NOW'), L('Port and AI settings, quota history, logs', 'Cài đặt cổng và AI, lịch sử hạn mức, log')],
     ['command', L('mac-health command', 'Lệnh mac-health'), L('Shows the Mac Health readings in Terminal', 'Xem số đo sức khoẻ máy trong Terminal')],
     ['log', L('Mac Health log', 'Log sức khoẻ máy'), L('One line for each alert', 'Mỗi cảnh báo một dòng')],
@@ -8690,7 +8690,7 @@ $('#set-about').addEventListener('click', e => { const b = e.target.closest('[da
 $('#abSource').onclick = () => appSend({ open: 'source' });
 $('#abUpdate').onclick = () => appSend({ update: true });
 $('#abRemove').onclick = () => aiAsk({
-  title: L('Remove Dev Tools from this Mac?', 'Gỡ Dev Tools khỏi máy này?'),
+  title: L('Remove Dev Buddy from this Mac?', 'Gỡ Dev Buddy khỏi máy này?'),
   body: L("The app goes to the Trash. The NOW server, the Mac Health readings, the mac-health command and the Accessibility permission are removed. Tools that use NOW's port lose it. Your data folders and Keychain items stay.",
     'App được chuyển vào Thùng rác. Server NOW, phần đo sức khoẻ máy, lệnh mac-health và quyền Trợ năng bị gỡ. Công cụ đang dùng cổng của NOW sẽ mất kết nối. Thư mục dữ liệu và khoá trong Keychain được giữ lại.'),
   go: L('Remove', 'Gỡ'), stay: L('Cancel', 'Huỷ'), danger: true, back: $('#abRemove'),
@@ -8698,9 +8698,9 @@ $('#abRemove').onclick = () => aiAsk({
 });
 function appAskOff() {
   aiAsk({
-    title: L('Turn Dev Tools off completely?', 'Tắt hẳn Dev Tools?'),
-    body: L("The app, the NOW server and the Mac Health readings stop, and stay off after a restart. Tools that use NOW's port lose it. To turn everything back on: press ⌘Space, type Dev Tools, press Return.",
-      'App, server NOW và phần đo sức khoẻ máy đều dừng, khởi động lại máy cũng không tự chạy. Công cụ đang dùng cổng của NOW sẽ mất kết nối. Muốn bật lại tất cả: bấm ⌘Space, gõ Dev Tools, bấm Return.'),
+    title: L('Turn Dev Buddy off completely?', 'Tắt hẳn Dev Buddy?'),
+    body: L("The app, the NOW server and the Mac Health readings stop, and stay off after a restart. Tools that use NOW's port lose it. To turn everything back on: press ⌘Space, type Dev Buddy, press Return.",
+      'App, server NOW và phần đo sức khoẻ máy đều dừng, khởi động lại máy cũng không tự chạy. Công cụ đang dùng cổng của NOW sẽ mất kết nối. Muốn bật lại tất cả: bấm ⌘Space, gõ Dev Buddy, bấm Return.'),
     go: L('Turn off', 'Tắt hẳn'), stay: L('Cancel', 'Huỷ'), danger: true, back: $('#appOff'),
     run: async () => { const b = $('#appOff'); b.disabled = true; await appSend({ off: true }); b.disabled = false; b.focus() },
   });
@@ -8961,7 +8961,7 @@ async function saveGate() {
   const gatewayPort = Number($('#gatePort').value);
   if (!Number.isInteger(gatewayPort) || gatewayPort < 1024 || gatewayPort > 65535) { gatePaint(); return }
   const app = window.webkit?.messageHandlers?.cfg;
-  if (!app) { gateErr(L('Open this page in Dev Tools to save the ports.', 'Mở trang này trong Dev Tools để lưu cổng.')); return }
+  if (!app) { gateErr(L('Open this page in Dev Buddy to save the ports.', 'Mở trang này trong Dev Buddy để lưu cổng.')); return }
   let res;
   try { res = await app.postMessage({ save: true, gatewayPort }) } catch { gateErr(L('Could not save.', 'Không lưu được.')); return }
   if (!res || res.ok === false) { gateErr(L('Port must be a number from 1024 to 65535.', 'Cổng phải là số từ 1024 đến 65535.')); return }
@@ -8998,7 +8998,7 @@ document.addEventListener('keydown', e => {
   if (matchHot(e, 'palette')) { e.preventDefault(); palEl.hidden ? palOpen() : palClose() }
 });
 
-/* "Open in Dev Tools" from the ⌃⇧T panel: the app passes the tool that fits the decoded value and the value itself. */
+/* "Open in Dev Buddy" from the ⌃⇧T panel: the app passes the tool that fits the decoded value and the value itself. */
 /* The app drops this page a few minutes after the panel closes, to free its memory, and loads it again on the next open.
    What was typed into the tools goes along; tabs and modes are remembered by the page already. */
 const KEEP_IN = '#ts,#json,#enc,#chain,#gen', keepFields = () => [...document.querySelectorAll(KEEP_IN)].flatMap(m => [...m.querySelectorAll('input[id],textarea[id]')]).concat($('#clipQ'), $('#vaultQ'));

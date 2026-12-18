@@ -48,7 +48,7 @@ struct MenuSection: Identifiable {
 /// Who opened it: the buddy itself shows its picture and what it is doing.
 struct MenuHead {
     var look: BuddyLook; var name: String; var status: String; var busy: Bool
-    /// Which Dev Tools this is, shown as a small chip by the name.
+    /// Which Dev Buddy this is, shown as a small chip by the name.
     var version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 }
 
@@ -111,7 +111,7 @@ struct MenuHead {
     }
 }
 
-/// Takes the keyboard without making Dev Tools the active app; grows downward from where it was opened.
+/// Takes the keyboard without making Dev Buddy the active app; grows downward from where it was opened.
 final class MenuPanel: NSPanel {
     var onKey: (NSEvent) -> Bool = { _ in false }
     var top: CGFloat?
@@ -186,7 +186,7 @@ struct BuddyMenuView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(h.name).font(.system(size: theme == .warm ? 16 : 14, weight: .semibold))
-                    // Which Dev Tools this is, at a glance.
+                    // Which Dev Buddy this is, at a glance.
                     if let v = h.version {
                         Text("v" + v).font(.system(size: 10, weight: .medium).monospacedDigit()).foregroundStyle(Tone.quiet)
                             .padding(.horizontal, 6).frame(height: 16).background(Tone.pill, in: Capsule())

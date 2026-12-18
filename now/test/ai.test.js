@@ -285,7 +285,7 @@ test('khóa trong bộ nhớ thắng biến môi trường, và GET /api/ai khô
     assert.equal(chat.json.choices[0].message.content, 'Xin chào');
     assert.equal(seen[0].auth, 'Bearer mem-key');
     assert.equal(seen[0].model, 'openrouter/free');
-    assert.equal(seen[0].title, 'Dev Tools');
+    assert.equal(seen[0].title, 'Dev Buddy');
     await call(gw, 'DELETE', '/api/ai/keys/openrouter');
     const after = await call(gw, 'GET', '/api/ai');
     assert.equal(after.json.providers.find((p) => p.id === 'openrouter').keyFrom, 'env');

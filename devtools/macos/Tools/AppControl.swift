@@ -3,12 +3,12 @@ import ServiceManagement
 import UserNotifications
 import WebKit
 
-/// Settings › General: the permissions Dev Tools needs, which notifications to send, the NOW server's switch,
+/// Settings › General: the permissions Dev Buddy needs, which notifications to send, the NOW server's switch,
 /// Open at Login, Quit, and "Turn off completely".
 ///
 /// Quitting only closes the menu bar app: the NOW server (KeepAlive) and the Mac Health readings belong to launchd and
 /// carry on, because other tools use NOW's port. Turning off stops those too and keeps them off across a restart of the
-/// Mac, until Dev Tools is opened again (`resume`).
+/// Mac, until Dev Buddy is opened again (`resume`).
 enum AppControl {
     /// What "Turn off completely" switched off, so the next launch puts back exactly that. Absent when nothing is off.
     private static let offKey = "turnedOffServices"
@@ -187,7 +187,7 @@ enum AppControl {
     /// at least one kind is switched on.
     private(set) static var missing = 0
 
-    /// Everything Dev Tools has put on this Mac, for Settings › About: id → path, only what is there now.
+    /// Everything Dev Buddy has put on this Mac, for Settings › About: id → path, only what is there now.
     private static var parts: [String: String] {
         let home = NSHomeDirectory()
         return ["app": Bundle.main.bundlePath, "server": NowClient.agentPath, "health": HealthCLI.agentURL.path,

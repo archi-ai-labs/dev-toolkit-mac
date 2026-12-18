@@ -155,7 +155,7 @@ import Vision
     // MARK: What you copied
 
     func copied(_ text: String) {
-        // Copied inside Dev Tools (the chat, a decoded value): it knows already.
+        // Copied inside Dev Buddy (the chat, a decoded value): it knows already.
         guard !NSRunningApplication.current.isActive, let company, let form = allowed(.clipboard),
               let h = clip.offer(text, decoded: decodedKind(text), level: company.level, now: now) else { return }
         let open: () -> Void = h.ask ? { [weak self] in self?.ask(L("Explain this error:", "Giải thích lỗi này giúp tôi:"), text) }

@@ -20,13 +20,13 @@ import ScreenCaptureKit
     /// The only place in the app that captures the screen.
     func capture(_ permit: AgentPermit) async throws -> AgentShot {
         guard permit.live else { throw AgentProblem(text: "No approved task is running.") }
-        guard Permissions.granted(.screen) else { throw AgentProblem(text: L("Screen Recording is off for Dev Tools.", "Dev Tools chưa có quyền Ghi màn hình.")) }
+        guard Permissions.granted(.screen) else { throw AgentProblem(text: L("Screen Recording is off for Dev Buddy.", "Dev Buddy chưa có quyền Ghi màn hình.")) }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let at = CGPoint(x: focusedFrame()?.midX ?? 0, y: focusedFrame()?.midY ?? 0)
         guard let display = content.displays.first(where: { $0.frame.contains(at) }) ?? content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first else {
             throw AgentProblem(text: L("No display to look at.", "Không có màn hình nào để nhìn."))
         }
-        // Secrets never enter the picture: password managers, terminals and Dev Tools itself are left out of it.
+        // Secrets never enter the picture: password managers, terminals and Dev Buddy itself are left out of it.
         let hidden = content.applications.filter { AgentGuard.neverApps.contains($0.bundleIdentifier.lowercased()) || $0.processID == getpid() }
         let size = ScreenMap.imageSize(for: display.frame.size), config = SCStreamConfiguration()
         config.width = Int(size.width); config.height = Int(size.height); config.showsCursor = true
@@ -188,7 +188,7 @@ import ScreenCaptureKit
         case .openApp(let name): return try await open(name)
         default: break
         }
-        guard Permissions.granted(.accessibility) else { throw AgentProblem(text: L("Accessibility is off for Dev Tools.", "Dev Tools chưa có quyền Trợ năng.")) }
+        guard Permissions.granted(.accessibility) else { throw AgentProblem(text: L("Accessibility is off for Dev Buddy.", "Dev Buddy chưa có quyền Trợ năng.")) }
         let back = stepAside(action.points); defer { back() }
         try await Task.sleep(for: .milliseconds(30))
         try mine()

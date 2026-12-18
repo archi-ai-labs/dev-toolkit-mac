@@ -288,7 +288,7 @@ for b in ["com.apple.Terminal", "com.1password.1password", "com.apple.keychainac
     }
 }
 check(judge(.type("x"), target("Safari", "com.apple.Safari", role: "AXTextField", secure: true)) == "never" && judge(enter, target("Safari", "com.apple.Safari", secure: true)) == "never", "ô mật khẩu")
-check(judge(click, target("Dev Tools", "x", own: true)) == "tell" && judge(click, target("Dock", "com.apple.dock")) == "tell", "cửa sổ của chính nó, Dock")
+check(judge(click, target("Dev Buddy", "x", own: true)) == "tell" && judge(click, target("Dock", "com.apple.dock")) == "tell", "cửa sổ của chính nó, Dock")
 for w in ["Send", "Delete", "Don’t Save", "Buy now", "Gửi", "Xoá", "Xóa ghi chú", "THANH TOÁN", "Empty Trash…", "Xác nhận", "Allow"] { check(judge(click, target("A", "a.b", label: w)) == "ask", "nút “\(w)” phải hỏi") }
 for w in ["Go", "Sender name", "Open", "Mở", "Tìm", "Postal code", "Mưa hôm nay"] { check(judge(click, target("A", "a.b", label: w)) == "go", "nút “\(w)” không cần hỏi") }
 check(judge(click, target("A", "a.b", label: "")) == "ask" && judge(click, target("A", "a.b", role: "", readable: false)) == "ask", "nút không tên, app không đọc được")
@@ -305,7 +305,7 @@ check(judge(.type("\tsk-ant-abcdefghijklmnopqrstu"), notes) == "never", "khoá b
 check(judge(.type("a b"), target("Notes", "com.apple.Notes", label: "Delete")) == "ask" && judge(.type("a\n"), target("Notes", "com.apple.Notes", label: "")) == "ask", "dấu cách, xuống dòng khi đang đứng ở nút")
 check(judge(.type("Chào bạn, hẹn 9 giờ\nCảm ơn"), target("Notes", "com.apple.Notes", role: "AXTextArea", label: "Note")) == "go", "chữ nhiều dòng trong ô soạn thảo không cần hỏi")
 AgentGuard.ownShortcuts = { [(code: 9, mods: [.command, .shift])] }
-check(judge(.key(KeyChord("super+shift+v")!, times: 1), notes) == "tell" && judge(.key(KeyChord("super+v")!, times: 1), notes) == "go", "phím tắt của Dev Tools (kho chép) bị chặn")
+check(judge(.key(KeyChord("super+shift+v")!, times: 1), notes) == "tell" && judge(.key(KeyChord("super+v")!, times: 1), notes) == "go", "phím tắt của Dev Buddy (kho chép) bị chặn")
 check(String(decoding: cr.httpBody!, as: UTF8.self).contains("approve") && !String(decoding: try! claude.chatRequest(talk, key: key, tasks: false).httpBody!, as: UTF8.self).contains("approve"), "chỉ nói tới giao việc khi nó có thật")
 for k in ["super+n", "super+c", "Tab", "Down", "super+f"] { check(judge(.key(KeyChord(k)!, times: 1), notes) == "go", "\(k) không cần hỏi") }
 check(judge(.type("4111 1111 1111 1111"), notes) == "never" && judge(.type("sk-ant-abcdefghijklmnopqrstu"), notes) == "never" && judge(.type("-----BEGIN RSA PRIVATE KEY-----"), notes) == "never", "số thẻ, khoá bí mật")
@@ -937,7 +937,7 @@ do {
     check(Walking.along(0.1) < 0.1 && Walking.along(0.9) > 0.9, "chậm lúc đầu và lúc cuối")
     check(Walking.bob(1, legs: true) == 0 && Walking.bob(0, legs: true) > 0 && Walking.bob(0, legs: false) > Walking.bob(0, legs: true), "nhún giữa hai bước, không chân thì nhảy cao hơn")
     check(Walking.lean(toRight: true, 0) < 0 && Walking.lean(toRight: false, 0) > 0, "nghiêng về phía đang đi")
-    check(BuddyCharacter.allCases.filter(\.legs).count == 5, "năm nhân vật có chân")
+    check(BuddyCharacter.allCases.filter(\.legs).count == 7, "bảy nhân vật có chân")
     // Pull-ups, then water.
     check(Workout.mood(at: 0) == .pullUp && Workout.mood(at: Workout.hang + 3 * Workout.rep + 0.1) == .drinking && Workout.mood(at: Workout.length + 0.1) == nil, "hít xà rồi uống nước rồi thôi")
     check(Workout.lift(0.2) == 0 && Workout.lift(Workout.hang + 0.45 * Workout.rep) == 1 && Workout.lift(Workout.hang + Workout.rep * 0.999) < 0.01, "kéo lên, giữ, hạ xuống")
@@ -1103,7 +1103,7 @@ do {
     func b(_ k: String, _ t: String) -> ActionOffer? { if case .offer(let o)? = r("offer_button", ["kind": k, "target": t, "label": "Mở"]) { return o }; return nil }
     check(b("open_app", "Notes")?.target == "Notes" && b("open_app", "Safari.app")?.target == "Safari", "mở app theo tên")
     check(b("open_app", "/Applications/Notes.app") == nil && b("open_app", "file:///x") == nil, "app không nhận đường dẫn")
-    check(b("open_page", "ports") != nil && b("open_page", "vault") == nil, "chỉ trang Dev Tools có sẵn, không có Két")
+    check(b("open_page", "ports") != nil && b("open_page", "vault") == nil, "chỉ trang Dev Buddy có sẵn, không có Két")
     check(b("open_link", "https://example.com/a?b=1") != nil && b("open_link", "file:///etc/passwd") == nil && b("open_link", "javascript:alert(1)") == nil, "chỉ link http/https")
     check(b("open_link", "https://u:p@example.com") == nil, "link không kèm tên và mật khẩu")
     check(b("open_link", "devtools://ports") == nil, "link không gọi lệnh của app")
@@ -1113,7 +1113,7 @@ do {
     check(b("open_file", "/etc/hosts") == nil && b("open_file", "/Users/someoneelse/a.txt") == nil, "không ra ngoài thư mục nhà")
     check(b("open_file", "~/Downloads/run.command") == nil && b("open_file", "~/x/App.app") == nil && b("open_file", "~/x/s.sh") == nil && b("open_file", "~/x/a.webloc") == nil, "không mở thứ chạy được")
     check(b("show_file", "~/Downloads/run.command") != nil, "nhưng hiện trong Finder thì được")
-    check(b("open_page", "ports")?.shows.contains("Dev Tools") == true && b("open_link", "https://example.com/x")?.shows == "example.com", "nút nói rõ nó mở gì")
+    check(b("open_page", "ports")?.shows.contains("Dev Buddy") == true && b("open_link", "https://example.com/x")?.shows == "example.com", "nút nói rõ nó mở gì")
     check(r("offer_button", ["kind": "open_app", "target": "Notes"]) == nil, "nút thiếu nhãn thì không có")
 
     // The stream, read into blocks.
@@ -1216,7 +1216,7 @@ do {
     check(BuddyRouter.route("Dùng Groq nhé!", offline: false) == .use("groq") && BuddyRouter.route("kết nối với ollama", offline: false) == .use("local"), "đổi AI có thêm chữ đệm")
     check(BuddyRouter.looksLikeKey("key của tôi là sk-ant-api03-abcdefghijklmnop") && BuddyRouter.looksLikeKey("gsk_abcdefghijklmnopqrstuv") && !BuddyRouter.looksLikeKey("sk-ant- là gì?"), "nhận ra khoá dán vào chat")
     check(BuddyRouter.route("Máy đang thế nào?", offline: true) == .mac([.status]) && BuddyRouter.route("Còn bao nhiêu hạn mức Claude?", offline: true) == .mac([.quota]), "câu soạn sẵn trả lời được khi ngoại tuyến")
-    check(BuddyRouter.route("Dev Tools làm được những gì?", offline: true) == .mac([.devtools]) && BuddyRouter.route("Thu nhỏ bạn lại", offline: true) == .mac([.size]), "câu soạn sẵn khác")
+    check(BuddyRouter.route("Dev Buddy làm được những gì?", offline: true) == .mac([.devtools]) && BuddyRouter.route("Thu nhỏ bạn lại", offline: true) == .mac([.size]), "câu soạn sẵn khác")
     check(BuddyMind.presets.allSatisfy { if case .mac(let q)? = BuddyRouter.route($0, offline: true) { !q.isEmpty } else { false } }, "mọi câu soạn sẵn có lời đáp ngoại tuyến")
     var st = BuddyReading(); st.cpu = 10; st.ram = 50; st.quota = "34·61"
     check(OfflineAnswer.text(.status, st).contains("10") && OfflineAnswer.text(.status, st).contains("50") && OfflineAnswer.text(.quota, st).contains("34·61"), "trả lời tình trạng máy và hạn mức")

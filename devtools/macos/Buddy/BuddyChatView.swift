@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The chat window: takes the keyboard without making Dev Tools the active app, and stays out of screen captures.
+/// The chat window: takes the keyboard without making Dev Buddy the active app, and stays out of screen captures.
 /// The chat answers the first click, like the buddy's other windows: a button pressed while another app is in front
 /// works at once, instead of only bringing the chat forward.
 final class ChatHost<Content: View>: NSHostingView<Content> {
@@ -681,7 +681,7 @@ private struct TaskCard: View {
             Label(L("I still need a macOS permission for this:", "Để làm việc này, macOS cần bạn cấp quyền:"), systemImage: "exclamationmark.triangle").foregroundStyle(Tone.warn)
             if !chat.granted.screen { HStack { Text(L("Screen Recording", "Ghi màn hình")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { Permissions.request(.screen) } } }
             if !chat.granted.control { HStack { Text(L("Accessibility", "Trợ năng")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { Permissions.request(.accessibility) } } }
-            HStack { quiet(L("macOS may ask to reopen Dev Tools.", "macOS có thể yêu cầu mở lại Dev Tools.")); Spacer(); Choice(L("Check again", "Kiểm tra lại")) { chat.checkAccess() } }
+            HStack { quiet(L("macOS may ask to reopen Dev Buddy.", "macOS có thể yêu cầu mở lại Dev Buddy.")); Spacer(); Choice(L("Check again", "Kiểm tra lại")) { chat.checkAccess() } }
         }
     }
 

@@ -174,7 +174,7 @@ enum BuddySettings {
     /// The task began or ended: Esc is taken only in between.
     var onTask: (Bool) -> Void = { _ in }
     var onGrowth: () -> Void = {}
-    /// The system prompt, built anew for every question: the readings change. `looks`: this answer has the Dev Tools tools.
+    /// The system prompt, built anew for every question: the readings change. `looks`: this answer has the Dev Buddy tools.
     var prompt: (_ looks: Bool) -> String = { ChatProviders.persona(tasks: false, looks: $0) }
     /// Runs one checked lookup (BuddyLookup).
     var lookup: (ToolCall) async -> (text: String, error: Bool) = { _ in ("", true) }
@@ -672,7 +672,7 @@ enum BuddySettings {
         }
     }
 
-    /// Opens Terminal with the tool's own sign-in: Dev Tools never sees the password or the token.
+    /// Opens Terminal with the tool's own sign-in: Dev Buddy never sees the password or the token.
     static func signIn(_ t: CLITool) {
         guard let path = t.path() else { return }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("devtools-\(t.rawValue)-login.command")
@@ -809,7 +809,7 @@ enum BuddySettings {
 
     // MARK: Talking with lookups (Claude, while "knows the Mac" is on)
 
-    /// One question answered in rounds: the model may look things up in Dev Tools and offer buttons, then answers.
+    /// One question answered in rounds: the model may look things up in Dev Buddy and offer buttons, then answers.
     /// Each lookup is a step shown above the answer. Only the words go into the talk kept for later questions.
     /// The answer's line is found by its id at every change: Stop or a new page may move or remove it meanwhile.
     private func look(_ text: String, _ key: String, _ claude: ClaudeProvider) async {
@@ -840,7 +840,7 @@ enum BuddySettings {
                     settle()   // an answer with nothing in it yet goes away
                     // A request the API does not take with lookups is answered once without them, rather than not at all.
                     if status == 400, round.round == 0 {
-                        say(.note, L("Couldn't look things up in Dev Tools this time, so this answer has none.", "Lần này không tra được Dev Tools, nên câu trả lời không có tra cứu."))
+                        say(.note, L("Couldn't look things up in Dev Buddy this time, so this answer has none.", "Lần này không tra được Dev Buddy, nên câu trả lời không có tra cứu."))
                         return await talk(text, key)
                     }
                     let why = claude.problem(status: status, body: body)
@@ -1015,7 +1015,7 @@ final class SavedMemory: AgentMemory {
     private var panel: BuddyPanel?, view: BuddyView?, talk: ChatPanel?, chat: BuddyChat?
     private var mini: BuddyPanel?
     private var watcher: NSObjectProtocol?, escape: HotKey?, clock: Timer?, talkKey: HotKey?
-    /// Hold to talk, from anywhere. Shown in the chat only when Dev Tools got it.
+    /// Hold to talk, from anywhere. Shown in the chat only when Dev Buddy got it.
     static let talkKeyName = "⌃⌥V"
     private var options: MenuPanel?, optionsWatch: [Any] = [], optionsLeft: NSObjectProtocol?, optionsFromChat = false
     var readKey: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }

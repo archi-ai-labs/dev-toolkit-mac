@@ -122,7 +122,7 @@ final class SelectionWatcher {
     }
 }
 
-/// Small pill next to the pointer: the Dev Tools logo and what the selection decodes to, and a Translate
+/// Small pill next to the pointer: the Dev Buddy logo and what the selection decodes to, and a Translate
 /// segment when the decoded value (or the selection) reads as prose in another language. Neutral card colours,
 /// like a system popover, so it does not shout over the user's text. It never takes the keyboard:
 /// the user's next key still goes to their app. A click opens the full decode panel, or translates.

@@ -1,6 +1,6 @@
 import AppKit
 
-/// Menu bar image for Dev Tools: CPU/RAM rows and the Claude quota (NOW), each optional, held between braces
+/// Menu bar image for Dev Buddy: CPU/RAM rows and the Claude quota (NOW), each optional, held between braces
 ///   {  CPU  11%   CLAUDE  }
 ///   {  RAM  82%   11%·41% }
 /// With nothing to show it is the `{…}` glyph alone.
@@ -58,7 +58,7 @@ enum StatusImage {
             let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
                 .applying(.init(paletteColors: [ink]))
             func symbol(_ name: String) -> NSImage? {
-                NSImage(systemSymbolName: name, accessibilityDescription: "Dev Tools")?.withSymbolConfiguration(config)
+                NSImage(systemSymbolName: name, accessibilityDescription: "Dev Buddy")?.withSymbolConfiguration(config)
             }
             guard showStats || quota != nil else {
                 // Nothing to show: the braces hold an ellipsis.

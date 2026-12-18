@@ -47,7 +47,7 @@ final class SolidPanelView: NSView {
 }
 
 /// Coloured band at the top: teal when translating, indigo when decoding. It says what the panel is doing
-/// before anything is read, and holds the panel-wide tools (engine switch, open in Dev Tools, pin, close).
+/// before anything is read, and holds the panel-wide tools (engine switch, open in Dev Buddy, pin, close).
 /// The band is the drag handle: the window is borderless, so there is no title bar to grab.
 final class PanelHeaderView: NSView {
     var colors: (NSColor, NSColor) = (.black, .black) { didSet { needsDisplay = true } }
@@ -425,9 +425,9 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     var onCopy: ((String) -> Void)?
     /// The highlighted models changed. Translate the same text with that set.
     var onEngines: (([TranslateEngine], String) -> Void)?
-    /// "Open in Dev Tools" on a decoded value; the button is hidden until this is set.
+    /// "Open in Dev Buddy" on a decoded value; the button is hidden until this is set.
     var onOpen: ((Decoded, String) -> Void)?
-    /// Whether "Open in Dev Tools" has a page for this kind.
+    /// Whether "Open in Dev Buddy" has a page for this kind.
     var canOpen: (Decoded) -> Bool = { _ in true }
 
     static let width: CGFloat = 560
@@ -1095,7 +1095,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         engineSwitch.setToolTip(L("On or off. Every highlighted model translates.", "Bật hoặc tắt. Mỗi model đang bật đều được dịch."), forSegment: 1)
         engineSwitch.setToolTip(L("On or off. Every highlighted model translates.", "Bật hoặc tắt. Mỗi model đang bật đều được dịch."), forSegment: 2)
         let headerButtons: [(NSButton, String, String, Selector)] = [
-            (openButton, "arrow.up.forward.square", L("Open in Dev Tools", "Mở trong Dev Tools"), #selector(openInDevTools)),
+            (openButton, "arrow.up.forward.square", L("Open in Dev Buddy", "Mở trong Dev Buddy"), #selector(openInDevTools)),
             (pinButton, "pin", L("Pin (stays open)", "Ghim bảng (không tự đóng)"), #selector(togglePin)),
             (closeButton, "xmark", L("Close (Esc)", "Đóng (Esc)"), #selector(closePressed)),
         ]

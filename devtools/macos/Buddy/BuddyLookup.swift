@@ -1,6 +1,6 @@
 import AppKit
 
-// The lookups behind BuddyTools: each reads what Dev Tools already reads, and only reads.
+// The lookups behind BuddyTools: each reads what Dev Buddy already reads, and only reads.
 // Left out on purpose: command lines and working folders (they can hold tokens and private paths; only the git project's
 // name and branch are told), the clipboard history and the Vault.
 
@@ -20,7 +20,7 @@ import AppKit
         case .offer(let o):
             if case .failed(let why) = check(o) { return (why, true) }
             return ("A button \"\(o.label)\" (\(o.shows)) is shown under your answer. Nothing has happened: the user decides.", false)
-        case .task: return ("Handed to Dev Tools, which shows the user a plan to approve.", false)
+        case .task: return ("Handed to Dev Buddy, which shows the user a plan to approve.", false)
         }
     }
 
@@ -37,8 +37,8 @@ import AppKit
             if i.connections > 0 { s += ", \(i.connections) client(s) connected" }
             if let c = i.cpu { s += String(format: ", CPU %.0f%%", c) }
             if let kb = i.rssKB { s += ", memory \(Fmt.bytes(Double(kb) * 1024))" }
-            s += ". Dev Tools: \(advice.level.rawValue)" + (advice.reasons.isEmpty ? "" : " (" + advice.reasons.prefix(2).joined(separator: "; ") + ")")
-            if advice.stoppable { s += "; can be stopped from Dev Tools › Ports" }
+            s += ". Dev Buddy: \(advice.level.rawValue)" + (advice.reasons.isEmpty ? "" : " (" + advice.reasons.prefix(2).joined(separator: "; ") + ")")
+            if advice.stoppable { s += "; can be stopped from Dev Buddy › Ports" }
             return BuddyMind.clean(s, 400)
         }.joined(separator: "\n")
     }

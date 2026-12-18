@@ -34,7 +34,7 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 
     /// The agent runs in the background, where macOS cannot ask "Allow notifications?". The menu bar app asks
-    /// instead, when readings are switched on and only if macOS never asked; the alerts then show as Dev Tools.
+    /// instead, when readings are switched on and only if macOS never asked; the alerts then show as Dev Buddy.
     static func askNotifications() {
         if Permissions.state(.notifications) == .ask { Permissions.request(.notifications) }
     }
@@ -86,7 +86,7 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
         guard let cmd = installScripts[tool],
               let term = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { return false }
         let script = FileManager.default.temporaryDirectory.appendingPathComponent("devtools-health-\(tool).command")
-        let body = "#!/bin/zsh -l\nclear\necho '$ \(cmd)'\n\(cmd)\necho\necho 'Xong. Quay lại Dev Tools, bấm Đo ngay.'\nexec zsh -l\n"
+        let body = "#!/bin/zsh -l\nclear\necho '$ \(cmd)'\n\(cmd)\necho\necho 'Xong. Quay lại Dev Buddy, bấm Đo ngay.'\nexec zsh -l\n"
         guard (try? body.write(to: script, atomically: true, encoding: .utf8)) != nil,
               (try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)) != nil else { return false }
         NSWorkspace.shared.open([script], withApplicationAt: term, configuration: NSWorkspace.OpenConfiguration())

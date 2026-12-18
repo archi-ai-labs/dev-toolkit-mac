@@ -1,4 +1,4 @@
-// Dev Tools menu bar app: shows index.html in a popover under a menu bar icon, plus the NOW tab and Claude quota.
+// Dev Buddy menu bar app: shows index.html in a popover under a menu bar icon, plus the NOW tab and Claude quota.
 // No browser needed. Global hotkey: Control+Option+T.
 // Also shows CPU/RAM next to the icon (merged from MiniStats), a System tab in the panel (CPU, memory,
 // network, disk) and a CPU/RAM dashboard on right-click.
@@ -367,6 +367,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         UNUserNotificationCenter.current().delegate = self
         AppSettings.seedDefaults()
         buildMainMenu()
+        if !NowClient.inTemporaryPlace { HealthCLI.followApp() }   // after the rename to Dev Buddy.app, or any move
 
         // Replace navigator.clipboard with a native bridge (file:// pages have limited clipboard access in WebKit).
         ucc = WKUserContentController()
@@ -482,7 +483,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
         clipController.onChange = { [weak self] in self?.web.evaluateJavaScript("window.clipLoad && clipLoad()") }
         clipController.onPickFromPage = { [weak self] in self?.closePopover(reason: "pick"); NSApp.hide(nil) }
-        // ⌃⇧T panel › Open in Dev Tools: open the panel on the tool that fits, with the value filled in.
+        // ⌃⇧T panel › Open in Dev Buddy: open the panel on the tool that fits, with the value filled in.
         clipController.onOpenTool = { [weak self] tool, value in self?.openTool(tool, value) }
         startStats()
         AppControl.resume { [weak self] in self?.startNow() }
@@ -627,7 +628,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         seenWaiting = Set(nowBadge.waitingList.map(\.id))   // only sessions that start waiting from now on
     }
 
-    // Show the banner even while Dev Tools is in front, and open the session when its notification is clicked.
+    // Show the banner even while Dev Buddy is in front, and open the session when its notification is clicked.
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification,
                                 withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         done([.banner, .sound])
@@ -1013,7 +1014,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     /// Public IP: only on the user's click in the System tab. One HTTPS GET to api.ipify.org
-    /// (the only outside request Dev Tools makes); the answer is checked to be a bare IP before use.
+    /// (the only outside request Dev Buddy makes); the answer is checked to be a bare IP before use.
     func lookUpPublicIP() {
         var req = URLRequest(url: URL(string: "https://api.ipify.org")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
         req.httpShouldHandleCookies = false
@@ -1108,7 +1109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         item.length = StatusImage.width(showStats: showStats, quota: quota) + 6
         item.button?.image = StatusImage.make(showStats: showStats, cpu: cpuText, ram: ramText, hot: showStats && hot, quota: quota)
         let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
-        item.button?.toolTip = "Dev Tools  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "")
+        item.button?.toolTip = "Dev Buddy  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "")
     }
 
     @objc func toggleShowStats() { showStats.toggle(); updateStatusImage() }
@@ -1258,9 +1259,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             let title = Release.installing ? L("Updating to \(v)…", "Đang cập nhật lên \(v)…") : L("Update to \(v)", "Cập nhật lên \(v)")
             m.addItem(withTitle: title, action: Release.installing ? #selector(openAboutFromMenu) : #selector(updateFromMenu), keyEquivalent: "")
         }
-        m.addItem(withTitle: L("About Dev Tools", "Giới thiệu Dev Tools"), action: #selector(openAboutFromMenu), keyEquivalent: "")
+        m.addItem(withTitle: L("About Dev Buddy", "Giới thiệu Dev Buddy"), action: #selector(openAboutFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("Turn Off Completely…", "Tắt hẳn…"), action: #selector(turnOffCompletely), keyEquivalent: "")
-        m.addItem(withTitle: L("Quit Dev Tools", "Thoát Dev Tools"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        m.addItem(withTitle: L("Quit Dev Buddy", "Thoát Dev Buddy"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for i in m.items where i.action != nil && i.action != #selector(NSApplication.terminate(_:)) { i.target = self }
         item.menu = m
         item.button?.performClick(nil)
@@ -1331,7 +1332,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     @objc func openPermissionsFromMenu() { openPermissions(via: "menu") }
     /// Settings › Permissions: every permission in one list (Tools/Permissions.swift).
     func openPermissions(via: String) { runInPage("setSec = 'perm'; goTab('set')"); show(via: via) }
-    /// Settings › About: what Dev Tools is and everything it put on this Mac.
+    /// Settings › About: what Dev Buddy is and everything it put on this Mac.
     @objc func openAboutFromMenu() { openAbout(via: "menu") }
     func openAbout(via: String) { runInPage("setSec = 'about'; goTab('set')"); show(via: via) }
     /// Settings › About shows the progress, and the reason when it fails.
@@ -1348,9 +1349,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     @objc func turnOffCompletely() {
         let a = NSAlert()
-        a.messageText = L("Turn Dev Tools off completely?", "Tắt hẳn Dev Tools?")
-        a.informativeText = L("The app, the NOW server and the Mac Health readings stop, and stay off after a restart. Tools that use NOW's port lose it.\n\nTo turn everything back on: press ⌘Space, type Dev Tools, press Return.",
-                              "App, server NOW và phần đo sức khoẻ máy đều dừng, khởi động lại máy cũng không tự chạy. Công cụ đang dùng cổng của NOW sẽ mất kết nối.\n\nMuốn bật lại tất cả: bấm ⌘Space, gõ Dev Tools, bấm Return.")
+        a.messageText = L("Turn Dev Buddy off completely?", "Tắt hẳn Dev Buddy?")
+        a.informativeText = L("The app, the NOW server and the Mac Health readings stop, and stay off after a restart. Tools that use NOW's port lose it.\n\nTo turn everything back on: press ⌘Space, type Dev Buddy, press Return.",
+                              "App, server NOW và phần đo sức khoẻ máy đều dừng, khởi động lại máy cũng không tự chạy. Công cụ đang dùng cổng của NOW sẽ mất kết nối.\n\nMuốn bật lại tất cả: bấm ⌘Space, gõ Dev Buddy, bấm Return.")
         a.addButton(withTitle: L("Turn Off", "Tắt hẳn"))
         a.addButton(withTitle: L("Cancel", "Huỷ"))
         NSApp.activate(ignoringOtherApps: true)
@@ -1358,7 +1359,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         AppControl.turnOff {
             let e = NSAlert()
             e.messageText = L("A background service didn't stop", "Có dịch vụ nền chưa dừng")
-            e.informativeText = L("Dev Tools is still open. Try again in a few seconds.", "Dev Tools vẫn đang mở. Hãy thử lại sau vài giây.")
+            e.informativeText = L("Dev Buddy is still open. Try again in a few seconds.", "Dev Buddy vẫn đang mở. Hãy thử lại sau vài giây.")
             e.runModal()
         }
     }

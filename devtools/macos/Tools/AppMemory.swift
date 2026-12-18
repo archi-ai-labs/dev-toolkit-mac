@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import WebKit
 
-/// How much memory Dev Tools uses right now, split by the parts someone can switch off (Settings › Usage).
+/// How much memory Dev Buddy uses right now, split by the parts someone can switch off (Settings › Usage).
 ///
 /// The number is each process's physical footprint, the one Activity Monitor shows as Memory. Parts that live inside the
 /// menu bar app (clipboard history, decoding a selection, CPU/RAM) have no process of their own and no number.

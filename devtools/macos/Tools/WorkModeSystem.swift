@@ -190,8 +190,8 @@ final class WorkMode {
             }
             let script = remote ? WorkPlan.remoteScript(existing: existing, eco: eco, awdl: before.awdlUp != nil)
                                 : WorkPlan.normalScript(existing, awdl: before.awdlUp != nil)
-            let prompt = remote ? L("Dev Tools wants to switch this Mac to Remote mode.", "Dev Tools muốn chuyển máy sang chế độ Từ xa.")
-                                : L("Dev Tools wants to switch this Mac back to Normal mode.", "Dev Tools muốn đưa máy về chế độ Bình thường.")
+            let prompt = remote ? L("Dev Buddy wants to switch this Mac to Remote mode.", "Dev Buddy muốn chuyển máy sang chế độ Từ xa.")
+                                : L("Dev Buddy wants to switch this Mac back to Normal mode.", "Dev Buddy muốn đưa máy về chế độ Bình thường.")
             let outcome = Self.root(script, prompt: prompt)
             DispatchQueue.main.async {
                 switch outcome {
@@ -250,7 +250,7 @@ final class WorkMode {
         guard !busy else { return }
         busy = true; note = nil; noteError = false; onChange()
         DispatchQueue.global(qos: .userInitiated).async {
-            let outcome = Self.root(WorkPlan.awdlOffScript, prompt: L("Dev Tools wants to turn AWDL off again.", "Dev Tools muốn tắt lại AWDL."))
+            let outcome = Self.root(WorkPlan.awdlOffScript, prompt: L("Dev Buddy wants to turn AWDL off again.", "Dev Buddy muốn tắt lại AWDL."))
             DispatchQueue.main.async {
                 if case .cancelled = outcome { self.note = L("Cancelled. Nothing changed.", "Đã huỷ. Không có gì thay đổi.") }
                 if case .failed(let why) = outcome { self.note = L("Didn't switch: ", "Chưa chuyển được: ") + why; self.noteError = true }

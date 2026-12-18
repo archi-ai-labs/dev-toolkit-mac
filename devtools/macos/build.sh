@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds "Dev Tools.app" (menu bar app with CPU/RAM, Claude quota from NOW + desktop widget) into ~/Applications,
+# Builds "Dev Buddy.app" (menu bar app with CPU/RAM, Claude quota from NOW + desktop widget) into ~/Applications,
 # and installs the NOW server (../../now) as a LaunchAgent when it is missing or points elsewhere.
 #   build.sh                 build, install, open
 #   build.sh --package DIR   build into DIR with the NOW server inside the app, for a download (used by package.sh).
@@ -7,15 +7,15 @@
 # Re-run after editing index.html, *.swift, Stats/*.swift, Now/*.swift, DevToolsWidget.swift or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.17.2
-build=50
+version=1.18.0
+build=52
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
 package=
 out="$HOME/Applications"
 if [[ "${1:-}" == "--package" ]]; then package=1; out=${2:?which folder?}; out=${out:A}; fi
-app="$out/Dev Tools.app"
+app="$out/Dev Buddy.app"
 appex="$app/Contents/PlugIns/DevToolsWidget.appex"
 tmp=$(mktemp -d)
 sdk=$(xcrun --show-sdk-path)
@@ -95,6 +95,9 @@ xcrun appintentsmetadataprocessor --output "$tmp/meta" --force --quiet-warnings 
 # 3. Assemble bundle
 if [[ -z "$package" ]]; then pkill -x DevTools 2>/dev/null || true; fi
 rm -rf "$app"
+# The app was called Dev Tools until 1.18: the old copy goes, so Spotlight and Login Items show one app.
+# Same bundle id and signature, so permissions and keys carry over; the app re-points Mac Health at itself on launch.
+if [[ -z "$package" ]]; then rm -rf "$out/Dev Tools.app"; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS" "$appex/Contents/Resources"
 mv "$tmp/DevTools" "$app/Contents/MacOS/DevTools"
 cp "$here/../index.html" "$app/Contents/Resources/index.html"
@@ -106,8 +109,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Dev Tools</string>
-  <key>CFBundleDisplayName</key><string>Dev Tools</string>
+  <key>CFBundleName</key><string>Dev Buddy</string>
+  <key>CFBundleDisplayName</key><string>Dev Buddy</string>
   <key>CFBundleIdentifier</key><string>local.devtools.menubar</string>
   <key>CFBundleExecutable</key><string>DevTools</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
@@ -135,8 +138,8 @@ cat > "$appex/Contents/Info.plist" <<PLIST
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>local.devtools.menubar.widget</string>
   <key>CFBundleExecutable</key><string>DevToolsWidget</string>
-  <key>CFBundleName</key><string>Dev Tools Widget</string>
-  <key>CFBundleDisplayName</key><string>Dev Tools</string>
+  <key>CFBundleName</key><string>Dev Buddy Widget</string>
+  <key>CFBundleDisplayName</key><string>Dev Buddy</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$build</string>

@@ -47,7 +47,7 @@ enum MacQuestion: String, CaseIterable {
         switch self {
         case .status: ["máy đang thế nào", "máy thế nào", "tình trạng máy", "máy sao rồi", "how is my mac", "how's my mac", "mac doing"]
         case .quota: ["hạn mức", "quota", "usage limit", "rate limit"]
-        case .devtools: ["dev tools làm được", "dev tools có gì", "what can dev tools"]
+        case .devtools: ["dev buddy làm được", "dev buddy có gì", "what can dev buddy", "dev tools làm được", "dev tools có gì", "what can dev tools"]
         case .size: ["thu nhỏ", "phóng to", "to lên", "nhỏ lại", "smaller", "bigger"]
         case .cpu: ["cpu", "chip", "vi xử lý", "processor"]
         case .ram: ["ram", "bộ nhớ", "memory"]
@@ -148,8 +148,8 @@ enum OfflineAnswer {
             guard let q = r.quota else { return L("I can't see the Claude quota yet. Turn on Claude in the menu bar.", "Mình chưa thấy hạn mức Claude. Bật mục Claude trên thanh menu nhé.") }
             return L("Claude quota used (5 hours · 7 days): \(q).", "Hạn mức Claude đã dùng (5 giờ · 7 ngày): \(q).") + (r.quotaShort ? L(" At this pace the week runs out early.", " Cứ đà này sẽ hết trước cuối tuần.") : "")
         case .devtools:
-            return L("Dev Tools shows CPU, RAM and Claude quota in the menu bar, keeps your clipboard, watches ports and health, and holds API keys in the Vault.",
-                     "Dev Tools hiện CPU, RAM, hạn mức Claude trên thanh menu, giữ lịch sử chép, canh cổng và sức khoẻ máy, cất khoá API trong Két.")
+            return L("Dev Buddy shows CPU, RAM and Claude quota in the menu bar, keeps your clipboard, watches ports and health, and holds API keys in the Vault.",
+                     "Dev Buddy hiện CPU, RAM, hạn mức Claude trên thanh menu, giữ lịch sử chép, canh cổng và sức khoẻ máy, cất khoá API trong Két.")
         case .size: return L("Right-click me, then Size.", "Bấm chuột phải vào mình, chọn Cỡ.")
         case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + ($0 > 80 ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
         case .ram:

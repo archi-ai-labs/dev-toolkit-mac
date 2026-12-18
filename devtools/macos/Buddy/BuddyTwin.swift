@@ -44,7 +44,7 @@ import ScreenCaptureKit
     func find(app name: String) -> AgentTarget? { base.find(app: name) }
     func pointer() -> CGPoint { pointerAt }
 
-    /// The running apps the task may use: never Dev Tools, never an app that is off limits.
+    /// The running apps the task may use: never Dev Buddy, never an app that is off limits.
     private func pids() -> Set<pid_t> {
         let bundles = Set(apps.compactMap { base.find(app: $0)?.bundle }.filter { !$0.isEmpty && !AgentGuard.neverApps.contains($0.lowercased()) })
         return Set(NSWorkspace.shared.runningApplications
@@ -60,7 +60,7 @@ import ScreenCaptureKit
     /// The only place in Twin that captures the screen: the approved apps' windows and nothing else.
     func capture(_ permit: AgentPermit) async throws -> AgentShot {
         guard permit.live else { throw AgentProblem(text: "No approved task is running.") }
-        guard Permissions.granted(.screen) else { throw AgentProblem(text: L("Screen Recording is off for Dev Tools.", "Dev Tools chưa có quyền Ghi màn hình.")) }
+        guard Permissions.granted(.screen) else { throw AgentProblem(text: L("Screen Recording is off for Dev Buddy.", "Dev Buddy chưa có quyền Ghi màn hình.")) }
         let mine = pids(), skip = theirs
         // Not only what is on screen: with Stage Manager or on another Space the window is real but shown small, or not at all.
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
@@ -258,7 +258,7 @@ import ScreenCaptureKit
         case .openApp(let name): return try await open(name)
         default: break
         }
-        guard Permissions.granted(.accessibility) else { throw AgentProblem(text: L("Accessibility is off for Dev Tools.", "Dev Tools chưa có quyền Trợ năng.")) }
+        guard Permissions.granted(.accessibility) else { throw AgentProblem(text: L("Accessibility is off for Dev Buddy.", "Dev Buddy chưa có quyền Trợ năng.")) }
         try Task.checkCancellation()
         let nothing = AgentProblem(text: "None of the approved apps has a window there. Take a screenshot.")
         if let shown, theirs.contains(shown.window), NSWorkspace.shared.frontmostApplication?.processIdentifier == shown.pid {

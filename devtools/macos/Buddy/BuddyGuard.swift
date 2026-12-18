@@ -170,7 +170,7 @@ struct AgentTarget: Equatable {
     var readable = true
     var secure = false              // a password field, or macOS has locked keyboard input to one
     var defaultButton = ""          // what Return would press
-    var own = false                 // one of Dev Tools' windows
+    var own = false                 // one of Dev Buddy's windows
 }
 
 enum Verdict: Equatable {
@@ -186,7 +186,7 @@ enum Verdict: Equatable {
 }
 
 enum AgentGuard {
-    /// Secrets, shells and the macOS security windows. Dev Tools is here too: the agent must not press its own Approve button.
+    /// Secrets, shells and the macOS security windows. Dev Buddy is here too: the agent must not press its own Approve button.
     static let neverApps: Set<String> = [
         "com.apple.keychainaccess", "com.apple.passwords", "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop",
         "com.lastpass.lastpassmacdesktop", "com.dashlane.dashlanephonefinal", "org.keepassxc.keepassxc", "me.proton.pass.electron",
@@ -198,7 +198,7 @@ enum AgentGuard {
     /// Approved as part of a plan, every change in them is still asked about.
     static let askApps: Set<String> = ["com.apple.systempreferences", "com.apple.installer", "com.apple.diskutility", "com.apple.migrateassistant", "com.apple.archiveutility",
                                        "com.microsoft.vscode", "com.todesktop.230313mzl4w4u92", "com.apple.dt.xcode", "com.anthropic.claudefordesktop"]
-    /// Dev Tools' own global shortcuts, set by the app. Pressed by the agent they would open the clipboard history or paste.
+    /// Dev Buddy' own global shortcuts, set by the app. Pressed by the agent they would open the clipboard history or paste.
     nonisolated(unsafe) static var ownShortcuts: () -> [(code: UInt16, mods: Set<KeyChord.Mod>)] = { [] }
     /// Return sends here.
     static let messaging: Set<String> = ["com.apple.mobilesms", "com.apple.mail", "com.microsoft.outlook", "com.tinyspeck.slackmacgap", "ru.keepcoder.telegram", "com.tdesktop.telegram",
@@ -250,13 +250,13 @@ enum AgentGuard {
     }
 
     private static func one(_ action: AgentAction, _ t: AgentTarget, _ apps: [String]) -> Verdict {
-        if t.own { return .tell("A window of Dev Tools is there. It is the user's control panel for you and off limits.") }
+        if t.own { return .tell("A window of Dev Buddy is there. It is the user's control panel for you and off limits.") }
         let bundle = t.bundle.lowercased()
         if neverApps.contains(bundle) { return .never(L("\(t.app) is off limits for me.", "\(t.app) nằm ngoài phạm vi tôi được đụng vào.")) }
         if case .move = action { return .go }
         if ["com.apple.dock", "com.apple.spotlight", "com.apple.controlcenter"].contains(bundle) { return .tell("Do not use the Dock, Spotlight or Control Center. Use open_app.") }
         if case .key(let k, _) = action, ownShortcuts().contains(where: { $0.code == k.code && $0.mods == k.mods }) {
-            return .tell("\(k.label) is a shortcut of Dev Tools and off limits. Use the menu or a button instead.")
+            return .tell("\(k.label) is a shortcut of Dev Buddy and off limits. Use the menu or a button instead.")
         }
         let keyboard: Bool = switch action { case .type, .key: true; default: false }
         if keyboard, t.secure { return .never(L("This is a password field. Only you type there.", "Đây là ô mật khẩu, chỉ bạn mới gõ vào được.")) }
