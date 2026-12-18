@@ -4,6 +4,10 @@
 
 *Called Dev Tools until version 1.18. Updating renames the app and keeps its permissions, keys and data.*
 
+[![Watch the 55-second video](devtools/media/dev-buddy-poster.jpg)](devtools/media/dev-buddy.mp4)
+
+*▶ [Watch the 55-second video](devtools/media/dev-buddy.mp4) (Vietnamese on-screen text).*
+
 **Dev Buddy** is one macOS menu bar app for everyday developer chores:
 
 - **Status item:** CPU, RAM and your Claude quota at a glance; right-click for the dashboard.
