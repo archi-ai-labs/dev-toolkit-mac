@@ -203,21 +203,16 @@ enum AppControl {
     /// the switch in System Settings).
     static func snapshot(_ done: @escaping ([String: Any]) -> Void) {
         Release.checkDaily()
-        UNUserNotificationCenter.current().getNotificationSettings { s in
-            let note = switch s.authorizationStatus {
-            case .notDetermined: "ask"
-            case .denied: "off"
-            default: "on"
-            }
-            DispatchQueue.main.async {
+        Permissions.refresh {
                 let login = switch SMAppService.mainApp.status {
                 case .enabled: "on"
                 case .requiresApproval: "approve"
                 default: "off"
                 }
-                let accessibility = !probeMissing && Paster.hasPermission, notifications = probeMissing ? "ask" : note
+                let accessibility = !probeMissing && Permissions.granted(.accessibility)
+                let notifications = probeMissing ? "ask" : Permissions.state(.notifications).rawValue
                 let waiting = UserDefaults.standard.bool(forKey: AppDelegate.notifyWaitingKey)
-                missing = (accessibility ? 0 : 1) + (notifications != "on" && (waiting || notifyHealth) ? 1 : 0)
+                missing = probeMissing ? 2 : Permissions.missing
                 var about: [String: Any] = ["version": Release.current, "commit": Release.commit, "built": Release.built, "packaged": NowClient.bundled, "parts": parts]
                 if let v = Release.update { about["update"] = v }
                 about["updating"] = Release.installing
@@ -225,38 +220,9 @@ enum AppControl {
                 if let p = serverProblem { about["problem"] = p }
                 done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,
                       "notifyWaiting": waiting, "notifyHealth": notifyHealth, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
-                      "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && ScreenAccess.granted,
-                      "healthReadings": FileManager.default.fileExists(atPath: HealthCLI.agentURL.path)]) { $1 })
-            }
-        }
-    }
-
-    private static var grantTimer: Timer?
-    /// Asks macOS for Accessibility, then watches for the switch for three minutes: the panel closes as soon as System
-    /// Settings comes forward, so `granted` brings it back.
-    static func askAccessibility(granted: @escaping () -> Void) {
-        if Paster.hasPermission || Paster.requestPermission() { return granted() }
-        Paster.openAccessibilitySettings()
-        grantTimer?.invalidate()
-        let until = Date().addingTimeInterval(180)
-        grantTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { t in
-            if Paster.hasPermission { t.invalidate(); granted() } else if Date() > until { t.invalidate() }
-        }
-    }
-
-    /// macOS shows its question once; after a "Don't Allow" only System Settings can change the answer.
-    static func askNotifications(_ done: @escaping () -> Void) {
-        let center = UNUserNotificationCenter.current()
-        center.getNotificationSettings { s in
-            guard s.authorizationStatus == .denied else {
-                center.requestAuthorization(options: [.alert, .sound]) { _, _ in DispatchQueue.main.async(execute: done) }
-                return
-            }
-            DispatchQueue.main.async {
-                let id = Bundle.main.bundleIdentifier ?? ""
-                if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") { NSWorkspace.shared.open(url) }
-                done()
-            }
+                      "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && Permissions.granted(.screen),
+                      "healthReadings": FileManager.default.fileExists(atPath: HealthCLI.agentURL.path),
+                      "perms": Permissions.page(), "lockedKeys": Permissions.lockedKeys.count]) { $1 })
         }
     }
 
@@ -270,12 +236,11 @@ enum AppControl {
     }
 }
 
-/// Page → app for Settings › General: `{read}`, `{grant: "accessibility" | "notifications" | "screen"}`, `{login: Bool}`,
+/// Page → app for Settings › General: `{read}`, `{grant: PermKind | "keys"}` (Tools/Permissions.swift), `{login: Bool}`,
 /// `{notify: "waiting" | "health", on: Bool}`, `{server: Bool}`, `{quit: true}`, `{off: true}`,
 /// `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddySize: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{buddyTheme: id}`, `{buddyKnowsMac | buddyChanges | buddyKeepChat: Bool}`, `{buddyInstructions: String}`, `{buddyPresets: [String]}`, `{buddyPresetsReset: true}`, `{buddyForget | buddyRemember: String}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
 /// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. Every other reply is the fresh snapshot, plus `error` when something failed.
 final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
-    var onGranted: () -> Void = {}
     var onNotifyWaiting: (Bool) -> Void = { _ in }
     var onServer: (Bool, @escaping (Bool) -> Void) -> Void = { $1(false) }
     var onUpdate: () -> Void = {}
@@ -318,7 +283,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             if part == "panel" { AppDelegate.keepPanel = on }
             guard part == "health" else { return replyMemory() }
             DispatchQueue.global(qos: .userInitiated).async {
-                if on { _ = HealthCLI.install(); HealthBridge.askNotifications() } else { _ = HealthCLI.uninstall() }
+                if on { _ = HealthCLI.install(); DispatchQueue.main.async { HealthBridge.askNotifications() } } else { _ = HealthCLI.uninstall() }
                 DispatchQueue.main.async { replyMemory() }
             }
             return
@@ -338,7 +303,9 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             if kind == "waiting" { onNotifyWaiting(on) } else if kind == "health" { AppControl.notifyHealth = on }
             // Switching one on is the moment to ask macOS, if it was never asked. Declined earlier: the row above says so.
             guard on else { return reply() }
-            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in DispatchQueue.main.async { reply() } }
+            // Only macOS's own question here; after a refusal the Permissions page says so and opens System Settings.
+            guard Permissions.state(.notifications) == .ask else { return reply() }
+            Permissions.request(.notifications) { reply() }
             return
         }
         if let on = body["buddy"] as? Bool { onBuddy(on); return reply() }
@@ -365,11 +332,9 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             return replyHandler(BuddyCatalog.page().merging(["busy": !done]) { $1 }, nil)
         }
         if let on = body["login"] as? Bool { return reply(error: AppControl.setLogin(on)) }
-        switch body["grant"] as? String {
-        case "accessibility": AppControl.askAccessibility(granted: onGranted); reply()
-        case "notifications": AppControl.askNotifications { reply() }
-        case "screen": ScreenAccess.request(); ScreenAccess.openSettings(); reply()
-        default: reply()
-        }
+        // Every "Grant…" button of every page lands here, and goes to the one place that asks.
+        if body["grant"] as? String == "keys" { Permissions.unlockKeys(); return reply() }
+        if let kind = (body["grant"] as? String).flatMap(PermKind.init) { return Permissions.request(kind) { reply() } }
+        reply()
     }
 }

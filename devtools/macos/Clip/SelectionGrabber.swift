@@ -16,7 +16,7 @@ final class SelectionGrabber {
 
     func grab() async throws -> String {
         guard Paster.hasPermission else {
-            throw TranslateError(message: L("Accessibility permission is needed to read the selected text (Clip › History › Grant access), then quit and reopen Dev Tools.", "Cần quyền Trợ năng để lấy text đang bôi đen (Kho › Lịch sử › Cấp quyền), rồi thoát và mở lại Dev Tools."))
+            throw TranslateError(message: L("Accessibility permission is needed to read the selected text: Settings › Permissions.", "Cần quyền Trợ năng để lấy chữ đang chọn: Cài đặt › Quyền."))
         }
         // Still-held ⌃⇧ from the hotkey would turn our ⌘C into ⌃⇧⌘C: wait until ⌃, ⌘ and ⇧ are all up.
         guard await waitForModifiersReleased(timeout: 1.5) else {

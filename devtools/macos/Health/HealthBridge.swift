@@ -12,8 +12,7 @@ import WebKit
 final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
     override init() {
         super.init()
-        if FileManager.default.fileExists(atPath: HealthCLI.agentURL.path) { Self.askNotifications() }
-        Self.listen()
+        Self.listen()   // no question at launch: turning readings on is the moment to ask (Tools/Permissions.swift)
     }
 
     /// Alerts from the agent (or `mac-health`), shown from here where the permission applies. The result goes to
@@ -35,9 +34,9 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 
     /// The agent runs in the background, where macOS cannot ask "Allow notifications?". The menu bar app asks
-    /// instead (once: later calls return the stored answer), and the agent's alerts then show as Dev Tools.
+    /// instead, when readings are switched on and only if macOS never asked; the alerts then show as Dev Tools.
     static func askNotifications() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        if Permissions.state(.notifications) == .ask { Permissions.request(.notifications) }
     }
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
@@ -58,7 +57,7 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
         let collect = body?["collect"] != nil, install = body?["install"] != nil
         guard collect || install || (m.body as? String) == "summary" else { return replyHandler(nil, "unknown message") }
         DispatchQueue.global(qos: .userInitiated).async {
-            if install { _ = HealthCLI.install(); Self.askNotifications() } else if collect { _ = HealthCLI.collect() }
+            if install { _ = HealthCLI.install(); DispatchQueue.main.async { Self.askNotifications() } } else if collect { _ = HealthCLI.collect() }
             let s = Self.summary()
             DispatchQueue.main.async { replyHandler(s, nil) }
         }

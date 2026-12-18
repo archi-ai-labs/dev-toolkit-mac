@@ -7,8 +7,8 @@
 # Re-run after editing index.html, *.swift, Stats/*.swift, Now/*.swift, DevToolsWidget.swift or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.14.7
-build=28
+version=1.16.1
+build=39
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -43,6 +43,14 @@ swiftc -O -target $app_target -o "$tmp/run-usage-tests" "$here"/Clip/UsageLog.sw
 # Mac Health rules (Health/HealthModel.swift, HealthRules.swift): made-up samples, no live system.
 swiftc -O -target $app_target -o "$tmp/run-health-tests" "$here/Lang.swift" "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here/Tests/Health/main.swift"
 "$tmp/run-health-tests"
+
+# Work mode (Tools/WorkMode.swift): display mode picking, saved values, root commands; made-up modes, no root, no display change.
+swiftc -O -target $app_target -o "$tmp/run-work-tests" "$here"/Tools/WorkMode.swift "$here/Tests/WorkMode/main.swift"
+"$tmp/run-work-tests"
+
+# Permissions (Tools/PermissionRules.swift): which switched-on feature needs which permission, the count, what a click does.
+swiftc -O -target $app_target -o "$tmp/run-perm-tests" "$here"/Lang.swift "$here"/Tools/PermissionRules.swift "$here/Tests/Permissions/main.swift"
+"$tmp/run-perm-tests"
 
 # Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
 swiftc -O -target $app_target -o "$tmp/run-buddy-tests" "$here/Lang.swift" "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift \

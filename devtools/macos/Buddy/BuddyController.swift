@@ -140,6 +140,8 @@ enum BuddySettings {
     let voice: BuddyVoice
     private var voiceBase = ""
     var readKey: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
+    /// The same without Touch ID or a Keychain dialog: for reads nobody clicked for (the model list).
+    var readKeyQuietly: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
     /// The Mac's numbers as the strip has them, for answers with no AI.
     var readings: () -> BuddyReading = { BuddyReading() }
     var onAddKey: () -> Void = {}
@@ -238,7 +240,7 @@ enum BuddySettings {
 
     func choose(key name: String?) { BuddySettings.setKeyName(name, provider.id); keyName = name }
 
-    func checkAccess() { granted = (ScreenAccess.granted, AXIsProcessTrusted()) }
+    func checkAccess() { granted = (Permissions.granted(.screen), Permissions.granted(.accessibility)) }
 
     /// Return in the box, or the send button.
     func send() {
@@ -712,8 +714,10 @@ enum BuddySettings {
     /// Groq's models, read with the chosen key.
     func checkGroq() {
         guard provider is GroqProvider, let keyName else { modelsAsked.remove("groq"); return }
-        readKey(keyName) { [weak self] key in
-            guard let key, key.hasPrefix("gsk_") else { return }
+        readKeyQuietly(keyName) { [weak self] key in
+            // Locked (needs Touch ID): ask again next time the list opens, by then a send may have unlocked it.
+            guard let key else { self?.modelsAsked.remove("groq"); return }
+            guard key.hasPrefix("gsk_") else { return }
             var r = URLRequest(url: URL(string: GroqProvider.base + "/models")!, timeoutInterval: 10)
             r.setValue("Bearer \(key)", forHTTPHeaderField: "authorization")
             Task { [weak self] in
@@ -1114,6 +1118,7 @@ enum BuddySettings {
             self?.company?.place(); self?.placeChat()
         }
         c.readKey = { [weak self] name, done in if let self { self.readKey(name, done) } else { done(nil) } }
+        c.readKeyQuietly = { name, done in VaultMemory.quietSecret(name, done: done) }
         c.readings = { [weak b] in b?.now() ?? BuddyReading() }
         c.onAddKey = { [weak self] in self?.addKey() }
         c.openSettings = { [weak self] in self?.openSettings() }

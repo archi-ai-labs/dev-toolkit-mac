@@ -1062,7 +1062,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
 #set .set-block{display:none}
-#set[data-sec=app] #set-app,#set[data-sec=lab] #set-lab,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem{display:block}
+#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem{display:block}
 /* Settings › Usage: insight → numbers → daily chart → breakdowns → tables (analytics-order). Numbers only, no text the user selected. */
 .us-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .us-head h2{margin:0 auto 0 0}
@@ -1091,6 +1091,16 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .us-tbl .n{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
 .us-empty{padding:18px 4px;color:var(--mute)}
 .us-note{margin:8px 0 0;font-size:12px;color:var(--mute)}
+/* Settings › Work mode: two switches, the Remote display, then what the Mac reports now. */
+#set-work .work-warn{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--warn)}
+#set-work [hidden]{display:none}
+/* Settings › Permissions: on a narrow window the "used by" text drops under the name, status and button stay whole. */
+#permList .gstat,#permList .btn{white-space:nowrap;flex:none}
+@media (max-width:600px){#permList .krow2{flex-wrap:wrap;row-gap:2px}#permList .kt{flex:1 1 auto}#permList .kfx{order:3;flex-basis:100%;text-align:left}}
+#set-work #workModes{margin:4px 0 8px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+#set-work .models .tn{border-top:0;font-size:13px}
+#set-work .models .ab{padding:0 10px 8px;font-size:12px;color:var(--mute)}
+#set-work code{font:12px var(--mono);padding:3px 8px;border-radius:6px;background:var(--chip)}
 .set-block{margin:0;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card)}
 .set-block h2{margin:0 0 4px;font-size:15px;font-weight:650}
 #set-app,#set-about,#set-lab,#set-mem{padding-block:0}
@@ -1419,12 +1429,14 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>History</a>
   <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Vault</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
-  <a href="#settings" data-tab="set" data-g="set" data-sec="app" id="navApp" hidden><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>General<span class="cnt" id="permNav"></span></a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="app" id="navApp" hidden><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>General</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="perm" id="navPerm" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Permissions<span class="cnt" id="permNav"></span></a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="lang" hidden><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Language</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="gate" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Default gateway</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="usage" hidden><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Usage</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="work" id="navWork" hidden><svg class="i" aria-hidden="true"><use href="#i-mac"/></svg>Work mode<span class="cnt" id="workNav"></span></a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="lab" id="navLab" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Experimental</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="about" id="navAbout" hidden><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>About<span class="cnt" id="updNav"></span></a>
 </nav>
@@ -1920,14 +1932,16 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 </main>
 <main id="set" class="view page" data-sec="lang">
   <section class="hero pg" id="h-set"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-set)"/></svg><div class="hero-top"></div><h1><b>Settings</b> · <span data-hl>Language</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <section class="set-block" id="set-perm" aria-labelledby="setPermH">
+    <div class="kblk">
+      <h2 id="setPermH">Permissions</h2>
+      <div id="permList" data-no-tr></div>
+      <p class="us-note">Only what a feature you switched on needs. Turning a feature off does not take a permission back: System Settings › Privacy &amp; Security does.</p>
+    </div>
+  </section>
   <section class="set-block" id="set-app" aria-labelledby="setAppH">
     <div class="kblk">
-      <h2 id="setAppH">Permissions</h2>
-      <div class="krow2"><span class="kt">Accessibility</span><span class="kfx">paste for you, read the text you select</span><span class="gstat" id="axStat" hidden></span><button type="button" class="btn sm" id="axGrant" hidden>Grant access…</button></div>
-      <div class="krow2"><span class="kt">Notifications</span><span class="kfx">needed for the kinds switched on below</span><span class="gstat" id="ntStat" hidden></span><button type="button" class="btn sm" id="ntGrant" hidden></button></div>
-    </div>
-    <div class="kblk">
-      <h2>Notify me when</h2>
+      <h2 id="setAppH">Notify me when</h2>
       <div class="krow2"><label class="kt" for="ntWait">A Claude session waits for me</label><span class="kfx" id="ntWaitFx">needs the NOW server</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntWait"></button></div>
       <div class="krow2"><label class="kt" for="ntHealth">Mac Health finds a problem</label><span class="kfx" id="ntHealthFx">automatic readings are off</span><button class="tgl" type="button" role="switch" aria-checked="false" id="ntHealth"></button></div>
     </div>
@@ -1938,6 +1952,24 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <div class="krow2"><label class="kt" for="appLogin">Open when the Mac starts</label><span class="kfx" id="appLoginFx" hidden>waiting for your OK in System Settings</span><button class="tgl" type="button" role="switch" aria-checked="false" id="appLogin"></button></div>
       <div class="krow2"><span class="kt">Open again after quitting</span><span class="kfx"><kbd data-no-tr>⌘</kbd><kbd data-no-tr>Space</kbd><span>then type</span><b data-no-tr>Dev Tools</b></span></div>
       <div class="krow2"><span class="kt"><span class="tipped" tabindex="0" data-tip="Quit closes the menu bar app.&#10;The NOW server and Mac Health readings keep running.&#10;Turn off completely stops those too.">Quit</span></span><button type="button" class="btn sm" id="appQuit">Quit Dev Tools</button><button type="button" class="btn sm" id="appOff">Turn off completely…</button></div>
+    </div>
+  </section>
+  <section class="set-block" id="set-work" aria-labelledby="setWorkH">
+    <div class="kblk">
+      <h2 id="setWorkH">Work mode</h2>
+      <div class="themes models" id="workModes" role="radiogroup" aria-labelledby="setWorkH"></div>
+      <p class="kfx" id="workBusy" role="status" hidden>Type your Mac password in the macOS window…</p>
+      <p class="work-warn" id="workWarn" hidden><span aria-hidden="true">⚠ </span><span>Do not put the Mac in a bag.</span></p>
+      <p class="us-note" id="workNote" role="status" hidden data-no-tr></p>
+      <p class="set-err" id="workErr" role="alert" hidden data-no-tr></p>
+      <div class="krow2" id="workAwdl" hidden><span class="kt">AWDL is back on</span><button type="button" class="btn sm pri" id="workAwdlOff">Turn off…</button></div>
+    </div>
+    <div class="kblk" id="workCustom" hidden>
+      <h2>Custom</h2>
+      <div class="krow2"><span class="kt" id="workDisplayL">Display</span><select class="sel" id="workDisplay" aria-labelledby="workDisplayL"></select></div>
+      <div class="krow2"><label class="kt" for="workEco">Eco</label><span class="kfx">Low Power Mode</span><button class="tgl" type="button" role="switch" aria-checked="false" id="workEco"></button></div>
+      <div class="krow2"><span class="kt">The other Mac</span><code id="workCmd" data-no-tr>sudo ifconfig awdl0 down</code><button type="button" class="btn sm" id="workCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button></div>
+      <p class="us-note" id="workNow" data-no-tr></p>
     </div>
   </section>
   <section class="set-block" id="set-lab" aria-labelledby="setLabH">
@@ -2023,8 +2055,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <h2>Let it do tasks on this Mac</h2>
       <p class="us-note">You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.</p>
       <div class="krow2"><label class="kt" for="buddyAgent">Allow tasks</label><span class="kfx" id="buddyAgentFx">switch the buddy on first</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyAgent"></button></div>
-      <div class="krow2" id="labScreen" hidden><span class="kt">Screen Recording</span><span class="kfx">looks at the screen, only during a task you approved</span><span class="gstat" id="scStat"></span><button type="button" class="btn sm" id="scGrant">Grant access…</button></div>
-      <div class="krow2" id="labControl" hidden><span class="kt">Accessibility</span><span class="kfx">clicks, types, and reads what a button says before pressing it</span><span class="gstat" id="labAxStat"></span><button type="button" class="btn sm" id="labAxGrant">Grant access…</button></div>
+      <div class="krow2" id="labPerm" hidden><span class="kt">Permissions</span><span class="kfx" id="labPermFx" data-no-tr></span><button type="button" class="btn sm pri" id="labPermGo">Permissions…</button></div>
     </div>
   </section>
   <section class="set-block" id="set-about" aria-labelledby="setAboutH">
@@ -2295,8 +2326,21 @@ const VI_STATIC = {
   "your data and keys stay": "dữ liệu và khoá được giữ lại",
   "Remove Dev Tools…": "Gỡ Dev Tools…",
   "Permissions": "Quyền",
+"Permissions…": "Quyền…",
+"Only what a feature you switched on needs. Turning a feature off does not take a permission back: System Settings › Privacy & Security does.": "Chỉ những quyền mà tính năng đang bật cần. Tắt tính năng không thu lại quyền: thu lại trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật.",
   "Experimental": "Thử nghiệm",
   "Floating buddy": "Nhân vật nổi",
+  "Work mode": "Chế độ làm việc",
+  "Custom": "Tuỳ chỉnh",
+  "Do not put the Mac in a bag.": "Đừng cho máy vào túi.",
+  "Type your Mac password in the macOS window…": "Nhập mật khẩu máy ở cửa sổ của macOS…",
+  "Remote": "Từ xa",
+  "Eco": "Tiết kiệm",
+  "AWDL is back on": "AWDL đã bật lại",
+  "Turn off…": "Tắt đi…",
+  "Display": "Màn hình",
+  "Low Power Mode": "Nguồn điện thấp",
+  "The other Mac": "Máy Mac kia",
   "An idea we are trying out. It may change or go away, and you can switch it off at any time: nothing of it keeps running.": "Đây là ý tưởng đang thử. Nó có thể thay đổi hoặc bị bỏ, và bạn tắt lúc nào cũng được: tắt rồi thì không còn gì chạy ngầm.",
   "Character": "Nhân vật",
   "Color": "Màu",
@@ -2993,7 +3037,7 @@ function heroAi() {
 }
 /* Clip: the same warnings the Clip tab lists; macOS blocking the clipboard stops it working, so that one is bad. */
 function clipRail(st) {
-  const w = [st.paused && L('recording paused', 'đang tạm dừng ghi'), st.hotKeyMissing && L('shortcut taken by another app', 'phím tắt bị app khác chiếm'), st.autoPaste && st.needsAccessibility && L('Accessibility permission missing', 'thiếu quyền Trợ năng')];
+  const w = [st.paused && L('recording paused', 'đang tạm dừng ghi'), st.hotKeyMissing && L('shortcut taken by another app', 'phím tắt bị app khác chiếm')];   // a missing permission counts on the gear only
   railBadge('clip', st.clipboardDenied ? 1 : 0, w.filter(Boolean).length, [st.clipboardDenied && L('macOS is blocking clipboard access', 'macOS chặn đọc clipboard'), ...w]);
 }
 
@@ -7928,8 +7972,10 @@ function palTools() {
   }
   if (appCtl()) {
     const general = L('General', 'Chung');
-    list.push(palGo(L('Permissions and startup', 'Quyền và khởi động'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }),
+    list.push(palGo(L('Permissions: what Dev Tools may do', 'Quyền: Dev Tools được làm gì'), general, 'i-lock', () => { setSec = 'perm'; goTab('set') }),
+      palGo(L('Notifications and startup', 'Thông báo và khởi động'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }),
       palGo(L('Floating buddy (experimental)', 'Nhân vật nổi (thử nghiệm)'), L('Settings', 'Cài đặt'), 'i-star', () => { setSec = 'lab'; goTab('set') }),
+      palGo(L('Work mode: Normal, Remote or Custom', 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh'), L('Settings', 'Cài đặt'), 'i-mac', () => { setSec = 'work'; goTab('set') }),
       palGo(L('About Dev Tools: what it put on this Mac', 'Giới thiệu Dev Tools: đã cài gì lên máy'), L('Settings', 'Cài đặt'), 'i-info', () => { setSec = 'about'; goTab('set') }),
       palGo(L('Quit Dev Tools', 'Thoát Dev Tools'), general, 'i-x', () => appSend({ quit: true })),
       palGo(L('Turn off completely…', 'Tắt hẳn…'), general, 'i-x', () => { setSec = 'app'; goTab('set'); appAskOff() }));
@@ -8370,19 +8416,11 @@ function appPaint() {
   gatePaint();
   if (setSec === 'about') return aboutPaint();
   if (setSec === 'lab') return labPaint();
+  if (setSec === 'perm') return permPaint();
   if (setSec !== 'app') return;
   const s = appState, title = L('Settings', 'Cài đặt'), label = L('General', 'Chung');
   if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
-  const missing = s.missing | 0;
-  heroSet('set', missing ? { title, label, big: missing, unit: L(plural(missing, 'permission') + ' not granted yet', 'quyền chưa cấp'), tone: 'warn', subs: [] }
-    : { title, label, big: L('All permissions granted', 'Đã cấp đủ quyền'), word: true, subs: [] });
-  const stat = (id, on) => { const el = $(id); el.hidden = false; el.dataset.s = on ? 'on' : 'off'; el.textContent = on ? '✓ ' + L('Granted', 'Đã cấp') : '! ' + L('Not yet', 'Chưa cấp') };
-  stat('#axStat', s.accessibility); stat('#ntStat', s.notifications === 'on');
-  const ax = $('#axGrant'), nt = $('#ntGrant');
-  ax.hidden = s.accessibility; nt.hidden = s.notifications === 'on';
-  ax.classList.toggle('pri', !s.accessibility);
-  nt.classList.toggle('pri', s.accessibility);   // one main button: Accessibility first
-  nt.textContent = s.notifications === 'off' ? L('Open System Settings…', 'Mở Cài đặt hệ thống…') : L('Allow…', 'Cho phép…');
+  heroSet('set', { title, label, big: s.server ? L('NOW on', 'NOW bật') : L('NOW off', 'NOW tắt'), word: true, subs: [] });
   $('#appLogin').setAttribute('aria-checked', String(s.login === 'on'));
   $('#appLoginFx').hidden = s.login !== 'approve';
   const sw = (id, on) => $(id).setAttribute('aria-checked', String(!!on));
@@ -8391,6 +8429,66 @@ function appPaint() {
   $('#appServer').setAttribute('aria-disabled', String(serverBusy));
   $('#appServerFx').textContent = serverBusy ? (s.server ? L('turning off…', 'đang tắt…') : L('turning on…', 'đang bật…')) : L(`port ${s.port}`, `cổng ${s.port}`);
 }
+/* Settings › Work mode (Tools/WorkModeSystem.swift). A switch replies at once with busy; the app calls workLoad(true)
+   when it is done, so the page shows what the Mac reports after it, not what was asked. */
+const workCtl = () => window.webkit?.messageHandlers?.work;
+let workState = null;
+async function workSend(body) {
+  try { const s = await workCtl()?.postMessage(body); if (s) workState = s } catch {}
+  workPaint();
+  return workState;
+}
+function workLoad(pushed) {
+  $('#workNav').innerHTML = workState?.awdlBack ? `<span class="pv review" title="${esc(L('AWDL is back on', 'AWDL đã bật lại'))}">1</span>` : '';
+  if (!pushed || document.body.dataset.tab === 'set') return workSend({ read: true });
+}
+window.workLoad = workLoad;
+const WORK_MODES = () => [
+  ['normal', L('Normal', 'Bình thường'), L('as usual', 'như thường ngày')],
+  ['remote', L('Remote', 'Từ xa'), L('for Screen Sharing from another Mac', 'để điều khiển từ máy Mac khác')],
+  ['custom', L('Custom', 'Tuỳ chỉnh'), L('Remote with your own choices', 'Từ xa theo lựa chọn của bạn')]];
+function workPaint() {
+  const s = workState;
+  $('#workNav').innerHTML = s?.awdlBack ? `<span class="pv review" title="${esc(L('AWDL is back on', 'AWDL đã bật lại'))}">1</span>` : '';
+  if (document.body.dataset.tab !== 'set' || setSec !== 'work') return;
+  const title = L('Settings', 'Cài đặt'), label = L('Work mode', 'Chế độ làm việc');
+  if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
+  const modes = WORK_MODES(), name = (modes.find(m => m[0] === s.mode) || modes[0])[1];
+  heroSet('set', { title, label, big: name, word: true, subs: [] });
+  const held = document.activeElement?.closest('#workModes') && document.activeElement.dataset.id;
+  $('#workModes').innerHTML = modes.map(([id, n, about]) => `<button type="button" role="radio" aria-checked="${id === s.mode}" aria-disabled="${!!s.busy}" tabindex="${id === s.mode ? 0 : -1}" data-id="${id}"><span class="tn">${esc(n)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(about)}</span></button>`).join('');
+  if (held) $('#workModes').querySelector(`[data-id="${held}"]`)?.focus();
+  $('#workBusy').hidden = !s.busy;
+  $('#workWarn').hidden = !s.remote;
+  $('#workNote').hidden = !s.note || s.noteError; $('#workNote').textContent = s.noteError ? '' : s.note || '';
+  $('#workErr').hidden = !s.noteError; $('#workErr').textContent = s.noteError ? s.note : '';
+  $('#workAwdl').hidden = !s.awdlBack; $('#workAwdlOff').setAttribute('aria-disabled', String(!!s.busy));
+  $('#workCustom').hidden = s.mode !== 'custom';
+  if (s.mode !== 'custom') return;
+  $('#workEco').setAttribute('aria-checked', String(!!s.eco)); $('#workEco').setAttribute('aria-disabled', String(!!s.busy));
+  const sel = $('#workDisplay');
+  if (document.activeElement !== sel) {
+    sel.innerHTML = (s.choices || []).map(o => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
+    sel.value = s.target; sel._ddPaint?.();
+  }
+  $('#workCmd').textContent = s.command;
+  const on = L('on', 'bật'), off = L('off', 'tắt');
+  $('#workNow').textContent = [L('Now', 'Hiện tại') + ': ' + (s.display || '?'), L('lid sleep ', 'ngủ khi gập ') + (s.sleepOff ? off : on),
+    'AWDL ' + (s.awdl === 'up' ? on : s.awdl === 'down' ? off : '—'), L('Low Power ', 'nguồn thấp ') + (s.lowPower ? on : off),
+    s.sharing ? L('Screen Sharing connected', 'đang chia sẻ màn hình') : ''].filter(Boolean).join(' · ');
+}
+$('#workModes').onclick = e => { const b = e.target.closest('[data-id]'); if (b && workState && !workState.busy && b.dataset.id !== workState.mode) workSend({ mode: b.dataset.id }) };
+// Arrows only move the focus: picking asks for the password, so it waits for Return, Space or a click.
+$('#workModes').addEventListener('keydown', e => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
+  e.preventDefault();
+  const all = [...$('#workModes').querySelectorAll('button')], i = all.indexOf(document.activeElement);
+  all[(i + step + all.length) % all.length].focus();
+});
+$('#workEco').onclick = () => { if (workState && !workState.busy) workSend({ eco: !workState.eco }) };
+$('#workDisplay').onchange = e => workSend({ display: e.target.value });
+$('#workAwdlOff').onclick = () => { if (workState && !workState.busy) workSend({ awdlOff: true }) };
+$('#workCopy').onclick = e => copy(workState?.command || 'sudo ifconfig awdl0 down', L('Command', 'Lệnh'), e.currentTarget);
 /* Settings › Experimental: the floating buddy. Both switches start off; its permissions are asked for only once tasks are on. */
 function labPaint() {
   const s = appState, title = L('Settings', 'Cài đặt'), label = L('Experimental', 'Thử nghiệm');
@@ -8420,12 +8518,33 @@ function labPaint() {
     labMind(x);
   }
   if (s.buddyPicks !== labPicks) { labPicks = s.buddyPicks; labSend({ looks: true }) }
-  const need = (row, stat, btn, ok) => {
-    $(row).hidden = !tasks; $(btn).hidden = !!ok;
-    $(stat).dataset.s = ok ? 'on' : 'off'; $(stat).textContent = ok ? '✓ ' + L('Granted', 'Đã cấp') : '! ' + L('Not yet', 'Chưa cấp');
-  };
-  need('#labScreen', '#scStat', '#scGrant', s.screen); need('#labControl', '#labAxStat', '#labAxGrant', s.accessibility);
-  $('#scGrant').classList.toggle('pri', !s.screen); $('#labAxGrant').classList.toggle('pri', !!s.screen);   // one main button at a time
+  // One line here; the asking itself happens on Settings › Permissions.
+  const lack = [!s.screen && L('Screen Recording', 'Ghi màn hình'), !s.accessibility && L('Accessibility', 'Trợ năng')].filter(Boolean);
+  $('#labPerm').hidden = !tasks || !lack.length;
+  $('#labPermFx').textContent = '! ' + L('Needs ', 'Cần ') + lack.join(' · ');
+}
+/* Settings › Permissions: every permission a switched-on feature needs, one row and one button each. The app decides
+   what a click does (macOS's question the first time, System Settings after a refusal): Tools/Permissions.swift. */
+function permPaint() {
+  const s = appState, title = L('Settings', 'Cài đặt'), label = L('Permissions', 'Quyền');
+  if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
+  const n = s.missing | 0;
+  heroSet('set', n ? { title, label, big: n, unit: L(plural(n, 'permission') + ' not granted yet', 'quyền chưa cấp'), tone: 'warn', subs: [] }
+    : { title, label, big: L('All granted', 'Đã cấp đủ'), word: true, subs: [] });
+  const rows = (s.perms || []).map(p => {
+    const need = p.usedBy.length > 0, ok = p.state === 'on';
+    const stat = ok ? `<span class="gstat" data-s="on">✓ ${L('Granted', 'Đã cấp')}</span>`
+      // Accessibility and Screen Recording have no "no" button: off there only means not switched on yet.
+      : need ? `<span class="gstat" data-s="off">! ${p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')}</span>` : '';
+    const btn = ok ? '' : `<button type="button" class="btn sm${need ? ' pri' : ''}" data-grant="${esc(p.id)}">${p.step === 'settings' ? L('Open System Settings…', 'Mở Cài đặt hệ thống…') : L('Grant…', 'Cấp quyền…')}</button>`;
+    const fx = need ? p.usedBy.join(', ') : L('buddy voice, asked on first use', 'giọng nói nhân vật, hỏi khi dùng lần đầu');
+    return `<div class="krow2"><span class="kt">${esc(p.name)}</span><span class="kfx">${esc(fx)}</span>${stat}${btn}</div>`;
+  });
+  if (s.lockedKeys) rows.push(`<div class="krow2"><span class="kt">${L('Vault keys', 'Khoá trong Két')}</span><span class="kfx">${L(`${s.lockedKeys} not sent to NOW: unlocking needs Touch ID`, `${s.lockedKeys} khoá chưa gửi cho NOW: cần Touch ID để mở`)}</span><button type="button" class="btn sm pri" data-grant="keys">${L('Unlock…', 'Mở khoá…')}</button></div>`);
+  const list = $('#permList');
+  // Only the first needed button is the main one.
+  list.innerHTML = rows.join('');
+  list.querySelectorAll('.btn.pri').forEach((b, i) => { if (i) b.classList.remove('pri') });
 }
 /* What the chat knows, and how its windows look. The two boxes are saved a moment after typing stops and never
    rewritten while they have the focus, so a reply cannot take words away from under the cursor. */
@@ -8574,8 +8693,8 @@ function appAskOff() {
     run: async () => { const b = $('#appOff'); b.disabled = true; await appSend({ off: true }); b.disabled = false; b.focus() },
   });
 }
-$('#axGrant').onclick = () => appSend({ grant: 'accessibility' });
-$('#ntGrant').onclick = () => appSend({ grant: 'notifications' });
+$('#permList').onclick = e => { const b = e.target.closest('[data-grant]'); if (b) appSend({ grant: b.dataset.grant }) };
+$('#labPermGo').onclick = () => { setSec = 'perm'; goTab('set') };
 $('#buddyOn').onclick = () => appSend({ buddy: !appState?.buddy });
 $('#buddyAgent').onclick = () => { if (appState?.buddy) appSend({ buddyAgent: !appState.buddyAgent }) };
 $('#buddyInfo').onclick = () => { if (appState?.buddy) appSend({ buddyInfo: !appState.buddyExtras?.info }) };
@@ -8632,8 +8751,6 @@ for (const id of ['#labThemes', '#labEnergy']) $(id).addEventListener('keydown',
   const all = [...$(id).querySelectorAll('button')], i = all.indexOf(document.activeElement);
   all[(i + step + all.length) % all.length].click();
 });
-$('#scGrant').onclick = () => appSend({ grant: 'screen' });
-$('#labAxGrant').onclick = () => appSend({ grant: 'accessibility' });
 $('#appLogin').onclick = () => appSend({ login: appState?.login !== 'on' });
 $('#ntWait').onclick = () => appSend({ notify: 'waiting', on: !appState?.notifyWaiting });
 $('#ntHealth').onclick = () => appSend({ notify: 'health', on: !appState?.notifyHealth });
@@ -8651,7 +8768,9 @@ function heroSettings() {
     heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Default gateway', 'Cổng mặc định'), big: ($('#gatePort') && $('#gatePort').value) || '4400', subs: [] });
     loadGate();
   }
+  else if (sec === 'perm') { appPaint(); appLoad() }   // read again: a switch may have changed in System Settings
   else if (sec === 'app' || sec === 'about' || sec === 'lab') appPaint();
+  else if (sec === 'work') { workPaint(); workLoad() }
   else heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Language', 'Ngôn ngữ'), big: LANG === 'vi' ? 'Tiếng Việt' : 'English', word: true, subs: [] });
 }
 function paintChoice(root, attr, current) {
@@ -8912,7 +9031,8 @@ requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.
 { const t = tabFromHash() || 'ts'; const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) ? 'ts' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) $('#navVault').remove();
-if (!appCtl()) { $('#navApp').remove(); $('#navAbout').remove(); $('#navLab').remove() }
+if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navAbout').remove(); $('#navLab').remove() }
+if (!workCtl()) $('#navWork').remove();
 </script>
 </body>
 </html>

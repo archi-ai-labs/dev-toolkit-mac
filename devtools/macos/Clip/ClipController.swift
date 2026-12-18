@@ -504,9 +504,7 @@ final class ClipController: NSObject {
         autoPaste.toggle()
         if autoPaste && !Paster.hasPermission { grantAccessibility() }
     }
-    @objc private func grantAccessibility() {
-        if !Paster.requestPermission() { Paster.openAccessibilitySettings() }
-    }
+    @objc private func grantAccessibility() { Permissions.request(.accessibility) }
     @objc private func toggleClearOnLock() { clearOnLock.toggle() }
     @objc private func clearAll() { store.clear() }
 

@@ -720,8 +720,8 @@ private struct TaskCard: View {
     private var missing: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(L("I still need a macOS permission for this:", "Để làm việc này, macOS cần bạn cấp quyền:"), systemImage: "exclamationmark.triangle").foregroundStyle(Tone.warn)
-            if !chat.granted.screen { HStack { Text(L("Screen Recording", "Ghi màn hình")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { ScreenAccess.request(); ScreenAccess.openSettings() } } }
-            if !chat.granted.control { HStack { Text(L("Accessibility", "Trợ năng")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { if !Paster.requestPermission() { Paster.openAccessibilitySettings() } } } }
+            if !chat.granted.screen { HStack { Text(L("Screen Recording", "Ghi màn hình")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { Permissions.request(.screen) } } }
+            if !chat.granted.control { HStack { Text(L("Accessibility", "Trợ năng")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { Permissions.request(.accessibility) } } }
             HStack { quiet(L("macOS may ask to reopen Dev Tools.", "macOS có thể yêu cầu mở lại Dev Tools.")); Spacer(); Choice(L("Check again", "Kiểm tra lại")) { chat.checkAccess() } }
         }
     }

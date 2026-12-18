@@ -49,8 +49,8 @@ enum VaultStore {
         SecItemCopyMatching(base(name) as CFDictionary, nil) == errSecSuccess
     }
 
-    static func read(_ name: String) -> String? {
-        KeychainTrust.readSecret(base(name))
+    static func read(_ name: String, quiet: Bool = false) -> String? {
+        KeychainTrust.readSecret(base(name), quiet: quiet)
     }
 
     /// Adds the entry, or replaces its value, note and kind when it exists.
@@ -138,6 +138,16 @@ enum VaultMemory {
 
     /// Always calls `done` on a later turn of the main queue, never inside the caller's stack.
     /// One name is read once, even if several callers ask together.
+    /// Without Touch ID or a dialog: the cached value, or the item when it opens silently. nil otherwise.
+    static func quietSecret(_ name: String, done: @escaping @MainActor (String?) -> Void) {
+        if let hit = gate.sync(execute: { secrets[name] }) { DispatchQueue.main.async { done(hit) }; return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let value = VaultStore.read(name, quiet: true).flatMap { $0.isEmpty ? nil : $0 }
+            if let value { gate.sync { secrets[name] = value } }
+            DispatchQueue.main.async { done(value) }
+        }
+    }
+
     static func secret(_ name: String, done: @escaping @MainActor (String?) -> Void) {
         let start = gate.sync { () -> Bool in
             if let hit = secrets[name] {

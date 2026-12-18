@@ -5,12 +5,6 @@ import ScreenCaptureKit
 
 // The real screen, mouse and keyboard. Decides nothing: AgentRun asks AgentGuard before every call to `perform`.
 
-enum ScreenAccess {
-    static var granted: Bool { CGPreflightScreenCaptureAccess() }
-    static func request() { _ = CGRequestScreenCaptureAccess() }
-    static func openSettings() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!) }
-}
-
 @MainActor final class MacHands: AgentHands {
     /// Hides the buddy's windows that are in the way of these points (no points: in the way of the keyboard), so a click
     /// or a key never lands on them. Returns how to bring them back.
@@ -26,7 +20,7 @@ enum ScreenAccess {
     /// The only place in the app that captures the screen.
     func capture(_ permit: AgentPermit) async throws -> AgentShot {
         guard permit.live else { throw AgentProblem(text: "No approved task is running.") }
-        guard ScreenAccess.granted else { throw AgentProblem(text: L("Screen Recording is off for Dev Tools.", "Dev Tools chưa có quyền Ghi màn hình.")) }
+        guard Permissions.granted(.screen) else { throw AgentProblem(text: L("Screen Recording is off for Dev Tools.", "Dev Tools chưa có quyền Ghi màn hình.")) }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let at = CGPoint(x: focusedFrame()?.midX ?? 0, y: focusedFrame()?.midY ?? 0)
         guard let display = content.displays.first(where: { $0.frame.contains(at) }) ?? content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first else {
@@ -194,7 +188,7 @@ enum ScreenAccess {
         case .openApp(let name): return try await open(name)
         default: break
         }
-        guard AXIsProcessTrusted() else { throw AgentProblem(text: L("Accessibility is off for Dev Tools.", "Dev Tools chưa có quyền Trợ năng.")) }
+        guard Permissions.granted(.accessibility) else { throw AgentProblem(text: L("Accessibility is off for Dev Tools.", "Dev Tools chưa có quyền Trợ năng.")) }
         let back = stepAside(action.points); defer { back() }
         try await Task.sleep(for: .milliseconds(30))
         try mine()

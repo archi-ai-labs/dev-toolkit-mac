@@ -11,7 +11,7 @@ enum SelectedText {
 
     /// `retry` runs once more a moment later when the app has just been asked to build its tree.
     static func read(retry: @escaping (String?) -> Void) {
-        guard AXIsProcessTrusted(), let front = NSWorkspace.shared.frontmostApplication else { return retry(nil) }
+        guard Permissions.granted(.accessibility), let front = NSWorkspace.shared.frontmostApplication else { return retry(nil) }
         let pid = front.processIdentifier
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.25)   // a busy app must not freeze the menu bar app

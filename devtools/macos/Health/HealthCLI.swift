@@ -88,7 +88,12 @@ enum HealthCLI {
         let asked = DispatchSemaphore(value: 0)
         var allowed = false
         var why = "no answer"
-        center.requestAuthorization(options: [.alert, .sound]) { ok, err in allowed = ok; why = err?.localizedDescription ?? (ok ? "" : "not allowed"); asked.signal() }
+        // Only reads the answer: a background run never asks (the app asks when readings are switched on).
+        center.getNotificationSettings { s in
+            allowed = s.authorizationStatus == .authorized || s.authorizationStatus == .provisional
+            why = s.authorizationStatus == .notDetermined ? "not asked yet" : allowed ? "" : "not allowed"
+            asked.signal()
+        }
         _ = asked.wait(timeout: .now() + 5)
         // One line per run in ~/Library/Logs/DevTools-mac-health.log (the agent's stderr): which way the alert went.
         var log = "mac-health: \(alerts.count) alert(s) via \(allowed ? "notification center" : "osascript (\(why))")\n"

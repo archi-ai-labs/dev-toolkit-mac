@@ -22,13 +22,15 @@ enum KeychainTrust {
         return access
     }
 
-    static func readSecret(_ item: [String: Any]) -> String? {
+    /// `quiet`: only what opens without Touch ID or a dialog (step 1); for reads nobody clicked for, such as at launch.
+    static func readSecret(_ item: [String: Any], quiet: Bool = false) -> String? {
         let silent = copy(item, asking: false)
         if silent.status == errSecItemNotFound { return nil }
         if silent.status == errSecSuccess {
             if let value = silent.value, !SealedKeys.has(id(item), stamp: stamp(item)) { SealedKeys.seal(id(item), value, stamp: stamp(item)) }
             return silent.value
         }
+        if quiet { return nil }
         switch SealedKeys.open(id(item), stamp: stamp(item)) {
         case .value(let value): return value
         case .refused: return nil   // said no to Touch ID: do not follow up with a password dialog
