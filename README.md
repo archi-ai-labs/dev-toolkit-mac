@@ -4,9 +4,9 @@
 
 *Called Dev Tools until version 1.18. Updating renames the app and keeps its permissions, keys and data.*
 
-[![Watch the 55-second video](devtools/media/dev-buddy-poster.jpg)](devtools/media/dev-buddy.mp4)
+[![Watch the 55-second video](devtools/media/dev-buddy-poster.jpg)](https://github.com/user-attachments/assets/03cd59a1-7aef-4141-8543-0f128a63c7a8)
 
-*▶ [Watch the 55-second video](devtools/media/dev-buddy.mp4) (Vietnamese on-screen text).*
+*▶ [Watch the 55-second video](https://github.com/user-attachments/assets/03cd59a1-7aef-4141-8543-0f128a63c7a8) (Vietnamese on-screen text).*
 
 **Dev Buddy** is one macOS menu bar app for everyday developer chores:
 
