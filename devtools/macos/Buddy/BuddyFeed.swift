@@ -14,7 +14,7 @@ extension AppDelegate {
         if live { r.quota = b.quotaText; r.quotaFresh = b.fresh; r.waiting = b.waiting }
         let left = sure && b.weekKnown ? b.weekExhaustMs.map { $0 / 1000 } : nil
         r.quotaShort = left != nil
-        buddy.company?.feed(r, waiting: live ? b.waitingList.map { .init(id: $0.id, title: $0.title, open: $0.ccdId) } : nil, quotaLeft: left,
+        buddy.company?.feed(r, waiting: live ? b.waitingList.map { .init(id: $0.id, title: $0.title, open: $0.open) } : nil, quotaLeft: left,
                             rest: sure ? b.alertLevel.flatMap { l in b.alertSay.map { (l, $0) } } : nil)
     }
 
@@ -40,6 +40,8 @@ extension AppDelegate {
     }
 
     func openClaudeSession(_ id: String) {
+        // The session lives in another app (OpenMausBot, Cursor…): Claude Desktop would not find it.
+        if id.hasPrefix("host:") { if !HostApp.open(String(id.dropFirst(5))) { openFromBuddy(.sessions) }; return }
         guard id.hasPrefix("local_"), var u = URLComponents(string: "claude://code/continue") else { return openFromBuddy(.sessions) }
         u.queryItems = [URLQueryItem(name: "session", value: id)]
         if let url = u.url { NSWorkspace.shared.open(url) }

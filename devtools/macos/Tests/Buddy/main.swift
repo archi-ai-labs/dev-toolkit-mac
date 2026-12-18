@@ -225,7 +225,7 @@ for m in ClaudeModel.allCases {
     let p = ClaudeProvider(model: m), r = try! p.chatRequest(talk, key: key, tasks: true), b = body(r)
     check(b["model"] as? String == m.rawValue && (b["output_config"] as? [String: Any])?["effort"] as? String == "low" && b["thinking"] == nil, "\(m): đúng model, có mức nghĩ")
     check((b["fallbacks"] != nil) == (m != .haiku) && (r.value(forHTTPHeaderField: "anthropic-beta") != nil) == (m != .haiku), "\(m): chỉ xin model dự phòng ở nơi có")
-    check(String(decoding: r.httpBody!, as: UTF8.self).contains("⋯") && p.canAct, "\(m): giao việc được")
+    check(String(decoding: r.httpBody!, as: UTF8.self).contains("act only after they approve") && p.canAct, "\(m): giao việc được")
     check(ChatProviders.find(m.rawValue).pick == m.rawValue, "\(m): nhớ đúng model đã chọn")
     check(body(try! AgentAPI.planRequest(task: "x", talk: [], key: key, model: m))["model"] as? String == m.rawValue && body(try! AgentAPI.turnRequest([], key: key, model: m))["model"] as? String == m.rawValue, "\(m): làm việc bằng model đã chọn")
 }
@@ -306,7 +306,7 @@ check(judge(.type("a b"), target("Notes", "com.apple.Notes", label: "Delete")) =
 check(judge(.type("Chào bạn, hẹn 9 giờ\nCảm ơn"), target("Notes", "com.apple.Notes", role: "AXTextArea", label: "Note")) == "go", "chữ nhiều dòng trong ô soạn thảo không cần hỏi")
 AgentGuard.ownShortcuts = { [(code: 9, mods: [.command, .shift])] }
 check(judge(.key(KeyChord("super+shift+v")!, times: 1), notes) == "tell" && judge(.key(KeyChord("super+v")!, times: 1), notes) == "go", "phím tắt của Dev Tools (kho chép) bị chặn")
-check(String(decoding: cr.httpBody!, as: UTF8.self).contains("⋯") && !String(decoding: try! claude.chatRequest(talk, key: key, tasks: false).httpBody!, as: UTF8.self).contains("⋯"), "chỉ nhắc thẻ Giao việc khi nó có thật")
+check(String(decoding: cr.httpBody!, as: UTF8.self).contains("approve") && !String(decoding: try! claude.chatRequest(talk, key: key, tasks: false).httpBody!, as: UTF8.self).contains("approve"), "chỉ nói tới giao việc khi nó có thật")
 for k in ["super+n", "super+c", "Tab", "Down", "super+f"] { check(judge(.key(KeyChord(k)!, times: 1), notes) == "go", "\(k) không cần hỏi") }
 check(judge(.type("4111 1111 1111 1111"), notes) == "never" && judge(.type("sk-ant-abcdefghijklmnopqrstu"), notes) == "never" && judge(.type("-----BEGIN RSA PRIVATE KEY-----"), notes) == "never", "số thẻ, khoá bí mật")
 check(judge(.type("sudo rm -rf /"), notes) == "ask" && judge(.type("Gọi 0912 345 678 lúc 9 giờ"), notes) == "go", "lệnh hệ thống; chữ thường")
@@ -321,6 +321,9 @@ check({ if case .ask = AgentGuard.check(click, targets: [], apps: ["Notes"]) { t
     var takeover = false
     var onPerform: () -> Void = {}
     var onCapture: () -> Void = {}
+    var note: String?
+    var seenApps: [[String]] = []
+    func working(in a: [String]) { seenApps.append(a) }
     func capture(_ p: AgentPermit) async throws -> AgentShot {
         guard p.live else { deadShots += 1; throw AgentProblem(text: "không có phép") }
         shots += 1; onCapture()
@@ -360,8 +363,8 @@ let finish: (String, [String: Any]) = ("finish", ["summary": "Xong"])
 
 /// Runs until it ends; `answers` are given in order to whatever it asks.
 @MainActor func go(_ script: [(String, [String: Any])], hands: FakeHands, brain: FakeBrain? = nil, plan: AgentPlan = plan2, answers: [AgentRun.Answer?] = [],
-                   clock: @escaping () -> Double = { 0 }, prepare: (AgentRun) -> Void = { _ in }) async -> (run: AgentRun, asks: [AgentRun.Ask], brain: FakeBrain) {
-    let b = brain ?? FakeBrain(script), run = AgentRun(task: "việc", plan: plan, brain: b, hands: hands, clock: clock)
+                   clock: @escaping () -> Double = { 0 }, memory: AgentMemory = PlainMemory(), prepare: (AgentRun) -> Void = { _ in }) async -> (run: AgentRun, asks: [AgentRun.Ask], brain: FakeBrain) {
+    let b = brain ?? FakeBrain(script), run = AgentRun(task: "việc", plan: plan, brain: b, hands: hands, memory: memory, clock: clock)
     var asks: [AgentRun.Ask] = [], left = answers
     run.onChange = { [unowned run] in
         guard case .waiting(let a) = run.state else { return }
@@ -382,6 +385,36 @@ let finish: (String, [String: Any]) = ("finish", ["summary": "Xong"])
 @MainActor func ended(_ r: AgentRun, _ what: String) -> Bool {
     guard case .ended(let e) = r.state else { return false }
     return switch e { case .done: what == "done"; case .stopped: what == "stopped"; case .limit: what == "limit"; case .failed: what == "failed" }
+}
+
+// "Always allow": kept for the same button in the same app, never for words, heavy buttons or unnamed ones.
+do {
+    let wifi = target("System Settings", "com.apple.systempreferences", role: "AXCheckBox", label: "Wi-Fi"), click = AgentAction.click(.zero, .left, count: 1, [])
+    check(AgentRun.key(for: click, [wifi]) != nil && AgentRun.key(for: click, [wifi]) == AgentRun.key(for: .click(CGPoint(x: 5, y: 5), .left, count: 1, []), [wifi]), "nhớ theo nút, không theo toạ độ")
+    check(AgentRun.key(for: .type("abc"), [wifi]) == nil, "chữ gõ không bao giờ được nhớ")
+    check(AgentRun.key(for: click, [target("Mail", "com.apple.mail", label: "Send")]) == nil && AgentRun.key(for: click, [target("Mail", "com.apple.mail", label: "")]) == nil, "nút nặng, nút không tên không được nhớ")
+    check(AgentRun.key(for: .key(KeyChord("Return")!, times: 1), [target("Mail", "com.apple.mail", role: "AXTextArea", label: "Body", def: "Send")]) == nil, "Return mà nút mặc định là Gửi thì không nhớ")
+    check(AgentRun.key(for: click, [wifi]) != AgentRun.key(for: click, [target("System Settings", "com.apple.systempreferences", role: "AXCheckBox", label: "Bluetooth")]), "mỗi nút một quyền")
+
+    let h = FakeHands(), memory = PlainMemory(), sys = AgentPlan(steps: ["Bật", "Tắt"], apps: ["System Settings"]); h.under = wifi
+    let first = await go([see, tap, stepDone(1), see, tap, stepDone(2), finish], hands: h, plan: sys, answers: [.always], memory: memory)
+    check(ended(first.run, "done") && first.asks.count == 1 && memory.keys.count == 1, "Luôn cho phép: hỏi một lần rồi thôi")
+    let h2 = FakeHands(); h2.under = wifi
+    let second = await go([see, tap, stepDone(1), see, tap, stepDone(2), finish], hands: h2, plan: sys, memory: memory)
+    check(ended(second.run, "done") && second.asks.isEmpty, "lần sau không hỏi lại")
+    let h3 = FakeHands(); h3.under = wifi
+    let once = await go([see, tap, stepDone(1), see, tap, stepDone(2), finish], hands: h3, plan: sys, answers: [.yes, .yes])
+    check(ended(once.run, "done") && once.asks.count == 2, "Cho phép lần này thì lần sau vẫn hỏi")
+}
+
+// Twin: other hands for the same plan, chosen at approval, with their own note to the model.
+do {
+    let mine = FakeHands(), twin = FakeHands(); twin.note = "Twin mode: test"
+    let r = await go([see, tap, stepDone(1), tap, stepDone(2), finish], hands: mine, prepare: { $0.use(twin) })
+    let opening = r.brain.seen.first.map { String(decoding: try! JSONSerialization.data(withJSONObject: $0), as: UTF8.self) } ?? ""
+    check(ended(r.run, "done") && mine.shots == 0 && mine.done.isEmpty && twin.shots > 0, "Phân thân: chỉ tay được chọn lúc duyệt làm việc")
+    check(opening.contains("Twin mode: test") && twin.seenApps.first == ["Notes"], "Phân thân: báo cho model và cho tay biết app được duyệt")
+    r.run.use(mine); check(r.run.hands === twin, "đã duyệt thì không đổi tay")
 }
 
 // Before approval: nothing at all.
@@ -895,7 +928,7 @@ do {
     for _ in 0..<200 { (x, right) = BuddyWalk.stroll(x: x, toRight: right, area: area, width: 100, step: 7) }
     check(x >= 8 && x <= 1332, "đi dạo không ra khỏi màn hình")
     check(BuddyWalk.stroll(x: 1330, toRight: true, area: area, width: 100, step: 7) == (1332, false), "tới mép thì quay lại")
-    check(BuddyWalk.first.upperBound <= 60 && BuddyWalk.every.lowerBound >= 120 && BuddyWalk.retry.upperBound < BuddyWalk.every.lowerBound, "đi dạo lần đầu sớm, sau đó vài phút một lần, bỏ lượt thì thử lại sớm hơn")
+    check(BuddyWalk.first.upperBound <= 60 && BuddyWalk.every.lowerBound >= 60 && BuddyWalk.retry.upperBound < BuddyWalk.every.lowerBound, "đi dạo lần đầu sớm, sau đó vài phút một lần, bỏ lượt thì thử lại sớm hơn")
     check(BuddyWalk.reach(area: area, pick: 0) == 220 && BuddyWalk.reach(area: area, pick: 1) == 360, "đi xa 220–360 điểm")
     check(BuddyWalk.reach(area: CGRect(x: 0, y: 0, width: 600, height: 400), pick: 1) == 200, "màn hẹp: không quá một phần ba")
     check(BuddyWalk.grounded(CGRect(x: 900, y: 37, width: 164, height: 168), area: area) && !BuddyWalk.grounded(CGRect(x: 900, y: 300, width: 164, height: 168), area: area), "chỉ đi khi đứng ở đáy màn hình")
@@ -1262,6 +1295,88 @@ do {
     if case .use? = BuddyRouter.route("dùng cổng 3000 cho app", offline: false) { check(false, "câu về cổng 3000 không đổi AI") } else { check(true, "câu về cổng 3000 không đổi AI") }
     check(BuddyRouter.route("cổng nào đang mở", offline: true) == .mac([.ports]) && BuddyRouter.route("cổng nào đang mở", offline: false) == nil, "hỏi cổng vẫn là câu hỏi về máy")
     check(gb?["model"] as? String == GroqProvider.fallback, "Groq: chưa chọn thì có model mặc định")
+}
+
+do {
+    // "Only when high": which numbers count as high, and how a row comes and goes.
+    var r = BuddyReading(); r.cpu = 50; r.ram = 60
+    check(InfoAlarm.items(r).isEmpty, "số bình thường: không dòng nào bật")
+    r.cpu = 85; r.pressure = 2; r.battery = 15; r.diskFree = 5e9; r.quotaShort = true
+    check(InfoAlarm.items(r) == [.cpu, .ram, .battery, .disk, .quota], "số cao: đủ năm loại")
+    r.onAC = true; r.quotaFresh = false
+    check(!InfoAlarm.items(r).contains(.battery) && !InfoAlarm.items(r).contains(.quota), "đang sạc thì pin không tính; hạn mức cũ không tính")
+    var w = InfoWatch()
+    w.see([.cpu], at: 0); check(!w.on.contains(.cpu), "vừa cao: chưa bật")
+    w.see([], at: 3); w.see([.cpu], at: 4); w.see([.cpu], at: 12); check(!w.on.contains(.cpu), "vọt lên rồi xuống: đếm lại từ đầu")
+    w.see([.cpu], at: 14); check(w.on.contains(.cpu), "cao quá 10 giây: bật")
+    w.see([], at: 30); w.see([.cpu], at: 40); w.see([], at: 70); check(w.on.contains(.cpu), "còn chập chờn: chưa tắt")
+    w.see([], at: 101); check(!w.on.contains(.cpu), "ổn 1 phút: tắt")
+    check(w.shown([.clock, .cpu, .ram], waiting: [.cpu]) == [.clock, .ram], "dòng chờ đang ổn thì không vẽ, dòng khác vẫn vẽ")
+    w.see([.ram], at: 200); w.see([.ram], at: 211)
+    check(w.shown([.clock, .cpu, .ram], waiting: [.cpu, .ram]) == [.clock, .ram], "chỉ dòng đang cao hiện lên")
+    check(w.shown([.cpu], waiting: [.cpu]).isEmpty, "mọi dòng đều chờ và ổn: dải đóng")
+}
+
+do {
+    // Low battery: once at 10%, again at 5% without waiting for the gap, never while plugged in.
+    var n = BuddyNews(), f = BuddyFacts(); f.battery = 30
+    check(n.next(f, wants: [.health], free: true, now: 1000) == nil, "pin 30%: không nói")
+    f.battery = 9
+    let a = n.next(f, wants: [.health], free: true, now: 1010)
+    check(a?.title == L("Battery at 9%", "Pin còn 9%") && a?.cue == .battery, "pin 9%: nhắc cắm sạc")
+    check(n.next(f, wants: [.health], free: true, now: 1020) == nil, "pin 9%: không nhắc lại")
+    f.battery = 4
+    check(n.next(f, wants: [.health], free: true, now: 1030)?.title == L("Battery at 4%", "Pin còn 4%"), "pin 4%: nhắc ngay, không chờ khoảng cách")
+    f.onAC = true
+    check(n.next(f, wants: [.health], free: true, now: 1040) == nil, "đang sạc: im")
+    f.onAC = false; f.battery = 8
+    check(n.next(f, wants: [.health], free: true, now: 5000)?.cue == .battery, "rút sạc rồi yếu lại: nhắc lại")
+    var off = BuddyNews(); f.battery = 3
+    check(off.next(f, wants: [], free: true, now: 1000) == nil, "tắt mục sức khoẻ: không nhắc pin")
+    check(BuddyCue.battery.kind == .needsYou && BuddyCue.battery.from == .quiet, "pin yếu: nhắc ở mọi mức năng nổ")
+}
+
+do {
+    // Idle bounce: one seamless loop, small, never below the ground.
+    let k = IdleBounce.keys
+    check(k.first?.t == 0 && k.last?.t == IdleBounce.period && k.first?.up == k.last?.up && k.first?.squash == k.last?.squash, "nhún: vòng lặp liền mạch")
+    check(zip(k, k.dropFirst()).allSatisfy { $0.t < $1.t }, "nhún: thời điểm tăng dần")
+    check(k.allSatisfy { $0.up >= 0 && $0.up <= 3 && abs($0.squash) <= 0.07 }, "nhún: nhẹ, không lún xuống đất")
+    check(k.filter { $0.up > 0 }.count == 2, "nhún: hai cái mỗi vòng")
+}
+
+do {
+    // One box: a plain order is a task, a question is talk, and when unsure it is talk.
+    for t in ["Mở thư mục Tải về", "hãy tạo ghi chú mới tên Họp", "giúp tôi đổi tên file báo cáo", "Open the Downloads folder", "please rename report.pdf to old.pdf", "close Safari"] {
+        check(BuddyIntent.isTask(t), "việc: \(t)")
+    }
+    for t in ["mở cổng 4400 bằng lệnh gì?", "làm sao để mở thư mục ẩn", "cách tạo ghi chú", "how do I open a port", "What uses my CPU", "pin còn bao nhiêu",
+              "/task mở Tải về", "chào", "mở", "Tạo ghi chú thế nào"] {
+        check(!BuddyIntent.isTask(t), "không phải việc: \(t)")
+    }
+    // With Give a task on, Claude gets do_on_mac and hands the task over; without, the tool is not there.
+    check(BuddyTools.list(acting: false).count == BuddyTools.list.count && BuddyTools.list(acting: true).count == BuddyTools.list.count + 1, "do_on_mac chỉ có khi cho giao việc")
+    check(BuddyTools.read(name: "do_on_mac", input: ["task": " Mở thư mục Tải về "], home: "/Users/x") == .success(.task("Mở thư mục Tải về")), "đọc được việc cần làm")
+    if case .failure = BuddyTools.read(name: "do_on_mac", input: ["task": ""], home: "/Users/x") { check(true, "việc rỗng bị từ chối") } else { check(false, "việc rỗng bị từ chối") }
+    let acting = try! JSONSerialization.jsonObject(with: ClaudeProvider(model: .opus).lookRequest([], key: "k", system: "S", last: false, acting: true).httpBody!) as! [String: Any]
+    check((acting["tools"] as? [[String: Any]])?.contains { $0["name"] as? String == "do_on_mac" } == true, "gửi kèm do_on_mac khi cho giao việc")
+    check(ChatProviders.persona(tasks: true, looks: true).contains("do_on_mac") && !ChatProviders.persona(tasks: false, looks: true).contains("do_on_mac"), "lời dặn nói tới do_on_mac khi cho giao việc")
+}
+
+do {
+    // Quiet mode: drowsy, no bounce, asleep sooner, does not perk up.
+    check(IdleMood.pick(distance: 10, stillFor: 1, quiet: true) == .bored && IdleMood.pick(distance: 10, stillFor: 1) == .curious, "im lặng: không nhổm dậy khi chuột tới gần")
+    check(IdleMood.pick(distance: 900, stillFor: 31, quiet: true) == .sleepy && IdleMood.pick(distance: 900, stillFor: 31) == .bored, "im lặng: ngủ sớm hơn")
+    check(IdleBounce.calmKeys.allSatisfy { $0.up == 0 } && IdleBounce.calmKeys.last?.t == IdleBounce.calmPeriod, "im lặng: chỉ thở, không nhún")
+    check(IdleMood.drowsy(FaceParams()).lid > FaceParams().lid, "im lặng: mắt lim dim")
+}
+
+do {
+    // /focus: length, stop, nonsense.
+    check(FocusWords.minutes("/focus") == 25 && FocusWords.minutes("/focus 40") == 40 && FocusWords.minutes("/focus 40 phút") == 40, "/focus đọc số phút")
+    check(FocusWords.minutes("/focus stop") == 0 && FocusWords.minutes("/focus dừng") == 0, "/focus stop dừng hẹn giờ")
+    check(FocusWords.minutes("/focus 0") == nil && FocusWords.minutes("/focus 500") == nil && FocusWords.minutes("/focus abc") == nil, "/focus từ chối số lạ")
+    check(BuddyRouter.route("/focus 40", offline: false) == .command(.focus) && BuddyRouter.route("/pomodoro", offline: false) == .command(.focus), "/focus là lệnh")
 }
 
 print("Buddy: \(passed) đúng, \(failed) sai")

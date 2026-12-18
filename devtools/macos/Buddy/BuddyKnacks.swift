@@ -305,7 +305,9 @@ enum BuddyDay: String, CaseIterable {
 enum BuddyWalk {
     /// When strolls come at the Lively level, in seconds: soon after the level is picked, so that you see it, then every few
     /// minutes. One it had to skip (the chat was open, a call was in front) is tried again sooner.
-    static let first = 25.0...40, every = 180.0...300, retry = 60.0...90
+    static let first = 25.0...40, every = 90.0...150, retry = 45.0...75
+    /// Of the outings on the ground, this many are pull-ups instead of a walk.
+    static let workoutShare = 0.35
 
     /// How far one stroll goes out, in points, for `pick` in 0...1: a fair way, never past a third of the screen.
     static func reach(area: CGRect, pick: Double) -> Double { min(220 + 140 * min(max(pick, 0), 1), Double(area.width) / 3) }

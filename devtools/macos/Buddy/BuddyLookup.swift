@@ -20,6 +20,7 @@ import AppKit
         case .offer(let o):
             if case .failed(let why) = check(o) { return (why, true) }
             return ("A button \"\(o.label)\" (\(o.shows)) is shown under your answer. Nothing has happened: the user decides.", false)
+        case .task: return ("Handed to Dev Tools, which shows the user a plan to approve.", false)
         }
     }
 

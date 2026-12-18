@@ -395,6 +395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onBuddyAgent = { [weak self] on in self?.buddy.set(agent: on) }
         appBridge.onBuddyInfo = { [weak self] in self?.buddy.set(info: $0) }
         appBridge.onBuddyItems = { [weak self] in self?.buddy.set(infoItems: $0) }
+        appBridge.onBuddyWait = { [weak self] in self?.buddy.set(infoWait: $0) }
         appBridge.onBuddyStyle = { [weak self] in self?.buddy.set(infoStyle: $0) }
         appBridge.onBuddySize = { [weak self] in self?.buddy.set(size: $0) }
         appBridge.onBuddyMind = { [weak self] in self?.buddy.set(mind: $0) }
@@ -616,7 +617,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             c.body = x.project.map { "\(x.title) · \($0)" } ?? x.title
             c.sound = .default
             c.threadIdentifier = "claude-waiting"
-            if let ccd = x.ccdId { c.userInfo = ["ccdId": ccd] }
+            if let open = x.open { c.userInfo = ["ccdId": open] }
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "claude-waiting-\(x.id)", content: c, trigger: nil))
         }
     }
@@ -638,7 +639,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             else if r.actionIdentifier == UNNotificationDefaultActionIdentifier { openAbout(via: "update") }
             return done()
         }
-        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_") { openClaudeSession(ccd) }
+        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_") || ccd.hasPrefix("host:") { openClaudeSession(ccd) }
         done()
     }
 

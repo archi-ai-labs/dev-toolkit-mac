@@ -98,7 +98,8 @@ enum ChatProviders {
 
     /// `looks`: this answer has the Dev Tools tools.
     static func persona(tasks: Bool, looks: Bool = false) -> String { (looks ? lookingBase : base) + (tasks
-        ? " When the user wants something done on the Mac, say they can press ⋯ at the top of this window and choose \"\(L("Give a task…", "Giao việc…"))\": there you show a plan first and act only after they approve it."
+        ? (looks ? " When the user wants something done on the Mac, call do_on_mac: Dev Tools shows them a plan and acts only after they approve it."
+                 : " When the user wants something done on the Mac, say they can write it as an order, like \"\(L("Open the Downloads folder", "Mở thư mục Tải về"))\": you then show a plan and act only after they approve it.")
         : " When the user wants something done on the Mac, say that you can only talk here.") }
     private static let base = """
         You are Buddy, a small character who lives in a floating window on the user's Mac. You are warm, a little deadpan and brief: \
@@ -202,12 +203,12 @@ struct ClaudeProvider: ChatProvider {
     /// One round of an answer that may look things up. `messages` are this question's, `ToolRound` keeps them.
     /// The summary of the reasoning comes back, shown above the answer. `last`: no more lookups, the answer must come now.
     /// Everything before the messages stays the same in every round of one question, so thinking blocks can go back.
-    func lookRequest(_ messages: [[String: Any]], key: String, system: String, last: Bool) throws -> URLRequest {
+    func lookRequest(_ messages: [[String: Any]], key: String, system: String, last: Bool, acting: Bool = false) throws -> URLRequest {
         var headers = ["x-api-key": key, "anthropic-version": Self.version], body: [String: Any] = [
             "model": model.rawValue, "max_tokens": 16_000, "stream": true,
             "thinking": ["type": "adaptive", "display": "summarized"],
             "output_config": ["effort": Effort.now.sent ?? "low"],
-            "system": system, "tools": BuddyTools.list,
+            "system": system, "tools": BuddyTools.list(acting: acting),
             "tool_choice": ["type": last ? "none" : "auto"],
             "messages": messages,
         ]
@@ -361,9 +362,9 @@ enum AgentAPI {
         Key names look like Return, Tab, Escape, super+s (super is Command), alt, ctrl, shift. Write notes, questions and the summary in the user's language, short and plain.
         """
 
-    static func opening(task: String, plan: AgentPlan) -> [String: Any] {
+    static func opening(task: String, plan: AgentPlan, note: String? = nil) -> [String: Any] {
         let steps = plan.steps.enumerated().map { "\($0 + 1). \($1)" }.joined(separator: "\n")
-        return ["role": "user", "content": "Task: \(task)\n\nApproved plan:\n\(steps)\n\nApproved apps: \(plan.apps.joined(separator: ", "))"]
+        return ["role": "user", "content": "Task: \(task)\n\nApproved plan:\n\(steps)\n\nApproved apps: \(plan.apps.joined(separator: ", "))" + (note.map { "\n\n" + $0 } ?? "")]
     }
 
     static func turnRequest(_ messages: [[String: Any]], key: String, model: ClaudeModel = .opus) throws -> URLRequest {

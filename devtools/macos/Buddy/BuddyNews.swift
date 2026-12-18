@@ -26,6 +26,8 @@ struct BuddyFacts {
     var rest: (level: String, say: String)?
     var troubles: [Trouble] = []
     var memoryCritical = false
+    /// Charge in percent; nil when not read (no battery, or the topic is off).
+    var battery: Int?, onAC = false
 }
 
 struct BuddyNotice: Equatable {
@@ -73,10 +75,18 @@ struct BuddyNews {
                                   detail: new.prefix(3).map(\.title).joined(separator: ", ") + (new.count > 3 ? "…" : ""), button: L("Open sessions", "Mở trang Phiên"), place: .sessions)
             }
         }
-        guard free, now - last >= gap else { return nil }
         func fresh(_ key: String) -> Bool { told[key] == nil }
+        // Low battery: once at 10%, once more at 5%. Plugging in starts over. At 5% it does not wait for the gap.
+        if f.onAC { told = told.filter { !$0.key.hasPrefix("battery.") } }
+        let level = f.onAC ? nil : f.battery.flatMap { $0 <= 5 ? 5 : $0 <= 10 ? 10 : nil }
+        let low = wants.contains(.health) ? level.flatMap { fresh("battery.\($0)") ? $0 : nil } : nil
+        guard free, now - last >= gap || low == 5 else { return nil }
         var pick: (String, BuddyNotice)?
-        if wants.contains(.health), f.memoryCritical, fresh("memory") {
+        if let l = low, let b = f.battery {
+            pick = ("battery.\(l)", BuddyNotice(topic: .health, title: L("Battery at \(b)%", "Pin còn \(b)%"),
+                                              detail: l == 5 ? L("Plug in now, or the Mac will go to sleep.", "Cắm sạc ngay, máy sắp tự ngủ.") : L("Plug in the charger soon.", "Cắm sạc sớm nhé."),
+                                              button: "", place: .none, cue: .battery))
+        } else if wants.contains(.health), f.memoryCritical, fresh("memory") {
             pick = ("memory", BuddyNotice(topic: .health, title: L("The Mac is almost out of memory", "Máy sắp hết bộ nhớ"), detail: L("Close an app you are not using.", "Đóng bớt app bạn không dùng."),
                                           button: L("See what uses it", "Xem app nào dùng nhiều"), place: .system))
         } else if wants.contains(.quota), let left = f.quotaLeft, fresh("quota") {

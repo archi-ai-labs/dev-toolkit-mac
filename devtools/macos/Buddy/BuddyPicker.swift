@@ -28,8 +28,8 @@ struct ModelPill: View {
             .font(.system(size: 12)).padding(.leading, 5).padding(.trailing, 10).frame(height: 28)
             .background(Tone.pill, in: Capsule()).contentShape(Capsule())
         }
-        .buttonStyle(.plain).disabled(!chat.free)
-        .help(L("Choose the AI", "Chọn AI"))
+        .buttonStyle(.plain)
+        .help(chat.free ? L("Choose the AI", "Chọn AI") : L("Choose the AI. Picking one stops the current answer.", "Chọn AI. Chọn cái khác sẽ dừng câu đang trả lời."))
         .accessibilityLabel(L("AI: \(c.name), \(chat.modelName). Change", "AI: \(c.name), \(chat.modelName). Đổi"))
     }
 }
@@ -62,18 +62,18 @@ struct PickerCard: View {
             }
             if c.thinks {
                 Divider().padding(.vertical, 6)
-                Label(L("Thinking", "Suy nghĩ"), systemImage: "lightbulb").foregroundStyle(Tone.ink).padding(.horizontal, 8)
-                HStack(spacing: 0) {
-                    ForEach(Effort.allCases, id: \.self) { e in
-                        Button { chat.effort = e } label: {
-                            Text(e.name).font(.system(size: 12, weight: chat.effort == e ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity).frame(height: 28)
-                                .background(chat.effort == e ? Tone.card : .clear, in: Capsule()).contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain).accessibilityAddTraits(chat.effort == e ? .isSelected : [])
-                    }
+                HStack {
+                    Label(L("Thinking", "Suy nghĩ"), systemImage: "lightbulb").foregroundStyle(Tone.ink)
+                    Spacer()
+                    Text(chat.effort.name).fontWeight(.semibold).foregroundStyle(Tone.ink)
                 }
-                .padding(3).background(Tone.pill, in: Capsule()).padding(.horizontal, 6).padding(.top, 6)
+                .padding(.horizontal, 8)
+                HStack(spacing: 8) {
+                    Text(L("Fast", "Nhanh")).font(.system(size: 11)).foregroundStyle(Tone.quiet)
+                    EffortSlider(effort: $chat.effort)
+                    Text(L("Deep", "Kỹ")).font(.system(size: 11)).foregroundStyle(Tone.quiet)
+                }
+                .padding(.horizontal, 8).padding(.top, 4)
                 Text(chat.effort.about).font(.system(size: 12)).foregroundStyle(Tone.quiet).padding(.horizontal, 8).padding(.top, 4).padding(.bottom, 4)
             }
         }
@@ -136,8 +136,9 @@ struct PickerCard: View {
             if all.isEmpty {
                 Text(L("This AI picks its own model.", "AI này tự chọn mô hình.")).foregroundStyle(Tone.quiet).padding(8)
             } else {
+                // A plain VStack: a lazy one reports no height of its own, so the list folded to nothing and no model could be picked.
                 ScrollView {
-                    LazyVStack(spacing: 2) {
+                    VStack(spacing: 2) {
                         ForEach(list, id: \.id) { m in
                             Button { chat.choose(model: m.id); chat.picker = .main } label: {
                                 HStack { Text(m.name).lineLimit(1).truncationMode(.middle); Spacer(minLength: 6)
@@ -243,6 +244,61 @@ struct Flow: Layout {
             if x > bounds.minX, x + s.width > bounds.maxX { y += row + spacing; x = bounds.minX; row = 0 }
             v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
             x += s.width + spacing; row = max(row, s.height)
+        }
+    }
+}
+
+extension Effort {
+    /// The more it thinks, the brighter: grey for Auto, then blue through violet to a vivid pink.
+    @MainActor var color: Color {
+        let i = Double(Effort.allCases.firstIndex(of: self) ?? 0), n = Double(Effort.allCases.count - 1)
+        return self == .auto ? Color(white: 0.6) : Color(hue: 0.6 + 0.32 * (i - 1) / (n - 1), saturation: 0.35 + 0.6 * i / n, brightness: 0.85 + 0.12 * i / n)
+    }
+}
+
+/// One notch per thinking level, dragged or clicked; the filled part grows brighter the further it goes. Arrow keys and
+/// VoiceOver step it like a slider.
+struct EffortSlider: View {
+    @Binding var effort: Effort
+    private let all = Effort.allCases
+    private var index: Int { all.firstIndex(of: effort) ?? 0 }
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, knob: CGFloat = 18, run = w - knob, step = run / CGFloat(all.count - 1)
+            let x = CGFloat(index) * step
+            ZStack(alignment: .leading) {
+                Capsule().fill(Tone.pill).frame(height: 6)
+                Capsule().fill(LinearGradient(colors: all.prefix(index + 1).map(\.color), startPoint: .leading, endPoint: .trailing))
+                    .frame(width: x + knob / 2, height: 6).opacity(index == 0 ? 0 : 1)
+                ForEach(all.indices, id: \.self) { i in
+                    Circle().fill(i <= index ? Color.white.opacity(0.75) : Tone.quiet.opacity(0.5)).frame(width: 4, height: 4)
+                        .offset(x: CGFloat(i) * step + knob / 2 - 2)
+                }
+                Circle().fill(.white).frame(width: knob, height: knob)
+                    .overlay(Circle().strokeBorder(effort.color, lineWidth: 2))
+                    .shadow(color: effort.color.opacity(index == 0 ? 0 : 0.6), radius: 4 + CGFloat(index))
+                    .offset(x: x)
+            }
+            .frame(height: g.size.height)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                let i = Int(((v.location.x - knob / 2) / step).rounded())
+                let next = all[min(max(i, 0), all.count - 1)]
+                if next != effort { effort = next }
+            })
+            .animation(.easeOut(duration: 0.18), value: effort)
+        }
+        .frame(height: 22)
+        .accessibilityElement()
+        .accessibilityLabel(L("Thinking", "Suy nghĩ"))
+        .accessibilityValue(effort.name)
+        .accessibilityAdjustableAction { d in
+            switch d {
+            case .increment: effort = all[min(index + 1, all.count - 1)]
+            case .decrement: effort = all[max(index - 1, 0)]
+            @unknown default: break
+            }
         }
     }
 }

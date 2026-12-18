@@ -38,8 +38,9 @@ export function badgeOf(s, now = Date.now(), pet = null, lang = 'vi') {
   ]
     .filter(({ x }) => !x.sleeping && x.status === 'idle')
     // Dev Tools so danh sách này giữa hai lượt đọc để báo phiên VỪA chuyển sang chờ: cần một
-    // id bền (`id`), tên để in lên thông báo, và `ccdId` để bấm thông báo là mở đúng phiên.
-    .map(({ x, project }) => ({ id: x.id ?? x.short, title: x.title ?? x.name ?? x.short ?? null, project, ccdId: x.ccdId ?? null }));
+    // id bền (`id`), tên để in lên thông báo, `ccdId` để bấm thông báo là mở đúng phiên, và `host`
+    // (app chứa phiên: OpenMausBot, Cursor…) để mở đúng app khi phiên không nằm trong Claude Desktop.
+    .map(({ x, project }) => ({ id: x.id ?? x.short, title: x.title ?? x.name ?? x.short ?? null, project, ccdId: x.ccdId ?? null, host: x.host ?? null }));
   const waiting = waitingList.length;
   const why = degradedKey(q);
 

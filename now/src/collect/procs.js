@@ -46,6 +46,7 @@ const BUNDLES = [
   ['/Visual Studio Code.app/', 'vscode'],
   ['/Windsurf.app/', 'windsurf'],
   ['/Claude.app/', 'claude-desktop'],
+  ['/OpenMausBot.app/', 'openmausbot'],
   ['/Ghostty.app/', 'terminal'],
   ['/iTerm.app/', 'terminal'],
   ['/Alacritty.app/', 'terminal'],

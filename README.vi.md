@@ -167,6 +167,11 @@ Những gì cuộc trò chuyện biết, mỗi phần có chỗ chỉnh riêng �
 - **Đổi cài đặt của chính nó:** bảo "thu nhỏ bạn lại" thì một nút hiện dưới câu trả lời. Bạn bấm thì mới đổi, và cách này chỉ đổi được cỡ, nhân vật, giao diện, dải số và lời nhắc.
 - **Giữ cuộc trò chuyện** trên máy này giữa các lần mở (`~/Library/Application Support/Dev Tools/buddy-chat.json`); tắt đi là xoá phần đã lưu.
 - **Chọn AI ngay trong chat:** nút dưới ô gõ (AI, mô hình, mức suy nghĩ), hoặc nói luôn: "dùng groq", "kết nối AI". Lệnh: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/help`. `/ai other localhost:1234 qwen3` thêm một máy chủ chuẩn OpenAI.
+- **Im lặng thì lim dim:** ở mức năng nổ Im lặng, nhân vật không nhún, mắt lim dim, chỉ thở chậm, đứng yên 30 giây là ngủ.
+- **Tập trung có đồng hồ:** chuột phải › Tập trung, chọn 15, 25, 45 phút hoặc 1 giờ, hoặc gõ `/focus 40` trong chat. Đồng hồ đếm ngược hiện cạnh nhân vật; bấm vào để dừng. `/focus stop` cũng dừng.
+- **Nhún lúc rảnh:** đứng yên thì nhân vật thở nhẹ và cứ khoảng 7 giây nhún hai cái. Không nhún khi ngủ, khi bị cầm hay khi bật Giảm chuyển động.
+- **Báo pin yếu:** khi bật nhắc "Sức khoẻ máy", nhân vật nhắc cắm sạc lúc pin còn 10% và nhắc lại lúc 5%, kể cả khi bạn đang gõ. Cắm sạc thì im.
+- **Dòng chỉ hiện khi cao:** ở Cài đặt › Thử nghiệm › Dải số liệu, đặt CPU, RAM, Pin, Ổ đĩa hay Claude thành "Chỉ hiện khi số cao". Dòng đó tắt khi máy ổn, bật khi số cao quá 10 giây, tắt lại sau 1 phút khi đã ổn.
 - **Dùng Cổng AI của Dev Tools:** nhân vật nói với cổng `127.0.0.1:4400` và chọn được mọi model đã cắm ở tab Cổng AI, dùng khoá cổng đang giữ. OpenRouter và Groq dùng khoá riêng thì chọn được từng model; danh sách OpenRouter có ô tìm và ghi "miễn phí".
 - **Công cụ AI chạy bị khoá:** Dev Tools mở bản công cụ của chính bạn, trong một thư mục trống, tắt công cụ hoặc chỉ cho đọc (Claude Code không công cụ, Antigravity chế độ plan). Nó không đọc, không giữ thông tin đăng nhập của công cụ; nút **Đăng nhập** mở lệnh đăng nhập của chính công cụ trong Terminal. Lần đầu, macOS có thể hỏi công cụ có được dùng mục Keychain của nó không.
 - **Khoá dán vào chat** không được gửi hay lưu: hãy cất vào Két.
@@ -175,7 +180,7 @@ Những gì cuộc trò chuyện biết, mỗi phần có chỗ chỉnh riêng �
 
 Muốn trò chuyện bằng AI trên máy thì mở Ollama, tải một model (ví dụ `ollama pull gemma3:4b`, khoảng 3 GB), rồi chọn nó trong danh sách model. Nhân vật tự tìm thấy ở `127.0.0.1:11434`. Model cloud của Ollama không hiện trong danh sách, vì chúng gửi chữ bạn gõ tới máy chủ của họ. Khi đổi từ AI trên máy sang Claude hay OpenRouter, đoạn trò chuyện trước đó không bị gửi theo. AI trên máy chỉ trò chuyện được; giao việc cần Claude.
 
-Giao việc có màn riêng: bấm chuột phải vào nhân vật, chọn **Giao việc…**. Việc này dùng khoá Anthropic của bạn và tính tiền vào đó. Luật nằm trong code, không chỉ trong lời dặn AI (`devtools/macos/Buddy/BuddyGuard.swift` và `BuddyAgent.swift`):
+Giao việc ngay trong khung chat: cứ nói việc cần làm ("Mở thư mục Tải về"), nhân vật tự phân biệt việc với câu hỏi, hoặc gõ `/task` ở đầu. Tên model ở đầu khung chat dùng để đổi AI và model. Việc này dùng khoá Anthropic của bạn và tính tiền vào đó. Luật nằm trong code, không chỉ trong lời dặn AI (`devtools/macos/Buddy/BuddyGuard.swift` và `BuddyAgent.swift`):
 
 - Nó đưa kế hoạch đánh số kèm các app cần dùng, bạn duyệt rồi mới làm. Trước khi duyệt, và trong lúc chờ bạn trả lời, nó không chụp được màn hình.
 - Nó hỏi lại khi một bước hỏng hai lần hoặc cần app ngoài kế hoạch; hai điều này do code chặn. Nó cũng được dặn phải hỏi khi cần đổi các bước, nhưng chỗ này chỉ AI tự nhận ra được.

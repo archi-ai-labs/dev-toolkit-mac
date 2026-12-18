@@ -34,7 +34,7 @@ enum BuddyCue: String, CaseIterable {
     // You started it: a command you marked, a reminder you set, the focus timer, something you dropped, petting.
     case done, reminder, focusEnd, dropped, petted
     // Something needs you.
-    case session, memory, port
+    case session, memory, battery, port
     // Tips.
     case quota, health, rest, clipboard, stretch
     // No words: the face and where it stands.
@@ -44,7 +44,7 @@ enum BuddyCue: String, CaseIterable {
     var kind: Kind {
         switch self {
         case .done, .reminder, .focusEnd, .dropped, .petted: .asked
-        case .session, .memory, .port: .needsYou
+        case .session, .memory, .battery, .port: .needsYou
         case .quota, .health, .rest, .clipboard, .stretch: .tip
         case .macMood, .dayHat, .stroll, .perch: .wordless
         }
@@ -52,7 +52,7 @@ enum BuddyCue: String, CaseIterable {
     /// The lowest level it happens at.
     var from: BuddyEnergy {
         switch self {
-        case .done, .reminder, .focusEnd, .dropped, .petted, .session, .memory, .port: .quiet
+        case .done, .reminder, .focusEnd, .dropped, .petted, .session, .memory, .battery, .port: .quiet
         case .quota, .health, .rest, .clipboard, .stretch, .macMood, .dayHat: .balanced
         case .stroll, .perch: .lively
         }
@@ -70,6 +70,7 @@ enum BuddyCue: String, CaseIterable {
         case .petted: L("Petting", "Xoa đầu")
         case .session: L("A Claude session waits", "Phiên Claude chờ bạn")
         case .memory: L("Memory almost full", "Máy sắp hết bộ nhớ")
+        case .battery: L("Battery low", "Pin yếu")
         case .port: L("Watched ports", "Cổng đang canh")
         case .quota: L("Claude quota", "Hạn mức Claude")
         case .health: L("Mac health", "Sức khoẻ máy")
@@ -140,8 +141,8 @@ struct BuddyManners: Equatable {
             if c.now, m.presenting || m.away || snoozing || m.busy || focus > t { return .never }
             if m.away || m.presenting || m.busy || snoozing { return .later }
             // Copying is typing: a clipboard hint has to come right after ⌘C or not at all.
-            if m.typing, c != .memory, c != .clipboard { return .later }
-            if focus > t, c != .memory { return .later }
+            if m.typing, c != .memory, c != .battery, c != .clipboard { return .later }
+            if focus > t, c != .memory, c != .battery { return .later }
             if c == .session { return .now(.bubble) }
             if c.kind == .needsYou { return t - last >= level.urgentGap ? .now(.bubble) : .later }
             if c == .clipboard, level == .balanced { return .now(.badge) }   // a small sign, not words
@@ -164,7 +165,7 @@ struct BuddyManners: Equatable {
 
     /// Closed with ×. Three times in a row and that kind goes quiet for a day: true then, so it can say so once.
     mutating func closed(_ c: BuddyCue, now: Double) -> Bool {
-        guard c.kind == .tip || c.kind == .needsYou, c != .session, c != .memory else { return false }
+        guard c.kind == .tip || c.kind == .needsYou, c != .session, c != .memory, c != .battery else { return false }
         unread[c] = nil
         let n = (closes[c] ?? 0) + 1
         guard n >= Self.closesToMute else { closes[c] = n; return false }

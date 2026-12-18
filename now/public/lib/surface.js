@@ -28,6 +28,7 @@ const SURFACES = {
   antigravity: { name: 'Antigravity', icon: '▲' },
   vscode: { name: 'VS Code', icon: '◫' },
   windsurf: { name: 'Windsurf', icon: '◨' },
+  openmausbot: { name: 'OpenMausBot', icon: '◉' },
   terminal: { name: 'Terminal', icon: '⌘' },
 };
 

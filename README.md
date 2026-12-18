@@ -167,6 +167,11 @@ What the chat knows, each part with its own control in **Settings › Experiment
 - **Changes to its own settings:** ask "make yourself smaller" and a button appears under the answer. Nothing changes until you press it, and only the buddy's size, character, look, strip and reminders can change this way.
 - **The chat is kept** on this Mac between launches (`~/Library/Application Support/Dev Tools/buddy-chat.json`); switching that off deletes it.
 - **Pick the AI in the chat:** the pill under the text box (AI, model, how hard it thinks), or just say it: "use groq", "kết nối AI". Commands: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/help`. `/ai other localhost:1234 qwen3` adds an OpenAI-compatible server.
+- **Quiet means drowsy:** at the Quiet energy level the buddy stops bouncing, its eyes droop and it breathes slowly; 30 seconds still and it sleeps.
+- **Focus with a countdown:** right-click › Focus, then pick 15, 25, 45 minutes or an hour, or type `/focus 40` in the chat. The countdown shows beside the buddy; click it to stop. `/focus stop` stops it too.
+- **Idle bounce:** standing about, the buddy breathes and gives two little bounces every 7 seconds or so. Not while asleep, carried, or with Reduce Motion on.
+- **Low battery:** with the "Mac health" reminders on, the buddy says to plug in at 10% and again at 5%, even while you type. Plugged in, it stays quiet.
+- **Rows that show only when high:** in Settings › Experimental › Strip of numbers, set CPU, RAM, Battery, Disk or Claude to "Show only when high". The row is off while the Mac is fine, comes on after its number stays high for 10 seconds, and goes off a minute after it is back.
 - **Use the Dev Tools AI port:** the buddy talks to the port at `127.0.0.1:4400` and can pick any model plugged in on the AI port tab, with the keys the port holds. OpenRouter and Groq on their own keys let you pick each model; the OpenRouter list has a find box and marks free ones.
 - **AI tools run locked:** Dev Tools starts your own copy of the tool, in an empty folder, with its tools switched off or read-only (Claude Code with no tools, Antigravity in plan mode). It never reads or keeps the tool's sign-in; **Sign in** opens the tool's own login in Terminal. The first time, macOS may ask whether the tool can use its Keychain item.
 - **A key pasted into the chat** is not sent or kept: add it to the Vault instead.
@@ -175,7 +180,7 @@ What the chat knows, each part with its own control in **Settings › Experiment
 
 To chat with a model on this Mac, open Ollama, download a model (for example `ollama pull gemma3:4b`, about 3 GB), then pick it from the list of models. The buddy finds it by itself at `127.0.0.1:11434`. Ollama's cloud models are left out, because they send your words to its servers. When you change from a model on this Mac to Claude or OpenRouter, the earlier conversation is not sent along. Models on this Mac can only chat; tasks need Claude.
 
-Tasks have their own screen: right-click the buddy, then **Give a task…**. They use your own Anthropic key and are billed to it. The rules are in the code, not only in the prompt (`devtools/macos/Buddy/BuddyGuard.swift` and `BuddyAgent.swift`):
+Tasks go in the same chat: say what to do ("Open the Downloads folder") and the buddy tells a task from a question by itself, or start with `/task`. The model name at the top of the chat changes the AI and model. They use your own Anthropic key and are billed to it. The rules are in the code, not only in the prompt (`devtools/macos/Buddy/BuddyGuard.swift` and `BuddyAgent.swift`):
 
 - It shows a numbered plan and the apps it needs, and starts only after you approve. Before that, and while it waits for your answer, it cannot take a screenshot.
 - It asks again when a step fails twice or it needs an app outside the plan. Both are enforced in code. It is also told to ask when the steps have to change, but only the model can notice that.

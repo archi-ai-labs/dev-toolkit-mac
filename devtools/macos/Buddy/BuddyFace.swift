@@ -308,11 +308,31 @@ struct Blinker {
 }
 
 /// Which mood shows when nothing is going on: bored, curious while the pointer is near, asleep after a quiet minute.
+/// Standing about: it breathes, and every few seconds gives two little bounces, squashing down and springing up off its
+/// feet. One loop of keyframes that Core Animation plays by itself. Pure. Tested in Tests/Buddy.
+enum IdleBounce {
+    static let period = 7.2
+    /// Seconds into the loop, how far up in canvas units, and the squash (below 0 flatter, above 0 taller).
+    static let keys: [(t: Double, up: Double, squash: Double)] = [
+        (0.0, 0, 0), (1.4, 0, 0.012), (2.8, 0, 0), (4.2, 0, 0.012), (5.4, 0, 0),
+        (5.62, 0, -0.06), (5.84, 2.6, 0.04), (6.04, 0, -0.045), (6.24, 1.3, 0.02), (6.46, 0, -0.012), (6.7, 0, 0),
+        (period, 0, 0),
+    ]
+    /// Quiet mode: slow breaths only, no bounce.
+    static let calmPeriod = 9.0
+    static let calmKeys: [(t: Double, up: Double, squash: Double)] = [(0, 0, 0), (4.5, 0, 0.008), (calmPeriod, 0, 0)]
+}
+
 enum IdleMood {
+    /// Heavy lids while it stands about in quiet mode: on the way to sleep.
+    static func drowsy(_ p: FaceParams) -> FaceParams { var p = p; p.lid = max(p.lid, 0.55); return p }
     static let nearby = 170.0
     static let sleepAfter = 90.0
-    static func pick(distance: Double, stillFor: Double) -> Mood {
-        if stillFor >= sleepAfter { return .sleepy }
+    /// Quiet mode: drowsy at once, asleep soon, and it does not perk up when the pointer comes near.
+    static let drowseAfter = 30.0
+    static func pick(distance: Double, stillFor: Double, quiet: Bool = false) -> Mood {
+        if stillFor >= (quiet ? drowseAfter : sleepAfter) { return .sleepy }
+        if quiet { return .bored }
         return distance < nearby && stillFor < 4 ? .curious : .bored
     }
 }

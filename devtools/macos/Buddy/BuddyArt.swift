@@ -204,11 +204,30 @@ enum BuddyArt {
 
         /// The sun's rays turn and the ghost floats. The window server does it, and only while the buddy is awake.
         private var stirring = false
+        /// Quiet mode: breathing only. Changing it starts the motion again.
+        var calm = false { didSet { if calm != oldValue, stirring { stir(false); stir(true) } } }
         func stir(_ on: Bool) {
             guard on != stirring else { return }
             stirring = on
-            stage.removeAnimation(forKey: "float"); behind.removeAnimation(forKey: "turn")
+            stage.removeAnimation(forKey: "float"); stage.removeAnimation(forKey: "bounce"); behind.removeAnimation(forKey: "turn")
             guard on else { return }
+            if look.character != .ghost {
+                // Squashes and stretches around its feet, so they stay on the ground.
+                let feet = 14 - stage.bounds.height * stage.anchorPoint.y
+                let a = CAKeyframeAnimation(keyPath: "transform")
+                let keys = calm ? IdleBounce.calmKeys : IdleBounce.keys, period = calm ? IdleBounce.calmPeriod : IdleBounce.period
+                a.values = keys.map { k in
+                    var m = CATransform3DMakeTranslation(0, feet + k.up, 0)
+                    m = CATransform3DScale(m, 1 - k.squash * 0.5, 1 + k.squash, 1)
+                    return NSValue(caTransform3D: CATransform3DTranslate(m, 0, -feet, 0))
+                }
+                a.keyTimes = keys.map { NSNumber(value: $0.t / period) }
+                a.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: keys.count - 1)
+                a.duration = period; a.repeatCount = .infinity
+                a.beginTime = CACurrentMediaTime() + Double.random(in: 0...2)   // two buddies, or a restart, are not in step
+                a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+                stage.add(a, forKey: "bounce")
+            }
             if look.character == .sun {
                 let a = CABasicAnimation(keyPath: "transform.rotation.z")
                 a.fromValue = 0; a.toValue = -2 * Double.pi; a.duration = 48; a.repeatCount = .infinity

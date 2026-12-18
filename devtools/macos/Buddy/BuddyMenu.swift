@@ -5,12 +5,14 @@ import SwiftUI
 // things to do, drawn in the theme in use; pages for what used to be submenus; arrows, Return and Esc work everywhere.
 
 enum MenuPage: String, CaseIterable {
-    case main, strip, reminders, model, key, theme, energy, plans
+    case main, strip, reminders, model, key, theme, energy, plans, focus, quiet
     var title: String {
         switch self {
         case .main: L("Buddy", "Bạn nhỏ")
         case .energy: L("How lively", "Mức năng nổ")
         case .plans: L("Your reminders", "Lời hẹn")
+        case .focus: L("Focus for", "Tập trung trong")
+        case .quiet: L("Quiet for", "Im lặng trong")
         case .strip: L("Strip of numbers", "Dải số liệu")
         case .reminders: L("Reminders", "Lời nhắc")
         case .model: L("Model", "Model")
@@ -44,7 +46,11 @@ struct MenuSection: Identifiable {
 }
 
 /// Who opened it: the buddy itself shows its picture and what it is doing.
-struct MenuHead { var look: BuddyLook; var name: String; var status: String; var busy: Bool }
+struct MenuHead {
+    var look: BuddyLook; var name: String; var status: String; var busy: Bool
+    /// Which Dev Tools this is, shown as a small chip by the name.
+    var version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+}
 
 @MainActor final class MenuState: ObservableObject {
     @Published var page: MenuPage
@@ -178,7 +184,15 @@ struct BuddyMenuView: View {
                 .padding(theme == .warm ? 5 : 0)
                 .background(theme == .warm ? Tone.pill : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(h.name).font(.system(size: theme == .warm ? 16 : 14, weight: .semibold))
+                HStack(spacing: 6) {
+                    Text(h.name).font(.system(size: theme == .warm ? 16 : 14, weight: .semibold))
+                    // Which Dev Tools this is, at a glance.
+                    if let v = h.version {
+                        Text("v" + v).font(.system(size: 10, weight: .medium).monospacedDigit()).foregroundStyle(Tone.quiet)
+                            .padding(.horizontal, 6).frame(height: 16).background(Tone.pill, in: Capsule())
+                            .accessibilityLabel(L("Version \(v)", "Phiên bản \(v)"))
+                    }
+                }
                 HStack(spacing: 5) {
                     Circle().fill(h.busy ? Tone.accent : Tone.ok).frame(width: 7, height: 7).accessibilityHidden(true)
                     Text(h.status).font(.system(size: 12)).foregroundStyle(Tone.quiet)

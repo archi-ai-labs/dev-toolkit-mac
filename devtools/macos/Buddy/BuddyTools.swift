@@ -13,6 +13,8 @@ import Foundation
 /// One thing the model asked for, after checking.
 enum ToolCall: Equatable {
     case status, ports, processes(byMemory: Bool), network, disk, apps, files(String), offer(ActionOffer)
+    /// Something to do on the Mac, not a question: the chat hands it to the planner, which shows a plan to approve.
+    case task(String)
 }
 
 /// A button under an answer. It names exactly what it opens, and runs only when pressed.
@@ -103,6 +105,11 @@ enum BuddyTools {
          "input_schema": ["type": "object", "properties": fields, "required": fields.keys.sorted(), "additionalProperties": false] as [String: Any]]
     }
 
+    /// With Give a task on: the model tells a task from a question, in any language, with no extra call.
+    static func list(acting: Bool) -> [[String: Any]] { acting ? list + [act] : list }
+    static let act = tool("do_on_mac", "The user wants something done on this Mac (open, create, move, rename, type, click, change a setting…), not an answer. Dev Tools then shows them a plan of the steps; nothing happens until they approve it. Call it at once, alone, with no lookups first. Not for questions, not for how-to questions, and not when one offer_button does it.",
+                          ["task": ["type": "string", "description": "What to do, in the user's language, with what the talk so far makes clear"]])
+
     static let list: [[String: Any]] = [
         tool("mac_status", "The Mac right now, as Dev Tools reads it: time, CPU, memory and its pressure, battery, network speed, free disk, Claude quota, Claude sessions waiting, Mac Health alerts and screen time. Call it whenever the user asks how the Mac or Claude is doing; never guess a number."),
         tool("listening_ports", "Servers listening on TCP ports on this Mac: port, process, the app that started it, its git project and branch, uptime, clients connected, and whether Dev Tools thinks it can be stopped. Call it when the user asks about a port, a dev server, EADDRINUSE or what is running."),
@@ -136,6 +143,11 @@ enum BuddyTools {
             let words = n.trimmingCharacters(in: .whitespacesAndNewlines)
             guard (2...80).contains(words.count), !words.contains("/") else { return .failure(.init("give 2 to 80 characters of the name, no path")) }
             return .success(.files(words))
+        case "do_on_mac":
+            guard only(["task"]), let t = (input["task"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), (2...500).contains(t.count) else {
+                return .failure(.init("task must be 2 to 500 characters"))
+            }
+            return .success(.task(t))
         case "offer_button":
             guard only(["kind", "target", "label"]), let k = input["kind"] as? String, let t = input["target"] as? String, let l = input["label"] as? String else {
                 return .failure(.init("kind, target and label are required"))
@@ -150,7 +162,8 @@ enum BuddyTools {
         switch name {
         case "mac_status": title(.status); case "listening_ports": title(.ports); case "top_processes": L("Find what uses the Mac", "Tìm thứ đang ngốn máy")
         case "network": title(.network); case "disk": title(.disk); case "running_apps": title(.apps); case "find_files": L("Search files", "Tìm file")
-        case "offer_button": L("Add a button", "Thêm nút"); default: L("A step", "Một bước")
+        case "offer_button": L("Add a button", "Thêm nút"); case "do_on_mac": L("Plan the task", "Lập kế hoạch")
+        default: L("A step", "Một bước")
         }
     }
 
@@ -165,12 +178,13 @@ enum BuddyTools {
         case .apps: L("See which apps are open", "Xem các app đang mở")
         case .files(let w): L("Search files named “\(w)”", "Tìm file tên “\(w)”")
         case .offer(let o): L("Add a button: \(o.label)", "Thêm nút: \(o.label)")
+        case .task: L("Plan the task", "Lập kế hoạch")
         }
     }
     static func icon(_ c: ToolCall) -> String {
         switch c {
         case .status: "gauge.with.dots.needle.33percent"; case .ports: "point.3.connected.trianglepath.dotted"; case .processes: "list.number"
-        case .network: "wifi"; case .disk: "internaldrive"; case .apps: "macwindow.on.rectangle"; case .files: "doc.text.magnifyingglass"; case .offer: "hand.tap"
+        case .network: "wifi"; case .disk: "internaldrive"; case .apps: "macwindow.on.rectangle"; case .files: "doc.text.magnifyingglass"; case .offer: "hand.tap"; case .task: "checklist"
         }
     }
 

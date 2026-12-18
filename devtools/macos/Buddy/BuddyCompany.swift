@@ -16,7 +16,7 @@ import SwiftUI
 
     private var strip: BesidePanel<InfoStrip>?, bubble: BesidePanel<Bubble>?
     private var rows: [InfoRow] = [], style = BuddySettings.infoStyle
-    private var reading = BuddyReading(), facts = BuddyFacts()
+    private var reading = BuddyReading(), facts = BuddyFacts(), watch = InfoWatch()
     private var notice: BuddyNotice?, closing: Timer?
     private var near = false, waited = false   // the pointer is on the bubble; it already got its second chance
     private var battery: (at: Double, level: Int?, onAC: Bool) = (-.infinity, nil, false), criticalSince: Double?
@@ -24,6 +24,7 @@ import SwiftUI
 
     init(panel: BuddyPanel, view: BuddyView, chat: BuddyChat) {
         self.panel = panel; self.view = view; self.chat = chat
+        view.quiet = BuddySettings.energy == .quiet
         // SwiftUI has no plain right-click; the strip offers the same menu as the buddy.
         rightClicks = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] e in
             guard let self, let strip = self.strip, e.window === strip else { return e }
@@ -62,14 +63,19 @@ import SwiftUI
     func feed(_ new: BuddyReading, waiting: [BuddyFacts.Session]?, quotaLeft: Double?, rest: (level: String, say: String)?) {
         let now = ProcessInfo.processInfo.systemUptime
         reading = new
-        if BuddySettings.info, BuddySettings.infoItems.contains(.battery) {
+        let wait = BuddySettings.infoWait
+        let shows = BuddySettings.info && (BuddySettings.infoItems.contains(.battery) || wait.contains(.battery))
+        let warns = BuddySettings.news && BuddySettings.topics.contains(.health)
+        if shows || warns {
             if now - battery.at >= 30 { let b = BatterySampler.read(); battery = (now, b?.percent, b?.onAC ?? false) }
             reading.battery = battery.level; reading.onAC = battery.onAC
         }
+        facts.battery = warns ? battery.level : nil; facts.onAC = battery.onAC
         // A spike of a second or two is not worth a word.
         if new.pressure < 4 { criticalSince = nil } else if criticalSince == nil { criticalSince = now }
         facts.memoryCritical = criticalSince.map { now - $0 >= 20 } ?? false
         facts.waiting = waiting; facts.quotaLeft = quotaLeft; facts.rest = rest
+        if !wait.isEmpty { watch.see(InfoAlarm.items(reading), at: now) }
         guard view?.ticking == true else { return }   // nobody can see it
         onReading?(reading)
         refresh()
@@ -96,16 +102,27 @@ import SwiftUI
 
     /// Redraws only when a shown word changed.
     func refresh() {
-        guard BuddySettings.info, !BuddySettings.infoItems.isEmpty else { strip?.close(); strip = nil; rows = []; return place() }
-        let now = InfoRow.rows(BuddySettings.infoItems, reading, now: Date()), look = BuddySettings.infoStyle
-        guard now != rows || look != style || strip == nil else { return }
-        rows = now; style = look
-        let content = InfoStrip(rows: rows, style: style, open: { [weak self] in self?.open($0) })
+        if let f = focusUntil, f <= Date() { focusUntil = nil }
+        settle()
+        let items = watch.shown(BuddySettings.infoItems, waiting: BuddySettings.infoWait)
+        let info = BuddySettings.info && !items.isEmpty
+        // Said beside it, so it is never a guess whether it is keeping quiet.
+        let hush: Hush? = snoozedUntil.map { .until($0, from: hushFrom ?? Date()) } ?? (level == .quiet ? .always : nil)
+        guard info || focusUntil != nil || hush != nil else { strip?.close(); strip = nil; rows = []; shownFocus = nil; shownHush = nil; return place() }
+        let now = info ? InfoRow.rows(items, reading, now: Date()) : [], look = BuddySettings.infoStyle
+        guard now != rows || look != style || strip == nil || focusUntil != shownFocus || hush != shownHush else { return }
+        rows = now; style = look; shownFocus = focusUntil; shownHush = hush
+        let content = InfoStrip(rows: rows, style: style, open: { [weak self] in self?.open($0) }, focus: focusUntil, focusFrom: focusFrom, hush: hush,
+                                tapFocus: { [weak self] in self?.menu() })
         let new = strip == nil
         if new { strip = BesidePanel(content, shadow: false) }
         guard let strip else { return }
         let size = strip.show(content)
-        if new || size != strip.frame.size { strip.setContentSize(size); place() }
+        if new || size != strip.frame.size {
+            // Size and place in one step: grown first and moved after, a new row seemed to fall from above the buddy.
+            if let s = stays, let area { strip.setFrame(BesidePlace.strip(size, buddy: s, area: area), display: true) } else { strip.setContentSize(size) }
+            place()
+        }
         if new { strip.orderFrontRegardless() }
     }
 
@@ -162,7 +179,7 @@ import SwiftUI
 
     var level: BuddyEnergy {
         get { herald.manners.level }
-        set { herald.manners.level = newValue; if newValue == .quiet { hideBadge() } }
+        set { herald.manners.level = newValue; refresh(); if newValue == .quiet { hideBadge() } }
     }
 
     func moment() -> BuddyMoment {
@@ -244,7 +261,7 @@ import SwiftUI
         notice = n; onMain = nil; onPick = nil
         let cue = BuddyHerald.cue(n)
         let face: Mood = switch cue {
-        case .quota, .health, .memory: .worried
+        case .quota, .health, .memory, .battery: .worried
         case .done, .focusEnd, .dropped: .happy
         default: .asking
         }
@@ -330,9 +347,20 @@ import SwiftUI
 
     // MARK: Snooze and focus
 
-    func snooze(until t: Date?) { if let t { herald.manners.snooze(until: t.timeIntervalSince1970); dismiss(); hideBadge() } else { herald.manners.wake(); speak() } }
+    func snooze(until t: Date?) { hushFrom = t == nil ? nil : Date(); if let t { herald.manners.snooze(until: t.timeIntervalSince1970); dismiss(); hideBadge() } else { herald.manners.wake(); speak() }; refresh() }
+    /// Quiet, snoozed or focusing: it stands still and dozes off instead of bobbing about.
+    private func settle() { view?.quiet = level == .quiet || snoozedUntil != nil || focusUntil != nil; view?.focused = focusUntil != nil }
     var snoozedUntil: Date? { let t = Date().timeIntervalSince1970; return herald.manners.snoozing(t) ? Date(timeIntervalSince1970: herald.manners.snoozed) : nil }
-    func focus(until t: Date?) { herald.manners.focus(until: t?.timeIntervalSince1970 ?? -.infinity) }
+    func focus(until t: Date?) {
+        herald.manners.focus(until: t?.timeIntervalSince1970 ?? -.infinity)
+        focusFrom = t == nil ? nil : Date(); focusUntil = t; refresh()
+    }
+    private var focusFrom: Date?
+    /// The countdown beside the buddy, shown even with the strip of numbers off.
+    private(set) var focusUntil: Date?
+    private var shownFocus: Date?
+    private var shownHush: Hush?
+    private var hushFrom: Date?
     var mutedCues: [BuddyCue] { herald.manners.mutedCues.filter { herald.manners.muted[$0].map { $0 > Date().timeIntervalSince1970 } ?? false } }
     func unmute(_ c: BuddyCue) { herald.manners.unmute(c); Self.mutedNow = herald.manners.muted; onMuted() }
     /// What it keeps quiet about and until when, for Settings (read off the main thread while the page is built).

@@ -43,8 +43,65 @@ final class BesidePanel<Content: View>: NSPanel {
 struct InfoStrip: View {
     var rows: [InfoRow], style: InfoStyle
     var open: (InfoItem) -> Void
+    /// Focusing until then: a countdown that keeps itself up to date. Clicking it opens the menu, where it can be stopped.
+    var focus: Date? = nil
+    var focusFrom: Date? = nil
+    /// Keeping quiet: shown so the quiet is never a guess.
+    var hush: Hush? = nil
+    var tapFocus: () -> Void = {}
 
     var body: some View {
+        VStack(spacing: 6) {
+            if !rows.isEmpty { numbers }
+            // Quiet and focus side by side, on one line, under the numbers: the strip hangs below the buddy,
+            // so starting focus adds to the bottom and the numbers stay where they were.
+            if hush != nil || focus != nil {
+                // As wide as the numbers under them, split evenly, so the two lines meet at both ends.
+                HStack(spacing: 6) {
+                    if let hush { quiet(hush).frame(maxWidth: .infinity) }
+                    if let focus { countdown(focus).frame(maxWidth: .infinity) }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .fixedSize()
+    }
+
+    @ViewBuilder private func quiet(_ h: Hush) -> some View {
+        Button(action: tapFocus) {
+            HStack(spacing: 5) {
+                Image(systemName: "moon.zzz.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Tone.accent)
+                switch h {
+                case .always: Text(L("Quiet", "Im lặng")).foregroundStyle(Tone.quiet)
+                case .until(let t, _): Text(timerInterval: Date()...max(t, Date()), countsDown: true).fontWeight(.medium).monospacedDigit().foregroundStyle(Tone.quiet)
+                }
+            }
+            .font(.system(size: 11, design: BuddyTheme.now.mono ? .monospaced : .default))
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 26)
+            .background(alignment: .leading) { if case .until(let t, let from) = h { FocusDrain(from: from, until: t) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).buddySurface(radius: corner).fixedSize(horizontal: false, vertical: true)
+        .help(L("Keeping quiet. Click to change.", "Đang im lặng. Bấm để đổi."))
+    }
+
+    private func countdown(_ until: Date) -> some View {
+        Button(action: tapFocus) {
+            HStack(spacing: 5) {
+                Image(systemName: "timer").font(.system(size: 11, weight: .semibold)).foregroundStyle(Tone.accent)
+                Text(timerInterval: Date()...max(until, Date()), countsDown: true).fontWeight(.medium).monospacedDigit().foregroundStyle(Tone.quiet)
+            }
+            .font(.system(size: 11, design: BuddyTheme.now.mono ? .monospaced : .default))
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 26)
+            .background(alignment: .leading) { FocusDrain(from: focusFrom ?? Date(), until: until) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).buddySurface(radius: corner).fixedSize(horizontal: false, vertical: true)
+        .help(L("Focusing. Click for options, or to stop.", "Đang tập trung. Bấm để xem tuỳ chọn hoặc dừng."))
+        .accessibilityLabel(L("Focusing until \(until.formatted(date: .omitted, time: .shortened))", "Tập trung tới \(until.formatted(date: .omitted, time: .shortened))"))
+    }
+
+    private var numbers: some View {
         Group {
             switch style {
             case .line: line(rows)
@@ -71,7 +128,7 @@ struct InfoStrip: View {
 
     private func value(_ r: InfoRow) -> some View {
         HStack(spacing: 3) {
-            if r.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)) }
+            if r.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(Tone.alarm(r.urgent)).modifier(Pulse(row: r)) }
             Text(r.value).fontWeight(.semibold)
         }
         .foregroundStyle(r.tone == .warn ? Tone.warn : r.tone == .dim ? Tone.quiet : Tone.ink)
@@ -88,6 +145,7 @@ struct InfoStrip: View {
                         value(r)
                     }
                     .padding(.horizontal, 8).frame(minHeight: 26)
+                    .background { if r.tone == .warn { Tone.alarm(r.urgent).opacity(0.2).modifier(Pulse(row: r)) } }
                 }
             }
         }
@@ -105,9 +163,10 @@ struct InfoStrip: View {
                             value(r)
                             if let more = r.more { Text(more).foregroundStyle(Tone.quiet) }
                         }
-                        if let share = r.share { bar(share, r.tone) }
+                        if let share = r.share { bar(share, r) }
                     }
                     .padding(.horizontal, 10).frame(minHeight: 26)
+                    .background { if r.tone == .warn { Tone.alarm(r.urgent).opacity(0.2).modifier(Pulse(row: r)) } }
                 }
             }
         }
@@ -120,7 +179,7 @@ struct InfoStrip: View {
                 button(first) {
                     VStack(spacing: 0) {
                         HStack(spacing: 5) {
-                            if first.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)) }
+                            if first.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).modifier(Pulse(row: first)) }
                             Text(first.value).font(.system(size: 26, weight: .semibold))
                         }
                         .foregroundStyle(first.tone == .warn ? Tone.warn : first.tone == .dim ? Tone.quiet : Tone.ink)
@@ -134,14 +193,30 @@ struct InfoStrip: View {
         .fixedSize()
     }
 
-    private func bar(_ share: Double, _ tone: InfoRow.Tone) -> some View {
+    private func bar(_ share: Double, _ r: InfoRow) -> some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Tone.pill)
-                Capsule().fill(tone == .warn ? Tone.warn : Tone.accent).frame(width: max(3, g.size.width * share))
+                Capsule().fill(r.tone == .warn ? Tone.alarm(r.urgent) : Tone.accent).frame(width: max(3, g.size.width * share)).modifier(Pulse(row: r))
             }
         }
         .frame(height: 3).accessibilityHidden(true)
+    }
+}
+
+/// A row in trouble breathes so the eye finds it: slow and soft when it is only high, quicker and deeper when it is
+/// urgent. Rows that are fine stay still, and so does everything under Reduce Motion.
+struct Pulse: ViewModifier {
+    var row: InfoRow
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    func body(content: Content) -> some View {
+        if row.tone != .warn || still {
+            content
+        } else {
+            let low = row.urgent ? 0.3 : 0.55, half = row.urgent ? 0.5 : 1.2
+            content.phaseAnimator([1.0, low]) { c, o in c.opacity(o) } animation: { _ in .easeInOut(duration: half) }
+        }
     }
 }
 
@@ -240,3 +315,24 @@ struct Bubble: View {
         }
     }
 }
+
+/// What is left of the focus time, drawn as a soft fill behind the countdown that drains from right to left.
+private struct FocusDrain: View {
+    var from: Date, until: Date
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { t in
+            let total = max(until.timeIntervalSince(from), 1), left = min(max(until.timeIntervalSince(t.date) / total, 0), 1)
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Tone.accent.opacity(0.16).frame(width: g.size.width * left)
+                    Tone.accent.frame(width: g.size.width * left, height: 2).frame(maxHeight: .infinity, alignment: .bottom)
+                }
+                .animation(.linear(duration: 1), value: left)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Keeping quiet: as set under How lively, or for a while.
+enum Hush: Equatable { case always, until(Date, from: Date) }

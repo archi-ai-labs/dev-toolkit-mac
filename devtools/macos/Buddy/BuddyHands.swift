@@ -76,7 +76,7 @@ import ScreenCaptureKit
             .filter { !$0.0.isEmpty }
     }
 
-    private static func describe(_ a: NSRunningApplication) -> AgentTarget {
+    static func describe(_ a: NSRunningApplication) -> AgentTarget {
         let n = names(a.localizedName, a.bundleURL)
         return AgentTarget(app: n.first ?? "", otherNames: Array(n.dropFirst()), bundle: a.bundleIdentifier ?? "", own: a.processIdentifier == getpid())
     }
@@ -163,7 +163,7 @@ import ScreenCaptureKit
     }
 
     /// Role and name of the thing pressed. Words inside a button belong to the button, so climb to it.
-    private func fill(_ t: inout AgentTarget, from hit: AXUIElement) {
+    func fill(_ t: inout AgentTarget, from hit: AXUIElement) {
         t.role = AX.get(hit, kAXRoleAttribute) ?? ""
         t.secure = (AX.get(hit, kAXSubroleAttribute) as String?) == (kAXSecureTextFieldSubrole as String)
         var parts = [AX.words(hit)], e = hit

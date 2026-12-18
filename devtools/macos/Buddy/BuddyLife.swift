@@ -317,11 +317,12 @@ import Vision
     /// A walk along the bottom of its screen and back, when nothing else is going on: it steps, bobs and leans, the
     /// window moves with every frame of the screen, and the strip stays where it was.
     private func stroll() {
-        guard let panel, let view, allowed(.stroll) != nil, perchedAt == nil, stepper == nil, view.ticking, view.home == nil, !view.exercising,
+        guard let panel, let view, allowed(.stroll) != nil, !view.quiet, stepper == nil, view.ticking, view.home == nil, !view.exercising,
               chat?.shown != true, let area = panel.screen?.visibleFrame else { return planWalk(BuddyWalk.retry) }
         planWalk()
-        // Only on the ground. Up in the air it stays where it is: walking on nothing looks wrong. Not with Reduce Motion.
-        guard BuddyWalk.grounded(panel.frame, area: area), !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        // Up on a window or in the air it cannot walk, so it does a few pull-ups instead; on the ground, now and then too.
+        if perchedAt != nil || !BuddyWalk.grounded(panel.frame, area: area) || Double.random(in: 0...1) < BuddyWalk.workoutShare { view.workout(); return }
         let start = panel.frame.origin, width = Double(panel.frame.width)
         let toRight = Double(start.x) + width / 2 < Double(area.midX)   // toward the middle of the screen
         let length = BuddyWalk.reach(area: area, pick: .random(in: 0...1)), leg = length / Walking.speed, pause = 1.6

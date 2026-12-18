@@ -4,13 +4,14 @@ import Foundation
 // simple questions about the Mac. Pure.
 
 enum ChatCommand: String, CaseIterable {
-    case new, clear, task, ai, model, offline, help
+    case new, clear, task, focus, ai, model, offline, help
 
     var about: String {
         switch self {
         case .new: L("New conversation", "Cuộc trò chuyện mới")
         case .clear: L("Clear the conversation", "Xoá cuộc trò chuyện")
         case .task: L("Give a task", "Giao việc")
+        case .focus: L("Focus timer: /focus 40, /focus stop", "Hẹn giờ tập trung: /focus 40, /focus stop")
         case .ai: L("Choose the AI", "Chọn AI")
         case .model: L("Choose the model", "Chọn mô hình")
         case .offline: L("Answer without AI", "Trả lời không cần AI")
@@ -23,6 +24,7 @@ enum ChatCommand: String, CaseIterable {
         case .new: []
         case .clear: ["reset"]
         case .task: ["agent"]
+        case .focus: ["timer", "pomodoro"]
         case .ai: ["setup", "connect"]
         case .model: ["models"]
         case .offline: []
@@ -68,6 +70,36 @@ enum BuddyRoute: Equatable {
     /// "kết nối AI": show the ways.
     case setup
     case mac([MacQuestion])
+}
+
+/// Without the model's own judgement (no lookups): an order to do something on the Mac, said plainly. Anything unsure is a
+/// question, and a task still only shows a plan to approve. Pure. Tested in Tests/Buddy.
+/// "/focus 40" → 40 minutes, "/focus" → 25, "/focus stop" → stop (0). nil: not understood.
+enum FocusWords {
+    static func minutes(_ text: String) -> Int? {
+        let rest = text.split(separator: " ", maxSplits: 1).dropFirst().first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
+        if rest.isEmpty { return 25 }
+        if ["stop", "off", "end", "dừng", "tắt", "thôi"].contains(rest) { return 0 }
+        let digits = rest.prefix { $0.isNumber }
+        guard let m = Int(digits), (1...180).contains(m) else { return nil }
+        return m
+    }
+}
+
+enum BuddyIntent {
+    static let verbs = ["mở", "tạo", "đóng", "tắt", "bật", "xoá", "xóa", "di chuyển", "chuyển", "đổi tên", "sắp xếp", "dọn", "gõ", "điền", "gửi", "lưu", "chép", "sao chép", "dán", "thêm", "nén", "giải nén", "cài", "gỡ", "khởi động lại", "chụp",
+                        "open", "create", "make", "close", "quit", "turn on", "turn off", "delete", "remove", "move", "rename", "sort", "clean up", "type", "fill", "send", "save", "copy", "paste", "add", "zip", "unzip", "install", "uninstall", "restart", "take a screenshot"]
+    static let asks = ["?", "làm sao", "làm thế nào", "cách ", "thế nào", "là gì", "bằng gì", "có nên", "có thể", "được không", "tại sao", "vì sao", "ở đâu",
+                       "how ", "what ", "why ", "where ", "which ", "can i", "should i", "is it", "how do"]
+    static let polite = ["hãy ", "giúp tôi ", "giúp mình ", "giúp ", "làm ơn ", "bạn ", "please ", "can you ", "could you ", "go ahead and "]
+
+    static func isTask(_ text: String) -> Bool {
+        var t = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.count >= 4, t.count <= 400, !t.hasPrefix("/") else { return false }
+        if asks.contains(where: { t.contains($0) }) { return false }
+        for _ in 0..<2 { if let p = polite.first(where: { t.hasPrefix($0) }) { t = String(t.dropFirst(p.count)) } }
+        return verbs.contains { t == $0 || t.hasPrefix($0 + " ") }
+    }
 }
 
 enum BuddyRouter {

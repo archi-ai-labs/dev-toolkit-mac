@@ -114,6 +114,11 @@ final class BuddyView: NSView {
 
     private func wake() { movedAt = ProcessInfo.processInfo.systemUptime }
 
+    /// Quiet mode (BuddyEnergy): drowsy when it stands about, no bounce, asleep sooner.
+    var quiet = false { didSet { guard quiet != oldValue else { return }; settled = nil; art.calm = quiet } }
+    /// Focusing with you: it keeps its nose in a book, eyes along the lines, instead of dozing off.
+    var focused = false { didSet { if focused != oldValue { settled = nil } } }
+
     private func tick() {
         guard let window else { return }
         let now = ProcessInfo.processInfo.systemUptime, dt = min(now - last, 0.1)
@@ -138,7 +143,7 @@ final class BuddyView: NSView {
         }
         // A question asked meanwhile comes first: the routine goes on in the background and may be over when it is answered.
         let chatting = mood.map { [.thinking, .working, .asking, .talking, .reading, .scratching, .itching].contains($0) } == true
-        var shown = held ? .carried : walking != nil ? .walking : chatting ? mood! : routine ?? flash?.mood ?? mood ?? IdleMood.pick(distance: hypot(at.x - middle.x, at.y - middle.y), stillFor: now - movedAt)
+        var shown = held ? .carried : walking != nil ? .walking : chatting ? mood! : routine ?? flash?.mood ?? mood ?? (focused ? .reading : nil) ?? IdleMood.pick(distance: hypot(at.x - middle.x, at.y - middle.y), stillFor: now - movedAt, quiet: quiet)
 
         if shown == .thinking { shown = ThinkingScene.pick(after: now - moodAt, turn: max(0, questions)) }
         if shown != drawn { drawnSince = now }
@@ -153,9 +158,10 @@ final class BuddyView: NSView {
         }
         // Nothing moved and the face has settled: most ticks end here.
         let scene = (at, origin, shown, shown == .reading && !calm ? (acting * Beat.glances).rounded(.down) : 0)
-        art.stir(!calm && shown != .sleepy && shown != .carried)
+        art.stir(!calm && !quiet && ![.sleepy, .carried, .walking, .pullUp, .drinking].contains(shown))
         if let s = settled, s == scene, blink == face.blink, step == beat { return }
-        let params = face.params.eased(to: look.character.face(shown), calm ? 1 : Gaze.share(dt: dt, time: 0.11))
+        let want = quiet && shown == .bored ? IdleMood.drowsy(look.character.face(shown)) : look.character.face(shown)
+        let params = face.params.eased(to: want, calm ? 1 : Gaze.share(dt: dt, time: 0.11))
         let k = Gaze.share(dt: dt, time: 0.07)
         let gaze = look.character.eyes.map(BuddyArt.place).enumerated().map { i, eye in
             let target = switch shown {
