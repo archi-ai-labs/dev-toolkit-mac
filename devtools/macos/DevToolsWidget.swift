@@ -1,4 +1,4 @@
-// Dev Tools desktop / Notification Center widget (WidgetKit).
+// Dev Buddy desktop / Notification Center widget (WidgetKit).
 // Widgets cannot host text fields or web views, so this works with buttons and the clipboard:
 //   - live local + UTC clock
 //   - copy the current epoch (s / ms)
@@ -259,7 +259,7 @@ struct DevToolsWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
                 .widgetURL(URL(string: "devtools://timestamp"))
         }
-        .configurationDisplayName("Dev Tools")
+        .configurationDisplayName("Dev Buddy")
         .description("Epoch clock, copy epoch, convert the timestamp on your clipboard.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }

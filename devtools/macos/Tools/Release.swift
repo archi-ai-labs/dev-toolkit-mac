@@ -76,7 +76,7 @@ enum Release {
                     UNNotificationAction(identifier: "update.later", title: L("Later", "Để sau")),
                 ], intentIdentifiers: [])])
                 let c = UNMutableNotificationContent()
-                c.title = L("Dev Tools \(v) is out", "Đã có Dev Tools \(v)")
+                c.title = L("Dev Buddy \(v) is out", "Đã có Dev Buddy \(v)")
                 let summary = UserDefaults.standard.dictionary(forKey: summaryKey)?[Lang.current.rawValue] as? String
                 c.body = summary ?? L("You have \(current).", "Máy này đang dùng \(current).")
                 c.categoryIdentifier = category

@@ -1,11 +1,11 @@
 #!/bin/zsh
-# Installs or updates Dev Tools in one go: checks this Mac, then builds and opens the app.
+# Installs or updates Dev Buddy in one go: checks this Mac, then builds and opens the app.
 # Anything missing is listed at once, each with what to do. Nothing is installed until every check passes.
 set -euo pipefail
 root=${0:A:h}
 typeset -a todo
 
-[[ "$(uname -m)" == arm64 ]] || todo+=("This Mac has an Intel chip. Dev Tools needs Apple Silicon (M1 or later).")
+[[ "$(uname -m)" == arm64 ]] || todo+=("This Mac has an Intel chip. Dev Buddy needs Apple Silicon (M1 or later).")
 macos=$(sw_vers -productVersion)
 (( ${macos%%.*} >= 26 )) || todo+=("macOS $macos is too old, 26 or later is needed. Update in System Settings › General › Software Update.")
 
@@ -40,12 +40,12 @@ export PATH="${node_bin:h}:$PATH"
 "$root/devtools/macos/make-cert.sh" || print -u2 "No signing certificate: macOS will ask for Accessibility again after each update."
 
 log=$(mktemp -t devtools-install)
-print "Building Dev Tools. This takes a few minutes…"
+print "Building Dev Buddy. This takes a few minutes…"
 if ! "$root/devtools/macos/build.sh" >"$log" 2>&1; then
   tail -30 "$log" >&2
   print -u2 "\nThe build stopped. Full log: $log"
   exit 1
 fi
 rm -f "$log"
-print "Done. Dev Tools is open in the menu bar, at the top right of the screen."
-print "To open it later: press ⌘Space and type Dev Tools, or press ⌃⌥T while it is running."
+print "Done. Dev Buddy is open in the menu bar, at the top right of the screen."
+print "To open it later: press ⌘Space and type Dev Buddy, or press ⌃⌥T while it is running."

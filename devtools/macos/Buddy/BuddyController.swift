@@ -44,12 +44,27 @@ enum BuddySettings {
     /// The strip of numbers beside the buddy.
     static var info: Bool { get { d.object(forKey: "buddy.info") as? Bool ?? true } set { d.set(newValue, forKey: "buddy.info") } }
     static var infoItems: [InfoItem] { get { InfoItem.read(d.stringArray(forKey: "buddy.info.items")) } set { d.set(newValue.map(\.rawValue), forKey: "buddy.info.items") } }
+    /// Rows that show only while their number is high.
+    static var infoWait: Set<InfoItem> {
+        get { Set((d.stringArray(forKey: "buddy.info.wait") ?? []).compactMap(InfoItem.init).filter(InfoItem.canWait.contains)) }
+        set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.info.wait") }
+    }
     static var infoStyle: InfoStyle { get { d.string(forKey: "buddy.info.style").flatMap(InfoStyle.init) ?? .line } set { d.set(newValue.rawValue, forKey: "buddy.info.style") } }
     /// Whether it speaks up by itself, and about what.
     static var news: Bool { get { d.object(forKey: "buddy.news") as? Bool ?? true } set { d.set(newValue, forKey: "buddy.news") } }
     static var topics: Set<NewsTopic> { get { NewsTopic.read(d.stringArray(forKey: "buddy.news.topics")) } set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.news.topics") } }
     static let toldKey = "buddy.news.told"
     /// How lively it is: what it does unasked (BuddyEnergy.swift).
+    /// The focus length used last, offered first next time.
+    static var focusMinutes: Int { get { let m = d.integer(forKey: "buddy.focus.minutes"); return (1...180).contains(m) ? m : 25 } set { d.set(newValue, forKey: "buddy.focus.minutes") } }
+    static let focusLengths = [15, 25, 45, 60]
+    /// The quiet length used last, in minutes; 0 is until tomorrow morning.
+    static var quietMinutes: Int { get { let m = d.object(forKey: "buddy.quiet.minutes") as? Int ?? 60; return quietLengths.contains(m) ? m : 60 } set { d.set(newValue, forKey: "buddy.quiet.minutes") } }
+    static let quietLengths = [30, 60, 120, 0]
+    static func quietName(_ m: Int) -> String {
+        m == 0 ? L("until tomorrow morning", "tới sáng mai") : m < 60 ? L("\(m) min", "\(m) phút") : L("\(m / 60) h", "\(m / 60) giờ")
+    }
+    static func quietEnd(_ m: Int) -> Date { m == 0 ? BuddyManners.tomorrowMorning(Date()) : Date().addingTimeInterval(Double(m) * 60) }
     static var energy: BuddyEnergy { get { d.string(forKey: "buddy.energy").flatMap(BuddyEnergy.init) ?? .standard } set { d.set(newValue.rawValue, forKey: "buddy.energy") } }
     /// Ports whose server going up or down it mentions.
     static var ports: [Int] {
@@ -59,6 +74,8 @@ enum BuddySettings {
     /// Sits on top of the front window (lively only). Off until switched on.
     static var perch: Bool { get { d.bool(forKey: "buddy.perch") } set { d.set(newValue, forKey: "buddy.perch") } }
     static var pets: Int { get { d.integer(forKey: "buddy.pets") } set { d.set(newValue, forKey: "buddy.pets") } }
+    /// What the person allowed for good in agent mode (AgentRun.key). Never typed words or anything heavy.
+    static var allowed: [String] { get { d.stringArray(forKey: "buddy.allowed") ?? [] } set { d.set(Array(newValue.suffix(300)), forKey: "buddy.allowed") } }
     /// The reminders you set, kept across launches.
     static var reminders: [BuddyReminder] {
         get { d.data(forKey: "buddy.reminders").flatMap { try? JSONDecoder().decode([BuddyReminder].self, from: $0) } ?? [] }
@@ -102,7 +119,7 @@ enum BuddySettings {
         var picks: [Pick] = []
     }
     struct Pick: Identifiable, Equatable {
-        enum Act: Equatable { case use(String), login(CLITool), key, settings }
+        enum Act: Equatable { case use(String), login(CLITool), key, settings, tasksOn }
         let id = UUID(); var label: String; var act: Act; var main = false
     }
     /// The small panel over the chat that picks the AI, its model and how hard it thinks.
@@ -136,10 +153,19 @@ enum BuddySettings {
     @Published var modelsTick = 0
 
     let hands = MacHands()
+    /// Twin: the same rules, working beside the person instead of with their mouse and keyboard.
+    lazy var twin = TwinHands(base: hands)
+    /// The task that runs works as Twin.
+    @Published var twinRun = false
+    /// The button that shows what Twin made, and the window it shows.
+    private var twinResult: (id: ActionOffer.ID, at: (pid: pid_t, window: CGWindowID, app: String))?
+    var onTwinMood: (Mood?) -> Void = { _ in }
     /// Talking instead of typing; the words land in `draft`, after what was already there.
     let voice: BuddyVoice
     private var voiceBase = ""
     var readKey: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
+    /// The same without Touch ID or a Keychain dialog: for reads nobody clicked for (the model list).
+    var readKeyQuietly: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
     /// The Mac's numbers as the strip has them, for answers with no AI.
     var readings: () -> BuddyReading = { BuddyReading() }
     var onAddKey: () -> Void = {}
@@ -148,7 +174,7 @@ enum BuddySettings {
     /// The task began or ended: Esc is taken only in between.
     var onTask: (Bool) -> Void = { _ in }
     var onGrowth: () -> Void = {}
-    /// The system prompt, built anew for every question: the readings change. `looks`: this answer has the Dev Tools tools.
+    /// The system prompt, built anew for every question: the readings change. `looks`: this answer has the Dev Buddy tools.
     var prompt: (_ looks: Bool) -> String = { ChatProviders.persona(tasks: false, looks: $0) }
     /// Runs one checked lookup (BuddyLookup).
     var lookup: (ToolCall) async -> (text: String, error: Bool) = { _ in ("", true) }
@@ -201,10 +227,10 @@ enum BuddySettings {
     /// The text of the conversation goes along to the new model, except out of this Mac: what was said to a model here was
     /// said on the promise that it stays here.
     func choose(provider pick: String) {
-        guard free else { return }
+        if !free { stop() }   // picking another AI mid-answer stops the answer instead of doing nothing
         let before = provider
         provider = ChatProviders.find(pick); BuddySettings.provider = provider.pick; keyName = BuddySettings.keyName(provider.id)
-        if !provider.canAct { mode = .talk }
+        if !canTask { mode = .talk }
         if let m = (provider as? ToolProvider)?.model ?? (provider as? GroqProvider)?.model ?? (provider as? ClaudeProvider)?.model.rawValue ?? (provider as? LocalProvider)?.model {
             BuddySettings.setLastModel(m, provider.id)
         }
@@ -238,7 +264,7 @@ enum BuddySettings {
 
     func choose(key name: String?) { BuddySettings.setKeyName(name, provider.id); keyName = name }
 
-    func checkAccess() { granted = (ScreenAccess.granted, AXIsProcessTrusted()) }
+    func checkAccess() { granted = (Permissions.granted(.screen), Permissions.granted(.accessibility)) }
 
     /// Return in the box, or the send button.
     func send() {
@@ -268,16 +294,20 @@ enum BuddySettings {
         }
         guard ready else { return }
         draft = ""
+        // One box for both. With lookups, Claude tells a task from a question itself (do_on_mac); without them, a plain order does.
+        if mode == .talk, canTask, !(provider is ClaudeProvider && BuddySettings.knowsMac), BuddyIntent.isTask(text) { mode = .task }
         ask(text)
     }
     /// Reads a reminder in what you wrote and sets it: the answer to show, or nil when it is not one.
     var remind: ((String) -> String?)?
+    /// Starts the focus timer for so many minutes, or stops it (nil).
+    var onFocus: ((Int?) -> Void)?
 
     /// Asks the question that got no answer once more, in place of the failed try.
     func again() {
         guard free, ready, let m = missed, let from = lines.lastIndex(where: { $0.who == .me }) else { return }
         lines.removeSubrange(from...)
-        if m.mode == .talk || agentOn && provider.canAct { mode = m.mode }
+        if m.mode == .talk || canTask { mode = m.mode }
         ask(m.text)
     }
 
@@ -287,6 +317,13 @@ enum BuddySettings {
         say(.me, text)
         busy = true; onMood(.thinking, nil)
         work = Task {
+            // A task while chatting with another AI: Claude plans it, with the Claude key from the Vault.
+            if mode == .task, !(provider is ClaudeProvider), let name = BuddySettings.keyName("claude") {
+                let key: String? = await withCheckedContinuation { c in readKey(name) { c.resume(returning: $0) } }
+                if Task.isCancelled { return }
+                guard let key else { return end(L("Couldn't read \(name) from the Vault.", "Không đọc được \(name) từ Két."), missed: text) }
+                return await plan(text, key)
+            }
             if let t = provider as? ToolProvider { return await runTool(text, t) }
             if !provider.needsKey { return await talk(text, "") }
             guard let keyName else { return end(nil) }
@@ -325,6 +362,7 @@ enum BuddySettings {
     func press(_ id: ActionOffer.ID) {
         guard let i = lines.firstIndex(where: { $0.actions.contains { $0.id == id } }), let j = lines[i].actions.firstIndex(where: { $0.id == id }),
               lines[i].actions[j].state == .open else { return }
+        if let t = twinResult, t.id == id { TwinHands.show(t.at); lines[i].actions[j].state = .done; return }
         lines[i].actions[j].state = perform(lines[i].actions[j])
     }
 
@@ -365,6 +403,7 @@ enum BuddySettings {
         busy = false
         if let note { say(.note, note) }
         if let text, note != nil { missed = (text, mode); lines[lines.count - 1].again = true }
+        if run == nil { mode = .talk }
         onMood(nil, flash)
         keep()
     }
@@ -482,8 +521,13 @@ enum BuddySettings {
             case .new: startOver()
             case .clear: clear()
             case .task:
-                if agentOn, provider.canAct { mode = .task } else {
-                    reply(L("Tasks need Claude with an API key, and Give a task switched on in Settings.", "Giao việc cần Claude (khoá API) và bật Giao việc trong Cài đặt."))
+                // "/task open Downloads": a task for sure, without waiting for the AI to tell.
+                let rest = text.split(separator: " ", maxSplits: 1).dropFirst().first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+                if canTask {
+                    if rest.isEmpty || !ready && provider.canAct { reply(L("Type /task and what to do. Or just say it: I tell a task from a question.", "Gõ /task kèm việc cần làm. Hoặc cứ nói thẳng, tôi tự phân biệt việc với câu hỏi.")) }
+                    else { mode = .task; ask(rest) }
+                } else {
+                    say(.me, text); cannotTask()
                 }
             case .ai:
                 // "/ai other localhost:1234 qwen3": a server that speaks the OpenAI format.
@@ -494,6 +538,13 @@ enum BuddySettings {
                 }
                 say(.me, text); setup()
             case .model: picker = .model
+            case .focus:
+                say(.me, text)
+                switch FocusWords.minutes(text) {
+                case nil: reply(L("Say how many minutes, 1 to 180: /focus 40", "Cho mình số phút, từ 1 tới 180: /focus 40"))
+                case 0?: onFocus?(nil); reply(L("Focus timer stopped.", "Đã dừng hẹn giờ tập trung."))
+                case let m?: onFocus?(m); reply(L("Focusing for \(m) minutes. The countdown is beside me; I keep tips for later.", "Tập trung \(m) phút. Đồng hồ ở cạnh mình, mẹo vặt để sau nhé."))
+                }
             case .offline: use("offline", said: text)
             case .help: say(.me, text); reply(OfflineAnswer.help)
             }
@@ -549,7 +600,8 @@ enum BuddySettings {
     func use(_ id: String, said: String? = nil) {
         if let said { say(.me, said) }
         if id == "setup" { return setup() }
-        guard free, let c = Connection.all.first(where: { $0.id == id }) else { return }
+        if !free { stop() }   // another AI mid-answer: the answer stops, the pick goes through
+        guard let c = Connection.all.first(where: { $0.id == id }) else { return }
         let last = BuddySettings.lastModel(id)
         switch c.kind {
         case .tool(let t):
@@ -604,10 +656,23 @@ enum BuddySettings {
         case .login(let t): Self.signIn(t)
         case .key: onAddKey()
         case .settings: openSettings()
+        case .tasksOn:
+            BuddySettings.agent = true; agentOn = true
+            reply(L("Done. Just say what to do.", "Xong. Cứ nói việc cần làm."))
+        }
+    }
+    /// Tasks are planned by Claude with your Claude key, whichever AI you chat with.
+    var canTask: Bool { agentOn && (provider.canAct || BuddySettings.keyName("claude") != nil) }
+    /// Why a task cannot be given now, with the one button that fixes it.
+    private func cannotTask() {
+        if !agentOn {
+            reply(L("Giving tasks is off.", "Giao việc đang tắt."), picks: [Pick(label: L("Turn it on", "Bật giao việc"), act: .tasksOn, main: true)])
+        } else {
+            reply(L("Tasks are planned by Claude: add a Claude key once.", "Việc do Claude lập kế hoạch: thêm khoá Claude một lần."), picks: [Pick(label: L("Add a key", "Thêm khoá"), act: .key, main: true)])
         }
     }
 
-    /// Opens Terminal with the tool's own sign-in: Dev Tools never sees the password or the token.
+    /// Opens Terminal with the tool's own sign-in: Dev Buddy never sees the password or the token.
     static func signIn(_ t: CLITool) {
         guard let path = t.path() else { return }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("devtools-\(t.rawValue)-login.command")
@@ -712,8 +777,10 @@ enum BuddySettings {
     /// Groq's models, read with the chosen key.
     func checkGroq() {
         guard provider is GroqProvider, let keyName else { modelsAsked.remove("groq"); return }
-        readKey(keyName) { [weak self] key in
-            guard let key, key.hasPrefix("gsk_") else { return }
+        readKeyQuietly(keyName) { [weak self] key in
+            // Locked (needs Touch ID): ask again next time the list opens, by then a send may have unlocked it.
+            guard let key else { self?.modelsAsked.remove("groq"); return }
+            guard key.hasPrefix("gsk_") else { return }
             var r = URLRequest(url: URL(string: GroqProvider.base + "/models")!, timeoutInterval: 10)
             r.setValue("Bearer \(key)", forHTTPHeaderField: "authorization")
             Task { [weak self] in
@@ -742,7 +809,7 @@ enum BuddySettings {
 
     // MARK: Talking with lookups (Claude, while "knows the Mac" is on)
 
-    /// One question answered in rounds: the model may look things up in Dev Tools and offer buttons, then answers.
+    /// One question answered in rounds: the model may look things up in Dev Buddy and offer buttons, then answers.
     /// Each lookup is a step shown above the answer. Only the words go into the talk kept for later questions.
     /// The answer's line is found by its id at every change: Stop or a new page may move or remove it meanwhile.
     private func look(_ text: String, _ key: String, _ claude: ClaudeProvider) async {
@@ -753,7 +820,8 @@ enum BuddySettings {
         func edit(_ change: (inout Line) -> Void) { if let i = lines.firstIndex(where: { $0.id == mine }) { change(&lines[i]) } }
         func here() -> Line? { lines.first { $0.id == mine } }
         edit { $0.looking = true }
-        var said = "", note: String?, bad = false, shownAt = 0.0, thought = "", talking = false
+        var said = "", note: String?, bad = false, shownAt = 0.0, thought = "", talking = false, handoff: String?
+        let acting = agentOn && claude.canAct
         func show(_ force: Bool = false) {
             let now = ProcessInfo.processInfo.systemUptime
             guard force || now - shownAt > 0.066 else { return }
@@ -763,7 +831,7 @@ enum BuddySettings {
         rounds: while true {
             var s = ClaudeStream(), thoughtAt = 0.0, words = "", thinking = false
             do {
-                let (bytes, response) = try await ClaudeBrain.session.bytes(for: try claude.lookRequest(round.messages, key: key, system: system, last: round.last))
+                let (bytes, response) = try await ClaudeBrain.session.bytes(for: try claude.lookRequest(round.messages, key: key, system: system, last: round.last, acting: acting))
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if status != 200 {
                     var body = Data()
@@ -772,7 +840,7 @@ enum BuddySettings {
                     settle()   // an answer with nothing in it yet goes away
                     // A request the API does not take with lookups is answered once without them, rather than not at all.
                     if status == 400, round.round == 0 {
-                        say(.note, L("Couldn't look things up in Dev Tools this time, so this answer has none.", "Lần này không tra được Dev Tools, nên câu trả lời không có tra cứu."))
+                        say(.note, L("Couldn't look things up in Dev Buddy this time, so this answer has none.", "Lần này không tra được Dev Buddy, nên câu trả lời không có tra cứu."))
                         return await talk(text, key)
                     }
                     let why = claude.problem(status: status, body: body)
@@ -810,6 +878,10 @@ enum BuddySettings {
             case .cut: note = L("The answer was cut off because it got too long.", "Câu trả lời bị cắt vì quá dài."); break rounds
             case .stopped(let why): note = why; bad = true; break rounds
             case .look:
+                // Something to do, not a question: no lookups, the plan comes next.
+                if acting, let t = s.calls.lazy.compactMap({ c -> String? in
+                    if case .success(.task(let t)) = BuddyTools.read(name: c.name, input: c.input, home: NSHomeDirectory()) { return t } else { return nil }
+                }).first { handoff = t; break rounds }
                 var results: [String: (text: String, error: Bool)] = [:]
                 for c in s.calls {
                     func step(_ change: (inout ToolStep) -> Void) { edit { l in if let k = l.steps.firstIndex(where: { $0.id == c.id }) { change(&l.steps[k]) } } }
@@ -839,6 +911,12 @@ enum BuddySettings {
                 }
                 round.answered(s, results: results)
             }
+        }
+        if let task = handoff {
+            edit { l in l.looking = false; l.text = BuddyMarks.split(said).shown; for i in l.steps.indices { l.steps[i].state = .done } }
+            lines.removeAll { $0.id == mine && $0.text.isEmpty }
+            mode = .task
+            return await plan(task, key)
         }
         let (words, changes) = BuddyMarks.split(said), offered = bad ? [] : changes
         edit { $0.looking = false; $0.text = words; $0.offers = offered.map { Offer(change: $0) } }
@@ -876,7 +954,7 @@ enum BuddySettings {
     }
 
     private func offer(_ task: String, _ p: AgentPlan, _ key: String, _ model: ClaudeModel) {
-        begin(AgentRun(task: task, plan: p, brain: ClaudeBrain(key: key, model: model), hands: hands))
+        begin(AgentRun(task: task, plan: p, brain: ClaudeBrain(key: key, model: model), hands: hands, memory: SavedMemory()))
     }
 
     /// Shows the plan and waits for the approval.
@@ -888,10 +966,12 @@ enum BuddySettings {
     }
 
     /// The single approval.
-    func approve() {
+    func approve(twin on: Bool = false) {
         guard let run, run.state == .ready else { return }
         checkAccess()
         guard granted.screen, granted.control, agentOn else { return }
+        if on { twin.reset(); run.use(twin) }
+        twinRun = on
         onTask(true)
         run.approve()
     }
@@ -900,28 +980,42 @@ enum BuddySettings {
         tick += 1
         switch r.state {
         case .ready: break
-        case .running: onMood(.working, nil)
-        case .waiting: onMood(.asking, nil); onGrowth()
+        case .running: twinRun ? onTwinMood(.working) : onMood(.working, nil)
+        case .waiting: onMood(.asking, nil); onGrowth(); if twinRun { onTwinMood(.asking) }
         case .ended(let e):
-            run = nil; onTask(false)
+            run = nil; onTask(false); twinRun = false; mode = .talk
             let (text, mood): (String, Mood?) = switch e {
             case .done(let s): (s.isEmpty ? L("Done.", "Xong rồi.") : s, .happy)
             case .stopped: (L("Stopped. Nothing more will be done.", "Đã dừng, tôi không làm gì thêm."), nil)
             case .limit(let s), .failed(let s): (s + L(" Finished \(r.step) of \(r.plan.steps.count) steps.", " Xong \(r.step)/\(r.plan.steps.count) bước."), .worried)
             }
             remember(r.task, text)
-            if case .done = e { say(.buddy, text); onMood(nil, mood); keep() } else { end(text, flash: mood) }
+            if case .done = e {
+                say(.buddy, text)
+                if r.hands === twin, let at = twin.result {
+                    let o = ActionOffer(kind: .app, target: at.app, label: L("Open the result", "Mở kết quả"))
+                    lines[lines.count - 1].actions = [o]; twinResult = (o.id, at)
+                }
+                onMood(nil, mood); keep()
+            } else { end(text, flash: mood) }
         }
     }
 
     func refresh() { tick += 1 }
 }
 
+/// "Always allow", kept in the settings until Forget.
+final class SavedMemory: AgentMemory {
+    func knows(_ key: String) -> Bool { BuddySettings.allowed.contains(key) }
+    func keep(_ key: String) { if !knows(key) { BuddySettings.allowed.append(key) } }
+}
+
 /// Owns the windows. Nothing exists while the switch is off: no window, no timer, no hotkey.
 @MainActor final class BuddyController: NSObject {
     private var panel: BuddyPanel?, view: BuddyView?, talk: ChatPanel?, chat: BuddyChat?
+    private var mini: BuddyPanel?
     private var watcher: NSObjectProtocol?, escape: HotKey?, clock: Timer?, talkKey: HotKey?
-    /// Hold to talk, from anywhere. Shown in the chat only when Dev Tools got it.
+    /// Hold to talk, from anywhere. Shown in the chat only when Dev Buddy got it.
     static let talkKeyName = "⌃⌥V"
     private var options: MenuPanel?, optionsWatch: [Any] = [], optionsLeft: NSObjectProtocol?, optionsFromChat = false
     var readKey: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
@@ -1078,6 +1172,7 @@ enum BuddySettings {
     func set(agent: Bool) { BuddySettings.agent = agent; apply(); onChange() }
     func set(info on: Bool) { BuddySettings.info = on; showInfo() }
     func set(infoItems items: [InfoItem]) { BuddySettings.infoItems = items; showInfo() }
+    func set(infoWait items: Set<InfoItem>) { BuddySettings.infoWait = items; showInfo() }
     func set(infoStyle style: InfoStyle) { BuddySettings.infoStyle = style; showInfo() }
     func set(news on: Bool) { BuddySettings.news = on; if !on { company?.dismiss() }; onChange() }
     func set(topics: Set<NewsTopic>) { BuddySettings.topics = topics; onChange() }
@@ -1107,6 +1202,7 @@ enum BuddySettings {
         l.showChat = { [weak self] in self?.showChat(focus: true) }
         l.onChange = { [weak self] in self?.onChange() }
         c.remind = { [weak l] in l?.remind($0) }
+        c.onFocus = { [weak l] in l?.focus(minutes: $0) }
         life = l
         v.onCarry = { [weak b, weak l] _ in b?.place(); l?.carried() }
         v.onMoved = { [weak self] to in
@@ -1114,6 +1210,7 @@ enum BuddySettings {
             self?.company?.place(); self?.placeChat()
         }
         c.readKey = { [weak self] name, done in if let self { self.readKey(name, done) } else { done(nil) } }
+        c.readKeyQuietly = { name, done in VaultMemory.quietSecret(name, done: done) }
         c.readings = { [weak b] in b?.now() ?? BuddyReading() }
         c.onAddKey = { [weak self] in self?.addKey() }
         c.openSettings = { [weak self] in self?.openSettings() }
@@ -1126,6 +1223,7 @@ enum BuddySettings {
         c.change = { [weak self] in self?.take($0) }
         c.hands.stepAside = { [weak self] points in self?.stepAside(points) ?? {} }
         c.hands.holdEscape = { [weak self] on in self?.hold(escape: on) }
+        c.onTwinMood = { [weak self] m in (self?.mini?.contentView as? BuddyView)?.mood = m }
         panel = p; view = v; chat = c; company = b
         talkKey = HotKey(id: 42, keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(controlKey | optionKey),
                          released: { [weak self] in MainActor.assumeIsolated { self?.chat?.voice.release() } }) { [weak self] in
@@ -1145,7 +1243,7 @@ enum BuddySettings {
 
     func stop() {
         guard panel != nil else { return }
-        closeOptions(); chat?.shutDown(); task(false); talkKey = nil
+        closeOptions(); chat?.shutDown(); task(false); hideMini(); talkKey = nil
         view?.setTicking(false); chat?.shown = false
         if let watcher { NotificationCenter.default.removeObserver(watcher) }
         NotificationCenter.default.removeObserver(self)
@@ -1166,12 +1264,15 @@ enum BuddySettings {
     // MARK: The task: Esc and getting out of the way
 
     private func task(_ on: Bool) {
-        hold(escape: on)
-        on ? chat?.hands.touch.watch() : chat?.hands.touch.unwatch()
+        // Twin works beside the person: their mouse, keyboard and Esc stay theirs; a tiny buddy shows it at work.
+        let twin = on && chat?.twinRun == true
+        hold(escape: on && !twin)
+        on && !twin ? chat?.hands.touch.watch() : chat?.hands.touch.unwatch()
+        twin ? showMini() : hideMini()
         clock?.invalidate(); clock = nil
         guard on else { return }
         // Give the keyboard back to the app the task is about.
-        if let talk { talk.orderOut(nil); talk.orderFrontRegardless() }
+        if !twin, let talk { talk.orderOut(nil); talk.orderFrontRegardless() }
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.chat?.refresh() } }
         RunLoop.main.add(t, forMode: .common)
         clock = t
@@ -1180,7 +1281,28 @@ enum BuddySettings {
     private func hold(escape on: Bool) {
         escape = nil   // releases the key first
         if on { escape = HotKey(id: 41, keyCode: UInt32(kVK_Escape), modifiers: 0) { [weak self] in MainActor.assumeIsolated { self?.chat?.stop() } } }
-        if on { chat?.escapeWorks = escape != nil }
+        chat?.escapeWorks = escape != nil
+    }
+
+    /// The twin: a tiny copy beside the buddy while a Twin task runs. Clicks go through it.
+    private func showMini() {
+        guard mini == nil, let panel else { return }
+        let zoom: CGFloat = BuddySettings.size == .large ? 0.5 : 0.25
+        let size = CGSize(width: BuddyArt.size.width * zoom, height: BuddyArt.size.height * zoom)
+        let p = BuddyPanel(), v = BuddyView(frame: CGRect(origin: .zero, size: BuddyArt.size))
+        p.contentView = v
+        v.look = BuddySettings.look; v.zoom = zoom
+        p.setContentSize(size); p.ignoresMouseEvents = true
+        let f = panel.frame, room = panel.screen?.visibleFrame ?? f
+        p.setFrameOrigin(CGPoint(x: f.minX - size.width >= room.minX ? f.minX - size.width + 6 : f.maxX - 6, y: f.minY))
+        v.mood = .working; v.setTicking(true)
+        p.orderFrontRegardless()
+        mini = p
+    }
+
+    private func hideMini() {
+        (mini?.contentView as? BuddyView)?.setTicking(false)
+        mini?.close(); mini = nil
     }
 
     private func stepAside(_ points: [CGPoint]) -> () -> Void {
@@ -1215,7 +1337,7 @@ enum BuddySettings {
     }
 
     private func chatView(_ chat: BuddyChat) -> NSView {
-        NSHostingView(rootView: BuddyChatView(
+        ChatHost(rootView: BuddyChatView(
             chat: chat, close: { [weak self] in self?.closeChat() }, act: { [weak self] in self?.company?.act() }, dismiss: { [weak self] in self?.company?.dismiss() },
             options: { [weak self] in self?.openOptions(chatOnly: true) }, addKey: { [weak self] in self?.addKey() },
             models: { [weak self] in self?.openOptions(.model, chatOnly: true) }, pick: { [weak self] in self?.set(look: $0) }, choose: { [weak self] in self?.company?.pick($0) })
@@ -1319,7 +1441,9 @@ enum BuddySettings {
         case .main:
             var out: [MenuSection] = [], go: [MenuEntry] = []
             if !chatOnly { go.append(action("chat", L("Chat", "Trò chuyện"), icon: "bubble.left") { $0.open(.talk) }) }
-            if chat.agentOn { go.append(action("task", L("Give a task…", "Giao việc…"), icon: "checklist", enabled: free && chat.provider.canAct) { $0.open(.task) }) }
+            if chat.agentOn, !BuddySettings.allowed.isEmpty {
+                go.append(action("forget", L("Forget what I may always do", "Quên các quyền đã cho"), icon: "hand.raised.slash", enabled: free) { _ in BuddySettings.allowed = [] })
+            }
             if !go.isEmpty { out.append(MenuSection(id: "go", entries: go)) }
             if !chatOnly {
                 out.append(MenuSection(id: "size", title: L("Size", "Cỡ"), layout: .segments, entries: BuddySize.allCases.map { s in
@@ -1336,13 +1460,19 @@ enum BuddySettings {
                 if let until = company?.snoozedUntil {
                     calm.append(action("wake", L("Speak again (quiet until \(Self.clock(until)))", "Nói lại (đang im tới \(Self.clock(until)))"), icon: "speaker.wave.2") { $0.snooze(until: nil) })
                 } else {
-                    calm.append(action("snooze", L("Quiet for an hour", "Im lặng 1 giờ"), icon: "moon") { $0.snooze(until: Date().addingTimeInterval(3600)) })
+                    // One row: a click keeps quiet for the usual length, the arrow picks another.
+                    let q = BuddySettings.quietMinutes
+                    calm.append(MenuEntry(id: "snooze", title: L("Quiet ", "Im lặng ") + BuddySettings.quietName(q), icon: "moon", more: .quiet,
+                                          run: { [weak self] in self?.snooze(until: BuddySettings.quietEnd(q)) }))
                 }
                 if let until = life?.focusUntil {
                     let left = max(1, Int((until.timeIntervalSinceNow / 60).rounded(.up)))
                     calm.append(action("focus.stop", L("Stop focusing (\(left) min left)", "Dừng tập trung (còn \(left) phút)"), icon: "timer") { $0.focus(minutes: nil) })
                 } else {
-                    calm.append(action("focus", L("Focus for 25 minutes", "Tập trung 25 phút"), icon: "timer") { $0.focus(minutes: 25) })
+                    // One click starts the usual length; the length is changed one row down, only when wanted.
+                    let m = BuddySettings.focusMinutes
+                    calm.append(MenuEntry(id: "focus", title: L("Focus \(m) min", "Tập trung \(m) phút"), icon: "timer", more: .focus,
+                                          run: { [weak self] in self?.focus(minutes: m) }))
                 }
                 if let n = life?.reminders.count, n > 0 {
                     calm.append(MenuEntry(id: "plans", title: L("Your reminders", "Lời hẹn"), detail: "\(n)", icon: "alarm", kind: .open(.plans)))
@@ -1352,8 +1482,7 @@ enum BuddySettings {
             var more = [
                 action("looks", L("Change character…", "Đổi nhân vật…"), icon: "face.smiling", enabled: chat.run == nil) { $0.openLooks() },
                 MenuEntry(id: "theme", title: L("Look", "Giao diện"), detail: BuddyTheme.now.name, icon: "paintpalette", kind: .open(.theme)),
-                MenuEntry(id: "model", title: L("Model", "Model"), detail: chat.provider.name, icon: "cpu", kind: .open(.model)),
-            ]
+            ]   // the AI and model are chosen at the top of the chat
             if chat.provider.needsKey {
                 more.append(MenuEntry(id: "key", title: L("\(chat.provider.company) API key", "Khoá API \(chat.provider.company)"),
                                       detail: chat.keyName ?? L("None chosen", "Chưa chọn"), icon: "key", kind: .open(.key)))
@@ -1419,6 +1548,16 @@ enum BuddySettings {
                 }))
             }
             return out
+        case .quiet:
+            return [MenuSection(id: "quiet.lengths", entries: BuddySettings.quietLengths.map { m in
+                pick("quiet.\(m)", BuddySettings.quietName(m), m == BuddySettings.quietMinutes) { BuddySettings.quietMinutes = m; $0.snooze(until: BuddySettings.quietEnd(m)) }
+            })]
+        case .focus:
+            // One list of lengths; the one used last is ticked and kept for next time.
+            return [MenuSection(id: "focus.lengths", entries: BuddySettings.focusLengths.map { m in
+                pick("focus.\(m)", m < 60 ? L("\(m) minutes", "\(m) phút") : m % 60 == 0 ? L("\(m / 60) hour" + (m == 60 ? "" : "s"), "\(m / 60) giờ") : L("\(m / 60) h \(m % 60) min", "\(m / 60) giờ \(m % 60) phút"),
+                     m == BuddySettings.focusMinutes) { BuddySettings.focusMinutes = m; $0.focus(minutes: m) }
+            }), MenuSection(id: "focus.more", entries: [MenuEntry(id: "focus.hint", title: L("Other: /focus 40 in the chat", "Khác: gõ /focus 40"), icon: "keyboard", enabled: false)])]
         case .plans:
             let items = life?.reminders ?? []
             return [MenuSection(id: "plans.list", title: L("Click one to remove it", "Bấm vào một lời hẹn để xoá"), entries: items.map { r in
@@ -1578,6 +1717,7 @@ enum BuddyCatalog {
         return ["info": BuddySettings.info, "news": BuddySettings.news, "most": InfoItem.most, "style": BuddySettings.infoStyle.rawValue,
                 "size": BuddySettings.size.rawValue, "sizes": BuddySize.allCases.map { ["id": $0.rawValue, "name": $0.name] },
                 "items": InfoItem.allCases.map { ["id": $0.rawValue, "name": $0.name, "on": items.contains($0)] as [String: Any] },
+                "wait": InfoItem.canWait.filter(items.contains).map { ["id": $0.rawValue, "name": $0.name, "on": BuddySettings.infoWait.contains($0)] as [String: Any] },
                 "styles": InfoStyle.allCases.map { ["id": $0.rawValue, "name": $0.name, "about": $0.about] },
                 "topics": NewsTopic.allCases.map { ["id": $0.rawValue, "name": $0.name, "on": topics.contains($0)] as [String: Any] },
                 "theme": BuddySettings.theme.rawValue, "themes": BuddyTheme.allCases.map { ["id": $0.rawValue, "name": $0.name, "about": $0.about] },

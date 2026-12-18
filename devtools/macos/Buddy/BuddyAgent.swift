@@ -27,6 +27,28 @@ struct AgentProblem: Error, Equatable { var text: String }
     /// Throws HandsOff when the person takes over halfway.
     func perform(_ action: AgentAction) async throws
     var touch: UserTouch { get }
+    /// The apps the task may use, each time the list changes. Hands that work beside the person look only at these.
+    func working(in apps: [String])
+    /// Told to the model with the plan: how these hands see and act. nil: the whole screen, the real mouse and keyboard.
+    var note: String? { get }
+}
+
+extension AgentHands {
+    func working(in apps: [String]) {}
+    var note: String? { nil }
+}
+
+/// What the person allowed for good ("Always allow"): a button in an app, or an app outside the plan.
+protocol AgentMemory: AnyObject {
+    func knows(_ key: String) -> Bool
+    func keep(_ key: String)
+}
+
+/// Kept for the life of the object only; the app keeps them in its settings.
+final class PlainMemory: AgentMemory {
+    private(set) var keys = Set<String>()
+    func knows(_ key: String) -> Bool { keys.contains(key) }
+    func keep(_ key: String) { keys.insert(key) }
 }
 
 @MainActor protocol AgentBrain: AnyObject {
@@ -49,7 +71,7 @@ struct AgentProblem: Error, Equatable { var text: String }
         case plan(AgentPlan, why: String)           // yes: the new plan replaces the old one
         case question(String)                       // answered in words
     }
-    enum Answer: Equatable { case yes, no, text(String) }
+    enum Answer: Equatable { case yes, always, no, text(String) }
     enum End: Equatable { case done(String), stopped, limit(String), failed(String) }
     enum State: Equatable { case ready, running, waiting(Ask), ended(End) }
 
@@ -61,7 +83,8 @@ struct AgentProblem: Error, Equatable { var text: String }
     private(set) var now = ""                       // the last thing done, for the status line
     var onChange: () -> Void = {}
 
-    private let brain: AgentBrain, hands: AgentHands, clock: () -> Double
+    private let brain: AgentBrain, clock: () -> Double
+    private(set) var hands: AgentHands
     private let permit = AgentPermit()
     private var messages: [[String: Any]] = []
     private var map: ScreenMap?
@@ -72,8 +95,29 @@ struct AgentProblem: Error, Equatable { var text: String }
     private var stopping = false
     private var work: Task<Void, Never>?
 
-    init(task: String, plan: AgentPlan, brain: AgentBrain, hands: AgentHands, clock: @escaping () -> Double = { ProcessInfo.processInfo.systemUptime }) {
-        self.task = task; self.plan = plan; self.brain = brain; self.hands = hands; self.clock = clock
+    private let memory: AgentMemory
+    /// The question on screen may be answered "Always allow".
+    private(set) var remembers = false
+
+    init(task: String, plan: AgentPlan, brain: AgentBrain, hands: AgentHands, memory: AgentMemory = PlainMemory(),
+         clock: @escaping () -> Double = { ProcessInfo.processInfo.systemUptime }) {
+        self.task = task; self.plan = plan; self.brain = brain; self.hands = hands; self.memory = memory; self.clock = clock
+    }
+
+    /// What an "Always allow" would stand for. nil: asked every time. Typed words, anything heavy (send, delete, buy)
+    /// and anything unnamed are never remembered.
+    static func key(for action: AgentAction, _ targets: [AgentTarget]) -> String? {
+        let kind: String
+        switch action {
+        case .click(_, let b, let n, let m): kind = "click \(b.rawValue) \(n) " + m.map(\.rawValue).sorted().joined(separator: "+")
+        case .drag: kind = "drag"
+        case .key(let k, _): kind = "key " + k.label
+        default: return nil
+        }
+        guard !targets.isEmpty, targets.allSatisfy({ t in
+            t.readable && !t.label.isEmpty && !t.secure && !t.own && !t.bundle.isEmpty && !AgentGuard.heavy(t.label) && !AgentGuard.heavy(t.defaultButton)
+        }) else { return nil }
+        return "do|" + kind + "|" + targets.map { "\($0.bundle)|\($0.role)|\($0.label)" }.joined(separator: "|")
     }
 
     /// Working time only: the clock stands still while the person reads a question.
@@ -91,6 +135,9 @@ struct AgentProblem: Error, Equatable { var text: String }
     }
 
     // MARK: The person's side
+
+    /// Other hands for the same plan (Twin), only before the approval.
+    func use(_ h: AgentHands) { if state == .ready, work == nil { hands = h } }
 
     /// The one approval. Everything before this call is words only.
     func approve() {
@@ -141,7 +188,8 @@ struct AgentProblem: Error, Equatable { var text: String }
     }
 
     private func loop() async throws {
-        messages = [AgentAPI.opening(task: task, plan: plan)]
+        hands.working(in: plan.apps)
+        messages = [AgentAPI.opening(task: task, plan: plan, note: hands.note)]
         var idle = 0
         for _ in 0..<Self.maxTurns {
             try guardLimits()
@@ -205,11 +253,14 @@ struct AgentProblem: Error, Equatable { var text: String }
     }
 
     /// Pauses the task, the clock and the right to look at the screen until the person answers.
-    private func ask(_ a: Ask) async throws -> Answer {
+    private func ask(_ a: Ask, remember key: String? = nil) async throws -> Answer {
         try guardLimits()
         spent = seconds; permit.live = false
-        let got: Answer? = await withCheckedContinuation { waiter = $0; state = .waiting(a) }
-        guard let got, !stopping else { throw Halt(end: .stopped) }
+        remembers = key != nil
+        let raw: Answer? = await withCheckedContinuation { waiter = $0; state = .waiting(a) }
+        remembers = false
+        guard var got = raw, !stopping else { throw Halt(end: .stopped) }
+        if got == .always { if let key { memory.keep(key) }; got = .yes }
         since = clock(); permit.live = true; state = .running
         checked = false                             // anything may have changed meanwhile
         hands.touch.clear()
@@ -247,11 +298,11 @@ struct AgentProblem: Error, Equatable { var text: String }
                 guard !new.steps.isEmpty, new.steps.count <= AgentPlan.maxSteps, !new.apps.isEmpty else { return fail("Give 1 to \(AgentPlan.maxSteps) steps and the apps they need.") }
                 if let why = Self.problem(with: new, hands: hands) { return fail(why) }
                 guard try await ask(.plan(new, why: text("why"))) == .yes else { throw Halt(end: .stopped) }
-                plan = new; step = 0; failures = 0; onChange()
+                plan = new; step = 0; failures = 0; hands.working(in: plan.apps); onChange()
                 return Self.result(c, "The user approved the new plan. Start with step 1. Take a screenshot first.")
             case "ask_user":
                 guard !text("question").isEmpty else { return fail("The question is empty.") }
-                let said = switch try await ask(.question(text("question"))) { case .yes: "Yes"; case .no: "No"; case .text(let t): t }
+                let said = switch try await ask(.question(text("question"))) { case .yes, .always: "Yes"; case .no: "No"; case .text(let t): t }
                 return Self.result(c, "The user answered: \(said)\nThis does not widen the approved plan.")
             case "finish":
                 guard step >= plan.steps.count else { return fail("Step \(step + 1) is not done yet.") }
@@ -290,13 +341,18 @@ struct AgentProblem: Error, Equatable { var text: String }
             let a = try await ask(.blocked(why))
             return Self.result(c, "Blocked by a fixed rule: \(why) " + (a == .yes ? "The user may have done this part by hand. Take a screenshot to see." : "The user said no. Do not try it again."), error: true)
         case .ask(let why):
-            guard try await ask(.action(what: action.label, why: why)) == .yes else {
+            let key = Self.key(for: action, targets)
+            if let key, memory.knows(key) { break }
+            guard try await ask(.action(what: action.label, why: why), remember: key) == .yes else {
                 return Self.result(c, "The user did not allow this action. Find another way within the plan, or call ask_user.", error: true)
             }
         case .newApp(let name):
             guard let t = targets.first(where: { !AgentGuard.approved($0, apps: plan.apps) }), !t.app.isEmpty else { return Self.result(c, "This is not one of the approved apps.", error: true) }
-            guard try await ask(.app(name)) == .yes else { return Self.result(c, "The user did not allow \(name). Stay in the approved apps.", error: true) }
-            plan.apps.append(t.app)
+            let key = t.bundle.isEmpty ? nil : "app|" + t.bundle
+            if !(key.map(memory.knows) ?? false) {
+                guard try await ask(.app(name), remember: key) == .yes else { return Self.result(c, "The user did not allow \(name). Stay in the approved apps.", error: true) }
+            }
+            plan.apps.append(t.app); hands.working(in: plan.apps)
         }
         if verdict != .go {
             // The yes was for what was there when it was asked. Look again before pressing.

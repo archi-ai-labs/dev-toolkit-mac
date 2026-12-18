@@ -1,7 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// The chat window: takes the keyboard without making Dev Tools the active app, and stays out of screen captures.
+/// The chat window: takes the keyboard without making Dev Buddy the active app, and stays out of screen captures.
+/// The chat answers the first click, like the buddy's other windows: a button pressed while another app is in front
+/// works at once, instead of only bringing the chat forward.
+final class ChatHost<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 final class ChatPanel: NSPanel {
     static let size = CGSize(width: 420, height: 600)
     init() {
@@ -41,7 +47,9 @@ struct BuddyChatView: View {
     private static let edge: CGFloat = 20
     private var theme: BuddyTheme { BuddyTheme.now }
 
-    private var lines: [BuddyChat.Line] { chat.lines.filter { $0.mode == chat.mode } }
+    /// Questions and tasks in one conversation: the chat tells them apart by itself.
+    private var lines: [BuddyChat.Line] { chat.lines }
+    private var headHeight: CGFloat { theme == .compact ? 48 : theme == .warm ? 68 : 60 }
     private var empty: Bool { lines.isEmpty && chat.run == nil }
 
     var body: some View {
@@ -49,11 +57,11 @@ struct BuddyChatView: View {
             header
             if chat.choosing { LookPicker(now: chat.look, pick: pick) { chat.choosing = false; typing = true } } else { talk }
         }
-        .overlay(alignment: .bottomLeading) {
+        .overlay(alignment: .topLeading) {
             if chat.picker != nil, !chat.choosing {
-                ZStack(alignment: .bottomLeading) {
+                ZStack(alignment: .topLeading) {
                     Color.black.opacity(0.001).onTapGesture { chat.picker = nil }   // a click outside closes it
-                    PickerCard(chat: chat).padding(.leading, 16).padding(.bottom, theme == .compact ? 84 : 96)
+                    PickerCard(chat: chat).padding(.leading, 16).padding(.top, headHeight - 6)   // just under the pill in the header
                 }
                 .onExitCommand { chat.picker = nil }
             }
@@ -72,7 +80,7 @@ struct BuddyChatView: View {
                 .padding(.leading, 14).padding(.trailing, 6).padding(.top, 6).padding(.bottom, 14)
                 .background(Tone.pill, in: RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 16).padding(.bottom, 8)
         }
-        if chat.putAway != nil, chat.mode == .talk {
+        if chat.putAway != nil, chat.run == nil {
             // The page was cleared by "New conversation": a few seconds to change one's mind.
             HStack(spacing: 8) {
                 Image(systemName: "square.and.pencil").accessibilityHidden(true)
@@ -95,14 +103,12 @@ struct BuddyChatView: View {
         VoiceNote(voice: chat.voice); box
     }
 
-    /// Who answers, and by which model. The rest is behind ⋯.
+    /// Who answers, and by which model: the model can be changed right here. The rest is behind ⋯.
     private var header: some View {
         HStack(spacing: 10) {
-            if chat.choosing || chat.mode == .task {
-                if chat.run == nil {
-                    IconButton("chevron.left", L("Back to the chat", "Về trò chuyện")) { if chat.choosing { chat.choosing = false } else { chat.mode = .talk }; typing = true }.disabled(chat.busy)
-                }
-                Text(chat.choosing ? L("Character", "Nhân vật") : L("Give a task", "Giao việc")).font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            if chat.choosing {
+                IconButton("chevron.left", L("Back to the chat", "Về trò chuyện")) { chat.choosing = false; typing = true }
+                Text(L("Character", "Nhân vật")).font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
             } else {
                 if !empty || theme == .warm {
                     Button { chat.choosing = true } label: {
@@ -117,35 +123,21 @@ struct BuddyChatView: View {
                     }
                         .buttonStyle(.plain).help(L("Change character", "Đổi nhân vật")).accessibilityLabel(L("Change character", "Đổi nhân vật"))
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(theme == .warm ? chat.look.character.name : L("Buddy", "Bạn nhỏ"))
-                            .font(.system(size: theme == .compact ? 13 : 15, weight: .semibold, design: theme == .compact ? .monospaced : .default)).accessibilityAddTraits(.isHeader)
-                        if theme == .warm { status } else { Text(L("Experimental", "Thử nghiệm")).font(.system(size: 11)).foregroundStyle(Tone.quiet) }
-                    }
-                }
+                Text(theme == .warm ? chat.look.character.name : L("Buddy", "Bạn nhỏ")).lineLimit(1).fixedSize()
+                    .font(.system(size: theme == .compact ? 13 : 15, weight: .semibold, design: theme == .compact ? .monospaced : .default)).accessibilityAddTraits(.isHeader)
+                ModelPill(chat: chat)
             }
-            Spacer()
+            Spacer(minLength: 0)
             // A clean page for a new topic. The old one can be brought back for a few seconds (the note under it).
-            if !chat.choosing, chat.mode == .talk, !chat.lines.isEmpty {
+            if !chat.choosing, chat.run == nil, !chat.lines.isEmpty {
                 IconButton("square.and.pencil", L("New conversation", "Cuộc trò chuyện mới")) { chat.startOver() }.disabled(chat.busy || chat.run != nil)
             }
             IconButton("ellipsis", L("Options", "Tuỳ chọn"), action: options)
             IconButton("xmark", L("Close", "Đóng"), action: close)
         }
-        .padding(.leading, (chat.choosing || chat.mode == .task) && chat.run == nil ? 12 : Self.edge).padding(.trailing, 12)
-        .frame(height: theme == .compact ? 48 : theme == .warm ? 68 : 60)
+        .padding(.leading, chat.choosing ? 12 : Self.edge).padding(.trailing, 12)
+        .frame(height: headHeight)
         .overlay(alignment: .bottom) { if theme == .compact { Tone.line.frame(height: 1) } }
-    }
-
-    /// What it is doing, in words beside a dot: the dot alone would say it only in colour.
-    private var status: some View {
-        let busy = chat.busy || chat.run != nil
-        return HStack(spacing: 5) {
-            Circle().fill(busy ? Tone.accent : Tone.ok).frame(width: 7, height: 7).accessibilityHidden(true)
-            Text(chat.busy ? L("Answering…", "Đang trả lời…") : chat.run != nil ? L("Working on a task", "Đang làm việc") : L("Free", "Đang rảnh"))
-                .font(.system(size: 11)).foregroundStyle(Tone.quiet)
-        }
     }
 
     private var transcript: some View {
@@ -181,33 +173,21 @@ struct BuddyChatView: View {
         }
     }
 
-    /// Beginnings of a question. They go into the box, never straight to the company.
-    private var starts: [(String, String)] {
-        [(L("Make a note", "Tạo ghi chú"), L("Make a new note titled with today's date", "Tạo ghi chú mới có tiêu đề là ngày hôm nay")),
-         (L("Open Downloads", "Mở thư mục Tải về"), L("Open the Downloads folder in Finder", "Mở thư mục Tải về trong Finder"))]
-    }
-
-    /// Where the words go, whether they are kept, and what goes along with them.
+    /// Where the words go and whether they are kept, in one short line. The details are in Settings › Experimental.
     private var privacy: String {
-        let kept = BuddySettings.keepChat ? L("The chat is kept on this Mac.", "Cuộc trò chuyện được lưu trên máy này.") : L("The chat is not kept.", "Cuộc trò chuyện không được lưu.")
-        if chat.provider is OfflineProvider { return L("Offline: no AI, nothing leaves this Mac. Type / for commands.", "Ngoại tuyến: không dùng AI, không gửi gì ra ngoài. Gõ / để xem lệnh.") }
-        if chat.provider.stays { return L("Your words stay on this Mac. ", "Chữ bạn gõ ở lại trên máy này. ") + kept }
-        var mac = BuddySettings.knowsMac ? L(" Each question carries the Mac's readings (CPU, memory, battery, Claude sessions).", " Mỗi câu hỏi kèm số liệu máy (CPU, RAM, pin, phiên Claude).") : ""
-        if BuddySettings.knowsMac, chat.provider.canLook {
-            mac += L(" When it needs more, it looks things up in Dev Tools (ports, processes, network, file names) and sends what it found; each lookup shows as a step.",
-                     " Khi cần, nó tra thêm trong Dev Tools (cổng, tiến trình, mạng, tên file) và gửi kết quả đi; mỗi lần tra hiện thành một bước.")
-        }
-        let lead = (chat.provider as? ToolProvider).map { L("\($0.tool.name) on this Mac answers, with your plan. ", "\($0.tool.name) trên máy trả lời, dùng gói của bạn. ") } ?? ""
-        if chat.provider is PortProvider {
-            return L("Your words go through the Dev Tools AI port to the model's source (OpenRouter, Groq…).", "Chữ bạn gõ đi qua Cổng AI Dev Tools tới nơi cấp model (OpenRouter, Groq…).") + mac + " " + kept
-        }
-        return lead + L("Your words go to \(chat.provider.company).", "Chữ bạn gõ được gửi tới \(chat.provider.company).") + mac + " " + kept
+        if chat.provider is OfflineProvider { return L("Offline: nothing leaves this Mac. Type / for commands.", "Ngoại tuyến: không gửi gì ra ngoài. Gõ / để xem lệnh.") }
+        let to = chat.provider.stays ? L("Stays on this Mac", "Ở lại trên máy này")
+            : chat.provider is PortProvider ? L("Sent through the AI port", "Gửi qua Cổng AI")
+            : L("Sent to \(chat.provider.company)", "Gửi tới \(chat.provider.company)")
+        return to + " · " + (BuddySettings.keepChat ? L("kept on this Mac", "lưu trên máy") : L("not kept", "không lưu"))
     }
 
     /// Questions the person keeps at hand (Settings › Experimental). One click asks: they wrote them to be asked.
     @ViewBuilder private var presets: some View {
-        if chat.mode == .talk, chat.run == nil, chat.ready, !chat.choosing {
-            ScrollView(.horizontal) {
+        if chat.run == nil, chat.ready, !chat.choosing {
+            // They drift slowly to the left and come round again; the pointer on them holds them still.
+            // Stopped while the picker is open: a list redrawn 30 times a second ate the clicks on the picker's rows.
+            Drifting(gap: 6, stopped: chat.picker != nil || chat.run != nil) {
                 HStack(spacing: 6) {
                     ForEach(BuddySettings.presets, id: \.self) { q in
                         // Words already in the box are kept: the question goes after them, to be sent with them.
@@ -221,9 +201,8 @@ struct BuddyChatView: View {
                         .buttonStyle(.plain).disabled(chat.busy).help(L("Ask: \(q)", "Hỏi: \(q)"))
                     }
                 }
-                .padding(.horizontal, 16)
             }
-            .scrollIndicators(.never).padding(.top, 6)
+            .padding(.top, 6)
         }
     }
 
@@ -231,36 +210,11 @@ struct BuddyChatView: View {
     private var hello: some View {
         VStack(spacing: 0) {
             Portrait(look: chat.look, width: theme == .compact ? 80 : 104)
-            if chat.mode == .talk {
-                Button { chat.choosing = true } label: { Text(L("Change character", "Đổi nhân vật")).font(.system(size: 12)).foregroundStyle(Tone.quiet).frame(minHeight: 24).padding(.horizontal, 8).contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
-            }
-            Text(chat.mode == .task ? L("What should I do for you?", "Bạn muốn tôi làm gì?") : L("What can I help with?", "Tôi giúp gì được bạn?")).font(.system(size: 20, weight: .semibold)).padding(.top, 10)
-            Text(chat.mode == .task
-                 ? L("I show you a plan first. Nothing happens until you approve it.", "Tôi đưa kế hoạch trước, bạn duyệt rồi tôi mới làm.")
-                 : privacy)
+            Button { chat.choosing = true } label: { Text(L("Change character", "Đổi nhân vật")).font(.system(size: 12)).foregroundStyle(Tone.quiet).frame(minHeight: 24).padding(.horizontal, 8).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+            Text(L("What can I help with?", "Tôi giúp gì được bạn?")).font(.system(size: 20, weight: .semibold)).padding(.top, 10)
+            Text(privacy)
                 .font(.system(size: 13)).foregroundStyle(Tone.quiet).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
-            if chat.ready, chat.mode == .task {
-                HStack(spacing: 8) {
-                    ForEach(starts, id: \.0) { name, text in
-                        Button { chat.draft = text; typing = true } label: {
-                            Text(name).font(.system(size: 13)).lineLimit(1).padding(.horizontal, 12).frame(minHeight: 32).background(Tone.pill, in: Capsule()).contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.top, 22)
-            }
-            if chat.ready {
-                // The way to the other screen, only for those who switched tasks on.
-                if chat.mode == .talk, chat.agentOn, chat.provider.canAct {
-                    Button { chat.mode = .task; typing = true } label: {
-                        HStack(spacing: 4) { Text(L("Give me a task on this Mac", "Giao việc trên máy này")); Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)) }
-                            .font(.system(size: 13)).foregroundStyle(Tone.accent).frame(minHeight: 28).padding(.horizontal, 8).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).padding(.top, 12)
-                }
-            }
         }
         .frame(maxWidth: .infinity).padding(.horizontal, Self.edge)
     }
@@ -310,15 +264,14 @@ struct BuddyChatView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if theme == .compact { Text("›").font(.system(size: 14, weight: .bold, design: .monospaced)).foregroundStyle(Tone.accent).accessibilityHidden(true) }
-                    TextField(asked ? L("e.g. The Work folder", "VD: Thư mục Công việc") : chat.mode == .task ? L("e.g. Make a note with today's date", "VD: Tạo ghi chú ghi ngày hôm nay") : chat.provider is OfflineProvider ? L("Ask about this Mac, or type /", "Hỏi về máy, hoặc gõ /") : L("Ask anything, or type /", "Hỏi gì cũng được, hoặc gõ /"), text: $chat.draft, axis: .vertical)
+                    TextField(asked ? L("e.g. The Work folder", "VD: Thư mục Công việc") : chat.canTask ? L("Ask, or ask me to do something", "Hỏi, hoặc nhờ tôi làm gì đó") : chat.provider is OfflineProvider ? L("Ask about this Mac, or type /", "Hỏi về máy, hoặc gõ /") : L("Ask anything, or type /", "Hỏi gì cũng được, hoặc gõ /"), text: $chat.draft, axis: .vertical)
                         .textFieldStyle(.plain).lineLimit(1...6).focused($typing)
                         .onSubmit { chat.send(); typing = true }
                 }
                 .padding(.leading, theme == .compact ? 6 : 10).padding(.top, 8).padding(.trailing, 6)
                 HStack(spacing: 8) {
-                    if chat.mode == .talk, !asked { ModelPill(chat: chat) }
                     Spacer(minLength: 0)
-                    if chat.mode == .talk, !asked, !chat.busy { MicButton(voice: chat.voice) }
+                    if !asked, !chat.busy { MicButton(voice: chat.voice) }
                     if chat.busy { RoundButton("stop.fill", L("Stop", "Dừng")) { chat.stop() } }
                     else { RoundButton("arrow.up", L("Send", "Gửi")) { chat.send() }.disabled(chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
                 }
@@ -655,6 +608,8 @@ private struct TaskCard: View {
                 }
                 HStack {
                     Choice(L("Approve and run", "Duyệt và chạy"), main: true) { chat.approve() }.disabled(!(chat.granted.screen && chat.granted.control))
+                    Choice(L("Twin", "Phân thân")) { chat.approve(twin: true) }.disabled(!(chat.granted.screen && chat.granted.control))
+                        .help(L("A tiny buddy does it in the background. You keep using the Mac.", "Một buddy tí hon làm ở nền, bạn vẫn dùng máy."))
                     Choice(L("Not now", "Bỏ qua")) { run.stop() }
                 }
             case .running:
@@ -714,15 +669,19 @@ private struct TaskCard: View {
     }
 
     private func buttons(_ yes: String, no: String) -> some View {
-        HStack { Choice(yes, main: true) { run.answer(.yes) }; Choice(no) { run.answer(.no) }; Spacer(); Choice(L("Stop the task", "Dừng việc")) { run.stop() } }
+        HStack {
+            Choice(yes, main: true) { run.answer(.yes) }
+            if run.remembers { Choice(L("Always allow", "Luôn cho phép")) { run.answer(.always) }.help(L("I won't ask about this again.", "Lần sau không hỏi lại việc này.")) }
+            Choice(no) { run.answer(.no) }; Spacer(); Choice(L("Stop the task", "Dừng việc")) { run.stop() }
+        }
     }
 
     private var missing: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(L("I still need a macOS permission for this:", "Để làm việc này, macOS cần bạn cấp quyền:"), systemImage: "exclamationmark.triangle").foregroundStyle(Tone.warn)
-            if !chat.granted.screen { HStack { Text(L("Screen Recording", "Ghi màn hình")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { ScreenAccess.request(); ScreenAccess.openSettings() } } }
-            if !chat.granted.control { HStack { Text(L("Accessibility", "Trợ năng")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { if !Paster.requestPermission() { Paster.openAccessibilitySettings() } } } }
-            HStack { quiet(L("macOS may ask to reopen Dev Tools.", "macOS có thể yêu cầu mở lại Dev Tools.")); Spacer(); Choice(L("Check again", "Kiểm tra lại")) { chat.checkAccess() } }
+            if !chat.granted.screen { HStack { Text(L("Screen Recording", "Ghi màn hình")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { Permissions.request(.screen) } } }
+            if !chat.granted.control { HStack { Text(L("Accessibility", "Trợ năng")); Spacer(); Choice(L("Grant…", "Cấp quyền…")) { Permissions.request(.accessibility) } } }
+            HStack { quiet(L("macOS may ask to reopen Dev Buddy.", "macOS có thể yêu cầu mở lại Dev Buddy.")); Spacer(); Choice(L("Check again", "Kiểm tra lại")) { chat.checkAccess() } }
         }
     }
 
@@ -838,5 +797,63 @@ struct IconButton: View {
                 .frame(width: 28, height: 28).contentShape(Rectangle())
         }
         .buttonStyle(.plain).opacity(enabled ? 1 : 0.45).help(name).accessibilityLabel(name)
+    }
+}
+
+/// A row that drifts left slowly and comes round again, when it is wider than its room. Held still under the pointer and with
+/// Reduce Motion, where it scrolls by hand instead. The second copy is only for the eye.
+private struct Drifting<Content: View>: View {
+    var gap: CGFloat
+    /// Points a second: slow enough to read.
+    var speed: CGFloat = 16
+    var stopped = false
+    @ViewBuilder var content: () -> Content
+    @State private var one: CGFloat = 0
+    @State private var lane: CGFloat = 0
+    @State private var hovering = false
+    @State private var start = Date()
+    @State private var heldAt: Date?
+    @State private var held: TimeInterval = 0
+    @State private var frozen: Date?
+    @State private var tall: CGFloat = 32
+    @Environment(\.accessibilityReduceMotion) private var still
+    private static var edge: CGFloat { 16 }
+
+    private func row(at date: Date) -> some View {
+        let t = date.timeIntervalSince(start) - held
+        let x = -(CGFloat(t) * speed).truncatingRemainder(dividingBy: one + gap)
+        // In an overlay, so the long row never widens the chat: wider, it pushed the AI picker off the window.
+        return Color.clear.frame(maxWidth: .infinity).frame(height: tall).overlay(alignment: .leading) {
+            HStack(spacing: gap) { content(); content().accessibilityHidden(true) }.fixedSize().offset(x: x + Self.edge)
+        }
+    }
+
+    var body: some View {
+        let moves = !still && lane > 0 && one > lane - Self.edge * 2
+        Group {
+            if moves {
+                Group {
+                    if stopped {
+                        row(at: frozen ?? Date())   // no timeline at all: even a paused one kept redrawing
+                    } else {
+                        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: hovering)) { ctx in row(at: heldAt ?? ctx.date) }
+                    }
+                }
+                .onChange(of: stopped) { _, s in
+                    if s { frozen = Date(); heldAt = heldAt ?? frozen } else if let f = frozen { held += Date().timeIntervalSince(f); frozen = nil; heldAt = nil }
+                }
+                .clipped()
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
+                                             .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+            } else {
+                ScrollView(.horizontal) { content().padding(.horizontal, Self.edge) }.scrollIndicators(.never)
+            }
+        }
+        .background { content().fixedSize().hidden().onGeometryChange(for: CGSize.self) { $0.size } action: { one = $0.width; tall = $0.height }.frame(width: 0) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { lane = $0 }
+        .onHover { h in
+            if h { heldAt = Date() } else if let a = heldAt { held += Date().timeIntervalSince(a); heldAt = nil }
+            hovering = h
+        }
     }
 }

@@ -34,6 +34,8 @@ enum InfoItem: String, CaseIterable {
         }
     }
 
+    /// The rows that can be set to show only when their number is high.
+    static let canWait: [InfoItem] = [.cpu, .ram, .battery, .disk, .quota]
     /// Saved names to items, in the order they are listed; unknown ones and those past the limit are dropped.
     static func read(_ saved: [String]?) -> [InfoItem] {
         guard let saved else { return usual }
@@ -65,6 +67,8 @@ struct InfoRow: Equatable, Identifiable {
     var more: String?          // only where there is room
     var share: Double?         // 0...1, drawn as a bar
     var tone = Tone.normal
+    /// Past the warning line into real trouble: the row pulses faster.
+    var urgent = false
     var id: InfoItem { item }
 
     static func rows(_ items: [InfoItem], _ r: BuddyReading, now: Date, calendar: Calendar = .current) -> [InfoRow] {
@@ -76,20 +80,57 @@ struct InfoRow: Equatable, Identifiable {
                 let c = calendar.dateComponents([.hour, .minute, .day, .month, .weekday], from: now), d = (c.weekday ?? 1) - 1
                 let day = L(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d], ["CN", "Th 2", "Th 3", "Th 4", "Th 5", "Th 6", "Th 7"][d])
                 return InfoRow(item: item, label: day + String(format: " %02d/%02d", c.day ?? 0, c.month ?? 0), value: String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0))
-            case .cpu: return InfoRow(item: item, label: "CPU", value: percent(r.cpu), share: part(r.cpu), tone: r.cpu == nil ? .dim : .normal)
-            case .ram: return InfoRow(item: item, label: "RAM", value: percent(r.ram), share: part(r.ram), tone: r.ram == nil ? .dim : r.pressure >= 2 ? .warn : .normal)
+            case .cpu: return InfoRow(item: item, label: "CPU", value: percent(r.cpu), share: part(r.cpu), tone: r.cpu == nil ? .dim : r.cpu! >= InfoAlarm.cpu ? .warn : .normal,
+                                      urgent: (r.cpu ?? 0) >= InfoAlarm.cpuUrgent)
+            case .ram: return InfoRow(item: item, label: "RAM", value: percent(r.ram), share: part(r.ram), tone: r.ram == nil ? .dim : r.pressure >= 2 || r.ram! >= InfoAlarm.ram ? .warn : .normal,
+                                      urgent: r.ram != nil && r.pressure >= 4)
             case .battery:
                 // The same 20% at which macOS warns.
                 return InfoRow(item: item, label: r.onAC && r.battery != nil ? L("Battery, plugged in", "Pin, cắm sạc") : L("Battery", "Pin"), value: r.battery.map { "\($0)%" } ?? "—",
-                               share: r.battery.map { Double($0) / 100 }, tone: r.battery == nil ? .dim : !r.onAC && r.battery! <= 20 ? .warn : .normal)
+                               share: r.battery.map { Double($0) / 100 }, tone: r.battery == nil ? .dim : !r.onAC && r.battery! <= 20 ? .warn : .normal,
+                               urgent: !r.onAC && (r.battery ?? 100) <= InfoAlarm.batteryUrgent)
             case .network:
                 return InfoRow(item: item, label: L("Network", "Mạng"), value: r.down.map { "↓ " + Fmt.rate($0) } ?? "—", more: r.up.map { "↑ " + Fmt.rate($0) }, tone: r.down == nil ? .dim : .normal)
-            case .disk: return InfoRow(item: item, label: L("Disk free", "Ổ đĩa trống"), value: r.diskFree.map { Fmt.bytes($0) } ?? "—", tone: r.diskFree == nil ? .dim : .normal)
+            case .disk: return InfoRow(item: item, label: L("Disk free", "Ổ đĩa trống"), value: r.diskFree.map { Fmt.bytes($0) } ?? "—",
+                                       tone: r.diskFree == nil ? .dim : r.diskFree! < InfoAlarm.disk ? .warn : .normal, urgent: (r.diskFree ?? .infinity) < InfoAlarm.diskUrgent)
             case .quota: return InfoRow(item: item, label: "Claude", value: r.quota ?? "—", tone: r.quota == nil || !r.quotaFresh ? .dim : r.quotaShort ? .warn : .normal)
             case .sessions: return InfoRow(item: item, label: L("Waiting for you", "Phiên chờ bạn"), value: r.waiting.map(String.init) ?? "—", tone: r.waiting == nil ? .dim : r.waiting! > 0 ? .warn : .normal)
             }
         }
     }
+}
+
+/// "Only when high": what is wrong in a reading. Pure. Tested in Tests/Buddy.
+enum InfoAlarm {
+    static let cpu = 80.0, ram = 90.0, battery = 20, disk = 10e9
+    /// Past these the row pulses fast: the Mac is close to stalling, dying or running out of room.
+    static let cpuUrgent = 95.0, batteryUrgent = 5, diskUrgent = 2e9
+    static func items(_ r: BuddyReading) -> Set<InfoItem> {
+        var out: Set<InfoItem> = []
+        if let c = r.cpu, c >= cpu { out.insert(.cpu) }
+        if r.pressure >= 2 || (r.ram ?? 0) >= ram { out.insert(.ram) }
+        if let b = r.battery, !r.onAC, b <= battery { out.insert(.battery) }
+        if let d = r.diskFree, d < disk { out.insert(.disk) }
+        if r.quotaFresh, r.quotaShort { out.insert(.quota) }
+        return out
+    }
+}
+
+/// Each "only when high" row: on once its number stays high for `rise` seconds, off `fall` seconds after it is back.
+/// A spike of a second or two shows nothing; a number that wobbles around the line does not blink.
+struct InfoWatch {
+    var rise = 10.0, fall = 60.0
+    private var since: [InfoItem: Double] = [:], last: [InfoItem: Double] = [:]
+    private(set) var on: Set<InfoItem> = []
+    mutating func see(_ bad: Set<InfoItem>, at t: Double) {
+        for i in InfoItem.allCases {
+            if bad.contains(i) { if since[i] == nil { since[i] = t }; last[i] = t } else { since[i] = nil }
+            if !on.contains(i), let s = since[i], t - s >= rise { on.insert(i) }
+            if on.contains(i), !bad.contains(i), let l = last[i], t - l >= fall { on.remove(i) }
+        }
+    }
+    /// The rows to draw: every chosen row, except those that wait and are fine.
+    func shown(_ items: [InfoItem], waiting: Set<InfoItem>) -> [InfoItem] { items.filter { !waiting.contains($0) || on.contains($0) } }
 }
 
 /// Where the strip, the bubble and the chat go around the buddy. Pure. Tested in Tests/Buddy.

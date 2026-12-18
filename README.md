@@ -1,8 +1,10 @@
-# Dev Tools
+# Dev Buddy
 
 *🇬🇧 English · 🇻🇳 [Tiếng Việt](README.vi.md)*
 
-**Dev Tools** is one macOS menu bar app for everyday developer chores:
+*Called Dev Tools until version 1.18. Updating renames the app and keeps its permissions, keys and data.*
+
+**Dev Buddy** is one macOS menu bar app for everyday developer chores:
 
 - **Status item:** CPU, RAM and your Claude quota at a glance; right-click for the dashboard.
 - **Tools page** (⌃⌥T): JSON, timestamps, encode/decode (Base64, URL, JWT), generators, open ports, system info, a ⌘K command palette and a local vault.
@@ -13,13 +15,30 @@
 
 ## Install
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/archi-ai-labs/dev-toolkit-mac/main/get.sh | zsh
-```
+You need a Mac with Apple silicon (M1 or later) and macOS 26 or later. Check in  › About This Mac.
 
-It needs a Mac with Apple Silicon and macOS 26 or later. No Xcode, no password.
+1. **Open Terminal:** press ⌘Space, type `Terminal`, press Return.
+2. **Paste this command and press Return:**
 
-[`get.sh`](get.sh) downloads the newest release, checks its checksum and that it is signed with this project's certificate, puts **Dev Tools** in `~/Applications` and opens it. The app is not notarized by Apple, so use the command instead of downloading the zip in a browser: macOS blocks that copy until you allow it in System Settings › Privacy & Security.
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/archi-ai-labs/dev-toolkit-mac/main/get.sh | zsh
+   ```
+
+   It downloads the newest release, checks it, puts **Dev Buddy** in `~/Applications` and opens it. No Xcode, no password. When it is done, Terminal says `Done. Dev Buddy … is open in the menu bar`.
+3. **Find the icon:** top right of the screen, in the menu bar. The Dev Buddy panel opens by itself.
+4. **Grant Accessibility:** the first time, the panel opens at **Settings › General**. Click **Grant…** (or **Open System Settings…**), then switch on **Dev Buddy** in the macOS window that opens. It lets Dev Buddy paste for you and read the text you select.
+5. **Switch on the floating buddy** (optional): **Settings › Experimental**.
+
+If the command fails, read its last line:
+
+| Last line | Do |
+|---|---|
+| `This Mac has an Intel chip` | Intel Macs are not supported. |
+| `macOS … is too old` | Update in System Settings › General › Software Update. |
+| `GitHub could not be reached`, `The download stopped` | Check the network and run the command again. |
+| `The download is damaged` | Run the command again. |
+
+Don't download the zip in a browser: the app is not notarized by Apple, so macOS blocks that copy until you allow it in System Settings › Privacy & Security. The command checks the checksum and that the app is signed with this project's certificate.
 
 The NOW server comes with the app and is off. It is the part behind the AI tab, the AI port, MCP, and translating with Claude Haiku or OpenRouter. To turn it on in Settings › General you need [Node.js](https://nodejs.org) 18.10 or later.
 
@@ -29,7 +48,7 @@ Settings › About lists this with what is there right now, and has the button t
 
 | What | Name you may see | When |
 |---|---|---|
-| The app and its widget | Dev Tools in `~/Applications`; DevTools in Activity Monitor | On install |
+| The app and its widget | Dev Buddy in `~/Applications`; DevTools in Activity Monitor | On install |
 | NOW server | Dev Tools NOW Server in Login Items; `node` in Activity Monitor; LaunchAgent `io.github.archi-ai-labs.now-dash` | When you turn it on |
 | Mac Health readings | Dev Tools Mac Health in Login Items; LaunchAgent `local.devtools.mac-health`, the `mac-health` command in `~/.local/bin`, a log in `~/Library/Logs` | When you turn on automatic readings |
 | Data | `~/Library/Application Support/Dev Tools`, `~/.now-dashboard` | As you use it |
@@ -50,31 +69,31 @@ The panel opens by itself. The first time, it opens on **Settings › General**,
 
 Until they are granted, the Settings button shows how many are missing.
 
-- **Translate with Claude Haiku** needs your Anthropic API key. Enter it in Dev Tools › Clip › Settings; it is stored in the macOS Keychain, never in a file. Only the text you select is sent to Anthropic. The Apple Translation engine works offline and needs no key.
+- **Translate with Claude Haiku** needs your Anthropic API key. Enter it in Dev Buddy › Clip › Settings; it is stored in the macOS Keychain, never in a file. Only the text you select is sent to Anthropic. The Apple Translation engine works offline and needs no key.
 - **Language:** English by default; switch to Vietnamese in Settings › Language.
 
 ## Open, quit, turn off
 
 | To | Do this |
 |---|---|
-| Open it again after quitting | ⌘Space, type Dev Tools, press Return |
+| Open it again after quitting | ⌘Space, type Dev Buddy, press Return |
 | Show the panel while it is running | ⌃⌥T, or click the menu bar icon |
-| Quit | Settings › General › Quit Dev Tools, or right-click the icon. The NOW server and Mac Health readings keep running. |
-| Remove it | Settings › About › Remove Dev Tools…. The app goes to the Trash and its services are removed; your data and keys stay. |
-| Turn everything off | Settings › General › Turn off completely…. This also stops NOW and Mac Health, and they stay off after a restart until you open Dev Tools again. |
+| Quit | Settings › General › Quit Dev Buddy, or right-click the icon. The NOW server and Mac Health readings keep running. |
+| Remove it | Settings › About › Remove Dev Buddy…. The app goes to the Trash and its services are removed; your data and keys stay. |
+| Turn everything off | Settings › General › Turn off completely…. This also stops NOW and Mac Health, and they stay off after a restart until you open Dev Buddy again. |
 
 ## Shortcuts
 
 | Keys | What it does |
 |---|---|
-| ⌃⌥T | Open Dev Tools |
-| ⌘K | Command palette (inside Dev Tools) |
+| ⌃⌥T | Open Dev Buddy |
+| ⌘K | Command palette (inside Dev Buddy) |
 | ⌘⇧V | Clipboard stack: hold ⌘⇧, press V to go back, release to paste |
 | ⌃⇧T T | Translate or decode the selected text |
 
 ## Update
 
-When a new version is out, Dev Tools sends one notification with **Update** and **Later**. The version also stays offered in the right-click menu and in Settings › About. Nothing is installed until you press Update; then Dev Tools downloads it, checks it, closes and reopens by itself.
+When a new version is out, Dev Buddy sends one notification with **Update** and **Later**. The version also stays offered in the right-click menu and in Settings › About. Nothing is installed until you press Update; then Dev Buddy downloads it, checks it, closes and reopens by itself.
 
 Running the install command again does the same. Versions before 1.4.0 update through Terminal.
 
@@ -111,7 +130,7 @@ NOW also answers an OpenAI-style chat API on the same port (`127.0.0.1:4400`). P
 
 Each source is one of two kinds:
 
-- **key** — OpenRouter (`OPENROUTER_API_KEY`, model `openrouter/free`), Groq (`GROQ_API_KEY`, models `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) and Claude (`ANTHROPIC_API_KEY`, model `claude-haiku-5-5`). When you translate from Dev Tools, the app also hands the Keychain key to the port in memory. The secret is not written to a file. Groq is a port on this gate; Clip's translators stay on Apple, Haiku and OpenRouter.
+- **key** — OpenRouter (`OPENROUTER_API_KEY`, model `openrouter/free`), Groq (`GROQ_API_KEY`, models `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) and Claude (`ANTHROPIC_API_KEY`, model `claude-haiku-5-5`). When you translate from Dev Buddy, the app also hands the Keychain key to the port in memory. The secret is not written to a file. Groq is a port on this gate; Clip's translators stay on Apple, Haiku and OpenRouter.
 - **local** — no key. The popover shows this node as **Ollama local**. It talks to `http://127.0.0.1:11434/v1`. Call a model as `local/<name>` (the name Ollama already has).
 
 `GET /v1/models` lists models with a capability chosen ahead of time: `language`, `image`, or `video`. Filter with `?capability=image`. No image or video model is wired until you name its upstream id.
@@ -120,7 +139,7 @@ In the popover, AI port is two columns: nodes on the left, the port on the right
 
 ## Floating buddy (experimental)
 
-A small character that floats above your windows. Pick one of nine characters, its color and the AI that answers (none at all, Claude Code or Antigravity with your own plan, Claude, Groq or OpenRouter with an API key, or a model on this Mac) in **Settings › Experimental**, or in the chat window: click its picture to change the character, and the pill under the text box to change the AI. While it thinks, it looks things up in a book or scratches its head. Its eyes follow the pointer, and you can chat with it. Pick it up and it swings from your hand and kicks. It comes in three sizes: large, medium and small, and its windows in three looks: **Glass** (see-through), **Compact** (dark and dense, keyboard first) and **Companion** (light and warm). Right-click the buddy, or press ⋯ in the chat, for a small panel with every option; arrows, Return and Esc work in it, and in the Compact look you can type to find an option. It is an idea we are trying out: **off by default**, and you switch it on and off in **Settings › Experimental** or in the right-click panel. Switched off, nothing of it runs.
+A small character that floats above your windows. Pick one of twelve characters, its color and the AI that answers (none at all, Claude Code or Antigravity with your own plan, Claude, Groq or OpenRouter with an API key, or a model on this Mac) in **Settings › Experimental**, or in the chat window: click its picture to change the character, and the pill under the text box to change the AI. While it thinks, it looks things up in a book or scratches its head. Its eyes follow the pointer, and you can chat with it. Pick it up and it swings from your hand and kicks. It comes in three sizes: large, medium and small, and its windows in three looks: **Glass** (see-through), **Compact** (dark and dense, keyboard first) and **Companion** (light and warm). Right-click the buddy, or press ⋯ in the chat, for a small panel with every option; arrows, Return and Esc work in it, and in the Compact look you can type to find an option. It is an idea we are trying out: **off by default**, and you switch it on and off in **Settings › Experimental** or in the right-click panel. Switched off, nothing of it runs.
 
 | Part | What it needs | What leaves your Mac |
 |---|---|---|
@@ -130,7 +149,7 @@ A small character that floats above your windows. Pick one of nine characters, i
 | Sitting on the window you work in (Lively only, its own switch) | nothing: it reads window positions, not their contents | nothing |
 | Chat, offline (the default) | nothing | nothing: it answers simple questions about this Mac (CPU, RAM, battery, disk, network, ports, open apps, the time) from its own readings |
 | Chat through an AI tool on this Mac (Claude Code, Antigravity; Cursor and Codex later) | the tool installed and signed in by you | what you type, the earlier turns, your instructions and what it remembers about you, and (the same switch) the Mac's readings, through that tool, to its company, billed to your own plan |
-| Chat with an API key (Claude, Groq, OpenRouter) | an API key you pick from the Vault | what you type, your instructions and what it remembers about you, and (a switch, on by default) the Mac's readings, the titles of waiting Claude sessions and, with Claude, what it looks up in Dev Tools, to that company |
+| Chat with an API key (Claude, Groq, OpenRouter) | an API key you pick from the Vault | what you type, your instructions and what it remembers about you, and (a switch, on by default) the Mac's readings, the titles of waiting Claude sessions and, with Claude, what it looks up in Dev Buddy, to that company |
 | Talking instead of typing | Microphone and Speech Recognition, asked for the first time you use it | the sound, to Apple, unless macOS can turn your language into text on this Mac |
 | Chat with a model on this Mac | [Ollama](https://ollama.com/download) and a model, or any OpenAI-compatible server at `localhost`, no key | nothing |
 | Tasks (a second switch, also off) | Screen Recording and Accessibility | the task, and screenshots while it works, to Anthropic |
@@ -152,34 +171,39 @@ At every level it comes when you asked for it: a reminder you set, the end of a 
 
 - **Reminders you set:** in the chat, write "remind me at 3:30 to call Lan", "remind me in 20 min to stand up" or "nhắc tôi 3 giờ chiều họp": a message that starts with "remind me" or "nhắc tôi" and has a time. It answers on this Mac, without the model. Remove one from the right-click panel (**Your reminders ›**). A reminder missed while the Mac slept comes later, saying when it was due.
 - **Focus for 25 minutes** and **Quiet for an hour** (or until tomorrow morning) in the right-click panel.
-- **A command finished:** add `; open -g "devtools://buddy/done?code=$?&title=npm%20test"` to a long command in Terminal. Dev Tools stays in the background; it says whether the command failed, and nothing more.
+- **A command finished:** add `; open -g "devtools://buddy/done?code=$?&title=npm%20test"` to a long command in Terminal. Dev Buddy stays in the background; it says whether the command failed, and nothing more.
 - **Ports to watch:** list up to 8 in Settings, and it says when a server on one of them starts or stops.
-- **What you copy:** a JWT, a timestamp, JSON, Base64 and the like get a small sign you can click to decode; an error log gets **Ask the chat**. It never shows what you copied, and it says nothing while Dev Tools is in front.
+- **What you copy:** a JWT, a timestamp, JSON, Base64 and the like get a small sign you can click to decode; an error log gets **Ask the chat**. It never shows what you copied, and it says nothing while Dev Buddy is in front.
 - **Drop something on it:** text to decode, translate or ask about; a picture to read its text (on this Mac, with Vision); a file to get its SHA-256.
 - **Rub its head** back and forth with the pointer and it is happy.
 
 What the chat knows, each part with its own control in **Settings › Experimental**:
 
-- **How the Mac is doing:** ask "How is my Mac doing?" and it answers from the readings Dev Tools already takes, never guessed ones. With Claude it also looks things up in Dev Tools when the question needs it: ports and their git projects, the busiest processes, the network, the disk, open apps, and file names in your home folder (Spotlight). Each lookup shows as a step above the answer, with a summary of its reasoning; click a step to see exactly what was sent. Command lines, the clipboard history and the Vault are never sent. Files go as paths from your home folder (`~/…`), and the network lookup sends the Mac's local addresses, router and DNS servers.
-- **Buttons under an answer:** it can offer to open an app, a Dev Tools page, an https link, or open or show a file in your home folder. The button names what it opens and nothing happens until you press it. Programs, scripts and anything in `~/Library` are never opened.
+- **How the Mac is doing:** ask "How is my Mac doing?" and it answers from the readings Dev Buddy already takes, never guessed ones. With Claude it also looks things up in Dev Buddy when the question needs it: ports and their git projects, the busiest processes, the network, the disk, open apps, and file names in your home folder (Spotlight). Each lookup shows as a step above the answer, with a summary of its reasoning; click a step to see exactly what was sent. Command lines, the clipboard history and the Vault are never sent. Files go as paths from your home folder (`~/…`), and the network lookup sends the Mac's local addresses, router and DNS servers.
+- **Buttons under an answer:** it can offer to open an app, a Dev Buddy page, an https link, or open or show a file in your home folder. The button names what it opens and nothing happens until you press it. Programs, scripts and anything in `~/Library` are never opened.
 - **New conversation:** the pencil at the top of the chat starts over; Undo brings the old one back for 8 seconds.
 - **Instructions** sent with every answer, and **things it remembers about you**: it remembers something only when you ask and then press Remember, and you can forget each one in Settings.
 - **Changes to its own settings:** ask "make yourself smaller" and a button appears under the answer. Nothing changes until you press it, and only the buddy's size, character, look, strip and reminders can change this way.
 - **The chat is kept** on this Mac between launches (`~/Library/Application Support/Dev Tools/buddy-chat.json`); switching that off deletes it.
 - **Pick the AI in the chat:** the pill under the text box (AI, model, how hard it thinks), or just say it: "use groq", "kết nối AI". Commands: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/help`. `/ai other localhost:1234 qwen3` adds an OpenAI-compatible server.
-- **Use the Dev Tools AI port:** the buddy talks to the port at `127.0.0.1:4400` and can pick any model plugged in on the AI port tab, with the keys the port holds. OpenRouter and Groq on their own keys let you pick each model; the OpenRouter list has a find box and marks free ones.
-- **AI tools run locked:** Dev Tools starts your own copy of the tool, in an empty folder, with its tools switched off or read-only (Claude Code with no tools, Antigravity in plan mode). It never reads or keeps the tool's sign-in; **Sign in** opens the tool's own login in Terminal. The first time, macOS may ask whether the tool can use its Keychain item.
+- **Quiet means drowsy:** at the Quiet energy level the buddy stops bouncing, its eyes droop and it breathes slowly; 30 seconds still and it sleeps.
+- **Focus with a countdown:** right-click › Focus, then pick 15, 25, 45 minutes or an hour, or type `/focus 40` in the chat. The countdown shows beside the buddy; click it to stop. `/focus stop` stops it too.
+- **Idle bounce:** standing about, the buddy breathes and gives two little bounces every 7 seconds or so. Not while asleep, carried, or with Reduce Motion on.
+- **Low battery:** with the "Mac health" reminders on, the buddy says to plug in at 10% and again at 5%, even while you type. Plugged in, it stays quiet.
+- **Rows that show only when high:** in Settings › Experimental › Strip of numbers, set CPU, RAM, Battery, Disk or Claude to "Show only when high". The row is off while the Mac is fine, comes on after its number stays high for 10 seconds, and goes off a minute after it is back.
+- **Use the Dev Buddy AI port:** the buddy talks to the port at `127.0.0.1:4400` and can pick any model plugged in on the AI port tab, with the keys the port holds. OpenRouter and Groq on their own keys let you pick each model; the OpenRouter list has a find box and marks free ones.
+- **AI tools run locked:** Dev Buddy starts your own copy of the tool, in an empty folder, with its tools switched off or read-only (Claude Code with no tools, Antigravity in plan mode). It never reads or keeps the tool's sign-in; **Sign in** opens the tool's own login in Terminal. The first time, macOS may ask whether the tool can use its Keychain item.
 - **A key pasted into the chat** is not sent or kept: add it to the Vault instead.
 - **Questions at hand** above the text box: one click asks them. Write your own in Settings.
 - **Talk instead of typing:** click the microphone, or hold Control-Option-V anywhere. The words land in the text box and nothing is sent until you press Return. It stops listening after a minute.
 
 To chat with a model on this Mac, open Ollama, download a model (for example `ollama pull gemma3:4b`, about 3 GB), then pick it from the list of models. The buddy finds it by itself at `127.0.0.1:11434`. Ollama's cloud models are left out, because they send your words to its servers. When you change from a model on this Mac to Claude or OpenRouter, the earlier conversation is not sent along. Models on this Mac can only chat; tasks need Claude.
 
-Tasks have their own screen: right-click the buddy, then **Give a task…**. They use your own Anthropic key and are billed to it. The rules are in the code, not only in the prompt (`devtools/macos/Buddy/BuddyGuard.swift` and `BuddyAgent.swift`):
+Tasks go in the same chat: say what to do ("Open the Downloads folder") and the buddy tells a task from a question by itself, or start with `/task`. The model name at the top of the chat changes the AI and model. They use your own Anthropic key and are billed to it. The rules are in the code, not only in the prompt (`devtools/macos/Buddy/BuddyGuard.swift` and `BuddyAgent.swift`):
 
 - It shows a numbered plan and the apps it needs, and starts only after you approve. Before that, and while it waits for your answer, it cannot take a screenshot.
 - It asks again when a step fails twice or it needs an app outside the plan. Both are enforced in code. It is also told to ask when the steps have to change, but only the model can notice that.
-- It never touches password managers, Keychain Access, terminals, script editors, the password prompts of macOS, password fields or Dev Tools itself. Those apps are also left out of the screenshots.
+- It never touches password managers, Keychain Access, terminals, script editors, the password prompts of macOS, password fields or Dev Buddy itself. Those apps are also left out of the screenshots.
 - It asks before buttons that send, buy, delete or allow something, and before buttons it can't read. It judges a button by its name, so a misleading name can get past it: keep an eye on it while it works.
 - It stops after 30 actions or 5 minutes of work; looking at the screen is not counted as an action, and the clock waits while it waits for you. Press Esc to stop it at once.
 - You come first: move the mouse and it waits, click, type or scroll and it lets go and asks before going on.
@@ -187,7 +211,7 @@ Tasks have their own screen: right-click the buddy, then **Give a task…**. The
 ## Uninstall
 
 ```bash
-pkill -x DevTools; rm -rf ~/Applications/"Dev Tools.app"
+pkill -x DevTools; rm -rf ~/Applications/"Dev Buddy.app" ~/Applications/"Dev Tools.app"
 ```
 
 ```bash
@@ -207,7 +231,7 @@ If you created the signing certificate, delete "dev-toolkit-mac local signing" i
 
 | Folder | What it is |
 |---|---|
-| [`devtools/`](devtools/) | The Dev Tools app: `index.html` (the tools page) and `macos/` (Swift sources, `build.sh`) |
+| [`devtools/`](devtools/) | The Dev Buddy app: `index.html` (the tools page) and `macos/` (Swift sources, `build.sh`) |
 | [`now/`](now/README.md) | NOW: local Node server for the NOW tab and the `/now` Claude Code plugin |
-| [`ministats/`](ministats/README.md) | Standalone CPU/RAM menu bar app, now merged into Dev Tools |
+| [`ministats/`](ministats/README.md) | Standalone CPU/RAM menu bar app, now merged into Dev Buddy |
 | `design-review/` | Design explorations and screenshots |

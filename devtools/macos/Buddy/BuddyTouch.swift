@@ -39,7 +39,7 @@ struct HandsOff: Error {}
 
     nonisolated static func isOurs(_ e: NSEvent) -> Bool { e.cgEvent?.getIntegerValueField(.eventSourceUserData) == tag }
 
-    /// Events in Dev Tools' own windows are not reported here, so pressing Stop or Go on never counts as taking over.
+    /// Events in Dev Buddy' own windows are not reported here, so pressing Stop or Go on never counts as taking over.
     func watch() {
         guard monitor == nil else { return }
         clear()

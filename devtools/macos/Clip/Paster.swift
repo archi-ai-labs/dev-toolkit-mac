@@ -13,11 +13,6 @@ enum Paster {
     @discardableResult
     static func requestPermission() -> Bool { CGRequestPostEventAccess() }
 
-    static func openAccessibilitySettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
-        NSWorkspace.shared.open(url)
-    }
-
     static func sendCommandV() {
         sendCommand(CGKeyCode(kVK_ANSI_V))
     }

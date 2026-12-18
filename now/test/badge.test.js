@@ -272,12 +272,12 @@ test('quota.week: khung 7 ngày cho đầu trang AI của Dev Tools', () => {
 
 test('work.waiting: đếm phiên đang thức đã xong lượt, chờ người (không tính phiên ngủ hay đang chạy)', () => {
   const b = badgeOf({
-    projects: [{ name: 'Kho', sessions: [{ id: 'a', title: 'Sửa lỗi', ccdId: 'local_a', status: 'idle' }, { id: 'b', status: 'busy' }, { id: 'c', status: 'idle', sleeping: true }] }],
-    unassignedSessions: [{ id: 'd', short: 'd1', status: 'idle' }],
+    projects: [{ name: 'Kho', sessions: [{ id: 'a', title: 'Sửa lỗi', ccdId: 'local_a', status: 'idle', host: 'claude-desktop' }, { id: 'b', status: 'busy' }, { id: 'c', status: 'idle', sleeping: true }] }],
+    unassignedSessions: [{ id: 'd', short: 'd1', status: 'idle', host: 'openmausbot' }],
   }, NOW);
   assert.equal(b.work.waiting, 2);
   assert.deepEqual(b.work.waitingList, [
-    { id: 'a', title: 'Sửa lỗi', project: 'Kho', ccdId: 'local_a' },
-    { id: 'd', title: 'd1', project: null, ccdId: null },
+    { id: 'a', title: 'Sửa lỗi', project: 'Kho', ccdId: 'local_a', host: 'claude-desktop' },
+    { id: 'd', title: 'd1', project: null, ccdId: null, host: 'openmausbot' },
   ]);
 });

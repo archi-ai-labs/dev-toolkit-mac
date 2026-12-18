@@ -169,7 +169,7 @@ async function chat(req, res, ctx) {
     });
     return;
   }
-  const extraHeaders = found.provider.id === 'openrouter' ? { 'x-title': 'Dev Tools' } : {};
+  const extraHeaders = found.provider.id === 'openrouter' ? { 'x-title': 'Dev Buddy' } : {};
   await forwardOpenAI(res, {
     url: `${found.provider.baseUrl}/chat/completions`,
     body: { ...body, model: found.upstream },

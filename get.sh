@@ -1,9 +1,9 @@
 #!/bin/zsh
-# Installs or updates Dev Tools from the prebuilt download. No Xcode needed.
+# Installs or updates Dev Buddy (called Dev Tools until 1.18) from the prebuilt download. No Xcode needed.
 #   curl -fsSL https://raw.githubusercontent.com/archi-ai-labs/dev-toolkit-mac/main/get.sh | zsh
 #
 # Downloads the newest release, checks its checksum and that it is signed by this project's certificate, puts
-# "Dev Tools.app" in ~/Applications and opens it. Asks for no password and writes nothing else: the background
+# "Dev Buddy.app" in ~/Applications and opens it. Asks for no password and writes nothing else: the background
 # services are switched on later, from inside the app (Settings › About lists them).
 #
 # The app carries a copy of this file and runs it for Settings › About › Update, with DEVTOOLS_APP set to where it is.
@@ -17,10 +17,15 @@ main() {
   local bundle_id="local.devtools.menubar"
   local certificate="82f422b1ee233438f2c83dc6f6a52f987a65b637"   # SHA-1 of the release certificate, see package.sh
   local releases="${DEVTOOLS_RELEASES:-https://api.github.com/repos/$repo/releases?per_page=30}"   # tests point it at a file
-  local app="${DEVTOOLS_APP:-$HOME/Applications/Dev Tools.app}"
+  local app="${DEVTOOLS_APP:-$HOME/Applications/Dev Buddy.app}"
   local uid=$(id -u)
+  # The app was "Dev Tools.app" until 1.18. An update started from that copy, or a fresh install next to it, moves it to
+  # the new name: same bundle id and signature, so permissions and keys stay. Older downloads are still named Dev-Tools.
+  local old=
+  if [[ "${app:t}" == "Dev Tools.app" ]]; then old="$app"; app="${app:h}/Dev Buddy.app"
+  elif [[ -d "${app:h}/Dev Tools.app" ]]; then old="${app:h}/Dev Tools.app"; fi
 
-  stop() { print -u2 "Dev Tools was not installed. $1"; exit ${2:-1}; }
+  stop() { print -u2 "Dev Buddy was not installed. $1"; exit ${2:-1}; }
 
   [[ "$(uname -m)" == arm64 ]] || stop "This Mac has an Intel chip; Apple Silicon (M1 or later) is needed."
   local macos=$(sw_vers -productVersion)
@@ -34,7 +39,7 @@ main() {
 
   # The list is newest first. The repository also releases NOW (v*) and its plugin, so only devtools--v* counts.
   curl -fsSL $patience "$releases" -o "$work/releases.json" || stop "GitHub could not be reached. Check the network and try again." 3
-  local url=$(grep -oE '"browser_download_url": *"[^"]*/devtools--v[^"/]*/Dev-Tools-[^"/]*\.zip"' "$work/releases.json" | head -1 | cut -d'"' -f4 || true)
+  local url=$(grep -oE '"browser_download_url": *"[^"]*/devtools--v[^"/]*/Dev-(Buddy|Tools)-[^"/]*\.zip"' "$work/releases.json" | head -1 | cut -d'"' -f4 || true)
   [[ -n "$url" ]] || stop "There is no prebuilt download yet. To build it yourself: https://github.com/$repo#build-from-source"
 
   print "Downloading ${url:t}…"
@@ -44,12 +49,21 @@ main() {
     || stop "The download is damaged (checksum differs). Try again." 4
 
   ditto -x -k "$work/app.zip" "$work/new"
-  local new="$work/new/Dev Tools.app"
+  local new="$work/new/Dev Buddy.app"
+  [[ -d "$new" ]] || new="$work/new/Dev Tools.app"
   local signer="identifier \"$bundle_id\" and certificate leaf = H\"$certificate\""
   codesign --verify --deep --strict -R="$signer" "$new" 2>/dev/null || stop "The app is not signed by this project." 4
 
   mkdir -p "${app:h}" 2>/dev/null || true
   [[ -w "${app:h}" && ( ! -d "$app" || -w "$app" ) ]] || stop "${app:h} cannot be written to." 5
+
+  # The copy under the old name: closed, then moved to the new name, where the step below replaces it.
+  if [[ -n "$old" && -d "$old" ]]; then
+    if pkill -a -f "^$old/Contents/MacOS/DevTools\$" 2>/dev/null; then
+      for _ in {1..50}; do pgrep -a -f "^$old/Contents/MacOS/DevTools\$" >/dev/null || break; sleep 0.1; done
+    fi
+    if [[ -d "$app" ]]; then rm -rf "$old"; else mv "$old" "$app" || stop "${old:h} could not be written to." 5; fi
+  fi
 
   # Replace the app. The old copy is put back, and opened again, if the new one cannot be moved in.
   local changed_signer=
@@ -75,14 +89,14 @@ main() {
   if launchctl print "$now_job" 2>/dev/null | grep -qF "$app/"; then launchctl kickstart -k "$now_job" || true; fi
   # Mac Health runs through a fixed script and needs nothing, except installs from before that script existed.
   if [[ "$(plutil -extract ProgramArguments.0 raw "$HOME/Library/LaunchAgents/local.devtools.mac-health.plist" 2>/dev/null)" == *.app/* ]]; then
-    "$app/Contents/MacOS/DevTools" --health install >/dev/null || print -u2 "Mac Health readings did not restart: open Dev Tools › Mac › Health."
+    "$app/Contents/MacOS/DevTools" --health install >/dev/null || print -u2 "Mac Health readings did not restart: open Dev Buddy › Mac › Health."
   fi
 
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
   open "$app"
-  print "Done. Dev Tools $(defaults read "$app/Contents/Info" CFBundleShortVersionString) is open in the menu bar, at the top right of the screen."
-  [[ -z "$changed_signer" ]] || print "Accessibility has to be granted once more: Settings › General in Dev Tools."
-  print "To open it later: press ⌘Space and type Dev Tools. To see what it uses or remove it: Settings › About."
+  print "Done. Dev Buddy $(defaults read "$app/Contents/Info" CFBundleShortVersionString) is open in the menu bar, at the top right of the screen."
+  [[ -z "$changed_signer" ]] || print "Accessibility has to be granted once more: Settings › General in Dev Buddy."
+  print "To open it later: press ⌘Space and type Dev Buddy. To see what it uses or remove it: Settings › About."
 }
 
 main "$@"

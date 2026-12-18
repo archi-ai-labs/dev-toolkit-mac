@@ -1,6 +1,6 @@
 import AppKit
 
-/// Top of the Dev Tools right-click menu: a header plus a CPU card and a RAM card.
+/// Top of the Dev Buddy right-click menu: a header plus a CPU card and a RAM card.
 /// Drawn with AppKit only; semantic colours so it follows light/dark mode.
 /// Set the properties from the sampling timer: the view redraws itself, even while the menu is open.
 final class DashboardView: NSView {

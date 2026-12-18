@@ -1,8 +1,10 @@
-# Dev Tools
+# Dev Buddy
 
 *🇬🇧 [English](README.md) · 🇻🇳 Tiếng Việt*
 
-**Dev Tools** là một app thanh menu macOS gom các việc vặt hằng ngày của dân lập trình:
+*Trước bản 1.18 app tên là Dev Tools. Cập nhật sẽ tự đổi tên, giữ nguyên quyền, khoá và dữ liệu.*
+
+**Dev Buddy** là một app thanh menu macOS gom các việc vặt hằng ngày của dân lập trình:
 
 - **Icon thanh menu:** xem nhanh CPU, RAM và hạn mức Claude; chuột phải để mở bảng điều khiển.
 - **Trang công cụ** (⌃⌥T): JSON, timestamp, mã hoá/giải mã (Base64, URL, JWT), sinh dữ liệu, cổng đang mở, thông tin máy, bảng lệnh ⌘K và két cục bộ.
@@ -13,23 +15,41 @@
 
 ## Cài đặt
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/archi-ai-labs/dev-toolkit-mac/main/get.sh | zsh
-```
+Cần máy Mac chip Apple (M1 trở lên) và macOS 26 trở lên. Xem ở  › Giới thiệu máy Mac này.
 
-Cần máy Mac Apple Silicon và macOS 26 trở lên. Không cần Xcode, không hỏi mật khẩu.
+1. **Mở Terminal:** bấm ⌘Space, gõ `Terminal`, bấm Return.
+2. **Dán lệnh này rồi bấm Return:**
 
-[`get.sh`](get.sh) tải bản phát hành mới nhất, kiểm checksum và chữ ký bằng chứng chỉ của dự án, đặt **Dev Tools** vào `~/Applications` rồi mở lên. App chưa được Apple notarize, nên hãy dùng lệnh này thay vì tải file zip bằng trình duyệt: macOS sẽ chặn bản tải bằng trình duyệt tới khi bạn cho phép ở Cài đặt hệ thống › Quyền riêng tư & Bảo mật.
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/archi-ai-labs/dev-toolkit-mac/main/get.sh | zsh
+   ```
+
+   Lệnh tải bản mới nhất, kiểm file, đặt **Dev Buddy** vào `~/Applications` rồi mở lên. Không cần Xcode, không hỏi mật khẩu. Xong thì Terminal ghi `Done. Dev Buddy … is open in the menu bar`.
+3. **Tìm icon:** góc trên bên phải màn hình, trên thanh menu. Bảng Dev Buddy tự mở.
+4. **Đổi sang tiếng Việt** (app mặc định tiếng Anh): Settings › Language.
+5. **Cấp quyền Trợ năng:** lần đầu bảng mở ở **Cài đặt › Chung**. Bấm **Cấp quyền…** (hoặc **Mở Cài đặt hệ thống…**), rồi bật **Dev Buddy** trong cửa sổ macOS mở ra. Quyền này để tự dán và đọc chữ đang bôi đen.
+6. **Bật nhân vật nổi** (tuỳ chọn): **Cài đặt › Thử nghiệm**.
+
+Lệnh báo lỗi thì xem dòng cuối:
+
+| Dòng cuối | Làm |
+|---|---|
+| `This Mac has an Intel chip` | Máy chip Intel chưa dùng được. |
+| `macOS … is too old` | Cập nhật ở Cài đặt hệ thống › Cài đặt chung › Cập nhật phần mềm. |
+| `GitHub could not be reached`, `The download stopped` | Kiểm mạng rồi chạy lại lệnh. |
+| `The download is damaged` | Chạy lại lệnh. |
+
+Đừng tải file zip bằng trình duyệt: app chưa được Apple notarize, nên macOS chặn bản đó tới khi bạn cho phép ở Cài đặt hệ thống › Quyền riêng tư & Bảo mật. Lệnh trên tự kiểm checksum và chữ ký bằng chứng chỉ của dự án.
 
 Server NOW đi kèm app và đang tắt. Nó chạy tab AI, cổng AI, MCP và phần dịch bằng Claude Haiku, OpenRouter. Muốn bật ở Cài đặt › Chung thì máy cần [Node.js](https://nodejs.org) 18.10 trở lên.
 
-## Dev Tools đặt gì lên máy bạn
+## Dev Buddy đặt gì lên máy bạn
 
 Cài đặt › Giới thiệu liệt kê đúng những gì đang có trên máy, kèm nút gỡ.
 
 | Thành phần | Tên bạn có thể thấy | Khi nào có |
 |---|---|---|
-| App và widget | Dev Tools trong `~/Applications`; DevTools trong Activity Monitor | Lúc cài |
+| App và widget | Dev Buddy trong `~/Applications`; DevTools trong Activity Monitor | Lúc cài |
 | Server NOW | Dev Tools NOW Server trong Mục đăng nhập; `node` trong Activity Monitor; LaunchAgent `io.github.archi-ai-labs.now-dash` | Khi bạn bật |
 | Đo sức khoẻ máy | Dev Tools Mac Health trong Mục đăng nhập; LaunchAgent `local.devtools.mac-health`, lệnh `mac-health` trong `~/.local/bin`, log trong `~/Library/Logs` | Khi bạn bật đo tự động |
 | Dữ liệu | `~/Library/Application Support/Dev Tools`, `~/.now-dashboard` | Trong lúc dùng |
@@ -50,31 +70,31 @@ Bảng tự mở. Lần đầu, nó mở ở **Cài đặt › Chung**, nơi b�
 
 Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
 
-- **Dịch bằng Claude Haiku** cần API key Anthropic của bạn. Nhập ở Dev Tools › Kho › Cài đặt; key được cất trong Keychain của macOS, không bao giờ nằm trong file. Chỉ đoạn chữ bạn bôi đen được gửi lên Anthropic. Bộ dịch Apple Translation chạy offline, không cần key.
+- **Dịch bằng Claude Haiku** cần API key Anthropic của bạn. Nhập ở Dev Buddy › Kho › Cài đặt; key được cất trong Keychain của macOS, không bao giờ nằm trong file. Chỉ đoạn chữ bạn bôi đen được gửi lên Anthropic. Bộ dịch Apple Translation chạy offline, không cần key.
 - **Ngôn ngữ:** mặc định tiếng Anh; đổi sang tiếng Việt ở Settings › Language.
 
 ## Mở, thoát, tắt hẳn
 
 | Muốn | Làm |
 |---|---|
-| Mở lại sau khi thoát | ⌘Space, gõ Dev Tools, bấm Return |
+| Mở lại sau khi thoát | ⌘Space, gõ Dev Buddy, bấm Return |
 | Hiện bảng khi app đang chạy | ⌃⌥T, hoặc bấm icon trên thanh menu |
-| Thoát | Cài đặt › Chung › Thoát Dev Tools, hoặc chuột phải icon. Server NOW và phần đo sức khoẻ máy vẫn chạy. |
-| Gỡ khỏi máy | Cài đặt › Giới thiệu › Gỡ Dev Tools…. App vào Thùng rác, các dịch vụ bị gỡ; dữ liệu và khoá được giữ lại. |
-| Tắt hẳn mọi thứ | Cài đặt › Chung › Tắt hẳn…. NOW và phần đo sức khoẻ cũng dừng, khởi động lại máy cũng không tự chạy, cho tới khi bạn mở lại Dev Tools. |
+| Thoát | Cài đặt › Chung › Thoát Dev Buddy, hoặc chuột phải icon. Server NOW và phần đo sức khoẻ máy vẫn chạy. |
+| Gỡ khỏi máy | Cài đặt › Giới thiệu › Gỡ Dev Buddy…. App vào Thùng rác, các dịch vụ bị gỡ; dữ liệu và khoá được giữ lại. |
+| Tắt hẳn mọi thứ | Cài đặt › Chung › Tắt hẳn…. NOW và phần đo sức khoẻ cũng dừng, khởi động lại máy cũng không tự chạy, cho tới khi bạn mở lại Dev Buddy. |
 
 ## Phím tắt
 
 | Phím | Tác dụng |
 |---|---|
-| ⌃⌥T | Mở Dev Tools |
-| ⌘K | Bảng lệnh (trong Dev Tools) |
+| ⌃⌥T | Mở Dev Buddy |
+| ⌘K | Bảng lệnh (trong Dev Buddy) |
 | ⌘⇧V | Kho bộ nhớ tạm: giữ ⌘⇧, bấm V để lùi, thả tay để dán |
 | ⌃⇧T T | Dịch hoặc giải mã đoạn chữ đang bôi đen |
 
 ## Cập nhật
 
-Khi có bản mới, Dev Tools gửi một thông báo với hai nút **Cập nhật** và **Để sau**. Bản mới cũng hiện trong menu chuột phải và ở Cài đặt › Giới thiệu. Chỉ khi bạn bấm Cập nhật thì Dev Tools mới tải về, kiểm file, rồi tự đóng và mở lại.
+Khi có bản mới, Dev Buddy gửi một thông báo với hai nút **Cập nhật** và **Để sau**. Bản mới cũng hiện trong menu chuột phải và ở Cài đặt › Giới thiệu. Chỉ khi bạn bấm Cập nhật thì Dev Buddy mới tải về, kiểm file, rồi tự đóng và mở lại.
 
 Chạy lại lệnh cài cũng được. Các bản trước 1.4.0 cập nhật qua Terminal.
 
@@ -111,7 +131,7 @@ NOW cũng trả một API chat kiểu OpenAI trên cùng cổng (`127.0.0.1:4400
 
 Mỗi nguồn thuộc một trong hai kiểu:
 
-- **key** — OpenRouter (`OPENROUTER_API_KEY`, model `openrouter/free`), Groq (`GROQ_API_KEY`, model `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) và Claude (`ANTHROPIC_API_KEY`, model `claude-haiku-5-5`). Khi dịch từ Dev Tools, app còn đưa khóa trong Keychain vào bộ nhớ của cổng. Khóa không ghi ra file. Groq là một cổng trên cửa này; bản dịch của Clip vẫn là Apple, Haiku và OpenRouter.
+- **key** — OpenRouter (`OPENROUTER_API_KEY`, model `openrouter/free`), Groq (`GROQ_API_KEY`, model `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) và Claude (`ANTHROPIC_API_KEY`, model `claude-haiku-5-5`). Khi dịch từ Dev Buddy, app còn đưa khóa trong Keychain vào bộ nhớ của cổng. Khóa không ghi ra file. Groq là một cổng trên cửa này; bản dịch của Clip vẫn là Apple, Haiku và OpenRouter.
 - **local** — không khóa. Trên popover node này tên là **Ollama local**, nói với `http://127.0.0.1:11434/v1`. Gọi model dạng `local/<tên>` (tên model Ollama đã có).
 
 `GET /v1/models` liệt kê model kèm năng lực gắn trước: `language`, `image`, hoặc `video`. Lọc bằng `?capability=image`. Chưa gắn model ảnh hay video nào cho tới khi bạn khai id upstream.
@@ -120,7 +140,7 @@ Trên popover, mục Cổng AI có hai cột: node bên trái, cổng bên phả
 
 ## Nhân vật nổi (thử nghiệm)
 
-Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong chín nhân vật, màu và AI trả lời (không dùng AI, Claude Code hay Antigravity bằng gói của bạn, Claude, Groq hay OpenRouter bằng khoá API, hoặc mô hình trên máy này) ở **Cài đặt › Thử nghiệm**, hoặc ngay trong khung chat: bấm vào hình nhân vật để đổi, bấm nút dưới ô gõ để đổi AI. Lúc nghĩ, nó mở sách tra cứu hoặc gãi đầu. Mắt nó nhìn theo chuột, và bạn trò chuyện được với nó. Nhấc lên kéo đi thì nó đong đưa, vung tay đạp chân. Có ba cỡ: to, vừa và nhỏ, và ba giao diện cho các cửa sổ của nó: **Kính lỏng** (trong suốt), **Gọn** (tối, gọn, dùng bàn phím là chính) và **Bạn đồng hành** (sáng, ấm). Bấm chuột phải vào nhân vật, hoặc bấm ⋯ trong khung chat, để mở bảng nhỏ có mọi tuỳ chọn; trong bảng dùng được phím mũi tên, Return và Esc, và ở giao diện Gọn thì gõ vài chữ để tìm tuỳ chọn. Đây là ý tưởng đang thử: **mặc định tắt**, bạn bật tắt ở **Cài đặt › Thử nghiệm** hoặc trong bảng chuột phải. Tắt rồi thì không còn gì chạy.
+Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong mười hai nhân vật, màu và AI trả lời (không dùng AI, Claude Code hay Antigravity bằng gói của bạn, Claude, Groq hay OpenRouter bằng khoá API, hoặc mô hình trên máy này) ở **Cài đặt › Thử nghiệm**, hoặc ngay trong khung chat: bấm vào hình nhân vật để đổi, bấm nút dưới ô gõ để đổi AI. Lúc nghĩ, nó mở sách tra cứu hoặc gãi đầu. Mắt nó nhìn theo chuột, và bạn trò chuyện được với nó. Nhấc lên kéo đi thì nó đong đưa, vung tay đạp chân. Có ba cỡ: to, vừa và nhỏ, và ba giao diện cho các cửa sổ của nó: **Kính lỏng** (trong suốt), **Gọn** (tối, gọn, dùng bàn phím là chính) và **Bạn đồng hành** (sáng, ấm). Bấm chuột phải vào nhân vật, hoặc bấm ⋯ trong khung chat, để mở bảng nhỏ có mọi tuỳ chọn; trong bảng dùng được phím mũi tên, Return và Esc, và ở giao diện Gọn thì gõ vài chữ để tìm tuỳ chọn. Đây là ý tưởng đang thử: **mặc định tắt**, bạn bật tắt ở **Cài đặt › Thử nghiệm** hoặc trong bảng chuột phải. Tắt rồi thì không còn gì chạy.
 
 | Phần | Cần gì | Gửi gì ra ngoài |
 |---|---|---|
@@ -130,7 +150,7 @@ Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong chín nh
 | Ngồi trên cửa sổ đang dùng (chỉ ở mức Năng nổ, có công tắc riêng) | không cần gì: nó đọc vị trí cửa sổ, không đọc nội dung | không gửi gì |
 | Trò chuyện ngoại tuyến (mặc định) | không cần gì | không gửi gì: nó trả lời câu đơn giản về máy (CPU, RAM, pin, ổ đĩa, mạng, cổng, app đang mở, giờ) bằng số liệu của chính máy |
 | Trò chuyện qua công cụ AI trên máy (Claude Code, Antigravity; Cursor và Codex sau) | công cụ đã cài và bạn tự đăng nhập | chữ bạn gõ, các lượt trước, lời dặn và điều nó nhớ về bạn, và (cùng công tắc) số liệu máy, qua công cụ đó, tới công ty của nó, tính vào gói của bạn |
-| Trò chuyện bằng khoá API (Claude, Groq, OpenRouter) | một khoá API bạn chọn trong Két | chữ bạn gõ, lời dặn và điều nó nhớ về bạn, và (có công tắc, mặc định bật) số liệu máy, tên các phiên Claude đang chờ và, với Claude, những gì nó tra trong Dev Tools, tới công ty đó |
+| Trò chuyện bằng khoá API (Claude, Groq, OpenRouter) | một khoá API bạn chọn trong Két | chữ bạn gõ, lời dặn và điều nó nhớ về bạn, và (có công tắc, mặc định bật) số liệu máy, tên các phiên Claude đang chờ và, với Claude, những gì nó tra trong Dev Buddy, tới công ty đó |
 | Nói thay vì gõ | quyền Micro và Nhận dạng giọng nói, hỏi lần đầu bạn dùng | âm thanh, tới Apple, trừ khi macOS chuyển được ngôn ngữ của bạn thành chữ ngay trên máy |
 | Trò chuyện bằng AI trên máy | [Ollama](https://ollama.com/download) và một model, hoặc máy chủ chuẩn OpenAI ở `localhost`, không cần khoá | không gửi gì |
 | Giao việc (công tắc riêng, cũng mặc định tắt) | quyền Ghi màn hình và Trợ năng | việc bạn giao và ảnh màn hình lúc làm, tới Anthropic |
@@ -152,34 +172,39 @@ Hai phần thêm có công tắc riêng, ở **Cài đặt › Thử nghiệm** 
 
 - **Lời hẹn:** trong khung chat, gõ "nhắc tôi lúc 15:30 gọi Lan", "nhắc tôi 20 phút nữa đứng dậy" hay "remind me at 3pm": câu bắt đầu bằng "nhắc tôi" hoặc "remind me" và có giờ. Nó trả lời ngay trên máy, không qua model. Xoá lời hẹn trong bảng chuột phải (**Lời hẹn ›**). Lời hẹn bị lỡ lúc máy ngủ sẽ đến sau, ghi rõ giờ hẹn.
 - **Tập trung 25 phút** và **Im lặng 1 giờ** (hoặc tới sáng mai) trong bảng chuột phải.
-- **Lệnh chạy xong:** thêm `; open -g "devtools://buddy/done?code=$?&title=npm%20test"` vào cuối lệnh chạy lâu trong Terminal. Dev Tools vẫn ở phía sau; nó chỉ báo lệnh có lỗi hay không.
+- **Lệnh chạy xong:** thêm `; open -g "devtools://buddy/done?code=$?&title=npm%20test"` vào cuối lệnh chạy lâu trong Terminal. Dev Buddy vẫn ở phía sau; nó chỉ báo lệnh có lỗi hay không.
 - **Cổng cần canh:** ghi tối đa 8 cổng trong Cài đặt, nó báo khi server ở cổng đó bật hay tắt.
-- **Thứ bạn chép:** JWT, timestamp, JSON, Base64… có dấu nhỏ để bấm giải mã; log lỗi có nút **Hỏi trong chat**. Nó không bao giờ hiện thứ bạn đã chép, và im khi Dev Tools đang ở phía trước.
+- **Thứ bạn chép:** JWT, timestamp, JSON, Base64… có dấu nhỏ để bấm giải mã; log lỗi có nút **Hỏi trong chat**. Nó không bao giờ hiện thứ bạn đã chép, và im khi Dev Buddy đang ở phía trước.
 - **Thả đồ lên nhân vật:** chữ để giải mã, dịch hay hỏi; ảnh để đọc chữ trong ảnh (trên máy, bằng Vision); file để lấy SHA-256.
 - **Xoa đầu** bằng cách rê chuột qua lại trên đầu nó, nó sẽ vui.
 
 Những gì cuộc trò chuyện biết, mỗi phần có chỗ chỉnh riêng ở **Cài đặt › Thử nghiệm**:
 
-- **Tình hình máy:** hỏi "Máy đang thế nào?" thì nó trả lời theo số liệu Dev Tools đang đo, không đoán số. Với Claude, khi câu hỏi cần, nó còn tra thêm trong Dev Tools: các cổng và dự án git của chúng, tiến trình đang ngốn máy, mạng, ổ đĩa, app đang mở, và tên file trong thư mục nhà (Spotlight). Mỗi lần tra hiện thành một bước trên câu trả lời, kèm tóm tắt suy nghĩ; bấm vào bước để xem đúng những gì đã gửi đi. Dòng lệnh, lịch sử chép và Két không bao giờ bị gửi. File được gửi dưới dạng đường dẫn tính từ thư mục nhà (`~/…`), và lần tra mạng gửi địa chỉ IP trong mạng, router và DNS của máy.
-- **Nút dưới câu trả lời:** nó có thể đề xuất mở một app, một trang của Dev Tools, một link https, hoặc mở hay hiện một file trong thư mục nhà. Nút ghi rõ sẽ mở gì, và bạn bấm thì mới chạy. Chương trình, script và mọi thứ trong `~/Library` không bao giờ được mở.
+- **Tình hình máy:** hỏi "Máy đang thế nào?" thì nó trả lời theo số liệu Dev Buddy đang đo, không đoán số. Với Claude, khi câu hỏi cần, nó còn tra thêm trong Dev Buddy: các cổng và dự án git của chúng, tiến trình đang ngốn máy, mạng, ổ đĩa, app đang mở, và tên file trong thư mục nhà (Spotlight). Mỗi lần tra hiện thành một bước trên câu trả lời, kèm tóm tắt suy nghĩ; bấm vào bước để xem đúng những gì đã gửi đi. Dòng lệnh, lịch sử chép và Két không bao giờ bị gửi. File được gửi dưới dạng đường dẫn tính từ thư mục nhà (`~/…`), và lần tra mạng gửi địa chỉ IP trong mạng, router và DNS của máy.
+- **Nút dưới câu trả lời:** nó có thể đề xuất mở một app, một trang của Dev Buddy, một link https, hoặc mở hay hiện một file trong thư mục nhà. Nút ghi rõ sẽ mở gì, và bạn bấm thì mới chạy. Chương trình, script và mọi thứ trong `~/Library` không bao giờ được mở.
 - **Cuộc trò chuyện mới:** nút bút chì ở đầu khung chat mở trang mới; bấm Hoàn tác trong 8 giây để lấy lại cuộc cũ.
 - **Lời dặn** gửi kèm mọi câu trả lời, và **điều nó nhớ về bạn**: nó chỉ nhớ khi bạn bảo rồi bấm Nhớ, và bạn xoá từng điều trong Cài đặt.
 - **Đổi cài đặt của chính nó:** bảo "thu nhỏ bạn lại" thì một nút hiện dưới câu trả lời. Bạn bấm thì mới đổi, và cách này chỉ đổi được cỡ, nhân vật, giao diện, dải số và lời nhắc.
 - **Giữ cuộc trò chuyện** trên máy này giữa các lần mở (`~/Library/Application Support/Dev Tools/buddy-chat.json`); tắt đi là xoá phần đã lưu.
 - **Chọn AI ngay trong chat:** nút dưới ô gõ (AI, mô hình, mức suy nghĩ), hoặc nói luôn: "dùng groq", "kết nối AI". Lệnh: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/help`. `/ai other localhost:1234 qwen3` thêm một máy chủ chuẩn OpenAI.
-- **Dùng Cổng AI của Dev Tools:** nhân vật nói với cổng `127.0.0.1:4400` và chọn được mọi model đã cắm ở tab Cổng AI, dùng khoá cổng đang giữ. OpenRouter và Groq dùng khoá riêng thì chọn được từng model; danh sách OpenRouter có ô tìm và ghi "miễn phí".
-- **Công cụ AI chạy bị khoá:** Dev Tools mở bản công cụ của chính bạn, trong một thư mục trống, tắt công cụ hoặc chỉ cho đọc (Claude Code không công cụ, Antigravity chế độ plan). Nó không đọc, không giữ thông tin đăng nhập của công cụ; nút **Đăng nhập** mở lệnh đăng nhập của chính công cụ trong Terminal. Lần đầu, macOS có thể hỏi công cụ có được dùng mục Keychain của nó không.
+- **Im lặng thì lim dim:** ở mức năng nổ Im lặng, nhân vật không nhún, mắt lim dim, chỉ thở chậm, đứng yên 30 giây là ngủ.
+- **Tập trung có đồng hồ:** chuột phải › Tập trung, chọn 15, 25, 45 phút hoặc 1 giờ, hoặc gõ `/focus 40` trong chat. Đồng hồ đếm ngược hiện cạnh nhân vật; bấm vào để dừng. `/focus stop` cũng dừng.
+- **Nhún lúc rảnh:** đứng yên thì nhân vật thở nhẹ và cứ khoảng 7 giây nhún hai cái. Không nhún khi ngủ, khi bị cầm hay khi bật Giảm chuyển động.
+- **Báo pin yếu:** khi bật nhắc "Sức khoẻ máy", nhân vật nhắc cắm sạc lúc pin còn 10% và nhắc lại lúc 5%, kể cả khi bạn đang gõ. Cắm sạc thì im.
+- **Dòng chỉ hiện khi cao:** ở Cài đặt › Thử nghiệm › Dải số liệu, đặt CPU, RAM, Pin, Ổ đĩa hay Claude thành "Chỉ hiện khi số cao". Dòng đó tắt khi máy ổn, bật khi số cao quá 10 giây, tắt lại sau 1 phút khi đã ổn.
+- **Dùng Cổng AI của Dev Buddy:** nhân vật nói với cổng `127.0.0.1:4400` và chọn được mọi model đã cắm ở tab Cổng AI, dùng khoá cổng đang giữ. OpenRouter và Groq dùng khoá riêng thì chọn được từng model; danh sách OpenRouter có ô tìm và ghi "miễn phí".
+- **Công cụ AI chạy bị khoá:** Dev Buddy mở bản công cụ của chính bạn, trong một thư mục trống, tắt công cụ hoặc chỉ cho đọc (Claude Code không công cụ, Antigravity chế độ plan). Nó không đọc, không giữ thông tin đăng nhập của công cụ; nút **Đăng nhập** mở lệnh đăng nhập của chính công cụ trong Terminal. Lần đầu, macOS có thể hỏi công cụ có được dùng mục Keychain của nó không.
 - **Khoá dán vào chat** không được gửi hay lưu: hãy cất vào Két.
 - **Câu soạn sẵn** trên ô gõ: bấm một cái là hỏi. Tự viết câu của bạn trong Cài đặt.
 - **Nói thay vì gõ:** bấm nút micro, hoặc giữ Control-Option-V ở bất cứ đâu. Chữ hiện vào ô gõ, bạn bấm Return thì mới gửi. Nó thôi nghe sau một phút.
 
 Muốn trò chuyện bằng AI trên máy thì mở Ollama, tải một model (ví dụ `ollama pull gemma3:4b`, khoảng 3 GB), rồi chọn nó trong danh sách model. Nhân vật tự tìm thấy ở `127.0.0.1:11434`. Model cloud của Ollama không hiện trong danh sách, vì chúng gửi chữ bạn gõ tới máy chủ của họ. Khi đổi từ AI trên máy sang Claude hay OpenRouter, đoạn trò chuyện trước đó không bị gửi theo. AI trên máy chỉ trò chuyện được; giao việc cần Claude.
 
-Giao việc có màn riêng: bấm chuột phải vào nhân vật, chọn **Giao việc…**. Việc này dùng khoá Anthropic của bạn và tính tiền vào đó. Luật nằm trong code, không chỉ trong lời dặn AI (`devtools/macos/Buddy/BuddyGuard.swift` và `BuddyAgent.swift`):
+Giao việc ngay trong khung chat: cứ nói việc cần làm ("Mở thư mục Tải về"), nhân vật tự phân biệt việc với câu hỏi, hoặc gõ `/task` ở đầu. Tên model ở đầu khung chat dùng để đổi AI và model. Việc này dùng khoá Anthropic của bạn và tính tiền vào đó. Luật nằm trong code, không chỉ trong lời dặn AI (`devtools/macos/Buddy/BuddyGuard.swift` và `BuddyAgent.swift`):
 
 - Nó đưa kế hoạch đánh số kèm các app cần dùng, bạn duyệt rồi mới làm. Trước khi duyệt, và trong lúc chờ bạn trả lời, nó không chụp được màn hình.
 - Nó hỏi lại khi một bước hỏng hai lần hoặc cần app ngoài kế hoạch; hai điều này do code chặn. Nó cũng được dặn phải hỏi khi cần đổi các bước, nhưng chỗ này chỉ AI tự nhận ra được.
-- Nó không bao giờ đụng vào trình quản lý mật khẩu, Keychain Access, terminal, trình soạn script, hộp hỏi mật khẩu của macOS, ô mật khẩu và chính Dev Tools. Các app đó cũng không có trong ảnh chụp.
+- Nó không bao giờ đụng vào trình quản lý mật khẩu, Keychain Access, terminal, trình soạn script, hộp hỏi mật khẩu của macOS, ô mật khẩu và chính Dev Buddy. Các app đó cũng không có trong ảnh chụp.
 - Nó hỏi trước những nút gửi, mua, xoá, cho phép, và những nút nó không đọc được tên. Nó xét theo tên nút, nên nút đặt tên gây hiểu nhầm vẫn có thể lọt: hãy để mắt khi nó làm.
 - Nó dừng sau 30 thao tác hoặc 5 phút làm việc; nhìn màn hình không tính là thao tác, và đồng hồ dừng lại trong lúc nó chờ bạn. Bấm Esc là dừng ngay.
 - Bạn luôn được ưu tiên: nhích chuột thì nó đợi; bấm, gõ hay cuộn thì nó dừng tay và hỏi rồi mới làm tiếp.
@@ -187,7 +212,7 @@ Giao việc có màn riêng: bấm chuột phải vào nhân vật, chọn **Gia
 ## Gỡ cài đặt
 
 ```bash
-pkill -x DevTools; rm -rf ~/Applications/"Dev Tools.app"
+pkill -x DevTools; rm -rf ~/Applications/"Dev Buddy.app" ~/Applications/"Dev Tools.app"
 ```
 
 ```bash
@@ -207,7 +232,7 @@ Nếu đã tạo chứng chỉ ký, xoá "dev-toolkit-mac local signing" trong K
 
 | Thư mục | Là gì |
 |---|---|
-| [`devtools/`](devtools/) | App Dev Tools: `index.html` (trang công cụ) và `macos/` (mã Swift, `build.sh`) |
+| [`devtools/`](devtools/) | App Dev Buddy: `index.html` (trang công cụ) và `macos/` (mã Swift, `build.sh`) |
 | [`now/`](now/README.vi.md) | NOW: server Node cục bộ cho tab NOW và plugin Claude Code `/now` |
-| [`ministats/`](ministats/README.md) | App CPU/RAM chạy riêng, nay đã gộp vào Dev Tools |
+| [`ministats/`](ministats/README.md) | App CPU/RAM chạy riêng, nay đã gộp vào Dev Buddy |
 | `design-review/` | Bản thử thiết kế và ảnh chụp màn hình |

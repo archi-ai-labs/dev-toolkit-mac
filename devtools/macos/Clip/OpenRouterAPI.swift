@@ -12,7 +12,7 @@ enum OpenRouterAPI {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "authorization")
-        request.setValue("Dev Tools", forHTTPHeaderField: "x-title")
+        request.setValue("Dev Buddy", forHTTPHeaderField: "x-title")
         let body: [String: Any] = [
             "model": model,
             "max_tokens": 4_000,

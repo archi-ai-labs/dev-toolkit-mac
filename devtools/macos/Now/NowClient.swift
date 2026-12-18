@@ -10,6 +10,30 @@ struct WaitingSession {
     let title: String
     let project: String?
     let ccdId: String?
+    /// The app the session runs in, as NOW reads the process tree: "claude-desktop", "openmausbot", "cursor"…
+    let host: String?
+
+    /// Where a click goes: the app around the session when it is not Claude Desktop, else the session in Claude Desktop.
+    var open: String? { HostApp.file(host) != nil ? "host:" + host! : ccdId }
+}
+
+/// The apps a Claude session can live in, besides Claude Desktop and the terminals (which one of those is not known).
+enum HostApp {
+    static func file(_ key: String?) -> String? {
+        ["openmausbot": "OpenMausBot.app", "cursor": "Cursor.app", "vscode": "Visual Studio Code.app",
+         "windsurf": "Windsurf.app", "antigravity": "Antigravity.app"][key ?? ""]
+    }
+
+    /// Brings that app forward, started if it is not running. False: not on this Mac.
+    @discardableResult static func open(_ key: String) -> Bool {
+        guard let file = file(key) else { return false }
+        if let a = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.lastPathComponent == file }) { return a.activate() }
+        let url = ["/Applications", NSHomeDirectory() + "/Applications"].map { URL(fileURLWithPath: $0).appendingPathComponent(file) }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+        guard let url else { return false }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        return true
+    }
 }
 
 struct NowBadge {
@@ -83,7 +107,7 @@ enum NowClient {
                     b.awake = n; b.waiting = w["waiting"] as? Int ?? 0
                     b.waitingList = (w["waitingList"] as? [[String: Any]] ?? []).compactMap { x in
                         guard let id = x["id"] as? String else { return nil }
-                        return WaitingSession(id: id, title: x["title"] as? String ?? id, project: x["project"] as? String, ccdId: x["ccdId"] as? String)
+                        return WaitingSession(id: id, title: x["title"] as? String ?? id, project: x["project"] as? String, ccdId: x["ccdId"] as? String, host: x["host"] as? String)
                     }
                 }
                 if let a = root["alert"] as? [String: Any], let level = a["level"] as? String {

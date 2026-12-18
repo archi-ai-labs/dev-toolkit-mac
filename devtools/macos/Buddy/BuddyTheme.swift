@@ -96,6 +96,8 @@ enum BuddyTheme: String, CaseIterable {
     static var ink: Color { p.ink }
     static var quiet: Color { p.quiet }
     static var warn: Color { p.warn }
+    /// A number past its line, bright in every look: orange when high, red when the Mac is close to trouble.
+    static func alarm(_ urgent: Bool) -> Color { urgent ? Color(red: 0.93, green: 0.27, blue: 0.22) : Color(red: 0.98, green: 0.56, blue: 0.12) }
     static var ok: Color { p.ok }
     static var fill: Color { p.fill }
     static var pill: Color { p.pill }

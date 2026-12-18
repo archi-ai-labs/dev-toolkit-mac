@@ -59,8 +59,8 @@ struct VoiceFlow: Equatable {
 
     static func says(_ p: Problem) -> String {
         switch p {
-        case .noMic: L("Dev Tools may not use the microphone. Allow it in System Settings › Privacy & Security › Microphone.", "Dev Tools chưa được dùng micro. Cho phép trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Micro.")
-        case .noSpeech: L("Dev Tools may not use speech recognition. Allow it in System Settings › Privacy & Security › Speech Recognition.", "Dev Tools chưa được dùng nhận dạng giọng nói. Cho phép trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Nhận dạng giọng nói.")
+        case .noMic: L("Dev Buddy may not use the microphone. Allow it in System Settings › Privacy & Security › Microphone.", "Dev Buddy chưa được dùng micro. Cho phép trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Micro.")
+        case .noSpeech: L("Dev Buddy may not use speech recognition. Allow it in System Settings › Privacy & Security › Speech Recognition.", "Dev Buddy chưa được dùng nhận dạng giọng nói. Cho phép trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Nhận dạng giọng nói.")
         case .unavailable: L("Speech recognition for this language is not available right now.", "Nhận dạng giọng nói cho ngôn ngữ này đang không dùng được.")
         case .heardNothing: L("I heard nothing. Hold the key, or click the mic, and speak.", "Tôi chưa nghe thấy gì. Giữ phím, hoặc bấm micro, rồi nói.")
         case .broke: L("Listening stopped by itself. Try again.", "Đang nghe thì bị ngắt. Thử lại nhé.")

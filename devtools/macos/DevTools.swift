@@ -1,4 +1,4 @@
-// Dev Tools menu bar app: shows index.html in a popover under a menu bar icon, plus the NOW tab and Claude quota.
+// Dev Buddy menu bar app: shows index.html in a popover under a menu bar icon, plus the NOW tab and Claude quota.
 // No browser needed. Global hotkey: Control+Option+T.
 // Also shows CPU/RAM next to the icon (merged from MiniStats), a System tab in the panel (CPU, memory,
 // network, disk) and a CPU/RAM dashboard on right-click.
@@ -116,7 +116,9 @@ enum AiVaultPush {
     /// Once, after the Vault list is in memory, for keys NOW does not hold yet. A stored name wins. An empty name means
     /// the environment variable. No name at all uses the Vault item that matches the
     /// variable, when that item exists.
-    static func pushSaved() {
+    /// `quiet` (at launch, when the server restarts): keys that would need Touch ID or the Keychain dialog are not read
+    /// but listed in `Permissions.lockedKeys`, so Settings › Permissions can offer one "Unlock…" click for them.
+    static func pushSaved(quiet: Bool = true) {
         var req = URLRequest(url: URL(string: "\(NowClient.base)/api/ai")!)
         req.timeoutInterval = 3
         URLSession.shared.dataTask(with: req) { data, _, _ in
@@ -137,14 +139,29 @@ enum AiVaultPush {
                     pairs.append((id, envName))
                 }
             }
-            DispatchQueue.main.async { step(pairs, 0) }
+            DispatchQueue.main.async { step(pairs, 0, quiet: quiet) }
         }.resume()
     }
 
-    private static func step(_ pairs: [(String, String)], _ index: Int) {
+    private static func step(_ pairs: [(String, String)], _ index: Int, quiet: Bool) {
         guard index < pairs.count else { return }
         let (id, name) = pairs[index]
-        push(provider: id, name: name) { _ in step(pairs, index + 1) }
+        guard quiet else {
+            push(provider: id, name: name) { ok in
+                if ok { Permissions.lockedKeys.remove(name) }
+                step(pairs, index + 1, quiet: quiet)
+            }
+            return
+        }
+        VaultMemory.quietSecret(name) { value in
+            guard value != nil else {
+                // A stale name (item gone or empty) is not locked, only missing.
+                if VaultStore.catalogSnapshot().contains(where: { $0.name == name }) { Permissions.lockedKeys.insert(name) }
+                step(pairs, index + 1, quiet: quiet); return
+            }
+            Permissions.lockedKeys.remove(name)
+            push(provider: id, name: name) { _ in step(pairs, index + 1, quiet: quiet) }
+        }
     }
 
     private static func send(method: String, path: String, body: [String: String]?, done: @escaping @MainActor (Bool) -> Void) {
@@ -350,6 +367,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         UNUserNotificationCenter.current().delegate = self
         AppSettings.seedDefaults()
         buildMainMenu()
+        if !NowClient.inTemporaryPlace { HealthCLI.followApp() }   // after the rename to Dev Buddy.app, or any move
 
         // Replace navigator.clipboard with a native bridge (file:// pages have limited clipboard access in WebKit).
         ucc = WKUserContentController()
@@ -368,7 +386,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.addScriptMessageHandler(HealthBridge(), contentWorld: .page, name: "health")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
         let appBridge = AppControlBridge()
-        appBridge.onGranted = { [weak self] in self?.openGeneral(via: "granted") }
+        Permissions.onGranted = { [weak self] _ in self?.openPermissions(via: "granted") }
+        Permissions.onChange = { [weak self] in self?.web?.evaluateJavaScript("window.appLoad && appLoad()") }
+        Permissions.unlockKeys = { AiVaultPush.pushSaved(quiet: false) }   // one click: Touch ID once for all of them
         appBridge.onNotifyWaiting = { [weak self] in self?.setNotifyWaiting($0) }
         appBridge.onServer = { [weak self] on, done in self?.setServer(on, done) ?? done(false) }
         appBridge.onUpdate = { [weak self] in self?.installUpdate() }
@@ -376,6 +396,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onBuddyAgent = { [weak self] on in self?.buddy.set(agent: on) }
         appBridge.onBuddyInfo = { [weak self] in self?.buddy.set(info: $0) }
         appBridge.onBuddyItems = { [weak self] in self?.buddy.set(infoItems: $0) }
+        appBridge.onBuddyWait = { [weak self] in self?.buddy.set(infoWait: $0) }
         appBridge.onBuddyStyle = { [weak self] in self?.buddy.set(infoStyle: $0) }
         appBridge.onBuddySize = { [weak self] in self?.buddy.set(size: $0) }
         appBridge.onBuddyMind = { [weak self] in self?.buddy.set(mind: $0) }
@@ -387,6 +408,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         PortProvider.listed = BuddySettings.models("port")
         appBridge.onBuddyAI = { [weak self] act, id in self?.buddy.settings(ai: act, id) ?? false }
         ucc.addScriptMessageHandler(appBridge, contentWorld: .page, name: "app")
+        ucc.addScriptMessageHandler(WorkModeBridge(), contentWorld: .page, name: "work")
+        WorkMode.shared.onChange = { [weak self] in self?.web?.evaluateJavaScript("window.workLoad && workLoad(true)") }
+        WorkMode.shared.start()
         let usageBridge = UsageBridge()
         usageBridge.onTab = { [weak self] tab in self?.usageTab(tab) }
         ucc.addScriptMessageHandler(usageBridge, contentWorld: .page, name: "usage")
@@ -459,7 +483,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
         clipController.onChange = { [weak self] in self?.web.evaluateJavaScript("window.clipLoad && clipLoad()") }
         clipController.onPickFromPage = { [weak self] in self?.closePopover(reason: "pick"); NSApp.hide(nil) }
-        // ⌃⇧T panel › Open in Dev Tools: open the panel on the tool that fits, with the value filled in.
+        // ⌃⇧T panel › Open in Dev Buddy: open the panel on the tool that fits, with the value filled in.
         clipController.onOpenTool = { [weak self] tool, value in self?.openTool(tool, value) }
         startStats()
         AppControl.resume { [weak self] in self?.startNow() }
@@ -476,7 +500,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         Release.startChecking()
         // Someone opened the app: show the panel, or a launch looks like nothing happened. Silent at login.
         if AppControl.openedByPerson() {
-            if AppControl.takeSetupTurn() { pendingTab = "set" }
+            if AppControl.takeSetupTurn() { runInPage("setSec = 'perm'; goTab('set')") }
             showWhenLoaded = true
         }
     }
@@ -594,7 +618,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             c.body = x.project.map { "\(x.title) · \($0)" } ?? x.title
             c.sound = .default
             c.threadIdentifier = "claude-waiting"
-            if let ccd = x.ccdId { c.userInfo = ["ccdId": ccd] }
+            if let open = x.open { c.userInfo = ["ccdId": open] }
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "claude-waiting-\(x.id)", content: c, trigger: nil))
         }
     }
@@ -602,10 +626,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func setNotifyWaiting(_ on: Bool) {
         notifyWaiting = on
         seenWaiting = Set(nowBadge.waitingList.map(\.id))   // only sessions that start waiting from now on
-        if on { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
     }
 
-    // Show the banner even while Dev Tools is in front, and open the session when its notification is clicked.
+    // Show the banner even while Dev Buddy is in front, and open the session when its notification is clicked.
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification,
                                 withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         done([.banner, .sound])
@@ -617,7 +640,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             else if r.actionIdentifier == UNNotificationDefaultActionIdentifier { openAbout(via: "update") }
             return done()
         }
-        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_") { openClaudeSession(ccd) }
+        if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_") || ccd.hasPrefix("host:") { openClaudeSession(ccd) }
         done()
     }
 
@@ -867,6 +890,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         case ("now", "notify"):
             // The Phiên page's switch. The popover stays open.
             setNotifyWaiting(param("on") == "1")
+            if param("on") == "1", Permissions.state(.notifications) == .ask { Permissions.request(.notifications) }
         case ("now", "claude-login"):
             // The quota note's button when the Claude Code token expired: open Terminal running `claude`,
             // which refreshes the token. Only this fixed command; the page cannot pass one in.
@@ -990,7 +1014,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     /// Public IP: only on the user's click in the System tab. One HTTPS GET to api.ipify.org
-    /// (the only outside request Dev Tools makes); the answer is checked to be a bare IP before use.
+    /// (the only outside request Dev Buddy makes); the answer is checked to be a bare IP before use.
     func lookUpPublicIP() {
         var req = URLRequest(url: URL(string: "https://api.ipify.org")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
         req.httpShouldHandleCookies = false
@@ -1085,7 +1109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         item.length = StatusImage.width(showStats: showStats, quota: quota) + 6
         item.button?.image = StatusImage.make(showStats: showStats, cpu: cpuText, ram: ramText, hot: showStats && hot, quota: quota)
         let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
-        item.button?.toolTip = "Dev Tools  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "")
+        item.button?.toolTip = "Dev Buddy  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "")
     }
 
     @objc func toggleShowStats() { showStats.toggle(); updateStatusImage() }
@@ -1218,6 +1242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         m.addItem(.separator())
         let character = m.addItem(withTitle: L("Floating Buddy (Experimental)", "Nhân vật nổi (Thử nghiệm)"), action: #selector(toggleBuddy), keyEquivalent: "")
         character.state = buddy.isOn ? .on : .off
+        m.addItem(workModeItem())
         m.addItem(.separator())
         let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
         m.addItem(withTitle: L("Open  (\(openKey))", "Mở  (\(openKey))"), action: #selector(openFromMenu), keyEquivalent: "")
@@ -1227,16 +1252,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let login = m.addItem(withTitle: L("Open at Login", "Mở cùng macOS"), action: #selector(toggleLogin), keyEquivalent: "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         m.addItem(.separator())
-        let general = m.addItem(withTitle: L("Permissions and Startup", "Quyền và khởi động"), action: #selector(openGeneralFromMenu), keyEquivalent: "")
+        let general = m.addItem(withTitle: L("Permissions…", "Quyền…"), action: #selector(openPermissionsFromMenu), keyEquivalent: "")
         if AppControl.missing > 0 { general.badge = NSMenuItemBadge(count: AppControl.missing) }
         AppControl.snapshot { _ in }   // fresh count for the next time the menu opens
         if let v = Release.update {
             let title = Release.installing ? L("Updating to \(v)…", "Đang cập nhật lên \(v)…") : L("Update to \(v)", "Cập nhật lên \(v)")
             m.addItem(withTitle: title, action: Release.installing ? #selector(openAboutFromMenu) : #selector(updateFromMenu), keyEquivalent: "")
         }
-        m.addItem(withTitle: L("About Dev Tools", "Giới thiệu Dev Tools"), action: #selector(openAboutFromMenu), keyEquivalent: "")
+        m.addItem(withTitle: L("About Dev Buddy", "Giới thiệu Dev Buddy"), action: #selector(openAboutFromMenu), keyEquivalent: "")
         m.addItem(withTitle: L("Turn Off Completely…", "Tắt hẳn…"), action: #selector(turnOffCompletely), keyEquivalent: "")
-        m.addItem(withTitle: L("Quit Dev Tools", "Thoát Dev Tools"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        m.addItem(withTitle: L("Quit Dev Buddy", "Thoát Dev Buddy"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         for i in m.items where i.action != nil && i.action != #selector(NSApplication.terminate(_:)) { i.target = self }
         item.menu = m
         item.button?.performClick(nil)
@@ -1261,6 +1286,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         return item
     }
 
+    /// "Work Mode" submenu: Normal / Remote / Custom, and only what needs you (the bag warning, AWDL back on, a note).
+    /// The details live in Settings › Work mode under Custom.
+    func workModeItem() -> NSMenuItem {
+        let w = WorkMode.shared
+        if !w.busy { w.refresh(notify: false) }   // for the AWDL line next time; reading takes ≈0.3 s
+        let names = ["normal": L("Normal", "Bình thường"), "remote": L("Remote", "Từ xa"), "custom": L("Custom", "Tuỳ chỉnh")]
+        let item = NSMenuItem(title: L("Work Mode: ", "Chế độ làm việc: ") + (names[w.mode] ?? ""), action: nil, keyEquivalent: ""), sub = NSMenu()
+        if w.awdlBack { item.badge = NSMenuItemBadge(count: 1) }
+        func add(_ title: String, _ action: Selector?, id: String? = nil) {
+            let i = sub.addItem(withTitle: title, action: action, keyEquivalent: "")
+            i.target = self; i.representedObject = id; i.state = id == w.mode ? .on : .off
+            if action == nil || w.busy { i.isEnabled = false }
+        }
+        if w.busy { add(L("Switching…", "Đang chuyển…"), nil) }
+        for id in ["normal", "remote", "custom"] { add(names[id] ?? id, #selector(workPick(_:)), id: id) }
+        if let note = w.note { add(note, nil) }
+        if w.awdlBack { add(L("AWDL is back on. Turn It Off…", "AWDL đã bật lại. Tắt đi…"), #selector(workAwdlOff)) }
+        if w.isRemote { add("⚠︎ " + L("Do not put the Mac in a bag.", "Đừng cho máy vào túi."), nil) }
+        sub.addItem(.separator())
+        add(L("Settings…", "Cài đặt…"), #selector(openWorkSettings))
+        item.submenu = sub
+        return item
+    }
+    @objc func workPick(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, id != WorkMode.shared.mode else { return }
+        WorkMode.shared.set(mode: id)
+    }
+    @objc func workAwdlOff() { WorkMode.shared.awdlOff() }
+    @objc func openWorkSettings() { runInPage("setSec = 'work'; goTab('set')"); show(via: "menu") }
+
     @objc func setStatsInterval(_ sender: NSMenuItem) {
         guard let v = sender.representedObject as? TimeInterval else { return }
         statsInterval = v; restartStatsTimer()
@@ -1274,7 +1329,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     @objc func openFromMenu() { show(via: "menu") }
     @objc func toggleBuddy() { buddy.set(on: !buddy.isOn) }
     @objc func openGeneralFromMenu() { openGeneral(via: "menu") }
-    /// Settings › About: what Dev Tools is and everything it put on this Mac.
+    @objc func openPermissionsFromMenu() { openPermissions(via: "menu") }
+    /// Settings › Permissions: every permission in one list (Tools/Permissions.swift).
+    func openPermissions(via: String) { runInPage("setSec = 'perm'; goTab('set')"); show(via: via) }
+    /// Settings › About: what Dev Buddy is and everything it put on this Mac.
     @objc func openAboutFromMenu() { openAbout(via: "menu") }
     func openAbout(via: String) { runInPage("setSec = 'about'; goTab('set')"); show(via: via) }
     /// Settings › About shows the progress, and the reason when it fails.
@@ -1291,9 +1349,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     @objc func turnOffCompletely() {
         let a = NSAlert()
-        a.messageText = L("Turn Dev Tools off completely?", "Tắt hẳn Dev Tools?")
-        a.informativeText = L("The app, the NOW server and the Mac Health readings stop, and stay off after a restart. Tools that use NOW's port lose it.\n\nTo turn everything back on: press ⌘Space, type Dev Tools, press Return.",
-                              "App, server NOW và phần đo sức khoẻ máy đều dừng, khởi động lại máy cũng không tự chạy. Công cụ đang dùng cổng của NOW sẽ mất kết nối.\n\nMuốn bật lại tất cả: bấm ⌘Space, gõ Dev Tools, bấm Return.")
+        a.messageText = L("Turn Dev Buddy off completely?", "Tắt hẳn Dev Buddy?")
+        a.informativeText = L("The app, the NOW server and the Mac Health readings stop, and stay off after a restart. Tools that use NOW's port lose it.\n\nTo turn everything back on: press ⌘Space, type Dev Buddy, press Return.",
+                              "App, server NOW và phần đo sức khoẻ máy đều dừng, khởi động lại máy cũng không tự chạy. Công cụ đang dùng cổng của NOW sẽ mất kết nối.\n\nMuốn bật lại tất cả: bấm ⌘Space, gõ Dev Buddy, bấm Return.")
         a.addButton(withTitle: L("Turn Off", "Tắt hẳn"))
         a.addButton(withTitle: L("Cancel", "Huỷ"))
         NSApp.activate(ignoringOtherApps: true)
@@ -1301,17 +1359,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         AppControl.turnOff {
             let e = NSAlert()
             e.messageText = L("A background service didn't stop", "Có dịch vụ nền chưa dừng")
-            e.informativeText = L("Dev Tools is still open. Try again in a few seconds.", "Dev Tools vẫn đang mở. Hãy thử lại sau vài giây.")
+            e.informativeText = L("Dev Buddy is still open. Try again in a few seconds.", "Dev Buddy vẫn đang mở. Hãy thử lại sau vài giây.")
             e.runModal()
         }
     }
     @objc func openSystemTab() { switchTab("sys"); show(via: "menu") }
     @objc func reload() { web.reloadFromOrigin() }
     @objc func toggleLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
-            else { try SMAppService.mainApp.register() }
-        } catch { NSAlert(error: error).runModal() }
+        // The same switch as Settings › General: it also sends you to System Settings when macOS waits for an OK.
+        if let error = AppControl.setLogin(SMAppService.mainApp.status != .enabled) {
+            let a = NSAlert(); a.messageText = error; a.runModal()
+        }
     }
 
     // Accessory apps get no visible menu bar, but a main menu is still needed for ⌘C/⌘V/⌘A/⌘Z to reach the web view.
@@ -1469,6 +1527,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard let s = e.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let u = URL(string: s) else { return }
         // devtools://buddy/done?code=$?&title=…: a command you ran is finished. The buddy says so; the panel stays shut.
         if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
+        // devtools://work-mode: Settings › Work mode.
+        if u.host == "work-mode" { DispatchQueue.main.async { [self] in openWorkSettings() }; return }
         let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
