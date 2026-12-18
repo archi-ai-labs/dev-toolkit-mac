@@ -82,9 +82,58 @@ final class BuddyView: NSView {
     var exercising: Bool { workoutAt != nil }
     /// Shows you a short break: a few pull-ups and a drink. Not with Reduce Motion: the words say it then.
     @discardableResult func workout() -> Bool {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return false }
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !busy else { return false }
         workoutAt = ProcessInfo.processInfo.systemUptime; wake(); settled = nil
         return true
+    }
+
+    // MARK: Rough handling (BuddyAntics): thrown, dizzy, sulking, won back with a biscuit
+
+    private var antics = Antics()
+    private var flight: Flight?, tossed = Toss.none, sense = ThrowSense()
+    /// In the air, dizzy, sulking or eating: no strolls, no workout.
+    var busy: Bool { antics.busy || flight != nil }
+    private var poppedAt = -10.0, sparkledAt = -10.0, petTimes: [Double] = []
+
+    /// Pops up a small picture by the head. Not while you focus; in quiet mode not at all.
+    private func pop(_ e: Emote) {
+        guard !focused, !quiet else { return }
+        poppedAt = ProcessInfo.processInfo.systemUptime
+        art.show(emote: e, still: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
+    /// What the face just turned to, and the emote that goes with it. Events that pop their own come first.
+    private func popFor(_ shown: Mood, after old: Mood, _ now: Double) {
+        guard !antics.busy, now - poppedAt > 0.6 else { return }
+        switch shown {
+        case .happy where now - sparkledAt > 6: sparkledAt = now; pop(.sparkle)
+        case .worried: pop(.sweat)
+        case .annoyed: pop(.anger)
+        case .walking: pop(.note)
+        case .talking where [.thinking, .reading, .scratching, .itching].contains(old): pop(.bulb)
+        default: break
+        }
+    }
+
+    /// A new phase of the rough-handling story, and what it shows.
+    private func entered(_ phase: Antics.Phase) {
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        settled = nil; wake()
+        switch phase {
+        case .dizzy: pop(.swirl)
+        case .hurt: pop(.tear)
+        case .sulking(fed: 0):
+            pop(.huff)   // hmph! then the cloud
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+                guard let self, self.antics.phase == .sulking(fed: 0) else { return }
+                self.pop(.storm)
+            }
+        case .sulking: pop(.cookie(bites: 0))   // a biscuit held out: it looks round
+        case .eating: if !focused, !quiet { poppedAt = ProcessInfo.processInfo.systemUptime; art.munch(Antics.eatFor, still: still) }
+        case .calm:
+            art.fadeEmote()
+            if drawn == .eating { react(.happy, for: 2.2); pop(.heart) }   // friends again
+        }
     }
 
     override init(frame: NSRect) {
@@ -103,7 +152,12 @@ final class BuddyView: NSView {
 
     var ticking: Bool { timer != nil }
     func setTicking(_ on: Bool) {
-        if !on { timer?.invalidate(); timer = nil; return }
+        if !on {
+            timer?.invalidate(); timer = nil
+            // Put away mid-air: it lands where it is.
+            if let f = flight { flight = nil; window?.setFrameOrigin(f.at); onMoved(f.at) }
+            return
+        }
         guard timer == nil else { return }
         last = ProcessInfo.processInfo.systemUptime
         let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.tick() }
@@ -125,6 +179,16 @@ final class BuddyView: NSView {
         // Reading, scratching and talking go on for a while: once under way, half the frames are enough.
         if Beat.acts.contains(drawn), now - drawnSince > 0.4, now - last < 0.06 { return }
         last = now
+        if var f = flight {
+            f.step(dt); flight = f
+            window.setFrameOrigin(f.at); onCarry(f.at)
+            if f.done {
+                flight = nil; onMoved(f.at); wake()
+                if tossed == .wild || f.hardest >= Toss.wildHit { antics.landed(.wild, now: now); entered(antics.phase) }
+                else { react(.annoyed, for: 2.2); pop(.grawlix) }
+            }
+        }
+        if antics.update(now: now) { entered(antics.phase) }
         if home != nil { sway(now, dt) }
         let at = pointer()
         let origin = window.frame.origin
@@ -132,7 +196,13 @@ final class BuddyView: NSView {
             cursor = at; movedAt = now
             // Over the top half of the window, not while carried.
             let head = CGRect(x: origin.x, y: origin.y + self.middle.y, width: window.frame.width, height: window.frame.height - self.middle.y)
-            if !held, pets.move(x: at.x, t: now, overHead: head.contains(at)) { onPet() }
+            if !held, pets.move(x: at.x, t: now, overHead: head.contains(at)) {
+                if !antics.busy {
+                    petTimes = petTimes.filter { now - $0 < 8 } + [now]
+                    pop(petTimes.count >= 3 ? .blush : .heart)   // stroked again and again: it goes all shy
+                }
+                onPet()
+            }
         }
         let middle = CGPoint(x: origin.x + self.middle.x, y: origin.y + self.middle.y)
         if let f = flash, now >= f.until { flash = nil }
@@ -143,10 +213,11 @@ final class BuddyView: NSView {
         }
         // A question asked meanwhile comes first: the routine goes on in the background and may be over when it is answered.
         let chatting = mood.map { [.thinking, .working, .asking, .talking, .reading, .scratching, .itching].contains($0) } == true
-        var shown = held ? .carried : walking != nil ? .walking : chatting ? mood! : routine ?? flash?.mood ?? mood ?? (focused ? .reading : nil) ?? IdleMood.pick(distance: hypot(at.x - middle.x, at.y - middle.y), stillFor: now - movedAt, quiet: quiet)
+        // Thrown, dizzy or sulking: that shows over everything but the chat (a question still gets its answer).
+        var shown = held || flight != nil ? .carried : walking != nil ? .walking : chatting ? mood! : antics.mood ?? routine ?? flash?.mood ?? mood ?? (focused ? .reading : nil) ?? IdleMood.pick(distance: hypot(at.x - middle.x, at.y - middle.y), stillFor: now - movedAt, quiet: quiet)
 
         if shown == .thinking { shown = ThinkingScene.pick(after: now - moodAt, turn: max(0, questions)) }
-        if shown != drawn { drawnSince = now }
+        if shown != drawn { drawnSince = now; popFor(shown, after: drawn, now) }
         let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion   // no blinking, no gliding between moods
         let blink = shown == .sleepy || calm ? 0 : blinker.amount(now: now)
         let acting = now - drawnSince, step = calm ? 0 : Beat.at(shown, acting)
@@ -160,7 +231,8 @@ final class BuddyView: NSView {
         let scene = (at, origin, shown, shown == .reading && !calm ? (acting * Beat.glances).rounded(.down) : 0)
         art.stir(!calm && !quiet && ![.sleepy, .carried, .walking, .pullUp, .drinking].contains(shown))
         if let s = settled, s == scene, blink == face.blink, step == beat { return }
-        let want = quiet && shown == .bored ? IdleMood.drowsy(look.character.face(shown)) : look.character.face(shown)
+        var want = quiet && shown == .bored ? IdleMood.drowsy(look.character.face(shown)) : look.character.face(shown)
+        if shown == .sulking { want.away = antics.away }   // each biscuit turns it a little further round
         let params = face.params.eased(to: want, calm ? 1 : Gaze.share(dt: dt, time: 0.11))
         let k = Gaze.share(dt: dt, time: 0.07)
         let gaze = look.character.eyes.map(BuddyArt.place).enumerated().map { i, eye in
@@ -239,9 +311,13 @@ final class BuddyView: NSView {
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
         let from = NSEvent.mouseLocation, origin = home ?? window.frame.origin
-        var moved = false
+        var moved = false, releasedAt = event.timestamp
+        sense.reset(); sense.add(from, at: event.timestamp)
+        // Caught in the air: it stops flying and is held.
+        if let f = flight { flight = nil; window.setFrameOrigin(f.at); onMoved(f.at) }
         while let e = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             let p = NSEvent.mouseLocation
+            sense.add(p, at: e.timestamp); releasedAt = e.timestamp
             if !moved, hypot(p.x - from.x, p.y - from.y) > 4 { moved = true; land(); pickUp(at: from, from: origin) }
             if moved {
                 let to = CGPoint(x: origin.x + p.x - from.x, y: origin.y + p.y - from.y), by = swing.shift(grip: grip)
@@ -253,12 +329,24 @@ final class BuddyView: NSView {
         }
         if moved {
             held = false; wake()
+            // Let go while moving fast: thrown. It flies on, bounces off the edges and lands (see tick).
+            let v = sense.velocity(at: releasedAt), toss = Toss.of(speed: hypot(v.dx, v.dy))
+            if toss != .none, !quiet, !focused, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let area = window.screen?.visibleFrame {
+                land()
+                tossed = toss
+                flight = Flight(at: window.frame.origin, v: v, size: window.frame.size, area: area)
+                return
+            }
             if turns >= 5 { react(.annoyed, for: 2) }   // shaken about
             if let home { onMoved(home) }
             return
         }
         let now = ProcessInfo.processInfo.systemUptime
+        // Dizzy or sulking, a click is for it, not for the chat: each one while it sulks holds out a bite of biscuit.
+        let before = antics.phase
+        if antics.click(now: now) { if antics.phase != before { entered(antics.phase) }; return }
         pokes = pokes.filter { now - $0 < 3 } + [now]
+        if drawn == .sleepy || (2...3).contains(pokes.count) { pop(.exclaim) } else if pokes.count >= 4 { pop(.steam) }
         react(pokes.count >= 4 ? .annoyed : .surprised, for: pokes.count >= 4 ? 2 : 0.5)
         onPoke()
     }
@@ -266,7 +354,7 @@ final class BuddyView: NSView {
 
     // MARK: Dropped on it
 
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { react(.curious, for: 1.5); return .copy }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { react(.curious, for: 1.5); pop(.question); return .copy }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let pb = sender.draggingPasteboard

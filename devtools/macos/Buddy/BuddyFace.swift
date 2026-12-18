@@ -12,6 +12,8 @@ enum Mood: String, CaseIterable {
     case carried
     /// Out for a stroll, and the two moves it makes when you have worked a long time without a break (see Workout).
     case walking, pullUp, drinking
+    /// Thrown too hard: eyes rolling; then its back to you until you win it round with a biscuit (see Antics).
+    case dizzy, sulking, eating
 }
 
 /// Every number the drawing needs. Moods are points in this space and the face glides between them.
@@ -57,6 +59,11 @@ struct FaceParams: Equatable {
     /// 1 = a glass of water at the mouth in the right hand. `sip`, 0...1, is how far it is tipped; set by `alive`.
     var glass: Double = 0
     var sip: Double = 0
+    /// How far the face is turned away: 1 shows only the back of the head. Sulking.
+    var away: Double = 0
+    /// 1 = spirals for eyes (dizzy); `roll`, radians, is how far they have turned. Set by `alive`.
+    var whirl: Double = 0
+    var roll: Double = 0
 
     static func of(_ mood: Mood) -> FaceParams {
         switch mood {
@@ -78,6 +85,9 @@ struct FaceParams: Equatable {
         case .walking: FaceParams(lid: 0.1, pupil: 1.05, browRaise: 2, mouthWidth: 16, mouthOpen: 1.2, mouthCurve: 4.5, blush: 0.3, walk: 1)
         case .pullUp: FaceParams(lid: 0.34, lidTilt: -0.08, browRaise: -1, browTilt: -0.16, mouthWidth: 15, mouthOpen: 1, mouthCurve: -1.5, blush: 0.7, bar: 1)
         case .drinking: FaceParams(lid: 0.62, lowerLid: 0.2, browRaise: 2, mouthWidth: 8, mouthOpen: 3, mouthCurve: 0, blush: 0.3, glass: 1)
+        case .dizzy: FaceParams(lid: 0.22, pupil: 0.78, browRaise: 3, browSkew: 3, browTilt: 0.22, mouthWidth: 18, mouthOpen: 1.6, mouthCurve: -2.5, stretch: -0.02, arms: 0.3, whirl: 1)
+        case .sulking: FaceParams(lid: 0.4, lidTilt: -0.2, pupil: 0.9, browRaise: -3, browTilt: -0.3, mouthWidth: 12, mouthOpen: 1, mouthCurve: -3.5, blush: 0.45, away: 1)
+        case .eating: FaceParams(lid: 0.3, lowerLid: 0.36, pupil: 1.05, browRaise: 3, mouthWidth: 14, mouthOpen: 2.6, mouthCurve: 1.5, blush: 0.9, arms: 0.4)
         }
     }
 
@@ -88,6 +98,8 @@ struct FaceParams: Equatable {
         if walk > 0.02 { p.stride = sin(beat * 2 * .pi * Walking.cadence); p.flail = 0.22 * walk * p.stride }
         if bar > 0.02 { p.lift = Workout.lift(beat) }
         if glass > 0.02 { p.sip = Workout.sip(beat) }
+        if whirl > 0.5 { p.roll = -beat * 7 }
+        if mood == .eating, beat > 0 { p.mouthOpen = 1 + 2.4 * abs(sin(beat * 9)); return p }   // chewing
         guard mood == .talking, beat > 0 else { return p }
         p.mouthOpen = Beat.mouth(beat); p.stretch += 0.006 * (p.mouthOpen - 1)
         return p
@@ -95,7 +107,7 @@ struct FaceParams: Equatable {
 
     private static let fields: [WritableKeyPath<FaceParams, Double>] = [
         \.lid, \.lowerLid, \.lidTilt, \.pupil, \.browRaise, \.browSkew, \.browTilt, \.mouthWidth, \.mouthOpen, \.mouthCurve, \.blush, \.stretch, \.arms, \.rest, \.book, \.scratch, \.ear, \.held,
-        \.walk, \.bar, \.glass,
+        \.walk, \.bar, \.glass, \.away, \.whirl,
     ]
 
     /// Moves a share `k` (0...1) of the way to `target`. Snaps when close, so a settled face stops redrawing.
@@ -132,13 +144,14 @@ enum Beat {
     static let page = 2.2, flip = 0.5
     /// Jumps of the eyes along a line, per second.
     static let glances = 1.8
-    static let acts: Set<Mood> = [.talking, .reading, .scratching, .itching, .pullUp, .drinking]   // .carried wants every frame; .walking too, for the bob of the window
+    static let acts: Set<Mood> = [.talking, .reading, .scratching, .itching, .pullUp, .drinking, .eating]   // .carried wants every frame; .walking too, for the bob of the window
     /// Seconds since the mood began, in steps. While a page lies still, so does this.
     static func at(_ mood: Mood, _ t: Double) -> Double {
         switch mood {
         case .talking: (t * 10).rounded(.down) / 10
         case .carried: (t * 30).rounded(.down) / 30
-        case .scratching, .itching, .walking, .pullUp, .drinking: (t * 15).rounded(.down) / 15
+        case .scratching, .itching, .walking, .pullUp, .drinking, .eating: (t * 15).rounded(.down) / 15
+        case .dizzy: (t * 24).rounded(.down) / 24   // the eyes roll round
         case .reading: (t / page).rounded(.down) + (min(1, t.truncatingRemainder(dividingBy: page) / flip) * 8).rounded(.down) / 8
         default: 0
         }

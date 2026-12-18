@@ -819,6 +819,7 @@ enum BuddyCharacter: String, CaseIterable {
     /// A dark, shiny eye without a white.
     private func dot(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ s: CGSize, _ p: FaceParams, _ g: CGVector, _ blink: Double) {
         brow(pen, at(c.x, c.y - s.height - 7), side, s.width * 1.05, p)
+        if p.whirl > 0.5 { return spiral(pen, c, max(s.width, s.height) * 1.05, side, p.roll) }
         if laughing(p), blink < 0.5 { return arc(pen, c, s.width * 1.3, up: true, 5.6) }
         let shut = closed(p, blink)
         if shut > 0.68 { return arc(pen, at(c.x, c.y + 2), s.width * 1.3, up: false, 5) }
@@ -841,6 +842,7 @@ enum BuddyCharacter: String, CaseIterable {
     /// A white eye under a lid in the body's colour.
     private func lidded(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ s: CGSize, _ lid: CGColor, _ p: FaceParams, _ g: CGVector, _ blink: Double) {
         brow(pen, at(c.x, c.y - s.height - 7), side, s.width * (self == .round ? 0.58 : 0.85), p, always: self == .round)
+        if p.whirl > 0.5 { pen.fill(BuddyPen.oval(c.x, c.y, s.width, s.height), BuddyPen.rgb(0xFFFFFF)); return spiral(pen, c, min(s.width, s.height) * 0.86, side, p.roll) }
         if laughing(p), blink < 0.5 { return arc(pen, c, s.width, up: true, 5.6) }
         let shut = closed(p, blink)
         if shut > 0.74 { return arc(pen, at(c.x, c.y + 3), s.width, up: false, 5) }
@@ -865,6 +867,7 @@ enum BuddyCharacter: String, CaseIterable {
     /// The one big eye of the fluff ball.
     private func bigEye(_ pen: BuddyPen, _ p: FaceParams, _ g: CGVector, _ blink: Double) {
         let c = eyes[0], r: CGFloat = 32
+        if p.whirl > 0.5 { pen.fill(BuddyPen.oval(c.x, c.y, r, r), BuddyPen.rgb(0xFFFFFF)); return spiral(pen, c, r * 0.85, 1, p.roll, width: 5) }
         if laughing(p), blink < 0.5 { return arc(pen, at(c.x, c.y + 2), 27, up: true, 8) }
         let shut = closed(p, blink)
         if shut > 0.74 { return arc(pen, at(c.x, c.y + 2), 27, up: false, 6.5) }
@@ -930,6 +933,17 @@ enum BuddyCharacter: String, CaseIterable {
         }
     }
 
+    /// A dizzy eye: a spiral that turns. The two eyes turn opposite ways.
+    private func spiral(_ pen: BuddyPen, _ c: CGPoint, _ r: CGFloat, _ side: CGFloat, _ roll: Double, width: CGFloat = 3.4) {
+        let s = CGMutablePath(), n = 40
+        for i in 0...n {
+            let t = CGFloat(i) / CGFloat(n), a = side * (t * 4.4 * .pi + CGFloat(roll)), d = r * (0.08 + 0.92 * t)
+            let q = at(c.x + cos(a) * d, c.y + sin(a) * d)
+            i == 0 ? s.move(to: q) : s.addLine(to: q)
+        }
+        pen.c.saveGState(); pen.c.setLineCap(.round); pen.c.setLineJoin(.round); pen.c.setStrokeColor(ink); pen.c.setLineWidth(width); pen.c.addPath(s); pen.c.strokePath(); pen.c.restoreGState()
+    }
+
     private func snore(_ pen: BuddyPen, _ a: CGFloat) {
         let color: CGColor = self == .planet ? pen.t(0xFFD77A, a) : self == .ghost ? pen.t(0xC6B9F1, a) : self == .fluff ? pen.t(0x9C74F7, a) : self == .sun ? BuddyPen.rgb(0xC96A00, a) : self == .mushroom ? pen.t(0xD42A4B, a) : self == .octopus ? pen.t(0x14A2BA, a) : self == .round ? pen.t(0x348A69, a) : self == .axolotl ? pen.t(0xEC5A63, a) : self == .cat ? pen.t(0xE07A2A, a) : self == .cactus ? pen.t(0x3FA15A, a) : pen.t(0xE3648C, a)
         for (x, y, s) in [(166.0, 34.0, 11.0), (182.0, 16.0, 7.5)] {
@@ -965,6 +979,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .pullUp: return (["....", "....", "####", "####"], ["....", "....", "####", "####"], ["########", "#.#.#.##"])
         case .drinking: return (shut, shut, ["..##..", "..##.."])
         case .itching: return (["#...", ".##.", "...#", ".##.", "#..."], ["...#", ".##.", "#...", ".##.", "...#"], ["#....#", ".####."])
+        case .dizzy: return (["####", "#...", "#.##", "#..#", "####"], flip(["####", "#...", "#.##", "#..#", "####"]), [".#..#.", "#.##.#"])
+        case .sulking: return (["....", "####", ".##."], ["....", "####", ".##."], ["..####..", ".#....#."])
+        case .eating: return (["....", ".##.", "#..#", "#..#"], ["....", ".##.", "#..#", "#..#"], [".####.", "#....#", ".####."])
         }
     }
 

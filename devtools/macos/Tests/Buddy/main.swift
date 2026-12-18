@@ -1379,5 +1379,51 @@ do {
     check(BuddyRouter.route("/focus 40", offline: false) == .command(.focus) && BuddyRouter.route("/pomodoro", offline: false) == .command(.focus), "/focus là lệnh")
 }
 
+// MARK: Thrown, dizzy, sulking, won back with a biscuit
+
+do {
+    var sense = ThrowSense()
+    for i in 0...10 { sense.add(CGPoint(x: Double(i) * 20, y: 0), at: 1 + Double(i) * 0.01) }
+    check(abs(sense.velocity(at: 1.1).dx - 2000) < 1, "tốc độ lúc thả tay")
+    sense.add(CGPoint(x: 200, y: 0), at: 1.3)
+    check(sense.velocity(at: 1.3) == .zero, "kéo rồi dừng hẳn mới thả thì không quăng")
+    check(Toss.of(speed: 800) == .none && Toss.of(speed: 2000) == .strong && Toss.of(speed: 4000) == .wild, "quăng nhẹ, mạnh, cực mạnh")
+
+    let area = CGRect(x: 0, y: 25, width: 1440, height: 850), size = CGSize(width: 164, height: 168)
+    var f = Flight(at: CGPoint(x: 600, y: 300), v: CGVector(dx: 5000, dy: 1500), size: size, area: area)
+    var steps = 0
+    while !f.done, steps < 1000 { f.step(1.0 / 30); steps += 1 }
+    check(f.done && f.hits >= 1 && f.hardest >= Toss.wildHit, "văng mạnh thì đập mép màn hình")
+    check(area.contains(CGRect(origin: f.at, size: size)) && f.at.y == area.minY, "rơi xuống đáy, không ra ngoài màn hình")
+    var soft = Flight(at: CGPoint(x: 600, y: 25), v: CGVector(dx: 1600, dy: 0), size: size, area: area)
+    while !soft.done { soft.step(1.0 / 30) }
+    check(soft.hits == 0 && soft.at.x > 600, "quăng vừa thì trượt rồi dừng")
+
+    var a = Antics()
+    a.landed(.strong, now: 0)
+    check(!a.busy && a.mood == nil && !a.click(now: 0), "quăng mạnh chỉ giận, click vẫn mở chat")
+    a.landed(.wild, now: 10)
+    check(a.phase == .dizzy && a.mood == .dizzy && a.click(now: 11) && a.phase == .dizzy, "văng cực mạnh thì choáng, click không mở chat")
+    check(!a.update(now: 12.9) && a.update(now: 13) && a.phase == .hurt, "choáng 3 giây")
+    a.update(now: 14.3)
+    check(a.phase == .sulking(fed: 0) && a.away == 1 && a.mood == .sulking, "rồi quay lưng dỗi")
+    check(!a.update(now: 200), "dỗi thì phải dỗ, không tự hết sớm")
+    _ = a.click(now: 201); check(a.phase == .sulking(fed: 1) && a.away < 1, "miếng bánh 1: liếc nhìn")
+    _ = a.click(now: 202); check(a.phase == .sulking(fed: 2) && a.away < 0.5, "miếng 2: quay nửa người")
+    _ = a.click(now: 203); check(a.phase == .eating && a.away == 0 && a.mood == .eating, "miếng 3: ăn")
+    a.update(now: 203.01 + Antics.eatFor); check(a.phase == .calm && !a.busy, "ăn xong thì hết giận")
+    var b = Antics(); b.landed(.wild, now: 0); b.update(now: 3); b.update(now: 5)
+    b.update(now: 5 + Antics.sulkAtMost); check(b.phase == .calm, "bỏ mặc thật lâu thì tự hết dỗi")
+    check(FaceParams.of(.sulking).away == 1 && FaceParams.of(.dizzy).alive(.dizzy, 0.5).roll != FaceParams.of(.dizzy).alive(.dizzy, 0.2).roll, "dỗi quay lưng, choáng mắt xoáy")
+
+    let pics = Emote.all.compactMap { Emote.picture($0, scale: 2)?.dataProvider?.data as Data? }
+    check(pics.count == Emote.all.count && Set(pics).count == pics.count, "mỗi emoji vẽ ra một hình khác")
+    check(Emote.all.filter(\.lasts) == [.swirl, .storm, .cookie(bites: 0), .cookie(bites: 1), .cookie(bites: 2), .cookie(bites: 3)], "chỉ choáng, dỗi, bánh ở lại; còn lại tự tắt")
+    for who in BuddyCharacter.allCases {
+        let art = BuddyArt.Layers(BuddyLook(character: who)), half = Emote.shown / 2
+        check(Emote.all.allSatisfy { e in let p = art.spot(e); return p.x >= half && p.y >= half && p.x <= BuddyArt.size.width - half && p.y <= BuddyArt.size.height - half }, "\(who): emoji nằm trong cửa sổ")
+    }
+}
+
 print("Buddy: \(passed) đúng, \(failed) sai")
 exit(failed == 0 ? 0 : 1)

@@ -317,7 +317,7 @@ import Vision
     /// A walk along the bottom of its screen and back, when nothing else is going on: it steps, bobs and leans, the
     /// window moves with every frame of the screen, and the strip stays where it was.
     private func stroll() {
-        guard let panel, let view, allowed(.stroll) != nil, !view.quiet, stepper == nil, view.ticking, view.home == nil, !view.exercising,
+        guard let panel, let view, allowed(.stroll) != nil, !view.quiet, stepper == nil, view.ticking, view.home == nil, !view.exercising, !view.busy,
               chat?.shown != true, let area = panel.screen?.visibleFrame else { return planWalk(BuddyWalk.retry) }
         planWalk()
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
