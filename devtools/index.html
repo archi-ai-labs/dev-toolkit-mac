@@ -1064,7 +1064,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
 #set .set-block{display:none}
-#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem{display:block}
+#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem,#set[data-sec=voice] #set-voice{display:block}
 /* Settings › Usage: insight → numbers → daily chart → breakdowns → tables (analytics-order). Numbers only, no text the user selected. */
 .us-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .us-head h2{margin:0 auto 0 0}
@@ -1231,6 +1231,27 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .key-row .key-reset{width:30px;padding:0;justify-content:center}
 /* Default gateway: a big port number next to the server state; a changed number shows old → new until restart. */
 .gate-live{display:flex;flex-direction:column;gap:12px}
+/* Voice: one state at a time (not downloaded, downloading, ready); the bar fills with the whole download. */
+#set-voice{padding-block:0}
+#set-voice .kblk:first-child{border-top:0}
+#set-voice [data-vs]{display:none}
+#set-voice[data-state=none] [data-vs~=none],#set-voice[data-state=busy] [data-vs~=busy],#set-voice[data-state=ready] [data-vs~=ready],#set-voice[data-state=down] [data-vs~=down]{display:block}
+#set-voice .krow2[data-vs]{display:none}
+#set-voice[data-state=none] .krow2[data-vs~=none],#set-voice[data-state=busy] .krow2[data-vs~=busy],#set-voice[data-state=ready] .krow2[data-vs~=ready],#set-voice[data-state=down] .krow2[data-vs~=down]{display:flex}
+#set-voice .us-note{max-width:66ch;font-size:13px;margin:0 0 12px}
+.vc-bar{height:8px;background:var(--rule);border-radius:4px;overflow:hidden;margin:6px 0}
+.vc-bar span{display:block;height:100%;width:0;background:var(--acc);border-radius:4px;transition:width .4s var(--ease-out,ease-out)}
+@media (prefers-reduced-motion:reduce){.vc-bar span{transition:none}}
+.vc-prog{display:flex;gap:12px;align-items:baseline;font-size:12px;color:var(--mute)}
+.vc-prog .n{margin-left:auto;font:13px var(--num);font-variant-numeric:tabular-nums;color:var(--ink)}
+#set-voice .krow2 .kt{flex:none;width:9.5em}
+#set-voice .krow2 .kt.grow{flex:1;width:auto}
+#set-voice .krow2 .inp{flex:1;min-width:0;font-family:var(--sans)}
+#set-voice .krow2 .dd{margin-left:auto}
+#set-voice .url-copy{max-width:100%;min-width:0}
+#set-voice .url-copy code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#set-voice .vc-size{font:13px var(--num);font-variant-numeric:tabular-nums}
+@media (max-width:600px){#set-voice .krow2{flex-wrap:wrap}#set-voice .krow2 .kt{flex-basis:100%;width:auto}#set-voice .krow2 .dd{margin-left:0}}
 .gstat{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;padding:3px 9px;border-radius:99px;background:var(--chip);color:var(--mute)}
 .gstat[data-s=on]{background:var(--ok-bg);color:var(--ok)}
 .gstat[data-s=wait],.gstat[data-s=off]{background:var(--warn-bg);color:var(--warn)}
@@ -1354,7 +1375,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.5a1 1 0 0 1 1-1h6.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
 <symbol id="i-bars" viewBox="0 0 16 16"><path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"/></symbol>
-<symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.5h10"/></symbol>
+<symbol id="i-speaker" viewBox="0 0 16 16"><path d="M2.5 6.25v3.5h2.75L8.75 12.5v-9L5.25 6.25z"/><path d="M11 5.75a3.25 3.25 0 0 1 0 4.5M12.9 3.9a5.9 5.9 0 0 1 0 8.2"/></symbol><symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.5h10"/></symbol>
   <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.75h5l3 3v9.5H4zM9 1.75v3h3"/></symbol>
   <symbol id="i-format" viewBox="0 0 16 16"><path d="M2 3.5h12M5 6.5h9M5 9.5h9M2 12.5h12"/></symbol>
   <symbol id="i-squeeze" viewBox="0 0 16 16"><path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/></symbol>
@@ -1430,6 +1451,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#system" data-tab="sys" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg>System</a>
   <a href="#ports" data-tab="ports" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Open ports<span class="cnt" id="portsNav"></span></a>
   <a href="#health" data-tab="health" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Health<span class="cnt" id="healthNav"></span></a>
+  <!-- lint-ui-allow link-vs-button opens Activity Monitor through the app (data-ext); kept an <a> to share the sub-nav styling and keys -->
   <a href="#" data-g="sys" data-ext="activity" title="Open macOS Activity Monitor" hidden><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>Activity Monitor<span class="ext" aria-hidden="true">↗</span></a>
   <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>History</a>
   <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Vault</a>
@@ -1440,6 +1462,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="gate" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Default gateway</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="voice" hidden><svg class="i" aria-hidden="true"><use href="#i-speaker"/></svg>Voice</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="usage" hidden><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Usage</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="work" id="navWork" hidden><svg class="i" aria-hidden="true"><use href="#i-mac"/></svg>Work mode<span class="cnt" id="workNav"></span></a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="lab" id="navLab" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Experimental</a>
@@ -1488,6 +1511,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
           <label class="f">Minute<input id="dMi" inputmode="numeric"></label><span class="sep">:</span>
           <label class="f">Second<input id="dS" inputmode="numeric"></label>
         </div>
+        <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
         <div class="ts-zone"><span>in</span><select class="sel" id="dZone" aria-label="The date and time fields use this time zone"><option value="local">Local time</option><option value="utc">UTC</option></select></div>
         <button hidden>Convert</button>
       </form>
@@ -1503,12 +1527,14 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <section class="tool" data-group="period" data-glabel="Period start and end">
     <h2><span class="chip"><svg class="i"><use href="#i-period"/></svg></span>Start and end of a year, month or day</h2>
     <form class="line" id="seForm" autocomplete="off">
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <select class="sel" id="seUnit" aria-label="Unit"><option value="year">Year</option><option value="month">Month</option><option value="day" selected>Day</option></select>
       <div class="dt">
         <label class="f y">Year<input id="sY" inputmode="numeric"></label><span class="sep">-</span>
         <label class="f">Month<input id="sMo" inputmode="numeric"></label><span class="sep">-</span>
         <label class="f">Day<input id="sD" inputmode="numeric"></label>
       </div>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <select class="sel" id="sZone" aria-label="Time zone"><option value="local">Local time</option><option value="utc">UTC</option></select>
       <button class="btn pri">Convert</button>
     </form>
@@ -1971,6 +1997,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </div>
     <div class="kblk" id="workCustom" hidden>
       <h2>Custom</h2>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <div class="krow2"><span class="kt" id="workDisplayL">Display</span><select class="sel" id="workDisplay" aria-labelledby="workDisplayL"></select></div>
       <div class="krow2"><label class="kt" for="workEco">Eco</label><span class="kfx">Low Power Mode</span><button class="tgl" type="button" role="switch" aria-checked="false" id="workEco"></button></div>
       <div class="krow2"><span class="kt">The other Mac</span><code id="workCmd" data-no-tr>sudo ifconfig awdl0 down</code><button type="button" class="btn sm" id="workCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button></div>
@@ -2110,6 +2137,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="key-row" data-id="clip"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open History; tap again to step back, release to paste</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="translate"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">translate the selected text</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="palette"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open the command bar</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <div class="key-row" data-id="speak"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">read the selected text aloud; press again to stop</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <p class="set-err" id="setKeyErr" role="alert" hidden></p>
   </section>
   <section class="set-block" id="set-gate" aria-labelledby="setGateH">
@@ -2120,6 +2148,34 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <div class="line" id="gateAct" hidden><button class="btn sm pri" id="gateSave" type="button">Save and restart</button><button class="btn sm" id="gateUndo" type="button">Cancel</button></div>
     </div>
     <p class="set-err" id="gateErr" role="alert" hidden></p>
+  </section>
+  <section class="set-block" id="set-voice" aria-labelledby="setVoiceH" data-state="none">
+    <div class="kblk">
+      <h2 id="setVoiceH"><span class="tipped" tabindex="0" data-tip="Speech is made on this Mac: the text never leaves it.&#10;Without the voice kit, the macOS voice reads instead.">Vietnamese voice</span> <span class="gstat" id="vcStat" role="status"></span></h2>
+      <p class="us-note" data-vs="none">Reads the buddy's answers and the text you select aloud, in natural Vietnamese voices. A one-time download of about 551 MB; until then the macOS voice reads.</p>
+      <div class="krow2" data-vs="none"><button type="button" class="btn sm pri" id="vcGet"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span id="vcGetT">Download</span></button></div>
+      <div data-vs="busy">
+        <div class="vc-prog"><span id="vcStage"></span><span class="n" id="vcNum"></span></div>
+        <div class="vc-bar" role="progressbar" aria-labelledby="vcStage" aria-valuemin="0" aria-valuemax="100" id="vcBar"><span></span></div>
+        <div class="krow2"><span class="kt kfx">You can close this page: the download goes on.</span><button type="button" class="btn sm" id="vcCancel">Stop</button></div>
+      </div>
+      <p class="us-note" data-vs="down">The voice needs the NOW server. Turn it on in General.</p>
+      <div class="krow2" data-vs="down"><button type="button" class="btn sm" id="vcGoApp">Open General</button></div>
+      <p class="set-err" id="vcErr" role="alert" hidden></p>
+    </div>
+    <div class="kblk" data-vs="ready">
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
+      <div class="krow2"><label class="kt" for="vcVoice">Default voice</label><select class="sel" id="vcVoice" aria-label="Default voice"></select></div>
+      <div class="krow2"><label class="kt" for="vcText">Text to try</label><input class="inp" id="vcText" type="text" placeholder="e.g. Xin chào, mình là Dev Buddy." autocomplete="off" maxlength="300"><button type="button" class="btn sm" id="vcTry"><svg class="i" aria-hidden="true"><use href="#i-speaker"/></svg><span id="vcTryT">Listen</span></button></div>
+      <p class="help" id="vcTryHint" role="status"></p>
+    </div>
+    <div class="kblk" data-vs="ready">
+      <h2><span class="tipped" tabindex="0" data-tip="Works like OpenAI's speech API.&#10;POST {&quot;input&quot;: &quot;…&quot;, &quot;voice&quot;: &quot;ngoc_huyen&quot;} returns WAV.&#10;The voice starts on the first request and rests after 5 idle minutes.">For other apps</span></h2>
+      <div class="krow2"><button class="btn sm url-copy" id="vcCopy" type="button" aria-label="Copy speech address" data-tip="Copy speech address"><code id="vcUrl" data-no-tr>http://127.0.0.1:4400/v1/audio/speech</code><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+    </div>
+    <div class="kblk" data-vs="ready">
+      <div class="krow2"><span class="kt grow">On this Mac</span><span class="vc-size" id="vcSize" data-no-tr></span><button type="button" class="btn sm" id="vcRemove"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Remove…</button></div>
+    </div>
   </section>
   <section class="set-block" id="set-mem" aria-labelledby="setMemH">
     <div class="kblk">
@@ -2212,6 +2268,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <section class="hero pg" id="h-health"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-sys)"/></svg><div class="hero-top"><button type="button" class="btn sm" id="healthNow"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Measure now</button></div><h1><b>Mac health</b> · <span data-hl>Battery, SSD and memory</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div id="healthBox">
     <div class="hl-use"><span id="hlUseL">This Mac is used</span>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <select class="sel" id="hlUse" aria-labelledby="hlUseL">
         <option value="personal" data-icon="i-laptop">Personal, keep its value</option>
         <option value="server" data-icon="i-server">Local server, on 24/7</option>
@@ -2245,6 +2302,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <h2><span class="chip"><svg class="i"><use href="#i-id"/></svg></span>UUID</h2>
     <div class="line">
       <div class="seg" id="uuidVer" role="group" aria-label="Version"><button data-v="4"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>v4 random</button><button data-v="7"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>v7 time-ordered</button></div>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <label class="fl">Count <select class="sel" id="uuidN"><option>1</option><option>5</option><option>10</option><option>20</option></select></label>
     </div>
     <div class="line" style="margin-top:8px">
@@ -2269,6 +2327,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <h2><span class="chip"><svg class="i"><use href="#i-key"/></svg></span>Random secret string</h2>
     <div class="line">
       <label class="fl">Length <input class="inp num" id="secLen" type="text" inputmode="numeric" pattern="[0-9]*" value="32" aria-describedby="secHelp"></label>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <label class="fl">Characters <select class="sel" id="secSet">
         <option value="hex">Hex (0-9 a-f)</option>
         <option value="b64">Base64url (A-Z a-z 0-9 - _)</option>
@@ -2473,6 +2532,25 @@ const VI_STATIC = {
   "AI": "AI",
   "AI port": "Cổng AI",
   "Default gateway": "Cổng mặc định",
+  "Voice": "Giọng đọc",
+  "read the selected text aloud; press again to stop": "đọc to chữ đang bôi đen; bấm lần nữa để dừng",
+  "Vietnamese voice": "Giọng đọc tiếng Việt",
+  "Speech is made on this Mac: the text never leaves it.\nWithout the voice kit, the macOS voice reads instead.": "Giọng được tạo ngay trên máy này: chữ không rời khỏi máy.\nChưa có bộ giọng thì giọng của macOS đọc thay.",
+  "Reads the buddy's answers and the text you select aloud, in natural Vietnamese voices. A one-time download of about 551 MB; until then the macOS voice reads.": "Đọc to câu trả lời của nhân vật và đoạn chữ bạn chọn, bằng giọng Việt tự nhiên. Tải một lần khoảng 551 MB; trước đó giọng của macOS đọc thay.",
+  "Download": "Tải về",
+  "You can close this page: the download goes on.": "Đóng trang này được: việc tải vẫn chạy tiếp.",
+  "Stop": "Dừng",
+  "The voice needs the NOW server. Turn it on in General.": "Giọng đọc cần NOW server. Bật nó trong mục Chung.",
+  "Open General": "Mở mục Chung",
+  "Default voice": "Giọng mặc định",
+  "e.g. Xin chào, mình là Dev Buddy.": "VD: Xin chào, mình là Dev Buddy.",
+  "Text to try": "Câu nghe thử",
+  "Listen": "Nghe thử",
+  "For other apps": "Cho app khác dùng",
+  "Works like OpenAI's speech API.\nPOST {\"input\": \"…\", \"voice\": \"ngoc_huyen\"} returns WAV.\nThe voice starts on the first request and rests after 5 idle minutes.": "Dùng như API giọng nói của OpenAI.\nPOST {\"input\": \"…\", \"voice\": \"ngoc_huyen\"} trả về WAV.\nBộ đọc chạy khi có yêu cầu đầu tiên, nghỉ sau 5 phút không dùng.",
+  "Copy speech address": "Chép địa chỉ đọc",
+  "On this Mac": "Trên máy này",
+  "Remove…": "Gỡ…",
   "Usage": "Mức dùng",
   "Memory in use now": "Bộ nhớ đang dùng",
   "Measured as Activity Monitor does, every 3 seconds while this page is open.": "Đo như Activity Monitor, 3 giây một lần khi đang mở trang này.",
@@ -5562,6 +5640,7 @@ function row(label, val, live, copyVal = val) {
   return `<button type="button" class="row" data-copy="${esc(copyVal)}" aria-label="${L('Copy', 'Sao chép')} ${esc(String(label).replace(/<[^>]*>/g, ''))}: ${esc(val)}"><span class="lb">${label}</span><span class="val"${live != null ? ` data-rel="${live}"` : ''}>${esc(val)}</span><span class="hint">${L('Copy', 'Sao chép')}</span></button>`;
 }
 /* The time-zone row holds a dropdown, so the row itself is not a button: only its value is. */
+// lint-ui-allow custom-dropdown the .zsel select is wrapped by ddEnhance (MutationObserver below) into a combobox
 const zoneRow = (val) => `<div class="row zrow"><span class="lb"><select class="zsel" aria-label="${L('Time zone', 'Múi giờ')}">${ZONES.map(z => `<option${z === state.zone ? ' selected' : ''}>${z}</option>`).join('')}</select></span><button type="button" class="cpv" data-copy="${esc(val)}" aria-label="${L('Copy time in the selected zone', 'Sao chép giờ theo múi đã chọn')}: ${esc(val)}"><span class="val">${esc(val)}</span><span class="hint">${L('Copy', 'Sao chép')}</span></button></div>`;
 const TZL = esc(L('Your time, ', 'Giờ của bạn, ') + TZ);
 /* Copyable table cell: the value is a button inside the cell. */
@@ -6945,6 +7024,7 @@ $('#tsOut').addEventListener('click', e => { if (e.target.id === 'tsToText') set
 
 /* ================= global ================= */
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || !!document.activeElement?.closest?.('.dd');
+// lint-ui-allow allow-paste only when no field has focus (typing() returns first): paste into inputs is never blocked
 document.addEventListener('paste', e => {
   if (typing()) return;
   const t = e.clipboardData?.getData('text'); if (t == null) return;
@@ -8112,6 +8192,7 @@ const HOT_DEFAULT = {
   clip: { keyCode: 9, mods: MOD.cmd | MOD.shift, code: 'KeyV', label: '⌘⇧V', symbol: '⌘⇧' },
   translate: { keyCode: 17, mods: MOD.ctrl | MOD.shift, code: 'KeyT', label: '⌃⇧T T', symbol: '⌃⇧' },
   palette: { keyCode: 40, mods: MOD.cmd, code: 'KeyK', label: '⌘K', symbol: '⌘' },
+  speak: { keyCode: 1, mods: MOD.ctrl | MOD.shift, code: 'KeyS', label: '⌃⇧S', symbol: '⌃⇧' },
 };
 function loadHot() {
   if (window.APP_HOTKEYS) return window.APP_HOTKEYS;
@@ -8764,12 +8845,128 @@ $('#ntHealth').onclick = () => appSend({ notify: 'health', on: !appState?.notify
 $('#appServer').onclick = () => appServer(serverOff());
 $('#appQuit').onclick = () => appSend({ quit: true });
 $('#appOff').onclick = appAskOff;
+/* ================= Voice (archi-tts-lite, an optional kit the NOW server downloads and runs) =================
+   The page cannot call the port (file://): the app relays /api/tts and plays the test sentence itself. */
+let vcSt = null, vcPollT = 0, vcSaying = false;
+async function ttsCall(method, path, body) {
+  const msg = { tts: true, method, path };
+  if (body !== undefined) msg.body = body;
+  try { return await nowBridge()?.postMessage(msg) || { down: true } }
+  catch { return { down: true } }
+}
+const vcMB = n => Math.round((n || 0) / 1e6).toLocaleString(LANG === 'vi' ? 'vi-VN' : 'en-US') + ' MB';
+const vcOpen = () => document.body.dataset.tab === 'set' && setSec === 'voice';
+function vcState(st) {
+  if (!st || st.down || st.error) return 'down';
+  if (st.job?.running) return 'busy';
+  return st.installed ? 'ready' : 'none';
+}
+function vcHero() {
+  const state = vcState(vcSt), j = vcSt?.job;
+  const pct = j?.total ? Math.floor(100 * j.done / j.total) : 0;
+  const big = { ready: L('Ready', 'Sẵn sàng'), none: L('Not downloaded', 'Chưa tải'), busy: pct + '%', down: '—' }[state];
+  heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Voice', 'Giọng đọc'), big, word: state !== 'busy', subs: [] });
+}
+function vcPaint() {
+  const st = vcSt, state = vcState(st), sec = $('#set-voice');
+  sec.dataset.state = state;
+  const chip = $('#vcStat');
+  chip.hidden = state === 'down';
+  chip.dataset.s = state === 'ready' ? 'on' : state === 'busy' ? 'wait' : '';
+  chip.textContent = state === 'ready' ? '✓ ' + L('Ready', 'Sẵn sàng') : state === 'busy' ? '◷ ' + L('Downloading', 'Đang tải') : L('Not downloaded', 'Chưa tải');
+  const j = st?.job || {};
+  // An earlier download that stopped: say why, and continue from where it was.
+  const err = state === 'none' && j.error;
+  $('#vcErr').hidden = !err;
+  if (err) {
+    $('#vcErr').textContent = L('The download did not finish: ', 'Tải chưa xong: ') + j.error;
+  }
+  $('#vcGetT').textContent = state === 'none' && st.bytes > 0 ? L('Continue download', 'Tải tiếp') + ` (${vcMB(Math.max(0, st.download_bytes - st.bytes))})` : L('Download', 'Tải về') + ` (${vcMB(st?.download_bytes || 551e6)})`;
+  if (state === 'busy') {
+    const pct = j.total ? Math.floor(100 * j.done / j.total) : 0;
+    const stage = { kit: L('Downloading the reader', 'Đang tải bộ đọc'), verify: L('Checking the reader', 'Đang kiểm tra bộ đọc'), unpack: L('Unpacking', 'Đang giải nén'),
+      check: L('Checking the model', 'Đang kiểm tra model'), model: L('Downloading the voice model', 'Đang tải model giọng') }[j.stage] || L('Preparing', 'Đang chuẩn bị');
+    $('#vcStage').textContent = stage;
+    $('#vcNum').textContent = j.total ? `${vcMB(j.done)} / ${vcMB(j.total)} · ${pct}%` : (j.done ? vcMB(j.done) : '');
+    $('#vcBar').setAttribute('aria-valuenow', pct);
+    $('#vcBar span').style.width = pct + '%';
+  }
+  if (state === 'ready') {
+    $('#vcSize').textContent = vcMB(st.bytes);
+    $('#vcUrl').textContent = `http://127.0.0.1:${st.port || 4400}/v1/audio/speech`;
+  }
+  if (vcOpen()) vcHero();
+}
+async function vcVoices() {
+  const v = await ttsCall('GET', '/api/tts/voices');
+  const sel = $('#vcVoice');
+  if (!v?.voices) return;
+  sel.innerHTML = '';
+  for (const x of v.voices) {
+    const o = document.createElement('option');
+    o.value = x.id; o.textContent = x.label || x.name;
+    sel.appendChild(o);
+  }
+  sel.value = vcSt?.voice || v.default || '';
+  ddEnhance(sel); sel._ddPaint();
+}
+async function vcLoad() {
+  clearTimeout(vcPollT);
+  const was = vcState(vcSt);
+  vcSt = await ttsCall('GET', '/api/tts');
+  const now = vcState(vcSt);
+  vcPaint();
+  if (now === 'ready' && (was !== 'ready' || !$('#vcVoice').options.length)) vcVoices();
+  if (now === 'busy' && vcOpen()) vcPollT = setTimeout(vcLoad, 800);
+}
+async function vcInstall() {
+  $('#vcErr').hidden = true;
+  vcSt = await ttsCall('POST', '/api/tts/install');
+  vcPaint(); vcLoad();
+}
+$('#vcGet').onclick = vcInstall;
+$('#vcCancel').onclick = async () => { await ttsCall('POST', '/api/tts/cancel'); setTimeout(vcLoad, 400) };
+$('#vcGoApp').onclick = () => { setSec = 'app'; goTab('set') };
+$('#vcVoice').onchange = async e => {
+  const r = await ttsCall('POST', '/api/tts/voice', { voice: e.target.value });
+  if (r?.error || r?.down) toast(r?.error?.message || L('Not saved', 'Chưa lưu được'));
+  else { vcSt = r; toast(L('Saved', 'Đã lưu')) }
+};
+$('#vcTry').onclick = async () => {
+  if (vcSaying) return;
+  const text = $('#vcText').value.trim() || L('Xin chào, mình là Dev Buddy.', 'Xin chào, mình là Dev Buddy.');
+  vcSaying = true; $('#vcTry').setAttribute('aria-disabled', 'true');
+  $('#vcTryT').textContent = L('Reading…', 'Đang đọc…');
+  $('#vcTryHint').textContent = vcSt?.engine ? '' : L('The first sentence takes a few seconds while the voice starts.', 'Câu đầu mất vài giây để bộ đọc khởi động.');
+  let r;
+  try { r = await nowBridge()?.postMessage({ say: text, voice: $('#vcVoice').value, kitOnly: true }) } catch { r = null }
+  vcSaying = false; $('#vcTry').removeAttribute('aria-disabled');
+  $('#vcTryT').textContent = L('Listen', 'Nghe thử');
+  $('#vcTryHint').textContent = r?.ok ? '' : (r?.error || L('The voice did not answer.', 'Bộ đọc không trả lời.'));
+  vcLoad();
+};
+$('#vcText').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#vcTry').click() } };
+$('#vcCopy').onclick = () => { navigator.clipboard.writeText($('#vcUrl').textContent); toast(L('Copied', 'Đã chép')) };
+$('#vcRemove').onclick = () => aiAsk({
+  title: L('Remove the voice?', 'Gỡ giọng đọc?'),
+  body: L(`Deletes the voice kit and model (${vcMB(vcSt?.bytes)}) from this Mac. Using it again means downloading it again; until then the macOS voice reads.`,
+    `Xoá bộ giọng đọc và model (${vcMB(vcSt?.bytes)}) khỏi máy này. Muốn dùng lại phải tải lại; trong lúc đó giọng của macOS đọc thay.`),
+  go: L('Remove', 'Gỡ'), stay: L('Keep', 'Giữ lại'), danger: true, back: $('#vcRemove'),
+  run: async () => {
+    const r = await ttsCall('POST', '/api/tts/remove');
+    if (r?.error) { $('#vcErr').hidden = false; $('#vcErr').textContent = r.error.message }
+    $('#vcVoice').innerHTML = '';
+    vcSt = r?.error ? vcSt : r; vcPaint();
+    (vcState(vcSt) === 'none' ? $('#vcGet') : $('#vcRemove')).focus();   // focus-return: the Remove button is gone
+    toast(L('Voice removed', 'Đã gỡ giọng đọc'));
+  }
+});
 function heroSettings() {
   const sec = setSec || 'lang';
   document.getElementById('set').dataset.sec = sec;
   const theme = L(...(THEME_NAME[themeId()] || THEME_NAME.system));
   if (sec === 'theme') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Theme', 'Giao diện'), big: theme, word: true, subs: [] });
-  else if (sec === 'keys') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Shortcuts', 'Phím tắt'), big: '4', subs: [] });
+  else if (sec === 'keys') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Shortcuts', 'Phím tắt'), big: String(document.querySelectorAll('#set-keys .key-row').length), subs: [] });
   else if (sec === 'usage') { heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), empty: L('Loading…', 'Đang tải…'), subs: [] }); usageLoad(); memLoad() }
   else if (sec === 'gate') {
     heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Default gateway', 'Cổng mặc định'), big: ($('#gatePort') && $('#gatePort').value) || '4400', subs: [] });
@@ -8778,6 +8975,7 @@ function heroSettings() {
   else if (sec === 'perm') { appPaint(); appLoad() }   // read again: a switch may have changed in System Settings
   else if (sec === 'app' || sec === 'about' || sec === 'lab') appPaint();
   else if (sec === 'work') { workPaint(); workLoad() }
+  else if (sec === 'voice') { vcHero(); vcLoad() }
   else heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Language', 'Ngôn ngữ'), big: LANG === 'vi' ? 'Tiếng Việt' : 'English', word: true, subs: [] });
 }
 function paintChoice(root, attr, current) {

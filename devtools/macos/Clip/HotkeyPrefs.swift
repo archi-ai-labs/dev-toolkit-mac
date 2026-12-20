@@ -26,18 +26,20 @@ struct HotkeyBinding: Equatable {
     }
 }
 
-/// The four shortcuts the panel can edit. Missing keys fall back to the defaults, so a reset is a deletion.
+/// The shortcuts the panel can edit. Missing keys fall back to the defaults, so a reset is a deletion.
 enum HotkeyPrefs {
     static let storageKey = "dt.hotkeys"
     static let open = "open"
     static let clip = "clip"
     static let translate = "translate"
     static let palette = "palette"
-    static let ids = [open, clip, translate, palette]
+    static let speak = "speak"
+    static let ids = [open, clip, translate, palette, speak]
 
     static let openDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_T), carbonMods: UInt32(controlKey | optionKey), code: "KeyT", label: "⌃⌥T", symbol: "⌃⌥")
     static let clipDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_V), carbonMods: UInt32(cmdKey | shiftKey), code: "KeyV", label: "⌘⇧V", symbol: "⌘⇧")
     static let translateDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_T), carbonMods: UInt32(controlKey | shiftKey), code: "KeyT", label: "⌃⇧T T", symbol: "⌃⇧")
+    static let speakDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_S), carbonMods: UInt32(controlKey | shiftKey), code: "KeyS", label: "⌃⇧S", symbol: "⌃⇧")
     static let paletteDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_K), carbonMods: UInt32(cmdKey), code: "KeyK", label: "⌘K", symbol: "⌘")
 
     static func fallback(_ id: String) -> HotkeyBinding {
@@ -45,6 +47,7 @@ enum HotkeyPrefs {
         case clip: clipDefault
         case translate: translateDefault
         case palette: paletteDefault
+        case speak: speakDefault
         default: openDefault
         }
     }

@@ -1,5 +1,5 @@
 //! NOW server, Rust side. Listens on the public port (the AI port, 4400 by default) and answers what has moved
-//! to Rust: the dashboard's files, the AI port (`/v1/*`, `/api/ai*`) and `/api/ping` when Node is absent. Everything else is passed to the Node
+//! to Rust: the dashboard's files, the AI port (`/v1/*`, `/api/ai*`), voice (`/api/tts*`, `/v1/audio/*`) and `/api/ping` when Node is absent. Everything else is passed to the Node
 //! server, which runs as a child on a private port until its parts are moved here one by one.
 //!
 //! Environment: `NOW_PORT` (public port), `NOW_ROOT` (folder holding `public/` and `server.js`, default: the
@@ -11,6 +11,7 @@ mod http;
 mod json;
 mod node;
 mod statics;
+mod tts;
 mod upstream;
 
 use std::io::{self, Read, Write};
@@ -27,6 +28,7 @@ struct App {
     public: PathBuf,
     node: Arc<Node>,
     ai: ai::Ai,
+    tts: Arc<tts::Tts>,
 }
 
 fn main() {
@@ -44,7 +46,7 @@ fn main() {
     };
     node::stop_child_on_exit();
     let node = Node::start(node_path, root.clone(), port);
-    let app = Arc::new(App { public: root.join("public"), root, node, ai: ai::Ai::new(port) });
+    let app = Arc::new(App { public: root.join("public"), root, node, ai: ai::Ai::new(port), tts: tts::Tts::new(port) });
     eprintln!("now-server: http://localhost:{port} (files from {})", app.root.display());
 
     for conn in listener.incoming() {
@@ -80,6 +82,10 @@ fn handle(app: &App, mut client: TcpStream) -> io::Result<()> {
     client.set_read_timeout(None)?;
     let path = head.path().to_string();
 
+    // Before the AI port: /v1/audio/* is voice, not a model provider.
+    if tts::is_tts_path(&path) {
+        return app.tts.handle(&head, &early_body, &mut client);
+    }
     if ai::is_ai_path(&path) {
         return app.ai.handle(&head, &early_body, &mut client);
     }

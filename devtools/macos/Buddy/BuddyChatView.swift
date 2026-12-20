@@ -466,7 +466,12 @@ private struct LineView: View, Equatable {
                 Flow { ForEach(line.picks) { p in Choice(p.label, main: p.main, action: { pressed(p) }) } }.font(.system(size: 13))
             }
         }
-        let copy = Group { if !writing, !line.text.isEmpty { CopyButton(L("Copy answer", "Chép câu trả lời"), line.text).padding(.leading, -6).opacity(last || near ? 1 : 0.01) } }
+        let copy = Group {
+            if !writing, !line.text.isEmpty {
+                HStack(spacing: 0) { CopyButton(L("Copy answer", "Chép câu trả lời"), line.text); SpeakButton(text: line.text, owner: "chat-\(line.id)") }
+                    .padding(.leading, -6).opacity(last || near ? 1 : 0.01)
+            }
+        }
         switch theme.answers {
         case .plain:
             VStack(alignment: .leading, spacing: 6) { said; copy }.contentShape(Rectangle()).onHover { near = $0 }
@@ -569,6 +574,26 @@ private struct CodeBox: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Tone.body, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Tone.line))
+    }
+}
+
+/// Reads the answer aloud (Vietnamese with the voice kit when it is downloaded, otherwise the macOS voice); pressed
+/// again, or while it plays, it stops.
+private struct SpeakButton: View {
+    var text: String, owner: String
+    @State private var playing = false
+    var body: some View {
+        Button {
+            NowSpeaker.shared.toggle(text, owner: owner)
+        } label: {
+            Image(systemName: playing ? "stop.circle" : "speaker.wave.2").font(.system(size: 12)).foregroundStyle(playing ? Tone.ink : Tone.quiet)
+                .frame(width: 26, height: 26).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(playing ? L("Stop reading", "Dừng đọc") : L("Read aloud", "Đọc to"))
+        .accessibilityLabel(playing ? L("Stop reading", "Dừng đọc") : L("Read aloud", "Đọc to"))
+        .onAppear { playing = NowSpeaker.shared.owner == owner }
+        .onReceive(NotificationCenter.default.publisher(for: NowSpeaker.changed)) { _ in playing = NowSpeaker.shared.owner == owner }
     }
 }
 
