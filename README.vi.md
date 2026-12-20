@@ -108,6 +108,7 @@ Chạy lại lệnh cài cũng được. Các bản trước 1.4.0 cập nhật 
 |---|---|
 | Xcode | Xcode đầy đủ, không chỉ Command Line Tools: bản build gọi `xcodebuild` và `appintentsmetadataprocessor`. Mở Xcode một lần để đồng ý giấy phép. |
 | Node.js | 18.10 trở lên, cho server NOW. Cài bằng nvm hay Homebrew đều được. |
+| Rust | Cho server NOW, đang chuyển dần từ Node sang Rust: cài từ [rustup.rs](https://rustup.rs). Không tải thư viện ngoài nào. |
 | Python 3 | Bản đi kèm Xcode là đủ. |
 
 ```bash

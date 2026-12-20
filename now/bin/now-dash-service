@@ -47,6 +47,14 @@ fi
 PORT="$("$ROOT/bin/gateway-port")"
 export NOW_PORT="$PORT"
 
+# Server Rust (`server/`, build.sh dựng ra `bin/now-server`) đứng ở cổng công khai: tự trả file của
+# dashboard, còn phần chưa chuyển sang Rust thì nó chạy Node làm tiến trình con và chuyển tiếp qua.
+# Không có Node thì nó vẫn lên, chỉ phần đã chuyển là trả lời được.
+if [[ -x "$ROOT/bin/now-server" ]]; then
+  export NOW_ROOT="$ROOT" NOW_NODE="$(find_node || true)"
+  exec "$ROOT/bin/now-server"
+fi
+
 if ! NODE="$(find_node)"; then
   # In ra stderr để nó vào StandardErrorPath của plist — không có dòng này thì triệu
   # chứng duy nhất là "dashboard không lên", và log rỗng.

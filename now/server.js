@@ -5,7 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
-import { PORT, SESSIONS_DIR, TASKS_DIR } from './src/config.js';
+import { PORT, LISTEN_PORT, SESSIONS_DIR, TASKS_DIR } from './src/config.js';
 import { buildState } from './src/state.js';
 import { badgeOf } from './src/badge.js';
 import { reqUrl } from './src/reqpath.js';
@@ -794,7 +794,7 @@ server.on('error', (err) => {
   throw err;
 });
 
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(LISTEN_PORT, '127.0.0.1', () => {
   console.log(`\n  NOW dashboard → http://localhost:${PORT}`);
   console.log('  đang quét lần đầu…');
 });

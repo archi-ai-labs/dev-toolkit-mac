@@ -27,6 +27,10 @@ elif ! "$node_bin" -e 'const [a, b] = process.versions.node.split(".").map(Numbe
   todo+=("Node.js $("$node_bin" -v) is too old, 18.10 or later is needed. Install a newer one from https://nodejs.org")
 fi
 
+# The NOW server's Rust part (now/server) is built with cargo. rustup puts it in ~/.cargo/bin.
+whence -p cargo >/dev/null || [[ -x "$HOME/.cargo/bin/cargo" ]] \
+  || todo+=("Rust is missing (for the NOW server). Install it from https://rustup.rs")
+
 if (( ${#todo} )); then
   print -u2 "Not ready yet. Fix these, then run ./install.sh again:"
   for t in $todo; do print -u2 "  • $t"; done

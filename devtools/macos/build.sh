@@ -7,8 +7,8 @@
 # Re-run after editing index.html, *.swift, Stats/*.swift, Now/*.swift, DevToolsWidget.swift or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.23.1
-build=58
+version=1.24.0
+build=59
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -150,6 +150,19 @@ cat > "$appex/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
+# NOW server, Rust part (now/server, standard library only: cargo needs no network). It goes to now/bin/now-server,
+# which bin/now-dash-service runs in front of Node. Without cargo a source build keeps the Node-only server.
+cargo=$(whence -p cargo || true); [[ -n "$cargo" || ! -x "$HOME/.cargo/bin/cargo" ]] || cargo="$HOME/.cargo/bin/cargo"
+if [[ -n "$cargo" ]]; then
+  # The home folder is written as ~ in the binary: package.sh refuses a build that carries a path of this Mac.
+  RUSTFLAGS="--remap-path-prefix=$HOME=~" "$cargo" test --release --locked -q --manifest-path "$now_root/server/Cargo.toml" 2>&1 | grep -E "^test result|FAILED|panicked"
+  RUSTFLAGS="--remap-path-prefix=$HOME=~" "$cargo" build --release --locked -q --manifest-path "$now_root/server/Cargo.toml"
+  # Copied only when it changed: a newer file in now/bin restarts the running server (step 5).
+  cmp -s "$now_root/server/target/release/now-server" "$now_root/bin/now-server" || cp "$now_root/server/target/release/now-server" "$now_root/bin/now-server"
+elif [[ -n "$package" ]]; then
+  echo "cargo is missing: a download needs the Rust NOW server. Install Rust from https://rustup.rs" >&2; exit 1
+fi
+
 # A download carries the NOW server and its packages. Only Node has to be on the Mac, and only to switch the server on.
 if [[ -n "$package" ]]; then
   now_in="$app/Contents/Resources/now"
@@ -172,6 +185,7 @@ done
 if [[ -n "$package" && -z "$sign_hash" ]]; then echo "No signing certificate. Run make-cert.sh first." >&2; exit 1; fi
 sign=${sign_hash:--}
 codesign --force -s "$sign" --entitlements "$here/DevToolsWidget.entitlements" "$appex"
+[[ -x "$app/Contents/Resources/now/bin/now-server" ]] && codesign --force -s "$sign" "$app/Contents/Resources/now/bin/now-server"
 codesign --force -s "$sign" "$app"
 rm -rf "$tmp"
 
