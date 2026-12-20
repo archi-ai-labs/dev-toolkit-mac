@@ -39,7 +39,7 @@ enum NepHabits {
         case "DRAFT_INCOMPLETE": L("A new habit needs who you are becoming, a two-minute version, what it follows and where.", "Thói quen mới cần: bạn muốn trở thành người thế nào, bản 2 phút, làm sau việc gì và ở đâu.")
         case "SCHEMA_NEWER": L("The habits file is from a newer Dev Buddy. Update Dev Buddy first.", "File thói quen là của bản Dev Buddy mới hơn. Hãy cập nhật Dev Buddy trước.")
         case "SAVE_FAILED": L("The change could not be saved.", "Không lưu được thay đổi.")
-        default: L("Nếp could not make that change.", "Nếp không thực hiện được thay đổi này.")
+        default: L("Habits could not make that change.", "Phần Thói quen không thực hiện được thay đổi này.")
         }
     }
 }

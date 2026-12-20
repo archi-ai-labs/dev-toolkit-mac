@@ -1598,7 +1598,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                 w.evaluateJavaScript(js) { r, e in
                     print("probe-tab:", r ?? e as Any, "· now view:", self.nowWeb.map { $0.isHidden ? "hidden" : "shown" } ?? "none",
                           "· habits view:", self.nepTab.web.map { $0.isHidden ? "hidden" : "shown \($0.url?.absoluteString ?? "-")" } ?? "none")
-                    // The Habits tab draws in its own view over the page: that is the picture to keep.
+                    // The Habits tab draws in its own view over the page: that is the picture to keep, and the page
+                    // (rail and column) goes beside it as <png>-panel.png.
+                    if tab == "nep", let png {
+                        w.takeSnapshot(with: nil) { img, _ in
+                            if let img, let tiff = img.tiffRepresentation,
+                               let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                                try? data.write(to: URL(fileURLWithPath: png.replacingOccurrences(of: ".png", with: "-panel.png")))
+                            }
+                        }
+                    }
                     let shot = tab == "nep" ? (self.nepTab.web ?? w) : w
                     shot.takeSnapshot(with: nil) { img, _ in
                         if let png, let img, let tiff = img.tiffRepresentation,
