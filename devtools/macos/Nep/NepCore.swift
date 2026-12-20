@@ -59,6 +59,14 @@ final class NepCore {
     func today(_ doc: String, now: String? = nil) -> NepAnswer { call("today", [doc] + (now.map { [$0] } ?? [])) }
     func identities(_ doc: String, now: String? = nil) -> NepAnswer { call("identities", [doc] + (now.map { [$0] } ?? [])) }
 
+    /// Nếp in words, for the chat's system prompt.
+    func chatContext(_ doc: String, now: String? = nil) -> NepAnswer { call("chatContext", [doc] + (now.map { [$0] } ?? [])) }
+
+    /// An offer the chat wrote (nep/src/core/chat.ts), worked out on `doc`: `title` for its button, `changed`, and `data`.
+    func offer(_ doc: String, offer: String, lang: String, now: String? = nil) -> NepAnswer {
+        call("offer", [doc, offer, lang] + (now.map { [$0] } ?? []))
+    }
+
     /// Runs one command on `doc`. `input` must be a JSON object or array.
     func run(_ doc: String, command: String, input: Any, now: String? = nil) -> NepAnswer {
         guard JSONSerialization.isValidJSONObject(input), let data = try? JSONSerialization.data(withJSONObject: input),

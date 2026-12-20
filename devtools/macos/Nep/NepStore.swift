@@ -4,6 +4,9 @@ import Foundation
 // command of NepCore, as in the web app's store; nothing here edits the JSON by hand except the rev and time an
 // undo is stamped with. A file it cannot read is never overwritten: the store opens read-only and says why.
 
+/// Why Nếp did not do something: a Nếp error code (NOT_FOUND, INVALID_INPUT…) and what it was about.
+struct NepRefusal: Error, Equatable { var code: String; var detail: String }
+
 final class NepStore {
     enum State: Equatable {
         case ready
@@ -66,15 +69,19 @@ final class NepStore {
         case .ok(let body):
             guard body["changed"] as? Bool == true else { return .same }
             guard let next = nepDocument(body) else { return .refused(code: "INTERNAL", detail: "document") }
-            let before = document
-            document = next
-            do { try save() } catch {
-                document = before
-                return .refused(code: "SAVE_FAILED", detail: error.localizedDescription)
-            }
-            undo = undoLabel.map { ($0, before) }
-            return .changed
+            return commit(next, undoLabel: undoLabel)
         }
+    }
+
+    private func commit(_ next: String, undoLabel: String?) -> Outcome {
+        let before = document
+        document = next
+        do { try save() } catch {
+            document = before
+            return .refused(code: "SAVE_FAILED", detail: error.localizedDescription)
+        }
+        undo = undoLabel.map { ($0, before) }
+        return .changed
     }
 
     /// Puts back the document from before the last labelled change. false: there is none.
@@ -94,6 +101,38 @@ final class NepStore {
         do { try save() } catch { document = before; return false }
         undo = nil
         return true
+    }
+
+    // MARK: The chat
+
+    /// Nếp in words for the chat. nil while the file cannot be read: the chat then knows nothing rather than a blank.
+    func chatContext() -> String? {
+        guard state == .ready else { return nil }
+        return core.chatContext(document, now: Self.iso(clock())).body?["text"] as? String
+    }
+
+    /// The words for an offer's button, worked out on the document as it is now; or why it cannot be.
+    func preview(offer: String, lang: String) -> Result<String, NepRefusal> {
+        if case .readOnly(let code, let detail) = state { return .failure(NepRefusal(code: code, detail: detail)) }
+        switch core.offer(document, offer: offer, lang: lang, now: Self.iso(clock())) {
+        case .failed(let code, let detail): return .failure(NepRefusal(code: code, detail: detail))
+        case .ok(let body):
+            guard let title = body["title"] as? String else { return .failure(NepRefusal(code: "INTERNAL", detail: "title")) }
+            return .success(title)
+        }
+    }
+
+    /// Carries out an offer the person pressed, worked out again on the document as it is now, and saves it.
+    /// It can be undone once, under its button's words.
+    func accept(offer: String, lang: String) -> Outcome {
+        if case .readOnly(let code, let detail) = state { return .refused(code: code, detail: detail) }
+        switch core.offer(document, offer: offer, lang: lang, now: Self.iso(clock())) {
+        case .failed(let code, let detail): return .refused(code: code, detail: detail)
+        case .ok(let body):
+            guard body["changed"] as? Bool == true else { return .same }
+            guard let next = nepDocument(body) else { return .refused(code: "INTERNAL", detail: "document") }
+            return commit(next, undoLabel: body["title"] as? String ?? offer)
+        }
     }
 
     func today() -> NepAnswer { core.today(document, now: Self.iso(clock())) }

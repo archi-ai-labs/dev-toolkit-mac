@@ -456,7 +456,7 @@ enum BuddySettings {
             if !provider.needsKey { await checkHere(); if Task.isCancelled { return } }
         }
         if Task.isCancelled { return }
-        let (words, changes) = BuddyMarks.split(answer), offered = bad ? [] : changes
+        let (words, changes) = BuddyMarks.split(answer, habit: NepHabits.title), offered = bad ? [] : changes
         if let at { lines[at].text = words } else if !offered.isEmpty { say(.buddy, words); at = lines.count - 1 }
         if let at { lines[at].offers = offered.map { Offer(change: $0) } }
         // Only whole exchanges are remembered, so the next question never follows half an answer. The model sees its commands.
@@ -964,7 +964,7 @@ enum BuddySettings {
             mode = .task
             return await plan(task, key)
         }
-        let (words, changes) = BuddyMarks.split(said), offered = bad ? [] : changes
+        let (words, changes) = BuddyMarks.split(said, habit: NepHabits.title), offered = bad ? [] : changes
         edit { $0.looking = false; $0.text = words; $0.offers = offered.map { Offer(change: $0) } }
         settle()
         if !bad, !said.isEmpty {
@@ -1169,7 +1169,9 @@ final class SavedMemory: AgentMemory {
             instructions: BuddySettings.instructions, memory: BuddySettings.memory,
             settings: BuddyMind.settings(theme: BuddySettings.theme, size: BuddySettings.size, character: BuddySettings.look.character, strip: BuddySettings.info, items: BuddySettings.infoItems,
                                          style: BuddySettings.infoStyle, reminders: BuddySettings.news, topics: BuddySettings.topics),
-            state: BuddySettings.knowsMac ? company?.state() : nil)
+            state: BuddySettings.knowsMac ? company?.state() : nil,
+            // The habits go with "knows the Mac": off, the model is told nothing kept on this Mac.
+            habits: BuddySettings.knowsMac ? NepHabits.context() : nil)
     }
 
     /// A change the person approved under an answer. Only what `BuddyChange` lists, through the same setters as the menu.
@@ -1190,6 +1192,7 @@ final class SavedMemory: AgentMemory {
         case .remember(let f): BuddySettings.memory = BuddyMind.remember(f, in: BuddySettings.memory); onChange()
         case .forget(let f): BuddySettings.memory = BuddyMind.forget(f, in: BuddySettings.memory); onChange()
         case .theme(let t): set(theme: t)
+        case .habit(let offer, _): return NepHabits.take(offer: offer)
         }
         return nil
     }

@@ -18,6 +18,7 @@ import { currentLevel } from '../domain/schedule';
 import { makeDemoData } from '../domain/seed';
 import { logicalToday, minutesOf } from '../domain/time';
 import { anchorLabel } from '../domain/anchors';
+import { applyPlan, context, plan, type Lang } from './chat';
 import { identitySummaries } from '../domain/votes';
 import type { AppData, Command, Ctx, Id } from '../domain/types';
 
@@ -191,5 +192,29 @@ export function identities(docJson: string, nowIso?: string): string {
         habits: s.habits.map((h) => ({ id: h.id, text: currentLevel(h, ctx.today).text, lifecycle: h.lifecycle })),
       })),
     };
+  });
+}
+
+/** Nếp in words for the chat's system prompt. */
+export function chatContext(docJson: string, nowIso?: string): string {
+  return guard(() => {
+    const data = parseDoc(docJson);
+    return { ok: true, text: context(data, makeCtx(data, nowIso)) };
+  });
+}
+
+/** An offer the chat made (chat.ts), worked out on this document: the words for its button and the document it
+ *  would make. Nothing is kept: the host saves `data` only when the person presses the button, after asking again. */
+export function offer(docJson: string, offerJson: string, lang: string, nowIso?: string): string {
+  return guard(() => {
+    const data = parseDoc(docJson);
+    const ctx = makeCtx(data, nowIso);
+    const fields: unknown = JSON.parse(offerJson);
+    if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) return { ok: false, code: 'INVALID_INPUT', detail: 'offer' };
+    const p = plan(data, fields as Record<string, unknown>, ctx, lang === 'en' ? 'en' : ('vi' satisfies Lang));
+    const next = applyPlan(data, p);
+    if (next === data) return { ok: true, title: p.title, changed: false, data };
+    const stamped = migrate({ ...next, rev: data.rev + 1, updatedAt: ctx.now });
+    return { ok: true, title: p.title, changed: true, data: stamped };
   });
 }

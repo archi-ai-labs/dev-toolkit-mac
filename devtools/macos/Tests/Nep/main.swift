@@ -76,4 +76,25 @@ do {
     check(store.apply("pauseHabit", input: ["id": id]) != .changed, "pausing twice changes nothing more")
 }
 
+// The chat: context, an offer's button words, and carrying it out when pressed
+do {
+    let dir = tempDir()
+    let store = NepStore(core: core, directory: dir, clock: { pinned })
+    check(store.chatContext()?.contains("No identities and no habits yet.") == true, "an empty store tells the chat so")
+    let new = #"{"do":"new","identity":"khỏe mạnh","text":"Vươn vai","after":"Push code xong","where":"bàn làm việc"}"#
+    if case .success(let title) = store.preview(offer: new, lang: "vi") {
+        check(title == "Thêm thói quen “Vươn vai” sau “Push code xong”, bàn làm việc", "a new habit's button names it")
+    } else { check(false, "a full new habit can be offered") }
+    check(!fm.fileExists(atPath: store.url.path), "a preview writes nothing")
+    if case .failure(let r) = store.preview(offer: #"{"do":"new","identity":"x","text":"y","after":"z"}"#, lang: "vi") {
+        check(r.code == "INVALID_INPUT", "a new habit without a place is refused")
+    } else { check(false, "a new habit needs a place") }
+    check(store.accept(offer: new, lang: "en") == .changed, "a pressed offer is carried out")
+    check(store.undo?.label == "Add the habit “Vươn vai” after “Push code xong”, bàn làm việc", "it can be undone under its button's words")
+    check(store.chatContext()?.contains("- “Vươn vai”: after “Push code xong”; where: bàn làm việc") == true, "the chat sees the new habit")
+    check(store.accept(offer: #"{"do":"log","habit":"vươn vai"}"#, lang: "vi") == .changed, "logging a habit by its words")
+    check(store.chatContext()?.contains("today: done") == true, "the chat sees it was done today")
+    if case .refused(let code, _) = store.accept(offer: #"{"do":"pause","habit":"bơi"}"#, lang: "vi") { check(code == "NOT_FOUND", "words that fit no habit are refused") } else { check(false, "an unknown habit is refused") }
+}
+
 print(failed == 0 ? "OK — \(passed) Nếp checks passed" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

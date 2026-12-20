@@ -4494,7 +4494,7 @@ var NepCore = (function(exports) {
 		if (opts.max !== void 0 && v > opts.max) return fail$1(path);
 		return v;
 	}
-	var minute = (v, path) => num(v, path, {
+	var minute$1 = (v, path) => num(v, path, {
 		int: true,
 		min: 0,
 		max: 1439
@@ -4551,7 +4551,7 @@ var NepCore = (function(exports) {
 		"-",
 		"="
 	];
-	function schedule(v, path) {
+	function schedule$1(v, path) {
 		const o = obj(v, path);
 		const kind = oneOf(o.kind, `${path}.kind`, [
 			"daily",
@@ -4606,7 +4606,7 @@ var NepCore = (function(exports) {
 			return out;
 		};
 		return {
-			dayStartMin: absent(o.dayStartMin) ? d.dayStartMin : minute(o.dayStartMin, at("dayStartMin")),
+			dayStartMin: absent(o.dayStartMin) ? d.dayStartMin : minute$1(o.dayStartMin, at("dayStartMin")),
 			theme: absent(o.theme) ? d.theme : oneOf(o.theme, at("theme"), [
 				"system",
 				"light",
@@ -4615,7 +4615,7 @@ var NepCore = (function(exports) {
 			haptics: absent(o.haptics) ? d.haptics : bool(o.haptics, at("haptics")),
 			sound: absent(o.sound) ? d.sound : bool(o.sound, at("sound")),
 			skyMotion: absent(o.skyMotion) ? d.skyMotion : bool(o.skyMotion, at("skyMotion")),
-			...optional(o, path, { reminderMin: minute }),
+			...optional(o, path, { reminderMin: minute$1 }),
 			handedness: absent(o.handedness) ? d.handedness : oneOf(o.handedness, at("handedness"), ["right", "left"]),
 			backfillDays: absent(o.backfillDays) ? d.backfillDays : num(o.backfillDays, at("backfillDays"), {
 				int: true,
@@ -4650,14 +4650,14 @@ var NepCore = (function(exports) {
 			label: str(o.label, `${path}.label`),
 			kind: oneOf(o.kind, `${path}.kind`, ["action", "event"]),
 			...optional(o, path, {
-				timeMin: minute,
+				timeMin: minute$1,
 				durationMin: (x, p) => num(x, p, {
 					min: 0,
 					max: 1440
 				}),
 				location: str
 			}),
-			schedule: schedule(o.schedule, `${path}.schedule`),
+			schedule: schedule$1(o.schedule, `${path}.schedule`),
 			rating,
 			...optional(o, path, {
 				ratingNote: str,
@@ -4719,7 +4719,7 @@ var NepCore = (function(exports) {
 		const o = obj(v, path);
 		return {
 			from: dateKey(o.from, `${path}.from`),
-			value: schedule(o.value, `${path}.value`)
+			value: schedule$1(o.value, `${path}.value`)
 		};
 	}
 	function nonEmpty(xs, path) {
@@ -4737,7 +4737,7 @@ var NepCore = (function(exports) {
 			anchor: anchorRef(o.anchor, `${path}.anchor`),
 			stackOrder: num(o.stackOrder, `${path}.stackOrder`),
 			location: str(o.location, `${path}.location`),
-			...optional(o, path, { timeMin: minute }),
+			...optional(o, path, { timeMin: minute$1 }),
 			laws: laws(o.laws, `${path}.laws`),
 			tasks: list(o.tasks, `${path}.tasks`, task),
 			lifecycle: oneOf(o.lifecycle, `${path}.lifecycle`, [
@@ -5794,6 +5794,291 @@ var NepCore = (function(exports) {
 			scorecardRuns: demoRuns(data, firstDay, today, newId)
 		};
 	}
+	// src/core/chat.ts
+	var T = (lang, vi, en) => lang === "vi" ? vi : en;
+	var bad = (detail) => new DomainError("INVALID_INPUT", detail);
+	function text(f, key, most = 200) {
+		const v = f[key];
+		if (typeof v !== "string" || !v.trim()) throw bad({ missing: key });
+		const t = v.trim().replace(/\s+/gu, " ");
+		if (t.length > most) throw bad({ tooLong: key });
+		return t;
+	}
+	var maybeText = (f, key) => f[key] === void 0 ? void 0 : text(f, key);
+	/** "07:30" -> 450. */
+	function minute(f, key) {
+		const v = f[key];
+		if (v === void 0 || v === null || v === "") return void 0;
+		const m = typeof v === "string" ? /^(\d{1,2}):(\d{2})$/u.exec(v.trim()) : null;
+		const h = m ? Number(m[1]) : NaN;
+		const mm = m ? Number(m[2]) : NaN;
+		if (!(h >= 0 && h < 24 && mm >= 0 && mm < 60)) throw bad({ time: key });
+		return h * 60 + mm;
+	}
+	var clock = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+	var DAY_NAMES = {
+		sun: 0,
+		mon: 1,
+		tue: 2,
+		wed: 3,
+		thu: 4,
+		fri: 5,
+		sat: 6
+	};
+	var VI_DAYS = [
+		"CN",
+		"T2",
+		"T3",
+		"T4",
+		"T5",
+		"T6",
+		"T7"
+	];
+	/** "daily", "weekdays", "weekends" or "mon,wed,fri". */
+	function schedule(f, key) {
+		const v = f[key];
+		if (v === void 0) return void 0;
+		if (v === "daily" || v === "weekdays" || v === "weekends") return { kind: v };
+		if (typeof v !== "string") throw bad({ days: v });
+		const days = v.split(",").map((d) => DAY_NAMES[d.trim().toLowerCase().slice(0, 3)]);
+		if (days.length === 0 || days.some((d) => d === void 0)) throw bad({ days: v });
+		return {
+			kind: "custom",
+			days: [...new Set(days)].sort((a, b) => a - b)
+		};
+	}
+	function scheduleWords(s, lang) {
+		switch (s.kind) {
+			case "daily": return T(lang, "mỗi ngày", "every day");
+			case "weekdays": return T(lang, "T2–T6", "weekdays");
+			case "weekends": return T(lang, "T7, CN", "weekends");
+			case "custom": return s.days.map((d) => lang === "vi" ? VI_DAYS[d] : Object.keys(DAY_NAMES)[d]).join(", ");
+		}
+	}
+	var liveHabits = (data) => Object.values(data.habits).filter((h) => h.lifecycle !== "retired");
+	/** A habit by id, by its exact words (the bar or the full version), or by the only one whose words contain these. */
+	function findHabit(data, words, today) {
+		const all = liveHabits(data);
+		const byId = all.find((h) => h.id === words);
+		if (byId) return byId;
+		const exact = all.filter((h) => sameText(currentLevel(h, today).text, words) || sameText(h.behavior, words));
+		if (exact.length === 1) return exact[0];
+		const w = foldVi(words);
+		const near = all.filter((h) => foldVi(currentLevel(h, today).text).includes(w) || foldVi(h.behavior).includes(w));
+		if (exact.length === 0 && near.length === 1) return near[0];
+		throw new DomainError("NOT_FOUND", {
+			habit: words,
+			matches: exact.length || near.length
+		});
+	}
+	var liveEntries = (data) => Object.values(data.entries).filter((e) => !e.archivedAt);
+	function findEntry(data, words) {
+		const all = liveEntries(data);
+		const exact = all.filter((e) => e.id === words || sameText(e.label, words));
+		if (exact.length === 1) return exact[0];
+		const w = foldVi(words);
+		const near = all.filter((e) => foldVi(e.label).includes(w));
+		return exact.length === 0 && near.length === 1 ? near[0] : void 0;
+	}
+	function findIdentity(data, words) {
+		const w = words.replace(/^tôi là người\s+/iu, "");
+		return Object.values(data.identities).find((i) => !i.archivedAt && (i.id === words || sameText(i.statement, w)))?.id;
+	}
+	var step = (cmd, input, ctx) => ({ run: (d) => cmd(d, input, ctx) });
+	/** What "after X" points at: a habit, an entry, or an entry to add (with its time when known). */
+	function anchorFor(data, f, ctx, steps) {
+		const after = text(f, "after", 80);
+		const entry = findEntry(data, after);
+		if (entry) return {
+			type: "entry",
+			id: entry.id
+		};
+		const habit = liveHabits(data).find((h) => sameText(currentLevel(h, ctx.today).text, after) || sameText(h.behavior, after));
+		if (habit) return {
+			type: "habit",
+			id: habit.id
+		};
+		const id = ctx.newId();
+		const timeMin = minute(f, "after_at");
+		steps.push(step(addEntry, {
+			id,
+			label: after,
+			...timeMin === void 0 ? {} : { timeMin }
+		}, ctx));
+		return {
+			type: "entry",
+			id
+		};
+	}
+	/** One offer, as the commands it stands for and the words on its button. Throws DomainError when it cannot be. */
+	function plan(data, offer, ctx, lang) {
+		const what = offer.do;
+		const day = () => {
+			const d = offer.day ?? "today";
+			if (d === "today") return ctx.today;
+			if (d === "yesterday") return addDays(ctx.today, -1);
+			throw bad({ day: d });
+		};
+		const named = (h) => `“${currentLevel(h, ctx.today).text}”`;
+		switch (what) {
+			case "log": {
+				const h = findHabit(data, text(offer, "habit"), ctx.today);
+				const status = offer.status ?? "done";
+				if (status !== "done" && status !== "skipped") throw bad({ status });
+				const date = day();
+				const when = date === ctx.today ? T(lang, "hôm nay", "today") : T(lang, "hôm qua", "yesterday");
+				return {
+					title: status === "done" ? T(lang, `Ghi ${named(h)} đã làm ${when}`, `Log ${named(h)} as done ${when}`) : T(lang, `Ghi ${named(h)} là nghỉ ${when}`, `Log ${named(h)} as skipped ${when}`),
+					steps: [step(logDay, {
+						habitId: h.id,
+						date,
+						status
+					}, ctx)]
+				};
+			}
+			case "unlog": {
+				const h = findHabit(data, text(offer, "habit"), ctx.today);
+				return {
+					title: T(lang, `Bỏ ghi ${named(h)}`, `Clear the log of ${named(h)}`),
+					steps: [step(clearDay, {
+						habitId: h.id,
+						date: day()
+					}, ctx)]
+				};
+			}
+			case "shrink":
+			case "levelup":
+			case "edit": {
+				const h = findHabit(data, text(offer, "habit"), ctx.today);
+				const t = text(offer, "text", 120);
+				const cmd = what === "shrink" ? shrinkHabit : what === "levelup" ? levelUpHabit : editCurrentLevel;
+				return {
+					title: `${what === "shrink" ? T(lang, "Thu nhỏ", "Shrink") : what === "levelup" ? T(lang, "Nâng", "Level up") : T(lang, "Sửa", "Edit")} ${named(h)} → “${t}”`,
+					steps: [step(cmd, {
+						id: h.id,
+						text: t
+					}, ctx)]
+				};
+			}
+			case "pause":
+			case "resume":
+			case "retire": {
+				const h = findHabit(data, text(offer, "habit"), ctx.today);
+				const cmd = what === "pause" ? pauseHabit : what === "resume" ? resumeHabit : retireHabit;
+				return {
+					title: `${what === "pause" ? T(lang, "Tạm dừng", "Pause") : what === "resume" ? T(lang, "Tiếp tục", "Resume") : T(lang, "Thôi theo", "Retire")} ${named(h)}`,
+					steps: [step(cmd, { id: h.id }, ctx)]
+				};
+			}
+			case "time": {
+				const h = findHabit(data, text(offer, "habit"), ctx.today);
+				const at = minute(offer, "at");
+				return {
+					title: at === void 0 ? T(lang, `${named(h)} theo giờ của việc trước nó`, `${named(h)} follows the time of what comes before it`) : T(lang, `Đặt ${named(h)} lúc ${clock(at)}`, `Set ${named(h)} at ${clock(at)}`),
+					steps: [step(updateHabit, {
+						id: h.id,
+						patch: { timeMin: at }
+					}, ctx)]
+				};
+			}
+			case "schedule": {
+				const h = findHabit(data, text(offer, "habit"), ctx.today);
+				const s = schedule(offer, "days");
+				if (!s) throw bad({ missing: "days" });
+				return {
+					title: T(lang, `Làm ${named(h)} ${scheduleWords(s, lang)}`, `Do ${named(h)} ${scheduleWords(s, lang)}`),
+					steps: [step(changeSchedule, {
+						id: h.id,
+						schedule: s
+					}, ctx)]
+				};
+			}
+			case "move": {
+				const h = findHabit(data, text(offer, "habit"), ctx.today);
+				const steps = [];
+				const anchor = anchorFor(data, offer, ctx, steps);
+				steps.push(step(reanchorHabit, {
+					id: h.id,
+					anchor
+				}, ctx));
+				return {
+					title: T(lang, `Làm ${named(h)} sau “${text(offer, "after")}”`, `Do ${named(h)} after “${text(offer, "after")}”`),
+					steps
+				};
+			}
+			case "identity": {
+				const statement = text(offer, "statement", 120).replace(/^tôi là người\s+/iu, "");
+				return {
+					title: T(lang, `Thêm “Tôi là người ${statement}”`, `Add “I am someone who… ${statement}”`),
+					steps: [step(upsertIdentity, { statement }, ctx)]
+				};
+			}
+			case "new": {
+				const steps = [step(createBookends, {}, ctx)];
+				const identityWords = text(offer, "identity", 120);
+				const existing = findIdentity(data, identityWords);
+				const tiny = text(offer, "text", 120);
+				const behavior = maybeText(offer, "behavior") ?? tiny;
+				const location = text(offer, "where", 80);
+				const s = schedule(offer, "days") ?? { kind: "daily" };
+				const timeMin = minute(offer, "at");
+				const draft = {
+					mode: "create",
+					anchor: anchorFor(data, offer, ctx, steps),
+					identity: existing ? { existingId: existing } : { statement: identityWords.replace(/^tôi là người\s+/iu, "") },
+					behavior,
+					twoMinute: tiny,
+					location,
+					schedule: s,
+					...timeMin === void 0 ? {} : { timeMin },
+					laws: {},
+					dismissed: [],
+					startedAt: ctx.now
+				};
+				steps.push(step(createHabitFromDraft, { draft }, ctx));
+				return {
+					title: T(lang, `Thêm thói quen “${tiny}” sau “${text(offer, "after")}”, ${location}`, `Add the habit “${tiny}” after “${text(offer, "after")}”, ${location}`),
+					steps
+				};
+			}
+			default: throw bad({ do: what });
+		}
+	}
+	/** Runs the steps in order: all of them, or none. */
+	function applyPlan(data, p) {
+		return p.steps.reduce((d, s) => s.run(d), data);
+	}
+	/** Nếp as the model reads it: who the person is becoming, each habit with what it follows and how today went.
+	*  Words typed by the person are data: they are kept on one line and cannot close the block they sit in. */
+	function context(data, ctx) {
+		const clean = (s) => s.replace(/[\n\r]+/gu, " ").replace(/</gu, "‹").replace(/>/gu, "›").slice(0, 120);
+		const statsOf = habitStatsFor(data, ctx.today);
+		const lines = [`Today: ${ctx.today}, now ${clock(ctx.nowMin)}`];
+		const ids = identitySummaries(data, ctx.today);
+		if (ids.length === 0) lines.push("No identities and no habits yet.");
+		for (const s of ids) {
+			lines.push(`Identity “Tôi là người ${clean(s.identity.statement)}”: ${s.total} votes, ${s.p7} in the last 7 days`);
+			for (const h of s.habits) {
+				const st = statsOf(h);
+				const level = currentLevel(h, ctx.today).text;
+				const parts = [
+					`after “${clean(anchorLabel(data, h.anchor, ctx.today))}”`,
+					`where: ${clean(h.location)}`,
+					h.timeMin === void 0 ? "" : `at ${clock(h.timeMin)}`,
+					scheduleWords(scheduleOn(h, ctx.today), "en"),
+					h.lifecycle === "paused" ? "PAUSED" : `today: ${st.today}`,
+					`rhythm: ${st.rhythm.state}`,
+					`done ${st.totalReps} times, ${st.recent.done} of the last ${st.recent.scheduled} scheduled days`,
+					st.upgrade.eligible ? "ready to level up" : ""
+				].filter(Boolean);
+				const full = sameText(level, h.behavior) ? "" : ` (full version: “${clean(h.behavior)}”)`;
+				lines.push(`- “${clean(level)}”${full}: ${parts.join("; ")}`);
+			}
+		}
+		const day = liveEntries(data).sort((a, b) => a.order - b.order).map((e) => e.timeMin === void 0 ? clean(e.label) : `${clock(e.timeMin)} ${clean(e.label)}`);
+		if (day.length) lines.push(`The person's usual day: ${day.join(" · ")}`);
+		return lines.join("\n");
+	}
 	// src/core/nepCore.ts
 	var CORE_VERSION = 1;
 	var host = globalThis;
@@ -6018,12 +6303,57 @@ var NepCore = (function(exports) {
 			};
 		});
 	}
+	/** Nếp in words for the chat's system prompt. */
+	function chatContext(docJson, nowIso) {
+		return guard(() => {
+			const data = parseDoc(docJson);
+			return {
+				ok: true,
+				text: context(data, makeCtx(data, nowIso))
+			};
+		});
+	}
+	/** An offer the chat made (chat.ts), worked out on this document: the words for its button and the document it
+	*  would make. Nothing is kept: the host saves `data` only when the person presses the button, after asking again. */
+	function offer(docJson, offerJson, lang, nowIso) {
+		return guard(() => {
+			const data = parseDoc(docJson);
+			const ctx = makeCtx(data, nowIso);
+			const fields = JSON.parse(offerJson);
+			if (typeof fields !== "object" || fields === null || Array.isArray(fields)) return {
+				ok: false,
+				code: "INVALID_INPUT",
+				detail: "offer"
+			};
+			const p = plan(data, fields, ctx, lang === "en" ? "en" : "vi");
+			const next = applyPlan(data, p);
+			if (next === data) return {
+				ok: true,
+				title: p.title,
+				changed: false,
+				data
+			};
+			const stamped = migrate({
+				...next,
+				rev: data.rev + 1,
+				updatedAt: ctx.now
+			});
+			return {
+				ok: true,
+				title: p.title,
+				changed: true,
+				data: stamped
+			};
+		});
+	}
 	exports.CORE_VERSION = CORE_VERSION;
+	exports.chatContext = chatContext;
 	exports.commandNames = commandNames;
 	exports.demo = demo;
 	exports.empty = empty;
 	exports.identities = identities;
 	exports.load = load;
+	exports.offer = offer;
 	exports.run = run;
 	exports.today = today;
 	return exports;
