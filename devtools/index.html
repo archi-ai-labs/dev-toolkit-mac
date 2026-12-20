@@ -4300,9 +4300,9 @@ async function nowWake() {
   $('#nowState').hidden = true;
 }
 function nowSleep() {
-  // leaving while the view is still loading: cancel it, so it never fades in over another tab
-  if (nowBusy) { nowSeq++; nowBusy = false; clearTimeout(nowSlow); nowBridge()?.postMessage('close'); $('#nowState').hidden = true; return }
-  if (!nowLive) return;
+  // leaving while the view is still loading cancels it, so it never fades in over another tab
+  if (nowBusy) { nowSeq++; nowBusy = false; clearTimeout(nowSlow) }
+  // always tell the app: a late reply may have left the view up although this page never counted it as live
   nowBridge()?.postMessage('close');
   nowLive = false; nowView = null;
   $('#nowState').hidden = true;

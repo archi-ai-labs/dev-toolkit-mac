@@ -4,7 +4,7 @@ import Foundation
 // simple questions about the Mac. Pure.
 
 enum ChatCommand: String, CaseIterable {
-    case new, clear, task, focus, ai, model, offline, help
+    case new, clear, task, focus, ai, model, offline, start, help
 
     var about: String {
         switch self {
@@ -15,6 +15,7 @@ enum ChatCommand: String, CaseIterable {
         case .ai: L("Choose the AI", "Chọn AI")
         case .model: L("Choose the model", "Chọn mô hình")
         case .offline: L("Answer without AI", "Trả lời không cần AI")
+        case .start: L("Getting started", "Làm quen")
         case .help: L("What I can do", "Mình làm được gì")
         }
     }
@@ -28,6 +29,7 @@ enum ChatCommand: String, CaseIterable {
         case .ai: ["setup", "connect"]
         case .model: ["models"]
         case .offline: []
+        case .start: ["tour", "welcome"]
         case .help: ["?"]
         }
     }
@@ -176,7 +178,7 @@ enum OfflineAnswer {
           "Ngoại tuyến mình chỉ trả lời được câu đơn giản: CPU, RAM, pin, ổ đĩa, mạng, cổng, app đang mở, giờ. Gõ /ai để kết nối AI.")
     }
     static var help: String {
-        L("Type / for commands. Ask me about CPU, RAM, battery, disk, network, ports or open apps. /ai picks the AI that answers.",
-          "Gõ / để xem lệnh. Hỏi mình về CPU, RAM, pin, ổ đĩa, mạng, cổng hay app đang mở. /ai để chọn AI trả lời.")
+        L("Type / for commands. Ask me about CPU, RAM, battery, disk, network, ports or open apps. /ai picks the AI that answers. /start shows the first steps again.",
+          "Gõ / để xem lệnh. Hỏi mình về CPU, RAM, pin, ổ đĩa, mạng, cổng hay app đang mở. /ai để chọn AI trả lời. /start để xem lại phần làm quen.")
     }
 }

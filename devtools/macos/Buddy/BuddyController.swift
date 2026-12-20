@@ -8,6 +8,8 @@ enum BuddySettings {
     private static let d = UserDefaults.standard
     static var on: Bool { get { d.bool(forKey: "buddy.on") } set { d.set(newValue, forKey: "buddy.on") } }
     static var agent: Bool { get { d.bool(forKey: "buddy.agent") } set { d.set(newValue, forKey: "buddy.agent") } }
+    /// The first-steps talk was offered once. /start offers it again.
+    static var welcomed: Bool { get { d.bool(forKey: "buddy.welcomed") } set { d.set(newValue, forKey: "buddy.welcomed") } }
     /// `ChatProvider.pick`: the company and its model.
     static var provider: String {
         get {
@@ -119,7 +121,9 @@ enum BuddySettings {
         var picks: [Pick] = []
     }
     struct Pick: Identifiable, Equatable {
-        enum Act: Equatable { case use(String), login(CLITool), key, settings, tasksOn }
+        enum Act: Equatable { case use(String), login(CLITool), key, settings, tasksOn, tour(Tour) }
+        /// The first-steps talk: try a question, pick a look, connect an AI, or stop.
+        enum Tour: Equatable { case mac, look, ai, done }
         let id = UUID(); var label: String; var act: Act; var main = false
     }
     /// The small panel over the chat that picks the AI, its model and how hard it thinks.
@@ -546,6 +550,7 @@ enum BuddySettings {
                 case let m?: onFocus?(m); reply(L("Focusing for \(m) minutes. The countdown is beside me; I keep tips for later.", "Tập trung \(m) phút. Đồng hồ ở cạnh mình, mẹo vặt để sau nhé."))
                 }
             case .offline: use("offline", said: text)
+            case .start: say(.me, text); welcome(again: true)
             case .help: say(.me, text); reply(OfflineAnswer.help)
             }
         case .use(let id): use(id, said: text)
@@ -659,6 +664,47 @@ enum BuddySettings {
         case .tasksOn:
             BuddySettings.agent = true; agentOn = true
             reply(L("Done. Just say what to do.", "Xong. Cứ nói việc cần làm."))
+        case .tour(let step): tour(step, from: p.id)
+        }
+    }
+
+    // MARK: First steps
+
+    /// Said once, the first time the chat opens on an empty page: what works right away, and one button for each next step.
+    func welcome(again: Bool = false) {
+        guard again || !BuddySettings.welcomed && lines.isEmpty && run == nil else { return }
+        BuddySettings.welcomed = true
+        reply(L("Hi, I'm \(look.character.name). I can tell you about this Mac right away, no AI needed.",
+                "Chào bạn, mình là \(look.character.name). Mình trả lời được về máy này ngay, chưa cần AI."),
+              picks: [Pick(label: L("How is my Mac?", "Xem máy thế nào"), act: .tour(.mac), main: true),
+                      Pick(label: L("Change character", "Đổi nhân vật"), act: .tour(.look)),
+                      Pick(label: L("Skip", "Bỏ qua"), act: .tour(.done))])
+    }
+
+    private func tour(_ step: Pick.Tour, from pick: Pick.ID) {
+        // A step is taken once: its buttons go, the words stay.
+        if let i = lines.lastIndex(where: { $0.picks.contains { $0.id == pick } }) { lines[i].picks = [] }
+        switch step {
+        case .mac:
+            say(.me, L("How is my Mac?", "Máy đang thế nào?"))
+            reply(OfflineAnswer.text(.status, readings(), lookups: Self.lookup))
+            nextStep()
+        case .look:
+            choosing = true
+            nextStep()
+        case .ai: setup()
+        case .done:
+            reply(L("Type / any time for commands. /start shows this again.", "Gõ / bất cứ lúc nào để xem lệnh. /start để xem lại phần này."))
+        }
+    }
+
+    /// Without an AI only simple questions get answers: say so once, with the way to connect one.
+    private func nextStep() {
+        if provider is OfflineProvider {
+            reply(L("To ask anything at all, connect an AI.", "Muốn hỏi gì cũng được thì kết nối một AI."),
+                  picks: [Pick(label: L("Connect an AI", "Kết nối AI"), act: .tour(.ai), main: true), Pick(label: L("Later", "Để sau"), act: .tour(.done))])
+        } else {
+            reply(L("Ask me anything, or press a question below. Type / for commands.", "Hỏi mình gì cũng được, hoặc bấm câu hỏi bên dưới. Gõ / để xem lệnh."))
         }
     }
     /// Tasks are planned by Claude with your Claude key, whichever AI you chat with.
@@ -1330,6 +1376,7 @@ final class SavedMemory: AgentMemory {
             talk = t
         }
         chat.checkAccess(); chat.shown = true
+        chat.welcome()
         Task { await chat.checkHere() }
         placeChat()
         focus ? talk?.makeKeyAndOrderFront(nil) : talk?.orderFrontRegardless()

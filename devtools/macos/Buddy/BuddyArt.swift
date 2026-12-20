@@ -52,7 +52,7 @@ enum BuddyArt {
         let p = look.character.face(mood).alive(mood, beat)
         return picture(scale: scale, look, shadow: true) { pen in
             // On the bar, the bar stays and the rest hangs below it, as in the window.
-            if p.bar > 0.02 { look.character.drawBar(pen, p) }
+            if p.bar > 0.02, p.ledge < 0.5 { look.character.drawBar(pen, p) }
             pen.c.saveGState(); pen.c.translateBy(x: 0, y: CGFloat(BuddyCharacter.hang(p)))
             look.character.drawBehind(pen); look.character.drawBody(pen, p)
             if p.away < 0.95 { look.character.drawFace(pen, mood, p, [gaze, gaze], 0) }   // its back to you: no face
@@ -120,7 +120,7 @@ enum BuddyArt {
         private let mark = CALayer()
         private(set) var emote: Emote?
         private var emoteToken = 0
-        private var barShown = -1.0, hung = 0.0
+        private var barShown = -1.0, hung = 0.0, ledgeShown = false
         /// Room above the window for the hands, which reach up to the bar while the figure hangs lower.
         private static let reach: CGFloat = 16
         /// A hat for the day: sits on the top of whatever character is shown.
@@ -158,7 +158,7 @@ enum BuddyArt {
             stir(false); stir(true)
             show(shown.mood, shown.params, gaze: shown.gaze, blink: shown.blink, beat: shown.beat)
             dress()   // the hat depends on who it is and the screen's scale, not on the pose
-            if let e = emote { CATransaction.begin(); CATransaction.setDisableActions(true); mark.contentsScale = scale; mark.contents = Emote.picture(e, scale: scale); mark.position = spot(e); CATransaction.commit() }
+            if let e = emote { CATransaction.begin(); CATransaction.setDisableActions(true); mark.contentsScale = scale; mark.contents = Emote.picture(e, scale: scale); mark.bounds.size = CGSize(width: e.points, height: e.points); mark.position = spot(e); CATransaction.commit() }
         }
 
         func show(_ mood: Mood, _ p: FaceParams, gaze: [CGVector], blink: Double, beat: Double = 0) {
@@ -191,9 +191,10 @@ enum BuddyArt {
                     props.contents = picture(scale: scale, look, shadow: true) { look.character.drawProps($0, p, beat) }
                 }
             } else if !hold.isEmpty { hold = []; props.contents = nil }
-            if p.bar != barShown {
+            if p.bar != barShown || (p.ledge > 0.5) != ledgeShown {
+                ledgeShown = p.ledge > 0.5
                 barShown = p.bar
-                bar.contents = p.bar > 0.02 ? picture(scale: scale, look, shadow: true) { look.character.drawBar($0, p) } : nil
+                bar.contents = p.bar > 0.02 && p.ledge < 0.5 ? picture(scale: scale, look, shadow: true) { look.character.drawBar($0, p) } : nil
             }
             let down = BuddyCharacter.hang(p) * Double(BuddyArt.zoom)
             if down != hung { hung = down; figure.transform = CATransform3DMakeTranslation(0, -CGFloat(down), 0) }
@@ -259,8 +260,9 @@ enum BuddyArt {
         /// Where an emote sits for this character, in the window (y up): over the head, beside it, or by the cheek. Kept
         /// inside the window.
         func spot(_ e: Emote) -> CGPoint {
-            let who = look.character, half = Emote.shown / 2
+            let who = look.character, half = e.points / 2
             let p: CGPoint = switch e.spot {
+            case .crown: { let a = BuddyArt.place(CGPoint(x: 100, y: who.hat.at.y + 24)); return a }()
             case .top: { let a = BuddyArt.place(CGPoint(x: 100, y: who.hat.at.y)); return CGPoint(x: a.x, y: a.y + 12) }()
             case .side: { let a = BuddyArt.place(who.hat.at); return CGPoint(x: a.x + 18, y: a.y + 4) }()
             case .cheek: { let a = BuddyArt.place(who.eyes[1]); return CGPoint(x: a.x + 20, y: a.y - 6) }()
@@ -279,6 +281,7 @@ enum BuddyArt {
             guard let e else { mark.contents = nil; CATransaction.commit(); return }
             mark.contentsScale = scale
             mark.contents = Emote.picture(e, scale: scale)
+            mark.bounds.size = CGSize(width: e.points, height: e.points)
             mark.position = spot(e)
             mark.opacity = 1
             CATransaction.commit()

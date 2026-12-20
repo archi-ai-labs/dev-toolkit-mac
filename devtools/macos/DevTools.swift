@@ -716,11 +716,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The view comes up transparent and fades in once its page has loaded (revealNowView), so the panel never
     /// shows it half drawn and then snaps.
     func openNowView(view: String = "overview", _ done: @escaping (Bool) -> Void) {
+        // Bumped now, not after the ping: of two opens in a row the later one wins, and the earlier one never
+        // shows its page over whatever tab is on screen by then.
+        nowGen += 1
         let asked = nowGen
         NowClient.ping { [weak self] up in
-            guard let self, up, asked == self.nowGen else { return done(false) }   // closed while pinging
+            guard let self, up, asked == self.nowGen else { return done(false) }   // closed or opened again while pinging
             let v = self.nowWeb ?? self.makeNowWeb()
-            self.nowGen += 1
             let gen = self.nowGen
             self.nowOpenDone?(false)
             self.nowOpenDone = done

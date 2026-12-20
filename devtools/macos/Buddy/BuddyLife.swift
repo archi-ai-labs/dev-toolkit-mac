@@ -377,8 +377,16 @@ import Vision
     }
 
     /// Fed from how long the keyboard and mouse have been still: no permission, nothing read but the time.
+    private var night = NightOwl()
     private func checkWork() {
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        // Moping when left alone, and coffee after midnight, are wordless things like a stroll.
+        let lively = allowed(.stroll) != nil
+        view?.mopes = lively
+        if lively, view?.canYawn == true {
+            let c = Calendar.current, d = Date()
+            if night.due(day: c.ordinality(of: .day, in: .era, for: d) ?? 0, hour: c.component(.hour, from: d), idle: idle) { view?.lateNight() }
+        }
         guard streak.feed(idle: idle, now: now), BuddySettings.news, BuddySettings.topics.contains(.rest) else { return }
         let n = streak.minutes(now: now)
         company?.post(.stretch, title: L("\(n) minutes without a break", "Bạn làm liền \(n) phút rồi"),
@@ -397,7 +405,7 @@ import Vision
     }
 
     private func perch() {
-        guard let panel, let view, view.ticking, view.home == nil, stepper == nil, now >= perchPause else { return }
+        guard let panel, let view, view.ticking, view.home == nil, !view.busy, stepper == nil, now >= perchPause else { return }
         guard allowed(.perch) != nil, chat?.shown != true, let seat = seat(size: panel.frame.size) else { return comeHome() }
         guard perchedAt.map({ hypot($0.x - seat.x, $0.y - seat.y) > 2 }) ?? true else { return }
         if perchedAt == nil { company?.anchor = panel.frame.origin }   // the strip stays at its place while it sits up there

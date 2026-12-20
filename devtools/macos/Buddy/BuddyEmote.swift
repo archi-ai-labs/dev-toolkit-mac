@@ -5,17 +5,23 @@ import Foundation
 /// buddy's own style: no emoji font, no text.
 enum Emote: Equatable, Hashable {
     case heart, sparkle, sweat, question, exclaim, swirl, tear, note, bulb, anger, grawlix, steam, storm, huff, blush
+    /// Tears of laughter; the spray of a sneeze; hair on end from a fright; a pillow pulled over the head.
+    case giggle, sneeze, jolt, pillow
+    /// Snoring in your hand; three dots of a sulk nobody noticed; a hot coffee; a burp; the sun to lie in.
+    case snore, dots, coffee, burp, sun
     /// A biscuit with `bites` taken out of it, 0...3; 3 leaves only crumbs.
     case cookie(bites: Int)
 
     static let all: [Emote] = [.heart, .sparkle, .sweat, .question, .exclaim, .swirl, .tear, .note, .bulb, .anger, .grawlix, .steam, .storm, .huff, .blush,
+                               .giggle, .sneeze, .jolt, .pillow, .snore, .dots, .coffee, .burp, .sun,
                                .cookie(bites: 0), .cookie(bites: 1), .cookie(bites: 2), .cookie(bites: 3)]
 
     /// Where by the head it shows.
-    enum Spot { case top, side, cheek }
+    enum Spot { case top, side, cheek, crown }
     var spot: Spot {
         switch self {
-        case .swirl, .storm, .steam: .top
+        case .swirl, .storm, .steam, .jolt, .snore, .sun: .top
+        case .pillow: .crown
         case .tear, .blush: .cheek
         default: .side
         }
@@ -25,26 +31,29 @@ enum Emote: Equatable, Hashable {
     enum Motion { case rise, fall, pulse, shake, spin, twinkle, bob, jump }
     var motion: Motion {
         switch self {
-        case .heart, .note, .steam, .question, .bulb: .rise
+        case .heart, .note, .steam, .question, .bulb, .sneeze, .snore, .burp: .rise
         case .sweat, .tear: .fall
         case .anger: .pulse
-        case .grawlix, .huff, .blush: .shake
+        case .grawlix, .huff, .blush, .giggle: .shake
         case .swirl: .spin
-        case .sparkle: .twinkle
-        case .storm, .cookie: .bob
-        case .exclaim: .jump
+        case .sparkle, .sun: .twinkle
+        case .storm, .cookie, .pillow, .dots, .coffee: .bob
+        case .exclaim, .jolt: .jump
         }
     }
 
     /// Stays until it is taken away (the mood it belongs to ends), instead of going after `life` seconds.
-    var lasts: Bool { self == .swirl || self == .storm || { if case .cookie = self { true } else { false } }() }
+    var lasts: Bool { [.swirl, .storm, .pillow, .snore, .dots, .coffee, .sun].contains(self) || { if case .cookie = self { true } else { false } }() }
     static let life = 1.8
 
     /// Drawn on a 48 × 48 square, y down; shown this many points wide at the large size.
     static let canvas: CGFloat = 48, shown: CGFloat = 34
+    /// Points wide at the large size: the pillow is big enough to cover a head.
+    var points: CGFloat { self == .pillow ? 98 : Self.shown }
 
-    /// The picture, `points` wide, at `scale` pixels a point.
-    static func picture(_ e: Emote, points: CGFloat = shown, scale: CGFloat) -> CGImage? {
+    /// The picture, `points` wide (its own size if nil), at `scale` pixels a point.
+    static func picture(_ e: Emote, points: CGFloat? = nil, scale: CGFloat) -> CGImage? {
+        let points = points ?? e.points
         let px = Int((points * scale).rounded())
         guard px > 0, let c = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                         bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
@@ -241,6 +250,111 @@ enum Emote: Equatable, Hashable {
                 let l = CGMutablePath(); l.move(to: p(x + 3.5, 19)); l.addQuadCurve(to: p(x - 2, 35), control: p(x + 2.5, 28))
                 ink(pen, l, 3.2, 0xF0456E, edge: 3)
             }
+
+        case .giggle:
+            // Tears of laughter flying off both sides, and the shaking lines of a fit of giggles.
+            for (x, turn) in [(12.0, -38.0), (36.0, 38.0)] as [(CGFloat, CGFloat)] {
+                c.saveGState(); c.translateBy(x: x, y: 27); c.rotate(by: turn * .pi / 180)
+                blob(pen, drop(0, 0, 6.2), 0x55B4FF, rim: 2.6)
+                pen.fill(BuddyPen.oval(-2, 0, 1.6, 2.6, turn: 15), BuddyPen.rgb(0xFFFFFF, 0.8))
+                c.restoreGState()
+            }
+            for (x, y, a) in [(24.0, 9.0, -90.0), (9.0, 11.0, -130.0), (39.0, 11.0, -50.0)] as [(CGFloat, CGFloat, CGFloat)] {
+                let r = a * .pi / 180, l = CGMutablePath()
+                l.move(to: p(x - cos(r) * 4, y - sin(r) * 4)); l.addLine(to: p(x + cos(r) * 3, y + sin(r) * 3))
+                ink(pen, l, 3, 0xFF9F1C, edge: 2.6)
+            }
+            let wave = CGMutablePath(); wave.move(to: p(15, 42))
+            for i in 0..<4 { let x = 15 + CGFloat(i) * 4.5; wave.addQuadCurve(to: p(x + 4.5, 42), control: p(x + 2.25, i % 2 == 0 ? 37.5 : 46.5)) }
+            ink(pen, wave, 2.6, 0xFF9F1C, edge: 2.6)
+
+        case .sneeze:
+            // Achoo: a burst of air, and the spray that goes with it.
+            let puff = cloud([(19, 26, 9.5), (29, 19, 8), (31.5, 30, 7.5), (11, 31, 6), (23, 35, 6.5)])
+            c.setStrokeColor(BuddyPen.rgb(0x9AA9C2)); c.setLineWidth(2.6); c.addPath(puff); c.strokePath()
+            pen.fill(puff, BuddyPen.rgb(0xF2F7FF))
+            pen.inside(puff) { pen.fill(cloud([(17, 22, 6), (28, 16, 4.5)]), BuddyPen.rgb(0xFFFFFF)) }
+            for (x, y, r) in [(41.0, 14.0, 2.6), (43.5, 25.0, 2.2), (39.5, 36.5, 2.4), (35.0, 8.0, 1.7), (45.0, 33.0, 1.5), (8.0, 15.0, 1.8)] as [(CGFloat, CGFloat, CGFloat)] {
+                blob(pen, BuddyPen.oval(x, y, r, r), 0x6EC6FF, rim: 1.6)
+            }
+
+        case .jolt:
+            // Hair on end: three zigzags shooting up, and two sparks of fright.
+            for (x, lean) in [(13.0, -7.0), (24.0, 0.0), (35.0, 7.0)] as [(CGFloat, CGFloat)] {
+                let z = CGMutablePath(); z.move(to: p(x, 42))
+                for k in 1...4 { let t = CGFloat(k) / 4; z.addLine(to: p(x + lean * t + (k % 2 == 0 ? -3.2 : 3.2), 42 - 34 * t)) }
+                ink(pen, z, 3, 0x3A3F55, edge: 3)
+            }
+            for (x, y, r) in [(5.5, 14.0, 4.0), (42.5, 12.0, 4.4)] as [(CGFloat, CGFloat, CGFloat)] { blob(pen, twinkle(x, y, r), 0xFFD23F, rim: 2) }
+
+        case .pillow:
+            // A plump pillow, a little crooked, with a blue stripe and its corners pinched.
+            c.saveGState(); c.translateBy(x: 24, y: 24); c.rotate(by: -7 * .pi / 180); c.translateBy(x: -24, y: -24)
+            let pad = CGMutablePath()
+            pad.move(to: p(4, 13)); pad.addQuadCurve(to: p(44, 13), control: p(24, 18))
+            pad.addQuadCurve(to: p(44, 36), control: p(40, 24.5)); pad.addQuadCurve(to: p(4, 36), control: p(24, 31))
+            pad.addQuadCurve(to: p(4, 13), control: p(8, 24.5)); pad.closeSubpath()
+            c.setLineJoin(.round); c.setStrokeColor(BuddyPen.rgb(0x8C95AA)); c.setLineWidth(2.4); c.addPath(pad); c.strokePath()
+            pen.fill(pad, BuddyPen.rgb(0xFBF8F1))
+            pen.inside(pad) {
+                for y in [21.0, 27.5] as [CGFloat] {
+                    let band = CGMutablePath(); band.move(to: p(2, y)); band.addQuadCurve(to: p(46, y), control: p(24, y + 2.5))
+                    c.setStrokeColor(BuddyPen.rgb(0x8EC5FF, 0.85)); c.setLineWidth(2.6); c.addPath(band); c.strokePath()
+                }
+                pen.fill(BuddyPen.oval(17, 18.5, 9, 3, turn: -4), BuddyPen.rgb(0xFFFFFF, 0.9))
+            }
+            for (x, y) in [(4.0, 13.0), (44.0, 13.0), (44.0, 36.0), (4.0, 36.0)] as [(CGFloat, CGFloat)] { pen.fill(BuddyPen.oval(x, y, 2.2, 2.2), BuddyPen.rgb(0x8C95AA)) }
+            c.restoreGState()
+
+        case .snore:
+            // Three Zs, each smaller and higher, drawn as strokes.
+            for (x, y, s) in [(8.0, 30.0, 11.0), (22.0, 18.0, 8.5), (33.0, 8.0, 6.5)] as [(CGFloat, CGFloat, CGFloat)] {
+                let z = CGMutablePath(); z.addLines(between: [p(x, y), p(x + s, y), p(x, y + s), p(x + s, y + s)])
+                ink(pen, z, s > 9 ? 3.4 : 2.8, 0x5A6FD6, edge: 3)
+            }
+
+        case .dots:
+            // A sigh nobody heard: three dots, getting fainter.
+            for (i, x) in [10.0, 24.0, 38.0].enumerated() {
+                blob(pen, BuddyPen.oval(CGFloat(x), 26, 4.4, 4.4), 0x6B7385, rim: 2.6)
+                if i > 0 { pen.fill(BuddyPen.oval(CGFloat(x), 26, 4.4, 4.4), BuddyPen.rgb(0xFFFFFF, CGFloat(i) * 0.22)) }
+            }
+
+        case .coffee:
+            // A mug of coffee with its steam.
+            for x in [18.0, 26.0] as [CGFloat] {
+                let w = CGMutablePath(); w.move(to: p(x, 17)); w.addCurve(to: p(x, 4), control1: p(x - 5, 13), control2: p(x + 5, 8))
+                ink(pen, w, 2.4, 0xB9BFCC, edge: 2.4)
+            }
+            let handle = CGMutablePath(); handle.addEllipse(in: CGRect(x: 30, y: 24, width: 12, height: 12))
+            ink(pen, handle, 3.4, 0xE8664A, edge: 3)
+            let mug = CGMutablePath(); mug.move(to: p(9, 20)); mug.addLine(to: p(35, 20)); mug.addLine(to: p(33, 40))
+            mug.addQuadCurve(to: p(11, 40), control: p(22, 44)); mug.closeSubpath()
+            blob(pen, mug, 0xE8664A)
+            pen.fill(BuddyPen.oval(22, 21.5, 12.5, 2.6), BuddyPen.rgb(0x6B3B22))
+            pen.fill(BuddyPen.box(14, 26, 3.2, 10, 1.6), BuddyPen.rgb(0xFFFFFF, 0.55))
+
+        case .burp:
+            // Bubbles from a full belly, and a little puff.
+            let puff = cloud([(16, 31, 7.5), (24, 27, 7), (30, 33, 6)])
+            c.setStrokeColor(BuddyPen.rgb(0xB0B6C4)); c.setLineWidth(2.4); c.addPath(puff); c.strokePath()
+            pen.fill(puff, BuddyPen.rgb(0xF6F7FB))
+            for (x, y, r) in [(33.0, 13.0, 6.0), (20.0, 10.0, 4.2), (40.0, 24.0, 3.4), (11.0, 19.0, 2.8)] as [(CGFloat, CGFloat, CGFloat)] {
+                let b = BuddyPen.oval(x, y, r, r)
+                c.setStrokeColor(BuddyPen.rgb(0x7FC8F0)); c.setLineWidth(2); c.addPath(b); c.strokePath()
+                pen.fill(b, BuddyPen.rgb(0xDDF3FF, 0.7))
+                pen.fill(BuddyPen.oval(x - r * 0.35, y - r * 0.35, r * 0.28, r * 0.28), BuddyPen.rgb(0xFFFFFF))
+            }
+
+        case .sun:
+            // A warm little sun to lie under.
+            for i in 0..<8 {
+                let a = CGFloat(i) / 8 * 2 * .pi, ray = CGMutablePath()
+                ray.move(to: p(24 + cos(a) * 13.5, 24 + sin(a) * 13.5)); ray.addLine(to: p(24 + cos(a) * 20, 24 + sin(a) * 20))
+                ink(pen, ray, 3.2, 0xFFA41B, edge: 2.6)
+            }
+            blob(pen, BuddyPen.oval(24, 24, 10.5, 10.5), 0xFFC93C)
+            pen.fill(BuddyPen.oval(20.5, 20.5, 3.4, 2.6, turn: -30), BuddyPen.rgb(0xFFFFFF, 0.6))
 
         case .cookie(let bites):
             let whole = BuddyPen.oval(24, 25, 16.5, 16.5)
