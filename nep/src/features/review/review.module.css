@@ -1,0 +1,103 @@
+/* R1 Nhìn lại tuần and the Ngày foot offer (SPEC §14.4). Votes are what the user built, so the identity
+   strips use Mực tím; plan rows are observed and use Mực and Chì. Sections follow each other with
+   space only: no cards, no rules. */
+
+.content {
+  display: grid;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+
+.section {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* "Tuần trước bạn định thử: …": under the lead, which already sets Phụ in Chì. */
+.lastNext {
+  margin-block-start: var(--space-2);
+}
+
+.line {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+/* Quiet notes that ask nothing back: the identity note, the empty week. */
+.note {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* One identity: its row, the week's strip, the cumulative count, its habits. */
+.identity {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.identity + .identity {
+  margin-block-start: var(--space-4);
+}
+
+/* "Tổng cộng 74 phiếu.": the only count R1 labels "phiếu" (SPEC §14.1). */
+.total {
+  font: var(--text-meta);
+  color: var(--color-ink);
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+
+/* Habits sit one step in from their identity (with .list). */
+.habits {
+  padding-inline-start: var(--space-4);
+}
+
+/* A habit row and, under it, its advice button (Tăng cường độ / Giảm cường độ). */
+.habit {
+  display: grid;
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.habit > button:first-child {
+  justify-self: stretch;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* The note fields keep the Field spacing; the section only adds the heading gap. */
+.notes {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+/* "Vì sao nên nhìn lại?": a text link with the text-button hit area. */
+.why {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  border-radius: var(--radius-sm);
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-violet);
+  text-decoration: none;
+}
+
+.whyRow {
+  display: flex;
+}

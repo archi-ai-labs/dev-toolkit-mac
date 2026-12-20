@@ -1,0 +1,180 @@
+/* Reset, body, focus, reduced motion: SPEC §9 base.css. Global utilities live here and only here. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Only the weights we ship (400/500/600); never a synthesised bold or slant. */
+  font-synthesis: none;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: var(--text-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  /* No horizontal page scroll. `clip` keeps position: sticky working; `hidden` is the fallback. */
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+
+/* Components set type through the --text-* tokens; headings start from the body style. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font: inherit;
+}
+
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+li,
+dd {
+  overflow-wrap: break-word;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+img,
+picture,
+video,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+svg {
+  flex-shrink: 0;
+}
+
+::placeholder {
+  color: var(--color-pencil);
+  opacity: 1;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Every interactive control: no double-tap zoom delay. */
+button,
+a,
+input,
+select,
+textarea,
+label,
+summary,
+[role='button'],
+[role='switch'],
+[role='radio'],
+[role='checkbox'],
+[role='tab'] {
+  touch-action: manipulation;
+}
+
+/* Focus ring. */
+:focus-visible {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
+}
+
+/* Violet-filled controls (primary button, done check) get a double ring so it shows on the fill:
+   put data-focus="double" on the control. */
+[data-focus='double']:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--color-sheet),
+    0 0 0 4px var(--color-violet);
+}
+
+/* Times: tabular figures inside a fixed-width right-aligned box, so the column holds even if
+   `tnum` did not survive font subsetting. */
+.time-box {
+  display: inline-block;
+  flex: none;
+  inline-size: 44px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Screen-reader-only text. */
+.visually-hidden {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* An open sheet or dialog keeps the page where it is underneath. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* Reduced motion: components swap their transforms and draws for a short fade or nothing;
+   this is the safety net for anything that does not, plus instant scrolling. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-iteration-count: 1 !important;
+    transition-property: opacity, color, background-color, border-color, fill, stroke !important;
+  }
+}

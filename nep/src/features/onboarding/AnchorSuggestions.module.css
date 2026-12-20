@@ -1,0 +1,106 @@
+/* One card per part of the day, 8px apart. */
+.cards {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Room above the first card for the sprout, so it never covers the heading's last word on a narrow
+   screen: 16px here plus the heading's 8px is the sprout's 24px over the card. */
+.first {
+  position: relative;
+  margin-block-start: var(--space-4);
+}
+
+/* Its stem stands on the card's top edge (the card paints over the last 2px). */
+.sprout {
+  position: absolute;
+  inset-block-start: -24px;
+  inset-inline-end: var(--space-6);
+  inline-size: 26px;
+  pointer-events: none;
+}
+
+.first > button {
+  animation: nod 700ms var(--ease-out) 2200ms;
+}
+
+@keyframes nod {
+  30% {
+    transform: translateY(-3px) scale(1.015);
+  }
+  60% {
+    transform: translateY(1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .first > button {
+    animation: none;
+  }
+}
+
+.restButton {
+  margin-block-start: var(--space-1);
+}
+
+.rest {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A short row as on Ngày: the time in its own column, the icon, the name, the chevron. No fill, so the
+   three cards above stay the main choice. */
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding-block: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-pencil);
+  text-align: start;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+
+.line:active {
+  background: color-mix(in srgb, var(--color-pencil) 8%, transparent);
+}
+
+.time {
+  flex: none;
+  inline-size: 48px;
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.lineIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.lineLabel {
+  flex: 1;
+  min-inline-size: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.emptyText {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-pencil);
+}

@@ -1,0 +1,217 @@
+/* Pages inside one sheet (SPEC §4 T1b, §13.4 B1): the main page's items, the way back above a page's
+   title, a page's big count, and a page of full-width action rows. */
+
+.items {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Icon, name over its status line, chevron: one row of at least 64px per page. */
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 64px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-card);
+  border-radius: var(--radius-md);
+  color: var(--color-pencil);
+  text-decoration: none;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.item:active {
+  transform: scale(0.98);
+}
+
+.itemIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+}
+
+.itemText {
+  flex: 1;
+  display: grid;
+  min-inline-size: 0;
+}
+
+.itemTitle {
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+/* Wraps to a second line rather than cut off: an invitation can be a full sentence. */
+.itemSub {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* The yellow count of what is still unused (tips, ways to cut back), before the chevron. Each time the
+   main page shows, it bumps and sends out a halo three times (3.6 s, under the 5 s WCAG 2.2.2 allows
+   without a way to stop it), then stays still. */
+.badge {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 22px;
+  block-size: 22px;
+  padding-inline: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-attention);
+  color: var(--color-on-attention);
+  font: var(--text-small);
+  font-weight: 700;
+  animation: badge-bump 1.2s var(--ease-out) 3;
+}
+
+/* Under the number, over the badge's own fill: the halo grows past the edge and fades. */
+.badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-attention);
+  opacity: 0;
+  pointer-events: none;
+  animation: badge-halo 1.2s var(--ease-out) 3;
+}
+
+@keyframes badge-bump {
+  0%,
+  30%,
+  100% {
+    transform: scale(1);
+  }
+
+  15% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes badge-halo {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+/* "‹ Mở sách, đọc 1 trang" above a page's title: the way back to the main page. */
+.back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-inline-size: 100%;
+  min-block-size: var(--tap-min);
+  margin-block-start: calc(-1 * var(--space-2));
+  border-radius: var(--radius-sm);
+  font: var(--text-meta);
+  font-weight: 500;
+  color: var(--color-violet);
+}
+
+.backText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "18" over "lần". */
+.count {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-block: var(--space-2);
+}
+
+.number {
+  font: var(--text-number);
+  color: var(--color-ink);
+}
+
+/* A count of built things (a habit's reps): Mực tím once there is at least one. */
+.built {
+  color: var(--color-violet);
+}
+
+.unit {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* Full-width action rows split by hairlines; the risky one ("Thôi thói quen này") in its own group below. */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rowItem + .rowItem {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.rowsApart {
+  margin-block-start: var(--space-3);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: 56px;
+  padding-block: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-pencil);
+  text-align: start;
+}
+
+.rowText {
+  flex: 1;
+  display: grid;
+  min-inline-size: 0;
+}
+
+.rowTitle {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.rowSub {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.danger .rowTitle {
+  font-weight: 600;
+  color: var(--color-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item:active {
+    transform: none;
+  }
+
+  .badge,
+  .badge::after {
+    animation: none;
+  }
+}

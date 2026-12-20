@@ -1,0 +1,44 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Test and PWA dev output
+coverage
+dev-dist
+.vitest
+
+# Secrets and signing files (env files, certificates, the Capacitor phase's keystores and profiles)
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+*.keystore
+keystore.properties
+*.mobileprovision
+
+# Claude Code: nested worktree checkouts and per-machine settings
+.claude/worktrees/
+.claude/settings.local.json

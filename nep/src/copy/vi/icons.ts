@@ -1,0 +1,111 @@
+import type { ActivityIcon, EntryIcon } from '../../domain/activityIcon';
+
+/** What a row draws without an icon: an entry its round node, a habit its small Mực tím square. */
+export type PlainMark = 'dot' | 'square';
+const PLAIN: Record<PlainMark, string> = { dot: 'chấm tròn', square: 'ô vuông' };
+
+// The activity icons' names and the picker's groups (SPEC §4 T1a, T1b). A name is what a screen reader
+// says for an icon, and the line under "Biểu tượng" on the entry and habit sheets.
+export const icons = {
+  /** The page's first two choices. "Tự chọn" follows the name until the user picks; the second keeps the
+   *  row's plain mark, named as the row draws it. */
+  auto: 'Tự chọn theo tên',
+  /** The icon beside a sheet's title, a link to the Biểu tượng page; described by `line`. */
+  change: 'Đổi biểu tượng',
+  autoNow: (name: string) => `Đang chọn: ${name}`,
+  autoNone: (plain: PlainMark) => `Chưa khớp, đang dùng ${PLAIN[plain]}`,
+  plain: (plain: PlainMark) => `Chỉ ${PLAIN[plain]}`,
+  /** What the icon beside a sheet's title shows: the picked icon, or what the name gives while nothing is. */
+  line: (picked: EntryIcon | undefined, auto: ActivityIcon | undefined, plain: PlainMark): string =>
+    picked === 'dot'
+      ? icons.plain(plain)
+      : picked
+        ? icons.names[picked]
+        : `Tự chọn: ${auto ? icons.names[auto] : PLAIN[plain]}`,
+  sections: {
+    sleep: 'Ngủ nghỉ',
+    care: 'Vệ sinh',
+    food: 'Ăn uống',
+    move: 'Vận động',
+    work: 'Làm việc, học',
+    go: 'Đi lại',
+    chores: 'Việc nhà',
+    fun: 'Giải trí',
+    mind: 'Tinh thần, gia đình',
+  },
+  names: {
+    bed: 'Giường',
+    pillow: 'Gối',
+    alarm: 'Báo thức',
+    nap: 'Ngủ trưa',
+    lamp: 'Đèn ngủ',
+    eyeMask: 'Bịt mắt',
+    toothbrush: 'Đánh răng',
+    shower: 'Tắm',
+    faceWash: 'Rửa mặt',
+    razor: 'Cạo râu',
+    comb: 'Chải tóc',
+    skincare: 'Dưỡng da',
+    toilet: 'Đi vệ sinh',
+    coffee: 'Cà phê',
+    tea: 'Trà',
+    water: 'Nước',
+    riceBowl: 'Cơm',
+    noodles: 'Phở, bún',
+    meal: 'Bữa ăn',
+    banhMi: 'Bánh mì',
+    fruit: 'Hoa quả',
+    cook: 'Nấu ăn',
+    milk: 'Sữa',
+    run: 'Chạy bộ',
+    walk: 'Đi bộ',
+    gym: 'Tập tạ',
+    yoga: 'Yoga, giãn cơ',
+    bike: 'Đạp xe',
+    swim: 'Bơi',
+    football: 'Đá bóng',
+    badminton: 'Cầu lông',
+    pill: 'Uống thuốc',
+    laptop: 'Máy tính',
+    book: 'Đọc sách',
+    notebook: 'Ghi chép',
+    code: 'Lập trình',
+    meeting: 'Họp',
+    call: 'Gọi điện',
+    mail: 'Email',
+    briefcase: 'Công việc',
+    study: 'Học',
+    motorbike: 'Xe máy',
+    car: 'Ô tô',
+    bus: 'Xe buýt',
+    train: 'Tàu, metro',
+    home: 'Nhà',
+    office: 'Công ty',
+    school: 'Trường học',
+    broom: 'Quét dọn',
+    laundry: 'Giặt đồ',
+    dishes: 'Rửa bát',
+    plant: 'Tưới cây',
+    trash: 'Đổ rác',
+    market: 'Đi chợ',
+    kid: 'Con cái',
+    pet: 'Thú cưng',
+    phone: 'Điện thoại',
+    tv: 'Xem TV, phim',
+    game: 'Chơi game',
+    music: 'Nghe nhạc',
+    social: 'Mạng xã hội',
+    camera: 'Chụp ảnh',
+    guitar: 'Chơi đàn',
+    paint: 'Vẽ',
+    sofa: 'Nghỉ ngơi',
+    meditate: 'Thiền',
+    journal: 'Nhật ký',
+    breathe: 'Hít thở',
+    family: 'Gia đình',
+    love: 'Yêu thương',
+    park: 'Ra ngoài trời',
+    sunshine: 'Phơi nắng',
+    candle: 'Thắp nến, cầu nguyện',
+  } satisfies Record<ActivityIcon, string>,
+} as const;

@@ -1,0 +1,86 @@
+/* The paper pieces fall from the title down over the jars. */
+.counts {
+  position: relative;
+}
+
+.counts > svg {
+  inset-block-start: -72px;
+}
+
+/* The counts in the lead slot (8px under the title, +4px here): a jar per rating with its label under
+   it, then a number tile for what is not rated. Equal columns; one tile alone hugs the left edge. */
+.tiles {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+.single {
+  grid-auto-columns: auto;
+  justify-content: start;
+}
+
+.tile {
+  display: grid;
+  min-inline-size: 0;
+}
+
+/* Beside the jars the number tile sits level with their labels. */
+.jarTile + .tile {
+  align-content: end;
+  text-align: center;
+}
+
+.jarTile {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.jar {
+  display: block;
+  inline-size: 64px;
+}
+
+.number {
+  font: var(--text-sentence);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+
+/* A count of nothing is passed over. */
+.zero {
+  color: var(--color-pencil);
+}
+
+/* Wraps to a second line on a narrow screen rather than being cut. */
+.label {
+  font: var(--text-small);
+  color: var(--color-pencil);
+}
+
+.glyph {
+  margin-inline-end: var(--space-1);
+}
+
+/* 32px from the tiles: the body's 24px plus this. */
+.attach > h2 {
+  margin-block-start: var(--space-2);
+}
+
+.cutDown {
+  margin-block-start: var(--space-5);
+}
+
+.exit {
+  margin-block-start: var(--space-5);
+}
+
+.cutDown + .exit {
+  margin-block-start: var(--space-2);
+}

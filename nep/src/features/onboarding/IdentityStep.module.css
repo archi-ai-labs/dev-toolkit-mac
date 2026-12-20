@@ -1,0 +1,160 @@
+/* The drawing gives up height as fields are added, so up to three statements and the outcome field
+   still fit the screen above Tiếp. --rest is everything on the screen but the drawing, measured at
+   375px wide: 543px with one statement, 62px more for each field (50px and its 12px gap), 90px more
+   for the outcome field, 44px less once three statements and the outcome field leave the link row
+   empty. Below 88px the dreams would be too small to tell apart, so the page scrolls instead. */
+.dream {
+  --rest: 543px;
+}
+
+/* svg. outranks the drawings' own short-screen cap, which this replaces with the exact room left. */
+svg.dream {
+  max-height: clamp(88px, calc(100dvh - var(--rest)), 181px);
+}
+
+.rows2 {
+  --rest: 605px;
+}
+
+.rows3 {
+  --rest: 667px;
+}
+
+.withOutcome {
+  --rest: 633px;
+}
+
+.rows2.withOutcome {
+  --rest: 695px;
+}
+
+.rows3.withOutcome {
+  --rest: 713px;
+}
+
+.statements {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* No gap here: the warning's box is always mounted (so it is announced), and an empty one must not
+   push the next field down. */
+.statement {
+  display: grid;
+}
+
+.warning {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.warningText {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-ink);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+
+.chips {
+  margin-top: var(--space-3);
+}
+
+/* The statement's dream at the end of its field, as in the bubble above. */
+.statement .mark {
+  inline-size: 28px;
+  block-size: 28px;
+  animation: markIn 320ms var(--ease-out) both;
+}
+
+.full {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-ink);
+}
+
+.full:not(:empty) {
+  margin-top: var(--space-2);
+}
+
+.more {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.moreLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+}
+
+/* The chips light up one after another, on the drawing's clock (DREAM_MS 1.5s each, six in 9s). */
+.cue0,
+.cue1,
+.cue2,
+.cue3,
+.cue4,
+.cue5 {
+  animation: cue 9s infinite;
+}
+
+.cue1 {
+  animation-delay: 1.5s;
+}
+
+.cue2 {
+  animation-delay: 3s;
+}
+
+.cue3 {
+  animation-delay: 4.5s;
+}
+
+.cue4 {
+  animation-delay: 6s;
+}
+
+.cue5 {
+  animation-delay: 7.5s;
+}
+
+@keyframes cue {
+  0%,
+  15% {
+    border-color: var(--color-violet);
+    background: color-mix(in srgb, var(--color-violet) 18%, transparent);
+  }
+  17%,
+  100% {
+    border-color: var(--color-spine);
+    background: transparent;
+  }
+}
+
+@keyframes markIn {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statement .mark {
+    animation: none;
+  }
+
+  .cue0,
+  .cue1,
+  .cue2,
+  .cue3,
+  .cue4,
+  .cue5 {
+    animation: none;
+  }
+}

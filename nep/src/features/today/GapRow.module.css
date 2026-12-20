@@ -1,0 +1,38 @@
+/* Compressed gap ("5 tiếng") and collapsed run ("5 việc khác") sit on a dotted spine segment. */
+.gap {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding-left: var(--tl-label-x);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.run {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--space-7); /* 48px row */
+  margin: 0;
+  padding: 0 0 0 var(--tl-label-x);
+  border: 0;
+  background: none;
+  color: var(--color-pencil);
+  font: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* Sleep band: 8% Chì tint, 56px, no spine. */
+.sleep {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  margin-top: var(--space-2);
+  padding-left: var(--tl-label-x);
+  background: var(--color-sleep-band);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}

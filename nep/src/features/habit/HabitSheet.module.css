@@ -1,0 +1,61 @@
+/* The main page: the cue right under the title, then Hôm nay, then the four items. */
+.content {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+/* ---------- Pages ---------- */
+
+.page {
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+
+/* Cường độ: the bar in force today in a card, the full version under it in Chì. */
+.steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.stepNow,
+.stepLater {
+  display: grid;
+  gap: 2px;
+  border-radius: var(--radius-md);
+  outline-offset: 2px;
+}
+
+.stepNow {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-card);
+}
+
+.stepLater {
+  padding-inline: var(--space-4);
+}
+
+.stepLabel {
+  font: var(--text-small);
+  color: var(--color-pencil);
+}
+
+.stepValue {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.stepNow .stepValue {
+  font-weight: 600;
+}
+
+.links {
+  display: grid;
+}
+
+.issue {
+  padding-block-end: var(--space-2);
+}

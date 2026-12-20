@@ -1,0 +1,172 @@
+/* Groups: a Mục heading over a card of rows split by hairlines. */
+.group {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.group:first-child > h2 {
+  margin-block-start: 0;
+}
+
+.card {
+  margin: 0;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  list-style: none;
+}
+
+.update {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 56px;
+  padding-block: var(--space-2);
+}
+
+.update .rowTitle {
+  flex: 1;
+  margin: 0;
+}
+
+.updateIcon {
+  display: grid;
+  color: var(--color-violet);
+}
+
+.item + .item {
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* Name (and its line) at the left, the value or control at the right, 56px at least. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: 56px;
+  padding-block: var(--space-2);
+  color: var(--color-pencil);
+  text-align: start;
+}
+
+button.row:active {
+  background: color-mix(in srgb, var(--color-pencil) 8%, transparent);
+}
+
+.rowText {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.rowTitle {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.rowSub {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.value {
+  flex: none;
+  font: var(--text-body);
+  color: var(--color-pencil);
+}
+
+/* What still needs doing (never backed up): the yellow of the counts on the sheets. */
+.attention {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: var(--radius-full);
+  background: var(--color-attention);
+  color: var(--color-on-attention);
+  font: var(--text-small);
+  font-weight: 700;
+}
+
+/* The native picker covers the whole row, invisible: a tap anywhere opens it. 16px so iOS does not zoom. */
+.selectRow {
+  position: relative;
+}
+
+.select {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.selectRow:has(.select:focus-visible) {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.switchItem {
+  padding-block: var(--space-1);
+}
+
+.timeBox {
+  flex: none;
+}
+
+/* Deleting everything sits apart at the bottom. */
+.wipe {
+  margin-block-start: var(--space-6);
+}
+
+.body {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.block {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
+.subheading {
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.block .actions {
+  margin-block-start: var(--space-2);
+}
+
+/* A real instruction sequence, so the list keeps its own numbers in plain Mực. */
+.steps {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.steps li + li {
+  margin-block-start: var(--space-1);
+}
+
+.credit {
+  margin-block-start: var(--space-7);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
