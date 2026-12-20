@@ -714,6 +714,17 @@ thật) — flake có sẵn, không dính B19, đã tách thành việc riêng.
 
 ---
 
+### `B20` — Node vẫn phải chạy suốt chỉ để quét nền và trả `/api/badge`
+
+Ghi ngày 2026-12-20, lượt giảm RAM của Dev Buddy 1.26.0 (`.journal/decision-log/2026-12-20-memory.md`).
+
+- **Bằng chứng:** Node chiếm 33–35 MB footprint, chạy suốt ngày. Phần Rust (`server/`) chỉ 2,7 MB. Thử
+  `--max-old-space-size=64` và `--lite-mode`: không bộ nào bớt được quá 1 MB; `--lite-mode` làm lượt quét chậm tới 4 lần.
+- **Vì sao không tắt Node lúc rảnh được:** nhịp quét nền 30–60 giây (`scheduleScan` trong `server.js`) và app
+  hỏi `/api/badge` mỗi 30 giây, nên Node không bao giờ rảnh.
+- **Hướng làm:** chuyển `src/collect/*`, `src/state.js`, `src/badge.js` và `/api/badge` sang Rust như cổng AI đã
+  làm ở 1.24–1.25; khi không còn route nào cần Node thì `node.rs` thôi chạy nó. Việc lớn: 21 file collector.
+
 ## Còn lại làm gì
 
 **Cập nhật 2026-07-28 (chiều)** — làm xong ba mục đầu của danh sách sáng nay: `B16`,

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head>
+<!-- lint-ui-allow-file custom-dropdown every <select class="sel|zsel"> is wrapped at run time by ddEnhance() into a combobox + listbox; the hidden select only carries the value -->
 <meta charset="utf-8">
 <script>
 try { var dtTheme = window.APP_THEME || localStorage.getItem('dt.theme'); if (dtTheme && dtTheme !== 'system') document.documentElement.dataset.theme = dtTheme; } catch (e) {}
@@ -562,7 +563,10 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .ring{position:absolute;right:26px;top:50%;width:84px;height:84px;margin-top:-42px;pointer-events:none}
 .ring circle{fill:none;stroke-width:5}
 .ring .tr{stroke:var(--rule)}
-.ring .pr{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .95s linear}   /* progress-indicator: current second */
+/* progress-indicator: current second. Steps once a second with a short ease (dur-md < the 1 s between updates).
+   It used to slide for .95 s of every second: the SVG was redrawn ~57 frames a second while the tab was open. */
+.ring .pr{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset var(--dur-md) var(--ease-std)}
+@media (prefers-reduced-motion:reduce){.ring .pr{transition:none}}
 .ring.wrap .pr{transition:none}
 .ring text{font:600 15px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
 .ring .u{font:500 9px var(--sans);fill:var(--mute)}
@@ -1430,6 +1434,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#system" data-tab="sys" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg>System</a>
   <a href="#ports" data-tab="ports" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Open ports<span class="cnt" id="portsNav"></span></a>
   <a href="#health" data-tab="health" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Health<span class="cnt" id="healthNav"></span></a>
+  <!-- lint-ui-allow link-vs-button predates the 1.26.0 memory work; should become a <button>, listed in .journal/decision-log/2026-12-20-memory.md -->
   <a href="#" data-g="sys" data-ext="activity" title="Open macOS Activity Monitor" hidden><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>Activity Monitor<span class="ext" aria-hidden="true">↗</span></a>
   <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>History</a>
   <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Vault</a>
@@ -3086,6 +3091,7 @@ function setTab(t) {
   vaultHint(t === 'vault');
   if (t === 'vault') { vaultResetFilters(); vaultLoad(); $('#vaultQ').focus({ preventScroll: true }) }
   if (t === 'set') { heroSettings(); appLoad() }
+  tickArm();
   return true;
 }
 
@@ -4267,6 +4273,7 @@ const NOW_VIEW = { now: 'overview', nowsess: 'sessions' };
 const nowTabView = () => NOW_VIEW[document.body.dataset.tab];
 function nowPanelShown(on) {
   nowPanel = on; on ? nowWake() : nowSleep();
+  tickArm();
   // on open, refresh what the rail badges count even for sections not on screen
   if (on) { portsLoad(); clipBridge()?.postMessage('state').then(clipRail, () => {}) }
 }
@@ -5674,7 +5681,7 @@ onSubmit('#dForm', d2t); D.forEach(i => i.addEventListener('input', d2t)); $('#d
 onSubmit('#seForm', se); S.forEach(i => i.addEventListener('input', se)); $('#seUnit').onchange = se; $('#sZone').onchange = se;
 onSubmit('#durForm', dur); $('#durIn').addEventListener('input', dur);
 $('#bIn').addEventListener('input', batch);
-$('#unit').onclick = () => { state.ms = !state.ms; LS.set('dt.unit', state.ms ? 'ms' : 's'); tick(true) };
+$('#unit').onclick = () => { state.ms = !state.ms; LS.set('dt.unit', state.ms ? 'ms' : 's'); tick(true); if (tickOn) { clearTimeout(tickTimer); tickLoop() } };
 $('#epoch').onclick = e => copy(e.currentTarget.textContent);
 
 for (const page of ['#ts', '#enc', '#gen', '#sys']) {
@@ -6945,7 +6952,7 @@ $('#tsOut').addEventListener('click', e => { if (e.target.id === 'tsToText') set
 
 /* ================= global ================= */
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || !!document.activeElement?.closest?.('.dd');
-document.addEventListener('paste', e => {
+document.addEventListener('paste', e => {   // lint-ui-allow allow-paste only when no field has focus: routes a paste to the right tool; pasting into a field is never blocked
   if (typing()) return;
   const t = e.clipboardData?.getData('text'); if (t == null) return;
   e.preventDefault();
@@ -6989,7 +6996,28 @@ function tick(force) {
   $('#nowUtc').textContent = `${fmt(n, 'UTC')} UTC`;
   document.querySelectorAll('[data-rel]').forEach(el => el.textContent = rel(+el.dataset.rel));
 }
-setInterval(tick, 100);
+/* The clock runs only while someone can see it: on the Timestamp tab (the only tab with a clock or a relative time,
+   `[data-rel]`), not at all on other tabs or while the panel is closed. With milliseconds shown it ticks every 100 ms;
+   with seconds it wakes once, just after each new second. It used to tick every 100 ms on every tab, also while a
+   kept panel sat closed. `var`: setTab can call tickArm before this line has run. */
+var tickTimer = 0, tickOn = false, tickReady = false;
+function tickLoop() {
+  tick();
+  tickTimer = setTimeout(tickLoop, state.ms ? 100 : 1005 - Date.now() % 1000);
+}
+function tickArm() {
+  if (!tickReady) return;
+  const shown = appCtl() ? nowPanel : !document.hidden;   // a plain browser never calls nowPanelShown
+  const want = shown && document.body.dataset.tab === 'ts';
+  if (want === tickOn) return;
+  clearTimeout(tickTimer);
+  tickOn = want;
+  tickTimer = 0;
+  if (want) { tick(true); tickLoop() }
+}
+tickReady = true;
+document.addEventListener('visibilitychange', tickArm);
+tickArm();
 
 /* ================= SYSTEM =================
    The menu bar app calls setStats({...}) every 2 s while the panel is open (see pushStatsToPage in DevTools.swift).
@@ -8262,7 +8290,7 @@ let mem = null, memGen = 0, memBusy = '';
 const MEM_PARTS = () => [
   ['server', L('NOW server', 'Server NOW'), () => L('AI tab, AI port and MCP. Off: Claude Haiku and OpenRouter stop translating.', 'Tab AI, cổng AI và MCP. Tắt thì Claude Haiku và OpenRouter ngừng dịch.')],
   ['panel', L('Keep this window in memory', 'Giữ cửa sổ này trong bộ nhớ'), () => memOn('panel')
-    ? L('Stays in memory after you close it, so it opens at once.', 'Đóng rồi vẫn giữ trong bộ nhớ, để lần sau mở ngay.')
+    ? L(`Stays in memory for ${mem.keepMinutes || 10} minutes after you close it, so it opens at once.`, `Đóng rồi vẫn giữ ${mem.keepMinutes || 10} phút, để mở lại ngay.`)
     : L('In use because the window is open. Freed 15 seconds after you close it; what you typed is kept.', 'Đang tốn vì cửa sổ đang mở. Đóng lại 15 giây thì trả bộ nhớ, chữ đang gõ vẫn còn.')],
   ['health', L('Mac Health readings', 'Đo sức khoẻ máy'), () => L(`Measures for a few seconds every ${mem.healthEvery} minutes, then exits.`, `Cứ ${mem.healthEvery} phút đo vài giây rồi thoát.`)],
   ['app', L('Menu bar app', 'App thanh menu'), () => L('Always runs while Dev Buddy is open.', 'Luôn chạy khi Dev Buddy đang mở.')],
