@@ -1596,8 +1596,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                          "op: [...document.querySelectorAll('#content, #\(tab), #\(tab) > *')].slice(0, 6).map(e => (e.id || e.className) + ':' + getComputedStyle(e).opacity + '/' + getComputedStyle(e).visibility + '/' + Math.round(e.getBoundingClientRect().top)), " +
                          "at: (document.elementFromPoint(500, 200)?.outerHTML || '').slice(0, 120), scroll: document.getElementById('content').scrollTop })"
                 w.evaluateJavaScript(js) { r, e in
-                    print("probe-tab:", r ?? e as Any, "· now view:", self.nowWeb.map { $0.isHidden ? "hidden" : "shown" } ?? "none")
-                    w.takeSnapshot(with: nil) { img, _ in
+                    print("probe-tab:", r ?? e as Any, "· now view:", self.nowWeb.map { $0.isHidden ? "hidden" : "shown" } ?? "none",
+                          "· habits view:", self.nepTab.web.map { $0.isHidden ? "hidden" : "shown \($0.url?.absoluteString ?? "-")" } ?? "none")
+                    // The Habits tab draws in its own view over the page: that is the picture to keep.
+                    let shot = tab == "nep" ? (self.nepTab.web ?? w) : w
+                    shot.takeSnapshot(with: nil) { img, _ in
                         if let png, let img, let tiff = img.tiffRepresentation,
                            let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
                             try? data.write(to: URL(fileURLWithPath: png))
@@ -1619,7 +1622,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
         // devtools://work-mode: Settings › Work mode.
         if u.host == "work-mode" { DispatchQueue.main.async { [self] in openWorkSettings() }; return }
-        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
+        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "nep"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show(via: "url")
