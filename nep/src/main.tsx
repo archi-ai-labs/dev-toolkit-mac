@@ -5,6 +5,7 @@ import './styles/base.css';
 import './styles/fonts';
 import { App } from './app/App';
 import { applyTheme } from './platform/env';
+import { hostKV, inDevBuddy, installHostHooks } from './platform/host';
 import { readThemeHint } from './platform/kv';
 import { initPersistence } from './store/persistence';
 
@@ -18,4 +19,6 @@ createRoot(document.getElementById('root') as HTMLElement).render(
   </StrictMode>,
 );
 
-void initPersistence();
+// Inside Dev Buddy the app keeps the data (platform/host.ts); in a browser, openKV() picks IndexedDB.
+if (inDevBuddy()) installHostHooks();
+void initPersistence(inDevBuddy() ? hostKV() : undefined);

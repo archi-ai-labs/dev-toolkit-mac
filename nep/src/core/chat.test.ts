@@ -83,6 +83,7 @@ describe('offers', () => {
     expect(entries).toEqual(expect.arrayContaining(['Thức dậy', 'Đi ngủ', 'Push code xong']));
     expect(Object.values(r.data.identities as Record<string, any>)[0].statement).toBe('khỏe mạnh');
     expect(habitByText(r.data, 'Đứng dậy vươn vai').behavior).toBe('Tập thể dục 15 phút');
+    expect(r.data.progress.onboardingStep).toBe('done');
   });
 
   it('adds a habit to an identity that exists, after an entry that exists', () => {

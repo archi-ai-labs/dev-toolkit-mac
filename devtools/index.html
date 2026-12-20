@@ -514,6 +514,7 @@ body[data-tab=json] #json{display:flex}
    An iframe cannot show it: WebKit leaves an http frame inside this file:// page blank. The page here only
    carries the states shown before that view is up: loading, and server down. */
 body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
+body[data-tab=nep] #nep{display:block;height:100%}
 .now-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute)}
 .now-state p{margin:0;max-width:44ch}
 .now-acts{display:flex;gap:8px}
@@ -1407,6 +1408,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <a href="#system" data-grp="sys" id="navSys" aria-label="Mac: system"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg></a></div>
     <div class="ng" id="ngClip" hidden><span class="ng-l" aria-hidden="true">Clip</span>
       <a href="#clip" data-grp="clip" aria-label="Clipboard: history and Vault"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></a></div>
+    <div class="ng" id="ngNep" hidden><span class="ng-l" aria-hidden="true">Nếp</span>
+      <a href="#habits" data-grp="nep" aria-label="Habits"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg></a></div>
   </div>
   <span class="sp"></span>
   <button type="button" class="kbtn" id="palBtn" aria-label="Command bar (⌘K)" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
@@ -1433,6 +1436,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#" data-g="sys" data-ext="activity" title="Open macOS Activity Monitor" hidden><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>Activity Monitor<span class="ext" aria-hidden="true">↗</span></a>
   <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>History</a>
   <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Vault</a>
+  <a href="#habits" data-tab="nep" data-g="nep" hidden><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Today</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="app" id="navApp" hidden><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>General</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="perm" id="navPerm" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Permissions<span class="cnt" id="permNav"></span></a>
@@ -1729,6 +1733,11 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="result" id="chAmtOut"></div>
   </section>
   </div>
+</main>
+
+<!-- ================= HABITS (Nếp, drawn by the app's own view over this) ================= -->
+<main id="nep" class="view">
+  <div class="now-state" id="nepState" role="status" hidden><p id="nepMsg">Habits are not available in this copy of Dev Buddy.</p></div>
 </main>
 
 <!-- ================= SYSTEM ================= -->
@@ -2321,6 +2330,9 @@ const LOC = LANG === 'vi' ? 'vi-VN' : 'en-GB';   // numbers and dates, same choi
 const plural = (n, one, many = one + 's') => n === 1 ? one : many;
 document.documentElement.lang = LANG;
 const VI_STATIC = {
+  "Habits": "Thói quen",
+  "Today": "Hôm nay",
+  "Habits are not available in this copy of Dev Buddy.": "Bản Dev Buddy này không có phần thói quen.",
   "General": "Chung",
   "About": "Giới thiệu",
   "A menu bar app for everyday developer work: tools, clipboard history, quick translation, Mac health and your Claude sessions.": "App thanh menu cho việc hằng ngày của dân lập trình: công cụ, lịch sử chép, dịch nhanh, sức khoẻ máy và các phiên Claude.",
@@ -3078,6 +3090,7 @@ function setTab(t) {
   placeInds();
   if (typeof xrLoop === 'function') xrLoop();
   NOW_VIEW[t] ? nowWake() : nowSleep();
+  t === 'nep' ? nepWake() : nepSleep();
   if (grp === 'sys') portsLoad();
   if (t === 'health') healthLoad();
   if (t === 'clip') clipFresh();
@@ -4267,6 +4280,7 @@ const NOW_VIEW = { now: 'overview', nowsess: 'sessions' };
 const nowTabView = () => NOW_VIEW[document.body.dataset.tab];
 function nowPanelShown(on) {
   nowPanel = on; on ? nowWake() : nowSleep();
+  on && document.body.dataset.tab === 'nep' ? nepWake() : nepSleep();
   // on open, refresh what the rail badges count even for sections not on screen
   if (on) { portsLoad(); clipBridge()?.postMessage('state').then(clipRail, () => {}) }
 }
@@ -4307,6 +4321,15 @@ function nowSleep() {
   nowLive = false; nowView = null;
   $('#nowState').hidden = true;
 }
+/* Habits (Nếp): the app lays Nếp's own screens over this tab while it is on screen in an open panel. */
+const nepBridge = () => window.webkit?.messageHandlers?.nepview;
+async function nepWake() {
+  if (!nowPanel || !nepBridge()) return;
+  const up = await nepBridge().postMessage({ open: true }).catch(() => false);
+  if (document.body.dataset.tab !== 'nep') { if (up) nepBridge().postMessage('close'); return }
+  $('#nepState').hidden = !!up;
+}
+function nepSleep() { nepBridge()?.postMessage('close').catch(() => {}) }
 $('#nowRetry').onclick = () => nowWake();
 $('#nowOn').onclick = async () => {
   nowShow(L('Turning on the NOW server…', 'Đang bật server NOW…'), false);
@@ -5532,11 +5555,11 @@ document.querySelectorAll('main .subtabs:not(.own)').forEach(bar => {
   setGroup(page.id, LS.get('dt.grp.' + page.id, names[0]));
 });
 addEventListener('resize', placeInds);
-const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#settings': 'set' };
-const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
+const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#habits': 'nep', '#settings': 'set' };
+const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', nep: 'nep', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
- L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
+ L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], nep: [L('Habits', 'Thói quen'), L('Habits', 'Thói quen')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
 const appCtl = () => window.webkit?.messageHandlers?.app;
 let setSec = appCtl() ? 'app' : 'lang';   // General needs the app: permissions, login item, quit
 // Every section opens on its first page: nothing remembers where the user was.
@@ -9034,8 +9057,9 @@ $('#json').dataset.jt = J.tab;
 document.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.jt === J.tab));
 document.querySelectorAll('.dd > select').forEach(x => x._ddPaint());
 $('#ngAi').hidden = !nowBridge();
+$('#ngNep').hidden = !nepBridge();
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
-{ const t = tabFromHash() || 'ts'; const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) ? 'ts' : t) }
+{ const t = tabFromHash() || 'ts'; const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) || (g === 'nep' && !nepBridge()) ? 'ts' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) $('#navVault').remove();
 if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navAbout').remove(); $('#navLab').remove() }

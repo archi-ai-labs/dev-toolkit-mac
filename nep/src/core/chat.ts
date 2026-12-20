@@ -212,6 +212,8 @@ export function plan(data: AppData, offer: Fields, ctx: Ctx, lang: Lang): Planne
         startedAt: ctx.now,
       };
       steps.push(step(commands.createHabitFromDraft, { draft }, ctx));
+      // A first habit made in the chat is a finished start: the Habits tab then opens on the day, not the wizard.
+      if (data.progress.onboardingStep !== 'done') steps.push(step(commands.completeOnboarding, {}, ctx));
       return {
         title: T(lang, `Thêm thói quen “${tiny}” sau “${text(offer, 'after')}”, ${location}`, `Add the habit “${tiny}” after “${text(offer, 'after')}”, ${location}`),
         steps,

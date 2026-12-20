@@ -97,4 +97,44 @@ do {
     if case .refused(let code, _) = store.accept(offer: #"{"do":"pause","habit":"bơi"}"#, lang: "vi") { check(code == "NOT_FOUND", "words that fit no habit are refused") } else { check(false, "an unknown habit is refused") }
 }
 
+// The Habits tab: the same file through the keys the web app uses
+do {
+    let dir = tempDir()
+    let store = NepStore(core: core, directory: dir, clock: { pinned })
+    var told: [Int64] = []
+    store.onChange = { told.append($0) }
+    check(store.value(NepStore.documentKey) == nil && store.keys(prefix: "nep:").isEmpty, "a first run has no document for the tab")
+    try? store.setValue("nep:draft", "{\"x\":1}")
+    check(store.value("nep:draft") == "{\"x\":1}" && store.keys(prefix: "nep:draft") == ["nep:draft"], "other keys are kept")
+    check(NepStore(core: core, directory: dir, clock: { pinned }).value("nep:draft") == "{\"x\":1}", "other keys survive a restart")
+    // The tab writes the demo document as the person's own: it is checked and becomes the store's document
+    do { try store.setValue(NepStore.documentKey, demo); check(true, "") } catch { check(false, "the tab can write a valid document") }
+    check(store.value(NepStore.documentKey) != nil && store.keys(prefix: "nep:data").contains(NepStore.documentKey), "the document is the tab's once written")
+    check(store.chatContext()?.contains("đọc sách") == true, "the chat reads what the tab wrote")
+    check(told.isEmpty, "a write from the tab is not told back to it")
+    // The chat changes it: the tab is told the new rev, and an older write from the tab is refused
+    let before = store.document
+    check(store.accept(offer: #"{"do":"pause","habit":"Mở sách, đọc 1 trang"}"#, lang: "vi") == .changed, "the chat changes the same document")
+    check(told == [NepStore.rev(of: store.document)!], "the tab is told the chat's rev")
+    do { try store.setValue(NepStore.documentKey, before); check(false, "an older write from the tab is refused") }
+    catch let r as NepRefusal { check(r.code == "STALE", "the tab's older write is refused as stale") } catch { check(false, "stale") }
+    check(told.count == 2, "a refused write tells the tab to read again")
+    do { try store.setValue(NepStore.documentKey, "not json"); check(false, "a broken document is refused") } catch { check(true, "") }
+    try? store.removeValue(NepStore.documentKey)
+    check(store.value(NepStore.documentKey) != nil, "the tab never deletes the document")
+    try? store.removeValue("nep:draft")
+    check(store.value("nep:draft") == nil, "other keys can be removed")
+}
+
+// The tab's files: only inside its folder
+do {
+    let root = tempDir()
+    let h = NepSchemeHandler(root: root)
+    check(h.file(for: URL(string: "nep-app://app/index.html")!)?.lastPathComponent == "index.html", "a file inside is served")
+    check(h.file(for: URL(string: "nep-app://app/")!)?.lastPathComponent == "index.html", "the root is the page")
+    check(h.file(for: URL(string: "nep-app://app/../../etc/passwd")!) == nil, "nothing outside the folder")
+    check(h.file(for: URL(string: "nep-app://app/assets/%2E%2E/%2E%2E/x")!) == nil, "nor through encoded dots")
+    check(h.file(for: URL(string: "nep-app://other/index.html")!) == nil && h.file(for: URL(string: "file:///etc/hosts")!) == nil, "only its own scheme and host")
+}
+
 print(failed == 0 ? "OK — \(passed) Nếp checks passed" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

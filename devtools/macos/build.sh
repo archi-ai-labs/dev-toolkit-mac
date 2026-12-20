@@ -58,10 +58,10 @@ swiftc -O -target $app_target -o "$tmp/run-buddy-tests" "$here/Lang.swift" "$her
 "$tmp/run-buddy-tests"
 
 # Nếp, the habits (Nep/): the real rules from nep/src/domain in JavaScriptCore, a temp folder, a pinned clock.
-# Nep/nep-core.js is committed; it is built again here only when nep/ has its packages installed (npm ci in nep/).
+# Nep/nep-core.js and Nep/ui are committed; they are built again here only when nep/ has its packages (npm ci in nep/).
 nep_root=${here:h:h}/nep
-if [[ -d "$nep_root/node_modules" ]]; then (cd "$nep_root" && npm run --silent build:core >/dev/null); fi
-swiftc -O -target $app_target -o "$tmp/run-nep-tests" "$here"/Nep/NepCore.swift "$here"/Nep/NepStore.swift "$here/Tests/Nep/main.swift" -framework JavaScriptCore
+if [[ -d "$nep_root/node_modules" ]]; then (cd "$nep_root" && npm run --silent build:core >/dev/null && npm run --silent build:devbuddy >/dev/null); fi
+swiftc -O -target $app_target -o "$tmp/run-nep-tests" "$here/Lang.swift" "$here"/Nep/*.swift "$here/Tests/Nep/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
 "$tmp/run-nep-tests" "$here/Nep/nep-core.js"
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
@@ -109,6 +109,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS"
 mv "$tmp/DevTools" "$app/Contents/MacOS/DevTools"
 cp "$here/../index.html" "$app/Contents/Resources/index.html"
 cp "$here/Nep/nep-core.js" "$app/Contents/Resources/nep-core.js"   # Nếp's rules, run by Nep/NepCore.swift
+cp -R "$here/Nep/ui" "$app/Contents/Resources/nep-ui"               # Nếp's screens, the Habits tab (Nep/NepTab.swift)
 [[ -f "$here/AppIcon.icns" ]] && cp "$here/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 mv "$tmp/DevToolsWidget" "$appex/Contents/MacOS/DevToolsWidget"
 cp -R "$tmp/meta/Metadata.appintents" "$appex/Contents/Resources/"

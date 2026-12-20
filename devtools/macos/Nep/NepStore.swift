@@ -33,12 +33,23 @@ final class NepStore {
     /// One level, like the web app's "Hoàn tác": the document before the labelled change.
     private(set) var undo: (label: String, document: String)?
     private let clock: () -> Date
+    /// Told after a change made here (the chat, an undo), with the new rev, so an open Habits tab reads the file again.
+    /// Not told for a write that came from the tab itself.
+    var onChange: ((Int64) -> Void)?
+    /// The Habits tab's other keys (drafts, the sample data, snapshots), in nep-ui.json beside the document.
+    private var side: [String: String]
+    private let sideURL: URL
+    /// The document has been written to the file at least once: until then the tab sees a first run.
+    private var saved: Bool
 
     init(core: NepCore, directory: URL = NepStore.defaultDirectory, clock: @escaping () -> Date = Date.init) {
         self.core = core
         self.url = directory.appendingPathComponent("nep.json")
         self.clock = clock
+        self.sideURL = directory.appendingPathComponent("nep-ui.json")
+        self.side = (try? Data(contentsOf: sideURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] } ?? [:]
         let fm = FileManager.default
+        saved = fm.fileExists(atPath: url.path)
         guard let raw = try? String(contentsOf: url, encoding: .utf8) else {
             state = fm.fileExists(atPath: url.path) ? .readOnly(code: "UNREADABLE", detail: url.lastPathComponent) : .ready
             document = core.empty(now: Self.iso(clock())).body.flatMap(nepDocument) ?? "{}"
@@ -81,6 +92,7 @@ final class NepStore {
             return .refused(code: "SAVE_FAILED", detail: error.localizedDescription)
         }
         undo = undoLabel.map { ($0, before) }
+        onChange?(Self.rev(of: document) ?? 0)
         return .changed
     }
 
@@ -100,6 +112,7 @@ final class NepStore {
         document = text
         do { try save() } catch { document = before; return false }
         undo = nil
+        onChange?(rev + 1)
         return true
     }
 
@@ -138,11 +151,71 @@ final class NepStore {
     func today() -> NepAnswer { core.today(document, now: Self.iso(clock())) }
     func identities() -> NepAnswer { core.identities(document, now: Self.iso(clock())) }
 
+    // MARK: The Habits tab
+
+    /// The key under which the web app keeps the person's own document (nep/src/store/persistence.ts KEYS.data('real')).
+    static let documentKey = "nep:data:real"
+
+    /// What the tab reads for a key. The document is this store's: one copy of the truth for the tab and the chat.
+    func value(_ key: String) -> String? {
+        key == Self.documentKey ? (saved ? document : nil) : side[key]
+    }
+
+    func keys(prefix: String) -> [String] {
+        var all = side.keys.filter { $0.hasPrefix(prefix) }
+        if saved, Self.documentKey.hasPrefix(prefix) { all.append(Self.documentKey) }
+        return all.sorted()
+    }
+
+    /// A write from the tab. The document is checked by Nếp's own loader and must be newer than the one here, so the
+    /// tab never writes over a change the chat made meanwhile: it is refused and told to read the file again.
+    func setValue(_ key: String, _ value: String) throws {
+        guard key == Self.documentKey else {
+            side[key] = value
+            try saveSide()
+            return
+        }
+        guard case .ok(let body) = core.load(value), let next = nepDocument(body) else {
+            throw NepRefusal(code: "INVALID_INPUT", detail: "document")
+        }
+        if saved, state == .ready, let mine = Self.rev(of: document), let theirs = Self.rev(of: next), theirs <= mine, next != document {
+            onChange?(mine)
+            throw NepRefusal(code: "STALE", detail: "rev \(theirs) ≤ \(mine)")
+        }
+        let before = (document, state, saved)
+        document = next
+        state = .ready
+        do { try save() } catch {
+            (document, state, saved) = before
+            throw NepRefusal(code: "SAVE_FAILED", detail: error.localizedDescription)
+        }
+        undo = nil
+    }
+
+    func removeValue(_ key: String) throws {
+        // The tab never deletes the person's document: "start again" writes a new one over it.
+        guard key != Self.documentKey else { return }
+        side.removeValue(forKey: key)
+        try saveSide()
+    }
+
+    private func saveSide() throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: sideURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: side, options: [.sortedKeys]).write(to: sideURL, options: [.atomic])
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: sideURL.path)
+    }
+
+    static func rev(of doc: String) -> Int64? {
+        ((try? JSONSerialization.jsonObject(with: Data(doc.utf8))) as? [String: Any])?["rev"].flatMap { ($0 as? NSNumber)?.int64Value }
+    }
+
     private func save() throws {
         let fm = FileManager.default
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(document.utf8).write(to: url, options: [.atomic])
         try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        saved = true
     }
 
     static func iso(_ d: Date) -> String {

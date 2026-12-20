@@ -6036,6 +6036,7 @@ var NepCore = (function(exports) {
 					startedAt: ctx.now
 				};
 				steps.push(step(createHabitFromDraft, { draft }, ctx));
+				if (data.progress.onboardingStep !== "done") steps.push(step(completeOnboarding, {}, ctx));
 				return {
 					title: T(lang, `Thêm thói quen “${tiny}” sau “${text(offer, "after")}”, ${location}`, `Add the habit “${tiny}” after “${text(offer, "after")}”, ${location}`),
 					steps

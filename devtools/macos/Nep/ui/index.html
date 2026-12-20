@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rAgGKOSb6iG4G6WycOwaETmniam85pcHEmBGkzk5ngE='; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F4FA" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14121D" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="description" content="Nếp: nhìn lại một ngày của bạn và gắn thói quen nhỏ vào việc bạn vẫn làm." />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon-180x180.png" />
+    <title>Nếp</title>
+    <script>
+      // First-paint theme, before CSS loads. Storage can throw in private mode.
+      try {
+        var t = localStorage.getItem('nep:theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="./assets/index-C_LTO_8s.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-By-3Dqik.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

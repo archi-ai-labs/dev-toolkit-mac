@@ -4,9 +4,13 @@ interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
 }
 
+/** Inside an app, not a browser: Capacitor, or Dev Buddy's web view (platform/host.ts). No service worker, no
+ *  "add to Home Screen". */
 export function isNative(): boolean {
   const cap = (globalThis as { Capacitor?: CapacitorGlobal }).Capacitor;
-  return cap?.isNativePlatform?.() === true;
+  if (cap?.isNativePlatform?.() === true) return true;
+  const w = globalThis as { webkit?: { messageHandlers?: { nep?: unknown } } };
+  return w.webkit?.messageHandlers?.nep !== undefined;
 }
 
 export function isIOS(): boolean {

@@ -191,6 +191,11 @@ function openChannel(): BroadcastChannel | null {
   return channel;
 }
 
+/** A revision told by the host app (platform/host.ts), handled like one from another tab. */
+export function emitRemoteRev(rev: number, profile: string): void {
+  revListeners.forEach((l) => l(rev, profile));
+}
+
 /** Cross-tab: post and receive data revisions on BroadcastChannel('nep'). Returns an unsubscribe. */
 export function broadcastRev(rev: number, profile: string): void {
   try {

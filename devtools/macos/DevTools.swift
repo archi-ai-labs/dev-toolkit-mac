@@ -306,6 +306,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The NOW tab: now/public/popover.html in its own web view, laid over the content area right of the rail.
     /// Created on first use, emptied (about:blank) whenever it is hidden so nothing polls while unseen.
     var nowWeb: WKWebView?
+    /// The Habits tab (Nep/NepTab.swift): Nếp's screens over the content area, beside the rail and the column.
+    lazy var nepTab = NepTab()
+    let nepViewBridge = NepViewBridge()
     static let railWidth: CGFloat = 56
     /// The page's second column (index.html: `grid-template-columns:56px 160px …`). The NOW view sits right of both.
     static let subnavWidth: CGFloat = 160
@@ -393,6 +396,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
+        ucc.addScriptMessageHandler(nepViewBridge, contentWorld: .page, name: "nepview")
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
         ucc.addScriptMessageHandler(HealthBridge(), contentWorld: .page, name: "health")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
@@ -473,6 +477,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         fillPopover()
         nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
+        nepViewBridge.onOpen = { [weak self] in self?.openNepTab() ?? false }
+        nepViewBridge.onClose = { [weak self] in self?.nepTab.close() }
 
         item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
         if let b = item.button {
@@ -704,6 +710,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func popoverDidClose(_ n: Notification) {
         logPopoverClose()
         closeNowView()
+        nepTab.close()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
         sleepPanelSoon()
     }
@@ -827,6 +834,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         old.navigationDelegate = nil
         nowGen += 1
         nowWeb?.removeFromSuperview(); nowWeb = nil
+        nepTab.close()
         popover.delegate = nil
         popover.contentViewController = nil
         popover = NSPopover()
@@ -887,6 +895,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                                          : CAMediaTimingFunction(controlPoints: 0.3, 0, 0.8, 0.15)
             v.animator().alphaValue = alpha
         }, completionHandler: then)
+    }
+
+    /// The Habits tab covers the content area right of the rail and the column, header included: Nếp draws its own.
+    func openNepTab() -> Bool {
+        guard let box = popover.contentViewController?.view else { return false }
+        let left = Self.railWidth + Self.subnavWidth
+        return nepTab.open(in: box, frame: NSRect(x: left, y: 0, width: box.bounds.width - left, height: box.bounds.height), above: web)
     }
 
     func makeNowWeb() -> WKWebView {
