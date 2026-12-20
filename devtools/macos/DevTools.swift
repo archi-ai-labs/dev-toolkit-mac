@@ -525,10 +525,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
           \(themeJS)
           window.APP_HOTKEYS = \(Self.hotkeyJSON());
           """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        installNowScripts(force: true)
+    }
+
+    /// The buddy the NOW overview shows, as drawn for its last install (nil: not drawn yet).
+    private var nowArtLook: BuddyLook?
+    /// The NOW page's own scripts: its language, and the chosen buddy in the four moods its overview uses, drawn
+    /// here because the page cannot draw the characters itself. Redrawn only when the buddy changed.
+    func installNowScripts(force: Bool = false) {
+        let look = BuddySettings.look
+        guard force || look != nowArtLook else { return }
+        nowArtLook = look
+        let lang = Lang.current.rawValue
         // The NOW page keeps its own language in localStorage; set it before its modules read it.
         nowUcc.removeAllUserScripts()
         nowUcc.addUserScript(WKUserScript(source: "try { localStorage.setItem('now-lang', '\(lang)') } catch {}",
                                           injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        var art: [String: String] = [:]
+        for mood in [Mood.happy, .curious, .worried, .sleepy] {
+            if let p = BuddyArt.portrait(look, mood, scale: 2),
+               let png = NSBitmapImageRep(cgImage: p).representation(using: .png, properties: [:]) {
+                art[mood.rawValue] = "data:image/png;base64," + png.base64EncodedString()
+            }
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: ["name": look.character.name, "moods": art]),
+           let json = String(data: data, encoding: .utf8) {
+            nowUcc.addUserScript(WKUserScript(source: "window.BUDDY_ART = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
     }
 
     func setLanguage(_ l: Lang) {
@@ -694,6 +717,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             v.isHidden = false
             let notify = self.notifyWaiting ? "&notify=1" : ""
             let page = view == "overview" ? "popover.html?header=0\(notify)" : "popover.html?view=\(view)&header=0\(notify)"
+            self.installNowScripts()   // a buddy picked since the last open
             v.load(URLRequest(url: URL(string: "\(NowClient.base)/\(page)")!))
             // A page that never reports back is shown anyway after 4 s.
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
