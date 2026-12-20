@@ -28,6 +28,7 @@ extern "C" fn on_stop(sig: i32) {
     if pid > 0 {
         unsafe { kill(pid, SIGTERM) };
     }
+    crate::tts::stop_children(); // a model download and the voice engine stop with this server too
     unsafe { _exit(128 + sig) }
 }
 

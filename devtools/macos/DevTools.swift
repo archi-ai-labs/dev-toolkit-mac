@@ -44,6 +44,42 @@ final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
                 }
                 return
             }
+            // Voice: the same relay, for /api/tts and its few routes only.
+            if (d["tts"] as? Bool) == true {
+                let method = (d["method"] as? String) ?? "GET"
+                let path = (d["path"] as? String) ?? "/api/tts"
+                guard ["GET", "POST"].contains(method),
+                      path.range(of: "^/api/tts(/(install|cancel|remove|voices|voice))?$", options: .regularExpression) != nil,
+                      let url = URL(string: NowClient.base + path) else {
+                    return replyHandler(["down": true], nil)
+                }
+                var req = URLRequest(url: url)
+                req.httpMethod = method
+                req.timeoutInterval = 20
+                if let body = d["body"] {
+                    req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                }
+                URLSession.shared.dataTask(with: req) { data, _, _ in
+                    let obj: Any = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? ["down": true]
+                    DispatchQueue.main.async { replyHandler(obj, nil) }
+                }.resume()
+                return
+            }
+            // The Settings test sentence: played by the app, so the page needs no audio of its own.
+            if let text = d["say"] as? String {
+                let voice = d["voice"] as? String
+                let kitOnly = (d["kitOnly"] as? Bool) ?? false
+                Task { @MainActor in
+                    NowSpeaker.shared.speak(String(text.prefix(1000)), owner: "settings", voice: voice, language: "vi", kitOnly: kitOnly) { r in
+                        switch r {
+                        case .success(let via): replyHandler(["ok": true, "via": via.rawValue], nil)
+                        case .failure(let f): replyHandler(["error": f.message], nil)
+                        }
+                    }
+                }
+                return
+            }
             if (d["ai"] as? Bool) == true {
                 let method = (d["method"] as? String) ?? "GET"
                 let path = (d["path"] as? String) ?? "/api/ai"
@@ -1653,7 +1689,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let ok: Bool
         switch id {
         case HotkeyPrefs.open: ok = tryRebindOpen(next)
-        case HotkeyPrefs.clip, HotkeyPrefs.translate: ok = clipController.tryRebind(id, to: next)
+        case HotkeyPrefs.clip, HotkeyPrefs.translate, HotkeyPrefs.speak: ok = clipController.tryRebind(id, to: next)
         default:
             HotkeyPrefs.save(id, next)
             ok = true

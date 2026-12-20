@@ -398,7 +398,6 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     private let stack = NSStackView()
     private let scrollView = NSScrollView()
     private let hintLabel = NSTextField(labelWithString: "")
-    private let speech = AVSpeechSynthesizer()
 
     private var source = ""
     private var chosen: [TranslateEngine] = [.apple]
@@ -518,7 +517,7 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     }
 
     func close() {
-        speech.stopSpeaking(at: .immediate)
+        if NowSpeaker.shared.owner == "translate" { NowSpeaker.shared.stop() }
         panel.orderOut(nil)
     }
 
@@ -995,11 +994,9 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         onCopy?(lines.joined(separator: "\n"))
     }
 
+    /// Vietnamese is read by the voice kit when it is downloaded (Settings › Voice), anything else by the macOS voice.
     @objc private func speakSource() {
-        if speech.isSpeaking { speech.stopSpeaking(at: .immediate); return }
-        let u = AVSpeechUtterance(string: String(source.prefix(600)))
-        u.voice = AVSpeechSynthesisVoice(language: speechCode)
-        speech.speak(u)
+        NowSpeaker.shared.toggle(String(source.prefix(600)), owner: "translate", language: speechCode)
     }
 
     @objc private func engineChanged() {
