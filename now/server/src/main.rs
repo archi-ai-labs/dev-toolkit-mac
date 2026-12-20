@@ -1,13 +1,17 @@
 //! NOW server, Rust side. Listens on the public port (the AI port, 4400 by default) and answers what has moved
-//! to Rust: the dashboard's files and `/api/ping` when Node is absent. Everything else is passed to the Node
+//! to Rust: the dashboard's files, the AI port (`/v1/*`, `/api/ai*`) and `/api/ping` when Node is absent. Everything else is passed to the Node
 //! server, which runs as a child on a private port until its parts are moved here one by one.
 //!
 //! Environment: `NOW_PORT` (public port), `NOW_ROOT` (folder holding `public/` and `server.js`, default: the
 //! folder above this binary's), `NOW_NODE` (Node interpreter; unset or empty when the Mac has none).
 
+mod ai;
+mod catalog;
 mod http;
+mod json;
 mod node;
 mod statics;
+mod upstream;
 
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -22,6 +26,7 @@ struct App {
     root: PathBuf,
     public: PathBuf,
     node: Arc<Node>,
+    ai: ai::Ai,
 }
 
 fn main() {
@@ -39,7 +44,7 @@ fn main() {
     };
     node::stop_child_on_exit();
     let node = Node::start(node_path, root.clone(), port);
-    let app = Arc::new(App { public: root.join("public"), root, node });
+    let app = Arc::new(App { public: root.join("public"), root, node, ai: ai::Ai::new(port) });
     eprintln!("now-server: http://localhost:{port} (files from {})", app.root.display());
 
     for conn in listener.incoming() {
@@ -75,6 +80,9 @@ fn handle(app: &App, mut client: TcpStream) -> io::Result<()> {
     client.set_read_timeout(None)?;
     let path = head.path().to_string();
 
+    if ai::is_ai_path(&path) {
+        return app.ai.handle(&head, &early_body, &mut client);
+    }
     if is_node_path(&path) {
         if path == "/api/ping" && !app.node.present() {
             let body = format!("{{\"ok\":true,\"pid\":{},\"ready\":true,\"engine\":\"rust\",\"node\":false}}", std::process::id());
@@ -85,9 +93,9 @@ fn handle(app: &App, mut client: TcpStream) -> io::Result<()> {
     serve_file(app, &mut client, &path)
 }
 
-/// Routes still answered by Node: the API, the AI port and MCP. Everything else is a file of the dashboard.
+/// Routes still answered by Node: the rest of the API and MCP. Everything else is a file of the dashboard.
 fn is_node_path(path: &str) -> bool {
-    path.starts_with("/api/") || path.starts_with("/v1/") || path == "/v1" || path == "/mcp" || path.starts_with("/mcp/")
+    path.starts_with("/api/") || path == "/mcp" || path.starts_with("/mcp/")
 }
 
 fn serve_file(app: &App, client: &mut TcpStream, path: &str) -> io::Result<()> {
@@ -148,8 +156,11 @@ mod tests {
 
     #[test]
     fn routes() {
-        for p in ["/api/state", "/api/ping", "/v1/models", "/v1/chat/completions", "/mcp", "/api/ai/live"] {
+        for p in ["/api/state", "/api/ping", "/mcp"] {
             assert!(is_node_path(p), "{p}");
+        }
+        for p in ["/v1", "/v1/models", "/v1/chat/completions", "/api/ai", "/api/ai/live"] {
+            assert!(super::ai::is_ai_path(p), "{p}");
         }
         for p in ["/", "/app.js", "/views/x.html", "/apix", "/mcpx", "/v10"] {
             assert!(!is_node_path(p), "{p}");

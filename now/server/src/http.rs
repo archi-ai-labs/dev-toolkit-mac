@@ -93,6 +93,94 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
+pub enum BodyError {
+    TooLarge,
+    Io(io::Error),
+}
+
+/// The request body: by Content-Length or chunked, at most `limit` bytes. Answers `Expect: 100-continue` first.
+pub fn read_body(stream: &mut (impl Read + Write), head: &Head, early: &[u8], limit: usize) -> Result<Vec<u8>, BodyError> {
+    if head.header("expect").is_some_and(|e| e.eq_ignore_ascii_case("100-continue")) {
+        stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n").map_err(BodyError::Io)?;
+    }
+    let chunked = head.header("transfer-encoding").is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
+    let mut buf = early.to_vec();
+    let mut chunk = [0u8; 16 * 1024];
+    let mut more = |buf: &mut Vec<u8>, stream: &mut dyn Read| -> Result<bool, BodyError> {
+        let n = stream.read(&mut chunk).map_err(BodyError::Io)?;
+        buf.extend_from_slice(&chunk[..n]);
+        Ok(n > 0)
+    };
+    if !chunked {
+        let len: usize = head.header("content-length").and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+        if len > limit {
+            return Err(BodyError::TooLarge);
+        }
+        while buf.len() < len {
+            if !more(&mut buf, stream)? {
+                return Err(BodyError::Io(io::ErrorKind::UnexpectedEof.into()));
+            }
+        }
+        buf.truncate(len);
+        return Ok(buf);
+    }
+    // Chunked: size line, data, CRLF; a zero size ends it (trailers are skipped).
+    let mut out = Vec::new();
+    let mut pos = 0;
+    loop {
+        let line_end = loop {
+            if let Some(i) = find(&buf[pos..], b"\r\n") {
+                break pos + i;
+            }
+            if buf.len() - pos > 1024 || !more(&mut buf, stream)? {
+                return Err(BodyError::Io(io::ErrorKind::InvalidData.into()));
+            }
+        };
+        let size_text = std::str::from_utf8(&buf[pos..line_end]).unwrap_or("").split(';').next().unwrap_or("").trim().to_string();
+        let size = usize::from_str_radix(&size_text, 16).map_err(|_| BodyError::Io(io::ErrorKind::InvalidData.into()))?;
+        pos = line_end + 2;
+        if size == 0 {
+            return Ok(out);
+        }
+        if out.len() + size > limit {
+            return Err(BodyError::TooLarge);
+        }
+        while buf.len() < pos + size + 2 {
+            if !more(&mut buf, stream)? {
+                return Err(BodyError::Io(io::ErrorKind::UnexpectedEof.into()));
+            }
+        }
+        out.extend_from_slice(&buf[pos..pos + size]);
+        pos += size + 2;
+    }
+}
+
+/// A response sent as it is made: head first, then chunks, then the end.
+pub struct Chunked<'a, W: Write> {
+    out: &'a mut W,
+}
+
+impl<'a, W: Write> Chunked<'a, W> {
+    pub fn start(out: &'a mut W, status: u16, content_type: &str) -> io::Result<Self> {
+        write!(out, "HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\nCache-Control: no-cache\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", reason(status))?;
+        out.flush()?;
+        Ok(Chunked { out })
+    }
+    pub fn send(&mut self, data: &[u8]) -> io::Result<()> {
+        if data.is_empty() {
+            return Ok(());
+        }
+        write!(self.out, "{:x}\r\n", data.len())?;
+        self.out.write_all(data)?;
+        self.out.write_all(b"\r\n")?;
+        self.out.flush()
+    }
+    pub fn finish(self) -> io::Result<()> {
+        self.out.write_all(b"0\r\n\r\n")?;
+        self.out.flush()
+    }
+}
+
 /// Percent-decoding as `decodeURIComponent` does it: `None` for a broken escape or bytes that are not UTF-8.
 pub fn decode(s: &str) -> Option<String> {
     let b = s.as_bytes();
@@ -137,7 +225,13 @@ fn reason(status: u16) -> &'static str {
         400 => "Bad Request",
         403 => "Forbidden",
         404 => "Not Found",
+        201 => "Created",
+        401 => "Unauthorized",
         405 => "Method Not Allowed",
+        409 => "Conflict",
+        413 => "Payload Too Large",
+        429 => "Too Many Requests",
+        504 => "Gateway Timeout",
         431 => "Request Header Fields Too Large",
         500 => "Internal Server Error",
         502 => "Bad Gateway",
@@ -199,6 +293,17 @@ mod tests {
         assert_eq!(rest, b"body");
         let mut empty: &[u8] = b"";
         assert!(read_head(&mut empty).unwrap().is_none());
+    }
+
+    #[test]
+    fn bodies() {
+        let h = parse_head(b"POST / HTTP/1.1\r\nContent-Length: 5").unwrap();
+        let mut s = std::io::Cursor::new(b"lo".to_vec());
+        assert_eq!(read_body(&mut s, &h, b"hel", 100).ok().unwrap(), b"hello");
+        assert!(matches!(read_body(&mut std::io::Cursor::new(vec![]), &h, b"", 4), Err(BodyError::TooLarge)));
+        let c = parse_head(b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked").unwrap();
+        let mut s = std::io::Cursor::new(b"3\r\nlo!\r\n0\r\n\r\n".to_vec());
+        assert_eq!(read_body(&mut s, &c, b"2;x=1\r\nhe\r\n", 100).ok().unwrap(), b"helo!");
     }
 
     #[test]

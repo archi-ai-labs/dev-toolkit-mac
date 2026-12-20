@@ -35,9 +35,15 @@ find_node() {
   return 1
 }
 
-# `--check`: in đường dẫn node sẽ dùng rồi thoát; thiếu node hoặc node cũ hơn 18.10 thì thoát 78.
+# `--check`: in đường dẫn server sẽ chạy (now-server, hoặc node khi chưa có bản Rust) rồi thoát;
+# không có now-server mà thiếu node hay node cũ hơn 18.10 thì thoát 78.
 # Dev Tools hỏi câu này trước khi bật server, để báo thiếu Node thay vì báo "server không lên".
 if [[ "${1:-}" == "--check" ]]; then
+  # Có server Rust thì không cần Node để lên: cổng AI (dịch, OpenRouter) chạy bằng Rust.
+  if [[ -x "$ROOT/bin/now-server" ]]; then
+    echo "$ROOT/bin/now-server"
+    exit 0
+  fi
   NODE="$(find_node)" || exit 78
   "$NODE" -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 18 || (a === 18 && b >= 10) ? 0 : 78)' || exit 78
   echo "$NODE"
