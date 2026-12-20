@@ -64,7 +64,7 @@ export default defineConfig({
         test: {
           name: 'domain',
           environment: 'node',
-          include: ['src/domain/**/*.test.ts', 'src/copy/**/*.test.ts', 'build/**/*.test.ts'],
+          include: ['src/domain/**/*.test.ts', 'src/core/**/*.test.ts', 'src/copy/**/*.test.ts', 'build/**/*.test.ts'],
         },
       },
       {
