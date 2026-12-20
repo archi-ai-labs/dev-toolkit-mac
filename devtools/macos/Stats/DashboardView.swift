@@ -1,12 +1,13 @@
 import AppKit
 
-/// Top of the Dev Buddy right-click menu: a header plus a CPU card and a RAM card.
+/// Top of the Dev Buddy right-click menu: a header plus a CPU card, a RAM card and a GPU card (load, temperatures, power).
 /// Drawn with AppKit only; semantic colours so it follows light/dark mode.
 /// Set the properties from the sampling timer: the view redraws itself, even while the menu is open.
 final class DashboardView: NSView {
     var cpu: CPUUsage? { didSet { needsDisplay = true } }
     var cpuHistory: [Double] = [] { didSet { needsDisplay = true } }
     var memory: MemoryInfo? { didSet { needsDisplay = true } }
+    var sensors: SensorReading? { didSet { needsDisplay = true } }
     var coreCount = ProcessInfo.processInfo.activeProcessorCount { didSet { needsDisplay = true } }
 
     private enum Layout {
@@ -16,8 +17,9 @@ final class DashboardView: NSView {
         static let headerHeight: CGFloat = 30
         static let cpuHeight: CGFloat = 116
         static let ramHeight: CGFloat = 118
+        static let gpuHeight: CGFloat = 92
         static let gap: CGFloat = 8
-        static var height: CGFloat { headerHeight + cpuHeight + gap + ramHeight + 8 }
+        static var height: CGFloat { headerHeight + cpuHeight + gap + ramHeight + gap + gpuHeight + 8 }
     }
 
     private enum Palette {
@@ -60,15 +62,17 @@ final class DashboardView: NSView {
         let cardWidth = bounds.width - Layout.pad * 2
         let cpuRect = NSRect(x: Layout.pad, y: Layout.headerHeight, width: cardWidth, height: Layout.cpuHeight)
         let ramRect = NSRect(x: Layout.pad, y: cpuRect.maxY + Layout.gap, width: cardWidth, height: Layout.ramHeight)
+        let gpuRect = NSRect(x: Layout.pad, y: ramRect.maxY + Layout.gap, width: cardWidth, height: Layout.gpuHeight)
         drawCPU(in: cpuRect)
         drawRAM(in: ramRect)
+        drawGPU(in: gpuRect)
     }
 
     // MARK: Header
 
     private func drawHeader() {
         let y: CGFloat = 8
-        text("CPU & RAM", at: NSPoint(x: Layout.pad + 2, y: y), font: .systemFont(ofSize: 13, weight: .bold))
+        text("CPU · RAM · GPU", at: NSPoint(x: Layout.pad + 2, y: y), font: .systemFont(ofSize: 13, weight: .bold))
         var info = L("\(coreCount) cores", "\(coreCount) nhân")
         if let memory { info += " · \(Fmt.gb(memory.total)) RAM" }
         text(info, rightAt: bounds.width - Layout.pad - 2, y: y + 1,
@@ -128,6 +132,36 @@ final class DashboardView: NSView {
             let rect = NSRect(x: inner.minX + column * (half + 8), y: bar.maxY + 10 + row * 19,
                               width: half - 8, height: 14)
             drawLegend(names[i], values[i], color: colors[i], in: rect)
+        }
+    }
+
+    // MARK: GPU card: load, then four small readings
+
+    private func drawGPU(in card: NSRect) {
+        drawCard(card)
+        let inner = card.insetBy(dx: Layout.inset, dy: Layout.inset)
+        let busy = sensors?.gpu
+        let level = Level.of(busy ?? 0)
+
+        drawTitle("GPU", symbol: "display", level: level, at: inner.origin)
+        drawBigPercent(busy.map(Fmt.percent) ?? "–", level: level, rightAt: inner.maxX, y: inner.minY - 4)
+
+        let bar = NSRect(x: inner.minX, y: inner.minY + 30, width: inner.width, height: 6)
+        drawStackedBar(in: bar, shares: [(busy ?? 0) / 100], colors: [Palette.accent(level)])
+
+        func deg(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))°" } ?? "–" }
+        let cells: [(String, String, Bool)] = [
+            (L("Chip", "Chip"), deg(sensors?.chipC), (sensors?.chipC ?? 0) >= 95),
+            ("GPU", deg(sensors?.gpuC), (sensors?.gpuC ?? 0) >= 95),
+            ("SSD", deg(sensors?.ssdC), (sensors?.ssdC ?? 0) >= 70),
+            (L("Power", "Điện"), sensors?.watts.map { String(format: "%.0f W", $0) } ?? "–", false),
+        ]
+        let w = inner.width / CGFloat(cells.count)
+        for (i, c) in cells.enumerated() {
+            let x = inner.minX + CGFloat(i) * w
+            text(c.0, at: NSPoint(x: x, y: bar.maxY + 8), font: .systemFont(ofSize: 10), color: .secondaryLabelColor)
+            text(c.1, at: NSPoint(x: x, y: bar.maxY + 21), font: .monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
+                 color: c.2 ? .systemRed : .labelColor)
         }
     }
 

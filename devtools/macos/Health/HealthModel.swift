@@ -10,7 +10,7 @@ struct HealthSample: Codable, Equatable {
     var bootTime: Double                // kern.boottime: swap counters restart with it
     var battery: Battery?
     var ssd: SSD?
-    var ssdError: String?               // why there is no SSD reading: "missing" (no smartctl) or "unreadable"
+    var ssdError: String?               // why there is no SSD reading: "unreadable" ("missing" in readings from before 1.22, made with smartctl)
     var swapUsed: Double                // bytes
     var swapTotal: Double
     var swapouts: Double                // bytes swapped out since boot (pages × page size)
@@ -22,8 +22,8 @@ struct HealthSample: Codable, Equatable {
     var topWrite: [Proc] = []           // by bytes written since the previous reading, not since the process started
     var skippedProcs = 0                // processes of other users (root…) that rusage cannot read without sudo
     var dockerMem: Double?              // bytes Docker Desktop gives its VM
-    var chargeLimit: Int?               // from `batt status`, when batt is installed
-    var missing: [String] = []          // tools that are not installed: "smartctl", "batt"
+    var chargeLimit: Int?               // System Settings › Battery limit; nil when off
+    var missing: [String] = []          // what could not be read: "chargeLimit" ("smartctl", "batt" before 1.22)
 
     struct Battery: Codable, Equatable {
         var maxCapacity: Int?           // %, as System Information shows it (system_profiler)

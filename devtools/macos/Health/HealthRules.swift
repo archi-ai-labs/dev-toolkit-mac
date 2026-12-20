@@ -225,10 +225,10 @@ enum HealthRules {
             let plugged = window(h, 2 * hour)
             if b.onAC, b.percent > t.chargeAbovePercent, plugged.count >= 2, last.ts - plugged[0].ts >= hour,
                plugged.allSatisfy({ $0.battery?.onAC == true }) {
-                let limit = last.chargeLimit.map { L(" (batt is set to \($0)%)", " (batt đang đặt \($0)%)") } ?? ""
+                let limit = last.chargeLimit.map { L(" (limit \($0)%)", " (giới hạn \($0)%)") } ?? ""
                 add("bat.limit", .warn, L("Battery at \(b.percent)% while plugged in for hours\(limit)", "Pin \(b.percent)% dù cắm sạc liên tục\(limit)"),
-                    L("The charge limit is not working. Check batt or AlDente; keep about 80% when plugged in for long.",
-                      "Giới hạn sạc không hoạt động. Mở batt hoặc AlDente kiểm tra; giữ khoảng 80% khi cắm lâu."))
+                    L("The charge limit is not working. Set it in System Settings › Battery; keep about 80% when plugged in for long.",
+                      "Giới hạn sạc không hoạt động. Đặt trong Cài đặt hệ thống › Pin; giữ khoảng 80% khi cắm lâu."))
             }
         }
 

@@ -222,8 +222,7 @@ enum HealthCLI {
                                         + " độ mòn 30 ngày qua: chưa đủ dữ liệu"))
             }
         } else {
-            out.append("SSD   " + (s.ssdError == "missing" ? L("smartctl not installed (brew install smartmontools)", "chưa cài smartctl (brew install smartmontools)")
-                                                       : L("smartctl could not read disk0", "smartctl không đọc được disk0")))
+            out.append("SSD   " + L("could not read the SSD", "không đọc được SSD"))
         }
         var m = "RAM   swap \(gb(s.swapUsed / gib))/\(gb(s.swapTotal / gib))"
         if let f = s.memFreePercent { m += " · " + L("memory free \(f)%", "bộ nhớ trống \(f)%") }
@@ -241,12 +240,8 @@ enum HealthCLI {
     }
 
     static func printFooter(_ s: HealthSample, store: HealthStore?) {
-        if s.missing.contains("smartctl") {
-            print(L("\nNo SSD numbers without smartctl. Install: brew install smartmontools", "\nThiếu smartctl nên không có số SSD. Cài: brew install smartmontools"))
-        }
-        if s.missing.contains("batt") {
-            print(L("\nbatt not found: charge limit skipped. Not needed with AlDente; to read it here: brew install batt",
-                    "\nKhông thấy batt: bỏ qua giới hạn sạc. Dùng AlDente thì không cần; muốn đọc từ đây: brew install batt"))
+        if s.missing.contains("chargeLimit") {
+            print(L("\nCharge limit: could not read it from macOS.", "\nGiới hạn sạc: không đọc được từ macOS."))
         }
         let n = store?.count(since: s.ts - HealthRules.day) ?? 0
         let agent = FileManager.default.fileExists(atPath: agentURL.path)

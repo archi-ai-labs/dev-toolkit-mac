@@ -341,6 +341,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var memory: MemoryInfo?
     var cpuHistory = History(capacity: 60) // 2 minutes at 2 s
     let dashboard = DashboardView()
+    // GPU load, temperatures and power (Stats/Sensors.swift): read off the main thread, only while the menu shows them.
+    lazy var sensors = SensorSampler()
+    let sensorQueue = DispatchQueue(label: "devtools.sensors", qos: .utility)
+
+    func sampleSensors() {
+        sensorQueue.async { [weak self] in
+            guard let self else { return }
+            let r = self.sensors.read()
+            DispatchQueue.main.async { self.dashboard.sensors = r }
+        }
+    }
 
     // Network + disk (Stats/SystemSampler.swift), sampled on the same timer (see closedEvery).
     var net: NetInfo?
@@ -991,6 +1002,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         dashboard.cpu = cpu
         dashboard.cpuHistory = cpuHistory.values
         dashboard.memory = memory
+        if dashboard.window?.isVisible == true { sampleSensors() }
         updateStatusImage()
         feedBuddy()
         if popover.isShown { pushStatsToPage() }
@@ -1237,6 +1249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func showMenu() {
         let m = NSMenu()
         sampleNetAndDiskIfStale()
+        sampleSensors()   // temperatures and power at once; GPU load from the next tick
         dashboardItem.menu?.removeItem(dashboardItem) // reuse the same view across menus
         m.addItem(dashboardItem)
         m.addItem(withTitle: L("Open Activity Monitor", "Mở Activity Monitor"), action: #selector(openActivityMonitor), keyEquivalent: "")

@@ -7,8 +7,8 @@
 # Re-run after editing index.html, *.swift, Stats/*.swift, Now/*.swift, DevToolsWidget.swift or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.21.0
-build=55
+version=1.23.1
+build=58
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -23,7 +23,7 @@ target=arm64-apple-macos14.0     # widget
 app_target=arm64-apple-macos26.0 # menu bar app: the clipboard translator uses the Translation framework
 
 # 0. CPU/RAM tests (Stats/, merged from MiniStats). Runs before anything touches the installed app.
-swiftc -O -target $target -o "$tmp/run-tests" "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here/Tests/main.swift"
+swiftc -O -target $target -o "$tmp/run-tests" "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here/Tests/main.swift"
 "$tmp/run-tests"
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
 swiftc -O -target $app_target -o "$tmp/run-clip-tests" "$here/Lang.swift" "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
@@ -40,8 +40,8 @@ swiftc -O -target $app_target -o "$tmp/run-release-tests" "$here"/Tools/ReleaseF
 swiftc -O -target $app_target -o "$tmp/run-usage-tests" "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
 "$tmp/run-usage-tests"
 
-# Mac Health rules (Health/HealthModel.swift, HealthRules.swift): made-up samples, no live system.
-swiftc -O -target $app_target -o "$tmp/run-health-tests" "$here/Lang.swift" "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here/Tests/Health/main.swift"
+# Mac Health rules (Health/HealthModel.swift, HealthRules.swift) and the SMART parser: made-up samples, no live system.
+swiftc -O -target $app_target -o "$tmp/run-health-tests" "$here/Lang.swift" "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here"/Health/HealthNative.swift "$here/Tests/Health/main.swift"
 "$tmp/run-health-tests"
 
 # Work mode (Tools/WorkMode.swift): display mode picking, saved values, root commands; made-up modes, no root, no display change.

@@ -3721,8 +3721,7 @@ function healthPaint(x) {
   const ssdEl = $('#hlSsd'), x2 = s.ssd;
   if (!x2) {
     ssdEl.dataset.lv = '';
-    ssdEl.querySelector('.hl-body').innerHTML = `<p class="help">${s.ssdError === 'missing'
-      ? `${L('Needs', 'Cần')} <code>brew install smartmontools</code>` : L('Unreadable', 'Không đọc được')}</p>`;
+    ssdEl.querySelector('.hl-body').innerHTML = `<p class="help">${L('Unreadable', 'Không đọc được')}</p>`;
   } else {
     const writeHigh = d.ssdPerDay != null && d.ssdPerDay > t.ssdWriteGBPerDay;
     ssdEl.dataset.lv = cardLv('ssd');
@@ -3755,7 +3754,6 @@ function healthPaint(x) {
 
   // Footer: readings, the agent, missing tools, limits.
   const hints = [];
-  if (s.missing?.includes('smartctl')) hints.push(`<code title="${L('SSD numbers', 'Số liệu SSD')}">brew install smartmontools</code>`);
   $('#hlFoot').innerHTML = `<span>${L(`${x.readings24h} readings/24 h`, `${x.readings24h} bản đo/24 giờ`)} · ${x.agent
     ? L(`every ${t.intervalMinutes} min`, `mỗi ${t.intervalMinutes} phút`) : `<b>${L('auto off', 'chưa tự đo')}</b>`}</span>${hints.map(h => `<span>· ${h}</span>`).join('')}<span class="sp"></span>`
     + (x.agent ? '' : `<button type="button" class="btn sm" id="hlInstall">${L('Turn on', 'Bật tự đo')}</button>`)
@@ -3768,8 +3766,6 @@ function healthPaint(x) {
 const HL_ACT = {
   battery: () => ({ label: L('Open Battery settings', 'Mở Cài đặt Pin'), msg: { open: 'battery' } }),
   activity: () => ({ label: L('Open Activity Monitor', 'Mở Activity Monitor'), msg: { open: 'activity' } }),
-  batt: () => ({ label: L('Install batt in Terminal', 'Cài batt trong Terminal'), msg: { run: 'batt' } }),
-  smartctl: () => ({ label: L('Install smartctl in Terminal', 'Cài smartctl trong Terminal'), msg: { run: 'smartctl' } }),
   writers: () => ({ label: L('Show apps that write most', 'Xem app ghi nhiều nhất'), scroll: '#hlWrite' }),
   ram: () => ({ label: L('Show apps using most RAM', 'Xem app tốn RAM nhất'), scroll: '#hlRam' }),
 };
@@ -3841,18 +3837,16 @@ function hlMetrics(x) {
           : L('From the readings of the last weeks.', 'Tính từ các lần đo mấy tuần qua.'),
         normal: L('The lower the better.', 'Càng thấp càng tốt.') });
     }
-    const unknown = s.missing?.includes('batt'), lim = s.chargeLimit, capAt = server ? 80 : t.chargeAbovePercent;
+    const unknown = s.missing?.includes('chargeLimit'), lim = s.chargeLimit, capAt = server ? 80 : t.chargeAbovePercent;
     m({ id: 'limit', group: 'bat', uses: ['personal', 'server'], name: L('Charge limit', 'Giới hạn sạc'),
       value: unknown ? L('Unknown', 'Chưa đọc được') : lim != null ? `${lim}%` : L('Not set', 'Chưa đặt'),
       lv: lim != null && lim <= capAt ? 'ok' : server && b.onAC ? 'warn' : 'info',
       what: L('The highest charge the Mac allows, so the battery does not sit at 100%.', 'Mức sạc cao nhất máy cho phép, để pin không nằm ở 100% lâu.'),
       normal: server ? L('50–80% for a Mac plugged in all the time: at 100% the battery swells.', '50–80% với máy cắm sạc suốt ngày: để 100% lâu pin dễ phồng.')
                      : L('Optimised charging on, or a limit of about 80%.', 'Bật Sạc pin tối ưu, hoặc giới hạn khoảng 80%.'),
-      hint: unknown ? L('Needs batt to read and set it.', 'Cần batt để đọc và đặt giới hạn.') : L('Set it to 80%.', 'Đặt về 80%.'),
-      fix: unknown ? [L('Dev Buddy reads the limit with batt. Press the button: Terminal opens, installs batt and sets 80% (it asks your Mac password once).', 'Dev Buddy đọc giới hạn qua batt. Bấm nút: Terminal mở, cài batt và đặt 80% (hỏi mật khẩu máy một lần).'),
-                     L('Already use AlDente? Set the limit there instead.', 'Đang dùng AlDente thì đặt giới hạn trong AlDente.')]
-        : [L('In Terminal: batt limit 80', 'Trong Terminal gõ: batt limit 80')],
-      act: unknown ? HL_ACT.batt() : HL_ACT.battery() });
+      hint: L('Set it to 80%.', 'Đặt về 80%.'),
+      fix: [L('System Settings › Battery › Charge Limit: 80%.', 'Cài đặt hệ thống › Pin › Giới hạn sạc: 80%.')],
+      act: HL_ACT.battery() });
   }
   if (z) {
     m({ id: 'worn', group: 'ssd', uses: ['personal'], name: L('SSD wear', 'SSD đã mòn'), value: `${z.percentUsed}%`, lv: z.percentUsed >= 80 ? 'warn' : 'ok',
@@ -4075,7 +4069,7 @@ function healthCharts(x) {
     const latest = have.length ? c.fmt(have[have.length - 1]) : '–';
     const head = `<figcaption>${c.title}<b>${latest}</b></figcaption>`;
     const need = c.kind === 'bar' ? 1 : 2;
-    if (have.length < need) return `<figure class="hl-chart">${head}<div class="hl-empty">${(c.key === 'written' || c.key === 'used') && !x.sample.ssd ? L('Needs smartctl', 'Cần smartctl') : L('Not enough data yet', 'Chưa đủ dữ liệu')}</div></figure>`;
+    if (have.length < need) return `<figure class="hl-chart">${head}<div class="hl-empty">${(c.key === 'written' || c.key === 'used') && !x.sample.ssd ? L('SSD unreadable', 'Không đọc được SSD') : L('Not enough data yet', 'Chưa đủ dữ liệu')}</div></figure>`;
     const W = 300, H = 92, n = slots.length, step = W / n;
     let lo, hi;
     if (c.kind === 'bar') { lo = 0; hi = Math.max(...have, c.limit ?? 0) * 1.1 || 1 }
