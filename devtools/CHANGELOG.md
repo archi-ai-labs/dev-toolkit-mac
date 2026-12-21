@@ -7,6 +7,42 @@ Notable changes to **Dev Buddy**, the macOS menu bar app in `devtools/`. Release
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.0] — 2026-12-21
+
+Send files to your other Macs, check a command before you run it, your habits in the panel, and a
+panel that says more with fewer words.
+
+### Added
+
+- **Send files between buddies.** Drop a file or folder on the buddy, pick another Mac, see how
+  long it takes, then send. Your own Macs on the same Tailscale account are trusted; other Macs on
+  the LAN can send only while you open a 10-minute window (buddy menu › Other buddies). Every file
+  still needs your yes within a minute, and a Mac sending for the first time shows its address and
+  a code you can check with the sender. Files are sealed end to end (Ed25519 identity, X25519 and
+  ChaCha20-Poly1305), land in Downloads with a SHA-256 check and macOS quarantine, and never
+  overwrite anything. Repeated failed connections from one address are blocked for 10 minutes.
+- **Dev › Commands.** Paste a shell command to see how risky it is, part by part. The same rules
+  warn when you select or copy a dangerous command anywhere, and make the buddy ask before typing
+  one.
+- **Dev › YouTube.** Subtitles of a video, timed, as cues or as plain text; copy them, save them as
+  TXT or SRT, or summarize them with the buddy's AI.
+- **Ports › Share on the internet.** A dev server on a public link through cloudflared, asked in a
+  macOS alert at each start.
+- **Personal › Habits.** Your habits (Nếp) in the panel, and in the chat: the buddy knows them and
+  can offer small changes, applied only when you press the button.
+- **About button** at the bottom of the rail, with a badge when an update is out. It replaces the
+  CPU/RAM summary.
+
+### Changed
+
+- **Fewer words, more icons.** Menu rows keep an icon, a short name and the current value; what a
+  row does shows when the pointer rests on it. In the panel, fixed explanations under fields and
+  beside switches fold into an ⓘ next to their label. Privacy notes stay in view.
+- **The buddy shows in screenshots, screen sharing and remote desktop.** Its own screenshots for
+  tasks still leave Dev Buddy, password managers and terminals out.
+- **Less memory and CPU while idle.** A kept panel stays in memory for 10 minutes after it closes,
+  not for ever, and the page clock runs only on the Timestamp tab while the panel shows.
+
 ## [1.26.0] — 2026-12-21
 
 Vietnamese voice, as an optional download. Nothing changes until you turn it on in
