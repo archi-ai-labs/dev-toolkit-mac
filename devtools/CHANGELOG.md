@@ -7,6 +7,44 @@ Notable changes to **Dev Buddy**, the macOS menu bar app in `devtools/`. Release
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.28.0] — 2026-12-22
+
+Message your other Macs and friends on the LAN, send files in one keystroke, and see how much room
+the buddy's data takes.
+
+### Added
+
+- **Messages between buddies.** The chat window now has two tabs: **Ask AI** and **Messages**.
+  Each Mac gets one conversation, kept on this Mac for 7 days. You can send words, files and emoji,
+  and react to a message with one of six emoji. Messages are sealed end to end, like files.
+- **A count on the buddy's shoulder** while messages wait, orange while a Mac asks to message you.
+  Click it, or the buddy, to read them. Nothing pops up when a message arrives.
+- **Messages that can't go yet wait** and are sent by themselves once the other Mac can be reached.
+- **Friends.** Mark a LAN Mac as a trusted friend. A friend can message you while your LAN is
+  closed; its files still need your yes. Your own Macs on Tailscale are friends already.
+- **Nicknames** for other Macs, seen on this Mac only. The Mac's own name still shows beside it.
+- **Around and Find buddies.** **Messages › Friends** lists the buddies around you. **Find
+  buddies** opens your LAN for 10 minutes and looks for 10 seconds.
+- **Quick send.** Press ⌃⇧F to send the files selected in Finder, or pick files when Finder is
+  not in front. Change the keys in Settings › Shortcuts. In Finder, right-click › Services ›
+  **Send to Another Buddy** does the same.
+- **Buddy data** in the buddy menu shows how much room the buddy's data takes and how much it grew
+  in a week. You are told once a week if it passes 1 GB or grows by more than 200 MB in a week.
+
+### Safety
+
+- A LAN Mac you have not let in cannot show you anything. Its messages wait in the list until you
+  say yes, and you see its address and code first. Each Mac can send at most 30 messages a minute.
+  After you say no, it cannot ask again for 10 minutes.
+- While the LAN is closed, only a friend's key gets past the greeting. Other Macs are cut off
+  without learning who this Mac is.
+- Message text is cleaned of hidden and right-to-left characters, and a message holds at most
+  4000 bytes. Only the six reaction emoji are accepted.
+
+### Fixed
+
+- Closing the LAN window no longer leaves the share port shut for your Macs on Tailscale.
+
 ## [1.27.0] — 2026-12-21
 
 Send files to your other Macs, check a command before you run it, your habits in the panel, and a
