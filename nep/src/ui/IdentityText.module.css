@@ -1,0 +1,11 @@
+/* The frame of the sentence, quieter than what fills it. */
+.fixed {
+  color: var(--color-pencil);
+  font-weight: 500;
+}
+
+/* What the user wrote: the person they are becoming, a built thing, so Mực tím. */
+.own {
+  color: var(--color-violet);
+  font-weight: 700;
+}

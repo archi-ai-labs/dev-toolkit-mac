@@ -1,0 +1,84 @@
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.link {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding-block: var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+
+.link:active {
+  background: color-mix(in srgb, var(--color-pencil) 8%, transparent);
+}
+
+/* Done today: a filled Mực tím circle with a check. Otherwise a hollow Chì ring. Centred on the first
+   line. */
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block-start: 2px;
+  border: 1.5px solid var(--color-pencil);
+  border-radius: var(--radius-full);
+}
+
+.markDone {
+  border-color: var(--color-violet);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+}
+
+.markPaused {
+  border-style: dashed;
+}
+
+.text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.sentence {
+  font: var(--text-body);
+  font-weight: 500;
+}
+
+.paused {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.chevron {
+  flex: none;
+  display: grid;
+  margin-block-start: 3px;
+  color: var(--color-pencil);
+}
+
+.resume {
+  flex: none;
+}

@@ -1,0 +1,56 @@
+/* Timeline geometry, SPEC §4 T1 at 390px. "06:30" is ~43px wide in Be Vietnam Pro 14px and needs a
+   44px time column; the spine sits 20px past it so a 28px icon badge clears the time by 6px and the
+   label by 8px (2026-10-25: the spine was at 56px for a 10px node). Coordinates are relative to the
+   content box (page x minus the 16px gutter), so the spine at page x80 is at 64px. */
+.timeline {
+  --tl-time-w: 44px; /* time column, page x16–60 */
+  --tl-spine-x: 64px; /* spine centre, page x80 */
+  --tl-label-x: 86px; /* entry label and habit label hit area start, page x102 */
+  --tl-habit-x: 88px; /* habit node and chain connector centre, page x104: 12px past the 12px curve */
+  --tl-habit-card-x: 103px; /* habit card's left edge, 3px clear of the 24px icon disc, page x119 */
+  --tl-habit-text-x: 110px; /* habit label and its lines, page x126 */
+  --tl-lines-max: 214px;
+
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* Chì on the sky (DaySky): a shade darker in light, so the time column reads on every colour. */
+  --color-pencil: var(--sky-pencil);
+}
+
+/* Every row draws its own spine segment, so special rows can restyle or drop it. --spine and
+   --spine-w set its colour and width: rows above the now line (.past) draw it as time gone by. */
+.item {
+  --spine: var(--color-spine);
+  --spine-w: 2px;
+  position: relative;
+}
+.item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--tl-spine-x) - var(--spine-w) / 2);
+  width: var(--spine-w);
+  background: var(--spine);
+  pointer-events: none;
+}
+.past {
+  --spine: var(--color-violet);
+  --spine-w: 3px;
+}
+/* The day starts at the first node, not above it. */
+.item:first-child::before {
+  top: 22px;
+}
+
+.dotted::before {
+  width: 0;
+  background: none;
+  border-left: var(--spine-w) dotted var(--spine);
+}
+
+.noSpine::before {
+  content: none;
+}

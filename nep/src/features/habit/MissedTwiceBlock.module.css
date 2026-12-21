@@ -1,0 +1,29 @@
+/* The Banner keeps its amber box; only its outer margin is tuned to where the block sits.
+   `> div` outweighs the Banner's own single-class margin whatever order the sheets load in. */
+.block > div {
+  margin-block: 0;
+}
+
+.content {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.text {
+  color: var(--color-amber-text);
+}
+
+/* On the timeline row the block shares the 218px habit column: Phụ size keeps it to 4 lines. */
+.row .text {
+  font: var(--text-meta);
+}
+
+.sheet .text {
+  font: var(--text-body);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

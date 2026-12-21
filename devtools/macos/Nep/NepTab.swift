@@ -1,0 +1,173 @@
+import AppKit
+import WebKit
+
+// The Habits tab: Nếp's own screens (Nep/ui, built by `npm run build:devbuddy` in nep/) in a web view laid over the
+// panel's content area, like the NOW view. The page is served from the app's files under nep-app://app/, so it has
+// an origin of its own and nothing else can read what it keeps. Its data goes through NepStore: the same file the
+// chat reads and changes, so a habit added in the chat shows here at once and a check-in made here is in the chat's
+// next answer.
+
+/// Serves Contents/Resources/nep-ui. Only files inside it, only GET; anything else is a 404.
+final class NepSchemeHandler: NSObject, WKURLSchemeHandler {
+    static let scheme = "nep-app"
+    static let start = URL(string: "nep-app://app/index.html")!
+    private let root: URL?
+
+    init(root: URL? = Bundle.main.resourceURL?.appendingPathComponent("nep-ui", isDirectory: true)) {
+        self.root = root?.standardizedFileURL
+    }
+
+    /// The file a URL stands for, or nil when it would leave the folder.
+    func file(for url: URL) -> URL? {
+        guard let root, url.scheme == Self.scheme, url.host == "app" else { return nil }
+        let path = url.path.isEmpty || url.path == "/" ? "/index.html" : url.path
+        let f = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
+        guard f.path.hasPrefix(root.path + "/") else { return nil }
+        return f
+    }
+
+    static func type(of f: URL) -> String {
+        switch f.pathExtension.lowercased() {
+        case "html": "text/html; charset=utf-8"
+        case "js": "text/javascript; charset=utf-8"
+        case "css": "text/css; charset=utf-8"
+        case "svg": "image/svg+xml"
+        case "png": "image/png"
+        case "woff2": "font/woff2"
+        case "woff": "font/woff"
+        case "json": "application/json"
+        default: "application/octet-stream"
+        }
+    }
+
+    func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+        guard let url = task.request.url, task.request.httpMethod ?? "GET" == "GET",
+              let f = file(for: url), let data = try? Data(contentsOf: f) else {
+            let r = HTTPURLResponse(url: task.request.url ?? Self.start, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: [:])!
+            task.didReceive(r); task.didReceive(Data()); task.didFinish()
+            return
+        }
+        let r = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                headerFields: ["Content-Type": Self.type(of: f), "Content-Length": "\(data.count)", "Cache-Control": "no-store"])!
+        task.didReceive(r)
+        task.didReceive(data)
+        task.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+}
+
+/// The page's storage calls (nep/src/platform/host.ts): {op: get|set|del|keys, key, value, prefix}.
+/// Replies {ok: true, value} or {ok: false, error}.
+@MainActor
+final class NepPageBridge: NSObject, WKScriptMessageHandlerWithReply {
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let store = NepHabits.store else { return replyHandler(["ok": false, "error": "no store"], nil) }
+        guard let d = m.body as? [String: Any], let op = d["op"] as? String else { return replyHandler(["ok": false, "error": "bad message"], nil) }
+        let key = d["key"] as? String ?? ""
+        do {
+            switch op {
+            case "get":
+                replyHandler(["ok": true, "value": store.value(key).map { $0 as Any } ?? NSNull()], nil)
+            case "set":
+                guard let value = d["value"] as? String, !key.isEmpty, key.count <= 200, value.utf8.count <= 100 * 1024 * 1024 else {
+                    return replyHandler(["ok": false, "error": "bad set"], nil)
+                }
+                try store.setValue(key, value)
+                replyHandler(["ok": true], nil)
+            case "del":
+                try store.removeValue(key)
+                replyHandler(["ok": true], nil)
+            case "keys":
+                replyHandler(["ok": true, "value": store.keys(prefix: d["prefix"] as? String ?? "")], nil)
+            default:
+                replyHandler(["ok": false, "error": "unknown op"], nil)
+            }
+        } catch let r as NepRefusal {
+            replyHandler(["ok": false, "error": r.code], nil)
+        } catch {
+            replyHandler(["ok": false, "error": error.localizedDescription], nil)
+        }
+    }
+}
+
+/// The web view of the tab: made when the tab opens, emptied and dropped soon after it closes (a page holds memory).
+@MainActor
+final class NepTab: NSObject, WKNavigationDelegate {
+    private(set) var web: WKWebView?
+    private var gen = 0
+    private var shown = false
+
+    override init() {
+        super.init()
+        NepHabits.store?.onChange = { [weak self] rev in self?.told(rev) }
+    }
+
+    /// Shows the tab in `box`, at `frame`. Replies false when there are no habits in this copy of the app.
+    func open(in box: NSView, frame: NSRect, above: NSView?) -> Bool {
+        guard NepHabits.store != nil, Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "nep-ui") != nil else { return false }
+        gen += 1
+        let v = web ?? make()
+        if v.superview !== box { v.removeFromSuperview(); box.addSubview(v, positioned: .above, relativeTo: above) }
+        v.frame = frame
+        v.isHidden = false
+        if v.url == nil || v.url?.scheme != NepSchemeHandler.scheme { v.load(URLRequest(url: NepSchemeHandler.start)) }
+        shown = true
+        return true
+    }
+
+    func close() {
+        guard let v = web else { return }
+        shown = false
+        v.isHidden = true
+        let g = gen
+        // Kept for a moment so switching back is quick; then the page and its memory go.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, g == self.gen, !self.shown, self.web === v else { return }
+            v.removeFromSuperview()
+            self.web = nil
+        }
+    }
+
+    private func make() -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        let ucc = WKUserContentController()
+        ucc.addScriptMessageHandler(NepPageBridge(), contentWorld: .page, name: "nep")
+        cfg.userContentController = ucc
+        cfg.setURLSchemeHandler(NepSchemeHandler(), forURLScheme: NepSchemeHandler.scheme)
+        let v = WKWebView(frame: .zero, configuration: cfg)
+        v.autoresizingMask = [.width, .height]
+        v.navigationDelegate = self
+        v.setValue(false, forKey: "drawsBackground")
+        web = v
+        return v
+    }
+
+    /// The chat changed the habits: the page reads them again, as it would for another tab.
+    private func told(_ rev: Int64) {
+        guard let v = web else { return }
+        v.evaluateJavaScript("window.nepHost && nepHost.rev(\(rev), 'real')")
+    }
+
+    /// Links out of the page open in the browser; the page itself stays on its own files.
+    func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url else { return decisionHandler(.cancel) }
+        if url.scheme == NepSchemeHandler.scheme || url.scheme == "about" { return decisionHandler(.allow) }
+        if url.scheme == "https" || url.scheme == "http" { NSWorkspace.shared.open(url) }
+        decisionHandler(.cancel)
+    }
+}
+
+/// Panel page → app, from the Habits tab of index.html: {open: true} shows the tab's view (replies whether it could),
+/// "close" hides it.
+final class NepViewBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onOpen: () -> Bool = { false }
+    var onClose: () -> Void = {}
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        if let d = m.body as? [String: Any], d["open"] as? Bool == true { return replyHandler(onOpen(), nil) }
+        if m.body as? String == "close" { onClose(); return replyHandler(true, nil) }
+        replyHandler(nil, "unknown")
+    }
+}

@@ -1,0 +1,14 @@
+.note {
+  font: var(--text-body);
+  color: var(--color-pencil);
+}
+
+.addHabit {
+  display: flex;
+  margin-block-start: var(--space-3);
+}
+
+.lifecycle {
+  display: flex;
+  margin-block-start: var(--space-6);
+}

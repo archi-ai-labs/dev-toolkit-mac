@@ -517,18 +517,19 @@ private struct OfferCard: View {
             Spacer(minLength: 6)
             if offer.state == .open {
                 Choice(L("Not now", "Thôi"), raised: theme != .glass) { take(offer.id, false) }
-                Choice(L("Change", "Đổi"), main: true) { take(offer.id, true) }
+                Choice(habit ? L("Apply", "Áp dụng") : L("Change", "Đổi"), main: true) { take(offer.id, true) }
             }
         }
         .font(.system(size: 13))
         .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 6)
         .background(theme == .warm ? Tone.solid : Tone.pill, in: RoundedRectangle(cornerRadius: theme.inner * 0.7, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: theme.inner * 0.7, style: .continuous).strokeBorder(offer.state == .open ? Tone.line : .clear))
-        .accessibilityElement(children: .contain).accessibilityLabel(L("Offered change", "Đề xuất đổi cài đặt"))
+        .accessibilityElement(children: .contain).accessibilityLabel(habit ? L("Offered change to your habits", "Đề xuất đổi thói quen") : L("Offered change", "Đề xuất đổi cài đặt"))
     }
 
+    private var habit: Bool { if case .habit = offer.change { true } else { false } }
     private var icon: String {
-        switch offer.state { case .open: "slider.horizontal.3"; case .done: "checkmark"; case .skipped: "minus"; case .failed: "exclamationmark.triangle" }
+        switch offer.state { case .open: habit ? "leaf" : "slider.horizontal.3"; case .done: "checkmark"; case .skipped: "minus"; case .failed: "exclamationmark.triangle" }
     }
     private var tint: Color {
         switch offer.state { case .open: Tone.accent; case .done: Tone.ok; case .skipped: Tone.quiet; case .failed: Tone.warn }

@@ -1,0 +1,376 @@
+/* Onboarding drawings. Each one plays once when it appears; only the small idle touches (stars, smoke,
+   the alarm clock, the waving arm, the dream cycle) repeat, and only while the screen waits for an
+   answer. Reduced motion shows the final frame. */
+
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.scene {
+  max-width: 340px;
+  margin-inline: auto;
+}
+
+/* A short phone keeps the field of each step above the fold: the drawing shrinks, centred. */
+@media (max-height: 700px) {
+  .scene {
+    max-height: 112px;
+  }
+}
+
+.tb {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.bt {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.sunRise {
+  animation: sunRise 1400ms var(--ease-out) both;
+}
+
+.moonFade {
+  animation: moonFade 1400ms ease-out both;
+}
+
+.popIn {
+  animation: popIn 360ms var(--ease-out) both;
+}
+
+/* A dream's place in O3's bubble; it slides over when another dream joins or leaves. */
+.dreamSlot {
+  transition: transform 320ms var(--ease-out);
+}
+
+.grow {
+  animation: grow 700ms var(--ease-out) 1500ms both;
+}
+
+.twinkle {
+  animation: twinkle 2.6s ease-in-out infinite;
+}
+
+.smoke {
+  animation: smoke 3.2s ease-out infinite;
+}
+
+.peek {
+  animation: peek 1600ms var(--ease-out) both;
+}
+
+.wiggle {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: wiggle 3s ease-in-out 800ms infinite;
+}
+
+.ring {
+  opacity: 0;
+  animation: ring 3s ease-in-out 800ms infinite;
+}
+
+.zz {
+  opacity: 0;
+  animation: zz 3s ease-out infinite;
+}
+
+/* The raised arm turns where it meets the grain. */
+.wave {
+  transform-box: view-box;
+  transform-origin: 127px 98px;
+  animation: wave 1.8s ease-in-out infinite;
+}
+
+/* Six dreams in turn, 1.5s each; the chips under the field light up on the same clock. */
+.cue {
+  opacity: 0;
+  animation: cue 9s infinite;
+}
+
+.drop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: drop 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.pulse {
+  animation: pulse 1.6s ease-out infinite;
+}
+
+.fillUp {
+  animation: fillUp 900ms var(--ease-out) both;
+}
+
+.confetti {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 180px;
+  pointer-events: none;
+}
+
+.piece {
+  animation: fall 2.4s ease-in both;
+}
+
+/* O2's day strip. Its label sits on the arrow drawn 8.5 units down the 40-unit-tall drawing. */
+.strip {
+  position: relative;
+}
+
+.stripPick {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.litRing {
+  animation: litRing 1.2s ease-out 2;
+  opacity: 0;
+}
+
+.stripLabel {
+  position: absolute;
+  inset-block-end: 78.75%;
+  max-inline-size: 70%;
+  overflow: hidden;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+  font: var(--text-small);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: labelIn 200ms ease-out both;
+}
+
+/* Near the sun or the moon the label leans inward, its arrow still under its own end. */
+.labelStart {
+  transform: translateX(-16px);
+}
+
+.labelEnd {
+  transform: translateX(calc(-100% + 16px));
+}
+
+@keyframes sunRise {
+  from {
+    transform: translateY(46px);
+  }
+}
+
+@keyframes moonFade {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0.15;
+  }
+}
+
+@keyframes popIn {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scale(0.2, 0);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes smoke {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.6);
+  }
+  30% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(1.2);
+  }
+}
+
+@keyframes peek {
+  from {
+    transform: translateY(30px);
+  }
+}
+
+@keyframes wiggle {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  66% {
+    transform: rotate(-12deg);
+  }
+  72% {
+    transform: rotate(11deg);
+  }
+  78% {
+    transform: rotate(-8deg);
+  }
+  84% {
+    transform: rotate(5deg);
+  }
+  90% {
+    transform: rotate(0);
+  }
+}
+
+@keyframes ring {
+  0%,
+  60%,
+  92%,
+  100% {
+    opacity: 0;
+  }
+  68%,
+  86% {
+    opacity: 1;
+  }
+}
+
+@keyframes zz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(8px, -14px);
+  }
+}
+
+@keyframes wave {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(-16deg);
+  }
+}
+
+@keyframes cue {
+  0%,
+  15% {
+    opacity: 1;
+  }
+  17%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) rotate(-30deg);
+  }
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes fillUp {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes fall {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(170px) rotate(220deg);
+  }
+}
+
+@keyframes litRing {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes labelIn {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art *,
+  .confetti {
+    animation: none !important;
+  }
+
+  .dreamSlot {
+    transition: none;
+  }
+
+  .ring,
+  .zz,
+  .confetti,
+  .litRing {
+    display: none;
+  }
+
+  .stripLabel {
+    animation: none;
+  }
+
+  /* The first dream stands still. */
+  .cue {
+    opacity: 0;
+  }
+
+  .cueFirst {
+    opacity: 1;
+  }
+}

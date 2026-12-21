@@ -1,0 +1,66 @@
+/* The away card: the suitcase tile and the stretch, "Tôi đi vắng" across, then two text buttons. The
+   reminder card (ReminderAskCard) reuses it. */
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  box-shadow: inset 0 0 0 1px var(--color-attention);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* An 18px drawing on a 32px Trang tile, as on the other cards of the tray. */
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--color-sheet);
+  color: var(--color-attention);
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.title {
+  margin: 0;
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.range {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+}
+
+.later {
+  color: var(--color-pencil);
+}
+
+/* The reminder card takes the same layout without the yellow rule: it asks, nothing is waiting. */
+.plain {
+  box-shadow: none;
+}
+
+.plain .foot {
+  justify-content: center;
+}
+
+.violet {
+  color: var(--color-violet);
+}

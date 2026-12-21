@@ -1,0 +1,145 @@
+.body {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.ios {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+/* A real instruction sequence, so the list keeps its own numbers in plain Mực. */
+.steps {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.steps li + li {
+  margin-top: var(--space-1);
+}
+
+.actions {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.actions > :first-child {
+  justify-self: stretch;
+  margin-bottom: var(--space-2);
+}
+
+/* The three parts of onboarding (welcome.path) on a gentle wave. After the dawn scene the line draws
+   itself left to right; each mark pops as the line reaches it (its --at), then a light runs along the
+   line every 4 s. A long name wraps inside its own column, balanced over its lines. */
+.path {
+  position: relative;
+  margin-top: var(--space-5);
+}
+
+/* From the first mark's centre to the last's: (100% - 2 gaps) / 6 is half a column. Scaled evenly, so it
+   is centred on the marks' 17px line whatever its height. */
+.wave {
+  position: absolute;
+  inset-block-start: 17px;
+  inset-inline: calc((100% - 2 * var(--space-2)) / 6);
+  display: block;
+  width: auto;
+  overflow: visible;
+  transform: translateY(-50%);
+  animation: drawWave var(--wave-ms) linear var(--wave-at) both;
+}
+
+.wave path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-violet) 50%, transparent);
+  stroke-width: 1.5px;
+  stroke-dasharray: 1px 6px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.runner {
+  fill: var(--art-lavender);
+}
+
+.pathSteps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--text-small);
+  color: var(--color-pencil);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.pathStep {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  animation: pathIn 300ms ease-out var(--at, 0ms) both;
+}
+
+.pathStep .pathMark {
+  animation: markPop 480ms cubic-bezier(0.3, 1.5, 0.5, 1) var(--at, 0ms) both;
+}
+
+.pathMark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--color-violet);
+  border-radius: var(--radius-full);
+  background: var(--color-sheet);
+  color: var(--color-violet);
+  font: var(--text-section);
+  font-variant-numeric: tabular-nums;
+}
+
+.pathStep:last-child .pathMark {
+  border-color: var(--art-leaf);
+  color: var(--art-leaf);
+}
+
+@keyframes drawWave {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes pathIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes markPop {
+  from {
+    transform: scale(0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave,
+  .pathStep,
+  .pathStep .pathMark {
+    animation: none;
+  }
+
+  .runner {
+    display: none;
+  }
+}

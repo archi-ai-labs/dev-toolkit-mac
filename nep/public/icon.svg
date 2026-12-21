@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Nếp: one gạch phiếu group (four sides, then the diagonal) in Mực tím on Giấy.
+       Strokes lean and bow very slightly, like a careful hand; the group sits in the safe
+       centre so the maskable rasterisation keeps it whole. -->
+  <rect width="512" height="512" rx="112" fill="#F6F4FA"/>
+  <g fill="none" stroke="#5A3CB4" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M151 147 Q148 255 148 362"/>
+    <path d="M147 151 Q257 147 365 149"/>
+    <path d="M362 146 Q366 256 365 365"/>
+    <path d="M146 364 Q255 366 363 366"/>
+    <path d="M152 359 Q256 258 361 152"/>
+  </g>
+</svg>

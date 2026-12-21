@@ -343,6 +343,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The NOW tab: now/public/popover.html in its own web view, laid over the content area right of the rail.
     /// Created on first use, emptied (about:blank) whenever it is hidden so nothing polls while unseen.
     var nowWeb: WKWebView?
+    /// The Habits tab (Nep/NepTab.swift): Nếp's screens over the content area, beside the rail and the column.
+    lazy var nepTab = NepTab()
+    let nepViewBridge = NepViewBridge()
     static let railWidth: CGFloat = 56
     /// The page's second column (index.html: `grid-template-columns:56px 160px …`). The NOW view sits right of both.
     static let subnavWidth: CGFloat = 160
@@ -430,6 +433,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
+        ucc.addScriptMessageHandler(nepViewBridge, contentWorld: .page, name: "nepview")
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
         ucc.addScriptMessageHandler(youtubeBridge, contentWorld: .page, name: "youtube")
         ucc.addScriptMessageHandler(CommandBridge(), contentWorld: .page, name: "cmd")
@@ -512,6 +516,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         fillPopover()
         nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
+        nepViewBridge.onOpen = { [weak self] in self?.openNepTab() ?? false }
+        nepViewBridge.onClose = { [weak self] in self?.nepTab.close() }
 
         item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
         if let b = item.button {
@@ -743,6 +749,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func popoverDidClose(_ n: Notification) {
         logPopoverClose()
         closeNowView()
+        nepTab.close()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
         sleepPanelSoon()
     }
@@ -866,6 +873,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         old.navigationDelegate = nil
         nowGen += 1
         nowWeb?.removeFromSuperview(); nowWeb = nil
+        nepTab.close()
         popover.delegate = nil
         popover.contentViewController = nil
         popover = NSPopover()
@@ -926,6 +934,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                                          : CAMediaTimingFunction(controlPoints: 0.3, 0, 0.8, 0.15)
             v.animator().alphaValue = alpha
         }, completionHandler: then)
+    }
+
+    /// The Habits tab covers the content area right of the rail and the column, header included: Nếp draws its own.
+    func openNepTab() -> Bool {
+        guard let box = popover.contentViewController?.view else { return false }
+        let left = Self.railWidth + Self.subnavWidth
+        return nepTab.open(in: box, frame: NSRect(x: left, y: 0, width: box.bounds.width - left, height: box.bounds.height), above: web)
     }
 
     func makeNowWeb() -> WKWebView {
@@ -1584,13 +1599,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                          "op: [...document.querySelectorAll('#content, #\(tab), #\(tab) > *')].slice(0, 6).map(e => (e.id || e.className) + ':' + getComputedStyle(e).opacity + '/' + getComputedStyle(e).visibility + '/' + Math.round(e.getBoundingClientRect().top)), " +
                          "at: (document.elementFromPoint(500, 200)?.outerHTML || '').slice(0, 120), scroll: document.getElementById('content').scrollTop })"
                 w.evaluateJavaScript(js) { r, e in
-                    print("probe-tab:", r ?? e as Any, "· now view:", self.nowWeb.map { $0.isHidden ? "hidden" : "shown" } ?? "none")
-                    w.takeSnapshot(with: nil) { img, _ in
-                        if let png, let img, let tiff = img.tiffRepresentation,
-                           let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
-                            try? data.write(to: URL(fileURLWithPath: png))
+                    print("probe-tab:", r ?? e as Any, "· now view:", self.nowWeb.map { $0.isHidden ? "hidden" : "shown" } ?? "none",
+                          "· habits view:", self.nepTab.web.map { $0.isHidden ? "hidden" : "shown \($0.url?.absoluteString ?? "-")" } ?? "none")
+                    // The Habits tab draws in its own view over the page: that is the picture to keep, and the page
+                    // (rail and column) goes beside it as <png>-panel.png.
+                    func save(_ v: WKWebView, _ path: String?, then: @escaping () -> Void) {
+                        v.takeSnapshot(with: nil) { img, _ in
+                            if let path, let img, let tiff = img.tiffRepresentation,
+                               let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                                try? data.write(to: URL(fileURLWithPath: path))
+                            }
+                            then()
                         }
-                        exit(0)
+                    }
+                    if tab == "nep", let nep = self.nepTab.web {
+                        save(nep, png) { save(w, png?.replacingOccurrences(of: ".png", with: "-panel.png")) { exit(0) } }
+                    } else {
+                        save(w, png) { exit(0) }
                     }
                 }
             }
@@ -1607,7 +1632,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
         // devtools://work-mode: Settings › Work mode.
         if u.host == "work-mode" { DispatchQueue.main.async { [self] in openWorkSettings() }; return }
-        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
+        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "nep"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show(via: "url")

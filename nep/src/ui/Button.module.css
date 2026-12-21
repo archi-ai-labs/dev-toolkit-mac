@@ -1,0 +1,118 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--tap-min);
+  border-radius: var(--radius-md);
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-fill) var(--ease-out);
+}
+
+.button:active {
+  transform: scale(0.96);
+}
+
+.primary {
+  min-block-size: 52px;
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+  font: var(--text-section);
+}
+
+.secondary {
+  min-block-size: 52px;
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-sheet);
+  color: var(--color-violet);
+  border: 1px solid var(--color-violet);
+  font: var(--text-section);
+}
+
+/* 44px inline secondary (backfill answers, banner actions). */
+.sm {
+  min-block-size: var(--tap-min);
+  padding: var(--space-2) var(--space-4);
+  font: var(--text-body);
+  font-weight: 600;
+}
+
+/* No box: text aligns with the column edge; the hit area stays 44px. */
+.text {
+  justify-content: flex-start;
+  min-inline-size: var(--tap-min);
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-violet);
+  font: var(--text-body);
+  font-weight: 500;
+  text-align: start;
+}
+
+.block {
+  display: flex;
+  inline-size: 100%;
+}
+
+@media (hover: hover) {
+  .primary:hover {
+    background: color-mix(in srgb, var(--color-violet) 88%, var(--color-ink));
+  }
+
+  .secondary:hover {
+    background: color-mix(in srgb, var(--color-violet) 6%, var(--color-sheet));
+  }
+}
+
+/* Something is missing: still tappable, visibly not ready. */
+.primary[aria-disabled='true'],
+.primary[aria-disabled='true']:hover {
+  background: color-mix(in srgb, var(--color-violet) 42%, var(--color-paper));
+}
+
+.secondary[aria-disabled='true'],
+.secondary[aria-disabled='true']:hover {
+  background: var(--color-sheet);
+  color: color-mix(in srgb, var(--color-violet) 55%, var(--color-paper));
+  border-color: color-mix(in srgb, var(--color-violet) 40%, var(--color-paper));
+}
+
+.text[aria-disabled='true'] {
+  color: color-mix(in srgb, var(--color-violet) 55%, var(--color-paper));
+}
+
+.wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-inline-size: 100%;
+}
+
+.wrapBlock {
+  display: flex;
+  align-items: stretch;
+  inline-size: 100%;
+}
+
+.missing {
+  margin-block-start: var(--space-2);
+  font: var(--text-meta);
+  font-weight: 500;
+  color: var(--color-ink);
+  text-align: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: background-color var(--dur-fill) linear;
+  }
+
+  .button:active {
+    transform: none;
+  }
+}

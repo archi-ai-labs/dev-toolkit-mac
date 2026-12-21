@@ -1,0 +1,40 @@
+.body {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.note {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* No red in this product: an error is Mực, heavier than a hint. */
+.error {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.preview {
+  display: grid;
+  gap: var(--space-5);
+  margin-block-start: var(--space-5);
+}
+
+.previewText {
+  display: grid;
+  gap: var(--space-2);
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+
+.actions {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  margin-block-start: var(--space-5);
+}
+
+.preview .actions {
+  margin-block-start: 0;
+}

@@ -1,0 +1,41 @@
+/* Hôm nay's feel rating on the habit sheet (SPEC §14.4 T1b): a text button that reveals the group name
+   (Phụ, Chì) and three 44px violet secondary toggles. Violet is allowed: they concern a built habit. */
+
+.feel {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+/* Wraps on a narrow phone rather than squeezing the labels. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A little narrower than a plain secondary sm, so the three fit on one line from 375px. Scoped under
+   .choices so it wins over the Button module whatever order the stylesheets load in. */
+.choices .choice,
+.choices .pressed {
+  padding-inline: var(--space-3);
+}
+
+/* Pressed: a check before the word, a 2px edge and a faint fill; never colour alone. The inset ring
+   keeps the 1px border's box, so pressing never shifts the neighbours down. */
+.choices .pressed,
+.choices .pressed:hover {
+  background: color-mix(in srgb, var(--color-violet) 10%, var(--color-sheet));
+  box-shadow: inset 0 0 0 1px var(--color-violet);
+}
