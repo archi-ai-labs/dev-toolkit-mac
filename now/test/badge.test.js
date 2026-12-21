@@ -281,3 +281,14 @@ test('work.waiting: đếm phiên đang thức đã xong lượt, chờ người
     { id: 'd', title: 'd1', project: null, ccdId: null, host: 'openmausbot' },
   ]);
 });
+
+test('Ô Buddy: nét mặt và câu theo hạn mức tuần', async () => {
+  const { budMood, budLine } = await import('../public/lib/devtools-view.js');
+  const w = (projected, extra = {}) => ({ used: 48, resetsAt: Date.now() + 4 * 864e5, forecast: { known: true, projected, exhaustInMs: null, leftMs: 4 * 864e5 }, ...extra });
+  assert.equal(budMood(w(60)), 'happy');
+  assert.equal(budMood(w(100)), 'curious');
+  assert.equal(budMood({ ...w(150), forecast: { known: true, projected: 150, exhaustInMs: 2 * 864e5, leftMs: 4 * 864e5 } }), 'worried');
+  assert.equal(budMood({ used: 3, forecast: { known: false, reason: 'early' } }), 'sleepy');
+  assert.equal(budLine(null).tone, 'mute');
+  assert.equal(budLine({ ...w(150), forecast: { known: true, projected: 150, exhaustInMs: 2 * 864e5, leftMs: 4 * 864e5 } }).tone, 'warn');
+});

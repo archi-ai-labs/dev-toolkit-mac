@@ -1,0 +1,313 @@
+/* ---------- Screen ---------- */
+
+/* Fills the shell's main column so a pinned footer rests at the bottom even on short screens.
+   --free-bottom / --chrome-bottom come from AppShell; the fallbacks keep it right outside it. */
+.screen {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding-block-start: var(--space-3);
+}
+
+.noFooter {
+  padding-block-end: calc(var(--space-6) + var(--free-bottom, var(--inset-bottom)));
+}
+
+.header {
+  margin-block-end: var(--space-4);
+}
+
+.art {
+  margin-block-end: var(--space-3);
+}
+
+.title {
+  color: var(--color-ink);
+  outline: none;
+}
+
+.question {
+  font: var(--text-question);
+}
+
+.titleSize {
+  font: var(--text-title);
+}
+
+.lead {
+  margin-block-start: var(--space-2);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin-block-start: var(--space-5);
+}
+
+/* ---------- StepHeader ---------- */
+
+.stepHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 48px;
+}
+
+.headerButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--tap-min);
+  min-inline-size: var(--tap-min);
+  border-radius: var(--radius-sm);
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+/* The chevron's stroke, not its 24px box, lines up with the text column. */
+.back {
+  margin-inline-start: -6px;
+}
+
+.right {
+  justify-content: flex-end;
+}
+
+.progress {
+  flex: 1;
+  display: flex;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.segment {
+  flex: 1;
+  block-size: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+.segmentDone {
+  background: var(--color-ink);
+}
+
+/* Numbered steps (onboarding): 24px marks joined by a dotted line, as on O1. */
+.numbers {
+  align-items: center;
+  gap: 0;
+}
+
+.numberStep {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.numberStep + .numberStep {
+  flex: 1;
+}
+
+.numberLine {
+  flex: 1;
+  min-inline-size: var(--space-3);
+  margin-inline: var(--space-2);
+  border-block-start: 1.5px dotted color-mix(in srgb, var(--color-violet) 50%, transparent);
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1.5px solid var(--color-violet);
+  border-radius: var(--radius-full);
+  background: var(--color-paper);
+  color: var(--color-violet);
+  font: var(--text-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.numberLast {
+  border-color: var(--art-leaf-deep);
+  color: var(--art-leaf-deep);
+}
+
+.numberDone {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--color-violet) 22%, var(--color-paper));
+  color: var(--color-violet);
+}
+
+.numberNow {
+  border-color: var(--color-violet);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* ---------- PinnedFooter ---------- */
+
+/* Bleeds into the gutters so content never shows beside it while scrolling underneath. */
+.footer {
+  position: sticky;
+  inset-block-end: var(--chrome-bottom, 0px);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-start: var(--space-5);
+  margin-inline: calc(-1 * var(--gutter));
+  padding: var(--space-3) var(--gutter) calc(var(--space-3) + var(--free-bottom, var(--inset-bottom)));
+  background: var(--color-paper);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.footer.footerStatic {
+  position: static;
+}
+
+/* ---------- RowButton ---------- */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding-block: var(--space-3);
+  border-radius: var(--radius-sm);
+  text-align: start;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+
+.row:active {
+  background: color-mix(in srgb, var(--color-pencil) 8%, transparent);
+}
+
+.rowText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.rowLabel {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.rowSub {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.dim .rowLabel {
+  color: var(--color-pencil);
+}
+
+.chevron {
+  flex: none;
+  display: grid;
+  color: var(--color-pencil);
+}
+
+/* The page-item look of SheetPages: pressed, it shrinks a little instead of tinting. */
+.card {
+  min-block-size: 64px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.card:active {
+  background: var(--color-card);
+  transform: scale(0.98);
+}
+
+.card .chevron {
+  color: var(--color-violet);
+}
+
+.rowIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:active {
+    transform: none;
+  }
+}
+
+/* ---------- SectionHeading ---------- */
+
+.section {
+  font: var(--text-section);
+  color: var(--color-ink);
+  margin-block: var(--space-6) var(--space-2);
+}
+
+/* ---------- Banner ---------- */
+
+.banner {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+}
+
+.bannerText {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.amber {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-amber-bg);
+}
+
+.amber .bannerText {
+  color: var(--color-amber-text);
+}
+
+.bannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* ---------- EmptyState ---------- */
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  margin-block: var(--space-5);
+}
+
+.emptyText {
+  font: var(--text-body);
+  color: var(--color-pencil);
+}

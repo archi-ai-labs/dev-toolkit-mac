@@ -1,0 +1,471 @@
+/* Time box and label column line up with the home timeline (time right-aligned in 40px). */
+
+.content {
+  --time-col: 44px;
+  --icon-col: 24px;
+  /* Time, mark, then the name: prompts and panels line up with the name. */
+  --label-start: calc(var(--time-col) + var(--space-3) + var(--icon-col) + var(--space-3));
+}
+
+.editDayTools {
+  display: grid;
+  justify-items: start;
+  margin-top: var(--space-2);
+}
+
+.list {
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  /* scrollIntoView keeps the row clear of the pinned input area and the header. */
+  scroll-margin-top: var(--space-7);
+  scroll-margin-bottom: calc(var(--list-footer-h, 0px) + var(--space-6));
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink);
+  font: var(--text-body);
+  text-align: start;
+  cursor: pointer;
+}
+
+.time {
+  flex: 0 0 var(--time-col, 44px);
+  width: var(--time-col, 44px);
+  /* Centres a 14/20 line on the 16/24 label line. */
+  padding-top: 2px;
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: end;
+  color: var(--color-pencil);
+}
+
+.inverted {
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+/* A bookend without a time: "--:--" in a dashed box, Mực tím while O2 asks for that time. The border
+   takes 1px of the top padding, so the text stays on the other rows' line. */
+.noTime {
+  padding-top: 1px;
+  border: 1px dashed var(--color-spine);
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+
+.asked .noTime {
+  border-color: var(--color-violet);
+}
+
+/* A time just set from an answer shows in Mực tím for a moment, then settles back to Chì. */
+.flash {
+  animation: flash 600ms var(--ease-out);
+}
+
+.labelCol {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.label {
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* The row new entries go after: a 3px bar in the gutter, as on the rating pass. */
+.caretItem .row .label {
+  font-weight: 600;
+}
+
+.caretItem .row::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--space-2);
+  inset-inline-start: calc(-1 * var(--space-3));
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--color-violet);
+}
+
+.caretLine {
+  margin: 0;
+  padding: 0 0 var(--space-2) var(--label-start, 52px);
+  font: var(--text-meta);
+  color: var(--color-violet);
+}
+
+.panel {
+  padding: 0 0 var(--space-2) var(--label-start, 52px);
+  animation: reveal var(--dur-expand) var(--ease-out);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+}
+
+/* An open row's actions: five equal buttons, an icon over a short name, on a card the full width of the
+   row (back over the time column, as the editor). A move that cannot be made stays, dimmed. */
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0 calc(-1 * var(--label-start, 52px));
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+
+.tool {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-block-size: 56px;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-violet);
+  font: var(--text-small);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+
+.tool:active {
+  background: color-mix(in srgb, var(--color-violet) 12%, transparent);
+}
+
+.tool > span {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.toolDanger {
+  color: var(--color-danger);
+}
+
+.tool[aria-disabled='true'] {
+  color: color-mix(in srgb, var(--color-pencil) 45%, transparent);
+  cursor: default;
+}
+
+.tool[aria-disabled='true']:active {
+  background: transparent;
+}
+
+/* The editor takes the full width under the row, back over the time column: the seven day chips of
+   "Chọn ngày" need it to keep their tap size on a 360px phone. */
+.editor {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin-inline-start: calc(-1 * var(--label-start, 52px));
+  padding-top: var(--space-1);
+}
+
+.prompt {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0 0 var(--space-2) var(--label-start, 52px);
+  animation: reveal var(--dur-expand) var(--ease-out);
+}
+
+.promptText {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.promptHelp {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+/* The fix a prompt offers reads as the answer; "Giữ nguyên" steps back. Scoped under .prompt so it wins
+   over the text button's own weight and colour. */
+.prompt .suggest {
+  font-weight: 600;
+}
+
+.prompt .keep {
+  color: var(--color-pencil);
+}
+
+/* The end of the list: the count and its hint on the left, a small pill on the right (dimmed until 3
+   entries, its note under it). Wraps under the text only when there is no room beside it. */
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-block: var(--space-4) var(--space-5);
+}
+
+.endText {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+.count {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.hint {
+  margin: var(--space-1) 0 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.done {
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+/* The "+n" sheet: a group per part of the day, then Xong. */
+.chipSheet {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Sample days under a nearly empty day: four low tiles, two to a row, so they fit above the footer at
+   375x812 without scrolling. */
+.samples {
+  margin-block: var(--space-4) var(--space-5);
+}
+
+.samplesTitle {
+  margin: 0;
+  font: var(--text-section);
+  color: var(--color-ink);
+  outline: none;
+}
+
+.samplesLead {
+  margin: var(--space-1) 0 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.sampleGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+
+.sample {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 56px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  text-align: start;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.sample:active {
+  transform: scale(0.97);
+}
+
+.sampleIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-violet) 16%, transparent);
+  color: var(--color-violet);
+}
+
+.sampleName {
+  min-inline-size: 0;
+  font: var(--text-meta);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sample:active {
+    transform: none;
+  }
+}
+
+.footer {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Re-anchor dialog (edit-day delete with dependents). */
+
+.options {
+  display: grid;
+  margin-block: var(--space-2);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--check-hit);
+  font: var(--text-body);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.option .time {
+  padding-top: 0;
+}
+
+.radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-ink);
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes flash {
+  0%,
+  50% {
+    color: var(--color-violet);
+  }
+  100% {
+    color: var(--color-pencil);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .prompt,
+  .flash {
+    animation: none;
+  }
+}
+
+/* O2's day strip, above the list once both times are in. */
+.strip {
+  margin-top: var(--space-4);
+}
+
+/* The entry's activity mark between the time and the name, as on Ngày but smaller. */
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-sheet);
+  color: var(--color-pencil);
+}
+
+.bookendIcon {
+  border-color: var(--color-violet);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+}
+
+/* A row just added slides up into place. */
+.added {
+  animation: slideIn 280ms var(--ease-out) both;
+}
+
+/* A small spark by the count each time it grows. */
+.spark {
+  width: 14px;
+  height: 14px;
+  margin-inline-start: var(--space-1);
+  vertical-align: -2px;
+  fill: none;
+  stroke: var(--art-sun);
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: spark 900ms var(--ease-out) both;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes spark {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .added,
+  .spark {
+    animation: none;
+  }
+
+  .spark {
+    display: none;
+  }
+}

@@ -11,3 +11,4 @@ briefs/
 # Claude working files — local only, never published
 CLAUDE.md
 .claude/
+bin/now-server

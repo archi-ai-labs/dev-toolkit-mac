@@ -13,6 +13,8 @@ import Vision
     var openDecoded: (String) -> Void = { _ in }
     var translate: (String) -> Void = { _ in }
     var showChat: () -> Void = {}
+    /// Sends a file to a paired buddy (BuddyShare).
+    var sendFile: (URL) -> Void = { _ in }
     var onChange: () -> Void = {}
 
     private var book = ReminderBook(BuddySettings.reminders), due: Timer?
@@ -241,7 +243,7 @@ import Vision
             thing = .file(name: u.lastPathComponent, bytes: bytes, isText: isText); name = u.lastPathComponent
         }
         let decodable: Bool = if case .text(let s) = d { decodedKind(s) != nil } else { false }
-        let offers = DropAction.offers(for: thing, decodable: decodable)
+        let offers = DropAction.offers(for: thing, decodable: decodable, file: Self.fileOf(d) != nil)
         view?.react(.happy, for: 1.5)
         company?.answer(BuddyNotice(topic: nil, title: L("What shall I do with it?", "Làm gì với cái này?"), detail: name, button: "", place: .none,
                                     cue: .dropped, choices: offers.map(\.title)),
@@ -256,9 +258,16 @@ import Vision
         case (.ask, .file(let u)):
             guard let s = try? String(contentsOf: u, encoding: .utf8) else { return say(L("It is not plain text", "File này không phải chữ thường"), u.lastPathComponent) }
             ask(L("About the file \(u.lastPathComponent):", "Về file \(u.lastPathComponent):"), s)
-        case (.readText, .image(let img)): readText(img)
+        case (.readText, .image(let img, _)): readText(img)
         case (.hash, .file(let u)): hash(u)
+        case (.send, _): if let u = Self.fileOf(d) { sendFile(u) }
         default: break
+        }
+    }
+    private static func fileOf(_ d: BuddyDrop) -> URL? {
+        switch d {
+        case .file(let u), .image(_, let u?): u
+        default: nil
         }
     }
 
@@ -317,7 +326,7 @@ import Vision
     /// A walk along the bottom of its screen and back, when nothing else is going on: it steps, bobs and leans, the
     /// window moves with every frame of the screen, and the strip stays where it was.
     private func stroll() {
-        guard let panel, let view, allowed(.stroll) != nil, !view.quiet, stepper == nil, view.ticking, view.home == nil, !view.exercising,
+        guard let panel, let view, allowed(.stroll) != nil, !view.quiet, stepper == nil, view.ticking, view.home == nil, !view.exercising, !view.busy,
               chat?.shown != true, let area = panel.screen?.visibleFrame else { return planWalk(BuddyWalk.retry) }
         planWalk()
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
@@ -377,8 +386,16 @@ import Vision
     }
 
     /// Fed from how long the keyboard and mouse have been still: no permission, nothing read but the time.
+    private var night = NightOwl()
     private func checkWork() {
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        // Moping when left alone, and coffee after midnight, are wordless things like a stroll.
+        let lively = allowed(.stroll) != nil
+        view?.mopes = lively
+        if lively, view?.canYawn == true {
+            let c = Calendar.current, d = Date()
+            if night.due(day: c.ordinality(of: .day, in: .era, for: d) ?? 0, hour: c.component(.hour, from: d), idle: idle) { view?.lateNight() }
+        }
         guard streak.feed(idle: idle, now: now), BuddySettings.news, BuddySettings.topics.contains(.rest) else { return }
         let n = streak.minutes(now: now)
         company?.post(.stretch, title: L("\(n) minutes without a break", "Bạn làm liền \(n) phút rồi"),
@@ -397,7 +414,7 @@ import Vision
     }
 
     private func perch() {
-        guard let panel, let view, view.ticking, view.home == nil, stepper == nil, now >= perchPause else { return }
+        guard let panel, let view, view.ticking, view.home == nil, !view.busy, stepper == nil, now >= perchPause else { return }
         guard allowed(.perch) != nil, chat?.shown != true, let seat = seat(size: panel.frame.size) else { return comeHome() }
         guard perchedAt.map({ hypot($0.x - seat.x, $0.y - seat.y) > 2 }) ?? true else { return }
         if perchedAt == nil { company?.anchor = panel.frame.origin }   // the strip stays at its place while it sits up there

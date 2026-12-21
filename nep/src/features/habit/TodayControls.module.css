@@ -1,0 +1,23 @@
+/* "Hôm nay": the one card on the main page with the day's own buttons. */
+.card {
+  padding: var(--space-4);
+  background: var(--color-card);
+  border-radius: var(--radius-md);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* "Hôm nay nghỉ" sits centred under the wide Đã làm. */
+.body .rest {
+  justify-self: center;
+  justify-content: center;
+  padding-inline: var(--space-3);
+}
+
+/* "Hôm nay làm nhiều hơn" while on: a check before the words and the heavier weight, never colour alone. */
+.body .pressed {
+  font-weight: 600;
+}

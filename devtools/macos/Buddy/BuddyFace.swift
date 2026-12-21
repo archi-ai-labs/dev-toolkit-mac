@@ -12,6 +12,12 @@ enum Mood: String, CaseIterable {
     case carried
     /// Out for a stroll, and the two moves it makes when you have worked a long time without a break (see Workout).
     case walking, pullUp, drinking
+    /// Thrown too hard: eyes rolling; then its back to you until you win it round with a biscuit (see Antics).
+    case dizzy, sulking, eating
+    /// Stroked on and on: giggling, then a sneeze. Poked in its sleep: a jump (see Antics).
+    case giggling, sneezing, startled
+    /// Hanging from the top of the screen; lying in the sun; asleep in your hand; left alone; a yawn; a full belly.
+    case hanging, basking, dozing, lonely, yawning, full
 }
 
 /// Every number the drawing needs. Moods are points in this space and the face glides between them.
@@ -57,6 +63,13 @@ struct FaceParams: Equatable {
     /// 1 = a glass of water at the mouth in the right hand. `sip`, 0...1, is how far it is tipped; set by `alive`.
     var glass: Double = 0
     var sip: Double = 0
+    /// How far the face is turned away: 1 shows only the back of the head. Sulking.
+    var away: Double = 0
+    /// 1 = spirals for eyes (dizzy); `roll`, radians, is how far they have turned. Set by `alive`.
+    var whirl: Double = 0
+    var roll: Double = 0
+    /// 1 = hanging from the edge of the screen, not from a bar: the bar is not drawn.
+    var ledge: Double = 0
 
     static func of(_ mood: Mood) -> FaceParams {
         switch mood {
@@ -78,6 +91,18 @@ struct FaceParams: Equatable {
         case .walking: FaceParams(lid: 0.1, pupil: 1.05, browRaise: 2, mouthWidth: 16, mouthOpen: 1.2, mouthCurve: 4.5, blush: 0.3, walk: 1)
         case .pullUp: FaceParams(lid: 0.34, lidTilt: -0.08, browRaise: -1, browTilt: -0.16, mouthWidth: 15, mouthOpen: 1, mouthCurve: -1.5, blush: 0.7, bar: 1)
         case .drinking: FaceParams(lid: 0.62, lowerLid: 0.2, browRaise: 2, mouthWidth: 8, mouthOpen: 3, mouthCurve: 0, blush: 0.3, glass: 1)
+        case .dizzy: FaceParams(lid: 0.22, pupil: 0.78, browRaise: 3, browSkew: 3, browTilt: 0.22, mouthWidth: 18, mouthOpen: 1.6, mouthCurve: -2.5, stretch: -0.02, arms: 0.3, whirl: 1)
+        case .sulking: FaceParams(lid: 0.4, lidTilt: -0.2, pupil: 0.9, browRaise: -3, browTilt: -0.3, mouthWidth: 12, mouthOpen: 1, mouthCurve: -3.5, blush: 0.45, away: 1)
+        case .eating: FaceParams(lid: 0.3, lowerLid: 0.36, pupil: 1.05, browRaise: 3, mouthWidth: 14, mouthOpen: 2.6, mouthCurve: 1.5, blush: 0.9, arms: 0.4)
+        case .giggling: FaceParams(lid: 0.72, lowerLid: 0.55, pupil: 1.05, browRaise: 5, browTilt: 0.12, mouthWidth: 24, mouthOpen: 6, mouthCurve: 7.5, blush: 1, arms: 0.85)
+        case .sneezing: FaceParams(lid: 0.5, lidTilt: 0.1, pupil: 0.9, browRaise: 6, browTilt: 0.2, mouthWidth: 14, mouthOpen: 5, mouthCurve: -0.5, blush: 0.6, stretch: 0.04, arms: 0.2)
+        case .startled: FaceParams(lid: -0.1, pupil: 0.55, browRaise: 10, mouthWidth: 12, mouthOpen: 8, mouthCurve: -1, stretch: 0.1, arms: 1)
+        case .hanging: FaceParams(lid: 0.04, pupil: 0.9, browRaise: 6, browTilt: 0.26, mouthWidth: 13, mouthOpen: 3.5, mouthCurve: -2, blush: 0.5, bar: 1, ledge: 1)
+        case .basking: FaceParams(lid: 1, lowerLid: 0.2, browRaise: 2, mouthWidth: 18, mouthOpen: 1.2, mouthCurve: 6, blush: 0.8, arms: 1, rest: 0.55)
+        case .dozing: FaceParams(lid: 1, browRaise: -1, mouthWidth: 8, mouthOpen: 2.4, mouthCurve: 0, blush: 0.4, arms: 0.2, held: 1)
+        case .lonely: FaceParams(lid: 0.38, lidTilt: 0.2, pupil: 1.05, browRaise: 3, browTilt: 0.32, mouthWidth: 10, mouthOpen: 1, mouthCurve: -3)
+        case .yawning: FaceParams(lid: 0.95, browRaise: 4, mouthWidth: 15, mouthOpen: 8.5, mouthCurve: 0, stretch: 0.07, arms: 1)
+        case .full: FaceParams(lid: 0.45, lowerLid: 0.3, browRaise: 1, mouthWidth: 17, mouthOpen: 1, mouthCurve: 3.5, blush: 0.85, stretch: -0.09, arms: 0.15)
         }
     }
 
@@ -88,6 +113,19 @@ struct FaceParams: Equatable {
         if walk > 0.02 { p.stride = sin(beat * 2 * .pi * Walking.cadence); p.flail = 0.22 * walk * p.stride }
         if bar > 0.02 { p.lift = Workout.lift(beat) }
         if glass > 0.02 { p.sip = Workout.sip(beat) }
+        if whirl > 0.5 { p.roll = -beat * 7 }
+        if mood == .eating, beat > 0 { p.mouthOpen = 1 + 2.4 * abs(sin(beat * 9)); return p }   // chewing
+        if mood == .giggling, beat > 0 {   // shaking with laughter
+            p.mouthOpen = 4.5 + 2.5 * abs(sin(beat * 12)); p.stretch += 0.022 * sin(beat * 19); return p
+        }
+        if mood == .full, beat >= Antics.burpAt, beat < Antics.burpAt + 0.45 { p.mouthOpen = 6; p.mouthWidth = 11; p.lid = 0.8; p.stretch = -0.04; return p }   // burp
+        if mood == .yawning, beat > 0 { p.mouthOpen = 5 + 3.5 * min(1, beat / 0.8) * (beat > 1.9 ? max(0, (2.4 - beat) / 0.5) : 1); return p }
+        if mood == .sneezing {
+            // Ah... (eyes half shut, breath in, it rises), then choo: screwed shut, squashed down.
+            if beat < Sneeze.ah { p.lid = 0.45 + 0.3 * beat / Sneeze.ah; p.mouthOpen = 4 + 3 * beat / Sneeze.ah; p.stretch = 0.03 + 0.04 * beat / Sneeze.ah }
+            else { p.lid = 1; p.lowerLid = 0.3; p.browRaise = -2; p.browTilt = -0.1; p.mouthWidth = 17; p.mouthOpen = 2.4; p.mouthCurve = 0; p.stretch = -0.07; p.arms = 0.7 }
+            return p
+        }
         guard mood == .talking, beat > 0 else { return p }
         p.mouthOpen = Beat.mouth(beat); p.stretch += 0.006 * (p.mouthOpen - 1)
         return p
@@ -95,7 +133,7 @@ struct FaceParams: Equatable {
 
     private static let fields: [WritableKeyPath<FaceParams, Double>] = [
         \.lid, \.lowerLid, \.lidTilt, \.pupil, \.browRaise, \.browSkew, \.browTilt, \.mouthWidth, \.mouthOpen, \.mouthCurve, \.blush, \.stretch, \.arms, \.rest, \.book, \.scratch, \.ear, \.held,
-        \.walk, \.bar, \.glass,
+        \.walk, \.bar, \.glass, \.away, \.whirl, \.ledge,
     ]
 
     /// Moves a share `k` (0...1) of the way to `target`. Snaps when close, so a settled face stops redrawing.
@@ -132,13 +170,14 @@ enum Beat {
     static let page = 2.2, flip = 0.5
     /// Jumps of the eyes along a line, per second.
     static let glances = 1.8
-    static let acts: Set<Mood> = [.talking, .reading, .scratching, .itching, .pullUp, .drinking]   // .carried wants every frame; .walking too, for the bob of the window
+    static let acts: Set<Mood> = [.talking, .reading, .scratching, .itching, .pullUp, .drinking, .eating, .giggling]   // .carried wants every frame; .walking too, for the bob of the window
     /// Seconds since the mood began, in steps. While a page lies still, so does this.
     static func at(_ mood: Mood, _ t: Double) -> Double {
         switch mood {
         case .talking: (t * 10).rounded(.down) / 10
         case .carried: (t * 30).rounded(.down) / 30
-        case .scratching, .itching, .walking, .pullUp, .drinking: (t * 15).rounded(.down) / 15
+        case .scratching, .itching, .walking, .pullUp, .drinking, .eating, .giggling, .sneezing, .full, .yawning: (t * 15).rounded(.down) / 15
+        case .dizzy: (t * 24).rounded(.down) / 24   // the eyes roll round
         case .reading: (t / page).rounded(.down) + (min(1, t.truncatingRemainder(dividingBy: page) / flip) * 8).rounded(.down) / 8
         default: 0
         }
@@ -150,6 +189,12 @@ enum Beat {
     }
     /// Along the line and back to the start of the next one, towards the page.
     static func line(_ t: Double) -> CGVector { CGVector(dx: -4.5 + 3 * (t * glances).rounded(.down).truncatingRemainder(dividingBy: 4), dy: -6) }
+}
+
+/// A sneeze: the breath in, then the sneeze itself.
+enum Sneeze {
+    /// Seconds of "ah...".
+    static let ah = 0.85
 }
 
 /// A stroll: steps, the bob of each step and the lean into it. The window itself is moved by BuddyLife.

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mascot ở Tổng quan AI: 3 hướng</title>
+<style>
+  :root{--bg:#1b1b1f;--card:#232328;--line:#34343b;--ink:#ececf0;--mute:#9a9aa6;--acc:#5fb8c2;--warn:#e0a24a;--ok:#5cc489}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;padding:28px}
+  h1{font-size:20px;margin:0 0 4px}
+  .lead{color:var(--mute);margin:0 0 24px;max-width:70ch}
+  .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;align-items:start}
+  @media (max-width:1100px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:640px){.row{grid-template-columns:1fr}}
+  .opt h2{font-size:14px;margin:0 0 2px}
+  .opt p.why{color:var(--mute);font-size:12.5px;margin:0 0 10px;min-height:3.6em}
+  .frame{width:300px;max-width:100%}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .next{margin-top:12px;height:120px;color:var(--mute);font-size:12.5px}
+  .next b{color:var(--ink);font-weight:600;display:block;margin-bottom:6px}
+  .say{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mute);margin-top:8px}
+  .say b{color:var(--ink)}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:none}
+  .buddy{background:url(shots/2026-12-16-buddy-cast-final.png) no-repeat;background-size:1100px auto;background-position:-6px -12px;width:214px;height:200px;transform-origin:0 0}
+  /* current */
+  .pix{height:138px;border-radius:9px;background:linear-gradient(#5a7fc0,#8fb1dd);position:relative;overflow:hidden;image-rendering:pixelated}
+  .pix::after{content:"";position:absolute;left:46%;bottom:6px;width:34px;height:58px;background:#9b8ad6;box-shadow:inset 0 -8px #7a6bb8, 0 -6px 0 -2px #2d2a3d}
+  .pix::before{content:"";position:absolute;left:12px;top:10px;width:22px;height:22px;border-radius:2px;background:#ffe27a;box-shadow:0 0 14px #ffe27a}
+  /* A */
+  .skyA{height:150px;border-radius:10px;background:#f0eee9;display:grid;place-items:center;overflow:hidden}
+  .skyA .buddy{transform:scale(.62);margin:0 0 -76px -70px}
+  .skyA .wrap{width:133px;height:124px}
+  .mood{font-size:11px;color:var(--mute);text-align:center;margin-top:6px}
+  /* B */
+  .big{display:flex;align-items:baseline;gap:8px}
+  .big .n{font:700 40px/1 ui-monospace,SFMono-Regular,monospace;color:#d58ae6}
+  .big .l{color:var(--mute);font-size:12.5px}
+  .bar{height:8px;border-radius:99px;background:#3a3a42;margin:10px 0 8px;overflow:hidden}
+  .bar i{display:block;height:100%;width:48%;background:linear-gradient(90deg,#e7a3ef,#c56be0)}
+  .line{font-size:12.5px;color:var(--ink)}
+  /* C */
+  .c{display:flex;gap:10px;align-items:center}
+  .c .wrap{width:64px;height:60px;flex:none;overflow:hidden;border-radius:12px;background:#f0eee9}
+  .c .buddy{transform:scale(.3)}
+  .bubble{position:relative;background:#2e2e35;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12.5px}
+  .bubble::before{content:"";position:absolute;left:-6px;top:50%;width:10px;height:10px;background:#2e2e35;border-left:1px solid var(--line);border-bottom:1px solid var(--line);transform:translateY(-50%) rotate(45deg)}
+  .bubble small{display:block;color:var(--mute);font-size:11.5px;margin-top:2px}
+  .tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 7px;color:var(--mute);margin-bottom:8px}
+  .tag.rec{border-color:var(--acc);color:var(--acc)}
+  footer{margin-top:28px;color:var(--mute);font-size:12.5px;max-width:80ch}
+</style>
+</head>
+<body>
+<h1>Mascot ở Tổng quan AI</h1>
+<p class="lead">Ô trên cùng bên trái của trang Tổng quan. Hiện là quản gia pixel trên nền trời, khác hẳn kiểu vẽ của 9 nhân vật Buddy. Ảnh nhân vật dưới đây là Màn Hình, cắt từ ảnh cũ nên nền sáng; bản thật nền theo giờ trong ngày.</p>
+
+<div class="row">
+  <section class="opt">
+    <span class="tag">Hiện tại</span>
+    <h2>Quản gia pixel</h2>
+    <p class="why">Nền trời theo giờ, nhân vật pixel. Lệch phong cách với Buddy; câu dưới khó hiểu ("bỏ phí 100%").</p>
+    <div class="frame">
+      <div class="card"><div class="pix"></div>
+        <div class="say"><i class="dot"></i><b>Fable</b> · dự phóng tuần này 0% — bỏ phí 100%</div></div>
+      <div class="card next"><b>Việc tiếp theo</b>Phiên “Section Popover” đang chờ bạn…</div>
+    </div>
+  </section>
+
+  <section class="opt">
+    <span class="tag rec">A · đề xuất</span>
+    <h2>Buddy thay quản gia</h2>
+    <p class="why">Đúng nhân vật anh chọn cho Buddy, nền dịu theo giờ. Nét mặt theo hạn mức: vui khi dư, lo khi sắp cạn, ngủ khi không dùng.</p>
+    <div class="frame">
+      <div class="card"><div class="skyA"><div class="wrap"><div class="buddy"></div></div></div>
+        <div class="say"><i class="dot"></i><b>Tuần này 48%</b> · đủ dùng tới lúc reset</div></div>
+      <div class="card next"><b>Việc tiếp theo</b>Phiên “Section Popover” đang chờ bạn…</div>
+    </div>
+  </section>
+
+  <section class="opt">
+    <span class="tag">B</span>
+    <h2>Bỏ mascot, chỉ số</h2>
+    <p class="why">Ô chỉ còn một con số chính và một câu. Gọn nhất, nhưng mất chút vui; số này đã có ở thẻ Hạn mức bên cạnh.</p>
+    <div class="frame">
+      <div class="card">
+        <div class="big"><span class="n">48%</span><span class="l">Claude · 7 ngày</span></div>
+        <div class="bar"><i></i></div>
+        <div class="line">Đủ dùng tới lúc reset (4 ngày 13 giờ)</div></div>
+      <div class="card next"><b>Việc tiếp theo</b>Phiên “Section Popover” đang chờ bạn…</div>
+    </div>
+  </section>
+
+  <section class="opt">
+    <span class="tag">C</span>
+    <h2>Buddy nhỏ nói một câu</h2>
+    <p class="why">Nhân vật nhỏ cạnh bong bóng nói tình hình. Ô thấp hơn nhiều, nhường chỗ cho Việc tiếp theo.</p>
+    <div class="frame">
+      <div class="card c"><div class="wrap"><div class="buddy"></div></div>
+        <div class="bubble">Tuần này dùng 48%, còn dư.<small>Reset sau 4 ngày 13 giờ</small></div></div>
+      <div class="card next" style="height:210px"><b>Việc tiếp theo</b>Phiên “Section Popover” đang chờ bạn…</div>
+    </div>
+  </section>
+</div>
+
+<footer>A và C cần app vẽ sẵn nhân vật Buddy (đúng con anh chọn, đúng nét mặt) rồi đưa sang trang NOW; trên trình duyệt thường thì hiện hình mặc định. B chỉ sửa trang NOW.</footer>
+</body>
+</html>

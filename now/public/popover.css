@@ -76,6 +76,23 @@ body.dt-body {
 /* ── Quản gia và thanh hạn mức ─────────────────────────────────────────────────────────────── */
 /* Khung cảnh quản gia giữ nền trời của nó: đó là nhân vật của NOW, không phải một thẻ số. */
 .dt-hero.mb-wrap { width: auto; padding: 12px 13px 12px; gap: 10px; overflow: hidden; }
+/* Ô Buddy: nhân vật người dùng chọn đứng trên nền dịu đổi theo giờ, câu hạn mức bên dưới. */
+.dt-bud { padding: 12px 13px; display: flex; flex-direction: column; gap: 10px; }
+.dt-bud-stage {
+  height: 150px; border-radius: 10px; display: grid; place-items: end center; overflow: hidden;
+  background: radial-gradient(120% 95% at 50% 105%, var(--bud-glow) 0, var(--bud-sky) 70%);
+}
+.dt-bud.sky-dawn { --bud-sky: #f3e3d6; --bud-glow: #fbd3b0; }
+.dt-bud.sky-day { --bud-sky: #dde9f4; --bud-glow: #f4f7fb; }
+.dt-bud.sky-dusk { --bud-sky: #e9d9e8; --bud-glow: #f6c9b4; }
+.dt-bud.sky-night { --bud-sky: #232a3d; --bud-glow: #36425f; }
+.dt-bud-img { width: 136px; height: auto; display: block; margin-bottom: 2px; }
+.dt-bud-say { margin: 0; display: flex; gap: 7px; align-items: baseline; font-size: 12.5px; color: var(--mute); line-height: 1.4; }
+.dt-bud-say b { color: var(--text); font-weight: 600; }
+.dt-bud-say .dt-dot { align-self: auto; flex: none; transform: translateY(-1px); }
+.dt-bud-say.tone-ok { --tone-c: var(--ok, #2e8a4f); }
+.dt-bud-say.tone-warn { --tone-c: var(--warn, #b7700b); }
+.dt-bud-say.tone-mute { --tone-c: var(--faint); }
 /* Thanh hạn mức của NOW cần ngữ cảnh .mb-wrap cho màu bậc; bỏ nền, lề và bề rộng của nó. */
 .mb-wrap.dt-flat { width: auto; padding: 0; background: none; gap: 9px; }
 

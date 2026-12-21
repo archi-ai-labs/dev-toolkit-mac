@@ -10,8 +10,7 @@ enum HealthCollect {
             .map { "\($0)/\(name)" }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    /// Runs a tool and returns its output, also when it exits non-zero (smartctl does on Apple SSDs:
-    /// "GetLogPage failed", Apple drives keep no error log). Nil when it did not finish within `timeout`.
+    /// Runs a tool and returns its output, also when it exits non-zero. Nil when it did not finish within `timeout`.
     static func run(_ path: String, _ args: [String], timeout: Double = 3) -> Data? {
         let p = Process(), out = Pipe()
         p.executableURL = URL(fileURLWithPath: path); p.arguments = args
@@ -48,12 +47,14 @@ enum HealthCollect {
                              compressions: vmOK ? Double(vm.compressions) : 0,
                              memFreePercent: freeOK ? Int(free) : nil, ramTotal: Double(ram))
         s.battery = battery()
-        if let smartctl = tool("smartctl") {
-            if let ssd = ssd(smartctl) { s.ssd = ssd } else { s.ssdError = "unreadable" }
-        } else {
-            s.missing.append("smartctl"); s.ssdError = "missing"
+        if let ssd = NVMeSmart.read() { s.ssd = ssd } else { s.ssdError = "unreadable" }
+        if s.battery != nil {   // a Mac mini or Studio has no limit to read
+            switch ChargeLimitReader.read() {
+            case .limit(let v): s.chargeLimit = v
+            case .off: break
+            case .unknown: s.missing.append("chargeLimit")
+            }
         }
-        if let batt = tool("batt") { s.chargeLimit = chargeLimit(batt) } else { s.missing.append("batt") }
         if let docker = tool("docker") { s.dockerMem = dockerMem(docker) }
         return s
     }
@@ -96,39 +97,12 @@ enum HealthCollect {
         return b
     }
 
-    // MARK: SSD (smartctl -a -j disk0)
-
-    static func ssd(_ smartctl: String) -> HealthSample.SSD? {
-        guard let data = run(smartctl, ["-a", "-j", "disk0"]),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let n = root["nvme_smart_health_information_log"] as? [String: Any],
-              let used = n["percentage_used"] as? Int else { return nil }
-        let num = { (k: String) in (n[k] as? NSNumber)?.doubleValue }
-        return HealthSample.SSD(percentUsed: used, spare: n["available_spare"] as? Int ?? 100,
-                                spareThreshold: n["available_spare_threshold"] as? Int,
-                                unitsWritten: num("data_units_written") ?? 0, unitsRead: num("data_units_read") ?? 0,
-                                powerOnHours: num("power_on_hours") ?? 0, unsafeShutdowns: n["unsafe_shutdowns"] as? Int,
-                                mediaErrors: n["media_errors"] as? Int ?? 0, tempC: num("temperature"),
-                                powerCycles: n["power_cycles"] as? Int, criticalWarning: n["critical_warning"] as? Int,
-                                errorLogEntries: n["num_err_log_entries"] as? Int)
-    }
-
     static func dockerMem(_ docker: String) -> Double? {
         // Docker Desktop not running → docker exits with an error and no number.
         guard let d = run(docker, ["info", "--format", "{{.MemTotal}}"], timeout: 2),
               let t = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
               let v = Double(t), v > 0 else { return nil }
         return v
-    }
-
-    /// `batt status` prints a line like "Upper limit: 80%".
-    static func chargeLimit(_ batt: String) -> Int? {
-        guard let d = run(batt, ["status"], timeout: 2), let t = String(data: d, encoding: .utf8) else { return nil }
-        for line in t.split(separator: "\n") where line.lowercased().contains("limit") {
-            let digits = line.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }.filter { (1...100).contains($0) }
-            if let v = digits.first { return v }
-        }
-        return nil
     }
 
     // MARK: Processes (proc_pid_rusage: footprint and bytes written)

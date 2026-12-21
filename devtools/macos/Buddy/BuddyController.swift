@@ -8,6 +8,8 @@ enum BuddySettings {
     private static let d = UserDefaults.standard
     static var on: Bool { get { d.bool(forKey: "buddy.on") } set { d.set(newValue, forKey: "buddy.on") } }
     static var agent: Bool { get { d.bool(forKey: "buddy.agent") } set { d.set(newValue, forKey: "buddy.agent") } }
+    /// The first-steps talk was offered once. /start offers it again.
+    static var welcomed: Bool { get { d.bool(forKey: "buddy.welcomed") } set { d.set(newValue, forKey: "buddy.welcomed") } }
     /// `ChatProvider.pick`: the company and its model.
     static var provider: String {
         get {
@@ -119,7 +121,9 @@ enum BuddySettings {
         var picks: [Pick] = []
     }
     struct Pick: Identifiable, Equatable {
-        enum Act: Equatable { case use(String), login(CLITool), key, settings, tasksOn }
+        enum Act: Equatable { case use(String), login(CLITool), key, settings, tasksOn, tour(Tour) }
+        /// The first-steps talk: try a question, pick a look, connect an AI, or stop.
+        enum Tour: Equatable { case mac, look, ai, done }
         let id = UUID(); var label: String; var act: Act; var main = false
     }
     /// The small panel over the chat that picks the AI, its model and how hard it thinks.
@@ -452,7 +456,7 @@ enum BuddySettings {
             if !provider.needsKey { await checkHere(); if Task.isCancelled { return } }
         }
         if Task.isCancelled { return }
-        let (words, changes) = BuddyMarks.split(answer), offered = bad ? [] : changes
+        let (words, changes) = BuddyMarks.split(answer, habit: NepHabits.title), offered = bad ? [] : changes
         if let at { lines[at].text = words } else if !offered.isEmpty { say(.buddy, words); at = lines.count - 1 }
         if let at { lines[at].offers = offered.map { Offer(change: $0) } }
         // Only whole exchanges are remembered, so the next question never follows half an answer. The model sees its commands.
@@ -546,6 +550,7 @@ enum BuddySettings {
                 case let m?: onFocus?(m); reply(L("Focusing for \(m) minutes. The countdown is beside me; I keep tips for later.", "Tập trung \(m) phút. Đồng hồ ở cạnh mình, mẹo vặt để sau nhé."))
                 }
             case .offline: use("offline", said: text)
+            case .start: say(.me, text); welcome(again: true)
             case .help: say(.me, text); reply(OfflineAnswer.help)
             }
         case .use(let id): use(id, said: text)
@@ -659,6 +664,47 @@ enum BuddySettings {
         case .tasksOn:
             BuddySettings.agent = true; agentOn = true
             reply(L("Done. Just say what to do.", "Xong. Cứ nói việc cần làm."))
+        case .tour(let step): tour(step, from: p.id)
+        }
+    }
+
+    // MARK: First steps
+
+    /// Said once, the first time the chat opens on an empty page: what works right away, and one button for each next step.
+    func welcome(again: Bool = false) {
+        guard again || !BuddySettings.welcomed && lines.isEmpty && run == nil else { return }
+        BuddySettings.welcomed = true
+        reply(L("Hi, I'm \(look.character.name). I can tell you about this Mac right away, no AI needed.",
+                "Chào bạn, mình là \(look.character.name). Mình trả lời được về máy này ngay, chưa cần AI."),
+              picks: [Pick(label: L("How is my Mac?", "Xem máy thế nào"), act: .tour(.mac), main: true),
+                      Pick(label: L("Change character", "Đổi nhân vật"), act: .tour(.look)),
+                      Pick(label: L("Skip", "Bỏ qua"), act: .tour(.done))])
+    }
+
+    private func tour(_ step: Pick.Tour, from pick: Pick.ID) {
+        // A step is taken once: its buttons go, the words stay.
+        if let i = lines.lastIndex(where: { $0.picks.contains { $0.id == pick } }) { lines[i].picks = [] }
+        switch step {
+        case .mac:
+            say(.me, L("How is my Mac?", "Máy đang thế nào?"))
+            reply(OfflineAnswer.text(.status, readings(), lookups: Self.lookup))
+            nextStep()
+        case .look:
+            choosing = true
+            nextStep()
+        case .ai: setup()
+        case .done:
+            reply(L("Type / any time for commands. /start shows this again.", "Gõ / bất cứ lúc nào để xem lệnh. /start để xem lại phần này."))
+        }
+    }
+
+    /// Without an AI only simple questions get answers: say so once, with the way to connect one.
+    private func nextStep() {
+        if provider is OfflineProvider {
+            reply(L("To ask anything at all, connect an AI.", "Muốn hỏi gì cũng được thì kết nối một AI."),
+                  picks: [Pick(label: L("Connect an AI", "Kết nối AI"), act: .tour(.ai), main: true), Pick(label: L("Later", "Để sau"), act: .tour(.done))])
+        } else {
+            reply(L("Ask me anything, or press a question below. Type / for commands.", "Hỏi mình gì cũng được, hoặc bấm câu hỏi bên dưới. Gõ / để xem lệnh."))
         }
     }
     /// Tasks are planned by Claude with your Claude key, whichever AI you chat with.
@@ -918,7 +964,7 @@ enum BuddySettings {
             mode = .task
             return await plan(task, key)
         }
-        let (words, changes) = BuddyMarks.split(said), offered = bad ? [] : changes
+        let (words, changes) = BuddyMarks.split(said, habit: NepHabits.title), offered = bad ? [] : changes
         edit { $0.looking = false; $0.text = words; $0.offers = offered.map { Offer(change: $0) } }
         settle()
         if !bad, !said.isEmpty {
@@ -1026,6 +1072,7 @@ final class SavedMemory: AgentMemory {
     private(set) var company: BuddyCompany?
     /// Reminders, focus, finished commands, the clipboard, ports, moods, hats, petting, drops, strolls (BuddyLife.swift).
     private(set) var life: BuddyLife?
+    private var share: BuddyShare?
     var decodedKind: (String) -> String? = { _ in nil }
     var openDecoded: (String) -> Void = { _ in }
     var translate: (String) -> Void = { _ in }
@@ -1123,7 +1170,9 @@ final class SavedMemory: AgentMemory {
             instructions: BuddySettings.instructions, memory: BuddySettings.memory,
             settings: BuddyMind.settings(theme: BuddySettings.theme, size: BuddySettings.size, character: BuddySettings.look.character, strip: BuddySettings.info, items: BuddySettings.infoItems,
                                          style: BuddySettings.infoStyle, reminders: BuddySettings.news, topics: BuddySettings.topics),
-            state: BuddySettings.knowsMac ? company?.state() : nil)
+            state: BuddySettings.knowsMac ? company?.state() : nil,
+            // The habits go with "knows the Mac": off, the model is told nothing kept on this Mac.
+            habits: BuddySettings.knowsMac ? NepHabits.context() : nil)
     }
 
     /// A change the person approved under an answer. Only what `BuddyChange` lists, through the same setters as the menu.
@@ -1144,6 +1193,7 @@ final class SavedMemory: AgentMemory {
         case .remember(let f): BuddySettings.memory = BuddyMind.remember(f, in: BuddySettings.memory); onChange()
         case .forget(let f): BuddySettings.memory = BuddyMind.forget(f, in: BuddySettings.memory); onChange()
         case .theme(let t): set(theme: t)
+        case .habit(let offer, _): return NepHabits.take(offer: offer)
         }
         return nil
     }
@@ -1201,6 +1251,10 @@ final class SavedMemory: AgentMemory {
         l.translate = { [weak self] in self?.translate($0) }
         l.showChat = { [weak self] in self?.showChat(focus: true) }
         l.onChange = { [weak self] in self?.onChange() }
+        let s = BuddyShare(company: b)
+        s.onChange = { [weak self] in self?.onChange() }
+        l.sendFile = { [weak s] in s?.send($0) }
+        share = s
         c.remind = { [weak l] in l?.remind($0) }
         c.onFocus = { [weak l] in l?.focus(minutes: $0) }
         life = l
@@ -1247,7 +1301,7 @@ final class SavedMemory: AgentMemory {
         view?.setTicking(false); chat?.shown = false
         if let watcher { NotificationCenter.default.removeObserver(watcher) }
         NotificationCenter.default.removeObserver(self)
-        life?.stop(); company?.stop(); talk?.close(); panel?.close()
+        life?.stop(); share?.stop(); share = nil; company?.stop(); talk?.close(); panel?.close()
         life = nil; watcher = nil; company = nil; talk = nil; panel = nil; view = nil; chat = nil
     }
 
@@ -1330,6 +1384,7 @@ final class SavedMemory: AgentMemory {
             talk = t
         }
         chat.checkAccess(); chat.shown = true
+        chat.welcome()
         Task { await chat.checkHere() }
         placeChat()
         focus ? talk?.makeKeyAndOrderFront(nil) : talk?.orderFrontRegardless()
@@ -1442,7 +1497,9 @@ final class SavedMemory: AgentMemory {
             var out: [MenuSection] = [], go: [MenuEntry] = []
             if !chatOnly { go.append(action("chat", L("Chat", "Trò chuyện"), icon: "bubble.left") { $0.open(.talk) }) }
             if chat.agentOn, !BuddySettings.allowed.isEmpty {
-                go.append(action("forget", L("Forget what I may always do", "Quên các quyền đã cho"), icon: "hand.raised.slash", enabled: free) { _ in BuddySettings.allowed = [] })
+                var e = action("forget", L("Forget permissions", "Quên quyền đã cho"), icon: "hand.raised.slash", enabled: free) { _ in BuddySettings.allowed = [] }
+                e.hint = L("Forget what you let me always do; I ask again next time", "Quên những việc bạn cho tôi luôn làm; lần sau tôi hỏi lại")
+                go.append(e)
             }
             if !go.isEmpty { out.append(MenuSection(id: "go", entries: go)) }
             if !chatOnly {
@@ -1452,26 +1509,35 @@ final class SavedMemory: AgentMemory {
                     return e
                 }))
                 out.append(MenuSection(id: "show", title: L("Beside it", "Bên cạnh"), entries: [
-                    toggle("strip", L("Strip of numbers", "Dải số liệu"), BuddySettings.info, icon: "chart.bar", more: .strip) { $0.set(info: !BuddySettings.info) },
-                    toggle("news", L("Reminders", "Lời nhắc"), BuddySettings.news, icon: "bell", more: .reminders) { $0.set(news: !BuddySettings.news) },
+                    { var e = toggle("strip", L("Strip of numbers", "Dải số liệu"), BuddySettings.info, icon: "chart.bar", more: .strip) { $0.set(info: !BuddySettings.info) }
+                      e.hint = L("CPU, RAM and more in a strip beside the buddy", "CPU, RAM… trong một dải cạnh buddy"); return e }(),
+                    { var e = toggle("news", L("Reminders", "Lời nhắc"), BuddySettings.news, icon: "bell", more: .reminders) { $0.set(news: !BuddySettings.news) }
+                      e.hint = L("Small nudges beside the buddy: breaks, water, news you picked", "Lời nhắc nhỏ cạnh buddy: nghỉ, uống nước, tin bạn chọn"); return e }(),
                 ]))
                 // How much it does by itself, and quiet when you need it.
-                var calm = [MenuEntry(id: "energy", title: L("How lively", "Mức năng nổ"), detail: BuddySettings.energy.name, icon: "dial.medium", kind: .open(.energy))]
+                var calm = [MenuEntry(id: "energy", title: L("How lively", "Mức năng nổ"), detail: BuddySettings.energy.name, icon: "dial.medium",
+                                     hint: L("How often the buddy moves and speaks by itself", "Buddy tự đi lại và nói nhiều hay ít"), kind: .open(.energy))]
                 if let until = company?.snoozedUntil {
-                    calm.append(action("wake", L("Speak again (quiet until \(Self.clock(until)))", "Nói lại (đang im tới \(Self.clock(until)))"), icon: "speaker.wave.2") { $0.snooze(until: nil) })
+                    var e = action("wake", L("Speak again", "Nói lại"), icon: "speaker.wave.2") { $0.snooze(until: nil) }
+                    e.detail = Self.clock(until); e.hint = L("Quiet until \(Self.clock(until))", "Đang im tới \(Self.clock(until))")
+                    calm.append(e)
                 } else {
                     // One row: a click keeps quiet for the usual length, the arrow picks another.
                     let q = BuddySettings.quietMinutes
-                    calm.append(MenuEntry(id: "snooze", title: L("Quiet ", "Im lặng ") + BuddySettings.quietName(q), icon: "moon", more: .quiet,
+                    calm.append(MenuEntry(id: "snooze", title: L("Quiet ", "Im lặng ") + BuddySettings.quietName(q), icon: "moon",
+                                          hint: L("No speaking or reminders for a while; the arrow picks how long", "Không nói, không nhắc trong một lúc; mũi tên để chọn bao lâu"), more: .quiet,
                                           run: { [weak self] in self?.snooze(until: BuddySettings.quietEnd(q)) }))
                 }
                 if let until = life?.focusUntil {
                     let left = max(1, Int((until.timeIntervalSinceNow / 60).rounded(.up)))
-                    calm.append(action("focus.stop", L("Stop focusing (\(left) min left)", "Dừng tập trung (còn \(left) phút)"), icon: "timer") { $0.focus(minutes: nil) })
+                    var e = action("focus.stop", L("Stop focusing", "Dừng tập trung"), icon: "timer") { $0.focus(minutes: nil) }
+                    e.detail = L("\(left) min", "\(left) phút")
+                    calm.append(e)
                 } else {
                     // One click starts the usual length; the length is changed one row down, only when wanted.
                     let m = BuddySettings.focusMinutes
-                    calm.append(MenuEntry(id: "focus", title: L("Focus \(m) min", "Tập trung \(m) phút"), icon: "timer", more: .focus,
+                    calm.append(MenuEntry(id: "focus", title: L("Focus \(m) min", "Tập trung \(m) phút"), icon: "timer",
+                                          hint: L("The buddy keeps still and holds reminders until it ends", "Buddy đứng yên, giữ lời nhắc tới khi hết giờ"), more: .focus,
                                           run: { [weak self] in self?.focus(minutes: m) }))
                 }
                 if let n = life?.reminders.count, n > 0 {
@@ -1480,19 +1546,25 @@ final class SavedMemory: AgentMemory {
                 out.append(MenuSection(id: "calm", entries: calm))
             }
             var more = [
+                MenuEntry(id: "share", title: L("Other buddies", "Buddy khác"),
+                          detail: share.flatMap { $0.lanUntil != nil ? L("LAN open", "LAN mở") : nil },
+                          icon: "arrow.left.arrow.right",
+                          hint: L("Send files between Dev Buddies over Tailscale or the LAN; drop a file on the buddy", "Gửi file giữa các Dev Buddy qua Tailscale hoặc LAN; thả file vào buddy"),
+                          run: { [weak self] in self?.share?.openSettings() }),
                 action("looks", L("Change character…", "Đổi nhân vật…"), icon: "face.smiling", enabled: chat.run == nil) { $0.openLooks() },
                 MenuEntry(id: "theme", title: L("Look", "Giao diện"), detail: BuddyTheme.now.name, icon: "paintpalette", kind: .open(.theme)),
             ]   // the AI and model are chosen at the top of the chat
             if chat.provider.needsKey {
-                more.append(MenuEntry(id: "key", title: L("\(chat.provider.company) API key", "Khoá API \(chat.provider.company)"),
-                                      detail: chat.keyName ?? L("None chosen", "Chưa chọn"), icon: "key", kind: .open(.key)))
+                more.append(MenuEntry(id: "key", title: L("API key", "Khoá API"),
+                                      detail: chat.keyName ?? L("None", "Chưa có"), icon: "key",
+                                      hint: L("The \(chat.provider.company) key from your Vault the chat uses", "Khoá \(chat.provider.company) trong Két mà chat dùng"), kind: .open(.key)))
             }
             out.append(MenuSection(id: "more", entries: more))
             out.append(MenuSection(id: "end", entries: [
                 chatOnly ? action("clear", L("Clear this chat", "Xoá cuộc trò chuyện"), icon: "trash", enabled: free && !chat.lines.isEmpty) { $0.chat?.clear() }
                          : action("home", L("Move to the corner", "Về góc màn hình"), icon: "arrow.down.right.square") { $0.goHome() },
                 action("settings", L("Settings…", "Cài đặt…"), icon: "gearshape") { $0.openSettings() },
-                action("off", L("Turn the buddy off", "Tắt nhân vật"), icon: "power") { $0.set(on: false) },
+                action("off", L("Turn off", "Tắt buddy"), icon: "power") { $0.set(on: false) },
             ]))
             return out
         case .strip:
@@ -1560,8 +1632,9 @@ final class SavedMemory: AgentMemory {
             }), MenuSection(id: "focus.more", entries: [MenuEntry(id: "focus.hint", title: L("Other: /focus 40 in the chat", "Khác: gõ /focus 40"), icon: "keyboard", enabled: false)])]
         case .plans:
             let items = life?.reminders ?? []
-            return [MenuSection(id: "plans.list", title: L("Click one to remove it", "Bấm vào một lời hẹn để xoá"), entries: items.map { r in
+            return [MenuSection(id: "plans.list", entries: items.map { r in
                 MenuEntry(id: "plan." + r.id, title: r.what.isEmpty ? L("Reminder", "Lời hẹn") : r.what, detail: BuddyLife.when(Date(timeIntervalSince1970: r.at)), icon: "alarm",
+                          hint: L("Click to remove this reminder", "Bấm để xoá lời hẹn này"),
                           run: { [weak self] in self?.forget(r) })
             })]
         }

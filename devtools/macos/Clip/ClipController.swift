@@ -49,6 +49,7 @@ final class ClipController: NSObject {
     var onOpenVault: (() -> Void)?
     private var hotKey: HotKey?
     private var translateHotKey: HotKey?
+    private var speakHotKey: HotKey?
     private var lastTranslatePress: Date?
     private var isTranslating = false
     private lazy var grabber = SelectionGrabber(watcher: watcher)
@@ -124,7 +125,7 @@ final class ClipController: NSObject {
         bezel.onOpenVault = { [weak self] in self?.onOpenVault?() }
         bezel.hasVault = { !VaultStore.catalogSnapshot().isEmpty }
 
-        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?(); self?.onCopied?(text) }
+        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?(); self?.onCopied?(text); self?.warnCommand(text, selected: false) }
         watcher.isPaused = defaults.bool(forKey: Pref.paused)
         watcher.start()
 
@@ -177,19 +178,23 @@ final class ClipController: NSObject {
         translateHotKey = HotKey(id: 2, keyCode: translate.keyCode, modifiers: translate.carbonMods) { [weak self] in
             self?.translatePressed()
         }
+        let speak = HotkeyPrefs.binding(HotkeyPrefs.speak)
+        speakHotKey = nil
+        speakHotKey = HotKey(id: 3, keyCode: speak.keyCode, modifiers: speak.carbonMods) { [weak self] in
+            self?.speakPressed()
+        }
         bezel.setHold(modifiers: clip.nsMods, symbol: clip.symbol)
     }
 
-    /// Install `next` for `id` (`clip` or `translate`). If macOS rejects it, the previous chord is put back.
+    /// Install `next` for `id` (`clip`, `translate` or `speak`). If macOS rejects it, the previous chords are put back.
     func tryRebind(_ id: String, to next: HotkeyBinding) -> Bool {
-        let previousClip = HotkeyPrefs.binding(HotkeyPrefs.clip)
-        let previousTranslate = HotkeyPrefs.binding(HotkeyPrefs.translate)
+        let ours = [HotkeyPrefs.clip, HotkeyPrefs.translate, HotkeyPrefs.speak]
+        let previous = ours.map { ($0, HotkeyPrefs.binding($0)) }
         HotkeyPrefs.save(id, next)
         bindClipHotkeys()
-        let ok = id == HotkeyPrefs.clip ? hotKey != nil : translateHotKey != nil
+        let ok = id == HotkeyPrefs.clip ? hotKey != nil : id == HotkeyPrefs.translate ? translateHotKey != nil : speakHotKey != nil
         if !ok {
-            HotkeyPrefs.save(HotkeyPrefs.clip, previousClip)
-            HotkeyPrefs.save(HotkeyPrefs.translate, previousTranslate)
+            for (other, binding) in previous { HotkeyPrefs.save(other, binding) }
             bindClipHotkeys()
             return false
         }
@@ -308,6 +313,23 @@ final class ClipController: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { Paster.sendCommandV() }
     }
 
+    // MARK: Read aloud (⌃⇧S)
+
+    /// Reads the selected text aloud; pressed while it reads, it stops. Vietnamese uses the voice kit when it is
+    /// downloaded (Settings › Voice), anything else the macOS voice. The text goes nowhere but this Mac.
+    private func speakPressed() {
+        if NowSpeaker.shared.owner == "selection" { NowSpeaker.shared.stop(); return }
+        Task {
+            let source: String
+            do { source = try await grabber.grab() } catch {
+                translatePanel.showError((error as? TranslateError)?.message ?? "\(error)")
+                return
+            }
+            UsageLog.shared.log("hotkey.speak", ["len": UsageText.lengthBucket(source)])
+            NowSpeaker.shared.speak(source, owner: "selection")
+        }
+    }
+
     // MARK: Translate (⌃⇧T T)
 
     private func translatePressed() {
@@ -369,7 +391,7 @@ final class ClipController: NSObject {
             "translatable": offer != nil || (decoded == nil && TranslateOffer.translatable(text, target: targetLang.rawValue)),
             "autoOpen": decoded?.autoOpen ?? false, "via": selectionWatcher.lastVia,
         ])
-        guard let decoded else { return }
+        guard let decoded else { warnCommand(text, selected: true); return }
         if decoded.autoOpen {   // JSON or an object: nothing to think about, show it formatted at once
             translatePanel.showDecoded(source: text, decoded, takeKeys: false)
             return
@@ -377,6 +399,15 @@ final class ClipController: NSObject {
         let onTranslate: (() -> Void)? = offer.map { prose in { [weak self] in Task { await self?.translate(prose) } } }
         badge.show(text: text, label: decoded.kind, selectedAt: selectionWatcher.selectedAt, onTranslate: onTranslate) { [weak self] in
             self?.translatePanel.showDecoded(source: text, decoded)
+        }
+    }
+
+    /// A dangerous shell command, selected or just copied: the badge says so before it is pasted into a terminal.
+    /// Checked on this Mac only (CommandRisk); the command is not logged.
+    private func warnCommand(_ text: String, selected: Bool) {
+        guard text != badge.shownText, let d = CommandCheck.warning(text) else { return }
+        badge.show(text: text, label: d.kind, selectedAt: selected ? selectionWatcher.selectedAt : nil) { [weak self] in
+            self?.translatePanel.showDecoded(source: text, d)
         }
     }
 

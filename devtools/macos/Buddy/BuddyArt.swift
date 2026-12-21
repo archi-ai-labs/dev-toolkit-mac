@@ -52,9 +52,11 @@ enum BuddyArt {
         let p = look.character.face(mood).alive(mood, beat)
         return picture(scale: scale, look, shadow: true) { pen in
             // On the bar, the bar stays and the rest hangs below it, as in the window.
-            if p.bar > 0.02 { look.character.drawBar(pen, p) }
+            if p.bar > 0.02, p.ledge < 0.5 { look.character.drawBar(pen, p) }
             pen.c.saveGState(); pen.c.translateBy(x: 0, y: CGFloat(BuddyCharacter.hang(p)))
-            look.character.drawBehind(pen); look.character.drawBody(pen, p); look.character.drawFace(pen, mood, p, [gaze, gaze], 0); look.character.drawProps(pen, p, beat)
+            look.character.drawBehind(pen); look.character.drawBody(pen, p)
+            if p.away < 0.95 { look.character.drawFace(pen, mood, p, [gaze, gaze], 0) }   // its back to you: no face
+            look.character.drawProps(pen, p, beat)
             pen.c.restoreGState()
         }
     }
@@ -114,7 +116,11 @@ enum BuddyArt {
         private let stage = CALayer(), behind = CALayer(), body = CALayer(), front = CALayer(), props = CALayer(), hat = CALayer()
         /// `figure` holds the character and goes down while it hangs from the bar; `bar` stays where it is.
         private let figure = CALayer(), bar = CALayer()
-        private var barShown = -1.0, hung = 0.0
+        /// The small picture by the head (Emote), and which one it shows.
+        private let mark = CALayer()
+        private(set) var emote: Emote?
+        private var emoteToken = 0
+        private var barShown = -1.0, hung = 0.0, ledgeShown = false
         /// Room above the window for the hands, which reach up to the bar while the figure hangs lower.
         private static let reach: CGFloat = 16
         /// A hat for the day: sits on the top of whatever character is shown.
@@ -136,6 +142,8 @@ enum BuddyArt {
             behind.anchorPoint = CGPoint(x: hub.x / BuddyArt.size.width, y: hub.y / BuddyArt.size.height); behind.position = hub
             for l in [behind, body, front, props, hat] { figure.addSublayer(l) }
             stage.addSublayer(bar); stage.addSublayer(figure)
+            mark.bounds = CGRect(x: 0, y: 0, width: Emote.shown, height: Emote.shown)
+            root.addSublayer(mark)
             renew()
         }
 
@@ -150,6 +158,7 @@ enum BuddyArt {
             stir(false); stir(true)
             show(shown.mood, shown.params, gaze: shown.gaze, blink: shown.blink, beat: shown.beat)
             dress()   // the hat depends on who it is and the screen's scale, not on the pose
+            if let e = emote { CATransaction.begin(); CATransaction.setDisableActions(true); mark.contentsScale = scale; mark.contents = Emote.picture(e, scale: scale); mark.bounds.size = CGSize(width: e.points, height: e.points); mark.position = spot(e); CATransaction.commit() }
         }
 
         func show(_ mood: Mood, _ p: FaceParams, gaze: [CGVector], blink: Double, beat: Double = 0) {
@@ -170,7 +179,11 @@ enum BuddyArt {
             // Awake, only the piece with the face is drawn: it goes to the window server on every frame.
             let part = p.rest > 0 ? root.bounds : look.character.faceFrame
             if front.frame != part { front.frame = part }
-            front.contents = picture(scale: scale, look, part: part) { look.character.drawFace($0, mood, p, gaze, blink) }
+            // Turned away (sulking): the face slides to one side and narrows, and is gone when the back is to you.
+            let away = CGFloat(max(0, min(1, p.away)))
+            front.opacity = Float(max(0, min(1, (1 - away) * 3.2)))
+            front.transform = away < 0.005 ? CATransform3DIdentity : CATransform3DScale(CATransform3DMakeTranslation(-away * 30, 0, 0), 1 - away * 0.5, 1, 1)
+            front.contents = away > 0.95 ? nil : picture(scale: scale, look, part: part) { look.character.drawFace($0, mood, p, gaze, blink) }
             let held = [p.book, p.scratch, p.ear, beat, p.bar, p.lift, p.glass, p.sip]
             if BuddyCharacter.busy(p, left: false) {
                 if hold != held {
@@ -178,9 +191,10 @@ enum BuddyArt {
                     props.contents = picture(scale: scale, look, shadow: true) { look.character.drawProps($0, p, beat) }
                 }
             } else if !hold.isEmpty { hold = []; props.contents = nil }
-            if p.bar != barShown {
+            if p.bar != barShown || (p.ledge > 0.5) != ledgeShown {
+                ledgeShown = p.ledge > 0.5
                 barShown = p.bar
-                bar.contents = p.bar > 0.02 ? picture(scale: scale, look, shadow: true) { look.character.drawBar($0, p) } : nil
+                bar.contents = p.bar > 0.02 && p.ledge < 0.5 ? picture(scale: scale, look, shadow: true) { look.character.drawBar($0, p) } : nil
             }
             let down = BuddyCharacter.hang(p) * Double(BuddyArt.zoom)
             if down != hung { hung = down; figure.transform = CATransform3DMakeTranslation(0, -CGFloat(down), 0) }
@@ -241,6 +255,96 @@ enum BuddyArt {
                 a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
                 stage.add(a, forKey: "float")
             }
+        }
+
+        /// Where an emote sits for this character, in the window (y up): over the head, beside it, or by the cheek. Kept
+        /// inside the window.
+        func spot(_ e: Emote) -> CGPoint {
+            let who = look.character, half = e.points / 2
+            let p: CGPoint = switch e.spot {
+            case .crown: { let a = BuddyArt.place(CGPoint(x: 100, y: who.hat.at.y + 24)); return a }()
+            case .top: { let a = BuddyArt.place(CGPoint(x: 100, y: who.hat.at.y)); return CGPoint(x: a.x, y: a.y + 12) }()
+            case .side: { let a = BuddyArt.place(who.hat.at); return CGPoint(x: a.x + 18, y: a.y + 4) }()
+            case .cheek: { let a = BuddyArt.place(who.eyes[1]); return CGPoint(x: a.x + 20, y: a.y - 6) }()
+            }
+            return CGPoint(x: min(max(p.x, half + 2), BuddyArt.size.width - half - 2), y: min(max(p.y, half + 2), BuddyArt.size.height - half - 2))
+        }
+
+        /// Shows an emote, or takes it away (nil). One that does not last goes by itself after `Emote.life`.
+        /// `still` (Reduce Motion): it only fades in and out.
+        func show(emote e: Emote?, still: Bool) {
+            emoteToken += 1
+            let token = emoteToken
+            mark.removeAllAnimations()
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            emote = e
+            guard let e else { mark.contents = nil; CATransaction.commit(); return }
+            mark.contentsScale = scale
+            mark.contents = Emote.picture(e, scale: scale)
+            mark.bounds.size = CGSize(width: e.points, height: e.points)
+            mark.position = spot(e)
+            mark.opacity = 1
+            CATransaction.commit()
+            let start = CACurrentMediaTime()
+            let fadeIn = CABasicAnimation(keyPath: "opacity"); fadeIn.fromValue = 0; fadeIn.toValue = 1; fadeIn.duration = 0.18
+            mark.add(fadeIn, forKey: "in")
+            if !still {
+                let pop = CAKeyframeAnimation(keyPath: "transform.scale")
+                pop.values = [0.25, 1.18, 0.94, 1]; pop.keyTimes = [0, 0.55, 0.8, 1]; pop.duration = 0.32
+                mark.add(pop, forKey: "pop")
+                let a: CAAnimation
+                switch e.motion {
+                case .rise, .fall:
+                    let m = CABasicAnimation(keyPath: "transform.translation.y")
+                    m.fromValue = 0; m.toValue = e.motion == .rise ? 11 : -9; m.duration = Emote.life; m.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    m.fillMode = .forwards; m.isRemovedOnCompletion = false; a = m
+                case .pulse:
+                    let m = CABasicAnimation(keyPath: "transform.scale"); m.fromValue = 1; m.toValue = 1.16; m.duration = 0.28; m.autoreverses = true; m.repeatCount = .infinity
+                    m.beginTime = start + 0.32; a = m
+                case .shake:
+                    let m = CAKeyframeAnimation(keyPath: "transform.translation.x"); m.values = [0, -2.2, 2.2, -1.4, 1.4, 0]; m.duration = 0.32; m.repeatCount = .infinity; a = m
+                case .spin:
+                    let m = CABasicAnimation(keyPath: "transform.rotation.z"); m.fromValue = 0; m.toValue = -2 * Double.pi; m.duration = 1.1; m.repeatCount = .infinity; a = m
+                case .twinkle:
+                    let m = CABasicAnimation(keyPath: "transform.scale"); m.fromValue = 1; m.toValue = 0.82; m.duration = 0.26; m.autoreverses = true; m.repeatCount = .infinity
+                    m.beginTime = start + 0.32; a = m
+                case .bob:
+                    let m = CABasicAnimation(keyPath: "transform.translation.y"); m.fromValue = -1.5; m.toValue = 2.5; m.duration = 0.9; m.autoreverses = true; m.repeatCount = .infinity
+                    m.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut); a = m
+                case .jump:
+                    let m = CAKeyframeAnimation(keyPath: "transform.translation.y"); m.values = [0, 7, 0, 3, 0]; m.keyTimes = [0, 0.3, 0.55, 0.75, 1]; m.duration = 0.6; a = m
+                }
+                a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+                mark.add(a, forKey: "move")
+            }
+            guard !e.lasts else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Emote.life) { [weak self] in
+                guard let self, self.emoteToken == token else { return }
+                self.fadeEmote()
+            }
+        }
+
+        /// Takes the emote away softly.
+        func fadeEmote() {
+            guard emote != nil else { return }
+            emoteToken += 1
+            let token = emoteToken
+            let out = CABasicAnimation(keyPath: "opacity"); out.fromValue = 1; out.toValue = 0; out.duration = 0.25
+            mark.add(out, forKey: "out")
+            CATransaction.begin(); CATransaction.setDisableActions(true); mark.opacity = 0; CATransaction.commit()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { [weak self] in
+                guard let self, self.emoteToken == token else { return }
+                self.show(emote: nil, still: true)
+            }
+        }
+
+        /// Munching through a biscuit: whole, bitten, bitten, crumbs, over `seconds`.
+        func munch(_ seconds: Double, still: Bool) {
+            show(emote: .cookie(bites: 0), still: still)
+            let frames = (0...3).compactMap { Emote.picture(.cookie(bites: $0), scale: scale) }
+            let a = CAKeyframeAnimation(keyPath: "contents"); a.values = frames; a.calculationMode = .discrete; a.duration = seconds
+            a.fillMode = .forwards; a.isRemovedOnCompletion = false
+            mark.add(a, forKey: "munch")
         }
 
         /// Whether there is something of the body at this point of the window.

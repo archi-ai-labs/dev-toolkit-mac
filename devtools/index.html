@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head>
+<!-- lint-ui-allow-file custom-dropdown every <select class="sel|zsel"> is wrapped at run time by ddEnhance() into a combobox + listbox; the hidden select only carries the value -->
 <meta charset="utf-8">
 <script>
 try { var dtTheme = window.APP_THEME || localStorage.getItem('dt.theme'); if (dtTheme && dtTheme !== 'system') document.documentElement.dataset.theme = dtTheme; } catch (e) {}
@@ -133,7 +134,7 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .ng{display:flex;flex-direction:column;align-items:center;gap:3px}
 .ng[hidden]{display:none}
 .ng+.ng{margin-top:6px;padding-top:9px;border-top:1px solid #FFFFFF24;width:40px}
-.ng-l{font:600 9.5px var(--sans);letter-spacing:.04em;color:var(--rail-ink);line-height:1}
+.ng-l{font:600 9.5px var(--sans);letter-spacing:.04em;color:var(--rail-ink);line-height:1;white-space:nowrap}
 /* second column: the pages of the group picked in the rail. Every group has one, so the column never opens or closes.
    160px here = DevTools.subnavWidth (the NOW view is placed right of it). */
 .subnav{display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);min-height:0;overflow:hidden auto;white-space:nowrap}
@@ -173,16 +174,6 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
   background:#2A2E34;color:#fff;font:500 12px var(--sans);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity var(--dur-sm) var(--ease-in),transform var(--dur-sm) var(--ease-in);box-shadow:0 4px 14px #0000003d}
 .nav a:hover::after,.nav a:focus-visible::after{opacity:1;transform:translate(0,-50%)}
 .rail .sp{flex:1}
-/* CPU/RAM summary (filled by the menu bar app; hidden in a plain browser) */
-.mini{display:flex;flex-direction:column;gap:8px;align-items:center;width:46px;padding:6px 0;border:0;border-radius:9px;background:none;cursor:pointer;color:var(--rail-ink)}
-.mini:hover{background:var(--rail-hover)}
-.mini-i{display:flex;flex-direction:column;align-items:center;gap:2px;font:600 9.5px var(--sans);letter-spacing:.02em}
-.mini-v{display:flex;align-items:center;gap:3px;font:600 11.5px var(--mono);font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap}
-.mini-v.warn{color:#E8A94A}.mini-v.bad{color:#FF7A6E}
-.mini-v.warn::before,.mini-v.bad::before{content:"";width:9px;height:9px;flex:none;background:var(--lvimg) center/contain no-repeat}
-.mini-v.warn{--lvimg:var(--img-warn-d)}.mini-v.bad{--lvimg:var(--img-bad-d)}
-.mini .meter{width:30px;height:3px;background:#FFFFFF24}
-.mini-x{display:none}
 
 /* ---------- status shapes (not-color-alone): ✓ circle, ! triangle, ✕ circle ---------- */
 :root{
@@ -508,12 +499,13 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;b
 
 .view{display:none;animation:viewIn var(--dur-md) var(--ease-in)}   /* page-crossfade: pages are peers, so fade only, no slide */
 @keyframes viewIn{from{opacity:0}}
-body[data-tab=ts] #ts,body[data-tab=enc] #enc,body[data-tab=chain] #chain,body[data-tab=gen] #gen{display:block}
+body[data-tab=ts] #ts,body[data-tab=enc] #enc,body[data-tab=chain] #chain,body[data-tab=gen] #gen,body[data-tab=yt] #yt,body[data-tab=cmd] #cmd{display:block}
 body[data-tab=json] #json{display:flex}
 /* NOW tab: the app lays its own web view (now/public/popover.html, served by now/server.js) over this area.
    An iframe cannot show it: WebKit leaves an http frame inside this file:// page blank. The page here only
    carries the states shown before that view is up: loading, and server down. */
 body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
+body[data-tab=nep] #nep{display:block;height:100%}
 .now-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute)}
 .now-state p{margin:0;max-width:44ch}
 .now-acts{display:flex;gap:8px}
@@ -533,6 +525,7 @@ body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 20px 24px;align-items:start}
 .cards > .tool{display:none}
 .cards > .tool.on{display:block}
+.cards > .tool[hidden]{display:none}
 .cards > .tool.wide{grid-column:1/-1}
 .ts-two{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.25fr);gap:14px;align-items:start}
 .ts-side{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -562,7 +555,10 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .ring{position:absolute;right:26px;top:50%;width:84px;height:84px;margin-top:-42px;pointer-events:none}
 .ring circle{fill:none;stroke-width:5}
 .ring .tr{stroke:var(--rule)}
-.ring .pr{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .95s linear}   /* progress-indicator: current second */
+/* progress-indicator: current second. Steps once a second with a short ease (dur-md < the 1 s between updates).
+   It used to slide for .95 s of every second: the SVG was redrawn ~57 frames a second while the tab was open. */
+.ring .pr{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset var(--dur-md) var(--ease-std)}
+@media (prefers-reduced-motion:reduce){.ring .pr{transition:none}}
 .ring.wrap .pr{transition:none}
 .ring text{font:600 15px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
 .ring .u{font:500 9px var(--sans);fill:var(--mute)}
@@ -731,6 +727,16 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .hl-alert[data-lv=bad] .ic{background:var(--bad)}
 .hl-alert .t{font-weight:650;color:var(--ink)}
 .hl-alert .a{font-size:12.5px;color:var(--ink)}
+/* ---------- Máy › Cổng › Chia sẻ ra internet (Tools/Tunnel.swift) ---------- */
+.tun{margin:0 0 14px}
+.tun .hl-alert{margin-bottom:10px}
+.tun-acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tun-addr{grid-column:2;font:13px var(--mono);word-break:break-all;margin-top:4px}
+.tun-own summary{cursor:pointer;font-size:12.5px;color:var(--mute);padding:4px 0}
+.tun-own summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+.tun-own .krow2 .inp{flex:1;min-width:0}
+.tun-own .krow2 label{width:118px;flex:none}
+@media (max-width:520px){.tun-own .krow2{flex-wrap:wrap}.tun-own .krow2 label{width:100%}}
 .hl-ok{display:flex;align-items:center;gap:8px;margin:0 0 14px;color:var(--ok);font-weight:600}
 .hl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
 .hl-big{display:flex;align-items:baseline;gap:6px;font:650 28px/1.1 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--ink)}
@@ -951,6 +957,36 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .ref .tbl td+td{text-align:right}
 
 .area{display:block;width:100%;min-height:84px;resize:vertical;font:13.5px/1.6 var(--mono)}
+/* ---------- Dev › Commands (Tools/CommandRisk.swift) ---------- */
+.cmd-sum{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.cmd-sum .pill{cursor:default;font-size:12px;padding:5px 10px 5px 8px}
+.cmd-sum .pill:hover{filter:none;box-shadow:none}
+.cmd-sum p{margin:0;flex:1;min-width:200px;font-size:13.5px}
+.cmd-parts{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.cmd-parts li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:start;padding:8px 10px;border-radius:var(--r-ctrl);background:var(--field);border:1px solid var(--line)}
+.cmd-parts code{font:12.5px/1.5 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap}
+.cmd-parts .why{grid-column:2;font-size:12.5px;color:var(--mute)}
+.cmd-parts .pill{cursor:default;grid-row:span 2}
+.cmd-parts .pill:hover{filter:none;box-shadow:none}
+.cmd-tiers{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--mute)}
+.cmd-tiers li{display:flex;gap:8px;align-items:center}
+.cmd-tiers .pill{cursor:help}
+.cmd-tiers .pill:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.cmd-tiers .pill::after{font-weight:500;white-space:normal}
+.cmd-tiers .pill:hover{filter:none;box-shadow:none}
+/* ---------- Dev › YouTube (Tools/YouTubeTranscript.swift) ---------- */
+.yt-get{display:flex;gap:8px;flex-wrap:wrap}
+.yt-get .inp{flex:1;min-width:220px;font-family:var(--sans)}
+.yt-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 10px}
+.yt-head h2{margin:0;font-size:15px;min-width:0;overflow-wrap:anywhere}
+.yt-head .soft{font-size:12.5px;color:var(--mute)}
+.yt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.yt-bar .grow{flex:1}
+.yt-text{margin:0;max-height:min(60vh,560px);overflow:auto;padding:12px 14px;border-radius:var(--r-ctrl);background:var(--field);border:1px solid var(--line);font:13.5px/1.65 var(--sans);white-space:pre-wrap;overflow-wrap:anywhere}
+.yt-text b{font:600 12px var(--mono);color:var(--acc);margin-right:6px}
+.yt-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.yt-sum{margin-top:12px}
+.yt-sum .yt-text{background:var(--surface)}
 .line+.area,.line+.lab{margin-top:10px}
 .lab + .line, .lab + .area{margin-top:0}
 .lab{display:block;font-size:12px;font-weight:500;color:var(--mute);margin:0 0 5px}
@@ -1045,7 +1081,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 @media (max-width:600px){
   body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   .rail{flex-direction:row;padding:6px 10px;gap:4px;overflow-x:auto}
-  .logo{margin:0 6px 0 0}.nav,.ng{flex-direction:row}.ng-l{display:none}.ng+.ng{margin:0;padding:0 0 0 4px;border-top:0;border-left:1px solid #FFFFFF24;width:auto}.subnav{display:none}.rail .sp,.mini{display:none}
+  .logo{margin:0 6px 0 0}.nav,.ng{flex-direction:row}.ng-l{display:none}.ng+.ng{margin:0;padding:0 0 0 4px;border-top:0;border-left:1px solid #FFFFFF24;width:auto}.subnav{display:none}.rail .sp,#aboutBtn{display:none}
   .nav a::after{display:none}
   .cards{grid-template-columns:1fr;padding:12px 12px 20px}.ring{display:none}
   #json{padding:0 12px 12px}
@@ -1064,7 +1100,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
 #set .set-block{display:none}
-#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem{display:block}
+#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem,#set[data-sec=voice] #set-voice{display:block}
 /* Settings › Usage: insight → numbers → daily chart → breakdowns → tables (analytics-order). Numbers only, no text the user selected. */
 .us-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .us-head h2{margin:0 auto 0 0}
@@ -1231,6 +1267,27 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .key-row .key-reset{width:30px;padding:0;justify-content:center}
 /* Default gateway: a big port number next to the server state; a changed number shows old → new until restart. */
 .gate-live{display:flex;flex-direction:column;gap:12px}
+/* Voice: one state at a time (not downloaded, downloading, ready); the bar fills with the whole download. */
+#set-voice{padding-block:0}
+#set-voice .kblk:first-child{border-top:0}
+#set-voice [data-vs]{display:none}
+#set-voice[data-state=none] [data-vs~=none],#set-voice[data-state=busy] [data-vs~=busy],#set-voice[data-state=ready] [data-vs~=ready],#set-voice[data-state=down] [data-vs~=down]{display:block}
+#set-voice .krow2[data-vs]{display:none}
+#set-voice[data-state=none] .krow2[data-vs~=none],#set-voice[data-state=busy] .krow2[data-vs~=busy],#set-voice[data-state=ready] .krow2[data-vs~=ready],#set-voice[data-state=down] .krow2[data-vs~=down]{display:flex}
+#set-voice .us-note{max-width:66ch;font-size:13px;margin:0 0 12px}
+.vc-bar{height:8px;background:var(--rule);border-radius:4px;overflow:hidden;margin:6px 0}
+.vc-bar span{display:block;height:100%;width:0;background:var(--acc);border-radius:4px;transition:width .4s var(--ease-out,ease-out)}
+@media (prefers-reduced-motion:reduce){.vc-bar span{transition:none}}
+.vc-prog{display:flex;gap:12px;align-items:baseline;font-size:12px;color:var(--mute)}
+.vc-prog .n{margin-left:auto;font:13px var(--num);font-variant-numeric:tabular-nums;color:var(--ink)}
+#set-voice .krow2 .kt{flex:none;width:9.5em}
+#set-voice .krow2 .kt.grow{flex:1;width:auto}
+#set-voice .krow2 .inp{flex:1;min-width:0;font-family:var(--sans)}
+#set-voice .krow2 .dd{margin-left:auto}
+#set-voice .url-copy{max-width:100%;min-width:0}
+#set-voice .url-copy code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#set-voice .vc-size{font:13px var(--num);font-variant-numeric:tabular-nums}
+@media (max-width:600px){#set-voice .krow2{flex-wrap:wrap}#set-voice .krow2 .kt{flex-basis:100%;width:auto}#set-voice .krow2 .dd{margin-left:0}}
 .gstat{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;padding:3px 9px;border-radius:99px;background:var(--chip);color:var(--mute)}
 .gstat[data-s=on]{background:var(--ok-bg);color:var(--ok)}
 .gstat[data-s=wait],.gstat[data-s=off]{background:var(--warn-bg);color:var(--warn)}
@@ -1282,6 +1339,16 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   white-space:pre-line;text-align:left;padding:7px 10px;border-radius:8px;background:#2A2E34;color:#fff;font:500 12px/1.5 var(--sans);letter-spacing:0;
   text-transform:none;box-shadow:0 4px 14px #0000003d;pointer-events:none}
 [data-tip]:hover::after,[data-tip]:focus-visible::after{display:block}
+/* An explanation folded into an ⓘ beside its label (helpToTip): the words show on hover or focus */
+.itip{all:unset;position:relative;display:inline-grid;place-items:center;width:18px;height:18px;margin-left:5px;border-radius:50%;color:var(--mute);cursor:help;vertical-align:-4px;font-weight:400}
+.itip .i{width:14px;height:14px}
+.itip:hover{color:var(--ink)}
+.itip:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.itip::after{font-weight:500;white-space:normal}
+.lab-row{display:inline-flex;align-items:center;gap:0}
+.lab-row .lab{margin:0}
+.krow2 > .kt-row{flex:1;min-width:0}
+.kt-row .kt{flex:0 1 auto}
 .set-block h2{display:flex;align-items:center;margin:0 0 12px}
 .set-block h2 .tipped{font:inherit}
 
@@ -1331,6 +1398,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
   <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.75v2.5M11 1.75v2.5"/></symbol>
   <symbol id="i-period" viewBox="0 0 16 16"><path d="M3.5 2h9M3.5 14h9M4.5 2c0 3.2 3.5 3.8 3.5 6s-3.5 2.8-3.5 6M11.5 2c0 3.2-3.5 3.8-3.5 6s3.5 2.8 3.5 6"/></symbol>
+  <symbol id="i-me" viewBox="0 0 16 16"><circle cx="8" cy="5.25" r="2.75"/><path d="M2.75 14c.5-2.75 2.6-4.5 5.25-4.5s4.75 1.75 5.25 4.5"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 16 16"><path d="M2.75 7.5V6.25a2.5 2.5 0 0 1 2.5-2.5h8M11 1.5l2.25 2.25L11 6M13.25 8.5v1.25a2.5 2.5 0 0 1-2.5 2.5h-8M5 14.5l-2.25-2.25L5 10"/></symbol>
 <symbol id="i-ts" viewBox="0 0 16 16"><rect x="1.75" y="1.75" width="12.5" height="12.5" rx="2"/><path d="M4.5 7h4M6.5 7v5M13 7.6c-.4-.5-1-.8-1.7-.8-.9 0-1.6.5-1.6 1.2 0 1.6 3.4.9 3.4 2.6 0 .7-.7 1.3-1.7 1.3-.7 0-1.4-.3-1.8-.8"/></symbol>
 <symbol id="i-timer" viewBox="0 0 16 16"><circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 1.75h3M12.5 4.5l1-1"/></symbol>
@@ -1338,6 +1406,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-table" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M7 6.5v7"/></symbol>
   <symbol id="i-json" viewBox="0 0 16 16"><path d="M5.5 2.5c-1.5 0-2 .7-2 2v1.6c0 .9-.5 1.4-1.5 1.9 1 .5 1.5 1 1.5 1.9v1.6c0 1.3.5 2 2 2M10.5 2.5c1.5 0 2 .7 2 2v1.6c0 .9.5 1.4 1.5 1.9-1 .5-1.5 1-1.5 1.9v1.6c0 1.3-.5 2-2 2"/></symbol>
   <symbol id="i-code" viewBox="0 0 16 16"><path d="M5 4.5 1.75 8 5 11.5M11 4.5 14.25 8 11 11.5M9.25 3 6.75 13"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="2.5"/><path d="M6.75 6v4l3.5-2z"/></symbol>
   <symbol id="i-spark" viewBox="0 0 16 16"><path d="M7 1.75l1.3 3.45L11.75 6.5 8.3 7.8 7 11.25 5.7 7.8 2.25 6.5 5.7 5.2z"/><path d="M12 10.25l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></symbol>
   <symbol id="i-monitor" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="8.5" rx="1.25"/><path d="M4 8.5l2-2.25 1.75 1.5L10.5 5l1.5 1.5M6 13.75h4M8 11.25v2.5"/></symbol>
   <symbol id="i-gauge" viewBox="0 0 16 16"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.6-3.4M1.75 13.5h12.5"/></symbol>
@@ -1354,7 +1423,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.5a1 1 0 0 1 1-1h6.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
 <symbol id="i-bars" viewBox="0 0 16 16"><path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"/></symbol>
-<symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.5h10"/></symbol>
+<symbol id="i-speaker" viewBox="0 0 16 16"><path d="M2.5 6.25v3.5h2.75L8.75 12.5v-9L5.25 6.25z"/><path d="M11 5.75a3.25 3.25 0 0 1 0 4.5M12.9 3.9a5.9 5.9 0 0 1 0 8.2"/></symbol><symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.5h10"/></symbol>
   <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.75h5l3 3v9.5H4zM9 1.75v3h3"/></symbol>
   <symbol id="i-format" viewBox="0 0 16 16"><path d="M2 3.5h12M5 6.5h9M5 9.5h9M2 12.5h12"/></symbol>
   <symbol id="i-squeeze" viewBox="0 0 16 16"><path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/></symbol>
@@ -1407,15 +1476,13 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <a href="#system" data-grp="sys" id="navSys" aria-label="Mac: system"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg></a></div>
     <div class="ng" id="ngClip" hidden><span class="ng-l" aria-hidden="true">Clip</span>
       <a href="#clip" data-grp="clip" aria-label="Clipboard: history and Vault"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></a></div>
+    <div class="ng" id="ngMe" hidden><span class="ng-l" aria-hidden="true">Personal</span>
+      <a href="#habits" data-grp="me" aria-label="Personal: habits"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg></a></div>
   </div>
   <span class="sp"></span>
   <button type="button" class="kbtn" id="palBtn" aria-label="Command bar (⌘K)" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
   <button type="button" class="kbtn" id="setBtn" aria-label="Settings"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></button>
-  <button class="mini" id="mini" hidden aria-label="Open the System tab">
-    <span class="mini-i">CPU<span class="mini-v" id="miniCpu"></span><span class="meter" id="miniCpuBar"></span></span>
-    <span class="mini-i">RAM<span class="mini-v" id="miniRam"></span><span class="meter" id="miniRamBar"></span></span>
-    <span class="mini-x"><span id="miniDisk"></span><span id="miniDiskBar"></span><span id="miniNet"></span></span>
-  </button>
+  <button type="button" class="kbtn" id="aboutBtn" aria-label="About Dev Buddy"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button>
 </nav>
 <nav class="subnav" id="subnav" aria-label="Developer tools">
   <span class="subnav-h" id="subnavH">Dev</span>
@@ -1424,15 +1491,19 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#encode" data-tab="enc" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Encode</a>
   <a href="#chain" data-tab="chain" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-chain"/></svg>Blockchain</a>
   <a href="#generate" data-tab="gen" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Generate</a>
+  <a href="#commands" data-tab="cmd" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Commands</a>
+  <a href="#youtube" data-tab="yt" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>YouTube</a>
   <a href="#now" data-tab="now" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>Overview</a>
   <a href="#sessions" data-tab="nowsess" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Sessions<span class="cnt" id="sessNav"></span></a>
   <a href="#ai-port" data-tab="aiport" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>AI port</a>
   <a href="#system" data-tab="sys" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg>System</a>
   <a href="#ports" data-tab="ports" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>Open ports<span class="cnt" id="portsNav"></span></a>
   <a href="#health" data-tab="health" data-g="sys" hidden><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>Health<span class="cnt" id="healthNav"></span></a>
+  <!-- lint-ui-allow link-vs-button predates the 1.26.0 memory work; should become a <button>, listed in .journal/decision-log/2026-12-20-memory.md -->
   <a href="#" data-g="sys" data-ext="activity" title="Open macOS Activity Monitor" hidden><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>Activity Monitor<span class="ext" aria-hidden="true">↗</span></a>
   <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>History</a>
   <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Vault</a>
+  <a href="#habits" data-tab="nep" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Habits</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="app" id="navApp" hidden><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>General</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="perm" id="navPerm" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Permissions<span class="cnt" id="permNav"></span></a>
@@ -1440,6 +1511,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="gate" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Default gateway</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="voice" hidden><svg class="i" aria-hidden="true"><use href="#i-speaker"/></svg>Voice</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="usage" hidden><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Usage</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="work" id="navWork" hidden><svg class="i" aria-hidden="true"><use href="#i-mac"/></svg>Work mode<span class="cnt" id="workNav"></span></a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="lab" id="navLab" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Experimental</a>
@@ -1488,6 +1560,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
           <label class="f">Minute<input id="dMi" inputmode="numeric"></label><span class="sep">:</span>
           <label class="f">Second<input id="dS" inputmode="numeric"></label>
         </div>
+        <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
         <div class="ts-zone"><span>in</span><select class="sel" id="dZone" aria-label="The date and time fields use this time zone"><option value="local">Local time</option><option value="utc">UTC</option></select></div>
         <button hidden>Convert</button>
       </form>
@@ -1503,12 +1576,14 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <section class="tool" data-group="period" data-glabel="Period start and end">
     <h2><span class="chip"><svg class="i"><use href="#i-period"/></svg></span>Start and end of a year, month or day</h2>
     <form class="line" id="seForm" autocomplete="off">
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <select class="sel" id="seUnit" aria-label="Unit"><option value="year">Year</option><option value="month">Month</option><option value="day" selected>Day</option></select>
       <div class="dt">
         <label class="f y">Year<input id="sY" inputmode="numeric"></label><span class="sep">-</span>
         <label class="f">Month<input id="sMo" inputmode="numeric"></label><span class="sep">-</span>
         <label class="f">Day<input id="sD" inputmode="numeric"></label>
       </div>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <select class="sel" id="sZone" aria-label="Time zone"><option value="local">Local time</option><option value="utc">UTC</option></select>
       <button class="btn pri">Convert</button>
     </form>
@@ -1729,6 +1804,11 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="result" id="chAmtOut"></div>
   </section>
   </div>
+</main>
+
+<!-- ================= PERSONAL › HABITS (Nep/, drawn by the app's own view over this) ================= -->
+<main id="nep" class="view">
+  <div class="now-state" id="nepState" role="status" hidden><p id="nepMsg">Habits are not available in this copy of Dev Buddy.</p></div>
 </main>
 
 <!-- ================= SYSTEM ================= -->
@@ -1971,6 +2051,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </div>
     <div class="kblk" id="workCustom" hidden>
       <h2>Custom</h2>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <div class="krow2"><span class="kt" id="workDisplayL">Display</span><select class="sel" id="workDisplay" aria-labelledby="workDisplayL"></select></div>
       <div class="krow2"><label class="kt" for="workEco">Eco</label><span class="kfx">Low Power Mode</span><button class="tgl" type="button" role="switch" aria-checked="false" id="workEco"></button></div>
       <div class="krow2"><span class="kt">The other Mac</span><code id="workCmd" data-no-tr>sudo ifconfig awdl0 down</code><button type="button" class="btn sm" id="workCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button></div>
@@ -2043,7 +2124,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </div>
     <div class="kblk" data-lab="chat">
       <h2>What the chat knows</h2>
-      <p class="us-note">With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Buddy when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.</p>
+      <p class="us-note" data-keep>With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Buddy when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.</p>
       <div class="krow2"><label class="kt" for="buddyKnowsMac">Tell it how the Mac is doing</label><span class="kfx">readings with each question, lookups when needed</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyKnowsMac"></button></div>
       <div class="krow2"><label class="kt" for="buddyChanges">Let it offer to change these settings</label><span class="kfx">a button under the answer; nothing changes until you press it</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyChanges"></button></div>
       <div class="krow2"><label class="kt" for="buddyKeepChat">Keep the chat</label><span class="kfx">on this Mac only; switching it off deletes what was kept</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyKeepChat"></button></div>
@@ -2060,7 +2141,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </div>
     <div class="kblk" data-lab="task">
       <h2>Let it do tasks on this Mac</h2>
-      <p class="us-note">You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.</p>
+      <p class="us-note" data-keep>You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.</p>
       <div class="krow2"><label class="kt" for="buddyAgent">Allow tasks</label><span class="kfx" id="buddyAgentFx">switch the buddy on first</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyAgent"></button></div>
       <div class="krow2" id="labPerm" hidden><span class="kt">Permissions</span><span class="kfx" id="labPermFx" data-no-tr></span><button type="button" class="btn sm pri" id="labPermGo">Permissions…</button></div>
     </div>
@@ -2110,6 +2191,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="key-row" data-id="clip"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open History; tap again to step back, release to paste</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="translate"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">translate the selected text</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="palette"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open the command bar</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <div class="key-row" data-id="speak"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">read the selected text aloud; press again to stop</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <p class="set-err" id="setKeyErr" role="alert" hidden></p>
   </section>
   <section class="set-block" id="set-gate" aria-labelledby="setGateH">
@@ -2120,6 +2202,34 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <div class="line" id="gateAct" hidden><button class="btn sm pri" id="gateSave" type="button">Save and restart</button><button class="btn sm" id="gateUndo" type="button">Cancel</button></div>
     </div>
     <p class="set-err" id="gateErr" role="alert" hidden></p>
+  </section>
+  <section class="set-block" id="set-voice" aria-labelledby="setVoiceH" data-state="none">
+    <div class="kblk">
+      <h2 id="setVoiceH"><span class="tipped" tabindex="0" data-tip="Speech is made on this Mac: the text never leaves it.&#10;Without the voice kit, the macOS voice reads instead.">Vietnamese voice</span> <span class="gstat" id="vcStat" role="status"></span></h2>
+      <p class="us-note" data-vs="none">Reads the buddy's answers and the text you select aloud, in natural Vietnamese voices. A one-time download of about 551 MB; until then the macOS voice reads.</p>
+      <div class="krow2" data-vs="none"><button type="button" class="btn sm pri" id="vcGet"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span id="vcGetT">Download</span></button></div>
+      <div data-vs="busy">
+        <div class="vc-prog"><span id="vcStage"></span><span class="n" id="vcNum"></span></div>
+        <div class="vc-bar" role="progressbar" aria-labelledby="vcStage" aria-valuemin="0" aria-valuemax="100" id="vcBar"><span></span></div>
+        <div class="krow2"><span class="kt kfx">You can close this page: the download goes on.</span><button type="button" class="btn sm" id="vcCancel">Stop</button></div>
+      </div>
+      <p class="us-note" data-vs="down">The voice needs the NOW server. Turn it on in General.</p>
+      <div class="krow2" data-vs="down"><button type="button" class="btn sm" id="vcGoApp">Open General</button></div>
+      <p class="set-err" id="vcErr" role="alert" hidden></p>
+    </div>
+    <div class="kblk" data-vs="ready">
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
+      <div class="krow2"><label class="kt" for="vcVoice">Default voice</label><select class="sel" id="vcVoice" aria-label="Default voice"></select></div>
+      <div class="krow2"><label class="kt" for="vcText">Text to try</label><input class="inp" id="vcText" type="text" placeholder="e.g. Xin chào, mình là Dev Buddy." autocomplete="off" maxlength="300"><button type="button" class="btn sm" id="vcTry"><svg class="i" aria-hidden="true"><use href="#i-speaker"/></svg><span id="vcTryT">Listen</span></button></div>
+      <p class="help" id="vcTryHint" role="status"></p>
+    </div>
+    <div class="kblk" data-vs="ready">
+      <h2><span class="tipped" tabindex="0" data-tip="Works like OpenAI's speech API.&#10;POST {&quot;input&quot;: &quot;…&quot;, &quot;voice&quot;: &quot;ngoc_huyen&quot;} returns WAV.&#10;The voice starts on the first request and rests after 5 idle minutes.">For other apps</span></h2>
+      <div class="krow2"><button class="btn sm url-copy" id="vcCopy" type="button" aria-label="Copy speech address" data-tip="Copy speech address"><code id="vcUrl" data-no-tr>http://127.0.0.1:4400/v1/audio/speech</code><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+    </div>
+    <div class="kblk" data-vs="ready">
+      <div class="krow2"><span class="kt grow">On this Mac</span><span class="vc-size" id="vcSize" data-no-tr></span><button type="button" class="btn sm" id="vcRemove"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Remove…</button></div>
+    </div>
   </section>
   <section class="set-block" id="set-mem" aria-labelledby="setMemH">
     <div class="kblk">
@@ -2202,6 +2312,17 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 
 <main id="ports" class="view page">
   <section class="hero pg" id="h-ports"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-ports)"/></svg><div class="hero-top"><span class="ports-sum" id="portsN"></span><button type="button" class="btn sm" id="portsRefresh"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Refresh</button></div><h1><b>Open ports</b> · <span data-hl>Your ports</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <section class="tun" id="tunBox" aria-label="Share on the internet" hidden>
+    <div id="tunLive" aria-live="polite"></div>
+    <details class="tun-own" id="tunOwn">
+      <summary>Your own Cloudflare tunnel (fixed address)</summary>
+      <p class="us-note">For a link that stays the same: make a tunnel in Cloudflare › Zero Trust › Networks › Tunnels, point its public hostname at the port you want, and paste its token here. The token stays in the Keychain.</p>
+      <div class="krow2"><label class="kt" for="tunHost">Public hostname</label><input class="inp" id="tunHost" type="text" placeholder="e.g. app.example.com" autocomplete="off" spellcheck="false" maxlength="253"></div>
+      <div class="krow2"><label class="kt" for="tunToken">Tunnel token</label><input class="inp" id="tunToken" type="password" spellcheck="false" maxlength="4096"></div>
+      <div class="krow2"><span class="kt kfx" id="tunSaved" role="status"></span><button type="button" class="btn sm" id="tunForget" hidden>Forget token</button><button type="button" class="btn sm" id="tunSave">Save</button><button type="button" class="btn sm pri" id="tunNamed" disabled>Start tunnel…</button></div>
+      <p class="set-err" id="tunErr" role="alert" hidden></p>
+    </details>
+  </section>
   <section class="ports" id="portsBox" aria-label="Open ports" hidden>
     <div id="portsOut"></div>
     <p class="help" id="portsMsg" role="status"></p>
@@ -2212,6 +2333,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <section class="hero pg" id="h-health"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-sys)"/></svg><div class="hero-top"><button type="button" class="btn sm" id="healthNow"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Measure now</button></div><h1><b>Mac health</b> · <span data-hl>Battery, SSD and memory</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div id="healthBox">
     <div class="hl-use"><span id="hlUseL">This Mac is used</span>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <select class="sel" id="hlUse" aria-labelledby="hlUseL">
         <option value="personal" data-icon="i-laptop">Personal, keep its value</option>
         <option value="server" data-icon="i-server">Local server, on 24/7</option>
@@ -2245,6 +2367,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <h2><span class="chip"><svg class="i"><use href="#i-id"/></svg></span>UUID</h2>
     <div class="line">
       <div class="seg" id="uuidVer" role="group" aria-label="Version"><button data-v="4"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>v4 random</button><button data-v="7"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>v7 time-ordered</button></div>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <label class="fl">Count <select class="sel" id="uuidN"><option>1</option><option>5</option><option>10</option><option>20</option></select></label>
     </div>
     <div class="line" style="margin-top:8px">
@@ -2269,6 +2392,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <h2><span class="chip"><svg class="i"><use href="#i-key"/></svg></span>Random secret string</h2>
     <div class="line">
       <label class="fl">Length <input class="inp num" id="secLen" type="text" inputmode="numeric" pattern="[0-9]*" value="32" aria-describedby="secHelp"></label>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
       <label class="fl">Characters <select class="sel" id="secSet">
         <option value="hex">Hex (0-9 a-f)</option>
         <option value="b64">Base64url (A-Z a-z 0-9 - _)</option>
@@ -2288,6 +2412,64 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div style="margin-top:10px"><label class="lab" for="hKey">HMAC key (optional)</label></div><div class="line"><input class="inp wide" id="hKey" placeholder="e.g. my-secret-key" spellcheck="false" autocomplete="off" aria-label="HMAC key (optional)"></div>
     <p class="help">With a key it computes HMAC; leave it empty for MD5 and SHA.</p>
     <div class="result" id="hOut"></div>
+  </section>
+  </div>
+</main>
+
+<main id="cmd" class="view page">
+  <section class="hero pg" id="h-cmd"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-enc)"/></svg><div class="hero-top"></div><h1><b>Commands</b> · <span data-hl>Risk</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <div class="cards">
+  <section class="tool on solo">
+    <h2><span class="chip"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg></span>Check a command before you run it</h2>
+    <label class="lab" for="cmdIn">Shell command</label>
+    <textarea class="inp area" id="cmdIn" placeholder="e.g. git push --force &amp;&amp; rm -rf ~/.ssh" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="20000"></textarea>
+    <p class="help">Read on this Mac only: nothing is run or sent. Each part of a chain (;, &amp;&amp;, |, $(…)) is checked on its own and the riskiest one counts.</p>
+    <p class="set-err" id="cmdErr" role="alert" hidden></p>
+    <div id="cmdOut" aria-live="polite"></div>
+    <ul class="cmd-tiers" aria-label="What the levels mean">
+      <li><span class="pill lv-ok" tabindex="0" data-tip="Only reads: listing, searching, viewing, git status.">Safe</span></li>
+      <li><span class="pill lv-warn" tabindex="0" data-tip="Changes files, installs, pushes, or is a command the rules don't know.">Check first</span></li>
+      <li><span class="pill lv-bad" tabindex="0" data-tip="Deletes widely, rewrites history, touches the system or secrets, runs code from the internet.">Dangerous</span></li>
+    </ul>
+    <p class="help">The same rules guard the buddy when it types for you. Selecting or copying a dangerous command anywhere shows a warning badge.</p>
+  </section>
+  </div>
+</main>
+
+<main id="yt" class="view page">
+  <section class="hero pg" id="h-yt"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-gen)"/></svg><div class="hero-top"></div><h1><b>YouTube</b> · <span data-hl>Subtitles</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <div class="cards">
+  <section class="tool on solo">
+    <h2><span class="chip"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></span>Subtitles of a video</h2>
+    <label class="lab" for="ytUrl">Link or video id</label>
+    <form class="yt-get" id="ytForm">
+      <input class="inp" id="ytUrl" type="text" inputmode="url" placeholder="e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw" autocomplete="off" spellcheck="false" maxlength="300">
+      <button type="submit" class="btn pri" id="ytGo"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span id="ytGoT">Get subtitles</span></button>
+    </form>
+    <p class="help" id="ytHint" role="status">Fetched from YouTube by this Mac. Nothing is kept.</p>
+    <p class="set-err" id="ytErr" role="alert" hidden></p>
+  </section>
+  <section class="tool on solo" id="ytOut" hidden>
+    <div class="yt-head"><h2 id="ytTitle" data-no-tr></h2><span class="soft" id="ytMeta" data-no-tr></span></div>
+    <div class="yt-bar">
+      <div class="seg" id="ytView" role="group" aria-label="Show"><button type="button" data-v="timed" aria-pressed="true">By minute</button><button type="button" data-v="cues" aria-pressed="false">Line by line</button><button type="button" data-v="plain" aria-pressed="false">Text only</button></div>
+      <span class="grow"></span>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
+      <label class="fl" id="ytLangL">Language <select class="sel" id="ytLang" aria-labelledby="ytLangL"></select></label>
+    </div>
+    <div class="yt-text" id="ytText" tabindex="0" role="region" aria-label="Subtitles" data-no-tr></div>
+    <div class="yt-acts">
+      <button type="button" class="btn sm" id="ytCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
+      <button type="button" class="btn sm" id="ytTxt"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Save .txt</button>
+      <button type="button" class="btn sm" id="ytSrt"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Save .srt</button>
+      <button type="button" class="btn sm pri" id="ytSum"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span id="ytSumT">Summarize with AI</span></button>
+    </div>
+    <p class="help" id="ytSumHint" role="status"></p>
+    <div class="yt-sum" id="ytSumBox" hidden>
+      <p class="lab" id="ytSumL">Summary</p>
+      <div class="yt-text" id="ytSumText" tabindex="0" role="region" aria-labelledby="ytSumL" data-no-tr></div>
+      <div class="yt-acts"><button type="button" class="btn sm" id="ytSumCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copy summary</button><button type="button" class="btn sm" id="ytSumSave"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Save .md</button></div>
+    </div>
   </section>
   </div>
 </main>
@@ -2321,8 +2503,14 @@ const LOC = LANG === 'vi' ? 'vi-VN' : 'en-GB';   // numbers and dates, same choi
 const plural = (n, one, many = one + 's') => n === 1 ? one : many;
 document.documentElement.lang = LANG;
 const VI_STATIC = {
+  "More about this": "Giải thích thêm",
+  "Habits": "Thói quen",
+  "Personal": "Cá nhân",
+  "Personal: habits": "Cá nhân: thói quen",
+  "Habits are not available in this copy of Dev Buddy.": "Bản Dev Buddy này không có phần thói quen.",
   "General": "Chung",
   "About": "Giới thiệu",
+  "About Dev Buddy": "Giới thiệu Dev Buddy",
   "A menu bar app for everyday developer work: tools, clipboard history, quick translation, Mac health and your Claude sessions.": "App thanh menu cho việc hằng ngày của dân lập trình: công cụ, lịch sử chép, dịch nhanh, sức khoẻ máy và các phiên Claude.",
   "Version": "Phiên bản",
   "Made by": "Tác giả",
@@ -2473,6 +2661,62 @@ const VI_STATIC = {
   "AI": "AI",
   "AI port": "Cổng AI",
   "Default gateway": "Cổng mặc định",
+  "Voice": "Giọng đọc",
+  "read the selected text aloud; press again to stop": "đọc to chữ đang bôi đen; bấm lần nữa để dừng",
+  "Vietnamese voice": "Giọng đọc tiếng Việt",
+  "Speech is made on this Mac: the text never leaves it.\nWithout the voice kit, the macOS voice reads instead.": "Giọng được tạo ngay trên máy này: chữ không rời khỏi máy.\nChưa có bộ giọng thì giọng của macOS đọc thay.",
+  "Reads the buddy's answers and the text you select aloud, in natural Vietnamese voices. A one-time download of about 551 MB; until then the macOS voice reads.": "Đọc to câu trả lời của nhân vật và đoạn chữ bạn chọn, bằng giọng Việt tự nhiên. Tải một lần khoảng 551 MB; trước đó giọng của macOS đọc thay.",
+  "Download": "Tải về",
+  "Subtitles": "Phụ đề",
+  "Commands": "Lệnh",
+  "Risk": "Mức rủi ro",
+  "Check a command before you run it": "Kiểm lệnh trước khi chạy",
+  "Shell command": "Lệnh shell",
+  "e.g. git push --force && rm -rf ~/.ssh": "VD: git push --force && rm -rf ~/.ssh",
+  "Read on this Mac only: nothing is run or sent. Each part of a chain (;, &&, |, $(…)) is checked on its own and the riskiest one counts.": "Chỉ đọc trên máy này: không chạy, không gửi đi đâu. Mỗi phần của chuỗi lệnh (;, &&, |, $(…)) được kiểm riêng, phần rủi ro nhất quyết định.",
+  "What the levels mean": "Ý nghĩa các mức",
+  "Safe": "An toàn",
+  "Check first": "Cần xem kỹ",
+  "Dangerous": "Nguy hiểm",
+  "Only reads: listing, searching, viewing, git status.": "Chỉ đọc: liệt kê, tìm, xem, git status.",
+  "Changes files, installs, pushes, or is a command the rules don't know.": "Sửa file, cài đặt, đẩy code, hoặc là lệnh bộ quy tắc chưa biết.",
+  "Deletes widely, rewrites history, touches the system or secrets, runs code from the internet.": "Xoá diện rộng, viết lại lịch sử, đụng vào hệ thống hoặc bí mật, chạy code tải từ mạng.",
+  "The same rules guard the buddy when it types for you. Selecting or copying a dangerous command anywhere shows a warning badge.": "Buddy cũng dùng bộ quy tắc này khi gõ giúp bạn. Bôi đen hoặc chép một lệnh nguy hiểm ở bất kỳ đâu sẽ hiện huy hiệu cảnh báo.",
+  "Subtitles of a video": "Phụ đề của một video",
+  "Link or video id": "Link hoặc mã video",
+  "Get subtitles": "Lấy phụ đề",
+  "Fetched from YouTube by this Mac. Nothing is kept.": "Máy này lấy trực tiếp từ YouTube. Không lưu lại gì.",
+  "By minute": "Theo phút",
+  "Line by line": "Từng câu",
+  "Text only": "Chỉ chữ",
+  "Save .txt": "Lưu .txt",
+  "Save .srt": "Lưu .srt",
+  "Save .md": "Lưu .md",
+  "Summarize with AI": "Tóm tắt bằng AI",
+  "Summary": "Bản tóm tắt",
+  "Copy summary": "Chép bản tóm tắt",
+  "e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw": "VD: https://www.youtube.com/watch?v=jNQXAC9IVRw",
+  "Share on the internet": "Chia sẻ ra internet",
+  "Your own Cloudflare tunnel (fixed address)": "Tunnel Cloudflare của riêng bạn (địa chỉ cố định)",
+  "For a link that stays the same: make a tunnel in Cloudflare › Zero Trust › Networks › Tunnels, point its public hostname at the port you want, and paste its token here. The token stays in the Keychain.": "Muốn link giữ nguyên: tạo một tunnel ở Cloudflare › Zero Trust › Networks › Tunnels, trỏ public hostname của nó tới cổng bạn muốn, rồi dán token vào đây. Token được giữ trong Keychain.",
+  "Public hostname": "Tên miền công khai",
+  "e.g. app.example.com": "VD: app.example.com",
+  "Tunnel token": "Token của tunnel",
+  "Forget token": "Quên token",
+  "Start tunnel…": "Bật tunnel…",
+  "You can close this page: the download goes on.": "Đóng trang này được: việc tải vẫn chạy tiếp.",
+  "Stop": "Dừng",
+  "The voice needs the NOW server. Turn it on in General.": "Giọng đọc cần NOW server. Bật nó trong mục Chung.",
+  "Open General": "Mở mục Chung",
+  "Default voice": "Giọng mặc định",
+  "e.g. Xin chào, mình là Dev Buddy.": "VD: Xin chào, mình là Dev Buddy.",
+  "Text to try": "Câu nghe thử",
+  "Listen": "Nghe thử",
+  "For other apps": "Cho app khác dùng",
+  "Works like OpenAI's speech API.\nPOST {\"input\": \"…\", \"voice\": \"ngoc_huyen\"} returns WAV.\nThe voice starts on the first request and rests after 5 idle minutes.": "Dùng như API giọng nói của OpenAI.\nPOST {\"input\": \"…\", \"voice\": \"ngoc_huyen\"} trả về WAV.\nBộ đọc chạy khi có yêu cầu đầu tiên, nghỉ sau 5 phút không dùng.",
+  "Copy speech address": "Chép địa chỉ đọc",
+  "On this Mac": "Trên máy này",
+  "Remove…": "Gỡ…",
   "Usage": "Mức dùng",
   "Memory in use now": "Bộ nhớ đang dùng",
   "Measured as Activity Monitor does, every 3 seconds while this page is open.": "Đo như Activity Monitor, 3 giây một lần khi đang mở trang này.",
@@ -2833,6 +3077,46 @@ function translateStatic(root = document.body) {
   for (const a of STATIC_ATTRS) for (const el of root.querySelectorAll(`[${a}]`)) el.setAttribute(a, tr(el.getAttribute(a)));
   return [...miss];
 }
+/* Fewer words on screen (privacy notes, marked data-keep, stay in view): each fixed explanation under a field becomes an ⓘ beside the field's label (or the
+   card's title), and its words show on hover or focus. Messages the script writes (with an id, or made later) stay. */
+function helpToTip() {
+  for (const p of document.querySelectorAll('p.help:not([id]):not([role]),span.help:not([id]):not([role]),p.us-note:not([id]):not([role]):not([data-vs]):not([data-keep])')) {
+    const text = p.textContent.trim().replace(/\s+/g, ' ');
+    if (!text || p.querySelector('button,a,input')) continue;
+    let at = null;
+    for (let e = p.previousElementSibling; e && !at; e = e.previousElementSibling) {
+      if (e.matches('label.lab,label.kt,h2,h3')) at = e;
+      else at = e.querySelector?.('label.lab,label.kt') || null;
+    }
+    at = at || p.closest('.tool,.card,section')?.querySelector('h2');
+    if (!at) continue;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'itip'; b.dataset.tip = text; b.setAttribute('aria-label', 'More about this');
+    b.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-info"/></svg>';
+    b.addEventListener('click', e => e.preventDefault());
+    if (at.matches('label')) {   // beside a label, never inside it: the label names its field only
+      const row = document.createElement('span'); row.className = 'lab-row';
+      at.before(row); row.append(at, b);
+    } else at.append(b);
+    p.remove();
+  }
+  // A switch row's fixed caption becomes an ⓘ in its place; captions the script rewrites (with an id) stay.
+  for (const f of document.querySelectorAll('.krow2 > span.kfx:not([id])')) {
+    const text = f.textContent.trim().replace(/\s+/g, ' ');
+    // Kept on screen: captions with keys in them, and the reassurance beside an action button (e.g. Remove).
+    if (!text || f.children.length || f.parentElement.querySelector('button:not(.tgl)')) continue;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'itip'; b.dataset.tip = text; b.setAttribute('aria-label', 'More about this');
+    b.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-info"/></svg>';
+    b.addEventListener('click', e => e.preventDefault());
+    const kt = f.parentElement.querySelector(':scope > .kt');
+    if (kt) {
+      const row = document.createElement('span'); row.className = 'lab-row kt-row';
+      kt.before(row); row.append(kt, b); f.remove();
+    } else f.replaceWith(b);
+  }
+}
+helpToTip();
 const STATIC_MISSING = translateStatic();
 /* Screen readers get the hover hint as the element's description. */
 const tipSync = (root = document) => root.querySelectorAll('[data-tip]').forEach(el => el.setAttribute('aria-description', el.dataset.tip));
@@ -2955,9 +3239,11 @@ document.querySelectorAll('.seg, .jtabs').forEach(bar => {
 /* ================= rail badges =================
    One number per section: what in it is dangerous (bad) or needs a look (warn). The words go into the link's
    name, so the hover bubble and screen readers say what the number counts. */
-document.querySelectorAll('.nav a, #setBtn').forEach(a => { a.dataset.name = a.getAttribute('aria-label') });
+document.querySelectorAll('.nav a, #setBtn, #aboutBtn').forEach(a => { a.dataset.name = a.getAttribute('aria-label') });
 function railBadge(grp, bad, warn, words) {
-  const a = grp === 'set' ? $('#setBtn') : document.querySelector(`.nav a[data-grp="${grp}"]`); if (!a) return;
+  railBadgeOn(grp === 'set' ? $('#setBtn') : document.querySelector(`.nav a[data-grp="${grp}"]`), bad, warn, words) }
+function railBadgeOn(a, bad, warn, words) {
+  if (!a) return;
   let b = a.querySelector('.rb');
   if (!bad && !warn) { b?.remove(); a.setAttribute('aria-label', a.dataset.name); return }
   if (!b) { b = document.createElement('span'); b.setAttribute('aria-hidden', 'true'); a.appendChild(b) }
@@ -3070,7 +3356,7 @@ function setTab(t) {
   const mark = (a, on) => on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.querySelectorAll('.nav a').forEach(a => mark(a, a.dataset.grp === grp));
   const setBtn = $('#setBtn');
-  if (grp === 'set') setBtn.setAttribute('aria-current', 'page'); else setBtn.removeAttribute('aria-current');
+  mark(setBtn, grp === 'set' && setSec !== 'about'); mark($('#aboutBtn'), grp === 'set' && setSec === 'about');
   document.querySelectorAll('.subnav [data-g]').forEach(a => { a.hidden = a.dataset.g !== grp; if (a.tagName === 'A') mark(a, grp === 'set' ? a.dataset.sec === setSec : a.dataset.tab === t) });
   $('#subnavH').textContent = GRP_HEAD[grp][0]; $('#subnav').setAttribute('aria-label', GRP_HEAD[grp][1]);
   if (t === 'json' && J.tab === 'viewer') buildViewer();
@@ -3078,14 +3364,18 @@ function setTab(t) {
   placeInds();
   if (typeof xrLoop === 'function') xrLoop();
   NOW_VIEW[t] ? nowWake() : nowSleep();
+  t === 'nep' ? nepWake() : nepSleep();
   if (grp === 'sys') portsLoad();
   if (t === 'health') healthLoad();
+  if (t === 'yt') ytOpen();
+  if (t === 'cmd') cmdOpen();
   if (t === 'clip') clipFresh();
   if (t === 'clipset') clipLoad();
   if (t !== 'vault') vaultMenuClose();
   vaultHint(t === 'vault');
   if (t === 'vault') { vaultResetFilters(); vaultLoad(); $('#vaultQ').focus({ preventScroll: true }) }
   if (t === 'set') { heroSettings(); appLoad() }
+  tickArm();
   return true;
 }
 
@@ -3721,8 +4011,7 @@ function healthPaint(x) {
   const ssdEl = $('#hlSsd'), x2 = s.ssd;
   if (!x2) {
     ssdEl.dataset.lv = '';
-    ssdEl.querySelector('.hl-body').innerHTML = `<p class="help">${s.ssdError === 'missing'
-      ? `${L('Needs', 'Cần')} <code>brew install smartmontools</code>` : L('Unreadable', 'Không đọc được')}</p>`;
+    ssdEl.querySelector('.hl-body').innerHTML = `<p class="help">${L('Unreadable', 'Không đọc được')}</p>`;
   } else {
     const writeHigh = d.ssdPerDay != null && d.ssdPerDay > t.ssdWriteGBPerDay;
     ssdEl.dataset.lv = cardLv('ssd');
@@ -3755,7 +4044,6 @@ function healthPaint(x) {
 
   // Footer: readings, the agent, missing tools, limits.
   const hints = [];
-  if (s.missing?.includes('smartctl')) hints.push(`<code title="${L('SSD numbers', 'Số liệu SSD')}">brew install smartmontools</code>`);
   $('#hlFoot').innerHTML = `<span>${L(`${x.readings24h} readings/24 h`, `${x.readings24h} bản đo/24 giờ`)} · ${x.agent
     ? L(`every ${t.intervalMinutes} min`, `mỗi ${t.intervalMinutes} phút`) : `<b>${L('auto off', 'chưa tự đo')}</b>`}</span>${hints.map(h => `<span>· ${h}</span>`).join('')}<span class="sp"></span>`
     + (x.agent ? '' : `<button type="button" class="btn sm" id="hlInstall">${L('Turn on', 'Bật tự đo')}</button>`)
@@ -3768,8 +4056,6 @@ function healthPaint(x) {
 const HL_ACT = {
   battery: () => ({ label: L('Open Battery settings', 'Mở Cài đặt Pin'), msg: { open: 'battery' } }),
   activity: () => ({ label: L('Open Activity Monitor', 'Mở Activity Monitor'), msg: { open: 'activity' } }),
-  batt: () => ({ label: L('Install batt in Terminal', 'Cài batt trong Terminal'), msg: { run: 'batt' } }),
-  smartctl: () => ({ label: L('Install smartctl in Terminal', 'Cài smartctl trong Terminal'), msg: { run: 'smartctl' } }),
   writers: () => ({ label: L('Show apps that write most', 'Xem app ghi nhiều nhất'), scroll: '#hlWrite' }),
   ram: () => ({ label: L('Show apps using most RAM', 'Xem app tốn RAM nhất'), scroll: '#hlRam' }),
 };
@@ -3841,18 +4127,16 @@ function hlMetrics(x) {
           : L('From the readings of the last weeks.', 'Tính từ các lần đo mấy tuần qua.'),
         normal: L('The lower the better.', 'Càng thấp càng tốt.') });
     }
-    const unknown = s.missing?.includes('batt'), lim = s.chargeLimit, capAt = server ? 80 : t.chargeAbovePercent;
+    const unknown = s.missing?.includes('chargeLimit'), lim = s.chargeLimit, capAt = server ? 80 : t.chargeAbovePercent;
     m({ id: 'limit', group: 'bat', uses: ['personal', 'server'], name: L('Charge limit', 'Giới hạn sạc'),
       value: unknown ? L('Unknown', 'Chưa đọc được') : lim != null ? `${lim}%` : L('Not set', 'Chưa đặt'),
       lv: lim != null && lim <= capAt ? 'ok' : server && b.onAC ? 'warn' : 'info',
       what: L('The highest charge the Mac allows, so the battery does not sit at 100%.', 'Mức sạc cao nhất máy cho phép, để pin không nằm ở 100% lâu.'),
       normal: server ? L('50–80% for a Mac plugged in all the time: at 100% the battery swells.', '50–80% với máy cắm sạc suốt ngày: để 100% lâu pin dễ phồng.')
                      : L('Optimised charging on, or a limit of about 80%.', 'Bật Sạc pin tối ưu, hoặc giới hạn khoảng 80%.'),
-      hint: unknown ? L('Needs batt to read and set it.', 'Cần batt để đọc và đặt giới hạn.') : L('Set it to 80%.', 'Đặt về 80%.'),
-      fix: unknown ? [L('Dev Buddy reads the limit with batt. Press the button: Terminal opens, installs batt and sets 80% (it asks your Mac password once).', 'Dev Buddy đọc giới hạn qua batt. Bấm nút: Terminal mở, cài batt và đặt 80% (hỏi mật khẩu máy một lần).'),
-                     L('Already use AlDente? Set the limit there instead.', 'Đang dùng AlDente thì đặt giới hạn trong AlDente.')]
-        : [L('In Terminal: batt limit 80', 'Trong Terminal gõ: batt limit 80')],
-      act: unknown ? HL_ACT.batt() : HL_ACT.battery() });
+      hint: L('Set it to 80%.', 'Đặt về 80%.'),
+      fix: [L('System Settings › Battery › Charge Limit: 80%.', 'Cài đặt hệ thống › Pin › Giới hạn sạc: 80%.')],
+      act: HL_ACT.battery() });
   }
   if (z) {
     m({ id: 'worn', group: 'ssd', uses: ['personal'], name: L('SSD wear', 'SSD đã mòn'), value: `${z.percentUsed}%`, lv: z.percentUsed >= 80 ? 'warn' : 'ok',
@@ -4075,7 +4359,7 @@ function healthCharts(x) {
     const latest = have.length ? c.fmt(have[have.length - 1]) : '–';
     const head = `<figcaption>${c.title}<b>${latest}</b></figcaption>`;
     const need = c.kind === 'bar' ? 1 : 2;
-    if (have.length < need) return `<figure class="hl-chart">${head}<div class="hl-empty">${(c.key === 'written' || c.key === 'used') && !x.sample.ssd ? L('Needs smartctl', 'Cần smartctl') : L('Not enough data yet', 'Chưa đủ dữ liệu')}</div></figure>`;
+    if (have.length < need) return `<figure class="hl-chart">${head}<div class="hl-empty">${(c.key === 'written' || c.key === 'used') && !x.sample.ssd ? L('SSD unreadable', 'Không đọc được SSD') : L('Not enough data yet', 'Chưa đủ dữ liệu')}</div></figure>`;
     const W = 300, H = 92, n = slots.length, step = W / n;
     let lo, hi;
     if (c.kind === 'bar') { lo = 0; hi = Math.max(...have, c.limit ?? 0) * 1.1 || 1 }
@@ -4131,9 +4415,82 @@ $('#hlFoot').addEventListener('click', e => {
   if (e.target.closest('#hlLimits')) healthBridge()?.postMessage({ config: true });
 });
 
+/* Sharing a port on the internet (Tools/Tunnel.swift). Swift asks in a macOS alert before anything opens.
+   The state is polled while it changes (download, start) and every 5 s while it is up and this page is open. */
+let tun = null, tunTimer = 0;
+const tunBusy = () => !!tun && ['installing', 'starting', 'up'].includes(tun.stage);
+async function tunLoad() {
+  if (!portsBridge()) return;
+  $('#tunBox').hidden = false;
+  try { tun = await portsBridge().postMessage({ tunnel: 'status' }) } catch { tun = null }
+  tunPaint();
+}
+function tunPoll() {
+  clearTimeout(tunTimer);
+  if (!tunBusy() || document.body.dataset.tab !== 'ports') return;
+  tunTimer = setTimeout(tunLoad, tun.stage === 'up' ? 5000 : 800);
+}
+function tunPaint() {
+  const t = tun, box = $('#tunLive');
+  if (!t) { box.innerHTML = ''; return }
+  const what = t.kind === 'quick' ? L(`Port ${t.port}`, `Cổng ${t.port}`) : (t.named?.hostname || L('Your tunnel', 'Tunnel của bạn'));
+  const stop = `<button type="button" class="btn sm" data-tun="stop">${t.stage === 'up' ? L('Stop sharing', 'Dừng chia sẻ') : L('Stop', 'Dừng')}</button>`;
+  const alert = (ic, title, body, extra = '') => `<div class="hl-alert"><span class="ic" aria-hidden="true">${ic}</span><span class="t">${title}</span><span class="a">${body}</span>${extra}</div>`;
+  if (t.stage === 'up') {
+    box.innerHTML = alert('!', L(`${esc(what)} is open to the internet`, `${esc(what)} đang mở ra internet`),
+      L(`Anyone with the link can reach it, with no password. Running ${portsAgo(t.since || 0)}; it stops when you press Stop or quit Dev Buddy.`, `Ai có link cũng vào được, không cần mật khẩu. Đã chạy ${portsAgo(t.since || 0)}; tự tắt khi bạn bấm Dừng hoặc thoát Dev Buddy.`),
+      `${t.address ? `<code class="tun-addr" data-no-tr>${esc(t.address)}</code>` : ''}<div class="tun-acts">${t.address ? `<button type="button" class="btn sm" data-tun="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy link', 'Chép link')}</button><button type="button" class="btn sm" data-tun="visit">${L('Open', 'Mở')}</button>` : ''}${stop}</div>`);
+  } else if (t.stage === 'installing') {
+    const pct = t.downloadBytes ? Math.floor(100 * t.done / t.downloadBytes) : 0;
+    box.innerHTML = `<div class="vc-prog"><span id="tunStage">${L(`Downloading cloudflared ${esc(t.version)}…`, `Đang tải cloudflared ${esc(t.version)}…`)}</span><span class="n">${pct}%</span></div>
+      <div class="vc-bar" role="progressbar" aria-labelledby="tunStage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
+      <div class="krow2"><span class="kt kfx"></span>${stop}</div>`;
+  } else if (t.stage === 'starting') {
+    box.innerHTML = `<div class="krow2"><span class="kt kfx" role="status">${t.kind === 'quick' ? L(`Asking Cloudflare for a link to port ${t.port}…`, `Đang xin Cloudflare một link cho cổng ${t.port}…`) : L('Connecting your tunnel…', 'Đang kết nối tunnel của bạn…')}</span>${stop}</div>`;
+  } else if (t.stage === 'failed') {
+    box.innerHTML = `<p class="set-err" role="alert">${esc(t.error || L('Sharing stopped.', 'Đã dừng chia sẻ.'))}<button type="button" class="btn sm" data-tun="stop">${L('Close', 'Đóng')}</button></p>`;
+  } else {
+    box.innerHTML = `<p class="help">${L('To share a dev server for a while, open its row below and press “Share on the internet…”. Each start asks first.', 'Muốn chia sẻ một server dev trong chốc lát, mở dòng của nó bên dưới rồi bấm “Chia sẻ ra internet…”. Lần nào bật cũng hỏi trước.')}</p>`;
+  }
+  const own = t.named || {};
+  if (document.activeElement !== $('#tunHost')) $('#tunHost').value = own.hostname || '';
+  $('#tunSaved').textContent = own.token ? L('Token saved in the Keychain.', 'Đã lưu token trong Keychain.') : L('No token yet.', 'Chưa có token.');
+  $('#tunForget').hidden = !own.token;
+  $('#tunNamed').disabled = !own.token || tunBusy();
+  document.querySelectorAll('[data-tun-port]').forEach(b => b.disabled = tunBusy());
+  tunPoll();
+}
+async function tunStart(kind, port) {
+  $('#tunErr').hidden = true;
+  const r = await portsBridge()?.postMessage({ tunnel: kind, port }).catch(() => null);
+  if (r) tun = r;
+  if (r?.message) { $('#portsMsg').textContent = r.message; if (kind === 'named') { $('#tunErr').textContent = r.message; $('#tunErr').hidden = false } }
+  tunPaint();
+}
+$('#tunBox').addEventListener('click', async e => {
+  const b = e.target.closest('[data-tun]');
+  if (b) {
+    const r = await portsBridge()?.postMessage({ tunnel: b.dataset.tun }).catch(() => null);
+    if (b.dataset.tun === 'copy') { $('#portsMsg').textContent = r ? L('Link copied.', 'Đã chép link.') : ''; return }
+    if (r && typeof r === 'object') tun = r;
+    return tunPaint();
+  }
+  if (e.target.closest('#tunNamed')) return tunStart('named');
+  if (e.target.closest('#tunSave') || e.target.closest('#tunForget')) {
+    const forget = !!e.target.closest('#tunForget');
+    const r = await portsBridge()?.postMessage(forget ? { tunnel: 'forget' } : { tunnel: 'save', token: $('#tunToken').value, hostname: $('#tunHost').value }).catch(() => null);
+    $('#tunToken').value = '';
+    $('#tunErr').textContent = r?.message || '';
+    $('#tunErr').hidden = !r?.message;
+    if (r) { const { message, ...rest } = r; tun = rest }
+    tunPaint();
+    (forget ? $('#tunSave') : $('#tunNamed').disabled ? $('#tunSave') : $('#tunNamed')).focus();
+  }
+});
 async function portsLoad() {
   if (!portsBridge()) return;
   $('#portsBox').hidden = false;
+  tunLoad();
   try { portsRows = await portsBridge().postMessage('list') || [] } catch { portsRows = [] }
   portsPaint();
 }
@@ -4216,6 +4573,7 @@ function portsDetail(r) {
       ${r.cwd && r.cwd !== '/' && !r.cwdMissing ? `<button type="button" class="btn sm" data-port-reveal="${r.pid}">${L('Show folder in Finder', 'Mở thư mục trong Finder')}</button>` : ''}
       ${pr?.status ? `<button type="button" class="btn sm" data-port-url="${r.port}"><svg class="i"><use href="#i-link"/></svg>${L('Copy address', 'Chép địa chỉ')}</button>` : ''}
       <button type="button" class="btn sm" data-port-copy="${esc(k)}">${L('Copy command', 'Chép lệnh')}</button>
+      ${pr?.status ? `<button type="button" class="btn sm" data-tun-port="${r.port}"${tunBusy() ? ' disabled' : ''}><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>${L('Share on the internet…', 'Chia sẻ ra internet…')}</button>` : ''}
     </div>
   </div>`;
 }
@@ -4241,6 +4599,8 @@ $('#portsBox').addEventListener('click', async e => {
   if (rv) return portsBridge()?.postMessage({ reveal: Number(rv.dataset.portReveal) });
   const cu = e.target.closest('[data-port-url]');
   if (cu) return copy(`http://localhost:${cu.dataset.portUrl}`);
+  const tp = e.target.closest('[data-tun-port]');
+  if (tp) return tunStart('quick', Number(tp.dataset.tunPort));
   const cp = e.target.closest('[data-port-copy]');
   if (cp) { const r = portsRows.find(x => `${x.pid}:${x.port}` === cp.dataset.portCopy); if (r) copy(r.command, L('command', 'lệnh')); return }
   const st = e.target.closest('[data-port-stop]');
@@ -4273,6 +4633,8 @@ const NOW_VIEW = { now: 'overview', nowsess: 'sessions' };
 const nowTabView = () => NOW_VIEW[document.body.dataset.tab];
 function nowPanelShown(on) {
   nowPanel = on; on ? nowWake() : nowSleep();
+  on && document.body.dataset.tab === 'nep' ? nepWake() : nepSleep();
+  tickArm();
   // on open, refresh what the rail badges count even for sections not on screen
   if (on) { portsLoad(); clipBridge()?.postMessage('state').then(clipRail, () => {}) }
 }
@@ -4306,13 +4668,22 @@ async function nowWake() {
   $('#nowState').hidden = true;
 }
 function nowSleep() {
-  // leaving while the view is still loading: cancel it, so it never fades in over another tab
-  if (nowBusy) { nowSeq++; nowBusy = false; clearTimeout(nowSlow); nowBridge()?.postMessage('close'); $('#nowState').hidden = true; return }
-  if (!nowLive) return;
+  // leaving while the view is still loading cancels it, so it never fades in over another tab
+  if (nowBusy) { nowSeq++; nowBusy = false; clearTimeout(nowSlow) }
+  // always tell the app: a late reply may have left the view up although this page never counted it as live
   nowBridge()?.postMessage('close');
   nowLive = false; nowView = null;
   $('#nowState').hidden = true;
 }
+/* Personal › Habits: the app lays the habit screens (Nep/) over this tab while it is on screen in an open panel. */
+const nepBridge = () => window.webkit?.messageHandlers?.nepview;
+async function nepWake() {
+  if (!nowPanel || !nepBridge()) return;
+  const up = await nepBridge().postMessage({ open: true }).catch(() => false);
+  if (document.body.dataset.tab !== 'nep') { if (up) nepBridge().postMessage('close'); return }
+  $('#nepState').hidden = !!up;
+}
+function nepSleep() { nepBridge()?.postMessage('close').catch(() => {}) }
 $('#nowRetry').onclick = () => nowWake();
 $('#nowOn').onclick = async () => {
   nowShow(L('Turning on the NOW server…', 'Đang bật server NOW…'), false);
@@ -5538,11 +5909,125 @@ document.querySelectorAll('main .subtabs:not(.own)').forEach(bar => {
   setGroup(page.id, LS.get('dt.grp.' + page.id, names[0]));
 });
 addEventListener('resize', placeInds);
-const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#settings': 'set' };
-const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
+/* Dev › Commands: CommandRisk (agentic-ai's rules in Swift) through the `cmd` bridge. */
+const cmdBridge = () => window.webkit?.messageHandlers?.cmd;
+const CMD_LV = { 1: 'lv-ok', 2: 'lv-warn', 3: 'lv-bad' };
+let cmdTimer = 0, cmdSeq = 0;
+function cmdOpen() {
+  if (!cmdBridge()) { $('#cmdErr').textContent = L('Checking commands needs the Dev Buddy app.', 'Kiểm lệnh cần app Dev Buddy.'); $('#cmdErr').hidden = false }
+  cmdRun();
+  $('#cmdIn').focus({ preventScroll: true });
+}
+async function cmdRun() {
+  const v = $('#cmdIn').value, seq = ++cmdSeq;
+  const idle = () => heroSet('cmd', { label: L('Risk', 'Mức rủi ro'), empty: L('Paste a command', 'Dán một lệnh'), ctx: L('to see how risky it is before you run it', 'để biết mức rủi ro trước khi chạy') });
+  if (!v.trim() || !cmdBridge()) { $('#cmdOut').innerHTML = ''; return idle() }
+  let r;
+  try { r = await cmdBridge().postMessage({ check: v }) } catch (e) { r = { error: String(e) } }
+  if (seq !== cmdSeq) return;
+  $('#cmdErr').hidden = !r?.error; if (r?.error) { $('#cmdErr').textContent = r.error; $('#cmdOut').innerHTML = ''; return idle() }
+  if (r.empty) { $('#cmdOut').innerHTML = ''; return idle() }
+  const parts = r.parts || [];
+  heroSet('cmd', { label: L('Risk', 'Mức rủi ro'), big: r.label, word: true, tone: r.tier >= 3 ? 'err' : r.tier === 2 ? 'warn' : 'ok',
+    subs: [[L('Parts', 'Phần'), parts.length]], ctx: r.command ? '' : L('This does not look like a shell command.', 'Đoạn này không giống lệnh shell.') });
+  const pill = (tier, label) => `<span class="pill ${CMD_LV[tier] || 'lv-info'}">${esc(label)}</span>`;
+  $('#cmdOut').innerHTML = `<div class="cmd-sum">${pill(r.tier, r.label)}<p>${esc(r.reason)}</p></div>` +
+    (parts.length > 1 ? `<ul class="cmd-parts" aria-label="${esc(L('Each part', 'Từng phần'))}">${parts.map(p => `<li>${pill(p.tier, p.label)}<code>${esc(p.segment)}</code><span class="why">${esc(p.reason)}</span></li>`).join('')}</ul>` : '');
+}
+$('#cmdIn').addEventListener('input', () => { clearTimeout(cmdTimer); cmdTimer = setTimeout(cmdRun, 120) });
+/* Dev › YouTube: subtitles through Tools/YouTubeTranscript.swift (the page is file:// and cannot call YouTube). */
+const ytBridge = () => window.webkit?.messageHandlers?.youtube;
+let YT = null, ytView = 'timed', ytAI = null, ytBusy = false;
+const ytClock = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${String(m).padStart(2, '0')}:${x}` };
+async function ytOpen() {
+  if (!ytBridge()) { $('#ytHint').textContent = L('Subtitles need the Dev Buddy app.', 'Lấy phụ đề cần app Dev Buddy.'); $('#ytGo').disabled = true }
+  else { try { ytAI = await ytBridge().postMessage({ ai: true }) } catch { ytAI = null } }
+  ytPaint();
+  if (!YT) $('#ytUrl').focus({ preventScroll: true });
+}
+async function ytGet(lang) {
+  const url = $('#ytUrl').value.trim();
+  if (!url || ytBusy || !ytBridge()) return;
+  ytBusy = true; $('#ytGo').disabled = true; $('#ytErr').hidden = true;
+  $('#ytGoT').textContent = L('Getting…', 'Đang lấy…');
+  $('#ytHint').textContent = L('Asking YouTube…', 'Đang hỏi YouTube…');
+  let r;
+  try { r = await ytBridge().postMessage({ get: url, lang: lang || '' }) } catch (e) { r = { error: String(e) } }
+  ytBusy = false; $('#ytGo').disabled = false; $('#ytGoT').textContent = L('Get subtitles', 'Lấy phụ đề');
+  if (r?.error) {
+    $('#ytErr').textContent = r.error; $('#ytErr').hidden = false;
+    $('#ytHint').textContent = r.title ? r.title : L('Fetched from YouTube by this Mac. Nothing is kept.', 'Máy này lấy trực tiếp từ YouTube. Không lưu lại gì.');
+    if (!lang) { YT = null; ytPaint() }
+    return;
+  }
+  YT = r; $('#ytSumBox').hidden = true; $('#ytSumHint').textContent = '';
+  $('#ytHint').textContent = L('Fetched from YouTube by this Mac. Nothing is kept.', 'Máy này lấy trực tiếp từ YouTube. Không lưu lại gì.');
+  ytPaint();
+}
+function ytShown() {
+  if (!YT) return '';
+  if (ytView === 'plain') return YT.plain;
+  if (ytView === 'cues') return YT.cues.map(c => `[${ytClock(c.t)}] ${c.s}`).join('\n');
+  return YT.timed;
+}
+function ytPaint() {
+  $('#ytOut').hidden = !YT;
+  if (!YT) return heroSet('yt', { label: L('Subtitles', 'Phụ đề'), empty: L('Paste a YouTube link', 'Dán link YouTube'), ctx: L('the subtitles appear below, ready to copy, save or summarize', 'phụ đề hiện bên dưới, chép, lưu hoặc tóm tắt được') });
+  const words = YT.plain.split(/\s+/).filter(Boolean).length;
+  const track = YT.tracks.find(t => t.code === YT.lang);
+  const langName = (track?.name || YT.lang) + (YT.auto ? L(' (automatic)', ' (tự động)') : '');
+  heroSet('yt', { label: L('Subtitles', 'Phụ đề'), big: nInt(words), unit: L(plural(words, 'word'), 'từ'),
+    subs: [YT.seconds ? [L('Length', 'Độ dài'), ytClock(YT.seconds * 1000)] : null, [L('Language', 'Ngôn ngữ'), langName]].filter(Boolean) });
+  $('#ytTitle').textContent = YT.title;
+  $('#ytMeta').textContent = [YT.author, YT.seconds ? ytClock(YT.seconds * 1000) : '', langName].filter(Boolean).join(' · ');
+  const sel = $('#ytLang');
+  sel.innerHTML = YT.tracks.map(t => `<option value="${esc(t.code)}"${t.code === YT.lang ? ' selected' : ''}>${esc(t.name)}${t.auto ? L(' (automatic)', ' (tự động)') : ''}</option>`).join('');
+  $('#ytLangL').hidden = YT.tracks.length < 2;
+  sel._ddPaint?.();
+  document.querySelectorAll('#ytView [data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === ytView)));
+  const box = $('#ytText');
+  if (ytView === 'plain') box.textContent = YT.plain;
+  else {
+    const rows = ytView === 'cues' ? YT.cues.map(c => [ytClock(c.t), c.s]) : YT.timed.split('\n\n').map(p => { const m = /^\[([^\]]+)\] ([\s\S]*)$/.exec(p); return m ? [m[1], m[2]] : ['', p] });
+    box.innerHTML = rows.map(([t, x]) => `${t ? `<b>${esc(t)}</b>` : ''}${esc(x)}`).join(ytView === 'cues' ? '\n' : '\n\n');
+  }
+  const ok = !!ytAI?.ok;
+  $('#ytSumT').textContent = ok ? L(`Summarize with ${ytAI.label}`, `Tóm tắt bằng ${ytAI.label}`) : L('Summarize with AI', 'Tóm tắt bằng AI');
+  $('#ytSum').disabled = !ok;
+  if (!$('#ytSumHint').textContent || !ok) $('#ytSumHint').textContent = !ytAI ? '' : ok
+    ? (ytAI.local ? L('The subtitles stay on this Mac.', 'Phụ đề không rời khỏi máy.') : L(`The subtitles are sent to ${ytAI.label}, the AI chosen for the buddy.`, `Phụ đề sẽ được gửi tới ${ytAI.label}, AI đang chọn cho buddy.`))
+    : ytAI.label;
+}
+$('#ytForm').addEventListener('submit', e => { e.preventDefault(); ytGet() });
+$('#ytView').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; ytView = b.dataset.v; ytPaint() });
+$('#ytLang').addEventListener('change', e => { if (YT && e.target.value !== YT.lang) ytGet(e.target.value) });
+$('#ytCopy').onclick = () => YT && copy(ytShown(), L('subtitles', 'phụ đề'));
+const ytSave = async (text, ext) => {
+  const r = await ytBridge()?.postMessage({ save: text, name: YT?.title || 'subtitles', ext }).catch(() => null);
+  if (r?.saved) $('#ytHint').textContent = L(`Saved ${r.name}.`, `Đã lưu ${r.name}.`);
+  else if (r?.error) { $('#ytErr').textContent = r.error; $('#ytErr').hidden = false }
+};
+$('#ytTxt').onclick = () => YT && ytSave(ytShown(), 'txt');
+$('#ytSrt').onclick = () => YT && ytSave(YT.srt, 'srt');
+$('#ytSum').onclick = async () => {
+  if (!YT || ytBusy) return;
+  ytBusy = true; $('#ytSum').disabled = true;
+  $('#ytSumHint').textContent = L('Summarizing…', 'Đang tóm tắt…');
+  let r;
+  try { r = await ytBridge().postMessage({ summarize: YT.timed, title: YT.title }) } catch (e) { r = { error: String(e) } }
+  ytBusy = false; $('#ytSum').disabled = !ytAI?.ok;
+  if (r?.error) { $('#ytSumHint').textContent = ''; $('#ytErr').textContent = r.error; $('#ytErr').hidden = false; return }
+  $('#ytSumText').textContent = r.text; $('#ytSumBox').hidden = false;
+  $('#ytSumHint').textContent = L(`Summary by ${ytAI.label}.`, `Tóm tắt bởi ${ytAI.label}.`);
+  $('#ytSumText').focus({ preventScroll: false });
+};
+$('#ytSumCopy').onclick = () => copy($('#ytSumText').textContent, L('summary', 'bản tóm tắt'));
+$('#ytSumSave').onclick = () => ytSave(`# ${YT?.title || ''}\n\n${$('#ytSumText').textContent}\n`, 'md');
+const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#habits': 'nep', '#settings': 'set' };
+const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', nep: 'me', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
- L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
+ L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: habits', 'Cá nhân: thói quen')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
 const appCtl = () => window.webkit?.messageHandlers?.app;
 let setSec = appCtl() ? 'app' : 'lang';   // General needs the app: permissions, login item, quit
 // Every section opens on its first page: nothing remembers where the user was.
@@ -5560,6 +6045,7 @@ $('#subnav').addEventListener('click', e => {
   goTab(a.dataset.tab);
 });
 $('#setBtn').onclick = () => { setSec = appCtl() ? 'app' : 'lang'; goTab('set') };
+$('#aboutBtn').onclick = () => { setSec = 'about'; goTab('set') };
 window.addEventListener('hashchange', () => { const t = tabFromHash(); if (!t) return; if (setTab(t) === false) history.replaceState(null, '', '#ai-node') });
 
 /* ================= TIMESTAMP PAGE ================= */
@@ -5568,6 +6054,7 @@ function row(label, val, live, copyVal = val) {
   return `<button type="button" class="row" data-copy="${esc(copyVal)}" aria-label="${L('Copy', 'Sao chép')} ${esc(String(label).replace(/<[^>]*>/g, ''))}: ${esc(val)}"><span class="lb">${label}</span><span class="val"${live != null ? ` data-rel="${live}"` : ''}>${esc(val)}</span><span class="hint">${L('Copy', 'Sao chép')}</span></button>`;
 }
 /* The time-zone row holds a dropdown, so the row itself is not a button: only its value is. */
+// lint-ui-allow custom-dropdown the .zsel select is wrapped by ddEnhance (MutationObserver below) into a combobox
 const zoneRow = (val) => `<div class="row zrow"><span class="lb"><select class="zsel" aria-label="${L('Time zone', 'Múi giờ')}">${ZONES.map(z => `<option${z === state.zone ? ' selected' : ''}>${z}</option>`).join('')}</select></span><button type="button" class="cpv" data-copy="${esc(val)}" aria-label="${L('Copy time in the selected zone', 'Sao chép giờ theo múi đã chọn')}: ${esc(val)}"><span class="val">${esc(val)}</span><span class="hint">${L('Copy', 'Sao chép')}</span></button></div>`;
 const TZL = esc(L('Your time, ', 'Giờ của bạn, ') + TZ);
 /* Copyable table cell: the value is a button inside the cell. */
@@ -5680,7 +6167,7 @@ onSubmit('#dForm', d2t); D.forEach(i => i.addEventListener('input', d2t)); $('#d
 onSubmit('#seForm', se); S.forEach(i => i.addEventListener('input', se)); $('#seUnit').onchange = se; $('#sZone').onchange = se;
 onSubmit('#durForm', dur); $('#durIn').addEventListener('input', dur);
 $('#bIn').addEventListener('input', batch);
-$('#unit').onclick = () => { state.ms = !state.ms; LS.set('dt.unit', state.ms ? 'ms' : 's'); tick(true) };
+$('#unit').onclick = () => { state.ms = !state.ms; LS.set('dt.unit', state.ms ? 'ms' : 's'); tick(true); if (tickOn) { clearTimeout(tickTimer); tickLoop() } };
 $('#epoch').onclick = e => copy(e.currentTarget.textContent);
 
 for (const page of ['#ts', '#enc', '#gen', '#sys']) {
@@ -6951,6 +7438,7 @@ $('#tsOut').addEventListener('click', e => { if (e.target.id === 'tsToText') set
 
 /* ================= global ================= */
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || !!document.activeElement?.closest?.('.dd');
+// lint-ui-allow allow-paste only when no field has focus (typing() returns first): paste into inputs is never blocked
 document.addEventListener('paste', e => {
   if (typing()) return;
   const t = e.clipboardData?.getData('text'); if (t == null) return;
@@ -6995,7 +7483,28 @@ function tick(force) {
   $('#nowUtc').textContent = `${fmt(n, 'UTC')} UTC`;
   document.querySelectorAll('[data-rel]').forEach(el => el.textContent = rel(+el.dataset.rel));
 }
-setInterval(tick, 100);
+/* The clock runs only while someone can see it: on the Timestamp tab (the only tab with a clock or a relative time,
+   `[data-rel]`), not at all on other tabs or while the panel is closed. With milliseconds shown it ticks every 100 ms;
+   with seconds it wakes once, just after each new second. It used to tick every 100 ms on every tab, also while a
+   kept panel sat closed. `var`: setTab can call tickArm before this line has run. */
+var tickTimer = 0, tickOn = false, tickReady = false;
+function tickLoop() {
+  tick();
+  tickTimer = setTimeout(tickLoop, state.ms ? 100 : 1005 - Date.now() % 1000);
+}
+function tickArm() {
+  if (!tickReady) return;
+  const shown = appCtl() ? nowPanel : !document.hidden;   // a plain browser never calls nowPanelShown
+  const want = shown && document.body.dataset.tab === 'ts';
+  if (want === tickOn) return;
+  clearTimeout(tickTimer);
+  tickOn = want;
+  tickTimer = 0;
+  if (want) { tick(true); tickLoop() }
+}
+tickReady = true;
+document.addEventListener('visibilitychange', tickArm);
+tickArm();
 
 /* ================= SYSTEM =================
    The menu bar app calls setStats({...}) every 2 s while the panel is open (see pushStatsToPage in DevTools.swift).
@@ -7737,7 +8246,7 @@ function expirePublicIP(s) {
 
 window.setStats = s => {
   SYS.last = s; expirePublicIP(s);
-  $('#mini').hidden = false; $('#ngSys').hidden = false;
+  $('#ngSys').hidden = false;
   $('#sysHost').textContent = [s.host, s.machine?.name && !s.machine.name.startsWith(s.host) ? s.machine.name : '', s.os, L(`${s.cores} cores`, `${s.cores} nhân`), Math.round(s.ram.total / 1073741824) + ' GB RAM', s.uptime && L('up ', 'đã chạy ') + upFor(s.uptime)].filter(Boolean).join(' · ');
 
   // CPU
@@ -7834,15 +8343,6 @@ window.setStats = s => {
   heroSet('sys', { label: 'CPU', big: Math.round(s.cpu.total), unit: '%', tone: cl,
     subs: [['RAM', pct(s.ram.percent), '', ramL], s.disk && [L('SSD free', 'SSD trống'), Math.round(s.disk.free / 1e9), 'GB']] });
 
-  // Sidebar summary (same 3 colours)
-  const mini = (id, key, p, label) => { const l0 = levelOf(key, s), l = !l0 || l0 === 'info' ? 'ok' : l0, v = $('#' + id);
-    v.textContent = label ?? pct(p); v.className = 'mini-v ' + l;
-    meter($('#' + id + 'Bar'), [[p / 100, l === 'ok' ? 'var(--acc)' : LV_COLOR[l]]]) };
-  mini('miniCpu', 'cpu', s.cpu.total); mini('miniRam', s.pressure ? 'pressure' : 'swap', s.ram.percent);
-  if (d) mini('miniDisk', 'disk', d.percent, fmtB(d.free) + L(' free', ' trống')); else $('#miniDisk').textContent = '–';
-  const nl = n?.wifi ? worst(s, ['rssi', 'snr', 'link'])[1] : n?.kind === 'Offline' ? 'bad' : 'ok';
-  $('#miniNet').innerHTML = n ? `<span class="dot ${nl}"></span>↓ ${esc(fmtR(n.rx))}  ↑ ${esc(fmtR(n.tx))}` : '–';
-
   xrUpdate(s);
 
   // Keep an open explanation live.
@@ -7852,7 +8352,6 @@ window.setStats = s => {
   }
 };
 window.setPublicIP = ip => { SYS.publicBusy = false; SYS.publicIP = ip || null; SYS.publicAt = Date.now(); SYS.publicSig = SYS.netSigNow; if (!ip) toast(L('Could not reach the IP lookup service. Try again later.', 'Không kết nối được dịch vụ tra IP. Thử lại sau.')); if (SYS.last) setStats(SYS.last) };
-$('#mini').onclick = () => goTab('sys');
 
 /* ================= custom dropdown (custom-dropdown) =================
    Each <select class="sel|zsel"> is wrapped: the select stays in the DOM, hidden, and keeps .value and change events
@@ -8118,6 +8617,7 @@ const HOT_DEFAULT = {
   clip: { keyCode: 9, mods: MOD.cmd | MOD.shift, code: 'KeyV', label: '⌘⇧V', symbol: '⌘⇧' },
   translate: { keyCode: 17, mods: MOD.ctrl | MOD.shift, code: 'KeyT', label: '⌃⇧T T', symbol: '⌃⇧' },
   palette: { keyCode: 40, mods: MOD.cmd, code: 'KeyK', label: '⌘K', symbol: '⌘' },
+  speak: { keyCode: 1, mods: MOD.ctrl | MOD.shift, code: 'KeyS', label: '⌃⇧S', symbol: '⌃⇧' },
 };
 function loadHot() {
   if (window.APP_HOTKEYS) return window.APP_HOTKEYS;
@@ -8268,7 +8768,7 @@ let mem = null, memGen = 0, memBusy = '';
 const MEM_PARTS = () => [
   ['server', L('NOW server', 'Server NOW'), () => L('AI tab, AI port and MCP. Off: Claude Haiku and OpenRouter stop translating.', 'Tab AI, cổng AI và MCP. Tắt thì Claude Haiku và OpenRouter ngừng dịch.')],
   ['panel', L('Keep this window in memory', 'Giữ cửa sổ này trong bộ nhớ'), () => memOn('panel')
-    ? L('Stays in memory after you close it, so it opens at once.', 'Đóng rồi vẫn giữ trong bộ nhớ, để lần sau mở ngay.')
+    ? L(`Stays in memory for ${mem.keepMinutes || 10} minutes after you close it, so it opens at once.`, `Đóng rồi vẫn giữ ${mem.keepMinutes || 10} phút, để mở lại ngay.`)
     : L('In use because the window is open. Freed 15 seconds after you close it; what you typed is kept.', 'Đang tốn vì cửa sổ đang mở. Đóng lại 15 giây thì trả bộ nhớ, chữ đang gõ vẫn còn.')],
   ['health', L('Mac Health readings', 'Đo sức khoẻ máy'), () => L(`Measures for a few seconds every ${mem.healthEvery} minutes, then exits.`, `Cứ ${mem.healthEvery} phút đo vài giây rồi thoát.`)],
   ['app', L('Menu bar app', 'App thanh menu'), () => L('Always runs while Dev Buddy is open.', 'Luôn chạy khi Dev Buddy đang mở.')],
@@ -8406,6 +8906,7 @@ async function appSend(body) {
   const n = s.missing | 0, say = L(`${n} ${plural(n, 'permission')} not granted yet`, `${n} quyền chưa cấp`);
   railBadge('set', 0, n, [say]);
   $('#permNav').innerHTML = n ? `<span class="pv review" title="${esc(say)}">${n}</span>` : '';
+  railBadgeOn($('#aboutBtn'), 0, s.update ? 1 : 0, [L(`Version ${s.update} is out`, `Có bản ${s.update}`)]);
   $('#updNav').innerHTML = s.update ? `<span class="pv review" title="${esc(L(`Version ${s.update} is out`, `Có bản ${s.update}`))}">1</span>` : '';
   appPaint();
   return s;
@@ -8770,12 +9271,128 @@ $('#ntHealth').onclick = () => appSend({ notify: 'health', on: !appState?.notify
 $('#appServer').onclick = () => appServer(serverOff());
 $('#appQuit').onclick = () => appSend({ quit: true });
 $('#appOff').onclick = appAskOff;
+/* ================= Voice (archi-tts-lite, an optional kit the NOW server downloads and runs) =================
+   The page cannot call the port (file://): the app relays /api/tts and plays the test sentence itself. */
+let vcSt = null, vcPollT = 0, vcSaying = false;
+async function ttsCall(method, path, body) {
+  const msg = { tts: true, method, path };
+  if (body !== undefined) msg.body = body;
+  try { return await nowBridge()?.postMessage(msg) || { down: true } }
+  catch { return { down: true } }
+}
+const vcMB = n => Math.round((n || 0) / 1e6).toLocaleString(LANG === 'vi' ? 'vi-VN' : 'en-US') + ' MB';
+const vcOpen = () => document.body.dataset.tab === 'set' && setSec === 'voice';
+function vcState(st) {
+  if (!st || st.down || st.error) return 'down';
+  if (st.job?.running) return 'busy';
+  return st.installed ? 'ready' : 'none';
+}
+function vcHero() {
+  const state = vcState(vcSt), j = vcSt?.job;
+  const pct = j?.total ? Math.floor(100 * j.done / j.total) : 0;
+  const big = { ready: L('Ready', 'Sẵn sàng'), none: L('Not downloaded', 'Chưa tải'), busy: pct + '%', down: '—' }[state];
+  heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Voice', 'Giọng đọc'), big, word: state !== 'busy', subs: [] });
+}
+function vcPaint() {
+  const st = vcSt, state = vcState(st), sec = $('#set-voice');
+  sec.dataset.state = state;
+  const chip = $('#vcStat');
+  chip.hidden = state === 'down';
+  chip.dataset.s = state === 'ready' ? 'on' : state === 'busy' ? 'wait' : '';
+  chip.textContent = state === 'ready' ? '✓ ' + L('Ready', 'Sẵn sàng') : state === 'busy' ? '◷ ' + L('Downloading', 'Đang tải') : L('Not downloaded', 'Chưa tải');
+  const j = st?.job || {};
+  // An earlier download that stopped: say why, and continue from where it was.
+  const err = state === 'none' && j.error;
+  $('#vcErr').hidden = !err;
+  if (err) {
+    $('#vcErr').textContent = L('The download did not finish: ', 'Tải chưa xong: ') + j.error;
+  }
+  $('#vcGetT').textContent = state === 'none' && st.bytes > 0 ? L('Continue download', 'Tải tiếp') + ` (${vcMB(Math.max(0, st.download_bytes - st.bytes))})` : L('Download', 'Tải về') + ` (${vcMB(st?.download_bytes || 551e6)})`;
+  if (state === 'busy') {
+    const pct = j.total ? Math.floor(100 * j.done / j.total) : 0;
+    const stage = { kit: L('Downloading the reader', 'Đang tải bộ đọc'), verify: L('Checking the reader', 'Đang kiểm tra bộ đọc'), unpack: L('Unpacking', 'Đang giải nén'),
+      check: L('Checking the model', 'Đang kiểm tra model'), model: L('Downloading the voice model', 'Đang tải model giọng') }[j.stage] || L('Preparing', 'Đang chuẩn bị');
+    $('#vcStage').textContent = stage;
+    $('#vcNum').textContent = j.total ? `${vcMB(j.done)} / ${vcMB(j.total)} · ${pct}%` : (j.done ? vcMB(j.done) : '');
+    $('#vcBar').setAttribute('aria-valuenow', pct);
+    $('#vcBar span').style.width = pct + '%';
+  }
+  if (state === 'ready') {
+    $('#vcSize').textContent = vcMB(st.bytes);
+    $('#vcUrl').textContent = `http://127.0.0.1:${st.port || 4400}/v1/audio/speech`;
+  }
+  if (vcOpen()) vcHero();
+}
+async function vcVoices() {
+  const v = await ttsCall('GET', '/api/tts/voices');
+  const sel = $('#vcVoice');
+  if (!v?.voices) return;
+  sel.innerHTML = '';
+  for (const x of v.voices) {
+    const o = document.createElement('option');
+    o.value = x.id; o.textContent = x.label || x.name;
+    sel.appendChild(o);
+  }
+  sel.value = vcSt?.voice || v.default || '';
+  ddEnhance(sel); sel._ddPaint();
+}
+async function vcLoad() {
+  clearTimeout(vcPollT);
+  const was = vcState(vcSt);
+  vcSt = await ttsCall('GET', '/api/tts');
+  const now = vcState(vcSt);
+  vcPaint();
+  if (now === 'ready' && (was !== 'ready' || !$('#vcVoice').options.length)) vcVoices();
+  if (now === 'busy' && vcOpen()) vcPollT = setTimeout(vcLoad, 800);
+}
+async function vcInstall() {
+  $('#vcErr').hidden = true;
+  vcSt = await ttsCall('POST', '/api/tts/install');
+  vcPaint(); vcLoad();
+}
+$('#vcGet').onclick = vcInstall;
+$('#vcCancel').onclick = async () => { await ttsCall('POST', '/api/tts/cancel'); setTimeout(vcLoad, 400) };
+$('#vcGoApp').onclick = () => { setSec = 'app'; goTab('set') };
+$('#vcVoice').onchange = async e => {
+  const r = await ttsCall('POST', '/api/tts/voice', { voice: e.target.value });
+  if (r?.error || r?.down) toast(r?.error?.message || L('Not saved', 'Chưa lưu được'));
+  else { vcSt = r; toast(L('Saved', 'Đã lưu')) }
+};
+$('#vcTry').onclick = async () => {
+  if (vcSaying) return;
+  const text = $('#vcText').value.trim() || L('Xin chào, mình là Dev Buddy.', 'Xin chào, mình là Dev Buddy.');
+  vcSaying = true; $('#vcTry').setAttribute('aria-disabled', 'true');
+  $('#vcTryT').textContent = L('Reading…', 'Đang đọc…');
+  $('#vcTryHint').textContent = vcSt?.engine ? '' : L('The first sentence takes a few seconds while the voice starts.', 'Câu đầu mất vài giây để bộ đọc khởi động.');
+  let r;
+  try { r = await nowBridge()?.postMessage({ say: text, voice: $('#vcVoice').value, kitOnly: true }) } catch { r = null }
+  vcSaying = false; $('#vcTry').removeAttribute('aria-disabled');
+  $('#vcTryT').textContent = L('Listen', 'Nghe thử');
+  $('#vcTryHint').textContent = r?.ok ? '' : (r?.error || L('The voice did not answer.', 'Bộ đọc không trả lời.'));
+  vcLoad();
+};
+$('#vcText').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#vcTry').click() } };
+$('#vcCopy').onclick = () => { navigator.clipboard.writeText($('#vcUrl').textContent); toast(L('Copied', 'Đã chép')) };
+$('#vcRemove').onclick = () => aiAsk({
+  title: L('Remove the voice?', 'Gỡ giọng đọc?'),
+  body: L(`Deletes the voice kit and model (${vcMB(vcSt?.bytes)}) from this Mac. Using it again means downloading it again; until then the macOS voice reads.`,
+    `Xoá bộ giọng đọc và model (${vcMB(vcSt?.bytes)}) khỏi máy này. Muốn dùng lại phải tải lại; trong lúc đó giọng của macOS đọc thay.`),
+  go: L('Remove', 'Gỡ'), stay: L('Keep', 'Giữ lại'), danger: true, back: $('#vcRemove'),
+  run: async () => {
+    const r = await ttsCall('POST', '/api/tts/remove');
+    if (r?.error) { $('#vcErr').hidden = false; $('#vcErr').textContent = r.error.message }
+    $('#vcVoice').innerHTML = '';
+    vcSt = r?.error ? vcSt : r; vcPaint();
+    (vcState(vcSt) === 'none' ? $('#vcGet') : $('#vcRemove')).focus();   // focus-return: the Remove button is gone
+    toast(L('Voice removed', 'Đã gỡ giọng đọc'));
+  }
+});
 function heroSettings() {
   const sec = setSec || 'lang';
   document.getElementById('set').dataset.sec = sec;
   const theme = L(...(THEME_NAME[themeId()] || THEME_NAME.system));
   if (sec === 'theme') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Theme', 'Giao diện'), big: theme, word: true, subs: [] });
-  else if (sec === 'keys') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Shortcuts', 'Phím tắt'), big: '4', subs: [] });
+  else if (sec === 'keys') heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Shortcuts', 'Phím tắt'), big: String(document.querySelectorAll('#set-keys .key-row').length), subs: [] });
   else if (sec === 'usage') { heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Usage', 'Mức dùng'), empty: L('Loading…', 'Đang tải…'), subs: [] }); usageLoad(); memLoad() }
   else if (sec === 'gate') {
     heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Default gateway', 'Cổng mặc định'), big: ($('#gatePort') && $('#gatePort').value) || '4400', subs: [] });
@@ -8784,6 +9401,7 @@ function heroSettings() {
   else if (sec === 'perm') { appPaint(); appLoad() }   // read again: a switch may have changed in System Settings
   else if (sec === 'app' || sec === 'about' || sec === 'lab') appPaint();
   else if (sec === 'work') { workPaint(); workLoad() }
+  else if (sec === 'voice') { vcHero(); vcLoad() }
   else heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Language', 'Ngôn ngữ'), big: LANG === 'vi' ? 'Tiếng Việt' : 'English', word: true, subs: [] });
 }
 function paintChoice(root, attr, current) {
@@ -9040,11 +9658,12 @@ $('#json').dataset.jt = J.tab;
 document.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.jt === J.tab));
 document.querySelectorAll('.dd > select').forEach(x => x._ddPaint());
 $('#ngAi').hidden = !nowBridge();
+$('#ngMe').hidden = !nepBridge();
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
-{ const t = tabFromHash() || 'ts'; const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) ? 'ts' : t) }
+{ const t = tabFromHash() || 'ts'; const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) || (g === 'me' && !nepBridge()) ? 'ts' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) $('#navVault').remove();
-if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navAbout').remove(); $('#navLab').remove() }
+if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
 if (!workCtl()) $('#navWork').remove();
 </script>
 </body>

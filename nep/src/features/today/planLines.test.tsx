@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { vi as copy } from '../../copy/vi';
+import { DomainError } from '../../domain/errors';
+import type { PlanRow, PlanTask } from '../../domain/types';
+import { atDailyCap, avoidHint, avoidToast, isDailyCapError, lineQ, statusLine } from './planLines';
+
+const t = copy.breakPlan.row;
+
+const task = (id: string, text: string): PlanTask => ({ id, text, createdAt: '2026-10-13T00:00:00.000Z' });
+const row = (over: Partial<PlanRow> = {}): PlanRow => ({
+  planId: 'p1',
+  total: 0,
+  today: 0,
+  recent: 0,
+  strokes: [],
+  line: null,
+  ...over,
+});
+
+describe('the line over the button', () => {
+  it('says the plan is on, and the all-time total once there is one', () => {
+    expect(statusLine(row())).toBe('Đang bớt, chưa tránh lần nào');
+    expect(statusLine(row({ total: 12, recent: 9 }))).toBe('Đang bớt, đã tránh 12 lần');
+    // A slip never lowers it, and the last 4 weeks do not matter.
+    expect(statusLine(row({ total: 3, recent: 0 }))).toBe('Đang bớt, đã tránh 3 lần');
+  });
+});
+
+describe('Line Q', () => {
+  it('is nothing when the plan has no next step', () => {
+    expect(lineQ(null)).toBeNull();
+  });
+
+  it('check and review say what is due about the plan', () => {
+    expect(lineQ({ kind: 'check' })).toEqual({ kind: 'check', text: t.check });
+    expect(lineQ({ kind: 'review' })).toEqual({ kind: 'review', text: 'Đến lúc nhìn lại kế hoạch này' });
+  });
+
+  it('a pending task reads "Làm một lần: …" with the text lowercased, keeping its id', () => {
+    const q = lineQ({ kind: 'task', lever: 'block', task: task('t2', 'Đăng xuất mạng xã hội, không lưu mật khẩu') });
+    expect(q).toEqual({ kind: 'task', taskId: 't2', text: 'Làm một lần: đăng xuất mạng xã hội, không lưu mật khẩu' });
+  });
+
+  it('keeps a leading proper name capitalised', () => {
+    const q = lineQ({ kind: 'task', lever: 'hide', task: task('t1', 'YouTube: tắt tự động phát') });
+    expect(q?.kind === 'task' ? q.text : '').toBe(t.taskLine('YouTube: tắt tự động phát'));
+  });
+
+  it('keeps a brand typed with one capital ("Youtube", "Tiktok")', () => {
+    const q = lineQ({ kind: 'task', lever: 'block', task: task('t3', 'Youtube: tắt tự động phát') });
+    expect(q?.kind === 'task' ? q.text : '').toBe('Làm một lần: Youtube: tắt tự động phát');
+  });
+});
+
+describe('AvoidControl words and toasts', () => {
+  it('the description holds today’s count, the control never does', () => {
+    expect(avoidHint(0)).toBe('chạm mỗi khi bạn vừa tránh được');
+    expect(avoidHint(3)).toBe('hôm nay đã ghi 3 lần, chạm mỗi khi bạn vừa tránh được');
+  });
+
+  it('the toast gives the new total, naming the identity when there is one', () => {
+    expect(avoidToast(13, undefined)).toBe('Đã ghi thêm một lần tránh được. Tổng cộng 13 lần.');
+    expect(avoidToast(13, 'giữ sức khỏe')).toBe(
+      t.loggedFor(13, 'giữ sức khỏe'),
+    );
+  });
+
+  it('never doubles the full stop of an identity saved as "đọc sách."', () => {
+    expect(avoidToast(1, 'đọc sách.')).toBe(t.loggedFor(1, 'đọc sách'));
+  });
+
+  it('the daily cap is 20', () => {
+    expect(atDailyCap(row({ today: 19 }))).toBe(false);
+    expect(atDailyCap(row({ today: 20 }))).toBe(true);
+  });
+
+  it('recognises only the dailyCap refusal', () => {
+    expect(isDailyCapError(new DomainError('INVALID_INPUT', { reason: 'dailyCap' }))).toBe(true);
+    expect(isDailyCapError(new DomainError('INVALID_INPUT', { reason: 'empty' }))).toBe(false);
+    expect(isDailyCapError(new DomainError('PLAN_NOT_ACTIVE', { reason: 'dailyCap' }))).toBe(false);
+    expect(isDailyCapError(new DomainError('INVALID_INPUT', 'dailyCap'))).toBe(false);
+    expect(isDailyCapError(new Error('dailyCap'))).toBe(false);
+  });
+});

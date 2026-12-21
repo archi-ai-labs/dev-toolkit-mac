@@ -344,6 +344,39 @@ final class PortsBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         guard let body = m.body as? [String: Any] else { return replyHandler(nil, "unknown message") }
+        if let t = body["tunnel"] as? String {
+            // Sharing on the internet (Tools/Tunnel.swift). Starting asks in a macOS alert first.
+            MainActor.assumeIsolated {
+                let tunnel = Tunnel.shared
+                switch t {
+                case "status": replyHandler(tunnel.json, nil)
+                case "quick", "named":
+                    tunnel.start(t == "quick" ? .quick : .named, port: (body["port"] as? NSNumber)?.intValue) { problem in
+                        var j = tunnel.json
+                        if let problem { j["message"] = problem }
+                        replyHandler(j, nil)
+                    }
+                case "stop": tunnel.stop(); replyHandler(tunnel.json, nil)
+                case "remove": tunnel.remove(); replyHandler(tunnel.json, nil)
+                case "save":
+                    var j = tunnel.json
+                    if let problem = Tunnel.saveNamed(token: body["token"] as? String ?? "", hostname: body["hostname"] as? String ?? "") { j["message"] = problem }
+                    else { j = tunnel.json }
+                    replyHandler(j, nil)
+                case "forget":
+                    if tunnel.kind == .named { tunnel.stop() }
+                    Tunnel.forgetNamed(); replyHandler(tunnel.json, nil)
+                case "copy":
+                    if let a = tunnel.address { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(a, forType: .string) }
+                    replyHandler(tunnel.address != nil, nil)
+                case "visit":
+                    if let a = tunnel.address, let u = URL(string: a) { NSWorkspace.shared.open(u) }
+                    replyHandler(tunnel.address != nil, nil)
+                default: replyHandler(nil, "unknown message")
+                }
+            }
+            return
+        }
         if let pid = (body["stop"] as? NSNumber)?.int32Value {
             Ports.stop(pid: pid, force: (body["force"] as? Bool) == true) { replyHandler($0, nil) }
         } else if let port = (body["probe"] as? NSNumber)?.intValue {

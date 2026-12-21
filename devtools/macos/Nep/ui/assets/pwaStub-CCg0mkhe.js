@@ -1,0 +1,1 @@
+function e(e){return async()=>{}}export{e as registerSW};

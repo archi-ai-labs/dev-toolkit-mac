@@ -107,6 +107,7 @@ Running the install command again does the same. Versions before 1.4.0 update th
 |---|---|
 | Xcode | Full Xcode, not only the Command Line Tools: the build calls `xcodebuild` and `appintentsmetadataprocessor`. Open it once to accept the license. |
 | Node.js | 18.10 or later, for the NOW server. nvm and Homebrew installs are both found. |
+| Rust | For the NOW server, which is moving from Node to Rust: install from [rustup.rs](https://rustup.rs). No crates are downloaded. |
 | Python 3 | The one that ships with Xcode is enough. |
 
 ```bash

@@ -7,8 +7,8 @@
 # Re-run after editing index.html, *.swift, Stats/*.swift, Now/*.swift, DevToolsWidget.swift or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.18.0
-build=52
+version=1.27.0
+build=62
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
@@ -23,7 +23,7 @@ target=arm64-apple-macos14.0     # widget
 app_target=arm64-apple-macos26.0 # menu bar app: the clipboard translator uses the Translation framework
 
 # 0. CPU/RAM tests (Stats/, merged from MiniStats). Runs before anything touches the installed app.
-swiftc -O -target $target -o "$tmp/run-tests" "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here/Tests/main.swift"
+swiftc -O -target $target -o "$tmp/run-tests" "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here/Tests/main.swift"
 "$tmp/run-tests"
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
 swiftc -O -target $app_target -o "$tmp/run-clip-tests" "$here/Lang.swift" "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
@@ -40,8 +40,8 @@ swiftc -O -target $app_target -o "$tmp/run-release-tests" "$here"/Tools/ReleaseF
 swiftc -O -target $app_target -o "$tmp/run-usage-tests" "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
 "$tmp/run-usage-tests"
 
-# Mac Health rules (Health/HealthModel.swift, HealthRules.swift): made-up samples, no live system.
-swiftc -O -target $app_target -o "$tmp/run-health-tests" "$here/Lang.swift" "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here/Tests/Health/main.swift"
+# Mac Health rules (Health/HealthModel.swift, HealthRules.swift) and the SMART parser: made-up samples, no live system.
+swiftc -O -target $app_target -o "$tmp/run-health-tests" "$here/Lang.swift" "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here"/Health/HealthNative.swift "$here/Tests/Health/main.swift"
 "$tmp/run-health-tests"
 
 # Work mode (Tools/WorkMode.swift): display mode picking, saved values, root commands; made-up modes, no root, no display change.
@@ -52,10 +52,29 @@ swiftc -O -target $app_target -o "$tmp/run-work-tests" "$here"/Tools/WorkMode.sw
 swiftc -O -target $app_target -o "$tmp/run-perm-tests" "$here"/Lang.swift "$here"/Tools/PermissionRules.swift "$here/Tests/Permissions/main.swift"
 "$tmp/run-perm-tests"
 
+# Buddy to buddy (Buddy/ShareWire.swift, ShareTalk.swift): pairing, keys, sealed frames, file names and attacks, over a pipe.
+swiftc -O -target $app_target -o "$tmp/run-share-tests" "$here/Lang.swift" "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here/Tests/Share/main.swift"
+"$tmp/run-share-tests"
+
+# Command risk (Tools/CommandRisk.swift, agentic-ai's rules): every classifyBash case from its TS suite, plus Dev Buddy's roots.
+swiftc -O -target $app_target -o "$tmp/run-command-tests" "$here/Lang.swift" "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here/Tests/Command/main.swift"
+"$tmp/run-command-tests"
+
+# Dev › YouTube (Tools/YouTubeCaptions.swift): video ids, both subtitle formats, SRT and per-minute text; no network.
+swiftc -O -target $app_target -o "$tmp/run-youtube-tests" "$here"/Tools/YouTubeCaptions.swift "$here/Tests/YouTube/main.swift"
+"$tmp/run-youtube-tests"
+
 # Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
-swiftc -O -target $app_target -o "$tmp/run-buddy-tests" "$here/Lang.swift" "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift \
-  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Stats/Stats.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
+swiftc -O -target $app_target -o "$tmp/run-buddy-tests" "$here/Lang.swift" "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift \
+  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
 "$tmp/run-buddy-tests"
+
+# Nếp, the habits (Nep/): the real rules from nep/src/domain in JavaScriptCore, a temp folder, a pinned clock.
+# Nep/nep-core.js and Nep/ui are committed; they are built again here only when nep/ has its packages (npm ci in nep/).
+nep_root=${here:h:h}/nep
+if [[ -d "$nep_root/node_modules" ]]; then (cd "$nep_root" && npm run --silent build:core >/dev/null && npm run --silent build:devbuddy >/dev/null); fi
+swiftc -O -target $app_target -o "$tmp/run-nep-tests" "$here/Lang.swift" "$here"/Nep/*.swift "$here/Tests/Nep/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
+"$tmp/run-nep-tests" "$here/Nep/nep-core.js"
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
 #    NOW's status colours are read from its stylesheet at build time (Now/make-tones.py stops the build if it can't).
@@ -71,8 +90,8 @@ enum NowConfig {
 }
 SWIFT
 swiftc -O -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
-  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
-  -framework AppKit -framework WebKit -framework Carbon -framework NaturalLanguage \
+  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Nep/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
+  -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
 
 # 2. Widget extension. Compiled in two steps so the compiler emits the constant values that
@@ -101,6 +120,8 @@ if [[ -z "$package" ]]; then rm -rf "$out/Dev Tools.app"; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS" "$appex/Contents/Resources"
 mv "$tmp/DevTools" "$app/Contents/MacOS/DevTools"
 cp "$here/../index.html" "$app/Contents/Resources/index.html"
+cp "$here/Nep/nep-core.js" "$app/Contents/Resources/nep-core.js"   # Nếp's rules, run by Nep/NepCore.swift
+cp -R "$here/Nep/ui" "$app/Contents/Resources/nep-ui"               # Nếp's screens, the Habits tab (Nep/NepTab.swift)
 [[ -f "$here/AppIcon.icns" ]] && cp "$here/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 mv "$tmp/DevToolsWidget" "$appex/Contents/MacOS/DevToolsWidget"
 cp -R "$tmp/meta/Metadata.appintents" "$appex/Contents/Resources/"
@@ -124,6 +145,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>NSMicrophoneUsageDescription</key><string>The buddy listens only while you hold its key or after you click its microphone, to turn what you say into text.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Turns what you say to the buddy into text in its chat box. Unless macOS can do it on this Mac, the sound goes to Apple to be recognized. The text is sent to a model only when you press Return.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>NSLocalNetworkUsageDescription</key><string>Sends files to the other Dev Buddy you paired with, on this network or Tailscale. Nothing is sent to a Mac you have not paired.</string>
+  <key>NSBonjourServices</key><array><string>_devbuddy._tcp</string></array>
   <key>LSEnvironment</key><dict><key>MallocSpaceEfficient</key><string>1</string></dict>
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>local.devtools</string>
@@ -150,6 +173,21 @@ cat > "$appex/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
+# NOW server, Rust part (now/server, standard library only: cargo needs no network). It goes to now/bin/now-server,
+# which bin/now-dash-service runs in front of Node. Without cargo a source build keeps the Node-only server.
+cargo=$(whence -p cargo || true); [[ -n "$cargo" || ! -x "$HOME/.cargo/bin/cargo" ]] || cargo="$HOME/.cargo/bin/cargo"
+if [[ -n "$cargo" ]]; then
+  # The home folder is written as ~ in the binary: package.sh refuses a build that carries a path of this Mac.
+  RUSTFLAGS="--remap-path-prefix=$HOME=~" "$cargo" test --release --locked -q --manifest-path "$now_root/server/Cargo.toml" 2>&1 | grep -E "^test result|FAILED|panicked"
+  RUSTFLAGS="--remap-path-prefix=$HOME=~" "$cargo" build --release --locked -q --manifest-path "$now_root/server/Cargo.toml"
+  # Stripped here: cargo's own strip (rust-objcopy) can abort, which leaves symbols holding paths of this Mac.
+  strip -S -x -o "$now_root/server/target/release/now-server.stripped" "$now_root/server/target/release/now-server"
+  # Copied only when it changed: a newer file in now/bin restarts the running server (step 5).
+  cmp -s "$now_root/server/target/release/now-server.stripped" "$now_root/bin/now-server" || cp "$now_root/server/target/release/now-server.stripped" "$now_root/bin/now-server"
+elif [[ -n "$package" ]]; then
+  echo "cargo is missing: a download needs the Rust NOW server. Install Rust from https://rustup.rs" >&2; exit 1
+fi
+
 # A download carries the NOW server and its packages. Only Node has to be on the Mac, and only to switch the server on.
 if [[ -n "$package" ]]; then
   now_in="$app/Contents/Resources/now"
@@ -172,6 +210,7 @@ done
 if [[ -n "$package" && -z "$sign_hash" ]]; then echo "No signing certificate. Run make-cert.sh first." >&2; exit 1; fi
 sign=${sign_hash:--}
 codesign --force -s "$sign" --entitlements "$here/DevToolsWidget.entitlements" "$appex"
+[[ -x "$app/Contents/Resources/now/bin/now-server" ]] && codesign --force -s "$sign" "$app/Contents/Resources/now/bin/now-server"
 codesign --force -s "$sign" "$app"
 rm -rf "$tmp"
 

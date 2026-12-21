@@ -20,7 +20,6 @@ final class BesidePanel<Content: View>: NSPanel {
         hidesOnDeactivate = false
         canHide = false
         isReleasedWhenClosed = false
-        sharingType = .none
         becomesKeyOnlyIfNeeded = true
         appearance = BuddyTheme.now.appearance
         let host = Host(rootView: content)

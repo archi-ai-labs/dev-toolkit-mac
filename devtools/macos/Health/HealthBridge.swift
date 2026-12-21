@@ -8,7 +8,6 @@ import WebKit
 ///   {install: true}   turn on automatic readings (LaunchAgent + ~/.local/bin/mac-health), then the summary
 ///   {config: true}    open the limits file in the default editor
 ///   {open: "battery"|"activity"}   System Settings › Battery, or Activity Monitor
-///   {run: "batt"|"smartctl"}        Terminal running that tool's fixed install command
 final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
     override init() {
         super.init()
@@ -51,9 +50,6 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
         if let target = body?["open"] as? String {
             return replyHandler(Self.open(target), nil)
         }
-        if let tool = body?["run"] as? String {
-            return replyHandler(Self.runInTerminal(tool), nil)
-        }
         let collect = body?["collect"] != nil, install = body?["install"] != nil
         guard collect || install || (m.body as? String) == "summary" else { return replyHandler(nil, "unknown message") }
         DispatchQueue.global(qos: .userInitiated).async {
@@ -75,22 +71,6 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
             return true
         default: return false
         }
-    }
-
-    /// Opens Terminal running one fixed install: Homebrew asks nothing, `sudo` asks the user for their password there.
-    static let installScripts = [
-        "smartctl": "brew install smartmontools",
-        "batt": "brew install batt && sudo brew services start batt && batt limit 80",
-    ]
-    static func runInTerminal(_ tool: String) -> Bool {
-        guard let cmd = installScripts[tool],
-              let term = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { return false }
-        let script = FileManager.default.temporaryDirectory.appendingPathComponent("devtools-health-\(tool).command")
-        let body = "#!/bin/zsh -l\nclear\necho '$ \(cmd)'\n\(cmd)\necho\necho 'Xong. Quay lại Dev Buddy, bấm Đo ngay.'\nexec zsh -l\n"
-        guard (try? body.write(to: script, atomically: true, encoding: .utf8)) != nil,
-              (try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)) != nil else { return false }
-        NSWorkspace.shared.open([script], withApplicationAt: term, configuration: NSWorkspace.OpenConfiguration())
-        return true
     }
 
     static func summary() -> [String: Any] {

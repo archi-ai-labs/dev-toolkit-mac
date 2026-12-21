@@ -504,6 +504,12 @@ export const PLANS = { claude: 200, cursor: 20, antigravity: 20 };
  */
 export const PORT = Number(process.env.NOW_PORT || process.env.PORT || 4400);
 
+/**
+ * Cổng Node thật sự nghe. Khi server Rust (`server/`) đứng trước, nó giữ `PORT` công khai và
+ * chạy Node ở một cổng nội bộ qua `NOW_LISTEN_PORT`; `PORT` vẫn là cổng người dùng thấy.
+ */
+export const LISTEN_PORT = Number(process.env.NOW_LISTEN_PORT || PORT);
+
 /** Độ sâu tối đa khi tìm NOW.json / repo git dưới mỗi root. */
 export const SCAN_DEPTH = 3;
 

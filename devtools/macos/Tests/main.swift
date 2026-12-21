@@ -89,6 +89,16 @@ do {
           "segments with zero total")
 }
 
+// GPU load and temperatures (Sensors.swift): made-up residencies and sensor names.
+do {
+    check(near(SensorMath.gpuBusy([("OFF", 50), ("IDLE", 10), ("P1", 30), ("P2", 10)]) ?? -1, 40), "GPU busy = non-idle share")
+    check(SensorMath.gpuBusy([("IDLE", 0)]) == nil && SensorMath.gpuBusy([]) == nil, "no time → no GPU value")
+    let t = SensorMath.temps([("PMU tdie1", 41.0), ("PMU tdie8", 47.5), ("PMU TP1g", 44.0), ("PMU TP2s", 60.0),
+                              ("NAND CH0 temp", 31.0), ("gas gauge battery", 28.0), ("PMU tdie2", -40.0)])
+    check(t.chip == 47.5 && t.gpu == 44.0 && t.ssd == 31.0, "hottest die, GPU, NAND; noise ignored")
+    check(SensorMath.temps([]).chip == nil, "no sensors → nil")
+}
+
 // Network / disk helpers (Rates.swift)
 do {
     check(near(Rate.perSecond(from: 1000, to: 5000, seconds: 2), 2000), "rate 4000 B over 2 s")

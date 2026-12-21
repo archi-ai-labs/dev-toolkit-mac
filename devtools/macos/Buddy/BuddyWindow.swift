@@ -14,14 +14,14 @@ final class BuddyPanel: NSPanel {
         hidesOnDeactivate = false
         canHide = false   // picking a clip hides the app; this window stays
         isReleasedWhenClosed = false
-        sharingType = .none
         becomesKeyOnlyIfNeeded = true
     }
     override var canBecomeKey: Bool { false }
 }
 
 /// Something dropped on the buddy.
-enum BuddyDrop { case text(String), image(NSImage), file(URL) }
+/// A picture keeps the file it came from, if any, so it can be sent on.
+enum BuddyDrop { case text(String), image(NSImage, URL?), file(URL) }
 
 /// The character. Reads the pointer's position (`NSEvent.mouseLocation`: no permission, all screens) about 30 times a
 /// second and redraws only when something on the face actually moved.
@@ -47,7 +47,7 @@ final class BuddyView: NSView {
             let now = movedAt
             // A short answer arrives in a blink: let the buddy finish its sentence.
             if oldValue == .talking, mood == nil, now - moodAt < 1.6 { flash = (.talking, moodAt + 1.6) }
-            if mood == .thinking { questions += 1 }
+            if mood == .thinking { questions += 1; touch() }
             if mood != nil { moodAt = now }
         }
     }
@@ -68,7 +68,6 @@ final class BuddyView: NSView {
     private var blinker = Blinker(now: ProcessInfo.processInfo.systemUptime)
     private var cursor = CGPoint.zero, movedAt = ProcessInfo.processInfo.systemUptime
     private var flash: (mood: Mood, until: Double)?
-    private var pokes: [Double] = []
     private var settled: (CGPoint, CGPoint, Mood, Double)?, beat = 0.0, drawnSince = 0.0, stretched = 0.0
     /// From the moment it is picked up until it hangs still again: where the window belongs, swing aside.
     private(set) var home: CGPoint?
@@ -82,9 +81,166 @@ final class BuddyView: NSView {
     var exercising: Bool { workoutAt != nil }
     /// Shows you a short break: a few pull-ups and a drink. Not with Reduce Motion: the words say it then.
     @discardableResult func workout() -> Bool {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return false }
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !busy, !ledge else { return false }
         workoutAt = ProcessInfo.processInfo.systemUptime; wake(); settled = nil
         return true
+    }
+
+    // MARK: Antics (BuddyAntics): thrown, dizzy, sulking, won back with a biscuit; tickled; poked asleep; hiding
+
+    private var antics = Antics()
+    private var flight: Flight?, tossed = Toss.none, sense = ThrowSense()
+    /// Asleep, the pointer has to keep moving a while to wake it.
+    private var stir = Stir()
+    /// Running to the side of the screen to hide, or back; where it came from; which side it hides on.
+    private var dash: Dash?, hideFrom: CGPoint?, hideRight = true
+    /// How far the figure has slid past the side of the window while it hides (window points; minus is left).
+    private var tuck: CGFloat = 0
+    /// In the air, dizzy, sulking, eating, giggling, hiding…: no strolls, no workout.
+    var busy: Bool { antics.busy || flight != nil || dash != nil }
+    private var poppedAt = -10.0, sparkledAt = -10.0
+    /// The pointer going round it.
+    private var circling = Circling()
+    /// Hanging from the top of the screen, put there by hand.
+    private(set) var ledge = false
+    /// Put down by hand: the edges are looked at once the swing has settled.
+    private var putDown = false
+    /// In your hand: when the hand last moved, and whether it has dozed off.
+    private var handMovedAt = 0.0, dozing = false
+    /// When somebody last clicked, stroked, carried, fed or talked to it. BuddyLife says whether it may mope at all.
+    private var touchedAt = ProcessInfo.processInfo.systemUptime
+    var mopes = true
+
+    /// Somebody did something with it: left alone a long time, it is glad of it.
+    private func touch() {
+        if drawn == .lonely { react(.happy, for: 2.5); pop(.heart) }
+        touchedAt = ProcessInfo.processInfo.systemUptime
+    }
+
+    /// After midnight while you still work: a yawn, then a coffee. Not when it is busy, talking, asleep or kept quiet.
+    var canYawn: Bool { !busy && !quiet && !focused && mood == nil && drawn != .sleepy && home == nil }
+    func lateNight() {
+        guard canYawn else { return }
+        let now = ProcessInfo.processInfo.systemUptime, b = antics.phase
+        antics.lateNight(now: now)
+        if antics.phase != b { entered(antics.phase, from: b) }
+    }
+
+    /// Picked up: lying in the sun, a yawn, a coffee, a full belly or a dizzy spell is over.
+    private func getUp() {
+        guard [.basking, .yawning, .coffee, .woozy, .full].contains(antics.phase) else { return }
+        antics.end(now: ProcessInfo.processInfo.systemUptime); art.fadeEmote()
+    }
+
+    /// Settled after being put down by hand: at the top of the screen it grabs the edge; on the floor it lies in the sun.
+    private func settle(_ at: CGPoint) {
+        guard putDown, let window, let area = window.screen?.visibleFrame else { return }
+        putDown = false
+        let frame = CGRect(origin: at, size: window.frame.size)
+        if Edge.top(frame, area: area) {
+            let bar = BuddyArt.place(CGPoint(x: 0, y: look.character.barY)).y * zoom
+            let to = Edge.hang(frame, area: area, bar: bar)
+            ledge = true; window.setFrameOrigin(to); onMoved(to); settled = nil
+        } else if Edge.bottom(frame, area: area), !quiet, !focused {
+            let now = ProcessInfo.processInfo.systemUptime, b = antics.phase
+            antics.putDown(now: now)
+            if antics.phase != b { entered(antics.phase, from: b) }
+        }
+    }
+
+    /// Pops up a small picture by the head. Not while you focus; in quiet mode not at all.
+    private func pop(_ e: Emote) {
+        guard !focused, !quiet else { return }
+        poppedAt = ProcessInfo.processInfo.systemUptime
+        art.show(emote: e, still: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
+    /// What the face just turned to, and the emote that goes with it. Events that pop their own come first.
+    private func popFor(_ shown: Mood, after old: Mood, _ now: Double) {
+        guard !antics.busy, now - poppedAt > 0.6 else { return }
+        switch shown {
+        case .happy where now - sparkledAt > 6: sparkledAt = now; pop(.sparkle)
+        case .worried: pop(.sweat)
+        case .annoyed: pop(.anger)
+        case .walking: pop(.note)
+        case .talking where [.thinking, .reading, .scratching, .itching].contains(old): pop(.bulb)
+        case .lonely: pop(.dots)
+        default: break
+        }
+    }
+
+    /// A new phase of the antics, and what it shows. `old`: the phase it comes from.
+    private func entered(_ phase: Antics.Phase, from old: Antics.Phase) {
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        settled = nil
+        // A jump in its sleep, or the pillow, leaves it asleep.
+        let nap: [Antics.Phase] = [.startled, .pillow]
+        if !nap.contains(phase), !nap.contains(old) { wake() }
+        switch phase {
+        case .dizzy: pop(.swirl)
+        case .hurt: pop(.tear)
+        case .sulking(fed: 0):
+            pop(.huff)   // hmph! then the cloud
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+                guard let self, self.antics.phase == .sulking(fed: 0) else { return }
+                self.pop(.storm)
+            }
+        case .sulking: pop(.cookie(bites: 0))   // a biscuit held out: it looks round
+        case .eating: if !focused, !quiet { poppedAt = ProcessInfo.processInfo.systemUptime; art.munch(Antics.eatFor, still: still) }
+        case .giggling: pop(.giggle)
+        case .sneezing:
+            art.fadeEmote()
+            DispatchQueue.main.asyncAfter(deadline: .now() + Sneeze.ah) { [weak self] in
+                guard let self, self.antics.phase == .sneezing else { return }
+                self.pop(.sneeze)   // achoo
+            }
+        case .startled: break   // its emote comes with the click
+        case .pillow: pop(.pillow)
+        case .fleeing, .hiding: break
+        case .woozy: pop(.swirl)
+        case .basking: pop(.sun)
+        case .yawning: art.fadeEmote()
+        case .coffee: pop(.coffee)
+        case .full:
+            DispatchQueue.main.asyncAfter(deadline: .now() + Antics.burpAt) { [weak self] in
+                guard let self, self.antics.phase == .full else { return }
+                self.pop(.burp)
+            }
+        case .returning:
+            guard let window, let from = hideFrom else { antics.end(now: ProcessInfo.processInfo.systemUptime); return entered(.calm, from: phase) }
+            dash = Dash(from: window.frame.origin, to: from, speed: Hide.walk); walking = from.x >= window.frame.origin.x
+        case .calm:
+            art.fadeEmote()
+            if old == .eating { react(.happy, for: 2.2); pop(.heart) }   // friends again
+            if old == .returning || old == .fleeing || { if case .hiding = old { true } else { false } }() {
+                dash = nil; walking = nil
+                if let h = hideFrom, let window { window.setFrameOrigin(h); onMoved(h) }
+                hideFrom = nil
+                if old == .returning { react(.happy, for: 2); pop(.heart) }   // back, and glad to see you
+            }
+        }
+    }
+
+    /// Eight pokes in a row: it runs to the nearer side of the screen and hides there.
+    private func hide() {
+        guard let window, let area = window.screen?.visibleFrame else { return antics.end(now: ProcessInfo.processInfo.systemUptime) }
+        onCarry(window.frame.origin)   // any stroll or perch stops
+        land()
+        let from = window.frame.origin, to = Hide.spot(window.frame, area: area)
+        hideFrom = from; hideRight = to.right; ledge = false
+        dash = Dash(from: from, to: to.at, speed: Hide.run); walking = to.right
+        pop(.sweat)
+        settled = nil; wake()
+    }
+
+    /// Stops hiding at once: picked up (it stays in the hand), or put away (`back`: back at its place).
+    private func stopHiding(back: Bool) {
+        guard antics.away || dash != nil || hideFrom != nil else { return }
+        dash = nil; walking = nil; tuck = 0; pose()
+        if back, let h = hideFrom { window?.setFrameOrigin(h); onMoved(h) }
+        hideFrom = nil
+        antics.end(now: ProcessInfo.processInfo.systemUptime)
+        art.fadeEmote()
     }
 
     override init(frame: NSRect) {
@@ -103,7 +259,13 @@ final class BuddyView: NSView {
 
     var ticking: Bool { timer != nil }
     func setTicking(_ on: Bool) {
-        if !on { timer?.invalidate(); timer = nil; return }
+        if !on {
+            timer?.invalidate(); timer = nil
+            // Put away mid-air: it lands where it is. Hiding: back at its place.
+            if let f = flight { flight = nil; window?.setFrameOrigin(f.at); onMoved(f.at) }
+            stopHiding(back: true)
+            return
+        }
         guard timer == nil else { return }
         last = ProcessInfo.processInfo.systemUptime
         let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.tick() }
@@ -125,14 +287,75 @@ final class BuddyView: NSView {
         // Reading, scratching and talking go on for a while: once under way, half the frames are enough.
         if Beat.acts.contains(drawn), now - drawnSince > 0.4, now - last < 0.06 { return }
         last = now
+        if var f = flight {
+            f.step(dt); flight = f
+            window.setFrameOrigin(f.at); onCarry(f.at)
+            if f.done {
+                flight = nil; onMoved(f.at); wake()
+                if tossed == .wild || f.hardest >= Toss.wildHit { antics.landed(.wild, now: now); entered(antics.phase, from: .calm) }
+                else { react(.annoyed, for: 2.2); pop(.grawlix) }
+            }
+        }
+        if var d = dash {
+            d.step(dt); dash = d
+            window.setFrameOrigin(d.at)
+            if d.done {
+                dash = nil; walking = nil
+                let before = antics.phase
+                antics.arrived(now: now)
+                if antics.phase != before { entered(antics.phase, from: before) }
+            }
+        }
+        if case .hiding = antics.phase {
+            let p = pointer(), f = window.frame
+            antics.pointer(near: hypot(p.x - f.midX, p.y - f.midY) < Antics.near, now: now)
+        }
+        let before = antics.phase
+        if antics.update(now: now) { entered(antics.phase, from: before) }
+        // Slides past the side of the screen while it hides: a peek, or only a sliver when it ducks.
+        var goal: CGFloat = 0
+        if case .hiding(let ducked) = antics.phase { goal = (hideRight ? 1 : -1) * window.frame.width * Hide.tuck(ducked: ducked) }
+        if goal != tuck {
+            tuck = abs(goal - tuck) < 0.5 ? goal : tuck + (goal - tuck) * Gaze.share(dt: dt, time: abs(goal) > abs(tuck) ? 0.06 : 0.12)
+            pose(); settled = nil
+        }
         if home != nil { sway(now, dt) }
         let at = pointer()
         let origin = window.frame.origin
+        // Moved off the edge by something else (a perch): no longer hanging.
+        if ledge, let area = window.screen?.visibleFrame, !Edge.top(window.frame, area: area) { ledge = false; settled = nil }
+        // Held still in your hand a while: it nods off.
+        let doze = held && now - handMovedAt > 5
+        if doze != dozing { dozing = doze; settled = nil; if doze { pop(.snore) } else if art.emote == .snore { art.fadeEmote() } }
         if at != cursor {
-            cursor = at; movedAt = now
+            cursor = at
+            // Round and round it: dizzy. Not while it is held, busy, or kept quiet.
+            if !held, flight == nil, dash == nil, antics.phase == .calm, !quiet, !focused, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                let f = window.frame
+                if circling.move(dx: at.x - f.midX, dy: at.y - f.midY, now: now) { antics.circled(now: now); entered(.woozy, from: .calm) }
+            }
+            // Asleep, a nudge of the mouse does not wake it: you can creep up and poke it.
+            if drawn == .sleepy || antics.napping {
+                if stir.moved(now: now) {
+                    movedAt = now
+                    if antics.napping { let b = antics.phase; antics.end(now: now); entered(.calm, from: b) }
+                }
+            } else { stir.reset(); movedAt = now }
             // Over the top half of the window, not while carried.
             let head = CGRect(x: origin.x, y: origin.y + self.middle.y, width: window.frame.width, height: window.frame.height - self.middle.y)
-            if !held, pets.move(x: at.x, t: now, overHead: head.contains(at)) { onPet() }
+            if !held, pets.move(x: at.x, t: now, overHead: head.contains(at)) {
+                // Stroked again and again: shy, then giggling, then a sneeze.
+                let b = antics.phase
+                touch()
+                switch antics.pet(now: now) {
+                case .heart: pop(.heart)
+                case .blush: pop(.blush)
+                case .giggle: if antics.phase == b { pop(.giggle) }
+                case .sneeze, .none: break
+                }
+                if antics.phase != b { entered(antics.phase, from: b) }
+                onPet()
+            }
         }
         let middle = CGPoint(x: origin.x + self.middle.x, y: origin.y + self.middle.y)
         if let f = flash, now >= f.until { flash = nil }
@@ -143,10 +366,19 @@ final class BuddyView: NSView {
         }
         // A question asked meanwhile comes first: the routine goes on in the background and may be over when it is answered.
         let chatting = mood.map { [.thinking, .working, .asking, .talking, .reading, .scratching, .itching].contains($0) } == true
-        var shown = held ? .carried : walking != nil ? .walking : chatting ? mood! : routine ?? flash?.mood ?? mood ?? (focused ? .reading : nil) ?? IdleMood.pick(distance: hypot(at.x - middle.x, at.y - middle.y), stillFor: now - movedAt, quiet: quiet)
+        // Thrown, dizzy or sulking: that shows over everything but the chat (a question still gets its answer).
+        // Left alone an hour while you are at the Mac: it mopes until you do something with it.
+        let lonely = mopes && !quiet && Lonely.now(touched: touchedAt, now: now, awake: now - movedAt < IdleMood.sleepAfter)
+        let idle: Mood = ledge ? .hanging : lonely ? .lonely : IdleMood.pick(distance: hypot(at.x - middle.x, at.y - middle.y), stillFor: now - movedAt, quiet: quiet)
+        let calmMood: Mood = antics.mood ?? routine ?? flash?.mood ?? mood ?? (focused ? .reading : idle)
+        var shown: Mood = held ? (dozing ? .dozing : .carried) : flight != nil ? .carried : walking != nil ? .walking : chatting ? mood! : calmMood
 
         if shown == .thinking { shown = ThinkingScene.pick(after: now - moodAt, turn: max(0, questions)) }
-        if shown != drawn { drawnSince = now }
+        if shown != drawn {
+            drawnSince = now
+            if drawn == .lonely, art.emote == .dots { art.fadeEmote() }
+            popFor(shown, after: drawn, now)
+        }
         let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion   // no blinking, no gliding between moods
         let blink = shown == .sleepy || calm ? 0 : blinker.amount(now: now)
         let acting = now - drawnSince, step = calm ? 0 : Beat.at(shown, acting)
@@ -160,7 +392,8 @@ final class BuddyView: NSView {
         let scene = (at, origin, shown, shown == .reading && !calm ? (acting * Beat.glances).rounded(.down) : 0)
         art.stir(!calm && !quiet && ![.sleepy, .carried, .walking, .pullUp, .drinking].contains(shown))
         if let s = settled, s == scene, blink == face.blink, step == beat { return }
-        let want = quiet && shown == .bored ? IdleMood.drowsy(look.character.face(shown)) : look.character.face(shown)
+        var want = quiet && shown == .bored ? IdleMood.drowsy(look.character.face(shown)) : look.character.face(shown)
+        if shown == .sulking { want.away = antics.turned }   // each biscuit turns it a little further round
         let params = face.params.eased(to: want, calm ? 1 : Gaze.share(dt: dt, time: 0.11))
         let k = Gaze.share(dt: dt, time: 0.07)
         let gaze = look.character.eyes.map(BuddyArt.place).enumerated().map { i, eye in
@@ -171,7 +404,9 @@ final class BuddyView: NSView {
             case .walking: CGVector(dx: walking == true ? 6 : -6, dy: -1)   // where it is going
             case .pullUp: CGVector(dx: 0, dy: 7)                               // up at the bar
             case .drinking: CGVector(dx: 3, dy: 1)
-            default: Gaze.offset(eye: CGPoint(x: origin.x + eye.x * zoom, y: origin.y + eye.y * zoom), cursor: at, reach: BuddyArt.reach)
+            case .lonely: CGVector(dx: -3, dy: -7)   // looking at the floor
+            case .hanging: CGVector(dx: 0, dy: -6)   // down: it is a long way
+            default: Gaze.offset(eye: CGPoint(x: origin.x + eye.x * zoom + tuck, y: origin.y + eye.y * zoom), cursor: at, reach: BuddyArt.reach)
             }
             return Gaze.eased(face.gaze[i], to: target, k)
         }
@@ -196,7 +431,8 @@ final class BuddyView: NSView {
         // A step: leans around its feet into the way it goes, and comes off the ground between steps.
         let feet = CGPoint(x: m.x, y: 14), lean = still ? 0 : stepped.lean * .pi / 180, up = still ? 0 : CGFloat(stepped.bob) * BuddyArt.zoom
         let step = CATransform3DTranslate(CATransform3DTranslate(CATransform3DRotate(CATransform3DMakeTranslation(feet.x, feet.y, 0), lean, 0, 0, 1), -feet.x, -feet.y, 0), 0, up, 0)
-        art.root.transform = CATransform3DConcat(CATransform3DConcat(CATransform3DConcat(Self.tall(s), step), turn), CATransform3DMakeScale(zoom, zoom, 1))
+        let scaled = CATransform3DConcat(CATransform3DConcat(CATransform3DConcat(Self.tall(s), step), turn), CATransform3DMakeScale(zoom, zoom, 1))
+        art.root.transform = CATransform3DConcat(scaled, CATransform3DMakeTranslation(tuck, 0, 0))   // hiding: slid aside
         CATransaction.commit()
     }
 
@@ -214,7 +450,7 @@ final class BuddyView: NSView {
         let by = swing.shift(grip: grip)
         window.setFrameOrigin(CGPoint(x: home.x + by.dx, y: home.y + by.dy))
         if swing.angle != turned { pose() }
-        if !held, swing.still { window.setFrameOrigin(home); self.home = nil }
+        if !held, swing.still { window.setFrameOrigin(home); self.home = nil; settle(home) }
     }
 
     /// Hangs still at once: the window is about to be placed by somebody else.
@@ -233,16 +469,21 @@ final class BuddyView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let p = convert(point, from: superview)
-        return art.covers(CGPoint(x: p.x / zoom, y: p.y / zoom)) ? self : nil
+        return art.covers(CGPoint(x: (p.x - tuck) / zoom, y: p.y / zoom)) ? self : nil
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
         let from = NSEvent.mouseLocation, origin = home ?? window.frame.origin
-        var moved = false
+        var moved = false, releasedAt = event.timestamp
+        sense.reset(); sense.add(from, at: event.timestamp)
+        // Caught in the air: it stops flying and is held.
+        if let f = flight { flight = nil; window.setFrameOrigin(f.at); onMoved(f.at) }
         while let e = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             let p = NSEvent.mouseLocation
-            if !moved, hypot(p.x - from.x, p.y - from.y) > 4 { moved = true; land(); pickUp(at: from, from: origin) }
+            sense.add(p, at: e.timestamp); releasedAt = e.timestamp
+            if !moved, hypot(p.x - from.x, p.y - from.y) > 4 { moved = true; stopHiding(back: false); ledge = false; touch(); getUp(); land(); pickUp(at: from, from: origin) }
+            if moved, e.type == .leftMouseDragged { handMovedAt = ProcessInfo.processInfo.systemUptime }
             if moved {
                 let to = CGPoint(x: origin.x + p.x - from.x, y: origin.y + p.y - from.y), by = swing.shift(grip: grip)
                 home = to
@@ -253,30 +494,71 @@ final class BuddyView: NSView {
         }
         if moved {
             held = false; wake()
+            // Let go while moving fast: thrown. It flies on, bounces off the edges and lands (see tick).
+            let v = sense.velocity(at: releasedAt), toss = Toss.of(speed: hypot(v.dx, v.dy))
+            if toss != .none, !quiet, !focused, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let area = window.screen?.visibleFrame {
+                land(); ledge = false
+                tossed = toss
+                flight = Flight(at: window.frame.origin, v: v, size: window.frame.size, area: area)
+                return
+            }
             if turns >= 5 { react(.annoyed, for: 2) }   // shaken about
-            if let home { onMoved(home) }
+            if dozing { react(.surprised, for: 0.8) }   // woken up by being put down
+            putDown = turns < 5
+            if let home { onMoved(home) } else { settle(window.frame.origin) }
             return
         }
-        let now = ProcessInfo.processInfo.systemUptime
-        pokes = pokes.filter { now - $0 < 3 } + [now]
-        react(pokes.count >= 4 ? .annoyed : .surprised, for: pokes.count >= 4 ? 2 : 0.5)
-        onPoke()
+        let now = ProcessInfo.processInfo.systemUptime, before = antics.phase
+        // Poked in its sleep: it jumps and dozes off again; the third time, the pillow. No chat.
+        if antics.phase == .startled || (antics.phase == .calm && drawn == .sleepy && !quiet) {
+            switch antics.poke(now: now, asleep: true, canHide: false) {
+            case .startled(let again): entered(.startled, from: before); pop(again ? .anger : .jolt)
+            case .pillow: entered(.pillow, from: before)
+            default: break
+            }
+            return
+        }
+        touch()
+        // Dizzy, sulking, hiding…: a click is for it, not for the chat. Each one while it sulks holds out a bite of biscuit.
+        // Lying in the sun or yawning, it gets up and the click goes on to the chat.
+        let mine = antics.click(now: now)
+        if antics.phase != before { entered(antics.phase, from: before) }
+        if mine { return }
+        let canHide = !quiet && !focused && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && window.screen != nil
+        switch antics.poke(now: now, asleep: false, canHide: canHide) {
+        case .chat(let fuss):
+            if fuss { pop(.exclaim) }
+            react(.surprised, for: 0.5)
+            onPoke()
+        case .cross: pop(.steam); react(.annoyed, for: 2)   // enough: it does not open the chat any more
+        case .hide: hide()
+        default: break
+        }
     }
     override func rightMouseDown(with event: NSEvent) { onMenu(event) }
 
     // MARK: Dropped on it
 
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { react(.curious, for: 1.5); return .copy }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { react(.curious, for: 1.5); pop(.question); return .copy }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        let pb = sender.draggingPasteboard
+        let took = take(sender.draggingPasteboard)
+        if took {
+            // Fed one thing after another: a full belly.
+            touch()
+            let now = ProcessInfo.processInfo.systemUptime, b = antics.phase
+            if antics.fed(now: now), !quiet, !focused { entered(antics.phase, from: b) } else if antics.phase == .full, quiet || focused { antics.end(now: now) }
+        }
+        return took
+    }
+    private func take(_ pb: NSPasteboard) -> Bool {
         if let u = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first {
             let isImage = (try? u.resourceValues(forKeys: [.contentTypeKey]).contentType)?.conforms(to: .image) ?? false
-            if isImage, let img = NSImage(contentsOf: u) { onDrop(.image(img)) } else { onDrop(.file(u)) }
+            if isImage, let img = NSImage(contentsOf: u) { onDrop(.image(img, u)) } else { onDrop(.file(u)) }
             return true
         }
         if let s = pb.string(forType: .string), !s.isEmpty { onDrop(.text(s)); return true }
-        if let img = NSImage(pasteboard: pb) { onDrop(.image(img)); return true }
+        if let img = NSImage(pasteboard: pb) { onDrop(.image(img, nil)); return true }
         return false
     }
     override func accessibilityPerformPress() -> Bool { onPoke(); return true }

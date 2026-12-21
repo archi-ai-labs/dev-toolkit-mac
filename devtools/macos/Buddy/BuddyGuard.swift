@@ -317,6 +317,11 @@ enum AgentGuard {
         if has(#"-----BEGIN [A-Z ]*PRIVATE KEY|\b(sk|pk|rk)[-_][A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{10,}\."#) {
             return .never(L("This looks like a secret key.", "Phần này trông như khoá bí mật."))
         }
+        // A dangerous shell command (CommandRisk, agentic-ai's rules): asked about with its reason. Terminals are off limits
+        // already, so it would land in a document or a chat; tier 2 (installs, pushes) is fine there. The pattern below stays as a backstop.
+        if CommandRisk.looksLikeCommand(text), case let r = CommandRisk.classify(text), r.tier >= 3 {
+            return .ask(L("This types a dangerous command: \(r.reason)", "Phần này gõ một lệnh nguy hiểm: \(r.reason)"))
+        }
         if has(#"(?i)\b(sudo|rm\s+-[a-z]*[rf]|mkfs|diskutil|chmod\s+-R|curl[^\n]*\|\s*(ba|z)?sh|osascript)\b"#) { return .ask(L("This looks like a system command.", "Phần này trông như lệnh hệ thống.")) }
         return nil
     }

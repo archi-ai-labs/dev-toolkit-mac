@@ -1,6 +1,6 @@
 import Foundation
 
-// Tests for Mac Health (Health/HealthModel.swift, HealthRules.swift): made-up samples, no live system.
+// Tests for Mac Health (Health/HealthModel.swift, HealthRules.swift, HealthNative.swift parsing): made-up samples, no live system.
 
 var failures = 0, checks = 0
 Lang.override = .vi   // the assertions below are the Vietnamese text
@@ -124,6 +124,17 @@ check(abs((days[0].ssdWrittenGB ?? 0) - 1) < 0.001 && abs((days[1].ssdWrittenGB 
 // Thresholds file: missing keys keep the defaults.
 let partial = try! JSONDecoder().decode(HealthThresholds.self, from: Data(#"{"swapUsedGB": 2, "intervalMinutes": 1}"#.utf8))
 check(partial.swapUsedGB == 2 && partial.ssdWriteGBPerDay == 200 && partial.intervalMinutes == 5, "partial config")
+
+// NVMe SMART log (Health/HealthNative.swift): raw 512 bytes → the fields smartctl shows.
+var log = [UInt8](repeating: 0, count: 512)
+log[0] = 0; log[1] = 0x32; log[2] = 0x01; log[3] = 100; log[4] = 99; log[5] = 11   // 306 K = 33 °C
+func put(_ v: UInt64, _ at: Int) { for i in 0..<8 { log[at + i] = UInt8((v >> (8 * UInt64(i))) & 0xFF) } }
+put(807_179_225, 32); put(576_522_413, 48); put(367, 112); put(8078, 128); put(39, 144); put(0, 160); put(2, 176)
+let ssd = NVMeSmart.parse(log)
+check(ssd?.percentUsed == 11 && ssd?.spare == 100 && ssd?.spareThreshold == 99 && ssd?.tempC == 33, "SMART: wear, spare, temperature")
+check(ssd?.unitsRead == 807_179_225 && ssd?.unitsWritten == 576_522_413 && ssd?.powerOnHours == 8078, "SMART: counters")
+check(ssd?.powerCycles == 367 && ssd?.unsafeShutdowns == 39 && ssd?.mediaErrors == 0 && ssd?.errorLogEntries == 2, "SMART: events")
+check(NVMeSmart.parse([UInt8](repeating: 0, count: 100)) == nil, "SMART: short log refused")
 
 // Text.
 check(HealthRules.gbText(5.66) == "5,7 GB" && HealthRules.gbText(1234) == "1.234 GB", "Vietnamese numbers: \(HealthRules.gbText(1234))")

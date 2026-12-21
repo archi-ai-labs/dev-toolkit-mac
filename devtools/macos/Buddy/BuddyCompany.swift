@@ -138,8 +138,17 @@ import SwiftUI
         return (NSScreen.screens.first { $0.frame.contains(middle) } ?? panel?.screen ?? NSScreen.main)?.visibleFrame
     }
 
+    /// Other windows that stand beside the buddy (the share sheet): told to move with it.
+    var follow: (() -> Void)?
+    /// Where a window of this size stands beside the buddy: over its head, or next to it near the top of the screen.
+    func beside(_ size: CGSize) -> CGPoint? {
+        guard let b = body, let area else { return nil }
+        return BesidePlace.bubble(size, buddy: b, strip: stripFrame, area: area).frame.origin
+    }
+
     /// Both windows follow the buddy, not its swinging.
     func place() {
+        follow?()
         guard let b = body, let area else { return }
         if let strip, let s = stays { strip.setFrameOrigin(BesidePlace.strip(strip.frame.size, buddy: s, area: area).origin) }
         if let bubble, let notice { put(bubble, notice, b, area) }
@@ -174,7 +183,7 @@ import SwiftUI
     private(set) var herald = BuddyHerald(manners: BuddyManners(level: BuddySettings.energy),
                                           news: BuddyNews(told: UserDefaults.standard.dictionary(forKey: BuddySettings.toldKey) as? [String: Double] ?? [:]))
     /// What the shown words' buttons do when they act on the spot (`Place.here`), and their extra choices.
-    private var onMain: (() -> Void)?, onPick: ((Int) -> Void)?
+    private var onMain: (() -> Void)?, onPick: ((Int) -> Void)?, onGone: (() -> Void)?
     private var badge: BesidePanel<Badge>?, badgeAct: (() -> Void)?, badgeNear = false, badgeLate = false
 
     var level: BuddyEnergy {
@@ -204,9 +213,21 @@ import SwiftUI
     }
 
     /// Words that answer what you just did (something dropped on it): shown at once, with their own buttons.
-    func answer(_ n: BuddyNotice, main: (() -> Void)? = nil, pick: ((Int) -> Void)? = nil) {
+    /// `gone`: it went away with no button pressed (closed, timed out, or other words took its place).
+    func answer(_ n: BuddyNotice, main: (() -> Void)? = nil, pick: ((Int) -> Void)? = nil, gone: (() -> Void)? = nil) {
         dismiss()
-        say(n); onMain = main; onPick = pick
+        say(n); onMain = main; onPick = pick; onGone = gone
+    }
+
+    /// The words on screen change in place (a file on its way): same buttons, and the time to go away starts again.
+    /// False when what is shown is no longer `title`.
+    @discardableResult func reword(_ title: String, to n: BuddyNotice) -> Bool {
+        guard notice?.title == title else { return false }
+        notice = n; waited = false
+        close(after: 30)
+        if chatOpen() { chat?.notice = n; return true }
+        if let w = bubble, let b = body, let area { w.setContentSize(w.show(words(n, tail: Bubble.width / 2))); put(w, n, b, area) }
+        return true
     }
 
     /// The sign beside the buddy for what you copied. One at a time, gone in six seconds.
@@ -258,7 +279,9 @@ import SwiftUI
     }
 
     private func say(_ n: BuddyNotice) {
-        notice = n; onMain = nil; onPick = nil
+        let gone = onGone
+        notice = n; onMain = nil; onPick = nil; onGone = nil
+        gone?()
         let cue = BuddyHerald.cue(n)
         let face: Mood = switch cue {
         case .quota, .health, .memory, .battery: .worried
@@ -307,6 +330,7 @@ import SwiftUI
         guard let n = notice else { return }
         herald.manners.used(BuddyHerald.cue(n))
         let main = onMain
+        onGone = nil
         dismiss()
         if n.place == .here { main?() } else { go(n.place) }
     }
@@ -314,6 +338,7 @@ import SwiftUI
         guard let n = notice else { return }
         herald.manners.used(BuddyHerald.cue(n))
         let p = onPick
+        onGone = nil
         dismiss()
         p?(i)
     }
@@ -330,9 +355,11 @@ import SwiftUI
     }
 
     func dismiss() {
+        let gone = onGone
         closing?.invalidate(); closing = nil
-        bubble?.close(); bubble = nil; notice = nil; near = false; waited = false; onMain = nil; onPick = nil
+        bubble?.close(); bubble = nil; notice = nil; near = false; waited = false; onMain = nil; onPick = nil; onGone = nil
         chat?.notice = nil
+        gone?()
     }
 
     /// The chat was opened: what the bubble says moves into it.

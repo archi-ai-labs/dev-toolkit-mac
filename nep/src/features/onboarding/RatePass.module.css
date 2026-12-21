@@ -1,0 +1,433 @@
+.screen {
+  --time-col: 44px;
+  --glyph-col: 40px;
+
+  /* Same frame as ui/Layout Screen, which cannot host a sticky title. */
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+/* The question stays in view while the list scrolls under it. It bleeds into the gutters so the
+   focus bar of a row scrolling underneath never shows beside it. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-1);
+  margin-inline: calc(-1 * var(--gutter));
+  padding: var(--space-3) var(--gutter);
+  background: var(--color-paper);
+}
+
+.header {
+  padding-top: var(--space-3);
+}
+
+.counter {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.question {
+  font: var(--text-title);
+  color: var(--color-ink);
+  /* Focused on mount for screen readers only, as ui/Layout titles are. */
+  outline: none;
+}
+
+.own {
+  color: var(--color-violet);
+}
+
+.note {
+  margin-top: var(--space-2);
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.list {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* scrollIntoView({ block: 'start' }) then leaves the row's centre at 40% of the viewport. */
+.item {
+  scroll-margin-top: calc(40vh - 22px);
+  scroll-margin-top: calc(40dvh - 22px);
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-pencil);
+  font: var(--text-body);
+  text-align: start;
+}
+
+.time {
+  flex: 0 0 var(--time-col);
+  /* Centres a 14/20 line on the 16/24 label line. */
+  padding-top: 2px;
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: end;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Rating glyphs stay Chì whatever the value, as on the home timeline. */
+.glyph {
+  flex: 0 0 var(--glyph-col);
+  font-weight: 600;
+  text-align: center;
+  color: var(--color-pencil);
+}
+
+.focused {
+  color: var(--color-ink);
+}
+
+.focused .label {
+  font-weight: 500;
+}
+
+.focused::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--space-2);
+  inset-inline-start: calc(-1 * var(--space-3));
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--color-violet);
+}
+
+.panel {
+  padding: 0 0 var(--space-3) calc(var(--time-col) + var(--space-3));
+  animation: reveal var(--dur-expand) var(--ease-out);
+}
+
+/* The schedule control takes the full width: its seven day chips need it on a 360px phone. */
+.panelWide {
+  padding-inline-start: 0;
+}
+
+/* While the reason field has the keyboard, the viewport is shorter than the two pinned layers together:
+   neither stays pinned, so the field is never covered (the footer gets sticky={false}). */
+.typing .top {
+  position: static;
+}
+
+/* Short screens (iPhone SE, a 360x640 Android with its bars): only the answers stay pinned, and the
+   focused row sits higher, so it is never caught between two pinned layers. */
+@media (max-height: 640px) {
+  .top {
+    position: static;
+  }
+
+  .item {
+    scroll-margin-top: calc(25vh - 22px);
+    scroll-margin-top: calc(25dvh - 22px);
+  }
+}
+
+/* The first run: one card for the entry being asked, with the next ones stacked behind it. It takes
+   the free height, so the jars stay at the bottom near the thumb rather than under a short card. */
+.cardArea {
+  flex: 1 0 auto;
+  margin-top: var(--space-4);
+}
+
+/* A deck of portrait playing cards, centred: a sky for the part of the day over a paper face, the time
+   in the top left, the icon on the seam, the name below. The two behind lean out with the next skies.
+   As tall as the room between the question and the jars allows (about 570px of the screen is theirs),
+   from 104px to 208px wide. */
+.deck {
+  position: relative;
+  inline-size: clamp(104px, calc((100dvh - 570px) * 112 / 158), min(208px, 56vw));
+  aspect-ratio: 112 / 158;
+  margin: var(--space-3) auto 0;
+}
+
+.playCard {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--art-card-paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+
+.back1 {
+  transform: rotate(-4deg) translate(-6px, 3px);
+}
+
+.back2 {
+  transform: rotate(6deg) translate(8px, 5px);
+}
+
+.sky {
+  position: absolute;
+  inset: 0 0 38%;
+  inline-size: 100%;
+  block-size: 62%;
+}
+
+/* The card being asked: picked up and dragged towards a jar, it follows the finger and leans with it;
+   let go elsewhere, it eases back. */
+.front {
+  touch-action: none;
+  cursor: grab;
+  transition: transform 220ms var(--ease-out);
+  animation: cardIn 320ms var(--ease-out) backwards;
+}
+
+.dragging {
+  cursor: grabbing;
+  transition: none;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent),
+    var(--shadow-lift);
+}
+
+.cardTime {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--art-card-pill);
+  color: var(--art-ink);
+  font: var(--text-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cardTimeNight {
+  background: var(--art-card-pill-night);
+  color: var(--art-moon);
+}
+
+.cardIcon {
+  position: absolute;
+  inset-block-start: 62%;
+  inset-inline-start: 50%;
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: var(--radius-full);
+  background: var(--art-card-disc);
+  color: var(--art-violet-deep);
+  box-shadow: 0 0 0 3px var(--art-card-paper);
+  transform: translate(-50%, -50%);
+}
+
+.cardLabel {
+  position: absolute;
+  inset-inline: var(--space-2);
+  inset-block-end: var(--space-4);
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--art-ink);
+  font: var(--text-section);
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* How far through the deck: "1/6". */
+.deckCount {
+  margin: var(--space-3) 0 0;
+  color: var(--color-violet);
+  font: var(--text-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.cardPanel {
+  padding-inline-start: 0;
+  padding-top: var(--space-3);
+}
+
+/* Bottom zone: the three answers never move between entries. */
+.zone {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+
+/* Three jars side by side: each holds one small card per entry rated into it. */
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.rating {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 132px;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+  font: var(--text-small);
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    border-color var(--dur-fill) var(--ease-out);
+}
+
+.rating:active {
+  transform: scale(0.96);
+}
+
+/* Selected: a heavier Mực border, padding trimmed by the extra pixel so nothing shifts. */
+.rating[aria-checked='true'] {
+  padding: calc(var(--space-2) - 1px) calc(var(--space-1) - 1px);
+  border: 2px solid var(--color-ink);
+}
+
+/* A dragged card over this jar: it lights up and rises to take it. */
+.hot {
+  border-color: var(--color-violet);
+  background: color-mix(in srgb, var(--color-violet) 12%, var(--color-sheet));
+}
+
+.hot .jar {
+  transform: translateY(-4px);
+}
+
+.jar {
+  display: block;
+  width: 64px;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.jarLabel {
+  font-weight: 600;
+}
+
+/* Before the first answer the jars bob one after another, to say they are what you tap. */
+.invite .jar {
+  animation: bob 2.4s ease-in-out infinite;
+}
+
+.invite .rating:nth-child(2) .jar {
+  animation-delay: 0.2s;
+}
+
+.invite .rating:nth-child(3) .jar {
+  animation-delay: 0.4s;
+}
+
+.textActions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-5);
+}
+
+/* A shorter phone: the deck already shrinks with the height; its icon and name follow, and under 700px
+   the jars too, so the card stays above the answers. */
+@media (max-height: 760px) {
+  .cardIcon {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+
+  .cardLabel {
+    inset-block-end: var(--space-3);
+    font: var(--text-body);
+    font-weight: 600;
+  }
+}
+
+@media (max-height: 700px) {
+  .cardIcon {
+    inline-size: 36px;
+    block-size: 36px;
+  }
+
+  .cardLabel {
+    font: var(--text-meta);
+    font-weight: 600;
+  }
+
+  .rating {
+    min-height: 0;
+  }
+
+  .jar {
+    width: 44px;
+  }
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+}
+
+@keyframes bob {
+  0%,
+  70%,
+  100% {
+    transform: none;
+  }
+  80% {
+    transform: translateY(-5px);
+  }
+  90% {
+    transform: translateY(1px);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rating {
+    transition: none;
+  }
+
+  .rating:active {
+    transform: none;
+  }
+
+  .panel,
+  .front,
+  .invite .jar {
+    animation: none;
+  }
+}

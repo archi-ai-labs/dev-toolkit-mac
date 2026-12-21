@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 1,
+  "rev": 42,
+  "createdAt": "2026-09-01T23:10:00.000Z",
+  "updatedAt": "2026-10-21T13:05:00.000Z",
+  "settings": {
+    "dayStartMin": 240,
+    "theme": "dark",
+    "haptics": false,
+    "handedness": "left",
+    "backfillDays": 7,
+    "anchorThreshold": { "window": 14, "minDone": 10 },
+    "upgradeThreshold": { "window": 14, "minDone": 12, "minDaysOnLevel": 21 }
+  },
+  "identities": {
+    "id-read": {
+      "id": "id-read",
+      "statement": "đọc sách",
+      "desiredOutcome": "đọc hết 12 cuốn trong năm",
+      "order": 1,
+      "createdAt": "2026-09-01T23:20:00.000Z",
+      "updatedAt": "2026-09-01T23:20:00.000Z"
+    },
+    "id-old": {
+      "id": "id-old",
+      "statement": "chạy bộ",
+      "order": 2,
+      "archivedAt": "2026-10-01T02:00:00.000Z",
+      "createdAt": "2026-09-01T23:21:00.000Z",
+      "updatedAt": "2026-10-01T02:00:00.000Z"
+    }
+  },
+  "entries": {
+    "en-wake": {
+      "id": "en-wake",
+      "order": 1000,
+      "role": "wake",
+      "label": "Chuông báo thức reo",
+      "kind": "event",
+      "timeMin": 390,
+      "location": "phòng ngủ",
+      "schedule": { "kind": "daily" },
+      "rating": "=",
+      "createdAt": "2026-09-01T23:12:00.000Z",
+      "updatedAt": "2026-09-01T23:15:00.000Z"
+    },
+    "en-coffee": {
+      "id": "en-coffee",
+      "order": 2000,
+      "label": "Pha cà phê",
+      "kind": "action",
+      "timeMin": 420,
+      "durationMin": 10,
+      "location": "bàn ăn",
+      "schedule": { "kind": "daily" },
+      "rating": "+",
+      "ratingNote": "Một lúc yên tĩnh",
+      "createdAt": "2026-09-01T23:13:00.000Z",
+      "updatedAt": "2026-09-01T23:16:00.000Z"
+    },
+    "en-breakfast": {
+      "id": "en-breakfast",
+      "order": 3000,
+      "label": "Ăn sáng cùng gia đình",
+      "kind": "action",
+      "schedule": { "kind": "custom", "days": [1, 3, 5] },
+      "rating": null,
+      "oftenRushed": true,
+      "createdAt": "2026-09-01T23:13:30.000Z",
+      "updatedAt": "2026-09-01T23:13:30.000Z"
+    },
+    "en-old": {
+      "id": "en-old",
+      "order": 3500,
+      "label": "Đọc báo giấy",
+      "kind": "action",
+      "schedule": { "kind": "weekends" },
+      "rating": "=",
+      "archivedAt": "2026-09-20T01:00:00.000Z",
+      "createdAt": "2026-09-01T23:14:00.000Z",
+      "updatedAt": "2026-09-20T01:00:00.000Z"
+    },
+    "en-home": {
+      "id": "en-home",
+      "order": 4000,
+      "label": "Về đến nhà",
+      "kind": "action",
+      "timeMin": 1110,
+      "location": "phòng khách",
+      "schedule": { "kind": "weekdays" },
+      "rating": "=",
+      "createdAt": "2026-09-01T23:14:30.000Z",
+      "updatedAt": "2026-09-01T23:14:30.000Z"
+    },
+    "en-sleep": {
+      "id": "en-sleep",
+      "order": 1000000,
+      "role": "sleep",
+      "label": "Đi ngủ",
+      "kind": "action",
+      "timeMin": 1410,
+      "location": "phòng ngủ",
+      "schedule": { "kind": "daily" },
+      "rating": "-",
+      "ratingNote": "Muốn ngủ trước 23:00",
+      "createdAt": "2026-09-01T23:12:00.000Z",
+      "updatedAt": "2026-09-01T23:17:00.000Z"
+    }
+  },
+  "habits": {
+    "hb-read": {
+      "id": "hb-read",
+      "identityId": "id-read",
+      "behavior": "Đọc sách 20 phút",
+      "levels": [
+        { "from": "2026-09-02", "text": "Đọc 5 trang", "reason": "start" },
+        { "from": "2026-09-10", "text": "Mở sách, đọc 1 trang", "reason": "shrink" }
+      ],
+      "schedules": [
+        { "from": "2026-09-02", "value": { "kind": "daily" } },
+        { "from": "2026-10-01", "value": { "kind": "custom", "days": [0, 2, 4, 6] } }
+      ],
+      "startDate": "2026-09-02",
+      "anchor": { "type": "entry", "id": "en-coffee" },
+      "stackOrder": 1,
+      "location": "bàn ăn",
+      "laws": {
+        "motive": "đầu óc thư thả trước giờ làm",
+        "obvious": { "cue": "Đặt sách lên bàn ăn từ tối hôm trước", "taskId": "tk-obvious" },
+        "attractive": { "kind": "bundle", "wanted": "lướt tin 5 phút" },
+        "easy": { "prep": "Kẹp sẵn bút chì vào trang đang đọc", "attachToEntryId": "en-home" },
+        "satisfying": { "reward": "Gạch chân câu thích nhất" }
+      },
+      "tasks": [
+        {
+          "id": "tk-obvious",
+          "text": "Đặt sách lên bàn ăn từ tối hôm trước",
+          "lever": "obvious",
+          "doneAt": "2026-09-02T14:00:00.000Z",
+          "createdAt": "2026-09-01T23:30:00.000Z"
+        }
+      ],
+      "lifecycle": "active",
+      "pauses": [{ "from": "2026-09-20", "to": "2026-09-23" }],
+      "createdAt": "2026-09-01T23:30:00.000Z",
+      "updatedAt": "2026-10-01T00:30:00.000Z"
+    },
+    "hb-note": {
+      "id": "hb-note",
+      "identityId": "id-read",
+      "behavior": "Ghi lại 1 điều học được hôm qua",
+      "levels": [{ "from": "2026-10-05", "text": "Viết 1 dòng vào sổ", "reason": "start" }],
+      "schedules": [{ "from": "2026-10-05", "value": { "kind": "daily" } }],
+      "startDate": "2026-10-05",
+      "anchor": { "type": "habit", "id": "hb-read" },
+      "stackOrder": 1,
+      "location": "bàn ăn",
+      "timeMin": 435,
+      "laws": {
+        "attractive": { "kind": "reframe", "text": "Tôi được ngồi yên với cuốn sổ vì buổi sáng là của riêng tôi" },
+        "easy": { "prep": "Để sổ cạnh cốc", "taskId": "tk-easy" }
+      },
+      "tasks": [
+        { "id": "tk-easy", "text": "Để sổ cạnh cốc", "lever": "easy", "createdAt": "2026-10-04T23:00:00.000Z" }
+      ],
+      "lifecycle": "paused",
+      "pauses": [{ "from": "2026-10-20" }],
+      "createdAt": "2026-10-04T23:00:00.000Z",
+      "updatedAt": "2026-10-20T01:00:00.000Z"
+    },
+    "hb-run": {
+      "id": "hb-run",
+      "identityId": "id-old",
+      "behavior": "Chạy bộ 15 phút",
+      "levels": [{ "from": "2026-09-03", "text": "Mang giày chạy, ra tới cửa", "reason": "start" }],
+      "schedules": [{ "from": "2026-09-03", "value": { "kind": "weekends" } }],
+      "startDate": "2026-09-03",
+      "anchor": { "type": "entry", "id": "en-home" },
+      "stackOrder": 1,
+      "location": "cửa nhà",
+      "laws": {},
+      "tasks": [],
+      "lifecycle": "retired",
+      "pauses": [],
+      "createdAt": "2026-09-02T23:00:00.000Z",
+      "updatedAt": "2026-10-01T02:00:00.000Z",
+      "retiredAt": "2026-10-01T02:00:00.000Z"
+    }
+  },
+  "checkIns": {
+    "hb-read|2026-10-17": {
+      "habitId": "hb-read",
+      "date": "2026-10-17",
+      "loggedAt": "2026-10-17T00:20:00.000Z",
+      "tzOffsetMin": 420,
+      "status": "done",
+      "size": "twoMinute"
+    },
+    "hb-read|2026-10-18": {
+      "habitId": "hb-read",
+      "date": "2026-10-18",
+      "loggedAt": "2026-10-18T00:25:00.000Z",
+      "tzOffsetMin": 420,
+      "status": "done",
+      "size": "more"
+    },
+    "hb-read|2026-10-19": {
+      "habitId": "hb-read",
+      "date": "2026-10-19",
+      "loggedAt": "2026-10-19T10:00:00.000Z",
+      "tzOffsetMin": 420,
+      "status": "skipped",
+      "reason": "sick"
+    },
+    "hb-read|2026-10-20": {
+      "habitId": "hb-read",
+      "date": "2026-10-20",
+      "loggedAt": "2026-10-21T00:10:00.000Z",
+      "tzOffsetMin": 420,
+      "status": "missed"
+    },
+    "hb-note|2026-10-18": {
+      "habitId": "hb-note",
+      "date": "2026-10-18",
+      "loggedAt": "2026-10-18T00:30:00.000Z",
+      "tzOffsetMin": -240,
+      "status": "done",
+      "size": "twoMinute"
+    },
+    "hb-run|2026-09-27": {
+      "habitId": "hb-run",
+      "date": "2026-09-27",
+      "loggedAt": "2026-09-27T11:00:00.000Z",
+      "tzOffsetMin": 420,
+      "status": "skipped",
+      "reason": "travel"
+    }
+  },
+  "breakPlans": {},
+  "progress": {
+    "onboardingStep": "done",
+    "listedAt": "2026-09-01T23:18:00.000Z",
+    "identityAt": "2026-09-01T23:20:00.000Z",
+    "ratedAt": "2026-09-01T23:25:00.000Z",
+    "firstHabitPromptAt": "2026-09-01T23:26:00.000Z",
+    "lastExportAt": "2026-10-10T12:00:00.000Z",
+    "backfillDismissedOn": "2026-10-19",
+    "backupReminderDismissedOn": "2026-10-20",
+    "rhythmAck": { "hb-read": "2026-10-21" }
+  }
+}

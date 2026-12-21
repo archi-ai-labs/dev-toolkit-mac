@@ -1,0 +1,10 @@
+# Build settings for Netlify (ARCHITECTURE §9 "Deploy"). Response headers live in public/_headers.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Node 24.22.2 ships npm 11.19.1, which meets devEngines (npm >= 11.11) and reads .npmrc's
+  # min-release-age and allow-git.
+  NODE_VERSION = "24.22.2"

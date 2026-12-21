@@ -44,6 +44,42 @@ final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
                 }
                 return
             }
+            // Voice: the same relay, for /api/tts and its few routes only.
+            if (d["tts"] as? Bool) == true {
+                let method = (d["method"] as? String) ?? "GET"
+                let path = (d["path"] as? String) ?? "/api/tts"
+                guard ["GET", "POST"].contains(method),
+                      path.range(of: "^/api/tts(/(install|cancel|remove|voices|voice))?$", options: .regularExpression) != nil,
+                      let url = URL(string: NowClient.base + path) else {
+                    return replyHandler(["down": true], nil)
+                }
+                var req = URLRequest(url: url)
+                req.httpMethod = method
+                req.timeoutInterval = 20
+                if let body = d["body"] {
+                    req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                }
+                URLSession.shared.dataTask(with: req) { data, _, _ in
+                    let obj: Any = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? ["down": true]
+                    DispatchQueue.main.async { replyHandler(obj, nil) }
+                }.resume()
+                return
+            }
+            // The Settings test sentence: played by the app, so the page needs no audio of its own.
+            if let text = d["say"] as? String {
+                let voice = d["voice"] as? String
+                let kitOnly = (d["kitOnly"] as? Bool) ?? false
+                Task { @MainActor in
+                    NowSpeaker.shared.speak(String(text.prefix(1000)), owner: "settings", voice: voice, language: "vi", kitOnly: kitOnly) { r in
+                        switch r {
+                        case .success(let via): replyHandler(["ok": true, "via": via.rawValue], nil)
+                        case .failure(let f): replyHandler(["error": f.message], nil)
+                        }
+                    }
+                }
+                return
+            }
             if (d["ai"] as? Bool) == true {
                 let method = (d["method"] as? String) ?? "GET"
                 let path = (d["path"] as? String) ?? "/api/ai"
@@ -277,6 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     let sys = SysBridge()
     let nowBridge = NowBridge()
     let portsBridge = PortsBridge()
+    let youtubeBridge = YouTubeBridge()
     let langBridge = LangBridge()
     let cfgBridge = CfgBridge()
     let prefsBridge = PrefsBridge()
@@ -306,6 +343,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The NOW tab: now/public/popover.html in its own web view, laid over the content area right of the rail.
     /// Created on first use, emptied (about:blank) whenever it is hidden so nothing polls while unseen.
     var nowWeb: WKWebView?
+    /// The Habits tab (Nep/NepTab.swift): Nếp's screens over the content area, beside the rail and the column.
+    lazy var nepTab = NepTab()
+    let nepViewBridge = NepViewBridge()
     static let railWidth: CGFloat = 56
     /// The page's second column (index.html: `grid-template-columns:56px 160px …`). The NOW view sits right of both.
     static let subnavWidth: CGFloat = 160
@@ -341,6 +381,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var memory: MemoryInfo?
     var cpuHistory = History(capacity: 60) // 2 minutes at 2 s
     let dashboard = DashboardView()
+    // GPU load, temperatures and power (Stats/Sensors.swift): read off the main thread, only while the menu shows them.
+    lazy var sensors = SensorSampler()
+    let sensorQueue = DispatchQueue(label: "devtools.sensors", qos: .utility)
+
+    func sampleSensors() {
+        sensorQueue.async { [weak self] in
+            guard let self else { return }
+            let r = self.sensors.read()
+            DispatchQueue.main.async { self.dashboard.sensors = r }
+        }
+    }
 
     // Network + disk (Stats/SystemSampler.swift), sampled on the same timer (see closedEvery).
     var net: NetInfo?
@@ -382,7 +433,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
+        ucc.addScriptMessageHandler(nepViewBridge, contentWorld: .page, name: "nepview")
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
+        ucc.addScriptMessageHandler(youtubeBridge, contentWorld: .page, name: "youtube")
+        ucc.addScriptMessageHandler(CommandBridge(), contentWorld: .page, name: "cmd")
         ucc.addScriptMessageHandler(HealthBridge(), contentWorld: .page, name: "health")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
         let appBridge = AppControlBridge()
@@ -462,6 +516,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         fillPopover()
         nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
+        nepViewBridge.onOpen = { [weak self] in self?.openNepTab() ?? false }
+        nepViewBridge.onClose = { [weak self] in self?.nepTab.close() }
 
         item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
         if let b = item.button {
@@ -505,7 +561,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
-    func applicationWillTerminate(_ n: Notification) { buddy.stop(); clipController.stop(); UsageLog.shared.flush() }
+    func applicationWillTerminate(_ n: Notification) { buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush() }
 
     // MARK: Language
 
@@ -525,10 +581,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
           \(themeJS)
           window.APP_HOTKEYS = \(Self.hotkeyJSON());
           """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        installNowScripts(force: true)
+    }
+
+    /// The buddy the NOW overview shows, as drawn for its last install (nil: not drawn yet).
+    private var nowArtLook: BuddyLook?
+    /// The NOW page's own scripts: its language, and the chosen buddy in the four moods its overview uses, drawn
+    /// here because the page cannot draw the characters itself. Redrawn only when the buddy changed.
+    func installNowScripts(force: Bool = false) {
+        let look = BuddySettings.look
+        guard force || look != nowArtLook else { return }
+        nowArtLook = look
+        let lang = Lang.current.rawValue
         // The NOW page keeps its own language in localStorage; set it before its modules read it.
         nowUcc.removeAllUserScripts()
         nowUcc.addUserScript(WKUserScript(source: "try { localStorage.setItem('now-lang', '\(lang)') } catch {}",
                                           injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        var art: [String: String] = [:]
+        for mood in [Mood.happy, .curious, .worried, .sleepy] {
+            if let p = BuddyArt.portrait(look, mood, scale: 2),
+               let png = NSBitmapImageRep(cgImage: p).representation(using: .png, properties: [:]) {
+                art[mood.rawValue] = "data:image/png;base64," + png.base64EncodedString()
+            }
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: ["name": look.character.name, "moods": art]),
+           let json = String(data: data, encoding: .utf8) {
+            nowUcc.addUserScript(WKUserScript(source: "window.BUDDY_ART = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
     }
 
     func setLanguage(_ l: Lang) {
@@ -670,6 +749,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func popoverDidClose(_ n: Notification) {
         logPopoverClose()
         closeNowView()
+        nepTab.close()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
         sleepPanelSoon()
     }
@@ -682,11 +762,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The view comes up transparent and fades in once its page has loaded (revealNowView), so the panel never
     /// shows it half drawn and then snaps.
     func openNowView(view: String = "overview", _ done: @escaping (Bool) -> Void) {
+        // Bumped now, not after the ping: of two opens in a row the later one wins, and the earlier one never
+        // shows its page over whatever tab is on screen by then.
+        nowGen += 1
         let asked = nowGen
         NowClient.ping { [weak self] up in
-            guard let self, up, asked == self.nowGen else { return done(false) }   // closed while pinging
+            guard let self, up, asked == self.nowGen else { return done(false) }   // closed or opened again while pinging
             let v = self.nowWeb ?? self.makeNowWeb()
-            self.nowGen += 1
             let gen = self.nowGen
             self.nowOpenDone?(false)
             self.nowOpenDone = done
@@ -694,6 +776,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             v.isHidden = false
             let notify = self.notifyWaiting ? "&notify=1" : ""
             let page = view == "overview" ? "popover.html?header=0\(notify)" : "popover.html?view=\(view)&header=0\(notify)"
+            self.installNowScripts()   // a buddy picked since the last open
             v.load(URLRequest(url: URL(string: "\(NowClient.base)/\(page)")!))
             // A page that never reports back is shown anyway after 4 s.
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
@@ -737,11 +820,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     // MARK: The panel's page
 
     static let keepPanelKey = "keepPanelReady"
-    /// Keep the page in memory while the panel is closed, so it opens at once. Off (the default): it is dropped a few
-    /// seconds after closing, and what was typed comes back with it. Loading it again takes about 0.15 s.
+    /// Keep the page in memory for a while after the panel closes, so it opens at once. Off (the default): it is dropped
+    /// a few seconds after closing, and what was typed comes back with it. Loading it again takes about 0.15 s.
     static var keepPanel: Bool {
         get { UserDefaults.standard.object(forKey: keepPanelKey) as? Bool ?? false }
         set { UserDefaults.standard.set(newValue, forKey: keepPanelKey) }
+    }
+    /// How long a kept page stays after the panel closes. Kept for ever, it held about 130 MB all day for a panel
+    /// opened a few times. `defaults write local.devtools.menubar keepPanelMinutes -int 1` shortens it for a measurement.
+    static var keepPanelMinutes: Int {
+        let m = UserDefaults.standard.integer(forKey: "keepPanelMinutes")
+        return m > 0 ? m : 10
     }
     private var panelURL: URL?   // with the hash of the tab that was open
     private var panelTyped: String?   // window.panelKeep() of the page that was dropped; only ever in memory
@@ -768,21 +857,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     func sleepPanelSoon() {
         panelSleep?.cancel()
-        guard !Self.keepPanel else { return }
+        let rest = Self.keepPanel ? TimeInterval(Self.keepPanelMinutes * 60) : Self.panelRest
+        // What was typed, read now while the page still runs: a page hidden for a minute or more may be suspended by
+        // macOS, and then it never answers sleepPanel's question.
+        closingTyped = nil
+        if loaded && !popover.isShown {
+            web.evaluateJavaScript("window.panelKeep ? panelKeep() : null") { [weak self] typed, _ in
+                MainActor.assumeIsolated { self?.closingTyped = typed as? String }
+            }
+        }
         let w = DispatchWorkItem { [weak self] in self?.sleepPanel() }
         panelSleep = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.panelRest, execute: w)
+        DispatchQueue.main.asyncAfter(deadline: .now() + rest, execute: w)
     }
+    private var closingTyped: String?
 
     /// A web view gives its process back only when it is gone, so an unloaded one takes its place.
+    /// Asks the page for what was typed; a page that does not answer within a second (suspended) is dropped with what
+    /// it said when the panel closed. dropPanel does nothing the second time: `loaded` is false by then.
     private func sleepPanel() {
+        let page = web
         web.evaluateJavaScript("window.panelKeep ? panelKeep() : null") { [weak self] typed, _ in
-            MainActor.assumeIsolated { self?.dropPanel(typed: typed as? String) }
+            MainActor.assumeIsolated { if self?.web === page { self?.dropPanel(typed: typed as? String) } }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.web === page else { return }
+            self.dropPanel(typed: self.closingTyped)
         }
     }
 
     private func dropPanel(typed: String?) {
-        guard !Self.keepPanel, !popover.isShown, loaded, !showWhenLoaded, let old = web else { return }
+        guard !popover.isShown, loaded, !showWhenLoaded, let old = web else { return }
         panelTyped = typed
         panelURL = old.url
         let fresh = makePanelWeb(old.frame)
@@ -790,6 +895,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         old.navigationDelegate = nil
         nowGen += 1
         nowWeb?.removeFromSuperview(); nowWeb = nil
+        nepTab.close()
         popover.delegate = nil
         popover.contentViewController = nil
         popover = NSPopover()
@@ -850,6 +956,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                                          : CAMediaTimingFunction(controlPoints: 0.3, 0, 0.8, 0.15)
             v.animator().alphaValue = alpha
         }, completionHandler: then)
+    }
+
+    /// The Habits tab covers the content area right of the rail and the column, header included: Nếp draws its own.
+    func openNepTab() -> Bool {
+        guard let box = popover.contentViewController?.view else { return false }
+        let left = Self.railWidth + Self.subnavWidth
+        return nepTab.open(in: box, frame: NSRect(x: left, y: 0, width: box.bounds.width - left, height: box.bounds.height), above: web)
     }
 
     func makeNowWeb() -> WKWebView {
@@ -967,6 +1080,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         dashboard.cpu = cpu
         dashboard.cpuHistory = cpuHistory.values
         dashboard.memory = memory
+        if dashboard.window?.isVisible == true { sampleSensors() }
         updateStatusImage()
         feedBuddy()
         if popover.isShown { pushStatsToPage() }
@@ -1213,6 +1327,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func showMenu() {
         let m = NSMenu()
         sampleNetAndDiskIfStale()
+        sampleSensors()   // temperatures and power at once; GPU load from the next tick
         dashboardItem.menu?.removeItem(dashboardItem) // reuse the same view across menus
         m.addItem(dashboardItem)
         m.addItem(withTitle: L("Open Activity Monitor", "Mở Activity Monitor"), action: #selector(openActivityMonitor), keyEquivalent: "")
@@ -1506,13 +1621,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                          "op: [...document.querySelectorAll('#content, #\(tab), #\(tab) > *')].slice(0, 6).map(e => (e.id || e.className) + ':' + getComputedStyle(e).opacity + '/' + getComputedStyle(e).visibility + '/' + Math.round(e.getBoundingClientRect().top)), " +
                          "at: (document.elementFromPoint(500, 200)?.outerHTML || '').slice(0, 120), scroll: document.getElementById('content').scrollTop })"
                 w.evaluateJavaScript(js) { r, e in
-                    print("probe-tab:", r ?? e as Any, "· now view:", self.nowWeb.map { $0.isHidden ? "hidden" : "shown" } ?? "none")
-                    w.takeSnapshot(with: nil) { img, _ in
-                        if let png, let img, let tiff = img.tiffRepresentation,
-                           let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
-                            try? data.write(to: URL(fileURLWithPath: png))
+                    print("probe-tab:", r ?? e as Any, "· now view:", self.nowWeb.map { $0.isHidden ? "hidden" : "shown" } ?? "none",
+                          "· habits view:", self.nepTab.web.map { $0.isHidden ? "hidden" : "shown \($0.url?.absoluteString ?? "-")" } ?? "none")
+                    // The Habits tab draws in its own view over the page: that is the picture to keep, and the page
+                    // (rail and column) goes beside it as <png>-panel.png.
+                    func save(_ v: WKWebView, _ path: String?, then: @escaping () -> Void) {
+                        v.takeSnapshot(with: nil) { img, _ in
+                            if let path, let img, let tiff = img.tiffRepresentation,
+                               let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                                try? data.write(to: URL(fileURLWithPath: path))
+                            }
+                            then()
                         }
-                        exit(0)
+                    }
+                    if tab == "nep", let nep = self.nepTab.web {
+                        save(nep, png) { save(w, png?.replacingOccurrences(of: ".png", with: "-panel.png")) { exit(0) } }
+                    } else {
+                        save(w, png) { exit(0) }
                     }
                 }
             }
@@ -1529,7 +1654,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
         // devtools://work-mode: Settings › Work mode.
         if u.host == "work-mode" { DispatchQueue.main.async { [self] in openWorkSettings() }; return }
-        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
+        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "nep"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show(via: "url")
@@ -1599,7 +1724,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let ok: Bool
         switch id {
         case HotkeyPrefs.open: ok = tryRebindOpen(next)
-        case HotkeyPrefs.clip, HotkeyPrefs.translate: ok = clipController.tryRebind(id, to: next)
+        case HotkeyPrefs.clip, HotkeyPrefs.translate, HotkeyPrefs.speak: ok = clipController.tryRebind(id, to: next)
         default:
             HotkeyPrefs.save(id, next)
             ok = true

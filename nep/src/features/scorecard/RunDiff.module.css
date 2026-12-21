@@ -1,0 +1,109 @@
+/* S3 Ngày bình thường đã đổi thế nào (SPEC §14.4 S3). Entries are observed, not built, so they use
+   Mực and Chì only, with no green and no red; the one Mực tím is the square of a built habit, the same
+   6px node a habit has on Ngày. Groups follow each other with space only: no cards, no rules. */
+
+.content {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+/* First run: the O5 counts sentence, the only place S3 shows counts. */
+.counts {
+  margin: 0;
+  font: var(--text-sentence);
+  color: var(--color-ink);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+/* The glyph (or the square) sits on the label's first 24px line, in a column the labels align to. */
+.mark {
+  flex: 0 0 var(--space-4);
+  display: grid;
+  place-items: center;
+  block-size: 24px;
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-pencil);
+}
+
+.square {
+  inline-size: 6px;
+  block-size: 6px;
+  background: var(--color-violet);
+}
+
+/* A retired habit is no longer part of the day: its square drops to Chì. */
+.square.retired {
+  background: var(--color-pencil);
+}
+
+.text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.sub {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.unchanged {
+  margin: var(--space-6) 0 0;
+  font: var(--text-meta);
+  color: var(--color-ink);
+}
+
+.nothing {
+  margin: 0;
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.note {
+  margin: var(--space-2) 0 0;
+  font: var(--text-meta);
+  color: var(--color-pencil);
+}
+
+.unchanged + .note {
+  margin-block-start: var(--space-1);
+}
+
+/* "Vì sao cần ghi lại ngày?": a text link with the text-button hit area. */
+.link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap-min);
+  min-inline-size: var(--tap-min);
+  margin-block-start: var(--space-2);
+  border-radius: var(--radius-sm);
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-violet);
+  text-decoration: none;
+}

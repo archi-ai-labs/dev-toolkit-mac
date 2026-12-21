@@ -15,7 +15,7 @@ import { t } from './i18n.js';
 import { phaseOf } from './petmath.js';
 import { lifeClock } from './pet.js';
 import { briefing, toolWindows } from './butler.js';
-import { stripRows, spentText, cardText, quotaBar, usedText, stamp, wasteOf, pctText, forecastTip, barColor } from './quota.js';
+import { windowsOf, verdictOf, stripRows, spentText, cardText, quotaBar, usedText, stamp, wasteOf, pctText, forecastTip, barColor } from './quota.js';
 import { parseTip } from './tip.js';
 import { scene, saying, quotaNote, WORK_TONE } from './menubar-view.js';
 import { surfaceIcon } from './surface.js';
@@ -30,6 +30,48 @@ function card(title, body, { count, cls = '', tools = '' } = {}) {
   return html`<section class="dt-card ${cls}">
     <h2 class="dt-h">${cap(title)}${count ? html`<span class="dt-count">${count}</span>` : ''}${tools}</h2>
     ${body}
+  </section>`;
+}
+
+/**
+ * Ô đầu trang Tổng quan: chính nhân vật Buddy người dùng đã chọn, nét mặt theo hạn mức tuần
+ * của Claude, kèm một câu dễ hiểu. Dev Tools vẽ sẵn bốn nét mặt (`window.BUDDY_ART`) vì trang
+ * không tự vẽ được nhân vật; mở bằng trình duyệt thường thì không có, và ô quản gia cũ hiện thay.
+ */
+export function budMood(w) {
+  const v = verdictOf(w);
+  if (v === 'over') return 'worried';
+  if (v === 'full') return 'curious';
+  if (v === 'unknown') return 'sleepy';
+  return 'happy';
+}
+
+export function budLine(w) {
+  if (!w) return { head: t('dt.budNone'), tail: '', tone: 'mute' };
+  const v = verdictOf(w);
+  const head = t('dt.budWeek', { p: pctText(w.used) });
+  if (v === 'over') {
+    const ms = w.forecast?.exhaustInMs;
+    return { head, tail: ms != null ? t('dt.budOver', { in: ago(ms) }) : t('dt.budFull'), tone: 'warn' };
+  }
+  if (v === 'full') return { head, tail: t('dt.budFull'), tone: 'ok' };
+  if (v === 'rolled') return { head, tail: t('dt.budRolled'), tone: 'ok' };
+  if (v === 'unknown') return { head, tail: t('dt.budUnknown'), tone: 'mute' };
+  return { head, tail: t('dt.budOk'), tone: 'ok' };
+}
+
+function budHero(s, phase) {
+  const art = globalThis.BUDDY_ART;
+  if (!art?.moods || typeof art.moods !== 'object') return '';
+  const rows = windowsOf(s?.quota);
+  const w = (rows.find((r) => r.key === 'seven') ?? rows[0])?.w ?? null;
+  const mood = w ? budMood(w) : 'sleepy';
+  const src = art.moods[mood] || art.moods.happy || Object.values(art.moods)[0];
+  if (!src) return '';
+  const line = budLine(w);
+  return html`<section class="dt-card dt-bud sky-${phase}">
+    <div class="dt-bud-stage"><img class="dt-bud-img mood-${mood}" src="${src}" alt="" aria-hidden="true"></div>
+    <p class="dt-bud-say tone-${line.tone}"><i class="dt-dot" aria-hidden="true"></i><span><b>${line.head}</b>${line.tail ? html` · ${line.tail}` : ''}</span></p>
   </section>`;
 }
 
@@ -473,10 +515,10 @@ export function devtoolsView(s, opts = {}) {
 
     <div class="dt-grid">
       <div class="dt-col" style="--mb-w:${SIDE_W}px">
-        <section class="dt-card dt-hero mb-wrap sky-${phase}" style="${lifeClock()}">
+        ${budHero(s, phase) || html`<section class="dt-card dt-hero mb-wrap sky-${phase}" style="${lifeClock()}">
           ${scene(b, phase, o.pet, o.bump, false)}
           ${saying(b)}
-        </section>
+        </section>`}
         ${side}
       </div>
 

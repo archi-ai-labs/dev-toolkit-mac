@@ -1,0 +1,125 @@
+/* Backfill block on R1: no box, one row per unconfirmed (habit, date). */
+.block {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.text {
+  margin: 0 0 var(--space-2);
+  font: var(--text-body);
+  color: var(--color-ink);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+/* ---------- The card on Ngày (mode "one") ---------- */
+
+.card {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+/* Row 1, 44px: the day, the yellow count, "Để sau" at the right edge. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--tap-min);
+}
+.day {
+  min-inline-size: 0;
+  font: var(--text-meta);
+  font-weight: 600;
+  color: var(--color-pencil);
+}
+/* Days left, from 2: the yellow of what still waits (--color-attention). */
+.count {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-inline-size: 22px;
+  block-size: 22px;
+  padding-inline: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-attention);
+  color: var(--color-on-attention);
+  font: var(--text-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.later {
+  margin-inline-start: auto;
+}
+
+/* Rows 2 and 3: the day being asked about. A new one fades in where the answered one was. */
+.current {
+  display: grid;
+  gap: var(--space-3);
+}
+.enter {
+  animation: day-in var(--dur-expand) var(--ease-out);
+}
+
+.habit {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+/* The habit's icon as on its row: On-violet on a 24px Mực tím disc, else the 6px square. */
+.disc {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: var(--radius-full);
+  background: var(--color-violet);
+  color: var(--color-on-violet);
+}
+.square {
+  inline-size: 6px;
+  block-size: 6px;
+  background: var(--color-on-violet);
+}
+.habitName {
+  min-inline-size: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+@keyframes day-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter {
+    animation: none;
+  }
+}

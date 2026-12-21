@@ -1,0 +1,337 @@
+/* Design tokens: SPEC §9. The only file with raw colour values. */
+
+:root {
+  color-scheme: light;
+  /* color */
+  --color-paper: #F6F4FA;      /* Giấy: app background, faint lilac cast */
+  --color-sheet: #FFFFFF;      /* Trang: sheets, inputs, sentence card, tab bar */
+  --color-ink: #1D1A2B;        /* Mực: primary text */
+  --color-pencil: #67647C;     /* Chì: secondary text, nodes, rating glyphs (5.2:1 on paper) */
+  --color-violet: #5A3CB4;     /* Mực tím: tally, built habits, primary button, focus (7.0:1 on paper) */
+  --color-on-violet: #FFFFFF;  /* 7.7:1 */
+  --color-spine: color-mix(in srgb, var(--color-pencil) 45%, transparent);
+  --color-border: color-mix(in srgb, var(--color-pencil) 30%, transparent);
+  --color-sleep-band: color-mix(in srgb, var(--color-pencil) 8%, transparent);
+  /* Hôm nay and the items on the habit sheet's main page: a step off Trang. */
+  --color-card: color-mix(in srgb, var(--color-pencil) 9%, var(--color-sheet));
+  --color-danger: #A3312A;     /* "Thôi thói quen này" only (6.4:1 on sheet) */
+  --color-attention: #F2B33D;  /* what still waits: unused tips on the habit and plan sheets (count, dot), the numbers in "Vì sao?", the backup "!" in Cài đặt, the waiting counts on Ngày */
+  --color-on-attention: #1D1A2B;
+  --color-amber-text: #8A5300; /* missed-twice block only */
+  --color-amber-bg: #FFF3DC;
+  --color-scrim: rgb(29 26 43 / 0.40);
+  --grid-minor: color-mix(in srgb, var(--color-violet) 10%, transparent);
+  --grid-major: color-mix(in srgb, var(--color-violet) 22%, transparent);
+  --shadow-sheet: 0 -8px 24px rgb(29 26 43 / 0.12);
+  --shadow-lift: 0 14px 28px rgb(29 26 43 / 0.28);   /* a card picked up and dragged (O4) */
+  /* The surface behind a tally: the core colour of hollow (pencil) strokes. Resolved here from
+     this element's --color-paper, so it follows both themes below; Overlay.module.css sets it to
+     --color-sheet on sheets and dialogs (SPEC §13.5). */
+  --tally-surface: var(--color-paper);
+  /* Ngày's sky (SPEC §4 T1 "Sky"), from waking up to going to bed, placed by the clock. Every stop, and
+     every mix between two stops, keeps --sky-pencil and Mực tím text at 4.5:1 or more; cards keep their
+     own colour on top. --sky-pencil is Chì on the timeline: a shade darker in light, so the sky can be
+     stronger. */
+  --sky-dawn: #F9C1B8;
+  --sky-morning: #9FD6F1;
+  --sky-day: #A7D3F5;
+  --sky-afternoon: #BFCFEF;
+  --sky-sunset: #F8C3A8;
+  --sky-dusk: #DAC6F1;
+  --sky-night: #CECBEB;
+  --sky-pencil: #57546B;
+  --sky-glow: rgb(255 190 90 / 0.6);
+  --sky-glow-soft: rgb(255 190 90 / 0.25);
+  --sky-glare: rgb(255 250 235 / 0.9);
+  /* The past part of the day, laid over the sky down to the now line: light enough that the sky's
+     colours still show through (at 0.55 the light sky read as gone). */
+  --sky-veil: rgb(246 244 250 / 0.3);
+  /* What moves in the sky, one kind per part of the day. The hills under going to bed stay faint
+     enough for the sleep band's Chì and the foot's Mực tím to keep 4.5:1. */
+  --sky-mist: rgb(255 255 255 / 0.75);
+  --sky-cloud: #FFFFFF;
+  --sky-cloud-opacity: 0.92;
+  --sky-bird: rgb(29 26 43 / 0.7);
+  --sky-firefly: rgb(200 160 0 / 0.95);
+  --sky-star: #6A55C8;
+  --sky-shooting: #6A55C8;
+  --sky-hill: rgb(90 60 180 / 0.06);
+  --sky-hill-2: rgb(90 60 180 / 0.1);
+  /* The sun on the arc: at waking up, at noon, at sunset; the moon after 18:00. */
+  --sun-rise: #E8643A;
+  --sun-noon: #E9A11B;
+  --sun-set: #D9482B;
+  --moon: #6A55C8;
+  --shadow-float: 0 6px 20px rgb(29 26 43 / 0.14);
+  /* Toasts by tone (Overlay): white text at 5.3:1 on the green, 6.4:1 on the red. */
+  --toast-success: #1F7A4A;
+  --toast-error: #A3312A;
+  --toast-on-tone: #FFFFFF;
+  /* Onboarding drawings (features/onboarding/art): flat shapes, decorative only, never carrying text.
+     The ink lines, the sun and the leaves keep their colours in both themes; the scenery and the rice
+     grain (O3's Hạt nếp) follow the paper. */
+  --art-violet: #8E74E8;
+  --art-violet-deep: #6C55C9;
+  --art-lavender: #B7A8F2;
+  --art-sun: #F2B33D;
+  --art-sun-deep: #C9862A;
+  --art-sun-light: #FFE2A3;
+  --art-leaf: #6DBB84;
+  --art-leaf-deep: #4E9B66;
+  --art-leaf-light: #A6DDB3;
+  --art-ink: #2E2747;
+  --art-cheek: rgb(255 138 91 / 0.45);
+  --art-grain: #FFF9EC;
+  --art-grain-shade: #F0E4C8;
+  --art-grain-edge: #D8C8A4;
+  /* The rating jars: '=' screw lid, '−' sand pot, and the paper label each count sits on. */
+  --art-lid: #8F8AA8;
+  --art-lid-deep: #6F6A8A;
+  --art-sand: #D69A62;
+  --art-sand-deep: #B57B45;
+  --art-label: #FFFFFF;
+  /* Rating cards (O4): a sky per part of the day over a paper face. Not redefined for dark: a card
+     looks the same on either paper. */
+  --art-card-paper: #F6F2FF;
+  --art-card-disc: #FFFFFF;
+  --art-card-pill: rgb(255 255 255 / 0.75);
+  --art-card-pill-night: rgb(20 18 40 / 0.55);
+  --art-moon: #E8E4FF;
+  --art-sky-morning: #FFD9C2;
+  --art-sky-morning-top: #E9D5F5;
+  --art-hill-morning: #D9BCE8;
+  --art-hill-morning-deep: #C7A9DE;
+  --art-sky-noon: #BFE3F5;
+  --art-sun-noon: #F7C948;
+  --art-hill-noon: #A6DDB3;
+  --art-hill-noon-deep: #6DBB84;
+  --art-sky-afternoon: #F8C79A;
+  --art-sky-afternoon-top: #F3B486;
+  --art-sun-afternoon: #F08A4B;
+  --art-hill-afternoon: #D99A74;
+  --art-hill-afternoon-deep: #B97A5C;
+  --art-sky-night: #2E2A63;
+  --art-hill-night: #3B3478;
+  --art-hill-night-deep: #1F1B45;
+  --art-white: #FFFFFF;
+  --art-hill-back: #E2DAF7;
+  --art-hill-front: #D3C7F3;
+  --art-grass: #B9ABE8;
+  --art-frame: #C9BEF0;
+  --art-wood: #B3A7DA;
+  --art-wood-deep: #9E91CC;
+  --art-leg: #8C80BA;
+  --art-star: #9C8FD6;
+  --art-shadow: rgb(29 26 43 / 0.14);
+  --art-glass: rgb(90 60 180 / 0.05);
+  --art-dawn-top: #B7A6F0;
+  --art-dawn-bottom: #FFC3A6;
+  --art-night-top: #3B3478;
+  --art-night-bottom: #5D51AC;
+  --art-far-hill: #8A7CC9;
+  --art-far-hill-night: #2A2458;
+  --art-clock-face: #FFF6E5;
+
+  /* type (Be Vietnam Pro only) */
+  --font-ui: 'Be Vietnam Pro', system-ui, sans-serif;
+  --text-question: 600 1.75rem/2.375rem var(--font-ui);  /* 28/38 */
+  --text-title: 600 1.375rem/1.875rem var(--font-ui);    /* 22/30 */
+  --text-sentence: 500 1.25rem/1.875rem var(--font-ui);  /* 20/30 */
+  --text-section: 600 1.0625rem/1.5rem var(--font-ui);   /* 17/24 */
+  --text-input: 400 1.0625rem/1.5rem var(--font-ui);     /* 17/24, no iOS zoom */
+  --text-body: 400 1rem/1.5rem var(--font-ui);           /* 16/24 */
+  --text-meta: 400 0.875rem/1.25rem var(--font-ui);      /* 14/20: times, places, reasons */
+  --text-small: 500 0.8125rem/1.125rem var(--font-ui);   /* 13/18: tally count, tab labels, "mới" */
+  --text-number: 700 2.75rem/3rem var(--font-ui);        /* 44/48: the count on Tiến độ */
+
+  /* space (8px grid) */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --gutter: 16px;
+
+  /* radius hierarchy: small inputs < buttons < sheets */
+  --radius-sm: 8px;    /* inputs, chips, sentence card, dialogs' inner fields */
+  --radius-md: 12px;   /* buttons */
+  --radius-lg: 20px;   /* sheet and dialog top corners */
+  --radius-full: 999px;/* check control, nodes */
+
+  /* motion */
+  --dur-press: 80ms;
+  --dur-fill: 120ms;
+  --dur-expand: 160ms;
+  --dur-sheet: 200ms;
+  --dur-stroke: 220ms;
+  --dur-open: 240ms;
+  --dur-orchestrated-max: 800ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+
+  /* layout */
+  --col-max: 430px;
+  --tap-min: 44px;
+  --check-hit: 48px;
+  --z-sheet: 20; --z-toast: 30; --z-pill: 10;
+  --inset-top: max(env(safe-area-inset-top), var(--native-inset-top, 0px));
+  --inset-bottom: max(env(safe-area-inset-bottom), var(--native-inset-bottom, 0px));
+}
+
+/* Dark: follows the system unless the user picked Sáng. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-paper: #14121D;
+    --color-sheet: #1E1B2B;
+    --color-ink: #ECEAF6;
+    --color-pencil: #A3A0BA;     /* 6.6:1 on sheet */
+    --color-violet: #A890FF;     /* 7.1:1 on paper, 6.5:1 on sheet */
+    --color-on-violet: #14121D;
+    --color-amber-text: #F0B65C;
+    --color-amber-bg: #2B2214;
+    --color-danger: #F2A097;
+    --color-attention: #F0B65C;
+    --color-on-attention: #14121D;
+    --color-scrim: rgb(0 0 0 / 0.55);
+    --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
+    --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
+    --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+    --shadow-lift: 0 14px 28px rgb(0 0 0 / 0.55);
+    --sky-dawn: #462A57;
+    --sky-morning: #183761;
+    --sky-day: #11385F;
+    --sky-afternoon: #20336E;
+    --sky-sunset: #4A2950;
+    --sky-dusk: #422673;
+    --sky-night: #221C45;
+    --sky-pencil: #A3A0BA;
+    --sky-glow: rgb(255 170 110 / 0.45);
+    --sky-glow-soft: rgb(255 170 110 / 0.18);
+    --sky-glare: rgb(255 240 220 / 0.55);
+    --sky-veil: rgb(20 18 29 / 0.5);
+    --sky-mist: rgb(230 215 255 / 0.2);
+    --sky-cloud: #C8D7FF;
+    --sky-cloud-opacity: 0.18;
+    --sky-bird: rgb(236 234 246 / 0.8);
+    --sky-firefly: #E9FF9A;
+    --sky-star: #F2EEFF;
+    --sky-shooting: #FFFFFF;
+    --sky-hill: rgb(0 0 0 / 0.22);
+    --sky-hill-2: rgb(0 0 0 / 0.35);
+    --sun-rise: #FF8A5B;
+    --sun-noon: #FFE07A;
+    --sun-set: #FF6B4A;
+    --moon: #E8E4FF;
+    --shadow-float: 0 6px 20px rgb(0 0 0 / 0.45);
+    --toast-error: #B23A33;
+    --art-violet: #A890FF;
+    --art-violet-deep: #8A72E6;
+    --art-lavender: #CFC4FF;
+    --art-sun: #F0B65C;
+    --art-sun-deep: #C9922F;
+    --art-leaf: #8BCB9A;
+    --art-leaf-deep: #6FB585;
+    --art-grain: #F4EEDF;
+    --art-grain-shade: #DDD2BA;
+    --art-grain-edge: #C9BC9F;
+    --art-lid: #7E7A96;
+    --art-lid-deep: #5B5670;
+    --art-sand: #E9B98E;
+    --art-sand-deep: #C98F62;
+    --art-label: #ECEAF6;
+    --art-white: #ECEAF6;
+    --art-hill-back: #2B2550;
+    --art-hill-front: #3A3266;
+    --art-grass: #5B4F94;
+    --art-frame: #3A3266;
+    --art-wood: #5B5480;
+    --art-wood-deep: #433D63;
+    --art-leg: #3A3550;
+    --art-star: #E8E4FF;
+    --art-shadow: rgb(0 0 0 / 0.3);
+    --art-glass: rgb(255 255 255 / 0.05);
+    --art-dawn-top: #4A3D8F;
+    --art-dawn-bottom: #C86A6E;
+    --art-night-top: #1B1640;
+    --art-night-bottom: #3A2F78;
+    --art-far-hill: #2B2550;
+    --art-far-hill-night: #17132F;
+  }
+}
+
+/* Dark picked explicitly (Cài đặt > Giao diện > Tối): identical to the block above. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #14121D;
+  --color-sheet: #1E1B2B;
+  --color-ink: #ECEAF6;
+  --color-pencil: #A3A0BA;     /* 6.6:1 on sheet */
+  --color-violet: #A890FF;     /* 7.1:1 on paper, 6.5:1 on sheet */
+  --color-on-violet: #14121D;
+  --color-amber-text: #F0B65C;
+  --color-amber-bg: #2B2214;
+  --color-danger: #F2A097;
+  --color-attention: #F0B65C;
+  --color-on-attention: #14121D;
+  --color-scrim: rgb(0 0 0 / 0.55);
+  --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
+  --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
+  --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+  --shadow-lift: 0 14px 28px rgb(0 0 0 / 0.55);
+  --sky-dawn: #462A57;
+  --sky-morning: #183761;
+  --sky-day: #11385F;
+  --sky-afternoon: #20336E;
+  --sky-sunset: #4A2950;
+  --sky-dusk: #422673;
+  --sky-night: #221C45;
+  --sky-pencil: #A3A0BA;
+  --sky-glow: rgb(255 170 110 / 0.45);
+  --sky-glow-soft: rgb(255 170 110 / 0.18);
+  --sky-glare: rgb(255 240 220 / 0.55);
+  --sky-veil: rgb(20 18 29 / 0.5);
+  --sky-mist: rgb(230 215 255 / 0.2);
+  --sky-cloud: #C8D7FF;
+  --sky-cloud-opacity: 0.18;
+  --sky-bird: rgb(236 234 246 / 0.8);
+  --sky-firefly: #E9FF9A;
+  --sky-star: #F2EEFF;
+  --sky-shooting: #FFFFFF;
+  --sky-hill: rgb(0 0 0 / 0.22);
+  --sky-hill-2: rgb(0 0 0 / 0.35);
+  --sun-rise: #FF8A5B;
+  --sun-noon: #FFE07A;
+  --sun-set: #FF6B4A;
+  --moon: #E8E4FF;
+  --shadow-float: 0 6px 20px rgb(0 0 0 / 0.45);
+  --toast-error: #B23A33;
+  --art-violet: #A890FF;
+  --art-violet-deep: #8A72E6;
+  --art-lavender: #CFC4FF;
+  --art-sun: #F0B65C;
+  --art-sun-deep: #C9922F;
+  --art-leaf: #8BCB9A;
+  --art-leaf-deep: #6FB585;
+  --art-grain: #F4EEDF;
+  --art-grain-shade: #DDD2BA;
+  --art-grain-edge: #C9BC9F;
+  --art-lid: #7E7A96;
+  --art-lid-deep: #5B5670;
+  --art-sand: #E9B98E;
+  --art-sand-deep: #C98F62;
+  --art-label: #ECEAF6;
+  --art-white: #ECEAF6;
+  --art-hill-back: #2B2550;
+  --art-hill-front: #3A3266;
+  --art-grass: #5B4F94;
+  --art-frame: #3A3266;
+  --art-wood: #5B5480;
+  --art-wood-deep: #433D63;
+  --art-leg: #3A3550;
+  --art-star: #E8E4FF;
+  --art-shadow: rgb(0 0 0 / 0.3);
+  --art-glass: rgb(255 255 255 / 0.05);
+  --art-dawn-top: #4A3D8F;
+  --art-dawn-bottom: #C86A6E;
+  --art-night-top: #1B1640;
+  --art-night-bottom: #3A2F78;
+  --art-far-hill: #2B2550;
+  --art-far-hill-night: #17132F;
+}
