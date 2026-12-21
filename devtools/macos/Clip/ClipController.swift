@@ -125,7 +125,7 @@ final class ClipController: NSObject {
         bezel.onOpenVault = { [weak self] in self?.onOpenVault?() }
         bezel.hasVault = { !VaultStore.catalogSnapshot().isEmpty }
 
-        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?(); self?.onCopied?(text) }
+        watcher.onText = { [weak self] text in self?.store.push(text); self?.onChange?(); self?.onCopied?(text); self?.warnCommand(text, selected: false) }
         watcher.isPaused = defaults.bool(forKey: Pref.paused)
         watcher.start()
 
@@ -391,7 +391,7 @@ final class ClipController: NSObject {
             "translatable": offer != nil || (decoded == nil && TranslateOffer.translatable(text, target: targetLang.rawValue)),
             "autoOpen": decoded?.autoOpen ?? false, "via": selectionWatcher.lastVia,
         ])
-        guard let decoded else { return }
+        guard let decoded else { warnCommand(text, selected: true); return }
         if decoded.autoOpen {   // JSON or an object: nothing to think about, show it formatted at once
             translatePanel.showDecoded(source: text, decoded, takeKeys: false)
             return
@@ -399,6 +399,15 @@ final class ClipController: NSObject {
         let onTranslate: (() -> Void)? = offer.map { prose in { [weak self] in Task { await self?.translate(prose) } } }
         badge.show(text: text, label: decoded.kind, selectedAt: selectionWatcher.selectedAt, onTranslate: onTranslate) { [weak self] in
             self?.translatePanel.showDecoded(source: text, decoded)
+        }
+    }
+
+    /// A dangerous shell command, selected or just copied: the badge says so before it is pasted into a terminal.
+    /// Checked on this Mac only (CommandRisk); the command is not logged.
+    private func warnCommand(_ text: String, selected: Bool) {
+        guard text != badge.shownText, let d = CommandCheck.warning(text) else { return }
+        badge.show(text: text, label: d.kind, selectedAt: selected ? selectionWatcher.selectedAt : nil) { [weak self] in
+            self?.translatePanel.showDecoded(source: text, d)
         }
     }
 

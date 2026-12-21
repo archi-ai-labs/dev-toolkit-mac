@@ -313,6 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     let sys = SysBridge()
     let nowBridge = NowBridge()
     let portsBridge = PortsBridge()
+    let youtubeBridge = YouTubeBridge()
     let langBridge = LangBridge()
     let cfgBridge = CfgBridge()
     let prefsBridge = PrefsBridge()
@@ -430,6 +431,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
+        ucc.addScriptMessageHandler(youtubeBridge, contentWorld: .page, name: "youtube")
+        ucc.addScriptMessageHandler(CommandBridge(), contentWorld: .page, name: "cmd")
         ucc.addScriptMessageHandler(HealthBridge(), contentWorld: .page, name: "health")
         ucc.addScriptMessageHandler(RegexBridge(), contentWorld: .page, name: "rx")
         let appBridge = AppControlBridge()
@@ -552,7 +555,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
-    func applicationWillTerminate(_ n: Notification) { buddy.stop(); clipController.stop(); UsageLog.shared.flush() }
+    func applicationWillTerminate(_ n: Notification) { buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush() }
 
     // MARK: Language
 
@@ -1604,7 +1607,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
         // devtools://work-mode: Settings › Work mode.
         if u.host == "work-mode" { DispatchQueue.main.async { [self] in openWorkSettings() }; return }
-        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
+        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show(via: "url")

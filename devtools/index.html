@@ -508,7 +508,7 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;b
 
 .view{display:none;animation:viewIn var(--dur-md) var(--ease-in)}   /* page-crossfade: pages are peers, so fade only, no slide */
 @keyframes viewIn{from{opacity:0}}
-body[data-tab=ts] #ts,body[data-tab=enc] #enc,body[data-tab=chain] #chain,body[data-tab=gen] #gen{display:block}
+body[data-tab=ts] #ts,body[data-tab=enc] #enc,body[data-tab=chain] #chain,body[data-tab=gen] #gen,body[data-tab=yt] #yt,body[data-tab=cmd] #cmd{display:block}
 body[data-tab=json] #json{display:flex}
 /* NOW tab: the app lays its own web view (now/public/popover.html, served by now/server.js) over this area.
    An iframe cannot show it: WebKit leaves an http frame inside this file:// page blank. The page here only
@@ -523,6 +523,7 @@ body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 .phead h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
 .phead h1 .i{width:17px;height:17px;color:var(--mute)}
 .subtabs{position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.cards > .tool[hidden]{display:none}
 /* many tools: the bar scrolls sideways instead of spilling past the page edge (the chosen tab is kept in view) */
 .subtabs{max-width:100%;overflow-x:auto;scrollbar-width:none}.subtabs::-webkit-scrollbar{display:none}
 .subtabs button{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;border:0;background:none;height:26px;padding:0 11px 0 9px;border-radius:7px;font:500 12.5px var(--sans);color:var(--mute);cursor:pointer;white-space:nowrap;transition:color var(--dur-md) var(--ease-std)}
@@ -721,6 +722,16 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .zrow{cursor:default}
 .zrow .cpv{all:unset;box-sizing:border-box;grid-column:2 / 4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px}
 .zrow .cpv:focus-visible{outline:2px solid var(--acc)}
+/* ---------- Máy › Cổng › Chia sẻ ra internet (Tools/Tunnel.swift) ---------- */
+.tun{margin:0 0 14px}
+.tun .hl-alert{margin-bottom:10px}
+.tun-acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tun-addr{grid-column:2;font:13px var(--mono);word-break:break-all;margin-top:4px}
+.tun-own summary{cursor:pointer;font-size:12.5px;color:var(--mute);padding:4px 0}
+.tun-own summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+.tun-own .krow2 .inp{flex:1;min-width:0}
+.tun-own .krow2 label{width:118px;flex:none}
+@media (max-width:520px){.tun-own .krow2{flex-wrap:wrap}.tun-own .krow2 label{width:100%}}
 .cards > .tool:not(.solo) .row{grid-template-columns:104px minmax(0,1fr) auto;gap:10px}
 #ports .sys-head .btn{margin-left:auto}
 /* ---------- Máy › Sức khoẻ (Mac Health: battery, SSD, RAM/swap, history from the LaunchAgent) ---------- */
@@ -941,6 +952,34 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .tbl td.lb,.tbl td.bad,.tbl td.rel,.tbl td.plain{padding:7px 12px}
 .tbl td.lb{font-family:var(--sans);color:var(--mute)}
 .tbl td.bad{color:var(--err);font-family:var(--sans)}
+/* ---------- Dev › Commands (Tools/CommandRisk.swift) ---------- */
+.cmd-sum{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.cmd-sum .pill{cursor:default;font-size:12px;padding:5px 10px 5px 8px}
+.cmd-sum .pill:hover{filter:none;box-shadow:none}
+.cmd-sum p{margin:0;flex:1;min-width:200px;font-size:13.5px}
+.cmd-parts{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.cmd-parts li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:start;padding:8px 10px;border-radius:var(--r-ctrl);background:var(--field);border:1px solid var(--line)}
+.cmd-parts code{font:12.5px/1.5 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap}
+.cmd-parts .why{grid-column:2;font-size:12.5px;color:var(--mute)}
+.cmd-parts .pill{cursor:default;grid-row:span 2}
+.cmd-parts .pill:hover{filter:none;box-shadow:none}
+.cmd-tiers{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px;color:var(--mute)}
+.cmd-tiers li{display:flex;gap:8px;align-items:center}
+.cmd-tiers .pill{cursor:default}
+.cmd-tiers .pill:hover{filter:none;box-shadow:none}
+/* ---------- Dev › YouTube (Tools/YouTubeTranscript.swift) ---------- */
+.yt-get{display:flex;gap:8px;flex-wrap:wrap}
+.yt-get .inp{flex:1;min-width:220px;font-family:var(--sans)}
+.yt-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 10px}
+.yt-head h2{margin:0;font-size:15px;min-width:0;overflow-wrap:anywhere}
+.yt-head .soft{font-size:12.5px;color:var(--mute)}
+.yt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.yt-bar .grow{flex:1}
+.yt-text{margin:0;max-height:min(60vh,560px);overflow:auto;padding:12px 14px;border-radius:var(--r-ctrl);background:var(--field);border:1px solid var(--line);font:13.5px/1.65 var(--sans);white-space:pre-wrap;overflow-wrap:anywhere}
+.yt-text b{font:600 12px var(--mono);color:var(--acc);margin-right:6px}
+.yt-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.yt-sum{margin-top:12px}
+.yt-sum .yt-text{background:var(--surface)}
 .tbl td.rel{color:var(--mute);font-family:var(--sans)}
 .cp{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 12px;cursor:pointer;font:inherit;white-space:inherit;transition:background var(--dur-sm) var(--ease-std)}
 .cp:hover{background:var(--hover)}
@@ -1349,6 +1388,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 </head>
 <body data-tab="ts">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 16 16"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="2.5"/><path d="M6.75 6v4l3.5-2z"/></symbol>
   <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
   <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.75v2.5M11 1.75v2.5"/></symbol>
   <symbol id="i-period" viewBox="0 0 16 16"><path d="M3.5 2h9M3.5 14h9M4.5 2c0 3.2 3.5 3.8 3.5 6s-3.5 2.8-3.5 6M11.5 2c0 3.2-3.5 3.8-3.5 6s3.5 2.8 3.5 6"/></symbol>
@@ -1431,6 +1471,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </div>
   <span class="sp"></span>
   <button type="button" class="kbtn" id="palBtn" aria-label="Command bar (⌘K)" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
+  <a href="#commands" data-tab="cmd" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Commands</a>
+  <a href="#youtube" data-tab="yt" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>YouTube</a>
   <button type="button" class="kbtn" id="setBtn" aria-label="Settings"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></button>
   <button class="mini" id="mini" hidden aria-label="Open the System tab">
     <span class="mini-i">CPU<span class="mini-v" id="miniCpu"></span><span class="meter" id="miniCpuBar"></span></span>
@@ -2244,6 +2286,17 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
         <div><small><i style="background:var(--k)"></i>Read</small><b data-rd></b></div>
         <div><small><i style="background:var(--sys)"></i>Write<span class="qm" style="margin-left:auto">?</span></small><b data-wr></b></div>
       </div>
+  <section class="tun" id="tunBox" aria-label="Share on the internet" hidden>
+    <div id="tunLive" aria-live="polite"></div>
+    <details class="tun-own" id="tunOwn">
+      <summary>Your own Cloudflare tunnel (fixed address)</summary>
+      <p class="us-note">For a link that stays the same: make a tunnel in Cloudflare › Zero Trust › Networks › Tunnels, point its public hostname at the port you want, and paste its token here. The token stays in the Keychain.</p>
+      <div class="krow2"><label class="kt" for="tunHost">Public hostname</label><input class="inp" id="tunHost" type="text" placeholder="e.g. app.example.com" autocomplete="off" spellcheck="false" maxlength="253"></div>
+      <div class="krow2"><label class="kt" for="tunToken">Tunnel token</label><input class="inp" id="tunToken" type="password" spellcheck="false" maxlength="4096"></div>
+      <div class="krow2"><span class="kt kfx" id="tunSaved" role="status"></span><button type="button" class="btn sm" id="tunForget" hidden>Forget token</button><button type="button" class="btn sm" id="tunSave">Save</button><button type="button" class="btn sm pri" id="tunNamed" disabled>Start tunnel…</button></div>
+      <p class="set-err" id="tunErr" role="alert" hidden></p>
+    </details>
+  </section>
       <svg class="spark sm" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"></svg>
     </section>
     <section class="card" id="cBat"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
@@ -2337,6 +2390,64 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <button class="btn pri" id="secGo"><svg class="i"><use href="#i-spark"/></svg>Create</button>
     </div>
     <div class="result" id="secOut"></div>
+<main id="cmd" class="view page">
+  <section class="hero pg" id="h-cmd"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-enc)"/></svg><div class="hero-top"></div><h1><b>Commands</b> · <span data-hl>Risk</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <div class="cards">
+  <section class="tool on solo">
+    <h2><span class="chip"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg></span>Check a command before you run it</h2>
+    <label class="lab" for="cmdIn">Shell command</label>
+    <textarea class="inp area" id="cmdIn" placeholder="e.g. git push --force &amp;&amp; rm -rf ~/.ssh" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="20000"></textarea>
+    <p class="help">Read on this Mac only: nothing is run or sent. Each part of a chain (;, &amp;&amp;, |, $(…)) is checked on its own and the riskiest one counts.</p>
+    <p class="set-err" id="cmdErr" role="alert" hidden></p>
+    <div id="cmdOut" aria-live="polite"></div>
+    <ul class="cmd-tiers" aria-label="What the levels mean">
+      <li><span class="pill lv-ok">Safe</span>Only reads: listing, searching, viewing, git status.</li>
+      <li><span class="pill lv-warn">Check first</span>Changes files, installs, pushes, or is a command the rules don't know.</li>
+      <li><span class="pill lv-bad">Dangerous</span>Deletes widely, rewrites history, touches the system or secrets, runs code from the internet.</li>
+    </ul>
+    <p class="help">The same rules guard the buddy when it types for you. Selecting or copying a dangerous command anywhere shows a warning badge.</p>
+  </section>
+  </div>
+</main>
+
+<main id="yt" class="view page">
+  <section class="hero pg" id="h-yt"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-gen)"/></svg><div class="hero-top"></div><h1><b>YouTube</b> · <span data-hl>Subtitles</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <div class="cards">
+  <section class="tool on solo">
+    <h2><span class="chip"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></span>Subtitles of a video</h2>
+    <label class="lab" for="ytUrl">Link or video id</label>
+    <form class="yt-get" id="ytForm">
+      <input class="inp" id="ytUrl" type="text" inputmode="url" placeholder="e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw" autocomplete="off" spellcheck="false" maxlength="300">
+      <button type="submit" class="btn pri" id="ytGo"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span id="ytGoT">Get subtitles</span></button>
+    </form>
+    <p class="help" id="ytHint" role="status">Fetched from YouTube by this Mac. Nothing is kept.</p>
+    <p class="set-err" id="ytErr" role="alert" hidden></p>
+  </section>
+  <section class="tool on solo" id="ytOut" hidden>
+    <div class="yt-head"><h2 id="ytTitle" data-no-tr></h2><span class="soft" id="ytMeta" data-no-tr></span></div>
+    <div class="yt-bar">
+      <div class="seg" id="ytView" role="group" aria-label="Show"><button type="button" data-v="timed" aria-pressed="true">By minute</button><button type="button" data-v="cues" aria-pressed="false">Line by line</button><button type="button" data-v="plain" aria-pressed="false">Text only</button></div>
+      <span class="grow"></span>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
+      <label class="fl" id="ytLangL">Language <select class="sel" id="ytLang" aria-labelledby="ytLangL"></select></label>
+    </div>
+    <div class="yt-text" id="ytText" tabindex="0" role="region" aria-label="Subtitles" data-no-tr></div>
+    <div class="yt-acts">
+      <button type="button" class="btn sm" id="ytCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
+      <button type="button" class="btn sm" id="ytTxt"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Save .txt</button>
+      <button type="button" class="btn sm" id="ytSrt"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Save .srt</button>
+      <button type="button" class="btn sm pri" id="ytSum"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span id="ytSumT">Summarize with AI</span></button>
+    </div>
+    <p class="help" id="ytSumHint" role="status"></p>
+    <div class="yt-sum" id="ytSumBox" hidden>
+      <p class="lab" id="ytSumL">Summary</p>
+      <div class="yt-text" id="ytSumText" tabindex="0" role="region" aria-labelledby="ytSumL" data-no-tr></div>
+      <div class="yt-acts"><button type="button" class="btn sm" id="ytSumCopy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Copy summary</button><button type="button" class="btn sm" id="ytSumSave"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Save .md</button></div>
+    </div>
+  </section>
+  </div>
+</main>
+
     <p class="help" id="secHelp">Length 4–512. Generated with the browser's secure random number generator. Nothing is stored or sent anywhere.</p>
   </section>
 
@@ -2525,6 +2636,43 @@ const VI_STATIC = {
   "86,400": "86.400",
   "9 am on weekdays": "9 giờ sáng ngày thường",
   "^ and $ match the start and end of each line": "^ và $ khớp đầu và cuối từng dòng",
+  "Subtitles": "Phụ đề",
+  "Commands": "Lệnh",
+  "Risk": "Mức rủi ro",
+  "Check a command before you run it": "Kiểm lệnh trước khi chạy",
+  "Shell command": "Lệnh shell",
+  "e.g. git push --force && rm -rf ~/.ssh": "VD: git push --force && rm -rf ~/.ssh",
+  "Read on this Mac only: nothing is run or sent. Each part of a chain (;, &&, |, $(…)) is checked on its own and the riskiest one counts.": "Chỉ đọc trên máy này: không chạy, không gửi đi đâu. Mỗi phần của chuỗi lệnh (;, &&, |, $(…)) được kiểm riêng, phần rủi ro nhất quyết định.",
+  "What the levels mean": "Ý nghĩa các mức",
+  "Safe": "An toàn",
+  "Check first": "Cần xem kỹ",
+  "Dangerous": "Nguy hiểm",
+  "Only reads: listing, searching, viewing, git status.": "Chỉ đọc: liệt kê, tìm, xem, git status.",
+  "Changes files, installs, pushes, or is a command the rules don't know.": "Sửa file, cài đặt, đẩy code, hoặc là lệnh bộ quy tắc chưa biết.",
+  "Deletes widely, rewrites history, touches the system or secrets, runs code from the internet.": "Xoá diện rộng, viết lại lịch sử, đụng vào hệ thống hoặc bí mật, chạy code tải từ mạng.",
+  "The same rules guard the buddy when it types for you. Selecting or copying a dangerous command anywhere shows a warning badge.": "Buddy cũng dùng bộ quy tắc này khi gõ giúp bạn. Bôi đen hoặc chép một lệnh nguy hiểm ở bất kỳ đâu sẽ hiện huy hiệu cảnh báo.",
+  "Subtitles of a video": "Phụ đề của một video",
+  "Link or video id": "Link hoặc mã video",
+  "Get subtitles": "Lấy phụ đề",
+  "Fetched from YouTube by this Mac. Nothing is kept.": "Máy này lấy trực tiếp từ YouTube. Không lưu lại gì.",
+  "By minute": "Theo phút",
+  "Line by line": "Từng câu",
+  "Text only": "Chỉ chữ",
+  "Save .txt": "Lưu .txt",
+  "Save .srt": "Lưu .srt",
+  "Save .md": "Lưu .md",
+  "Summarize with AI": "Tóm tắt bằng AI",
+  "Summary": "Bản tóm tắt",
+  "Copy summary": "Chép bản tóm tắt",
+  "e.g. https://www.youtube.com/watch?v=jNQXAC9IVRw": "VD: https://www.youtube.com/watch?v=jNQXAC9IVRw",
+  "Share on the internet": "Chia sẻ ra internet",
+  "Your own Cloudflare tunnel (fixed address)": "Tunnel Cloudflare của riêng bạn (địa chỉ cố định)",
+  "For a link that stays the same: make a tunnel in Cloudflare › Zero Trust › Networks › Tunnels, point its public hostname at the port you want, and paste its token here. The token stays in the Keychain.": "Muốn link giữ nguyên: tạo một tunnel ở Cloudflare › Zero Trust › Networks › Tunnels, trỏ public hostname của nó tới cổng bạn muốn, rồi dán token vào đây. Token được giữ trong Keychain.",
+  "Public hostname": "Tên miền công khai",
+  "e.g. app.example.com": "VD: app.example.com",
+  "Tunnel token": "Token của tunnel",
+  "Forget token": "Quên token",
+  "Start tunnel…": "Bật tunnel…",
   "Active filters": "Bộ lọc đang bật",
   "Add filter": "Thêm bộ lọc",
   "Address": "Địa chỉ",
@@ -3147,6 +3295,8 @@ function setTab(t) {
   document.body.dataset.grp = grp;
   const mark = (a, on) => on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.querySelectorAll('.nav a').forEach(a => mark(a, a.dataset.grp === grp));
+  if (t === 'yt') ytOpen();
+  if (t === 'cmd') cmdOpen();
   const setBtn = $('#setBtn');
   if (grp === 'set') setBtn.setAttribute('aria-current', 'page'); else setBtn.removeAttribute('aria-current');
   document.querySelectorAll('.subnav [data-g]').forEach(a => { a.hidden = a.dataset.g !== grp; if (a.tagName === 'A') mark(a, grp === 'set' ? a.dataset.sec === setSec : a.dataset.tab === t) });
@@ -4192,9 +4342,82 @@ function healthCharts(x) {
 $('#healthNow').addEventListener('click', () => healthLoad({ collect: true }));
 $('#healthBox').addEventListener('click', e => {
   const det = e.target.closest('[data-det]'); if (det) return hlDetOpen(det.dataset.det, det);
+/* Sharing a port on the internet (Tools/Tunnel.swift). Swift asks in a macOS alert before anything opens.
+   The state is polled while it changes (download, start) and every 5 s while it is up and this page is open. */
+let tun = null, tunTimer = 0;
+const tunBusy = () => !!tun && ['installing', 'starting', 'up'].includes(tun.stage);
+async function tunLoad() {
+  if (!portsBridge()) return;
+  $('#tunBox').hidden = false;
+  try { tun = await portsBridge().postMessage({ tunnel: 'status' }) } catch { tun = null }
+  tunPaint();
+}
+function tunPoll() {
+  clearTimeout(tunTimer);
+  if (!tunBusy() || document.body.dataset.tab !== 'ports') return;
+  tunTimer = setTimeout(tunLoad, tun.stage === 'up' ? 5000 : 800);
+}
+function tunPaint() {
+  const t = tun, box = $('#tunLive');
+  if (!t) { box.innerHTML = ''; return }
+  const what = t.kind === 'quick' ? L(`Port ${t.port}`, `Cổng ${t.port}`) : (t.named?.hostname || L('Your tunnel', 'Tunnel của bạn'));
+  const stop = `<button type="button" class="btn sm" data-tun="stop">${t.stage === 'up' ? L('Stop sharing', 'Dừng chia sẻ') : L('Stop', 'Dừng')}</button>`;
+  const alert = (ic, title, body, extra = '') => `<div class="hl-alert"><span class="ic" aria-hidden="true">${ic}</span><span class="t">${title}</span><span class="a">${body}</span>${extra}</div>`;
+  if (t.stage === 'up') {
+    box.innerHTML = alert('!', L(`${esc(what)} is open to the internet`, `${esc(what)} đang mở ra internet`),
+      L(`Anyone with the link can reach it, with no password. Running ${portsAgo(t.since || 0)}; it stops when you press Stop or quit Dev Buddy.`, `Ai có link cũng vào được, không cần mật khẩu. Đã chạy ${portsAgo(t.since || 0)}; tự tắt khi bạn bấm Dừng hoặc thoát Dev Buddy.`),
+      `${t.address ? `<code class="tun-addr" data-no-tr>${esc(t.address)}</code>` : ''}<div class="tun-acts">${t.address ? `<button type="button" class="btn sm" data-tun="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy link', 'Chép link')}</button><button type="button" class="btn sm" data-tun="visit">${L('Open', 'Mở')}</button>` : ''}${stop}</div>`);
+  } else if (t.stage === 'installing') {
+    const pct = t.downloadBytes ? Math.floor(100 * t.done / t.downloadBytes) : 0;
+    box.innerHTML = `<div class="vc-prog"><span id="tunStage">${L(`Downloading cloudflared ${esc(t.version)}…`, `Đang tải cloudflared ${esc(t.version)}…`)}</span><span class="n">${pct}%</span></div>
+      <div class="vc-bar" role="progressbar" aria-labelledby="tunStage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
+      <div class="krow2"><span class="kt kfx"></span>${stop}</div>`;
+  } else if (t.stage === 'starting') {
+    box.innerHTML = `<div class="krow2"><span class="kt kfx" role="status">${t.kind === 'quick' ? L(`Asking Cloudflare for a link to port ${t.port}…`, `Đang xin Cloudflare một link cho cổng ${t.port}…`) : L('Connecting your tunnel…', 'Đang kết nối tunnel của bạn…')}</span>${stop}</div>`;
+  } else if (t.stage === 'failed') {
+    box.innerHTML = `<p class="set-err" role="alert">${esc(t.error || L('Sharing stopped.', 'Đã dừng chia sẻ.'))}<button type="button" class="btn sm" data-tun="stop">${L('Close', 'Đóng')}</button></p>`;
+  } else {
+    box.innerHTML = `<p class="help">${L('To share a dev server for a while, open its row below and press “Share on the internet…”. Each start asks first.', 'Muốn chia sẻ một server dev trong chốc lát, mở dòng của nó bên dưới rồi bấm “Chia sẻ ra internet…”. Lần nào bật cũng hỏi trước.')}</p>`;
+  }
+  const own = t.named || {};
+  if (document.activeElement !== $('#tunHost')) $('#tunHost').value = own.hostname || '';
+  $('#tunSaved').textContent = own.token ? L('Token saved in the Keychain.', 'Đã lưu token trong Keychain.') : L('No token yet.', 'Chưa có token.');
+  $('#tunForget').hidden = !own.token;
+  $('#tunNamed').disabled = !own.token || tunBusy();
+  document.querySelectorAll('[data-tun-port]').forEach(b => b.disabled = tunBusy());
+  tunPoll();
+}
+async function tunStart(kind, port) {
+  $('#tunErr').hidden = true;
+  const r = await portsBridge()?.postMessage({ tunnel: kind, port }).catch(() => null);
+  if (r) tun = r;
+  if (r?.message) { $('#portsMsg').textContent = r.message; if (kind === 'named') { $('#tunErr').textContent = r.message; $('#tunErr').hidden = false } }
+  tunPaint();
+}
+$('#tunBox').addEventListener('click', async e => {
+  const b = e.target.closest('[data-tun]');
+  if (b) {
+    const r = await portsBridge()?.postMessage({ tunnel: b.dataset.tun }).catch(() => null);
+    if (b.dataset.tun === 'copy') { $('#portsMsg').textContent = r ? L('Link copied.', 'Đã chép link.') : ''; return }
+    if (r && typeof r === 'object') tun = r;
+    return tunPaint();
+  }
+  if (e.target.closest('#tunNamed')) return tunStart('named');
+  if (e.target.closest('#tunSave') || e.target.closest('#tunForget')) {
+    const forget = !!e.target.closest('#tunForget');
+    const r = await portsBridge()?.postMessage(forget ? { tunnel: 'forget' } : { tunnel: 'save', token: $('#tunToken').value, hostname: $('#tunHost').value }).catch(() => null);
+    $('#tunToken').value = '';
+    $('#tunErr').textContent = r?.message || '';
+    $('#tunErr').hidden = !r?.message;
+    if (r) { const { message, ...rest } = r; tun = rest }
+    tunPaint();
+    (forget ? $('#tunSave') : $('#tunNamed').disabled ? $('#tunSave') : $('#tunNamed')).focus();
+  }
+});
   const row = e.target.closest('[data-metric]'); if (row) { const mt = HL_METRICS.find(m => m.id === row.dataset.metric); return mt && hlDetOpen(mt.group, row, mt.id) }
   const act = e.target.closest('[data-act]'); if (act) return hlDoAct(act.dataset.act, act);
   const b = e.target.closest('[data-more]'); if (!b || !HEALTH) return;
+  tunLoad();
   HL_OPEN.has(b.dataset.more) ? HL_OPEN.delete(b.dataset.more) : HL_OPEN.add(b.dataset.more);
   healthPaint(HEALTH);
 });
@@ -4277,6 +4500,7 @@ function portsDetail(r) {
       <section><h4><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>${L('Activity', 'Hoạt động')}</h4><dl>
         ${fact(L('Running for', 'Đã chạy'), r.uptime != null ? `${hl(portsAgo(r.uptime))} <span class="soft">${L('since', 'từ')} ${portsSince(r.uptime)}</span>` : '')}
         ${fact(L('Connections', 'Kết nối'), r.connections ? tg('acc', L(`${r.connections} open`, `${r.connections} đang mở`)) : tg('mute', L('None', 'Không có')))}
+      ${pr?.status ? `<button type="button" class="btn sm" data-tun-port="${r.port}"${tunBusy() ? ' disabled' : ''}><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>${L('Share on the internet…', 'Chia sẻ ra internet…')}</button>` : ''}
         ${fact(L('Access', 'Truy cập'), r.local ? tg('ok', L('This Mac only', 'Chỉ máy này')) : tg('warn', L('Other devices on the network', 'Cả máy khác cùng mạng')))}
         ${fact(L('Resources', 'Tài nguyên'), hl(res))}
         ${fact(L('Answers at “/”', 'Trả lời ở “/”'), http)}
@@ -4302,6 +4526,8 @@ $('#portsBox').addEventListener('click', async e => {
     document.querySelector(`[data-port-row="${k}"]`)?.focus();
     if (portsOpen.has(k) && !portsProbe.has(k)) {
       const port = Number(k.split(':')[1]);
+  const tp = e.target.closest('[data-tun-port]');
+  if (tp) return tunStart('quick', Number(tp.dataset.tunPort));
       portsProbe.set(k, await portsBridge()?.postMessage({ probe: port }).catch(() => ({ error: 'nohttp' })) || { error: 'nohttp' });
       portsPaint();
     }
@@ -5610,7 +5836,121 @@ document.querySelectorAll('main .subtabs:not(.own)').forEach(bar => {
   setGroup(page.id, LS.get('dt.grp.' + page.id, names[0]));
 });
 addEventListener('resize', placeInds);
-const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#settings': 'set' };
+/* Dev › Commands: CommandRisk (agentic-ai's rules in Swift) through the `cmd` bridge. */
+const cmdBridge = () => window.webkit?.messageHandlers?.cmd;
+const CMD_LV = { 1: 'lv-ok', 2: 'lv-warn', 3: 'lv-bad' };
+let cmdTimer = 0, cmdSeq = 0;
+function cmdOpen() {
+  if (!cmdBridge()) { $('#cmdErr').textContent = L('Checking commands needs the Dev Buddy app.', 'Kiểm lệnh cần app Dev Buddy.'); $('#cmdErr').hidden = false }
+  cmdRun();
+  $('#cmdIn').focus({ preventScroll: true });
+}
+async function cmdRun() {
+  const v = $('#cmdIn').value, seq = ++cmdSeq;
+  const idle = () => heroSet('cmd', { label: L('Risk', 'Mức rủi ro'), empty: L('Paste a command', 'Dán một lệnh'), ctx: L('to see how risky it is before you run it', 'để biết mức rủi ro trước khi chạy') });
+  if (!v.trim() || !cmdBridge()) { $('#cmdOut').innerHTML = ''; return idle() }
+  let r;
+  try { r = await cmdBridge().postMessage({ check: v }) } catch (e) { r = { error: String(e) } }
+  if (seq !== cmdSeq) return;
+  $('#cmdErr').hidden = !r?.error; if (r?.error) { $('#cmdErr').textContent = r.error; $('#cmdOut').innerHTML = ''; return idle() }
+  if (r.empty) { $('#cmdOut').innerHTML = ''; return idle() }
+  const parts = r.parts || [];
+  heroSet('cmd', { label: L('Risk', 'Mức rủi ro'), big: r.label, word: true, tone: r.tier >= 3 ? 'err' : r.tier === 2 ? 'warn' : 'ok',
+    subs: [[L('Parts', 'Phần'), parts.length]], ctx: r.command ? '' : L('This does not look like a shell command.', 'Đoạn này không giống lệnh shell.') });
+  const pill = (tier, label) => `<span class="pill ${CMD_LV[tier] || 'lv-info'}">${esc(label)}</span>`;
+  $('#cmdOut').innerHTML = `<div class="cmd-sum">${pill(r.tier, r.label)}<p>${esc(r.reason)}</p></div>` +
+    (parts.length > 1 ? `<ul class="cmd-parts" aria-label="${esc(L('Each part', 'Từng phần'))}">${parts.map(p => `<li>${pill(p.tier, p.label)}<code>${esc(p.segment)}</code><span class="why">${esc(p.reason)}</span></li>`).join('')}</ul>` : '');
+}
+$('#cmdIn').addEventListener('input', () => { clearTimeout(cmdTimer); cmdTimer = setTimeout(cmdRun, 120) });
+/* Dev › YouTube: subtitles through Tools/YouTubeTranscript.swift (the page is file:// and cannot call YouTube). */
+const ytBridge = () => window.webkit?.messageHandlers?.youtube;
+let YT = null, ytView = 'timed', ytAI = null, ytBusy = false;
+const ytClock = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${String(m).padStart(2, '0')}:${x}` };
+async function ytOpen() {
+  if (!ytBridge()) { $('#ytHint').textContent = L('Subtitles need the Dev Buddy app.', 'Lấy phụ đề cần app Dev Buddy.'); $('#ytGo').disabled = true }
+  else { try { ytAI = await ytBridge().postMessage({ ai: true }) } catch { ytAI = null } }
+  ytPaint();
+  if (!YT) $('#ytUrl').focus({ preventScroll: true });
+}
+async function ytGet(lang) {
+  const url = $('#ytUrl').value.trim();
+  if (!url || ytBusy || !ytBridge()) return;
+  ytBusy = true; $('#ytGo').disabled = true; $('#ytErr').hidden = true;
+  $('#ytGoT').textContent = L('Getting…', 'Đang lấy…');
+  $('#ytHint').textContent = L('Asking YouTube…', 'Đang hỏi YouTube…');
+  let r;
+  try { r = await ytBridge().postMessage({ get: url, lang: lang || '' }) } catch (e) { r = { error: String(e) } }
+  ytBusy = false; $('#ytGo').disabled = false; $('#ytGoT').textContent = L('Get subtitles', 'Lấy phụ đề');
+  if (r?.error) {
+    $('#ytErr').textContent = r.error; $('#ytErr').hidden = false;
+    $('#ytHint').textContent = r.title ? r.title : L('Fetched from YouTube by this Mac. Nothing is kept.', 'Máy này lấy trực tiếp từ YouTube. Không lưu lại gì.');
+    if (!lang) { YT = null; ytPaint() }
+    return;
+  }
+  YT = r; $('#ytSumBox').hidden = true; $('#ytSumHint').textContent = '';
+  $('#ytHint').textContent = L('Fetched from YouTube by this Mac. Nothing is kept.', 'Máy này lấy trực tiếp từ YouTube. Không lưu lại gì.');
+  ytPaint();
+}
+function ytShown() {
+  if (!YT) return '';
+  if (ytView === 'plain') return YT.plain;
+  if (ytView === 'cues') return YT.cues.map(c => `[${ytClock(c.t)}] ${c.s}`).join('\n');
+  return YT.timed;
+}
+function ytPaint() {
+  $('#ytOut').hidden = !YT;
+  if (!YT) return heroSet('yt', { label: L('Subtitles', 'Phụ đề'), empty: L('Paste a YouTube link', 'Dán link YouTube'), ctx: L('the subtitles appear below, ready to copy, save or summarize', 'phụ đề hiện bên dưới, chép, lưu hoặc tóm tắt được') });
+  const words = YT.plain.split(/\s+/).filter(Boolean).length;
+  const track = YT.tracks.find(t => t.code === YT.lang);
+  const langName = (track?.name || YT.lang) + (YT.auto ? L(' (automatic)', ' (tự động)') : '');
+  heroSet('yt', { label: L('Subtitles', 'Phụ đề'), big: nInt(words), unit: L(plural(words, 'word'), 'từ'),
+    subs: [YT.seconds ? [L('Length', 'Độ dài'), ytClock(YT.seconds * 1000)] : null, [L('Language', 'Ngôn ngữ'), langName]].filter(Boolean) });
+  $('#ytTitle').textContent = YT.title;
+  $('#ytMeta').textContent = [YT.author, YT.seconds ? ytClock(YT.seconds * 1000) : '', langName].filter(Boolean).join(' · ');
+  const sel = $('#ytLang');
+  sel.innerHTML = YT.tracks.map(t => `<option value="${esc(t.code)}"${t.code === YT.lang ? ' selected' : ''}>${esc(t.name)}${t.auto ? L(' (automatic)', ' (tự động)') : ''}</option>`).join('');
+  $('#ytLangL').hidden = YT.tracks.length < 2;
+  sel._ddPaint?.();
+  document.querySelectorAll('#ytView [data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === ytView)));
+  const box = $('#ytText');
+  if (ytView === 'plain') box.textContent = YT.plain;
+  else {
+    const rows = ytView === 'cues' ? YT.cues.map(c => [ytClock(c.t), c.s]) : YT.timed.split('\n\n').map(p => { const m = /^\[([^\]]+)\] ([\s\S]*)$/.exec(p); return m ? [m[1], m[2]] : ['', p] });
+    box.innerHTML = rows.map(([t, x]) => `${t ? `<b>${esc(t)}</b>` : ''}${esc(x)}`).join(ytView === 'cues' ? '\n' : '\n\n');
+  }
+  const ok = !!ytAI?.ok;
+  $('#ytSumT').textContent = ok ? L(`Summarize with ${ytAI.label}`, `Tóm tắt bằng ${ytAI.label}`) : L('Summarize with AI', 'Tóm tắt bằng AI');
+  $('#ytSum').disabled = !ok;
+  if (!$('#ytSumHint').textContent || !ok) $('#ytSumHint').textContent = !ytAI ? '' : ok
+    ? (ytAI.local ? L('The subtitles stay on this Mac.', 'Phụ đề không rời khỏi máy.') : L(`The subtitles are sent to ${ytAI.label}, the AI chosen for the buddy.`, `Phụ đề sẽ được gửi tới ${ytAI.label}, AI đang chọn cho buddy.`))
+    : ytAI.label;
+}
+$('#ytForm').addEventListener('submit', e => { e.preventDefault(); ytGet() });
+$('#ytView').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; ytView = b.dataset.v; ytPaint() });
+$('#ytLang').addEventListener('change', e => { if (YT && e.target.value !== YT.lang) ytGet(e.target.value) });
+$('#ytCopy').onclick = () => YT && copy(ytShown(), L('subtitles', 'phụ đề'));
+const ytSave = async (text, ext) => {
+  const r = await ytBridge()?.postMessage({ save: text, name: YT?.title || 'subtitles', ext }).catch(() => null);
+  if (r?.saved) $('#ytHint').textContent = L(`Saved ${r.name}.`, `Đã lưu ${r.name}.`);
+  else if (r?.error) { $('#ytErr').textContent = r.error; $('#ytErr').hidden = false }
+};
+$('#ytTxt').onclick = () => YT && ytSave(ytShown(), 'txt');
+$('#ytSrt').onclick = () => YT && ytSave(YT.srt, 'srt');
+$('#ytSum').onclick = async () => {
+  if (!YT || ytBusy) return;
+  ytBusy = true; $('#ytSum').disabled = true;
+  $('#ytSumHint').textContent = L('Summarizing…', 'Đang tóm tắt…');
+  let r;
+  try { r = await ytBridge().postMessage({ summarize: YT.timed, title: YT.title }) } catch (e) { r = { error: String(e) } }
+  ytBusy = false; $('#ytSum').disabled = !ytAI?.ok;
+  if (r?.error) { $('#ytSumHint').textContent = ''; $('#ytErr').textContent = r.error; $('#ytErr').hidden = false; return }
+  $('#ytSumText').textContent = r.text; $('#ytSumBox').hidden = false;
+  $('#ytSumHint').textContent = L(`Summary by ${ytAI.label}.`, `Tóm tắt bởi ${ytAI.label}.`);
+  $('#ytSumText').focus({ preventScroll: false });
+};
+$('#ytSumCopy').onclick = () => copy($('#ytSumText').textContent, L('summary', 'bản tóm tắt'));
+$('#ytSumSave').onclick = () => ytSave(`# ${YT?.title || ''}\n\n${$('#ytSumText').textContent}\n`, 'md');
+const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#settings': 'set' };
 const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
