@@ -26,8 +26,11 @@ struct MenuEntry: Identifiable {
     enum Kind: Equatable { case action, toggle(Bool), pick(Bool), open(MenuPage) }
     var id: String
     var title: String
+    /// A short value shown at the end of the row (the current choice, a count).
     var detail: String? = nil
     var icon: String? = nil
+    /// What the row does, shown when the pointer rests on it: the row itself stays a few words.
+    var hint: String? = nil
     var kind = Kind.action
     var enabled = true
     /// A page of choices behind the switch, opened by its chevron or the → key.
@@ -171,6 +174,7 @@ struct BuddyMenuView: View {
         .frame(width: Self.width, alignment: .leading)
         .font(.system(size: 13))
         .foregroundStyle(Tone.ink)
+        .buddyHints()
         .buddySurface(radius: theme == .compact ? 12 : theme == .glass ? 22 : 20)
         .onAppear { if theme == .compact { typing = true } }
         .accessibilityElement(children: .contain).accessibilityLabel(state.page.title)
@@ -226,7 +230,7 @@ struct BuddyMenuView: View {
             }
             .padding(.horizontal, 12).frame(height: 30).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help(L("Back", "Quay lại")).accessibilityLabel(L("Back: \(state.page.title)", "Quay lại: \(state.page.title)"))
+        .buttonStyle(.plain).hint(L("Back", "Quay lại")).accessibilityLabel(L("Back: \(state.page.title)", "Quay lại: \(state.page.title)"))
     }
 
     private func groupTitle(_ t: String) -> some View {
@@ -250,22 +254,23 @@ struct BuddyMenuView: View {
             Button { state.press(e) } label: {
                 HStack(spacing: 9) {
                     if let i = e.icon { Image(systemName: i).font(.system(size: 12)).frame(width: 16).foregroundStyle(on && theme == .compact ? .white : Tone.quiet) }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(e.title).lineLimit(1).truncationMode(.middle)
-                        if let d = e.detail { Text(d).font(.system(size: 11)).foregroundStyle(on && theme == .compact ? Color.white.opacity(0.8) : Tone.quiet).lineLimit(1) }
-                    }
+                    Text(e.title).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 4)
+                    if let d = e.detail {
+                        Text(d).font(.system(size: 12)).foregroundStyle(on && theme == .compact ? Color.white.opacity(0.8) : Tone.quiet).lineLimit(1)
+                    }
                     trailing(e, on: on)
                 }
-                .padding(.leading, 8).padding(.trailing, e.more == nil ? 8 : 2).frame(minHeight: e.detail == nil ? 28 : 38).contentShape(Rectangle())
+                .padding(.leading, 8).padding(.trailing, e.more == nil ? 8 : 2).frame(minHeight: 28).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .modifier(MaybeHint(text: e.hint))
             if let p = e.more {
                 Button { state.go(p) } label: {
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(on && theme == .compact ? .white : Tone.quiet)
                         .frame(width: 24, height: 28).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help(p.title).accessibilityLabel(L("More: \(p.title)", "Thêm: \(p.title)"))
+                .buttonStyle(.plain).hint(p.title).accessibilityLabel(L("More: \(p.title)", "Thêm: \(p.title)"))
                 .padding(.trailing, 2)
             }
         }
@@ -343,5 +348,13 @@ struct MenuSwitch: View {
     }
     @MainActor static var tint: Color {
         switch BuddyTheme.now { case .glass: Tone.ok; case .compact: Tone.fill; case .warm: Tone.fill }
+    }
+}
+
+/// A hover hint only where there is something to say.
+struct MaybeHint: ViewModifier {
+    let text: String?
+    func body(content: Content) -> some View {
+        if let text { content.hint(text) } else { content }
     }
 }

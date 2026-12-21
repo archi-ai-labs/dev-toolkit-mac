@@ -65,7 +65,7 @@ struct ShareSheetView: View {
         .frame(width: Self.width, alignment: .leading)
         .font(.system(size: 13))
         .foregroundStyle(Tone.ink)
-        .shareHints()
+        .buddyHints()
         .buddySurface(radius: BuddyTheme.now.inner)
         .accessibilityElement(children: .contain).accessibilityLabel(title)
     }

@@ -1497,7 +1497,9 @@ final class SavedMemory: AgentMemory {
             var out: [MenuSection] = [], go: [MenuEntry] = []
             if !chatOnly { go.append(action("chat", L("Chat", "Trò chuyện"), icon: "bubble.left") { $0.open(.talk) }) }
             if chat.agentOn, !BuddySettings.allowed.isEmpty {
-                go.append(action("forget", L("Forget what I may always do", "Quên các quyền đã cho"), icon: "hand.raised.slash", enabled: free) { _ in BuddySettings.allowed = [] })
+                var e = action("forget", L("Forget permissions", "Quên quyền đã cho"), icon: "hand.raised.slash", enabled: free) { _ in BuddySettings.allowed = [] }
+                e.hint = L("Forget what you let me always do; I ask again next time", "Quên những việc bạn cho tôi luôn làm; lần sau tôi hỏi lại")
+                go.append(e)
             }
             if !go.isEmpty { out.append(MenuSection(id: "go", entries: go)) }
             if !chatOnly {
@@ -1507,26 +1509,35 @@ final class SavedMemory: AgentMemory {
                     return e
                 }))
                 out.append(MenuSection(id: "show", title: L("Beside it", "Bên cạnh"), entries: [
-                    toggle("strip", L("Strip of numbers", "Dải số liệu"), BuddySettings.info, icon: "chart.bar", more: .strip) { $0.set(info: !BuddySettings.info) },
-                    toggle("news", L("Reminders", "Lời nhắc"), BuddySettings.news, icon: "bell", more: .reminders) { $0.set(news: !BuddySettings.news) },
+                    { var e = toggle("strip", L("Strip of numbers", "Dải số liệu"), BuddySettings.info, icon: "chart.bar", more: .strip) { $0.set(info: !BuddySettings.info) }
+                      e.hint = L("CPU, RAM and more in a strip beside the buddy", "CPU, RAM… trong một dải cạnh buddy"); return e }(),
+                    { var e = toggle("news", L("Reminders", "Lời nhắc"), BuddySettings.news, icon: "bell", more: .reminders) { $0.set(news: !BuddySettings.news) }
+                      e.hint = L("Small nudges beside the buddy: breaks, water, news you picked", "Lời nhắc nhỏ cạnh buddy: nghỉ, uống nước, tin bạn chọn"); return e }(),
                 ]))
                 // How much it does by itself, and quiet when you need it.
-                var calm = [MenuEntry(id: "energy", title: L("How lively", "Mức năng nổ"), detail: BuddySettings.energy.name, icon: "dial.medium", kind: .open(.energy))]
+                var calm = [MenuEntry(id: "energy", title: L("How lively", "Mức năng nổ"), detail: BuddySettings.energy.name, icon: "dial.medium",
+                                     hint: L("How often the buddy moves and speaks by itself", "Buddy tự đi lại và nói nhiều hay ít"), kind: .open(.energy))]
                 if let until = company?.snoozedUntil {
-                    calm.append(action("wake", L("Speak again (quiet until \(Self.clock(until)))", "Nói lại (đang im tới \(Self.clock(until)))"), icon: "speaker.wave.2") { $0.snooze(until: nil) })
+                    var e = action("wake", L("Speak again", "Nói lại"), icon: "speaker.wave.2") { $0.snooze(until: nil) }
+                    e.detail = Self.clock(until); e.hint = L("Quiet until \(Self.clock(until))", "Đang im tới \(Self.clock(until))")
+                    calm.append(e)
                 } else {
                     // One row: a click keeps quiet for the usual length, the arrow picks another.
                     let q = BuddySettings.quietMinutes
-                    calm.append(MenuEntry(id: "snooze", title: L("Quiet ", "Im lặng ") + BuddySettings.quietName(q), icon: "moon", more: .quiet,
+                    calm.append(MenuEntry(id: "snooze", title: L("Quiet ", "Im lặng ") + BuddySettings.quietName(q), icon: "moon",
+                                          hint: L("No speaking or reminders for a while; the arrow picks how long", "Không nói, không nhắc trong một lúc; mũi tên để chọn bao lâu"), more: .quiet,
                                           run: { [weak self] in self?.snooze(until: BuddySettings.quietEnd(q)) }))
                 }
                 if let until = life?.focusUntil {
                     let left = max(1, Int((until.timeIntervalSinceNow / 60).rounded(.up)))
-                    calm.append(action("focus.stop", L("Stop focusing (\(left) min left)", "Dừng tập trung (còn \(left) phút)"), icon: "timer") { $0.focus(minutes: nil) })
+                    var e = action("focus.stop", L("Stop focusing", "Dừng tập trung"), icon: "timer") { $0.focus(minutes: nil) }
+                    e.detail = L("\(left) min", "\(left) phút")
+                    calm.append(e)
                 } else {
                     // One click starts the usual length; the length is changed one row down, only when wanted.
                     let m = BuddySettings.focusMinutes
-                    calm.append(MenuEntry(id: "focus", title: L("Focus \(m) min", "Tập trung \(m) phút"), icon: "timer", more: .focus,
+                    calm.append(MenuEntry(id: "focus", title: L("Focus \(m) min", "Tập trung \(m) phút"), icon: "timer",
+                                          hint: L("The buddy keeps still and holds reminders until it ends", "Buddy đứng yên, giữ lời nhắc tới khi hết giờ"), more: .focus,
                                           run: { [weak self] in self?.focus(minutes: m) }))
                 }
                 if let n = life?.reminders.count, n > 0 {
@@ -1536,21 +1547,24 @@ final class SavedMemory: AgentMemory {
             }
             var more = [
                 MenuEntry(id: "share", title: L("Other buddies", "Buddy khác"),
-                          detail: share.map { $0.lanUntil != nil ? L("LAN open", "LAN đang mở") : L("Send files", "Gửi file") },
-                          icon: "arrow.left.arrow.right", run: { [weak self] in self?.share?.openSettings() }),
+                          detail: share.flatMap { $0.lanUntil != nil ? L("LAN open", "LAN mở") : nil },
+                          icon: "arrow.left.arrow.right",
+                          hint: L("Send files between Dev Buddies over Tailscale or the LAN; drop a file on the buddy", "Gửi file giữa các Dev Buddy qua Tailscale hoặc LAN; thả file vào buddy"),
+                          run: { [weak self] in self?.share?.openSettings() }),
                 action("looks", L("Change character…", "Đổi nhân vật…"), icon: "face.smiling", enabled: chat.run == nil) { $0.openLooks() },
                 MenuEntry(id: "theme", title: L("Look", "Giao diện"), detail: BuddyTheme.now.name, icon: "paintpalette", kind: .open(.theme)),
             ]   // the AI and model are chosen at the top of the chat
             if chat.provider.needsKey {
-                more.append(MenuEntry(id: "key", title: L("\(chat.provider.company) API key", "Khoá API \(chat.provider.company)"),
-                                      detail: chat.keyName ?? L("None chosen", "Chưa chọn"), icon: "key", kind: .open(.key)))
+                more.append(MenuEntry(id: "key", title: L("API key", "Khoá API"),
+                                      detail: chat.keyName ?? L("None", "Chưa có"), icon: "key",
+                                      hint: L("The \(chat.provider.company) key from your Vault the chat uses", "Khoá \(chat.provider.company) trong Két mà chat dùng"), kind: .open(.key)))
             }
             out.append(MenuSection(id: "more", entries: more))
             out.append(MenuSection(id: "end", entries: [
                 chatOnly ? action("clear", L("Clear this chat", "Xoá cuộc trò chuyện"), icon: "trash", enabled: free && !chat.lines.isEmpty) { $0.chat?.clear() }
                          : action("home", L("Move to the corner", "Về góc màn hình"), icon: "arrow.down.right.square") { $0.goHome() },
                 action("settings", L("Settings…", "Cài đặt…"), icon: "gearshape") { $0.openSettings() },
-                action("off", L("Turn the buddy off", "Tắt nhân vật"), icon: "power") { $0.set(on: false) },
+                action("off", L("Turn off", "Tắt buddy"), icon: "power") { $0.set(on: false) },
             ]))
             return out
         case .strip:
@@ -1618,8 +1632,9 @@ final class SavedMemory: AgentMemory {
             }), MenuSection(id: "focus.more", entries: [MenuEntry(id: "focus.hint", title: L("Other: /focus 40 in the chat", "Khác: gõ /focus 40"), icon: "keyboard", enabled: false)])]
         case .plans:
             let items = life?.reminders ?? []
-            return [MenuSection(id: "plans.list", title: L("Click one to remove it", "Bấm vào một lời hẹn để xoá"), entries: items.map { r in
+            return [MenuSection(id: "plans.list", entries: items.map { r in
                 MenuEntry(id: "plan." + r.id, title: r.what.isEmpty ? L("Reminder", "Lời hẹn") : r.what, detail: BuddyLife.when(Date(timeIntervalSince1970: r.at)), icon: "alarm",
+                          hint: L("Click to remove this reminder", "Bấm để xoá lời hẹn này"),
                           run: { [weak self] in self?.forget(r) })
             })]
         }

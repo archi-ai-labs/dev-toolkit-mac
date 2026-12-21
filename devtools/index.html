@@ -1337,6 +1337,14 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   white-space:pre-line;text-align:left;padding:7px 10px;border-radius:8px;background:#2A2E34;color:#fff;font:500 12px/1.5 var(--sans);letter-spacing:0;
   text-transform:none;box-shadow:0 4px 14px #0000003d;pointer-events:none}
 [data-tip]:hover::after,[data-tip]:focus-visible::after{display:block}
+/* An explanation folded into an ⓘ beside its label (helpToTip): the words show on hover or focus */
+.itip{all:unset;position:relative;display:inline-grid;place-items:center;width:18px;height:18px;margin-left:5px;border-radius:50%;color:var(--mute);cursor:help;vertical-align:-4px;font-weight:400}
+.itip .i{width:14px;height:14px}
+.itip:hover{color:var(--ink)}
+.itip:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.itip::after{font-weight:500;white-space:normal}
+.lab-row{display:inline-flex;align-items:center;gap:0}
+.lab-row .lab{margin:0}
 .set-block h2{display:flex;align-items:center;margin:0 0 12px}
 .set-block h2 .tipped{font:inherit}
 
@@ -2491,6 +2499,7 @@ const LOC = LANG === 'vi' ? 'vi-VN' : 'en-GB';   // numbers and dates, same choi
 const plural = (n, one, many = one + 's') => n === 1 ? one : many;
 document.documentElement.lang = LANG;
 const VI_STATIC = {
+  "More about this": "Giải thích thêm",
   "Habits": "Thói quen",
   "Personal": "Cá nhân",
   "Personal: habits": "Cá nhân: thói quen",
@@ -3064,6 +3073,31 @@ function translateStatic(root = document.body) {
   for (const a of STATIC_ATTRS) for (const el of root.querySelectorAll(`[${a}]`)) el.setAttribute(a, tr(el.getAttribute(a)));
   return [...miss];
 }
+/* Fewer words on screen: each fixed explanation under a field becomes an ⓘ beside the field's label (or the
+   card's title), and its words show on hover or focus. Messages the script writes (with an id, or made later) stay. */
+function helpToTip() {
+  for (const p of document.querySelectorAll('p.help:not([id]):not([role]),span.help:not([id]):not([role])')) {
+    const text = p.textContent.trim().replace(/\s+/g, ' ');
+    if (!text || p.querySelector('button,a,input')) continue;
+    let at = null;
+    for (let e = p.previousElementSibling; e && !at; e = e.previousElementSibling) {
+      if (e.matches('label.lab,h2,h3')) at = e;
+      else at = e.querySelector?.('label.lab') || null;
+    }
+    at = at || p.closest('.tool,.card,section')?.querySelector('h2');
+    if (!at) continue;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'itip'; b.dataset.tip = text; b.setAttribute('aria-label', 'More about this');
+    b.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-info"/></svg>';
+    b.addEventListener('click', e => e.preventDefault());
+    if (at.matches('label')) {   // beside a label, never inside it: the label names its field only
+      const row = document.createElement('span'); row.className = 'lab-row';
+      at.before(row); row.append(at, b);
+    } else at.append(b);
+    p.remove();
+  }
+}
+helpToTip();
 const STATIC_MISSING = translateStatic();
 /* Screen readers get the hover hint as the element's description. */
 const tipSync = (root = document) => root.querySelectorAll('[data-tip]').forEach(el => el.setAttribute('aria-description', el.dataset.tip));

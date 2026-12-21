@@ -66,6 +66,7 @@ struct BuddyChatView: View {
                 .onExitCommand { chat.picker = nil }
             }
         }
+        .buddyHints()
         .frame(width: ChatPanel.size.width, height: ChatPanel.size.height)
         .foregroundStyle(Tone.ink)
         .buddySurface()
@@ -121,7 +122,7 @@ struct BuddyChatView: View {
                             }
                             .contentShape(Rectangle())
                     }
-                        .buttonStyle(.plain).help(L("Change character", "Đổi nhân vật")).accessibilityLabel(L("Change character", "Đổi nhân vật"))
+                        .buttonStyle(.plain).hint(L("Change character", "Đổi nhân vật")).accessibilityLabel(L("Change character", "Đổi nhân vật"))
                 }
                 Text(theme == .warm ? chat.look.character.name : L("Buddy", "Bạn nhỏ")).lineLimit(1).fixedSize()
                     .font(.system(size: theme == .compact ? 13 : 15, weight: .semibold, design: theme == .compact ? .monospaced : .default)).accessibilityAddTraits(.isHeader)
@@ -167,7 +168,7 @@ struct BuddyChatView: View {
                         Image(systemName: "arrow.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Tone.ink).frame(width: 32, height: 32)
                             .background(Tone.solid, in: Circle()).overlay(Circle().strokeBorder(Tone.line)).contentShape(Circle())
                     }
-                    .buttonStyle(.plain).padding(.bottom, 6).help(L("Newest message", "Tin mới nhất")).accessibilityLabel(L("Newest message", "Tin mới nhất"))
+                    .buttonStyle(.plain).padding(.bottom, 6).hint(L("Newest message", "Tin mới nhất")).accessibilityLabel(L("Newest message", "Tin mới nhất"))
                 }
             }
         }
@@ -198,7 +199,7 @@ struct BuddyChatView: View {
                                 .overlay(RoundedRectangle(cornerRadius: theme == .compact ? 6 : 14, style: .continuous).strokeBorder(theme == .glass ? .clear : Tone.line))
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(chat.busy).help(L("Ask: \(q)", "Hỏi: \(q)"))
+                        .buttonStyle(.plain).disabled(chat.busy).hint(L("Ask: \(q)", "Hỏi: \(q)"))
                     }
                 }
             }
@@ -223,10 +224,15 @@ struct BuddyChatView: View {
         let keys = BuddyController.keys(for: chat.provider)
         return VStack(alignment: .leading, spacing: 10) {
             Text(keys.isEmpty ? L("You need an \(chat.provider.company) API key", "Cần một khoá API \(chat.provider.company)") : L("Pick your \(chat.provider.company) API key", "Chọn khoá API \(chat.provider.company) của bạn")).font(.system(size: 14, weight: .semibold))
-            Text(keys.isEmpty
+            HStack(spacing: 5) {
+                Image(systemName: keys.isEmpty ? "plus.circle" : "lock.shield").font(.system(size: 12)).accessibilityHidden(true)
+                Text(keys.isEmpty ? L("Add it to the Vault, named “\(chat.provider.keyWords[0])…”", "Thêm vào Két, tên có “\(chat.provider.keyWords[0])”")
+                                  : L("From your Vault · only to \(chat.provider.company)", "Từ Két · chỉ gửi tới \(chat.provider.company)"))
+            }
+            .font(.system(size: 13)).foregroundStyle(Tone.quiet).fixedSize(horizontal: false, vertical: true)
+            .hint(keys.isEmpty
                  ? L("Create one on their site, then add it to the Vault with \(chat.provider.keyWords[0]) in its name. API use is billed on its own, apart from a chat subscription.", "Tạo khoá trên trang của họ, rồi thêm vào Két với tên có chữ \(chat.provider.keyWords[0]). Dùng API tính tiền riêng, không nằm trong gói chat hằng tháng.")
                  : L("From your Vault, sent only to \(chat.provider.company). Requests are billed to that account.", "Lấy từ Két, chỉ gửi tới \(chat.provider.company). Chi phí tính vào tài khoản đó."))
-                .font(.system(size: 13)).foregroundStyle(Tone.quiet).fixedSize(horizontal: false, vertical: true)
             if !keys.isEmpty {
                 ScrollView {
                     VStack(spacing: 6) {
@@ -348,7 +354,7 @@ private struct MicButton: View {
             Image(systemName: on ? "mic.fill" : "mic").font(.system(size: 13, weight: .semibold)).foregroundStyle(on ? Color.white : Tone.quiet)
                 .frame(width: 32, height: 32).background(on ? Tone.fill : Color.clear, in: Circle()).contentShape(Circle())
         }
-        .buttonStyle(.plain).help(name).accessibilityLabel(name)
+        .buttonStyle(.plain).hint(name).accessibilityLabel(name)
     }
 }
 
@@ -401,7 +407,7 @@ private struct RoundButton: View {
             Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(enabled ? Color.white : Tone.quiet)
                 .frame(width: 32, height: 32).background(enabled ? Tone.fill : Tone.pill, in: Circle()).contentShape(Circle())
         }
-        .buttonStyle(.plain).help(name).accessibilityLabel(name)
+        .buttonStyle(.plain).hint(name).accessibilityLabel(name)
     }
 }
 
@@ -591,7 +597,7 @@ private struct SpeakButton: View {
                 .frame(width: 26, height: 26).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(playing ? L("Stop reading", "Dừng đọc") : L("Read aloud", "Đọc to"))
+        .hint(playing ? L("Stop reading", "Dừng đọc") : L("Read aloud", "Đọc to"))
         .accessibilityLabel(playing ? L("Stop reading", "Dừng đọc") : L("Read aloud", "Đọc to"))
         .onAppear { playing = NowSpeaker.shared.owner == owner }
         .onReceive(NotificationCenter.default.publisher(for: NowSpeaker.changed)) { _ in playing = NowSpeaker.shared.owner == owner }
@@ -611,7 +617,7 @@ private struct CopyButton: View {
         } label: {
             Image(systemName: done ? "checkmark" : "square.on.square").font(.system(size: 12)).foregroundStyle(done ? Tone.ok : Tone.quiet).frame(width: 26, height: 26).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help(name).accessibilityLabel(done ? L("Copied", "Đã chép") : name)
+        .buttonStyle(.plain).hint(name).accessibilityLabel(done ? L("Copied", "Đã chép") : name)
     }
 }
 
@@ -619,6 +625,15 @@ private struct CopyButton: View {
 private struct TaskCard: View {
     @ObservedObject var chat: BuddyChat
     var run: AgentRun
+
+    /// An icon and a few words; the whole sentence is in the hint.
+    private func fact(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 11)).accessibilityHidden(true)
+            Text(text).lineLimit(1)
+        }
+        .font(.system(size: 12)).foregroundStyle(Tone.quiet)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -628,14 +643,19 @@ private struct TaskCard: View {
                 steps(run.plan, done: 0, current: nil)
                 apps(run.plan)
                 if chat.granted.screen && chat.granted.control {
-                    quiet(L("While I work I take screenshots and send them to Anthropic. At most 30 actions and 5 minutes. Stop me any time with the Stop button or Esc.", "Khi làm, tôi chụp màn hình và gửi ảnh cho Anthropic. Tối đa 30 thao tác và 5 phút. Dừng lúc nào cũng được bằng nút Dừng hoặc phím Esc."))
+                    HStack(spacing: 12) {
+                        fact("camera", L("Screenshots → Anthropic", "Ảnh màn hình → Anthropic"))
+                        fact("timer", L("≤ 30 steps · 5 min", "≤ 30 bước · 5 phút"))
+                        fact("escape", "Esc")
+                    }
+                    .hint(L("While I work I take screenshots and send them to Anthropic. At most 30 actions and 5 minutes. Stop me any time with the Stop button or Esc.", "Khi làm, tôi chụp màn hình và gửi ảnh cho Anthropic. Tối đa 30 thao tác và 5 phút. Dừng lúc nào cũng được bằng nút Dừng hoặc phím Esc."))
                 } else {
                     missing
                 }
                 HStack {
                     Choice(L("Approve and run", "Duyệt và chạy"), main: true) { chat.approve() }.disabled(!(chat.granted.screen && chat.granted.control))
                     Choice(L("Twin", "Phân thân")) { chat.approve(twin: true) }.disabled(!(chat.granted.screen && chat.granted.control))
-                        .help(L("A tiny buddy does it in the background. You keep using the Mac.", "Một buddy tí hon làm ở nền, bạn vẫn dùng máy."))
+                        .hint(L("A tiny buddy does it in the background. You keep using the Mac.", "Một buddy tí hon làm ở nền, bạn vẫn dùng máy."))
                     Choice(L("Not now", "Bỏ qua")) { run.stop() }
                 }
             case .running:
@@ -697,7 +717,7 @@ private struct TaskCard: View {
     private func buttons(_ yes: String, no: String) -> some View {
         HStack {
             Choice(yes, main: true) { run.answer(.yes) }
-            if run.remembers { Choice(L("Always allow", "Luôn cho phép")) { run.answer(.always) }.help(L("I won't ask about this again.", "Lần sau không hỏi lại việc này.")) }
+            if run.remembers { Choice(L("Always allow", "Luôn cho phép")) { run.answer(.always) }.hint(L("I won't ask about this again.", "Lần sau không hỏi lại việc này.")) }
             Choice(no) { run.answer(.no) }; Spacer(); Choice(L("Stop the task", "Dừng việc")) { run.stop() }
         }
     }
@@ -822,7 +842,7 @@ struct IconButton: View {
             Image(systemName: icon).font(.system(size: 12, weight: .semibold)).foregroundStyle(Tone.quiet)
                 .frame(width: 28, height: 28).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).opacity(enabled ? 1 : 0.45).help(name).accessibilityLabel(name)
+        .buttonStyle(.plain).opacity(enabled ? 1 : 0.45).hint(name).accessibilityLabel(name)
     }
 }
 
