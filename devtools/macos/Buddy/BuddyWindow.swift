@@ -14,7 +14,6 @@ final class BuddyPanel: NSPanel {
         hidesOnDeactivate = false
         canHide = false   // picking a clip hides the app; this window stays
         isReleasedWhenClosed = false
-        sharingType = .none
         becomesKeyOnlyIfNeeded = true
     }
     override var canBecomeKey: Bool { false }

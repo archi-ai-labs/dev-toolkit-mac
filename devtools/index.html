@@ -968,9 +968,11 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .cmd-parts .why{grid-column:2;font-size:12.5px;color:var(--mute)}
 .cmd-parts .pill{cursor:default;grid-row:span 2}
 .cmd-parts .pill:hover{filter:none;box-shadow:none}
-.cmd-tiers{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px;color:var(--mute)}
+.cmd-tiers{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--mute)}
 .cmd-tiers li{display:flex;gap:8px;align-items:center}
-.cmd-tiers .pill{cursor:default}
+.cmd-tiers .pill{cursor:help}
+.cmd-tiers .pill:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.cmd-tiers .pill::after{font-weight:500;white-space:normal}
 .cmd-tiers .pill:hover{filter:none;box-shadow:none}
 /* ---------- Dev › YouTube (Tools/YouTubeTranscript.swift) ---------- */
 .yt-get{display:flex;gap:8px;flex-wrap:wrap}
@@ -1345,6 +1347,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .itip::after{font-weight:500;white-space:normal}
 .lab-row{display:inline-flex;align-items:center;gap:0}
 .lab-row .lab{margin:0}
+.krow2 > .kt-row{flex:1;min-width:0}
+.kt-row .kt{flex:0 1 auto}
 .set-block h2{display:flex;align-items:center;margin:0 0 12px}
 .set-block h2 .tipped{font:inherit}
 
@@ -2120,7 +2124,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </div>
     <div class="kblk" data-lab="chat">
       <h2>What the chat knows</h2>
-      <p class="us-note">With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Buddy when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.</p>
+      <p class="us-note" data-keep>With the first switch on, each question carries CPU, memory, battery, free disk, Claude quota and the titles of waiting Claude sessions, to the company of the model you picked. With Claude it can also look up more in Dev Buddy when a question needs it (ports and their projects, busy processes, network with the Mac's addresses, router and DNS, open apps, file names in your home folder as ~/ paths), and send what it found; each lookup shows above the answer. It never reads the clipboard history or the Vault. With AI on this Mac, nothing leaves it.</p>
       <div class="krow2"><label class="kt" for="buddyKnowsMac">Tell it how the Mac is doing</label><span class="kfx">readings with each question, lookups when needed</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyKnowsMac"></button></div>
       <div class="krow2"><label class="kt" for="buddyChanges">Let it offer to change these settings</label><span class="kfx">a button under the answer; nothing changes until you press it</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyChanges"></button></div>
       <div class="krow2"><label class="kt" for="buddyKeepChat">Keep the chat</label><span class="kfx">on this Mac only; switching it off deletes what was kept</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyKeepChat"></button></div>
@@ -2137,7 +2141,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     </div>
     <div class="kblk" data-lab="task">
       <h2>Let it do tasks on this Mac</h2>
-      <p class="us-note">You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.</p>
+      <p class="us-note" data-keep>You give it a task, it shows a numbered plan, and it starts only after you approve. While it works it uses the mouse and keyboard, and sends screenshots to Anthropic. It never opens password managers or terminals, asks before buttons that send, buy or delete, and stops after 30 actions or 5 minutes. Esc stops it at once.</p>
       <div class="krow2"><label class="kt" for="buddyAgent">Allow tasks</label><span class="kfx" id="buddyAgentFx">switch the buddy on first</span><button class="tgl" type="button" role="switch" aria-checked="false" id="buddyAgent"></button></div>
       <div class="krow2" id="labPerm" hidden><span class="kt">Permissions</span><span class="kfx" id="labPermFx" data-no-tr></span><button type="button" class="btn sm pri" id="labPermGo">Permissions…</button></div>
     </div>
@@ -2423,9 +2427,9 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <p class="set-err" id="cmdErr" role="alert" hidden></p>
     <div id="cmdOut" aria-live="polite"></div>
     <ul class="cmd-tiers" aria-label="What the levels mean">
-      <li><span class="pill lv-ok">Safe</span>Only reads: listing, searching, viewing, git status.</li>
-      <li><span class="pill lv-warn">Check first</span>Changes files, installs, pushes, or is a command the rules don't know.</li>
-      <li><span class="pill lv-bad">Dangerous</span>Deletes widely, rewrites history, touches the system or secrets, runs code from the internet.</li>
+      <li><span class="pill lv-ok" tabindex="0" data-tip="Only reads: listing, searching, viewing, git status.">Safe</span></li>
+      <li><span class="pill lv-warn" tabindex="0" data-tip="Changes files, installs, pushes, or is a command the rules don't know.">Check first</span></li>
+      <li><span class="pill lv-bad" tabindex="0" data-tip="Deletes widely, rewrites history, touches the system or secrets, runs code from the internet.">Dangerous</span></li>
     </ul>
     <p class="help">The same rules guard the buddy when it types for you. Selecting or copying a dangerous command anywhere shows a warning badge.</p>
   </section>
@@ -3073,16 +3077,16 @@ function translateStatic(root = document.body) {
   for (const a of STATIC_ATTRS) for (const el of root.querySelectorAll(`[${a}]`)) el.setAttribute(a, tr(el.getAttribute(a)));
   return [...miss];
 }
-/* Fewer words on screen: each fixed explanation under a field becomes an ⓘ beside the field's label (or the
+/* Fewer words on screen (privacy notes, marked data-keep, stay in view): each fixed explanation under a field becomes an ⓘ beside the field's label (or the
    card's title), and its words show on hover or focus. Messages the script writes (with an id, or made later) stay. */
 function helpToTip() {
-  for (const p of document.querySelectorAll('p.help:not([id]):not([role]),span.help:not([id]):not([role])')) {
+  for (const p of document.querySelectorAll('p.help:not([id]):not([role]),span.help:not([id]):not([role]),p.us-note:not([id]):not([role]):not([data-vs]):not([data-keep])')) {
     const text = p.textContent.trim().replace(/\s+/g, ' ');
     if (!text || p.querySelector('button,a,input')) continue;
     let at = null;
     for (let e = p.previousElementSibling; e && !at; e = e.previousElementSibling) {
-      if (e.matches('label.lab,h2,h3')) at = e;
-      else at = e.querySelector?.('label.lab') || null;
+      if (e.matches('label.lab,label.kt,h2,h3')) at = e;
+      else at = e.querySelector?.('label.lab,label.kt') || null;
     }
     at = at || p.closest('.tool,.card,section')?.querySelector('h2');
     if (!at) continue;
@@ -3095,6 +3099,21 @@ function helpToTip() {
       at.before(row); row.append(at, b);
     } else at.append(b);
     p.remove();
+  }
+  // A switch row's fixed caption becomes an ⓘ in its place; captions the script rewrites (with an id) stay.
+  for (const f of document.querySelectorAll('.krow2 > span.kfx:not([id])')) {
+    const text = f.textContent.trim().replace(/\s+/g, ' ');
+    // Kept on screen: captions with keys in them, and the reassurance beside an action button (e.g. Remove).
+    if (!text || f.children.length || f.parentElement.querySelector('button:not(.tgl)')) continue;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'itip'; b.dataset.tip = text; b.setAttribute('aria-label', 'More about this');
+    b.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-info"/></svg>';
+    b.addEventListener('click', e => e.preventDefault());
+    const kt = f.parentElement.querySelector(':scope > .kt');
+    if (kt) {
+      const row = document.createElement('span'); row.className = 'lab-row kt-row';
+      kt.before(row); row.append(kt, b); f.remove();
+    } else f.replaceWith(b);
   }
 }
 helpToTip();

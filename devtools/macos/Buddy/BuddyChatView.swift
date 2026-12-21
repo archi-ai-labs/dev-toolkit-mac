@@ -21,7 +21,6 @@ final class ChatPanel: NSPanel {
         hidesOnDeactivate = false
         canHide = false   // picking a clip hides the app; this window stays
         isReleasedWhenClosed = false
-        sharingType = .none
         title = L("Buddy", "Bạn nhỏ")
     }
     override var canBecomeKey: Bool { true }

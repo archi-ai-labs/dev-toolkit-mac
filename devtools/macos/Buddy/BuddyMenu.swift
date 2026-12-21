@@ -128,7 +128,6 @@ final class MenuPanel: NSPanel {
         hasShadow = true
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
-        sharingType = .none
         animationBehavior = .utilityWindow
     }
     override var canBecomeKey: Bool { true }
