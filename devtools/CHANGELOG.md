@@ -12,6 +12,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Send files to your other Macs, check a command before you run it, your habits in the panel, and a
 panel that says more with fewer words.
 
+### Updating from 1.19.0 or earlier: install once by hand
+
+This release is signed with a new certificate, so **Settings › About › Update** in 1.19.0 and
+earlier refuses it ("The app is not signed by this project"). Run the install command once instead;
+your settings, clips and Vault keys stay:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/archi-ai-labs/dev-toolkit-mac/main/get.sh | zsh
+```
+
+macOS then asks once more for Accessibility (System Settings › Privacy & Security › Accessibility),
+which auto-paste and the copy warning need. Updates from 1.27.0 on work from inside the app again.
+
 ### Added
 
 - **Send files between buddies.** Drop a file or folder on the buddy, pick another Mac, see how

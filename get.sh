@@ -15,7 +15,7 @@ set -euo pipefail
 main() {
   local repo="archi-ai-labs/dev-toolkit-mac"
   local bundle_id="local.devtools.menubar"
-  local certificate="82f422b1ee233438f2c83dc6f6a52f987a65b637"   # SHA-1 of the release certificate, see package.sh
+  local certificate="ff805519d4b36dc03a99d78cca66aba341d83b5d"   # SHA-1 of the release certificate, see package.sh
   local releases="${DEVTOOLS_RELEASES:-https://api.github.com/repos/$repo/releases?per_page=30}"   # tests point it at a file
   local app="${DEVTOOLS_APP:-$HOME/Applications/Dev Buddy.app}"
   local uid=$(id -u)
