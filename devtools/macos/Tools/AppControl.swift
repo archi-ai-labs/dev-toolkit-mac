@@ -270,9 +270,10 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             }
         }
         func replyMemory() {
-            let keep = AppDelegate.keepPanel, resting = AppDelegate.restingMB
+            let keep = AppDelegate.keepPanel, minutes = AppDelegate.keepPanelMinutes, resting = AppDelegate.restingMB
             DispatchQueue.global(qos: .userInitiated).async {
-                var out: [String: Any] = ["mb": AppMemory.read().mapValues { Double($0) / 1_048_576 }, "keepPanel": keep]
+                var out: [String: Any] = ["mb": AppMemory.read().mapValues { Double($0) / 1_048_576 }, "keepPanel": keep,
+                                          "keepMinutes": minutes]
                 if let resting { out["resting"] = resting }
                 out["health"] = FileManager.default.fileExists(atPath: HealthCLI.agentURL.path)
                 out["healthEvery"] = HealthStore.loadThresholds().intervalMinutes

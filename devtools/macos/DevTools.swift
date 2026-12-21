@@ -820,11 +820,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     // MARK: The panel's page
 
     static let keepPanelKey = "keepPanelReady"
-    /// Keep the page in memory while the panel is closed, so it opens at once. Off (the default): it is dropped a few
-    /// seconds after closing, and what was typed comes back with it. Loading it again takes about 0.15 s.
+    /// Keep the page in memory for a while after the panel closes, so it opens at once. Off (the default): it is dropped
+    /// a few seconds after closing, and what was typed comes back with it. Loading it again takes about 0.15 s.
     static var keepPanel: Bool {
         get { UserDefaults.standard.object(forKey: keepPanelKey) as? Bool ?? false }
         set { UserDefaults.standard.set(newValue, forKey: keepPanelKey) }
+    }
+    /// How long a kept page stays after the panel closes. Kept for ever, it held about 130 MB all day for a panel
+    /// opened a few times. `defaults write local.devtools.menubar keepPanelMinutes -int 1` shortens it for a measurement.
+    static var keepPanelMinutes: Int {
+        let m = UserDefaults.standard.integer(forKey: "keepPanelMinutes")
+        return m > 0 ? m : 10
     }
     private var panelURL: URL?   // with the hash of the tab that was open
     private var panelTyped: String?   // window.panelKeep() of the page that was dropped; only ever in memory
@@ -851,21 +857,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     func sleepPanelSoon() {
         panelSleep?.cancel()
-        guard !Self.keepPanel else { return }
+        let rest = Self.keepPanel ? TimeInterval(Self.keepPanelMinutes * 60) : Self.panelRest
+        // What was typed, read now while the page still runs: a page hidden for a minute or more may be suspended by
+        // macOS, and then it never answers sleepPanel's question.
+        closingTyped = nil
+        if loaded && !popover.isShown {
+            web.evaluateJavaScript("window.panelKeep ? panelKeep() : null") { [weak self] typed, _ in
+                MainActor.assumeIsolated { self?.closingTyped = typed as? String }
+            }
+        }
         let w = DispatchWorkItem { [weak self] in self?.sleepPanel() }
         panelSleep = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.panelRest, execute: w)
+        DispatchQueue.main.asyncAfter(deadline: .now() + rest, execute: w)
     }
+    private var closingTyped: String?
 
     /// A web view gives its process back only when it is gone, so an unloaded one takes its place.
+    /// Asks the page for what was typed; a page that does not answer within a second (suspended) is dropped with what
+    /// it said when the panel closed. dropPanel does nothing the second time: `loaded` is false by then.
     private func sleepPanel() {
+        let page = web
         web.evaluateJavaScript("window.panelKeep ? panelKeep() : null") { [weak self] typed, _ in
-            MainActor.assumeIsolated { self?.dropPanel(typed: typed as? String) }
+            MainActor.assumeIsolated { if self?.web === page { self?.dropPanel(typed: typed as? String) } }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.web === page else { return }
+            self.dropPanel(typed: self.closingTyped)
         }
     }
 
     private func dropPanel(typed: String?) {
-        guard !Self.keepPanel, !popover.isShown, loaded, !showWhenLoaded, let old = web else { return }
+        guard !popover.isShown, loaded, !showWhenLoaded, let old = web else { return }
         panelTyped = typed
         panelURL = old.url
         let fresh = makePanelWeb(old.frame)
