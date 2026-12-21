@@ -53,7 +53,7 @@ struct BuddyChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !chat.choosing { TabsBar(now: .ai) }
+            if !chat.choosing { TabsBar(now: .ai, close: close) }
             header
             if chat.choosing { LookPicker(now: chat.look, pick: pick) { chat.choosing = false; typing = true } } else { talk }
         }
@@ -134,7 +134,7 @@ struct BuddyChatView: View {
                 IconButton("square.and.pencil", L("New conversation", "Cuộc trò chuyện mới")) { chat.startOver() }.disabled(chat.busy || chat.run != nil)
             }
             IconButton("ellipsis", L("Options", "Tuỳ chọn"), action: options)
-            IconButton("xmark", L("Close", "Đóng"), action: close)
+            if chat.choosing { IconButton("xmark", L("Close", "Đóng"), action: close) }   // else on the tabs' row
         }
         .padding(.leading, chat.choosing ? 12 : Self.edge).padding(.trailing, 12)
         .frame(height: headHeight)

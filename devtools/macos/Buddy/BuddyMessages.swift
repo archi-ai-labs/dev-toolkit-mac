@@ -475,7 +475,7 @@ struct MessagesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TabsBar(now: .messages)
+            TabsBar(now: .messages) { m.owner?.close() }
             header
             Rectangle().fill(Tone.line).frame(height: 1)
             if let r = m.request { request(r) }
@@ -517,7 +517,6 @@ struct MessagesView: View {
                 if m.looking { ProgressView().controlSize(.small).accessibilityLabel(L("Looking for Macs", "Đang tìm máy")) }
                 else { IconButton("arrow.clockwise", L("Look for Macs again", "Tìm lại máy")) { m.owner?.look() } }
             }
-            IconButton("xmark", L("Close", "Đóng")) { m.owner?.close() }
         }
         .padding(.leading, 8).padding(.trailing, 6).frame(minHeight: 48)
     }

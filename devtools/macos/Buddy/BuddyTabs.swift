@@ -18,6 +18,8 @@ import SwiftUI
 struct TabsBar: View {
     @ObservedObject var tabs = BuddyTabs.shared
     let now: BuddyTabs.Tab
+    /// Closes the window: on the tabs' row, top right, the same place in both.
+    var close: () -> Void
 
     var body: some View {
         HStack(spacing: 4) {
@@ -25,8 +27,9 @@ struct TabsBar: View {
             tab(.messages, L("Messages", "Nhắn tin"), "bubble.left.and.bubble.right",
                 L("Message people on your other Macs and the LAN", "Nhắn với người dùng Dev Buddy ở máy khác (Tailscale, LAN)"))
             Spacer(minLength: 0)
+            IconButton("xmark", L("Close", "Đóng"), action: close)
         }
-        .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 2)
+        .padding(.leading, 10).padding(.trailing, 6).padding(.top, 6).padding(.bottom, 2)
     }
 
     private func tab(_ t: BuddyTabs.Tab, _ title: String, _ icon: String, _ hint: String) -> some View {
