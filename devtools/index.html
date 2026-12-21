@@ -173,16 +173,6 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
   background:#2A2E34;color:#fff;font:500 12px var(--sans);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity var(--dur-sm) var(--ease-in),transform var(--dur-sm) var(--ease-in);box-shadow:0 4px 14px #0000003d}
 .nav a:hover::after,.nav a:focus-visible::after{opacity:1;transform:translate(0,-50%)}
 .rail .sp{flex:1}
-/* CPU/RAM summary (filled by the menu bar app; hidden in a plain browser) */
-.mini{display:flex;flex-direction:column;gap:8px;align-items:center;width:46px;padding:6px 0;border:0;border-radius:9px;background:none;cursor:pointer;color:var(--rail-ink)}
-.mini:hover{background:var(--rail-hover)}
-.mini-i{display:flex;flex-direction:column;align-items:center;gap:2px;font:600 9.5px var(--sans);letter-spacing:.02em}
-.mini-v{display:flex;align-items:center;gap:3px;font:600 11.5px var(--mono);font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap}
-.mini-v.warn{color:#E8A94A}.mini-v.bad{color:#FF7A6E}
-.mini-v.warn::before,.mini-v.bad::before{content:"";width:9px;height:9px;flex:none;background:var(--lvimg) center/contain no-repeat}
-.mini-v.warn{--lvimg:var(--img-warn-d)}.mini-v.bad{--lvimg:var(--img-bad-d)}
-.mini .meter{width:30px;height:3px;background:#FFFFFF24}
-.mini-x{display:none}
 
 /* ---------- status shapes (not-color-alone): ✓ circle, ! triangle, ✕ circle ---------- */
 :root{
@@ -523,7 +513,6 @@ body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 .phead h1{margin:0;font-size:18px;font-weight:650;letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
 .phead h1 .i{width:17px;height:17px;color:var(--mute)}
 .subtabs{position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
-.cards > .tool[hidden]{display:none}
 /* many tools: the bar scrolls sideways instead of spilling past the page edge (the chosen tab is kept in view) */
 .subtabs{max-width:100%;overflow-x:auto;scrollbar-width:none}.subtabs::-webkit-scrollbar{display:none}
 .subtabs button{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;border:0;background:none;height:26px;padding:0 11px 0 9px;border-radius:7px;font:500 12.5px var(--sans);color:var(--mute);cursor:pointer;white-space:nowrap;transition:color var(--dur-md) var(--ease-std)}
@@ -534,6 +523,7 @@ body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 20px 24px;align-items:start}
 .cards > .tool{display:none}
 .cards > .tool.on{display:block}
+.cards > .tool[hidden]{display:none}
 .cards > .tool.wide{grid-column:1/-1}
 .ts-two{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.25fr);gap:14px;align-items:start}
 .ts-side{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -722,16 +712,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .zrow{cursor:default}
 .zrow .cpv{all:unset;box-sizing:border-box;grid-column:2 / 4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px}
 .zrow .cpv:focus-visible{outline:2px solid var(--acc)}
-/* ---------- Máy › Cổng › Chia sẻ ra internet (Tools/Tunnel.swift) ---------- */
-.tun{margin:0 0 14px}
-.tun .hl-alert{margin-bottom:10px}
-.tun-acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.tun-addr{grid-column:2;font:13px var(--mono);word-break:break-all;margin-top:4px}
-.tun-own summary{cursor:pointer;font-size:12.5px;color:var(--mute);padding:4px 0}
-.tun-own summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
-.tun-own .krow2 .inp{flex:1;min-width:0}
-.tun-own .krow2 label{width:118px;flex:none}
-@media (max-width:520px){.tun-own .krow2{flex-wrap:wrap}.tun-own .krow2 label{width:100%}}
 .cards > .tool:not(.solo) .row{grid-template-columns:104px minmax(0,1fr) auto;gap:10px}
 #ports .sys-head .btn{margin-left:auto}
 /* ---------- Máy › Sức khoẻ (Mac Health: battery, SSD, RAM/swap, history from the LaunchAgent) ---------- */
@@ -742,6 +722,16 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .hl-alert[data-lv=bad] .ic{background:var(--bad)}
 .hl-alert .t{font-weight:650;color:var(--ink)}
 .hl-alert .a{font-size:12.5px;color:var(--ink)}
+/* ---------- Máy › Cổng › Chia sẻ ra internet (Tools/Tunnel.swift) ---------- */
+.tun{margin:0 0 14px}
+.tun .hl-alert{margin-bottom:10px}
+.tun-acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tun-addr{grid-column:2;font:13px var(--mono);word-break:break-all;margin-top:4px}
+.tun-own summary{cursor:pointer;font-size:12.5px;color:var(--mute);padding:4px 0}
+.tun-own summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
+.tun-own .krow2 .inp{flex:1;min-width:0}
+.tun-own .krow2 label{width:118px;flex:none}
+@media (max-width:520px){.tun-own .krow2{flex-wrap:wrap}.tun-own .krow2 label{width:100%}}
 .hl-ok{display:flex;align-items:center;gap:8px;margin:0 0 14px;color:var(--ok);font-weight:600}
 .hl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
 .hl-big{display:flex;align-items:baseline;gap:6px;font:650 28px/1.1 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--ink)}
@@ -952,6 +942,16 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .tbl td.lb,.tbl td.bad,.tbl td.rel,.tbl td.plain{padding:7px 12px}
 .tbl td.lb{font-family:var(--sans);color:var(--mute)}
 .tbl td.bad{color:var(--err);font-family:var(--sans)}
+.tbl td.rel{color:var(--mute);font-family:var(--sans)}
+.cp{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 12px;cursor:pointer;font:inherit;white-space:inherit;transition:background var(--dur-sm) var(--ease-std)}
+.cp:hover{background:var(--hover)}
+.cp:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.cp.ok-flash{background:color-mix(in srgb,var(--ok) 12%,transparent)}
+#bIn{width:100%;min-height:110px;resize:vertical;font:13.5px/1.6 var(--mono)}
+.ref .tbl{max-width:420px}
+.ref .tbl td+td{text-align:right}
+
+.area{display:block;width:100%;min-height:84px;resize:vertical;font:13.5px/1.6 var(--mono)}
 /* ---------- Dev › Commands (Tools/CommandRisk.swift) ---------- */
 .cmd-sum{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 .cmd-sum .pill{cursor:default;font-size:12px;padding:5px 10px 5px 8px}
@@ -980,16 +980,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .yt-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .yt-sum{margin-top:12px}
 .yt-sum .yt-text{background:var(--surface)}
-.tbl td.rel{color:var(--mute);font-family:var(--sans)}
-.cp{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 12px;cursor:pointer;font:inherit;white-space:inherit;transition:background var(--dur-sm) var(--ease-std)}
-.cp:hover{background:var(--hover)}
-.cp:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.cp.ok-flash{background:color-mix(in srgb,var(--ok) 12%,transparent)}
-#bIn{width:100%;min-height:110px;resize:vertical;font:13.5px/1.6 var(--mono)}
-.ref .tbl{max-width:420px}
-.ref .tbl td+td{text-align:right}
-
-.area{display:block;width:100%;min-height:84px;resize:vertical;font:13.5px/1.6 var(--mono)}
 .line+.area,.line+.lab{margin-top:10px}
 .lab + .line, .lab + .area{margin-top:0}
 .lab{display:block;font-size:12px;font-weight:500;color:var(--mute);margin:0 0 5px}
@@ -1084,7 +1074,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 @media (max-width:600px){
   body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   .rail{flex-direction:row;padding:6px 10px;gap:4px;overflow-x:auto}
-  .logo{margin:0 6px 0 0}.nav,.ng{flex-direction:row}.ng-l{display:none}.ng+.ng{margin:0;padding:0 0 0 4px;border-top:0;border-left:1px solid #FFFFFF24;width:auto}.subnav{display:none}.rail .sp,.mini{display:none}
+  .logo{margin:0 6px 0 0}.nav,.ng{flex-direction:row}.ng-l{display:none}.ng+.ng{margin:0;padding:0 0 0 4px;border-top:0;border-left:1px solid #FFFFFF24;width:auto}.subnav{display:none}.rail .sp,#aboutBtn{display:none}
   .nav a::after{display:none}
   .cards{grid-template-columns:1fr;padding:12px 12px 20px}.ring{display:none}
   #json{padding:0 12px 12px}
@@ -1388,7 +1378,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 </head>
 <body data-tab="ts">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-play" viewBox="0 0 16 16"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="2.5"/><path d="M6.75 6v4l3.5-2z"/></symbol>
   <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
   <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.75v2.5M11 1.75v2.5"/></symbol>
   <symbol id="i-period" viewBox="0 0 16 16"><path d="M3.5 2h9M3.5 14h9M4.5 2c0 3.2 3.5 3.8 3.5 6s-3.5 2.8-3.5 6M11.5 2c0 3.2-3.5 3.8-3.5 6s3.5 2.8 3.5 6"/></symbol>
@@ -1399,6 +1388,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <symbol id="i-table" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M7 6.5v7"/></symbol>
   <symbol id="i-json" viewBox="0 0 16 16"><path d="M5.5 2.5c-1.5 0-2 .7-2 2v1.6c0 .9-.5 1.4-1.5 1.9 1 .5 1.5 1 1.5 1.9v1.6c0 1.3.5 2 2 2M10.5 2.5c1.5 0 2 .7 2 2v1.6c0 .9.5 1.4 1.5 1.9-1 .5-1.5 1-1.5 1.9v1.6c0 1.3-.5 2-2 2"/></symbol>
   <symbol id="i-code" viewBox="0 0 16 16"><path d="M5 4.5 1.75 8 5 11.5M11 4.5 14.25 8 11 11.5M9.25 3 6.75 13"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="2.5"/><path d="M6.75 6v4l3.5-2z"/></symbol>
   <symbol id="i-spark" viewBox="0 0 16 16"><path d="M7 1.75l1.3 3.45L11.75 6.5 8.3 7.8 7 11.25 5.7 7.8 2.25 6.5 5.7 5.2z"/><path d="M12 10.25l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></symbol>
   <symbol id="i-monitor" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="8.5" rx="1.25"/><path d="M4 8.5l2-2.25 1.75 1.5L10.5 5l1.5 1.5M6 13.75h4M8 11.25v2.5"/></symbol>
   <symbol id="i-gauge" viewBox="0 0 16 16"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.6-3.4M1.75 13.5h12.5"/></symbol>
@@ -1471,14 +1461,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </div>
   <span class="sp"></span>
   <button type="button" class="kbtn" id="palBtn" aria-label="Command bar (⌘K)" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
-  <a href="#commands" data-tab="cmd" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Commands</a>
-  <a href="#youtube" data-tab="yt" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>YouTube</a>
   <button type="button" class="kbtn" id="setBtn" aria-label="Settings"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></button>
-  <button class="mini" id="mini" hidden aria-label="Open the System tab">
-    <span class="mini-i">CPU<span class="mini-v" id="miniCpu"></span><span class="meter" id="miniCpuBar"></span></span>
-    <span class="mini-i">RAM<span class="mini-v" id="miniRam"></span><span class="meter" id="miniRamBar"></span></span>
-    <span class="mini-x"><span id="miniDisk"></span><span id="miniDiskBar"></span><span id="miniNet"></span></span>
-  </button>
+  <button type="button" class="kbtn" id="aboutBtn" aria-label="About Dev Buddy"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button>
 </nav>
 <nav class="subnav" id="subnav" aria-label="Developer tools">
   <span class="subnav-h" id="subnavH">Dev</span>
@@ -1487,6 +1471,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#encode" data-tab="enc" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Encode</a>
   <a href="#chain" data-tab="chain" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-chain"/></svg>Blockchain</a>
   <a href="#generate" data-tab="gen" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Generate</a>
+  <a href="#commands" data-tab="cmd" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Commands</a>
+  <a href="#youtube" data-tab="yt" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>YouTube</a>
   <a href="#now" data-tab="now" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>Overview</a>
   <a href="#sessions" data-tab="nowsess" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-term"/></svg>Sessions<span class="cnt" id="sessNav"></span></a>
   <a href="#ai-port" data-tab="aiport" data-g="ai" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>AI port</a>
@@ -2286,17 +2272,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
         <div><small><i style="background:var(--k)"></i>Read</small><b data-rd></b></div>
         <div><small><i style="background:var(--sys)"></i>Write<span class="qm" style="margin-left:auto">?</span></small><b data-wr></b></div>
       </div>
-  <section class="tun" id="tunBox" aria-label="Share on the internet" hidden>
-    <div id="tunLive" aria-live="polite"></div>
-    <details class="tun-own" id="tunOwn">
-      <summary>Your own Cloudflare tunnel (fixed address)</summary>
-      <p class="us-note">For a link that stays the same: make a tunnel in Cloudflare › Zero Trust › Networks › Tunnels, point its public hostname at the port you want, and paste its token here. The token stays in the Keychain.</p>
-      <div class="krow2"><label class="kt" for="tunHost">Public hostname</label><input class="inp" id="tunHost" type="text" placeholder="e.g. app.example.com" autocomplete="off" spellcheck="false" maxlength="253"></div>
-      <div class="krow2"><label class="kt" for="tunToken">Tunnel token</label><input class="inp" id="tunToken" type="password" spellcheck="false" maxlength="4096"></div>
-      <div class="krow2"><span class="kt kfx" id="tunSaved" role="status"></span><button type="button" class="btn sm" id="tunForget" hidden>Forget token</button><button type="button" class="btn sm" id="tunSave">Save</button><button type="button" class="btn sm pri" id="tunNamed" disabled>Start tunnel…</button></div>
-      <p class="set-err" id="tunErr" role="alert" hidden></p>
-    </details>
-  </section>
       <svg class="spark sm" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"></svg>
     </section>
     <section class="card" id="cBat"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
@@ -2311,6 +2286,17 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 
 <main id="ports" class="view page">
   <section class="hero pg" id="h-ports"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-ports)"/></svg><div class="hero-top"><span class="ports-sum" id="portsN"></span><button type="button" class="btn sm" id="portsRefresh"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Refresh</button></div><h1><b>Open ports</b> · <span data-hl>Your ports</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
+  <section class="tun" id="tunBox" aria-label="Share on the internet" hidden>
+    <div id="tunLive" aria-live="polite"></div>
+    <details class="tun-own" id="tunOwn">
+      <summary>Your own Cloudflare tunnel (fixed address)</summary>
+      <p class="us-note">For a link that stays the same: make a tunnel in Cloudflare › Zero Trust › Networks › Tunnels, point its public hostname at the port you want, and paste its token here. The token stays in the Keychain.</p>
+      <div class="krow2"><label class="kt" for="tunHost">Public hostname</label><input class="inp" id="tunHost" type="text" placeholder="e.g. app.example.com" autocomplete="off" spellcheck="false" maxlength="253"></div>
+      <div class="krow2"><label class="kt" for="tunToken">Tunnel token</label><input class="inp" id="tunToken" type="password" spellcheck="false" maxlength="4096"></div>
+      <div class="krow2"><span class="kt kfx" id="tunSaved" role="status"></span><button type="button" class="btn sm" id="tunForget" hidden>Forget token</button><button type="button" class="btn sm" id="tunSave">Save</button><button type="button" class="btn sm pri" id="tunNamed" disabled>Start tunnel…</button></div>
+      <p class="set-err" id="tunErr" role="alert" hidden></p>
+    </details>
+  </section>
   <section class="ports" id="portsBox" aria-label="Open ports" hidden>
     <div id="portsOut"></div>
     <p class="help" id="portsMsg" role="status"></p>
@@ -2390,6 +2376,20 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <button class="btn pri" id="secGo"><svg class="i"><use href="#i-spark"/></svg>Create</button>
     </div>
     <div class="result" id="secOut"></div>
+    <p class="help" id="secHelp">Length 4–512. Generated with the browser's secure random number generator. Nothing is stored or sent anywhere.</p>
+  </section>
+
+  <section class="tool" data-group="hash" data-glabel="Hash">
+    <h2><span class="chip"><svg class="i"><use href="#i-hash"/></svg></span>Hash</h2>
+    <label class="lab" for="hIn">Content (UTF-8)</label>
+    <textarea class="inp area" id="hIn" placeholder="e.g. hello" spellcheck="false" autocomplete="off" aria-label="Content to hash (UTF-8)"></textarea>
+    <div style="margin-top:10px"><label class="lab" for="hKey">HMAC key (optional)</label></div><div class="line"><input class="inp wide" id="hKey" placeholder="e.g. my-secret-key" spellcheck="false" autocomplete="off" aria-label="HMAC key (optional)"></div>
+    <p class="help">With a key it computes HMAC; leave it empty for MD5 and SHA.</p>
+    <div class="result" id="hOut"></div>
+  </section>
+  </div>
+</main>
+
 <main id="cmd" class="view page">
   <section class="hero pg" id="h-cmd"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-enc)"/></svg><div class="hero-top"></div><h1><b>Commands</b> · <span data-hl>Risk</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="cards">
@@ -2448,20 +2448,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   </div>
 </main>
 
-    <p class="help" id="secHelp">Length 4–512. Generated with the browser's secure random number generator. Nothing is stored or sent anywhere.</p>
-  </section>
-
-  <section class="tool" data-group="hash" data-glabel="Hash">
-    <h2><span class="chip"><svg class="i"><use href="#i-hash"/></svg></span>Hash</h2>
-    <label class="lab" for="hIn">Content (UTF-8)</label>
-    <textarea class="inp area" id="hIn" placeholder="e.g. hello" spellcheck="false" autocomplete="off" aria-label="Content to hash (UTF-8)"></textarea>
-    <div style="margin-top:10px"><label class="lab" for="hKey">HMAC key (optional)</label></div><div class="line"><input class="inp wide" id="hKey" placeholder="e.g. my-secret-key" spellcheck="false" autocomplete="off" aria-label="HMAC key (optional)"></div>
-    <p class="help">With a key it computes HMAC; leave it empty for MD5 and SHA.</p>
-    <div class="result" id="hOut"></div>
-  </section>
-  </div>
-</main>
-
 </div>
 
 <div class="pal-back" id="palBack" hidden></div>
@@ -2493,6 +2479,7 @@ document.documentElement.lang = LANG;
 const VI_STATIC = {
   "General": "Chung",
   "About": "Giới thiệu",
+  "About Dev Buddy": "Giới thiệu Dev Buddy",
   "A menu bar app for everyday developer work: tools, clipboard history, quick translation, Mac health and your Claude sessions.": "App thanh menu cho việc hằng ngày của dân lập trình: công cụ, lịch sử chép, dịch nhanh, sức khoẻ máy và các phiên Claude.",
   "Version": "Phiên bản",
   "Made by": "Tác giả",
@@ -2636,6 +2623,19 @@ const VI_STATIC = {
   "86,400": "86.400",
   "9 am on weekdays": "9 giờ sáng ngày thường",
   "^ and $ match the start and end of each line": "^ và $ khớp đầu và cuối từng dòng",
+  "Active filters": "Bộ lọc đang bật",
+  "Add filter": "Thêm bộ lọc",
+  "Address": "Địa chỉ",
+  "Add…": "Thêm…",
+  "AI": "AI",
+  "AI port": "Cổng AI",
+  "Default gateway": "Cổng mặc định",
+  "Voice": "Giọng đọc",
+  "read the selected text aloud; press again to stop": "đọc to chữ đang bôi đen; bấm lần nữa để dừng",
+  "Vietnamese voice": "Giọng đọc tiếng Việt",
+  "Speech is made on this Mac: the text never leaves it.\nWithout the voice kit, the macOS voice reads instead.": "Giọng được tạo ngay trên máy này: chữ không rời khỏi máy.\nChưa có bộ giọng thì giọng của macOS đọc thay.",
+  "Reads the buddy's answers and the text you select aloud, in natural Vietnamese voices. A one-time download of about 551 MB; until then the macOS voice reads.": "Đọc to câu trả lời của nhân vật và đoạn chữ bạn chọn, bằng giọng Việt tự nhiên. Tải một lần khoảng 551 MB; trước đó giọng của macOS đọc thay.",
+  "Download": "Tải về",
   "Subtitles": "Phụ đề",
   "Commands": "Lệnh",
   "Risk": "Mức rủi ro",
@@ -2673,19 +2673,6 @@ const VI_STATIC = {
   "Tunnel token": "Token của tunnel",
   "Forget token": "Quên token",
   "Start tunnel…": "Bật tunnel…",
-  "Active filters": "Bộ lọc đang bật",
-  "Add filter": "Thêm bộ lọc",
-  "Address": "Địa chỉ",
-  "Add…": "Thêm…",
-  "AI": "AI",
-  "AI port": "Cổng AI",
-  "Default gateway": "Cổng mặc định",
-  "Voice": "Giọng đọc",
-  "read the selected text aloud; press again to stop": "đọc to chữ đang bôi đen; bấm lần nữa để dừng",
-  "Vietnamese voice": "Giọng đọc tiếng Việt",
-  "Speech is made on this Mac: the text never leaves it.\nWithout the voice kit, the macOS voice reads instead.": "Giọng được tạo ngay trên máy này: chữ không rời khỏi máy.\nChưa có bộ giọng thì giọng của macOS đọc thay.",
-  "Reads the buddy's answers and the text you select aloud, in natural Vietnamese voices. A one-time download of about 551 MB; until then the macOS voice reads.": "Đọc to câu trả lời của nhân vật và đoạn chữ bạn chọn, bằng giọng Việt tự nhiên. Tải một lần khoảng 551 MB; trước đó giọng của macOS đọc thay.",
-  "Download": "Tải về",
   "You can close this page: the download goes on.": "Đóng trang này được: việc tải vẫn chạy tiếp.",
   "Stop": "Dừng",
   "The voice needs the NOW server. Turn it on in General.": "Giọng đọc cần NOW server. Bật nó trong mục Chung.",
@@ -3181,9 +3168,11 @@ document.querySelectorAll('.seg, .jtabs').forEach(bar => {
 /* ================= rail badges =================
    One number per section: what in it is dangerous (bad) or needs a look (warn). The words go into the link's
    name, so the hover bubble and screen readers say what the number counts. */
-document.querySelectorAll('.nav a, #setBtn').forEach(a => { a.dataset.name = a.getAttribute('aria-label') });
+document.querySelectorAll('.nav a, #setBtn, #aboutBtn').forEach(a => { a.dataset.name = a.getAttribute('aria-label') });
 function railBadge(grp, bad, warn, words) {
-  const a = grp === 'set' ? $('#setBtn') : document.querySelector(`.nav a[data-grp="${grp}"]`); if (!a) return;
+  railBadgeOn(grp === 'set' ? $('#setBtn') : document.querySelector(`.nav a[data-grp="${grp}"]`), bad, warn, words) }
+function railBadgeOn(a, bad, warn, words) {
+  if (!a) return;
   let b = a.querySelector('.rb');
   if (!bad && !warn) { b?.remove(); a.setAttribute('aria-label', a.dataset.name); return }
   if (!b) { b = document.createElement('span'); b.setAttribute('aria-hidden', 'true'); a.appendChild(b) }
@@ -3295,10 +3284,8 @@ function setTab(t) {
   document.body.dataset.grp = grp;
   const mark = (a, on) => on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.querySelectorAll('.nav a').forEach(a => mark(a, a.dataset.grp === grp));
-  if (t === 'yt') ytOpen();
-  if (t === 'cmd') cmdOpen();
   const setBtn = $('#setBtn');
-  if (grp === 'set') setBtn.setAttribute('aria-current', 'page'); else setBtn.removeAttribute('aria-current');
+  mark(setBtn, grp === 'set' && setSec !== 'about'); mark($('#aboutBtn'), grp === 'set' && setSec === 'about');
   document.querySelectorAll('.subnav [data-g]').forEach(a => { a.hidden = a.dataset.g !== grp; if (a.tagName === 'A') mark(a, grp === 'set' ? a.dataset.sec === setSec : a.dataset.tab === t) });
   $('#subnavH').textContent = GRP_HEAD[grp][0]; $('#subnav').setAttribute('aria-label', GRP_HEAD[grp][1]);
   if (t === 'json' && J.tab === 'viewer') buildViewer();
@@ -3308,6 +3295,8 @@ function setTab(t) {
   NOW_VIEW[t] ? nowWake() : nowSleep();
   if (grp === 'sys') portsLoad();
   if (t === 'health') healthLoad();
+  if (t === 'yt') ytOpen();
+  if (t === 'cmd') cmdOpen();
   if (t === 'clip') clipFresh();
   if (t === 'clipset') clipLoad();
   if (t !== 'vault') vaultMenuClose();
@@ -4342,6 +4331,17 @@ function healthCharts(x) {
 $('#healthNow').addEventListener('click', () => healthLoad({ collect: true }));
 $('#healthBox').addEventListener('click', e => {
   const det = e.target.closest('[data-det]'); if (det) return hlDetOpen(det.dataset.det, det);
+  const row = e.target.closest('[data-metric]'); if (row) { const mt = HL_METRICS.find(m => m.id === row.dataset.metric); return mt && hlDetOpen(mt.group, row, mt.id) }
+  const act = e.target.closest('[data-act]'); if (act) return hlDoAct(act.dataset.act, act);
+  const b = e.target.closest('[data-more]'); if (!b || !HEALTH) return;
+  HL_OPEN.has(b.dataset.more) ? HL_OPEN.delete(b.dataset.more) : HL_OPEN.add(b.dataset.more);
+  healthPaint(HEALTH);
+});
+$('#hlFoot').addEventListener('click', e => {
+  if (e.target.closest('#hlInstall')) healthLoad({ install: true });
+  if (e.target.closest('#hlLimits')) healthBridge()?.postMessage({ config: true });
+});
+
 /* Sharing a port on the internet (Tools/Tunnel.swift). Swift asks in a macOS alert before anything opens.
    The state is polled while it changes (download, start) and every 5 s while it is up and this page is open. */
 let tun = null, tunTimer = 0;
@@ -4414,21 +4414,10 @@ $('#tunBox').addEventListener('click', async e => {
     (forget ? $('#tunSave') : $('#tunNamed').disabled ? $('#tunSave') : $('#tunNamed')).focus();
   }
 });
-  const row = e.target.closest('[data-metric]'); if (row) { const mt = HL_METRICS.find(m => m.id === row.dataset.metric); return mt && hlDetOpen(mt.group, row, mt.id) }
-  const act = e.target.closest('[data-act]'); if (act) return hlDoAct(act.dataset.act, act);
-  const b = e.target.closest('[data-more]'); if (!b || !HEALTH) return;
-  tunLoad();
-  HL_OPEN.has(b.dataset.more) ? HL_OPEN.delete(b.dataset.more) : HL_OPEN.add(b.dataset.more);
-  healthPaint(HEALTH);
-});
-$('#hlFoot').addEventListener('click', e => {
-  if (e.target.closest('#hlInstall')) healthLoad({ install: true });
-  if (e.target.closest('#hlLimits')) healthBridge()?.postMessage({ config: true });
-});
-
 async function portsLoad() {
   if (!portsBridge()) return;
   $('#portsBox').hidden = false;
+  tunLoad();
   try { portsRows = await portsBridge().postMessage('list') || [] } catch { portsRows = [] }
   portsPaint();
 }
@@ -4500,7 +4489,6 @@ function portsDetail(r) {
       <section><h4><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg>${L('Activity', 'Hoạt động')}</h4><dl>
         ${fact(L('Running for', 'Đã chạy'), r.uptime != null ? `${hl(portsAgo(r.uptime))} <span class="soft">${L('since', 'từ')} ${portsSince(r.uptime)}</span>` : '')}
         ${fact(L('Connections', 'Kết nối'), r.connections ? tg('acc', L(`${r.connections} open`, `${r.connections} đang mở`)) : tg('mute', L('None', 'Không có')))}
-      ${pr?.status ? `<button type="button" class="btn sm" data-tun-port="${r.port}"${tunBusy() ? ' disabled' : ''}><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>${L('Share on the internet…', 'Chia sẻ ra internet…')}</button>` : ''}
         ${fact(L('Access', 'Truy cập'), r.local ? tg('ok', L('This Mac only', 'Chỉ máy này')) : tg('warn', L('Other devices on the network', 'Cả máy khác cùng mạng')))}
         ${fact(L('Resources', 'Tài nguyên'), hl(res))}
         ${fact(L('Answers at “/”', 'Trả lời ở “/”'), http)}
@@ -4512,6 +4500,7 @@ function portsDetail(r) {
       ${r.cwd && r.cwd !== '/' && !r.cwdMissing ? `<button type="button" class="btn sm" data-port-reveal="${r.pid}">${L('Show folder in Finder', 'Mở thư mục trong Finder')}</button>` : ''}
       ${pr?.status ? `<button type="button" class="btn sm" data-port-url="${r.port}"><svg class="i"><use href="#i-link"/></svg>${L('Copy address', 'Chép địa chỉ')}</button>` : ''}
       <button type="button" class="btn sm" data-port-copy="${esc(k)}">${L('Copy command', 'Chép lệnh')}</button>
+      ${pr?.status ? `<button type="button" class="btn sm" data-tun-port="${r.port}"${tunBusy() ? ' disabled' : ''}><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>${L('Share on the internet…', 'Chia sẻ ra internet…')}</button>` : ''}
     </div>
   </div>`;
 }
@@ -4526,8 +4515,6 @@ $('#portsBox').addEventListener('click', async e => {
     document.querySelector(`[data-port-row="${k}"]`)?.focus();
     if (portsOpen.has(k) && !portsProbe.has(k)) {
       const port = Number(k.split(':')[1]);
-  const tp = e.target.closest('[data-tun-port]');
-  if (tp) return tunStart('quick', Number(tp.dataset.tunPort));
       portsProbe.set(k, await portsBridge()?.postMessage({ probe: port }).catch(() => ({ error: 'nohttp' })) || { error: 'nohttp' });
       portsPaint();
     }
@@ -4539,6 +4526,8 @@ $('#portsBox').addEventListener('click', async e => {
   if (rv) return portsBridge()?.postMessage({ reveal: Number(rv.dataset.portReveal) });
   const cu = e.target.closest('[data-port-url]');
   if (cu) return copy(`http://localhost:${cu.dataset.portUrl}`);
+  const tp = e.target.closest('[data-tun-port]');
+  if (tp) return tunStart('quick', Number(tp.dataset.tunPort));
   const cp = e.target.closest('[data-port-copy]');
   if (cp) { const r = portsRows.find(x => `${x.pid}:${x.port}` === cp.dataset.portCopy); if (r) copy(r.command, L('command', 'lệnh')); return }
   const st = e.target.closest('[data-port-stop]');
@@ -5972,6 +5961,7 @@ $('#subnav').addEventListener('click', e => {
   goTab(a.dataset.tab);
 });
 $('#setBtn').onclick = () => { setSec = appCtl() ? 'app' : 'lang'; goTab('set') };
+$('#aboutBtn').onclick = () => { setSec = 'about'; goTab('set') };
 window.addEventListener('hashchange', () => { const t = tabFromHash(); if (!t) return; if (setTab(t) === false) history.replaceState(null, '', '#ai-node') });
 
 /* ================= TIMESTAMP PAGE ================= */
@@ -8151,7 +8141,7 @@ function expirePublicIP(s) {
 
 window.setStats = s => {
   SYS.last = s; expirePublicIP(s);
-  $('#mini').hidden = false; $('#ngSys').hidden = false;
+  $('#ngSys').hidden = false;
   $('#sysHost').textContent = [s.host, s.machine?.name && !s.machine.name.startsWith(s.host) ? s.machine.name : '', s.os, L(`${s.cores} cores`, `${s.cores} nhân`), Math.round(s.ram.total / 1073741824) + ' GB RAM', s.uptime && L('up ', 'đã chạy ') + upFor(s.uptime)].filter(Boolean).join(' · ');
 
   // CPU
@@ -8248,15 +8238,6 @@ window.setStats = s => {
   heroSet('sys', { label: 'CPU', big: Math.round(s.cpu.total), unit: '%', tone: cl,
     subs: [['RAM', pct(s.ram.percent), '', ramL], s.disk && [L('SSD free', 'SSD trống'), Math.round(s.disk.free / 1e9), 'GB']] });
 
-  // Sidebar summary (same 3 colours)
-  const mini = (id, key, p, label) => { const l0 = levelOf(key, s), l = !l0 || l0 === 'info' ? 'ok' : l0, v = $('#' + id);
-    v.textContent = label ?? pct(p); v.className = 'mini-v ' + l;
-    meter($('#' + id + 'Bar'), [[p / 100, l === 'ok' ? 'var(--acc)' : LV_COLOR[l]]]) };
-  mini('miniCpu', 'cpu', s.cpu.total); mini('miniRam', s.pressure ? 'pressure' : 'swap', s.ram.percent);
-  if (d) mini('miniDisk', 'disk', d.percent, fmtB(d.free) + L(' free', ' trống')); else $('#miniDisk').textContent = '–';
-  const nl = n?.wifi ? worst(s, ['rssi', 'snr', 'link'])[1] : n?.kind === 'Offline' ? 'bad' : 'ok';
-  $('#miniNet').innerHTML = n ? `<span class="dot ${nl}"></span>↓ ${esc(fmtR(n.rx))}  ↑ ${esc(fmtR(n.tx))}` : '–';
-
   xrUpdate(s);
 
   // Keep an open explanation live.
@@ -8266,7 +8247,6 @@ window.setStats = s => {
   }
 };
 window.setPublicIP = ip => { SYS.publicBusy = false; SYS.publicIP = ip || null; SYS.publicAt = Date.now(); SYS.publicSig = SYS.netSigNow; if (!ip) toast(L('Could not reach the IP lookup service. Try again later.', 'Không kết nối được dịch vụ tra IP. Thử lại sau.')); if (SYS.last) setStats(SYS.last) };
-$('#mini').onclick = () => goTab('sys');
 
 /* ================= custom dropdown (custom-dropdown) =================
    Each <select class="sel|zsel"> is wrapped: the select stays in the DOM, hidden, and keeps .value and change events
@@ -8821,6 +8801,7 @@ async function appSend(body) {
   const n = s.missing | 0, say = L(`${n} ${plural(n, 'permission')} not granted yet`, `${n} quyền chưa cấp`);
   railBadge('set', 0, n, [say]);
   $('#permNav').innerHTML = n ? `<span class="pv review" title="${esc(say)}">${n}</span>` : '';
+  railBadgeOn($('#aboutBtn'), 0, s.update ? 1 : 0, [L(`Version ${s.update} is out`, `Có bản ${s.update}`)]);
   $('#updNav').innerHTML = s.update ? `<span class="pv review" title="${esc(L(`Version ${s.update} is out`, `Có bản ${s.update}`))}">1</span>` : '';
   appPaint();
   return s;
@@ -9576,7 +9557,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.
 { const t = tabFromHash() || 'ts'; const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) ? 'ts' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) $('#navVault').remove();
-if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navAbout').remove(); $('#navLab').remove() }
+if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
 if (!workCtl()) $('#navWork').remove();
 </script>
 </body>
