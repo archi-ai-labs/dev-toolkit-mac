@@ -4,13 +4,13 @@ import SwiftUI
 // how it is reached (Tailscale's mark, the LAN), its code (a key), time (a clock), where files land (a tray) and
 // the 60 seconds to answer (a ring that runs down).
 
-/// How far the sender can be trusted: a shield, with a tick for your own Macs and "!" for a Mac never seen before.
+/// How far the sender can be trusted: a shield, with a tick for your own Macs, a heart for a friend and "!" for a Mac never seen before.
 struct ShieldIcon: View {
     let trust: ShareTrust
     var size: CGFloat = 16
 
     var body: some View {
-        let tint = trust == .mine ? Tone.ok : trust == .stranger ? Tone.warn : Tone.quiet
+        let tint = trust == .mine || trust == .friend ? Tone.ok : trust == .stranger ? Tone.warn : Tone.quiet
         Canvas { c, s in
             let w = s.width, h = s.height
             var shield = Path()
@@ -35,6 +35,15 @@ struct ShieldIcon: View {
                 c.fill(Path(ellipseIn: CGRect(x: w * 0.44, y: h * 0.66, width: w * 0.12, height: w * 0.12)), with: .color(tint))
             case .known:
                 c.fill(Path(ellipseIn: CGRect(x: w * 0.4, y: h * 0.4, width: w * 0.2, height: w * 0.2)), with: .color(tint))
+            case .friend:
+                // A small heart: a Mac you chose to trust.
+                var heart = Path()
+                heart.move(to: CGPoint(x: w * 0.5, y: h * 0.7))
+                heart.addCurve(to: CGPoint(x: w * 0.32, y: h * 0.4), control1: CGPoint(x: w * 0.4, y: h * 0.6), control2: CGPoint(x: w * 0.32, y: h * 0.52))
+                heart.addArc(center: CGPoint(x: w * 0.41, y: h * 0.4), radius: w * 0.09, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+                heart.addArc(center: CGPoint(x: w * 0.59, y: h * 0.4), radius: w * 0.09, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+                heart.addCurve(to: CGPoint(x: w * 0.5, y: h * 0.7), control1: CGPoint(x: w * 0.68, y: h * 0.52), control2: CGPoint(x: w * 0.6, y: h * 0.6))
+                c.fill(heart, with: .color(tint))
             }
         }
         .frame(width: size, height: size)

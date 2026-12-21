@@ -2192,6 +2192,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="key-row" data-id="translate"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">translate the selected text</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="palette"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">open the command bar</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <div class="key-row" data-id="speak"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">read the selected text aloud; press again to stop</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
+    <div class="key-row" data-id="send"><button type="button" class="kcaps key-change" data-no-tr></button><span class="kar" aria-hidden="true">→</span><span class="kact">send the files selected in Finder to another buddy</span><span class="kslot" hidden><span class="kdot" aria-hidden="true"></span><button type="button" class="btn sm key-reset" aria-label="Reset to default" data-tip="Reset to default"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span></div>
     <p class="set-err" id="setKeyErr" role="alert" hidden></p>
   </section>
   <section class="set-block" id="set-gate" aria-labelledby="setGateH">
@@ -2663,6 +2664,7 @@ const VI_STATIC = {
   "Default gateway": "Cổng mặc định",
   "Voice": "Giọng đọc",
   "read the selected text aloud; press again to stop": "đọc to chữ đang bôi đen; bấm lần nữa để dừng",
+  "send the files selected in Finder to another buddy": "gửi file đang chọn trong Finder sang buddy khác",
   "Vietnamese voice": "Giọng đọc tiếng Việt",
   "Speech is made on this Mac: the text never leaves it.\nWithout the voice kit, the macOS voice reads instead.": "Giọng được tạo ngay trên máy này: chữ không rời khỏi máy.\nChưa có bộ giọng thì giọng của macOS đọc thay.",
   "Reads the buddy's answers and the text you select aloud, in natural Vietnamese voices. A one-time download of about 551 MB; until then the macOS voice reads.": "Đọc to câu trả lời của nhân vật và đoạn chữ bạn chọn, bằng giọng Việt tự nhiên. Tải một lần khoảng 551 MB; trước đó giọng của macOS đọc thay.",
@@ -8618,6 +8620,7 @@ const HOT_DEFAULT = {
   translate: { keyCode: 17, mods: MOD.ctrl | MOD.shift, code: 'KeyT', label: '⌃⇧T T', symbol: '⌃⇧' },
   palette: { keyCode: 40, mods: MOD.cmd, code: 'KeyK', label: '⌘K', symbol: '⌘' },
   speak: { keyCode: 1, mods: MOD.ctrl | MOD.shift, code: 'KeyS', label: '⌃⇧S', symbol: '⌃⇧' },
+  send: { keyCode: 3, mods: MOD.ctrl | MOD.shift, code: 'KeyF', label: '⌃⇧F', symbol: '⌃⇧' },
 };
 function loadHot() {
   if (window.APP_HOTKEYS) return window.APP_HOTKEYS;

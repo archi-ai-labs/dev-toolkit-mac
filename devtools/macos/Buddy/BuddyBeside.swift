@@ -282,6 +282,26 @@ struct Badge: View {
     }
 }
 
+/// Messages waiting on the buddy's shoulder: the number unread, orange while a Mac asks to write.
+struct MailDot: View {
+    var count: Int, waiting: Bool
+    var act: () -> Void
+    var body: some View {
+        let words = waiting ? L("A Mac asks to message you", "Có máy xin nhắn tin với bạn") : L("\(count) unread messages", "\(count) tin nhắn chưa đọc")
+        Button(action: act) {
+            Text(count > 99 ? "99+" : "\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+                .padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20)
+                .background(waiting ? Tone.warn : Tone.fill, in: Capsule())
+                .overlay(Capsule().stroke(Tone.solid, lineWidth: 2))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).fixedSize()
+        .environment(\.colorScheme, BuddyTheme.now.scheme)
+        .help(words + L(" — click to open", " — bấm để mở"))
+        .accessibilityLabel(words)
+    }
+}
+
 struct Bubble: View {
     static let width: CGFloat = 272, tailHeight: CGFloat = 9
     var notice: BuddyNotice

@@ -25,6 +25,11 @@ final class NetLine: ShareLine, @unchecked Sendable {
         if case .hostPort(let h, _) = conn.endpoint { return "\(h)".split(separator: "%").first.map(String.init) ?? "\(h)" }
         return "\(conn.endpoint)"
     }
+    /// The address actually reached: for a Mac found by Bonjour, what its name resolved to.
+    var reached: String? {
+        guard case .hostPort(let h, _)? = conn.currentPath?.remoteEndpoint else { return nil }
+        return "\(h)".split(separator: "%").first.map(String.init)
+    }
 
     /// Opens it and waits until it is ready, at most `within` seconds.
     func start(within: Double) async throws {
@@ -141,6 +146,28 @@ enum ShareSelf {
         get { (d.dictionary(forKey: "share.known") as? [String: String] ?? [:]).filter { ShareTalk.validID($0.key) != nil } }
         set { d.set(newValue, forKey: "share.known") }
     }
+    /// LAN Macs you marked as trusted friends: id → the address it last came from. They may write while the LAN is
+    /// shut (by their key: the address only says where to knock). At most 50.
+    static var friends: [String: String] {
+        get { (d.dictionary(forKey: "share.friends") as? [String: String] ?? [:]).filter { ShareTalk.validID($0.key) != nil } }
+        set { d.set(newValue.count > 50 ? Dictionary(uniqueKeysWithValues: newValue.prefix(50).map { ($0.key, $0.value) }) : newValue, forKey: "share.friends") }
+    }
+
+    /// The names you gave other Macs, on this Mac only: id → nickname.
+    static var nicknames: [String: String] {
+        get { (d.dictionary(forKey: "share.nicknames") as? [String: String] ?? [:]).filter { ShareTalk.validID($0.key) != nil } }
+        set { d.set(newValue, forKey: "share.nicknames") }
+    }
+    /// What to call a Mac: your nickname for it, else Tailscale's name for your own Macs, else the name it gave itself.
+    static func label(_ id: String?, _ name: String, device: String? = nil) -> String {
+        id.flatMap { nicknames[$0] } ?? device ?? name
+    }
+    /// A nickname as typed: cleaned like a Mac's name, at most 40 characters; nil when nothing is left.
+    static func nickname(_ s: String) -> String? {
+        let t = ShareText.clean(s).replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        return t.isEmpty ? nil : String(t.prefix(40))
+    }
+
     static func remember(_ p: SharePeer) {
         guard p.trust != .mine else { return }
         var k = known; k[p.id] = p.name
@@ -231,13 +258,22 @@ struct ShareTarget: Sendable, Equatable {
     var id: String?
     var name: String, trust: ShareTrust, route: String
     var endpoint: NWEndpoint?
+    /// For your own Macs: the name Tailscale has for it.
+    var device: String? = nil
     var awake: Bool { id != nil }
+    /// The address it is reached at, if it is one.
+    var host: String {
+        if case .hostPort(let h, _) = endpoint { return "\(h)".split(separator: "%").first.map(String.init) ?? "" }
+        return ""
+    }
+    /// The Mac as a conversation knows it.
+    var peer: SharePeer? { id.map { SharePeer(id: $0, name: name, trust: trust, route: route, host: host, device: device) } }
 }
 
 final class ShareHub: @unchecked Sendable {
     private let q = DispatchQueue(label: "share.hub")
     private let lock = NSLock()
-    private var listener: NWListener?, advertised = false
+    private var listener: NWListener?, advertised = false, tries = 0
     private var lanUntil: Date?, off = false
     private var gate = ShareGate(), live = 0, asking = false
     private var incoming: NetLine?
@@ -249,6 +285,10 @@ final class ShareHub: @unchecked Sendable {
     var failed: @Sendable (SharePeer) -> Void = { _ in }
     var lanChanged: @Sendable () -> Void = {}
     var problem: @Sendable (String) -> Void = { _ in }
+    /// A message from a Mac that was let in: shown, held for your yes, or turned down.
+    var message: @Sendable (String, String?, SharePeer) async -> ShareTalk.Heard = { _, _, _ in .refused }
+    /// A reaction to one of your messages.
+    var react: @Sendable (String, String, SharePeer) async -> Bool = { _, _, _ in false }
 
     static var receiving: Bool {
         get { UserDefaults.standard.object(forKey: "share.receive") as? Bool ?? true }
@@ -264,7 +304,8 @@ final class ShareHub: @unchecked Sendable {
     func refresh() {
         let (want, show) = lock.withLock { () -> (Bool, Bool) in
             let lan = lanUntil.map { $0 > Date() } ?? false
-            return (!off && Self.receiving && (lan || ShareSelf.onTailnet), !off && Self.receiving && lan)
+            // Friends knock at the address they know, so the LAN is listened to for them, without Bonjour.
+            return (!off && Self.receiving && (lan || ShareSelf.onTailnet || !ShareSelf.friends.isEmpty), !off && Self.receiving && lan)
         }
         q.async { [self] in
             if !want { listener?.cancel(); listener = nil; return }
@@ -280,9 +321,17 @@ final class ShareHub: @unchecked Sendable {
         if show { l.service = NWListener.Service(name: ShareSelf.name, type: ShareWire.service, txtRecord: NWTXTRecord(["id": ShareSelf.me.id])) }
         l.newConnectionHandler = { [weak self] c in self?.accept(c) }
         l.stateUpdateHandler = { [weak self] s in
-            guard case .failed = s, let self else { return }
-            q.async { if self.listener === l { self.listener = nil } }
-            problem(L("Port \(ShareWire.port) is in use", "Cổng \(ShareWire.port) đang bận"))
+            guard let self else { return }
+            if case .ready = s { q.async { self.tries = 0 } }
+            guard case .failed = s else { return }
+            q.async {
+                guard self.listener === l else { return }
+                self.listener = nil
+                // Listening again right after the LAN shut: the old listener may still hold the port for a moment.
+                self.tries += 1
+                if self.tries <= 5 { self.q.asyncAfter(deadline: .now() + 1) { self.refresh() } }
+                else { self.tries = 0; self.problem(L("Port \(ShareWire.port) is in use", "Cổng \(ShareWire.port) đang bận")) }
+            }
         }
         listener = l; advertised = show
         l.start(queue: q)
@@ -323,10 +372,13 @@ final class ShareHub: @unchecked Sendable {
             defer { line.close(); lock.withLock { live -= 1 } }
             let trust: ShareTrust?
             if ShareAddr.tailnet(host) || ShareAddr.tailnet6(host) { trust = await ShareTailnet.isMine(host) ? .mine : nil }
-            else if ShareAddr.lan(host) || ShareAddr.lan6(host) || ShareAddr.loopback(host) { trust = lanOpenUntil != nil ? .stranger : nil }
+            else if ShareAddr.lan(host) || ShareAddr.lan6(host) || ShareAddr.loopback(host) {
+                // Shut LAN: only a friend's key gets past the greeting (checked in serve).
+                trust = lanOpenUntil != nil ? .stranger : !ShareSelf.friends.isEmpty ? .friend : nil
+            }
             else { trust = nil }
             guard let trust else { return fail(host) }
-            await serve(line, host: host, mine: trust == .mine)
+            await serve(line, host: host, mine: trust == .mine, friendsOnly: trust == .friend)
         }
     }
 
@@ -335,7 +387,7 @@ final class ShareHub: @unchecked Sendable {
 
     private func fail(_ host: String) { lock.withLock { gate.failed(host, now: Date().timeIntervalSince1970) } }
 
-    private func serve(_ line: NetLine, host: String, mine: Bool) async {
+    private func serve(_ line: NetLine, host: String, mine: Bool, friendsOnly: Bool = false) async {
         // The whole greeting has one deadline, however slowly it trickles in.
         let greeted = Once()
         q.asyncAfter(deadline: .now() + ShareWire.helloWithin + 5) { if greeted.first() { line.close() } }
@@ -344,13 +396,18 @@ final class ShareHub: @unchecked Sendable {
             let first = try await ShareTalk.hear(line)
             switch first.t {
             case "who":
+                // Shut LAN: nobody is told who this Mac is; friends already know its id.
+                if friendsOnly { return fail(host) }
                 let me = ShareSelf.me
                 try await ShareTalk.say(line, ShareMsg(t: "me", id: me.id, name: me.name))
             case "hi":
                 guard var (ch, peer) = try? await ShareTalk.helloAsServer(line, first: first, me: ShareSelf.me) else { return fail(host) }
                 _ = greeted.first()
                 line.limit(ShareWire.idle)
-                peer.trust = mine ? .mine : ShareSelf.known[peer.id] != nil ? .known : .stranger
+                let friends = ShareSelf.friends
+                if friendsOnly, friends[peer.id] == nil { return fail(host) }
+                peer.trust = mine ? .mine : friends[peer.id] != nil ? .friend : ShareSelf.known[peer.id] != nil ? .known : .stranger
+                if peer.trust == .friend, friends[peer.id] != host { var f = friends; f[peer.id] = host; ShareSelf.friends = f }
                 peer.route = mine ? "Tailscale" : "LAN"
                 peer.host = host
                 peer.device = mine ? ShareTailnet.device(host) : nil
@@ -397,7 +454,13 @@ final class ShareHub: @unchecked Sendable {
                 }
                 throw ShareError.closed
             },
-            progress: { [self] o, n in progress(o, n) })
+            progress: { [self] o, n in progress(o, n) },
+            message: { [self] text, id, p in
+                let heard = await message(text, id, p)
+                if heard == .taken { ShareSelf.remember(p) }
+                return heard
+            },
+            react: { [self] ref, e, p in await react(ref, e, p) })
     }
 
     // MARK: Looking for Macs
@@ -406,13 +469,15 @@ final class ShareHub: @unchecked Sendable {
     func scan(within: Double = 1.5) async -> [ShareTarget] {
         async let tail = scanTailnet(within: within)
         async let lan = browse(within: within)
-        let me = ShareSelf.me.id, known = ShareSelf.known
+        async let near = knock(within: within)
+        let me = ShareSelf.me.id, known = ShareSelf.known, friends = ShareSelf.friends
         var out: [ShareTarget] = []
         for t in await tail where t.id != me { out.append(t) }
         for var t in await lan where t.id != me && !out.contains(where: { $0.id == t.id }) {
-            if let id = t.id, known[id] != nil { t.trust = .known }
+            if let id = t.id { t.trust = friends[id] != nil ? .friend : known[id] != nil ? .known : .stranger }
             out.append(t)
         }
+        for t in await near where !out.contains(where: { $0.id == t.id }) { out.append(t) }
         return out.sorted { ($0.awake ? 0 : 1, $0.trust == .mine ? 0 : 1, $0.name) < ($1.awake ? 0 : 1, $1.trust == .mine ? 0 : 1, $1.name) }
     }
 
@@ -422,7 +487,7 @@ final class ShareHub: @unchecked Sendable {
             for m in s.macs {
                 g.addTask {
                     let to = NWEndpoint.hostPort(host: .init(m.ip), port: .init(rawValue: ShareWire.port)!)
-                    var t = ShareTarget(id: nil, name: m.name, trust: .mine, route: "Tailscale", endpoint: to)
+                    var t = ShareTarget(id: nil, name: m.name, trust: .mine, route: "Tailscale", endpoint: to, device: m.name)
                     guard let line = try? await NetLine.open(to, within: within) else { return t }
                     defer { line.close() }
                     line.limit(within)
@@ -433,6 +498,24 @@ final class ShareHub: @unchecked Sendable {
             }
             var out: [ShareTarget] = []
             for await t in g { out.append(t) }
+            return out
+        }
+    }
+
+    /// Friends not shown by Bonjour (their LAN shut): their port, at the address they last came from, opens or not.
+    private func knock(within: Double) async -> [ShareTarget] {
+        let names = ShareSelf.known
+        return await withTaskGroup(of: ShareTarget?.self) { g in
+            for (id, host) in ShareSelf.friends {
+                g.addTask {
+                    guard let t = Self.target(id: id, name: names[id] ?? "Mac", trust: .friend, route: "LAN", host: host),
+                          let to = t.endpoint, let line = try? await NetLine.open(to, within: within) else { return nil }
+                    line.close()
+                    return t
+                }
+            }
+            var out: [ShareTarget] = []
+            for await t in g { if let t { out.append(t) } }
             return out
         }
     }
@@ -453,6 +536,31 @@ final class ShareHub: @unchecked Sendable {
         return seen.get()
     }
 
+    /// Says one message to a Mac. The Mac that answers must have the id of the one you write to.
+    /// False when it waits on that Mac for its person's yes.
+    @discardableResult
+    func tell(_ t: ShareTarget, _ text: String, id: String? = nil) async throws -> Bool {
+        let ch = try await connect(t)
+        defer { ch.line.close() }
+        (ch.line as? NetLine)?.limit(ShareWire.tellWithin)
+        return try await ShareTalk.tell(ch, text, id: id)
+    }
+
+    /// A reaction to message `ref`, which that Mac has.
+    func react(_ t: ShareTarget, to ref: String, _ emoji: String) async throws {
+        let ch = try await connect(t)
+        defer { ch.line.close() }
+        (ch.line as? NetLine)?.limit(ShareWire.tellWithin)
+        try await ShareTalk.react(ch, to: ref, emoji)
+    }
+
+    /// Where to reach a Mac that wrote here, without looking: the address it came from, on the share port.
+    static func target(id: String, name: String, trust: ShareTrust, route: String, host: String) -> ShareTarget? {
+        guard ShareAddr.tailnet(host) || ShareAddr.lan(host) || ShareAddr.tailnet6(host) || ShareAddr.lan6(host) else { return nil }
+        return ShareTarget(id: id, name: name, trust: trust, route: route,
+                           endpoint: .hostPort(host: .init(host), port: .init(rawValue: ShareWire.port)!))
+    }
+
     /// Connects to a Mac found by `scan`; the Mac that answers must have the id seen then.
     func connect(_ t: ShareTarget) async throws -> ShareChannel {
         guard let to = t.endpoint, let id = t.id else { throw ShareError.closed }
@@ -461,6 +569,10 @@ final class ShareHub: @unchecked Sendable {
         do {
             let (ch, _) = try await ShareTalk.helloAsClient(line, me: ShareSelf.me, expect: id)
             line.limit(ShareWire.idle)
+            // A friend's key answered: where it is now is where to knock next time (the address only, never trust).
+            if var f = Optional(ShareSelf.friends), f[id] != nil, let h = line.reached.map(Self.plain), ShareAddr.lan(h) || ShareAddr.lan6(h), f[id] != h {
+                f[id] = h; ShareSelf.friends = f
+            }
             return ch
         } catch { line.close(); throw error }
     }

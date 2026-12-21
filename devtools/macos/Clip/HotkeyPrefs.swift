@@ -34,12 +34,15 @@ enum HotkeyPrefs {
     static let translate = "translate"
     static let palette = "palette"
     static let speak = "speak"
-    static let ids = [open, clip, translate, palette, speak]
+    /// Sends the files selected in Finder to another Dev Buddy (while the buddy is on).
+    static let send = "send"
+    static let ids = [open, clip, translate, palette, speak, send]
 
     static let openDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_T), carbonMods: UInt32(controlKey | optionKey), code: "KeyT", label: "⌃⌥T", symbol: "⌃⌥")
     static let clipDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_V), carbonMods: UInt32(cmdKey | shiftKey), code: "KeyV", label: "⌘⇧V", symbol: "⌘⇧")
     static let translateDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_T), carbonMods: UInt32(controlKey | shiftKey), code: "KeyT", label: "⌃⇧T T", symbol: "⌃⇧")
     static let speakDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_S), carbonMods: UInt32(controlKey | shiftKey), code: "KeyS", label: "⌃⇧S", symbol: "⌃⇧")
+    static let sendDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_F), carbonMods: UInt32(controlKey | shiftKey), code: "KeyF", label: "⌃⇧F", symbol: "⌃⇧")
     static let paletteDefault = HotkeyBinding(keyCode: UInt32(kVK_ANSI_K), carbonMods: UInt32(cmdKey), code: "KeyK", label: "⌘K", symbol: "⌘")
 
     static func fallback(_ id: String) -> HotkeyBinding {
@@ -48,6 +51,7 @@ enum HotkeyPrefs {
         case translate: translateDefault
         case palette: paletteDefault
         case speak: speakDefault
+        case send: sendDefault
         default: openDefault
         }
     }

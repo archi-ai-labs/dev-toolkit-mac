@@ -1060,7 +1060,7 @@ final class SavedMemory: AgentMemory {
 @MainActor final class BuddyController: NSObject {
     private var panel: BuddyPanel?, view: BuddyView?, talk: ChatPanel?, chat: BuddyChat?
     private var mini: BuddyPanel?
-    private var watcher: NSObjectProtocol?, escape: HotKey?, clock: Timer?, talkKey: HotKey?
+    private var watcher: NSObjectProtocol?, escape: HotKey?, clock: Timer?, talkKey: HotKey?, sendKey: HotKey?
     /// Hold to talk, from anywhere. Shown in the chat only when Dev Buddy got it.
     static let talkKeyName = "⌃⌥V"
     private var options: MenuPanel?, optionsWatch: [Any] = [], optionsLeft: NSObjectProtocol?, optionsFromChat = false
@@ -1073,6 +1073,8 @@ final class SavedMemory: AgentMemory {
     /// Reminders, focus, finished commands, the clipboard, ports, moods, hats, petting, drops, strolls (BuddyLife.swift).
     private(set) var life: BuddyLife?
     private var share: BuddyShare?
+    /// The buddy's own data on this Mac, last measured, and its growth in a week (BuddyStorage).
+    private var storage: BuddyStorage?, storageWeek: Int64?, storageTimer: Timer?
     var decodedKind: (String) -> String? = { _ in nil }
     var openDecoded: (String) -> Void = { _ in }
     var translate: (String) -> Void = { _ in }
@@ -1254,6 +1256,12 @@ final class SavedMemory: AgentMemory {
         let s = BuddyShare(company: b)
         s.onChange = { [weak self] in self?.onChange() }
         l.sendFile = { [weak s] in s?.send($0) }
+        s.messages.onChange = { [weak self] in self?.onChange(); self?.showMail() }
+        BuddyTabs.shared.pick = { [weak self] t in
+            if t == .ai { self?.showChat(focus: true) } else { self?.share?.messages.open() }
+        }
+        s.messages.onOpen = { [weak self] in if self?.talk?.isVisible == true { self?.closeChat() } }
+        s.messages.spot = { [weak self] size in self?.chatSpot(size) }
         share = s
         c.remind = { [weak l] in l?.remind($0) }
         c.onFocus = { [weak l] in l?.focus(minutes: $0) }
@@ -1284,6 +1292,10 @@ final class SavedMemory: AgentMemory {
             MainActor.assumeIsolated { self?.holdToTalk() }
         }
         c.voice.key = talkKey == nil ? nil : Self.talkKeyName
+        bindSendKey()
+        showMail()
+        weighData()
+        storageTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.weighData() } }
         p.orderFrontRegardless()
         v.setTicking(true)
         wantFeed()
@@ -1297,7 +1309,8 @@ final class SavedMemory: AgentMemory {
 
     func stop() {
         guard panel != nil else { return }
-        closeOptions(); chat?.shutDown(); task(false); hideMini(); talkKey = nil
+        closeOptions(); chat?.shutDown(); task(false); hideMini(); talkKey = nil; sendKey = nil
+        storageTimer?.invalidate(); storageTimer = nil
         view?.setTicking(false); chat?.shown = false
         if let watcher { NotificationCenter.default.removeObserver(watcher) }
         NotificationCenter.default.removeObserver(self)
@@ -1369,12 +1382,24 @@ final class SavedMemory: AgentMemory {
 
     // MARK: Chat window
 
+    /// A click on the buddy: the window shuts if open; else it opens on Messages when some wait, on Ask AI otherwise.
     private func toggleChat() {
-        if let talk, talk.isVisible { closeChat() } else { showChat(focus: true) }
+        if let talk, talk.isVisible { return closeChat() }
+        if share?.messages.visible == true { return share?.messages.close() ?? () }
+        if let s = share, s.messages.unread > 0 { return s.messages.open() }
+        showChat(focus: true)
+    }
+
+    /// The messages count on the buddy's shoulder and on the Messages tab.
+    private func showMail() {
+        let n = share?.messages.unread ?? 0, waiting = share?.messages.asking ?? false
+        BuddyTabs.shared.unread = n; BuddyTabs.shared.waiting = waiting
+        company?.mail(n, waiting: waiting) { [weak self] in self?.life?.stopWalk(); self?.share?.messages.open() }
     }
 
     func showChat(focus: Bool) {
         life?.stopWalk()   // the chat opens beside it, where it belongs
+        if share?.messages.visible == true { share?.messages.close() }
         guard let chat else { return }
         if talk == nil {
             let t = ChatPanel()
@@ -1411,10 +1436,78 @@ final class SavedMemory: AgentMemory {
     private func closeChat() { chat?.voice.shutDown(); talk?.orderOut(nil); chat?.shown = false; company?.chatClosed() }
 
     private func placeChat() {
-        guard let talk, let panel else { return }
+        share?.messages.place()
+        guard let talk, let o = chatSpot(talk.frame.size) else { return }
+        talk.setFrameOrigin(o)
+    }
+
+    /// Where a chat-sized window stands beside the buddy: the AI chat, or the messages between buddies.
+    private func chatSpot(_ size: CGSize) -> CGPoint? {
+        guard let panel else { return nil }
         let b = CGRect(origin: view?.home ?? panel.frame.origin, size: panel.frame.size)
-        guard let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
-        talk.setFrameOrigin(BesidePlace.chat(talk.frame.size, buddy: b, strip: company?.stripFrame, area: area))
+        guard let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return nil }
+        return BesidePlace.chat(size, buddy: b, strip: company?.stripFrame, area: area)
+    }
+
+    // MARK: The send shortcut
+
+    /// ⌃⇧F by default (Settings › Shortcuts): the files selected in Finder go to another buddy. Only while the buddy is on.
+    private func bindSendKey() {
+        let b = HotkeyPrefs.binding(HotkeyPrefs.send)
+        sendKey = nil
+        sendKey = HotKey(id: 43, keyCode: b.keyCode, modifiers: b.carbonMods) { [weak self] in
+            MainActor.assumeIsolated { self?.life?.stopWalk(); self?.share?.quickSend() }
+        }
+    }
+
+    /// Finder's right-click › Services › "Send to Another Buddy". Nil when it went; else why not, for macOS to show.
+    func sendFromService(_ urls: [URL]) -> String? {
+        guard !urls.isEmpty else { return L("No file was given.", "Không có file nào.") }
+        guard let share else { return L("Turn the buddy on first.", "Hãy bật buddy trước.") }
+        life?.stopWalk()
+        share.send(urls)
+        return nil
+    }
+
+    /// From Settings › Shortcuts. With the buddy off it is only saved; a chord macOS refuses puts the old one back.
+    func tryRebindSend(_ next: HotkeyBinding) -> Bool {
+        let previous = HotkeyPrefs.binding(HotkeyPrefs.send)
+        HotkeyPrefs.save(HotkeyPrefs.send, next)
+        guard panel != nil else { return true }
+        bindSendKey()
+        if sendKey == nil { HotkeyPrefs.save(HotkeyPrefs.send, previous); bindSendKey(); return false }
+        return true
+    }
+
+    // MARK: How much room its data takes
+
+    /// Measures the buddy's data off the main thread, keeps today's total, and says once a week if it grows too fast.
+    private func weighData() {
+        Task.detached(priority: .utility) { [weak self] in
+            let s = BuddyStorage.measure()
+            await MainActor.run {
+                guard let self else { return }
+                var h = BuddyStorage.History.load()
+                h.note(s.total); h.save()
+                self.storage = s; self.storageWeek = h.week()
+                self.onChange()
+                let d = UserDefaults.standard, key = "buddy.storage.warned"
+                if BuddyStorage.worrying(total: s.total, week: self.storageWeek), Date().timeIntervalSince1970 - d.double(forKey: key) > 7 * 86_400 {
+                    d.set(Date().timeIntervalSince1970, forKey: key)
+                    self.showData()
+                }
+            }
+        }
+    }
+
+    /// What takes the room, biggest first, and the change in a week; a button opens the folder.
+    private func showData() {
+        guard let s = storage else { return weighData() }
+        let week = storageWeek.map { L("\(BuddyStorage.change($0)) in a week", "\(BuddyStorage.change($0)) trong 7 ngày") } ?? L("Growth shows after a day", "Sau 1 ngày sẽ thấy mức tăng")
+        let top = s.parts.prefix(5).map { "\($0.name) · \(BuddyStorage.bytes($0.bytes))" }.joined(separator: "\n")
+        company?.answer(BuddyNotice(topic: nil, title: L("Buddy data · \(BuddyStorage.bytes(s.total))", "Dữ liệu buddy · \(BuddyStorage.bytes(s.total))"),
+                                    detail: week + "\n" + top, button: L("Open folder", "Mở thư mục"), place: .here, cue: .dropped),
+                        main: { NSWorkspace.shared.open(BuddyStorage.folder) })
     }
 
     // MARK: The right-click panel
@@ -1495,7 +1588,13 @@ final class SavedMemory: AgentMemory {
         switch page {
         case .main:
             var out: [MenuSection] = [], go: [MenuEntry] = []
-            if !chatOnly { go.append(action("chat", L("Chat", "Trò chuyện"), icon: "bubble.left") { $0.open(.talk) }) }
+            if !chatOnly { go.append(action("chat", L("Ask AI", "Hỏi AI"), icon: "sparkles") { $0.open(.talk) }) }
+            // Next to the AI, told apart by name: people on other Macs.
+            go.append(MenuEntry(id: "messages", title: L("Message other Macs", "Nhắn máy khác"),
+                                detail: share.flatMap { $0.messages.unread > 0 ? "\($0.messages.unread)" : nil },
+                                icon: "bubble.left.and.bubble.right",
+                                hint: L("Message people on your other Macs and the LAN, and send them files", "Nhắn tin và gửi file với người dùng Dev Buddy ở máy khác"),
+                                run: { [weak self] in self?.share?.messages.open() }))
             if chat.agentOn, !BuddySettings.allowed.isEmpty {
                 var e = action("forget", L("Forget permissions", "Quên quyền đã cho"), icon: "hand.raised.slash", enabled: free) { _ in BuddySettings.allowed = [] }
                 e.hint = L("Forget what you let me always do; I ask again next time", "Quên những việc bạn cho tôi luôn làm; lần sau tôi hỏi lại")
@@ -1546,6 +1645,12 @@ final class SavedMemory: AgentMemory {
                 out.append(MenuSection(id: "calm", entries: calm))
             }
             var more = [
+                MenuEntry(id: "data", title: L("Buddy data", "Dữ liệu buddy"),
+                          detail: storage.map { BuddyStorage.bytes($0.total) },
+                          icon: "internaldrive",
+                          hint: storageWeek.map { L("Room its data takes; \(BuddyStorage.change($0)) in a week", "Dung lượng dữ liệu của buddy; \(BuddyStorage.change($0)) trong 7 ngày") }
+                                ?? L("Room its data takes on this Mac", "Dung lượng dữ liệu của buddy trên máy này"),
+                          run: { [weak self] in self?.weighData(); self?.showData() }),
                 MenuEntry(id: "share", title: L("Other buddies", "Buddy khác"),
                           detail: share.flatMap { $0.lanUntil != nil ? L("LAN open", "LAN mở") : nil },
                           icon: "arrow.left.arrow.right",

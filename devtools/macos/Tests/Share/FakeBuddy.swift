@@ -14,6 +14,7 @@ fake-buddy.sh <command>
   send <file> [--slow MB/s]
                     send a file to Dev Buddy as a LAN Mac would. First, in Dev Buddy: buddy menu › Other buddies ›
                     Let the LAN send to me for 10 minutes. (--slow shows the progress)
+  say <text>        send a message to Dev Buddy. From the LAN, its first message asks you once in the Messages window.
   attack <name>     what someone on the network might try:
                       closed    connect while the LAN is not open, 6 times (5 failures block 127.0.0.1 for 10 min)
                       quiet     connect and say nothing (LAN open)
@@ -21,6 +22,7 @@ fake-buddy.sh <command>
                       name      send a file named "../../Library/evil<RLO>gpj.app" (LAN open)
                       oversend  offer 10 bytes, send 11 (LAN open)
                       replay    send a sealed frame twice (LAN open)
+                      flood     40 messages in a row (at most 30 a minute are taken)
   state             this fake buddy's id and folder
 
   FAKE_BUDDY_TO=<this Mac's Tailscale IP> fake-buddy.sh send <file>   comes in over Tailscale, as one of your Macs.
@@ -90,7 +92,9 @@ func serve(_ line: NetLine) async {
                     let free = ShareName.free(name) { FileManager.default.fileExists(atPath: inbox.appendingPathComponent($0).path) }
                     let to = inbox.appendingPathComponent(free); try FileManager.default.moveItem(at: part, to: to); return to
                 },
-                progress: { o, n in if n == o.size { say("  all \(size(n)) arrived, checking SHA-256…") } }))
+                progress: { o, n in if n == o.size { say("  all \(size(n)) arrived, checking SHA-256…") } },
+                message: { text, id, p in say("💬 \(p.name): \(text)" + (id.map { "  [id \($0)]" } ?? "")); return .taken },
+                react: { ref, e, p in say(e.isEmpty ? "  \(p.name) took back a reaction on \(ref)" : "  \(p.name) reacted \(e) to \(ref)"); return true }))
             if let url { say("✓ Received \(url.lastPathComponent), SHA-256 matches. In \(inbox.path)") }
         default: say("? Unknown first message \(first.t)")
         }
@@ -140,6 +144,17 @@ func send(_ path: String, slow: Double?) async {
         }
         say("✓ Saved on Dev Buddy as \(saved) in \(String(format: "%.1f", Date().timeIntervalSince(began))) s.")
     } catch { die("✗ Not sent: \(error)") }
+}
+
+func tell(_ text: String) async {
+    do {
+        let ch = try await connect()
+        defer { ch.line.close() }
+        (ch.line as? RecLine)?.base.limit(ShareWire.tellWithin)
+        say("Sending… (a LAN Mac's first message waits for a yes in Dev Buddy's Messages window)")
+        let shown = try await ShareTalk.tell(ch, text, id: UUID().uuidString)
+        say(shown ? "✓ Dev Buddy took the message." : "⏳ Dev Buddy holds it until its person lets this Mac write (in the Messages list).")
+    } catch { die("✗ Not taken: \(error)") }
 }
 
 func attack(_ name: String) async {
@@ -212,6 +227,13 @@ func attack(_ name: String) async {
             let r = try? await ch.hear()
             say(r == nil ? "✓ Dev Buddy refused the replayed frame and cut the connection." : "✗ GOT \(r!)")
         } catch { die("Failed: \(error)") }
+    case "flood":
+        var taken = 0, refused = 0
+        for i in 1...40 {
+            do { let ch = try await connect(); defer { ch.line.close() }; try await ShareTalk.tell(ch, "flood \(i)"); taken += 1 }
+            catch { refused += 1 }
+        }
+        say(taken <= 30 ? "✓ Dev Buddy took \(taken) and turned down \(refused): the limit holds." : "✗ It took \(taken) messages")
     default: die(usage)
     }
 }
@@ -225,6 +247,9 @@ case "send":
     guard args.count > 1 else { die("send <file> [--slow MB/s]") }
     let slow = args.firstIndex(of: "--slow").flatMap { args.count > $0 + 1 ? Double(args[$0 + 1]) : nil }
     await send(args[1], slow: slow)
+case "say":
+    guard args.count > 1 else { die("say <text>") }
+    await tell(args.dropFirst().joined(separator: " "))
 case "attack": await attack(args.count > 1 ? args[1] : "")
 case "state": say("id \(Fake.me.id)\nfolder: \(Fake.dir.path)")
 default: die(usage)

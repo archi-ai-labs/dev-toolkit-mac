@@ -25,6 +25,8 @@ enum ShareTrust: String, Sendable, Equatable {
     case known
     /// On the LAN, never seen.
     case stranger
+    /// On the LAN; you marked it a trusted friend. It may write even while the LAN is shut; its files are still asked about.
+    case friend
 }
 
 /// The other Mac: its id is proven by the greeting; its name is what it calls itself.
@@ -150,6 +152,30 @@ enum ShareTalk {
         return r.file ?? o.file
     }
 
+    // MARK: Messages
+
+    /// Says one message and waits for "ok". A Mac on the LAN may first ask its person whether you may write, so the
+    /// wait is long; "no" is a refusal ("no": the person said no or did not answer, "off": it takes no messages).
+    /// `id`: the message's own id, so a reaction can point at it and a message sent twice is kept once.
+    /// Returns false when it waits on the other Mac for its person's yes ("ok" with why "wait").
+    @discardableResult
+    static func tell(_ ch: ShareChannel, _ text: String, id: String? = nil) async throws -> Bool {
+        let t = ShareText.clean(text)
+        guard !t.isEmpty else { throw ShareError.garbled }
+        try await ch.say(ShareMsg(t: "say", id: id, text: t))
+        let a = try await ch.hear()
+        guard a.t == "ok" else { throw a.t == "no" ? ShareError.declined(a.why ?? "no") : ShareError.garbled }
+        return a.why != "wait"
+    }
+
+    /// A reaction to message `ref` (one of ShareText.reactions; empty takes it back).
+    static func react(_ ch: ShareChannel, to ref: String, _ emoji: String) async throws {
+        guard ShareText.noteID(ref) != nil, emoji.isEmpty || ShareText.reactions.contains(emoji) else { throw ShareError.garbled }
+        try await ch.say(ShareMsg(t: "react", id: ref, text: emoji))
+        let a = try await ch.hear()
+        guard a.t == "ok" else { throw a.t == "no" ? ShareError.declined(a.why ?? "no") : ShareError.garbled }
+    }
+
     static func hex<D: Sequence>(_ d: D) -> String where D.Element == UInt8 { d.map { String(format: "%02x", $0) }.joined() }
 
     // MARK: Receiving
@@ -165,10 +191,17 @@ enum ShareTalk {
         /// Moves the finished file to its place (never over another one) and marks it as from the network.
         var keep: @Sendable (URL, String) throws -> URL
         var progress: @Sendable (Offer, Int64) -> Void = { _, _ in }
+        /// A message came, with its id if it gave a good one. The text is already clean.
+        var message: @Sendable (String, String?, SharePeer) async -> Heard = { _, _, _ in .refused }
+        /// A reaction to one of this Mac's messages: true when taken.
+        var react: @Sendable (String, String, SharePeer) async -> Bool = { _, _, _ in false }
     }
 
-    /// After the key: answers pings, takes filler for the measurement, then one offer. Returns the saved file, or nil
-    /// when the person said no.
+    /// What became of a message: shown, held until the person lets that Mac write, or turned down.
+    enum Heard: Sendable { case taken, waiting, refused }
+
+    /// After the key: answers pings, takes filler for the measurement, then one offer or one message. Returns the saved
+    /// file, or nil when the person said no or it was a message.
     static func receive(_ ch: ShareChannel, from peer: SharePeer, inbox: Inbox) async throws -> URL? {
         var filler = 0
         while true {
@@ -179,8 +212,24 @@ enum ShareTalk {
                 guard filler <= ShareWire.probeMax else { throw ShareError.tooBig }
             case .data: throw ShareError.garbled
             case .msg:
-                guard let m = ShareMsg.read(body) else { throw ShareError.garbled }
+                guard let m = ShareMsg.read(body, max: ShareWire.msgMax) else { throw ShareError.garbled }
                 if m.t == "ping" { try await ch.say(ShareMsg(t: "pong")); continue }
+                if m.t == "say" {
+                    let text = ShareText.clean(m.text ?? "")
+                    guard !text.isEmpty else { throw ShareError.garbled }
+                    switch await inbox.message(text, ShareText.noteID(m.id), peer) {
+                    case .taken: try await ch.say(ShareMsg(t: "ok"))
+                    case .waiting: try await ch.say(ShareMsg(t: "ok", why: "wait"))
+                    case .refused: try await ch.say(ShareMsg(t: "no", why: "no"))
+                    }
+                    return nil
+                }
+                if m.t == "react" {
+                    guard let ref = ShareText.noteID(m.id), let e = m.text, e.isEmpty || ShareText.reactions.contains(e) else { throw ShareError.garbled }
+                    let taken = await inbox.react(ref, e, peer)
+                    try await ch.say(taken ? ShareMsg(t: "ok") : ShareMsg(t: "no", why: "no"))
+                    return nil
+                }
                 guard m.t == "offer", let raw = short(m.file, 1024), let size = m.size, size >= 0 else { throw ShareError.garbled }
                 var name = ShareName.clean(raw)
                 if m.folder == true, !name.lowercased().hasSuffix(".zip") { name += ".zip" }
@@ -241,7 +290,7 @@ final class ShareChannel: @unchecked Sendable {
     func say(_ m: ShareMsg) async throws { try await push(.msg, m.data()) }
     func hear(_ want: String? = nil) async throws -> ShareMsg {
         let (kind, body) = try await next()
-        guard kind == .msg, let m = ShareMsg.read(body), want == nil || m.t == want else { throw ShareError.garbled }
+        guard kind == .msg, let m = ShareMsg.read(body, max: ShareWire.msgMax), want == nil || m.t == want else { throw ShareError.garbled }
         return m
     }
 }

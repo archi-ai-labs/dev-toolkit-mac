@@ -34,6 +34,12 @@ enum ShareWire {
     static let probeMax = 4 * 1024 * 1024
     /// Room left on the disk after the file.
     static let spare: Int64 = 1_000_000_000
+    /// A sealed word, once the key is proven: room for a message.
+    static let msgMax = 16 * 1024
+    /// A message, in UTF-8 bytes.
+    static let textMax = 4000
+    /// A message waits this long for an answer, the first one from a LAN Mac included (it may be asked about).
+    static let tellWithin = askFor + 15
 
     /// 4-byte length (big-endian), then the payload.
     static func frame(_ d: Data) -> Data {
@@ -55,13 +61,16 @@ struct ShareMsg: Codable, Equatable {
     var file: String? = nil, size: Int64? = nil, folder: Bool? = nil
     var secs: Double? = nil, rate: Double? = nil, route: String? = nil
     var sha: String? = nil, why: String? = nil
+    /// A message (t "say").
+    var text: String? = nil
     /// A signing key (p) and a signature (sig), base64.
     var p: String? = nil, sig: String? = nil
     var v: Int? = nil
 
     func data() -> Data { (try? JSONEncoder().encode(self)) ?? Data() }
-    static func read(_ d: Data) -> ShareMsg? {
-        guard d.count <= ShareWire.plainMax, let m = try? JSONDecoder().decode(ShareMsg.self, from: d), m.t.count <= 16 else { return nil }
+    /// `max`: plainMax before the key, msgMax after it.
+    static func read(_ d: Data, max: Int = ShareWire.plainMax) -> ShareMsg? {
+        guard d.count <= max, let m = try? JSONDecoder().decode(ShareMsg.self, from: d), m.t.count <= 16 else { return nil }
         return m
     }
     var bytes: Data? { k.flatMap { Data(base64Encoded: $0) } }
@@ -168,6 +177,44 @@ enum ShareName {
             if !taken(n) { return n }
         }
         return name
+    }
+}
+
+/// A message from the other Mac, made safe to show: no control characters but line breaks and tabs, no marks that turn
+/// text around or hide it, at most three empty lines in a row, not too long. Empty when nothing is left.
+enum ShareText {
+    /// The reactions there are: one tap each, nothing else is taken.
+    static let reactions = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+
+    /// A message id from the wire: a UUID, nothing else.
+    static func noteID(_ s: String?) -> String? {
+        guard let s, s.count == 36, let u = UUID(uuidString: s) else { return nil }
+        return u.uuidString
+    }
+
+    /// Only emoji, at most three: shown large, without a bubble.
+    static func onlyEmoji(_ s: String) -> Bool {
+        let t = s.filter { !$0.isWhitespace }
+        guard !t.isEmpty, t.count <= 3 else { return false }
+        return t.allSatisfy { c in c.unicodeScalars.contains { $0.properties.isEmojiPresentation } || (c.unicodeScalars.count > 1 && c.unicodeScalars.first!.properties.isEmoji) }
+    }
+
+    static func clean(_ raw: String) -> String {
+        var s = String(String.UnicodeScalarView(raw.precomposedStringWithCanonicalMapping.unicodeScalars.compactMap { u -> Unicode.Scalar? in
+            if u == "\n" || u == "\t" { return u }
+            if u == "\r" { return nil }
+            // The joiner keeps emoji whole; every other format character (bidi marks, zero-width spaces) goes.
+            if u.value == 0x200D || u.value == 0xFE0F { return u }
+            switch u.properties.generalCategory {
+            case .control, .format, .surrogate, .privateUse, .unassigned: return nil
+            case .lineSeparator, .paragraphSeparator: return "\n"
+            default: return u
+            }
+        }))
+        while s.contains("\n\n\n\n") { s = s.replacingOccurrences(of: "\n\n\n\n", with: "\n\n\n") }
+        s = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        while s.utf8.count > ShareWire.textMax { s.removeLast() }
+        return s
     }
 }
 
