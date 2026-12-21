@@ -180,8 +180,10 @@ if [[ -n "$cargo" ]]; then
   # The home folder is written as ~ in the binary: package.sh refuses a build that carries a path of this Mac.
   RUSTFLAGS="--remap-path-prefix=$HOME=~" "$cargo" test --release --locked -q --manifest-path "$now_root/server/Cargo.toml" 2>&1 | grep -E "^test result|FAILED|panicked"
   RUSTFLAGS="--remap-path-prefix=$HOME=~" "$cargo" build --release --locked -q --manifest-path "$now_root/server/Cargo.toml"
+  # Stripped here: cargo's own strip (rust-objcopy) can abort, which leaves symbols holding paths of this Mac.
+  strip -S -x -o "$now_root/server/target/release/now-server.stripped" "$now_root/server/target/release/now-server"
   # Copied only when it changed: a newer file in now/bin restarts the running server (step 5).
-  cmp -s "$now_root/server/target/release/now-server" "$now_root/bin/now-server" || cp "$now_root/server/target/release/now-server" "$now_root/bin/now-server"
+  cmp -s "$now_root/server/target/release/now-server.stripped" "$now_root/bin/now-server" || cp "$now_root/server/target/release/now-server.stripped" "$now_root/bin/now-server"
 elif [[ -n "$package" ]]; then
   echo "cargo is missing: a download needs the Rust NOW server. Install Rust from https://rustup.rs" >&2; exit 1
 fi
