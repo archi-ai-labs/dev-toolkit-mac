@@ -34,7 +34,7 @@ import SwiftUI
     }
 
     func stop() {
-        dismiss(); hideBadge()
+        dismiss(); hideBadge(); dot?.close(); dot = nil
         strip?.close(); strip = nil; rows = []
         if let rightClicks { NSEvent.removeMonitor(rightClicks) }
         rightClicks = nil
@@ -153,6 +153,29 @@ import SwiftUI
         if let strip, let s = stays { strip.setFrameOrigin(BesidePlace.strip(strip.frame.size, buddy: s, area: area).origin) }
         if let bubble, let notice { put(bubble, notice, b, area) }
         if let badge { badge.setFrameOrigin(BesidePlace.bubble(badge.frame.size, buddy: b, strip: stripFrame, area: area).frame.origin) }
+        if let dot { dot.setFrameOrigin(Self.dotSpot(dot.frame.size, b)) }
+    }
+
+    // MARK: The mail dot
+
+    private var dot: BesidePanel<MailDot>?, dotAct: (() -> Void)?
+
+    /// A small round mark on the buddy's shoulder while messages wait: their number, orange while a Mac waits for your
+    /// yes. Stays until they are read; one click opens them. Nothing when `count` is 0.
+    func mail(_ count: Int, waiting: Bool, act: @escaping () -> Void) {
+        dotAct = act
+        guard count > 0, let b = body else { dot?.close(); dot = nil; return }
+        let content = MailDot(count: count, waiting: waiting) { [weak self] in self?.dotAct?() }
+        let w = dot ?? BesidePanel(content, shadow: true)
+        w.setContentSize(w.show(content))
+        w.setFrameOrigin(Self.dotSpot(w.frame.size, b))
+        w.orderFrontRegardless()
+        dot = w
+    }
+
+    /// The top right corner of the buddy, the mark half over its edge.
+    private static func dotSpot(_ size: CGSize, _ b: CGRect) -> CGPoint {
+        CGPoint(x: (b.maxX - size.width * 0.7).rounded(), y: (b.maxY - size.height * 0.75).rounded())
     }
 
     private func put(_ w: BesidePanel<Bubble>, _ n: BuddyNotice, _ b: CGRect, _ area: CGRect) {

@@ -53,7 +53,7 @@ swiftc -O -target $app_target -o "$tmp/run-perm-tests" "$here"/Lang.swift "$here
 "$tmp/run-perm-tests"
 
 # Buddy to buddy (Buddy/ShareWire.swift, ShareTalk.swift): pairing, keys, sealed frames, file names and attacks, over a pipe.
-swiftc -O -target $app_target -o "$tmp/run-share-tests" "$here/Lang.swift" "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here/Tests/Share/main.swift"
+swiftc -O -target $app_target -o "$tmp/run-share-tests" "$here/Lang.swift" "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here/Tests/Share/main.swift"
 "$tmp/run-share-tests"
 
 # Command risk (Tools/CommandRisk.swift, agentic-ai's rules): every classifyBash case from its TS suite, plus Dev Buddy's roots.
@@ -145,7 +145,15 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>NSMicrophoneUsageDescription</key><string>The buddy listens only while you hold its key or after you click its microphone, to turn what you say into text.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Turns what you say to the buddy into text in its chat box. Unless macOS can do it on this Mac, the sound goes to Apple to be recognized. The text is sent to a model only when you press Return.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
-  <key>NSLocalNetworkUsageDescription</key><string>Sends files to the other Dev Buddy you paired with, on this network or Tailscale. Nothing is sent to a Mac you have not paired.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Sends files and messages to other Dev Buddies: your own Macs on Tailscale, and Macs on this network only while you let them in. Each file waits for a yes on the other Mac.</string>
+  <key>NSAppleEventsUsageDescription</key><string>When you press the send shortcut, Dev Buddy asks Finder which files are selected, to send them to another Dev Buddy. Nothing else is read.</string>
+  <key>NSServices</key><array><dict>
+    <key>NSMenuItem</key><dict><key>default</key><string>Send to Another Buddy</string></dict>
+    <key>NSMessage</key><string>sendToBuddy</string>
+    <key>NSPortName</key><string>Dev Buddy</string>
+    <key>NSSendFileTypes</key><array><string>public.item</string></array>
+    <key>NSRequiredContext</key><dict/>
+  </dict></array>
   <key>NSBonjourServices</key><array><string>_devbuddy._tcp</string></array>
   <key>LSEnvironment</key><dict><key>MallocSpaceEfficient</key><string>1</string></dict>
   <key>CFBundleURLTypes</key><array><dict>
@@ -246,5 +254,6 @@ if [[ "$(plutil -extract ProgramArguments.0 raw "$health_agent" 2>/dev/null)" ==
 fi
 
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+/System/Library/CoreServices/pbs -update 2>/dev/null || true   # Finder's Services menu learns "Send to Another Buddy"
 open "$app"
 echo "Built and launched: $app"

@@ -224,6 +224,135 @@ do {
     check(!left.contains { $0.hasPrefix(".part") }, "nothing half-written is left behind: \(left)")
 }
 
+// MARK: Messages
+
+func chat(_ text: String, take: ShareTalk.Heard = .taken, raw: Bool = false, id: String? = nil, shown: Box<Bool?> = Box(nil), gotID: Box<String?> = Box(nil)) async -> (Error?, Result<URL?, Error>, String?) {
+    let (c, _, s, _, _, _) = await hello()
+    guard let c, let s else { return (ShareError.closed, .failure(ShareError.closed), nil) }
+    let heard = Box<String?>(nil)
+    let box = { var b = inbox(yes: false, asked: Box(nil)); b.message = { t, i, p in heard.v = p.id == alice.id ? t : "wrong peer"; gotID.v = i; return take }; return b }()
+    async let sent: Error? = {
+        do {
+            if raw { try await c.say(ShareMsg(t: "say", id: id, text: text)); let a = try await c.hear(); return a.t == "ok" ? nil : ShareError.declined(a.why ?? "") }
+            shown.v = try await ShareTalk.tell(c, text, id: id); return nil
+        } catch { c.line.close(); return error }
+    }()
+    async let got: Result<URL?, Error> = { do { return .success(try await ShareTalk.receive(s, from: SharePeer(id: alice.id, name: "Alice Mac"), inbox: box)) } catch { s.line.close(); return .failure(error) } }()
+    let (a, b) = await (sent, got)
+    return (a, b, heard.v)
+}
+do {
+    let (e, got, heard) = await chat("chào Bob 👋🏽, gửi file nhé")
+    if case .success(nil) = got { check(e == nil && heard == "chào Bob 👋🏽, gửi file nhé", "a message arrives sealed, emoji whole: \(String(describing: heard))") } else { check(false, "message: \(got)") }
+    let id = UUID().uuidString, shown = Box<Bool?>(nil), gotID = Box<String?>(nil)
+    _ = await chat("có id", id: id, shown: shown, gotID: gotID)
+    check(gotID.v == id && shown.v == true, "a message carries its id, so it is kept once and can be reacted to")
+    _ = await chat("id giả", raw: true, id: "../../x", gotID: gotID)
+    check(gotID.v == nil, "a forged message id is dropped")
+    let waited = Box<Bool?>(nil)
+    let (ew, _, _) = await chat("chờ nhé", take: .waiting, shown: waited)
+    check(ew == nil && waited.v == false, "a message held for the person's yes tells the sender it waits")
+    let (e2, _, heard2) = await chat("không", take: .refused)
+    check(e2 as? ShareError == .declined("no") && heard2 == "không", "a message turned down tells the sender no")
+    let (e3, got3, heard3) = await chat("\u{202E}\u{200B}\u{0007}  ", raw: true)
+    if case .failure = got3 { check(heard3 == nil && e3 != nil, "a message of only hidden characters is never shown") } else { check(false, "empty message: \(got3)") }
+    let (_, _, heard4) = await chat(String(repeating: "ă", count: 2500) + "end", raw: true)
+    check((heard4?.utf8.count ?? 0) <= ShareWire.textMax && heard4?.hasSuffix("end") == false, "a long message is cut to \(ShareWire.textMax) bytes")
+    let (e5, got5, heard5) = await chat(String(repeating: "x", count: 20_000), raw: true)
+    if case .failure = got5 { check(heard5 == nil && e5 != nil, "a message larger than a frame ends the connection unread") } else { check(false, "huge message: \(got5)") }
+}
+// Reactions: only the six, only on a real message id.
+func reactOnce(_ ref: String, _ e: String, raw: Bool = false) async -> (Error?, (String, String)?) {
+    let (c, _, s, _, _, _) = await hello()
+    guard let c, let s else { return (ShareError.closed, nil) }
+    let got = Box<(String, String)?>(nil)
+    let box = { var b = inbox(yes: false, asked: Box(nil)); b.react = { r, e, _ in got.v = (r, e); return true }; return b }()
+    async let sent: Error? = {
+        do {
+            if raw { try await c.say(ShareMsg(t: "react", id: ref, text: e)); let a = try await c.hear(); return a.t == "ok" ? nil : ShareError.declined(a.why ?? "") }
+            try await ShareTalk.react(c, to: ref, e); return nil
+        } catch { c.line.close(); return error }
+    }()
+    async let r: Void = { _ = try? await ShareTalk.receive(s, from: SharePeer(id: alice.id, name: "Alice Mac"), inbox: box); s.line.close() }()
+    let (a, _) = await (sent, r)
+    return (a, got.v)
+}
+do {
+    let ref = UUID().uuidString
+    let (e1, g1) = await reactOnce(ref, "❤️")
+    check(e1 == nil && g1?.0 == ref && g1?.1 == "❤️", "a reaction arrives for its message")
+    let (_, g2) = await reactOnce(ref, "💩", raw: true)
+    check(g2 == nil, "a reaction outside the six is never taken")
+    let (_, g3) = await reactOnce("not-an-id", "👍", raw: true)
+    check(g3 == nil, "a reaction to a forged id is never taken")
+    let (e4, g4) = await reactOnce(ref, "")
+    check(e4 == nil && g4?.1 == "", "a reaction can be taken back")
+}
+check(ShareText.onlyEmoji("👍") && ShareText.onlyEmoji("❤️ 😂") && ShareText.onlyEmoji("👨‍👩‍👧") && !ShareText.onlyEmoji("ok 👍") && !ShareText.onlyEmoji("123") && !ShareText.onlyEmoji("😀😀😀😀"),
+      "emoji alone (three at most) are told apart from words")
+check(ShareText.clean("a\u{202E}gpj.exe") == "agpj.exe", "a right-to-left mark is taken out of a message")
+check(ShareText.clean("line1\r\nline2\n\n\n\n\n\nline3\tx") == "line1\nline2\n\n\nline3\tx", "line breaks kept, at most three in a row, tabs kept")
+check(ShareText.clean("👨‍👩‍👧 ❤️") == "👨‍👩‍👧 ❤️", "joined emoji stay whole")
+do {
+    var log = ShareChatLog()
+    let bob = SharePeer(id: "0123456789abcdef0123", name: "Bob Mac", trust: .mine, route: "Tailscale", host: "100.64.0.2", device: "bobs-mac")
+    let now = Date()
+    log.add(ShareNote(mine: false, at: now.addingTimeInterval(-8 * 86_400), text: "old", state: .received), with: bob, unread: true)
+    log.add(ShareNote(mine: false, at: now, text: "new", state: .received), with: bob, unread: true)
+    log.add(ShareNote(mine: true, at: now, text: "hi", state: .sent), with: SharePeer(id: "ffffffffffffffffffff", name: "Eve", host: "192.168.1.9"))
+    check(log.threads.count == 2 && log.unread == 2, "one conversation per Mac, unread counted")
+    var renamed = bob; renamed.name = "Totally Bob"
+    log.meet(renamed)
+    check(log.thread(bob.id)?.shown == "bobs-mac" && log.threads.count == 2, "a new name does not make a new conversation; your Mac keeps its Tailscale name")
+    log.prune(now: now)
+    check(log.thread(bob.id)?.notes.map(\.text) == ["new"] && log.unread == 1, "messages older than seven days are gone")
+    log.prune(now: now.addingTimeInterval(8 * 86_400))
+    check(log.threads.isEmpty, "a conversation with nothing left goes")
+    log.add(ShareNote(mine: true, at: now, text: "x", state: .sent), with: bob)
+    let file = dir.appendingPathComponent("messages.json")
+    try? log.save(file)
+    let perms = (try? FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int) ?? 0
+    check(ShareChatLog.load(file) == log && perms == 0o600, "kept on disk, readable by this user only")
+    try? Data("{\"threads\":[{\"id\":\"../../evil\",\"name\":\"x\",\"notes\":[]}],\"allowed\":{}}".utf8).write(to: file)
+    check(ShareChatLog.load(file).threads.isEmpty, "a conversation with a forged id is dropped on load")
+    // A new LAN Mac's messages wait apart until you answer.
+    var held = ShareChatLog()
+    let eve = SharePeer(id: "eeeeeeeeeeeeeeeeeeee", name: "Eve", host: "192.168.1.9")
+    let first = ShareNote(mine: false, at: now, text: "hi", state: .received)
+    check(held.hold(first, from: eve) && held.threads.isEmpty && held.requests.count == 1, "held messages are not a conversation yet")
+    check(held.has(first.id, in: eve.id), "a held message sent twice is kept once")
+    for i in 0..<30 { _ = held.hold(ShareNote(mine: false, at: now, text: "\(i)", state: .received), from: eve) }
+    check(held.requests[0].notes.count == ShareChatLog.mostHeld, "at most \(ShareChatLog.mostHeld) messages wait from one Mac")
+    for i in 0..<15 { _ = held.hold(ShareNote(mine: false, at: now, text: "x", state: .received), from: SharePeer(id: String(format: "%020d", i), name: "M\(i)")) }
+    check(held.requests.count == ShareChatLog.mostRequests, "at most \(ShareChatLog.mostRequests) Macs wait")
+    held.admit(eve.id)
+    check(held.thread(eve.id)?.notes.count == ShareChatLog.mostHeld && held.allowed[eve.id] == "Eve" && held.thread(eve.id)?.unread == ShareChatLog.mostHeld, "let in: what it said shows, unread")
+    held.drop(String(format: "%020d", 0))
+    check(held.requests.count == ShareChatLog.mostRequests - 2, "told no: its messages go")
+    let mineNote = ShareNote(mine: true, at: now, text: "yo", state: .queued)
+    held.add(mineNote, with: eve)
+    check(held.queued.map(\.note.id) == [mineNote.id], "a message that could not go waits in the queue")
+    check(held.react(mineNote.id, in: eve.id, "👍") && held.thread(eve.id)?.notes.last?.react == "👍" && !held.react(UUID(), in: eve.id, "👍"), "a reaction lands on its message only")
+    let file2 = dir.appendingPathComponent("held.json")
+    try? held.save(file2)
+    check(ShareChatLog.load(file2) == held, "requests and reactions are kept on disk")
+    try? Data("{\"threads\":[],\"allowed\":{}}".utf8).write(to: file2)
+    check(ShareChatLog.load(file2).requests.isEmpty, "a history from before requests still loads")
+    // The buddy's data over time.
+    var h = BuddyStorage.History()
+    let day = 86_400.0, t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    for i in 0..<40 { h.note(Int64(i) * 1_000_000, on: t0.addingTimeInterval(Double(i) * day)) }
+    check(h.days.count == BuddyStorage.History.keep, "one number a day, 30 days kept")
+    check(h.week(now: t0.addingTimeInterval(39 * day)) == 7_000_000, "growth over a week")
+    check(BuddyStorage.worrying(total: 2 << 30, week: 0) && BuddyStorage.worrying(total: 1, week: 300 << 20) && !BuddyStorage.worrying(total: 500 << 20, week: 10 << 20), "warned only when big or growing fast")
+    var g = ShareChatGate()
+    var taken = 0
+    for i in 0..<40 where g.take("a", now: Double(i) * 0.1) { taken += 1 }
+    check(taken == ShareChatGate.perMinute && g.take("b", now: 4) && g.take("a", now: 70), "at most 30 messages a minute from one Mac")
+    g.refuse("a", now: 100)
+    check(g.shut("a", now: 200) && !g.shut("a", now: 701) && !g.shut("b", now: 200), "told no: not asked again for ten minutes")
+}
+
 // MARK: Names, addresses, time
 
 check(ShareName.clean(".hidden") == "hidden" && ShareName.clean("  ") == "file" && ShareName.clean("a\u{0}b\u{200B}c") == "abc", "hidden, empty and invisible characters")

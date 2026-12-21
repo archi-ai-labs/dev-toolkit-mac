@@ -8,12 +8,14 @@ import CryptoKit
 @MainActor final class BuddyShare {
     private weak var company: BuddyCompany?
     private let hub = ShareHub()
+    /// Words between buddies, on the same port and with the same rules for who may.
+    let messages: BuddyMessages
     private let sheet = ShareSheet()
     private var window: BesidePanel<ShareSheetView>?
     private var watching: AnyCancellable?, resizing = false
 
-    /// The file picked to send; for a folder, its zip once packed.
-    private var source: URL?, zip: Task<URL, Error>?
+    /// The file picked to send; for a folder, its zip once packed. `bundle`: several files copied into one folder.
+    private var source: URL?, zip: Task<URL, Error>?, bundle: URL?
     private var scan: Task<Void, Never>?, measure: Task<Void, Never>?, sending: Task<Void, Never>?
     private var channel: ShareChannel?, rtt = 0.0
     /// The answer to a file offered here: called once, with yes or no.
@@ -23,6 +25,7 @@ import CryptoKit
 
     init(company: BuddyCompany) {
         self.company = company
+        messages = BuddyMessages(company: company, hub: hub)
         sheet.owner = self
         hub.decide = { [weak self] o, p in await self?.ask(o, from: p) ?? false }
         hub.progress = { [weak self] o, n in Task { @MainActor in self?.receiving(o, n) } }
@@ -30,6 +33,11 @@ import CryptoKit
         hub.failed = { [weak self] p in Task { @MainActor in self?.lost(p) } }
         hub.lanChanged = { [weak self] in Task { @MainActor in self?.refreshSwitches(); self?.onChange() } }
         hub.problem = { [weak self] s in Task { @MainActor in self?.problem(s) } }
+        hub.message = { [weak messages] text, id, p in
+            guard let messages else { return .refused }
+            return await messages.incoming(text, id: id, p)
+        }
+        hub.react = { [weak messages] ref, e, p in await messages?.reacted(ref, e, p) ?? false }
         hub.refresh()
         company.follow = { [weak self] in self?.place() }
         // The sheet grows and shrinks with what it says, and stays beside the buddy.
@@ -44,6 +52,7 @@ import CryptoKit
         for t in [scan, measure, sending] { t?.cancel() }
         drop()
         answer?(false); answer = nil
+        messages.stop()
         hub.shutdown()
         window?.close(); window = nil
         company?.follow = nil
@@ -112,8 +121,74 @@ import CryptoKit
 
     // MARK: Sending
 
-    /// Something dropped on the buddy: the sheet opens and looks for Macs that can take it.
-    func send(_ url: URL) {
+    /// The send shortcut: the files selected in Finder when Finder is in front, else a file picker.
+    func quickSend() {
+        if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" {
+            switch Self.finderSelection() {
+            case .files(let urls): return send(urls)
+            case .denied:
+                say(L("Finder did not answer", "Finder chưa cho đọc"),
+                    L("Allow Dev Buddy for Finder in System Settings › Privacy & Security › Automation, or pick the file here.",
+                      "Cho phép Dev Buddy với Finder trong System Settings › Privacy & Security › Automation, hoặc chọn file ở đây."))
+            case .none: break
+            }
+        }
+        let p = NSOpenPanel()
+        p.allowsMultipleSelection = true; p.canChooseDirectories = true; p.canChooseFiles = true
+        p.prompt = L("Send", "Gửi")
+        p.message = L("Send to another buddy", "Gửi sang buddy khác")
+        NSApp.activate()
+        p.begin { [weak self] r in
+            MainActor.assumeIsolated { if r == .OK, !p.urls.isEmpty { self?.send(p.urls) } }
+        }
+    }
+
+    enum FinderPick { case files([URL]), none, denied }
+
+    /// What is selected in the frontmost Finder window (or on the desktop). Asks Finder over Apple Events: macOS asks the
+    /// person once whether Dev Buddy may.
+    static func finderSelection() -> FinderPick {
+        let source = """
+        tell application "Finder"
+            set out to {}
+            repeat with i in (get selection)
+                set end of out to POSIX path of (i as alias)
+            end repeat
+            return out
+        end tell
+        """
+        var err: NSDictionary?
+        guard let r = NSAppleScript(source: source)?.executeAndReturnError(&err) else {
+            return (err?[NSAppleScript.errorNumber] as? Int) == -1743 ? .denied : .none
+        }
+        let n = r.numberOfItems
+        let urls = n == 0 ? [] : (1...n).compactMap { r.atIndex($0)?.stringValue }.map { URL(fileURLWithPath: $0) }
+        return urls.isEmpty ? .none : .files(urls)
+    }
+
+    /// Several files go as one zip: copied into one folder first (a clone on APFS, so it costs no room).
+    func send(_ urls: [URL], to target: ShareTarget? = nil) {
+        guard urls.count > 1 else { if let u = urls.first { send(u, to: target) }; return }
+        if busy { return send(urls[0], to: target) }   // says it is busy
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("devbuddy-share-\(UUID().uuidString)")
+        let folder = root.appendingPathComponent(L("\(urls.count) files", "\(urls.count) file"))
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for u in urls {
+                let name = ShareName.free(u.lastPathComponent) { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
+                try FileManager.default.copyItem(at: u, to: folder.appendingPathComponent(name))
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: root)
+            return say(L("Can't send", "Chưa gửi được"), L("Those files could not be read.", "Không đọc được các file đó."))
+        }
+        send(folder, to: target)
+        bundle = root
+    }
+
+    /// Something dropped on the buddy: the sheet opens and looks for Macs that can take it. With `target` (from a
+    /// conversation) it goes straight to the time for that Mac.
+    func send(_ url: URL, to target: ShareTarget? = nil) {
         if busy {
             show()
             return say(L("Busy with another file", "Đang bận với file khác"), L("Wait for it, or stop it first.", "Chờ xong, hoặc dừng nó trước."))
@@ -132,6 +207,10 @@ import CryptoKit
                 guard let z = try? await self?.zip?.value, let self, self.source == url else { return }
                 self.sheet.file?.size = Int64((try? z.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             }
+        }
+        if let target, target.awake {
+            sheet.targets = [target]; sheet.looking = false
+            return choose(target)
         }
         scan = Task { [weak self, hub] in
             let found = await hub.scan()
@@ -189,8 +268,11 @@ import CryptoKit
                 }
                 self?.finish(.init(ok: true, title: L("Sent", "Đã gửi"),
                                    detail: L("\(saved) is in the Downloads of \(t.name).", "\(saved) đã nằm trong Downloads của \(t.name).")))
+                if let p = t.peer { self?.messages.file(name, size: f.size, with: p, mine: true, ok: true) }
             } catch {
-                self?.finish(.init(ok: false, title: L("Not sent", "Chưa gửi"), detail: Self.why(error, t.name)))
+                let why = Self.why(error, t.name)
+                self?.finish(.init(ok: false, title: L("Not sent", "Chưa gửi"), detail: why))
+                if let p = t.peer, !(error is CancellationError) { self?.messages.file(f.folder ? f.name + ".zip" : f.name, size: f.size, with: p, mine: true, ok: false, why: why) }
             }
         }
     }
@@ -223,6 +305,8 @@ import CryptoKit
         zip?.cancel()
         if let zip { Task { if let u = try? await zip.value { try? FileManager.default.removeItem(at: u.deletingLastPathComponent()) } } }
         zip = nil; source = nil
+        if let bundle { try? FileManager.default.removeItem(at: bundle) }
+        bundle = nil
     }
 
     private static func why(_ e: Error, _ name: String) -> String {
@@ -295,6 +379,8 @@ import CryptoKit
     }
 
     private func got(_ u: URL, from p: SharePeer) {
+        let size = Int64((try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        messages.file(u.lastPathComponent, size: size, with: p, mine: false, ok: true)
         sheet.outcome = .init(ok: true, title: L("Received", "Đã nhận"),
                               detail: L("\(u.lastPathComponent) from \(p.name) is in Downloads. It came from the network, so macOS checks it before an app in it can open.",
                                         "\(u.lastPathComponent) từ \(p.name) đã vào Downloads. File đến từ mạng nên macOS sẽ kiểm tra trước khi mở app bên trong."),

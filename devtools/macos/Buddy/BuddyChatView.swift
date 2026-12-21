@@ -53,6 +53,7 @@ struct BuddyChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if !chat.choosing { TabsBar(now: .ai) }
             header
             if chat.choosing { LookPicker(now: chat.look, pick: pick) { chat.choosing = false; typing = true } } else { talk }
         }
@@ -60,7 +61,7 @@ struct BuddyChatView: View {
             if chat.picker != nil, !chat.choosing {
                 ZStack(alignment: .topLeading) {
                     Color.black.opacity(0.001).onTapGesture { chat.picker = nil }   // a click outside closes it
-                    PickerCard(chat: chat).padding(.leading, 16).padding(.top, headHeight - 6)   // just under the pill in the header
+                    PickerCard(chat: chat).padding(.leading, 16).padding(.top, headHeight + 32)   // just under the pill in the header
                 }
                 .onExitCommand { chat.picker = nil }
             }

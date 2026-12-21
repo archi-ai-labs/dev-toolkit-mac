@@ -416,6 +416,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     func applicationDidFinishLaunching(_ n: Notification) {
         UNUserNotificationCenter.current().delegate = self
+        NSApp.servicesProvider = BuddyService(buddy: buddy)
+        NSUpdateDynamicServices()
         AppSettings.seedDefaults()
         buildMainMenu()
         if !NowClient.inTemporaryPlace { HealthCLI.followApp() }   // after the rename to Dev Buddy.app, or any move
@@ -1725,6 +1727,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         switch id {
         case HotkeyPrefs.open: ok = tryRebindOpen(next)
         case HotkeyPrefs.clip, HotkeyPrefs.translate, HotkeyPrefs.speak: ok = clipController.tryRebind(id, to: next)
+        case HotkeyPrefs.send: ok = buddy.tryRebindSend(next)
         default:
             HotkeyPrefs.save(id, next)
             ok = true
@@ -1793,6 +1796,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             switch id {
             case HotkeyPrefs.open: _ = tryRebindOpen(next)
             case HotkeyPrefs.clip, HotkeyPrefs.translate: _ = clipController.tryRebind(id, to: next)
+            case HotkeyPrefs.send: _ = buddy.tryRebindSend(next)
             default: HotkeyPrefs.save(id, next)
             }
         }

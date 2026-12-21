@@ -198,7 +198,7 @@ struct ShareSheetView: View {
                 Button { m.owner?.choose(t) } label: {
                     HStack(spacing: 10) {
                         macIcon(t)
-                        Text(t.name).lineLimit(1)
+                        Text(ShareSelf.label(t.id, t.name, device: t.device)).lineLimit(1)
                         Spacer(minLength: 0)
                         if t.awake {
                             routeIcon(t.route)
@@ -211,7 +211,7 @@ struct ShareSheetView: View {
                 }
                 .buttonStyle(Hover()).disabled(!t.awake).opacity(t.awake ? 1 : 0.5)
                 .hint(t.awake ? Self.trustWords(t.trust) + " · " + Self.route(t.route) : L("Buddy is off", "Buddy đang tắt"))
-                .accessibilityLabel(t.name + ", " + (t.awake ? Self.trustWords(t.trust) + ", " + Self.route(t.route) : L("buddy is off", "buddy đang tắt")))
+                .accessibilityLabel(ShareSelf.label(t.id, t.name, device: t.device) + ", " + (t.awake ? Self.trustWords(t.trust) + ", " + Self.route(t.route) : L("buddy is off", "buddy đang tắt")))
             }
         }
         IconFact(icon: ShareGlyph(kind: .lan, size: 11), text: L("Not here? Open the LAN on that Mac", "Không thấy? Mở LAN trên máy kia"))
@@ -225,7 +225,7 @@ struct ShareSheetView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     macIcon(t)
-                    Text(t.name).fontWeight(.semibold).lineLimit(1)
+                    Text(ShareSelf.label(t.id, t.name, device: t.device)).fontWeight(.semibold).lineLimit(1)
                     Spacer(minLength: 0)
                     routeIcon(t.route)
                     ShieldIcon(trust: t.trust, size: 15)
@@ -265,7 +265,7 @@ struct ShareSheetView: View {
         if let f = m.file { fileRow(f) }
         HStack(spacing: 6) {
             Image(systemName: "arrow.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Tone.quiet).accessibilityHidden(true)
-            Text(m.target?.name ?? "").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+            Text(m.target.map { ShareSelf.label($0.id, $0.name, device: $0.device) } ?? "").font(.system(size: 12, weight: .semibold)).lineLimit(1)
             if m.waiting {
                 Spacer(minLength: 0)
                 ProgressView().controlSize(.mini)
@@ -288,19 +288,21 @@ struct ShareSheetView: View {
         return s.count < 8 ? s : s.prefix(4) + " " + s.suffix(4)
     }
 
-    private static func shieldHint(_ t: ShareTrust) -> String {
+    static func shieldHint(_ t: ShareTrust) -> String {
         switch t {
         case .mine: L("Your own Mac: Tailscale proves it is on your account", "Máy của bạn: Tailscale xác nhận cùng tài khoản")
         case .known: L("A LAN Mac that sent you a file before", "Máy trong LAN từng gửi file cho bạn")
         case .stranger: L("A LAN Mac you have never had a file from; check its code", "Máy LAN chưa từng gửi cho bạn; hãy đối chiếu mã")
+        case .friend: L("A friend you trust: it may message you any time; files are still asked about", "Bạn tin cậy: nhắn được bất cứ lúc nào; file vẫn hỏi")
         }
     }
 
-    private static func trustWords(_ t: ShareTrust) -> String {
+    static func trustWords(_ t: ShareTrust) -> String {
         switch t {
         case .mine: L("Your Mac", "Máy của bạn")
         case .known: L("Sent to you before", "Từng gửi cho bạn")
         case .stranger: L("New Mac", "Máy lạ")
+        case .friend: L("Trusted friend", "Bạn tin cậy")
         }
     }
 
@@ -311,11 +313,11 @@ struct ShareSheetView: View {
         return HStack(alignment: .top, spacing: 10) {
             ShieldIcon(trust: p.trust, size: 28).hint(Self.shieldHint(p.trust))
             VStack(alignment: .leading, spacing: 3) {
-                Text(mine ? (p.device ?? p.name) : "“\(p.name)”").font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                Text(mine ? ShareSelf.label(p.id, p.name, device: p.device) : ShareSelf.nicknames[p.id] ?? "“\(p.name)”").font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                     .hint(mine ? L("Name from Tailscale", "Tên theo Tailscale") : L("Name it gave itself; anyone can pick any name", "Tên máy đó tự đặt; ai cũng đặt được"))
                 HStack(spacing: 10) {
                     Text(Self.trustWords(p.trust)).font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(mine ? Tone.ok : p.trust == .stranger ? Tone.warn : Tone.quiet)
+                        .foregroundStyle(mine || p.trust == .friend ? Tone.ok : p.trust == .stranger ? Tone.warn : Tone.quiet)
                     if !p.host.isEmpty { IconFact(icon: routeIcon(p.route), text: p.host).hint(Self.route(p.route)) }
                 }
                 if !mine {
@@ -350,7 +352,7 @@ struct ShareSheetView: View {
         if let f = m.file { fileRow(f) }
         HStack(spacing: 6) {
             Image(systemName: "arrow.left").font(.system(size: 11, weight: .semibold)).foregroundStyle(Tone.quiet).accessibilityHidden(true)
-            Text(m.peer.map { $0.device ?? $0.name } ?? "").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+            Text(m.peer.map { ShareSelf.label($0.id, $0.name, device: $0.device) } ?? "").font(.system(size: 12, weight: .semibold)).lineLimit(1)
         }
         if let f = m.file { progress(f.size) }
         Choice(L("Stop", "Dừng"), raised: true) { m.owner?.stopIncoming() }
