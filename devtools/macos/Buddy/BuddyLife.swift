@@ -13,6 +13,8 @@ import Vision
     var openDecoded: (String) -> Void = { _ in }
     var translate: (String) -> Void = { _ in }
     var showChat: () -> Void = {}
+    /// Sends a file to a paired buddy (BuddyShare).
+    var sendFile: (URL) -> Void = { _ in }
     var onChange: () -> Void = {}
 
     private var book = ReminderBook(BuddySettings.reminders), due: Timer?
@@ -241,7 +243,7 @@ import Vision
             thing = .file(name: u.lastPathComponent, bytes: bytes, isText: isText); name = u.lastPathComponent
         }
         let decodable: Bool = if case .text(let s) = d { decodedKind(s) != nil } else { false }
-        let offers = DropAction.offers(for: thing, decodable: decodable)
+        let offers = DropAction.offers(for: thing, decodable: decodable, file: Self.fileOf(d) != nil)
         view?.react(.happy, for: 1.5)
         company?.answer(BuddyNotice(topic: nil, title: L("What shall I do with it?", "Làm gì với cái này?"), detail: name, button: "", place: .none,
                                     cue: .dropped, choices: offers.map(\.title)),
@@ -256,9 +258,16 @@ import Vision
         case (.ask, .file(let u)):
             guard let s = try? String(contentsOf: u, encoding: .utf8) else { return say(L("It is not plain text", "File này không phải chữ thường"), u.lastPathComponent) }
             ask(L("About the file \(u.lastPathComponent):", "Về file \(u.lastPathComponent):"), s)
-        case (.readText, .image(let img)): readText(img)
+        case (.readText, .image(let img, _)): readText(img)
         case (.hash, .file(let u)): hash(u)
+        case (.send, _): if let u = Self.fileOf(d) { sendFile(u) }
         default: break
+        }
+    }
+    private static func fileOf(_ d: BuddyDrop) -> URL? {
+        switch d {
+        case .file(let u), .image(_, let u?): u
+        default: nil
         }
     }
 

@@ -371,7 +371,7 @@ enum DropThing: Equatable {
 }
 
 enum DropAction: String, Equatable {
-    case decode, translate, readText, hash, ask
+    case decode, translate, readText, hash, ask, send
     var title: String {
         switch self {
         case .decode: L("Decode", "Giải mã")
@@ -379,16 +379,19 @@ enum DropAction: String, Equatable {
         case .readText: L("Read the text in it", "Lấy chữ trong ảnh")
         case .hash: L("Size and SHA-256", "Cỡ và SHA-256")
         case .ask: L("Ask the chat…", "Hỏi chat…")
+        case .send: L("Send to another buddy…", "Gửi sang buddy khác…")
         }
     }
     /// Done on this Mac. Asking puts the content into the chat box, and you send it yourself.
-    var local: Bool { self != .ask }
+    var local: Bool { self != .ask && self != .send }
 
-    static func offers(for t: DropThing, decodable: Bool) -> [DropAction] {
+    /// `file`: it came from a file (a picture too), so it can go to a paired buddy.
+    static func offers(for t: DropThing, decodable: Bool, file: Bool = false) -> [DropAction] {
+        let send: [DropAction] = file ? [.send] : []
         switch t {
         case .text(let s): return (decodable ? [.decode] : []) + [.translate] + (s.utf8.count <= 100_000 ? [.ask] : [])
-        case .image: return [.readText]
-        case .file(_, let bytes, let isText): return [.hash] + (isText && bytes <= 100_000 ? [.ask] : [])
+        case .image: return [.readText] + send
+        case .file(_, let bytes, let isText): return send + [.hash] + (isText && bytes <= 100_000 ? [.ask] : [])
         }
     }
 }

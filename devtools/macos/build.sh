@@ -52,6 +52,10 @@ swiftc -O -target $app_target -o "$tmp/run-work-tests" "$here"/Tools/WorkMode.sw
 swiftc -O -target $app_target -o "$tmp/run-perm-tests" "$here"/Lang.swift "$here"/Tools/PermissionRules.swift "$here/Tests/Permissions/main.swift"
 "$tmp/run-perm-tests"
 
+# Buddy to buddy (Buddy/ShareWire.swift, ShareTalk.swift): pairing, keys, sealed frames, file names and attacks, over a pipe.
+swiftc -O -target $app_target -o "$tmp/run-share-tests" "$here/Lang.swift" "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here/Tests/Share/main.swift"
+"$tmp/run-share-tests"
+
 # Command risk (Tools/CommandRisk.swift, agentic-ai's rules): every classifyBash case from its TS suite, plus Dev Buddy's roots.
 swiftc -O -target $app_target -o "$tmp/run-command-tests" "$here/Lang.swift" "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here/Tests/Command/main.swift"
 "$tmp/run-command-tests"
@@ -132,6 +136,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>NSMicrophoneUsageDescription</key><string>The buddy listens only while you hold its key or after you click its microphone, to turn what you say into text.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Turns what you say to the buddy into text in its chat box. Unless macOS can do it on this Mac, the sound goes to Apple to be recognized. The text is sent to a model only when you press Return.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>NSLocalNetworkUsageDescription</key><string>Sends files to the other Dev Buddy you paired with, on this network or Tailscale. Nothing is sent to a Mac you have not paired.</string>
+  <key>NSBonjourServices</key><array><string>_devbuddy._tcp</string></array>
   <key>LSEnvironment</key><dict><key>MallocSpaceEfficient</key><string>1</string></dict>
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>local.devtools</string>

@@ -1072,6 +1072,7 @@ final class SavedMemory: AgentMemory {
     private(set) var company: BuddyCompany?
     /// Reminders, focus, finished commands, the clipboard, ports, moods, hats, petting, drops, strolls (BuddyLife.swift).
     private(set) var life: BuddyLife?
+    private var share: BuddyShare?
     var decodedKind: (String) -> String? = { _ in nil }
     var openDecoded: (String) -> Void = { _ in }
     var translate: (String) -> Void = { _ in }
@@ -1247,6 +1248,10 @@ final class SavedMemory: AgentMemory {
         l.translate = { [weak self] in self?.translate($0) }
         l.showChat = { [weak self] in self?.showChat(focus: true) }
         l.onChange = { [weak self] in self?.onChange() }
+        let s = BuddyShare(company: b)
+        s.onChange = { [weak self] in self?.onChange() }
+        l.sendFile = { [weak s] in s?.send($0) }
+        share = s
         c.remind = { [weak l] in l?.remind($0) }
         c.onFocus = { [weak l] in l?.focus(minutes: $0) }
         life = l
@@ -1293,7 +1298,7 @@ final class SavedMemory: AgentMemory {
         view?.setTicking(false); chat?.shown = false
         if let watcher { NotificationCenter.default.removeObserver(watcher) }
         NotificationCenter.default.removeObserver(self)
-        life?.stop(); company?.stop(); talk?.close(); panel?.close()
+        life?.stop(); share?.stop(); share = nil; company?.stop(); talk?.close(); panel?.close()
         life = nil; watcher = nil; company = nil; talk = nil; panel = nil; view = nil; chat = nil
     }
 
@@ -1527,6 +1532,9 @@ final class SavedMemory: AgentMemory {
                 out.append(MenuSection(id: "calm", entries: calm))
             }
             var more = [
+                MenuEntry(id: "share", title: L("Other buddies", "Buddy khác"),
+                          detail: share.map { $0.lanUntil != nil ? L("LAN open", "LAN đang mở") : L("Send files", "Gửi file") },
+                          icon: "arrow.left.arrow.right", run: { [weak self] in self?.share?.openSettings() }),
                 action("looks", L("Change character…", "Đổi nhân vật…"), icon: "face.smiling", enabled: chat.run == nil) { $0.openLooks() },
                 MenuEntry(id: "theme", title: L("Look", "Giao diện"), detail: BuddyTheme.now.name, icon: "paintpalette", kind: .open(.theme)),
             ]   // the AI and model are chosen at the top of the chat

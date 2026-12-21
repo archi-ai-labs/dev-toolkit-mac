@@ -21,7 +21,8 @@ final class BuddyPanel: NSPanel {
 }
 
 /// Something dropped on the buddy.
-enum BuddyDrop { case text(String), image(NSImage), file(URL) }
+/// A picture keeps the file it came from, if any, so it can be sent on.
+enum BuddyDrop { case text(String), image(NSImage, URL?), file(URL) }
 
 /// The character. Reads the pointer's position (`NSEvent.mouseLocation`: no permission, all screens) about 30 times a
 /// second and redraws only when something on the face actually moved.
@@ -554,11 +555,11 @@ final class BuddyView: NSView {
     private func take(_ pb: NSPasteboard) -> Bool {
         if let u = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first {
             let isImage = (try? u.resourceValues(forKeys: [.contentTypeKey]).contentType)?.conforms(to: .image) ?? false
-            if isImage, let img = NSImage(contentsOf: u) { onDrop(.image(img)) } else { onDrop(.file(u)) }
+            if isImage, let img = NSImage(contentsOf: u) { onDrop(.image(img, u)) } else { onDrop(.file(u)) }
             return true
         }
         if let s = pb.string(forType: .string), !s.isEmpty { onDrop(.text(s)); return true }
-        if let img = NSImage(pasteboard: pb) { onDrop(.image(img)); return true }
+        if let img = NSImage(pasteboard: pb) { onDrop(.image(img, nil)); return true }
         return false
     }
     override func accessibilityPerformPress() -> Bool { onPoke(); return true }

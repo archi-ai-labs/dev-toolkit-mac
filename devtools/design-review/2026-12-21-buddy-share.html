@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gửi file giữa các buddy: 3 hướng làm lại</title>
+<style>
+  :root { --bg:#16171a; --card:#1f2024; --line:#34363c; --text:#ececee; --sub:#b4b7be; --focus:#9db4ff;
+          --glass:#3b3c41; --glass2:#46474d; --ink:#f2f2f4; --ink2:#c3c5cb; --blue:#2f6fed; --green:#3fb950; --amber:#e3a33b }
+  * { box-sizing:border-box }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system,system-ui,sans-serif }
+  main { max-width:1320px; margin:0 auto }
+  h1 { font-size:24px; line-height:1.3; margin:0 0 4px }
+  h2 { font-size:20px; line-height:1.3; margin:0 }
+  h3 { font-size:13px; font-weight:600; color:var(--sub); margin:0 0 6px }
+  p { margin:0; max-width:75ch }
+  .lead { color:var(--sub); margin-bottom:24px }
+  section.dir { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:24px; display:flex; flex-direction:column; gap:12px }
+  .why { color:var(--sub) }
+  .tag { display:inline-block; font-size:12px; font-weight:600; border:1px solid var(--line); border-radius:6px; padding:1px 8px; margin-left:8px; color:var(--sub); vertical-align:2px }
+  .steps { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:16px }
+  .note { font-size:13px; color:var(--sub); margin-top:6px }
+
+  /* A piece of desktop with the buddy in the corner */
+  .desk { position:relative; height:440px; border-radius:10px; overflow:hidden; background:linear-gradient(160deg,#5b6470,#2f3540 70%) }
+  .bud { position:absolute; right:12px; bottom:8px; width:58px; height:58px }
+  .over { position:absolute; right:12px; bottom:74px; width:min(272px, calc(100% - 24px)) }
+  .over.left { right:78px; bottom:12px }
+
+  /* The buddy's glass, as in the chat */
+  .bubble { background:var(--glass); color:var(--ink); border:1px solid rgba(255,255,255,.09); border-radius:14px; padding:12px 14px; box-shadow:0 10px 30px rgba(0,0,0,.35); font-size:13px; line-height:1.4 }
+  .bubble .t { font-weight:600; font-size:14px }
+  .bubble .d { color:var(--ink2) }
+  .row { display:flex; align-items:center; gap:10px }
+  .sp { flex:1 }
+  .btns { display:flex; gap:8px; margin-top:10px }
+  .b { font:inherit; font-size:13px; border:0; border-radius:8px; padding:6px 12px; background:var(--glass2); color:var(--ink); cursor:pointer; min-height:28px }
+  .b.p { background:var(--blue); color:#fff; font-weight:600 }
+  .b:focus-visible, .pick:focus-visible, .mac:focus-visible { outline:2px solid var(--focus); outline-offset:2px }
+  .file { display:flex; align-items:center; gap:10px; background:rgba(255,255,255,.05); border-radius:10px; padding:8px 10px }
+  .file svg { flex:none }
+  .muted { color:var(--ink2); font-size:12px }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--green); margin-right:4px; vertical-align:1px }
+  .bar { height:6px; border-radius:3px; background:#5a5b61; overflow:hidden; margin-top:8px }
+  .bar i { display:block; height:100%; width:43%; background:var(--blue); border-radius:3px }
+  .pick { display:flex; align-items:center; gap:10px; width:100%; text-align:left; font:inherit; color:var(--ink); background:none; border:0; border-radius:10px; padding:8px; cursor:pointer }
+  .pick:hover, .pick.on { background:rgba(255,255,255,.07) }
+  .pick .go { color:var(--ink2); font-size:12px; opacity:0 }
+  .pick:hover .go, .pick.on .go { opacity:1 }
+  .digits { display:flex; gap:6px; margin-top:8px }
+  .digits span { width:34px; height:42px; border-radius:8px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); display:grid; place-items:center; font:600 20px/1 ui-monospace,SFMono-Regular,monospace }
+  .digits span.cur { border-color:var(--blue); box-shadow:0 0 0 2px rgba(47,111,237,.35) }
+  .digits .gap { width:6px; background:none; border:0 }
+  .big { font:700 30px/1.1 ui-monospace,SFMono-Regular,monospace; letter-spacing:3px; margin:6px 0 2px }
+  .seg { display:flex; background:rgba(0,0,0,.2); border-radius:8px; padding:2px; gap:2px; margin-bottom:10px }
+  .seg button { flex:1; font:inherit; font-size:12px; border:0; border-radius:6px; padding:4px; background:none; color:var(--ink2); cursor:pointer }
+  .seg button[aria-pressed=true] { background:var(--glass2); color:var(--ink); font-weight:600 }
+  .ring { width:30px; height:30px; flex:none }
+
+  /* The sheet of direction A */
+  .sheet { position:absolute; left:10px; right:10px; bottom:70px; max-width:300px; margin-left:auto; background:var(--glass); color:var(--ink); border:1px solid rgba(255,255,255,.09); border-radius:16px; box-shadow:0 14px 40px rgba(0,0,0,.4); font-size:13px; line-height:1.4; overflow:hidden }
+  .sheet header { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,.07); font-weight:600; font-size:14px }
+  .sheet .body { padding:10px 12px 12px; display:flex; flex-direction:column; gap:8px }
+  .x { width:24px; height:24px; display:grid; place-items:center; border-radius:6px; color:var(--ink2) }
+  .eta { background:rgba(47,111,237,.14); border-radius:10px; padding:8px 10px }
+  .add { color:var(--ink2); font-size:12px; display:flex; align-items:center; gap:6px; padding:4px 8px }
+
+  /* Direction B: buddies fan out over the buddy while you drag */
+  .fan { position:absolute; display:flex; flex-direction:column; align-items:center; gap:4px; width:84px; text-align:center; font-size:12px; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.6) }
+  .fan .disc { width:52px; height:52px; border-radius:50%; background:rgba(40,41,46,.85); border:1px solid rgba(255,255,255,.18); display:grid; place-items:center; box-shadow:0 6px 18px rgba(0,0,0,.35) }
+  .fan.hot .disc { background:var(--blue); border-color:#fff; transform:scale(1.12) }
+  .fan small { opacity:.85 }
+  .drag { position:absolute; right:30px; bottom:70px; transform:rotate(-8deg); opacity:.9 }
+  .halo { position:absolute; right:4px; bottom:0; width:74px; height:74px }
+
+  /* Current state, as it is */
+  .now .bubble .choice { display:block; width:100%; margin-top:6px; text-align:center }
+  .alert { position:absolute; left:50%; top:24px; transform:translateX(-50%); width:270px; background:#ececec; color:#1d1d1f; border-radius:12px; padding:16px; text-align:center; font-size:12px; box-shadow:0 12px 30px rgba(0,0,0,.45) }
+  .alert b { display:block; font-size:13px; margin:6px 0 2px }
+  .alert .pop, .alert .fld { border:1px solid #c9c9c9; background:#fff; border-radius:5px; padding:3px 6px; text-align:left; margin-top:8px }
+  .alert .ab { display:flex; gap:6px; margin-top:12px } .alert .ab span { flex:1; padding:4px; border-radius:6px; background:#dcdcdc } .alert .ab span:first-child { background:#2f6fed; color:#fff }
+  .issues { margin:0; padding-left:18px; color:var(--sub) } .issues li { margin:2px 0 }
+  .warn { color:#f0b44c } .chip { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; border-radius:6px; padding:1px 6px; background:rgba(227,163,59,.16); color:#f0b44c }
+  .chip.mine { background:rgba(63,185,80,.14); color:#7ad48a }
+  .switch { width:34px; height:20px; border-radius:10px; background:#5a5b61; position:relative; flex:none } .switch.on { background:var(--blue) }
+  .switch::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff } .switch.on::after { left:16px }
+  .waves { position:absolute; right:-14px; bottom:-20px; width:120px; height:120px; border-radius:50%; border:2px solid rgba(110,231,154,.35); box-shadow:0 0 0 14px rgba(110,231,154,.10), 0 0 0 30px rgba(110,231,154,.05) }
+  @media (max-width:480px) { body { padding:16px } section.dir { padding:12px } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gửi file giữa các buddy: 3 hướng làm lại</h1>
+  <p class="lead">Không còn mã ghép. Máy cùng tài khoản Tailscale với bạn hiện là <b>Máy của bạn</b>. Máy khác trong LAN chỉ thấy bạn khi bạn mở <b>Cho mạng LAN gửi tới</b> trong 10 phút. Mỗi file vẫn phải bấm Nhận. Giao diện Kính, cùng nội dung thật; mỗi hướng đi đủ năm bước. C là bản đơn giản nhất.</p>
+
+  <section class="dir now">
+    <h2>Hiện tại</h2>
+    <ul class="issues">
+      <li>Chọn máy là một hàng nút chữ xám, không thấy máy nào đang bật, đi qua LAN hay Tailscale.</li>
+      <li>Nhập mã là hộp thoại hệ thống, có danh sách thả xuống gốc và ô chữ trơn, lạc hẳn khỏi giao diện buddy.</li>
+      <li>Thời gian, tiến độ chỉ là một dòng chữ; mỗi bước nhảy một bong bóng mới.</li>
+    </ul>
+    <div class="steps" id="now"></div>
+  </section>
+
+  <section class="dir">
+    <h2>A. Bảng gửi <span class="tag">gọn như share sheet</span></h2>
+    <p class="why">Thả file vào buddy mở một bảng nhỏ cạnh nó, cùng kiểu khung chat. Mỗi máy là một hàng có nhãn Máy của bạn hay Trong mạng LAN; bấm hàng thì hiện thời gian và nút Gửi ngay trong hàng đó. Gửi, nhận và công tắc LAN đều nằm trong bảng này.</p>
+    <div class="steps" id="a"></div>
+  </section>
+
+  <section class="dir">
+    <h2>B. Thả thẳng lên máy <span class="tag">kiểu AirDrop, vui hơn</span></h2>
+    <p class="why">Kéo file tới buddy thì các máy gửi tới được xoè ra quanh nó; thả lên máy nào là gửi máy đó, không còn bước chọn. Buddy ôm file và có vòng tiến độ quanh người. Đang mở cho LAN thì quanh buddy có vòng sóng mờ và đồng hồ đếm ngược.</p>
+    <div class="steps" id="b"></div>
+  </section>
+
+  <section class="dir">
+    <h2>C. Bong bóng gọn <span class="tag">đơn giản nhất</span></h2>
+    <p class="why">Giữ bong bóng như bây giờ, chỉ làm cho sạch: máy là hàng có icon thay cho nút chữ, thời gian một dòng, tiến độ một thanh mảnh. Công tắc LAN nằm trong menu buddy. Ít thứ mới nhất, ít code nhất.</p>
+    <div class="steps" id="c"></div>
+  </section>
+</main>
+
+<script>
+const bud = (cls = 'bud', extra = '') => `<svg class="${cls}" viewBox="0 0 60 60" aria-hidden="true">${extra}
+  <rect x="8" y="12" width="44" height="36" rx="9" fill="#f1e3c8"/><rect x="14" y="17" width="32" height="22" rx="5" fill="#1f3a35"/>
+  <rect x="21" y="23" width="5" height="6" rx="1" fill="#6ee79a"/><rect x="34" y="23" width="5" height="6" rx="1" fill="#6ee79a"/>
+  <path d="M24 33q6 4 12 0" stroke="#6ee79a" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <rect x="17" y="48" width="7" height="6" rx="2" fill="#d9663f"/><rect x="36" y="48" width="7" height="6" rx="2" fill="#d9663f"/>
+  <circle cx="30" cy="8" r="3" fill="#d9663f"/><rect x="29" y="9" width="2" height="4" fill="#d9663f"/></svg>`
+const budCode = `<svg class="bud" viewBox="0 0 60 60" style="width:96px;height:96px" aria-hidden="true">
+  <rect x="4" y="10" width="52" height="38" rx="9" fill="#f1e3c8"/><rect x="8" y="14" width="44" height="26" rx="5" fill="#1f3a35"/>
+  <text x="30" y="26" text-anchor="middle" font-family="ui-monospace,monospace" font-weight="700" font-size="8.5" fill="#6ee79a">644</text>
+  <text x="30" y="36" text-anchor="middle" font-family="ui-monospace,monospace" font-weight="700" font-size="8.5" fill="#6ee79a">484</text>
+  <rect x="17" y="48" width="7" height="6" rx="2" fill="#d9663f"/><rect x="36" y="48" width="7" height="6" rx="2" fill="#d9663f"/></svg>`
+const mac = (s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>`
+const doc = `<svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2h13l7 7v18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z" fill="#e9eaee"/><path d="M16 2v7h7" fill="#c9cbd2"/><rect x="5" y="17" width="16" height="7" rx="1.5" fill="#d9483b"/><text x="13" y="22.6" text-anchor="middle" font-size="5.5" font-weight="700" fill="#fff" font-family="system-ui">PDF</text></svg>`
+const ring = p => `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" stroke="#5a5b61" stroke-width="4" fill="none"/><circle cx="18" cy="18" r="15" stroke="#2f6fed" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="${p * .942} 94.2" transform="rotate(-90 18 18)"/></svg>`
+const fileRow = `<div class="file">${doc}<div><div>Báo cáo quý 4.pdf</div><div class="muted">24,6 MB</div></div></div>`
+const step = (title, inner, note = '') => `<div><h3>${title}</h3><div class="desk">${inner}</div>${note ? `<p class="note">${note}</p>` : ''}</div>`
+const put = (id, steps) => document.getElementById(id).innerHTML = steps.join('')
+
+put('now', [
+  step('1. Chọn máy', `<div class="over bubble"><div class="t">Gửi sang buddy nào?</div><div class="d">Báo cáo quý 4.pdf</div>
+    <button class="b choice">MacBook Pro của Hoàn</button><button class="b choice">Mac mini văn phòng</button></div>${bud()}`),
+  step('2. Báo thời gian', `<div class="over bubble"><div class="t">Gửi sang Mac mini văn phòng?</div><div class="d">Báo cáo quý 4.pdf · 24,6 MB<br>Gửi mất khoảng 9 giây, bên kia nhận cũng mất chừng ấy, qua Tailscale với 2,7 MB/s.</div>
+    <div class="btns"><button class="b">Gửi</button><button class="b">Huỷ</button></div></div>${bud()}`),
+  step('3. Đang gửi', `<div class="over bubble"><div class="t">Đang gửi sang Mac mini văn phòng</div><div class="d">Báo cáo quý 4.pdf · 43% · còn khoảng 5 giây</div><div class="btns"><button class="b">Dừng</button></div></div>${bud()}`),
+  step('4. Máy kia hỏi', `<div class="over bubble"><div class="t">MacBook Pro của Hoàn gửi bạn một file</div><div class="d">Báo cáo quý 4.pdf · 24,6 MB<br>Nhận mất khoảng 9 giây qua Tailscale. File vào Downloads, không tự mở.</div>
+    <div class="btns"><button class="b">Nhận</button><button class="b">Từ chối</button></div></div>${bud()}`),
+  step('5. Nhập mã ghép (sẽ bỏ)', `<div class="alert">${mac(30)}<b>Ghép với buddy khác</b>Nhập mã 6 số đang hiện trên máy kia.
+    <div class="pop">Fake Buddy · LAN ⌃⌄</div><div class="fld" style="color:#999">123 456</div><div class="ab"><span>Ghép</span><span>Huỷ</span></div></div>${bud()}`),
+])
+
+const sheetHead = t => `<header>${t}<span class="sp"></span><span class="x" aria-label="Đóng">✕</span></header>`
+put('a', [
+  step('1. Chọn máy', `<div class="sheet">${sheetHead('Gửi sang máy khác')}<div class="body">${fileRow}
+    <button class="pick">${mac()}<div class="sp"><div>MacBook Pro</div><div class="muted"><span class="chip mine">✓ Máy của bạn</span> Tailscale</div></div><span class="go">Chọn ›</span></button>
+    <button class="pick on">${mac()}<div class="sp"><div>Mac mini văn phòng</div><div class="muted"><span class="chip mine">✓ Máy của bạn</span> Tailscale</div></div><span class="go">Chọn ›</span></button>
+    <button class="pick">${mac()}<div class="sp"><div>MacBook Air của Lan</div><div class="muted"><span class="chip">! Trong mạng LAN</span></div></div><span class="go">Chọn ›</span></button>
+    <div class="add">Không thấy máy? Trên máy đó mở “Cho mạng LAN gửi tới”.</div></div></div>${bud()}`, 'Máy của bạn đang tắt buddy vẫn hiện, mờ đi kèm chữ “Buddy đang tắt”, xếp dưới.'),
+  step('2. Báo thời gian', `<div class="sheet">${sheetHead('Gửi sang máy khác')}<div class="body">${fileRow}
+    <div class="eta"><div class="row">${mac()}<div class="sp"><b>Mac mini văn phòng</b><div class="muted">Qua Tailscale · 2,7 MB/s</div></div></div>
+    <div style="margin-top:6px">Gửi mất <b>khoảng 9 giây</b>. Bên kia nhận cũng mất chừng ấy.</div>
+    <div class="btns"><button class="b p">Gửi</button><button class="b">Đổi máy</button></div></div></div></div>${bud()}`, 'Tốc độ đo trong 1–2 giây ngay khi bấm hàng; lúc đo hàng có khung xương.'),
+  step('3. Đang gửi', `<div class="sheet">${sheetHead('Đang gửi')}<div class="body">${fileRow}
+    <div class="row muted"><span class="sp">Sang Mac mini văn phòng · chờ bên kia nhận</span></div>
+    <div class="row muted"><span class="sp">43%</span>còn 5 giây</div><div class="bar"><i></i></div>
+    <div class="btns"><button class="b">Dừng</button></div></div></div>${bud()}`, 'Đóng bảng thì tiến độ thu về vòng nhỏ quanh buddy, bấm để mở lại.'),
+  step('4. Máy lạ gửi tới', `<div class="sheet">${sheetHead('MacBook Air của Lan muốn gửi')}<div class="body">
+    <div><span class="chip">! Máy lạ trong mạng LAN, lần đầu gửi</span></div>${fileRow}
+    <div class="muted">Khoảng 9 giây. File vào Downloads, không tự mở. Chỉ nhận nếu bạn biết người gửi.</div>
+    <div class="btns"><button class="b p">Nhận</button><button class="b">Từ chối</button><span class="sp"></span><span class="muted" style="align-self:center">còn 52 giây</span></div></div></div>${bud()}`, 'Máy của bạn gửi tới thì nhãn là “✓ Máy của bạn · Tailscale”, không có câu cảnh báo.'),
+  step('5. Cho mạng LAN gửi tới', `<div class="sheet">${sheetHead('Nhận file')}<div class="body">
+    <div class="row"><div class="sp"><div>Máy của bạn qua Tailscale</div><div class="muted">Luôn được gửi tới, bạn vẫn bấm Nhận</div></div><span class="switch on"></span></div>
+    <div class="row"><div class="sp"><div>Cho mạng LAN gửi tới</div><div class="muted">Đang mở · còn 8:42</div></div><span class="switch on"></span></div>
+    <div class="muted">Hết 10 phút tự tắt. Người khác trong LAN chỉ thấy bạn lúc này.</div></div></div>${bud()}`),
+])
+
+const fan = (x, y, name, sub, hot = false) => `<div class="fan${hot ? ' hot' : ''}" style="right:${x}px;bottom:${y}px"><div class="disc">${mac(24)}</div><div>${name}</div><small>${sub}</small></div>`
+put('b', [
+  step('1. Kéo tới, thả lên máy', `${fan(120, 150, 'MacBook Pro', '✓ của bạn')}${fan(40, 190, 'Mac mini', '✓ của bạn', true)}${fan(150, 60, 'Air của Lan', '! LAN')}
+    <div class="drag">${doc}</div>${bud()}`, 'Máy đang tắt buddy hiện mờ, không nhận thả. Thả ra ngoài thì các máy thu lại.'),
+  step('2. Báo thời gian', `<div class="over bubble"><div class="row">${mac()}<div class="sp"><div class="t">Mac mini · khoảng 9 giây</div><div class="d">Báo cáo quý 4.pdf · 24,6 MB qua Tailscale</div></div></div>
+    <div class="btns"><button class="b p">Gửi</button><button class="b">Huỷ</button></div></div>${bud()}`),
+  step('3. Đang gửi', `<svg class="halo" viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="34" stroke="rgba(255,255,255,.2)" stroke-width="4" fill="none"/><circle cx="37" cy="37" r="34" stroke="#2f6fed" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="92 214" transform="rotate(-90 37 37)"/></svg>
+    <div style="position:absolute;right:20px;bottom:18px;transform:scale(.62)">${doc}</div>${bud()}
+    <div class="over bubble" style="width:auto;right:90px;bottom:22px;padding:6px 10px"><span style="color:var(--ink)">43% · còn 5 giây</span></div>`, 'Buddy ôm file, vòng quanh nó là tiến độ. Bấm vào buddy để Dừng.'),
+  step('4. Máy lạ gửi tới', `<div class="over bubble"><div><span class="chip">! Máy lạ trong LAN, lần đầu gửi</span></div><div class="row" style="margin-top:6px">${doc}<div class="sp"><div class="t">Air của Lan gửi bạn</div><div class="d">Báo cáo quý 4.pdf · 24,6 MB · khoảng 9 giây</div></div></div>
+    <div class="btns"><button class="b p">Nhận</button><button class="b">Từ chối</button></div></div>${bud()}`, 'Buddy chìa tay cầm gói hàng cho tới khi trả lời.'),
+  step('5. Cho mạng LAN gửi tới', `<div class="waves"></div>${bud()}<div class="over bubble" style="bottom:110px"><div class="t">Mạng LAN đang thấy tôi</div><div class="d">Còn 8:42 rồi tự tắt.</div><div class="btns"><button class="b">Tắt ngay</button></div></div>`, 'Bật từ menu buddy. Vòng sóng mờ đứng yên, không nhấp nháy.'),
+])
+
+put('c', [
+  step('1. Chọn máy', `<div class="over bubble"><div class="t">Gửi Báo cáo quý 4.pdf</div>
+    <button class="pick">${mac(18)}<span class="sp">MacBook Pro</span><span class="chip mine">✓ Của bạn</span></button>
+    <button class="pick">${mac(18)}<span class="sp">Mac mini văn phòng</span><span class="chip mine">✓ Của bạn</span></button>
+    <button class="pick">${mac(18)}<span class="sp">MacBook Air của Lan</span><span class="chip">! LAN</span></button></div>${bud()}`, 'Chỉ một máy thì bỏ bước này.'),
+  step('2. Báo thời gian', `<div class="over bubble"><div class="t">Sang Mac mini văn phòng</div><div class="d">24,6 MB · khoảng 9 giây qua Tailscale</div>
+    <div class="btns"><button class="b p">Gửi</button><button class="b">Huỷ</button></div></div>${bud()}`),
+  step('3. Đang gửi', `<div class="over bubble"><div class="row"><span class="t sp">Đang gửi</span><span class="muted">còn 5 giây</span></div><div class="bar"><i></i></div>
+    <div class="btns"><button class="b">Dừng</button></div></div>${bud()}`, 'Một bong bóng từ đầu tới cuối, chỉ chữ bên trong đổi.'),
+  step('4. Máy lạ gửi tới', `<div class="over bubble"><div class="t">MacBook Air của Lan gửi bạn</div><div><span class="chip">! Máy lạ trong LAN, lần đầu gửi</span></div><div class="d" style="margin-top:4px">Báo cáo quý 4.pdf · 24,6 MB · khoảng 9 giây</div>
+    <div class="btns"><button class="b p">Nhận</button><button class="b">Từ chối</button></div></div>${bud()}`),
+  step('5. Cho mạng LAN gửi tới', `<div class="over bubble"><div class="t">Mạng LAN đang thấy tôi</div><div class="d">Còn 8:42 rồi tự tắt.</div><div class="btns"><button class="b">Tắt ngay</button></div></div>${bud()}`, 'Bật bằng một dòng trong menu buddy: “Cho mạng LAN gửi tới 10 phút”.'),
+])
+</script>
+</body>
+</html>
