@@ -711,7 +711,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard loaded else { return }
         let b = nowBadge
         let week: Any = b.live && b.weekUsed != nil
-            ? ["used": b.weekUsed!, "exhaustInMs": b.weekExhaustMs as Any? ?? NSNull(), "known": b.weekKnown] as [String: Any] : NSNull()
+            ? ["used": b.weekUsed!, "exhaustInMs": b.weekExhaustMs as Any? ?? NSNull(), "known": b.weekKnown, "elapsed": b.weekElapsed as Any? ?? NSNull()] as [String: Any] : NSNull()
         let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "waiting": b.live ? b.waiting : 0, "live": b.live, "week": week]
         guard let data = try? JSONSerialization.data(withJSONObject: a), let json = String(data: data, encoding: .utf8) else { return }
         web.evaluateJavaScript("window.setAiAlert && setAiAlert(\(json))")

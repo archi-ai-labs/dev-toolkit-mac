@@ -89,6 +89,8 @@ export function badgeOf(s, now = Date.now(), pet = null, lang = 'vi') {
             used: q.sevenDay.used,
             exhaustInMs: q.sevenDay.forecast?.willExhaust ? (q.sevenDay.forecast.exhaustInMs ?? null) : null,
             known: !!q.sevenDay.forecast?.known,
+            // Phần tuần đã trôi qua (0–1), để trang Tổng quan vẽ mốc "tiêu đều" cạnh phần đã tiêu.
+            elapsed: q.sevenDay.elapsedFrac ?? null,
           }
         : null,
     },

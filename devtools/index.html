@@ -575,7 +575,8 @@ body[data-tab=home] #home,body[data-tab=habittoday] #habittoday,body[data-tab=ha
 .hm-t{position:relative;display:flex;flex-direction:column;min-width:0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;transition:background var(--dur-sm) var(--ease-std)}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .hm-t{border-color:transparent}
 .hm-t:is([data-size=w],[data-size=b]){grid-column:span 2}
-.hm-t[data-size=b]{grid-row:span 2}
+.hm-t[data-size=f]{grid-column:1/-1}
+.hm-t:is([data-size=b],[data-size=f]){grid-row:span 2}
 .hm-h{all:unset;display:flex;align-items:center;gap:7px;flex:none;font:500 12.5px/18px var(--sans);color:var(--mute)}
 .hm-h span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button.hm-h{cursor:pointer}
@@ -586,10 +587,57 @@ button.hm-h::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .hm-n{flex:1;display:flex;flex-direction:column;min-width:0}
 .hm-n b{margin-top:4px;font:600 26px/1.2 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hm-n small{margin-left:4px;font:500 13px var(--sans);letter-spacing:0;color:var(--mute)}
-.hm-n>span:not(.meter){font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.hm-n[data-lv=warn]>span:not(.meter){color:var(--warn)}.hm-n[data-lv=bad]>span:not(.meter){color:var(--bad)}
-.hm-n span i{font-style:normal;font-weight:700}
-.hm-n .meter{margin-top:auto;height:5px;flex:none}
+.hm-n>span:not(.vh){font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.hm-n[data-lv=warn]>.hm-why{color:var(--warn)}.hm-n[data-lv=bad]>.hm-why{color:var(--bad)}
+/* Every reading has a picture of its own under the number. --c1 and --c2 are data, never a state; --g, --y, --h are xmChart's levels. */
+.home{--c1:#1B8D98;--c2:#7362D2;--g:var(--c1);--y:var(--warn);--h:var(--bad)}
+@media (prefers-color-scheme:dark){.home{--c1:#4CC3CB;--c2:#A394F2}}
+html:is([data-theme=carbon],[data-theme=dusk],[data-theme=graphite],[data-theme=dial]) .home{--c1:#4CC3CB;--c2:#A394F2}
+html[data-theme=smoke] .home{--c1:#7FE0E6;--c2:#C3B8FF}
+html[data-theme=phosphor] .home{--c1:var(--acc);--c2:#A394F2}
+html[data-theme=paper] .home{--c1:#1F6E54;--c2:#6B5FA8}
+.hm-n[data-lv=warn] b{color:var(--warn)}.hm-n[data-lv=bad] b{color:var(--bad)}
+.hm-h{width:100%}.hm-h .hm-side{flex:none;max-width:70%;margin-left:auto;font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
+.hm-side[data-lv=warn]{color:var(--warn)}.hm-side[data-lv=bad]{color:var(--bad)}
+.hm-pic{flex:0 1 36px;min-height:0;margin-top:auto;display:flex;align-items:flex-end}
+.hm-pic svg{display:block;width:100%;height:100%;max-height:36px}
+.hm-pic text{font:10.5px var(--sans);fill:var(--mute)}
+.hm-pic.wide{flex-basis:46px;margin:auto -14px -12px}.hm-pic.wide svg{max-height:none}
+/* Today: the sky of this hour. The words sit on the sky, so their colours come from it, not from the look. */
+.hm-t[data-w=today]{padding:0;border:0}
+.hm-t[data-w=today]>.hm-h{position:absolute;left:14px;top:12px;z-index:2}
+.hm-t[data-w=today]>button.hm-h{position:static}
+.hm-t[data-w=today]>button.hm-h>*{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hm-sky{position:absolute;inset:0;background:linear-gradient(var(--st),var(--sl));color:var(--si);border-radius:inherit;overflow:hidden;pointer-events:none}
+.hm-sky button{pointer-events:auto}
+.hm-sky>svg{position:absolute;inset:0;width:100%;height:100%}
+.hm-now{position:absolute;left:20px;top:18px;width:300px}
+.hm-now b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance;font-size:22px;font-weight:600;line-height:1.25;letter-spacing:-.015em}
+.hm-now span{display:block;margin:4px 0 12px;font-size:13px;line-height:18px;color:color-mix(in srgb,var(--si) 88%,transparent)}
+.hm-do{position:relative;z-index:1;min-height:32px;padding:5px 14px;border:0;border-radius:var(--r-ctrl);background:var(--si);color:var(--st);font:600 13px var(--sans);cursor:pointer}
+.hm-do:hover{opacity:.9}
+.hm-sky button:focus-visible{outline:2px solid var(--si);outline-offset:2px}
+.hm-day{position:absolute;left:12px;right:12px;bottom:10px;display:flex;gap:6px;margin:0;padding:0;list-style:none}
+.hm-day li{flex:1;min-width:0}.hm-day li.hm-rest{flex:none}
+.hm-day button{position:relative;z-index:1;display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 10px;border:0;border-radius:10px;background:#0A0E1A9E;color:#fff;font:12px/1.25 var(--sans);text-align:left;cursor:pointer;transition:background var(--dur-sm) var(--ease-std)}
+.hm-day button:hover{background:#0A0E1AC7}
+.hm-day button:focus-visible{outline-color:#fff}
+.hm-day i{flex:none;width:18px;height:18px;border:1.5px solid #FFFFFFB8;border-radius:50%;display:grid;place-items:center}
+.hm-day .i{width:12px;height:12px;stroke-width:2.2;visibility:hidden}
+.hm-day [aria-pressed=true] i{border-color:#9BF0BE;color:#9BF0BE}.hm-day [aria-pressed=true] .i{visibility:visible}
+.hm-day span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-day small{display:block;font-size:11px;color:#FFFFFFD6}
+:is([data-size=b],[data-size=w]) .hm-now{left:14px;right:14px;top:12px;width:auto}
+[data-size=b] .hm-now b{font-size:18px}
+[data-size=b] .hm-now span{margin-bottom:8px}
+[data-size=w] .hm-now{right:50%}
+[data-size=w] .hm-now b{font-size:14px;-webkit-line-clamp:2}
+[data-size=w] .hm-now span{margin:1px 0 5px;font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-size=w] .hm-do{min-height:26px;padding:2px 11px;font-size:12px}
+/* The sun comes up once when the page opens, then stands still. */
+.hm-in .hm-sun{animation:hm-rise .7s var(--ease-in) both}
+@keyframes hm-rise{from{transform:translateY(24px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.hm-in .hm-sun{animation:none}}
 .hm-list{flex:1;min-height:0;margin-top:4px}
 .hm-list .nt-row{padding:7px 0;height:42px}
 .hm-t[data-size=w] .hm-list .nt-row{height:33px;padding:3px 0}
@@ -608,8 +656,9 @@ button.hm-h::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .hm-tools button:hover{background:var(--chip)}
 .hm-tools .i{color:var(--mute)}
 .hm-empty{grid-column:1/-1;margin:auto;color:var(--mute)}
-.editing .hm-t{cursor:grab;border-style:dashed;border-color:var(--faint)}
+#home.editing .hm-t{cursor:grab;border:1px dashed var(--faint)}
 .editing .hm-b{opacity:.18}
+.editing [data-w=today] .hm-b{opacity:.45}.editing :is(.hm-now,.hm-day){display:none}
 .hm-t.drag{opacity:.5}
 .hm-act{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:4px;justify-content:center}
 .hm-act button{display:grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--pop,var(--surface));color:var(--ink);font:500 12px var(--sans);cursor:pointer}
@@ -618,7 +667,7 @@ button.hm-h::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .hm-act .i{width:12px;height:12px}
 .hm-tray{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
 .hm-tray h2{margin:0 4px 0 0;font:600 13px var(--sans)}
-@media (max-width:760px){.hm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.hm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-now{left:14px;right:14px;top:12px;width:auto}.hm-now b{font-size:18px}.hm-now span{margin-bottom:8px}}
 
 .nt-list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
 .nt-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--rule)}
@@ -10269,59 +10318,160 @@ requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.
 /* ================= Personal › Overview =================
    The page the panel opens on when the user opens it themself (icon, shortcut, Dock); a link, a notification or the
    buddy still lands on its own page. The user picks the tiles, their order and size; kept in localStorage dt.home as
-   [[id, size], …]. Sizes: s = 1 column, w = 2 columns, b = 2 columns and 2 rows. */
-const HOME_DEFAULT = [['today', 'b'], ['quota', 's'], ['sess', 's'], ['cpu', 's'], ['ram', 's'], ['paste', 'w'], ['tools', 'w'], ['ports', 's'], ['health', 's'], ['disk', 's'], ['net', 's']];
-const HOME_SIZE = { s: () => L('Small', 'Nhỏ'), w: () => L('Wide', 'Rộng'), b: () => L('Large', 'Lớn') };
-const hmNum = (big, unit, line, lv = 'ok', extra = '') => `<div class="hm-n" data-lv="${lv}"><b title="${esc(big)}">${esc(big)}${unit ? `<small>${esc(unit)}</small>` : ''}</b><span title="${esc(line)}">${lv !== 'ok' ? '<i aria-hidden="true">!</i> ' : ''}${esc(line)}</span>${extra}</div>`;
-const hmBar = (v, lv) => `<span class="meter" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, v))}%;background:${lv === 'ok' ? 'var(--acc)' : LV_COLOR[lv]}"></i></span>`;
+   [[id, size], …]. Sizes: s = 1 column, w = 2 columns, b = 2 columns and 2 rows, f = the whole row, 2 rows high. */
+const HOME_DEFAULT = [['today', 'f'], ['quota', 's'], ['sess', 's'], ['cpu', 's'], ['ram', 's'], ['ports', 's'], ['health', 's'], ['disk', 's'], ['net', 's'], ['paste', 'w'], ['tools', 'w']];
+const HOME_SIZE = { s: () => L('Small', 'Nhỏ'), w: () => L('Wide', 'Rộng'), b: () => L('Large', 'Lớn'), f: () => L('Full row', 'Cả hàng') };
+/* A tile: the number, a short reading in the corner (`side`), and the picture of that number. `line` says the whole thing for a
+   screen reader and on hover; `why` names a reading that is off its limits when the big number itself looks fine. */
+const hmNum = (big, unit, line, { lv = 'ok', mark = lv, side = '', sl = 'ok', why = '', pic = '', wide = false } = {}) =>
+  `<div class="hm-n" data-lv="${mark}"><b title="${esc(line || big)}">${mark === 'warn' ? XM_MARK[1] : mark === 'bad' ? XM_MARK[2] : ''}${esc(big)}${unit ? `<small>${esc(unit)}</small>` : ''}</b>`
+  + (side ? `<span class="hm-side" data-lv="${sl}" title="${esc(line || side)}">${esc(side)}</span>` : '')
+  + (why ? `<span class="hm-why" title="${esc(why)}">${mark === 'ok' ? '! ' : ''}${esc(why)}</span>` : pic || !line ? '' : `<span title="${esc(line)}">${esc(line)}</span>`)
+  + (pic ? `<span class="vh">${esc(line)}</span><div class="hm-pic${wide ? ' wide' : ''}">${pic}</div>` : '') + '</div>';
 const hmWait = () => `<p class="hm-none">${esc(L('Reading…', 'Đang đọc…'))}</p>`;
-/* A Mac reading: when one is off its limits the line names it, since the big number may look fine. */
+/* The pictures, drawn at the width of the tile's inside: 154 for a small tile, 348 for a wide one. */
+const hmW = size => size === 'w' ? 348 : 154, hmTone = lv => lv === 'bad' ? 'var(--bad)' : lv === 'warn' ? 'var(--warn)' : 'var(--c1)';
+const hmSvg = (w, inner) => `<svg viewBox="0 0 ${w} 36" preserveAspectRatio="xMinYMax meet" aria-hidden="true">${inner}</svg>`;
+const hmBox = (x, y, w, h, r, fill) => `<rect x="${+x.toFixed(1)}" y="${+y.toFixed(1)}" width="${+Math.max(0, w).toFixed(1)}" height="${+Math.max(0, h).toFixed(1)}" rx="${r}" fill="${fill}"/>`;
+const hmPart = (v, n, i) => Math.max(0, Math.min(1, v / 100 * n - i));   // how full the i-th of n equal parts is
+const HM_PIC = {
+  /* Seven days of quota; the line is today. Colour past the line: spent faster than the week goes by. */
+  quota: (w, v, at, lv) => { const d = (w + 3) / 7, x = at == null ? 0 : Math.max(1, Math.min(w - 1, at * w)), say = L('today', 'hôm nay');
+    return hmSvg(w, Array.from({ length: 7 }, (_, i) => { const f = hmPart(v, 7, i); return hmBox(i * d, 5, d - 3, 14, 3, 'var(--chip)') + (f ? hmBox(i * d, 5, (d - 3) * f, 14, 3, hmTone(lv)) : '') }).join('')
+      + (at == null ? '' : `<path d="M${x.toFixed(1)} 1v22" stroke="var(--ink)" stroke-width="1.8"/><text x="${Math.max(20, Math.min(w - 21, x)).toFixed(1)}" y="34" text-anchor="middle">${esc(say)}</text>`)) },
+  /* One small window a session; "!" waits for you. More than fit: the last place says how many. */
+  sess: (w, n, wait) => { const per = Math.floor((w + 4) / 32), rows = n > per ? 2 : 1, room = per * rows, show = n > room ? room - 1 : n;
+    return hmSvg(w, Array.from({ length: show }, (_, i) => { const x = i % per * 32, y = rows > 1 ? (i / per | 0) * 19 : 10, c = i < wait ? 'var(--warn)' : 'var(--c1)';
+      return `<rect x="${x + .7}" y="${y + .7}" width="26" height="15" rx="3.5" fill="none" stroke="${c}" stroke-width="1.4"/>` + (i < wait ? `<path d="M${x + 13.7} ${y + 4}v4.6M${x + 13.7} ${y + 11.6}v.2" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/>`
+        : `<path d="M${x + 6} ${y + 5.5}l2.6 2.6-2.6 2.6M${x + 12} ${y + 10.8}h5" fill="none" stroke="${c}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`) }).join('')
+      + (show < n ? `<text x="${show % per * 32 + 2}" y="${(show / per | 0) * 19 + 12}">+${n - show}</text>` : '')) },
+  /* A stick of memory: sixteen chips, filled from the left. */
+  ram: (w, v, lv) => { const n = w > 200 ? 32 : 16, d = (w - 9) / n;
+    return hmSvg(w, `<rect x=".6" y="4" width="${w - 1.2}" height="24" rx="2" fill="none" stroke="var(--faint)" stroke-width="1.2"/>` + Array.from({ length: n }, (_, i) => { const f = hmPart(v, n, i), x = 6 + i * d;
+      return hmBox(x, 9, d - 3, 14, 1.4, 'var(--chip)') + (f ? hmBox(x, 23 - 14 * f, d - 3, 14 * f, 1.4, hmTone(lv)) : '') + `<path d="M${(x + (d - 3) / 2).toFixed(1)} 29.5v4" stroke="var(--faint)" stroke-width="1.6"/>` }).join('')) },
+  disk: (w, v, lv) => hmSvg(w, `<rect x=".6" y="8" width="${w - 1.2}" height="23" rx="4" fill="none" stroke="var(--faint)" stroke-width="1.2"/>${hmBox(4, 11.5, w - 8, 16, 2, 'var(--chip)')}${hmBox(4, 11.5, (w - 8) * v / 100, 16, 2, hmTone(lv))}`),
+  bat: (w, v, lv, plug) => { const n = Math.min(w, 200) - 9; return hmSvg(w, `<rect x=".7" y="7" width="${n}" height="24" rx="6" fill="none" stroke="var(--faint)" stroke-width="1.4"/><path d="M${n + 4} 15v8" stroke="var(--faint)" stroke-width="3.4" stroke-linecap="round"/>${hmBox(4, 10.4, (n - 6.6) * v / 100, 17.2, 3.4, lv === 'ok' ? 'var(--ok)' : hmTone(lv))}`
+      + (plug ? `<path d="M${n / 2 + 2} 10.5l-7 9.5h5.5l-1.5 7.5 7-9.5h-5.5z" fill="var(--ink)" stroke="var(--surface)" stroke-width=".8" stroke-linejoin="round"/>` : '')) },
+  /* One socket an open port. */
+  ports: (w, n, look) => { const per = Math.floor((w + 4) / 27), show = n > per ? per - 1 : n;
+    return hmSvg(w, Array.from({ length: show }, (_, i) => { const x = i * 27, c = i < look ? 'var(--warn)' : 'var(--c1)';
+      return `<path d="M${x + 1} 9h21v14h-5v6h-11v-6h-5z" fill="none" stroke="${c}" stroke-width="1.4" stroke-linejoin="round"/><path d="M${x + 6.5} 9v5M${x + 11.5} 9v5M${x + 16.5} 9v5" stroke="${c}" stroke-width="1.4"/>` }).join('') + (show < n ? `<text x="${show * 27 + 2}" y="24">+${n - show}</text>` : '')) },
+  /* The parts Mac health watches, each with its own verdict. */
+  health: (w, alerts) => { const parts = [['i-ram', /^(swap|proc)\./], ['i-disk', /^ssd\./], ...(SYS.last?.battery ? [['i-batt', /^bat\./]] : [])];
+    return hmSvg(w, parts.map(([icon, re], i) => { const al = alerts.filter(a => re.test(a.key)), c = al.length ? hmTone(al.some(a => a.level === 'bad') ? 'bad' : 'warn') : 'var(--ok)', x = i * 51;
+      return `<svg aria-hidden="true" x="${x}" y="11" width="20" height="20" viewBox="0 0 16 16" color="${c}" fill="none" stroke="${c}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><use href="#${icon}"/></svg><path d="${al.length ? `M${x + 30} 15v7M${x + 30} 26.6v.2` : `M${x + 25} 21.5l3.5 3.5 6-7.5`}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` }).join('')) },
+  /* A thermometer from 30° to 110°; the ticks are where it counts as hot. */
+  heat: (w, t, lv) => { const x = v => 20 + (w - 26) * Math.max(0, Math.min(1, (v - 30) / 80));
+    return hmSvg(w, `<rect x="12" y="13" width="${w - 13}" height="12" rx="6" fill="var(--chip)"/>${hmBox(12, 13, x(t) - 12, 12, 6, hmTone(lv))}<circle cx="11" cy="19" r="10" fill="${hmTone(lv)}"/>${[95, 105].map(v => `<path d="M${x(v).toFixed(1)} 28v5" stroke="var(--mute)" stroke-width="1.4"/>`).join('')}`) },
+  /* Two minutes: sent above the middle, received below. Each side on its own scale would lie, so both share one. */
+  net: (tx, rx) => { const a = (tx || []).slice(-60), b = (rx || []).slice(-60), top = Math.max(2e4, ...a, ...b), bar = (h, up) => h.map((v, i) => { const y = Math.max(.5, v / top * 18); return `M${((60 - h.length + i) * 200 / 60 + 1.2).toFixed(1)} ${up ? 19.5 : 20.5}v${(up ? -y : y).toFixed(1)}` }).join('');
+    return `<svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="${bar(a, true)}" stroke="var(--c2)" stroke-width="2.3"/><path d="${bar(b)}" stroke="var(--c1)" stroke-width="2.3"/></svg>` },
+};
+/* A Mac reading: when one is off its limits a line names it, since the big number may look fine. */
 function hmSys(keys, part) {
   const s = SYS.last; if (!s) return hmWait();
-  const x = part(s); if (!x) return `<p class="hm-none">${esc(L('Not on this Mac', 'Máy này không có'))}</p>`;
-  const [k, lv] = worst(s, keys), why = lv !== 'ok' && M[k]?.get ? `${M[k].vi}: ${M[k].fmt(M[k].get(s))}` : '';
-  return hmNum(x[0], x[1], why || x[2], lv, x[3] == null ? '' : hmBar(x[3], lv));
+  const [k, lv] = worst(s, keys), own = levelOf(keys[0], s), mark = own === 'warn' || own === 'bad' ? own : 'ok';
+  const x = part(s, mark); if (!x) return `<p class="hm-none">${esc(L('Not on this Mac', 'Máy này không có'))}</p>`;
+  const [big, unit, line, o = {}] = x, why = lv !== 'ok' && k !== keys[0] && M[k]?.get ? `${M[k].vi}: ${M[k].fmt(M[k].get(s))}` : '';
+  return hmNum(big, unit, line, { lv, mark, why, ...o });
+}
+/* Today as a place: the sky is the hour, the sun or the moon stands where the clock is, each habit is a mark on its
+   way, and a window is lit in the town for every Claude session that is awake (amber, with "!", while it waits for you). */
+/* [minute, dark top, dark low, light top, light low]. The light sky turns at once at 05:40 and 18:00, with the words on it, so no minute leaves them half-readable. */
+const HM_SKY = [[0, '#0E1230', '#1D2148', '#2B2F63', '#4A4C86'], [300, '#141A3E', '#3A2C58', '#3A3F7C', '#7A5E94'], [340, '#1E264F', '#653F5B', '#454A8A', '#84609A'], [340, '#1E264F', '#653F5B', '#8FA2D4', '#F0BFB4'], [375, '#27305E', '#8A4F5E', '#93A6D8', '#F6C6B4'], [480, '#1C4468', '#3E6E86', '#9CCBEC', '#DCEEF6'], [720, '#17507A', '#3C7F9C', '#8CC4EE', '#D3EAF8'], [930, '#22497A', '#6A7C98', '#9FC3EA', '#EADFD6'], [1050, '#35376E', '#A8603F', '#A9A8DA', '#F9C39A'], [1080, '#2E3063', '#96544D', '#B0A9D8', '#F5BFA0'], [1080, '#2E3063', '#96544D', '#4F4D92', '#A0607E'], [1110, '#262858', '#84475A', '#45427F', '#94567A'], [1200, '#12163A', '#2A2A58', '#33376F', '#5E5A97'], [1440, '#0E1230', '#1D2148', '#2B2F63', '#4A4C86']];
+function hmSky(m) {
+  const i = HM_SKY.findIndex(x => x[0] > m), a = HM_SKY[i - 1], b = HM_SKY[i], k = (m - a[0]) / (b[0] - a[0]);
+  const o = getComputedStyle(document.documentElement).colorScheme.includes('dark') || (themeId() === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 1 : 3;
+  const rgb = h => [1, 3, 5].map(j => parseInt(h.slice(j, j + 2), 16)), mix = (x, y) => rgb(x).map((v, j) => Math.round(v + (rgb(y)[j] - v) * k)), hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+  const top = mix(a[o], b[o]), low = mix(a[o + 1], b[o + 1]);
+  return { top: hex(top), low: hex(low), light: .3 * top[0] + .59 * top[1] + .11 * top[2] > 140 };
+}
+/* The way of the sun, 05:00 to 24:00, in the drawing's own 764 × 236. */
+const hmAt = m => { const a = Math.PI * (1 - Math.max(0, Math.min(1, (m - 300) / 1140))); return [+(554 + Math.cos(a) * 182).toFixed(1), +(158 - Math.sin(a) * 122).toFixed(1)] };
+const HM_TOWN = [[392, 128, 34], [430, 108, 30], [464, 138, 40], [508, 94, 34], [546, 124, 38], [588, 112, 28], [620, 134, 42], [666, 118, 32], [702, 140, 36]], HM_LIT = [3, 1, 5, 4, 7, 0, 2, 6, 8];
+const HM_FAR = [[380, 120, 26], [418, 134, 20], [452, 112, 22], [496, 126, 18], [534, 104, 20], [578, 128, 18], [612, 116, 22], [654, 128, 20], [690, 110, 22], [734, 126, 30]];
+function hmTown(awake, wait, light) {
+  const c = n => `color-mix(in oklab,var(--sl) ${n}%,#0B1020)`, lit = HM_TOWN.map(() => []);
+  for (let i = 0; i < Math.min(awake, 54); i++) lit[HM_LIT[i % 9]].push(i < wait);
+  const pane = (x, y, on) => `M${x} ${y}h7.5v8.5h-7.5z`, dark = [], warm = [], amber = [];
+  const walls = HM_TOWN.map(([x, y, w], b) => { for (let i = 0; i < 6; i++) (lit[b][i] == null ? dark : lit[b][i] ? amber : warm).push(pane(x + w / 2 - 9 + i % 2 * 11, y + 22 + (i / 2 | 0) * 13)); return `M${x} ${y + 14}h${w}V280h${-w}z` }).join('');
+  return `<path d="M-300 176H0C120 150 220 158 380 166S640 150 764 158H900V280H-300z${HM_FAR.map(([x, y, w]) => `M${x} ${y + 18}h${w}V280h${-w}z`).join('')}" fill="${c(72)}"/><path d="${walls}" fill="${c(45)}"/>`
+    + `<path d="${dark.join('')}" fill="#fff" opacity="${light ? .14 : .07}"/><path d="${warm.join('')}" fill="#FFE9A8"/><path d="${amber.join('')}" fill="#FFB84A"/>`
+    + HM_TOWN.map(([x, y, w], b) => lit[b].includes(true) ? `<circle cx="${x + w / 2}" cy="${y - 1}" r="7.5" fill="#FFB84A"/><path d="M${x + w / 2} ${y - 5}v4.6M${x + w / 2} ${y + 2.6}v.2" stroke="#2A1A00" stroke-width="1.9" stroke-linecap="round"/>` : '').join('')
+    + `<path d="M-300 190H0C160 172 300 186 420 190S660 180 764 186H900V280H-300z" fill="${c(24)}"/>`;
+}
+/* The one thing to do now: sessions waiting for you, then the next habit in the order of the Today page. */
+function hmNext(all, today, left, m, wait) {
+  const go = (big, why, btn, to) => ({ big, why, btn, attr: `data-hm-go="${to}"` });
+  if (wait) return go(L(`${wait} Claude ${plural(wait, 'session')} waiting for you`, `${wait} phiên Claude chờ bạn`), L('Claude has finished its turn', 'Claude đã làm xong lượt của mình'), L('Open sessions', 'Xem phiên'), 'nowsess');
+  if (!nt) return { big: L('Reading…', 'Đang đọc…'), why: '' };
+  if (!nt.ok) return { big: L('Habits can’t be read', 'Chưa đọc được thói quen'), why: '' };
+  const h = left[0];
+  if (h) { const d = h.timeMin - m, far = d < 60 ? L(`in ${d} min`, `còn ${d} phút`) : L(`in ${Math.floor(d / 60)} h ${d % 60} min`, `còn ${Math.floor(d / 60)} giờ ${d % 60} phút`);
+    return { big: h.text, why: h.timeMin == null ? L('Any time today', 'Lúc nào trong ngày cũng được') : `${ntTime(h.timeMin)} · ${d < 0 ? L('its time has passed', 'đã qua giờ') : d ? far : L('now', 'ngay bây giờ')}`, btn: L('Mark done', 'Đánh dấu xong'), attr: `data-hm-mark="${esc(h.id)}" aria-pressed="false" aria-label="${esc(L(`Done: ${h.text}`, `Đánh dấu xong ${h.text}`))}"` } }
+  if (today.length) return go(L('All done for today', 'Hôm nay xong hết rồi'), L(`${today.length} of ${today.length} habits`, `${today.length}/${today.length} thói quen`), L('Open Today', 'Mở Hôm nay'), 'habittoday');
+  if (all.length) return go(L('Nothing on for today', 'Hôm nay không có việc nào'), L('Your habits are resting', 'Các thói quen đang nghỉ'), L('Open Habits', 'Mở Thói quen'), 'habits');
+  return go(L('Start one small habit', 'Bắt đầu một thói quen nhỏ'), L('One thing a day, at one time', 'Mỗi ngày một việc, đúng một giờ'), L('Start', 'Bắt đầu'), 'habits');
+}
+function hmScene(size) {
+  const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), k = hmSky(m), night = m < 330 || m >= 1095, [sx, sy] = hmAt(m), warm = m > 1000 || m < 420;
+  const a = AI_LAST?.live ? AI_LAST : null, awake = a ? a.awake | 0 : 0, wait = a ? a.waiting | 0 : 0;
+  const all = (nt?.ok && nt.habits || []).filter(h => h.lifecycle !== 'retired'), today = all.filter(h => !NT_HIDE.has(h.today)), left = today.filter(h => h.today === 'pending');
+  const n = hmNext(all, today, left, m, wait), narrow = innerWidth <= 760, full = size === 'f' && !narrow;
+  const sky = night ? [[356, 30], [402, 62], [452, 22], [522, 40], [590, 18], [640, 54], [700, 26], [742, 66], [566, 70]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1 : 1.5}" fill="#fff" opacity=".8"/>`).join('')
+    : `<path d="M640 58c-6 0-11-4-11-9s4-9 10-9c2-7 8-11 15-11s13 5 15 12c7-1 12 3 12 9s-5 8-10 8zM420 40c-4 0-7-2-7-6s3-6 7-6c1-4 5-7 9-7s8 3 9 7c4 0 7 2 7 6s-3 6-6 6z" fill="#fff" opacity="${k.light ? .75 : .16}"/>`;
+  const sun = night ? `<path d="M${sx - 2} ${sy - 11}a11 11 0 1 0 12 13a9 9 0 0 1-12-13z" fill="#F4EFD8"/>` : `<circle cx="${sx}" cy="${sy}" r="21" fill="${warm ? '#FFB27A' : '#FFE7A0'}" opacity=".28"/><circle cx="${sx}" cy="${sy}" r="12.5" fill="${warm ? '#FFB070' : '#FFDD7A'}"/>`;
+  const dots = today.filter(h => h.timeMin != null).map(h => { const [x, y] = hmAt(h.timeMin), done = h.today === 'done';
+    return `<circle cx="${x}" cy="${y}" r="5" fill="var(${done ? '--si' : '--st'})" stroke="var(--si)" stroke-width="1.6"/>` + (done ? `<path d="M${x - 2.3} ${y}l1.7 1.7 3-3.2" fill="none" stroke="var(--st)" stroke-width="1.5"/>` : '') }).join('');
+  const say = [ntTime(m), awake && L(`${awake} Claude ${plural(awake, 'session')} awake`, `${awake} phiên Claude đang thức`), wait && L(`${wait} waiting for you`, `${wait} phiên chờ bạn`), today.length && L(`${today.length - left.length} of ${today.length} habits done`, `đã xong ${today.length - left.length}/${today.length} thói quen`)].filter(Boolean).join(', ');
+  /* The chips keep the order of the day, starting one before the next habit, so a wrong tick is undone where it was made. */
+  const room = size === 'w' ? 0 : full ? 5 : 2, max = today.length > room && full ? 4 : room, from = Math.max(0, Math.min(today.length - max, today.indexOf(left[0]) - 1)), chips = today.slice(from, from + max), rest = today.length - chips.length;
+  return `<div class="hm-sky" style="--st:${k.top};--sl:${k.low};--si:${k.light ? '#14213A' : '#fff'}"><svg viewBox="0 0 ${full ? '764 236' : size === 'w' ? '376 112' : '376 236'}" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="${esc(say)}">`
+    + `<g${full ? '' : ` transform="${size === 'w' ? 'translate(-36 -10) scale(.55)' : 'translate(-84 74) scale(.62)'}"`}>${sky}<path d="M372 158A182 122 0 0 1 736 158" fill="none" stroke="var(--si)" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="1 6" stroke-linecap="round"/>${dots}<g class="hm-sun">${sun}</g>${hmTown(awake, wait, k.light)}</g></svg>`
+    + `<div class="hm-now"><b title="${esc(n.big)}">${esc(n.big)}</b>${ntProblem ? `<span role="alert">${esc(ntProblem)}</span>` : `<span>${esc(n.why)}</span>`}${n.btn ? `<button type="button" class="hm-do" ${n.attr}>${esc(n.btn)}</button>` : ''}</div>`
+    + (chips.length ? `<ul class="hm-day">${chips.map(h => { const done = h.today === 'done';
+      return `<li><button type="button" data-hm-mark="${esc(h.id)}" aria-pressed="${done}" title="${esc(h.text)}" aria-label="${esc(done ? L(`Not done: ${h.text}`, `Bỏ đánh dấu ${h.text}`) : L(`Done: ${h.text}`, `Đánh dấu xong ${h.text}`))}"><i>${hmIcon('i-check')}</i><span>${esc(h.text)}<small>${h.timeMin == null ? esc(L('Any time', 'Lúc nào cũng được')) : ntTime(h.timeMin)}</small></span></button></li>` }).join('')}`
+      + (rest ? `<li class="hm-rest"><button type="button" data-hm-go="habittoday" aria-label="${esc(L(`${rest} more habits today`, `Còn ${rest} thói quen nữa hôm nay`))}">+${rest}</button></li>` : '') + '</ul>' : '') + '</div>';
 }
 const HOME_AI_OFF = () => serverOff() ? L('NOW is off', 'NOW đang tắt') : L('NOW isn’t responding', 'NOW chưa trả lời');
 const HOME = {
-  today: { name: () => L('Today', 'Hôm nay'), icon: 'i-check', sizes: 'bw', go: 'habittoday', here: () => !!habitsBridge(), html: size => {
-    if (!nt) return hmWait();
-    if (!nt.ok) return `<p class="hm-none">${esc(L('Habits can’t be read', 'Chưa đọc được thói quen'))}</p>`;
-    const all = (nt.habits || []).filter(h => h.lifecycle !== 'retired'), today = all.filter(h => !NT_HIDE.has(h.today)), left = today.filter(h => h.today === 'pending');
-    if (!today.length) return `<div class="hm-none"><p>${esc(all.length ? L('Nothing on for today', 'Hôm nay không có việc nào') : L('Start with one small habit', 'Bắt đầu bằng một thói quen nhỏ'))}</p><button type="button" class="btn sm" data-hm-go="habits">${esc(all.length ? L('Open Habits', 'Mở Thói quen') : L('Start', 'Bắt đầu'))}</button></div>`;
-    const max = size === 'b' ? 4 : 2, rows = [...left, ...today.filter(h => h.today !== 'pending')].slice(0, max);
-    return `<div class="hm-list">${rows.map(h => { const done = h.today === 'done';
-      return `<div class="nt-row${done ? ' done' : ''}"><button type="button" class="nt-chk" data-hm-mark="${esc(h.id)}" aria-pressed="${done}" aria-label="${esc(done ? L(`Not done: ${h.text}`, `Bỏ đánh dấu ${h.text}`) : L(`Done: ${h.text}`, `Đánh dấu xong ${h.text}`))}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></button><div class="w"><b title="${esc(h.text)}">${esc(h.text)}</b></div>${!done && h.timeMin != null ? `<span class="at">${ntTime(h.timeMin)}</span>` : ''}</div>` }).join('')}</div>`
-      + (ntProblem ? `<p class="hm-foot" role="alert">${esc(ntProblem)}</p>` : size === 'b' ? `<p class="hm-foot">${esc(left.length ? L(`${today.length - left.length}/${today.length} done`, `Đã xong ${today.length - left.length}/${today.length}`) : L('All done for today', 'Hôm nay xong hết rồi'))}${today.length > max ? esc(L(` · ${today.length - max} more`, ` · còn ${today.length - max} việc nữa trong danh sách`)) : ''}</p>` : '') } },
-  quota: { name: () => L('Quota, 7 days', 'Quota 7 ngày'), icon: 'i-ai', sizes: 'sw', go: 'now', here: () => !!nowBridge(), html: () => {
+  today: { name: () => L('Today', 'Hôm nay'), icon: 'i-check', sizes: 'bfw', go: 'habittoday', here: () => !!habitsBridge(), html: hmScene },
+  quota: { name: () => L('Quota, 7 days', 'Quota tuần'), icon: 'i-ai', sizes: 'sw', go: 'now', here: () => !!nowBridge(), html: size => {
     const a = AI_LAST, w = a?.week; if (!a && !serverOff()) return hmWait();
     if (!a?.live || !w) return hmNum('–', '', a?.live ? L('Can’t read quota yet', 'Chưa đọc được quota') : HOME_AI_OFF());
     const h = w.exhaustInMs == null ? null : w.exhaustInMs / 3.6e6, lv = w.used >= 100 ? 'bad' : w.used >= 80 ? 'warn' : 'ok';
-    const line = !w.known ? L('used', 'đã dùng') : h == null ? L('lasts until reset', 'đủ tới lúc reset') : h < 48 ? L(`runs out in ~${Math.max(1, Math.round(h))} h`, `cạn sau ~${Math.max(1, Math.round(h))} giờ`) : L(`runs out in ~${Math.round(h / 24)} days`, `cạn sau ~${Math.round(h / 24)} ngày`);
-    return hmNum(Math.round(w.used), '%', line, lv, hmBar(w.used, lv)) } },
-  sess: { name: () => L('Claude sessions', 'Phiên Claude'), icon: 'i-term', sizes: 'sw', go: 'nowsess', here: () => !!nowBridge(), html: () => {
+    const n = h == null ? '' : h < 48 ? L(`~${Math.max(1, Math.round(h))} h`, `~${Math.max(1, Math.round(h))} giờ`) : L(`~${Math.round(h / 24)} days`, `~${Math.round(h / 24)} ngày`);
+    const line = (!w.known ? L('used', 'đã dùng') : h == null ? L('lasts until reset', 'đủ tới lúc reset') : L(`runs out in ${n}`, `cạn sau ${n}`)) + (w.elapsed == null ? '' : L(`, ${Math.round(w.elapsed * 100)}% of the week has passed`, `, tuần đã qua ${Math.round(w.elapsed * 100)}%`));
+    return hmNum(Math.round(w.used), '%', line, { lv, side: !w.known ? '' : h == null ? L('lasts', 'đủ dùng') : n, sl: h == null ? 'ok' : lv === 'ok' ? 'warn' : lv, pic: HM_PIC.quota(hmW(size), w.used, w.elapsed, lv) }) } },
+  sess: { name: () => L('Sessions', 'Phiên Claude'), icon: 'i-term', sizes: 'sw', go: 'nowsess', here: () => !!nowBridge(), html: size => {
     const a = AI_LAST; if (!a && !serverOff()) return hmWait();
     if (!a?.live) return hmNum('–', '', HOME_AI_OFF());
     const n = a.awake | 0, wait = a.waiting | 0;
-    return hmNum(n, L('awake', 'đang thức'), wait ? L(`${wait} waiting for you`, `${wait} phiên chờ bạn`) : L('none waiting for you', 'không phiên nào chờ bạn'), wait ? 'warn' : 'ok') } },
-  cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load'], s => [Math.round(s.cpu.total), '%', L(`${s.cores} cores`, `${s.cores} nhân`), s.cpu.total]) },
-  ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), s => [Math.round(s.ram.percent), '%', `${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`, s.ram.percent]) },
-  gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; return q?.gpu == null ? hmWait() : hmNum(Math.round(q.gpu), '%', [q.gpuMHz && xrGHz(q.gpuMHz), q.gpuC && `${Math.round(q.gpuC)}°C`].filter(Boolean).join(' · '), 'ok', hmBar(q.gpu, 'ok')) } },
-  heat: { name: () => L('Heat and power', 'Nhiệt và điện'), icon: 'i-pulse', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; return q?.chipC == null ? hmWait() : hmNum(Math.round(q.chipC) + '°', 'CPU', [q.watts && xrW(q.watts), q.fans?.length && (q.fans.some(f => f >= 1) ? L(`fans ${nInt(Math.max(...q.fans))} rpm`, `quạt ${nInt(Math.max(...q.fans))}`) : L('fans resting', 'quạt nghỉ'))].filter(Boolean).join(' · '), q.chipC >= 105 ? 'bad' : q.chipC >= 95 ? 'warn' : 'ok') } },
-  disk: { name: () => 'SSD', icon: 'i-disk', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['disk', 'smart'], s => s.disk && [Math.round(s.disk.free / 1e9), L('GB free', 'GB trống'), L(`${pct(s.disk.percent)} used`, `đã dùng ${pct(s.disk.percent)}`), s.disk.percent]) },
+    return hmNum(n, L('awake', 'đang thức'), wait ? L(`${wait} waiting for you`, `${wait} phiên chờ bạn`) : L('none waiting for you', 'không phiên nào chờ bạn'), { side: wait ? L(`! ${wait} waiting`, `! ${wait} chờ`) : '', sl: 'warn', pic: n ? HM_PIC.sess(hmW(size), n, wait) : '' }) } },
+  cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load'], s => { const t = s.sensors?.chipC, n = L(`${s.cores} cores`, `${s.cores} nhân`);
+    return [Math.round(s.cpu.total), '%', t == null ? n : `${n}, ${Math.round(t)}°C`, { side: t == null ? n : `${t >= 105 ? XM_MARK[2] : t >= 95 ? XM_MARK[1] : ''}${Math.round(t)}°C`, sl: t >= 105 ? 'bad' : t >= 95 ? 'warn' : 'ok', pic: xmChart(s.cpu.history, 100, [M.cpu.warn, M.cpu.bad]), wide: true }] }) },
+  ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: size => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), (s, lv) => { const g = `${nVi(s.ram.used / 1073741824, 1)} / ${nVi(s.ram.total / 1073741824)} GB`; return [Math.round(s.ram.percent), '%', g, { side: g, pic: HM_PIC.ram(hmW(size), s.ram.percent, lv) }] }) },
+  gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; if (q?.gpu == null) return hmWait();
+    const f = q.gpuMHz ? xrGHz(q.gpuMHz) : '', t = q.gpuC ? `${Math.round(q.gpuC)}°C` : ''; return hmNum(Math.round(q.gpu), '%', [f, t].filter(Boolean).join(' · '), { side: t || f, pic: xmChart(q.hist?.gpu, 100), wide: true }) } },
+  heat: { name: () => L('Heat', 'Nhiệt'), icon: 'i-pulse', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: size => { const q = SYS.last?.sensors; if (q?.chipC == null) return hmWait();
+    const fans = q.fans?.length ? q.fans.some(f => f >= 1) ? L(`fans ${nInt(Math.max(...q.fans))} rpm`, `quạt ${nInt(Math.max(...q.fans))}`) : L('fans resting', 'quạt nghỉ') : '', lv = q.chipC >= 105 ? 'bad' : q.chipC >= 95 ? 'warn' : 'ok', side = [q.watts && xrW(q.watts), size === 'w' && fans].filter(Boolean).join(' · ');
+    return hmNum(Math.round(q.chipC) + '°', size === 'w' || !fans ? 'CPU' : fans, [q.watts && xrW(q.watts), fans].filter(Boolean).join(' · '), { lv, side, pic: HM_PIC.heat(hmW(size), q.chipC, lv) }) } },
+  disk: { name: () => 'SSD', icon: 'i-disk', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: size => hmSys(['disk', 'smart'], (s, lv) => s.disk && [Math.round(s.disk.free / 1e9), L('GB free', 'GB trống'), L(`${pct(s.disk.percent)} used`, `đã dùng ${pct(s.disk.percent)}`), { side: L(`${pct(s.disk.percent)} full`, `đầy ${pct(s.disk.percent)}`), pic: HM_PIC.disk(hmW(size), s.disk.percent, lv) }]) },
   net: { name: () => L('Network', 'Mạng'), icon: 'i-wifi', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => {
-    if (SYS.last?.net?.kind === 'Offline') return hmNum(L('Offline', 'Mất mạng'), '', L('No connection', 'Không có kết nối'), 'bad');
-    return hmSys(SYS.last?.net?.wifi ? ['rssi', 'snr', 'link'] : [], s => s.net && ['↓ ' + fmtR(s.net.rx), '', '↑ ' + fmtR(s.net.tx)]) } },
-  bat: { name: () => L('Battery', 'Pin'), icon: 'i-batt', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['batt', 'bhealth', 'btemp'], s => s.battery && [s.battery.percent, '%', M.batt.detail(s), s.battery.percent]) },
-  health: { name: () => L('Health', 'Sức khoẻ'), icon: 'i-pulse', sizes: 'sw', go: 'health', here: () => !!healthBridge(), html: () => {
+    if (SYS.last?.net?.kind === 'Offline') return hmNum(L('Offline', 'Mất mạng'), '', L('No connection', 'Không có kết nối'), { lv: 'bad' });
+    const o = s => s.net && ['↓ ' + fmtR(s.net.rx), '', L(`receiving ${fmtR(s.net.rx)}, sending ${fmtR(s.net.tx)}`, `nhận ${fmtR(s.net.rx)}, gửi ${fmtR(s.net.tx)}`), { mark: 'ok', side: '↑ ' + fmtR(s.net.tx), pic: HM_PIC.net(s.net.txHist, s.net.rxHist), wide: true }];
+    if (!SYS.last?.net?.wifi) return SYS.last ? hmNum(...(o(SYS.last) || ['–', '', ''])) : hmWait();
+    const s = SYS.last, [k, lv] = worst(s, ['rssi', 'snr', 'link']); const x = o(s); return hmNum(x[0], x[1], x[2], { ...x[3], lv, why: lv === 'ok' ? '' : `${M[k].vi}: ${M[k].fmt(M[k].get(s))}` }) } },
+  bat: { name: () => L('Battery', 'Pin'), icon: 'i-batt', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: size => hmSys(['batt', 'bhealth', 'btemp'], (s, lv) => s.battery && [s.battery.percent, '%', M.batt.detail(s), { side: size === 'w' || s.battery.onAC || !s.battery.minutes ? M.batt.detail(s) : L(`${Math.floor(s.battery.minutes / 60)}h${String(s.battery.minutes % 60).padStart(2, '0')} left`, `còn ${Math.floor(s.battery.minutes / 60)}h${String(s.battery.minutes % 60).padStart(2, '0')}`), pic: HM_PIC.bat(hmW(size), s.battery.percent, lv, s.battery.charging) }]) },
+  health: { name: () => L('Health', 'Sức khoẻ'), icon: 'i-pulse', sizes: 'sw', go: 'health', here: () => !!healthBridge(), html: size => {
     if (!HEALTH) return hmWait();
     if (HEALTH.error || !HEALTH.sample) return hmNum('–', '', L('Could not read the Mac', 'Chưa đọc được máy'));
-    const al = HEALTH.alerts || [];
-    return al.length ? hmNum(al.length, L('to look at', 'cần chú ý'), al[0].title, al.some(a => a.level === 'bad') ? 'bad' : 'warn') : hmNum(L('Good', 'Ổn'), '', L('all within limits', 'mọi chỉ số trong ngưỡng')) } },
-  ports: { name: () => L('Open ports', 'Cổng đang mở'), icon: 'i-link', sizes: 'sw', go: 'ports', here: () => !!portsBridge(), html: () => {
+    const al = HEALTH.alerts || [], pic = HM_PIC.health(hmW(size), al), lv = al.some(a => a.level === 'bad') ? 'bad' : 'warn';
+    return al.length ? hmNum(al.length, L('to look at', 'cần chú ý'), al.map(a => a.title).join(' · '), { lv, pic }) : hmNum(L('Good', 'Ổn'), '', L('all within limits', 'mọi chỉ số trong ngưỡng'), { pic }) } },
+  ports: { name: () => L('Open ports', 'Cổng mở'), icon: 'i-link', sizes: 'sw', go: 'ports', here: () => !!portsBridge(), html: size => {
     if (!homePorts) return hmWait();
     const n = portsRows.filter(r => r.dev || r.level !== 'keep').length, look = portsRows.filter(r => r.level !== 'keep').length;
-    return hmNum(n, L(plural(n, 'port'), 'cổng'), look ? L(`${look} to review`, `${look} cổng nên xem lại`) : L('nothing to review', 'không có gì cần xem lại'), look ? 'warn' : 'ok') } },
+    return hmNum(n, L(plural(n, 'port'), 'cổng'), look ? L(`${look} to review`, `${look} cổng nên xem lại`) : L('nothing to review', 'không có gì cần xem lại'), { side: look ? L(`! ${look} check`, `! ${look} xem lại`) : '', sl: 'warn', pic: n ? HM_PIC.ports(hmW(size), n, look) : '' }) } },
   paste: { name: () => L('Paste and read', 'Dán để đọc'), icon: 'i-paste', sizes: 'w', go: 'dev', here: () => true, html: () =>
     `<div class="hm-paste"><input class="inp" id="hmPaste" autocomplete="off" spellcheck="false" aria-label="${esc(L('Paste a value to read', 'Dán giá trị cần đọc'))}" placeholder="${esc(L('e.g. 1731200000, JSON, JWT, cURL', 'VD: 1731200000, JSON, JWT, cURL'))}"></div>` },
   tools: { name: () => L('Tools', 'Công cụ'), icon: 'i-spark', sizes: 'w', here: () => true, html: () =>
@@ -10338,7 +10488,7 @@ function homeRead() {
   const seen = new Set();
   return v.filter(x => Array.isArray(x) && Object.hasOwn(HOME, x[0]) && !seen.has(x[0]) && seen.add(x[0])).map(([id, s]) => [id, HOME[id].sizes.includes(s) && typeof s === 'string' && s ? s : HOME[id].sizes[0]]);
 }
-let homeTiles = homeRead(), homeEdit = false, homePorts = false, homeHealthAt = 0, homeDrag = null, homeOver = null;
+let homeTiles = homeRead(), homeEdit = false, homePorts = false, homeHealthAt = 0, homeDrag = null, homeOver = null, homeIn = 0;
 const homeSave = () => LS.set('dt.home', JSON.stringify(homeTiles));
 const hmIcon = id => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
 function homeBuild() {
@@ -10371,12 +10521,15 @@ function homePaint() {
   for (const el of document.querySelectorAll('#homeGrid .hm-t')) {
     const b = el.querySelector('.hm-b'), html = HOME[el.dataset.w].html(el.dataset.size);
     if (b._html === html) continue;
-    const at = b.contains(document.activeElement) ? document.activeElement.dataset.hmMark : null;
+    const on = b.contains(document.activeElement) ? document.activeElement : null, main = on?.matches('.hm-do'), at = on?.dataset.hmMark ?? on?.dataset.hmGo;
     b._html = html; b.innerHTML = html;
-    if (at) [...b.querySelectorAll('[data-hm-mark]')].find(x => x.dataset.hmMark === at)?.focus();
+    const head = el.querySelector('.hm-h'), side = b.querySelector('.hm-side');   // the corner reading shares the name's line, so a long one shortens the name instead of covering it
+    head.querySelector('.hm-side')?.remove(); if (side) head.append(side);
+    if (on) (main && b.querySelector('.hm-do') || at && [...b.querySelectorAll('button')].find(x => !x.matches('.hm-do') && (x.dataset.hmMark === at || x.dataset.hmGo === at)) || b.querySelector('button'))?.focus();
   }
 }
 function homeLoad() {
+  const g = $('#homeGrid'); g.classList.add('hm-in'); clearTimeout(homeIn); homeIn = setTimeout(() => g.classList.remove('hm-in'), 800);
   homeBuild();
   const has = id => homeTiles.some(t => t[0] === id);
   if (has('today')) ntLoad();

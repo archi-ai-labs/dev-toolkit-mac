@@ -1,0 +1,30 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tổng quan B</title>
+<link rel="stylesheet" href="overview-tokens.css"><link rel="stylesheet" href="overview-common.css"><style>
+.o{display:grid;grid-template-columns:172px minmax(0,1fr) 172px;gap:20px;align-items:center;min-height:470px}
+.c{display:grid;gap:14px}.k .n{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--mute);white-space:nowrap}.k .v{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.25;white-space:nowrap}.k .ch{height:38px;margin-top:3px}
+.d{position:relative;max-width:380px;width:100%;margin:auto}.d svg{display:block;width:100%}
+.m{position:absolute;inset:27% 24%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.m time{font-size:42px;font-weight:600;letter-spacing:-.035em;line-height:1}.m b{margin-top:10px;font-size:14.5px;line-height:1.25}.m span{font-size:12px;color:var(--mute)}.m .b{margin-top:9px}
+.f{display:flex;flex-wrap:wrap;gap:6px 22px;justify-content:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);color:var(--mute)}.f b{color:var(--ink)}
+@media (max-width:760px){.o{grid-template-columns:minmax(0,1fr)}.d{order:-1}.c{grid-template-columns:1fr 1fr}}
+</style></head><body><script src="overview-common.js"></script><script>
+const pt = (r, m) => { const a = m / 1440 * 2 * Math.PI - Math.PI / 2 + Math.PI; return [200 + r * Math.cos(a), 200 + r * Math.sin(a)].map(v => +v.toFixed(1)) };
+const arc = (r, a, b) => { const [x, y] = pt(r, a), [X, Y] = pt(r, b); return `M${x} ${y}A${r} ${r} 0 ${b - a > 720 ? 1 : 0} 1 ${X} ${Y}` };
+const ring = (r, v, c, w) => `<circle cx="200" cy="200" r="${r}" fill="none" stroke="var(--chip)" stroke-width="${w}"/><circle cx="200" cy="200" r="${r}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" pathLength="100" stroke-dasharray="${v} 100" transform="rotate(-90 200 200)"/>`;
+function dial(d) {
+  const t = Array.from({ length: 96 }, (_, i) => { const m = i * 15, big = i % 12 === 0, [a, b] = pt(big ? 176 : 181, m), [x, y] = pt(188, m); return `<path d="M${a} ${b}L${x} ${y}" stroke="var(--ink)" stroke-opacity="${m <= ST.min ? .9 : .28}" stroke-width="${big ? 2 : 1.2}"/>` }).join('');
+  const hr = [0, 6, 12, 18].map(h => { const [x, y] = pt(161, h * 60); return `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" fill="var(--mute)">${h}</text>` }).join('');
+  const hb = habits().map(h => { const [x, y] = pt(143, h.at); return `<circle cx="${x}" cy="${y}" r="7" fill="${h.done ? 'var(--ok)' : 'var(--sheet,var(--bg))'}" stroke="${h.done ? 'var(--ok)' : h.at < ST.min ? 'var(--warn)' : 'var(--ink)'}" stroke-width="1.800"/>` + (h.done ? `<path d="M${x - 3} ${y}l2.300 2.300 4-4.400" fill="none" stroke="var(--sheet,var(--bg))" stroke-width="1.800"/>` : '') }).join('');
+  const [nx, ny] = pt(194, ST.min), [mx, my] = pt(168, ST.min), n = next(d), l = lv(d.quota, 80, 95);
+  return `<div class="d"><svg viewBox="0 0 400 400" role="img" aria-label="${T(ST.min)}. Quota 7 ngày ${d.quota}%">${t}${hr}<path d="${arc(143, 300, 1435)}" fill="none" stroke="var(--line)" stroke-width="1.200"/>${hb}<path d="M${mx} ${my}L${nx} ${ny}" stroke="var(--warn)" stroke-width="4" stroke-linecap="round"/>${ring(120, d.quota, l === 'ok' ? 'var(--c1)' : `var(--${l})`, 7)}</svg>
+    <div class="m"><time>${T(ST.min)}</time><b>${n.big}</b><span>${n.why}</span><button type="button" class="b"${n.id ? ` data-mark="${n.id}"` : ''}>${n.btn}</button></div></div>`;
+}
+const k = (n, side, v, a, max, l = 'ok', c = 'var(--c1)', sl = '') => `<section class="k"><div class="n">${n}<span class="${sl}">${side}</span></div><div class="v ${l}">${MARK[l]}${v}</div>${chart(area(a, max, 40, l === 'ok' ? c : `var(--${l})`))}</section>`;
+const pic = (n, side, v, inner, sl = '') => `<section class="k"><div class="n">${n}<span class="${sl}">${side}</span></div><div class="v">${v}</div><svg class="ch" viewBox="0 0 200 38" aria-hidden="true">${inner}</svg></section>`;
+boot('B. Một mặt đồng hồ', 'Không còn thẻ. Giữa màn là mặt đồng hồ 24 giờ: vạch sáng tới giờ hiện tại, thói quen nằm đúng giờ, vòng trong là quota 7 ngày. Hai bên là số lớn và biểu đồ, cùng cách với trang Hệ thống.', d => {
+  const c = Math.round(d.cpu.at(-1)), g = Math.round(d.gpu.at(-1)), hl = lv(d.cpuC, 75, 95), l = lv(d.quota, 80, 95);
+  return `<div class="o"><div class="c">${k('CPU', `${d.cpuC}°`, c + '%', d.cpu, 100, lv(c, 60, 85), undefined, hl)}${k('GPU', '52°', g + '%', d.gpu, 100, lv(g, 60, 85))}${k('Điện', 'quạt 1.400', d.watts.at(-1).toFixed(1).replace('.', ',') + ' W', d.watts, 60)}${k('Bộ nhớ', '64 GB', d.ram + '%', wave(d.ram, 1.5, 20), 100, lv(d.ram, 80, 95))}</div>${dial(d)}
+  <div class="c">${k('Mạng', '↑ ' + fmtR(d.tx.at(-1)), '↓ ' + fmtR(d.rx.at(-1)), d.rx, Math.max(...d.rx))}${k('SSD', `trống ${d.diskFree} GB`, '3,0 MB/s', wave(2e6, 1e6, 4), 4e6)}${pic('Phiên Claude', d.waiting ? `! ${d.waiting} chờ bạn` : 'không phiên nào chờ', d.awake + ' đang thức', Array.from({ length: Math.min(d.awake, 10) }, (_, i) => `<rect x="${i * 20 + 1}" y="8" width="14" height="22" rx="3" fill="${i < d.waiting ? 'var(--warn)' : 'var(--c1)'}" opacity="${i < d.waiting ? 1 : .55}"/>`).join(''), d.waiting ? 'warn' : '')}${pic('Pin', 'cắm điện', d.bat + '%', `<rect x="1" y="8" width="188" height="20" rx="5" fill="none" stroke="var(--faint)"/><rect x="4" y="11" width="${182 * d.bat / 100}" height="14" rx="3" fill="var(--ok)"/><path d="M193 14v8" stroke="var(--faint)" stroke-width="3" stroke-linecap="round"/>`)}</div></div>
+  <div class="f"><span class="${l === 'ok' ? '' : l}">Quota 7 ngày <b>${d.quota}%</b>, ${d.quotaLine}</span><span>Cổng <b>${d.ports}</b></span><span class="${d.look ? 'warn' : ''}">${d.look ? `! ${d.look} cổng nên xem` : 'Không cổng nào cần xem'}</span><span>Sức khoẻ <b>${d.health ? '1 cần chú ý' : 'Ổn'}</b></span></div>`;
+});
+</script></body></html>
