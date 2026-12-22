@@ -382,15 +382,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var memory: MemoryInfo?
     var cpuHistory = History(capacity: 60) // 2 minutes at 2 s
     let dashboard = DashboardView()
-    // GPU load, temperatures and power (Stats/Sensors.swift): read off the main thread, only while the menu shows them.
+    // GPU load, temperatures and power (Stats/Sensors.swift): read off the main thread at every tick, panel open or
+    // not: about 1% of one core in all, and the charts already have their two minutes when the panel opens.
     lazy var sensors = SensorSampler()
     let sensorQueue = DispatchQueue(label: "devtools.sensors", qos: .utility)
+    var sensorsNow: SensorReading?, sensorsAt = -Double.infinity
+    var sensorHist: [String: [Double]] = [:], sensorHistAt = -Double.infinity   // the last 60 of each, for the charts
 
     func sampleSensors() {
         sensorQueue.async { [weak self] in
             guard let self else { return }
             let r = self.sensors.read()
-            DispatchQueue.main.async { self.dashboard.sensors = r }
+            DispatchQueue.main.async {
+                let now = ProcessInfo.processInfo.systemUptime
+                self.sensorsNow = r; self.sensorsAt = now
+                if now - self.sensorHistAt > self.statsInterval * 0.6 {   // an extra reading when the panel opens is not a step in time
+                    if now - self.sensorHistAt > 30 { self.sensorHist = [:] }
+                    self.sensorHistAt = now
+                    func mean(_ a: [Double]) -> Double? { a.isEmpty ? nil : a.reduce(0, +) / Double(a.count) }
+                    for (k, v) in ["e": mean(r.eCores), "p": mean(r.pCores), "gpu": r.gpu, "w": r.watts, "cpuC": r.chipC, "ram": self.memory?.usedPercent] {
+                        if let v { self.sensorHist[k] = ((self.sensorHist[k] ?? []) + [v]).suffix(60) }
+                    }
+                }
+                self.dashboard.sensors = r
+            }
         }
     }
 
@@ -1105,6 +1120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         lastTicks = Sampler.cpuTicks()
         refreshStats()
         restartStatsTimer()
+        sampleSensors()   // finds the sensors in the background, so the panel has temperatures the moment it opens
     }
 
     func restartStatsTimer() {
@@ -1142,7 +1158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         dashboard.cpu = cpu
         dashboard.cpuHistory = cpuHistory.values
         dashboard.memory = memory
-        if dashboard.window?.isVisible == true { sampleSensors() }
+        sampleSensors()
         updateStatusImage()
         feedBuddy()
         if popover.isShown { pushStatsToPage() }
@@ -1256,6 +1272,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                                    "band": w.band, "quality": q.rawValue, "bars": q.bars]
             }
             payload["net"] = netDict
+        }
+        if let r = sensorsNow {
+            var sd: [String: Any] = ["hist": sensorHist, "fans": r.fans, "eCores": r.eCores, "pCores": r.pCores]
+            for (k, v) in ["gpu": r.gpu, "gpuMHz": r.gpuMHz, "eMHz": r.eMHz, "pMHz": r.pMHz, "chipC": r.chipC, "gpuC": r.gpuC, "ssdC": r.ssdC,
+                           "watts": r.watts, "cpuW": r.cpuW, "gpuW": r.gpuW, "aneW": r.aneW, "ramW": r.ramW] { if let v { sd[k] = v } }
+            payload["sensors"] = sd
         }
         if let b = BatterySampler.read() {
             var bd: [String: Any] = ["percent": b.percent, "charging": b.charging, "onAC": b.onAC, "full": b.full]
@@ -1381,7 +1403,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
         sampleNetAndDiskIfStale()
+        sampleSensors()   // the base for load, clock and power; the second reading fills them in without waiting for a tick
         pushStatsToPage()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, self.popover.isShown else { return }
+            self.sampleSensors()
+            self.sensorQueue.async { DispatchQueue.main.async { if self.popover.isShown { self.pushStatsToPage() } } }
+        }
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(true)")
         web.evaluateJavaScript("window.clipFresh && clipFresh(); window.appLoad && appLoad()")
         popover.contentViewController?.view.window?.makeKey()
@@ -1675,7 +1703,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         w.evaluateJavaScript("window.__errs = []; addEventListener('error', e => __errs.push(e.message + ' @' + e.lineno + ' ' + (e.error?.stack || ''))); " +
                              "for (const n of ['setStats', 'nowPanelShown', 'setPublicIP']) { const f = window[n]; if (f) window[n] = (...a) => { try { return f(...a) } catch (err) { __errs.push(n + ': ' + err.message + ' ' + (err.stack || '').slice(0, 400)) } } } " +
                              "try { setTab('\(tab)'); nowPanelShown(true) } catch (err) { __errs.push('setTab: ' + err.message + ' ' + err.stack) }")
-        refreshStats(); pushStatsToPage()
+        refreshStats(); sampleSensors(); pushStatsToPage()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in sampleSensors() }   // load, clock and power need two readings
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [self] in
             refreshStats(); pushStatsToPage()
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {

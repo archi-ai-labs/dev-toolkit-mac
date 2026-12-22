@@ -2,25 +2,75 @@ import Foundation
 import IOKit
 
 // GPU load, temperatures and power on Apple silicon, read the way macmon and Stats read them: no sudo, no helper.
-// GPU load: IOReport "GPU Stats" residency. Temperatures: the PMU sensors behind IOHIDEventSystem.
-// Power: SMC key PSTR (whole Mac, watts). All private interfaces, so every reading is optional: a key or a
+// Load and clock: IOReport state residencies ("GPU Stats", "CPU Stats") with the clock tables the power manager lists in
+// the I/O registry. Power per part: IOReport "Energy Model". Temperatures: SMC keys Tp…, Te… (CPU) and Tg… (GPU), as macmon
+// does; the PMU sensors behind IOHIDEventSystem for the SSD, and for the chip where those keys are missing.
+// Whole Mac power and fans: SMC keys PSTR, F0Ac, F1Ac. All private interfaces, so every reading is optional: a key or a
 // function gone in a later macOS shows "–" instead of failing.
 
 struct SensorReading: Equatable {
     var gpu: Double?        // % busy since the previous reading
-    var chipC: Double?      // hottest SoC die sensor
-    var gpuC: Double?       // hottest GPU sensor
+    var chipC: Double?      // CPU cores, average of their sensors (hottest die sensor where the SMC has none)
+    var gpuC: Double?       // GPU, the same way
     var ssdC: Double?       // NAND
     var watts: Double?      // whole Mac
+    var gpuMHz: Double?     // average clock while busy
+    var eMHz: Double?       // efficiency cores
+    var pMHz: Double?       // performance cores
+    var cpuW: Double?       // power of each part of the chip
+    var gpuW: Double?
+    var aneW: Double?       // Neural Engine
+    var ramW: Double?
+    var eCores: [Double] = []   // % busy of each efficiency core, then of each performance core
+    var pCores: [Double] = []
+    var fans: [Double] = [] // rpm; 0 = standing still, empty = this Mac has none
 }
 
 enum SensorMath {
-    /// GPU busy share from the GPUPH state residencies over one interval: everything but the idle states.
+    /// Busy share of a GPU or a core from its state residencies over one interval: everything but the idle states.
     static func gpuBusy(_ states: [(name: String, residency: Int64)]) -> Double? {
         let total = states.reduce(Int64(0)) { $0 + max($1.residency, 0) }
         guard total > 0 else { return nil }
-        let idle = states.filter { ["IDLE", "OFF", "DOWN"].contains($0.name) }.reduce(Int64(0)) { $0 + max($1.residency, 0) }
+        let idle = states.filter { idleStates.contains($0.name) }.reduce(Int64(0)) { $0 + max($1.residency, 0) }
         return Double(total - idle) / Double(total) * 100
+    }
+
+    static let idleStates: Set = ["IDLE", "OFF", "DOWN"]
+
+    /// Average clock over the time a unit was busy: the n-th busy state runs at the n-th clock of the table.
+    /// A table that does not fit (a chip newer than this code) gives no value rather than a wrong one.
+    static func clock(_ states: [(name: String, residency: Int64)], table: [Double], exact: Bool) -> Double? {
+        let busy = states.filter { !idleStates.contains($0.name) }.map { max($0.residency, 0) }
+        guard !table.isEmpty, exact ? busy.count == table.count : busy.count >= table.count else { return nil }
+        guard !busy.dropFirst(table.count).contains(where: { $0 > 0 }) else { return nil }
+        let total = busy.reduce(0, +); guard total > 0 else { return nil }
+        return zip(busy, table).reduce(0) { $0 + Double($1.0) * $1.1 } / Double(total)
+    }
+
+    /// A "voltage-states" property: pairs of UInt32, clock first; Hz up to M3, kHz from M4. In MHz, unused rows dropped.
+    static func clockTable(_ data: Data) -> [Double] {
+        let raw = stride(from: 0, to: data.count - 7, by: 8).map { i in
+            data.subdata(in: i..<i + 4).withUnsafeBytes { Double($0.loadUnaligned(as: UInt32.self)) } }.filter { $0 > 0 }
+        let unit = (raw.max() ?? 0) >= 1e8 ? 1e6 : 1e3
+        return raw.map { $0 / unit }
+    }
+
+    /// Sensors of parts that are switched off read 0 or below: they do not count.
+    static func average(_ celsius: [Double]) -> Double? {
+        let ok = celsius.filter { (1...130).contains($0) }
+        return ok.isEmpty ? nil : ok.reduce(0, +) / Double(ok.count)
+    }
+
+    /// First index in 0..<count where `test` holds, for a list in order; `count` when none does.
+    static func firstIndex(_ count: Int, where test: (Int) -> Bool) -> Int {
+        var lo = 0, hi = count
+        while lo < hi { let mid = (lo + hi) / 2; if test(mid) { hi = mid } else { lo = mid + 1 } }
+        return lo
+    }
+
+    static func watts(_ energy: Int64, unit: String, seconds: Double) -> Double? {
+        guard seconds > 0, energy >= 0, let scale = ["mJ": 1e-3, "uJ": 1e-6, "nJ": 1e-9][unit.trimmingCharacters(in: .whitespaces)] else { return nil }
+        return Double(energy) * scale / seconds
     }
 
     static func isWanted(_ name: String) -> Bool {
@@ -39,27 +89,37 @@ enum SensorMath {
 }
 
 /// Keeps the IOReport subscription, the HID client and the SMC connection between readings. Create once, read
-/// while something shows the numbers: the first read has no GPU value (it needs two samples).
-/// GPU and power cost under 1 ms; temperatures about 25 ms, so they are read at most every `tempEvery` seconds.
+/// at a steady pace: the first read has no load, clock or power per part (they need two samples).
+/// Those cost a few ms; temperatures about 25 ms, so they are read at most every `tempEvery` seconds.
 /// Not thread-safe: call from one queue (the app uses a background one).
 final class SensorSampler {
-    private let gpu = GPUReport()
+    private let chip = ChipReport()
     private let hid = HIDTemps()
     private let smc = SMC()
     private var temps: (chip: Double?, gpu: Double?, ssd: Double?) = (nil, nil, nil)
     private var tempsAt = -Double.infinity
     var tempEvery: Double = 6
+    /// The fans this Mac has, found once: a Mac without fans has no such key.
+    private lazy var fanKeys = ["F0Ac", "F1Ac"].filter { smc?.float($0) != nil }
 
     func read(now: Double = ProcessInfo.processInfo.systemUptime) -> SensorReading {
-        if now - tempsAt >= tempEvery { temps = SensorMath.temps(hid?.read() ?? []); tempsAt = now }
-        return SensorReading(gpu: gpu?.busy(), chipC: temps.chip, gpuC: temps.gpu, ssdC: temps.ssd,
-                             watts: smc?.float("PSTR").flatMap { $0 > 0 && $0 < 1000 ? $0 : nil })
+        var r = chip?.read(now: now) ?? SensorReading()   // first: the temperature keys take half a second to find once
+        if now - tempsAt >= tempEvery {
+            temps = SensorMath.temps(hid?.read() ?? []); tempsAt = now
+            let t = smc?.temperatures() ?? []
+            temps.chip = SensorMath.average(t.filter { $0.key.hasPrefix("Tp") || $0.key.hasPrefix("Te") }.map(\.celsius)) ?? temps.chip
+            temps.gpu = SensorMath.average(t.filter { $0.key.hasPrefix("Tg") }.map(\.celsius)) ?? temps.gpu
+        }
+        (r.chipC, r.gpuC, r.ssdC) = (temps.chip, temps.gpu, temps.ssd)
+        r.watts = smc?.float("PSTR").flatMap { $0 > 0 && $0 < 1000 ? $0 : nil }
+        r.fans = fanKeys.compactMap { smc?.float($0) }.filter { (0...20000).contains($0) }
+        return r
     }
 }
 
 // MARK: IOReport (libIOReport.dylib, looked up at run time)
 
-private final class GPUReport {
+private final class ChipReport {
     private typealias CopyGroup = @convention(c) (CFString, CFString?, UInt64, UInt64, UInt64) -> Unmanaged<CFDictionary>?
     private typealias CreateSub = @convention(c) (UnsafeRawPointer?, CFMutableDictionary, UnsafeMutablePointer<Unmanaged<CFMutableDictionary>?>, UInt64, CFTypeRef?) -> OpaquePointer?
     private typealias Samples = @convention(c) (OpaquePointer, CFMutableDictionary, CFTypeRef?) -> Unmanaged<CFDictionary>?
@@ -68,10 +128,14 @@ private final class GPUReport {
     private typealias Count = @convention(c) (CFDictionary) -> Int32
     private typealias StateName = @convention(c) (CFDictionary, Int32) -> Unmanaged<CFString>?
     private typealias Residency = @convention(c) (CFDictionary, Int32) -> Int64
+    private typealias Merge = @convention(c) (CFMutableDictionary, CFDictionary, CFTypeRef?) -> Void
+    private typealias Whole = @convention(c) (CFDictionary, Int32) -> Int64
 
     private let samples: Samples, delta: Delta, name: Name, count: Count, stateName: StateName, residency: Residency
+    private let group: Name, unit: Name, whole: Whole
     private let subscription: OpaquePointer, channels: CFMutableDictionary
-    private var last: CFDictionary?
+    private var last: (sample: CFDictionary, at: Double)?
+    private let clocks = ChipReport.clockTables()
 
     init?() {
         guard let h = dlopen("/usr/lib/libIOReport.dylib", RTLD_NOW) else { return nil }
@@ -82,28 +146,77 @@ private final class GPUReport {
               let name = sym("IOReportChannelGetChannelName", Name.self), let count = sym("IOReportStateGetCount", Count.self),
               let stateName = sym("IOReportStateGetNameForIndex", StateName.self),
               let residency = sym("IOReportStateGetResidency", Residency.self),
-              let group = copyGroup("GPU Stats" as CFString, "GPU Performance States" as CFString, 0, 0, 0)?.takeRetainedValue(),
-              let wanted = CFDictionaryCreateMutableCopy(nil, 0, group) else { return nil }
+              let group = sym("IOReportChannelGetGroup", Name.self), let unit = sym("IOReportChannelGetUnitLabel", Name.self),
+              let whole = sym("IOReportSimpleGetIntegerValue", Whole.self),
+              let gpu = copyGroup("GPU Stats" as CFString, "GPU Performance States" as CFString, 0, 0, 0)?.takeRetainedValue(),
+              let wanted = CFDictionaryCreateMutableCopy(nil, 0, gpu) else { return nil }
+        if let merge = sym("IOReportMergeChannels", Merge.self) {
+            for (g, sub) in [("CPU Stats", "CPU Core Performance States" as CFString?), ("Energy Model", nil)] {
+                if let more = copyGroup(g as CFString, sub, 0, 0, 0)?.takeRetainedValue() { merge(wanted, more, nil) }
+            }
+        }
         var subscribed: Unmanaged<CFMutableDictionary>?
         guard let sub = createSub(nil, wanted, &subscribed, 0, nil), let channels = subscribed?.takeRetainedValue() else { return nil }
         (self.samples, self.delta, self.name, self.count, self.stateName, self.residency) = (samples, delta, name, count, stateName, residency)
+        (self.group, self.unit, self.whole) = (group, unit, whole)
         self.subscription = sub; self.channels = channels
     }
 
-    func busy() -> Double? {
-        guard let now = samples(subscription, channels, nil)?.takeRetainedValue() else { return nil }
-        defer { last = now }
-        guard let last, let d = delta(last, now, nil)?.takeRetainedValue() as NSDictionary?,
-              let items = d["IOReportChannels"] as? [NSDictionary] else { return nil }
-        for item in items {
-            let c = item as CFDictionary
-            guard (name(c)?.takeUnretainedValue() as String?) == "GPUPH" else { continue }
-            let states = (0..<max(count(c), 0)).map { i in
-                (name: stateName(c, i)?.takeUnretainedValue() as String? ?? "", residency: residency(c, i))
+    /// Clock tables (MHz) of the efficiency cores, the performance cores and the GPU.
+    private static func clockTables() -> (e: [Double], p: [Double], gpu: [Double]) {
+        var it: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("AppleARMIODevice"), &it) == KERN_SUCCESS else { return ([], [], []) }
+        defer { IOObjectRelease(it) }
+        while case let entry = IOIteratorNext(it), entry != 0 {
+            defer { IOObjectRelease(entry) }
+            var raw = [CChar](repeating: 0, count: 128)
+            guard IORegistryEntryGetName(entry, &raw) == KERN_SUCCESS, String(cString: raw) == "pmgr" else { continue }
+            func table(_ key: String) -> [Double] {
+                (IORegistryEntryCreateCFProperty(entry, key as CFString, nil, 0)?.takeRetainedValue() as? Data).map(SensorMath.clockTable) ?? []
             }
-            return SensorMath.gpuBusy(states)
+            return (table("voltage-states1-sram"), table("voltage-states5-sram"), table("voltage-states9"))
         }
-        return nil
+        return ([], [], [])
+    }
+
+    private func text(_ f: Name, _ c: CFDictionary) -> String { f(c)?.takeUnretainedValue() as String? ?? "" }
+    private func states(_ c: CFDictionary) -> [(name: String, residency: Int64)] {
+        (0..<max(count(c), 0)).map { i in (stateName(c, i)?.takeUnretainedValue() as String? ?? "", residency(c, i)) }
+    }
+    /// The cores of one kind added up, state by state.
+    private func add(_ a: inout [(name: String, residency: Int64)], _ b: [(name: String, residency: Int64)]) {
+        if a.isEmpty { a = b } else if a.count == b.count { for i in a.indices { a[i].residency += b[i].residency } }
+    }
+
+    func read(now: Double) -> SensorReading {
+        var r = SensorReading()
+        guard let sample = samples(subscription, channels, nil)?.takeRetainedValue() else { return r }
+        defer { last = (sample, now) }
+        guard let last, let d = delta(last.sample, sample, nil)?.takeRetainedValue() as NSDictionary?,
+              let items = d["IOReportChannels"] as? [NSDictionary] else { return r }
+        let seconds = now - last.at
+        var e: [(name: String, residency: Int64)] = [], p = e, eBusy: [String: Double] = [:], pBusy = eBusy
+        for item in items {
+            let c = item as CFDictionary, channel = text(name, c)
+            switch text(group, c) {
+            case "GPU Stats" where channel == "GPUPH":
+                let s = states(c); r.gpu = SensorMath.gpuBusy(s); r.gpuMHz = SensorMath.clock(s, table: clocks.gpu, exact: false)
+            case "CPU Stats":
+                let s = states(c)
+                if channel.contains("ECPU") { add(&e, s); eBusy[channel] = SensorMath.gpuBusy(s) }
+                else if channel.contains("PCPU") { add(&p, s); pBusy[channel] = SensorMath.gpuBusy(s) }
+            case "Energy Model":   // an Ultra has one channel per die: they add up
+                let part: WritableKeyPath<SensorReading, Double?>
+                if channel.hasSuffix("CPU Energy") { part = \.cpuW } else if channel.hasSuffix("GPU Energy") { part = \.gpuW }
+                else if channel.hasPrefix("ANE") { part = \.aneW } else if channel.hasPrefix("DRAM") { part = \.ramW } else { continue }
+                if let w = SensorMath.watts(whole(c, 0), unit: text(unit, c), seconds: seconds) { r[keyPath: part] = (r[keyPath: part] ?? 0) + w }
+            default: continue
+            }
+        }
+        r.eCores = eBusy.sorted { $0.key < $1.key }.map(\.value); r.pCores = pBusy.sorted { $0.key < $1.key }.map(\.value)
+        r.eMHz = SensorMath.clock(e, table: clocks.e, exact: true)
+        r.pMHz = SensorMath.clock(p, table: clocks.p, exact: true)
+        return r
     }
 }
 
@@ -189,5 +302,28 @@ private final class SMC {
         var read = Param(key: code, command: 5); read.info.size = info.size   // 5: read bytes
         guard let out = call(read) else { return nil }
         return Double(withUnsafeBytes(of: out.bytes) { $0.load(as: Float.self) })
+    }
+
+    /// The CPU and GPU temperature keys, found once. The SMC lists its keys in order, so the start of each group is
+    /// found by halving: some 50 calls instead of the 2,000 or more of walking the list.
+    private lazy var temperatureKeys: [String] = {
+        guard let out = read("#KEY", size: 4) else { return [] }
+        let total = min(Int(withUnsafeBytes(of: out.bytes) { UInt32(bigEndian: $0.load(as: UInt32.self)) }), 10_000)
+        func key(_ i: Int) -> UInt32? { call(Param(command: 8, data32: UInt32(i)))?.key }   // 8: key at index
+        return ["Te", "Tg", "Tp"].flatMap { group -> [String] in
+            let first = group.utf8.reduce(UInt32(0)) { $0 << 8 | UInt32($1) } << 16
+            var i = SensorMath.firstIndex(total) { key($0).map { $0 >= first } ?? false }, found: [String] = []
+            while i < total, let code = key(i), code >> 16 == first >> 16 {
+                let name = String(decoding: [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: code >> $0) }, as: UTF8.self)
+                if float(name) != nil { found.append(name) }
+                i += 1
+            }
+            return found
+        }
+    }()
+    func temperatures() -> [(key: String, celsius: Double)] { temperatureKeys.compactMap { k in float(k).map { (k, $0) } } }
+    private func read(_ key: String, size: UInt32) -> Param? {
+        var p = Param(key: key.utf8.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }, command: 5); p.info.size = size
+        return call(p)
     }
 }

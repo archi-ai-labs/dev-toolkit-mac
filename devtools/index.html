@@ -451,41 +451,36 @@ button.big.warn{color:var(--warn)}button.big.bad{color:var(--bad)}
 .tip ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:2px}
 .tip li{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px dashed var(--rule);padding:2px 0}
 .tip li span:last-child{font-family:var(--mono);color:var(--mute);text-align:right}
-.xray{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 10px 4px;margin:0 0 12px;
-  --alu1:#e3e6ea;--alu2:#c9cdd3;--alu-edge:#b3b8bf;--x-ok:#5CC487;--x-warn:#E8A94A;--x-bad:#FF7A6E;--x-up:#7FB0F0;--x-acc:#3FB8C1}
-@media (prefers-color-scheme:dark){.xray{--alu1:#4a4f57;--alu2:#33373d;--alu-edge:#5a6069}}
-.xray svg{display:block;width:100%;height:auto}
-.xray .xt{font:11px var(--sans);fill:var(--mute)}
-.xray .xt.in{fill:#c9ced6}
-.xray .xt.tiny{font-size:9.5px;fill:#8b93a0}
-.xray .xt.mono{font-family:var(--mono)}
-.xray .xt.tag{font:700 9px var(--mono);letter-spacing:.08em;fill:#c9ced6}
-.xray .xt.rate{font-size:12px;font-weight:600}
-.xray .xt.big{font:650 14px var(--mono);letter-spacing:-.02em}
-.xray .xp{cursor:pointer;transition:filter var(--dur-sm) var(--ease-std)}
+.xray{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px 12px 6px;margin:0 0 12px;
+  --alu1:#F3F5F7;--alu2:#B9BFC7;--alu-edge:#A3AAB3;--x-ok:#4FB981;--x-warn:#D98E1F;--x-bad:#E5564A;--x-a:#1FA3AE;--x-b:#8B7CF0;--x-c:#D565A0;--x-lead:var(--faint);--x-box:color-mix(in srgb,var(--ink) 4%,transparent)}
+@media (prefers-color-scheme:dark){.xray{--alu1:#7A838D;--alu2:#3A4149;--alu-edge:#6B747E;--x-ok:#5CC487;--x-warn:#E8A94A;--x-bad:#FF7A6E}}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .xray{background:none;border:0;padding:0;--alu1:#A9B2BB;--alu2:#4A525B;--alu-edge:#8A939D;--x-ok:#5CC487;--x-warn:#E8A94A;--x-bad:#FF7A6E;--x-box:var(--surface)}
+.xray svg{display:block;width:100%;height:auto;overflow:visible}
+.xray .xt{font:11.5px -apple-system,system-ui,sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}
+.xray .xt.in{font-size:9px;font-weight:600;letter-spacing:.02em;fill:#D5DAE0}
+.xray .xt.plate{font-size:15px;letter-spacing:.01em}
+.xray .xp{cursor:pointer;transition:opacity var(--dur-md) var(--ease-std),filter var(--dur-md) var(--ease-std)}
+.xray .tp{fill:#0E1114;fill-opacity:.88;stroke:#59626C;stroke-width:.7}
+.xray .tpt{font-size:9.5px;font-weight:600;fill:#E6EAEE}
+.xray .cbox{fill:var(--x-box);stroke-width:1.2;transition:fill var(--dur-sm) var(--ease-std)}
 .xray .ctitle{font-size:13px;font-weight:600;fill:var(--ink)}
-.xray .clv{font-size:11.5px;font-weight:650}
-.xray .cbig{font:650 20px var(--mono);letter-spacing:-.03em}
-.xray .csub{font-size:11.5px;fill:var(--mute)}
-.xray .csub .cv{fill:var(--ink);font:600 10.5px var(--mono);letter-spacing:-.04em}
-.xray .csub .cdot{fill:var(--mute);opacity:.6}
-.xray .xbg-dot{opacity:.4;animation:xBgDot .8s var(--ease-in) backwards}   /* illustration-plays-once: decoration, no data */
-@keyframes xBgDot{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){.xray .xbg-dot{animation:none}}
-.xray .co:hover rect{filter:none}
-.xray .xp{transition:opacity var(--dur-md) var(--ease-std),filter var(--dur-md) var(--ease-std)}
-.xray svg.hov .xp:not(.hl){opacity:.28}
-.xray svg.hov .xp.hl{animation:xHl 1.4s ease-in-out infinite}
-@keyframes xHl{0%,100%{filter:drop-shadow(0 0 2px rgb(255 255 255 / .35)) brightness(1.1)}50%{filter:drop-shadow(0 0 8px rgb(255 255 255 / .75)) brightness(1.3)}}
-.xray .lead{transition:stroke-width var(--dur-md) var(--ease-std)}
-.xray svg.hov .xp.hl .lead{stroke-width:2.2;stroke-dasharray:5 4;animation:xLead .6s linear infinite}
-@keyframes xLead{to{stroke-dashoffset:-9}}
-@media (prefers-reduced-motion:reduce){.xray svg.hov .xp.hl,.xray svg.hov .xp.hl .lead{animation:none}}
-.xray .xp.sel{filter:drop-shadow(0 0 5px rgb(255 255 255 / .55)) brightness(1.15)}
-.xray [data-part]{cursor:pointer}
-.xray-legend{display:flex;gap:14px;align-items:center;font-size:11.5px;color:var(--mute);padding:2px 4px 4px;flex-wrap:wrap}
-.xray-legend span{display:inline-flex;align-items:center;gap:5px}
-.xray-legend em{margin-left:auto;font-style:normal}
+.xray .clv{font-weight:650}
+.xray .cbig{font-size:26px;font-weight:600;letter-spacing:-.02em;fill:var(--ink)}
+.xray .cmid{font-size:16px;font-weight:600;letter-spacing:-.02em;fill:var(--ink)}
+.xray .cval{font-weight:600;fill:var(--ink)}
+.xray .grid{stroke:var(--ink);stroke-opacity:.22;stroke-width:1;fill:none}
+.xray .grid.soft{stroke-opacity:.08}
+.xray .track{stroke:color-mix(in srgb,var(--ink) 11%,transparent)}
+.xray .slot{fill:color-mix(in srgb,var(--ink) 9%,transparent)}
+.xray .ring{stroke:var(--surface);stroke-width:2}
+html[data-theme=smoke] .xray .ring{stroke:#2A3138}
+.xray svg.hov .xp:not(.hl){opacity:.4}
+.xray svg.hov .xp.hl:not(.co){filter:drop-shadow(0 0 6px rgb(255 255 255 / .45)) brightness(1.15)}
+.xray .co:hover .cbox{fill:color-mix(in srgb,var(--ink) 9%,transparent)}
+.xray .co:focus{outline:none}
+.xray .co:focus-visible .cbox{stroke:var(--acc);stroke-width:2}
+.xray .co.sel .cbox{stroke:var(--acc)}
+.xray .xp.sel:not(.co){filter:drop-shadow(0 0 5px rgb(255 255 255 / .5)) brightness(1.12)}
 /* only the drawing by default; clicking a part shows that part's card */
 #sys .sys-grid{grid-template-columns:1fr}
 #sys .sys-grid .card{display:none}
@@ -1597,7 +1592,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .curl-note{margin:8px 0 0}
 
 /* ---------- the pages outside Dev, slimmer (DESIGN.md, 22/12) ---------- */
-.st{display:none}
 .kset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0}
 .kset>.card:first-child{grid-column:1/-1}
 .kset .card-h{margin:0;color:var(--ink)}
@@ -1642,8 +1636,8 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   /* Every page inside, drawn one way (DESIGN.md, 22/12): ink headers with no pattern, borderless cards at one corner and
      one edge, one kind of title, tab bar and empty box. Colour only says a state. */
-  & .xray .hud, & .tool>h2>.chip, & .card[data-lv=ok]::before {display:none}
-  & :is(.tool,.card,.set-block,.xray,.nt-list,.nt-tip,.nt-grid,.nt-empty,.nt-tile,.ports-list,.dev-out,.clip-list,.clip-pv,.vault-list,.ai-scene-box) {border:0;border-radius:var(--r-card)}
+  & .tool>h2>.chip, & .card[data-lv=ok]::before {display:none}
+  & :is(.tool,.card,.set-block,.nt-list,.nt-tip,.nt-grid,.nt-empty,.nt-tile,.ports-list,.dev-out,.clip-list,.clip-pv,.vault-list,.ai-scene-box) {border:0;border-radius:var(--r-card)}
   & .ai-node {border-color:transparent;padding:10px 12px}
   & .ai-node.sel {border-color:var(--acc)}
   & .ai-node[data-plugged="0"] {border-color:var(--line)}
@@ -1651,31 +1645,9 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   & :is(.tool>h2,.card-h,.set-block h2,.ai-grp) {font-size:14px;font-weight:600;letter-spacing:0;color:var(--ink)}
   & .jtabs {padding:3px;border-radius:var(--r-ctrl)}
   & .jtabs button {height:26px;padding:0 11px;font-size:12.5px;border-radius:7px}
-  & .xray :is(.cbig,.big) {font-family:var(--sans);font-weight:600;letter-spacing:-.01em}
-  & .xray .csub .cv {font:600 11px var(--sans);letter-spacing:0}
   & .nt {max-width:none}
   & .pr .port {font-family:var(--sans)}
   & :is(.hl-alert,.hl-watch li[data-lv=warn],.hl-watch li[data-lv=bad]) .ic {color:#15181B}   /* the see-through surface colour vanished on the amber dot */
-  /* System: tiles in place of the drawing */
-  & .xray {display:none}
-  & .st {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:0 0 12px}
-  & .st-t {grid-column:span 2;display:flex;flex-direction:column;gap:2px;min-width:0;height:176px;padding:14px 16px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:0;border-radius:var(--r-card);cursor:pointer;overflow:hidden;transition:background var(--dur-sm) var(--ease-std)}
-  & .st-t:nth-child(-n+2), & .st:not(:has(>:nth-child(5))) .st-t {grid-column:span 3}
-  & .st-t:nth-child(-n+2) {height:208px}
-  & .st-t:hover {background:color-mix(in srgb,var(--ink) 6%,var(--surface))}
-  & .st-t:focus-visible {outline:2px solid var(--acc);outline-offset:2px}
-  & .st-t[aria-expanded=true] {box-shadow:inset 0 0 0 1.5px var(--acc)}
-  & .st-h {display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:var(--mute)}
-  & .st-h em {margin-left:auto;font-style:normal;font-weight:600;font-size:12px}
-  & .st-t[data-lv=warn] em {color:var(--warn)}
-  & .st-t[data-lv=bad] em {color:var(--bad)}
-  & .st-t b {margin-top:6px;font:600 30px/1.2 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-  & .st-t:nth-child(-n+2) b {font-size:38px}
-  & .st-t small {margin-left:5px;font:500 14px var(--sans);letter-spacing:0;color:var(--mute)}
-  & .st-l {font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-  & .st-t .spark {margin-top:auto;height:40px}
-  & .st-t:nth-child(-n+2) .spark {height:58px}
-  & .st-t .meter {margin-top:auto;height:6px}
 }
 </style>
 </head>
@@ -2544,11 +2516,10 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   </section>
 </main>
 <main id="sys" class="view page">
-  <section class="hero pg" id="h-sys"><div class="hero-top"><button class="pill" id="sysAll" hidden></button></div><h1><b>System</b></h1><div class="hero-sub"><span class="hc" id="sysHost"></span></div></section>
-  <div class="st" id="sysTiles" data-no-tr></div>
+  <section class="hero pg" id="h-sys"><div class="hero-top"><button class="pill" id="sysAll" hidden></button><div class="seg" id="sysView" role="group" aria-label="View" hidden><button type="button" data-v="nums">Metrics</button><button type="button" data-v="mac">Drawing</button></div></div><h1><b>System</b></h1><div class="hero-sub"><span class="hc" id="sysHost"></span></div></section>
   <section class="xray" aria-label="Your Mac, drawn from live measurements">
-    <svg id="xr" viewBox="0 0 760 412" role="img" aria-label="The Mac's CPU, memory, disk and Wi-Fi"></svg>
-    <div class="xray-legend"><span><span class="dot ok"></span>Normal</span><span><span class="dot warn"></span>Needs attention</span><span><span class="dot bad"></span>Critical</span><em>Click the chip, RAM, SSD, battery or Wi-Fi signal for details</em></div>
+    <svg id="xr" viewBox="0 0 764 490" role="group" aria-label="The Mac's CPU, memory, disk and Wi-Fi"></svg>
+    <svg id="xm" viewBox="0 0 764 490" role="group" aria-label="Every metric of this Mac" hidden></svg>
   </section>
   <div class="sys-grid">
     <section class="card" id="cCpu"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
@@ -2556,7 +2527,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <svg class="spark" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="meter"></div>
       <div class="legend"></div>
-      <div class="note"><button class="mx" data-m="load" data-load></button></div>
+      <div class="note"><button class="mx" data-m="load" data-load></button><button class="mx" data-heat data-m="chipt" hidden></button></div>
     </section>
     <section class="card" id="cRam"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
       <div class="card-h"><svg viewBox="0 0 16 16"><rect x="1.75" y="4.5" width="12.5" height="7" rx="1.25"/><path d="M4.5 7v2M7 7v2M9.5 7v2M12 7v2M4 11.5v2M12 11.5v2"/></svg>Memory<button class="pill" data-pill></button><button class="big mx" data-m="mem" data-big></button></div>
@@ -3120,7 +3091,9 @@ const VI_STATIC = {
   "Claude Haiku": "Claude Haiku",
   "Clear": "Xoá",
   "Clear when the Mac locks": "Xoá khi khoá máy",
-  "Click the chip, RAM, SSD, battery or Wi-Fi signal for details": "Bấm vào chip, RAM, SSD, pin hoặc sóng Wi-Fi để xem chi tiết",
+  "Drawing": "Hình máy",
+  "Metrics": "Chỉ số",
+  "Every metric of this Mac": "Mọi chỉ số của máy",
   "Click to copy": "Bấm để sao chép",
   "Clip": "Kho",
   "Clipboard settings": "Cài đặt kho",
@@ -8152,6 +8125,17 @@ const M = {
     todo: { ok: L('Nothing to do.', 'Không cần làm gì.'), warn: L('Put the Mac somewhere with airflow and reduce heavy work while charging.', 'Kê máy chỗ thoáng, giảm việc nặng khi đang sạc.'),
             bad: L('Unplug the charger, close heavy apps and let the Mac cool down somewhere with airflow.', 'Rút sạc, đóng app nặng, để máy nguội ở chỗ thoáng.') },
   },
+  chipt: {
+    title: 'CPU temperature', vi: L('CPU temperature', 'Nhiệt độ CPU'), dir: 'up', warn: 95, bad: 105, min: 20, max: 115, unit: '°C',
+    get: s => s.sensors?.chipC ?? null, fmt: v => Math.round(v) + ' °C',
+    detail: s => [s.sensors.gpuC != null && `GPU ${Math.round(s.sensors.gpuC)} °C`, s.sensors.watts != null && L(`whole Mac ${xrW(s.sensors.watts)}`, `cả máy ${xrW(s.sensors.watts)}`)].filter(Boolean).join(' · '),
+    what: L('Average of the temperature sensors in the CPU cores. Apple chips are built to run hot: 70 to 95 °C under heavy work is normal.', 'Trung bình các cảm biến nhiệt trong nhân CPU. Chip Apple chịu nóng tốt: 70 đến 95 °C khi làm việc nặng là bình thường.'),
+    why: { ok: L('The chip has room to run at full speed.', 'Chip còn mát, chạy được hết tốc độ.'),
+           warn: L('The chip is near its limit: the fans speed up, and macOS may lower the clock a little.', 'Chip gần tới giới hạn: quạt quay nhanh hơn, macOS có thể hạ xung nhịp một chút.'),
+           bad: L('The chip is at its limit: macOS lowers the clock to protect it, so everything runs slower.', 'Chip chạm giới hạn: macOS hạ xung nhịp để bảo vệ chip, nên mọi thứ chạy chậm lại.') },
+    todo: { ok: L('Nothing to do.', 'Không cần làm gì.'), warn: L('Fine for a short while. If it lasts, leave space around the vents and close heavy apps.', 'Nóng một lúc thì không sao. Nếu kéo dài, chừa khoảng trống quanh khe gió và đóng bớt app nặng.'),
+            bad: L('Close the heaviest app, move the Mac off soft surfaces and make sure the vents are clear.', 'Đóng app nặng nhất, không để máy trên chăn nệm, kiểm tra khe gió có bị che không.') },
+  },
   // Informational: no good/bad, just what it is and how to read it.
   traffic: {
     title: 'Network traffic', vi: L('Network traffic', 'Lưu lượng mạng'), info: true,
@@ -8274,7 +8258,7 @@ function openTip(key, anchor) {
   t.querySelector('.tip-x').onclick = closeTip;
 }
 function closeTip() { SYS.open = null; SYS.anchor = null; const t = $('#tip'); leave(t, () => { t.hidden = true }) }
-const METRIC_CARD = { cpu: 'cCpu', load: 'cCpu', pressure: 'cRam', mem: 'cRam', compressed: 'cRam', swap: 'cRam',
+const METRIC_CARD = { chipt: 'cCpu', cpu: 'cCpu', load: 'cCpu', pressure: 'cRam', mem: 'cRam', compressed: 'cRam', swap: 'cRam',
   rssi: 'cNet', snr: 'cNet', link: 'cNet', traffic: 'cNet', disk: 'cDisk', smart: 'cDisk', diskio: 'cDisk',
   batt: 'cBat', bhealth: 'cBat', btemp: 'cBat' };
 let cardSeq = 0;
@@ -8283,7 +8267,7 @@ function showCard(id) {
   const prev = SYS.card, seq = ++cardSeq;
   SYS.card = SYS.card === id ? null : id;
   document.querySelectorAll('#xr .xp').forEach(g => g.classList.toggle('sel', PART_CARD[g.dataset.part] === SYS.card));
-  document.querySelectorAll('#sysTiles [data-card]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.card === SYS.card)));
+  document.querySelectorAll('#xr .co[role]').forEach(b => b.setAttribute('aria-expanded', String(PART_CARD[b.dataset.part] === SYS.card)));
   const apply = () => {
     if (seq !== cardSeq) return;
     if (SYS.card) $('#sys').dataset.card = SYS.card; else delete $('#sys').dataset.card;
@@ -8299,13 +8283,15 @@ function xrHover(card) {
 }
 $('#xr').addEventListener('pointerover', e => { const p = e.target.closest('[data-part]'); xrHover(p ? PART_CARD[p.dataset.part] : null) });
 $('#xr').addEventListener('pointerleave', () => xrHover(null));
+$('#xr').addEventListener('keydown', e => { const g = e.target.closest('.co[role]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); xrOpen(g.dataset.part) } });
+/* GPU and power have no card of their own: all their numbers are in Metrics. */
+function xrOpen(part) { if (PART_CARD[part] !== 'nums') return showCard(PART_CARD[part]); sysViewSet(true); $('#sysView [data-v=nums]').focus() }
 $('#sys').addEventListener('click', e => {
   if (e.target.closest('#tip') || e.target.closest('#pubBtn')) return;
-  if (e.target.closest('[data-close]')) { const id = SYS.card; showCard(null); return void $(`#sysTiles [data-card=${id}]`)?.focus() }
-  const t = e.target.closest('#sysTiles [data-card]'); if (t) return showCard(t.dataset.card);
+  if (e.target.closest('[data-close]')) { const id = SYS.card; showCard(null); return void $(`#xr .co[aria-controls=${id}]`)?.focus() }
   const part = e.target.closest('#xr [data-part]');
-  if (part) { e.preventDefault(); return PART_CARD[part.dataset.part] ? showCard(PART_CARD[part.dataset.part]) : undefined }
-  if (e.target.closest('#sysAll')) { e.preventDefault(); return showCard(METRIC_CARD[$('#sysAll').dataset.m] || 'cCpu') }
+  if (part) { e.preventDefault(); return PART_CARD[part.dataset.part] ? xrOpen(part.dataset.part) : undefined }
+  if (e.target.closest('#sysAll')) { e.preventDefault(); if (sysNums) sysViewSet(false); return showCard(METRIC_CARD[$('#sysAll').dataset.m] || 'cCpu') }
   const el = e.target.closest('[data-m]');
   if (!el) return closeTip();
   e.preventDefault();
@@ -8315,14 +8301,15 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (
 $('#content').addEventListener('scroll', () => SYS.open && placeTip(), { passive: true });
 
 
-/* ---------- X-ray MacBook: the inside of the machine, drawn and animated from the live numbers ----------
-   Layout follows a 14" MacBook Pro bottom case: fans left and right, logic board between them with the
-   M1-family package (CPU die + unified RAM), SSD NAND below it, Wi-Fi chip wired to the antennas in the
-   hinge, six battery cells along the bottom. Every motion maps to a reading:
-   core tiles = per-core load · package pulse = total CPU · RAM dies = memory used · blocks RAM→SSD = swap ·
-   SSD bar + R/W LEDs = disk used / read-write rate · arcs = Wi-Fi bars · dots on the two air paths =
-   download (router → Mac) and upload (Mac → router) · cells = battery charge, sweep while charging.
-   Clicking a part shows its detail card under the drawing. Fans are drawn but not animated: there is no fan reading. */
+/* ---------- X-ray Mac: the inside of the machine, drawn and animated from the live numbers ----------
+   Layout follows a MacBook Pro with its bottom case off: fans left and right, logic board between them with the
+   M-series package (CPU die, unified memory at both sides), flash chips below it, antennas in the hinge, six battery
+   cells along the bottom. Every motion maps to a reading:
+   core tiles = per-core load · halo behind the chip = total CPU · memory chips = memory used · blocks memory→SSD = swap ·
+   line and lights on the SSD = disk used / read and write · arcs = Wi-Fi bars · dots on the two air paths =
+   download (router → Mac) and upload (Mac → router) · battery cells = charge, breathing while charging ·
+   small tiles on the die = GPU load · fans = their rpm, slowed down · pins = temperatures where they are measured.
+   Clicking a part or its readout shows its detail card under the drawing, or Metrics for GPU and power. */
 const XR = { built: false, S: null, raf: 0, last: 0, t: 0, off: { ssd: 0, rf: 0 }, pk: [], sw: [] };
 const XNS = 'http://www.w3.org/2000/svg';
 const xel = (tag, attrs = {}, parent) => { const e = document.createElementNS(XNS, tag);
@@ -8331,304 +8318,361 @@ const XC = l => l === 'bad' ? 'var(--x-bad)' : l === 'warn' ? 'var(--x-warn)' : 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const machineKindOf = s => s.machine?.kind || (s.battery ? 'laptop' : 'mini');
 const KIND_NAME = { laptop: 'MacBook', mini: 'Mac mini', studio: 'Mac Studio', imac: 'iMac', pro: 'Mac Pro' };
-const PART_CARD = { cpu: 'cCpu', ram: 'cRam', swap: 'cRam', ssd: 'cDisk', net: 'cNet', bat: 'cBat' };
+const PART_CARD = { gpu: 'nums', pow: 'nums', cpu: 'cCpu', ram: 'cRam', swap: 'cRam', ssd: 'cDisk', net: 'cNet', bat: 'cBat' };
 
+/* The scene is 764 × 490 at 1:1. The machine sits in the middle and is drawn in its own coordinates (XR_AT); one readout
+   per part stands at the sides, in line with the part it names, and shows that part's numbers as a chart. */
+const XR_AT = 'translate(382 36) scale(.9) translate(-382 -92)';
 function xrBuild(s) {
-  const svg = $('#xr'); svg.replaceChildren();
+  const root = $('#xr'); root.replaceChildren(); XR.pk = []; XR.sw = [];
+  XR.strip = xel('g', {}, root); const svg = xel('g', { transform: 'translate(0 44)' }, root);
   const defs = xel('defs', {}, svg);
   const lg = (id, stops, x2 = 0, y2 = 1) => { const g = xel('linearGradient', { id, x1: 0, y1: 0, x2, y2 }, defs);
     stops.forEach(([o, c, op = 1]) => xel('stop', { offset: o, 'stop-color': c, 'stop-opacity': op }, g)) };
-  lg('xAlu', [[0, 'var(--alu1)'], [1, 'var(--alu2)']]);
-  lg('xPcb', [[0, '#173a2d'], [1, '#0f2a20']]);
-  lg('xDie', [[0, '#3b4048'], [1, '#262a30']]);
-  lg('xCell', [[0, '#2c3038'], [1, '#22252b']], 1, 0);
-  lg('xSheen', [[0, '#fff', 0], [.5, '#fff', .35], [1, '#fff', 0]], 1, 0);
-  const mk = (id, color) => { const m = xel('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
-    xel('path', { d: 'M1 1L9 5L1 9', fill: 'none', stroke: color, 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, m) };
-  mk('xArDown', 'var(--x-ok)'); mk('xArUp', 'var(--x-up)');
-
-  // ---- background: faint grid fading out at the edges, a soft glow behind the machine, a few circuit traces ----
-  const pat = xel('pattern', { id: 'xGrid', width: 20, height: 20, patternUnits: 'userSpaceOnUse' }, defs);
-  xel('path', { d: 'M20 0H0V20', fill: 'none', stroke: 'var(--line)', 'stroke-width': .6 }, pat);
-  xel('circle', { cx: 0, cy: 0, r: 1.1, fill: 'var(--line)' }, pat);
   const rg = (id, stops) => { const g = xel('radialGradient', { id, cx: .5, cy: .5, r: .5 }, defs);
     stops.forEach(([o, c, op]) => xel('stop', { offset: o, 'stop-color': c, 'stop-opacity': op }, g)) };
-  rg('xFade', [[0, '#fff', 1], [.65, '#fff', .55], [1, '#fff', 0]]);
-  rg('xGlow', [[0, 'var(--x-acc)', .08], [.6, 'var(--x-acc)', .025], [1, 'var(--x-acc)', 0]]);
-  const fm = xel('mask', { id: 'xFadeM' }, defs);
-  xel('rect', { x: 0, y: 0, width: 760, height: 412, fill: 'url(#xFade)' }, fm);
-  const bg = xel('g', { 'pointer-events': 'none' }, svg);
-  xel('rect', { x: 0, y: 0, width: 760, height: 412, fill: 'url(#xGrid)', mask: 'url(#xFadeM)', opacity: .4 }, bg);
-  xel('ellipse', { cx: 380, cy: 236, rx: 300, ry: 210, fill: 'url(#xGlow)' }, bg);
-  const ct = xel('g', { fill: 'none', stroke: 'var(--x-acc)', 'stroke-width': 1, opacity: .1 }, bg);
-  [['M14 40 H80 L100 60 H150', 150, 60], ['M14 96 H56 L72 80 H130', 130, 80], ['M40 120 V112 L52 100 H96', 96, 100],
-   ['M18 262 H70 L84 276 H140', 140, 276], ['M40 296 H110 L120 286', 120, 286], ['M746 376 H700 L684 392 H620', 620, 392],
-   ['M600 124 H650 L664 110 H740', 740, 110], ['M610 236 H700 L712 226 H746', 746, 226]]
-    .forEach(([d, x, y], i) => {
-      xel('path', { d }, ct);
-      xel('circle', { cx: x, cy: y, r: 2.4, fill: 'var(--x-acc)', stroke: 'none', class: 'xbg-dot', style: `animation-delay:${((i * .7) % 3.2) / 8}s` }, ct);
-    });
+  lg('xAlu', [[0, 'var(--alu1)'], [1, 'var(--alu2)']], 1, 1);
+  lg('xIn', [[0, '#23282E'], [1, '#121518']]);
+  lg('xPcb', [[0, '#1C3438'], [1, '#13242A']], 1, 1);
+  lg('xDie', [[0, '#3A424B'], [1, '#22272D']], 1, 1);
+  lg('xPkg', [[0, '#4A525C'], [1, '#2C3239']], 1, 1);
+  lg('xCell', [[0, '#2B3138'], [1, '#1B1F24']]);
+  lg('xSheen', [[0, '#fff', .13], [.45, '#fff', .02], [1, '#fff', 0]], 1, 1);
+  lg('xFade', [[0, 'var(--x-a)', .38], [1, 'var(--x-a)', 0]]);
+  const bl = (id, c) => lg(id, [[0, c, .82], [1, c, .42]]);
+  bl('xBatOk', 'var(--x-ok)'); bl('xBatWarn', 'var(--x-warn)'); bl('xBatBad', 'var(--x-bad)');
+  rg('xHalo', [[0, 'var(--x-a)', .55], [.55, 'var(--x-a)', .16], [1, 'var(--x-a)', 0]]);
+  rg('xFloor', [[0, '#000', .34], [.7, '#000', .12], [1, '#000', 0]]);
 
-  // ---- the machine, scaled into the middle; readings sit in callouts on both sides ----
-  // case by form factor: laptop (hinge + battery), iMac (screen + chin), box desktops (ports on the back edge)
-  const kind = XR.kind = machineKindOf(s), box = kind === 'mini' || kind === 'studio' || kind === 'pro';
-  const inner = xel('g', { transform: 'translate(186 70) scale(1.26) translate(-140 -70)' }, svg);
-  xel('rect', { x: 140, y: 70, width: 308, height: 262, rx: box ? 44 : kind === 'imac' ? 14 : 26, fill: 'url(#xAlu)', stroke: 'var(--alu-edge)', 'stroke-width': .9 }, inner);
-  if (kind === 'imac') xel('rect', { x: 150, y: 80, width: 288, height: 202, rx: 6, fill: '#16191d', stroke: '#0c0e10' }, inner); // screen; chin below
-  else xel('rect', { x: 150, y: 82, width: 288, height: 240, rx: box ? 34 : 18, fill: '#16191d', stroke: '#0c0e10' }, inner);
+  // ---- the machine: laptop (hinge + battery), iMac (chin), box desktops (rounder, ports on the back edge) ----
+  const kind = XR.kind = machineKindOf(s), box = kind === 'mini' || kind === 'studio' || kind === 'pro', laptop = kind === 'laptop';
+  xel('ellipse', { cx: 382, cy: 300, rx: 196, ry: 13, fill: 'url(#xFloor)' }, svg);
+  const inner = xel('g', { transform: XR_AT }, svg);
+  const R = box ? 54 : 24;
+  xel('rect', { x: 187, y: 92, width: 390, height: 286, rx: R, fill: 'url(#xAlu)', stroke: 'var(--alu-edge)', 'stroke-width': .8 }, inner);
+  xel('rect', { x: 194, y: 99, width: 376, height: 272, rx: R - 6, fill: 'url(#xIn)', stroke: '#000', 'stroke-opacity': .5, 'stroke-width': 1 }, inner);
+  xel('rect', { x: 194.8, y: 99.8, width: 374.4, height: 270.4, rx: R - 7, fill: 'none', stroke: '#fff', 'stroke-opacity': .07 }, inner);
+  // screws in the corners
+  const c0 = box ? 224 : 207, c1 = 764 - c0;
+  [[c0, 112], [c1, 112], [c0, 358], [c1, 358]].forEach(([cx, cy]) => { xel('circle', { cx, cy, r: 3, fill: '#0D0F11', stroke: '#4A525C', 'stroke-width': .8 }, inner); xel('path', { d: `M${cx - 1.4} ${cy}h2.8M${cx} ${cy - 1.4}v2.8`, stroke: '#6B747E', 'stroke-width': .6 }, inner) });
 
-  // logic board
-  xel('path', { d: 'M190 96 H398 Q408 96 408 106 V262 Q408 272 398 272 H190 Q180 272 180 262 V106 Q180 96 190 96Z', fill: 'url(#xPcb)', stroke: '#2a5444', 'stroke-width': 1.2 }, inner);
-  const tr = xel('g', { stroke: '#2b5d49', 'stroke-width': 1, fill: 'none', opacity: .8 }, inner);
-  ['M190 120 H226', 'M190 140 H226', 'M352 118 H398', 'M352 136 H380 V104', 'M196 250 H226', 'M372 250 H400', 'M200 106 V128', 'M388 230 V262'].forEach(d => xel('path', { d }, tr));
-  for (let i = 0; i < 14; i++) xel('rect', { x: 192 + (i % 7) * 4.2, y: 228 + Math.floor(i / 7) * 6, width: 2.4, height: 3.4, rx: .6, fill: '#c9a24a', opacity: .55 }, inner); // caps
-
-  // animated traces: package → SSD (disk I/O), Wi-Fi chip → antenna (network)
-  XR.trSsd = xel('path', { d: 'M294 214 V226', stroke: 'var(--x-acc)', 'stroke-width': 2.4, 'stroke-dasharray': '3 4', fill: 'none' }, inner);
-  XR.trRf = xel('path', { d: 'M372 104 V90 H318', stroke: 'var(--x-acc)', 'stroke-width': 2, 'stroke-dasharray': '3 4', fill: 'none' }, inner);
-
-  // hinge + antenna
-  if (kind === 'laptop') xel('rect', { x: 178, y: 73, width: 232, height: 8, rx: 4, fill: '#0e1013', stroke: '#2b2f35', 'stroke-width': .8 }, inner); // hinge: inside the straight top edge
-  if (box) { // rear I/O: power, Ethernet, HDMI, USB-A, USB-C (either side of the antenna window)
-    const port = (x, w, h = 6, rx = 2) => xel('rect', { x, y: 76 - h / 2 + 1, width: w, height: h, rx, fill: '#0e1013', stroke: '#3a4048', 'stroke-width': .8 }, inner);
-    xel('circle', { cx: 192, cy: 77, r: 4, fill: '#0e1013', stroke: '#3a4048', 'stroke-width': .8 }, inner);
-    port(206, 16, 9, 1.5); port(230, 18, 6, 1.5); port(254, 12, 5, 1);
-    port(330, 12, 5, 2.5); port(348, 12, 5, 2.5); port(366, 12, 5, 2.5); port(390, 12, 5, 1);
+  // fans: they turn at the pace of their reading. A MacBook Air has none.
+  XR.fans = [];
+  if (!/Air/.test(s.machine?.name || '')) for (const cx of [247, 517]) {
+    const f = xel('g', { 'pointer-events': 'none' }, inner);
+    xel('circle', { cx, cy: 170, r: 41, fill: '#0E1114', stroke: '#343B43', 'stroke-width': 1.2 }, f);
+    const blades = xel('g', {}, f); XR.fans.push({ g: blades, cx, a: 0 });
+    xel('path', { d: Array.from({ length: 31 }, (_, i) => { const a = i * Math.PI * 2 / 31, p = (r, o) => `${(cx + r * Math.cos(a + o)).toFixed(1)} ${(170 + r * Math.sin(a + o)).toFixed(1)}`; return `M${p(15, 0)}Q${p(27, .06)} ${p(37, .34)}` }).join(''), fill: 'none', stroke: '#454E58', 'stroke-width': 1.5, 'stroke-linecap': 'round' }, blades);
+    xel('circle', { cx, cy: 170, r: 13, fill: 'url(#xPkg)', stroke: '#16191D', 'stroke-width': 1 }, f);
+    xel('circle', { cx, cy: 170, r: 41, fill: 'none', stroke: '#fff', 'stroke-opacity': .06 }, f);
   }
-  const wifi = xel('g', { 'data-part': 'net', class: 'xp' }, inner);
-  XR.ant = xel('rect', { x: 270, y: 72, width: 48, height: 10, rx: 3, fill: '#2a2f36', 'stroke-width': 1.2 }, wifi);
-  XR.arcs = [12, 20, 28].map(r => xel('path', { d: `M${294 - r * .74} ${66 - r * .28}a${r} ${r} 0 0 1 ${r * 1.48} 0`, fill: 'none', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, wifi));
-  const wchip = xel('rect', { x: 358, y: 104, width: 30, height: 22, rx: 3, fill: 'url(#xDie)', stroke: '#4a515b' }, wifi);
-  xel('text', { x: 373, y: 119, class: 'xt tiny', 'text-anchor': 'middle' }, wifi).textContent = 'Wi-Fi';
 
-  // M-series package: CPU die + two unified-memory dies
-  const pkg = xel('g', {}, inner);
-  XR.glow = xel('rect', { x: 224, y: 104, width: 140, height: 108, rx: 14, opacity: 0 }, pkg);
-  xel('rect', { x: 228, y: 108, width: 132, height: 100, rx: 9, fill: '#24282e', stroke: '#454c56', 'stroke-width': 1.2 }, pkg);
-  const cpu = xel('g', { 'data-part': 'cpu', class: 'xp' }, pkg);
-  XR.die = xel('rect', { x: 236, y: 116, width: 78, height: 84, rx: 5, fill: 'url(#xDie)', 'stroke-width': 1.6 }, cpu);
-  const n = Math.max(1, s.cores || (s.coreLoads || []).length || 8), cols = n > 8 ? 4 : Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
-  const cw = (66 - (cols - 1) * 3) / cols, ch = (60 - (rows - 1) * 3) / rows;
-  XR.cores = Array.from({ length: n }, (_, i) => xel('rect', { x: 242 + (i % cols) * (cw + 3), y: 122 + Math.floor(i / cols) * (ch + 3), width: cw, height: ch, rx: 2 }, cpu));
-  XR.chipT = xel('text', { x: 275, y: 194, class: 'xt in tiny', 'text-anchor': 'middle' }, cpu);
-  const ram = xel('g', { 'data-part': 'ram', class: 'xp' }, pkg); XR.ramG = ram;
-  XR.ramDies = [0].map(j => xel('rect', { x: 320, y: 116, width: 32, height: 84, rx: 4, fill: 'url(#xDie)', 'stroke-width': 1.6 }, ram));
-  // RAM: 4 stacked cells lit from the bottom up by % used, labelled "RAM"
-  xel('text', { x: 336, y: 128, class: 'xt tag', 'text-anchor': 'middle' }, ram).textContent = 'RAM';
-  XR.ramCells = [0, 1, 2, 3].map(i => {
-    const y = 181 - i * 17;
-    xel('rect', { x: 325, y, width: 22, height: 14, rx: 2, fill: '#1c1f24', stroke: '#3a4048', 'stroke-width': .8 }, ram);
-    return xel('rect', { x: 325, y, width: 22, height: 14, rx: 2 }, ram);
+  // logic board, with its fine traces and small parts
+  xel('path', { d: 'M302 110H462Q470 110 470 118V212Q470 218 476 222L484 228Q490 232 490 238V246Q490 254 482 254H282Q274 254 274 246V238Q274 232 280 228L288 222Q294 218 294 212V118Q294 110 302 110Z', fill: 'url(#xPcb)', stroke: '#3C6A70', 'stroke-opacity': .7, 'stroke-width': 1 }, inner);
+  xel('path', { d: 'M300 126H314M300 132H310V146M300 150H314M464 150H450M464 156H454V172M464 178H450M300 176H314M300 182H308V200H318M464 200H452M330 216V222H300M346 216V224M362 216V222M402 216V222M418 216V224M284 240H318M446 240H480M284 246H310M454 246H480', fill: 'none', stroke: '#5E9AA0', 'stroke-opacity': .38, 'stroke-width': .8 }, inner);
+  for (let i = 0; i < 12; i++) xel('rect', { x: (i < 6 ? 298 : 450) + (i % 3) * 5, y: 226 + Math.floor((i % 6) / 3) * 6, width: 2.6, height: 3.6, rx: .6, fill: '#D9B36A', opacity: .5 }, inner);
+
+  // hinge with the antenna window in the middle; box desktops show their ports there
+  if (laptop) xel('rect', { x: 240, y: 92.6, width: 284, height: 7, rx: 3.5, fill: '#0C0E10', stroke: '#3A424B', 'stroke-width': .6 }, inner);
+  if (box) [[262, 14, 9], [286, 18, 5], [312, 12, 5], [436, 12, 5], [456, 12, 5], [476, 16, 9]].forEach(([x, w, h]) => xel('rect', { x, y: 95.5 - h / 2, width: w, height: h, rx: 2, fill: '#0C0E10', stroke: '#59626C', 'stroke-width': .6 }, inner));
+  const net = xel('g', { 'data-part': 'net', class: 'xp' }, inner);
+  XR.ant = xel('rect', { x: 358, y: 92, width: 48, height: 8, rx: 4, fill: '#1B2025', 'stroke-width': 1.2 }, net);
+  XR.arcs = [12, 21, 30].map(r => xel('path', { d: `M${382 - r * .74} ${86 - r * .28}a${r} ${r} 0 0 1 ${r * 1.48} 0`, fill: 'none', 'stroke-width': 2.6, 'stroke-linecap': 'round' }, net));
+  xel('rect', { x: 340, y: 50, width: 84, height: 40, fill: 'transparent' }, net);   // the gaps between the arcs take clicks too
+  XR.trRf = xel('path', { d: 'M382 118V100', stroke: 'var(--x-a)', 'stroke-width': 1.8, 'stroke-dasharray': '3 4', fill: 'none' }, inner);
+
+  // the chip: CPU die in the middle, unified memory at both sides
+  XR.glow = xel('ellipse', { cx: 382, cy: 166, rx: 96, ry: 74, fill: 'url(#xHalo)', opacity: 0, 'pointer-events': 'none' }, inner);
+  XR.trSsd = xel('path', { d: 'M382 212V229', stroke: 'var(--x-a)', 'stroke-width': 2, 'stroke-dasharray': '3 4', fill: 'none' }, inner);
+  xel('rect', { x: 316, y: 118, width: 132, height: 96, rx: 9, fill: 'url(#xPkg)', stroke: '#6B747E', 'stroke-opacity': .6, 'stroke-width': .8 }, inner);
+  const ram = xel('g', { 'data-part': 'ram', class: 'xp' }, inner);
+  XR.ramDies = []; XR.ramCells = [];
+  [[322, 168], [420, 168], [322, 124], [420, 124]].forEach(([x, y]) => {   // fills from the bottom pair up, a quarter each
+    XR.ramDies.push(xel('rect', { x, y, width: 22, height: 40, rx: 3, fill: '#15191D', 'stroke-width': .9 }, ram));
+    XR.ramCells.push({ y: y + 2, r: xel('rect', { x: x + 2, y: y + 2, width: 18, height: 0, rx: 1.6 }, ram) });
+    xel('path', { d: `M${x + 5} ${y + 13.5}h12M${x + 5} ${y + 20}h12M${x + 5} ${y + 26.5}h12`, stroke: '#0E1114', 'stroke-opacity': .55, 'stroke-width': 1 }, ram);
   });
+  const cpu = xel('g', { 'data-part': 'cpu', class: 'xp' }, inner);
+  XR.die = xel('rect', { x: 349, y: 124, width: 66, height: 84, rx: 5, fill: 'url(#xDie)', 'stroke-width': 1.2 }, cpu);
+  const n = Math.max(1, s.cores || (s.coreLoads || []).length || 8), cols = n > 16 ? 5 : n > 9 ? 4 : n > 4 ? 3 : 2, rows = Math.ceil(n / cols);
+  const cw = (56 - (cols - 1) * 3) / cols, ch = (42 - (rows - 1) * 3) / rows;
+  XR.cores = Array.from({ length: n }, (_, i) => {
+    const at = { x: 354 + (i % cols) * (cw + 3), y: 129 + Math.floor(i / cols) * (ch + 3), width: cw, height: ch, rx: 2.4 };
+    xel('rect', { ...at, fill: '#15191D' }, cpu); return xel('rect', at, cpu);
+  });
+  // GPU: the band of small tiles under the CPU cores, on the same die
+  const gpu = xel('g', { 'data-part': 'gpu', class: 'xp' }, inner);
+  xel('rect', { x: 352, y: 174, width: 60, height: 21, rx: 2, fill: 'transparent' }, gpu);
+  XR.gpuCells = Array.from({ length: 24 }, (_, i) => {
+    const at = { x: 354 + (i % 8) * 7.1, y: 175 + Math.floor(i / 8) * 6.4, width: 5.6, height: 5, rx: 1.2 };
+    xel('rect', { ...at, fill: '#15191D' }, gpu); return xel('rect', { ...at, fill: 'var(--x-b)' }, gpu);
+  });
+  XR.chipT = xel('text', { x: 382, y: 204, class: 'xt in', 'text-anchor': 'middle' }, cpu);
+  xel('path', { d: 'M349 129a5 5 0 0 1 5-5H398L349 186Z', fill: 'url(#xSheen)', 'pointer-events': 'none' }, cpu);
 
-  // SSD NAND
+  // SSD: two flash chips on the board; the line under them is how full the disk is
   const ssd = xel('g', { 'data-part': 'ssd', class: 'xp' }, inner);
-  // SSD as an M.2 stick: its own blue PCB, gold edge fingers with a key notch on the left, screw notch on the right,
-  // a small controller + two NAND packages, capacity bar along the bottom
-  XR.nand = [xel('path', { d: 'M240 226 H358 V237 A5 5 0 0 0 358 247 V258 H240 V245 H237 V239 H240 Z', fill: '#1b2b40', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, ssd)];
-  for (let i = 0; i < 6; i++) if (i !== 2) xel('rect', { x: 236, y: 228.2 + i * 4.8, width: 10, height: 3.4, rx: .8, fill: '#e0b552' }, ssd);
-  xel('rect', { x: 251, y: 233, width: 14, height: 14, rx: 1.5, fill: '#2a2f36', stroke: '#4a515b', 'stroke-width': .7 }, ssd); // controller
-  xel('circle', { cx: 254, cy: 236, r: .9, fill: '#6b7280' }, ssd);
-  [270, 311].forEach(x => xel('rect', { x, y: 230, width: 38, height: 20, rx: 1.5, fill: '#101317', stroke: '#2e343c', 'stroke-width': .7 }, ssd)); // NAND
-  xel('text', { x: 289, y: 244, class: 'xt tag', 'text-anchor': 'middle' }, ssd).textContent = 'SSD';
-  xel('text', { x: 330, y: 244, class: 'xt tiny', 'text-anchor': 'middle', style: 'font-family:var(--mono);font-size:8px' }, ssd).textContent = 'NAND';
-  xel('rect', { x: 251, y: 252.5, width: 98, height: 3, rx: 1.5, fill: '#0e1520' }, ssd);
-  XR.ssdFill = xel('rect', { x: 251, y: 252.5, width: 0, height: 3, rx: 1.5 }, ssd);
-  XR.ledR = xel('circle', { cx: 227, cy: 236, r: 2.6, fill: '#7fb0f0' }, ssd);
-  XR.ledW = xel('circle', { cx: 227, cy: 248, r: 2.6, fill: 'var(--x-acc)' }, ssd);
+  XR.nand = [328, 386].map(x => xel('rect', { x, y: 229, width: 50, height: 17, rx: 2.5, fill: 'url(#xDie)', 'stroke-width': 1 }, ssd));
+  xel('text', { x: 353, y: 241, class: 'xt in', 'text-anchor': 'middle' }, ssd).textContent = 'SSD';
+  XR.ledR = xel('circle', { cx: 400, cy: 237.5, r: 2.4, fill: 'var(--x-a)' }, ssd);
+  XR.ledW = xel('circle', { cx: 411, cy: 237.5, r: 2.4, fill: 'var(--x-b)' }, ssd);
+  xel('rect', { x: 328, y: 248.4, width: 108, height: 2.4, rx: 1.2, fill: '#0C0E10' }, ssd);
+  XR.ssdFill = xel('rect', { x: 328, y: 248.4, width: 0, height: 2.4, rx: 1.2 }, ssd);
 
-  // swap: RAM dies → SSD
+  // swap: memory spilling to the SSD
   const sw = xel('g', { 'data-part': 'swap', class: 'xp' }, inner);
-  XR.swapPath = xel('path', { d: 'M352 186 C392 196 388 238 358 244', fill: 'none', 'stroke-width': 1.4, 'stroke-dasharray': '3 4' }, sw);
+  XR.swapPath = xel('path', { d: 'M442 190C466 196 466 230 437 237', fill: 'none', 'stroke-width': 1.3, 'stroke-dasharray': '3 4' }, sw);
   XR.swLayer = xel('g', {}, sw);
 
-
-  // desktops: name plate + power LED where a laptop has its battery
-  if (kind !== 'laptop') {
-    const mac = xel('g', { 'data-part': 'mac', class: 'xp' }, inner);
-    const y = kind === 'imac' ? 298 : 284;
-    if (kind !== 'imac') xel('rect', { x: 172, y, width: 244, height: 26, rx: 6, fill: '#1a1d21', stroke: '#2b3036' }, mac);
-    xel('text', { x: 294, y: y + 17, class: 'xt tag', 'text-anchor': 'middle', style: kind === 'imac' ? 'fill:#5d636d' : '' }, mac).textContent = (KIND_NAME[kind] || 'Mac').toUpperCase();
-    XR.led = xel('circle', { cx: 400, cy: y + 13, r: 2.6, fill: 'var(--x-ok)' }, mac);
-  } else XR.led = null;
-
-  // battery: one slim pack under the board, filled to the charge level
+  // battery: six cells as in the real case, lit from the left by charge. Desktops have a plate with the Mac's name.
   const bat = xel('g', { 'data-part': 'bat', class: 'xp' }, inner);
-  if (kind !== 'laptop') bat.style.display = 'none';
-  // drawn as a battery icon: body + terminal nub, 10 cells lit by charge, bolt while charging
-  XR.batBody = xel('rect', { x: 180, y: 284, width: 220, height: 26, rx: 6, fill: '#15181c', 'stroke-width': 1.6 }, bat);
-  XR.batNub = xel('rect', { x: 401.5, y: 291, width: 6, height: 12, rx: 2 }, bat);
-  XR.batFill = xel('g', {}, bat);
-  XR.batCells = Array.from({ length: 10 }, (_, i) => {
-    xel('rect', { x: 185 + i * 21.2, y: 288.5, width: 18.2, height: 17, rx: 2.5, fill: '#22262c' }, bat);
-    return xel('rect', { x: 185 + i * 21.2, y: 288.5, width: 0, height: 17, rx: 2.5 }, XR.batFill);
-  });
-  bat.appendChild(XR.batFill);
-  XR.bolt = xel('path', { d: 'M293 288 l-8 11 h6 l-2.5 8 l9 -12 h-6 z', fill: '#f3f5f8', stroke: '#15181c', 'stroke-width': 1.2, 'stroke-linejoin': 'round', opacity: 0 }, bat);
+  XR.batCells = []; XR.batFill = xel('g', {}, bat);
+  if (laptop) for (let i = 0; i < 6; i++) {
+    const x = 207 + i * 59; xel('rect', { x, y: 266, width: 55, height: 82, rx: 7, fill: 'url(#xCell)', stroke: '#414A54', 'stroke-width': .8 }, bat);
+    XR.batCells.push({ x: x + 4, r: xel('rect', { x: x + 4, y: 270, width: 0, height: 74, rx: 4 }, XR.batFill) });
+    xel('rect', { x: x + 1, y: 267, width: 53, height: 34, rx: 6, fill: 'url(#xSheen)', 'pointer-events': 'none' }, bat);
+  }
+  bat.insertBefore(XR.batFill, bat.lastElementChild);
+  XR.bolt = xel('path', { d: 'M386 288l-17 23h11l-4 17 18-25h-12z', fill: '#fff', stroke: '#15181C', 'stroke-width': 1.6, 'stroke-linejoin': 'round', opacity: 0 }, bat);
+  if (!laptop) {
+    xel('rect', { x: box ? 237 : 207, y: 272, width: box ? 290 : 350, height: 66, rx: 10, fill: 'url(#xCell)', stroke: '#414A54', 'stroke-width': .8 }, inner);
+    xel('text', { x: 382, y: 310, class: 'xt in plate', 'text-anchor': 'middle' }, inner).textContent = KIND_NAME[kind] || 'Mac';
+  }
+  xel('path', { d: `M194 ${99 + R}a${R - 7} ${R - 7} 0 0 1 ${R - 7} ${7 - R}H430L250 371H${194 + R}a${R - 7} ${R - 7} 0 0 1 ${7 - R} ${7 - R}Z`, fill: 'url(#xSheen)', opacity: .35, 'pointer-events': 'none' }, inner);
 
-  // ---- callouts: one aligned label per part, joined to it by a leader line ----
-  // Left column: CPU, battery. Right column: Wi-Fi, RAM, SSD (the side each part sits on inside the case).
-  const co = (part, x, y, ax, ay, side) => {
-    const g = xel('g', { 'data-part': part, class: 'xp co' }, svg), W = 170, H = 96, mid = y + H / 2;
-    const ex = side === 'l' ? x + W : x, kx = ax + (side === 'l' ? -14 : 14);
-    const line = xel('path', { d: `M${ex} ${mid} H${kx} L${ax} ${ay}`, fill: 'none', 'stroke-width': 1.2, class: 'lead' }, g);
-    const dot = xel('circle', { cx: ax, cy: ay, r: 3.2 }, g);
-    const box = xel('rect', { x, y, width: W, height: H, rx: 11, fill: 'var(--surface)', 'stroke-width': 1.2 }, g);
-    const bar = xel('rect', { x: x + 1, y: y + 13, width: 3, height: H - 26, rx: 1.5, class: 'hud' }, g);
-    // corner brackets (top-right, bottom-right) for a HUD look
-    const br = xel('path', { d: `M${x + W - 16} ${y - 3} H${x + W + 3} V${y + 16} M${x + W + 3} ${y + H - 16} V${y + H + 3} H${x + W - 16}`,
-      fill: 'none', 'stroke-width': 1.4, 'stroke-linecap': 'round', opacity: .7, class: 'hud' }, g);
-    const viz = xel('g', { transform: `translate(${x + 12} ${y + 82})` }, g);
-    const st = xel('circle', { cx: x + 15, cy: y + 18, r: 4 }, g);
-    const ti = xel('text', { x: x + 25, y: y + 22, class: 'xt ctitle' }, g);
-    const lv = xel('text', { x: x + W - 10, y: y + 22, class: 'xt clv', 'text-anchor': 'end' }, g);
-    const big = xel('text', { x: x + 12, y: y + 47, class: 'xt cbig' }, g);
-    const sub = xel('text', { x: x + 12, y: y + 62, class: 'xt csub' }, g);
-    const sub2 = xel('text', { x: x + 12, y: y + 76, class: 'xt csub' }, g);
-    if (part === 'net') { line.remove(); dot.remove() }
-    return { g, line, dot, box, bar, br, viz, st, ti, lv, big, sub, sub2, vw: W - 24 };
+  // temperatures, pinned where they are measured
+  const pin = (x, y, w) => { const g = xel('g', { 'pointer-events': 'none' }, inner); xel('rect', { x, y, width: w, height: 15, rx: 7.5, class: 'tp' }, g); return { g, t: xel('text', { x: x + w / 2, y: y + 10.8, class: 'xt tpt', 'text-anchor': 'middle' }, g) } };
+  XR.pins = { chipC: pin(306, 103, 58), gpuC: pin(400, 103, 58), ssdC: pin(294, 233, 34), bat: laptop && pin(516, 326, 34) };
+
+  // ---- readouts: [x, y, height, the leader from the readout to its part] ----
+  const co = (part, x, y, H, d, ax, ay, W = 160) => {
+    const g = xel('g', { 'data-part': part, class: 'xp co' }, svg);
+    const line = d && xel('path', { d, fill: 'none', 'stroke-width': 1.1, class: 'lead' }, g), dot = d && xel('circle', { cx: ax, cy: ay, r: 3 }, g);
+    if (PART_CARD[part]) { g.setAttribute('tabindex', 0); g.setAttribute('role', 'button'); PART_CARD[part] !== 'nums' && g.setAttribute('aria-controls', PART_CARD[part]) }
+    const box = xel('rect', { x, y, width: W, height: H, rx: 14, class: 'cbox' }, g), at = xel('g', { transform: `translate(${x + 12} ${y})` }, g);
+    const text = (ty, cls, tx = 0, anchor) => xel('text', { x: tx, y: ty, class: 'xt ' + cls, ...(anchor && { 'text-anchor': anchor }) }, at);
+    return { g, line, dot, box, at, ti: text(22, 'ctitle'), lv: text(22, 'clv', W - 24, 'end'), big: text(49, 'cbig'), viz: xel('g', {}, at) };
   };
   XR.co = {
-    cpu: co('cpu', 4, 139, 307, 181, 'l'),
-    bat: co('bat', 4, 314, 226, 356, 'l'),
-    mac: co('mac', 4, 314, 226, kind === 'imac' ? 374 : 356, 'l'),
-    net: co('net', 586, 8, 0, 0, 'r'),
-    ram: co('ram', 586, 139, 453, 181, 'r'),
-    ssd: co('ssd', 586, 246, 461, 288, 'r'),
+    cpu: co('cpu', 0, 0, 262, 'M160 149.4H373V145', 373, 145),
+    bat: co('bat', 0, 274, 172, 'M160 296H168V230H229', 229, 230),
+    mac: co('mac', 0, 274, 172),
+    gpu: co('gpu', 176, 318, 128, null, 0, 0, 194),
+    pow: co('pow', 382, 318, 128, null, 0, 0, 194),
+    net: co('net', 604, 0, 134),
+    ram: co('ram', 604, 146, 172, 'M604 240H595V149.4H427V145', 427, 145),
+    ssd: co('ssd', 604, 330, 116, 'M604 386H586V164.7H432', 432, 164.7),
   };
-  // two air paths between the antenna and the Wi-Fi callout: download in (top), upload out (bottom)
-  const netG = XR.co.net.g;
-  XR.pDown = xel('path', { d: 'M586 42 C540 38 470 54 420 70', fill: 'none', stroke: 'var(--x-ok)', 'stroke-opacity': .45, 'stroke-width': 1.4, 'stroke-dasharray': '2 5', 'marker-end': 'url(#xArDown)' }, netG);
-  XR.pUp = xel('path', { d: 'M420 84 C482 86 540 74 584 64', fill: 'none', stroke: 'var(--x-up)', 'stroke-opacity': .45, 'stroke-width': 1.4, 'stroke-dasharray': '2 5', 'marker-end': 'url(#xArUp)' }, netG);
-  netG.insertBefore(XR.pUp, netG.firstChild); netG.insertBefore(XR.pDown, netG.firstChild);
-  XR.pkLayer = xel('g', {}, netG); netG.insertBefore(XR.pkLayer, XR.co.net.box);
+  // two air paths between the antenna and the Wi-Fi readout: download in (top), upload out (bottom)
+  const netG = XR.co.net.g, first = netG.firstChild;
+  XR.pDown = xel('path', { d: 'M602 30C545 4 470 -2 418 4', fill: 'none', stroke: 'var(--x-a)', 'stroke-opacity': .5, 'stroke-width': 1.3, 'stroke-dasharray': '2 5' });
+  XR.pUp = xel('path', { d: 'M420 20C480 14 545 22 602 46', fill: 'none', stroke: 'var(--x-b)', 'stroke-opacity': .5, 'stroke-width': 1.3, 'stroke-dasharray': '2 5' });
+  XR.pkLayer = xel('g');
+  for (const e of [XR.pDown, XR.pUp, XR.pkLayer]) netG.insertBefore(e, first);
   XR.built = true;
 }
 
-/* [[text|colour]] in a callout line: a key value painted in its own colour (level or direction). */
-const HL = (text, colour) => `[[${text}|${colour}]]`;
-/* Callout sub line: numbers (with their unit) in bright mono, the "·" separators dimmed, words stay muted. */
-const NUM_RE = /(?<![A-Za-z\d,.])(\d[\d.,]*(?:\s?(?:%|[KMGT]?B\/s|[KMGT]?B|dBm|°C|h\d*|d))?)/g;
-function richSub(el, str) {
-  el.replaceChildren();
-  String(str || '').split(/(\s·\s)/).forEach(part => {
-    if (part === ' · ') { xel('tspan', { class: 'cdot' }, el).textContent = ' · '; return }
-    part.split(/\[\[(.+?)\|(.+?)\]\]/).forEach((t, j, arr) => {
-      if (j % 3 === 2) return; // colour slot, used with the text before it
-      if (j % 3 === 1) { xel('tspan', { class: 'cv', style: `fill:${arr[j + 1]}` }, el).textContent = t; return }
-      t.split(NUM_RE).forEach((u, i) => { if (u) xel('tspan', i % 2 ? { class: 'cv' } : {}, el).textContent = u });
-    });
-  });
+/* ---- the charts inside the readouts, 136 wide ---- */
+const xrLine = (a, w, y) => a.map((v, i) => `${i ? 'L' : 'M'}${(i * w / (a.length - 1)).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+/* History as a filled line on a fixed scale, the newest value marked at its end. */
+function xrArea(g, hist, y, h, col, w = 136, max = 100) {
+  const a = (hist || []).slice(-40), at = v => y + h - Math.max(0, Math.min(v, max)) / max * h, end = w - 4;
+  xel('path', { d: `M0 ${y + h}H${w}`, class: 'grid' }, g); xel('path', { d: `M0 ${y}H${w}M0 ${y + h / 2}H${w}`, class: 'grid soft' }, g);
+  if (a.length < 2) return;
+  const d = xrLine(a, end, at);
+  xel('path', { d: `${d}L${end} ${y + h}L0 ${y + h}Z`, fill: col ? col : 'url(#xFade)', opacity: col ? .2 : 1 }, g);
+  xel('path', { d, fill: 'none', stroke: col || 'var(--x-a)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, g);
+  xel('circle', { cx: end, cy: at(a.at(-1)), r: 4, fill: col || 'var(--x-a)', class: 'ring' }, g);
 }
-/* Mini chart strip at the bottom of a callout: sparkline(s) for history, a segmented meter for a percentage. */
-function drawViz(c, v, col) {
-  const g = c.viz, w = c.vw, h = 8; g.replaceChildren();
-  if (!v) return;
-  if (v.meter != null) {
-    const n = 24, gap = 2, cw = (w - (n - 1) * gap) / n, on = Math.round(Math.min(Math.max(v.meter, 0), 100) / 100 * n);
-    for (let i = 0; i < n; i++) xel('rect', { x: i * (cw + gap), y: 2, width: cw, height: h - 3, rx: 1, fill: i < on ? col : 'var(--line)', opacity: i < on ? .35 + .65 * (i + 1) / n : .7 }, g);
-    return;
+/* Two rates on one scale: the first rises from the middle line, the second hangs below it. Same colours as the packets in the air. */
+function xrMirror(g, up, down, y, h) {
+  const mid = y + h / 2, a = (up || []).slice(-40), b = (down || []).slice(-40), max = Math.max(20000, ...a, ...b);
+  for (const [v, col, k] of [[a, 'var(--x-a)', -1], [b, 'var(--x-b)', 1]]) {
+    if (v.length < 2) continue;
+    const d = xrLine(v, 136, x => mid + k * (1 + Math.min(x / max, 1) * (h / 2 - 1)));
+    xel('path', { d: `${d}L136 ${mid}L0 ${mid}Z`, fill: col, opacity: .3 }, g);
+    xel('path', { d, fill: 'none', stroke: col, 'stroke-width': 1.6, 'stroke-linejoin': 'round' }, g);
   }
-  const series = (v.spark || []).filter(a => a.length > 1);
-  if (!series.length) { xel('path', { d: `M0 ${h} H${w}`, stroke: 'var(--line)', 'stroke-dasharray': '2 3' }, g); return }
-  const max = v.max || Math.max(1, ...series.flat());
-  series.forEach((a, k) => {
-    const pts = a.slice(-40), step = w / (pts.length - 1), cl = (v.colors || [])[k] || col;
-    const d = pts.map((y, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(1)} ${(h - Math.min(y / max, 1) * h).toFixed(1)}`).join('');
-    if (k === 0) xel('path', { d: `${d}L${w} ${h}L0 ${h}Z`, fill: cl, opacity: .14 }, g);
-    xel('path', { d, fill: 'none', stroke: cl, 'stroke-width': 1.3, 'stroke-linejoin': 'round', opacity: .9 }, g);
-  });
+  xel('path', { d: `M0 ${mid}H136`, class: 'grid' }, g);
 }
+/* A ring of shares: [[share 0…1, colour]], with a 2 px gap between them and the total in the middle. */
+function xrRing(g, cx, cy, r, w, parts, text) {
+  const C = 2 * Math.PI * r; let at = 0;
+  xel('circle', { cx, cy, r, fill: 'none', class: 'track', 'stroke-width': w }, g);
+  for (const [v, col] of parts) {
+    const len = Math.max(0, Math.min(v, 1 - at)) * C, gap = parts.length > 1 ? 2 : 0;
+    if (len > gap) xel('circle', { cx, cy, r, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-dasharray': `${(len - gap).toFixed(2)} ${C}`, 'stroke-dashoffset': (-at * C).toFixed(2), transform: `rotate(-90 ${cx} ${cy})` }, g);
+    at += Math.max(0, v);
+  }
+  xel('text', { x: cx, y: cy + 6, class: 'xt cmid', 'text-anchor': 'middle' }, g).textContent = text;
+}
+/* One bar per core, all on the same 0–100% scale. */
+/* `full`: cores that macOS keeps busy on purpose (efficiency cores at 100% are normal) get no warning colour. */
+function xrBars(g, loads, y, h, x0 = 0, W = 136, full = false) {
+  const n = loads.length, gap = n > 14 ? 2 : 4, w = (W - (n - 1) * gap) / n;
+  loads.forEach((v, i) => { const x = x0 + i * (w + gap), t = Math.max(1.5, Math.min(v, 100) / 100 * h);
+    xel('rect', { x, y, width: w, height: h, rx: Math.min(3, w / 2), class: 'slot' }, g);
+    xel('rect', { x, y: y + h - t, width: w, height: t, rx: Math.min(3, w / 2, t / 2), fill: v >= 90 && !full ? 'var(--x-warn)' : 'var(--x-a)' }, g) });
+}
+const xrGHz = v => v >= 1000 ? `${nVi(v / 1000, 2)} GHz` : `${Math.round(v)} MHz`, xrW = v => `${nVi(v, 1)} W`;
+const xrFit = (el, str, w) => { el.textContent = str; let t = str; while (t.length > 2 && el.getComputedTextLength() > w) { t = t.slice(0, -1); el.textContent = t.trimEnd() + '…' } };
 
 function xrUpdate(s) {
-  if (sysCalm()) return;   // the calm looks draw tiles instead (sysTiles)
   if (!XR.built || XR.cores.length !== Math.max(1, s.cores || 0) || XR.kind !== machineKindOf(s)) xrBuild(s);
   XR.S = s;
-  const set = (e, a) => { for (const k in a) e.setAttribute(k, a[k]) };
-  // CPU
-  const cl = levelOf('cpu', s) || 'ok', cc = XC(cl);
-  set(XR.die, { stroke: cc }); set(XR.glow, { fill: cc });
-  XR.cores.forEach(r => r.setAttribute('fill', cc));
+  const set = (e, a) => { for (const k in a) e.setAttribute(k, a[k]) }, idle = '#59626C';
+  // Parts wear the accent; amber and red only when their reading is off.
+  const tone = l => l === 'bad' || l === 'warn' ? XC(l) : 'var(--x-a)', edge = l => l === 'bad' || l === 'warn' ? XC(l) : idle;
+  const b = s.battery, d = s.disk, n = s.net, w = n?.wifi, off = n?.kind === 'Offline';
+  const lv = {
+    cpu: worst(s, ['cpu', 'load', 'chipt'])[1], ram: levelOf(s.pressure ? 'pressure' : 'swap', s) || 'ok',
+    ssd: d ? worst(s, ['disk', 'smart'])[1] : 'ok', net: !n ? 'ok' : off ? 'bad' : w ? worst(s, ['rssi', 'snr', 'link'])[1] : 'ok',
+    bat: b ? worst(s, ['batt', 'bhealth', 'btemp'])[1] : 'ok', mac: 'ok', gpu: 'ok', pow: 'ok' };
+  // the machine
+  const cl = levelOf('cpu', s) || 'ok';
+  set(XR.die, { stroke: edge(cl) }); XR.cores.forEach(r => r.setAttribute('fill', tone(cl)));
   XR.chipT.textContent = s.chip || '';
-  // RAM (status = macOS memory pressure)
-  const rk = s.pressure ? 'pressure' : 'swap', rl = levelOf(rk, s) || 'ok', rc = XC(rl);
-  XR.ramDies.forEach(d => d.setAttribute('stroke', rc));
-  const rp = Math.min(s.ram.percent, 100) / 25;
-  XR.ramCells.forEach((c, i) => {
-    const f = Math.max(0, Math.min(1, rp - i));
-    set(c, { y: 181 - i * 17 + 14 * (1 - f), height: 14 * f, fill: rc, opacity: .75 });
-  });
-  // swap
-  const swl = levelOf('swap', s) || 'ok', swOn = s.swap && s.swap.used > 1073741824;
-  set(XR.swapPath, { stroke: swOn ? XC(swl) : '#3a4048' });
-  // SSD
-  const d = s.disk;
-  if (d) {
-    const dl = levelOf('disk', s) || 'ok', sl = levelOf('smart', s), dc = XC(sl === 'bad' ? 'bad' : dl);
-    XR.nand.forEach(r => r.setAttribute('stroke', dc));
-    set(XR.ssdFill, { width: 98 * Math.min(d.percent, 100) / 100, fill: dc, opacity: .75 });
-  }
-  // network
-  const n = s.net, w = n?.wifi;
-  const wl = !n ? 'ok' : n.kind === 'Offline' ? 'bad' : w ? worst(s, ['rssi', 'snr', 'link'])[1] : 'ok', wc = XC(wl);
-  XR.arcs.forEach(a => a.setAttribute('stroke', wc)); XR.ant.setAttribute('stroke', wc);
+  XR.ramDies.forEach(r => r.setAttribute('stroke', edge(lv.ram)));
+  XR.ramCells.forEach((c, i) => { const f = Math.max(0, Math.min(1, Math.min(s.ram.percent, 100) / 25 - i)); set(c.r, { y: c.y + 36 * (1 - f), height: 36 * f, fill: tone(lv.ram), opacity: .85 }) });
+  const swOn = s.swap && s.swap.used > 1073741824, swl = levelOf('swap', s) || 'ok';
+  set(XR.swapPath, { stroke: swOn ? tone(swl) : idle, opacity: swOn ? 1 : .5 });
+  if (d) { XR.nand.forEach(r => r.setAttribute('stroke', edge(lv.ssd))); set(XR.ssdFill, { width: 108 * Math.min(d.percent, 100) / 100, fill: tone(lv.ssd) }) }
+  XR.arcs.forEach(a => a.setAttribute('stroke', tone(lv.net))); XR.ant.setAttribute('stroke', edge(lv.net));
   XR.arcN = !w ? 0 : Math.min(3, w.bars);
-  const dash = n?.kind === 'Ethernet' ? 'none' : '2 5';
-  XR.pDown.setAttribute('stroke-dasharray', dash); XR.pUp.setAttribute('stroke-dasharray', dash);
-  // battery
-  const b = s.battery;
-  const bc = XC(b ? (levelOf('batt', s) || 'ok') : 'ok'), bp = b ? Math.min(b.percent, 100) / 10 : 0;
-  XR.batCells.forEach((c, i) => set(c, { width: 18.2 * Math.max(0, Math.min(1, bp - i)), fill: bc }));
-  set(XR.batBody, { stroke: bc }); set(XR.batNub, { fill: bc });
+  const dash = n?.kind === 'Ethernet' ? 'none' : '2 5'; set(XR.pDown, { 'stroke-dasharray': dash }); set(XR.pUp, { 'stroke-dasharray': dash });
+  const bl = b && levelOf('batt', s), bt = bl === 'warn' || bl === 'bad' ? XC(bl) : 'var(--x-ok)', bf = `url(#${bl === 'bad' ? 'xBatBad' : bl === 'warn' ? 'xBatWarn' : 'xBatOk'})`;
+  XR.batCells.forEach((c, i) => set(c.r, { width: 47 * Math.max(0, Math.min(1, (b ? Math.min(b.percent, 100) : 0) / (100 / 6) - i)), fill: bf }));
   XR.bolt.setAttribute('opacity', b?.charging ? 1 : 0);
-  // callouts
-  const setCo = (c, l, title, big, sub, sub2 = '', viz = null) => {
-    const col = XC(l === 'info' ? 'ok' : l);
-    c.ti.textContent = title; c.big.textContent = big; richSub(c.sub, sub); richSub(c.sub2, sub2);
-    drawViz(c, viz, col); c.br.setAttribute('stroke', col);
-    c.lv.textContent = LV[l] || ''; c.lv.setAttribute('fill', col);
-    for (const e of [c.st, c.bar, c.dot]) e && e.setAttribute('fill', col);
-    c.line && c.line.setAttribute('stroke', col);
-    c.box.setAttribute('stroke', l === 'ok' ? 'var(--line)' : col);
-    c.big.setAttribute('fill', col);
+
+  const q = s.sensors || {}, heat = (v, lim) => v >= lim + 10 ? 'var(--x-bad)' : v >= lim ? 'var(--x-warn)' : '';
+  const pinSet = (p, v, name, lim) => { if (!p) return; p.g.style.display = v == null ? 'none' : ''; if (v != null) { p.t.textContent = `${name}${Math.round(v)}°`; p.t.style.fill = heat(v, lim) } };
+  pinSet(XR.pins.chipC, q.chipC, 'CPU ', 95); pinSet(XR.pins.gpuC, q.gpuC, 'GPU ', 95); pinSet(XR.pins.ssdC, q.ssdC >= 70 ? q.ssdC : null, '', 70); pinSet(XR.pins.bat, b?.temp >= 40 ? b.temp : null, '', 40);   // these two only when hot
+  XR.gpuCells.forEach((c, i) => c.setAttribute('opacity', Math.max(.1, Math.min(1, (q.gpu || 0) / 100 * 24 - i)).toFixed(2)));
+  XR.fans.forEach((f, i) => { f.rpm = q.fans?.[i] });
+
+  sysStrip(XR.strip, s);
+  // the readouts: a name, one number, one chart. Anything else is in Metrics or the detail card; a reading off its limit gets a line of its own.
+  const open = (k, title, big, sub = '') => {
+    const c = XR.co[k], l = lv[k], bad = l === 'warn' || l === 'bad';
+    c.ti.textContent = title; c.lv.textContent = bad ? LV[l] : ''; c.lv.setAttribute('fill', XC(l));
+    c.big.textContent = big; c.g.style.display = '';
+    c.line?.setAttribute('stroke', bad ? XC(l) : 'var(--x-lead)'); c.dot?.setAttribute('fill', bad ? XC(l) : 'var(--x-lead)');
+    c.box.setAttribute('stroke', bad ? XC(l) : 'transparent');
+    c.g.setAttribute('aria-label', [title, big, sub, bad && LV[l]].filter(Boolean).join(', '));
+    c.viz.replaceChildren(); return c.viz;
   };
-  const lc = k => XC(levelOf(k, s) || 'ok');
-  setCo(XR.co.cpu, worst(s, ['cpu', 'load'])[1], 'CPU', pct(s.cpu.total),
-    L(`${s.cores} ${plural(s.cores, 'core')}`, `${s.cores} nhân`) + (s.load ? L(` · load ${HL(nVi(s.load[0] / s.cores, 2), lc('load'))}`, ` · hàng chờ ${HL(nVi(s.load[0] / s.cores, 2), lc('load'))}`) : ''),
-    L(`apps ${HL(pct(s.cpu.user), 'var(--x-acc)')} · macOS ${HL(pct(s.cpu.system), 'var(--x-up)')}`, `app ${HL(pct(s.cpu.user), 'var(--x-acc)')} · macOS ${HL(pct(s.cpu.system), 'var(--x-up)')}`), { spark: [s.cpu.history || []], max: 100 });
-  setCo(XR.co.ram, rl, 'RAM', pct(s.ram.percent),
-    L(`used ${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`, `đã dùng ${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`),
-    L(`compressed ${HL(fmtG(s.ram.parts[2]), lc('compressed'))}`, `nén ${HL(fmtG(s.ram.parts[2]), lc('compressed'))}`) + (swOn ? ` · swap ${HL(fmtG(s.swap.used), lc('swap'))}` : ''), { meter: s.ram.percent });
-  if (d) setCo(XR.co.ssd, worst(s, ['disk', 'smart'])[1], 'SSD', L(`${fmtB(d.free)} free`, `${fmtB(d.free)} trống`),
-    L(`used ${HL(pct(d.percent), lc('disk'))}`, `đã dùng ${HL(pct(d.percent), lc('disk'))}`) + (d.smart ? ` · SMART ${HL(d.smart === 'Verified' ? L('good', 'tốt') : d.smart, lc('smart'))}` : ''),
-    L(`read ${HL(fmtR(d.read), 'var(--x-up)')} · write ${HL(fmtR(d.write), 'var(--x-acc)')}`, `đọc ${HL(fmtR(d.read), 'var(--x-up)')} · ghi ${HL(fmtR(d.write), 'var(--x-acc)')}`), { meter: d.percent });
-  setCo(XR.co.net, wl, n?.kind === 'Ethernet' ? 'Ethernet' : 'Wi-Fi',
-    !n ? '–' : n.kind === 'Offline' ? L('Offline', 'Mất mạng') : w ? `${w.rssi} dBm` : n.kind === 'Ethernet' ? L('Wired', 'Cắm dây') : n.kind,
-    n ? `↓ ${HL(fmtR(n.rx), 'var(--x-ok)')}  ↑ ${HL(fmtR(n.tx), 'var(--x-up)')}` : '',
-    n ? (n.addrs.find(a => a.label === 'Wi-Fi' || a.label === 'Ethernet') || n.addrs[0] || {}).ip ? `IP ${(n.addrs.find(a => a.label === 'Wi-Fi' || a.label === 'Ethernet') || n.addrs[0]).ip}` : '' : '',
-    n ? { spark: [n.rxHist || [], n.txHist || []], colors: ['var(--x-ok)', 'var(--x-up)'] } : null);
-  if (b) setCo(XR.co.bat, worst(s, ['batt', 'bhealth', 'btemp'])[1], L('Battery', 'Pin'), `${b.percent}%`,
-    M.batt.detail(s).replace(/^(charging|đang sạc|đã đầy|đầy)/, m => HL(m, 'var(--x-ok)')),
-    (b.health != null ? L(`health ${HL(Math.round(b.health) + '%', lc('bhealth'))}`, `sức pin ${HL(Math.round(b.health) + '%', lc('bhealth'))}`) : '') + (b.cycles != null ? L(` · ${b.cycles} ${plural(b.cycles, 'cycle')}`, ` · ${b.cycles} lần sạc`) : ''), { meter: b.percent });
-  XR.co.bat.g.style.display = b && XR.kind === 'laptop' ? '' : 'none';
-  // desktops: the free slot shows which Mac this is
-  XR.co.mac.g.style.display = XR.kind === 'laptop' ? 'none' : '';
-  if (XR.kind !== 'laptop') {
-    const mn = s.machine?.name || KIND_NAME[XR.kind] || 'Mac';
-    setCo(XR.co.mac, 'ok', mn.replace(/\s*\(.*$/, ''), s.uptime ? L('up ', 'bật ') + upFor(s.uptime) : s.os,
-      mn.match(/\((.*)\)/)?.[1] || s.machine?.model || '',
-      [s.os, s.battery ? L(`battery ${s.battery.percent}%`, `pin ${s.battery.percent}%`) : L('no battery', 'không dùng pin')].filter(Boolean).join(' · '));
-    XR.co.mac.lv.textContent = '';
-  }
+  const text = (g, x, y, cls, str, col, anchor) => { const t = xel('text', { x, y, class: 'xt ' + cls, ...(anchor && { 'text-anchor': anchor }) }, g); t.textContent = str; if (col) t.style.fill = col; return t };
+  const off2 = k => { const l = levelOf(k, s); return l === 'warn' || l === 'bad' ? XC(l) : '' };
+
+  const note = (g, y, keys) => { const [k, l] = worst(s, keys); if (l === 'warn' || l === 'bad') xrFit(text(g, 0, y, 'csub', '', XC(l)), `${M[k].vi} ${M[k].fmt(M[k].get(s))}`, 136) };
+  const hide = k => { XR.co[k].g.style.display = 'none' };
+
+  let g = open('cpu', 'CPU', pct(s.cpu.total));
+  xrArea(g, s.cpu.history, 68, 72, off2('cpu'));
+  // Efficiency cores first, set apart from the performance cores; without sensors, one row of all cores.
+  const eN = q.eCores?.length || 0, pN = q.pCores?.length || 0;
+  if (eN && pN) { const wE = Math.max(18, Math.round(128 * eN / (eN + pN))); xrBars(g, q.eCores, 160, 68, 0, wE, true); xrBars(g, q.pCores, 160, 68, wE + 10, 126 - wE) }
+  else if (s.coreLoads?.length) xrBars(g, s.coreLoads, 160, 68);
+  note(g, 248, ['load', 'chipt']);
+
+  if (q.gpu == null && q.gpuC == null) hide('gpu');
+  else { g = open('gpu', 'GPU', q.gpu == null ? '…' : pct(q.gpu)); xrArea(g, XH.gpu, 62, 52, 'var(--x-b)', 170) }
+
+  if (q.watts == null) hide('pow');
+  else { g = open('pow', L('Power', 'Điện năng'), xrW(q.watts)); xrArea(g, XH.w, 62, 52, 'var(--x-a)', 170, Math.max(20, ...(XH.w || [])) * 1.1) }
+
+  g = open('ram', L('Memory', 'Bộ nhớ'), '');
+  xrRing(g, 68, 90, 42, 12, [[s.ram.percent / 100, lv.ram === 'ok' ? 'var(--x-a)' : XC(lv.ram)]], pct(s.ram.percent));
+  note(g, 160, [s.pressure ? 'pressure' : 'swap']);
+  XR.co.ram.g.setAttribute('aria-label', `${L('Memory', 'Bộ nhớ')}, ${pct(s.ram.percent)}, ${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`);
+
+  if (d) {
+    g = open('ssd', 'SSD', fmtB(d.free)); text(g, 0, 68, 'csub', L('free', 'còn trống'));
+    xel('rect', { x: 0, y: 82, width: 136, height: 12, rx: 6, class: 'slot' }, g); xel('rect', { x: 0, y: 82, width: 136 * Math.min(d.percent, 100) / 100, height: 12, rx: 6, fill: tone(lv.ssd) }, g);
+    note(g, 109, ['smart']);
+    XR.co.ssd.g.setAttribute('aria-label', L(`SSD, ${fmtB(d.free)} free, ${pct(d.percent)} used`, `SSD, trống ${fmtB(d.free)}, đã dùng ${pct(d.percent)}`));
+  } else hide('ssd');
+
+  g = open('net', n?.kind === 'Ethernet' ? 'Ethernet' : 'Wi-Fi', !n ? '–' : off ? L('Offline', 'Mất mạng') : `↓ ${fmtR(n.rx)}`);
+  if (n && !off) { xrMirror(g, n.rxHist, n.txHist, 58, 56); note(g, 127, ['rssi']) }
+
+  if (b && XR.kind === 'laptop') {
+    g = open('bat', L('Battery', 'Pin'), '');
+    xrRing(g, 68, 90, 42, 12, [[Math.min(b.percent, 100) / 100, bt]], `${b.percent}%`);
+    note(g, 160, ['bhealth', 'btemp']);
+    XR.co.bat.g.setAttribute('aria-label', `${L('Battery', 'Pin')}, ${b.percent}%, ${M.batt.detail(s)}`);
+  } else hide('bat');
+  // desktops: the battery's place shows the heat
+  if (XR.kind === 'laptop' || q.chipC == null) hide('mac');
+  else { g = open('mac', L('CPU temperature', 'Nhiệt độ CPU'), `${Math.round(q.chipC)}°`); xrArea(g, XH.cpuC, 66, 90, heat(q.chipC, 95) || 'var(--x-a)', 136, 110) }
 
   // selection outline follows the open card
-  document.querySelectorAll('#xr .xp').forEach(g => g.classList.toggle('sel', PART_CARD[g.dataset.part] === SYS.card));
+  document.querySelectorAll('#xr .xp').forEach(g => g.classList.toggle('sel', !!SYS.card && PART_CARD[g.dataset.part] === SYS.card));
   xrLoop();
 }
-const Signal_vi = q => L(q == null ? q : String(q).toLowerCase(), ({ Excellent: 'rất tốt', Good: 'tốt', Fair: 'tạm', Weak: 'yếu', Poor: 'kém' })[q] || q);
+
+/* ---- System › Metrics: the way macmon does it, so a glance is enough: one grid, one kind of chart, name and number on one line ---- */
+/* Last two minutes of each sensor. The app keeps them while the panel is closed too, so the charts are full the moment it opens. */
+const XH = {};
+const xhPush = s => Object.assign(XH, s.sensors?.hist);
+/* Which Mac this is, in one line above both views. */
+function sysStrip(g, s) {
+  g.replaceChildren(); const q = s.sensors || {}, e = q.eCores?.length, p = q.pCores?.length, gb = v => Math.round(v / 1073741824) + ' GB';
+  [['Chip', s.chip], ['CPU', L(`${s.cores} cores`, `${s.cores} nhân`) + (e && p ? ` · ${p}P + ${e}E` : '')], [L('Memory', 'Bộ nhớ'), gb(s.ram.total)], ['SSD', s.disk && fmtB(s.disk.total)],
+   [L('System', 'Hệ điều hành'), s.os], [L('Up for', 'Đã chạy'), s.uptime && upFor(s.uptime)]].filter(x => x[1]).forEach(([name, v], i, all) => {
+    const x = 12 + i * 764 / all.length;
+    xel('text', { x, y: 11, class: 'xt csub' }, g).textContent = name; xrFit(xel('text', { x, y: 28, class: 'xt cval' }, g), v, 764 / all.length - 10);
+  });
+}
+let sysNums = LS.get('dt.sysLook', 'nums') === 'nums';
+function sysViewSet(nums, keep) {
+  sysNums = nums; if (keep) LS.set('dt.sysLook', nums ? 'nums' : 'mac');
+  if (nums && $('#sys').dataset.card) showCard(null);
+  sysViewPaint(); if (SYS.last) nums ? xmPaint(SYS.last) : xrUpdate(SYS.last);
+}
+function sysViewPaint() {
+  const can = !!SYS.last?.sensors, nums = can && sysNums;
+  $('#sysView').hidden = !can; $('#xr').toggleAttribute('hidden', nums); $('#xm').toggleAttribute('hidden', !nums);
+  document.querySelectorAll('#sysView button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'nums') === nums)));
+}
+$('#sysView').onclick = e => { const b = e.target.closest('button'); if (b) sysViewSet(b.dataset.v === 'nums', true) };
+/* One column per reading, newest at the right edge; a column past its limit takes the warning colour. */
+function xmCols(g, hist, y, w, h, max, col, tone) {
+  const n = 60, a = (hist || []).slice(-n), step = w / n;
+  xel('path', { d: `M0 ${y + h}H${w}`, class: 'grid' }, g); xel('path', { d: `M0 ${y}H${w}M0 ${y + h / 2}H${w}`, class: 'grid soft' }, g);
+  const by = {};   // one path per colour: 360 separate marks every two seconds would be waste
+  a.forEach((v, i) => { const t = Math.max(1.5, Math.min(v / max, 1) * h), c = tone?.(v) || col; (by[c] ||= []).push(`M${((n - a.length + i) * step + .7).toFixed(1)} ${(y + h).toFixed(1)}v${-t.toFixed(1)}h${(step - 1.4).toFixed(1)}v${t.toFixed(1)}z`) });
+  for (const c in by) xel('path', { d: by[c].join(''), fill: c }, g);
+}
+function xmPaint(s) {
+  const svg = $('#xm'), q = s.sensors || {}; svg.replaceChildren(); sysStrip(xel('g', {}, svg), s);
+  const deg = v => `${Math.round(v)}°`, hot = v => v >= 105 ? 'var(--x-bad)' : v >= 95 ? 'var(--x-warn)' : '', tl = 'var(--x-a)'; let slot = 0;
+  const tile = (name, facts, big, hist, max, col, tone, wide) => {
+    const x = (slot % 2) * 388, y = 44 + Math.floor(slot / 2) * 151, W = wide ? 764 : 376; slot += wide ? 2 : 1;
+    facts = facts.filter(Boolean).join(' · ');
+    const g = xel('g', { role: 'img', 'aria-label': [name, big, facts].filter(Boolean).join(', ') }, svg);
+    xel('rect', { x, y, width: W, height: 139, rx: 14, class: 'cbox' }, g);
+    const at = xel('g', { transform: `translate(${x + 14} ${y})` }, g), w = W - 28;
+    const t = xel('text', { x: 0, y: 28, class: 'xt ctitle' }, at); t.textContent = name;
+    xrFit(xel('text', { x: 72, y: 28, class: 'xt csub' }, at), facts, w - 160);
+    const b = xel('text', { x: w, y: 31, class: 'xt cbig', 'text-anchor': 'end' }, at); b.textContent = big; if (tone && hist?.length) b.style.fill = tone(hist.at(-1));
+    xmCols(at, hist, 44, w, 82, max, col, tone);
+  };
+  const last = a => a?.length ? pct(a.at(-1)) : '…';
+  // A chip that names its cores differently gives no split: one wide tile for all of them.
+  if (q.eCores?.length && q.pCores?.length) {
+    tile('E-CPU', [q.eMHz && xrGHz(q.eMHz)], last(XH.e), XH.e, 100, tl);
+    tile('P-CPU', [q.pMHz && xrGHz(q.pMHz)], last(XH.p), XH.p, 100, tl);
+  } else tile('CPU', [], pct(s.cpu.total), s.cpu.history, 100, tl, null, true);
+  tile('GPU', [q.gpuMHz && xrGHz(q.gpuMHz)], q.gpu == null ? '…' : pct(q.gpu), XH.gpu, 100, 'var(--x-b)');
+  tile(L('Memory', 'Bộ nhớ'), [`${nVi(s.ram.used / 1073741824, 1)} / ${Math.round(s.ram.total / 1073741824)} GB`, s.swap && `swap ${fmtG(s.swap.used)}`], pct(s.ram.percent), XH.ram, 100, tl);
+  tile(L('Power', 'Điện năng'), [q.cpuW != null && `CPU ${xrW(q.cpuW)}`, q.gpuW != null && `GPU ${xrW(q.gpuW)}`], q.watts == null ? '…' : xrW(q.watts), XH.w, Math.max(20, ...(XH.w || [])) * 1.05, tl);
+  const fan = Math.max(0, ...(q.fans || []));
+  tile(L('Heat', 'Nhiệt độ'), [q.gpuC != null && `GPU ${deg(q.gpuC)}`, q.ssdC >= 70 && `SSD ${deg(q.ssdC)}`, q.fans?.length && (fan < 1 ? L('fans resting', 'quạt nghỉ') : L(`fans ${nInt(fan)} rpm`, `quạt ${nInt(fan)} rpm`))], q.chipC == null ? '…' : deg(q.chipC), XH.cpuC, 110, tl, hot);
+}
 
 /* One animation loop for everything; it stops while the System tab is hidden or the panel is closed. */
-const xrVisible = () => XR.built && !sysCalm() && document.body.dataset.tab === 'sys' && !document.hidden;
+const xrVisible = () => XR.built && !$('#xr').hasAttribute('hidden') && document.body.dataset.tab === 'sys' && !document.hidden;
 function xrLoop() { if (!XR.raf && xrVisible()) { XR.last = performance.now(); XR.raf = requestAnimationFrame(xrFrame) } }
 document.addEventListener('visibilitychange', xrLoop);
 const rateSpeed = (bps, lo = 200) => bps < lo ? 0 : Math.min(1, Math.log10(bps / lo) / 4); // 0…1 from ~200 B/s to ~2 MB/s
@@ -8642,10 +8686,12 @@ function xrFrame(now) {
 
   // package pulse (faster, brighter with load) + per-core tiles
   const period = 2.6 - cpu / 50, ph = (t % period) / period;
-  XR.glow.setAttribute('opacity', still ? .12 : ((.12 + cpu / 350) * (1 - ph)).toFixed(3));
-  XR.glow.setAttribute('transform', `translate(294 158) scale(${(1 + ph * .12).toFixed(3)}) translate(-294 -158)`);
+  XR.glow.setAttribute('opacity', (still ? .3 + cpu / 160 : (.3 + cpu / 160) * (.72 + .28 * Math.cos(ph * 2 * Math.PI))).toFixed(3));
   const loads = s.coreLoads && s.coreLoads.length === XR.cores.length ? s.coreLoads : XR.cores.map(() => cpu);
   XR.cores.forEach((r, i) => r.setAttribute('opacity', (.14 + .82 * loads[i] / 100 + (still ? 0 : .05 * Math.sin(t * 6 + i))).toFixed(3)));
+
+  // fans: 200 times slower than the real ones, or the blades would seem to flicker backwards
+  if (!still) XR.fans.forEach(f => { if (f.rpm >= 1) { f.a = (f.a + dt * f.rpm * .03) % 360; f.g.setAttribute('transform', `rotate(${f.a.toFixed(1)} ${f.cx} 170)`) } });
 
   // board traces
   const io = s.disk ? s.disk.read + s.disk.write : 0, n = s.net, nb = n ? n.rx + n.tx : 0;
@@ -8668,7 +8714,7 @@ function xrFrame(now) {
     while (list.length < count) { const c = xel('circle', { r, fill: color }, XR.pkLayer); const p = { kind, c, u: Math.random() }; XR.pk.push(p); list.push(p) }
     while (list.length > count) { const p = list.pop(); p.c.remove(); XR.pk.splice(XR.pk.indexOf(p), 1) }
   };
-  sync('rx', want(n?.rx), 'var(--x-ok)', 3.4); sync('tx', want(n?.tx), 'var(--x-up)', 3);
+  sync('rx', want(n?.rx), 'var(--x-a)', 3.2); sync('tx', want(n?.tx), 'var(--x-b)', 3);
   const Ld = XR.pDown.getTotalLength(), Lu = XR.pUp.getTotalLength();
   XR.pk.forEach(p => {
     const bps = p.kind === 'rx' ? n.rx : n.tx, v = .12 + rateSpeed(bps) * .9;
@@ -8679,7 +8725,7 @@ function xrFrame(now) {
   });
 
   // swap blocks RAM → SSD
-  const swOn = s.swap && s.swap.used > 1073741824, SL = XR.swapPath.getTotalLength(), swC = XC(levelOf('swap', s) || 'ok');
+  const swOn = s.swap && s.swap.used > 1073741824, SL = XR.swapPath.getTotalLength(), swL = levelOf('swap', s), swC = swL === 'warn' || swL === 'bad' ? XC(swL) : 'var(--x-a)';
   while (XR.sw.length < (swOn ? 3 : 0)) XR.sw.push({ r: xel('rect', { width: 7, height: 7, rx: 1.5 }, XR.swLayer), u: XR.sw.length / 3 });
   while (XR.sw.length > (swOn ? 3 : 0)) XR.sw.pop().r.remove();
   XR.sw.forEach(b => { if (!still) b.u = (b.u + dt / 2.2) % 1; const pt = XR.swapPath.getPointAtLength(b.u * SL);
@@ -8687,41 +8733,9 @@ function xrFrame(now) {
     b.r.setAttribute('opacity', (Math.sin(b.u * Math.PI) * .85 + .15).toFixed(2)) });
 
   // battery: gentle breathing while charging
-  XR.batFill.setAttribute('opacity', s.battery?.charging && !still ? (.62 + .2 * Math.sin(t * 2.4)).toFixed(2) : .75);
+  XR.batFill.setAttribute('opacity', s.battery?.charging && !still ? (.8 + .2 * Math.sin(t * 2.4)).toFixed(2) : 1);
 
   XR.raf = requestAnimationFrame(xrFrame);
-}
-
-/* ---------- System in the calm looks: one tile per part, one number each ----------
-   Built once, then only its words change, so hover and focus stay put. A click opens that part's detail card below. */
-const sysCalm = () => ['smoke', 'graphite', 'dial'].includes(themeId());
-const ST_ICON = { cCpu: 'i-chip', cRam: 'i-ram', cDisk: 'i-disk', cNet: 'i-wifi', cBat: 'i-batt' };
-function sysTiles(s, lv) {
-  const box = $('#sysTiles'), n = s.net, d = s.disk, b = s.battery, off = n?.kind === 'Offline';
-  const tiles = [
-    { id: 'cCpu', name: 'CPU', lv: lv.cpu, big: Math.round(s.cpu.total), unit: '%', line: L(`apps ${pct(s.cpu.user)} · macOS ${pct(s.cpu.system)} · ${s.cores} cores`, `ứng dụng ${pct(s.cpu.user)} · macOS ${pct(s.cpu.system)} · ${s.cores} nhân`), hist: s.cpu.history, max: 100 },
-    { id: 'cRam', name: L('Memory', 'Bộ nhớ'), lv: lv.ram, big: Math.round(s.ram.percent), unit: '%', line: `${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}${s.swap ? ` · swap ${fmtG(s.swap.used)}` : ''}`, part: s.ram.percent },
-    d && { id: 'cDisk', name: 'SSD', lv: worst(s, ['disk', 'smart']), big: Math.round(d.free / 1e9), unit: L('GB free', 'GB trống'), line: L(`${pct(d.percent)} used`, `đã dùng ${pct(d.percent)}`), part: d.percent },
-    n && { id: 'cNet', name: n.wifi ? 'Wi-Fi' : L('Network', 'Mạng'), lv: off ? ['', 'bad'] : n.wifi ? worst(s, ['rssi', 'snr', 'link']) : ['', 'ok'], big: off ? L('Offline', 'Mất mạng') : '↓ ' + fmtR(n.rx), line: off ? '' : `↑ ${fmtR(n.tx)}`, hist: n.rxHist },
-    b && { id: 'cBat', name: L('Battery', 'Pin'), lv: worst(s, ['batt', 'bhealth', 'btemp']), big: b.percent, unit: '%', line: M.batt.detail(s), part: b.percent },
-  ].filter(Boolean);
-  const sig = tiles.map(t => t.id + (t.hist ? 'h' : '')).join();
-  if (box.dataset.sig !== sig) {
-    box.dataset.sig = sig;
-    box.innerHTML = tiles.map(t => `<button type="button" class="st-t" data-card="${t.id}" aria-controls="${t.id}"><span class="st-h"><svg class="i" aria-hidden="true"><use href="#${ST_ICON[t.id]}"/></svg><span data-n></span><em data-s></em></span>
-      <b><span data-b></span><small data-u></small></b><span class="st-l" data-l></span>${t.hist ? '<svg class="spark" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"></svg>' : '<span class="meter" aria-hidden="true"><i></i></span>'}</button>`).join('');
-  }
-  for (const t of tiles) {
-    const [key, lv] = t.lv, el = box.querySelector(`[data-card=${t.id}]`), q = k => el.querySelector(k), color = lv === 'ok' ? 'var(--acc)' : LV_COLOR[lv];
-    // Off its limits: the line says which reading, since it is not always the big number (CPU 24%, queue too long).
-    const why = lv !== 'ok' && M[key]?.get ? `${M[key].vi}: ${M[key].fmt(M[key].get(s))}` : '';
-    el.dataset.lv = lv;
-    el.setAttribute('aria-expanded', String(SYS.card === t.id));
-    q('[data-n]').textContent = t.name; q('[data-s]').textContent = lv === 'ok' ? '' : LV[lv];
-    q('[data-b]').textContent = t.big; q('[data-u]').textContent = t.unit || ''; q('[data-l]').textContent = why || t.line; q('[data-l]').title = t.line;
-    if (t.hist) spark(q('.spark'), [[t.hist, color]], t.max);
-    else { const i = q('.meter i'); i.style.width = Math.min(100, t.part) + '%'; i.style.background = color }
-  }
 }
 
 /* ---------- render ---------- */
@@ -8739,11 +8753,13 @@ function expirePublicIP(s) {
 window.setStats = s => {
   SYS.last = s; expirePublicIP(s);
   $('#ngSys').hidden = false;
-  $('#sysHost').title = s.host;
-  $('#sysHost').textContent = [s.machine?.name || s.host, s.os, L(`${s.cores} cores`, `${s.cores} nhân`), Math.round(s.ram.total / 1073741824) + ' GB RAM', s.uptime && L('up ', 'đã chạy ') + upFor(s.uptime)].filter(Boolean).join(' · ');
+  // Which Mac, and how long it has been on. Cores and memory are in the drawing; the full list is the tooltip.
+  const mac = s.machine?.name || s.host, inch = mac.match(/(\d+)-inch/)?.[1], up = s.uptime && upFor(s.uptime);
+  $('#sysHost').textContent = mac.replace(/\s*\(.*$/, '') + (inch ? ` ${inch}″` : '');
+  $('#sysHost').title = mac;
 
   // CPU
-  const cpu = $('#cCpu'), [cpuK, cpuL] = worst(s, ['cpu', 'load']), cl = levelOf('cpu', s);
+  const cpu = $('#cCpu'), [cpuK, cpuL] = worst(s, ['cpu', 'load', 'chipt']), cl = levelOf('cpu', s);
   cpu.dataset.lv = cpuL; pill(cpu.querySelector('[data-pill]'), cpuL, cpuK);
   const cb = cpu.querySelector('[data-big]'); cb.textContent = pct(s.cpu.total); cb.className = 'big mx ' + cl;
   spark(cpu.querySelector('.spark'), [[s.cpu.history, LV_COLOR[cl] === LV_COLOR.ok ? 'var(--acc)' : LV_COLOR[cl]]], 100);
@@ -8752,6 +8768,8 @@ window.setStats = s => {
   const ll = levelOf('load', s), ld = cpu.querySelector('[data-load]');
   ld.hidden = !s.load;
   if (s.load) ld.innerHTML = `<span class="dot ${ll}" title="${LV[ll]}"></span>${L('Load', 'Hàng chờ')} ${s.load.map(v => nVi(v, 2)).join(' · ')} <span style="opacity:.8">(${nVi(s.load[0] / s.cores, 2)} / ${L('core', 'nhân')})</span>${qm}`;
+  const hl = levelOf('chipt', s), ht = cpu.querySelector('[data-heat]'); ht.hidden = !hl;
+  if (hl) ht.innerHTML = `<span class="dot ${hl}" title="${LV[hl]}"></span>${L('Temperature', 'Nhiệt độ')} ${M.chipt.fmt(s.sensors.chipC)}${qm}`;
 
   // Memory
   const ram = $('#cRam'), [ramK, ramL] = s.pressure ? ['pressure', levelOf('pressure', s)] : worst(s, ['compressed', 'swap']), cpL = levelOf('compressed', s), swL = levelOf('swap', s);
@@ -8825,7 +8843,7 @@ window.setStats = s => {
   }
 
   // Overall status in the header: counts of metrics needing attention.
-  const keys = ['cpu', 'load', s.pressure ? 'pressure' : 'swap', 'rssi', 'snr', 'link', 'disk', 'smart', 'batt', 'bhealth', 'btemp'];
+  const keys = ['cpu', 'load', 'chipt', s.pressure ? 'pressure' : 'swap', 'rssi', 'snr', 'link', 'disk', 'smart', 'batt', 'bhealth', 'btemp'];
   const lv = keys.map(k => [k, levelOf(k, s)]).filter(([, l]) => l);
   const bads = lv.filter(([, l]) => l === 'bad'), warns = lv.filter(([, l]) => l === 'warn');
   const all = $('#sysAll'); all.hidden = false;
@@ -8833,10 +8851,10 @@ window.setStats = s => {
   else if (warns.length) pill(all, 'warn', warns[0][0], L(`${warns.length} need attention`, `${warns.length} mục cần chú ý`));
   else pill(all, 'ok', 'cpu', L('All metrics normal', 'Mọi chỉ số bình thường'));
   SYS_ALERT.bad = bads.length; SYS_ALERT.warn = warns.length; sysRail();
-  sysTiles(s, { cpu: [cpuK, cpuL], ram: [ramK, ramL] });
   homePaint();
 
-  xrUpdate(s);
+  xhPush(s); sysViewPaint();
+  sysNums && s.sensors ? xmPaint(s) : xrUpdate(s);
 
   // Keep an open explanation live.
   if (SYS.open) {
@@ -10236,6 +10254,8 @@ const HOME = {
     return hmNum(n, L('awake', 'đang thức'), wait ? L(`${wait} waiting for you`, `${wait} phiên chờ bạn`) : L('none waiting for you', 'không phiên nào chờ bạn'), wait ? 'warn' : 'ok') } },
   cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load'], s => [Math.round(s.cpu.total), '%', L(`${s.cores} cores`, `${s.cores} nhân`), s.cpu.total]) },
   ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), s => [Math.round(s.ram.percent), '%', `${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`, s.ram.percent]) },
+  gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; return q?.gpu == null ? hmWait() : hmNum(Math.round(q.gpu), '%', [q.gpuMHz && xrGHz(q.gpuMHz), q.gpuC && `${Math.round(q.gpuC)}°C`].filter(Boolean).join(' · '), 'ok', hmBar(q.gpu, 'ok')) } },
+  heat: { name: () => L('Heat and power', 'Nhiệt và điện'), icon: 'i-pulse', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; return q?.chipC == null ? hmWait() : hmNum(Math.round(q.chipC) + '°', 'CPU', [q.watts && xrW(q.watts), q.fans?.length && (q.fans.some(f => f >= 1) ? L(`fans ${nInt(Math.max(...q.fans))} rpm`, `quạt ${nInt(Math.max(...q.fans))}`) : L('fans resting', 'quạt nghỉ'))].filter(Boolean).join(' · '), q.chipC >= 105 ? 'bad' : q.chipC >= 95 ? 'warn' : 'ok') } },
   disk: { name: () => 'SSD', icon: 'i-disk', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['disk', 'smart'], s => s.disk && [Math.round(s.disk.free / 1e9), L('GB free', 'GB trống'), L(`${pct(s.disk.percent)} used`, `đã dùng ${pct(s.disk.percent)}`), s.disk.percent]) },
   net: { name: () => L('Network', 'Mạng'), icon: 'i-wifi', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => {
     if (SYS.last?.net?.kind === 'Offline') return hmNum(L('Offline', 'Mất mạng'), '', L('No connection', 'Không có kết nối'), 'bad');
