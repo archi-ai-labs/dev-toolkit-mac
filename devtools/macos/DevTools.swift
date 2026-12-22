@@ -607,7 +607,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         nowUcc.removeAllUserScripts()
         nowUcc.addUserScript(WKUserScript(source: "try { localStorage.setItem('now-lang', '\(lang)') } catch {}",
                                           injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        if let js = layout.dress(variable: "--bg") {
+        if let js = layout.dress(.now) {
             nowUcc.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         var art: [String: String] = [:]
@@ -994,7 +994,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             }
         } else { dress(vc) }
         if let v = nowWeb { place(v, header: Self.heroHeight); v.reload() }   // it reads the scripts above as it loads
-        habitTab.look = layout.dress(variable: "--color-paper")
+        habitTab.look = layout.dress(.habits)
         if let v = habitTab.web { place(v); v.reload() }
     }
 
@@ -1022,7 +1022,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The Habits tab covers the content area right of the rail and the column, header included: the habit screens draw their own.
     func openHabitTab() -> Bool {
         guard let box = popover.contentViewController?.view else { return false }
-        if habitTab.web == nil { habitTab.look = layout.dress(variable: "--color-paper") }
+        if habitTab.web == nil { habitTab.look = layout.dress(.habits) }
         guard habitTab.open(in: box, frame: layout.frame(in: box.bounds), above: web) else { return false }
         if let v = habitTab.web { place(v) }
         return true

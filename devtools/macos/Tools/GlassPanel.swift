@@ -10,28 +10,60 @@ struct PanelLayout: Equatable {
     var corner: CGFloat = 0
     /// The theme is dark whatever the Mac is set to, so the pages laid over it must be too.
     var dark = false
-    /// The solid colour of a page laid over the content area; nil leaves the page its own.
-    var ground: String?
+    /// The colours a page laid over the content area takes; nil leaves the page its own.
+    var colours: Colours?
     /// The page's own body is clear, so the glass shows; `ground` is then for what floats inside it.
     var clear = false
 
-    /// A script that gives such a page the panel's ground. `variable`: the page's name for its background colour.
-    func dress(variable: String) -> String? {
-        guard let ground else { return nil }
-        let css = ":root{\(variable):\(ground)!important}" + (clear ? "body{background:transparent!important}" : "")
+    /// The theme's colours as index.html has them, solid: these pages use them for lists and dialogs too.
+    struct Colours: Equatable {
+        var ground, surface, raised, line, ink, quiet, accent, onAccent, ok, warn, bad: String
+    }
+    enum Page { case now, habits }
+
+    /// A script that gives such a page the panel's colours and letters, under the names the page itself uses
+    /// (now/public/styles.css and popover.css; nep/src/styles/tokens.css).
+    func dress(_ page: Page) -> String? {
+        guard let c = colours else { return nil }
+        let system = "-apple-system,system-ui,sans-serif"
+        let names: [(String, String)] = switch page {
+        case .now: [
+            ("bg", c.ground), ("surface", c.surface), ("surface-2", c.raised), ("surface-3", c.raised), ("hover", c.raised), ("field", c.ground),
+            ("border", c.line), ("border-strong", c.line), ("line", c.line), ("rule", c.line),
+            ("text", c.ink), ("text-2", c.quiet), ("text-3", c.quiet), ("mute", c.quiet), ("faint", c.quiet), ("dim", c.quiet),
+            ("acc", c.accent), ("acc-ink", c.onAccent), ("accent", c.accent), ("accent-ink", c.accent), ("on-accent", c.onAccent),
+            ("ok", c.ok), ("warn", c.warn), ("crit", c.bad), ("sans", system),
+        ]
+        case .habits: [
+            ("color-paper", c.ground), ("color-sheet", c.surface), ("color-ink", c.ink), ("color-pencil", c.quiet),
+            ("color-violet", c.accent), ("color-on-violet", c.onAccent), ("color-attention", c.warn), ("color-amber-text", c.warn),
+            ("color-danger", c.bad), ("font-ui", system),
+        ]
+        }
+        // NOW's popover sets its names again on the body, so both get them.
+        let css = ":root,body{" + names.map { "--\($0.0):\($0.1)!important" }.joined(separator: ";") + "}"
+            + (clear ? "body{background:transparent!important}" : "")
+            // NOW's cards as the panel draws its own: no outline, one corner.
+            + (page == .now ? ".dt-card,.dt-app,.dt-notify{border-color:transparent;border-radius:16px}" : "")
         // A sheet made in script: the habits page's Content-Security-Policy refuses a <style> element.
         return "{const s=new CSSStyleSheet();s.replaceSync('\(css)');document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]}"
     }
 
     static func of(theme: String?) -> PanelLayout {
         switch theme {
-        case "smoke": PanelLayout(left: smokeRail + smokeGap + column, corner: smokeCorner, dark: true, ground: "#2A3138", clear: true)
-        case "graphite": PanelLayout(left: 56 + column, dark: true, ground: "#1A1B1D")
-        case "dial": PanelLayout(left: 56 + column, dark: true, ground: "#0F1416")
-        default: PanelLayout(left: 56 + 160)
+        case "smoke": PanelLayout(left: smokeRail + smokeGap + column, corner: smokeCorner, dark: true, colours: Colours(
+            ground: "#2A3138", surface: "#343B42", raised: "#434A51", line: "#4A5158", ink: "#FFFFFF", quiet: "#D6DBE0",
+            accent: "#F1F2F0", onAccent: "#16181B", ok: "#B0F2CB", warn: "#FFD684", bad: "#FFC4BC"), clear: true)
+        case "graphite": PanelLayout(left: 56 + column, dark: true, colours: Colours(
+            ground: "#1A1B1D", surface: "#242528", raised: "#303236", line: "#34363A", ink: "#ECEDEE", quiet: "#A9ADB3",
+            accent: "#4CC3CB", onAccent: "#08191B", ok: "#6FD39A", warn: "#EDB45C", bad: "#FF8D82"))
+        case "dial": PanelLayout(left: 56 + column, dark: true, colours: Colours(
+            ground: "#0F1416", surface: "#1A2124", raised: "#2A3438", line: "#273034", ink: "#F0F3F3", quiet: "#A0ABB0",
+            accent: "#F0F3F3", onAccent: "#0F1416", ok: "#7BD6A2", warn: "#EDB45C", bad: "#FF8D82"))
+        default: PanelLayout(left: 56 + column)
         }
     }
-    /// The pages of a group, in the three dark themes.
+    /// The column with the pages of a group, in every theme (index.html has the same 172px).
     static let column: CGFloat = 172
     static let smokeRail: CGFloat = 52, smokeRailHeight: CGFloat = 392, smokeGap: CGFloat = 12, smokeCorner: CGFloat = 26
 

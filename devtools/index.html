@@ -145,7 +145,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .ng+.ng{marg
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav{padding:16px 8px;background:var(--col)}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav-h{font-size:17px;padding:0 10px 12px}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a:not([aria-current=page]){color:var(--mute)}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a .cnt .pv{box-shadow:none;color:#16181B}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a .cnt .pv{color:#16181B}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .hero{background:none}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(.subtabs .ind,.slide-ind,.lang-seg .seg-thumb){background:var(--chip);box-shadow:none}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(.tip,.dd-list,.ai-dlg,.pal,.props th,.tbl th,.vmsg){background:var(--pop)}
@@ -167,7 +167,7 @@ html[data-theme=smoke] .subnav a[data-tab=habitweek]{display:none}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:13.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
-  display:grid;grid-template-columns:56px 160px minmax(0,1fr);overflow:hidden}
+  display:grid;grid-template-columns:56px 172px minmax(0,1fr);overflow:hidden}
 button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 [hidden]{display:none!important}
@@ -186,21 +186,21 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .ng+.ng{margin-top:6px;padding-top:9px;border-top:1px solid #FFFFFF24;width:40px}
 .ng-l{font:600 9.5px var(--sans);letter-spacing:.04em;color:var(--rail-ink);line-height:1;white-space:nowrap}
 /* second column: the pages of the group picked in the rail. Every group has one, so the column never opens or closes.
-   160px here = PanelLayout in Tools/GlassPanel.swift (the NOW view is placed right of it). */
+   172px here = PanelLayout in Tools/GlassPanel.swift (the NOW view is placed right of it). */
 .subnav{display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);min-height:0;overflow:hidden auto;white-space:nowrap}
 /* The group's name as the column's title (F5, 15/12): sentence case, ink, bold; it says which group you are in. */
 .subnav-h{font:650 15px/1.3 var(--sans);letter-spacing:-.01em;color:var(--ink);padding:0 8px 10px}
-.subnav a{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:var(--r-nav);color:var(--ink);text-decoration:none;font:500 13px var(--sans)}
+.subnav a{display:flex;align-items:center;gap:9px;height:34px;padding:0 9px;border-radius:var(--r-nav);color:var(--ink);text-decoration:none;font:500 13px var(--sans)}
 .subnav a svg{width:16px;height:16px;flex:none;color:var(--mute)}
 .subnav a:hover{background:var(--chip)}
 .subnav a[aria-current=page]{background:var(--chip);color:var(--ink);font-weight:600}
 .subnav a[aria-current=page] svg{color:var(--ink)}
 /* Opens another app, not a page here: ↗ at the end says so. */
 .subnav a .ext{margin-left:auto;color:var(--mute);font-size:12px}
-/* A count on a column link sits on its icon's corner, like the rail badges: the label keeps its full width. */
+/* A count on a column link stands at the row's end: on the icon it ran into the words. */
 .subnav a{position:relative}
-.subnav a .cnt{position:absolute;left:21px;top:3px;display:flex}
-.subnav a .cnt .pv{padding:0 4px;font:700 10px/14px var(--mono);min-width:15px;height:15px;justify-content:center;box-sizing:border-box;border-width:0;box-shadow:0 0 0 2px var(--surface)}
+.subnav a .cnt{margin-left:auto;display:flex}
+.subnav a .cnt .pv{padding:0 4px;font:700 10px/14px var(--mono);min-width:17px;height:17px;line-height:17px;border-radius:9px;justify-content:center;box-sizing:border-box;border-width:0}
 .subnav a .cnt .pv.review{background:var(--warn);color:var(--surface)}
 .subnav a .cnt .pv.live{background:var(--acc);color:var(--acc-ink)}.subnav a .cnt .pv.wait{background:var(--warn);color:var(--surface)}
 /* A group's name inside the column: a heading, not one more item. Bold ink over lighter items, a line and space above it. */
@@ -247,7 +247,7 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 /* page */
 :root{--ok:#237040;--warn:#96590A;--bad:#C2362B;--ok-bg:#2E8A4F17;--warn-bg:#B7700B1C;--bad-bg:#C2362B17;--info:var(--mute)}
 @media (prefers-color-scheme:dark){:root{--ok:#5CC487;--warn:#E8A94A;--bad:#FF7A6E;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;--bad-bg:#FF7A6E1F}}
-#sys,#ports,#health,#clipset,#set,#aiport{padding:18px 22px 40px}
+#sys,#ports,#health,#clipset,#set,#aiport{padding:16px 20px 32px}
 body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=health] #health,body[data-tab=clipset] #clipset,body[data-tab=set] #set,body[data-tab=aiport] #aiport{display:block}
 /* ---------- Clip (clipboard stack, history from the app, RAM only) ----------
    Two panes that fit the 600 px panel: a compact list (only it scrolls) and the chosen clip in full. */
@@ -450,7 +450,7 @@ button.big.warn{color:var(--warn)}button.big.bad{color:var(--bad)}
 .zl div.on{border-color:currentColor}
 .zl .z-ok.on{color:var(--ok);background:var(--ok-bg)}.zl .z-warn.on{color:var(--warn);background:var(--warn-bg)}.zl .z-bad.on{color:var(--bad);background:var(--bad-bg)}
 .tip section{margin-top:11px}
-.tip h4{margin:0 0 2px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.tip h4{margin:0 0 2px;font-size:12px;font-weight:600;color:var(--mute)}
 .tip p{margin:0}
 .tip section.what p{color:var(--mute)}
 .tip ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:2px}
@@ -563,11 +563,7 @@ body[data-tab=habits] #habits{display:block;height:100%}
 /* Personal › Today and This week: drawn here from the habit rules' today() through the habits bridge (Habits/HabitTab.swift).
    Done is green with a tick, missed is orange with "!": never red for a habit (colour-meaning, never-miss-twice). */
 body[data-tab=habittoday] #habittoday,body[data-tab=habitweek] #habitweek{display:block}
-.nt{display:flex;flex-direction:column;gap:12px;padding:18px 20px 24px;max-width:640px}
-.nt-head{display:flex;align-items:flex-start;gap:12px}
-.nt-head h2{margin:0;font:600 17px/1.3 var(--sans);color:var(--ink)}
-.nt-head p{margin:2px 0 0;font-size:12.5px;color:var(--mute)}
-.nt-head .sp{flex:1}
+.nt{display:flex;flex-direction:column;gap:12px;padding:16px 20px 24px;max-width:640px}
 .nt-next{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r-card);padding:12px 14px}
 .nt-next b{display:block;font-size:14px;font-weight:600}
 .nt-next span{font-size:12px;color:var(--mute)}
@@ -591,11 +587,6 @@ body[data-tab=habittoday] #habittoday,body[data-tab=habitweek] #habitweek{displa
 .nt-buddy svg{flex:none;width:16px;height:16px;margin-top:1px;color:var(--acc)}
 .nt-msg{font-size:12.5px;color:var(--warn)}
 .nt-empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r-card);padding:18px;text-align:center;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:10px}
-.nt-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.nt-stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:10px 12px}
-.nt-stat b{display:block;font:600 18px/1.2 var(--num)}
-.nt-stat span{font-size:12px;color:var(--mute)}
-.nt-stat.warn b{color:var(--warn)}
 .nt-grid{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px 14px;overflow-x:auto}
 .nt-grid table{border-collapse:separate;border-spacing:4px;width:100%}
 .nt-grid th{font:600 11px var(--sans);color:var(--mute);text-align:center;padding:0 0 2px}
@@ -612,7 +603,6 @@ body[data-tab=habittoday] #habittoday,body[data-tab=habitweek] #habitweek{displa
 .nt-tip .w{flex:1;min-width:0}
 .nt-tip b{font-weight:600}
 .nt-tip span{display:block;font-size:12px;color:var(--mute)}
-@media (max-width:520px){.nt-stats{grid-template-columns:1fr}}
 /* Today in Smoked glass (tiles over the list, the week folded in) and Graphite (ring and next thing beside the list). */
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt{max-width:920px;margin:0 auto;padding:12px 20px 24px;gap:16px}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-list{background:none;border:0;border-radius:0}
@@ -646,9 +636,8 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-tag{back
 .nt-days .s,.nt-days .u{border:1.5px dashed var(--mute)}.nt-days .t{box-shadow:inset 0 0 0 1.5px var(--mute)}
 /* Watch dial: one arc a habit, the next thing in the middle, the rest as small switches under it. */
 .subnav a .cnt:empty{display:none}
-/* How many are left today: a plain number, so it stands at the row's end, not on the icon. */
-.subnav a #todayNav{position:static;margin-left:auto;color:var(--mute);font-weight:500}
-.nt-face{position:relative;width:344px;height:344px;margin:4px auto 0;display:grid;place-items:center}
+.subnav a #todayNav{color:var(--mute);font-weight:500}
+.nt-face{position:relative;width:320px;height:320px;margin:4px auto 0;display:grid;place-items:center}
 .nt-face svg.arcs{position:absolute;inset:0;width:100%;height:100%}
 .nt-face path{fill:none;stroke-width:6;stroke-linecap:round;stroke:var(--chip);transition:stroke var(--dur-md) var(--ease-std)}
 .nt-face path.y{stroke:var(--ok)}.nt-face path.n{stroke:var(--ink)}
@@ -750,14 +739,14 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 #h-json{--pg:#2F6FD0}#h-enc{--pg:#5B57D6}#h-chain{--pg:#0E8FA8}#h-gen{--pg:#C0479B}#h-now{--pg:#7A4FD0}#h-aiport{--pg:#7A4FD0}
 #h-sys{--pg:#2E9A5E}#h-ports{--pg:#13897A}#h-clip{--pg:#2B7FA8}#h-vault{--pg:#5E6E9A}#h-clipset{--pg:#6F7F2E}
 @media (prefers-color-scheme:dark){.hero-big{color:color-mix(in srgb,var(--pg,var(--ink)) 70%,#fff)}}
-#sys>.hero.pg,#ports>.hero.pg,#health>.hero.pg,#clipset>.hero.pg,#set>.hero.pg,#aiport>.hero.pg{margin:-18px -22px 16px}
+#sys>.hero.pg,#ports>.hero.pg,#health>.hero.pg,#clipset>.hero.pg,#set>.hero.pg,#aiport>.hero.pg{margin:-16px -20px 16px}
 .ai-d{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
 .ai-scene-box{position:relative;height:380px;border:1px solid var(--rule);border-radius:var(--r-card);background:radial-gradient(120% 90% at 40% 30%,color-mix(in srgb,var(--surface) 70%,var(--bg)),var(--bg));overflow:hidden}
 .ai-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ai-scene [data-id]{cursor:pointer}
 .ai-scene text{font-family:var(--sans);pointer-events:none}
 .ai-list{max-height:380px;overflow:auto;padding:1px 2px 1px 1px}
-.ai-grp{margin:0 0 6px;font-size:11px;font-weight:650;letter-spacing:.04em;color:var(--mute)}
+.ai-grp{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--ink)}
 .ai-list>*+.ai-grp{margin-top:12px}
 .ai-node{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:8px 10px;margin:0 0 6px;transition:border-color var(--dur-sm) var(--ease-std)}
 .ai-node[data-plugged="0"]{background:transparent;border-style:dashed}
@@ -1549,6 +1538,30 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .cron-fields span{display:block;font-size:11.5px;color:var(--mute)}
 .curl-note{margin:8px 0 0}
 
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
+  /* Every page inside, drawn one way (DESIGN.md, 22/12): ink headers with no pattern, borderless cards at one corner and
+     one edge, one kind of title, tab bar and empty box. Colour only says a state. */
+  & .hero .ill, & .xray .hud, & .tool>h2>.chip, & .card[data-lv=ok]::before {display:none}
+  & #ts>.hero {height:var(--hero-h);box-sizing:border-box}
+  & :is(.hero-big,.epoch) {font:600 34px/44px var(--sans);letter-spacing:-.02em;margin:2px 0 4px}
+  & .hero-big:not(.warn,.bad,.err,.empty) {color:var(--ink)}
+  & .hero-big.word {font-size:28px}
+  & .hero-big.empty {font:500 20px/44px var(--sans);color:var(--mute)}
+  & .hero-sub span, & .hero.pg .hs b.n {font-family:var(--sans)}
+  & :is(.tool,.card,.set-block,.xray,.nt-list,.nt-tip,.nt-grid,.nt-empty,.nt-tile,.ports-list,.clip-list,.clip-pv,.vault-list,.ai-scene-box) {border:0;border-radius:var(--r-card)}
+  & .ai-node {border-color:transparent;padding:10px 12px}
+  & .ai-node.sel {border-color:var(--acc)}
+  & .ai-node[data-plugged="0"] {border-color:var(--line)}
+  & :is(.tool,.set-block) {padding:16px}
+  & :is(.tool>h2,.card-h,.set-block h2,.ai-grp) {font-size:14px;font-weight:600;letter-spacing:0;color:var(--ink)}
+  & .jtabs {padding:3px;border-radius:var(--r-ctrl)}
+  & .jtabs button {height:26px;padding:0 11px;font-size:12.5px;border-radius:7px}
+  & #json .phead {padding-top:4px}
+  & .xray :is(.cbig,.big) {font-family:var(--sans);font-weight:600;letter-spacing:-.01em}
+  & .xray .csub .cv {font:600 11px var(--sans);letter-spacing:0}
+  & .nt {max-width:none}
+  & .pr .port {font-family:var(--sans)}
+}
 </style>
 </head>
 <body data-tab="ts">
@@ -1972,15 +1985,14 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 
 <!-- ================= PERSONAL › TODAY and THIS WEEK (drawn here from the habit rules' today()) ================= -->
 <main id="habittoday" class="view" aria-labelledby="ntTodayH">
+  <section class="hero pg" id="h-habittoday"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-sess)"/></svg><div class="hero-top"><button type="button" class="btn sm" id="ntAsk"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>Ask buddy</button></div><h1 id="ntTodayH"><b>Today</b> · <span data-hl></span></h1><span class="hero-big empty" data-big></span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="nt">
-    <div class="nt-head"><div><h2 id="ntTodayH">Today</h2><p id="ntTodaySub"></p></div><span class="sp"></span>
-      <button type="button" class="btn sm" id="ntAsk"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>Ask buddy</button></div>
     <div id="ntToday" aria-live="polite"></div>
   </div>
 </main>
 <main id="habitweek" class="view" aria-labelledby="ntWeekH">
+  <section class="hero pg" id="h-habitweek"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-sess)"/></svg><div class="hero-top"></div><h1 id="ntWeekH"><b>This week</b> · <span data-hl></span></h1><span class="hero-big empty" data-big></span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="nt">
-    <div class="nt-head"><div><h2 id="ntWeekH">This week</h2><p id="ntWeekSub"></p></div></div>
     <div id="ntWeek"></div>
   </div>
 </main>
@@ -4969,9 +4981,11 @@ function ntTiles(today) {
 function ntPaintToday(today, left) {
   const box = $('#ntToday');
   $('#ntAsk').hidden = !nt?.ok;
-  if (!nt?.ok) { $('#ntTodaySub').textContent = ''; return ntUnavailable(box) }
+  if (!nt?.ok) { heroSet('habittoday', { label: '', empty: L('Habits', 'Thói quen') }); return ntUnavailable(box) }
   const d = ntDay(nt.today);
-  $('#ntTodaySub').textContent = ntLong(d) + (today.length ? ' · ' + (left.length ? L(`${left.length} left`, `còn ${left.length} việc`) : L('all done', 'xong hết')) : '');
+  heroSet('habittoday', { label: ntLong(d),
+    ...(!today.length ? { empty: L('Nothing today', 'Chưa có việc nào') } : left.length ? { big: left.length, unit: L(`${plural(left.length, 'thing')} left`, 'việc còn lại') } : { big: L('All done', 'Xong hết'), word: true }),
+    subs: today.length ? [[L('Done', 'Đã xong'), `${today.length - left.length}/${today.length}`]] : [] });
   if (!today.length) {
     box.innerHTML = `<div class="nt-empty"><p>${esc(L('Nothing on for today.', 'Hôm nay không có việc nào.'))}</p><button type="button" class="btn sm" data-nt-go="habits">${esc(L('Open Habits', 'Mở Thói quen'))}</button></div>`;
     return;
@@ -5008,19 +5022,16 @@ const ntSlipping = rows => rows.filter(h => ntSlips(h) >= 2 || h.rhythm === 'mis
 const ntTip = worst => worst ? `<div class="nt-tip"><div class="w"><b>${esc(L(`“${worst.text}” was missed ${ntSlips(worst)} times this week.`, `“${worst.text}” lỡ ${ntSlips(worst)} lần tuần này.`))}</b><span>${esc(L('Making it smaller or moving it after a better cue usually helps more than trying harder.', 'Làm nhỏ lại hoặc dời sau một việc dễ nhớ hơn thường hiệu quả hơn cố gắng thêm.'))}</span></div><button type="button" class="btn pri" data-nt-ask="${esc(L(`“${worst.text}” was missed ${ntSlips(worst)} times this week. How should I adjust it?`, `“${worst.text}” lỡ ${ntSlips(worst)} lần tuần này. Mình nên chỉnh thế nào?`))}">${esc(L('Adjust with buddy', 'Chỉnh cùng buddy'))}</button></div>` : '';
 function ntPaintWeek(live) {
   const box = $('#ntWeek');
-  if (!nt?.ok) { $('#ntWeekSub').textContent = ''; return ntUnavailable(box) }
-  $('#ntWeekSub').textContent = `${ntDM(ntShift(nt.today, -6))} – ${ntDM(ntDay(nt.today))}`;
+  if (!nt?.ok) { heroSet('habitweek', { label: '', empty: L('Habits', 'Thói quen') }); return ntUnavailable(box) }
+  const span = `${ntDM(ntShift(nt.today, -6))} – ${ntDM(ntDay(nt.today))}`;
   const rows = live.filter(h => (h.week || []).some(s => s !== 'notCounted') || !NT_HIDE.has(h.today));
-  if (!rows.length) { box.innerHTML = `<div class="nt-empty"><p>${esc(L('No habits this week yet.', 'Tuần này chưa có thói quen nào.'))}</p><button type="button" class="btn sm" data-nt-go="habits">${esc(L('Open Habits', 'Mở Thói quen'))}</button></div>`; return }
+  if (!rows.length) { heroSet('habitweek', { label: span, empty: L('No habits yet', 'Chưa có thói quen') }); box.innerHTML = `<div class="nt-empty"><p>${esc(L('No habits this week yet.', 'Tuần này chưa có thói quen nào.'))}</p><button type="button" class="btn sm" data-nt-go="habits">${esc(L('Open Habits', 'Mở Thói quen'))}</button></div>`; return }
   const { done, counted, steady } = ntSum(rows), slipping = ntSlipping(rows), CELL = NT_CELL();
+  heroSet('habitweek', { label: span, big: `${done}/${counted || 0}`, unit: L('times done', 'lần đã làm'), subs: [[L('Steady', 'Giữ nhịp'), `${steady}/${rows.length}`], slipping.length && [L('Slipping', 'Đang tuột'), slipping.length, '', 'warn']] });
   const days = [6, 5, 4, 3, 2, 1, 0].map(b => ntShift(nt.today, -b));
   const head = `<tr><td class="n" aria-hidden="true"></td>${days.map((d, i) => `<th scope="col">${esc(i === 6 ? L('Today', 'Nay') : ntWd(d))}</th>`).join('')}</tr>`;
   const body = rows.map(h => `<tr><th scope="row" title="${esc(h.text)}">${esc(h.text)}</th>${h.week.map((s, i) => { const c = CELL[s] || ['n', '', L('not due', 'không có lịch')]; return `<td class="${c[0]}" title="${esc(ntWd(days[i]) + ': ' + c[2])}"><span aria-hidden="true">${c[1]}</span><span class="vh">${esc(c[2])}</span></td>` }).join('')}</tr>`).join('');
-  box.innerHTML = `<div class="nt-stats">`
-    + `<div class="nt-stat"><b>${done}/${counted || 0}</b><span>${esc(L('times done', 'lần đã làm'))}</span></div>`
-    + `<div class="nt-stat"><b>${steady}/${rows.length}</b><span>${esc(L('habits steady', 'thói quen giữ nhịp'))}</span></div>`
-    + `<div class="nt-stat${slipping.length ? ' warn' : ''}"><b>${slipping.length}</b><span>${esc(L('slipping', 'thói quen đang tuột'))}</span></div></div>`
-    + `<div class="nt-grid"><table aria-label="${esc(L('The last seven days of each habit', 'Bảy ngày qua của từng thói quen'))}">${head}${body}</table>`
+  box.innerHTML = `<div class="nt-grid"><table aria-label="${esc(L('The last seven days of each habit', 'Bảy ngày qua của từng thói quen'))}">${head}${body}</table>`
     + `<div class="nt-legend" aria-hidden="true"><span>✓ ${esc(L('done', 'đã làm'))}</span><span>! ${esc(L('missed', 'lỡ'))}</span><span>– ${esc(L('skipped', 'bỏ qua có lý do'))}</span><span>? ${esc(L('not logged', 'chưa ghi'))}</span></div></div>`
     + ntTip(slipping[0]);
 }
@@ -5543,9 +5554,9 @@ function aiDraw() {
   if (aiSel && !providers.some(p => p.id === aiSel)) aiSel = null;
   $('#aiList').setAttribute('aria-label', L('Nodes', 'Các node'));
   $('#aiList').innerHTML =
-    `<h3 class="ai-grp">${esc(L('PLUGGED IN', 'ĐANG CẮM'))} · ${port.length}</h3>`
+    `<h3 class="ai-grp">${esc(L('Plugged in', 'Đang cắm'))} · ${port.length}</h3>`
     + (port.map(p => aiNodeCard(p, true, p.id === aiSel)).join('') || `<p class="ai-empty">${esc(L('Nothing plugged in. Plug a node in below.', 'Chưa cắm node nào. Cắm một node ở dưới.'))}</p>`)
-    + `<h3 class="ai-grp">${esc(L('NOT PLUGGED', 'CHƯA CẮM'))} · ${shelf.length}</h3>`
+    + `<h3 class="ai-grp">${esc(L('Not plugged', 'Chưa cắm'))} · ${shelf.length}</h3>`
     + (shelf.map(p => aiNodeCard(p, false, p.id === aiSel)).join('') || `<p class="ai-empty">${esc(L('Every node is plugged in.', 'Mọi node đã cắm.'))}</p>`);
   aiScene.update(providers, aiData?.port);
 }
@@ -8362,10 +8373,10 @@ function xrBuild(s) {
     const line = xel('path', { d: `M${ex} ${mid} H${kx} L${ax} ${ay}`, fill: 'none', 'stroke-width': 1.2, class: 'lead' }, g);
     const dot = xel('circle', { cx: ax, cy: ay, r: 3.2 }, g);
     const box = xel('rect', { x, y, width: W, height: H, rx: 11, fill: 'var(--surface)', 'stroke-width': 1.2 }, g);
-    const bar = xel('rect', { x: x + 1, y: y + 13, width: 3, height: H - 26, rx: 1.5 }, g);
+    const bar = xel('rect', { x: x + 1, y: y + 13, width: 3, height: H - 26, rx: 1.5, class: 'hud' }, g);
     // corner brackets (top-right, bottom-right) for a HUD look
     const br = xel('path', { d: `M${x + W - 16} ${y - 3} H${x + W + 3} V${y + 16} M${x + W + 3} ${y + H - 16} V${y + H + 3} H${x + W - 16}`,
-      fill: 'none', 'stroke-width': 1.4, 'stroke-linecap': 'round', opacity: .7 }, g);
+      fill: 'none', 'stroke-width': 1.4, 'stroke-linecap': 'round', opacity: .7, class: 'hud' }, g);
     const viz = xel('g', { transform: `translate(${x + 12} ${y + 82})` }, g);
     const st = xel('circle', { cx: x + 15, cy: y + 18, r: 4 }, g);
     const ti = xel('text', { x: x + 25, y: y + 22, class: 'xt ctitle' }, g);
@@ -8481,8 +8492,8 @@ function xrUpdate(s) {
   };
   const lc = k => XC(levelOf(k, s) || 'ok');
   setCo(XR.co.cpu, worst(s, ['cpu', 'load'])[1], 'CPU', pct(s.cpu.total),
-    `${s.chip || ''}${s.chip ? ' · ' : ''}` + L(`${s.cores} ${plural(s.cores, 'core')}`, `${s.cores} nhân`) + (s.load ? L(` · load ${HL(nVi(s.load[0] / s.cores, 2), lc('load'))}`, ` · hàng chờ ${HL(nVi(s.load[0] / s.cores, 2), lc('load'))}`) : ''),
-    L(`apps ${HL(pct(s.cpu.user), 'var(--x-acc)')} · macOS ${HL(pct(s.cpu.system), 'var(--x-up)')}`, `ứng dụng ${HL(pct(s.cpu.user), 'var(--x-acc)')} · macOS ${HL(pct(s.cpu.system), 'var(--x-up)')}`), { spark: [s.cpu.history || []], max: 100 });
+    L(`${s.cores} ${plural(s.cores, 'core')}`, `${s.cores} nhân`) + (s.load ? L(` · load ${HL(nVi(s.load[0] / s.cores, 2), lc('load'))}`, ` · hàng chờ ${HL(nVi(s.load[0] / s.cores, 2), lc('load'))}`) : ''),
+    L(`apps ${HL(pct(s.cpu.user), 'var(--x-acc)')} · macOS ${HL(pct(s.cpu.system), 'var(--x-up)')}`, `app ${HL(pct(s.cpu.user), 'var(--x-acc)')} · macOS ${HL(pct(s.cpu.system), 'var(--x-up)')}`), { spark: [s.cpu.history || []], max: 100 });
   setCo(XR.co.ram, rl, 'RAM', pct(s.ram.percent),
     L(`used ${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`, `đã dùng ${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`),
     L(`compressed ${HL(fmtG(s.ram.parts[2]), lc('compressed'))}`, `nén ${HL(fmtG(s.ram.parts[2]), lc('compressed'))}`) + (swOn ? ` · swap ${HL(fmtG(s.swap.used), lc('swap'))}` : ''), { meter: s.ram.percent });
@@ -8496,7 +8507,7 @@ function xrUpdate(s) {
     n ? { spark: [n.rxHist || [], n.txHist || []], colors: ['var(--x-ok)', 'var(--x-up)'] } : null);
   if (b) setCo(XR.co.bat, worst(s, ['batt', 'bhealth', 'btemp'])[1], L('Battery', 'Pin'), `${b.percent}%`,
     M.batt.detail(s).replace(/^(charging|đang sạc|đã đầy|đầy)/, m => HL(m, 'var(--x-ok)')),
-    (b.health != null ? L(`health ${HL(Math.round(b.health) + '%', lc('bhealth'))}`, `độ chai còn ${HL(Math.round(b.health) + '%', lc('bhealth'))}`) : '') + (b.cycles != null ? L(` · ${b.cycles} ${plural(b.cycles, 'cycle')}`, ` · ${b.cycles} lần sạc`) : ''), { meter: b.percent });
+    (b.health != null ? L(`health ${HL(Math.round(b.health) + '%', lc('bhealth'))}`, `sức pin ${HL(Math.round(b.health) + '%', lc('bhealth'))}`) : '') + (b.cycles != null ? L(` · ${b.cycles} ${plural(b.cycles, 'cycle')}`, ` · ${b.cycles} lần sạc`) : ''), { meter: b.percent });
   XR.co.bat.g.style.display = b && XR.kind === 'laptop' ? '' : 'none';
   // desktops: the free slot shows which Mac this is
   XR.co.mac.g.style.display = XR.kind === 'laptop' ? 'none' : '';
