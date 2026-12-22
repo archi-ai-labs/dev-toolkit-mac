@@ -560,25 +560,16 @@ final class ClipController: NSObject {
     }
 
     @objc private func enterAPIKey() {
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = L("Claude (Anthropic) API key", "API key Claude (Anthropic)")
-        alert.informativeText = L("Paste the API key (sk-ant-…). The key is stored in the macOS Keychain. When you pick Claude Haiku, Dev Buddy hands it to the local AI port, which sends the selected text to Anthropic.", "Dán API key (sk-ant-…). Key được cất trong Keychain của macOS. Khi chọn Claude Haiku, Dev Buddy đưa key cho cổng AI local, và cổng đó gửi chữ bôi đen lên Anthropic.")
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        field.placeholderString = L("e.g. sk-ant-...", "VD: sk-ant-...")
-        alert.accessoryView = field
-        alert.addButton(withTitle: L("Save", "Lưu"))
-        alert.addButton(withTitle: L("Cancel", "Huỷ"))
-        alert.window.initialFirstResponder = field
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let key = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty, !key.contains(where: \.isWhitespace) else {
-            return showAlert(L("Invalid key", "Key không hợp lệ"), L("The key is empty or contains whitespace.", "Key trống hoặc có khoảng trắng."))
+        let spec = FormSpec(kind: .apiKey)
+        _ = FormSheet.ask(spec) { [self] d in
+            let wrong = FormRules.wrong(d, spec)
+            guard wrong.isEmpty, let key = d.value?.trimmingCharacters(in: .whitespacesAndNewlines) else { return .wrong(wrong) }
+            guard KeyStore.save(key) else {
+                return .wrong([.form: L("The Keychain didn't save it. Try again, or check Keychain Access.", "Keychain chưa lưu được. Thử lại, hoặc kiểm tra Keychain Access.")])
+            }
+            forgetCopied(key)
+            return .done
         }
-        guard KeyStore.save(key) else {
-            return showAlert(L("Couldn't save to the Keychain", "Không lưu được vào Keychain"), L("Try again, or check Keychain Access.", "Thử lại, hoặc kiểm tra Keychain Access."))
-        }
-        forgetCopied(key)
     }
 
     @objc private func deleteAPIKey() {
@@ -605,14 +596,6 @@ final class ClipController: NSObject {
             pasteboard.clearContents()
             watcher.resync()
         }
-    }
-
-    private func showAlert(_ title: String, _ message: String) {
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = message
-        alert.runModal()
     }
 
     // MARK: Clear on lock / sleep / user switch

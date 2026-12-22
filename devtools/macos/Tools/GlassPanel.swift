@@ -129,6 +129,7 @@ final class GlassPopover: NSPopover {
     private var watching: [Any] = []
     private var frontWatch: NSObjectProtocol?
     private weak var anchor: NSView?
+    private var prompted = false
 
     private final class Window: NSPanel {
         var onCancel: () -> Void = {}
@@ -182,27 +183,43 @@ final class GlassPopover: NSPopover {
     }
 
     /// Closes the way a transient popover does: a click elsewhere, Esc, or another app coming to the front. A click on the
-    /// icon is left to the icon, which closes the panel itself; macOS's own prompts are not apps and leave it open.
+    /// icon is left to the icon, which closes the panel itself; macOS's own prompts are not apps and leave it open, and so does
+    /// everything while a popup is up (PopupRoom).
     private func watch(_ p: Window) {
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         if let m = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { [weak self] _ in
-            MainActor.assumeIsolated { if let self, !self.onAnchor(NSEvent.mouseLocation) { self.close() } }
+            MainActor.assumeIsolated { if let self, !PopupRoom.shared.busy, !self.onAnchor(NSEvent.mouseLocation) { self.close() } }
         }) { watching.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: clicks, handler: { [weak self] e in
             MainActor.assumeIsolated {
                 guard let self, let w = e.window, w !== self.panel, w !== self.anchor?.window, w.sheetParent !== self.panel,
-                      w.parent !== self.panel, NSApp.modalWindow == nil, w.level.rawValue < NSWindow.Level.popUpMenu.rawValue else { return }
+                      w.parent !== self.panel, !PopupRoom.shared.busy, NSApp.modalWindow == nil, w.level.rawValue < NSWindow.Level.popUpMenu.rawValue else { return }
                 self.close()
             }
             return e
         }) { watching.append(m) }
         frontWatch = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            guard let app, app.activationPolicy == .regular, app != NSRunningApplication.current else { return }
-            MainActor.assumeIsolated { self?.close() }
+            guard let app, app != NSRunningApplication.current else { return }
+            let front = PanelFront.of(bundle: app.bundleIdentifier, regular: app.activationPolicy == .regular)
+            MainActor.assumeIsolated { self?.changed(front) }
+        }
+    }
+    /// After Touch ID macOS puts the app that was in front before back there, not Dev Buddy: that is no one leaving the
+    /// panel, so it stays and takes the keyboard again.
+    private func changed(_ front: PanelFront) {
+        switch front {
+        case .prompt: prompted = true
+        case .helper: break
+        case .app where prompted:
+            prompted = false
+            NSApp.activate(ignoringOtherApps: true)
+            if !PopupRoom.shared.busy { panel?.makeKeyAndOrderFront(nil) }
+        case .app: if !PopupRoom.shared.busy { close() }
         }
     }
     private func unwatch() {
+        prompted = false
         watching.forEach(NSEvent.removeMonitor); watching = []
         if let frontWatch { NSWorkspace.shared.notificationCenter.removeObserver(frontWatch) }
         frontWatch = nil
