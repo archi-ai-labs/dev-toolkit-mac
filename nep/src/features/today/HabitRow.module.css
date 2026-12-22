@@ -1,7 +1,7 @@
-/* Habit row. Label first line is centred at y24, which is also the branch node and the check centre.
-   Lines A, B and C sit under the label at page x126 with a 214px max width, all on one card. */
+/* Habit row: one card, one line. The name (its place under it), this week's dots and count, the check. Its
+   middle is at y22, which is also the branch node. Lines that only sometimes show go under it. */
 .habit {
-  padding-bottom: var(--space-2);
+  padding-block-end: var(--space-1);
 }
 
 /* ----- branch decoration (Mực tím: the user built this) -----
@@ -19,7 +19,7 @@
 .curve {
   /* From the spine, a 12px curve, then straight to the node. */
   position: absolute;
-  top: 13px;
+  top: 11px;
   left: calc(var(--tl-spine-x) - 1px);
   box-sizing: border-box;
   width: calc(var(--tl-habit-x) - var(--node-r) - var(--tl-spine-x) + 1px);
@@ -30,7 +30,7 @@
 }
 .square {
   position: absolute;
-  top: 21px;
+  top: 19px;
   left: calc(var(--tl-habit-x) - 3px);
   width: 6px;
   height: 6px;
@@ -46,7 +46,7 @@
 /* On-violet on Mực tím: 7.7:1 in light, and the same pair in dark. */
 .node {
   position: absolute;
-  top: 12px;
+  top: 10px;
   left: calc(var(--tl-habit-x) - 12px);
   display: grid;
   place-items: center;
@@ -58,32 +58,31 @@
 }
 .up {
   top: 0;
-  height: calc(24px - var(--node-r));
+  height: calc(22px - var(--node-r));
 }
 .down {
-  top: calc(24px + var(--node-r));
+  top: calc(22px + var(--node-r));
   bottom: 0;
 }
 
 /* ----- body: a card from just right of the branch node to the row's right edge ----- */
 .body {
   position: relative;
-  isolation: isolate;
-  padding-bottom: var(--space-2);
-}
-.body::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 4px 0 0 var(--tl-habit-card-x);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: 44px;
+  margin-inline-start: var(--tl-habit-card-x);
+  padding-inline: var(--space-3) 2px;
   border-radius: var(--radius-md);
   background: var(--color-card);
 }
 
 .time {
   position: absolute;
-  top: 14px;
-  left: 0;
+  top: 13px;
+  left: calc(-1 * var(--tl-habit-card-x));
   width: var(--tl-time-w);
   font: var(--text-meta);
   font-variant-numeric: tabular-nums;
@@ -92,29 +91,28 @@
   color: var(--color-pencil);
 }
 
-/* Label hit area: page x84–320, then 8px of dead space before the check hit area. */
 .labelHit {
-  display: block;
-  box-sizing: border-box;
-  /* A button does not stretch by itself: size it to end 54px before the right edge. */
-  width: calc(100% - var(--tl-label-x) - 54px);
-  min-height: var(--tap-min);
-  margin: 0 0 0 var(--tl-label-x);
-  padding: 12px 2px 0 calc(var(--tl-habit-text-x) - var(--tl-label-x));
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--color-ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  touch-action: manipulation;
+}
+
+.labelHit:hover .label {
+  text-decoration: underline 1px var(--color-pencil);
+  text-underline-offset: 3px;
 }
 
 .labelLine {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  max-width: var(--tl-lines-max);
 }
 .label {
   display: -webkit-box;
@@ -139,7 +137,6 @@
    swapping text on check-off never changes the row height. */
 .lineA {
   display: grid;
-  max-width: var(--tl-lines-max);
   font: var(--text-meta);
   color: var(--color-pencil);
 }
@@ -162,28 +159,27 @@
   color: var(--color-violet);
 }
 
-/* Check control: visible centre at page x352, 48px hit area at x328–376 (right-handed). */
+/* Check control: 28px to the eye. */
 .check {
-  position: absolute;
-  top: 0;
-  right: -2px;
+  grid-column: 3;
+  grid-row: 1;
   width: var(--check-hit);
   height: var(--check-hit);
 }
-/* Left-handed: only the check moves, into the time column (hit area page x12–60). */
-.left .check {
-  right: auto;
-  left: -4px;
-}
 
-/* Lines B (this week's seven dots, 24px, then the count) and C. */
+/* The dots and the count sit on the name's line; a rhythm line or a one-time task goes under it. */
 .lines {
-  max-width: var(--tl-lines-max);
-  margin-left: var(--tl-habit-text-x);
+  display: contents;
+}
+.lines > :first-child {
+  grid-column: 2;
+  grid-row: 1;
 }
 
-.rhythm {
-  margin: var(--space-1) 0 0;
+.rhythm,
+.task {
+  grid-column: 1 / -1;
+  padding-block-end: var(--space-2);
   font: var(--text-meta);
   color: var(--color-pencil);
 }
@@ -192,27 +188,24 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--tap-min);
-  font: var(--text-meta);
-  color: var(--color-pencil);
   cursor: pointer;
-  touch-action: manipulation;
 }
 .task input {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   margin: 0;
   accent-color: var(--color-violet);
 }
 
-/* The amber block may use the full width to the right edge for its row of buttons. */
 .amber {
-  margin: var(--space-1) 0 0 var(--tl-habit-text-x);
+  grid-column: 1 / -1;
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding-block-end: var(--space-2);
+  padding-inline-end: 6px;
 }
 /* After a check-off repaired the rhythm: an empty box as tall as the block was, so the row keeps its
    height until today's state returns to what it was before the tap. */
 .amberHold {
   min-block-size: var(--amber-hold, 0px);
 }
-

@@ -1,29 +1,115 @@
 /* ---------- Screen ---------- */
 
-/* Fills the shell's main column so a pinned footer rests at the bottom even on short screens.
-   --free-bottom / --chrome-bottom come from AppShell; the fallbacks keep it right outside it. */
+/* Fills the shell's main column so a pinned footer rests at the bottom even on short screens. A step of a
+   flow is one column in the middle (--page-max), its header and footer bars run edge to edge.
+   --free-bottom comes from AppShell; the fallback keeps it right outside it. */
 .screen {
+  --page-max: var(--col-max);
+  --page-side: max(var(--gutter), calc((100% - var(--page-max)) / 2));
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  padding-block-start: var(--space-3);
+  margin-inline: calc(-1 * var(--gutter));
+}
+
+.screen > * {
+  padding-inline: var(--page-side);
+}
+
+/* A page under the tabs: the whole width, and the tab already names it. */
+.wide {
+  --page-side: var(--gutter);
+}
+
+/* With a drawing: the drawing at the left, the words and the controls beside it. */
+.withArt {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-rows: auto auto auto 1fr auto;
+  column-gap: var(--space-6);
+}
+
+.withArt > .header,
+.withArt > .footer {
+  grid-column: 1 / -1;
+}
+
+.withArt > .art {
+  grid-column: 1;
+  grid-row: 2 / 5;
+  align-self: center;
+  padding-inline: var(--space-6) 0;
+}
+
+.withArt > .title,
+.withArt > .lead,
+.withArt > .body {
+  grid-column: 2;
+  padding-inline: 0 var(--space-6);
+}
+
+.withArt > .footer {
+  grid-row: 5;
+  display: grid;
+  grid-template-columns: subgrid;
+  padding-inline: 0;
+}
+
+.withArt > .footer > * {
+  grid-column: 2;
+  justify-self: stretch;
+  margin-inline-end: var(--space-6);
+}
+
+.withArt > .footer > button {
+  justify-self: start;
+}
+
+/* No footer: the words and the buttons sit in the middle, beside the drawing. */
+.withArt.noFooter {
+  grid-template-rows: auto 1fr auto auto 1fr;
+}
+
+.withArt.noFooter > .art {
+  grid-row: 2 / 6;
+}
+
+.withArt.noFooter > .title {
+  grid-row: 2;
+  align-self: end;
+}
+
+.withArt.noFooter > .body {
+  grid-row: 4 / 6;
 }
 
 .noFooter {
   padding-block-end: calc(var(--space-6) + var(--free-bottom, var(--inset-bottom)));
 }
 
+/* The page header of the panel: 52px, there while the page scrolls under it. */
 .header {
-  margin-block-end: var(--space-4);
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-pill);
+  block-size: var(--head-h);
+  display: grid;
+  align-items: center;
+  background: color-mix(in srgb, var(--color-paper) 86%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-block-end: 1px solid var(--color-border);
 }
 
-.art {
-  margin-block-end: var(--space-3);
+.screen > .header {
+  padding-inline: var(--gutter);
 }
 
 .title {
+  margin-block-start: var(--space-6);
   color: var(--color-ink);
+  /* lint-ui-allow visible-focus takes focus from code only (tabIndex -1), so a screen reader starts here */
   outline: none;
 }
 
@@ -46,7 +132,16 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  margin-block-start: var(--space-5);
+  margin-block-start: var(--space-4);
+}
+
+.wide > .body {
+  margin-block-start: var(--space-4);
+}
+
+.pageName {
+  font: 650 0.9375rem/1.25rem var(--font-ui);
+  color: var(--color-ink);
 }
 
 /* ---------- StepHeader ---------- */
@@ -55,7 +150,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-block-size: 48px;
 }
 
 .headerButton {
@@ -81,7 +175,8 @@
 }
 
 .progress {
-  flex: 1;
+  flex: 0 1 280px;
+  margin-inline: auto;
   display: flex;
   gap: var(--space-1);
   min-inline-size: 0;
@@ -125,8 +220,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  inline-size: 24px;
-  block-size: 24px;
+  inline-size: 22px;
+  block-size: 22px;
   border: 1.5px solid var(--color-violet);
   border-radius: var(--radius-full);
   background: var(--color-paper);
@@ -159,19 +254,25 @@
 
 /* ---------- PinnedFooter ---------- */
 
-/* Bleeds into the gutters so content never shows beside it while scrolling underneath. */
+/* Edge to edge, so content never shows beside it while scrolling underneath. */
 .footer {
   position: sticky;
-  inset-block-end: var(--chrome-bottom, 0px);
+  inset-block-end: 0;
   z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   margin-block-start: var(--space-5);
-  margin-inline: calc(-1 * var(--gutter));
-  padding: var(--space-3) var(--gutter) calc(var(--space-3) + var(--free-bottom, var(--inset-bottom)));
-  background: var(--color-paper);
+  padding-block: var(--space-3) calc(var(--space-3) + var(--free-bottom, var(--inset-bottom)));
+  background: color-mix(in srgb, var(--color-paper) 92%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border-block-start: 1px solid var(--color-border);
+}
+
+/* The one button of a step hugs its words. */
+.footer > button {
+  align-self: flex-start;
 }
 
 .footer.footerStatic {
@@ -185,8 +286,8 @@
   align-items: center;
   gap: var(--space-3);
   inline-size: 100%;
-  min-block-size: 48px;
-  padding-block: var(--space-3);
+  min-block-size: 40px;
+  padding-block: var(--space-2);
   border-radius: var(--radius-sm);
   text-align: start;
   transition: background-color var(--dur-press) var(--ease-out);
@@ -200,7 +301,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
   min-inline-size: 0;
 }
 
@@ -227,7 +328,7 @@
 
 /* The page-item look of SheetPages: pressed, it shrinks a little instead of tinting. */
 .card {
-  min-block-size: 64px;
+  min-block-size: 52px;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--color-card);

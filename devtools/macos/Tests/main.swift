@@ -97,6 +97,17 @@ do {
                               ("NAND CH0 temp", 31.0), ("gas gauge battery", 28.0), ("PMU tdie2", -40.0)])
     check(t.chip == 47.5 && t.gpu == 44.0 && t.ssd == 31.0, "hottest die, GPU, NAND; noise ignored")
     check(SensorMath.temps([]).chip == nil, "no sensors → nil")
+    check(near(SensorMath.average([50, 54, 0, -3]) ?? -1, 52) && SensorMath.average([0]) == nil, "average temperature skips parts that are off")
+    let list = [1, 3, 3, 7]
+    check(SensorMath.firstIndex(4) { list[$0] >= 3 } == 1 && SensorMath.firstIndex(4) { list[$0] >= 9 } == 4 && SensorMath.firstIndex(0) { _ in true } == 0, "first key of a group")
+    let clk: [(name: String, residency: Int64)] = [("DOWN", 100), ("IDLE", 50), ("V0P1", 30), ("V1P0", 10)]
+    check(near(SensorMath.clock(clk, table: [600, 1000], exact: true) ?? -1, 700), "clock = average over busy time")
+    check(SensorMath.clock(clk, table: [600], exact: true) == nil && SensorMath.clock(clk, table: [], exact: false) == nil, "a clock table that does not fit → nil")
+    check(SensorMath.clock([("OFF", 5), ("P1", 0)], table: [400], exact: false) == nil, "never busy → no clock")
+    check(near(SensorMath.clock([("OFF", 5), ("P1", 4), ("P2", 0)], table: [400], exact: false) ?? -1, 400), "unused GPU states past the table are fine")
+    func pairs(_ v: [UInt32]) -> Data { v.reduce(into: Data()) { d, x in for y in [x, 7] { withUnsafeBytes(of: y) { d.append(contentsOf: $0) } } } }
+    check(SensorMath.clockTable(pairs([0, 600_000_000, 2_064_000_000])) == [600, 2064] && SensorMath.clockTable(pairs([1_020_000, 4_512_000])) == [1020, 4512], "clock tables in Hz (M1–M3) and kHz (M4)")
+    check(near(SensorMath.watts(3000, unit: "mJ", seconds: 2) ?? -1, 1.5) && near(SensorMath.watts(4_000_000_000, unit: "nJ ", seconds: 2) ?? -1, 2) && SensorMath.watts(1, unit: "x", seconds: 1) == nil, "energy → watts")
 }
 
 // Network / disk helpers (Rates.swift)

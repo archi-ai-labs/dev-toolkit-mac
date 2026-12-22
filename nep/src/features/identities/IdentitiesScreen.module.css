@@ -1,21 +1,28 @@
+/* Two cards side by side; everything that is not a person's card takes the whole width. */
+.page {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.page > :not(.identity) {
+  grid-column: 1 / -1;
+}
+
 /* One card per person: the statement with the big number beside it, the week, the habits, the plans. */
 .identity {
   display: grid;
-  gap: var(--space-3);
+  align-content: start;
+  gap: var(--space-2);
   min-inline-size: 0;
-  margin-block-start: var(--space-4);
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--color-card);
 }
 
-.identity + .identity {
-  margin-block-start: var(--space-3);
-}
-
 .head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
@@ -29,7 +36,7 @@
 
 .statementLink {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-1);
   min-block-size: var(--tap-min);
   border-radius: var(--radius-sm);
@@ -45,19 +52,16 @@
 .chevron {
   flex: none;
   display: grid;
-  margin-block-start: 5px;
   color: var(--color-pencil);
 }
 
-/* "2" over "lần", at the card's right edge. */
+/* "2 lần", at the card's right edge. */
 .count {
   flex: none;
-  display: grid;
-  justify-items: end;
 }
 
 .countNumber {
-  font: 700 2rem/2.25rem var(--font-ui);
+  font: 700 1.5rem/1.75rem var(--font-ui);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink);
 }
@@ -74,7 +78,6 @@
 .add {
   display: grid;
   justify-items: start;
-  margin-block-start: var(--space-6);
 }
 
 .add > form {
@@ -92,10 +95,6 @@
   color: var(--color-ink);
 }
 
-.archived {
-  margin-block-start: var(--space-6);
-}
-
 .archivedHeading {
   font: var(--text-section);
   color: var(--color-ink);
@@ -106,7 +105,7 @@
   align-items: center;
   gap: var(--space-2);
   inline-size: 100%;
-  min-block-size: 48px;
+  min-block-size: 36px;
   border-radius: var(--radius-sm);
   text-align: start;
 }
@@ -131,7 +130,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-block-size: 48px;
+  min-block-size: 36px;
   padding-block: var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
@@ -167,15 +166,11 @@
 .plansGroup {
   display: grid;
   gap: var(--space-2);
-  margin-block-start: var(--space-6);
+  margin-block-start: var(--space-3);
 }
 
 /* v1.2 reflection (SPEC §14.4 T2). The top row sits right under the title; "Nhìn lại" follows the
    plan rows. Mực and Chì only: these rows lead to looking back, not to anything the user built. */
-.reflectTop {
-  margin-block-start: var(--space-2);
-}
-
 .reflect {
   display: grid;
   gap: var(--space-2);

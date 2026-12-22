@@ -116,7 +116,7 @@ struct InfoStrip: View {
 
     /// A pill in the glass look when it is one line; the cards keep their corners.
     private var corner: CGFloat {
-        switch BuddyTheme.now { case .glass: style == .line ? 13 : 14; case .compact: 6; case .warm: 12 }
+        switch BuddyTheme.now { case .glass, .smoke, .graphite, .dial: style == .line ? 13 : 14; case .compact: 6; case .warm: 12 }
     }
 
     private func button(_ r: InfoRow, @ViewBuilder _ label: () -> some View) -> some View {
@@ -127,7 +127,7 @@ struct InfoStrip: View {
 
     private func value(_ r: InfoRow) -> some View {
         HStack(spacing: 3) {
-            if r.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(Tone.alarm(r.urgent)).modifier(Pulse(row: r)) }
+            if r.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(Tone.alarm(r.urgent)).pulse(r) }
             Text(r.value).fontWeight(.semibold)
         }
         .foregroundStyle(r.tone == .warn ? Tone.warn : r.tone == .dim ? Tone.quiet : Tone.ink)
@@ -144,7 +144,7 @@ struct InfoStrip: View {
                         value(r)
                     }
                     .padding(.horizontal, 8).frame(minHeight: 26)
-                    .background { if r.tone == .warn { Tone.alarm(r.urgent).opacity(0.2).modifier(Pulse(row: r)) } }
+                    .background { if r.tone == .warn { Tone.alarm(r.urgent).opacity(0.2).pulse(r) } }
                 }
             }
         }
@@ -165,7 +165,7 @@ struct InfoStrip: View {
                         if let share = r.share { bar(share, r) }
                     }
                     .padding(.horizontal, 10).frame(minHeight: 26)
-                    .background { if r.tone == .warn { Tone.alarm(r.urgent).opacity(0.2).modifier(Pulse(row: r)) } }
+                    .background { if r.tone == .warn { Tone.alarm(r.urgent).opacity(0.2).pulse(r) } }
                 }
             }
         }
@@ -178,7 +178,7 @@ struct InfoStrip: View {
                 button(first) {
                     VStack(spacing: 0) {
                         HStack(spacing: 5) {
-                            if first.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).modifier(Pulse(row: first)) }
+                            if first.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).foregroundStyle(Tone.warn).pulse(first) }
                             Text(first.value).font(.system(size: 26, weight: .semibold))
                         }
                         .foregroundStyle(first.tone == .warn ? Tone.warn : first.tone == .dim ? Tone.quiet : Tone.ink)
@@ -196,7 +196,7 @@ struct InfoStrip: View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
                 Capsule().fill(Tone.pill)
-                Capsule().fill(r.tone == .warn ? Tone.alarm(r.urgent) : Tone.accent).frame(width: max(3, g.size.width * share)).modifier(Pulse(row: r))
+                Capsule().fill(r.tone == .warn ? Tone.alarm(r.urgent) : Tone.accent).frame(width: max(3, g.size.width * share)).pulse(r)
             }
         }
         .frame(height: 3).accessibilityHidden(true)
@@ -205,18 +205,64 @@ struct InfoStrip: View {
 
 /// A row in trouble breathes so the eye finds it: slow and soft when it is only high, quicker and deeper when it is
 /// urgent. Rows that are fine stay still, and so does everything under Reduce Motion.
-struct Pulse: ViewModifier {
-    var row: InfoRow
+private struct Pulse<Content: View>: View {
+    var row: InfoRow, content: Content
     @Environment(\.accessibilityReduceMotion) private var still
 
-    func body(content: Content) -> some View {
+    var body: some View {
         if row.tone != .warn || still {
             content
         } else {
             let low = row.urgent ? 0.3 : 0.55, half = row.urgent ? 0.5 : 1.2
-            content.phaseAnimator([1.0, low]) { c, o in c.opacity(o) } animation: { _ in .easeInOut(duration: half) }
+            // `content` keeps its place in the layout, unseen; the copy on top of it is the one that breathes.
+            content.hidden().overlay { Breathing(content: content, low: low, half: half).accessibilityHidden(true) }
         }
     }
+}
+
+private extension View {
+    func pulse(_ row: InfoRow) -> some View { Pulse(row: row, content: self) }
+}
+
+/// Fades its content in and out for ever with Core Animation, which runs in the window server. A SwiftUI animation that
+/// never ends lays the whole strip out again for every frame, which kept the app at several percent of a CPU core.
+/// It also caught the row's place: a row that appeared slid in from the top edge instead of standing where it belongs.
+private struct Breathing<Content: View>: NSViewRepresentable {
+    var content: Content, low: Double, half: Double
+
+    final class Host: NSView {
+        private let inner: NSHostingView<Content>
+        private var pace: (low: Double, half: Double)?
+        init(_ content: Content) {
+            inner = NSHostingView(rootView: content)
+            super.init(frame: .zero)
+            wantsLayer = true
+            inner.sizingOptions = []   // it is given its size by the overlay
+            inner.autoresizingMask = [.width, .height]
+            addSubview(inner)
+        }
+        required init?(coder: NSCoder) { fatalError() }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }   // clicks go to the row's button
+        func show(_ content: Content, low: Double, half: Double) {
+            inner.rootView = content
+            guard pace?.low != low || pace?.half != half else { return }   // new numbers do not restart the breath
+            pace = (low, half); breathe()
+        }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); breathe() }
+        private func breathe() {
+            guard window != nil, let pace, let layer else { return }
+            let a = CABasicAnimation(keyPath: "opacity"), whole = pace.half * 2
+            a.fromValue = 1; a.toValue = pace.low; a.duration = pace.half
+            a.autoreverses = true; a.repeatCount = .infinity; a.isRemovedOnCompletion = false
+            a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            a.beginTime = (CACurrentMediaTime() / whole).rounded(.down) * whole   // every part of a row in step
+            a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 20)
+            layer.add(a, forKey: "breathe")
+        }
+    }
+
+    func makeNSView(context: Context) -> Host { Host(content) }
+    func updateNSView(_ v: Host, context: Context) { v.show(content, low: low, half: half) }
 }
 
 extension InfoItem {
@@ -289,7 +335,7 @@ struct MailDot: View {
     var body: some View {
         let words = waiting ? L("A Mac asks to message you", "Có máy xin nhắn tin với bạn") : L("\(count) unread messages", "\(count) tin nhắn chưa đọc")
         Button(action: act) {
-            Text(count > 99 ? "99+" : "\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+            Text(count > 99 ? "99+" : "\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(Tone.onFill)
                 .padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20)
                 .background(waiting ? Tone.warn : Tone.fill, in: Capsule())
                 .overlay(Capsule().stroke(Tone.solid, lineWidth: 2))

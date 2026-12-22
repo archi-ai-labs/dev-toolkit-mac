@@ -18,8 +18,8 @@
   align-items: flex-start;
   gap: var(--space-3);
   min-inline-size: 0;
-  min-block-size: 48px;
-  padding-block: var(--space-3);
+  min-block-size: 32px;
+  padding-block: 6px;
   border-radius: var(--radius-sm);
   color: var(--color-ink);
   text-decoration: none;
@@ -37,9 +37,9 @@
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  inline-size: 20px;
-  block-size: 20px;
-  margin-block-start: 2px;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-block-start: 1px;
   border: 1.5px solid var(--color-pencil);
   border-radius: var(--radius-full);
 }

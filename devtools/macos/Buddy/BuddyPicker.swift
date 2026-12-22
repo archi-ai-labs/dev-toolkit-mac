@@ -60,6 +60,24 @@ struct PickerCard: View {
             if !chat.models.isEmpty || chat.modelID != nil {
                 row(icon: AnyView(Image(systemName: "sparkles").foregroundStyle(Tone.quiet).frame(width: 20)), label: L("Model", "Mô hình"), value: chat.modelID == nil ? L("Default", "Mặc định") : chat.modelName) { chat.picker = .model }
             }
+            let often = chat.often
+            if !often.isEmpty {
+                Divider().padding(.vertical, 6)
+                Text(L("Used most", "Hay dùng")).font(.system(size: 12)).foregroundStyle(Tone.quiet).padding(.horizontal, 8).padding(.bottom, 2)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(often, id: \.use.pick) { o in
+                    Button { chat.picker = nil; chat.choose(provider: o.use.pick) } label: {
+                        HStack(spacing: 10) {
+                            Mark(c: o.by, size: 20)
+                            Text(o.use.name).lineLimit(1).truncationMode(.middle)
+                            if o.use.name != o.by.name { Text(o.by.name).font(.system(size: 12)).foregroundStyle(Tone.quiet).lineLimit(1).layoutPriority(-1) }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 8).frame(height: 34).contentShape(Rectangle())
+                    }
+                    .buttonStyle(Hover())
+                }
+            }
             if c.thinks {
                 Divider().padding(.vertical, 6)
                 HStack {

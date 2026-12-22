@@ -12,12 +12,12 @@ import { DraftResume } from './DraftResume';
 import { ReminderAskCard } from './ReminderAskCard';
 import styles from './WaitingTray.module.css';
 
-/** What waits above Ngày's timeline, one card each, 8px apart (SPEC §4 T1 "Waiting tray", 2026-10-25,
+/** What waits beside Ngày's timeline, one card each, 8px apart (SPEC §4 T1 "Waiting tray", 2026-10-25,
  *  design "ngay-top": four banners of a sentence and buttons took ~700px of a 375px screen). In this
  *  order: the storage warning, always first and in full; the unlogged days, as one away stretch or one
  *  day at a time; the reminder card, once; the habit
  *  being added; the demo, last, since it is where the user is, not something to do. Nothing at all,
- *  not even a gap, when none applies. The screen watches `ref` for the pill's "↑". `backfill.onLeave`
+ *  not even a gap, when none applies. `backfill.onLeave`
  *  and `onDraftLeave` run when that card is about to go with the button that had focus. */
 export function WaitingTray({
   ref,

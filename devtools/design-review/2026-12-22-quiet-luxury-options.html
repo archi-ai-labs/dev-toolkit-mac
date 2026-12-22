@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bốn hướng tối giản cho Dev Buddy</title>
+<style>
+:root{--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;--page:#F4F5F6;--text:#16181B;--sub:#555C65;--edge:#D5D9DD}
+@media (prefers-color-scheme:dark){:root{--page:#121315;--text:#ECEDEE;--sub:#A3A7AD;--edge:#33363A}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font:15px/1.55 var(--sans)}
+main{max-width:1240px;margin:0 auto;padding:40px 24px 64px}
+h1,h2,h3,p{margin:0}
+h1{font-size:28px;line-height:1.25;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:20px;line-height:1.3}
+.intro{max-width:70ch;color:var(--sub);margin-top:8px}
+.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;margin:16px 0 0;background:var(--page)}
+.bar>span{font-size:13px;color:var(--sub)}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;padding:2px}
+.seg button{font:500 13px var(--sans);color:var(--sub);background:none;border:0;border-radius:6px;min-height:28px;padding:0 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--text);color:var(--page)}
+button:focus-visible,.stage:focus-visible{outline:2px solid #3B8EEA;outline-offset:2px}
+.opt{margin-top:32px;scroll-margin-top:64px}
+.opt>p{max-width:75ch;color:var(--sub);margin:4px 0 16px}
+.opt ul{margin:12px 0 0;padding-left:18px;max-width:80ch;font-size:14px;color:var(--sub)}
+.opt li+li{margin-top:4px}
+
+/* desktop behind the windows */
+.stage{border-radius:12px;overflow-x:auto;padding:40px 32px}
+.row{display:flex;gap:40px;align-items:flex-start;justify-content:center;width:max-content;min-width:100%}
+body[data-wall=dark] .stage{background:radial-gradient(60% 90% at 18% 10%,#2F5468,transparent),radial-gradient(50% 70% at 85% 90%,#6B4A34,transparent),#16252F}
+body[data-wall=light] .stage{background:radial-gradient(50% 80% at 15% 15%,#fff,transparent),radial-gradient(60% 80% at 90% 90%,#F3D9BF,transparent),#DCE7EE}
+body[data-wall=busy] .stage{background:repeating-linear-gradient(100deg,#fff 0 14px,#111 14px 30px,#E3572B 30px 44px,#1F7BC1 44px 62px)}
+
+/* lint-ui-allow radius-scale window corners follow BuddyTheme.glass (28) */
+/* shared parts; each option sets the tokens */
+.A{--win:rgba(30,36,42,.8);--up:#FFFFFF0F;--ink:#FFFFFF;--mute:#D6DBE0;--line:#FFFFFF24;--track:#FFFFFF26;--main:#F1F2F0;--main-ink:#16181B;--ring:#F1F2F0;--ok:#B0F2CB;--warn:#FFD684;--r:26px;--ri:16px}
+.B{--win:#1A1B1D;--up:#242528;--ink:#ECEDEE;--mute:#A9ADB3;--line:#34363A;--track:#34363A;--main:#4CC3CB;--main-ink:#08191B;--ring:#4CC3CB;--ok:#6FD39A;--warn:#EDB45C;--r:18px;--ri:12px}
+.C{--win:#FCFCFD;--up:#F1F2F4;--ink:#16181B;--mute:#5A616A;--line:#E1E4E7;--track:#E1E4E7;--main:#16181B;--main-ink:#fff;--ring:#16181B;--ok:#1E6B3E;--warn:#875000;--r:14px;--ri:10px}
+.D{--win:#0F1416;--up:#1A2124;--ink:#F0F3F3;--mute:#A0ABB0;--line:#273034;--track:#2A3438;--main:#F0F3F3;--main-ink:#0F1416;--ring:#F0F3F3;--ok:#7BD6A2;--warn:#EDB45C;--r:28px;--ri:14px}
+.win{background:var(--win);color:var(--ink);border-radius:var(--r);border:1px solid var(--line);box-shadow:0 18px 48px #00000047;font:13px/1.45 var(--sans);flex:none}
+.A .win,.A .dock{backdrop-filter:blur(36px) saturate(1.3);-webkit-backdrop-filter:blur(36px) saturate(1.3)}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.pop{width:640px;height:440px}
+.ttl{font-size:20px;font-weight:600;line-height:1.3}
+.mu{color:var(--mute)}
+.nav{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;color:var(--mute)}
+.nav.on{background:var(--track);color:var(--ink)}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tabs span{padding:5px 12px;border-radius:15px;color:var(--mute);font-weight:500}
+.tabs .on{background:var(--track);color:var(--ink);font-weight:600}
+.go{font:600 13px var(--sans);background:var(--main);color:var(--main-ink);border:0;border-radius:16px;min-height:32px;padding:0 16px;cursor:pointer;white-space:nowrap}
+.go:active,.ck:active{transform:scale(.97)}
+.ck{width:24px;height:24px;padding:0;border-radius:50%;border:1.5px solid var(--mute);background:none;color:transparent;display:grid;place-items:center;cursor:pointer;flex:none}
+.ck .i{width:13px;height:13px;stroke-width:2.2}
+.ck[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
+.st{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;white-space:nowrap;color:var(--mute);font-variant-numeric:tabular-nums}
+.st .i{width:13px;height:13px}
+.st.ok{color:var(--ok)}.st.warn{color:var(--warn)}
+.hr{display:flex;align-items:center;gap:12px;min-height:50px;border-top:1px solid var(--line)}
+.hr:first-child{border-top:0}
+.hr .w{flex:1;min-width:0}
+.hr b{display:block;font-weight:550}
+.hr small{font-size:12px;color:var(--mute)}
+.ring{position:relative;display:grid;place-items:center;flex:none}
+.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-linecap:round}
+.ring .bg{stroke:var(--track)}
+.ring .fg{stroke:var(--ring)}
+.big{font-size:28px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+/* A */
+.A .win,.A .dock{background:linear-gradient(160deg,#FFFFFF0A,transparent 45%),var(--win)}
+.dockwrap{display:flex;align-items:center;gap:12px}
+.dock{background:var(--win);border:1px solid var(--line);border-radius:26px;padding:7px;display:flex;flex-direction:column;gap:6px;flex:none}
+.A .pop{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.hd{display:flex;align-items:center}
+.tiles{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:10px;height:172px}
+.tile{background:var(--up);border-radius:var(--ri);padding:12px 14px;display:flex;flex-direction:column;min-width:0}
+.tile h3{font-size:13px;font-weight:600}
+.bars{flex:1;display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin-top:10px;min-height:0}
+.bars div{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;font-size:11px;color:var(--mute)}
+.bars i{flex:1;width:100%;max-width:22px;border-radius:11px;background:var(--track);position:relative;overflow:hidden}
+.bars i::after{content:"";position:absolute;inset:auto 0 0;height:var(--h);border-radius:11px;background:#FFFFFF8C}
+.bars .now i::after{background:var(--ring)}
+.bars .now{color:var(--ink);font-weight:600}
+.two{display:grid;grid-template-rows:1fr 1fr;gap:10px}
+.two .tile{justify-content:center;padding:8px 14px}
+.two b{font-size:20px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums}
+.two span{font-size:12px;color:var(--mute)}
+/* B */
+.B .pop{display:grid;grid-template-columns:56px 1fr}
+.B .side{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:16px}
+.B .main{padding:18px 22px 18px 10px;display:flex;flex-direction:column;gap:14px}
+.B .split{flex:1;display:grid;grid-template-columns:212px 1fr;gap:24px;align-items:stretch}
+.B .left{background:var(--up);border-radius:var(--ri);padding:22px 16px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.B .left .go{margin-top:auto;width:100%}
+.B .hr{min-height:0;padding:16px 0;align-items:flex-start}
+.dots{display:flex;gap:6px;margin-top:8px}
+.dots i{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;color:var(--win)}
+.dots .i{width:10px;height:10px;stroke-width:2.4}
+.dots .y{background:var(--ok)}
+.dots .m{color:var(--warn);border:1.5px solid var(--warn);font:700 9px/1 var(--sans)}
+.dots .s{color:var(--mute);border:1.5px dashed var(--mute)}
+.dots .p{border:1.5px solid var(--mute)}
+/* C */
+.C .pop{padding:22px 32px;display:flex;flex-direction:column}
+.C .tabs span{padding:4px 0;margin-left:18px;border-radius:0}
+.C .tabs .on{background:none;box-shadow:0 1.5px 0 var(--ink)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);margin:18px 0 20px}
+.days div{text-align:center;font-size:12px;color:var(--mute);padding:6px 0;border-radius:10px}
+.days b{display:block;font-size:15px;font-weight:550;color:var(--ink);font-variant-numeric:tabular-nums}
+.days .now{background:var(--up)}
+.hero{display:flex;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.hero .w{flex:1}
+.C .hero .big{font-weight:500;font-size:26px}
+.C .rows{padding-top:2px}
+/* D */
+.D .pop{width:360px;display:flex;flex-direction:column;align-items:center;padding:24px 24px 14px}
+.D .in{text-align:center;width:168px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.D .in b{font-size:20px;font-weight:600;line-height:1.25;text-wrap:balance}
+.arcs path{fill:none;stroke-width:5;stroke-linecap:round;stroke:var(--track)}
+.arcs path.y{stroke:var(--ok)}.arcs path.n{stroke:var(--ink)}
+.D .foot{margin-top:auto;display:flex;gap:10px}
+.D .side3{display:flex;gap:18px;margin-top:16px}
+.D .side3 button{font:500 12px var(--sans);background:none;border:0;color:var(--mute);display:flex;align-items:center;gap:6px;min-height:24px;padding:0;cursor:pointer}
+.D .side3 button[aria-pressed=true]{color:var(--ok)}
+.D .side3 .i{width:13px;height:13px}
+
+/* chat */
+.chat{width:340px;height:440px;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.ch{display:flex;align-items:center;font-weight:600;font-size:13px}
+.ch .i{margin-left:auto;width:16px;height:16px;color:var(--mute)}
+.meb{align-self:flex-end;background:var(--track);border-radius:16px;padding:7px 13px}
+.C .meb{background:var(--up)}
+.lead{font-size:15px;font-weight:550;line-height:1.4}
+.nums{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between}
+.nums b{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nums span{font-size:12px;color:var(--mute)}
+.nums .warn b,.nums .warn span{color:var(--warn)}
+.A .nums,.B .nums{background:var(--up);border-radius:var(--ri);padding:12px 14px}
+.C .nums{border-block:1px solid var(--line);padding:12px 0}
+.offer{display:flex;align-items:center;gap:10px}
+.offer span{flex:1}
+.A .offer,.B .offer{background:var(--up);border-radius:var(--ri);padding:8px 8px 8px 14px}
+.box{margin-top:auto;display:flex;align-items:center;border:1px solid var(--line);border-radius:20px;min-height:40px;padding:0 6px 0 14px;color:var(--mute)}
+.box .i{margin-left:auto;padding:5px;width:28px;height:28px;border-radius:50%;background:var(--track);color:var(--ink)}
+.C .box{border-width:1px 0 0;border-radius:0;padding:6px 0 0}
+.one{display:flex;align-items:baseline;gap:10px}
+.one .big{font-size:44px;font-weight:500}
+
+.tw{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 16px 10px 0;border-top:1px solid var(--edge)}
+thead th{border-top:0;color:var(--sub);font-weight:500}
+@media (max-width:600px){main{padding:24px 16px 48px}.stage{padding:24px 16px}.row{justify-content:flex-start}}
+</style>
+</head>
+<body data-wall="dark">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="term" viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="2.5"/><path d="M5 7l2.2 2L5 11M9.5 11.5h3"/></symbol>
+<symbol id="ai" viewBox="0 0 18 18"><path d="M9 2l1.8 5.2L16 9l-5.2 1.8L9 16l-1.8-5.2L2 9l5.2-1.8z"/></symbol>
+<symbol id="mac" viewBox="0 0 18 18"><path d="M3 13a6.5 6.5 0 1 1 12 0M9 12l3-4"/></symbol>
+<symbol id="clip" viewBox="0 0 18 18"><rect x="4" y="3.5" width="10" height="12" rx="2"/><path d="M7 2.5h4v2H7zM7 9h4M7 12h2.5"/></symbol>
+<symbol id="me" viewBox="0 0 18 18"><circle cx="9" cy="6.2" r="3"/><path d="M3.5 15.5c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.500 4.600"/></symbol>
+<symbol id="tick" viewBox="0 0 18 18"><path d="M4 9.500l3.400 3.500L14 5.500"/></symbol>
+<symbol id="bang" viewBox="0 0 18 18"><path d="M9 2.500l7 12.500H2zM9 7.500v3.500M9 13v.1"/></symbol>
+<symbol id="clock" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.500"/><path d="M9 5.500V9l2.500 1.500"/></symbol>
+<symbol id="x" viewBox="0 0 18 18"><path d="M5 5l8 8M13 5l-8 8"/></symbol>
+<symbol id="up" viewBox="0 0 18 18"><path d="M9 14V4M5 8l4-4 4 4"/></symbol>
+</svg>
+<main>
+<h1>Bốn hướng tối giản cho Dev Buddy</h1>
+<p class="intro">Cùng màn Cá nhân › Hôm nay và cùng một câu trả lời trong chat, vẽ theo bốn cách. Bấm Xong hoặc ô tròn để thử; cả bốn hướng đổi theo. Đây là hình mẫu với dữ liệu mẫu, app chưa đổi gì.</p>
+<div class="bar"><span id="wl">Nền sau cửa sổ</span><div class="seg" role="group" aria-labelledby="wl"><button data-w="dark" aria-pressed="true">Tối</button><button data-w="light" aria-pressed="false">Sáng</button><button data-w="busy" aria-pressed="false">Rối</button></div></div>
+
+<section class="opt" id="A"><h2>A. Kính khói</h2>
+<p>Gần ảnh mẫu nhất: một tấm kính lớn, thanh điều hướng tách ra thành viên nang bên trái. Màu gần như chỉ có trắng; xanh lá và vàng dành cho trạng thái.</p>
+<div class="stage" tabindex="0" role="region" aria-label="Mẫu A"><div class="row A" data-o="A"></div></div>
+<ul><li>Gộp Hôm nay và Tuần này vào một màn, nên chỉ còn hai tab.</li><li>Bạn đã bỏ kính khỏi popover ngày 11/12 vì hai cột menu cùng là kính nên khó phân biệt. Ở đây chỉ còn một thanh điều hướng, cột phụ thành tab trên đầu.</li><li>Kính phủ màu 80% để chữ đọc được trên nền sáng. Kính của chat hiện chỉ phủ 38%.</li></ul></section>
+
+<section class="opt" id="B"><h2>B. Than chì</h2>
+<p>Bố cục thoáng như ảnh mẫu nhưng nền đặc. Vòng tiến độ và việc kế tiếp ở bên trái; bên phải là từng thói quen kèm bảy ngày gần nhất.</p>
+<div class="stage" tabindex="0" role="region" aria-label="Mẫu B"><div class="row B" data-o="B"></div></div>
+<ul><li>Giữ đúng quyết định nền đặc ngày 11/12, và giữ màu xanh ngọc của app.</li><li>Nhìn giống nhau trên mọi hình nền.</li><li>Dấu tích là đã làm, dấu ! là lỡ, viền đứt là bỏ qua có lý do, vòng trống là chưa làm.</li></ul></section>
+
+<section class="opt" id="C"><h2>C. Sứ trắng</h2>
+<p>Không thẻ, không khối màu. Thứ bậc đến từ cỡ chữ, khoảng trắng và đường kẻ mảnh; nút đen là điểm nhấn duy nhất.</p>
+<div class="stage" tabindex="0" role="region" aria-label="Mẫu C"><div class="row C" data-o="C"></div></div>
+<ul><li>Dải ngày lấy ý từ lịch trong ảnh mẫu.</li><li>Đổi nhóm bằng tên nhóm ở góc trái thay cho thanh icon, nên sang nhóm khác tốn thêm một lần bấm.</li><li>Cần vẽ thêm bản tối nếu chọn hướng này.</li></ul></section>
+
+<section class="opt" id="D"><h2>D. Mặt đồng hồ</h2>
+<p>Bản đơn giản nhất: mỗi lần mở chỉ thấy một việc. Mỗi cung tròn là một thói quen. Chat cũng chỉ phóng to con số cần để ý.</p>
+<div class="stage" tabindex="0" role="region" aria-label="Mẫu D"><div class="row D" data-o="D"></div></div>
+<ul><li>Hẹp hơn hiện tại (360 thay vì 640), nên chỉ hợp nhóm Cá nhân và Mac. Tab JSON hay Cổng vẫn cần cửa sổ rộng.</li><li>Từ khoảng bảy thói quen trở lên, các cung bắt đầu khó phân biệt.</li></ul></section>
+
+<section class="opt" id="cmp"><h2>So sánh</h2><div class="tw"><table>
+<thead><tr><th scope="col">Hướng</th><th scope="col">Giống ảnh mẫu</th><th scope="col">Dễ đọc trên mọi nền</th><th scope="col">Phải làm trong app</th></tr></thead>
+<tbody>
+<tr><th scope="row">A. Kính khói</th><td>Nhiều nhất</td><td>Được, nhờ kính phủ 80%</td><td>Nhiều: thay NSPopover bằng cửa sổ riêng để có thanh rời, dùng lại kính của chat</td></tr>
+<tr><th scope="row">B. Than chì</th><td>Bố cục giống, không có kính</td><td>Tốt</td><td>Vừa: đổi màu và bố cục trong popover, thêm bảng màu cho chat</td></tr>
+<tr><th scope="row">C. Sứ trắng</th><td>Chỉ giống ở độ thoáng</td><td>Tốt</td><td>Vừa, cộng thêm bản tối</td></tr>
+<tr><th scope="row">D. Mặt đồng hồ</th><td>Chỉ giống vòng tiến độ</td><td>Tốt</td><td>Vừa, nhưng popover phải đổi cỡ theo nhóm</td></tr>
+</tbody></table></div></section>
+</main>
+<script>
+const I=n=>`<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
+const H=[
+ {n:'Mở sách 2 phút',s:'Mở sách',a:'Sau khi pha cà phê',w:'yyyyyy',done:true},
+ {n:'Đứng dậy vươn vai',s:'Vươn vai',a:'Sau khi push code',w:'ymysym',done:false,late:true},
+ {n:'Viết 3 dòng nhật ký',s:'Nhật ký',a:'Sau bữa tối',w:'yymyyy',done:false,at:'19:30'}];
+const D=['T4','T5','T6','T7','CN','T2','T3'],N=[16,17,18,19,20,21,22];
+const wk=h=>[...h.w,h.done?'y':'p'];
+const next=()=>H.findIndex(h=>!h.done);
+const nDone=()=>H.filter(h=>h.done).length;
+const status=h=>h.done?`<span class="st ok">${I('tick')}Đã xong</span>`:h.late?`<span class="st warn">${I('bang')}Lỡ hôm qua</span>`:`<span class="st">${I('clock')}${h.at}</span>`;
+const ck=i=>`<button class="ck" data-t="${i}" aria-pressed="${H[i].done}" aria-label="Đã xong: ${H[i].n}">${I('tick')}</button>`;
+const go=()=>next()<0?'':`<button class="go" data-t="${next()}">Xong</button>`;
+const rows=skip=>H.map((h,i)=>i===skip?'':`<div class="hr">${ck(i)}<div class="w"><b>${h.n}</b><small>${h.a}</small></div>${status(h)}</div>`).join('');
+const ring=(px,w,inner)=>{const r=(px-w)/2,c=2*Math.PI*r;return `<div class="ring" style="width:${px}px;height:${px}px"><svg viewBox="0 0 ${px} ${px}" aria-hidden="true"><circle class="bg" cx="${px/2}" cy="${px/2}" r="${r}" stroke-width="${w}"/><circle class="fg" cx="${px/2}" cy="${px/2}" r="${r}" stroke-width="${w}" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-nDone()/H.length)}" ${nDone()?'':'style="opacity:0"'}/></svg>${inner}</div>`};
+const icons=['term','ai','mac','clip','me'].map(n=>`<span class="nav${n==='me'?' on':''}">${I(n)}</span>`).join('');
+const tabs=t=>`<div class="tabs" aria-hidden="true">${t.map((x,i)=>`<span class="${i?'':'on'}">${x}</span>`).join('')}</div>`;
+const nums=`<div class="nums"><div><b>34%</b><span>CPU</span></div><div class="warn"><b>81%</b><span>RAM, căng</span></div><div><b>62%</b><span>Pin</span></div><div><b>48,2 GB</b><span>Ổ trống</span></div></div>`;
+const chat=body=>`<div class="win chat"><div class="ch">Bạn nhỏ${I('x')}</div><div class="meb">Máy đang thế nào?</div>${body}<div class="box">Hỏi tiếp…${I('up')}</div></div>`;
+const lead='<p class="lead">RAM đang căng. Docker chiếm 3,6 GB, đóng nó là nhẹ nhất.</p>';
+const offer='<div class="offer"><span>Theo dõi RAM trên dải số</span><button class="go" type="button">Bật</button></div>';
+const V={
+A(){const all=H.flatMap(wk),y=all.filter(x=>x==='y').length,t=all.filter(x=>x==='y'||x==='m').length;
+ return `<div class="dockwrap"><div class="dock" aria-hidden="true">${icons}</div><div class="win pop"><div class="hd"><h3 class="ttl">Hôm nay</h3>${tabs(['Hôm nay','Thói quen'])}</div>
+ <div class="tiles"><div class="tile"><h3>Việc đã làm mỗi ngày</h3><div class="bars">${D.map((d,i)=>{const c=H.filter(h=>wk(h)[i]==='y').length;return `<div class="${i===6?'now':''}"><span>${c}</span><i style="--h:${c/H.length*100}%"></i><span>${d}</span></div>`}).join('')}</div></div>
+ <div class="two"><div class="tile"><b>${y}/${t}</b><span>lần trong tuần</span></div><div class="tile"><b>12 ngày</b><span>chuỗi dài nhất</span></div></div>
+ <div class="tile" style="align-items:center;justify-content:center">${ring(124,11,`<div style="text-align:center"><div class="big">${nDone()}/${H.length}</div><span class="mu">hôm nay</span></div>`)}</div></div>
+ <div>${rows()}</div></div></div>`+chat(nums+lead+offer)},
+B(){const n=next();return `<div class="win pop"><div class="side" aria-hidden="true">${icons}</div><div class="main"><div class="hd"><h3 class="ttl">Hôm nay</h3>${tabs(['Hôm nay','Thói quen','Tuần này'])}</div>
+ <div class="split"><div class="left">${ring(132,9,`<div class="big">${nDone()}/${H.length}</div>`)}${n<0?'<b>Xong hết rồi</b><span class="mu">Mai gặp lại nhé.</span>':`<div><span class="mu">Tiếp theo</span><br><b>${H[n].n}</b><br><span class="mu">${H[n].a}</span></div>${go()}`}</div>
+ <div>${H.map((h,i)=>`<div class="hr">${ck(i)}<div class="w"><b>${h.n}</b><div class="dots" role="img" aria-label="Bảy ngày: ${wk(h).map((x,j)=>D[j]+' '+({y:'đã làm',m:'lỡ',s:'bỏ qua',p:'chưa làm'})[x]).join(', ')}">${wk(h).map(x=>`<i class="${x}">${x==='y'?I('tick'):x==='m'?'!':''}</i>`).join('')}</div></div>${status(h)}</div>`).join('')}</div></div></div></div>`+chat(nums+lead+offer)},
+C(){const n=next();return `<div class="win pop"><div class="hd"><h3 style="font-size:15px;font-weight:600">Cá nhân <span aria-hidden="true">⌄</span></h3>${tabs(['Hôm nay','Thói quen','Tuần này'])}</div>
+ <div class="days">${D.map((d,i)=>`<div class="${i===6?'now':''}">${d}<b>${N[i]}</b></div>`).join('')}</div>
+ <div class="hero"><div class="w">${n<0?'<div class="big">Xong hết rồi</div><span class="mu">Mai gặp lại nhé.</span>':`<div class="big">${H[n].n}</div><span class="mu">${H[n].a} · còn ${H.length-nDone()} việc</span>`}</div>${go()}</div><div class="rows">${rows(n)}</div></div>`+chat(lead+nums+offer)},
+D(){const n=next(),k=H.length,g=9,P=a=>[132+123*Math.sin(a*Math.PI/180),132-123*Math.cos(a*Math.PI/180)].map(v=>v.toFixed(2)).join(' ');
+ return `<div class="win pop"><div class="ring" style="width:264px;height:264px"><svg class="arcs" style="transform:none" viewBox="0 0 264 264" aria-hidden="true">${H.map((h,i)=>`<path class="${h.done?'y':i===n?'n':''}" d="M${P(i*360/k+g/2)}A123 123 0 0 1 ${P((i+1)*360/k-g/2)}"/>`).join('')}</svg>
+ <div class="in">${n<0?'<b>Xong hết rồi</b><span class="mu">Mai gặp lại nhé.</span>':`<b>${H[n].n}</b><span class="mu">${H[n].a}</span>${go()}`}</div></div>
+ <div class="side3">${H.map((h,i)=>`<button data-t="${i}" aria-pressed="${h.done}" aria-label="Đã xong: ${h.n}">${I(h.done?'tick':h.late?'bang':'clock')}${h.s}</button>`).join('')}</div>
+ <div class="foot" aria-hidden="true">${icons}</div></div>`+chat('<div class="one"><span class="big">81%</span><span class="st warn">'+I('bang')+'RAM đang căng</span></div><p class="lead">Docker chiếm 3,6 GB, đóng nó là nhẹ nhất.</p><p class="mu">Còn lại ổn: CPU 34%, pin 62%, ổ trống 48,2 GB.</p>')}};
+const paint=()=>document.querySelectorAll('[data-o]').forEach(e=>e.innerHTML=V[e.dataset.o]());
+paint();
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-t]'),w=e.target.closest('[data-w]');
+ if(t){const o=t.closest('[data-o]').dataset.o,i=+t.dataset.t;H[i].done=!H[i].done;paint();
+  document.querySelector(`[data-o="${o}"] [data-t="${i}"]`)?.focus({preventScroll:true})}
+ if(w){document.body.dataset.wall=w.dataset.w;document.querySelectorAll('[data-w]').forEach(b=>b.setAttribute('aria-pressed',b===w))}
+});
+</script>
+</body>
+</html>

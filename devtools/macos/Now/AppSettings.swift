@@ -4,7 +4,7 @@ import Foundation
 /// `~/.now-dashboard/settings.json`, đọc chung với MCP trên cùng cổng AI.
 /// Khóa nào không có trong file thì app giữ giá trị đang dùng (UserDefaults, localStorage).
 enum AppSettings {
-    static let themes = ["system", "paper", "carbon", "phosphor", "dusk"]
+    static let themes = ["system", "paper", "carbon", "phosphor", "dusk", "smoke", "graphite", "dial"]
     static let languages = ["en", "vi"]
     private static let directory = NSHomeDirectory() + "/.now-dashboard"
     static let filePath = directory + "/settings.json"

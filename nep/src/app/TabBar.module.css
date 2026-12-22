@@ -1,76 +1,59 @@
-/* Fixed to the bottom of the phone column; its height is --chrome-bottom in AppShell. */
+/* The page's header, as on the panel's other pages: the name, then the three tabs in one track. It stays while
+   the page scrolls under it: clear at the top, frosted once something is behind it. */
 .bar {
-  position: fixed;
-  inset-inline: 0;
-  inset-block-end: 0;
+  position: sticky;
+  inset-block-start: 0;
   z-index: var(--z-pill);
-  max-inline-size: var(--col-max);
-  margin-inline: auto;
-  padding-block-end: var(--inset-bottom);
-  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
-  background: var(--color-sheet);
-  border-block-start: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  block-size: var(--head-h);
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  background: color-mix(in srgb, var(--color-paper) 86%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.name {
+  font: 650 0.9375rem/1.25rem var(--font-ui);
+  color: var(--color-ink);
 }
 
 .list {
   display: flex;
+  gap: 2px;
   margin: 0;
-  padding: 0;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-pencil) 14%, transparent);
   list-style: none;
 }
 
-.item {
-  flex: 1 1 0;
-  min-inline-size: 0;
-}
-
-/* Current tab: icon and label in Mực tím, label 600, and a Mực tím 22% pill behind the icon; the others Chì, 500.
-   2026-10-24: Mực with a 24×2px mark on the top edge did not stand out. */
 .tab {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  block-size: 56px;
-  padding-inline: var(--space-1);
+  gap: 6px;
+  block-size: 26px;
+  padding-inline: var(--space-3);
+  border-radius: max(0px, calc(var(--radius-sm) - 3px));
   color: var(--color-pencil);
+  font: var(--text-meta);
+  font-weight: 500;
   text-decoration: none;
+  white-space: nowrap;
   -webkit-user-select: none;
   user-select: none;
+  transition: background-color var(--dur-fill) var(--ease-out), color var(--dur-fill) var(--ease-out);
 }
 
-.tab:focus-visible {
-  outline-offset: -4px;
-  border-radius: var(--radius-sm);
-}
-
-.label {
-  font: var(--text-small);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-inline-size: 100%;
-}
-
-.mark {
-  display: grid;
-  place-items: center;
-  inline-size: 56px;
-  block-size: 30px;
-  border-radius: var(--radius-full);
-  transition: background-color var(--dur-fill) var(--ease-out);
+.tab:hover {
+  color: var(--color-ink);
 }
 
 .current {
-  color: var(--color-violet);
-}
-
-.current .label {
+  background: var(--color-sheet);
+  color: var(--color-ink);
   font-weight: 600;
-}
-
-/* The icon on the pill: 5.4:1 in light, 4.4:1 in dark (3:1 needed for graphics). */
-.current .mark {
-  background: color-mix(in srgb, var(--color-violet) 22%, transparent);
 }

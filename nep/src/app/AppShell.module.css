@@ -1,26 +1,15 @@
-/* Phone column: centred, 16px gutters (wider when a landscape notch needs it), 100dvh tall. */
+/* The panel's content area (812 × 600 in Dev Buddy): a 52px header, then the page under it, which scrolls
+   with the document. The header is the tabs, or a step's own (Layout, .header). */
 .shell {
-  --tabbar-height: 56px;
-  --chrome-bottom: 0px;
   --free-bottom: var(--inset-bottom);
-  --float-bottom: 0px;
 
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   inline-size: 100%;
-  max-inline-size: var(--col-max);
   min-block-size: 100vh;
   min-block-size: 100dvh;
-  margin-inline: auto;
-  padding-block-start: var(--inset-top);
-  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
-  padding-block-end: var(--chrome-bottom);
-}
-
-.withTabs {
-  --chrome-bottom: calc(var(--tabbar-height) + var(--inset-bottom));
-  --free-bottom: 0px;
+  padding-inline: var(--gutter);
 }
 
 .main {
@@ -28,4 +17,9 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
+}
+
+/* A page with tabs uses the whole width; a step of a flow keeps to one column (Layout, .screen). */
+.withTabs .main {
+  --page-max: none;
 }

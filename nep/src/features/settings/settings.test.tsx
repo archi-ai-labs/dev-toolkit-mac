@@ -70,8 +70,8 @@ describe('T3 Cài đặt', () => {
     renderAt('/settings', <SettingsScreen />);
     expect(screen.getByRole('heading', { level: 1, name: t.title })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      t.look.heading,
       t.day.heading,
+      t.look.heading,
       t.data.heading,
       t.method.heading,
     ]);

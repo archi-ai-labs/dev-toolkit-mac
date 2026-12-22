@@ -13,10 +13,11 @@ import { emptyData } from '../domain/empty';
 import { isDomainError } from '../domain/errors';
 import { migrate } from '../domain/migrations';
 import * as reflectCommands from '../domain/reflectCommands';
-import { habitStatsFor } from '../domain/rhythm';
+import { dayStatus, habitStatsFor, todayState } from '../domain/rhythm';
 import { currentLevel } from '../domain/schedule';
 import { makeDemoData } from '../domain/seed';
-import { logicalToday, minutesOf } from '../domain/time';
+import { addDays, dayRel, logicalToday, minutesOf } from '../domain/time';
+import { buildTimeline, nextUp } from '../domain/timeline';
 import { anchorLabel } from '../domain/anchors';
 import { applyPlan, context, plan, type Lang } from './chat';
 import { identitySummaries } from '../domain/votes';
@@ -143,7 +144,8 @@ export function run(docJson: string, name: string, inputJson: string, nowIso?: s
   });
 }
 
-/** Today's habits, in day order, in the words the chat needs. */
+/** Today's habits in the words the chat needs, and `day`: the same habits in the order of the day, each at its own
+ *  time or the one its anchor gives it (`past`: that time has gone by). `next`: the one to do now. */
 export function today(docJson: string, nowIso?: string): string {
   return guard(() => {
     const data = parseDoc(docJson);
@@ -151,10 +153,20 @@ export function today(docJson: string, nowIso?: string): string {
     const statsOf = habitStatsFor(data, ctx.today);
     const identities = data.identities;
     const habits = identitySummaries(data, ctx.today).flatMap((s) => s.habits);
+    const items = buildTimeline(data, ctx.today, ctx.nowMin, { expandedRuns: new Set(), stats: statsOf });
+    const rel = (min: number) => dayRel(min, data.settings.dayStartMin);
     return {
       ok: true,
       today: ctx.today,
       nowMin: ctx.nowMin,
+      next: nextUp(items),
+      day: items.flatMap((it) =>
+        it.kind === 'habit'
+          ? [{ id: it.habit.id, atMin: it.timeMin, past: it.timeMin !== undefined && rel(it.timeMin) < rel(ctx.nowMin) }]
+          : it.kind === 'orphans'
+            ? it.habits.map((o) => ({ id: o.habit.id, atMin: o.habit.timeMin, past: false }))
+            : [],
+      ),
       habits: habits.map((h) => {
         const st = statsOf(h);
         return {
@@ -169,6 +181,12 @@ export function today(docJson: string, nowIso?: string): string {
           rhythm: st.rhythm.state,
           totalReps: st.totalReps,
           recent: st.recent,
+          // The last seven days, oldest first, for the week grid: dayStatus before today, todayState for today.
+          week: [6, 5, 4, 3, 2, 1, 0].map((back) =>
+            back === 0
+              ? todayState(h, data.checkIns, ctx.today)
+              : dayStatus(h, data.checkIns, addDays(ctx.today, -back), ctx.today, data.settings.backfillDays),
+          ),
         };
       }),
     };

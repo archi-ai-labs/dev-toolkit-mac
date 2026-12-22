@@ -8,7 +8,7 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   variant?: 'primary' | 'secondary' | 'text';
   /** sm = 44px tall (inline secondary buttons, e.g. backfill answers). Default md. */
   size?: 'md' | 'sm';
-  /** Full width inside the gutters. Default: true for primary, false otherwise. */
+  /** As wide as the column it is in. Default: false. */
   block?: boolean;
   /** When set, the button stays tappable with aria-disabled="true"; a tap shows this text
    *  inline under the button (role=alert) instead of calling onClick. SPEC §4 "Disabled primary".
@@ -39,7 +39,7 @@ export function Button({
   const isMissing = typeof missing === 'string' && missing.length > 0;
   if (!isMissing && taps !== 0) setTaps(0);
   const showMessage = isMissing && taps > 0;
-  const full = block ?? variant === 'primary';
+  const full = block === true;
 
   const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
     if (isMissing) {

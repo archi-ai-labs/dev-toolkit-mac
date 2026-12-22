@@ -1,55 +1,57 @@
+/* Two columns: the day scrolls with the page, the side stays. */
 .screen {
-  /* Its own stacking context: the sky (DaySky) sits at z-index -1 inside it, over the paper and under
-     every row. The sheets are top-layer dialogs, so they are not held in it. */
-  position: relative;
-  z-index: 0;
-  padding: var(--space-4) var(--gutter) var(--space-5);
-  /* The sky runs edge to edge of the column, under the gutters. */
-  margin-inline: calc(-1 * var(--gutter));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 268px;
+  align-items: start;
+  gap: var(--space-6);
 }
 
-.header {
+.day {
+  min-inline-size: 0;
+  padding-block: var(--space-3) var(--space-5);
+}
+
+.side {
+  position: sticky;
+  inset-block-start: var(--head-h);
   display: grid;
-  gap: var(--space-1);
-  margin-bottom: var(--space-5);
+  gap: var(--space-3);
+  max-block-size: calc(100dvh - var(--head-h));
+  margin-inline-end: calc(-1 * var(--space-2));
+  padding-block: var(--space-4);
+  /* Room for the scroll bar when a lot waits. */
+  padding-inline-end: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-/* The date, and "Bây giờ" at the right edge; on a narrow screen it wraps under the date, at the left. */
-.dateRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: var(--space-2);
-  min-height: var(--tap-min);
-}
+
 .date {
-  margin: 0;
-  font: var(--text-meta);
-  color: var(--color-pencil);
+  font: var(--text-section);
+  color: var(--color-ink);
 }
+
 .identity {
-  /* Not a box: the identity line reads as text and is one tap from Bản thân. */
+  /* Not a box: the identity line reads as text and is one click from Bản thân. */
   display: block;
-  min-height: var(--tap-min);
-  font: var(--text-title);
+  padding-inline: var(--space-1);
+  font: var(--text-body);
   color: var(--color-ink);
   text-decoration: none;
-  touch-action: manipulation;
+}
+
+.identity:hover {
+  text-decoration: underline 1px var(--color-pencil);
+  text-underline-offset: 3px;
 }
 
 /* The one short line over a day with no habit yet. It takes focus on open (tabIndex -1), only so a
    screen reader starts there: no ring for it. */
 .emptyText {
-  margin-block-end: var(--space-5);
-  font: var(--text-body);
+  margin-block: var(--space-1) var(--space-3);
+  font: var(--text-section);
   color: var(--color-ink);
 }
 .emptyText:focus {
+  /* lint-ui-allow visible-focus takes focus from code only (tabIndex -1), so a screen reader starts here */
   outline: none;
-}
-
-.foot {
-  display: grid;
-  gap: var(--space-4);
-  margin-top: var(--space-6);
 }

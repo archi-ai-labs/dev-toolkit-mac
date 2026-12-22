@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup đề xuất: Cá nhân, tin nhắn chat, popover</title>
+<style>
+:root{
+  --page:#EDEEF1;--card:#FFFFFF;--text:#1A1D21;--sub:#565F6B;
+  /* popover tokens, copied from devtools/index.html */
+  --bg:#F2F3F5;--surface:#FFFFFF;--ink:#1A1D21;--mute:#565F6B;--faint:#9AA2AD;
+  --line:#DADDE2;--rule:#ECEEF1;--hover:#F3F5F7;--field:#F7F8FA;--chip:#EEF0F2;
+  --acc:#0B7A83;--acc-ink:#fff;--acc-soft:#0B7A8318;
+  --ok:#237040;--ok-bg:#2E8A4F17;--warn:#96590A;--warn-bg:#B7700B1C;--err:#C2362B;
+  --rail:#1C1F24;--rail-ink:#A9B0BA;--rail-on:#FFFFFF1F;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  /* chat, glass look (BuddyTheme.glass) */
+  --g-bg:#2A2B30;--g-pill:#3B3C41;--g-pill2:#46474D;--g-ink:#F2F2F4;--g-sub:#B9BBC2;--g-line:#FFFFFF1A;
+  --g-mine:#0B6BD9;--g-acc:#5B9BFF;--g-ok:#5CC487;--g-warn:#E8A94A;
+}
+@media (prefers-color-scheme:dark){:root{
+  --page:#111214;--card:#1A1C1F;--text:#E4E7EB;--sub:#949DA9;
+  --bg:#17191C;--surface:#212429;--ink:#E4E7EB;--mute:#949DA9;--faint:#5F6772;
+  --line:#32363C;--rule:#2A2E33;--hover:#292D33;--field:#1B1E22;--chip:#2A2E33;
+  --acc:#3FB8C1;--acc-ink:#0A1B1D;--acc-soft:#3FB8C11F;
+  --ok:#5CC487;--ok-bg:#5CC4871C;--warn:#E8A94A;--warn-bg:#E8A94A21;--err:#FF7A6E;--rail:#0F1113;
+}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:var(--page);color:var(--text);font:15px/1.5 var(--sans)}
+main{max-width:1400px;margin:0 auto}
+h1{font-size:24px;line-height:1.3;margin:0 0 4px}
+h2{font-size:20px;line-height:1.3;margin:0}
+h3{font-size:13px;font-weight:600;color:var(--sub);margin:0 0 8px}
+p{margin:0;max-width:75ch}
+.lead{color:var(--sub);margin-bottom:8px}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 24px;padding:0;list-style:none}
+.toc a{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);color:var(--text);text-decoration:none;font-size:13px;font-weight:500}
+.toc a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+section.mk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:24px;display:flex;flex-direction:column;gap:16px;scroll-margin-top:16px}
+.why{color:var(--sub)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,642px),1fr));gap:20px;align-items:start}
+.pair.chat{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),360px));column-gap:56px}
+.lbl{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;margin-bottom:8px}
+.lbl.now{background:var(--chip);color:var(--mute)}
+.lbl.new{background:var(--acc-soft);color:var(--acc)}
+.notes{margin:10px 0 0;padding-left:18px;font-size:13px;color:var(--sub)}
+.notes li+li{margin-top:2px}
+.frame{overflow-x:auto;border-radius:10px}
+
+/* ---------- popover ---------- */
+.pop{width:640px;height:440px;display:grid;grid-template-columns:56px 160px minmax(0,1fr);background:var(--bg);color:var(--ink);font:13.5px/1.5 var(--sans);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 8px 28px #0000001f}
+.rail{background:var(--rail);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:4px}
+.logo{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#0B7A83;color:#fff;font:700 11px var(--mono);margin-bottom:10px}
+.ng{display:flex;flex-direction:column;align-items:center;gap:3px}
+.ng+.ng{margin-top:6px;padding-top:9px;border-top:1px solid #FFFFFF24;width:40px}
+.ng-l{font:600 9.5px var(--sans);color:var(--rail-ink);line-height:1}
+.ri{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:var(--rail-ink)}
+.ri.on{background:var(--rail-on);color:#fff}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ri .i{width:18px;height:18px}
+.subnav{display:flex;flex-direction:column;gap:2px;padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);overflow:hidden}
+.subnav-h{font:650 15px/1.3 var(--sans);padding:0 8px 10px}
+.sn{display:flex;align-items:center;gap:9px;height:32px;white-space:nowrap;overflow:hidden;padding:0 10px;border-radius:8px;font:500 13px var(--sans);color:var(--ink)}
+.sn .i{color:var(--mute)}
+.sn.on{background:var(--chip);font-weight:600}
+.sn.on .i{color:var(--ink)}
+.sn .n{margin-left:auto;font:600 11px var(--mono);color:var(--mute)}
+.sep{font:600 10.5px var(--sans);color:var(--faint);padding:12px 10px 3px}
+.sep:first-of-type{padding-top:2px}
+.content{overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.webv{flex:1;margin:0;display:flex;flex-direction:column;gap:10px;padding:16px;background:#FBF8F2;color:#2B2620;font-family:"Iowan Old Style",Georgia,serif}
+@media (prefers-color-scheme:dark){.webv{background:#211E1A;color:#EDE6DA}}
+.webv .wh{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:600}
+.webv .wh small{font:12px var(--sans);opacity:.7}
+.webv .wc{border:1px dashed #C9BFAE;border-radius:14px;padding:12px;font-size:14px}
+.webv .wc em{display:block;font:12px var(--sans);opacity:.7;font-style:normal}
+.tabhead{display:flex;align-items:flex-start;gap:12px;padding:14px 16px 10px;border-bottom:1px solid var(--line);background:var(--surface)}
+.tabhead h3.th{color:var(--ink);margin:0;font:650 15px/1.3 var(--sans)}
+.tabhead p{font-size:12px;color:var(--mute)}
+.tabhead .sp{flex:1}
+.body{padding:12px 16px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.btn{font:500 12.5px var(--sans);border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;min-height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn.p{background:var(--acc);color:var(--acc-ink);border-color:transparent;font-weight:600}
+.btn.q{border-color:transparent;background:transparent;color:var(--mute)}
+.c{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px}
+.next{display:flex;align-items:center;gap:12px;border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}
+.next .t{font-weight:600}
+.next .d{font-size:12px;color:var(--mute)}
+.next .sp{flex:1}
+.list{padding:4px 0}
+.li{display:flex;align-items:center;gap:10px;padding:7px 12px;min-height:40px}
+.li+.li{border-top:1px solid var(--rule)}
+.chk{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--faint);display:grid;place-items:center;flex:none;background:none;padding:0;cursor:pointer;color:transparent}
+.chk.done{background:var(--ok);border-color:var(--ok);color:#fff}
+.li .w{flex:1;min-width:0}
+.li .w b{font-weight:550;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .w span{font-size:11.5px;color:var(--mute)}
+.li.donerow .w b{color:var(--mute)}
+.li .at{font:12px var(--mono);color:var(--mute)}
+.tag{font:600 11px var(--sans);border-radius:6px;padding:1px 6px;display:inline-flex;align-items:center;gap:3px}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}
+.tag.warn{background:var(--warn-bg);color:var(--warn)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;justify-content:flex-end}
+.stat b{font:600 17px/1.2 var(--mono)}
+.stat span{font-size:11px;color:var(--mute)}
+.buddy-line{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--mute)}
+.face{width:22px;height:22px;border-radius:6px;background:#2A2B30;flex:none;display:grid;place-items:center}
+.face i{width:3px;height:5px;background:#fff;border-radius:2px;margin:0 2px;display:inline-block}
+.week{display:grid;grid-template-columns:130px repeat(7,1fr);gap:4px;align-items:center;font-size:12px}
+.week .h{color:var(--mute);text-align:center;font-size:11px}
+.week .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd{height:18px;border-radius:5px;background:var(--rule);display:grid;place-items:center;color:#fff;font-size:10px}
+.dd.y{background:var(--ok)}
+.dd.s{background:transparent;border:1.5px dashed var(--faint);color:var(--mute)}
+.dd.m{background:transparent;border:1.5px solid var(--warn);color:var(--warn)}
+.set-row{display:flex;align-items:center;gap:10px;padding:9px 12px}
+.set-row+.set-row{border-top:1px solid var(--rule)}
+.set-row .w{flex:1}
+.set-row .w span{display:block;font-size:11.5px;color:var(--mute)}
+.sw{width:30px;height:18px;border-radius:9px;background:var(--acc);position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.sw.off{background:var(--line)}.sw.off::after{right:auto;left:2px}
+
+/* ---------- chat (glass look) ---------- */
+/* lint-ui-allow radius-scale the chat window copies the glass look of BuddyTheme (large rounded window) */
+.chatwin{width:100%;max-width:360px;background:var(--g-bg);color:var(--g-ink);border-radius:22px;border:1px solid var(--g-line);font:13px/1.45 var(--sans);overflow:hidden;box-shadow:0 12px 34px #00000040}
+.ctabs{display:flex;align-items:center;gap:4px;padding:8px 8px 2px 10px}
+.ctab{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--g-sub);padding:0 10px;min-height:28px;border-radius:14px}
+.ctab.on{background:var(--g-pill);color:var(--g-ink);font-weight:600}
+.cbody{padding:10px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.me{align-self:flex-end;max-width:80%;background:var(--g-mine);color:#fff;border-radius:18px;padding:8px 13px}
+.bud{display:flex;flex-direction:column;gap:8px;max-width:100%}
+.bud p{max-width:62ch}
+.bud .lead1{font-weight:550}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.facts.three{grid-template-columns:repeat(3,1fr)}
+.fact{background:var(--g-pill);border-radius:10px;padding:7px 8px;display:flex;flex-direction:column;justify-content:flex-end;min-height:58px}
+.fact b{font:600 15px/1.15 var(--mono);white-space:nowrap}
+.fact span{font-size:11px;color:var(--g-sub)}
+.fact .bar{height:3px;border-radius:2px;background:#FFFFFF1F;margin-top:5px;overflow:hidden}
+.fact .bar i{display:block;height:100%;background:var(--g-acc)}
+.fact.warn b{color:var(--g-warn)}
+.fact.warn .bar i{background:var(--g-warn)}
+.fact .st{display:flex;align-items:center;gap:3px;font-size:10.5px;color:var(--g-warn);margin-top:1px}
+.code{font:12px/1.5 var(--mono);background:#1E1F23;border:1px solid var(--g-line);border-radius:10px;padding:9px 12px;white-space:pre;overflow-x:auto;color:var(--g-ink)}
+.tbl{border:1px solid var(--g-line);border-radius:10px;overflow:hidden;font-size:12.5px}
+.tbl table{width:100%;border-collapse:collapse}
+.tbl th{text-align:left;font-weight:600;color:var(--g-sub);font-size:11.5px;background:#FFFFFF0A;padding:6px 10px}
+.tbl td{padding:6px 10px;border-top:1px solid var(--g-line)}
+.tbl .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.offer{display:flex;align-items:center;gap:8px;background:var(--g-pill);border:1px solid var(--g-line);border-radius:12px;padding:6px 6px 6px 10px}
+.offer .t{flex:1;font-weight:500}
+.offer.stack{flex-wrap:wrap}
+.offer.stack .t{flex:1 1 200px}
+.offer.stack .acts{display:flex;gap:6px;margin-left:auto}
+.cb{font:500 12.5px var(--sans);border:0;border-radius:8px;min-height:28px;padding:0 11px;background:var(--g-pill2);color:var(--g-ink);cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.cb.p{background:var(--g-mine);color:#fff;font-weight:600}
+.cb:focus-visible,.chip:focus-visible{outline:2px solid var(--g-acc);outline-offset:2px}
+.group{background:var(--g-pill);border:1px solid var(--g-line);border-radius:12px;overflow:hidden}
+.group .gh{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--g-sub);padding:8px 10px 4px}
+.group .gr{display:flex;align-items:center;gap:8px;padding:6px 10px}
+.group .gr+.gr{border-top:1px solid var(--g-line)}
+.group .gr .t{flex:1}
+.group .gf{display:flex;justify-content:flex-end;gap:6px;padding:8px 10px;border-top:1px solid var(--g-line)}
+.foot{display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--g-sub)}
+.foot .ic{display:inline-flex;gap:2px}
+.foot .ic span{display:grid;place-items:center;width:24px;height:24px;border-radius:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 12px var(--sans);min-height:28px;padding:0 10px;border-radius:14px;border:1px solid var(--g-line);background:transparent;color:var(--g-ink);cursor:pointer}
+.note{display:flex;gap:8px;align-items:flex-start;color:var(--g-sub);font-size:12.5px}
+.callout{border-left:3px solid var(--g-warn);background:#E8A94A14;border-radius:0 10px 10px 0;padding:7px 10px;font-size:12.5px}
+.draft{background:var(--g-pill);border:1px solid var(--g-line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.draft .dh{display:flex;align-items:center;gap:6px;font-weight:600}
+.draft .dh .n{margin-left:auto;font:500 11px var(--mono);color:var(--g-sub)}
+.slot{display:grid;grid-template-columns:20px 92px 1fr;gap:6px;align-items:start;font-size:12.5px;padding:3px 0}
+.slot .k{color:var(--g-sub)}
+.slot .ok{color:var(--g-ok)}
+.slot .wait{color:var(--g-warn)}
+.slot.ask .v{color:var(--g-warn)}
+.draft .df{display:flex;justify-content:flex-end;gap:6px;margin-top:4px}
+.cb[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.typing{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--g-sub);margin-left:3px;vertical-align:1px;animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.typing{animation:none}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-term" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M4.5 6.25l2 1.75-2 1.75M8.25 10h3.25"/></symbol>
+  <symbol id="i-ai" viewBox="0 0 16 16"><path d="M8 1.5l1.6 4.9L14.5 8l-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 16 16"><path d="M2.5 11a5.5 5.5 0 1 1 11 0"/><path d="M8 11l3-3.5"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 16 16"><rect x="3" y="2.75" width="10" height="11.5" rx="1.75"/><path d="M5.75 7h4.5M5.75 9.75h3"/></symbol>
+  <symbol id="i-me" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.75"/><path d="M2.75 14c.6-2.9 2.7-4.5 5.25-4.5s4.65 1.6 5.25 4.5"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 16 16"><path d="M2.75 7V6a2.5 2.5 0 0 1 2.5-2.5h7.5M10.75 1.5l2 2-2 2M13.25 9v1a2.5 2.5 0 0 1-2.5 2.5h-7.5M5.25 14.5l-2-2 2-2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2.25" y="3.25" width="11.5" height="10.5" rx="1.75"/><path d="M2.25 6.5h11.5M5.5 1.75v3M10.5 1.75v3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 4.5h6M12 4.5h1.5M2.5 11.5h1.5M7.5 11.5h6"/><circle cx="10.25" cy="4.5" r="1.75"/><circle cx="5.75" cy="11.5" r="1.75"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 16 16"><rect x="3" y="3.25" width="10" height="7" rx="1"/><path d="M1.5 12.75h13"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3.25" y="7" width="9.5" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+  <symbol id="i-text" viewBox="0 0 16 16"><path d="M3 4h10M8 4v9"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 2l1.3 4.2L13.5 8l-4.2 1.3L8 13.5l-1.3-4.2L2.5 8l4.2-1.3z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="10.5" r="2.75"/><path d="M7 8.5l6-6M11 4.5l1.5 1.5"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6 1.5V4M10 1.5V4M6 12v2.5M10 12v2.5M1.5 6H4M1.5 10H4M12 6h2.5M12 10h2.5"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 16 16"><path d="M2.5 6v4h2.5l3.5 3V3L5 6z"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5"/></symbol>
+  <symbol id="i-bars" viewBox="0 0 16 16"><path d="M3 13V8M8 13V3M13 13v-7"/></symbol>
+  <symbol id="i-mac" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="8.5" rx="1.25"/><path d="M6 14h4M8 11.25V14"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 1.75l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.5l-3.8 2.05.7-4.3-3.1-3 4.3-.6z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.75v.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.75C3 3.3 3.3 3 3.75 3h6.75"/></symbol>
+  <symbol id="i-speak" viewBox="0 0 16 16"><path d="M2.5 6v4h2.5l3.5 3V3L5 6z"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 16 16"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.5M8 12v.25"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.5"/></symbol>
+</svg>
+
+<main>
+  <h1>Mockup đề xuất: Cá nhân, tin nhắn chat, popover</h1>
+  <p class="lead">Mỗi mục đặt hiện tại cạnh đề xuất. Chỉ là hình vẽ, chưa sửa code. Số và tên thói quen là dữ liệu mẫu. Đi kèm bản đề xuất "Đề xuất nâng cấp Dev Buddy" (22/12/2026).</p>
+  <ul class="toc" aria-label="Các mục">
+    <li><a href="#m1">1. Cá nhân › Hôm nay</a></li>
+    <li><a href="#m2">2. Cá nhân › Tuần này</a></li>
+    <li><a href="#m3">3. Cài đặt chia nhóm</a></li>
+    <li><a href="#m4">4. Tin nhắn có số liệu</a></li>
+    <li><a href="#m5">5. Thẻ nháp thói quen</a></li>
+    <li><a href="#m6">6. Báo đã làm, đề xuất sai</a></li>
+    <li><a href="#m7">7. Offline có gợi ý</a></li>
+  </ul>
+
+  <!-- 1 -->
+  <section class="mk" id="m1" aria-labelledby="m1h">
+    <h2 id="m1h">1. Popover › Cá nhân: thêm tab Hôm nay</h2>
+    <p class="why">Nhóm Cá nhân chỉ có một mục, mở ra là màn hình riêng của Nếp với font và màu khác popover. Đề xuất: ba mục, mặc định là Hôm nay, việc nên làm tiếp nằm trên cùng (quy tắc home-says-what-next), mỗi việc có nút Xong ngay trên dòng.</p>
+    <div class="pair">
+      <div>
+        <span class="lbl now">Hiện tại</span>
+        <div class="frame"><div class="pop" role="img" aria-label="Popover hiện tại: nhóm Cá nhân chỉ có mục Thói quen, nội dung là trang Nếp">
+          <div class="rail">
+            <span class="logo">{ }</span>
+            <div class="ng"><span class="ng-l">Dev</span><span class="ri"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg></span></div>
+            <div class="ng"><span class="ng-l">AI</span><span class="ri"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg></span></div>
+            <div class="ng"><span class="ng-l">Mac</span><span class="ri"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg></span></div>
+            <div class="ng"><span class="ng-l">Clip</span><span class="ri"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></span></div>
+            <div class="ng"><span class="ng-l">Personal</span><span class="ri on"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg></span></div>
+          </div>
+          <div class="subnav">
+            <span class="subnav-h">Cá nhân</span>
+            <span class="sn on"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Thói quen</span>
+          </div>
+          <div class="content">
+            <div class="webv">
+              <div class="wh">Nếp <small>Thứ Ba, 22/12</small></div>
+              <div class="wc">Tôi là người đọc sách<em>Sau khi pha cà phê · mở sách 2 phút</em></div>
+              <div class="wc">Tôi là người khoẻ mạnh<em>Sau khi push code · đứng dậy vươn vai</em></div>
+              <div class="wc">Tôi là người viết đều<em>Sau bữa tối · viết 3 dòng nhật ký</em></div>
+            </div>
+          </div>
+        </div></div>
+        <ul class="notes"><li>Nhóm một mục vẫn phải mở cột subnav.</li><li>Trang Nếp tự vẽ đầu trang, font serif, màu riêng.</li><li>Không thấy ngay việc gì còn lại hôm nay.</li></ul>
+      </div>
+      <div>
+        <span class="lbl new">Đề xuất</span>
+        <div class="frame"><div class="pop">
+          <div class="rail" aria-hidden="true">
+            <span class="logo">{ }</span>
+            <div class="ng"><span class="ng-l">Dev</span><span class="ri"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg></span></div>
+            <div class="ng"><span class="ng-l">AI</span><span class="ri"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg></span></div>
+            <div class="ng"><span class="ng-l">Mac</span><span class="ri"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg></span></div>
+            <div class="ng"><span class="ng-l">Clip</span><span class="ri"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></span></div>
+            <div class="ng"><span class="ng-l">Cá nhân</span><span class="ri on"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg></span></div>
+          </div>
+          <div class="subnav" aria-hidden="true">
+            <span class="subnav-h">Cá nhân</span>
+            <span class="sn on"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg>Hôm nay<span class="n">2</span></span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Thói quen</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Tuần này</span>
+          </div>
+          <div class="content">
+            <div class="tabhead">
+              <div><h3 class="th">Hôm nay</h3><p>Thứ Ba, 22/12 · còn 2 việc</p></div>
+              <span class="sp"></span>
+              <button class="btn" type="button">Hỏi buddy</button>
+            </div>
+            <div class="body">
+              <div class="c next">
+                <div><div class="t">Viết 3 dòng nhật ký</div><div class="d">Sau bữa tối · khoảng 19:30 · bản 2 phút</div></div>
+                <span class="sp"></span>
+                <button class="btn p" type="button"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Xong</button>
+              </div>
+              <div class="c list" style="padding:0">
+                <div class="li donerow"><button class="chk done" type="button" aria-label="Bỏ đánh dấu Mở sách 2 phút"><svg class="i" aria-hidden="true" style="width:12px;height:12px"><use href="#i-check"/></svg></button><div class="w"><b>Mở sách 2 phút</b><span>Sau khi pha cà phê</span></div><span class="tag ok"><svg class="i" aria-hidden="true" style="width:11px;height:11px"><use href="#i-check"/></svg>Đã xong 08:12</span></div>
+                <div class="li"><button class="chk" type="button" aria-label="Đánh dấu xong Đứng dậy vươn vai"></button><div class="w"><b>Đứng dậy vươn vai</b><span>Sau khi push code</span></div><span class="tag warn"><svg class="i" aria-hidden="true" style="width:11px;height:11px"><use href="#i-warn"/></svg>Lỡ hôm qua</span></div>
+                <div class="li"><button class="chk" type="button" aria-label="Đánh dấu xong Viết 3 dòng nhật ký"></button><div class="w"><b>Viết 3 dòng nhật ký</b><span>Sau bữa tối</span></div><span class="at">19:30</span></div>
+              </div>
+              <div class="buddy-line"><span class="face" aria-hidden="true"><i></i><i></i></span><span>Hôm qua lỡ vươn vai rồi, hôm nay làm bản 2 phút là đủ giữ nhịp.</span></div>
+            </div>
+          </div>
+        </div></div>
+        <ul class="notes"><li>Việc nên làm tiếp ở trên cùng, một nút chính.</li><li>Đã xong: xanh lá kèm dấu tích. Lỡ: cam kèm dấu !, không dùng đỏ.</li><li>Một dòng của buddy, do app chọn khuôn, model chỉ viết câu.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="mk" id="m2" aria-labelledby="m2h">
+    <h2 id="m2h">2. Popover › Cá nhân › Tuần này</h2>
+    <p class="why">Tab mới, trả lời một câu: tuần này giữ nhịp thế nào. Bảy ô mỗi thói quen, ba số chính, và một đề xuất chỉnh áp dụng được ngay.</p>
+    <div class="pair">
+      <div>
+        <span class="lbl new">Đề xuất</span>
+        <div class="frame"><div class="pop" style="grid-template-columns:56px 160px minmax(0,1fr)">
+          <div class="rail" aria-hidden="true">
+            <span class="logo">{ }</span>
+            <div class="ng"><span class="ng-l">Dev</span><span class="ri"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg></span></div>
+            <div class="ng"><span class="ng-l">Cá nhân</span><span class="ri on"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg></span></div>
+          </div>
+          <div class="subnav" aria-hidden="true">
+            <span class="subnav-h">Cá nhân</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg>Hôm nay</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Thói quen</span>
+            <span class="sn on"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Tuần này</span>
+          </div>
+          <div class="content">
+            <div class="tabhead"><div><h3 class="th">Tuần này</h3><p>16/12 – 22/12</p></div></div>
+            <div class="body">
+              <div class="stats">
+                <div class="stat"><b>15/19</b><span>lần đã làm</span></div>
+                <div class="stat"><b>12 ngày</b><span>chuỗi dài nhất</span></div>
+                <div class="stat"><b>1</b><span>thói quen đang tuột</span></div>
+              </div>
+              <div class="c" role="table" aria-label="Bảy ngày của từng thói quen">
+                <div class="week" role="row"><span role="columnheader"></span><span class="h" role="columnheader">T4</span><span class="h">T5</span><span class="h">T6</span><span class="h">T7</span><span class="h">CN</span><span class="h">T2</span><span class="h">T3</span></div>
+                <div class="week" role="row" style="margin-top:6px"><span class="nm">Mở sách</span><span class="dd y">✓</span><span class="dd y">✓</span><span class="dd y">✓</span><span class="dd y">✓</span><span class="dd y">✓</span><span class="dd y">✓</span><span class="dd y">✓</span></div>
+                <div class="week" role="row" style="margin-top:4px"><span class="nm">Vươn vai</span><span class="dd y">✓</span><span class="dd m">!</span><span class="dd y">✓</span><span class="dd s">–</span><span class="dd y">✓</span><span class="dd m">!</span><span class="dd"></span></div>
+                <div class="week" role="row" style="margin-top:4px"><span class="nm">Nhật ký</span><span class="dd y">✓</span><span class="dd y">✓</span><span class="dd m">!</span><span class="dd y">✓</span><span class="dd y">✓</span><span class="dd y">✓</span><span class="dd"></span></div>
+              </div>
+              <div class="c" style="display:flex;align-items:center;gap:10px">
+                <div style="flex:1"><b style="font-weight:600">Vươn vai lỡ 2 lần, đều vào ngày họp nhiều.</b><div style="font-size:12px;color:var(--mute)">Đề xuất: làm sau khi một phiên Claude kết thúc, thay vì sau khi push.</div></div>
+                <button class="btn p" type="button">Áp dụng</button>
+              </div>
+            </div>
+          </div>
+        </div></div>
+        <ul class="notes"><li>Chú giải ô: ✓ đã làm (xanh), ! lỡ (cam), – bỏ qua có lý do (viền đứt), ô xám: chưa tới.</li><li>Đề xuất do app tìm (lỡ ≥ 2 lần), model chỉ viết câu giải thích.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="mk" id="m3" aria-labelledby="m3h">
+    <h2 id="m3h">3. Popover › Cài đặt: chia 11 mục thành 3 nhóm</h2>
+    <p class="why">11 mục liền một cột khó quét. Đề xuất chia 3 tiêu đề nhỏ (đã có kiểu <code>.subnav-sep</code> trong popover), đầu tab theo khung chung: tên, một dòng mô tả.</p>
+    <div class="pair">
+      <div>
+        <span class="lbl now">Hiện tại</span>
+        <div class="frame"><div class="pop" role="img" aria-label="Cài đặt hiện tại: 11 mục liền nhau">
+          <div class="rail"><span class="logo">{ }</span></div>
+          <div class="subnav" style="gap:0">
+            <span class="subnav-h">Cài đặt</span>
+            <span class="sn on"><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>Chung</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Quyền</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Ngôn ngữ</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Giao diện</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Phím tắt</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Cổng AI mặc định</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-speaker"/></svg>Giọng nói</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Sử dụng</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-mac"/></svg>Chế độ làm việc</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Thử nghiệm</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>Giới thiệu</span>
+          </div>
+          <div class="content"><div class="body"><div class="c" style="height:120px"></div><div class="c" style="height:90px"></div></div></div>
+        </div></div>
+      </div>
+      <div>
+        <span class="lbl new">Đề xuất</span>
+        <div class="frame"><div class="pop">
+          <div class="rail" aria-hidden="true"><span class="logo">{ }</span></div>
+          <div class="subnav" style="gap:0" aria-hidden="true">
+            <span class="subnav-h">Cài đặt</span>
+            <span class="sep">Ứng dụng</span>
+            <span class="sn on"><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>Chung</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Quyền</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Ngôn ngữ</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Giao diện</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Phím tắt</span>
+            <span class="sep">Buddy và AI</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Thử nghiệm</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Cổng AI</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-speaker"/></svg>Giọng nói</span>
+            <span class="sn"><svg class="i" aria-hidden="true"><use href="#i-mac"/></svg>Chế độ làm việc</span>
+          </div>
+          <div class="content">
+            <div class="tabhead"><div><h3 class="th">Chung</h3><p>Mở cùng máy, máy chủ NOW, thoát app</p></div></div>
+            <div class="body">
+              <div class="c" style="padding:0">
+                <div class="set-row"><div class="w">Mở khi đăng nhập<span>Dev Buddy chạy khi bật máy</span></div><span class="sw" aria-hidden="true"></span></div>
+                <div class="set-row"><div class="w">Máy chủ NOW<span>Đang chạy ở cổng 4318</span></div><span class="sw" aria-hidden="true"></span></div>
+                <div class="set-row"><div class="w">Gửi số liệu ẩn danh<span>Chỉ tên tab đã mở, không có nội dung</span></div><span class="sw off" aria-hidden="true"></span></div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+        <ul class="notes"><li>Nhóm Thông tin (Sử dụng, Giới thiệu) nằm dưới, cuộn tới; mũi tên ↓ ở đáy cột khi bị cắt.</li><li>Phím ⌘1–⌘5 chuyển nhóm trên rail, ↑/↓ đi trong cột.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="mk" id="m4" aria-labelledby="m4h">
+    <h2 id="m4h">4. Chat: câu trả lời có số liệu</h2>
+    <p class="why">Câu hỏi: "Máy đang thế nào, có nên đóng gì không?" Hiện tại model tự viết số thành câu, bảng hiện như code, mỗi đề xuất một thẻ rời. Đề xuất: app vẽ thẻ số ngay từ đầu, model viết ngắn bên dưới, bảng thật, đề xuất gom một thẻ.</p>
+    <div class="pair chat">
+      <div>
+        <span class="lbl now">Hiện tại</span>
+        <div class="chatwin" role="img" aria-label="Chat hiện tại: chữ dài, bảng hiện như code, hai thẻ đề xuất rời">
+          <div class="ctabs"><span class="ctab on">Hỏi AI</span><span class="ctab">Nhắn tin</span></div>
+          <div class="cbody">
+            <div class="me">Máy đang thế nào, có nên đóng gì không?</div>
+            <div class="bud">
+              <p>CPU đang dùng 34%, RAM 81% và macOS đánh giá áp lực bộ nhớ ở mức cảnh báo. Pin còn 62%, đang cắm sạc. Ổ đĩa còn trống 48,2 GB. Ba app dùng nhiều bộ nhớ nhất là:</p>
+              <div class="code">| App     | RAM    |
+|---------|--------|
+| Chrome  | 4,1 GB |
+| Docker  | 3,6 GB |
+| Xcode   | 2,2 GB |</div>
+              <p>Bạn có thể đóng Docker nếu không dùng. Mình cũng có thể bật RAM lên dải số.</p>
+              <div class="offer"><span class="t">Thêm RAM vào dải số</span><button class="cb" type="button">Thôi</button><button class="cb p" type="button">Đổi</button></div>
+              <div class="offer"><span class="t">Bật lời nhắc: Mac Health</span><button class="cb" type="button">Thôi</button><button class="cb p" type="button">Đổi</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <span class="lbl new">Đề xuất</span>
+        <div class="chatwin">
+          <div class="ctabs" aria-hidden="true"><span class="ctab on">Hỏi AI</span><span class="ctab">Nhắn tin</span></div>
+          <div class="cbody">
+            <div class="me">Máy đang thế nào, có nên đóng gì không?</div>
+            <div class="bud">
+              <div class="facts" role="list" aria-label="Số liệu máy lúc 14:05">
+                <div class="fact" role="listitem"><b>34%</b><span>CPU</span><div class="bar"><i style="width:34%"></i></div></div>
+                <div class="fact warn" role="listitem"><b>81%</b><span>RAM</span><span class="st"><svg class="i" aria-hidden="true" style="width:10px;height:10px"><use href="#i-warn"/></svg>Căng</span></div>
+                <div class="fact" role="listitem"><b>62%</b><span>Pin, đang sạc</span></div>
+                <div class="fact" role="listitem"><b>48,2 GB</b><span>Ổ đĩa trống</span></div>
+              </div>
+              <p class="lead1">RAM đang căng, Docker là chỗ dễ gỡ nhất.</p>
+              <div class="tbl"><table><thead><tr><th scope="col">App</th><th scope="col" class="num">RAM</th></tr></thead>
+                <tbody><tr><td>Chrome</td><td class="num">4,1 GB</td></tr><tr><td>Docker</td><td class="num">3,6 GB</td></tr><tr><td>Xcode</td><td class="num">2,2 GB</td></tr></tbody></table></div>
+              <div class="group" role="group" aria-label="Hai đề xuất đổi cài đặt">
+                <div class="gh"><svg class="i" aria-hidden="true" style="width:12px;height:12px"><use href="#i-sliders"/></svg>Đề xuất</div>
+                <div class="gr"><span class="t">Thêm RAM vào dải số</span><button class="cb" type="button">Đổi</button></div>
+                <div class="gr"><span class="t">Bật lời nhắc: Mac Health</span><button class="cb" type="button">Đổi</button></div>
+                <div class="gf"><button class="cb p" type="button">Áp dụng cả hai</button></div>
+              </div>
+              <div class="foot"><span>gemma3:4b · 14:05</span><span class="ic"><span title="Chép câu trả lời"><svg class="i" aria-hidden="true" style="width:13px;height:13px"><use href="#i-copy"/></svg></span><span title="Đọc to"><svg class="i" aria-hidden="true" style="width:13px;height:13px"><use href="#i-speak"/></svg></span></span></div>
+            </div>
+          </div>
+        </div>
+        <ul class="notes"><li>Thẻ số do app vẽ, hiện ngay; model không nhắc lại số.</li><li>Câu đầu là câu trả lời, đậm nhẹ.</li><li>Số kiểu Việt: 48,2 GB; cột số canh phải.</li><li>Chân tin: model và giờ, cạnh Chép và Đọc to.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="mk" id="m5" aria-labelledby="m5h">
+    <h2 id="m5h">5. Chat: thẻ nháp thói quen mới</h2>
+    <p class="why">Hiện tại model phải viết một object JSON dài trong <code>[[nep …]]</code>; model 4B hay viết sai và nút biến mất. Đề xuất: một thẻ nháp 4 ô, model hỏi từng ô còn thiếu, app ghép lại. Nút Tạo khoá cho tới khi đủ, và nói thiếu gì.</p>
+    <div class="pair chat">
+      <div>
+        <span class="lbl now">Hiện tại</span>
+        <div class="chatwin" role="img" aria-label="Chat hiện tại: model hỏi lại bằng chữ, không có thẻ">
+          <div class="cbody" style="padding-top:14px">
+            <div class="me">Mình muốn tập thể dục mỗi sáng</div>
+            <div class="bud"><p>Hay đấy! Bạn muốn trở thành người thế nào? Bạn sẽ tập sau việc gì bạn đã làm mỗi ngày, ở đâu, và bản 2 phút là gì?</p></div>
+            <div class="me">sau khi đánh răng, ở phòng khách</div>
+            <div class="bud"><p>Tuyệt. Vậy bản 2 phút của bạn là gì?</p></div>
+          </div>
+        </div>
+        <ul class="notes"><li>Hỏi dồn 4 ý trong một câu.</li><li>Không thấy đã có những gì, còn thiếu gì.</li></ul>
+      </div>
+      <div>
+        <span class="lbl new">Đề xuất</span>
+        <div class="chatwin">
+          <div class="cbody" style="padding-top:14px">
+            <div class="me">Mình muốn tập thể dục mỗi sáng</div>
+            <div class="bud">
+              <div class="draft" role="group" aria-label="Nháp thói quen mới, đã có 3 trên 4 ô">
+                <div class="dh"><svg class="i" aria-hidden="true" style="width:13px;height:13px;color:var(--g-ok)"><use href="#i-leaf"/></svg>Thói quen mới<span class="n">3/4</span></div>
+                <div class="slot"><span class="ok" aria-hidden="true">✓</span><span class="k">Bạn muốn là</span><span class="v">Người khoẻ mạnh</span></div>
+                <div class="slot"><span class="ok" aria-hidden="true">✓</span><span class="k">Sau việc</span><span class="v">Đánh răng buổi sáng</span></div>
+                <div class="slot"><span class="ok" aria-hidden="true">✓</span><span class="k">Ở đâu</span><span class="v">Phòng khách</span></div>
+                <div class="slot ask"><span class="wait" aria-hidden="true">◷</span><span class="k">Bản 2 phút</span><span class="v">Còn thiếu</span></div>
+                <div class="df"><button class="cb" type="button">Huỷ nháp</button><button class="cb p" type="button" aria-disabled="true" title="Còn thiếu bản 2 phút">Tạo thói quen</button></div>
+              </div>
+              <p>Bản nhỏ nhất bạn làm được kể cả hôm mệt là gì? Ví dụ: trải thảm tập ra.</p>
+              <div class="chips"><button class="chip" type="button">Trải thảm tập</button><button class="chip" type="button">10 cái chống đẩy</button><button class="chip" type="button">Đứng lên vươn vai</button></div>
+            </div>
+          </div>
+        </div>
+        <ul class="notes"><li>Ô đã có: ✓ xanh; ô còn thiếu: ◷ cam, không đỏ.</li><li>Model chỉ hỏi một ô mỗi lượt và gợi ý 3 câu trả lời để bấm.</li><li>Nút Tạo khoá kèm lý do khi rê chuột.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section class="mk" id="m6" aria-labelledby="m6h">
+    <h2 id="m6h">6. Chat: báo đã làm, và khi đề xuất sai</h2>
+    <p class="why">"Đọc sách rồi" được app tự nhận ra trước khi hỏi model, nên có nút Ghi nhận ngay, kể cả khi đang ngoại tuyến. Khi model viết tên thói quen không có, thay vì im lặng bỏ nút, app hỏi lại kèm danh sách để chọn.</p>
+    <div class="pair chat">
+      <div>
+        <span class="lbl new">Đề xuất: nhận ra đã làm</span>
+        <div class="chatwin">
+          <div class="cbody" style="padding-top:14px">
+            <div class="me">đọc sách rồi nhé</div>
+            <div class="bud">
+              <div class="offer stack"><svg class="i" aria-hidden="true" style="width:14px;height:14px;color:var(--g-ok)"><use href="#i-leaf"/></svg><span class="t">Ghi nhận: Mở sách 2 phút, hôm nay</span><span class="acts"><button class="cb" type="button">Không phải việc này</button><button class="cb p" type="button">Ghi nhận</button></span></div>
+              <p>Thêm một phiếu cho "người đọc sách". 8 ngày liền rồi.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <span class="lbl new">Đề xuất: đề xuất không khớp</span>
+        <div class="chatwin">
+          <div class="cbody" style="padding-top:14px">
+            <div class="me">dời tập gym sang sau bữa trưa</div>
+            <div class="bud">
+              <p>Được, dời sang sau bữa trưa.</p>
+              <div class="note"><svg class="i" aria-hidden="true" style="width:14px;height:14px;color:var(--g-warn);margin-top:2px"><use href="#i-warn"/></svg><span>Mình chưa rõ "tập gym" là thói quen nào. Chọn giúp mình:</span></div>
+              <div class="chips"><button class="chip" type="button">Đứng dậy vươn vai</button><button class="chip" type="button">Trải thảm tập</button><button class="chip" type="button">Không phải cái nào</button></div>
+            </div>
+          </div>
+        </div>
+        <ul class="notes"><li>Hiện tại: nút biến mất, người dùng tưởng đã đổi.</li><li>Chọn xong thì hiện thẻ đề xuất như thường.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section class="mk" id="m7" aria-labelledby="m7h">
+    <h2 id="m7h">7. Chat ngoại tuyến: trả lời bằng thẻ, có câu hỏi tiếp</h2>
+    <p class="why">Khi không có AI, câu không hiểu hiện tại nhận một câu "chỉ trả lời được câu đơn giản". Đề xuất: khớp được thì trả thẻ số và gợi ý câu tiếp; không khớp thì đưa 3 câu gần nhất để bấm.</p>
+    <div class="pair chat">
+      <div>
+        <span class="lbl now">Hiện tại</span>
+        <div class="chatwin" role="img" aria-label="Ngoại tuyến hiện tại: câu trả lời là một dòng chữ">
+          <div class="cbody" style="padding-top:14px">
+            <div class="me">may dang the nao</div>
+            <div class="bud"><p>Ngoại tuyến mình chỉ trả lời được câu đơn giản: CPU, RAM, pin, ổ đĩa, mạng, cổng, app đang mở, giờ. Gõ /ai để kết nối AI.</p></div>
+          </div>
+        </div>
+        <ul class="notes"><li>Gõ không dấu thì không khớp "máy đang thế nào".</li></ul>
+      </div>
+      <div>
+        <span class="lbl new">Đề xuất</span>
+        <div class="chatwin">
+          <div class="cbody" style="padding-top:14px">
+            <div class="me">may dang the nao</div>
+            <div class="bud">
+              <div class="facts three" role="list" aria-label="Số liệu máy">
+                <div class="fact" role="listitem"><b>34%</b><span>CPU</span></div>
+                <div class="fact warn" role="listitem"><b>81%</b><span>RAM</span><span class="st"><svg class="i" aria-hidden="true" style="width:10px;height:10px"><use href="#i-warn"/></svg>Căng</span></div>
+                <div class="fact" role="listitem"><b>48,2 GB</b><span>Ổ đĩa trống</span></div>
+              </div>
+              <p>RAM hơi căng, còn lại ổn.</p>
+              <div class="chips"><button class="chip" type="button">App nào ngốn RAM?</button><button class="chip" type="button">Cổng đang mở</button><button class="chip" type="button">Hôm nay còn việc gì?</button></div>
+              <div class="foot"><span>Ngoại tuyến · không gửi gì ra ngoài</span></div>
+            </div>
+          </div>
+        </div>
+        <ul class="notes"><li>Khớp không dấu, chấm điểm theo từ khoá.</li><li>Có cả câu về thói quen, vì dữ liệu ở sẵn trên máy.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <p class="lead">Chưa vẽ: chế độ log và chế độ ấm (warm) của chat, popover ở giao diện Paper. Màu ở đây lấy từ token hiện có trong <code>devtools/index.html</code> và <code>BuddyTheme.swift</code>.</p>
+</main>
+</body>
+</html>

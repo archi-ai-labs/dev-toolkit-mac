@@ -66,15 +66,15 @@ swiftc -O -target $app_target -o "$tmp/run-youtube-tests" "$here"/Tools/YouTubeC
 
 # Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
 swiftc -O -target $app_target -o "$tmp/run-buddy-tests" "$here/Lang.swift" "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift \
-  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
+  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
 "$tmp/run-buddy-tests"
 
-# Nếp, the habits (Nep/): the real rules from nep/src/domain in JavaScriptCore, a temp folder, a pinned clock.
-# Nep/nep-core.js and Nep/ui are committed; they are built again here only when nep/ has its packages (npm ci in nep/).
-nep_root=${here:h:h}/nep
-if [[ -d "$nep_root/node_modules" ]]; then (cd "$nep_root" && npm run --silent build:core >/dev/null && npm run --silent build:devbuddy >/dev/null); fi
-swiftc -O -target $app_target -o "$tmp/run-nep-tests" "$here/Lang.swift" "$here"/Nep/*.swift "$here/Tests/Nep/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
-"$tmp/run-nep-tests" "$here/Nep/nep-core.js"
+# The habits (Habits/): the real rules from nep/src/domain in JavaScriptCore, a temp folder, a pinned clock.
+# Habits/habit-core.js and Habits/ui are committed; they are built again here only when nep/ has its packages (npm ci in nep/).
+habits_src=${here:h:h}/nep
+if [[ -d "$habits_src/node_modules" ]]; then (cd "$habits_src" && npm run --silent build:core >/dev/null && npm run --silent build:devbuddy >/dev/null); fi
+swiftc -O -target $app_target -o "$tmp/run-habit-tests" "$here/Lang.swift" "$here"/Habits/*.swift "$here/Tests/Habits/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
+"$tmp/run-habit-tests" "$here/Habits/habit-core.js"
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
 #    NOW's status colours are read from its stylesheet at build time (Now/make-tones.py stops the build if it can't).
@@ -90,7 +90,7 @@ enum NowConfig {
 }
 SWIFT
 swiftc -O -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
-  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Nep/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
+  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
 
@@ -120,8 +120,8 @@ if [[ -z "$package" ]]; then rm -rf "$out/Dev Tools.app"; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$appex/Contents/MacOS" "$appex/Contents/Resources"
 mv "$tmp/DevTools" "$app/Contents/MacOS/DevTools"
 cp "$here/../index.html" "$app/Contents/Resources/index.html"
-cp "$here/Nep/nep-core.js" "$app/Contents/Resources/nep-core.js"   # Nếp's rules, run by Nep/NepCore.swift
-cp -R "$here/Nep/ui" "$app/Contents/Resources/nep-ui"               # Nếp's screens, the Habits tab (Nep/NepTab.swift)
+cp "$here/Habits/habit-core.js" "$app/Contents/Resources/habit-core.js"   # the habit rules, run by Habits/HabitCore.swift
+cp -R "$here/Habits/ui" "$app/Contents/Resources/habit-ui"               # the habit screens, the Habits tab (Habits/HabitTab.swift)
 [[ -f "$here/AppIcon.icns" ]] && cp "$here/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 mv "$tmp/DevToolsWidget" "$appex/Contents/MacOS/DevToolsWidget"
 cp -R "$tmp/meta/Metadata.appintents" "$appex/Contents/Resources/"

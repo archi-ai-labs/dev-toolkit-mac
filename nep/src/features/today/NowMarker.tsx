@@ -24,8 +24,8 @@ export function NowMarker({ nowMin }: { nowMin: Minute }) {
   );
 }
 
-/** "↓ Bây giờ 07:40": the now line's own label as a button that goes to it, beside the date and in the
- *  floating pill. The arrow points the way the line is. */
+/** "↓ Bây giờ 07:40": the now line's own label as a button that goes to it, on the
+ *  sky beside the day. The arrow points the way the line is. */
 export function NowChip({
   nowMin,
   direction,

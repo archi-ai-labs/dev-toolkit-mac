@@ -146,7 +146,7 @@
   justify-items: center;
   align-content: center;
   gap: 2px;
-  min-block-size: 56px;
+  min-block-size: 48px;
   padding: var(--space-1) 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -269,6 +269,7 @@
   margin: 0;
   font: var(--text-section);
   color: var(--color-ink);
+  /* lint-ui-allow visible-focus takes focus from code only (tabIndex -1), so a screen reader starts here */
   outline: none;
 }
 
@@ -289,7 +290,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-block-size: 56px;
+  min-block-size: 48px;
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);

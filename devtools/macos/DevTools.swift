@@ -343,14 +343,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The NOW tab: now/public/popover.html in its own web view, laid over the content area right of the rail.
     /// Created on first use, emptied (about:blank) whenever it is hidden so nothing polls while unseen.
     var nowWeb: WKWebView?
-    /// The Habits tab (Nep/NepTab.swift): Nếp's screens over the content area, beside the rail and the column.
-    lazy var nepTab = NepTab()
-    let nepViewBridge = NepViewBridge()
-    static let railWidth: CGFloat = 56
-    /// The page's second column (index.html: `grid-template-columns:56px 160px …`). The NOW view sits right of both.
-    static let subnavWidth: CGFloat = 160
+    /// The Habits tab (Habits/HabitTab.swift): the habit screens over the content area, beside the rail and the column.
+    lazy var habitTab = HabitTab()
+    let habitViewBridge = HabitViewBridge()
+    let habitTodayBridge = HabitTodayBridge()
+    /// Where the content area starts in the theme in use (Tools/GlassPanel.swift).
+    var layout: PanelLayout { .of(theme: AppSettings.load().theme) }
+    var wantsGlass: Bool { AppSettings.load().theme == "smoke" }
     /// Height of the page header in index.html (`--hero-h`); the NOW view sits below it.
-    static let heroHeight: CGFloat = 120
+    static let heroHeight: CGFloat = 52
 
     // CPU/RAM (Stats/*.swift). Sampled every `statsInterval` (1/2/5 s, Scan Speed menu, default 2 s);
     // the timer runs in .common mode so the dashboard keeps updating while the right-click menu is open.
@@ -381,15 +382,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var memory: MemoryInfo?
     var cpuHistory = History(capacity: 60) // 2 minutes at 2 s
     let dashboard = DashboardView()
-    // GPU load, temperatures and power (Stats/Sensors.swift): read off the main thread, only while the menu shows them.
+    // GPU load, temperatures and power (Stats/Sensors.swift): read off the main thread at every tick, panel open or
+    // not: about 1% of one core in all, and the charts already have their two minutes when the panel opens.
     lazy var sensors = SensorSampler()
     let sensorQueue = DispatchQueue(label: "devtools.sensors", qos: .utility)
+    var sensorsNow: SensorReading?, sensorsAt = -Double.infinity
+    var sensorHist: [String: [Double]] = [:], sensorHistAt = -Double.infinity   // the last 60 of each, for the charts
 
     func sampleSensors() {
         sensorQueue.async { [weak self] in
             guard let self else { return }
             let r = self.sensors.read()
-            DispatchQueue.main.async { self.dashboard.sensors = r }
+            DispatchQueue.main.async {
+                let now = ProcessInfo.processInfo.systemUptime
+                self.sensorsNow = r; self.sensorsAt = now
+                if now - self.sensorHistAt > self.statsInterval * 0.6 {   // an extra reading when the panel opens is not a step in time
+                    if now - self.sensorHistAt > 30 { self.sensorHist = [:] }
+                    self.sensorHistAt = now
+                    func mean(_ a: [Double]) -> Double? { a.isEmpty ? nil : a.reduce(0, +) / Double(a.count) }
+                    for (k, v) in ["e": mean(r.eCores), "p": mean(r.pCores), "gpu": r.gpu, "w": r.watts, "cpuW": r.cpuW, "gpuW": r.gpuW, "aneW": r.aneW, "cpuC": r.chipC,
+                                   "ram": self.memory?.usedPercent] {
+                        if let v { self.sensorHist[k] = ((self.sensorHist[k] ?? []) + [v]).suffix(60) }
+                    }
+                }
+                self.dashboard.sensors = r
+            }
         }
     }
 
@@ -435,7 +452,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
-        ucc.addScriptMessageHandler(nepViewBridge, contentWorld: .page, name: "nepview")
+        ucc.addScriptMessageHandler(habitViewBridge, contentWorld: .page, name: "habitview")
+        ucc.addScriptMessageHandler(habitTodayBridge, contentWorld: .page, name: "habits")
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
         ucc.addScriptMessageHandler(youtubeBridge, contentWorld: .page, name: "youtube")
         ucc.addScriptMessageHandler(CommandBridge(), contentWorld: .page, name: "cmd")
@@ -488,6 +506,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         buddy.readKey = { [weak vault] name, done in if let vault { vault.readForApp(name, done: done) } else { done(nil) } }
         buddy.addKey = { [weak vault] in vault?.handle(["add": true]) }
         buddy.openSettings = { [weak self] in self?.runInPage("setSec = 'lab'; goTab('set')"); self?.show(via: "buddy") }
+        BuddyPlan.shared.openHabits = { [weak self] in self?.runInPage("goTab('habits')"); self?.show(via: "buddy") }
         buddy.openInfo = { [weak self] in self?.openFromBuddy($0) }
         buddy.openNotice = { [weak self] in self?.openNotice($0) }
         buddy.wantFeed = { [weak self] in
@@ -515,11 +534,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         loadPanel()
 
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
+        if wantsGlass { popover = GlassPopover() }
         fillPopover()
         nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
-        nepViewBridge.onOpen = { [weak self] in self?.openNepTab() ?? false }
-        nepViewBridge.onClose = { [weak self] in self?.nepTab.close() }
+        habitViewBridge.onOpen = { [weak self] in self?.openHabitTab() ?? false }
+        habitViewBridge.onClose = { [weak self] in self?.habitTab.close() }
+        habitTodayBridge.onAsk = { [weak self] words in
+            guard let self, self.buddy.openChat(with: words) else { return false }
+            self.closePopover(reason: "buddy")
+            return true
+        }
 
         item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
         if let b = item.button {
@@ -599,6 +624,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         nowUcc.removeAllUserScripts()
         nowUcc.addUserScript(WKUserScript(source: "try { localStorage.setItem('now-lang', '\(lang)') } catch {}",
                                           injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if let js = layout.dress(.now) {
+            nowUcc.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         var art: [String: String] = [:]
         for mood in [Mood.happy, .curious, .worried, .sleepy] {
             if let p = BuddyArt.portrait(look, mood, scale: 2),
@@ -751,7 +779,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func popoverDidClose(_ n: Notification) {
         logPopoverClose()
         closeNowView()
-        nepTab.close()
+        habitTab.close()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
         sleepPanelSoon()
     }
@@ -849,6 +877,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let v = PanelWebView(frame: frame, configuration: cfg)
         v.navigationDelegate = self
         v.autoresizingMask = [.width, .height]
+        if wantsGlass { v.setValue(false, forKey: "drawsBackground") }
         return v
     }
 
@@ -897,10 +926,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         old.navigationDelegate = nil
         nowGen += 1
         nowWeb?.removeFromSuperview(); nowWeb = nil
-        nepTab.close()
+        habitTab.close()
         popover.delegate = nil
         popover.contentViewController = nil
-        popover = NSPopover()
+        popover = wantsGlass ? GlassPopover() : NSPopover()
         web = fresh
         fillPopover()
         loaded = false
@@ -942,11 +971,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.frame = box.bounds
         box.addSubview(web)
         let vc = NSViewController(); vc.view = box
+        dress(vc)
+    }
+
+    private var dressedFor: String?
+    /// Puts the panel's page into the popover in use, set up for the theme.
+    private func dress(_ vc: NSViewController) {
+        dressedFor = AppSettings.load().theme
+        // A theme that is dark on any Mac makes the pages laid over it dark too.
+        vc.view.appearance = layout.dark ? NSAppearance(named: .darkAqua) : nil
+        web.setValue(!wantsGlass, forKey: "drawsBackground")
         popover.contentViewController = vc
-        popover.contentSize = box.frame.size
+        popover.contentSize = vc.view.frame.size
         popover.behavior = .transient
         popover.delegate = self
         popover.animates = true   // popover-origin-scale: the system fade out of the menu bar icon, honours Reduce Motion
+    }
+
+    /// The theme changed: the other kind of window when it needs one, and the views over the page moved to where the
+    /// content area now is. An open panel stays open.
+    func restylePanel() {
+        guard AppSettings.load().theme != dressedFor else { return }
+        installPageScripts()   // a page loaded later starts in the new theme
+        installNowScripts(force: true)
+        guard let vc = popover.contentViewController else { return }
+        if wantsGlass != (popover is GlassPopover) {
+            let old = popover, shown = old.isShown
+            old.delegate = nil
+            old.animates = false
+            old.close()
+            old.contentViewController = nil
+            vc.view.removeFromSuperview()
+            popover = wantsGlass ? GlassPopover() : NSPopover()
+            dress(vc)
+            if shown, let b = item.button {
+                popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
+                vc.view.window?.makeKey()
+                web.window?.makeFirstResponder(web)
+            }
+        } else { dress(vc) }
+        if let v = nowWeb { place(v, header: Self.heroHeight); v.reload() }   // it reads the scripts above as it loads
+        habitTab.look = layout.dress(.habits)
+        if let v = habitTab.web { place(v); v.reload() }
+    }
+
+    /// A view laid over the content area: its frame, and the sheet's round corners where the window has none of its own.
+    private func place(_ v: NSView, header: CGFloat = 0) {
+        guard let box = popover.contentViewController?.view else { return }
+        v.frame = layout.frame(in: box.bounds, header: header)
+        v.wantsLayer = true
+        v.layer?.cornerRadius = layout.corner
+        v.layer?.maskedCorners = [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
+        v.layer?.masksToBounds = layout.corner > 0
     }
 
     /// Same motion tokens as index.html: enter 0.2 s decelerating, exit 0.1 s accelerating; none with Reduce Motion.
@@ -960,25 +1036,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }, completionHandler: then)
     }
 
-    /// The Habits tab covers the content area right of the rail and the column, header included: Nếp draws its own.
-    func openNepTab() -> Bool {
+    /// The Habits tab covers the content area right of the rail and the column, header included: the habit screens draw their own.
+    func openHabitTab() -> Bool {
         guard let box = popover.contentViewController?.view else { return false }
-        let left = Self.railWidth + Self.subnavWidth
-        return nepTab.open(in: box, frame: NSRect(x: left, y: 0, width: box.bounds.width - left, height: box.bounds.height), above: web)
+        if habitTab.web == nil { habitTab.look = layout.dress(.habits) }
+        guard habitTab.open(in: box, frame: layout.frame(in: box.bounds), above: web) else { return false }
+        if let v = habitTab.web { place(v) }
+        return true
     }
 
     func makeNowWeb() -> WKWebView {
         let box = popover.contentViewController!.view
-        let r = box.bounds
-        let left = Self.railWidth + Self.subnavWidth
         // The page header (index.html, .hero.pg, fixed height) stays visible above the NOW view.
-        let v = WKWebView(frame: NSRect(x: left, y: 0, width: r.width - left, height: r.height - Self.heroHeight),
+        let v = WKWebView(frame: layout.frame(in: box.bounds, header: Self.heroHeight),
                           configuration: { let c = WKWebViewConfiguration(); c.userContentController = nowUcc; return c }())
         v.autoresizingMask = [.width, .height]
         v.navigationDelegate = self
         v.setValue(false, forKey: "drawsBackground")
         v.isHidden = true
         box.addSubview(v, positioned: .above, relativeTo: web)
+        place(v, header: Self.heroHeight)
         nowWeb = v
         return v
     }
@@ -1045,6 +1122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         lastTicks = Sampler.cpuTicks()
         refreshStats()
         restartStatsTimer()
+        sampleSensors()   // finds the sensors in the background, so the panel has temperatures the moment it opens
     }
 
     func restartStatsTimer() {
@@ -1082,7 +1160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         dashboard.cpu = cpu
         dashboard.cpuHistory = cpuHistory.values
         dashboard.memory = memory
-        if dashboard.window?.isVisible == true { sampleSensors() }
+        sampleSensors()
         updateStatusImage()
         feedBuddy()
         if popover.isShown { pushStatsToPage() }
@@ -1197,6 +1275,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             }
             payload["net"] = netDict
         }
+        if let r = sensorsNow {
+            var sd: [String: Any] = ["hist": sensorHist, "fans": r.fans, "eCores": r.eCores, "pCores": r.pCores]
+            for (k, v) in ["gpu": r.gpu, "gpuMHz": r.gpuMHz, "eMHz": r.eMHz, "pMHz": r.pMHz, "chipC": r.chipC, "gpuC": r.gpuC, "ssdC": r.ssdC,
+                           "watts": r.watts, "cpuW": r.cpuW, "gpuW": r.gpuW, "aneW": r.aneW, "ramW": r.ramW] { if let v { sd[k] = v } }
+            payload["sensors"] = sd
+        }
         if let b = BatterySampler.read() {
             var bd: [String: Any] = ["percent": b.percent, "charging": b.charging, "onAC": b.onAC, "full": b.full]
             if let v = b.minutesLeft { bd["minutes"] = v }
@@ -1236,7 +1320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     // Launching the app again (Dock, Spotlight) opens the panel.
-    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(via: "reopen"); return false }
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(via: "reopen", home: true); return false }
 
     @objc func clicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
@@ -1261,7 +1345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     func toggle(via: String = "icon") {
-        if popover.isShown { closePopover(reason: via) } else { show(via: via) }
+        if popover.isShown { closePopover(reason: via) } else { show(via: via, home: true) }
     }
 
     // MARK: Usage log of the popover (popover.open / popover.close). Tab ids only, never page content.
@@ -1295,7 +1379,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         popoverTabs = []
     }
 
-    func show(via: String = "other") {
+    /// `home`: the user opened the panel themself (icon, shortcut, Dock, Open in the menu), so it starts on the Overview
+    /// they set up. Everything that opens it for a page (a link, a notification, the buddy) leaves it off.
+    func show(via: String = "other", home: Bool = false) {
         panelSleep?.cancel()
         if web.asleep {   // didFinish shows it once the page is there
             web.asleep = false
@@ -1309,6 +1395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             popoverTabs = []
             popoverCloseReason = nil
             UsageLog.shared.log("popover.open", ["via": via])
+            if home { web.evaluateJavaScript("window.homeOpen && homeOpen()") }   // a page just loaded starts there anyway
             web.evaluateJavaScript("document.body.dataset.tab") { [weak self] tab, _ in
                 guard let self, let tab = tab as? String, self.popoverTabs.isEmpty else { return }
                 self.popoverTabs = [tab]
@@ -1318,7 +1405,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
         sampleNetAndDiskIfStale()
+        sampleSensors()   // the base for load, clock and power; the second reading fills them in without waiting for a tick
         pushStatsToPage()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, self.popover.isShown else { return }
+            self.sampleSensors()
+            self.sensorQueue.async { DispatchQueue.main.async { if self.popover.isShown { self.pushStatsToPage() } } }
+        }
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(true)")
         web.evaluateJavaScript("window.clipFresh && clipFresh(); window.appLoad && appLoad()")
         popover.contentViewController?.view.window?.makeKey()
@@ -1443,7 +1536,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         closedEvery = v
     }
 
-    @objc func openFromMenu() { show(via: "menu") }
+    @objc func openFromMenu() { show(via: "menu", home: true) }
     @objc func toggleBuddy() { buddy.set(on: !buddy.isOn) }
     @objc func openGeneralFromMenu() { openGeneral(via: "menu") }
     @objc func openPermissionsFromMenu() { openPermissions(via: "menu") }
@@ -1612,7 +1705,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         w.evaluateJavaScript("window.__errs = []; addEventListener('error', e => __errs.push(e.message + ' @' + e.lineno + ' ' + (e.error?.stack || ''))); " +
                              "for (const n of ['setStats', 'nowPanelShown', 'setPublicIP']) { const f = window[n]; if (f) window[n] = (...a) => { try { return f(...a) } catch (err) { __errs.push(n + ': ' + err.message + ' ' + (err.stack || '').slice(0, 400)) } } } " +
                              "try { setTab('\(tab)'); nowPanelShown(true) } catch (err) { __errs.push('setTab: ' + err.message + ' ' + err.stack) }")
-        refreshStats(); pushStatsToPage()
+        refreshStats(); sampleSensors(); pushStatsToPage()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in sampleSensors() }   // load, clock and power need two readings
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [self] in
             refreshStats(); pushStatsToPage()
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
@@ -1624,7 +1718,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                          "at: (document.elementFromPoint(500, 200)?.outerHTML || '').slice(0, 120), scroll: document.getElementById('content').scrollTop })"
                 w.evaluateJavaScript(js) { r, e in
                     print("probe-tab:", r ?? e as Any, "· now view:", self.nowWeb.map { $0.isHidden ? "hidden" : "shown" } ?? "none",
-                          "· habits view:", self.nepTab.web.map { $0.isHidden ? "hidden" : "shown \($0.url?.absoluteString ?? "-")" } ?? "none")
+                          "· habits view:", self.habitTab.web.map { $0.isHidden ? "hidden" : "shown \($0.url?.absoluteString ?? "-")" } ?? "none")
                     // The Habits tab draws in its own view over the page: that is the picture to keep, and the page
                     // (rail and column) goes beside it as <png>-panel.png.
                     func save(_ v: WKWebView, _ path: String?, then: @escaping () -> Void) {
@@ -1636,8 +1730,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                             then()
                         }
                     }
-                    if tab == "nep", let nep = self.nepTab.web {
-                        save(nep, png) { save(w, png?.replacingOccurrences(of: ".png", with: "-panel.png")) { exit(0) } }
+                    if tab == "habits", let page = self.habitTab.web {
+                        save(page, png) { save(w, png?.replacingOccurrences(of: ".png", with: "-panel.png")) { exit(0) } }
                     } else {
                         save(w, png) { exit(0) }
                     }
@@ -1656,7 +1750,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
         // devtools://work-mode: Settings › Work mode.
         if u.host == "work-mode" { DispatchQueue.main.async { [self] in openWorkSettings() }; return }
-        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "nep"][u.host ?? ""] ?? "ts"
+        let tab = ["dev": "dev", "json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "habits", "home": "home", "today": "habittoday", "week": "habitweek"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show(via: "url")
@@ -1748,6 +1842,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if let theme = body["theme"] as? String {
             guard AppSettings.themes.contains(theme) else { return ["ok": false, "error": "theme"] }
             AppSettings.setTheme(theme)
+            DispatchQueue.main.async { [weak self] in self?.restylePanel() }   // after the page has its answer
             return ["ok": true]
         }
         if body["restart"] as? String == "gateway" {
@@ -1785,6 +1880,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
            let data = try? JSONSerialization.data(withJSONObject: [theme]),
            let json = String(data: data, encoding: .utf8) {
             web.evaluateJavaScript("window.paintTheme && paintTheme(\(json)[0], false)")
+            restylePanel()
         }
     }
 

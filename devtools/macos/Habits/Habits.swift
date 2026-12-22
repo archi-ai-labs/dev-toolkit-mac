@@ -1,12 +1,12 @@
 import Foundation
 
-// Nếp inside the running app: the one store, opened the first time something asks for it, and what the buddy's chat
+// The habits inside the running app: the one store, opened the first time something asks for it, and what the buddy's chat
 // needs from it in the chat's own terms. Used from the main thread only, like the chat.
 
 @MainActor
-enum NepHabits {
-    /// nil when the rules did not load (nep-core.js missing from the app): the chat then knows nothing of habits.
-    static let store: NepStore? = NepCore.bundled().map { NepStore(core: $0) }
+enum Habits {
+    /// nil when the rules did not load (habit-core.js missing from the app): the chat then knows nothing of habits.
+    static let store: HabitStore? = HabitCore.bundled().map { HabitStore(core: $0) }
 
     private static var lang: String { Lang.current.rawValue }
 
@@ -18,6 +18,29 @@ enum NepHabits {
         guard let store, case .success(let title) = store.preview(offer: offer, lang: lang) else { return nil }
         return title
     }
+
+    /// The offer could not be carried out because no habit (or more than one) goes by the name it gave: the chat then
+    /// asks which habit was meant instead of dropping the button.
+    static func unknown(offer: String) -> Bool {
+        guard let store, case .failure(let r) = store.preview(offer: offer, lang: lang) else { return false }
+        return r.code == "NOT_FOUND"
+    }
+
+    /// Today's habits, in day order. Empty without the habit rules or when the file cannot be read.
+    static func today() -> [HabitToday] {
+        guard let store, store.state == .ready, let list = store.today().body?["habits"] as? [[String: Any]] else { return [] }
+        return list.compactMap(HabitToday.init(core:))
+    }
+
+    /// Today's schedule. nil: no habit rules in this copy, or the file cannot be read (`unreadable`).
+    static func plan() -> HabitPlan? {
+        guard let store, store.state == .ready, let body = store.today().body, let list = body["habits"] as? [[String: Any]] else { return nil }
+        let day = (body["day"] as? [[String: Any]] ?? []).compactMap { d -> (id: String, at: Int?, past: Bool)? in
+            (d["id"] as? String).map { ($0, (d["atMin"] as? NSNumber)?.intValue, d["past"] as? Bool ?? false) }
+        }
+        return HabitPlan(habits: list.compactMap(HabitToday.init(core:)), day: day, next: body["next"] as? String)
+    }
+    static var unreadable: Bool { if case .readOnly? = store?.state { true } else { false } }
 
     /// Carries out an offer the person pressed. nil: done; otherwise why not, in the person's language.
     static func take(offer: String) -> String? {
@@ -41,5 +64,15 @@ enum NepHabits {
         case "SAVE_FAILED": L("The change could not be saved.", "Không lưu được thay đổi.")
         default: L("Habits could not make that change.", "Phần Thói quen không thực hiện được thay đổi này.")
         }
+    }
+}
+
+extension HabitToday {
+    /// One habit of the habit rules' today() answer.
+    init?(core h: [String: Any]) {
+        guard let text = h["text"] as? String, let state = h["today"] as? String else { return nil }
+        self.init(text: text, behavior: h["behavior"] as? String, identity: h["identity"] as? String, after: h["after"] as? String,
+                  state: state, timeMin: (h["timeMin"] as? NSNumber)?.intValue, rhythm: h["rhythm"] as? String,
+                  id: h["id"] as? String ?? "")
     }
 }

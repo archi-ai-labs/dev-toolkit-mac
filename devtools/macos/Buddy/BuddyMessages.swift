@@ -736,7 +736,7 @@ struct MessagesView: View {
                 VStack(alignment: .trailing, spacing: 3) {
                     if let at = r.last?.at { Text(Self.when(at)).font(.system(size: 11)).foregroundStyle(Tone.quiet).monospacedDigit() }
                     if r.unread > 0 {
-                        Text("\(r.unread)").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        Text("\(r.unread)").font(.system(size: 11, weight: .bold)).foregroundStyle(Tone.onFill)
                             .padding(.horizontal, 6).frame(minWidth: 18, minHeight: 18).background(Tone.fill, in: Capsule())
                             .accessibilityLabel(L("\(r.unread) unread", "\(r.unread) chưa đọc"))
                     }
@@ -762,7 +762,7 @@ struct MessagesView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Text("\(t.notes.count)").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                Text("\(t.notes.count)").font(.system(size: 11, weight: .bold)).foregroundStyle(Tone.onFill)
                     .padding(.horizontal, 6).frame(minWidth: 18, minHeight: 18).background(Tone.warn, in: Capsule())
                     .accessibilityLabel(L("\(t.notes.count) waiting", "\(t.notes.count) tin đang chờ"))
             }
@@ -1010,7 +1010,7 @@ private struct BubbleLook: ViewModifier {
             content.font(.system(size: 34)).padding(.horizontal, 2)
         } else {
             content.padding(.horizontal, 11).padding(.vertical, 7)
-                .foregroundStyle(mine ? Color.white : Tone.ink)
+                .foregroundStyle(mine ? Tone.onFill : Tone.ink)
                 .background(mine ? Tone.fill : Tone.pill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }

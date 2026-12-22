@@ -86,7 +86,8 @@ export function IdentitiesScreen() {
 
   return (
     // No lead: the cards say it with numbers (2026-10-24: the paragraph on "phiếu" read as strange).
-    <Screen title={t.title}>
+    <Screen title={t.title} wide>
+      <div className={s.page}>
       <ReflectTopRow />
 
       {active.map((x) => (
@@ -124,6 +125,7 @@ export function IdentitiesScreen() {
       <ReflectSection />
 
       {archived.length > 0 && <ArchivedGroup archived={archived} />}
+      </div>
     </Screen>
   );
 }
@@ -214,7 +216,7 @@ function ArchivedGroup({ archived }: { archived: readonly IdentitySummary[] }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className={s.archived}>
+    <div>
       <h2 className={s.archivedHeading}>
         <button
           type="button"

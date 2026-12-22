@@ -5,7 +5,6 @@ import { foldVi, looksLikeOutcome } from '../../domain/text';
 import type { Id } from '../../domain/types';
 import { apply, useAppStore } from '../../store/appStore';
 import { Button } from '../../ui/Button';
-import { cx } from '../../ui/cx';
 import { ChipRow, Field, TextInput } from '../../ui/Field';
 import { Screen, StepHeader } from '../../ui/Layout';
 import { DreamArt, DreamMark, type Dream } from './art';
@@ -225,12 +224,7 @@ export function IdentityStep() {
       art={
         <DreamArt
           dreams={dreams}
-          className={cx(
-            s.dream,
-            rows.length === 2 && s.rows2,
-            rows.length >= 3 && s.rows3,
-            outcomeOpen && s.withOutcome,
-          )}
+          className={s.dream}
         />
       }
       lead={t.body}

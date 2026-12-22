@@ -1,19 +1,19 @@
 import AppKit
 import WebKit
 
-// The Habits tab: Nếp's own screens (Nep/ui, built by `npm run build:devbuddy` in nep/) in a web view laid over the
-// panel's content area, like the NOW view. The page is served from the app's files under nep-app://app/, so it has
-// an origin of its own and nothing else can read what it keeps. Its data goes through NepStore: the same file the
+// The Habits tab: the habit screens (Habits/ui, built by `npm run build:devbuddy` in nep/) in a web view laid over the
+// panel's content area, like the NOW view. The page is served from the app's files under habits-app://app/, so it has
+// an origin of its own and nothing else can read what it keeps. Its data goes through HabitStore: the same file the
 // chat reads and changes, so a habit added in the chat shows here at once and a check-in made here is in the chat's
 // next answer.
 
-/// Serves Contents/Resources/nep-ui. Only files inside it, only GET; anything else is a 404.
-final class NepSchemeHandler: NSObject, WKURLSchemeHandler {
-    static let scheme = "nep-app"
-    static let start = URL(string: "nep-app://app/index.html")!
+/// Serves Contents/Resources/habit-ui. Only files inside it, only GET; anything else is a 404.
+final class HabitSchemeHandler: NSObject, WKURLSchemeHandler {
+    static let scheme = "habits-app"
+    static let start = URL(string: "habits-app://app/index.html")!
     private let root: URL?
 
-    init(root: URL? = Bundle.main.resourceURL?.appendingPathComponent("nep-ui", isDirectory: true)) {
+    init(root: URL? = Bundle.main.resourceURL?.appendingPathComponent("habit-ui", isDirectory: true)) {
         self.root = root?.standardizedFileURL
     }
 
@@ -60,10 +60,10 @@ final class NepSchemeHandler: NSObject, WKURLSchemeHandler {
 /// The page's storage calls (nep/src/platform/host.ts): {op: get|set|del|keys, key, value, prefix}.
 /// Replies {ok: true, value} or {ok: false, error}.
 @MainActor
-final class NepPageBridge: NSObject, WKScriptMessageHandlerWithReply {
+final class HabitPageBridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
-        guard let store = NepHabits.store else { return replyHandler(["ok": false, "error": "no store"], nil) }
+        guard let store = Habits.store else { return replyHandler(["ok": false, "error": "no store"], nil) }
         guard let d = m.body as? [String: Any], let op = d["op"] as? String else { return replyHandler(["ok": false, "error": "bad message"], nil) }
         let key = d["key"] as? String ?? ""
         do {
@@ -84,7 +84,7 @@ final class NepPageBridge: NSObject, WKScriptMessageHandlerWithReply {
             default:
                 replyHandler(["ok": false, "error": "unknown op"], nil)
             }
-        } catch let r as NepRefusal {
+        } catch let r as HabitRefusal {
             replyHandler(["ok": false, "error": r.code], nil)
         } catch {
             replyHandler(["ok": false, "error": error.localizedDescription], nil)
@@ -94,25 +94,27 @@ final class NepPageBridge: NSObject, WKScriptMessageHandlerWithReply {
 
 /// The web view of the tab: made when the tab opens, emptied and dropped soon after it closes (a page holds memory).
 @MainActor
-final class NepTab: NSObject, WKNavigationDelegate {
+final class HabitTab: NSObject, WKNavigationDelegate {
     private(set) var web: WKWebView?
+    /// Gives the page the panel's colours, in a theme that has its own (Tools/GlassPanel.swift). Read when the page loads.
+    var look: String? { didSet { dress() } }
     private var gen = 0
     private var shown = false
 
     override init() {
         super.init()
-        NepHabits.store?.onChange = { [weak self] rev in self?.told(rev) }
+        Habits.store?.onChange = { [weak self] rev in self?.told(rev) }
     }
 
     /// Shows the tab in `box`, at `frame`. Replies false when there are no habits in this copy of the app.
     func open(in box: NSView, frame: NSRect, above: NSView?) -> Bool {
-        guard NepHabits.store != nil, Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "nep-ui") != nil else { return false }
+        guard Habits.store != nil, Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "habit-ui") != nil else { return false }
         gen += 1
         let v = web ?? make()
         if v.superview !== box { v.removeFromSuperview(); box.addSubview(v, positioned: .above, relativeTo: above) }
         v.frame = frame
         v.isHidden = false
-        if v.url == nil || v.url?.scheme != NepSchemeHandler.scheme { v.load(URLRequest(url: NepSchemeHandler.start)) }
+        if v.url == nil || v.url?.scheme != HabitSchemeHandler.scheme { v.load(URLRequest(url: HabitSchemeHandler.start)) }
         shown = true
         return true
     }
@@ -130,17 +132,24 @@ final class NepTab: NSObject, WKNavigationDelegate {
         }
     }
 
+    private func dress() {
+        guard let ucc = web?.configuration.userContentController else { return }
+        ucc.removeAllUserScripts()
+        if let look { ucc.addUserScript(WKUserScript(source: look, injectionTime: .atDocumentEnd, forMainFrameOnly: true)) }
+    }
+
     private func make() -> WKWebView {
         let cfg = WKWebViewConfiguration()
         let ucc = WKUserContentController()
-        ucc.addScriptMessageHandler(NepPageBridge(), contentWorld: .page, name: "nep")
+        ucc.addScriptMessageHandler(HabitPageBridge(), contentWorld: .page, name: "nep")
         cfg.userContentController = ucc
-        cfg.setURLSchemeHandler(NepSchemeHandler(), forURLScheme: NepSchemeHandler.scheme)
+        cfg.setURLSchemeHandler(HabitSchemeHandler(), forURLScheme: HabitSchemeHandler.scheme)
         let v = WKWebView(frame: .zero, configuration: cfg)
         v.autoresizingMask = [.width, .height]
         v.navigationDelegate = self
         v.setValue(false, forKey: "drawsBackground")
         web = v
+        dress()
         return v
     }
 
@@ -153,7 +162,7 @@ final class NepTab: NSObject, WKNavigationDelegate {
     /// Links out of the page open in the browser; the page itself stays on its own files.
     func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
-        if url.scheme == NepSchemeHandler.scheme || url.scheme == "about" { return decisionHandler(.allow) }
+        if url.scheme == HabitSchemeHandler.scheme || url.scheme == "about" { return decisionHandler(.allow) }
         if url.scheme == "https" || url.scheme == "http" { NSWorkspace.shared.open(url) }
         decisionHandler(.cancel)
     }
@@ -161,7 +170,7 @@ final class NepTab: NSObject, WKNavigationDelegate {
 
 /// Panel page → app, from the Habits tab of index.html: {open: true} shows the tab's view (replies whether it could),
 /// "close" hides it.
-final class NepViewBridge: NSObject, WKScriptMessageHandlerWithReply {
+final class HabitViewBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onOpen: () -> Bool = { false }
     var onClose: () -> Void = {}
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
@@ -169,5 +178,36 @@ final class NepViewBridge: NSObject, WKScriptMessageHandlerWithReply {
         if let d = m.body as? [String: Any], d["open"] as? Bool == true { return replyHandler(onOpen(), nil) }
         if m.body as? String == "close" { onClose(); return replyHandler(true, nil) }
         replyHandler(nil, "unknown")
+    }
+}
+
+/// Page → app messages for Personal › Today and This week, drawn by the popover itself from the habit rules' today():
+/// "today" → {ok, today, habits: [{id, text, after, timeMin, identity, today, rhythm, week}]}; {"mark": id, "done": Bool}
+/// → the same, after the tick; {"ask": words} → opens the buddy's chat with the words in its box (nothing is sent).
+final class HabitTodayBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onAsk: (String) -> Bool = { _ in false }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        MainActor.assumeIsolated {
+            if m.body as? String == "today" { return replyHandler(Self.today(), nil) }
+            guard let d = m.body as? [String: Any] else { return replyHandler(nil, "unknown") }
+            if let id = d["mark"] as? String {
+                guard let store = Habits.store else { return replyHandler(Self.today(), nil) }
+                let outcome = store.mark(habit: id, done: d["done"] as? Bool ?? true)
+                var answer = Self.today()
+                if case .refused(let code, _) = outcome { answer["problem"] = Habits.why(code) }
+                return replyHandler(answer, nil)
+            }
+            if let words = d["ask"] as? String { return replyHandler(onAsk(String(words.prefix(500))), nil) }
+            replyHandler(nil, "unknown")
+        }
+    }
+
+    @MainActor static func today() -> [String: Any] {
+        guard let store = Habits.store else { return ["ok": false, "reason": "missing"] }
+        if case .readOnly = store.state { return ["ok": false, "reason": "readOnly"] }
+        guard var body = store.today().body else { return ["ok": false, "reason": "failed"] }
+        body["ok"] = true
+        return body
     }
 }

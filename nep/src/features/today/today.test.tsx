@@ -13,9 +13,7 @@ import { useAppStore } from '../../store/appStore';
 import { useDraftStore } from '../../store/draftStore';
 import { requestTodayJump, useUIStore } from '../../store/uiStore';
 import { BackfillBlock } from './BackfillBlock';
-import { JumpPill } from './JumpPill';
 import { TodayScreen, type TodaySheet } from './TodayScreen';
-import { quickNav, waitingCount } from './waiting';
 
 const startHabit = vi.fn();
 const resumeDraft = vi.fn();
@@ -189,7 +187,7 @@ describe('T1 header and timeline', () => {
   it('shows the now line between 07:15 and 23:30, and "Bây giờ" beside the date', () => {
     setup(day());
     expect(document.querySelector('[data-now]')).toHaveTextContent('Bây giờ 07:40');
-    expect(screen.getByRole('button', { name: 'Bây giờ 07:40' }).closest('header')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Bây giờ 07:40' }).closest('aside')).not.toBeNull();
   });
 
   it('has no "Bây giờ" beside the date when there is no now line', () => {
@@ -384,119 +382,14 @@ describe('waiting tray', () => {
 
   it('is not there at all when nothing waits', () => {
     const { container } = setup(day());
-    const header = container.querySelector('header');
-    expect(header?.nextElementSibling?.tagName).toBe('OL');
+    expect(container.querySelector('aside')).not.toBeNull();
+    expect(container.querySelector('aside [class*="tray"]')).toBeNull();
   });
 
   it('starts a new habit from the foot of the day', async () => {
     setup(day());
     await userEvent.click(screen.getByRole('button', { name: t.addHabit }));
     expect(startHabit).toHaveBeenCalledWith({});
-  });
-});
-
-describe('jump pill', () => {
-  const at = (over: Partial<Parameters<typeof quickNav>[0]>) =>
-    quickNav({ trayAbove: true, nowWhere: 'below', chipIn: false, waiting: 5, hasNow: true, jumping: false, ...over });
-
-  it('shows "↑" once the tray is scrolled past and something waits', () => {
-    expect(at({}).up).toBe(true);
-    expect(at({ trayAbove: false }).up).toBe(false);
-    expect(at({ waiting: 0 }).up).toBe(false);
-  });
-
-  it('shows "Bây giờ" only while both the now line and the chip beside the date are out of view', () => {
-    expect(at({}).now).toBe('down');
-    expect(at({ nowWhere: 'above' }).now).toBe('up');
-    expect(at({ nowWhere: 'in' }).now).toBeUndefined();
-    expect(at({ chipIn: true }).now).toBeUndefined();
-    expect(at({ hasNow: false }).now).toBeUndefined();
-    // On the way to the now line or the top, the part does not pop in for the trip.
-    expect(at({ jumping: true })).toEqual({ up: true, now: undefined });
-    // At the top of the page: nothing floats over the date.
-    expect(at({ trayAbove: false, chipIn: true })).toEqual({ up: false, now: undefined });
-  });
-
-  it('counts the storage warning, each day chưa ghi and the draft, never the demo', () => {
-    expect(waitingCount({ storage: true, away: false, backfillRows: 4, draft: true })).toBe(6);
-    expect(waitingCount({ storage: false, away: false, backfillRows: 0, draft: false })).toBe(0);
-    expect(waitingCount({ storage: false, away: true, backfillRows: 0, draft: false })).toBe(1);
-  });
-
-  it('"↑ 5" goes back to the tray and "Bây giờ" to the now line, and both step aside for a toast', async () => {
-    const onUp = vi.fn();
-    const onNow = vi.fn();
-    const pill = <JumpPill waiting={5} nowMin={460} tray="above" now="below" chip="above" jumping={false} onUp={onUp} onNow={onNow} />;
-    const { rerender } = render(pill);
-    const up = screen.getByRole('button', { name: t.jumpUp(5) });
-    expect(up).toHaveTextContent(/^5$/);
-    await userEvent.click(up);
-    await userEvent.click(screen.getByRole('button', { name: 'Bây giờ 07:40' }));
-    expect(onUp).toHaveBeenCalledTimes(1);
-    expect(onNow).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      useUIStore.setState({ toast: { id: 1, text: 'Đã ghi', tone: 'success', durationMs: 5000 } });
-    });
-    rerender(pill);
-    expect(screen.queryByRole('button', { name: t.jumpUp(5) })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Bây giờ 07:40' })).toBeNull();
-  });
-
-  it('does not float inside the screen while the tray and the chip are in view, and "Tiếp theo" is gone', () => {
-    useDraftStore.setState({ draft: createDraft, stash: null });
-    setup(day());
-    expect(screen.queryByRole('button', { name: t.jumpUp(1) })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Bây giờ 07:40' })).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /Tiếp theo/ })).toBeNull();
-  });
-
-  /** The pill's "Bây giờ", told from the chip beside the date by where it sits. */
-  const pillNow = (header: HTMLElement) =>
-    screen.queryAllByRole('button', { name: 'Bây giờ 07:40' }).filter((b) => !header.contains(b));
-
-  it('inside the screen, floats "↑ n" once the tray is scrolled past, and "Bây giờ" once the chip is gone too', async () => {
-    const report = watchPositions();
-    useDraftStore.setState({ draft: createDraft, stash: null });
-    const h2 = habit('h2', { anchor: { type: 'entry', id: 'e2' }, startDate: '2026-10-18', levels: [{ from: '2026-10-18', text: 'Rót cốc nước', reason: 'start' }] });
-    const { container } = setup(perDay(day({ habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: TODAY }), h2] })));
-    act(() => useAppStore.setState({ profile: 'demo' }));
-    const header = container.querySelector('header') as HTMLElement;
-    const tray = header.nextElementSibling;
-    // At the top, under a header tall enough to push the tray below the band: nothing points up at it.
-    report(tray, 'below');
-    expect(screen.queryByRole('button', { name: /^Lên đầu trang/ })).toBeNull();
-    report(tray, 'above');
-    // Four days chưa ghi and the draft; the demo card counts nothing.
-    const up = screen.getByRole('button', { name: t.jumpUp(5) });
-    expect(pillNow(header)).toHaveLength(0);
-    report(within(header).getByRole('button', { name: 'Bây giờ 07:40' }), 'above');
-    expect(pillNow(header)).toHaveLength(1);
-    await userEvent.click(up);
-    expect(screen.getByRole('heading', { level: 1, name: t.title })).toHaveFocus();
-  });
-
-  it('holds its "Bây giờ" while a jump is on its way, until the scroll ends (or 1 s without scrollend)', async () => {
-    const report = watchPositions();
-    const { container } = setup(day());
-    const header = container.querySelector('header') as HTMLElement;
-    report(within(header).getByRole('button', { name: 'Bây giờ 07:40' }), 'above');
-    await userEvent.click(pillNow(header)[0] as HTMLElement);
-    expect(document.querySelector('[data-now]')).toHaveFocus();
-    // The now line has not reached the band yet, and the pill does not offer it again on the way.
-    expect(pillNow(header)).toHaveLength(0);
-    act(() => {
-      window.dispatchEvent(new Event('scrollend'));
-    });
-    expect(pillNow(header)).toHaveLength(1);
-
-    vi.useFakeTimers();
-    fireEvent.click(pillNow(header)[0] as HTMLElement);
-    expect(pillNow(header)).toHaveLength(0);
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-    expect(pillNow(header)).toHaveLength(1);
   });
 });
 
@@ -647,18 +540,6 @@ describe('scrolling', () => {
     expect(calls).toHaveLength(1); // the scroll on open, to the next habit
     expect(calls[0]?.el.dataset.habitId).toBe('h1');
     expect(document.querySelector('[data-now]')).not.toHaveFocus();
-  });
-});
-
-describe('left-handed mode', () => {
-  it('moves only the check control and hides the habit time', () => {
-    const data = day({ habits: [habit('h1', { anchor: { type: 'entry', id: 'e1' }, startDate: TODAY, timeMin: 425 })] });
-    const { unmount } = setup(data);
-    expect(screen.getByText('07:05')).toBeInTheDocument();
-    unmount();
-    setup({ ...data, settings: { ...data.settings, handedness: 'left' } });
-    expect(screen.queryByText('07:05')).not.toBeInTheDocument();
-    expect(checkButton().closest('li')?.className).toMatch(/left/);
   });
 });
 

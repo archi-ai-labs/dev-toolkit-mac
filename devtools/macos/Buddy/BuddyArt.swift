@@ -9,10 +9,10 @@ struct BuddyLook: Hashable {
 
 /// How big it stands on the screen. `large` is how the characters were drawn.
 enum BuddySize: String, CaseIterable {
-    case large, medium, small
-    var name: String { switch self { case .large: L("Large", "To"); case .medium: L("Medium", "Vừa"); case .small: L("Small", "Nhỏ") } }
+    case large, medium, small, tiny
+    var name: String { switch self { case .large: L("Large", "To"); case .medium: L("Medium", "Vừa"); case .small: L("Small", "Nhỏ"); case .tiny: L("Tiny", "Tí hon") } }
     /// Quarters, so that the window comes out in whole points.
-    var zoom: CGFloat { switch self { case .large: 1; case .medium: 0.75; case .small: 0.5 } }
+    var zoom: CGFloat { switch self { case .large: 1; case .medium: 0.75; case .small: 0.5; case .tiny: 0.25 } }
     var window: CGSize { CGSize(width: BuddyArt.size.width * zoom, height: BuddyArt.size.height * zoom) }
 }
 

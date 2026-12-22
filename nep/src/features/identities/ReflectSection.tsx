@@ -34,7 +34,7 @@ export function ReflectTopRow() {
   const shown = useMemo(() => !data.weeklyReviews[week] && canOpenReview(data, week, today), [data, week, today]);
   if (!shown) return null;
   return (
-    <div className={s.reflectTop}>
+    <div>
       <PageItems>
         <PageItem
           href={paths.reviewWeek(week)}

@@ -1,35 +1,6 @@
-/* The drawing gives up height as fields are added, so up to three statements and the outcome field
-   still fit the screen above Tiếp. --rest is everything on the screen but the drawing, measured at
-   375px wide: 543px with one statement, 62px more for each field (50px and its 12px gap), 90px more
-   for the outcome field, 44px less once three statements and the outcome field leave the link row
-   empty. Below 88px the dreams would be too small to tell apart, so the page scrolls instead. */
+/* The drawing fills its half of the page. */
 .dream {
-  --rest: 543px;
-}
-
-/* svg. outranks the drawings' own short-screen cap, which this replaces with the exact room left. */
-svg.dream {
-  max-height: clamp(88px, calc(100dvh - var(--rest)), 181px);
-}
-
-.rows2 {
-  --rest: 605px;
-}
-
-.rows3 {
-  --rest: 667px;
-}
-
-.withOutcome {
-  --rest: 633px;
-}
-
-.rows2.withOutcome {
-  --rest: 695px;
-}
-
-.rows3.withOutcome {
-  --rest: 713px;
+  max-block-size: 300px;
 }
 
 .statements {

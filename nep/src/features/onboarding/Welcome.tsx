@@ -6,7 +6,7 @@ import { isIOS, isNative, isStandalone } from '../../platform/env';
 import { apply } from '../../store/appStore';
 import { switchProfile } from '../../store/persistence';
 import { Button } from '../../ui/Button';
-import { Screen } from '../../ui/Layout';
+import { PageName, Screen } from '../../ui/Layout';
 import { DawnArt } from './art';
 import { useStepTo } from './flow';
 import s from './Welcome.module.css';
@@ -62,7 +62,7 @@ export function Welcome() {
     }
   };
 
-  const footer = (
+  const actions = (
     <div ref={footerRef} className={s.actions}>
       {showIos ? (
         <Button variant="text" onClick={stayInSafari}>
@@ -83,7 +83,7 @@ export function Welcome() {
   );
 
   return (
-    <Screen title={t.title} titleSize="question" focusTitle art={<DawnArt />} footer={footer}>
+    <Screen title={t.title} titleSize="question" focusTitle art={<DawnArt />} header={<PageName>{vi.common.tabs.app}</PageName>}>
       <p className={s.body}>{t.body}</p>
       <div className={s.path} style={{ '--wave-at': `${WAVE_AT}ms`, '--wave-ms': `${WAVE_MS}ms` } as CSSProperties}>
         <svg className={s.wave} viewBox="0 0 200 34" aria-hidden="true" focusable="false">
@@ -129,6 +129,7 @@ export function Welcome() {
           </ol>
         </div>
       )}
+      {actions}
     </Screen>
   );
 }

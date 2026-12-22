@@ -28,7 +28,7 @@
 }
 
 .sheetDialog[open] {
-  justify-content: flex-end;
+  align-items: flex-end;
 }
 
 .centerDialog[open] {
@@ -43,41 +43,29 @@
   animation: fade-in var(--dur-sheet) var(--ease-out);
 }
 
-/* ---------- Sheet ---------- */
+/* ---------- Sheet: a pane at the right, the day still in view beside it ---------- */
 
 .sheet {
   position: relative;
   display: flex;
   flex-direction: column;
-  inline-size: 100%;
-  max-inline-size: var(--col-max);
-  max-block-size: 90vh;
-  max-block-size: 90dvh;
-  background: var(--color-sheet);
-  --tally-surface: var(--color-sheet); /* hollow tally strokes take the sheet colour (SPEC §13.5) */
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  inline-size: var(--pane-w);
+  max-inline-size: 100%;
+  block-size: 100%;
+  background: var(--color-paper);
+  border-inline-start: 1px solid var(--color-border);
   box-shadow: var(--shadow-sheet);
   animation: sheet-in var(--dur-sheet) var(--ease-out);
   outline: none;
 }
 
 .sheetTop {
-  position: relative;
   flex: none;
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  padding-inline-end: var(--space-1);
-}
-
-.grabber {
-  position: absolute;
-  inset-block-start: var(--space-2);
-  inset-inline-start: 50%;
-  translate: -50% 0;
-  inline-size: 36px;
-  block-size: 4px;
-  border-radius: var(--radius-full);
-  background: var(--color-spine);
+  block-size: 44px;
+  padding-inline-end: var(--space-3);
 }
 
 .sheetClose {
@@ -95,7 +83,7 @@
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-2) var(--gutter) calc(var(--space-5) + var(--inset-bottom));
+  padding: 0 var(--gutter) var(--space-5);
 }
 
 /* ---------- Dialog ---------- */
@@ -106,13 +94,13 @@
   flex-direction: column;
   gap: var(--space-4);
   inline-size: calc(100% - 2 * var(--gutter));
-  max-inline-size: calc(var(--col-max) - 2 * var(--gutter));
+  max-inline-size: 400px;
   max-block-size: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-5);
-  background: var(--color-sheet);
-  --tally-surface: var(--color-sheet);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   animation: dialog-in var(--dur-sheet) var(--ease-out);
 }
@@ -129,9 +117,8 @@
 
 .actions {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-block-start: var(--space-2);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
 }
 
 /* ---------- Titles ---------- */
@@ -202,15 +189,16 @@
   position: fixed;
   z-index: var(--z-toast);
   inset-inline: var(--gutter);
-  inset-block-start: calc(var(--inset-top) + var(--space-2));
-  max-inline-size: calc(var(--col-max) - 2 * var(--gutter));
+  /* Under the page header, clear of the tabs and of a step's footer. */
+  inset-block-start: calc(var(--head-h) + var(--space-2));
+  max-inline-size: 440px;
   margin-inline: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   column-gap: var(--space-3);
-  min-block-size: 52px;
+  min-block-size: 40px;
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
   background: var(--toast-bg);
   color: var(--toast-fg);
@@ -318,7 +306,7 @@
 
 @keyframes sheet-in {
   from {
-    transform: translateY(100%);
+    transform: translateX(100%);
   }
 }
 

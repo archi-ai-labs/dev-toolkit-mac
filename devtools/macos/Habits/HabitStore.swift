@@ -1,16 +1,16 @@
 import Foundation
 
-// Nếp's one document on this Mac: ~/Library/Application Support/Dev Tools/nep.json. Every change goes through a
-// command of NepCore, as in the web app's store; nothing here edits the JSON by hand except the rev and time an
+// The habits' one document on this Mac: ~/Library/Application Support/Dev Tools/nep.json. Every change goes through a
+// command of HabitCore, as in the web app's store; nothing here edits the JSON by hand except the rev and time an
 // undo is stamped with. A file it cannot read is never overwritten: the store opens read-only and says why.
 
-/// Why Nếp did not do something: a Nếp error code (NOT_FOUND, INVALID_INPUT…) and what it was about.
-struct NepRefusal: Error, Equatable { var code: String; var detail: String }
+/// Why the habit rules did not do something: a habit rules error code (NOT_FOUND, INVALID_INPUT…) and what it was about.
+struct HabitRefusal: Error, Equatable { var code: String; var detail: String }
 
-final class NepStore {
+final class HabitStore {
     enum State: Equatable {
         case ready
-        /// The file is there but not usable (damaged, or from a newer Nếp). Nothing is written until it is fixed.
+        /// The file is there but not usable (damaged, or from a newer version of the habit rules). Nothing is written until it is fixed.
         case readOnly(code: String, detail: String)
     }
 
@@ -26,7 +26,7 @@ final class NepStore {
             .appendingPathComponent("Dev Tools", isDirectory: true)
     }
 
-    let core: NepCore
+    let core: HabitCore
     let url: URL
     private(set) var state: State
     private(set) var document: String
@@ -42,7 +42,7 @@ final class NepStore {
     /// The document has been written to the file at least once: until then the tab sees a first run.
     private var saved: Bool
 
-    init(core: NepCore, directory: URL = NepStore.defaultDirectory, clock: @escaping () -> Date = Date.init) {
+    init(core: HabitCore, directory: URL = HabitStore.defaultDirectory, clock: @escaping () -> Date = Date.init) {
         self.core = core
         self.url = directory.appendingPathComponent("nep.json")
         self.clock = clock
@@ -52,13 +52,13 @@ final class NepStore {
         saved = fm.fileExists(atPath: url.path)
         guard let raw = try? String(contentsOf: url, encoding: .utf8) else {
             state = fm.fileExists(atPath: url.path) ? .readOnly(code: "UNREADABLE", detail: url.lastPathComponent) : .ready
-            document = core.empty(now: Self.iso(clock())).body.flatMap(nepDocument) ?? "{}"
+            document = core.empty(now: Self.iso(clock())).body.flatMap(habitDocument) ?? "{}"
             return
         }
         switch core.load(raw) {
         case .ok(let body):
             state = .ready
-            document = nepDocument(body) ?? raw
+            document = habitDocument(body) ?? raw
             if body["migrated"] as? Bool == true {
                 // The old file stays beside the new one, as the web app keeps a copy before a migration.
                 try? raw.write(to: directory.appendingPathComponent("nep.premigrate.json"), atomically: true, encoding: .utf8)
@@ -79,7 +79,7 @@ final class NepStore {
             return .refused(code: code, detail: detail)
         case .ok(let body):
             guard body["changed"] as? Bool == true else { return .same }
-            guard let next = nepDocument(body) else { return .refused(code: "INTERNAL", detail: "document") }
+            guard let next = habitDocument(body) else { return .refused(code: "INTERNAL", detail: "document") }
             return commit(next, undoLabel: undoLabel)
         }
     }
@@ -118,19 +118,19 @@ final class NepStore {
 
     // MARK: The chat
 
-    /// Nếp in words for the chat. nil while the file cannot be read: the chat then knows nothing rather than a blank.
+    /// The habits in words for the chat. nil while the file cannot be read: the chat then knows nothing rather than a blank.
     func chatContext() -> String? {
         guard state == .ready else { return nil }
         return core.chatContext(document, now: Self.iso(clock())).body?["text"] as? String
     }
 
     /// The words for an offer's button, worked out on the document as it is now; or why it cannot be.
-    func preview(offer: String, lang: String) -> Result<String, NepRefusal> {
-        if case .readOnly(let code, let detail) = state { return .failure(NepRefusal(code: code, detail: detail)) }
+    func preview(offer: String, lang: String) -> Result<String, HabitRefusal> {
+        if case .readOnly(let code, let detail) = state { return .failure(HabitRefusal(code: code, detail: detail)) }
         switch core.offer(document, offer: offer, lang: lang, now: Self.iso(clock())) {
-        case .failed(let code, let detail): return .failure(NepRefusal(code: code, detail: detail))
+        case .failed(let code, let detail): return .failure(HabitRefusal(code: code, detail: detail))
         case .ok(let body):
-            guard let title = body["title"] as? String else { return .failure(NepRefusal(code: "INTERNAL", detail: "title")) }
+            guard let title = body["title"] as? String else { return .failure(HabitRefusal(code: "INTERNAL", detail: "title")) }
             return .success(title)
         }
     }
@@ -143,13 +143,24 @@ final class NepStore {
         case .failed(let code, let detail): return .refused(code: code, detail: detail)
         case .ok(let body):
             guard body["changed"] as? Bool == true else { return .same }
-            guard let next = nepDocument(body) else { return .refused(code: "INTERNAL", detail: "document") }
+            guard let next = habitDocument(body) else { return .refused(code: "INTERNAL", detail: "document") }
             return commit(next, undoLabel: body["title"] as? String ?? offer)
         }
     }
 
-    func today() -> NepAnswer { core.today(document, now: Self.iso(clock())) }
-    func identities() -> NepAnswer { core.identities(document, now: Self.iso(clock())) }
+    func today() -> HabitAnswer { core.today(document, now: Self.iso(clock())) }
+
+    /// Done today, or not after all (the check-in goes): the Today screen's tick. Undone once, like a chat offer.
+    @discardableResult
+    func mark(habit id: String, done: Bool) -> Outcome {
+        guard let body = today().body, let day = body["today"] as? String else { return .refused(code: "INTERNAL", detail: "today") }
+        // Done over done would only move the time it was logged: a second tick leaves it as it was.
+        let now = (body["habits"] as? [[String: Any]])?.first { $0["id"] as? String == id }?["today"] as? String
+        if done, now == "done" { return .same }
+        return done ? apply("logDay", input: ["habitId": id, "date": day, "status": "done"], undoLabel: "logDay")
+                    : apply("clearDay", input: ["habitId": id, "date": day], undoLabel: "clearDay")
+    }
+    func identities() -> HabitAnswer { core.identities(document, now: Self.iso(clock())) }
 
     // MARK: The Habits tab
 
@@ -167,7 +178,7 @@ final class NepStore {
         return all.sorted()
     }
 
-    /// A write from the tab. The document is checked by Nếp's own loader and must be newer than the one here, so the
+    /// A write from the tab. The document is checked by the habit rules' own loader and must be newer than the one here, so the
     /// tab never writes over a change the chat made meanwhile: it is refused and told to read the file again.
     func setValue(_ key: String, _ value: String) throws {
         guard key == Self.documentKey else {
@@ -175,19 +186,19 @@ final class NepStore {
             try saveSide()
             return
         }
-        guard case .ok(let body) = core.load(value), let next = nepDocument(body) else {
-            throw NepRefusal(code: "INVALID_INPUT", detail: "document")
+        guard case .ok(let body) = core.load(value), let next = habitDocument(body) else {
+            throw HabitRefusal(code: "INVALID_INPUT", detail: "document")
         }
         if saved, state == .ready, let mine = Self.rev(of: document), let theirs = Self.rev(of: next), theirs <= mine, next != document {
             onChange?(mine)
-            throw NepRefusal(code: "STALE", detail: "rev \(theirs) ≤ \(mine)")
+            throw HabitRefusal(code: "STALE", detail: "rev \(theirs) ≤ \(mine)")
         }
         let before = (document, state, saved)
         document = next
         state = .ready
         do { try save() } catch {
             (document, state, saved) = before
-            throw NepRefusal(code: "SAVE_FAILED", detail: error.localizedDescription)
+            throw HabitRefusal(code: "SAVE_FAILED", detail: error.localizedDescription)
         }
         undo = nil
     }
@@ -216,7 +227,10 @@ final class NepStore {
         try Data(document.utf8).write(to: url, options: [.atomic])
         try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         saved = true
+        NotificationCenter.default.post(name: Self.changed, object: nil)
     }
+    /// The habits were saved, by the tab, the chat or a tick: whatever shows them reads them again.
+    static let changed = Notification.Name("HabitStore.changed")
 
     static func iso(_ d: Date) -> String {
         let f = ISO8601DateFormatter()

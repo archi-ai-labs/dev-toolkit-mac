@@ -1,4 +1,4 @@
-/* Entry row: one button across the row. Label first line is centred at y22. */
+/* Entry row: one button across the row. Label first line is centred at y18. */
 .row {
   position: relative;
   box-sizing: border-box;
@@ -9,9 +9,10 @@
     minmax(0, 1fr);
   align-items: start;
   width: 100%;
-  min-height: var(--tap-min);
+  min-height: 36px;
   margin: 0;
-  padding: 10px 0;
+  padding: 8px 0;
+  border-radius: var(--radius-sm);
   border: 0;
   background: none;
   color: var(--color-ink);
@@ -23,7 +24,7 @@
 
 .time {
   grid-column: 1;
-  padding-top: 2px;
+  padding-top: 1px;
   font: var(--text-meta);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -33,7 +34,7 @@
 
 .node {
   position: absolute;
-  top: 17px;
+  top: 13px;
   left: calc(var(--tl-spine-x) - 5px);
   box-sizing: border-box;
   width: 10px;
@@ -53,17 +54,17 @@
   background: var(--color-paper);
 }
 
-/* An entry's activity icon (activityIcon.ts): 16px in a 28px badge centred on the node's y22, whose
+/* An entry's activity icon (activityIcon.ts): 15px in a 26px badge centred on the node's y18, whose
    paper face covers the spine. Ahead in Chì, past in Mực tím, not on today with a dashed ring. */
 .badge {
   position: absolute;
-  top: 8px;
-  left: calc(var(--tl-spine-x) - 14px);
+  top: 5px;
+  left: calc(var(--tl-spine-x) - 13px);
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border: 1.5px solid var(--color-pencil);
   border-radius: var(--radius-full);
   background: var(--color-paper);
@@ -77,29 +78,29 @@
   color: var(--color-violet);
 }
 
-/* Waking up and going to bed start and end the day: the sun and the moon at 22px in a 36px tinted
-   disc with a 2px ring, centred on the node's y22 over the spine, a Chì tag over a 17px Mực label, and
+/* Waking up and going to bed start and end the day: the sun and the moon at 20px in a 34px tinted
+   disc with a 2px ring, centred at y22 over the spine, a Chì tag over the Mực label, and
    the time in Mực 600. 2026-10-25: an 18px icon on the bare spine read like any other row. The icons
    on the disc keep 4.3:1 (light) and 6.7:1 (dark). */
 .bookend .row {
-  padding-block: 1px 8px;
+  padding-block: 4px 6px;
 }
 .bookend .time {
   /* The line centred on y22, and 4px further left so the time stays clear of the disc. */
   margin: 0 4px 0 -4px;
-  padding-top: 11px;
+  padding-top: 9px;
   font-weight: 600;
   color: var(--color-ink);
 }
 .bookendIcon {
   position: absolute;
-  top: 4px;
-  left: calc(var(--tl-spine-x) - 18px);
+  top: 5px;
+  left: calc(var(--tl-spine-x) - 17px);
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border: 2px solid currentColor;
   border-radius: var(--radius-full);
 }
@@ -128,68 +129,19 @@
   color: var(--color-pencil);
 }
 
-/* The bookends move with the sky (DaySky's --sky-play: 5 s after the screen opens or scrolls). */
-.riseDisc,
-.riseRays,
-.moonRock,
-.moonStar {
-  animation-direction: alternate;
-  animation-iteration-count: infinite;
-  animation-timing-function: ease-in-out;
-  animation-play-state: var(--sky-play, paused);
-}
-.riseDisc {
-  transform-box: fill-box;
-  animation-name: sunUp;
-  animation-duration: 2.2s;
-}
-.riseRays {
-  animation-name: raysUp;
-  animation-duration: 2.2s;
-}
 .moonRock {
   display: grid;
-  transform-origin: 50% 50%;
-  animation-name: rock;
-  animation-duration: 3s;
 }
 .moonStar {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 5px;
+  right: 5px;
   width: 3px;
   height: 3px;
   border-radius: var(--radius-full);
   background: currentColor;
-  animation-name: twinkle;
-  animation-duration: 1.4s;
 }
-/* Each starts on its visible frame (sun up, rays and star bright), where a paused animation rests when
-   Cảnh chuyển động is off; `alternate` makes the motion the same either way. */
-@keyframes sunUp {
-  from { transform: translateY(0); }
-  to { transform: translateY(5px); }
-}
-@keyframes raysUp {
-  from { opacity: 1; }
-  to { opacity: 0.25; }
-}
-@keyframes rock {
-  from { transform: rotate(-14deg); }
-  to { transform: rotate(10deg); }
-}
-@keyframes twinkle {
-  from { opacity: 1; }
-  to { opacity: 0.2; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .riseDisc,
-  .riseRays,
-  .moonRock,
-  .moonStar {
-    animation: none;
-  }
-}
+
 .label {
   grid-column: 3;
   display: -webkit-box;
@@ -216,9 +168,8 @@
   color: var(--color-pencil);
 }
 
-/* "+ Thói quen" on the entries suggested for a first habit (SPEC §4 T1, empty state): a 28px Mực tím
-   pill at the right edge, centred on the label's first line (y22, a bookend's at y31), with a 44px hit
-   area. The marked row keeps 6.5rem (104px at the default text size) clear on the right so its label
+/* "+ Thói quen" on the entries suggested for a first habit (SPEC §4 T1, empty state): a 26px Mực tím
+   pill at the right edge, centred on the label's first line (y18, a bookend's at y30). The marked row keeps 6.5rem (104px at the default text size) clear on the right so its label
    never runs under the pill, which grows with the text size. --row-top is the gap the li carries above
    the row. */
 .marked .row {
@@ -226,10 +177,10 @@
 }
 .mark {
   position: absolute;
-  top: calc(var(--row-top, 0px) + 8px);
+  top: calc(var(--row-top, 0px) + 5px);
   right: 0;
   box-sizing: border-box;
-  height: 28px;
+  height: 26px;
   margin: 0;
   padding: 0 10px;
   border: 1.5px solid var(--color-violet);
@@ -246,18 +197,13 @@
 .bookend .mark {
   top: calc(var(--row-top, 0px) + 17px);
 }
-.mark::before {
-  content: '';
-  position: absolute;
-  inset: -8px;
-}
 .mark:active {
   transform: scale(0.96);
 }
 
 /* ----- plan mode (SPEC §13.5): an entry with a live break plan. Mực and Chì only; the focus ring is the
    one Mực tím on the row. The label row has the same geometry as a habit row (first line centred at
-   y24, with the node); under it a card with a Chì edge: the total, the avoid button, then Line Q. */
+   y22, with the node); under it a card with a Chì edge: the total, the avoid button, then Line Q. */
 .plan {
   position: relative;
   padding-bottom: var(--space-2);
@@ -265,7 +211,7 @@
 
 .planTime {
   position: absolute;
-  top: 14px;
+  top: 13px;
   left: 0;
   width: var(--tl-time-w);
   font: var(--text-meta);
@@ -276,10 +222,10 @@
 }
 
 .planNode {
-  top: 19px;
+  top: 17px;
 }
 .planBadge {
-  top: 10px;
+  top: 9px;
 }
 
 .planLabel {
@@ -288,7 +234,7 @@
   width: calc(100% - var(--tl-label-x));
   min-height: var(--tap-min);
   margin: 0 0 0 var(--tl-label-x);
-  padding: 12px 2px 8px 0;
+  padding: 12px 2px 6px 0;
   border: 0;
   background: none;
   color: var(--color-ink);
@@ -299,11 +245,12 @@
 }
 
 .planCard {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
   margin-left: var(--tl-label-x);
-  padding: var(--space-2) var(--space-3) var(--space-1);
+  padding: var(--space-1) var(--space-3);
   border-inline-start: 3px solid var(--color-pencil);
   border-radius: var(--radius-md);
   background: var(--color-card);
@@ -319,16 +266,15 @@
   display: block;
 }
 
-/* "Vừa tránh được": a small Mực pill with the shield, 32px to the eye (2026-10-24: a 44px pill read as
-   bigger than everything else on the day), with a 44px hit area around it. It adds, so it never looks
+/* "Vừa tránh được": a small Mực pill with the shield, 26px to the eye, 32px to click. It adds, so it never looks
    pressed or done. */
 .avoid {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-block-size: 32px;
-  margin-block: 6px;
+  min-block-size: 26px;
+  margin-block: 3px;
   padding: 0 var(--space-3);
   border: 1.5px solid var(--color-ink);
   border-radius: var(--radius-full);
@@ -343,21 +289,20 @@
 .avoid::before {
   content: '';
   position: absolute;
-  inset: -6px 0;
+  inset: -3px 0;
 }
 .avoid:active {
   transform: scale(0.96);
 }
 
-/* Line Q: a plain text button with a 1px Chì underline, never a ui/Button. 44px for one line, 64px
-   for two. */
+/* Line Q: a plain text button with a 1px Chì underline, never a ui/Button, on a line of its own. */
 .planLine {
   display: block;
   box-sizing: border-box;
-  max-width: 100%;
+  flex: 1 0 100%;
   min-height: var(--tap-min);
   margin: 0;
-  padding: 12px 0;
+  padding: 7px 0;
   border: 0;
   background: none;
   font: var(--text-meta);
@@ -370,6 +315,7 @@
 }
 
 .planTask {
+  flex: 1 0 100%;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -402,4 +348,11 @@
   .mark:active {
     transform: none;
   }
+}
+
+/* A row answers the pointer: the whole of it opens its pane. */
+.row:hover .label,
+.planLabel:hover .label {
+  text-decoration: underline 1px var(--color-pencil);
+  text-underline-offset: 3px;
 }

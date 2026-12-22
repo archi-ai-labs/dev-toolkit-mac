@@ -1,0 +1,192 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Hệ thống một màn: 3 hướng</title><style>
+:root{--bg:#F2F3F5;--surface:#fff;--ink:#1A1D21;--mute:#565F6B;--line:#DADDE2;--g:#2E9E6B;--y:#D9921A;--h:#D93F33;--yt:#8A5200;--ht:#B3261E;--alu1:#F3F5F7;--alu2:#B9BFC7;--alu-edge:#A3AAB3;--x-ok:#4FB981;--x-warn:#D98E1F;--x-bad:#E5564A;--x-a:#1FA3AE;--x-b:#8B7CF0;--f:#C9CED5}
+html.dark{--bg:#17191C;--surface:#212429;--ink:#E4E7EB;--mute:#949DA9;--line:#32363C;--g:#4FC98A;--y:#E8B04A;--h:#FF6A5E;--yt:#E8B04A;--ht:#FF8478;--alu1:#A9B2BB;--alu2:#4A525B;--alu-edge:#8A939D;--x-ok:#5CC487;--x-warn:#E8A94A;--x-bad:#FF7A6E;--f:#4A5059}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:804px;margin:auto;padding:20px 16px 40px}h1{font-size:18px;margin:0}h2{font-size:15px;margin:28px 0 2px}p{margin:0 0 10px;color:var(--mute)}
+.bar{display:flex;gap:8px;margin-top:10px}.bar button{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer}.bar button[aria-pressed=true]{border-color:var(--ink);font-weight:600}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.mac{display:block;width:100%;height:auto;overflow:hidden}.i{margin:0 0 12px;font-size:12px}.i b{color:var(--ink)}
+.l1{color:var(--yt)}.l2{color:var(--ht)}svg.c{display:block;width:100%}
+/* A */
+.a .w{display:grid;grid-template-columns:330px minmax(0,1fr);gap:20px;align-items:center}.a .t{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;font-size:12px}
+.f{position:relative;padding:0 8px 6px;min-width:0}.f::after{content:"";position:absolute;inset:18px 0 0;border:1px solid var(--f);border-top:0;border-radius:0 0 8px 8px}
+.fh{display:flex;align-items:center;gap:5px;height:18px;margin:0 -8px;white-space:nowrap;color:var(--mute)}.fh::before,.fh::after{content:"";align-self:flex-end;width:8px;height:9px;border:solid var(--f);border-width:1px 0 0 1px;border-top-left-radius:8px}.fh::after{border-width:1px 1px 0 0;border-radius:0 8px 0 0}
+.fh u{flex:1;height:1px;background:var(--f)}.fh b{font-weight:600}.fh b:first-of-type,.fh .l0{color:var(--ink)}.fh span{font-size:11px}.a svg.c{height:30px;margin-top:4px}
+/* B */
+.b .w{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:center}.r{display:grid;grid-template-columns:54px minmax(0,1fr) 78px 96px;gap:12px;align-items:center;height:44px;border-top:1px solid var(--line)}.r:first-child{border:0}
+.r .n{color:var(--mute)}.r .v{font-size:16px;font-weight:600;text-align:right;white-space:nowrap}.r .s{font-size:12px;color:var(--mute);white-space:nowrap;text-align:right}.b svg.c{height:26px}
+/* C */
+.cc .w{display:grid;grid-template-columns:168px minmax(0,1fr) 168px;gap:16px;align-items:center}.col{display:grid;gap:16px}
+.k .n{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}.k .v{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}.cc svg.c{height:24px;margin-top:4px}
+@media(max-width:700px){.a .w,.b .w,.cc .w{grid-template-columns:minmax(0,1fr)}.mac{order:-1}.col{grid-template-columns:1fr 1fr}.r{grid-template-columns:48px minmax(0,1fr) 72px;gap:8px}.r .s{display:none}}
+.mac .xt{font:11.5px -apple-system,system-ui,sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}
+.mac .xt.in{font-size:9px;font-weight:600;letter-spacing:.02em;fill:#D5DAE0}
+.mac .xt.plate{font-size:15px;letter-spacing:.01em}
+.mac .tp{fill:#0E1114;fill-opacity:.88;stroke:#59626C;stroke-width:.7}
+.mac .tpt{font-size:9.5px;font-weight:600;fill:#E6EAEE}</style><main><h1>Hệ thống một màn: 3 hướng</h1><p>CPU, GPU, RAM, điện, nhiệt là số thật đo trên máy này. Pin, SSD và mạng là số mẫu.</p>
+<div class="bar"><button id="hot" aria-pressed="false">Giả lập lúc máy căng</button><button id="dark" aria-pressed="false">Nền tối</button></div>
+<h2>A. Nét macmon, ô đều nhau</h2><p>Hình máy bên trái, mười hai ô cùng cỡ bên phải. Bình thường thì màu nhạt, bận hoặc căng mới đậm lên.</p><div class="panel a"><p class="i"></p><div class="w"><svg class="mac"></svg><div class="t"></div></div></div>
+<h2>B. Danh sách</h2><p>Bỏ hết khung. Mỗi bộ phận một dòng: tên, đường biểu đồ, số chính, số phụ. Mười hai ô gộp còn tám dòng.</p><div class="panel b"><p class="i"></p><div class="w"><div class="t"></div><svg class="mac"></svg></div></div>
+<h2>C. Máy ở giữa, số lớn hai bên</h2><p>Hình máy là nhân vật chính, tám số lớn đứng hai bên, biểu đồ chỉ là một nét mảnh.</p><div class="panel cc"><p class="i"></p><div class="w"><div class="col"></div><svg class="mac"></svg><div class="col"></div></div></div>
+</main><script>
+const D=[[68.9,1598,20.9,3222,24.9,388,55.5,1.6,5.35,58,0.38,52,0.0,21.8,1645],[74.9,1616,16.5,3164,23.9,388,55.5,1.6,4.63,58,0.27,52,0.0,21.8,1631],[73.6,1546,18.0,3190,23.3,388,55.5,1.6,5.03,58,0.27,52,0.0,21.8,1669],[60.1,1749,18.3,3204,23.9,388,55.5,1.6,4.97,58,0.32,52,0.0,21.8,1660],[47.1,1531,21.3,3206,20.3,388,55.5,1.6,5.34,58,0.25,52,0.0,21.4,1647],[52.5,1782,18.9,3215,20.0,388,55.5,1.6,4.85,58,0.28,52,0.0,21.4,1644],[53.0,1713,18.0,3210,19.7,388,55.5,1.6,4.65,58,0.27,52,0.0,22.0,1659],[53.9,1665,19.0,3222,21.3,388,55.5,1.6,4.91,58,0.28,52,0.0,22.0,1642],[62.7,1809,21.7,3221,25.1,388,55.5,1.6,5.4,58,0.33,52,0.0,21.3,1637],[60.7,1748,34.2,3227,22.2,388,55.6,1.6,7.72,59,0.32,52,0.0,21.3,1644],[48.0,1529,24.1,3225,20.7,388,55.6,1.6,5.61,59,0.32,52,0.0,21.6,1642],[53.4,1415,18.7,3216,21.5,388,55.6,1.6,4.7,58,0.3,52,0.0,21.6,1654],[57.3,1696,18.9,3220,21.4,388,55.2,1.6,4.79,58,0.32,52,0.0,24.8,1632],[61.1,1811,20.2,3216,20.0,388,55.3,1.6,5.11,58,0.31,52,0.0,24.8,1620],[60.9,1657,20.8,3220,23.3,388,55.4,1.6,5.23,58,0.34,52,0.0,21.3,1662],[66.7,1734,19.5,3222,26.3,388,55.4,1.6,5.03,58,0.37,52,0.0,21.3,1651],[53.4,1869,47.0,3222,24.6,388,55.5,1.6,11.24,58,0.31,52,0.0,21.7,1630],[76.6,1719,19.0,3216,27.0,388,55.4,1.6,5.02,61,0.34,52,0.0,21.7,1637],[68.3,1870,20.8,3210,26.2,388,55.4,1.6,5.36,61,0.33,52,0.0,26.7,1632],[60.6,1644,23.4,3224,25.1,388,55.4,1.6,5.6,58,0.3,52,0.0,26.7,1652],[63.9,1786,28.9,3224,26.3,388,55.4,1.6,6.77,58,0.38,52,0.0,22.2,1642],[59.0,1786,20.8,3211,26.0,388,55.4,1.6,5.17,59,0.39,52,0.0,22.2,1655],[56.9,1681,21.4,3223,24.2,388,55.4,1.6,5.23,59,0.28,52,0.0,23.8,1625],[76.7,1470,17.9,3221,23.6,388,55.4,1.6,4.59,58,0.3,52,0.0,23.8,1645],[64.6,1416,17.9,3223,23.8,388,55.2,1.6,4.53,58,0.27,52,0.0,21.9,1627],[65.6,1624,18.4,3214,25.3,388,55.4,1.6,4.67,58,0.33,52,0.0,21.9,1650],[72.7,1470,17.7,3225,23.1,388,55.3,1.6,4.57,58,0.27,52,0.0,21.6,1630],[62.2,1632,19.0,3219,23.6,388,55.2,1.6,4.77,58,0.29,52,0.0,21.6,1637],[65.5,1545,21.1,3222,23.8,388,55.4,1.6,5.19,58,0.29,52,0.0,21.4,1651],[63.8,1603,19.5,3215,24.9,388,55.4,1.6,4.88,58,0.3,52,0.0,21.4,1628],[53.8,1718,19.7,3221,25.5,388,55.4,1.6,4.97,58,0.32,52,0.0,21.7,1648],[65.2,1631,18.7,3217,24.6,388,55.4,1.6,4.76,58,0.31,52,0.0,21.7,1650],[62.5,1612,25.2,3222,24.6,388,55.4,1.6,5.98,58,0.29,52,0.0,21.9,1634],[61.4,1640,19.1,3221,24.6,388,55.4,1.6,4.82,58,0.31,52,0.0,21.9,1620],[82.3,1838,47.7,3227,25.0,388,55.2,1.6,10.3,58,0.3,52,0.0,22.2,1664],[57.9,1655,24.9,3225,20.8,388,55.3,1.6,5.8,60,0.35,52,0.0,22.2,1648],[61.7,1624,40.4,3214,19.3,388,55.4,1.6,9.56,60,0.3,52,0.0,24.9,1672],[62.8,1607,19.8,3200,21.2,388,55.3,1.6,4.94,60,0.3,52,0.0,24.9,1653],[58.4,1540,18.6,3218,22.5,388,55.4,1.6,4.71,60,0.33,52,0.0,26.4,1631],[84.1,1808,18.9,3213,26.9,388,55.3,1.6,4.82,58,0.39,52,0.0,26.4,1620],[59.2,1665,19.3,3217,25.8,388,55.4,1.6,4.93,58,0.38,52,0.0,22.0,1650],[52.5,1787,24.5,3210,20.3,388,55.4,1.6,5.76,58,0.34,52,0.0,22.0,1627],[49.9,1662,20.5,3214,20.2,388,55.3,1.6,5.03,58,0.33,52,0.0,22.0,1633],[59.8,1915,24.1,3225,21.4,388,55.4,1.6,5.73,58,0.36,52,0.0,22.0,1668],[52.7,1853,21.3,3221,19.3,388,55.3,1.6,5.13,58,0.3,52,0.0,22.5,1642],[67.0,1826,22.5,3226,21.7,388,55.4,1.6,5.54,58,0.33,52,0.0,22.5,1628],[54.1,1591,23.3,3224,19.8,388,55.4,1.6,5.61,58,0.29,52,0.0,22.7,1656],[58.6,1729,30.8,3225,19.6,388,55.4,1.6,6.84,59,0.31,52,0.0,22.7,1637],[59.5,1706,37.6,3223,18.7,388,55.5,1.6,9.27,59,0.31,52,0.0,22.6,1617],[60.8,1648,19.7,3002,21.0,388,55.2,1.6,4.81,60,0.25,52,0.0,22.6,1618],[68.3,1788,34.0,3226,22.9,388,55.3,1.6,7.7,60,0.26,52,0.0,25.7,1651],[62.6,1510,18.3,3222,23.7,388,55.4,1.6,4.64,59,0.27,52,0.0,25.7,1639],[63.5,1661,36.5,3226,24.4,388,55.5,1.6,8.44,59,0.27,52,0.0,22.9,1630],[92.1,1942,33.4,3225,24.7,388,55.2,1.6,7.78,60,0.29,52,0.0,22.9,1659],[63.3,1684,33.9,3223,24.3,388,55.4,1.6,8.51,60,0.27,52,0.0,24.9,1619],[73.6,1453,18.0,3213,22.4,388,55.4,1.6,4.61,60,0.23,52,0.0,24.9,1657],[77.6,1477,15.9,3157,23.1,388,55.4,1.6,4.3,60,0.24,52,0.0,26.0,1632],[57.9,1393,17.3,3209,22.8,388,55.4,1.6,4.33,58,0.24,52,0.0,26.0,1700],[62.9,1279,16.3,3215,22.3,388,55.1,1.6,4.19,58,0.23,52,0.0,22.0,1606],[57.0,1456,19.4,3210,22.4,388,55.2,1.6,4.85,58,0.24,52,0.0,22.0,1639],[36.4,1289,16.0,3204,12.7,388,55.4,1.6,4.29,57,0.13,51,0.0,20.1,1649],[40.7,1376,16.4,3214,13.4,388,55.1,1.6,4.22,57,0.14,51,0.0,20.1,1658],[34.3,1269,18.2,3213,13.3,388,55.1,1.6,4.49,57,0.13,51,0.0,20.1,1635],[57.2,1379,18.6,3216,13.6,388,55.2,1.6,4.62,57,0.14,51,0.0,19.3,1662],[34.0,1260,15.9,3164,13.0,388,55.0,1.6,4.16,57,0.13,51,0.0,19.3,1646],[40.9,1298,15.8,3175,13.3,388,55.1,1.6,4.13,57,0.14,51,0.0,19.7,1626],[34.3,1269,16.1,3205,12.7,388,55.1,1.6,4.26,57,0.13,51,0.0,19.7,1623],[40.4,1379,15.8,3209,13.1,388,54.9,1.6,4.03,57,0.13,51,0.0,19.6,1666],[35.8,1408,43.5,3226,12.2,388,55.1,1.6,6.48,57,0.12,51,0.0,19.6,1669],[45.8,1718,80.2,3228,12.7,388,55.2,1.6,9.74,57,0.13,51,0.0,19.2,1622],[38.7,1660,78.3,3228,13.2,388,55.2,1.6,9.27,60,0.13,51,0.0,19.2,1633],[39.6,1681,78.4,3228,13.5,388,55.2,1.6,9.39,60,0.14,51,0.0,21.0,1644],[34.9,1657,78.7,3228,13.4,388,55.3,1.6,9.44,61,0.14,51,0.0,27.6,1657],[55.4,1664,78.4,3228,14.0,388,55.3,1.6,9.27,61,0.14,51,0.0,27.6,1639],[55.3,1560,77.7,3228,12.7,388,55.3,1.6,9.36,61,0.13,52,0.0,27.6,1634],[40.9,1737,79.9,3228,13.5,388,55.3,1.6,9.85,61,0.14,52,0.0,27.2,1638],[60.9,1892,87.1,3228,12.8,388,55.3,1.6,8.65,61,0.13,52,0.0,27.4,1654],[100.0,2064,100.0,3228,13.4,388,55.3,1.6,7.63,61,0.14,52,0.0,27.4,1630],[100.0,2064,100.0,3228,14.1,388,55.3,1.6,7.57,61,0.14,52,0.0,27.4,1633],[100.0,2064,100.0,3228,13.7,388,55.3,1.6,7.42,61,0.14,52,0.0,27.2,1629],[100.0,2064,100.0,3228,13.6,388,55.3,1.6,7.48,60,0.13,52,0.0,27.2,1647],[100.0,2064,100.0,3228,13.4,388,55.4,1.6,8.2,60,0.14,52,0.0,25.6,1644],[100.0,2064,100.0,3228,14.3,388,55.4,1.6,7.55,60,0.15,52,0.0,25.6,1643],[100.0,2064,100.0,3228,13.6,388,55.4,1.6,8.05,60,0.14,52,0.0,25.6,1652],[100.0,2064,100.0,3228,13.9,388,55.4,1.6,7.64,61,0.14,52,0.0,25.6,1637],[100.0,2064,100.0,3228,14.6,388,55.4,1.6,7.91,61,0.15,52,0.0,26.4,1632],[95.1,1968,75.2,3227,13.8,388,55.4,1.6,7.9,61,0.14,52,0.0,26.4,1664],[47.2,1543,30.8,3176,13.2,388,55.5,1.6,7.51,61,0.14,52,0.0,26.0,1632],[35.0,1326,15.8,3217,12.8,388,55.5,1.6,4.11,61,0.13,52,0.0,26.0,1644],[44.5,1370,16.0,3142,12.7,388,55.0,1.6,4.23,61,0.13,52,0.0,25.9,1645],[37.3,1291,16.2,3212,13.4,388,55.0,1.6,4.23,58,0.14,52,0.0,21.6,1634],[43.2,1468,16.7,3201,13.5,388,55.1,1.6,4.35,58,0.14,52,0.0,21.6,1670],[33.0,1325,17.8,3195,13.6,388,54.9,1.6,4.33,58,0.14,51,0.0,21.6,1672],[40.1,1402,20.2,3216,13.5,388,55.1,1.6,5.05,58,0.14,51,0.0,19.4,1637],[54.2,1735,22.9,3219,12.9,388,55.1,1.6,5.77,58,0.13,51,0.0,19.4,1630],[46.3,1545,33.1,3219,13.6,388,55.1,1.6,8.27,58,0.14,51,0.0,19.4,1637],[55.4,1435,16.1,3181,12.7,388,55.1,1.6,4.33,59,0.13,52,0.0,19.4,1639],[43.8,1396,15.9,3079,13.7,388,55.1,1.6,4.35,59,0.14,52,0.0,21.4,1642],[45.6,1470,15.7,3071,13.0,388,55.2,1.6,4.1,58,0.13,51,0.0,21.4,1665],[82.0,1992,24.5,3216,13.1,388,55.2,1.6,6.36,58,0.14,51,0.0,22.4,1642],[35.2,1256,15.8,3133,13.1,388,55.3,1.6,4.32,58,0.13,51,0.0,22.4,1639],[42.3,1359,16.0,3216,13.0,388,55.3,1.6,4.19,58,0.13,51,0.0,19.4,1613],[35.1,1389,17.6,3208,13.4,388,55.3,1.6,4.44,57,0.14,51,0.0,19.4,1667],[43.2,1423,16.6,3215,12.5,388,55.1,1.6,4.34,57,0.13,51,0.0,21.1,1628]];
+let target;const $=()=>target,PART_CARD={},machineKindOf=()=>'laptop',KIND_NAME={},xel=(t,a={},p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e};
+const XR = { built: false, S: null, raf: 0, last: 0, t: 0, off: { ssd: 0, rf: 0 }, pk: [], sw: [] };
+const XNS = 'http://www.w3.org/2000/svg';
+const XC = l => l === 'bad' ? 'var(--x-bad)' : l === 'warn' ? 'var(--x-warn)' : 'var(--x-ok)';
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* The machine is drawn in its own coordinates (XR_AT); the viewBox of #xr shows just the machine. */
+const XR_AT = 'translate(382 36) scale(.9) translate(-382 -92)';
+function xrBuild(s) {
+  const root = $('#xr'); root.replaceChildren(); XR.pk = []; XR.sw = [];
+  const svg = xel('g', {}, root);
+  const defs = xel('defs', {}, svg);
+  const lg = (id, stops, x2 = 0, y2 = 1) => { const g = xel('linearGradient', { id, x1: 0, y1: 0, x2, y2 }, defs);
+    stops.forEach(([o, c, op = 1]) => xel('stop', { offset: o, 'stop-color': c, 'stop-opacity': op }, g)) };
+  const rg = (id, stops) => { const g = xel('radialGradient', { id, cx: .5, cy: .5, r: .5 }, defs);
+    stops.forEach(([o, c, op]) => xel('stop', { offset: o, 'stop-color': c, 'stop-opacity': op }, g)) };
+  lg('xAlu', [[0, 'var(--alu1)'], [1, 'var(--alu2)']], 1, 1);
+  lg('xIn', [[0, '#23282E'], [1, '#121518']]);
+  lg('xPcb', [[0, '#1C3438'], [1, '#13242A']], 1, 1);
+  lg('xDie', [[0, '#3A424B'], [1, '#22272D']], 1, 1);
+  lg('xPkg', [[0, '#4A525C'], [1, '#2C3239']], 1, 1);
+  lg('xCell', [[0, '#2B3138'], [1, '#1B1F24']]);
+  lg('xSheen', [[0, '#fff', .13], [.45, '#fff', .02], [1, '#fff', 0]], 1, 1);
+  const bl = (id, c) => lg(id, [[0, c, .82], [1, c, .42]]);
+  bl('xBatOk', 'var(--x-ok)'); bl('xBatWarn', 'var(--x-warn)'); bl('xBatBad', 'var(--x-bad)');
+  rg('xHalo', [[0, 'var(--x-a)', .55], [.55, 'var(--x-a)', .16], [1, 'var(--x-a)', 0]]);
+  rg('xFloor', [[0, '#000', .34], [.7, '#000', .12], [1, '#000', 0]]);
+
+  // ---- the machine: laptop (hinge + battery), iMac (chin), box desktops (rounder, ports on the back edge) ----
+  const kind = XR.kind = machineKindOf(s), box = kind === 'mini' || kind === 'studio' || kind === 'pro', laptop = kind === 'laptop';
+  xel('ellipse', { cx: 382, cy: 300, rx: 196, ry: 13, fill: 'url(#xFloor)' }, svg);
+  const inner = xel('g', { transform: XR_AT }, svg);
+  const R = box ? 54 : 24;
+  xel('rect', { x: 187, y: 92, width: 390, height: 286, rx: R, fill: 'url(#xAlu)', stroke: 'var(--alu-edge)', 'stroke-width': .8 }, inner);
+  xel('rect', { x: 194, y: 99, width: 376, height: 272, rx: R - 6, fill: 'url(#xIn)', stroke: '#000', 'stroke-opacity': .5, 'stroke-width': 1 }, inner);
+  xel('rect', { x: 194.8, y: 99.8, width: 374.4, height: 270.4, rx: R - 7, fill: 'none', stroke: '#fff', 'stroke-opacity': .07 }, inner);
+  // screws in the corners
+  const c0 = box ? 224 : 207, c1 = 764 - c0;
+  [[c0, 112], [c1, 112], [c0, 358], [c1, 358]].forEach(([cx, cy]) => { xel('circle', { cx, cy, r: 3, fill: '#0D0F11', stroke: '#4A525C', 'stroke-width': .8 }, inner); xel('path', { d: `M${cx - 1.4} ${cy}h2.8M${cx} ${cy - 1.4}v2.8`, stroke: '#6B747E', 'stroke-width': .6 }, inner) });
+
+  // fans: they turn at the pace of their reading. A MacBook Air has none.
+  XR.fans = [];
+  if (!/Air/.test(s.machine?.name || '')) for (const cx of [247, 517]) {
+    const f = xel('g', { 'pointer-events': 'none' }, inner);
+    xel('circle', { cx, cy: 170, r: 41, fill: '#0E1114', stroke: '#343B43', 'stroke-width': 1.2 }, f);
+    const blades = xel('g', {}, f); XR.fans.push({ g: blades, cx, a: 0 });
+    xel('path', { d: Array.from({ length: 31 }, (_, i) => { const a = i * Math.PI * 2 / 31, p = (r, o) => `${(cx + r * Math.cos(a + o)).toFixed(1)} ${(170 + r * Math.sin(a + o)).toFixed(1)}`; return `M${p(15, 0)}Q${p(27, .06)} ${p(37, .34)}` }).join(''), fill: 'none', stroke: '#454E58', 'stroke-width': 1.5, 'stroke-linecap': 'round' }, blades);
+    xel('circle', { cx, cy: 170, r: 13, fill: 'url(#xPkg)', stroke: '#16191D', 'stroke-width': 1 }, f);
+    xel('circle', { cx, cy: 170, r: 41, fill: 'none', stroke: '#fff', 'stroke-opacity': .06 }, f);
+  }
+
+  // logic board, with its fine traces and small parts
+  xel('path', { d: 'M302 110H462Q470 110 470 118V212Q470 218 476 222L484 228Q490 232 490 238V246Q490 254 482 254H282Q274 254 274 246V238Q274 232 280 228L288 222Q294 218 294 212V118Q294 110 302 110Z', fill: 'url(#xPcb)', stroke: '#3C6A70', 'stroke-opacity': .7, 'stroke-width': 1 }, inner);
+  xel('path', { d: 'M300 126H314M300 132H310V146M300 150H314M464 150H450M464 156H454V172M464 178H450M300 176H314M300 182H308V200H318M464 200H452M330 216V222H300M346 216V224M362 216V222M402 216V222M418 216V224M284 240H318M446 240H480M284 246H310M454 246H480', fill: 'none', stroke: '#5E9AA0', 'stroke-opacity': .38, 'stroke-width': .8 }, inner);
+  for (let i = 0; i < 12; i++) xel('rect', { x: (i < 6 ? 298 : 450) + (i % 3) * 5, y: 226 + Math.floor((i % 6) / 3) * 6, width: 2.6, height: 3.6, rx: .6, fill: '#D9B36A', opacity: .5 }, inner);
+
+  // hinge with the antenna window in the middle; box desktops show their ports there
+  if (laptop) xel('rect', { x: 240, y: 92.6, width: 284, height: 7, rx: 3.5, fill: '#0C0E10', stroke: '#3A424B', 'stroke-width': .6 }, inner);
+  if (box) [[262, 14, 9], [286, 18, 5], [312, 12, 5], [436, 12, 5], [456, 12, 5], [476, 16, 9]].forEach(([x, w, h]) => xel('rect', { x, y: 95.5 - h / 2, width: w, height: h, rx: 2, fill: '#0C0E10', stroke: '#59626C', 'stroke-width': .6 }, inner));
+  const net = xel('g', { 'data-part': 'net', class: 'xp' }, inner);
+  XR.ant = xel('rect', { x: 358, y: 92, width: 48, height: 8, rx: 4, fill: '#1B2025', 'stroke-width': 1.2 }, net);
+  XR.arcs = [12, 21, 30].map(r => xel('path', { d: `M${382 - r * .74} ${86 - r * .28}a${r} ${r} 0 0 1 ${r * 1.48} 0`, fill: 'none', 'stroke-width': 2.6, 'stroke-linecap': 'round' }, net));
+  xel('rect', { x: 340, y: 50, width: 84, height: 40, fill: 'transparent' }, net);   // the gaps between the arcs take clicks too
+  XR.trRf = xel('path', { d: 'M382 118V100', stroke: 'var(--x-a)', 'stroke-width': 1.8, 'stroke-dasharray': '3 4', fill: 'none' }, inner);
+
+  // the chip: CPU die in the middle, unified memory at both sides
+  XR.glow = xel('ellipse', { cx: 382, cy: 166, rx: 96, ry: 74, fill: 'url(#xHalo)', opacity: 0, 'pointer-events': 'none' }, inner);
+  XR.trSsd = xel('path', { d: 'M382 212V229', stroke: 'var(--x-a)', 'stroke-width': 2, 'stroke-dasharray': '3 4', fill: 'none' }, inner);
+  xel('rect', { x: 316, y: 118, width: 132, height: 96, rx: 9, fill: 'url(#xPkg)', stroke: '#6B747E', 'stroke-opacity': .6, 'stroke-width': .8 }, inner);
+  const ram = xel('g', { 'data-part': 'ram', class: 'xp' }, inner);
+  XR.ramDies = []; XR.ramCells = [];
+  [[322, 168], [420, 168], [322, 124], [420, 124]].forEach(([x, y]) => {   // fills from the bottom pair up, a quarter each
+    XR.ramDies.push(xel('rect', { x, y, width: 22, height: 40, rx: 3, fill: '#15191D', 'stroke-width': .9 }, ram));
+    XR.ramCells.push({ y: y + 2, r: xel('rect', { x: x + 2, y: y + 2, width: 18, height: 0, rx: 1.6 }, ram) });
+    xel('path', { d: `M${x + 5} ${y + 13.5}h12M${x + 5} ${y + 20}h12M${x + 5} ${y + 26.5}h12`, stroke: '#0E1114', 'stroke-opacity': .55, 'stroke-width': 1 }, ram);
+  });
+  const cpu = xel('g', { 'data-part': 'cpu', class: 'xp' }, inner);
+  XR.die = xel('rect', { x: 349, y: 124, width: 66, height: 84, rx: 5, fill: 'url(#xDie)', 'stroke-width': 1.2 }, cpu);
+  const n = Math.max(1, s.cores || (s.coreLoads || []).length || 8), cols = n > 16 ? 5 : n > 9 ? 4 : n > 4 ? 3 : 2, rows = Math.ceil(n / cols);
+  const cw = (56 - (cols - 1) * 3) / cols, ch = (42 - (rows - 1) * 3) / rows;
+  XR.cores = Array.from({ length: n }, (_, i) => {
+    const at = { x: 354 + (i % cols) * (cw + 3), y: 129 + Math.floor(i / cols) * (ch + 3), width: cw, height: ch, rx: 2.4 };
+    xel('rect', { ...at, fill: '#15191D' }, cpu); return xel('rect', at, cpu);
+  });
+  // GPU: the band of small tiles under the CPU cores, on the same die
+  const gpu = xel('g', { 'data-part': 'gpu', class: 'xp' }, inner);
+  xel('rect', { x: 352, y: 174, width: 60, height: 21, rx: 2, fill: 'transparent' }, gpu);
+  XR.gpuCells = Array.from({ length: 24 }, (_, i) => {
+    const at = { x: 354 + (i % 8) * 7.1, y: 175 + Math.floor(i / 8) * 6.4, width: 5.6, height: 5, rx: 1.2 };
+    xel('rect', { ...at, fill: '#15191D' }, gpu); return xel('rect', { ...at, fill: 'var(--x-b)' }, gpu);
+  });
+  XR.chipT = xel('text', { x: 382, y: 204, class: 'xt in', 'text-anchor': 'middle' }, cpu);
+  xel('path', { d: 'M349 129a5 5 0 0 1 5-5H398L349 186Z', fill: 'url(#xSheen)', 'pointer-events': 'none' }, cpu);
+
+  // SSD: two flash chips on the board; the line under them is how full the disk is
+  const ssd = xel('g', { 'data-part': 'ssd', class: 'xp' }, inner);
+  XR.nand = [328, 386].map(x => xel('rect', { x, y: 229, width: 50, height: 17, rx: 2.5, fill: 'url(#xDie)', 'stroke-width': 1 }, ssd));
+  xel('text', { x: 353, y: 241, class: 'xt in', 'text-anchor': 'middle' }, ssd).textContent = 'SSD';
+  XR.ledR = xel('circle', { cx: 400, cy: 237.5, r: 2.4, fill: 'var(--x-a)' }, ssd);
+  XR.ledW = xel('circle', { cx: 411, cy: 237.5, r: 2.4, fill: 'var(--x-b)' }, ssd);
+  xel('rect', { x: 328, y: 248.4, width: 108, height: 2.4, rx: 1.2, fill: '#0C0E10' }, ssd);
+  XR.ssdFill = xel('rect', { x: 328, y: 248.4, width: 0, height: 2.4, rx: 1.2 }, ssd);
+
+  // swap: memory spilling to the SSD
+  const sw = xel('g', { 'data-part': 'swap', class: 'xp' }, inner);
+  XR.swapPath = xel('path', { d: 'M442 190C466 196 466 230 437 237', fill: 'none', 'stroke-width': 1.3, 'stroke-dasharray': '3 4' }, sw);
+  XR.swLayer = xel('g', {}, sw);
+
+  // battery: six cells as in the real case, lit from the left by charge. Desktops have a plate with the Mac's name.
+  const bat = xel('g', { 'data-part': 'bat', class: 'xp' }, inner);
+  XR.batCells = []; XR.batFill = xel('g', {}, bat);
+  if (laptop) for (let i = 0; i < 6; i++) {
+    const x = 207 + i * 59; xel('rect', { x, y: 266, width: 55, height: 82, rx: 7, fill: 'url(#xCell)', stroke: '#414A54', 'stroke-width': .8 }, bat);
+    XR.batCells.push({ x: x + 4, r: xel('rect', { x: x + 4, y: 270, width: 0, height: 74, rx: 4 }, XR.batFill) });
+    xel('rect', { x: x + 1, y: 267, width: 53, height: 34, rx: 6, fill: 'url(#xSheen)', 'pointer-events': 'none' }, bat);
+  }
+  bat.insertBefore(XR.batFill, bat.lastElementChild);
+  XR.bolt = xel('path', { d: 'M386 288l-17 23h11l-4 17 18-25h-12z', fill: '#fff', stroke: '#15181C', 'stroke-width': 1.6, 'stroke-linejoin': 'round', opacity: 0 }, bat);
+  if (!laptop) {
+    xel('rect', { x: box ? 237 : 207, y: 272, width: box ? 290 : 350, height: 66, rx: 10, fill: 'url(#xCell)', stroke: '#414A54', 'stroke-width': .8 }, inner);
+    xel('text', { x: 382, y: 310, class: 'xt in plate', 'text-anchor': 'middle' }, inner).textContent = KIND_NAME[kind] || 'Mac';
+  }
+  xel('path', { d: `M194 ${99 + R}a${R - 7} ${R - 7} 0 0 1 ${R - 7} ${7 - R}H430L250 371H${194 + R}a${R - 7} ${R - 7} 0 0 1 ${7 - R} ${7 - R}Z`, fill: 'url(#xSheen)', opacity: .35, 'pointer-events': 'none' }, inner);
+
+  // temperatures, pinned where they are measured
+  const pin = (x, y, w) => { const g = xel('g', { 'pointer-events': 'none' }, inner); xel('rect', { x, y, width: w, height: 15, rx: 7.5, class: 'tp' }, g); return { g, t: xel('text', { x: x + w / 2, y: y + 10.8, class: 'xt tpt', 'text-anchor': 'middle' }, g) } };
+  XR.pins = { chipC: pin(306, 103, 58), gpuC: pin(400, 103, 58), ssdC: pin(294, 233, 34), bat: laptop && pin(516, 326, 34) };
+
+  // two air paths between the antenna and the network tiles at the right: download in (top), upload out (bottom)
+  XR.air = xel('g', { 'data-part': 'net', class: 'xp' }, svg);
+  XR.pDown = xel('path', { d: 'M566 12C528 0 470 -3 418 4', fill: 'none', stroke: 'var(--x-a)', 'stroke-opacity': .5, 'stroke-width': 1.3, 'stroke-dasharray': '2 5' });
+  XR.pUp = xel('path', { d: 'M420 20C470 13 522 15 566 26', fill: 'none', stroke: 'var(--x-b)', 'stroke-opacity': .5, 'stroke-width': 1.3, 'stroke-dasharray': '2 5' });
+  XR.pkLayer = xel('g');
+  XR.air.append(XR.pDown, XR.pUp, XR.pkLayer);
+  XR.built = true;
+}
+
+
+const S={cores:10,machine:{name:'MacBook Pro'}},macs=[...document.querySelectorAll('.mac')].map(m=>{target=m;m.setAttribute('viewBox','200 -4 364 314');m.setAttribute('role','img');m.setAttribute('aria-label','Bên trong MacBook Pro');XR.fans=[];xrBuild(S);return {...XR}});
+const nf=(v,d=0)=>v.toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d}),hz=v=>v>=1000?nf(v/1000,1)+' GHz':nf(v)+' MHz',PC=[60,85],DEG=[75,95],mark=['','△ ','▲ '],lv=(v,m)=>m?v>=m[1]?2:v>=m[0]?1:0:0,rate=v=>v>=1000?nf(v/1000,1)+' MB/s':nf(v)+' KB/s';
+const N=60;let k=0,hot=false;const wave=(b,a,s)=>Array.from({length:N},(_,j)=>Math.max(0,b+a*Math.sin((j+k)/s)+a*.6*Math.sin((j+k)*1.3)));
+const past=i=>Array.from({length:N},(_,j)=>{let v=D[(k+j)%D.length][i];if(hot&&j>40){if(i==0)v=100;if(i==2)v=j>46?96:74;if(i==8)v=31;if(i==9)v=97;if(i==13)v=52;if(i==14)v=4210}return v});
+function bars(a,max,lim){const d=['','',''];a.forEach((v,x)=>{const y=Math.max(1,Math.min(v/max,1)*100);d[lv(v,lim)]+=`M${x} 100v${-y.toFixed(1)}h1v${y.toFixed(1)}z`});return `<svg class="c" viewBox="0 0 ${N} 100" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">${['g','y','h'].map((c,n)=>`<path fill="var(--${c})" opacity="${n?1:.5}" d="${d[n]}"/>`).join('')}</svg>`}
+let gid=0;function line(a,max,lim,fill){const id='l'+gid++,y=v=>38-Math.min(v/max,1)*36,p=a.map((v,x)=>`${x?'L':'M'}${(x*200/(N-1)).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+ const st=lim?`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y(0)}" x2="0" y2="${y(max)}"><stop offset="${lim[0]/max}" stop-color="var(--g)"/><stop offset="${lim[0]/max}" stop-color="var(--y)"/><stop offset="${lim[1]/max}" stop-color="var(--y)"/><stop offset="${lim[1]/max}" stop-color="var(--h)"/></linearGradient>`:'',c=lim?`url(#${id})`:'var(--g)';
+ return `<svg class="c" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">${st}${fill?`<path d="${p}L200 40L0 40Z" fill="${c}" opacity=".16"/>`:''}<path d="${p}" fill="none" stroke="${c}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`}
+function paint(){gid=0;
+ const h=i=>past(i),n=i=>h(i).at(-1),mx=(a,l)=>Math.max(l,...a)*1.05,ssd=wave(900,500,5),rx=wave(700,500,6),tx=wave(70,40,7),bat=Array(N).fill(79);
+ const L=(v,m)=>[lv(v,m),mark[lv(v,m)]],deg=v=>`<span class="l${lv(v,DEG)}">${mark[lv(v,DEG)]}${nf(v)}°</span>`;
+ const A=[['E-CPU',n(0),PC,nf(n(0))+'%',hz(n(1)),h(0),100],['P-CPU',n(2),PC,nf(n(2))+'%',hz(n(3)),h(2),100],['GPU',n(4),PC,nf(n(4))+'%',hz(n(5)),h(4),100],['RAM',n(6),PC,nf(n(6))+'%','swap '+nf(n(7),1)+' GB',h(6),100],['CPU',0,0,nf(n(8),1)+' W',deg(n(9)),h(8),mx(h(8),10)],['GPU',0,0,nf(n(10),1)+' W',deg(n(11)),h(10),mx(h(10),10)],['ANE',0,0,nf(n(12),1)+' W','',h(12),5],['Tổng',0,0,nf(n(13),1)+' W',nf(n(14))+' rpm',h(13),mx(h(13),20)],['Pin',0,0,'79%','đang sạc',bat,100],['SSD',0,0,rate(ssd.at(-1)),'đầy 55%',ssd,mx(ssd,1000)],['Tải về',0,0,rate(rx.at(-1)),'Wi-Fi',rx,mx(rx,100)],['Gửi lên',0,0,rate(tx.at(-1)),'',tx,mx(tx,100)]];
+ document.querySelector('.a .t').innerHTML=A.map(([nm,v,m,b,s,a,x])=>{const[l,k]=L(v,m);return `<div class="f"><div class="fh"><b>${nm}</b><b class="l${l}">${k}${b}</b><u></u>${s&&`<span>${s}</span>`}</div>${bars(a,x,m||null)}</div>`}).join('');
+ const M=[['E-CPU',n(0),PC,nf(n(0))+'%',hz(n(1)),h(0),100],['P-CPU',n(2),PC,nf(n(2))+'%',deg(n(9))+' · '+hz(n(3)),h(2),100],['GPU',n(4),PC,nf(n(4))+'%',deg(n(11))+' · '+hz(n(5)),h(4),100],['RAM',n(6),PC,nf(n(6))+'%','swap '+nf(n(7),1)+' GB',h(6),100],['Điện',0,0,nf(n(13),1)+' W',nf(n(14))+' rpm',h(13),mx(h(13),20)],['Pin',0,0,'79%','đang sạc',bat,100],['SSD',0,0,rate(ssd.at(-1)),'đầy 55%',ssd,mx(ssd,1000)],['Mạng',0,0,'↓ '+rate(rx.at(-1)),'↑ '+rate(tx.at(-1)),rx,mx(rx,100)]];
+ document.querySelector('.b .t').innerHTML=M.map(([nm,v,m,b,s,a,x])=>{const[l,k]=L(v,m);return `<div class="r"><span class="n">${nm}</span>${line(a,x,m||null,true)}<span class="v l${l}" ${nm=='Mạng'||nm=='SSD'?'style="font-size:13px"':''}>${k}${b}</span><span class="s">${s}</span></div>`}).join('');
+ const C=([nm,v,m,b,s,a,x])=>{const[l,k]=L(v,m);return `<div class="k"><div class="n"><span>${nm}</span><span>${s}</span></div><div class="v l${l}">${k}${b}</div>${line(a,x,m||null,false)}</div>`},cs=document.querySelectorAll('.cc .col');
+ cs[0].innerHTML=[0,1,2,4].map(i=>C(M[i])).join('');cs[1].innerHTML=[3,6,7,5].map(i=>C(M[i])).join('');
+ document.querySelectorAll('.i').forEach(e=>e.innerHTML='<b>Apple M1 Max</b> · 8P + 2E · 64 GB · SSD 494 GB · macOS 26.6 · đã chạy 6 ngày');
+ macs.forEach(x=>{x.chipT.textContent='Apple M1 Max';x.cores.forEach((r,i)=>{r.setAttribute('fill',hot?'var(--x-warn)':'var(--x-a)');r.setAttribute('opacity',.2+.8*(i<2?n(0):n(2)*(1.6-i*.12))/100)});x.ramCells.forEach((c,i)=>{const f=Math.max(0,Math.min(1,n(6)/25-i));c.r.setAttribute('y',c.y+36*(1-f));c.r.setAttribute('height',36*f);c.r.setAttribute('fill','var(--x-a)')});x.gpuCells.forEach((c,i)=>c.setAttribute('opacity',Math.max(.1,Math.min(1,n(4)/100*24-i))));x.ssdFill.setAttribute('width',59);x.ssdFill.setAttribute('fill','var(--x-a)');x.arcs.forEach(a=>a.setAttribute('stroke','var(--x-a)'));x.ant.setAttribute('stroke','#59626C');x.swapPath.setAttribute('stroke','#59626C');x.batCells.forEach((c,i)=>{c.r.setAttribute('width',47*Math.max(0,Math.min(1,79/(100/6)-i)));c.r.setAttribute('fill','url(#xBatOk)')});x.bolt.setAttribute('opacity',1);const p=(q,t,c)=>{if(!t){q.g.style.display='none';return}q.t.textContent=t;q.t.style.fill=c||''};p(x.pins.chipC,'CPU '+nf(n(9))+'°',n(9)>=95?'#FF7A6E':'');p(x.pins.gpuC,'GPU '+nf(n(11))+'°');p(x.pins.ssdC);p(x.pins.bat)});k++}
+paint();setInterval(paint,2000);
+document.getElementById('hot').onclick=e=>{hot=!hot;e.target.setAttribute('aria-pressed',hot);paint()};document.getElementById('dark').onclick=e=>e.target.setAttribute('aria-pressed',document.documentElement.classList.toggle('dark'));
+</script></html>

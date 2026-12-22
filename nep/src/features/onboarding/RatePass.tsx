@@ -560,14 +560,12 @@ export function RatePass(props: { mode: RatePassMode }) {
                 <Button variant="text" aria-expanded={panel === 'reason'} onClick={() => openPanel('reason')}>
                   {t.addReason}
                 </Button>
+                <Button variant="text" aria-expanded={panel === 'schedule'} onClick={() => openPanel('schedule')}>
+                  {t.notEveryDay}
+                </Button>
               </>
             )}
           </div>
-          {focused && (
-            <Button variant="text" aria-expanded={panel === 'schedule'} onClick={() => openPanel('schedule')}>
-              {t.notEveryDay}
-            </Button>
-          )}
         </div>
       </PinnedFooter>
     </div>

@@ -387,3 +387,25 @@ struct Connection: Identifiable, Equatable {
         }
     }
 }
+
+/// How much a model is used: one point a question, worth half after two weeks, so the list follows the person's habits.
+/// Kept on this Mac only.
+struct ModelUse: Codable, Equatable {
+    /// `ChatProvider.pick`: the connection and its model.
+    var pick: String, name: String, score: Double, at: Date
+
+    static let half: TimeInterval = 14 * 86400
+    func worth(_ now: Date) -> Double { score * pow(0.5, max(0, now.timeIntervalSince(at)) / Self.half) }
+
+    /// One more question to `pick`. The least used go when there are more than 20.
+    static func add(_ pick: String, name: String, to list: [ModelUse], now: Date = Date()) -> [ModelUse] {
+        let before = list.first { $0.pick == pick }?.worth(now) ?? 0
+        let all = list.filter { $0.pick != pick } + [ModelUse(pick: pick, name: name, score: before + 1, at: now)]
+        return Array(sorted(all, now).prefix(20))
+    }
+    /// The most used first, without the one in use.
+    static func top(_ list: [ModelUse], without pick: String, now: Date = Date()) -> [ModelUse] { sorted(list, now).filter { $0.pick != pick } }
+    private static func sorted(_ l: [ModelUse], _ now: Date) -> [ModelUse] {
+        l.sorted { let a = $0.worth(now), b = $1.worth(now); return a == b ? $0.pick < $1.pick : a > b }
+    }
+}

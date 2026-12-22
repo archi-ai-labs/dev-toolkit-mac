@@ -9,7 +9,7 @@ enum BuddyMind {
     static let mostMemories = 30, longestMemory = 300
 
     /// The system prompt, in the order the model reads it. Each part is there only when it has something to say.
-    /// `habits`: the person's habits in Nếp, in words (NepHabits.context); nil leaves them out.
+    /// `habits`: the person's habits, in words (Habits.context); nil leaves them out.
     static func prompt(persona: String, guide: Bool, changes: Bool, instructions: String, memory: [String], settings: String?, state: String?, habits: String? = nil) -> String {
         var parts = [persona]
         if guide { parts.append(Self.guide) }
@@ -55,13 +55,13 @@ enum BuddyMind {
         - Mac Health: readings of the Mac over time, with alerts and advice.
         - A desktop widget with CPU and RAM.
         - Settings: General (permissions, open at login, the NOW server, quit), Language, Appearance, Shortcuts, Default ports, Usage, Experimental (you), About (version, updates).
-        - You, the floating buddy, are an experiment, off by default. Nine characters in three sizes and three looks for your windows (glass: see-through; compact: dark and dense, keyboard first; warm: light and warm), a strip of up to 4 numbers beside you (time, CPU, RAM, battery, network, free disk, Claude quota, Claude sessions waiting), \
+        - You, the floating buddy, are an experiment, off by default. Nine characters in three sizes and six looks for your windows (glass: see-through; smoke: darker glass, almost no colour; graphite: solid dark grey; dial: near black, one number at a time; compact: dark and dense, keyboard first; warm: light and warm), a strip of up to 4 numbers beside you (time, CPU, RAM, battery, network, free disk, Claude quota, Claude sessions waiting), \
         and silent reminders in a speech bubble (a Claude session waits, quota runs out early, Mac Health alerts, time for a break) that go away by themselves after 10 seconds. \
         The person picks the model that answers: Claude, OpenRouter's free models, or a model on this Mac through Ollama. \
         Right-click the buddy, or press ⋯ in the chat, for a small panel with every option. The pencil button at the top of the chat starts a new conversation (Undo brings the old one back for a few seconds). While answering with Claude, the buddy can look things up in Dev Buddy; each lookup shows as a step above the answer, and buttons it offers open only when pressed. The user can talk instead of typing: the microphone button in the chat, or hold Control-Option-V anywhere; the words land in the text box. With a second switch and a Claude key, the user can also ask it to do something on the Mac in the same chat ("Open the Downloads folder"): it tells a task from a question by itself, shows a plan, and acts only after they approve it. The model name at the top of the chat changes the AI and model.
         """
 
-    /// What Nếp is and how to coach with it, for the chat.
+    /// What the habits are and how to coach with it, for the chat.
     static let habitGuide = """
         Dev Buddy also keeps the person's habits, in its Personal › Habits tab ("Cá nhân › Thói quen" in Vietnamese; call it that, not by any other name), built on the method of the book Atomic Habits:
         - Identity first: each habit casts a vote for who the person wants to become ("Tôi là người đọc sách").
@@ -75,26 +75,29 @@ enum BuddyMind {
 
     /// How the chat offers a change to the habits. The app shows each as a button and works it out again when it is pressed.
     static let habitRules = """
-        You can also offer to change the person's habits. Write each change on a line of its own as [[nep {JSON}]], with one JSON object on one line. \
+        You can also offer to change the person's habits. Write each change on a line of its own as [[habit {JSON}]], with one JSON object on one line. \
         As with settings, it shows as a button and nothing happens until the person presses it; never say it is done. \
         Name habits by their words as they appear in <habits> (the two-minute version or the full one). Times are "HH:MM". Days are "daily", "weekdays", "weekends" or a list like "mon,wed,fri". The offers:
-        [[nep {"do":"log","habit":"…","day":"today"}]]: the habit was done today ("day" may be "yesterday"; add "status":"skipped" for an honest skip)
-        [[nep {"do":"unlog","habit":"…","day":"today"}]]
-        [[nep {"do":"new","identity":"…","text":"two-minute version","behavior":"full version","after":"what it follows","where":"place","at":"HH:MM","days":"daily"}]]: "at", "days" and "behavior" may be left out; "after" may be something not yet in the day, and "after_at" gives its time
-        [[nep {"do":"shrink","habit":"…","text":"a smaller two-minute version"}]], [[nep {"do":"levelup","habit":"…","text":"a bigger version"}]], [[nep {"do":"edit","habit":"…","text":"new words"}]]
-        [[nep {"do":"move","habit":"…","after":"…"}]]: do it after something else
-        [[nep {"do":"time","habit":"…","at":"HH:MM"}]] (without "at": it follows the time of what comes before it), [[nep {"do":"schedule","habit":"…","days":"…"}]]
-        [[nep {"do":"pause","habit":"…"}]], [[nep {"do":"resume","habit":"…"}]], [[nep {"do":"retire","habit":"…"}]]
-        [[nep {"do":"identity","statement":"…"}]]: a new "Tôi là người …"
-        Offer only what the person asked for or agreed to. For a new habit, ask first for anything missing: who they want to become, what it follows and where.
+        [[habit {"do":"log","habit":"…","day":"today"}]]: the habit was done today ("day" may be "yesterday"; add "status":"skipped" for an honest skip)
+        [[habit {"do":"unlog","habit":"…","day":"today"}]]
+        [[habit {"do":"new","identity":"…","text":"two-minute version","behavior":"full version","after":"what it follows","where":"place","at":"HH:MM","days":"daily"}]]: only once all four of identity, text, after and where are known; "at", "days" and "behavior" may be left out; "after" may be something not yet in the day, and "after_at" gives its time
+        [[habit {"do":"shrink","habit":"…","text":"a smaller two-minute version"}]], [[habit {"do":"levelup","habit":"…","text":"a bigger version"}]], [[habit {"do":"edit","habit":"…","text":"new words"}]]
+        [[habit {"do":"move","habit":"…","after":"…"}]]: do it after something else
+        [[habit {"do":"time","habit":"…","at":"HH:MM"}]] (without "at": it follows the time of what comes before it), [[habit {"do":"schedule","habit":"…","days":"…"}]]
+        [[habit {"do":"pause","habit":"…"}]], [[habit {"do":"resume","habit":"…"}]], [[habit {"do":"retire","habit":"…"}]]
+        [[habit {"do":"identity","statement":"…"}]]: a new "Tôi là người …"
+        Offer only what the person asked for or agreed to.
+        While a new habit is still missing parts, write instead [[habit-draft {"identity":"…","after":"…","where":"…","text":"…"}]] with only the parts the person gave \
+        (the app shows a card with what is there and what is missing, and its Create button makes the habit once all four are there). \
+        Ask for one missing part per answer, in one short question, and give up to three short answers the person can press, each as [[suggest …]] on its own line.
         """
 
     static let changeRules = """
         You can offer to change some of the buddy's settings. Write each change on a line of its own as a command in double square brackets. \
         The app shows it as a button and changes nothing until the user presses it, so never say it is done: say what you offer. \
         Offer a change only when the user asks for it or clearly agrees. The commands:
-        [[size large]], [[size medium]], [[size small]]
-        [[look glass]], [[look compact]], [[look warm]]: how the chat, the strip and the panel look
+        [[size large]], [[size medium]], [[size small]], [[size tiny]]
+        [[look glass]], [[look smoke]], [[look graphite]], [[look dial]], [[look compact]], [[look warm]]: how the chat, the strip and the panel look
         [[character NAME]] with NAME one of \(BuddyCharacter.allCases.map(\.rawValue).joined(separator: ", "))
         [[strip on]], [[strip off]]: the strip of numbers
         [[strip-style line]], [[strip-style card]], [[strip-style big]]
@@ -192,7 +195,7 @@ enum BuddyChange: Equatable {
     case strip(Bool), stripStyle(InfoStyle), stripItem(InfoItem, Bool)
     case reminders(Bool), reminder(NewsTopic, Bool)
     case remember(String), forget(String)
-    /// A change to the habits (Nếp): the offer as the model wrote it, and the words the app worked out for its button.
+    /// A change to the habits: the offer as the model wrote it, and the words the app worked out for its button.
     case habit(offer: String, title: String)
 
     /// One command, as it stands between the brackets. nil: not one of the list.
@@ -217,7 +220,7 @@ enum BuddyChange: Equatable {
         case "strip-item": return named(rest).flatMap { n, on in InfoItem(rawValue: n).map { .stripItem($0, on) } }
         case "reminders": return flag(rest).map(Self.reminders)
         case "reminder": return named(rest).flatMap { n, on in NewsTopic(rawValue: n).map { .reminder($0, on) } }
-        case "nep":
+        case "habit", "nep":   // "nep": the old name, still read
             guard rest.count <= 2_000, let obj = try? JSONSerialization.jsonObject(with: Data(rest.utf8)), obj is [String: Any],
                   let data = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys]), let offer = String(data: data, encoding: .utf8),
                   let title = habit(offer) else { return nil }
@@ -251,16 +254,49 @@ enum BuddyChange: Equatable {
 /// The commands in an answer. They are taken out of the words and shown as buttons.
 enum BuddyMarks {
     static let mostChanges = 5
+    static let mostSuggestions = 3
+
+    /// A habit offer that named a habit the person does not have: the app asks which one was meant instead of dropping it.
+    struct Unsure: Equatable { var offer: String, habit: String }
+
+    /// An answer cut into what is shown and what the app draws under it.
+    struct Split: Equatable {
+        var shown: String
+        var changes: [BuddyChange] = []
+        /// [[habit-draft {…}]]: the last one written.
+        var draft: HabitDraft?
+        /// [[suggest …]]: short answers the person can press.
+        var suggestions: [String] = []
+        var unsure: [Unsure] = []
+    }
 
     /// While the answer still streams, a command not yet closed is held back, so `[[si` never flashes on screen.
     /// Unknown commands are dropped from the words too: they were meant for the app, not for the person.
-    static func split(_ text: String, habit: (String) -> String? = { _ in nil }) -> (shown: String, changes: [BuddyChange]) {
-        var shown = "", changes: [BuddyChange] = [], rest = Substring(text)
+    /// `unknown`: whether a habit offer that could not be carried out failed because no habit has that name.
+    static func split(_ text: String, habit: (String) -> String? = { _ in nil }, unknown: (String) -> Bool = { _ in false }) -> Split {
+        var shown = "", out = Split(shown: ""), rest = Substring(text)
         while let open = rest.range(of: "[[") {
             shown += rest[..<open.lowerBound]
             guard let close = rest[open.upperBound...].range(of: "]]") else { rest = ""; break }
-            if let c = BuddyChange.read(String(rest[open.upperBound..<close.lowerBound]), habit: habit), !changes.contains(c), changes.count < mostChanges { changes.append(c) }
+            let inside = String(rest[open.upperBound..<close.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
             rest = rest[close.upperBound...]
+            let verb = inside.prefix { !$0.isWhitespace }.lowercased(), body = inside.dropFirst(verb.count).trimmingCharacters(in: .whitespaces)
+            switch verb {
+            case "habit-draft", "nep-draft":
+                if let d = HabitDraft(json: body) { out.draft = d }
+            case "suggest":
+                let s = body.replacingOccurrences(of: "\n", with: " ")
+                if !s.isEmpty, s.count <= 60, !out.suggestions.contains(s), out.suggestions.count < mostSuggestions { out.suggestions.append(s) }
+            default:
+                if let c = BuddyChange.read(inside, habit: habit) {
+                    if !out.changes.contains(c), out.changes.count < mostChanges { out.changes.append(c) }
+                } else if (verb == "habit" || verb == "nep"), let obj = (try? JSONSerialization.jsonObject(with: Data(body.utf8))) as? [String: Any],
+                          let name = obj["habit"] as? String, !name.isEmpty, out.unsure.count < 2,
+                          let data = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys]), let offer = String(data: data, encoding: .utf8),
+                          unknown(offer) {
+                    out.unsure.append(Unsure(offer: offer, habit: name))
+                }
+            }
         }
         shown += rest
         // A command on a line of its own leaves the line empty: no gaps where it stood.
@@ -269,7 +305,25 @@ enum BuddyMarks {
             if l.trimmingCharacters(in: .whitespaces).isEmpty, lines.last.map({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) ?? true { continue }
             lines.append(l)
         }
-        return (lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), changes)
+        out.shown = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return out
+    }
+
+    /// The habits to choose from when a name did not match: those sharing a word with it first, three at most.
+    static func near(_ name: String, _ habits: [String]) -> [String] {
+        let w = Set(Fold.words(name))
+        return Array(habits.enumerated().sorted { a, b in
+            let x = Set(Fold.words(a.element)).intersection(w).count, y = Set(Fold.words(b.element)).intersection(w).count
+            return x != y ? x > y : a.offset < b.offset
+        }.map(\.element).prefix(3))
+    }
+
+    /// The offer again, for the habit the person picked instead.
+    static func retarget(_ offer: String, to habit: String) -> String? {
+        guard var obj = (try? JSONSerialization.jsonObject(with: Data(offer.utf8))) as? [String: Any] else { return nil }
+        obj["habit"] = habit
+        guard let data = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys]) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
 
