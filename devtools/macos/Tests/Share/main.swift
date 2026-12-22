@@ -1,3 +1,4 @@
+import AVFoundation
 import CryptoKit
 import Foundation
 
@@ -351,6 +352,173 @@ do {
     check(taken == ShareChatGate.perMinute && g.take("b", now: 4) && g.take("a", now: 70), "at most 30 messages a minute from one Mac")
     g.refuse("a", now: 100)
     check(g.shut("a", now: 200) && !g.shut("a", now: 701) && !g.shut("b", now: 200), "told no: not asked again for ten minutes")
+}
+
+// MARK: Pings and calls
+
+/// Alice pings Bob; Bob's side answers with `take`, or speaks like an older Dev Buddy.
+func ping(_ take: Nudged, old: Bool = false) async -> (Result<(rtt: Double, quiet: Bool), Error>, Int) {
+    let (c, _, s, _, _, _) = await hello()
+    guard let c, let s else { return (.failure(ShareError.closed), 0) }
+    let shown = Box(0)
+    let box = { var b = inbox(yes: false, asked: Box(nil)); b.nudge = { p in shown.v += p.id == alice.id ? 1 : 100; return take }; return b }()
+    async let r: Void = {
+        if old { _ = try? await s.hear("ping"); try? await s.say(ShareMsg(t: "pong")); if (try? await s.next()) != nil { shown.v += 1 } }
+        else { _ = try? await ShareTalk.receive(s, from: SharePeer(id: alice.id, name: "Alice Mac"), inbox: box) }
+        s.line.close()
+    }()
+    let out: Result<(rtt: Double, quiet: Bool), Error>
+    do { out = .success(try await ShareTalk.nudge(c)) } catch { out = .failure(error) }
+    c.line.close(); await r
+    return (out, shown.v)
+}
+do {
+    if case .success(let r) = await ping(.shown).0 { check(!r.quiet && r.rtt >= 0 && r.rtt < 2, "a ping arrives, with its round trip") } else { check(false, "ping") }
+    if case .success(let r) = await ping(.quiet).0 { check(r.quiet, "a ping to someone busy says it left a mark") } else { check(false, "quiet ping") }
+    if case .failure(let e) = await ping(.often).0 { check(e as? ShareError == .declined("often"), "a ping too soon is turned down") } else { check(false, "often") }
+    if case .failure(let e) = await ping(.friend).0 { check(e as? ShareError == .declined("friend"), "a ping from someone who is not a friend is turned down") } else { check(false, "friend") }
+    let (r, seen) = await ping(.shown, old: true)
+    if case .failure(let e) = r { check(e as? ShareError == .old && seen == 0, "an older Dev Buddy is told apart, and nothing it does not know is sent") } else { check(false, "old") }
+}
+
+/// Both ends of a call over a pipe. `bob` acts for the one called, `alice` for the caller.
+final class Phone: @unchecked Sendable {
+    var call: ShareCall!, line: ShareLine
+    let states = Box<[ShareCall.State]>([]), voice = Box<[[Int16]]>([]), muted = Box<Bool?>(nil)
+    init(_ ch: ShareChannel, outgoing: Bool, _ t: ShareCall.Timing) {
+        line = ch.line; call = ShareCall(ch, outgoing: outgoing, timing: t)
+        call.onState = { [states] s in states.v.append(s) }
+        call.onVoice = { [voice] s in voice.v.append(s) }
+        call.onMuted = { [muted] on in muted.v = on }
+    }
+    func reaches(_ s: ShareCall.State) async { for _ in 0..<300 where !states.v.contains(s) { try? await Task.sleep(for: .milliseconds(10)) } }
+}
+let quick = ShareCall.Timing(beat: 0.05, silence: 0.6, ring: 30)
+func phone(_ t: ShareCall.Timing = quick, refuse: String? = nil, old: Bool = false, act: @escaping @Sendable (Phone, Phone) async -> Void) async -> (CallEnd, CallEnd?, Phone?, Phone?) {
+    let (c, _, s, _, _, _) = await hello()
+    guard let c, let s else { return (.lost, nil, nil, nil) }
+    let a = Phone(c, outgoing: true, t), b = Phone(s, outgoing: false, t), bobEnd = Box<CallEnd?>(nil)
+    var box = inbox(yes: false, asked: Box(nil))
+    box.call = { ch, _ in
+        if let refuse { try? await ch.say(ShareMsg(t: "no", why: refuse)); return }
+        bobEnd.v = await b.call.run()
+    }
+    let inb = box
+    async let bobs: Void = {
+        if old { _ = try? await s.hear("ping"); try? await s.say(ShareMsg(t: "pong")); _ = try? await s.next() }
+        else { _ = try? await ShareTalk.receive(s, from: SharePeer(id: alice.id, name: "Alice Mac"), inbox: inb) }
+        s.line.close()
+    }()
+    async let does: Void = act(a, b)
+    let end = await a.call.run()
+    _ = await (bobs, does)
+    return (end, bobEnd.v, a, b)
+}
+let hum = (0..<CallSound.samples).map { Int16($0 * 50 - 8000) }
+do {
+    // Answered: voice both ways and in order, mute shown, then goodbye.
+    let (e1, e2, a, b) = await phone { a, b in
+        await a.reaches(.ringing)
+        a.call.speak(hum); b.call.speak(hum)          // before the yes: never leaves
+        try? await Task.sleep(for: .milliseconds(80))
+        check(a.voice.v.isEmpty && b.voice.v.isEmpty && !b.states.v.contains(.talking), "no voice goes before the person called says yes, and nothing answers by itself")
+        b.call.answer(true)
+        await a.reaches(.talking)
+        for i in 0..<40 { a.call.speak([Int16](repeating: Int16(i), count: CallSound.samples)); b.call.speak(hum); if i == 20 { a.call.mute(true) }; try? await Task.sleep(for: .milliseconds(4)) }
+        try? await Task.sleep(for: .milliseconds(200))
+        a.call.hangUp()
+    }
+    check(e1 == .hungUp && e2 == .theyHungUp, "hanging up ends both sides: \(e1) \(String(describing: e2))")
+    let order = b?.voice.v.map { $0[0] } ?? []
+    check(order.count > 30 && order == order.sorted() && a?.voice.v.last == hum, "voice arrives both ways, whole and in order: \(order.count) frames")
+    check(b?.muted.v == true && a?.states.v == [.ringing, .talking], "a muted microphone shows on the other side")
+}
+do {
+    let (e1, e2, _, _) = await phone { a, b in await a.reaches(.ringing); b.call.answer(false) }
+    check(e1 == .declined && e2 == .declined, "saying no stops the caller")
+    let (e3, e4, _, _) = await phone { a, _ in await a.reaches(.ringing); a.call.hangUp() }
+    check(e3 == .hungUp && e4 == .cancelled, "the caller gives up: the other side stops ringing (a missed call): \(e3) \(String(describing: e4))")
+    let (e5, e6, _, _) = await phone(.init(beat: 0.05, silence: 0.6, ring: 0.3)) { _, _ in }
+    check(e5 == .noAnswer && e6 == .noAnswer, "nobody answers: both sides stop by themselves: \(e5) \(String(describing: e6))")
+    for (why, want) in [("busy", CallEnd.busy), ("quiet", .quiet), ("friend", .notFriend), ("often", .often)] {
+        let (e, _, _, _) = await phone(refuse: why) { _, _ in }
+        check(e == want, "turned down before it rings, and told why: \(why)")
+    }
+    let began = Date()
+    let (e7, _, _, _) = await phone(old: true) { _, _ in }
+    check(e7 == .old && Date().timeIntervalSince(began) < 1, "calling an older Dev Buddy says so at once")
+    let (e8, e9, _, _) = await phone { a, b in await a.reaches(.ringing); b.call.answer(true); await a.reaches(.talking); a.line.close() }
+    check(e8 == .lost && e9 == .lost, "a connection cut in the middle ends both sides: \(e8) \(String(describing: e9))")
+}
+do {
+    // The other Mac goes silent without closing (asleep, out of range).
+    let (c, _, s, _, _, _) = await hello()
+    if let c, let s {
+        let a = Phone(c, outgoing: true, quick)
+        async let far: Void = { _ = try? await s.hear("ping"); try? await s.say(ShareMsg(t: "pong", v: 2)); _ = try? await s.hear("call"); try? await s.say(ShareMsg(t: "ringing")); try? await s.say(ShareMsg(t: "yes")) }()
+        let t = Date(), e = await a.call.run()
+        await far
+        check(e == .lost && Date().timeIntervalSince(t) < 3, "a Mac gone silent ends the call by itself")
+    } else { check(false, "silent Mac") }
+    // Voice before the yes breaks the rules: the one called hangs up and never plays it.
+    let (c2, _, s2, _, _, _) = await hello()
+    if let c2, let s2 {
+        let b = Phone(s2, outgoing: false, quick)
+        async let e = b.call.run()
+        try? await c2.push(.voice, CallSound.pack(hum))
+        let end = await e
+        check(end == .lost && b.voice.v.isEmpty && !b.states.v.contains(.talking), "voice pushed before the yes is never played")
+    } else { check(false, "early voice") }
+}
+check(CallSound.unpack(CallSound.pack(hum)) == hum && CallSound.pack(hum).count == 641, "a voice frame packs and unpacks")
+check(CallSound.unpack(Data()) == nil && CallSound.unpack(Data(count: 641)) == nil && CallSound.unpack(CallSound.pack(hum) + Data([0])) == nil, "a frame of another size or format is not played")
+check(CallSound.level([Int16](repeating: 0, count: 320)) == 0 && CallSound.level([Int16](repeating: 20_000, count: 320)) == 1, "the level bar runs from silent to loud")
+// The microphone's own format (48 kHz, 3 channels; 44.1 kHz, 1 channel) becomes 16 kHz pieces with the same tone in them.
+for (rate, channels) in [(48_000.0, 3), (44_100.0, 1), (16_000.0, 1)] {
+    let layout = AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | UInt32(channels))!
+    let f = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, interleaved: false, channelLayout: layout), b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: 1024)!
+    b.frameLength = 1024
+    guard let mic = CallMic(from: f) else { check(false, "microphone at \(rate)"); continue }
+    var all: [Int16] = [], n = 0, even = true
+    while Double(n) < rate {
+        for i in 0..<1024 { b.floatChannelData![0][i] = Float(0.5 * sin(2 * .pi * 500 * Double(n + i) / rate)); for c in 1..<max(channels, 2) where c < channels { b.floatChannelData![c][i] = 0 } }
+        for p in mic.take(b) { even = even && p.count == CallSound.samples; all += p }
+        n += 1024
+    }
+    let turns = zip(all, all.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count, secs = Double(all.count) / CallSound.rate, top = Int(all.max() ?? 0)
+    check(even && abs(secs - Double(n) / rate) < 0.06 && abs(Double(turns) / secs - 500) < 8 && abs(top - 16384) < 900, "\(Int(rate)) Hz × \(channels): \(secs) s, \(turns) turns, top \(top)")
+}
+do {
+    let b = CallBuffer(); var out = [Float](repeating: 9, count: 320)
+    b.put([Int16](repeating: 16384, count: 320)); b.take(&out, 320)
+    check(out.allSatisfy { $0 == 0 } && b.waiting == 320, "playing waits for 60 ms, so it does not stutter")
+    b.put([Int16](repeating: 16384, count: 640)); b.take(&out, 320)
+    check(out.allSatisfy { $0 == 0.5 } && b.waiting == 640, "then it plays")
+    b.take(&out, 320); b.take(&out, 320); b.take(&out, 320)
+    check(out.allSatisfy { $0 == 0 }, "run dry, it plays silence")
+    for i in 0..<100 { b.put([Int16](repeating: Int16(i), count: 320)) }
+    check(b.waiting <= CallBuffer.most, "voice that piles up is cut to 300 ms at most")
+    var last: Float = 0
+    while b.waiting > 0 { b.take(&out, 1); last = out[0] }
+    check(last == Float(99) / 32768, "and the newest is kept")
+}
+do {
+    var g = CallGate()
+    check(g.ping("a", now: 0) && !g.ping("a", now: 29) && g.ping("b", now: 1) && g.wait("a", now: 10) == 20 && g.ping("a", now: 30), "one ping every 30 seconds from each Mac")
+    var rang = 0
+    for i in 0..<10 where g.call("a", now: Double(i)) { rang += 1 }
+    check(rang == CallGate.calls && g.call("b", now: 5) && g.call("a", now: 400), "at most \(CallGate.calls) calls in 5 minutes from each Mac")
+    for i in 0..<4 { _ = g.call("c", now: 500 + Double(i)) }
+    g.answered("c")
+    check(g.call("c", now: 505), "a call you picked up clears the count")
+    var log = ShareChatLog()
+    let bob = SharePeer(id: "0123456789abcdef0123", name: "Bob Mac", trust: .friend)
+    log.add(ShareNote(mine: false, at: Date(), event: .missed, state: .received), with: bob, unread: true)
+    log.add(ShareNote(mine: true, at: Date(), event: .call, secs: 72, state: .sent), with: bob)
+    check(log.unread == 1 && log.queued.isEmpty, "a missed call counts as unread, and is never sent again by itself")
+    let f = dir.appendingPathComponent("calls.json")
+    try? log.save(f)
+    check(ShareChatLog.load(f) == log, "pings and calls are kept with the messages")
 }
 
 // MARK: Names, addresses, time

@@ -10,6 +10,8 @@ import CryptoKit
     private let hub = ShareHub()
     /// Words between buddies, on the same port and with the same rules for who may.
     let messages: BuddyMessages
+    /// Pings and voice calls, on the same port, between your own Macs and trusted friends.
+    let calls: BuddyCalls
     private let sheet = ShareSheet()
     private var window: BesidePanel<ShareSheetView>?
     private var watching: AnyCancellable?, resizing = false
@@ -26,6 +28,8 @@ import CryptoKit
     init(company: BuddyCompany) {
         self.company = company
         messages = BuddyMessages(company: company, hub: hub)
+        calls = BuddyCalls(company: company, hub: hub, messages: messages)
+        messages.calls = calls
         sheet.owner = self
         hub.decide = { [weak self] o, p in await self?.ask(o, from: p) ?? false }
         hub.progress = { [weak self] o, n in Task { @MainActor in self?.receiving(o, n) } }
@@ -39,7 +43,7 @@ import CryptoKit
         }
         hub.react = { [weak messages] ref, e, p in await messages?.reacted(ref, e, p) ?? false }
         hub.refresh()
-        company.follow = { [weak self] in self?.place() }
+        company.follow = { [weak self] in self?.place(); self?.calls.place() }
         // The sheet grows and shrinks with what it says, and stays beside the buddy.
         watching = sheet.objectWillChange.sink { [weak self] _ in
             guard let self, !self.resizing else { return }
@@ -52,6 +56,7 @@ import CryptoKit
         for t in [scan, measure, sending] { t?.cancel() }
         drop()
         answer?(false); answer = nil
+        calls.stop()
         messages.stop()
         hub.shutdown()
         window?.close(); window = nil
@@ -98,6 +103,8 @@ import CryptoKit
         window?.orderFrontRegardless()
     }
     private func hide() { window?.orderOut(nil) }
+    /// Where the sheet stands, while it is up.
+    var frame: CGRect? { window?.isVisible == true ? window?.frame : nil }
 
     private func resize() {
         guard let w = window else { return }

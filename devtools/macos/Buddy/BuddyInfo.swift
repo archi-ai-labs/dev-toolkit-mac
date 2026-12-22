@@ -153,6 +153,17 @@ enum BesidePlace {
         let left = min(b.minX, near?.minX ?? b.minX) - s.width - 4, x = left >= area.minX + 8 ? left : max(b.maxX, near?.maxX ?? b.maxX) + 4
         return (CGRect(x: x, y: y, width: s.width, height: s.height), nil)
     }
+    /// Where a card goes when other windows already stand by the buddy: `at` when that is free, else over, under, left or
+    /// right of the one in the way, the nearest that fits.
+    static func clear(_ s: CGSize, at: CGPoint, of others: [CGRect], area: CGRect) -> CGPoint {
+        func free(_ p: CGPoint) -> Bool { let r = CGRect(origin: p, size: s); return area.contains(r) && !others.contains { $0.intersects(r) } }
+        if free(at) { return at }
+        let spots = others.flatMap { o in
+            [CGPoint(x: at.x, y: o.maxY + 8), CGPoint(x: at.x, y: o.minY - s.height - 8), CGPoint(x: o.minX - s.width - 8, y: at.y), CGPoint(x: o.maxX + 8, y: at.y)]
+                .map { CGPoint(x: clamp($0.x, area.minX + 8, area.maxX - s.width - 8), y: clamp($0.y, area.minY + 8, area.maxY - s.height - 8)) }
+        }
+        return spots.filter(free).min { hypot($0.x - at.x, $0.y - at.y) < hypot($1.x - at.x, $1.y - at.y) } ?? at
+    }
     /// Left of the buddy and of its strip, or right of them when there is no room.
     static func chat(_ s: CGSize, buddy b: CGRect, strip: CGRect?, area: CGRect) -> CGPoint {
         let y = clamp(b.minY + 12, area.minY + 8, area.maxY - s.height - 8)

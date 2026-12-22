@@ -931,6 +931,16 @@ do {
 
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
     let late = cal.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 23, minute: 30))!
+    // A ping or a call from another buddy: silent when you asked for quiet, focus, or present.
+    let plain = BuddyMoment(now: 1000); var there = plain; there.presenting = true
+    var hu = BuddyManners(level: .balanced)
+    check(!hu.hushed(plain) && hu.hushed(there) && BuddyManners(level: .quiet).hushed(plain), "a call rings, but not while presenting or always quiet")
+    hu.focus(until: 1100); check(hu.hushed(plain), "a call does not ring while focusing")
+    hu.focus(until: 0); hu.snooze(until: 1100); check(hu.hushed(plain) && !hu.hushed(BuddyMoment(now: 1200)), "nor while quiet, until that ends")
+    let scr = CGRect(x: 0, y: 0, width: 1440, height: 900), sheet = CGRect(x: 1000, y: 300, width: 280, height: 300), size = CGSize(width: 280, height: 130)
+    check(BesidePlace.clear(size, at: CGPoint(x: 1000, y: 700), of: [sheet], area: scr) == CGPoint(x: 1000, y: 700), "the call card stays by the buddy when nothing is in the way")
+    let moved = CGRect(origin: BesidePlace.clear(size, at: CGPoint(x: 1000, y: 310), of: [sheet], area: scr), size: size)
+    check(!moved.intersects(sheet) && scr.contains(moved), "and steps clear of the share sheet")
     let morning = BuddyManners.tomorrowMorning(late, cal)
     check(cal.dateComponents([.day, .hour, .minute], from: morning) == DateComponents(day: 18, hour: 8, minute: 0), "Im tới sáng mai: 8 giờ sáng hôm sau")
 }

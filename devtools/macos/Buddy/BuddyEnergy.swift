@@ -153,6 +153,10 @@ struct BuddyManners: Equatable {
         }
     }
 
+    /// You asked for quiet, are focusing, or others may be looking: a ping or a call from another buddy leaves a mark
+    /// and makes no sound (BuddyCalls).
+    func hushed(_ m: BuddyMoment) -> Bool { level == .quiet || snoozed > m.now || focus > m.now || m.presenting }
+
     /// It was said. Only words count against the gap and the budget; a face or a small sign does not.
     mutating func said(_ c: BuddyCue, _ form: Form, now: Double) {
         guard form == .bubble else { return }

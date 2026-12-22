@@ -195,13 +195,17 @@ enum ShareTalk {
         var message: @Sendable (String, String?, SharePeer) async -> Heard = { _, _, _ in .refused }
         /// A reaction to one of this Mac's messages: true when taken.
         var react: @Sendable (String, String, SharePeer) async -> Bool = { _, _, _ in false }
+        /// A ping: what became of it.
+        var nudge: @Sendable (SharePeer) async -> Nudged = { _ in .friend }
+        /// A call: takes the connection over until the call ends.
+        var call: @Sendable (ShareChannel, SharePeer) async -> Void = { ch, _ in try? await ch.say(ShareMsg(t: "no", why: "friend")) }
     }
 
     /// What became of a message: shown, held until the person lets that Mac write, or turned down.
     enum Heard: Sendable { case taken, waiting, refused }
 
-    /// After the key: answers pings, takes filler for the measurement, then one offer or one message. Returns the saved
-    /// file, or nil when the person said no or it was a message.
+    /// After the key: answers pings, takes filler for the measurement, then one offer, message, ping or call. Returns
+    /// the saved file, or nil when the person said no or it was anything else.
     static func receive(_ ch: ShareChannel, from peer: SharePeer, inbox: Inbox) async throws -> URL? {
         var filler = 0
         while true {
@@ -210,10 +214,19 @@ enum ShareTalk {
             case .filler:
                 filler += body.count
                 guard filler <= ShareWire.probeMax else { throw ShareError.tooBig }
-            case .data: throw ShareError.garbled
+            case .data, .voice: throw ShareError.garbled
             case .msg:
                 guard let m = ShareMsg.read(body, max: ShareWire.msgMax) else { throw ShareError.garbled }
-                if m.t == "ping" { try await ch.say(ShareMsg(t: "pong")); continue }
+                if m.t == "ping" { try await ch.say(ShareMsg(t: "pong", v: ShareWire.calls)); continue }
+                if m.t == "nudge" {
+                    switch await inbox.nudge(peer) {
+                    case .shown: try await ch.say(ShareMsg(t: "ok"))
+                    case .quiet: try await ch.say(ShareMsg(t: "ok", why: "quiet"))
+                    case let no: try await ch.say(ShareMsg(t: "no", why: no.rawValue))
+                    }
+                    return nil
+                }
+                if m.t == "call" { await inbox.call(ch, peer); return nil }
                 if m.t == "say" {
                     let text = ShareText.clean(m.text ?? "")
                     guard !text.isEmpty else { throw ShareError.garbled }

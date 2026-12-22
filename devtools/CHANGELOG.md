@@ -7,6 +7,29 @@ Notable changes to **Dev Buddy**, the macOS menu bar app in `devtools/`. Release
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Ping another buddy.** The wave button in Messages, beside each friend and in each conversation,
+  makes the other buddy look up and sound once. You see that it arrived and how long the round trip
+  took, or why it did not arrive.
+- **Voice calls between buddies.** The phone button calls your own Macs on Tailscale and your trusted
+  friends. The other Mac rings for 40 seconds and shows who calls, with **Answer** and **Decline**.
+  During a call a card beside the buddy shows whether your microphone is on, with a bar that moves
+  with your voice, and lets you turn it off or hang up.
+- Pings, calls and missed calls stay in the conversation for 7 days, like messages.
+
+### Safety
+
+- Only your own Macs and trusted friends can ping or call you. A call is never answered by itself, and
+  the microphone opens only after someone answers. macOS asks for the microphone on the first call.
+- Voice goes straight to the other Mac, sealed like files and messages. Nothing is recorded.
+- While the buddy is on Quiet, a focus timer runs or you are presenting, nothing sounds or shows. The
+  caller hears that you are busy, and you find the ping or missed call in Messages.
+- Each Mac can ping once every 30 seconds and call 4 times in 5 minutes.
+- Both Macs need this version. An older one is recognised, and you are told to update it.
+
 ## [1.28.0] — 2026-12-22
 
 Message your other Macs and friends on the LAN, send files in one keystroke, and see how much room

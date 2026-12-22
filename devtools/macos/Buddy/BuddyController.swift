@@ -1422,6 +1422,10 @@ final class SavedMemory: AgentMemory {
         }
         s.messages.onOpen = { [weak self] in if self?.talk?.isVisible == true { self?.closeChat() } }
         s.messages.spot = { [weak self] size in self?.chatSpot(size) }
+        s.calls.avoid = { [weak self, weak s] in
+            [s?.frame, s?.messages.frame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 }
+        }
+        s.calls.onTalking = { [weak c] in c?.voice.shutDown() }
         share = s
         c.remind = { [weak l] in l?.remind($0) }
         c.onFocus = { [weak l] in l?.focus(minutes: $0) }
@@ -1587,7 +1591,8 @@ final class SavedMemory: AgentMemory {
 
     /// The key went down: the chat comes up on its talking screen and listens until the key is let go.
     private func holdToTalk() {
-        guard let chat, chat.run == nil, !chat.busy, !chat.voice.flow.listening, chat.ready else { return }
+        // In a call the key does nothing: what you say goes to the other Mac.
+        guard let chat, chat.run == nil, !chat.busy, !chat.voice.flow.listening, chat.ready, share?.calls.live != true else { return }
         chat.choosing = false
         if chat.free { chat.mode = .talk }
         if talk?.isVisible != true { showChat(focus: true) }

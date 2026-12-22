@@ -16,6 +16,8 @@ enum ShareWire {
     static let port: UInt16 = 47820
     static let service = "_devbuddy._tcp"
     static let version = 1
+    /// Said in "pong" from 1.29 on: this Mac knows pings and calls (ShareCall.swift). Older ones say nothing.
+    static let calls = 2
     /// Before both sides proved the key: small JSON only.
     static let plainMax = 4096
     /// A piece of a file.
@@ -79,7 +81,7 @@ struct ShareMsg: Codable, Equatable {
 }
 
 /// What a sealed frame carries.
-enum ShareKind: UInt8 { case msg = 0, data = 1, filler = 2 }
+enum ShareKind: UInt8 { case msg = 0, data = 1, filler = 2, voice = 3 }
 
 enum ShareError: Error, Equatable {
     case closed, timeout, tooBig, garbled, sealBroken
@@ -90,6 +92,8 @@ enum ShareError: Error, Equatable {
     /// The file arrived different from what was sent.
     case damaged
     case cancelled
+    /// An older Dev Buddy, without what was asked of it.
+    case old
 }
 
 /// The keys of one connection, after both sides proved the paired key.
