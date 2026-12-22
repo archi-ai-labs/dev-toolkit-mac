@@ -100,7 +100,7 @@ function Shell() {
 function setup(opts: { data?: AppData; draft?: BreakDraft | null; stack?: string[]; state?: Record<string, unknown> } = {}) {
   useAppStore.setState({ status: 'ready', profile: 'real', data: opts.data ?? day(), undo: null, saveState: 'idle' });
   useBreakDraftStore.setState({ draft: opts.draft ?? null });
-  const [first = '/', ...rest] = opts.stack ?? ['/'];
+  const [first = '/day', ...rest] = opts.stack ?? ['/day'];
   const lastState = (depth: number, isLast: boolean) => ({ nepDepth: depth, ...(isLast ? opts.state : {}) });
   window.history.replaceState(lastState(0, rest.length === 0), '', `#${first}`);
   rest.forEach((p, i) => window.history.pushState(lastState(i + 1, i === rest.length - 1), '', `#${p}`));
@@ -148,7 +148,7 @@ afterEach(() => {
 
 describe('starting the wizard', () => {
   it('pushes the cue step with the opener as wizardBase and a fresh draft', async () => {
-    setup({ stack: ['/', '/entry/e2'] });
+    setup({ stack: ['/day', '/entry/e2'] });
     await click('start-e2');
     expect(hash()).toBe('/break/new/e2/cue');
     expect(navState()).toMatchObject({ nepDepth: 2, wizardBase: 1 });
@@ -160,7 +160,7 @@ describe('starting the wizard', () => {
   });
 
   it('reuses the draft for the same entry, so going back from step 1 loses nothing', async () => {
-    setup({ stack: ['/', '/entry/e2'] });
+    setup({ stack: ['/day', '/entry/e2'] });
     await click('start-e2');
     await click(b.cue.feelings.tired);
     await click(copy.common.back);
@@ -208,7 +208,7 @@ describe('starting the wizard', () => {
 
 describe('BW-cue', () => {
   it('prefills the entry just before, and Đổi lists only earlier entries, nearest first', async () => {
-    setup({ stack: ['/', '/entry/e2'] });
+    setup({ stack: ['/day', '/entry/e2'] });
     await click('start-e2');
     expect(screen.getByText('Ngay trước: Chuông báo thức reo, 06:30, ở phòng ngủ')).toBeInTheDocument();
     await click(b.cue.change);
@@ -262,7 +262,7 @@ describe('BW-cue', () => {
   });
 
   it('Tiếp is always enabled and pushes the levers step with the same wizardBase', async () => {
-    setup({ stack: ['/', '/entry/e2'] });
+    setup({ stack: ['/day', '/entry/e2'] });
     await click('start-e2');
     await click(b.next);
     expect(hash()).toBe('/break/new/e2/levers');
@@ -274,7 +274,7 @@ describe('BW-cue', () => {
 
 describe('BW-levers', () => {
   async function toLevers(entry: 'e2' | 'e4' = 'e2') {
-    setup({ stack: ['/', `/entry/${entry}`] });
+    setup({ stack: ['/day', `/entry/${entry}`] });
     await click(`start-${entry}`);
     await click(b.next);
   }
@@ -369,7 +369,7 @@ describe('BW-levers', () => {
   });
 
   it('coming back shows what was chosen, own texts included', async () => {
-    setup({ draft: readyDraft({ block: ['Đưa điện thoại cho người nhà giữ'] }), stack: ['/', '/break/new/e2/levers'], state: { wizardBase: 0 } });
+    setup({ draft: readyDraft({ block: ['Đưa điện thoại cho người nhà giữ'] }), stack: ['/day', '/break/new/e2/levers'], state: { wizardBase: 0 } });
     expect(screen.getByRole('checkbox', { name: b.suggest.hide.phone[0] })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Đưa điện thoại cho người nhà giữ' })).toBeChecked();
   });
@@ -377,7 +377,7 @@ describe('BW-levers', () => {
 
 describe('BW-review', () => {
   const review = (over: Partial<BreakDraft> = {}, data?: AppData) =>
-    setup({ data, draft: readyDraft(over), stack: ['/', '/entry/e2', '/break/new/e2/cue', '/break/new/e2/levers', '/break/new/e2/review'], state: { wizardBase: 1 } });
+    setup({ data, draft: readyDraft(over), stack: ['/day', '/entry/e2', '/break/new/e2/cue', '/break/new/e2/levers', '/break/new/e2/review'], state: { wizardBase: 1 } });
 
   it('shows the plan card, defaults identity to "Chưa rõ, để sau" and the statement to iAmNot', () => {
     review();
@@ -464,7 +464,7 @@ describe('BW-review', () => {
     });
     expect(p.invisible.map((t) => t.text)).toEqual(['Chuyển cục sạc ra khỏi phòng ngủ']);
     expect(draft()).toBeNull();
-    expect(hash()).toBe('/');
+    expect(hash()).toBe('/day');
     // The wizard steps are gone: the base (the entry sheet, depth 1) was replaced by Ngày.
     expect(navState().nepDepth).toBe(1);
     expect(useUIStore.getState().planStarted).toEqual({ entryId: 'e2' });
@@ -483,7 +483,7 @@ describe('BW-review', () => {
     await click(b.review.start);
     await settle();
     expect(plans()).toHaveLength(1);
-    expect(hash()).toBe('/');
+    expect(hash()).toBe('/day');
   });
 
   it('a plan started for the entry elsewhere (another tab) sends the wizard to it', async () => {
@@ -508,7 +508,7 @@ describe('BW-review', () => {
 
 describe('Đóng and history', () => {
   it('without content, Đóng leaves at once and the draft goes', async () => {
-    setup({ stack: ['/', '/entry/e2'] });
+    setup({ stack: ['/day', '/entry/e2'] });
     await click('start-e2');
     await click(b.next);
     await click(copy.common.close);
@@ -520,7 +520,7 @@ describe('Đóng and history', () => {
   });
 
   it('with content, Đóng asks; Làm tiếp stays, Bỏ unwinds to the base and clears', async () => {
-    setup({ stack: ['/', '/entry/e2'] });
+    setup({ stack: ['/day', '/entry/e2'] });
     await click('start-e2');
     await click(b.next);
     await userEvent.click(screen.getByRole('checkbox', { name: b.suggest.hide.phone[0] }));
@@ -541,7 +541,7 @@ describe('Đóng and history', () => {
   });
 
   it('Quay lại goes back one step; on step 1 it returns to where the wizard was opened', async () => {
-    setup({ stack: ['/', '/break/pick'] });
+    setup({ stack: ['/day', '/break/pick'] });
     await userEvent.click(screen.getByRole('button', { name: new RegExp(PHONE) }));
     await click(b.next);
     await click(copy.common.back);
@@ -553,7 +553,7 @@ describe('Đóng and history', () => {
   });
 
   it('browser back walks the steps', async () => {
-    setup({ stack: ['/', '/entry/e2'] });
+    setup({ stack: ['/day', '/entry/e2'] });
     await click('start-e2');
     await click(b.next);
     await historyBack();
@@ -562,14 +562,14 @@ describe('Đóng and history', () => {
   });
 
   it('a reload (no draft) on the levers step lands on the entry sheet it was opened from', async () => {
-    setup({ stack: ['/', '/entry/e2', '/break/new/e2/cue', '/break/new/e2/levers'], state: { wizardBase: 1 } });
+    setup({ stack: ['/day', '/entry/e2', '/break/new/e2/cue', '/break/new/e2/levers'], state: { wizardBase: 1 } });
     await settle();
     expect(hash()).toBe('/entry/e2');
     expect(navState().nepDepth).toBe(1);
   });
 
   it('opened from B0, a reload unwinds to B0 and pushes the entry sheet over it', async () => {
-    setup({ stack: ['/', '/break/pick', '/break/new/e2/cue', '/break/new/e2/levers'], state: { wizardBase: 1 } });
+    setup({ stack: ['/day', '/break/pick', '/break/new/e2/cue', '/break/new/e2/levers'], state: { wizardBase: 1 } });
     await settle();
     expect(hash()).toBe('/entry/e2');
     expect(navState().nepDepth).toBe(2);
@@ -594,12 +594,12 @@ describe('Đóng and history', () => {
 
 describe('wizard guards', () => {
   const at = (path: string, data?: AppData, d: BreakDraft | null = readyDraft()) =>
-    setup({ data, draft: d, stack: ['/', path], state: { wizardBase: 0 } });
+    setup({ data, draft: d, stack: ['/day', path], state: { wizardBase: 0 } });
 
   it('an unknown entry goes to Ngày', async () => {
     at('/break/new/nope/cue');
     await settle();
-    expect(hash()).toBe('/');
+    expect(hash()).toBe('/day');
   });
 
   it('an archived entry goes to Ngày', async () => {
@@ -607,7 +607,7 @@ describe('wizard guards', () => {
     data.entries.e2 = { ...data.entries.e2!, archivedAt: '2026-10-21T00:00:00.000Z' };
     at('/break/new/e2/cue', data);
     await settle();
-    expect(hash()).toBe('/');
+    expect(hash()).toBe('/day');
   });
 
   it('an entry with a live plan opens that plan', async () => {
@@ -646,7 +646,7 @@ describe('B0 Chọn việc muốn bớt', () => {
   });
 
   it('a row with a live plan opens it; another row starts the wizard with B0 as its base', async () => {
-    setup({ data: day({ breakPlans: byId(livePlan('p1')) }), stack: ['/', '/break/pick'] });
+    setup({ data: day({ breakPlans: byId(livePlan('p1')) }), stack: ['/day', '/break/pick'] });
     await userEvent.click(screen.getByRole('button', { name: new RegExp(VIDEO) }));
     expect(hash()).toBe('/break/p1');
     await historyBack();
@@ -680,13 +680,13 @@ describe('B2 edit one part', () => {
       ...over,
     });
   const edit = (part: string, over: Partial<BreakPlan> = {}, data?: AppData) =>
-    setup({ data: data ?? day({ breakPlans: byId(p1(over)) }), stack: ['/', '/break/p1', `/break/p1/edit/${part}`] });
+    setup({ data: data ?? day({ breakPlans: byId(p1(over)) }), stack: ['/day', '/break/p1', `/break/p1/edit/${part}`] });
   const saved = () => store().breakPlans.p1!;
 
   it('an unknown plan goes to Ngày', async () => {
-    setup({ stack: ['/', '/break/zzz/edit/hide'] });
+    setup({ stack: ['/day', '/break/zzz/edit/hide'] });
     await settle();
-    expect(hash()).toBe('/');
+    expect(hash()).toBe('/day');
   });
 
   it('an ended plan goes to its sheet', async () => {
@@ -812,7 +812,7 @@ describe('B2 edit one part', () => {
 describe('replacement hand-off', () => {
   it('starts the habit wizard anchored above the entry, with the plan and its identity', async () => {
     const data = day({ breakPlans: byId(plan('p1', { entryId: 'e2', identityId: 'i1', cue: { precedingEntryId: 'alarm', feelings: [] } })) });
-    setup({ data, stack: ['/', '/break/p1'] });
+    setup({ data, stack: ['/day', '/break/p1'] });
     await click('replace-p1');
     const d = useDraftStore.getState().draft;
     expect(d).toMatchObject({ mode: 'create', breakPlanId: 'p1', anchor: { type: 'entry', id: 'alarm' }, identity: { existingId: 'i1' } });
@@ -856,7 +856,7 @@ describe('the update toast', () => {
 describe('in the app', () => {
   it('the shortest path from the row to a saved plan is 6 taps', async () => {
     useAppStore.setState({ status: 'ready', profile: 'real', data: day(), undo: null, saveState: 'idle', storageKind: 'indexeddb' });
-    window.history.replaceState({ nepDepth: 0 }, '', '#/');
+    window.history.replaceState({ nepDepth: 0 }, '', '#/day');
     renderApp();
     await userEvent.click(screen.getAllByRole('button', { name: new RegExp(`^06:32, ${PHONE}`) })[0]!); // 1
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: b.start })); // 2
@@ -866,7 +866,7 @@ describe('in the app', () => {
     await click(b.next); // 5
     await click(b.review.start); // 6
     await settle();
-    expect(hash()).toBe('/');
+    expect(hash()).toBe('/day');
     expect(plans()).toHaveLength(1);
     expect(toast()?.text).toBe(b.review.started(PHONE));
   });

@@ -4,7 +4,7 @@ import { placePhrase } from '../sentences';
 export const breakPlan = {
   // ----- start: entry sheet, pick screen -----
   start: 'Bớt việc này',
-  startHint: 'Không cần bỏ ngay. Nếp giúp bạn đổi vài thứ quanh việc này để nó khó xảy ra hơn.',
+  startHint: 'Không cần bỏ ngay. Dev Buddy giúp bạn đổi vài thứ quanh việc này để nó khó xảy ra hơn.',
   live: (n: number) => `Đang bớt việc này. Đã tránh ${n} lần.`,
   open: 'Xem kế hoạch bớt',
   previous: (n: number) => `Kế hoạch trước: đã tránh ${n} lần`,
@@ -305,7 +305,7 @@ export const breakPlan = {
     partner: (name: string) => `Người cùng giữ cam kết: ${name}.`,
     sign: 'Ký tên: ________',
     signPartner: (name: string) => `${name} ký: ________`,
-    note: 'Nếp không tự gửi gì cho ai. Bạn chọn người nhận trong bảng chia sẻ của máy.',
+    note: 'Dev Buddy không tự gửi gì cho ai. Bạn chọn người nhận trong bảng chia sẻ của máy.',
     share: 'Chia sẻ',
     edit: 'Sửa',
     copied: 'Đã chép nội dung thẻ. Dán vào tin nhắn để gửi.',

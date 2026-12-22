@@ -17,6 +17,8 @@
   --color-danger: #A3312A;     /* "Thôi thói quen này" only (6.4:1 on sheet) */
   --color-attention: #F2B33D;  /* what still waits: unused tips on the habit and plan sheets (count, dot), the numbers in "Vì sao?", the backup "!" in Cài đặt, the waiting counts on Ngày */
   --color-on-attention: #1D1A2B;
+  --color-ok: #1F7A4A;         /* done, always with a ✓ (5.4:1 on sheet) */
+  --color-on-ok: #FFFFFF;
   --color-amber-text: #8A5300; /* missed-twice block only */
   --color-amber-bg: #FFF3DC;
   --color-scrim: rgb(29 26 43 / 0.22);
@@ -67,6 +69,29 @@
   --toast-success: #1F7A4A;
   --toast-error: #A3312A;
   --toast-on-tone: #FFFFFF;
+  /* Hôm nay's sky (features/home/HomeSky): the whole day from dawn to night in one picture, the same in every
+     theme. White text on it keeps 4.5:1 or more everywhere; the marks are green when done, amber when late. */
+  --scene-dawn: #7A5A86;
+  --scene-morning: #2F6491;
+  --scene-noon: #26588A;
+  --scene-dusk: #6A4A7C;
+  --scene-night: #1D1C44;
+  --scene-white: #FFFFFF;
+  --scene-hill-far: #1C3A5E;
+  --scene-hill: #142C47;
+  --scene-gone: #FFE7A6;
+  --scene-sun: #FFD25E;
+  --scene-moon: #E8E4FF;
+  --scene-roof: #E98F6B;
+  --scene-wall: #F4E9DC;
+  --scene-door: #8A5B48;
+  --scene-tree: #2B6A57;
+  --scene-trunk: #7A5A48;
+  --scene-mark: #13243C;
+  --scene-late: #FFC766;
+  --scene-on-late: #2A1A00;
+  --scene-done: #7BD6A2;
+  --scene-on-done: #0D2316;
   /* Onboarding drawings (features/onboarding/art): flat shapes, decorative only, never carrying text.
      The ink lines, the sun and the leaves keep their colours in both themes; the scenery and the rice
      grain (O3's Hạt nếp) follow the paper. */
@@ -192,6 +217,8 @@
     --color-danger: #F2A097;
     --color-attention: #F0B65C;
     --color-on-attention: #14121D;
+    --color-ok: #6FD39A;
+    --color-on-ok: #0D2316;
     --color-scrim: rgb(0 0 0 / 0.38);
     --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
     --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
@@ -273,6 +300,8 @@
   --color-danger: #F2A097;
   --color-attention: #F0B65C;
   --color-on-attention: #14121D;
+  --color-ok: #6FD39A;
+  --color-on-ok: #0D2316;
   --color-scrim: rgb(0 0 0 / 0.38);
   --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);

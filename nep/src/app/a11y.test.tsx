@@ -59,6 +59,7 @@ describe('id integrity', () => {
   const free = Object.values(demo.entries).find((e) => e.rating === '-' && !e.role && !plans.some((p) => p.entryId === e.id));
   const breakPaths = [
     '/',
+    '/day',
     '/break/pick',
     ...plans.flatMap((p) => [
       `/break/${p.id}`,
@@ -113,7 +114,7 @@ describe('id integrity', () => {
 
   it('the check-off toast with feel choices', async () => {
     resetStores(demo);
-    at('/', 0);
+    at('/day', 0);
     renderApp();
     await settle();
     fireEvent.click(screen.getByRole('button', { name: copy.today.checkLabel(H5) }));
@@ -125,7 +126,7 @@ describe('id integrity', () => {
 
   it('the habit sheet with its feel group open', async () => {
     resetStores(demo);
-    at('/', 0);
+    at('/day', 0);
     renderApp();
     await settle();
     fireEvent.click(screen.getByRole('button', { name: (name) => /^(Sau khi|Khi) /u.test(name) && name.endsWith(`: ${H5}`) }));

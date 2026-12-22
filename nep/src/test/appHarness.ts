@@ -38,6 +38,8 @@ export function resetStores(data: AppData, draft: HabitDraft | null = null): voi
   useDraftStore.setState({ draft, stash: null });
   useBreakDraftStore.setState({ draft: null });
   useUIStore.setState({
+    // These flows run over Cả ngày: a sheet opened by a link has the timeline under it.
+    dayBase: 'today',
     toast: null,
     confirm: null,
     insertion: null,

@@ -24,11 +24,14 @@ import { RunDiffScreen } from '../features/scorecard/RunDiff';
 import { ImportFlow } from '../features/settings/ImportFlow';
 import { ReminderScreen } from '../features/settings/ReminderScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
+import { HomeScreen } from '../features/home/HomeScreen';
+import type { TodaySheet } from '../features/today/DaySheets';
 import { TodayScreen } from '../features/today/TodayScreen';
 import { Wizard } from '../features/wizard/Wizard';
 import { applyTheme } from '../platform/env';
 import { writeThemeHint } from '../platform/kv';
 import { useAppStore } from '../store/appStore';
+import { setDayBase, useUIStore } from '../store/uiStore';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { AppShell } from './AppShell';
 import { isEntryPage, isHabitPage, isPlanPage, paths } from './routes';
@@ -100,28 +103,39 @@ function Routes() {
   // '/break/pick' is the B0 screen, not a plan sheet; '/break/:id/reflect' and '/contract' are screens.
   const planId = isPlan && plan.id !== 'pick' ? plan.id : isPlanSub && isPlanPage(planSub.page) ? planSub.id : undefined;
   const isPlanSheet = planId !== undefined;
+  // A sheet opens over the one of Hôm nay and Cả ngày that was last on screen.
+  const lastBase = useUIStore((s) => s.dayBase);
+  const base = location === paths.home ? 'home' : location === paths.today || location === paths.suggest ? 'today' : lastBase;
+  useEffect(() => setDayBase(base), [base]);
 
   if (step !== 'done') {
-    // Before onboarding is done, only the current step, the import flow and the method cards are reachable.
-    const free = location === paths.importFlow || location.startsWith(paths.about);
+    // Before onboarding is done, only Hôm nay (which leads to the current step, or to the buddy), Bản thân, Cài
+    // đặt, that step, the import flow and the method cards are reachable.
+    const free =
+      location === paths.home ||
+      location === paths.identities ||
+      location === paths.settings ||
+      location === paths.importFlow ||
+      location.startsWith(paths.about);
     if (!free && location !== STEP_ROUTE[step]) return <Redirect to={STEP_ROUTE[step]} replace />;
   } else if (location.startsWith('/onboarding')) {
     return <Redirect to={paths.today} replace />;
   }
 
-  // '/', '/entry/:id', '/habit/:id' (each with its pages), '/break/:id' and '/suggest' share one TodayScreen
-  // instance, so opening a sheet keeps the scroll.
-  if (location === paths.today || location === paths.suggest || entryId !== undefined || habitId !== undefined || isPlanSheet) {
-    const sheet = entryId !== undefined
-      ? { kind: 'entry' as const, id: entryId }
-      : habitId !== undefined
-        ? { kind: 'habit' as const, id: habitId }
-        : isPlanSheet
-          ? { kind: 'break' as const, id: planId }
-          : location === paths.suggest
-            ? { kind: 'suggest' as const }
-            : undefined;
-    return <TodayScreen sheet={sheet} />;
+  // '/', '/day', '/entry/:id', '/habit/:id' (each with its pages), '/break/:id' and '/suggest' share one instance of
+  // Hôm nay or of Cả ngày, so opening a sheet keeps the scroll.
+  if (location === paths.home || location === paths.today || location === paths.suggest || entryId !== undefined || habitId !== undefined || isPlanSheet) {
+    const sheet: TodaySheet | undefined =
+      entryId !== undefined
+        ? { kind: 'entry', id: entryId }
+        : habitId !== undefined
+          ? { kind: 'habit', id: habitId }
+          : isPlanSheet
+            ? { kind: 'break', id: planId }
+            : location === paths.suggest
+              ? { kind: 'suggest' }
+              : undefined;
+    return base === 'home' ? <HomeScreen sheet={sheet} /> : <TodayScreen sheet={sheet} />;
   }
 
   return (
@@ -155,7 +169,7 @@ function Routes() {
       <Route path={paths.rerunRate}>{() => <RatePass mode="rerun" />}</Route>
       <Route path="/scorecard/runs/:id">{(p: { id: string }) => <RunDiffScreen id={p.id} />}</Route>
       <Route>
-        <Redirect to={paths.today} replace />
+        <Redirect to={paths.home} replace />
       </Route>
     </Switch>
   );

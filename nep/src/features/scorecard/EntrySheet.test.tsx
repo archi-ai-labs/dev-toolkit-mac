@@ -271,7 +271,7 @@ describe('T1a entry sheet', () => {
 
   it('an unknown id goes back to the day', () => {
     const { location } = setup('nope');
-    expect(location.history?.at(-1)).toBe('/');
+    expect(location.history?.at(-1)).toBe('/day');
   });
 });
 

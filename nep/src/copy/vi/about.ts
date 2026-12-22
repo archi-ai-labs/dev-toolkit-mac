@@ -7,7 +7,7 @@ export const about = {
   title: 'Về phương pháp',
   /** Footer of the card list, and the last line of Cài đặt. */
   credit:
-    'Nếp dựa trên các ý tưởng trong sách Atomic Habits của James Clear, bản tiếng Việt là “Thay đổi tí hon, hiệu quả bất ngờ”. Nội dung được viết lại theo cách hiểu riêng, không trích nguyên văn.',
+    'Dev Buddy dựa trên các ý tưởng trong sách Atomic Habits của James Clear, bản tiếng Việt là “Thay đổi tí hon, hiệu quả bất ngờ”. Nội dung được viết lại theo cách hiểu riêng, không trích nguyên văn.',
 
   cards: {
     nhin: {
@@ -16,7 +16,7 @@ export const about = {
     },
     phieu: {
       title: 'Mỗi lần làm là một phiếu bầu',
-      body: 'Bạn không thành người đọc sách nhờ một lần đọc thật dài. Mỗi lần mở sách, dù chỉ một trang, là một phiếu bầu cho con người đó. Nếp vẽ mỗi phiếu thành một nét gạch, giống cách đếm phiếu khi bầu cử. Phiếu chỉ cộng thêm: một ngày không làm không xóa đi phiếu nào.',
+      body: 'Bạn không thành người đọc sách nhờ một lần đọc thật dài. Mỗi lần mở sách, dù chỉ một trang, là một phiếu bầu cho con người đó. Dev Buddy vẽ mỗi phiếu thành một nét gạch, giống cách đếm phiếu khi bầu cử. Phiếu chỉ cộng thêm: một ngày không làm không xóa đi phiếu nào.',
     },
     gan: {
       title: 'Gắn thói quen vào việc sẵn có',
@@ -28,7 +28,7 @@ export const about = {
     },
     'don-bay': {
       title: 'Cách để dễ giữ thói quen',
-      body: 'Một thói quen dễ giữ hơn khi nó dễ thấy, hấp dẫn, dễ làm và làm xong thấy thỏa mãn. Lấy việc đọc sách làm ví dụ: sách nằm sẵn trên bàn, đọc cùng một tách trà ngon, chỉ cần mở một trang và đọc xong thì gạch chân câu mình thích nhất. Mỗi thói quen trong Nếp có chỗ để ghi cả bốn điều này.',
+      body: 'Một thói quen dễ giữ hơn khi nó dễ thấy, hấp dẫn, dễ làm và làm xong thấy thỏa mãn. Lấy việc đọc sách làm ví dụ: sách nằm sẵn trên bàn, đọc cùng một tách trà ngon, chỉ cần mở một trang và đọc xong thì gạch chân câu mình thích nhất. Mỗi thói quen trong Dev Buddy có chỗ để ghi cả bốn điều này.',
     },
     'khong-lo-hai-lan': {
       title: 'Không để lỡ hai lần liền',

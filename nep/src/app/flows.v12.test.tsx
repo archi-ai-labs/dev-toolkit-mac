@@ -60,7 +60,7 @@ afterEach(() => {
 
 /** The demo as the device would build it at `now` (on its logical day), opened at `path` on a fresh
  *  history entry of depth 0. */
-async function openDemo(now: Date, path = '/'): Promise<AppData> {
+async function openDemo(now: Date, path = '/day'): Promise<AppData> {
   setFixedNow(now);
   const data = makeDemoData(logicalToday(now, DAY_START), newId, now.toISOString());
   resetStores(data);
@@ -303,7 +303,7 @@ describe('R1 over the demo on Monday 19/10 (SPEC §14.8 "Demo R1 on Monday")', (
     const data = await openFromNgay();
     const before = reflectHistory(data).length;
     await click(r.done);
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(depth()).toBe(0);
     expect(toast()?.text).toBe(r.saved);
     expect(store().weeklyReviews[WEEK]).toMatchObject({ week: WEEK });
@@ -321,7 +321,7 @@ describe('R1 over the demo on Monday 19/10 (SPEC §14.8 "Demo R1 on Monday")', (
   it('back without saving hides the Ngày offer for the week, and Bản thân still shows the top row', async () => {
     await openFromNgay();
     await click(copy.common.back);
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(offerOpen()).toBeNull();
     expect(store().progress.reviewDismissedWeek).toBe(WEEK);
     expect(store().weeklyReviews[WEEK]).toBeUndefined();
@@ -407,7 +407,7 @@ describe('the Scorecard re-run (SPEC §14.8 "Scorecard re-run")', () => {
     expect(h1()).toHaveFocus();
 
     await click(sr.diff.done);
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(depth()).toBe(0);
     expect(offerOpen()).toBeNull();
   });
@@ -619,7 +619,7 @@ describe('the feel question over the demo on Thursday (SPEC §14.8 "Feel rating"
     // The day's one ask stays used (progress.feelAskedOn), so H4 back on Ngày gets the plain toast.
     await goBack();
     await goBack();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     fireEvent.click(checkOf(H4));
     expect(toast()?.text).toBe(copy.today.logged(H4));
     expect(toast()?.choices).toBeUndefined();
@@ -628,7 +628,7 @@ describe('the feel question over the demo on Thursday (SPEC §14.8 "Feel rating"
     cleanup();
     setFixedNow(new Date(2026, 9, 23, 7, 40));
     resetStores(kept);
-    at('/', 0);
+    at('/day', 0);
     renderApp();
     await settle();
     fireEvent.click(checkOf('Rót nửa cốc nước'));
@@ -736,7 +736,7 @@ describe('a v2 document (SPEC §14.3 "What an existing v2 user gets")', () => {
     expect(store().habits).toEqual(byId(...Object.values(v3.habits)));
     expect(store().checkIns).toEqual(v3.checkIns);
 
-    at('/', 0);
+    at('/day', 0);
     renderApp();
     await settle();
     expect(button(copy.today.checkLabel(H1))).toBeInTheDocument();

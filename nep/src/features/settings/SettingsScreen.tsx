@@ -397,7 +397,7 @@ function DemoRow() {
     setBusy(true);
     try {
       await switchProfile(demo ? 'real' : 'demo');
-      go(paths.today);
+      go(paths.home);
     } catch {
       showToast({ text: t.demo.failed, tone: 'error' });
     } finally {

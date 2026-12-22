@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRoute } from 'wouter';
-import { depthNow, HABIT_PAGES, isHabitPage, navState, paths, useNav, type HabitPage } from '../../app/routes';
+import { basePath, depthNow, HABIT_PAGES, isHabitPage, navState, paths, useNav, type HabitPage } from '../../app/routes';
 import { capitalizeFirst, cueLead } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { autoIcon } from '../../domain/activityIcon';
@@ -74,7 +74,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   // from this sheet closes it with back() and must not navigate a second time.
   const [retiredAtOpen] = useState(() => habit?.lifecycle === 'retired');
   useEffect(() => {
-    if (retiredAtOpen) go(paths.today, { replace: true });
+    if (retiredAtOpen) go(basePath(), { replace: true });
   }, [retiredAtOpen, go]);
 
   if (!habit || !stats || habit.lifecycle === 'retired') return null;

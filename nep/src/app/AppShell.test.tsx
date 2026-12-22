@@ -10,6 +10,7 @@ import { AppShell } from './AppShell';
 const page = { scrollTop: 0 };
 beforeEach(() => {
   page.scrollTop = 0;
+  useUIStore.setState({ dayBase: 'today' });
   Object.defineProperty(document, 'scrollingElement', { configurable: true, get: () => page });
 });
 afterEach(() => {
@@ -39,11 +40,11 @@ describe('AppShell today group', () => {
   });
 
   it('keeps the timeline scroll when the suggestions sheet opens and closes', () => {
-    const location = renderAt('/');
+    const location = renderAt('/day');
     page.scrollTop = 640;
     act(() => location.navigate('/suggest'));
     expect(page.scrollTop).toBe(640);
-    act(() => location.navigate('/'));
+    act(() => location.navigate('/day'));
     expect(page.scrollTop).toBe(640);
   });
 
@@ -55,19 +56,19 @@ describe('AppShell today group', () => {
   });
 
   it('treats the plan sheet as part of Ngày: tab bar shown, Ngày current, scroll kept', () => {
-    const location = renderAt('/');
+    const location = renderAt('/day');
     page.scrollTop = 640;
     act(() => location.navigate('/break/p1'));
     expect(page.scrollTop).toBe(640);
     expect(screen.getByRole('navigation')).toBeInTheDocument();
     expect(todayTab()).toHaveAttribute('aria-current', 'page');
-    act(() => location.navigate('/'));
+    act(() => location.navigate('/day'));
     expect(page.scrollTop).toBe(640);
   });
 
   it('starts the break screens at the top, with no tab bar', () => {
     for (const path of ['/break/pick', '/break/new/e1/cue', '/break/p1/reflect', '/break/p1/edit/hide', '/break/p1/contract']) {
-      const location = renderAt('/');
+      const location = renderAt('/day');
       page.scrollTop = 640;
       act(() => location.navigate(path));
       expect(page.scrollTop).toBe(0);
@@ -82,18 +83,18 @@ describe('AppShell today group', () => {
   });
 
   it('Ngày tapped on Ngày asks the day to move (todayJump), and stays on \'/\'', () => {
-    const location = renderAt('/');
+    const location = renderAt('/day');
     const before = useUIStore.getState().todayJump;
     fireEvent.click(todayTab());
     expect(useUIStore.getState().todayJump).toBe(before + 1);
-    expect(location.history).toEqual(['/']);
+    expect(location.history).toEqual(['/day']);
   });
 
   it('Ngày tapped elsewhere goes to \'/\' and asks nothing', () => {
     const location = renderAt('/settings');
     const before = useUIStore.getState().todayJump;
     fireEvent.click(todayTab());
-    expect(location.history?.at(-1)).toBe('/');
+    expect(location.history?.at(-1)).toBe('/day');
     expect(useUIStore.getState().todayJump).toBe(before);
   });
 });
@@ -127,14 +128,14 @@ describe('AppShell when a screen fails to render', () => {
   });
 
   it('keeps the tab bar under the fallback, so the installed app opened on a broken Ngày is not stuck', () => {
-    renderFailingAt('/');
+    renderFailingAt('/day');
     expect(fallbackTitle()).toBeInTheDocument();
     expect(screen.getByRole('navigation')).toBeInTheDocument();
     expect(todayTab()).toHaveAttribute('aria-current', 'page');
   });
 
   it('a tab tap leaves the failed screen and clears the error', () => {
-    const location = renderFailingAt('/');
+    const location = renderFailingAt('/day');
     crash.on = false;
     fireEvent.click(screen.getByRole('link', { name: vi.common.tabs.identities }));
     expect(location.history?.at(-1)).toBe('/identities');
@@ -143,7 +144,7 @@ describe('AppShell when a screen fails to render', () => {
   });
 
   it('"Mở Cài đặt" opens Cài đặt, with the tab bar', () => {
-    const location = renderFailingAt('/');
+    const location = renderFailingAt('/day');
     crash.on = false;
     fireEvent.click(screen.getByRole('button', { name: vi.status.errorBoundary.openSettings }));
     expect(location.history).toEqual(['/settings']);
@@ -154,7 +155,7 @@ describe('AppShell when a screen fails to render', () => {
 
 describe('AppShell hosts', () => {
   it('renders confirms requested with askConfirm', () => {
-    renderAt('/');
+    renderAt('/day');
     act(() => {
       askConfirm({ title: vi.common.cancel, actions: [{ label: vi.common.keep, onClick: () => {} }] });
     });

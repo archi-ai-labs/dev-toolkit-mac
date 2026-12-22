@@ -43,7 +43,7 @@ beforeEach(() => {
   useUIStore.setState({ toast: null, insertion: null, expandedRuns: new Set() });
   // Ngày reached from Cài đặt.
   window.history.replaceState({ nepDepth: 0 }, '', '#/settings');
-  window.history.pushState({ nepDepth: 1 }, '', '#/');
+  window.history.pushState({ nepDepth: 1 }, '', '#/day');
 });
 afterEach(() => setFixedNow(null));
 
@@ -57,14 +57,14 @@ describe('"+ Thói quen" on a day with no habit yet', () => {
     expect(useDraftStore.getState().draft?.anchor).toEqual({ type: 'entry', id: 'e1' });
 
     await goBack(60);
-    expect(hash()).toBe('/');
+    expect(hash()).toBe('/day');
   });
 
-  it('replaces the old #/suggest link with #/', async () => {
+  it('replaces the old #/suggest link with #/day', async () => {
     window.history.replaceState({ nepDepth: 1 }, '', '#/suggest');
     renderApp();
     await settle();
-    expect(hash()).toBe('/');
+    expect(hash()).toBe('/day');
     expect(document.querySelector('dialog[open]')).toBeNull();
     // Replaced, not pushed: back leaves Ngày.
     await goBack();

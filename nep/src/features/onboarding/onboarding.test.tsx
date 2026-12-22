@@ -712,7 +712,7 @@ describe('O5 summary', () => {
     await user.click(screen.getByRole('button', { name: t.summary.seeDay }));
     expect(data().progress.onboardingStep).toBe('done');
     expect(data().progress.firstHabitPromptAt).toBeDefined();
-    expect(location.history.at(-1)).toBe('/');
+    expect(location.history.at(-1)).toBe('/day');
   });
 
   it('finishes onboarding before starting the wizard from a suggestion', async () => {
@@ -787,7 +787,7 @@ describe('O5 summary', () => {
     expect(row).toHaveAccessibleDescription(t.summary.cutDownNames('A, C', 0));
     await user.click(row);
     expect(data().progress.onboardingStep).toBe('done');
-    expect(location.history?.slice(-2)).toEqual(['/', '/break/pick']);
+    expect(location.history?.slice(-2)).toEqual(['/day', '/break/pick']);
   });
 
   it('starts the plan straight away for a single − entry', async () => {
@@ -798,7 +798,7 @@ describe('O5 summary', () => {
     const b = sortedEntries(data().entries).find((e) => e.label === 'B');
     await user.click(screen.getByRole('button', { name: t.summary.cutDown }));
     expect(data().progress.onboardingStep).toBe('done');
-    expect(location.history?.slice(-2)).toEqual(['/', `/break/new/${b?.id}/cue`]);
+    expect(location.history?.slice(-2)).toEqual(['/day', `/break/new/${b?.id}/cue`]);
   });
 
   it('counts the rest in the names line from the fourth − entry on', () => {
@@ -824,7 +824,7 @@ describe('O5 summary', () => {
     expect(screen.getByRole('button', { name: t.summary.seeDay }).className).toMatch(/primary/);
     await user.click(screen.getByRole('button', { name: t.summary.editDay }));
     expect(data().progress.onboardingStep).toBe('done');
-    expect(location.history?.slice(-2)).toEqual(['/', '/edit-day']);
+    expect(location.history?.slice(-2)).toEqual(['/day', '/edit-day']);
   });
 });
 

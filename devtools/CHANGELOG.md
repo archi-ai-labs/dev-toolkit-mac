@@ -19,6 +19,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   During a call a card beside the buddy shows whether your microphone is on, with a bar that moves
   with your voice, and lets you turn it off or hang up.
 - Pings, calls and missed calls stay in the conversation for 7 days, like messages.
+- **Habits opens on today.** A picture of the day shows what is left, with each habit at its hour;
+  press one to tick it. Under it the list starts with what is late, and every habit shows its last
+  seven days. **Add with buddy** opens the chat with the first words typed. The full timeline is
+  still there, in the **Whole day** tab.
 
 ### Safety
 

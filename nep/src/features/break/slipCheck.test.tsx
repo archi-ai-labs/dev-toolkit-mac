@@ -56,7 +56,7 @@ describe('an avoidance logged between two slips', () => {
 describe('the replacement habit the check offers', () => {
   it('answers the check once the habit is created: the row no longer says the plan needs adjusting', async () => {
     resetStores(badDay([phonePlan({ events: [slip(addDays(TODAY, -1), 'vừa tắt báo thức'), slip(TODAY)] })]));
-    at('/');
+    at('/day');
     renderApp();
     await settle();
     fireEvent.click(within(phoneRow()).getByRole('button', { name: b.row.check }));
@@ -76,7 +76,7 @@ describe('the replacement habit the check offers', () => {
     await settle();
     click(copy.wizard.review.start);
     await settle(60);
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(store().breakPlans.p1?.replacementHabitId).toBeDefined();
     expect(store().breakPlans.p1?.slipCheckAckOn).toBe(TODAY);
     expect(within(phoneRow()).queryByRole('button', { name: b.row.check })).toBeNull();

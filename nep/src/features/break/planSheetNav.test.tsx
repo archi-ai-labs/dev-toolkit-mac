@@ -47,7 +47,7 @@ const inSheet = (name: string) => within(topDialog()).getByRole('button', { name
 /** The Chỉnh kế hoạch item of B1's main page, where Sửa việc này and Kết thúc kế hoạch are. */
 const manageItem = () => within(topDialog()).getByRole('link', { name: b.sheet.pages.chinh });
 
-async function openApp(data: AppData, path = '/', depth = 0) {
+async function openApp(data: AppData, path = '/day', depth = 0) {
   resetStores(data);
   at(path, depth);
   renderApp();
@@ -76,7 +76,7 @@ describe('Xóa việc này on the entry sheet that B1 opened (Sửa việc này)
 
     expect(store().entries.phone?.archivedAt).toBeDefined();
     expect(store().breakPlans.p1?.status).toBe('ended');
-    expect({ path: hashPath(), depth: depthNow(), sheets: openSheets() }).toEqual({ path: '/', depth: 0, sheets: 0 });
+    expect({ path: hashPath(), depth: depthNow(), sheets: openSheets() }).toEqual({ path: '/day', depth: 0, sheets: 0 });
     expect(toast()?.text).toBe(b.deleted(PHONE));
     // The pressed button went with the sheets: the toast's Hoàn tác has focus.
     const undo = screen.getByRole('button', { name: copy.common.undo });
@@ -112,7 +112,7 @@ describe('Xóa việc này on the entry sheet that B1 opened (Sửa việc này)
     await settle();
     fireEvent.click(inSheet(copy.today.entry.remove));
     await settle();
-    expect({ path: hashPath(), depth: depthNow(), sheets: openSheets() }).toEqual({ path: '/', depth: 0, sheets: 0 });
+    expect({ path: hashPath(), depth: depthNow(), sheets: openSheets() }).toEqual({ path: '/day', depth: 0, sheets: 0 });
     expect(toast()?.text).toBe(b.deleted(PHONE));
   });
 
@@ -127,14 +127,14 @@ describe('Xóa việc này on the entry sheet that B1 opened (Sửa việc này)
     expect(hashPath()).toBe('/entry/phone');
     fireEvent.click(inSheet(copy.today.entry.remove));
     await settle();
-    expect({ path: hashPath(), depth: depthNow(), sheets: openSheets() }).toEqual({ path: '/', depth: 0, sheets: 0 });
+    expect({ path: hashPath(), depth: depthNow(), sheets: openSheets() }).toEqual({ path: '/day', depth: 0, sheets: 0 });
   });
 });
 
 describe('B1 of a plan whose entry is deleted', () => {
   it('a link or a history entry to it is replaced with Ngày', async () => {
     await openApp(badDay([endedPlan()], { archivedAt: `${addDays(TODAY, -1)}T05:00:00.000Z` }), '/break/p1', 1);
-    expect({ path: hashPath(), depth: depthNow(), sheets: openSheets() }).toEqual({ path: '/', depth: 1, sheets: 0 });
+    expect({ path: hashPath(), depth: depthNow(), sheets: openSheets() }).toEqual({ path: '/day', depth: 1, sheets: 0 });
   });
 });
 
@@ -156,7 +156,7 @@ describe('B1 and the entry sheet do not stack in history', () => {
     await back();
     expect(hashPath()).toBe('/break/p1');
     await back();
-    expect({ path: hashPath(), sheets: openSheets() }).toEqual({ path: '/', sheets: 0 });
+    expect({ path: hashPath(), sheets: openSheets() }).toEqual({ path: '/day', sheets: 0 });
   });
 
   it('entry sheet → B1 → Chỉnh kế hoạch → Sửa việc này: back to the same entry sheet', async () => {
@@ -184,7 +184,7 @@ describe('B1 and the entry sheet do not stack in history', () => {
       expect({ path: hashPath(), depth: depthNow() }).toEqual({ path: '/entry/phone', depth: 1 });
     }
     await back();
-    expect({ path: hashPath(), sheets: openSheets() }).toEqual({ path: '/', sheets: 0 });
+    expect({ path: hashPath(), sheets: openSheets() }).toEqual({ path: '/day', sheets: 0 });
   });
 
   it('entry sheet → B1 → Nhìn lại → Kết thúc kế hoạch: Đánh giá lại việc này still goes back to the entry sheet', async () => {
@@ -220,7 +220,7 @@ describe('closing B1 after it rebuilt the row it was opened from', () => {
     // Ending from Chỉnh kế hoạch goes back to the main page, now the ended plan.
     expect({ path: hashPath(), depth: depthNow() }).toEqual({ path: '/break/p1', depth: 1 });
     await back();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     const row = phoneLabel();
     expect(row).toHaveAccessibleName(`06:35, ${PHONE}, đánh giá: đi ngược`);
     expect(row).toHaveFocus();
@@ -237,7 +237,7 @@ describe('closing B1 after it rebuilt the row it was opened from', () => {
     await press(inSheet(b.check.later));
     expect(screen.queryByRole('button', { name: b.row.check })).toBeNull();
     await back();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(screen.getByRole('button', { name: b.row.avoidName(PHONE) })).toHaveFocus();
   });
 });

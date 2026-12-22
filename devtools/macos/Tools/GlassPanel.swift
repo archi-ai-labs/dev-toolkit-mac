@@ -74,6 +74,7 @@ struct PanelLayout: Equatable {
                 ("color-ink", c.ink), ("color-pencil", c.quiet), ("sky-pencil", c.quiet), ("color-violet", c.accent), ("color-on-violet", c.onAccent),
                 ("color-attention", c.warn), ("color-on-attention", c.ground), ("color-amber-text", c.warn),
                 ("color-amber-bg", "color-mix(in srgb,\(c.warn) 12%,\(c.surface))"), ("color-danger", c.bad),
+                ("color-ok", c.ok), ("color-on-ok", c.ground),
             ]
             return ":root{" + names.map { "--\($0.0):\($0.1)!important" }.joined(separator: ";") + "}"
         }
