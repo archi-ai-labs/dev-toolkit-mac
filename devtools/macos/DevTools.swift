@@ -540,11 +540,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
         habitViewBridge.onOpen = { [weak self] in self?.openHabitTab() ?? false }
         habitViewBridge.onClose = { [weak self] in self?.habitTab.close() }
-        habitTodayBridge.onAsk = { [weak self] words in
+        let askBuddy: (String) -> Bool = { [weak self] words in
             guard let self, self.buddy.openChat(with: words) else { return false }
             self.closePopover(reason: "buddy")
             return true
         }
+        habitTodayBridge.onAsk = askBuddy
+        habitTab.onAsk = askBuddy
 
         item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
         if let b = item.button {
@@ -648,6 +650,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         loaded = false
         web.reload()   // the hash keeps the open tab
         if let v = nowWeb, !v.isHidden { v.reload() }
+        habitTab.relang()
         refreshNowBadge()   // the tooltip and the AI header text come from NOW in the asked language
     }
 
@@ -1873,6 +1876,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             loaded = false
             web.reload()
             if let v = nowWeb, !v.isHidden { v.reload() }
+            habitTab.relang()
             refreshNowBadge()
             return
         }

@@ -139,10 +139,6 @@
   margin-block-start: var(--space-4);
 }
 
-.pageName {
-  font: 650 0.9375rem/1.25rem var(--font-ui);
-  color: var(--color-ink);
-}
 
 /* ---------- StepHeader ---------- */
 

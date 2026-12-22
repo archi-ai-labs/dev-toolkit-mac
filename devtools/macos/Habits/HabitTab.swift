@@ -57,14 +57,25 @@ final class HabitSchemeHandler: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
 }
 
-/// The page's storage calls (nep/src/platform/host.ts): {op: get|set|del|keys, key, value, prefix}.
+/// The page's calls (nep/src/platform/host.ts). Its storage: {op: get|set|del|keys, key, value, prefix}. And
+/// {op: ask, value: words}, which opens the buddy's chat with the words in its box; nothing is sent.
 /// Replies {ok: true, value} or {ok: false, error}.
 @MainActor
 final class HabitPageBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onAsk: (String) -> Bool = { _ in false }
+    /// The words as they go into the buddy's box: some, and not a document.
+    nonisolated static func words(_ value: Any?) -> String? {
+        guard let s = value as? String, !s.isEmpty else { return nil }
+        return String(s.prefix(500))
+    }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
-        guard let store = Habits.store else { return replyHandler(["ok": false, "error": "no store"], nil) }
         guard let d = m.body as? [String: Any], let op = d["op"] as? String else { return replyHandler(["ok": false, "error": "bad message"], nil) }
+        if op == "ask" {
+            guard let words = Self.words(d["value"]) else { return replyHandler(["ok": false, "error": "bad ask"], nil) }
+            return replyHandler(["ok": onAsk(words)], nil)
+        }
+        guard let store = Habits.store else { return replyHandler(["ok": false, "error": "no store"], nil) }
         let key = d["key"] as? String ?? ""
         do {
             switch op {
@@ -98,6 +109,8 @@ final class HabitTab: NSObject, WKNavigationDelegate {
     private(set) var web: WKWebView?
     /// Gives the page the panel's colours, in a theme that has its own (Tools/GlassPanel.swift). Read when the page loads.
     var look: String? { didSet { dress() } }
+    /// Opens the buddy's chat with these words in its box; false when there is no buddy.
+    var onAsk: (String) -> Bool = { _ in false }
     private var gen = 0
     private var shown = false
 
@@ -132,16 +145,26 @@ final class HabitTab: NSObject, WKNavigationDelegate {
         }
     }
 
+    /// The display language changed: the page loads again in the new one.
+    func relang() {
+        dress()
+        web?.reload()
+    }
+
     private func dress() {
         guard let ucc = web?.configuration.userContentController else { return }
         ucc.removeAllUserScripts()
+        // Read by the page's strings as they load (nep/src/copy/lang.ts).
+        ucc.addUserScript(WKUserScript(source: "window.APP_LANG='\(Lang.current.rawValue)'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let look { ucc.addUserScript(WKUserScript(source: look, injectionTime: .atDocumentEnd, forMainFrameOnly: true)) }
     }
 
     private func make() -> WKWebView {
         let cfg = WKWebViewConfiguration()
         let ucc = WKUserContentController()
-        ucc.addScriptMessageHandler(HabitPageBridge(), contentWorld: .page, name: "nep")
+        let bridge = HabitPageBridge()
+        bridge.onAsk = { [weak self] in self?.onAsk($0) ?? false }
+        ucc.addScriptMessageHandler(bridge, contentWorld: .page, name: "nep")
         cfg.userContentController = ucc
         cfg.setURLSchemeHandler(HabitSchemeHandler(), forURLScheme: HabitSchemeHandler.scheme)
         let v = WKWebView(frame: .zero, configuration: cfg)

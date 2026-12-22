@@ -2,8 +2,8 @@ import type { Candidate, CandidateReason } from '../domain/types';
 import { formatMin } from './format';
 // Cycles (vi/breakPlan and vi/habit import placePhrase from here) that are safe: neither side reads
 // the other at module evaluation, only inside functions.
+import { vi } from './vi';
 import { breakPlan } from './vi/breakPlan';
-import { habit } from './vi/habit';
 import { review } from './vi/review';
 
 // Sentence builders shared by the timeline, wizard, habit sheet and Bản thân.
@@ -73,6 +73,11 @@ export function planSentence(p: { kind: AnchorKind; anchorLabel: string; action:
   const place = placePhrase(p.location);
   const where = place ? ` ở ${place}` : '';
   return `${cueLead(p.kind, p.anchorLabel)}, tôi sẽ ${lowerFirst(clause(p.action))}${where}.`;
+}
+
+/** What a habit comes after, on Hôm nay: "Sau khi pha cà phê", "After: pha cà phê". */
+export function afterLine(kind: AnchorKind, anchorLabel: string): string {
+  return vi.home.after[kind === 'event' ? 'event' : 'action'](lowerFirst(clause(anchorLabel)));
 }
 
 /** Accessible name of a habit row: "Sau khi pha cà phê: Mở sách, đọc 1 trang". */
@@ -174,7 +179,7 @@ export function statementLine(kind: 'iAm' | 'iAmNot', text: string): string {
  *  "đọc sách." never gives "người đọc sách.. Tổng cộng". */
 export function avoidLoggedLine(total: number, statement: string | undefined): string {
   const s = clause(statement ?? '');
-  return s ? breakPlan.row.loggedFor(total, s) : breakPlan.row.logged(total);
+  return s ? vi.breakPlan.row.loggedFor(total, s) : vi.breakPlan.row.logged(total);
 }
 
 /** "Lúc lỡ: vừa ăn tối xong; mệt sau giờ làm." (vi.breakPlan.slipNotes), the notes in the order given.
@@ -187,7 +192,7 @@ export function slipNotesLine(notes: readonly string[]): string {
 /** The check-off toast that asks how the level felt (vi.habit.feel.toast, SPEC §14.4 T1). The copy
  *  puts its own full stop after the action, so one the user typed is dropped first. */
 export function feelToastLine(action: string): string {
-  return habit.feel.toast(clause(action));
+  return vi.habit.feel.toast(clause(action));
 }
 
 /** R1's name for an identity's strip of the week's strokes (vi.review.votesStripLabel). The statement

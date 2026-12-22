@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { paths, useNav } from '../../app/routes';
+import { basePath, paths, useNav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { createHabitFromDraft } from '../../domain/commands';
 import { visibleSteps } from '../../domain/draft';
@@ -69,7 +69,7 @@ export function Wizard(props: { step: string }) {
    *  it set aside comes back) and lands on the sheet. */
   const exitReanchor = () => {
     if (leaving.current) return;
-    const sheet = reanchorSheet() ?? (habitId ? paths.habit(habitId) : paths.today);
+    const sheet = reanchorSheet() ?? (habitId ? paths.habit(habitId) : basePath());
     if (wizardBase() === undefined) {
       leaving.current = true;
       clearDraft();
@@ -88,7 +88,7 @@ export function Wizard(props: { step: string }) {
     ? exitReanchor
     : () => {
         const prev = steps[index - 1];
-        back(prev ? paths.wizard(prev) : paths.today);
+        back(prev ? paths.wizard(prev) : basePath());
       };
 
   /** SPEC W: Đóng goes to Ngày and keeps the draft. */
@@ -97,7 +97,7 @@ export function Wizard(props: { step: string }) {
     : () => {
         if (leaving.current) return;
         leave(() => {
-          go(paths.today, { replace: true });
+          go(basePath(), { replace: true });
           showToast({ text: vi.wizard.closed });
         });
       };
@@ -147,7 +147,7 @@ export function Wizard(props: { step: string }) {
     clearDraft();
     leave(() => {
       setInsertion(id);
-      go(paths.today, { replace: true });
+      go(basePath(), { replace: true });
     });
   };
 

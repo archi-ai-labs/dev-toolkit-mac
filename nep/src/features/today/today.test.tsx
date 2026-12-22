@@ -13,7 +13,8 @@ import { useAppStore } from '../../store/appStore';
 import { useDraftStore } from '../../store/draftStore';
 import { requestTodayJump, useUIStore } from '../../store/uiStore';
 import { BackfillBlock } from './BackfillBlock';
-import { TodayScreen, type TodaySheet } from './TodayScreen';
+import type { TodaySheet } from './DaySheets';
+import { TodayScreen } from './TodayScreen';
 
 const startHabit = vi.fn();
 const resumeDraft = vi.fn();
@@ -48,7 +49,7 @@ function day(over: { habits?: Habit[]; data?: Partial<AppData> } = {}): AppData 
 /** "Ghi từng ngày" chosen today: the per-day card even after three silent days. */
 const perDay = (d: AppData): AppData => ({ ...d, progress: { ...d.progress, awayDeclinedOn: TODAY } });
 
-function setup(data: AppData, path = '/', sheet?: TodaySheet) {
+function setup(data: AppData, path = '/day', sheet?: TodaySheet) {
   useAppStore.setState({ status: 'ready', profile: 'real', data, undo: null, saveState: 'idle', storageKind: 'indexeddb' });
   const location = memoryLocation({ path, record: true });
   const view = render(
@@ -363,7 +364,7 @@ describe('waiting tray', () => {
     useAppStore.setState({ storageKind: 'memory' });
     const data = day({ habits: [] });
     useAppStore.setState({ status: 'ready', profile: 'demo', data, saveState: 'idle', storageKind: 'memory' });
-    const location = memoryLocation({ path: '/' });
+    const location = memoryLocation({ path: '/day' });
     render(
       <Router hook={location.hook}>
         <TodayScreen />
@@ -545,8 +546,9 @@ describe('scrolling', () => {
 
 describe('sheets', () => {
   it('an unknown habit id goes back to the day', () => {
+    useUIStore.setState({ dayBase: 'today' });
     const { location } = setup(day(), '/habit/nope', { kind: 'habit', id: 'nope' });
-    expect(location.history?.at(-1)).toBe('/');
+    expect(location.history?.at(-1)).toBe('/day');
   });
 });
 
@@ -586,7 +588,7 @@ describe('storage warnings', () => {
     const data = day();
     useAppStore.setState({ status: 'ready', profile: 'real', data, saveState: 'idle', storageKind: 'localstorage' });
     render(
-      <Router hook={memoryLocation({ path: '/' }).hook}>
+      <Router hook={memoryLocation({ path: '/day' }).hook}>
         <TodayScreen />
       </Router>,
     );
@@ -639,7 +641,7 @@ describe('storage warnings', () => {
     const data = day();
     useAppStore.setState({ status: 'ready', profile: 'demo', data, saveState: 'error', storageKind: 'indexeddb' });
     render(
-      <Router hook={memoryLocation({ path: '/' }).hook}>
+      <Router hook={memoryLocation({ path: '/day' }).hook}>
         <TodayScreen />
       </Router>,
     );
@@ -812,11 +814,11 @@ describe('a day with no habit yet', () => {
 
   it('sends the old #/suggest link to the day, with or without habits', () => {
     const empty = setup(day({ habits: [] }), '/suggest', { kind: 'suggest' });
-    expect(empty.location.history?.at(-1)).toBe('/');
+    expect(empty.location.history?.at(-1)).toBe('/day');
     expect(document.querySelector('dialog[open]')).toBeNull();
     empty.unmount();
     const { location } = setup(day(), '/suggest', { kind: 'suggest' });
-    expect(location.history?.at(-1)).toBe('/');
+    expect(location.history?.at(-1)).toBe('/day');
     expect(document.querySelector('dialog[open]')).toBeNull();
   });
 });

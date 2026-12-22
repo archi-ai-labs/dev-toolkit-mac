@@ -1,3 +1,4 @@
+import { LANG } from './lang';
 import type { DateKey, Minute, Schedule, Weekday } from '../domain/types';
 import { common } from './vi/common';
 
@@ -14,6 +15,8 @@ function civil(k: DateKey): { y: number; m: number; d: number; weekday: Weekday 
 
 /** Monday-first order used by every weekday list in the UI (T2 … CN). */
 const MONDAY_FIRST: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
+
+const WEEKDAY_EN: Record<Weekday, string> = { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' };
 
 const WEEKDAY_SHORT: Record<Weekday, string> = { 0: 'CN', 1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7' };
 
@@ -58,7 +61,8 @@ export function formatDateLong(k: DateKey): string {
 /** '2026-10-21' -> 'Thứ Tư 21/10'. */
 export function formatDateShort(k: DateKey): string {
   const { m, d, weekday } = civil(k);
-  return `${weekdayTitle(weekday)} ${pad2(d)}/${pad2(m)}`;
+  const day = LANG === 'en' ? WEEKDAY_EN[weekday] : weekdayTitle(weekday);
+  return `${day} ${pad2(d)}/${pad2(m)}`;
 }
 
 /** '2026-10-12' -> '12/10': the week bounds on R1 and Bản thân (SPEC §14.7). */
@@ -141,6 +145,7 @@ export function formatCompound(x: number): string {
 
 /** 0 -> 'hôm nay', 1 -> 'hôm qua', n -> '{n} ngày trước'. */
 export function relativeDays(n: number): string {
+  if (LANG === 'en') return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
   if (n <= 0) return 'hôm nay';
   if (n === 1) return 'hôm qua';
   return `${n} ngày trước`;

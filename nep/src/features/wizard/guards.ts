@@ -1,4 +1,4 @@
-import { paths } from '../../app/routes';
+import { basePath, paths } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { visibleSteps, WIZARD_STEPS } from '../../domain/draft';
 import type { AppData, HabitDraft, WizardStep } from '../../domain/types';
@@ -17,14 +17,14 @@ export interface Redirect {
 /** SPEC §3 route table and the Flow B rules, in that order: no draft, a day with only the bookends,
  *  ratings neither finished nor deferred, a re-anchor draft whose habit is gone, a step not shown. */
 export function wizardRedirect(draft: HabitDraft | null, data: AppData, step: string): Redirect | null {
-  if (!draft) return { to: paths.today };
+  if (!draft) return { to: basePath() };
   if (!hasListedDay(data)) return { to: paths.editDay, toast: vi.wizard.emptyDay };
   if (!data.progress.ratedAt) {
     return { to: data.progress.onboardingStep === 'done' ? paths.editDayRate : paths.onboarding.rate };
   }
   if (draft.mode === 'reanchor') {
     const h = draft.reanchorHabitId ? data.habits[draft.reanchorHabitId] : undefined;
-    if (!h || h.lifecycle === 'retired') return { to: paths.today, clear: true };
+    if (!h || h.lifecycle === 'retired') return { to: basePath(), clear: true };
   }
   const steps = visibleSteps(draft, data);
   if (!isWizardStep(step) || !steps.includes(step)) {

@@ -4,7 +4,7 @@
 export const status = {
   recovery: {
     title: 'Không đọc được dữ liệu đã lưu',
-    body: 'Nếp chưa mở được dữ liệu đã lưu, nhưng dữ liệu đó vẫn còn trên máy. Bạn có thể tải dữ liệu gốc này về để cất giữ, rồi khôi phục từ một tệp sao lưu hoặc bắt đầu lại.',
+    body: 'Dev Buddy chưa mở được dữ liệu đã lưu, nhưng dữ liệu đó vẫn còn trên máy. Bạn có thể tải dữ liệu gốc này về để cất giữ, rồi khôi phục từ một tệp sao lưu hoặc bắt đầu lại.',
     downloadRaw: 'Tải dữ liệu gốc',
     importBackup: 'Khôi phục từ tệp',
     startFresh: 'Bắt đầu lại',
@@ -18,13 +18,13 @@ export const status = {
     /** Asked before "Bắt đầu lại" replaces the stored value; confirmed with startFresh's own label. */
     startOver: {
       title: 'Bắt đầu lại từ đầu?',
-      body: 'Dữ liệu chưa đọc được sẽ không mở được trong Nếp nữa. Muốn giữ thì hãy tải dữ liệu gốc về trước.',
+      body: 'Dữ liệu chưa đọc được sẽ không mở được trong Dev Buddy nữa. Muốn giữ thì hãy tải dữ liệu gốc về trước.',
     },
   },
   /** The recovery screen restores a backup in place: the import route is not reachable from it. */
   restore: {
-    invalid: 'Nếp không đọc được tệp này. Hãy chọn tệp sao lưu có tên bắt đầu bằng “nep-sao-luu”.',
-    newer: 'Tệp này được tạo từ một bản Nếp mới hơn bản bạn đang dùng. Hãy cập nhật Nếp rồi thử lại.',
+    invalid: 'Dev Buddy không đọc được tệp này. Hãy chọn tệp sao lưu có tên bắt đầu bằng “nep-sao-luu”.',
+    newer: 'Tệp này được tạo từ một bản Dev Buddy mới hơn bản bạn đang dùng. Hãy cập nhật Dev Buddy rồi thử lại.',
     chooseOther: 'Chọn tệp khác',
     preview: (date: string, entries: number, habits: number, done: number) =>
       `Bản sao lưu ngày ${date}: ${entries} việc trong ngày, ${habits} thói quen, ${done} lần đã làm.`,

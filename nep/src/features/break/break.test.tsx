@@ -195,7 +195,7 @@ describe('B1 main page and Tiến độ', () => {
 
   it('sends an unknown plan to Ngày', () => {
     const { location } = openSheet(day([]), 'nope');
-    expect(location.history?.at(-1)).toBe('/');
+    expect(location.history?.at(-1)).toBe('/day');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
@@ -728,7 +728,7 @@ describe('B3 Nhìn lại', () => {
     expect(location.history?.at(-1)).toBe('/break/p1');
     cleanup();
     location = openReflect(day([]), 'p1');
-    expect(location.history?.at(-1)).toBe('/');
+    expect(location.history?.at(-1)).toBe('/day');
   });
 
   it('first review: the count since the start, live tasks, only the levers in use, and the cue question', async () => {
@@ -856,7 +856,7 @@ describe('B4 Thẻ cam kết', () => {
     expect(location.history?.at(-1)).toBe('/break/p2');
     cleanup();
     location = openCard(day([]), 'p2');
-    expect(location.history?.at(-1)).toBe('/');
+    expect(location.history?.at(-1)).toBe('/day');
   });
 
   it('shows the card text line by line, selectable, with the note that nothing is sent', () => {
@@ -940,7 +940,7 @@ describe('B1 and B3 in the app', () => {
 
   it('Kết thúc kế hoạch on a B3 opened from the row replaces B3 with the sheet and its dialog', async () => {
     resetStores(day([P1]));
-    at('/', 0);
+    at('/day', 0);
     renderApp();
     act(() => {
       window.history.pushState({ nepDepth: 1 }, '', '#/break/p1/reflect');

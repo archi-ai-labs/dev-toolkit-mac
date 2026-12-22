@@ -6,7 +6,7 @@ import { isIOS, isNative, isStandalone } from '../../platform/env';
 import { apply } from '../../store/appStore';
 import { switchProfile } from '../../store/persistence';
 import { Button } from '../../ui/Button';
-import { PageName, Screen } from '../../ui/Layout';
+import { Screen } from '../../ui/Layout';
 import { DawnArt } from './art';
 import { useStepTo } from './flow';
 import s from './Welcome.module.css';
@@ -56,7 +56,7 @@ export function Welcome() {
     setOpeningDemo(true);
     try {
       await switchProfile('demo');
-      nav.go(paths.today, { replace: true });
+      nav.go(paths.home, { replace: true });
     } finally {
       setOpeningDemo(false);
     }
@@ -83,7 +83,7 @@ export function Welcome() {
   );
 
   return (
-    <Screen title={t.title} titleSize="question" focusTitle art={<DawnArt />} header={<PageName>{vi.common.tabs.app}</PageName>}>
+    <Screen title={t.title} titleSize="question" focusTitle art={<DawnArt />}>
       <p className={s.body}>{t.body}</p>
       <div className={s.path} style={{ '--wave-at': `${WAVE_AT}ms`, '--wave-ms': `${WAVE_MS}ms` } as CSSProperties}>
         <svg className={s.wave} viewBox="0 0 200 34" aria-hidden="true" focusable="false">

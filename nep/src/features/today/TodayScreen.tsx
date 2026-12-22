@@ -1,21 +1,14 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { paths, useNav } from '../../app/routes';
-import { formatDateLong, relativeDays } from '../../copy/format';
+import { formatDateLong } from '../../copy/format';
 import { vi } from '../../copy/vi';
-import { dismissBackupReminder } from '../../domain/commands';
-import { own } from '../../domain/records';
-import { diffDays, logicalToday } from '../../domain/time';
 import { sleepEntry, wakeEntry } from '../../domain/scorecard';
 import { nextUp } from '../../domain/timeline';
-import type { AppData, DateKey, Id, Minute, Progress, TimelineItem } from '../../domain/types';
+import type { DateKey, Id, Minute, TimelineItem } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
-import { apply, useAppStore } from '../../store/appStore';
-import { createDraftOf, useDraftStore } from '../../store/draftStore';
 import {
   useActiveIdentities,
   useData,
-  usePendingConfirmations,
-  useProgress,
   useSettings,
   useTimeline,
   useToday,
@@ -23,12 +16,7 @@ import {
 import { setPlanStarted, useUIStore } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { IdentityText } from '../../ui/IdentityText';
-import { Banner } from '../../ui/Layout';
-import { PlanSheet } from '../break/PlanSheet';
-import { HabitSheet } from '../habit/HabitSheet';
 import { useFirstHabitAnchors } from '../onboarding/flow';
-import { ReviewOffer } from '../review/ReviewOffer';
-import { EntrySheet } from '../scorecard/EntrySheet';
 import { useStartHabit } from '../wizard/start';
 import { useInsertionMoment } from './insertion';
 import { NowChip } from './NowMarker';
@@ -36,25 +24,16 @@ import { avoidButtonOf, checkButtonOf, findEntryEl, findHabitEl, findNowEl, scro
 import { SkyCard } from './SkyCard';
 import { Timeline } from './Timeline';
 import styles from './TodayScreen.module.css';
-import { backup } from '../../app/saveErrorNotice';
-import { awaySpan } from '../../domain/away';
-import { reminderAskDue } from '../../domain/reminder';
-import { backfillRows, useWhere, WATCH_NOW } from './waiting';
-import { WaitingTray } from './WaitingTray';
+import { DaySheets, type TodaySheet } from './DaySheets';
+import { useWhere, WATCH_NOW } from './waiting';
+import { WaitingCards } from './WaitingCards';
 
-const BACKUP_REMINDER_DAYS = 14;
-const BACKUP_REMINDER_MIN_CHECKINS = 10;
 /** The row the screen opens on sits at 40% of the viewport height (SPEC §4 T1). */
 const FOCUS_FRACTION = 0.4;
 
-/** A sheet over Ngày; each is its own route, so back closes it (SPEC §3, §13.2). 'suggest' is the old
- *  #/suggest sheet, gone since the suggestions became marks on the day: the route only leads back to '/'. */
-export type TodaySheet = { kind: 'entry' | 'habit' | 'break'; id: string } | { kind: 'suggest' };
-
 const NO_MARKS: ReadonlySet<Id> = new Set();
 
-/** T1 Ngày của bạn (#/). Also renders the sheets over itself: #/entry/:id, #/habit/:id and the plan
-  sheet #/break/:id. SPEC §4 T1, Flow C, §13.2. With no habit yet, the entries suggested for a first
+/** T1 Ngày của bạn, on the Cả ngày tab (#/day). Also renders the sheets opened from it (DaySheets). SPEC §4 T1, Flow C, §13.2. With no habit yet, the entries suggested for a first
   habit carry "+ Thói quen", which starts the wizard after that entry. Plays the insertion moment when
   useUIStore().insertion is set, and focuses a just-started plan's AvoidControl when
   useUIStore().planStarted is set. Two columns: the day, and beside it a side that stays in view with the
@@ -62,27 +41,19 @@ const NO_MARKS: ReadonlySet<Id> = new Set();
   "Bây giờ" on the sky, and Ngày's tab tapped again (useUIStore().todayJump) go to the now line or back
   to the top. */
 export function TodayScreen(props: { sheet?: TodaySheet }) {
-  const { go, back } = useNav();
+  const { go } = useNav();
   const items = useTimeline();
   const data = useData();
   const { today, nowMin: clockMin } = useToday();
   const settings = useSettings();
-  const progress = useProgress();
   const identities = useActiveIdentities();
-  const confirmations = usePendingConfirmations();
-  const profile = useAppStore((s) => s.profile);
-  const storageKind = useAppStore((s) => s.storageKind);
-  const saveState = useAppStore((s) => s.saveState);
-  const createDraft = useDraftStore(createDraftOf);
   const startHabit = useStartHabit();
   const { top } = useFirstHabitAnchors();
-  const demo = profile === 'demo';
 
   const listRef = useRef<HTMLOListElement>(null);
   const hintRef = useRef<HTMLParagraphElement>(null);
   const addHabitRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const trayRef = useRef<HTMLDivElement>(null);
 
   const hasHabits = Object.values(data.habits).some((h) => h.lifecycle !== 'retired');
   const marked = useMemo(
@@ -93,6 +64,9 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   const { sheet } = props;
   // The suggestion sheet is gone (the day carries the marks now); an old '/suggest' link lands on the day.
   const staleSuggest = sheet?.kind === 'suggest';
+  useEffect(() => {
+    if (staleSuggest) go(paths.today, { replace: true });
+  }, [staleSuggest, go]);
   useInsertionMoment(listRef);
   useScrollOnOpen(
     listRef,
@@ -104,23 +78,6 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
   );
   usePlanStartedFocus(listRef, sheet !== undefined);
 
-  const unknownHabit = sheet?.kind === 'habit' && own(data.habits, sheet.id) === undefined;
-  const unknownPlan = sheet?.kind === 'break' && own(data.breakPlans, sheet.id) === undefined;
-  useEffect(() => {
-    if (unknownHabit || unknownPlan || staleSuggest) go(paths.today, { replace: true });
-  }, [unknownHabit, unknownPlan, staleSuggest, go]);
-
-  const backfillHidden = progress.backfillDismissedOn === today;
-  // Three or more silent days ask once for the whole stretch, unless "Ghi từng ngày" chose the
-  // per-day card for today.
-  const away = useMemo(
-    () => (backfillHidden || progress.awayDeclinedOn === today ? null : awaySpan(data, today)),
-    [backfillHidden, progress.awayDeclinedOn, data, today],
-  );
-  const backfill = backfillHidden || away ? [] : backfillRows(confirmations, data.habits);
-  const askReminder = reminderAskDue(data, today, demo);
-  const backupWhen = backupReminder(data, progress, today, settings.dayStartMin, demo);
-  const draft = createDraft?.mode === 'create' ? createDraft : null;
   const nowMin = useMemo(() => nowLineMin(items), [items]);
 
   const jumpTo = (id: Id) => {
@@ -137,44 +94,6 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
     const row = listRef.current ? findEntryEl(listRef.current, entryId) : null;
     return row ? (avoidButtonOf(row) ?? row.querySelector<HTMLElement>('button')) : null;
   };
-
-  // A card of the tray is about to unmount with the button that had focus. Where focus goes next runs
-  // once the card has gone, so a scroll is measured without it: everything below moves up by its
-  // height, and scroll anchoring does not make up for that at the top of the page (nor in Safari).
-  const afterCard = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    const then = afterCard.current;
-    afterCard.current = null;
-    then?.();
-  });
-  // The backfill card: continue at what is next today.
-  const focusAfterBackfill = () => {
-    afterCard.current = () => {
-      const list = listRef.current;
-      if (next && list && findHabitEl(list, next)) jumpTo(next);
-      else list?.querySelector<HTMLElement>('button')?.focus();
-    };
-  };
-  // "Ghi từng ngày": the per-day card takes the away card's place, and focus goes to its first answer
-  // without scrolling the day.
-  const focusBackfillCard = () => {
-    afterCard.current = () => trayRef.current?.querySelector<HTMLElement>('[data-backfill] [role="group"] button')?.focus({ preventScroll: true });
-  };
-  // The draft card, discarded from its dialog: the title, just above where the card was.
-  const focusAfterDraft = () => {
-    afterCard.current = () => titleRef.current?.focus({ preventScroll: true });
-  };
-
-  const storageText =
-    storageKind === 'memory'
-      ? vi.today.storageMemory
-      : saveState === 'error'
-        ? vi.today.storageSaveError
-        : storageKind === 'localstorage'
-          ? vi.today.storageLocal
-          : undefined;
-  // In the demo too: exportBackup saves the real document, never the sample (the hint says so).
-  const onBackup = () => backup(demo);
 
   const nowWhere = useWhere(listRef, items, WATCH_NOW);
 
@@ -255,62 +174,21 @@ export function TodayScreen(props: { sheet?: TodaySheet }) {
           {vi.today.addHabit}
         </Button>
 
-        <WaitingTray
-          ref={trayRef}
-          storage={
-            storageText ? { text: demo ? `${storageText} ${vi.today.storageDemoHint}` : storageText, onBackup } : undefined
-          }
-          away={away ? { span: away, onLeave: focusAfterBackfill, onOneByOne: focusBackfillCard } : undefined}
-          backfill={backfill.length > 0 ? { pending: backfill, onLeave: focusAfterBackfill } : undefined}
-          reminder={askReminder ? { onLeave: focusAfterBackfill } : undefined}
-          draft={draft}
-          onDraftLeave={focusAfterDraft}
-          demo={demo}
+        <WaitingCards
+          nowMin={clockMin}
+          onAnswered={() => {
+            const list = listRef.current;
+            if (next && list && findHabitEl(list, next)) jumpTo(next);
+            else list?.querySelector<HTMLElement>('button')?.focus();
+          }}
+          onDraftLeave={() => titleRef.current?.focus({ preventScroll: true })}
+          onReviewLater={() => addHabitRef.current?.focus()}
         />
-        {/* "Để sau" unmounts the offer with the button that had focus. */}
-        <ReviewOffer nowMin={clockMin} onLater={() => addHabitRef.current?.focus()} />
-        {backupWhen ? (
-          <Banner
-            text={vi.today.backupReminder(backupWhen)}
-            actions={[
-              { label: vi.today.exportBackup, onClick: onBackup },
-              { label: vi.today.backupLater, onClick: () => apply(dismissBackupReminder, {}) },
-            ]}
-          />
-        ) : null}
       </aside>
 
-      {sheet?.kind === 'entry' ? <EntrySheet key={sheet.id} id={sheet.id} onClose={() => back()} /> : null}
-      {sheet?.kind === 'habit' && !unknownHabit ? (
-        <HabitSheet key={sheet.id} id={sheet.id} onClose={() => back()} />
-      ) : null}
-      {sheet?.kind === 'break' && !unknownPlan ? (
-        <PlanSheet key={sheet.id} id={sheet.id} onClose={() => back()} returnFocus={rowFocus} />
-      ) : null}
+      <DaySheets sheet={sheet} returnFocus={rowFocus} />
     </div>
   );
-}
-
-/** A save that fails mid-session is announced and shown wherever the user has scrolled: the warning sits
- *  in the tray above the timeline, which the screen scrolls past on open. The toast slot is a live region.
- *  A toast with actions already up (the check-off whose save just failed, with its Hoàn tác) is not
- *  replaced: the notice waits until it is gone, and is skipped if saving has recovered by then. */
-/** The "Lần sao lưu gần nhất" wording when the backup reminder row should show, else undefined:
- *  last export more than 14 days ago (or never), at least 10 check-ins, not dismissed today. */
-function backupReminder(
-  data: AppData,
-  progress: Progress,
-  today: DateKey,
-  dayStartMin: number,
-  demo: boolean,
-): string | undefined {
-  // Demo data is rebuilt on demand; reminding to back it up would only be noise.
-  if (demo || progress.backupReminderDismissedOn === today) return undefined;
-  if (Object.keys(data.checkIns).length < BACKUP_REMINDER_MIN_CHECKINS) return undefined;
-  const exportedAt = progress.lastExportAt ? new Date(progress.lastExportAt) : undefined;
-  if (!exportedAt || Number.isNaN(exportedAt.getTime())) return vi.today.backupNever;
-  const days = diffDays(today, logicalToday(exportedAt, dayStartMin));
-  return days > BACKUP_REMINDER_DAYS ? relativeDays(days) : undefined;
 }
 
 /** The minute on the now line, when the day has one (§8.8 rule 4). */

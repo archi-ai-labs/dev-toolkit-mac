@@ -1,4 +1,4 @@
-/* The page's header, as on the panel's other pages: the name, then the three tabs in one track. It stays while
+/* The page's header, as on the panel's other pages: the name, then the tabs in one track. It stays while
    the page scrolls under it: clear at the top, frosted once something is behind it. */
 .bar {
   position: sticky;
@@ -56,4 +56,32 @@
   background: var(--color-sheet);
   color: var(--color-ink);
   font-weight: 600;
+}
+
+/* At the far end of the header. */
+.add {
+  margin-inline-start: auto;
+}
+
+/* Not enough room for the words: the tabs keep their icons, the current one its name. */
+@media (max-width: 700px) {
+  .name {
+    display: none;
+  }
+  .bar {
+    gap: var(--space-2);
+  }
+  .tab:not(.current) .label,
+  .add > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tab {
+    position: relative;
+    min-inline-size: 26px;
+    padding-inline: var(--space-2);
+  }
 }

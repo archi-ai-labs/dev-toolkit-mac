@@ -89,20 +89,20 @@ export const settings = {
   wipe: {
     open: 'Xóa toàn bộ dữ liệu',
     title: 'Xóa toàn bộ dữ liệu trên máy này?',
-    body: 'Mọi việc, thói quen và các lần đã ghi trên máy này sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.',
+    body: 'Mọi việc, thói quen và các lần đã ghi trên máy này sẽ bị xóa. Trang Thói quen sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.',
     /** Inside the demo, where the user may read "mọi việc" as the sample only. */
-    bodyDemo: 'Dữ liệu thật của bạn và dữ liệu mẫu trên máy này đều sẽ bị xóa. Nếp sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.',
+    bodyDemo: 'Dữ liệu thật của bạn và dữ liệu mẫu trên máy này đều sẽ bị xóa. Trang Thói quen sẽ mở lại từ bước đầu tiên. Muốn giữ lại thì hãy sao lưu ra tệp trước.',
     confirm: 'Xóa toàn bộ',
     failed: 'Chưa xóa được dữ liệu. Hãy thử lại.',
   },
 
   import: {
     title: 'Khôi phục từ tệp',
-    body: 'Chọn tệp sao lưu mà Nếp đã tạo. Tên tệp bắt đầu bằng “nep-sao-luu”.',
+    body: 'Chọn tệp sao lưu mà Dev Buddy đã tạo. Tên tệp bắt đầu bằng “nep-sao-luu”.',
     choose: 'Chọn tệp',
     chooseOther: 'Chọn tệp khác',
-    invalid: 'Nếp không đọc được tệp này. Hãy chọn tệp sao lưu có tên bắt đầu bằng “nep-sao-luu”.',
-    newer: 'Tệp này được tạo từ một bản Nếp mới hơn bản bạn đang dùng. Hãy cập nhật Nếp rồi thử lại.',
+    invalid: 'Dev Buddy không đọc được tệp này. Hãy chọn tệp sao lưu có tên bắt đầu bằng “nep-sao-luu”.',
+    newer: 'Tệp này được tạo từ một bản Dev Buddy mới hơn bản bạn đang dùng. Hãy cập nhật Dev Buddy rồi thử lại.',
     /** `date` is dd/MM/yyyy. */
     preview: (date: string, entries: number, habits: number, done: number) =>
       `Bản sao lưu ngày ${date}: ${entries} việc trong ngày, ${habits} thói quen, ${done} lần đã làm.`,
@@ -110,7 +110,7 @@ export const settings = {
       'Dữ liệu đang có trên máy này sẽ bị thay bằng dữ liệu trong tệp. Muốn giữ dữ liệu hiện tại, hãy sao lưu ra tệp trước.',
     /** From the demo: the restore lands in the real data and leaves the demo. */
     replaceNoteDemo:
-      'Dữ liệu thật của bạn trên máy này sẽ bị thay bằng dữ liệu trong tệp. Nếp cũng sẽ thoát dữ liệu mẫu.',
+      'Dữ liệu thật của bạn trên máy này sẽ bị thay bằng dữ liệu trong tệp. Trang Thói quen cũng sẽ thoát dữ liệu mẫu.',
     confirm: 'Khôi phục',
     done: 'Đã khôi phục dữ liệu.',
     failed: 'Chưa khôi phục được. Hãy thử lại.',

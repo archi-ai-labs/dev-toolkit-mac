@@ -20,7 +20,7 @@ const toastGroup = () => screen.getByRole('group', { name: f.askToast });
 beforeEach(() => {
   setFixedNow(NOW);
   resetStores(day());
-  at('/');
+  at('/day');
 });
 afterEach(() => setFixedNow(null));
 
@@ -101,7 +101,7 @@ describe('the demo on a weekday (SPEC §14.8 "What the demo must show")', () => 
 
   /** Ngày, then the habit sheet from the row's label ("Sau khi …: {action}"). */
   async function openSheetOf(action: string) {
-    at('/');
+    at('/day');
     renderApp();
     await settle();
     fireEvent.click(screen.getByRole('button', { name: (name) => /^(Sau khi|Khi) /.test(name) && name.endsWith(`: ${action}`) }));

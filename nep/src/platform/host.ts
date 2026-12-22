@@ -48,6 +48,16 @@ export function hostKV(): KVStore {
   };
 }
 
+/** Opens the buddy's chat with `words` in its box; nothing is sent. False when the buddy is off, or in a browser. */
+export async function askBuddy(words: string): Promise<boolean> {
+  try {
+    const r = (await handler()?.postMessage({ op: 'ask', value: words })) as { ok?: boolean } | null | undefined;
+    return r?.ok === true;
+  } catch {
+    return false;
+  }
+}
+
 /** What the app calls on the page. */
 export function installHostHooks(): void {
   (globalThis as { nepHost?: unknown }).nepHost = {

@@ -50,7 +50,7 @@ async function visit(data: AppData, path: string, profile: 'real' | 'demo' = 're
 describe('the app shell', () => {
   it('opens and closes the habit sheet through history', async () => {
     resetStores(day());
-    at('/');
+    at('/day');
     renderApp();
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sau khi pha cà phê: Mở sách, đọc 1 trang' }));
@@ -59,7 +59,7 @@ describe('the app shell', () => {
     await settle();
     expect(document.querySelector('dialog[open]')).not.toBeNull();
     await goBack();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
   });
 });
 
@@ -68,6 +68,7 @@ describe('every route renders without the error boundary', () => {
     const data = makeDemoData(TODAY, newId, NOW.toISOString());
     const paths = [
       '/',
+      '/day',
       '/identities',
       '/settings',
       '/edit-day',
@@ -128,18 +129,18 @@ describe('every route renders without the error boundary', () => {
       results.push(await visit(day(), p));
     }
     expect(results.map((r) => [r.path, r.landed, r.crashed])).toEqual([
-      ['/habit/nope', '/', false],
-      ['/habit/nope/edit', '/', false],
-      ['/entry/nope', '/', false],
+      ['/habit/nope', '/day', false],
+      ['/habit/nope/edit', '/day', false],
+      ['/entry/nope', '/day', false],
       ['/identities/nope', '/identities', false],
       ['/about/nope', '/about', false],
-      ['/new/nope', '/', false],
+      ['/new/nope', '/day', false],
       ['/nope', '/', false],
-      ['/break/nope', '/', false],
-      ['/break/nope/reflect', '/', false],
-      ['/break/nope/contract', '/', false],
-      ['/break/nope/edit/hide', '/', false],
-      ['/break/new/nope/cue', '/', false],
+      ['/break/nope', '/day', false],
+      ['/break/nope/reflect', '/day', false],
+      ['/break/nope/contract', '/day', false],
+      ['/break/nope/edit/hide', '/day', false],
+      ['/break/new/nope/cue', '/day', false],
       // Not a Monday, not a date, an old week never saved: R1's guard. An unknown run: S3's.
       ['/review/nope', '/identities', false],
       ['/review/2026-10-13', '/identities', false],
@@ -150,15 +151,15 @@ describe('every route renders without the error boundary', () => {
     // Names every plain object answers to are unknown ids too: a record must not find Object's
     // constructor or prototype under them.
     const routes: [string, string][] = [
-      ['/habit/:id', '/'],
-      ['/habit/:id/edit', '/'],
-      ['/entry/:id', '/'],
+      ['/habit/:id', '/day'],
+      ['/habit/:id/edit', '/day'],
+      ['/entry/:id', '/day'],
       ['/identities/:id', '/identities'],
-      ['/break/:id', '/'],
-      ['/break/:id/reflect', '/'],
-      ['/break/:id/contract', '/'],
-      ['/break/:id/edit/hide', '/'],
-      ['/break/new/:id/cue', '/'],
+      ['/break/:id', '/day'],
+      ['/break/:id/reflect', '/day'],
+      ['/break/:id/contract', '/day'],
+      ['/break/:id/edit/hide', '/day'],
+      ['/break/new/:id/cue', '/day'],
       ['/scorecard/runs/:id', '/identities'],
     ];
     const inherited = [];
@@ -189,6 +190,7 @@ describe('odd but valid documents', () => {
     const results = [];
     for (const p of [
       '/',
+      '/day',
       '/identities',
       '/identities/i1',
       '/edit-day',
@@ -215,7 +217,7 @@ describe('odd but valid documents', () => {
         progress: { ...base.progress, onboardingStep: 'done', ratedAt: '2026-10-01T00:00:00.000Z' },
       }),
     );
-    at('/', 0);
+    at('/day', 0);
     renderApp();
     await settle();
     // The wake bookend is the only entry a first habit can follow, so it carries the mark; the wizard
@@ -225,7 +227,7 @@ describe('odd but valid documents', () => {
     expect(hashPath()).toBe('/edit-day');
     expect(fallbackShown()).toBe(false);
     await goBack();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     fireEvent.click(screen.getByRole('button', { name: copy.today.addHabit }));
     await settle();
     expect(hashPath()).toBe('/edit-day');
@@ -244,7 +246,7 @@ describe('first run', () => {
   it('walks O1 to O5 and into the wizard without bouncing', async () => {
     const o = copy.onboarding;
     resetStores(emptyData('2026-10-22T00:00:00.000Z'));
-    at('/');
+    at('/day');
     renderApp();
     await settle();
     expect(hashPath()).toBe('/onboarding');
@@ -301,7 +303,7 @@ describe('theme', () => {
   it('keeps the first-paint theme while loading, then applies the document\'s choice', async () => {
     document.documentElement.dataset.theme = 'dark';
     useAppStore.setState({ status: 'loading', data: emptyData(new Date(0).toISOString()) });
-    at('/');
+    at('/day');
     renderApp();
     await settle();
     // emptyData says 'system' until hydrate: the hint main.tsx applied stays.
@@ -315,7 +317,7 @@ describe('theme', () => {
   it('keeps it on the recovery screen, which has no document to read the choice from', async () => {
     document.documentElement.dataset.theme = 'dark';
     useAppStore.setState({ status: 'recovery', data: emptyData(new Date(0).toISOString()) });
-    at('/');
+    at('/day');
     renderApp();
     await settle();
     expect(document.documentElement.dataset.theme).toBe('dark');

@@ -103,7 +103,7 @@ export function ImportFlow() {
       await replaceAll(data);
       if (fromOnboarding) apply(completeOnboarding, {});
       showToast({ text: t.done });
-      nav.go(paths.today, { replace: true });
+      nav.go(paths.home, { replace: true });
     } catch {
       setBusy(false);
       setStep({ kind: 'error', message: t.failed });

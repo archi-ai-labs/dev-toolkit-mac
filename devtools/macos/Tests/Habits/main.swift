@@ -176,4 +176,11 @@ do {
     check(h.file(for: URL(string: "habits-app://other/index.html")!) == nil && h.file(for: URL(string: "file:///etc/hosts")!) == nil, "only its own scheme and host")
 }
 
+// What the page may put in the buddy's box: some words, never a whole document
+do {
+    check(HabitPageBridge.words("Thêm thói quen: ") == "Thêm thói quen: ", "the words go through as they are")
+    check(HabitPageBridge.words("") == nil && HabitPageBridge.words(nil) == nil && HabitPageBridge.words(3) == nil, "no words, no chat")
+    check(HabitPageBridge.words(String(repeating: "a", count: 900))?.count == 500, "long words are cut")
+}
+
 print(failed == 0 ? "OK — \(passed) habit checks passed" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

@@ -42,6 +42,6 @@ export const common = {
     weekends: 'Cuối tuần',
     custom: 'Chọn ngày',
   },
-  tabs: { app: 'Thói quen', today: 'Ngày', identities: 'Bản thân', settings: 'Cài đặt' },
+  tabs: { app: 'Thói quen', home: 'Hôm nay', today: 'Cả ngày', identities: 'Bản thân', settings: 'Cài đặt' },
   loadingSlow: 'Đang mở dữ liệu trên máy…',
 } as const;

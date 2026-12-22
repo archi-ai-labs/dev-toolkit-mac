@@ -44,7 +44,7 @@ function badDay(plans: BreakPlan[] = []): AppData {
 const phonePlan = (over: Partial<BreakPlan> = {}): BreakPlan =>
   plan('p1', { entryId: 'phone', cue: { precedingEntryId: 'e1', feelings: [] }, startDate: '2026-10-16', ...over });
 
-async function openApp(data: AppData, path = '/', depth = 0) {
+async function openApp(data: AppData, path = '/day', depth = 0) {
   resetStores(data);
   at(path, depth);
   renderApp();
