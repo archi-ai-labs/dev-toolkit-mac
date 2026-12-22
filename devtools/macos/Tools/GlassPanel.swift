@@ -3,10 +3,10 @@ import AppKit
 // The panel's window in the Smoked glass theme, and where the panel's parts sit in each theme.
 
 /// Where the content area starts inside the panel, in points: the NOW and Habits views are laid over it.
-/// The same numbers are in index.html (`--rail-w`, the 48 px tab row, `grid-template-columns:56px 160px …`).
+/// The same numbers are in index.html (`--rail-w` and `grid-template-columns`).
 struct PanelLayout: Equatable {
-    var left: CGFloat, top: CGFloat
-    /// Corner of the content area's bottom edge; 0 where the popover's own corner does it.
+    var left: CGFloat
+    /// Corner of the content area's right edge; 0 where the popover's own corner does it.
     var corner: CGFloat = 0
     /// The theme is dark whatever the Mac is set to, so the pages laid over it must be too.
     var dark = false
@@ -25,17 +25,19 @@ struct PanelLayout: Equatable {
 
     static func of(theme: String?) -> PanelLayout {
         switch theme {
-        case "smoke": PanelLayout(left: smokeRail + smokeGap, top: 48, corner: smokeCorner, dark: true, ground: "#2A3138", clear: true)
-        case "graphite": PanelLayout(left: 56, top: 48, dark: true, ground: "#1A1B1D")
-        case "dial": PanelLayout(left: 56, top: 48, dark: true, ground: "#0F1416")
-        default: PanelLayout(left: 56 + 160, top: 0)
+        case "smoke": PanelLayout(left: smokeRail + smokeGap + column, corner: smokeCorner, dark: true, ground: "#2A3138", clear: true)
+        case "graphite": PanelLayout(left: 56 + column, dark: true, ground: "#1A1B1D")
+        case "dial": PanelLayout(left: 56 + column, dark: true, ground: "#0F1416")
+        default: PanelLayout(left: 56 + 160)
         }
     }
+    /// The pages of a group, in the three dark themes.
+    static let column: CGFloat = 172
     static let smokeRail: CGFloat = 52, smokeRailHeight: CGFloat = 392, smokeGap: CGFloat = 12, smokeCorner: CGFloat = 26
 
     /// `header`: the page's own header kept in view above the view.
     func frame(in box: NSRect, header: CGFloat = 0) -> NSRect {
-        NSRect(x: left, y: 0, width: box.width - left, height: box.height - top - header)
+        NSRect(x: left, y: 0, width: box.width - left, height: box.height - header)
     }
 }
 

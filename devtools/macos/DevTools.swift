@@ -1004,7 +1004,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         v.frame = layout.frame(in: box.bounds, header: header)
         v.wantsLayer = true
         v.layer?.cornerRadius = layout.corner
-        v.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        v.layer?.maskedCorners = [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
         v.layer?.masksToBounds = layout.corner > 0
     }
 

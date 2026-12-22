@@ -108,17 +108,17 @@ html[data-theme=dusk]{color-scheme:dark;
   --r-ctrl:999px;--r-card:20px;--r-nav:999px;--r-rail:14px;--r-kbd:6px;
   --elev:0 6px 16px -8px rgb(8 12 30 / .55);--card-shadow:var(--shadow)}
 html[data-theme=dusk] :is(.tool,.card,.set-block){border-color:transparent}
-/* Smoked glass, Graphite and Watch dial (design-review/2026-12-22-quiet-luxury-options.html, A, B and D): one calm sheet, the pages of a
-   group as tabs along its top, colour kept for states. --pop is what covers other words (lists, dialogs): never see-through. */
+/* Smoked glass, Graphite and Watch dial (design-review/2026-12-22-quiet-luxury-options.html, A, B and D): one calm sheet with the
+   pages of a group in a column at its left, colour kept for states. --pop is what covers other words (lists, dialogs): never see-through. */
 html[data-theme=smoke]{color-scheme:dark;
-  --bg:transparent;--surface:#FFFFFF0F;--ink:#FFFFFF;--mute:#D6DBE0;--faint:#BCC3CA;--pop:#2A3138;
+  --bg:transparent;--surface:#FFFFFF0F;--ink:#FFFFFF;--mute:#D6DBE0;--faint:#BCC3CA;--pop:#2A3138;--col:#00000029;
   --line:#FFFFFF24;--rule:#FFFFFF1A;--hover:#FFFFFF14;--field:#0000002E;
   --acc:#F1F2F0;--acc-ink:#16181B;--acc-soft:#FFFFFF24;--ann:#FFD684;
   --k:#B9D6FF;--s:#B0F2CB;--m:#E3CCF7;--l:#FFC9C1;--err:#FFC4BC;--err-bg:#FF7A6E2E;
   --ok:#B0F2CB;--warn:#FFD684;--bad:#FFC4BC;--ok-bg:#5CC4871F;--warn-bg:#E8A94A24;--bad-bg:#FF7A6E29;
   --sys:#D3CBF7;--wired:#C6D8E2;--rail:transparent;--rail-ink:#D6DBE0;--rail-on:#FFFFFF26;--rail-hover:#FFFFFF17;--grid:#FFFFFF24;--chip:#FFFFFF1F}
 html[data-theme=graphite]{color-scheme:dark;
-  --bg:#1A1B1D;--surface:#242528;--ink:#ECEDEE;--mute:#A9ADB3;--faint:#8D9299;--pop:#2A2C2F;
+  --bg:#1A1B1D;--surface:#242528;--ink:#ECEDEE;--mute:#A9ADB3;--faint:#8D9299;--pop:#2A2C2F;--col:#212225;
   --line:#34363A;--rule:#2C2E32;--hover:#2C2E32;--field:#1F2022;
   --acc:#4CC3CB;--acc-ink:#08191B;--acc-soft:#4CC3CB1F;--ann:#E1A653;
   --k:#8FB9F2;--s:#8CCB9C;--m:#C79BE6;--l:#F0A095;--err:#FF8D82;--err-bg:#3A201E;
@@ -127,9 +127,10 @@ html[data-theme=graphite]{color-scheme:dark;
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]){--shadow:none;--elev:none;--card-shadow:none;--num:var(--sans);--r-ctrl:10px;--r-card:16px;--r-nav:15px;--r-rail:18px;--r-kbd:5px}
 /* Outside the app nothing blurs the desktop behind the page: a plain dark ground instead. */
 html[data-theme=smoke]:not([data-glass]){background:#1E242A}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) body{font-variant-numeric:tabular-nums;grid-template-columns:var(--rail-w) minmax(0,1fr);grid-template-rows:48px minmax(0,1fr)}
+/* 172px: the column, also in PanelLayout (Tools/GlassPanel.swift), which places the NOW and Habits views right of it. */
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) body{font-variant-numeric:tabular-nums;grid-template-columns:var(--rail-w) 172px minmax(0,1fr)}
 html[data-theme=dial]{color-scheme:dark;
-  --bg:#0F1416;--surface:#1A2124;--ink:#F0F3F3;--mute:#A0ABB0;--faint:#8A959A;--pop:#20292C;
+  --bg:#0F1416;--surface:#1A2124;--ink:#F0F3F3;--mute:#A0ABB0;--faint:#8A959A;--pop:#20292C;--col:#151B1E;
   --line:#273034;--rule:#212A2D;--hover:#212A2D;--field:#141A1C;
   --acc:#F0F3F3;--acc-ink:#0F1416;--acc-soft:#F0F3F321;--ann:#E1A653;
   --k:#8FB9F2;--s:#8CCB9C;--m:#C79BE6;--l:#F0A095;--err:#FF8D82;--err-bg:#33201E;
@@ -138,22 +139,14 @@ html[data-theme=dial]{color-scheme:dark;
 html:is([data-theme=graphite],[data-theme=dial]){--rail-w:56px}
 /* 52 + 12 px = PanelLayout.smoke in Tools/GlassPanel.swift, which draws the glass behind the capsule and the sheet. */
 html[data-theme=smoke]{--rail-w:64px}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .rail{grid-row:1/-1}
 html[data-theme=smoke] .rail{align-self:center;width:52px;height:392px;padding:10px 0}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(.logo,.ng-l){display:none}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .ng+.ng{margin:0;padding:0;border:0;width:auto}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav{flex-direction:row;align-items:center;gap:4px;padding:8px 20px 4px;background:none;border:0;overflow:auto hidden;scrollbar-width:none}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav-h{font-size:17px;font-weight:600;padding:0;margin-right:auto}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a{height:30px;padding:0 13px;color:var(--mute);gap:6px;flex:none}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a>svg{display:none}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a .cnt{position:static}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav{padding:16px 8px;background:var(--col)}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav-h{font-size:17px;padding:0 10px 12px}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a:not([aria-current=page]){color:var(--mute)}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a .cnt .pv{box-shadow:none;color:#16181B}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .hero{background:none}
-/* Settings has eleven pages in three groups: they stay a column, inside the same sheet. */
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) body[data-grp=set]{grid-template-columns:var(--rail-w) 172px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) body[data-grp=set] .subnav{flex-direction:column;align-items:stretch;gap:2px;padding:16px 8px;border-right:1px solid var(--line);overflow:hidden auto}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) body[data-grp=set] .subnav-h{margin:0;padding:0 12px 8px}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav-sep{color:var(--mute)}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(.subtabs .ind,.slide-ind,.lang-seg .seg-thumb){background:var(--chip);box-shadow:none}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(.tip,.dd-list,.ai-dlg,.pal,.props th,.tbl th,.vmsg){background:var(--pop)}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(#toast,.hl-tip,.btn.danger){color:#16181B}
@@ -162,8 +155,8 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-chk{bord
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-chk[aria-pressed=true]{background:none;color:var(--ok)}
 /* The window has clear parts around the glass: nothing may paint over them. */
 html[data-theme=smoke] :is(.pal-back,.ai-back){left:64px;border-radius:26px}
-html[data-theme=smoke] .content{border-radius:0 0 26px 26px}
-html[data-theme=smoke] body[data-grp=set] .content{border-radius:0 26px 26px 0}
+html[data-theme=smoke] .content{border-radius:0 26px 26px 0}
+html[data-theme=smoke] .subnav{border-radius:26px 0 0 26px}
 html[data-theme=smoke] .subnav a[data-tab=habitweek]{display:none}
 .themes button[data-theme=paper]{border-radius:2px}
 .themes button[data-theme=paper] .tn{font-family:Palatino,Georgia,serif}
@@ -193,7 +186,7 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .ng+.ng{margin-top:6px;padding-top:9px;border-top:1px solid #FFFFFF24;width:40px}
 .ng-l{font:600 9.5px var(--sans);letter-spacing:.04em;color:var(--rail-ink);line-height:1;white-space:nowrap}
 /* second column: the pages of the group picked in the rail. Every group has one, so the column never opens or closes.
-   160px here = DevTools.subnavWidth (the NOW view is placed right of it). */
+   160px here = PanelLayout in Tools/GlassPanel.swift (the NOW view is placed right of it). */
 .subnav{display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);min-height:0;overflow:hidden auto;white-space:nowrap}
 /* The group's name as the column's title (F5, 15/12): sentence case, ink, bold; it says which group you are in. */
 .subnav-h{font:650 15px/1.3 var(--sans);letter-spacing:-.01em;color:var(--ink);padding:0 8px 10px}
@@ -210,7 +203,11 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .subnav a .cnt .pv{padding:0 4px;font:700 10px/14px var(--mono);min-width:15px;height:15px;justify-content:center;box-sizing:border-box;border-width:0;box-shadow:0 0 0 2px var(--surface)}
 .subnav a .cnt .pv.review{background:var(--warn);color:var(--surface)}
 .subnav a .cnt .pv.live{background:var(--acc);color:var(--acc-ink)}.subnav a .cnt .pv.wait{background:var(--warn);color:var(--surface)}
-.subnav-sep{font:600 10.5px var(--sans);color:var(--faint);padding:14px 10px 4px;display:flex;align-items:center;gap:4px}
+/* A group's name inside the column: a heading, not one more item. Bold ink over lighter items, a line and space above it. */
+.subnav-sep{font:650 13.5px/1.3 var(--sans);color:var(--ink);margin:10px 10px 0;padding:12px 0 5px;border-top:1px solid var(--line)}
+.subnav a[data-sec]{height:32px;font-weight:450}
+.subnav a[data-sec]:not([aria-current=page]){color:var(--mute)}
+.subnav a[data-sec][aria-current=page]{font-weight:600}
 .subnav a.ext{height:30px;font-weight:450;color:var(--mute)}
 .subnav a.ext::after{content:"↗";margin-left:auto;color:var(--faint);font-size:12px}
 .nav a{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r-rail);color:var(--rail-ink);text-decoration:none;transition:background var(--dur-sm) var(--ease-std),color var(--dur-sm) var(--ease-std)}
@@ -649,6 +646,8 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-tag{back
 .nt-days .s,.nt-days .u{border:1.5px dashed var(--mute)}.nt-days .t{box-shadow:inset 0 0 0 1.5px var(--mute)}
 /* Watch dial: one arc a habit, the next thing in the middle, the rest as small switches under it. */
 .subnav a .cnt:empty{display:none}
+/* How many are left today: a plain number, so it stands at the row's end, not on the icon. */
+.subnav a #todayNav{position:static;margin-left:auto;color:var(--mute);font-weight:500}
 .nt-face{position:relative;width:344px;height:344px;margin:4px auto 0;display:grid;place-items:center}
 .nt-face svg.arcs{position:absolute;inset:0;width:100%;height:100%}
 .nt-face path{fill:none;stroke-width:6;stroke-linecap:round;stroke:var(--chip);transition:stroke var(--dur-md) var(--ease-std)}
@@ -2364,7 +2363,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <button type="button" role="radio" data-theme="phosphor" data-tip="Terminal: square, with a green glow"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#0E1411;--ts:#15201B;--ti:#E5F6EC;--ta:#3DDC97;--tl:#24352C;--tr:#0A100E;--trc:0;--tbr:0;--tf:ui-monospace,Menlo,monospace"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Phosphor<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
       <button type="button" role="radio" data-theme="dusk" data-tip="Rounded controls and a soft shadow"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#141722;--ts:#1C2233;--ti:#E7EAF6;--ta:#8EB4FF;--tl:#2C3348;--tr:#0E1018;--trc:10px;--tbr:99px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Dusk<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
       <button type="button" role="radio" data-theme="smoke" data-tip="See-through and dark, with the icons in a capsule beside it"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#3A434B;--ts:#4B545C;--ti:#FFFFFF;--ta:#F1F2F0;--tl:#6A737B;--tr:#2A3138;--trc:10px;--tbr:99px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Smoked glass<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
-      <button type="button" role="radio" data-theme="graphite" data-tip="Solid dark grey, tabs along the top"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#1A1B1D;--ts:#242528;--ti:#ECEDEE;--ta:#4CC3CB;--tl:#34363A;--tr:#1A1B1D;--trc:8px;--tbr:8px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Graphite<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+      <button type="button" role="radio" data-theme="graphite" data-tip="Solid dark grey, one calm accent"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#1A1B1D;--ts:#242528;--ti:#ECEDEE;--ta:#4CC3CB;--tl:#34363A;--tr:#1A1B1D;--trc:8px;--tbr:8px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Graphite<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
       <button type="button" role="radio" data-theme="dial" data-tip="Near black, today as one round dial"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#0F1416;--ts:#1A2124;--ti:#F0F3F3;--ta:#7BD6A2;--tl:#273034;--tr:#0F1416;--trc:99px;--tbr:99px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Watch dial<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
     </div>
   </section>
@@ -3248,7 +3247,7 @@ const VI_STATIC = {
   "Smoked glass": "Kính khói",
   "See-through and dark, with the icons in a capsule beside it": "Trong mờ, tối, thanh icon tách rời bên cạnh",
   "Graphite": "Than chì",
-  "Solid dark grey, tabs along the top": "Nền xám đặc, tab nằm trên đầu",
+  "Solid dark grey, one calm accent": "Nền xám đặc, một màu nhấn",
   "Watch dial": "Mặt đồng hồ",
   "Near black, today as one round dial": "Gần đen, hôm nay là một mặt đồng hồ tròn",
   "Pick a chord with at least one of Command, Option, Control or Shift. Translate still means press the chord twice.": "Chọn tổ hợp có ít nhất một phím Command, Option, Control hoặc Shift. Dịch vẫn là bấm tổ hợp hai lần.",
