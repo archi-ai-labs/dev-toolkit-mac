@@ -59,6 +59,8 @@ struct NowBadge {
     var weekUsed: Double?
     var weekExhaustMs: Double?
     var weekKnown = false
+    /// How much of that window has passed, 0 to 1, for the pace mark on the Overview.
+    var weekElapsed: Double?
 
     var dim: Bool { !(live && fresh) }
 }
@@ -102,6 +104,7 @@ enum NowClient {
                     b.weekUsed = (wk["used"] as? NSNumber)?.doubleValue
                     b.weekExhaustMs = (wk["exhaustInMs"] as? NSNumber)?.doubleValue
                     b.weekKnown = (wk["known"] as? Bool) ?? false
+                    b.weekElapsed = (wk["elapsed"] as? NSNumber)?.doubleValue
                 }
                 if let w = root["work"] as? [String: Any], let n = w["awake"] as? Int {
                     b.awake = n; b.waiting = w["waiting"] as? Int ?? 0
