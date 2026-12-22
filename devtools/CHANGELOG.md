@@ -29,6 +29,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   seven days. **Add with buddy** opens the chat with the first words typed. The full timeline is
   still there, in the **Whole day** tab.
 
+### Removed
+
+- Three of the 15 buddy characters, to make choosing easier: Round, Mushroom and Coffee. A buddy that wore
+  one becomes Screen.
+
+### Fixed
+
+- Answers from an AI tool signed in on this Mac, such as Claude Code, showed raw commands like `[[suggest …]]`.
+  They now become the habit card and the buttons, as with an API key; answers already kept are cleaned too.
+
 ### Safety
 
 - Only your own Macs and trusted friends can ping or call you. A call is never answered by itself, and

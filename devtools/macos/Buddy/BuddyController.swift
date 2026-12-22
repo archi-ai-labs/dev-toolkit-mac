@@ -243,6 +243,12 @@ enum BuddySettings {
 
     func restore(_ s: SavedChat) {
         lines = s.lines.compactMap { l in Line.Who(rawValue: l.who).map { Line(who: $0, text: l.text, mode: Mode(rawValue: l.mode) ?? .talk) } }
+        // Answers kept by 1.28 and earlier from an AI tool on this Mac still hold their commands: taken out, and the last one's buttons drawn.
+        for i in lines.indices where lines[i].who == .buddy && lines[i].text.contains("[[") {
+            let split = BuddyMarks.split(lines[i].text)
+            lines[i].text = split.shown
+            if i == lines.count - 1 { dress(&lines[i], split) }
+        }
         turns = Array(s.turns.compactMap { t in ChatTurn.Role(rawValue: t.role).map { ChatTurn(role: $0, text: t.text, here: t.here) } }.suffix(Self.keptTurns))
     }
 
@@ -529,16 +535,22 @@ enum BuddySettings {
             if !provider.needsKey { await checkHere(); if Task.isCancelled { return } }
         }
         if Task.isCancelled { return }
-        let split = BuddyMarks.split(answer, habit: Habits.title, unknown: Habits.unknown)
-        if let at { lines[at].text = split.shown } else if !bad, split != BuddyMarks.Split(shown: split.shown) { say(.buddy, split.shown); at = lines.count - 1 }
-        if let at {
-            if !bad { dress(&lines[at], split) }
-            if !lines[at].text.isEmpty { lines[at].by = Self.by(modelName) }
-        }
+        write(answer, at, bad: bad)
         // Only whole exchanges are remembered, so the next question never follows half an answer. The model sees its commands.
         if !bad, !answer.isEmpty { turns = Array((asked + [ChatTurn(role: .assistant, text: answer, here: here)]).suffix(Self.keptTurns)) }
         if answer.isEmpty, note == nil { note = L("No answer came back. Try again.", "Không có câu trả lời. Hãy thử lại.") }
         end(note, flash: bad ? .worried : nil, missed: bad || answer.isEmpty ? text : nil)
+    }
+
+    /// The whole answer, on its line: the words without their commands, and under them what the commands stand for.
+    /// `at`: the line it was streaming into; nil when it had no words to show, only commands.
+    private func write(_ answer: String, _ at: Int?, bad: Bool) {
+        let split = BuddyMarks.split(answer, habit: Habits.title, unknown: Habits.unknown)
+        var at = at
+        if let at { lines[at].text = split.shown } else if !bad, split != BuddyMarks.Split(shown: split.shown) { say(.buddy, split.shown); at = lines.count - 1 }
+        guard let at else { return }
+        if !bad { dress(&lines[at], split) }
+        if !lines[at].text.isEmpty { lines[at].by = Self.by(modelName) }
     }
 
     // MARK: An AI tool on this Mac (its own sign-in)
@@ -559,8 +571,9 @@ enum BuddySettings {
                     case .text(let t)?:
                         answer += t
                         let now = ProcessInfo.processInfo.systemUptime
-                        if let at { if now - shownAt > 0.066 { lines[at].text = answer; shownAt = now } } else if !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            say(.buddy, answer); at = lines.count - 1; onMood(.talking, nil)
+                        if let at { if now - shownAt > 0.066 { lines[at].text = BuddyMarks.split(answer).shown; shownAt = now } } else {
+                            let words = BuddyMarks.split(answer).shown
+                            if !words.isEmpty { say(.buddy, words); at = lines.count - 1; onMood(.talking, nil) }
                         }
                     case .end(let n)?: note = n; break reading
                     case .failed(let n)?: note = n; bad = true; break reading
@@ -579,7 +592,7 @@ enum BuddySettings {
         }
         if status != 0, answer.isEmpty { bad = true }
         answer = answer.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let at { lines[at].text = answer }
+        write(answer, at, bad: bad)
         if !bad, !answer.isEmpty { turns = Array((asked + [ChatTurn(role: .user, text: text), ChatTurn(role: .assistant, text: answer)]).suffix(Self.keptTurns)) }
         let out = bad && (CLITool.signedOut(note ?? "") || CLITool.signedOut(complaint))
         if out { note = L("\(p.tool.name) needs you to sign in.", "\(p.tool.name) cần bạn đăng nhập.") }
@@ -1144,7 +1157,7 @@ enum BuddySettings {
             switch AgentAPI.readPlan(status: status, body: data) {
             case .failed(let why): ChatProviders.refused(status) ? drop(key: why, task) : end(why, flash: .worried, missed: task)
             case .question(let q):
-                remember(task, q); say(.buddy, q); end(nil)
+                remember(task, q); write(q, nil, bad: false); end(nil)
             case .plan(let p):
                 if let why = AgentRun.problem(with: p, hands: hands) { remember(task, why); say(.buddy, why); return end(nil) }
                 offer(task, p, key, model)

@@ -1089,7 +1089,8 @@ do {
     check(Walking.along(0.1) < 0.1 && Walking.along(0.9) > 0.9, "chậm lúc đầu và lúc cuối")
     check(Walking.bob(1, legs: true) == 0 && Walking.bob(0, legs: true) > 0 && Walking.bob(0, legs: false) > Walking.bob(0, legs: true), "nhún giữa hai bước, không chân thì nhảy cao hơn")
     check(Walking.lean(toRight: true, 0) < 0 && Walking.lean(toRight: false, 0) > 0, "nghiêng về phía đang đi")
-    check(BuddyCharacter.allCases.filter(\.legs).count == 8, "tám nhân vật có chân")
+    check(BuddyCharacter.allCases.count == 12 && BuddyCharacter.allCases.filter(\.legs).count == 6, "mười hai nhân vật, sáu có chân")
+    check(["round", "mushroom", "mug"].allSatisfy { BuddyCharacter(rawValue: $0) == nil }, "nhân vật đã bỏ thì không đọc lại được, dùng hình mặc định")
     // Pull-ups, then water.
     check(Workout.mood(at: 0) == .pullUp && Workout.mood(at: Workout.hang + 3 * Workout.rep + 0.1) == .drinking && Workout.mood(at: Workout.length + 0.1) == nil, "hít xà rồi uống nước rồi thôi")
     check(Workout.lift(0.2) == 0 && Workout.lift(Workout.hang + 0.45 * Workout.rep) == 1 && Workout.lift(Workout.hang + Workout.rep * 0.999) < 0.01, "kéo lên, giữ, hạ xuống")

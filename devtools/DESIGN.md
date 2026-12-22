@@ -6,6 +6,7 @@ Mới có mục Quyết định; các mục khác (hướng đi, token, componen
 ## Quyết định
 | Ngày | Quyết định | Vì sao |
 |---|---|---|
+| 2026-12-22 | **Bỏ ba nhân vật Tròn, Nấm Lùn, Cốc Cà Phê**; còn 12, vừa bốn hàng ba cột trong khung chat. Ai đang dùng một trong ba hình thì về Màn Hình. | Người dùng: màn đổi nhân vật “đang quá tải” |
 | 2026-12-22 | **Kho nhân vật** là trang riêng cạnh Két (`#characters`): mỗi nhân vật có tên, công việc, tính cách, prompt; tối đa 30, prompt tới 8.000 ký tự. Việc chính là “Chép prompt”, gộp đủ các phần để dán vào AI bất kỳ. Không gắn với buddy: bỏ cách buddy đóng vai nhân vật trong chat. Viết trong hộp thoại; sửa và xoá làm ngay kèm Hoàn tác 8 giây. Có sẵn Điều phối viên dự án. | Người dùng: “Tôi muốn tạo kho nhân vật chứ không phải nhân vật buddy” |
 | 2026-12-22 | **Nhiệt độ CPU, GPU ở Tổng quan là số lớn thứ hai** (22 px, cạnh phần trăm 26 px), không nằm ở góc cỡ 12 px. | Người dùng: “ở tổng quan nhìn nhiệt độ hơi bé” |
 | 2026-12-22 | **Két công khai giữ được chữ dài** (cả một prompt): hộp thoại rộng 460 px, ô Giá trị nhiều dòng cao cố định 150 px và tự cuộn, Return xuống dòng, chiều cao hộp thoại tính theo nội dung. Trong danh sách, giá trị dài trên 48 ký tự ghi số ký tự và có nút mở để xem hết tại chỗ (cao tối đa 240 px, tự cuộn). Bí mật giữ ô một dòng, không bao giờ hiện giá trị. | Người dùng: “tạo 1 key public dài như lưu cả prompt này… bị tràn không hiển thị được hết” |
