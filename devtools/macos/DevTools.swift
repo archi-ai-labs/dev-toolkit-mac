@@ -351,7 +351,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var layout: PanelLayout { .of(theme: AppSettings.load().theme) }
     var wantsGlass: Bool { AppSettings.load().theme == "smoke" }
     /// Height of the page header in index.html (`--hero-h`); the NOW view sits below it.
-    static let heroHeight: CGFloat = 120
+    static let heroHeight: CGFloat = 52
 
     // CPU/RAM (Stats/*.swift). Sampled every `statsInterval` (1/2/5 s, Scan Speed menu, default 2 s);
     // the timer runs in .common mode so the dashboard keeps updating while the right-click menu is open.
@@ -1296,7 +1296,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     // Launching the app again (Dock, Spotlight) opens the panel.
-    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(via: "reopen"); return false }
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(via: "reopen", home: true); return false }
 
     @objc func clicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
@@ -1321,7 +1321,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
 
     func toggle(via: String = "icon") {
-        if popover.isShown { closePopover(reason: via) } else { show(via: via) }
+        if popover.isShown { closePopover(reason: via) } else { show(via: via, home: true) }
     }
 
     // MARK: Usage log of the popover (popover.open / popover.close). Tab ids only, never page content.
@@ -1355,7 +1355,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         popoverTabs = []
     }
 
-    func show(via: String = "other") {
+    /// `home`: the user opened the panel themself (icon, shortcut, Dock, Open in the menu), so it starts on the Overview
+    /// they set up. Everything that opens it for a page (a link, a notification, the buddy) leaves it off.
+    func show(via: String = "other", home: Bool = false) {
         panelSleep?.cancel()
         if web.asleep {   // didFinish shows it once the page is there
             web.asleep = false
@@ -1369,6 +1371,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             popoverTabs = []
             popoverCloseReason = nil
             UsageLog.shared.log("popover.open", ["via": via])
+            if home { web.evaluateJavaScript("window.homeOpen && homeOpen()") }   // a page just loaded starts there anyway
             web.evaluateJavaScript("document.body.dataset.tab") { [weak self] tab, _ in
                 guard let self, let tab = tab as? String, self.popoverTabs.isEmpty else { return }
                 self.popoverTabs = [tab]
@@ -1503,7 +1506,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         closedEvery = v
     }
 
-    @objc func openFromMenu() { show(via: "menu") }
+    @objc func openFromMenu() { show(via: "menu", home: true) }
     @objc func toggleBuddy() { buddy.set(on: !buddy.isOn) }
     @objc func openGeneralFromMenu() { openGeneral(via: "menu") }
     @objc func openPermissionsFromMenu() { openPermissions(via: "menu") }
@@ -1716,7 +1719,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
         // devtools://work-mode: Settings › Work mode.
         if u.host == "work-mode" { DispatchQueue.main.async { [self] in openWorkSettings() }; return }
-        let tab = ["dev": "dev", "json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "habits", "today": "habittoday", "week": "habitweek"][u.host ?? ""] ?? "ts"
+        let tab = ["dev": "dev", "json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "habits", "home": "home", "today": "habittoday", "week": "habitweek"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show(via: "url")
