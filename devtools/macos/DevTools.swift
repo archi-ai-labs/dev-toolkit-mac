@@ -579,6 +579,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                 return (UInt16(b.keyCode), Set(pairs.filter { m.contains($0.0) }.map(\.1)))
             }
         }
+        if !AppControl.isTestCopy { Tunnel.stopLeftover(); quitOnTerm() }
         if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
@@ -588,6 +589,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             if AppControl.takeSetupTurn() { runInPage("setSec = 'perm'; goTab('set')") }
             showWhenLoaded = true
         }
+    }
+
+    private var termSource: DispatchSourceSignal?
+    /// `kill` and an update end the app with SIGTERM, which skips applicationWillTerminate: a shared port would stay open.
+    /// A handler that does nothing, not SIG_IGN, which the programs this app starts would inherit.
+    private func quitOnTerm() {
+        signal(SIGTERM) { _ in }
+        let s = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        s.setEventHandler { NSApp.terminate(nil) }
+        s.resume(); termSource = s
     }
 
     func applicationWillTerminate(_ n: Notification) { buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush() }

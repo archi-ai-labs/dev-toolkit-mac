@@ -31,6 +31,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Share** is on the row of each dev server, and the link is copied as soon as it is ready.
 - **Overview: the SSD and the network share one tile**: free space with a thin bar, download and upload below. A page
   still laid out as it came is rearranged; on your own layout the new tile takes the place of the first of the two.
 
@@ -41,6 +42,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Sharing a port on the internet**: Copy link, Open and Stop sharing on the open card did nothing when pressed.
+- A shared port stayed open after Dev Buddy was ended by an update or `kill`. It now closes with the app, and one left by
+  a crash is closed at the next launch.
+- Dev servers that turn away unknown addresses, such as Vite, are now asked for as `localhost`.
 - Answers from an AI tool signed in on this Mac, such as Claude Code, showed raw commands like `[[suggest …]]`.
   They now become the habit card and the buttons, as with an API key; answers already kept are cleaned too.
 

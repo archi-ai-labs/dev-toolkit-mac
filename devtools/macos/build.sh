@@ -33,6 +33,10 @@ swiftc -O -target $app_target -o "$tmp/run-clip-tests" "$here/Lang.swift" "$here
 # Open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.
 swiftc -O -target $app_target -o "$tmp/run-port-tests" "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
 "$tmp/run-port-tests"
+# Sharing a port (Tools/Tunnel.swift): start, link, stop, and nothing left open, with a pretend cloudflared in a temp home; no network.
+swiftc -O -target $app_target -o "$tmp/run-tunnel-tests" "$here/Lang.swift" "$here"/Tools/Tunnel.swift "$here/Tests/Tunnel/main.swift"
+mkdir -p "$tmp/tunnel-home"; CFFIXED_USER_HOME="$tmp/tunnel-home" "$tmp/run-tunnel-tests"
+
 # New versions: which release is offered, and the line its notes carry for the notification.
 swiftc -O -target $app_target -o "$tmp/run-release-tests" "$here"/Tools/ReleaseFeed.swift "$here/Tests/Release/main.swift"
 "$tmp/run-release-tests"

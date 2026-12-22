@@ -32,6 +32,8 @@ final class Tunnel {
     private(set) var since: Date?
     private(set) var installDone: Int64 = 0
     private var process: Process?
+    /// Tests answer the question here instead of in an alert.
+    var asks: ((Kind, Int?) -> Bool)?
     /// The end of cloudflared's log: a line can arrive in two reads.
     private var tail = ""
     private var download: URLSessionDownloadTask?
@@ -101,7 +103,7 @@ final class Tunnel {
         }
         if kind == .quick { guard let port, (1...65535).contains(port) else { return done(L("No such port.", "Không có cổng này.")) } }
         if kind == .named, !Self.hasToken { return done(L("Add your tunnel token first.", "Thêm token của tunnel trước đã.")) }
-        guard confirm(kind, port: port) else { return done(L("Not shared.", "Chưa chia sẻ.")) }
+        guard asks?(kind, port) ?? confirm(kind, port: port) else { return done(L("Not shared.", "Chưa chia sẻ.")) }
         self.kind = kind; self.port = kind == .quick ? port : nil
         address = nil; error = nil; since = nil
         if installed { launch(); return done(nil) }
@@ -120,8 +122,30 @@ final class Tunnel {
             DispatchQueue.global().asyncAfter(deadline: .now() + 3) { if kill(pid, 0) == 0 { kill(pid, SIGKILL) } }
         }
         process = nil
+        try? FileManager.default.removeItem(at: Self.pidFile)
         stage = .off; kind = nil; port = nil; address = nil; since = nil; error = nil
         changed()
+    }
+
+    /// The dev server sees the address it knows: Vite and others turn away a Host they were not told about.
+    nonisolated static func quickArguments(_ port: Int) -> [String] {
+        ["tunnel", "--no-autoupdate", "--http-host-header", "localhost:\(port)", "--url", "http://localhost:\(port)"]
+    }
+
+    // MARK: Nothing stays open behind the user's back
+
+    nonisolated static var pidFile: URL { dir.appendingPathComponent("pid") }
+
+    /// A cloudflared this app started and could not stop (a crash, Force Quit) keeps the port open with nothing on screen
+    /// to say so. Stopped at the next launch; the path is checked, since the number may belong to another program by now.
+    nonisolated static func stopLeftover() {
+        defer { try? FileManager.default.removeItem(at: pidFile) }
+        guard let pid = (try? String(contentsOf: pidFile, encoding: .utf8)).flatMap({ Int32($0) }), pid > 1 else { return }
+        var path = [CChar](repeating: 0, count: 4096)
+        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0,
+              let real = realpath(binary.path, nil) else { return }
+        defer { free(real) }
+        if strcmp(path, real) == 0 { kill(pid, SIGTERM) }
     }
 
     private func confirm(_ kind: Kind, port: Int?) -> Bool {
@@ -155,7 +179,7 @@ final class Tunnel {
         var env = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin"]
         switch kind {
         case .quick:
-            p.arguments = ["tunnel", "--no-autoupdate", "--url", "http://localhost:\(port ?? 0)"]
+            p.arguments = Self.quickArguments(port ?? 0)
         case .named:
             // The token goes in the environment, never on the command line, where `ps` would show it.
             guard let token = KeyStore.read(account: Self.tokenAccount) else { return fail(L("The token is gone from the Keychain.", "Token không còn trong Keychain.")) }
@@ -181,6 +205,7 @@ final class Tunnel {
         }
         do { try p.run() } catch { return fail(L("cloudflared could not start: \(error.localizedDescription)", "Không chạy được cloudflared: \(error.localizedDescription)")) }
         process = p
+        try? "\(p.processIdentifier)".write(to: Self.pidFile, atomically: true, encoding: .utf8)
         tail = ""
         stage = .starting
         changed()

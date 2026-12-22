@@ -6,6 +6,7 @@ Mới có mục Quyết định; các mục khác (hướng đi, token, componen
 ## Quyết định
 | Ngày | Quyết định | Vì sao |
 |---|---|---|
+| 2026-12-23 | **Chia sẻ cổng: một nút trên dòng.** Server dev có nút “Chia sẻ” ngay ở dòng của nó; link có là tự chép và báo. Đang chia sẻ thì dòng chỉ ghi “Đang chia sẻ”, nút dừng nằm ở thẻ trên đầu trang, không đặt cạnh “Dừng” (tắt server) để khỏi bấm nhầm. macOS vẫn hỏi trước mỗi lần mở. | Người dùng: “Việc chia sẻ cổng rất khó” |
 | 2026-12-23 | **Tổng quan: SSD và Mạng chung một ô nhỏ** (`io`), mỗi thứ một dòng: dung lượng trống kèm thanh mảnh 5 px, dưới là ↓ nhận và ↑ gửi. Góc ô ghi “đầy 59%”, hoặc nêu thứ đang có vấn đề (“! Wi-Fi yếu”, “! xem lại SSD”). Phiên Claude thành ô Rộng để lưới không hở. Bố cục đã lưu có `disk` hoặc `net` tự đổi sang `io`. | Người dùng: “Làm gọn phần thông tin ssd mạng tin lại 2 cái có thể gắn vào 1” |
 | 2026-12-22 | **Bỏ ba nhân vật Tròn, Nấm Lùn, Cốc Cà Phê**; còn 12, vừa bốn hàng ba cột trong khung chat. Ai đang dùng một trong ba hình thì về Màn Hình. | Người dùng: màn đổi nhân vật “đang quá tải” |
 | 2026-12-22 | **Kho nhân vật** là trang riêng cạnh Két (`#characters`): mỗi nhân vật có tên, công việc, tính cách, prompt; tối đa 30, prompt tới 8.000 ký tự. Việc chính là “Chép prompt”, gộp đủ các phần để dán vào AI bất kỳ. Không gắn với buddy: bỏ cách buddy đóng vai nhân vật trong chat. Viết trong hộp thoại; sửa và xoá làm ngay kèm Hoàn tác 8 giây. Có sẵn Điều phối viên dự án. | Người dùng: “Tôi muốn tạo kho nhân vật chứ không phải nhân vật buddy” |
