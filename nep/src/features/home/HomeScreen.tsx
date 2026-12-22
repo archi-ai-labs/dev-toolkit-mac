@@ -3,7 +3,6 @@ import { paths, useNav } from '../../app/routes';
 import { formatMin } from '../../copy/format';
 import { afterLine } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
-import { shownIcon } from '../../domain/activityIcon';
 import { planRow } from '../../domain/breakPlan';
 import { isLastPending } from '../../domain/rhythm';
 import { sleepEntry, wakeEntry } from '../../domain/scorecard';
@@ -25,7 +24,7 @@ import { WaitingCards } from '../today/WaitingCards';
 import { useAddYourself, useAskBuddy } from './add';
 import { HabitGlyph } from './HabitGlyph';
 import { homeDay, lastSeven, type HomeHabit, type HomeKind, type WeekMark } from './homeDay';
-import { HomeSky } from './HomeSky';
+import { HomeDial } from './HomeDial';
 import s from './HomeScreen.module.css';
 
 const t = vi.home;
@@ -33,8 +32,8 @@ const t = vi.home;
  *  that would move up into its place. */
 export const HOLD_MS = 900;
 
-/** Hôm nay (#/), where the page opens: the day as a sky with today's habits on it, what waits for an answer, the
- *  habits as rows with the late ones first, then what can wait. With no habit yet: the same sky and one question.
+/** Hôm nay (#/), where the page opens: beside the day as a dial with today's habits on it, what waits for an answer, the
+ *  habits as rows with the late ones first, then what can wait. With no habit yet: the same dial and one question.
  *  Also renders the sheets opened from it (DaySheets). */
 export function HomeScreen({ sheet }: { sheet?: TodaySheet }) {
   const data = useData();
@@ -76,9 +75,7 @@ export function HomeScreen({ sheet }: { sheet?: TodaySheet }) {
   };
 
   const focusFirst = () => (listRef.current?.querySelector<HTMLElement>('button') ?? titleRef.current)?.focus({ preventScroll: true });
-  const row = (h: HomeHabit, big = false) => (
-    <HabitLine key={h.habit.id} item={h} big={big} onToggle={() => toggle(h)} />
-  );
+  const row = (h: HomeHabit) => <HabitLine key={h.habit.id} item={h} onToggle={() => toggle(h)} />;
 
   const waiting = (part: 'first' | 'last') => (
     <div className={s.waiting}>
@@ -97,38 +94,40 @@ export function HomeScreen({ sheet }: { sheet?: TodaySheet }) {
       <h1 ref={titleRef} tabIndex={-1} className="visually-hidden">
         {t.title}
       </h1>
-      <HomeSky
+      <HomeDial
         day={day}
         nowMin={nowMin}
         wake={wakeEntry(data.entries)?.timeMin}
         sleep={sleepEntry(data.entries)?.timeMin}
         motion={settings.skyMotion}
+        dayStart={settings.dayStartMin}
         onPress={toggle}
       />
-      {waiting('first')}
-      {any ? null : <EmptyDay />}
-      <div ref={listRef} className={s.list}>
-        {any ? <WeekHead item={day.late[0] ?? day.upcoming[0] ?? day.done[0] ?? day.off[0]} /> : null}
-        <Group kind="late" title={t.group.late} mark="!">
-          {rows.late.map((h) => row(h, true))}
-        </Group>
-        <Group title={t.group.upcoming}>{rows.upcoming.map((h) => row(h, h.habit.id === day.next))}</Group>
-        <Group title={t.group.done} mark="✓">
-          {rows.done.map((h) => row(h))}
-        </Group>
-        <Group title={t.group.off}>{rows.off.map((h) => row(h))}</Group>
-        <Group title={t.group.plans}>
-          {plans.map((p) => (
-            <PlanLine key={p.plan.id} item={p} />
-          ))}
-        </Group>
-        {any ? (
-          <Button variant="text" className={s.yourself} onClick={addYourself}>
-            {t.addYourself}
-          </Button>
-        ) : null}
+      <div className={s.side}>
+        {waiting('first')}
+        {any ? null : <EmptyDay />}
+        <div ref={listRef} className={s.list}>
+          <Group kind="late" title={t.group.late} mark="!">
+            {rows.late.map((h) => row(h))}
+          </Group>
+          <Group title={t.group.upcoming}>{rows.upcoming.map((h) => row(h))}</Group>
+          <Group title={t.group.done} mark="✓">
+            {rows.done.map((h) => row(h))}
+          </Group>
+          <Group title={t.group.off}>{rows.off.map((h) => row(h))}</Group>
+          <Group title={t.group.plans}>
+            {plans.map((p) => (
+              <PlanLine key={p.plan.id} item={p} />
+            ))}
+          </Group>
+          {any ? (
+            <Button variant="text" className={s.yourself} onClick={addYourself}>
+              {t.addYourself}
+            </Button>
+          ) : null}
+        </div>
+        {waiting('last')}
       </div>
-      {waiting('last')}
       <DaySheets
         sheet={sheet}
         returnFocus={(entryId) => listRef.current?.querySelector<HTMLElement>(`[data-plan-entry="${CSS.escape(entryId)}"]`) ?? null}
@@ -201,24 +200,9 @@ function Group(props: { title: string; kind?: 'late'; mark?: string; children: R
   );
 }
 
-/** The weekdays over the squares, once for the whole list. */
-function WeekHead({ item }: { item: HomeHabit | undefined }) {
-  const data = useData();
-  const { today } = useToday();
-  if (!item) return null;
-  return (
-    <div className={s.weekHead} aria-hidden="true">
-      {lastSeven(data, item, today).map((d) => (
-        <span key={d.date}>{t.weekDay[d.weekday]}</span>
-      ))}
-    </div>
-  );
-}
 
-const SIGN: Partial<Record<WeekMark, string>> = { done: '✓', missed: '!' };
-
-function HabitLine(props: { item: HomeHabit; big: boolean; onToggle: () => void }) {
-  const { item, big, onToggle } = props;
+function HabitLine(props: { item: HomeHabit; onToggle: () => void }) {
+  const { item, onToggle } = props;
   const { habit, action, state } = item;
   const nav = useNav();
   const data = useData();
@@ -229,38 +213,29 @@ function HabitLine(props: { item: HomeHabit; big: boolean; onToggle: () => void 
   const late = item.kind === 'late';
   const time = item.timeMin === undefined ? undefined : formatMin(item.timeMin);
   const off = state === 'done' || state === 'pending' ? undefined : t.offWhy[state];
-  const sub = off ?? (item.anchor ? afterLine(item.anchor.kind, item.anchor.label) : undefined);
+  const weekSays = t.weekName(week.map((d) => `${t.weekDay[d.weekday]} ${t.weekState[d.mark]}`).join(', '));
   const twice = state === 'pending' && item.stats.rhythm.state === 'missedTwice' && !acked;
   const open = () => nav.go(paths.habit(habit.id));
 
   return (
-    <li className={cx(s.row, big && s.big, late && s.late, done && s.done)}>
+    <li className={cx(s.row, late && s.late, done && s.done)}>
       <span className={s.time}>{time}</span>
-      <span className={s.icon} aria-hidden="true">
-        <HabitGlyph name={shownIcon({ label: action, icon: habit.icon }, habit.behavior)} />
-      </span>
       <span className={s.what}>
-        <button type="button" className={s.name} data-name={habit.id} onClick={open}>
+        <button type="button" className={s.name} data-name={habit.id} title={item.anchor ? afterLine(item.anchor.kind, item.anchor.label) : undefined} onClick={open}>
           {action}
         </button>
         {twice ? (
           <button type="button" className={s.twice} onClick={open}>
             {t.missedTwice}
           </button>
-        ) : sub ? (
-          <span className={s.sub}>{sub}</span>
+        ) : off ? (
+          <span className={s.sub}>{off}</span>
         ) : null}
-      </span>
-      <span
-        role="img"
-        aria-label={t.weekName(week.map((d) => `${t.weekDay[d.weekday]} ${t.weekState[d.mark]}`).join(', '))}
-        className={s.week}
-      >
-        {week.map((d, i) => (
-          <span key={d.date} className={cx(s.square, s[d.mark], i === week.length - 1 && s.isToday)}>
-            {SIGN[d.mark]}
-          </span>
-        ))}
+        <span role="img" aria-label={weekSays} title={weekSays} className={s.week}>
+          {week.map((d) => (
+            <WeekSign key={d.date} mark={d.mark} />
+          ))}
+        </span>
       </span>
       {state === 'paused' ? (
         <span />
@@ -275,6 +250,24 @@ function HabitLine(props: { item: HomeHabit; big: boolean; onToggle: () => void 
   );
 }
 
+/** One day of the seven, drawn small: ✓ done, ! missed, a ring still open (dashed: not logged), a dash rested, a dot
+ *  not due. */
+function WeekSign({ mark }: { mark: WeekMark }) {
+  return (
+    <svg className={cx(s.sign, s[mark])} width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+      {mark === 'done' ? (
+        <path d="M2.5 6.5L5 9l4.5-5.5" />
+      ) : mark === 'missed' ? (
+        <path d="M6 2v5M6 10v.01" />
+      ) : mark === 'rest' ? (
+        <path d="M3.5 6h5" />
+      ) : (
+        <circle cx="6" cy="6" r={mark === 'off' ? 0.5 : 3.5} />
+      )}
+    </svg>
+  );
+}
+
 /** Something being cut down: how often it was avoided so far, and one more. */
 function PlanLine({ item }: { item: PlanSummary }) {
   const { plan, entry } = item;
@@ -286,9 +279,6 @@ function PlanLine({ item }: { item: PlanSummary }) {
   return (
     <li className={cx(s.row, s.plan)}>
       <span className={s.time}>{entry.timeMin === undefined ? undefined : formatMin(entry.timeMin)}</span>
-      <span className={s.icon} aria-hidden="true">
-        <HabitGlyph name={shownIcon(entry)} />
-      </span>
       <span className={s.what}>
         <button type="button" className={s.name} data-plan-entry={entry.id} onClick={() => nav.go(paths.breakPlan(plan.id))}>
           {entry.label}

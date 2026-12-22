@@ -82,7 +82,7 @@ describe('Hôm nay', () => {
 
   it('says so when all is done', async () => {
     await open(day({ habits: [A, B], data: { checkIns: { [`a|${TODAY}`]: done('a', TODAY), [`b|${TODAY}`]: done('b', TODAY) } } }));
-    expect(screen.getByText(t.allDone)).toBeInTheDocument();
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent(t.allDone);
   });
 
   it('opens a habit over itself, and back closes it onto Hôm nay', async () => {
