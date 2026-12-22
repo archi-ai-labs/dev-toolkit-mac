@@ -50,8 +50,7 @@ function PlainEntryRow(props: { item: EntryItem; past: boolean; marked: boolean;
   );
 
   return (
-    // Padding (not margin) carries the gap so the spine segment runs through it. data-time places the
-    // sky (useSky).
+    // Padding (not margin) carries the gap so the spine segment runs through it.
     <li
       className={cx(
         timeline.item,
@@ -61,7 +60,6 @@ function PlainEntryRow(props: { item: EntryItem; past: boolean; marked: boolean;
         marked && styles.marked,
       )}
       data-entry-id={entry.id}
-      data-time={entry.timeMin}
       data-past={past ? '' : undefined}
       style={gapBeforePx > 0 ? ({ paddingTop: gapBeforePx, '--row-top': `${gapBeforePx}px` } as CSSProperties) : undefined}
     >
@@ -122,32 +120,31 @@ function EntryMark(props: { icon: EntryIcon; past: boolean; scheduledToday: bool
       className={cx(styles.badge, plan && styles.planBadge, !scheduledToday && styles.badgeOff, past && styles.badgePast)}
       aria-hidden="true"
     >
-      <ActivityGlyph name={icon} size={16} />
+      <ActivityGlyph name={icon} size={15} />
     </span>
   );
 }
 
-/** The sun coming up over the horizon, its rays brightening. It moves while the sky does (DaySky's
- *  --sky-play) and stays up under reduced motion. Same pen as Icon. */
+/** The sun coming up over the horizon. Same pen as Icon. */
 function Sunrise() {
   return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
       {/* A nested viewport cuts the disc at the horizon. */}
       <svg width="24" height="17" viewBox="0 0 24 17" overflow="hidden">
-        <circle className={styles.riseDisc} cx="12" cy="17" r="5" />
+        <circle cx="12" cy="17" r="5" />
       </svg>
-      <path className={styles.riseRays} d="M12 5v2.5M5.6 9.6l1.6 1.6M18.4 9.6l-1.6 1.6" />
+      <path d="M12 5v2.5M5.6 9.6l1.6 1.6M18.4 9.6l-1.6 1.6" />
       <path d="M3 17h18M8 20.5h8" />
     </svg>
   );
 }
 
-/** The moon rocking gently, a star twinkling beside it. */
+/** The moon, a star beside it. */
 function Moonset() {
   return (
     <>
       <span className={styles.moonRock}>
-        <Icon name="moon" size={22} />
+        <Icon name="moon" size={20} />
       </span>
       <span className={styles.moonStar} />
     </>
@@ -223,7 +220,6 @@ function PlanEntryRow({ item, row, past }: { item: EntryItem; row: PlanRow; past
       className={cx(timeline.item, past && timeline.past)}
       data-entry-id={entry.id}
       data-plan-id={row.planId}
-      data-time={entry.timeMin}
       data-past={past ? '' : undefined}
       style={gapBeforePx > 0 ? { paddingTop: gapBeforePx } : undefined}
     >

@@ -1,5 +1,7 @@
 // Platform detection. No compile-time Capacitor dependency in v1.
 
+import { inDevBuddy } from './host';
+
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
 }
@@ -39,6 +41,11 @@ export function canVibrate(): boolean {
 export function applyTheme(theme: 'system' | 'light' | 'dark'): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  // Inside Dev Buddy the panel's theme decides, not the page's own setting: PanelLayout.dress says whether
+  // it is light or dark, or nothing when it follows the Mac.
+  const host = root.dataset.hostTheme;
+  if (host === 'light' || host === 'dark') theme = host;
+  else if (inDevBuddy()) theme = 'system';
   if (theme === 'system') delete root.dataset.theme;
   else root.dataset.theme = theme;
   syncThemeColor(theme);

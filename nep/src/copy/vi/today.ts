@@ -5,6 +5,10 @@ import { placePhrase } from '../sentences';
 // A place is spliced after "ở" through placePhrase, so a typed "ở nhà" never reads "ở ở nhà".
 export const today = {
   title: 'Ngày của bạn',
+  /** The column beside the timeline. */
+  sideLabel: 'Hôm nay',
+  /** On the sky: today's habits done out of those due. */
+  doneOf: (done: number, all: number) => `${done}/${all} đã làm`,
 
   // ----- waiting tray above the timeline (SPEC §4 T1, in display order) -----
   storageMemory: 'Dữ liệu hiện chỉ được giữ trong lúc ứng dụng còn mở. Hãy sao lưu ra tệp trước khi đóng.',
@@ -33,10 +37,10 @@ export const today = {
   draftDiscardConfirm: 'Bỏ',
   draftDiscardKeep: 'Giữ',
   /** Over a day with no habit yet, when some rows carry anchorMark. */
-  emptyText: 'Chạm + để thêm thói quen đầu tiên.',
+  emptyText: 'Bấm + để thêm thói quen đầu tiên.',
   /** The same day when no entry suits a first habit, so no row is marked. It points at addHabit at the
    *  foot: most entries are then rated '−', and their sheet offers to cut down, not to add after them. */
-  emptyTextNoMarks: 'Chạm “Thêm thói quen mới” ở cuối trang để bắt đầu.',
+  emptyTextNoMarks: 'Bấm “Thêm thói quen mới” để bắt đầu.',
 
   // ----- backfill block (Flow C step 2); the word is always "chưa ghi" -----
   /** The full sentence: a row of R1's list, and the name of the answers on Ngày's card. */
@@ -132,8 +136,6 @@ export const today = {
   backupReminder: (when: string) => `Dữ liệu chỉ nằm trên máy này. Lần sao lưu gần nhất: ${when}.`,
   backupNever: 'chưa có',
   backupLater: 'Để sau',
-  /** The "↑ 5" part of the floating pill, which shows only the number. */
-  jumpUp: (n: number) => `Lên đầu trang, ${n} việc đang chờ`,
 
   // ----- T1a entry sheet -----
   entry: {

@@ -1,3 +1,11 @@
+/* Two columns: the day and the look, then the data and the rest. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-5);
+}
+
 /* Groups: a Mục heading over a card of rows split by hairlines. */
 .group {
   display: grid;
@@ -20,7 +28,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-block-size: 56px;
+  min-block-size: 44px;
   padding-block: var(--space-2);
 }
 
@@ -38,13 +46,13 @@
   border-block-start: 1px solid var(--color-border);
 }
 
-/* Name (and its line) at the left, the value or control at the right, 56px at least. */
+/* Name (and its line) at the left, the value or control at the right, 44px at least. */
 .row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   inline-size: 100%;
-  min-block-size: 56px;
+  min-block-size: 44px;
   padding-block: var(--space-2);
   color: var(--color-pencil);
   text-align: start;
@@ -113,8 +121,9 @@ button.row:active {
   border-radius: var(--radius-sm);
 }
 
-.switchItem {
-  padding-block: var(--space-1);
+/* A switch's own line under its name. */
+.item > div:has(> p) {
+  padding-block-end: var(--space-2);
 }
 
 .timeBox {
@@ -123,7 +132,7 @@ button.row:active {
 
 /* Deleting everything sits apart at the bottom. */
 .wipe {
-  margin-block-start: var(--space-6);
+  margin-block-start: var(--space-4);
 }
 
 .body {
@@ -166,7 +175,7 @@ button.row:active {
 }
 
 .credit {
-  margin-block-start: var(--space-7);
+  margin-block-start: var(--space-4);
   font: var(--text-meta);
   color: var(--color-pencil);
 }

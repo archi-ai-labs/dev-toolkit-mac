@@ -14,6 +14,30 @@ struct PanelLayout: Equatable {
     var colours: Colours?
     /// The page's own body is clear, so the glass shows; `ground` is then for what floats inside it.
     var clear = false
+    /// How the Habits page looks in this theme. It wears every theme; NOW wears only the dark ones above.
+    var habits = HabitLook.system
+
+    /// The page's colours for light and for dark (one of them where the theme has only one), letters and corners.
+    struct HabitLook: Equatable {
+        var light: Colours?, dark: Colours?
+        var font = "-apple-system,system-ui,sans-serif"
+        /// Small things, buttons and cards, panes.
+        var radii = [8, 12, 16]
+
+        static let system = HabitLook(
+            light: Colours(ground: "#F2F3F5", surface: "#FFFFFF", raised: "#FFFFFF", line: "#DADDE2", ink: "#1A1D21", quiet: "#565F6B",
+                           accent: "#0B7A83", onAccent: "#FFFFFF", ok: "#237040", warn: "#96590A", bad: "#C2362B"),
+            dark: Colours(ground: "#17191C", surface: "#212429", raised: "#2A2E33", line: "#32363C", ink: "#E4E7EB", quiet: "#949DA9",
+                          accent: "#3FB8C1", onAccent: "#0A1B1D", ok: "#5CC487", warn: "#E8A94A", bad: "#FF7A6E"))
+        static let paper = HabitLook(
+            light: Colours(ground: "#F3F4F1", surface: "#FBFBFA", raised: "#FBFBFA", line: "#D5D8D2", ink: "#1C1E1A", quiet: "#4E534C",
+                           accent: "#1F4D3A", onAccent: "#FFFFFF", ok: "#237040", warn: "#96590A", bad: "#C2362B"),
+            font: "\"Iowan Old Style\",Palatino,Georgia,serif", radii: [0, 0, 0])
+        static let phosphor = HabitLook(
+            dark: Colours(ground: "#0E1411", surface: "#15201B", raised: "#1C2C24", line: "#24352C", ink: "#E5F6EC", quiet: "#A7CDB8",
+                          accent: "#3DDC97", onAccent: "#062117", ok: "#5CC487", warn: "#E8A94A", bad: "#FF8D82"),
+            font: "ui-monospace,\"SF Mono\",Menlo,monospace", radii: [0, 0, 0])
+    }
 
     /// The theme's colours as index.html has them, solid: these pages use them for lists and dialogs too.
     struct Colours: Equatable {
@@ -24,29 +48,50 @@ struct PanelLayout: Equatable {
     /// A script that gives such a page the panel's colours and letters, under the names the page itself uses
     /// (now/public/styles.css and popover.css; nep/src/styles/tokens.css).
     func dress(_ page: Page) -> String? {
+        if page == .habits { return dressHabits() }
         guard let c = colours else { return nil }
         let system = "-apple-system,system-ui,sans-serif"
-        let names: [(String, String)] = switch page {
-        case .now: [
+        let names: [(String, String)] = [
             ("bg", c.ground), ("surface", c.surface), ("surface-2", c.raised), ("surface-3", c.raised), ("hover", c.raised), ("field", c.ground),
             ("border", c.line), ("border-strong", c.line), ("line", c.line), ("rule", c.line),
             ("text", c.ink), ("text-2", c.quiet), ("text-3", c.quiet), ("mute", c.quiet), ("faint", c.quiet), ("dim", c.quiet),
             ("acc", c.accent), ("acc-ink", c.onAccent), ("accent", c.accent), ("accent-ink", c.accent), ("on-accent", c.onAccent),
             ("ok", c.ok), ("warn", c.warn), ("crit", c.bad), ("sans", system),
         ]
-        case .habits: [
-            ("color-paper", c.ground), ("color-sheet", c.surface), ("color-ink", c.ink), ("color-pencil", c.quiet),
-            ("color-violet", c.accent), ("color-on-violet", c.onAccent), ("color-attention", c.warn), ("color-amber-text", c.warn),
-            ("color-danger", c.bad), ("font-ui", system),
-        ]
-        }
         // NOW's popover sets its names again on the body, so both get them.
         let css = ":root,body{" + names.map { "--\($0.0):\($0.1)!important" }.joined(separator: ";") + "}"
             + (clear ? "body{background:transparent!important}" : "")
             // NOW's cards as the panel draws its own: no outline, one corner.
-            + (page == .now ? ".dt-card,.dt-app,.dt-notify{border-color:transparent;border-radius:16px}" : "")
-        // A sheet made in script: the habits page's Content-Security-Policy refuses a <style> element.
-        return "{const s=new CSSStyleSheet();s.replaceSync('\(css)');document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]}"
+            + ".dt-card,.dt-app,.dt-notify{border-color:transparent;border-radius:16px}"
+        return Self.sheet(css)
+    }
+
+    private func dressHabits() -> String {
+        let look = colours.map { HabitLook(dark: $0) } ?? habits
+        func block(_ c: Colours) -> String {
+            let names: [(String, String)] = [
+                ("color-paper", c.ground), ("color-card", clear ? "#FFFFFF12" : c.surface), ("color-sheet", c.raised), ("color-border", c.line),
+                ("color-ink", c.ink), ("color-pencil", c.quiet), ("sky-pencil", c.quiet), ("color-violet", c.accent), ("color-on-violet", c.onAccent),
+                ("color-attention", c.warn), ("color-on-attention", c.ground), ("color-amber-text", c.warn),
+                ("color-amber-bg", "color-mix(in srgb,\(c.warn) 12%,\(c.surface))"), ("color-danger", c.bad),
+            ]
+            return ":root{" + names.map { "--\($0.0):\($0.1)!important" }.joined(separator: ";") + "}"
+        }
+        var css = ":root{--font-ui:\(look.font)!important;--radius-sm:\(look.radii[0])px!important;--radius-md:\(look.radii[1])px!important;--radius-lg:\(look.radii[2])px!important}"
+        switch (look.light, look.dark) {
+        case let (light?, dark?): css += block(light) + "@media (prefers-color-scheme:dark){" + block(dark) + "}"
+        case let (one?, nil), let (nil, one?): css += block(one)
+        case (nil, nil): break
+        }
+        if clear { css += "body{background:transparent!important}" }
+        // The page's drawings have a light and a dark set too: they follow the theme, or the Mac where the theme does.
+        let one = look.light == nil ? "dark" : look.dark == nil ? "light" : nil
+        return Self.sheet(css) + (one.map { "document.documentElement.dataset.theme=document.documentElement.dataset.hostTheme='\($0)';" } ?? "")
+    }
+
+    /// A sheet made in script: the habits page's Content-Security-Policy refuses a <style> element.
+    private static func sheet(_ css: String) -> String {
+        "{const s=new CSSStyleSheet();s.replaceSync('\(css)');document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]}"
     }
 
     static func of(theme: String?) -> PanelLayout {
@@ -60,6 +105,8 @@ struct PanelLayout: Equatable {
         case "dial": PanelLayout(left: 56 + column, dark: true, colours: Colours(
             ground: "#0F1416", surface: "#1A2124", raised: "#2A3438", line: "#273034", ink: "#F0F3F3", quiet: "#A0ABB0",
             accent: "#F0F3F3", onAccent: "#0F1416", ok: "#7BD6A2", warn: "#EDB45C", bad: "#FF8D82"))
+        case "paper": PanelLayout(left: 56 + column, habits: .paper)
+        case "phosphor": PanelLayout(left: 56 + column, habits: .phosphor)
         default: PanelLayout(left: 56 + column)
         }
     }

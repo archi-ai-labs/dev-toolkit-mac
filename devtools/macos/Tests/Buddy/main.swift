@@ -281,6 +281,30 @@ do {
     check(HabitDraft(json: #"{"after":"\#(String(repeating: "a", count: 300))"}"#)?.parts[.after]?.count == 120, "ô nháp bị cắt ở 120 ký tự")
 
     check(HabitWords.today(habits).hasPrefix("Hôm nay còn 2 việc: “Mở sách, đọc 1 trang” sau Pha cà phê, “Đứng dậy đi 100 bước”.") && HabitWords.today(habits).hasSuffix("Đã xong 1."), "việc hôm nay bằng lời: \(HabitWords.today(habits))")
+    check(BuddyRouter.questions("App nào ngốn máy nhất?") == [.busy], "app ngốn máy: không kèm danh sách app đang mở")
+    // The schedule: the order and times come from the habit rules, only what is due today is in it.
+    let ids = habits.enumerated().map { i, h -> HabitToday in var h = h; h.id = "h\(i)"; return h }
+    let plan = HabitPlan(habits: ids, day: [("h2", 420, true), ("h0", 480, true), ("h3", 600, false), ("h1", 1260, false)], next: "h1")
+    check(plan.rows.map(\.id) == ["h2", "h0", "h1"] && plan.doneCount == 1 && plan.total == 3 && plan.left == 2, "lịch: theo thứ tự trong ngày, bỏ việc tạm dừng")
+    check(plan.rows[1].late && !plan.rows[0].late && !plan.rows[2].late, "chỉ việc chưa làm mới là quá giờ")
+    check(plan.headline == "Hôm nay còn 2 việc" && plan.nextWords == "21:00 · Đứng dậy đi 100 bước", "một dòng nói còn gì, tiếp theo là gì: \(plan.nextWords ?? "")")
+    check(plan.markdown.hasPrefix("- ✓ 07:00 Viết 1 dòng vào sổ\n- ○ 08:00"), "chép lịch thành danh sách")
+    check(HabitPlan(habits: ids, day: [("h1", nil, false)], next: nil).rows.map(\.id) == ["h1", "h0", "h2"], "việc không có trong lịch vẫn hiện, ở cuối")
+    check(HabitPlan(habits: [], day: [], next: nil).headline == "Chưa có thói quen nào" && HabitPlan(habits: [ids[3]], day: [], next: nil).headline == "Hôm nay không có việc nào", "chưa có thói quen, hôm nay không có việc")
+    check(HabitPlan(habits: [ids[2]], day: [], next: nil).headline == "Hôm nay xong hết rồi", "xong hết")
+
+    // Answers the app gives by itself: drawn as cards, and the same as a list once copied or kept.
+    var q = BuddyReading(); q.quota = "34·61"; q.quotaShort = true
+    let used = OfflineAnswer.reply([.quota], q)
+    check(used.cards.map(\.value) == ["34%", "61%"] && used.cards[1].warn != nil && !used.text.contains("34"), "hạn mức thành hai thẻ, chữ không đọc lại số")
+    q.quota = "—"; check(OfflineAnswer.reply([.quota], q).cards.isEmpty && !OfflineAnswer.reply([.quota], q).text.isEmpty, "không đọc được hạn mức thì trả lời bằng chữ")
+    check(OfflineAnswer.reply([.time], q).cards.count == 1 && OfflineAnswer.reply([.time], q).text.isEmpty, "giờ thành một thẻ")
+    let list = AnswerCard(rows: [.init(icon: "x", title: ":3000", detail: "node", value: "1%")], note: "Ghi chú")
+    check(BuddyText.pieces(list.markdown) == [.item(mark: "•", depth: 0, "**:3000**: 1% · node"), .note("Ghi chú")], "thẻ chép ra thành danh sách: \(list.markdown)")
+    for row in OfflineAnswer.helpCard(habits: true).rows {
+        guard let say = row.say, let to = BuddyRouter.route(say, offline: true) else { check(false, "dòng trợ giúp bấm được: \(row.title)"); continue }
+        check(to != .mac([]) && to != .command(.help), "dòng trợ giúp có câu trả lời: \(say)")
+    }
     check(HabitWords.today([habits[2]]) == "Hôm nay xong hết rồi: 1/1 việc." && HabitWords.today([]).contains("chưa có thói quen"), "xong hết, chưa có gì")
 
     // The marks: a draft card, answers to press, an offer that named no habit.

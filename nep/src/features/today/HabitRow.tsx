@@ -140,11 +140,10 @@ export function HabitRow({ item, continuesChain, orphan = false, past = false }:
 
   const name = orphan || !item.anchorLabel ? action : habitRowName(item.anchorKind, item.anchorLabel, action);
   const icon = shownIcon({ label: action, icon: habit.icon }, habit.behavior);
-  const showTime = settings.handedness === 'right' && habit.timeMin !== undefined;
 
   return (
     <li
-      className={`${timeline.item} ${styles.habit} ${settings.handedness === 'left' ? styles.left : ''} ${past ? timeline.past : ''}`}
+      className={`${timeline.item} ${styles.habit} ${past ? timeline.past : ''}`}
       data-habit-id={habit.id}
       data-past={past ? '' : undefined}
     >
@@ -161,7 +160,7 @@ export function HabitRow({ item, continuesChain, orphan = false, past = false }:
       </span>
 
       <div className={styles.body} data-insert-part="body">
-        {showTime && habit.timeMin !== undefined ? (
+        {habit.timeMin !== undefined ? (
           <time className={styles.time} dateTime={formatMin(habit.timeMin)} aria-hidden="true">
             {formatMin(habit.timeMin)}
           </time>

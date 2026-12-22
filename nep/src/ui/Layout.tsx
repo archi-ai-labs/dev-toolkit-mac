@@ -6,7 +6,7 @@ import { reportFooterHeight } from './footerInset';
 import { Icon } from './Icon';
 import styles from './Layout.module.css';
 
-/** A full screen inside the phone column: optional header slot, one <h1> (tabIndex -1, focused on
+/** A full screen in the content area: optional header slot, one <h1> (tabIndex -1, focused on
  *  mount when focusTitle), body, optional pinned footer (wrapped in PinnedFooter). The title is not
  *  refocused when its text changes (e.g. after saving a renamed identity): only when `focusKey`
  *  changes, for a screen instance that is reused for another item. Wizard steps remount, so each
@@ -24,8 +24,10 @@ export interface ScreenProps {
   focusTitle?: boolean;
   /** With focusTitle: focus the title again whenever this changes (e.g. the route's id). */
   focusKey?: string | number;
+  /** A page under the tabs: the whole width, its title only announced (the tab shows it). */
+  wide?: boolean;
   titleRef?: Ref<HTMLHeadingElement>;
-  /** Title style: 'question' 28/38 (onboarding, wizard) or 'title' 22/30 (default). */
+  /** Title style: 'question' 20/28 (onboarding, wizard) or 'title' 16/24 (default). */
   titleSize?: 'question' | 'title';
   /** Passed to PinnedFooter `sticky` (default true): false while a field has focus on a screen with
    *  several inputs, so the pinned layer and the keyboard do not cover two of them (R1 notes). */
@@ -41,6 +43,7 @@ export function Screen({
   footer,
   focusTitle,
   focusKey,
+  wide,
   titleRef,
   titleSize = 'title',
   footerSticky = true,
@@ -54,7 +57,7 @@ export function Screen({
   }, [focusTitle, focusKey]);
 
   return (
-    <div className={cx(styles.screen, footer ? styles.hasFooter : styles.noFooter)}>
+    <div className={cx(styles.screen, wide && styles.wide, Boolean(art) && styles.withArt, !footer && styles.noFooter)}>
       {header && <div className={styles.header}>{header}</div>}
       {art && <div className={styles.art}>{art}</div>}
       <h1
@@ -63,7 +66,7 @@ export function Screen({
         className={cx(
           styles.title,
           titleSize === 'question' ? styles.question : styles.titleSize,
-          hideTitle && 'visually-hidden',
+          (hideTitle || wide) && 'visually-hidden',
         )}
       >
         {title}
@@ -72,6 +75,15 @@ export function Screen({
       <div className={styles.body}>{children}</div>
       {footer && <PinnedFooter sticky={footerSticky}>{footer}</PinnedFooter>}
     </div>
+  );
+}
+
+/** The panel's page header with the page's name, for a page with nothing else to put in it. */
+export function PageName({ children }: { children: string }) {
+  return (
+    <p className={styles.pageName} aria-hidden="true">
+      {children}
+    </p>
   );
 }
 

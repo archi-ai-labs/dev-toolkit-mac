@@ -1,4 +1,4 @@
-// The toast's feel choices at 320px (SPEC §14.4 T1 Style), worked out from the CSS: jsdom lays nothing
+// The toast's feel choices at 400px, half of Dev Buddy's page (SPEC §14.4 T1 Style), worked out from the CSS: jsdom lays nothing
 // out, so the widths come from the stylesheets and the font's advance widths (as in today/linePWidth).
 import { describe, expect, it } from 'vitest';
 import { vi } from '../copy/vi';
@@ -57,10 +57,10 @@ function rowWidth(pressed: Feel | undefined): number {
   return choices.reduce((a, b) => a + b, 0) + (FEELS.length - 1) * rowGap;
 }
 
-describe('toast choices at 320px', () => {
+describe('toast choices at 400px', () => {
   it('reads its geometry from the stylesheets', () => {
     expect({ gutter, padLeft: px(padLeft), padRight: px(padRight), rowGap, pad, border, ICON, META_PX }).toEqual({
-      gutter: 16,
+      gutter: 20,
       // 12 since the tone icon leads the toast (2026-10-24); the choices row takes the full width.
       padLeft: 12,
       padRight: 8,
@@ -68,17 +68,17 @@ describe('toast choices at 320px', () => {
       pad: 8,
       border: 1,
       ICON: 16,
-      META_PX: 14,
+      META_PX: 12.5,
     });
     expect(iconGap).toBeGreaterThan(0);
     expect(pressedPad).toBeGreaterThan(0);
     for (const f of FEELS) expect(textWidth(vi.habit.feel.options[f]), f).toBeGreaterThan(0);
   });
 
-  it('fit on one line, with or without a pressed choice (SPEC §14.4: one line, also at 320px)', () => {
-    expect(contentBox(320)).toBe(268);
+  it('fit on one line, with or without a pressed choice (SPEC §14.4: one line)', () => {
+    expect(contentBox(400)).toBe(340);
     for (const pressed of [undefined, ...FEELS]) {
-      expect(rowWidth(pressed), `pressed: ${pressed ?? 'none'}`).toBeLessThanOrEqual(contentBox(320));
+      expect(rowWidth(pressed), `pressed: ${pressed ?? 'none'}`).toBeLessThanOrEqual(contentBox(400));
     }
   });
 

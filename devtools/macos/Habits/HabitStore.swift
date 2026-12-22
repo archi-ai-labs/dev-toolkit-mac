@@ -227,7 +227,10 @@ final class HabitStore {
         try Data(document.utf8).write(to: url, options: [.atomic])
         try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         saved = true
+        NotificationCenter.default.post(name: Self.changed, object: nil)
     }
+    /// The habits were saved, by the tab, the chat or a tick: whatever shows them reads them again.
+    static let changed = Notification.Name("HabitStore.changed")
 
     static func iso(_ d: Date) -> String {
         let f = ISO8601DateFormatter()

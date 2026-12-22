@@ -22,15 +22,18 @@
   margin-top: var(--space-1);
 }
 
+/* Footer contents: the primary, then the text buttons, on one line. */
 .actions {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  margin-block-start: var(--space-6);
 }
 
 .actions > :first-child {
-  justify-self: stretch;
-  margin-bottom: var(--space-2);
+  flex: 0 0 auto;
+  margin-inline-end: 100%;
 }
 
 /* The three parts of onboarding (welcome.path) on a gentle wave. After the dawn scene the line draws

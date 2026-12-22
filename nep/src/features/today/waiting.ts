@@ -2,9 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import type { AppData, DateKey, Id } from '../../domain/types';
 import { findNowEl } from './scroll';
 
-// The top of Ngày (SPEC §4 T1 "Waiting tray", "Jump pill"): what waits in the tray, and which parts of
-// the floating pill show. Pure apart from useWhere, so the pill's rules are testable without
-// IntersectionObserver.
+// Ngày's side (SPEC §4 T1 "Waiting tray"): what waits in the tray, and where the now line is.
 
 export type Where = 'in' | 'above' | 'below';
 
@@ -17,15 +15,9 @@ export interface Watch {
   initial: Where;
 }
 
-/** Clear of the pill at the top and the tab bar below. */
-const IN_VIEW_MARGIN = '-72px 0px -96px 0px';
-
-export const WATCH_TRAY: Watch = { margin: IN_VIEW_MARGIN, initial: 'in' };
-/** The header's "Bây giờ" sits in the top 72px: with the pill's band it would always count as gone,
- *  and the pill would show its own "Bây giờ" at the top of the page. */
-export const WATCH_CHIP: Watch = { margin: '0px 0px -96px 0px', initial: 'in' };
-/** Off screen until told otherwise, so a tap on Ngày's tab in jsdom goes to the now line. */
-export const WATCH_NOW: Watch = { find: findNowEl, margin: IN_VIEW_MARGIN, initial: 'below' };
+/** Clear of the page's header. Off screen until told otherwise, so a tap on Ngày's tab in jsdom goes to the
+ *  now line. */
+export const WATCH_NOW: Watch = { find: findNowEl, margin: '-60px 0px -24px 0px', initial: 'below' };
 
 /** Where the watched element is against the viewport. `version` is whatever re-renders or remounts
  *  it, so it is watched again when that changes. */
@@ -51,37 +43,6 @@ export function useWhere(ref: RefObject<HTMLElement | null>, version: unknown, w
     return () => observer.disconnect();
   }, [ref, version, find, margin]);
   return where;
-}
-
-/** Which parts of the pill show. `up` ("↑ 5", back to the tray): the tray is scrolled past and
- *  something waits; a tray still below the fold (a tall header, at the top of the page) is not up
- *  there. `now` ("Bây giờ 13:11", with the way its arrow points): there is a now line, neither it nor
- *  the header's chip is in view, so the two never show at once, and no jump is on its way: a smooth
- *  jump leaves the chip's band long before it reaches the now line's, and the part would show for
- *  most of the trip only to drop on arrival. */
-export function quickNav(s: {
-  trayAbove: boolean;
-  nowWhere: Where;
-  chipIn: boolean;
-  waiting: number;
-  hasNow: boolean;
-  jumping: boolean;
-}): { up: boolean; now: 'up' | 'down' | undefined } {
-  const now =
-    s.hasNow && !s.jumping && !s.chipIn && s.nowWhere !== 'in' ? (s.nowWhere === 'above' ? 'up' : 'down') : undefined;
-  return { up: s.trayAbove && s.waiting > 0, now };
-}
-
-/** The number on "↑": the storage warning, each unlogged day and the draft count one each. The demo
- *  card only says where the user is, so it counts nothing. */
-export function waitingCount(s: {
-  storage: boolean;
-  away: boolean;
-  backfillRows: number;
-  reminder?: boolean;
-  draft: boolean;
-}): number {
-  return (s.storage ? 1 : 0) + (s.away ? 1 : 0) + s.backfillRows + (s.reminder ? 1 : 0) + (s.draft ? 1 : 0);
 }
 
 /** The backfill rows that can be shown: those whose habit is still in the data. */

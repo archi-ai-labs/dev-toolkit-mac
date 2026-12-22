@@ -113,7 +113,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 52px;
+  min-block-size: 40px;
   padding: var(--space-3) var(--space-5);
   border: 1px solid var(--color-violet);
   border-radius: var(--radius-md);

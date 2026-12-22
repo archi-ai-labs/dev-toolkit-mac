@@ -4,7 +4,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 36px;
+  min-height: 30px;
   font: var(--text-meta);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -73,27 +73,29 @@
 }
 
 .label {
-  padding: 2px var(--space-3);
+  padding: 1px 10px;
   border-radius: var(--radius-full);
   background: var(--color-violet);
   color: var(--color-on-violet);
   font-weight: 600;
 }
 
-/* NowChip: the arrow in Mực tím, then the label as on the line, 28px tall inside a 44px hit area. */
+/* NowChip: the arrow, then the label as on the line. */
 .chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   min-block-size: var(--tap-min);
-  border-radius: var(--radius-full);
-  color: var(--color-violet);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
   font: var(--text-meta);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .chip .label {
-  padding-block: var(--space-1);
+  padding: 0;
+  background: none;
+  color: inherit;
 }
 
 @keyframes ping {

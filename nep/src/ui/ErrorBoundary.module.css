@@ -44,7 +44,7 @@
 .secondary {
   box-sizing: border-box;
   width: 100%;
-  min-height: 52px;
+  min-height: 36px;
   padding: 0 var(--space-4);
   border-radius: var(--radius-md);
   font: var(--text-section);
@@ -72,7 +72,7 @@
 
 /* Like Button's text variant: no box, Mực tím text, 44px hit area. */
 .text {
-  min-height: 44px;
+  min-height: 36px;
   padding: 0;
   border: 0;
   background: none;

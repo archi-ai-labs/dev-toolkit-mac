@@ -40,6 +40,13 @@ describe('applyTheme', () => {
     expect(metas()).toEqual({ light: LIGHT, dark: DARK });
   });
 
+  it("Dev Buddy's theme wins over the page's own setting", () => {
+    document.documentElement.dataset.hostTheme = 'dark';
+    applyTheme('light');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    delete document.documentElement.dataset.hostTheme;
+  });
+
   it('is harmless without theme-color metas', () => {
     document.head.innerHTML = '';
     expect(() => applyTheme('dark')).not.toThrow();

@@ -85,6 +85,17 @@ describe('nepCore', () => {
     expect(ids.identities.map((i: { statement: string }) => i.statement)).toContain('đọc sách');
   });
 
+  it('lists the day in order: every live habit once, with the time it gets and the next one', () => {
+    const doc = demoDoc();
+    const t = parse(core.today(doc, NOW));
+    const ids = t.habits.map((h: { id: string }) => h.id);
+    expect(t.day.map((d: { id: string }) => d.id).sort()).toEqual([...ids].sort());
+    const timed = t.day.filter((d: { atMin?: number }) => d.atMin !== undefined);
+    expect(timed.length).toBeGreaterThan(0);
+    for (const d of timed) expect(d.past).toBe(d.atMin < t.nowMin);
+    expect(t.habits.find((h: { id: string }) => h.id === t.next)?.today).toBe('pending');
+  });
+
   it('gives each habit its last seven days, oldest first, today last', () => {
     const doc = demoDoc();
     const t = parse(core.today(doc, NOW));

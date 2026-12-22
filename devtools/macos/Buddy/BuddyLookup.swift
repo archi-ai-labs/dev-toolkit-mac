@@ -43,20 +43,23 @@ import AppKit
         }.joined(separator: "\n")
     }
 
-    /// The busiest processes, by name only: no arguments.
-    nonisolated static func processes(byMemory: Bool) -> (String, Bool) {
+    /// The busiest processes, by name only: no arguments. nil: the list could not be read.
+    nonisolated static func busiest(byMemory: Bool) -> [(pid: Int, cpu: Double, kb: Int, name: String)]? {
         let p = Process(), out = Pipe()
         p.executableURL = URL(fileURLWithPath: "/bin/ps")
         p.arguments = ["-Aceo", "pid=,pcpu=,rss=,comm="]
         p.standardOutput = out; p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return ("The process list could not be read.", true) }
+        guard (try? p.run()) != nil else { return nil }
         let data = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
-        let rows = String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { line -> (Int, Double, Int, String)? in
+        let rows = String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { line -> (pid: Int, cpu: Double, kb: Int, name: String)? in
             let f = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
             guard f.count == 4, let pid = Int(f[0]), let cpu = Double(f[1]), let rss = Int(f[2]) else { return nil }
             return (pid, cpu, rss, String(f[3]))
         }
-        let top = rows.sorted { byMemory ? $0.2 > $1.2 : $0.1 > $1.1 }.prefix(10)
+        return Array(rows.sorted { byMemory ? $0.kb > $1.kb : $0.cpu > $1.cpu }.prefix(10))
+    }
+    nonisolated static func processes(byMemory: Bool) -> (String, Bool) {
+        guard let top = busiest(byMemory: byMemory) else { return ("The process list could not be read.", true) }
         return ((byMemory ? "By memory:" : "By CPU (100% is one core):") + "\n" + top.map {
             BuddyMind.clean("\($0.3) (pid \($0.0)): CPU " + String(format: "%.0f%%", $0.1) + ", memory \(Fmt.bytes(Double($0.2) * 1024))", 160)
         }.joined(separator: "\n"), false)

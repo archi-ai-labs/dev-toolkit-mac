@@ -3,8 +3,8 @@
 :root {
   color-scheme: light;
   /* color */
-  --color-paper: #F6F4FA;      /* Giấy: app background, faint lilac cast */
-  --color-sheet: #FFFFFF;      /* Trang: sheets, inputs, sentence card, tab bar */
+  --color-paper: #F6F4FA;      /* Giấy: app background, sheets; faint lilac cast */
+  --color-sheet: #FFFFFF;      /* Trang: inputs, sentence card, the tile of an icon */
   --color-ink: #1D1A2B;        /* Mực: primary text */
   --color-pencil: #67647C;     /* Chì: secondary text, nodes, rating glyphs (5.2:1 on paper) */
   --color-violet: #5A3CB4;     /* Mực tím: tally, built habits, primary button, focus (7.0:1 on paper) */
@@ -19,10 +19,10 @@
   --color-on-attention: #1D1A2B;
   --color-amber-text: #8A5300; /* missed-twice block only */
   --color-amber-bg: #FFF3DC;
-  --color-scrim: rgb(29 26 43 / 0.40);
+  --color-scrim: rgb(29 26 43 / 0.22);
   --grid-minor: color-mix(in srgb, var(--color-violet) 10%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 22%, transparent);
-  --shadow-sheet: 0 -8px 24px rgb(29 26 43 / 0.12);
+  --shadow-sheet: -8px 0 24px rgb(29 26 43 / 0.12);
   --shadow-lift: 0 14px 28px rgb(29 26 43 / 0.28);   /* a card picked up and dragged (O4) */
   /* The surface behind a tally: the core colour of hollow (pencil) strokes. Resolved here from
      this element's --color-paper, so it follows both themes below; Overlay.module.css sets it to
@@ -132,22 +132,23 @@
   --art-far-hill-night: #2A2458;
   --art-clock-face: #FFF6E5;
 
-  /* type (Be Vietnam Pro only) */
+  /* type: the sizes of Dev Buddy's own pages. The app gives the page its theme's letters (--font-ui,
+     PanelLayout.dress); Be Vietnam Pro is what a browser shows. */
   --font-ui: 'Be Vietnam Pro', system-ui, sans-serif;
-  --text-question: 600 1.75rem/2.375rem var(--font-ui);  /* 28/38 */
-  --text-title: 600 1.375rem/1.875rem var(--font-ui);    /* 22/30 */
-  --text-sentence: 500 1.25rem/1.875rem var(--font-ui);  /* 20/30 */
-  --text-section: 600 1.0625rem/1.5rem var(--font-ui);   /* 17/24 */
-  --text-input: 400 1.0625rem/1.5rem var(--font-ui);     /* 17/24, no iOS zoom */
-  --text-body: 400 1rem/1.5rem var(--font-ui);           /* 16/24 */
-  --text-meta: 400 0.875rem/1.25rem var(--font-ui);      /* 14/20: times, places, reasons */
-  --text-small: 500 0.8125rem/1.125rem var(--font-ui);   /* 13/18: tally count, tab labels, "mới" */
-  --text-number: 700 2.75rem/3rem var(--font-ui);        /* 44/48: the count on Tiến độ */
+  --text-question: 600 1.25rem/1.75rem var(--font-ui);       /* 20/28 */
+  --text-title: 600 1rem/1.5rem var(--font-ui);              /* 16/24 */
+  --text-sentence: 500 1rem/1.5rem var(--font-ui);           /* 16/24 */
+  --text-section: 600 0.875rem/1.25rem var(--font-ui);       /* 14/20 */
+  --text-input: 400 0.875rem/1.25rem var(--font-ui);         /* 14/20 */
+  --text-body: 400 0.84375rem/1.25rem var(--font-ui);        /* 13.5/20 */
+  --text-meta: 400 0.78125rem/1.125rem var(--font-ui);       /* 12.5/18: times, places, reasons */
+  --text-small: 500 0.75rem/1rem var(--font-ui);             /* 12/16: counts, "mới" */
+  --text-number: 700 2rem/2.25rem var(--font-ui);            /* 32/36: the count on Tiến độ */
 
   /* space (8px grid) */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
-  --space-5: 24px; --space-6: 32px; --space-7: 48px;
-  --gutter: 16px;
+  --space-5: 20px; --space-6: 24px; --space-7: 32px;
+  --gutter: 20px;
 
   /* radius hierarchy: small inputs < buttons < sheets */
   --radius-sm: 8px;    /* inputs, chips, sentence card, dialogs' inner fields */
@@ -166,9 +167,11 @@
   --ease-out: cubic-bezier(.2, .8, .2, 1);
 
   /* layout */
-  --col-max: 430px;
-  --tap-min: 44px;
-  --check-hit: 48px;
+  --head-h: 52px;    /* the page header, as on every page of the panel (heroHeight) */
+  --col-max: 560px;  /* a step of a flow: one column in the middle of the page */
+  --pane-w: 392px;   /* the pane at the right that shows one entry, habit or plan */
+  --tap-min: 32px;
+  --check-hit: 40px;
   --z-sheet: 20; --z-toast: 30; --z-pill: 10;
   --inset-top: max(env(safe-area-inset-top), var(--native-inset-top, 0px));
   --inset-bottom: max(env(safe-area-inset-bottom), var(--native-inset-bottom, 0px));
@@ -189,10 +192,10 @@
     --color-danger: #F2A097;
     --color-attention: #F0B65C;
     --color-on-attention: #14121D;
-    --color-scrim: rgb(0 0 0 / 0.55);
+    --color-scrim: rgb(0 0 0 / 0.38);
     --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
     --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
-    --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+    --shadow-sheet: -8px 0 24px rgb(0 0 0 / 0.50);
     --shadow-lift: 0 14px 28px rgb(0 0 0 / 0.55);
     --sky-dawn: #462A57;
     --sky-morning: #183761;
@@ -270,10 +273,10 @@
   --color-danger: #F2A097;
   --color-attention: #F0B65C;
   --color-on-attention: #14121D;
-  --color-scrim: rgb(0 0 0 / 0.55);
+  --color-scrim: rgb(0 0 0 / 0.38);
   --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
-  --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.50);
+  --shadow-sheet: -8px 0 24px rgb(0 0 0 / 0.50);
   --shadow-lift: 0 14px 28px rgb(0 0 0 / 0.55);
   --sky-dawn: #462A57;
   --sky-morning: #183761;

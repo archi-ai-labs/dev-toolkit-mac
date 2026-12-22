@@ -3,27 +3,42 @@
   --glyph-col: 40px;
 
   /* Same frame as ui/Layout Screen, which cannot host a sticky title. */
+  --page-side: max(var(--gutter), calc((100% - var(--col-max)) / 2));
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
   min-inline-size: 0;
+  margin-inline: calc(-1 * var(--gutter));
 }
 
-/* The question stays in view while the list scrolls under it. It bleeds into the gutters so the
-   focus bar of a row scrolling underneath never shows beside it. */
+.screen > * {
+  padding-inline: var(--page-side);
+}
+
+/* The header and the question stay in view while the list scrolls under them. */
+.header,
 .top {
   position: sticky;
-  top: 0;
   z-index: 1;
-  display: grid;
-  gap: var(--space-1);
-  margin-inline: calc(-1 * var(--gutter));
-  padding: var(--space-3) var(--gutter);
-  background: var(--color-paper);
+  background: color-mix(in srgb, var(--color-paper) 92%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 
-.header {
-  padding-top: var(--space-3);
+.top {
+  top: var(--head-h);
+  display: grid;
+  gap: 2px;
+  padding-block: var(--space-4) var(--space-2);
+}
+
+.screen > .header {
+  top: 0;
+  display: grid;
+  align-items: center;
+  block-size: var(--head-h);
+  padding-inline: var(--gutter);
+  border-block-end: 1px solid var(--color-border);
 }
 
 .counter {
@@ -35,6 +50,7 @@
   font: var(--text-title);
   color: var(--color-ink);
   /* Focused on mount for screen readers only, as ui/Layout titles are. */
+  /* lint-ui-allow visible-focus takes focus from code only (tabIndex -1), so a screen reader starts here */
   outline: none;
 }
 
@@ -49,8 +65,9 @@
 }
 
 .list {
-  margin: var(--space-3) 0 0;
-  padding: 0;
+  flex: 1 0 auto;
+  margin: 0;
+  padding-block: 0 var(--space-4);
   list-style: none;
 }
 
@@ -132,35 +149,21 @@
   position: static;
 }
 
-/* Short screens (iPhone SE, a 360x640 Android with its bars): only the answers stay pinned, and the
-   focused row sits higher, so it is never caught between two pinned layers. */
-@media (max-height: 640px) {
-  .top {
-    position: static;
-  }
-
-  .item {
-    scroll-margin-top: calc(25vh - 22px);
-    scroll-margin-top: calc(25dvh - 22px);
-  }
-}
-
 /* The first run: one card for the entry being asked, with the next ones stacked behind it. It takes
    the free height, so the jars stay at the bottom near the thumb rather than under a short card. */
 .cardArea {
   flex: 1 0 auto;
-  margin-top: var(--space-4);
+  margin-top: var(--space-1);
 }
 
 /* A deck of portrait playing cards, centred: a sky for the part of the day over a paper face, the time
    in the top left, the icon on the seam, the name below. The two behind lean out with the next skies.
-   As tall as the room between the question and the jars allows (about 570px of the screen is theirs),
-   from 104px to 208px wide. */
+   As tall as the room between the question and the jars allows (about 390px of the page is theirs). */
 .deck {
   position: relative;
-  inline-size: clamp(104px, calc((100dvh - 570px) * 112 / 158), min(208px, 56vw));
+  inline-size: clamp(104px, calc((100dvh - 390px) * 112 / 158), 208px);
   aspect-ratio: 112 / 158;
-  margin: var(--space-3) auto 0;
+  margin: var(--space-2) auto 0;
 }
 
 .playCard {
@@ -228,8 +231,8 @@
   inset-inline-start: 50%;
   display: grid;
   place-items: center;
-  inline-size: 52px;
-  block-size: 52px;
+  inline-size: 40px;
+  block-size: 40px;
   border-radius: var(--radius-full);
   background: var(--art-card-disc);
   color: var(--art-violet-deep);
@@ -240,7 +243,7 @@
 .cardLabel {
   position: absolute;
   inset-inline: var(--space-2);
-  inset-block-end: var(--space-4);
+  inset-block-end: var(--space-3);
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -254,7 +257,7 @@
 
 /* How far through the deck: "1/6". */
 .deckCount {
-  margin: var(--space-3) 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--color-violet);
   font: var(--text-small);
   font-weight: 600;
@@ -270,8 +273,8 @@
 /* Bottom zone: the three answers never move between entries. */
 .zone {
   display: grid;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
+  gap: var(--space-1);
+  justify-items: start;
 }
 
 /* Three jars side by side: each holds one small card per entry rated into it. */
@@ -279,6 +282,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
+  inline-size: 100%;
 }
 
 .rating {
@@ -287,7 +291,6 @@
   align-content: start;
   gap: var(--space-1);
   width: 100%;
-  min-height: 132px;
   padding: var(--space-2) var(--space-1);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -324,7 +327,7 @@
 
 .jar {
   display: block;
-  width: 64px;
+  width: 44px;
   transition: transform var(--dur-press) var(--ease-out);
 }
 
@@ -349,41 +352,6 @@
   display: flex;
   flex-wrap: wrap;
   column-gap: var(--space-5);
-}
-
-/* A shorter phone: the deck already shrinks with the height; its icon and name follow, and under 700px
-   the jars too, so the card stays above the answers. */
-@media (max-height: 760px) {
-  .cardIcon {
-    inline-size: 44px;
-    block-size: 44px;
-  }
-
-  .cardLabel {
-    inset-block-end: var(--space-3);
-    font: var(--text-body);
-    font-weight: 600;
-  }
-}
-
-@media (max-height: 700px) {
-  .cardIcon {
-    inline-size: 36px;
-    block-size: 36px;
-  }
-
-  .cardLabel {
-    font: var(--text-meta);
-    font-weight: 600;
-  }
-
-  .rating {
-    min-height: 0;
-  }
-
-  .jar {
-    width: 44px;
-  }
 }
 
 @keyframes cardIn {

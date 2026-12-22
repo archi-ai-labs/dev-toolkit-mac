@@ -8,7 +8,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-block-size: 56px;
+  min-block-size: 40px;
   padding-block: var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--color-ink);

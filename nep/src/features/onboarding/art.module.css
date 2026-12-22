@@ -12,13 +12,9 @@
 .scene {
   max-width: 340px;
   margin-inline: auto;
-}
-
-/* A short phone keeps the field of each step above the fold: the drawing shrinks, centred. */
-@media (max-height: 700px) {
-  .scene {
-    max-height: 112px;
-  }
+  /* The sun and the ground end at the frame. */
+  overflow: hidden;
+  border-radius: var(--radius-lg);
 }
 
 .tb {

@@ -21,6 +21,63 @@ struct HabitToday: Equatable {
     var state: String
     var timeMin: Int? = nil
     var rhythm: String? = nil
+    var id: String = ""
+}
+
+/// Today as a schedule: what is due, in the order of the day (the habit rules' `day`), what is done and what comes next.
+struct HabitPlan: Equatable {
+    struct Row: Equatable, Identifiable {
+        var id: String, text: String, after: String? = nil
+        /// Minutes after midnight: its own time, or the one it gets from what it follows. nil: no known time.
+        var at: Int? = nil
+        /// "pending", "done" or "skipped".
+        var state: String
+        /// Still to do, and its time has gone by.
+        var late = false
+        var done: Bool { state == "done" }
+    }
+    var rows: [Row] = []
+    var next: String?
+    /// There are habits at all, though none may be due today.
+    var any = false
+
+    var doneCount: Int { rows.filter(\.done).count }
+    /// What today asks for: a day skipped on purpose is not counted.
+    var total: Int { rows.filter { $0.state != "skipped" }.count }
+    var left: Int { rows.filter { $0.state == "pending" }.count }
+    var nextRow: Row? { rows.first { $0.id == next && $0.state == "pending" } ?? rows.first { $0.state == "pending" } }
+
+    init(rows: [Row], next: String? = nil, any: Bool = true) { self.rows = rows; self.next = next; self.any = any }
+
+    /// `habits` by id, `day`: ids in order with their times. A habit missing from `day` goes last rather than unseen.
+    init(habits: [HabitToday], day: [(id: String, at: Int?, past: Bool)], next: String?) {
+        let known = Dictionary(habits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }), placed = Set(day.map(\.id))
+        let order = day + habits.filter { !placed.contains($0.id) }.map { (id: $0.id, at: $0.timeMin, past: false) }
+        rows = order.compactMap { d in
+            guard let h = known[d.id], ["pending", "done", "skipped"].contains(h.state) else { return nil }
+            return Row(id: h.id, text: h.text, after: h.after, at: d.at, state: h.state, late: d.past && h.state == "pending")
+        }
+        self.next = next; any = !habits.isEmpty
+    }
+
+    static func clock(_ min: Int) -> String { String(format: "%02d:%02d", (min / 60) % 24, min % 60) }
+
+    /// The day in a few words, for a heading.
+    var headline: String {
+        if !any { return L("No habits yet", "Chưa có thói quen nào") }
+        if rows.isEmpty { return L("Nothing due today", "Hôm nay không có việc nào") }
+        if left > 0 { return L("\(left) left today", "Hôm nay còn \(left) việc") }
+        return doneCount > 0 ? L("All done for today", "Hôm nay xong hết rồi") : L("Nothing left today", "Hôm nay không còn việc nào")
+    }
+    /// The one to do now: "21:00 · Mở sách, đọc 1 trang".
+    var nextWords: String? { nextRow.map { r in (r.at.map { Self.clock($0) + " · " } ?? "") + r.text } }
+
+    /// As a Markdown list: what a copied or kept answer says in place of the drawing.
+    var markdown: String {
+        rows.map { r in
+            "- " + (r.done ? "✓ " : r.state == "skipped" ? "– " : "○ ") + (r.at.map { Self.clock($0) + " " } ?? "") + r.text
+        }.joined(separator: "\n")
+    }
 }
 
 /// "đọc sách rồi nhé": a habit done, told in passing. Found here, before any AI, so the Log button comes at once, offline too.

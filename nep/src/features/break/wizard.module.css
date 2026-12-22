@@ -26,14 +26,12 @@
 }
 
 /* Footer: the primary stretches, the text button hugs the left edge. */
+/* Footer contents: the primary, then the text buttons, on one line. */
 .actions {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-1);
-}
-
-.actions > :first-child {
-  justify-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
 }
 
 .list {
@@ -64,7 +62,7 @@
   align-items: flex-start;
   gap: var(--space-3);
   inline-size: 100%;
-  min-block-size: 48px;
+  min-block-size: 40px;
   padding-block: var(--space-3);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -283,7 +281,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   inline-size: 100%;
-  min-block-size: 48px;
+  min-block-size: 40px;
   margin-block-start: var(--space-5);
   border-radius: var(--radius-sm);
   font: var(--text-body);

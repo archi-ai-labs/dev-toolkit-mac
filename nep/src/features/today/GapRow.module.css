@@ -2,7 +2,7 @@
 .gap {
   display: flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 30px;
   padding-left: var(--tl-label-x);
   font: var(--text-meta);
   color: var(--color-pencil);
@@ -13,7 +13,7 @@
   align-items: center;
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--space-7); /* 48px row */
+  min-height: 36px;
   margin: 0;
   padding: 0 0 0 var(--tl-label-x);
   border: 0;
@@ -25,11 +25,12 @@
   touch-action: manipulation;
 }
 
-/* Sleep band: 8% Chì tint, 56px, no spine. */
+/* Sleep band: 8% Chì tint, no spine. */
 .sleep {
   display: flex;
   align-items: center;
-  min-height: 56px;
+  min-height: 40px;
+  border-radius: var(--radius-md);
   margin-top: var(--space-2);
   padding-left: var(--tl-label-x);
   background: var(--color-sleep-band);

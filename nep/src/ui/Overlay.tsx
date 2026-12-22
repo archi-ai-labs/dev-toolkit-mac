@@ -293,7 +293,7 @@ export function Dialog({ open, title, body, actions, onClose, children, initialF
             {children && <div className={styles.extra}>{children}</div>}
             <div className={styles.actions}>
               {actions.map((a, i) => (
-                <Button key={a.label} variant={a.variant ?? (i === 0 ? 'primary' : 'text')} block onClick={a.onClick}>
+                <Button key={a.label} variant={a.variant ?? (i === 0 ? 'primary' : 'text')} onClick={a.onClick}>
                   {a.label}
                 </Button>
               ))}
@@ -364,7 +364,7 @@ function useToastTimer(toast: Toast | null) {
   return { hold, release };
 }
 
-/** Renders useUIStore().toast: at the top, under the safe area (2026-10-24: at the bottom it sat on
+/** Renders useUIStore().toast: under the page header (2026-10-24: at the bottom it sat on
  *  the tab bar and footers), coloured and marked by its tone, role=status, up to 2 action buttons,
  *  auto-dismiss after durationMs, sliding in over --dur-fill. Mounted once in AppShell.
  *  While a Sheet or Dialog is open the toast shows inside it, so it stays visible and usable. */

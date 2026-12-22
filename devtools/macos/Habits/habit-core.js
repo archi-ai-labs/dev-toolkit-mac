@@ -110,6 +110,7 @@ var NepCore = (function(exports) {
 		5
 	];
 	var WEEKENDS = [0, 6];
+	var DAILY$1 = { kind: "daily" };
 	function scheduleDays(s) {
 		switch (s.kind) {
 			case "daily": return new Set(ALL);
@@ -134,6 +135,15 @@ var NepCore = (function(exports) {
 	function sameSchedule(a, b) {
 		return sameDays([...scheduleDays(a)].sort(), [...scheduleDays(b)].sort());
 	}
+	/** gap = habit days the anchor does not cover, ascending. */
+	function covers(anchor, habit) {
+		const a = scheduleDays(anchor);
+		const gap = [...scheduleDays(habit)].filter((d) => !a.has(d)).sort((x, y) => x - y);
+		return {
+			ok: gap.length === 0,
+			gap
+		};
+	}
 	/** Effective-dated lookup: the last entry with from <= d; before the first, the first. */
 	function lastFrom(list, d) {
 		let found = list[0];
@@ -152,6 +162,9 @@ var NepCore = (function(exports) {
 	function isScheduled(h, d) {
 		return d >= h.startDate && h.lifecycle !== "retired" && !isPaused(h, d) && scheduleDays(scheduleOn(h, d)).has(weekdayOf(d));
 	}
+	function entryScheduledOn(e, d) {
+		return scheduleDays(e.schedule).has(weekdayOf(d));
+	}
 	// src/domain/scorecard.ts
 	var WAKE_ORDER = 1e3;
 	var SLEEP_ORDER = 1e6;
@@ -163,6 +176,9 @@ var NepCore = (function(exports) {
 	var compareText$3 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 	function wakeEntry(entries) {
 		return sortedEntries(entries).find((e) => e.role === "wake");
+	}
+	function sleepEntry(entries) {
+		return sortedEntries(entries).find((e) => e.role === "sleep");
 	}
 	/** Midpoint of a and b; a undefined -> b − 1000; b undefined -> a + 1000. */
 	function orderBetween(a, b) {
@@ -263,6 +279,10 @@ var NepCore = (function(exports) {
 			...rest.slice(slot)
 		]);
 	}
+	/** Vertical gap in px between two timed rows: min(40, round(4 * sqrt(max(0, deltaMin)))). */
+	function gapPx(deltaMin) {
+		return Math.min(40, Math.round(4 * Math.sqrt(Math.max(0, deltaMin))));
+	}
 	// src/domain/text.ts
 	/** NFC, trim, collapse inner whitespace, lowercase. */
 	function normalizeVi(s) {
@@ -277,6 +297,20 @@ var NepCore = (function(exports) {
 		if (a === void 0 || b === void 0) return false;
 		const na = normalizeVi(a);
 		return na !== "" && na === normalizeVi(b);
+	}
+	var TRAILING_MARKS = /(?<![.!?…;,:])[.!?…;,:]+$/u;
+	/** The place a location names, for comparing two locations: normalizeVi, then trailing punctuation
+	*  and a leading "ở"/"tại" the user typed are dropped ("Ở nhà." -> "nhà"). Copy splices locations the
+	*  same way (copy/sentences.ts placePhrase). */
+	function placeKey(s) {
+		return normalizeVi(s).replace(TRAILING_MARKS, "").trim().replace(/^(?:ở|tại)(?:\s+|$)/u, "");
+	}
+	/** Same place: "ở nhà" and "nhà" are one place, so neither the "cùng chỗ" score nor the
+	*  "Thói quen ở …, còn việc gắn vào ở …" issue tells them apart. Empty/undefined never equal. */
+	function samePlace(a, b) {
+		if (a === void 0 || b === void 0) return false;
+		const ka = placeKey(a);
+		return ka !== "" && ka === placeKey(b);
 	}
 	var WORDCHAR = String.raw`\p{L}\p{N}`;
 	var START = `(?<![${WORDCHAR}])`;
@@ -809,6 +843,17 @@ var NepCore = (function(exports) {
 	function livePlanFor(data, entryId) {
 		return plansOn(data, entryId).find(isLive);
 	}
+	/** livePlanFor for every entry at once, in one pass over the plans: asking livePlanFor for each row of
+	*  the day rescans every plan per row. Entries without a live plan are absent. */
+	function livePlansByEntry(data) {
+		const out = /* @__PURE__ */ new Map();
+		for (const p of Object.values(data.breakPlans)) {
+			if (!isLive(p)) continue;
+			const kept = out.get(p.entryId);
+			if (!kept || newestFirst(p, kept) < 0) out.set(p.entryId, p);
+		}
+		return out;
+	}
 	/** notFound: unknown or archived; bookend: role set; hasPlan: livePlanFor exists; notMinus: rating !== '-'.
 	*  hasPlan is checked before the rating, so an entry re-rated while its plan runs still leads to that plan. */
 	function canStartPlan(data, entryId) {
@@ -834,8 +879,27 @@ var NepCore = (function(exports) {
 		return { ok: true };
 	}
 	var isAvoided = (ev) => ev.type === "avoided";
+	function avoidedTotal(plan) {
+		return plan.events.filter(isAvoided).length;
+	}
 	function avoidedOn(plan, date) {
 		return plan.events.filter((ev) => isAvoided(ev) && ev.date === date).length;
+	}
+	/** Avoided events with date in (today − windowDays, today], chronological by (date, at); key `${plan.id}|${at}`.
+	*  A repeated timestamp (two events in one millisecond, or an imported copy) gets a `|n` suffix so keys
+	*  stay unique. */
+	function avoidStrokes(plan, today, windowDays) {
+		const from = addDays(today, -windowDays);
+		const seen = /* @__PURE__ */ new Map();
+		return plan.events.filter((ev) => isAvoided(ev) && ev.date > from && ev.date <= today).sort((a, b) => compareText$2(a.date, b.date) || compareText$2(a.at, b.at)).map((ev) => {
+			const base = `${plan.id}|${ev.at}`;
+			const n = seen.get(base) ?? 0;
+			seen.set(base, n + 1);
+			return {
+				key: n === 0 ? base : `${base}|${n}`,
+				date: ev.date
+			};
+		});
 	}
 	/** Newest slip date <= today. */
 	function latestSlip(plan, today) {
@@ -896,6 +960,41 @@ var NepCore = (function(exports) {
 	/** isLive && reviewOn !== undefined && today >= reviewOn. */
 	function reviewDue(plan, today) {
 		return isLive(plan) && plan.reviewOn !== void 0 && today >= plan.reviewOn;
+	}
+	/** Tasks without doneAt: invisible order, then difficult order. */
+	function pendingTasks(plan) {
+		return [...plan.invisible.filter((t) => !t.doneAt).map((task) => ({
+			lever: "hide",
+			task
+		})), ...plan.difficult.filter((t) => !t.doneAt).map((task) => ({
+			lever: "block",
+			task
+		}))];
+	}
+	/** ended -> null; slipCheckDue -> check; else first pending task -> task; else reviewDue -> review; else null. */
+	function planLine(plan, entry, today) {
+		if (!isLive(plan)) return null;
+		if (slipCheckDue(plan, entry, today)) return { kind: "check" };
+		const first = pendingTasks(plan)[0];
+		if (first) return {
+			kind: "task",
+			lever: first.lever,
+			task: first.task
+		};
+		if (reviewDue(plan, today)) return { kind: "review" };
+		return null;
+	}
+	/** Row data for buildTimeline. */
+	function planRow(data, plan, today) {
+		const strokes = avoidStrokes(plan, today, 28);
+		return {
+			planId: plan.id,
+			total: avoidedTotal(plan),
+			today: avoidedOn(plan, today),
+			recent: strokes.length,
+			strokes,
+			line: planLine(plan, data.entries[plan.entryId], today)
+		};
 	}
 	var hasText = (s) => (s?.trim() ?? "") !== "";
 	/** Law order; hide/block by non-empty lists, attract/contract by any text. */
@@ -2406,6 +2505,14 @@ var NepCore = (function(exports) {
 	}
 	var isMiss = (s) => s === "missed" || s === "implicitMiss";
 	var isConsidered = (s) => s === "done" || isMiss(s);
+	/** notCounted if !isScheduled(h,d) or d >= today; then the check-in status; else unconfirmed
+	*  within backfillDays of today, implicitMiss when older. */
+	function dayStatus(h, checkIns, d, today, backfillDays) {
+		if (d >= today || !isScheduled(h, d)) return "notCounted";
+		const c = getCheckIn(checkIns, h.id, d);
+		if (c) return c.status;
+		return diffDays(today, d) <= backfillDays ? "unconfirmed" : "implicitMiss";
+	}
 	/** paused -> 'paused'; today's check-in done/skipped -> that; today < startDate -> 'beforeStart';
 	*  !isScheduled -> 'notScheduled'; else 'pending'. (Retired habits are never rendered.)
 	*  The check-in comes before the start date so a bonus tap on a before-start habit shows as done and a
@@ -2797,6 +2904,20 @@ var NepCore = (function(exports) {
 		const h = data.habits[ref.id];
 		return h ? currentLevel(h, today).text : "";
 	}
+	function anchorKindOf(data, ref) {
+		return ref.type === "habit" ? "habit" : data.entries[ref.id]?.kind ?? "action";
+	}
+	/** Entry schedule, or the anchor habit's schedule on `today`. */
+	function anchorScheduleOn(data, ref, today) {
+		if (ref.type === "entry") return data.entries[ref.id]?.schedule ?? DAILY$1;
+		const h = data.habits[ref.id];
+		return h ? scheduleOn(h, today) : DAILY$1;
+	}
+	/** Entry location, or the anchor habit's own location (you are where you just did it). */
+	function anchorLocation(data, ref) {
+		const loc = (ref.type === "entry" ? data.entries[ref.id]?.location : data.habits[ref.id]?.location)?.trim();
+		return loc ? loc : void 0;
+	}
 	function entryEnd(e) {
 		return e?.timeMin === void 0 ? void 0 : wrapMin(e.timeMin + (e.durationMin ?? 0));
 	}
@@ -2850,9 +2971,62 @@ var NepCore = (function(exports) {
 	function childrenOf(data, ref) {
 		return Object.values(data.habits).filter((h) => h.lifecycle !== "retired" && sameRef(h.anchor, ref)).sort(byStack);
 	}
+	var refKey = (ref) => `${ref.type}:${ref.id}`;
+	/** childrenOf for every ref at once, in one pass over the habits: walking a whole day with childrenOf
+	*  rescans every habit at every node, which is O(H²). Refs without children are absent. */
+	function childrenIndex(data) {
+		const index = /* @__PURE__ */ new Map();
+		for (const h of Object.values(data.habits)) {
+			if (h.lifecycle === "retired") continue;
+			const key = refKey(h.anchor);
+			const kids = index.get(key);
+			if (kids) kids.push(h);
+			else index.set(key, [h]);
+		}
+		for (const kids of index.values()) kids.sort(byStack);
+		return index;
+	}
+	var NO_HABITS = [];
 	/** Largest stackOrder among the non-retired children of `ref` (0 when it has none). */
 	function maxStackOrder(data, ref, exclude = /* @__PURE__ */ new Set()) {
 		return childrenOf(data, ref).filter((h) => !exclude.has(h.id)).reduce((m, h) => Math.max(m, h.stackOrder), 0);
+	}
+	/** The sequence of the day view (SPEC §8.8 rule 1): active entries in order, each with its stack. */
+	function dayStacks(data) {
+		const index = childrenIndex(data);
+		const kidsOf = (ref) => index.get(refKey(ref)) ?? NO_HABITS;
+		const seen = /* @__PURE__ */ new Set();
+		return sortedEntries(data.entries).map((entry) => {
+			const habits = [];
+			const stack = [{
+				kids: kidsOf({
+					type: "entry",
+					id: entry.id
+				}),
+				next: 0
+			}];
+			for (let top = stack.at(-1); top; top = stack.at(-1)) {
+				const h = top.kids[top.next++];
+				if (!h) {
+					stack.pop();
+					continue;
+				}
+				if (seen.has(h.id)) continue;
+				seen.add(h.id);
+				habits.push(h);
+				stack.push({
+					kids: kidsOf({
+						type: "habit",
+						id: h.id
+					}),
+					next: 0
+				});
+			}
+			return {
+				entry,
+				habits
+			};
+		});
 	}
 	/** Walk the anchor chain upward from `anchor`; true if `habitId` is reached. A chain that already
 	*  loops (corrupted data) also counts as a cycle, so nothing new is attached to it. */
@@ -2878,6 +3052,25 @@ var NepCore = (function(exports) {
 			type: "entry",
 			id: ((i > 0 ? list.slice(0, i).findLast(open) : void 0) ?? wakeEntry(data.entries) ?? list.find(open) ?? list.find((e) => e.id !== entryId))?.id ?? entryId
 		};
+	}
+	/** frequencyGap / anchorPaused / locationDiffers for an existing habit on `today`. */
+	function issuesFor(data, h, today) {
+		const issues = [];
+		const { ok, gap } = covers(anchorScheduleOn(data, h.anchor, today), scheduleOn(h, today));
+		if (!ok) issues.push({
+			code: "frequencyGap",
+			days: gap
+		});
+		if (h.anchor.type === "habit") {
+			const a = data.habits[h.anchor.id];
+			if (a && (a.lifecycle === "paused" || isPaused(a, today))) issues.push({ code: "anchorPaused" });
+		}
+		const loc = anchorLocation(data, h.anchor);
+		if (loc && !samePlace(loc, h.location)) issues.push({
+			code: "locationDiffers",
+			anchorLocation: loc
+		});
+		return issues;
 	}
 	/** Throws unless `anchor` may carry habits: an active entry other than the sleep bookend and without
 	*  a live break plan, or an active habit passing canAnchor. `movingIds` are habits about to be
@@ -5794,6 +5987,173 @@ var NepCore = (function(exports) {
 			scorecardRuns: demoRuns(data, firstDay, today, newId)
 		};
 	}
+	// src/domain/timeline.ts
+	/** Gaps longer than this are drawn compressed with a label instead of as vertical space. */
+	var COMPRESS_GAP_MIN = 120;
+	var MIN_RUN = 4;
+	var NEW_DAYS = 7;
+	/** Rule 3: known dayRel positions, with unknown ones interpolated linearly by index between the
+	*  nearest known neighbours. Entries outside the known range stay undefined. Never displayed. */
+	function positions(known) {
+		const out = [...known];
+		let prev = -1;
+		for (let i = 0; i < known.length; i++) {
+			const v = known[i];
+			if (v === void 0) continue;
+			const pv = known[prev];
+			if (prev >= 0 && pv !== void 0 && i - prev > 1) for (let j = prev + 1; j < i; j++) out[j] = pv + (v - pv) * (j - prev) / (i - prev);
+			prev = i;
+		}
+		return out;
+	}
+	/** Rule 4: index of the entry the now marker goes in front of, or undefined when now is not
+	*  bracketed by a known time at or before it and a known time after it. */
+	function nowIndex(known, nowRel) {
+		const i = positions(known).findIndex((p) => p !== void 0 && p > nowRel);
+		if (i <= 0) return void 0;
+		const knownBefore = known.slice(0, i).some((k) => k !== void 0 && k <= nowRel);
+		const knownAfter = known.slice(i).some((k) => k !== void 0 && k > nowRel);
+		return knownBefore && knownAfter ? i : void 0;
+	}
+	/** Rule 5: maximal runs of at least MIN_RUN quiet entries, as [start, end) index pairs. An entry with a
+	*  live break plan counts like one that anchors a habit (SPEC §13.5): it and its direct neighbours
+	*  always stay visible. */
+	function quietRuns(stacks, hasPrep, hasPlan, now) {
+		const pinned = stacks.map((s, i) => s.habits.length > 0 || !!hasPlan[i]);
+		const quiet = stacks.map((s, i) => !s.entry.role && !pinned[i] && !pinned[i - 1] && !pinned[i + 1] && !hasPrep[i] && i !== now && (now === void 0 || i !== now - 1));
+		const runs = [];
+		for (let i = 0; i < quiet.length;) {
+			if (!quiet[i]) {
+				i++;
+				continue;
+			}
+			let j = i;
+			while (quiet[j]) j++;
+			if (j - i >= MIN_RUN) runs.push([i, j]);
+			i = j;
+		}
+		return runs;
+	}
+	/** Prep lines (laws.easy with attachToEntryId) of active habits due today, keyed by entry, in day
+	*  order. A habit that is not due today (off its schedule, before its start date, paused) asks for
+	*  no preparation. */
+	function prepLinesByEntry(stacks, orphans, today) {
+		const out = /* @__PURE__ */ new Map();
+		for (const h of [...stacks.flatMap((s) => s.habits), ...orphans]) {
+			const easy = h.laws.easy;
+			if (h.lifecycle !== "active" || !isScheduled(h, today) || !easy?.attachToEntryId || !easy.prep.trim()) continue;
+			const line = {
+				habitId: h.id,
+				text: easy.prep
+			};
+			const lines = out.get(easy.attachToEntryId);
+			if (lines) lines.push(line);
+			else out.set(easy.attachToEntryId, [line]);
+		}
+		return out;
+	}
+	/** `endOf` is one anchorEnds(data) for the whole day, so each chain is walked once, not once per row;
+	*  `statsOf` is one habitStatsFor(data, today), so the check-ins are read once, not once per row. */
+	function habitItem(data, h, today, endOf, statsOf) {
+		const stats = statsOf(h);
+		const timeMin = h.timeMin ?? endOf(h.anchor);
+		const attractive = h.laws.attractive;
+		return {
+			kind: "habit",
+			habit: h,
+			anchorLabel: anchorLabel(data, h.anchor, today),
+			anchorKind: anchorKindOf(data, h.anchor),
+			chained: h.anchor.type === "habit",
+			...timeMin === void 0 ? {} : { timeMin },
+			stats,
+			isNew: diffDays(today, h.startDate) < NEW_DAYS,
+			...attractive?.kind === "bundle" ? { bundle: {
+				text: attractive.wanted,
+				unlocked: stats.today === "done"
+			} } : {},
+			issues: issuesFor(data, h, today)
+		};
+	}
+	/** `opts.stats`, when given, must be habitStatsFor(data, today): a caller that rebuilds the day every
+	*  minute keeps one per (data, today), so the minute tick does not work the stats out again. */
+	function buildTimeline(data, today, nowMin, opts) {
+		const { dayStartMin } = data.settings;
+		const stacks = dayStacks(data);
+		const endOf = anchorEnds(data);
+		const statsOf = opts.stats ?? habitStatsFor(data, today);
+		const placed = new Set(stacks.flatMap((s) => s.habits.map((h) => h.id)));
+		const orphans = Object.values(data.habits).filter((h) => h.lifecycle !== "retired" && !placed.has(h.id)).sort((a, b) => a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0);
+		const known = stacks.map((s) => s.entry.timeMin === void 0 ? void 0 : dayRel(s.entry.timeMin, dayStartMin));
+		const now = nowIndex(known, dayRel(nowMin, dayStartMin));
+		const prep = prepLinesByEntry(stacks, orphans, today);
+		const livePlans = livePlansByEntry(data);
+		const plans = stacks.map((s) => livePlans.get(s.entry.id));
+		const runs = Object.values(data.habits).some((h) => h.lifecycle !== "retired" && h.startDate < today) ? quietRuns(stacks, stacks.map((s) => (prep.get(s.entry.id)?.length ?? 0) > 0), plans.map((p) => p !== void 0), now) : [];
+		const runAt = new Map(runs.map((run) => [run[0], run]));
+		const items = [];
+		for (let i = 0; i < stacks.length; i++) {
+			const stack = stacks[i];
+			if (!stack) continue;
+			const { entry, habits } = stack;
+			const prevKnown = known[i - 1];
+			const thisKnown = known[i];
+			const delta = prevKnown !== void 0 && thisKnown !== void 0 ? Math.max(0, thisKnown - prevKnown) : 0;
+			const compressed = delta > COMPRESS_GAP_MIN;
+			if (compressed) items.push({
+				kind: "gap",
+				minutes: delta
+			});
+			const run = runAt.get(i);
+			if (run && !opts.expandedRuns.has(entry.id)) {
+				items.push({
+					kind: "collapsed",
+					entryIds: stacks.slice(run[0], run[1]).map((s) => s.entry.id)
+				});
+				i = run[1] - 1;
+				continue;
+			}
+			if (i === now) items.push({
+				kind: "now",
+				nowMin
+			});
+			const plan = plans[i];
+			items.push({
+				kind: "entry",
+				entry,
+				scheduledToday: entryScheduledOn(entry, today),
+				prepLines: prep.get(entry.id) ?? [],
+				gapBeforePx: compressed ? 0 : gapPx(delta),
+				...plan ? { plan: planRow(data, plan, today) } : {}
+			});
+			for (const h of habits) items.push(habitItem(data, h, today, endOf, statsOf));
+		}
+		const wakeMin = wakeEntry(data.entries)?.timeMin;
+		const sleepMin = sleepEntry(data.entries)?.timeMin;
+		if (wakeMin !== void 0 && sleepMin !== void 0) items.push({
+			kind: "sleep",
+			minutes: (wakeMin - sleepMin + 1440) % 1440
+		});
+		if (orphans.length > 0) items.push({
+			kind: "orphans",
+			habits: orphans.map((habit) => ({
+				habit,
+				stats: statsOf(habit)
+			}))
+		});
+		return items;
+	}
+	/** First habit item with stats.today === 'pending' after the now marker; else the first pending habit. */
+	function nextUp(items) {
+		let afterNow = false;
+		let first;
+		for (const it of items) {
+			if (it.kind === "now") afterNow = true;
+			if (it.kind !== "habit" || it.stats.today !== "pending") continue;
+			if (afterNow) return it.habit.id;
+			first ??= it.habit.id;
+		}
+		return first;
+	}
 	// src/core/chat.ts
 	var T = (lang, vi, en) => lang === "vi" ? vi : en;
 	var bad = (detail) => new DomainError("INVALID_INPUT", detail);
@@ -6250,15 +6610,8 @@ var NepCore = (function(exports) {
 			};
 		});
 	}
-	/** dayStatus (src/domain/rhythm.ts), which the bundle had folded away; kept in step with it by hand until the
-	*  next `npm run build:core` brings the original back. */
-	function weekDayStatus(h, checkIns, d, today, backfillDays) {
-		if (d >= today || !isScheduled(h, d)) return "notCounted";
-		const c = getCheckIn(checkIns, h.id, d);
-		if (c) return c.status;
-		return diffDays(today, d) <= backfillDays ? "unconfirmed" : "implicitMiss";
-	}
-	/** Today's habits, in day order, in the words the chat needs. */
+	/** Today's habits in the words the chat needs, and `day`: the same habits in the order of the day, each at its own
+	*  time or the one its anchor gives it (`past`: that time has gone by). `next`: the one to do now. */
 	function today(docJson, nowIso) {
 		return guard(() => {
 			const data = parseDoc(docJson);
@@ -6266,10 +6619,25 @@ var NepCore = (function(exports) {
 			const statsOf = habitStatsFor(data, ctx.today);
 			const identities = data.identities;
 			const habits = identitySummaries(data, ctx.today).flatMap((s) => s.habits);
+			const items = buildTimeline(data, ctx.today, ctx.nowMin, {
+				expandedRuns: /* @__PURE__ */ new Set(),
+				stats: statsOf
+			});
+			const rel = (min) => dayRel(min, data.settings.dayStartMin);
 			return {
 				ok: true,
 				today: ctx.today,
 				nowMin: ctx.nowMin,
+				next: nextUp(items),
+				day: items.flatMap((it) => it.kind === "habit" ? [{
+					id: it.habit.id,
+					atMin: it.timeMin,
+					past: it.timeMin !== void 0 && rel(it.timeMin) < rel(ctx.nowMin)
+				}] : it.kind === "orphans" ? it.habits.map((o) => ({
+					id: o.habit.id,
+					atMin: o.habit.timeMin,
+					past: false
+				})) : []),
 				habits: habits.map((h) => {
 					const st = statsOf(h);
 					return {
@@ -6292,7 +6660,7 @@ var NepCore = (function(exports) {
 							2,
 							1,
 							0
-						].map((back) => back === 0 ? todayState(h, data.checkIns, ctx.today) : weekDayStatus(h, data.checkIns, addDays(ctx.today, -back), ctx.today, data.settings.backfillDays))
+						].map((back) => back === 0 ? todayState(h, data.checkIns, ctx.today) : dayStatus(h, data.checkIns, addDays(ctx.today, -back), ctx.today, data.settings.backfillDays))
 					};
 				})
 			};

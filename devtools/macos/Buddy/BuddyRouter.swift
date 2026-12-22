@@ -150,6 +150,8 @@ enum BuddyRouter {
         }
         // "chào, cpu sao rồi": the question, not the greeting. "Máy thế nào" says it all; the parts it covers are not repeated.
         var asked = found.count > 1 ? found.filter { $0 != .hello } : found
+        // "App nào ngốn máy nhất": the busiest, not the list of open ones.
+        if asked.contains(.busy) { asked.removeAll { $0 == .apps } }
         if asked.contains(.status) { asked.removeAll { [.cpu, .ram, .battery, .disk].contains($0) } }
         // "hôm nay còn việc gì": the habits, not the date.
         if asked.contains(.habits) { asked.removeAll { $0 == .time } }
@@ -168,8 +170,7 @@ enum OfflineAnswer {
             guard let q = r.quota else { return L("I can't see the Claude quota yet. Turn on Claude in the menu bar.", "Mình chưa thấy hạn mức Claude. Bật mục Claude trên thanh menu nhé.") }
             return L("Claude quota used (5 hours · 7 days): \(q).", "Hạn mức Claude đã dùng (5 giờ · 7 ngày): \(q).") + (r.quotaShort ? L(" At this pace the week runs out early.", " Cứ đà này sẽ hết trước cuối tuần.") : "")
         case .devtools:
-            return L("Dev Buddy shows CPU, RAM and Claude quota in the menu bar, keeps your clipboard, watches ports and health, and holds API keys in the Vault.",
-                     "Dev Buddy hiện CPU, RAM, hạn mức Claude trên thanh menu, giữ lịch sử chép, canh cổng và sức khoẻ máy, cất khoá API trong Két.")
+            return L("Dev Buddy keeps these in one place.", "Dev Buddy gom những việc này vào một chỗ.")
         case .size: return L("Right-click me, then Size.", "Bấm chuột phải vào mình, chọn Cỡ.")
         case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + ($0 > 80 ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
         case .ram:
@@ -190,12 +191,47 @@ enum OfflineAnswer {
     }
     /// The whole offline answer: cards for the numbers, and words for the rest. The words never read a card out again;
     /// over cards they say what the numbers mean.
-    static func reply(_ asked: [MacQuestion], _ r: BuddyReading, lookups: (MacQuestion) -> String? = { _ in nil }) -> (cards: [MacFact], text: String) {
+    static func reply(_ asked: [MacQuestion], _ r: BuddyReading, now: Date = Date(), lookups: (MacQuestion) -> String? = { _ in nil }) -> (cards: [MacFact], text: String) {
         let cards = MacFacts.cards(asked, r)
-        let carded: Set<MacQuestion> = cards.isEmpty ? [] : [.status, .cpu, .ram, .battery, .disk]
-        var parts = asked.filter { !carded.contains($0) }.map { text($0, r, lookups: lookups) }
+        var carded: Set<MacQuestion> = cards.isEmpty ? [] : [.status, .cpu, .ram, .battery, .disk]
+        let quota = asked.contains(.quota) ? MacFacts.quota(r) : []
+        let time = asked.contains(.time) ? [MacFacts.time(now)] : []
+        if !time.isEmpty { carded.insert(.time) }   // the card says it all
+        var parts = asked.filter { !carded.contains($0) }.map { q in
+            q != .quota || quota.isEmpty ? text(q, r, lookups: lookups)
+                : r.quotaShort ? L("At this pace the Claude week runs out early.", "Cứ đà này hạn mức Claude sẽ hết trước cuối tuần.")
+                : L("Your Claude quota so far.", "Hạn mức Claude bạn đã dùng tới giờ.")
+        }
         if !cards.isEmpty { parts.insert(verdict(cards), at: 0) }
-        return (cards, parts.joined(separator: " "))
+        return (time + cards + quota, parts.joined(separator: " "))
+    }
+
+    /// What Dev Buddy does, a row for each part.
+    static var parts: AnswerCard {
+        AnswerCard(rows: [
+            .init(icon: "gauge.with.dots.needle.50percent", title: L("Numbers in the menu bar", "Số liệu trên thanh menu"), detail: L("CPU, RAM and Claude quota", "CPU, RAM, hạn mức Claude")),
+            .init(icon: "leaf", title: L("Habits", "Thói quen"), detail: L("Today's schedule, ticked right here", "Lịch hôm nay, đánh dấu ngay tại đây")),
+            .init(icon: "doc.on.clipboard", title: L("Clipboard", "Kho chép"), detail: L("History, translation, decoding", "Lịch sử chép, dịch, giải mã")),
+            .init(icon: "network", title: L("Ports", "Cổng"), detail: L("Which servers run, and what is safe to stop", "Máy chủ nào đang chạy, cái nào tắt được")),
+            .init(icon: "heart.text.square", title: L("Mac health", "Sức khoẻ máy"), detail: L("Warns before something goes wrong", "Báo trước khi có vấn đề")),
+            .init(icon: "lock.shield", title: L("Vault", "Két"), detail: L("Keeps API keys behind Touch ID", "Cất khoá API sau Touch ID")),
+        ])
+    }
+
+    /// /help: each row is a question or a command, asked when pressed.
+    static func helpCard(habits: Bool) -> AnswerCard {
+        var rows: [AnswerCard.Row] = [
+            .init(icon: "laptopcomputer", title: L("How is my Mac?", "Máy đang thế nào?"), detail: L("CPU, RAM, battery, disk", "CPU, RAM, pin, ổ đĩa"), say: L("How is my Mac?", "Máy đang thế nào?")),
+            .init(icon: "flame", title: L("Which apps use the most?", "App nào ngốn máy nhất?"), say: L("Which apps use the most?", "App nào ngốn máy nhất?")),
+            .init(icon: "network", title: L("Which ports are open?", "Cổng nào đang mở?"), say: L("Which ports are open?", "Cổng nào đang mở?")),
+        ]
+        if habits { rows.append(.init(icon: "leaf", title: L("What's left today?", "Hôm nay còn việc gì?"), detail: L("Your habits, in order", "Thói quen, theo thứ tự trong ngày"), say: L("What's left today?", "Hôm nay còn việc gì?"))) }
+        rows += [
+            .init(icon: "timer", title: L("Focus for 25 minutes", "Tập trung 25 phút"), value: "/focus", say: "/focus 25"),
+            .init(icon: "sparkles", title: L("Choose the AI that answers", "Chọn AI trả lời"), value: "/ai", say: "/ai"),
+            .init(icon: "hand.wave", title: L("The first steps again", "Xem lại phần làm quen"), value: "/start", say: "/start"),
+        ]
+        return AnswerCard(rows: rows, note: L("Type / to see every command.", "Gõ / để xem mọi lệnh."))
     }
 
     /// One line over the cards: what needs a look, or that all is well.
@@ -242,7 +278,6 @@ enum OfflineAnswer {
           "Ngoại tuyến mình chưa hiểu câu này. Có phải bạn muốn hỏi một trong mấy câu dưới? Hoặc gõ /ai để kết nối AI.")
     }
     static var help: String {
-        L("Type / for commands. Ask me about CPU, RAM, battery, disk, network, ports or open apps. /ai picks the AI that answers. /start shows the first steps again.",
-          "Gõ / để xem lệnh. Hỏi mình về CPU, RAM, pin, ổ đĩa, mạng, cổng hay app đang mở. /ai để chọn AI trả lời. /start để xem lại phần làm quen.")
+        L("I can do these right away. Press one to try it.", "Mình làm được ngay mấy việc này. Bấm để thử.")
     }
 }

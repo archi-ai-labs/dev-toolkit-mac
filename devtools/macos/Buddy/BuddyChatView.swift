@@ -31,6 +31,7 @@ final class ChatPanel: NSPanel {
 /// Two screens that never mix: talking, and giving a task. Each shows its own words and one thing to do.
 struct BuddyChatView: View {
     @ObservedObject var chat: BuddyChat
+    @ObservedObject private var day = BuddyPlan.shared
     var close: () -> Void
     /// The two answers to what the buddy says by itself.
     var act: () -> Void, dismiss: () -> Void
@@ -73,6 +74,10 @@ struct BuddyChatView: View {
         .font(.system(size: 14))
         .onAppear { typing = true }
         .onChange(of: chat.run != nil) { chat.choosing = false }   // a plan to approve is never hidden
+        // What is late or next changes with the clock.
+        .task(id: chat.shown) { while chat.shown, !Task.isCancelled { try? await Task.sleep(for: .seconds(60)); if chat.shown { day.refresh() } } }
+        // Talking now: the list folds to its one line, for this time only.
+        .onChange(of: lines.count { $0.who == .me }) { was, n in if n > was { day.open = false } }
     }
 
     @ViewBuilder private var talk: some View {
@@ -95,7 +100,10 @@ struct BuddyChatView: View {
             .padding(.horizontal, 16).padding(.top, 4)
             .accessibilityElement(children: .contain)
         }
-        if empty { Spacer(minLength: 0); hello; Spacer(minLength: 0) } else { transcript }
+        if empty { Spacer(minLength: 0); hello; Spacer(minLength: 0) } else {
+            if chat.run == nil { PlanBar() }   // a task to approve or to watch has the window to itself
+            transcript
+        }
         if let run = chat.run { TaskCard(chat: chat, run: run).fixedSize(horizontal: false, vertical: true).layoutPriority(1) }
         if !chat.ready, chat.run == nil, !chat.busy {
             if chat.provider.needsKey { keyCard } else if chat.provider is LocalProvider { LocalCard(chat: chat) }
@@ -141,13 +149,20 @@ struct BuddyChatView: View {
         .overlay(alignment: .bottom) { if theme == .compact { Tone.line.frame(height: 1) } }
     }
 
+    /// The question whose answer is a list. It is read from there down; its end is one press of the arrow away.
+    private var listed: UUID? {
+        guard let l = lines.last, l.who == .buddy, l.card != nil || l.today else { return nil }
+        return lines.last { $0.who == .me }?.id
+    }
+
     private var transcript: some View {
         ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: theme == .compact ? 14 : 20) {
                     ForEach(lines) { l in
                         LineView(line: l, last: l.id == lines.last?.id, writing: chat.busy && l.id == lines.last?.id, look: chat.look, again: { chat.again() }, take: { chat.take($0, yes: $1) }, press: { chat.press($0) }, pressed: { chat.pressed($0) },
-                                 takeAll: { chat.takeAll(in: l.id) }, takeDraft: { chat.takeDraft(in: l.id, yes: $0) }).equatable()
+                                 takeAll: { chat.takeAll(in: l.id) }, takeDraft: { chat.takeDraft(in: l.id, yes: $0) },
+                                 say: { if chat.free { chat.draft = $0; chat.send() } }).equatable()
                     }
                     if chat.busy, lines.last?.who == .me {
                         Text(chat.mode == .task ? L("Planning…", "Đang lập kế hoạch…") : L("Thinking…", "Đang nghĩ…")).foregroundStyle(Tone.quiet)
@@ -162,7 +177,12 @@ struct BuddyChatView: View {
             // Reading further up is not interrupted; a question of one's own always comes into view.
             .onChange(of: lines.last?.text) { if atEnd { scroll.scrollTo("end", anchor: .bottom) } }
             .onChange(of: (lines.last?.steps.count ?? 0) + (lines.last?.actions.count ?? 0)) { if atEnd { scroll.scrollTo("end", anchor: .bottom) } }
-            .onChange(of: lines.count) { if atEnd || lines.last?.who == .me { scroll.scrollTo("end", anchor: .bottom) } }
+            // The first answer comes with this view, after the anchor above has settled.
+            .onAppear { if let q = listed { DispatchQueue.main.async { scroll.scrollTo(q, anchor: .top) } } }
+            .onChange(of: lines.count) {
+                if let q = listed { scroll.scrollTo(q, anchor: .top) }
+                else if atEnd || lines.last?.who == .me { scroll.scrollTo("end", anchor: .bottom) }
+            }
             .overlay(alignment: .bottom) {
                 if !atEnd {
                     Button { scroll.scrollTo("end", anchor: .bottom) } label: {
@@ -209,7 +229,10 @@ struct BuddyChatView: View {
     }
 
     /// Nothing said yet: the buddy itself, one line, a few ways to begin.
-    private var hello: some View {
+    @ViewBuilder private var hello: some View {
+        if let p = day.plan, !p.rows.isEmpty { PlanHello(look: chat.look, plan: p) { chat.choosing = true }.padding(.horizontal, Self.edge) } else { greeting }
+    }
+    private var greeting: some View {
         VStack(spacing: 0) {
             Portrait(look: chat.look, width: theme == .compact ? 80 : 104)
             Button { chat.choosing = true } label: { Text(L("Change character", "Đổi nhân vật")).font(.system(size: 12)).foregroundStyle(Tone.quiet).frame(minHeight: 24).padding(.horizontal, 8).contentShape(Rectangle()) }
@@ -217,6 +240,7 @@ struct BuddyChatView: View {
             Text(L("What can I help with?", "Tôi giúp gì được bạn?")).font(.system(size: 20, weight: .semibold)).padding(.top, 10)
             Text(privacy)
                 .font(.system(size: 13)).foregroundStyle(Tone.quiet).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+            if day.unreadable || day.plan?.any == false { PlanInvite().planGround().padding(.top, 20) }
         }
         .frame(maxWidth: .infinity).padding(.horizontal, Self.edge)
     }
@@ -419,12 +443,13 @@ private struct LineView: View, Equatable {
     var pressed: (BuddyChat.Pick) -> Void = { _ in }
     var takeAll: () -> Void = {}
     var takeDraft: (Bool) -> Void = { _ in }
+    var say: (String) -> Void = { _ in }
     @State private var near = false
     nonisolated static func == (a: LineView, b: LineView) -> Bool {
         a.line.id == b.line.id && a.line.text == b.line.text && a.line.again == b.line.again && a.last == b.last && a.writing == b.writing
             && a.look == b.look && a.line.offers.map(\.state) == b.line.offers.map(\.state)
             && a.line.steps == b.line.steps && a.line.thought == b.line.thought && a.line.looking == b.line.looking && a.line.actions == b.line.actions
-            && a.line.picks == b.line.picks && a.line.facts == b.line.facts && a.line.draft == b.line.draft && a.line.ask == b.line.ask && a.line.by == b.line.by
+            && a.line.picks == b.line.picks && a.line.facts == b.line.facts && a.line.card == b.line.card && a.line.today == b.line.today && a.line.mark == b.line.mark && a.line.draft == b.line.draft && a.line.ask == b.line.ask && a.line.by == b.line.by
     }
     private var theme: BuddyTheme { BuddyTheme.now }
     private var p: BuddyTheme.Palette { theme.palette }
@@ -469,7 +494,17 @@ private struct LineView: View, Equatable {
         let said = VStack(alignment: .leading, spacing: 8) {
             if line.looking || !line.steps.isEmpty || !line.thought.isEmpty { StepsView(steps: line.steps, thought: line.thought, working: line.looking) }
             if !line.facts.isEmpty { FactCards(facts: line.facts) }
-            if !line.text.isEmpty { Answer(text: line.text) }
+            if !line.text.isEmpty {
+                if let m = line.mark {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: m == .done ? "checkmark.circle.fill" : m == .set ? "timer" : "exclamationmark.circle").font(.system(size: 15))
+                            .foregroundStyle(m == .done ? Tone.ok : m == .set ? Tone.quiet : Tone.warn).accessibilityHidden(true)
+                        Answer(text: line.text)
+                    }
+                } else { Answer(text: line.text) }
+            }
+            if let c = line.card { AnswerCardView(card: c, say: say) }
+            if line.today { PlanAnswer() }
             ForEach(line.actions) { a in ActionCard(offer: a, press: press) }
             if let d = line.draft { DraftCard(draft: d, take: takeDraft) }
             if line.offers.count >= 2 { OfferGroup(offers: line.offers, take: take, takeAll: takeAll) }
@@ -482,13 +517,13 @@ private struct LineView: View, Equatable {
                 .font(.system(size: 13))
             }
             if !line.picks.isEmpty {
-                Flow { ForEach(line.picks) { p in Choice(p.label, main: p.main, action: { pressed(p) }) } }.font(.system(size: 13))
+                Flow { ForEach(line.picks) { p in Choice(p.label, main: p.main, raised: theme == .warm, action: { pressed(p) }) } }.font(.system(size: 13))
             }
         }
         let copy = Group {
-            if !writing, !line.text.isEmpty {
+            if !writing, !(line.text.isEmpty && line.facts.isEmpty) {
                 HStack(spacing: 0) {
-                    Group { CopyButton(L("Copy answer", "Chép câu trả lời"), line.text); SpeakButton(text: line.text, owner: "chat-\(line.id)") }
+                    Group { CopyButton(L("Copy answer", "Chép câu trả lời"), line.whole); SpeakButton(text: line.text.isEmpty ? line.facts.map { "\($0.label) \($0.value)" }.joined(separator: ". ") : line.text, owner: "chat-\(line.id)") }
                         .opacity(last || near ? 1 : 0.01)
                     // Who answered and when: always there, quiet, so a page of answers tells which model said what.
                     if let by = line.by { Text(by).font(.system(size: 11)).monospacedDigit().foregroundStyle(Tone.quiet).lineLimit(1).padding(.leading, 6) }

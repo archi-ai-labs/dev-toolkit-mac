@@ -37,7 +37,7 @@ const TABS: readonly Tab[] = [
   },
 ];
 
-/** Ngày / Bản thân / Cài đặt: fixed to the bottom of the phone column, above the safe area.
+/** The page's header: "Thói quen", then Ngày / Bản thân / Cài đặt.
  *  Real links (so they can be opened in a new tab), navigated in-app so history depth is kept.
  *  The current tab does nothing on a tap, except Ngày on '/' (requestTodayJump). */
 export function TabBar() {
@@ -46,6 +46,9 @@ export function TabBar() {
 
   return (
     <nav className={styles.bar}>
+      <span className={styles.name} aria-hidden="true">
+        {vi.common.tabs.app}
+      </span>
       <ul className={styles.list}>
         {TABS.map((tab) => {
           const current = tab.current(location);
@@ -65,10 +68,8 @@ export function TabBar() {
                 aria-current={current ? 'page' : undefined}
                 onClick={onClick}
               >
-                <span className={styles.mark}>
-                  <Icon name={tab.icon} />
-                </span>
-                <span className={styles.label}>{tab.label}</span>
+                <Icon name={tab.icon} size={16} />
+                {tab.label}
               </a>
             </li>
           );

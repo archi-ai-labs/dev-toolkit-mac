@@ -1,6 +1,7 @@
 import Foundation
 
-// The Mac's numbers as cards above an answer, drawn by the app. Pure. Tested in Tests/Buddy.
+// What the app draws in an answer it gives by itself: the Mac's numbers as cards, and lists as rows with an icon, a value
+// and a bar instead of one long sentence. Pure. Tested in Tests/Buddy.
 
 /// One number the app shows as a card above an answer about the Mac.
 struct MacFact: Equatable {
@@ -9,6 +10,35 @@ struct MacFact: Equatable {
     var share: Double? = nil
     /// A word in orange beside it ("Căng"): this number needs a look.
     var warn: String? = nil
+}
+
+/// A list inside an answer: ports, busy apps, the network, what the buddy can do.
+struct AnswerCard: Equatable {
+    struct Row: Equatable {
+        var icon: String, title: String, detail = "", value = ""
+        /// 0…1: a bar under the words, measured against the longest one in the card.
+        var share: Double? = nil
+        /// Pressing the row says this, as if typed.
+        var say: String? = nil
+    }
+    var rows: [Row] = []
+    /// Short names with nothing more to say about them, set side by side.
+    var tags: [String] = []
+    /// A quiet line under it: what a number means, how many more there are.
+    var note = ""
+
+    /// The same as a Markdown list: what is copied, and what is kept on disk in place of the drawing.
+    var markdown: String {
+        var out = rows.map { r in "- **\(r.title)**" + (r.value.isEmpty ? "" : ": \(r.value)") + (r.detail.isEmpty ? "" : " · \(r.detail)") }
+        if !tags.isEmpty { out.append(tags.joined(separator: ", ")) }
+        if !note.isEmpty { out.append((out.isEmpty ? "" : "\n") + "> " + note) }
+        return out.joined(separator: "\n")
+    }
+}
+
+/// An answer the app gives by itself: a sentence, and what is drawn under it.
+struct AnswerLook: Equatable {
+    var text: String, card: AnswerCard? = nil
 }
 
 enum MacFacts {
@@ -31,6 +61,29 @@ enum MacFacts {
             out.append(MacFact(value: bytes(d), label: L("Disk free", "Ổ đĩa trống"), warn: d < 10e9 ? L("Low", "Sắp hết") : nil))
         }
         return out
+    }
+
+    /// "34·61": the quota used in 5 hours and in 7 days, each with its bar. Empty when the text is not two numbers.
+    static func quota(_ r: BuddyReading) -> [MacFact] {
+        let n = (r.quota ?? "").split { !$0.isNumber }.compactMap { Double($0) }
+        guard n.count == 2 else { return [] }
+        return [MacFact(value: "\(Int(n[0]))%", label: L("Used in 5 hours", "Đã dùng trong 5 giờ"), share: min(1, n[0] / 100)),
+                MacFact(value: "\(Int(n[1]))%", label: L("Used in 7 days", "Đã dùng trong 7 ngày"), share: min(1, n[1] / 100),
+                        warn: r.quotaShort ? L("Runs out early", "Sẽ hết sớm") : nil)]
+    }
+
+    /// The time, with the date under it.
+    static func time(_ now: Date) -> MacFact {
+        let vi = Lang.current == .vi, f = DateFormatter()
+        f.locale = Locale(identifier: vi ? "vi_VN" : "en_US")
+        f.dateFormat = vi ? "HH:mm" : "h:mm a"; let clock = f.string(from: now)
+        f.dateFormat = vi ? "EEEE, dd/MM/yyyy" : "EEEE, MMMM d"; let day = f.string(from: now)
+        return MacFact(value: clock, label: day.prefix(1).uppercased() + day.dropFirst())
+    }
+
+    /// The cards as a Markdown list, for copying and for the kept chat.
+    static func markdown(_ cards: [MacFact]) -> String {
+        cards.map { "- **\($0.label)**: \($0.value)" + ($0.warn.map { " · \($0)" } ?? "") }.joined(separator: "\n")
     }
 
     /// "48,2 GB" in Vietnamese, "48.2 GB" in English: one decimal under 100, none above.

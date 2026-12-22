@@ -126,12 +126,24 @@ enum BuddySettings {
         var picks: [Pick] = []
         /// The Mac's numbers as cards above the answer, drawn by the app.
         var facts: [MacFact] = []
+        /// A list the app drew under its own answer: ports, busy apps, what it can do.
+        var card: AnswerCard?
+        /// Today's habits under the answer, live, to tick right there.
+        var today = false
+        /// The app's own short words: something was done, or something is missing first.
+        var mark: Mark?
         /// A new habit being put together: its parts and what became of it.
         var draft: Draft?
         /// A question the app asks under the answer, above its picks ("which habit did you mean?").
         var ask: String?
         /// Under a finished answer: who answered, and when ("gemma3:4b · 14:05").
         var by: String?
+        enum Mark { case done, needs, set }
+
+        /// The words and everything drawn with them, as Markdown: what Copy takes, and what is kept on this Mac.
+        @MainActor var whole: String {
+            [text, MacFacts.markdown(facts), card?.markdown ?? "", today ? BuddyPlan.shared.plan?.markdown ?? "" : ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        }
     }
     struct Draft: Equatable {
         var habit: HabitDraft, state = Offer.State.open
@@ -237,7 +249,7 @@ enum BuddySettings {
     /// Writes the words down, or forgets them when keeping is off.
     func keep() {
         guard BuddySettings.keepChat else { return Self.forgetSaved() }
-        let s = SavedChat(lines: lines.map { SavedChat.Line(who: $0.who.rawValue, text: $0.text, mode: $0.mode.rawValue) },
+        let s = SavedChat(lines: lines.map { SavedChat.Line(who: $0.who.rawValue, text: $0.whole, mode: $0.mode.rawValue) },
                           turns: turns.map { SavedChat.Turn(role: $0.role.rawValue, text: $0.text, here: $0.here) })
         try? s.save(SavedChat.place)
     }
@@ -329,13 +341,13 @@ enum BuddySettings {
         // "nhắc tôi 15:30 gọi anh A": set on this Mac, nothing sent anywhere.
         if mode == .talk, let reply = remind?(text) {
             draft = ""
-            say(.me, text); say(.buddy, reply); keep()
+            say(.me, text); self.reply(reply, .set)
             return
         }
         // A key pasted into the chat goes nowhere: the chat is kept on disk and sent to the AI.
         if BuddyRouter.looksLikeKey(text) {
             draft = ""
-            return reply(L("Don't paste keys here. Add it to the Vault instead.", "Đừng dán khoá vào đây. Cất vào Két nhé."), picks: [Pick(label: L("Add a key", "Thêm khoá"), act: .key, main: true)])
+            return reply(L("Don't paste keys here. Add it to the Vault instead.", "Đừng dán khoá vào đây. Cất vào Két nhé."), .needs, picks: [Pick(label: L("Add a key", "Thêm khoá"), act: .key, main: true)])
         }
         // "đọc sách rồi": a habit done, logged with one press, before any AI and offline too.
         if mode == .talk, BuddySettings.changes, let h = HabitDone.match(text, habits: Habits.today()), let title = Habits.title(offer: HabitDone.offer(h)) {
@@ -577,8 +589,8 @@ enum BuddySettings {
 
     // MARK: Answered here: commands, setting up, no AI
 
-    private func reply(_ text: String, picks: [Pick] = []) {
-        var l = Line(who: .buddy, text: text, mode: mode); l.picks = picks
+    private func reply(_ text: String, _ mark: Line.Mark? = nil, card: AnswerCard? = nil, picks: [Pick] = []) {
+        var l = Line(who: .buddy, text: text, mode: mode); l.picks = picks; l.mark = mark; l.card = card
         lines.append(l); onGrowth(); keep()
     }
 
@@ -610,21 +622,19 @@ enum BuddySettings {
                 say(.me, text)
                 switch FocusWords.minutes(text) {
                 case nil: reply(L("Say how many minutes, 1 to 180: /focus 40", "Cho mình số phút, từ 1 tới 180: /focus 40"))
-                case 0?: onFocus?(nil); reply(L("Focus timer stopped.", "Đã dừng hẹn giờ tập trung."))
-                case let m?: onFocus?(m); reply(L("Focusing for \(m) minutes. The countdown is beside me; I keep tips for later.", "Tập trung \(m) phút. Đồng hồ ở cạnh mình, mẹo vặt để sau nhé."))
+                case 0?: onFocus?(nil); reply(L("Focus timer stopped.", "Đã dừng hẹn giờ tập trung."), .done)
+                case let m?: onFocus?(m); reply(L("Focusing for \(m) minutes.\n\n> The countdown is beside me. I keep tips for later.", "Tập trung \(m) phút nhé.\n\n> Đồng hồ ở cạnh mình, mẹo vặt để sau."), .set)
                 }
             case .offline: use("offline", said: text)
             case .start: say(.me, text); welcome(again: true)
-            case .help: say(.me, text); reply(OfflineAnswer.help)
+            case .help: say(.me, text); reply(OfflineAnswer.help, card: OfflineAnswer.helpCard(habits: Habits.store != nil))
             }
         case .use(let id): use(id, said: text)
         case .setup: say(.me, text); setup()
         case .mac(let qs):
             say(.me, text)
-            let r = readings(), habits = Habits.store != nil
-            let (cards, words) = OfflineAnswer.reply(qs, r, lookups: Self.lookup)
-            var l = Line(who: .buddy, text: qs.isEmpty ? OfflineAnswer.cannot : words, mode: mode)
-            l.facts = cards
+            let habits = Habits.store != nil
+            var l = qs.isEmpty ? Line(who: .buddy, text: OfflineAnswer.cannot, mode: mode) : answered(qs)
             l.picks = qs.isEmpty
                 ? OfflineAnswer.closest(text, habits: habits).map { Pick(label: $0, act: .say($0)) } + [Pick(label: L("Connect an AI", "Kết nối AI"), act: .use("setup"), main: true)]
                 : OfflineAnswer.next(after: qs, habits: habits).map { Pick(label: $0, act: .say($0)) }
@@ -633,23 +643,56 @@ enum BuddySettings {
         }
     }
 
+    /// An answer with no AI: the words, the numbers as cards, and a list where there is one to show.
+    private func answered(_ qs: [MacQuestion]) -> Line {
+        let looks = Dictionary(uniqueKeysWithValues: Set(qs).compactMap { q in Self.lookup(q).map { (q, $0) } })
+        let (cards, words) = OfflineAnswer.reply(qs, readings()) { looks[$0]?.text }
+        var l = Line(who: .buddy, text: words, mode: mode)
+        l.facts = cards
+        let lists = qs.compactMap { looks[$0]?.card }
+        if !lists.isEmpty { l.card = AnswerCard(rows: lists.flatMap(\.rows), tags: lists.flatMap(\.tags), note: lists.map(\.note).filter { !$0.isEmpty }.joined(separator: " ")) }
+        l.today = qs.contains(.habits) && Habits.store != nil
+        return l
+    }
+
     /// The answers that read the Mac a little more than the strip does.
-    static func lookup(_ q: MacQuestion) -> String? {
+    static func lookup(_ q: MacQuestion) -> AnswerLook? {
         switch q {
+        case .habits:
+            BuddyPlan.shared.refresh()
+            return BuddyPlan.shared.plan.map { AnswerLook(text: $0.headline + ".") } ?? AnswerLook(text: Habits.why("UNREADABLE"))
+        case .devtools: return AnswerLook(text: OfflineAnswer.text(.devtools, BuddyReading()), card: OfflineAnswer.parts)
         case .ports:
-            let l = Ports.list().filter { !$0.system }.sorted { $0.port < $1.port }
-            guard !l.isEmpty else { return L("No server is open on a port.", "Không có máy chủ nào đang mở cổng.") }
-            return L("\(l.count) port(s) open: ", "Đang mở \(l.count) cổng: ") + l.prefix(8).map { ":\($0.port) \($0.name)" }.joined(separator: ", ") + (l.count > 8 ? "…" : ".")
+            let l = Ports.list().filter { !$0.system }.sorted { $0.dev != $1.dev ? $0.dev : $0.port < $1.port }   // your own servers first
+            guard !l.isEmpty else { return AnswerLook(text: L("No server is open on a port.", "Không có máy chủ nào đang mở cổng.")) }
+            let rows = l.prefix(6).map { p in
+                AnswerCard.Row(icon: p.local ? "laptopcomputer" : "network", title: ":\(p.port)",
+                               detail: [p.name, p.info.repo ?? p.info.app ?? "", p.local ? L("this Mac only", "chỉ máy này") : L("open to the network", "mở ra mạng")].filter { !$0.isEmpty }.joined(separator: " · "))
+            }
+            return AnswerLook(text: l.count == 1 ? L("One port is open.", "Đang mở 1 cổng.") : L("\(l.count) ports are open.", "Đang mở \(l.count) cổng."),
+                              card: AnswerCard(rows: Array(rows), note: l.count > 6 ? L("\(l.count - 6) more on the Ports page.", "Còn \(l.count - 6) cổng nữa ở trang Cổng.") : ""))
         case .network:
             let n = SystemSampler.net()
-            let ip = n.addresses.first.map { " · IP \($0.ip)" } ?? ""
-            return L("Connected by \(n.kind)", "Đang nối mạng qua \(n.kind)") + (n.primary.map { " (\($0))" } ?? "") + ip + "."
+            guard n.primary != nil else { return AnswerLook(text: L("This Mac is not on a network.", "Máy đang không nối mạng.")) }
+            var rows = [AnswerCard.Row(icon: n.wifi == nil ? "cable.connector" : "wifi", title: L("Connection", "Kết nối"), value: n.kind)]
+            if let w = n.wifi { rows.append(.init(icon: "speedometer", title: L("Link speed", "Tốc độ liên kết"), value: "\(Int(w.txRate)) Mbps")) }
+            rows += n.addresses.prefix(3).map { .init(icon: "number", title: "IP \($0.label)", value: $0.ip) }
+            if let r = n.router { rows.append(.init(icon: "wifi.router", title: "Router", value: r)) }
+            if let d = n.dns.first { rows.append(.init(icon: "text.magnifyingglass", title: "DNS", value: d)) }
+            return AnswerLook(text: L("Connected by \(n.kind).", "Đang nối mạng qua \(n.kind)."), card: AnswerCard(rows: rows))
         case .busy:
-            let rows = BuddyLookup.processes(byMemory: false).0.split(separator: "\n").dropFirst().prefix(3).map { String($0.split(separator: ",").first ?? "") }
-            return rows.isEmpty ? nil : L("Busiest now: ", "Đang ngốn máy nhất: ") + rows.joined(separator: "; ") + "."
+            guard let top = BuddyLookup.busiest(byMemory: false)?.filter({ $0.name != "ps" }).prefix(5), let first = top.first else { return nil }
+            let most = max(first.cpu, 1)
+            return AnswerLook(text: L("\(first.name) uses the most right now.", "\(first.name) đang dùng nhiều nhất."),
+                              card: AnswerCard(rows: top.map { p in
+                                  .init(icon: "cpu", title: p.name, detail: "RAM " + MacFacts.bytes(Double(p.kb) * 1024), value: "\(Int(p.cpu.rounded()))%", share: p.cpu / most)
+                              }, note: L("CPU: 100% is one core.", "CPU: 100% là một nhân.")))
         case .apps:
             let names = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.compactMap(\.localizedName)
-            return names.isEmpty ? nil : L("Open: ", "Đang mở: ") + names.prefix(10).joined(separator: ", ") + (names.count > 10 ? "…" : ".")
+            guard !names.isEmpty else { return nil }
+            let unique = names.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            return AnswerLook(text: L("\(unique.count) apps are open.", "Đang mở \(unique.count) app."),
+                              card: AnswerCard(tags: Array(unique.prefix(18)), note: unique.count > 18 ? L("and \(unique.count - 18) more", "và \(unique.count - 18) app nữa") : ""))
         default: return nil
         }
     }
@@ -680,48 +723,48 @@ enum BuddySettings {
         let last = BuddySettings.lastModel(id)
         switch c.kind {
         case .tool(let t):
-            guard t.checked else { return reply(L("\(t.name) isn't supported yet.", "Chưa hỗ trợ \(t.name).")) }
-            guard t.path() != nil else { return reply(L("\(t.name) isn't installed on this Mac.", "Máy này chưa cài \(t.name).")) }
+            guard t.checked else { return reply(L("\(t.name) isn't supported yet.", "Chưa hỗ trợ \(t.name)."), .needs) }
+            guard t.path() != nil else { return reply(L("\(t.name) isn't installed on this Mac.", "Máy này chưa cài \(t.name)."), .needs) }
             checkTools()
             choose(provider: ToolProvider(tool: t, model: last).pick)
-            reply(L("Done: \(t.name) answers now, with your own plan.", "Xong: giờ \(t.name) trả lời, dùng gói của bạn."))
+            reply(L("Done: \(t.name) answers now, with your own plan.", "Xong: giờ \(t.name) trả lời, dùng gói của bạn."), .done)
         case .port:
             Task { [weak self] in
                 await ToolCheck.port()
                 guard let self else { return }
                 let list = BuddySettings.models("port")
-                guard ToolCheck.portModels != nil else { return self.reply(L("The AI port isn't running. Turn on NOW Server in the menu bar.", "Cổng AI chưa chạy. Bật Server NOW ở thanh menu.")) }
+                guard ToolCheck.portModels != nil else { return self.reply(L("The AI port isn't running. Turn on NOW Server in the menu bar.", "Cổng AI chưa chạy. Bật Server NOW ở thanh menu."), .needs) }
                 guard let m = last.flatMap({ list.contains($0) ? $0 : nil }) ?? list.first else {
-                    return self.reply(L("The AI port has no model yet. Plug one in under the AI port tab.", "Cổng AI chưa có model. Cắm model ở tab Cổng AI."), picks: [Pick(label: L("Open Settings", "Mở Cài đặt"), act: .settings, main: true)])
+                    return self.reply(L("The AI port has no model yet. Plug one in under the AI port tab.", "Cổng AI chưa có model. Cắm model ở tab Cổng AI."), .needs, picks: [Pick(label: L("Open Settings", "Mở Cài đặt"), act: .settings, main: true)])
                 }
                 self.choose(provider: PortProvider(model: m).pick)
                 self.modelsTick += 1
-                self.reply(L("Done: the AI port answers, with \(m). Change the model under the box.", "Xong: Cổng AI trả lời, dùng \(m). Đổi model ở nút dưới ô gõ."))
+                self.reply(L("Done: the AI port answers, with \(m). Change the model under the box.", "Xong: Cổng AI trả lời, dùng \(m). Đổi model ở nút dưới ô gõ."), .done)
             }
         case .key:
             choose(provider: id == "claude" ? (last ?? ClaudeModel.opus.rawValue) : id == "groq" ? GroqProvider(model: last).pick : OpenRouterProvider(model: last).pick)
             if keyName == nil {
-                reply(L("\(c.name) needs an API key.", "\(c.name) cần khoá API."), picks: [Pick(label: L("Add a key", "Thêm khoá"), act: .key, main: true)])
+                reply(L("\(c.name) needs an API key.", "\(c.name) cần khoá API."), .needs, picks: [Pick(label: L("Add a key", "Thêm khoá"), act: .key, main: true)])
             } else {
-                reply(L("Done: \(c.name) answers now.", "Xong: giờ \(c.name) trả lời."))
+                reply(L("Done: \(c.name) answers now.", "Xong: giờ \(c.name) trả lời."), .done)
                 loadModels()
             }
         case .here:
             guard let m = last.flatMap({ LocalAI.shared.names.contains($0) ? $0 : nil }) ?? LocalAI.shared.names.first else {
-                return reply(L("Ollama isn't running, or has no model yet.", "Ollama chưa chạy hoặc chưa có mô hình."))
+                return reply(L("Ollama isn't running, or has no model yet.", "Ollama chưa chạy hoặc chưa có mô hình."), .needs)
             }
             choose(provider: LocalProvider(model: m).pick)
-            reply(L("Done: \(m) answers, on this Mac.", "Xong: \(m) trả lời, ngay trên máy này."))
+            reply(L("Done: \(m) answers, on this Mac.", "Xong: \(m) trả lời, ngay trên máy này."), .done)
         case .server:
             let o = BuddySettings.other
             guard !o.address.isEmpty, !o.model.isEmpty else {
-                return reply(L("Type: /ai other <address> <model>, e.g. /ai other localhost:1234 qwen3", "Gõ: /ai other <địa chỉ> <mô hình>, VD: /ai other localhost:1234 qwen3"))
+                return reply(L("Type: /ai other <address> <model>, e.g. /ai other localhost:1234 qwen3", "Gõ: /ai other <địa chỉ> <mô hình>, VD: /ai other localhost:1234 qwen3"), .needs)
             }
             choose(provider: "other")
-            reply(L("Done: \(o.model) at \(URL(string: o.address)?.host ?? o.address) answers now.", "Xong: \(o.model) ở \(URL(string: o.address)?.host ?? o.address) trả lời."))
+            reply(L("Done: \(o.model) at \(URL(string: o.address)?.host ?? o.address) answers now.", "Xong: \(o.model) ở \(URL(string: o.address)?.host ?? o.address) trả lời."), .done)
         case .none:
             choose(provider: "offline")
-            reply(L("Offline: no AI. I answer simple things about this Mac.", "Ngoại tuyến: không dùng AI. Mình trả lời câu đơn giản về máy."))
+            reply(L("Offline: no AI. I answer simple things about this Mac.", "Ngoại tuyến: không dùng AI. Mình trả lời câu đơn giản về máy."), .done)
         }
     }
 
@@ -733,7 +776,7 @@ enum BuddySettings {
         case .settings: openSettings()
         case .tasksOn:
             BuddySettings.agent = true; agentOn = true
-            reply(L("Done. Just say what to do.", "Xong. Cứ nói việc cần làm."))
+            reply(L("Done. Just say what to do.", "Xong. Cứ nói việc cần làm."), .done)
         case .tour(let step): tour(step, from: p.id)
         case .say(let words):
             guard free, run == nil else { return }
@@ -775,8 +818,8 @@ enum BuddySettings {
     func welcome(again: Bool = false) {
         guard again || !BuddySettings.welcomed && lines.isEmpty && run == nil else { return }
         BuddySettings.welcomed = true
-        reply(L("Hi, I'm \(look.character.name). I can tell you about this Mac right away, no AI needed.",
-                "Chào bạn, mình là \(look.character.name). Mình trả lời được về máy này ngay, chưa cần AI."),
+        reply(L("### Hi, I'm \(look.character.name)\nI keep your day's habits above, and answer about this Mac right away, no AI needed.",
+                "### Chào bạn, mình là \(look.character.name)\nMình giữ lịch thói quen hôm nay ở phía trên, và trả lời ngay về máy này, chưa cần AI."),
               picks: [Pick(label: L("How is my Mac?", "Xem máy thế nào"), act: .tour(.mac), main: true),
                       Pick(label: L("Change character", "Đổi nhân vật"), act: .tour(.look)),
                       Pick(label: L("Skip", "Bỏ qua"), act: .tour(.done))])
@@ -788,7 +831,7 @@ enum BuddySettings {
         switch step {
         case .mac:
             say(.me, L("How is my Mac?", "Máy đang thế nào?"))
-            reply(OfflineAnswer.text(.status, readings(), lookups: Self.lookup))
+            lines.append(answered([.status])); onGrowth(); keep()
             nextStep()
         case .look:
             choosing = true
@@ -813,9 +856,9 @@ enum BuddySettings {
     /// Why a task cannot be given now, with the one button that fixes it.
     private func cannotTask() {
         if !agentOn {
-            reply(L("Giving tasks is off.", "Giao việc đang tắt."), picks: [Pick(label: L("Turn it on", "Bật giao việc"), act: .tasksOn, main: true)])
+            reply(L("Giving tasks is off.", "Giao việc đang tắt."), .needs, picks: [Pick(label: L("Turn it on", "Bật giao việc"), act: .tasksOn, main: true)])
         } else {
-            reply(L("Tasks are planned by Claude: add a Claude key once.", "Việc do Claude lập kế hoạch: thêm khoá Claude một lần."), picks: [Pick(label: L("Add a key", "Thêm khoá"), act: .key, main: true)])
+            reply(L("Tasks are planned by Claude: add a Claude key once.", "Việc do Claude lập kế hoạch: thêm khoá Claude một lần."), .needs, picks: [Pick(label: L("Add a key", "Thêm khoá"), act: .key, main: true)])
         }
     }
 
@@ -1526,6 +1569,7 @@ final class SavedMemory: AgentMemory {
             talk = t
         }
         chat.checkAccess(); chat.shown = true
+        BuddyPlan.shared.appear()
         chat.welcome()
         Task { await chat.checkHere() }
         placeChat()

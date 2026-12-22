@@ -32,6 +32,16 @@ enum Habits {
         return list.compactMap(HabitToday.init(core:))
     }
 
+    /// Today's schedule. nil: no habit rules in this copy, or the file cannot be read (`unreadable`).
+    static func plan() -> HabitPlan? {
+        guard let store, store.state == .ready, let body = store.today().body, let list = body["habits"] as? [[String: Any]] else { return nil }
+        let day = (body["day"] as? [[String: Any]] ?? []).compactMap { d -> (id: String, at: Int?, past: Bool)? in
+            (d["id"] as? String).map { ($0, (d["atMin"] as? NSNumber)?.intValue, d["past"] as? Bool ?? false) }
+        }
+        return HabitPlan(habits: list.compactMap(HabitToday.init(core:)), day: day, next: body["next"] as? String)
+    }
+    static var unreadable: Bool { if case .readOnly? = store?.state { true } else { false } }
+
     /// Carries out an offer the person pressed. nil: done; otherwise why not, in the person's language.
     static func take(offer: String) -> String? {
         guard let store else { return L("Habits are not available in this copy of Dev Buddy.", "Bản Dev Buddy này không có phần thói quen.") }
@@ -62,6 +72,7 @@ extension HabitToday {
     init?(core h: [String: Any]) {
         guard let text = h["text"] as? String, let state = h["today"] as? String else { return nil }
         self.init(text: text, behavior: h["behavior"] as? String, identity: h["identity"] as? String, after: h["after"] as? String,
-                  state: state, timeMin: (h["timeMin"] as? NSNumber)?.intValue, rhythm: h["rhythm"] as? String)
+                  state: state, timeMin: (h["timeMin"] as? NSNumber)?.intValue, rhythm: h["rhythm"] as? String,
+                  id: h["id"] as? String ?? "")
     }
 }

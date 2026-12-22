@@ -1,0 +1,151 @@
+.card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    to bottom,
+    var(--sky-now),
+    color-mix(in oklab, var(--sky-now) 78%, var(--color-paper))
+  );
+  color: var(--color-ink);
+}
+
+.art {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+/* The words sit on the sky, where nothing is drawn under them. */
+.words {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline: var(--space-4) var(--space-3);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  justify-items: start;
+}
+
+.words > * {
+  grid-column: 1;
+}
+
+.words > .count {
+  grid-column: 2;
+  grid-row: 2;
+  font: var(--text-meta);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cloud {
+  fill: var(--sky-cloud);
+  opacity: calc(var(--sky-cloud-opacity) * 0.8);
+}
+
+.star {
+  fill: var(--sky-star);
+}
+
+.arc,
+.arcGone {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.arc {
+  stroke: color-mix(in srgb, var(--color-ink) 28%, transparent);
+  stroke-dasharray: 1 5;
+}
+
+.arcGone {
+  stroke: color-mix(in srgb, var(--color-ink) 60%, transparent);
+}
+
+.halo {
+  fill: var(--sky-glow-soft);
+}
+
+.sun {
+  fill: var(--sun-noon);
+}
+
+.ray {
+  stroke: var(--sun-noon);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.moon {
+  fill: var(--moon);
+}
+
+.habit {
+  fill: var(--sky-now);
+  stroke: var(--color-ink);
+  stroke-width: 1.5;
+}
+
+.habitDone {
+  fill: var(--color-ink);
+}
+
+.hillFar {
+  fill: color-mix(in oklab, var(--sky-now) 80%, var(--art-violet-deep));
+}
+
+.hill {
+  fill: color-mix(in oklab, var(--sky-now) 62%, var(--art-violet-deep));
+}
+
+.roof {
+  fill: var(--art-violet-deep);
+}
+
+.wall {
+  fill: var(--art-white);
+}
+
+.window {
+  fill: var(--art-lavender);
+}
+
+.lit {
+  fill: var(--art-sun);
+}
+
+/* Once, when the page opens: the sun or the moon comes up to its place, the clouds settle, the stars light. */
+@media (prefers-reduced-motion: no-preference) {
+  .moving .body {
+    animation: rise 700ms var(--ease-out) both;
+  }
+
+  .moving .cloud {
+    animation: drift 1200ms var(--ease-out) both;
+  }
+
+  .moving .star {
+    animation: light 500ms ease-out both;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-14px);
+  }
+}
+
+@keyframes light {
+  from {
+    opacity: 0;
+  }
+}

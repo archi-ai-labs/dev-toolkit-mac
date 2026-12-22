@@ -9,6 +9,7 @@ import { diffDays, logicalToday } from '../../domain/time';
 import type { DateKey, ISODateTime, Minute, Settings } from '../../domain/types';
 import { tap } from '../../platform/device';
 import { canVibrate, isAndroid, isIOS, isNative, isStandalone } from '../../platform/env';
+import { inDevBuddy } from '../../platform/host';
 import { canPlaySound, playCue } from '../../platform/sound';
 import { apply, useAppStore } from '../../store/appStore';
 import { exportBackup, switchProfile, wipeAll } from '../../store/persistence';
@@ -39,7 +40,9 @@ function readPlatform() {
   const ios = isIOS();
   const standalone = isStandalone();
   return {
-    haptics: canVibrate() || !web,
+    // In Dev Buddy the panel has the theme, and a Mac neither vibrates nor is held in a hand.
+    panel: inDevBuddy(),
+    haptics: (canVibrate() || !web) && !inDevBuddy(),
     sound: canPlaySound(),
     // Safari and the home-screen app keep separate storage, so data has to travel by file.
     iosSafari: web && ios && !standalone,
@@ -54,14 +57,20 @@ export function SettingsScreen() {
   const [platform] = useState(readPlatform);
 
   return (
-    <Screen title={t.title}>
+    <Screen title={t.title} wide>
       <UpdateRow />
-      <LookGroup haptics={platform.haptics} sound={platform.sound} />
-      <DayGroup />
-      <DataGroup iosSafari={platform.iosSafari} install={platform.install} />
-      <MethodGroup />
-      <WipeGroup />
-      <p className={s.credit}>{vi.about.credit}</p>
+      <div className={s.columns}>
+        <div>
+          <DayGroup />
+          <LookGroup {...platform} />
+        </div>
+        <div>
+          <DataGroup iosSafari={platform.iosSafari} install={platform.install} />
+          <MethodGroup />
+          <WipeGroup />
+          <p className={s.credit}>{vi.about.credit}</p>
+        </div>
+      </div>
     </Screen>
   );
 }
@@ -177,6 +186,7 @@ function SelectRow<T extends string>(props: {
           {options.find((o) => o.value === value)?.label}
         </span>
         <Icon name="chevron" size={18} />
+        {/* lint-ui-allow custom-dropdown only in a browser: Dev Buddy hides both rows that use it (LookGroup, panel) */}
         <select
           id={id}
           className={s.select}
@@ -198,7 +208,7 @@ function SelectRow<T extends string>(props: {
 const THEMES: readonly Settings['theme'][] = ['system', 'light', 'dark'];
 const HANDS: readonly Settings['handedness'][] = ['right', 'left'];
 
-function LookGroup({ haptics, sound }: { haptics: boolean; sound: boolean }) {
+function LookGroup({ panel, haptics, sound }: { panel: boolean; haptics: boolean; sound: boolean }) {
   const settings = useSettings();
 
   // App.tsx mirrors settings.theme onto <html data-theme> and the first-paint hint.
@@ -216,31 +226,31 @@ function LookGroup({ haptics, sound }: { haptics: boolean; sound: boolean }) {
 
   return (
     <Group heading={t.look.heading}>
-      <SelectRow
+      {!panel && <SelectRow
         label={t.look.theme}
         value={settings.theme}
         options={THEMES.map((v) => ({ value: v, label: t.look.themeOptions[v] }))}
         onChange={setTheme}
-      />
-      <SelectRow
+      />}
+      {!panel && <SelectRow
         label={t.look.hand}
         sub={t.look.handHint}
         value={settings.handedness}
         options={HANDS.map((v) => ({ value: v, label: t.look.handOptions[v] }))}
         onChange={setHand}
-      />
+      />}
       {haptics && (
-        <li className={cx(s.item, s.switchItem)}>
+        <li className={s.item}>
           <Switch label={t.look.haptics} checked={settings.haptics} onChange={setHaptics} />
         </li>
       )}
       {sound && (
-        <li className={cx(s.item, s.switchItem)}>
+        <li className={s.item}>
           <Switch label={t.look.sound} checked={settings.sound} onChange={setSound} />
         </li>
       )}
       {/* Ngày's sky moves without end while this is on: the way to stop it (WCAG 2.2.2). */}
-      <li className={cx(s.item, s.switchItem)}>
+      <li className={s.item}>
         <Switch
           label={t.look.skyMotion}
           hint={t.look.skyMotionHint}
@@ -448,6 +458,7 @@ function WipeGroup() {
         body={demo ? t.wipe.bodyDemo : t.wipe.body}
         onClose={() => setOpen(false)}
         actions={[
+          // lint-ui-allow confirm-delete-and-edit confirm() is the function above, run from the app's own Dialog
           { label: t.wipe.confirm, onClick: () => void confirm() },
           { label: vi.common.cancel, onClick: () => setOpen(false) },
         ]}

@@ -9,13 +9,13 @@
   list-style: none;
 }
 
-/* Icon, name over its status line, chevron: one row of at least 64px per page. */
+/* Icon, name over its status line, chevron: one row per page. */
 .item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-block-size: 64px;
-  padding: var(--space-2) var(--space-3);
+  min-block-size: 48px;
+  padding: 6px var(--space-3);
   background: var(--color-card);
   border-radius: var(--radius-md);
   color: var(--color-pencil);
@@ -31,8 +31,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  inline-size: 32px;
-  block-size: 32px;
+  inline-size: 28px;
+  block-size: 28px;
   border-radius: var(--radius-sm);
   background: var(--color-sheet);
   color: var(--color-ink);
@@ -65,8 +65,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  min-inline-size: 22px;
-  block-size: 22px;
+  min-inline-size: 20px;
+  block-size: 20px;
   padding-inline: 6px;
   border-radius: var(--radius-full);
   background: var(--color-attention);
@@ -120,7 +120,6 @@
   gap: var(--space-1);
   max-inline-size: 100%;
   min-block-size: var(--tap-min);
-  margin-block-start: calc(-1 * var(--space-2));
   border-radius: var(--radius-sm);
   font: var(--text-meta);
   font-weight: 500;
@@ -176,7 +175,7 @@
   align-items: center;
   gap: var(--space-3);
   inline-size: 100%;
-  min-block-size: 56px;
+  min-block-size: 40px;
   padding-block: var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--color-pencil);

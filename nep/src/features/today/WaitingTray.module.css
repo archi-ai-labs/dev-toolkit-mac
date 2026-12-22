@@ -16,8 +16,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  inline-size: 32px;
-  block-size: 32px;
+  inline-size: 28px;
+  block-size: 28px;
   border-radius: var(--radius-sm);
   background: var(--color-sheet);
   color: var(--color-ink);
@@ -56,7 +56,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-block-size: 56px;
+  min-block-size: 44px;
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
 }
 .demo .name {
@@ -68,7 +68,7 @@
 .draft {
   display: flex;
   align-items: stretch;
-  min-block-size: 64px;
+  min-block-size: 48px;
 }
 .resume {
   flex: 1;

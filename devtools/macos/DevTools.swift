@@ -506,6 +506,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         buddy.readKey = { [weak vault] name, done in if let vault { vault.readForApp(name, done: done) } else { done(nil) } }
         buddy.addKey = { [weak vault] in vault?.handle(["add": true]) }
         buddy.openSettings = { [weak self] in self?.runInPage("setSec = 'lab'; goTab('set')"); self?.show(via: "buddy") }
+        BuddyPlan.shared.openHabits = { [weak self] in self?.runInPage("goTab('habits')"); self?.show(via: "buddy") }
         buddy.openInfo = { [weak self] in self?.openFromBuddy($0) }
         buddy.openNotice = { [weak self] in self?.openNotice($0) }
         buddy.wantFeed = { [weak self] in

@@ -39,7 +39,7 @@
 .select {
   display: block;
   inline-size: 100%;
-  min-block-size: 48px;
+  min-block-size: 40px;
   padding-inline: var(--space-3);
   background: var(--color-sheet);
   border: 1px solid var(--color-spine);
