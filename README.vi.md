@@ -151,6 +151,7 @@ Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong mười 
 |---|---|---|
 | Nhân vật | không cần gì | không gửi gì |
 | Dải thông tin và lời nhắc | không cần gì | không gửi gì |
+| Thời tiết, tin tức, theo dõi (ba công tắc, đều tắt sẵn) | không cần gì: không khoá, không tài khoản, không xin quyền vị trí | toạ độ thành phố của bạn (và tên thành phố bạn gõ) tới Open-Meteo; từ bạn theo dõi tới Google News; trang báo, nguồn RSS và GitHub chỉ thấy một lượt tải bình thường. Khi bật thời tiết, phần “tình hình máy” trong chat cũng gửi kèm thời tiết và tên thành phố tới AI bạn chọn |
 | Lời hẹn, hẹn giờ tập trung, lệnh chạy xong, cổng đang canh, thứ bạn chép hay thả lên nhân vật | không cần gì | không gửi gì; chữ bạn thả lên được đọc trên máy này, và chỉ nút **Hỏi trong chat** mới đưa chữ vào ô gõ, bạn vẫn phải bấm Return |
 | Ngồi trên cửa sổ đang dùng (chỉ ở mức Năng nổ, có công tắc riêng) | không cần gì: nó đọc vị trí cửa sổ, không đọc nội dung | không gửi gì |
 | Trò chuyện ngoại tuyến (mặc định) | không cần gì | không gửi gì: nó trả lời câu đơn giản về máy (CPU, RAM, pin, ổ đĩa, mạng, cổng, app đang mở, giờ) bằng số liệu của chính máy |
@@ -162,7 +163,7 @@ Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong mười 
 
 Hai phần thêm có công tắc riêng, ở **Cài đặt › Thử nghiệm** và trong bảng chuột phải:
 
-- **Dải thông tin** cạnh nhân vật: chọn tối đa 4 mục trong giờ, CPU, RAM, pin, mạng, ổ đĩa trống, hạn mức Claude, phiên Claude chờ bạn; hiện dạng một dòng, bảng nhỏ hoặc số to. Bấm vào số để mở trang của nó.
+- **Dải thông tin** cạnh nhân vật: chọn tối đa 4 mục trong giờ, CPU, RAM, pin, mạng, ổ đĩa trống, hạn mức Claude, phiên Claude chờ bạn, thời tiết; hiện dạng một dòng, bảng nhỏ hoặc số to. Bấm vào số để mở trang của nó.
 - **Lời nhắc** bằng bong bóng thoại, không phát tiếng: phiên Claude chờ bạn, hạn mức Claude sắp cạn sớm, cảnh báo Sức khoẻ máy hoặc máy sắp hết bộ nhớ, tới lúc nghỉ giải lao. Không muốn loại nào thì tắt loại đó. Nó đợi khi bạn rời máy hoặc khi đang trả lời, và cách nhau bao lâu tuỳ mức năng nổ (bên dưới), trừ phiên Claude. Mỗi lời nhắc tự tắt sau 10 giây.
 
 **Mức năng nổ** quyết định nhân vật tự làm bao nhiêu, để nó là bạn đồng hành chứ không làm phiền. Chọn ở **Cài đặt › Thử nghiệm** hoặc bảng chuột phải (**Mức năng nổ ›**):
@@ -178,6 +179,7 @@ Hai phần thêm có công tắc riêng, ở **Cài đặt › Thử nghiệm** 
 - **Lời hẹn:** trong khung chat, gõ "nhắc tôi lúc 15:30 gọi Lan", "nhắc tôi 20 phút nữa đứng dậy" hay "remind me at 3pm": câu bắt đầu bằng "nhắc tôi" hoặc "remind me" và có giờ. Nó trả lời ngay trên máy, không qua model. Xoá lời hẹn trong bảng chuột phải (**Lời hẹn ›**). Lời hẹn bị lỡ lúc máy ngủ sẽ đến sau, ghi rõ giờ hẹn.
 - **Tập trung 25 phút** và **Im lặng 1 giờ** (hoặc tới sáng mai) trong bảng chuột phải.
 - **Lệnh chạy xong:** thêm `; open -g "devtools://buddy/done?code=$?&title=npm%20test"` vào cuối lệnh chạy lâu trong Terminal. Dev Buddy vẫn ở phía sau; nó chỉ báo lệnh có lỗi hay không.
+- **Thời tiết, tin tức và theo dõi:** bật từng phần trong bảng chuột phải (**Thời tiết và tin ›**). Hỏi "thời tiết hôm nay", "có tin gì", hoặc gõ `/weather Huế`, `/news`, `/follow giá vàng`, `/follow https://…/feed.xml`, `/follow cloudflare/cloudflared` (bản phát hành); `/follow stop …` để bỏ. App tự đọc, không qua AI, và tiêu đề tin không bao giờ gửi cho AI. Thời tiết đọc 30 phút một lần, mục theo dõi mỗi giờ, chỉ khi thấy được nhân vật. Báo sắp mưa tối đa một lần mỗi ngày; tin mới gom thành một lời báo, cách nhau ít nhất 3 giờ. Thành phố đoán từ múi giờ cho tới khi bạn chọn; dự báo chỉ gần đúng.
 - **Cổng cần canh:** ghi tối đa 8 cổng trong Cài đặt, nó báo khi server ở cổng đó bật hay tắt.
 - **Thứ bạn chép:** JWT, timestamp, JSON, Base64… có dấu nhỏ để bấm giải mã; log lỗi có nút **Hỏi trong chat**. Nó không bao giờ hiện thứ bạn đã chép, và im khi Dev Buddy đang ở phía trước.
 - **Thả đồ lên nhân vật:** chữ để giải mã, dịch hay hỏi; ảnh để đọc chữ trong ảnh (trên máy, bằng Vision); file để lấy SHA-256.
@@ -191,7 +193,7 @@ Những gì cuộc trò chuyện biết, mỗi phần có chỗ chỉnh riêng �
 - **Lời dặn** gửi kèm mọi câu trả lời, và **điều nó nhớ về bạn**: nó chỉ nhớ khi bạn bảo rồi bấm Nhớ, và bạn xoá từng điều trong Cài đặt.
 - **Đổi cài đặt của chính nó:** bảo "thu nhỏ bạn lại" thì một nút hiện dưới câu trả lời. Bạn bấm thì mới đổi, và cách này chỉ đổi được cỡ, nhân vật, giao diện, dải số và lời nhắc.
 - **Giữ cuộc trò chuyện** trên máy này giữa các lần mở (`~/Library/Application Support/Dev Tools/buddy-chat.json`); tắt đi là xoá phần đã lưu.
-- **Chọn AI ngay trong chat:** nút dưới ô gõ (AI, mô hình, mức suy nghĩ), hoặc nói luôn: "dùng groq", "kết nối AI". Lệnh: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/help`. `/ai other localhost:1234 qwen3` thêm một máy chủ chuẩn OpenAI.
+- **Chọn AI ngay trong chat:** nút dưới ô gõ (AI, mô hình, mức suy nghĩ), hoặc nói luôn: "dùng groq", "kết nối AI". Lệnh: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/weather`, `/news`, `/follow`, `/help`. `/ai other localhost:1234 qwen3` thêm một máy chủ chuẩn OpenAI.
 - **Im lặng thì lim dim:** ở mức năng nổ Im lặng, nhân vật không nhún, mắt lim dim, chỉ thở chậm, đứng yên 30 giây là ngủ.
 - **Tập trung có đồng hồ:** chuột phải › Tập trung, chọn 15, 25, 45 phút hoặc 1 giờ, hoặc gõ `/focus 40` trong chat. Đồng hồ đếm ngược hiện cạnh nhân vật; bấm vào để dừng. `/focus stop` cũng dừng.
 - **Nhún lúc rảnh:** đứng yên thì nhân vật thở nhẹ và cứ khoảng 7 giây nhún hai cái. Không nhún khi ngủ, khi bị cầm hay khi bật Giảm chuyển động.

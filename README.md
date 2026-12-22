@@ -150,6 +150,7 @@ A small character that floats above your windows. Pick one of twelve characters,
 |---|---|---|
 | The character | nothing | nothing |
 | Strip of numbers and reminders | nothing | nothing |
+| Weather, news, following (three switches, all off) | nothing: no key, no account, no location permission | your city's coordinates (and a city name you type) to Open-Meteo; the words you follow to Google News; news sites, feeds and GitHub see an ordinary download. While the weather is on, the chat's "How the Mac is doing" also carries it, with the city, to the AI you picked |
 | Reminders you set, focus timer, finished commands, watched ports, what you copy or drop on it | nothing | nothing; text you drop is read on this Mac, and only **Ask the chat** puts it in the text box, where you still press Return |
 | Sitting on the window you work in (Lively only, its own switch) | nothing: it reads window positions, not their contents | nothing |
 | Chat, offline (the default) | nothing | nothing: it answers simple questions about this Mac (CPU, RAM, battery, disk, network, ports, open apps, the time) from its own readings |
@@ -161,7 +162,7 @@ A small character that floats above your windows. Pick one of twelve characters,
 
 Both extras have their own switch, in **Settings › Experimental** and in the right-click panel:
 
-- **Strip of numbers** beside the buddy: up to 4 of time, CPU, RAM, battery, network, free disk space, Claude quota and Claude sessions waiting for you, as one line, a small table or one big number. Click a number to open its page.
+- **Strip of numbers** beside the buddy: up to 4 of time, CPU, RAM, battery, network, free disk space, Claude quota, Claude sessions waiting for you and the weather, as one line, a small table or one big number. Click a number to open its page.
 - **Reminders** in a silent speech bubble: a Claude session waits for you, Claude quota runs out early, a Mac Health alert or very low memory, time for a break. Switch off the ones you don't want. It waits while you are away or the buddy is answering, and spaces them by how lively it is (below), except for sessions. Each one goes away by itself after 10 seconds.
 
 **How lively it is** decides how much it does by itself, so it keeps you company without getting in the way. Pick it in **Settings › Experimental** or the right-click panel (**How lively ›**):
@@ -177,6 +178,7 @@ At every level it comes when you asked for it: a reminder you set, the end of a 
 - **Reminders you set:** in the chat, write "remind me at 3:30 to call Lan", "remind me in 20 min to stand up" or "nhắc tôi 3 giờ chiều họp": a message that starts with "remind me" or "nhắc tôi" and has a time. It answers on this Mac, without the model. Remove one from the right-click panel (**Your reminders ›**). A reminder missed while the Mac slept comes later, saying when it was due.
 - **Focus for 25 minutes** and **Quiet for an hour** (or until tomorrow morning) in the right-click panel.
 - **A command finished:** add `; open -g "devtools://buddy/done?code=$?&title=npm%20test"` to a long command in Terminal. Dev Buddy stays in the background; it says whether the command failed, and nothing more.
+- **Weather, news and following:** switch each one on in the right-click panel (**Weather and news ›**). Ask "what's the weather?" or "any news?", or type `/weather Paris`, `/news`, `/follow gold price`, `/follow https://…/feed.xml`, `/follow cloudflare/cloudflared` (its releases); `/follow stop …` ends one. The app reads these itself, without the AI, and headlines never go to the AI. The weather is read every 30 minutes and what you follow every hour, only while the buddy can be seen. It tells you about likely rain once a day at most, and about new things as one notice, at least 3 hours apart. The city is guessed from the time zone until you pick one; the forecast is a rough one.
 - **Ports to watch:** list up to 8 in Settings, and it says when a server on one of them starts or stops.
 - **What you copy:** a JWT, a timestamp, JSON, Base64 and the like get a small sign you can click to decode; an error log gets **Ask the chat**. It never shows what you copied, and it says nothing while Dev Buddy is in front.
 - **Drop something on it:** text to decode, translate or ask about; a picture to read its text (on this Mac, with Vision); a file to get its SHA-256.
@@ -190,7 +192,7 @@ What the chat knows, each part with its own control in **Settings › Experiment
 - **Instructions** sent with every answer, and **things it remembers about you**: it remembers something only when you ask and then press Remember, and you can forget each one in Settings.
 - **Changes to its own settings:** ask "make yourself smaller" and a button appears under the answer. Nothing changes until you press it, and only the buddy's size, character, look, strip and reminders can change this way.
 - **The chat is kept** on this Mac between launches (`~/Library/Application Support/Dev Tools/buddy-chat.json`); switching that off deletes it.
-- **Pick the AI in the chat:** the pill under the text box (AI, model, how hard it thinks), or just say it: "use groq", "kết nối AI". Commands: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/help`. `/ai other localhost:1234 qwen3` adds an OpenAI-compatible server.
+- **Pick the AI in the chat:** the pill under the text box (AI, model, how hard it thinks), or just say it: "use groq", "kết nối AI". Commands: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/weather`, `/news`, `/follow`, `/help`. `/ai other localhost:1234 qwen3` adds an OpenAI-compatible server.
 - **Quiet means drowsy:** at the Quiet energy level the buddy stops bouncing, its eyes droop and it breathes slowly; 30 seconds still and it sleeps.
 - **Focus with a countdown:** right-click › Focus, then pick 15, 25, 45 minutes or an hour, or type `/focus 40` in the chat. The countdown shows beside the buddy; click it to stop. `/focus stop` stops it too.
 - **Idle bounce:** standing about, the buddy breathes and gives two little bounces every 7 seconds or so. Not while asleep, carried, or with Reduce Motion on.

@@ -14,10 +14,12 @@ struct BuddyReading: Equatable {
     var quota: String?, quotaFresh = true, quotaShort = false
     /// Claude sessions that finished their turn and wait for the person.
     var waiting: Int?
+    /// Outside, when that part is on (BuddyOutside.swift).
+    var weather: Weather?
 }
 
 enum InfoItem: String, CaseIterable {
-    case clock, cpu, ram, battery, network, disk, quota, sessions
+    case clock, cpu, ram, battery, network, disk, quota, sessions, weather
     static let most = 4
     static let usual: [InfoItem] = [.clock, .cpu, .ram]
 
@@ -31,8 +33,11 @@ enum InfoItem: String, CaseIterable {
         case .disk: L("Free disk space", "Ổ đĩa còn trống")
         case .quota: L("Claude quota (5 hours · 7 days)", "Hạn mức Claude (5 giờ · 7 ngày)")
         case .sessions: L("Claude sessions waiting for you", "Phiên Claude chờ bạn")
+        case .weather: L("Weather (from Open-Meteo)", "Thời tiết (lấy từ Open-Meteo)")
         }
     }
+
+    var short: String { self == .weather ? L("Weather", "Thời tiết") : name }
 
     /// The rows that can be set to show only when their number is high.
     static let canWait: [InfoItem] = [.cpu, .ram, .battery, .disk, .quota]
@@ -95,6 +100,10 @@ struct InfoRow: Equatable, Identifiable {
                                        tone: r.diskFree == nil ? .dim : r.diskFree! < InfoAlarm.disk ? .warn : .normal, urgent: (r.diskFree ?? .infinity) < InfoAlarm.diskUrgent)
             case .quota: return InfoRow(item: item, label: "Claude", value: r.quota ?? "—", tone: r.quota == nil || !r.quotaFresh ? .dim : r.quotaShort ? .warn : .normal)
             case .sessions: return InfoRow(item: item, label: L("Waiting for you", "Phiên chờ bạn"), value: r.waiting.map(String.init) ?? "—", tone: r.waiting == nil ? .dim : r.waiting! > 0 ? .warn : .normal)
+            case .weather:
+                // An old number says so by being grey.
+                return InfoRow(item: item, label: r.weather?.city.name ?? item.short, value: r.weather.map { Weather.degrees($0.temp) } ?? "—",
+                               more: r.weather?.today.rain.map { L("rain \($0)%", "mưa \($0)%") }, tone: r.weather?.old(now.timeIntervalSince1970) ?? true ? .dim : .normal)
             }
         }
     }
