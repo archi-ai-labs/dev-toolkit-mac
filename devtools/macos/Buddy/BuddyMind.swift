@@ -96,7 +96,7 @@ enum BuddyMind {
         You can offer to change some of the buddy's settings. Write each change on a line of its own as a command in double square brackets. \
         The app shows it as a button and changes nothing until the user presses it, so never say it is done: say what you offer. \
         Offer a change only when the user asks for it or clearly agrees. The commands:
-        [[size large]], [[size medium]], [[size small]]
+        [[size large]], [[size medium]], [[size small]], [[size tiny]]
         [[look glass]], [[look smoke]], [[look graphite]], [[look dial]], [[look compact]], [[look warm]]: how the chat, the strip and the panel look
         [[character NAME]] with NAME one of \(BuddyCharacter.allCases.map(\.rawValue).joined(separator: ", "))
         [[strip on]], [[strip off]]: the strip of numbers

@@ -65,10 +65,10 @@ let screens = [CGRect(x: 0, y: 0, width: 1440, height: 900)]
 check(BuddyPlace.restored([200, 200], screens: screens, size: CGSize(width: 180, height: 146)) == CGPoint(x: 200, y: 200), "nhớ chỗ cũ")
 check(screens[0].contains(BuddyPlace.restored([5000, 200], screens: screens, size: CGSize(width: 180, height: 146))), "màn hình cũ đã rút thì về màn chính")
 
-// Three sizes, in whole points; the feet stay put and nothing hangs off the screen.
+// Four sizes, in whole points; the feet stay put and nothing hangs off the screen.
 do {
     let area = CGRect(x: 0, y: 25, width: 1440, height: 850), big = BuddySize.large.window
-    check(big == BuddyArt.size && BuddySize.allCases.map(\.zoom) == [1, 0.75, 0.5], "cỡ to là cỡ gốc")
+    check(big == BuddyArt.size && BuddySize.allCases.map(\.zoom) == [1, 0.75, 0.5, 0.25], "cỡ to là cỡ gốc")
     for s in BuddySize.allCases {
         check(s.window.width == s.window.width.rounded() && s.window.height == s.window.height.rounded(), "\(s): cửa sổ chẵn điểm")
         let to = BuddyPlace.resized(CGRect(origin: CGPoint(x: 600, y: 300), size: big), to: s.window, area: area)
@@ -133,7 +133,7 @@ do {
 
     let area = CGRect(x: 0, y: 0, width: 1440, height: 870), corner = CGRect(x: 1252, y: 12, width: 164, height: 168), middle = CGRect(x: 600, y: 400, width: 164, height: 168), top = CGRect(x: 600, y: 700, width: 164, height: 168)
     let small = CGSize(width: 240, height: 28), bubble = CGSize(width: 272, height: 120), chat = CGSize(width: 420, height: 600)
-    let littles = [BuddySize.medium, .small].flatMap { s in [corner, middle, top].map { CGRect(origin: $0.origin, size: s.window) } }
+    let littles = [BuddySize.medium, .small, .tiny].flatMap { s in [corner, middle, top].map { CGRect(origin: $0.origin, size: s.window) } }
     for b in [corner, middle, top, CGRect(x: 4, y: 300, width: 164, height: 168)] + littles {
         let s = BesidePlace.strip(small, buddy: b, area: area), w = BesidePlace.bubble(bubble, buddy: b, strip: s, area: area)
         let c = CGRect(origin: BesidePlace.chat(chat, buddy: b, strip: s, area: area), size: chat)
