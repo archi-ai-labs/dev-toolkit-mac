@@ -69,29 +69,12 @@
   --toast-success: #1F7A4A;
   --toast-error: #A3312A;
   --toast-on-tone: #FFFFFF;
-  /* Hôm nay's sky (features/home/HomeSky): the whole day from dawn to night in one picture, the same in every
-     theme. White text on it keeps 4.5:1 or more everywhere; the marks are green when done, amber when late. */
-  --scene-dawn: #7A5A86;
-  --scene-morning: #2F6491;
-  --scene-noon: #26588A;
-  --scene-dusk: #6A4A7C;
-  --scene-night: #1D1C44;
-  --scene-white: #FFFFFF;
-  --scene-hill-far: #1C3A5E;
-  --scene-hill: #142C47;
-  --scene-gone: #FFE7A6;
-  --scene-sun: #FFD25E;
-  --scene-moon: #E8E4FF;
-  --scene-roof: #E98F6B;
-  --scene-wall: #F4E9DC;
-  --scene-door: #8A5B48;
-  --scene-tree: #2B6A57;
-  --scene-trunk: #7A5A48;
-  --scene-mark: #13243C;
-  --scene-late: #FFC766;
-  --scene-on-late: #2A1A00;
-  --scene-done: #7BD6A2;
-  --scene-on-done: #0D2316;
+  /* Hôm nay's dial (features/home/HomeDial), from the look's own ground so it sits in every one; gold is for the
+     time only. */
+  --dial-top: color-mix(in srgb, var(--color-sheet) 60%, var(--color-paper));
+  --dial-foot: color-mix(in srgb, black 7%, var(--color-paper));
+  --dial-shade: light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.26));
+  --dial-gold: light-dark(#8C6A2C, #E3CFA4);
   /* Onboarding drawings (features/onboarding/art): flat shapes, decorative only, never carrying text.
      The ink lines, the sun and the leaves keep their colours in both themes; the scenery and the rice
      grain (O3's Hạt nếp) follow the paper. */

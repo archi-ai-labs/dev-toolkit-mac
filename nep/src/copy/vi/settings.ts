@@ -23,7 +23,7 @@ export const settings = {
     haptics: 'Rung khi ghi lại',
     sound: 'Âm thanh khi ghi lại',
     skyMotion: 'Cảnh chuyển động',
-    skyMotionHint: 'Tranh bầu trời ở mục Ngày.',
+    skyMotionHint: 'Tranh ở mục Hôm nay và Cả ngày.',
   },
 
   /** The evening reminder (SPEC §4 T3b): a row in Ngày, and its page. */

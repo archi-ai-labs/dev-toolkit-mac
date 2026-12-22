@@ -85,10 +85,19 @@ export function lastSeven(data: AppData, h: HomeHabit, today: DateKey): { date: 
   });
 }
 
-/** Moves marks apart along a line so each has `gap` to itself, keeping their order and staying inside lo…hi. */
+/** Moves marks apart along a line so each has `gap` to itself, keeping their order and staying inside lo…hi. A
+ *  crowd opens round its own middle, so no mark ends up far from its hour. */
 export function spread(xs: readonly number[], gap: number, lo: number, hi: number): number[] {
-  const out = [...xs];
-  for (let i = 0; i < out.length; i++) out[i] = Math.max(out[i] ?? lo, i === 0 ? lo : (out[i - 1] ?? lo) + gap);
-  for (let i = out.length - 1; i >= 0; i--) out[i] = Math.min(out[i] ?? hi, i === out.length - 1 ? hi : (out[i + 1] ?? hi) - gap);
-  return out;
+  // With i * gap taken off, "at least gap apart" is "never falling": neighbours that fall share their mean.
+  const runs: { sum: number; n: number }[] = [];
+  xs.forEach((x, i) => {
+    let run = { sum: x - i * gap, n: 1 };
+    for (let last = runs.at(-1); last && last.sum / last.n > run.sum / run.n; last = runs.at(-1)) {
+      run = { sum: run.sum + last.sum, n: run.n + last.n };
+      runs.pop();
+    }
+    runs.push(run);
+  });
+  const room = hi - (xs.length - 1) * gap;
+  return runs.flatMap((r) => Array<number>(r.n).fill(Math.max(lo, Math.min(room, r.sum / r.n)))).map((x, i) => x + i * gap);
 }

@@ -16,10 +16,12 @@ export const en: Words<Copy> = {
   home: {
     title: 'Today',
     left: (n) => `${n} to go`,
+    leftWord: 'to go',
+    nextAt: (time) => `Next at ${time}`,
     allDone: 'All done today',
     nothingDue: 'Nothing due today',
     doneOf: (done, all) => `${done} of ${all} done`,
-    skyLabel: 'Habits by the hour',
+    dialLabel: 'Habits by the hour',
     at: (time, action) => `${time}, ${action}`,
     group: { late: 'Past their time', upcoming: 'Coming up', done: 'Done', off: 'Off today', plans: 'Cutting down' },
     offWhy: { skipped: 'Resting today', notScheduled: 'Not scheduled', beforeStart: 'Not started yet', paused: 'Paused' },

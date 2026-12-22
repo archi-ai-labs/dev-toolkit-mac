@@ -84,8 +84,11 @@ describe('spread', () => {
   it('leaves marks that fit where they are', () => {
     expect(spread([40, 200, 772], 50, 40, 772)).toEqual([40, 200, 772]);
   });
+  it('opens each crowd round its own middle and leaves the others', () => {
+    expect(spread([300, 310, 600], 50, 40, 772)).toEqual([280, 330, 600]);
+  });
   it('moves crowded ones apart, inside the line', () => {
-    expect(spread([100, 101, 102], 50, 40, 772)).toEqual([100, 150, 200]);
+    expect(spread([100, 101, 102], 50, 40, 772)).toEqual([51, 101, 151]);
     expect(spread([770, 771, 772], 50, 40, 772)).toEqual([672, 722, 772]);
   });
 });

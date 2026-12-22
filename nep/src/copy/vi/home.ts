@@ -1,14 +1,17 @@
-// UI strings for Hôm nay, where the Habits page opens: the sky, the list and the empty day.
+// UI strings for Hôm nay, where the Habits page opens: the dial, the list and the empty day.
 // Every string must pass src/copy/copy.test.ts; the English is in copy/en.ts.
 export const home = {
   title: 'Hôm nay',
   left: (n: number) => `Còn ${n} việc`,
+  /** Under the number in the middle of the dial. */
+  leftWord: 'việc còn lại',
+  nextAt: (time: string) => `Kế tiếp lúc ${time}`,
   allDone: 'Xong hết hôm nay',
   nothingDue: 'Hôm nay không có việc nào',
   doneOf: (done: number, all: number) => `Đã làm ${done} trong ${all}`,
-  /** The buttons on the sky, as a group. */
-  skyLabel: 'Thói quen theo giờ',
-  /** A button on the sky, and a row: "07:00, Đọc 1 trang sách". */
+  /** The buttons on the dial, as a group. */
+  dialLabel: 'Thói quen theo giờ',
+  /** A button on the dial: "07:00, Đọc 1 trang sách". */
   at: (time: string, action: string) => `${time}, ${action}`,
 
   group: { late: 'Đã quá giờ', upcoming: 'Sắp tới', done: 'Đã xong', off: 'Hôm nay nghỉ', plans: 'Đang bớt' },

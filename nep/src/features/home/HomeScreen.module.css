@@ -1,14 +1,18 @@
 .screen {
-  display: flex;
-  flex-direction: column;
-  padding-block-end: var(--space-5);
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 40px;
+  padding-block: var(--space-5);
+}
+
+.side {
+  min-inline-size: 0;
 }
 
 .waiting {
   display: grid;
   gap: var(--space-2);
-  max-inline-size: 560px;
-  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-4);
 }
 .waiting:empty {
   display: none;
@@ -22,13 +26,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.group {
+.group + .group {
   margin-block-start: var(--space-4);
 }
 
 .groupName {
-  margin-block-end: var(--space-1);
-  font: var(--text-section);
+  padding-block-end: var(--space-2);
+  font: var(--text-meta);
   color: var(--color-pencil);
 }
 .lateName {
@@ -38,38 +42,30 @@
 .rows,
 .starters {
   display: grid;
-  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Lines, not boxes. */
 .row {
   display: grid;
-  grid-template-columns: 44px 32px minmax(0, 1fr) auto 40px;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  min-block-size: 48px;
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
-  border-radius: var(--radius-md);
-}
-.plan {
-  grid-template-columns: 44px 32px minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  padding-block: 10px;
+  border-block-start: 1px solid var(--color-border);
 }
 
-/* What to do now: the late ones and the next. */
-.big {
-  min-block-size: 60px;
-  background: var(--color-card);
-}
-
+/* On the name's line. */
 .time {
+  align-self: start;
+  padding-block-start: 3px;
   font: var(--text-meta);
   color: var(--color-pencil);
 }
 .late .time {
   color: var(--color-amber-text);
-  font-weight: 600;
 }
 
 .icon {
@@ -92,7 +88,7 @@
   min-block-size: 24px;
   border-radius: var(--radius-sm);
   font: var(--text-body);
-  font-weight: 600;
+  font-weight: 500;
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -120,59 +116,40 @@
   text-align: start;
 }
 
-/* Seven squares of 14px, 4px apart; the weekday letters stand over them. */
-.week,
-.weekHead {
+/* Seven days, oldest first; what each was is in the label. */
+.week {
   display: grid;
-  grid-template-columns: repeat(7, 14px);
-  gap: 4px;
+  grid-template-columns: repeat(7, 12px);
+  gap: 6px;
+  margin-block-start: 2px;
 }
-.weekHead {
-  position: absolute;
-  inset-block-start: 18px;
-  inset-inline-end: 58px;
-  font: 500 0.65625rem/1rem var(--font-ui);
-  color: var(--color-pencil);
-  text-align: center;
+.sign {
+  fill: none;
+  stroke: var(--color-pencil);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.weekHead > span {
-  justify-self: center;
+.sign.done {
+  stroke: var(--color-ok);
 }
-
-.square {
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  block-size: 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  font: 700 0.5625rem/1 system-ui, sans-serif;
+.sign.missed {
+  stroke: var(--color-amber-text);
+  stroke-width: 1.6;
 }
-.square.done {
-  border-color: var(--color-ok);
-  background: var(--color-ok);
-  color: var(--color-on-ok);
+.sign.open {
+  stroke-width: 1;
+  stroke-dasharray: 2 1.7;
 }
-.square.missed {
-  border: 1.5px solid var(--color-amber-text);
-  color: var(--color-amber-text);
-}
-.square.open {
-  border-style: dashed;
-  border-color: var(--color-pencil);
-}
-.square.rest {
-  border-color: transparent;
-  background: var(--color-border);
-}
-.isToday {
-  outline: 1.5px solid var(--color-ink);
-  outline-offset: 1px;
+.sign.today {
+  stroke: var(--color-ink);
+  stroke-width: 1;
 }
 
 .tick {
   display: grid;
   place-items: center;
+  margin-inline-end: -8px;
   inline-size: var(--check-hit);
   block-size: var(--check-hit);
   border-radius: var(--radius-full);
@@ -181,9 +158,9 @@
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  inline-size: 28px;
-  block-size: 28px;
-  border: 2px solid var(--color-pencil);
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1.25px solid var(--color-pencil);
   border-radius: var(--radius-full);
   color: transparent;
   transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fill) var(--ease-out);
@@ -196,66 +173,53 @@
 }
 .tick[aria-pressed='true'] .ring {
   border-color: var(--color-ok);
-  background: var(--color-ok);
-  color: var(--color-on-ok);
+  color: var(--color-ok);
 }
 
 .yourself {
   margin-block-start: var(--space-4);
-  margin-inline-start: var(--space-3);
+  margin-inline-start: 0;
 }
 
 .empty {
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: var(--space-4);
-  padding-block-start: var(--space-5);
-  text-align: center;
 }
 .question {
   font: 600 1.375rem/1.75rem var(--font-ui);
   color: var(--color-ink);
 }
 .starters {
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-3);
   inline-size: 100%;
-  max-inline-size: 700px;
 }
 .starter {
   display: grid;
-  justify-items: start;
-  gap: var(--space-1);
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--space-3);
   inline-size: 100%;
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--color-card);
+  padding-block: 10px;
+  border-block-start: 1px solid var(--color-border);
   text-align: start;
-  transition: background-color var(--dur-fill) var(--ease-out);
 }
-.starter:hover {
-  background: var(--color-sheet);
+.starter > .icon {
+  grid-row: span 2;
+}
+.starter:hover .starterName {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
 }
 .starterName {
-  margin-block-start: var(--space-1);
   font: var(--text-body);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-ink);
 }
 
-@media (max-width: 560px) {
-  .row {
-    grid-template-columns: 44px 32px minmax(0, 1fr) 40px;
-  }
-  .week {
-    grid-area: 2 / 3 / auto / 5;
-  }
-  .plan > button {
-    grid-area: 2 / 3 / auto / 5;
-    justify-self: start;
-  }
-  .weekHead {
-    display: none;
+@media (max-width: 640px) {
+  .screen {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
   }
 }
 
