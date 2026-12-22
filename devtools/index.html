@@ -94,7 +94,7 @@ html[data-theme=phosphor] body{font-size:12.5px}
 html[data-theme=phosphor] .btn:not(.pri){background:transparent;border-color:var(--acc);color:var(--acc);box-shadow:none}
 html[data-theme=phosphor] .btn:not(.pri) .i{color:currentColor}
 html[data-theme=phosphor] :is(.tool,.card,.set-block){border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));box-shadow:none}
-html[data-theme=phosphor] :is(.hero-big,.epoch){text-shadow:0 0 16px color-mix(in srgb,var(--acc) 65%,transparent)}
+html[data-theme=phosphor] .hero-big{text-shadow:0 0 16px color-mix(in srgb,var(--acc) 65%,transparent)}
 html[data-theme=phosphor] :is(.inp,.sel,textarea){caret-color:var(--acc)}
 html[data-theme=dusk]{color-scheme:dark;
   --bg:#141722;--surface:#1C2233;--ink:#E7EAF6;--mute:#B4B9D1;--faint:#7E84A0;
@@ -553,7 +553,7 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;b
 
 .view{display:none;animation:viewIn var(--dur-md) var(--ease-in)}   /* page-crossfade: pages are peers, so fade only, no slide */
 @keyframes viewIn{from{opacity:0}}
-body[data-tab=ts] #ts,body[data-tab=enc] #enc,body[data-tab=chain] #chain,body[data-tab=gen] #gen,body[data-tab=yt] #yt,body[data-tab=cmd] #cmd{display:block}
+body[data-tab=dev] #dev,body[data-tab=ts] #ts,body[data-tab=enc] #enc,body[data-tab=chain] #chain,body[data-tab=gen] #gen,body[data-tab=yt] #yt,body[data-tab=cmd] #cmd{display:block}
 body[data-tab=json] #json{display:flex}
 /* NOW tab: the app lays its own web view (now/public/popover.html, served by now/server.js) over this area.
    An iframe cannot show it: WebKit leaves an http frame inside this file:// page blank. The page here only
@@ -674,15 +674,6 @@ html[data-theme=dial] #ntToday .nt-buddy{justify-content:center}
 .cards > .tool.on{display:block}
 .cards > .tool[hidden]{display:none}
 .cards > .tool.wide{grid-column:1/-1}
-.ts-two{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.25fr);gap:14px;align-items:start}
-.ts-side{display:flex;flex-direction:column;gap:6px;min-width:0}
-.ts-side .lab{margin:0}
-.ts-side .help{margin:0}
-.ts-arrow{align-self:center;display:grid;place-items:center;width:28px;height:28px;border-radius:99px;background:var(--hover);color:var(--mute);margin-top:12px}
-.ts-zone{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute)}
-.ts-acts{margin-top:12px;align-items:center}
-.ts-tip{margin:0}
-@container (max-width:560px){.ts-two{grid-template-columns:1fr}.ts-arrow{transform:rotate(90deg);margin:0;justify-self:start}}
 /* A result row in a narrow card: label above the value, never one character per line. */
 .tool{container-type:inline-size}
 @container (max-width:440px){.row{grid-template-columns:1fr;gap:2px}.row .hint{display:none}.tool .zrow .cpv{grid-column:1}}
@@ -692,6 +683,40 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .chip{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--chip);color:var(--ink);flex:none}
 .chip .i{width:14px;height:14px}
 
+/* ---------- Dev: the paste box; its tools are in the side column, like every group ---------- */
+#dev{padding:0 20px 32px}
+#dev>.hero.pg{margin:0 -20px 12px}
+#devIn{display:block;width:100%;min-height:64px}
+.dev-out{list-style:none;margin:10px 0 0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+.dev-out li+li{border-top:1px solid var(--rule)}
+.dev-ans{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 14px;font-size:13px}
+button.dev-ans{cursor:pointer}
+button.dev-ans:hover{background:var(--hover)}
+button.dev-ans:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:var(--r-card)}
+.dev-ans .t{color:var(--mute)}
+.dev-ans .v{font-family:var(--mono);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev-ans .k{display:inline-flex;align-items:center;gap:5px;color:var(--mute);font-size:12px}
+.dev-ans .k .i{width:13px;height:13px}.dev-ans .k.go .i{transform:rotate(-90deg)}
+/* Dev and its tools have one header line: the name and the tabs. No big number, no pattern: the box is the page. */
+html body :is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero{display:flex;align-items:center;gap:16px;height:auto;min-height:52px;padding:8px 20px;box-sizing:border-box}
+:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero :is(.ill,.hero-top,.hero-big,.hero-sub,[data-hl]){display:none}
+:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero h1{flex:none;gap:6px;font-size:0}
+:is(#dev,#ts,#json,#enc,#chain,#gen,#cmd,#yt)>.hero h1 b{font-size:15px}
+.hero :is(.subtabs,.jtabs){min-width:0}
+/* a card alone on its tab is already named by the tab */
+:is(#ts,#json,#enc,#chain,#gen,#cmd,#yt) .tool.solo>h2{display:none}
+/* the seldom-used part of a tool, folded */
+.more{margin-top:12px}
+.more>summary{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 8px 0 4px;margin-left:-4px;border-radius:var(--r-ctrl);list-style:none;cursor:pointer;font-size:12.5px;font-weight:500;color:var(--mute)}
+.more>summary::-webkit-details-marker{display:none}
+.more>summary:hover{background:var(--hover);color:var(--ink)}
+.more>summary:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.more>summary .i{width:13px;height:13px;transform:rotate(-90deg)}
+.more[open]>summary .i{transform:none}
+.more-in{padding-top:8px}
+.jmore{margin:0}.jmore[open]{flex-basis:100%}
+.jmore .more-in{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
 /* ---------- hero (Timestamp) ---------- */
 .hero{position:relative;overflow:hidden;background:var(--surface);border-bottom:1px solid var(--line);padding:16px 20px 14px}
 .hero h1{margin:0;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:var(--mute)}
@@ -699,22 +724,10 @@ h2{font-size:13.5px;font-weight:600;margin:0 0 12px;letter-spacing:-.005em;displ
 .hero h1 .i{width:14px;height:14px}
 .hero .ill{position:absolute;right:0;top:0;width:300px;height:100%;pointer-events:none;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%)}
-.ring{position:absolute;right:26px;top:50%;width:84px;height:84px;margin-top:-42px;pointer-events:none}
-.ring circle{fill:none;stroke-width:5}
-.ring .tr{stroke:var(--rule)}
-/* progress-indicator: current second. Steps once a second with a short ease (dur-md < the 1 s between updates).
-   It used to slide for .95 s of every second: the SVG was redrawn ~57 frames a second while the tab was open. */
-.ring .pr{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset var(--dur-md) var(--ease-std)}
-@media (prefers-reduced-motion:reduce){.ring .pr{transition:none}}
-.ring.wrap .pr{transition:none}
-.ring text{font:600 15px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
-.ring .u{font:500 9px var(--sans);fill:var(--mute)}
-.epoch{position:relative;display:block;font:650 44px/1.1 var(--num);letter-spacing:-.035em;background:none;border:0;padding:0;margin:4px 0 6px;cursor:pointer;font-variant-numeric:tabular-nums;color:var(--ink);border-radius:6px}
-.epoch .tail{color:var(--acc)}
-.epoch:hover{opacity:.85}
+.epoch{position:relative;margin-left:auto;flex:none;font:500 13px var(--mono);background:none;border:0;padding:4px 8px;cursor:pointer;font-variant-numeric:tabular-nums;color:var(--mute);border-radius:var(--r-ctrl)}
+.epoch:hover{background:var(--hover);color:var(--ink)}
 .hero-sub{position:relative;display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:12.5px}
 .hero-sub span{font-family:var(--mono);font-size:12.5px}
-.ts-sub{padding:12px 20px 0}
 
 
 /* ---------- page header (one per page, same shape as the Timestamp hero) ----------
@@ -1115,12 +1128,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .cmd-parts .why{grid-column:2;font-size:12.5px;color:var(--mute)}
 .cmd-parts .pill{cursor:default;grid-row:span 2}
 .cmd-parts .pill:hover{filter:none;box-shadow:none}
-.cmd-tiers{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--mute)}
-.cmd-tiers li{display:flex;gap:8px;align-items:center}
-.cmd-tiers .pill{cursor:help}
-.cmd-tiers .pill:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.cmd-tiers .pill::after{font-weight:500;white-space:normal}
-.cmd-tiers .pill:hover{filter:none;box-shadow:none}
 /* ---------- Dev › YouTube (Tools/YouTubeTranscript.swift) ---------- */
 .yt-get{display:flex;gap:8px;flex-wrap:wrap}
 .yt-get .inp{flex:1;min-width:220px;font-family:var(--sans)}
@@ -1152,7 +1159,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 
 /* ---------- JSON page ---------- */
 #json{height:100%;flex-direction:column;gap:12px;padding:0 20px 18px}
-#json .phead{padding:16px 0 0}
 .jtabs{position:relative;display:inline-flex;padding:2px;gap:2px;border-radius:8px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .jtabs button{position:relative;display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:3px 16px;cursor:pointer;font-weight:500;font-size:13px;color:var(--mute);border-radius:6px}
 .jtabs button{z-index:1;transition:color var(--dur-md) var(--ease-std)}
@@ -1230,7 +1236,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   .rail{flex-direction:row;padding:6px 10px;gap:4px;overflow-x:auto}
   .logo{margin:0 6px 0 0}.nav,.ng{flex-direction:row}.ng-l{display:none}.ng+.ng{margin:0;padding:0 0 0 4px;border-top:0;border-left:1px solid #FFFFFF24;width:auto}.subnav{display:none}.rail .sp,#aboutBtn{display:none}
   .nav a::after{display:none}
-  .cards{grid-template-columns:1fr;padding:12px 12px 20px}.ring{display:none}
+  .cards{grid-template-columns:1fr;padding:12px 12px 20px}
   #json{padding:0 12px 12px}
 }
 @media (max-width:600px){
@@ -1240,7 +1246,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 /* ---------- command palette (⌘K) ---------- */
-.kbtn{position:relative;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--rail-ink);cursor:pointer;
+.kbtn{position:relative;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:var(--r-rail);background:none;color:var(--rail-ink);cursor:pointer;
   transition:background var(--dur-sm) var(--ease-std),color var(--dur-sm) var(--ease-std)}
 .kbtn .i{width:18px;height:18px}
 .kbtn .lang-t{font:600 12px var(--sans);letter-spacing:.04em}
@@ -1542,13 +1548,12 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   /* Every page inside, drawn one way (DESIGN.md, 22/12): ink headers with no pattern, borderless cards at one corner and
      one edge, one kind of title, tab bar and empty box. Colour only says a state. */
   & .hero .ill, & .xray .hud, & .tool>h2>.chip, & .card[data-lv=ok]::before {display:none}
-  & #ts>.hero {height:var(--hero-h);box-sizing:border-box}
-  & :is(.hero-big,.epoch) {font:600 34px/44px var(--sans);letter-spacing:-.02em;margin:2px 0 4px}
+  & .hero-big {font:600 34px/44px var(--sans);letter-spacing:-.02em;margin:2px 0 4px}
   & .hero-big:not(.warn,.bad,.err,.empty) {color:var(--ink)}
   & .hero-big.word {font-size:28px}
   & .hero-big.empty {font:500 20px/44px var(--sans);color:var(--mute)}
   & .hero-sub span, & .hero.pg .hs b.n {font-family:var(--sans)}
-  & :is(.tool,.card,.set-block,.xray,.nt-list,.nt-tip,.nt-grid,.nt-empty,.nt-tile,.ports-list,.clip-list,.clip-pv,.vault-list,.ai-scene-box) {border:0;border-radius:var(--r-card)}
+  & :is(.tool,.card,.set-block,.xray,.nt-list,.nt-tip,.nt-grid,.nt-empty,.nt-tile,.ports-list,.dev-out,.clip-list,.clip-pv,.vault-list,.ai-scene-box) {border:0;border-radius:var(--r-card)}
   & .ai-node {border-color:transparent;padding:10px 12px}
   & .ai-node.sel {border-color:var(--acc)}
   & .ai-node[data-plugged="0"] {border-color:var(--line)}
@@ -1556,7 +1561,6 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   & :is(.tool>h2,.card-h,.set-block h2,.ai-grp) {font-size:14px;font-weight:600;letter-spacing:0;color:var(--ink)}
   & .jtabs {padding:3px;border-radius:var(--r-ctrl)}
   & .jtabs button {height:26px;padding:0 11px;font-size:12.5px;border-radius:7px}
-  & #json .phead {padding-top:4px}
   & .xray :is(.cbig,.big) {font-family:var(--sans);font-weight:600;letter-spacing:-.01em}
   & .xray .csub .cv {font:600 11px var(--sans);letter-spacing:0}
   & .nt {max-width:none}
@@ -1564,7 +1568,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 }
 </style>
 </head>
-<body data-tab="ts">
+<body data-tab="dev" data-grp="dev">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.5M8 12v.25"/></symbol>
   <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
@@ -1640,24 +1644,25 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 <nav class="rail" aria-label="Tools">
   <span class="logo" aria-hidden="true">{ }</span>
   <div class="nav">
-    <div class="ng"><span class="ng-l" aria-hidden="true">Dev</span>
-      <a href="#dev" data-grp="dev" aria-label="Developer tools"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg></a></div>
+    <div class="ng" id="ngMe" hidden><span class="ng-l" aria-hidden="true">Personal</span>
+      <a href="#today" data-grp="me" aria-label="Personal: today and habits"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg></a></div>
     <div class="ng" id="ngAi" hidden><span class="ng-l" aria-hidden="true">AI</span>
       <a href="#now" data-grp="ai" id="navNow" aria-label="AI: Claude projects and sessions"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg></a></div>
     <div class="ng" id="ngSys" hidden><span class="ng-l" aria-hidden="true">Mac</span>
       <a href="#system" data-grp="sys" id="navSys" aria-label="Mac: system"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg></a></div>
     <div class="ng" id="ngClip" hidden><span class="ng-l" aria-hidden="true">Clip</span>
       <a href="#clip" data-grp="clip" aria-label="Clipboard: history and Vault"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></a></div>
-    <div class="ng" id="ngMe" hidden><span class="ng-l" aria-hidden="true">Personal</span>
-      <a href="#today" data-grp="me" aria-label="Personal: today and habits"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg></a></div>
   </div>
   <span class="sp"></span>
+  <button type="button" class="kbtn" id="devBtn" aria-label="Developer tools"><svg class="i" aria-hidden="true"><use href="#i-term"/></svg></button>
   <button type="button" class="kbtn" id="palBtn" aria-label="Command bar (⌘K)" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
   <button type="button" class="kbtn" id="setBtn" aria-label="Settings"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></button>
   <button type="button" class="kbtn" id="aboutBtn" aria-label="About Dev Buddy"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button>
 </nav>
 <nav class="subnav" id="subnav" aria-label="Developer tools">
   <span class="subnav-h" id="subnavH">Dev</span>
+  <!-- Dev has no column: its one page lists these. The links stay here for the command bar. -->
+  <a href="#dev" data-tab="dev" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-paste"/></svg>Paste and read</a>
   <a href="#timestamp" data-tab="ts" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Time</a>
   <a href="#json" data-tab="json" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-json"/></svg>JSON</a>
   <a href="#encode" data-tab="enc" data-g="dev"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Encode</a>
@@ -1697,104 +1702,51 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 <div class="content" id="content">
 <div class="more-hint" id="moreHint" aria-hidden="true"><button type="button" tabindex="-1" title="More below"><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button></div>
 
+<!-- ================= DEV: one box to paste into, then the tools ================= -->
+<main id="dev" class="view page">
+  <section class="hero pg" id="h-dev"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-sess)"/></svg><div class="hero-top"></div><h1><b>Paste and read</b> · <span data-hl></span></h1><span class="hero-big empty" data-big></span><div class="hero-sub"><span data-sub></span></div></section>
+  <textarea class="inp area" id="devIn" rows="2" aria-label="Paste a value to read" aria-describedby="devSay" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="200000" placeholder="e.g. 1731200000, JSON, JWT, cURL, cron"></textarea>
+  <p class="help vh" id="devSay" role="status"></p>
+  <ul class="dev-out" id="devOut" aria-label="Results" hidden></ul>
+</main>
+
 <!-- ================= TIMESTAMP ================= -->
 <main id="ts" class="view">
   <section class="hero">
     <svg class="ill" aria-hidden="true"><defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.1" fill="var(--grid)"/></pattern></defs><rect width="100%" height="100%" fill="url(#dots)"/></svg>
-    <svg class="ring" id="ring" viewBox="0 0 84 84" aria-hidden="true">
-      <circle class="tr" cx="42" cy="42" r="36"/>
-      <circle class="pr" id="ringP" cx="42" cy="42" r="36" stroke-dasharray="226.2" stroke-dashoffset="226.2" transform="rotate(-90 42 42)"/>
-      <text x="42" y="38" id="ringS">00</text><text class="u" x="42" y="54">s</text>
-    </svg>
-    <h1><svg class="i"><use href="#i-clock"/></svg><b>Time</b> · Unix right now</h1>
-    <button class="epoch" id="epoch" title="Click to copy"></button>
-    <div class="hero-sub">
-      <span id="nowLocal"></span>
-      <span id="nowUtc"></span>
-      <button class="btn sm" id="unit">Show milliseconds</button>
-    </div>
+    <h1><b>Time</b></h1>
+    <div class="subtabs" role="tablist" aria-label="Time tools"></div>
+    <button class="epoch" id="epoch" title="Click to copy" aria-label="Unix right now, click to copy"></button>
   </section>
-  <div class="phead ts-sub"><div class="subtabs" role="tablist" aria-label="Time tools"></div></div>
   <div class="cards">
 
   <section class="tool wide" data-group="convert" data-glabel="Convert" data-gicon="i-swap">
     <h2><span class="chip"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span>Timestamp and date/time</h2>
-    <div class="ts-two">
-      <form class="ts-side" id="tForm" autocomplete="off">
-        <label class="lab" for="tIn">Timestamp</label>
-        <input class="inp" id="tIn" placeholder="e.g. 1731200000" spellcheck="false">
-        <p class="help">Seconds, milliseconds, microseconds and nanoseconds are detected by length. You can also paste a Mongo ObjectId or a date written as text.</p>
-        <button hidden>Convert</button>
-      </form>
-      <span class="ts-arrow" aria-hidden="true"><svg class="i"><use href="#i-swap"/></svg></span>
-      <form class="ts-side" id="dForm" autocomplete="off">
-        <span class="lab" id="dLab">Date and time</span>
-        <div class="dt" role="group" aria-labelledby="dLab">
-          <label class="f y">Year<input id="dY" inputmode="numeric"></label><span class="sep">-</span>
-          <label class="f">Month<input id="dMo" inputmode="numeric"></label><span class="sep">-</span>
-          <label class="f">Day<input id="dD" inputmode="numeric"></label>
-          <label class="f gap">Hour<input id="dH" inputmode="numeric"></label><span class="sep">:</span>
-          <label class="f">Minute<input id="dMi" inputmode="numeric"></label><span class="sep">:</span>
-          <label class="f">Second<input id="dS" inputmode="numeric"></label>
+    <form id="tForm" autocomplete="off">
+      <label class="lab" for="tIn">Timestamp or date</label>
+      <div class="line"><input class="inp wide" id="tIn" placeholder="e.g. 1731200000" spellcheck="false">
+      <button type="button" class="btn" id="tNow"><svg class="i" aria-hidden="true"><use href="#i-now"/></svg>Now</button></div>
+      <p class="help">Seconds, milliseconds, microseconds and nanoseconds are detected by length. You can also paste a Mongo ObjectId or a date written as text.</p>
+      <button hidden>Convert</button>
+    </form>
+    <div class="result" id="tOut"></div>
+    <details class="more"><summary><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>Enter a date field by field</summary><div class="more-in">
+      <div id="dForm">
+        <div class="line">
+        <div class="dt" role="group" aria-label="Date and time">
+          <label class="f y">Year<input autocomplete="off" id="dY" inputmode="numeric"></label><span class="sep">-</span>
+          <label class="f">Month<input autocomplete="off" id="dMo" inputmode="numeric"></label><span class="sep">-</span>
+          <label class="f">Day<input autocomplete="off" id="dD" inputmode="numeric"></label>
+          <label class="f gap">Hour<input autocomplete="off" id="dH" inputmode="numeric"></label><span class="sep">:</span>
+          <label class="f">Minute<input autocomplete="off" id="dMi" inputmode="numeric"></label><span class="sep">:</span>
+          <label class="f">Second<input autocomplete="off" id="dS" inputmode="numeric"></label>
         </div>
         <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
-        <div class="ts-zone"><span>in</span><select class="sel" id="dZone" aria-label="The date and time fields use this time zone"><option value="local">Local time</option><option value="utc">UTC</option></select></div>
-        <button hidden>Convert</button>
-      </form>
-    </div>
-    <div class="line ts-acts">
-      <button type="button" class="btn" id="tNow"><svg class="i" aria-hidden="true"><use href="#i-now"/></svg>Now</button>
-      <button type="button" class="btn" id="tClear"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>Clear</button>
-      <span class="help ts-tip">Type in either side and the other updates.</span>
-    </div>
-    <div class="result" id="tOut"></div>
-  </section>
-
-  <section class="tool" data-group="period" data-glabel="Period start and end">
-    <h2><span class="chip"><svg class="i"><use href="#i-period"/></svg></span>Start and end of a year, month or day</h2>
-    <form class="line" id="seForm" autocomplete="off">
-      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
-      <select class="sel" id="seUnit" aria-label="Unit"><option value="year">Year</option><option value="month">Month</option><option value="day" selected>Day</option></select>
-      <div class="dt">
-        <label class="f y">Year<input id="sY" inputmode="numeric"></label><span class="sep">-</span>
-        <label class="f">Month<input id="sMo" inputmode="numeric"></label><span class="sep">-</span>
-        <label class="f">Day<input id="sD" inputmode="numeric"></label>
+        <select class="sel" id="dZone" aria-label="The date and time fields use this time zone"><option value="local">Local time</option><option value="utc">UTC</option></select>
+        <button type="button" class="btn" id="unit">Show milliseconds</button>
+        </div>
       </div>
-      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
-      <select class="sel" id="sZone" aria-label="Time zone"><option value="local">Local time</option><option value="utc">UTC</option></select>
-      <button class="btn pri">Convert</button>
-    </form>
-    <div class="result" id="seOut"></div>
-  </section>
-
-  <section class="tool" data-group="dur" data-glabel="Duration">
-    <h2><span class="chip"><svg class="i"><use href="#i-timer"/></svg></span>Seconds to days, hours, minutes</h2>
-    <label class="lab" for="durIn">Seconds</label>
-    <form class="line" id="durForm" autocomplete="off">
-      <input class="inp wide" id="durIn" placeholder="e.g. 90061" spellcheck="false" inputmode="numeric" aria-label="Seconds">
-      <button class="btn pri">Convert</button>
-    </form>
-    <div class="result" id="durOut"></div>
-  </section>
-
-  <section class="tool" data-group="batch" data-glabel="Batch">
-    <h2><span class="chip"><svg class="i"><use href="#i-list"/></svg></span>Batch convert</h2>
-    <label class="help" for="bIn" style="display:block;margin:0 0 6px">One timestamp or date per line</label>
-    <textarea class="inp" id="bIn" spellcheck="false" placeholder="e.g. 1731200000&#10;1731200000123&#10;2026-11-10T10:00:00Z"></textarea>
-    <div class="result" id="bOut"></div>
-  </section>
-
-  <section class="tool ref" data-group="ref" data-glabel="Reference">
-    <h2><span class="chip"><svg class="i"><use href="#i-table"/></svg></span>Seconds lookup table</h2>
-    <div class="tbl"><table>
-      <tbody>
-        <tr><td class="lb">1 hour</td><td><button type="button" class="cp" data-copy="3600">3,600</button></td></tr>
-        <tr><td class="lb">1 day</td><td><button type="button" class="cp" data-copy="86400">86,400</button></td></tr>
-        <tr><td class="lb">1 week</td><td><button type="button" class="cp" data-copy="604800">604,800</button></td></tr>
-        <tr><td class="lb">1 month, 30.44 days</td><td><button type="button" class="cp" data-copy="2629743">2,629,743</button></td></tr>
-        <tr><td class="lb">1 year, 365.24 days</td><td><button type="button" class="cp" data-copy="31556926">31,556,926</button></td></tr>
-      </tbody>
-    </table></div>
+    </div></details>
   </section>
 
   <section class="tool" data-group="cron" data-glabel="Cron" data-gicon="i-repeat">
@@ -1813,36 +1765,67 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <p class="help">GitHub Actions, Vercel and most servers run cron in UTC; crontab on your own machine runs in its local time.</p>
     <div class="result" id="cronOut" aria-live="polite"></div>
   </section>
+
+  <section class="tool wide" data-group="more" data-gname="More" data-gicon="i-list" data-glabel="Period start and end">
+    <h2><span class="chip"><svg class="i"><use href="#i-period"/></svg></span>Start and end of a year, month or day</h2>
+    <form class="line" id="seForm" autocomplete="off">
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
+      <select class="sel" id="seUnit" aria-label="Unit"><option value="year">Year</option><option value="month">Month</option><option value="day" selected>Day</option></select>
+      <div class="dt">
+        <label class="f y">Year<input id="sY" inputmode="numeric"></label><span class="sep">-</span>
+        <label class="f">Month<input id="sMo" inputmode="numeric"></label><span class="sep">-</span>
+        <label class="f">Day<input id="sD" inputmode="numeric"></label>
+      </div>
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
+      <select class="sel" id="sZone" aria-label="Time zone"><option value="local">Local time</option><option value="utc">UTC</option></select>
+      <button class="btn pri">Convert</button>
+    </form>
+    <div class="result" id="seOut"></div>
+  </section>
+
+  <section class="tool" data-group="more" data-glabel="Duration">
+    <h2><span class="chip"><svg class="i"><use href="#i-timer"/></svg></span>Seconds to days, hours, minutes</h2>
+    <label class="lab" for="durIn">Seconds</label>
+    <form class="line" id="durForm" autocomplete="off">
+      <input class="inp wide" id="durIn" placeholder="e.g. 90061" spellcheck="false" inputmode="numeric" aria-label="Seconds">
+      <button class="btn pri">Convert</button>
+    </form>
+    <div class="result" id="durOut"></div>
+  </section>
+
+  <section class="tool" data-group="more" data-glabel="Batch">
+    <h2><span class="chip"><svg class="i"><use href="#i-list"/></svg></span>Batch convert</h2>
+    <label class="help" for="bIn" style="display:block;margin:0 0 6px">One timestamp or date per line</label>
+    <textarea class="inp" id="bIn" spellcheck="false" placeholder="e.g. 1731200000&#10;1731200000123&#10;2026-11-10T10:00:00Z"></textarea>
+    <div class="result" id="bOut"></div>
+  </section>
+
+
   </div>
 </main>
 
 <!-- ================= JSON ================= -->
 <main id="json" class="view" data-jt="text">
-  <section class="hero pg" id="h-json"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-json)"/></svg><div class="hero-top"></div><h1><b>JSON</b> · <span data-hl>Key</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
-  <div class="phead">
-    <div class="jtabs" role="tablist" aria-label="View mode">
+  <section class="hero pg" id="h-json"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-json)"/></svg><div class="hero-top"></div><h1><b>JSON</b> · <span data-hl>Key</span></h1><div class="jtabs" role="tablist" aria-label="View mode">
       <button role="tab" data-jt="viewer"><svg class="i" aria-hidden="true"><use href="#i-tree"/></svg>Tree view</button>
       <button role="tab" data-jt="text"><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Text</button>
       <button role="tab" data-jt="diff"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg>Compare</button>
       <button role="tab" data-jt="ts"><svg class="i" aria-hidden="true"><use href="#i-ts"/></svg>TypeScript</button>
-    </div>
-  </div>
+    </div><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="jpanel">
     <div class="jtool tonly">
-      
-      <button class="btn" id="jCopy"><svg class="i"><use href="#i-copy"/></svg>Copy</button>
-      <span class="div"></span>
       <button class="btn pri" id="jFormat"><svg class="i"><use href="#i-format"/></svg>Format</button>
-      <button class="btn" id="jMin"><svg class="i"><use href="#i-squeeze"/></svg>Minify</button>
-      <span class="div"></span>
-      <button class="btn" id="jClear"><svg class="i"><use href="#i-x"/></svg>Clear</button>
-      <button class="btn" id="jOpen"><svg class="i"><use href="#i-file"/></svg>Open file</button>
-      <input type="file" id="jFile" accept=".json,application/json,text/plain" hidden>
-      <span class="div"></span>
-      <span class="fl">Indent <span class="seg" id="seg" role="group" aria-label="Indent"><button data-i="2">2</button><button data-i="4">4</button><button data-i="t">Tab</button></span></span>
-      <label class="tog"><input type="checkbox" class="oSort"> Sort keys A–Z</label>
-      <span class="sp"></span>
+      <button class="btn" id="jCopy"><svg class="i"><use href="#i-copy"/></svg>Copy</button>
       <span id="jstatus"></span>
+      <span class="sp"></span>
+      <details class="more jmore"><summary><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>More</summary><div class="more-in">
+        <button class="btn" id="jMin"><svg class="i"><use href="#i-squeeze"/></svg>Minify</button>
+        <button class="btn" id="jOpen"><svg class="i"><use href="#i-file"/></svg>Open file</button>
+        <button class="btn" id="jClear"><svg class="i"><use href="#i-x"/></svg>Clear</button>
+        <input type="file" id="jFile" accept=".json,application/json,text/plain" hidden>
+        <span class="fl">Indent <span class="seg" id="seg" role="group" aria-label="Indent"><button data-i="2">2</button><button data-i="4">4</button><button data-i="t">Tab</button></span></span>
+        <label class="tog"><input type="checkbox" class="oSort"> Sort keys A–Z</label>
+      </div></details>
     </div>
     <div class="jtool vonly">
       <button class="btn" id="vExpand"><svg class="i"><use href="#i-expand"/></svg>Expand all</button>
@@ -1850,8 +1833,6 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <span class="div"></span>
       <label class="tog"><input type="checkbox" class="oSort"> Sort keys A–Z</label>
       <label class="tog"><input type="checkbox" id="oAnn"> Show dates</label>
-      <span class="sp"></span>
-      <span class="help" style="margin:0">Use the arrow keys to move through the tree. Click a value on the right to copy it.</span>
     </div>
 
     <textarea id="jin" class="tonly" spellcheck="false" autocomplete="off" aria-label="JSON" placeholder='e.g. {"id": 42, "tags": ["a", "b"]}'></textarea>
@@ -1889,10 +1870,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 <!-- ================= ENCODE / DECODE ================= -->
 <!-- Nothing typed on this page is saved: tokens and secrets stay in memory only. -->
 <main id="enc" class="view page">
-  <section class="hero pg" id="h-enc"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-enc)"/></svg><div class="hero-top"></div><h1><b>Encode</b> · <span data-hl>Tools</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
-  <div class="phead">
-    <div class="subtabs" role="tablist" aria-label="Encode tools"></div>
-  </div>
+  <section class="hero pg" id="h-enc"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-enc)"/></svg><div class="hero-top"></div><h1><b>Encode</b> · <span data-hl>Tools</span></h1><div class="subtabs" role="tablist" aria-label="Encode tools"></div><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="cards">
   <section class="tool" data-group="jwt" data-glabel="JWT">
     <h2><span class="chip"><svg class="i"><use href="#i-lock"/></svg></span>Decode a JWT</h2>
@@ -1948,8 +1926,8 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       </span></div>
     <label class="lab" for="rxText">Test text</label>
     <textarea class="inp area" id="rxText" spellcheck="false" autocomplete="off" placeholder="e.g. an@gmail.com, binh@yahoo.com"></textarea>
-    <label class="lab" for="rxRep">Replace with (optional)</label>
-    <input class="inp" id="rxRep" style="width:100%" spellcheck="false" autocomplete="off" placeholder="e.g. $<user> in $2">
+<details class="more"><summary><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>Replace matches</summary><div class="more-in"><label class="lab" for="rxRep">Replace with (optional)</label>
+    <input class="inp" id="rxRep" style="width:100%" spellcheck="false" autocomplete="off" placeholder="e.g. $<user> in $2"></div></details>
     <div class="result" id="rxOut"></div>
   </section>
   </div>
@@ -1957,10 +1935,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 
 <!-- ================= BLOCKCHAIN ================= -->
 <main id="chain" class="view page">
-  <section class="hero pg" id="h-chain"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-chain)"/></svg><div class="hero-top"></div><h1><b>Blockchain</b> · <span data-hl>Tools</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
-  <div class="phead">
-    <div class="subtabs" role="tablist" aria-label="Blockchain tools"></div>
-  </div>
+  <section class="hero pg" id="h-chain"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-chain)"/></svg><div class="hero-top"></div><h1><b>Blockchain</b> · <span data-hl>Tools</span></h1><div class="subtabs" role="tablist" aria-label="Blockchain tools"></div><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="cards">
   <section class="tool" data-group="addr" data-glabel="Address" data-gicon="i-id">
     <h2><span class="chip"><svg class="i" aria-hidden="true"><use href="#i-id"/></svg></span>Check and convert an address</h2>
@@ -2553,34 +2528,29 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 
 <!-- ================= GENERATE ================= -->
 <main id="gen" class="view page">
-  <section class="hero pg" id="h-gen"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-gen)"/></svg><div class="hero-top"></div><h1><b>Generate</b> · <span data-hl>Tools</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
-  <div class="phead">
-    <div class="subtabs" role="tablist" aria-label="Generate tools"></div>
-  </div>
+  <section class="hero pg" id="h-gen"><svg class="ill" aria-hidden="true"><rect width="100%" height="100%" fill="url(#pat-gen)"/></svg><div class="hero-top"></div><h1><b>Generate</b> · <span data-hl>Tools</span></h1><div class="subtabs" role="tablist" aria-label="Generate tools"></div><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="cards">
   <section class="tool" data-group="ids" data-glabel="UUID and ObjectId" data-gicon="i-id">
     <h2><span class="chip"><svg class="i"><use href="#i-id"/></svg></span>UUID</h2>
     <div class="line">
       <div class="seg" id="uuidVer" role="group" aria-label="Version"><button data-v="4"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>v4 random</button><button data-v="7"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>v7 time-ordered</button></div>
-      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
-      <label class="fl">Count <select class="sel" id="uuidN"><option>1</option><option>5</option><option>10</option><option>20</option></select></label>
-    </div>
-    <div class="line" style="margin-top:8px">
-      <label class="tog"><input type="checkbox" id="uuidUp"> Uppercase</label>
-      <label class="tog"><input type="checkbox" id="uuidNd"> No hyphens</label>
-      <span style="flex:1"></span>
       <button class="btn pri" id="uuidGo"><svg class="i"><use href="#i-spark"/></svg>Create</button>
     </div>
     <div class="result" id="uuidOut"></div>
+    <details class="more"><summary><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>Options</summary><div class="more-in"><div class="line">
+      <!-- lint-ui-allow custom-dropdown ddEnhance hides it and draws the combobox, like every .sel here -->
+      <label class="fl">Count <select class="sel" id="uuidN"><option>1</option><option>5</option><option>10</option><option>20</option></select></label>
+      <label class="tog"><input type="checkbox" id="uuidUp"> Uppercase</label>
+      <label class="tog"><input type="checkbox" id="uuidNd"> No hyphens</label></div></div></details>
   </section>
 
   <section class="tool" data-group="ids">
     <h2><span class="chip"><svg class="i"><use href="#i-db"/></svg></span>Mongo ObjectId</h2>
     <div class="line"><button class="btn pri" id="oidGo"><svg class="i"><use href="#i-spark"/></svg>Create new ObjectId</button></div>
     <div class="result" id="oidOut"></div>
-    <label class="or" for="oidIn" style="display:block">ObjectId from a date, to filter by a range of <code>_id</code></label>
+<details class="more"><summary><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>ObjectId from a date</summary><div class="more-in"><label class="or" for="oidIn" style="display:block">ObjectId from a date, to filter by a range of <code>_id</code></label>
     <input class="inp wide" id="oidIn" style="width:100%" spellcheck="false" autocomplete="off" aria-label="Date or timestamp" placeholder="e.g. 2026-11-01 00:00">
-    <div class="result" id="oidQ"></div>
+    <div class="result" id="oidQ"></div></div></details>
   </section>
 
   <section class="tool" data-group="secret" data-glabel="Secret string">
@@ -2604,8 +2574,8 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <h2><span class="chip"><svg class="i"><use href="#i-hash"/></svg></span>Hash</h2>
     <label class="lab" for="hIn">Content (UTF-8)</label>
     <textarea class="inp area" id="hIn" placeholder="e.g. hello" spellcheck="false" autocomplete="off" aria-label="Content to hash (UTF-8)"></textarea>
-    <div style="margin-top:10px"><label class="lab" for="hKey">HMAC key (optional)</label></div><div class="line"><input class="inp wide" id="hKey" placeholder="e.g. my-secret-key" spellcheck="false" autocomplete="off" aria-label="HMAC key (optional)"></div>
-    <p class="help">With a key it computes HMAC; leave it empty for MD5 and SHA.</p>
+<details class="more"><summary><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>HMAC key</summary><div class="more-in"><div style="margin-top:10px"><label class="lab" for="hKey">HMAC key (optional)</label></div><div class="line"><input class="inp wide" id="hKey" placeholder="e.g. my-secret-key" spellcheck="false" autocomplete="off" aria-label="HMAC key (optional)"></div>
+    <p class="help">With a key it computes HMAC; leave it empty for MD5 and SHA.</p></div></details>
     <div class="result" id="hOut"></div>
   </section>
   </div>
@@ -2621,12 +2591,6 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <p class="help">Read on this Mac only: nothing is run or sent. Each part of a chain (;, &amp;&amp;, |, $(…)) is checked on its own and the riskiest one counts.</p>
     <p class="set-err" id="cmdErr" role="alert" hidden></p>
     <div id="cmdOut" aria-live="polite"></div>
-    <ul class="cmd-tiers" aria-label="What the levels mean">
-      <li><span class="pill lv-ok" tabindex="0" data-tip="Only reads: listing, searching, viewing, git status.">Safe</span></li>
-      <li><span class="pill lv-warn" tabindex="0" data-tip="Changes files, installs, pushes, or is a command the rules don't know.">Check first</span></li>
-      <li><span class="pill lv-bad" tabindex="0" data-tip="Deletes widely, rewrites history, touches the system or secrets, runs code from the internet.">Dangerous</span></li>
-    </ul>
-    <p class="help">The same rules guard the buddy when it types for you. Selecting or copying a dangerous command anywhere shows a warning badge.</p>
   </section>
   </div>
 </main>
@@ -3000,6 +2964,15 @@ const VI_STATIC = {
   "Base64 content": "Nội dung Base64",
   "Base64url (A-Z a-z 0-9 - _)": "Base64url (A-Z a-z 0-9 - _)",
   "Batch": "Hàng loạt",
+  "e.g. 1731200000, JSON, JWT, cURL, cron": "VD: 1731200000, JSON, JWT, cURL, cron",
+  "Timestamp or date": "Timestamp hoặc ngày",
+  "Enter a date field by field": "Nhập từng ô ngày giờ",
+  "More": "Thêm",
+  "Options": "Tuỳ chọn",
+  "ObjectId from a date": "ObjectId từ một ngày",
+  "HMAC key": "Khoá HMAC",
+  "Replace matches": "Thay phần khớp",
+  "Unix right now, click to copy": "Unix lúc này, bấm để chép",
   "Batch convert": "Đổi hàng loạt",
   "Battery": "Pin",
   "Battery, SSD and memory": "Pin, SSD và bộ nhớ",
@@ -3070,6 +3043,8 @@ const VI_STATIC = {
   "Dev": "Dev",
   "Developer": "Dev",
   "Developer tools": "Công cụ lập trình",
+  "Paste and read": "Dán để đọc",
+  "Paste a value to read": "Dán giá trị cần đọc",
   "Direction": "Chiều",
   "Disk": "Ổ cứng",
   "Dot also matches newlines": "Dấu chấm khớp cả xuống dòng",
@@ -3276,7 +3251,7 @@ const VI_STATIC = {
   "That shortcut is already used by another action.": "Phím tắt đó đang dùng cho việc khác.",
   "That shortcut is taken by another app.": "App khác đang chiếm phím tắt đó.",
 };
-const STATIC_ATTRS = ['aria-label', 'title', 'placeholder', 'data-glabel', 'data-tip'];
+const STATIC_ATTRS = ['aria-label', 'title', 'placeholder', 'data-glabel', 'data-gname', 'data-tip'];
 /* Returns the English strings with no Vietnamese entry (the self-test prints them). */
 function translateStatic(root = document.body) {
   const miss = new Set(), vi = LANG === 'vi';
@@ -3566,7 +3541,7 @@ function setTab(t) {
   const mark = (a, on) => on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.querySelectorAll('.nav a').forEach(a => mark(a, a.dataset.grp === grp));
   const setBtn = $('#setBtn');
-  mark(setBtn, grp === 'set' && setSec !== 'about'); mark($('#aboutBtn'), grp === 'set' && setSec === 'about');
+  mark($('#devBtn'), grp === 'dev'); mark(setBtn, grp === 'set' && setSec !== 'about'); mark($('#aboutBtn'), grp === 'set' && setSec === 'about');
   document.querySelectorAll('.subnav [data-g]').forEach(a => { a.hidden = a.dataset.g !== grp; if (a.tagName === 'A') mark(a, grp === 'set' ? a.dataset.sec === setSec : a.dataset.tab === t) });
   $('#subnavH').textContent = GRP_HEAD[grp][0]; $('#subnav').setAttribute('aria-label', GRP_HEAD[grp][1]);
   if (t === 'json' && J.tab === 'viewer') buildViewer();
@@ -3578,6 +3553,7 @@ function setTab(t) {
   if (t === 'habittoday' || t === 'habitweek') ntLoad();
   if (grp === 'sys') portsLoad();
   if (t === 'health') healthLoad();
+  if (t === 'dev') devOpen();
   if (t === 'yt') ytOpen();
   if (t === 'cmd') cmdOpen();
   if (t === 'clip') clipFresh();
@@ -6255,7 +6231,7 @@ document.querySelectorAll('main .subtabs:not(.own)').forEach(bar => {
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.g = g;
     const ic = members[0].dataset.gicon ? '#' + members[0].dataset.gicon : members[0].querySelector('h2 use')?.getAttribute('href');
-    b.innerHTML = ic ? `<svg class="i" aria-hidden="true"><use href="${ic}"/></svg>` : ''; b.append(members[0].dataset.glabel);
+    b.innerHTML = ic ? `<svg class="i" aria-hidden="true"><use href="${ic}"/></svg>` : ''; b.append(members[0].dataset.gname || members[0].dataset.glabel);
     b.onclick = () => setGroup(page.id, g);
     bar.appendChild(b);
   }
@@ -6381,8 +6357,8 @@ $('#ytSum').onclick = async () => {
 };
 $('#ytSumCopy').onclick = () => copy($('#ytSumText').textContent, L('summary', 'bản tóm tắt'));
 $('#ytSumSave').onclick = () => ytSave(`# ${YT?.title || ''}\n\n${$('#ytSumText').textContent}\n`, 'md');
-const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#settings': 'set' };
-const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', habittoday: 'me', habits: 'me', habitweek: 'me', set: 'set' };
+const HASH_TAB = { '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#settings': 'set' };
+const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', habittoday: 'me', habits: 'me', habitweek: 'me', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
  L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: today and habits', 'Cá nhân: hôm nay và thói quen')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
@@ -6390,7 +6366,7 @@ const appCtl = () => window.webkit?.messageHandlers?.app;
 let setSec = appCtl() ? 'app' : 'lang';   // General needs the app: permissions, login item, quit
 // Every section opens on its first page: nothing remembers where the user was.
 const firstOf = g => Object.keys(TAB_GRP).find(k => TAB_GRP[k] === g);
-const tabFromHash = () => location.hash === '#dev' ? 'ts' : (location.hash === '#ai-node' || location.hash === '#ai-models' || location.hash.startsWith('#ai-key-') || location.hash.startsWith('#ai-edit-')) ? 'aiport' : HASH_TAB[location.hash] || null;
+const tabFromHash = () => (location.hash === '#ai-node' || location.hash === '#ai-models' || location.hash.startsWith('#ai-key-') || location.hash.startsWith('#ai-edit-')) ? 'aiport' : HASH_TAB[location.hash] || null;
 /* Rail and column links switch in place and keep the address in step, so a hash that is already current still switches.
    A rail button opens the first page of its group. */
 function goTab(t) { if (setTab(t) === false) return; history.replaceState(null, '', TAB_HASH[t] || '#') }
@@ -6402,6 +6378,7 @@ $('#subnav').addEventListener('click', e => {
   if (a.dataset.sec) { setSec = a.dataset.sec; goTab('set'); return }
   goTab(a.dataset.tab);
 });
+$('#devBtn').onclick = () => goTab('dev');
 $('#setBtn').onclick = () => { setSec = appCtl() ? 'app' : 'lang'; goTab('set') };
 $('#aboutBtn').onclick = () => { setSec = 'about'; goTab('set') };
 window.addEventListener('hashchange', () => { const t = tabFromHash(); if (!t) return; if (setTab(t) === false) history.replaceState(null, '', '#ai-node') });
@@ -6417,24 +6394,31 @@ const zoneRow = (val) => `<div class="row zrow"><span class="lb"><select class="
 const TZL = esc(L('Your time, ', 'Giờ của bạn, ') + TZ);
 /* Copyable table cell: the value is a button inside the cell. */
 const tdc = (v, style) => `<td${style ? ` style="${style}"` : ''}><button type="button" class="cp" data-copy="${esc(v)}">${esc(v)}</button></td>`;
-function detail(ms) {
+let tsMore = false;   // stays open while the value changes
+function detail(ms, fromDate) {
+  // Four lines answer most questions; the other forms are one click away. A date typed in asks for the number, so that comes first.
+  const num = row(L('Unix seconds', 'Unix giây'), String(Math.floor(ms / 1000)));
   return `<div class="rows">
-    ${row('UTC', `${fms(ms, 'UTC')}, ${weekday(ms, 'UTC')}`)}
+    ${fromDate ? num : ''}
     ${row(TZL, `${fms(ms)} ${off(ms)}, ${weekday(ms)}`)}
+    ${row('UTC', `${fms(ms, 'UTC')}, ${weekday(ms, 'UTC')}`)}
     ${row(L('Relative', 'Tương đối'), rel(ms), ms)}
+    ${fromDate ? '' : num}
+  </div>
+  <details class="more" data-keep="ts"${tsMore ? ' open' : ''}><summary><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>${L('Other forms', 'Các dạng khác')}</summary><div class="more-in"><div class="rows">
     ${row('ISO 8601', new Date(ms).toISOString())}
     ${row(L('HTTP date', 'Ngày HTTP'), new Date(ms).toUTCString())}
-    ${row(L('Unix seconds', 'Unix giây'), String(Math.floor(ms / 1000)))}
     ${row(L('Unix milliseconds', 'Unix mili-giây'), String(ms))}
     ${zoneRow(`${fms(ms, state.zone)} ${off(ms, state.zone)}`)}
-  </div>`;
+  </div></div></details>`;
 }
 
 const tIn = $('#tIn'), tOut = $('#tOut');
 const D = ['dY', 'dMo', 'dD', 'dH', 'dMi', 'dS'].map(id => $('#' + id));
 /* One card, two inputs kept in step: the text box (timestamp, ObjectId or a written date) and the date fields.
    Editing either one rewrites the other and the shared result below. */
-function tShow(ms, note) { tOut.innerHTML = `<p class="kind">${esc(note)}</p>` + detail(ms) }
+function tShow(ms, note, fromDate) { tOut.innerHTML = `<p class="kind">${esc(note)}</p>` + detail(ms, fromDate) }
+tOut.addEventListener('toggle', e => { if (e.target.dataset?.keep === 'ts') tsMore = e.target.open }, true);
 function fillFields(ms) {
   const d = new Date(ms), u = $('#dZone').value === 'utc';
   const v = u ? [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()]
@@ -6447,7 +6431,7 @@ function t2d() {
   const p = parseTs(s);
   if (!p) { tOut.innerHTML = L('<p class="bad">Could not read that. Enter digits like 1731200000, a Mongo ObjectId, or a date like 2026-11-10 17:00.</p>', '<p class="bad">Không đọc được. Nhập chữ số như 1731200000, một Mongo ObjectId, hoặc ngày như 2026-11-10 17:00.</p>'); return }
   fillFields(p.ms);
-  tShow(p.ms, L('Read as ', 'Đọc là ') + p.kind);
+  tShow(p.ms, L('Read as ', 'Đọc là ') + p.kind, !/^\d+$/.test(s));
 }
 function d2t() {
   const v = D.map(i => i.value.trim());
@@ -6460,7 +6444,7 @@ function d2t() {
   utc ? d.setUTCFullYear(Y) : d.setFullYear(Y);
   const ms = d.getTime();
   tIn.value = String(state.ms ? ms : Math.floor(ms / 1000)); LS.set('dt.t', tIn.value);
-  tShow(ms, utc ? L('From the date fields, read as UTC', 'Từ các ô ngày giờ, đọc theo UTC') : L(`From the date fields, read as local time, ${TZ}`, `Từ các ô ngày giờ, đọc theo giờ địa phương, ${TZ}`));
+  tShow(ms, utc ? L('From the date fields, read as UTC', 'Từ các ô ngày giờ, đọc theo UTC') : L(`From the date fields, read as local time, ${TZ}`, `Từ các ô ngày giờ, đọc theo giờ địa phương, ${TZ}`), true);
 }
 function fillNow(inputs) {
   const d = new Date(), v = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()];
@@ -6520,8 +6504,7 @@ function batch() {
 const onSubmit = (id, fn) => $(id).addEventListener('submit', e => { e.preventDefault(); fn() });
 onSubmit('#tForm', t2d); tIn.addEventListener('input', t2d);
 $('#tNow').onclick = () => { tIn.value = state.ms ? Date.now() : Math.floor(Date.now() / 1000); t2d() };
-$('#tClear').onclick = () => { tIn.value = ''; D.forEach(i => i.value = ''); t2d(); tIn.focus() };
-onSubmit('#dForm', d2t); D.forEach(i => i.addEventListener('input', d2t)); $('#dZone').onchange = t2d;
+D.forEach(i => i.addEventListener('input', d2t)); $('#dZone').onchange = t2d;
 onSubmit('#seForm', se); S.forEach(i => i.addEventListener('input', se)); $('#seUnit').onchange = se; $('#sZone').onchange = se;
 onSubmit('#durForm', dur); $('#durIn').addEventListener('input', dur);
 $('#bIn').addEventListener('input', batch);
@@ -6873,6 +6856,7 @@ function goErr() {
 }
 function setJTab(t) {
   const changed = J.tab !== t;
+  if (t !== 'text' && !J.parsed && !J.err) jvalidate();   // just pasted: the check is still waiting its turn
   J.tab = t; LS.set('dt.jtab', t);
   $('#json').dataset.jt = t;
   if (changed) document.querySelectorAll('#json .tonly, #json .vonly, #json .donly, #json .sonly').forEach(e => { if (e.offsetParent) enter(e) });
@@ -7669,7 +7653,7 @@ function curlToFetch(src) {
   if (w[0] !== 'curl') throw new Error(L('The command must start with curl.', 'Lệnh phải bắt đầu bằng curl.'));
   let url = null, method = null, get = false; const headers = [], data = [], form = [], ignored = new Set(), unknown = [];
   const takes = new Set(['-X', '--request', '-H', '--header', '-d', '--data', '--data-raw', '--data-binary', '--data-ascii', '--data-urlencode', '--json', '-u', '--user', '-b', '--cookie', '-A', '--user-agent', '-e', '--referer', '-F', '--form', '--url', '-o', '--output', '-m', '--max-time', '--connect-timeout', '-x', '--proxy']);
-  const N_LOC = L('-L: fetch follows redirects by itself', N_LOC), N_CERT = L('-k: fetch cannot turn off certificate verification', N_CERT), N_ZIP = L('--compressed: fetch decompresses by itself', '--compressed: fetch tự giải nén'), N_TMO = L('-m: use AbortSignal.timeout() if needed', '-m: dùng AbortSignal.timeout() nếu cần'), N_PRX = L('-x: fetch cannot set a proxy', '-x: fetch không đặt được proxy');
+  const N_LOC = L('-L: fetch follows redirects by itself', '-L: fetch tự theo chuyển hướng'), N_CERT = L('-k: fetch cannot turn off certificate verification', '-k: fetch không tắt được kiểm chứng chỉ'), N_ZIP = L('--compressed: fetch decompresses by itself', '--compressed: fetch tự giải nén'), N_TMO = L('-m: use AbortSignal.timeout() if needed', '-m: dùng AbortSignal.timeout() nếu cần'), N_PRX = L('-x: fetch cannot set a proxy', '-x: fetch không đặt được proxy');
   const NOTE = { '-L': N_LOC, '--location': N_LOC, '-k': N_CERT, '--insecure': N_CERT,
     '--compressed': N_ZIP, '-s': null, '--silent': null, '-S': null, '-v': null, '-i': null, '--include': null, '-o': null, '--output': null, '-m': N_TMO, '--max-time': N_TMO, '--connect-timeout': null, '-x': N_PRX, '--proxy': N_PRX };
   for (let i = 1; i < w.length; i++) {
@@ -7801,6 +7785,7 @@ document.addEventListener('paste', e => {
   if (typing()) return;
   const t = e.clipboardData?.getData('text'); if (t == null) return;
   e.preventDefault();
+  if (document.body.dataset.tab === 'dev') { devIn.value = t; devOpen(); return }
   const looksJSON = /^\s*[\[{]/.test(t);
   if (/^(T[1-9A-HJ-NP-Za-km-z]{33}|0x[0-9a-fA-F]{40}|(bc|tb)1[0-9a-z]{20,})$/.test(t.trim())) {
     location.hash = '#chain'; setTab('chain'); showGroupOf($('#chAddr')); $('#chAddr').value = t.trim(); chainAddr(); $('#chAddr').focus();
@@ -7810,19 +7795,20 @@ document.addEventListener('paste', e => {
     location.hash = '#json'; setTab('json');
     jin.value = t; jvalidate();
     if (J.parsed) { jin.value = ser(J.parsed.v, INDENT[state.indent]); jvalidate(); setJTab('viewer') } else setJTab('text');
-  } else { if (document.body.dataset.tab !== 'ts') { location.hash = '#timestamp'; setTab('ts') } showGroupOf(tIn); tIn.value = t.trim(); t2d(); tIn.focus() }
+  } else if (document.body.dataset.tab !== 'ts') { devIn.value = t; goTab('dev') }   // the box says what it is
+  else { showGroupOf(tIn); tIn.value = t.trim(); t2d(); tIn.focus() }
 });
 document.addEventListener('keydown', e => {
   if (e.key === '/' && !typing() && !e.metaKey && !e.ctrlKey) {
     e.preventDefault();
-    const target = { json: jin, enc: jwtIn, gen: hIn }[document.body.dataset.tab] || tIn;
+    const target = { dev: devIn, json: jin, enc: jwtIn, gen: hIn }[document.body.dataset.tab] || tIn;
     if (target === jin) setJTab('text'); else showGroupOf(target);
     target.focus(); target.select();
   }
 });
 
 let lastSec = 0;
-const epochEl = $('#epoch'), ring = $('#ring'), ringP = $('#ringP'), ringS = $('#ringS'), RING = 226.2;
+const epochEl = $('#epoch');
 /* Unix number: the fast-changing tail is drawn apart so the eye finds what moved. */
 function paintEpoch(v) { const t = String(v), k = state.ms ? 5 : 2; epochEl.innerHTML = `${t.slice(0, -k)}<span class="tail">${t.slice(-k)}</span>` }
 function tick(force) {
@@ -7831,14 +7817,7 @@ function tick(force) {
   if (sec === lastSec && !force) return;
   lastSec = sec;
   if (!state.ms) paintEpoch(sec);
-  // progress-indicator: the ring fills over the minute; at :00 it resets without sweeping back.
-  const s60 = new Date(n).getSeconds();
-  ring.classList.toggle('wrap', s60 === 0 || !!force);
-  ringP.style.strokeDashoffset = RING - RING * ((s60 + (s60 === 0 ? 0 : 1)) / 60);
-  ringS.textContent = String(s60).padStart(2, '0');
   $('#unit').textContent = state.ms ? L('Show seconds', 'Hiện giây') : L('Show milliseconds', 'Hiện mili-giây');
-  $('#nowLocal').textContent = `${fmt(n)} ${off(n)}`;
-  $('#nowUtc').textContent = `${fmt(n, 'UTC')} UTC`;
   document.querySelectorAll('[data-rel]').forEach(el => el.textContent = rel(+el.dataset.rel));
 }
 /* The clock runs only while someone can see it: on the Timestamp tab (the only tab with a clock or a relative time,
@@ -8813,6 +8792,31 @@ new MutationObserver(ms => { for (const m of ms) for (const nd of m.addedNodes) 
   h.querySelector('button').onclick = () => c.scrollBy({ top: c.clientHeight * .8, behavior: 'smooth' });
 }
 
+/* ================= Dev: one box to paste into =================
+   The same reader as the command bar (palAnswers), on a page: what it is, copied or opened with one click. */
+const devIn = $('#devIn'), devOut = $('#devOut');
+let devAns = [], devTimer = 0;
+function devPaint() {
+  const q = devIn.value.trim();
+  devAns = q ? palAnswers(q) : [];
+  devOut.hidden = !devAns.length;
+  devOut.innerHTML = devAns.map((x, i) => {
+    const copies = x.key === L('Copy', 'Chép'), tag = x.key ? 'button' : 'div';
+    return `<li><${tag}${x.key ? ` type="button" data-i="${i}"` : ''} class="dev-ans"><span class="t">${esc(x.title)}</span><span class="v">${esc(clip(String(x.sub || '').replace(/\s*\n\s*/g, ' '), 160))}</span>`
+      + (x.key ? `<span class="k${copies ? '' : ' go'}">${esc(x.key)}<svg class="i" aria-hidden="true"><use href="#${copies ? 'i-copy' : 'i-expand'}"/></svg></span>` : '') + `</${tag}></li>`;
+  }).join('');
+  const n = devAns.length;
+  heroSet('dev', { label: L('Paste and read', 'Dán để đọc'), ...(!q ? { empty: L('Press ⌘V to paste', 'Bấm ⌘V để dán') } : n ? { big: n, unit: L(plural(n, 'result'), 'kết quả') } : { empty: L('Not recognized', 'Chưa nhận ra') }),
+    ctx: q && !n ? L('pick a tool in the side column', 'chọn một công cụ ở cột bên') : L('timestamp, JSON, JWT, cURL, cron, link, wallet address, command', 'timestamp, JSON, JWT, cURL, cron, link, địa chỉ ví, câu lệnh') });
+  $('#devSay').classList.toggle('vh', !q || n > 0);
+  $('#devSay').textContent = !q ? '' : n ? L(`${n} ${plural(n, 'result')}`, `${n} kết quả`) : L('Not recognized. Pick a tool in the side column.', 'Chưa nhận ra. Chọn một công cụ ở cột bên.');
+}
+function devOpen() { devPaint(); devIn.focus({ preventScroll: true }) }
+devIn.addEventListener('input', () => { clearTimeout(devTimer); devTimer = setTimeout(devPaint, 80) });
+/* ↩ takes the first result, like the command bar; ⇧↩ is a line break. */
+devIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); clearTimeout(devTimer); devPaint(); devAns.find(x => x.key)?.run() } });
+devOut.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) devAns[+b.dataset.i]?.run() });
+
 /* ================= command palette (⌘K) =================
    One box for everything: type a command ("uuid 5", "sha256 abc", "now") or paste a value (timestamp, JWT, JSON, cron,
    curl…) and the answer shows as you type; ↩ copies it or opens the tool. Pages are listed too, so it doubles as search. */
@@ -8822,14 +8826,18 @@ const palCopy = (title, value, icon = 'i-copy', label) => ({ title, sub: value, 
 const palGo = (title, sub, icon, fn) => ({ title, sub, icon, key: L('Open', 'Mở'), run: fn });
 function palOpenTool(tab, input, value, fn) {
   goTab(tab);
-  if (input) { const el = $(input); showGroupOf(el); if (value != null) { el.value = value; fn?.() } setTimeout(() => el.focus(), 50) }
+  if (input) { const el = $(input); showGroupOf(el); const fold = el.closest('details'); if (fold) fold.open = true; if (value != null) { el.value = value; fn?.() } setTimeout(() => el.focus(), 50) }
 }
+/* Is the group's half of the app there? (In a plain browser most are not.) */
+const grpHere = g => g === 'ai' ? !!nowBridge() : g === 'sys' ? !!window.webkit?.messageHandlers?.sys : g === 'clip' ? !!clipBridge() : g === 'me' ? !!habitBridge() : g === 'set' ? !!appCtl() : true;
 function palTools() {
   const list = [];
   for (const a of document.querySelectorAll('#subnav a[data-tab]')) {
-    if (a.hidden) continue;
-    const t = a.dataset.tab, title = a.textContent.trim(), icon = a.querySelector('use')?.getAttribute('href')?.slice(1);
-    list.push(palGo(title, L('Page', 'Trang'), icon, () => goTab(t)));
+    const t = a.dataset.tab, g = a.dataset.g;
+    if (!grpHere(g) || (t === 'habitweek' && themeId() === 'smoke')) continue;
+    const sec0 = a.dataset.sec, title = [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim(), icon = a.querySelector('use')?.getAttribute('href')?.slice(1);
+    list.push(palGo(title, GRP_HEAD[g][0], icon, () => { if (sec0) setSec = sec0; goTab(t) }));
+    if (sec0) continue;
     const page = document.getElementById(t);
     for (const sec of page?.querySelectorAll('.cards > .tool[data-glabel]') || []) {
       const ic = sec.dataset.gicon || sec.querySelector('h2 use')?.getAttribute('href')?.slice(1);
@@ -8848,6 +8856,9 @@ function palTools() {
   }
   return list;
 }
+const YT_RE = /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com\/(watch\?|shorts\/|live\/|embed\/)|youtu\.be\/)\S+$/i;
+/* Shell commands people paste. Words that are also plain English (find, kill…) count only before a flag, a path or a number. */
+const CMD_RE = /^(\$\s+)?(sudo\s+\S|(git|rm|npm|npx|pnpm|yarn|brew|docker|kubectl|curl|wget|chmod|chown|ssh|scp|rsync|pip3?|cargo|killall|pkill|launchctl|defaults|diskutil|xattr|mkfs\S*)\s+\S|(find|kill|cat|mv|cp|dd|ls|cd|tar|open|make|node|python3?|bash|sh|zsh)\s+[-/.~\d"'$])/;
 function palAnswers(q) {
   const r = [], t = q.trim(), lo = t.toLowerCase();
   let m;
@@ -8873,6 +8884,12 @@ function palAnswers(q) {
   if ((m = t.match(/^(?:b64d|unb64|base64d)\s+([\s\S]+)$/i))) { try { r.push(palCopy(L('Decoded Base64', 'Base64 đã giải mã'), utf8(b64ToBytes(m[1])), 'i-bin')) } catch (e) { r.push({ title: e.message, sub: 'Base64', icon: 'i-bin', key: '', run: () => {} }) } }
   if ((m = t.match(/^url\s+([\s\S]+)$/i))) r.push(palCopy(L('URL-encoded', 'Mã hoá URL'), encodeURIComponent(m[1]), 'i-link'));
   if ((m = t.match(/^urld\s+([\s\S]+)$/i))) { try { r.push(palCopy(L('Decoded URL', 'URL đã giải mã'), decodeURIComponent(m[1].replace(/\+/g, ' ')), 'i-link')) } catch {} }
+  // A link, an address or a command: named before the date reader, which would take digits in them for a year.
+  if (YT_RE.test(t)) { if (ytBridge()) r.push(palGo(L('Get the subtitles', 'Lấy phụ đề'), t, 'i-play', () => palOpenTool('yt', '#ytUrl', t))); return r }
+  if (/^https?:\/\/\S+$/i.test(t)) { r.push(palGo(L('Take the link apart', 'Tách địa chỉ web'), t, 'i-link', () => palOpenTool('enc', '#qsIn', t, qs))); return r }
+  if (/^(0x[0-9a-fA-F]{40}|T[1-9A-HJ-NP-Za-km-z]{33}|(bc|tb)1[0-9a-z]{20,})$/.test(t)) { r.push(palGo(L('Check the address', 'Kiểm địa chỉ ví'), t, 'i-chain', () => palOpenTool('chain', '#chAddr', t, chainAddr))); return r }
+  const risk = () => palGo(L('Check how risky it is', 'Kiểm mức rủi ro'), t, 'i-term', () => palOpenTool('cmd', '#cmdIn', t, cmdRun));
+  if (cmdBridge() && CMD_RE.test(t) && !/^curl\s/i.test(t)) { r.push(risk()); return r }
   // pasted values
   if (JWT_RE.test(t)) {
     try { const body = JSON.parse(utf8(b64ToBytes(t.replace(/^Bearer\s+/i, '').split('.')[1])));
@@ -8886,6 +8903,7 @@ function palAnswers(q) {
   } else if (/^curl\s/i.test(t)) {
     try { r.push(palCopy(L('Convert to fetch', 'Đổi sang fetch'), curlToFetch(t).code, 'i-term', L('fetch code', 'mã fetch'))) } catch {}
     r.push(palGo(L('Open in cURL to fetch', 'Mở trong cURL sang fetch'), L('Encode', 'Mã hoá'), 'i-term', () => palOpenTool('enc', '#curlIn', t, curl)));
+    if (cmdBridge()) r.push(risk());
   } else if (/^(@\w+|(\S+\s+){4}\S+)$/.test(t) && !/^\d+$/.test(t)) {
     try { const fs = cronParse(t), nx = cronNext(fs, false, 1)[0];
       r.push({ title: cronSay(fs), sub: nx ? L(`next: ${fmt(nx)} (${rel(nx)})`, `lần tới: ${fmt(nx)} (${rel(nx)})`) : '', icon: 'i-repeat', key: 'Mở', run: () => palOpenTool('ts', '#cronIn', t, cron) });
@@ -8916,13 +8934,13 @@ function palRender() {
   const q = palQ.value, f = fold(q.trim());
   const ans = palAnswers(q), vault = palVault(q);
   const tools = palTools().filter(x => !f || fold(x.title + ' ' + x.sub).includes(f));
-  PAL.items = [...ans, ...vault, ...tools.slice(0, q.trim() ? 8 : 40)];
+  PAL.items = [...ans, ...vault, ...tools.slice(0, q.trim() ? 8 : 60)];
   PAL.act = 0;
   let html = '', i = 0;
   const li = x => { const k = i++; return `<li role="option" id="pal-${k}" data-i="${k}" aria-selected="${k === 0}"><span class="chip"><svg class="i" aria-hidden="true"><use href="#${x.icon || 'i-search'}"/></svg></span><span><span class="t">${esc(x.title)}</span>${x.sub ? `<span class="s">${esc(clip(String(x.sub).replace(/\s*\n\s*/g, ' ⏎ '), 90))}</span>` : ''}</span><span class="k">${x.key ? esc(x.key) + ' ↩' : ''}</span></li>` };
   if (ans.length) html += `<li class="h" role="presentation">${q.trim() ? L('Results', 'Kết quả') : L('Quick actions', 'Làm nhanh')}</li>` + ans.map(li).join('');
   if (vault.length) html += `<li class="h" role="presentation">${L('Vault · ↩ copies after Touch ID', 'Két · ↩ chép sau khi qua Touch ID')}</li>` + vault.map(li).join('');
-  if (tools.length) html += `<li class="h" role="presentation">${L('Tools', 'Công cụ')}</li>` + tools.slice(0, q.trim() ? 8 : 40).map(li).join('');
+  if (tools.length) html += `<li class="h" role="presentation">${L('Tools', 'Công cụ')}</li>` + tools.slice(0, q.trim() ? 8 : 60).map(li).join('');
   if (!PAL.items.length) html = `<li class="none" role="presentation">` + L(`No match for "${esc(q.trim())}". Try: <code>uuid 5</code>, <code>now</code>, <code>sha256 text</code>, <code>b64 text</code>, or paste a timestamp, JWT, JSON, cron or curl command.`, `Không có gì khớp "${esc(q.trim())}". Thử: <code>uuid 5</code>, <code>now</code>, <code>sha256 chữ</code>, <code>b64 chữ</code>, hoặc dán một timestamp, JWT, JSON, cron, lệnh curl.`) + `</li>`;
   palList.innerHTML = html;
   palQ.setAttribute('aria-activedescendant', PAL.items.length ? 'pal-0' : '');
@@ -9981,7 +9999,7 @@ document.addEventListener('keydown', e => {
 /* "Open in Dev Buddy" from the ⌃⇧T panel: the app passes the tool that fits the decoded value and the value itself. */
 /* The app drops this page a few minutes after the panel closes, to free its memory, and loads it again on the next open.
    What was typed into the tools goes along; tabs and modes are remembered by the page already. */
-const KEEP_IN = '#ts,#json,#enc,#chain,#gen', keepFields = () => [...document.querySelectorAll(KEEP_IN)].flatMap(m => [...m.querySelectorAll('input[id],textarea[id]')]).concat($('#clipQ'), $('#vaultQ'));
+const KEEP_IN = '#dev,#ts,#json,#enc,#chain,#gen', keepFields = () => [...document.querySelectorAll(KEEP_IN)].flatMap(m => [...m.querySelectorAll('input[id],textarea[id]')]).concat($('#clipQ'), $('#vaultQ'));
 const keepVal = el => el.type === 'checkbox' ? el.checked : el.value;
 window.panelKeep = () => JSON.stringify({ sec: setSec, fields: Object.fromEntries(keepFields().map(el => [el.id, keepVal(el)])) });
 window.panelRestore = json => {
@@ -10022,7 +10040,8 @@ document.querySelectorAll('.dd > select').forEach(x => x._ddPaint());
 $('#ngAi').hidden = !nowBridge();
 $('#ngMe').hidden = !habitBridge();
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
-{ const t = tabFromHash() || 'ts'; const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) || (g === 'me' && !habitBridge()) ? 'ts' : t) }
+/* The panel opens on Today; Dev is a click away. */
+{ const t = tabFromHash() || (habitBridge() ? 'habittoday' : 'dev'); const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) || (g === 'me' && !habitBridge()) ? 'dev' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) $('#navVault').remove();
 if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }

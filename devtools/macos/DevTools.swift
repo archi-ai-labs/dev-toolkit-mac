@@ -1716,7 +1716,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
         // devtools://work-mode: Settings › Work mode.
         if u.host == "work-mode" { DispatchQueue.main.async { [self] in openWorkSettings() }; return }
-        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "habits", "today": "habittoday", "week": "habitweek"][u.host ?? ""] ?? "ts"
+        let tab = ["dev": "dev", "json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "habits", "today": "habittoday", "week": "habitweek"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show(via: "url")
