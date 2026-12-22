@@ -452,9 +452,9 @@ button.big.warn{color:var(--warn)}button.big.bad{color:var(--bad)}
 .tip li{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px dashed var(--rule);padding:2px 0}
 .tip li span:last-child{font-family:var(--mono);color:var(--mute);text-align:right}
 .xray{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px 12px 6px;margin:0 0 12px;
-  --alu1:#F3F5F7;--alu2:#B9BFC7;--alu-edge:#A3AAB3;--x-ok:#4FB981;--x-warn:#D98E1F;--x-bad:#E5564A;--x-a:#1FA3AE;--x-b:#8B7CF0;--x-c:#D565A0;--x-lead:var(--faint);--x-box:color-mix(in srgb,var(--ink) 4%,transparent)}
+  --alu1:#F3F5F7;--alu2:#B9BFC7;--alu-edge:#A3AAB3;--x-ok:#4FB981;--x-warn:#D98E1F;--x-bad:#E5564A;--x-a:#1FA3AE;--x-b:#8B7CF0;--x-c:#D565A0;}
 @media (prefers-color-scheme:dark){.xray{--alu1:#7A838D;--alu2:#3A4149;--alu-edge:#6B747E;--x-ok:#5CC487;--x-warn:#E8A94A;--x-bad:#FF7A6E}}
-html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .xray{background:none;border:0;padding:0;--alu1:#A9B2BB;--alu2:#4A525B;--alu-edge:#8A939D;--x-ok:#5CC487;--x-warn:#E8A94A;--x-bad:#FF7A6E;--x-box:var(--surface)}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .xray{background:none;border:0;padding:0;--alu1:#A9B2BB;--alu2:#4A525B;--alu-edge:#8A939D;--x-ok:#5CC487;--x-warn:#E8A94A;--x-bad:#FF7A6E}
 .xray svg{display:block;width:100%;height:auto;overflow:visible}
 .xray .xt{font:11.5px -apple-system,system-ui,sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}
 .xray .xt.in{font-size:9px;font-weight:600;letter-spacing:.02em;fill:#D5DAE0}
@@ -462,25 +462,32 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .xray{backgr
 .xray .xp{cursor:pointer;transition:opacity var(--dur-md) var(--ease-std),filter var(--dur-md) var(--ease-std)}
 .xray .tp{fill:#0E1114;fill-opacity:.88;stroke:#59626C;stroke-width:.7}
 .xray .tpt{font-size:9.5px;font-weight:600;fill:#E6EAEE}
-.xray .cbox{fill:var(--x-box);stroke-width:1.2;transition:fill var(--dur-sm) var(--ease-std)}
-.xray .ctitle{font-size:13px;font-weight:600;fill:var(--ink)}
-.xray .clv{font-weight:650}
-.xray .cbig{font-size:26px;font-weight:600;letter-spacing:-.02em;fill:var(--ink)}
-.xray .cmid{font-size:16px;font-weight:600;letter-spacing:-.02em;fill:var(--ink)}
-.xray .cval{font-weight:600;fill:var(--ink)}
-.xray .grid{stroke:var(--ink);stroke-opacity:.22;stroke-width:1;fill:none}
-.xray .grid.soft{stroke-opacity:.08}
-.xray .track{stroke:color-mix(in srgb,var(--ink) 11%,transparent)}
-.xray .slot{fill:color-mix(in srgb,var(--ink) 9%,transparent)}
-.xray .ring{stroke:var(--surface);stroke-width:2}
-html[data-theme=smoke] .xray .ring{stroke:#2A3138}
 .xray svg.hov .xp:not(.hl){opacity:.4}
-.xray svg.hov .xp.hl:not(.co){filter:drop-shadow(0 0 6px rgb(255 255 255 / .45)) brightness(1.15)}
-.xray .co:hover .cbox{fill:color-mix(in srgb,var(--ink) 9%,transparent)}
-.xray .co:focus{outline:none}
-.xray .co:focus-visible .cbox{stroke:var(--acc);stroke-width:2}
-.xray .co.sel .cbox{stroke:var(--acc)}
-.xray .xp.sel:not(.co){filter:drop-shadow(0 0 5px rgb(255 255 255 / .5)) brightness(1.12)}
+.xray svg.hov .xp.hl{filter:drop-shadow(0 0 6px rgb(255 255 255 / .45)) brightness(1.15)}
+.xray .xp.sel{filter:drop-shadow(0 0 5px rgb(255 255 255 / .5)) brightness(1.12)}
+/* The Mac in the middle; at its sides one large number per part, with a chart of the last two minutes. No frames. */
+.xray{container-type:inline-size}
+.xray{--g:#2E9E6B;--y:#D9921A;--h:#D93F33;--yt:#8A5200;--ht:#B3261E}
+@media (prefers-color-scheme:dark){.xray{--g:#4FC98A;--y:#E8B04A;--h:#FF6A5E;--yt:#E8B04A;--ht:#FF8478}}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .xray{--g:#4FC98A;--y:#E8B04A;--h:#FF6A5E;--yt:#E8B04A;--ht:#FF8478}
+/* Smoked glass can have white behind it: the lighter state colours of that theme, and a brighter case around the drawing */
+html[data-theme=smoke] .xray{--g:#8DEBB3;--y:var(--warn);--h:#FFA095;--yt:var(--warn);--ht:#FFA095;--alu1:#E3E8EC;--alu2:#8C959E;--alu-edge:#F1F4F6}
+#xm{margin:0 8px 8px;font-size:12px;color:var(--mute)}
+#xm b{font-weight:600;color:var(--ink)}
+#xb{display:grid;grid-template-columns:176px minmax(0,1fr) 176px;gap:12px;align-items:center;margin:0 0 6px;font-variant-numeric:tabular-nums}
+#xb .xm-c{display:grid;gap:6px;min-width:0}
+.xray #xr{overflow:hidden}
+.xray .xm-t{display:block;width:100%;min-width:0;padding:5px 8px 6px;border:0;border-radius:var(--r-ctrl);background:none;font:inherit;color:inherit;text-align:left}
+.xray button.xm-t{cursor:pointer}.xray button.xm-t:is(:hover,[aria-expanded=true]){background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.xray button.xm-t:focus-visible{outline:2px solid var(--acc);outline-offset:-1px}
+.xray .xm-h{display:flex;justify-content:space-between;gap:8px;font-size:12px;line-height:1.4;white-space:nowrap;color:var(--mute)}
+.xray .xm-h span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.xray .xm-v{display:block;font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.25;white-space:nowrap;color:var(--ink)}
+.xray .xm-t .l1{color:var(--yt)}.xray .xm-t .l2{color:var(--ht)}
+.xray .xm-t svg{height:42px;margin-top:3px;overflow:hidden;border-bottom:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+.xray .xm-b{display:block;height:8px;margin:20px 0 17px;border-radius:4px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.xray .xm-b i{display:block;height:100%;border-radius:4px}
+@container (max-width:680px){#xb{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.xray #xr{order:-1;grid-column:1/-1;max-height:300px}}
 /* only the drawing by default; clicking a part shows that part's card */
 #sys .sys-grid{grid-template-columns:1fr}
 #sys .sys-grid .card{display:none}
@@ -2516,10 +2523,10 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   </section>
 </main>
 <main id="sys" class="view page">
-  <section class="hero pg" id="h-sys"><div class="hero-top"><button class="pill" id="sysAll" hidden></button><div class="seg" id="sysView" role="group" aria-label="View" hidden><button type="button" data-v="nums">Metrics</button><button type="button" data-v="mac">Drawing</button></div></div><h1><b>System</b></h1><div class="hero-sub"><span class="hc" id="sysHost"></span></div></section>
+  <section class="hero pg" id="h-sys"><div class="hero-top"><button class="pill" id="sysAll" hidden></button></div><h1><b>System</b></h1><div class="hero-sub"><span class="hc" id="sysHost"></span></div></section>
   <section class="xray" aria-label="Your Mac, drawn from live measurements">
-    <svg id="xr" viewBox="0 0 764 490" role="group" aria-label="The Mac's CPU, memory, disk and Wi-Fi"></svg>
-    <svg id="xm" viewBox="0 0 764 490" role="group" aria-label="Every metric of this Mac" hidden></svg>
+    <p id="xm"></p>
+    <div id="xb"><div class="xm-c"></div><svg id="xr" viewBox="196 -4 372 314" role="img" aria-label="The Mac's CPU, memory, disk and Wi-Fi"></svg><div class="xm-c"></div></div>
   </section>
   <div class="sys-grid">
     <section class="card" id="cCpu"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
@@ -3091,8 +3098,6 @@ const VI_STATIC = {
   "Claude Haiku": "Claude Haiku",
   "Clear": "Xoá",
   "Clear when the Mac locks": "Xoá khi khoá máy",
-  "Drawing": "Hình máy",
-  "Metrics": "Chỉ số",
   "Every metric of this Mac": "Mọi chỉ số của máy",
   "Click to copy": "Bấm để sao chép",
   "Clip": "Kho",
@@ -8267,7 +8272,7 @@ function showCard(id) {
   const prev = SYS.card, seq = ++cardSeq;
   SYS.card = SYS.card === id ? null : id;
   document.querySelectorAll('#xr .xp').forEach(g => g.classList.toggle('sel', PART_CARD[g.dataset.part] === SYS.card));
-  document.querySelectorAll('#xr .co[role]').forEach(b => b.setAttribute('aria-expanded', String(PART_CARD[b.dataset.part] === SYS.card)));
+  document.querySelectorAll('#sys .xm-t[aria-controls]').forEach(b => b.setAttribute('aria-expanded', String(b.getAttribute('aria-controls') === SYS.card)));
   const apply = () => {
     if (seq !== cardSeq) return;
     if (SYS.card) $('#sys').dataset.card = SYS.card; else delete $('#sys').dataset.card;
@@ -8281,17 +8286,18 @@ function xrHover(card) {
   const svg = $('#xr'); svg.classList.toggle('hov', !!card);
   svg.querySelectorAll('.xp').forEach(g => g.classList.toggle('hl', !!card && PART_CARD[g.dataset.part] === card));
 }
-$('#xr').addEventListener('pointerover', e => { const p = e.target.closest('[data-part]'); xrHover(p ? PART_CARD[p.dataset.part] : null) });
-$('#xr').addEventListener('pointerleave', () => xrHover(null));
-$('#xr').addEventListener('keydown', e => { const g = e.target.closest('.co[role]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); xrOpen(g.dataset.part) } });
-/* GPU and power have no card of their own: all their numbers are in Metrics. */
-function xrOpen(part) { if (PART_CARD[part] !== 'nums') return showCard(PART_CARD[part]); sysViewSet(true); $('#sysView [data-v=nums]').focus() }
+for (const [type, on] of [['pointerover', true], ['pointerleave', false]]) $('#sys .xray').addEventListener(type, e => {
+  const p = on && e.target.closest('[data-part]'), b = on && e.target.closest('.xm-t[aria-controls]');
+  xrHover(p ? PART_CARD[p.dataset.part] : b ? b.getAttribute('aria-controls') : null);
+});
 $('#sys').addEventListener('click', e => {
   if (e.target.closest('#tip') || e.target.closest('#pubBtn')) return;
-  if (e.target.closest('[data-close]')) { const id = SYS.card; showCard(null); return void $(`#xr .co[aria-controls=${id}]`)?.focus() }
+  if (e.target.closest('[data-close]')) { const id = SYS.card; showCard(null); return void $(`#sys .xm-t[aria-controls=${id}]`)?.focus() }
+  const tile = e.target.closest('.xm-t[aria-controls]');
+  if (tile) { e.preventDefault(); return showCard(tile.getAttribute('aria-controls')) }
   const part = e.target.closest('#xr [data-part]');
-  if (part) { e.preventDefault(); return PART_CARD[part.dataset.part] ? xrOpen(part.dataset.part) : undefined }
-  if (e.target.closest('#sysAll')) { e.preventDefault(); if (sysNums) sysViewSet(false); return showCard(METRIC_CARD[$('#sysAll').dataset.m] || 'cCpu') }
+  if (part) { e.preventDefault(); return PART_CARD[part.dataset.part] ? showCard(PART_CARD[part.dataset.part]) : undefined }
+  if (e.target.closest('#sysAll')) { e.preventDefault(); return showCard(METRIC_CARD[$('#sysAll').dataset.m] || 'cCpu') }
   const el = e.target.closest('[data-m]');
   if (!el) return closeTip();
   e.preventDefault();
@@ -8309,7 +8315,7 @@ $('#content').addEventListener('scroll', () => SYS.open && placeTip(), { passive
    line and lights on the SSD = disk used / read and write · arcs = Wi-Fi bars · dots on the two air paths =
    download (router → Mac) and upload (Mac → router) · battery cells = charge, breathing while charging ·
    small tiles on the die = GPU load · fans = their rpm, slowed down · pins = temperatures where they are measured.
-   Clicking a part or its readout shows its detail card under the drawing, or Metrics for GPU and power. */
+   Its numbers are in the tiles around it. Clicking a part or its tile shows the detail card under the drawing. */
 const XR = { built: false, S: null, raf: 0, last: 0, t: 0, off: { ssd: 0, rf: 0 }, pk: [], sw: [] };
 const XNS = 'http://www.w3.org/2000/svg';
 const xel = (tag, attrs = {}, parent) => { const e = document.createElementNS(XNS, tag);
@@ -8318,14 +8324,13 @@ const XC = l => l === 'bad' ? 'var(--x-bad)' : l === 'warn' ? 'var(--x-warn)' : 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const machineKindOf = s => s.machine?.kind || (s.battery ? 'laptop' : 'mini');
 const KIND_NAME = { laptop: 'MacBook', mini: 'Mac mini', studio: 'Mac Studio', imac: 'iMac', pro: 'Mac Pro' };
-const PART_CARD = { gpu: 'nums', pow: 'nums', cpu: 'cCpu', ram: 'cRam', swap: 'cRam', ssd: 'cDisk', net: 'cNet', bat: 'cBat' };
+const PART_CARD = { cpu: 'cCpu', ram: 'cRam', swap: 'cRam', ssd: 'cDisk', net: 'cNet', bat: 'cBat' };
 
-/* The scene is 764 × 490 at 1:1. The machine sits in the middle and is drawn in its own coordinates (XR_AT); one readout
-   per part stands at the sides, in line with the part it names, and shows that part's numbers as a chart. */
+/* The machine is drawn in its own coordinates (XR_AT); the viewBox of #xr shows just the machine. */
 const XR_AT = 'translate(382 36) scale(.9) translate(-382 -92)';
 function xrBuild(s) {
   const root = $('#xr'); root.replaceChildren(); XR.pk = []; XR.sw = [];
-  XR.strip = xel('g', {}, root); const svg = xel('g', { transform: 'translate(0 44)' }, root);
+  const svg = xel('g', {}, root);
   const defs = xel('defs', {}, svg);
   const lg = (id, stops, x2 = 0, y2 = 1) => { const g = xel('linearGradient', { id, x1: 0, y1: 0, x2, y2 }, defs);
     stops.forEach(([o, c, op = 1]) => xel('stop', { offset: o, 'stop-color': c, 'stop-opacity': op }, g)) };
@@ -8338,7 +8343,6 @@ function xrBuild(s) {
   lg('xPkg', [[0, '#4A525C'], [1, '#2C3239']], 1, 1);
   lg('xCell', [[0, '#2B3138'], [1, '#1B1F24']]);
   lg('xSheen', [[0, '#fff', .13], [.45, '#fff', .02], [1, '#fff', 0]], 1, 1);
-  lg('xFade', [[0, 'var(--x-a)', .38], [1, 'var(--x-a)', 0]]);
   const bl = (id, c) => lg(id, [[0, c, .82], [1, c, .42]]);
   bl('xBatOk', 'var(--x-ok)'); bl('xBatWarn', 'var(--x-warn)'); bl('xBatBad', 'var(--x-bad)');
   rg('xHalo', [[0, 'var(--x-a)', .55], [.55, 'var(--x-a)', .16], [1, 'var(--x-a)', 0]]);
@@ -8346,15 +8350,17 @@ function xrBuild(s) {
 
   // ---- the machine: laptop (hinge + battery), iMac (chin), box desktops (rounder, ports on the back edge) ----
   const kind = XR.kind = machineKindOf(s), box = kind === 'mini' || kind === 'studio' || kind === 'pro', laptop = kind === 'laptop';
-  xel('ellipse', { cx: 382, cy: 300, rx: 196, ry: 13, fill: 'url(#xFloor)' }, svg);
+  const cut = laptop ? 40 : 0;   // the battery row is drawn lower than in the real case, or it would outshine the chip; the case is shorter by as much
+  root.setAttribute('viewBox', `196 -4 372 ${314 - cut * .9}`);
+  xel('ellipse', { cx: 382, cy: 300 - cut * .9, rx: 196, ry: 13, fill: 'url(#xFloor)' }, svg);
   const inner = xel('g', { transform: XR_AT }, svg);
   const R = box ? 54 : 24;
-  xel('rect', { x: 187, y: 92, width: 390, height: 286, rx: R, fill: 'url(#xAlu)', stroke: 'var(--alu-edge)', 'stroke-width': .8 }, inner);
-  xel('rect', { x: 194, y: 99, width: 376, height: 272, rx: R - 6, fill: 'url(#xIn)', stroke: '#000', 'stroke-opacity': .5, 'stroke-width': 1 }, inner);
-  xel('rect', { x: 194.8, y: 99.8, width: 374.4, height: 270.4, rx: R - 7, fill: 'none', stroke: '#fff', 'stroke-opacity': .07 }, inner);
+  xel('rect', { x: 187, y: 92, width: 390, height: 286 - cut, rx: R, fill: 'url(#xAlu)', stroke: 'var(--alu-edge)', 'stroke-width': .8 }, inner);
+  xel('rect', { x: 194, y: 99, width: 376, height: 272 - cut, rx: R - 6, fill: 'url(#xIn)', stroke: '#000', 'stroke-opacity': .5, 'stroke-width': 1 }, inner);
+  xel('rect', { x: 194.8, y: 99.8, width: 374.4, height: 270.4 - cut, rx: R - 7, fill: 'none', stroke: '#fff', 'stroke-opacity': .07 }, inner);
   // screws in the corners
   const c0 = box ? 224 : 207, c1 = 764 - c0;
-  [[c0, 112], [c1, 112], [c0, 358], [c1, 358]].forEach(([cx, cy]) => { xel('circle', { cx, cy, r: 3, fill: '#0D0F11', stroke: '#4A525C', 'stroke-width': .8 }, inner); xel('path', { d: `M${cx - 1.4} ${cy}h2.8M${cx} ${cy - 1.4}v2.8`, stroke: '#6B747E', 'stroke-width': .6 }, inner) });
+  [[c0, 112], [c1, 112], [c0, 358 - cut], [c1, 358 - cut]].forEach(([cx, cy]) => { xel('circle', { cx, cy, r: 3, fill: '#0D0F11', stroke: '#4A525C', 'stroke-width': .8 }, inner); xel('path', { d: `M${cx - 1.4} ${cy}h2.8M${cx} ${cy - 1.4}v2.8`, stroke: '#6B747E', 'stroke-width': .6 }, inner) });
 
   // fans: they turn at the pace of their reading. A MacBook Air has none.
   XR.fans = [];
@@ -8428,94 +8434,32 @@ function xrBuild(s) {
   const bat = xel('g', { 'data-part': 'bat', class: 'xp' }, inner);
   XR.batCells = []; XR.batFill = xel('g', {}, bat);
   if (laptop) for (let i = 0; i < 6; i++) {
-    const x = 207 + i * 59; xel('rect', { x, y: 266, width: 55, height: 82, rx: 7, fill: 'url(#xCell)', stroke: '#414A54', 'stroke-width': .8 }, bat);
-    XR.batCells.push({ x: x + 4, r: xel('rect', { x: x + 4, y: 270, width: 0, height: 74, rx: 4 }, XR.batFill) });
-    xel('rect', { x: x + 1, y: 267, width: 53, height: 34, rx: 6, fill: 'url(#xSheen)', 'pointer-events': 'none' }, bat);
+    const x = 207 + i * 59; xel('rect', { x, y: 266, width: 55, height: 82 - cut, rx: 7, fill: 'url(#xCell)', stroke: '#414A54', 'stroke-width': .8 }, bat);
+    XR.batCells.push({ x: x + 4, r: xel('rect', { x: x + 4, y: 270, width: 0, height: 74 - cut, rx: 4 }, XR.batFill) });
+    xel('rect', { x: x + 1, y: 267, width: 53, height: 18, rx: 6, fill: 'url(#xSheen)', 'pointer-events': 'none' }, bat);
   }
   bat.insertBefore(XR.batFill, bat.lastElementChild);
-  XR.bolt = xel('path', { d: 'M386 288l-17 23h11l-4 17 18-25h-12z', fill: '#fff', stroke: '#15181C', 'stroke-width': 1.6, 'stroke-linejoin': 'round', opacity: 0 }, bat);
+  XR.bolt = xel('path', { d: 'M384 274l-11 15h7l-2.6 11 11.6-16h-7.6z', fill: '#fff', stroke: '#15181C', 'stroke-width': 1.4, 'stroke-linejoin': 'round', opacity: 0 }, bat);
   if (!laptop) {
     xel('rect', { x: box ? 237 : 207, y: 272, width: box ? 290 : 350, height: 66, rx: 10, fill: 'url(#xCell)', stroke: '#414A54', 'stroke-width': .8 }, inner);
     xel('text', { x: 382, y: 310, class: 'xt in plate', 'text-anchor': 'middle' }, inner).textContent = KIND_NAME[kind] || 'Mac';
   }
-  xel('path', { d: `M194 ${99 + R}a${R - 7} ${R - 7} 0 0 1 ${R - 7} ${7 - R}H430L250 371H${194 + R}a${R - 7} ${R - 7} 0 0 1 ${7 - R} ${7 - R}Z`, fill: 'url(#xSheen)', opacity: .35, 'pointer-events': 'none' }, inner);
+  xel('path', { d: `M194 ${99 + R}a${R - 7} ${R - 7} 0 0 1 ${R - 7} ${7 - R}H430L250 ${371 - cut}H${194 + R}a${R - 7} ${R - 7} 0 0 1 ${7 - R} ${7 - R}Z`, fill: 'url(#xSheen)', opacity: .35, 'pointer-events': 'none' }, inner);
 
   // temperatures, pinned where they are measured
   const pin = (x, y, w) => { const g = xel('g', { 'pointer-events': 'none' }, inner); xel('rect', { x, y, width: w, height: 15, rx: 7.5, class: 'tp' }, g); return { g, t: xel('text', { x: x + w / 2, y: y + 10.8, class: 'xt tpt', 'text-anchor': 'middle' }, g) } };
-  XR.pins = { chipC: pin(306, 103, 58), gpuC: pin(400, 103, 58), ssdC: pin(294, 233, 34), bat: laptop && pin(516, 326, 34) };
+  XR.pins = { chipC: pin(306, 103, 58), gpuC: pin(400, 103, 58), ssdC: pin(294, 233, 34), bat: laptop && pin(516, 280, 34) };
 
-  // ---- readouts: [x, y, height, the leader from the readout to its part] ----
-  const co = (part, x, y, H, d, ax, ay, W = 160) => {
-    const g = xel('g', { 'data-part': part, class: 'xp co' }, svg);
-    const line = d && xel('path', { d, fill: 'none', 'stroke-width': 1.1, class: 'lead' }, g), dot = d && xel('circle', { cx: ax, cy: ay, r: 3 }, g);
-    if (PART_CARD[part]) { g.setAttribute('tabindex', 0); g.setAttribute('role', 'button'); PART_CARD[part] !== 'nums' && g.setAttribute('aria-controls', PART_CARD[part]) }
-    const box = xel('rect', { x, y, width: W, height: H, rx: 14, class: 'cbox' }, g), at = xel('g', { transform: `translate(${x + 12} ${y})` }, g);
-    const text = (ty, cls, tx = 0, anchor) => xel('text', { x: tx, y: ty, class: 'xt ' + cls, ...(anchor && { 'text-anchor': anchor }) }, at);
-    return { g, line, dot, box, at, ti: text(22, 'ctitle'), lv: text(22, 'clv', W - 24, 'end'), big: text(49, 'cbig'), viz: xel('g', {}, at) };
-  };
-  XR.co = {
-    cpu: co('cpu', 0, 0, 262, 'M160 149.4H373V145', 373, 145),
-    bat: co('bat', 0, 274, 172, 'M160 296H168V230H229', 229, 230),
-    mac: co('mac', 0, 274, 172),
-    gpu: co('gpu', 176, 318, 128, null, 0, 0, 194),
-    pow: co('pow', 382, 318, 128, null, 0, 0, 194),
-    net: co('net', 604, 0, 134),
-    ram: co('ram', 604, 146, 172, 'M604 240H595V149.4H427V145', 427, 145),
-    ssd: co('ssd', 604, 330, 116, 'M604 386H586V164.7H432', 432, 164.7),
-  };
-  // two air paths between the antenna and the Wi-Fi readout: download in (top), upload out (bottom)
-  const netG = XR.co.net.g, first = netG.firstChild;
-  XR.pDown = xel('path', { d: 'M602 30C545 4 470 -2 418 4', fill: 'none', stroke: 'var(--x-a)', 'stroke-opacity': .5, 'stroke-width': 1.3, 'stroke-dasharray': '2 5' });
-  XR.pUp = xel('path', { d: 'M420 20C480 14 545 22 602 46', fill: 'none', stroke: 'var(--x-b)', 'stroke-opacity': .5, 'stroke-width': 1.3, 'stroke-dasharray': '2 5' });
+  // two air paths between the antenna and the network tiles at the right: download in (top), upload out (bottom)
+  XR.air = xel('g', { 'data-part': 'net', class: 'xp' }, svg);
+  XR.pDown = xel('path', { d: 'M566 12C528 0 470 -3 418 4', fill: 'none', stroke: 'var(--x-a)', 'stroke-opacity': .5, 'stroke-width': 1.3, 'stroke-dasharray': '2 5' });
+  XR.pUp = xel('path', { d: 'M420 20C470 13 522 15 566 26', fill: 'none', stroke: 'var(--x-b)', 'stroke-opacity': .5, 'stroke-width': 1.3, 'stroke-dasharray': '2 5' });
   XR.pkLayer = xel('g');
-  for (const e of [XR.pDown, XR.pUp, XR.pkLayer]) netG.insertBefore(e, first);
+  XR.air.append(XR.pDown, XR.pUp, XR.pkLayer);
   XR.built = true;
 }
 
-/* ---- the charts inside the readouts, 136 wide ---- */
-const xrLine = (a, w, y) => a.map((v, i) => `${i ? 'L' : 'M'}${(i * w / (a.length - 1)).toFixed(1)} ${y(v).toFixed(1)}`).join('');
-/* History as a filled line on a fixed scale, the newest value marked at its end. */
-function xrArea(g, hist, y, h, col, w = 136, max = 100) {
-  const a = (hist || []).slice(-40), at = v => y + h - Math.max(0, Math.min(v, max)) / max * h, end = w - 4;
-  xel('path', { d: `M0 ${y + h}H${w}`, class: 'grid' }, g); xel('path', { d: `M0 ${y}H${w}M0 ${y + h / 2}H${w}`, class: 'grid soft' }, g);
-  if (a.length < 2) return;
-  const d = xrLine(a, end, at);
-  xel('path', { d: `${d}L${end} ${y + h}L0 ${y + h}Z`, fill: col ? col : 'url(#xFade)', opacity: col ? .2 : 1 }, g);
-  xel('path', { d, fill: 'none', stroke: col || 'var(--x-a)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, g);
-  xel('circle', { cx: end, cy: at(a.at(-1)), r: 4, fill: col || 'var(--x-a)', class: 'ring' }, g);
-}
-/* Two rates on one scale: the first rises from the middle line, the second hangs below it. Same colours as the packets in the air. */
-function xrMirror(g, up, down, y, h) {
-  const mid = y + h / 2, a = (up || []).slice(-40), b = (down || []).slice(-40), max = Math.max(20000, ...a, ...b);
-  for (const [v, col, k] of [[a, 'var(--x-a)', -1], [b, 'var(--x-b)', 1]]) {
-    if (v.length < 2) continue;
-    const d = xrLine(v, 136, x => mid + k * (1 + Math.min(x / max, 1) * (h / 2 - 1)));
-    xel('path', { d: `${d}L136 ${mid}L0 ${mid}Z`, fill: col, opacity: .3 }, g);
-    xel('path', { d, fill: 'none', stroke: col, 'stroke-width': 1.6, 'stroke-linejoin': 'round' }, g);
-  }
-  xel('path', { d: `M0 ${mid}H136`, class: 'grid' }, g);
-}
-/* A ring of shares: [[share 0…1, colour]], with a 2 px gap between them and the total in the middle. */
-function xrRing(g, cx, cy, r, w, parts, text) {
-  const C = 2 * Math.PI * r; let at = 0;
-  xel('circle', { cx, cy, r, fill: 'none', class: 'track', 'stroke-width': w }, g);
-  for (const [v, col] of parts) {
-    const len = Math.max(0, Math.min(v, 1 - at)) * C, gap = parts.length > 1 ? 2 : 0;
-    if (len > gap) xel('circle', { cx, cy, r, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-dasharray': `${(len - gap).toFixed(2)} ${C}`, 'stroke-dashoffset': (-at * C).toFixed(2), transform: `rotate(-90 ${cx} ${cy})` }, g);
-    at += Math.max(0, v);
-  }
-  xel('text', { x: cx, y: cy + 6, class: 'xt cmid', 'text-anchor': 'middle' }, g).textContent = text;
-}
-/* One bar per core, all on the same 0–100% scale. */
-/* `full`: cores that macOS keeps busy on purpose (efficiency cores at 100% are normal) get no warning colour. */
-function xrBars(g, loads, y, h, x0 = 0, W = 136, full = false) {
-  const n = loads.length, gap = n > 14 ? 2 : 4, w = (W - (n - 1) * gap) / n;
-  loads.forEach((v, i) => { const x = x0 + i * (w + gap), t = Math.max(1.5, Math.min(v, 100) / 100 * h);
-    xel('rect', { x, y, width: w, height: h, rx: Math.min(3, w / 2), class: 'slot' }, g);
-    xel('rect', { x, y: y + h - t, width: w, height: t, rx: Math.min(3, w / 2, t / 2), fill: v >= 90 && !full ? 'var(--x-warn)' : 'var(--x-a)' }, g) });
-}
 const xrGHz = v => v >= 1000 ? `${nVi(v / 1000, 2)} GHz` : `${Math.round(v)} MHz`, xrW = v => `${nVi(v, 1)} W`;
-const xrFit = (el, str, w) => { el.textContent = str; let t = str; while (t.length > 2 && el.getComputedTextLength() > w) { t = t.slice(0, -1); el.textContent = t.trimEnd() + '…' } };
 
 function xrUpdate(s) {
   if (!XR.built || XR.cores.length !== Math.max(1, s.cores || 0) || XR.kind !== machineKindOf(s)) xrBuild(s);
@@ -8525,9 +8469,9 @@ function xrUpdate(s) {
   const tone = l => l === 'bad' || l === 'warn' ? XC(l) : 'var(--x-a)', edge = l => l === 'bad' || l === 'warn' ? XC(l) : idle;
   const b = s.battery, d = s.disk, n = s.net, w = n?.wifi, off = n?.kind === 'Offline';
   const lv = {
-    cpu: worst(s, ['cpu', 'load', 'chipt'])[1], ram: levelOf(s.pressure ? 'pressure' : 'swap', s) || 'ok',
+    ram: levelOf(s.pressure ? 'pressure' : 'swap', s) || 'ok',
     ssd: d ? worst(s, ['disk', 'smart'])[1] : 'ok', net: !n ? 'ok' : off ? 'bad' : w ? worst(s, ['rssi', 'snr', 'link'])[1] : 'ok',
-    bat: b ? worst(s, ['batt', 'bhealth', 'btemp'])[1] : 'ok', mac: 'ok', gpu: 'ok', pow: 'ok' };
+  };
   // the machine
   const cl = levelOf('cpu', s) || 'ok';
   set(XR.die, { stroke: edge(cl) }); XR.cores.forEach(r => r.setAttribute('fill', tone(cl)));
@@ -8540,139 +8484,82 @@ function xrUpdate(s) {
   XR.arcs.forEach(a => a.setAttribute('stroke', tone(lv.net))); XR.ant.setAttribute('stroke', edge(lv.net));
   XR.arcN = !w ? 0 : Math.min(3, w.bars);
   const dash = n?.kind === 'Ethernet' ? 'none' : '2 5'; set(XR.pDown, { 'stroke-dasharray': dash }); set(XR.pUp, { 'stroke-dasharray': dash });
-  const bl = b && levelOf('batt', s), bt = bl === 'warn' || bl === 'bad' ? XC(bl) : 'var(--x-ok)', bf = `url(#${bl === 'bad' ? 'xBatBad' : bl === 'warn' ? 'xBatWarn' : 'xBatOk'})`;
+  const bl = b && levelOf('batt', s), bf = `url(#${bl === 'bad' ? 'xBatBad' : bl === 'warn' ? 'xBatWarn' : 'xBatOk'})`;
   XR.batCells.forEach((c, i) => set(c.r, { width: 47 * Math.max(0, Math.min(1, (b ? Math.min(b.percent, 100) : 0) / (100 / 6) - i)), fill: bf }));
   XR.bolt.setAttribute('opacity', b?.charging ? 1 : 0);
 
-  const q = s.sensors || {}, heat = (v, lim) => v >= lim + 10 ? 'var(--x-bad)' : v >= lim ? 'var(--x-warn)' : '';
-  const pinSet = (p, v, name, lim) => { if (!p) return; p.g.style.display = v == null ? 'none' : ''; if (v != null) { p.t.textContent = `${name}${Math.round(v)}°`; p.t.style.fill = heat(v, lim) } };
-  pinSet(XR.pins.chipC, q.chipC, 'CPU ', 95); pinSet(XR.pins.gpuC, q.gpuC, 'GPU ', 95); pinSet(XR.pins.ssdC, q.ssdC >= 70 ? q.ssdC : null, '', 70); pinSet(XR.pins.bat, b?.temp >= 40 ? b.temp : null, '', 40);   // these two only when hot
+  const q = s.sensors || {}, heat = (v, lim, bad = lim + 10) => v >= bad ? 'var(--x-bad)' : v >= lim ? 'var(--x-warn)' : '';
+  const pinSet = (p, v, name, ...lim) => { if (!p) return; p.g.style.display = v == null ? 'none' : ''; if (v != null) { p.t.textContent = `${name}${Math.round(v)}°`; p.t.style.fill = heat(v, ...lim) } };
+  pinSet(XR.pins.chipC, q.chipC, 'CPU ', ...XM_HEAT); pinSet(XR.pins.gpuC, q.gpuC, 'GPU ', ...XM_HEAT); pinSet(XR.pins.ssdC, q.ssdC >= 70 ? q.ssdC : null, '', 70); pinSet(XR.pins.bat, b?.temp >= 40 ? b.temp : null, '', 40);   // these two only when hot
   XR.gpuCells.forEach((c, i) => c.setAttribute('opacity', Math.max(.1, Math.min(1, (q.gpu || 0) / 100 * 24 - i)).toFixed(2)));
   XR.fans.forEach((f, i) => { f.rpm = q.fans?.[i] });
-
-  sysStrip(XR.strip, s);
-  // the readouts: a name, one number, one chart. Anything else is in Metrics or the detail card; a reading off its limit gets a line of its own.
-  const open = (k, title, big, sub = '') => {
-    const c = XR.co[k], l = lv[k], bad = l === 'warn' || l === 'bad';
-    c.ti.textContent = title; c.lv.textContent = bad ? LV[l] : ''; c.lv.setAttribute('fill', XC(l));
-    c.big.textContent = big; c.g.style.display = '';
-    c.line?.setAttribute('stroke', bad ? XC(l) : 'var(--x-lead)'); c.dot?.setAttribute('fill', bad ? XC(l) : 'var(--x-lead)');
-    c.box.setAttribute('stroke', bad ? XC(l) : 'transparent');
-    c.g.setAttribute('aria-label', [title, big, sub, bad && LV[l]].filter(Boolean).join(', '));
-    c.viz.replaceChildren(); return c.viz;
-  };
-  const text = (g, x, y, cls, str, col, anchor) => { const t = xel('text', { x, y, class: 'xt ' + cls, ...(anchor && { 'text-anchor': anchor }) }, g); t.textContent = str; if (col) t.style.fill = col; return t };
-  const off2 = k => { const l = levelOf(k, s); return l === 'warn' || l === 'bad' ? XC(l) : '' };
-
-  const note = (g, y, keys) => { const [k, l] = worst(s, keys); if (l === 'warn' || l === 'bad') xrFit(text(g, 0, y, 'csub', '', XC(l)), `${M[k].vi} ${M[k].fmt(M[k].get(s))}`, 136) };
-  const hide = k => { XR.co[k].g.style.display = 'none' };
-
-  let g = open('cpu', 'CPU', pct(s.cpu.total));
-  xrArea(g, s.cpu.history, 68, 72, off2('cpu'));
-  // Efficiency cores first, set apart from the performance cores; without sensors, one row of all cores.
-  const eN = q.eCores?.length || 0, pN = q.pCores?.length || 0;
-  if (eN && pN) { const wE = Math.max(18, Math.round(128 * eN / (eN + pN))); xrBars(g, q.eCores, 160, 68, 0, wE, true); xrBars(g, q.pCores, 160, 68, wE + 10, 126 - wE) }
-  else if (s.coreLoads?.length) xrBars(g, s.coreLoads, 160, 68);
-  note(g, 248, ['load', 'chipt']);
-
-  if (q.gpu == null && q.gpuC == null) hide('gpu');
-  else { g = open('gpu', 'GPU', q.gpu == null ? '…' : pct(q.gpu)); xrArea(g, XH.gpu, 62, 52, 'var(--x-b)', 170) }
-
-  if (q.watts == null) hide('pow');
-  else { g = open('pow', L('Power', 'Điện năng'), xrW(q.watts)); xrArea(g, XH.w, 62, 52, 'var(--x-a)', 170, Math.max(20, ...(XH.w || [])) * 1.1) }
-
-  g = open('ram', L('Memory', 'Bộ nhớ'), '');
-  xrRing(g, 68, 90, 42, 12, [[s.ram.percent / 100, lv.ram === 'ok' ? 'var(--x-a)' : XC(lv.ram)]], pct(s.ram.percent));
-  note(g, 160, [s.pressure ? 'pressure' : 'swap']);
-  XR.co.ram.g.setAttribute('aria-label', `${L('Memory', 'Bộ nhớ')}, ${pct(s.ram.percent)}, ${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`);
-
-  if (d) {
-    g = open('ssd', 'SSD', fmtB(d.free)); text(g, 0, 68, 'csub', L('free', 'còn trống'));
-    xel('rect', { x: 0, y: 82, width: 136, height: 12, rx: 6, class: 'slot' }, g); xel('rect', { x: 0, y: 82, width: 136 * Math.min(d.percent, 100) / 100, height: 12, rx: 6, fill: tone(lv.ssd) }, g);
-    note(g, 109, ['smart']);
-    XR.co.ssd.g.setAttribute('aria-label', L(`SSD, ${fmtB(d.free)} free, ${pct(d.percent)} used`, `SSD, trống ${fmtB(d.free)}, đã dùng ${pct(d.percent)}`));
-  } else hide('ssd');
-
-  g = open('net', n?.kind === 'Ethernet' ? 'Ethernet' : 'Wi-Fi', !n ? '–' : off ? L('Offline', 'Mất mạng') : `↓ ${fmtR(n.rx)}`);
-  if (n && !off) { xrMirror(g, n.rxHist, n.txHist, 58, 56); note(g, 127, ['rssi']) }
-
-  if (b && XR.kind === 'laptop') {
-    g = open('bat', L('Battery', 'Pin'), '');
-    xrRing(g, 68, 90, 42, 12, [[Math.min(b.percent, 100) / 100, bt]], `${b.percent}%`);
-    note(g, 160, ['bhealth', 'btemp']);
-    XR.co.bat.g.setAttribute('aria-label', `${L('Battery', 'Pin')}, ${b.percent}%, ${M.batt.detail(s)}`);
-  } else hide('bat');
-  // desktops: the battery's place shows the heat
-  if (XR.kind === 'laptop' || q.chipC == null) hide('mac');
-  else { g = open('mac', L('CPU temperature', 'Nhiệt độ CPU'), `${Math.round(q.chipC)}°`); xrArea(g, XH.cpuC, 66, 90, heat(q.chipC, 95) || 'var(--x-a)', 136, 110) }
 
   // selection outline follows the open card
   document.querySelectorAll('#xr .xp').forEach(g => g.classList.toggle('sel', !!SYS.card && PART_CARD[g.dataset.part] === SYS.card));
   xrLoop();
 }
 
-/* ---- System › Metrics: the way macmon does it, so a glance is enough: one grid, one kind of chart, name and number on one line ---- */
+/* ---- The numbers at both sides of the Mac: a name, one large number, a chart ---- */
 /* Last two minutes of each sensor. The app keeps them while the panel is closed too, so the charts are full the moment it opens. */
 const XH = {};
 const xhPush = s => Object.assign(XH, s.sensors?.hist);
-/* Which Mac this is, in one line above both views. */
-function sysStrip(g, s) {
-  g.replaceChildren(); const q = s.sensors || {}, e = q.eCores?.length, p = q.pCores?.length, gb = v => Math.round(v / 1073741824) + ' GB';
-  [['Chip', s.chip], ['CPU', L(`${s.cores} cores`, `${s.cores} nhân`) + (e && p ? ` · ${p}P + ${e}E` : '')], [L('Memory', 'Bộ nhớ'), gb(s.ram.total)], ['SSD', s.disk && fmtB(s.disk.total)],
-   [L('System', 'Hệ điều hành'), s.os], [L('Up for', 'Đã chạy'), s.uptime && upFor(s.uptime)]].filter(x => x[1]).forEach(([name, v], i, all) => {
-    const x = 12 + i * 764 / all.length;
-    xel('text', { x, y: 11, class: 'xt csub' }, g).textContent = name; xrFit(xel('text', { x, y: 28, class: 'xt cval' }, g), v, 764 / all.length - 10);
-  });
+/* How hard a part works: 0 normal, 1 busy, 2 strained. Never by colour alone: the number carries a mark too. */
+const XM_LOAD = [60, 85], XM_HEAT = [75, 95], XM_MARK = ['', '△ ', '▲ '], xmLevel = (v, lim) => v >= lim[1] ? 2 : v >= lim[0] ? 1 : 0;
+/* The last two minutes as a filled line, newest at the right edge; the fill keeps a quiet reading in sight. Each stretch takes the colour of its own level, so a strained minute stays in sight. */
+let xmId = 0;
+function xmChart(hist, max, lim) {
+  const n = 60, a = (hist || []).slice(-n), y = v => 38 - Math.min(Math.max(v, 0) / max, 1) * 36, id = 'xl' + (xmId = (xmId + 1) % 100);
+  const d = a.length < 2 ? '' : a.map((v, i) => `${i ? 'L' : 'M'}${((n - a.length + i) * 200 / (n - 1)).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+  const col = lim ? `url(#${id})` : 'var(--g)', stop = (at, c) => `<stop offset="${at / max}" stop-color="var(--${c})"/>`;
+  return `<svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">` +
+    (lim ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y(0)}" x2="0" y2="${y(max)}">${stop(lim[0], 'g')}${stop(lim[0], 'y')}${stop(lim[1], 'y')}${stop(lim[1], 'h')}</linearGradient>` : '') +
+    (d && `<path d="${d}V40H${((n - a.length) * 200 / (n - 1)).toFixed(1)}Z" fill="${col}" opacity=".3"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`) + '</svg>';
 }
-let sysNums = LS.get('dt.sysLook', 'nums') === 'nums';
-function sysViewSet(nums, keep) {
-  sysNums = nums; if (keep) LS.set('dt.sysLook', nums ? 'nums' : 'mac');
-  if (nums && $('#sys').dataset.card) showCard(null);
-  sysViewPaint(); if (SYS.last) nums ? xmPaint(SYS.last) : xrUpdate(SYS.last);
-}
-function sysViewPaint() {
-  const can = !!SYS.last?.sensors, nums = can && sysNums;
-  $('#sysView').hidden = !can; $('#xr').toggleAttribute('hidden', nums); $('#xm').toggleAttribute('hidden', !nums);
-  document.querySelectorAll('#sysView button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'nums') === nums)));
-}
-$('#sysView').onclick = e => { const b = e.target.closest('button'); if (b) sysViewSet(b.dataset.v === 'nums', true) };
-/* One column per reading, newest at the right edge; a column past its limit takes the warning colour. */
-function xmCols(g, hist, y, w, h, max, col, tone) {
-  const n = 60, a = (hist || []).slice(-n), step = w / n;
-  xel('path', { d: `M0 ${y + h}H${w}`, class: 'grid' }, g); xel('path', { d: `M0 ${y}H${w}M0 ${y + h / 2}H${w}`, class: 'grid soft' }, g);
-  const by = {};   // one path per colour: 360 separate marks every two seconds would be waste
-  a.forEach((v, i) => { const t = Math.max(1.5, Math.min(v / max, 1) * h), c = tone?.(v) || col; (by[c] ||= []).push(`M${((n - a.length + i) * step + .7).toFixed(1)} ${(y + h).toFixed(1)}v${-t.toFixed(1)}h${(step - 1.4).toFixed(1)}v${t.toFixed(1)}z`) });
-  for (const c in by) xel('path', { d: by[c].join(''), fill: c }, g);
-}
+/* Left: what computes and what it costs. Right: memory, disk, network (where its dots fly to) and battery. */
 function xmPaint(s) {
-  const svg = $('#xm'), q = s.sensors || {}; svg.replaceChildren(); sysStrip(xel('g', {}, svg), s);
-  const deg = v => `${Math.round(v)}°`, hot = v => v >= 105 ? 'var(--x-bad)' : v >= 95 ? 'var(--x-warn)' : '', tl = 'var(--x-a)'; let slot = 0;
-  const tile = (name, facts, big, hist, max, col, tone, wide) => {
-    const x = (slot % 2) * 388, y = 44 + Math.floor(slot / 2) * 151, W = wide ? 764 : 376; slot += wide ? 2 : 1;
-    facts = facts.filter(Boolean).join(' · ');
-    const g = xel('g', { role: 'img', 'aria-label': [name, big, facts].filter(Boolean).join(', ') }, svg);
-    xel('rect', { x, y, width: W, height: 139, rx: 14, class: 'cbox' }, g);
-    const at = xel('g', { transform: `translate(${x + 14} ${y})` }, g), w = W - 28;
-    const t = xel('text', { x: 0, y: 28, class: 'xt ctitle' }, at); t.textContent = name;
-    xrFit(xel('text', { x: 72, y: 28, class: 'xt csub' }, at), facts, w - 160);
-    const b = xel('text', { x: w, y: 31, class: 'xt cbig', 'text-anchor': 'end' }, at); b.textContent = big; if (tone && hist?.length) b.style.fill = tone(hist.at(-1));
-    xmCols(at, hist, 44, w, 82, max, col, tone);
+  const q = s.sensors, b = s.battery, d = s.disk, n = s.net, split = q?.eCores?.length && q?.pCores?.length, off = !n || n.kind === 'Offline';
+  const says = ['', L('Busy', 'Đang bận'), L('Strained', 'Đang căng')], lvOf = k => ({ warn: 1, bad: 2 })[levelOf(k, s)] || 0, offOf = k => lvOf(k) ? LV[levelOf(k, s)] : '';
+  const top = (h, least) => Math.max(least, ...(h || [])) * 1.05;   // rates and power have no 100%: the tallest reading, but idle stays low
+  const clock = v => !v ? '' : v >= 1000 ? `${nVi(v / 1000, 1)} GHz` : `${Math.round(v)} MHz`;
+  const tile = ({ name, big, lv = 0, more = [], ml = 0, heat, hist, max = 100, lim, level, tip = '', note = '', card = '' }) => {
+    const hl = heat == null ? 0 : xmLevel(heat, XM_HEAT), deg = heat == null ? '' : Math.round(heat) + '°', why = note || says[Math.max(lv, hl)], rest = more.filter(Boolean).join(' · ');
+    return { card, why: [why, tip].filter(Boolean).join(' · '), say: [name, big, deg, rest, tip, why].filter(Boolean).join(', '),
+      html: `<span class="xm-h">${name}<span>${deg && `<span class="l${hl}">${XM_MARK[hl]}${deg}</span>`}${deg && rest && ' · '}${rest && `<span class="l${ml}">${XM_MARK[ml]}${esc(rest)}</span>`}</span></span><span class="xm-v l${lv}">${XM_MARK[lv]}${big}</span>` +
+        (level == null ? xmChart(hist, max, lim) : `<span class="xm-b"><i style="width:${level}%;background:var(--${['g', 'y', 'h'][lv]})"></i></span>`) };
   };
-  const last = a => a?.length ? pct(a.at(-1)) : '…';
-  // A chip that names its cores differently gives no split: one wide tile for all of them.
-  if (q.eCores?.length && q.pCores?.length) {
-    tile('E-CPU', [q.eMHz && xrGHz(q.eMHz)], last(XH.e), XH.e, 100, tl);
-    tile('P-CPU', [q.pMHz && xrGHz(q.pMHz)], last(XH.p), XH.p, 100, tl);
-  } else tile('CPU', [], pct(s.cpu.total), s.cpu.history, 100, tl, null, true);
-  tile('GPU', [q.gpuMHz && xrGHz(q.gpuMHz)], q.gpu == null ? '…' : pct(q.gpu), XH.gpu, 100, 'var(--x-b)');
-  tile(L('Memory', 'Bộ nhớ'), [`${nVi(s.ram.used / 1073741824, 1)} / ${Math.round(s.ram.total / 1073741824)} GB`, s.swap && `swap ${fmtG(s.swap.used)}`], pct(s.ram.percent), XH.ram, 100, tl);
-  tile(L('Power', 'Điện năng'), [q.cpuW != null && `CPU ${xrW(q.cpuW)}`, q.gpuW != null && `GPU ${xrW(q.gpuW)}`], q.watts == null ? '…' : xrW(q.watts), XH.w, Math.max(20, ...(XH.w || [])) * 1.05, tl);
-  const fan = Math.max(0, ...(q.fans || []));
-  tile(L('Heat', 'Nhiệt độ'), [q.gpuC != null && `GPU ${deg(q.gpuC)}`, q.ssdC >= 70 && `SSD ${deg(q.ssdC)}`, q.fans?.length && (fan < 1 ? L('fans resting', 'quạt nghỉ') : L(`fans ${nInt(fan)} rpm`, `quạt ${nInt(fan)} rpm`))], q.chipC == null ? '…' : deg(q.chipC), XH.cpuC, 110, tl, hot);
+  const load = (name, v, hist, o) => tile({ name, big: v == null ? '…' : pct(v), lv: v == null ? 0 : xmLevel(v, XM_LOAD), hist, lim: XM_LOAD, ...o });
+  const ram = load('RAM', s.ram.percent, q ? XH.ram : null, { more: [s.swap && `swap ${nVi(s.swap.used / 1073741824, s.swap.used >= 10737418240 ? 0 : 1)} GB`], card: 'cRam', ...(q ? {} : { level: Math.min(s.ram.percent, 100) }) });
+  const fan = Math.max(0, ...(q?.fans || [])), watt = (k, v) => v != null && `${k} ${xrW(v)}`, io = d?.readHist?.map((v, i) => v + (d.writeHist?.[i] || 0));
+  const mac = [split ? `${q.pCores.length}P + ${q.eCores.length}E` : L(`${s.cores} cores`, `${s.cores} nhân`), Math.round(s.ram.total / 1073741824) + ' GB', d && `SSD ${fmtB(d.total)}`, s.os, s.uptime && L('up ', 'đã chạy ') + upFor(s.uptime)];
+  $('#xm').innerHTML = `<b>${esc(s.chip || '')}</b> · ${esc(mac.filter(Boolean).join(' · '))}`;
+  const [left, right] = document.querySelectorAll('#xb .xm-c');
+  // A chip that names its cores differently gives no split: one number for all of them. A Mac without sensors has no GPU and power.
+  xmPut(left, [
+    ...(split ? [load('E-CPU', XH.e?.at(-1), XH.e, { more: [clock(q.eMHz)], card: 'cCpu' }), load('P-CPU', XH.p?.at(-1), XH.p, { heat: q.chipC, more: [clock(q.pMHz)], card: 'cCpu' })]
+      : [load('CPU', s.cpu.total, s.cpu.history, { heat: q?.chipC, card: 'cCpu' })]),
+    q && load('GPU', q.gpu, XH.gpu, { heat: q.gpuC, more: [clock(q.gpuMHz)] }),
+    q && tile({ name: L('Power', 'Điện'), big: q.watts == null ? '–' : xrW(q.watts), more: [q.fans?.length && (fan < 1 ? L('fans off', 'quạt nghỉ') : `${nInt(fan)} rpm`)], hist: XH.w, max: top(XH.w, 20),
+      tip: [watt('CPU', q.cpuW), watt('GPU', q.gpuW), watt('ANE', q.aneW)].filter(Boolean).join(' · ') }),
+    !q && ram].filter(Boolean));
+  xmPut(right, [
+    q && ram,
+    d && tile({ name: 'SSD', big: fmtR(d.read + d.write), more: [L(`${pct(d.percent)} full`, `đầy ${pct(d.percent)}`)], ml: lvOf('disk'), note: offOf('disk'), hist: io, max: top(io, 1e6), card: 'cDisk' }),
+    off ? tile({ name: L('Network', 'Mạng'), big: L('Offline', 'Mất mạng'), lv: 2, note: LV.bad, hist: [], card: 'cNet' })
+      : tile({ name: n.kind === 'Ethernet' ? 'Ethernet' : L('Network', 'Mạng'), big: `↓ ${fmtR(n.rx)}`, more: [`↑ ${fmtR(n.tx)}`], hist: n.rxHist, max: top(n.rxHist, 1e5), card: 'cNet' }),
+    b && tile({ name: L('Battery', 'Pin'), big: `${b.percent}%`, lv: lvOf('batt'), note: offOf('batt'), level: Math.min(b.percent, 100), more: [b.charging ? L('charging', 'đang sạc') : b.onAC ? L('plugged in', 'cắm điện') : b.minutes && upFor(b.minutes * 60)], card: 'cBat' })].filter(Boolean));
+}
+/* Tiles stay the same elements from one reading to the next, so keyboard focus and the pointer stay on them. */
+function xmPut(box, tiles) {
+  const sig = tiles.map(t => t.card).join();
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    box.innerHTML = tiles.map(t => t.card ? `<button type="button" class="xm-t" aria-controls="${t.card}" aria-expanded="${SYS.card === t.card}"></button>` : '<div class="xm-t" role="img"></div>').join('');
+  }
+  box.querySelectorAll('.xm-t').forEach((el, i) => { const t = tiles[i]; el.innerHTML = t.html; el.setAttribute('aria-label', t.say); el.title = t.why });
 }
 
 /* One animation loop for everything; it stops while the System tab is hidden or the panel is closed. */
-const xrVisible = () => XR.built && !$('#xr').hasAttribute('hidden') && document.body.dataset.tab === 'sys' && !document.hidden;
+const xrVisible = () => XR.built && document.body.dataset.tab === 'sys' && !document.hidden;
 function xrLoop() { if (!XR.raf && xrVisible()) { XR.last = performance.now(); XR.raf = requestAnimationFrame(xrFrame) } }
 document.addEventListener('visibilitychange', xrLoop);
 const rateSpeed = (bps, lo = 200) => bps < lo ? 0 : Math.min(1, Math.log10(bps / lo) / 4); // 0…1 from ~200 B/s to ~2 MB/s
@@ -8735,7 +8622,7 @@ function xrFrame(now) {
   // battery: gentle breathing while charging
   XR.batFill.setAttribute('opacity', s.battery?.charging && !still ? (.8 + .2 * Math.sin(t * 2.4)).toFixed(2) : 1);
 
-  XR.raf = requestAnimationFrame(xrFrame);
+  XR.raf = setTimeout(requestAnimationFrame, 60, xrFrame)   /* about 15 frames a second: every frame redraws the whole Mac, and the page is often left open */;
 }
 
 /* ---------- render ---------- */
@@ -8853,8 +8740,7 @@ window.setStats = s => {
   SYS_ALERT.bad = bads.length; SYS_ALERT.warn = warns.length; sysRail();
   homePaint();
 
-  xhPush(s); sysViewPaint();
-  sysNums && s.sensors ? xmPaint(s) : xrUpdate(s);
+  xhPush(s); xmPaint(s); xrUpdate(s);
 
   // Keep an open explanation live.
   if (SYS.open) {

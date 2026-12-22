@@ -1668,5 +1668,22 @@ do {
     check([Emote.snore, .dots, .coffee, .burp, .sun].allSatisfy { Emote.all.contains($0) }, "emoji phase 3")
 }
 
+// Models used most
+do {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000), day = 86400.0
+    var l: [ModelUse] = []
+    for _ in 0..<3 { l = ModelUse.add("a", name: "A", to: l, now: t0) }
+    l = ModelUse.add("b", name: "B", to: l, now: t0)
+    check(ModelUse.top(l, without: "", now: t0).map(\.pick) == ["a", "b"], "hỏi nhiều hơn đứng trước")
+    check(ModelUse.top(l, without: "a", now: t0).map(\.pick) == ["b"], "không nhắc model đang dùng")
+    check(abs(l.first { $0.pick == "a" }!.worth(t0 + 14 * day) - 1.5) < 0.001, "hai tuần thì còn một nửa")
+    for _ in 0..<2 { l = ModelUse.add("b", name: "B2", to: l, now: t0 + 28 * day) }
+    check(ModelUse.top(l, without: "", now: t0 + 28 * day).first?.pick == "b", "thói quen mới vượt thói quen cũ")
+    check(l.filter { $0.pick == "b" }.count == 1 && l.contains { $0.name == "B2" }, "mỗi model một dòng, tên mới nhất")
+    for i in 0..<30 { l = ModelUse.add("m\(i)", name: "M", to: l, now: t0 + 29 * day) }
+    check(l.count == 20, "giữ 20 model")
+    check((try? JSONDecoder().decode([ModelUse].self, from: JSONEncoder().encode(l))) == l, "lưu rồi đọc lại như cũ")
+}
+
 print("Buddy: \(passed) đúng, \(failed) sai")
 exit(failed == 0 ? 0 : 1)

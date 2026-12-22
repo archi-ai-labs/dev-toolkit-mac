@@ -196,7 +196,7 @@ final class GlassPopover: NSPopover {
 /// Solid when Reduce Transparency is on.
 final class SmokedGlass: NSView {
     static let tint = NSColor(srgbRed: 30 / 255, green: 36 / 255, blue: 42 / 255, alpha: 1)
-    static let cover: CGFloat = 0.8
+    static let cover: CGFloat = 0.9
 
     init(_ frame: NSRect, radius: CGFloat) {
         super.init(frame: frame)

@@ -400,7 +400,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                     if now - self.sensorHistAt > 30 { self.sensorHist = [:] }
                     self.sensorHistAt = now
                     func mean(_ a: [Double]) -> Double? { a.isEmpty ? nil : a.reduce(0, +) / Double(a.count) }
-                    for (k, v) in ["e": mean(r.eCores), "p": mean(r.pCores), "gpu": r.gpu, "w": r.watts, "cpuC": r.chipC, "ram": self.memory?.usedPercent] {
+                    for (k, v) in ["e": mean(r.eCores), "p": mean(r.pCores), "gpu": r.gpu, "w": r.watts, "cpuW": r.cpuW, "gpuW": r.gpuW, "aneW": r.aneW, "cpuC": r.chipC,
+                                   "ram": self.memory?.usedPercent] {
                         if let v { self.sensorHist[k] = ((self.sensorHist[k] ?? []) + [v]).suffix(60) }
                     }
                 }

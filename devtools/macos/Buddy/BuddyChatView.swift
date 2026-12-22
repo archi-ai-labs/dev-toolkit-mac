@@ -1043,6 +1043,8 @@ struct IconButton: View {
 
 /// A row that drifts left slowly and comes round again, when it is wider than its room. Held still under the pointer and with
 /// Reduce Motion, where it scrolls by hand instead. The second copy is only for the eye.
+/// While it drifts, Core Animation slides a picture of it (`Sliding`); held, the real row stands at the same place and takes the
+/// clicks. Redrawing the row for every frame cost a quarter of a core for as long as the chat was open.
 private struct Drifting<Content: View>: View {
     var gap: CGFloat
     /// Points a second: slow enough to read.
@@ -1074,10 +1076,14 @@ private struct Drifting<Content: View>: View {
         Group {
             if moves {
                 Group {
-                    if stopped {
-                        row(at: frozen ?? Date())   // no timeline at all: even a paused one kept redrawing
+                    if stopped || hovering {
+                        row(at: frozen ?? heldAt ?? Date())
                     } else {
-                        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: hovering)) { ctx in row(at: heldAt ?? ctx.date) }
+                        Color.clear.frame(maxWidth: .infinity).frame(height: tall).overlay {
+                            Sliding(content: HStack(spacing: gap) { content(); content().accessibilityHidden(true) }.fixedSize(),
+                                    size: CGSize(width: one * 2 + gap, height: tall), lap: one + gap, speed: speed, since: start.addingTimeInterval(held), inset: Self.edge)
+                        }
+                        .contentShape(Rectangle())   // the whole lane notices the pointer, gaps too
                     }
                 }
                 .onChange(of: stopped) { _, s in
@@ -1097,4 +1103,51 @@ private struct Drifting<Content: View>: View {
             hovering = h
         }
     }
+}
+
+/// The drifting row as one layer moved by Core Animation: nothing is laid out or drawn between two frames.
+private struct Sliding<Content: View>: NSViewRepresentable {
+    var content: Content, size: CGSize
+    /// Points until the second copy stands where the first began.
+    var lap: CGFloat, speed: CGFloat
+    /// When the row stood at its start: the same clock as `Drifting.row(at:)`, so holding it does not make it jump.
+    var since: Date
+    var inset: CGFloat
+
+    final class Host: NSView {
+        private let inner: NSHostingView<Content>
+        private var run: (lap: CGFloat, speed: CGFloat, since: Date)?
+        init(_ content: Content) {
+            inner = NSHostingView(rootView: content)
+            super.init(frame: .zero)
+            wantsLayer = true
+            inner.sizingOptions = []
+            addSubview(inner)
+        }
+        required init?(coder: NSCoder) { fatalError() }
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }   // the pointer brings the real row, which takes the click
+        func show(_ s: Sliding) {
+            inner.rootView = s.content
+            let f = NSRect(origin: NSPoint(x: s.inset, y: 0), size: s.size)
+            if inner.frame != f { inner.frame = f }
+            guard run?.lap != s.lap || run?.speed != s.speed || run?.since != s.since else { return }
+            run = (s.lap, s.speed, s.since); slide()
+        }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); slide() }
+        private func slide() {
+            guard window != nil, let run, run.lap > 0, let layer = inner.layer else { return }
+            let a = CABasicAnimation(keyPath: "transform.translation.x")
+            a.fromValue = 0; a.toValue = -run.lap; a.duration = Double(run.lap / run.speed)
+            a.repeatCount = .infinity; a.isRemovedOnCompletion = false
+            let gone = Date().timeIntervalSince(run.since).truncatingRemainder(dividingBy: a.duration)
+            a.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - gone
+            a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+            layer.add(a, forKey: "slide")
+        }
+    }
+
+    func makeNSView(context: Context) -> Host { Host(content) }
+    func updateNSView(_ v: Host, context: Context) { v.show(self) }
+    func sizeThatFits(_ p: ProposedViewSize, nsView: Host, context: Context) -> CGSize? { p.replacingUnspecifiedDimensions() }
 }

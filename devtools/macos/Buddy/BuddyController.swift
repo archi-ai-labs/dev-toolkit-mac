@@ -33,6 +33,11 @@ enum BuddySettings {
     /// The model last used with each connection.
     static func lastModel(_ id: String) -> String? { d.string(forKey: "buddy.model." + id).flatMap { $0.isEmpty ? nil : $0 } }
     static func setLastModel(_ m: String?, _ id: String) { d.set(m ?? "", forKey: "buddy.model." + id) }
+    /// The models asked, and how often (see ModelUse).
+    static var modelsUsed: [ModelUse] {
+        get { d.data(forKey: "buddy.modelsUsed").flatMap { try? JSONDecoder().decode([ModelUse].self, from: $0) } ?? [] }
+        set { d.set(try? JSONEncoder().encode(newValue), forKey: "buddy.modelsUsed") }
+    }
     static var look: BuddyLook {
         get {
             let tint = d.integer(forKey: "buddy.tint")
@@ -370,6 +375,7 @@ enum BuddySettings {
         missed = nil
         for i in lines.indices where lines[i].again { lines[i].again = false }
         say(.me, text)
+        if !(provider is OfflineProvider) { BuddySettings.modelsUsed = ModelUse.add(provider.pick, name: modelName, to: BuddySettings.modelsUsed) }
         busy = true; onMood(.thinking, nil)
         work = Task {
             // A task while chatting with another AI: Claude plans it, with the Claude key from the Vault.
@@ -874,6 +880,15 @@ enum BuddySettings {
         case is LocalProvider: choose(provider: LocalProvider(model: id).pick)
         default: break
         }
+    }
+
+    /// Up to four other models the person asks most, from every connection that can answer now.
+    var often: [(use: ModelUse, by: Connection)] {
+        let l = ModelUse.top(BuddySettings.modelsUsed, without: provider.pick).compactMap { u -> (use: ModelUse, by: Connection)? in
+            let p = ChatProviders.find(u.pick), c = Connection.of(p)
+            return p.pick == u.pick && status(c).ok ? (u, c) : nil
+        }
+        return Array(l.prefix(4))
     }
 
     /// Asks the tools what they have: Claude Code's sign-in, Antigravity's and Cursor's models. In the background.

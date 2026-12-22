@@ -58,7 +58,7 @@ enum BuddyTheme: String, CaseIterable {
             mine: Color(red: 0.04, green: 0.42, blue: 0.85), mineInk: .white, theirs: nil, name: Color(white: 0.96), solid: Color(red: 0.14, green: 0.15, blue: 0.19))
         // Smoked glass, Graphite and Watch dial: the numbers of design-review/2026-12-22-quiet-luxury-options.html, as in index.html.
         case .smoke: Palette(
-            surface: Self.rgb(0x1E242A).opacity(0.8), card: .white.opacity(0.12), body: .black.opacity(0.18), pill: .white.opacity(0.08),
+            surface: Self.rgb(0x1E242A).opacity(0.9), card: .white.opacity(0.12), body: .black.opacity(0.18), pill: .white.opacity(0.08),
             line: .white.opacity(0.14), ink: .white, quiet: Self.rgb(0xD6DBE0), warn: Self.rgb(0xFFD684),
             ok: Self.rgb(0xB0F2CB), accent: Self.rgb(0xF1F2F0), fill: Self.rgb(0xF1F2F0), onFill: Self.rgb(0x16181B),
             mine: .white.opacity(0.15), mineInk: .white, theirs: nil, name: .white, solid: Self.rgb(0x2A3138))
