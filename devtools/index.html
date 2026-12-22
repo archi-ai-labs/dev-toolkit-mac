@@ -339,6 +339,10 @@ body[data-tab=vault] #vault{display:flex}
 .vault-side{margin:0 0 10px}.vault-side .n{font:600 10.5px var(--mono);color:var(--mute);margin-left:2px}
 .vault-pub-help{display:none}#vault[data-side=public] .vault-pub-help{display:block}#vault[data-side=public] .vault-help:not(.vault-pub-help){display:none}
 .vault-row .sub .val{font:500 11px var(--mono);color:var(--ink)}
+#vault .vault-full{grid-column:1/-1;margin:0 4px 4px 0;padding:10px 12px;max-height:240px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);
+  font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;cursor:text}
+#vault .vault-full:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.vault-row .show[aria-expanded=true] .i{transform:rotate(180deg)}
 .vault-row .act{display:flex;align-items:center;gap:4px}
 .vault-row .star{color:var(--ann);border-color:color-mix(in srgb,var(--ann) 55%,var(--line))}
 .vault-row .star .i{color:var(--ann)}
@@ -1362,7 +1366,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 #set-lab .krow2[hidden],#set-lab .set-choice[hidden]{display:none}
 #set-lab .set-choice{margin-top:8px}
 #set-lab:not([data-sub]) .kblk[data-lab],#set-lab[data-sub] .kblk:not([data-lab]){display:none}
-#set-lab[data-sub=look] .kblk[data-lab]:not([data-lab=look]),#set-lab[data-sub=strip] .kblk[data-lab]:not([data-lab=strip]),#set-lab[data-sub=remind] .kblk[data-lab]:not([data-lab=remind]),#set-lab[data-sub=chat] .kblk[data-lab]:not([data-lab=chat]),#set-lab[data-sub=task] .kblk[data-lab]:not([data-lab=task]){display:none}
+#set-lab[data-sub=cast] .kblk[data-lab]:not([data-lab=cast]),#set-lab[data-sub=look] .kblk[data-lab]:not([data-lab=look]),#set-lab[data-sub=strip] .kblk[data-lab]:not([data-lab=strip]),#set-lab[data-sub=remind] .kblk[data-lab]:not([data-lab=remind]),#set-lab[data-sub=chat] .kblk[data-lab]:not([data-lab=chat]),#set-lab[data-sub=task] .kblk[data-lab]:not([data-lab=task]){display:none}
 #set-lab .lab-back{display:none;align-items:center;gap:12px;padding:14px 0 4px}
 #set-lab[data-sub] .lab-back{display:flex}
 #set-lab .lab-back h2{margin:0}
@@ -1393,6 +1397,23 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 #set-lab .lab-mem li{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;border:1px solid var(--line);border-radius:var(--r-ctrl);font-size:13px}
 #set-lab .lab-mem li span{flex:1;min-width:0;overflow-wrap:anywhere}
 #set-lab .lab-mem li.none{border-style:dashed;color:var(--mute);padding:8px 10px}
+#set-lab .lab-cast li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 10px 10px 12px;align-items:center}
+#set-lab .lab-cast li.on{border-color:var(--ink)}
+#set-lab .lab-cast b{font-weight:600;overflow-wrap:anywhere}
+#set-lab .lab-cast p{margin:0;font-size:12px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#set-lab .lab-cast .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#set-lab .lab-cast .acts .gap{flex:1}
+#castAdd{margin-top:10px}
+#castUndo{margin-top:8px}
+.ai-dlg.cast{width:min(600px,calc(100vw - 32px));padding-bottom:0}
+.ai-dlg.cast .inp{font:13px/1.5 var(--sans,inherit)}
+.ai-dlg.cast textarea.inp{display:block;resize:vertical}
+.ai-dlg.cast .cnt{margin:4px 0 0;font-size:12px;color:var(--mute)}
+.ai-dlg.cast .cnt.near{color:var(--ann)}
+.ai-dlg.cast .cnt.over{color:var(--bad);font-weight:600}
+.ai-dlg.cast .ai-dlg-acts{position:sticky;bottom:0;align-items:center;margin:12px -16px 0;padding:10px 16px 14px;background:inherit;border-top:1px solid var(--rule)}
+.ai-dlg.cast .ai-dlg-acts .help{margin:0;flex:1}
+#set-lab #labInstr{field-sizing:content;min-height:84px;max-height:260px}
 #set-lab .set-choice button[aria-disabled=true]{opacity:.5;cursor:default}
 #set-lab .looks{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}
 #set-lab .looks.tints{grid-template-columns:repeat(4,minmax(0,120px));margin-top:8px}
@@ -2212,6 +2233,30 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   </div>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hl-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--rule)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--mute)" stroke-width="1.8"/></pattern></defs></svg>
+<div class="ai-back" id="castBack" hidden>
+  <div class="ai-dlg cast" id="castDlg" role="dialog" aria-modal="true" aria-labelledby="castTitle">
+    <h2 id="castTitle" data-no-tr></h2>
+    <form id="castForm" novalidate>
+      <label class="lab" for="castName">Name</label>
+      <input class="inp" id="castName" required aria-required="true" autocomplete="off" spellcheck="false" placeholder="e.g. Careful editor" aria-describedby="castNameN">
+      <p class="cnt" id="castNameN" data-no-tr hidden></p>
+      <label class="lab" for="castPersonality">Personality</label>
+      <textarea class="inp" id="castPersonality" rows="2" spellcheck="false" placeholder="e.g. Warm, brief, asks before guessing" aria-describedby="castPersonalityN"></textarea>
+      <p class="cnt" id="castPersonalityN" data-no-tr hidden></p>
+      <label class="lab" for="castJob">Job</label>
+      <textarea class="inp" id="castJob" rows="2" spellcheck="false" placeholder="e.g. Edit my posts: shorter sentences, no clichés" aria-describedby="castJobN"></textarea>
+      <p class="cnt" id="castJobN" data-no-tr hidden></p>
+      <label class="lab" for="castPrompt">Prompt</label>
+      <textarea class="inp" id="castPrompt" rows="8" spellcheck="false" placeholder="e.g. When I paste a draft, first say in one sentence what it is about…" aria-describedby="castPromptN"></textarea>
+      <p class="cnt" id="castPromptN" data-no-tr hidden></p>
+      <div class="ai-dlg-acts">
+        <p class="help" id="castHint" role="status" data-no-tr></p>
+        <button type="button" class="btn" id="castCancel">Cancel</button>
+        <button type="submit" class="btn pri" id="castSave">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
 <div class="ai-back" id="aiAskBack" hidden>
   <div class="ai-dlg" id="aiAsk" role="alertdialog" aria-modal="true" aria-labelledby="aiAskTitle" aria-describedby="aiAskBody">
     <h2 id="aiAskTitle"></h2>
@@ -2328,6 +2373,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     </div>
     <div class="kblk lab-nav" id="labNav">
       <button type="button" class="lab-go" data-go="look"><span class="kt">Character and look</span><span class="kfx">character, color, size, windows</span><span class="lab-ch" aria-hidden="true">›</span></button>
+      <button type="button" class="lab-go" data-go="cast"><span class="kt">Saved characters</span><span class="kfx">prompt, personality, job</span><span class="lab-ch" aria-hidden="true">›</span></button>
       <button type="button" class="lab-go" data-go="strip"><span class="kt">Strip of numbers</span><span class="kfx">beside the buddy</span><span class="lab-ch" aria-hidden="true">›</span></button>
       <button type="button" class="lab-go" data-go="remind"><span class="kt">Reminders and liveliness</span><span class="kfx">what it says, how often, ports</span><span class="lab-ch" aria-hidden="true">›</span></button>
       <button type="button" class="lab-go" data-go="chat"><span class="kt">What the chat knows</span><span class="kfx">readings, instructions, memory</span><span class="lab-ch" aria-hidden="true">›</span></button>
@@ -2350,6 +2396,12 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <h2 id="labThemesH">Look of its windows</h2>
       <p class="us-note">The chat, the strip, the bubble and the right-click panel. Also in the panel: right-click the buddy, then Look.</p>
       <div class="themes models" id="labThemes" role="radiogroup" aria-labelledby="labThemesH" data-no-tr></div>
+    </div>
+    <div class="kblk" data-lab="cast">
+      <p class="us-note" data-keep>Give the buddy a character: who it is, how it talks and what it does. The one in use goes with every question in the chat. Copy gives you the whole prompt for another AI, such as Claude Code.</p>
+      <ul class="lab-mem lab-cast" id="castList" aria-labelledby="labSubH" data-no-tr></ul>
+      <button type="button" class="btn sm pri" id="castAdd"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add character…</button>
+      <p class="us-note" id="castUndo" role="status" data-no-tr hidden></p>
     </div>
     <div class="kblk" data-lab="strip">
       <h2>Information beside the buddy</h2>
@@ -2826,6 +2878,16 @@ const VI_STATIC = {
   "a button under the answer; nothing changes until you press it": "hiện nút dưới câu trả lời; bạn bấm thì mới đổi",
   "Keep the chat": "Giữ cuộc trò chuyện",
   "on this Mac only; switching it off deletes what was kept": "chỉ lưu trên máy này; tắt đi là xoá phần đã lưu",
+  "Saved characters": "Nhân vật đã lưu",
+  "prompt, personality, job": "prompt, tính cách, công việc",
+  "Give the buddy a character: who it is, how it talks and what it does. The one in use goes with every question in the chat. Copy gives you the whole prompt for another AI, such as Claude Code.": "Cho buddy một nhân vật: là ai, nói năng thế nào, làm việc gì. Nhân vật đang dùng được gửi kèm mọi câu hỏi trong chat. Nút Chép lấy trọn prompt để dán vào AI khác, như Claude Code.",
+  "Add character…": "Thêm nhân vật…",
+  "Personality": "Tính cách",
+  "Job": "Công việc",
+  "e.g. Careful editor": "VD: Biên tập viên kỹ tính",
+  "e.g. Warm, brief, asks before guessing": "VD: Ấm áp, nói gọn, hỏi lại thay vì đoán",
+  "e.g. Edit my posts: shorter sentences, no clichés": "VD: Sửa bài viết của tôi: câu ngắn hơn, bỏ sáo ngữ",
+  "e.g. When I paste a draft, first say in one sentence what it is about…": "VD: Khi tôi dán bản nháp, trước hết nói trong một câu bài viết về điều gì…",
   "Instructions for every answer": "Lời dặn cho mọi câu trả lời",
   "e.g. Answer briefly. I write iOS apps in Swift.": "VD: Trả lời ngắn gọn. Tôi viết app iOS bằng Swift.",
   "Questions at hand": "Câu soạn sẵn",
@@ -3959,6 +4021,8 @@ async function vaultLoad() {
   vaultPaint();
 }
 async function vaultSend(m) { try { vaultItems = await vaultBridge().postMessage(m) } catch {} vaultPaint() }
+/* A public value too long for one line (a key, a certificate, a whole prompt): the row says how long it is, and opens to show all of it. */
+const vaultLong = e => e.value.length > 48 || e.value.includes('\n'), vaultOpen = new Set();
 function vaultResetFilters() { $('#vaultQ').value = ''; vaultKinds.clear() }
 /* Items passing the search and the given kinds (empty = any kind). */
 function vaultMatch(kinds) {
@@ -3996,11 +4060,12 @@ function vaultPaint() {
   const day = ms => ms ? new Date(ms).toLocaleDateString(LOC, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
   const rows = list => list.map(e => `<li class="vault-row" data-name="${esc(e.name)}">
       <span class="tx"><span class="l1"><span class="nm" title="${esc(e.name)}">${esc(e.name)}</span><span class="kds">${e.pub ? '' : e.kinds.map(vaultKd).join('')}</span></span>
-        <span class="sub" title="${esc(e.pub ? e.value : e.note)}">${e.pub ? `<span class="val">${esc(e.value)}</span>${e.note ? ' · ' + esc(e.note) : ''}` : esc([e.note, e.modified && L('Edited ', 'Sửa ') + day(e.modified)].filter(Boolean).join(' · '))}</span></span>
-      <span class="act"><button class="btn sm pri" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy', 'Chép')}</button>
+        <span class="sub" title="${esc(e.pub ? vaultLong(e) ? '' : e.value : e.note)}">${e.pub && vaultLong(e) ? `${esc([L(`${e.value.length.toLocaleString(LOC)} characters`, `${e.value.length.toLocaleString(LOC)} ký tự`), e.note].filter(Boolean).join(' · '))} · <span class="val">${esc(e.value.slice(0, 160))}</span>` : e.pub ? `<span class="val">${esc(e.value)}</span>${e.note ? ' · ' + esc(e.note) : ''}` : esc([e.note, e.modified && L('Edited ', 'Sửa ') + day(e.modified)].filter(Boolean).join(' · '))}</span></span>
+      <span class="act">${e.pub && vaultLong(e) ? `<button class="btn sm icon-only show" type="button" data-act="show" aria-expanded="${vaultOpen.has(e.name)}" aria-label="${L('Whole value of', 'Xem hết giá trị')} ${esc(e.name)}" title="${vaultOpen.has(e.name) ? L('Show less', 'Thu gọn') : L('Show all of it', 'Xem hết')}"><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg></button>` : ''}
+        <button class="btn sm pri" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy', 'Chép')}</button>
         <button class="btn sm icon-only star${e.star ? ' on' : ''}" type="button" data-act="star" aria-pressed="${e.star ? 'true' : 'false'}" aria-label="${e.star ? L('Remove star from', 'Bỏ sao') : L('Star', 'Gắn sao')} ${esc(e.name)}"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
         <button class="btn sm icon-only" type="button" data-act="edit" aria-label="${L('Edit', 'Sửa')} ${esc(e.name)}" title="${e.pub ? L('Edit value or note', 'Sửa giá trị hoặc ghi chú') : L('Edit type, note or value', 'Sửa loại, ghi chú hoặc giá trị')}"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button>
-        <button class="btn sm icon-only" type="button" data-act="remove" aria-label="${L('Delete', 'Xoá')} ${esc(e.name)}" title="${L('Delete', 'Xoá')}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></span></li>`).join('');
+        <button class="btn sm icon-only" type="button" data-act="remove" aria-label="${L('Delete', 'Xoá')} ${esc(e.name)}" title="${L('Delete', 'Xoá')}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></span>${e.pub && vaultLong(e) && vaultOpen.has(e.name) ? `<pre class="vault-full" tabindex="0" aria-label="${esc(e.name)}">${esc(e.value)}</pre>` : ''}</li>`).join('');
   const addPub = `<button class="btn sm" type="button" data-act="add-public"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>${L('Add public key…', 'Thêm public key…')}</button>`;
   $('#vaultList').innerHTML = shown.length ? rows(shown)
     : side.length ? `<li class="vault-empty">${L('No matches.', 'Không mục nào khớp.')}<br><button class="btn sm" type="button" data-act="reset">${L('Show all', 'Xem tất cả')}</button></li>`
@@ -4113,10 +4178,18 @@ $('#vaultList').addEventListener('click', e => {
   if (b.dataset.act === 'add') return vaultSend({ add: true });
   if (b.dataset.act === 'add-public') return vaultSend({ add: 'public' });
   if (b.dataset.act === 'reset') { vaultResetFilters(); vaultPaint(); return $('#vaultQ').focus() }
-  const name = b.closest('.vault-row')?.dataset.name; if (name) vaultSend({ [b.dataset.act]: name });
+  const name = b.closest('.vault-row')?.dataset.name; if (!name) return;
+  if (b.dataset.act === 'show') {
+    vaultOpen.has(name) ? vaultOpen.delete(name) : vaultOpen.add(name);
+    vaultPaint();
+    const row = $(`#vaultList [data-name="${CSS.escape(name)}"]`);
+    row?.scrollIntoView({ block: 'nearest' });
+    return row?.querySelector('.show').focus({ preventScroll: true });
+  }
+  vaultSend({ [b.dataset.act]: name });
 });
 $('#vaultList').addEventListener('dblclick', e => {
-  if (e.target.closest('.act, button')) return;
+  if (e.target.closest('.act, button, .vault-full')) return;   // a double click there picks a word
   const name = e.target.closest('.vault-row')?.dataset.name;
   if (name) vaultSend({ copy: name });
 });
@@ -9506,6 +9579,7 @@ function labMind(x) {
   for (const [id, on] of [['#buddyKnowsMac', x.knowsMac], ['#buddyChanges', x.changes], ['#buddyKeepChat', x.keepChat]]) $(id).setAttribute('aria-checked', String(!!on));
   if (document.activeElement !== $('#labInstr')) $('#labInstr').value = x.instructions;
   if (document.activeElement !== $('#labPresets')) $('#labPresets').value = x.presets.join('\n');
+  castPaint(x);
   $('#labInstr').maxLength = x.longest;
   labCount(x.longest);
   $('#labMem').innerHTML = x.memory.length
@@ -9530,6 +9604,98 @@ function labCount(most) {
   const n = $('#labInstr').value.length;
   $('#labInstrCount').textContent = L(`${n}/${most} characters. Sent with each question.`, `${n}/${most} ký tự. Gửi kèm mỗi câu hỏi.`);
 }
+/* Saved characters: name, personality, job and prompt. One plays in the chat at a time. Written in a dialog; saving over
+   one, or deleting it, is done at once with an Undo under the list. */
+let castData = { personas: [], persona: '', personaLimits: { most: 30, name: 60, trait: 600, prompt: 8000 } }, castAt = null, castFrom = null, castTimer = 0;
+const CAST = { name: '#castName', personality: '#castPersonality', job: '#castJob', prompt: '#castPrompt' };
+const castMost = k => castData.personaLimits[k === 'name' || k === 'prompt' ? k : 'trait'];
+function castPaint(x) {
+  if (!x.personas) return;
+  castData = x;
+  const held = document.activeElement?.closest('#castList') && { id: document.activeElement.closest('li').dataset.id, act: document.activeElement.dataset.cast };
+  $('#castList').innerHTML = x.personas.length ? x.personas.map(p => {
+    const on = p.id === x.persona, n = esc(p.name);
+    return `<li data-id="${esc(p.id)}"${on ? ' class="on"' : ''}><b>${n}</b>${on ? `<span class="gstat" data-s="on">✓ ${esc(L('In use', 'Đang dùng'))}</span>` : '<span></span>'}
+      ${p.job || p.personality ? `<p style="grid-column:1/-1">${esc([p.job, p.personality].filter(Boolean).join(' · '))}</p>` : `<p style="grid-column:1/-1">${esc(p.prompt.slice(0, 200))}</p>`}
+      <div class="acts"><button type="button" class="btn sm" data-cast="use" aria-label="${esc(on ? L(`Stop using ${p.name}`, `Thôi dùng ${p.name}`) : L(`Use ${p.name}`, `Dùng ${p.name}`))}">${esc(on ? L('Stop using', 'Thôi dùng') : L('Use', 'Dùng'))}</button>
+        <button type="button" class="btn sm" data-cast="copy" aria-label="${esc(L(`Copy the prompt of ${p.name}`, `Chép prompt của ${p.name}`))}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${esc(L('Copy prompt', 'Chép prompt'))}</button><span class="gap"></span>
+        <button type="button" class="btn sm icon-only" data-cast="edit" aria-label="${esc(L(`Edit ${p.name}`, `Sửa ${p.name}`))}" title="${esc(L('Edit', 'Sửa'))}"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+        <button type="button" class="btn sm icon-only" data-cast="remove" aria-label="${esc(L(`Delete ${p.name}`, `Xoá ${p.name}`))}" title="${esc(L('Delete', 'Xoá'))}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>`;
+  }).join('') : `<li class="none"><p>${esc(L('No characters yet. Add one with its name and a prompt.', 'Chưa có nhân vật nào. Thêm một nhân vật với tên và prompt.'))}</p></li>`;
+  if (held) ($(`#castList [data-id="${CSS.escape(held.id)}"] [data-cast="${held.act}"]`) || $('#castAdd')).focus();
+}
+const castPlain = p => ({ id: p.id, name: p.name, personality: p.personality, job: p.job, prompt: p.prompt });
+function castUndo(text, back) {
+  const u = $('#castUndo'); u.hidden = false;
+  u.innerHTML = `${esc(text)} <button type="button" class="btn sm" id="castBackBtn">${esc(L('Undo', 'Hoàn tác'))}</button>`;
+  $('#castBackBtn').onclick = async () => { clearTimeout(castTimer); u.hidden = true; $('#castAdd').focus(); await back() };
+  clearTimeout(castTimer); castTimer = setTimeout(() => { u.hidden = true }, 8000);
+}
+$('#castList').onclick = async e => {
+  const b = e.target.closest('[data-cast]'), p = b && castData.personas.find(p => p.id === b.closest('li').dataset.id); if (!p) return;
+  const on = p.id === castData.persona;
+  if (b.dataset.cast === 'copy') return copy(p.whole, L('the prompt', 'prompt') + ' ' + p.name);
+  if (b.dataset.cast === 'edit') return castOpen(p, b);
+  if (b.dataset.cast === 'use') return appSend({ buddyPersonaUse: on ? '' : p.id });
+  await appSend({ buddyPersonaDelete: p.id });
+  castUndo(L(`Deleted “${p.name}”.`, `Đã xoá “${p.name}”.`), async () => { await appSend({ buddyPersonaSave: castPlain(p) }); if (on) await appSend({ buddyPersonaUse: p.id }) });
+};
+const castRead = () => Object.fromEntries(Object.entries(CAST).map(([k, id]) => [k, $(id).value.trim()]));
+const castDirty = () => !!castAt && Object.entries(castRead()).some(([k, v]) => v !== (castAt[k] || '').trim());
+/* Counts show from 75% of the limit. Past it, what was typed stays and saving waits. */
+function castCheck() {
+  let over = false;
+  for (const [k, id] of Object.entries(CAST)) {
+    const left = castMost(k) - $(id).value.trim().length, n = $(id + 'N');
+    n.hidden = left > castMost(k) / 4; n.className = 'cnt' + (left < 0 ? ' over' : left < castMost(k) / 10 ? ' near' : '');
+    n.textContent = left < 0 ? L(`${nVi(-left)} characters too many`, `Dài quá ${nVi(-left)} ký tự`) : L(`${nVi(left)} characters left`, `Còn ${nVi(left)} ký tự`);
+    $(id).setAttribute('aria-invalid', String(left < 0)); over ||= left < 0;
+  }
+  const v = castRead(), miss = !v.name ? L('Needs a name.', 'Cần có tên.') : !(v.personality || v.job || v.prompt) ? L('Fill in at least one of personality, job or prompt.', 'Điền ít nhất một trong tính cách, công việc, prompt.')
+    : over ? L('Shorten the part marked above.', 'Rút ngắn phần được đánh dấu ở trên.') : '';
+  $('#castHint').textContent = miss; $('#castSave').disabled = !!miss;
+}
+function castOpen(p, from) {
+  castAt = p ? castPlain(p) : { id: '', name: '', personality: '', job: '', prompt: '' }; castFrom = from;
+  $('#castTitle').textContent = p ? L(`Edit ${p.name}`, `Sửa ${p.name}`) : L('Add a character', 'Thêm nhân vật');
+  for (const [k, id] of Object.entries(CAST)) { $(id).value = castAt[k]; $(id).style.height = '' }
+  $('#castBack').hidden = false; $('#castDlg').scrollTop = 0; castCheck(); $('#castName').focus();
+}
+function castClose() {
+  const id = castAt?.id; castAt = null; $('#castBack').hidden = true;
+  (castFrom?.isConnected ? castFrom : (id && $(`#castList [data-id="${CSS.escape(id)}"] [data-cast=edit]`)) || $('#castAdd')).focus();
+}
+function castLeave() {
+  if (!castDirty()) return castClose();
+  aiAsk({ title: L('Discard what you wrote?', 'Bỏ phần vừa viết?'), body: L('This character has changes that are not saved.', 'Nhân vật này có thay đổi chưa lưu.'),
+    go: L('Discard changes', 'Bỏ thay đổi'), danger: true, back: $('#castName'), run: castClose });
+}
+$('#castAdd').onclick = e => {
+  if (castData.personas.length >= castData.personaLimits.most) return toast(L(`Up to ${castData.personaLimits.most} characters. Delete one first.`, `Tối đa ${castData.personaLimits.most} nhân vật. Xoá bớt một nhân vật trước.`));
+  castOpen(null, e.currentTarget);
+};
+$('#castCancel').onclick = castLeave;
+$('#castForm').addEventListener('input', castCheck);
+$('#castForm').onsubmit = async e => {
+  e.preventDefault(); castCheck(); if ($('#castSave').disabled) return;
+  const was = castAt.id ? castAt : null, now = { id: castAt.id || 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ...castRead() };
+  if (was && !castDirty()) return castClose();
+  $('#castSave').disabled = true;
+  await appSend({ buddyPersonaSave: now });
+  const kept = castData.personas.find(p => p.id === now.id);
+  if (!kept || Object.keys(CAST).some(k => k !== 'name' && kept[k] !== now[k])) { castCheck(); $('#castHint').textContent = L('Not saved. Try again.', 'Chưa lưu được. Thử lại.'); return }
+  castClose();
+  if (was) castUndo(L(`Saved “${kept.name}”.`, `Đã lưu “${kept.name}”.`), () => appSend({ buddyPersonaSave: was })); else toast(L(`Saved “${kept.name}”.`, `Đã lưu “${kept.name}”.`));
+};
+document.addEventListener('keydown', e => {
+  if ($('#castBack').hidden || !$('#aiAskBack').hidden || e.defaultPrevented) return;
+  if (e.key === 'Escape') { e.preventDefault(); return castLeave() }
+  if (e.key === 'Enter' && e.metaKey) { e.preventDefault(); return $('#castForm').requestSubmit() }
+  if (e.key !== 'Tab') return;
+  const items = [...$('#castDlg').querySelectorAll('button, input, textarea')].filter(el => !el.disabled), first = items[0], last = items.at(-1);
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+});
 let labForgot = null, labForgotTimer = 0;
 const labTyping = {};
 /* One timer per box; leaving the box saves at once, so switching boxes or pressing a button never drops an edit. */

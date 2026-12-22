@@ -19,6 +19,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   During a call a card beside the buddy shows whether your microphone is on, with a bar that moves
   with your voice, and lets you turn it off or hang up.
 - Pings, calls and missed calls stay in the conversation for 7 days, like messages.
+- **Saved characters** for the buddy (Settings › Experiments): a name, a personality, a job and a prompt
+  each. The one in use plays in the chat; **Copy prompt** gives the whole text for another AI. A project
+  coordinator is there to start with.
+- Public items in the Vault take long text: the box has many lines, and a long value opens in full.
 
 ### Safety
 

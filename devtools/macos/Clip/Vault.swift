@@ -475,10 +475,12 @@ final class VaultController {
         let nameField = NSTextField(string: editing ?? form.name)
         nameField.placeholderString = pub ? L("e.g. TRON_MAIN_ADDR", "VD: TRON_MAIN_ADDR") : L("e.g. GITHUB_TOKEN", "VD: GITHUB_TOKEN")
         nameField.isEnabled = editing == nil
-        // Secret: a hidden field. Public: nothing to hide, so a plain field showing the value.
-        let valueField: NSTextField = pub ? NSTextField(string: form.value ?? "") : NSSecureTextField(string: form.value ?? "")   // kept when the dialog comes back after an error
-        valueField.placeholderString = pub ? L("Public key, wallet address, account id…", "Public key, địa chỉ ví, mã tài khoản…")
-            : editing == nil ? L("Paste the value, or click Use clipboard", "Dán giá trị, hoặc bấm Dùng clipboard") : L("Leave empty to keep the old value", "Để trống: giữ giá trị cũ")
+        // Secret: a hidden field. Public: nothing to hide, and it may be a whole prompt or certificate, so a box of a
+        // fixed height that wraps, scrolls and keeps line breaks. Both keep the value when the dialog comes back after an error.
+        let valueBox = pub ? LongValueBox(form.value ?? "", label: L("Value", "Giá trị")) : nil
+        let secretField = NSSecureTextField(string: form.value ?? "")
+        let valueField: NSView = valueBox ?? secretField
+        secretField.placeholderString = editing == nil ? L("Paste the value, or click Use clipboard", "Dán giá trị, hoặc bấm Dùng clipboard") : L("Leave empty to keep the old value", "Để trống: giữ giá trị cũ")
         // Kinds (secrets only): one checkbox each, several allowed. None ticked when saving → guessed from the name (GITHUB_TOKEN → Token).
         let boxes = VaultKind.allCases.map { kind -> NSButton in
             let b = NSButton(checkboxWithTitle: kind.label, target: nil, action: nil)
@@ -501,13 +503,16 @@ final class VaultController {
         stack.setCustomSpacing(10, after: nameField)
         if !pub { stack.setCustomSpacing(10, after: kindGrid) }
         stack.setCustomSpacing(10, after: valueField)
-        stack.frame = NSRect(x: 0, y: 0, width: 340, height: pub ? 150 : 226)
-        for f in [nameField, valueField, noteField] { f.widthAnchor.constraint(equalToConstant: 340).isActive = true }
+        let width: CGFloat = pub ? 460 : 340
+        for f in [nameField, valueField, noteField] as [NSView] { f.widthAnchor.constraint(equalToConstant: width).isActive = true }
+        // As tall as what is in it, so nothing spills over the buttons.
+        stack.frame = NSRect(x: 0, y: 0, width: width, height: stack.fittingSize.height)
         alert.accessoryView = stack
         alert.addButton(withTitle: L("Save", "Lưu"))
         alert.addButton(withTitle: L("Cancel", "Huỷ"))
         alert.addButton(withTitle: L("Use clipboard", "Dùng clipboard"))
-        alert.window.initialFirstResponder = editing == nil ? nameField : valueField
+        alert.window.initialFirstResponder = editing == nil ? nameField : (valueBox?.text ?? secretField)
+        if let valueBox { nameField.nextKeyView = valueBox.text; valueBox.text.nextKeyView = noteField }
 
         let response = alert.runModal()
         guard response != .alertSecondButtonReturn else { return nil }
@@ -522,7 +527,7 @@ final class VaultController {
             }
             out.value = text.trimmingCharacters(in: .newlines)
         } else {
-            let text = valueField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = (valueBox?.text.string ?? secretField.stringValue).trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty && editing != nil && !isPublic { out.keepValue = true; return out }
             if text.isEmpty { self.alert(L("No value yet", "Chưa có giá trị"), L("Paste the value into the Value field, or click Use clipboard.", "Dán giá trị vào ô Giá trị, hoặc bấm Dùng clipboard.")); return out }
             out.value = text
@@ -553,6 +558,49 @@ final class VaultController {
         a.messageText = title
         a.informativeText = message
         a.runModal()
+    }
+}
+
+/// The Value box for public items: plain text of any length, wrapped, scrolling inside a fixed height.
+/// Return starts a new line; Tab and Shift-Tab move between the fields, as in the one-line ones.
+final class LongValueBox: NSScrollView, NSTextViewDelegate {
+    static let height: CGFloat = 150
+    let text = NSTextView()
+
+    init(_ value: String, label: String) {
+        super.init(frame: NSRect(x: 0, y: 0, width: 460, height: Self.height))
+        borderType = .bezelBorder
+        hasVerticalScroller = true
+        autohidesScrollers = true
+        text.frame = NSRect(origin: .zero, size: contentSize)
+        text.autoresizingMask = .width
+        text.isVerticallyResizable = true
+        text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        text.textContainer?.widthTracksTextView = true
+        text.textContainerInset = NSSize(width: 2, height: 4)
+        text.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        text.isRichText = false
+        text.allowsUndo = true
+        // A key or a prompt is kept letter for letter.
+        text.isAutomaticQuoteSubstitutionEnabled = false
+        text.isAutomaticDashSubstitutionEnabled = false
+        text.isAutomaticTextReplacementEnabled = false
+        text.isAutomaticSpellingCorrectionEnabled = false
+        text.isContinuousSpellCheckingEnabled = false
+        text.setAccessibilityLabel(label)
+        text.string = value
+        text.delegate = self
+        documentView = text
+        heightAnchor.constraint(equalToConstant: Self.height).isActive = true
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
+        switch command {
+        case #selector(NSResponder.insertTab(_:)): view.window?.selectNextKeyView(nil); return true
+        case #selector(NSResponder.insertBacktab(_:)): view.window?.selectPreviousKeyView(nil); return true
+        default: return false
+        }
     }
 }
 
