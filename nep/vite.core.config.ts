@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   publicDir: false,
   build: {
-    outDir: '../devtools/macos/Nep',
+    outDir: '../devtools/macos/Habits',
     emptyOutDir: false,
     target: 'es2022',
     minify: false,
@@ -15,7 +15,7 @@ export default defineConfig({
       entry: 'src/core/nepCore.ts',
       name: 'NepCore',
       formats: ['iife'],
-      fileName: () => 'nep-core.js',
+      fileName: () => 'habit-core.js',
     },
   },
 });

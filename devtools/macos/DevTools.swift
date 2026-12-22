@@ -343,10 +343,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The NOW tab: now/public/popover.html in its own web view, laid over the content area right of the rail.
     /// Created on first use, emptied (about:blank) whenever it is hidden so nothing polls while unseen.
     var nowWeb: WKWebView?
-    /// The Habits tab (Nep/NepTab.swift): Nếp's screens over the content area, beside the rail and the column.
-    lazy var nepTab = NepTab()
-    let nepViewBridge = NepViewBridge()
-    let nepTodayBridge = NepTodayBridge()
+    /// The Habits tab (Habits/HabitTab.swift): the habit screens over the content area, beside the rail and the column.
+    lazy var habitTab = HabitTab()
+    let habitViewBridge = HabitViewBridge()
+    let habitTodayBridge = HabitTodayBridge()
     static let railWidth: CGFloat = 56
     /// The page's second column (index.html: `grid-template-columns:56px 160px …`). The NOW view sits right of both.
     static let subnavWidth: CGFloat = 160
@@ -436,8 +436,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
-        ucc.addScriptMessageHandler(nepViewBridge, contentWorld: .page, name: "nepview")
-        ucc.addScriptMessageHandler(nepTodayBridge, contentWorld: .page, name: "habits")
+        ucc.addScriptMessageHandler(habitViewBridge, contentWorld: .page, name: "habitview")
+        ucc.addScriptMessageHandler(habitTodayBridge, contentWorld: .page, name: "habits")
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
         ucc.addScriptMessageHandler(youtubeBridge, contentWorld: .page, name: "youtube")
         ucc.addScriptMessageHandler(CommandBridge(), contentWorld: .page, name: "cmd")
@@ -520,9 +520,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         fillPopover()
         nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
-        nepViewBridge.onOpen = { [weak self] in self?.openNepTab() ?? false }
-        nepViewBridge.onClose = { [weak self] in self?.nepTab.close() }
-        nepTodayBridge.onAsk = { [weak self] words in
+        habitViewBridge.onOpen = { [weak self] in self?.openHabitTab() ?? false }
+        habitViewBridge.onClose = { [weak self] in self?.habitTab.close() }
+        habitTodayBridge.onAsk = { [weak self] words in
             guard let self, self.buddy.openChat(with: words) else { return false }
             self.closePopover(reason: "buddy")
             return true
@@ -758,7 +758,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func popoverDidClose(_ n: Notification) {
         logPopoverClose()
         closeNowView()
-        nepTab.close()
+        habitTab.close()
         web.evaluateJavaScript("window.nowPanelShown && nowPanelShown(false)")
         sleepPanelSoon()
     }
@@ -904,7 +904,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         old.navigationDelegate = nil
         nowGen += 1
         nowWeb?.removeFromSuperview(); nowWeb = nil
-        nepTab.close()
+        habitTab.close()
         popover.delegate = nil
         popover.contentViewController = nil
         popover = NSPopover()
@@ -967,11 +967,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }, completionHandler: then)
     }
 
-    /// The Habits tab covers the content area right of the rail and the column, header included: Nếp draws its own.
-    func openNepTab() -> Bool {
+    /// The Habits tab covers the content area right of the rail and the column, header included: the habit screens draw their own.
+    func openHabitTab() -> Bool {
         guard let box = popover.contentViewController?.view else { return false }
         let left = Self.railWidth + Self.subnavWidth
-        return nepTab.open(in: box, frame: NSRect(x: left, y: 0, width: box.bounds.width - left, height: box.bounds.height), above: web)
+        return habitTab.open(in: box, frame: NSRect(x: left, y: 0, width: box.bounds.width - left, height: box.bounds.height), above: web)
     }
 
     func makeNowWeb() -> WKWebView {
@@ -1631,7 +1631,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                          "at: (document.elementFromPoint(500, 200)?.outerHTML || '').slice(0, 120), scroll: document.getElementById('content').scrollTop })"
                 w.evaluateJavaScript(js) { r, e in
                     print("probe-tab:", r ?? e as Any, "· now view:", self.nowWeb.map { $0.isHidden ? "hidden" : "shown" } ?? "none",
-                          "· habits view:", self.nepTab.web.map { $0.isHidden ? "hidden" : "shown \($0.url?.absoluteString ?? "-")" } ?? "none")
+                          "· habits view:", self.habitTab.web.map { $0.isHidden ? "hidden" : "shown \($0.url?.absoluteString ?? "-")" } ?? "none")
                     // The Habits tab draws in its own view over the page: that is the picture to keep, and the page
                     // (rail and column) goes beside it as <png>-panel.png.
                     func save(_ v: WKWebView, _ path: String?, then: @escaping () -> Void) {
@@ -1643,8 +1643,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                             then()
                         }
                     }
-                    if tab == "nep", let nep = self.nepTab.web {
-                        save(nep, png) { save(w, png?.replacingOccurrences(of: ".png", with: "-panel.png")) { exit(0) } }
+                    if tab == "habits", let page = self.habitTab.web {
+                        save(page, png) { save(w, png?.replacingOccurrences(of: ".png", with: "-panel.png")) { exit(0) } }
                     } else {
                         save(w, png) { exit(0) }
                     }
@@ -1663,7 +1663,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if u.host == "buddy" { DispatchQueue.main.async { [self] in MainActor.assumeIsolated { buddy.done(u) } }; return }
         // devtools://work-mode: Settings › Work mode.
         if u.host == "work-mode" { DispatchQueue.main.async { [self] in openWorkSettings() }; return }
-        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "nep"][u.host ?? ""] ?? "ts"
+        let tab = ["json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "habits", "today": "habittoday", "week": "habitweek"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
             if loaded { switchTab(tab) } else { pendingTab = tab }
             show(via: "url")

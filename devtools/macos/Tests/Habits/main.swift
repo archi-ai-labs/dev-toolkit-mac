@@ -1,32 +1,32 @@
 import Foundation
 
-// Nếp in Dev Buddy (Nep/): the real nep-core.js in JavaScriptCore, a temp folder for the file, a pinned clock.
-// Usage: run-nep-tests path/to/nep-core.js
+// The habits in Dev Buddy (Habits/): the real habit-core.js in JavaScriptCore, a temp folder for the file, a pinned clock.
+// Usage: run-habit-tests path/to/habit-core.js
 
 var failed = 0, passed = 0
 func check(_ ok: Bool, _ what: String) { if ok { passed += 1 } else { failed += 1; print("FAIL \(what)") } }
 
-let scriptPath = CommandLine.arguments.dropFirst().first ?? "Nep/nep-core.js"
+let scriptPath = CommandLine.arguments.dropFirst().first ?? "Habits/habit-core.js"
 guard let script = try? String(contentsOfFile: scriptPath, encoding: .utf8) else { print("no \(scriptPath)"); exit(1) }
 var n = 0
-let makeCore = { NepCore(script: script, uuid: { n += 1; return String(format: "00000000-0000-4000-8000-%012d", n) }) }
-guard let core = makeCore() else { print("FAIL nep-core.js does not load"); exit(1) }
+let makeCore = { HabitCore(script: script, uuid: { n += 1; return String(format: "00000000-0000-4000-8000-%012d", n) }) }
+guard let core = makeCore() else { print("FAIL habit-core.js does not load"); exit(1) }
 
 let now = "2026-12-20T14:00:00.000Z"
 let pinned = ISO8601DateFormatter().date(from: "2026-12-20T14:00:00Z")!
 
 // The core
-check(NepCore(script: "var x = ;") == nil, "a broken script gives no core")
-check(NepCore(script: "var NepCore = {}") == nil, "a script without run gives no core")
+check(HabitCore(script: "var x = ;") == nil, "a broken script gives no core")
+check(HabitCore(script: "var HabitCore = {}") == nil, "a script without run gives no core")
 check(core.commandNames.contains("createHabitFromDraft") && core.commandNames.contains("logDay"), "commands are listed")
-guard let demo = core.demo(now: now).body.flatMap(nepDocument) else { print("FAIL demo"); exit(1) }
+guard let demo = core.demo(now: now).body.flatMap(habitDocument) else { print("FAIL demo"); exit(1) }
 let habits = core.today(demo, now: now).body?["habits"] as? [[String: Any]] ?? []
 check(!habits.isEmpty, "the demo day has habits")
 check(habits.contains { $0["text"] as? String == "Mở sách, đọc 1 trang" && $0["after"] as? String == "Pha cà phê" }, "a habit says what it follows")
 let reading = (core.identities(demo, now: now).body?["identities"] as? [[String: Any]] ?? []).first { $0["statement"] as? String == "đọc sách" }
 check(reading?["total"] as? Int == 38, "an identity counts its votes")
 // The chat's view of today, read from the real core: what HabitDone and the offline answer work on.
-let todays = habits.compactMap(HabitToday.init(nep:))
+let todays = habits.compactMap(HabitToday.init(core:))
 check(todays.count == habits.count && todays.first { $0.text == "Mở sách, đọc 1 trang" }?.after == "Pha cà phê", "today() reads into HabitToday")
 check(HabitDone.match("đọc sách rồi nhé", habits: todays)?.text == "Mở sách, đọc 1 trang", "a habit done is found among the real demo habits")
 if let h = HabitDone.match("đọc sách rồi nhé", habits: todays), case .ok(let body) = core.offer(demo, offer: HabitDone.offer(h), lang: "vi", now: now) {
@@ -48,21 +48,21 @@ if case .failed(let code, _) = core.load("{\"schemaVersion\":999}") { check(code
 // The store
 let fm = FileManager.default
 func tempDir() -> URL {
-    let d = fm.temporaryDirectory.appendingPathComponent("nep-tests-\(UUID().uuidString)", isDirectory: true)
+    let d = fm.temporaryDirectory.appendingPathComponent("habit-tests-\(UUID().uuidString)", isDirectory: true)
     try! fm.createDirectory(at: d, withIntermediateDirectories: true)
     return d
 }
 
 do {
     let dir = tempDir()
-    let store = NepStore(core: core, directory: dir, clock: { pinned })
+    let store = HabitStore(core: core, directory: dir, clock: { pinned })
     check(store.state == .ready, "no file: a new, empty store")
     check(!fm.fileExists(atPath: store.url.path), "nothing is written before a change")
     check(store.apply("upsertIdentity", input: ["statement": "chạy bộ"], undoLabel: "Thêm") == .changed, "a change is applied")
     check(fm.fileExists(atPath: store.url.path), "a change is saved")
     let perms = (try? fm.attributesOfItem(atPath: store.url.path)[.posixPermissions] as? Int) ?? 0
     check(perms == 0o600, "the file is only the user's")
-    let reopened = NepStore(core: core, directory: dir, clock: { pinned })
+    let reopened = HabitStore(core: core, directory: dir, clock: { pinned })
     check(reopened.document == store.document, "the saved document reads back the same")
     check(store.revertUndo(), "the labelled change can be undone")
     check((store.identities().body?["identities"] as? [Any])?.isEmpty == true, "undo takes the identity away")
@@ -74,7 +74,7 @@ do {
     let dir = tempDir()
     let file = dir.appendingPathComponent("nep.json")
     try! "not json".write(to: file, atomically: true, encoding: .utf8)
-    let store = NepStore(core: core, directory: dir, clock: { pinned })
+    let store = HabitStore(core: core, directory: dir, clock: { pinned })
     if case .readOnly = store.state { check(true, "") } else { check(false, "a damaged file opens read-only") }
     if case .refused = store.apply("upsertIdentity", input: ["statement": "x"]) { check(true, "") } else { check(false, "read-only refuses changes") }
     check((try? String(contentsOf: file, encoding: .utf8)) == "not json", "a damaged file is never overwritten")
@@ -83,7 +83,7 @@ do {
 do {
     let dir = tempDir()
     try! demo.write(to: dir.appendingPathComponent("nep.json"), atomically: true, encoding: .utf8)
-    let store = NepStore(core: core, directory: dir, clock: { pinned })
+    let store = HabitStore(core: core, directory: dir, clock: { pinned })
     let id = habits[0]["id"] as! String
     let rev = { (try? JSONSerialization.jsonObject(with: Data(store.document.utf8)) as? [String: Any])?["rev"] as? Int ?? -1 }
     let r0 = rev()
@@ -95,7 +95,7 @@ do {
 // The chat: context, an offer's button words, and carrying it out when pressed
 do {
     let dir = tempDir()
-    let store = NepStore(core: core, directory: dir, clock: { pinned })
+    let store = HabitStore(core: core, directory: dir, clock: { pinned })
     check(store.chatContext()?.contains("No identities and no habits yet.") == true, "an empty store tells the chat so")
     let new = #"{"do":"new","identity":"khỏe mạnh","text":"Vươn vai","after":"Push code xong","where":"bàn làm việc"}"#
     if case .success(let title) = store.preview(offer: new, lang: "vi") {
@@ -116,28 +116,28 @@ do {
 // The Habits tab: the same file through the keys the web app uses
 do {
     let dir = tempDir()
-    let store = NepStore(core: core, directory: dir, clock: { pinned })
+    let store = HabitStore(core: core, directory: dir, clock: { pinned })
     var told: [Int64] = []
     store.onChange = { told.append($0) }
-    check(store.value(NepStore.documentKey) == nil && store.keys(prefix: "nep:").isEmpty, "a first run has no document for the tab")
+    check(store.value(HabitStore.documentKey) == nil && store.keys(prefix: "nep:").isEmpty, "a first run has no document for the tab")
     try? store.setValue("nep:draft", "{\"x\":1}")
     check(store.value("nep:draft") == "{\"x\":1}" && store.keys(prefix: "nep:draft") == ["nep:draft"], "other keys are kept")
-    check(NepStore(core: core, directory: dir, clock: { pinned }).value("nep:draft") == "{\"x\":1}", "other keys survive a restart")
+    check(HabitStore(core: core, directory: dir, clock: { pinned }).value("nep:draft") == "{\"x\":1}", "other keys survive a restart")
     // The tab writes the demo document as the person's own: it is checked and becomes the store's document
-    do { try store.setValue(NepStore.documentKey, demo); check(true, "") } catch { check(false, "the tab can write a valid document") }
-    check(store.value(NepStore.documentKey) != nil && store.keys(prefix: "nep:data").contains(NepStore.documentKey), "the document is the tab's once written")
+    do { try store.setValue(HabitStore.documentKey, demo); check(true, "") } catch { check(false, "the tab can write a valid document") }
+    check(store.value(HabitStore.documentKey) != nil && store.keys(prefix: "nep:data").contains(HabitStore.documentKey), "the document is the tab's once written")
     check(store.chatContext()?.contains("đọc sách") == true, "the chat reads what the tab wrote")
     check(told.isEmpty, "a write from the tab is not told back to it")
     // The chat changes it: the tab is told the new rev, and an older write from the tab is refused
     let before = store.document
     check(store.accept(offer: #"{"do":"pause","habit":"Mở sách, đọc 1 trang"}"#, lang: "vi") == .changed, "the chat changes the same document")
-    check(told == [NepStore.rev(of: store.document)!], "the tab is told the chat's rev")
-    do { try store.setValue(NepStore.documentKey, before); check(false, "an older write from the tab is refused") }
-    catch let r as NepRefusal { check(r.code == "STALE", "the tab's older write is refused as stale") } catch { check(false, "stale") }
+    check(told == [HabitStore.rev(of: store.document)!], "the tab is told the chat's rev")
+    do { try store.setValue(HabitStore.documentKey, before); check(false, "an older write from the tab is refused") }
+    catch let r as HabitRefusal { check(r.code == "STALE", "the tab's older write is refused as stale") } catch { check(false, "stale") }
     check(told.count == 2, "a refused write tells the tab to read again")
-    do { try store.setValue(NepStore.documentKey, "not json"); check(false, "a broken document is refused") } catch { check(true, "") }
-    try? store.removeValue(NepStore.documentKey)
-    check(store.value(NepStore.documentKey) != nil, "the tab never deletes the document")
+    do { try store.setValue(HabitStore.documentKey, "not json"); check(false, "a broken document is refused") } catch { check(true, "") }
+    try? store.removeValue(HabitStore.documentKey)
+    check(store.value(HabitStore.documentKey) != nil, "the tab never deletes the document")
     try? store.removeValue("nep:draft")
     check(store.value("nep:draft") == nil, "other keys can be removed")
 }
@@ -146,7 +146,7 @@ do {
 do {
     let dir = tempDir()
     try! demo.write(to: dir.appendingPathComponent("nep.json"), atomically: true, encoding: .utf8)
-    let store = NepStore(core: core, directory: dir, clock: { pinned })
+    let store = HabitStore(core: core, directory: dir, clock: { pinned })
     let first = (store.today().body?["habits"] as? [[String: Any]])?.first { $0["today"] as? String == "pending" }
     guard let id = first?["id"] as? String else { check(false, "a habit waits today"); exit(1) }
     func state() -> (today: String?, week: [String]) {
@@ -168,12 +168,12 @@ do {
 // The tab's files: only inside its folder
 do {
     let root = tempDir()
-    let h = NepSchemeHandler(root: root)
-    check(h.file(for: URL(string: "nep-app://app/index.html")!)?.lastPathComponent == "index.html", "a file inside is served")
-    check(h.file(for: URL(string: "nep-app://app/")!)?.lastPathComponent == "index.html", "the root is the page")
-    check(h.file(for: URL(string: "nep-app://app/../../etc/passwd")!) == nil, "nothing outside the folder")
-    check(h.file(for: URL(string: "nep-app://app/assets/%2E%2E/%2E%2E/x")!) == nil, "nor through encoded dots")
-    check(h.file(for: URL(string: "nep-app://other/index.html")!) == nil && h.file(for: URL(string: "file:///etc/hosts")!) == nil, "only its own scheme and host")
+    let h = HabitSchemeHandler(root: root)
+    check(h.file(for: URL(string: "habits-app://app/index.html")!)?.lastPathComponent == "index.html", "a file inside is served")
+    check(h.file(for: URL(string: "habits-app://app/")!)?.lastPathComponent == "index.html", "the root is the page")
+    check(h.file(for: URL(string: "habits-app://app/../../etc/passwd")!) == nil, "nothing outside the folder")
+    check(h.file(for: URL(string: "habits-app://app/assets/%2E%2E/%2E%2E/x")!) == nil, "nor through encoded dots")
+    check(h.file(for: URL(string: "habits-app://other/index.html")!) == nil && h.file(for: URL(string: "file:///etc/hosts")!) == nil, "only its own scheme and host")
 }
 
-print(failed == 0 ? "OK — \(passed) Nếp checks passed" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)
+print(failed == 0 ? "OK — \(passed) habit checks passed" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

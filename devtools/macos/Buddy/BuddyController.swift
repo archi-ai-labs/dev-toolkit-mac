@@ -333,7 +333,7 @@ enum BuddySettings {
             return reply(L("Don't paste keys here. Add it to the Vault instead.", "Đừng dán khoá vào đây. Cất vào Két nhé."), picks: [Pick(label: L("Add a key", "Thêm khoá"), act: .key, main: true)])
         }
         // "đọc sách rồi": a habit done, logged with one press, before any AI and offline too.
-        if mode == .talk, BuddySettings.changes, let h = HabitDone.match(text, habits: NepHabits.today()), let title = NepHabits.title(offer: HabitDone.offer(h)) {
+        if mode == .talk, BuddySettings.changes, let h = HabitDone.match(text, habits: Habits.today()), let title = Habits.title(offer: HabitDone.offer(h)) {
             draft = ""
             say(.me, text)
             var l = Line(who: .buddy, text: h.identity.map { L("One more vote for “\($0)”.", "Thêm một phiếu cho “\($0)”.") } ?? "", mode: mode)
@@ -511,7 +511,7 @@ enum BuddySettings {
             if !provider.needsKey { await checkHere(); if Task.isCancelled { return } }
         }
         if Task.isCancelled { return }
-        let split = BuddyMarks.split(answer, habit: NepHabits.title, unknown: NepHabits.unknown)
+        let split = BuddyMarks.split(answer, habit: Habits.title, unknown: Habits.unknown)
         if let at { lines[at].text = split.shown } else if !bad, split != BuddyMarks.Split(shown: split.shown) { say(.buddy, split.shown); at = lines.count - 1 }
         if let at {
             if !bad { dress(&lines[at], split) }
@@ -615,7 +615,7 @@ enum BuddySettings {
         case .setup: say(.me, text); setup()
         case .mac(let qs):
             say(.me, text)
-            let r = readings(), habits = NepHabits.store != nil
+            let r = readings(), habits = Habits.store != nil
             let (cards, words) = OfflineAnswer.reply(qs, r, lookups: Self.lookup)
             var l = Line(who: .buddy, text: qs.isEmpty ? OfflineAnswer.cannot : words, mode: mode)
             l.facts = cards
@@ -736,7 +736,7 @@ enum BuddySettings {
         case .habit(let offer):
             guard let i = lines.lastIndex(where: { $0.picks.contains { $0.id == p.id } }) else { return }
             lines[i].picks = []; lines[i].ask = nil
-            if let title = NepHabits.title(offer: offer) { lines[i].offers.append(Offer(change: .habit(offer: offer, title: title))) }
+            if let title = Habits.title(offer: offer) { lines[i].offers.append(Offer(change: .habit(offer: offer, title: title))) }
             else { say(.note, L("That one can't take this change either.", "Thói quen này cũng không đổi được như vậy.")) }
             keep()
         case .none:
@@ -751,7 +751,7 @@ enum BuddySettings {
         if let d = split.draft { l.draft = Draft(habit: d) }
         var picks = split.suggestions.map { Pick(label: $0, act: .say($0)) }
         if let u = split.unsure.first {
-            let names = NepHabits.today().filter { $0.state != "paused" }.map(\.text)
+            let names = Habits.today().filter { $0.state != "paused" }.map(\.text)
             let near = BuddyMarks.near(u.habit, names)
             if !near.isEmpty {
                 l.ask = L("I'm not sure which habit “\(u.habit)” is. Pick it:", "Mình chưa rõ “\(u.habit)” là thói quen nào. Chọn giúp mình:")
@@ -1062,7 +1062,7 @@ enum BuddySettings {
             mode = .task
             return await plan(task, key)
         }
-        let split = BuddyMarks.split(said, habit: NepHabits.title, unknown: NepHabits.unknown)
+        let split = BuddyMarks.split(said, habit: Habits.title, unknown: Habits.unknown)
         edit { l in
             l.looking = false; l.text = split.shown
             if !bad { dress(&l, split) }
@@ -1276,7 +1276,7 @@ final class SavedMemory: AgentMemory {
                                          style: BuddySettings.infoStyle, reminders: BuddySettings.news, topics: BuddySettings.topics),
             state: BuddySettings.knowsMac ? company?.state() : nil,
             // The habits go with "knows the Mac": off, the model is told nothing kept on this Mac.
-            habits: BuddySettings.knowsMac ? NepHabits.context() : nil)
+            habits: BuddySettings.knowsMac ? Habits.context() : nil)
     }
 
     /// A change the person approved under an answer. Only what `BuddyChange` lists, through the same setters as the menu.
@@ -1297,7 +1297,7 @@ final class SavedMemory: AgentMemory {
         case .remember(let f): BuddySettings.memory = BuddyMind.remember(f, in: BuddySettings.memory); onChange()
         case .forget(let f): BuddySettings.memory = BuddyMind.forget(f, in: BuddySettings.memory); onChange()
         case .theme(let t): set(theme: t)
-        case .habit(let offer, _): return NepHabits.take(offer: offer)
+        case .habit(let offer, _): return Habits.take(offer: offer)
         }
         return nil
     }

@@ -1,7 +1,7 @@
 import Foundation
 
-// Nếp in the buddy's chat, without any AI: a habit done told in passing, a new habit's draft, today's habits in words.
-// Pure: NepHabits feeds it the store's answers. Tested in Tests/Buddy (with the chat) and Tests/Nep.
+// The habits in the buddy's chat, without any AI: a habit done told in passing, a new habit's draft, today's habits in words.
+// Pure: Habits feeds it the store's answers. Tested in Tests/Buddy (with the chat) and Tests/Habits.
 
 /// Words without their marks, for matching what people type without diacritics: "Máy đang thế nào" → "may dang the nao".
 enum Fold {
@@ -14,7 +14,7 @@ enum Fold {
     static func unmarked(_ s: String) -> Bool { plain(s) == s.lowercased() }
 }
 
-/// A habit as the chat needs it for today (NepHabits reads it from Nếp's today()).
+/// A habit as the chat needs it for today (Habits reads it from the habit rules' today()).
 struct HabitToday: Equatable {
     var text: String, behavior: String? = nil, identity: String? = nil, after: String? = nil
     /// "pending", "done", "skipped", "paused", "notScheduled", "beforeStart".
@@ -52,11 +52,11 @@ enum HabitDone {
         return best.0
     }
 
-    /// The offer that logs it today, as the chat's [[nep …]] would.
+    /// The offer that logs it today, as the chat's [[habit …]] would.
     static func offer(_ h: HabitToday) -> String { json(["do": "log", "habit": h.text, "day": "today"]) }
 }
 
-/// A new habit being put together in the chat, one part at a time. The model writes what it knows as [[nep-draft {…}]];
+/// A new habit being put together in the chat, one part at a time. The model writes what it knows as [[habit-draft {…}]];
 /// the app shows the four parts and makes the habit only when all are there and the person presses Create.
 struct HabitDraft: Equatable {
     enum Part: String, CaseIterable { case identity, after, place = "where", text }
@@ -75,7 +75,7 @@ struct HabitDraft: Equatable {
 
     var missing: [Part] { Part.allCases.filter { parts[$0] == nil } }
     var complete: Bool { missing.isEmpty }
-    /// The offer that makes it, for Nếp: only once all four parts are there.
+    /// The offer that makes it, for the habit rules: only once all four parts are there.
     var offer: String? {
         guard complete else { return nil }
         var o: [String: String] = ["do": "new"]

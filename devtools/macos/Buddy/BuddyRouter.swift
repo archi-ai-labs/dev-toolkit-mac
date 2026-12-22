@@ -59,7 +59,7 @@ enum MacQuestion: String, CaseIterable {
         case .ports: ["cổng", "port", "server", "localhost"]
         case .apps: ["app nào", "ứng dụng", "app đang mở", "open apps", "apps"]
         case .busy: ["tiến trình", "process", "ngốn", "nặng máy", "chậm", "lag", "busy"]
-        case .habits: ["thói quen", "còn việc gì", "việc gì hôm nay", "hôm nay làm gì", "habit", "nếp", "what's left today", "left to do today"]
+        case .habits: ["thói quen", "còn việc gì", "việc gì hôm nay", "hôm nay làm gì", "habit", "what's left today", "left to do today"]
         case .time: ["mấy giờ", "giờ rồi", "hôm nay", "ngày mấy", "what time", "date today", "thứ mấy"]
         case .hello: ["xin chào", " chào", "hello", " hi ", " hey ", " alo "]
         }

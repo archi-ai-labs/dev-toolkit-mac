@@ -1,12 +1,12 @@
 import Foundation
 
-// Nếp inside the running app: the one store, opened the first time something asks for it, and what the buddy's chat
+// The habits inside the running app: the one store, opened the first time something asks for it, and what the buddy's chat
 // needs from it in the chat's own terms. Used from the main thread only, like the chat.
 
 @MainActor
-enum NepHabits {
-    /// nil when the rules did not load (nep-core.js missing from the app): the chat then knows nothing of habits.
-    static let store: NepStore? = NepCore.bundled().map { NepStore(core: $0) }
+enum Habits {
+    /// nil when the rules did not load (habit-core.js missing from the app): the chat then knows nothing of habits.
+    static let store: HabitStore? = HabitCore.bundled().map { HabitStore(core: $0) }
 
     private static var lang: String { Lang.current.rawValue }
 
@@ -26,10 +26,10 @@ enum NepHabits {
         return r.code == "NOT_FOUND"
     }
 
-    /// Today's habits, in day order. Empty without Nếp or when the file cannot be read.
+    /// Today's habits, in day order. Empty without the habit rules or when the file cannot be read.
     static func today() -> [HabitToday] {
         guard let store, store.state == .ready, let list = store.today().body?["habits"] as? [[String: Any]] else { return [] }
-        return list.compactMap(HabitToday.init(nep:))
+        return list.compactMap(HabitToday.init(core:))
     }
 
     /// Carries out an offer the person pressed. nil: done; otherwise why not, in the person's language.
@@ -58,8 +58,8 @@ enum NepHabits {
 }
 
 extension HabitToday {
-    /// One habit of Nếp's today() answer.
-    init?(nep h: [String: Any]) {
+    /// One habit of the habit rules' today() answer.
+    init?(core h: [String: Any]) {
         guard let text = h["text"] as? String, let state = h["today"] as? String else { return nil }
         self.init(text: text, behavior: h["behavior"] as? String, identity: h["identity"] as? String, after: h["after"] as? String,
                   state: state, timeMin: (h["timeMin"] as? NSNumber)?.intValue, rhythm: h["rhythm"] as? String)

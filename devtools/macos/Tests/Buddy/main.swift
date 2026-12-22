@@ -246,7 +246,7 @@ do {
             check(Set(got).isDisjoint(with: asked == [.status] ? [.status, .cpu, .ram, .battery, .disk] : asked), "không gợi lại câu vừa hỏi: \(q)")
         }
     }
-    check(!OfflineAnswer.next(after: [], habits: false).contains("Hôm nay còn việc gì?"), "không có Nếp thì không gợi câu về thói quen")
+    check(!OfflineAnswer.next(after: [], habits: false).contains("Hôm nay còn việc gì?"), "không có thói quen thì không gợi câu về thói quen")
     let near = OfflineAnswer.closest("o dia the nao", habits: true)
     check(near.count == 3 && near[0] == "Ổ đĩa còn trống bao nhiêu?", "không hiểu thì đưa 3 câu gần nhất: \(near)")
     check(OfflineAnswer.closest("abc xyz", habits: false) == ["Máy đang thế nào?", "App nào ngốn máy nhất?", "Cổng nào đang mở?"], "không câu nào gần thì đưa câu thường gặp")
@@ -284,14 +284,14 @@ do {
     check(HabitWords.today([habits[2]]) == "Hôm nay xong hết rồi: 1/1 việc." && HabitWords.today([]).contains("chưa có thói quen"), "xong hết, chưa có gì")
 
     // The marks: a draft card, answers to press, an offer that named no habit.
-    let ans = "Bản nhỏ nhất là gì?\n[[nep-draft {\"identity\":\"Người khoẻ mạnh\",\"after\":\"Đánh răng\"}]]\n[[suggest Trải thảm tập]]\n[[suggest Trải thảm tập]]\n[[suggest 10 cái chống đẩy]]\n[[suggest Vươn vai]]\n[[suggest Một\nhai]]\n[[nep {\"do\":\"move\",\"habit\":\"tập gym\",\"after\":\"Ăn trưa\"}]]"
+    let ans = "Bản nhỏ nhất là gì?\n[[habit-draft {\"identity\":\"Người khoẻ mạnh\",\"after\":\"Đánh răng\"}]]\n[[suggest Trải thảm tập]]\n[[suggest Trải thảm tập]]\n[[suggest 10 cái chống đẩy]]\n[[suggest Vươn vai]]\n[[suggest Một\nhai]]\n[[habit {\"do\":\"move\",\"habit\":\"tập gym\",\"after\":\"Ăn trưa\"}]]"
     var askedUnknown: [String] = []
     let sp = BuddyMarks.split(ans, habit: { _ in nil }, unknown: { askedUnknown.append($0); return true })
     check(sp.shown == "Bản nhỏ nhất là gì?", "các lệnh không hiện trong chữ: \(sp.shown)")
     check(sp.draft?.parts == [.identity: "Người khoẻ mạnh", .after: "Đánh răng"], "đọc được thẻ nháp")
     check(sp.suggestions == ["Trải thảm tập", "10 cái chống đẩy", "Vươn vai"], "tối đa 3 câu gợi ý, không trùng: \(sp.suggestions)")
     check(sp.unsure == [BuddyMarks.Unsure(offer: #"{"after":"Ăn trưa","do":"move","habit":"tập gym"}"#, habit: "tập gym")] && askedUnknown.count == 1, "đề xuất sai tên thói quen thì hỏi lại, không im lặng bỏ")
-    check(BuddyMarks.split(ans).unsure.isEmpty && BuddyMarks.split(ans).changes.isEmpty, "không có Nếp thì không hỏi lại")
+    check(BuddyMarks.split(ans).unsure.isEmpty && BuddyMarks.split(ans).changes.isEmpty, "không có thói quen thì không hỏi lại")
     check(BuddyMarks.split("Chọn nhé [[sugg").shown == "Chọn nhé" && BuddyMarks.split("[[suggest " + String(repeating: "x", count: 61) + "]]").suggestions.isEmpty, "gợi ý đang viết dở không hiện; gợi ý quá dài bị bỏ")
     check(BuddyMarks.retarget(#"{"do":"move","habit":"tập gym"}"#, to: "Trải thảm") == #"{"do":"move","habit":"Trải thảm"}"#, "đề xuất cho thói quen được chọn lại")
     check(BuddyMarks.near("tập gym buổi sáng", ["Mở sách", "Đi bộ buổi sáng", "Uống nước", "Viết sổ"]) == ["Đi bộ buổi sáng", "Mở sách", "Uống nước"], "thói quen gần tên nhất lên đầu, tối đa 3")
@@ -745,23 +745,23 @@ do {
     check(sp.changes == [.size(.small)] && sp.shown == "Được, thu nhỏ nhé.\n\nXong phần đề xuất.", "tách lệnh khỏi lời, bỏ lệnh lạ và lệnh trùng")
     check(BuddyMarks.split("Để tôi [[si").shown == "Để tôi" && BuddyMarks.split("Để tôi [[size sm").changes.isEmpty, "lệnh đang gõ dở không hiện ra")
     check(BuddyMarks.split((0..<9).map { "[[strip-item \(InfoItem.allCases[$0 % 8].rawValue) on]]" }.joined()).changes.count == BuddyMarks.mostChanges, "tối đa 5 nút mỗi câu trả lời")
-    // Thói quen (Nếp): lệnh [[nep {…}]] thành nút khi app tính ra được lời cho nút
-    let nepAns = "Bạn thử bản nhỏ hơn nhé:\n[[nep {\"habit\":\"Đọc sách\", \"do\":\"shrink\",\"text\":\"Mở sách\"}]]\nNhấn nút nếu đồng ý."
+    // Thói quen: lệnh [[habit {…}]] thành nút khi app tính ra được lời cho nút
+    let habitAns = "Bạn thử bản nhỏ hơn nhé:\n[[habit {\"habit\":\"Đọc sách\", \"do\":\"shrink\",\"text\":\"Mở sách\"}]]\nNhấn nút nếu đồng ý."
     var asked: [String] = []
-    let nepSplit = BuddyMarks.split(nepAns) { asked.append($0); return "Thu nhỏ “Đọc sách” → “Mở sách”" }
-    check(nepSplit.shown == "Bạn thử bản nhỏ hơn nhé:\n\nNhấn nút nếu đồng ý.", "lệnh nep không hiện trong câu trả lời")
-    check(nepSplit.changes == [.habit(offer: "{\"do\":\"shrink\",\"habit\":\"Đọc sách\",\"text\":\"Mở sách\"}", title: "Thu nhỏ “Đọc sách” → “Mở sách”")], "lệnh nep thành nút, JSON xếp lại khoá")
-    check(nepSplit.changes.first?.title == "Thu nhỏ “Đọc sách” → “Mở sách”", "nút mang lời app tính ra, không phải lời model")
-    check(asked.count == 1, "mỗi lệnh nep chỉ hỏi app một lần")
-    check(BuddyMarks.split(nepAns).changes.isEmpty, "không có Nếp thì không có nút")
-    check(BuddyMarks.split(nepAns) { _ in nil }.changes.isEmpty, "đề xuất không làm được thì không có nút")
-    check(BuddyMarks.split("[[nep [1,2]]]") { _ in "x" }.changes.isEmpty && BuddyMarks.split("[[nep không phải json]]") { _ in "x" }.changes.isEmpty, "chỉ nhận một đối tượng JSON")
+    let habitSplit = BuddyMarks.split(habitAns) { asked.append($0); return "Thu nhỏ “Đọc sách” → “Mở sách”" }
+    check(habitSplit.shown == "Bạn thử bản nhỏ hơn nhé:\n\nNhấn nút nếu đồng ý.", "lệnh habit không hiện trong câu trả lời")
+    check(habitSplit.changes == [.habit(offer: "{\"do\":\"shrink\",\"habit\":\"Đọc sách\",\"text\":\"Mở sách\"}", title: "Thu nhỏ “Đọc sách” → “Mở sách”")], "lệnh habit thành nút, JSON xếp lại khoá")
+    check(habitSplit.changes.first?.title == "Thu nhỏ “Đọc sách” → “Mở sách”", "nút mang lời app tính ra, không phải lời model")
+    check(asked.count == 1, "mỗi lệnh habit chỉ hỏi app một lần")
+    check(BuddyMarks.split(habitAns).changes.isEmpty, "không có thói quen thì không có nút")
+    check(BuddyMarks.split(habitAns) { _ in nil }.changes.isEmpty, "đề xuất không làm được thì không có nút")
+    check(BuddyMarks.split("[[habit [1,2]]]") { _ in "x" }.changes.isEmpty && BuddyMarks.split("[[habit không phải json]]") { _ in "x" }.changes.isEmpty, "chỉ nhận một đối tượng JSON")
     let withHabits = BuddyMind.prompt(persona: "P", guide: false, changes: true, instructions: "", memory: [], settings: nil, state: nil, habits: "- “Mở sách”")
-    check(withHabits.contains("<habits>\n- “Mở sách”\n</habits>") && withHabits.contains("[[nep {\"do\":\"log\""), "prompt có thói quen và cách đề xuất")
-    check(!BuddyMind.prompt(persona: "P", guide: false, changes: false, instructions: "", memory: [], settings: nil, state: nil, habits: "x").contains("[[nep"), "tắt đổi từ chat thì không dạy lệnh nep")
-    check(withHabits.contains("[[nep-draft {") && withHabits.contains("[[suggest …]]") && withHabits.contains("one missing part per answer"), "prompt dạy thẻ nháp và câu gợi ý")
+    check(withHabits.contains("<habits>\n- “Mở sách”\n</habits>") && withHabits.contains("[[habit {\"do\":\"log\""), "prompt có thói quen và cách đề xuất")
+    check(!BuddyMind.prompt(persona: "P", guide: false, changes: false, instructions: "", memory: [], settings: nil, state: nil, habits: "x").contains("[[habit"), "tắt đổi từ chat thì không dạy lệnh habit")
+    check(withHabits.contains("[[habit-draft {") && withHabits.contains("[[suggest …]]") && withHabits.contains("one missing part per answer"), "prompt dạy thẻ nháp và câu gợi ý")
     check(ChatProviders.persona(tasks: false).contains("first sentence") && ChatProviders.persona(tasks: false, looks: true).contains("five rows at most"), "câu đầu là câu trả lời; bảng nhỏ được phép")
-    check(!BuddyMind.prompt(persona: "P", guide: true, changes: true, instructions: "", memory: [], settings: nil, state: nil).contains("Nếp"), "không có thói quen thì không nhắc Nếp")
+    check(!BuddyMind.prompt(persona: "P", guide: true, changes: true, instructions: "", memory: [], settings: nil, state: nil).contains("[[habit"), "không có thói quen thì không dạy lệnh habit")
     check(!BuddyChange.size(.small).title.isEmpty && BuddyChange.remember("x").title.contains("x"), "nút có chữ")
 
     // The strip keeps 1 to 4 items, in the usual order.
