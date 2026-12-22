@@ -174,7 +174,7 @@ struct BuddyMenuView: View {
         .font(.system(size: 13))
         .foregroundStyle(Tone.ink)
         .buddyHints()
-        .buddySurface(radius: theme == .compact ? 12 : theme == .glass ? 22 : 20)
+        .buddySurface(radius: theme == .compact ? 12 : theme.seeThrough ? 22 : 20)
         .onAppear { if theme == .compact { typing = true } }
         .accessibilityElement(children: .contain).accessibilityLabel(state.page.title)
     }
@@ -283,7 +283,7 @@ struct BuddyMenuView: View {
     }
 
     private var highlight: Color {
-        switch theme { case .glass: .white.opacity(0.14); case .compact: Tone.fill; case .warm: Tone.pill }
+        switch theme { case .glass, .smoke, .graphite, .dial: .white.opacity(0.14); case .compact: Tone.fill; case .warm: Tone.pill }
     }
 
     private func isOn(_ e: MenuEntry) -> Bool? {
@@ -312,10 +312,10 @@ struct BuddyMenuView: View {
                         Text(e.title).font(.system(size: 12, weight: picked ? .semibold : .regular, design: theme == .compact ? .monospaced : .default))
                     }
                     .frame(maxWidth: .infinity).frame(minHeight: 28).padding(.vertical, theme == .warm ? 4 : 0)
-                    .foregroundStyle(picked && theme == .glass ? Color.black : Tone.ink)
+                    .foregroundStyle(picked && theme.soft ? Color.black : Tone.ink)
                     .background(segmentFill(picked), in: RoundedRectangle(cornerRadius: theme == .warm ? 12 : theme.button * 0.5, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: theme == .warm ? 12 : theme.button * 0.5, style: .continuous)
-                        .strokeBorder(picked ? Tone.accent : near ? Tone.line : .clear, lineWidth: picked && theme != .glass ? 1.5 : 1))
+                        .strokeBorder(picked ? Tone.accent : near ? Tone.line : .clear, lineWidth: picked && !theme.soft ? 1.5 : 1))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -329,7 +329,7 @@ struct BuddyMenuView: View {
     }
     private func segmentFill(_ picked: Bool) -> Color {
         guard picked else { return .clear }
-        switch theme { case .glass: return .white.opacity(0.9); case .compact: return Tone.card; case .warm: return Tone.card }
+        switch theme { case .glass, .smoke, .graphite, .dial: return .white.opacity(0.9); case .compact: return Tone.card; case .warm: return Tone.card }
     }
 }
 
@@ -346,7 +346,7 @@ struct MenuSwitch: View {
         .accessibilityHidden(true)
     }
     @MainActor static var tint: Color {
-        switch BuddyTheme.now { case .glass: Tone.ok; case .compact: Tone.fill; case .warm: Tone.fill }
+        switch BuddyTheme.now { case .glass, .smoke, .graphite, .dial: Tone.ok; case .compact: Tone.fill; case .warm: Tone.fill }
     }
 }
 

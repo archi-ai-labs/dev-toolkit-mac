@@ -197,7 +197,7 @@ struct BuddyChatView: View {
                             Text(theme == .compact ? "/ " + q : q).font(.system(size: 12, design: theme == .compact ? .monospaced : .default)).lineLimit(1)
                                 .padding(.horizontal, 11).frame(minHeight: 28)
                                 .background(theme == .warm ? Tone.solid : Tone.pill, in: RoundedRectangle(cornerRadius: theme == .compact ? 6 : 14, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: theme == .compact ? 6 : 14, style: .continuous).strokeBorder(theme == .glass ? .clear : Tone.line))
+                                .overlay(RoundedRectangle(cornerRadius: theme == .compact ? 6 : 14, style: .continuous).strokeBorder(theme.soft ? .clear : Tone.line))
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain).disabled(chat.busy).hint(L("Ask: \(q)", "Hỏi: \(q)"))
@@ -262,7 +262,7 @@ struct BuddyChatView: View {
         .background(Tone.pill, in: RoundedRectangle(cornerRadius: 14)).padding(16)
     }
 
-    private var boxCorner: CGFloat { switch theme { case .glass: 22; case .compact: 8; case .warm: 18 } }
+    private var boxCorner: CGFloat { switch theme { case .glass, .smoke, .dial: 22; case .graphite: 16; case .compact: 8; case .warm: 18 } }
 
     /// The words and the button that sends them, nothing else.
     @ViewBuilder private var box: some View {
@@ -352,7 +352,7 @@ private struct MicButton: View {
         let on = voice.flow.listening || voice.flow.state == .asking
         let name = on ? L("Stop listening", "Dừng nghe") : L("Speak", "Nói") + (voice.key.map { " (" + L("or hold \($0)", "hoặc giữ \($0)") + ")" } ?? "")
         Button { voice.toggle() } label: {
-            Image(systemName: on ? "mic.fill" : "mic").font(.system(size: 13, weight: .semibold)).foregroundStyle(on ? Color.white : Tone.quiet)
+            Image(systemName: on ? "mic.fill" : "mic").font(.system(size: 13, weight: .semibold)).foregroundStyle(on ? Tone.onFill : Tone.quiet)
                 .frame(width: 32, height: 32).background(on ? Tone.fill : Color.clear, in: Circle()).contentShape(Circle())
         }
         .buttonStyle(.plain).hint(name).accessibilityLabel(name)
@@ -405,7 +405,7 @@ private struct RoundButton: View {
     init(_ icon: String, _ name: String, action: @escaping () -> Void) { self.icon = icon; self.name = name; self.action = action }
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(enabled ? Color.white : Tone.quiet)
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(enabled ? Tone.onFill : Tone.quiet)
                 .frame(width: 32, height: 32).background(enabled ? Tone.fill : Tone.pill, in: Circle()).contentShape(Circle())
         }
         .buttonStyle(.plain).hint(name).accessibilityLabel(name)
@@ -460,7 +460,7 @@ private struct LineView: View, Equatable {
             HStack {
                 Spacer(minLength: 56)
                 words.foregroundStyle(p.mineInk).padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(p.mine ?? Tone.pill, in: RoundedRectangle(cornerRadius: theme == .glass ? 19 : 18, style: .continuous))
+                    .background(p.mine ?? Tone.pill, in: RoundedRectangle(cornerRadius: theme.soft ? 19 : 18, style: .continuous))
             }
         }
     }
@@ -627,7 +627,31 @@ private struct TableBox: View {
 private struct FactCards: View {
     var facts: [MacFact]
     private var theme: BuddyTheme { BuddyTheme.now }
-    var body: some View {
+    var body: some View { if theme == .dial { one } else { cards } }
+
+    /// Watch dial: the number to look at, large (the first one that needs a look, else the first), and the rest in a line.
+    @ViewBuilder private var one: some View {
+        let lead = facts.firstIndex { $0.warn != nil } ?? 0
+        if facts.indices.contains(lead) {
+            let f = facts[lead]
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(f.value).font(.system(size: 42, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    if let w = f.warn {
+                        Label("\(f.label) · \(w)", systemImage: "exclamationmark.triangle").font(.system(size: 12, weight: .semibold)).foregroundStyle(Tone.warn)
+                    } else { Text(f.label).font(.system(size: 12)).foregroundStyle(Tone.quiet) }
+                }
+                let rest = facts.indices.filter { $0 != lead }.map { facts[$0] }
+                if !rest.isEmpty {
+                    Text(rest.map { "\($0.label) \($0.value)" + ($0.warn.map { " (\($0))" } ?? "") }.joined(separator: " · "))
+                        .font(.system(size: 12)).monospacedDigit().foregroundStyle(Tone.quiet).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+        }
+    }
+
+    private var cards: some View {
         HStack(spacing: 6) {
             ForEach(Array(facts.enumerated()), id: \.offset) { _, f in
                 VStack(alignment: .leading, spacing: 2) {
@@ -996,7 +1020,7 @@ struct Choice: View {
     var body: some View {
         Button(action: action) {
             Text(title).fontWeight(main ? .semibold : .regular).lineLimit(1).padding(.horizontal, 10).frame(minHeight: 28)
-                .foregroundStyle(main ? Color.white : Tone.ink)
+                .foregroundStyle(main ? Tone.onFill : Tone.ink)
                 .background(main ? Tone.fill : raised ? Tone.card : Tone.pill, in: RoundedRectangle(cornerRadius: 8))
                 .contentShape(Rectangle())
         }

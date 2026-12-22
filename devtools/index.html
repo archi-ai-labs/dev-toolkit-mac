@@ -4,7 +4,7 @@
 <!-- lint-ui-allow-file custom-dropdown every <select class="sel|zsel"> is wrapped at run time by ddEnhance() into a combobox + listbox; the hidden select only carries the value -->
 <meta charset="utf-8">
 <script>
-try { var dtTheme = window.APP_THEME || localStorage.getItem('dt.theme'); if (dtTheme && dtTheme !== 'system') document.documentElement.dataset.theme = dtTheme; } catch (e) {}
+try { var dtTheme = window.APP_THEME || localStorage.getItem('dt.theme'); if (dtTheme && dtTheme !== 'system') document.documentElement.dataset.theme = dtTheme; if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.cfg) document.documentElement.dataset.glass = ''; } catch (e) {}
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dev Buddy</title>
@@ -108,6 +108,63 @@ html[data-theme=dusk]{color-scheme:dark;
   --r-ctrl:999px;--r-card:20px;--r-nav:999px;--r-rail:14px;--r-kbd:6px;
   --elev:0 6px 16px -8px rgb(8 12 30 / .55);--card-shadow:var(--shadow)}
 html[data-theme=dusk] :is(.tool,.card,.set-block){border-color:transparent}
+/* Smoked glass, Graphite and Watch dial (design-review/2026-12-22-quiet-luxury-options.html, A, B and D): one calm sheet, the pages of a
+   group as tabs along its top, colour kept for states. --pop is what covers other words (lists, dialogs): never see-through. */
+html[data-theme=smoke]{color-scheme:dark;
+  --bg:transparent;--surface:#FFFFFF0F;--ink:#FFFFFF;--mute:#D6DBE0;--faint:#BCC3CA;--pop:#2A3138;
+  --line:#FFFFFF24;--rule:#FFFFFF1A;--hover:#FFFFFF14;--field:#0000002E;
+  --acc:#F1F2F0;--acc-ink:#16181B;--acc-soft:#FFFFFF24;--ann:#FFD684;
+  --k:#B9D6FF;--s:#B0F2CB;--m:#E3CCF7;--l:#FFC9C1;--err:#FFC4BC;--err-bg:#FF7A6E2E;
+  --ok:#B0F2CB;--warn:#FFD684;--bad:#FFC4BC;--ok-bg:#5CC4871F;--warn-bg:#E8A94A24;--bad-bg:#FF7A6E29;
+  --sys:#D3CBF7;--wired:#C6D8E2;--rail:transparent;--rail-ink:#D6DBE0;--rail-on:#FFFFFF26;--rail-hover:#FFFFFF17;--grid:#FFFFFF24;--chip:#FFFFFF1F}
+html[data-theme=graphite]{color-scheme:dark;
+  --bg:#1A1B1D;--surface:#242528;--ink:#ECEDEE;--mute:#A9ADB3;--faint:#8D9299;--pop:#2A2C2F;
+  --line:#34363A;--rule:#2C2E32;--hover:#2C2E32;--field:#1F2022;
+  --acc:#4CC3CB;--acc-ink:#08191B;--acc-soft:#4CC3CB1F;--ann:#E1A653;
+  --k:#8FB9F2;--s:#8CCB9C;--m:#C79BE6;--l:#F0A095;--err:#FF8D82;--err-bg:#3A201E;
+  --ok:#6FD39A;--warn:#EDB45C;--bad:#FF8D82;--ok-bg:#6FD39A1C;--warn-bg:#EDB45C21;--bad-bg:#FF8D821F;
+  --sys:#B0A5E8;--wired:#9DB4C0;--rail:#1A1B1D;--rail-ink:#A9ADB3;--rail-on:#34363A;--rail-hover:#2C2E32;--grid:#34363A;--chip:#303236}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]){--shadow:none;--elev:none;--card-shadow:none;--num:var(--sans);--r-ctrl:10px;--r-card:16px;--r-nav:15px;--r-rail:18px;--r-kbd:5px}
+/* Outside the app nothing blurs the desktop behind the page: a plain dark ground instead. */
+html[data-theme=smoke]:not([data-glass]){background:#1E242A}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) body{font-variant-numeric:tabular-nums;grid-template-columns:var(--rail-w) minmax(0,1fr);grid-template-rows:48px minmax(0,1fr)}
+html[data-theme=dial]{color-scheme:dark;
+  --bg:#0F1416;--surface:#1A2124;--ink:#F0F3F3;--mute:#A0ABB0;--faint:#8A959A;--pop:#20292C;
+  --line:#273034;--rule:#212A2D;--hover:#212A2D;--field:#141A1C;
+  --acc:#F0F3F3;--acc-ink:#0F1416;--acc-soft:#F0F3F321;--ann:#E1A653;
+  --k:#8FB9F2;--s:#8CCB9C;--m:#C79BE6;--l:#F0A095;--err:#FF8D82;--err-bg:#33201E;
+  --ok:#7BD6A2;--warn:#EDB45C;--bad:#FF8D82;--ok-bg:#7BD6A21C;--warn-bg:#EDB45C21;--bad-bg:#FF8D821F;
+  --sys:#B0A5E8;--wired:#9DB4C0;--rail:#0F1416;--rail-ink:#A0ABB0;--rail-on:#2A3438;--rail-hover:#1A2124;--grid:#2A3438;--chip:#2A3438}
+html:is([data-theme=graphite],[data-theme=dial]){--rail-w:56px}
+/* 52 + 12 px = PanelLayout.smoke in Tools/GlassPanel.swift, which draws the glass behind the capsule and the sheet. */
+html[data-theme=smoke]{--rail-w:64px}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .rail{grid-row:1/-1}
+html[data-theme=smoke] .rail{align-self:center;width:52px;height:392px;padding:10px 0}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(.logo,.ng-l){display:none}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .ng+.ng{margin:0;padding:0;border:0;width:auto}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav{flex-direction:row;align-items:center;gap:4px;padding:8px 20px 4px;background:none;border:0;overflow:auto hidden;scrollbar-width:none}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav-h{font-size:17px;font-weight:600;padding:0;margin-right:auto}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a{height:30px;padding:0 13px;color:var(--mute);gap:6px;flex:none}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a>svg{display:none}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a .cnt{position:static}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav a .cnt .pv{box-shadow:none;color:#16181B}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .hero{background:none}
+/* Settings has eleven pages in three groups: they stay a column, inside the same sheet. */
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) body[data-grp=set]{grid-template-columns:var(--rail-w) 172px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) body[data-grp=set] .subnav{flex-direction:column;align-items:stretch;gap:2px;padding:16px 8px;border-right:1px solid var(--line);overflow:hidden auto}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) body[data-grp=set] .subnav-h{margin:0;padding:0 12px 8px}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .subnav-sep{color:var(--mute)}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(.subtabs .ind,.slide-ind,.lang-seg .seg-thumb){background:var(--chip);box-shadow:none}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(.tip,.dd-list,.ai-dlg,.pal,.props th,.tbl th,.vmsg){background:var(--pop)}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) :is(#toast,.hl-tip,.btn.danger){color:#16181B}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .tgl[aria-checked=true]::after{background:var(--acc-ink)}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-chk{border-color:var(--mute)}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-chk[aria-pressed=true]{background:none;color:var(--ok)}
+/* The window has clear parts around the glass: nothing may paint over them. */
+html[data-theme=smoke] :is(.pal-back,.ai-back){left:64px;border-radius:26px}
+html[data-theme=smoke] .content{border-radius:0 0 26px 26px}
+html[data-theme=smoke] body[data-grp=set] .content{border-radius:0 26px 26px 0}
+html[data-theme=smoke] .subnav a[data-tab=habitweek]{display:none}
 .themes button[data-theme=paper]{border-radius:2px}
 .themes button[data-theme=paper] .tn{font-family:Palatino,Georgia,serif}
 .themes button[data-theme=carbon]{border-radius:2px}
@@ -559,6 +616,55 @@ body[data-tab=habittoday] #habittoday,body[data-tab=habitweek] #habitweek{displa
 .nt-tip b{font-weight:600}
 .nt-tip span{display:block;font-size:12px;color:var(--mute)}
 @media (max-width:520px){.nt-stats{grid-template-columns:1fr}}
+/* Today in Smoked glass (tiles over the list, the week folded in) and Graphite (ring and next thing beside the list). */
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt{max-width:920px;margin:0 auto;padding:12px 20px 24px;gap:16px}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-list{background:none;border:0;border-radius:0}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-row{padding:12px 0;gap:14px;border-color:var(--line)}
+html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .nt-tag{background:none;padding:0;font-weight:500;font-size:12px}
+#ntToday,#ntWeek{display:flex;flex-direction:column;gap:12px}
+.nt-tiles{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;height:196px}
+.nt-tile{background:var(--surface);border-radius:var(--r-card);padding:14px 16px;display:flex;flex-direction:column;min-width:0}
+.nt-tile h3{margin:0;font:600 13px/1.4 var(--sans)}
+.nt-tile>b{font:600 22px/1.25 var(--sans)}
+.nt-tile>span{font-size:12.5px;color:var(--mute)}
+.nt-two{display:grid;grid-template-rows:1fr 1fr;gap:12px;min-height:0}
+.nt-two .nt-tile{justify-content:center;padding:8px 16px}
+.nt-mid{align-items:center;justify-content:center}
+.nt-bars{flex:1;display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:10px;min-height:0}
+.nt-bars div{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;font-size:11.5px;color:var(--mute)}
+.nt-bars i{flex:1;width:100%;max-width:26px;border-radius:13px;background:var(--chip);position:relative;overflow:hidden}
+.nt-bars i::after{content:"";position:absolute;inset:auto 0 0;height:var(--h);border-radius:13px;background:color-mix(in srgb,var(--ink) 55%,transparent)}
+.nt-bars .now{color:var(--ink);font-weight:600}.nt-bars .now i::after{background:var(--acc)}
+.nt-ring{position:relative;display:grid;place-items:center;text-align:center;flex:none}
+.nt-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.nt-ring circle{fill:none;stroke-linecap:round;stroke:var(--chip)}.nt-ring .fg{stroke:var(--acc)}
+.nt-ring b{display:block;font:600 28px/1.15 var(--sans)}.nt-ring span{font-size:12.5px;color:var(--mute)}
+.nt-split{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;align-items:start}
+.nt-left{background:var(--surface);border-radius:var(--r-card);padding:24px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+.nt-left p{margin:0;max-width:100%;overflow-wrap:anywhere}.nt-left p span{display:block;font-size:12.5px;color:var(--mute)}.nt-left p b{font-weight:600;font-size:14px}
+.nt-left .btn{width:100%;justify-content:center;min-height:32px}
+.nt-days{display:flex;gap:6px;margin-top:6px}
+.nt-days i{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font:700 10px/1 var(--sans);color:var(--mute)}
+.nt-days .y{background:var(--ok);color:var(--bg)}.nt-days .m{color:var(--warn);box-shadow:inset 0 0 0 1.5px var(--warn)}
+.nt-days .s,.nt-days .u{border:1.5px dashed var(--mute)}.nt-days .t{box-shadow:inset 0 0 0 1.5px var(--mute)}
+/* Watch dial: one arc a habit, the next thing in the middle, the rest as small switches under it. */
+.subnav a .cnt:empty{display:none}
+.nt-face{position:relative;width:344px;height:344px;margin:4px auto 0;display:grid;place-items:center}
+.nt-face svg.arcs{position:absolute;inset:0;width:100%;height:100%}
+.nt-face path{fill:none;stroke-width:6;stroke-linecap:round;stroke:var(--chip);transition:stroke var(--dur-md) var(--ease-std)}
+.nt-face path.y{stroke:var(--ok)}.nt-face path.n{stroke:var(--ink)}
+.nt-hub{width:224px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.nt-hub b{font-size:22px;font-weight:600;line-height:1.25;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.nt-hub span{font-size:12.5px;color:var(--mute)}
+.nt-hub .btn{min-height:32px;padding:4px 20px;border-radius:16px}
+.nt-marks{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;max-width:640px;margin:8px auto 0}
+.nt-marks button{display:inline-flex;align-items:center;gap:6px;max-width:240px;min-height:30px;padding:0 10px;border:0;border-radius:15px;background:none;color:var(--mute);font:500 12.5px var(--sans);cursor:pointer}
+.nt-marks button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt-marks button:hover{background:var(--hover)}
+.nt-marks .i{width:14px;height:14px}
+.nt-marks button[aria-pressed=true]{color:var(--ok)}.nt-marks button.late .i{color:var(--warn)}
+html[data-theme=dial] #ntToday .nt-buddy{justify-content:center}
+@media (max-width:760px){.nt-tiles{grid-template-columns:1fr 1fr;height:auto}.nt-tiles>:first-child{grid-column:1/-1;height:180px}.nt-split{grid-template-columns:1fr}}
 .now-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute)}
 .now-state p{margin:0;max-width:44ch}
 .now-acts{display:flex;gap:8px}
@@ -1448,6 +1554,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 </head>
 <body data-tab="ts">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.5M8 12v.25"/></symbol>
   <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
   <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.75v2.5M11 1.75v2.5"/></symbol>
   <symbol id="i-period" viewBox="0 0 16 16"><path d="M3.5 2h9M3.5 14h9M4.5 2c0 3.2 3.5 3.8 3.5 6s-3.5 2.8-3.5 6M11.5 2c0 3.2-3.5 3.8-3.5 6s3.5 2.8 3.5 6"/></symbol>
@@ -2256,6 +2363,9 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
       <button type="button" role="radio" data-theme="carbon" data-tip="Monospace and square, always dark"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#17191C;--ts:#212429;--ti:#E4E7EB;--ta:#3FB8C1;--tl:#32363C;--tr:#0F1113;--trc:2px;--tbr:2px;--tf:ui-monospace,Menlo,monospace"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Carbon<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
       <button type="button" role="radio" data-theme="phosphor" data-tip="Terminal: square, with a green glow"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#0E1411;--ts:#15201B;--ti:#E5F6EC;--ta:#3DDC97;--tl:#24352C;--tr:#0A100E;--trc:0;--tbr:0;--tf:ui-monospace,Menlo,monospace"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Phosphor<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
       <button type="button" role="radio" data-theme="dusk" data-tip="Rounded controls and a soft shadow"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#141722;--ts:#1C2233;--ti:#E7EAF6;--ta:#8EB4FF;--tl:#2C3348;--tr:#0E1018;--trc:10px;--tbr:99px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Dusk<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+      <button type="button" role="radio" data-theme="smoke" data-tip="See-through and dark, with the icons in a capsule beside it"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#3A434B;--ts:#4B545C;--ti:#FFFFFF;--ta:#F1F2F0;--tl:#6A737B;--tr:#2A3138;--trc:10px;--tbr:99px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Smoked glass<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+      <button type="button" role="radio" data-theme="graphite" data-tip="Solid dark grey, tabs along the top"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#1A1B1D;--ts:#242528;--ti:#ECEDEE;--ta:#4CC3CB;--tl:#34363A;--tr:#1A1B1D;--trc:8px;--tbr:8px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Graphite<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+      <button type="button" role="radio" data-theme="dial" data-tip="Near black, today as one round dial"><span class="tshot" aria-hidden="true" data-no-tr style="--tb:#0F1416;--ts:#1A2124;--ti:#F0F3F3;--ta:#7BD6A2;--tl:#273034;--tr:#0F1416;--trc:99px;--tbr:99px;--tf:-apple-system,system-ui,sans-serif"><i></i><span class="ts-sb"><span class="ts-card"><span class="ts-aa">Aa</span><span class="ts-pill"></span></span><span class="ts-ln"></span></span></span><span class="tn">Watch dial<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span></button>
     </div>
   </section>
   <section class="set-block" id="set-keys" aria-labelledby="setKeysH">
@@ -3135,6 +3245,12 @@ const VI_STATIC = {
   "Terminal: square, with a green glow": "Terminal: vuông, sáng xanh",
   "Dusk": "Chạng vạng",
   "Rounded controls and a soft shadow": "Bo tròn, bóng mềm",
+  "Smoked glass": "Kính khói",
+  "See-through and dark, with the icons in a capsule beside it": "Trong mờ, tối, thanh icon tách rời bên cạnh",
+  "Graphite": "Than chì",
+  "Solid dark grey, tabs along the top": "Nền xám đặc, tab nằm trên đầu",
+  "Watch dial": "Mặt đồng hồ",
+  "Near black, today as one round dial": "Gần đen, hôm nay là một mặt đồng hồ tròn",
   "Pick a chord with at least one of Command, Option, Control or Shift. Translate still means press the chord twice.": "Chọn tổ hợp có ít nhất một phím Command, Option, Control hoặc Shift. Dịch vẫn là bấm tổ hợp hai lần.",
   "Open Dev Buddy": "Mở Dev Buddy",
   "Clipboard history": "Lịch sử clipboard",
@@ -3419,6 +3535,7 @@ function clipRail(st) {
 
 /* ================= tabs ================= */
 function setTab(t) {
+  if (t === 'habitweek' && themeId() === 'smoke') t = 'habittoday';   // Smoked glass folds the week into Today
   if (t !== 'aiport' && document.body.dataset.tab === 'aiport' && (aiNodeDirty() || aiEditDirty() || aiKeyDirty() || aiModelsDirty())) {
     if ($('#aiAskBack').hidden) {
       aiPendingTab = t;
@@ -4813,6 +4930,43 @@ function ntPaint() {
   if (tab === 'habittoday') ntPaintToday(today, left);
   if (tab === 'habitweek') ntPaintWeek(live);
 }
+const ntRing = (px, w, done, all, words) => {
+  const r = (px - w) / 2, c = 2 * Math.PI * r;
+  return `<div class="nt-ring" style="width:${px}px;height:${px}px"><svg viewBox="0 0 ${px} ${px}" aria-hidden="true"><circle cx="${px / 2}" cy="${px / 2}" r="${r}" stroke-width="${w}"/>`
+    + (done ? `<circle class="fg" cx="${px / 2}" cy="${px / 2}" r="${r}" stroke-width="${w}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - done / all)}"/>` : '')
+    + `</svg><div><b>${done}/${all}</b>${words ? `<span>${esc(words)}</span>` : ''}</div></div>`;
+};
+/* What the week adds up to, for This week and for Smoked glass's Today: skipped counts only today, as before. */
+function ntSum(rows) {
+  const n = f => rows.reduce((a, h) => a + (h.week || []).filter(f).length, 0);
+  return { done: n(s => s === 'done'), counted: n((s, i) => s === 'done' || s === 'missed' || s === 'implicitMiss' || s === 'unconfirmed' || (i === 6 && s === 'skipped')), steady: rows.filter(h => h.rhythm === 'onTrack').length };
+}
+const NT_CELL = () => ({ done: ['y', '✓', L('done', 'đã làm')], missed: ['m', '!', L('missed', 'lỡ')], implicitMiss: ['m', '!', L('missed', 'lỡ')], skipped: ['s', '–', L('skipped', 'bỏ qua có lý do')], unconfirmed: ['u', '?', L('not logged', 'chưa ghi')], pending: ['t', '', L('today, not yet', 'hôm nay, chưa làm')] });
+/* Seven small marks under a habit's name (Graphite). A day that is not due keeps its place, empty. */
+function ntDots(h) {
+  const cell = NT_CELL(), days = (h.week || []).map((s, i) => [ntWd(ntShift(nt.today, i - 6)), cell[s] || ['n', '', L('not due', 'không có lịch')]]);
+  return `<div class="nt-days" role="img" aria-label="${esc(days.map(([d, c]) => `${d}: ${c[2]}`).join(', '))}">${days.map(([d, c]) => `<i class="${c[0]}" title="${esc(`${d}: ${c[2]}`)}">${c[1]}</i>`).join('')}</div>`;
+}
+/* Today as a dial. The arcs carry no name of their own: the switches under it say the same in words. */
+function ntFace(today, next, sub, btn) {
+  const n = today.length, gap = n > 1 ? Math.min(9, 150 / n) : 0, R = 165, C = 172;
+  const at = a => [C + R * Math.sin(a * Math.PI / 180), C - R * Math.cos(a * Math.PI / 180)].map(v => v.toFixed(2)).join(' ');
+  const arc = i => { const a = i * 360 / n + gap / 2, b = (i + 1) * 360 / n - (gap / 2 || .01); return `M${at(a)}A${R} ${R} 0 ${b - a > 180 ? 1 : 0} 1 ${at(b)}` };
+  const late = h => h.today === 'pending' && (h.rhythm === 'missedOnce' || h.rhythm === 'missedTwice');
+  return `<div class="nt-face"><svg class="arcs" viewBox="0 0 344 344" aria-hidden="true">${today.map((h, i) => `<path class="${h.today === 'done' ? 'y' : h === next ? 'n' : ''}" d="${arc(i)}"/>`).join('')}</svg>`
+    + `<div class="nt-hub">${next ? `<b title="${esc(next.text)}">${esc(next.text)}</b><span>${esc(sub)}</span>${btn}` : `<b>${esc(L('All done', 'Xong hết rồi'))}</b><span>${esc(L('See you tomorrow.', 'Mai gặp lại nhé.'))}</span>`}</div></div>`
+    + `<div class="nt-marks">${today.map(h => { const done = h.today === 'done', slip = late(h);
+      return `<button type="button" class="${slip ? 'late' : ''}" data-nt-mark="${esc(h.id)}" aria-pressed="${done}" title="${esc(h.text + (slip ? ' · ' + (h.rhythm === 'missedTwice' ? L('missed twice', 'lỡ 2 lần') : L('missed yesterday', 'lỡ hôm qua')) : ''))}"><svg class="i" aria-hidden="true"><use href="#${done ? 'i-check' : slip ? 'i-warn' : 'i-clock'}"/></svg><span>${esc(h.text)}</span>${slip ? `<span class="vh">${esc(L('missed lately', 'mới bị lỡ'))}</span>` : ''}</button>` }).join('')}</div>`;
+}
+function ntTiles(today) {
+  const rows = (nt.habits || []).filter(h => h.lifecycle !== 'retired' && ((h.week || []).some(s => s !== 'notCounted') || !NT_HIDE.has(h.today)));
+  const sum = ntSum(rows), perDay = [0, 1, 2, 3, 4, 5, 6].map(i => rows.filter(h => h.week?.[i] === 'done').length), top = Math.max(1, rows.length);
+  return `<div class="nt-tiles"><div class="nt-tile"><h3>${esc(L('Done each day', 'Việc đã làm mỗi ngày'))}</h3><div class="nt-bars">`
+    + perDay.map((n, i) => `<div class="${i === 6 ? 'now' : ''}"><span>${n}</span><i style="--h:${n / top * 100}%"></i><span>${esc(i === 6 ? L('Today', 'Nay') : ntWd(ntShift(nt.today, i - 6)))}</span></div>`).join('')
+    + `</div></div><div class="nt-two"><div class="nt-tile"><b>${sum.done}/${sum.counted}</b><span>${esc(L('times this week', 'lần trong tuần'))}</span></div>`
+    + `<div class="nt-tile"><b>${sum.steady}/${rows.length}</b><span>${esc(L('habits steady', 'thói quen giữ nhịp'))}</span></div></div>`
+    + `<div class="nt-tile nt-mid">${ntRing(140, 12, today.filter(h => h.today === 'done').length, today.length, L('today', 'hôm nay'))}</div></div>`;
+}
 function ntPaintToday(today, left) {
   const box = $('#ntToday');
   $('#ntAsk').hidden = !nt?.ok;
@@ -4828,44 +4982,48 @@ function ntPaintToday(today, left) {
   const tag = h => h.today === 'done' ? `<span class="nt-tag ok">${esc(L('Done', 'Đã xong'))}</span>`
     : h.rhythm === 'missedTwice' ? `<span class="nt-tag warn"><span aria-hidden="true">! </span>${esc(L('Missed twice', 'Lỡ 2 lần'))}</span>`
     : h.rhythm === 'missedOnce' ? `<span class="nt-tag warn"><span aria-hidden="true">! </span>${esc(L('Missed yesterday', 'Lỡ hôm qua'))}</span>` : '';
+  const look = themeId();
   const row = h => {
     const done = h.today === 'done';
     const name = esc(h.text);
     return `<div class="nt-row${done ? ' done' : ''}"><button type="button" class="nt-chk" data-nt-mark="${esc(h.id)}" aria-pressed="${done}" aria-label="${esc(done ? L(`Not done: ${h.text}`, `Bỏ đánh dấu ${h.text}`) : L(`Done: ${h.text}`, `Đánh dấu xong ${h.text}`))}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></button>`
-      + `<div class="w"><b>${name}</b>${h.after ? `<span>${esc(L(`after ${h.after}`, `sau ${h.after}`))}</span>` : ''}</div>${tag(h)}${!done && h.timeMin != null ? `<span class="at">${ntTime(h.timeMin)}</span>` : ''}</div>`;
+      + `<div class="w"><b>${name}</b>${h.after ? `<span>${esc(L(`after ${h.after}`, `sau ${h.after}`))}</span>` : ''}${look === 'graphite' ? ntDots(h) : ''}</div>${tag(h)}${!done && h.timeMin != null ? `<span class="at">${ntTime(h.timeMin)}</span>` : ''}</div>`;
   };
   const slipped = today.find(h => h.today === 'pending' && (h.rhythm === 'missedOnce' || h.rhythm === 'missedTwice'));
   const line = !left.length ? L('All done for today. See you tomorrow.', 'Hôm nay xong hết rồi. Mai gặp lại nhé.')
     : slipped ? L(`“${slipped.text}” slipped lately: the two-minute version today is enough to keep the rhythm.`, `“${slipped.text}” vừa bị lỡ: hôm nay làm bản 2 phút là đủ giữ nhịp.`)
     : left.length === today.length ? L('Start with the smallest one.', 'Bắt đầu bằng việc nhỏ nhất nhé.')
     : L(`${today.length - left.length} done, ${left.length} to go.`, `Xong ${today.length - left.length}, còn ${left.length} việc.`);
-  box.innerHTML = (next ? `<div class="nt-next"><div class="w"><b>${esc(next.text)}</b><span>${esc(when(next) || L('Next up', 'Việc tiếp theo'))}</span></div><button type="button" class="btn pri" data-nt-mark="${esc(next.id)}" data-done="true">${esc(L('Done', 'Xong'))}</button></div>` : '')
-    + `<div class="nt-list" role="list">${today.map(h => row(h).replace('<div class="nt-row', '<div role="listitem" class="nt-row')).join('')}</div>`
-    + (ntProblem ? `<p class="nt-msg" role="alert">${esc(ntProblem)}</p>` : '')
+  const nextBtn = next ? `<button type="button" class="btn pri" data-nt-mark="${esc(next.id)}" data-done="true">${esc(L('Done', 'Xong'))}</button>` : '';
+  const list = `<div class="nt-list" role="list">${today.map(h => row(h).replace('<div class="nt-row', '<div role="listitem" class="nt-row')).join('')}</div>`;
+  const foot = (ntProblem ? `<p class="nt-msg" role="alert">${esc(ntProblem)}</p>` : '')
     + `<p class="nt-buddy"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg><span>${esc(line)}</span></p>`;
+  if (look === 'smoke') box.innerHTML = ntTiles(today) + list + foot + ntTip(ntSlipping((nt.habits || []).filter(h => h.lifecycle !== 'retired'))[0]);
+  else if (look === 'dial') box.innerHTML = ntFace(today, next, next ? when(next) : '', nextBtn) + foot;
+  else if (look === 'graphite') box.innerHTML = `<div class="nt-split"><div class="nt-left">${ntRing(148, 10, today.length - left.length, today.length, '')}`
+    + (next ? `<p><span>${esc(L('Next up', 'Tiếp theo'))}</span><b>${esc(next.text)}</b><span>${esc(when(next))}</span></p>${nextBtn}` : `<p><b>${esc(L('All done', 'Xong hết rồi'))}</b></p>`)
+    + `</div><div>${list}${foot}</div></div>`;
+  else box.innerHTML = (next ? `<div class="nt-next"><div class="w"><b>${esc(next.text)}</b><span>${esc(when(next) || L('Next up', 'Việc tiếp theo'))}</span></div>${nextBtn}</div>` : '') + list + foot;
 }
+const ntSlipping = rows => rows.filter(h => ntSlips(h) >= 2 || h.rhythm === 'missedTwice').sort((a, b) => ntSlips(b) - ntSlips(a));
+const ntTip = worst => worst ? `<div class="nt-tip"><div class="w"><b>${esc(L(`“${worst.text}” was missed ${ntSlips(worst)} times this week.`, `“${worst.text}” lỡ ${ntSlips(worst)} lần tuần này.`))}</b><span>${esc(L('Making it smaller or moving it after a better cue usually helps more than trying harder.', 'Làm nhỏ lại hoặc dời sau một việc dễ nhớ hơn thường hiệu quả hơn cố gắng thêm.'))}</span></div><button type="button" class="btn pri" data-nt-ask="${esc(L(`“${worst.text}” was missed ${ntSlips(worst)} times this week. How should I adjust it?`, `“${worst.text}” lỡ ${ntSlips(worst)} lần tuần này. Mình nên chỉnh thế nào?`))}">${esc(L('Adjust with buddy', 'Chỉnh cùng buddy'))}</button></div>` : '';
 function ntPaintWeek(live) {
   const box = $('#ntWeek');
   if (!nt?.ok) { $('#ntWeekSub').textContent = ''; return ntUnavailable(box) }
   $('#ntWeekSub').textContent = `${ntDM(ntShift(nt.today, -6))} – ${ntDM(ntDay(nt.today))}`;
   const rows = live.filter(h => (h.week || []).some(s => s !== 'notCounted') || !NT_HIDE.has(h.today));
   if (!rows.length) { box.innerHTML = `<div class="nt-empty"><p>${esc(L('No habits this week yet.', 'Tuần này chưa có thói quen nào.'))}</p><button type="button" class="btn sm" data-nt-go="habits">${esc(L('Open Habits', 'Mở Thói quen'))}</button></div>`; return }
-  const done = rows.reduce((n, h) => n + h.week.filter(s => s === 'done').length, 0);
-  const counted = rows.reduce((n, h) => n + h.week.filter((s, i) => s === 'done' || s === 'missed' || s === 'implicitMiss' || s === 'unconfirmed' || (i === 6 && s === 'skipped')).length, 0);
-  const steady = rows.filter(h => h.rhythm === 'onTrack').length;
-  const slipping = rows.filter(h => ntSlips(h) >= 2 || h.rhythm === 'missedTwice');
-  const CELL = { done: ['y', '✓', L('done', 'đã làm')], missed: ['m', '!', L('missed', 'lỡ')], implicitMiss: ['m', '!', L('missed', 'lỡ')], skipped: ['s', '–', L('skipped', 'bỏ qua có lý do')], unconfirmed: ['u', '?', L('not logged', 'chưa ghi')], pending: ['t', '', L('today, not yet', 'hôm nay, chưa làm')] };
+  const { done, counted, steady } = ntSum(rows), slipping = ntSlipping(rows), CELL = NT_CELL();
   const days = [6, 5, 4, 3, 2, 1, 0].map(b => ntShift(nt.today, -b));
   const head = `<tr><td class="n" aria-hidden="true"></td>${days.map((d, i) => `<th scope="col">${esc(i === 6 ? L('Today', 'Nay') : ntWd(d))}</th>`).join('')}</tr>`;
   const body = rows.map(h => `<tr><th scope="row" title="${esc(h.text)}">${esc(h.text)}</th>${h.week.map((s, i) => { const c = CELL[s] || ['n', '', L('not due', 'không có lịch')]; return `<td class="${c[0]}" title="${esc(ntWd(days[i]) + ': ' + c[2])}"><span aria-hidden="true">${c[1]}</span><span class="vh">${esc(c[2])}</span></td>` }).join('')}</tr>`).join('');
-  const worst = slipping.sort((a, b) => ntSlips(b) - ntSlips(a))[0];
   box.innerHTML = `<div class="nt-stats">`
     + `<div class="nt-stat"><b>${done}/${counted || 0}</b><span>${esc(L('times done', 'lần đã làm'))}</span></div>`
     + `<div class="nt-stat"><b>${steady}/${rows.length}</b><span>${esc(L('habits steady', 'thói quen giữ nhịp'))}</span></div>`
     + `<div class="nt-stat${slipping.length ? ' warn' : ''}"><b>${slipping.length}</b><span>${esc(L('slipping', 'thói quen đang tuột'))}</span></div></div>`
     + `<div class="nt-grid"><table aria-label="${esc(L('The last seven days of each habit', 'Bảy ngày qua của từng thói quen'))}">${head}${body}</table>`
     + `<div class="nt-legend" aria-hidden="true"><span>✓ ${esc(L('done', 'đã làm'))}</span><span>! ${esc(L('missed', 'lỡ'))}</span><span>– ${esc(L('skipped', 'bỏ qua có lý do'))}</span><span>? ${esc(L('not logged', 'chưa ghi'))}</span></div></div>`
-    + (worst ? `<div class="nt-tip"><div class="w"><b>${esc(L(`“${worst.text}” was missed ${ntSlips(worst)} times this week.`, `“${worst.text}” lỡ ${ntSlips(worst)} lần tuần này.`))}</b><span>${esc(L('Making it smaller or moving it after a better cue usually helps more than trying harder.', 'Làm nhỏ lại hoặc dời sau một việc dễ nhớ hơn thường hiệu quả hơn cố gắng thêm.'))}</span></div><button type="button" class="btn pri" data-nt-ask="${esc(L(`“${worst.text}” was missed ${ntSlips(worst)} times this week. How should I adjust it?`, `“${worst.text}” lỡ ${ntSlips(worst)} lần tuần này. Mình nên chỉnh thế nào?`))}">${esc(L('Adjust with buddy', 'Chỉnh cùng buddy'))}</button></div>` : '');
+    + ntTip(slipping[0]);
 }
 for (const id of ['#ntToday', '#ntWeek']) $(id).addEventListener('click', e => {
   const m = e.target.closest('[data-nt-mark]');
@@ -8816,7 +8974,7 @@ function loadHot() {
   return JSON.parse(JSON.stringify(HOT_DEFAULT));
 }
 let HOT = loadHot();
-const THEME_NAME = { system: ['System', 'Hệ thống'], paper: ['Paper', 'Giấy'], carbon: ['Carbon', 'Than'], phosphor: ['Phosphor', 'Photpho'], dusk: ['Dusk', 'Chạng vạng'] };
+const THEME_NAME = { system: ['System', 'Hệ thống'], paper: ['Paper', 'Giấy'], carbon: ['Carbon', 'Than'], phosphor: ['Phosphor', 'Photpho'], dusk: ['Dusk', 'Chạng vạng'], smoke: ['Smoked glass', 'Kính khói'], graphite: ['Graphite', 'Than chì'], dial: ['Watch dial', 'Mặt đồng hồ'] };
 function themeId() { return document.documentElement.dataset.theme || 'system' }
 /* ================= Settings › Usage =================
    The app keeps a local log of interactions (UsageLog.swift) and sends only totals here. */
@@ -9609,8 +9767,11 @@ function paintTheme(id, persist) {
   if (!THEME_NAME[id]) return;
   if (id === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = id;
+  document.documentElement.toggleAttribute('data-glass', !!window.webkit?.messageHandlers?.cfg);
   LS.set('dt.theme', id);
   paintChoice($('#setThemes'), 'data-theme', id);
+  if (document.body.dataset.tab === 'habitweek' && id === 'smoke') goTab('habittoday'); else ntPaint();
+  placeInds();
   if (document.body.dataset.tab === 'set' && setSec !== 'gate') heroSettings();
   if (!persist) return;
   const app = window.webkit?.messageHandlers?.cfg;

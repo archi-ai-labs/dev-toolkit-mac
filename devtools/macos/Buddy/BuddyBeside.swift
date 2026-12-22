@@ -116,7 +116,7 @@ struct InfoStrip: View {
 
     /// A pill in the glass look when it is one line; the cards keep their corners.
     private var corner: CGFloat {
-        switch BuddyTheme.now { case .glass: style == .line ? 13 : 14; case .compact: 6; case .warm: 12 }
+        switch BuddyTheme.now { case .glass, .smoke, .graphite, .dial: style == .line ? 13 : 14; case .compact: 6; case .warm: 12 }
     }
 
     private func button(_ r: InfoRow, @ViewBuilder _ label: () -> some View) -> some View {
@@ -289,7 +289,7 @@ struct MailDot: View {
     var body: some View {
         let words = waiting ? L("A Mac asks to message you", "Có máy xin nhắn tin với bạn") : L("\(count) unread messages", "\(count) tin nhắn chưa đọc")
         Button(action: act) {
-            Text(count > 99 ? "99+" : "\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+            Text(count > 99 ? "99+" : "\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(Tone.onFill)
                 .padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20)
                 .background(waiting ? Tone.warn : Tone.fill, in: Capsule())
                 .overlay(Capsule().stroke(Tone.solid, lineWidth: 2))

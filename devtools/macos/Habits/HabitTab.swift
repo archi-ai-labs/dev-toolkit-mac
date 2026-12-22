@@ -96,6 +96,8 @@ final class HabitPageBridge: NSObject, WKScriptMessageHandlerWithReply {
 @MainActor
 final class HabitTab: NSObject, WKNavigationDelegate {
     private(set) var web: WKWebView?
+    /// Gives the page the panel's colours, in a theme that has its own (Tools/GlassPanel.swift). Read when the page loads.
+    var look: String? { didSet { dress() } }
     private var gen = 0
     private var shown = false
 
@@ -130,6 +132,12 @@ final class HabitTab: NSObject, WKNavigationDelegate {
         }
     }
 
+    private func dress() {
+        guard let ucc = web?.configuration.userContentController else { return }
+        ucc.removeAllUserScripts()
+        if let look { ucc.addUserScript(WKUserScript(source: look, injectionTime: .atDocumentEnd, forMainFrameOnly: true)) }
+    }
+
     private func make() -> WKWebView {
         let cfg = WKWebViewConfiguration()
         let ucc = WKUserContentController()
@@ -141,6 +149,7 @@ final class HabitTab: NSObject, WKNavigationDelegate {
         v.navigationDelegate = self
         v.setValue(false, forKey: "drawsBackground")
         web = v
+        dress()
         return v
     }
 

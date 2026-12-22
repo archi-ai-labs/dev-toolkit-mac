@@ -39,7 +39,7 @@ struct TabsBar: View {
                 Image(systemName: icon).font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
                 Text(title).font(.system(size: 12, weight: on ? .semibold : .medium))
                 if t == .messages, tabs.unread > 0 {
-                    Text(tabs.unread > 99 ? "99+" : "\(tabs.unread)").font(.system(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+                    Text(tabs.unread > 99 ? "99+" : "\(tabs.unread)").font(.system(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(Tone.onFill)
                         .padding(.horizontal, 5).frame(minWidth: 16, minHeight: 16)
                         .background(tabs.waiting ? Tone.warn : Tone.fill, in: Capsule())
                 }

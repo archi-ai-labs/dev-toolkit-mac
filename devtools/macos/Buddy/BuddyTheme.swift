@@ -1,15 +1,18 @@
 import AppKit
 import SwiftUI
 
-// The three looks of the buddy's windows: the chat, the strip, the bubble and the right-click panel. The person picks one
+// The six looks of the buddy's windows: the chat, the strip, the bubble and the right-click panel. The person picks one
 // in Settings › Experimental; every window is drawn anew when it changes.
 
 enum BuddyTheme: String, CaseIterable {
-    case glass, compact, warm
+    case glass, smoke, graphite, dial, compact, warm
 
     var name: String {
         switch self {
         case .glass: L("Glass", "Kính lỏng")
+        case .smoke: L("Smoked glass", "Kính khói")
+        case .graphite: L("Graphite", "Than chì")
+        case .dial: L("Watch dial", "Mặt đồng hồ")
         case .compact: L("Compact", "Gọn")
         case .warm: L("Companion", "Bạn đồng hành")
         }
@@ -17,6 +20,9 @@ enum BuddyTheme: String, CaseIterable {
     var about: String {
         switch self {
         case .glass: L("see-through, like macOS 26", "trong suốt, theo kiểu macOS 26")
+        case .smoke: L("darker glass, almost no colour", "kính tối hơn, gần như không màu")
+        case .graphite: L("solid dark grey, calm", "nền xám đặc, tĩnh")
+        case .dial: L("near black, one number at a time", "gần đen, mỗi lần một con số")
         case .compact: L("dark and dense, keyboard first", "tối, gọn, dùng bàn phím là chính")
         case .warm: L("light and warm, the buddy beside each answer", "sáng, ấm, nhân vật đứng cạnh từng câu trả lời")
         }
@@ -30,12 +36,16 @@ enum BuddyTheme: String, CaseIterable {
     var scheme: ColorScheme { dark ? .dark : .light }
 
     /// Corner of the windows, of the cards inside them, and of buttons.
-    var radius: CGFloat { switch self { case .glass: 28; case .compact: 14; case .warm: 26 } }
-    var inner: CGFloat { switch self { case .glass: 18; case .compact: 8; case .warm: 16 } }
-    var button: CGFloat { switch self { case .glass: 15; case .compact: 6; case .warm: 12 } }
+    var radius: CGFloat { switch self { case .glass, .smoke, .dial: 28; case .graphite: 20; case .compact: 14; case .warm: 26 } }
+    var inner: CGFloat { switch self { case .glass, .smoke, .dial: 18; case .graphite: 14; case .compact: 8; case .warm: 16 } }
+    var button: CGFloat { switch self { case .glass, .smoke, .dial: 15; case .graphite: 12; case .compact: 6; case .warm: 12 } }
     /// The buddy's words: without a box, in a log, or in a speech bubble.
-    var answers: Answers { switch self { case .glass: .plain; case .compact: .log; case .warm: .bubbles } }
+    var answers: Answers { switch self { case .glass, .smoke, .graphite, .dial: .plain; case .compact: .log; case .warm: .bubbles } }
     enum Answers { case plain, log, bubbles }
+    /// Drawn like the glass look, whatever the colours: round chips, bright picks, no outlines.
+    var soft: Bool { self != .compact && self != .warm }
+    /// The desktop shows through, blurred.
+    var seeThrough: Bool { self == .glass || self == .smoke }
     /// Numbers set in a fixed-width face, so columns of them line up.
     var mono: Bool { self == .compact }
 
@@ -46,6 +56,22 @@ enum BuddyTheme: String, CaseIterable {
             line: .white.opacity(0.15), ink: Color(white: 0.96), quiet: .white.opacity(0.64), warn: Color(red: 1, green: 0.82, blue: 0.40),
             ok: Color(red: 0.19, green: 0.82, blue: 0.35), accent: Color(red: 0.39, green: 0.66, blue: 1), fill: Color(red: 0.04, green: 0.42, blue: 0.85),
             mine: Color(red: 0.04, green: 0.42, blue: 0.85), mineInk: .white, theirs: nil, name: Color(white: 0.96), solid: Color(red: 0.14, green: 0.15, blue: 0.19))
+        // Smoked glass, Graphite and Watch dial: the numbers of design-review/2026-12-22-quiet-luxury-options.html, as in index.html.
+        case .smoke: Palette(
+            surface: Self.rgb(0x1E242A).opacity(0.8), card: .white.opacity(0.12), body: .black.opacity(0.18), pill: .white.opacity(0.08),
+            line: .white.opacity(0.14), ink: .white, quiet: Self.rgb(0xD6DBE0), warn: Self.rgb(0xFFD684),
+            ok: Self.rgb(0xB0F2CB), accent: Self.rgb(0xF1F2F0), fill: Self.rgb(0xF1F2F0), onFill: Self.rgb(0x16181B),
+            mine: .white.opacity(0.15), mineInk: .white, theirs: nil, name: .white, solid: Self.rgb(0x2A3138))
+        case .graphite: Palette(
+            surface: Self.rgb(0x1A1B1D), card: Self.rgb(0x303236), body: Self.rgb(0x1F2022), pill: Self.rgb(0x242528),
+            line: Self.rgb(0x34363A), ink: Self.rgb(0xECEDEE), quiet: Self.rgb(0xA9ADB3), warn: Self.rgb(0xEDB45C),
+            ok: Self.rgb(0x6FD39A), accent: Self.rgb(0x4CC3CB), fill: Self.rgb(0x4CC3CB), onFill: Self.rgb(0x08191B),
+            mine: Self.rgb(0x34363A), mineInk: Self.rgb(0xECEDEE), theirs: nil, name: Self.rgb(0xECEDEE), solid: Self.rgb(0x2A2C2F))
+        case .dial: Palette(
+            surface: Self.rgb(0x0F1416), card: Self.rgb(0x2A3438), body: Self.rgb(0x141A1C), pill: Self.rgb(0x1A2124),
+            line: Self.rgb(0x273034), ink: Self.rgb(0xF0F3F3), quiet: Self.rgb(0xA0ABB0), warn: Self.rgb(0xEDB45C),
+            ok: Self.rgb(0x7BD6A2), accent: Self.rgb(0xF0F3F3), fill: Self.rgb(0xF0F3F3), onFill: Self.rgb(0x0F1416),
+            mine: Self.rgb(0x2A3438), mineInk: Self.rgb(0xF0F3F3), theirs: nil, name: Self.rgb(0xF0F3F3), solid: Self.rgb(0x20292C))
         case .compact: Palette(
             surface: Color(red: 0.094, green: 0.094, blue: 0.106), card: Color(red: 0.137, green: 0.137, blue: 0.153), body: Color(red: 0.067, green: 0.067, blue: 0.075),
             pill: Color(red: 0.149, green: 0.149, blue: 0.165), line: Color(red: 0.173, green: 0.173, blue: 0.192), ink: Color(red: 0.906, green: 0.906, blue: 0.918),
@@ -61,6 +87,10 @@ enum BuddyTheme: String, CaseIterable {
         }
     }
 
+    private static func rgb(_ hex: Int) -> Color {
+        Color(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+    }
+
     struct Palette {
         /// The ground of a window; see-through in the glass look.
         var surface: Color
@@ -73,8 +103,8 @@ enum BuddyTheme: String, CaseIterable {
         var line: Color, ink: Color, quiet: Color, warn: Color, ok: Color
         /// Links and focus.
         var accent: Color
-        /// The main button, with white words on it.
-        var fill: Color
+        /// The main button, and the words on it.
+        var fill: Color, onFill: Color = .white
         /// The person's words: fill and ink. nil: no box (the log).
         var mine: Color?, mineInk: Color
         /// The buddy's words in a bubble. nil: no box.
@@ -100,6 +130,7 @@ enum BuddyTheme: String, CaseIterable {
     static func alarm(_ urgent: Bool) -> Color { urgent ? Color(red: 0.93, green: 0.27, blue: 0.22) : Color(red: 0.98, green: 0.56, blue: 0.12) }
     static var ok: Color { p.ok }
     static var fill: Color { p.fill }
+    static var onFill: Color { p.onFill }
     static var pill: Color { p.pill }
     static var accent: Color { p.accent }
     static var solid: Color { p.solid }
@@ -135,7 +166,7 @@ extension View {
         return self
             .background {
                 ZStack {
-                    if t == .glass { Frosted(radius: r) }
+                    if t.seeThrough { Frosted(radius: r) }
                     RoundedRectangle(cornerRadius: r, style: .continuous).fill(Tone.surface)
                 }
             }

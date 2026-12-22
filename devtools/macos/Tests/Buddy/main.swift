@@ -732,10 +732,10 @@ do {
     check(BuddyChange.read("size small") == .size(.small) && BuddyChange.read(" Size  SMALL ") == .size(.small) && BuddyChange.read("size small please") == nil, "đọc lệnh cỡ, không phân biệt hoa thường")
     check(BuddyChange.read("strip-item cpu off") == .stripItem(.cpu, false) && BuddyChange.read("reminder health on") == .reminder(.health, true) && BuddyChange.read("strip-item cpu") == nil, "đọc lệnh dải số, lời nhắc")
     check(BuddyChange.read("look warm") == .theme(.warm) && BuddyChange.read("look Compact") == .theme(.compact) && BuddyChange.read("look neon") == nil, "đọc lệnh đổi giao diện")
-    check(BuddyMind.changeRules.contains("[[look glass]]") && BuddyMind.guide.contains("three looks"), "bạn nhỏ biết có ba giao diện")
-    check(Set(BuddyTheme.allCases.map(\.name)).count == 3 && BuddyTheme.allCases.allSatisfy { !$0.about.isEmpty }, "ba giao diện có tên và lời tả riêng")
+    check(BuddyMind.changeRules.contains("[[look glass]]") && BuddyMind.changeRules.contains("[[look smoke]]") && BuddyMind.changeRules.contains("[[look graphite]]") && BuddyMind.changeRules.contains("[[look dial]]") && BuddyMind.guide.contains("six looks"), "bạn nhỏ biết có sáu giao diện")
+    check(Set(BuddyTheme.allCases.map(\.name)).count == 6 && BuddyTheme.allCases.allSatisfy { !$0.about.isEmpty }, "sáu giao diện có tên và lời tả riêng")
     for t in BuddyTheme.allCases { check(t.radius > t.inner && t.inner >= t.button, "giao diện \(t.rawValue): góc ngoài lớn hơn góc trong") }
-    check(BuddyTheme.warm.dark == false && BuddyTheme.glass.dark && BuddyTheme.compact.dark, "chỉ giao diện ấm là nền sáng")
+    check(BuddyTheme.warm.dark == false && BuddyTheme.allCases.filter { !$0.dark } == [.warm], "chỉ giao diện ấm là nền sáng")
     for bad in ["model claude-fable-5-2", "agent on", "key sk-ant-x", "size huge", "character dragon", "remember ", "open https://x.y", "rm -rf /", ""] {
         check(BuddyChange.read(bad) == nil, "lệnh ngoài danh sách bị bỏ: \(bad)")
     }

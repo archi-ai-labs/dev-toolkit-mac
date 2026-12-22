@@ -347,9 +347,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     lazy var habitTab = HabitTab()
     let habitViewBridge = HabitViewBridge()
     let habitTodayBridge = HabitTodayBridge()
-    static let railWidth: CGFloat = 56
-    /// The page's second column (index.html: `grid-template-columns:56px 160px …`). The NOW view sits right of both.
-    static let subnavWidth: CGFloat = 160
+    /// Where the content area starts in the theme in use (Tools/GlassPanel.swift).
+    var layout: PanelLayout { .of(theme: AppSettings.load().theme) }
+    var wantsGlass: Bool { AppSettings.load().theme == "smoke" }
     /// Height of the page header in index.html (`--hero-h`); the NOW view sits below it.
     static let heroHeight: CGFloat = 120
 
@@ -517,6 +517,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         loadPanel()
 
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
+        if wantsGlass { popover = GlassPopover() }
         fillPopover()
         nowBridge.onOpen = { [weak self] view, done in self?.openNowView(view: view, done) ?? done(false) }
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
@@ -606,6 +607,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         nowUcc.removeAllUserScripts()
         nowUcc.addUserScript(WKUserScript(source: "try { localStorage.setItem('now-lang', '\(lang)') } catch {}",
                                           injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if let js = layout.dress(variable: "--bg") {
+            nowUcc.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         var art: [String: String] = [:]
         for mood in [Mood.happy, .curious, .worried, .sleepy] {
             if let p = BuddyArt.portrait(look, mood, scale: 2),
@@ -856,6 +860,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let v = PanelWebView(frame: frame, configuration: cfg)
         v.navigationDelegate = self
         v.autoresizingMask = [.width, .height]
+        if wantsGlass { v.setValue(false, forKey: "drawsBackground") }
         return v
     }
 
@@ -907,7 +912,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         habitTab.close()
         popover.delegate = nil
         popover.contentViewController = nil
-        popover = NSPopover()
+        popover = wantsGlass ? GlassPopover() : NSPopover()
         web = fresh
         fillPopover()
         loaded = false
@@ -949,11 +954,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.frame = box.bounds
         box.addSubview(web)
         let vc = NSViewController(); vc.view = box
+        dress(vc)
+    }
+
+    private var dressedFor: String?
+    /// Puts the panel's page into the popover in use, set up for the theme.
+    private func dress(_ vc: NSViewController) {
+        dressedFor = AppSettings.load().theme
+        // A theme that is dark on any Mac makes the pages laid over it dark too.
+        vc.view.appearance = layout.dark ? NSAppearance(named: .darkAqua) : nil
+        web.setValue(!wantsGlass, forKey: "drawsBackground")
         popover.contentViewController = vc
-        popover.contentSize = box.frame.size
+        popover.contentSize = vc.view.frame.size
         popover.behavior = .transient
         popover.delegate = self
         popover.animates = true   // popover-origin-scale: the system fade out of the menu bar icon, honours Reduce Motion
+    }
+
+    /// The theme changed: the other kind of window when it needs one, and the views over the page moved to where the
+    /// content area now is. An open panel stays open.
+    func restylePanel() {
+        guard AppSettings.load().theme != dressedFor else { return }
+        installPageScripts()   // a page loaded later starts in the new theme
+        installNowScripts(force: true)
+        guard let vc = popover.contentViewController else { return }
+        if wantsGlass != (popover is GlassPopover) {
+            let old = popover, shown = old.isShown
+            old.delegate = nil
+            old.animates = false
+            old.close()
+            old.contentViewController = nil
+            vc.view.removeFromSuperview()
+            popover = wantsGlass ? GlassPopover() : NSPopover()
+            dress(vc)
+            if shown, let b = item.button {
+                popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
+                vc.view.window?.makeKey()
+                web.window?.makeFirstResponder(web)
+            }
+        } else { dress(vc) }
+        if let v = nowWeb { place(v, header: Self.heroHeight); v.reload() }   // it reads the scripts above as it loads
+        habitTab.look = layout.dress(variable: "--color-paper")
+        if let v = habitTab.web { place(v); v.reload() }
+    }
+
+    /// A view laid over the content area: its frame, and the sheet's round corners where the window has none of its own.
+    private func place(_ v: NSView, header: CGFloat = 0) {
+        guard let box = popover.contentViewController?.view else { return }
+        v.frame = layout.frame(in: box.bounds, header: header)
+        v.wantsLayer = true
+        v.layer?.cornerRadius = layout.corner
+        v.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        v.layer?.masksToBounds = layout.corner > 0
     }
 
     /// Same motion tokens as index.html: enter 0.2 s decelerating, exit 0.1 s accelerating; none with Reduce Motion.
@@ -970,22 +1022,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The Habits tab covers the content area right of the rail and the column, header included: the habit screens draw their own.
     func openHabitTab() -> Bool {
         guard let box = popover.contentViewController?.view else { return false }
-        let left = Self.railWidth + Self.subnavWidth
-        return habitTab.open(in: box, frame: NSRect(x: left, y: 0, width: box.bounds.width - left, height: box.bounds.height), above: web)
+        if habitTab.web == nil { habitTab.look = layout.dress(variable: "--color-paper") }
+        guard habitTab.open(in: box, frame: layout.frame(in: box.bounds), above: web) else { return false }
+        if let v = habitTab.web { place(v) }
+        return true
     }
 
     func makeNowWeb() -> WKWebView {
         let box = popover.contentViewController!.view
-        let r = box.bounds
-        let left = Self.railWidth + Self.subnavWidth
         // The page header (index.html, .hero.pg, fixed height) stays visible above the NOW view.
-        let v = WKWebView(frame: NSRect(x: left, y: 0, width: r.width - left, height: r.height - Self.heroHeight),
+        let v = WKWebView(frame: layout.frame(in: box.bounds, header: Self.heroHeight),
                           configuration: { let c = WKWebViewConfiguration(); c.userContentController = nowUcc; return c }())
         v.autoresizingMask = [.width, .height]
         v.navigationDelegate = self
         v.setValue(false, forKey: "drawsBackground")
         v.isHidden = true
         box.addSubview(v, positioned: .above, relativeTo: web)
+        place(v, header: Self.heroHeight)
         nowWeb = v
         return v
     }
@@ -1755,6 +1808,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if let theme = body["theme"] as? String {
             guard AppSettings.themes.contains(theme) else { return ["ok": false, "error": "theme"] }
             AppSettings.setTheme(theme)
+            DispatchQueue.main.async { [weak self] in self?.restylePanel() }   // after the page has its answer
             return ["ok": true]
         }
         if body["restart"] as? String == "gateway" {
@@ -1792,6 +1846,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
            let data = try? JSONSerialization.data(withJSONObject: [theme]),
            let json = String(data: data, encoding: .utf8) {
             web.evaluateJavaScript("window.paintTheme && paintTheme(\(json)[0], false)")
+            restylePanel()
         }
     }
 
