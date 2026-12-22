@@ -191,12 +191,110 @@ do {
 
 do {
     let p = BuddyText.pieces("## Cách làm\nMở **Terminal**\nrồi gõ:\n\n```bash\nls -la\n\n# xong\n```\n- một\n  - hai\n3. ba\n---\n| a | b |\n| 1 | 2 |\ncuối")
-    check(p == [.heading("Cách làm"), .text("Mở **Terminal**\nrồi gõ:"), .code("ls -la\n\n# xong"), .item(mark: "•", depth: 0, "một"), .item(mark: "•", depth: 1, "hai"), .item(mark: "3.", depth: 0, "ba"), .code("| a | b |\n| 1 | 2 |"), .text("cuối")], "tách câu trả lời: \(p)")
+    check(p == [.heading("Cách làm"), .text("Mở **Terminal**\nrồi gõ:"), .code("ls -la\n\n# xong"), .item(mark: "•", depth: 0, "một"), .item(mark: "•", depth: 1, "hai"), .item(mark: "3.", depth: 0, "ba"), .table(head: ["a", "b"], rows: [["1", "2"]], numbers: [0, 1]), .text("cuối")], "tách câu trả lời: \(p)")
     check(BuddyText.pieces("```swift\nlet a = 1") == [.code("let a = 1")] && BuddyText.pieces("") == [] && BuddyText.pieces("```") == [], "đang trả lời dở vẫn hiện được")
     check(BuddyText.pieces("2 * 3 = 6\n#không phải tiêu đề") == [.text("2 * 3 = 6\n#không phải tiêu đề")], "không nhận nhầm")
     let a = BuddyText.inline("**đậm** [a](https://a.vn) [b](javascript:x) [c](file:///etc)")
     check(String(a.characters) == "đậm a b c" && a.runs.compactMap(\.link).map(\.absoluteString) == ["https://a.vn"], "chỉ link web bấm được")
     check(String(BuddyText.inline("dở **dang").characters).contains("dang"), "chữ đậm viết dở")
+}
+
+// MARK: Tables, notes, number cards
+
+do {
+    let t = BuddyText.pieces("RAM đang căng.\n\n| App | RAM |\n|:---|---:|\n| Chrome | 4,1 GB |\n| Docker | 3,6 GB |\n| Xcode |")
+    check(t == [.text("RAM đang căng."), .table(head: ["App", "RAM"], rows: [["Chrome", "4,1 GB"], ["Docker", "3,6 GB"], ["Xcode", ""]], numbers: [])], "bảng thật, bỏ dòng ---, hàng thiếu ô được bù: \(t)")
+    check(BuddyText.pieces("| App | RAM |\n|---|---|\n| Chrome | 4,1 GB |") == [.table(head: ["App", "RAM"], rows: [["Chrome", "4,1 GB"]], numbers: [1])], "cột toàn số thì canh phải")
+    check(BuddyText.pieces("| App | RA") == [.table(head: ["App", "RA"], rows: [], numbers: [])], "bảng đang viết dở: chỉ có đầu bảng")
+    check(BuddyText.pieces("> Lưu ý: tắt Docker\n> khi không dùng\nXong.") == [.note("Lưu ý: tắt Docker\nkhi không dùng"), .text("Xong.")], "dòng > thành ghi chú")
+    check(BuddyText.pieces("a > b") == [.text("a > b")], "dấu > giữa câu không phải ghi chú")
+    for n in ["81%", "12 ngày", "-3", "1.024", "4,1 GB", "~2 MB/s"] { check(BuddyText.isNumber(n), "là số: \(n)") }
+    for n in ["Chrome", "v2", "", "GB", "3 cái máy tính lớn"] { check(!BuddyText.isNumber(n), "không phải số: \(n)") }
+
+    check(Fold.plain("Máy ĐANG thế nào, Đức?") == "may dang the nao, duc?" && Fold.unmarked("may dang the nao") && !Fold.unmarked("máy"), "bỏ dấu tiếng Việt")
+    check(Fold.words("Mở sách, đọc 1 trang") == ["mo", "sach", "doc", "1", "trang"], "tách từ không dấu")
+
+    var r = BuddyReading(); r.cpu = 34; r.ram = 81; r.pressure = 2; r.battery = 62; r.onAC = true; r.diskFree = 48_200_000_000
+    let cards = MacFacts.cards([.status], r)
+    check(cards.map(\.value) == ["34%", "81%", "62%", "48,2 GB"], "bốn thẻ số, số kiểu Việt: \(cards.map(\.value))")
+    check(cards[1].warn == "Căng" && cards[0].warn == nil && cards[2].label == "Pin, đang sạc" && cards[0].share == 0.34, "RAM căng có chữ cam, pin đang sạc")
+    check(MacFacts.cards([.ports, .time], r).isEmpty && MacFacts.cards([.cpu], r).map(\.label) == ["CPU"], "chỉ thẻ cho số được hỏi")
+    var thin = BuddyReading(); thin.cpu = 91
+    check(MacFacts.cards([.status], thin).map(\.label) == ["CPU"] && MacFacts.cards([.status], thin)[0].warn == "Bận", "số chưa có thì không có thẻ; CPU cao thì Bận")
+    check(MacFacts.bytes(512e9) == "512 GB" && MacFacts.bytes(1.5e12) == "1,5 TB" && MacFacts.bytes(900) == "900 B", "đọc dung lượng")
+    check(MacFacts.told(cards).contains("RAM 81% (Căng)") && MacFacts.told(cards).contains("Do not repeat"), "model được dặn không đọc lại số")
+
+    let off = OfflineAnswer.reply([.status], r)
+    check(off.cards.count == 4 && off.text == "RAM căng, còn lại ổn." && !off.text.contains("34"), "ngoại tuyến: thẻ số và một câu nhận xét: \(off.text)")
+    var calm = r; calm.pressure = 1
+    check(OfflineAnswer.reply([.status], calm).text == "Máy đang ổn." && OfflineAnswer.reply([.cpu], calm).text == "Mức này ổn.", "không có gì đáng lo")
+    check(OfflineAnswer.reply([.ports], r) { $0 == .ports ? "P" : nil } == ([], "P"), "câu không có thẻ vẫn trả lời bằng chữ")
+    check(OfflineAnswer.reply([.cpu, .ports], r) { _ in "P" }.text == "Mức này ổn. P", "thẻ và chữ cùng lúc")
+
+    // Typed without marks, and the habits question.
+    check(BuddyRouter.route("may dang the nao", offline: true) == .mac([.status]) && BuddyRouter.route("cong nao dang mo", offline: true) == .mac([.ports]), "gõ không dấu vẫn hiểu")
+    check(BuddyRouter.route("o dia con trong bao nhieu", offline: true) == .mac([.disk]) && BuddyRouter.route("pin con bao nhieu", offline: true) == .mac([.battery]), "gõ không dấu: ổ đĩa, pin")
+    check(!BuddyRouter.questions("công việc hôm nay thế nào").contains(.ports), "câu có dấu không khớp từ đã bỏ dấu (công ≠ cổng)")
+    check(BuddyRouter.route("Hôm nay còn việc gì?", offline: true) == .mac([.habits]) && BuddyRouter.route("hom nay con viec gi", offline: true) == .mac([.habits]), "hỏi việc hôm nay là hỏi thói quen, không phải hỏi ngày")
+    check(BuddyRouter.route("hôm nay thứ mấy", offline: true) == .mac([.time]), "hỏi ngày vẫn là hỏi giờ")
+    check(BuddyRouter.questions("RAM bao nhiêu") == [.ram] && BuddyRouter.questions("viết giúp bài thơ").isEmpty, "tìm câu hỏi về máy khi có AI")
+    for asked in [[MacQuestion.status], [.ports], [.habits], []] {
+        let next = OfflineAnswer.next(after: asked, habits: true)
+        check(next.count == 3, "ba câu hỏi tiếp sau \(asked)")
+        for q in next {
+            guard case .mac(let got)? = BuddyRouter.route(q, offline: true), !got.isEmpty else { check(false, "câu hỏi tiếp trả lời được ngoại tuyến: \(q)"); continue }
+            check(Set(got).isDisjoint(with: asked == [.status] ? [.status, .cpu, .ram, .battery, .disk] : asked), "không gợi lại câu vừa hỏi: \(q)")
+        }
+    }
+    check(!OfflineAnswer.next(after: [], habits: false).contains("Hôm nay còn việc gì?"), "không có Nếp thì không gợi câu về thói quen")
+    let near = OfflineAnswer.closest("o dia the nao", habits: true)
+    check(near.count == 3 && near[0] == "Ổ đĩa còn trống bao nhiêu?", "không hiểu thì đưa 3 câu gần nhất: \(near)")
+    check(OfflineAnswer.closest("abc xyz", habits: false) == ["Máy đang thế nào?", "App nào ngốn máy nhất?", "Cổng nào đang mở?"], "không câu nào gần thì đưa câu thường gặp")
+    for q in OfflineAnswer.closest("", habits: true) { if case .mac(let got)? = BuddyRouter.route(q, offline: true) { check(!got.isEmpty, "câu gợi ý trả lời được: \(q)") } else { check(false, q) } }
+}
+
+// MARK: Habits in the chat without AI: done, draft, today
+
+do {
+    let habits = [HabitToday(text: "Mở sách, đọc 1 trang", behavior: "Đọc sách 20 phút", identity: "đọc sách", after: "Pha cà phê", state: "pending"),
+                  HabitToday(text: "Đứng dậy đi 100 bước", behavior: "Đi bộ 10 phút sau họp", identity: "giữ sức khỏe", state: "pending"),
+                  HabitToday(text: "Viết 1 dòng vào sổ", behavior: "Ghi lại 1 điều học được", identity: "viết code cẩn thận", state: "done"),
+                  HabitToday(text: "Trải thảm, giãn cơ 1 động tác", state: "paused")]
+    check(HabitDone.match("đọc sách rồi nhé", habits: habits)?.text == "Mở sách, đọc 1 trang", "đọc sách rồi → Mở sách")
+    check(HabitDone.match("doc sach xong roi", habits: habits)?.text == "Mở sách, đọc 1 trang", "gõ không dấu cũng nhận ra")
+    check(HabitDone.match("đi bộ xong rồi", habits: habits)?.text == "Đứng dậy đi 100 bước" && HabitDone.match("vừa đi bộ", habits: habits)?.text == "Đứng dậy đi 100 bước", "đi bộ xong → Đứng dậy đi 100 bước")
+    check(HabitDone.match("I just read the book, done", habits: [HabitToday(text: "Read one page", behavior: "Read the book", state: "pending")])?.text == "Read one page", "tiếng Anh")
+    for no in ["chưa đọc sách", "đọc sách chưa?", "xong rồi", "đã sửa lỗi xong", "đọc sách", "quên đọc sách rồi", "đọc sách rồi nhưng mà hôm nay mình còn phải làm thêm rất nhiều việc khác nữa cơ"] {
+        check(HabitDone.match(no, habits: habits) == nil, "không nhận nhầm: \(no)")
+    }
+    check(HabitDone.match("viết sổ xong rồi", habits: habits) == nil && HabitDone.match("giãn cơ xong rồi", habits: habits) == nil, "việc đã xong hoặc đang tạm dừng thì không ghi lại")
+    let twin = habits + [HabitToday(text: "Đọc sách tiếng Anh", state: "pending")]
+    check(HabitDone.match("đọc sách rồi", habits: twin) == nil, "hai thói quen khớp ngang nhau thì không đoán")
+    check(HabitDone.offer(habits[0]) == #"{"day":"today","do":"log","habit":"Mở sách, đọc 1 trang"}"#, "ghi nhận bằng lệnh log hôm nay")
+
+    let d = HabitDraft(json: #"{"identity":"Người khoẻ mạnh","after":"Đánh răng buổi sáng","where":" Phòng khách ","text":""}"#)
+    check(d?.parts[.place] == "Phòng khách" && d?.missing == [.text] && d?.complete == false && d?.offer == nil, "nháp thiếu bản 2 phút")
+    check(d?.blocked == "Còn thiếu: bản 2 phút", "nút Tạo nói còn thiếu gì")
+    var full = d!; full.parts[.text] = "Trải thảm tập"
+    check(full.blocked == nil && full.offer == #"{"after":"Đánh răng buổi sáng","do":"new","identity":"Người khoẻ mạnh","text":"Trải thảm tập","where":"Phòng khách"}"#, "đủ bốn ô thì thành lệnh tạo thói quen")
+    check(HabitDraft(json: "{}") == nil && HabitDraft(json: "[1]") == nil && HabitDraft(json: "không phải json") == nil && HabitDraft(json: #"{"x":"y"}"#) == nil, "nháp không hợp lệ thì không có thẻ")
+    check(HabitDraft(json: #"{"after":"\#(String(repeating: "a", count: 300))"}"#)?.parts[.after]?.count == 120, "ô nháp bị cắt ở 120 ký tự")
+
+    check(HabitWords.today(habits).hasPrefix("Hôm nay còn 2 việc: “Mở sách, đọc 1 trang” sau Pha cà phê, “Đứng dậy đi 100 bước”.") && HabitWords.today(habits).hasSuffix("Đã xong 1."), "việc hôm nay bằng lời: \(HabitWords.today(habits))")
+    check(HabitWords.today([habits[2]]) == "Hôm nay xong hết rồi: 1/1 việc." && HabitWords.today([]).contains("chưa có thói quen"), "xong hết, chưa có gì")
+
+    // The marks: a draft card, answers to press, an offer that named no habit.
+    let ans = "Bản nhỏ nhất là gì?\n[[nep-draft {\"identity\":\"Người khoẻ mạnh\",\"after\":\"Đánh răng\"}]]\n[[suggest Trải thảm tập]]\n[[suggest Trải thảm tập]]\n[[suggest 10 cái chống đẩy]]\n[[suggest Vươn vai]]\n[[suggest Một\nhai]]\n[[nep {\"do\":\"move\",\"habit\":\"tập gym\",\"after\":\"Ăn trưa\"}]]"
+    var askedUnknown: [String] = []
+    let sp = BuddyMarks.split(ans, habit: { _ in nil }, unknown: { askedUnknown.append($0); return true })
+    check(sp.shown == "Bản nhỏ nhất là gì?", "các lệnh không hiện trong chữ: \(sp.shown)")
+    check(sp.draft?.parts == [.identity: "Người khoẻ mạnh", .after: "Đánh răng"], "đọc được thẻ nháp")
+    check(sp.suggestions == ["Trải thảm tập", "10 cái chống đẩy", "Vươn vai"], "tối đa 3 câu gợi ý, không trùng: \(sp.suggestions)")
+    check(sp.unsure == [BuddyMarks.Unsure(offer: #"{"after":"Ăn trưa","do":"move","habit":"tập gym"}"#, habit: "tập gym")] && askedUnknown.count == 1, "đề xuất sai tên thói quen thì hỏi lại, không im lặng bỏ")
+    check(BuddyMarks.split(ans).unsure.isEmpty && BuddyMarks.split(ans).changes.isEmpty, "không có Nếp thì không hỏi lại")
+    check(BuddyMarks.split("Chọn nhé [[sugg").shown == "Chọn nhé" && BuddyMarks.split("[[suggest " + String(repeating: "x", count: 61) + "]]").suggestions.isEmpty, "gợi ý đang viết dở không hiện; gợi ý quá dài bị bỏ")
+    check(BuddyMarks.retarget(#"{"do":"move","habit":"tập gym"}"#, to: "Trải thảm") == #"{"do":"move","habit":"Trải thảm"}"#, "đề xuất cho thói quen được chọn lại")
+    check(BuddyMarks.near("tập gym buổi sáng", ["Mở sách", "Đi bộ buổi sáng", "Uống nước", "Viết sổ"]) == ["Đi bộ buổi sáng", "Mở sách", "Uống nước"], "thói quen gần tên nhất lên đầu, tối đa 3")
 }
 
 // MARK: Providers
@@ -661,6 +759,8 @@ do {
     let withHabits = BuddyMind.prompt(persona: "P", guide: false, changes: true, instructions: "", memory: [], settings: nil, state: nil, habits: "- “Mở sách”")
     check(withHabits.contains("<habits>\n- “Mở sách”\n</habits>") && withHabits.contains("[[nep {\"do\":\"log\""), "prompt có thói quen và cách đề xuất")
     check(!BuddyMind.prompt(persona: "P", guide: false, changes: false, instructions: "", memory: [], settings: nil, state: nil, habits: "x").contains("[[nep"), "tắt đổi từ chat thì không dạy lệnh nep")
+    check(withHabits.contains("[[nep-draft {") && withHabits.contains("[[suggest …]]") && withHabits.contains("one missing part per answer"), "prompt dạy thẻ nháp và câu gợi ý")
+    check(ChatProviders.persona(tasks: false).contains("first sentence") && ChatProviders.persona(tasks: false, looks: true).contains("five rows at most"), "câu đầu là câu trả lời; bảng nhỏ được phép")
     check(!BuddyMind.prompt(persona: "P", guide: true, changes: true, instructions: "", memory: [], settings: nil, state: nil).contains("Nếp"), "không có thói quen thì không nhắc Nếp")
     check(!BuddyChange.size(.small).title.isEmpty && BuddyChange.remember("x").title.contains("x"), "nút có chữ")
 

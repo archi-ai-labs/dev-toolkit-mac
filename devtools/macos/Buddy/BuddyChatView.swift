@@ -146,7 +146,8 @@ struct BuddyChatView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: theme == .compact ? 14 : 20) {
                     ForEach(lines) { l in
-                        LineView(line: l, last: l.id == lines.last?.id, writing: chat.busy && l.id == lines.last?.id, look: chat.look, again: { chat.again() }, take: { chat.take($0, yes: $1) }, press: { chat.press($0) }, pressed: { chat.pressed($0) }).equatable()
+                        LineView(line: l, last: l.id == lines.last?.id, writing: chat.busy && l.id == lines.last?.id, look: chat.look, again: { chat.again() }, take: { chat.take($0, yes: $1) }, press: { chat.press($0) }, pressed: { chat.pressed($0) },
+                                 takeAll: { chat.takeAll(in: l.id) }, takeDraft: { chat.takeDraft(in: l.id, yes: $0) }).equatable()
                     }
                     if chat.busy, lines.last?.who == .me {
                         Text(chat.mode == .task ? L("Planning…", "Đang lập kế hoạch…") : L("Thinking…", "Đang nghĩ…")).foregroundStyle(Tone.quiet)
@@ -416,12 +417,14 @@ private struct LineView: View, Equatable {
     var line: BuddyChat.Line, last: Bool, writing: Bool, look: BuddyLook
     var again: () -> Void, take: (BuddyChat.Offer.ID, Bool) -> Void, press: (ActionOffer.ID) -> Void
     var pressed: (BuddyChat.Pick) -> Void = { _ in }
+    var takeAll: () -> Void = {}
+    var takeDraft: (Bool) -> Void = { _ in }
     @State private var near = false
     nonisolated static func == (a: LineView, b: LineView) -> Bool {
         a.line.id == b.line.id && a.line.text == b.line.text && a.line.again == b.line.again && a.last == b.last && a.writing == b.writing
             && a.look == b.look && a.line.offers.map(\.state) == b.line.offers.map(\.state)
             && a.line.steps == b.line.steps && a.line.thought == b.line.thought && a.line.looking == b.line.looking && a.line.actions == b.line.actions
-            && a.line.picks == b.line.picks
+            && a.line.picks == b.line.picks && a.line.facts == b.line.facts && a.line.draft == b.line.draft && a.line.ask == b.line.ask && a.line.by == b.line.by
     }
     private var theme: BuddyTheme { BuddyTheme.now }
     private var p: BuddyTheme.Palette { theme.palette }
@@ -465,17 +468,32 @@ private struct LineView: View, Equatable {
     @ViewBuilder private var theirs: some View {
         let said = VStack(alignment: .leading, spacing: 8) {
             if line.looking || !line.steps.isEmpty || !line.thought.isEmpty { StepsView(steps: line.steps, thought: line.thought, working: line.looking) }
+            if !line.facts.isEmpty { FactCards(facts: line.facts) }
             if !line.text.isEmpty { Answer(text: line.text) }
             ForEach(line.actions) { a in ActionCard(offer: a, press: press) }
-            ForEach(line.offers) { o in OfferCard(offer: o, take: take) }
+            if let d = line.draft { DraftCard(draft: d, take: takeDraft) }
+            if line.offers.count >= 2 { OfferGroup(offers: line.offers, take: take, takeAll: takeAll) }
+            else { ForEach(line.offers) { o in OfferCard(offer: o, take: take) } }
+            if let ask = line.ask {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "questionmark.circle").foregroundStyle(Tone.warn).accessibilityHidden(true)
+                    Text(ask).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: 13))
+            }
             if !line.picks.isEmpty {
                 Flow { ForEach(line.picks) { p in Choice(p.label, main: p.main, action: { pressed(p) }) } }.font(.system(size: 13))
             }
         }
         let copy = Group {
             if !writing, !line.text.isEmpty {
-                HStack(spacing: 0) { CopyButton(L("Copy answer", "Chép câu trả lời"), line.text); SpeakButton(text: line.text, owner: "chat-\(line.id)") }
-                    .padding(.leading, -6).opacity(last || near ? 1 : 0.01)
+                HStack(spacing: 0) {
+                    Group { CopyButton(L("Copy answer", "Chép câu trả lời"), line.text); SpeakButton(text: line.text, owner: "chat-\(line.id)") }
+                        .opacity(last || near ? 1 : 0.01)
+                    // Who answered and when: always there, quiet, so a page of answers tells which model said what.
+                    if let by = line.by { Text(by).font(.system(size: 11)).monospacedDigit().foregroundStyle(Tone.quiet).lineLimit(1).padding(.leading, 6) }
+                }
+                .padding(.leading, -6)
             }
         }
         switch theme.answers {
@@ -522,8 +540,8 @@ private struct OfferCard: View {
             }
             Spacer(minLength: 6)
             if offer.state == .open {
-                Choice(L("Not now", "Thôi"), raised: theme != .glass) { take(offer.id, false) }
-                Choice(habit ? L("Apply", "Áp dụng") : L("Change", "Đổi"), main: true) { take(offer.id, true) }
+                Choice(logs ? L("Not this one", "Không phải việc này") : L("Not now", "Thôi"), raised: theme != .glass) { take(offer.id, false) }
+                Choice(logs ? L("Log it", "Ghi nhận") : habit ? L("Apply", "Áp dụng") : L("Change", "Đổi"), main: true) { take(offer.id, true) }
             }
         }
         .font(.system(size: 13))
@@ -534,6 +552,8 @@ private struct OfferCard: View {
     }
 
     private var habit: Bool { if case .habit = offer.change { true } else { false } }
+    /// "Đọc sách rồi": the offer logs a habit done.
+    private var logs: Bool { if case .habit(let o, _) = offer.change { o.contains(#""do":"log""#) } else { false } }
     private var icon: String {
         switch offer.state { case .open: habit ? "leaf" : "slider.horizontal.3"; case .done: "checkmark"; case .skipped: "minus"; case .failed: "exclamationmark.triangle" }
     }
@@ -550,9 +570,18 @@ private struct Answer: View {
     var text: String
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(BuddyText.pieces(text).enumerated()), id: \.offset) { _, p in
+            ForEach(Array(BuddyText.pieces(text).enumerated()), id: \.offset) { i, p in
                 switch p {
-                case .text(let s): words(s)
+                // The first sentence is the answer itself: a touch heavier, when it is short enough to be one.
+                case .text(let s): words(s).fontWeight(i == 0 && s.count <= 160 ? .medium : .regular)
+                case .table(let head, let rows, let numbers): if !head.isEmpty { TableBox(head: head, rows: rows, numbers: numbers) }
+                case .note(let s):
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "lightbulb").foregroundStyle(Tone.quiet).accessibilityHidden(true)
+                        words(s)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Tone.pill, in: RoundedRectangle(cornerRadius: 10))
                 case .heading(let s): words(s).font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 case .item(let mark, let depth, let s):
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -567,6 +596,148 @@ private struct Answer: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func words(_ s: String) -> some View { Text(BuddyText.inline(s)).lineSpacing(4).tint(Tone.accent).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+}
+
+/// A Markdown table as a table: a header, rows, number columns set right. Wider than the chat, it scrolls sideways.
+private struct TableBox: View {
+    var head: [String], rows: [[String]], numbers: [Int]
+    var body: some View {
+        ScrollView(.horizontal) {
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+                GridRow {
+                    ForEach(head.indices, id: \.self) { i in
+                        Text(BuddyText.inline(head[i])).font(.system(size: 12, weight: .semibold)).foregroundStyle(Tone.quiet)
+                            .gridColumnAlignment(numbers.contains(i) ? .trailing : .leading)
+                    }
+                }
+                Divider().overlay(Tone.line)
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    GridRow { ForEach(row.indices, id: \.self) { j in Text(BuddyText.inline(row[j])).monospacedDigit().tint(Tone.accent) } }
+                }
+            }
+            .textSelection(.enabled).fixedSize().padding(.horizontal, 12).padding(.vertical, 10)
+        }
+        .scrollIndicators(.automatic)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tone.body, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Tone.line))
+    }
+}
+
+/// The Mac's numbers, drawn by the app above an answer about them: here at once, the same whatever model answers.
+private struct FactCards: View {
+    var facts: [MacFact]
+    private var theme: BuddyTheme { BuddyTheme.now }
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(facts.enumerated()), id: \.offset) { _, f in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(f.value).font(.system(size: 15, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                    Text(f.label).font(.system(size: 11)).foregroundStyle(Tone.quiet).lineLimit(1).truncationMode(.tail)
+                    if let w = f.warn {
+                        Text(w).font(.system(size: 11, weight: .semibold)).foregroundStyle(Tone.warn).lineLimit(1)
+                    } else if let share = f.share {
+                        GeometryReader { g in
+                            Capsule().fill(Tone.line).overlay(alignment: .leading) { Capsule().fill(Tone.accent).frame(width: g.size.width * share) }
+                        }
+                        .frame(height: 3).padding(.top, 4).accessibilityHidden(true)
+                    }
+                }
+                .padding(.horizontal, 9).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                .background(theme == .warm ? Tone.solid : Tone.pill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(f.warn == nil ? .clear : Tone.warn.opacity(0.5)))
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(f.label) \(f.value)" + (f.warn.map { ", \($0)" } ?? ""))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Two or more offers under one answer: one card, a button for each, and one to apply them all.
+private struct OfferGroup: View {
+    var offers: [BuddyChat.Offer], take: (BuddyChat.Offer.ID, Bool) -> Void, takeAll: () -> Void
+    private var theme: BuddyTheme { BuddyTheme.now }
+    private var open: Int { offers.filter { $0.state == .open }.count }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L("Offered", "Đề xuất")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Tone.quiet)
+                .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 2).accessibilityAddTraits(.isHeader)
+            ForEach(offers) { o in
+                HStack(spacing: 8) {
+                    Image(systemName: icon(o)).font(.system(size: 12, weight: .semibold)).foregroundStyle(tint(o)).frame(width: 16).accessibilityHidden(true)
+                    Text(o.change.title).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 6)
+                    if o.state == .open { Choice(habit(o) ? L("Apply", "Áp dụng") : L("Change", "Đổi"), raised: theme != .glass) { take(o.id, true) } }
+                    else { Text(outcome(o)).font(.system(size: 11)).foregroundStyle(o.state == .failed ? Tone.warn : Tone.quiet) }
+                }
+                .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 5)
+            }
+            if open >= 2 {
+                HStack {
+                    Spacer()
+                    Choice(open == 2 ? L("Apply both", "Áp dụng cả hai") : L("Apply all", "Áp dụng tất cả"), main: true, action: takeAll)
+                }
+                .padding(.horizontal, 6).padding(.bottom, 6).padding(.top, 2)
+            }
+        }
+        .font(.system(size: 13))
+        .background(theme == .warm ? Tone.solid : Tone.pill, in: RoundedRectangle(cornerRadius: theme.inner * 0.7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: theme.inner * 0.7, style: .continuous).strokeBorder(open > 0 ? Tone.line : .clear))
+        .accessibilityElement(children: .contain).accessibilityLabel(L("\(offers.count) offered changes", "\(offers.count) đề xuất"))
+    }
+    private func habit(_ o: BuddyChat.Offer) -> Bool { if case .habit = o.change { true } else { false } }
+    private func icon(_ o: BuddyChat.Offer) -> String {
+        switch o.state { case .open: habit(o) ? "leaf" : "slider.horizontal.3"; case .done: "checkmark"; case .skipped: "minus"; case .failed: "exclamationmark.triangle" }
+    }
+    private func tint(_ o: BuddyChat.Offer) -> Color {
+        switch o.state { case .open: Tone.accent; case .done: Tone.ok; case .skipped: Tone.quiet; case .failed: Tone.warn }
+    }
+    private func outcome(_ o: BuddyChat.Offer) -> String {
+        switch o.state { case .open: ""; case .done: L("Done", "Đã đổi"); case .skipped: L("Left as it was", "Đã bỏ qua"); case .failed: L("Not changed", "Chưa đổi được") }
+    }
+}
+
+/// A new habit being put together: the four parts, what is still missing, and Create once all are there.
+private struct DraftCard: View {
+    var draft: BuddyChat.Draft, take: (Bool) -> Void
+    private var theme: BuddyTheme { BuddyTheme.now }
+    private var have: Int { HabitDraft.Part.allCases.count - draft.habit.missing.count }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(L("New habit", "Thói quen mới")).font(.system(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Text("\(have)/\(HabitDraft.Part.allCases.count)").font(.system(size: 11)).monospacedDigit().foregroundStyle(Tone.quiet)
+            }
+            ForEach(HabitDraft.Part.allCases, id: \.self) { p in
+                let v = draft.habit.parts[p]
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: v == nil ? "clock" : "checkmark").font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(v == nil ? Tone.warn : Tone.ok).frame(width: 14).accessibilityHidden(true)
+                    Text(HabitDraft.name(p)).foregroundStyle(Tone.quiet).frame(width: 112, alignment: .leading)
+                    Text(v ?? L("Missing", "Còn thiếu")).foregroundStyle(v == nil ? Tone.warn : Tone.ink).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: 12.5))
+                .accessibilityElement(children: .combine)
+            }
+            HStack(spacing: 6) {
+                Spacer()
+                switch draft.state {
+                case .open:
+                    Choice(L("Drop the draft", "Huỷ nháp"), raised: theme != .glass) { take(false) }
+                    Choice(L("Create habit", "Tạo thói quen"), main: true) { take(true) }
+                        .disabled(!draft.habit.complete).hint(draft.habit.blocked ?? L("Adds it to Personal › Habits", "Thêm vào Cá nhân › Thói quen"))
+                case .done: Label(L("Created", "Đã tạo"), systemImage: "checkmark").foregroundStyle(Tone.ok)
+                case .skipped: Text(L("Draft dropped", "Đã huỷ nháp")).foregroundStyle(Tone.quiet)
+                case .failed: Label(L("Not created", "Chưa tạo được"), systemImage: "exclamationmark.triangle").foregroundStyle(Tone.warn)
+                }
+            }
+            .font(.system(size: 13)).padding(.top, 2)
+        }
+        .padding(10)
+        .background(theme == .warm ? Tone.solid : Tone.pill, in: RoundedRectangle(cornerRadius: theme.inner * 0.7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: theme.inner * 0.7, style: .continuous).strokeBorder(Tone.line))
+        .accessibilityElement(children: .contain).accessibilityLabel(L("New habit draft, \(have) of 4 parts", "Nháp thói quen mới, đã có \(have) trên 4 ô"))
+    }
 }
 
 private struct CodeBox: View {

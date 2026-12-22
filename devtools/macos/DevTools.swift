@@ -346,6 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// The Habits tab (Nep/NepTab.swift): Nếp's screens over the content area, beside the rail and the column.
     lazy var nepTab = NepTab()
     let nepViewBridge = NepViewBridge()
+    let nepTodayBridge = NepTodayBridge()
     static let railWidth: CGFloat = 56
     /// The page's second column (index.html: `grid-template-columns:56px 160px …`). The NOW view sits right of both.
     static let subnavWidth: CGFloat = 160
@@ -436,6 +437,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
         ucc.addScriptMessageHandler(nepViewBridge, contentWorld: .page, name: "nepview")
+        ucc.addScriptMessageHandler(nepTodayBridge, contentWorld: .page, name: "habits")
         ucc.addScriptMessageHandler(portsBridge, contentWorld: .page, name: "ports")
         ucc.addScriptMessageHandler(youtubeBridge, contentWorld: .page, name: "youtube")
         ucc.addScriptMessageHandler(CommandBridge(), contentWorld: .page, name: "cmd")
@@ -520,6 +522,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         nowBridge.onClose = { [weak self] in self?.closeNowView() }
         nepViewBridge.onOpen = { [weak self] in self?.openNepTab() ?? false }
         nepViewBridge.onClose = { [weak self] in self?.nepTab.close() }
+        nepTodayBridge.onAsk = { [weak self] words in
+            guard let self, self.buddy.openChat(with: words) else { return false }
+            self.closePopover(reason: "buddy")
+            return true
+        }
 
         item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
         if let b = item.button {

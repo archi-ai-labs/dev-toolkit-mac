@@ -80,13 +80,16 @@ enum BuddyMind {
         Name habits by their words as they appear in <habits> (the two-minute version or the full one). Times are "HH:MM". Days are "daily", "weekdays", "weekends" or a list like "mon,wed,fri". The offers:
         [[nep {"do":"log","habit":"…","day":"today"}]]: the habit was done today ("day" may be "yesterday"; add "status":"skipped" for an honest skip)
         [[nep {"do":"unlog","habit":"…","day":"today"}]]
-        [[nep {"do":"new","identity":"…","text":"two-minute version","behavior":"full version","after":"what it follows","where":"place","at":"HH:MM","days":"daily"}]]: "at", "days" and "behavior" may be left out; "after" may be something not yet in the day, and "after_at" gives its time
+        [[nep {"do":"new","identity":"…","text":"two-minute version","behavior":"full version","after":"what it follows","where":"place","at":"HH:MM","days":"daily"}]]: only once all four of identity, text, after and where are known; "at", "days" and "behavior" may be left out; "after" may be something not yet in the day, and "after_at" gives its time
         [[nep {"do":"shrink","habit":"…","text":"a smaller two-minute version"}]], [[nep {"do":"levelup","habit":"…","text":"a bigger version"}]], [[nep {"do":"edit","habit":"…","text":"new words"}]]
         [[nep {"do":"move","habit":"…","after":"…"}]]: do it after something else
         [[nep {"do":"time","habit":"…","at":"HH:MM"}]] (without "at": it follows the time of what comes before it), [[nep {"do":"schedule","habit":"…","days":"…"}]]
         [[nep {"do":"pause","habit":"…"}]], [[nep {"do":"resume","habit":"…"}]], [[nep {"do":"retire","habit":"…"}]]
         [[nep {"do":"identity","statement":"…"}]]: a new "Tôi là người …"
-        Offer only what the person asked for or agreed to. For a new habit, ask first for anything missing: who they want to become, what it follows and where.
+        Offer only what the person asked for or agreed to.
+        While a new habit is still missing parts, write instead [[nep-draft {"identity":"…","after":"…","where":"…","text":"…"}]] with only the parts the person gave \
+        (the app shows a card with what is there and what is missing, and its Create button makes the habit once all four are there). \
+        Ask for one missing part per answer, in one short question, and give up to three short answers the person can press, each as [[suggest …]] on its own line.
         """
 
     static let changeRules = """
@@ -251,16 +254,49 @@ enum BuddyChange: Equatable {
 /// The commands in an answer. They are taken out of the words and shown as buttons.
 enum BuddyMarks {
     static let mostChanges = 5
+    static let mostSuggestions = 3
+
+    /// A habit offer that named a habit the person does not have: the app asks which one was meant instead of dropping it.
+    struct Unsure: Equatable { var offer: String, habit: String }
+
+    /// An answer cut into what is shown and what the app draws under it.
+    struct Split: Equatable {
+        var shown: String
+        var changes: [BuddyChange] = []
+        /// [[nep-draft {…}]]: the last one written.
+        var draft: HabitDraft?
+        /// [[suggest …]]: short answers the person can press.
+        var suggestions: [String] = []
+        var unsure: [Unsure] = []
+    }
 
     /// While the answer still streams, a command not yet closed is held back, so `[[si` never flashes on screen.
     /// Unknown commands are dropped from the words too: they were meant for the app, not for the person.
-    static func split(_ text: String, habit: (String) -> String? = { _ in nil }) -> (shown: String, changes: [BuddyChange]) {
-        var shown = "", changes: [BuddyChange] = [], rest = Substring(text)
+    /// `unknown`: whether a habit offer that could not be carried out failed because no habit has that name.
+    static func split(_ text: String, habit: (String) -> String? = { _ in nil }, unknown: (String) -> Bool = { _ in false }) -> Split {
+        var shown = "", out = Split(shown: ""), rest = Substring(text)
         while let open = rest.range(of: "[[") {
             shown += rest[..<open.lowerBound]
             guard let close = rest[open.upperBound...].range(of: "]]") else { rest = ""; break }
-            if let c = BuddyChange.read(String(rest[open.upperBound..<close.lowerBound]), habit: habit), !changes.contains(c), changes.count < mostChanges { changes.append(c) }
+            let inside = String(rest[open.upperBound..<close.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
             rest = rest[close.upperBound...]
+            let verb = inside.prefix { !$0.isWhitespace }.lowercased(), body = inside.dropFirst(verb.count).trimmingCharacters(in: .whitespaces)
+            switch verb {
+            case "nep-draft":
+                if let d = HabitDraft(json: body) { out.draft = d }
+            case "suggest":
+                let s = body.replacingOccurrences(of: "\n", with: " ")
+                if !s.isEmpty, s.count <= 60, !out.suggestions.contains(s), out.suggestions.count < mostSuggestions { out.suggestions.append(s) }
+            default:
+                if let c = BuddyChange.read(inside, habit: habit) {
+                    if !out.changes.contains(c), out.changes.count < mostChanges { out.changes.append(c) }
+                } else if verb == "nep", let obj = (try? JSONSerialization.jsonObject(with: Data(body.utf8))) as? [String: Any],
+                          let name = obj["habit"] as? String, !name.isEmpty, out.unsure.count < 2,
+                          let data = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys]), let offer = String(data: data, encoding: .utf8),
+                          unknown(offer) {
+                    out.unsure.append(Unsure(offer: offer, habit: name))
+                }
+            }
         }
         shown += rest
         // A command on a line of its own leaves the line empty: no gaps where it stood.
@@ -269,7 +305,25 @@ enum BuddyMarks {
             if l.trimmingCharacters(in: .whitespaces).isEmpty, lines.last.map({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) ?? true { continue }
             lines.append(l)
         }
-        return (lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), changes)
+        out.shown = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return out
+    }
+
+    /// The habits to choose from when a name did not match: those sharing a word with it first, three at most.
+    static func near(_ name: String, _ habits: [String]) -> [String] {
+        let w = Set(Fold.words(name))
+        return Array(habits.enumerated().sorted { a, b in
+            let x = Set(Fold.words(a.element)).intersection(w).count, y = Set(Fold.words(b.element)).intersection(w).count
+            return x != y ? x > y : a.offset < b.offset
+        }.map(\.element).prefix(3))
+    }
+
+    /// The offer again, for the habit the person picked instead.
+    static func retarget(_ offer: String, to habit: String) -> String? {
+        guard var obj = (try? JSONSerialization.jsonObject(with: Data(offer.utf8))) as? [String: Any] else { return nil }
+        obj["habit"] = habit
+        guard let data = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys]) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
 

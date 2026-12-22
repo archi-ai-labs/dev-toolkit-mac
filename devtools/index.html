@@ -506,6 +506,59 @@ body[data-tab=json] #json{display:flex}
    carries the states shown before that view is up: loading, and server down. */
 body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 body[data-tab=nep] #nep{display:block;height:100%}
+/* Personal › Today and This week: drawn here from Nếp's today() through the habits bridge (Nep/NepTab.swift).
+   Done is green with a tick, missed is orange with "!": never red for a habit (colour-meaning, never-miss-twice). */
+body[data-tab=neptoday] #neptoday,body[data-tab=nepweek] #nepweek{display:block}
+.nt{display:flex;flex-direction:column;gap:12px;padding:18px 20px 24px;max-width:640px}
+.nt-head{display:flex;align-items:flex-start;gap:12px}
+.nt-head h2{margin:0;font:600 17px/1.3 var(--sans);color:var(--ink)}
+.nt-head p{margin:2px 0 0;font-size:12.5px;color:var(--mute)}
+.nt-head .sp{flex:1}
+.nt-next{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r-card);padding:12px 14px}
+.nt-next b{display:block;font-size:14px;font-weight:600}
+.nt-next span{font-size:12px;color:var(--mute)}
+.nt-next .w{flex:1;min-width:0}
+.nt-list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+.nt-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--rule)}
+.nt-row:first-child{border-top:0}
+.nt-row .w{flex:1;min-width:0;display:flex;flex-direction:column}
+.nt-row .w b{font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt-row .w span{font-size:12px;color:var(--mute)}
+.nt-row.done .w b{color:var(--mute)}
+.nt-row .at{font:12px var(--num);color:var(--mute)}
+.nt-chk{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--faint);background:none;padding:0;cursor:pointer;display:grid;place-items:center;color:transparent;transition:background var(--dur-sm) var(--ease-std),border-color var(--dur-sm) var(--ease-std)}
+.nt-chk:hover{border-color:var(--ok)}
+.nt-chk[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.nt-chk .i{width:13px;height:13px;stroke-width:2.2}
+.nt-tag{flex:none;font-size:11.5px;font-weight:600;border-radius:6px;padding:1px 7px}
+.nt-tag.ok{color:var(--ok);background:var(--ok-bg)}
+.nt-tag.warn{color:var(--warn);background:var(--warn-bg)}
+.nt-buddy{display:flex;align-items:flex-start;gap:9px;font-size:13px;color:var(--mute);padding:2px 2px}
+.nt-buddy svg{flex:none;width:16px;height:16px;margin-top:1px;color:var(--acc)}
+.nt-msg{font-size:12.5px;color:var(--warn)}
+.nt-empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r-card);padding:18px;text-align:center;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:10px}
+.nt-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.nt-stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:10px 12px}
+.nt-stat b{display:block;font:600 18px/1.2 var(--num)}
+.nt-stat span{font-size:12px;color:var(--mute)}
+.nt-stat.warn b{color:var(--warn)}
+.nt-grid{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px 14px;overflow-x:auto}
+.nt-grid table{border-collapse:separate;border-spacing:4px;width:100%}
+.nt-grid th{font:600 11px var(--sans);color:var(--mute);text-align:center;padding:0 0 2px}
+.nt-grid th[scope=row]{text-align:left;font-weight:500;font-size:12.5px;color:var(--ink);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:6px}
+.nt-grid td{width:26px;height:24px;text-align:center;border-radius:6px;font:600 12px/24px var(--sans);background:var(--chip);color:var(--faint)}
+.nt-grid td.y{background:var(--ok-bg);color:var(--ok)}
+.nt-grid td.m{background:var(--warn-bg);color:var(--warn)}
+.nt-grid td.s{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--mute)}
+.nt-grid td.u{background:none;border:1px dashed var(--faint);color:var(--mute)}
+.nt-grid td.t{background:none;box-shadow:inset 0 0 0 1.5px var(--acc)}
+.nt-grid td.n{background:none}
+.nt-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--mute);margin-top:8px}
+.nt-tip{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px 14px}
+.nt-tip .w{flex:1;min-width:0}
+.nt-tip b{font-weight:600}
+.nt-tip span{display:block;font-size:12px;color:var(--mute)}
+@media (max-width:520px){.nt-stats{grid-template-columns:1fr}}
 .now-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--mute)}
 .now-state p{margin:0;max-width:44ch}
 .now-acts{display:flex;gap:8px}
@@ -1477,7 +1530,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <div class="ng" id="ngClip" hidden><span class="ng-l" aria-hidden="true">Clip</span>
       <a href="#clip" data-grp="clip" aria-label="Clipboard: history and Vault"><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg></a></div>
     <div class="ng" id="ngMe" hidden><span class="ng-l" aria-hidden="true">Personal</span>
-      <a href="#habits" data-grp="me" aria-label="Personal: habits"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg></a></div>
+      <a href="#today" data-grp="me" aria-label="Personal: today and habits"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg></a></div>
   </div>
   <span class="sp"></span>
   <button type="button" class="kbtn" id="palBtn" aria-label="Command bar (⌘K)" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
@@ -1503,18 +1556,23 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
   <a href="#" data-g="sys" data-ext="activity" title="Open macOS Activity Monitor" hidden><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>Activity Monitor<span class="ext" aria-hidden="true">↗</span></a>
   <a href="#clip" data-tab="clip" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-clip"/></svg>History</a>
   <a href="#vault" data-tab="vault" data-g="clip" id="navVault" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Vault</a>
+  <a href="#today" data-tab="neptoday" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Today<span class="cnt" id="todayNav"></span></a>
   <a href="#habits" data-tab="nep" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Habits</a>
+  <a href="#week" data-tab="nepweek" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>This week</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
+  <span class="subnav-sep" data-g="set" hidden>App</span>
   <a href="#settings" data-tab="set" data-g="set" data-sec="app" id="navApp" hidden><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>General</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="perm" id="navPerm" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Permissions<span class="cnt" id="permNav"></span></a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="lang" hidden><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Language</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
+  <span class="subnav-sep" data-g="set" hidden>Buddy and AI</span>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="lab" id="navLab" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Experimental</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="gate" hidden><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Default gateway</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="voice" hidden><svg class="i" aria-hidden="true"><use href="#i-speaker"/></svg>Voice</a>
-  <a href="#settings" data-tab="set" data-g="set" data-sec="usage" hidden><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Usage</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="work" id="navWork" hidden><svg class="i" aria-hidden="true"><use href="#i-mac"/></svg>Work mode<span class="cnt" id="workNav"></span></a>
-  <a href="#settings" data-tab="set" data-g="set" data-sec="lab" id="navLab" hidden><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Experimental</a>
+  <span class="subnav-sep" data-g="set" hidden>Info</span>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="usage" hidden><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Usage</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="about" id="navAbout" hidden><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>About<span class="cnt" id="updNav"></span></a>
 </nav>
 <div class="content" id="content">
@@ -1803,6 +1861,21 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
     <p class="help" id="chNote"></p>
     <div class="result" id="chAmtOut"></div>
   </section>
+  </div>
+</main>
+
+<!-- ================= PERSONAL › TODAY and THIS WEEK (drawn here from Nếp's today()) ================= -->
+<main id="neptoday" class="view" aria-labelledby="ntTodayH">
+  <div class="nt">
+    <div class="nt-head"><div><h2 id="ntTodayH">Today</h2><p id="ntTodaySub"></p></div><span class="sp"></span>
+      <button type="button" class="btn sm" id="ntAsk"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>Ask buddy</button></div>
+    <div id="ntToday" aria-live="polite"></div>
+  </div>
+</main>
+<main id="nepweek" class="view" aria-labelledby="ntWeekH">
+  <div class="nt">
+    <div class="nt-head"><div><h2 id="ntWeekH">This week</h2><p id="ntWeekSub"></p></div></div>
+    <div id="ntWeek"></div>
   </div>
 </main>
 
@@ -2507,6 +2580,13 @@ const VI_STATIC = {
   "More about this": "Giải thích thêm",
   "Habits": "Thói quen",
   "Personal": "Cá nhân",
+  "Today": "Hôm nay",
+  "This week": "Tuần này",
+  "Ask buddy": "Hỏi buddy",
+  "App": "Ứng dụng",
+  "Buddy and AI": "Buddy và AI",
+  "Info": "Thông tin",
+  "Personal: today and habits": "Cá nhân: hôm nay và thói quen",
   "Personal: habits": "Cá nhân: thói quen",
   "Habits are not available in this copy of Dev Buddy.": "Bản Dev Buddy này không có phần thói quen.",
   "General": "Chung",
@@ -3367,6 +3447,7 @@ function setTab(t) {
   if (typeof xrLoop === 'function') xrLoop();
   NOW_VIEW[t] ? nowWake() : nowSleep();
   t === 'nep' ? nepWake() : nepSleep();
+  if (t === 'neptoday' || t === 'nepweek') ntLoad();
   if (grp === 'sys') portsLoad();
   if (t === 'health') healthLoad();
   if (t === 'yt') ytOpen();
@@ -4636,6 +4717,7 @@ const nowTabView = () => NOW_VIEW[document.body.dataset.tab];
 function nowPanelShown(on) {
   nowPanel = on; on ? nowWake() : nowSleep();
   on && document.body.dataset.tab === 'nep' ? nepWake() : nepSleep();
+  if (on && TAB_GRP[document.body.dataset.tab] === 'me') ntLoad();
   tickArm();
   // on open, refresh what the rail badges count even for sections not on screen
   if (on) { portsLoad(); clipBridge()?.postMessage('state').then(clipRail, () => {}) }
@@ -4686,6 +4768,112 @@ async function nepWake() {
   $('#nepState').hidden = !!up;
 }
 function nepSleep() { nepBridge()?.postMessage('close').catch(() => {}) }
+
+/* Personal › Today and This week. The habits bridge answers Nếp's today() with each habit's last seven days (oldest
+   first, today last). A tick logs it done today in the app's one store, so the Habits tab and the buddy's chat see it
+   at once. The buddy line is picked here by rule, never written by a model. */
+const habitsBridge = () => window.webkit?.messageHandlers?.habits;
+let nt = null, ntProblem = '';
+const NT_HIDE = new Set(['notScheduled', 'beforeStart', 'paused']);
+const ntDay = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d) };
+const ntShift = (k, n) => { const d = ntDay(k); d.setDate(d.getDate() + n); return d };
+const ntDM = d => `${d.getDate()}/${d.getMonth() + 1}`;
+const ntWd = d => L(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()], ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()]);
+// lint-ui-allow vi-number-date-format the English half only; the Vietnamese half is written out as Thứ Ba, 22/12
+const ntLong = d => L(d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'short' }), `${['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][d.getDay()]}, ${ntDM(d)}`);
+const ntTime = m => m == null ? '' : `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const ntSlips = h => (h.week || []).filter(s => s === 'missed' || s === 'implicitMiss').length;
+async function ntLoad() {
+  const b = habitsBridge();
+  nt = b ? await b.postMessage('today').catch(() => null) : null;
+  ntPaint();
+}
+async function ntMark(id, done) {
+  const b = habitsBridge(); if (!b) return;
+  const r = await b.postMessage({ mark: id, done }).catch(() => null);
+  if (r) { nt = r; ntProblem = r.problem || '' }
+  ntPaint();
+}
+function ntAsk(words) {
+  habitsBridge()?.postMessage({ ask: words }).then(ok => {
+    if (!ok) { ntProblem = L('Turn the buddy on in Settings › Experimental to ask it.', 'Bật buddy trong Cài đặt › Thử nghiệm để hỏi.'); ntPaint() }
+  }, () => {});
+}
+function ntUnavailable(box) {
+  const why = nt?.reason === 'readOnly' ? L('The habits file can’t be read, so nothing is shown.', 'Không đọc được file thói quen nên chưa hiện gì.')
+    : L('Habits are not available in this copy of Dev Buddy.', 'Bản Dev Buddy này không có phần thói quen.');
+  box.innerHTML = `<div class="nt-empty"><p>${esc(why)}</p></div>`;
+}
+function ntPaint() {
+  const tab = document.body.dataset.tab;
+  const live = (nt?.habits || []).filter(h => h.lifecycle !== 'retired');
+  const today = live.filter(h => !NT_HIDE.has(h.today));
+  const left = today.filter(h => h.today === 'pending');
+  $('#todayNav').textContent = nt?.ok && left.length ? left.length : '';
+  if (tab === 'neptoday') ntPaintToday(today, left);
+  if (tab === 'nepweek') ntPaintWeek(live);
+}
+function ntPaintToday(today, left) {
+  const box = $('#ntToday');
+  $('#ntAsk').hidden = !nt?.ok;
+  if (!nt?.ok) { $('#ntTodaySub').textContent = ''; return ntUnavailable(box) }
+  const d = ntDay(nt.today);
+  $('#ntTodaySub').textContent = ntLong(d) + (today.length ? ' · ' + (left.length ? L(`${left.length} left`, `còn ${left.length} việc`) : L('all done', 'xong hết')) : '');
+  if (!today.length) {
+    box.innerHTML = `<div class="nt-empty"><p>${esc(L('Nothing on for today.', 'Hôm nay không có việc nào.'))}</p><button type="button" class="btn sm" data-nt-go="nep">${esc(L('Open Habits', 'Mở Thói quen'))}</button></div>`;
+    return;
+  }
+  const next = left[0];
+  const when = h => [h.after && L(`After ${h.after}`, `Sau ${h.after}`), h.timeMin != null && L(`around ${ntTime(h.timeMin)}`, `khoảng ${ntTime(h.timeMin)}`)].filter(Boolean).join(' · ');
+  const tag = h => h.today === 'done' ? `<span class="nt-tag ok">${esc(L('Done', 'Đã xong'))}</span>`
+    : h.rhythm === 'missedTwice' ? `<span class="nt-tag warn"><span aria-hidden="true">! </span>${esc(L('Missed twice', 'Lỡ 2 lần'))}</span>`
+    : h.rhythm === 'missedOnce' ? `<span class="nt-tag warn"><span aria-hidden="true">! </span>${esc(L('Missed yesterday', 'Lỡ hôm qua'))}</span>` : '';
+  const row = h => {
+    const done = h.today === 'done';
+    const name = esc(h.text);
+    return `<div class="nt-row${done ? ' done' : ''}"><button type="button" class="nt-chk" data-nt-mark="${esc(h.id)}" aria-pressed="${done}" aria-label="${esc(done ? L(`Not done: ${h.text}`, `Bỏ đánh dấu ${h.text}`) : L(`Done: ${h.text}`, `Đánh dấu xong ${h.text}`))}"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></button>`
+      + `<div class="w"><b>${name}</b>${h.after ? `<span>${esc(L(`after ${h.after}`, `sau ${h.after}`))}</span>` : ''}</div>${tag(h)}${!done && h.timeMin != null ? `<span class="at">${ntTime(h.timeMin)}</span>` : ''}</div>`;
+  };
+  const slipped = today.find(h => h.today === 'pending' && (h.rhythm === 'missedOnce' || h.rhythm === 'missedTwice'));
+  const line = !left.length ? L('All done for today. See you tomorrow.', 'Hôm nay xong hết rồi. Mai gặp lại nhé.')
+    : slipped ? L(`“${slipped.text}” slipped lately: the two-minute version today is enough to keep the rhythm.`, `“${slipped.text}” vừa bị lỡ: hôm nay làm bản 2 phút là đủ giữ nhịp.`)
+    : left.length === today.length ? L('Start with the smallest one.', 'Bắt đầu bằng việc nhỏ nhất nhé.')
+    : L(`${today.length - left.length} done, ${left.length} to go.`, `Xong ${today.length - left.length}, còn ${left.length} việc.`);
+  box.innerHTML = (next ? `<div class="nt-next"><div class="w"><b>${esc(next.text)}</b><span>${esc(when(next) || L('Next up', 'Việc tiếp theo'))}</span></div><button type="button" class="btn pri" data-nt-mark="${esc(next.id)}" data-done="true">${esc(L('Done', 'Xong'))}</button></div>` : '')
+    + `<div class="nt-list" role="list">${today.map(h => row(h).replace('<div class="nt-row', '<div role="listitem" class="nt-row')).join('')}</div>`
+    + (ntProblem ? `<p class="nt-msg" role="alert">${esc(ntProblem)}</p>` : '')
+    + `<p class="nt-buddy"><svg class="i" aria-hidden="true"><use href="#i-me"/></svg><span>${esc(line)}</span></p>`;
+}
+function ntPaintWeek(live) {
+  const box = $('#ntWeek');
+  if (!nt?.ok) { $('#ntWeekSub').textContent = ''; return ntUnavailable(box) }
+  $('#ntWeekSub').textContent = `${ntDM(ntShift(nt.today, -6))} – ${ntDM(ntDay(nt.today))}`;
+  const rows = live.filter(h => (h.week || []).some(s => s !== 'notCounted') || !NT_HIDE.has(h.today));
+  if (!rows.length) { box.innerHTML = `<div class="nt-empty"><p>${esc(L('No habits this week yet.', 'Tuần này chưa có thói quen nào.'))}</p><button type="button" class="btn sm" data-nt-go="nep">${esc(L('Open Habits', 'Mở Thói quen'))}</button></div>`; return }
+  const done = rows.reduce((n, h) => n + h.week.filter(s => s === 'done').length, 0);
+  const counted = rows.reduce((n, h) => n + h.week.filter((s, i) => s === 'done' || s === 'missed' || s === 'implicitMiss' || s === 'unconfirmed' || (i === 6 && s === 'skipped')).length, 0);
+  const steady = rows.filter(h => h.rhythm === 'onTrack').length;
+  const slipping = rows.filter(h => ntSlips(h) >= 2 || h.rhythm === 'missedTwice');
+  const CELL = { done: ['y', '✓', L('done', 'đã làm')], missed: ['m', '!', L('missed', 'lỡ')], implicitMiss: ['m', '!', L('missed', 'lỡ')], skipped: ['s', '–', L('skipped', 'bỏ qua có lý do')], unconfirmed: ['u', '?', L('not logged', 'chưa ghi')], pending: ['t', '', L('today, not yet', 'hôm nay, chưa làm')] };
+  const days = [6, 5, 4, 3, 2, 1, 0].map(b => ntShift(nt.today, -b));
+  const head = `<tr><td class="n" aria-hidden="true"></td>${days.map((d, i) => `<th scope="col">${esc(i === 6 ? L('Today', 'Nay') : ntWd(d))}</th>`).join('')}</tr>`;
+  const body = rows.map(h => `<tr><th scope="row" title="${esc(h.text)}">${esc(h.text)}</th>${h.week.map((s, i) => { const c = CELL[s] || ['n', '', L('not due', 'không có lịch')]; return `<td class="${c[0]}" title="${esc(ntWd(days[i]) + ': ' + c[2])}"><span aria-hidden="true">${c[1]}</span><span class="vh">${esc(c[2])}</span></td>` }).join('')}</tr>`).join('');
+  const worst = slipping.sort((a, b) => ntSlips(b) - ntSlips(a))[0];
+  box.innerHTML = `<div class="nt-stats">`
+    + `<div class="nt-stat"><b>${done}/${counted || 0}</b><span>${esc(L('times done', 'lần đã làm'))}</span></div>`
+    + `<div class="nt-stat"><b>${steady}/${rows.length}</b><span>${esc(L('habits steady', 'thói quen giữ nhịp'))}</span></div>`
+    + `<div class="nt-stat${slipping.length ? ' warn' : ''}"><b>${slipping.length}</b><span>${esc(L('slipping', 'thói quen đang tuột'))}</span></div></div>`
+    + `<div class="nt-grid"><table aria-label="${esc(L('The last seven days of each habit', 'Bảy ngày qua của từng thói quen'))}">${head}${body}</table>`
+    + `<div class="nt-legend" aria-hidden="true"><span>✓ ${esc(L('done', 'đã làm'))}</span><span>! ${esc(L('missed', 'lỡ'))}</span><span>– ${esc(L('skipped', 'bỏ qua có lý do'))}</span><span>? ${esc(L('not logged', 'chưa ghi'))}</span></div></div>`
+    + (worst ? `<div class="nt-tip"><div class="w"><b>${esc(L(`“${worst.text}” was missed ${ntSlips(worst)} times this week.`, `“${worst.text}” lỡ ${ntSlips(worst)} lần tuần này.`))}</b><span>${esc(L('Making it smaller or moving it after a better cue usually helps more than trying harder.', 'Làm nhỏ lại hoặc dời sau một việc dễ nhớ hơn thường hiệu quả hơn cố gắng thêm.'))}</span></div><button type="button" class="btn pri" data-nt-ask="${esc(L(`“${worst.text}” was missed ${ntSlips(worst)} times this week. How should I adjust it?`, `“${worst.text}” lỡ ${ntSlips(worst)} lần tuần này. Mình nên chỉnh thế nào?`))}">${esc(L('Adjust with buddy', 'Chỉnh cùng buddy'))}</button></div>` : '');
+}
+for (const id of ['#ntToday', '#ntWeek']) $(id).addEventListener('click', e => {
+  const m = e.target.closest('[data-nt-mark]');
+  if (m) { const id = m.dataset.ntMark, h = nt?.habits?.find(x => x.id === id); return ntMark(id, m.dataset.done === 'true' || h?.today !== 'done') }
+  const go = e.target.closest('[data-nt-go]'); if (go) return goTab(go.dataset.ntGo);
+  const ask = e.target.closest('[data-nt-ask]'); if (ask) return ntAsk(ask.dataset.ntAsk);
+});
+$('#ntAsk').onclick = () => ntAsk(L('What should I do next today?', 'Hôm nay mình nên làm việc gì tiếp?'));
 $('#nowRetry').onclick = () => nowWake();
 $('#nowOn').onclick = async () => {
   nowShow(L('Turning on the NOW server…', 'Đang bật server NOW…'), false);
@@ -6025,11 +6213,11 @@ $('#ytSum').onclick = async () => {
 };
 $('#ytSumCopy').onclick = () => copy($('#ytSumText').textContent, L('summary', 'bản tóm tắt'));
 $('#ytSumSave').onclick = () => ytSave(`# ${YT?.title || ''}\n\n${$('#ytSumText').textContent}\n`, 'md');
-const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#habits': 'nep', '#settings': 'set' };
-const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', nep: 'me', set: 'set' };
+const HASH_TAB = { '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#today': 'neptoday', '#habits': 'nep', '#week': 'nepweek', '#settings': 'set' };
+const TAB_GRP = { ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', neptoday: 'me', nep: 'me', nepweek: 'me', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
- L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: habits', 'Cá nhân: thói quen')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
+ L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: today and habits', 'Cá nhân: hôm nay và thói quen')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
 const appCtl = () => window.webkit?.messageHandlers?.app;
 let setSec = appCtl() ? 'app' : 'lang';   // General needs the app: permissions, login item, quit
 // Every section opens on its first page: nothing remembers where the user was.

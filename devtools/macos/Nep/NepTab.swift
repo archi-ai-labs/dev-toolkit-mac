@@ -171,3 +171,34 @@ final class NepViewBridge: NSObject, WKScriptMessageHandlerWithReply {
         replyHandler(nil, "unknown")
     }
 }
+
+/// Page → app messages for Personal › Today and This week, drawn by the popover itself from Nếp's today():
+/// "today" → {ok, today, habits: [{id, text, after, timeMin, identity, today, rhythm, week}]}; {"mark": id, "done": Bool}
+/// → the same, after the tick; {"ask": words} → opens the buddy's chat with the words in its box (nothing is sent).
+final class NepTodayBridge: NSObject, WKScriptMessageHandlerWithReply {
+    var onAsk: (String) -> Bool = { _ in false }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        MainActor.assumeIsolated {
+            if m.body as? String == "today" { return replyHandler(Self.today(), nil) }
+            guard let d = m.body as? [String: Any] else { return replyHandler(nil, "unknown") }
+            if let id = d["mark"] as? String {
+                guard let store = NepHabits.store else { return replyHandler(Self.today(), nil) }
+                let outcome = store.mark(habit: id, done: d["done"] as? Bool ?? true)
+                var answer = Self.today()
+                if case .refused(let code, _) = outcome { answer["problem"] = NepHabits.why(code) }
+                return replyHandler(answer, nil)
+            }
+            if let words = d["ask"] as? String { return replyHandler(onAsk(String(words.prefix(500))), nil) }
+            replyHandler(nil, "unknown")
+        }
+    }
+
+    @MainActor static func today() -> [String: Any] {
+        guard let store = NepHabits.store else { return ["ok": false, "reason": "missing"] }
+        if case .readOnly = store.state { return ["ok": false, "reason": "readOnly"] }
+        guard var body = store.today().body else { return ["ok": false, "reason": "failed"] }
+        body["ok"] = true
+        return body
+    }
+}

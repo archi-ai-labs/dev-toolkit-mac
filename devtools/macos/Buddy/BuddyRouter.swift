@@ -43,7 +43,7 @@ enum ChatCommand: String, CaseIterable {
 
 /// A question about the Mac that needs no AI.
 enum MacQuestion: String, CaseIterable {
-    case status, quota, cpu, ram, battery, disk, network, ports, apps, busy, time, devtools, size, hello
+    case status, quota, cpu, ram, battery, disk, network, ports, apps, busy, habits, time, devtools, size, hello
 
     var words: [String] {
         switch self {
@@ -59,6 +59,7 @@ enum MacQuestion: String, CaseIterable {
         case .ports: ["cổng", "port", "server", "localhost"]
         case .apps: ["app nào", "ứng dụng", "app đang mở", "open apps", "apps"]
         case .busy: ["tiến trình", "process", "ngốn", "nặng máy", "chậm", "lag", "busy"]
+        case .habits: ["thói quen", "còn việc gì", "việc gì hôm nay", "hôm nay làm gì", "habit", "nếp", "what's left today", "left to do today"]
         case .time: ["mấy giờ", "giờ rồi", "hôm nay", "ngày mấy", "what time", "date today", "thứ mấy"]
         case .hello: ["xin chào", " chào", "hello", " hi ", " hey ", " alo "]
         }
@@ -131,11 +132,28 @@ enum BuddyRouter {
         }
         if ["cài ai", "cài đặt ai", "thiết lập ai", "setup ai", "set up ai", "chọn ai", "đổi ai"].contains(bare) { return .setup }
         guard offline else { return nil }
-        let found = MacQuestion.allCases.filter { q in q.words.contains { low.contains($0) } }
+        return .mac(questions(t))
+    }
+
+    /// The questions about the Mac in what was typed. Typed without marks ("may dang the nao"), the keywords are matched
+    /// without theirs too, as whole words, so "cong" never hides inside "cong viec" in a marked sentence.
+    static func questions(_ text: String) -> [MacQuestion] {
+        let low = " " + text.lowercased() + " ", bare = Fold.unmarked(text)
+        let plain = " " + Fold.words(text).joined(separator: " ") + " "
+        let found = MacQuestion.allCases.filter { q in
+            q.words.contains { w in
+                if low.contains(w) { return true }
+                guard bare else { return false }
+                let k = Fold.words(w).joined(separator: " ")
+                return !k.isEmpty && plain.contains(" " + k + " ")
+            }
+        }
         // "chào, cpu sao rồi": the question, not the greeting. "Máy thế nào" says it all; the parts it covers are not repeated.
         var asked = found.count > 1 ? found.filter { $0 != .hello } : found
         if asked.contains(.status) { asked.removeAll { [.cpu, .ram, .battery, .disk].contains($0) } }
-        return .mac(asked)
+        // "hôm nay còn việc gì": the habits, not the date.
+        if asked.contains(.habits) { asked.removeAll { $0 == .time } }
+        return asked
     }
 }
 
@@ -167,15 +185,61 @@ enum OfflineAnswer {
             let f = DateFormatter(); f.locale = Locale(identifier: Lang.current == .vi ? "vi_VN" : "en_US"); f.dateFormat = Lang.current == .vi ? "H:mm, EEEE d/M/yyyy" : "h:mm a, EEEE, MMMM d"
             return L("It's \(f.string(from: now)).", "Bây giờ là \(f.string(from: now)).")
         case .hello: return L("Hi! I'm offline, so I can answer simple things about this Mac. Type / to see what I can do.", "Chào bạn! Mình đang ngoại tuyến, hỏi mình về máy nhé. Gõ / để xem mình làm được gì.")
-        case .network, .ports, .apps, .busy: return lookups(q) ?? unknown
+        case .network, .ports, .apps, .busy, .habits: return lookups(q) ?? unknown
         }
     }
+    /// The whole offline answer: cards for the numbers, and words for the rest. The words never read a card out again;
+    /// over cards they say what the numbers mean.
+    static func reply(_ asked: [MacQuestion], _ r: BuddyReading, lookups: (MacQuestion) -> String? = { _ in nil }) -> (cards: [MacFact], text: String) {
+        let cards = MacFacts.cards(asked, r)
+        let carded: Set<MacQuestion> = cards.isEmpty ? [] : [.status, .cpu, .ram, .battery, .disk]
+        var parts = asked.filter { !carded.contains($0) }.map { text($0, r, lookups: lookups) }
+        if !cards.isEmpty { parts.insert(verdict(cards), at: 0) }
+        return (cards, parts.joined(separator: " "))
+    }
+
+    /// One line over the cards: what needs a look, or that all is well.
+    static func verdict(_ cards: [MacFact]) -> String {
+        let flagged = cards.filter { $0.warn != nil }
+        guard let first = flagged.first else { return cards.count == 1 ? L("That's fine.", "Mức này ổn.") : L("All fine.", "Máy đang ổn.") }
+        let what = "\(first.label.components(separatedBy: ",")[0]) " + (first.warn ?? "").lowercased()
+        let rest = cards.count > flagged.count ? L(", the rest is fine.", ", còn lại ổn.") : "."
+        return L("\(what.prefix(1).uppercased() + what.dropFirst())\(rest)", "\(what.prefix(1).uppercased() + what.dropFirst())\(rest)")
+    }
+
+    /// The questions worth pressing next, after an answer to `asked`: never one just answered, three at most.
+    /// Each one is answered offline (Tests/Buddy checks they route back to their question).
+    static func next(after asked: [MacQuestion], habits: Bool) -> [String] {
+        var out: [(MacQuestion, String)] = [
+            (.busy, L("Which apps use the most?", "App nào ngốn máy nhất?")),
+            (.ports, L("Which ports are open?", "Cổng nào đang mở?")),
+        ]
+        if habits { out.append((.habits, L("What's left today?", "Hôm nay còn việc gì?"))) }
+        out += [(.status, L("How is my Mac?", "Máy đang thế nào?")), (.network, L("How is the network?", "Mạng thế nào?"))]
+        let covered = asked.contains(.status) ? asked + [.cpu, .ram, .battery, .disk] : asked
+        return Array(out.filter { !covered.contains($0.0) }.map(\.1).prefix(3))
+    }
+
+    /// Nothing matched: the three questions closest to what was typed, by shared words, to press instead.
+    static func closest(_ text: String, habits: Bool) -> [String] {
+        var all = [L("How is my Mac?", "Máy đang thế nào?"), L("Which apps use the most?", "App nào ngốn máy nhất?"), L("Which ports are open?", "Cổng nào đang mở?"),
+                   L("How much disk is free?", "Ổ đĩa còn trống bao nhiêu?"), L("How is the network?", "Mạng thế nào?"), L("What time is it?", "Mấy giờ rồi?")]
+        if habits { all.insert(L("What's left today?", "Hôm nay còn việc gì?"), at: 1) }
+        // Question words say nothing about which question: only what it is about counts.
+        let asking: Set<String> = ["the", "nao", "bao", "nhieu", "gi", "con", "dang", "la", "co", "khong", "roi", "sao", "how", "is", "the", "what", "which", "my", "are", "it"]
+        let said = Set(Fold.words(text)).subtracting(asking)
+        func score(_ q: String) -> Int { Set(Fold.words(q)).intersection(said).count }
+        let ranked: [(q: String, n: Int, i: Int)] = all.enumerated().map { (q: $0.element, n: score($0.element), i: $0.offset) }
+        let sorted = ranked.sorted { $0.n != $1.n ? $0.n > $1.n : $0.i < $1.i }
+        return sorted.prefix(3).map { $0.q }
+    }
+
     static var noBattery: String { L("I can't see a battery on this Mac.", "Mình không thấy pin trên máy này.") }
     static var unknown: String { L("I don't have that number yet. Try again in a moment.", "Mình chưa có số này. Thử lại sau chút nhé.") }
     /// Nothing matched: what it can do without AI.
     static var cannot: String {
-        L("Offline I can only answer simple things: CPU, RAM, battery, disk, network, ports, open apps, the time. Type /ai to connect an AI.",
-          "Ngoại tuyến mình chỉ trả lời được câu đơn giản: CPU, RAM, pin, ổ đĩa, mạng, cổng, app đang mở, giờ. Gõ /ai để kết nối AI.")
+        L("I didn't catch that offline. One of these, maybe? Or type /ai to connect an AI.",
+          "Ngoại tuyến mình chưa hiểu câu này. Có phải bạn muốn hỏi một trong mấy câu dưới? Hoặc gõ /ai để kết nối AI.")
     }
     static var help: String {
         L("Type / for commands. Ask me about CPU, RAM, battery, disk, network, ports or open apps. /ai picks the AI that answers. /start shows the first steps again.",

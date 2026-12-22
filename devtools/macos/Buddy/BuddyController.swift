@@ -117,11 +117,30 @@ enum BuddySettings {
         var looking = false
         /// Buttons it offers under the answer: an app, a page, a file, a link. Nothing runs until pressed.
         var actions: [ActionOffer] = []
-        /// Choices the chat itself offers: which AI to use, signing in, adding a key.
+        /// Choices the chat itself offers: which AI to use, signing in, adding a key, short answers to press.
         var picks: [Pick] = []
+        /// The Mac's numbers as cards above the answer, drawn by the app.
+        var facts: [MacFact] = []
+        /// A new habit being put together: its parts and what became of it.
+        var draft: Draft?
+        /// A question the app asks under the answer, above its picks ("which habit did you mean?").
+        var ask: String?
+        /// Under a finished answer: who answered, and when ("gemma3:4b · 14:05").
+        var by: String?
+    }
+    struct Draft: Equatable {
+        var habit: HabitDraft, state = Offer.State.open
     }
     struct Pick: Identifiable, Equatable {
-        enum Act: Equatable { case use(String), login(CLITool), key, settings, tasksOn, tour(Tour) }
+        enum Act: Equatable {
+            case use(String), login(CLITool), key, settings, tasksOn, tour(Tour)
+            /// Sends these words as if typed: a short answer or a next question.
+            case say(String)
+            /// The habit offer again, for the habit the person picked.
+            case habit(offer: String)
+            /// None of these: the question goes away.
+            case none
+        }
         /// The first-steps talk: try a question, pick a look, connect an AI, or stop.
         enum Tour: Equatable { case mac, look, ai, done }
         let id = UUID(); var label: String; var act: Act; var main = false
@@ -228,6 +247,28 @@ enum BuddySettings {
         keep()
     }
 
+    /// "Apply all" under a group of offers: each in turn, as if pressed one by one.
+    func takeAll(in line: Line.ID) {
+        guard let i = lines.firstIndex(where: { $0.id == line }) else { return }
+        for o in lines[i].offers where o.state == .open { take(o.id, yes: true) }
+    }
+
+    /// Create (or drop) the new habit drafted under an answer. Only a complete draft can be made.
+    func takeDraft(in line: Line.ID, yes: Bool) {
+        guard let i = lines.firstIndex(where: { $0.id == line }), let d = lines[i].draft, d.state == .open else { return }
+        guard yes else { lines[i].draft?.state = .skipped; return }
+        guard let offer = d.habit.offer else { return }
+        if let why = change(.habit(offer: offer, title: "")) { lines[i].draft?.state = .failed; say(.note, why) } else { lines[i].draft?.state = .done }
+        keep()
+    }
+
+
+    /// "Offline · 14:05" or "gemma3:4b · 14:05": who answered, and when.
+    static func by(_ who: String, at: Date = Date()) -> String {
+        let f = DateFormatter(); f.dateFormat = "HH:mm"
+        return who + " · " + f.string(from: at)
+    }
+
     /// The text of the conversation goes along to the new model, except out of this Mac: what was said to a model here was
     /// said on the promise that it stays here.
     func choose(provider pick: String) {
@@ -290,6 +331,16 @@ enum BuddySettings {
         if BuddyRouter.looksLikeKey(text) {
             draft = ""
             return reply(L("Don't paste keys here. Add it to the Vault instead.", "Đừng dán khoá vào đây. Cất vào Két nhé."), picks: [Pick(label: L("Add a key", "Thêm khoá"), act: .key, main: true)])
+        }
+        // "đọc sách rồi": a habit done, logged with one press, before any AI and offline too.
+        if mode == .talk, BuddySettings.changes, let h = HabitDone.match(text, habits: NepHabits.today()), let title = NepHabits.title(offer: HabitDone.offer(h)) {
+            draft = ""
+            say(.me, text)
+            var l = Line(who: .buddy, text: h.identity.map { L("One more vote for “\($0)”.", "Thêm một phiếu cho “\($0)”.") } ?? "", mode: mode)
+            l.offers = [Offer(change: .habit(offer: HabitDone.offer(h), title: title))]
+            l.by = Self.by(L("On this Mac", "Trên máy này"))
+            lines.append(l); onGrowth(); keep()
+            return
         }
         // Commands, setting up the AI, and with no AI the questions about the Mac: answered here.
         if mode == .talk || text.hasPrefix("/"), let route = BuddyRouter.route(text, offline: provider is OfflineProvider || !ready) {
@@ -425,8 +476,12 @@ enum BuddySettings {
         let here = provider.stays
         let asked = ChatTurn.outgoing(turns, here: here) + [ChatTurn(role: .user, text: text, here: here)]
         var answer = "", note: String?, bad = false, at: Int?, shownAt = 0.0
+        // A question about the Mac's numbers: the cards come at once, and the model is told not to read them out again.
+        let cards = MacFacts.cards(BuddyRouter.questions(text), readings())
+        if !cards.isEmpty { say(.buddy, ""); at = lines.count - 1; lines[lines.count - 1].facts = cards }
+        let system = prompt(false) + (cards.isEmpty ? "" : "\n\n" + MacFacts.told(cards))
         do {
-            let (bytes, response) = try await (here ? LocalAI.session : ClaudeBrain.session).bytes(for: try provider.chatRequest(asked, key: key, system: prompt(false)))
+            let (bytes, response) = try await (here ? LocalAI.session : ClaudeBrain.session).bytes(for: try provider.chatRequest(asked, key: key, system: system))
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status != 200 {
                 var body = Data()
@@ -456,9 +511,12 @@ enum BuddySettings {
             if !provider.needsKey { await checkHere(); if Task.isCancelled { return } }
         }
         if Task.isCancelled { return }
-        let (words, changes) = BuddyMarks.split(answer, habit: NepHabits.title), offered = bad ? [] : changes
-        if let at { lines[at].text = words } else if !offered.isEmpty { say(.buddy, words); at = lines.count - 1 }
-        if let at { lines[at].offers = offered.map { Offer(change: $0) } }
+        let split = BuddyMarks.split(answer, habit: NepHabits.title, unknown: NepHabits.unknown)
+        if let at { lines[at].text = split.shown } else if !bad, split != BuddyMarks.Split(shown: split.shown) { say(.buddy, split.shown); at = lines.count - 1 }
+        if let at {
+            if !bad { dress(&lines[at], split) }
+            if !lines[at].text.isEmpty { lines[at].by = Self.by(modelName) }
+        }
         // Only whole exchanges are remembered, so the next question never follows half an answer. The model sees its commands.
         if !bad, !answer.isEmpty { turns = Array((asked + [ChatTurn(role: .assistant, text: answer, here: here)]).suffix(Self.keptTurns)) }
         if answer.isEmpty, note == nil { note = L("No answer came back. Try again.", "Không có câu trả lời. Hãy thử lại.") }
@@ -557,9 +615,15 @@ enum BuddySettings {
         case .setup: say(.me, text); setup()
         case .mac(let qs):
             say(.me, text)
-            let r = readings()
-            reply(qs.isEmpty ? OfflineAnswer.cannot : qs.map { OfflineAnswer.text($0, r, lookups: Self.lookup) }.joined(separator: " "),
-                  picks: qs.isEmpty ? [Pick(label: L("Connect an AI", "Kết nối AI"), act: .use("setup"), main: true)] : [])
+            let r = readings(), habits = NepHabits.store != nil
+            let (cards, words) = OfflineAnswer.reply(qs, r, lookups: Self.lookup)
+            var l = Line(who: .buddy, text: qs.isEmpty ? OfflineAnswer.cannot : words, mode: mode)
+            l.facts = cards
+            l.picks = qs.isEmpty
+                ? OfflineAnswer.closest(text, habits: habits).map { Pick(label: $0, act: .say($0)) } + [Pick(label: L("Connect an AI", "Kết nối AI"), act: .use("setup"), main: true)]
+                : OfflineAnswer.next(after: qs, habits: habits).map { Pick(label: $0, act: .say($0)) }
+            l.by = L("Offline · nothing sent anywhere", "Ngoại tuyến · không gửi gì ra ngoài")
+            lines.append(l); onGrowth(); keep()
         }
     }
 
@@ -665,8 +729,39 @@ enum BuddySettings {
             BuddySettings.agent = true; agentOn = true
             reply(L("Done. Just say what to do.", "Xong. Cứ nói việc cần làm."))
         case .tour(let step): tour(step, from: p.id)
+        case .say(let words):
+            guard free, run == nil else { return }
+            if let i = lines.lastIndex(where: { $0.picks.contains { $0.id == p.id } }) { lines[i].picks = [] }
+            draft = words; send()
+        case .habit(let offer):
+            guard let i = lines.lastIndex(where: { $0.picks.contains { $0.id == p.id } }) else { return }
+            lines[i].picks = []; lines[i].ask = nil
+            if let title = NepHabits.title(offer: offer) { lines[i].offers.append(Offer(change: .habit(offer: offer, title: title))) }
+            else { say(.note, L("That one can't take this change either.", "Thói quen này cũng không đổi được như vậy.")) }
+            keep()
+        case .none:
+            if let i = lines.lastIndex(where: { $0.picks.contains { $0.id == p.id } }) { lines[i].picks = []; lines[i].ask = nil }
         }
     }
+
+    /// What the answer's marks become under it: buttons, the draft card, answers to press, and a question when an offer
+    /// named a habit the person does not have.
+    private func dress(_ l: inout Line, _ split: BuddyMarks.Split) {
+        l.offers = split.changes.map { Offer(change: $0) }
+        if let d = split.draft { l.draft = Draft(habit: d) }
+        var picks = split.suggestions.map { Pick(label: $0, act: .say($0)) }
+        if let u = split.unsure.first {
+            let names = NepHabits.today().filter { $0.state != "paused" }.map(\.text)
+            let near = BuddyMarks.near(u.habit, names)
+            if !near.isEmpty {
+                l.ask = L("I'm not sure which habit “\(u.habit)” is. Pick it:", "Mình chưa rõ “\(u.habit)” là thói quen nào. Chọn giúp mình:")
+                picks = near.compactMap { n in BuddyMarks.retarget(u.offer, to: n).map { Pick(label: n, act: .habit(offer: $0)) } }
+                    + [Pick(label: L("None of these", "Không phải cái nào"), act: .none)]
+            }
+        }
+        l.picks = picks
+    }
+
 
     // MARK: First steps
 
@@ -860,8 +955,11 @@ enum BuddySettings {
     /// The answer's line is found by its id at every change: Stop or a new page may move or remove it meanwhile.
     private func look(_ text: String, _ key: String, _ claude: ClaudeProvider) async {
         var round = ToolRound(talk: ChatTurn.outgoing(turns, here: false), question: text)
-        let system = prompt(true)            // the same in every round of this question, so its thinking blocks stay valid
+        let cards = MacFacts.cards(BuddyRouter.questions(text), readings())
+        // The same in every round of this question, so its thinking blocks stay valid.
+        let system = prompt(true) + (cards.isEmpty ? "" : "\n\n" + MacFacts.told(cards))
         say(.buddy, "")
+        lines[lines.count - 1].facts = cards
         let mine = lines[lines.count - 1].id
         func edit(_ change: (inout Line) -> Void) { if let i = lines.firstIndex(where: { $0.id == mine }) { change(&lines[i]) } }
         func here() -> Line? { lines.first { $0.id == mine } }
@@ -964,8 +1062,12 @@ enum BuddySettings {
             mode = .task
             return await plan(task, key)
         }
-        let (words, changes) = BuddyMarks.split(said, habit: NepHabits.title), offered = bad ? [] : changes
-        edit { $0.looking = false; $0.text = words; $0.offers = offered.map { Offer(change: $0) } }
+        let split = BuddyMarks.split(said, habit: NepHabits.title, unknown: NepHabits.unknown)
+        edit { l in
+            l.looking = false; l.text = split.shown
+            if !bad { dress(&l, split) }
+            if !split.shown.isEmpty { l.by = Self.by(modelName) }
+        }
         settle()
         if !bad, !said.isEmpty {
             turns = Array((ChatTurn.outgoing(turns, here: false) + [ChatTurn(role: .user, text: text), ChatTurn(role: .assistant, text: said)]).suffix(Self.keptTurns))
@@ -1759,6 +1861,14 @@ final class SavedMemory: AgentMemory {
         showChat(focus: true)
     }
     private func openLooks() { chat?.choosing = true; showChat(focus: true) }
+    /// The chat with these words in its box, to send or change: from Personal › Today ("Hỏi buddy"). false: the buddy is off.
+    func openChat(with words: String) -> Bool {
+        guard let chat else { return false }
+        chat.choosing = false
+        if chat.free { chat.mode = .talk; if chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { chat.draft = words } }
+        showChat(focus: true)
+        return true
+    }
 
     private func goHome() {
         UserDefaults.standard.removeObject(forKey: BuddyPlace.key)

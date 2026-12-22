@@ -13,10 +13,10 @@ import { emptyData } from '../domain/empty';
 import { isDomainError } from '../domain/errors';
 import { migrate } from '../domain/migrations';
 import * as reflectCommands from '../domain/reflectCommands';
-import { habitStatsFor } from '../domain/rhythm';
+import { dayStatus, habitStatsFor, todayState } from '../domain/rhythm';
 import { currentLevel } from '../domain/schedule';
 import { makeDemoData } from '../domain/seed';
-import { logicalToday, minutesOf } from '../domain/time';
+import { addDays, logicalToday, minutesOf } from '../domain/time';
 import { anchorLabel } from '../domain/anchors';
 import { applyPlan, context, plan, type Lang } from './chat';
 import { identitySummaries } from '../domain/votes';
@@ -169,6 +169,12 @@ export function today(docJson: string, nowIso?: string): string {
           rhythm: st.rhythm.state,
           totalReps: st.totalReps,
           recent: st.recent,
+          // The last seven days, oldest first, for the week grid: dayStatus before today, todayState for today.
+          week: [6, 5, 4, 3, 2, 1, 0].map((back) =>
+            back === 0
+              ? todayState(h, data.checkIns, ctx.today)
+              : dayStatus(h, data.checkIns, addDays(ctx.today, -back), ctx.today, data.settings.backfillDays),
+          ),
         };
       }),
     };

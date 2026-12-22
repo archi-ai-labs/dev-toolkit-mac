@@ -25,6 +25,22 @@ check(!habits.isEmpty, "the demo day has habits")
 check(habits.contains { $0["text"] as? String == "Mở sách, đọc 1 trang" && $0["after"] as? String == "Pha cà phê" }, "a habit says what it follows")
 let reading = (core.identities(demo, now: now).body?["identities"] as? [[String: Any]] ?? []).first { $0["statement"] as? String == "đọc sách" }
 check(reading?["total"] as? Int == 38, "an identity counts its votes")
+// The chat's view of today, read from the real core: what HabitDone and the offline answer work on.
+let todays = habits.compactMap(HabitToday.init(nep:))
+check(todays.count == habits.count && todays.first { $0.text == "Mở sách, đọc 1 trang" }?.after == "Pha cà phê", "today() reads into HabitToday")
+check(HabitDone.match("đọc sách rồi nhé", habits: todays)?.text == "Mở sách, đọc 1 trang", "a habit done is found among the real demo habits")
+if let h = HabitDone.match("đọc sách rồi nhé", habits: todays), case .ok(let body) = core.offer(demo, offer: HabitDone.offer(h), lang: "vi", now: now) {
+    check(body["changed"] as? Bool == true && !(body["title"] as? String ?? "").isEmpty, "its log offer is one the core carries out")
+} else { check(false, "the log offer works on the demo") }
+var draft = HabitDraft([.identity: "Người khoẻ mạnh", .after: "Đánh răng", .place: "Phòng khách"])
+check(draft.offer == nil, "a draft with a part missing makes no offer")
+draft.parts[.text] = "Trải thảm tập"
+if let o = draft.offer, case .ok(let body) = core.offer(demo, offer: o, lang: "vi", now: now) {
+    check(body["changed"] as? Bool == true, "a complete draft is a new habit the core accepts")
+} else { check(false, "a complete draft's offer works on the demo") }
+if case .failed(let code, _) = core.offer(demo, offer: #"{"do":"move","habit":"tập gym","after":"Ăn trưa"}"#, lang: "vi", now: now) {
+    check(code == "NOT_FOUND", "an offer naming no habit is NOT_FOUND, so the chat asks which one")
+} else { check(false, "an unknown habit is refused") }
 if case .failed(let code, _) = core.run(demo, command: "pauseHabit", input: ["id": "nope"], now: now) { check(code == "NOT_FOUND", "a domain error keeps its code") } else { check(false, "an unknown habit is refused") }
 if case .failed(let code, _) = core.run(demo, command: "constructor", input: [String: Any](), now: now) { check(code == "UNKNOWN_COMMAND", "only commands run") } else { check(false, "constructor is not a command") }
 if case .failed(let code, _) = core.load("{\"schemaVersion\":999}") { check(code == "SCHEMA_NEWER", "a newer document is named") } else { check(false, "a newer document is refused") }
@@ -124,6 +140,29 @@ do {
     check(store.value(NepStore.documentKey) != nil, "the tab never deletes the document")
     try? store.removeValue("nep:draft")
     check(store.value("nep:draft") == nil, "other keys can be removed")
+}
+
+// Personal › Today: the tick, and the week it shows.
+do {
+    let dir = tempDir()
+    try! demo.write(to: dir.appendingPathComponent("nep.json"), atomically: true, encoding: .utf8)
+    let store = NepStore(core: core, directory: dir, clock: { pinned })
+    let first = (store.today().body?["habits"] as? [[String: Any]])?.first { $0["today"] as? String == "pending" }
+    guard let id = first?["id"] as? String else { check(false, "a habit waits today"); exit(1) }
+    func state() -> (today: String?, week: [String]) {
+        let h = (store.today().body?["habits"] as? [[String: Any]])?.first { $0["id"] as? String == id }
+        return (h?["today"] as? String, h?["week"] as? [String] ?? [])
+    }
+    check(state().week.count == 7 && state().week.last == "pending", "each habit has seven days, today last")
+    check(Set(state().week.dropLast()).isSubset(of: ["done", "skipped", "missed", "implicitMiss", "unconfirmed", "notCounted"]), "past days carry a day status")
+    var told: Int64?
+    store.onChange = { told = $0 }
+    check(store.mark(habit: id, done: true) == .changed && state().today == "done" && state().week.last == "done", "the tick logs it done today")
+    check(told != nil, "an open Habits tab is told")
+    check(store.mark(habit: id, done: true) == .same, "ticking twice changes nothing")
+    check(store.mark(habit: id, done: false) == .changed && state().today == "pending", "unticking takes the check-in away")
+    check(store.mark(habit: id, done: false) == .same, "unticking twice changes nothing")
+    if case .refused(let code, _) = store.mark(habit: "nope", done: true) { check(code == "NOT_FOUND", "an unknown habit is refused") } else { check(false, "an unknown habit cannot be ticked") }
 }
 
 // The tab's files: only inside its folder

@@ -149,6 +149,17 @@ final class NepStore {
     }
 
     func today() -> NepAnswer { core.today(document, now: Self.iso(clock())) }
+
+    /// Done today, or not after all (the check-in goes): the Today screen's tick. Undone once, like a chat offer.
+    @discardableResult
+    func mark(habit id: String, done: Bool) -> Outcome {
+        guard let body = today().body, let day = body["today"] as? String else { return .refused(code: "INTERNAL", detail: "today") }
+        // Done over done would only move the time it was logged: a second tick leaves it as it was.
+        let now = (body["habits"] as? [[String: Any]])?.first { $0["id"] as? String == id }?["today"] as? String
+        if done, now == "done" { return .same }
+        return done ? apply("logDay", input: ["habitId": id, "date": day, "status": "done"], undoLabel: "logDay")
+                    : apply("clearDay", input: ["habitId": id, "date": day], undoLabel: "clearDay")
+    }
     func identities() -> NepAnswer { core.identities(document, now: Self.iso(clock())) }
 
     // MARK: The Habits tab

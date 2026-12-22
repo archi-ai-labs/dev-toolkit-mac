@@ -19,6 +19,19 @@ enum NepHabits {
         return title
     }
 
+    /// The offer could not be carried out because no habit (or more than one) goes by the name it gave: the chat then
+    /// asks which habit was meant instead of dropping the button.
+    static func unknown(offer: String) -> Bool {
+        guard let store, case .failure(let r) = store.preview(offer: offer, lang: lang) else { return false }
+        return r.code == "NOT_FOUND"
+    }
+
+    /// Today's habits, in day order. Empty without Nếp or when the file cannot be read.
+    static func today() -> [HabitToday] {
+        guard let store, store.state == .ready, let list = store.today().body?["habits"] as? [[String: Any]] else { return [] }
+        return list.compactMap(HabitToday.init(nep:))
+    }
+
     /// Carries out an offer the person pressed. nil: done; otherwise why not, in the person's language.
     static func take(offer: String) -> String? {
         guard let store else { return L("Habits are not available in this copy of Dev Buddy.", "Bản Dev Buddy này không có phần thói quen.") }
@@ -41,5 +54,14 @@ enum NepHabits {
         case "SAVE_FAILED": L("The change could not be saved.", "Không lưu được thay đổi.")
         default: L("Habits could not make that change.", "Phần Thói quen không thực hiện được thay đổi này.")
         }
+    }
+}
+
+extension HabitToday {
+    /// One habit of Nếp's today() answer.
+    init?(nep h: [String: Any]) {
+        guard let text = h["text"] as? String, let state = h["today"] as? String else { return nil }
+        self.init(text: text, behavior: h["behavior"] as? String, identity: h["identity"] as? String, after: h["after"] as? String,
+                  state: state, timeMin: (h["timeMin"] as? NSNumber)?.intValue, rhythm: h["rhythm"] as? String)
     }
 }

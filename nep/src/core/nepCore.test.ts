@@ -84,4 +84,16 @@ describe('nepCore', () => {
     const ids = parse(core.identities(doc, NOW));
     expect(ids.identities.map((i: { statement: string }) => i.statement)).toContain('đọc sách');
   });
+
+  it('gives each habit its last seven days, oldest first, today last', () => {
+    const doc = demoDoc();
+    const t = parse(core.today(doc, NOW));
+    for (const h of t.habits) {
+      expect(h.week).toHaveLength(7);
+      expect(h.week[6]).toBe(h.today);
+    }
+    const habit = t.habits[0];
+    const logged = parse(core.run(doc, 'logDay', JSON.stringify({ habitId: habit.id, date: t.today, status: 'done' }), NOW));
+    expect(parse(core.today(JSON.stringify(logged.data), NOW)).habits[0].week[6]).toBe('done');
+  });
 });

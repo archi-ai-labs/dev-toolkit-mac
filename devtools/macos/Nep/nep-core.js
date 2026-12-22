@@ -6250,6 +6250,14 @@ var NepCore = (function(exports) {
 			};
 		});
 	}
+	/** dayStatus (src/domain/rhythm.ts), which the bundle had folded away; kept in step with it by hand until the
+	*  next `npm run build:core` brings the original back. */
+	function weekDayStatus(h, checkIns, d, today, backfillDays) {
+		if (d >= today || !isScheduled(h, d)) return "notCounted";
+		const c = getCheckIn(checkIns, h.id, d);
+		if (c) return c.status;
+		return diffDays(today, d) <= backfillDays ? "unconfirmed" : "implicitMiss";
+	}
 	/** Today's habits, in day order, in the words the chat needs. */
 	function today(docJson, nowIso) {
 		return guard(() => {
@@ -6275,7 +6283,16 @@ var NepCore = (function(exports) {
 						today: st.today,
 						rhythm: st.rhythm.state,
 						totalReps: st.totalReps,
-						recent: st.recent
+						recent: st.recent,
+						week: [
+							6,
+							5,
+							4,
+							3,
+							2,
+							1,
+							0
+						].map((back) => back === 0 ? todayState(h, data.checkIns, ctx.today) : weekDayStatus(h, data.checkIns, addDays(ctx.today, -back), ctx.today, data.settings.backfillDays))
 					};
 				})
 			};
