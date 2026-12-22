@@ -298,6 +298,26 @@ body[data-tab=clip] #clip{display:flex}
 .clip-foot .help{flex-basis:100%;margin:0}
 /* ---------- Vault: names from the keychain, values never reach the page ---------- */
 body[data-tab=vault] #vault{display:flex}
+/* ---------- Characters: a library of prompts to copy into any AI ---------- */
+#cast{padding:16px 20px 32px}
+body[data-tab=cast] #cast{display:block}
+#cast>.hero.pg{margin:-16px -20px 16px}
+#castQ{width:100%;margin:0 0 12px}
+.cast-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}
+.cast-card{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card)}
+.cast-top{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center}
+.cast-av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:500 17px var(--sans);color:var(--ink);background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+.cast-card h2{margin:0;font-size:15px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+.cast-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:12.5px;line-height:1.5}
+.cast-facts dt{color:var(--mute)}
+.cast-facts dd{margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.cast-pr{margin:0;padding:10px 12px;border-radius:8px;background:var(--rule);font:12px/1.55 var(--sans);color:var(--mute);white-space:pre-line;overflow-wrap:anywhere}
+.cast-pr span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.cast-acts{display:flex;align-items:center;gap:6px;margin-top:auto}
+.cast-acts .n{margin-right:auto;padding-left:6px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.cast-none{grid-column:1/-1;padding:40px 16px;text-align:center;color:var(--mute)}
+.cast-none p{margin:0 0 12px}
+#castUndo{position:sticky;bottom:12px;width:fit-content;margin:12px auto 0;padding:8px 8px 8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--card-shadow)}
 #vault{height:100%;flex-direction:column;gap:10px;padding:16px 20px 14px;box-sizing:border-box}
 #vaultN{font:600 11.5px var(--mono);color:var(--mute);padding:1px 7px;border-radius:99px;background:var(--rule)}
 #vaultN:empty{display:none}
@@ -586,6 +606,10 @@ button.hm-h::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .hm-b{flex:1;min-height:0;display:flex;flex-direction:column}
 .hm-n{flex:1;display:flex;flex-direction:column;min-width:0}
 .hm-n b{margin-top:4px;font:600 26px/1.2 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-two{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+/* The chip's heat is a reading of its own: beside the load, nearly as large. */
+.hm-temp{font:500 22px/1.2 var(--sans);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hm-temp[data-lv=warn]{color:var(--warn)}.hm-temp[data-lv=bad]{color:var(--bad)}
 .hm-n small{margin-left:4px;font:500 13px var(--sans);letter-spacing:0;color:var(--mute)}
 .hm-n>span:not(.vh){font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .hm-n[data-lv=warn]>.hm-why{color:var(--warn)}.hm-n[data-lv=bad]>.hm-why{color:var(--bad)}
@@ -1415,7 +1439,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 #set-lab .krow2[hidden],#set-lab .set-choice[hidden]{display:none}
 #set-lab .set-choice{margin-top:8px}
 #set-lab:not([data-sub]) .kblk[data-lab],#set-lab[data-sub] .kblk:not([data-lab]){display:none}
-#set-lab[data-sub=cast] .kblk[data-lab]:not([data-lab=cast]),#set-lab[data-sub=look] .kblk[data-lab]:not([data-lab=look]),#set-lab[data-sub=strip] .kblk[data-lab]:not([data-lab=strip]),#set-lab[data-sub=remind] .kblk[data-lab]:not([data-lab=remind]),#set-lab[data-sub=chat] .kblk[data-lab]:not([data-lab=chat]),#set-lab[data-sub=task] .kblk[data-lab]:not([data-lab=task]){display:none}
+#set-lab[data-sub=look] .kblk[data-lab]:not([data-lab=look]),#set-lab[data-sub=strip] .kblk[data-lab]:not([data-lab=strip]),#set-lab[data-sub=remind] .kblk[data-lab]:not([data-lab=remind]),#set-lab[data-sub=chat] .kblk[data-lab]:not([data-lab=chat]),#set-lab[data-sub=task] .kblk[data-lab]:not([data-lab=task]){display:none}
 #set-lab .lab-back{display:none;align-items:center;gap:12px;padding:14px 0 4px}
 #set-lab[data-sub] .lab-back{display:flex}
 #set-lab .lab-back h2{margin:0}
@@ -1446,14 +1470,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 #set-lab .lab-mem li{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;border:1px solid var(--line);border-radius:var(--r-ctrl);font-size:13px}
 #set-lab .lab-mem li span{flex:1;min-width:0;overflow-wrap:anywhere}
 #set-lab .lab-mem li.none{border-style:dashed;color:var(--mute);padding:8px 10px}
-#set-lab .lab-cast li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 10px 10px 12px;align-items:center}
-#set-lab .lab-cast li.on{border-color:var(--ink)}
-#set-lab .lab-cast b{font-weight:600;overflow-wrap:anywhere}
-#set-lab .lab-cast p{margin:0;font-size:12px;line-height:1.45;color:var(--mute);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-#set-lab .lab-cast .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-#set-lab .lab-cast .acts .gap{flex:1}
-#castAdd{margin-top:10px}
-#castUndo{margin-top:8px}
 .ai-dlg.cast{width:min(600px,calc(100vw - 32px));padding-bottom:0}
 .ai-dlg.cast .inp{font:13px/1.5 var(--sans,inherit)}
 .ai-dlg.cast textarea.inp{display:block;resize:vertical}
@@ -1837,6 +1853,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <a href="#today" data-tab="habittoday" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Today<span class="cnt" id="todayNav"></span></a>
   <a href="#habits" data-tab="habits" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Habits</a>
   <a href="#week" data-tab="habitweek" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>This week</a>
+  <a href="#characters" data-tab="cast" data-g="clip" id="navCast" hidden><svg class="i" aria-hidden="true"><use href="#i-me"/></svg>Character library</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
   <span class="subnav-sep" data-g="set" hidden>App</span>
   <a href="#settings" data-tab="set" data-g="set" data-sec="app" id="navApp" hidden><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>General</a>
@@ -2348,6 +2365,12 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <p data-keep class="us-note vault-help vault-pub-help">Public items need no hiding: public keys, wallet addresses, account ids. They are stored in a plain file on this Mac (not the Keychain), shown here, and copied or edited without Touch ID. Keep anything secret on the Secret tab.</p>
   </div></details>
 </main>
+<main id="cast" class="view page">
+  <section class="hero pg" id="h-cast"><div class="hero-top"><button class="btn sm pri" id="castAdd" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add character…</button></div><h1><b>Character library</b> · <span data-hl></span></h1><span class="hero-big empty" data-big></span><div class="hero-sub"><span data-sub></span></div></section>
+  <input class="inp" id="castQ" type="search" placeholder="Search by name, job or prompt" aria-label="Search the characters" autocomplete="off" spellcheck="false" hidden>
+  <ul class="cast-grid" id="castList" aria-label="Character library" data-no-tr></ul>
+  <p id="castUndo" role="status" data-no-tr hidden></p>
+</main>
 <main id="clipset" class="view page">
   <section class="hero pg" id="h-clipset"><div class="hero-top"></div><h1><b>Clipboard settings</b> · <span data-hl></span></h1><span class="hero-big" data-big></span><div class="hero-sub"><span data-sub></span></div></section>
   <div class="kset">
@@ -2422,7 +2445,6 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     </div>
     <div class="kblk lab-nav" id="labNav">
       <button type="button" class="lab-go" data-go="look"><span class="kt">Character and look</span><span class="kfx">character, color, size, windows</span><span class="lab-ch" aria-hidden="true">›</span></button>
-      <button type="button" class="lab-go" data-go="cast"><span class="kt">Saved characters</span><span class="kfx">prompt, personality, job</span><span class="lab-ch" aria-hidden="true">›</span></button>
       <button type="button" class="lab-go" data-go="strip"><span class="kt">Strip of numbers</span><span class="kfx">beside the buddy</span><span class="lab-ch" aria-hidden="true">›</span></button>
       <button type="button" class="lab-go" data-go="remind"><span class="kt">Reminders and liveliness</span><span class="kfx">what it says, how often, ports</span><span class="lab-ch" aria-hidden="true">›</span></button>
       <button type="button" class="lab-go" data-go="chat"><span class="kt">What the chat knows</span><span class="kfx">readings, instructions, memory</span><span class="lab-ch" aria-hidden="true">›</span></button>
@@ -2445,12 +2467,6 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <h2 id="labThemesH">Look of its windows</h2>
       <p class="us-note">The chat, the strip, the bubble and the right-click panel. Also in the panel: right-click the buddy, then Look.</p>
       <div class="themes models" id="labThemes" role="radiogroup" aria-labelledby="labThemesH" data-no-tr></div>
-    </div>
-    <div class="kblk" data-lab="cast">
-      <p class="us-note" data-keep>Give the buddy a character: who it is, how it talks and what it does. The one in use goes with every question in the chat. Copy gives you the whole prompt for another AI, such as Claude Code.</p>
-      <ul class="lab-mem lab-cast" id="castList" aria-labelledby="labSubH" data-no-tr></ul>
-      <button type="button" class="btn sm pri" id="castAdd"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add character…</button>
-      <p class="us-note" id="castUndo" role="status" data-no-tr hidden></p>
     </div>
     <div class="kblk" data-lab="strip">
       <h2>Information beside the buddy</h2>
@@ -2927,9 +2943,9 @@ const VI_STATIC = {
   "a button under the answer; nothing changes until you press it": "hiện nút dưới câu trả lời; bạn bấm thì mới đổi",
   "Keep the chat": "Giữ cuộc trò chuyện",
   "on this Mac only; switching it off deletes what was kept": "chỉ lưu trên máy này; tắt đi là xoá phần đã lưu",
-  "Saved characters": "Nhân vật đã lưu",
-  "prompt, personality, job": "prompt, tính cách, công việc",
-  "Give the buddy a character: who it is, how it talks and what it does. The one in use goes with every question in the chat. Copy gives you the whole prompt for another AI, such as Claude Code.": "Cho buddy một nhân vật: là ai, nói năng thế nào, làm việc gì. Nhân vật đang dùng được gửi kèm mọi câu hỏi trong chat. Nút Chép lấy trọn prompt để dán vào AI khác, như Claude Code.",
+  "Character library": "Kho nhân vật",
+  "Search by name, job or prompt": "Tìm theo tên, công việc hoặc prompt",
+  "Search the characters": "Tìm trong kho nhân vật",
   "Add character…": "Thêm nhân vật…",
   "Personality": "Tính cách",
   "Job": "Công việc",
@@ -3766,6 +3782,7 @@ function setTab(t) {
   if (t === 'cmd') cmdOpen();
   if (t === 'clip') clipFresh();
   if (t === 'clipset') clipLoad();
+  if (t === 'cast') { castPaint(); appLoad() }
   if (t !== 'vault') vaultMenuClose();
   vaultHint(t === 'vault');
   if (t === 'vault') { vaultResetFilters(); vaultLoad(); $('#vaultQ').focus({ preventScroll: true }) }
@@ -6577,8 +6594,8 @@ $('#ytSum').onclick = async () => {
 };
 $('#ytSumCopy').onclick = () => copy($('#ytSumText').textContent, L('summary', 'bản tóm tắt'));
 $('#ytSumSave').onclick = () => ytSave(`# ${YT?.title || ''}\n\n${$('#ytSumText').textContent}\n`, 'md');
-const HASH_TAB = { '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#home': 'home', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#settings': 'set' };
-const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', clipset: 'clip', home: 'me', habittoday: 'me', habits: 'me', habitweek: 'me', set: 'set' };
+const HASH_TAB = { '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#characters': 'cast', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#home': 'home', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#settings': 'set' };
+const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', cast: 'clip', clipset: 'clip', home: 'me', habittoday: 'me', habits: 'me', habitweek: 'me', set: 'set' };
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
  L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: overview, today and habits', 'Cá nhân: tổng quan, hôm nay và thói quen')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
@@ -9216,7 +9233,7 @@ const usLabel = k => (US_LABEL[k] ? US_LABEL[k]() : k) || L('(none)', '(không c
 function usTabLabel(id) {
   if (id.startsWith('set-')) { const a = document.querySelector(`.subnav a[data-sec="${id.slice(4)}"]`); return a ? L('Settings', 'Cài đặt') + ' › ' + a.textContent.trim() : id }
   const a = document.querySelector(`.subnav a[data-tab="${id}"]`);
-  const known = { vault: L('Vault', 'Két'), clip: L('History', 'Lịch sử'), clipset: L('Clipboard settings', 'Cài đặt clipboard') }[id];
+  const known = { vault: L('Vault', 'Két'), cast: L('Character library', 'Kho nhân vật'), clip: L('History', 'Lịch sử'), clipset: L('Clipboard settings', 'Cài đặt clipboard') }[id];
   return known || (a && a.textContent.replace(/\d+$/, '').trim()) || id;
 }
 /* Rows of label · bar · number. `rows` are {key, n}; `fmt` turns a key into words. */
@@ -9460,6 +9477,7 @@ async function appSend(body) {
   try { s = await appCtl()?.postMessage(body) } catch {}
   if (!s || s.login == null) return null;
   appState = s;
+  castPaint();
   const why = s.error || (s.server ? '' : s.problem);   // a refused switch-on stays said until it works
   appErr(why && appErrText({ ...s, error: why }), why === 'node');
   const n = s.missing | 0, say = L(`${n} ${plural(n, 'permission')} not granted yet`, `${n} quyền chưa cấp`);
@@ -9628,7 +9646,6 @@ function labMind(x) {
   for (const [id, on] of [['#buddyKnowsMac', x.knowsMac], ['#buddyChanges', x.changes], ['#buddyKeepChat', x.keepChat]]) $(id).setAttribute('aria-checked', String(!!on));
   if (document.activeElement !== $('#labInstr')) $('#labInstr').value = x.instructions;
   if (document.activeElement !== $('#labPresets')) $('#labPresets').value = x.presets.join('\n');
-  castPaint(x);
   $('#labInstr').maxLength = x.longest;
   labCount(x.longest);
   $('#labMem').innerHTML = x.memory.length
@@ -9653,26 +9670,33 @@ function labCount(most) {
   const n = $('#labInstr').value.length;
   $('#labInstrCount').textContent = L(`${n}/${most} characters. Sent with each question.`, `${n}/${most} ký tự. Gửi kèm mỗi câu hỏi.`);
 }
-/* Saved characters: name, personality, job and prompt. One plays in the chat at a time. Written in a dialog; saving over
-   one, or deleting it, is done at once with an Undo under the list. */
-let castData = { personas: [], persona: '', personaLimits: { most: 30, name: 60, trait: 600, prompt: 8000 } }, castAt = null, castFrom = null, castTimer = 0;
+/* Characters: a library of prompts (name, personality, job, prompt) to copy into any AI; the buddy itself is not changed.
+   Written in a dialog; saving over one, or deleting it, is done at once with an Undo. */
+let castData = { items: [], limits: { most: 30, name: 60, trait: 600, prompt: 8000 } }, castAt = null, castFrom = null, castTimer = 0;
 const CAST = { name: '#castName', personality: '#castPersonality', job: '#castJob', prompt: '#castPrompt' };
-const castMost = k => castData.personaLimits[k === 'name' || k === 'prompt' ? k : 'trait'];
-function castPaint(x) {
-  if (!x.personas) return;
-  castData = x;
-  const held = document.activeElement?.closest('#castList') && { id: document.activeElement.closest('li').dataset.id, act: document.activeElement.dataset.cast };
-  $('#castList').innerHTML = x.personas.length ? x.personas.map(p => {
-    const on = p.id === x.persona, n = esc(p.name);
-    return `<li data-id="${esc(p.id)}"${on ? ' class="on"' : ''}><b>${n}</b>${on ? `<span class="gstat" data-s="on">✓ ${esc(L('In use', 'Đang dùng'))}</span>` : '<span></span>'}
-      ${p.job || p.personality ? `<p style="grid-column:1/-1">${esc([p.job, p.personality].filter(Boolean).join(' · '))}</p>` : `<p style="grid-column:1/-1">${esc(p.prompt.slice(0, 200))}</p>`}
-      <div class="acts"><button type="button" class="btn sm" data-cast="use" aria-label="${esc(on ? L(`Stop using ${p.name}`, `Thôi dùng ${p.name}`) : L(`Use ${p.name}`, `Dùng ${p.name}`))}">${esc(on ? L('Stop using', 'Thôi dùng') : L('Use', 'Dùng'))}</button>
-        <button type="button" class="btn sm" data-cast="copy" aria-label="${esc(L(`Copy the prompt of ${p.name}`, `Chép prompt của ${p.name}`))}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${esc(L('Copy prompt', 'Chép prompt'))}</button><span class="gap"></span>
+const castMost = k => castData.limits[k === 'name' || k === 'prompt' ? k : 'trait'];
+function castPaint() {
+  if (appState?.cast) castData = appState.cast;
+  if (document.body.dataset.tab !== 'cast') return;
+  const all = castData.items, q = vaultFold($('#castQ').value.trim());
+  $('#castQ').hidden = all.length < 5 && !q;
+  heroSet('cast', { label: '', big: all.length || '', unit: all.length ? L(plural(all.length, 'character'), 'nhân vật') : '', subs: [] });
+  const held = document.activeElement?.closest('#castList li[data-id]') && { id: document.activeElement.closest('li').dataset.id, act: document.activeElement.dataset.cast };
+  const shown = all.filter(p => !q || vaultFold([p.name, p.job, p.personality, p.prompt].join(' ')).includes(q));
+  const fact = (k, v) => v ? `<dt>${esc(k)}</dt><dd title="${esc(v)}">${esc(v)}</dd>` : '';
+  $('#castList').innerHTML = shown.map(p => `<li class="cast-card" data-id="${esc(p.id)}">
+      <div class="cast-top"><span class="cast-av" aria-hidden="true">${esc([...p.name][0].toUpperCase())}</span><h2>${esc(p.name)}</h2></div>
+      ${p.job || p.personality ? `<dl class="cast-facts">${fact(L('Job', 'Công việc'), p.job)}${fact(L('Personality', 'Tính cách'), p.personality)}</dl>` : ''}
+      ${p.prompt ? `<div class="cast-pr"><span>${esc(p.prompt.slice(0, 400))}</span></div>` : ''}
+      <div class="cast-acts"><button type="button" class="btn sm" data-cast="copy" aria-label="${esc(L(`Copy the prompt of ${p.name}`, `Chép prompt của ${p.name}`))}"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${esc(L('Copy prompt', 'Chép prompt'))}</button>
+        <span class="n">${esc(L(`${nVi(p.whole.length)} characters`, `${nVi(p.whole.length)} ký tự`))}</span>
         <button type="button" class="btn sm icon-only" data-cast="edit" aria-label="${esc(L(`Edit ${p.name}`, `Sửa ${p.name}`))}" title="${esc(L('Edit', 'Sửa'))}"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button>
-        <button type="button" class="btn sm icon-only" data-cast="remove" aria-label="${esc(L(`Delete ${p.name}`, `Xoá ${p.name}`))}" title="${esc(L('Delete', 'Xoá'))}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>`;
-  }).join('') : `<li class="none"><p>${esc(L('No characters yet. Add one with its name and a prompt.', 'Chưa có nhân vật nào. Thêm một nhân vật với tên và prompt.'))}</p></li>`;
+        <button type="button" class="btn sm icon-only" data-cast="remove" aria-label="${esc(L(`Delete ${p.name}`, `Xoá ${p.name}`))}" title="${esc(L('Delete', 'Xoá'))}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></div></li>`).join('')
+    || (q ? `<li class="cast-none"><p>${esc(L('No matches.', 'Không nhân vật nào khớp.'))}</p><button type="button" class="btn sm" data-cast="reset">${esc(L('Show all', 'Xem tất cả'))}</button></li>`
+      : `<li class="cast-none"><p>${esc(L('No characters yet. Keep who an AI should be, how it talks and what it does, then copy it when you need it.', 'Kho đang trống. Cất lại một AI nên là ai, nói năng thế nào, làm việc gì, rồi chép ra khi cần.'))}</p></li>`);
   if (held) ($(`#castList [data-id="${CSS.escape(held.id)}"] [data-cast="${held.act}"]`) || $('#castAdd')).focus();
 }
+$('#castQ').oninput = castPaint;
 const castPlain = p => ({ id: p.id, name: p.name, personality: p.personality, job: p.job, prompt: p.prompt });
 function castUndo(text, back) {
   const u = $('#castUndo'); u.hidden = false;
@@ -9681,13 +9705,13 @@ function castUndo(text, back) {
   clearTimeout(castTimer); castTimer = setTimeout(() => { u.hidden = true }, 8000);
 }
 $('#castList').onclick = async e => {
-  const b = e.target.closest('[data-cast]'), p = b && castData.personas.find(p => p.id === b.closest('li').dataset.id); if (!p) return;
-  const on = p.id === castData.persona;
+  const b = e.target.closest('[data-cast]'); if (!b) return;
+  if (b.dataset.cast === 'reset') { $('#castQ').value = ''; castPaint(); return $('#castQ').focus() }
+  const p = castData.items.find(p => p.id === b.closest('li').dataset.id); if (!p) return;
   if (b.dataset.cast === 'copy') return copy(p.whole, L('the prompt', 'prompt') + ' ' + p.name);
   if (b.dataset.cast === 'edit') return castOpen(p, b);
-  if (b.dataset.cast === 'use') return appSend({ buddyPersonaUse: on ? '' : p.id });
-  await appSend({ buddyPersonaDelete: p.id });
-  castUndo(L(`Deleted “${p.name}”.`, `Đã xoá “${p.name}”.`), async () => { await appSend({ buddyPersonaSave: castPlain(p) }); if (on) await appSend({ buddyPersonaUse: p.id }) });
+  await appSend({ castDelete: p.id });
+  castUndo(L(`Deleted “${p.name}”.`, `Đã xoá “${p.name}”.`), () => appSend({ castSave: castPlain(p) }));
 };
 const castRead = () => Object.fromEntries(Object.entries(CAST).map(([k, id]) => [k, $(id).value.trim()]));
 const castDirty = () => !!castAt && Object.entries(castRead()).some(([k, v]) => v !== (castAt[k] || '').trim());
@@ -9720,7 +9744,7 @@ function castLeave() {
     go: L('Discard changes', 'Bỏ thay đổi'), danger: true, back: $('#castName'), run: castClose });
 }
 $('#castAdd').onclick = e => {
-  if (castData.personas.length >= castData.personaLimits.most) return toast(L(`Up to ${castData.personaLimits.most} characters. Delete one first.`, `Tối đa ${castData.personaLimits.most} nhân vật. Xoá bớt một nhân vật trước.`));
+  if (castData.items.length >= castData.limits.most) return toast(L(`Up to ${castData.limits.most} characters. Delete one first.`, `Tối đa ${castData.limits.most} nhân vật. Xoá bớt một nhân vật trước.`));
   castOpen(null, e.currentTarget);
 };
 $('#castCancel').onclick = castLeave;
@@ -9730,11 +9754,11 @@ $('#castForm').onsubmit = async e => {
   const was = castAt.id ? castAt : null, now = { id: castAt.id || 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ...castRead() };
   if (was && !castDirty()) return castClose();
   $('#castSave').disabled = true;
-  await appSend({ buddyPersonaSave: now });
-  const kept = castData.personas.find(p => p.id === now.id);
+  await appSend({ castSave: now });
+  const kept = castData.items.find(p => p.id === now.id);
   if (!kept || Object.keys(CAST).some(k => k !== 'name' && kept[k] !== now[k])) { castCheck(); $('#castHint').textContent = L('Not saved. Try again.', 'Chưa lưu được. Thử lại.'); return }
   castClose();
-  if (was) castUndo(L(`Saved “${kept.name}”.`, `Đã lưu “${kept.name}”.`), () => appSend({ buddyPersonaSave: was })); else toast(L(`Saved “${kept.name}”.`, `Đã lưu “${kept.name}”.`));
+  if (was) castUndo(L(`Saved “${kept.name}”.`, `Đã lưu “${kept.name}”.`), () => appSend({ castSave: was })); else toast(L(`Saved “${kept.name}”.`, `Đã lưu “${kept.name}”.`));
 };
 document.addEventListener('keydown', e => {
   if ($('#castBack').hidden || !$('#aiAskBack').hidden || e.defaultPrevented) return;
@@ -10323,8 +10347,8 @@ const HOME_DEFAULT = [['today', 'f'], ['quota', 's'], ['sess', 's'], ['cpu', 's'
 const HOME_SIZE = { s: () => L('Small', 'Nhỏ'), w: () => L('Wide', 'Rộng'), b: () => L('Large', 'Lớn'), f: () => L('Full row', 'Cả hàng') };
 /* A tile: the number, a short reading in the corner (`side`), and the picture of that number. `line` says the whole thing for a
    screen reader and on hover; `why` names a reading that is off its limits when the big number itself looks fine. */
-const hmNum = (big, unit, line, { lv = 'ok', mark = lv, side = '', sl = 'ok', why = '', pic = '', wide = false } = {}) =>
-  `<div class="hm-n" data-lv="${mark}"><b title="${esc(line || big)}">${mark === 'warn' ? XM_MARK[1] : mark === 'bad' ? XM_MARK[2] : ''}${esc(big)}${unit ? `<small>${esc(unit)}</small>` : ''}</b>`
+const hmNum = (big, unit, line, { lv = 'ok', mark = lv, side = '', sl = 'ok', why = '', pic = '', wide = false, temp = '' } = {}) =>
+  `<div class="hm-n" data-lv="${mark}">${temp ? '<div class="hm-two">' : ''}<b title="${esc(line || big)}">${mark === 'warn' ? XM_MARK[1] : mark === 'bad' ? XM_MARK[2] : ''}${esc(big)}${unit ? `<small>${esc(unit)}</small>` : ''}</b>${temp ? `<span class="hm-temp" data-lv="${sl}" title="${esc(line)}">${esc(temp)}</span></div>` : ''}`
   + (side ? `<span class="hm-side" data-lv="${sl}" title="${esc(line || side)}">${esc(side)}</span>` : '')
   + (why ? `<span class="hm-why" title="${esc(why)}">${mark === 'ok' ? '! ' : ''}${esc(why)}</span>` : pic || !line ? '' : `<span title="${esc(line)}">${esc(line)}</span>`)
   + (pic ? `<span class="vh">${esc(line)}</span><div class="hm-pic${wide ? ' wide' : ''}">${pic}</div>` : '') + '</div>';
@@ -10449,10 +10473,10 @@ const HOME = {
     const n = a.awake | 0, wait = a.waiting | 0;
     return hmNum(n, L('awake', 'đang thức'), wait ? L(`${wait} waiting for you`, `${wait} phiên chờ bạn`) : L('none waiting for you', 'không phiên nào chờ bạn'), { side: wait ? L(`! ${wait} waiting`, `! ${wait} chờ`) : '', sl: 'warn', pic: n ? HM_PIC.sess(hmW(size), n, wait) : '' }) } },
   cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load'], s => { const t = s.sensors?.chipC, n = L(`${s.cores} cores`, `${s.cores} nhân`);
-    return [Math.round(s.cpu.total), '%', t == null ? n : `${n}, ${Math.round(t)}°C`, { side: t == null ? n : `${t >= 105 ? XM_MARK[2] : t >= 95 ? XM_MARK[1] : ''}${Math.round(t)}°C`, sl: t >= 105 ? 'bad' : t >= 95 ? 'warn' : 'ok', pic: xmChart(s.cpu.history, 100, [M.cpu.warn, M.cpu.bad]), wide: true }] }) },
+    return [Math.round(s.cpu.total), '%', t == null ? n : `${n}, ${Math.round(t)}°C`, { side: t == null ? n : '', temp: t == null ? '' : `${t >= 105 ? XM_MARK[2] : t >= 95 ? XM_MARK[1] : ''}${Math.round(t)}°`, sl: t >= 105 ? 'bad' : t >= 95 ? 'warn' : 'ok', pic: xmChart(s.cpu.history, 100, [M.cpu.warn, M.cpu.bad]), wide: true }] }) },
   ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: size => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), (s, lv) => { const g = `${nVi(s.ram.used / 1073741824, 1)} / ${nVi(s.ram.total / 1073741824)} GB`; return [Math.round(s.ram.percent), '%', g, { side: g, pic: HM_PIC.ram(hmW(size), s.ram.percent, lv) }] }) },
   gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; if (q?.gpu == null) return hmWait();
-    const f = q.gpuMHz ? xrGHz(q.gpuMHz) : '', t = q.gpuC ? `${Math.round(q.gpuC)}°C` : ''; return hmNum(Math.round(q.gpu), '%', [f, t].filter(Boolean).join(' · '), { side: t || f, pic: xmChart(q.hist?.gpu, 100), wide: true }) } },
+    const f = q.gpuMHz ? xrGHz(q.gpuMHz) : '', t = q.gpuC ? `${Math.round(q.gpuC)}°C` : ''; return hmNum(Math.round(q.gpu), '%', [f, t].filter(Boolean).join(' · '), { side: f, temp: q.gpuC ? `${Math.round(q.gpuC)}°` : '', pic: xmChart(q.hist?.gpu, 100), wide: true }) } },
   heat: { name: () => L('Heat', 'Nhiệt'), icon: 'i-pulse', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: size => { const q = SYS.last?.sensors; if (q?.chipC == null) return hmWait();
     const fans = q.fans?.length ? q.fans.some(f => f >= 1) ? L(`fans ${nInt(Math.max(...q.fans))} rpm`, `quạt ${nInt(Math.max(...q.fans))}`) : L('fans resting', 'quạt nghỉ') : '', lv = q.chipC >= 105 ? 'bad' : q.chipC >= 95 ? 'warn' : 'ok', side = [q.watts && xrW(q.watts), size === 'w' && fans].filter(Boolean).join(' · ');
     return hmNum(Math.round(q.chipC) + '°', size === 'w' || !fans ? 'CPU' : fans, [q.watts && xrW(q.watts), fans].filter(Boolean).join(' · '), { lv, side, pic: HM_PIC.heat(hmW(size), q.chipC, lv) }) } },
@@ -10593,7 +10617,7 @@ $('#homeGrid').addEventListener('dragend', () => {
 /* The panel opens on the Overview; Dev is a click away. */
 { const t = tabFromHash() || (habitBridge() ? 'home' : 'dev'); const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) || (g === 'me' && !habitBridge()) ? 'dev' : t) }
 $('#ngClip').hidden = !clipBridge();
-if (!vaultBridge()) $('#navVault').remove();
+if (!vaultBridge()) { $('#navVault').remove(); $('#navCast').remove() }
 if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
 if (!workCtl()) $('#navWork').remove();
 </script>

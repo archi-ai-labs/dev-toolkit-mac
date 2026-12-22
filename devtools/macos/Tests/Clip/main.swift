@@ -456,6 +456,27 @@ do {
     check(dec("#4A4FB0", off: ["dev.color"])?.kind != "Màu", "colour rule can be switched off")
 }
 
+do {
+    // The character library: what is kept, what is refused, and the text that is copied.
+    for lang in [Lang.en, .vi] {
+        Lang.override = lang
+        let c = SavedCharacter.coordinator
+        check(c.isValid && c.trimmed == c && c.whole.contains(c.prompt) && c.whole.contains(c.job) && c.whole.contains(c.personality), "nhân vật có sẵn (\(lang)) hợp lệ, chép đủ ba phần")
+    }
+    Lang.override = .vi
+    let hero = SavedCharacter(id: "a", name: "  Biên tập\nviên ", personality: " kỹ tính ", job: "", prompt: "Dòng 1\n\nDòng 2\n")
+    let kept = SavedCharacter.saving(hero, in: [.coordinator]) ?? []
+    check(kept.count == 2 && kept[1].name == "Biên tập viên" && kept[1].prompt == "Dòng 1\n\nDòng 2", "lưu nhân vật: tên một dòng, prompt giữ xuống dòng")
+    check(kept[1].whole == "Bạn là: Biên tập viên.\n\nTính cách: kỹ tính\n\nDòng 1\n\nDòng 2", "phần để trống thì không ghi vào prompt chép ra")
+    var hero2 = hero; hero2.job = "sửa bài"
+    check(SavedCharacter.saving(hero2, in: kept).map { $0.count == 2 && $0[1].job == "sửa bài" } == true, "lưu lại cùng id thì thay tại chỗ")
+    check(SavedCharacter.saving(SavedCharacter(id: "b", name: " ", prompt: "x"), in: []) == nil && SavedCharacter.saving(SavedCharacter(id: "b", name: "B"), in: []) == nil, "thiếu tên hoặc cả ba phần trống thì không lưu")
+    check(SavedCharacter.saving(SavedCharacter(id: "b", name: "B", prompt: String(repeating: "a", count: SavedCharacter.longestPrompt + 1)), in: []) == nil, "quá dài thì từ chối, không cắt âm thầm")
+    let full = (0..<SavedCharacter.most).map { SavedCharacter(id: "\($0)", name: "N", job: "x") }
+    check(SavedCharacter.saving(hero, in: full) == nil && SavedCharacter.saving(SavedCharacter(id: "3", name: "Mới", job: "x"), in: full)?.count == SavedCharacter.most, "đủ số thì không thêm, vẫn sửa được")
+    check((try? JSONDecoder().decode([SavedCharacter].self, from: JSONEncoder().encode(kept))) == kept, "ghi ra đọc lại như cũ")
+}
+
 // English text: the same functions with the language switched.
 Lang.override = .en
 check(ClipKind.link.label == "Link" && ClipKind.paragraph.label == "Paragraph", "English kind labels")

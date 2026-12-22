@@ -97,13 +97,6 @@ enum BuddySettings {
         set { d.set(String(newValue.prefix(BuddyMind.longestInstructions)), forKey: "buddy.instructions") }
     }
     static var memory: [String] { get { d.stringArray(forKey: "buddy.memory") ?? [] } set { d.set(Array(newValue.suffix(BuddyMind.mostMemories)), forKey: "buddy.memory") } }
-    /// The saved characters, and the one now playing (nil: the buddy as itself).
-    static var personas: [BuddyPersona] {
-        get { d.data(forKey: "buddy.personas").flatMap { try? JSONDecoder().decode([BuddyPersona].self, from: $0) } ?? [.coordinator] }
-        set { if let data = try? JSONEncoder().encode(newValue) { d.set(data, forKey: "buddy.personas") } }
-    }
-    static var persona: BuddyPersona? { d.string(forKey: "buddy.persona").flatMap { id in personas.first { $0.id == id } } }
-    static func use(persona id: String) { d.set(id, forKey: "buddy.persona") }
     /// Questions asked with one click. The defaults until the person writes their own.
     static func resetPresets() { d.removeObject(forKey: "buddy.presets") }
     static var presets: [String] {
@@ -1285,7 +1278,7 @@ final class SavedMemory: AgentMemory {
         company?.restyle()
         onChange()
     }
-    static let mindKeys: Set<String> = ["buddyEnergy", "buddyPerch", "buddyPorts", "buddyUnmute", "buddyTheme", "buddyKnowsMac", "buddyChanges", "buddyKeepChat", "buddyInstructions", "buddyPresets", "buddyPresetsReset", "buddyForget", "buddyRemember", "buddyPersonaSave", "buddyPersonaDelete", "buddyPersonaUse"]
+    static let mindKeys: Set<String> = ["buddyEnergy", "buddyPerch", "buddyPorts", "buddyUnmute", "buddyTheme", "buddyKnowsMac", "buddyChanges", "buddyKeepChat", "buddyInstructions", "buddyPresets", "buddyPresetsReset", "buddyForget", "buddyRemember"]
     /// Settings › Experimental: the look, what the chat knows and keeps, and the questions at hand.
     func set(mind b: [String: Any]) {
         if let e = (b["buddyEnergy"] as? String).flatMap(BuddyEnergy.init) { set(energy: e) }
@@ -1301,15 +1294,6 @@ final class SavedMemory: AgentMemory {
         if b["buddyPresetsReset"] != nil { BuddySettings.resetPresets() }
         if let f = b["buddyForget"] as? String { BuddySettings.memory = BuddySettings.memory.filter { $0 != f } }
         if let f = b["buddyRemember"] as? String { BuddySettings.memory = BuddyMind.remember(f, in: BuddySettings.memory) }
-        if let p = b["buddyPersonaSave"] as? [String: String], let id = p["id"], let name = p["name"],
-           let list = BuddyPersona.saving(BuddyPersona(id: id, name: name, personality: p["personality"] ?? "", job: p["job"] ?? "", prompt: p["prompt"] ?? ""), in: BuddySettings.personas) {
-            BuddySettings.personas = list
-        }
-        if let id = b["buddyPersonaDelete"] as? String {
-            if BuddySettings.persona?.id == id { BuddySettings.use(persona: "") }
-            BuddySettings.personas = BuddySettings.personas.filter { $0.id != id }
-        }
-        if let id = b["buddyPersonaUse"] as? String { BuddySettings.use(persona: id) }
         chat?.objectWillChange.send()   // the questions at hand and the words about keeping are in the chat
         onChange()
     }
@@ -1350,7 +1334,7 @@ final class SavedMemory: AgentMemory {
                                          style: BuddySettings.infoStyle, reminders: BuddySettings.news, topics: BuddySettings.topics),
             state: BuddySettings.knowsMac ? company?.state() : nil,
             // The habits go with "knows the Mac": off, the model is told nothing kept on this Mac.
-            habits: BuddySettings.knowsMac ? Habits.context() : nil, character: BuddySettings.persona)
+            habits: BuddySettings.knowsMac ? Habits.context() : nil)
     }
 
     /// A change the person approved under an answer. Only what `BuddyChange` lists, through the same setters as the menu.
@@ -2091,8 +2075,6 @@ enum BuddyCatalog {
                 "theme": BuddySettings.theme.rawValue, "themes": BuddyTheme.allCases.map { ["id": $0.rawValue, "name": $0.name, "about": $0.about] },
                 "knowsMac": BuddySettings.knowsMac, "changes": BuddySettings.changes, "keepChat": BuddySettings.keepChat,
                 "instructions": BuddySettings.instructions, "longest": BuddyMind.longestInstructions, "memory": BuddySettings.memory, "presets": BuddySettings.presets,
-                "personas": BuddySettings.personas.map { ["id": $0.id, "name": $0.name, "personality": $0.personality, "job": $0.job, "prompt": $0.prompt, "whole": $0.whole] }, "persona": BuddySettings.persona?.id ?? "",
-                "personaLimits": ["most": BuddyPersona.most, "name": BuddyPersona.longestName, "trait": BuddyPersona.longestTrait, "prompt": BuddyPersona.longestPrompt],
                 "energy": BuddySettings.energy.rawValue, "perch": BuddySettings.perch, "ports": BuddySettings.ports,
                 "energies": BuddyEnergy.allCases.map { ["id": $0.rawValue, "name": $0.name, "about": $0.about, "does": Self.does($0)] },
                 "muted": BuddyCompany.stillMuted().map { ["id": $0.rawValue, "name": $0.name] }]

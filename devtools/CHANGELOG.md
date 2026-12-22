@@ -19,12 +19,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   During a call a card beside the buddy shows whether your microphone is on, with a bar that moves
   with your voice, and lets you turn it off or hang up.
 - Pings, calls and missed calls stay in the conversation for 7 days, like messages.
-- **Saved characters** for the buddy (Settings › Experimental): a name, a personality, a job and a prompt
-  each. The one in use plays in the chat; **Copy prompt** gives the whole text for another AI. A project
-  coordinator is there to start with.
+- **Character library**, a page beside the Vault: a library of prompts, each with a name, a job, a personality and
+  the prompt itself. **Copy prompt** gives the whole text for any AI. A project coordinator is there to start with.
 - Public items in the Vault take long text: the box has many lines, and a long value opens in full.
 - **Overview shows the day as a scene**: what needs you first, and today's habits along the sun's path.
-  Every tile now has its own small picture beside the number.
+  Every tile now has its own small picture beside the number, and the chip's temperature is easy to read.
 - **Habits opens on today.** A picture of the day shows what is left, with each habit at its hour;
   press one to tick it. Under it the list starts with what is late, and every habit shows its last
   seven days. **Add with buddy** opens the chat with the first words typed. The full timeline is

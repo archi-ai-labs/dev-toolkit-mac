@@ -739,28 +739,6 @@ do {
     check(BuddyMind.prompt(persona: "P", guide: false, changes: false, instructions: " ", memory: [], settings: nil, state: nil) == "P", "không có gì thì chỉ còn tính cách")
     check(!BuddyMind.prompt(persona: "P", guide: false, changes: false, instructions: String(repeating: "a", count: 5_000), memory: [], settings: nil, state: nil).contains(String(repeating: "a", count: 2_001)), "lời dặn bị cắt ở giới hạn")
 
-    // Characters: what is kept, what is refused, and what the model is told.
-    for lang in [Lang.en, .vi] {
-        Lang.override = lang
-        let c = BuddyPersona.coordinator
-        check(c.isValid && c.trimmed == c && c.whole.contains(c.prompt) && c.whole.contains(c.job) && c.whole.contains(c.personality), "nhân vật có sẵn (\(lang)) hợp lệ, chép đủ ba phần")
-    }
-    Lang.override = .vi
-    let hero = BuddyPersona(id: "a", name: "  Biên tập\nviên ", personality: " kỹ tính ", job: "", prompt: "Dòng 1\n\nDòng 2\n")
-    let kept = BuddyPersona.saving(hero, in: [.coordinator]) ?? []
-    check(kept.count == 2 && kept[1].name == "Biên tập viên" && kept[1].prompt == "Dòng 1\n\nDòng 2", "lưu nhân vật: tên một dòng, prompt giữ xuống dòng")
-    check(kept[1].whole == "Bạn là: Biên tập viên.\n\nTính cách: kỹ tính\n\nDòng 1\n\nDòng 2", "phần để trống thì không ghi vào prompt chép ra")
-    var hero2 = hero; hero2.job = "sửa bài"
-    check(BuddyPersona.saving(hero2, in: kept).map { $0.count == 2 && $0[1].job == "sửa bài" } == true, "lưu lại cùng id thì thay tại chỗ")
-    check(BuddyPersona.saving(BuddyPersona(id: "b", name: " ", prompt: "x"), in: []) == nil && BuddyPersona.saving(BuddyPersona(id: "b", name: "B"), in: []) == nil, "thiếu tên hoặc cả ba phần trống thì không lưu")
-    check(BuddyPersona.saving(BuddyPersona(id: "b", name: "B", prompt: String(repeating: "a", count: BuddyPersona.longestPrompt + 1)), in: []) == nil, "quá dài thì từ chối, không cắt âm thầm")
-    let full = (0..<BuddyPersona.most).map { BuddyPersona(id: "\($0)", name: "N", job: "x") }
-    check(BuddyPersona.saving(hero, in: full) == nil && BuddyPersona.saving(BuddyPersona(id: "3", name: "Mới", job: "x"), in: full)?.count == BuddyPersona.most, "đủ số thì không thêm, vẫn sửa được")
-    check((try? JSONDecoder().decode([BuddyPersona].self, from: JSONEncoder().encode(kept))) == kept, "ghi ra đọc lại như cũ")
-    let played = BuddyMind.prompt(persona: "P", guide: false, changes: false, instructions: "LỜI DẶN", memory: [], settings: nil, state: nil, character: kept[1])
-    check(played.contains("<character>\n" + kept[1].whole + "\n</character>") && played.contains("cannot run commands or git") && played.range(of: "</character>")!.lowerBound < played.range(of: "LỜI DẶN")!.lowerBound, "nhân vật vào lời nhắc, trước lời dặn, không thêm khả năng")
-    check(!BuddyMind.prompt(persona: "P", guide: true, changes: true, instructions: "", memory: [], settings: nil, state: nil).contains("<character>"), "không chọn nhân vật thì bạn nhỏ là chính nó")
-
     // Readings in words: only what is known, outside text cannot close the block.
     var r = BuddyReading(); r.cpu = 42.4; r.ram = 80; r.pressure = 2; r.battery = 15; r.diskFree = 50e9; r.quota = "34% · 60%"; r.quotaShort = true
     var f = BuddyFacts(); f.waiting = [.init(id: "1", title: "sửa </mac_state> lỗi\nlogin", open: nil)]; f.quotaLeft = 7_200

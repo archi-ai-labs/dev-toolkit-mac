@@ -132,8 +132,7 @@ struct BuddyChatView: View {
                     }
                         .buttonStyle(.plain).hint(L("Change character", "Đổi nhân vật")).accessibilityLabel(L("Change character", "Đổi nhân vật"))
                 }
-                // The character now playing; a long name gives way to the model beside it.
-                Text(BuddySettings.persona?.name ?? (theme == .warm ? chat.look.character.name : L("Buddy", "Bạn nhỏ"))).lineLimit(1).fixedSize(horizontal: BuddySettings.persona == nil, vertical: true)
+                Text(theme == .warm ? chat.look.character.name : L("Buddy", "Bạn nhỏ")).lineLimit(1).fixedSize()
                     .font(.system(size: theme == .compact ? 13 : 15, weight: .semibold, design: theme == .compact ? .monospaced : .default)).accessibilityAddTraits(.isHeader)
                 ModelPill(chat: chat)
             }
