@@ -29,6 +29,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   seven days. **Add with buddy** opens the chat with the first words typed. The full timeline is
   still there, in the **Whole day** tab.
 
+### Changed
+
+- **Overview: the SSD and the network share one tile**: free space with a thin bar, download and upload below. A page
+  still laid out as it came is rearranged; on your own layout the new tile takes the place of the first of the two.
+
 ### Removed
 
 - Three of the 15 buddy characters, to make choosing easier: Round, Mushroom and Coffee. A buddy that wore

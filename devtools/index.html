@@ -623,6 +623,15 @@ html[data-theme=paper] .home{--c1:#1F6E54;--c2:#6B5FA8}
 .hm-n[data-lv=warn] b{color:var(--warn)}.hm-n[data-lv=bad] b{color:var(--bad)}
 .hm-h{width:100%}.hm-h .hm-side{flex:none;max-width:70%;margin-left:auto;font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
 .hm-side[data-lv=warn]{color:var(--warn)}.hm-side[data-lv=bad]{color:var(--bad)}
+.hm-io{flex:1;display:flex;flex-direction:column;min-width:0;font-variant-numeric:tabular-nums}
+.hm-io b{margin-top:2px;font:600 22px/26px var(--sans);letter-spacing:-.02em;white-space:nowrap}
+.hm-io small{margin-left:4px;font:500 13px var(--sans);letter-spacing:0;color:var(--mute)}
+.hm-bar{display:block;height:5px;margin-top:3px;border-radius:3px;background:var(--chip);overflow:hidden}
+.hm-bar i{display:block;height:100%;border-radius:3px;background:var(--c1)}
+.hm-bar [data-lv=warn]{background:var(--warn)}.hm-bar [data-lv=bad]{background:var(--bad)}
+.hm-io p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;margin:auto 0 0;font:500 13px/16px var(--sans);white-space:nowrap}
+.hm-io p span+span+span{color:var(--mute)}
+.hm-io :is(b,p)[data-lv=warn]{color:var(--warn)}.hm-io :is(b,p)[data-lv=bad]{color:var(--bad)}
 .hm-pic{flex:0 1 36px;min-height:0;margin-top:auto;display:flex;align-items:flex-end}
 .hm-pic svg{display:block;width:100%;height:100%;max-height:36px}
 .hm-pic text{font:10.5px var(--sans);fill:var(--mute)}
@@ -10343,7 +10352,9 @@ requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.
    The page the panel opens on when the user opens it themself (icon, shortcut, Dock); a link, a notification or the
    buddy still lands on its own page. The user picks the tiles, their order and size; kept in localStorage dt.home as
    [[id, size], …]. Sizes: s = 1 column, w = 2 columns, b = 2 columns and 2 rows, f = the whole row, 2 rows high. */
-const HOME_DEFAULT = [['today', 'f'], ['quota', 's'], ['sess', 's'], ['cpu', 's'], ['ram', 's'], ['ports', 's'], ['health', 's'], ['disk', 's'], ['net', 's'], ['paste', 'w'], ['tools', 'w']];
+const HOME_DEFAULT = [['today', 'f'], ['quota', 's'], ['sess', 'w'], ['cpu', 's'], ['ram', 's'], ['ports', 's'], ['health', 's'], ['io', 's'], ['paste', 'w'], ['tools', 'w']];
+/* The page as it came until 1.28, when the disk and the network had a tile each: kept as saved by someone who only opened Customize. */
+const HOME_WAS = '[["today","f"],["quota","s"],["sess","s"],["cpu","s"],["ram","s"],["ports","s"],["health","s"],["disk","s"],["net","s"],["paste","w"],["tools","w"]]';
 const HOME_SIZE = { s: () => L('Small', 'Nhỏ'), w: () => L('Wide', 'Rộng'), b: () => L('Large', 'Lớn'), f: () => L('Full row', 'Cả hàng') };
 /* A tile: the number, a short reading in the corner (`side`), and the picture of that number. `line` says the whole thing for a
    screen reader and on hover; `why` names a reading that is off its limits when the big number itself looks fine. */
@@ -10373,7 +10384,6 @@ const HM_PIC = {
   ram: (w, v, lv) => { const n = w > 200 ? 32 : 16, d = (w - 9) / n;
     return hmSvg(w, `<rect x=".6" y="4" width="${w - 1.2}" height="24" rx="2" fill="none" stroke="var(--faint)" stroke-width="1.2"/>` + Array.from({ length: n }, (_, i) => { const f = hmPart(v, n, i), x = 6 + i * d;
       return hmBox(x, 9, d - 3, 14, 1.4, 'var(--chip)') + (f ? hmBox(x, 23 - 14 * f, d - 3, 14 * f, 1.4, hmTone(lv)) : '') + `<path d="M${(x + (d - 3) / 2).toFixed(1)} 29.5v4" stroke="var(--faint)" stroke-width="1.6"/>` }).join('')) },
-  disk: (w, v, lv) => hmSvg(w, `<rect x=".6" y="8" width="${w - 1.2}" height="23" rx="4" fill="none" stroke="var(--faint)" stroke-width="1.2"/>${hmBox(4, 11.5, w - 8, 16, 2, 'var(--chip)')}${hmBox(4, 11.5, (w - 8) * v / 100, 16, 2, hmTone(lv))}`),
   bat: (w, v, lv, plug) => { const n = Math.min(w, 200) - 9; return hmSvg(w, `<rect x=".7" y="7" width="${n}" height="24" rx="6" fill="none" stroke="var(--faint)" stroke-width="1.4"/><path d="M${n + 4} 15v8" stroke="var(--faint)" stroke-width="3.4" stroke-linecap="round"/>${hmBox(4, 10.4, (n - 6.6) * v / 100, 17.2, 3.4, lv === 'ok' ? 'var(--ok)' : hmTone(lv))}`
       + (plug ? `<path d="M${n / 2 + 2} 10.5l-7 9.5h5.5l-1.5 7.5 7-9.5h-5.5z" fill="var(--ink)" stroke="var(--surface)" stroke-width=".8" stroke-linejoin="round"/>` : '')) },
   /* One socket an open port. */
@@ -10387,9 +10397,6 @@ const HM_PIC = {
   /* A thermometer from 30° to 110°; the ticks are where it counts as hot. */
   heat: (w, t, lv) => { const x = v => 20 + (w - 26) * Math.max(0, Math.min(1, (v - 30) / 80));
     return hmSvg(w, `<rect x="12" y="13" width="${w - 13}" height="12" rx="6" fill="var(--chip)"/>${hmBox(12, 13, x(t) - 12, 12, 6, hmTone(lv))}<circle cx="11" cy="19" r="10" fill="${hmTone(lv)}"/>${[95, 105].map(v => `<path d="M${x(v).toFixed(1)} 28v5" stroke="var(--mute)" stroke-width="1.4"/>`).join('')}`) },
-  /* Two minutes: sent above the middle, received below. Each side on its own scale would lie, so both share one. */
-  net: (tx, rx) => { const a = (tx || []).slice(-60), b = (rx || []).slice(-60), top = Math.max(2e4, ...a, ...b), bar = (h, up) => h.map((v, i) => { const y = Math.max(.5, v / top * 18); return `M${((60 - h.length + i) * 200 / 60 + 1.2).toFixed(1)} ${up ? 19.5 : 20.5}v${(up ? -y : y).toFixed(1)}` }).join('');
-    return `<svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="${bar(a, true)}" stroke="var(--c2)" stroke-width="2.3"/><path d="${bar(b)}" stroke="var(--c1)" stroke-width="2.3"/></svg>` },
 };
 /* A Mac reading: when one is off its limits a line names it, since the big number may look fine. */
 function hmSys(keys, part) {
@@ -10480,12 +10487,17 @@ const HOME = {
   heat: { name: () => L('Heat', 'Nhiệt'), icon: 'i-pulse', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: size => { const q = SYS.last?.sensors; if (q?.chipC == null) return hmWait();
     const fans = q.fans?.length ? q.fans.some(f => f >= 1) ? L(`fans ${nInt(Math.max(...q.fans))} rpm`, `quạt ${nInt(Math.max(...q.fans))}`) : L('fans resting', 'quạt nghỉ') : '', lv = q.chipC >= 105 ? 'bad' : q.chipC >= 95 ? 'warn' : 'ok', side = [q.watts && xrW(q.watts), size === 'w' && fans].filter(Boolean).join(' · ');
     return hmNum(Math.round(q.chipC) + '°', size === 'w' || !fans ? 'CPU' : fans, [q.watts && xrW(q.watts), fans].filter(Boolean).join(' · '), { lv, side, pic: HM_PIC.heat(hmW(size), q.chipC, lv) }) } },
-  disk: { name: () => 'SSD', icon: 'i-disk', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: size => hmSys(['disk', 'smart'], (s, lv) => s.disk && [Math.round(s.disk.free / 1e9), L('GB free', 'GB trống'), L(`${pct(s.disk.percent)} used`, `đã dùng ${pct(s.disk.percent)}`), { side: L(`${pct(s.disk.percent)} full`, `đầy ${pct(s.disk.percent)}`), pic: HM_PIC.disk(hmW(size), s.disk.percent, lv) }]) },
-  net: { name: () => L('Network', 'Mạng'), icon: 'i-wifi', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => {
-    if (SYS.last?.net?.kind === 'Offline') return hmNum(L('Offline', 'Mất mạng'), '', L('No connection', 'Không có kết nối'), { lv: 'bad' });
-    const o = s => s.net && ['↓ ' + fmtR(s.net.rx), '', L(`receiving ${fmtR(s.net.rx)}, sending ${fmtR(s.net.tx)}`, `nhận ${fmtR(s.net.rx)}, gửi ${fmtR(s.net.tx)}`), { mark: 'ok', side: '↑ ' + fmtR(s.net.tx), pic: HM_PIC.net(s.net.txHist, s.net.rxHist), wide: true }];
-    if (!SYS.last?.net?.wifi) return SYS.last ? hmNum(...(o(SYS.last) || ['–', '', ''])) : hmWait();
-    const s = SYS.last, [k, lv] = worst(s, ['rssi', 'snr', 'link']); const x = o(s); return hmNum(x[0], x[1], x[2], { ...x[3], lv, why: lv === 'ok' ? '' : `${M[k].vi}: ${M[k].fmt(M[k].get(s))}` }) } },
+  /* The disk and the network share a tile, a line each. The corner says how full the disk is, or names what is off its limits. */
+  io: { name: () => L('SSD, network', 'SSD, mạng'), icon: 'i-disk', sizes: 's', go: 'sys', here: () => grpHere('sys'), html: () => {
+    const s = SYS.last; if (!s) return hmWait();
+    const d = s.disk, n = s.net, off = n?.kind === 'Offline', [dk, dl] = worst(s, ['disk', 'smart']), [nk, nl] = off ? ['', 'bad'] : n?.wifi ? worst(s, ['rssi', 'snr', 'link']) : ['', 'ok'];
+    const name = k => `${M[k].vi}: ${M[k].fmt(M[k].get(s))}`, sign = lv => lv === 'bad' ? XM_MARK[2] : lv === 'warn' ? XM_MARK[1] : '';
+    const full = d ? L(`${pct(d.percent)} full`, `đầy ${pct(d.percent)}`) : '', dBad = dl !== 'ok' && dk !== 'disk', dSay = dBad ? L('check SSD', 'xem lại SSD') : full, nSay = nl === 'ok' || off ? '' : L('weak Wi-Fi', 'Wi-Fi yếu');
+    const [side, sl] = nSay && (dl === 'ok' || nl === 'bad' && dl !== 'bad') ? [nSay, nl] : [dSay, dl], own = dk === 'disk' ? dl : 'ok';
+    const net = off ? L('Offline', 'Mất mạng') : n ? L(`receiving ${fmtR(n.rx)}, sending ${fmtR(n.tx)}`, `nhận ${fmtR(n.rx)}, gửi ${fmtR(n.tx)}`) : '';
+    return `<div class="hm-io">${d ? `<b data-lv="${own}">${sign(own)}${Math.round(d.free / 1e9)}<small>${esc(L('GB free', 'GB trống'))}</small></b><i class="hm-bar" aria-hidden="true"><i data-lv="${own}" style="width:${Math.min(100, d.percent)}%"></i></i>` : ''}`
+      + (n ? `<p data-lv="${nl}" title="${esc(net)}">${off ? sign('bad') + esc(net) : `<span class="vh">${esc(net)}</span><span aria-hidden="true">↓ ${esc(fmtR(n.rx))}</span><span aria-hidden="true">↑ ${esc(fmtR(n.tx))}</span>`}</p>` : '')
+      + (side ? `<span class="hm-side" data-lv="${sl}" title="${esc([full, dBad && name(dk), nSay && name(nk)].filter(Boolean).join(' · '))}">${sl === 'ok' ? '' : '! '}${esc(side)}</span>` : '') + '</div>' } },
   bat: { name: () => L('Battery', 'Pin'), icon: 'i-batt', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: size => hmSys(['batt', 'bhealth', 'btemp'], (s, lv) => s.battery && [s.battery.percent, '%', M.batt.detail(s), { side: size === 'w' || s.battery.onAC || !s.battery.minutes ? M.batt.detail(s) : L(`${Math.floor(s.battery.minutes / 60)}h${String(s.battery.minutes % 60).padStart(2, '0')} left`, `còn ${Math.floor(s.battery.minutes / 60)}h${String(s.battery.minutes % 60).padStart(2, '0')}`), pic: HM_PIC.bat(hmW(size), s.battery.percent, lv, s.battery.charging) }]) },
   health: { name: () => L('Health', 'Sức khoẻ'), icon: 'i-pulse', sizes: 'sw', go: 'health', here: () => !!healthBridge(), html: size => {
     if (!HEALTH) return hmWait();
@@ -10508,9 +10520,9 @@ const HOME = {
 };
 function homeRead() {
   let v; try { v = JSON.parse(LS.get('dt.home', '')) } catch {}
-  if (!Array.isArray(v)) v = HOME_DEFAULT;
+  if (!Array.isArray(v) || JSON.stringify(v) === HOME_WAS) v = HOME_DEFAULT;
   const seen = new Set();
-  return v.filter(x => Array.isArray(x) && Object.hasOwn(HOME, x[0]) && !seen.has(x[0]) && seen.add(x[0])).map(([id, s]) => [id, HOME[id].sizes.includes(s) && typeof s === 'string' && s ? s : HOME[id].sizes[0]]);
+  return v.map(x => Array.isArray(x) && (x[0] === 'disk' || x[0] === 'net') ? ['io', 's'] : x).filter(x => Array.isArray(x) && Object.hasOwn(HOME, x[0]) && !seen.has(x[0]) && seen.add(x[0])).map(([id, s]) => [id, HOME[id].sizes.includes(s) && typeof s === 'string' && s ? s : HOME[id].sizes[0]]);
 }
 let homeTiles = homeRead(), homeEdit = false, homePorts = false, homeHealthAt = 0, homeDrag = null, homeOver = null, homeIn = 0;
 const homeSave = () => LS.set('dt.home', JSON.stringify(homeTiles));
