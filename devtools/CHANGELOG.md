@@ -11,6 +11,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Weather, news and following in the buddy.** Ask "thời tiết hôm nay" or "có tin gì", or type
+  `/weather`, `/news`, `/follow`. No key, no account, no location permission, no AI. The weather can
+  sit on the strip, and the buddy says when rain is likely (once a day) or when something new appears in a
+  topic, feed or GitHub project you follow. Each part is off until you switch it on.
 - **Ping another buddy.** The wave button in Messages, beside each friend and in each conversation,
   makes the other buddy look up and sound once. You see that it arrived and how long the round trip
   took, or why it did not arrive.

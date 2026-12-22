@@ -258,7 +258,8 @@ struct AnswerCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(card.rows.enumerated()), id: \.offset) { i, r in
-                if let words = r.say { AnswerRow(row: r) { say(words) } } else { AnswerRow(row: r, press: nil) }
+                if let link = r.open.flatMap(Headline.web) { AnswerRow(row: r) { NSWorkspace.shared.open(link) }.help(link.host ?? "") }
+                else if let words = r.say { AnswerRow(row: r) { say(words) } } else { AnswerRow(row: r, press: nil) }
                 if i < card.rows.count - 1 { Tone.line.frame(height: 1).padding(.leading, 40).opacity(0.6) }
             }
             if !card.tags.isEmpty {
@@ -293,7 +294,9 @@ private struct AnswerRow: View {
             Image(systemName: row.icon).font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.quiet).frame(width: 18).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(row.title).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                    // A headline is read, not recognised: it gets the room it needs.
+                    Text(row.title).font(.system(size: 13, weight: .medium)).lineLimit(row.open == nil ? 1 : 3).truncationMode(row.open == nil ? .middle : .tail)
+                        .fixedSize(horizontal: false, vertical: row.open != nil).multilineTextAlignment(.leading)
                     Spacer(minLength: 4)
                     if !row.value.isEmpty { Text(row.value).font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).layoutPriority(1) }
                 }
@@ -305,7 +308,7 @@ private struct AnswerRow: View {
                 }
                 if !row.detail.isEmpty { Text(row.detail).font(.system(size: 11)).foregroundStyle(Tone.quiet).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
             }
-            if press != nil { Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Tone.quiet).accessibilityHidden(true) }
+            if press != nil { Image(systemName: row.open == nil ? "chevron.right" : "arrow.up.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Tone.quiet).accessibilityHidden(true) }
         }
         .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 38)
         .background(over ? Tone.card : .clear)

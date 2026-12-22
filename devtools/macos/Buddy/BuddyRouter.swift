@@ -4,7 +4,7 @@ import Foundation
 // simple questions about the Mac. Pure.
 
 enum ChatCommand: String, CaseIterable {
-    case new, clear, task, focus, ai, model, offline, start, help
+    case new, clear, task, focus, ai, model, offline, weather, news, follow, start, help
 
     var about: String {
         switch self {
@@ -15,6 +15,9 @@ enum ChatCommand: String, CaseIterable {
         case .ai: L("Choose the AI", "Chọn AI")
         case .model: L("Choose the model", "Chọn mô hình")
         case .offline: L("Answer without AI", "Trả lời không cần AI")
+        case .weather: L("Weather: /weather, /weather Paris", "Thời tiết: /weather, /weather Huế")
+        case .news: L("Today's headlines", "Tin mới")
+        case .follow: L("Follow a topic: /follow gold price", "Theo dõi: /follow giá vàng")
         case .start: L("Getting started", "Làm quen")
         case .help: L("What I can do", "Mình làm được gì")
         }
@@ -28,7 +31,9 @@ enum ChatCommand: String, CaseIterable {
         case .focus: ["timer", "pomodoro"]
         case .ai: ["setup", "connect"]
         case .model: ["models"]
-        case .offline: []
+        case .offline, .weather: []
+        case .news: ["headlines"]
+        case .follow: ["unfollow"]
         case .start: ["tour", "welcome"]
         case .help: ["?"]
         }
@@ -227,6 +232,9 @@ enum OfflineAnswer {
         ]
         if habits { rows.append(.init(icon: "leaf", title: L("What's left today?", "Hôm nay còn việc gì?"), detail: L("Your habits, in order", "Thói quen, theo thứ tự trong ngày"), say: L("What's left today?", "Hôm nay còn việc gì?"))) }
         rows += [
+            .init(icon: "cloud.sun", title: L("What's the weather today?", "Thời tiết hôm nay?"), value: "/weather", say: "/weather"),
+            .init(icon: "newspaper", title: L("Any news?", "Có tin gì mới?"), value: "/news", say: "/news"),
+            .init(icon: "dot.radiowaves.left.and.right", title: L("What I follow", "Mục đang theo dõi"), value: "/follow", say: "/follow"),
             .init(icon: "timer", title: L("Focus for 25 minutes", "Tập trung 25 phút"), value: "/focus", say: "/focus 25"),
             .init(icon: "sparkles", title: L("Choose the AI that answers", "Chọn AI trả lời"), value: "/ai", say: "/ai"),
             .init(icon: "hand.wave", title: L("The first steps again", "Xem lại phần làm quen"), value: "/start", say: "/start"),

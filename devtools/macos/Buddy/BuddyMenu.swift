@@ -5,7 +5,7 @@ import SwiftUI
 // things to do, drawn in the theme in use; pages for what used to be submenus; arrows, Return and Esc work everywhere.
 
 enum MenuPage: String, CaseIterable {
-    case main, strip, reminders, model, key, theme, energy, plans, focus, quiet
+    case main, strip, reminders, model, key, theme, energy, plans, focus, quiet, outside, city, sources, follows
     var title: String {
         switch self {
         case .main: L("Buddy", "Bạn nhỏ")
@@ -13,6 +13,10 @@ enum MenuPage: String, CaseIterable {
         case .plans: L("Your reminders", "Lời hẹn")
         case .focus: L("Focus for", "Tập trung trong")
         case .quiet: L("Quiet for", "Im lặng trong")
+        case .outside: L("Weather and news", "Thời tiết và tin")
+        case .city: L("City", "Thành phố")
+        case .sources: L("News from", "Đọc tin từ")
+        case .follows: L("Following", "Đang theo dõi")
         case .strip: L("Strip of numbers", "Dải số liệu")
         case .reminders: L("Reminders", "Lời nhắc")
         case .model: L("Model", "Model")
@@ -20,6 +24,11 @@ enum MenuPage: String, CaseIterable {
         case .theme: L("Look", "Giao diện")
         }
     }
+}
+
+extension MenuPage {
+    /// The page a deeper one goes back to; nil: the first.
+    var parent: MenuPage? { [.city, .sources, .follows].contains(self) ? .outside : nil }
 }
 
 struct MenuEntry: Identifiable {
@@ -46,6 +55,8 @@ struct MenuSection: Identifiable {
     var title: String? = nil
     var layout = Layout.rows
     var entries: [MenuEntry]
+    /// A few quiet words under it, where a choice needs explaining before it is made.
+    var note: String? = nil
 }
 
 /// Who opened it: the buddy itself shows its picture and what it is doing.
@@ -110,7 +121,7 @@ struct MenuHead {
     func deeper() { if let e = flat.first(where: { $0.id == chosen }), let p = e.more { go(p) } }
     /// Esc and ←: out of the search, then back a page, then away.
     func back() {
-        if !query.isEmpty { query = "" } else if page != root { go(root) } else { close() }
+        if !query.isEmpty { query = "" } else if page != root { go(page.parent ?? root) } else { close() }
     }
 }
 
@@ -164,6 +175,9 @@ struct BuddyMenuView: View {
                 switch s.layout {
                 case .rows: VStack(spacing: 1) { ForEach(s.entries) { e in row(e) } }.padding(.horizontal, 6)
                 case .segments: segments(s.entries).padding(.horizontal, 10).padding(.vertical, 4)
+                }
+                if let n = s.note, state.query.isEmpty {
+                    Text(n).font(.system(size: 11)).foregroundStyle(Tone.quiet).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 4)
                 }
                 if s.id != sections.last?.id, theme != .compact { Tone.line.frame(height: 1).padding(.horizontal, 12).padding(.vertical, 5) }
             }

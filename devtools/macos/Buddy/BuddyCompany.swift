@@ -63,6 +63,7 @@ import SwiftUI
     func feed(_ new: BuddyReading, waiting: [BuddyFacts.Session]?, quotaLeft: Double?, rest: (level: String, say: String)?) {
         let now = ProcessInfo.processInfo.systemUptime
         reading = new
+        reading.weather = outside?.shown
         let wait = BuddySettings.infoWait
         let shows = BuddySettings.info && (BuddySettings.infoItems.contains(.battery) || wait.contains(.battery))
         let warns = BuddySettings.news && BuddySettings.topics.contains(.health)
@@ -77,6 +78,7 @@ import SwiftUI
         facts.waiting = waiting; facts.quotaLeft = quotaLeft; facts.rest = rest
         if !wait.isEmpty { watch.see(InfoAlarm.items(reading), at: now) }
         guard view?.ticking == true else { return }   // nobody can see it
+        outside?.tick()
         onReading?(reading)
         refresh()
         checkHealth(now)
@@ -300,15 +302,25 @@ import SwiftUI
         case .bubble:
             say(next.notice ?? notice(for: next))
             if next.notice == nil, next.cue == .focusEnd { onMain = { [weak self] in self?.startFocus?() } }
+            if next.cue == .rain { onMain = { Self.openWeather() } }
+            if next.cue == .follow { onMain = { [weak self] in self?.showFollows?() } }
         }
     }
     /// Starts another focus round from the "time is up" words. Set by the controller.
     var startFocus: (() -> Void)?
+    /// Weather, news and what you follow. Read only while the buddy can be seen.
+    var outside: BuddyOutside?
+    /// Shows what is new in what you follow, in the chat. Set by the controller.
+    var showFollows: (() -> Void)?
+    /// macOS's own Weather app.
+    static func openWeather() { if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.weather") { NSWorkspace.shared.open(u) } }
 
     private func notice(for w: BuddyHerald.Word) -> BuddyNotice {
         switch w.cue {
         case .port: BuddyNotice(topic: nil, title: w.title, detail: w.detail, button: L("Open Ports", "Mở Cổng"), place: .ports, cue: w.cue)
         case .focusEnd: BuddyNotice(topic: nil, title: w.title, detail: w.detail, button: L("Another 25 minutes", "Thêm 25 phút"), place: .here, cue: w.cue)
+        case .rain: BuddyNotice(topic: nil, title: w.title, detail: w.detail, button: L("Open Weather", "Mở app Thời tiết"), place: .here, cue: w.cue)
+        case .follow: BuddyNotice(topic: nil, title: w.title, detail: w.detail, button: L("Show me", "Xem tin mới"), place: .here, cue: w.cue)
         default: BuddyNotice(topic: nil, title: w.title, detail: w.detail, button: "", place: .none, cue: w.cue)
         }
     }

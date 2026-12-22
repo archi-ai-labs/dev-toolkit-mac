@@ -20,6 +20,8 @@ struct AnswerCard: Equatable {
         var share: Double? = nil
         /// Pressing the row says this, as if typed.
         var say: String? = nil
+        /// Pressing the row opens this web address in the browser.
+        var open: String? = nil
     }
     var rows: [Row] = []
     /// Short names with nothing more to say about them, set side by side.
@@ -27,9 +29,12 @@ struct AnswerCard: Equatable {
     /// A quiet line under it: what a number means, how many more there are.
     var note = ""
 
+    /// A title from the web inside a link: nothing in it can be read as Markdown or as a mark.
+    static func plain(_ s: String) -> String { String(s.map { "[]*_`\\".contains($0) ? " " : $0 }).split(separator: " ").joined(separator: " ") }
+
     /// The same as a Markdown list: what is copied, and what is kept on disk in place of the drawing.
     var markdown: String {
-        var out = rows.map { r in "- **\(r.title)**" + (r.value.isEmpty ? "" : ": \(r.value)") + (r.detail.isEmpty ? "" : " · \(r.detail)") }
+        var out = rows.map { r in "- " + (r.open.flatMap(Headline.web).map { "[\(Self.plain(r.title))](\($0.absoluteString.replacingOccurrences(of: ")", with: "%29")))" } ?? "**\(r.title)**") + (r.value.isEmpty ? "" : ": \(r.value)") + (r.detail.isEmpty ? "" : " · \(r.detail)") }
         if !tags.isEmpty { out.append(tags.joined(separator: ", ")) }
         if !note.isEmpty { out.append((out.isEmpty ? "" : "\n") + "> " + note) }
         return out.joined(separator: "\n")

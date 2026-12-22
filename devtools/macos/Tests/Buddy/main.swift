@@ -1720,5 +1720,98 @@ do {
     check((try? JSONDecoder().decode([ModelUse].self, from: JSONEncoder().encode(l))) == l, "lưu rồi đọc lại như cũ")
 }
 
+// MARK: Weather, news and following
+
+do {
+    let now = 1_797_959_700.0, hcm = City.vietnam[1]
+    let json = #"{"utc_offset_seconds":25200,"current":{"time":1797959700,"temperature_2m":26.6,"weather_code":3,"is_day":0},"hourly":{"time":[1797958800,1797962400,1797966000,1797969600,1797973200,1797976800],"precipitation_probability":[0,10,null,62,67,5]},"daily":{"weather_code":[53,51],"temperature_2m_max":[34.6,34.3],"temperature_2m_min":[24.1,23.9],"precipitation_probability_max":[67,null]}}"#
+    let w = Weather.read(Data(json.utf8), city: hcm, now: now)!
+    check(w.temp == 26.6 && w.today == .init(code: 53, high: 34.6, low: 24.1, rain: 67) && w.tomorrow?.rain == nil && w.hours.count == 5, "đọc thời tiết, giờ thiếu số thì bỏ")
+    check(w.rainSoon(now)?.rain == 62 && w.clock(1_797_969_600) == 3, "mưa trong bốn giờ tới, giờ theo nơi đó: \(w.clock(1_797_969_600))")
+    var wet = w; wet.code = 63
+    check(wet.rainSoon(now) == nil && wet.raining && w.rainSoon(now - 6 * 3600) == nil, "đang mưa thì khỏi báo sắp mưa, còn xa cũng chưa báo")
+    check(w.answer(now).text.contains("khoảng 3 giờ dễ có mưa") && w.answer(now).facts.map(\.value) == ["27°", "35° / 24°", "67%"], "trả lời: \(w.answer(now))")
+    check(w.answer(now, ahead: true).text == "TP.HCM ngày mai: mưa phùn, từ 24° tới 34°." && OutsideAsk.ahead("dự báo ngày mai") && !OutsideAsk.ahead("ngày hôm nay"), "hỏi ngày mai thì nói ngày mai: \(w.answer(now, ahead: true).text)")
+    check(w.answer(now + 8000).text.contains("đọc lần trước") && w.old(now + 7201) && !w.old(now + 7000), "số cũ thì nói là cũ")
+    check(Weather.read(Data("{}".utf8), city: hcm, now: now) == nil && Weather.read(Data("<html>".utf8), city: hcm, now: now) == nil, "không phải dự báo thì thôi")
+    check(Weather.degrees(-0.3) == "0°", "không có âm không độ")
+    check((0...99).allSatisfy { !Weather.words($0).isEmpty && NSImage(systemSymbolName: Weather.icon($0), accessibilityDescription: nil) != nil && NSImage(systemSymbolName: Weather.icon($0, daylight: false), accessibilityDescription: nil) != nil }, "mã trời nào cũng có chữ và hình")
+    check(Weather.url(hcm)!.absoluteString.contains("latitude=10.82&longitude=106.63"), "toạ độ thành phố, hai số lẻ")
+    let row = InfoRow.rows([.weather], { var r = BuddyReading(); r.weather = w; return r }(), now: Date(timeIntervalSince1970: now))[0]
+    check(row.label == "TP.HCM" && row.value == "27°" && row.tone == .normal && row.more == "mưa 67%", "mục thời tiết trên dải số")
+    check(InfoRow.rows([.weather], { var r = BuddyReading(); r.weather = w; return r }(), now: Date(timeIntervalSince1970: now + 9000))[0].tone == .dim, "số cũ thì xám")
+    var told = BuddyReading(); told.weather = w
+    check(BuddyMind.state(told, BuddyFacts(), now: Date(timeIntervalSince1970: now)).contains("Weather in TP.HCM: 27°C"), "AI biết thời tiết khi đang bật")
+
+    let zones = "#comment\nFR\t+4852+00220\tEurope/Paris\nUS\t+404251-0740023\tAmerica/New_York\tEastern"
+    check(City.guess(zone: "Europe/Paris", table: zones)?.name == "Paris" && City.guess(zone: "America/New_York", table: zones)?.name == "New York" && City.guess(zone: "Mars/Base", table: zones) == nil, "đoán thành phố từ múi giờ")
+    check(abs(City.degrees("+404251-0740023")!.1 + 74.0064) < 0.001 && City.degrees("x") == nil && City.guess(zone: "Asia/Saigon", table: "") == hcm, "toạ độ có giây")
+    check(City.known("da nang")?.name == "Đà Nẵng" && City.known("Sài Gòn") == hcm && City.known("header") == nil, "tên thành phố không dấu")
+    check(City.found(Data(#"{"results":[{"name":"Đà Nẵng","latitude":16.06,"longitude":108.22}]}"#.utf8))?.lat == 16.06 && City.found(Data(#"{"generationtime_ms":1}"#.utf8)) == nil, "tìm thành phố")
+
+    // Feeds: RSS, Google's paper after the title, Tuổi Trẻ's dates, Atom.
+    func rss(_ items: String) -> [Headline]? { FeedReader.read(Data("<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>Trang</title><link>https://t.vn</link>\(items)</channel></rss>".utf8), source: "Báo") }
+    let g = rss("<item><title>Giá vàng tăng - Tuổi Trẻ</title><link>https://news.google.com/a?b=1&amp;c=2</link><guid isPermaLink=\"false\">g1</guid><pubDate>Tue, 22 Dec 2026 17:27:33 GMT</pubDate><source url=\"https://tuoitre.vn\">Tuổi Trẻ</source></item>")!
+    check(g == [Headline(id: "g1", title: "Giá vàng tăng", link: "https://news.google.com/a?b=1&c=2", source: "Tuổi Trẻ", at: 1_797_960_453)], "Google News: tách tên báo khỏi tiêu đề: \(g)")
+    let tt = rss("<item><title><![CDATA[&quot;Tin&quot; <b>đậm</b> &#8211; A &amp; B]]></title><link><![CDATA[https://tuoitre.vn/x.htm]]></link><pubDate>12/22/2026 10:29:00 PM</pubDate></item>")!
+    check(tt.first?.title == "\"Tin\" đậm – A & B" && tt.first?.source == "Báo" && tt.first?.id == "https://tuoitre.vn/x.htm" && tt.first?.at == 1_797_953_340, "Tuổi Trẻ: CDATA, ký tự mã hoá, ngày giờ Việt Nam: \(tt)")
+    let atom = FeedReader.read(Data(#"<feed xmlns="http://www.w3.org/2005/Atom"><title>R</title><entry><id>t1</id><updated>2026-12-17T17:28:10Z</updated><link rel="self" href="https://x/self"/><link rel="alternate" href="https://github.com/a/b/releases/tag/1"/><title>1.0</title><author><name>me</name></author><content type="html">&lt;h3&gt;x</content></entry></feed>"#.utf8))
+    check(atom == [Headline(id: "t1", title: "1.0", link: "https://github.com/a/b/releases/tag/1", source: "", at: 1_797_528_490)], "Atom của GitHub: \(atom ?? [])")
+    check(rss("<item><title>a</title><link>javascript:alert(1)</link></item><item><title>b</title><link>file:///etc/passwd</link></item><item><title>c</title><link>https://u:p@x.vn</link></item><item><title></title><link>https://x.vn</link></item>") == [], "chỉ nhận link web, có tiêu đề")
+    check(FeedReader.read(Data("<html><body>x</body></html>".utf8)) == nil && FeedReader.read(Data("abc".utf8)) == nil && rss("") == [], "trang thường không phải nguồn tin; nguồn trống thì rỗng")
+    check(FeedReader.read(Data("<!DOCTYPE r [<!ENTITY a \"aa\">]><rss><channel/></rss>".utf8)) == nil && FeedReader.read(Data(count: FeedReader.mostBytes + 1)) == nil, "không nhận entity tự khai và file quá lớn")
+    check(Headline.clean("a\u{202E}b\u{0007}  c\n") == "ab c" && Headline.clean(String(repeating: "x", count: 300)).count == 200, "bỏ ký tự ẩn, cắt ngắn")
+    check(Headline.clean("&amp;lt;b&amp;gt; 5 < 6") == "&lt;b&gt; 5 < 6", "giải mã một lần: \(Headline.clean("&amp;lt;b&amp;gt; 5 < 6"))")
+    check(rss((0..<200).map { "<item><title>t\($0)</title><link>https://x.vn/\($0)</link></item>" }.joined())?.count == FeedReader.mostItems, "tối đa \(FeedReader.mostItems) tin")
+
+    func h(_ id: String, _ at: Double?, _ title: String? = nil) -> Headline { Headline(id: id, title: title ?? id, link: "https://x.vn/" + id, source: "S", at: at) }
+    check(NewsSource.mix([[h("a", 1), h("b", 1)], [h("c", 1, "A!"), h("d", 1)]], most: 3).map(\.id) == ["a", "b", "d"], "xen kẽ các báo, tin trùng tên một lần")
+    check(NewsSource.read(nil) == Set(NewsSource.allCases) && NewsSource.read(["google", "lạ"]) == [.google] && NewsSource.read([]) == NewsSource.usual, "nguồn tin đã chọn")
+
+    // Following: the first reading is silent, old stories that surface are not news.
+    var f = Follow.target("giá vàng", now: now)!
+    check(f.kind == .word && f.url.hasPrefix("https://news.google.com/rss/search?q=gi%C3%A1%20v%C3%A0ng%20when%3A1d&hl="), "theo dõi từ khoá: \(f.url)")
+    f.take([h("1", now - 100), h("2", now - 90_000)], now: now)
+    check(f.fresh.isEmpty && f.latest.map(\.id) == ["1", "2"], "lần đọc đầu im lặng")
+    f.take([h("3", now + 1800), h("4", now - 80_000), h("1", now - 100), h("5", now - 60)], now: now + 3600)
+    check(f.fresh == ["3"] && f.latest.map(\.id) == ["3", "5", "1", "4", "2"], "chỉ tin viết sau khi theo dõi mới là mới: \(f.fresh) \(f.latest.map(\.id))")
+    f.take([h("6", now + 7000), h("3", now + 1800)], now: now + 7200)
+    check(f.fresh == ["6", "3"], "chưa xem thì dồn lại")
+    f.take([h("1", now + 9000)], now: now + 10_800)
+    check(f.fresh == ["6", "3"], "tin đã thấy, đổi ngày cũng không mới")
+    check(Follow.notice([f])?.title == "2 bài mới về giá vàng" && Follow.notice([]) == nil, "gom thành một lời báo")
+    var r = Follow.target("https://github.com/cloudflare/cloudflared/releases", now: now)!
+    check(r.kind == .repo && r.name == "cloudflare/cloudflared" && r.url == "https://github.com/cloudflare/cloudflared/releases.atom" && Follow.target("cloudflare/cloudflared", now: now) == r && Follow.target("https://github.com/cloudflare/cloudflared", now: now) == r, "dự án GitHub, ba cách gõ")
+    r.take([], now: now); r.take([h("v2", now + 10)], now: now + 20)
+    check(Follow.notice([r])?.title == "cloudflare/cloudflared có bản mới" && Follow.notice([f, r])?.title == "3 tin mới ở mục bạn theo dõi", "bản mới, và nhiều mục một lúc")
+    let link = Follow.target("http://www.blog.vn/feed.xml", now: now)
+    check(link?.kind == .feed && link?.url == "https://www.blog.vn/feed.xml" && link?.name == "blog.vn/feed.xml", "link nguồn tin, luôn https")
+    check(Follow.target("  ", now: now) == nil && Follow.target("!!!", now: now) == nil && Follow.target("ftp://x/y", now: now) == nil && Follow.target("https://github.com/a/b/issues/1", now: now)?.kind == .feed, "không có gì để theo dõi")
+    let card = Follow.card([f, r], now: now + 100)
+    check(card.rows.count == 7 && card.rows.prefix(3).allSatisfy { $0.value == "Mới" } && card.rows[0].open != nil && card.tags == ["giá vàng", "cloudflare/cloudflared"], "tin mới lên đầu")
+    let evil = AnswerCard(rows: [.init(icon: "x", title: "[bấm](https://xau.vn) [[size tiny]] **a**", open: "https://x.vn/a(b)")]).markdown
+    check(!evil.contains("[[") && evil.hasPrefix("- [bấm (https://xau.vn) size tiny a](https://x.vn/a(b%29)"), "tiêu đề lạ không thành link hay lệnh: \(evil)")
+    check((try? JSONDecoder().decode(Follow.self, from: JSONEncoder().encode(f))) == f && (try? JSONDecoder().decode(Weather.self, from: JSONEncoder().encode(w))) == w, "lưu rồi đọc lại")
+
+    // Said plainly, answered before any AI. Anything more than that is not for here.
+    for q in ["thời tiết hôm nay", "Thời tiết thế nào?", "thoi tiet hom nay the nao", "hôm nay có mưa không", "trời mưa không nhỉ?", "co mua khong", "what's the weather today?", "will it rain today", "dự báo thời tiết ngày mai"] { check(OutsideAsk.read(q) == .weather(nil), "hỏi thời tiết: \(q)") }
+    check(OutsideAsk.read("thời tiết Đà Nẵng hôm nay") == .weather("Đà Nẵng") && OutsideAsk.read("thời tiết ở Vũng Tàu ngày mai thế nào?") == .weather("Vũng Tàu") && OutsideAsk.read("weather in New York today") == .weather("New York"), "hỏi nơi khác")
+    for q in ["có tin gì mới không?", "tin tức hôm nay", "Đọc báo cho mình", "co tin gi", "any news today?", "latest news"] { check(OutsideAsk.read(q) == .news, "hỏi tin: \(q)") }
+    check(OutsideAsk.read("theo dõi tin về giá vàng") == .follow("giá vàng") && OutsideAsk.read("Bỏ theo dõi giá vàng.") == .unfollow("giá vàng") && OutsideAsk.read("đang theo dõi gì") == .following, "theo dõi bằng lời")
+    for q in ["viết app thời tiết bằng SwiftUI", "thời tiết api nào tốt", "how do I build a weather app", "có mua không", "có mua được không", "theo dõi cổng 3000", "theo dõi build này giúp tôi", "tin nhắn mới", "làm trang tin tức", "parse news feed in python", "máy đang thế nào", "mấy giờ rồi", "fix lỗi trong component Weather", "hôm nay còn việc gì", "tin tức\nviết lại đoạn này"] {
+        check(OutsideAsk.read(q) == nil, "câu này để AI trả lời: \(q) → \(String(describing: OutsideAsk.read(q)))")
+    }
+    check(OutsideAsk.command(.weather, "/weather Huế") == .weather("Huế") && OutsideAsk.command(.follow, "/follow stop giá vàng") == .unfollow("giá vàng") && OutsideAsk.command(.follow, "/unfollow a/b") == .unfollow("a/b") && OutsideAsk.command(.follow, "/follow") == .following && OutsideAsk.command(.follow, "/follow bitcoin") == .follow("bitcoin"), "các lệnh")
+    check(BuddyRouter.route("/unfollow x", offline: false) == .command(.follow) && BuddyRouter.route("/news", offline: false) == .command(.news) && BuddyRouter.route("/new", offline: false) == .command(.new), "lệnh /new và /news không lẫn")
+
+    // Through the one gate: a tip like others, kept while it has to wait, never at Quiet.
+    check([BuddyCue.rain, .follow].allSatisfy { $0.kind == .tip && $0.from == .balanced }, "mưa và tin mới là gợi ý")
+    var gate = BuddyHerald(manners: BuddyManners(), news: BuddyNews())
+    gate.post(.rain, title: "Mưa", detail: "", now: now)
+    check(gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 60, typing: true)) == nil && gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 3600))?.cue == .rain, "đang gõ thì đợi, một giờ sau vẫn nói")
+    gate.post(.follow, title: "Tin", detail: "", now: now + 3600)
+    check(gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 3700)) == nil && gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 4300))?.cue == .follow, "cách lời trước mười phút")
+}
+
 print("Buddy: \(passed) đúng, \(failed) sai")
 exit(failed == 0 ? 0 : 1)

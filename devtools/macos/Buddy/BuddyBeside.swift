@@ -272,6 +272,7 @@ extension InfoItem {
         case .cpu, .ram, .battery, .network, .disk: L("Open the System tab", "Mở tab Hệ thống")
         case .quota: L("Open Claude quota", "Mở hạn mức Claude")
         case .sessions: L("Open Claude sessions", "Mở trang Phiên Claude")
+        case .weather: L("Open Weather", "Mở app Thời tiết")
         }
     }
 }
