@@ -797,7 +797,6 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 
 // ── Định dạng ────────────────────────────────────────────────────────────────
 
-/** Khoảng thời gian đọc kiểu người: "vừa xong", "12 phút", "3 giờ", "2 ngày". */
 /**
  * Dưới mốc này `ago()` trả về một MỆNH ĐỀ trọn vẹn ("vừa xong") chứ không phải một
  * khoảng thời gian, nên chỗ nào ghép thêm hậu tố kiểu "… trước" phải tự tránh ra —
@@ -805,6 +804,7 @@ export const $ = (sel, root = document) => root.querySelector(sel);
  */
 export const JUST_NOW_MS = 45_000;
 
+/** Khoảng thời gian đọc kiểu người: "vừa xong", "12 phút", "3 giờ", "2 ngày". */
 export function ago(ms) {
   if (ms == null) return '—';
   const s = Math.max(0, Math.round(ms / 1000));

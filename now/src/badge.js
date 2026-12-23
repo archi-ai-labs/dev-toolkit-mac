@@ -6,7 +6,8 @@
 // của Anthropic hỏng, tức là không ai thử. Và đúng nhánh không ai thử ấy là nhánh chỉ
 // chạy vào ngày mọi thứ đang hỏng.
 //
-// Server import một module của TRÌNH DUYỆT, cố ý — xem đầu `server.js`.
+// Server import một module của TRÌNH DUYỆT, cố ý: thang bỏ phí và câu chữ chỉ có
+// một bản, nên thanh menu không cãi được dashboard.
 import { bindingOf, degradedKey, wasteOf, usedText } from '../public/lib/quota.js';
 import { restStageOf } from '../public/lib/petmath.js';
 import { tIn, LANGS } from '../public/lib/i18n.js';

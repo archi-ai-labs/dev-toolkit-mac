@@ -434,7 +434,7 @@ export function phaseOf(hour) {
  * Ở nhịp 60 phút hôm nay, mốc rơi vào phút 40. Ở nhịp 90 cũ nó rơi vào phút 70.
  *
  * Xuất ra chứ không nằm trơn trong `focusMoodOf`, vì từ lúc thanh tập trung tự chia ô theo
- * cấu trúc của chu kỳ (xem `focusBar`) thì cái vạch ngăn trên thanh và cái ngưỡng bật lời
+ * cấu trúc của chu kỳ (xem `dialRows` trong `lib/pet.js`) thì cái vạch ngăn trên thanh và cái ngưỡng bật lời
  * nhắc phải là MỘT con số. Hai bản của nó là một cái thanh có vạch ở chỗ này còn lời nhắc
  * nổ ở chỗ kia — và người đọc sẽ tin cái vạch.
  */
@@ -506,8 +506,6 @@ export function restStageOf(satMin) {
  * chạy cả trên server qua `src/pet.js`), và bảng tên→tư thế thì nằm cạnh chính mấy hàng
  * pixel ở `lib/pet.js`. Tách vậy để thứ hạng kiểm được bằng test mà không phải dựng DOM.
  */
-export const PET_STATES = ['busy', 'spent', 'dip', 'well'];
-
 export function stateOf(pet) {
   if (!pet || pet.on === false) return 'well';
   if (pet.doing) return 'busy';

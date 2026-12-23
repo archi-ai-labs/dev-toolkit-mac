@@ -1,7 +1,8 @@
-import { html, ago, clock } from '../lib/dom.js';
+import { html, clock } from '../lib/dom.js';
+import { dayKey } from '../lib/day.js';
 import { t } from '../lib/i18n.js';
 import { reportBtn } from '../lib/report.js';
-import { empty, tok, ulabel, usd } from './shared.js';
+import { dmy, empty, money, tok, ulabel, usd } from './shared.js';
 import { forecastText, forecastTip, pctText, stamp, toneOf, wasteOf } from '../lib/quota.js';
 import { flatTip } from '../lib/tip.js';
 
@@ -29,15 +30,13 @@ import { flatTip } from '../lib/tip.js';
 
 /* ── Ngày tháng, thuần hàm — export cho test ─────────────────────────────── */
 
-const pad2 = (n) => String(n).padStart(2, '0');
-const isoOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const parseDay = (iso) => {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
 
 /** Ngày ĐỊA PHƯƠNG của một mốc ms — cùng lịch với khoá `day` của mọi sổ phía server. */
-export const localDayOf = (ts) => isoOf(new Date(ts));
+export const localDayOf = (ts) => dayKey(new Date(ts));
 
 /**
  * Trục `n` ngày CHỐT Ở HÔM NAY, lấp ngày vắng bằng hàng rỗng.
@@ -54,7 +53,7 @@ export function lastDaysAxis(series, n, today) {
   const out = [];
   for (let i = n - 1; i >= 0; i--) {
     const d = new Date(end.getFullYear(), end.getMonth(), end.getDate() - i);
-    const iso = isoOf(d);
+    const iso = dayKey(d);
     out.push(by.get(iso) ?? { day: iso });
   }
   return out;
@@ -72,7 +71,7 @@ export function weeksOf(series, val, weeks = 8) {
   for (const d of series ?? []) {
     const dt = parseDay(d.day);
     const monday = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - ((dt.getDay() + 6) % 7));
-    const key = isoOf(monday);
+    const key = dayKey(monday);
     by.set(key, (by.get(key) ?? 0) + (val(d) || 0));
   }
   return [...by.entries()]
@@ -83,14 +82,7 @@ export function weeksOf(series, val, weeks = 8) {
 
 /* ── Chữ và hình nhỏ ─────────────────────────────────────────────────────── */
 
-const dmy = (iso) => {
-  const [, m, d] = iso.split('-');
-  return `${Number(d)}/${Number(m)}`;
-};
 const dmyMs = (ms) => (ms == null ? '—' : dmy(localDayOf(ms)));
-
-/** Xu → chữ đô. Cùng khuôn với màn Token: usd() nhận đô. */
-const money = (cents) => (cents == null ? '—' : usd(cents / 100));
 
 /**
  * Sắc của một chu kỳ ĐÃ ĐÓNG theo thang bỏ phí — cùng băng với `verdictOf` bên
@@ -131,6 +123,21 @@ function bars(items) {
 
 const cap = (left, mid, right) =>
   html`<div class="lb-cap"><span>${left ?? ''}</span><span>${mid ?? ''}</span><span>${right ?? ''}</span></div>`;
+
+/** Cột của một chu kỳ tuần ĐÃ ĐÓNG. */
+const cycleBar = (c, tipKey) => ({
+  h: c.used,
+  cls: wasteTone(c.waste, c.partial),
+  label: Math.round(c.used),
+  tip: t(tipKey, {
+    end: `${dmyMs(c.resetsAt)} ${clock(c.resetsAt)}`,
+    used: pctText(c.used),
+    waste: pctText(c.waste),
+    usd: c.wasteUsd == null ? null : usd(c.wasteUsd),
+    watched: c.watchedTo == null ? '—' : pctText(c.watchedTo * 100),
+    partial: c.partial,
+  }),
+});
 
 /** Tìm một túi hạn mức AG theo bucketId — `gemini-weekly`, `3p-weekly`, `3p-5h`… */
 function agBucket(ag, key) {
@@ -183,19 +190,7 @@ function claudeCard(s) {
   // Nhãn cột là SỐ TRẦN (21, 84) theo đúng mock: cả dãy cùng một đơn vị đã khai ở nhãn
   // dải, in "%" mười ba lần là mười ba lần nói cùng một chữ và các nhãn chen nhau.
   const sevenBars = [
-    ...lb.sevens.map((c) => ({
-      h: c.used,
-      cls: wasteTone(c.waste, c.partial),
-      label: Math.round(c.used),
-      tip: t('lookback.tipSeven', {
-        end: `${dmyMs(c.resetsAt)} ${clock(c.resetsAt)}`,
-        used: pctText(c.used),
-        waste: pctText(c.waste),
-        usd: c.wasteUsd == null ? null : usd(c.wasteUsd),
-        watched: c.watchedTo == null ? '—' : pctText(c.watchedTo * 100),
-        partial: c.partial,
-      }),
-    })),
+    ...lb.sevens.map((c) => cycleBar(c, 'lookback.tipSeven')),
     ...(seven
       ? [{ h: seven.used, cls: 'mute', run: true, label: Math.round(seven.used), tip: forecastTip({ w: seven, label: t('quota.sevenDay') }) }]
       : []),
@@ -374,19 +369,7 @@ function agCard(s) {
     : html`<div class="lb-lead num">— <small>${t('lookback.noLive')}</small></div>`;
 
   const gBars = [
-    ...lb.gemini.map((c) => ({
-      h: c.used,
-      cls: wasteTone(c.waste, c.partial),
-      label: Math.round(c.used),
-      tip: t('lookback.tipGemini', {
-        end: `${dmyMs(c.resetsAt)} ${clock(c.resetsAt)}`,
-        used: pctText(c.used),
-        waste: pctText(c.waste),
-        usd: c.wasteUsd == null ? null : usd(c.wasteUsd),
-        watched: c.watchedTo == null ? '—' : pctText(c.watchedTo * 100),
-        partial: c.partial,
-      }),
-    })),
+    ...lb.gemini.map((c) => cycleBar(c, 'lookback.tipGemini')),
     ...(gem
       ? [{ h: gem.used, cls: toneOf(gem), run: true, label: Math.round(gem.used), tip: forecastTip({ w: gem, label: gem.label ?? 'Gemini' }) }]
       : []),

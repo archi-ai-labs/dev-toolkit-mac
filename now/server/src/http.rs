@@ -14,7 +14,6 @@ pub struct Head {
     pub headers: Vec<(String, String)>,
 }
 
-#[allow(dead_code)] // query() and header() are for the routes moved next
 impl Head {
     /// The path part of the target, before any `?`.
     pub fn path(&self) -> &str {
@@ -240,25 +239,6 @@ fn reason(status: u16) -> &'static str {
     }
 }
 
-/// A JSON string literal, escaped.
-pub fn json_str(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,10 +292,5 @@ mod tests {
         assert_eq!(decode("%E0%A4%A"), None);
         assert_eq!(decode("%zz"), None);
         assert_eq!(decode("%C3"), None);
-    }
-
-    #[test]
-    fn json_escape() {
-        assert_eq!(json_str("a\"b\\\n\u{1}"), "\"a\\\"b\\\\\\n\\u0001\"");
     }
 }

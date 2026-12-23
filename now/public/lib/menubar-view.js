@@ -130,88 +130,6 @@ export const TABS = ['work', 'token'];
 export const WORK_TONE = { alert: 'crit', warn: 'warn', calm: 'ok', mute: 'later' };
 
 /**
- * NỬA TRÊN của popover: trời theo buổi, mặt trời hoặc mặt trăng, quản gia và đồ đạc của nó.
- *
- * ## Dải chân đã BIẾN MẤT — mọi thứ của con vật giờ nằm trong chính bức tranh
- *
- * Trước lượt này khung này là hai tầng: bức tranh 94px, rồi một dải 39px mang các chỉ số
- * và cái ví. Người dùng chỉ ra chỗ hỏng: hai tầng ấy nói về đúng một con
- * vật, nên cái viền giữa chúng là một cái viền không ngăn cách hai thứ gì cả — nó chỉ tốn
- * 39px trên một cửa sổ 561px.
- *
- * Ba mảnh dọn vào ba chỗ khác nhau TRONG tranh, và chỗ nào cũng suy từ loại của mảnh ấy:
- *
- * - **Nhịp** → sổ mở ra bên TRÁI nhân vật, bấm mới hiện, tự hiện khi anh ta đang nói.
- *   Nó là *trạng thái*, mà bức tranh đã kể được một nửa (mắt nhắm, giọt mồ hôi) — nên nó
- *   được phép chờ một cú bấm.
- * - **Bên phải** → chỗ anh ta nói và nghĩ (xem `speaking`/`butlerThinks` bên `lib/pet.js`).
- * - **Ví** → KHÔNG vào tranh. Nó xuống một hàng riêng ngay dưới, mang theo cái tên "Cửa
- *   hàng" (xem `.mb-money`). Bản đầu treo nó thành tấm biển trong tranh và người dùng bác
- *   ngay: bức tranh chỉ rộng 326px, thêm một vật thường trực 100px là góc trái-dưới hết chỗ
- *   cho món đồ đã mua — gộp mà làm khung chật hơn thì gộp để làm gì.
- *
- * Phép gộp vì thế đọc được thành một câu: **trạng thái vào tranh, cửa ở lại ngoài tranh.**
- *
- * Bức tranh cao 148px chứ không 94px như trước, và chỗ thêm ra là chỗ để mỗi thứ có DẢI
- * RIÊNG: bong bóng thoại chiếm y 6–81, còn nhân vật và cái sổ bắt đầu đúng ở y 81. Ở 94px
- * thì ba thứ chồng lên nhau và cái sổ che mất cả mặt trời.
- *
- * Trọn khối này là TRÒ CHƠI, và đó là luật của nó: không một con số hạn mức nào được lọt
- * vào trong cái viền. Dòng trạng thái từng nằm ở đây và đã dọn xuống nửa dưới (xem
- * `saying`) — nó là số thật, mà một số thật kẹp giữa hai nửa của một trò chơi thì người
- * đọc phải tự tách chúng ra mỗi lần liếc.
- *
- * Khung cảnh KHÔNG đổi màu theo băng — nó là một bức tranh, và một bức tranh đổi màu
- * theo số liệu thì người xem nhớ màu chứ không nhớ số. Băng nói bằng ba chỗ giữ nguyên:
- * mắt quản gia (mở hay nhắm), chấm nhịp trước câu trạng thái, và mấy cái thanh bên dưới.
- *
- * Nó đổi theo GIỜ — sáng khác chiều khác đêm. Giờ thì không phải số liệu của sản phẩm
- * này, nên nó đổi được mà không tranh chỗ với thứ gì: nó chỉ làm cái cửa sổ giống chỗ
- * người dùng đang ngồi.
- *
- * HƯỚNG NẮNG thì đứng yên ở trên-trái suốt cả bốn buổi. Cho mặt trời chạy vòng cung thì
- * phải xoay lại toàn bộ phép chấm sắc độ trong `shadeOf`, và một nhân vật đổi hướng đổ
- * bóng bốn lần một ngày là bốn lần người xem phải nhận lại cái hình.
- *
- * ## Luật của phần CHUYỂN ĐỘNG
- *
- * Khung cảnh thở — sao lấp lánh, mây trôi, quầng nắng phập phồng, quản gia hít vào thở ra
- * và thỉnh thoảng chớp mắt. Ba điều kiện, và cả ba đều là điều kiện để nó được phép động:
- *
- * 1. **Không chuyển động nào chở tin.** Cái chở tin là mắt MỞ hay NHẮM, không phải nhịp
- *    chớp; là có chữ "z" hay không, không phải chữ z bay nhanh hay chậm. Ai đó sau này
- *    muốn gắn tốc độ vào một con số thì đó là lúc dựng một cái đồng hồ đo thứ hai ngay
- *    trong bức tranh — đúng thứ mà luật "khung cảnh không đổi màu theo băng" đã cấm.
- * 2. **Không vật nào đổi CHỖ ĐỨNG.** Sao lấp lánh bằng độ mờ chứ không nhảy chỗ, mây đi
- *    ra rồi về đúng chỗ cũ. Popover tải lại mỗi lần mở nên mọi nhịp đều bắt đầu từ 0 —
- *    tức là mở lần nào cũng thấy đúng một bức tranh, không phải một khung hình ngẫu nhiên
- *    của nó. Đây là chính cái lý lẽ đã ghim toạ độ `STARS` xuống cứng.
- * 3. **Chạy trong mọi nhịp đều là VÒNG LẶP, không có màn dạo đầu.** Cửa sổ này mở chín
- *    lần một ngày; một hiệu ứng "hiện dần lúc mở" là chín lần bắt người ta chờ tranh
- *    dựng xong mới đọc được số.
- *
- * Cỡ dịch chuyển đều là SỐ NGUYÊN pixel và đi bằng `steps()`. Trượt mượt nửa pixel trên
- * một cái sprite lưới 4px thì cạnh nào cũng nhoè, và cái nhoè ấy đọc thành lỗi render
- * chứ không đọc thành chuyển động — cùng lý lẽ với ghi chú "bo trơn cạnh răng cưa" ở SUN.
- *
- * `prefers-reduced-motion` tắt sạch, xem khối cuối phần khung cảnh trong `styles.css`.
- */
-/**
- * Chỗ đứng của từng món trang trí trong khung trời.
- *
- * Bảng ánh xạ món→chỗ từng nằm ở đây và đã DỌN ĐI: server gửi thẳng `pet.worn` — một bảng
- * chỗ→món đã lọc sạch (đã mua, đúng chỗ, mã có thật; xem `normWorn` trong `src/pet.js`).
- * Giữ lại bản ở đây thì từ lúc nhiều món chung một chỗ nó thành bản thứ hai của cùng một
- * quyết định, và bản thứ hai là bản sẽ lệch.
- *
- * `head` vẫn nằm TRONG `.mb-sprite` chứ không nằm trong `.mb-sky`, và đó là lý do khung
- * cảnh không thể vẽ mọi chỗ bằng một vòng lặp: cái mũ phải đi theo cái đầu, mà `.mb-sprite`
- * là thứ duy nhất biết cái đầu đang ở đâu (nó căn `left:50%` rồi dịch lại một nửa). Đặt mũ
- * vào bầu trời thì mỗi lần đổi bề rộng popover là mũ trượt khỏi đầu — và bề rộng thì bàn
- * chỉnh vặn được.
- */
-
-/**
  * Băng của cửa sổ đang quyết — MỘT chỗ suy ra, hai chỗ dùng.
  *
  * Mắt quản gia và chấm nhịp trước câu hạn mức đều đọc nó, mà từ lần chia đôi popover thì
@@ -312,6 +230,85 @@ function moodOfScene(pet, tone) {
   return { ...look, dozing: look.eyes === 'shut' };
 }
 
+/**
+ * NỬA TRÊN của popover: trời theo buổi, mặt trời hoặc mặt trăng, quản gia và đồ đạc của nó.
+ *
+ * ## Dải chân đã BIẾN MẤT — mọi thứ của con vật giờ nằm trong chính bức tranh
+ *
+ * Trước lượt này khung này là hai tầng: bức tranh 94px, rồi một dải 39px mang các chỉ số
+ * và cái ví. Người dùng chỉ ra chỗ hỏng: hai tầng ấy nói về đúng một con
+ * vật, nên cái viền giữa chúng là một cái viền không ngăn cách hai thứ gì cả — nó chỉ tốn
+ * 39px trên một cửa sổ 561px.
+ *
+ * Ba mảnh dọn vào ba chỗ khác nhau TRONG tranh, và chỗ nào cũng suy từ loại của mảnh ấy:
+ *
+ * - **Nhịp** → sổ mở ra bên TRÁI nhân vật, bấm mới hiện, tự hiện khi anh ta đang nói.
+ *   Nó là *trạng thái*, mà bức tranh đã kể được một nửa (mắt nhắm, giọt mồ hôi) — nên nó
+ *   được phép chờ một cú bấm.
+ * - **Bên phải** → chỗ anh ta nói và nghĩ (xem `speaking`/`butlerThinks` bên `lib/pet.js`).
+ * - **Ví** → KHÔNG vào tranh. Nó xuống một hàng riêng ngay dưới, mang theo cái tên "Cửa
+ *   hàng" (xem `.mb-money`). Bản đầu treo nó thành tấm biển trong tranh và người dùng bác
+ *   ngay: bức tranh chỉ rộng 326px, thêm một vật thường trực 100px là góc trái-dưới hết chỗ
+ *   cho món đồ đã mua — gộp mà làm khung chật hơn thì gộp để làm gì.
+ *
+ * Phép gộp vì thế đọc được thành một câu: **trạng thái vào tranh, cửa ở lại ngoài tranh.**
+ *
+ * Bức tranh cao 148px chứ không 94px như trước, và chỗ thêm ra là chỗ để mỗi thứ có DẢI
+ * RIÊNG: bong bóng thoại chiếm y 6–81, còn nhân vật và cái sổ bắt đầu đúng ở y 81. Ở 94px
+ * thì ba thứ chồng lên nhau và cái sổ che mất cả mặt trời.
+ *
+ * Trọn khối này là TRÒ CHƠI, và đó là luật của nó: không một con số hạn mức nào được lọt
+ * vào trong cái viền. Dòng trạng thái từng nằm ở đây và đã dọn xuống nửa dưới (xem
+ * `saying`) — nó là số thật, mà một số thật kẹp giữa hai nửa của một trò chơi thì người
+ * đọc phải tự tách chúng ra mỗi lần liếc.
+ *
+ * Khung cảnh KHÔNG đổi màu theo băng — nó là một bức tranh, và một bức tranh đổi màu
+ * theo số liệu thì người xem nhớ màu chứ không nhớ số. Băng nói bằng ba chỗ giữ nguyên:
+ * mắt quản gia (mở hay nhắm), chấm nhịp trước câu trạng thái, và mấy cái thanh bên dưới.
+ *
+ * Nó đổi theo GIỜ — sáng khác chiều khác đêm. Giờ thì không phải số liệu của sản phẩm
+ * này, nên nó đổi được mà không tranh chỗ với thứ gì: nó chỉ làm cái cửa sổ giống chỗ
+ * người dùng đang ngồi.
+ *
+ * HƯỚNG NẮNG thì đứng yên ở trên-trái suốt cả bốn buổi. Cho mặt trời chạy vòng cung thì
+ * phải xoay lại toàn bộ phép chấm sắc độ trong `shadeOf`, và một nhân vật đổi hướng đổ
+ * bóng bốn lần một ngày là bốn lần người xem phải nhận lại cái hình.
+ *
+ * ## Luật của phần CHUYỂN ĐỘNG
+ *
+ * Khung cảnh thở — sao lấp lánh, mây trôi, quầng nắng phập phồng, quản gia hít vào thở ra
+ * và thỉnh thoảng chớp mắt. Ba điều kiện, và cả ba đều là điều kiện để nó được phép động:
+ *
+ * 1. **Không chuyển động nào chở tin.** Cái chở tin là mắt MỞ hay NHẮM, không phải nhịp
+ *    chớp; là có chữ "z" hay không, không phải chữ z bay nhanh hay chậm. Ai đó sau này
+ *    muốn gắn tốc độ vào một con số thì đó là lúc dựng một cái đồng hồ đo thứ hai ngay
+ *    trong bức tranh — đúng thứ mà luật "khung cảnh không đổi màu theo băng" đã cấm.
+ * 2. **Không vật nào đổi CHỖ ĐỨNG.** Sao lấp lánh bằng độ mờ chứ không nhảy chỗ, mây đi
+ *    ra rồi về đúng chỗ cũ. Popover tải lại mỗi lần mở nên mọi nhịp đều bắt đầu từ 0 —
+ *    tức là mở lần nào cũng thấy đúng một bức tranh, không phải một khung hình ngẫu nhiên
+ *    của nó. Đây là chính cái lý lẽ đã ghim toạ độ `STARS` xuống cứng.
+ * 3. **Chạy trong mọi nhịp đều là VÒNG LẶP, không có màn dạo đầu.** Cửa sổ này mở chín
+ *    lần một ngày; một hiệu ứng "hiện dần lúc mở" là chín lần bắt người ta chờ tranh
+ *    dựng xong mới đọc được số.
+ *
+ * Cỡ dịch chuyển đều là SỐ NGUYÊN pixel và đi bằng `steps()`. Trượt mượt nửa pixel trên
+ * một cái sprite lưới 4px thì cạnh nào cũng nhoè, và cái nhoè ấy đọc thành lỗi render
+ * chứ không đọc thành chuyển động — cùng lý lẽ với ghi chú "bo trơn cạnh răng cưa" ở SUN.
+ *
+ * `prefers-reduced-motion` tắt sạch, xem khối cuối phần khung cảnh trong `styles.css`.
+ *
+ * ## Chỗ đứng của từng món trang trí
+ * Bảng ánh xạ món→chỗ từng nằm ở đây và đã DỌN ĐI: server gửi thẳng `pet.worn` — một bảng
+ * chỗ→món đã lọc sạch (đã mua, đúng chỗ, mã có thật; xem `normWorn` trong `src/pet.js`).
+ * Giữ lại bản ở đây thì từ lúc nhiều món chung một chỗ nó thành bản thứ hai của cùng một
+ * quyết định, và bản thứ hai là bản sẽ lệch.
+ *
+ * `head` vẫn nằm TRONG `.mb-sprite` chứ không nằm trong `.mb-sky`, và đó là lý do khung
+ * cảnh không thể vẽ mọi chỗ bằng một vòng lặp: cái mũ phải đi theo cái đầu, mà `.mb-sprite`
+ * là thứ duy nhất biết cái đầu đang ở đâu (nó căn `left:50%` rồi dịch lại một nửa). Đặt mũ
+ * vào bầu trời thì mỗi lần đổi bề rộng popover là mũ trượt khỏi đầu — và bề rộng thì bàn
+ * chỉnh vặn được.
+ */
 export function scene(b, phase, pet, bump = 0, skyEcho = false) {
   const tone = toneOf(b);
   const { state, pose, dozing, mark } = moodOfScene(pet, tone);
@@ -946,6 +943,3 @@ export const errorView = (msg, width = DEFAULTS.width) =>
   html`<div class="mb-wrap" style="--mb-w:${width}px">
     <div class="mb-none">${t('mb.offline')}<br /><small>${msg}</small></div>
   </div>`;
-
-/** Chỉ dùng cho trang demo: câu đầy đủ của một cửa sổ, để đối chiếu với nhãn trên thanh. */
-export const debugForecast = forecastText;

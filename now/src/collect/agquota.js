@@ -12,6 +12,7 @@ import {
 } from '../config.js';
 import { writeAtomic } from '../lib/atomic.js';
 import { run } from '../lib/sh.js';
+import { readSnapshot } from '../lib/snapshot.js';
 import { forecastOf } from './quota.js';
 
 /**
@@ -98,13 +99,6 @@ export function serverPid(procs) {
 }
 
 /**
- * Tìm cổng API và lấy token, bằng cách thử từng cổng loopback của tiến trình đó.
- *
- * Cổng API là cổng duy nhất trả về trang giao diện. Mấy cổng còn lại (LSP, sidecar) hoặc
- * im lặng hoặc đáp 400, nên phép thử này không mơ hồ. Thăm dò tuần tự chứ không song
- * song: hàng chục cổng, mà cổng đúng thường nằm trong nhóm đầu.
- */
-/**
  * Antigravity 2.39+: trang nội bộ không còn chứa token. App ghi một tờ khai cho các công cụ
  * cục bộ của chính nó (`agentapi`) ở `daemon/hub_<cổng>.json`: `{ pid, httpPort, csrfToken }`.
  * Người dùng đã đồng ý cho NOW dùng tờ khai này (9/12/2026) để đọc hạn mức.
@@ -135,6 +129,13 @@ export async function hubOf(pid, dir = path.join(ANTIGRAVITY_DIR, 'daemon')) {
   return null;
 }
 
+/**
+ * Tìm cổng API và lấy token, bằng cách thử từng cổng loopback của tiến trình đó.
+ *
+ * Cổng API là cổng duy nhất trả về trang giao diện. Mấy cổng còn lại (LSP, sidecar) hoặc
+ * im lặng hoặc đáp 400, nên phép thử này không mơ hồ. Thăm dò tuần tự chứ không song
+ * song: hàng chục cổng, mà cổng đúng thường nằm trong nhóm đầu.
+ */
 async function discover(pid) {
   const hub = await hubOf(pid);
   if (hub) return hub;
@@ -226,14 +227,6 @@ async function post(port, token, method = AG_RPC_METHOD, body = { forceRefresh: 
 }
 
 /**
- * Bậc gói, moi từ `GetUserStatus`.
- *
- * Giữ lại ĐÚNG hai chuỗi trong một phản hồi ~12KB. Phần còn lại là cấu hình model, giới
- * hạn tính năng, tên và email tài khoản — không thứ nào có việc gì ở dashboard này, và
- * đống đó mà lọt vào ảnh chụp trên đĩa thì mỗi lượt ghi đệm lại chép thêm một bản danh
- * tính người dùng ra chỗ chẳng ai cần tới nó.
- */
-/**
  * Email tài khoản Antigravity, để giao diện nói "gói nào, của tài khoản nào".
  * CHỈ giữ trong bộ nhớ (`agEmail`), không bao giờ vào `memo` hay ảnh chụp trên đĩa — đúng lý do
  * ở `pickAgPlan` bên dưới. Server NOW chỉ nghe ở 127.0.0.1.
@@ -261,6 +254,14 @@ export function pickAgEmail(body) {
   return typeof e === 'string' && e.includes('@') ? e : null;
 }
 
+/**
+ * Bậc gói, moi từ `GetUserStatus`.
+ *
+ * Giữ lại ĐÚNG hai chuỗi trong một phản hồi ~12KB. Phần còn lại là cấu hình model, giới
+ * hạn tính năng, tên và email tài khoản — không thứ nào có việc gì ở dashboard này, và
+ * đống đó mà lọt vào ảnh chụp trên đĩa thì mỗi lượt ghi đệm lại chép thêm một bản danh
+ * tính người dùng ra chỗ chẳng ai cần tới nó.
+ */
 export function pickAgPlan(body) {
   const info = body?.userStatus?.planStatus?.planInfo;
   const label = typeof info?.planName === 'string' && info.planName ? info.planName : null;
@@ -354,15 +355,6 @@ export function parseAgQuota(body, at, now = Date.now(), plan = null) {
   };
 }
 
-async function readCache() {
-  try {
-    const snap = JSON.parse(await fs.readFile(AG_QUOTA_CACHE, 'utf8'));
-    return typeof snap?.at === 'number' && snap.body ? snap : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Ghi tạm rồi đổi tên — đọc trúng lúc đang ghi thì thấy bản cũ nguyên vẹn. */
 async function writeCache(snap) {
   await writeAtomic(AG_QUOTA_CACHE, JSON.stringify(snap)).catch(() => {});
@@ -430,7 +422,7 @@ async function fetchFresh(procs, now) {
  * Antigravity đóng thì ảnh cũ là thứ DUY NHẤT còn nói được điều gì.
  */
 export async function collectAgQuota({ now = Date.now(), watched = true, procs = null } = {}) {
-  if (!memo) memo = await readCache();
+  if (!memo) memo = await readSnapshot(AG_QUOTA_CACHE);
   if (memo && now - memo.at < AG_QUOTA_TTL_MS) return { ...parseAgQuota(memo.body, memo.at, now, memo.plan), calls };
 
   const attempt = !watched

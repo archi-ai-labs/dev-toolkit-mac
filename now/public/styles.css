@@ -141,9 +141,6 @@
   --dim: var(--text-2);
   --faint: var(--text-3);
   --amber: var(--accent);
-  --gold: var(--accent-ink);
-  --cyan: var(--accent);
-  --violet: var(--accent-ink);
   --bad: var(--crit);
 }
 
@@ -1385,10 +1382,6 @@ code, .code { font: 11px var(--mono); background: var(--panel-2); border: 1px so
 }
 .q-plan.derived { border-style: dotted; color: var(--text-3); }
 .q-plan:hover, .q-plan:focus-visible { border-color: var(--accent-line); color: var(--accent-ink); }
-/* Cột nhãn 74px vừa khít hồi chỉ có "Khung 5 giờ" và "Khung 7 ngày". Endpoint hạn
-   mức còn trả về khung tuần riêng theo model, nhãn thành "7 ngày · Fable" — tên model
-   dài bao nhiêu là chuyện của Anthropic, nên cột phải rộng hơn thay vì ngắt dòng làm
-   hàng cao gấp đôi. Cột reset cũng vậy: "reset sau 4 giờ" không được xuống dòng. */
 /* Mỗi cửa sổ một thẻ. Thẻ hẹp là cố ý: thanh đo chỉ đọc được khi mắt ôm trọn được
    nó trong một cái liếc — kéo dài 800px thì 30% với 40% trông y hệt nhau. */
 .q-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(224px, 1fr)); }
@@ -1666,7 +1659,6 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
   .scroll, .topbar, .offline { padding-inline: 13px; }
   .butler .in { padding: 16px 16px 17px; gap: 13px; }
   .butler-say { font-size: 18px; }
-  .butler-face { width: 38px; height: 38px; }
   /* Phiên: cột tiến độ xuống hàng riêng, đừng bóp tên phiên còn hai chữ. */
   .unit { grid-template-columns: 30px minmax(0, 1fr) auto; }
   .unit .u-cast { grid-column: 2 / -1; width: auto; }
@@ -1927,7 +1919,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 
    Nâng số của cái danh sách lên 6 thì lần này chạy và lần sau lại hỏng, vì nó không nói ra
    một luật nào — nó chỉ thắng một cuộc đua mà bất cứ ai thêm một lớp mới vào bức tranh cũng
-   có thể thắng lại. Hai lớp đã sẵn ở trong tranh (`.mb-shop` z-index 5, `.mb-sky-tag` 3) cho
+   có thể thắng lại. Hai lớp đã sẵn ở trong tranh (`.mb-stat` z-index 5, `.mb-sky-tag` 3) cho
    thấy cuộc đua ấy có thật.
 
    Nên luật là: **bức tranh là một hộp kín.** `isolation: isolate` dựng cho `.mb-stage` một
@@ -3229,10 +3221,6 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 .mb-lang.on { color: var(--text); background: var(--accent-weak); cursor: default; }
 .mb-lang:not(.on):hover { color: var(--text); background: var(--surface-2); }
 
-/* Việc đáng làm — hai câu, mỗi câu một cái bấm.
-   Rãnh màu bên trái chứ không phải nền tô: khối hạn mức ngay dưới đã dùng màu để chở
-   thang bỏ phí, nên một mảng nền màu ở đây sẽ đọc thành cùng một thang. Rãnh 2px là
-   kênh riêng — nó chỉ nói "gấp cỡ nào", và nó không tranh chỗ với cái thanh. */
 /* Việc đáng làm — chấm tròn + câu, không còn thẻ có nền.
    Bản trước bọc mỗi việc trong một hộp `--surface` viền trái: 28px padding cho hai
    việc, để nói đúng cái mà một chấm 6px nói được. Mà chính mấy câu này là thứ PHẢI
@@ -3505,10 +3493,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 .pet-slot { position: absolute; filter: drop-shadow(2px 2px 0 rgb(10 6 24 / 0.42)); }
 .slot-back { left: 50%; bottom: 4px; transform: translateX(-50%); opacity: 0.85; }
 .slot-top { left: 50%; top: 2px; transform: translateX(-50%); }
-/* Món góc TRÁI dọn vào 96px, không còn ôm mép tranh — góc trái-dưới từ lượt này là chỗ
-   đứng của tấm biển cửa hàng, thứ LUÔN hiện (xem `.mb-shop`). Đây là một cái giá thật và
-   viết ra chứ không giấu: món đồ người dùng mua phải nhường chỗ cho một cái cửa.
-   Cả hai góc dưới GIỮ NGUYÊN mốc 8px. Bản trung gian của lượt mười bảy đẩy món bên trái vào
+/* Cả hai góc dưới GIỮ NGUYÊN mốc 8px. Bản trung gian của lượt mười bảy đẩy món bên trái vào
    104px để nhường góc cho một tấm biển cửa hàng; tấm biển ấy đã dọn hẳn ra ngoài tranh, nên
    món đồ được trả lại đúng chỗ cũ. Ghi lại vì đây là bằng chứng cho một luật: chỗ đứng của
    món đồ người dùng MUA không phải là chỗ để mượn tạm khi giao diện thiếu đất. */
@@ -3887,13 +3872,6 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 .pet-dial .px.spent { background: var(--text-3); }
 .pet-dial .px.smoke { background: var(--text-3); }
 
-/* DẢI CHÂN của khung cảnh đã BỊ XOÁ ở lượt mười bảy — cùng với `.mb-pet` và bốn luật con
-   của nó. Ba mảnh trong đó dọn vào ba chỗ khác nhau ngay TRONG bức tranh: hai chỉ số vào
-   `.mb-stat`, cái ví thành `.mb-shop`. Cái dải cũ tồn tại vì một lý do đã hết hiệu lực —
-   "chữ trên nền tối cố định là chữ chỉ đọc được ở một theme" — mà giờ hai chỗ nhận nó đều
-   tự khai lại sắc chữ cố định, đúng cách bong bóng thoại vẫn làm. Popover ngắn đi 39px và
-   bức tranh cao thêm 18px, tức 21px thật sự trả về cho nửa dưới.
-
 /* ── Lời nhắc sức khoẻ ────────────────────────────────────────────────────────
 
    Nó là câu nói VỀ chỉ số trong cái sổ ngay trên, không phải một khối thông báo mới.
@@ -3992,15 +3970,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 }
 /* Ô co được, nhưng KHÔNG được co dưới phần chữ của nó: `min-width: 0` cho phép cắt cụt,
    mà một câu bị cắt giữa chừng trong một dải liếc nhanh thì tệ hơn một dải xuống dòng. */
-/* Khe trong ô 8 → 7, và đây là chỗ gộp: popover vốn khai lại y hệt luật này chỉ để đổi 8
-   thành 7 (`.mb-pet .hud-cell`, đã xoá). Một class dùng chung mà hai bề mặt khai hai bản
-   thì lần sửa sau phải nhớ sửa hai chỗ — đúng cái bẫy đã sập với `.shop-why` ở lượt sáu. */
 .hud-cell { display: flex; align-items: center; gap: 7px; min-width: 0; }
-/* Vạch ngăn KHOANH TRONG `.town-hud`, không để trần. Từ lượt này popover cũng dùng
-   `.hud-cell` (chung `statCells`), và một luật trần ở đây cộng 18px đệm vào hai trong ba ô
-   của một dải rộng 306px — đo được: nó là 36px, và nó chính là thứ đẩy cái ví xuống dòng
-   hai, làm popover cao từ 47px lên 80px. Một class dùng chung cho hai bề mặt mà luật thì
-   viết cho một bề mặt là cái bẫy y hệt `.shop-why` khai hai lần ở lượt sáu. */
 .town-hud .hud-cell + .hud-cell { padding-left: 12px; border-left: 1px solid var(--line-soft); }
 /* Nhãn: chữ nhỏ, xám, KHÔNG viết hoa. Nó đứng trước cái hình trên cùng một dòng nên nó
    phải đọc thành một cái nhãn ở tầm mắt ngoại vi mà không kéo mắt về phía mình. */
@@ -4024,9 +3994,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
    "cho ví rộng rãi hơn": chỗ rộng ra là do luật chết ở trên sống lại và do `flex: 0 0 auto`;
    một pixel cỡ chữ ở đây chỉ là phần thu nhỏ mà người dùng gọi tên. */
 .town-hud .pet-wallet { gap: 7px; font: 800 14px/1 var(--mono); color: var(--accent-ink, var(--accent)); }
-/* Ví canh PHẢI, y như trên popover — cùng thứ tự, cùng chỗ đứng, vì từ lượt này hai bề mặt
-   vẽ dải này bằng chung một hàm (`statCells`). Trước đó màn Cửa hàng mở bằng cái Ví còn
-   popover kết bằng nó, và không có lý lẽ nào cho hai thứ tự — chỉ có hai lần viết.
+/* Ví canh PHẢI — lý do ở `statCells` trong `lib/pet.js`.
 
    Ô ví bỏ luôn cái vạch ngăn bên trái: nó bị `margin-left: auto` đẩy sang tận mép phải, nên
    cái vạch sẽ đứng lẻ ngay cạnh đồng xu, cách ô nó phải ngăn ra cả trăm pixel — một sợi kẻ
@@ -4129,7 +4097,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
    cái hình nó dán vào; hai câu này thì không suy ra được từ đâu cả.
 
    Khối này KHÔNG mượn class `.shop-why` nữa, và đó là chỗ sửa một lỗi im lặng: `.shop-why`
-   được khai HAI lần trong file — một lần cho câu tỉ giá, một lần nữa ở khối thẻ món
+   từng được khai HAI lần trong file — một lần cho câu tỉ giá, một lần nữa ở khối thẻ món
    (`margin-top: 2px; font-size: 11px`), cùng độ đặc hiệu nên bản sau đè bản trước. Cái
    `<p class="shop-why hud-why">` cũ vì thế nhận `margin` viết tắt của bản sau, và
    `margin-bottom: 16px` của `.hud-why` bị xoá sạch mà không có gì báo. Nhìn thấy được
@@ -4144,9 +4112,8 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 }
 .hud-why > summary::-webkit-details-marker { display: none; }
 .hud-why > summary:hover, .hud-why[open] > summary { color: var(--text-2); }
-.hud-why p { margin: 5px 0 0; font: 400 11.5px/1.5 var(--sans); color: var(--text-3); }
 /* Câu tỉ giá KHÔNG được thu nhỏ tới mức thành chú thích chân trang. */
-.shop-why { margin: 7px 0 0; font: 400 11.5px/1.5 var(--sans); color: var(--text-3); }
+.hud-why p { margin: 5px 0 0; font: 400 11.5px/1.5 var(--sans); color: var(--text-3); }
 .shop-mood { margin: 6px 0 0; font: 500 12px var(--sans); color: var(--text-2); }
 .shop-err { margin: 0 0 14px; padding: 8px 12px; border-radius: var(--r-sm); font: 500 12.5px var(--sans); color: var(--now, var(--text)); background: var(--surface-2); border: 1px solid var(--line-soft); }
 
@@ -4395,7 +4362,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 }
 .shop-moves h3 { margin: 0 0 3px; font: 700 13.5px var(--sans); }
 .shop-rest .shop-moves { margin: 0; padding: 0; background: none; border: 0; }
-.shop-why { margin-top: 2px; font: 400 11px/1.5 var(--sans); color: var(--text-3); }
+.shop-why { margin: 2px 0 0; font: 400 11px/1.5 var(--sans); color: var(--text-3); }
 /* "Miễn phí" KHÔNG lấy sắc accent như mấy con số giá. Accent ở ô hàng đang nói "đây là số
    tiền"; một chữ không phải số mà mặc cùng màu thì nó giả vờ là một cái giá. */
 .shop-price.free { color: var(--text-2); font-family: var(--sans); font-size: 12.5px; }
@@ -5012,7 +4979,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 /* Đang làm việc thì ĐỨNG YÊN, và món đồ mới là thứ chuyển động. Hai chuyển động cùng lúc
    trong một khung 144px thì không cái nào được nhìn. */
 /* Món đồ neo vào đúng BÀN TAY, và toạ độ đến từ chính mấy hàng pixel của tư thế `hold` —
-   xem `BUTLER_HAND` trong `lib/pet.js`, nên ở đây không có con số nào. Bản trước neo vào
+   xem `butlerHand` trong `lib/pet.js`, nên ở đây không có con số nào. Bản trước neo vào
    mép phải sprite (`left: 100%`) với `bottom` cố định, và nó đứng được đúng một lần: bàn
    tay giơ cao nằm THỤT VÀO hai ô so với mép khung, nên món đồ lơ lửng cách tay 8px, còn
    một món cao hơn cốc nước thì tụt hẳn xuống ngang hông.
@@ -5071,14 +5038,6 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
   color: #ffd45e;
   text-shadow: 0 0 3px rgb(10 6 24 / 0.9), 0 1px 0 rgb(10 6 24 / 0.7);
   animation: coin-rise 1.6s ease-out forwards;
-}
-/* Ở cửa hàng thì phía trên con số là cái nhãn "Ví", nên dòng bay dạt sang phải — thẻ rộng
-   220px còn cụm ví chỉ chiếm nửa, chỗ ấy trống và không bị khung nào cắt. */
-/* Ở cửa hàng thì nó đứng trên MẶT GIAO DIỆN, không trên bức tranh — nên nó lấy sắc accent
-   như mọi con số khác của thẻ, và bỏ cái viền tối vốn chỉ để chống lại bầu trời. */
-.shop-wallet .pet-bump {
-  left: 100%; right: auto; bottom: 18%; margin: 0 0 0 10px; text-align: left;
-  font-size: 13px; color: var(--accent-ink, var(--accent)); text-shadow: none;
 }
 @keyframes coin-rise {
   0% { opacity: 0; translate: 0 5px; }

@@ -224,8 +224,7 @@ export const USAGE_ROLLUP = path.join(DATA_DIR, 'usage-rollup.json');
 /**
  * Hạn mức gói thuê bao. Đường chính là gọi thẳng endpoint; `statusline-quota.sh`
  * còn lại làm lưới đỡ. Lý do đổi ngôi nằm ở `collect/quota.js`.
- */
-/**
+ *
  * Phải là `platform.claude.com`, KHÔNG phải `console.anthropic.com`.
  *
  * Tên cũ vẫn chạy, nhưng nó trả 301 sang đây — và `fetch` cắt header `Authorization`
@@ -489,13 +488,6 @@ export const USAGE_DAYS = 45;
  * "Nhìn lại" sai — nên màn in giá đang khai NGAY CẠNH số, để mắt bắt được, không cần nhớ.
  */
 export const PLANS = { claude: 200, cursor: 20, antigravity: 20 };
-
-/*
- * `USAGE_TTL_MS` từng đứng ở đây: trần tuổi 15 giây cho một lượt quét token. Bỏ đi vì
- * nó ngắn hơn chính nhịp quét nền 30 giây, nên nhịp nền trượt memo ở MỌI lượt — cái
- * trần dựng ra để đỡ CPU lại chưa từng đỡ được lượt nào. Nay điều kiện dùng lại cache
- * là chữ ký đầu vào, không phải đồng hồ: xem `inputSignature` trong `collect/usage.js`.
- */
 
 /**
  * `NOW_PORT` là biến của riêng dự án; `PORT` là cái mà công cụ chạy dev server ngoài

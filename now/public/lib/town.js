@@ -959,13 +959,6 @@ const HOME_FRAME_W = HOME_W + 8;
 const HOME_FRAME_H = HOME_FLOOR_Y + HOME_W / 2;
 
 /**
- * Sàn trước, rồi hai vách đè lên.
- *
- * Thứ tự ấy là toàn bộ phép sắp lớp của căn phòng: chân vách phải nằm TRÊN mép sàn, vì
- * đứng từ trên cao nhìn xuống thì bức tường ở xa che mất dải sàn sát nó. Vẽ ngược lại thì
- * sàn tràn lên chân tường và căn phòng trông như một tấm thảm dán lên hai tấm ván.
- */
-/**
  * Sàn có VÁN, và mấy đường ván ấy không tốn thêm một thẻ nào.
  *
  * Sàn rộng 52 ô là mảng đặc lớn nhất trong cả bức tranh, và một mảng nâu phẳng 208px đọc
@@ -1001,6 +994,13 @@ const corner = (rows) =>
     return a.map((c, x) => (c === 'A' && a[x + 1] === 'B' ? 'k' : c)).join('');
   });
 
+/**
+ * Sàn trước, rồi hai vách đè lên.
+ *
+ * Thứ tự ấy là toàn bộ phép sắp lớp của căn phòng: chân vách phải nằm TRÊN mép sàn, vì
+ * đứng từ trên cao nhìn xuống thì bức tường ở xa che mất dải sàn sát nó. Vẽ ngược lại thì
+ * sàn tràn lên chân tường và căn phòng trông như một tấm thảm dán lên hai tấm ván.
+ */
 const HOME_SHELL = corner(
   layers(
     blank(HOME_FRAME_W, HOME_FRAME_H),
@@ -1071,6 +1071,14 @@ const HOME_WALLS = facade(
  * phải lùi về gần trục giữa phòng. `DESK_X` từ `HOME_X + 36` về `+ 28`, và `DESK_Y` xuống ba
  * hàng. Mỗi con số đã kiểm bề rộng sàn ở đúng hàng nó chạm, cùng phép đã ghi cho bốn món đồ.
  */
+/* Bốn hằng số của cái bàn khai ở TRÊN `TABLE` chứ không ở dưới, và đó là bắt buộc chứ không
+   phải gu: `TABLE` gọi `box(DESK_W, DESK_TALL, …)` ngay lúc nạp module, mà một `const` chưa
+   khởi tạo thì chưa đọc được — đặt dưới là cả trang trắng với đúng một dòng "Cannot access
+   DESK_W before initialization". Cùng cái bẫy đã ghi cho `sizeOf`.
+
+   Chúng tách ra thành hằng số vì có BA người đọc: bản vẽ căn phòng, cái laptop đứng trên mặt
+   bàn, và CHỖ ĐỨNG của quản gia lúc làm việc (`SPOT.desk`). Ba bản chép tay của cùng một toạ
+   độ là ba bản sẽ trôi khỏi nhau. */
 const DESK_W = 24;
 const DESK_TALL = 4;
 const DESK_X = HOME_X + 28;
@@ -1137,30 +1145,6 @@ const SHELF = [
   'kOOOOOOOOOOk',
 ];
 
-/**
- * Bốn món đồ, đặt vào BỐN GÓC PHẦN TƯ khác nhau của sàn.
- *
- * Bản đầu của lượt này xếp kệ ngay trên cái bàn và ngọn đèn lọt vào giữa hai món: nhìn màn
- * hình thì ba món đọc thành MỘT khối cao, còn ngọn đèn thì biến mất hẳn — kệ vẽ sau nên nó
- * đè lên. Chồng lớp không phải là chuyện thẩm mỹ ở đây: nó là chuyện đọc ra được mấy món
- * đồ.
- *
- * Chỗ đứng phải nằm TRỌN trong hình thoi sàn, và đó là ràng buộc thật chứ không phải một
- * lời khuyên: mép sàn thu vào bốn ô mỗi hàng, nên một món đặt ở hàng thấp mà lệch sang trái
- * sẽ thò ra ngoài mép và đứng lơ lửng trên bãi cỏ. Mỗi chỗ dưới đây đã kiểm bề rộng sàn ở
- * đúng hàng chân món đồ.
- *
- * `put` khai bằng chỗ CHÂN CHẠM SÀN, không khai bằng góc khung — một cái bàn khai bằng góc
- * khung là cái bàn sẽ trôi mỗi lần sửa chiều cao chân nó.
- */
-/* Bốn hằng số của cái bàn khai ở TRÊN `TABLE` chứ không ở dưới, và đó là bắt buộc chứ không
-   phải gu: `TABLE` gọi `box(DESK_W, DESK_TALL, …)` ngay lúc nạp module, mà một `const` chưa
-   khởi tạo thì chưa đọc được — đặt dưới là cả trang trắng với đúng một dòng "Cannot access
-   DESK_W before initialization". Cùng cái bẫy đã ghi cho `sizeOf`.
-
-   Chúng tách ra thành hằng số vì có BA người đọc: bản vẽ căn phòng, cái laptop đứng trên mặt
-   bàn, và CHỖ ĐỨNG của quản gia lúc làm việc (`SPOT.desk`). Ba bản chép tay của cùng một toạ
-   độ là ba bản sẽ trôi khỏi nhau. */
 /**
  * LAPTOP trên bàn — vật duy nhất trong nhà có ô mang class riêng (`screen`).
  *
@@ -1304,6 +1288,22 @@ const HOME_ROOM = layers(
   put(POT, HOME_X + 10, HOME_FLOOR_Y + 16),
 );
 
+/**
+ * Bốn món đồ, đặt vào BỐN GÓC PHẦN TƯ khác nhau của sàn.
+ *
+ * Bản đầu của lượt này xếp kệ ngay trên cái bàn và ngọn đèn lọt vào giữa hai món: nhìn màn
+ * hình thì ba món đọc thành MỘT khối cao, còn ngọn đèn thì biến mất hẳn — kệ vẽ sau nên nó
+ * đè lên. Chồng lớp không phải là chuyện thẩm mỹ ở đây: nó là chuyện đọc ra được mấy món
+ * đồ.
+ *
+ * Chỗ đứng phải nằm TRỌN trong hình thoi sàn, và đó là ràng buộc thật chứ không phải một
+ * lời khuyên: mép sàn thu vào bốn ô mỗi hàng, nên một món đặt ở hàng thấp mà lệch sang trái
+ * sẽ thò ra ngoài mép và đứng lơ lửng trên bãi cỏ. Mỗi chỗ dưới đây đã kiểm bề rộng sàn ở
+ * đúng hàng chân món đồ.
+ *
+ * `put` khai bằng chỗ CHÂN CHẠM SÀN, không khai bằng góc khung — một cái bàn khai bằng góc
+ * khung là cái bàn sẽ trôi mỗi lần sửa chiều cao chân nó.
+ */
 const HOME_ART = layers(
   HOME_ROOM,
   // Thảm ở giữa-trước: nó là cái đích của những vòng đi lại, và nó nói cho mắt biết đâu là

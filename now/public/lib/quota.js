@@ -60,6 +60,15 @@ export function resetLabel(w) {
   return w.expired ? t('quota.resetPassed') : t('quota.resetIn', { d: ago(w.resetsInMs) });
 }
 
+/** Token rút gọn — chép `tok()` ở `views/shared.js`, cùng lý do chép như `spentText`. */
+function tokShort(n) {
+  const v = Math.round(n);
+  if (v >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
+  if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+  if (v >= 1e3) return `${Math.round(v / 1e3)}K`;
+  return String(v);
+}
+
 /**
  * Tiền đã tiêu trong cửa sổ này — ước lượng, và phải TRÔNG như ước lượng.
  *
@@ -72,15 +81,6 @@ export function resetLabel(w) {
  * ở tầng view, còn `lib/` thì không được biết gì về `views/` — nhập lên là đảo chiều phụ
  * thuộc để tiết kiệm hai dòng.
  */
-/** Token rút gọn — chép `tok()` ở `views/shared.js`, cùng lý do chép như `spentText`. */
-function tokShort(n) {
-  const v = Math.round(n);
-  if (v >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
-  if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
-  if (v >= 1e3) return `${Math.round(v / 1e3)}K`;
-  return String(v);
-}
-
 export function spentText(w) {
   const s = w?.spent;
   if (!s || !Number.isFinite(s.cost) || s.cost <= 0) return '';

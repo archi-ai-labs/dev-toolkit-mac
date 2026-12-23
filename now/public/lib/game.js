@@ -16,6 +16,7 @@
  * giờ được hiện thẳng dạng số thay vì quy đổi qua một cái thang tự chế.
  */
 
+import { dayKey } from './day.js';
 import { t } from './i18n.js';
 
 /** Số ngày liên tiếp tính từ hôm nay (hoặc hôm qua) mà có ít nhất một việc xong. */
@@ -25,7 +26,7 @@ export function streak(timeline) {
   const dayStr = (offset) => {
     const d = new Date();
     d.setDate(d.getDate() - offset);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return dayKey(d);
   };
   // Cho phép bắt đầu từ hôm qua — sáng sớm chưa kịp làm gì mà chuỗi đã tụt về 0
   // thì con số này chỉ gây bực chứ không nói lên điều gì.
@@ -68,12 +69,4 @@ export function threat(d) {
   const age = Math.min(60, (d.ageDays ?? 0) * 6);
   const base = d.heat === 'now' ? 40 : d.heat === 'soon' ? 20 : 8;
   return Math.min(100, base + age + (d.blocksFocus ? 20 : 0));
-}
-
-/** Lớp nhân vật của một phiên Claude — suy từ nơi nó được mở. */
-export function unitClass(entrypoint) {
-  if (entrypoint === 'cli') return { icon: '⌘', label: 'terminal' };
-  if (entrypoint === 'claude-vscode') return { icon: '◫', label: t('unit.editor') };
-  if (entrypoint === 'claude-desktop') return { icon: '◈', label: t('unit.desktop') };
-  return { icon: '◇', label: entrypoint || t('unit.other') };
 }

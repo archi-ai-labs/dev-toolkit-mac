@@ -193,19 +193,6 @@ function ageFromSince(since) {
 }
 
 /**
- * `watched` = có người đang thực sự nhìn dashboard. `badge` = mục trên thanh menu đang hỏi.
- *
- * Chỉ ba nguồn hạn mức quan tâm tới hai cờ này — Claude, Cursor, Antigravity — và chỉ vì
- * chúng là những nguồn duy nhất phải GỌI RA NGOÀI. Mọi thứ khác đọc đĩa nên quét không ai
- * xem cũng chẳng phiền tới ai.
- *
- * Hai cờ chứ không phải một, vì hai bề mặt cho xem hai lượng thông tin khác nhau. Mục trên
- * thanh menu in ĐÚNG hai con số của Claude (xem `badgeOf` trong `server.js`) — nó là một
- * người đọc thật, nên nó phải giữ được lượt gọi Claude sống; nhưng nó không in gì của
- * Cursor hay Antigravity, nên đánh thức hai nguồn kia theo nó là trả tiền cho thứ không
- * hiện lên đâu cả. Popover thì bày cả ba, và popover hỏi `/api/state` với `watched`.
- */
-/**
  * Cửa sổ hạn mức Claude, phẳng hoá thành đầu vào của `collectUsage`.
  *
  * Khoá phải TRÙNG với `windowsOf` trong `public/lib/quota.js` — `five`, `seven`,
@@ -243,6 +230,19 @@ function withSpend(quota, spentIn) {
   };
 }
 
+/**
+ * `watched` = có người đang thực sự nhìn dashboard. `badge` = mục trên thanh menu đang hỏi.
+ *
+ * Chỉ ba nguồn hạn mức quan tâm tới hai cờ này — Claude, Cursor, Antigravity — và chỉ vì
+ * chúng là những nguồn duy nhất phải GỌI RA NGOÀI. Mọi thứ khác đọc đĩa nên quét không ai
+ * xem cũng chẳng phiền tới ai.
+ *
+ * Hai cờ chứ không phải một, vì hai bề mặt cho xem hai lượng thông tin khác nhau. Mục trên
+ * thanh menu in ĐÚNG hai con số của Claude (xem `badgeOf` trong `src/badge.js`) — nó là một
+ * người đọc thật, nên nó phải giữ được lượt gọi Claude sống; nhưng nó không in gì của
+ * Cursor hay Antigravity, nên đánh thức hai nguồn kia theo nó là trả tiền cho thứ không
+ * hiện lên đâu cả. Popover thì bày cả ba, và popover hỏi `/api/state` với `watched`.
+ */
 export async function buildState({ watched = true, badge = false } = {}) {
   const t0 = Date.now();
   const [{ boards, repos }, claudeLive, editors, quota, cursor, cursorEvents] = await Promise.all([
@@ -270,8 +270,8 @@ export async function buildState({ watched = true, badge = false } = {}) {
     error: err.message,
   }));
 
-  // Dự phóng đi theo nhịp NHANH NHẤT trong ba: từ đầu cửa sổ · 24 giờ · 48 giờ qua.
-  // Phải đứng SAU trackQuota chứ không nằm được trong collectQuota: hai vận tốc sau là
+  // Dự phóng đi theo nhịp NHANH NHẤT đo được, không chỉ nhịp từ đầu cửa sổ.
+  // Phải đứng SAU trackQuota chứ không nằm được trong collectQuota: các vận tốc kia là
   // câu hỏi về LỊCH SỬ các lượt đọc — thứ chỉ sổ chu kỳ giữ (vệt trên bản ghi đang chạy),
   // còn parse là hàm thuần trên một ảnh chụp. Sổ hỏng thì `trailOf` trả null và
   // `forecastWith` tự rơi về đường thẳng cũ.
@@ -414,10 +414,11 @@ export async function buildState({ watched = true, badge = false } = {}) {
     for (const wt of p.git.worktrees ?? []) claim.push({ path: wt.path, project: p, viaWorktree: wt.name });
   }
   claim.sort((a, b) => b.path.length - a.path.length);
+  const claimOf = (dir) => (dir ? claim.find((c) => dir === c.path || dir.startsWith(c.path + path.sep)) : undefined);
 
   const unassigned = [];
   for (const s of sessions) {
-    const hit = claim.find((c) => s.cwd === c.path || s.cwd?.startsWith(c.path + path.sep));
+    const hit = claimOf(s.cwd);
     if (hit) {
       s.projectId = hit.project.id;
       s.viaWorktree = hit.viaWorktree;
@@ -433,7 +434,7 @@ export async function buildState({ watched = true, badge = false } = {}) {
   // nhất trong cả dashboard mà hai bề mặt làm việc gặp nhau.
   const unassignedConvos = [];
   for (const c of antigravity.convos ?? []) {
-    const hit = c.cwd ? claim.find((x) => c.cwd === x.path || c.cwd.startsWith(x.path + path.sep)) : null;
+    const hit = claimOf(c.cwd);
     c.projectId = hit ? hit.project.id : null;
     c.project = hit ? hit.project.name : null;
     if (hit) hit.project.convos.push(c);
@@ -454,7 +455,7 @@ export async function buildState({ watched = true, badge = false } = {}) {
   if (usage.ok) {
     const byProject = new Map();
     for (const row of usage.projects) {
-      const hit = claim.find((c) => row.key === c.path || row.key?.startsWith(c.path + path.sep));
+      const hit = claimOf(row.key);
       const id = hit ? hit.project.id : null;
       const name = hit ? hit.project.name : row.key ? path.basename(row.key) : '—';
       const prev = byProject.get(name);
@@ -474,7 +475,7 @@ export async function buildState({ watched = true, badge = false } = {}) {
     // worktree phụ thì ghép sai (tên thư mục là tên nhánh, không phải tên dự án).
     const nameOf = (cwd) => {
       if (!cwd) return '—';
-      const hit = claim.find((c) => cwd === c.path || cwd.startsWith(c.path + path.sep));
+      const hit = claimOf(cwd);
       return hit ? hit.project.name : path.basename(cwd);
     };
     for (const list of [usage.eff?.sessions?.recent, usage.eff?.sessions?.top]) {
@@ -650,7 +651,7 @@ export async function buildState({ watched = true, badge = false } = {}) {
    * nghĩa riêng thì hàng chip trên thẻ dự án thành một câu đố.
    */
   const mark = (dir, key) => {
-    const hit = claim.find((c) => dir === c.path || dir.startsWith(c.path + path.sep));
+    const hit = claimOf(dir);
     if (hit && !hit.project.openIn.includes(key)) hit.project.openIn.push(key);
   };
   for (const f of surfaces) for (const dir of f.folders ?? []) mark(dir, f.key);

@@ -21,9 +21,9 @@ import { writeAtomicSync } from '../lib/atomic.js';
 
 export const CAPABILITIES = ['language', 'image', 'video'];
 
-const ID = /^[a-z][a-z0-9-]{0,31}$/;
-const ENV_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
-const VAULT_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
+export const ID = /^[a-z][a-z0-9-]{0,31}$/;
+export const ENV_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
+export const VAULT_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
 
 /** Header `anthropic-version` khi nguồn không khai `apiVersion`. */
 export const ANTHROPIC_VERSION = '2026-10-21';
@@ -85,7 +85,7 @@ function cloneProvider(p) {
   };
 }
 
-function httpBase(value) {
+export function httpBase(value) {
   if (typeof value !== 'string') return null;
   let url;
   try { url = new URL(value); } catch { return null; }
@@ -377,6 +377,16 @@ export function saveNode(file, raw) {
   return { provider: built.provider };
 }
 
+/** Mục của nguồn này trong file. Nguồn gắn sẵn chưa từng bị sửa thì chưa có mục: tạo mới. */
+function entryOf(doc, id) {
+  let entry = doc.providers.find((p) => p && p.id === id);
+  if (!entry) {
+    entry = { id };
+    doc.providers.push(entry);
+  }
+  return entry;
+}
+
 /** Cắm hoặc gỡ một node đang có. Gỡ thì caller không gọi được, node vẫn còn để cắm lại. */
 export function setPlugged(file, id, plugged) {
   if (!ID.test(id || '')) return { error: 'không có node này', status: 404 };
@@ -384,11 +394,7 @@ export function setPlugged(file, id, plugged) {
   if (!cat.providers.some((p) => p.id === id)) return { error: 'không có node này', status: 404 };
   const read = readDoc(file);
   if (read.error) return read;
-  let entry = read.doc.providers.find((p) => p && p.id === id);
-  if (!entry) {
-    entry = { id };
-    read.doc.providers.push(entry);
-  }
+  const entry = entryOf(read.doc, id);
   entry.plugged = plugged === true;
   writeDoc(file, read.doc);
   return { ok: true, id, plugged: entry.plugged };
@@ -407,11 +413,7 @@ export function updateNode(file, id, raw) {
   if (!current) return { error: 'không có node này', status: 404 };
   const read = readDoc(file);
   if (read.error) return read;
-  let entry = read.doc.providers.find((p) => p && p.id === id);
-  if (!entry) {
-    entry = { id };
-    read.doc.providers.push(entry);
-  }
+  const entry = entryOf(read.doc, id);
   if (body.baseUrl !== undefined) {
     const baseUrl = httpBase(body.baseUrl);
     if (!baseUrl) return { error: 'baseUrl phải là http(s)', status: 400 };

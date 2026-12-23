@@ -123,7 +123,7 @@ fn serve_file(app: &App, client: &mut TcpStream, path: &str) -> io::Result<()> {
 fn proxy(app: &App, mut client: TcpStream, head: &http::Head, early_body: &[u8]) -> io::Result<()> {
     let Some(mut upstream) = app.node.connect(Duration::from_secs(8)) else {
         let msg = if app.node.present() { "Node không trả lời." } else { "Phần này còn cần Node.js 18.10 trở lên." };
-        return http::respond_json(&mut client, 503, &format!("{{\"error\":{}}}", http::json_str(msg)));
+        return http::respond_json(&mut client, 503, &json::Value::obj().with("error", json::Value::str(msg)).to_json());
     };
     upstream.write_all(&head.to_bytes_closing())?;
     upstream.write_all(early_body)?;

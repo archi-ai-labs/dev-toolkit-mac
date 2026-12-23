@@ -214,11 +214,6 @@ export const ITEMS = {
  */
 export const SLOTS = ['head', 'clock', 'left', 'right', 'air', 'top', 'back'];
 
-export const DECORS = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'decor');
-/** Món trang trí có SPRITE — tức mọi món trừ mấy cái mặt đồng hồ. Nhiều phép kiểm và cả
- *  chỗ vẽ ô hàng chỉ có nghĩa với nhóm này. */
-export const DRAWN = DECORS.filter((id) => !ITEMS[id].face);
-
 /** Kết quả quãng nghỉ vừa chốt còn được bày ra bao lâu. Hai phút — đủ để quay lại bàn và
  *  đọc nó, ngắn hơn hẳn quãng nghỉ ngắn nhất nên không bao giờ có hai câu trả lời chồng
  *  nhau trên màn hình. */
