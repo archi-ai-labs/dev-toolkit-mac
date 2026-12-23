@@ -81,34 +81,13 @@ import UniformTypeIdentifiers
     }
 }
 
-/// Takes the keyboard without making Dev Buddy the active app; Escape closes it.
-final class MessagesPanel: NSPanel {
-    /// The AI chat's size: the two are tabs of one window.
-    static let size = ChatPanel.size
-    var onEscape: () -> Void = {}
-    init() {
-        super.init(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        isFloatingPanel = true
-        level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        backgroundColor = .clear
-        isOpaque = false
-        hasShadow = true
-        hidesOnDeactivate = false
-        canHide = false
-        isReleasedWhenClosed = false
-        title = L("Messages", "Tin nhắn")
-    }
-    override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { onEscape() }
-}
-
 @MainActor final class BuddyMessages {
     private weak var company: BuddyCompany?
     private let hub: ShareHub
     weak var share: BuddyShare?
+    weak var calls: BuddyCalls?
     let model = MessagesModel()
-    private var window: MessagesPanel?
+    private var window: ChatPanel?
     private var gate = ShareChatGate()
     private var scanning: Task<Void, Never>?, rescan: Timer?, retry: Timer?, flushing = false
     /// When each Mac was last shown as a small sign beside the buddy: once a minute at most.
@@ -148,7 +127,7 @@ final class MessagesPanel: NSPanel {
     /// Opens the list, or one conversation. `focus`: takes the keyboard, for typing at once.
     func open(_ thread: String? = nil, focus: Bool = true) {
         if window == nil {
-            let w = MessagesPanel()
+            let w = ChatPanel(title: L("Messages", "Tin nhắn"))
             w.contentView = ChatHost(rootView: MessagesView(m: model))
             w.onEscape = { [weak self] in self?.close() }
             window = w
@@ -256,17 +235,18 @@ final class MessagesPanel: NSPanel {
     }
 
     /// The Mac of a conversation, as the log or the last look knows it.
-    private func peer(_ id: String) -> SharePeer? {
+    func peer(_ id: String) -> SharePeer? {
         if let t = model.log.thread(id) { return SharePeer(id: t.id, name: t.name, trust: t.trusted, route: t.route, host: t.host, device: t.device) }
-        return model.target(id)?.peer
+        if let p = model.target(id)?.peer { return p }
+        // A friend you have not talked to yet, not around now: known by its key and the address it last had.
+        return ShareSelf.friends[id].map { SharePeer(id: id, name: model.log.allowed[id] ?? ShareSelf.known[id] ?? "Mac", trust: .friend, host: $0) }
     }
 
     /// Where to reach it: as found by the last look, else at the address it last wrote from.
-    private func reach(_ id: String) -> ShareTarget? {
+    func reach(_ id: String) -> ShareTarget? {
         if let t = model.target(id), t.awake { return t }
-        guard let t = model.log.thread(id) else { return nil }
-        let host = ShareSelf.friends[id] ?? t.host
-        return ShareHub.target(id: t.id, name: t.name, trust: t.trusted, route: t.route, host: host)
+        guard let p = peer(id) else { return nil }
+        return ShareHub.target(id: p.id, name: p.name, trust: p.trust, route: p.route, host: ShareSelf.friends[id] ?? p.host)
     }
 
     /// The paperclip: a file or folder for the open conversation, through the share sheet (time first, then a yes there).
@@ -289,7 +269,7 @@ final class MessagesPanel: NSPanel {
     /// Files dropped on the window, or picked: they go to the open conversation's Mac.
     func drop(_ urls: [URL]) {
         guard let id = model.current, let share else { return }
-        guard let to = reach(id) else { return say(L("Can't send", "Chưa gửi được"), Self.away(peer(id)?.name ?? "")) }
+        guard let to = reach(id) else { company?.say(L("Can't send", "Chưa gửi được"), Self.away(peer(id)?.name ?? "")); return }
         share.send(urls, to: to)
     }
 
@@ -303,6 +283,21 @@ final class MessagesPanel: NSPanel {
                       with: p, unread: !mine && !viewing)
         save(); onChange()
     }
+
+    /// A ping or a call: a line in the conversation. One from the other side counts as unread until you look, unless you
+    /// answered it yourself (`seen`).
+    func event(_ e: ShareNote.Event, with p: SharePeer, mine: Bool, ok: Bool, why: String? = nil, secs: Double? = nil, seen: Bool = false) {
+        model.log.add(ShareNote(mine: mine, at: Date(), event: e, secs: secs, state: mine ? (ok ? .sent : .failed) : .received, why: why),
+                      with: p, unread: !mine && !seen && e != .call && !viewing(p.id))
+        save(); onChange()
+    }
+    /// The conversation is on screen.
+    func viewing(_ id: String) -> Bool { visible && model.current == id }
+    /// Where the window stands, while it is up.
+    var frame: CGRect? { visible ? window?.frame : nil }
+
+    /// Pings and calls are for your own Macs and trusted friends.
+    func canCall(_ id: String) -> Bool { ShareTalk.validID(id) != nil && (peer(id)?.trust == .mine || ShareSelf.friends[id] != nil) }
 
     func forget() {
         guard let id = model.current else { return }
@@ -441,10 +436,6 @@ final class MessagesPanel: NSPanel {
         company?.sign(name + ": " + String(text.replacingOccurrences(of: "\n", with: " ").prefix(40)), icon: "bubble.left.fill") { [weak self] in self?.open(p.id) }
     }
 
-    private func say(_ title: String, _ detail: String) {
-        company?.answer(BuddyNotice(topic: nil, title: title, detail: detail, button: "", place: .none, cue: .dropped))
-    }
-
     private func save() { try? model.log.save(); model.bytes = ShareChatLog.size() }
 
     private static func away(_ name: String) -> String {
@@ -455,7 +446,7 @@ final class MessagesPanel: NSPanel {
     private static func why(_ e: Error, _ name: String) -> String {
         switch e as? ShareError {
         case .declined: L("\(name) did not take messages from this Mac.", "\(name) không nhận tin nhắn từ máy này.")
-        case .refused: L("Another Mac answered in place of \(name), so nothing was sent.", "Một máy khác trả lời thay cho \(name) nên không gửi gì.")
+        case .refused: CallWords.other(name)
         case .garbled: L("\(name) has an older Dev Buddy without messages.", "Dev Buddy bên \(name) là bản cũ, chưa có tin nhắn.")
         default: away(name)
         }
@@ -481,7 +472,7 @@ struct MessagesView: View {
             if let r = m.request { request(r) }
             else if m.current != nil { conversation } else { list }
         }
-        .frame(width: MessagesPanel.size.width, height: MessagesPanel.size.height)
+        .frame(width: ChatPanel.size.width, height: ChatPanel.size.height)
         .font(.system(size: 13))
         .foregroundStyle(Tone.ink)
         .buddyHints()
@@ -508,7 +499,10 @@ struct MessagesView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if m.request == nil { more(t) }
+                if m.request == nil {
+                    if m.owner?.canCall(t.id) == true { reachOut(t.id) }
+                    more(t)
+                }
             } else {
                 Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.quiet).accessibilityHidden(true)
                 Text(L("Messages", "Tin nhắn")).font(.system(size: 14, weight: .semibold))
@@ -519,6 +513,12 @@ struct MessagesView: View {
             }
         }
         .padding(.leading, 8).padding(.trailing, 6).frame(minHeight: 48)
+    }
+
+    /// Ping and call, side by side, wherever a friend is shown.
+    @ViewBuilder private func reachOut(_ id: String) -> some View {
+        IconButton("hand.wave", L("Ping: their buddy looks up and sounds once", "Ping: buddy bên kia ngẩng lên và kêu một tiếng")) { m.owner?.calls?.ping(id) }
+        IconButton("phone", L("Voice call", "Gọi thoại")) { m.owner?.calls?.dial(id) }
     }
 
     /// The conversation's own menu: a nickname, friend or not, delete.
@@ -555,7 +555,7 @@ struct MessagesView: View {
             Rectangle().fill(Tone.line).frame(height: 1)
             HStack(spacing: 6) {
                 Image(systemName: "internaldrive").font(.system(size: 11)).foregroundStyle(Tone.quiet).accessibilityHidden(true)
-                Text(ByteCountFormatter.string(fromByteCount: m.bytes, countStyle: .file) + " · " + L("kept 7 days", "lưu 7 ngày"))
+                Text(BuddyStorage.bytes(m.bytes) + " · " + L("kept 7 days", "lưu 7 ngày"))
                     .font(.system(size: 11)).foregroundStyle(Tone.quiet).monospacedDigit()
                 Spacer(minLength: 0)
             }
@@ -650,6 +650,7 @@ struct MessagesView: View {
             Spacer(minLength: 0)
             if ShareTalk.validID(r.id) != nil {
                 IconButton("bubble.left", L("Message", "Nhắn tin")) { m.owner?.pick(r.id) }
+                reachOut(r.id)
                 if r.trust == .friend {
                     IconButton("heart.slash", L("No longer a trusted friend", "Bỏ bạn tin cậy")) { m.owner?.befriend(r.id, false) }
                 }
@@ -775,6 +776,7 @@ struct MessagesView: View {
 
     private func preview(_ r: MessagesModel.Row) -> String {
         guard let n = r.last else { return r.awake ? L("Online · say hello", "Đang mở · nhắn thử") : L("Buddy off", "Buddy đang tắt") }
+        if n.event != nil { return Self.words(n) }
         let who = n.mine ? L("You: ", "Bạn: ") : ""
         if let f = n.file { return who + "📎 " + f }
         if n.state == .queued { return "🕓 " + (n.text ?? "") }
@@ -823,7 +825,7 @@ struct MessagesView: View {
                             Text(L("Messages stay on this Mac for 7 days. Drop a file here to send it.", "Tin nhắn lưu trên máy này 7 ngày. Thả file vào đây để gửi."))
                                 .font(.system(size: 12)).foregroundStyle(Tone.quiet).multilineTextAlignment(.center).padding(.top, 40).padding(.horizontal, 24)
                         }
-                        ForEach(m.thread?.notes ?? []) { n in bubble(n).id(n.id).zIndex(over == n.id ? 1 : 0) }
+                        ForEach(m.thread?.notes ?? []) { n in line(n).id(n.id).zIndex(over == n.id ? 1 : 0) }
                     }
                     .padding(10)
                 }
@@ -851,6 +853,38 @@ struct MessagesView: View {
         .onAppear { typing = true }
     }
 
+    @ViewBuilder private func line(_ n: ShareNote) -> some View { if n.event != nil { mark(n) } else { bubble(n) } }
+
+    /// What a ping or a call was, in a few words.
+    static func words(_ n: ShareNote) -> String {
+        let what: String = switch n.event {
+        case .ping: n.mine ? L("You pinged", "Bạn đã ping") : L("Pinged you", "Đã ping bạn")
+        case .call: L("Call", "Cuộc gọi") + " · " + CallWords.clock(n.secs ?? 0)
+        case .missed: n.mine ? L("You called", "Bạn đã gọi") : L("Missed call", "Cuộc gọi nhỡ")
+        case .declined: L("You declined a call", "Bạn đã từ chối cuộc gọi")
+        case nil: ""
+        }
+        return n.state == .failed ? n.why ?? what : n.why.map { what + " · " + $0 } ?? what
+    }
+
+    /// A ping or a call in the conversation: a quiet line in the middle, orange when it did not get through or was missed.
+    private func mark(_ n: ShareNote) -> some View {
+        let missed = n.state == .failed || (n.event == .missed && !n.mine)
+        let icon = switch n.event {
+        case .ping: n.state == .failed ? "exclamationmark.circle" : "hand.wave"
+        case .call: n.mine ? "phone.arrow.up.right" : "phone.arrow.down.left"
+        default: n.mine ? "phone.arrow.up.right" : "phone.down"
+        }
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: icon).font(.system(size: 11)).foregroundStyle(missed ? Tone.warn : Tone.quiet).accessibilityHidden(true)
+            Text(Self.words(n)).font(.system(size: 12)).foregroundStyle(Tone.quiet).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Text(Self.when(n.at)).font(.system(size: 11)).foregroundStyle(Tone.quiet).monospacedDigit()
+        }
+        .padding(.horizontal, 24).padding(.vertical, 3).frame(maxWidth: .infinity)
+        .hint(Self.stamp(n.at))
+        .accessibilityElement(children: .combine)
+    }
+
     @ViewBuilder private func bubble(_ n: ShareNote) -> some View {
         HStack(alignment: .bottom, spacing: 4) {
             if n.mine { Spacer(minLength: 40); state(n) }
@@ -861,7 +895,7 @@ struct MessagesView: View {
                             .resizable().frame(width: 24, height: 24).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(f).lineLimit(1).truncationMode(.middle)
-                            Text(ByteCountFormatter.string(fromByteCount: n.size ?? 0, countStyle: .file) + (n.mine ? "" : " · Downloads"))
+                            Text(BuddyStorage.bytes(n.size ?? 0) + (n.mine ? "" : " · Downloads"))
                                 .font(.system(size: 11)).opacity(0.75)
                         }
                     }

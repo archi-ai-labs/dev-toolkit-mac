@@ -58,6 +58,7 @@ final class PlainMemory: AgentMemory {
 @MainActor final class AgentRun {
     static let maxActions = 30
     static let maxSeconds = 300.0
+    static var maxMinutes: Int { Int(maxSeconds / 60) }
     static let maxFailures = 2
     /// Looking again and again without acting leads nowhere.
     static let maxTurns = 80
@@ -184,7 +185,7 @@ final class PlainMemory: AgentMemory {
 
     private func guardLimits() throws {
         if stopping || Task.isCancelled { throw Halt(end: .stopped) }
-        if seconds >= Self.maxSeconds { throw Halt(end: .limit(L("Stopped: 5 minutes are up.", "Đã dừng: hết 5 phút."))) }
+        if seconds >= Self.maxSeconds { throw Halt(end: .limit(L("Stopped: \(Self.maxMinutes) minutes are up.", "Đã dừng: hết \(Self.maxMinutes) phút."))) }
     }
 
     private func loop() async throws {
@@ -327,7 +328,7 @@ final class PlainMemory: AgentMemory {
 
     private func act(_ action: AgentAction, _ c: AgentReply.Call, known: [AgentTarget]?) async throws -> [String: Any] {
         try guardLimits()
-        if actions >= Self.maxActions { throw Halt(end: .limit(L("Stopped: all 30 actions are used.", "Đã dừng: đã dùng hết 30 thao tác."))) }
+        if actions >= Self.maxActions { throw Halt(end: .limit(L("Stopped: all \(Self.maxActions) actions are used.", "Đã dừng: đã dùng hết \(Self.maxActions) thao tác."))) }
         if try await letGo() { return Self.result(c, Self.touchedNote, error: true) }
         // Nothing is pressed blind: the model has to have seen the screen as it is now.
         guard known != nil || checked else { return Self.result(c, "Take a screenshot first.", error: true) }

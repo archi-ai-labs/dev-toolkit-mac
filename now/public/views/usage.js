@@ -2,7 +2,7 @@ import { html, raw } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
 import { card, series, ranked, hbars, stackedRows, legend, skinSwitch, tableTwin } from '../lib/chart.js';
 import { reportBtn } from '../lib/report.js';
-import { dataAt, empty, planChip, srcLabel, tok, ulabel, usd } from './shared.js';
+import { dataAt, dmy, empty, median, pctOf, planChip, srcLabel, tok, ulabel, usd } from './shared.js';
 import { ago, clock } from '../lib/dom.js';
 import { barColor, cardText, degradedKey, forecastTip, quotaBar, quotaLegend, readAtText, resetLabel, spentText, usedText, windowsOf } from '../lib/quota.js';
 import { flatTip } from '../lib/tip.js';
@@ -58,27 +58,6 @@ const COLOR = {
   unit: 'var(--soon)',
   ctx: 'var(--later)',
   waste: 'var(--warn)',
-};
-
-/**
- * Trung vị. Bản của client, cho vạch mốc tham chiếu.
- *
- * Không dùng lại `median` của `collect/efficiency.js`: file đó chạy ở Node và import
- * `costOf`, kéo theo cả `node:fs`. Bốn dòng chép lại rẻ hơn hẳn việc tách một module dùng
- * chung cho đúng một phép tính không có chỗ nào để sai.
- */
-function median(list) {
-  if (!list.length) return 0;
-  const a = list.slice().sort((x, y) => x - y);
-  const m = a.length >> 1;
-  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
-}
-
-const pctOf = (v) => `${(v * 100).toFixed(1)}%`;
-
-const dmy = (iso) => {
-  const [, m, d] = iso.split('-');
-  return `${Number(d)}/${Number(m)}`;
 };
 
 /** Tổng token thô của một mốc — cả bốn loại, dùng cho tooltip và bảng số. */
@@ -1015,6 +994,22 @@ function claudeTab(s) {
 }
 
 /**
+ * Công cụ có mặt trên máy này không — quyết định ở ĐÂY, một chỗ, cho cả khối lẫn tab.
+ *
+ * "Chưa cài" khác hẳn "đang đóng" hay "chưa đăng nhập": hai ca sau là việc bạn làm được
+ * và khối phải đứng nguyên đó nói ra phải làm gì, còn ca đầu thì công cụ ấy không thuộc
+ * về bạn — một khối lỗi vĩnh viễn chiếm nửa hàng, cộng một tab mở ra chỉ thấy trống, là
+ * hai thứ không bao giờ đổi và cũng không bao giờ có ích. Xem `reason: 'not-installed'`
+ * trong `collect/cursor.js` và `collect/agquota.js`.
+ *
+ * Đọc theo chiều "có, TRỪ KHI biết chắc là chưa cài": mọi kết cục khác — kể cả trạng thái
+ * chưa quét lần nào — đều giữ khối lại. Ẩn nhầm một công cụ đang có thì người dùng không
+ * còn chỗ nào để phát hiện ra là mình vừa mất số.
+ */
+const hasCursor = (s) => s?.cursor?.reason !== 'not-installed';
+const hasAg = (s) => s?.agQuota?.reason !== 'not-installed';
+
+/**
  * Ba khối hạn mức, đứng chung và ĐỨNG NGOÀI tab.
  *
  * Đây là lý do tồn tại của cả lượt gộp này. Trước đó hạn mức Claude ở một màn còn hạn mức
@@ -1037,22 +1032,6 @@ function claudeTab(s) {
  * trang nói dối về độ gấp — và khối đáng đọc nhất phải tranh chỗ với hai khối thỉnh
  * thoảng mới có chuyện.
  */
-/**
- * Công cụ có mặt trên máy này không — quyết định ở ĐÂY, một chỗ, cho cả khối lẫn tab.
- *
- * "Chưa cài" khác hẳn "đang đóng" hay "chưa đăng nhập": hai ca sau là việc bạn làm được
- * và khối phải đứng nguyên đó nói ra phải làm gì, còn ca đầu thì công cụ ấy không thuộc
- * về bạn — một khối lỗi vĩnh viễn chiếm nửa hàng, cộng một tab mở ra chỉ thấy trống, là
- * hai thứ không bao giờ đổi và cũng không bao giờ có ích. Xem `reason: 'not-installed'`
- * trong `collect/cursor.js` và `collect/agquota.js`.
- *
- * Đọc theo chiều "có, TRỪ KHI biết chắc là chưa cài": mọi kết cục khác — kể cả trạng thái
- * chưa quét lần nào — đều giữ khối lại. Ẩn nhầm một công cụ đang có thì người dùng không
- * còn chỗ nào để phát hiện ra là mình vừa mất số.
- */
-const hasCursor = (s) => s?.cursor?.reason !== 'not-installed';
-const hasAg = (s) => s?.agQuota?.reason !== 'not-installed';
-
 function quotaHead(s) {
   const side = [
     hasCursor(s) ? cursorQuotaPanel(s.cursor, s.plans?.cursor) : '',

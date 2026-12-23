@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { cleanStatement } from '../../copy/format';
 import { vi } from '../../copy/vi';
 import { validateStep } from '../../domain/draft';
 import { looksLikeOutcome } from '../../domain/text';
@@ -6,9 +7,11 @@ import type { Id, Identity } from '../../domain/types';
 import { patchDraft } from '../../store/draftStore';
 import { useActiveIdentities } from '../../store/selectors';
 import { Button } from '../../ui/Button';
+import { cx } from '../../ui/cx';
 import { ChipRow, TextInput } from '../../ui/Field';
-import { cleanStatement, describedBy, missingText, useDeferredWarning } from './helpers';
+import { describedBy, missingText, useDeferredWarning } from './helpers';
 import { Prompt, WizardScreen, type StepFrame } from './parts';
+import shared from './shared.module.css';
 import s from './Wizard.module.css';
 
 /** Its own code: the behavior step's outcome warning uses 'outcome', and keeping one must not
@@ -69,12 +72,6 @@ export function StepIdentity({ frame }: { frame: StepFrame }) {
     patchDraft({ identity: { statement: typedText } });
   };
 
-  const rewrite = () => {
-    warning.hide();
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  };
-
   const onNext = () => {
     if (typing) tidy();
     if (!warning.pass()) return;
@@ -110,7 +107,7 @@ export function StepIdentity({ frame }: { frame: StepFrame }) {
 
   const prompt = (
     <Prompt id={warningId} text={warning.visible ? t.outcomeWarning : null}>
-      <Button variant="text" onClick={rewrite}>
+      <Button variant="text" onClick={warning.rewrite}>
         {vi.common.rewrite}
       </Button>
       <Button variant="text" onClick={warning.keep}>
@@ -137,9 +134,9 @@ export function StepIdentity({ frame }: { frame: StepFrame }) {
           />
         </div>
       ) : (
-        <fieldset className={s.group}>
+        <fieldset className={shared.group}>
           <legend className="visually-hidden">{t.title}</legend>
-          <ul className={s.list}>
+          <ul className={shared.list}>
             {identities.map((i) => (
               <li key={i.id}>
                 <RadioRow
@@ -168,9 +165,9 @@ export function StepIdentity({ frame }: { frame: StepFrame }) {
 
 function RadioRow(props: { name: string; label: string; checked: boolean; onSelect: () => void }) {
   return (
-    <label className={s.row}>
-      <input type="radio" className={s.radio} name={props.name} checked={props.checked} onChange={props.onSelect} />
-      <span className={s.dot} aria-hidden="true" />
+    <label className={cx(shared.row, s.row)}>
+      <input type="radio" className={shared.radio} name={props.name} checked={props.checked} onChange={props.onSelect} />
+      <span className={shared.dot} aria-hidden="true" />
       <span className={s.rowText}>
         <span className={s.rowLabel}>{props.label}</span>
       </span>

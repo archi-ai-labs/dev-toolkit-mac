@@ -16,6 +16,8 @@ enum ShareWire {
     static let port: UInt16 = 47820
     static let service = "_devbuddy._tcp"
     static let version = 1
+    /// Said in "pong" from 1.29 on: this Mac knows pings and calls (ShareCall.swift). Older ones say nothing.
+    static let calls = 2
     /// Before both sides proved the key: small JSON only.
     static let plainMax = 4096
     /// A piece of a file.
@@ -79,7 +81,7 @@ struct ShareMsg: Codable, Equatable {
 }
 
 /// What a sealed frame carries.
-enum ShareKind: UInt8 { case msg = 0, data = 1, filler = 2 }
+enum ShareKind: UInt8 { case msg = 0, data = 1, filler = 2, voice = 3 }
 
 enum ShareError: Error, Equatable {
     case closed, timeout, tooBig, garbled, sealBroken
@@ -90,6 +92,8 @@ enum ShareError: Error, Equatable {
     /// The file arrived different from what was sent.
     case damaged
     case cancelled
+    /// An older Dev Buddy, without what was asked of it.
+    case old
 }
 
 /// The keys of one connection, after both sides proved the paired key.
@@ -227,7 +231,10 @@ enum ShareETA {
     static func seconds(size: Int64, rate: Double, rtt: Double) -> Double {
         Double(size) / max(rate, 1) + rtt * 2
     }
-    static func words(_ s: Double) -> String {
+    /// Times and speeds also come from the other Mac, and `Int(_:)` stops the app on a number it can't hold.
+    private static func sane(_ v: Double, most: Double) -> Double { v.isNaN ? 0 : min(max(v, 0), most) }
+    static func words(_ said: Double) -> String {
+        let s = sane(said, most: 1e9)
         if s < 1.5 { return L("under 2 seconds", "dưới 2 giây") }
         if s < 60 { let n = Int(s.rounded()); return L("about \(n) seconds", "khoảng \(n) giây") }
         if s < 3600 {
@@ -238,7 +245,7 @@ enum ShareETA {
         return L("about \(h) h \(m) min", "khoảng \(h) giờ \(m) phút")
     }
     static func speed(_ rate: Double) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(rate), countStyle: .file) + "/s"
+        ByteCountFormatter.string(fromByteCount: Int64(sane(rate, most: 1e15)), countStyle: .file) + "/s"
     }
 }
 

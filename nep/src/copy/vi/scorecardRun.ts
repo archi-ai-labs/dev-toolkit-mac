@@ -33,7 +33,7 @@ export const scorecardRun = {
     planEnded: 'Kế hoạch bớt việc này đã kết thúc',
     unchanged: (n: number) => `${n} việc giữ nguyên như lần trước.`,
     nothing: 'Ngày bình thường của bạn vẫn như lần trước.',
-    first: 'Đây là lần đầu bạn lưu lại ngày này. Lần sau, Nếp sẽ cho bạn thấy những gì đã đổi.',
+    first: 'Đây là lần đầu bạn lưu lại ngày này. Lần sau, Dev Buddy sẽ cho bạn thấy những gì đã đổi.',
     note: 'Không có thay đổi nào là đúng hay sai. Thấy ngày của mình đổi ra sao đã là đủ.',
     why: 'Vì sao cần ghi lại ngày?',
     done: 'Xong',

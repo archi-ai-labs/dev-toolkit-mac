@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { paths, useNav } from '../../app/routes';
+import { basePath, paths, useNav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { editCurrentLevel, updateHabit, type HabitPatch } from '../../domain/commands';
 import { anchorEnd, chainRoot } from '../../domain/anchors';
@@ -33,7 +33,7 @@ export function HabitEdit({ id }: { id: string }) {
   // Unknown or retired at open -> '/'. Checked once, so saving cannot trigger a second navigation.
   const [missingAtOpen] = useState(() => habit === undefined || habit.lifecycle === 'retired');
   useEffect(() => {
-    if (missingAtOpen) go(paths.today, { replace: true });
+    if (missingAtOpen) go(basePath(), { replace: true });
   }, [missingAtOpen, go]);
 
   if (!habit || missingAtOpen) return null;

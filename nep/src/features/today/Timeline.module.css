@@ -1,11 +1,11 @@
-/* Timeline geometry: a 40px time column, the spine 20px past it so a 26px icon badge clears the time and
+/* Timeline geometry: a 46px time column, the spine 20px past it so a 26px icon badge clears the time and
    the label. Coordinates are relative to the timeline's own box. */
 .timeline {
-  --tl-time-w: 40px; /* time column */
-  --tl-spine-x: 60px; /* spine centre */
-  --tl-label-x: 82px; /* entry label start */
-  --tl-habit-x: 90px; /* habit node and chain connector centre */
-  --tl-habit-card-x: 108px; /* habit card's left edge, clear of the 24px icon disc */
+  --tl-time-w: 46px; /* time column */
+  --tl-spine-x: 66px; /* spine centre */
+  --tl-label-x: 88px; /* entry label start */
+  --tl-habit-x: 96px; /* habit node and chain connector centre */
+  --tl-habit-card-x: 114px; /* habit card's left edge, clear of the 24px icon disc */
 
   position: relative;
   margin: 0;

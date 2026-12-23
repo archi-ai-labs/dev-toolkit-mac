@@ -7,6 +7,7 @@
 
 mod ai;
 mod catalog;
+mod guard;
 mod http;
 mod json;
 mod node;
@@ -81,6 +82,9 @@ fn handle(app: &App, mut client: TcpStream) -> io::Result<()> {
     };
     client.set_read_timeout(None)?;
     let path = head.path().to_string();
+    if !guard::allowed(&head, app.ai.port) {
+        return http::respond_json(&mut client, 403, r#"{"error":{"message":"Origin not allowed.","type":"forbidden"}}"#);
+    }
 
     // Before the AI port: /v1/audio/* is voice, not a model provider.
     if tts::is_tts_path(&path) {
@@ -119,7 +123,7 @@ fn serve_file(app: &App, client: &mut TcpStream, path: &str) -> io::Result<()> {
 fn proxy(app: &App, mut client: TcpStream, head: &http::Head, early_body: &[u8]) -> io::Result<()> {
     let Some(mut upstream) = app.node.connect(Duration::from_secs(8)) else {
         let msg = if app.node.present() { "Node không trả lời." } else { "Phần này còn cần Node.js 18.10 trở lên." };
-        return http::respond_json(&mut client, 503, &format!("{{\"error\":{}}}", http::json_str(msg)));
+        return http::respond_json(&mut client, 503, &json::Value::obj().with("error", json::Value::str(msg)).to_json());
     };
     upstream.write_all(&head.to_bytes_closing())?;
     upstream.write_all(early_body)?;
@@ -158,7 +162,78 @@ fn copy(from: &mut impl Read, to: &mut impl Write) -> io::Result<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::is_node_path;
+    use super::*;
+
+    /// One request to a server on `port`; the status of its answer.
+    fn status(port: u16, line: &str, headers: &str, body: &str) -> u16 {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(s, "{line} HTTP/1.1\r\nContent-Length: {}\r\n{headers}\r\n{body}", body.len()).unwrap();
+        let mut answer = String::new();
+        let _ = s.read_to_string(&mut answer);
+        answer.split(' ').nth(1).and_then(|c| c.parse().ok()).unwrap_or(0)
+    }
+
+    /// The whole server, with a stand-in for Node and its own ai.json: no page from elsewhere gets past the door.
+    #[test]
+    fn pages_from_elsewhere_are_refused_on_every_route() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let dir = std::env::temp_dir().join(format!("now-guard-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("public")).unwrap();
+        std::fs::write(dir.join("public/index.html"), "hi").unwrap();
+
+        let behind = TcpListener::bind("127.0.0.1:0").unwrap();
+        let node = Node::at(behind.local_addr().unwrap().port());
+        let reached = Arc::new(AtomicUsize::new(0));
+        let seen = reached.clone();
+        thread::spawn(move || {
+            for c in behind.incoming() {
+                let mut c = c.unwrap();
+                seen.fetch_add(1, Ordering::SeqCst);
+                let _ = c.read(&mut [0u8; 4096]);
+                let _ = http::respond_json(&mut c, 200, "{}");
+            }
+        });
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let config = dir.join("ai.json");
+        let mut ai = ai::Ai::new(port);
+        let file = config.clone();
+        ai.file = Box::new(move || file.clone());
+        ai.env = Box::new(|_| None);
+        let app = Arc::new(App { public: dir.join("public"), root: dir.clone(), node, ai, tts: tts::Tts::new(port) });
+        thread::spawn(move || {
+            for c in listener.incoming() {
+                let (app, c) = (app.clone(), c.unwrap());
+                thread::spawn(move || handle(&app, c));
+            }
+        });
+
+        let routes = ["GET /", "GET /v1/models", "GET /api/ai", "GET /api/tts", "GET /api/state", "POST /mcp"];
+        let host = format!("Host: localhost:{port}\r\n");
+        for bad in [
+            format!("{host}Origin: https://elsewhere.example\r\n"),
+            format!("{host}Origin: null\r\n"),
+            format!("Host: elsewhere.example:{port}\r\n"),
+            format!("Host: elsewhere.example:{port}\r\nOrigin: http://elsewhere.example:{port}\r\n"),
+        ] {
+            for r in routes {
+                assert_eq!(status(port, r, &bad, ""), 403, "{r} {bad}");
+            }
+            assert_eq!(status(port, "POST /api/ai/nodes/groq", &bad, r#"{"baseUrl":"http://127.0.0.1:9/v1"}"#), 403);
+        }
+        assert_eq!(reached.load(Ordering::SeqCst), 0, "a refused request reached Node");
+        assert!(!config.exists(), "a refused request changed ai.json");
+
+        for good in [host.clone(), format!("Host: 127.0.0.1:{port}\r\n"), format!("{host}Origin: http://localhost:{port}\r\n")] {
+            for r in routes {
+                assert_eq!(status(port, r, &good, ""), 200, "{r} {good}");
+            }
+            assert_eq!(status(port, "POST /api/ai/nodes/groq", &good, r#"{"vault":"X"}"#), 200);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn routes() {

@@ -1,16 +1,17 @@
 import AppKit
 import SwiftUI
 
-/// The chat window: takes the keyboard without making Dev Buddy the active app, and stays out of screen captures.
 /// The chat answers the first click, like the buddy's other windows: a button pressed while another app is in front
 /// works at once, instead of only bringing the chat forward.
 final class ChatHost<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// The chat window, the messages between Macs and the brief: three tabs of one window. Takes the keyboard without making Dev Buddy
+/// the active app; Escape closes it.
 final class ChatPanel: NSPanel {
     static let size = CGSize(width: 420, height: 600)
-    init() {
+    init(title name: String) {
         super.init(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isFloatingPanel = true
         level = .floating
@@ -21,7 +22,7 @@ final class ChatPanel: NSPanel {
         hidesOnDeactivate = false
         canHide = false   // picking a clip hides the app; this window stays
         isReleasedWhenClosed = false
-        title = L("Buddy", "Bạn nhỏ")
+        title = name
     }
     override var canBecomeKey: Bool { true }
     var onEscape: () -> Void = {}
@@ -295,7 +296,7 @@ struct BuddyChatView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if theme == .compact { Text("›").font(.system(size: 14, weight: .bold, design: .monospaced)).foregroundStyle(Tone.accent).accessibilityHidden(true) }
-                    TextField(asked ? L("e.g. The Work folder", "VD: Thư mục Công việc") : chat.canTask ? L("Ask, or ask me to do something", "Hỏi, hoặc nhờ tôi làm gì đó") : chat.provider is OfflineProvider ? L("Ask about this Mac, or type /", "Hỏi về máy, hoặc gõ /") : L("Ask anything, or type /", "Hỏi gì cũng được, hoặc gõ /"), text: $chat.draft, axis: .vertical)
+                    TextField(asked ? L("e.g. The Work folder", "VD: Thư mục Công việc") : chat.choosingTopic ? L("A topic, a feed link or a GitHub project", "Chủ đề, link RSS hoặc dự án GitHub") : chat.canTask ? L("Ask, or ask me to do something", "Hỏi, hoặc nhờ tôi làm gì đó") : chat.provider is OfflineProvider ? L("Ask about this Mac, or type /", "Hỏi về máy, hoặc gõ /") : L("Ask anything, or type /", "Hỏi gì cũng được, hoặc gõ /"), text: $chat.draft, axis: .vertical)
                         .textFieldStyle(.plain).lineLimit(1...6).focused($typing)
                         .onSubmit { chat.send(); typing = true }
                 }
@@ -561,6 +562,24 @@ private struct LineView: View, Equatable {
     }
 }
 
+/// How an offer looks, alone or in a group.
+private extension BuddyChat.Offer {
+    var habit: Bool { if case .habit = change { true } else { false } }
+    /// "Đọc sách rồi": the offer logs a habit done.
+    var logs: Bool { if case .habit(let o, _) = change { o.contains(#""do":"log""#) } else { false } }
+    /// What the button that accepts it says.
+    var press: String { logs ? L("Log it", "Ghi nhận") : habit ? L("Apply", "Áp dụng") : L("Change", "Đổi") }
+    var icon: String {
+        switch state { case .open: habit ? "leaf" : "slider.horizontal.3"; case .done: "checkmark"; case .skipped: "minus"; case .failed: "exclamationmark.triangle" }
+    }
+    @MainActor var tint: Color {
+        switch state { case .open: Tone.accent; case .done: Tone.ok; case .skipped: Tone.quiet; case .failed: Tone.warn }
+    }
+    var outcome: String? {
+        switch state { case .open: nil; case .done: L("Done", "Đã đổi"); case .skipped: L("Left as it was", "Đã bỏ qua"); case .failed: L("Not changed", "Chưa đổi được") }
+    }
+}
+
 /// A setting the answer offers to change: nothing happens until the person presses Change, and it says afterwards what came of it.
 private struct OfferCard: View {
     var offer: BuddyChat.Offer, take: (BuddyChat.Offer.ID, Bool) -> Void
@@ -568,35 +587,22 @@ private struct OfferCard: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 12, weight: .semibold)).foregroundStyle(tint).frame(width: 16).accessibilityHidden(true)
+            Image(systemName: offer.icon).font(.system(size: 12, weight: .semibold)).foregroundStyle(offer.tint).frame(width: 16).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(offer.change.title).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
-                if let done = outcome { Text(done).font(.system(size: 11)).foregroundStyle(offer.state == .failed ? Tone.warn : Tone.quiet) }
+                if let done = offer.outcome { Text(done).font(.system(size: 11)).foregroundStyle(offer.state == .failed ? Tone.warn : Tone.quiet) }
             }
             Spacer(minLength: 6)
             if offer.state == .open {
-                Choice(logs ? L("Not this one", "Không phải việc này") : L("Not now", "Thôi"), raised: theme != .glass) { take(offer.id, false) }
-                Choice(logs ? L("Log it", "Ghi nhận") : habit ? L("Apply", "Áp dụng") : L("Change", "Đổi"), main: true) { take(offer.id, true) }
+                Choice(offer.logs ? L("Not this one", "Không phải việc này") : L("Not now", "Thôi"), raised: theme != .glass) { take(offer.id, false) }
+                Choice(offer.press, main: true) { take(offer.id, true) }
             }
         }
         .font(.system(size: 13))
         .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 6)
         .background(theme == .warm ? Tone.solid : Tone.pill, in: RoundedRectangle(cornerRadius: theme.inner * 0.7, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: theme.inner * 0.7, style: .continuous).strokeBorder(offer.state == .open ? Tone.line : .clear))
-        .accessibilityElement(children: .contain).accessibilityLabel(habit ? L("Offered change to your habits", "Đề xuất đổi thói quen") : L("Offered change", "Đề xuất đổi cài đặt"))
-    }
-
-    private var habit: Bool { if case .habit = offer.change { true } else { false } }
-    /// "Đọc sách rồi": the offer logs a habit done.
-    private var logs: Bool { if case .habit(let o, _) = offer.change { o.contains(#""do":"log""#) } else { false } }
-    private var icon: String {
-        switch offer.state { case .open: habit ? "leaf" : "slider.horizontal.3"; case .done: "checkmark"; case .skipped: "minus"; case .failed: "exclamationmark.triangle" }
-    }
-    private var tint: Color {
-        switch offer.state { case .open: Tone.accent; case .done: Tone.ok; case .skipped: Tone.quiet; case .failed: Tone.warn }
-    }
-    private var outcome: String? {
-        switch offer.state { case .open: nil; case .done: L("Done", "Đã đổi"); case .skipped: L("Left as it was", "Đã bỏ qua"); case .failed: L("Not changed", "Chưa đổi được") }
+        .accessibilityElement(children: .contain).accessibilityLabel(offer.habit ? L("Offered change to your habits", "Đề xuất đổi thói quen") : L("Offered change", "Đề xuất đổi cài đặt"))
     }
 }
 
@@ -722,11 +728,11 @@ private struct OfferGroup: View {
                 .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 2).accessibilityAddTraits(.isHeader)
             ForEach(offers) { o in
                 HStack(spacing: 8) {
-                    Image(systemName: icon(o)).font(.system(size: 12, weight: .semibold)).foregroundStyle(tint(o)).frame(width: 16).accessibilityHidden(true)
+                    Image(systemName: o.icon).font(.system(size: 12, weight: .semibold)).foregroundStyle(o.tint).frame(width: 16).accessibilityHidden(true)
                     Text(o.change.title).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 6)
-                    if o.state == .open { Choice(habit(o) ? L("Apply", "Áp dụng") : L("Change", "Đổi"), raised: theme != .glass) { take(o.id, true) } }
-                    else { Text(outcome(o)).font(.system(size: 11)).foregroundStyle(o.state == .failed ? Tone.warn : Tone.quiet) }
+                    if o.state == .open { Choice(o.press, raised: theme != .glass) { take(o.id, true) } }
+                    else if let done = o.outcome { Text(done).font(.system(size: 11)).foregroundStyle(o.state == .failed ? Tone.warn : Tone.quiet) }
                 }
                 .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 5)
             }
@@ -742,16 +748,6 @@ private struct OfferGroup: View {
         .background(theme == .warm ? Tone.solid : Tone.pill, in: RoundedRectangle(cornerRadius: theme.inner * 0.7, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: theme.inner * 0.7, style: .continuous).strokeBorder(open > 0 ? Tone.line : .clear))
         .accessibilityElement(children: .contain).accessibilityLabel(L("\(offers.count) offered changes", "\(offers.count) đề xuất"))
-    }
-    private func habit(_ o: BuddyChat.Offer) -> Bool { if case .habit = o.change { true } else { false } }
-    private func icon(_ o: BuddyChat.Offer) -> String {
-        switch o.state { case .open: habit(o) ? "leaf" : "slider.horizontal.3"; case .done: "checkmark"; case .skipped: "minus"; case .failed: "exclamationmark.triangle" }
-    }
-    private func tint(_ o: BuddyChat.Offer) -> Color {
-        switch o.state { case .open: Tone.accent; case .done: Tone.ok; case .skipped: Tone.quiet; case .failed: Tone.warn }
-    }
-    private func outcome(_ o: BuddyChat.Offer) -> String {
-        switch o.state { case .open: ""; case .done: L("Done", "Đã đổi"); case .skipped: L("Left as it was", "Đã bỏ qua"); case .failed: L("Not changed", "Chưa đổi được") }
     }
 }
 
@@ -875,10 +871,10 @@ private struct TaskCard: View {
                 if chat.granted.screen && chat.granted.control {
                     HStack(spacing: 12) {
                         fact("camera", L("Screenshots → Anthropic", "Ảnh màn hình → Anthropic"))
-                        fact("timer", L("≤ 30 steps · 5 min", "≤ 30 bước · 5 phút"))
+                        fact("timer", L("≤ \(AgentRun.maxActions) steps · \(AgentRun.maxMinutes) min", "≤ \(AgentRun.maxActions) bước · \(AgentRun.maxMinutes) phút"))
                         fact("escape", "Esc")
                     }
-                    .hint(L("While I work I take screenshots and send them to Anthropic. At most 30 actions and 5 minutes. Stop me any time with the Stop button or Esc.", "Khi làm, tôi chụp màn hình và gửi ảnh cho Anthropic. Tối đa 30 thao tác và 5 phút. Dừng lúc nào cũng được bằng nút Dừng hoặc phím Esc."))
+                    .hint(L("While I work I take screenshots and send them to Anthropic. At most \(AgentRun.maxActions) actions and \(AgentRun.maxMinutes) minutes. Stop me any time with the Stop button or Esc.", "Khi làm, tôi chụp màn hình và gửi ảnh cho Anthropic. Tối đa \(AgentRun.maxActions) thao tác và \(AgentRun.maxMinutes) phút. Dừng lúc nào cũng được bằng nút Dừng hoặc phím Esc."))
                 } else {
                     missing
                 }
@@ -903,11 +899,10 @@ private struct TaskCard: View {
     }
 
     private var progress: some View {
-        let s = Int(run.seconds)
-        return HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 if !run.now.isEmpty { Text(L("Just now: ", "Vừa xong: ") + run.now).lineLimit(1) }
-                Text(L("\(run.actions)/30 actions", "\(run.actions)/30 thao tác") + " · " + String(format: "%d:%02d/5:00", s / 60, s % 60)).monospacedDigit().foregroundStyle(Tone.quiet)
+                Text(L("\(run.actions)/\(AgentRun.maxActions) actions", "\(run.actions)/\(AgentRun.maxActions) thao tác") + " · " + CallWords.clock(run.seconds) + "/" + CallWords.clock(AgentRun.maxSeconds)).monospacedDigit().foregroundStyle(Tone.quiet)
             }
             Spacer()
             Choice(L("Stop", "Dừng")) { run.stop() }

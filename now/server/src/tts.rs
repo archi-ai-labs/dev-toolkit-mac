@@ -620,9 +620,6 @@ impl Tts {
     }
 
     fn route(self: &Arc<Self>, head: &Head, path: &str, early: &[u8], client: &mut TcpStream) -> Answer {
-        if !same_origin(head, self.port) {
-            return Err(exposed(403, "Origin not allowed.", "forbidden"));
-        }
         let method = head.method.as_str();
         let only = |m: &str| if method == m { Ok(()) } else { Err(exposed(405, format!("{m} only."), "invalid_request_error")) };
         let io = |_: io::Error| exposed(500, "Lỗi nội bộ.", "server_error");
@@ -694,26 +691,9 @@ fn not_installed() -> Exposed {
     exposed(503, "Chưa có bộ giọng đọc: mở Dev Buddy → Cài đặt → Giọng đọc để tải về.", "not_installed")
 }
 
-/// A request from the app itself (no Origin) or from the dashboard on this port: a web page elsewhere
-/// must not start a 550 MB download or delete the kit.
-fn same_origin(head: &Head, port: u16) -> bool {
-    match head.header("origin") {
-        None => true,
-        Some(o) => o == format!("http://localhost:{port}") || o == format!("http://127.0.0.1:{port}"),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn head(method: &str, target: &str, origin: Option<&str>) -> Head {
-        let mut headers = vec![("Host".to_string(), "localhost".to_string())];
-        if let Some(o) = origin {
-            headers.push(("Origin".to_string(), o.to_string()));
-        }
-        Head { method: method.into(), target: target.into(), version: "HTTP/1.1".into(), headers }
-    }
 
     #[test]
     fn paths() {
@@ -723,16 +703,6 @@ mod tests {
         for p in ["/api/ttsx", "/v1/models", "/v1/chat/completions", "/api/ai"] {
             assert!(!is_tts_path(p), "{p}");
         }
-    }
-
-    #[test]
-    fn origins() {
-        assert!(same_origin(&head("POST", "/api/tts/remove", None), 4400));
-        assert!(same_origin(&head("POST", "/api/tts/remove", Some("http://localhost:4400")), 4400));
-        assert!(same_origin(&head("POST", "/api/tts/remove", Some("http://127.0.0.1:4400")), 4400));
-        assert!(!same_origin(&head("POST", "/api/tts/remove", Some("https://evil.example")), 4400));
-        assert!(!same_origin(&head("POST", "/api/tts/remove", Some("null")), 4400));
-        assert!(!same_origin(&head("POST", "/api/tts/remove", Some("http://localhost:4401")), 4400));
     }
 
     fn temp_dir(name: &str) -> PathBuf {

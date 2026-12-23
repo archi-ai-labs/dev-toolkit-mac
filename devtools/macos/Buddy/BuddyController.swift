@@ -61,7 +61,6 @@ enum BuddySettings {
     static var news: Bool { get { d.object(forKey: "buddy.news") as? Bool ?? true } set { d.set(newValue, forKey: "buddy.news") } }
     static var topics: Set<NewsTopic> { get { NewsTopic.read(d.stringArray(forKey: "buddy.news.topics")) } set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.news.topics") } }
     static let toldKey = "buddy.news.told"
-    /// How lively it is: what it does unasked (BuddyEnergy.swift).
     /// The focus length used last, offered first next time.
     static var focusMinutes: Int { get { let m = d.integer(forKey: "buddy.focus.minutes"); return (1...180).contains(m) ? m : 25 } set { d.set(newValue, forKey: "buddy.focus.minutes") } }
     static let focusLengths = [15, 25, 45, 60]
@@ -72,6 +71,7 @@ enum BuddySettings {
         m == 0 ? L("until tomorrow morning", "tới sáng mai") : m < 60 ? L("\(m) min", "\(m) phút") : L("\(m / 60) h", "\(m / 60) giờ")
     }
     static func quietEnd(_ m: Int) -> Date { m == 0 ? BuddyManners.tomorrowMorning(Date()) : Date().addingTimeInterval(Double(m) * 60) }
+    /// How lively it is: what it does unasked (BuddyEnergy.swift).
     static var energy: BuddyEnergy { get { d.string(forKey: "buddy.energy").flatMap(BuddyEnergy.init) ?? .standard } set { d.set(newValue.rawValue, forKey: "buddy.energy") } }
     /// Ports whose server going up or down it mentions.
     static var ports: [Int] {
@@ -155,6 +155,8 @@ enum BuddySettings {
             case say(String)
             /// The habit offer again, for the habit the person picked.
             case habit(offer: String)
+            /// Switches weather, news or following on, then answers what was asked.
+            case outside(OutsidePart, then: OutsideAsk)
             /// None of these: the question goes away.
             case none
         }
@@ -232,6 +234,7 @@ enum BuddySettings {
 
     init(voice: BuddyVoice? = nil) {
         self.voice = voice ?? BuddyVoice()
+        self.voice.allowed = Permissions.allowed
         Effort.now = effort
         if BuddySettings.keepChat, let s = SavedChat.load(SavedChat.place) { restore(s) }
         self.voice.onStart = { [weak self] in
@@ -243,6 +246,12 @@ enum BuddySettings {
 
     func restore(_ s: SavedChat) {
         lines = s.lines.compactMap { l in Line.Who(rawValue: l.who).map { Line(who: $0, text: l.text, mode: Mode(rawValue: l.mode) ?? .talk) } }
+        // Answers kept by 1.28 and earlier from an AI tool on this Mac still hold their commands: taken out, and the last one's buttons drawn.
+        for i in lines.indices where lines[i].who == .buddy && lines[i].text.contains("[[") {
+            let split = BuddyMarks.split(lines[i].text)
+            lines[i].text = split.shown
+            if i == lines.count - 1 { dress(&lines[i], split) }
+        }
         turns = Array(s.turns.compactMap { t in ChatTurn.Role(rawValue: t.role).map { ChatTurn(role: $0, text: t.text, here: t.here) } }.suffix(Self.keptTurns))
     }
 
@@ -293,7 +302,8 @@ enum BuddySettings {
         let before = provider
         provider = ChatProviders.find(pick); BuddySettings.provider = provider.pick; keyName = BuddySettings.keyName(provider.id)
         if !canTask { mode = .talk }
-        if let m = (provider as? ToolProvider)?.model ?? (provider as? GroqProvider)?.model ?? (provider as? ClaudeProvider)?.model.rawValue ?? (provider as? LocalProvider)?.model {
+        // Groq's stand-in model is not a pick, so it is not kept.
+        if let m = provider is GroqProvider ? (provider as? GroqProvider)?.model : modelID {
             BuddySettings.setLastModel(m, provider.id)
         }
         guard before.stays, !provider.stays, !turns.isEmpty || missed != nil else { return }
@@ -358,6 +368,22 @@ enum BuddySettings {
             l.by = Self.by(L("On this Mac", "Trên máy này"))
             lines.append(l); onGrowth(); keep()
             return
+        }
+        // The weather, the news, what you follow: read by the app itself, no AI.
+        if mode == .talk, let o = OutsideAsk.read(text) {
+            draft = ""
+            return answer(o, text)
+        }
+        // The answer to "what do you want to follow?", and only to that.
+        if mode == .talk, choosingTopic {
+            switch OutsideAsk.topic(text) {
+            case .follow(let what): draft = ""; return answer(.follow(what), text)
+            case .no:
+                draft = ""
+                say(.me, text)
+                return reply(L("All right. Type /follow when you want to.", "Được, khi nào cần thì gõ /follow nhé."))
+            case .other: break
+            }
         }
         // Commands, setting up the AI, and with no AI the questions about the Mac: answered here.
         if mode == .talk || text.hasPrefix("/"), let route = BuddyRouter.route(text, offline: provider is OfflineProvider || !ready) {
@@ -512,13 +538,7 @@ enum BuddySettings {
                 switch provider.read(line: line) {
                 case nil: continue
                 case .text(let t)?:
-                    answer += t
-                    // About 15 times a second is as fast as anyone reads; the rest would only redraw. Commands stay hidden.
-                    let now = ProcessInfo.processInfo.systemUptime
-                    if let at { if now - shownAt > 0.066 { lines[at].text = BuddyMarks.split(answer).shown; shownAt = now } } else {
-                        let words = BuddyMarks.split(answer).shown
-                        if !words.isEmpty { say(.buddy, words); at = lines.count - 1; onMood(.talking, nil) }
-                    }
+                    answer += t; stream(answer, &at, &shownAt)
                 case .end(let n)?: note = n; break reading
                 case .failed(let n)?: note = n; bad = true; break reading
                 }
@@ -529,16 +549,32 @@ enum BuddySettings {
             if !provider.needsKey { await checkHere(); if Task.isCancelled { return } }
         }
         if Task.isCancelled { return }
-        let split = BuddyMarks.split(answer, habit: Habits.title, unknown: Habits.unknown)
-        if let at { lines[at].text = split.shown } else if !bad, split != BuddyMarks.Split(shown: split.shown) { say(.buddy, split.shown); at = lines.count - 1 }
-        if let at {
-            if !bad { dress(&lines[at], split) }
-            if !lines[at].text.isEmpty { lines[at].by = Self.by(modelName) }
-        }
+        write(answer, at, bad: bad)
         // Only whole exchanges are remembered, so the next question never follows half an answer. The model sees its commands.
         if !bad, !answer.isEmpty { turns = Array((asked + [ChatTurn(role: .assistant, text: answer, here: here)]).suffix(Self.keptTurns)) }
         if answer.isEmpty, note == nil { note = L("No answer came back. Try again.", "Không có câu trả lời. Hãy thử lại.") }
         end(note, flash: bad ? .worried : nil, missed: bad || answer.isEmpty ? text : nil)
+    }
+
+    /// The answer so far, on its line; the line begins with the first words there are to show.
+    private func stream(_ answer: String, _ at: inout Int?, _ shownAt: inout Double) {
+        // About 15 times a second is as fast as anyone reads; the rest would only redraw. Commands stay hidden.
+        let now = ProcessInfo.processInfo.systemUptime
+        if let at { if now - shownAt > 0.066 { lines[at].text = BuddyMarks.split(answer).shown; shownAt = now } } else {
+            let words = BuddyMarks.split(answer).shown
+            if !words.isEmpty { say(.buddy, words); at = lines.count - 1; onMood(.talking, nil) }
+        }
+    }
+
+    /// The whole answer, on its line: the words without their commands, and under them what the commands stand for.
+    /// `at`: the line it was streaming into; nil when it had no words to show, only commands.
+    private func write(_ answer: String, _ at: Int?, bad: Bool) {
+        let split = BuddyMarks.split(answer, habit: Habits.title, unknown: Habits.unknown)
+        var at = at
+        if let at { lines[at].text = split.shown } else if !bad, split != BuddyMarks.Split(shown: split.shown) { say(.buddy, split.shown); at = lines.count - 1 }
+        guard let at else { return }
+        if !bad { dress(&lines[at], split) }
+        if !lines[at].text.isEmpty { lines[at].by = Self.by(modelName) }
     }
 
     // MARK: An AI tool on this Mac (its own sign-in)
@@ -557,11 +593,7 @@ enum BuddySettings {
                     switch p.read(line: line) {
                     case nil: continue
                     case .text(let t)?:
-                        answer += t
-                        let now = ProcessInfo.processInfo.systemUptime
-                        if let at { if now - shownAt > 0.066 { lines[at].text = answer; shownAt = now } } else if !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            say(.buddy, answer); at = lines.count - 1; onMood(.talking, nil)
-                        }
+                        answer += t; stream(answer, &at, &shownAt)
                     case .end(let n)?: note = n; break reading
                     case .failed(let n)?: note = n; bad = true; break reading
                     }
@@ -579,7 +611,7 @@ enum BuddySettings {
         }
         if status != 0, answer.isEmpty { bad = true }
         answer = answer.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let at { lines[at].text = answer }
+        write(answer, at, bad: bad)
         if !bad, !answer.isEmpty { turns = Array((asked + [ChatTurn(role: .user, text: text), ChatTurn(role: .assistant, text: answer)]).suffix(Self.keptTurns)) }
         let out = bad && (CLITool.signedOut(note ?? "") || CLITool.signedOut(complaint))
         if out { note = L("\(p.tool.name) needs you to sign in.", "\(p.tool.name) cần bạn đăng nhập.") }
@@ -626,6 +658,7 @@ enum BuddySettings {
                 case let m?: onFocus?(m); reply(L("Focusing for \(m) minutes.\n\n> The countdown is beside me. I keep tips for later.", "Tập trung \(m) phút nhé.\n\n> Đồng hồ ở cạnh mình, mẹo vặt để sau."), .set)
                 }
             case .offline: use("offline", said: text)
+            case .weather, .news, .follow: if let o = OutsideAsk.command(c, text) { answer(o, text, command: true) }
             case .start: say(.me, text); welcome(again: true)
             case .help: say(.me, text); reply(OfflineAnswer.help, card: OfflineAnswer.helpCard(habits: Habits.store != nil))
             }
@@ -642,6 +675,127 @@ enum BuddySettings {
             lines.append(l); onGrowth(); keep()
         }
     }
+
+    // MARK: Weather, news and following (BuddyOutside.swift): no AI, and nothing of it goes to one
+
+    var outside: BuddyOutside?
+    /// The line that asked what to follow. It counts only while it is the last one, with its choices still there.
+    private var topicLine: UUID?
+    var choosingTopic: Bool { lines.last.map { $0.id == topicLine && !$0.picks.isEmpty } ?? false }
+    /// Switches a part on or off, with what goes with it (the strip). Set by the controller.
+    var onOutside: (OutsidePart, Bool) -> Void = { BuddyOutside.set($0, $1) }
+
+    /// `command`: a city typed after /weather is kept; one asked about in passing is not.
+    func answer(_ o: OutsideAsk, _ text: String, said: Bool = true, command: Bool = false) {
+        guard let outside else { return }
+        if o == .choosing, choosingTopic { return }   // asked already, and still waiting
+        if said { say(.me, text) }
+        let part: OutsidePart = switch o { case .weather: .weather; case .news: .news; default: .follow }
+        if !BuddyOutside.isOn(part) {
+            if case .unfollow = o {} else {
+                // The first time, who gets to know what is said before anything is sent.
+                let city = part == .weather && o == .weather(nil) ? BuddyOutside.city?.name : nil
+                return reply(L("\(part.name) is off. \(part.told)", "\(part.name) đang tắt. \(part.told)") + (city.map { L(" I'll start with \($0); /weather and a city changes it.", " Mình sẽ lấy \($0) trước; gõ /weather kèm tên thành phố để đổi.") } ?? ""), .needs,
+                             picks: [Pick(label: L("Turn on \(part.name.lowercased())", "Bật \(part.name.lowercased())"), act: .outside(part, then: command && o != .weather(nil) && part == .weather ? .weather("/" + (Self.place(o) ?? "")) : o), main: true)])
+            }
+        }
+        if o == .choosing || o == .following && outside.follows.isEmpty { return askTopic() }
+        var wait = Line(who: .buddy, text: "", mode: mode)
+        wait.looking = true
+        let id = wait.id
+        lines.append(wait); onGrowth()
+        func done(_ change: (inout Line) -> Void) {
+            guard let i = lines.firstIndex(where: { $0.id == id }) else { return }   // cleared meanwhile
+            lines[i].looking = false; lines[i].text = ""
+            change(&lines[i]); onGrowth(); keep()
+        }
+        let offline = L("I can't reach it now. Check the network and ask again.", "Mình chưa kết nối được. Kiểm tra mạng rồi hỏi lại nhé.")
+        Task { [weak self] in
+            guard let self else { return }
+            let now = Date().timeIntervalSince1970
+            switch o {
+            case .weather(let typed):
+                // "/Huế": typed after the command, before the part was on.
+                let keep = command || typed?.hasPrefix("/") == true, place = typed.map { $0.hasPrefix("/") ? String($0.dropFirst()) : $0 }
+                var w: Weather?, changed = false
+                if let place, !place.isEmpty {
+                    switch await BuddyOutside.find(place) {
+                    case .offline: return done { $0.text = offline }
+                    case .unknown: return done { $0.text = L("I don't know a place called “\(place)”.", "Mình không tìm thấy nơi nào tên “\(place)”.") }
+                    case .found(let c):
+                        if keep { changed = BuddyOutside.city != c; BuddyOutside.city = c; w = await outside.freshWeather() } else { w = await BuddyOutside.forecast(c) }
+                    }
+                } else {
+                    guard BuddyOutside.city != nil else { return done { $0.text = L("Which city? Type /weather and its name.", "Bạn ở thành phố nào? Gõ /weather kèm tên nhé.") } }
+                    w = await outside.freshWeather()
+                }
+                guard let w else { return done { $0.text = offline } }
+                let a = w.answer(Date().timeIntervalSince1970, ahead: OutsideAsk.ahead(text))
+                done {
+                    $0.text = a.text + (changed ? L(" I'll keep to this city from now on.", " Từ giờ mình theo thành phố này.") : "")
+                    $0.facts = a.facts; $0.card = a.card; $0.by = Self.by("Open-Meteo", at: Date(timeIntervalSince1970: w.at))
+                }
+            case .news:
+                guard let n = await outside.readNews() else { return done { $0.text = offline } }
+                guard !n.items.isEmpty else { return done { $0.text = L("Nothing new on the topics you picked in the last three days.", "Ba ngày qua chưa có tin nào về chủ đề bạn chọn.") } }
+                done {
+                    $0.text = L("The latest headlines. Press one to read it.", "Tin mới nhất đây. Bấm vào tin để đọc.")
+                    $0.card = AnswerCard(rows: n.items.map { $0.row(now) }); $0.by = Self.by(L("From the news sites", "Từ các trang báo"), at: Date(timeIntervalSince1970: n.at))
+                }
+            case .choosing: break   // asked above
+            case .following, .reading:
+                await outside.readFollows()
+                var all = outside.follows, only: Follow?
+                if case .reading(let name) = o {
+                    guard let i = Follow.named(name, in: all) else { return done { $0.text = L("You don't follow “\(name)”.", "Bạn không theo dõi “\(name)”.") } }
+                    only = all[i]; all = [all[i]]
+                }
+                let n = all.reduce(0) { $0 + $1.fresh.count }
+                outside.looked(only?.url)
+                done {
+                    let about = only.map { "\($0.name): " } ?? ""
+                    $0.text = all.allSatisfy(\.latest.isEmpty) ? about + L("nothing to read yet.", "chưa có tin nào để đọc.")
+                        : n > 0 ? about + L("\(n) new since you last looked.", "có \(n) tin mới từ lần xem trước.") : about + L("nothing new. The latest:", "chưa có gì mới. Gần nhất là:")
+                    if about.isEmpty { $0.text = $0.text.prefix(1).uppercased() + $0.text.dropFirst() }
+                    if let only { $0.picks = [Pick(label: L("Stop following", "Bỏ theo dõi"), act: .say("/follow stop \(only.name)"))] }
+                    else if all.count < Follow.most { $0.picks = [Pick(label: L("Follow something else", "Theo dõi thêm"), act: .outside(.follow, then: .choosing))] }
+                    $0.card = all.allSatisfy(\.latest.isEmpty) ? nil : Follow.card(all, now: now); $0.by = Self.by(L("Read by the app", "App tự đọc"), at: Date(timeIntervalSince1970: all.compactMap(\.readAt).min() ?? now))
+                }
+            case .follow(let what):
+                let r = await outside.add(what)
+                done {
+                    switch r {
+                    case .ok(let f):
+                        $0.mark = .done
+                        $0.text = L("Following \(f.name). I look every hour and speak up when there is something new. To read it any time: /follow.", "Đã theo dõi \(f.name). Mỗi giờ mình xem một lần, có tin mới thì báo. Muốn đọc lúc nào thì gõ /follow.")
+                        $0.card = f.latest.isEmpty ? nil : AnswerCard(rows: f.latest.prefix(3).map { $0.row(now) })
+                        $0.picks = [Pick(label: L("Stop following", "Bỏ theo dõi"), act: .say("/follow stop \(f.name)")),
+                                    Pick(label: L("Follow something else", "Theo dõi thêm"), act: .outside(.follow, then: .choosing))]
+                    case .already(let name):
+                        $0.text = L("You already follow \(name).", "Bạn đang theo dõi \(name) rồi.")
+                        $0.picks = [Pick(label: L("Read the latest", "Đọc tin gần nhất"), act: .outside(.follow, then: .reading(name)), main: true)]
+                    case .full: $0.text = L("That's \(Follow.most) already, the most I follow. Stop one first.", "Đã đủ \(Follow.most) mục, bỏ bớt một mục trước nhé.")
+                    case .notFeed: $0.text = L("There is no RSS or Atom feed at that address.", "Địa chỉ này không có nguồn tin RSS hay Atom.")
+                    case .offline: $0.text = offline
+                    case .empty: $0.text = L("Type a topic after /follow.", "Gõ chủ đề sau /follow nhé.")
+                    }
+                }
+            case .unfollow(let what):
+                let name = outside.drop(what)
+                done {
+                    $0.mark = name == nil ? nil : .done
+                    $0.text = name.map { L("Stopped following \($0).", "Đã bỏ theo dõi \($0).") } ?? L("You don't follow “\(what)”.", "Bạn không theo dõi “\(what)”.")
+                }
+            }
+        }
+    }
+    /// What to follow: examples to press, or a topic typed as it is. Nothing is sent until one is picked.
+    private func askTopic() {
+        reply(L("What do you want to follow? Type a topic, a feed link, or a GitHub project. \(OutsidePart.follow.told)", "Bạn muốn theo dõi gì? Gõ chủ đề, link RSS hoặc dự án GitHub. \(OutsidePart.follow.told)"),
+              picks: Follow.examples.filter { Follow.named($0, in: outside?.follows ?? []) == nil }.map { Pick(label: $0, act: .say("/follow \($0)")) } + [Pick(label: L("Later", "Để sau"), act: .none)])
+        topicLine = lines.last?.id
+    }
+    private static func place(_ o: OutsideAsk) -> String? { if case .weather(let c) = o { c } else { nil } }
 
     /// An answer with no AI: the words, the numbers as cards, and a list where there is one to show.
     private func answered(_ qs: [MacQuestion]) -> Line {
@@ -778,6 +932,10 @@ enum BuddySettings {
             BuddySettings.agent = true; agentOn = true
             reply(L("Done. Just say what to do.", "Xong. Cứ nói việc cần làm."), .done)
         case .tour(let step): tour(step, from: p.id)
+        case .outside(let part, let then):
+            if let i = lines.lastIndex(where: { $0.picks.contains { $0.id == p.id } }) { lines[i].picks = [] }
+            if !BuddyOutside.isOn(part) { onOutside(part, true) }
+            answer(then, "", said: false)
         case .say(let words):
             guard free, run == nil else { return }
             if let i = lines.lastIndex(where: { $0.picks.contains { $0.id == p.id } }) { lines[i].picks = [] }
@@ -1077,7 +1235,7 @@ enum BuddySettings {
             switch round.next(s) {
             case .answer: break rounds
             case .refused: note = L("Claude declined to answer this.", "Claude từ chối trả lời câu này."); break rounds
-            case .cut: note = L("The answer was cut off because it got too long.", "Câu trả lời bị cắt vì quá dài."); break rounds
+            case .cut: note = ChatProviders.cutOff; break rounds
             case .stopped(let why): note = why; bad = true; break rounds
             case .look:
                 // Something to do, not a question: no lookups, the plan comes next.
@@ -1144,7 +1302,7 @@ enum BuddySettings {
             switch AgentAPI.readPlan(status: status, body: data) {
             case .failed(let why): ChatProviders.refused(status) ? drop(key: why, task) : end(why, flash: .worried, missed: task)
             case .question(let q):
-                remember(task, q); say(.buddy, q); end(nil)
+                remember(task, q); write(q, nil, bad: false); end(nil)
             case .plan(let p):
                 if let why = AgentRun.problem(with: p, hands: hands) { remember(task, why); say(.buddy, why); return end(nil) }
                 offer(task, p, key, model)
@@ -1233,6 +1391,7 @@ final class SavedMemory: AgentMemory {
     /// Reminders, focus, finished commands, the clipboard, ports, moods, hats, petting, drops, strolls (BuddyLife.swift).
     private(set) var life: BuddyLife?
     private var share: BuddyShare?
+    private var brief: BuddyBrief?
     /// The buddy's own data on this Mac, last measured, and its growth in a week (BuddyStorage).
     private var storage: BuddyStorage?, storageWeek: Int64?, storageTimer: Timer?
     var decodedKind: (String) -> String? = { _ in nil }
@@ -1275,7 +1434,7 @@ final class SavedMemory: AgentMemory {
         let a = theme.appearance
         talk?.appearance = a; options?.appearance = a
         if let talk, let chat { talk.contentView = chatView(chat) }
-        company?.restyle()
+        company?.restyle(); brief?.restyle()
         onChange()
     }
     static let mindKeys: Set<String> = ["buddyEnergy", "buddyPerch", "buddyPorts", "buddyUnmute", "buddyTheme", "buddyKnowsMac", "buddyChanges", "buddyKeepChat", "buddyInstructions", "buddyPresets", "buddyPresetsReset", "buddyForget", "buddyRemember"]
@@ -1360,7 +1519,6 @@ final class SavedMemory: AgentMemory {
         return nil
     }
 
-    /// False while an answer or a task is under way.
     /// A row's button in Settings › Experimental › AI: use it, sign in to the tool, or set it up in the chat.
     func settings(ai act: String, _ id: String) -> Bool {
         guard let c = Connection.all.first(where: { $0.id == id }) else { return false }
@@ -1376,6 +1534,7 @@ final class SavedMemory: AgentMemory {
         default: return false
         }
     }
+    /// False while an answer or a task is under way.
     func set(model pick: String) -> Bool {
         if let chat { guard chat.free else { return false }; chat.choose(provider: pick) } else { BuddySettings.provider = ChatProviders.find(pick).pick }
         onChange()
@@ -1383,7 +1542,23 @@ final class SavedMemory: AgentMemory {
     }
     func set(agent: Bool) { BuddySettings.agent = agent; apply(); onChange() }
     func set(info on: Bool) { BuddySettings.info = on; showInfo() }
-    func set(infoItems items: [InfoItem]) { BuddySettings.infoItems = items; showInfo() }
+    /// The weather row and the weather itself go together: picked on the strip, it is switched on.
+    func set(infoItems items: [InfoItem]) {
+        if items.contains(.weather), !BuddySettings.infoItems.contains(.weather) { BuddyOutside.set(.weather, true) }
+        BuddySettings.infoItems = items; showInfo()
+    }
+    /// A part of the outside world. Weather takes a place on the strip when there is one free, and gives it back.
+    func set(outside part: OutsidePart, _ on: Bool) {
+        BuddyOutside.set(part, on)
+        brief?.model.sync()
+        if part == .weather {
+            let items = BuddySettings.infoItems
+            if on, !items.contains(.weather), items.count < InfoItem.most { BuddySettings.infoItems = items + [.weather] }
+            if !on, items.contains(.weather) { let left = items.filter { $0 != .weather }; BuddySettings.infoItems = left.isEmpty ? [.clock] : left }
+            return showInfo()
+        }
+        onChange()
+    }
     func set(infoWait items: Set<InfoItem>) { BuddySettings.infoWait = items; showInfo() }
     func set(infoStyle style: InfoStyle) { BuddySettings.infoStyle = style; showInfo() }
     func set(news on: Bool) { BuddySettings.news = on; if !on { company?.dismiss() }; onChange() }
@@ -1402,7 +1577,7 @@ final class SavedMemory: AgentMemory {
         v.onMenu = { [weak self] _ in self?.openOptions() }
         let b = BuddyCompany(panel: p, view: v, chat: c)
         b.chatOpen = { [weak self] in self?.talk?.isVisible == true }
-        b.open = { [weak self] in self?.openInfo($0) }
+        b.open = { [weak self] i in if i == .weather { self?.glance() } else { self?.openInfo(i) } }
         b.go = { [weak self] in self?.openNotice($0) }
         b.menu = { [weak self] in self?.openOptions(.strip) }
         b.presenting = { Self.presenting() }
@@ -1418,15 +1593,52 @@ final class SavedMemory: AgentMemory {
         l.sendFile = { [weak s] in s?.send($0) }
         s.messages.onChange = { [weak self] in self?.onChange(); self?.showMail() }
         BuddyTabs.shared.pick = { [weak self] t in
-            if t == .ai { self?.showChat(focus: true) } else { self?.share?.messages.open() }
+            switch t {
+            case .ai: self?.showChat(focus: true)
+            case .messages: self?.share?.messages.open()
+            case .brief: self?.openBrief()
+            }
         }
-        s.messages.onOpen = { [weak self] in if self?.talk?.isVisible == true { self?.closeChat() } }
+        s.messages.onOpen = { [weak self] in
+            if self?.talk?.isVisible == true { self?.closeChat() }
+            self?.brief?.close(); self?.brief?.closePeek()
+        }
         s.messages.spot = { [weak self] size in self?.chatSpot(size) }
+        s.calls.avoid = { [weak self, weak s] in
+            [s?.frame, s?.messages.frame, self?.brief?.frame, self?.brief?.peekFrame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 }
+        }
+        s.calls.onTalking = { [weak c] in c?.voice.shutDown() }
         share = s
         c.remind = { [weak l] in l?.remind($0) }
+        let o = BuddyOutside()
+        o.post = { [weak b] cue, title, detail in b?.post(cue, title: title, detail: detail) }
+        o.onChange = { [weak self] in self?.onChange() }
+        b.outside = o; c.outside = o
+        c.onOutside = { [weak self] part, on in self?.set(outside: part, on) }
+        let n = BuddyBrief(o)
+        n.spot = { [weak self] in self?.chatSpot($0) }
+        n.peekSpot = { [weak self, weak b, weak s] size in
+            let others = [s?.frame, s?.calls.frame, s?.messages.frame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 } + (b?.windows ?? []).filter(\.isVisible).map(\.frame)
+            return b?.beside(size, clear: others)
+        }
+        n.onOpen = { [weak self] in
+            if self?.talk?.isVisible == true { self?.closeChat() }
+            if self?.share?.messages.visible == true { self?.share?.messages.close() }
+        }
+        n.model.onSwitch = { [weak self] part, on in self?.set(outside: part, on) }
+        n.model.onChange = { [weak self] in self?.company?.refresh(); self?.onChange() }
+        brief = n
+        b.glancing = { [weak n] in n?.peeking == true }
+        b.makeRoom = { [weak n] in n?.closePeek() }
+        b.showWeather = { [weak self] in self?.glance(.weather) }
+        // One topic with news: straight to it.
+        b.showFollows = { [weak self, weak o] in
+            let new = o?.follows.filter { !$0.fresh.isEmpty } ?? []
+            self?.openBrief(.follow, page: new.count == 1 ? .topic(new[0].url) : .home)
+        }
         c.onFocus = { [weak l] in l?.focus(minutes: $0) }
         life = l
-        v.onCarry = { [weak b, weak l] _ in b?.place(); l?.carried() }
+        v.onCarry = { [weak b, weak l, weak n] _ in b?.place(); n?.place(); l?.carried() }
         v.onMoved = { [weak self] to in
             UserDefaults.standard.set([to.x, to.y], forKey: BuddyPlace.key)
             self?.company?.place(); self?.placeChat()
@@ -1474,7 +1686,7 @@ final class SavedMemory: AgentMemory {
         view?.setTicking(false); chat?.shown = false
         if let watcher { NotificationCenter.default.removeObserver(watcher) }
         NotificationCenter.default.removeObserver(self)
-        life?.stop(); share?.stop(); share = nil; company?.stop(); talk?.close(); panel?.close()
+        life?.stop(); share?.stop(); share = nil; brief?.stop(); brief = nil; company?.stop(); talk?.close(); panel?.close()
         life = nil; watcher = nil; company = nil; talk = nil; panel = nil; view = nil; chat = nil
     }
 
@@ -1546,6 +1758,7 @@ final class SavedMemory: AgentMemory {
     private func toggleChat() {
         if let talk, talk.isVisible { return closeChat() }
         if share?.messages.visible == true { return share?.messages.close() ?? () }
+        if let b = brief, b.visible || b.peeking { b.close(); return b.closePeek() }
         if let s = share, s.messages.unread > 0 { return s.messages.open() }
         showChat(focus: true)
     }
@@ -1560,9 +1773,10 @@ final class SavedMemory: AgentMemory {
     func showChat(focus: Bool) {
         life?.stopWalk()   // the chat opens beside it, where it belongs
         if share?.messages.visible == true { share?.messages.close() }
+        brief?.close(); brief?.closePeek()
         guard let chat else { return }
         if talk == nil {
-            let t = ChatPanel()
+            let t = ChatPanel(title: L("Buddy", "Bạn nhỏ"))
             t.appearance = BuddyTheme.now.appearance
             t.contentView = chatView(chat)
             t.onEscape = { [weak self] in if self?.chat?.picker != nil { self?.chat?.picker = nil } else { self?.closeChat() } }
@@ -1577,6 +1791,14 @@ final class SavedMemory: AgentMemory {
         company?.chatOpened()
     }
 
+    /// The Brief tab: weather, news and what you follow.
+    private func openBrief(_ part: OutsidePart? = nil, page: BriefModel.Page = .home) { life?.stopWalk(); brief?.open(part, page: page) }
+    /// The three lines beside the buddy; pressed again on the strip, they go.
+    private func glance(_ line: OutsidePart? = nil) {
+        if line == nil, brief?.peeking == true { brief?.closePeek(); return }
+        life?.stopWalk(); brief?.glance(line)
+    }
+
     private func chatView(_ chat: BuddyChat) -> NSView {
         ChatHost(rootView: BuddyChatView(
             chat: chat, close: { [weak self] in self?.closeChat() }, act: { [weak self] in self?.company?.act() }, dismiss: { [weak self] in self?.company?.dismiss() },
@@ -1587,7 +1809,8 @@ final class SavedMemory: AgentMemory {
 
     /// The key went down: the chat comes up on its talking screen and listens until the key is let go.
     private func holdToTalk() {
-        guard let chat, chat.run == nil, !chat.busy, !chat.voice.flow.listening, chat.ready else { return }
+        // In a call the key does nothing: what you say goes to the other Mac.
+        guard let chat, chat.run == nil, !chat.busy, !chat.voice.flow.listening, chat.ready, share?.calls.live != true else { return }
         chat.choosing = false
         if chat.free { chat.mode = .talk }
         if talk?.isVisible != true { showChat(focus: true) }
@@ -1597,7 +1820,7 @@ final class SavedMemory: AgentMemory {
     private func closeChat() { chat?.voice.shutDown(); talk?.orderOut(nil); chat?.shown = false; company?.chatClosed() }
 
     private func placeChat() {
-        share?.messages.place()
+        share?.messages.place(); brief?.place()
         guard let talk, let o = chatSpot(talk.frame.size) else { return }
         talk.setFrameOrigin(o)
     }
@@ -1756,6 +1979,15 @@ final class SavedMemory: AgentMemory {
                                 icon: "bubble.left.and.bubble.right",
                                 hint: L("Message people on your other Macs and the LAN, and send them files", "Nhắn tin và gửi file với người dùng Dev Buddy ở máy khác"),
                                 run: { [weak self] in self?.share?.messages.open() }))
+            var news = action("brief", L("Brief", "Bản tin"), icon: "cloud.sun") { $0.openBrief() }
+            news.detail = BuddyOutside.isOn(.follow) ? Follow.unread(chat.outside?.follows ?? []) : nil
+            news.hint = L("Weather, news and what you follow", "Thời tiết, tin tức và mục bạn theo dõi")
+            go.append(news)
+            if !chatOnly, OutsidePart.allCases.contains(where: BuddyOutside.isOn) {
+                var e = action("glance", L("At a glance", "Xem nhanh"), icon: "eye") { $0.glance() }
+                e.hint = L("Three lines beside the buddy", "Ba dòng ngay cạnh buddy")
+                go.append(e)
+            }
             if chat.agentOn, !BuddySettings.allowed.isEmpty {
                 var e = action("forget", L("Forget permissions", "Quên quyền đã cho"), icon: "hand.raised.slash", enabled: free) { _ in BuddySettings.allowed = [] }
                 e.hint = L("Forget what you let me always do; I ask again next time", "Quên những việc bạn cho tôi luôn làm; lần sau tôi hỏi lại")
@@ -1774,6 +2006,9 @@ final class SavedMemory: AgentMemory {
                     { var e = toggle("news", L("Reminders", "Lời nhắc"), BuddySettings.news, icon: "bell", more: .reminders) { $0.set(news: !BuddySettings.news) }
                       e.hint = L("Small nudges beside the buddy: breaks, water, news you picked", "Lời nhắc nhỏ cạnh buddy: nghỉ, uống nước, tin bạn chọn"); return e }(),
                 ]))
+                out[out.count - 1].entries.append({ let on = OutsidePart.allCases.filter(BuddyOutside.isOn)
+                    return MenuEntry(id: "outside", title: MenuPage.outside.title, detail: on.isEmpty ? L("Off", "Đang tắt") : on.contains(.follow) ? Follow.unread(chat.outside?.follows ?? []) ?? "\(on.count)/\(OutsidePart.allCases.count)" : "\(on.count)/\(OutsidePart.allCases.count)", icon: "cloud.sun",
+                                     hint: L("Weather, headlines and topics you follow", "Thời tiết, tin tức và chủ đề bạn theo dõi"), kind: .open(.outside)) }())
                 // How much it does by itself, and quiet when you need it.
                 var calm = [MenuEntry(id: "energy", title: L("How lively", "Mức năng nổ"), detail: BuddySettings.energy.name, icon: "dial.medium",
                                      hint: L("How often the buddy moves and speaks by itself", "Buddy tự đi lại và nói nhiều hay ít"), kind: .open(.energy))]
@@ -1847,6 +2082,56 @@ final class SavedMemory: AgentMemory {
                     pick("style." + s.rawValue, s.name, s == BuddySettings.infoStyle, enabled: on) { $0.set(infoStyle: s) }
                 }),
             ]
+        case .outside:
+            let pages: [OutsidePart: MenuPage] = [.weather: .city, .follow: .follows]
+            return OutsidePart.allCases.map { p in
+                var e = toggle("out." + p.rawValue, p.name, BuddyOutside.isOn(p), icon: p.icon, more: pages[p]) { $0.flip(p) }
+                switch p {
+                case .weather: e.detail = BuddyOutside.city?.name ?? L("Pick a city", "Chọn thành phố")
+                case .news: e.detail = nil
+                case .follow: e.detail = (chat.outside?.follows.count).flatMap { $0 > 0 ? "\($0)" : nil }
+                }
+                // Once on, where to see it is the next row.
+                var rows = [e]
+                if BuddyOutside.isOn(p) {
+                    switch p {
+                    case .weather: rows.append(action("see.weather", L("See the weather", "Xem thời tiết"), icon: "arrow.right") { $0.openBrief(.weather) })
+                    case .news: rows.append(action("see.news", L("See the headlines", "Xem tin mới nhất"), icon: "arrow.right") { $0.openBrief(.news) })
+                        rows.append(action("news.choose", L("Papers and topics…", "Chọn báo và chủ đề…"), icon: "slider.horizontal.3") { $0.openBrief(.news, page: .choose) })
+                    case .follow: rows.append(seeFollows(chat.outside?.follows ?? []))
+                    }
+                }
+                return MenuSection(id: "out." + p.rawValue, entries: rows, note: p.told)
+            }
+        case .city:
+            let now = BuddyOutside.city
+            var list = Lang.current == .vi ? City.vietnam : []
+            if let now, !list.contains(now) { list.insert(now, at: 0) }
+            return [MenuSection(id: "cities", entries: list.map { c in pick("city." + c.name, c.name, c == now) { $0.pick(city: c) } }),
+                    MenuSection(id: "cities.more", entries: [action("city.other", L("Another city…", "Thành phố khác…"), icon: "magnifyingglass") { $0.openBrief(.weather, page: .city) }])]
+        case .follows:
+            // A click reads; stopping one is its own row, on its own page.
+            let all = chat.outside?.follows ?? []
+            var out = [MenuSection(id: "follows.see", entries: [seeFollows(all)])]
+            if !all.isEmpty {
+                out.append(MenuSection(id: "follows", entries: all.map { f in
+                    var e = action("follow." + f.url, f.name, icon: f.icon) { $0.openBrief(.follow, page: .topic(f.url)) }
+                    e.detail = Follow.unread([f]); e.hint = L("Read the latest", "Đọc tin gần nhất")
+                    return e
+                }))
+            }
+            var more: [MenuEntry] = []
+            if !all.isEmpty { more.append(action("follow.add", L("Follow something else…", "Theo dõi thêm…"), icon: "plus", enabled: all.count < Follow.most) { $0.addFollow() }) }
+            if !all.isEmpty { more.append(MenuEntry(id: "follow.stop", title: MenuPage.unfollow.title, icon: "minus.circle", kind: .open(.unfollow))) }
+            if !more.isEmpty { out.append(MenuSection(id: "follows.more", entries: more)) }
+            return out
+        case .unfollow:
+            let all = chat.outside?.follows ?? []
+            return [MenuSection(id: "unfollow", entries: all.map { f in
+                var e = action("unfollow." + f.url, f.name, icon: "minus.circle") { _ = $0.chat?.outside?.drop(f.url); $0.onChange() }
+                e.stays = true; e.hint = L("Stop following \(f.name)", "Bỏ theo dõi \(f.name)")
+                return e
+            }, note: all.isEmpty ? L("Nothing left to stop.", "Không còn mục nào.") : L("Click one to stop following it.", "Bấm vào một mục để bỏ theo dõi."))]
         case .reminders:
             return [
                 MenuSection(id: "news.on", entries: [toggle("news.show", L("Remind me", "Nhắc tôi"), BuddySettings.news) { $0.set(news: !BuddySettings.news) }]),
@@ -1920,6 +2205,24 @@ final class SavedMemory: AgentMemory {
         showChat(focus: true)
     }
     private func openLooks() { chat?.choosing = true; showChat(focus: true) }
+    /// The switch in the panel. Following with nothing in it is no use yet: the brief asks what to follow.
+    private func flip(_ p: OutsidePart) {
+        let on = !BuddyOutside.isOn(p)
+        set(outside: p, on)
+        if p == .follow, on, chat?.outside?.follows.isEmpty == true { closeOptions(); openBrief(.follow, page: .add) }
+    }
+    /// "See what's new", or what comes before it: something to follow.
+    private func seeFollows(_ all: [Follow]) -> MenuEntry {
+        var e = MenuEntry(id: "see.follow", title: all.isEmpty ? L("Pick something to follow…", "Chọn chủ đề theo dõi…") : L("See what's new", "Xem có gì mới"), detail: Follow.unread(all),
+                          icon: all.isEmpty ? "plus" : "arrow.right")
+        e.run = { [weak self] in
+            if all.isEmpty { self?.addFollow() } else { self?.openBrief(.follow) }
+        }
+        return e
+    }
+    private func addFollow() { if !BuddyOutside.isOn(.follow) { set(outside: .follow, true) }; openBrief(.follow, page: .add) }
+    private func pick(city c: City) { BuddyOutside.city = c; brief?.model.load(.weather); onChange() }
+
     /// The chat with these words in its box, to send or change: from Personal › Today ("Hỏi buddy"). false: the buddy is off.
     func openChat(with words: String) -> Bool {
         guard let chat else { return false }

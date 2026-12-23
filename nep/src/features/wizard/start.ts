@@ -23,6 +23,14 @@ export function wizardBase(): number | undefined {
   return typeof base === 'number' && Number.isInteger(base) && base >= 0 ? base : undefined;
 }
 
+/** Leaves the wizard in one move: history pops back to where it was opened, taking every step with it,
+ *  then `land` runs. A deep-linked step just lands. */
+export function leaveWizard(unwind: Nav['unwind'], land: () => void): void {
+  const base = wizardBase();
+  if (base === undefined) land();
+  else unwind(base, land);
+}
+
 /** The sheet path a re-anchor returns to: the habit sheet or the page of it that opened the wizard. */
 export function reanchorSheet(): string | undefined {
   const sheet = navState().reanchorSheet;

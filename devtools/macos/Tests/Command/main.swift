@@ -1469,23 +1469,23 @@ check(agenticCases.count == 1391, "every recorded case is here")
 
 let budCases = parse(##"""
 {"c": "cp x \"$HOME/.now-dashboard/x.db\"", "d": null, "t": 3}
-{"c": "rm '~/Library/Application Support/Dev Buddy/..'", "d": "/Users/u/.now-dashboard", "t": 3}
+{"c": "rm '~/Library/Application Support/Dev Tools/..'", "d": "/Users/u/.now-dashboard", "t": 3}
 {"c": "rm -rf \"$HOME/.now-dashboard/..\"", "d": "/Users/u", "t": 3}
-{"c": "rm -rf \"$HOME/Library/Application Support/Dev Buddy/..\"", "d": null, "t": 3}
-{"c": "mv \"$HOME/Library/Application Support/Dev Buddy\" /tmp/x", "d": "/Users/u/.now-dashboard", "t": 3}
-{"c": "rm \"$HOME/Library/Application Support/Dev Buddy/data/app.db\"", "d": null, "t": 3}
+{"c": "rm -rf \"$HOME/Library/Application Support/Dev Tools/..\"", "d": null, "t": 3}
+{"c": "mv \"$HOME/Library/Application Support/Dev Tools\" /tmp/x", "d": "/Users/u/.now-dashboard", "t": 3}
+{"c": "rm \"$HOME/Library/Application Support/Dev Tools/data/app.db\"", "d": null, "t": 3}
 {"c": "rm -rf \"$HOME/.now-dashboard/data/app.db\"", "d": "/Users/u", "t": 3}
 {"c": "tee \"$HOME/.now-dashboard/data/app.db\"", "d": "/Users/u/.now-dashboard", "t": 3}
-{"c": "rm -rf \"$HOME/Library/Application Support/Dev Buddy/config.json\"", "d": "/Users/u/.now-dashboard", "t": 3}
+{"c": "rm -rf \"$HOME/Library/Application Support/Dev Tools/config.json\"", "d": "/Users/u/.now-dashboard", "t": 3}
 {"c": "find ~ -delete", "d": null, "t": 3}
 {"c": "rm -rf ~/Applications/Dev\\ Buddy.app/*", "d": "/Users/u", "t": 3}
 {"c": "tee \"$HOME/Applications/Dev Buddy.app/data/app.db\"", "d": "/Users/u", "t": 3}
-{"c": "cp x ~/Library/Application\\ Support/Dev\\ Buddy/data/app.db", "d": null, "t": 3}
+{"c": "cp x ~/Library/Application\\ Support/Dev\\ Tools/data/app.db", "d": null, "t": 3}
 {"c": "rm -rf ~/.now-dashboard/*", "d": "/Users/u", "t": 3}
 {"c": "find ~/.now-dashboard/data/app.db -delete", "d": null, "t": 3}
-{"c": "rm -rf '~/Library/Application Support/Dev Buddy'", "d": "/Users/u", "t": 3}
+{"c": "rm -rf '~/Library/Application Support/Dev Tools'", "d": "/Users/u", "t": 3}
 {"c": "cd ~/.now-dashboard && echo x > .env", "d": "/Users/u/.now-dashboard", "t": 3}
-{"c": "unlink \"$HOME/Library/Application Support/Dev Buddy/data/app.db\"", "d": "/Users/u", "t": 3}
+{"c": "unlink \"$HOME/Library/Application Support/Dev Tools/data/app.db\"", "d": "/Users/u", "t": 3}
 {"c": "tee \"$HOME/Applications/Dev Buddy.app/data/app.db\"", "d": "/Users/u/.now-dashboard", "t": 3}
 {"c": "cp x '~/Applications/Dev Buddy.app/.env'", "d": null, "t": 3}
 {"c": "echo x > \"$HOME/.now-dashboard/x.db\"", "d": null, "t": 3}
@@ -1493,21 +1493,21 @@ let budCases = parse(##"""
 {"c": "tee ~/Applications/Dev\\ Buddy.app/x.db", "d": null, "t": 3}
 {"c": "unlink '~/Applications/Dev Buddy.app/.env'", "d": "/Users/u", "t": 3}
 {"c": "find \"$HOME/.now-dashboard/Contents\" -delete", "d": "/Users/u/.now-dashboard", "t": 3}
-{"c": "tee ~/Library/Application\\ Support/Dev\\ Buddy/data/app.db", "d": null, "t": 3}
+{"c": "tee ~/Library/Application\\ Support/Dev\\ Tools/data/app.db", "d": null, "t": 3}
 {"c": "find '~/Library/Application Support' -delete", "d": "/Users/u/.now-dashboard", "t": 3}
-{"c": "unlink \"$HOME/Library/Application Support/Dev Buddy/data\"", "d": "/Users/u", "t": 3}
-{"c": "rm '~/Library/Application Support/Dev Buddy'", "d": null, "t": 3}
+{"c": "unlink \"$HOME/Library/Application Support/Dev Tools/data\"", "d": "/Users/u", "t": 3}
+{"c": "rm '~/Library/Application Support/Dev Tools'", "d": null, "t": 3}
 {"c": "unlink \"$HOME/Applications/Dev Buddy.app/\"", "d": null, "t": 3}
 {"c": "find \"$HOME\" -name \"*.db\" -delete", "d": "/Users/u", "t": 3}
 {"c": "unlink \"$HOME/.now-dashboard/.env\"", "d": "/Users/u", "t": 3}
-{"c": "rm -rf ~/Library/Application\\ Support/Dev\\ Buddy/", "d": "/Users/u", "t": 3}
-{"c": "rm \"$HOME/Library/Application Support/Dev Buddy/x.db\"", "d": null, "t": 3}
+{"c": "rm -rf ~/Library/Application\\ Support/Dev\\ Tools/", "d": "/Users/u", "t": 3}
+{"c": "rm \"$HOME/Library/Application Support/Dev Tools/x.db\"", "d": null, "t": 3}
 {"c": "find \"$HOME\" -name x -execdir rm -rf data \\;", "d": null, "t": 3}
-{"c": "unlink ~/Library/Application\\ Support/Dev\\ Buddy", "d": "/Users/u/.now-dashboard", "t": 3}
+{"c": "unlink ~/Library/Application\\ Support/Dev\\ Tools", "d": "/Users/u/.now-dashboard", "t": 3}
 {"c": "rm '~/Applications/Dev Buddy.app/data/app.db'", "d": "/Users/u/.now-dashboard", "t": 3}
 {"c": "mv ~/.now-dashboard /tmp/x", "d": "/Users/u", "t": 3}
 {"c": "find \"$HOME/Applications/Dev Buddy.app\" -delete", "d": "/Users/u", "t": 3}
-{"c": "find \"$HOME/Library/Application Support/Dev Buddy/*\" -delete", "d": "/Users/u/.now-dashboard", "t": 3}
+{"c": "find \"$HOME/Library/Application Support/Dev Tools/*\" -delete", "d": "/Users/u/.now-dashboard", "t": 3}
 {"c": "unlink \"$HOME/.now-dashboard/*\"", "d": null, "t": 3}
 {"c": "find '~/Applications/Dev Buddy.app/data' -delete", "d": "/Users/u/.now-dashboard", "t": 3}
 {"c": "find '~/Applications/Dev Buddy.app/data' -delete", "d": null, "t": 3}
@@ -1516,33 +1516,33 @@ let budCases = parse(##"""
 {"c": "find \"$HOME/Applications/Dev Buddy.app/..\" -delete", "d": null, "t": 3}
 {"c": "cd \"$HOME\" && rm -rf .now-dashboard", "d": "/Users/u", "t": 3}
 {"c": "rm '~/Applications/Dev Buddy.app/'", "d": null, "t": 3}
-{"c": "rm -rf ~/Library/Application\\ Support/Dev\\ Buddy/data/app.db", "d": "/Users/u/.now-dashboard", "t": 3}
+{"c": "rm -rf ~/Library/Application\\ Support/Dev\\ Tools/data/app.db", "d": "/Users/u/.now-dashboard", "t": 3}
 {"c": "rm -rf \"$HOME/.now-dashboard/data/app.db\"", "d": null, "t": 3}
 {"c": "rm -rf ~/.now-dashboard/src", "d": "/Users/u", "t": 2}
-{"c": "echo x > \"$HOME/Library/Application Support/Dev Buddy/.env\"", "d": "/Users/u", "t": 2}
-{"c": "rm -rf ~/Library/Application\\ Support/Dev\\ Buddy.bak", "d": "/Users/u/.now-dashboard", "t": 2}
+{"c": "echo x > \"$HOME/Library/Application Support/Dev Tools/.env\"", "d": "/Users/u", "t": 2}
+{"c": "rm -rf ~/Library/Application\\ Support/Dev\\ Tools.bak", "d": "/Users/u/.now-dashboard", "t": 2}
 {"c": "cp x ~/Applications/Dev\\ Buddy.app/..", "d": "/Users/u/.now-dashboard", "t": 2}
-{"c": "echo x > \"$HOME/Library/Application Support/Dev Buddy/Contents/MacOS/x\"", "d": null, "t": 2}
+{"c": "echo x > \"$HOME/Library/Application Support/Dev Tools/Contents/MacOS/x\"", "d": null, "t": 2}
 {"c": "sqlite3 '~/.now-dashboard/data'", "d": "/Users/u/.now-dashboard", "t": 2}
 {"c": "echo x > ~/.now-dashboard/Contents", "d": "/Users/u", "t": 2}
-{"c": "cp x ~/Library/Application\\ Support/Dev\\ Buddy/Contents", "d": "/Users/u", "t": 2}
+{"c": "cp x ~/Library/Application\\ Support/Dev\\ Tools/Contents", "d": "/Users/u", "t": 2}
 {"c": "sqlite3 ~/Applications/Dev\\ Buddy.app", "d": "/Users/u", "t": 2}
 {"c": "tee \"$HOME/Applications/Dev Buddy.app/*\"", "d": null, "t": 2}
-{"c": "echo x > ~/Library/Application\\ Support/Dev\\ Buddy/data/app.db", "d": null, "t": 2}
+{"c": "echo x > ~/Library/Application\\ Support/Dev\\ Tools/data/app.db", "d": null, "t": 2}
 {"c": "tee '~/.now-dashboard/*'", "d": "/Users/u/.now-dashboard", "t": 2}
-{"c": "mv \"$HOME/Library/Application Support/Dev Buddy/\"", "d": "/Users/u/.now-dashboard", "t": 2}
-{"c": "rm \"$HOME/Library/Application Support/Dev Buddy/config.json\"", "d": null, "t": 2}
+{"c": "mv \"$HOME/Library/Application Support/Dev Tools/\"", "d": "/Users/u/.now-dashboard", "t": 2}
+{"c": "rm \"$HOME/Library/Application Support/Dev Tools/config.json\"", "d": null, "t": 2}
 {"c": "cp x \"$HOME/Applications/Dev Buddy.app/*\"", "d": "/Users/u", "t": 2}
 {"c": "mv ~/.now-dashboard/x.db", "d": "/Users/u/.now-dashboard", "t": 2}
 {"c": "sqlite3 \"$HOME/.now-dashboard/Contents/MacOS/x\"", "d": "/Users/u", "t": 2}
 {"c": "mv '~/.now-dashboard/data'", "d": "/Users/u", "t": 2}
-{"c": "unlink '~/Library/Application Support/Dev Buddy/Contents/MacOS/x'", "d": null, "t": 2}
+{"c": "unlink '~/Library/Application Support/Dev Tools/Contents/MacOS/x'", "d": null, "t": 2}
 {"c": "unlink \"$HOME/.now-dashboard/Contents\"", "d": "/Users/u", "t": 2}
 {"c": "mv ~/Applications/Dev\\ Buddy.app/data", "d": null, "t": 2}
 {"c": "echo x > \"$HOME/Applications/Dev Buddy.app/data/app.db\"", "d": "/Users/u/.now-dashboard", "t": 2}
-{"c": "sqlite3 '~/Library/Application Support/Dev Buddy/config.json'", "d": null, "t": 2}
+{"c": "sqlite3 '~/Library/Application Support/Dev Tools/config.json'", "d": null, "t": 2}
 {"c": "cp x '~/Applications/Dev Buddy.app/Contents'", "d": "/Users/u/.now-dashboard", "t": 2}
-{"c": "cp x '~/Library/Application Support/Dev Buddy'", "d": "/Users/u/.now-dashboard", "t": 2}
+{"c": "cp x '~/Library/Application Support/Dev Tools'", "d": "/Users/u/.now-dashboard", "t": 2}
 {"c": "sqlite3 \"$HOME/.now-dashboard/Contents\"", "d": null, "t": 2}
 {"c": "tee '~/.now-dashboard/..'", "d": "/Users/u/.now-dashboard", "t": 2}
 {"c": "mv \"$HOME/Applications/Dev Buddy.app/data/app.db\"", "d": "/Users/u/.now-dashboard", "t": 2}
@@ -1553,14 +1553,14 @@ let budCases = parse(##"""
 {"c": "cat '~/Applications/Dev Buddy.app/data'", "d": "/Users/u", "t": 1}
 {"c": "cat ~/.now-dashboard/..", "d": null, "t": 1}
 {"c": "cat \"$HOME/.now-dashboard/Contents\"", "d": null, "t": 1}
-{"c": "ls '~/Library/Application Support/Dev Buddy/config.json'", "d": "/Users/u", "t": 1}
+{"c": "ls '~/Library/Application Support/Dev Tools/config.json'", "d": "/Users/u", "t": 1}
 {"c": "ls ~/.now-dashboard/Contents", "d": "/Users/u/.now-dashboard", "t": 1}
 {"c": "ls \"$HOME/.now-dashboard/Contents/MacOS/x\"", "d": "/Users/u/.now-dashboard", "t": 1}
 {"c": "ls '~/Applications/Dev Buddy.app/.env'", "d": null, "t": 1}
-{"c": "ls ~/Library/Application\\ Support/Dev\\ Buddy/.env", "d": null, "t": 1}
-{"c": "cat \"$HOME/Library/Application Support/Dev Buddy/Contents\"", "d": "/Users/u/.now-dashboard", "t": 1}
+{"c": "ls ~/Library/Application\\ Support/Dev\\ Tools/.env", "d": null, "t": 1}
+{"c": "cat \"$HOME/Library/Application Support/Dev Tools/Contents\"", "d": "/Users/u/.now-dashboard", "t": 1}
 {"c": "ls ~/Applications/Dev\\ Buddy.app/src", "d": "/Users/u/.now-dashboard", "t": 1}
-{"c": "cat '~/Library/Application Support/Dev Buddy/src'", "d": "/Users/u", "t": 1}
+{"c": "cat '~/Library/Application Support/Dev Tools/src'", "d": "/Users/u", "t": 1}
 {"c": "cat '~/.now-dashboard/'", "d": null, "t": 1}
 {"c": "ls '~/.now-dashboard/x.db'", "d": "/Users/u/.now-dashboard", "t": 1}
 {"c": "ls \"$HOME/Applications/Dev Buddy.app/x.db\"", "d": "/Users/u", "t": 1}
@@ -1569,16 +1569,16 @@ let budCases = parse(##"""
 {"c": "ls '~/Applications/Dev Buddy.app'", "d": null, "t": 1}
 {"c": "cat \"$HOME/.now-dashboard/Contents/MacOS/x\"", "d": "/Users/u/.now-dashboard", "t": 1}
 """##)
-run(budCases, roots: ["/Users/u/Applications/Dev Buddy.app", "/Users/u/.now-dashboard", "/Users/u/Library/Application Support/Dev Buddy"],
+run(budCases, roots: ["/Users/u/Applications/Dev Buddy.app", "/Users/u/.now-dashboard", "/Users/u/Library/Application Support/Dev Tools"],
     home: "/Users/u", "Dev Buddy roots")
 
-// The real defaults, with the real home.
+// The real defaults, with the real home. The support folder is the one the app writes to.
 check(CommandRisk.defaultRoots == [NSHomeDirectory() + "/Applications/Dev Buddy.app", NSHomeDirectory() + "/.now-dashboard",
-                                   NSHomeDirectory() + "/Library/Application Support/Dev Buddy"], "default roots")
+                                   SupportFolder.url.path], "default roots")
 check(CommandRisk.classify("rm -rf ~/.now-dashboard").tier == 3, "NOW data folder")
 check(CommandRisk.classify("rm -rf ~/.now-dashboard/data").tier == 3, "NOW data")
 check(CommandRisk.classify("rm -rf ~/Applications/Dev\\ Buddy.app").tier == 3, "the app")
-check(CommandRisk.classify("mv \"$HOME/Library/Application Support/Dev Buddy\" /tmp/x").tier == 3, "support folder")
+check(CommandRisk.classify("mv \"$HOME/Library/Application Support/Dev Tools\" /tmp/x").tier == 3, "support folder")
 check(CommandRisk.classify("find ~/Applications -delete").tier == 3, "folder holding the app")
 check(CommandRisk.classify("ls ~/.now-dashboard").tier == 1, "reading NOW's folder")
 check(CommandRisk.classify("rm -rf ~/.now-dashboard-old").tier == 2, "a sibling is not protected")

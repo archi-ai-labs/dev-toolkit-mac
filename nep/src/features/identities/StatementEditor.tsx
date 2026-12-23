@@ -1,13 +1,10 @@
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
+import { cleanStatement } from '../../copy/format';
 import { vi } from '../../copy/vi';
 import { looksLikeOutcome, sameText } from '../../domain/text';
 import { Button } from '../../ui/Button';
 import { Field, TextInput } from '../../ui/Field';
 import s from './StatementEditor.module.css';
-
-// People often type the whole sentence; the prefix is already on screen.
-const prefixPattern = new RegExp(`^${vi.common.identityPrefix}\\s+`, 'iu');
-const cleanStatement = (raw: string) => raw.normalize('NFC').trim().replace(prefixPattern, '').trim();
 
 export interface StatementValue {
   statement: string;

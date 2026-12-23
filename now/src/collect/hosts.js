@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import { SESSION_HOST_FILE } from '../config.js';
+import { writeAtomic } from '../lib/atomic.js';
 
 /**
  * Sổ "phiên nào chạy trong app nào".
@@ -34,16 +34,10 @@ let ledger = null;
 let dirty = false;
 
 /**
- * Hàng đợi ghi, và bộ đếm cho tên file tạm.
+ * Hàng đợi ghi, để giữ THỨ TỰ.
  *
- * Bản trước hỏng hai lớp, và lớp thứ hai là lớp thật. Lớp dễ thấy: tên tạm là
- * `${SESSION_HOST_FILE}.${process.pid}`, tức MỌI lượt ghi trong cùng tiến trình dùng chung
- * một tên, nên hai lượt chồng nhau thì lượt xong trước đổi tên file đi mất còn lượt sau
- * `rename` vào một đường đã trống và ném ENOENT. Bộ đếm dưới đây đóng lớp ấy, cùng lối đặt
- * tên mà `cyclesTmpPath` trong `collect/quotalog.js` dùng.
- *
- * Lớp thật nằm ở THỨ TỰ. Đặt tên tạm khác nhau thì không lượt nào ném nữa, nhưng hai lượt
- * vẫn có thể đáp xuống ngược thứ tự phát ra, và khi ấy nội dung CŨ đè lên nội dung MỚI mà
+ * Tên tạm riêng cho từng lượt (`lib/atomic.js`) chỉ lo việc không lượt nào ném. Hai lượt vẫn
+ * có thể đáp xuống ngược thứ tự phát ra, và khi ấy nội dung CŨ đè lên nội dung MỚI mà
  * không ai ném gì cả. Đo được: ép hai lượt ghi sát nhau 15 lần, chỉ sửa tên tạm thôi thì
  * 2/15 lần sổ trên đĩa giữ lại lượt đầu và mất lượt sau.
  *
@@ -51,7 +45,6 @@ let dirty = false;
  * xếp sau lượt trước. Thứ tự trên đĩa vì vậy đúng bằng thứ tự gọi, và lượt gọi sau cùng là
  * lượt thắng, đó mới là điều gọi `syncHosts` mong đợi.
  */
-let tmpSeq = 0;
 let writeChain = Promise.resolve();
 
 async function load() {
@@ -86,15 +79,10 @@ function flush(now) {
   return writeChain;
 }
 
-/** Ghi tạm rồi đổi tên: đọc trúng lúc đang ghi thì thấy bản cũ nguyên vẹn. */
 async function writeOnce(sessions) {
-  const tmp = `${SESSION_HOST_FILE}.${process.pid}.${(tmpSeq += 1)}`;
   try {
-    await fs.mkdir(path.dirname(SESSION_HOST_FILE), { recursive: true });
-    await fs.writeFile(tmp, JSON.stringify({ version: 1, sessions }));
-    await fs.rename(tmp, SESSION_HOST_FILE);
+    await writeAtomic(SESSION_HOST_FILE, JSON.stringify({ version: 1, sessions }));
   } catch {
-    await fs.rm(tmp, { force: true }).catch(() => {});
     // Mất sổ chỉ tốn độ chính xác của một biểu đồ; làm sập lượt quét thì mất cả trang.
     // Nuốt lỗi ở đây là cố ý: ném ra thì cả hàng đợi phía sau hỏng theo một lượt ghi lỗi.
     dirty = true;

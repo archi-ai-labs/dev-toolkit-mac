@@ -42,6 +42,23 @@ export const common = {
     weekends: 'Cuối tuần',
     custom: 'Chọn ngày',
   },
-  tabs: { app: 'Thói quen', today: 'Ngày', identities: 'Bản thân', settings: 'Cài đặt' },
+  tabs: { app: 'Thói quen', home: 'Hôm nay', today: 'Cả ngày', identities: 'Bản thân', settings: 'Cài đặt' },
   loadingSlow: 'Đang mở dữ liệu trên máy…',
+} as const;
+
+/** Suggestions after "Tôi là người", wherever an identity is first written (O3, W-identity). */
+export const identityChips = [
+  'đọc sách',
+  'giữ sức khỏe',
+  'ngủ đủ giấc',
+  'viết code cẩn thận',
+  'học điều mới mỗi ngày',
+  'dành thời gian cho gia đình',
+] as const;
+
+/** A statement that reads like a result is questioned once, in the same words everywhere. */
+export const outcomeQuestion = {
+  outcomeWarning:
+    'Câu này giống một kết quả muốn đạt hơn là một kiểu người. Thử viết về việc bạn sẽ làm đều đặn, ví dụ: “Tôi là người vận động mỗi ngày”.',
+  keepStatement: 'Giữ câu này',
 } as const;

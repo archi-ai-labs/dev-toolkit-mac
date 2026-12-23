@@ -1,0 +1,188 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bản thoáng</title><style>/* Shared by outside-a, -b and -c. Dark: Graphite, the look in use. Light: the buddy's Companion look (A, B), the page's light look (C). */
+*{box-sizing:border-box}
+:root{--desk:#0C0D0E;--deskink:#C9CDD2;--bg:#1A1B1D;--surface:#242528;--raise:#303236;--field:#1F2022;--line:#34363A;--ink:#ECEDEE;--mute:#A9ADB3;
+  --acc:#4CC3CB;--acc-ink:#08191B;--ok:#6FD39A;--warn:#EDB45C;--rain:#6CB4F0;--dry:#4A5662;--sun:#F6BE4B;--sun2:#FFDD8A;--cl:#D5DCE4;--cl2:#97A3B0;--moon:#E9E3C6;color-scheme:dark;
+  --r:20px;--ri:14px;--rb:12px;--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+html[data-t=light]{--desk:#D9DDE2;--deskink:#3B424A;--bg:#FFFAF3;--surface:#FFFFFF;--raise:#F4EBDE;--field:#FBF4EA;--line:#EADFCF;--ink:#3A2A20;--mute:#75604F;
+  --acc:#B0451F;--acc-ink:#FFF;--ok:#1F7A50;--warn:#8A5900;--rain:#2D7DC4;--dry:#C9C3B9;--sun:#EFA72B;--sun2:#FFD677;--cl:#C3CCD6;--cl2:#8F9BA8;--moon:#C9B978;color-scheme:light}
+html[data-t=light][data-page]{--bg:#F2F3F5;--surface:#FFFFFF;--raise:#E9EBEE;--field:#F7F8FA;--line:#DADDE2;--ink:#1A1D21;--mute:#565F6B;--acc:#0B7A83;--dry:#C5CBD2}
+body{margin:0;padding:20px;background:var(--desk);color:var(--ink);font:13px/1.4 var(--sans);font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+a{color:inherit;text-decoration:none}h1,h2,h3,p,ul{margin:0;padding:0;font-weight:inherit;font-size:inherit}ul{list-style:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.top{margin:0 auto 16px;color:var(--deskink)}.top h1{font-size:16px;font-weight:650}.top p{margin:2px 0 10px;max-width:74ch}
+.ctl{display:flex;flex-wrap:wrap;gap:6px}.ctl button{min-height:28px;padding:3px 11px;border:1px solid color-mix(in srgb,var(--deskink) 40%,transparent);border-radius:9px;background:none}
+.ctl button[aria-pressed=true]{border-color:var(--deskink);font-weight:650}.ctl i{width:10px}
+.win{position:relative;margin:0 auto;background:var(--bg);border-radius:var(--r);overflow:hidden;box-shadow:0 0 0 1px var(--line),0 18px 50px -18px #000A;display:flex;flex-direction:column}
+.pop{width:420px;height:600px;max-width:100%}
+.i{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.wx{flex:none;display:block}
+.q{color:var(--mute)}.old{--ink:var(--mute);color:var(--mute)}.old .wx,.old .bar,.old .tr{opacity:.55}
+.ib{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:9px;background:none;color:var(--mute);flex:none}.ib:hover{background:var(--raise);color:var(--ink)}
+.bt{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 12px;border:0;border-radius:var(--rb);background:var(--raise);font-weight:550}.bt:hover{filter:brightness(1.08)}
+.bt.main{background:var(--acc);color:var(--acc-ink);font-weight:650}
+.tabs{display:flex;align-items:center;gap:4px;padding:6px 6px 2px 10px}.tabs button:not(.ib){display:flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;border:0;border-radius:99px;background:none;font-size:12px;font-weight:500;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);font-weight:650}.tabs .ib{margin-left:auto}
+.n{min-width:17px;height:17px;padding:0 5px;border-radius:99px;background:var(--acc);color:var(--acc-ink);font-size:11px;font-weight:700;line-height:17px;text-align:center;flex:none}
+/* a headline: the words first, who and when under it; new = a dot and heavier words */
+.h{display:block;position:relative;padding:8px 26px 8px 14px;border-radius:10px;margin:0 -14px}.h:hover{background:var(--surface)}
+.h b{text-wrap:pretty;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;line-height:1.35;font-weight:500}.h span{display:block;margin-top:2px;font-size:12px;color:var(--mute)}
+.h.new b{font-weight:650}.h.new::before{content:"";position:absolute;left:2px;top:15px;width:6px;height:6px;border-radius:9px;background:var(--acc)}
+.h .i{position:absolute;right:7px;top:11px;width:12px;height:12px;color:var(--mute);opacity:.75}.h:hover .i{opacity:1;color:var(--ink)}
+/* hours: one column each, same grid everywhere */
+.hrs{display:grid;grid-template-columns:repeat(8,1fr);text-align:center}.hrs li{display:grid;grid-template-rows:20px 48px 18px;align-items:end;justify-items:center}
+.hrs b{font-size:14px;font-weight:600;align-self:center}.hrs span{font-size:12px;color:var(--mute)}
+.bar{position:relative;width:22px;height:34px;display:flex;align-items:end;border-bottom:1px solid var(--line)}.bar i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--dry)}
+.bar em{position:absolute;left:-8px;right:-8px;font-style:normal;font-size:11px;font-weight:650;color:var(--rain);line-height:13px}.wet .bar i{background:var(--rain)}
+.sw{width:36px;height:22px;border:0;border-radius:99px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--mute);position:relative;flex:none}.sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:99px;background:var(--mute)}
+.sw[aria-checked=true]{background:var(--ok);box-shadow:none}.sw[aria-checked=true]::after{left:17px;background:#fff}
+.offl{display:grid;gap:10px}.offl li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:12px;padding:14px;background:var(--surface);border-radius:var(--ri)}.offl b{font-size:15px;font-weight:650}.offl p{font-size:12px;color:var(--mute)}
+.sk{border-radius:8px;background:var(--surface);animation:sk 1.4s ease-in-out infinite alternate}@keyframes sk{to{opacity:.5}}
+.warnl{display:flex;align-items:center;gap:8px;color:var(--warn);font-size:12px}.warnl .bt{white-space:nowrap;margin-left:auto;color:var(--ink)}
+.toast{position:absolute;left:16px;right:16px;bottom:14px;z-index:3;display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px 6px 14px;background:var(--raise);border-radius:var(--ri);box-shadow:0 8px 24px -8px #000A}.toast .bt{margin-left:auto;background:var(--bg)}
+.add{display:flex;gap:8px}.add input{flex:1;min-width:0;height:36px;padding:0 12px;border:1px solid var(--mute);border-radius:var(--rb);background:var(--field)}
+.ex{display:flex;flex-wrap:wrap;gap:6px}
+.sc{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.dn{position:sticky;bottom:10px;z-index:2;display:grid;place-items:center;width:30px;height:30px;margin:-30px -8px 0 auto;padding:0;flex:none;border:1px solid var(--mute);border-radius:99px;background:var(--raise)}
+.bare{padding:16px}.bare .top{display:none}
+
+.set{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center;align-items:flex-start}.set>section{width:420px;max-width:100%}.set h2{color:var(--deskink);font-size:15px;font-weight:600;margin:0 0 2px}.set h2+p{color:var(--deskink);margin-bottom:12px;min-height:36px}
+.win{font-weight:400}.tabs{padding-bottom:0}.tabs button[aria-selected=true]{background:none}.dot{width:6px;height:6px;border-radius:9px;background:var(--acc);flex:none}
+.pg{flex:1;min-height:0;display:flex;flex-direction:column;padding:26px 30px 24px}
+.big{font-size:84px;line-height:1;font-weight:200;letter-spacing:-.04em;font-style:normal}.hd{display:flex;align-items:center;justify-content:space-between}
+.line{font-size:17px;margin-top:14px}.cv{display:block;width:100%;margin-top:22px;overflow:visible}.ax{position:relative;display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
+.it{display:block;width:100%;padding:0;border:0;background:none;text-align:left;font-size:15px;line-height:1.4}.it small{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}.it:hover{color:var(--acc)}.it b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:400;text-wrap:pretty}
+.its{display:grid;gap:20px}.go{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0;border:0;background:none;color:var(--mute)}.go:hover{color:var(--ink)}.go .i{width:12px;height:12px}
+.foot{margin-top:auto;display:flex;gap:26px}.bk{margin:-8px 0 18px;align-self:flex-start;font-size:15px;color:var(--ink)}
+.nav{display:flex;justify-content:center;gap:30px;margin-top:auto}.nav button{min-height:32px;padding:0;border:0;border-bottom:1.5px solid transparent;background:none;color:var(--mute);font-size:14px;display:flex;align-items:center;gap:6px}.nav [aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+.ctr{text-align:center;align-items:center}.dys{display:flex;gap:34px;margin-top:30px;font-size:14px}.dys span{color:var(--mute)}
+.fl{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:0;border:0;background:none;font-size:16px;text-align:left}.fl:hover{color:var(--acc)}.fl small{margin-left:auto;color:var(--mute);font-size:12px}
+.mini{width:340px;margin:auto;border-radius:24px;padding:8px 22px}.rw{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:12px;width:100%;min-height:62px;padding:0;border:0;background:none;text-align:left;font-size:15px}.rw>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rw em{font-style:normal;font-size:28px;font-weight:300;letter-spacing:-.02em}.rw .i{color:var(--mute);width:18px;height:18px;stroke-width:1.200;justify-self:center}.rw .sm{width:12px;height:12px}
+.mini>div+div{border-top:1px solid var(--line)}.in{padding:4px 0 20px 46px}.in .its{gap:15px}.in .it{font-size:14px}
+.st{color:var(--warn);font-size:13px;margin-top:8px;display:flex;gap:8px;align-items:center}.st button{border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;min-height:24px;padding:0}
+.top{max-width:900px!important;text-align:center}.top p{margin-inline:auto}.top .ctl{justify-content:center}.top [data-st=loading],.top [data-st=empty]{display:none}
+</style></head><body><script>// Sample content and the parts all three sketches share. Titles are made up. Nothing here is fetched.
+const P = {
+  spark: '<path d="M8 2l1.4 4.600L14 8l-4.600 1.400L8 14l-1.400-4.600L2 8l4.600-1.400z"/>', chat: '<path d="M2.500 3.500h8v6h-4l-2.500 2v-2H2.500zM12 6.500h1.500v5H12v1.700l-2-1.700H7.500"/>', x: '<path d="M4 4l8 8M12 4l-8 8"/>', out: '<path d="M5 11l6-6M6 5h5v5"/>',
+  plus: '<path d="M8 3v10M3 8h10"/>', word: '<circle cx="7" cy="7" r="4"/><path d="M10 10l3.500 3.500"/>', repo: '<path d="M8 2l5.500 3v6L8 14l-5.500-3V5zM2.500 5L8 8l5.500-3M8 8v6"/>', feed: '<path d="M3 13a0 0 0 0 0 0 0M3 8.500A4.500 4.500 0 0 1 7.500 13M3 4a9 9 0 0 1 9 9"/>',
+  news: '<path d="M2.500 3.500h9v9h-8a1 1 0 0 1-1-1zM11.500 6h2v5.500a1 1 0 0 1-2 0M5 6h4M5 8.500h4"/>', down: '<path d="M4 6l4 4 4-4"/>', up: '<path d="M8 13V3M4 7l4-4 4 4"/>', re: '<path d="M13 8a5 5 0 1 1-1.500-3.600M13 2.500v3h-3"/>', off: '<path d="M2 6a9 9 0 0 1 12 0M4.500 9a5 5 0 0 1 7 0M8 12h0M3 14L13 2"/>', sky: '<path d="M4.500 12.500h7a2.500 2.500 0 0 0 0-5 4 4 0 0 0-7.700 1A2 2 0 0 0 4.500 12.500z"/>',
+  pin: '<path d="M8 14s4.500-4 4.500-7.500a4.500 4.500 0 0 0-9 0C3.500 10 8 14 8 14z"/><circle cx="8" cy="6.500" r="1.500"/>', stop: '<circle cx="8" cy="8" r="5.500"/><path d="M5.500 8h5"/>', mic: '<rect x="6" y="2" width="4" height="7" rx="2"/><path d="M3.500 7.500a4.500 4.500 0 0 0 9 0M8 12v2"/>', check: '<path d="M3 8.500l3.500 3.500L13 4.500"/>', right: '<path d="M6 4l4 4-4 4"/>', me: '<circle cx="8" cy="5.500" r="2.500"/><path d="M3 13.500a5 5 0 0 1 10 0"/>',
+};
+const ic = k => `<svg class="i" viewBox="0 0 16 16" aria-hidden="true">${P[k]}</svg>`;
+// Weather drawn in two tones: a sun or moon behind, a lit cloud in front, drops that lean with the wind.
+function wx(kind, s) {
+  const id = 'g' + (wx.n = (wx.n || 0) + 1), big = s >= 56;
+  const sun = (x, y, r) => `<g stroke="var(--sun)" stroke-width="2.200" stroke-linecap="round">${[...Array(8)].map((_, i) => { const a = i * Math.PI / 4, c = Math.cos(a), d = Math.sin(a); return `<path d="M${(x + c * (r + 3.600)).toFixed(1)} ${(y + d * (r + 3.600)).toFixed(1)}L${(x + c * (r + 6.600)).toFixed(1)} ${(y + d * (r + 6.600)).toFixed(1)}"/>` }).join('')}</g><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id}s)"/>`;
+  const cloud = y => `<path transform="translate(0 ${y})" d="M14 38a8.500 8.500 0 0 1-.8-16.960A11.500 11.500 0 0 1 35 18.500 9.800 9.800 0 0 1 36 38z" fill="url(#${id}c)"/>` + (big ? `<path transform="translate(0 ${y})" d="M16.500 22.500a8.500 8.500 0 0 1 7-6.500" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.600" stroke-linecap="round"/>` : '');
+  const drops = [[15, 35], [23, 37], [31, 35]].map(([x, y]) => `<path d="M${x} ${y}l-2.400 6.500" stroke="var(--rain)" stroke-width="2.600" stroke-linecap="round"/>`).join('');
+  const b = { sun: sun(24, 24, 9.5), part: sun(32, 16, 7.5) + cloud(3), cloud: cloud(-2), rain: cloud(-6) + drops, moon: `<path d="M28 9a15.500 15.500 0 1 0 11.500 22A13 13 0 0 1 28 9z" fill="var(--moon)"/>` }[kind];
+  return `<svg class="wx" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="${id}s" x2="1" y2="1"><stop stop-color="var(--sun2)"/><stop offset="1" stop-color="var(--sun)"/></linearGradient><linearGradient id="${id}c" x2="0" y2="1"><stop stop-color="var(--cl)"/><stop offset="1" stop-color="var(--cl2)"/></linearGradient></defs>${b}</svg>`;
+}
+const W = { city: 'TP.HCM', temp: 31, kind: 'part', words: 'Ít mây', high: 33, low: 24, rain: 80, say: 'Dễ mưa từ 17 giờ, nhớ mang ô.',
+  hours: [[14, 32, 10, 'part'], [15, 32, 20, 'part'], [16, 31, 35, 'cloud'], [17, 28, 75, 'rain'], [18, 27, 80, 'rain'], [19, 26, 55, 'rain'], [20, 26, 25, 'cloud'], [21, 25, 10, 'moon']],
+  days: [['Thứ Năm', 'Mai', 'rain', 32, 24, 65], ['Thứ Sáu', 'Th 6', 'part', 31, 23, 15]] };
+const N = [['Metro số 1 tăng chuyến dịp cuối năm, chạy tới 23 giờ để phục vụ người đi xem pháo hoa', 'VnExpress', 8], ['Miền Trung đón đợt lạnh mới từ đêm Giáng sinh', 'Tuổi Trẻ', 19], ['Vé tàu Tết còn chỗ ở nhiều chuyến ban ngày', 'Google News', 26], ['Trường học được chủ động lịch nghỉ Tết dương lịch, phụ huynh cần xem thông báo riêng', 'VnExpress', 41], ['Cà phê xuất khẩu lập kỷ lục mới về giá trị', 'Tuổi Trẻ', 55], ['Đường ven biển nối ba tỉnh thông xe kỹ thuật', 'Google News', 72], ['Thư viện thành phố mở cửa cả buổi tối', 'Tuổi Trẻ', 95], ['Giá thuê nhà quanh khu công nghệ cao đi ngang', 'VnExpress', 130]].map(([t, s, m]) => ({ t, s, m }));
+const F0 = () => [
+  { name: 'Giá vàng', kind: 'word', fresh: 2, list: [['Vàng miếng giảm phiên thứ ba liên tiếp', 'CafeF', 12], ['Giá vàng thế giới xuống thấp nhất ba tuần, trong nước đồng loạt giảm theo', 'Bnews', 34], ['Người mua vàng nhẫn xếp hàng ít hơn đầu tháng', 'VTC News', 180], ['Chênh lệch trong nước và thế giới thu hẹp', 'Thanh Niên', 320]] },
+  { name: 'ollama/ollama', kind: 'repo', fresh: 1, list: [['v0.41.0', 'GitHub', 95], ['v0.40.25', 'GitHub', 4300], ['v0.40.24', 'GitHub', 8700]] },
+  { name: 'Bóng đá', kind: 'word', fresh: 0, list: [['Đội tuyển chốt danh sách tập trung tháng 1', 'Bóng Đá Plus', 210], ['Vòng 12 V-League: hai trận dời giờ vì mưa', 'Tuổi Trẻ', 400], ['Sân Mỹ Đình thay mặt cỏ trước Tết', 'VnExpress', 900]] },
+  { name: 'hnrss.org/frontpage', kind: 'feed', fresh: 0, list: [['Show HN: A tiny static site generator', 'hnrss.org', 150], ['Why your build cache keeps missing', 'hnrss.org', 260], ['The quiet return of plain text', 'hnrss.org', 510]] },
+].map(f => ({ ...f, list: f.list.map(([t, s, m]) => ({ t, s, m })) }));
+const ago = m => m < 60 ? `${m} phút trước` : m < 1440 ? `${Math.floor(m / 60)} giờ trước` : `${Math.floor(m / 1440)} ngày trước`;
+const agoS = m => m < 60 ? `${m} phút` : m < 1440 ? `${Math.floor(m / 60)} giờ` : `${Math.floor(m / 1440)} ngày`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const TOLD = { weather: ['Thời tiết', 'Open-Meteo biết toạ độ thành phố.', 'part'], news: ['Tin tức', 'Đọc thẳng từ các trang báo.', 'news'], follow: ['Theo dõi', 'Google News biết từ bạn theo dõi.', 'word'] };
+const S = { st: 'ok', on: {}, follows: [], sel: 'news', adding: false, toast: null, open: null };
+const setState = st => { Object.assign(S, { st, on: { weather: st !== 'off', news: st !== 'off', follow: st !== 'off' }, follows: ['empty', 'off'].includes(st) ? [] : F0(), sel: 'news', adding: false, toast: null, open: null, more: false }); window.onState?.(st) };
+const isOld = () => S.st === 'old', unread = () => S.follows.reduce((a, f) => a + f.fresh, 0);
+const headline = (h, fresh, k) => `<a class="h${fresh ? ' new' : ''}" href="https://example.com/" data-act="read" data-src="${esc(h.s)}" data-k="${k}" title="${esc(h.t)}"><b>${fresh ? '<span class="vh">Mới: </span>' : ''}${esc(h.t)}</b><span>${esc(h.s)} · ${ago(h.m)}</span>${ic('out')}</a>`;
+const hours = () => `<ul class="hrs${isOld() ? ' old' : ''}" aria-label="8 giờ tới">${W.hours.map(([h, t, r]) => `<li class="${r >= 60 ? 'wet' : ''}" title="${h} giờ: ${t}°, mưa ${r}%"><b>${t}°</b><div class="bar"><i style="height:${Math.max(2, r * .34)}px"></i>${r >= 50 ? `<em style="bottom:${r * .34 + 1}px">${r}%</em>` : ''}</div><span>${h}h</span></li>`).join('')}</ul>`;
+const offCards = () => `<ul class="offl">${Object.entries(TOLD).map(([k, [n, p, i]]) => `<li>${k === 'weather' ? wx(i, 40) : `<span style="display:grid;place-items:center;height:40px" class="q"><svg class="i" style="width:24px;height:24px;stroke-width:1.200" viewBox="0 0 16 16" aria-hidden="true">${P[i]}</svg></span>`}<div><b>${n}</b><p>${p}</p></div><button class="sw" role="switch" aria-checked="${!!S.on[k]}" aria-label="${n}" data-act="on" data-v="${k}" data-k="on-${k}"></button></li>`).join('')}</ul>`;
+const oldLine = () => isOld() ? `<div class="warnl" role="status">${ic('off')}Mất mạng · 09:12<button class="bt" data-act="retry" data-k="retry">Thử lại</button></div>` : '';
+const addForm = () => `<form class="add" data-act="addform"><label class="vh" for="what">Theo dõi gì</label><input id="what" autocomplete="off" placeholder="VD: Giá vàng, link RSS, ollama/ollama" data-k="what"><button class="bt main">Theo dõi</button></form>`;
+const examples = () => `<div class="ex">${['Giá vàng', 'Bóng đá', 'ollama/ollama'].filter(n => !S.follows.some(f => f.name === n)).map(n => `<button class="bt" data-act="add" data-v="${n}" data-k="ex-${n}">${n}</button>`).join('')}</div>`;
+const toast = () => S.toast ? `<div class="toast" role="status">${esc(S.toast.t)}${S.toast.undo ? '<button class="bt" data-act="undo" data-k="undo">Hoàn tác</button>' : ''}</div>` : '';
+let timer; const say = (t, undo) => { S.toast = { t, undo }; clearTimeout(timer); timer = setTimeout(() => { S.toast = null; draw() }, 6000) };
+const ACT = {
+  read(e) { say(`Mở trong trình duyệt: ${e.dataset.src}`) }, retry() { setState('loading'); setTimeout(() => { setState('ok'); draw() }, 900) },
+  on(e) { const k = e.dataset.v; S.on[k] = !S.on[k]; S.st = 'ok'; if (k === 'follow' && S.on[k]) { S.sel = 'add'; S.adding = true } },
+  add(e) { addTopic(e.dataset.v) }, adding() { S.adding = !S.adding; S.focus = S.adding && 'what' },
+  drop(e) { const i = S.follows.findIndex(f => f.name === e.dataset.v), f = S.follows[i]; S.follows.splice(i, 1); if (S.sel === f.name) S.sel = 'news'; say(`Đã bỏ theo dõi ${f.name}`, () => S.follows.splice(i, 0, f)); S.focus = 'undo' },
+  undo() { S.toast.undo(); S.toast = null },
+  pick(e) { const was = S.follows.find(f => f.name === S.sel); if (was) was.fresh = 0; S.sel = e.dataset.v; S.adding = false },
+  open(e) { const f = S.follows.find(f => f.name === S.open); if (f) f.fresh = 0; S.open = S.open === e.dataset.v ? null : e.dataset.v }, more() { S.more = !S.more }, none() {},
+};
+function addTopic(n) {
+  S.on.follow = true;
+  n = n.trim(); if (!n) return; const had = F0().find(f => f.name.toLowerCase() === n.toLowerCase());
+  if (S.follows.some(f => f.name.toLowerCase() === n.toLowerCase())) return say(`Bạn đang theo dõi ${n} rồi`);
+  const f = had ? { ...had, fresh: 0 } : { name: n, kind: n.includes('://') ? 'feed' : n.includes('/') ? 'repo' : 'word', fresh: 0, list: [{ t: `Bài gần nhất về ${n}`, s: 'Google News', m: 22 }] };
+  S.follows.push(f); S.adding = false; S.sel = f.name; S.open = f.name; S.st = 'ok'; say(`Đã theo dõi ${n}`);
+}
+let view, root;
+function draw() {
+  const k = S.focus || document.activeElement?.dataset?.k, sc = [...root.querySelectorAll('.sc')].map(e => [e.scrollTop, e.scrollLeft]); S.focus = null;
+  root.innerHTML = view(); root.querySelectorAll('.sc').forEach((e, i) => sc[i] && ([e.scrollTop, e.scrollLeft] = sc[i]));
+  if (k) (root.querySelector(`[data-k="${CSS.escape(k)}"]`) || root.querySelector('[data-home]'))?.focus({ preventScroll: true });
+  document.querySelectorAll('.ctl [data-st]').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === S.st)); window.onDraw?.(); root.querySelectorAll('.sc').forEach(moreBelow);
+}
+// A round arrow at the foot of a list that goes on; gone near its end.
+function moreBelow(e) {
+  const b = Object.assign(document.createElement('button'), { className: 'dn', innerHTML: ic('down'), title: 'Xem tiếp', onclick: () => e.scrollBy({ top: e.clientHeight * .7, behavior: 'smooth' }) }); b.setAttribute('aria-label', 'Xem tiếp'); e.append(b);
+  const f = () => { b.style.visibility = e.scrollHeight - e.clientHeight - e.scrollTop > 20 ? '' : 'hidden' }; e.onscroll = f; f();
+}
+function boot(title, about, width, v) {
+  view = v; const q = new URLSearchParams(location.search), t = q.get('t') || 'dark'; document.documentElement.dataset.t = t; if (q.has('bare')) document.body.classList.add('bare');
+  document.body.insertAdjacentHTML('beforeend', `<header class="top" style="max-width:${width}px"><h1>${title}</h1><p>${about}</p><div class="ctl">${[['ok', 'Bình thường'], ['off', 'Đang tắt'], ['empty', 'Chưa theo dõi gì'], ['loading', 'Đang tải'], ['old', 'Mất mạng']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}<i></i>${[['dark', 'Tối'], ['light', 'Sáng']].map(([k, n]) => `<button data-th="${k}" aria-pressed="${k === t}">${n}</button>`).join('')}</div></header><main></main>`);
+  root = document.querySelector('main'); setState(q.get('s') || 'ok'); draw();
+  setTimeout(() => (q.get('click') || '').split(',').filter(Boolean).forEach(k => root.querySelector(`[data-k="${CSS.escape(k)}"]`)?.click()));   // ?click=…: a state reached by pressing, for screenshots
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-st],[data-th],[data-act]'); if (!b || b.tagName === 'FORM') return;
+    if (b.dataset.st) setState(b.dataset.st); else if (b.dataset.th) { document.documentElement.dataset.t = b.dataset.th; document.querySelectorAll('[data-th]').forEach(x => x.setAttribute('aria-pressed', x === b)) }
+    else { if (b.tagName === 'A') e.preventDefault(); ({ ...ACT, ...window.MORE })[b.dataset.act](b) } draw();
+  });
+  document.addEventListener('submit', e => { e.preventDefault(); const i = e.target.querySelector('input'); (window.onSubmit || addTopic)(i.value); draw() });
+}
+</script><script>
+const V = { a: null, b: 'sky', bf: null, c: null };
+const it = (h, top, k) => `<button class="it" data-act="read" data-src="${esc(h.s)}" data-k="${k}"><small>${top}</small><b>${esc(h.t)}</b></button>`;
+const off = () => S.st === 'off', wet = () => isOld() ? '' : 'Mưa lúc 17\u00a0giờ';
+const news = k => N.slice(0, 5).map((h, i) => it(h, `${h.s} · ${agoS(h.m)}`, k + i)).join('');
+const of = (f, k) => f.list.slice(0, 4).map((h, i) => it(h, `${h.s} · ${agoS(h.m)}`, k + i)).join('');
+const old = () => isOld() ? `<p class="st">Mất mạng · 09:12 <button data-act="retry">Thử lại</button></p>` : '';
+// The chance of rain as one soft hill; only the hours that matter are named.
+function hill(w, h) {
+  const p = W.hours.map(([, , r], i) => [i * w / 7, h - r / 100 * h]); let d = `M${p[0]}`;
+  for (let i = 1; i < 8; i++) { const m = (p[i - 1][0] + p[i][0]) / 2; d += `C${m} ${p[i - 1][1]} ${m} ${p[i][1]} ${p[i]}` }
+  return `<svg class="cv" viewBox="0 0 ${w} ${h}" role="img" aria-label="Khả năng mưa, cao nhất 80% lúc 18 giờ"><defs><linearGradient id="hl" x2="0" y2="1"><stop stop-color="var(--rain)" stop-opacity=".38"/><stop offset="1" stop-color="var(--rain)" stop-opacity="0"/></linearGradient></defs><path d="${d}V${h}H0z" fill="url(#hl)"/><path d="${d}" fill="none" stroke="var(--rain)" stroke-width="1.500"/></svg><div class="ax"><span>14h</span><span style="position:absolute;left:42.9%;transform:translateX(-50%)">17h</span><span>21h</span></div>`;
+}
+const tabs = on => `<div class="tabs"><button>Hỏi AI</button><button>Nhắn tin</button><button aria-selected="true">Bản tin${on && unread() ? '<i class="dot" aria-label="có tin mới"></i>' : ''}</button><button class="ib" aria-label="Đóng">${ic('x')}</button></div>`;
+const askOn = () => `<div class="pg" style="justify-content:center;gap:4px">${Object.entries(TOLD).map(([k, [n, p]]) => `<div style="display:flex;align-items:center;gap:12px;padding:14px 0"><div style="flex:1"><span style="font-size:17px">${n}</span><p class="q" style="font-size:12px">${p}</p></div><button class="sw" role="switch" aria-checked="false" aria-label="${n}" data-act="on" data-v="${k}"></button></div>`).join('')}</div>`;
+const back = (t, k, v) => `<button class="go bk" data-act="v" data-v="${k}:${v}"><span style="transform:rotate(180deg);display:grid">${ic('right')}</span>${t}</button>`;
+function A() {
+  if (off()) return askOn();
+  if (V.a === 'news') return `<div class="pg">${back('Tin mới', 'a', '')}<div class="its">${news('an')}</div></div>`;
+  if (V.a === 'follow') return `<div class="pg">${back('Theo dõi', 'a', '')}${S.follows.map(f => `<button class="fl" data-act="v" data-v="a:${esc(f.name)}">${f.fresh ? '<i class="dot"></i>' : ''}${esc(f.name)}<small>${agoS(f.list[0].m)}</small></button>`).join('')}<div class="foot"><button class="go" data-act="none">${ic('plus')}Thêm</button></div></div>`;
+  const f = S.follows.find(f => f.name === V.a); if (f) return `<div class="pg">${back(esc(f.name), 'a', 'follow')}<div class="its">${of(f, 'af')}</div><div class="foot"><button class="go" data-act="none">Bỏ theo dõi</button></div></div>`;
+  return `<div class="pg"><div class="hd"><em class="big">${W.temp}°</em>${wx(W.kind, 76)}</div>${old() || `<p class="line">${wet()}</p>`}${hill(360, 40)}<div class="its" style="margin-top:38px">${S.follows.filter(f => f.fresh).map((f, i) => it(f.list[0], f.name, 'ax' + i)).join('')}</div><div class="foot"><button class="go" data-act="v" data-v="a:news">Tin mới ${ic('right')}</button><button class="go" data-act="v" data-v="a:follow">Theo dõi ${ic('right')}</button></div></div>`;
+}
+function B() {
+  if (off()) return askOn(); const f = S.follows.find(f => f.name === V.bf);
+  const p = V.b === 'sky' ? `<div class="pg ctr" style="padding-bottom:0">${wx(W.kind, 128)}<em class="big" style="margin-top:4px;padding-left:.2em">${W.temp}°</em>${old() || `<p class="line">${wet()}</p>`}<div class="dys">${W.days.map(d => `<div><span>${d[0]}</span> ${d[3]}°</div>`).join('')}</div></div>`
+    : V.b === 'news' ? `<div class="pg" style="padding-bottom:0"><div class="its">${news('bn')}</div></div>`
+    : f ? `<div class="pg" style="padding-bottom:0">${back(esc(f.name), 'bf', '')}<div class="its">${of(f, 'bf')}</div></div>`
+    : `<div class="pg" style="padding-bottom:0">${S.follows.map(f => `<button class="fl" data-act="v" data-v="bf:${esc(f.name)}">${f.fresh ? '<i class="dot"></i>' : ''}${esc(f.name)}<small>${agoS(f.list[0].m)}</small></button>`).join('')}<button class="go" style="margin-top:12px" data-act="none">${ic('plus')}Thêm</button></div>`;
+  return p + `<div class="nav" style="padding:12px 0 18px">${[['sky', 'Trời'], ['news', 'Tin'], ['follow', 'Theo dõi']].map(([k, n]) => `<button data-act="v" data-v="b:${k}" data-k="b-${k}" aria-pressed="${V.b === k}">${n}${k === 'follow' && unread() ? '<i class="dot"></i>' : ''}</button>`).join('')}</div>`;
+}
+function C() {
+  if (off()) return askOn();
+  const top = S.follows.find(f => f.fresh), row = (k, l, m, b) => `<div><button class="rw" data-act="v" data-v="c:${V.c === k ? '' : k}" data-k="c-${k}" aria-expanded="${V.c === k}">${l}<span>${m}</span>${k === 'follow' && top ? '<i class="dot"></i>' : `<svg class="i sm" viewBox="0 0 16 16" aria-hidden="true">${P[V.c === k ? 'up' : 'down'].replace(P.up, '<path d="M4 10l4-4 4 4"/>')}</svg>`}</button>${V.c === k ? `<div class="in">${b}</div>` : ''}</div>`;
+  return row('sky', wx(W.kind, 34), `<em>${W.temp}°</em>&ensp;${isOld() ? '<span style="color:var(--warn)">lúc 09:12</span>' : wet()}`, hill(260, 34) + `<div class="dys" style="margin-top:16px;gap:24px">${W.days.map(d => `<div><span>${d[1]}</span> ${d[3]}°</div>`).join('')}</div>`)
+    + row('news', ic('news'), esc(N[0].t), `<div class="its">${N.slice(1, 5).map((h, i) => it(h, h.s, 'cn' + i)).join('')}</div>`)
+    + row('follow', ic('word'), top ? `${esc(top.name)} có tin mới` : 'Chưa có gì mới', `<div class="its">${S.follows.map((f, i) => it(f.list[0], f.name, 'cf' + i)).join('')}</div>`);
+}
+window.MORE = { v(b) { const i = b.dataset.v.indexOf(':'); V[b.dataset.v.slice(0, i)] = b.dataset.v.slice(i + 1) || null } };
+boot('Bản thoáng: ba mức', 'Chi tiết chỉ hiện khi bấm. Chấm nhỏ là có tin mới.', 900, () => `<div class="set"><section><h2>1. Một màn, chỉ điều cần biết</h2><p>Trời và tin mới của mục theo dõi. Còn lại sau hai nút dưới.</p><div class="win pop">${tabs(1)}${A()}</div></section><section><h2>2. Mỗi lần một thứ</h2><p>Trời, Tin, Theo dõi là ba màn riêng.</p><div class="win pop">${tabs(0)}${B()}</div></section><section><h2>3. Ba dòng</h2><p>Bảng nhỏ cạnh buddy, bấm dòng nào mở dòng đó.</p><div class="win mini">${C()}</div></section></div>`);
+</script></body></html>

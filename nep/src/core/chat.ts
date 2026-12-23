@@ -6,6 +6,7 @@
 // the change for the button. Dev Buddy shows the button; the change happens only when the person presses it,
 // and it is worked out again then, on the document as it is at that moment.
 
+import { cleanStatement, mondayFirst } from '../copy/format';
 import { anchorLabel } from '../domain/anchors';
 import * as commands from '../domain/commands';
 import { DomainError } from '../domain/errors';
@@ -62,7 +63,7 @@ function scheduleWords(s: Schedule, lang: Lang): string {
     case 'daily': return T(lang, 'mỗi ngày', 'every day');
     case 'weekdays': return T(lang, 'T2–T6', 'weekdays');
     case 'weekends': return T(lang, 'T7, CN', 'weekends');
-    case 'custom': return s.days.map((d) => (lang === 'vi' ? VI_DAYS[d] : Object.keys(DAY_NAMES)[d])).join(', ');
+    case 'custom': return mondayFirst(s.days).map((d) => (lang === 'vi' ? VI_DAYS[d] : Object.keys(DAY_NAMES)[d])).join(', ');
   }
 }
 
@@ -95,7 +96,7 @@ function findEntry(data: AppData, words: string): ScorecardEntry | undefined {
 }
 
 function findIdentity(data: AppData, words: string): Id | undefined {
-  const w = words.replace(/^tôi là người\s+/iu, '');
+  const w = cleanStatement(words);
   return Object.values(data.identities).find((i) => !i.archivedAt && (i.id === words || sameText(i.statement, w)))?.id;
 }
 
@@ -185,7 +186,7 @@ export function plan(data: AppData, offer: Fields, ctx: Ctx, lang: Lang): Planne
       return { title: T(lang, `Làm ${named(h)} sau “${text(offer, 'after')}”`, `Do ${named(h)} after “${text(offer, 'after')}”`), steps };
     }
     case 'identity': {
-      const statement = text(offer, 'statement', 120).replace(/^tôi là người\s+/iu, '');
+      const statement = cleanStatement(text(offer, 'statement', 120));
       return { title: T(lang, `Thêm “Tôi là người ${statement}”`, `Add “I am someone who… ${statement}”`), steps: [step(commands.upsertIdentity, { statement }, ctx)] };
     }
     case 'new': {
@@ -201,7 +202,7 @@ export function plan(data: AppData, offer: Fields, ctx: Ctx, lang: Lang): Planne
       const draft: HabitDraft = {
         mode: 'create',
         anchor,
-        identity: existing ? { existingId: existing } : { statement: identityWords.replace(/^tôi là người\s+/iu, '') },
+        identity: existing ? { existingId: existing } : { statement: cleanStatement(identityWords) },
         behavior,
         twoMinute: tiny,
         location,

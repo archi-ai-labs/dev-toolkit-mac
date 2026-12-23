@@ -4,6 +4,9 @@
 use crate::json::{self, Value};
 use std::path::{Path, PathBuf};
 
+/// The `anthropic-version` header of a provider that names none.
+pub const ANTHROPIC_VERSION: &str = "2026-10-21";
+
 pub const CAPABILITIES: [&str; 3] = ["language", "image", "video"];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -54,7 +57,7 @@ pub fn builtin() -> Vec<Provider> {
         models,
     };
     let mut claude = p("claude", "key", "anthropic", "https://api.anthropic.com", Some("ANTHROPIC_API_KEY"), vec![model("claude-haiku-5-5")]);
-    claude.api_version = Some("2026-10-21".into());
+    claude.api_version = Some(ANTHROPIC_VERSION.into());
     let mut local = p("local", "local", "openai", "http://127.0.0.1:11434/v1", None, vec![]);
     local.passthrough = true;
     vec![
@@ -533,13 +536,14 @@ mod tests {
         for p in builtin() {
             let mut words = vec![p.id.clone(), p.mode.clone(), p.adapter.clone(), p.base_url.clone()];
             words.extend(p.api_key_env.clone());
-            words.extend(p.api_version.clone());
             words.extend(p.models.iter().flat_map(|m| [m.id.clone(), m.upstream.clone()]));
             for w in words {
                 assert!(block.contains(&quoted(&w)), "catalog.js BUILTIN has no {w}");
             }
             expected += 1 + p.models.len();
         }
+        assert!(block.contains("apiVersion: ANTHROPIC_VERSION") && js.contains(&format!("export const ANTHROPIC_VERSION = '{ANTHROPIC_VERSION}'")),
+            "catalog.js has another ANTHROPIC_VERSION");
         // Every provider and model in Node's list is one of ours: count the `id:` lines.
         assert_eq!(block.matches(" id: '").count(), expected, "catalog.js BUILTIN has a provider or model Rust lacks");
     }

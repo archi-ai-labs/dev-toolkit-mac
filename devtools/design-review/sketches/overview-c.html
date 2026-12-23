@@ -1,0 +1,12 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tổng quan C</title>
+<link rel="stylesheet" href="overview-tokens.css"><link rel="stylesheet" href="overview-common.css"><style>
+.nx{display:flex;align-items:center;gap:14px;margin:0 2px 14px}.nx p{margin:0;flex:1;font-size:18px;font-weight:600;letter-spacing:-.01em;line-height:1.3}.nx p span{display:block;font-size:12.5px;font-weight:400;letter-spacing:0;color:var(--mute)}
+.b.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600;min-height:32px;padding:4px 14px}
+.td{grid-column:span 2;grid-row:span 2}.tl{list-style:none;margin:6px 0 0;padding:0}.tl li{position:relative;display:flex;align-items:center;gap:10px;height:34px}
+.tl button{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--mute);background:none;display:grid;place-items:center;cursor:pointer;color:transparent}.tl [aria-pressed=true]{border-color:var(--ok);color:var(--ok)}.tl svg{width:13px;height:13px}
+.tl span{flex:1}.tl time{color:var(--mute);font-size:12px}.tl .dn{color:var(--mute)}
+.e{margin:auto;text-align:center;color:var(--mute)}
+</style></head><body><script src="overview-common.js"></script><script src="overview-tiles.js"></script><script>
+boot('C. Mỗi ô một hình', 'Bản đơn giản nhất. Bố cục giữ như bây giờ; mỗi thanh xám đổi thành hình của chính chỉ số đó. Thêm một dòng trên cùng nói giờ nên làm gì.', d => { const n = next(d), h = habits();
+  return `<div class="nx"><p>${n.big}<span>${n.why}</span></p><button type="button" class="b pri"${n.id ? ` data-mark="${n.id}"` : ''}>${n.btn}</button></div><div class="g"><section class="t td" aria-label="Hôm nay"><div class="n">${ic('check')}Hôm nay<em>${h.length ? `${h.filter(x => x.done).length}/${h.length}` : ''}</em></div>${h.length ? `<ul class="tl">${h.map(x => `<li><button type="button" data-mark="${x.id}" aria-pressed="${x.done}" aria-label="Đánh dấu xong ${x.text}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.600" aria-hidden="true"><path d="${P.check}"/></svg></button><span class="${x.done ? 'dn' : ''}">${x.text}</span><time>${T(x.at)}</time></li>`).join('')}</ul>` : '<p class="e">Chưa có thói quen nào</p>'}</section>${['quota', 'sess', 'cpu', 'ram', 'ports', 'health', 'disk', 'net'].map(k => TL[k](d)).join('')}</div>` });
+</script></body></html>

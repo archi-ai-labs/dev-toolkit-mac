@@ -65,6 +65,8 @@ describe('offers', () => {
     expect(habitByText(cleared.data, 'Mở sách, đọc 1 trang').timeMin).toBeUndefined();
     const days = offer(demo(), { do: 'schedule', habit: 'Mở sách, đọc 1 trang', days: 'mon,wed,fri' });
     expect(days.title).toBe('Làm “Mở sách, đọc 1 trang” T2, T4, T6');
+    const sunday = offer(demo(), { do: 'schedule', habit: 'Mở sách, đọc 1 trang', days: 'sun,tue' });
+    expect(sunday.title).toBe('Làm “Mở sách, đọc 1 trang” T3, CN');
     expect(offer(demo(), { do: 'time', habit: 'Mở sách, đọc 1 trang', at: '25:00' })).toMatchObject({ ok: false, code: 'INVALID_INPUT' });
   });
 
@@ -86,6 +88,10 @@ describe('offers', () => {
     expect(r.data.progress.onboardingStep).toBe('done');
   });
 
+  it('drops a decomposed "Tôi là người" too', () => {
+    const r = offer(empty(), { do: 'identity', statement: 'Tôi là người khỏe mạnh'.normalize('NFD') });
+    expect(Object.values(r.data.identities as Record<string, any>)[0].statement).toBe('khỏe mạnh');
+  });
   it('adds a habit to an identity that exists, after an entry that exists', () => {
     const r = offer(demo(), { do: 'new', identity: 'đọc sách', text: 'Đọc 1 câu', after: 'Pha cà phê', where: 'bàn ăn' });
     expect(r.ok).toBe(true);

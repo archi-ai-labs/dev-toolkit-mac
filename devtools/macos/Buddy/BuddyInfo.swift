@@ -14,10 +14,12 @@ struct BuddyReading: Equatable {
     var quota: String?, quotaFresh = true, quotaShort = false
     /// Claude sessions that finished their turn and wait for the person.
     var waiting: Int?
+    /// Outside, when that part is on (BuddyOutside.swift).
+    var weather: Weather?
 }
 
 enum InfoItem: String, CaseIterable {
-    case clock, cpu, ram, battery, network, disk, quota, sessions
+    case clock, cpu, ram, battery, network, disk, quota, sessions, weather
     static let most = 4
     static let usual: [InfoItem] = [.clock, .cpu, .ram]
 
@@ -31,8 +33,11 @@ enum InfoItem: String, CaseIterable {
         case .disk: L("Free disk space", "Ổ đĩa còn trống")
         case .quota: L("Claude quota (5 hours · 7 days)", "Hạn mức Claude (5 giờ · 7 ngày)")
         case .sessions: L("Claude sessions waiting for you", "Phiên Claude chờ bạn")
+        case .weather: L("Weather (from Open-Meteo)", "Thời tiết (lấy từ Open-Meteo)")
         }
     }
+
+    var short: String { self == .weather ? L("Weather", "Thời tiết") : name }
 
     /// The rows that can be set to show only when their number is high.
     static let canWait: [InfoItem] = [.cpu, .ram, .battery, .disk, .quota]
@@ -69,50 +74,81 @@ struct InfoRow: Equatable, Identifiable {
     var tone = Tone.normal
     /// Past the warning line into real trouble: the row pulses faster.
     var urgent = false
+    /// What is wrong, in words: a colour alone does not say it.
+    var trouble: InfoAlarm.Trouble?
     var id: InfoItem { item }
 
     static func rows(_ items: [InfoItem], _ r: BuddyReading, now: Date, calendar: Calendar = .current) -> [InfoRow] {
         func percent(_ v: Double?) -> String { v.map { Fmt.percent($0) } ?? "—" }
         func part(_ v: Double?) -> Double? { v.map { min(max($0 / 100, 0), 1) } }
-        return items.map { item in
+        func plain(_ item: InfoItem) -> InfoRow {
             switch item {
             case .clock:
                 let c = calendar.dateComponents([.hour, .minute, .day, .month, .weekday], from: now), d = (c.weekday ?? 1) - 1
                 let day = L(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d], ["CN", "Th 2", "Th 3", "Th 4", "Th 5", "Th 6", "Th 7"][d])
                 return InfoRow(item: item, label: day + String(format: " %02d/%02d", c.day ?? 0, c.month ?? 0), value: String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0))
-            case .cpu: return InfoRow(item: item, label: "CPU", value: percent(r.cpu), share: part(r.cpu), tone: r.cpu == nil ? .dim : r.cpu! >= InfoAlarm.cpu ? .warn : .normal,
+            case .cpu: return InfoRow(item: item, label: "CPU", value: percent(r.cpu), share: part(r.cpu), tone: r.cpu == nil ? .dim : .normal,
                                       urgent: (r.cpu ?? 0) >= InfoAlarm.cpuUrgent)
-            case .ram: return InfoRow(item: item, label: "RAM", value: percent(r.ram), share: part(r.ram), tone: r.ram == nil ? .dim : r.pressure >= 2 || r.ram! >= InfoAlarm.ram ? .warn : .normal,
+            case .ram: return InfoRow(item: item, label: "RAM", value: percent(r.ram), share: part(r.ram), tone: r.ram == nil ? .dim : .normal,
                                       urgent: r.ram != nil && r.pressure >= 4)
             case .battery:
-                // The same 20% at which macOS warns.
                 return InfoRow(item: item, label: r.onAC && r.battery != nil ? L("Battery, plugged in", "Pin, cắm sạc") : L("Battery", "Pin"), value: r.battery.map { "\($0)%" } ?? "—",
-                               share: r.battery.map { Double($0) / 100 }, tone: r.battery == nil ? .dim : !r.onAC && r.battery! <= 20 ? .warn : .normal,
+                               share: r.battery.map { Double($0) / 100 }, tone: r.battery == nil ? .dim : .normal,
                                urgent: !r.onAC && (r.battery ?? 100) <= InfoAlarm.batteryUrgent)
             case .network:
-                return InfoRow(item: item, label: L("Network", "Mạng"), value: r.down.map { "↓ " + Fmt.rate($0) } ?? "—", more: r.up.map { "↑ " + Fmt.rate($0) }, tone: r.down == nil ? .dim : .normal)
-            case .disk: return InfoRow(item: item, label: L("Disk free", "Ổ đĩa trống"), value: r.diskFree.map { Fmt.bytes($0) } ?? "—",
-                                       tone: r.diskFree == nil ? .dim : r.diskFree! < InfoAlarm.disk ? .warn : .normal, urgent: (r.diskFree ?? .infinity) < InfoAlarm.diskUrgent)
-            case .quota: return InfoRow(item: item, label: "Claude", value: r.quota ?? "—", tone: r.quota == nil || !r.quotaFresh ? .dim : r.quotaShort ? .warn : .normal)
+                return InfoRow(item: item, label: L("Network", "Mạng"), value: r.down.map { "↓ " + MacFacts.rate($0) } ?? "—", more: r.up.map { "↑ " + MacFacts.rate($0) }, tone: r.down == nil ? .dim : .normal)
+            case .disk: return InfoRow(item: item, label: L("Disk free", "Ổ đĩa trống"), value: r.diskFree.map { MacFacts.bytes($0) } ?? "—",
+                                       tone: r.diskFree == nil ? .dim : .normal, urgent: (r.diskFree ?? .infinity) < InfoAlarm.diskUrgent)
+            case .quota: return InfoRow(item: item, label: "Claude", value: r.quota ?? "—", tone: r.quota == nil || !r.quotaFresh ? .dim : .normal)
             case .sessions: return InfoRow(item: item, label: L("Waiting for you", "Phiên chờ bạn"), value: r.waiting.map(String.init) ?? "—", tone: r.waiting == nil ? .dim : r.waiting! > 0 ? .warn : .normal)
+            case .weather:
+                // An old number says so by being grey.
+                return InfoRow(item: item, label: r.weather?.city.name ?? item.short, value: r.weather.map { Weather.degrees($0.temp) } ?? "—",
+                               more: r.weather?.today.rain.map { L("rain \($0)%", "mưa \($0)%") }, tone: r.weather?.old(now.timeIntervalSince1970) ?? true ? .dim : .normal)
             }
+        }
+        return items.map { item in
+            var row = plain(item)
+            row.trouble = InfoAlarm.trouble(item, r)
+            if row.trouble != nil { row.tone = .warn }
+            return row
         }
     }
 }
 
-/// "Only when high": what is wrong in a reading. Pure. Tested in Tests/Buddy.
+/// What is wrong in a reading, and what to do about it. The strip, the cards and "only when high" all ask here. Pure. Tested in Tests/Buddy.
 enum InfoAlarm {
-    static let cpu = 80.0, ram = 90.0, battery = 20, disk = 10e9
+    struct Trouble: Equatable { var word: String, advice: String }
+
+    static let cpu = 80.0, battery = 20, disk = 10e9
     /// Past these the row pulses fast: the Mac is close to stalling, dying or running out of room.
     static let cpuUrgent = 95.0, batteryUrgent = 5, diskUrgent = 2e9
-    static func items(_ r: BuddyReading) -> Set<InfoItem> {
-        var out: Set<InfoItem> = []
-        if let c = r.cpu, c >= cpu { out.insert(.cpu) }
-        if r.pressure >= 2 || (r.ram ?? 0) >= ram { out.insert(.ram) }
-        if let b = r.battery, !r.onAC, b <= battery { out.insert(.battery) }
-        if let d = r.diskFree, d < disk { out.insert(.disk) }
-        if r.quotaFresh, r.quotaShort { out.insert(.quota) }
-        return out
+
+    static func items(_ r: BuddyReading) -> Set<InfoItem> { Set(InfoItem.canWait.filter { trouble($0, r) != nil }) }
+
+    static func trouble(_ item: InfoItem, _ r: BuddyReading) -> Trouble? {
+        switch item {
+        case .cpu:
+            guard let c = r.cpu, c >= cpu else { return nil }
+            return Trouble(word: L("Busy", "Bận"), advice: L("An app is working hard. The Mac may feel slow.", "Có app đang chạy nặng. Máy có thể chậm."))
+        case .ram:
+            // macOS's verdict, not the percentage: it fills memory on purpose, so 90% in use can be fine.
+            guard r.pressure >= 2 else { return nil }
+            return r.pressure >= 4
+                ? Trouble(word: L("Almost full", "Sắp đầy"), advice: L("The Mac may freeze. Close a large app now.", "Máy có thể bị đứng. Đóng ngay một app nặng."))
+                : Trouble(word: L("Tight", "Căng"), advice: L("Memory is short. Close apps you are not using.", "Máy đang thiếu bộ nhớ. Đóng app không dùng."))
+        case .battery:
+            // The same 20% at which macOS warns.
+            guard let b = r.battery, !r.onAC, b <= battery else { return nil }
+            return Trouble(word: L("Low", "Yếu"), advice: L("Plug the Mac in.", "Cắm sạc cho máy."))
+        case .disk:
+            guard let d = r.diskFree, d < disk else { return nil }
+            return Trouble(word: L("Low", "Sắp hết"), advice: L("Delete large files or empty the Trash.", "Xoá file lớn hoặc dọn Thùng rác."))
+        case .quota:
+            guard r.quotaFresh, r.quotaShort else { return nil }
+            return Trouble(word: L("Runs out early", "Hết sớm"), advice: L("At this pace it ends before the week does.", "Cứ đà này sẽ hết trước cuối tuần."))
+        case .clock, .network, .sessions, .weather: return nil
+        }
     }
 }
 
@@ -152,6 +188,17 @@ enum BesidePlace {
         let near = strip.flatMap { $0.minY < y + s.height && $0.maxY > y ? $0 : nil }
         let left = min(b.minX, near?.minX ?? b.minX) - s.width - 4, x = left >= area.minX + 8 ? left : max(b.maxX, near?.maxX ?? b.maxX) + 4
         return (CGRect(x: x, y: y, width: s.width, height: s.height), nil)
+    }
+    /// Where a card goes when other windows already stand by the buddy: `at` when that is free, else over, under, left or
+    /// right of the one in the way, the nearest that fits.
+    static func clear(_ s: CGSize, at: CGPoint, of others: [CGRect], area: CGRect) -> CGPoint {
+        func free(_ p: CGPoint) -> Bool { let r = CGRect(origin: p, size: s); return area.contains(r) && !others.contains { $0.intersects(r) } }
+        if free(at) { return at }
+        let spots = others.flatMap { o in
+            [CGPoint(x: at.x, y: o.maxY + 8), CGPoint(x: at.x, y: o.minY - s.height - 8), CGPoint(x: o.minX - s.width - 8, y: at.y), CGPoint(x: o.maxX + 8, y: at.y)]
+                .map { CGPoint(x: clamp($0.x, area.minX + 8, area.maxX - s.width - 8), y: clamp($0.y, area.minY + 8, area.maxY - s.height - 8)) }
+        }
+        return spots.filter(free).min { hypot($0.x - at.x, $0.y - at.y) < hypot($1.x - at.x, $1.y - at.y) } ?? at
     }
     /// Left of the buddy and of its strip, or right of them when there is no room.
     static func chat(_ s: CGSize, buddy b: CGRect, strip: CGRect?, area: CGRect) -> CGPoint {

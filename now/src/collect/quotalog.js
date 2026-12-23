@@ -32,18 +32,9 @@
  */
 
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import { QUOTA_CYCLES_KEEP, QUOTA_LOG } from '../config.js';
-
-/**
- * Theo tới ngần này phần cửa sổ thì coi như đỉnh đã chắc.
- *
- * 0,9 chứ không phải 1: nhịp lấy số là 2 phút, nên lượt cuối của một cửa sổ 5 giờ luôn
- * cách mốc reset tới 2 phút (~0,7%), và đòi đúng 1 là đánh dấu MỌI chu kỳ là thiếu. Chừa
- * 10% cũng ôm được cả trường hợp đóng laptop mười lăm phút trước reset — quãng đó gần như
- * chắc chắn không tiêu thêm gì, vì đang không ngồi máy.
- */
-const WATCHED_ENOUGH = 0.9;
+import { writeAtomic } from '../lib/atomic.js';
+import { WATCHED_ENOUGH, coverageOf } from '../lib/cycles.js';
 
 /**
  * Độ hạt của khoá chu kỳ. Đây là chỗ **bắt buộc**, không phải một sự cẩn thận thêm.
@@ -346,8 +337,6 @@ export function bumpCycles(cycles, q, now = Date.now()) {
   );
 }
 
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-
 /**
  * Chu kỳ ĐÃ CHỐT, kèm phần bỏ phí và độ phủ.
  *
@@ -364,18 +353,13 @@ export function cyclesOf(cycles, now = Date.now()) {
     // AG một tuần là chân trời tụt lại sau `now`, và lúc ấy nó sẽ trưng ra một con số "bỏ
     // phí" cho một chu kỳ chưa từng tồn tại.
     if (c.rolling) continue;
-    // Độ phủ suy từ MỐC THỜI GIAN, không lấy `elapsedFrac` của lượt đọc: `elapsedFrac`
-    // tính theo `now`, nên một chu kỳ chỉ được nhìn mười phút đầu vẫn ra 1 sau khi nó đã
-    // trôi qua — tức là tự nhận đã theo trọn, đúng ngược sự thật.
-    const watchedTo = c.windowMs ? clamp01((c.windowMs - (c.resetsAt - c.lastAt)) / c.windowMs) : null;
     rows.push({
       kind: c.kind,
       resetsAt: c.resetsAt,
       used: c.peak,
       waste: 100 - c.peak,
       samples: c.samples,
-      watchedTo,
-      partial: watchedTo == null || watchedTo < WATCHED_ENOUGH,
+      ...coverageOf(c),
     });
   }
   rows.sort((a, b) => a.resetsAt - b.resetsAt);
@@ -448,22 +432,6 @@ export function packCycles(cycles, now) {
 }
 
 /**
- * Tên file tạm, RIÊNG cho từng lượt ghi.
- *
- * `writeCycles` được gọi từ một đường ghi không await (`trackQuota` ở cuối file này và
- * `makeTracker` trong `collect/cycletrack.js`), nên hai lượt ghi cùng một sổ có thể chồng
- * lên nhau. Nếu cả hai dùng chung một tên tạm thì lượt sau `rename` vào cái file mà lượt
- * trước vừa dời đi, và nó ném `ENOENT`. Ngoài đời hai lượt ghi cách nhau 5 phút nên hầu như
- * không đụng, còn test gọi chúng nối đuôi trong cùng một tick nên hỏng thấy rõ.
- *
- * `process.pid` tách hai tiến trình cùng mở một sổ, còn bộ đếm tách hai lượt ghi trong cùng
- * một tiến trình vì chúng chung pid. `collect/hosts.js` và `collect/cursor.js` đặt tên theo
- * cùng lối này; chúng không cần bộ đếm vì đường ghi của chúng có await.
- */
-let tmpSeq = 0;
-export const cyclesTmpPath = (file) => `${file}.${process.pid}.${(tmpSeq += 1)}`;
-
-/**
  * Ghi tạm rồi đổi tên — cùng khuôn với `writeRollup`, cùng lý do.
  *
  * Gộp cửa sổ lăn chạy ở ĐÂY chứ không chỉ ở `readCycles`. Sổ chỉ lành lúc mở nghĩa là một
@@ -487,17 +455,7 @@ export async function writeCycles(cycles, file = QUOTA_LOG, now = Date.now()) {
   if (merged) console.log(`quotalog: ${file} — gộp ${merged} bản ghi của cửa sổ lăn (${cycles.size} → ${healed.size})`);
   const trimmed = trimCycles(healed, QUOTA_CYCLES_KEEP, now);
   const body = { version: LOG_VERSION, updatedAt: now, cycles: packCycles(trimmed, now) };
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = cyclesTmpPath(file);
-  try {
-    await fs.writeFile(tmp, JSON.stringify(body, null, 1));
-    await fs.rename(tmp, file);
-  } catch (err) {
-    // Tên tạm là duy nhất nên nó không còn được lượt ghi sau đè lên. Không dọn ở đây thì
-    // mỗi lượt ghi hỏng để lại một file rác nằm cạnh sổ vĩnh viễn.
-    await fs.rm(tmp, { force: true }).catch(() => {});
-    throw err; // chỗ gọi cần lỗi này để đặt `writeError` hoặc in ra log
-  }
+  await writeAtomic(file, JSON.stringify(body, null, 1)); // chỗ gọi cần lỗi của nó để đặt `writeError` hoặc in ra log
   return trimmed;
 }
 

@@ -762,7 +762,7 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
     { id: 'groq', baseUrl: `${base}/groq/v1` },
     { id: 'claude', plugged: false },
   ] });
-  const memory = new Map([['openrouter', 'sk-live-or']]);
+  const memory = new Map([['openrouter', { apiKey: 'sk-live-or', baseUrl: `${base}/v1` }]]);
   const server = await gateway(createHandler({ load: () => catalog, memory, env: {} }));
   try {
     const r = await call(server, 'GET', '/api/ai/live');

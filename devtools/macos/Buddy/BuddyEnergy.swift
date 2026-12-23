@@ -36,7 +36,7 @@ enum BuddyCue: String, CaseIterable {
     // Something needs you.
     case session, memory, battery, port
     // Tips.
-    case quota, health, rest, clipboard, stretch
+    case quota, health, rest, clipboard, stretch, rain, follow
     // No words: the face and where it stands.
     case macMood, dayHat, stroll, perch
 
@@ -45,7 +45,7 @@ enum BuddyCue: String, CaseIterable {
         switch self {
         case .done, .reminder, .focusEnd, .dropped, .petted: .asked
         case .session, .memory, .battery, .port: .needsYou
-        case .quota, .health, .rest, .clipboard, .stretch: .tip
+        case .quota, .health, .rest, .clipboard, .stretch, .rain, .follow: .tip
         case .macMood, .dayHat, .stroll, .perch: .wordless
         }
     }
@@ -53,7 +53,7 @@ enum BuddyCue: String, CaseIterable {
     var from: BuddyEnergy {
         switch self {
         case .done, .reminder, .focusEnd, .dropped, .petted, .session, .memory, .battery, .port: .quiet
-        case .quota, .health, .rest, .clipboard, .stretch, .macMood, .dayHat: .balanced
+        case .quota, .health, .rest, .clipboard, .stretch, .rain, .follow, .macMood, .dayHat: .balanced
         case .stroll, .perch: .lively
         }
     }
@@ -77,6 +77,8 @@ enum BuddyCue: String, CaseIterable {
         case .rest: L("Breaks", "Nghỉ giải lao")
         case .clipboard: L("What you copy", "Thứ bạn vừa chép")
         case .stretch: L("Pull-ups and water after long work", "Hít xà, uống nước khi làm lâu")
+        case .rain: L("Rain on its way", "Sắp có mưa")
+        case .follow: L("News in what you follow", "Tin mới ở mục theo dõi")
         case .macMood: L("Face follows the Mac", "Nét mặt theo tình trạng máy")
         case .dayHat: L("Holiday hats", "Mũ ngày lễ")
         case .stroll: L("Strolls", "Đi dạo")
@@ -153,6 +155,10 @@ struct BuddyManners: Equatable {
         }
     }
 
+    /// You asked for quiet, are focusing, or others may be looking: a ping or a call from another buddy leaves a mark
+    /// and makes no sound (BuddyCalls).
+    func hushed(_ m: BuddyMoment) -> Bool { level == .quiet || snoozed > m.now || focus > m.now || m.presenting }
+
     /// It was said. Only words count against the gap and the budget; a face or a small sign does not.
     mutating func said(_ c: BuddyCue, _ form: Form, now: Double) {
         guard form == .bubble else { return }
@@ -213,7 +219,7 @@ struct BuddyHerald {
     private(set) var queue: [Pending] = []
     static let most = 6
     /// Kept this long and then dropped: news of a finished command or a port is old after a while. Reminders wait.
-    static func keeps(_ c: BuddyCue) -> Double { c == .reminder || c == .focusEnd ? .infinity : c == .done ? 1800 : 600 }
+    static func keeps(_ c: BuddyCue) -> Double { c == .reminder || c == .focusEnd ? .infinity : c == .done ? 1800 : c == .rain ? 7200 : c == .follow ? 12 * 3600 : 600 }
 
     init(manners: BuddyManners, news: BuddyNews) { self.manners = manners; self.news = news }
 

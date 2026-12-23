@@ -315,8 +315,3 @@
   color: var(--color-violet);
   text-decoration: none;
 }
-
-.footer {
-  display: grid;
-  gap: var(--space-1);
-}

@@ -4,19 +4,18 @@ import { formatMin } from '../../copy/format';
 import { lowerFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { shownIcon, type EntryIcon } from '../../domain/activityIcon';
-import { completePlanTask, logAvoided } from '../../domain/breakCommands';
+import { completePlanTask } from '../../domain/breakCommands';
 import { isDomainError } from '../../domain/errors';
-import type { AppData, Id, PlanRow, TimelineItem } from '../../domain/types';
-import { tap } from '../../platform/device';
-import { playCue } from '../../platform/sound';
-import { apply, revertUndo } from '../../store/appStore';
+import type { Id, PlanRow, TimelineItem } from '../../domain/types';
+import { apply } from '../../store/appStore';
 import { useData, useSettings } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
 import { cx } from '../../ui/cx';
 import { ActivityGlyph } from '../../ui/activityIcons';
 import { Icon } from '../../ui/Icon';
 import styles from './EntryRow.module.css';
-import { atDailyCap, avoidHint, avoidToast, isDailyCapError, lineQ, statusLine } from './planLines';
+import { logAvoid } from './logAvoid';
+import { avoidHint, lineQ, statusLine } from './planLines';
 import timeline from './Timeline.module.css';
 
 export type EntryItem = Extract<TimelineItem, { kind: 'entry' }>;
@@ -178,29 +177,11 @@ function PlanEntryRow({ item, row, past }: { item: EntryItem; row: PlanRow; past
     scheduledToday,
     t.entryActive,
   );
-  const statement = activeStatement(data, row.planId);
   const q = lineQ(row.line);
   const avoidRef = useRef<HTMLButtonElement>(null);
 
   const onAvoid = () => {
-    if (atDailyCap(row)) {
-      showToast({ text: t.cap, tone: 'info' });
-      return;
-    }
-    // logAvoided appends exactly one event, so the new total is known before it runs.
-    const text = avoidToast(row.total + 1, statement);
-    try {
-      apply(logAvoided, { planId: row.planId }, { undoLabel: text });
-    } catch (e) {
-      if (isDailyCapError(e)) showToast({ text: t.cap, tone: 'info' });
-      else if (!isDomainError(e)) throw e;
-      // Any other refusal (the plan ended in another tab) leaves the row as it is.
-      return;
-    }
-    tap(settings.haptics);
-    playCue('check', settings.sound);
-    // The toast is the announcement: no extra live region (SPEC §13.5).
-    showToast({ text, actions: [{ label: vi.common.undo, onClick: () => revertUndo(), undo: true }] });
+    logAvoid(row, data, settings);
   };
 
   const onTask = (taskId: Id) => {
@@ -278,11 +259,4 @@ function PlanEntryRow({ item, row, past }: { item: EntryItem; row: PlanRow; past
       <PrepLines item={item} />
     </li>
   );
-}
-
-/** The plan's identity statement when it names an active identity, for the "đúng với người …" toast. */
-function activeStatement(data: AppData, planId: Id): string | undefined {
-  const plan = data.breakPlans[planId];
-  const identity = plan?.identityId ? data.identities[plan.identityId] : undefined;
-  return identity && !identity.archivedAt ? identity.statement : undefined;
 }

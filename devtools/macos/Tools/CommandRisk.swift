@@ -50,7 +50,7 @@ enum CommandRisk {
     /// Dev Buddy's app, NOW's data folder and Dev Buddy's support folder.
     static var defaultRoots: [String] {
         let home = NSHomeDirectory()
-        return [home + "/Applications/Dev Buddy.app", home + "/.now-dashboard", home + "/Library/Application Support/Dev Buddy"]
+        return [home + "/Applications/Dev Buddy.app", home + "/.now-dashboard", SupportFolder.url.path]
     }
 
     /// The tier of a command line: the highest tier of its pieces.
@@ -2384,7 +2384,6 @@ private final class RiskEngine {
         return sep != ";"
     }
 
-    private static let getOrHead = re(#"^(GET|HEAD)$"#, "i")
 
     /// Why the request of an HTTP command may leave this machine, or nil when every URL is loopback.
     private func offMachineReason(_ name: String, _ rest: [String]) -> String? {
@@ -2437,7 +2436,7 @@ private final class RiskEngine {
         }
 
         if name == "http" || name == "https" {
-            let start = RiskEngine.getOrHead.test(positionals.first ?? "") ? 1 : 0
+            let start = RiskEngine.readMethod.test(positionals.first ?? "") ? 1 : 0
             if start < positionals.count { urls.append(positionals[start]) }
         } else {
             urls += positionals

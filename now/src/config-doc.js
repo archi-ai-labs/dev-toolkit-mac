@@ -1,11 +1,10 @@
-import { BUILTIN, CAPABILITIES, configPath, loadCatalog, withProviderFile } from './ai/catalog.js';
+import {
+  BUILTIN, CAPABILITIES, configPath, ENV_NAME, ID, VAULT_NAME, httpBase, loadCatalog, withProviderFile,
+} from './ai/catalog.js';
 import {
   HOTKEY_IDS, LANGS, THEMES, hotkeyOf, portOf, readStored, settingsPath, viewSettings, writeStored,
 } from './settings.js';
 
-const ID = /^[a-z][a-z0-9-]{0,31}$/;
-const ENV_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
-const VAULT_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
 const SECRET = new Set(['apikey', 'api_key', 'token', 'secret', 'authorization', 'password']);
 
 export const TOOLS = ['config_read', 'config_keys', 'config_rename', 'config_set_type', 'config_set'];
@@ -22,14 +21,6 @@ export function hasSecret(value) {
 function refuse(raw) {
   if (hasSecret(raw)) return { error: 'không ghi giá trị khóa', status: 400 };
   return null;
-}
-
-function httpBase(value) {
-  if (typeof value !== 'string') return null;
-  let url;
-  try { url = new URL(value); } catch { return null; }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-  return value.replace(/\/+$/, '');
 }
 
 function modelIdOk(id) {

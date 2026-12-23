@@ -8,12 +8,15 @@ struct ShareNote: Codable, Equatable, Identifiable, Sendable {
     /// queued: the Mac could not be reached, tried again by itself until it can (seven days at most).
     /// held: it reached a LAN Mac that has not yet let this one write; shown there once its person says yes.
     enum State: String, Codable, Sendable { case sending, sent, failed, received, queued, held }
+    /// Neither words nor a file: a ping, a call that was talked on (`secs` long), one that was not, one you turned down.
+    enum Event: String, Codable, Sendable { case ping, call, missed, declined }
     var id = UUID()
     /// Said from this Mac.
     var mine: Bool
     var at: Date
     var text: String? = nil
     var file: String? = nil, size: Int64? = nil
+    var event: Event? = nil, secs: Double? = nil
     var state: State
     /// Why it did not go, in words.
     var why: String? = nil
@@ -155,7 +158,7 @@ struct ShareChatLog: Codable, Equatable, Sendable {
     // MARK: On disk
 
     static var place: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Dev Tools/buddy-messages.json")
+        SupportFolder.url.appendingPathComponent("buddy-messages.json")
     }
 
     static func load(_ url: URL = place) -> ShareChatLog {

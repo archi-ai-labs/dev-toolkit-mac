@@ -20,6 +20,8 @@ struct AnswerCard: Equatable {
         var share: Double? = nil
         /// Pressing the row says this, as if typed.
         var say: String? = nil
+        /// Pressing the row opens this web address in the browser.
+        var open: String? = nil
     }
     var rows: [Row] = []
     /// Short names with nothing more to say about them, set side by side.
@@ -27,9 +29,12 @@ struct AnswerCard: Equatable {
     /// A quiet line under it: what a number means, how many more there are.
     var note = ""
 
+    /// A title from the web inside a link: nothing in it can be read as Markdown or as a mark.
+    static func plain(_ s: String) -> String { String(s.map { "[]*_`\\".contains($0) ? " " : $0 }).split(separator: " ").joined(separator: " ") }
+
     /// The same as a Markdown list: what is copied, and what is kept on disk in place of the drawing.
     var markdown: String {
-        var out = rows.map { r in "- **\(r.title)**" + (r.value.isEmpty ? "" : ": \(r.value)") + (r.detail.isEmpty ? "" : " · \(r.detail)") }
+        var out = rows.map { r in "- " + (r.open.flatMap(Headline.web).map { "[\(Self.plain(r.title))](\($0.absoluteString.replacingOccurrences(of: ")", with: "%29")))" } ?? "**\(r.title)**") + (r.value.isEmpty ? "" : ": \(r.value)") + (r.detail.isEmpty ? "" : " · \(r.detail)") }
         if !tags.isEmpty { out.append(tags.joined(separator: ", ")) }
         if !note.isEmpty { out.append((out.isEmpty ? "" : "\n") + "> " + note) }
         return out.joined(separator: "\n")
@@ -47,18 +52,18 @@ enum MacFacts {
         let all = asked.contains(.status)
         var out: [MacFact] = []
         if all || asked.contains(.cpu), let c = r.cpu {
-            out.append(MacFact(value: "\(Int(c.rounded()))%", label: "CPU", share: min(1, max(0, c / 100)), warn: c > 80 ? L("Busy", "Bận") : nil))
+            out.append(MacFact(value: "\(Int(c.rounded()))%", label: "CPU", share: min(1, max(0, c / 100)), warn: InfoAlarm.trouble(.cpu, r)?.word))
         }
         if all || asked.contains(.ram), let m = r.ram {
             out.append(MacFact(value: "\(Int(m.rounded()))%", label: "RAM", share: min(1, max(0, m / 100)),
-                               warn: r.pressure >= 4 ? L("Almost full", "Sắp đầy") : r.pressure >= 2 ? L("Tight", "Căng") : nil))
+                               warn: InfoAlarm.trouble(.ram, r)?.word))
         }
         if all || asked.contains(.battery), let b = r.battery {
             out.append(MacFact(value: "\(b)%", label: r.onAC ? L("Battery, charging", "Pin, đang sạc") : L("Battery", "Pin"),
-                               warn: b < 20 && !r.onAC ? L("Low", "Yếu") : nil))
+                               warn: InfoAlarm.trouble(.battery, r)?.word))
         }
         if all || asked.contains(.disk), let d = r.diskFree {
-            out.append(MacFact(value: bytes(d), label: L("Disk free", "Ổ đĩa trống"), warn: d < 10e9 ? L("Low", "Sắp hết") : nil))
+            out.append(MacFact(value: bytes(d), label: L("Disk free", "Ổ đĩa trống"), warn: InfoAlarm.trouble(.disk, r)?.word))
         }
         return out
     }
@@ -88,12 +93,11 @@ enum MacFacts {
 
     /// "48,2 GB" in Vietnamese, "48.2 GB" in English: one decimal under 100, none above.
     static func bytes(_ b: Double) -> String {
-        let units = ["B", "KB", "MB", "GB", "TB"]
-        var v = max(0, b), i = 0
-        while v >= 1000, i < units.count - 1 { v /= 1000; i += 1 }
-        let s = v >= 100 || i == 0 ? String(Int(v.rounded())) : String(format: "%.1f", v)
-        return (Lang.current == .vi ? s.replacingOccurrences(of: ".", with: ",") : s) + " " + units[i]
+        decimal(Fmt.bytes(b))
     }
+    /// "1,2 MB/s" in Vietnamese, "1.2 MB/s" in English.
+    static func rate(_ b: Double) -> String { decimal(Fmt.rate(b)) }
+    private static func decimal(_ s: String) -> String { Lang.current == .vi ? s.replacingOccurrences(of: ".", with: ",") : s }
 
     /// Told to the model under the cards, so it answers instead of reading the numbers out again.
     static func told(_ cards: [MacFact]) -> String {

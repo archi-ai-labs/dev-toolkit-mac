@@ -41,7 +41,12 @@ export interface ConfirmRequest {
   actions: { label: string; onClick: () => void; variant?: 'primary' | 'secondary' | 'text' }[];
 }
 
+/** The two screens a sheet opens over: Hôm nay (paths.home) and Cả ngày (paths.today). */
+export type DayBase = 'home' | 'today';
+
 interface UIState {
+  /** The one of the two last on screen: a sheet's route does not say which one it was opened from. */
+  dayBase: DayBase;
   /** One toast at a time; a new one replaces the current. */
   toast: Toast | null;
   confirm: ConfirmRequest | null;
@@ -56,12 +61,13 @@ interface UIState {
   justEndedPlanId: Id | null;
   /** Set when a new service worker is waiting; calling it reloads into the new version. */
   updateReady: (() => void) | null;
-  /** Bumped by a tap on Ngày's tab while on '/': TodayScreen moves between the now line and the top
+  /** Bumped by a tap on Cả ngày's tab while on it: TodayScreen moves between the now line and the top
    *  (SPEC §3). A count, so two taps in a row are two requests. */
   todayJump: number;
 }
 
 export const useUIStore = create<UIState>(() => ({
+  dayBase: 'home',
   toast: null,
   confirm: null,
   expandedRuns: new Set<string>(),
@@ -140,4 +146,8 @@ export function setUpdateReady(reload: (() => void) | null): void {
 
 export function requestTodayJump(): void {
   useUIStore.setState((s) => ({ todayJump: s.todayJump + 1 }));
+}
+
+export function setDayBase(dayBase: DayBase): void {
+  if (useUIStore.getState().dayBase !== dayBase) useUIStore.setState({ dayBase });
 }

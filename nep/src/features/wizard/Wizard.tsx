@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { paths, useNav } from '../../app/routes';
+import { basePath, paths, useNav } from '../../app/routes';
 import { vi } from '../../copy/vi';
 import { createHabitFromDraft } from '../../domain/commands';
 import { visibleSteps } from '../../domain/draft';
@@ -13,7 +13,7 @@ import { StepHeader } from '../../ui/Layout';
 import { applyReanchorDraft } from './commit';
 import { isWizardStep, wizardRedirect } from './guards';
 import type { StepFrame } from './parts';
-import { reanchorSheet, wizardBase, wizardState } from './start';
+import { leaveWizard, reanchorSheet, wizardBase, wizardState } from './start';
 import { StepAnchor } from './StepAnchor';
 import { StepBehavior } from './StepBehavior';
 import { StepIdentity } from './StepIdentity';
@@ -56,20 +56,16 @@ export function Wizard(props: { step: string }) {
   const reanchor = draft.mode === 'reanchor';
   const habitId = draft.reanchorHabitId;
 
-  /** Leaves the wizard in one move: history pops back to where the wizard was opened, taking every
-   *  step with it, then `land` makes the final navigation. A deep-linked step just lands. */
   const leave = (land: () => void) => {
     leaving.current = true;
-    const base = wizardBase();
-    if (base === undefined) land();
-    else unwind(base, land);
+    leaveWizard(unwind, land);
   };
 
   /** Re-anchoring is one screen over the habit sheet: every way out drops its draft (a create draft
    *  it set aside comes back) and lands on the sheet. */
   const exitReanchor = () => {
     if (leaving.current) return;
-    const sheet = reanchorSheet() ?? (habitId ? paths.habit(habitId) : paths.today);
+    const sheet = reanchorSheet() ?? (habitId ? paths.habit(habitId) : basePath());
     if (wizardBase() === undefined) {
       leaving.current = true;
       clearDraft();
@@ -88,7 +84,7 @@ export function Wizard(props: { step: string }) {
     ? exitReanchor
     : () => {
         const prev = steps[index - 1];
-        back(prev ? paths.wizard(prev) : paths.today);
+        back(prev ? paths.wizard(prev) : basePath());
       };
 
   /** SPEC W: Đóng goes to Ngày and keeps the draft. */
@@ -97,7 +93,7 @@ export function Wizard(props: { step: string }) {
     : () => {
         if (leaving.current) return;
         leave(() => {
-          go(paths.today, { replace: true });
+          go(basePath(), { replace: true });
           showToast({ text: vi.wizard.closed });
         });
       };
@@ -147,7 +143,7 @@ export function Wizard(props: { step: string }) {
     clearDraft();
     leave(() => {
       setInsertion(id);
-      go(paths.today, { replace: true });
+      go(basePath(), { replace: true });
     });
   };
 

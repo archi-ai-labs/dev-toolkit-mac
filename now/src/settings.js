@@ -2,9 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const THEMES = ['system', 'paper', 'carbon', 'phosphor', 'dusk'];
+import { writeAtomicSync } from './lib/atomic.js';
+
+/** Ba danh sách dưới đây phải khớp AppSettings.swift và HotkeyPrefs.swift (test/settings.test.js so). */
+export const THEMES = ['system', 'paper', 'carbon', 'phosphor', 'dusk', 'smoke', 'graphite', 'dial'];
 export const LANGS = ['en', 'vi'];
-export const HOTKEY_IDS = ['open', 'clip', 'translate', 'palette'];
+export const HOTKEY_IDS = ['open', 'clip', 'translate', 'palette', 'speak', 'send'];
 
 export function settingsPath() {
   return process.env.DT_SETTINGS || path.join(os.homedir(), '.now-dashboard', 'settings.json');
@@ -17,6 +20,8 @@ export function defaultHotkeys() {
     clip: { keyCode: 9, mods: 768, code: 'KeyV', label: '⌘⇧V', symbol: '⌘⇧' },
     translate: { keyCode: 17, mods: 4608, code: 'KeyT', label: '⌃⇧T T', symbol: '⌃⇧' },
     palette: { keyCode: 40, mods: 256, code: 'KeyK', label: '⌘K', symbol: '⌘' },
+    speak: { keyCode: 1, mods: 4608, code: 'KeyS', label: '⌃⇧S', symbol: '⌃⇧' },
+    send: { keyCode: 3, mods: 4608, code: 'KeyF', label: '⌃⇧F', symbol: '⌃⇧' },
   };
 }
 
@@ -82,8 +87,5 @@ export function viewSettings(stored = {}) {
 }
 
 export function writeStored(file, stored) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(stored, null, 2)}\n`);
-  fs.renameSync(tmp, file);
+  writeAtomicSync(file, `${JSON.stringify(stored, null, 2)}\n`);
 }

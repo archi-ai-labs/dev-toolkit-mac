@@ -3,7 +3,7 @@ import { t } from '../lib/i18n.js';
 import { card, dualColumns, hbars, ranked, series, stackedRows, legend, tableTwin } from '../lib/chart.js';
 import { barColor, forecastText, forecastTip, pctText, quotaBar, resetLabel, toneOf, usedText } from '../lib/quota.js';
 import { flatTip } from '../lib/tip.js';
-import { dataAt, empty, planChip, srcLabel, tok, ulabel, usd } from './shared.js';
+import { dataAt, dmy, empty, median, money, pctOf, planChip, srcLabel, tok, ulabel, usd } from './shared.js';
 
 /**
  * Nửa NGOÀI-CLAUDE của màn Token — Cursor và Antigravity.
@@ -47,25 +47,6 @@ const COLOR = {
   waste: 'var(--warn)',
 };
 
-/** `2026-07-18` → `18/7`. Cùng cách viết với trục ngày của tab Claude. */
-const dmy = (iso) => {
-  const [, m, d] = iso.split('-');
-  return `${Number(d)}/${Number(m)}`;
-};
-
-const pctOf = (v) => `${(v * 100).toFixed(1)}%`;
-
-/** Trung vị — cho vạch mốc tham chiếu, cùng vai với `refMedian` ở tab Claude. */
-function median(list) {
-  if (!list.length) return 0;
-  const a = list.slice().sort((x, y) => x - y);
-  const m = a.length >> 1;
-  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
-}
-
-/** Xu → đô. Cursor trả mọi khoản tiền bằng xu, kể cả phần lẻ (`3156.9393`). */
-const money = (cents) => (cents == null ? '—' : usd(cents / 100));
-
 /**
  * Đô CHẴN — dùng cho trần và giá gói.
  *
@@ -100,9 +81,6 @@ const mb = (bytes) => (bytes >= 1 << 30 ? `${(bytes / (1 << 30)).toFixed(1)}GB` 
  * trong mảng (chữ sẽ chồng lên nhau), nên phần dự phóng và phần bỏ phí phải ra chữ.
  * Nhịp, mốc reset, cặp đô và phần còn lại vẫn ở tooltip qua `entry.extra` — chúng là
  * số để tra, không phải số để liếc.
- */
-/**
- * Một dòng hạn mức rút gọn.
  *
  * Mốc reset đứng ĐẦU dòng phụ, trước câu dự báo: "còn bao lâu để tiêu dần" là câu phải
  * trả lời được mà không rê chuột, và trước đây nó chỉ có trong tooltip. Nhạt và mono, tách

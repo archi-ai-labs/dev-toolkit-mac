@@ -78,15 +78,6 @@ export function Screen({
   );
 }
 
-/** The panel's page header with the page's name, for a page with nothing else to put in it. */
-export function PageName({ children }: { children: string }) {
-  return (
-    <p className={styles.pageName} aria-hidden="true">
-      {children}
-    </p>
-  );
-}
-
 /** Wizard/onboarding header: "‹ Quay lại", a progress bar labelled "Bước i trên n", optional right action.
  *  `numbered` draws the steps as numbered marks on a dotted line instead (onboarding, matching the
  *  three parts listed on O1): done ones tinted, the current one filled, the last one leaf green. */

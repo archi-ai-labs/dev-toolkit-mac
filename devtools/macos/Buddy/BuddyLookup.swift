@@ -45,12 +45,7 @@ import AppKit
 
     /// The busiest processes, by name only: no arguments. nil: the list could not be read.
     nonisolated static func busiest(byMemory: Bool) -> [(pid: Int, cpu: Double, kb: Int, name: String)]? {
-        let p = Process(), out = Pipe()
-        p.executableURL = URL(fileURLWithPath: "/bin/ps")
-        p.arguments = ["-Aceo", "pid=,pcpu=,rss=,comm="]
-        p.standardOutput = out; p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return nil }
-        let data = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        guard let data = HealthCollect.run("/bin/ps", ["-Aceo", "pid=,pcpu=,rss=,comm="]) else { return nil }
         let rows = String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { line -> (pid: Int, cpu: Double, kb: Int, name: String)? in
             let f = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
             guard f.count == 4, let pid = Int(f[0]), let cpu = Double(f[1]), let rss = Int(f[2]) else { return nil }
@@ -114,7 +109,7 @@ import AppKit
     /// Whether the button can work now: the app exists, the file is there and is not a program.
     static func check(_ o: ActionOffer) -> ActionOffer.State {
         switch o.kind {
-        case .app: return app(o.target) == nil ? .failed(L("No app named \(o.target) on this Mac.", "Máy này không có app tên \(o.target).")) : .open
+        case .app: return MacHands.url(app: o.target) == nil ? .failed(L("No app named \(o.target) on this Mac.", "Máy này không có app tên \(o.target).")) : .open
         case .page, .link: return .open
         case .show, .file:
             let home = NSHomeDirectory()
@@ -136,7 +131,7 @@ import AppKit
         let ws = NSWorkspace.shared
         switch o.kind {
         case .app:
-            guard let url = app(o.target) else { return .failed(L("No app named \(o.target).", "Không có app tên \(o.target).")) }
+            guard let url = MacHands.url(app: o.target) else { return .failed(L("No app named \(o.target).", "Không có app tên \(o.target).")) }
             ws.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
         case .page: guard let u = URL(string: "devtools://\(o.target)") else { return .failed("") }; ws.open(u)
         case .link: guard let u = URL(string: o.target) else { return .failed("") }; ws.open(u)
@@ -144,16 +139,5 @@ import AppKit
         case .file: ws.open(URL(fileURLWithPath: ActionOffer.inHome(o.target, home: NSHomeDirectory()) ?? ""))
         }
         return .done
-    }
-
-    /// An installed app by its name, in the usual folders.
-    static func app(_ name: String) -> URL? {
-        let fm = FileManager.default, want = name.lowercased() + ".app"
-        let dirs = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", NSHomeDirectory() + "/Applications"]
-        for d in dirs {
-            if let hit = (try? fm.contentsOfDirectory(atPath: d))?.first(where: { $0.lowercased() == want }) { return URL(fileURLWithPath: d + "/" + hit) }
-        }
-        if let running = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName?.lowercased() == name.lowercased() }), let u = running.bundleURL { return u }
-        return nil
     }
 }

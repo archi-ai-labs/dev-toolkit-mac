@@ -124,7 +124,7 @@ do {
     check(row(.clock).value == String(format: "%02d:%02d", parts.hour!, parts.minute!) && row(.clock).label.hasSuffix("/12"), "giờ và ngày: \(row(.clock))")
     check(row(.cpu).value == "12%" && row(.ram).value == "62%" && row(.ram).tone == .normal, "CPU, RAM")
     check(row(.battery).tone == .warn && row(.sessions).tone == .warn && row(.sessions).value == "2", "pin yếu và phiên chờ thì báo")
-    check(row(.network).value == "↓ 1.2 MB/s" && row(.network).more == "↑ 900 B/s" && row(.disk).value == "212 GB", "mạng và ổ đĩa: \(row(.network))")
+    check(row(.network).value == "↓ 1,2 MB/s" && row(.network).more == "↑ 900 B/s" && row(.disk).value == "212 GB", "mạng và ổ đĩa: \(row(.network))")
     r.onAC = true; r.pressure = 2; r.quotaFresh = false
     check(row(.battery).tone == .normal && row(.ram).tone == .warn && row(.quota).tone == .dim, "cắm sạc thì thôi, RAM theo macOS, hạn mức cũ thì mờ")
     let none = InfoRow.rows(InfoItem.allCases, BuddyReading(), now: now, calendar: cal)
@@ -222,6 +222,10 @@ do {
     var thin = BuddyReading(); thin.cpu = 91
     check(MacFacts.cards([.status], thin).map(\.label) == ["CPU"] && MacFacts.cards([.status], thin)[0].warn == "Bận", "số chưa có thì không có thẻ; CPU cao thì Bận")
     check(MacFacts.bytes(512e9) == "512 GB" && MacFacts.bytes(1.5e12) == "1,5 TB" && MacFacts.bytes(900) == "900 B", "đọc dung lượng")
+    // The card and the strip warn at the same numbers, and write them the same way.
+    var edge = BuddyReading(); edge.cpu = 80; edge.battery = 20; edge.diskFree = 9.9e9
+    check(MacFacts.cards([.status], edge).allSatisfy { $0.warn != nil } && InfoAlarm.items(edge) == [.cpu, .battery, .disk], "đúng ngưỡng: thẻ và dải số cùng cảnh báo")
+    check(MacFacts.rate(1.2e6) == "1,2 MB/s", "tốc độ mạng, số kiểu Việt")
     check(MacFacts.told(cards).contains("RAM 81% (Căng)") && MacFacts.told(cards).contains("Do not repeat"), "model được dặn không đọc lại số")
 
     let off = OfflineAnswer.reply([.status], r)
@@ -931,6 +935,16 @@ do {
 
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
     let late = cal.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 23, minute: 30))!
+    // A ping or a call from another buddy: silent when you asked for quiet, focus, or present.
+    let plain = BuddyMoment(now: 1000); var there = plain; there.presenting = true
+    var hu = BuddyManners(level: .balanced)
+    check(!hu.hushed(plain) && hu.hushed(there) && BuddyManners(level: .quiet).hushed(plain), "a call rings, but not while presenting or always quiet")
+    hu.focus(until: 1100); check(hu.hushed(plain), "a call does not ring while focusing")
+    hu.focus(until: 0); hu.snooze(until: 1100); check(hu.hushed(plain) && !hu.hushed(BuddyMoment(now: 1200)), "nor while quiet, until that ends")
+    let scr = CGRect(x: 0, y: 0, width: 1440, height: 900), sheet = CGRect(x: 1000, y: 300, width: 280, height: 300), size = CGSize(width: 280, height: 130)
+    check(BesidePlace.clear(size, at: CGPoint(x: 1000, y: 700), of: [sheet], area: scr) == CGPoint(x: 1000, y: 700), "the call card stays by the buddy when nothing is in the way")
+    let moved = CGRect(origin: BesidePlace.clear(size, at: CGPoint(x: 1000, y: 310), of: [sheet], area: scr), size: size)
+    check(!moved.intersects(sheet) && scr.contains(moved), "and steps clear of the share sheet")
     let morning = BuddyManners.tomorrowMorning(late, cal)
     check(cal.dateComponents([.day, .hour, .minute], from: morning) == DateComponents(day: 18, hour: 8, minute: 0), "Im tới sáng mai: 8 giờ sáng hôm sau")
 }
@@ -1079,7 +1093,8 @@ do {
     check(Walking.along(0.1) < 0.1 && Walking.along(0.9) > 0.9, "chậm lúc đầu và lúc cuối")
     check(Walking.bob(1, legs: true) == 0 && Walking.bob(0, legs: true) > 0 && Walking.bob(0, legs: false) > Walking.bob(0, legs: true), "nhún giữa hai bước, không chân thì nhảy cao hơn")
     check(Walking.lean(toRight: true, 0) < 0 && Walking.lean(toRight: false, 0) > 0, "nghiêng về phía đang đi")
-    check(BuddyCharacter.allCases.filter(\.legs).count == 8, "tám nhân vật có chân")
+    check(BuddyCharacter.allCases.count == 12 && BuddyCharacter.allCases.filter(\.legs).count == 6, "mười hai nhân vật, sáu có chân")
+    check(["round", "mushroom", "mug"].allSatisfy { BuddyCharacter(rawValue: $0) == nil }, "nhân vật đã bỏ thì không đọc lại được, dùng hình mặc định")
     // Pull-ups, then water.
     check(Workout.mood(at: 0) == .pullUp && Workout.mood(at: Workout.hang + 3 * Workout.rep + 0.1) == .drinking && Workout.mood(at: Workout.length + 0.1) == nil, "hít xà rồi uống nước rồi thôi")
     check(Workout.lift(0.2) == 0 && Workout.lift(Workout.hang + 0.45 * Workout.rep) == 1 && Workout.lift(Workout.hang + Workout.rep * 0.999) < 0.01, "kéo lên, giữ, hạ xuống")
@@ -1443,6 +1458,12 @@ do {
     // "Only when high": which numbers count as high, and how a row comes and goes.
     var r = BuddyReading(); r.cpu = 50; r.ram = 60
     check(InfoAlarm.items(r).isEmpty, "số bình thường: không dòng nào bật")
+    r.ram = 95
+    check(InfoAlarm.items(r).isEmpty && MacFacts.cards([.ram], r)[0].warn == nil, "RAM 95% mà macOS thấy ổn thì không báo")
+    r.pressure = 4
+    let full = InfoRow.rows([.ram], r, now: Date())[0]
+    check(full.tone == .warn && full.urgent && full.trouble?.word == "Sắp đầy" && full.trouble?.advice.contains("Đóng") == true, "dòng báo động nói rõ chuyện gì và nên làm gì: \(full)")
+    r.pressure = 1; r.ram = 60
     r.cpu = 85; r.pressure = 2; r.battery = 15; r.diskFree = 5e9; r.quotaShort = true
     check(InfoAlarm.items(r) == [.cpu, .ram, .battery, .disk, .quota], "số cao: đủ năm loại")
     r.onAC = true; r.quotaFresh = false
@@ -1707,6 +1728,185 @@ do {
     for i in 0..<30 { l = ModelUse.add("m\(i)", name: "M", to: l, now: t0 + 29 * day) }
     check(l.count == 20, "giữ 20 model")
     check((try? JSONDecoder().decode([ModelUse].self, from: JSONEncoder().encode(l))) == l, "lưu rồi đọc lại như cũ")
+}
+
+// MARK: Weather, news and following
+
+do {
+    let now = 1_797_959_700.0, hcm = City.vietnam[1]
+    let json = #"{"utc_offset_seconds":25200,"current":{"time":1797959700,"temperature_2m":26.6,"weather_code":3,"is_day":0},"hourly":{"time":[1797958800,1797962400,1797966000,1797969600,1797973200,1797976800],"precipitation_probability":[0,10,null,62,67,5]},"daily":{"weather_code":[53,51],"temperature_2m_max":[34.6,34.3],"temperature_2m_min":[24.1,23.9],"precipitation_probability_max":[67,null]}}"#
+    let w = Weather.read(Data(json.utf8), city: hcm, now: now)!
+    check(w.temp == 26.6 && w.today == .init(code: 53, high: 34.6, low: 24.1, rain: 67) && w.tomorrow?.rain == nil && w.hours.count == 5, "đọc thời tiết, giờ thiếu số thì bỏ")
+    check(w.rainSoon(now)?.rain == 62 && w.clock(1_797_969_600) == 3, "mưa trong bốn giờ tới, giờ theo nơi đó: \(w.clock(1_797_969_600))")
+    var wet = w; wet.code = 63
+    check(wet.rainSoon(now) == nil && wet.raining && w.rainSoon(now - 6 * 3600) == nil, "đang mưa thì khỏi báo sắp mưa, còn xa cũng chưa báo")
+    check(w.answer(now).text.contains("khoảng 3 giờ dễ có mưa") && w.answer(now).facts.map(\.value) == ["27°", "35° / 24°", "67%"], "trả lời: \(w.answer(now))")
+    check(w.answer(now, ahead: true).text == "TP.HCM ngày mai: mưa phùn, từ 24° tới 34°." && OutsideAsk.ahead("dự báo ngày mai") && !OutsideAsk.ahead("ngày hôm nay"), "hỏi ngày mai thì nói ngày mai: \(w.answer(now, ahead: true).text)")
+    check(w.answer(now + 8000).text.contains("đọc lần trước") && w.old(now + 7201) && !w.old(now + 7000), "số cũ thì nói là cũ")
+    check(Weather.read(Data("{}".utf8), city: hcm, now: now) == nil && Weather.read(Data("<html>".utf8), city: hcm, now: now) == nil, "không phải dự báo thì thôi")
+    check(Weather.degrees(-0.3) == "0°", "không có âm không độ")
+    check((0...99).allSatisfy { !Weather.words($0).isEmpty && NSImage(systemSymbolName: Weather.icon($0), accessibilityDescription: nil) != nil && NSImage(systemSymbolName: Weather.icon($0, daylight: false), accessibilityDescription: nil) != nil }, "mã trời nào cũng có chữ và hình")
+    check(Weather.url(hcm)!.absoluteString.contains("latitude=10.82&longitude=106.63"), "toạ độ thành phố, hai số lẻ")
+    // At a glance: one line, the next days by name, the hill of rain.
+    check(w.line(now) == "Mưa lúc 3 giờ" && wet.line(now) == "Đang mưa", "một dòng về trời: \(w.line(now))")
+    var dry = w; dry.hours = w.hours.map { .init(at: $0.at, rain: 5) }
+    check(dry.line(now) == "Ít khả năng mưa" && dry.hill(now).isEmpty && w.hill(now).map(\.rain) == [0, 10, 62, 67, 5] && w.hill(now + 9 * 3600).isEmpty, "không mưa thì không vẽ đồi mưa")
+    let local = Int(now) + 25200, late = Double((local / 86400) * 86400 + 22 * 3600 - 25200)   // 22:00 there
+    var night = w; night.at = late; night.hours = [.init(at: late + 5 * 3600, rain: 80)]
+    check(night.line(late) == "Mai mưa lúc 3 giờ", "mưa sau nửa đêm thì nói là mai: \(night.line(late))")
+    var ahead = w; ahead.later = .init(code: 0, high: 31, low: 22, rain: 0)
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(secondsFromGMT: 25200)!
+    let names = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"], first = cal.component(.weekday, from: Date(timeIntervalSince1970: now)) - 1
+    check(ahead.days(now).map(\.name) == [names[(first + 1) % 7], names[(first + 2) % 7]] && ahead.days(now, short: true)[0].name == "Mai" && w.days(now).count == 1, "tên hai ngày tới: \(ahead.days(now).map(\.name))")
+    check(ahead.days(now + 86400, short: true)[0].name != "Mai", "số của hôm qua thì không gọi hôm nay là mai")
+    check(Weather.url(hcm)!.absoluteString.contains("forecast_days=3"), "hỏi đủ hai ngày tới")
+    Lang.override = .en
+    check(ahead.days(now, short: true)[0].name.count == 3, "tiếng Anh: tên ngày ngắn để vừa một dòng: \(ahead.days(now, short: true)[0].name)")
+    Lang.override = .vi
+    // Where the Brief tab opens: the weather is a strip over a list, never a screen of its own while it is on.
+    let every = Set(OutsidePart.allCases)
+    check(OutsidePart.place(nil, was: .follow, on: every) == (.follow, false) && OutsidePart.place(.news, was: .follow, on: every) == (.news, false), "mở lại đúng chỗ xem lần trước, dải thời tiết gọn")
+    check(OutsidePart.place(.weather, was: .follow, on: every) == (.follow, true), "xem thời tiết thì mở dải, danh sách bên dưới giữ nguyên")
+    check(OutsidePart.place(.weather, was: .news, on: [.news]) == (.weather, false), "thời tiết đang tắt thì hiện công tắc của nó")
+    check(OutsidePart.place(nil, was: .news, on: [.weather, .follow]) == (.follow, false) && OutsidePart.place(nil, was: .weather, on: every) == (.news, false), "phần đang tắt thì qua phần đang bật")
+    check(OutsidePart.place(nil, was: .news, on: [.weather]) == (.news, true) && OutsidePart.place(.follow, was: .news, on: [.weather]) == (.follow, true), "chỉ bật thời tiết thì dải mở sẵn")
+    let kept = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(w)) as! [String: Any]
+    check(kept["later"] == nil && (try? JSONDecoder().decode(Weather.self, from: JSONSerialization.data(withJSONObject: kept))) == w, "dự báo lưu từ bản cũ vẫn đọc được")
+    check(Headline.age(now - 480, now) == "8 phút" && Headline.ago(now - 480, now) == "8 phút trước" && Headline.ago(now - 5, now) == "vừa xong", "bao lâu rồi")
+    check(Headline(id: "1", title: "t", link: "https://a.vn", source: "VnExpress", at: now - 480).from(now) == "VnExpress · 8 phút", "dòng nhỏ trên tiêu đề")
+    let row = InfoRow.rows([.weather], { var r = BuddyReading(); r.weather = w; return r }(), now: Date(timeIntervalSince1970: now))[0]
+    check(row.label == "TP.HCM" && row.value == "27°" && row.tone == .normal && row.more == "mưa 67%", "mục thời tiết trên dải số")
+    check(InfoRow.rows([.weather], { var r = BuddyReading(); r.weather = w; return r }(), now: Date(timeIntervalSince1970: now + 9000))[0].tone == .dim, "số cũ thì xám")
+    var told = BuddyReading(); told.weather = w
+    check(BuddyMind.state(told, BuddyFacts(), now: Date(timeIntervalSince1970: now)).contains("Weather in TP.HCM: 27°C"), "AI biết thời tiết khi đang bật")
+
+    let zones = "#comment\nFR\t+4852+00220\tEurope/Paris\nUS\t+404251-0740023\tAmerica/New_York\tEastern"
+    check(City.guess(zone: "Europe/Paris", table: zones)?.name == "Paris" && City.guess(zone: "America/New_York", table: zones)?.name == "New York" && City.guess(zone: "Mars/Base", table: zones) == nil, "đoán thành phố từ múi giờ")
+    check(abs(City.degrees("+404251-0740023")!.1 + 74.0064) < 0.001 && City.degrees("x") == nil && City.guess(zone: "Asia/Saigon", table: "") == hcm, "toạ độ có giây")
+    check(City.known("da nang")?.name == "Đà Nẵng" && City.known("Sài Gòn") == hcm && City.known("header") == nil, "tên thành phố không dấu")
+    check(City.found(Data(#"{"results":[{"name":"Đà Nẵng","latitude":16.06,"longitude":108.22}]}"#.utf8))?.lat == 16.06 && City.found(Data(#"{"generationtime_ms":1}"#.utf8)) == nil, "tìm thành phố")
+
+    // Feeds: RSS, Google's paper after the title, Tuổi Trẻ's dates, Atom.
+    func rss(_ items: String) -> [Headline]? { FeedReader.read(Data("<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>Trang</title><link>https://t.vn</link>\(items)</channel></rss>".utf8), source: "Báo") }
+    let g = rss("<item><title>Giá vàng tăng - Tuổi Trẻ</title><link>https://news.google.com/a?b=1&amp;c=2</link><guid isPermaLink=\"false\">g1</guid><pubDate>Tue, 22 Dec 2026 17:27:33 GMT</pubDate><source url=\"https://tuoitre.vn\">Tuổi Trẻ</source></item>")!
+    check(g == [Headline(id: "g1", title: "Giá vàng tăng", link: "https://news.google.com/a?b=1&c=2", source: "Tuổi Trẻ", at: 1_797_960_453)], "Google News: tách tên báo khỏi tiêu đề: \(g)")
+    let tt = rss("<item><title><![CDATA[&quot;Tin&quot; <b>đậm</b> &#8211; A &amp; B]]></title><link><![CDATA[https://tuoitre.vn/x.htm]]></link><pubDate>12/22/2026 10:29:00 PM</pubDate></item>")!
+    check(tt.first?.title == "\"Tin\" đậm – A & B" && tt.first?.source == "Báo" && tt.first?.id == "https://tuoitre.vn/x.htm" && tt.first?.at == 1_797_953_340, "Tuổi Trẻ: CDATA, ký tự mã hoá, ngày giờ Việt Nam: \(tt)")
+    let atom = FeedReader.read(Data(#"<feed xmlns="http://www.w3.org/2005/Atom"><title>R</title><entry><id>t1</id><updated>2026-12-17T17:28:10Z</updated><link rel="self" href="https://x/self"/><link rel="alternate" href="https://github.com/a/b/releases/tag/1"/><title>1.0</title><author><name>me</name></author><content type="html">&lt;h3&gt;x</content></entry></feed>"#.utf8))
+    check(atom == [Headline(id: "t1", title: "1.0", link: "https://github.com/a/b/releases/tag/1", source: "", at: 1_797_528_490)], "Atom của GitHub: \(atom ?? [])")
+    check(rss("<item><title>a</title><link>javascript:alert(1)</link></item><item><title>b</title><link>file:///etc/passwd</link></item><item><title>c</title><link>https://u:p@x.vn</link></item><item><title></title><link>https://x.vn</link></item>") == [], "chỉ nhận link web, có tiêu đề")
+    check(FeedReader.read(Data("<html><body>x</body></html>".utf8)) == nil && FeedReader.read(Data("abc".utf8)) == nil && rss("") == [], "trang thường không phải nguồn tin; nguồn trống thì rỗng")
+    check(FeedReader.read(Data("<!DOCTYPE r [<!ENTITY a \"aa\">]><rss><channel/></rss>".utf8)) == nil && FeedReader.read(Data(count: FeedReader.mostBytes + 1)) == nil, "không nhận entity tự khai và file quá lớn")
+    check(Headline.clean("a\u{202E}b\u{0007}  c\n") == "ab c" && Headline.clean(String(repeating: "x", count: 300)).count == 200, "bỏ ký tự ẩn, cắt ngắn")
+    check(Headline.clean("Nghĩa vụ qu&acirc;n sự c&ocirc;ng d&acirc;n &ldquo;A&rdquo; &la; R&D;") == "Nghĩa vụ quân sự công dân “A” &la; R&D;" && Headline.clean("&yuml;&nbsp;&Agrave;") == "ÿ À", "chữ có dấu viết bằng tên")
+    check(NewsSource.named("Báo Dân trí", in: NewsSource.all)?.id == "dantri" && NewsSource.named("Báo Lạ", in: NewsSource.all) == nil, "tên báo theo cách Google viết")
+    check(Headline.clean("&amp;lt;b&amp;gt; 5 < 6") == "&lt;b&gt; 5 < 6", "giải mã một lần: \(Headline.clean("&amp;lt;b&amp;gt; 5 < 6"))")
+    check(rss((0..<200).map { "<item><title>t\($0)</title><link>https://x.vn/\($0)</link></item>" }.joined())?.count == FeedReader.mostItems, "tối đa \(FeedReader.mostItems) tin")
+
+    func h(_ id: String, _ at: Double?, _ title: String? = nil) -> Headline { Headline(id: id, title: title ?? id, link: "https://x.vn/" + id, source: "S", at: at) }
+    check(NewsSource.mix([[h("a", 1), h("b", 1)], [h("c", 1, "A!"), h("d", 1)]], most: 3).map(\.id) == ["a", "b", "d"], "xen kẽ các báo, tin trùng tên một lần")
+    check(NewsSource.read(nil).map(\.id) == ["vnexpress", "tuoitre", "google"] && NewsSource.read(["google", "lạ"]).map(\.id) == ["google"] && NewsSource.read([]).map(\.id) == NewsSource.usual, "nguồn tin đã chọn, cả từ bản cũ")
+
+    // The papers and topics.
+    let papers = NewsSource.all, ids = papers.map(\.id)
+    check(Set(ids).count == papers.count && Set(papers.map(\.name)).count == papers.count, "mỗi báo một tên")
+    check(papers.allSatisfy { p in ([p.home] + p.fields.values + [p.logo].compactMap { $0 }).allSatisfy { URL(string: $0)?.scheme == "https" && !$0.contains("%") } }, "địa chỉ nào cũng là https, điền đủ")
+    check(papers.first { $0.id == "google" }?.fields[.tech] == "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?" + NewsSource.edition && papers.first { $0.id == "verge" }?.home == "https://www.theverge.com/rss/index.xml", "ghép địa chỉ")
+    check(NewsSource.first.allSatisfy(ids.contains) && NewsField.allCases.allSatisfy { f in papers.contains { $0.fields[f] != nil } }, "báo gợi ý có thật, chủ đề nào cũng có báo")
+    let own = NewsSource.own("http://www.blog.vn/feed.xml")
+    check(own?.id == "https://www.blog.vn/feed.xml" && own?.name == "blog.vn" && NewsSource.own("xe điện") == nil && NewsSource.own("ftp://x/y") == nil, "báo tự thêm bằng link")
+    check(NewsSource.read(["https://www.blog.vn/feed.xml"], own: ["https://www.blog.vn/feed.xml"]).map(\.name) == ["blog.vn"] && NewsSource.read(["https://www.blog.vn/feed.xml"]).map(\.id) == NewsSource.usual, "báo tự thêm bị bỏ thì về mặc định")
+    func pick(_ s: [String], _ t: [String] = []) -> NewsChoice { NewsChoice(sources: NewsSource.read(s), topics: t) }
+    check(pick(["genk", "vnexpress"]).line == "Mọi chủ đề · 2 báo" && pick(["genk"], ["tech", "xe điện"]).line == "Công nghệ, xe điện · 1 báo" && pick(["genk"], ["tech", "xe điện", "world"]).line == "Công nghệ, xe điện và 1 chủ đề nữa · 1 báo", "dòng nhỏ trên danh sách")
+    check(NewsChoice.topic("cong nghe") == "tech" && NewsChoice.topic(" xe điện ") == "xe điện" && NewsChoice.topic("!!") == nil, "gõ tên chủ đề có sẵn thì là chủ đề đó")
+    check(pick(["genk", "vnexpress"]).jobs.map(\.url) == ["https://vnexpress.net/rss/tin-moi-nhat.rss", "https://genk.vn/rss/home.rss"], "không chọn chủ đề thì đọc tin mới nhất")
+    check(pick(["genk", "vnexpress"], ["sports"]).jobs.map(\.url) == ["https://vnexpress.net/rss/the-thao.rss"] && pick(["genk"], ["sports"]).jobs.isEmpty, "báo không có chủ đề thì không đọc")
+    let word = pick(["genk", "vnexpress"], ["xe điện"]).jobs
+    check(word.map(\.source) == ["vnexpress", "genk", "google"] && word[0].word == "xe điện" && word[2].search && word[2].url.contains("site%3Avnexpress%2Enet%20OR%20site%3Agenk%2Evn"), "chữ tự gõ: tìm trong các báo đã chọn: \(word)")
+    check(!pick(["google", "genk"], ["xe điện"]).jobs.last!.url.contains("site%3A"), "bật Google News thì tìm mọi nơi")
+    let lots = pick(ids, NewsField.allCases.map(\.rawValue) + ["a", "b", "c", "d"]).jobs
+    check(Set(lots.map(\.url)).count == NewsChoice.mostFeeds && Set(lots.map(\.topic)).count == 12, "chọn rất nhiều vẫn đọc có hạn, đủ mọi chủ đề: \(Set(lots.map(\.url)).count) \(Set(lots.map(\.topic)).count)")
+    check(NewsChoice.has("Giá vàng tăng", "vàng") && !NewsChoice.has("Đường vắng", "vàng") && NewsChoice.has("Đường vắng", "vang") && NewsChoice.has("Trạm sạc XE ĐIỆN mới", "xe điện") && !NewsChoice.has("Xe chạy điện", "xe điện") && !NewsChoice.has("Air France", "AI"), "tìm chữ trong tiêu đề")
+    check(NewsChoice.has("Xe điện".decomposedStringWithCanonicalMapping, "xe điện"), "dấu tách rời vẫn khớp")
+    let two = pick(["genk", "vnexpress"], ["tech", "xe điện"])
+    func job(_ t: Int, _ s: String, _ w: String? = nil, search: Bool = false) -> NewsChoice.Job { .init(topic: t, source: s, url: s, word: w, search: search) }
+    let put = two.put([(job(0, "vnexpress"), [h("cũ hơn", now - 900), h("ba", now - 950)]), (job(0, "genk"), [h("mới nhất", now - 60), h("quá cũ", now - 9 * 86400)]), (job(1, "vnexpress", "xe điện"), [h("Xe điện A", now - 500), h("Chuyện khác", now - 10)]), (job(1, "google", search: true), [h("Xe điện B", now - 5)])], now: now, most: 6)
+    check(put.map(\.title) == ["mới nhất", "Xe điện A", "cũ hơn", "Xe điện B", "ba"], "xen kẽ chủ đề rồi tới báo; tin cũ và tin lạc bị bỏ; Google sau cùng: \(put.map(\.title))")
+    var hit = NewsChoice.find("the", topics: ["xe điện"], sources: papers)
+    check(hit.topics == ["world", "sports"] && hit.sources.map(\.id) == ["verge", "guardian"] && hit.add == .word("the"), "tìm không cần dấu: \(hit)")
+    hit = NewsChoice.find("dan tri", topics: [], sources: papers); check(hit.sources.map(\.id) == ["dantri"] && hit.add == nil, "đúng tên báo thì không mời thêm chủ đề")
+    hit = NewsChoice.find("dien", topics: ["xe điện"], sources: papers); check(hit.topics == ["xe điện"], "tìm giữa tên, cả chủ đề tự gõ")
+    check(NewsChoice.find("https://blog.vn/rss", topics: [], sources: papers).add == .link("https://blog.vn/rss") && NewsChoice.find("  ", topics: [], sources: papers).add == nil && NewsChoice.find("https://", topics: [], sources: papers).add == nil, "dán link thì thêm báo")
+    check(NewsChoice.six(["a", "b"], ["b", "c", "d", "e", "f", "g"]) == ["a", "b", "c", "d", "e", "f"] && NewsChoice.six(Array("abcdefgh").map(String.init), ["z"]).count == 8, "đang bật đứng trước, tối thiểu sáu ô")
+
+    // Pictures and the dates of the new papers.
+    func pic(_ x: String) -> String? { FeedReader.read(Data("<rss xmlns:media=\"m\"><channel><item><title>t</title><link>https://x.vn/1</link>\(x)</item></channel></rss>".utf8))?.first?.image }
+    check(pic("<enclosure type=\"image/jpeg\" url=\"https://i.vn/a.jpg?w=1&amp;h=2\"/>") == "https://i.vn/a.jpg?w=1&h=2" && pic("<enclosure type=\"audio/mpeg\" url=\"https://i.vn/a.mp3\"/>") == nil, "ảnh đính kèm")
+    check(pic("<media:content width=\"140\" url=\"https://i.vn/s\"/><media:content width=\"700\" url=\"https://i.vn/l\"/><media:content width=\"460\" url=\"https://i.vn/m\"/>") == "https://i.vn/l", "lấy ảnh rộng nhất")
+    check(pic("<description><![CDATA[<a href=\"x\"><img src=\"http://i.vn/a.jpg\"></a>chữ]]></description>") == "https://i.vn/a.jpg" && pic("<description>&lt;img src='https://i.vn/b.webp' width='80'&gt;</description>") == "https://i.vn/b.webp" && pic("<description>chữ</description>") == nil, "ảnh trong phần tóm tắt, luôn https")
+    check(pic("<media:thumbnail width=\"240\" url=\"https://ichef.bbci.co.uk/ace/standard/240/x.jpg\"/>") == "https://ichef.bbci.co.uk/ace/standard/640/x.jpg" && pic("<enclosure type=\"image/png\" url=\"file:///etc/passwd\"/>") == nil, "ảnh BBC cỡ lớn; chỉ nhận link web")
+    let day = Headline.date("Wed, 23 Dec 2026 19:10:00 +0700")
+    check(day != nil && Headline.date("Wed, 23 Dec 26 19:10:00 +0700") == day && Headline.date("Wed, 23 Dec 2026 19:10:00 +07") == day, "ngày của Thanh Niên và VTV")
+    check((try? JSONDecoder().decode(Headline.self, from: Data(#"{"id":"1","title":"t","link":"l","source":"s"}"#.utf8)))?.image == nil, "tin lưu từ bản cũ vẫn đọc được")
+
+    // Following: the first reading is silent, old stories that surface are not news.
+    var f = Follow.target("giá vàng", now: now)!
+    check(f.kind == .word && f.url.hasPrefix("https://news.google.com/rss/search?q=gi%C3%A1%20v%C3%A0ng%20when%3A1d&hl="), "theo dõi từ khoá: \(f.url)")
+    f.take([h("1", now - 100), h("2", now - 90_000)], now: now)
+    check(f.fresh.isEmpty && f.latest.map(\.id) == ["1", "2"], "lần đọc đầu im lặng")
+    f.take([h("3", now + 1800), h("4", now - 80_000), h("1", now - 100), h("5", now - 60)], now: now + 3600)
+    check(f.fresh == ["3"] && f.latest.map(\.id) == ["3", "5", "1", "4", "2"], "chỉ tin viết sau khi theo dõi mới là mới: \(f.fresh) \(f.latest.map(\.id))")
+    f.take([h("6", now + 7000), h("3", now + 1800)], now: now + 7200)
+    check(f.fresh == ["6", "3"], "chưa xem thì dồn lại")
+    f.take([h("1", now + 9000)], now: now + 10_800)
+    check(f.fresh == ["6", "3"], "tin đã thấy, đổi ngày cũng không mới")
+    check(Follow.notice([f])?.title == "2 bài mới về giá vàng" && Follow.notice([]) == nil, "gom thành một lời báo")
+    var r = Follow.target("https://github.com/cloudflare/cloudflared/releases", now: now)!
+    check(r.kind == .repo && r.name == "cloudflare/cloudflared" && r.url == "https://github.com/cloudflare/cloudflared/releases.atom" && Follow.target("cloudflare/cloudflared", now: now) == r && Follow.target("https://github.com/cloudflare/cloudflared", now: now) == r, "dự án GitHub, ba cách gõ")
+    r.take([], now: now); r.take([h("v2", now + 10)], now: now + 20)
+    check(Follow.notice([r])?.title == "cloudflare/cloudflared có bản mới" && Follow.notice([f, r])?.title == "3 tin mới ở mục bạn theo dõi", "bản mới, và nhiều mục một lúc")
+    let link = Follow.target("http://www.blog.vn/feed.xml", now: now)
+    check(link?.kind == .feed && link?.url == "https://www.blog.vn/feed.xml" && link?.name == "blog.vn/feed.xml", "link nguồn tin, luôn https")
+    check(Follow.target("  ", now: now) == nil && Follow.target("!!!", now: now) == nil && Follow.target("ftp://x/y", now: now) == nil && Follow.target("https://github.com/a/b/issues/1", now: now)?.kind == .feed, "không có gì để theo dõi")
+    let card = Follow.card([f, r], now: now + 100)
+    check(card.rows.count == 7 && card.rows.prefix(3).allSatisfy { $0.value == "Mới" } && card.rows[0].open != nil && card.tags == ["giá vàng", "cloudflare/cloudflared"], "tin mới lên đầu")
+    let evil = AnswerCard(rows: [.init(icon: "x", title: "[bấm](https://xau.vn) [[size tiny]] **a**", open: "https://x.vn/a(b)")]).markdown
+    check(!evil.contains("[[") && evil.hasPrefix("- [bấm (https://xau.vn) size tiny a](https://x.vn/a(b%29)"), "tiêu đề lạ không thành link hay lệnh: \(evil)")
+    check((try? JSONDecoder().decode(Follow.self, from: JSONEncoder().encode(f))) == f && (try? JSONDecoder().decode(Weather.self, from: JSONEncoder().encode(w))) == w, "lưu rồi đọc lại")
+
+    // Said plainly, answered before any AI. Anything more than that is not for here.
+    for q in ["thời tiết hôm nay", "Thời tiết thế nào?", "thoi tiet hom nay the nao", "hôm nay có mưa không", "trời mưa không nhỉ?", "co mua khong", "what's the weather today?", "will it rain today", "dự báo thời tiết ngày mai"] { check(OutsideAsk.read(q) == .weather(nil), "hỏi thời tiết: \(q)") }
+    check(OutsideAsk.read("thời tiết Đà Nẵng hôm nay") == .weather("Đà Nẵng") && OutsideAsk.read("thời tiết ở Vũng Tàu ngày mai thế nào?") == .weather("Vũng Tàu") && OutsideAsk.read("weather in New York today") == .weather("New York"), "hỏi nơi khác")
+    for q in ["có tin gì mới không?", "tin tức hôm nay", "Đọc báo cho mình", "co tin gi", "any news today?", "latest news"] { check(OutsideAsk.read(q) == .news, "hỏi tin: \(q)") }
+    check(OutsideAsk.read("theo dõi tin về giá vàng") == .follow("giá vàng") && OutsideAsk.read("Bỏ theo dõi giá vàng.") == .unfollow("giá vàng") && OutsideAsk.read("đang theo dõi gì") == .following, "theo dõi bằng lời")
+    for q in ["viết app thời tiết bằng SwiftUI", "thời tiết api nào tốt", "how do I build a weather app", "có mua không", "có mua được không", "theo dõi cổng 3000", "theo dõi build này giúp tôi", "tin nhắn mới", "làm trang tin tức", "parse news feed in python", "máy đang thế nào", "mấy giờ rồi", "fix lỗi trong component Weather", "hôm nay còn việc gì", "tin tức\nviết lại đoạn này"] {
+        check(OutsideAsk.read(q) == nil, "câu này để AI trả lời: \(q) → \(String(describing: OutsideAsk.read(q)))")
+    }
+    // Right after "what do you want to follow?": a plain topic is the answer, anything else goes where it always goes.
+    for (q, t) in [("giá vàng", "giá vàng"), ("Theo dõi giá vàng", "giá vàng"), ("AI", "AI"), ("ollama/ollama", "ollama/ollama"), ("https://hnrss.org/frontpage", "https://hnrss.org/frontpage"), ("bóng đá Việt Nam", "bóng đá Việt Nam"), ("giá RAM", "giá RAM"), ("follow bitcoin", "bitcoin")] {
+        check(OutsideAsk.topic(q) == .follow(t), "chủ đề để theo dõi: \(q) → \(OutsideAsk.topic(q))")
+    }
+    for q in ["thôi", "Để sau", "không", "later", "not now"] { check(OutsideAsk.topic(q) == .no, "không theo dõi nữa: \(q)") }
+    for q in ["máy đang thế nào", "máy đang thế nào?", "chào", "mấy giờ rồi", "mở Safari", "tạo thư mục mới trên Desktop", "/news", "làm sao cài node", "what is a closure", "một câu dài hơn hẳn một chủ đề bình thường", "dòng một\ndòng hai", "đọc giúp https://x.vn/a", "", "???"] {
+        check(OutsideAsk.topic(q) == .other, "không phải chủ đề: \(q) → \(OutsideAsk.topic(q))")
+    }
+    check(Follow.examples.allSatisfy { OutsideAsk.topic($0) == .follow($0) && Follow.target($0, now: now) != nil } && Follow.target(Follow.examples[2], now: now)?.kind == .repo, "ví dụ nào bấm cũng theo dõi được")
+    check(Follow.named("GIA VANG", in: [r, f]) == 1 && Follow.named(r.url, in: [f, r]) == 1 && Follow.named("???", in: [f, r]) == nil && Follow.named("khác", in: [f]) == nil, "tìm mục theo tên hoặc địa chỉ")
+    var calm = f; calm.fresh = []; calm.name = "bóng đá"
+    check(Follow.line([]) == "Chưa theo dõi gì" && Follow.line([calm]) == "Chưa có gì mới" && Follow.line([calm, f]) == "giá vàng có tin mới" && Follow.line([f, r]) == "2 mục có tin mới", "mục theo dõi trong một dòng")
+    check(Follow.tops([calm, f, r], most: 2).allSatisfy { !$0.follow.fresh.isEmpty && $0.follow.fresh.contains($0.top.id) } && Follow.tops([calm, f, r], most: 9).last?.follow.name == "bóng đá" && Follow.tops([Follow.target("x", now: now)!], most: 4).isEmpty, "mỗi mục một tin, mục có tin mới đứng trước")
+    check(Follow.unread([f, r]) == "3 mới" && Follow.unread([]) == nil && Follow.unread([Follow.target("x", now: now)!]) == nil, "đếm tin chưa xem")
+    check(Follow.card([f], now: now).tags.isEmpty && !Follow.card([f], now: now).rows[0].detail.contains("giá vàng"), "một mục thì khỏi nhắc lại tên")
+    check(OutsideAsk.command(.weather, "/weather Huế") == .weather("Huế") && OutsideAsk.command(.follow, "/follow stop giá vàng") == .unfollow("giá vàng") && OutsideAsk.command(.follow, "/unfollow a/b") == .unfollow("a/b") && OutsideAsk.command(.follow, "/follow") == .following && OutsideAsk.command(.follow, "/follow bitcoin") == .follow("bitcoin"), "các lệnh")
+    check(BuddyRouter.route("/unfollow x", offline: false) == .command(.follow) && BuddyRouter.route("/news", offline: false) == .command(.news) && BuddyRouter.route("/new", offline: false) == .command(.new), "lệnh /new và /news không lẫn")
+
+    // Through the one gate: a tip like others, kept while it has to wait, never at Quiet.
+    check([BuddyCue.rain, .follow].allSatisfy { $0.kind == .tip && $0.from == .balanced }, "mưa và tin mới là gợi ý")
+    var gate = BuddyHerald(manners: BuddyManners(), news: BuddyNews())
+    gate.post(.rain, title: "Mưa", detail: "", now: now)
+    check(gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 60, typing: true)) == nil && gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 3600))?.cue == .rain, "đang gõ thì đợi, một giờ sau vẫn nói")
+    gate.post(.follow, title: "Tin", detail: "", now: now + 3600)
+    check(gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 3700)) == nil && gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 4300))?.cue == .follow, "cách lời trước mười phút")
 }
 
 print("Buddy: \(passed) đúng, \(failed) sai")

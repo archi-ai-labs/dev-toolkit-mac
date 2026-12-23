@@ -41,6 +41,7 @@ import {
   BREAK_MS, FOCUS_MS, MOVE_MS, MOVES, MOVE_IDS, REST_RAMP_MS,
   doingOf, focusAt, focusMoodOf, satMinAt,
 } from '../public/lib/petmath.js';
+import { writeAtomic } from './lib/atomic.js';
 
 /**
  * Hằng số và phép suy của mô hình sống ở `public/lib/petmath.js`, không ở đây.
@@ -212,11 +213,6 @@ export const ITEMS = {
  * chứ không bán vật — xem khối chú thích ở cuối `ITEMS`.
  */
 export const SLOTS = ['head', 'clock', 'left', 'right', 'air', 'top', 'back'];
-
-export const DECORS = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'decor');
-/** Món trang trí có SPRITE — tức mọi món trừ mấy cái mặt đồng hồ. Nhiều phép kiểm và cả
- *  chỗ vẽ ô hàng chỉ có nghĩa với nhóm này. */
-export const DRAWN = DECORS.filter((id) => !ITEMS[id].face);
 
 /** Kết quả quãng nghỉ vừa chốt còn được bày ra bao lâu. Hai phút — đủ để quay lại bàn và
  *  đọc nó, ngắn hơn hẳn quãng nghỉ ngắn nhất nên không bao giờ có hai câu trả lời chồng
@@ -700,11 +696,6 @@ export async function readLedger() {
   }
 }
 
-/** Ghi sổ. Ghi tạm rồi đổi tên — cùng cách `collect/quotalog.js` làm, để một lần tắt
- *  máy giữa chừng không để lại một file JSON cụt. */
 export async function writeLedger(ledger) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const tmp = `${PET_FILE}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(ledger, null, 1));
-  await fs.rename(tmp, PET_FILE);
+  await writeAtomic(PET_FILE, JSON.stringify(ledger, null, 1));
 }

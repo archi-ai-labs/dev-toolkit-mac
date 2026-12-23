@@ -4,7 +4,7 @@ import Foundation
 // simple questions about the Mac. Pure.
 
 enum ChatCommand: String, CaseIterable {
-    case new, clear, task, focus, ai, model, offline, start, help
+    case new, clear, task, focus, ai, model, offline, weather, news, follow, start, help
 
     var about: String {
         switch self {
@@ -15,6 +15,9 @@ enum ChatCommand: String, CaseIterable {
         case .ai: L("Choose the AI", "Chọn AI")
         case .model: L("Choose the model", "Chọn mô hình")
         case .offline: L("Answer without AI", "Trả lời không cần AI")
+        case .weather: L("Weather: /weather, /weather Paris", "Thời tiết: /weather, /weather Huế")
+        case .news: L("Today's headlines", "Tin mới")
+        case .follow: L("Follow a topic: /follow gold price", "Theo dõi: /follow giá vàng")
         case .start: L("Getting started", "Làm quen")
         case .help: L("What I can do", "Mình làm được gì")
         }
@@ -28,7 +31,9 @@ enum ChatCommand: String, CaseIterable {
         case .focus: ["timer", "pomodoro"]
         case .ai: ["setup", "connect"]
         case .model: ["models"]
-        case .offline: []
+        case .offline, .weather: []
+        case .news: ["headlines"]
+        case .follow: ["unfollow"]
         case .start: ["tour", "welcome"]
         case .help: ["?"]
         }
@@ -75,8 +80,6 @@ enum BuddyRoute: Equatable {
     case mac([MacQuestion])
 }
 
-/// Without the model's own judgement (no lookups): an order to do something on the Mac, said plainly. Anything unsure is a
-/// question, and a task still only shows a plan to approve. Pure. Tested in Tests/Buddy.
 /// "/focus 40" → 40 minutes, "/focus" → 25, "/focus stop" → stop (0). nil: not understood.
 enum FocusWords {
     static func minutes(_ text: String) -> Int? {
@@ -89,6 +92,8 @@ enum FocusWords {
     }
 }
 
+/// Without the model's own judgement (no lookups): an order to do something on the Mac, said plainly. Anything unsure is a
+/// question, and a task still only shows a plan to approve. Pure. Tested in Tests/Buddy.
 enum BuddyIntent {
     static let verbs = ["mở", "tạo", "đóng", "tắt", "bật", "xoá", "xóa", "di chuyển", "chuyển", "đổi tên", "sắp xếp", "dọn", "gõ", "điền", "gửi", "lưu", "chép", "sao chép", "dán", "thêm", "nén", "giải nén", "cài", "gỡ", "khởi động lại", "chụp",
                         "open", "create", "make", "close", "quit", "turn on", "turn off", "delete", "remove", "move", "rename", "sort", "clean up", "type", "fill", "send", "save", "copy", "paste", "add", "zip", "unzip", "install", "uninstall", "restart", "take a screenshot"]
@@ -172,7 +177,7 @@ enum OfflineAnswer {
         case .devtools:
             return L("Dev Buddy keeps these in one place.", "Dev Buddy gom những việc này vào một chỗ.")
         case .size: return L("Right-click me, then Size.", "Bấm chuột phải vào mình, chọn Cỡ.")
-        case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + ($0 > 80 ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
+        case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + ($0 >= InfoAlarm.cpu ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
         case .ram:
             guard let m = r.ram else { return unknown }
             let p = r.pressure >= 4 ? L(" Memory is almost full.", " Bộ nhớ sắp đầy.") : r.pressure >= 2 ? L(" Memory is getting tight.", " Bộ nhớ hơi căng.") : ""
@@ -181,7 +186,7 @@ enum OfflineAnswer {
             guard let b = r.battery else { return noBattery }
             return L("Battery at \(b)%", "Pin còn \(b)%") + (r.onAC ? L(", charging.", ", đang cắm sạc.") : ".")
         case .disk:
-            return r.diskFree.map { L("\(Fmt.bytes($0)) free on the disk.", "Ổ đĩa còn trống \(Fmt.bytes($0)).") } ?? unknown
+            return r.diskFree.map { L("\(MacFacts.bytes($0)) free on the disk.", "Ổ đĩa còn trống \(MacFacts.bytes($0)).") } ?? unknown
         case .time:
             let f = DateFormatter(); f.locale = Locale(identifier: Lang.current == .vi ? "vi_VN" : "en_US"); f.dateFormat = Lang.current == .vi ? "H:mm, EEEE d/M/yyyy" : "h:mm a, EEEE, MMMM d"
             return L("It's \(f.string(from: now)).", "Bây giờ là \(f.string(from: now)).")
@@ -227,6 +232,9 @@ enum OfflineAnswer {
         ]
         if habits { rows.append(.init(icon: "leaf", title: L("What's left today?", "Hôm nay còn việc gì?"), detail: L("Your habits, in order", "Thói quen, theo thứ tự trong ngày"), say: L("What's left today?", "Hôm nay còn việc gì?"))) }
         rows += [
+            .init(icon: "cloud.sun", title: L("What's the weather today?", "Thời tiết hôm nay?"), value: "/weather", say: "/weather"),
+            .init(icon: "newspaper", title: L("Any news?", "Có tin gì mới?"), value: "/news", say: "/news"),
+            .init(icon: "dot.radiowaves.left.and.right", title: L("What I follow", "Mục đang theo dõi"), value: "/follow", say: "/follow"),
             .init(icon: "timer", title: L("Focus for 25 minutes", "Tập trung 25 phút"), value: "/focus", say: "/focus 25"),
             .init(icon: "sparkles", title: L("Choose the AI that answers", "Chọn AI trả lời"), value: "/ai", say: "/ai"),
             .init(icon: "hand.wave", title: L("The first steps again", "Xem lại phần làm quen"), value: "/start", say: "/start"),

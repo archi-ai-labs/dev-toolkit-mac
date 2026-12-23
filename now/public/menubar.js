@@ -12,8 +12,9 @@ import { mount } from './lib/dom.js';
 import { setLang } from './lib/i18n.js';
 import { popoverView, errorView, TABS, DEFAULTS } from './lib/menubar-view.js';
 import { followSystem, setTheme } from './lib/mbtheme.js';
-import { loadPet as cachedPet, savePet } from './lib/petcache.js';
-import { livePet, stampPet } from './lib/petmath.js';
+import { loadPet as cachedPet } from './lib/petcache.js';
+import { coinGain, fetchPet, startBreak } from './lib/petledger.js';
+import { livePet } from './lib/petmath.js';
 
 const root = document.getElementById('mb');
 const TAB_KEY = 'now-mb-tab';
@@ -103,7 +104,7 @@ let skyEcho = false;
 
 function render() {
   // Vặn sổ về đúng giây đang vẽ, y như cửa hàng — xem `livePet`. Ở đây nó còn cần hơn: màn
-  // này chỉ hỏi sổ MỘT lần lúc mở, rồi vẽ lại theo nhịp SSE của dashboard. Không vặn thì
+  // này chỉ hỏi sổ MỘT lần lúc mở, rồi vẽ lại mỗi khi có cú bấm. Không vặn thì
   // một popover mở sẵn nửa tiếng đang bày độ no của nửa tiếng trước.
   const live = livePet(pet);
   mount(root, popoverView(state, { tab, pet: live, bump, skyEcho }));
@@ -128,63 +129,26 @@ function render() {
 /**
  * Sổ quản gia — lượt hỏi RIÊNG, chạy song song với lượt hỏi trạng thái.
  *
- * Không đi nhờ `/api/state` vì bản ấy có cache 30 giây: mua xong quay lại popover mà ví
+ * Không đi nhờ `/api/state` vì bản ấy là lượt quét gần nhất: mua xong quay lại popover mà ví
  * vẫn hiện số cũ thì cú bấm trông như trượt. Và không `await` chung với nó: sổ hỏng hay
  * server bản cũ không có endpoint này thì popover vẫn phải vẽ đủ mọi thứ còn lại —
  * `pet` để `null` là khung cảnh y như trước khi có trò chơi.
  */
 async function loadPet() {
-  try {
-    const res = await fetch('/api/pet');
-    if (!res.ok) return;
-    const fresh = (await res.json()).pet ?? null;
-    // Bản cũ trên màn hình còn hơn không có gì: server bản cũ không có endpoint này, hay
-    // sổ hỏng, thì giữ nguyên thứ bản nhớ vừa vẽ ra thay vì xoá nó đi.
-    if (!fresh) return;
-    // Hiệu số tính TRƯỚC khi thay `pet`, và chỉ khi bản cũ đã lên màn hình. Xem `bump`.
-    // `>= 0.005` chứ không `> 0`: hai số đã cắt hai chữ số lẻ ở server, nên hiệu thật luôn
-    // là bội của 0,01 — thứ nhỏ hơn thế chỉ là rác dấu phẩy động, và nó sẽ nảy ra một dòng
-    // "+0.00" cho một khoản tiền không tồn tại.
-    if (painted && pet && fresh.coins - pet.coins >= 0.005) bump = fresh.coins - pet.coins;
-    // Đóng dấu mốc NHẬN ngay chỗ nhận — `leftMs` là một hiệu số, và nó chỉ có nghĩa khi biết
-    // trừ từ đâu. Xem `stampPet`.
-    pet = stampPet(fresh);
-    savePet(pet);
-    if (state) render();
-  } catch {
-    /* không có sổ thì thôi — khung cảnh không phụ thuộc vào nó */
-  }
+  const fresh = await fetchPet();
+  if (!fresh) return;
+  // Hiệu số tính TRƯỚC khi thay `pet`, và chỉ khi bản cũ đã lên màn hình. Xem `bump`.
+  if (painted && pet) bump = coinGain(pet, fresh) || bump;
+  pet = fresh;
+  if (state) render();
 }
 
-/**
- * Khai một động tác nghỉ từ hàng nút trong popover — cùng cửa POST mà màn Cửa hàng dùng.
- *
- * Server trả sổ mới NGAY trong hồi đáp (kể cả khi từ chối), nên không có lượt hỏi lại nào:
- * nhận, đóng dấu, vẽ. Bị từ chối thì cũng không cần một dòng lỗi riêng — lý do từ chối duy
- * nhất là "đang nghỉ rồi", và nó tự hiện ra bằng chính bức tranh sau lượt vẽ: quản gia đang
- * làm một động tác khác. Riêng ca
- * quãng-nghỉ-cũ-chưa-chốt thì không tồn tại ở cửa này: withPet chốt mọi quãng đã hết giờ
- * TRƯỚC khi làm việc mới, nên cú bấm luôn gặp một cuốn sổ sạch.
- *
- * Mạng hỏng thì im lặng giữ nguyên màn hình — cùng luật với loadPet ngay trên: bản đang
- * bày vẫn đúng hơn một khối báo lỗi thế chỗ nó.
- */
+/** Khai một động tác nghỉ từ hàng nút trong popover — cùng cửa POST mà màn Cửa hàng dùng. */
 async function startMove(kind) {
-  try {
-    const res = await fetch('/api/pet', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'break', kind }),
-    });
-    if (!res.ok) return;
-    const fresh = (await res.json()).pet ?? null;
-    if (!fresh) return;
-    pet = stampPet(fresh);
-    savePet(pet);
-    render();
-  } catch {
-    /* không gửi được thì thôi — popover đang bày bản đúng gần nhất */
-  }
+  const fresh = await startBreak(kind);
+  if (!fresh) return;
+  pet = fresh;
+  render();
 }
 
 /**

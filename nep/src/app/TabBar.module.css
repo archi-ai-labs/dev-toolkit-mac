@@ -1,19 +1,18 @@
-/* The page's header, as on the panel's other pages: the name, then the three tabs in one track. It stays while
-   the page scrolls under it: clear at the top, frosted once something is behind it. */
+/* The page's header: the name, then the tabs as words, the current one underlined. It stays while the page scrolls
+   under it: clear at the top, frosted once something is behind it. */
 .bar {
   position: sticky;
   inset-block-start: 0;
   z-index: var(--z-pill);
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-5);
   block-size: var(--head-h);
   margin-inline: calc(-1 * var(--gutter));
   padding-inline: var(--gutter);
   background: color-mix(in srgb, var(--color-paper) 86%, transparent);
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
-  border-block-end: 1px solid var(--color-border);
 }
 
 .name {
@@ -23,11 +22,9 @@
 
 .list {
   display: flex;
-  gap: 2px;
+  gap: var(--space-4);
   margin: 0;
-  padding: 3px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-pencil) 14%, transparent);
+  padding: 0;
   list-style: none;
 }
 
@@ -35,9 +32,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  block-size: 26px;
-  padding-inline: var(--space-3);
-  border-radius: max(0px, calc(var(--radius-sm) - 3px));
+  block-size: 28px;
+  border-block-end: 1.5px solid transparent;
   color: var(--color-pencil);
   font: var(--text-meta);
   font-weight: 500;
@@ -45,7 +41,11 @@
   white-space: nowrap;
   -webkit-user-select: none;
   user-select: none;
-  transition: background-color var(--dur-fill) var(--ease-out), color var(--dur-fill) var(--ease-out);
+  transition: border-color var(--dur-fill) var(--ease-out), color var(--dur-fill) var(--ease-out);
+}
+/* The words say it; the icons are for the narrow page. */
+.tab > svg {
+  display: none;
 }
 
 .tab:hover {
@@ -53,7 +53,37 @@
 }
 
 .current {
-  background: var(--color-sheet);
+  border-block-end-color: var(--color-ink);
   color: var(--color-ink);
-  font-weight: 600;
+}
+
+/* At the far end of the header. */
+.add {
+  margin-inline-start: auto;
+}
+
+/* Not enough room for the words: the tabs keep their icons, the current one its name. */
+@media (max-width: 700px) {
+  .name {
+    display: none;
+  }
+  .bar {
+    gap: var(--space-2);
+  }
+  .tab:not(.current) .label,
+  .add > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tab {
+    position: relative;
+    justify-content: center;
+    min-inline-size: 28px;
+  }
+  .tab > svg {
+    display: block;
+  }
 }

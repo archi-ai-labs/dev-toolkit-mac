@@ -71,7 +71,7 @@ function useFallbackActions(onReset: () => void) {
       setBusy(false);
     }
   };
-  return { toToday: () => leaveTo(paths.today), toSettings: () => leaveTo(paths.settings), download };
+  return { toToday: () => leaveTo(paths.home), toSettings: () => leaveTo(paths.settings), download };
 }
 
 function Fallback({ onReset, frame }: FallbackProps) {

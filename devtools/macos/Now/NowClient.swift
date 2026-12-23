@@ -1,9 +1,5 @@
 import AppKit
 
-/// What the menu bar shows for NOW, taken as-is from the server's `/api/badge`.
-///
-/// The app knows no quota rule: text, tone and alert level are all decided by the server
-/// (now/src/badge.js), so the menu bar and the dashboard can never disagree.
 /// One Claude session that finished its turn and waits for the user (`work.waitingList` of /api/badge).
 struct WaitingSession {
     let id: String
@@ -36,6 +32,10 @@ enum HostApp {
     }
 }
 
+/// What the menu bar shows for NOW, taken as-is from the server's `/api/badge`.
+///
+/// The app knows no quota rule: text, tone and alert level are all decided by the server
+/// (now/src/badge.js), so the menu bar and the dashboard can never disagree.
 struct NowBadge {
     var quotaText = "—"
     var tip = "NOW: server not reachable"
@@ -59,6 +59,8 @@ struct NowBadge {
     var weekUsed: Double?
     var weekExhaustMs: Double?
     var weekKnown = false
+    /// How much of that window has passed, 0 to 1, for the pace mark on the Overview.
+    var weekElapsed: Double?
 
     var dim: Bool { !(live && fresh) }
 }
@@ -102,6 +104,7 @@ enum NowClient {
                     b.weekUsed = (wk["used"] as? NSNumber)?.doubleValue
                     b.weekExhaustMs = (wk["exhaustInMs"] as? NSNumber)?.doubleValue
                     b.weekKnown = (wk["known"] as? Bool) ?? false
+                    b.weekElapsed = (wk["elapsed"] as? NSNumber)?.doubleValue
                 }
                 if let w = root["work"] as? [String: Any], let n = w["awake"] as? Int {
                     b.awake = n; b.waiting = w["waiting"] as? Int ?? 0
@@ -116,6 +119,20 @@ enum NowClient {
                 }
             }
             DispatchQueue.main.async { done(b) }
+        }.resume()
+    }
+
+    /// `done` gets the body and the HTTP status (0: no answer), off the main thread.
+    static func send(_ url: URL, _ method: String, body: Any?, timeout: Double, _ done: @escaping (Data?, Int) -> Void) {
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.timeoutInterval = timeout
+        if let body {
+            req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        URLSession.shared.dataTask(with: req) { data, response, _ in
+            done(data, (response as? HTTPURLResponse)?.statusCode ?? 0)
         }.resume()
     }
 
@@ -169,14 +186,7 @@ enum NowClient {
 
     private static func run(_ path: String, _ args: [String], env: [String: String] = [:], then done: (() -> Void)?) {
         DispatchQueue.global(qos: .utility).async {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: path)
-            p.arguments = args
-            p.environment = ProcessInfo.processInfo.environment.merging(env) { $1 }
-            p.standardOutput = FileHandle.nullDevice
-            p.standardError = FileHandle.nullDevice
-            try? p.run()
-            p.waitUntilExit()
+            AppControl.exec(path, args, env: env)
             DispatchQueue.main.async { done?() }
         }
     }

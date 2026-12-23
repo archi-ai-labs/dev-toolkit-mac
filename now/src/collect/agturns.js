@@ -257,7 +257,7 @@ const bandOf = (frac) => {
   return CTX_BANDS.find((b) => p >= b.lo && (b.hi == null || p < b.hi)) ?? CTX_BANDS[0];
 };
 
-/** Trung vị. Bản riêng vì `collect/efficiency.js` không xuất ra và bốn dòng thì rẻ hơn một module chung. */
+/** Trung vị. Khác `median` của `collect/efficiency.js` ở danh sách rỗng: ở đây là `null` (chưa biết), không phải 0. */
 function median(list) {
   if (!list.length) return null;
   const a = list.slice().sort((x, y) => x - y);

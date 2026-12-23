@@ -9,6 +9,8 @@ import { PORT, LISTEN_PORT, SESSIONS_DIR, TASKS_DIR } from './src/config.js';
 import { buildState } from './src/state.js';
 import { badgeOf } from './src/badge.js';
 import { reqUrl } from './src/reqpath.js';
+import { dayKey } from './public/lib/day.js';
+import { allowed } from './src/origin.js';
 import { handleAi } from './src/ai/proxy.js';
 import {
   accrue, buy, cancelBreak, emptyLedger, observeRest, petView, readLedger, resolveBreak,
@@ -242,10 +244,6 @@ async function serveNowMd(res, projectId) {
 }
 
 /**
- * Mở thư mục dự án bằng ứng dụng mặc định của macOS. Chỉ nhận đường dẫn đã có
- * trong trạng thái hiện tại — không bao giờ mở đường dẫn tuỳ ý từ client.
- */
-/**
  * App được phép mở thư mục, và tên bundle tương ứng.
  *
  * Danh sách CỐ ĐỊNH, không phải thứ client gửi lên. `open -a <tên>` là một lời gọi vào
@@ -290,7 +288,7 @@ function menubar(res, on) {
 }
 
 /* ── Quản gia nuôi được ───────────────────────────────────────────────────────
-   Endpoint RIÊNG, không nhét vào `/api/state`. Lý do là cái cache 30 giây ngay trên:
+   Endpoint RIÊNG, không nhét vào `/api/state`. `/api/state` trả bản quét gần nhất:
    mua xong mà ví vẫn hiện số cũ tới nửa phút thì cú bấm trông như trượt, và người ta
    bấm lần hai. Sổ này bé (≈1KB) nên một lượt hỏi riêng rẻ hơn hẳn việc phá cache của
    một payload 300KB. */
@@ -301,10 +299,7 @@ function menubar(res, on) {
  * Phải trùng cách `collect/usage.js` cắt ngày (`localDay`), nếu không thì máy ở UTC+7
  * sẽ cộng tiền của "hôm nay" vào một khoá không ngày nào có, và ví đứng yên.
  */
-function todayLocal(d = new Date()) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+const todayLocal = () => dayKey(new Date());
 
 /**
  * Nối đuôi mọi lượt đọc-sửa-ghi sổ.
@@ -560,6 +555,10 @@ function petHandler(req, res, url) {
   );
 }
 
+/**
+ * Mở thư mục dự án bằng ứng dụng mặc định của macOS. Chỉ nhận đường dẫn đã có
+ * trong trạng thái hiện tại — không bao giờ mở đường dẫn tuỳ ý từ client.
+ */
 async function openPath(res, target, app) {
   const state = await getState();
   const known = new Set([
@@ -581,6 +580,10 @@ async function openPath(res, target, app) {
 }
 
 async function handle(req, res) {
+  // Trước mọi đường: dashboard, cổng AI và MCP. `PORT` là cổng người dùng thấy, kể cả khi server
+  // Rust đứng trước, vì nó chuyển nguyên `Host` qua.
+  if (!allowed(req, PORT)) return json(res, 403, { error: { message: 'Origin not allowed.', type: 'forbidden' } });
+
   // Địa chỉ hỏng là một CÂU TRẢ LỜI, không phải một sự cố — xem `src/reqpath.js`. Cùng
   // luật với nhánh `decodeURIComponent` trong `serveStatic`: client gõ sai thì client nhận
   // 400, còn 500 là lời khai rằng server này hỏng.
@@ -630,7 +633,7 @@ async function handle(req, res) {
   }
 
   // Nguồn duy nhất cho hai mục trên thanh menu. Chữ và bậc màu đều tính XONG ở đây,
-  // app Swift chỉ vẽ lại — xem khối import của `verdictOf` ở đầu file.
+  // app Swift chỉ vẽ lại — xem `src/badge.js`.
   //
   // `badge: true` chứ không phải `watched: false` trơn. Mục trên thanh menu IN RA con số
   // hạn mức Claude, nên nó là một người đọc thật: để nó đi cửa "không ai xem" thì lượt gọi

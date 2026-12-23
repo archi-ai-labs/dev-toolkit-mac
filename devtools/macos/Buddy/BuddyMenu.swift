@@ -5,7 +5,7 @@ import SwiftUI
 // things to do, drawn in the theme in use; pages for what used to be submenus; arrows, Return and Esc work everywhere.
 
 enum MenuPage: String, CaseIterable {
-    case main, strip, reminders, model, key, theme, energy, plans, focus, quiet
+    case main, strip, reminders, model, key, theme, energy, plans, focus, quiet, outside, city, follows, unfollow
     var title: String {
         switch self {
         case .main: L("Buddy", "Bạn nhỏ")
@@ -13,6 +13,10 @@ enum MenuPage: String, CaseIterable {
         case .plans: L("Your reminders", "Lời hẹn")
         case .focus: L("Focus for", "Tập trung trong")
         case .quiet: L("Quiet for", "Im lặng trong")
+        case .outside: L("Weather, news, following", "Thời tiết, tin, theo dõi")
+        case .city: L("City", "Thành phố")
+        case .follows: L("Following", "Đang theo dõi")
+        case .unfollow: L("Stop following", "Bỏ theo dõi")
         case .strip: L("Strip of numbers", "Dải số liệu")
         case .reminders: L("Reminders", "Lời nhắc")
         case .model: L("Model", "Model")
@@ -20,6 +24,11 @@ enum MenuPage: String, CaseIterable {
         case .theme: L("Look", "Giao diện")
         }
     }
+}
+
+extension MenuPage {
+    /// The page a deeper one goes back to; nil: the first.
+    var parent: MenuPage? { [.city, .follows].contains(self) ? .outside : self == .unfollow ? .follows : nil }
 }
 
 struct MenuEntry: Identifiable {
@@ -37,6 +46,8 @@ struct MenuEntry: Identifiable {
     var more: MenuPage? = nil
     /// The size it sets, for the look that shows the buddy at each size.
     var size: BuddySize? = nil
+    /// Pressing it leaves the panel open: several may be pressed in a row.
+    var stays = false
     var run: () -> Void = {}
 }
 
@@ -46,6 +57,8 @@ struct MenuSection: Identifiable {
     var title: String? = nil
     var layout = Layout.rows
     var entries: [MenuEntry]
+    /// A few quiet words under it, where a choice needs explaining before it is made.
+    var note: String? = nil
 }
 
 /// Who opened it: the buddy itself shows its picture and what it is doing.
@@ -72,19 +85,18 @@ struct MenuHead {
 
     /// Every page at once, for typing a few letters of anything.
     private var found: [MenuSection] {
-        let q = Self.fold(query)
+        let q = Fold.plain(query)
         var seen = Set<String>(), hits: [MenuEntry] = []
         for p in MenuPage.allCases {
             for e in build(p).flatMap(\.entries) where !seen.contains(e.id) {
                 seen.insert(e.id)
                 var e = e
                 if p != .main { e.title = p.title + " › " + e.title }
-                if Self.fold(e.title + " " + (e.detail ?? "")).contains(q) { hits.append(e) }
+                if Fold.plain(e.title + " " + (e.detail ?? "")).contains(q) { hits.append(e) }
             }
         }
         return [MenuSection(id: "found", entries: hits)]
     }
-    static func fold(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "đ", with: "d") }
 
     var flat: [MenuEntry] { shown.flatMap(\.entries).filter(\.enabled) }
 
@@ -93,7 +105,7 @@ struct MenuHead {
         switch e.kind {
         case .open(let p): go(p)
         case .toggle, .pick: e.run(); tick += 1
-        case .action: close(); e.run()
+        case .action: if e.stays { e.run(); tick += 1 } else { close(); e.run() }
         }
     }
     func go(_ p: MenuPage) { page = p; query = ""; chosen = nil }
@@ -110,7 +122,7 @@ struct MenuHead {
     func deeper() { if let e = flat.first(where: { $0.id == chosen }), let p = e.more { go(p) } }
     /// Esc and ←: out of the search, then back a page, then away.
     func back() {
-        if !query.isEmpty { query = "" } else if page != root { go(root) } else { close() }
+        if !query.isEmpty { query = "" } else if page != root { go(page.parent ?? root) } else { close() }
     }
 }
 
@@ -164,6 +176,9 @@ struct BuddyMenuView: View {
                 switch s.layout {
                 case .rows: VStack(spacing: 1) { ForEach(s.entries) { e in row(e) } }.padding(.horizontal, 6)
                 case .segments: segments(s.entries).padding(.horizontal, 10).padding(.vertical, 4)
+                }
+                if let n = s.note, state.query.isEmpty {
+                    Text(n).font(.system(size: 11)).foregroundStyle(Tone.quiet).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 4)
                 }
                 if s.id != sections.last?.id, theme != .compact { Tone.line.frame(height: 1).padding(.horizontal, 12).padding(.vertical, 5) }
             }

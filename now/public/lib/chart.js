@@ -191,17 +191,9 @@ const refLine = (ref, max, fmt) =>
     ? ''
     : html`<i class="ch-ref" style="--p:${pct(ref.v, max)}%"><b>${ref.label} ${fmt(ref.v)}</b></i>`;
 
-/**
- * Cột dọc — dùng cho chuỗi theo thời gian.
- * `data`: `[{ x, v, tip, sub }]`. Chỉ cột cao nhất được ghi số.
- * `ref`: `{ v, label }` — vạch mốc tham chiếu, xem `refLine`.
- */
-export function columns({ data, color, height = 132, unit = '', fmt = asIs, form = 'columns', ref = null }) {
-  const { max, ticks } = scaleFor(Math.max(0, ...data.map((d) => d.v)));
-  const peak = Math.max(...data.map((d) => d.v));
-  const labelled = xLabels(data);
-
-  return html`<div class="ch-plot" style="--c:${color};--h:${height}px">
+/** Khung chung của `columns` và `area`: trục Y, lưới, vạch mốc, rồi tới phần vẽ dữ liệu. */
+const plot = ({ color, height, ticks, max, fmt, ref }, body) =>
+  html`<div class="ch-plot" style="--c:${color};--h:${height}px">
     <div class="ch-y">
       ${ticks
         .slice()
@@ -212,7 +204,21 @@ export function columns({ data, color, height = 132, unit = '', fmt = asIs, form
     <div class="ch-area">
       ${ticks.map((t) => html`<i class="ch-gl" style="--p:${pct(t, max)}%"></i>`)}
       ${refLine(ref, max, fmt)}
-      <div class="ch-cols ${form === 'lollipop' ? 'lolli' : ''} ${data.length >= DENSE_AT ? 'dense' : ''}">
+      ${body}
+    </div>
+  </div>`;
+
+/**
+ * Cột dọc — dùng cho chuỗi theo thời gian.
+ * `data`: `[{ x, v, tip, sub }]`. Chỉ cột cao nhất được ghi số.
+ * `ref`: `{ v, label }` — vạch mốc tham chiếu, xem `refLine`.
+ */
+export function columns({ data, color, height = 132, unit = '', fmt = asIs, form = 'columns', ref = null }) {
+  const { max, ticks } = scaleFor(Math.max(0, ...data.map((d) => d.v)));
+  const peak = Math.max(...data.map((d) => d.v));
+  const labelled = xLabels(data);
+
+  return plot({ color, height, ticks, max, fmt, ref }, html`<div class="ch-cols ${form === 'lollipop' ? 'lolli' : ''} ${data.length >= DENSE_AT ? 'dense' : ''}">
         ${data.map(
           (d, i) => html`<div class="ch-col ${d.partial ? 'partial' : ''}" tabindex="0" data-tip="${d.tip}" aria-label="${flatTip(d.tip)}">
             ${d.v === peak && peak > 0 ? html`<b class="ch-peak" style="--p:${pct(d.v, max)}%">${fmt(d.v)}${unit}</b>` : ''}
@@ -220,9 +226,7 @@ export function columns({ data, color, height = 132, unit = '', fmt = asIs, form
             ${labelled.has(i) ? html`<span class="ch-x">${d.x}</span>` : ''}
           </div>`,
         )}
-      </div>
-    </div>
-  </div>`;
+      </div>`);
 }
 
 /**
@@ -328,18 +332,7 @@ export function area({ data, color, height = 132, unit = '', fmt = asIs, ref = n
 
   const labelled = xLabels(data);
 
-  return html`<div class="ch-plot" style="--c:${color};--h:${height}px">
-    <div class="ch-y">
-      ${ticks
-        .slice()
-        .reverse()
-        .map((t) => html`<span style="--p:${pct(t, max)}%">${fmt(t)}</span>`)}
-      <b class="ch-ys" aria-hidden="true">${ySizer(ticks, fmt)}</b>
-    </div>
-    <div class="ch-area">
-      ${ticks.map((t) => html`<i class="ch-gl" style="--p:${pct(t, max)}%"></i>`)}
-      ${refLine(ref, max, fmt)}
-      <i class="ar-line" style="clip-path:${poly}"></i>
+  return plot({ color, height, ticks, max, fmt, ref }, html`<i class="ar-line" style="clip-path:${poly}"></i>
       <i class="ar-cut" style="clip-path:${under}"></i>
       <i class="ar-fill" style="clip-path:${under}"></i>
       ${data.map(
@@ -362,9 +355,7 @@ export function area({ data, color, height = 132, unit = '', fmt = asIs, ref = n
               >${d.x}</span
             >`
           : '',
-      )}
-    </div>
-  </div>`;
+      )}`);
 }
 
 /**

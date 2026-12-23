@@ -289,6 +289,9 @@ final class ShareHub: @unchecked Sendable {
     var message: @Sendable (String, String?, SharePeer) async -> ShareTalk.Heard = { _, _, _ in .refused }
     /// A reaction to one of your messages.
     var react: @Sendable (String, String, SharePeer) async -> Bool = { _, _, _ in false }
+    /// A ping, and a call that holds its connection until it ends.
+    var nudge: @Sendable (SharePeer) async -> Nudged = { _ in .friend }
+    var call: @Sendable (ShareChannel, SharePeer) async -> Void = { ch, _ in try? await ch.say(ShareMsg(t: "no", why: "friend")) }
 
     static var receiving: Bool {
         get { UserDefaults.standard.object(forKey: "share.receive") as? Bool ?? true }
@@ -411,11 +414,10 @@ final class ShareHub: @unchecked Sendable {
                 peer.route = mine ? "Tailscale" : "LAN"
                 peer.host = host
                 peer.device = mine ? ShareTailnet.device(host) : nil
-                lock.withLock { incoming = line }
-                defer { lock.withLock { if incoming === line { incoming = nil } } }
                 do {
-                    if let url = try await ShareTalk.receive(ch, from: peer, inbox: inbox()) { ShareSelf.remember(peer); received(url, peer) }
-                } catch { failed(peer) }
+                    if let url = try await ShareTalk.receive(ch, from: peer, inbox: inbox(line)) { ShareSelf.remember(peer); received(url, peer) }
+                } catch { if lock.withLock({ incoming === line }) { failed(peer) } }
+                lock.withLock { if incoming === line { incoming = nil } }
             default: fail(host)
             }
         } catch { fail(host) }
@@ -424,7 +426,8 @@ final class ShareHub: @unchecked Sendable {
     /// Stops a file that is coming in.
     func cancelIncoming() { lock.withLock { incoming }?.close() }
 
-    private func inbox() -> ShareTalk.Inbox {
+    /// `line`: the one a file comes in on, once you said yes to it. A message, ping or call beside it is not the file.
+    private func inbox(_ line: NetLine) -> ShareTalk.Inbox {
         let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
         return ShareTalk.Inbox(
             room: { (try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage },
@@ -432,7 +435,9 @@ final class ShareHub: @unchecked Sendable {
                 // One question at a time: a second offer while one is asked is turned down.
                 guard lock.withLock({ () -> Bool in if asking { return false }; asking = true; return true }) else { return false }
                 defer { lock.withLock { asking = false } }
-                return await decide(o, p)
+                guard await decide(o, p) else { return false }
+                lock.withLock { incoming = line }
+                return true
             },
             start: {
                 let u = dir.appendingPathComponent(".devbuddy-\(UUID().uuidString).part")
@@ -460,7 +465,9 @@ final class ShareHub: @unchecked Sendable {
                 if heard == .taken { ShareSelf.remember(p) }
                 return heard
             },
-            react: { [self] ref, e, p in await react(ref, e, p) })
+            react: { [self] ref, e, p in await react(ref, e, p) },
+            nudge: { [self] p in await nudge(p) },
+            call: { [self] ch, p in await call(ch, p) })
     }
 
     // MARK: Looking for Macs
@@ -552,6 +559,14 @@ final class ShareHub: @unchecked Sendable {
         defer { ch.line.close() }
         (ch.line as? NetLine)?.limit(ShareWire.tellWithin)
         try await ShareTalk.react(ch, to: ref, emoji)
+    }
+
+    /// Taps the person at that Mac on the shoulder: the round trip, and whether it only left a mark.
+    func ping(_ t: ShareTarget) async throws -> (rtt: Double, quiet: Bool) {
+        let ch = try await connect(t)
+        defer { ch.line.close() }
+        (ch.line as? NetLine)?.limit(ShareWire.helloWithin)
+        return try await ShareTalk.nudge(ch)
     }
 
     /// Where to reach a Mac that wrote here, without looking: the address it came from, on the share port.

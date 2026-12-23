@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { capitalizeFirst, identityLine } from '../../copy/sentences';
+import { cleanStatement } from '../../copy/format';
+import { capitalizeFirst, clause, identityLine } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { draftStatement } from '../../domain/draft';
 import type { AppData, DateKey, HabitDraft, Minute } from '../../domain/types';
 import { Screen } from '../../ui/Layout';
-import { clause, cleanStatement, draftAction, planFor } from './helpers';
+import { draftAction, planFor } from './helpers';
 import s from './Wizard.module.css';
 
 /** What the frame hands every step. `next` finishes the step: the following step, or the commit. */

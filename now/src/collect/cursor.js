@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import {
   CURSOR_ANALYTICS_DAYS,
   CURSOR_API_BASE,
@@ -9,7 +8,9 @@ import {
   CURSOR_STATE_DB,
   CURSOR_TTL_MS,
 } from '../config.js';
+import { writeAtomic } from '../lib/atomic.js';
 import { run } from '../lib/sh.js';
+import { readSnapshot } from '../lib/snapshot.js';
 import { forecastOf } from './quota.js';
 
 /**
@@ -368,6 +369,17 @@ export function parseCursorUsage(body, agg, at, now = Date.now(), an = null, san
   };
 }
 
+/** Email tài khoản Cursor (`cursorAuth/cachedEmail`), chỉ để hiện cạnh tên gói. Không có thì `null`. */
+export async function readCursorEmail() {
+  const out = await run(
+    'sqlite3',
+    [`file:${CURSOR_STATE_DB}?mode=ro`, "select value from ItemTable where key='cursorAuth/cachedEmail'"],
+    { timeout: 5000 },
+  ).catch(() => '');
+  const e = String(out).trim();
+  return e.includes('@') ? e : null;
+}
+
 /**
  * Token đăng nhập, đọc từ SQLite của Cursor.
  *
@@ -382,17 +394,6 @@ export function parseCursorUsage(body, agg, at, now = Date.now(), an = null, san
  * khoá giải mã. Gộp chung thì màn hình bảo người dùng đi đăng nhập lại một tài khoản
  * vẫn đang đăng nhập.
  */
-/** Email tài khoản Cursor (`cursorAuth/cachedEmail`), chỉ để hiện cạnh tên gói. Không có thì `null`. */
-export async function readCursorEmail() {
-  const out = await run(
-    'sqlite3',
-    [`file:${CURSOR_STATE_DB}?mode=ro`, "select value from ItemTable where key='cursorAuth/cachedEmail'"],
-    { timeout: 5000 },
-  ).catch(() => '');
-  const e = String(out).trim();
-  return e.includes('@') ? e : null;
-}
-
 export async function readCursorAuth() {
   const out = await run(
     'sqlite3',
@@ -530,7 +531,7 @@ export async function post(method, token, now, payload = {}) {
         'user-agent': 'now-dashboard',
       },
       body: JSON.stringify(payload),
-      // Trang sự kiện 1.000 dòng nặng ~476KB và mất ~1,6 giây; 8 giây đủ rộng cho nó mà
+      // Trang sự kiện 1.000 dòng nặng ~476KB và mất ~1,6 giây; 15 giây đủ rộng cho nó mà
       // vẫn không để một lượt treo giữ chân cả lượt quét.
       signal: AbortSignal.timeout(15_000),
     });
@@ -590,25 +591,9 @@ function pickSand(b) {
   };
 }
 
-async function readCache() {
-  try {
-    const snap = JSON.parse(await fs.readFile(CURSOR_API_CACHE, 'utf8'));
-    return typeof snap?.at === 'number' && snap.body ? snap : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Ghi tạm rồi đổi tên — đọc trúng lúc đang ghi thì thấy bản cũ nguyên vẹn. */
 async function writeCache(snap) {
-  const tmp = `${CURSOR_API_CACHE}.${process.pid}`;
-  try {
-    await fs.mkdir(path.dirname(CURSOR_API_CACHE), { recursive: true });
-    await fs.writeFile(tmp, JSON.stringify(snap));
-    await fs.rename(tmp, CURSOR_API_CACHE);
-  } catch {
-    await fs.rm(tmp, { force: true }).catch(() => {});
-  }
+  await writeAtomic(CURSOR_API_CACHE, JSON.stringify(snap)).catch(() => {});
 }
 
 /**
@@ -617,7 +602,7 @@ async function writeCache(snap) {
  * Không có tầng thứ ba như Claude: Cursor không để lại dấu vết nào trên đĩa để đỡ.
  */
 export async function collectCursor({ now = Date.now(), watched = true } = {}) {
-  if (!memo) memo = await readCache();
+  if (!memo) memo = await readSnapshot(CURSOR_API_CACHE);
   if (memo && now - memo.at < CURSOR_TTL_MS) {
     return { ...parseCursorUsage(memo.body, memo.agg, memo.at, now, memo.an, memo.sand), calls };
   }

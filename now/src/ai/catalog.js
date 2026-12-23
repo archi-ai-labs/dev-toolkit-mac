@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { writeAtomicSync } from '../lib/atomic.js';
+
 /**
  * Một nguồn là một cổng upstream, thuộc đúng một trong hai kiểu:
  *   key   — cần khóa (env hoặc bộ nhớ do app đẩy vào). OpenRouter, Groq và Claude đi cửa này.
@@ -19,9 +21,12 @@ import path from 'node:path';
 
 export const CAPABILITIES = ['language', 'image', 'video'];
 
-const ID = /^[a-z][a-z0-9-]{0,31}$/;
-const ENV_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
-const VAULT_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
+export const ID = /^[a-z][a-z0-9-]{0,31}$/;
+export const ENV_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
+export const VAULT_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
+
+/** Header `anthropic-version` khi nguồn không khai `apiVersion`. */
+export const ANTHROPIC_VERSION = '2026-10-21';
 
 export const BUILTIN = [
   {
@@ -52,7 +57,7 @@ export const BUILTIN = [
     adapter: 'anthropic',
     baseUrl: 'https://api.anthropic.com',
     apiKeyEnv: 'ANTHROPIC_API_KEY',
-    apiVersion: '2026-10-21',
+    apiVersion: ANTHROPIC_VERSION,
     models: [
       { id: 'claude-haiku-5-5', upstream: 'claude-haiku-5-5', capabilities: ['language'] },
     ],
@@ -80,7 +85,7 @@ function cloneProvider(p) {
   };
 }
 
-function httpBase(value) {
+export function httpBase(value) {
   if (typeof value !== 'string') return null;
   let url;
   try { url = new URL(value); } catch { return null; }
@@ -288,10 +293,7 @@ function readDoc(file) {
 }
 
 function writeDoc(file, doc) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`);
-  fs.renameSync(tmp, file);
+  writeAtomicSync(file, `${JSON.stringify(doc, null, 2)}\n`);
 }
 
 function stripSecrets(entry) {
@@ -375,6 +377,16 @@ export function saveNode(file, raw) {
   return { provider: built.provider };
 }
 
+/** Mục của nguồn này trong file. Nguồn gắn sẵn chưa từng bị sửa thì chưa có mục: tạo mới. */
+function entryOf(doc, id) {
+  let entry = doc.providers.find((p) => p && p.id === id);
+  if (!entry) {
+    entry = { id };
+    doc.providers.push(entry);
+  }
+  return entry;
+}
+
 /** Cắm hoặc gỡ một node đang có. Gỡ thì caller không gọi được, node vẫn còn để cắm lại. */
 export function setPlugged(file, id, plugged) {
   if (!ID.test(id || '')) return { error: 'không có node này', status: 404 };
@@ -382,11 +394,7 @@ export function setPlugged(file, id, plugged) {
   if (!cat.providers.some((p) => p.id === id)) return { error: 'không có node này', status: 404 };
   const read = readDoc(file);
   if (read.error) return read;
-  let entry = read.doc.providers.find((p) => p && p.id === id);
-  if (!entry) {
-    entry = { id };
-    read.doc.providers.push(entry);
-  }
+  const entry = entryOf(read.doc, id);
   entry.plugged = plugged === true;
   writeDoc(file, read.doc);
   return { ok: true, id, plugged: entry.plugged };
@@ -405,11 +413,7 @@ export function updateNode(file, id, raw) {
   if (!current) return { error: 'không có node này', status: 404 };
   const read = readDoc(file);
   if (read.error) return read;
-  let entry = read.doc.providers.find((p) => p && p.id === id);
-  if (!entry) {
-    entry = { id };
-    read.doc.providers.push(entry);
-  }
+  const entry = entryOf(read.doc, id);
   if (body.baseUrl !== undefined) {
     const baseUrl = httpBase(body.baseUrl);
     if (!baseUrl) return { error: 'baseUrl phải là http(s)', status: 400 };

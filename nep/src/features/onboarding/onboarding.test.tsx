@@ -474,10 +474,10 @@ describe('T4 edit day', () => {
     renderAt('/edit-day', <ListPass mode="editDay" />);
     await user.click(screen.getByRole('button', { name: 'B' }));
     await user.click(screen.getByRole('button', { name: copy.common.remove }));
-    const dialog = screen.getByRole('dialog', { name: t.list.reanchorTitle(1, 'B') });
+    const dialog = screen.getByRole('dialog', { name: copy.today.reanchor.title(1, 'B') });
     // The suggested target is the previous entry, preselected.
     expect(within(dialog).getByRole('radio', { name: /A/ })).toBeChecked();
-    await user.click(within(dialog).getByRole('button', { name: t.list.reanchorConfirm }));
+    await user.click(within(dialog).getByRole('button', { name: copy.today.reanchor.confirm }));
     expect(data().entries[b.id]?.archivedAt).toBeDefined();
     expect(data().habits.h1?.anchor).toEqual({ type: 'entry', id: a.id });
     expect(useUIStore.getState().toast?.text).toBe(t.list.deleted('B'));
@@ -712,7 +712,7 @@ describe('O5 summary', () => {
     await user.click(screen.getByRole('button', { name: t.summary.seeDay }));
     expect(data().progress.onboardingStep).toBe('done');
     expect(data().progress.firstHabitPromptAt).toBeDefined();
-    expect(location.history.at(-1)).toBe('/');
+    expect(location.history.at(-1)).toBe('/day');
   });
 
   it('finishes onboarding before starting the wizard from a suggestion', async () => {
@@ -787,7 +787,7 @@ describe('O5 summary', () => {
     expect(row).toHaveAccessibleDescription(t.summary.cutDownNames('A, C', 0));
     await user.click(row);
     expect(data().progress.onboardingStep).toBe('done');
-    expect(location.history?.slice(-2)).toEqual(['/', '/break/pick']);
+    expect(location.history?.slice(-2)).toEqual(['/day', '/break/pick']);
   });
 
   it('starts the plan straight away for a single − entry', async () => {
@@ -798,7 +798,7 @@ describe('O5 summary', () => {
     const b = sortedEntries(data().entries).find((e) => e.label === 'B');
     await user.click(screen.getByRole('button', { name: t.summary.cutDown }));
     expect(data().progress.onboardingStep).toBe('done');
-    expect(location.history?.slice(-2)).toEqual(['/', `/break/new/${b?.id}/cue`]);
+    expect(location.history?.slice(-2)).toEqual(['/day', `/break/new/${b?.id}/cue`]);
   });
 
   it('counts the rest in the names line from the fourth − entry on', () => {
@@ -824,7 +824,7 @@ describe('O5 summary', () => {
     expect(screen.getByRole('button', { name: t.summary.seeDay }).className).toMatch(/primary/);
     await user.click(screen.getByRole('button', { name: t.summary.editDay }));
     expect(data().progress.onboardingStep).toBe('done');
-    expect(location.history?.slice(-2)).toEqual(['/', '/edit-day']);
+    expect(location.history?.slice(-2)).toEqual(['/day', '/edit-day']);
   });
 });
 
@@ -1035,8 +1035,8 @@ describe('T4 review fixes', () => {
     renderAt('/edit-day', <ListPass mode="editDay" />);
     await user.click(screen.getByRole('button', { name: 'B' }));
     await user.click(screen.getByRole('button', { name: copy.common.remove }));
-    const dialog = screen.getByRole('dialog', { name: t.list.reanchorTitle(1, 'B') });
-    await user.click(within(dialog).getByRole('button', { name: t.list.reanchorOther }));
+    const dialog = screen.getByRole('dialog', { name: copy.today.reanchor.title(1, 'B') });
+    await user.click(within(dialog).getByRole('button', { name: copy.today.reanchor.other }));
     expect(within(dialog).getByRole('radio', { name: /A/ })).toHaveFocus();
   });
 });

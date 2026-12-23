@@ -25,7 +25,7 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
                   let alerts = try? JSONDecoder().decode([HealthAlert].self, from: Data(json.utf8)) else { return }
             DispatchQueue.global(qos: .utility).async {
                 let line = Data(("[app] " + HealthCLI.post(alerts)).utf8)
-                let log = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/DevTools-mac-health.log")
+                let log = URL(fileURLWithPath: HealthCLI.logPath)
                 if let h = try? FileHandle(forWritingTo: log) { h.seekToEndOfFile(); h.write(line); try? h.close() }
                 else { try? line.write(to: log) }
             }

@@ -4,11 +4,6 @@ import { threat } from '../lib/game.js';
 import { projectChip, copyCode, empty, matches, HEAT_ICON, heatLabel, ulabel, bar } from './shared.js';
 
 /**
- * Bảng quyết định xuyên dự án. Ở `/now` mỗi repo tự in bảng của mình; giá trị
- * của màn này là gom tất cả lại rồi xếp theo **độ gấp** — hai quyết định cùng
- * mức `now` vẫn phải nói được nên trả lời cái nào trước.
- */
-/**
  * Cột "độ nóng" cố ý KHÔNG lặp lại trong từng hàng: cả khối đã nằm dưới tiêu đề
  * “SẮP CHẶN · 6” rồi, in thêm chữ “SẮP CHẶN” sáu lần chỉ ăn chiều ngang mà không
  * thêm thông tin. Cái phân biệt được các hàng trong cùng một khối là **độ gấp** —
@@ -35,6 +30,11 @@ function row(d) {
   </tr>`;
 }
 
+/**
+ * Bảng quyết định xuyên dự án. Ở `/now` mỗi repo tự in bảng của mình; giá trị
+ * của màn này là gom tất cả lại rồi xếp theo **độ gấp** — hai quyết định cùng
+ * mức `now` vẫn phải nói được nên trả lời cái nào trước.
+ */
 export function renderDecisions(s, q) {
   const shown = s.decisions.filter((d) => matches(q, d.title, d.question, d.blocks, d.project, d.id));
   const waiting = s.waiting.filter((w) => matches(q, w.what, w.who, w.project));

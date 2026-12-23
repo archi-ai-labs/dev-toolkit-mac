@@ -1,9 +1,10 @@
 import { html, raw } from '../lib/dom.js';
+import { dayKey, shiftDay } from '../lib/day.js';
 import { t } from '../lib/i18n.js';
 import { card, series, ranked, stackedRows, legend, skinSwitch, tableTwin } from '../lib/chart.js';
 import { reportBtn } from '../lib/report.js';
 import { score } from '../lib/game.js';
-import { empty, ulabel, HEAT_ICON, heatLabel } from './shared.js';
+import { dmy, empty, ulabel, HEAT_ICON, heatLabel } from './shared.js';
 
 /**
  * Màn thống kê.
@@ -29,11 +30,6 @@ const COLOR = {
 };
 const HEAT_COLOR = { now: 'var(--now)', soon: 'var(--soon)', later: 'var(--later)' };
 
-const dmy = (iso) => {
-  const [, m, d] = iso.split('-');
-  return `${Number(d)}/${Number(m)}`;
-};
-
 /**
  * Với mỗi ngày, đếm xem BAO NHIÊU dự án còn ghi lùi được tới ngày đó.
  *
@@ -52,15 +48,6 @@ export function coverage(projects) {
 /** Cửa sổ tối đa của chart theo ngày. Xem `doneByDay` để biết vì sao phải có trần. */
 export const MAX_DAYS = 45;
 
-const isoOf = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-const shiftDays = (iso, n) => {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setDate(d.getDate() + n);
-  return isoOf(d);
-};
-
 export function doneByDay(s) {
   if (!s.timeline.length) return null;
   const { earliest, total } = coverage(s.projects);
@@ -73,19 +60,19 @@ export function doneByDay(s) {
   // số; gõ nhầm sang tương lai còn tệ hơn. Một dự án gõ sai là hỏng màn Thống kê của mọi
   // dự án, nên: chốt mốc cuối ở hôm nay, lùi tối đa 45 ngày, và **nói ra** đã bỏ bao
   // nhiêu ngày thay vì lặng lẽ cắt.
-  const today = isoOf(new Date());
+  const today = dayKey(new Date());
   const newest = s.timeline[0].date;
   const oldest = s.timeline.at(-1).date;
 
   const end = newest > today ? today : newest;
-  const floor = shiftDays(end, -(MAX_DAYS - 1));
+  const floor = shiftDay(end, -(MAX_DAYS - 1));
   const start = oldest < floor ? floor : oldest;
 
   const dropped = s.timeline.filter((d) => d.date < start || d.date > end);
   const droppedItems = dropped.reduce((n, d) => n + d.items.length, 0);
 
   const days = [];
-  for (let iso = start; ; iso = shiftDays(iso, 1)) {
+  for (let iso = start; ; iso = shiftDay(iso, 1)) {
     const covered = earliest.filter((e) => e <= iso).length;
     const v = byDate.get(iso) ?? 0;
     days.push({

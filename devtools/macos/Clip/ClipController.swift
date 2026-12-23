@@ -2,10 +2,10 @@ import AppKit
 import Carbon.HIToolbox
 import WebKit
 
-/// Clipboard stack (merged from ClipStack): ⌘⇧V bezel, quick EN → VI translation (⌃⇧T twice),
-/// and the Clip tab of the popover (ClipBridge below gives the page the history only when it asks).
+/// Clipboard stack (merged from ClipStack): ⌘⇧V bezel, quick translation (⌃⇧T twice),
+/// and the Clip tab of the popover (ClipHistoryBridge below gives the page the history only when it asks).
 ///
-/// History lives only in RAM, is never written to disk and is never handed to the web page.
+/// History lives only in RAM and is never written to disk.
 /// Since the merge it shares a process with Dev Buddy (which has network access): the old
 /// sandbox guarantee no longer applies, so the code itself must never send `store` anywhere.
 @MainActor
@@ -54,8 +54,8 @@ final class ClipController: NSObject {
     private var isTranslating = false
     private lazy var grabber = SelectionGrabber(watcher: watcher)
     private let appleTranslator = AppleTranslator()
-    private let haikuClient = HaikuClient()
-    private let openRouterClient = OpenRouterClient()
+    private let haikuClient = PortClient(provider: AiProxyAPI.claudeProvider, model: HaikuAPI.model)
+    private let openRouterClient = PortClient(provider: AiProxyAPI.openRouterProvider, model: OpenRouterAPI.model)
     /// One result per model for this sentence and this language pair. Switching back does not translate again.
     private var tabCache: [TranslateEngine: (source: String, pair: String, text: String, terms: [HaikuAPI.Term])] = [:]
     private let translatePanel = TranslatePanel()
@@ -423,10 +423,10 @@ final class ClipController: NSObject {
         return nil
     }
 
-    /// Translates `source` with every model that is on, into the chosen target language.
-    /// A model already filled for this sentence and this pair is shown again.
     private var translateGeneration = 0
 
+    /// Translates `source` with every model that is on, into the chosen target language.
+    /// A model already filled for this sentence and this pair is shown again.
     private func translate(_ source: String) async {
         translateGeneration += 1
         let generation = translateGeneration
@@ -537,7 +537,6 @@ final class ClipController: NSObject {
     }
     @objc private func grantAccessibility() { Permissions.request(.accessibility) }
     @objc private func toggleClearOnLock() { clearOnLock.toggle() }
-    @objc private func clearAll() { store.clear() }
 
     /// A Vault item wins over a key typed into the Keychain. Both are kept after the first read.
     private func cloudKey(engine: TranslateEngine, missing: String) async throws -> String {
@@ -560,25 +559,16 @@ final class ClipController: NSObject {
     }
 
     @objc private func enterAPIKey() {
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = L("Claude (Anthropic) API key", "API key Claude (Anthropic)")
-        alert.informativeText = L("Paste the API key (sk-ant-…). The key is stored in the macOS Keychain. When you pick Claude Haiku, Dev Buddy hands it to the local AI port, which sends the selected text to Anthropic.", "Dán API key (sk-ant-…). Key được cất trong Keychain của macOS. Khi chọn Claude Haiku, Dev Buddy đưa key cho cổng AI local, và cổng đó gửi chữ bôi đen lên Anthropic.")
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        field.placeholderString = L("e.g. sk-ant-...", "VD: sk-ant-...")
-        alert.accessoryView = field
-        alert.addButton(withTitle: L("Save", "Lưu"))
-        alert.addButton(withTitle: L("Cancel", "Huỷ"))
-        alert.window.initialFirstResponder = field
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let key = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty, !key.contains(where: \.isWhitespace) else {
-            return showAlert(L("Invalid key", "Key không hợp lệ"), L("The key is empty or contains whitespace.", "Key trống hoặc có khoảng trắng."))
+        let spec = FormSpec(kind: .apiKey)
+        _ = FormSheet.ask(spec) { [self] d in
+            let wrong = FormRules.wrong(d, spec)
+            guard wrong.isEmpty, let key = d.value?.trimmingCharacters(in: .whitespacesAndNewlines) else { return .wrong(wrong) }
+            guard KeyStore.save(key) else {
+                return .wrong([.form: L("The Keychain didn't save it. Try again, or check Keychain Access.", "Keychain chưa lưu được. Thử lại, hoặc kiểm tra Keychain Access.")])
+            }
+            forgetCopied(key)
+            return .done
         }
-        guard KeyStore.save(key) else {
-            return showAlert(L("Couldn't save to the Keychain", "Không lưu được vào Keychain"), L("Try again, or check Keychain Access.", "Thử lại, hoặc kiểm tra Keychain Access."))
-        }
-        forgetCopied(key)
     }
 
     @objc private func deleteAPIKey() {
@@ -605,14 +595,6 @@ final class ClipController: NSObject {
             pasteboard.clearContents()
             watcher.resync()
         }
-    }
-
-    private func showAlert(_ title: String, _ message: String) {
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = message
-        alert.runModal()
     }
 
     // MARK: Clear on lock / sleep / user switch

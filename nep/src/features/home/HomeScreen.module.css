@@ -1,0 +1,346 @@
+.screen {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 40px;
+  padding-block: var(--space-5);
+}
+
+.side {
+  min-inline-size: 0;
+}
+
+.waiting {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-end: var(--space-4);
+}
+.waiting:empty {
+  display: none;
+}
+.waiting > * {
+  margin-block-end: 0;
+}
+
+.list {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+
+.group + .group {
+  margin-block-start: var(--space-5);
+}
+
+.groupName {
+  padding-block-end: var(--space-2);
+  font: var(--text-item);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.lateName {
+  color: var(--color-amber-text);
+}
+.count {
+  margin-inline-start: 2px;
+  font-weight: 400;
+  color: var(--color-pencil);
+}
+.lateName .count {
+  color: inherit;
+}
+
+/* One line for what a long list keeps back: how many, and a way to open it. */
+.fold {
+  border-block-start: 1px solid var(--color-border);
+  font: 500 0.8125rem/1.25rem var(--font-ui);
+}
+.foldButton {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding-inline-end: 4px;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.foldButton:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+.caret {
+  display: grid;
+  rotate: 90deg;
+  transition: rotate var(--dur-expand) var(--ease-out);
+}
+.caretOpen {
+  rotate: -90deg;
+}
+.folded {
+  border-block-start: 1px solid var(--color-border);
+}
+.folded > .groupName {
+  padding: 0;
+}
+.folded + .folded {
+  margin-block-start: 0;
+}
+
+.rows,
+.starters {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Lines, not boxes. */
+.row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding-block: 10px;
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* On the name's line. */
+.time {
+  align-self: start;
+  padding-block-start: 2px;
+  font: var(--text-hour);
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+.late .time {
+  color: var(--color-amber-text);
+}
+.done .time,
+.off .time {
+  color: var(--color-pencil);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--radius-full);
+  background: var(--color-sheet);
+  color: var(--color-ink);
+}
+
+.what {
+  display: grid;
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.name {
+  min-block-size: 24px;
+  border-radius: var(--radius-sm);
+  font: var(--text-item);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.name:hover,
+.twice:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+.done .name,
+.off .name {
+  font-weight: 400;
+  color: var(--color-pencil);
+}
+/* The next one, as its mark on the dial: stronger, never larger, so the rows keep their height. */
+.next .name {
+  font-weight: 700;
+}
+.next .time {
+  font-weight: 600;
+}
+.next .ring {
+  border: 2px solid var(--color-ink);
+}
+
+.sub {
+  font: var(--text-meta);
+  color: var(--color-pencil);
+  overflow-wrap: anywhere;
+}
+
+.twice {
+  min-block-size: 24px;
+  border-radius: var(--radius-sm);
+  font: var(--text-meta);
+  color: var(--color-amber-text);
+  text-align: start;
+}
+
+/* A long list's row. */
+.one {
+  position: relative;
+  min-block-size: 36px;
+  padding-block: 0;
+}
+.one .time {
+  align-self: center;
+  padding: 0;
+  font: var(--text-hour-small);
+}
+.one .what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-block: 5px;
+}
+.one .tick {
+  block-size: 36px;
+}
+.one .week {
+  position: absolute;
+  inset-inline-end: 32px;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-sheet);
+  opacity: 0;
+  pointer-events: none;
+}
+.one:hover .week,
+.one:focus-within .week {
+  opacity: 1;
+}
+
+/* Seven days, oldest first; what each was is in the label. */
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 12px);
+  gap: 6px;
+  margin-block-start: 2px;
+}
+.sign {
+  fill: none;
+  stroke: var(--color-pencil);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sign.done {
+  stroke: var(--color-ok);
+}
+.sign.missed {
+  stroke: var(--color-amber-text);
+  stroke-width: 1.6;
+}
+.sign.open {
+  stroke-width: 1;
+  stroke-dasharray: 2 1.7;
+}
+.sign.today {
+  stroke: var(--color-ink);
+  stroke-width: 1;
+}
+
+.tick {
+  display: grid;
+  place-items: center;
+  margin-inline-end: -8px;
+  inline-size: var(--check-hit);
+  block-size: var(--check-hit);
+  border-radius: var(--radius-full);
+}
+.ring {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1.25px solid var(--color-pencil);
+  border-radius: var(--radius-full);
+  color: transparent;
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fill) var(--ease-out);
+}
+.tick:hover .ring {
+  border-color: var(--color-ok);
+}
+.tick:active .ring {
+  transform: scale(0.92);
+}
+.tick[aria-pressed='true'] .ring {
+  border-color: var(--color-ok);
+  color: var(--color-ok);
+}
+
+.yourself {
+  margin-block-start: var(--space-4);
+  margin-inline-start: 0;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+.question {
+  font: 600 1.375rem/1.75rem var(--font-ui);
+  color: var(--color-ink);
+}
+.starters {
+  inline-size: 100%;
+}
+.starter {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--space-3);
+  inline-size: 100%;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--color-border);
+  text-align: start;
+}
+.starter > .icon {
+  grid-row: span 2;
+}
+.starter:hover .starterName {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+.starterName {
+  font: var(--text-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+@media (max-width: 640px) {
+  .screen {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}
+
+/* A habit just added shows itself once. */
+@media (prefers-reduced-motion: no-preference) {
+  .row[data-fresh] {
+    animation: fresh 1200ms var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    transition: none;
+  }
+  .tick:active .ring {
+    transform: none;
+  }
+}
+@keyframes fresh {
+  from {
+    background: color-mix(in srgb, var(--color-ok) 30%, transparent);
+  }
+}

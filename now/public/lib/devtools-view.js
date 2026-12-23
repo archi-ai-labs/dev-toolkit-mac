@@ -323,8 +323,6 @@ function quotaWin(r, o) {
 const APP_OF = { Claude: 'claude', Antigravity: 'antigravity' };
 const GO_ICON = html`<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>`;
 
-/** Số của nguồn này là ảnh chụp cũ (vd. Antigravity đang tắt nên không hỏi được): nói rõ
- * số từ bao giờ và cách làm mới, không thì phần trăm cũ trông y như số của bây giờ. */
 /** Lời nhắc của Claude, cộng một nút làm luôn việc nó bảo: token Claude Code hết hạn hay
  * chưa đăng nhập thì mở Terminal chạy sẵn `claude` (Dev Tools chặn `now://claude-login`,
  * chỉ chạy đúng lệnh đó). */
@@ -335,6 +333,8 @@ function claudeNote(q) {
     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5"/><path d="M12 19h8"/></svg>${t('dt.claudeLogin')}</button>`;
 }
 
+/** Số của nguồn này là ảnh chụp cũ (vd. Antigravity đang tắt nên không hỏi được): nói rõ
+ * số từ bao giờ và cách làm mới, không thì phần trăm cũ trông y như số của bây giờ. */
 function staleNote(src, name) {
   if (!src?.stale || src.at == null) return '';
   // Chỉ mời mở app khi app đang đóng thật. App mở rồi mà vẫn không đọc được (vd. Antigravity

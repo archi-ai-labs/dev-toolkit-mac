@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ANTIGRAVITY_CONVOS, ANTIGRAVITY_SUMMARIES, CONVO_IDLE_MS, CONVO_KEEP_DAYS } from '../config.js';
+import { pathOfUri } from './editors.js';
 import { all, decode, int, str, sub, timestampMs } from '../lib/pb.js';
 
 /**
@@ -41,16 +42,6 @@ import { all, decode, int, str, sub, timestampMs } from '../lib/pb.js';
  * 7 = tạo" là quan sát chứ không phải phỏng đoán. Dù vậy `at` vẫn lấy mtime của file
  * trên đĩa làm chuẩn khi có — nguồn (2) không phụ thuộc vào việc đọc đúng schema.
  */
-
-/** `file:///Users/…` → `/Users/…`. Bỏ qua thứ không phải file cục bộ. */
-function pathOfUri(uri) {
-  if (typeof uri !== 'string' || !uri.startsWith('file://')) return null;
-  try {
-    return decodeURIComponent(new URL(uri).pathname) || null;
-  } catch {
-    return null;
-  }
-}
 
 /** Bóc sổ mục lục. Tách khỏi I/O để test được bằng một buffer dựng tay. */
 export function parseSummaries(buf, now = Date.now()) {

@@ -1,0 +1,48 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tổng quan A</title>
+<link rel="stylesheet" href="overview-tokens.css"><link rel="stylesheet" href="overview-common.css"><style>
+.sc{position:relative;grid-column:1/-1;grid-row:span 2;border-radius:var(--r-card);overflow:hidden;background:linear-gradient(var(--st),var(--sl));color:var(--si);--sm:color-mix(in srgb,var(--si) 84%,transparent)}
+.sc>svg{position:absolute;inset:0;width:100%;height:100%}
+.sc .w{position:absolute;left:20px;top:18px;width:300px}
+.sc .w b{display:block;font-size:22px;line-height:1.25;letter-spacing:-.015em}
+.sc .w span{display:block;margin:4px 0 12px;font-size:13px;color:var(--sm)}
+.sc .w button{min-height:32px;padding:5px 14px;border:0;border-radius:var(--r-ctrl);background:var(--si);color:var(--st);font-weight:600;cursor:pointer}
+.hs{position:absolute;left:12px;right:12px;bottom:10px;display:flex;gap:6px;margin:0;padding:0;list-style:none}
+.hs li{flex:1;min-width:0}
+.hs button{display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 10px;border:0;border-radius:10px;background:#0A0E1A66;color:#fff;text-align:left;cursor:pointer}
+.hs button:hover{background:#0A0E1A99}.hs button:focus-visible{outline-color:#fff}
+.hs i{flex:none;width:18px;height:18px;border:1.5px solid #ffffffb8;border-radius:50%;display:grid;place-items:center}
+.hs [aria-pressed=true] i{border-color:#9BF0BE;color:#9BF0BE}.hs svg{width:12px;height:12px}.hs [aria-pressed=false] svg{display:none}
+.hs span{min-width:0;font-size:12px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hs small{display:block;font-size:11px;color:#FFFFFFD0}
+.sun{animation:rise .9s var(--ease-in) both}@keyframes rise{from{transform:translateY(26px);opacity:0}}
+@media (max-width:760px){.sc{grid-row:span 3}.sc .w{width:auto;right:20px}.hs{flex-wrap:wrap}.hs li{flex:1 1 44%}.sc{background:linear-gradient(var(--st),var(--sl) 70%,color-mix(in oklab,var(--sl) 24%,#0B1020) 70%)}.sc>svg{height:60%;top:20%}}
+</style></head><body><script src="overview-common.js"></script><script src="overview-tiles.js"></script><script>
+/* The day as a place: the sky is the hour, the sun or moon stands where the clock is, each habit is a mark on its way,
+   and a window is lit in the town for every Claude session that is awake (amber with "!" while it waits for you). */
+const A0 = 300, A1 = 1440, X0 = 372, X1 = 736, Y0 = 158, RISE = 122;
+const at = m => { const a = Math.PI * (1 - clamp((m - A0) / (A1 - A0), 0, 1)); return [(X0 + X1) / 2 + Math.cos(a) * (X1 - X0) / 2, Y0 - Math.sin(a) * RISE] };
+function town(d, dark) {
+  const c1 = `color-mix(in oklab,var(--sl) 45%,#0B1020)`, c0 = `color-mix(in oklab,var(--sl) 72%,#0B1020)`;
+  const B = [[392, 128, 34, 5], [430, 108, 30, 6], [464, 138, 40, 4], [508, 94, 34, 7], [546, 124, 38, 5], [588, 112, 28, 6], [620, 134, 42, 4], [666, 118, 32, 5], [702, 140, 36, 4]];
+  let k = 0; const order = [3, 1, 5, 4, 7, 0, 2, 6, 8], win = {}; for (let i = 0; i < Math.min(d.awake, 18); i++) (win[order[i % 9]] ||= []).push(i < d.waiting ? 'w' : 'a');
+  const far = [[380, 120, 26], [418, 134, 20], [452, 112, 22], [496, 126, 18], [534, 104, 20], [578, 128, 18], [612, 116, 22], [654, 128, 20], [690, 110, 22], [734, 126, 30]].map(([x, y, w]) => `<path d="M${x} ${y + 18}h${w}V240h${-w}z" fill="${c0}"/>`).join('');
+  return `<path d="M0 176C120 150 220 158 380 166S640 150 764 158V236H0z" fill="${c0}"/>${far}` + B.map(([x, y, w, f], bi) => {
+    const lit = win[bi] || []; let s = `<path d="M${x} ${y + 14}h${w}V240h${-w}z" fill="${c1}"/>`;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) { const wx = x + w / 2 - 9 + c * 11, wy = y + 22 + r * 13, l = lit[r * 2 + c];
+      s += l ? `<rect x="${wx}" y="${wy}" width="7.500" height="8.500" rx="1" fill="${l === 'w' ? '#FFB84A' : '#FFE9A8'}"/>` + (l === 'w' ? `<g><circle cx="${x + w / 2}" cy="${y - 1}" r="7.500" fill="#FFB84A"/><path d="M${x + w / 2} ${y - 5}v4.600M${x + w / 2} ${y + 2.400}v.3" stroke="#2A1A00" stroke-width="1.900" stroke-linecap="round"/></g>` : '')
+        : `<rect x="${wx}" y="${wy}" width="7.500" height="8.500" rx="1" fill="#fff" opacity="${dark ? .07 : .14}"/>` }
+    return s }).join('') + `<path d="M0 190C160 172 300 186 420 190S660 180 764 186V236H0z" fill="color-mix(in oklab,var(--sl) 24%,#0B1020)"/>`;
+}
+function scene(d) {
+  const k = sky(ST.min), n = next(d), h = habits(), nt = night(ST.min), [sx, sy] = at(ST.min), warm = ST.min > 1000 || ST.min < 420;
+  const stars = nt ? [[356, 30], [402, 62], [452, 22], [522, 40], [590, 18], [640, 54], [700, 26], [742, 66], [330, 74], [566, 70]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1 : 1.5}" fill="#fff" opacity=".8"/>`).join('') : `<g fill="#fff" opacity="${k.light ? .75 : .16}"><path d="M640 58c-6 0-11-4-11-9s4-9 10-9c2-7 8-11 15-11s13 5 15 12c7-1 12 3 12 9s-5 8-10 8z"/><path d="M420 40c-4 0-7-2-7-6s3-6 7-6c1-4 5-7 9-7s8 3 9 7c4 0 7 2 7 6s-3 6-6 6z"/></g>`;
+  const body = nt ? `<path d="M${sx - 2} ${sy - 11}a11 11 0 1 0 12 13a9 9 0 0 1-12-13z" fill="#F4EFD8"/>` : `<circle cx="${sx}" cy="${sy}" r="21" fill="${warm ? '#FFB27A' : '#FFE7A0'}" opacity=".28"/><circle cx="${sx}" cy="${sy}" r="12.500" fill="${warm ? '#FFB070' : '#FFDD7A'}"/>`;
+  return `<section class="sc" style="--st:${k.top};--sl:${k.low};--si:${k.light ? '#14213A' : '#fff'}" aria-label="Hôm nay"><svg viewBox="0 0 764 236" preserveAspectRatio="xMaxYMid slice" role="img" aria-label="${T(ST.min)}, ${d.awake} phiên Claude đang thức">
+    ${stars}<path d="M${X0} ${Y0}A${(X1 - X0) / 2} ${RISE} 0 0 1 ${X1} ${Y0}" fill="none" stroke="var(--si)" stroke-opacity=".45" stroke-width="1.500" stroke-dasharray="1 6" stroke-linecap="round"/>
+    ${h.map(x => { const [a, b] = at(x.at); return `<circle cx="${a}" cy="${b}" r="5" fill="${x.done ? 'var(--si)' : 'var(--st)'}" stroke="var(--si)" stroke-width="1.600"/>` + (x.done ? `<path d="M${a - 2.300} ${b}l1.700 1.700 3-3.200" fill="none" stroke="var(--st)" stroke-width="1.500"/>` : '') }).join('')}
+    <g class="sun">${body}</g>${town(d, !k.light)}</svg>
+    <div class="w"><b>${n.big}</b><span>${n.why}</span><button type="button"${n.id ? ` data-mark="${n.id}"` : ''}>${n.btn}</button></div>
+    ${h.length ? `<ul class="hs">${h.map(x => `<li><button type="button" data-mark="${x.id}" aria-pressed="${x.done}"><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.600" aria-hidden="true"><path d="${P.check}"/></svg></i><span title="${x.text}">${x.text}<small>${T(x.at)}</small></span></button></li>`).join('')}</ul>` : ''}</section>`;
+}
+boot('A. Một ngày là một khung cảnh', 'Ô Hôm nay thành bầu trời của đúng giờ này: mặt trời đứng ở giờ hiện tại, mỗi thói quen là một chấm trên đường đi, mỗi phiên Claude đang thức là một ô cửa sổ sáng đèn. Bên dưới, mỗi chỉ số có hình của riêng nó.',
+  d => `<div class="g">${scene(d)}${['quota', 'sess', 'cpu', 'ram', 'ports', 'health', 'disk', 'net'].map(k => TL[k](d)).join('')}</div>`);
+</script></body></html>

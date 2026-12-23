@@ -1,5 +1,5 @@
 import { useRef, useState, type RefObject } from 'react';
-import { lowerFirst, planSentence } from '../../copy/sentences';
+import { clause, lowerFirst, planSentence } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { anchorKindOf, anchorLabel } from '../../domain/anchors';
 import type { AppData, DateKey, DraftMissing, HabitDraft } from '../../domain/types';
@@ -12,14 +12,6 @@ export const describedBy = (...ids: (string | false | undefined)[]): string | un
 export function missingText(m: DraftMissing | undefined): string | null {
   return m ? vi.wizard.missing[m] : null;
 }
-
-// People often type the whole sentence; the prefix is already on screen.
-const PREFIX = new RegExp(`^${vi.common.identityPrefix}\\s+`, 'iu');
-export const cleanStatement = (raw: string): string => raw.normalize('NFC').trim().replace(PREFIX, '').trim();
-
-/** Trailing punctuation goes: the pieces are spliced into sentences that add their own. The lookbehind
- *  starts the match only where the run of marks starts, so a long run inside the text stays linear. */
-export const clause = (text: string): string => text.trim().replace(/(?<![.!?…;,:])[.!?…;,:]+$/u, '').trim();
 
 /** The two-minute version once written, else the full behavior. */
 export function draftAction(draft: HabitDraft): string {
@@ -39,7 +31,7 @@ export function planFor(draft: HabitDraft, data: AppData, today: DateKey): strin
 /** A warning that appears on blur or on the first Tiếp. Tiếp while it shows counts as keeping the
  *  text, so the user is interrupted at most once and never blocked. `field` is the input the warning
  *  is about: the keep answer removes the prompt and its buttons, and focus goes back there. */
-export function useDeferredWarning(code: string | undefined, field?: RefObject<HTMLElement | null>) {
+export function useDeferredWarning(code: string | undefined, field?: RefObject<HTMLInputElement | null>) {
   const [shown, setShown] = useState(false);
   const visible = shown && code !== undefined;
   // Whether the warning was on screen when the Tiếp tap began. Leaving the field on the way to Tiếp
@@ -56,6 +48,12 @@ export function useDeferredWarning(code: string | undefined, field?: RefObject<H
       if (code !== undefined) dismissWarning(code);
       setShown(false);
       field?.current?.focus({ preventScroll: true });
+    },
+    /** "Viết lại": the prompt goes and the text is selected, ready to be typed over. */
+    rewrite: () => {
+      setShown(false);
+      field?.current?.focus();
+      field?.current?.select();
     },
     /** onPointerDown of the Tiếp button. */
     press: () => {

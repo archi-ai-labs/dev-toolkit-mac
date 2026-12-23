@@ -32,14 +32,10 @@
  * nhất là một cái nhãn "còn thiếu 3 xu" sống được nửa giây.
  */
 
+import { dayKey } from './day.js';
 import { livePet } from './petmath.js';
 
 const KEY = 'now-pet';
-
-/** `YYYY-MM-DD` theo giờ MÁY, cùng mốc ngày mà server dùng để chốt sổ xu. */
-function today(now) {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
 /**
  * Cất sổ. Nuốt mọi lỗi: chế độ riêng tư chặn `localStorage`, và kho đầy thì `setItem` ném.
@@ -49,7 +45,7 @@ function today(now) {
 export function savePet(pet, now = new Date()) {
   if (!pet) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ day: today(now), at: now.getTime(), pet }));
+    localStorage.setItem(KEY, JSON.stringify({ day: dayKey(now), at: now.getTime(), pet }));
   } catch {
     /* không cất được thì lần sau vẫn chờ mạng như cũ */
   }
@@ -74,7 +70,7 @@ export function loadPet(now = new Date()) {
   } catch {
     return null;
   }
-  if (!box?.pet || box.day !== today(now)) return null;
+  if (!box?.pet || box.day !== dayKey(now)) return null;
 
   const pet = box.pet;
   // Bản nhớ tính lại bằng ĐÚNG `livePet` mà lượt vẽ dùng, không phải một bản chép của nó:

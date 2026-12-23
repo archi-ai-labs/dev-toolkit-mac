@@ -118,7 +118,7 @@ enum AppControl {
     @discardableResult
     private static func launchctl(_ args: [String]) -> Int32 { exec("/bin/launchctl", args) }
     @discardableResult
-    private static func exec(_ path: String, _ args: [String], env: [String: String] = [:]) -> Int32 {
+    static func exec(_ path: String, _ args: [String], env: [String: String] = [:]) -> Int32 {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: path)
         p.arguments = args
@@ -192,7 +192,7 @@ enum AppControl {
         let home = NSHomeDirectory()
         return ["app": Bundle.main.bundlePath, "server": NowClient.agentPath, "health": HealthCLI.agentURL.path,
                 "command": HealthCLI.commandURL.path, "data": HealthStore.directory.path, "nowData": home + "/.now-dashboard",
-                "log": home + "/Library/Logs/DevTools-mac-health.log"].filter { FileManager.default.fileExists(atPath: $0.value) }
+                "log": HealthCLI.logPath].filter { FileManager.default.fileExists(atPath: $0.value) }
     }
     static func reveal(_ id: String) {
         guard let path = parts[id] else { return }
@@ -220,7 +220,7 @@ enum AppControl {
                 if let p = serverProblem { about["problem"] = p }
                 done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,
                       "notifyWaiting": waiting, "notifyHealth": notifyHealth, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
-                      "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && Permissions.granted(.screen),
+                      "cast": SavedCharacter.page, "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && Permissions.granted(.screen),
                       "healthReadings": FileManager.default.fileExists(atPath: HealthCLI.agentURL.path),
                       "perms": Permissions.page(), "lockedKeys": Permissions.lockedKeys.count]) { $1 })
         }
@@ -310,6 +310,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             Permissions.request(.notifications) { reply() }
             return
         }
+        if SavedCharacter.take(body) { return reply() }
         if let on = body["buddy"] as? Bool { onBuddy(on); return reply() }
         if let on = body["buddyAgent"] as? Bool { onBuddyAgent(on); return reply() }
         if let on = body["buddyInfo"] as? Bool { onBuddyInfo(on); return reply() }

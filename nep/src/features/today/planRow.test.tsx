@@ -20,7 +20,8 @@ import type { AppData, BreakPlan } from '../../domain/types';
 import { setFixedNow } from '../../platform/clock';
 import { useAppStore } from '../../store/appStore';
 import { setPlanStarted, useUIStore } from '../../store/uiStore';
-import { TodayScreen, type TodaySheet } from './TodayScreen';
+import type { TodaySheet } from './DaySheets';
+import { TodayScreen } from './TodayScreen';
 
 vi.mock('../wizard/start', () => ({
   useStartHabit: () => vi.fn(),

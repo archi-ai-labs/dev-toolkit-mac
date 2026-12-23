@@ -1,0 +1,30 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phác thảo A · Trong chat</title><link rel="stylesheet" href="outside-common.css"><style>
+.hd{display:flex;align-items:center;gap:8px;padding:6px 12px 8px 18px;font-weight:650;font-size:14px}.hd .bt{min-height:26px;font-size:12px}.hd .ib{margin-left:auto}
+.log{flex:1;padding:4px 18px 12px;display:flex;flex-direction:column;gap:12px}.log>:first-child{margin-top:auto}
+.me{align-self:flex-end;padding:7px 13px;border-radius:16px;background:var(--raise)}
+.card{padding:14px;background:var(--surface);border-radius:var(--ri)}.card .h:hover{background:var(--raise)}
+.now{display:flex;align-items:center;gap:10px}.now strong{font-size:48px;line-height:1;font-weight:600;letter-spacing:-.03em}.now div{margin-left:auto;text-align:right}.now div b{display:block;font-size:14px;font-weight:600}
+.say{font-size:15px;font-weight:600}.card .hrs{margin:12px 0 10px}
+.dy{display:grid;grid-template-columns:70px 26px 1fr auto;align-items:center;gap:8px;min-height:32px;border-top:1px solid var(--line);font-size:14px}.dy b{font-weight:600}
+.lead b{font-size:17px;line-height:1.3;font-weight:650}
+.gt{display:flex;align-items:center;gap:7px;min-height:30px;font-weight:650}.gt .ib{margin-left:auto}.gt .i{color:var(--mute)}.g+.g{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+.by{font-size:11.500px;color:var(--mute);padding-left:2px}
+.quick{display:flex;gap:6px;padding:8px 16px 0}.quick .bt{min-height:28px;font-size:12.500px}
+.box{display:flex;margin:8px 16px 14px;padding:6px 6px 6px 14px;border:1px solid var(--acc);border-radius:16px;background:var(--field)}.box input{flex:1;min-width:0;border:0;background:none;outline:0;height:32px}.box:focus-within{outline:2px solid var(--acc);outline-offset:1px}
+</style></head><body><script src="outside-common.js"></script><script>
+let show = [];
+const ASK = { weather: 'Thời tiết hôm nay', news: 'Có tin gì mới?', follow: 'Mục theo dõi có gì mới?' };
+const card = {
+  weather: () => `<p class="say">${isOld() ? 'Đây là số lần đọc trước.' : W.say}</p>${oldLine()}<section class="card" aria-label="Thời tiết"><div class="now${isOld() ? ' old' : ''}">${wx(W.kind, 60)}<strong>${W.temp}°</strong><div><b>${W.city} · ${W.words}</b><span class="q">${W.high}° / ${W.low}°</span></div></div>${hours()}${W.days.map(d => `<div class="dy${isOld() ? ' old' : ''}"><b>${d[0]}</b>${wx(d[2], 24)}<span class="q">mưa ${d[5]}%</span><b>${d[3]}° / ${d[4]}°</b></div>`).join('')}</section><p class="by">Open-Meteo · ${isOld() ? '09:12' : '14:05'}</p>`,
+  news: () => `${oldLine()}<section class="card" aria-label="Tin mới">${N.slice(0, S.more ? 8 : 5).map((h, i) => i ? headline(h, 0, 'n' + i) : headline(h, 0, 'n0').replace('class="h"', 'class="h lead"')).join('')}</section><button class="bt" style="align-self:flex-start" data-act="more" data-k="more">${S.more ? 'Thu gọn' : 'Xem thêm 3 tin'}</button>`,
+  follow: () => !S.follows.length || S.adding ? `<p class="say">${S.adding && S.follows.length ? 'Theo dõi thêm gì?' : 'Bạn muốn theo dõi gì?'}</p><p class="q">Gõ chủ đề, link RSS hoặc dự án GitHub.</p>${examples()}` : `<p class="say">${unread() ? `${unread()} tin mới` : 'Chưa có gì mới'}</p>${oldLine()}<section class="card" aria-label="Theo dõi">${S.follows.map((f, j) => `<div class="g"><h3 class="gt">${ic(f.kind)}${esc(f.name)}${f.fresh ? `<span class="n" aria-label="${f.fresh} mới">${f.fresh}</span>` : ''}<button class="ib" data-act="drop" data-v="${esc(f.name)}" data-k="d-${esc(f.name)}" aria-label="Bỏ theo dõi ${esc(f.name)}" title="Bỏ theo dõi">${ic('stop')}</button></h3>${f.list.slice(0, Math.max(1, f.fresh)).map((h, i) => headline(h, i < f.fresh, `f${j}-${i}`)).join('')}</div>`).join('')}</section><button class="bt" style="align-self:flex-start" data-act="adding" data-k="adding">${ic('plus')}Theo dõi thêm</button>`,
+};
+const off = k => `<p class="say">${TOLD[k][0]} đang tắt</p><p class="q">Khi bật: ${TOLD[k][1]}</p><button class="bt main" style="align-self:flex-start" data-act="on" data-v="${k}" data-k="on-${k}">Bật ${TOLD[k][0].toLowerCase()}</button>`;
+window.onState = st => { show = st === 'empty' ? ['follow'] : ['weather'] };
+window.MORE = { ask(b) { show = [b.dataset.v]; S.adding = false; setTimeout(() => { const l = document.querySelector('.log'); l.scrollTop = 0 }) } };
+window.onSubmit = v => { if (S.adding || show[0] === 'follow') { show = ['follow']; addTopic(v) } else say('Bản phác thảo: hỏi bằng ba nút phía trên') };
+boot('A. Vẫn trong chat, vẽ lại câu trả lời', 'Đơn giản nhất: không thêm chỗ mới. Ba nút ngay trên ô nhập, mỗi loại một kiểu thẻ riêng.', 420, () => `<div class="win pop"><div class="tabs" role="tablist"><button role="tab" aria-selected="true">${ic('spark')}Hỏi AI</button><button role="tab" aria-selected="false">${ic('chat')}Nhắn tin</button><button class="ib" aria-label="Đóng">${ic('x')}</button></div><div class="hd">Bạn nhỏ <button class="bt">Ngoại tuyến ${ic('down')}</button></div>
+<div class="log sc" tabindex="0" aria-label="Cuộc trò chuyện">${show.map(k => `<p class="me">${ASK[k]}</p>${!S.on[k] ? off(k) : S.st === 'loading' ? `<div class="sk" style="height:20px;width:60%"></div><div class="sk" style="height:250px"></div>` : card[k]()}`).join('')}</div>
+<div class="quick">${[['weather', S.on.weather ? `${W.temp}° Thời tiết` : 'Thời tiết'], ['news', 'Tin mới'], ['follow', 'Theo dõi']].map(([k, n]) => `<button class="bt" data-act="ask" data-v="${k}" data-k="q-${k}"${k === 'weather' ? ' data-home' : ''}>${n}${k === 'follow' && unread() ? `<span class="n">${unread()}</span>` : ''}</button>`).join('')}</div>
+<form class="box"><label class="vh" for="m">Tin nhắn</label><input id="m" autocomplete="off" data-k="what" placeholder="${S.adding || show[0] === 'follow' && !S.follows.length ? 'VD: Giá vàng, link RSS, ollama/ollama' : 'Hỏi về máy, hoặc gõ /'}"><button class="ib" aria-label="Gửi">${ic('up')}</button></form>${toast()}</div>`);
+</script></body></html>

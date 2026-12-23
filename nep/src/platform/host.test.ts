@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRemoteRev } from './device';
 import { isNative } from './env';
-import { hostKV, inDevBuddy, installHostHooks } from './host';
+import { askBuddy, hostKV, inDevBuddy, installHostHooks } from './host';
 
 type W = { webkit?: unknown; nepHost?: { rev: (r: unknown, p: unknown) => void } };
 const w = globalThis as unknown as W;
@@ -35,6 +35,16 @@ describe('Dev Buddy host', () => {
     fakeApp();
     expect(inDevBuddy()).toBe(true);
     expect(isNative()).toBe(true);
+  });
+
+  it('asks for the buddy with some words, and hears no when there is none', async () => {
+    expect(await askBuddy('Thêm thói quen: ')).toBe(false);
+    const { postMessage } = fakeApp();
+    postMessage.mockResolvedValueOnce({ ok: true } as never);
+    expect(await askBuddy('Thêm thói quen: ')).toBe(true);
+    expect(postMessage).toHaveBeenLastCalledWith({ op: 'ask', value: 'Thêm thói quen: ' });
+    postMessage.mockRejectedValueOnce(new Error('gone'));
+    expect(await askBuddy('x')).toBe(false);
   });
 
   it('keeps values in the app', async () => {

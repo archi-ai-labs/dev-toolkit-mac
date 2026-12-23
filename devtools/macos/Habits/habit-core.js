@@ -3366,38 +3366,10 @@ var NepCore = (function(exports) {
 	*  depth-first by (stackOrder, createdAt). Habits whose chain does not reach an active entry
 	*  come last, by createdAt. */
 	function habitsInDayOrder(data) {
-		const live = Object.values(data.habits).filter((h) => h.lifecycle !== "retired").sort((a, b) => a.stackOrder - b.stackOrder || compare(a.createdAt, b.createdAt) || compare(a.id, b.id));
-		const children = /* @__PURE__ */ new Map();
-		for (const h of live) {
-			const k = `${h.anchor.type}:${h.anchor.id}`;
-			const kids = children.get(k);
-			if (kids) kids.push(h);
-			else children.set(k, [h]);
-		}
-		const out = [];
-		const seen = /* @__PURE__ */ new Set();
-		for (const e of sortedEntries(data.entries)) {
-			const stack = [{
-				kids: children.get(`entry:${e.id}`) ?? [],
-				next: 0
-			}];
-			for (let top = stack.at(-1); top; top = stack.at(-1)) {
-				const h = top.kids[top.next++];
-				if (!h) {
-					stack.pop();
-					continue;
-				}
-				if (seen.has(h.id)) continue;
-				seen.add(h.id);
-				out.push(h);
-				stack.push({
-					kids: children.get(`habit:${h.id}`) ?? [],
-					next: 0
-				});
-			}
-		}
-		for (const h of live.filter((x) => !seen.has(x.id)).sort((a, b) => compare(a.createdAt, b.createdAt))) out.push(h);
-		return out;
+		const out = dayStacks(data).flatMap((d) => d.habits);
+		const shown = new Set(out.map((h) => h.id));
+		const unreached = Object.values(data.habits).filter((h) => h.lifecycle !== "retired" && !shown.has(h.id)).sort((a, b) => compare(a.createdAt, b.createdAt) || a.stackOrder - b.stackOrder || compare(a.id, b.id));
+		return [...out, ...unreached];
 	}
 	/** All identities (archived too) by order, with their non-retired habits in timeline order. One pass
 	*  over the check-ins for every identity's numbers, not three per identity. */
@@ -6154,6 +6126,80 @@ var NepCore = (function(exports) {
 		}
 		return first;
 	}
+	globalThis.APP_LANG;
+	// src/copy/format.ts
+	var STATEMENT_PREFIX = new RegExp(`^${{
+		appName: "Nếp",
+		next: "Tiếp",
+		back: "Quay lại",
+		close: "Đóng",
+		save: "Lưu",
+		cancel: "Hủy",
+		done: "Xong",
+		later: "Để sau",
+		/** The "+n" chip at the end of a row of choices, read out in full. */
+		moreChoices: (n) => `Xem thêm ${n} lựa chọn`,
+		undo: "Hoàn tác",
+		keep: "Giữ nguyên",
+		rewrite: "Viết lại",
+		add: "Thêm",
+		edit: "Sửa",
+		remove: "Xóa",
+		up: "Lên",
+		down: "Xuống",
+		understood: "Đã hiểu",
+		why: "Vì sao?",
+		exportBackup: "Sao lưu ra tệp",
+		importBackup: "Khôi phục từ tệp",
+		identityPrefix: "Tôi là người",
+		minutesUnit: "phút",
+		stepOf: (i, n) => `Bước ${i} trên ${n}`,
+		ratingLabel: {
+			"+": "Có giúp",
+			"=": "Không giúp, cũng không cản",
+			"-": "Đi ngược"
+		},
+		ratingGlyph: {
+			"+": "+",
+			"=": "=",
+			"-": "−"
+		},
+		ratingSpoken: {
+			"+": "có giúp",
+			"=": "không giúp, cũng không cản",
+			"-": "đi ngược"
+		},
+		schedule: {
+			daily: "Hằng ngày",
+			weekdays: "Ngày làm việc",
+			weekends: "Cuối tuần",
+			custom: "Chọn ngày"
+		},
+		tabs: {
+			app: "Thói quen",
+			home: "Hôm nay",
+			today: "Cả ngày",
+			identities: "Bản thân",
+			settings: "Cài đặt"
+		},
+		loadingSlow: "Đang mở dữ liệu trên máy…"
+	}.identityPrefix}\\s+`, "iu");
+	/** An identity statement without the "Tôi là người" the user may have typed. */
+	var cleanStatement = (raw) => raw.normalize("NFC").trim().replace(STATEMENT_PREFIX, "").trim();
+	/** Monday-first order used by every weekday list in the UI (T2 … CN). */
+	var MONDAY_FIRST = [
+		1,
+		2,
+		3,
+		4,
+		5,
+		6,
+		0
+	];
+	var mondayFirst = (days) => {
+		const set = new Set(days);
+		return MONDAY_FIRST.filter((d) => set.has(d));
+	};
 	// src/core/chat.ts
 	var T = (lang, vi, en) => lang === "vi" ? vi : en;
 	var bad = (detail) => new DomainError("INVALID_INPUT", detail);
@@ -6212,7 +6258,7 @@ var NepCore = (function(exports) {
 			case "daily": return T(lang, "mỗi ngày", "every day");
 			case "weekdays": return T(lang, "T2–T6", "weekdays");
 			case "weekends": return T(lang, "T7, CN", "weekends");
-			case "custom": return s.days.map((d) => lang === "vi" ? VI_DAYS[d] : Object.keys(DAY_NAMES)[d]).join(", ");
+			case "custom": return mondayFirst(s.days).map((d) => lang === "vi" ? VI_DAYS[d] : Object.keys(DAY_NAMES)[d]).join(", ");
 		}
 	}
 	var liveHabits = (data) => Object.values(data.habits).filter((h) => h.lifecycle !== "retired");
@@ -6241,7 +6287,7 @@ var NepCore = (function(exports) {
 		return exact.length === 0 && near.length === 1 ? near[0] : void 0;
 	}
 	function findIdentity(data, words) {
-		const w = words.replace(/^tôi là người\s+/iu, "");
+		const w = cleanStatement(words);
 		return Object.values(data.identities).find((i) => !i.archivedAt && (i.id === words || sameText(i.statement, w)))?.id;
 	}
 	var step = (cmd, input, ctx) => ({ run: (d) => cmd(d, input, ctx) });
@@ -6367,7 +6413,7 @@ var NepCore = (function(exports) {
 				};
 			}
 			case "identity": {
-				const statement = text(offer, "statement", 120).replace(/^tôi là người\s+/iu, "");
+				const statement = cleanStatement(text(offer, "statement", 120));
 				return {
 					title: T(lang, `Thêm “Tôi là người ${statement}”`, `Add “I am someone who… ${statement}”`),
 					steps: [step(upsertIdentity, { statement }, ctx)]
@@ -6385,7 +6431,7 @@ var NepCore = (function(exports) {
 				const draft = {
 					mode: "create",
 					anchor: anchorFor(data, offer, ctx, steps),
-					identity: existing ? { existingId: existing } : { statement: identityWords.replace(/^tôi là người\s+/iu, "") },
+					identity: existing ? { existingId: existing } : { statement: cleanStatement(identityWords) },
 					behavior,
 					twoMinute: tiny,
 					location,

@@ -24,8 +24,8 @@
 
 .time {
   grid-column: 1;
-  padding-top: 1px;
-  font: var(--text-meta);
+  font: var(--text-item);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-align: right;
@@ -88,7 +88,7 @@
 .bookend .time {
   /* The line centred on y22, and 4px further left so the time stays clear of the disc. */
   margin: 0 4px 0 -4px;
-  padding-top: 9px;
+  padding-top: 8px;
   font-weight: 600;
   color: var(--color-ink);
 }
@@ -149,8 +149,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  font: var(--text-body);
-  font-weight: 500;
+  font: var(--text-item);
   overflow-wrap: anywhere;
 }
 .dim {
@@ -158,7 +157,8 @@
 }
 .bookendLabel {
   grid-column: 1;
-  font: var(--text-section);
+  font: var(--text-item);
+  font-weight: 600;
 }
 
 .prep {
@@ -211,14 +211,15 @@
 
 .planTime {
   position: absolute;
-  top: 13px;
+  top: 12px;
   left: 0;
   width: var(--tl-time-w);
-  font: var(--text-meta);
+  font: var(--text-item);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-align: right;
-  color: var(--color-pencil);
+  color: var(--color-ink);
 }
 
 .planNode {

@@ -17,6 +17,8 @@
   --color-danger: #A3312A;     /* "Thôi thói quen này" only (6.4:1 on sheet) */
   --color-attention: #F2B33D;  /* what still waits: unused tips on the habit and plan sheets (count, dot), the numbers in "Vì sao?", the backup "!" in Cài đặt, the waiting counts on Ngày */
   --color-on-attention: #1D1A2B;
+  --color-ok: #1F7A4A;         /* done, always with a ✓ (5.4:1 on sheet) */
+  --color-on-ok: #FFFFFF;
   --color-amber-text: #8A5300; /* missed-twice block only */
   --color-amber-bg: #FFF3DC;
   --color-scrim: rgb(29 26 43 / 0.22);
@@ -67,6 +69,12 @@
   --toast-success: #1F7A4A;
   --toast-error: #A3312A;
   --toast-on-tone: #FFFFFF;
+  /* Hôm nay's dial (features/home/HomeDial), from the look's own ground so it sits in every one; gold is for the
+     time only. */
+  --dial-top: color-mix(in srgb, var(--color-sheet) 60%, var(--color-paper));
+  --dial-foot: color-mix(in srgb, black 7%, var(--color-paper));
+  --dial-shade: light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.26));
+  --dial-gold: light-dark(#7D5D22, #E3CFA4);   /* also the hour now, as text: 4.7:1 or more */
   /* Onboarding drawings (features/onboarding/art): flat shapes, decorative only, never carrying text.
      The ink lines, the sun and the leaves keep their colours in both themes; the scenery and the rice
      grain (O3's Hạt nếp) follow the paper. */
@@ -138,12 +146,16 @@
   --text-question: 600 1.25rem/1.75rem var(--font-ui);       /* 20/28 */
   --text-title: 600 1rem/1.5rem var(--font-ui);              /* 16/24 */
   --text-sentence: 500 1rem/1.5rem var(--font-ui);           /* 16/24 */
+  --text-item: 500 0.9375rem/1.25rem var(--font-ui);         /* 15/20: a habit's name, a group's name (600) */
   --text-section: 600 0.875rem/1.25rem var(--font-ui);       /* 14/20 */
   --text-input: 400 0.875rem/1.25rem var(--font-ui);         /* 14/20 */
   --text-body: 400 0.84375rem/1.25rem var(--font-ui);        /* 13.5/20 */
   --text-meta: 400 0.78125rem/1.125rem var(--font-ui);       /* 12.5/18: times, places, reasons */
   --text-small: 500 0.75rem/1rem var(--font-ui);             /* 12/16: counts, "mới" */
   --text-number: 700 2rem/2.25rem var(--font-ui);            /* 32/36: the count on Tiến độ */
+  --text-hour: 400 1.375rem/1.25rem var(--font-ui);          /* 22/20: the hour that leads a row */
+  --text-hour-small: 400 1.125rem/1.25rem var(--font-ui);    /* 18/20: the same on a one-line row */
+  --text-hour-big: 300 2.5rem/2.75rem var(--font-ui);        /* 40/44: the hour of the next one */
 
   /* space (8px grid) */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
@@ -192,6 +204,8 @@
     --color-danger: #F2A097;
     --color-attention: #F0B65C;
     --color-on-attention: #14121D;
+    --color-ok: #6FD39A;
+    --color-on-ok: #0D2316;
     --color-scrim: rgb(0 0 0 / 0.38);
     --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
     --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);
@@ -273,6 +287,8 @@
   --color-danger: #F2A097;
   --color-attention: #F0B65C;
   --color-on-attention: #14121D;
+  --color-ok: #6FD39A;
+  --color-on-ok: #0D2316;
   --color-scrim: rgb(0 0 0 / 0.38);
   --grid-minor: color-mix(in srgb, var(--color-violet) 16%, transparent);
   --grid-major: color-mix(in srgb, var(--color-violet) 30%, transparent);

@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mẫu thiết kế để chọn</title>
+<!--
+  MẪU TRANG Ý TƯỞNG (/dm-web ideas). Cách dùng:
+  1. Chép file này vào dự án, vd. design-review/2026-12-22-ideas-review-queue.html (ảnh ở design-review/shots/).
+  2. Chỉ sửa khối <script id="board" type="application/json">. Mỗi mẫu lấy từ kết quả của agent design-researcher:
+     id (R1, R2…), direction, name, url, source ("product" | "system" | "gallery" | "concept"), img (đường dẫn ảnh hoặc null),
+     updated (tháng/năm và ngày đó nói về gì, hoặc "không rõ"), idea (một câu), borrow (những thứ cụ thể nên lấy), conflicts ([{ "rule", "note" }]), fit (vì sao hợp hay chưa hợp).
+     "sketches": 2–3 phác thảo đặt trên các mẫu: id (A, B, C), name, src (file HTML cạnh trang này, vd. "sketches/review-queue-a.html"),
+     idea (một câu), from (ý lấy từ mẫu nào: ["R1: nút dính đáy"]), tradeoff (được gì, mất gì).
+     "suggest": { "ids": ["R1", "R3"], "why": "…" } là đề xuất của Claude. "not_found": những gì chưa tìm được và vì sao.
+  3. Người dùng chọn Lấy / Bỏ, ghi chú, bấm "Chép kết quả" và dán lại cho Claude.
+  Ảnh chụp là của sản phẩm người khác: chỉ để tham khảo nội bộ, không commit vào repo công khai.
+-->
+<style>
+  :root { --ink: #111; --ink-2: #5c5c5c; --line: #d9d9d9; --field: #8a8a8a; --wash: #f4f4f4; --warn: #8f5300; --warn-soft: #fdeccd; --good: #1b7a3a; --good-soft: #e3f3e8; --r: 10px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff; font: 400 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+  button, textarea { font: inherit; color: inherit; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 140px; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+  h2 { margin: 32px 0 12px; font-size: 18px; }
+  h3 { margin: 0; font-size: 16px; }
+  .lead { margin: 6px 0 0; color: var(--ink-2); max-width: 75ch; }
+  .box { margin: 20px 0 0; padding: 12px 16px; background: var(--wash); border-radius: var(--r); font-size: 14px; }
+  .box ul, .card ul { margin: 4px 0 0; padding-left: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 20px; }
+  .card { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column; }
+  .card.d-take { border-color: var(--good); }
+  .shot { display: grid; place-items: center; aspect-ratio: 16 / 10; background: var(--wash); border-bottom: 1px solid var(--line); overflow: hidden; color: var(--ink-2); font-size: 14px; }
+  .shot a { display: block; width: 100%; height: 100%; min-height: 0; cursor: zoom-in; }
+  .shot a:focus-visible { outline-offset: -3px; }
+  .shot img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .body { padding: 14px 16px; display: grid; gap: 10px; align-content: start; flex: 1; font-size: 14px; }
+  .body p { margin: 0; }
+  .sk { margin-bottom: 20px; }
+  .sk iframe { display: block; width: 100%; height: 830px; border: 0; border-bottom: 1px solid var(--line); background: #fff; }
+  .src { font-size: 13px; color: var(--ink-2); }
+  .conf { padding: 8px 12px; border-left: 3px solid var(--warn); }
+  .conf code { font-size: 12px; }
+  .decide { display: grid; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .seg { display: inline-flex; justify-self: start; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 6px 16px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--ink); }
+  .seg button:focus-visible { outline-offset: -3px; }
+  .seg [aria-pressed="true"].take { background: var(--good-soft); color: var(--good); font-weight: 700; }
+  .seg [aria-pressed="true"].skip { background: var(--wash); font-weight: 700; }
+  textarea { width: 100%; min-height: 38px; border: 1px solid var(--field); border-radius: 8px; padding: 6px 10px; resize: vertical; }
+  .bar { position: fixed; inset: auto 0 0; background: #fff; border-top: 1px solid var(--ink); padding-bottom: env(safe-area-inset-bottom); }
+  .bar .in { max-width: 1180px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font-size: 14px; }
+  .pend { color: var(--warn); background: var(--warn-soft); border-radius: 999px; padding: 2px 9px; font-weight: 700; }
+  .copy { margin-left: auto; border: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+  @media (max-width: 760px) { textarea { font-size: 16px; } .wrap { padding-inline: 16px; } }
+</style>
+</head>
+<body>
+<!-- ===== DỮ LIỆU: Claude chỉ sửa khối này ===== -->
+<script id="board" type="application/json">
+{
+ "id": "outside-2026-12-23",
+ "title": "Thời tiết, tin tức, theo dõi",
+ "request": "Liếc vài lần mỗi ngày: trời thế nào, có gì mới, mục theo dõi nào vừa có tin",
+ "date": "23/12/2026",
+ "suggest": {
+  "ids": [
+   "B"
+  ],
+  "why": "Có một chỗ cố định, một lần bấm từ buddy là thấy cả ba, không phải hỏi rồi cuộn trong chat."
+ },
+ "not_found": [
+  "Chưa thấy sản phẩm mới nào gộp thời tiết với tin và mục theo dõi trong một popover."
+ ],
+ "sketches": [
+  {
+   "id": "A",
+   "name": "Vẫn trong chat",
+   "src": "sketches/outside-a.html",
+   "idea": "Đơn giản nhất: giữ chỗ cũ, vẽ lại ba câu trả lời, thêm ba nút ngay trên ô nhập.",
+   "from": [
+    "R1: nhiệt độ lớn, cao/thấp bên phải, mỗi ngày một hàng",
+    "R6: chấm nhỏ trước tin mới",
+    "Của mình: tin theo dõi gom theo từng mục, bỏ theo dõi ngay trên mục"
+   ],
+   "tradeoff": "Được: ít thay đổi nhất. Mất: vẫn phải bấm hỏi, câu trả lời trôi đi khi chat tiếp."
+  },
+  {
+   "id": "B",
+   "name": "Tab Bản tin",
+   "src": "sketches/outside-b.html",
+   "idea": "Tab thứ ba cạnh Hỏi AI và Nhắn tin: thời tiết ở trên, dưới là một danh sách, bấm tên để đổi mục.",
+   "from": [
+    "R1: khối thời tiết đầu bảng",
+    "R3: tiêu đề đậm, nguồn và giờ nhỏ bên dưới",
+    "R5: một khung cố định, chọn mục ở trên, danh sách ở dưới",
+    "Của mình: tin mới và mục theo dõi dùng chung một danh sách; bấm nhiệt độ ở dải số là mở tab"
+   ],
+   "tradeoff": "Được: luôn ở một chỗ, gần buddy. Mất: mỗi lần chỉ thấy tin của một mục, nhiều mục thì phải kéo ngang hàng tên."
+  },
+  {
+   "id": "C",
+   "name": "Trang trong cửa sổ chính",
+   "src": "sketches/outside-c.html",
+   "idea": "Trang Bản tin ở Cá nhân: thời tiết từng giờ bên trái, mỗi mục theo dõi một dòng như bảng giá.",
+   "from": [
+    "R2: chia vùng, hiện tại ở trên trái",
+    "R4: số mục mới ở đầu, mục nào mới thấy ngay",
+    "R5: dòng chia cột cố định"
+   ],
+   "tradeoff": "Được: thấy tất cả mục cùng lúc. Mất: phải mở cửa sổ, xa buddy, làm lâu nhất."
+  }
+ ],
+ "refs": [
+  {
+   "id": "R1",
+   "direction": "Sản phẩm cùng loại",
+   "name": "Forecast Bar",
+   "url": "https://forecastbar.com/manual/mac/weather-panel/",
+   "source": "product",
+   "updated": "bản 11.9.4 ngày 16/12/2026",
+   "idea": "Số hiện tại thật lớn, lưới ô đều, mỗi ngày một hàng.",
+   "borrow": [
+    "Khối đầu và hàng ngày"
+   ],
+   "conflicts": [
+    {
+     "rule": "color-budget",
+     "note": "Bỏ nền trời sao"
+    }
+   ],
+   "fit": "Gần cỡ popover nhất.",
+   "img": null
+  },
+  {
+   "id": "R2",
+   "direction": "Sản phẩm cùng loại",
+   "name": "Mercury Weather",
+   "url": "https://apps.apple.com/us/app/mercury-weather/id1621800675?platform=mac",
+   "source": "product",
+   "updated": "bản 3.8 ngày 23/10/2026",
+   "idea": "Thẻ hiện tại lớn, theo giờ bên cạnh, số ghi ngay trên điểm.",
+   "borrow": [
+    "Số ghi thẳng trên biểu đồ, không cần trục"
+   ],
+   "conflicts": [
+    {
+     "rule": "color-budget",
+     "note": "Không đổi màu cả màn theo trời"
+    }
+   ],
+   "fit": "Hợp cửa sổ rộng.",
+   "img": null
+  },
+  {
+   "id": "R3",
+   "direction": "Sản phẩm cùng loại",
+   "name": "Kagi News",
+   "url": "https://news.kagi.com/world/latest",
+   "source": "product",
+   "updated": "làm lại 07/2025 (ngày lấy từ kết quả tìm kiếm)",
+   "idea": "Danh sách tin yên, chỉ có chữ.",
+   "borrow": [
+    "Tiêu đề tối đa hai dòng, một dòng phụ nhỏ"
+   ],
+   "conflicts": [
+    {
+     "rule": "contrast-aa",
+     "note": "Chữ phụ phải đậm hơn"
+    }
+   ],
+   "fit": "Hợp phần tin.",
+   "img": null
+  },
+  {
+   "id": "R4",
+   "direction": "Cùng việc, ngành khác",
+   "name": "Homarr · Releases",
+   "url": "https://homarr.dev/docs/widgets/releases/",
+   "source": "product",
+   "updated": "v2.9.0, 10/2026",
+   "idea": "Có mấy mục mới, mục mới nổi lên đầu.",
+   "borrow": [
+    "Số mục mới ở đầu khung"
+   ],
+   "conflicts": [
+    {
+     "rule": "red-means-danger",
+     "note": "Không dùng đỏ cho tin mới"
+    }
+   ],
+   "fit": "Sát phần theo dõi.",
+   "img": null
+  },
+  {
+   "id": "R5",
+   "direction": "Cùng việc, ngành khác",
+   "name": "stocksF",
+   "url": "https://github.com/thenicealex/stocksF",
+   "source": "product",
+   "updated": "v0.1.3, 12/2026",
+   "idea": "Bảng giá trên menu bar, mỗi dòng chia cột cố định.",
+   "borrow": [
+    "Lưới dòng cố định"
+   ],
+   "conflicts": [
+    {
+     "rule": "contrast-aa",
+     "note": "Chữ phụ quá nhạt"
+    }
+   ],
+   "fit": "Đúng cỡ, đúng kiểu nhìn nhanh.",
+   "img": null
+  },
+  {
+   "id": "R6",
+   "direction": "Cùng việc, ngành khác",
+   "name": "Linear · Priority inbox",
+   "url": "https://linear.app/changelog/2026-09-03-priority-inbox",
+   "source": "product",
+   "updated": "03/09/2026",
+   "idea": "Chưa đọc: chấm nhỏ và chữ sáng hơn.",
+   "borrow": [
+    "Dấu chưa đọc"
+   ],
+   "conflicts": [
+    {
+     "rule": "contrast-aa",
+     "note": "Dòng đã đọc không được mờ quá"
+    }
+   ],
+   "fit": "Cách đơn giản nhất để thấy cái nào mới.",
+   "img": null
+  }
+ ]
+}
+</script>
+<!-- ===== HẾT DỮ LIỆU ===== -->
+
+<div class="wrap">
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div id="suggest"></div>
+  <div id="sketches"></div>
+  <main id="refs"></main>
+  <div id="missing"></div>
+</div>
+<div class="bar" role="region" aria-label="Kết quả chọn">
+  <div class="in">
+    <span id="count" role="status"></span>
+    <span id="copied" role="status"></span>
+    <button type="button" class="copy" id="copy">Chép kết quả</button>
+  </div>
+</div>
+
+<script>
+const B = JSON.parse(document.getElementById("board").textContent);
+const KEY = "ideas:" + B.id;
+const SOURCE = { product: "Sản phẩm thật", system: "Design system", gallery: "Thư viện mẫu", concept: "Bản ý tưởng, chưa phải sản phẩm thật" };
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { /* không đọc được thì bắt đầu lại */ }
+const SK = B.sketches || [], ALL = [...SK, ...B.refs];
+const state = Object.fromEntries(ALL.map((r) => [r.id, saved[r.id] || { d: "", note: "" }]));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* vẫn chọn được, chỉ không nhớ */ } };
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const link = (u) => (/^https?:\/\//.test(u) ? esc(u) : "#");
+const list = (xs) => `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+
+document.title = "Mẫu thiết kế: " + B.title;
+document.getElementById("title").textContent = "Mẫu thiết kế: " + B.title;
+document.getElementById("lead").textContent = `${B.request} · ${B.date}. Chọn Lấy cho phác thảo và mẫu bạn thích, ghi rõ thích điểm nào, rồi bấm Chép kết quả và dán lại cho Claude.`;
+if (B.suggest?.ids?.length) document.getElementById("suggest").innerHTML = `<div class="box"><b>Claude đề xuất: ${B.suggest.ids.map(esc).join(", ")}</b><br>${esc(B.suggest.why)}</div>`;
+if (B.not_found?.length) document.getElementById("missing").innerHTML = `<div class="box"><b>Chưa tìm được</b>${list(B.not_found)}</div>`;
+
+const decide = (r) => `<div class="decide">
+    <div class="seg" role="group" aria-label="Quyết định cho ${esc(r.id)}">
+      <button type="button" class="take" data-id="${esc(r.id)}" data-d="take"><span aria-hidden="true">✓</span> Lấy</button><button type="button" class="skip" data-id="${esc(r.id)}" data-d="skip"><span aria-hidden="true">✕</span> Bỏ</button>
+    </div>
+    <textarea rows="1" data-note="${esc(r.id)}" aria-label="Ghi chú cho ${esc(r.id)}" placeholder="VD: thích cách tự sang mục kế">${esc(state[r.id].note)}</textarea>
+  </div>`;
+const sketch = (r) => `<article class="card sk" id="c-${esc(r.id)}" aria-labelledby="h-${esc(r.id)}">
+  <iframe src="${esc(r.src)}" title="Phác thảo ${esc(r.id)}: ${esc(r.name)}"></iframe>
+  <div class="body">
+    <div><h3 id="h-${esc(r.id)}">Phác thảo ${esc(r.id)} · ${esc(r.name)}</h3>
+      <span class="src">Bấm vào khung rồi dùng thử · <a href="${esc(r.src)}" target="_blank" rel="noopener">Mở toàn màn hình</a></span></div>
+    <p><b>${esc(r.idea)}</b></p>
+    <div>Lấy ý từ:${list(r.from || [])}</div>
+    <p>${esc(r.tradeoff)}</p>
+  </div>
+  ${decide(r)}
+</article>`;
+if (SK.length) document.getElementById("sketches").innerHTML = `<h2>Phác thảo</h2>${SK.map(sketch).join("")}`;
+const card = (r) => `<article class="card" id="c-${esc(r.id)}" aria-labelledby="h-${esc(r.id)}">
+  <div class="shot">${r.img
+    // lint-ui-allow image-dimensions ảnh do Claude điền, chưa biết kích thước; khung .shot đã giữ chỗ bằng aspect-ratio
+    ? `<a href="${esc(r.img)}" target="_blank" rel="noopener" aria-label="Xem ảnh lớn: ${esc(r.name)}"><img src="${esc(r.img)}" alt="Ảnh chụp ${esc(r.name)}"></a>` : "Chưa chụp được, mở link để xem"}</div>
+  <div class="body">
+    <div><h3 id="h-${esc(r.id)}">${esc(r.id)} · ${esc(r.name)}</h3>
+      <span class="src">${esc(SOURCE[r.source] || r.source)}${r.updated ? ` · ${esc(r.updated)}` : ""} · <a href="${link(r.url)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">🌐</span> Mở mẫu <span aria-hidden="true">↗</span></a></span></div>
+    <p><b>${esc(r.idea)}</b></p>
+    <div>Nên lấy:${list(r.borrow || [])}</div>
+    <p>${esc(r.fit)}</p>
+    ${(r.conflicts || []).length ? `<div class="conf">Phải đổi cho đúng quy tắc của bạn:<ul>${r.conflicts.map((c) => `<li>${esc(c.note)} <code>${esc(c.rule)}</code></li>`).join("")}</ul></div>` : ""}
+  </div>
+  ${decide(r)}
+</article>`;
+document.getElementById("refs").innerHTML = [...new Set(B.refs.map((r) => r.direction))]
+  .map((d) => `<section><h2>${esc(d)}</h2><div class="grid">${B.refs.filter((r) => r.direction === d).map(card).join("")}</div></section>`).join("") || "<p>Chưa có mẫu nào.</p>";
+
+const pick = (d) => ALL.filter((r) => state[r.id].d === d);
+function sync() {
+  for (const b of document.querySelectorAll("[data-d]")) b.setAttribute("aria-pressed", state[b.dataset.id].d === b.dataset.d);
+  for (const r of ALL) document.getElementById("c-" + r.id).classList.toggle("d-take", state[r.id].d === "take");
+  const open = pick("").length;
+  document.getElementById("count").innerHTML = `${open ? `<span class="pend">◷ ${open} chưa chọn</span> · ` : ""}✓ ${pick("take").length} lấy · ✕ ${pick("skip").length} bỏ`;
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-d]");
+  if (!b) return;
+  const s = state[b.dataset.id];
+  s.d = s.d === b.dataset.d ? "" : b.dataset.d;
+  save(); sync();
+});
+document.addEventListener("input", (ev) => {
+  const id = ev.target.dataset?.note;
+  if (id) { state[id].note = ev.target.value; save(); }
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const line = (r) => `${r.id} ${r.name}${state[r.id].note ? ` (${state[r.id].note})` : ""}`;
+  const text = [`Kết quả chọn mẫu: ${B.title} (${B.id})`, `Lấy: ${pick("take").map(line).join("; ") || "không"}`, `Bỏ: ${pick("skip").map(line).join("; ") || "không"}`,
+    pick("").length ? `Chưa chọn: ${pick("").map(line).join("; ")}` : ""].filter(Boolean).join("\n");
+  const msg = document.getElementById("copied");
+  try { await navigator.clipboard.writeText(text); msg.textContent = "Đã chép. Dán vào cuộc trò chuyện với Claude."; }
+  catch { msg.textContent = ""; prompt("Chép đoạn này:", text); }
+});
+sync();
+</script>
+</body>
+</html>

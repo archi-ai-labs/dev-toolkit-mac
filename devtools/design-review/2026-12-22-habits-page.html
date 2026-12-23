@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Màn Thói quen: hiện trạng và 3 hướng</title>
+<style>
+:root{--ink:#1b1d20;--mute:#565e68;--line:#d9dce1;--wash:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 -apple-system,system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:28px 24px 80px}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px}h2{font-size:20px;margin:40px 0 4px}p{margin:0 0 12px}
+.mute{color:var(--mute)}
+.ctl{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 0;background:#fff;border-bottom:1px solid var(--line)}
+.seg{display:flex;gap:2px;background:var(--wash);border-radius:9px;padding:3px}
+.seg button{font:inherit;font-size:13px;border:0;background:none;color:var(--ink);border-radius:7px;padding:5px 11px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;font-weight:600;box-shadow:0 0 0 1px var(--line)}
+.now{display:grid;grid-template-columns:1fr 1fr;gap:12px}.now img{display:block;width:100%;height:auto;border-radius:10px}
+.now figure{margin:0}.now figcaption{font-size:13px;color:var(--mute);margin-top:4px}
+ol.bad{padding-left:20px;margin:14px 0}ol.bad li{margin:5px 0}
+.pro{font-size:14px;margin:10px 0 0;padding-left:18px}.tag{font-size:13px;font-weight:600;background:#e3f3e8;color:#1b6a35;border-radius:6px;padding:2px 8px;vertical-align:3px;margin-left:6px}
+:focus-visible{outline:2px solid var(--acc,#1b1d20);outline-offset:2px}
+.scroll{overflow-x:auto;border-radius:14px}
+
+/* ---------- the panel, 812 x 600 as in the app ---------- */
+.app{--ok-ink:#0d2316;width:812px;height:600px;overflow:hidden;border-radius:14px;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;font-size:13.5px;line-height:20px;font-variant-numeric:tabular-nums}
+.app[data-look=smoke]{--bg:#2A3138;--card:#383F46;--up:#434A51;--ln:#4A5158;--fg:#fff;--q:#D6DBE0;--acc:#F1F2F0;--on:#16181B;--ok:#B0F2CB;--warn:#FFD684}
+.app[data-look=graphite]{--bg:#1A1B1D;--card:#242528;--up:#303236;--ln:#34363A;--fg:#ECEDEE;--q:#A9ADB3;--acc:#4CC3CB;--on:#08191B;--ok:#6FD39A;--warn:#EDB45C}
+.app[data-look=dial]{--bg:#0F1416;--card:#1A2124;--up:#2A3438;--ln:#273034;--fg:#F0F3F3;--q:#A0ABB0;--acc:#F0F3F3;--on:#0F1416;--ok:#7BD6A2;--warn:#EDB45C}
+.app[data-look=light]{--bg:#F6F4FA;--card:#fff;--up:#ECE9F3;--ln:#DAD6E4;--fg:#1D1A2B;--q:#5F5C73;--acc:#5A3CB4;--on:#fff;--ok:#1F7A4A;--warn:#8A5300;--ok-ink:#fff}
+.app button{font:inherit;color:inherit;cursor:pointer}
+.hd{flex:none;height:52px;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--ln)}
+.hd h3{margin:0;font-size:16px}.tabs{display:flex;gap:2px}.tabs span{padding:5px 11px;border-radius:8px;color:var(--q)}.tabs .on{background:var(--up);color:var(--fg);font-weight:600}
+.hd .add{margin-left:auto}
+.btn{border:0;border-radius:9px;background:var(--acc);color:var(--on)!important;font-weight:600!important;padding:7px 13px}
+.btn.ghost{background:none;color:var(--fg)!important;box-shadow:inset 0 0 0 1px var(--ln)}
+.bd{flex:1;min-height:0;overflow:auto}
+svg{display:block}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* row, shared by A and B */
+.sec{display:flex;gap:8px;align-items:baseline;margin:14px 0 4px;font-weight:600;font-size:13px;color:var(--q)}.sec.late{color:var(--warn)}
+.row{display:grid;grid-template-columns:44px 32px minmax(0,1fr) auto 36px;gap:10px;align-items:center;min-height:48px;padding:4px 8px 4px 12px;border-radius:12px}
+.row+.row{margin-top:2px}.row.next{background:var(--card);min-height:60px}
+.row .t{color:var(--q);font-size:12.5px}.row.late .t{color:var(--warn);font-weight:600}
+.row .b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--up)}
+.row .n{font-weight:600}.row .s{font-size:12.5px;line-height:17px;color:var(--q)}.row.done .n{font-weight:400;color:var(--q)}
+.wk{display:flex;gap:4px}.wk i{width:14px;height:14px;border-radius:4px;background:var(--up);display:grid;place-items:center;font:600 9px/1 system-ui;font-style:normal}
+.wk .d{background:var(--ok);color:var(--ok-ink)}.wk .m{background:none;box-shadow:inset 0 0 0 1.5px var(--warn);color:var(--warn)}.wk .o{background:none;box-shadow:inset 0 0 0 1px var(--ln)}.wk .td{outline:1.5px solid var(--fg);outline-offset:1px}
+.wkh{display:flex;gap:4px;font-size:10.5px;color:var(--q)}.wkh span{width:14px;text-align:center}
+.tick{width:36px;height:36px;border:0;background:none;padding:4px}.tick span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--q)}
+.tick:hover span{border-color:var(--ok)}.tick[aria-pressed=true] span{background:var(--ok);border-color:var(--ok);color:var(--ok-ink)}.tick .ic{width:16px;height:16px;stroke-width:3;opacity:0}.tick[aria-pressed=true] .ic{opacity:1}
+
+/* A */
+.a{display:grid;grid-template-columns:minmax(0,1fr) 236px;gap:20px;padding:4px 20px 20px}
+.a aside{padding-top:14px;display:grid;gap:12px;align-content:start}.box{background:var(--card);border-radius:14px;padding:16px}
+.big{font-size:32px;line-height:36px;font-weight:700}
+.bars{display:flex;gap:8px;align-items:end;height:74px;margin-top:10px}.bars div{flex:1;display:grid;gap:4px;align-content:end;text-align:center;font-size:11px;color:var(--q);height:100%}.bars i{display:block;border-radius:4px;background:var(--ok);min-height:3px}.bars .z{background:var(--up)}
+/* B */
+.sky{position:relative;height:206px;overflow:hidden}.sky>svg{position:absolute;inset:0}
+.say{position:absolute;left:20px;top:14px;color:#fff}.say b{display:block;font-size:26px;line-height:32px}.say span{font-size:13px;opacity:.92}
+.nd{position:absolute;width:44px;margin-left:-22px;margin-top:-20px;border:0;background:none;padding:0;text-align:center;color:#fff!important}
+.nd .c{position:relative;display:grid;place-items:center;width:40px;height:40px;margin:0 2px;border-radius:50%;background:#13243c;border:2px solid #ffffffb0}
+.nd.nx .c{border-color:#fff;box-shadow:0 0 0 4px #ffffff33}.nd.late .c{border-color:#FFC766}.nd.done .c{background:#7BD6A2;border-color:#7BD6A2;color:#0d2316}
+.nd .f{position:absolute;right:-5px;top:-5px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font:800 11px/1 system-ui;background:#FFC766;color:#2a1a00}.nd.done .f{background:#0d2316;color:#7BD6A2}
+.nd small{display:block;font-size:11.5px;line-height:15px;margin-top:2px;font-weight:600}
+.b2{padding:0 20px 20px}
+.lhd{display:flex;justify-content:space-between;align-items:end;padding-right:54px}
+/* C */
+.c3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:0 20px 20px}
+.pc{background:var(--card);border-radius:14px;padding:12px;display:grid;grid-template-columns:70px 1fr;gap:4px 10px;align-content:start}
+.pc .p{grid-row:span 2}.pc .n{font-weight:600;min-height:40px}.pc .s{font-size:12.5px;line-height:17px;color:var(--q)}.pc .wk,.pc .do{grid-column:1/-1}.pc .wk{justify-content:space-between;margin-top:6px}.pc .wk i{width:24px;height:16px}
+.pc .do{margin-top:8px;border-radius:9px;border:0;padding:7px;background:var(--up);font-weight:600!important}.pc .do[aria-pressed=true]{background:var(--ok);color:var(--ok-ink)!important}.pc.late .s b{color:var(--warn)}
+.top{display:flex;align-items:center;gap:14px;padding:14px 20px 12px}.top .big{font-size:24px;line-height:30px}
+/* none */
+.no{display:grid;gap:14px;justify-items:center;text-align:center;padding:0 20px}.no .big{font-size:22px;line-height:28px;margin-top:6px}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:700px}.sg button{display:grid;gap:4px;justify-items:start;text-align:left;border:0;border-radius:14px;background:var(--card);padding:14px}.sg button:hover{background:var(--up)}.sg small{font-size:12.5px;color:var(--q)}
+</style>
+</head>
+<body>
+<main>
+<h1>Màn Thói quen: hiện trạng và 3 hướng</h1>
+<p class="mute">Đúng cỡ thật trong cửa sổ Dev Buddy (812 × 600). Dữ liệu mẫu, lúc 10:20 sáng. Bấm tick được.</p>
+
+<h2>Hiện nay</h2>
+<div class="now">
+<figure><img src="shots/2026-12-22-habits-before-many.jpg" width="812" height="600" alt="Màn hiện nay lúc có 6 thói quen: chỉ thấy 2 thói quen giữa nhiều sinh hoạt khác"><figcaption>6 thói quen, ngay khi mở ra</figcaption></figure>
+<figure><img src="shots/2026-12-22-habits-before-few.jpg" width="812" height="600" alt="Màn hiện nay lúc có 2 thói quen"><figcaption>2 thói quen</figcaption></figure>
+</div>
+<ol class="bad">
+<li><b>Mở ra không thấy việc cần làm.</b> Trang dài 2.279 px, 6 thói quen nằm lẫn giữa 20 sinh hoạt (đánh răng, ăn trưa…). Màn đầu chỉ thấy 2.</li>
+<li><b>Việc bị bỏ sót thì bị giấu.</b> Lúc 10:20, ba việc của buổi sáng chưa làm nhưng trang đã cuộn xuống 12:00.</li>
+<li><b>Tiến triển khó đọc.</b> Chấm tính theo tuần này, nên đầu tuần toàn chấm xám, trông như chưa làm gì. “38 lần” không nói là đang tốt hay không.</li>
+<li><b>Hai ký hiệu phải đoán:</b> vòng có chấm giữa nghĩa là “lần trước lỡ”; chấm trên bầu trời không ghi là việc nào.</li>
+<li><b>Vòng tròn ở tab Bản thân trông như ô tick</b> nhưng bấm vào lại mở chi tiết.</li>
+<li><b>Nút nổi nhất là “Thêm thói quen mới”,</b> không phải việc hôm nay, và không dẫn tới buddy.</li>
+</ol>
+
+<div class="ctl">
+<div class="seg" id="st" role="group" aria-label="Số thói quen"><button data-v="many">6 thói quen</button><button data-v="few">2 thói quen</button><button data-v="none">Chưa có</button></div>
+<div class="seg" id="lk" role="group" aria-label="Giao diện"><button data-v="graphite">Than chì</button><button data-v="smoke">Kính khói</button><button data-v="dial">Mặt đồng hồ</button><button data-v="light">Sáng</button></div>
+</div>
+
+<h2>A. Danh sách việc</h2>
+<p>Đơn giản nhất: đã quá giờ, sắp tới, đã xong. Bảy ngày qua nằm ngay trên từng dòng.</p>
+<div class="scroll"><div class="app" id="A"></div></div>
+<ul class="pro"><li>Được: đọc nhanh nhất, nhiều việc vẫn gọn.</li><li>Mất: bầu trời bị bỏ, gần giống trang Hôm nay đang có.</li></ul>
+
+<h2>B. Một ngày trên bầu trời <span class="tag">Đề xuất</span></h2>
+<p>Tranh trời thành hình chính: mỗi thói quen là một hình tròn đặt đúng giờ, bấm là tick. Danh sách ngay bên dưới.</p>
+<div class="scroll"><div class="app" id="B"></div></div>
+<ul class="pro"><li>Được: nhìn hình là biết đã làm gì, sót gì, còn gì; tranh vẽ lại to hơn và có ích.</li><li>Mất: tranh chiếm 206 px, nên từ 6 việc trở lên phải cuộn một chút.</li></ul>
+
+<h2>C. Vườn thói quen</h2>
+<p>Mỗi thói quen một cái cây, lớn dần theo số lần đã làm: hạt, mầm, cây, ra hoa. Lỡ thì cây đứng yên, không héo.</p>
+<div class="scroll"><div class="app" id="C"></div></div>
+<ul class="pro"><li>Được: thấy tiến triển rõ và vui nhất.</li><li>Mất: thứ tự trong ngày khó thấy, nhiều thói quen thì phải cuộn dài.</li></ul>
+
+<h2>Giống nhau ở cả ba</h2>
+<ul class="pro">
+<li>Dòng thời gian cả ngày không mất: chuyển sang tab “Cả ngày”. Việc “Đang bớt”, câu hỏi “Hôm qua chưa ghi” và nhìn lại tuần vẫn còn.</li>
+<li>Xanh lá kèm ✓ là đã làm, cam kèm ! là quá giờ hoặc lỡ. Không dùng đỏ.</li>
+<li>Nút thêm mở buddy với câu gõ sẵn. Vẫn có cách tự thêm từng bước.</li>
+</ul>
+</main>
+<script>
+const P={book:'M12 7v12M12 7C10 5.5 7 5 4 5.5v12c3-.5 6 0 8 1.5c2-1.5 5-2 8-1.5v-12c-3-.5-6 0-8 1.5z',note:'M7 3.5h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM10 10h5M10 14h5M3 8h4M3 12h4M3 16h4',code:'M8 7.5L3.5 12 8 16.5M16 7.5l4.5 4.5-4.5 4.5M13.5 5l-3 14',walk:'M4.5 13C4.5 11 3.5 9.5 3.5 7.5C3.5 5 5 3 7 3C9 3 10 4.5 10 7C10 9.5 8.5 10.5 8.5 13A2 2 0 0 1 4.5 13zM4.5 11h4.1M19.5 19C19.5 17 20.5 15.5 20.5 13.5C20.5 11 19 9 17 9C15 9 14 10.5 14 13C14 15.5 15.5 16.5 15.5 19A2 2 0 0 0 19.5 19zM19.5 17h-4.1',yoga:'M12 3a2 2 0 1 1 0 4a2 2 0 1 1 0-4zM3.5 10h17M12 10v4.5l5 1.5v4.5M12 14.5l-5.5 6',water:'M6 3.5h12l-1.6 15.2a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8zM6.6 9.5c1.8-1 3.6 1 5.4 0s3.6-1 5.4 0',check:'M5 12.5l4.5 4.5L19 7.5'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+// week: oldest first, six days before today. d done, m missed, o not due
+const ALL=[
+ {id:1,t:420,n:'Mở sách, đọc 1 trang',s:'Sau khi pha cà phê',i:'book',w:'dddddd',r:38,done:true},
+ {id:2,t:421,n:'Viết 1 dòng vào sổ',s:'Sau khi đọc sách',i:'note',w:'dddddm',r:17},
+ {id:3,t:600,n:'Đọc lại 1 đoạn code của mình',s:'Sau khi pha trà giữa buổi',i:'code',w:'dddood',r:10,done:true},
+ {id:4,t:840,n:'Đứng dậy đi 100 bước',s:'Sau họp nhóm buổi chiều',i:'walk',w:'ddmood',r:14},
+ {id:5,t:1110,n:'Trải thảm, giãn cơ 1 động tác',s:'Khi về đến nhà',i:'yoga',w:'ddmoom',r:17},
+ {id:6,t:1140,n:'Rót cốc nước để sẵn cạnh giường',s:'Sau bữa tối',i:'water',w:'dddddd',r:9}];
+const NOW=620,DAYS=['T4','T5','T6','T7','CN','T2','T3'];
+let st='many',lk='graphite';const fin=new Set(ALL.filter(h=>h.done).map(h=>h.id));
+const hm=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60===1?'00':String(t%60).padStart(2,'0'));
+const list=()=>st==='few'?ALL.slice(0,2):ALL;
+const kind=h=>fin.has(h.id)?'done':h.t<NOW-15?'late':'up';
+const nextId=()=>(list().find(h=>kind(h)==='up')||{}).id;
+const left=()=>list().filter(h=>!fin.has(h.id)).length;
+const phrase=()=>left()?`Còn ${left()} việc`:'Xong hết hôm nay';
+const week=h=>`<span class="wk" role="img" aria-label="Bảy ngày qua: làm ${[...h.w].filter(x=>x==='d').length+(fin.has(h.id)?1:0)} ngày">${[...h.w].map(x=>`<i class="${x}">${x==='d'?'✓':x==='m'?'!':''}</i>`).join('')}<i class="td ${fin.has(h.id)?'d':''}">${fin.has(h.id)?'✓':''}</i></span>`;
+const tick=h=>`<button class="tick" data-id="${h.id}" aria-pressed="${fin.has(h.id)}" aria-label="Đã làm: ${h.n}"><span>${ic('check')}</span></button>`;
+const row=(h,x='')=>`<div class="row ${kind(h)} ${x}"><span class="t">${hm(h.t)}</span><span class="b">${ic(h.i)}</span><span><span class="n">${h.n}</span><br><span class="s">${h.s}</span></span>${week(h)}${tick(h)}</div>`;
+const groups=()=>{const L=list(),g=k=>L.filter(h=>kind(h)===k),n=nextId();return (g('late').length?`<div class="sec late">! Đã quá giờ</div>${g('late').map(h=>row(h,'next')).join('')}`:'')+(g('up').length?`<div class="sec">Sắp tới</div>${g('up').map(h=>row(h,h.id===n?'next':'')).join('')}`:'')+(g('done').length?`<div class="sec">✓ Đã xong</div>${g('done').map(h=>row(h)).join('')}`:'')};
+const head=()=>`<div class="hd"><h3>Thói quen</h3><div class="tabs"><span class="on">Hôm nay</span><span>Cả ngày</span><span>Bản thân</span><span>Cài đặt</span></div>${st==='none'?'':'<button class="btn ghost add">+ Thêm với buddy</button>'}</div>`;
+// the day on an arc: 06:30 to 23:30
+const X=t=>40+732*Math.min(1,Math.max(0,(t-390)/1020)),Y=x=>{const u=(x-406)/366;return 168-86*Math.sqrt(Math.max(0,1-u*u*.93))};
+function scene(h){const sx=X(NOW),sy=Y(sx);const id='g'+h;return `<svg viewBox="0 0 812 206" width="812" height="206" aria-hidden="true"><defs><linearGradient id="${id}" x2="1" y2="0"><stop offset="0" stop-color="#7a5a86"/><stop offset=".2" stop-color="#2f6491"/><stop offset=".55" stop-color="#26588a"/><stop offset=".8" stop-color="#6a4a7c"/><stop offset="1" stop-color="#1d1c44"/></linearGradient><radialGradient id="${id}s"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".75"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient></defs>
+<rect width="812" height="206" fill="url(#${id})"/>
+${[[700,24],[742,46],[772,20],[790,66],[724,78],[672,46]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${1+i%3*.5}" fill="#fff" opacity=".8"/>`).join('')}
+<g fill="#fff" opacity=".16"><path d="M430 44c-8 0-14-4-14-11s6-10 13-10c2-8 10-12 18-12s16 5 18 13c8-1 14 4 14 10s-5 10-12 10z"/><path d="M560 72c-6 0-10-3-10-8s4-8 9-8c2-6 7-9 13-9s11 4 13 10c6-1 10 3 10 7s-4 8-9 8z"/></g>
+<path d="M0 150C70 118 150 128 230 146S390 118 480 134S690 116 812 140V206H0z" fill="#1c3a5e" opacity=".75"/>
+<path d="M${[...Array(62)].map((_,i)=>{const x=40+i*12;return x+' '+Y(x).toFixed(1)}).join('L')}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>
+<path d="M${[...Array(62)].map((_,i)=>40+i*12).filter(x=>x<=sx).map(x=>x+' '+Y(x).toFixed(1)).join('L')}L${sx} ${sy}" fill="none" stroke="#FFE7A6" stroke-width="3" stroke-linecap="round"/>
+<circle cx="${sx}" cy="${sy}" r="40" fill="url(#${id}s)"/><circle cx="${sx}" cy="${sy}" r="11" fill="#FFD25E"/>
+<path d="M0 182C120 158 210 170 330 182S600 160 812 178V206H0z" fill="#142c47"/>
+<g transform="translate(262 0)"><g transform="translate(26 158)"><path d="M0 14L16 0L32 14z" fill="#E98F6B"/><path d="M4 14h24v18H4z" fill="#F4E9DC"/><path d="M13 21h7v11h-7z" fill="#8a5b48"/></g>
+<g fill="#2b6a57"><circle cx="82" cy="172" r="9"/><circle cx="93" cy="176" r="7"/><path d="M81 176h3v14h-3z" fill="#7a5a48"/></g></g></svg>`}
+function nodes(){const n=nextId();let last=-99;return list().map(h=>{let x=Math.max(X(h.t),last+50);last=x;const k=kind(h);return `<button class="nd ${k} ${h.id===n?'nx':''}" data-id="${h.id}" aria-pressed="${k==='done'}" aria-label="${hm(h.t)}, ${h.n}" title="${h.n}" style="left:${x}px;top:${Y(x)}px"><span class="c">${ic(h.i)}${k==='done'?'<span class="f">✓</span>':k==='late'?'<span class="f">!</span>':''}</span><small>${hm(h.t)}</small></button>`}).join('')}
+const plant=(r,h)=>{const s=r>=30?3:r>=14?2:1;return `<svg class="p" viewBox="0 0 70 84" width="70" height="84" aria-hidden="true"><path d="M20 58h30l-4 22a3 3 0 0 1-3 2H27a3 3 0 0 1-3-2z" fill="#C9805C"/><rect x="17" y="54" width="36" height="8" rx="3" fill="#DD9670"/><path d="M35 55V${[0,42,26,20][s]}" stroke="#4E9B66" stroke-width="3" stroke-linecap="round"/><g fill="#6DBB84"><path d="M35 48c-10 0-14-5-14-11 8 0 14 4 14 11z"/><path d="M35 44c10 0 14-5 14-11-8 0-14 4-14 11z"/>${s>1?'<path d="M35 36c-9 0-13-5-13-11 8 0 13 4 13 11z"/><path d="M35 32c8 0 12-5 12-10-8 0-12 4-12 10z"/>':''}</g>${s>2?'<g fill="#F2B3C6"><circle cx="35" cy="11" r="5"/><circle cx="28" cy="16" r="5"/><circle cx="42" cy="16" r="5"/><circle cx="31" cy="23" r="5"/><circle cx="39" cy="23" r="5"/></g><circle cx="35" cy="17" r="4" fill="#F2C94C"/>':''}</svg>`};
+const none=()=>`<div class="bd"><div class="sky">${scene('n')}</div><div class="no"><div class="big">Hôm nay bạn muốn thử việc nhỏ nào?</div><div class="sg"><button><b>Đọc 1 trang sách</b><small>Sau khi pha cà phê</small></button><button><b>Đi 100 bước</b><small>Sau bữa trưa</small></button><button><b>Viết 1 dòng vào sổ</b><small>Trước khi đi ngủ</small></button></div><button class="btn">Kể với buddy</button><button class="btn ghost">Tự thêm từng bước</button></div></div>`;
+function draw(){
+ for(const el of document.querySelectorAll('.app'))el.dataset.look=lk;
+ const L=list(),dn=L.length-left(),bars=[5,5,3,2,2,3,dn].map(v=>Math.min(v,L.length));
+ const top=st==='none'?none():null;
+ A.innerHTML=head()+(top||`<div class="bd a"><div>${groups()}</div><aside><div class="box"><div class="big">${phrase()}</div><div style="color:var(--q)">Đã làm ${dn} trong ${L.length}</div><div class="bars">${bars.map((v,i)=>`<div><i class="${v?'':'z'}" style="height:${v/L.length*46}px"></i>${DAYS[i]}</div>`).join('')}</div></div></aside></div>`);
+ B.innerHTML=head()+(top||`<div class="bd"><div class="sky">${scene('b')}<div class="say"><b>${phrase()}</b><span>Đã làm ${dn} trong ${L.length}</span></div>${nodes()}</div><div class="b2"><div style="position:relative"><div class="wkh" style="position:absolute;right:54px;top:0">${DAYS.map(d=>`<span>${d}</span>`).join('')}</div>${groups()}</div></div></div>`);
+ C.innerHTML=head()+(top||`<div class="bd"><div class="top"><span class="big">${phrase()}</span><span style="color:var(--q)">Đã làm ${dn} trong ${L.length}</span></div><div class="c3">${L.map(h=>`<div class="pc ${kind(h)}">${plant(h.r,h)}<div class="n">${h.n}</div><div class="s">${kind(h)==='late'?'<b>! Đã quá giờ</b>':hm(h.t)}<br>${h.r+(fin.has(h.id)&&!h.done?1:0)} lần đã làm</div>${week(h)}<button class="do" data-id="${h.id}" aria-pressed="${fin.has(h.id)}">${fin.has(h.id)?'✓ Đã làm':'Đã làm'}</button></div>`).join('')}</div></div>`);
+ for(const [g,v] of [[window.st_,st],[window.lk_,lk]])for(const b of g.children)b.setAttribute('aria-pressed',b.dataset.v===v);
+}
+window.st_=document.getElementById('st');window.lk_=document.getElementById('lk');
+const [A,B,C]=['A','B','C'].map(i=>document.getElementById(i));
+st_.onclick=e=>{if(e.target.dataset.v){st=e.target.dataset.v;draw()}};lk_.onclick=e=>{if(e.target.dataset.v){lk=e.target.dataset.v;draw()}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;const id=+b.dataset.id,box=b.closest('.app').id,cls=b.className.split(' ')[0],y=b.closest('.bd').scrollTop;fin.has(id)?fin.delete(id):fin.add(id);draw();const p=document.getElementById(box);p.querySelector('.bd').scrollTop=y;p.querySelector(`.${cls}[data-id="${id}"]`)?.focus({preventScroll:true})});
+draw();
+// ?only=B&st=few&lk=smoke: one panel alone, for a screenshot
+const q=new URLSearchParams(location.search);
+if(q.get('only')){st=q.get('st')||st;lk=q.get('lk')||lk;draw();document.body.replaceChildren(document.getElementById(q.get('only')))}
+</script>
+</body>
+</html>

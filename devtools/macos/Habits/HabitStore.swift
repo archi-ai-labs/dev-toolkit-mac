@@ -21,10 +21,7 @@ final class HabitStore {
         case refused(code: String, detail: String)
     }
 
-    static var defaultDirectory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Dev Tools", isDirectory: true)
-    }
+    static var defaultDirectory: URL { SupportFolder.url }
 
     let core: HabitCore
     let url: URL

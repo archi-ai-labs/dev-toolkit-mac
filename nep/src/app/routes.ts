@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useLocation } from 'wouter';
+import { useUIStore } from '../store/uiStore';
 import type { BreakLever, BreakStep, DateKey, Id, WizardStep } from '../domain/types';
 
 /** B2 edit parts: the four levers plus the identity and the cue. */
@@ -23,14 +24,17 @@ export const isPlanPage = (s: string): s is PlanPage => (PLAN_PAGES as readonly 
 // Path constants and navigation helpers. Hash routing (#/…), no query strings.
 
 export const paths = {
-  today: '/',
+  /** Hôm nay: what to do today, where the page opens. */
+  home: '/',
+  /** Cả ngày: the whole day as a timeline. */
+  today: '/day',
   entry: (id: Id) => `/entry/${id}`,
   entryPage: (id: Id, page: EntryPage) => `/entry/${id}/${page}`,
   habit: (id: Id) => `/habit/${id}`,
   habitPage: (id: Id, page: HabitPage) => `/habit/${id}/${page}`,
   habitEdit: (id: Id) => `/habit/${id}/edit`,
-  /** Once the first-habit suggestion sheet over Ngày. Kept so an old link still opens Ngày (it is replaced
-   *  by '/'), now that the suggestions are marks on the day itself. */
+  /** Once the first-habit suggestion sheet over Ngày. Kept so an old link still opens Cả ngày (it is replaced
+   *  by its path), now that the suggestions are marks on the day itself. */
   suggest: '/suggest',
   wizard: (step: WizardStep) => `/new/${step}`,
   breakPick: '/break/pick',
@@ -71,6 +75,9 @@ export const paths = {
 // state (e.g. the wizard's `wizardBase`, the depth it was opened from).
 export type NavState = { nepDepth?: number } & Record<string, unknown>;
 
+/** The path of Hôm nay or Cả ngày, whichever was last on screen: where a flow opened from it returns to. */
+export const basePath = (): string => paths[useUIStore.getState().dayBase];
+
 export const navState = (): NavState => {
   const s: unknown = window.history.state;
   return s && typeof s === 'object' ? (s as NavState) : {};
@@ -98,7 +105,7 @@ export function useNav(): Nav {
     [navigate],
   );
   const back = useCallback<Nav['back']>(
-    (fallback = paths.today) => {
+    (fallback = paths.home) => {
       if (depthNow() > 0) window.history.back();
       else navigate(fallback, { replace: true, state: { nepDepth: 0 } });
     },

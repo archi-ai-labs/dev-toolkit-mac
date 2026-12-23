@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thói quen, bản phác thảo tinh hơn</title>
+<!-- Sketch only, sample data. ?d=a|b|c &lk=smoke|light. A: a flowering branch. B: ridges in mist. C: an astronomical dial. -->
+<style>
+:root{--ground:#2A3138;--ink:#fff;--quiet:#D6DBE0;--line:#ffffff1f;--track:#ffffff14;--on:#ffffff24;--ok:#B0F2CB;--warn:#FFD684;--btn:#F1F2F0;
+  --bark1:#C9BFB2;--bark2:#7E786F;--leaf1:#9DB5A8;--leaf2:#4E635B;--rib:#D8E4DC;--petal1:#FFF9F3;--petal2:#E9BFB4;--petalline:#C99A90;--stamen:#E8C27A;--bud1:#F0CFC6;--bud2:#B98A82;--sepal:#7F988B;
+  --mist0:#36414B;--mist1:#64737F;--r1:#6E7E8A;--r2:#5A6975;--r3:#465561;--r4:#34424D;--r5:#222D36;--lamp:#F6E7C8;
+  --d1:#39424A;--d2:#242B31;--tick:#ffffff;--gold:#E3CFA4;--night:#1C2329;--dayarc:#E3CFA4}
+:root[data-lk=light]{--ground:#F2F3F5;--ink:#1A1D21;--quiet:#565F6B;--line:#1a1d211c;--track:#1a1d210d;--on:#fff;--ok:#237040;--warn:#8A5208;--btn:#1A1D21;
+  --bark1:#A3968A;--bark2:#6A6058;--leaf1:#9DB4A3;--leaf2:#5C7867;--rib:#E3EBE4;--petal1:#FFFDFB;--petal2:#EBB9B0;--petalline:#C98F87;--stamen:#B98A3A;--bud1:#F0C6BE;--bud2:#C58A82;--sepal:#6F8A79;
+  --mist0:#E4E8EC;--mist1:#F6F1EA;--r1:#D3DAE0;--r2:#B9C4CD;--r3:#99A8B4;--r4:#768895;--r5:#546773;--lamp:#fff;
+  --d1:#FFFFFF;--d2:#E6E9ED;--tick:#1A1D21;--gold:#8C6A2C;--night:#D5DAE0;--dayarc:#B08A45}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:13px/18px -apple-system,system-ui,sans-serif;inline-size:812px;block-size:600px;overflow:hidden;position:relative;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:8px}
+h1,h2,p,ul{margin:0;padding:0;font-weight:400;list-style:none}
+header{position:absolute;inset:0 0 auto;block-size:52px;display:flex;align-items:center;gap:24px;padding-inline:28px;z-index:3}
+header b{font-size:15px;font-weight:600}
+nav{display:flex;gap:20px}
+nav span{color:var(--quiet);padding-block:4px;border-block-end:1.5px solid transparent}
+nav .cur{color:var(--ink);border-color:var(--ink)}
+.add{margin-inline-start:auto;display:flex;align-items:center;gap:6px;min-block-size:28px;padding-inline:12px;border:1px solid var(--line);border-radius:999px}
+.art{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.say{position:absolute;z-index:2}
+.say h1{letter-spacing:-.01em}
+.say p{color:var(--quiet);margin-block-start:2px}
+.mark{position:absolute;z-index:2;inline-size:48px;margin-inline-start:-24px;display:flex;align-items:flex-end;justify-content:center;font-size:11px;line-height:16px;font-variant-numeric:tabular-nums;color:var(--quiet);white-space:nowrap}
+.mark.done{color:var(--ok)}.mark.late{color:var(--warn);font-weight:600}.mark.next{color:var(--ink);font-weight:600}
+.list{position:absolute;overflow:hidden}
+.g{display:flex;justify-content:space-between;align-items:end;padding-block:0 6px;color:var(--quiet);font-size:12px;line-height:16px}
+.g.late{color:var(--warn)}
+.g+ul{margin-block-end:18px}
+li{display:grid;grid-template-columns:48px 28px 1fr auto 40px;align-items:center;min-block-size:50px;border-block-start:1px solid var(--line)}
+li time{font-variant-numeric:tabular-nums;color:var(--quiet);font-size:12px}
+li.late time{color:var(--warn)}
+li svg.i{color:var(--quiet)}
+li strong{display:block;font-weight:500;font-size:14px;line-height:19px}
+li small{color:var(--quiet);font-size:12px;line-height:16px}
+li.done strong{color:var(--quiet);font-weight:400}
+.wk{display:grid;grid-template-columns:repeat(7,20px);justify-items:center;align-items:center;font-size:11px;color:var(--quiet)}
+.wk svg{display:block}
+.t{inline-size:40px;block-size:40px;display:grid;place-items:center;justify-self:end;margin-inline-end:-8px}
+.t i{inline-size:24px;block-size:24px;border:1.25px solid var(--quiet);border-radius:50%;display:grid;place-items:center;color:transparent}
+.done .t i{border-color:var(--ok);color:var(--ok)}
+.t:hover i{border-color:var(--ink)}
+/* A */
+[data-d=a] .say{inset:66px auto auto 28px}
+[data-d=a] .say h1{font:400 34px/40px ui-serif,"New York",Georgia,serif}
+[data-d=a] .list{inset:312px 28px 0}
+/* B */
+[data-d=b] .say{inset:70px auto auto 28px}
+[data-d=b] .say h1{font-size:32px;line-height:38px;font-weight:300}
+[data-d=b] .list{inset:326px 28px 0}
+.nx{position:absolute;inset:426px auto auto 28px;inline-size:300px;text-align:center;color:var(--quiet);font-size:12px}.nx strong{display:block;color:var(--ink);font-size:15px;line-height:22px;font-weight:500}
+/* C */
+[data-d=c] .say{inset:246px auto auto 28px;inline-size:300px;text-align:center}
+[data-d=c] .say h1{font-size:13px;line-height:18px}
+[data-d=c] .say h1 em{display:block;font:200 64px/58px -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+[data-d=c] .list{inset:86px 28px 0 368px}
+[data-d=c] li{grid-template-columns:44px 1fr 40px;min-block-size:62px}
+[data-d=c] li svg.i{display:none}
+[data-d=c] li .wk{grid-column:2;grid-row:2;justify-self:start;margin-block:-4px 10px;grid-template-columns:repeat(7,18px);justify-items:start}
+[data-d=c] li .t{grid-row:1/3;grid-column:3}
+[data-d=c] li time{align-self:start;margin-block-start:12px}
+[data-d=c] li .w{margin-block-start:10px}
+[data-d=c] .g .wk,[data-d=c] li small{display:none}
+</style>
+</head>
+<body>
+<header><b>Thói quen</b><nav><span class="cur">Hôm nay</span><span>Cả ngày</span><span>Bản thân</span><span>Cài đặt</span></nav><button class="add" type="button"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><path d="M6 1v10M1 6h10"/></svg>Thêm với buddy</button></header>
+<main id="m"></main>
+<script>
+const q=new URLSearchParams(location.search),D=q.get('d')||'a',LK=q.get('lk')||'smoke';
+document.documentElement.dataset.lk=LK;document.body.dataset.d=D;
+const NOW=10*60+20;
+const I={book:'M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5V19',pen:'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3',code:'M9 8l-4 4 4 4M15 8l4 4-4 4',walk:'M13 4.5a1 1 0 1 0 .1 0M10 21l2-6-2-3 1-4 3 2 3 1M12 15l3 6M11 8l-3 2v3',fold:'M12 5a1 1 0 1 0 .1 0M12 8v6M5 11l7-2 7 2M12 14l-6 5M12 14l6 5',cup:'M7 5h10l-1.5 14h-7zM8 10h8'};
+const H=[
+ {t:420,n:'Mở sách, đọc 1 trang',s:'Sau khi pha cà phê',i:'book',w:'yyyyyy',done:1},
+ {t:450,n:'Viết 1 dòng vào sổ',s:'Sau khi đọc sách',i:'pen',w:'yyyyyn',done:1},
+ {t:600,n:'Đọc lại 1 đoạn code của mình',s:'Sau khi pha trà giữa buổi',i:'code',w:'yyy--y',done:0},
+ {t:840,n:'Đứng dậy đi 100 bước',s:'Khi họp nhóm xong',i:'walk',w:'yyy--y',done:0},
+ {t:1110,n:'Trải thảm, giãn cơ 1 động tác',s:'Sau khi về đến nhà',i:'fold',w:'yyn--y',done:0},
+ {t:1260,n:'Rót cốc nước để cạnh giường',s:'Sau khi đánh răng',i:'cup',w:'yyyyyo',done:0}];
+if(q.get('st')==='all')H.forEach(h=>h.done=1);
+const hm=t=>String(t/60|0).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+const kind=h=>h.done?'done':h.t<NOW?'late':h===H.find(x=>!x.done&&x.t>=NOW)?'next':'soon';
+let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647,rr=(a,b)=>a+(b-a)*R();
+const f=n=>(+n).toFixed(1);
+const W={y:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--ok)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg>',n:'<svg width="12" height="12" viewBox="0 0 12 12" stroke="var(--warn)" stroke-width="1.6" stroke-linecap="round"><path d="M6 2v5M6 10v.01"/></svg>','-':'<svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="1" fill="var(--quiet)" opacity=".5"/></svg>',o:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--quiet)"><circle cx="6" cy="6" r="3.5" stroke-dasharray="2 1.7"/></svg>',p:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--ink)"><circle cx="6" cy="6" r="3.5"/></svg>'};
+const week=h=>`<span class="wk" role="img" aria-label="Bảy ngày qua">${[...h.w,h.done?'y':'p'].map(c=>W[c]).join('')}</span>`;
+const row=(h,k)=>`<li class="${k}"><time>${hm(h.t)}</time><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[h.i]}"/></svg><span class="w"><strong>${h.n}</strong><small>${h.s}</small></span>${week(h)}<button class="t" type="button" data-k="${H.indexOf(h)}" aria-pressed="${!!h.done}" aria-label="${h.n}"><i><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg></i></button></li>`;
+const list=()=>{const G=[['late','Đã quá giờ'],['soon','Sắp tới'],['done','Đã xong']];let first=1;
+ return '<section class="list">'+G.map(([k,t])=>{const r=H.filter(h=>{const x=kind(h);return x===k||(k==='soon'&&x==='next')});if(!r.length)return'';
+  const head=first?`<span class="wk" style="margin-inline-end:40px">${['T4','T5','T6','T7','CN','T2','T3'].map(x=>`<span>${x}</span>`).join('')}</span>`:'';first=0;
+  return `<h2 class="g ${k}"><span>${k==='late'?'! ':k==='done'?'✓ ':''}${t}</span>${head}</h2><ul>${r.map(h=>row(h,kind(h))).join('')}</ul>`}).join('')+'</section>'};
+const mark=(h,x,y,ht)=>{const k=kind(h);return `<button type="button" class="mark ${k}" data-k="${H.indexOf(h)}" aria-pressed="${!!h.done}" aria-label="${hm(h.t)}, ${h.n}" title="${h.n}" style="left:${f(x)}px;top:${f(y)}px;height:${ht}px">${k==='done'?'✓ ':k==='late'?'! ':''}${hm(h.t)}</button>`};
+const left=()=>H.filter(h=>!h.done).length;
+const say=()=>`<div class="say"><h1>${left()?`Còn ${left()} việc`:'Xong hết hôm nay'}</h1><p>Đã làm ${6-left()} trong 6</p></div>`;
+const svg=(w,h,b,x='')=>`<svg class="art" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" ${x}>${b}</svg>`;
+
+/* A: one flowering branch, a bud for each habit, by the hour */
+function A(){seed=11;
+ const xs=H.map(h=>70+(h.t-420)/(1260-420)*660);xs[1]=xs[0]+58;
+ const y=x=>{const t=Math.max(0,x)/812;return 262-92*Math.pow(t,1.35)+7*Math.sin(t*9)};
+ const tilt=x=>Math.atan2(y(x+4)-y(x-4),8);
+ const limb=(x0,x1,w0,w1,fn)=>{let a=[],b=[];for(let i=0;i<=60;i++){const t=i/60,x=x0+(x1-x0)*t,w=(w0+(w1-w0)*t)/2*(1+.16*Math.sin(i*1.7));a.push(f(x)+' '+f(fn(x)-w));b.unshift(f(x)+' '+f(fn(x)+w))}return `M${a.join('L')}L${b.join('L')}Z`};
+ const leaf=(x,y,r,l,o=1)=>`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(r)}) scale(${f(l/30)})" opacity="${o}"><path d="M0 0C5-7 16-10 30-2 20 6 8 7 0 0z" fill="url(#lf)"/><path d="M0 0C5-7 16-10 30-2 19-3 9-2 0 0z" fill="var(--rib)" opacity=".16"/><path d="M0 0C10-2.5 20-3 28-2" fill="none" stroke="var(--rib)" stroke-opacity=".6" stroke-width=".6"/></g>`;
+ const petal='M0 0C-6-4-10.5-12-6.5-17.5-4-20-1.5-19 0-17 1.5-19 4-20 6.5-17.5 10.5-12 6-4 0 0z';
+ const bloom=(x,y,s,rot)=>`<g transform="translate(${f(x)} ${f(y)}) rotate(${rot}) scale(${s} ${s*.94})">${[36,108,180,252,324].map(a=>`<path d="${petal}" transform="rotate(${a}) scale(1.06)" fill="url(#pt)" stroke="var(--petalline)" stroke-width=".45" stroke-opacity=".7"/>`).join('')}${[36,108,180,252,324].map(a=>`<path d="M0-5V-12M-1.5-5-3.5-10.5M1.5-5 3.5-10.5" transform="rotate(${a})" stroke="var(--petalline)" stroke-width=".35" stroke-opacity=".6" fill="none"/>`).join('')}${Array.from({length:13},(_,i)=>{const a=i*27.7,l=5+((i*7)%4);return `<g transform="rotate(${a})"><path d="M0 0V-${l}" stroke="var(--stamen)" stroke-width=".5"/><circle cy="-${l}" r=".95" fill="var(--stamen)"/></g>`}).join('')}</g>`;
+ const bud=(x,y,rot,s,open)=>`<g transform="translate(${f(x)} ${f(y)}) rotate(${rot}) scale(${s})">${open?`<path d="M0 0C-12-3-14-14-9-20-5-16-2-9 0 0z" fill="url(#bd)" stroke="var(--petalline)" stroke-width=".4"/><path d="M0 0C12-3 14-14 9-20 5-16 2-9 0 0z" fill="url(#bd)" stroke="var(--petalline)" stroke-width=".4"/>`:''}<path d="M0 0C-8-3-8-13 0-20 8-13 8-3 0 0z" fill="url(#bd)" stroke="var(--petalline)" stroke-width=".4"/><path d="M0-1C-3-7-2-13 1-17" fill="none" stroke="var(--petalline)" stroke-width=".5" stroke-opacity=".7"/><path d="M-5-4C-3-7-1-5 0-8 1-5 3-7 5-4 3 1-3 1-5-4z" fill="var(--sepal)"/></g>`;
+ let back='',o='';
+ back+=`<path d="${limb(400,830,.5,3.5,x=>132-.1*(x-330)+9*Math.sin(x/60))}" fill="var(--bark2)"/>`;for(let i=0;i<11;i++){const x=rr(440,810);back+=leaf(x,132-.1*(x-330)+9*Math.sin(x/60),rr(-150,60),rr(26,44))}
+ o+=`<path d="${limb(-10,822,5.5,1.3,y)}" fill="url(#bk)"/>`;
+ [[120,-38,46],[262,-52,40],[318,30,30],[470,-50,44],[520,26,34],[664,28,30]].forEach(([x,a,l])=>{const r=a*Math.PI/180,x2=x+l*Math.cos(r),y2=y(x)+l*Math.sin(r)*.8;o+=`<path d="M${x} ${f(y(x))}Q${f(x+l*.6)} ${f(y(x)+l*Math.sin(r)*.2)} ${f(x2)} ${f(y2)}" fill="none" stroke="var(--bark1)" stroke-width="1.1" stroke-linecap="round"/>`;o+=leaf(x2,y2,a-14,rr(24,32))+leaf(x+l*.55,y(x)+l*Math.sin(r)*.28,a+(a<0?-62:58),rr(16,22))});
+ [180,352,425,566,652,776,800].forEach((x,i)=>{o+=leaf(x,y(x),i%2?rr(18,46):rr(-62,-30),rr(18,28))});
+ let m='';
+ H.forEach((h,i)=>{const x=xs[i],yb=y(x),k=kind(h),lean=[-8,10,-10,8,-9,7][i],L=[34,46,40,42,36,38][i],x2=x+lean,y2=yb-L;
+  o+=`<path d="M${f(x)} ${f(yb)}Q${f(x)} ${f(yb-L*.5)} ${f(x2)} ${f(y2)}" fill="none" stroke="var(--sepal)" stroke-width="1.3" stroke-linecap="round"/>`;
+  o+=k==='done'?bloom(x2,y2-2,1.08,i*23):k==='next'?bud(x2,y2+4,lean,1.25,1):bud(x2,y2+3,lean*1.5,k==='late'?1.05:.9,0);
+  m+=mark(h,x+lean/2,y2-28,yb-y2+48)});
+ const defs=`<defs><linearGradient id="bk" x2="0" y2="1"><stop stop-color="var(--bark1)"/><stop offset="1" stop-color="var(--bark2)"/></linearGradient><linearGradient id="lf"><stop stop-color="var(--leaf2)"/><stop offset="1" stop-color="var(--leaf1)"/></linearGradient><radialGradient id="pt" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="20"><stop offset=".08" stop-color="var(--petal2)"/><stop offset=".6" stop-color="var(--petal1)"/><stop offset="1" stop-color="var(--petal1)"/></radialGradient><linearGradient id="bd" x2="0" y2="1"><stop stop-color="var(--bud1)"/><stop offset="1" stop-color="var(--bud2)"/></linearGradient><filter id="bl" x="-10%" y="-60%" width="120%" height="220%"><feGaussianBlur stdDeviation="5"/></filter><radialGradient id="lt" cx=".74" cy=".25" r=".6"><stop stop-color="var(--petal1)" stop-opacity=".13"/><stop offset="1" stop-color="var(--petal1)" stop-opacity="0"/></radialGradient></defs>`;
+ return svg(812,320,defs+`<rect width="812" height="320" fill="url(#lt)"/><g filter="url(#bl)" opacity=".3">${back}</g>${o}`)+say()+m+list()}
+
+/* B: ridges in mist over still water; the hours lie on the waterline */
+function B(){const HW=258,X=t=>44+(t-390)/(1290-390)*724;
+ const xs=H.map(h=>X(h.t));xs[1]=xs[0]+52;
+ const ridge=(base,amp,sd,peaks)=>{seed=sd;const o=Array.from({length:6},(_,k)=>[rr(0,6.28),rr(.8,1.2)*Math.pow(1.95,k)]);let p=[];for(let x=0;x<=816;x+=3){let v=0;o.forEach(([ph,fr],k)=>v+=Math.sin(x/812*6.28*fr*.8+ph)*Math.pow(.47,k));peaks.forEach(([px,h,w])=>v+=h*Math.exp(-Math.pow(Math.abs(x-px)/w,1.35)));p.push([x,base-amp*v])}return p};
+ const path=p=>`M0 ${HW}L${p.map(a=>f(a[0])+' '+f(a[1])).join('L')}L816 ${HW}Z`;
+ const L=[ridge(150,9,21,[[560,5.2,90],[690,3.4,70]]),ridge(172,9,5,[[430,3.6,80],[770,4.6,90]]),ridge(194,8,33,[[640,3.8,75],[250,2.2,90]]),ridge(216,7,48,[[800,5,110],[500,2,70]]),ridge(243,5,60,[[812,7.5,90],[0,2,60]])];
+ const sunX=X(NOW),sy=118;
+ let g=`<defs><linearGradient id="sk" x2="0" y2="1"><stop stop-color="var(--ground)"/><stop offset=".45" stop-color="var(--mist0)"/><stop offset="1" stop-color="var(--mist1)"/></linearGradient>${L.map((_,i)=>`<linearGradient id="g${i}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${[96,122,150,176,196][i]}" y2="${HW+4}"><stop stop-color="var(--r${i+1})"/><stop offset="1" stop-color="var(--mist1)" stop-opacity="${i>3?.25:.95}"/></linearGradient>`).join('')}<radialGradient id="gl"><stop stop-color="var(--lamp)" stop-opacity=".42"/><stop offset=".12" stop-color="var(--lamp)" stop-opacity=".22"/><stop offset=".4" stop-color="var(--lamp)" stop-opacity=".07"/><stop offset="1" stop-color="var(--lamp)" stop-opacity="0"/></radialGradient><linearGradient id="ds" x2="0" y2="1"><stop stop-color="var(--lamp)"/><stop offset="1" stop-color="var(--lamp)" stop-opacity=".55"/></linearGradient><linearGradient id="wt" x2="0" y2="1"><stop stop-color="var(--mist1)"/><stop offset="1" stop-color="var(--ground)"/></linearGradient><filter id="b2" x="-15%" y="-300%" width="130%" height="700%"><feGaussianBlur stdDeviation="9 4"/></filter></defs><rect width="812" height="${HW}" fill="url(#sk)"/>`;
+ g+=`<circle cx="${f(sunX)}" cy="${sy}" r="190" fill="url(#gl)"/><circle cx="${f(sunX)}" cy="${sy}" r="11" fill="url(#ds)"/>`;
+ L.forEach((p,i)=>{g+=`<path d="${path(p)}" fill="url(#g${i})"/>`;if(i>0&&i<4)g+=`<ellipse cx="${[0,300,560,180][i]}" cy="${[0,196,214,232][i]}" rx="210" ry="8" fill="var(--mist1)" opacity=".45" filter="url(#b2)"/>`});
+ seed=91;const near=L[4],pine=(x,h)=>{const p=near[Math.round(x/3)];let d='';for(let k=0;k<6;k++){const yy=p[1]-h+h*k/6,w=h*.05+h*.19*k/6;d+=`M${f(x)} ${f(yy-h*.07)}L${f(x-w)} ${f(yy+h*.15)}Q${f(x)} ${f(yy+h*.1)} ${f(x+w)} ${f(yy+h*.15)}Z`}return `<path d="${d}M${x-.5} ${f(p[1]-3)}h1v5h-1z" fill="var(--r5)"/>`};
+ [[668,12],[682,17],[692,13],[708,22],[719,17],[733,27],[746,19],[757,30],[772,22],[784,33],[799,25],[8,15],[20,20],[33,13],[46,16],[60,10]].forEach(a=>g+=pine(...a));
+ g+=`<g fill="none" stroke="var(--r5)" stroke-width="1" stroke-linecap="round" opacity=".75"><path d="M372 92q4-4 7 0q3-4 7 0M394 84q3-3 5.5 0q2.5-3 5.5 0M388 100q2.5-2.5 4.5 0q2-2.5 4.5 0"/></g>`;
+ g+=`<rect y="${HW}" width="812" height="62" fill="url(#wt)"/><path d="M28 ${HW}H784" stroke="var(--ink)" stroke-width="1" opacity=".38"/><path d="M28 ${HW}H${f(sunX)}" stroke="var(--ink)" stroke-width="1.25"/>`;
+ let m='';H.forEach((h,i)=>{const x=xs[i],k=kind(h);
+  g+=k==='done'?`<circle cx="${f(x)}" cy="${HW}" r="5" fill="var(--ink)"/>`:`<circle cx="${f(x)}" cy="${HW}" r="${k==='next'?6.5:5}" fill="var(--ground)" stroke="${k==='late'?'var(--warn)':'var(--ink)'}" stroke-width="1.5"/>${k==='next'?`<circle cx="${f(x)}" cy="${HW}" r="2.5" fill="var(--ink)"/>`:''}`;
+  m+=mark(h,x,HW-16,44)});
+ return svg(812,320,g)+say()+m+list()}
+
+/* C: a 24-hour dial, engraved */
+function C(){const S=300,c=150,a=t=>((t/1440)*360+180)*Math.PI/180,P=(t,r)=>[c+r*Math.sin(a(t)),c-r*Math.cos(a(t))],F=n=>n.toFixed(3);
+ const arc=(t0,t1,r)=>{const[p,q]=[P(t0,r),P(t1,r)];return `M${F(p[0])} ${F(p[1])}A${r} ${r} 0 ${t1-t0>720?1:0} 1 ${F(q[0])} ${F(q[1])}`};
+ let g=`<defs><radialGradient id="dl" cx=".38" cy=".26" r=".85"><stop stop-color="var(--d1)"/><stop offset="1" stop-color="var(--d2)"/></radialGradient><linearGradient id="rm" x2="1" y2="1"><stop stop-color="var(--tick)" stop-opacity=".55"/><stop offset=".5" stop-color="var(--tick)" stop-opacity=".08"/><stop offset="1" stop-color="var(--tick)" stop-opacity=".3"/></linearGradient><radialGradient id="su" cx=".35" cy=".3" r=".8"><stop stop-color="#FFF8E6"/><stop offset=".55" stop-color="#E9CF96"/><stop offset="1" stop-color="#A9823F"/></radialGradient><filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dy="10" stdDeviation="14" flood-opacity=".22"/></filter></defs>`;
+ g+=`<circle cx="${c}" cy="${c}" r="138" fill="url(#dl)" filter="url(#sh)"/><circle cx="${c}" cy="${c}" r="137.5" fill="none" stroke="url(#rm)"/>`;
+ let gu='';for(let i=0;i<48;i++){gu+=`<ellipse cx="${c}" cy="${c}" rx="77" ry="47" transform="rotate(${i*3.75} ${c} ${c})"/>`}
+ g+=`<g fill="none" stroke="var(--tick)" stroke-width=".4" opacity=".13">${gu}</g><circle cx="${c}" cy="${c}" r="80" fill="none" stroke="var(--tick)" stroke-opacity=".16" stroke-width=".75"/>`;
+ for(let i=0;i<96;i++){const t=i*15,b=i%4===0,[x1,y1]=P(t,133),[x2,y2]=P(t,b?126:129.5);g+=`<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}" stroke="var(--tick)" stroke-width="${b?1:.6}" stroke-opacity="${b?.7:.32}"/>`}
+ [[0,'0'],[360,'6'],[720,'12'],[1080,'18']].forEach(([t,s])=>{const[x,y]=P(t,92);g+=`<text x="${f(x)}" y="${f(y+4)}" text-anchor="middle" font-size="11" fill="var(--quiet)">${s}</text>`});
+ g+=`<path d="${arc(390,1380,108)}" fill="none" stroke="var(--tick)" stroke-opacity=".2" stroke-width="1"/><path d="${arc(390,NOW,108)}" fill="none" stroke="var(--dayarc)" stroke-width="1.75" stroke-linecap="round"/>`;
+ const[nx,ny]=P(NOW,82),[ox,oy]=P(NOW,134);g+=`<path d="M${f(nx)} ${f(ny)}L${f(ox)} ${f(oy)}" stroke="var(--gold)" stroke-width="1.5" stroke-linecap="round"/><circle cx="${f(nx)}" cy="${f(ny)}" r="3.5" fill="url(#su)"/>`;
+ let m='';H.forEach((h,i)=>{const k=kind(h),t=i===1?h.t+14:h.t,[x,y]=P(t,108);
+  g+=k==='done'?`<circle cx="${f(x)}" cy="${f(y)}" r="8" fill="var(--d2)" stroke="var(--ok)" stroke-width="1.25"/><path d="M${f(x-3.2)} ${f(y+.3)}l2.2 2.3 4-4.8" fill="none" stroke="var(--ok)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`:`<circle cx="${f(x)}" cy="${f(y)}" r="8" fill="var(--d2)" stroke="${k==='late'?'var(--warn)':'var(--tick)'}" stroke-width="${k==='soon'?1:1.5}"/>${k==='late'?`<path d="M${f(x)} ${f(y-3.5)}v4M${f(x)} ${f(y+3.3)}v.01" stroke="var(--warn)" stroke-width="1.6" stroke-linecap="round"/>`:k==='next'?`<circle cx="${f(x)}" cy="${f(y)}" r="3" fill="var(--tick)"/>`:''}`;
+  m+=`<button type="button" class="mark" data-k="${i}" aria-label="${hm(h.t)}, ${h.n}" title="${h.n}" style="left:${f(28+x)}px;top:${f(92+y-13)}px;width:26px;height:26px;margin-left:-13px"></button>`});
+ return svg(S,S,g,'style="inset:92px auto auto 28px"')+`<div class="say" style="top:190px"><h1><em>${left()}</em>${left()?'việc còn lại':'xong hết hôm nay'}</h1></div>`+(()=>{const n=H.find(h=>kind(h)==='next');return n?`<div class="nx"><span>Kế tiếp lúc ${hm(n.t)}</span><strong>${n.n}</strong></div>`:''})()+m+list()}
+const paint=()=>{document.getElementById('m').innerHTML={a:A,b:B,c:C}[D]()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const h=H[b.dataset.k];h.done=h.done?0:1;paint()});
+paint();
+</script>
+</body>
+</html>

@@ -1,11 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
 import { vi as copy } from '../../copy/vi';
 import { appData, byId, entry, habit, plan } from '../../domain/__fixtures__/builders';
 import type { AppData, BreakPlan } from '../../domain/types';
 import { useAppStore } from '../../store/appStore';
-import { ReanchorDialog as EditDayReanchorDialog } from '../onboarding/ReanchorDialog';
+import { ListPass } from '../onboarding/ListPass';
 import { ReanchorDialog } from './ReanchorDialog';
 
 // Both re-anchor dialogs leave out entries with a live break plan (SPEC §13.6 "Interaction with anchors").
@@ -60,26 +62,31 @@ describe('entry sheet re-anchor dialog', () => {
 });
 
 describe('edit-day re-anchor dialog', () => {
-  const t = copy.onboarding.list;
-  function setup(data: AppData) {
+  async function setup(data: AppData) {
     useAppStore.setState({ data });
-    const onConfirm = vi.fn();
-    render(<EditDayReanchorDialog entryId="e2" onConfirm={onConfirm} onClose={vi.fn()} />);
-    return { onConfirm, dialog: screen.getByRole('dialog') };
+    const location = memoryLocation({ path: '/edit-day' });
+    render(
+      <Router hook={location.hook}>
+        <ListPass mode="editDay" />
+      </Router>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Ăn sáng/ }));
+    await userEvent.click(screen.getByRole('button', { name: copy.common.remove }));
+    return screen.getByRole('dialog');
   }
 
   it('defaults past the entry above when it has a live plan, and never lists it', async () => {
-    const { dialog, onConfirm } = setup(day());
+    const dialog = await setup(day());
     expect(within(dialog).getByRole('radio', { name: /Thức dậy/ })).toBeChecked();
-    await userEvent.click(within(dialog).getByRole('button', { name: t.reanchorOther }));
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.today.reanchor.other }));
     expect(radios(dialog)).toEqual(['06:30Thức dậy', '08:00Đi làm']);
-    await userEvent.click(within(dialog).getByRole('button', { name: t.reanchorConfirm }));
-    expect(onConfirm).toHaveBeenCalledWith({ type: 'entry', id: 'wake' });
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.today.reanchor.confirm }));
+    expect(useAppStore.getState().data.habits.h1?.anchor).toEqual({ type: 'entry', id: 'wake' });
   });
 
   it('lists an entry again once its plan has ended', async () => {
-    const { dialog } = setup(day([plan('p1', { entryId: 'e1', status: 'ended' })]));
-    await userEvent.click(within(dialog).getByRole('button', { name: t.reanchorOther }));
+    const dialog = await setup(day([plan('p1', { entryId: 'e1', status: 'ended' })]));
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.today.reanchor.other }));
     expect(radios(dialog)).toEqual(['06:30Thức dậy', '06:32Lướt điện thoại trên giường', '08:00Đi làm']);
   });
 });

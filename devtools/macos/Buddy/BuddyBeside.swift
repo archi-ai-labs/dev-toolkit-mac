@@ -3,7 +3,7 @@ import SwiftUI
 
 // The two small windows that keep the buddy company: the strip of numbers and the speech bubble.
 
-/// Never takes the keyboard, follows the buddy to every Space, stays out of screen captures.
+/// Never takes the keyboard, follows the buddy to every Space.
 final class BesidePanel<Content: View>: NSPanel {
     /// Buttons answer the first click although Dev Buddy is not the active app.
     private final class Host: NSHostingView<Content> {
@@ -121,14 +121,15 @@ struct InfoStrip: View {
 
     private func button(_ r: InfoRow, @ViewBuilder _ label: () -> some View) -> some View {
         Button { open(r.item) } label: { label().contentShape(Rectangle()) }
-            .buttonStyle(.plain).help(r.item.hint)
-            .accessibilityLabel("\(r.label): \(r.value)" + (r.tone == .warn ? L(", needs attention", ", cần chú ý") : ""))
+            .buttonStyle(.plain).help((r.trouble.map { "\(r.label): \($0.word). \($0.advice)\n" } ?? "") + r.item.hint)
+            .accessibilityLabel("\(r.label): \(r.value)" + (r.trouble.map { ", \($0.word). \($0.advice)" } ?? (r.tone == .warn ? L(", needs attention", ", cần chú ý") : "")))
     }
 
     private func value(_ r: InfoRow) -> some View {
         HStack(spacing: 3) {
             if r.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(Tone.alarm(r.urgent)).pulse(r) }
             Text(r.value).fontWeight(.semibold)
+            if let t = r.trouble { Text(t.word).fontWeight(.medium) }
         }
         .foregroundStyle(r.tone == .warn ? Tone.warn : r.tone == .dim ? Tone.quiet : Tone.ink)
     }
@@ -163,13 +164,17 @@ struct InfoStrip: View {
                             if let more = r.more { Text(more).foregroundStyle(Tone.quiet) }
                         }
                         if let share = r.share { bar(share, r) }
+                        if let t = r.trouble {
+                            Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                    .padding(.horizontal, 10).frame(minHeight: 26)
+                    .padding(.horizontal, 10).padding(.vertical, r.trouble == nil ? 0 : 4).frame(minHeight: 26)
                     .background { if r.tone == .warn { Tone.alarm(r.urgent).opacity(0.2).pulse(r) } }
                 }
             }
         }
-        .lineLimit(1).padding(.vertical, 4).frame(width: rows.contains { $0.more != nil } ? 244 : 176)
+        .lineLimit(1).padding(.vertical, 4).frame(width: rows.contains { $0.more != nil || $0.trouble != nil } ? 244 : 176)
     }
 
     private var big: some View {
@@ -182,7 +187,8 @@ struct InfoStrip: View {
                             Text(first.value).font(.system(size: 26, weight: .semibold))
                         }
                         .foregroundStyle(first.tone == .warn ? Tone.warn : first.tone == .dim ? Tone.quiet : Tone.ink)
-                        Text(first.label).font(.system(size: 11)).foregroundStyle(Tone.quiet)
+                        Text(first.trouble.map { "\(first.label) · \($0.word)" } ?? first.label).font(.system(size: 11)).foregroundStyle(first.trouble == nil ? Tone.quiet : Tone.warn)
+                        if let t = first.trouble { Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).multilineTextAlignment(.center).frame(width: 150) }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 6)
                 }
@@ -272,6 +278,7 @@ extension InfoItem {
         case .cpu, .ram, .battery, .network, .disk: L("Open the System tab", "Mở tab Hệ thống")
         case .quota: L("Open Claude quota", "Mở hạn mức Claude")
         case .sessions: L("Open Claude sessions", "Mở trang Phiên Claude")
+        case .weather: L("Weather, news and what you follow", "Xem thời tiết, tin, theo dõi")
         }
     }
 }

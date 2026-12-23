@@ -81,14 +81,15 @@
 
 .time {
   position: absolute;
-  top: 13px;
+  top: 12px;
   left: calc(-1 * var(--tl-habit-card-x));
   width: var(--tl-time-w);
-  font: var(--text-meta);
+  font: var(--text-item);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-align: right;
-  color: var(--color-pencil);
+  color: var(--color-ink);
 }
 
 .labelHit {
@@ -120,9 +121,9 @@
   min-width: 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  font: var(--text-body);
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font: var(--text-item);
   font-weight: 600;
   color: var(--color-ink);
   overflow-wrap: anywhere;

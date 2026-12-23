@@ -47,7 +47,7 @@ final class SolidPanelView: NSView {
 }
 
 /// Coloured band at the top: teal when translating, indigo when decoding. It says what the panel is doing
-/// before anything is read, and holds the panel-wide tools (engine switch, open in Dev Buddy, pin, close).
+/// before anything is read, and holds the panel-wide tools (open in Dev Buddy, pin, close).
 /// The band is the drag handle: the window is borderless, so there is no title bar to grab.
 final class PanelHeaderView: NSView {
     var colors: (NSColor, NSColor) = (.black, .black) { didSet { needsDisplay = true } }
@@ -380,10 +380,9 @@ final class PanelPillButton: NSButton {
 }
 
 /// Result window of ⌃⇧T T (option A of design-review/2026-12-09-translate-panel.html).
-/// Translating: header band (engine switch, pin, close) and cards for the source, the translation (main, with Copy),
+/// Translating: header band (pin, close) and cards for the models, the source, the translation (main, with Copy),
 /// the Lạc Việt dictionary entry and Claude's notes on hard terms. Decoding: the source, the main value (Copy) and
 /// one copyable row per other format. ↩ / ⌘C copy the main result; a selection inside the panel copies as usual.
-/// The translation direction is always English → Vietnamese; only the labels follow the app language.
 @MainActor
 final class TranslatePanel: NSObject, NSWindowDelegate {
     private let panel: TranslatePanelWindow
@@ -793,16 +792,19 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
     /// The model row sits above the result cards. Original and Lạc Việt are separate and do not follow a model.
     private func addEngineSwitch() {
         engineSwitch.isHidden = onEngines == nil
-        suppressEngineChange = true
-        let on = Set(chosen)
-        for i in 0..<engineSwitch.segmentCount {
-            engineSwitch.setSelected(on.contains(TranslateEngine.from(segment: i)), forSegment: i)
-        }
-        suppressEngineChange = false
+        selectChosen()
         engineSwitch.constraints.filter { $0.firstAttribute == .width }.forEach { $0.isActive = false }
         engineSwitch.widthAnchor.constraint(equalToConstant: inner).isActive = true
         let note = Self.label(L("Every highlighted model translates.", "Mỗi model đang bật đều được dịch."), size: 11, color: Palette.quiet)
         addCard(title: nil, tools: [], body: [note, engineSwitch])
+    }
+
+    private func selectChosen() {
+        suppressEngineChange = true
+        for (i, engine) in TranslateEngine.order.enumerated() {
+            engineSwitch.setSelected(chosen.contains(engine), forSegment: i)
+        }
+        suppressEngineChange = false
     }
 
     private func addModelCard(_ slot: TranslateSlot) {
@@ -1003,15 +1005,10 @@ final class TranslatePanel: NSObject, NSWindowDelegate {
         if suppressEngineChange || source.isEmpty { return }
         var picked: [TranslateEngine] = []
         for i in 0..<engineSwitch.segmentCount where engineSwitch.isSelected(forSegment: i) {
-            picked.append(TranslateEngine.from(segment: i))
+            picked.append(TranslateEngine.order[i])
         }
         if picked.isEmpty {
-            suppressEngineChange = true
-            let on = Set(chosen)
-            for i in 0..<engineSwitch.segmentCount {
-                engineSwitch.setSelected(on.contains(TranslateEngine.from(segment: i)), forSegment: i)
-            }
-            suppressEngineChange = false
+            selectChosen()
             return
         }
         guard picked != chosen else { return }

@@ -1,4 +1,7 @@
 build/
 .DS_Store
 design-review/backup/
+# Pictures of other companies' products, kept on this Mac only.
+design-review/shots/ideas-*/
+devtools/design-review/shots/ideas-*/
 .rtk/

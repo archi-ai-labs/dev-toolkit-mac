@@ -87,7 +87,7 @@ function missedTwiceDay() {
   return day({ data: { checkIns: keyed(...doneDays, missed('h1', addDays(TODAY, -2)), missed('h1', addDays(TODAY, -1))) } });
 }
 
-async function openApp(path = '/', depth = 0) {
+async function openApp(path = '/day', depth = 0) {
   at(path, depth);
   renderApp();
   await settle();
@@ -138,7 +138,7 @@ describe('sheets and screens return along the path they came', () => {
     await settle();
     expect(store().entries.e1?.archivedAt).toBeDefined();
     expect(store().habits.h1?.anchor).toEqual({ type: 'entry', id: 'wake' });
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     click(copy.common.undo);
     expect(store().entries.e1?.archivedAt).toBeUndefined();
     expect(store().habits.h1?.anchor).toEqual({ type: 'entry', id: 'e1' });
@@ -254,7 +254,7 @@ describe('the wizard over Ngày', () => {
     expect(hashPath()).toBe('/new/review');
     click(w.review.start);
     await settle();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(Object.keys(store().habits)).toHaveLength(2);
     expect(draft()).toBeNull();
     await settle(900);
@@ -267,7 +267,7 @@ describe('the wizard over Ngày', () => {
     await walkToTiny();
     click(copy.common.close);
     await settle();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(toast()?.text).toBe(w.closed);
     await goBack();
     expect(hashPath()).not.toMatch(/^\/new\//);
@@ -284,13 +284,13 @@ describe('the wizard over Ngày', () => {
     await settle();
     click(w.review.start);
     await settle(900);
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     const seen: string[] = [];
     for (let i = 0; i < 4; i++) {
       await goBack();
       seen.push(hashPath());
     }
-    expect(seen).toEqual(['/', '/', '/', '/']);
+    expect(seen).toEqual(['/day', '/day', '/day', '/day']);
   });
 
   it('Bắt đầu with a prep attached to an entry deleted since creates the habit, the prep as a task', async () => {
@@ -376,7 +376,7 @@ describe('re-anchoring ("Gắn sau việc khác")', () => {
     expect(draft()).toBeNull();
     expect(document.querySelector('dialog[open]')).not.toBeNull();
     await goBack();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
   });
 
   it('from Chỉnh thói quen: picking Ăn sáng and Tiếp re-anchors and returns to that page', async () => {
@@ -420,7 +420,7 @@ describe('re-anchoring ("Gắn sau việc khác")', () => {
     expect(hashPath()).toBe('/habit/h1/chinh');
     await goBack();
     await goBack();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(draft()).toEqual(halfDraft);
     expect(draftCard('Viết nhật ký 10 phút')).toBeInTheDocument();
   });
@@ -551,7 +551,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     fireEvent.click(commit);
     await settle(60);
 
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(plansNow()).toHaveLength(1);
     const created = plansNow()[0] as BreakPlan;
     expect(created).toMatchObject({ entryId: 'phone', status: 'active', cue: { precedingEntryId: 'wake' } });
@@ -608,7 +608,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     expect(within(topDialog()).queryByText(b.check.title)).toBeNull();
 
     await goBack();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
   });
 
   it('a second slip on the next scheduled day opens the check on the sheet and the row; Để sau puts it away', async () => {
@@ -662,7 +662,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     click(b.reflect.keep);
     await settle();
 
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(toast()?.text).toBe(b.reflect.saved);
     expect(store().breakPlans.p1?.reviews).toEqual([{ on: TODAY, at: NOW.toISOString(), helped: 'hide' }]);
     expect(store().breakPlans.p1?.reviewOn).toBe(addDays(TODAY, 28));
@@ -738,7 +738,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     click(w.review.start);
     await settle();
 
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     const habitId = store().breakPlans.p1?.replacementHabitId;
     expect(habitId).toBeDefined();
     expect(store().habits[habitId as string]?.anchor).toEqual({ type: 'entry', id: 'wake' });
@@ -776,7 +776,7 @@ describe('Bớt một thói quen, end to end (SPEC §13.8)', () => {
     expect(toast()?.text).toBe(b.sheet.dependentsMoved(1, 'Thức dậy'));
 
     await goBack();
-    expect(hashPath()).toBe('/');
+    expect(hashPath()).toBe('/day');
     expect(phoneLabel()).toHaveAccessibleName(`06:35, ${PHONE}, đánh giá: đi ngược`);
     expect(screen.queryByRole('button', { name: b.row.avoidName(PHONE) })).toBeNull();
     // The label opens the entry sheet again, which links the plan as history.
@@ -843,7 +843,7 @@ describe('the demo profile plans P1 and P2 (SPEC §13.8)', () => {
   const P2 = 'Xem YouTube trên sofa';
   const label = (text: string) => screen.getByRole('button', { name: new RegExp(`^\\d\\d:\\d\\d, ${text}, .*${b.row.entryActive}$`) });
 
-  async function openDemo(path = '/') {
+  async function openDemo(path = '/day') {
     resetStores(makeDemoData(TODAY, newId, NOW.toISOString()));
     useAppStore.setState({ profile: 'demo' });
     await openApp(path);

@@ -30,6 +30,7 @@ import { html, phase, setVars } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
 import { CHEER_MS, artFit, itemArt, lifeClock, moveArt, doingArt, dressArt, nudgeOf, satChip, stateTable, statCells, coinNum } from '../lib/pet.js';
 import { LOTS, PLACES, PLACE_IDS, ROADS, SCENE_SPOTS, STROLL, TOWN_BOX, WALKERS, butlerArt, lotArt, placeArt, sceneArt, sizeOf, strollLag, strolling, walkerArt } from '../lib/town.js';
+import { coinGain } from '../lib/petledger.js';
 import { BREAK_MS, livePet, moveForHour, phaseOf, rampAt, stampPet, wakeOf } from '../lib/petmath.js';
 import { loadPet as cachedPet, savePet } from '../lib/petcache.js';
 // Lớp tiếng CHỈ được nhập ở đây, và đó là một hàng rào bằng kiến trúc chứ không phải một
@@ -190,10 +191,7 @@ async function call(body) {
       // mà một dòng "−26" bay lên ngay chỗ vừa mọc lên "+0,42" thì hai chuyển động giống
       // nhau đang nói hai chuyện ngược nhau. Tiền ra khỏi ví đã có câu trả lời riêng —
       // món hàng hiện lên tay quản gia.
-      //
-      // `>= 0.005` chứ không `> 0`: hai số đã cắt hai chữ số lẻ ở server nên hiệu thật luôn
-      // là bội của 0,01, thứ nhỏ hơn thế chỉ là rác dấu phẩy động.
-      if (pet && d.pet.coins - pet.coins >= 0.005) bump = d.pet.coins - pet.coins;
+      if (pet) bump = coinGain(pet, d.pet) || bump;
       // Bản CŨ giữ lại để so, vì mấy tiếng dưới đây hỏi "cái gì vừa đổi" chứ không hỏi "sổ
       // đang nói gì". Phải chụp trước dòng gán ngay dưới.
       const prev = pet;
@@ -976,6 +974,28 @@ function tryDesk() {
   </div>`;
 }
 
+/** `open` truyền vào chứ không đọc thẳng `shelf`: `shelf` có thể là `null` (lượt đầu) hoặc là
+ *  một khe server vừa bỏ đi, và trong cả hai ca ấy `decorSec` đã chọn một khe thay thế. Đọc
+ *  lại `shelf` ở đây là dựng bản thứ hai của cùng một quyết định, và bản thứ hai sẽ ra một
+ *  dải sáu thẻ không thẻ nào sáng lên trong khi lưới bên dưới đang mở một khe. */
+function shelfTab(slot, open) {
+  const ids = idsOf((i) => i.slot === slot);
+  const own = ids.filter((id) => pet.owned.includes(id)).length;
+  const on = pet.worn?.[slot];
+  return html`<button type="button" class="shelf-tab ${slot === open ? 'on' : ''}"
+    data-shelf="${slot}" aria-pressed="${slot === open}"
+    title="${t('pet.shelfOwn', { own, all: ids.length })}">
+    <!-- Ô hình giữ chỗ KỂ CẢ khi khe đang trống, và đó không phải chỗ quên: mấy cái thẻ cao
+         bằng nhau thì cả dải là một hàng, còn cao thấp so le thì nó đọc thành một nắm nút
+         rời. Chỗ trống ấy cũng chính là thứ nói khe này chưa có gì.
+         Chữ trần, không quote: backtick trong comment HTML nằm trong template literal sẽ
+         ĐÓNG LUÔN chuỗi — CLAUDE.md điều 3. -->
+    ${artOn('shelf-art', on, BOX_SHELF)}
+    <b>${t(`pet.slot.${slot}`)}</b>
+    <i>${own}/${ids.length}</i>
+  </button>`;
+}
+
 /**
  * Đồ trang trí, chia theo CHỖ ĐỨNG chứ không đổ chung một lưới.
  *
@@ -1003,28 +1023,6 @@ function tryDesk() {
  *    sáu lưới cùng mở thì người ta tự đếm được, với một lưới thì không. Đóng bớt năm cái cửa
  *    mà không trả lại con số ấy là giấu thông tin, không phải dọn gọn.
  */
-/** `open` truyền vào chứ không đọc thẳng `shelf`: `shelf` có thể là `null` (lượt đầu) hoặc là
- *  một khe server vừa bỏ đi, và trong cả hai ca ấy `decorSec` đã chọn một khe thay thế. Đọc
- *  lại `shelf` ở đây là dựng bản thứ hai của cùng một quyết định, và bản thứ hai sẽ ra một
- *  dải sáu thẻ không thẻ nào sáng lên trong khi lưới bên dưới đang mở một khe. */
-function shelfTab(slot, open) {
-  const ids = idsOf((i) => i.slot === slot);
-  const own = ids.filter((id) => pet.owned.includes(id)).length;
-  const on = pet.worn?.[slot];
-  return html`<button type="button" class="shelf-tab ${slot === open ? 'on' : ''}"
-    data-shelf="${slot}" aria-pressed="${slot === open}"
-    title="${t('pet.shelfOwn', { own, all: ids.length })}">
-    <!-- Ô hình giữ chỗ KỂ CẢ khi khe đang trống, và đó không phải chỗ quên: mấy cái thẻ cao
-         bằng nhau thì cả dải là một hàng, còn cao thấp so le thì nó đọc thành một nắm nút
-         rời. Chỗ trống ấy cũng chính là thứ nói khe này chưa có gì.
-         Chữ trần, không quote: backtick trong comment HTML nằm trong template literal sẽ
-         ĐÓNG LUÔN chuỗi — CLAUDE.md điều 3. -->
-    ${artOn('shelf-art', on, BOX_SHELF)}
-    <b>${t(`pet.slot.${slot}`)}</b>
-    <i>${own}/${ids.length}</i>
-  </button>`;
-}
-
 function decorSec() {
   const slots = (pet.slots ?? []).filter((s) => idsOf((i) => i.slot === s).length);
   // Khe đang mở phải LUÔN là một khe có thật: `shelf` sống qua nhịp vẽ lại 30 giây, mà bảng
@@ -1084,16 +1082,6 @@ function moveTile(id, mv, best, busyNow) {
   </button>`;
 }
 
-/**
- * Công viên — năm động tác nghỉ, và nó là chỗ DUY NHẤT trong thị trấn không phải cửa hàng.
- *
- * Bản trước khối này đứng trên đầu trang, trên cả hai khối hàng hoá, và lý do vẫn nguyên:
- * đường rẻ nhất về lại trạng thái tỉnh táo không đi qua cái ví. Trên bản đồ thì câu ấy nói
- * bằng chỗ đứng — một mảng cỏ có cây và ghế đá, không có mái, không có cửa, không có giá.
- *
- * Server bản cũ không gửi `moves` thì nói thẳng ra là chưa có, chứ không bày một khung
- * rỗng: đây là một khối được bấm vào để mở, nên nó không được mở ra rồi trống trơn.
- */
 /** Chỗ nào bày động tác nào — đọc `where` từ bảng SERVER gửi sang, không từ hằng số nhập
  *  vào file này. Server bản cũ không có trường ấy thì cả năm động tác rơi về công viên,
  *  đúng chỗ chúng vẫn luôn ở, chứ không rơi mất khỏi màn hình. */
@@ -1133,6 +1121,16 @@ function moveSec(where) {
   </div>`;
 }
 
+/**
+ * Công viên — năm động tác nghỉ, và nó là chỗ DUY NHẤT trong thị trấn không phải cửa hàng.
+ *
+ * Bản trước khối này đứng trên đầu trang, trên cả hai khối hàng hoá, và lý do vẫn nguyên:
+ * đường rẻ nhất về lại trạng thái tỉnh táo không đi qua cái ví. Trên bản đồ thì câu ấy nói
+ * bằng chỗ đứng — một mảng cỏ có cây và ghế đá, không có mái, không có cửa, không có giá.
+ *
+ * Server bản cũ không gửi `moves` thì nói thẳng ra là chưa có, chứ không bày một khung
+ * rỗng: đây là một khối được bấm vào để mở, nên nó không được mở ra rồi trống trơn.
+ */
 function restSec() {
   if (!pet.moves) return empty('◇', t('pet.noMoves'));
   return html`<section class="shop-sec shop-rest">

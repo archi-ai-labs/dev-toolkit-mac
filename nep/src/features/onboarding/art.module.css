@@ -99,10 +99,6 @@
   animation: pulse 1.6s ease-out infinite;
 }
 
-.fillUp {
-  animation: fillUp 900ms var(--ease-out) both;
-}
-
 .confetti {
   position: absolute;
   inset: 0 0 auto;
@@ -299,12 +295,6 @@
   to {
     opacity: 0;
     transform: scale(2.6);
-  }
-}
-
-@keyframes fillUp {
-  from {
-    transform: scaleY(0);
   }
 }
 

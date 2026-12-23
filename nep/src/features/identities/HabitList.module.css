@@ -63,8 +63,7 @@
 }
 
 .sentence {
-  font: var(--text-body);
-  font-weight: 500;
+  font: var(--text-item);
 }
 
 .paused {

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { LEADING_NAMES as DOMAIN_NAMES, lowerFirst as domainLowerFirst } from '../domain/text';
 import type { Candidate, CandidateReason } from '../domain/types';
 import { parseStatement } from '../features/break/guards';
-import { clause as wizardClause } from '../features/wizard/helpers';
 import {
   LEADING_NAMES,
   avoidLoggedLine,
   capitalizeFirst,
+  clause,
   contractText,
   cueLead,
   habitRowName,
@@ -422,7 +422,7 @@ describe('trailing marks', () => {
   it('drops the same marks as before, here and in the wizard and plan copies', () => {
     for (const s of samples()) {
       expect(voteLine(s)).toBe(`+1 lần là người ${oldClause(s)}`);
-      expect(wizardClause(s)).toBe(oldClause(s));
+      expect(clause(s)).toBe(oldClause(s));
       expect(parseStatement(s).text).toBe(oldClause(s.normalize('NFC')));
     }
   });
@@ -433,7 +433,7 @@ describe('trailing marks', () => {
       ['identityParts', () => identityParts([long])],
       ['placePhrase', () => placePhrase(long)],
       ['habitRowName', () => habitRowName('action', long, long)],
-      ['wizard clause', () => wizardClause(long)],
+      ['clause', () => clause(long)],
       ['parseStatement', () => parseStatement(long)],
     ];
     for (const [name, run] of runs) {

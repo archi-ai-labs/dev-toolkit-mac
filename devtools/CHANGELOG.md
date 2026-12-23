@@ -7,6 +7,140 @@ Notable changes to **Dev Buddy**, the macOS menu bar app in `devtools/`. Release
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.29.0] — 2026-12-23
+
+News, weather and topics you follow in the buddy, voice calls and pings between buddies, a redrawn
+Habits page, a character library, and three new looks.
+
+### Added
+
+- **Weather, news and following in the buddy.** Ask "thời tiết hôm nay" or "có tin gì", or type
+  `/weather`, `/news`, `/follow`. No key, no account, no location permission, no AI. The weather can
+  sit on the strip, and the buddy says when rain is likely (once a day) or when something new appears in a
+  topic, feed or GitHub project you follow. Each part is off until you switch it on; the row under its
+  switch shows it, and switching Following on asks what to follow.
+- **A place to look at them: the Brief tab, and three lines beside the buddy.** The chat window has a third
+  tab: the weather is one slim row at the top that opens to the hours of rain and the next two days, and the
+  rest is for the news or what you follow. Press the weather on the strip for a small panel of three lines; a
+  line opens in place, with the chance of rain drawn as a hill. Stopping a topic can be undone.
+- **News made of what you like.** The line over the headlines opens a page to pick from 19 papers and eight
+  topics, with one search box for both. Type a topic of your own, or paste the link of a feed to add a paper.
+  The first headline has a large picture, the others a small one, and each shows its paper's logo. Pictures
+  and logos come straight from the papers; the papers see which topics you read, and Google News gets the
+  topics you type.
+- **Ping another buddy.** The wave button in Messages, beside each friend and in each conversation,
+  makes the other buddy look up and sound once. You see that it arrived and how long the round trip
+  took, or why it did not arrive.
+- **Voice calls between buddies.** The phone button calls your own Macs on Tailscale and your trusted
+  friends. The other Mac rings for 40 seconds and shows who calls, with **Answer** and **Decline**.
+  During a call a card beside the buddy shows whether your microphone is on, with a bar that moves
+  with your voice, and lets you turn it off or hang up.
+- Pings, calls and missed calls stay in the conversation for 7 days, like messages.
+- **Character library**, a page beside the Vault: a library of prompts, each with a name, a job, a personality and
+  the prompt itself. **Copy prompt** gives the whole text for any AI. Four are there to start with: a project coordinator, a security
+  reviewer (holes an attacker could really use, fixed at the least cost to users), a performance engineer (measures
+  first, then proposes what shortens the response time) and a duplicate code reviewer (repeated code and useless comments).
+- **Save as public key** in the clipboard History (or press P): the Vault's public form opens with the copied item filled in, so only
+  a name is left to type. The item stays in the history.
+- Public items in the Vault take long text: the box has many lines, and a long value opens in full.
+- **Three new looks**: Smoked glass, Graphite and Watch dial, for the panel and, separately, for the buddy's chat.
+  Every page inside follows the look, NOW and Habits too. The earlier looks stay.
+- **An Overview you arrange yourself**: pick, move, resize and remove its tiles. The panel opens there.
+- **System on one screen**: the Mac in the middle, large numbers with charts at both sides, now with the GPU, heat,
+  clocks, fans and power.
+- **Habits in the chat**: a click on the buddy shows today's habits, to tick right there. Say what you did, such as
+  "đọc sách rồi", and it offers to log it, also offline. The buddy helps make a new habit, and Personal has
+  **Today** and **This week**.
+- **Tiny**, a fourth size for the buddy, half of Small.
+- **Overview shows the day as a scene**: what needs you first, and today's habits along the sun's path.
+  Every tile now has its own small picture beside the number, and the chip's temperature is easy to read.
+- **Habits opens on today.** A picture of the day shows what is left, with each habit at its hour;
+  press one to tick it. Under it the list starts with what is late, and every habit shows its last
+  seven days. **Add with buddy** opens the chat with the first words typed. The full timeline is
+  still there, in the **Whole day** tab.
+
+### Changed
+
+- **Dev tools are slimmer** and start with one paste box, which recognizes timestamps, JSON, JWT, cURL, cron, links,
+  wallet addresses and shell commands. Time goes from six tabs to three.
+- Answers the buddy gives without an AI are drawn as cards, tables line up their numbers, and the AI picker lists the
+  models you ask most (kept on this Mac only).
+- Much less CPU while the info strip or the chat is open.
+- The clipboard History has fewer buttons under an item: Copy, Save as public key and Delete, none of them cut off any more. The keys are
+  shown under the list; ↩, a double-click and 1–9 still paste.
+- **Habits: times and names are easier to read.** The hour leads each row in large figures, the next habit stands out, and
+  the time now is written at the end of the dial's hand. With more than eight habits each takes one line, and earlier,
+  later, done and skipped ones fold behind a line that says how many. Three or more in one hour become a number on the
+  dial; press it to see and tick them.
+- The strip of numbers beside the buddy says what is wrong in words: Busy, Tight, Almost full or Low next to the number,
+  and what to do about it in the small table, under the big number, or when you point at the row.
+- Memory is a warning only when macOS says it is short, no longer at 90% in use: macOS fills memory on purpose.
+- **Work mode: Remote and Custom stop the Mac from locking by itself.** They switch off the idle screen saver, which
+  locks the Mac after 20 minutes unless you chose another time; Normal puts back exactly what was there. A time you set
+  yourself while in Remote is kept. Until you lock it with Control-Command-Q, anyone at the Mac can use it, and the card
+  and the menu say so. A display set to turn off still locks the Mac. The password requirement is not touched.
+  After Normal, lock the Mac once with Control-Command-Q: macOS starts its own idle timer again only after an unlock. The
+  card and the menu remind you until you do.
+  If you are already in Remote when you update, nothing changes until you press **Stop automatic lock** in the card.
+- **The Vault's add and edit form and the Claude API key form are redrawn** in the panel's theme: labelled
+  fields, what to fix right under the field, kinds as chips, and a Paste button that keeps line breaks and
+  now fills the field instead of saving at once.
+- **Share** is on the row of each dev server, and the link is copied as soon as it is ready.
+- **Overview: the SSD and the network share one tile**: free space with a thin bar, download and upload below. A page
+  still laid out as it came is rearranged; on your own layout the new tile takes the place of the first of the two.
+
+### Removed
+
+- Three of the 15 buddy characters, to make choosing easier: Round, Mushroom and Coffee. A buddy that wore
+  one becomes Screen.
+
+### Fixed
+
+- cURL to fetch always failed; it works again.
+- A dialog, save panel or file picker is no longer covered by the panel, the chat or the buddy's menus, and the
+  Smoked glass panel stays open after a Touch ID prompt.
+- The model picked for the AI port or OpenRouter is remembered when you switch to another AI and come back.
+- A read-aloud shortcut changed in the settings file works at once, without reopening the app.
+- The settings an AI reads and changes over MCP now know the Smoke, Graphite and Dial themes and the read-aloud and send shortcuts.
+- Copy buttons in Settings no longer say "Copied" when nothing was copied.
+- The command checker protects the folder where Dev Buddy really keeps its data.
+- The buddy's cards and its strip of numbers warn at the same CPU and battery levels, and write numbers the same way in Vietnamese.
+- Two saves at the same moment can no longer lose the pet's or the usage history's file.
+- The buddy lists the days of a habit from Monday, like the Habits page.
+- **Sharing a port on the internet**: Copy link, Open and Stop sharing on the open card did nothing when pressed.
+- **A shared port's link was given out before it worked.** Cloudflare can take many minutes to open a new
+  `trycloudflare.com` link. The Ports page now says that the port is shared and the link is still opening, and
+  shows and copies the link only once it opens. If you are elsewhere by then, a notification tells you and your
+  clipboard is left alone. After 15 minutes it offers to keep waiting, try a new link or use your own domain.
+- **A shared port stopped with “Cloudflare refused the token”** though a quick link has no token. A lost connection no
+  longer ends the sharing: the page says so, takes the link back while it connects again, and shows the same link once it
+  opens. If Cloudflare keeps refusing for 5 minutes, or the link ends, it says that the link is closed and offers a new
+  one. What cloudflared said last is kept on this Mac, in `~/.now-dashboard/tunnel/last-end.log`, without tokens.
+- A shared port stayed open after Dev Buddy was ended by an update or `kill`. It now closes with the app, and one left by
+  a crash is closed at the next launch.
+- Dev servers that turn away unknown addresses, such as Vite, are now asked for as `localhost`.
+- Answers from an AI tool signed in on this Mac, such as Claude Code, showed raw commands like `[[suggest …]]`.
+  They now become the habit card and the buttons, as with an API key; answers already kept are cleaned too.
+
+### Safety
+
+- Only your own Macs and trusted friends can ping or call you. A call is never answered by itself, and
+  the microphone opens only after someone answers. macOS asks for the microphone on the first call.
+- Voice goes straight to the other Mac, sealed like files and messages. Nothing is recorded.
+- While the buddy is on Quiet, a focus timer runs or you are presenting, nothing sounds or shows. The
+  caller hears that you are busy, and you find the ping or missed call in Messages.
+- Each Mac can ping once every 30 seconds and call 4 times in 5 minutes.
+- Both Macs need this version. An older one is recognised, and you are told to update it.
+- **The AI port (4400) answers only this Mac's programs and its own pages.** Requests from web pages served elsewhere,
+  or under another host name, are refused on every route: the AI port, the NOW dashboard, voice and MCP. Dev Buddy,
+  command-line tools and MCP clients work as before.
+- When a source on the AI port gets a new address, the key held in memory for it is forgotten. A key from the Vault is
+  put back when you change the address in Dev Buddy; one typed by hand is asked for again.
+- Scanning a project folder no longer lets the folder's own git settings start a program. A Git filter set up inside
+  one repository is skipped too, so NOW may count a file it covers as changed; filters in your own git settings,
+  such as Git LFS, work as before.
+- A file offer with an impossible size, time or speed no longer closes Dev Buddy.
+
 ## [1.28.0] — 2026-12-22
 
 Message your other Macs and friends on the LAN, send files in one keystroke, and see how much room

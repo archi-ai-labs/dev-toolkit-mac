@@ -1,7 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// The floating window. Never becomes the active app, joins every Space, and stays out of all screen captures.
+/// The floating window. Never becomes the active app and joins every Space.
 final class BuddyPanel: NSPanel {
     init() {
         super.init(contentRect: CGRect(origin: .zero, size: BuddyArt.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)

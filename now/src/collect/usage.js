@@ -1,7 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { HOME, TRANSCRIPTS_DIR, USAGE_ROLLUP, USAGE_DAYS } from '../config.js';
+import { writeAtomic } from '../lib/atomic.js';
 import { mapLimit } from '../lib/sh.js';
+import { dayKey, shiftDay } from '../../public/lib/day.js';
 import { efficiencyOf } from './efficiency.js';
 import { pack, unpack } from './rowpack.js';
 
@@ -124,8 +126,7 @@ export function costOf(row) {
 export function localDay(iso) {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return null;
-  const d = new Date(t);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return dayKey(new Date(t));
 }
 
 /**
@@ -356,12 +357,7 @@ async function writeRollup(merged, file = USAGE_ROLLUP) {
     days[day] = models;
   }
   const body = JSON.stringify({ version: 1, cols: ROLLUP_COLS, updatedAt: Date.now(), days }, null, 1);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  // Ghi qua file tạm rồi đổi tên: dashboard bị đóng giữa lượt ghi thì sổ cũ vẫn
-  // nguyên vẹn, thay vì còn lại một file JSON cụt không đọc được.
-  const tmp = `${file}.tmp`;
-  await fs.writeFile(tmp, body);
-  await fs.rename(tmp, file);
+  await writeAtomic(file, body);
 }
 
 /* ── Tổng hợp ─────────────────────────────────────────────────────────────── */
@@ -418,12 +414,6 @@ const rank = (map, extra = () => ({})) =>
   [...map.entries()]
     .map(([key, v]) => ({ key, ...v, ...extra(key) }))
     .sort((a, b) => b.out - a.out);
-
-const shiftDay = (iso, n) => {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 /**
  * Ngày Claude Code ghi token đầu tiên trên máy này. Nằm trong `~/.claude.json`,
@@ -641,32 +631,16 @@ export async function collectUsage({ force = false, hosts = null, windows = [] }
   }
 
   const sinceDay = (n) => shiftDay(today, -(n - 1));
-  const window = (n) => {
-    const from = sinceDay(n);
+  const totalOf = (days) => {
     const acc = blank();
-    for (const d of series) {
-      if (d.day < from) continue;
-      acc.msgs += d.msgs;
-      acc.inTok += d.inTok;
-      acc.out += d.out;
-      acc.cw5 += d.cw5;
-      acc.cw1 += d.cw1;
-      acc.cr += d.cr;
-      acc.cost += d.cost;
-    }
+    for (const d of days) for (const k of ['msgs', 'inTok', 'out', 'cw5', 'cw1', 'cr', 'cost']) acc[k] += d[k];
     return acc;
   };
-
-  const all = blank();
-  for (const d of series) {
-    all.msgs += d.msgs;
-    all.inTok += d.inTok;
-    all.out += d.out;
-    all.cw5 += d.cw5;
-    all.cw1 += d.cw1;
-    all.cr += d.cr;
-    all.cost += d.cost;
-  }
+  const window = (n) => {
+    const from = sinceDay(n);
+    return totalOf(series.filter((d) => d.day >= from));
+  };
+  const all = totalOf(series);
 
   const first = await readFirstTokenDate();
   const onDisk = rows.reduce((min, r) => (r.day && (min === null || r.day < min) ? r.day : min), null);
@@ -678,9 +652,6 @@ export async function collectUsage({ force = false, hosts = null, windows = [] }
   cache = {
     ok: true,
     scannedAt: Date.now(),
-    /** Sổ app chủ lớn lên thì bảng "nơi mở Claude" đổi theo — cache phải biết mà bỏ đi. */
-    hostCount: hosts?.size ?? 0,
-    winSig,
     /**
      * Tiền và token đã tiêu KỂ TỪ mốc mở của từng cửa sổ hạn mức, khoá theo `key` mà
      * `state.js` gửi vào.

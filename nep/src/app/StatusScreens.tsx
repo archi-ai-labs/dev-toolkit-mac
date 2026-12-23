@@ -80,7 +80,7 @@ export function RecoveryScreen() {
     try {
       await replaceAll(data);
       showToast({ text: vi.status.restore.done });
-      go(paths.today, { replace: true });
+      go(paths.home, { replace: true });
     } catch {
       setRestore({ kind: 'error', message: vi.status.restore.failed });
       setBusy(false);

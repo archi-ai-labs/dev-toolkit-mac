@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
 /**
  * Kiểu hỏng của một lượt gọi tiến trình ngoài.
@@ -111,7 +113,7 @@ export function runDetail(cmd, args, opts = {}) {
     execFile(
       cmd,
       args,
-      { timeout: opts.timeout ?? 4000, maxBuffer: 8 * 1024 * 1024, cwd: opts.cwd },
+      { timeout: opts.timeout ?? 4000, maxBuffer: opts.maxBuffer ?? 8 * 1024 * 1024, cwd: opts.cwd, env: opts.env },
       (err, stdout) => {
         if (!err) return resolve({ out: String(stdout), failed: false, reason: null, code: 0 });
         const reason = reasonOf(err);
@@ -122,16 +124,84 @@ export function runDetail(cmd, args, opts = {}) {
   });
 }
 
+/**
+ * A scanned folder may come from an archive with its own `.git`, and git runs programs that a repository's settings
+ * name, even for commands that only read. NOW only reads, so every git call goes out with those switched off:
+ * the file monitor, hooks, signature checks, and fetching a missing object. No lock is taken either, so a scan never
+ * writes the index. Filters have no single switch: see `ownFilters`.
+ */
+const SAFE_CONFIG = [
+  ['core.fsmonitor', 'false'],
+  ['core.hooksPath', '/dev/null'],
+  ['log.showSignature', 'false'],
+];
+
+function gitEnv(extra = []) {
+  const env = { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none' };
+  // Settings through the environment, not `-c`: a filter's name may hold "=", and submodules get these too.
+  let n = Number.parseInt(env.GIT_CONFIG_COUNT, 10) || 0;
+  for (const [key, value] of [...SAFE_CONFIG, ...extra]) {
+    env[`GIT_CONFIG_KEY_${n}`] = key;
+    env[`GIT_CONFIG_VALUE_${n}`] = value;
+    n += 1;
+  }
+  env.GIT_CONFIG_COUNT = String(n);
+  return env;
+}
+
 // `label` là thư mục repo: nó đã nằm sẵn khắp payload (`p.path`) nên không thêm gì mới
 // vào bề mặt lộ ra, mà lại là thứ duy nhất giúp phân biệt "một repo hỏng" với "git hỏng".
-export const git = (cwd, ...args) => run('git', ['-C', cwd, ...args], { label: cwd });
+const callGit = (cwd, args, { filters, ...opts } = {}) =>
+  runDetail('git', ['-C', cwd, ...args], { label: cwd, env: gitEnv(filters), ...opts });
+
+/**
+ * `git status` runs a filter (`filter.<name>.clean` or `.process`) on a file whose time changed. Returns settings that
+ * switch off the filters the repository itself defines, and those of its submodules, which status also enters.
+ * Filters from the person's own git settings, such as Git LFS, keep working.
+ * When this can't be read, `failed` is the failed call and status must not run.
+ */
+async function ownFilters(dir, seen = new Set()) {
+  const real = await fs.realpath(dir).catch(() => dir);
+  if (seen.has(real)) return { filters: [] };
+  seen.add(real);
+  const [config, index] = await Promise.all([
+    callGit(dir, ['config', '--list', '--name-only', '--show-scope', '-z']),
+    callGit(dir, ['ls-files', '--stage', '-z', '--', ':/'], { maxBuffer: 64 * 1024 * 1024 }),
+  ]);
+  const failed = [config, index].find((r) => r.failed);
+  if (failed) return { failed };
+
+  const filters = [];
+  const fields = config.out.split('\0');
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const name = /^(filter\..*)\.[^.]+$/s.exec(fields[i + 1])?.[1];
+    if (!name || fields[i] === 'system' || fields[i] === 'global') continue;
+    filters.push([`${name}.clean`, ''], [`${name}.process`, ''], [`${name}.required`, 'false']);
+  }
+  for (const entry of index.out.split('\0')) {
+    if (!entry.startsWith('160000 ')) continue;
+    const sub = path.resolve(dir, entry.slice(entry.indexOf('\t') + 1));
+    // Not checked out: status does not enter it, and asking there would answer for the repository around it.
+    if (!(await fs.lstat(path.join(sub, '.git')).catch(() => null))) continue;
+    const inner = await ownFilters(sub, seen);
+    if (inner.failed) return inner;
+    filters.push(...inner.filters);
+  }
+  return { filters };
+}
+
+export const git = (cwd, ...args) => gitDetail(cwd, ...args).then((r) => r.out);
 
 /**
  * Bản `runDetail` của `git()`, dành cho chỗ cần phân biệt "git trả lời không" với "không
  * hỏi được git". `collectGit` là chỗ đầu tiên cần: chuỗi rỗng ở đó từng bị đọc thành
  * "detached, 0 file bẩn", tức thẻ dự án khẳng định một điều nó không đo được.
  */
-export const gitDetail = (cwd, ...args) => runDetail('git', ['-C', cwd, ...args], { label: cwd });
+export async function gitDetail(cwd, ...args) {
+  if (args[0] !== 'status') return callGit(cwd, args);
+  const { filters, failed } = await ownFilters(cwd);
+  return failed ?? callGit(cwd, args, { filters });
+}
 
 export const lines = (out) =>
   String(out)

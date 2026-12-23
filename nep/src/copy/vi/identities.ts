@@ -1,6 +1,7 @@
 // UI strings for the "identities" area. Plain strings, or functions for interpolation.
 // Owned by the identities feature; every string must pass src/copy/copy.test.ts.
 // The prefix "Tôi là người", "Vì sao?", Lưu, Hủy, Viết lại and Đã hiểu live in common.ts.
+import { outcomeQuestion } from './common';
 
 export const identities = {
   title: 'Người bạn đang trở thành',
@@ -51,9 +52,7 @@ export const identities = {
 
   statementPlaceholder: 'đọc sách',
   statementMissing: 'Viết vài chữ sau “Tôi là người”.',
-  outcomeWarning:
-    'Câu này giống một kết quả muốn đạt hơn là một kiểu người. Thử viết về việc bạn sẽ làm đều đặn, ví dụ: “Tôi là người vận động mỗi ngày”.',
-  keepStatement: 'Giữ câu này',
+  ...outcomeQuestion,
 
   detail: {
     outcomeToggle: 'Kết quả mong muốn (không bắt buộc)',

@@ -63,6 +63,7 @@ import SwiftUI
     func feed(_ new: BuddyReading, waiting: [BuddyFacts.Session]?, quotaLeft: Double?, rest: (level: String, say: String)?) {
         let now = ProcessInfo.processInfo.systemUptime
         reading = new
+        reading.weather = outside?.shown
         let wait = BuddySettings.infoWait
         let shows = BuddySettings.info && (BuddySettings.infoItems.contains(.battery) || wait.contains(.battery))
         let warns = BuddySettings.news && BuddySettings.topics.contains(.health)
@@ -77,6 +78,7 @@ import SwiftUI
         facts.waiting = waiting; facts.quotaLeft = quotaLeft; facts.rest = rest
         if !wait.isEmpty { watch.see(InfoAlarm.items(reading), at: now) }
         guard view?.ticking == true else { return }   // nobody can see it
+        outside?.tick()
         onReading?(reading)
         refresh()
         checkHealth(now)
@@ -144,6 +146,12 @@ import SwiftUI
     func beside(_ size: CGSize) -> CGPoint? {
         guard let b = body, let area else { return nil }
         return BesidePlace.bubble(size, buddy: b, strip: stripFrame, area: area).frame.origin
+    }
+
+    /// The same, out of the way of other windows that stand there already.
+    func beside(_ size: CGSize, clear others: [CGRect]) -> CGPoint? {
+        guard let at = beside(size), let area else { return nil }
+        return BesidePlace.clear(size, at: at, of: others, area: area)
     }
 
     /// Both windows follow the buddy, not its swinging.
@@ -219,10 +227,20 @@ import SwiftUI
         m.typing = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 2
         m.away = away()
         m.presenting = presenting()
-        m.busy = notice != nil || chat?.free != true || chat?.choosing == true || view?.home != nil || moving
+        m.busy = notice != nil || chat?.free != true || chat?.choosing == true || view?.home != nil || moving || calling || glancing()
         m.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         return m
     }
+    /// A call with another buddy is on: its card stands where words would, so those wait.
+    var calling = false { didSet { if calling { hideBadge() } else if oldValue { speak() } } }
+    /// The three lines (BuddyBrief.swift) stand where words would: what is said unasked waits for them to close, and
+    /// words that answer something you did close them.
+    var glancing: () -> Bool = { false }
+    var makeRoom: () -> Void = {}
+    /// A ping or a call from another buddy should make no sound now.
+    var hushed: Bool { herald.manners.hushed(moment()) }
+    /// Another buddy called or pinged: it looks up, glad.
+    func nudged() { view?.react(.surprised, for: 2.5) }
     func allows(_ c: BuddyCue) -> BuddyManners.Verdict { herald.manners.verdict(c, moment()) }
     /// Said outside the queue (a clipboard sign): counted like the rest.
     func spoke(_ c: BuddyCue, _ form: BuddyManners.Form) { herald.manners.said(c, form, now: Date().timeIntervalSince1970) }
@@ -242,6 +260,11 @@ import SwiftUI
         say(n); onMain = main; onPick = pick; onGone = gone
     }
 
+    /// The same with no button: a short word about what just happened.
+    func say(_ title: String, _ detail: String) {
+        answer(BuddyNotice(topic: nil, title: title, detail: detail, button: "", place: .none, cue: .dropped))
+    }
+
     /// The words on screen change in place (a file on its way): same buttons, and the time to go away starts again.
     /// False when what is shown is no longer `title`.
     @discardableResult func reword(_ title: String, to n: BuddyNotice) -> Bool {
@@ -256,7 +279,7 @@ import SwiftUI
     /// The sign beside the buddy for what you copied. One at a time, gone in six seconds.
     func sign(_ text: String, icon: String, act: @escaping () -> Void) {
         hideBadge()
-        guard let b = body, let area else { return }
+        guard !calling, !glancing(), let b = body, let area else { return }
         badgeAct = act
         let content = Badge(text: text, icon: icon, act: { [weak self] in let a = self?.badgeAct; self?.hideBadge(); a?() }, hover: { [weak self] on in
             guard let self else { return }
@@ -288,20 +311,29 @@ import SwiftUI
         case .bubble:
             say(next.notice ?? notice(for: next))
             if next.notice == nil, next.cue == .focusEnd { onMain = { [weak self] in self?.startFocus?() } }
+            if next.cue == .rain { onMain = { [weak self] in self?.showWeather?() } }
+            if next.cue == .follow { onMain = { [weak self] in self?.showFollows?() } }
         }
     }
     /// Starts another focus round from the "time is up" words. Set by the controller.
     var startFocus: (() -> Void)?
+    /// Weather, news and what you follow. Read only while the buddy can be seen.
+    var outside: BuddyOutside?
+    /// Shows the weather, or what is new in what you follow. Set by the controller.
+    var showWeather: (() -> Void)?, showFollows: (() -> Void)?
 
     private func notice(for w: BuddyHerald.Word) -> BuddyNotice {
         switch w.cue {
         case .port: BuddyNotice(topic: nil, title: w.title, detail: w.detail, button: L("Open Ports", "Mở Cổng"), place: .ports, cue: w.cue)
         case .focusEnd: BuddyNotice(topic: nil, title: w.title, detail: w.detail, button: L("Another 25 minutes", "Thêm 25 phút"), place: .here, cue: w.cue)
+        case .rain: BuddyNotice(topic: nil, title: w.title, detail: w.detail, button: L("See the weather", "Xem thời tiết"), place: .here, cue: w.cue)
+        case .follow: BuddyNotice(topic: nil, title: w.title, detail: w.detail, button: L("Show me", "Xem tin mới"), place: .here, cue: w.cue)
         default: BuddyNotice(topic: nil, title: w.title, detail: w.detail, button: "", place: .none, cue: w.cue)
         }
     }
 
     private func say(_ n: BuddyNotice) {
+        makeRoom()
         let gone = onGone
         notice = n; onMain = nil; onPick = nil; onGone = nil
         gone?()

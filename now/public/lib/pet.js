@@ -1568,14 +1568,24 @@ export const ART = {
   peak: { rows: PEAK, chars: { d: 'deep', f: 'foam' }, life: null },
 };
 
-
 /**
- * Vẽ một món.
+ * Tách một sprite làm hai lớp: cái VỎ và cái RUỘT.
  *
- * `shaded: false` cho mọi món — phép chấm sắc độ `shadeOf` giả định nguồn sáng trên-trái
- * và một khối ĐẶC. Mấy món này phần lớn là viền rỗng (cái ly, cái bát, vòng cầu vồng),
- * nên chấm bóng lên chúng ra một mớ lốm đốm chứ không ra khối.
+ * Trả kèm chỗ đứng của ruột (`top`, đếm bằng hàng) vì lớp ruột được cắt rời khỏi lưới
+ * chung. Để nó nằm trong một khung cao bằng cả sprite thì `clip-path` đo phần trăm trên
+ * khung ấy, và một cốc nước chỉ chiếm bốn hàng giữa sẽ đứng yên suốt nửa đầu quãng uống
+ * rồi mới cạn vụt trong nửa sau. Khung ôm sát ruột thì mỗi phần trăm của hoạt hình là một
+ * phần trăm của đúng cái mực nước ấy.
  */
+function split(rows, fill) {
+  const has = (c) => fill.includes(c);
+  const shell = rows.map((r) => [...r].map((c) => (has(c) ? '.' : c)).join(''));
+  const inner = rows.map((r) => [...r].map((c) => (has(c) ? c : '.')).join(''));
+  const lit = inner.map((r, i) => ([...r].some((c) => c !== '.') ? i : -1)).filter((i) => i >= 0);
+  const top = lit[0] ?? 0;
+  return { shell, inner: inner.slice(top, (lit[lit.length - 1] ?? -1) + 1), top };
+}
+
 /**
  * Vẽ một vật, và (tuỳ chọn) cho nó VƠI DẦN trong lúc đang được dùng.
  *
@@ -1607,25 +1617,11 @@ export const ART = {
  * cho mọi món, và trên một cái ruột cao bốn hàng thì tám bậc là hai bậc cho một hàng pixel
  * — tức nửa hàng, thứ không tồn tại trên lưới này, nên một nửa số bậc không đổi gì cả.
  * Bằng số hàng thì mỗi bậc gạt đi đúng một ô.
- */
-/**
- * Tách một sprite làm hai lớp: cái VỎ và cái RUỘT.
  *
- * Trả kèm chỗ đứng của ruột (`top`, đếm bằng hàng) vì lớp ruột được cắt rời khỏi lưới
- * chung. Để nó nằm trong một khung cao bằng cả sprite thì `clip-path` đo phần trăm trên
- * khung ấy, và một cốc nước chỉ chiếm bốn hàng giữa sẽ đứng yên suốt nửa đầu quãng uống
- * rồi mới cạn vụt trong nửa sau. Khung ôm sát ruột thì mỗi phần trăm của hoạt hình là một
- * phần trăm của đúng cái mực nước ấy.
+ * Mọi món vẽ không chấm bóng: phép chấm sắc độ `shadeOf` giả định nguồn sáng trên-trái
+ * và một khối ĐẶC. Mấy món này phần lớn là viền rỗng (cái ly, cái bát, vòng cầu vồng),
+ * nên chấm bóng lên chúng ra một mớ lốm đốm chứ không ra khối.
  */
-function split(rows, fill) {
-  const has = (c) => fill.includes(c);
-  const shell = rows.map((r) => [...r].map((c) => (has(c) ? '.' : c)).join(''));
-  const inner = rows.map((r) => [...r].map((c) => (has(c) ? c : '.')).join(''));
-  const lit = inner.map((r, i) => ([...r].some((c) => c !== '.') ? i : -1)).filter((i) => i >= 0);
-  const top = lit[0] ?? 0;
-  return { shell, inner: inner.slice(top, (lit[lit.length - 1] ?? -1) + 1), top };
-}
-
 function drawArt(a, cls, eat) {
   if (!a) return '';
   // Kích thước khai từ CHÍNH cái lưới, không chép tay vào CSS. Mấy ô pixel đều nằm tuyệt
@@ -2099,6 +2095,20 @@ export function focusDial(pet) {
 }
 
 /**
+ * Hai BẬC to nhỏ của lời nhắc, và ranh giới giữa chúng KHÔNG do khẩu vị đặt.
+ *
+ * Trong các trạng thái của `stateOf` có đúng MỘT cái mà bức tranh vẽ ra một người **ngừng
+ * làm việc**: quá nhịp thì ngủ gật — tắt màn hình và rời tay khỏi bàn phím (xem `butlerArt`
+ * trong `town.js`). Còn lại thì anh ta vẫn ngồi gõ.
+ *
+ * Đó là ranh giới: dải báo động kêu to đúng ở chỗ công việc đã dừng rồi. Cho `dip` cũng kêu
+ * to là dạy người đọc rằng cái dải ấy lúc nào cũng đỏ — và một cái đỏ thường trực thì sau ba
+ * hôm nó thành một dòng chữ không ai nhìn nữa, đúng lý lẽ đã ghi cho `.mb-nudge` và cho cửa
+ * `sharp` của `nudgeOf`.
+ */
+const URGENT = new Set(['spent']);
+
+/**
  * Câu nhắc sức khoẻ — chỉ hiện khi đã ngồi quá pha tỉnh của một chu kỳ.
  *
  * Cửa duy nhất: `focusMood === 'sharp'` thì im. Một lời nhắc hiện thường trực là một dòng
@@ -2114,20 +2124,6 @@ export function focusDial(pet) {
  * Không random: popover tải lại mỗi lần mở, nên bốc ngẫu nhiên là mỗi lần mở một câu
  * khác cho cùng một tình trạng — đọc thành cái máy nói nhảm, không đọc thành lời nhắc.
  */
-/**
- * Hai BẬC to nhỏ của lời nhắc, và ranh giới giữa chúng KHÔNG do khẩu vị đặt.
- *
- * Trong các trạng thái của `stateOf` có đúng MỘT cái mà bức tranh vẽ ra một người **ngừng
- * làm việc**: quá nhịp thì ngủ gật — tắt màn hình và rời tay khỏi bàn phím (xem `butlerArt`
- * trong `town.js`). Còn lại thì anh ta vẫn ngồi gõ.
- *
- * Đó là ranh giới: dải báo động kêu to đúng ở chỗ công việc đã dừng rồi. Cho `dip` cũng kêu
- * to là dạy người đọc rằng cái dải ấy lúc nào cũng đỏ — và một cái đỏ thường trực thì sau ba
- * hôm nó thành một dòng chữ không ai nhìn nữa, đúng lý lẽ đã ghi cho `.mb-nudge` và cho cửa
- * `sharp` ngay dưới đây.
- */
-const URGENT = new Set(['spent']);
-
 export function nudgeOf(pet, now = new Date()) {
   if (!pet) return null;
   const loud = URGENT.has(stateOf(pet));
@@ -2154,11 +2150,6 @@ export function nudgeOf(pet, now = new Date()) {
  */
 export const butlerSays = (pet, { cheer = false } = {}) =>
   t(pet?.on ? `pet.says.${butlerLook(pet, { cheer }).state}` : 'pet.says.off');
-
-/* Có một `nudgeText` ở đây — bản chỉ-trả-câu-chữ cho popover — và nó đã bị GỠ: từ lượt này
-   popover cũng cần cái BẬC to nhỏ, nên nó đọc thẳng `nudgeOf` như màn Cửa hàng. Một cửa xuất
-   chỉ chở một phần ba của cái mà cả hai người dùng đều cần là một cửa mời người ta quên hai
-   phần còn lại. */
 
 /* ── NÓI và NGHĨ ───────────────────────────────────────────────────────────────
 
@@ -2496,19 +2487,6 @@ export function satChip(pet, face = satFace(pet)) {
     title="${satText(pet)}">${satTiny(pet)}</b>`;
 }
 
-/**
- * DẢI THÔNG SỐ ở màn Cửa hàng — hai ô: nhịp · ví.
- *
- * Mỗi ô có nhãn, hình và một câu chữ đứng CẠNH hình. Câu "đã ngồi 42 phút liền" là điều
- * **không suy ra được** từ mặt đồng hồ — nó bão hoà: ngồi 91 phút và 300 phút cho ra cùng
- * một vành rỗng — nên theo luật tooltip (lượt sáu §3) nó phải ở lại trên trang.
- *
- * Ví đứng cuối và canh phải: nó là thứ người ta tra lúc sắp mua, không phải thứ người ta
- * liếc để biết mình đang thế nào, và một cột số dóng thẳng mép phải thì đọc nhanh hơn.
- *
- * Luật vẫn phải giữ: **cái ví không được lọt vào bức tranh popover**. Ở đó nó là một CỬA,
- * nên nó ở hàng riêng có tên bên dưới; popover dùng `statWords` chứ không dùng hàm này.
- */
 /* ── SỔ TRẠNG THÁI BẰNG CHỮ ───────────────────────────────────────────────────
 
    Người dùng, lượt 18: *"Nói chung là dùng chữ màu để hiển thị thay vì như hiện tại."*
@@ -2617,6 +2595,19 @@ export function statWords(pet) {
   )}`;
 }
 
+/**
+ * DẢI THÔNG SỐ ở màn Cửa hàng — hai ô: nhịp · ví.
+ *
+ * Mỗi ô có nhãn, hình và một câu chữ đứng CẠNH hình. Câu "đã ngồi 42 phút liền" là điều
+ * **không suy ra được** từ mặt đồng hồ — nó bão hoà: ngồi 91 phút và 300 phút cho ra cùng
+ * một vành rỗng — nên theo luật tooltip (lượt sáu §3) nó phải ở lại trên trang.
+ *
+ * Ví đứng cuối và canh phải: nó là thứ người ta tra lúc sắp mua, không phải thứ người ta
+ * liếc để biết mình đang thế nào, và một cột số dóng thẳng mép phải thì đọc nhanh hơn.
+ *
+ * Luật vẫn phải giữ: **cái ví không được lọt vào bức tranh popover**. Ở đó nó là một CỬA,
+ * nên nó ở hàng riêng có tên bên dưới; popover dùng `statWords` chứ không dùng hàm này.
+ */
 export function statCells(pet, { bump = 0 } = {}) {
   const k = (key) => html`<b class="hud-k">${t(key)}</b>`;
   const say = (s) => html`<span class="hud-say">${s}</span>`;

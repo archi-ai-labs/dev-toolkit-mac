@@ -10,6 +10,8 @@ import CryptoKit
     private let hub = ShareHub()
     /// Words between buddies, on the same port and with the same rules for who may.
     let messages: BuddyMessages
+    /// Pings and voice calls, on the same port, between your own Macs and trusted friends.
+    let calls: BuddyCalls
     private let sheet = ShareSheet()
     private var window: BesidePanel<ShareSheetView>?
     private var watching: AnyCancellable?, resizing = false
@@ -26,6 +28,8 @@ import CryptoKit
     init(company: BuddyCompany) {
         self.company = company
         messages = BuddyMessages(company: company, hub: hub)
+        calls = BuddyCalls(company: company, hub: hub, messages: messages)
+        messages.calls = calls
         sheet.owner = self
         hub.decide = { [weak self] o, p in await self?.ask(o, from: p) ?? false }
         hub.progress = { [weak self] o, n in Task { @MainActor in self?.receiving(o, n) } }
@@ -39,7 +43,7 @@ import CryptoKit
         }
         hub.react = { [weak messages] ref, e, p in await messages?.reacted(ref, e, p) ?? false }
         hub.refresh()
-        company.follow = { [weak self] in self?.place() }
+        company.follow = { [weak self] in self?.place(); self?.calls.place() }
         // The sheet grows and shrinks with what it says, and stays beside the buddy.
         watching = sheet.objectWillChange.sink { [weak self] _ in
             guard let self, !self.resizing else { return }
@@ -52,6 +56,7 @@ import CryptoKit
         for t in [scan, measure, sending] { t?.cancel() }
         drop()
         answer?(false); answer = nil
+        calls.stop()
         messages.stop()
         hub.shutdown()
         window?.close(); window = nil
@@ -94,10 +99,13 @@ import CryptoKit
             window = BesidePanel(ShareSheetView(m: sheet), shadow: true)
         }
         window?.appearance = BuddyTheme.now.appearance
+        company?.makeRoom()
         resize()
         window?.orderFrontRegardless()
     }
     private func hide() { window?.orderOut(nil) }
+    /// Where the sheet stands, while it is up.
+    var frame: CGRect? { window?.isVisible == true ? window?.frame : nil }
 
     private func resize() {
         guard let w = window else { return }
@@ -127,7 +135,7 @@ import CryptoKit
             switch Self.finderSelection() {
             case .files(let urls): return send(urls)
             case .denied:
-                say(L("Finder did not answer", "Finder chưa cho đọc"),
+                company?.say(L("Finder did not answer", "Finder chưa cho đọc"),
                     L("Allow Dev Buddy for Finder in System Settings › Privacy & Security › Automation, or pick the file here.",
                       "Cho phép Dev Buddy với Finder trong System Settings › Privacy & Security › Automation, hoặc chọn file ở đây."))
             case .none: break
@@ -180,7 +188,8 @@ import CryptoKit
             }
         } catch {
             try? FileManager.default.removeItem(at: root)
-            return say(L("Can't send", "Chưa gửi được"), L("Those files could not be read.", "Không đọc được các file đó."))
+            company?.say(L("Can't send", "Chưa gửi được"), L("Those files could not be read.", "Không đọc được các file đó."))
+            return
         }
         send(folder, to: target)
         bundle = root
@@ -191,7 +200,8 @@ import CryptoKit
     func send(_ url: URL, to target: ShareTarget? = nil) {
         if busy {
             show()
-            return say(L("Busy with another file", "Đang bận với file khác"), L("Wait for it, or stop it first.", "Chờ xong, hoặc dừng nó trước."))
+            company?.say(L("Busy with another file", "Đang bận với file khác"), L("Wait for it, or stop it first.", "Chờ xong, hoặc dừng nó trước."))
+            return
         }
         cancelPick()
         source = url
@@ -314,7 +324,7 @@ import CryptoKit
         case .declined("space"): L("\(name) does not have room for it.", "\(name) không còn đủ chỗ trống.")
         case .declined: L("\(name) said no, or did not answer.", "\(name) đã từ chối hoặc không trả lời.")
         case .cancelled: L("Stopped. Nothing was kept on the other Mac.", "Đã dừng. Máy kia không giữ lại gì.")
-        case .refused: L("Another Mac answered in place of \(name), so nothing was sent.", "Một máy khác trả lời thay cho \(name) nên không gửi gì.")
+        case .refused: CallWords.other(name)
         case .damaged: L("The file changed on the way and was thrown away. Try again.", "File bị sai lệch trên đường đi nên đã bị bỏ. Hãy gửi lại.")
         default: e is CancellationError ? L("Stopped. Nothing was kept on the other Mac.", "Đã dừng. Máy kia không giữ lại gì.")
             : L("Could not reach \(name). Its buddy may be off, or its LAN window closed.", "Không kết nối được \(name). Buddy bên đó có thể đã tắt, hoặc đã đóng cửa sổ LAN.")
@@ -399,10 +409,5 @@ import CryptoKit
 
     func reveal(_ u: URL) { NSWorkspace.shared.activateFileViewerSelecting([u]); hide() }
 
-    private func problem(_ s: String) { say(L("Can't receive files", "Không nhận file được"), s) }
-
-    /// A short word from the buddy, outside the sheet.
-    private func say(_ title: String, _ detail: String) {
-        company?.answer(BuddyNotice(topic: nil, title: title, detail: detail, button: "", place: .none, cue: .dropped))
-    }
+    private func problem(_ s: String) { company?.say(L("Can't receive files", "Không nhận file được"), s) }
 }

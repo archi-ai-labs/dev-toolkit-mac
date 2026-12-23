@@ -36,14 +36,8 @@ do {
 
     store.clear()
     store.push("1"); store.push("2"); store.push("3")       // ["3","2","1"]
-    store.moveToTop(2)
-    check(store.items == ["1", "3", "2"], "moveToTop: \(store.items)")
-    store.moveToTop(0)
-    store.moveToTop(99)
-    check(store.items == ["1", "3", "2"], "moveToTop no-op for 0 / out of range")
-
     store.remove(at: 1)
-    check(store.items == ["1", "2"], "remove: \(store.items)")
+    check(store.items == ["3", "1"], "remove: \(store.items)")
     store.remove(at: 99)
     check(store.count == 2, "remove out of range is no-op")
     check(store.item(at: 5) == nil, "item(at:) out of range is nil")
@@ -204,38 +198,6 @@ do {
     if case .failed = HaikuAPI.parse(status: 200, data: json("not json")) {} else { check(false, "garbage must fail") }
 }
 
-// MARK: OpenRouterAPI (offline: request building + fixture responses, no network)
-
-do {
-    let request = try! OpenRouterAPI.makeRequest(text: "Hello\nworld", apiKey: "sk-or-test")
-    check(request.url?.absoluteString == "https://openrouter.ai/api/v1/chat/completions", "openrouter endpoint")
-    check(request.httpMethod == "POST", "openrouter POST")
-    check(request.value(forHTTPHeaderField: "authorization") == "Bearer sk-or-test", "bearer key, not a body field")
-    let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
-    check(body["model"] as? String == "openrouter/free", "free router model id")
-    check((body["max_tokens"] as? Int ?? 0) >= 4000, "openrouter max_tokens")
-    let messages = body["messages"] as? [[String: Any]] ?? []
-    check(messages.count == 2 && messages[0]["role"] as? String == "system" && (messages[0]["content"] as? String ?? "").contains("\"translation\""), "same json shape as Haiku")
-    check((body["response_format"] as? [String: Any])?["type"] as? String == "json_schema", "openrouter json schema")
-    check(messages[1]["content"] as? String == "Hello\nworld", "openrouter user text verbatim")
-    check(!(String(data: request.httpBody ?? Data(), encoding: .utf8) ?? "").contains("sk-or-test"), "key stays out of the body")
-
-    func json(_ s: String) -> Data { Data(s.utf8) }
-    let ok = json(#"{"choices":[{"message":{"role":"assistant","content":"  Xin chào  "},"finish_reason":"stop"}]}"#)
-    check(OpenRouterAPI.parse(status: 200, data: ok) == .translated("Xin chào"), "string content trimmed")
-    let parts = json(#"{"choices":[{"message":{"content":[{"type":"text","text":"Dòng 1"},{"type":"text","text":"Dòng 2"}]},"finish_reason":"stop"}]}"#)
-    check(OpenRouterAPI.parse(status: 200, data: parts) == .translated("Dòng 1Dòng 2"), "content parts joined")
-    let cut = json(#"{"choices":[{"message":{"content":"Một phần"},"finish_reason":"length"}]}"#)
-    check(OpenRouterAPI.parse(status: 200, data: cut) == .translated("Một phần …"), "length marked")
-    let empty = json(#"{"choices":[{"message":{"content":"  "}}]}"#)
-    check(OpenRouterAPI.parse(status: 200, data: empty) == .failed("OpenRouter không trả về bản dịch."), "blank content")
-    let unauthorized = json(#"{"error":{"message":"Missing Authentication header","code":401}}"#)
-    if case .failed(let m) = OpenRouterAPI.parse(status: 401, data: unauthorized) {
-        check(m.hasPrefix("API key sai") && m.contains("Missing Authentication header"), "openrouter 401: \(m)")
-    } else { check(false, "openrouter 401 must fail") }
-    if case .failed = OpenRouterAPI.parse(status: 200, data: json("not json")) {} else { check(false, "openrouter garbage must fail") }
-}
-
 // MARK: AiProxyAPI (the local port Clip now calls — no network)
 
 do {
@@ -259,12 +221,19 @@ do {
     func json(_ s: String) -> Data { Data(s.utf8) }
     let ok = json(#"{"choices":[{"message":{"content":"  Xin chào  "},"finish_reason":"stop"}]}"#)
     check(AiProxyAPI.parse(status: 200, data: ok) == .translated("Xin chào"), "proxy text trimmed")
+    let parts = json(#"{"choices":[{"message":{"content":[{"type":"text","text":"Dòng 1"},{"type":"text","text":"Dòng 2"}]},"finish_reason":"stop"}]}"#)
+    check(AiProxyAPI.parse(status: 200, data: parts) == .translated("Dòng 1Dòng 2"), "proxy content parts joined")
+    let empty = json(#"{"choices":[{"message":{"content":"  "}}]}"#)
+    check(AiProxyAPI.parse(status: 200, data: empty) == .failed("Model không trả về bản dịch."), "proxy blank content")
     let cut = json(#"{"choices":[{"message":{"content":"Một phần"},"finish_reason":"length"}]}"#)
     check(AiProxyAPI.parse(status: 200, data: cut) == .translated("Một phần …"), "proxy length marked")
     let missing = json(#"{"error":{"message":"Thiếu khóa cho claude. Đặt ANTHROPIC_API_KEY.","type":"missing_key"}}"#)
     if case .failed(let m) = AiProxyAPI.parse(status: 401, data: missing) {
         check(m.hasPrefix("Cổng AI chưa có API key") && m.contains("ANTHROPIC_API_KEY"), "proxy 401: \(m)")
     } else { check(false, "proxy 401 must fail") }
+    if case .failed(let m) = AiProxyAPI.parse(status: 502, data: json(#"{"error":"connection refused"}"#)) {
+        check(m.hasPrefix("Nguồn không trả lời") && m.contains("connection refused"), "proxy error as a plain string: \(m)")
+    } else { check(false, "proxy 502 must fail") }
     if case .failed = AiProxyAPI.parse(status: 200, data: json("not json")) {} else { check(false, "proxy garbage must fail") }
 }
 
@@ -454,6 +423,35 @@ do {
     check(dec("{a: foo()}") == nil || dec("{a: foo()}")?.kind.hasPrefix("Object") == false, "code is not an object")
     check(dec(#"{"a":1}"#)?.autoOpen == true, "JSON opens the panel at once")
     check(dec("#4A4FB0", off: ["dev.color"])?.kind != "Màu", "colour rule can be switched off")
+}
+
+do {
+    // The character library: what is kept, what is refused, and the text that is copied.
+    for lang in [Lang.en, .vi] {
+        Lang.override = lang
+        for c in SavedCharacter.builtIn {
+            check(c.isValid && c.trimmed == c && c.whole.contains(c.prompt) && c.whole.contains(c.job) && c.whole.contains(c.personality), "nhân vật có sẵn \(c.id) (\(lang)) hợp lệ, chép đủ ba phần")
+        }
+    }
+    check(SavedCharacter.builtIn.map(\.id) == ["coordinator", "security", "performance", "dedupe-reviewer"], "bốn nhân vật có sẵn, id không đổi")
+    Lang.override = .vi
+    let hero = SavedCharacter(id: "a", name: "  Biên tập\nviên ", personality: " kỹ tính ", job: "", prompt: "Dòng 1\n\nDòng 2\n")
+    let kept = SavedCharacter.saving(hero, in: [.coordinator]) ?? []
+    check(kept.count == 2 && kept[1].name == "Biên tập viên" && kept[1].prompt == "Dòng 1\n\nDòng 2", "lưu nhân vật: tên một dòng, prompt giữ xuống dòng")
+    check(kept[1].whole == "Bạn là: Biên tập viên.\n\nTính cách: kỹ tính\n\nDòng 1\n\nDòng 2", "phần để trống thì không ghi vào prompt chép ra")
+    var hero2 = hero; hero2.job = "sửa bài"
+    check(SavedCharacter.saving(hero2, in: kept).map { $0.count == 2 && $0[1].job == "sửa bài" } == true, "lưu lại cùng id thì thay tại chỗ")
+    check(SavedCharacter.saving(SavedCharacter(id: "b", name: " ", prompt: "x"), in: []) == nil && SavedCharacter.saving(SavedCharacter(id: "b", name: "B"), in: []) == nil, "thiếu tên hoặc cả ba phần trống thì không lưu")
+    check(SavedCharacter.saving(SavedCharacter(id: "b", name: "B", prompt: String(repeating: "a", count: SavedCharacter.longestPrompt + 1)), in: []) == nil, "quá dài thì từ chối, không cắt âm thầm")
+    let full = (0..<SavedCharacter.most).map { SavedCharacter(id: "\($0)", name: "N", job: "x") }
+    check(SavedCharacter.saving(hero, in: full) == nil && SavedCharacter.saving(SavedCharacter(id: "3", name: "Mới", job: "x"), in: full)?.count == SavedCharacter.most, "đủ số thì không thêm, vẫn sửa được")
+    check((try? JSONDecoder().decode([SavedCharacter].self, from: JSONEncoder().encode(kept))) == kept, "ghi ra đọc lại như cũ")
+    // Built-in ones that came later reach a library saved before them, once.
+    let stock = SavedCharacter.builtIn
+    check(SavedCharacter.adding(stock, to: kept, given: ["coordinator"]).map(\.id) == ["coordinator", "a", "security", "performance", "dedupe-reviewer"], "kho đã lưu từ trước nhận thêm nhân vật mới, xếp cuối")
+    check(SavedCharacter.adding(stock, to: [hero], given: ["coordinator"]).map(\.id) == ["a", "security", "performance", "dedupe-reviewer"], "đã xoá điều phối viên thì không tự quay lại")
+    check(SavedCharacter.adding(stock, to: [hero], given: stock.map(\.id)) == [hero], "nhân vật có sẵn đã đưa một lần, xoá rồi thì thôi")
+    check(SavedCharacter.adding(stock, to: full, given: []).count == SavedCharacter.most, "kho đầy thì không vượt giới hạn")
 }
 
 // English text: the same functions with the language switched.

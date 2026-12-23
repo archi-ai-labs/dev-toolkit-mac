@@ -9,8 +9,7 @@ import Foundation
 /// One file per month: `<dir>/2026-12.jsonl`, one event per line `{"t":<unix ms>,"e":"…",…}`.
 /// Kept until the user deletes it (Settings › Usage › Delete all).
 final class UsageLog: @unchecked Sendable {
-    static let shared = UsageLog(directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Dev Tools/usage", isDirectory: true))
+    static let shared = UsageLog(directory: SupportFolder.url.appendingPathComponent("usage", isDirectory: true))
 
     let directory: URL
     private let queue = DispatchQueue(label: "devtools.usage", qos: .utility)

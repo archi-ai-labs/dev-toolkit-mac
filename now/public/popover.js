@@ -4,8 +4,9 @@ import { mount, setVars } from './lib/dom.js';
 import { devtoolsView, claudeNew } from './lib/devtools-view.js';
 import { t } from './lib/i18n.js';
 import { errorView } from './lib/menubar-view.js';
-import { loadPet as cachedPet, savePet } from './lib/petcache.js';
-import { livePet, stampPet } from './lib/petmath.js';
+import { loadPet as cachedPet } from './lib/petcache.js';
+import { coinGain, fetchPet, startBreak } from './lib/petledger.js';
+import { livePet } from './lib/petmath.js';
 
 const root = document.getElementById('dt');
 /** Màn nào của NOW: Dev Tools mở `popover.html` cho Tổng quan, `?view=sessions` cho mục Phiên. */
@@ -132,36 +133,18 @@ function render() {
 }
 
 async function loadPet() {
-  try {
-    const res = await fetch('/api/pet');
-    if (!res.ok) return;
-    const fresh = (await res.json()).pet ?? null;
-    if (!fresh) return;
-    if (painted && pet && fresh.coins - pet.coins >= 0.005) bump = fresh.coins - pet.coins;
-    pet = stampPet(fresh);
-    savePet(pet);
-    if (state) render();
-  } catch {
-    /* không có sổ thì khung cảnh vẫn vẽ được */
-  }
+  const fresh = await fetchPet();
+  if (!fresh) return;
+  if (painted && pet) bump = coinGain(pet, fresh) || bump;
+  pet = fresh;
+  if (state) render();
 }
 
 async function startMove(kind) {
-  try {
-    const res = await fetch('/api/pet', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'break', kind }),
-    });
-    if (!res.ok) return;
-    const fresh = (await res.json()).pet ?? null;
-    if (!fresh) return;
-    pet = stampPet(fresh);
-    savePet(pet);
-    render();
-  } catch {
-    /* không gửi được thì giữ bản đang bày */
-  }
+  const fresh = await startBreak(kind);
+  if (!fresh) return;
+  pet = fresh;
+  render();
 }
 
 /**

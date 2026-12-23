@@ -16,12 +16,14 @@ export interface ReanchorDialogProps {
   onCancel: () => void;
   /** "Chuyển và xóa": the caller archives the entry with this reanchorTo. */
   onConfirm: (reanchorTo: AnchorRef) => void;
+  /** Sửa ngày gives the rows the look of its own list. */
+  classes?: { group?: string; option?: string; radio?: string; time?: string; label?: string; more?: string };
 }
 
 /** "Có {n} thói quen đang gắn sau “{label}”. Chuyển sang gắn sau việc nào?" (SPEC §4 T1a).
  *  Shows suggestReanchor() as the selected row; "Chọn việc khác" expands every other entry that can
  *  carry habits: not the sleep bookend, and not an entry with a live break plan (SPEC §13.6). */
-export function ReanchorDialog({ entry, open, onCancel, onConfirm }: ReanchorDialogProps) {
+export function ReanchorDialog({ entry, open, onCancel, onConfirm, classes = styles }: ReanchorDialogProps) {
   const data = useData();
   const { today } = useToday();
   const sorted = useSortedEntries();
@@ -68,15 +70,16 @@ export function ReanchorDialog({ entry, open, onCancel, onConfirm }: ReanchorDia
   const selected = picked ?? suggested;
 
   const options: AnchorRef[] = expanded ? allowed : [selected];
+  const hasOther = allowed.some((r) => !sameRef(r, selected));
 
   const row = (ref: AnchorRef) => {
     const target = ref.type === 'entry' ? resolveEntry(data, ref) : undefined;
     const time = target?.timeMin === undefined ? undefined : formatMin(target.timeMin);
     return (
-      <label key={`${ref.type}:${ref.id}`} className={styles.option}>
-        <input type="radio" name={name} checked={sameRef(ref, selected)} onChange={() => setPicked(ref)} />
-        <span className={styles.time}>{time}</span>
-        <span className={styles.label}>{target?.label ?? anchorLabel(data, ref, today)}</span>
+      <label key={`${ref.type}:${ref.id}`} className={classes.option}>
+        <input type="radio" className={classes.radio} name={name} checked={sameRef(ref, selected)} onChange={() => setPicked(ref)} />
+        <span className={classes.time}>{time}</span>
+        <span className={classes.label}>{target?.label ?? anchorLabel(data, ref, today)}</span>
       </label>
     );
   };
@@ -91,11 +94,11 @@ export function ReanchorDialog({ entry, open, onCancel, onConfirm }: ReanchorDia
         { label: vi.today.reanchor.cancel, onClick: onCancel, variant: 'text' },
       ]}
     >
-      <div ref={groupRef} role="radiogroup" aria-label={vi.today.reanchor.listLabel} className={styles.group}>
+      <div ref={groupRef} role="radiogroup" aria-label={vi.today.reanchor.listLabel} className={classes.group}>
         {options.map(row)}
       </div>
-      {expanded ? null : (
-        <div className={styles.more}>
+      {expanded || !hasOther ? null : (
+        <div className={classes.more}>
           <Button
             variant="text"
             onClick={() => {

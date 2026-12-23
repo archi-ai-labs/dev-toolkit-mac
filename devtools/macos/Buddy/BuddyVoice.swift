@@ -88,6 +88,8 @@ struct VoiceFlow: Equatable {
     /// The words heard so far, for the text box.
     var onText: (String) -> Void = { _ in }
     var onStart: () -> Void = {}
+    /// Asks macOS (Permissions.allowed). Set by the chat; until then nothing is allowed.
+    var allowed: (PermKind, @escaping @MainActor (Bool) -> Void) -> Void = { _, done in done(false) }
 
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -122,26 +124,10 @@ struct VoiceFlow: Equatable {
         recognizer = r
         guard let r, r.isAvailable else { return send(.refused(.unavailable)) }
         local = r.supportsOnDeviceRecognition   // said before any sound flows
-        mic { [weak self] ok in
+        allowed(.microphone) { [weak self] ok in
             guard let self else { return }
             guard ok else { return self.send(.refused(.noMic)) }
-            self.speech { ok in self.send(ok ? .allowed : .refused(.noSpeech)) }
-        }
-    }
-
-    private func mic(_ done: @escaping @MainActor (Bool) -> Void) {
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized: done(true)
-        case .notDetermined: AVCaptureDevice.requestAccess(for: .audio) { ok in Task { @MainActor in done(ok) } }
-        default: done(false)
-        }
-    }
-
-    private func speech(_ done: @escaping @MainActor (Bool) -> Void) {
-        switch SFSpeechRecognizer.authorizationStatus() {
-        case .authorized: done(true)
-        case .notDetermined: SFSpeechRecognizer.requestAuthorization { s in Task { @MainActor in done(s == .authorized) } }
-        default: done(false)
+            self.allowed(.speech) { ok in self.send(ok ? .allowed : .refused(.noSpeech)) }
         }
     }
 

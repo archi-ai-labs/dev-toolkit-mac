@@ -2,7 +2,8 @@ import Foundation
 
 // Work mode, the parts that need no root and no live system: display modes and how one is picked, the values saved
 // before Remote and how they come back, the root commands of each switch, and reading `pmset` / `ifconfig` output.
-// The live side (CoreGraphics, the admin prompt, the menu and Settings) is Tools/WorkModeSystem.swift.
+// The live side (CoreGraphics, the admin prompt, the screen saver preference, the menu and Settings) is
+// Tools/WorkModeSystem.swift.
 
 /// One display mode: size in points, size in pixels, refresh rate.
 struct DisplayMode: Equatable, Codable {
@@ -86,6 +87,59 @@ enum ModePick {
     }
 }
 
+/// The idle screen saver: `idleTime` in com.apple.screensaver, for this user on this Mac. It starts after that many
+/// seconds and then macOS locks. In the file: `"not set"`, a number, or the digits as text.
+enum IdleTime: Equatable, Codable {
+    case notSet            // no key: macOS uses its default, 20 minutes
+    case seconds(Int)
+    case text(String)      // `defaults write … idleTime 600` without -int stores text; it goes back as text
+
+    /// What Remote writes.
+    static let never = IdleTime.seconds(0)
+
+    /// The Mac does not start the screen saver by itself.
+    var isNever: Bool {
+        switch self {
+        case .notSet: false
+        case .seconds(let n): n == 0
+        case .text(let s): Int(s) == 0
+        }
+    }
+
+    /// From the preference itself. nil: something else is stored there, which could not be put back exactly.
+    init?(preference value: Any?) {
+        guard let value else { self = .notSet; return }
+        if let s = value as? String, Int(s) != nil { self = .text(s); return }
+        guard let n = value as? NSNumber, CFGetTypeID(n) == CFNumberGetTypeID(), !CFNumberIsFloatType(n) else { return nil }
+        self = .seconds(n.intValue)
+    }
+
+    /// For the preference; nil deletes the key.
+    var preference: Any? {
+        switch self {
+        case .notSet: nil
+        case .seconds(let n): n
+        case .text(let s): s
+        }
+    }
+
+    private static let notSetMark = "not set"
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let n = try? c.decode(Int.self) { self = .seconds(n); return }
+        let s = try c.decode(String.self)
+        self = s == Self.notSetMark ? .notSet : .text(s)
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .notSet: try c.encode(Self.notSetMark)
+        case .seconds(let n): try c.encode(n)
+        case .text(let s): try c.encode(s)
+        }
+    }
+}
+
 /// The values from before Remote, kept on disk until Normal puts them back, so a restart in between loses nothing.
 struct WorkSaved: Codable, Equatable {
     var display: DisplayMode?
@@ -96,6 +150,8 @@ struct WorkSaved: Codable, Equatable {
     /// Low Power Mode on battery and on power, saved only when Eco turned it on.
     var lowPowerBattery: Int?
     var lowPowerAC: Int?
+    /// The idle screen saver from before. nil: never recorded (a file from before Remote touched it), so Normal leaves it.
+    var idleTime: IdleTime?
     var since: Date
 
     var eco: Bool { lowPowerBattery != nil || lowPowerAC != nil }
@@ -111,6 +167,8 @@ struct WorkReading: Equatable {
     var display: DisplayMode?
     var displayKey: String?
     var sharing: Bool             // screensharingd is running
+    var idleTime: IdleTime?       // nil: not readable
+    var displaySleep: Int?        // minutes until the display turns off, on the current power source; 0 = never
 }
 
 enum WorkPlan {
@@ -118,12 +176,28 @@ enum WorkPlan {
 
     /// The values to keep when Remote is switched on. A second Remote keeps the first one's values, so Normal still goes
     /// back to how the Mac was before; only the Low Power values follow Eco (added when it turns on, dropped when off).
-    static func remember(existing: WorkSaved?, now: WorkReading, eco: Bool, at date: Date = Date()) -> WorkSaved {
+    /// `stopLock`: this switch also stops the idle screen saver, so its value is kept too.
+    static func remember(existing: WorkSaved?, now: WorkReading, eco: Bool, stopLock: Bool = true, at date: Date = Date()) -> WorkSaved {
         var saved = existing ?? WorkSaved(display: now.display, displayKey: now.displayKey, sleepDisabled: now.sleepDisabled,
                                           awdlUp: now.awdlUp ?? true, since: date)
         if eco, !saved.eco { saved.lowPowerBattery = now.lowPowerBattery ?? 0; saved.lowPowerAC = now.lowPowerAC ?? 0 }
         if !eco { saved.lowPowerBattery = nil; saved.lowPowerAC = nil }
+        if stopLock { saved.idleTime = idleToKeep(saved.idleTime, now: now.idleTime) }
         return saved
+    }
+
+    /// Which idle time Normal goes back to. In Remote, 0 is what Dev Buddy wrote, so the value kept first stays. Anything
+    /// else was set by the user after that: it is their latest choice and takes its place.
+    static func idleToKeep(_ kept: IdleTime?, now: IdleTime?) -> IdleTime? {
+        guard let now else { return kept }
+        return kept == nil || now != .never ? now : kept
+    }
+
+    /// What Normal writes; nil: leave the preference alone. Only our own 0 is replaced: a user who set another time while
+    /// in Remote keeps it.
+    static func idleToRestore(_ kept: IdleTime?, now: IdleTime?) -> IdleTime? {
+        guard let kept, now == .never, kept != .never else { return nil }
+        return kept
     }
 
     /// The root commands for Remote, as one line. Eco off after Eco on puts Low Power back.
@@ -161,6 +235,9 @@ enum WorkParse {
 
     /// `pmset -g`: Low Power Mode of the power source in use.
     static func lowPower(_ pmset: String) -> Bool { value(pmset, "lowpowermode") == 1 }
+
+    /// `pmset -g`: minutes until the display turns off; 0 = never.
+    static func displaySleep(_ pmset: String) -> Int? { value(pmset, "displaysleep") }
 
     /// `pmset -g custom`: Low Power Mode per source.
     static func lowPowerBySource(_ custom: String) -> (battery: Int?, ac: Int?) {
@@ -209,4 +286,60 @@ struct WorkStore {
     }
 
     func clear() { try? FileManager.default.removeItem(at: url) }
+}
+
+/// How the admin prompt ended.
+enum RootOutcome: Equatable { case ok, cancelled, failed(String) }
+
+/// The idle screen saver preference. The real one is `IdlePreference.live` in WorkModeSystem.swift; tests pass their own.
+struct IdlePreference {
+    var read: () -> IdleTime?
+    /// True only when the value is there afterwards.
+    var write: (IdleTime) -> Bool
+}
+
+/// The steps that follow the admin prompt: the saved file and the idle screen saver, in an order that never leaves the
+/// lock off with nothing saved. The file is written before the lock is stopped, and removed only after it is back.
+struct WorkSwitch {
+    /// `lockOnce`: the preference is back, but loginwindow drops its idle timer when it reads 0 and was only seen to start
+    /// it again after an unlock (measured on macOS 26.6).
+    enum Lock: Equatable { case fine, notStopped, notRestored, lockOnce }
+    let store: WorkStore
+    let idle: IdlePreference
+
+    /// Remote or Custom. Unless the root step worked, nothing is written.
+    func remote(after outcome: RootOutcome, existing: WorkSaved?, before: WorkReading, eco: Bool, stopLock: Bool,
+                at date: Date = Date()) -> (saved: WorkSaved?, lock: Lock) {
+        guard outcome == .ok else { return (existing, .fine) }
+        var now = before
+        now.idleTime = idle.read()   // again: the password prompt can stay open for long
+        let keep = WorkPlan.remember(existing: existing, now: now, eco: eco, stopLock: stopLock, at: date)
+        let onDisk = store.save(keep)
+        return (keep, !stopLock || (onDisk && stop(now.idleTime)) ? .fine : .notStopped)
+    }
+
+    /// Normal. When the lock can't be put back the file stays, so choosing Normal again tries again.
+    func normal(after outcome: RootOutcome, existing: WorkSaved?) -> (saved: WorkSaved?, lock: Lock) {
+        guard outcome == .ok else { return (existing, .fine) }
+        if let back = WorkPlan.idleToRestore(existing?.idleTime, now: idle.read()), !idle.write(back) { return (existing, .notRestored) }
+        store.clear()
+        // Also when the user set a time meanwhile: the timer went with our 0.
+        return (nil, existing?.idleTime != nil && idle.read()?.isNever == false ? .lockOnce : .fine)
+    }
+
+    /// Only the lock, while already in Remote: the button for a Mac that was in Remote before this existed, or whose
+    /// user set a time since. No root.
+    func stopLock(existing: WorkSaved) -> (saved: WorkSaved, lock: Lock) {
+        let now = idle.read()
+        var keep = existing
+        keep.idleTime = WorkPlan.idleToKeep(existing.idleTime, now: now)
+        guard now != nil, store.save(keep) else { return (existing, .notStopped) }
+        return (keep, stop(now) ? .fine : .notStopped)
+    }
+
+    /// An unreadable value could not be put back, so it is left alone.
+    private func stop(_ now: IdleTime?) -> Bool {
+        guard let now else { return false }
+        return now == .never || idle.write(.never)
+    }
 }
