@@ -45,6 +45,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   locks the Mac after 20 minutes unless you chose another time; Normal puts back exactly what was there. A time you set
   yourself while in Remote is kept. Until you lock it with Control-Command-Q, anyone at the Mac can use it, and the card
   and the menu say so. A display set to turn off still locks the Mac. The password requirement is not touched.
+  After Normal, lock the Mac once with Control-Command-Q: macOS starts its own idle timer again only after an unlock. The
+  card and the menu remind you until you do.
   If you are already in Remote when you update, nothing changes until you press **Stop automatic lock** in the card.
 - **The Vault's add and edit form and the Claude API key form are redrawn** in the panel's theme: labelled
   fields, what to fix right under the field, kinds as chips, and a Paste button that keeps line breaks and
