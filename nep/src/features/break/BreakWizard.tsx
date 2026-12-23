@@ -14,7 +14,7 @@ import { clearBreakDraft, useBreakDraftStore } from '../../store/breakDraftStore
 import { useData } from '../../store/selectors';
 import { askConfirm, setPlanStarted, showToast } from '../../store/uiStore';
 import { StepHeader } from '../../ui/Layout';
-import { wizardBase, wizardState } from '../wizard/start';
+import { leaveWizard, wizardBase, wizardState } from '../wizard/start';
 import { isBreakStep, parseStatement, validCueId, wizardGuard } from './guards';
 import { StepCue } from './StepCue';
 import { StepLevers } from './StepLevers';
@@ -88,13 +88,9 @@ export function BreakWizard(props: { entryId: string; step: string }) {
 
   const index = BREAK_STEPS.indexOf(step);
 
-  /** Leaves the wizard in one move: history pops back to where it was opened, taking every step with
-   *  it, then `land` runs. A deep-linked step just lands. */
   const leave = (land: () => void) => {
     leaving.current = true;
-    const base = wizardBase();
-    if (base === undefined) land();
-    else unwind(base, land);
+    leaveWizard(unwind, land);
   };
 
   const onBack = () => {

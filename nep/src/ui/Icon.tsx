@@ -87,6 +87,11 @@ const SHAPES: Record<IconName, ReactNode> = {
 
 /** Inline SVG, currentColor, aria-hidden. Default size 24. */
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
+  return <Drawing size={size}>{SHAPES[name]}</Drawing>;
+}
+
+/** The pen every icon is drawn with: 24px grid, 2px round strokes. */
+export function Drawing({ size, children }: { size: number; children: ReactNode }) {
   return (
     <svg
       className={styles.icon}
@@ -101,7 +106,7 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       aria-hidden="true"
       focusable="false"
     >
-      {SHAPES[name]}
+      {children}
     </svg>
   );
 }

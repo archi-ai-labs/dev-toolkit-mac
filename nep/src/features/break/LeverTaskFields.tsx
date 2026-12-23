@@ -7,6 +7,7 @@ import { TextInput } from '../../ui/Field';
 import { Icon } from '../../ui/Icon';
 import { SectionHeading } from '../../ui/Layout';
 import { focusLost } from '../habit/useFocusWhenLost';
+import shared from '../wizard/shared.module.css';
 import s from './wizard.module.css';
 
 export interface TaskRowModel {
@@ -102,11 +103,11 @@ export function LeverTaskFields(props: {
   return (
     <section className={s.lever} aria-labelledby={props.heading ? headingId : undefined} aria-describedby={askId}>
       {props.heading && <SectionHeading id={headingId}>{vi.breakPlan.leverNames[props.lever]}</SectionHeading>}
-      <p id={askId} className={s.note}>
+      <p id={askId} className={shared.note}>
         {props.lever === 'hide' ? t.hideAsk : t.blockAsk}
       </p>
       {props.rows.length > 0 && (
-        <ul ref={rowsRef} className={s.list}>
+        <ul ref={rowsRef} className={shared.list}>
           {props.rows.map((r, i) => (
             <li key={r.key} className={s.taskItem}>
               <div className={s.taskRow}>
@@ -139,10 +140,10 @@ export function LeverTaskFields(props: {
       )}
       {suggestions.length > 0 && (
         <div className={s.suggestList}>
-          <p id={suggestId} className={s.note}>
+          <p id={suggestId} className={shared.note}>
             {vi.breakPlan.edit.suggestions}
           </p>
-          <ul ref={suggestRef} className={s.list} aria-labelledby={suggestId}>
+          <ul ref={suggestRef} className={shared.list} aria-labelledby={suggestId}>
             {suggestions.map((text, i) => (
               <li key={text}>
                 <Button
@@ -190,7 +191,7 @@ export function LeverTaskFields(props: {
           </div>
           <div aria-live="polite">
             {recurring && (
-              <p id={recurringId} className={s.note}>
+              <p id={recurringId} className={shared.note}>
                 {t.recurring}
               </p>
             )}
@@ -203,7 +204,7 @@ export function LeverTaskFields(props: {
           </Button>
         </div>
       )}
-      {props.note && <p className={s.note}>{props.note}</p>}
+      {props.note && <p className={shared.note}>{props.note}</p>}
     </section>
   );
 }

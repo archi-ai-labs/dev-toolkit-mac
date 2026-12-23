@@ -1,3 +1,5 @@
+import { identityChips, outcomeQuestion } from './common';
+
 // UI strings for the "onboarding" area. Plain strings, or functions for interpolation.
 // Owned by the onboarding feature; every string must pass src/copy/copy.test.ts.
 // Shared words (Tiếp, Quay lại, Để sau, Giữ nguyên, rating labels, schedule labels) live in common.ts.
@@ -83,11 +85,6 @@ export const onboarding = {
     /** Toast when a line just typed moved by its time, while the caret stays where the user was. */
     moved: (label: string, after: string) => `Đã xếp “${label}” sau “${after}”`,
     deleted: (label: string) => `Đã xóa “${label}”`,
-    reanchorTitle: (n: number, label: string) =>
-      `Có ${n} thói quen đang gắn sau “${label}”. Chuyển sang gắn sau việc nào?`,
-    reanchorGroup: 'Chuyển sang gắn sau',
-    reanchorOther: 'Chọn việc khác',
-    reanchorConfirm: 'Chuyển và xóa',
   },
 
   editDay: {
@@ -104,17 +101,8 @@ export const onboarding = {
     placeholder: 'đọc sách',
     /** Accessible name of the n-th statement field (1-based); the visible prefix is "Tôi là người". */
     statementLabel: (n: number) => (n <= 1 ? 'Tôi là người' : `Tôi là người, câu thứ ${n}`),
-    chips: [
-      'đọc sách',
-      'giữ sức khỏe',
-      'ngủ đủ giấc',
-      'viết code cẩn thận',
-      'học điều mới mỗi ngày',
-      'dành thời gian cho gia đình',
-    ],
-    outcomeWarning:
-      'Câu này giống một kết quả muốn đạt hơn là một kiểu người. Thử viết về việc bạn sẽ làm đều đặn, ví dụ: “Tôi là người vận động mỗi ngày”.',
-    keepStatement: 'Giữ câu này',
+    chips: identityChips,
+    ...outcomeQuestion,
     addOutcome: 'Thêm kết quả mong muốn',
     outcomeLabel: 'Kết quả mong muốn',
     outcomePlaceholder: 'giảm 5 kg trước Tết',

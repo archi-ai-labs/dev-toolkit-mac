@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { paths, useNav } from '../../app/routes';
 import { formatMin, scheduleLabel, weekdayList } from '../../copy/format';
-import { lowerFirst, reasonLine } from '../../copy/sentences';
+import { clause, lowerFirst, reasonLine } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { anchorEnd, anchorLocation, dayStacks, sameRef, stackTail } from '../../domain/anchors';
 import { updateEntry } from '../../domain/commands';
@@ -15,8 +15,9 @@ import { useAnchorCandidates } from '../../store/selectors';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Field, Segmented, TextInput, TimeInput } from '../../ui/Field';
-import { clause, describedBy, missingText } from './helpers';
+import { describedBy, missingText } from './helpers';
 import { Prompt, SentenceCard, WizardScreen, type StepFrame } from './parts';
+import shared from './shared.module.css';
 import s from './Wizard.module.css';
 
 type RowKind = 'ranked' | 'override' | 'unavailable';
@@ -232,7 +233,7 @@ export function StepAnchor({ frame }: { frame: StepFrame }) {
           ))}
         </Prompt>
       )}
-      {chainNote && <p className={s.note}>{chainNote}</p>}
+      {chainNote && <p className={shared.note}>{chainNote}</p>}
     </>
   );
   const hasUnder = !!(editing || interruption || chainNote);
@@ -257,9 +258,9 @@ export function StepAnchor({ frame }: { frame: StepFrame }) {
   const picker = (
     <div ref={pickerRef}>
       {rows.best.length > 0 ? (
-        <fieldset className={s.group}>
-          <legend className={s.legend}>{rushedRef ? t.bestRushed : t.best}</legend>
-          <ul className={s.list}>{rows.best.map(renderRow)}</ul>
+        <fieldset className={cx(shared.group, s.group)}>
+          <legend className={shared.legend}>{rushedRef ? t.bestRushed : t.best}</legend>
+          <ul className={shared.list}>{rows.best.map(renderRow)}</ul>
         </fieldset>
       ) : (
         <div className={s.noEligible}>
@@ -270,9 +271,9 @@ export function StepAnchor({ frame }: { frame: StepFrame }) {
         </div>
       )}
       {rows.others.length > 0 && (
-        <fieldset className={s.group}>
-          <legend className={s.legend}>{t.others}</legend>
-          <ul className={s.list}>{rows.others.map(renderRow)}</ul>
+        <fieldset className={cx(shared.group, s.group)}>
+          <legend className={shared.legend}>{t.others}</legend>
+          <ul className={shared.list}>{rows.others.map(renderRow)}</ul>
         </fieldset>
       )}
     </div>
@@ -364,7 +365,7 @@ function AnchorFooter(props: {
       </div>
       {differs && anchorPlace && (
         <div className={s.footerNote}>
-          <p id={differsId} className={s.note}>
+          <p id={differsId} className={shared.note}>
             {t.locationDiffers(clause(location), anchorPlace)}
           </p>
           <Button variant="text" onClick={() => patchDraft({ location: anchorPlace })}>
@@ -460,7 +461,7 @@ function CandidateRow(props: {
       <li>
         <button
           type="button"
-          className={cx(s.row, s.dim)}
+          className={cx(shared.row, s.row, s.dim)}
           aria-expanded={props.whyOpen}
           aria-controls={`${id}-why`}
           onClick={props.onToggleWhy}
@@ -481,17 +482,17 @@ function CandidateRow(props: {
   const reason = row.kind === 'override' ? t.notOn(weekdayList(c.gap)) : reasonLine(c);
   return (
     <li>
-      <label className={cx(s.row, row.kind === 'override' && s.dim)}>
+      <label className={cx(shared.row, s.row, row.kind === 'override' && s.dim)}>
         <input
           type="radio"
-          className={s.radio}
+          className={shared.radio}
           name={props.name}
           checked={props.checked}
           onChange={props.onSelect}
           aria-labelledby={time ? `${id}-time ${id}-label` : `${id}-label`}
           aria-describedby={describedBy(reason && `${id}-reason`, props.describedBy)}
         />
-        <span className={s.dot} aria-hidden="true" />
+        <span className={shared.dot} aria-hidden="true" />
         {timeEl}
         <span className={s.rowText}>
           {labelEl}

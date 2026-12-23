@@ -1,11 +1,13 @@
 import { useId, useRef } from 'react';
+import { cleanStatement } from '../../copy/format';
+import { clause } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { draftStatement, validateStep } from '../../domain/draft';
 import { DAILY } from '../../domain/schedule';
 import { patchDraft } from '../../store/draftStore';
 import { Button } from '../../ui/Button';
 import { ChipRow, Field, ScheduleField, TextInput } from '../../ui/Field';
-import { clause, cleanStatement, describedBy, missingText, useDeferredWarning } from './helpers';
+import { describedBy, missingText, useDeferredWarning } from './helpers';
 import { PartsLine, Prompt, WizardScreen, type StepFrame } from './parts';
 import { replacementFor } from './replacement';
 import s from './Wizard.module.css';
@@ -28,12 +30,6 @@ export function StepBehavior({ frame }: { frame: StepFrame }) {
   const v = validateStep('behavior', draft, data, today);
   const warning = useDeferredWarning(v.warning?.code, inputRef);
   const missing = missingText(v.missing);
-
-  const rewrite = () => {
-    warning.hide();
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  };
 
   const onNext = () => {
     if (warning.pass()) frame.next();
@@ -85,7 +81,7 @@ export function StepBehavior({ frame }: { frame: StepFrame }) {
           />
         )}
         <Prompt id={warningId} text={warning.visible ? t.outcomeWarning : null}>
-          <Button variant="text" onClick={rewrite}>
+          <Button variant="text" onClick={warning.rewrite}>
             {vi.common.rewrite}
           </Button>
           <Button variant="text" onClick={warning.keep}>

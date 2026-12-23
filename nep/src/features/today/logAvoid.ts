@@ -4,8 +4,9 @@ import { isDomainError } from '../../domain/errors';
 import type { AppData, Id, PlanRow, Settings } from '../../domain/types';
 import { tap } from '../../platform/device';
 import { playCue } from '../../platform/sound';
-import { apply, revertUndo } from '../../store/appStore';
+import { apply } from '../../store/appStore';
 import { showToast } from '../../store/uiStore';
+import { undoAction } from '../habit/actions';
 import { atDailyCap, avoidToast, isDailyCapError } from './planLines';
 
 const t = vi.breakPlan.row;
@@ -29,7 +30,7 @@ export function logAvoid(row: PlanRow, data: AppData, settings: Settings): void 
   tap(settings.haptics);
   playCue('check', settings.sound);
   // The toast is the announcement: no extra live region (SPEC §13.5).
-  showToast({ text, actions: [{ label: vi.common.undo, onClick: () => revertUndo(), undo: true }] });
+  showToast({ text, actions: [undoAction()] });
 }
 
 /** The plan's identity statement when it names an active identity, for the "đúng với người …" toast. */

@@ -474,10 +474,10 @@ describe('T4 edit day', () => {
     renderAt('/edit-day', <ListPass mode="editDay" />);
     await user.click(screen.getByRole('button', { name: 'B' }));
     await user.click(screen.getByRole('button', { name: copy.common.remove }));
-    const dialog = screen.getByRole('dialog', { name: t.list.reanchorTitle(1, 'B') });
+    const dialog = screen.getByRole('dialog', { name: copy.today.reanchor.title(1, 'B') });
     // The suggested target is the previous entry, preselected.
     expect(within(dialog).getByRole('radio', { name: /A/ })).toBeChecked();
-    await user.click(within(dialog).getByRole('button', { name: t.list.reanchorConfirm }));
+    await user.click(within(dialog).getByRole('button', { name: copy.today.reanchor.confirm }));
     expect(data().entries[b.id]?.archivedAt).toBeDefined();
     expect(data().habits.h1?.anchor).toEqual({ type: 'entry', id: a.id });
     expect(useUIStore.getState().toast?.text).toBe(t.list.deleted('B'));
@@ -1035,8 +1035,8 @@ describe('T4 review fixes', () => {
     renderAt('/edit-day', <ListPass mode="editDay" />);
     await user.click(screen.getByRole('button', { name: 'B' }));
     await user.click(screen.getByRole('button', { name: copy.common.remove }));
-    const dialog = screen.getByRole('dialog', { name: t.list.reanchorTitle(1, 'B') });
-    await user.click(within(dialog).getByRole('button', { name: t.list.reanchorOther }));
+    const dialog = screen.getByRole('dialog', { name: copy.today.reanchor.title(1, 'B') });
+    await user.click(within(dialog).getByRole('button', { name: copy.today.reanchor.other }));
     expect(within(dialog).getByRole('radio', { name: /A/ })).toHaveFocus();
   });
 });

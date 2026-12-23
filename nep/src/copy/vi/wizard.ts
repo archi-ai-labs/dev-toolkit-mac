@@ -1,4 +1,5 @@
 import { placePhrase } from '../sentences';
+import { identityChips, outcomeQuestion } from './common';
 
 // UI strings for the "wizard" area. Plain strings, or functions for interpolation.
 // Owned by the wizard feature; every string must pass src/copy/copy.test.ts.
@@ -41,17 +42,8 @@ export const wizard = {
     option: (statement: string) => `Tôi là người ${statement}`,
     other: 'Tự viết câu khác…',
     placeholder: 'đọc sách',
-    chips: [
-      'đọc sách',
-      'giữ sức khỏe',
-      'ngủ đủ giấc',
-      'viết code cẩn thận',
-      'học điều mới mỗi ngày',
-      'dành thời gian cho gia đình',
-    ],
-    outcomeWarning:
-      'Câu này giống một kết quả muốn đạt hơn là một kiểu người. Thử viết về việc bạn sẽ làm đều đặn, ví dụ: “Tôi là người vận động mỗi ngày”.',
-    keepStatement: 'Giữ câu này',
+    chips: identityChips,
+    ...outcomeQuestion,
   },
 
   // ----- W-behavior -----

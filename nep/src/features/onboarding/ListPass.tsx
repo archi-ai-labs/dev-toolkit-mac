@@ -52,22 +52,23 @@ import { dayRel } from '../../domain/time';
 import type { AnchorRef, AppData, Id, Minute, ScorecardEntry } from '../../domain/types';
 import { prefersReducedMotion } from '../../platform/env';
 import { newId } from '../../platform/ids';
-import { apply, revertUndo, useAppStore } from '../../store/appStore';
+import { apply, useAppStore } from '../../store/appStore';
 import { useSortedEntries } from '../../store/selectors';
-import { dismissToast, showToast } from '../../store/uiStore';
+import { showToast } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { ChipRow, Field, TextInput } from '../../ui/Field';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Screen, StepHeader } from '../../ui/Layout';
 import { Sheet } from '../../ui/Overlay';
+import { undoAction } from '../habit/actions';
 import { IconGlyph } from '../scorecard/IconPicker';
+import { ReanchorDialog } from '../scorecard/ReanchorDialog';
 import { rerunBaseNow } from '../scorecard/rerun';
 import { DayStrip, RoomArt, type StripKey } from './art';
 import { chipByKey, chipGroups, chipsFor } from './chips';
 import { EntryEditor } from './EntryEditor';
 import { markRateOpenedFromList, useStepTo } from './flow';
-import { ReanchorDialog } from './ReanchorDialog';
 import { SAMPLE_ICONS, SAMPLE_KEYS, sampleDayInputs, type SampleKey } from './sampleDays';
 import s from './ListPass.module.css';
 
@@ -75,6 +76,15 @@ const MIN_LISTED = 3;
 /** The hours marked under the day strip. */
 const STRIP_HOURS = [12, 18];
 const FEW_LISTED = 8;
+
+const REANCHOR_LOOK = {
+  group: s.options,
+  option: s.option,
+  radio: s.radio,
+  time: s.time,
+  label: s.optionLabel,
+  more: s.moreOptions,
+};
 
 type BookendRole = 'wake' | 'sleep';
 
@@ -249,6 +259,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
   const [clockUnread, setClockUnread] = useState(false);
   const [flashId, setFlashId] = useState<Id | null>(null);
   const [reanchorId, setReanchorId] = useState<Id | null>(null);
+  const reanchorEntry = entries.find((e) => e.id === reanchorId);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const inputFocused = useRef(false);
@@ -472,19 +483,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
     moveCaretTo(last.id);
     setPrompt(null);
     collapse();
-    const toastId = showToast({
-      text,
-      actions: [
-        {
-          label: vi.common.undo,
-          onClick: () => {
-            revertUndo();
-            dismissToast(toastId);
-          },
-          undo: true,
-        },
-      ],
-    });
+    showToast({ text, actions: [undoAction()] });
   };
 
   const pickChip = (key: string) => {
@@ -631,19 +630,7 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
     setReanchorId(null);
     collapse();
     if (previous) pendingFocus.current = { id: previous.id, action: 'row' };
-    const toastId = showToast({
-      text,
-      actions: [
-        {
-          label: vi.common.undo,
-          onClick: () => {
-            revertUndo();
-            dismissToast(toastId);
-          },
-          undo: true,
-        },
-      ],
-    });
+    showToast({ text, actions: [undoAction()] });
   };
 
   const remove = (e: ScorecardEntry) => {
@@ -1046,11 +1033,13 @@ export function ListPass(props: { mode: 'onboarding' | 'editDay' | 'rerun' }) {
         </Sheet>
       )}
 
-      {reanchorId && (
+      {reanchorEntry && (
         <ReanchorDialog
-          entryId={reanchorId}
-          onConfirm={(to) => archive(reanchorId, to)}
-          onClose={() => setReanchorId(null)}
+          entry={reanchorEntry}
+          open
+          classes={REANCHOR_LOOK}
+          onConfirm={(to) => archive(reanchorEntry.id, to)}
+          onCancel={() => setReanchorId(null)}
         />
       )}
     </Screen>

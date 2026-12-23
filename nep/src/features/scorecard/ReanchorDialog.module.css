@@ -15,7 +15,8 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-.option input {
+
+.radio {
   flex: none;
   width: 20px;
   height: 20px;

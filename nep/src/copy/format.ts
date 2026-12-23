@@ -5,6 +5,11 @@ import { common } from './vi/common';
 // Display formatting. Strings exist only at the UI edge; domain works in Minute/DateKey.
 // copy/ imports only types from domain (architecture §2), so date keys are parsed locally.
 
+// People often type the whole sentence; the prefix is already on screen.
+const STATEMENT_PREFIX = new RegExp(`^${common.identityPrefix}\\s+`, 'iu');
+/** An identity statement without the "Tôi là người" the user may have typed. */
+export const cleanStatement = (raw: string): string => raw.normalize('NFC').trim().replace(STATEMENT_PREFIX, '').trim();
+
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /** Civil parts of a 'YYYY-MM-DD' key; the weekday is computed in UTC, so no DST shift applies. */

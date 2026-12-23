@@ -9,6 +9,7 @@ import { SectionHeading } from '../../ui/Layout';
 import { cueLineOf, earlierEntries } from './guards';
 import { PlanText } from './MoreFields';
 import { RadioRow } from './WhoFields';
+import shared from '../wizard/shared.module.css';
 import s from './wizard.module.css';
 
 const FEELINGS: readonly BreakFeeling[] = ['tired', 'bored', 'stressed', 'anxious', 'lonely', 'neutral'];
@@ -93,7 +94,7 @@ export function CueFields(props: {
           {changing && (
             <fieldset
               id={`${ids}-list`}
-              className={s.group}
+              className={shared.group}
               onKeyDown={(e) => {
                 if (ARROWS.has(e.key)) arrowing.current = true;
                 // Space on an unchecked radio selects it (and closes) on its own; on the checked one
@@ -111,8 +112,8 @@ export function CueFields(props: {
                 arrowing.current = false;
               }}
             >
-              <legend className={s.legend}>{t.listLabel}</legend>
-              <ul className={s.list}>
+              <legend className={shared.legend}>{t.listLabel}</legend>
+              <ul className={shared.list}>
                 {earlier.map((e) => (
                   <li key={e.id}>
                     <RadioRow

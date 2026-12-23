@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { paths, useNav } from '../../app/routes';
-import { scheduleLabel } from '../../copy/format';
-import { lowerFirst } from '../../copy/sentences';
+import { cleanStatement, scheduleLabel } from '../../copy/format';
+import { clause, lowerFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { anchorLabel, chainRoot } from '../../domain/anchors';
 import { cleanLaws, draftStartDate, draftStatement, oneAtATimeNudge, validateStep } from '../../domain/draft';
@@ -11,10 +11,11 @@ import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Icon } from '../../ui/Icon';
 import { LeversFields } from './LeversFields';
-import { clause, cleanStatement, missingText, planFor } from './helpers';
+import { missingText, planFor } from './helpers';
 import { WizardScreen, type StepFrame } from './parts';
 import { replacementFor } from './replacement';
 import rs from './replacement.module.css';
+import shared from './shared.module.css';
 import s from './Wizard.module.css';
 
 /** The newest habit is "last week" from this many days on, "a few days ago" before. */
@@ -45,7 +46,7 @@ export function StepReview({ frame }: { frame: StepFrame }) {
   const [open, setOpen] = useState(() => Object.keys(cleanLaws(draft.laws)).length > 0);
 
   const footer = (
-    <div className={s.actions}>
+    <div className={shared.actions}>
       <Button missing={missing} onClick={frame.next}>
         {t.start}
       </Button>
@@ -57,7 +58,7 @@ export function StepReview({ frame }: { frame: StepFrame }) {
 
   return (
     <WizardScreen title={t.title} header={frame.header} footer={footer}>
-      <div className={s.card}>
+      <div className={shared.card}>
         {statement && <p className={s.cardMeta}>{t.votesFor(statement)}</p>}
         <p className={s.cardSentence}>{planFor(draft, data, today)}</p>
         {behavior && <p className={s.cardLine}>{t.later(behavior)}</p>}
@@ -68,13 +69,13 @@ export function StepReview({ frame }: { frame: StepFrame }) {
 
       <button
         type="button"
-        className={s.disclosure}
+        className={shared.disclosure}
         aria-expanded={open}
         aria-controls={leversId}
         onClick={() => setOpen((o) => !o)}
       >
         <span>{t.levers}</span>
-        <span className={cx(s.chevron, open && s.chevronOpen)}>
+        <span className={cx(shared.chevron, open && shared.chevronOpen)}>
           <Icon name="chevron" size={20} />
         </span>
       </button>
@@ -82,7 +83,7 @@ export function StepReview({ frame }: { frame: StepFrame }) {
         {open && (
           <div className={s.levers}>
             <div className={s.leversHead}>
-              <p className={s.note}>{t.leversSub}</p>
+              <p className={shared.note}>{t.leversSub}</p>
               <Button variant="text" onClick={() => go(paths.aboutCard('don-bay'))}>
                 {vi.common.why}
               </Button>
@@ -98,7 +99,7 @@ export function StepReview({ frame }: { frame: StepFrame }) {
       </div>
 
       {nudge.show && (
-        <p className={s.pacing}>{nudge.daysAgo >= LAST_WEEK_DAYS ? t.pacingLastWeek : t.pacingDaysAgo}</p>
+        <p className={shared.pacing}>{nudge.daysAgo >= LAST_WEEK_DAYS ? t.pacingLastWeek : t.pacingDaysAgo}</p>
       )}
     </WizardScreen>
   );

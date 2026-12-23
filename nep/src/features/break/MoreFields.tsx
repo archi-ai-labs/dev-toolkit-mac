@@ -5,6 +5,7 @@ import { cx } from '../../ui/cx';
 import { Field, TextInput } from '../../ui/Field';
 import { Icon } from '../../ui/Icon';
 import { SectionHeading } from '../../ui/Layout';
+import shared from '../wizard/shared.module.css';
 import s from './wizard.module.css';
 
 // Text fields shared by the plan wizard (live: the draft follows every keystroke) and B2 (`commit`:
@@ -187,20 +188,20 @@ export function MoreFields(props: {
     <>
       <button
         type="button"
-        className={s.disclosure}
+        className={shared.disclosure}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
       >
         <span>{t.more}</span>
-        <span className={cx(s.chevron, open && s.chevronOpen)}>
+        <span className={cx(shared.chevron, open && shared.chevronOpen)}>
           <Icon name="chevron" size={20} />
         </span>
       </button>
       <div id={panelId} hidden={!open}>
         {open && (
           <div className={s.more}>
-            <p className={s.note}>{t.moreSub}</p>
+            <p className={shared.note}>{t.moreSub}</p>
             <section className={s.stack}>
               <SectionHeading>{vi.breakPlan.leverNames.attract}</SectionHeading>
               <AttractFields value={props.unattractive} onChange={props.onUnattractive} />
