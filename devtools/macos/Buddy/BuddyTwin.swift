@@ -295,7 +295,7 @@ import ScreenCaptureKit
             guard let (pid, window, _) = owner(at: p) else { throw nothing }
             pointerAt = p
             guard let e = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: Int32(dy), wheel2: Int32(dx), wheel3: 0) else { throw AgentProblem(text: "scroll") }
-            e.location = p; e.flags = Self.flags(mods)
+            e.location = p; e.flags = MacHands.flags(mods)
             Self.send(e, to: pid, window: window)
         case .type(let text):
             guard let pid = keyPid() else { throw nothing }
@@ -318,7 +318,7 @@ import ScreenCaptureKit
             }
         case .key(let k, let times):
             guard let pid = keyPid() else { throw nothing }
-            for _ in 0..<times { try Task.checkCancellation(); try keyPress(k.code, Self.flags(k.mods), pid); try await Task.sleep(for: .milliseconds(25)) }
+            for _ in 0..<times { try Task.checkCancellation(); try keyPress(k.code, MacHands.flags(k.mods), pid); try await Task.sleep(for: .milliseconds(25)) }
         case .look, .wait, .openApp: break
         }
         try await Task.sleep(for: .milliseconds(450))   // let the app show the result before the next picture
@@ -376,15 +376,6 @@ import ScreenCaptureKit
         else { try? Data(text.utf8).write(to: file) }
     }
 
-    private static func flags(_ m: Set<KeyChord.Mod>) -> CGEventFlags {
-        var f = CGEventFlags()
-        if m.contains(.command) { f.insert(.maskCommand) }
-        if m.contains(.shift) { f.insert(.maskShift) }
-        if m.contains(.option) { f.insert(.maskAlternate) }
-        if m.contains(.control) { f.insert(.maskControl) }
-        return f
-    }
-
     /// The only place in Twin that sends an event: to one app, never to the whole system, and each one carries our mark.
     private static func send(_ e: CGEvent, to pid: pid_t, window: CGWindowID? = nil) {
         if let window {
@@ -398,7 +389,7 @@ import ScreenCaptureKit
     private func mouse(_ type: CGEventType, _ p: CGPoint, _ b: AgentAction.Button, clicks: Int, _ mods: Set<KeyChord.Mod>, _ pid: pid_t, _ window: CGWindowID) throws {
         guard let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: b == .left ? .left : .right) else { throw AgentProblem(text: "mouse") }
         if clicks > 0 { e.setIntegerValueField(.mouseEventClickState, value: Int64(clicks)) }
-        e.flags = Self.flags(mods)
+        e.flags = MacHands.flags(mods)
         Self.send(e, to: pid, window: window)
     }
 

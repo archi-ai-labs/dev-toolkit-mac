@@ -81,35 +81,13 @@ import UniformTypeIdentifiers
     }
 }
 
-/// Takes the keyboard without making Dev Buddy the active app; Escape closes it.
-final class MessagesPanel: NSPanel {
-    /// The AI chat's size: the two are tabs of one window.
-    static let size = ChatPanel.size
-    var onEscape: () -> Void = {}
-    init() {
-        super.init(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        isFloatingPanel = true
-        level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        backgroundColor = .clear
-        isOpaque = false
-        hasShadow = true
-        hidesOnDeactivate = false
-        canHide = false
-        isReleasedWhenClosed = false
-        title = L("Messages", "Tin nhắn")
-    }
-    override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { onEscape() }
-}
-
 @MainActor final class BuddyMessages {
     private weak var company: BuddyCompany?
     private let hub: ShareHub
     weak var share: BuddyShare?
     weak var calls: BuddyCalls?
     let model = MessagesModel()
-    private var window: MessagesPanel?
+    private var window: ChatPanel?
     private var gate = ShareChatGate()
     private var scanning: Task<Void, Never>?, rescan: Timer?, retry: Timer?, flushing = false
     /// When each Mac was last shown as a small sign beside the buddy: once a minute at most.
@@ -149,7 +127,7 @@ final class MessagesPanel: NSPanel {
     /// Opens the list, or one conversation. `focus`: takes the keyboard, for typing at once.
     func open(_ thread: String? = nil, focus: Bool = true) {
         if window == nil {
-            let w = MessagesPanel()
+            let w = ChatPanel(title: L("Messages", "Tin nhắn"))
             w.contentView = ChatHost(rootView: MessagesView(m: model))
             w.onEscape = { [weak self] in self?.close() }
             window = w
@@ -291,7 +269,7 @@ final class MessagesPanel: NSPanel {
     /// Files dropped on the window, or picked: they go to the open conversation's Mac.
     func drop(_ urls: [URL]) {
         guard let id = model.current, let share else { return }
-        guard let to = reach(id) else { return say(L("Can't send", "Chưa gửi được"), Self.away(peer(id)?.name ?? "")) }
+        guard let to = reach(id) else { company?.say(L("Can't send", "Chưa gửi được"), Self.away(peer(id)?.name ?? "")); return }
         share.send(urls, to: to)
     }
 
@@ -458,10 +436,6 @@ final class MessagesPanel: NSPanel {
         company?.sign(name + ": " + String(text.replacingOccurrences(of: "\n", with: " ").prefix(40)), icon: "bubble.left.fill") { [weak self] in self?.open(p.id) }
     }
 
-    private func say(_ title: String, _ detail: String) {
-        company?.answer(BuddyNotice(topic: nil, title: title, detail: detail, button: "", place: .none, cue: .dropped))
-    }
-
     private func save() { try? model.log.save(); model.bytes = ShareChatLog.size() }
 
     private static func away(_ name: String) -> String {
@@ -472,7 +446,7 @@ final class MessagesPanel: NSPanel {
     private static func why(_ e: Error, _ name: String) -> String {
         switch e as? ShareError {
         case .declined: L("\(name) did not take messages from this Mac.", "\(name) không nhận tin nhắn từ máy này.")
-        case .refused: L("Another Mac answered in place of \(name), so nothing was sent.", "Một máy khác trả lời thay cho \(name) nên không gửi gì.")
+        case .refused: CallWords.other(name)
         case .garbled: L("\(name) has an older Dev Buddy without messages.", "Dev Buddy bên \(name) là bản cũ, chưa có tin nhắn.")
         default: away(name)
         }
@@ -498,7 +472,7 @@ struct MessagesView: View {
             if let r = m.request { request(r) }
             else if m.current != nil { conversation } else { list }
         }
-        .frame(width: MessagesPanel.size.width, height: MessagesPanel.size.height)
+        .frame(width: ChatPanel.size.width, height: ChatPanel.size.height)
         .font(.system(size: 13))
         .foregroundStyle(Tone.ink)
         .buddyHints()
@@ -581,7 +555,7 @@ struct MessagesView: View {
             Rectangle().fill(Tone.line).frame(height: 1)
             HStack(spacing: 6) {
                 Image(systemName: "internaldrive").font(.system(size: 11)).foregroundStyle(Tone.quiet).accessibilityHidden(true)
-                Text(ByteCountFormatter.string(fromByteCount: m.bytes, countStyle: .file) + " · " + L("kept 7 days", "lưu 7 ngày"))
+                Text(BuddyStorage.bytes(m.bytes) + " · " + L("kept 7 days", "lưu 7 ngày"))
                     .font(.system(size: 11)).foregroundStyle(Tone.quiet).monospacedDigit()
                 Spacer(minLength: 0)
             }
@@ -921,7 +895,7 @@ struct MessagesView: View {
                             .resizable().frame(width: 24, height: 24).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(f).lineLimit(1).truncationMode(.middle)
-                            Text(ByteCountFormatter.string(fromByteCount: n.size ?? 0, countStyle: .file) + (n.mine ? "" : " · Downloads"))
+                            Text(BuddyStorage.bytes(n.size ?? 0) + (n.mine ? "" : " · Downloads"))
                                 .font(.system(size: 11)).opacity(0.75)
                         }
                     }

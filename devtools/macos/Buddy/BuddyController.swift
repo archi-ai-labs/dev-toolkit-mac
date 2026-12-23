@@ -61,7 +61,6 @@ enum BuddySettings {
     static var news: Bool { get { d.object(forKey: "buddy.news") as? Bool ?? true } set { d.set(newValue, forKey: "buddy.news") } }
     static var topics: Set<NewsTopic> { get { NewsTopic.read(d.stringArray(forKey: "buddy.news.topics")) } set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.news.topics") } }
     static let toldKey = "buddy.news.told"
-    /// How lively it is: what it does unasked (BuddyEnergy.swift).
     /// The focus length used last, offered first next time.
     static var focusMinutes: Int { get { let m = d.integer(forKey: "buddy.focus.minutes"); return (1...180).contains(m) ? m : 25 } set { d.set(newValue, forKey: "buddy.focus.minutes") } }
     static let focusLengths = [15, 25, 45, 60]
@@ -72,6 +71,7 @@ enum BuddySettings {
         m == 0 ? L("until tomorrow morning", "tới sáng mai") : m < 60 ? L("\(m) min", "\(m) phút") : L("\(m / 60) h", "\(m / 60) giờ")
     }
     static func quietEnd(_ m: Int) -> Date { m == 0 ? BuddyManners.tomorrowMorning(Date()) : Date().addingTimeInterval(Double(m) * 60) }
+    /// How lively it is: what it does unasked (BuddyEnergy.swift).
     static var energy: BuddyEnergy { get { d.string(forKey: "buddy.energy").flatMap(BuddyEnergy.init) ?? .standard } set { d.set(newValue.rawValue, forKey: "buddy.energy") } }
     /// Ports whose server going up or down it mentions.
     static var ports: [Int] {
@@ -234,6 +234,7 @@ enum BuddySettings {
 
     init(voice: BuddyVoice? = nil) {
         self.voice = voice ?? BuddyVoice()
+        self.voice.allowed = Permissions.allowed
         Effort.now = effort
         if BuddySettings.keepChat, let s = SavedChat.load(SavedChat.place) { restore(s) }
         self.voice.onStart = { [weak self] in
@@ -537,13 +538,7 @@ enum BuddySettings {
                 switch provider.read(line: line) {
                 case nil: continue
                 case .text(let t)?:
-                    answer += t
-                    // About 15 times a second is as fast as anyone reads; the rest would only redraw. Commands stay hidden.
-                    let now = ProcessInfo.processInfo.systemUptime
-                    if let at { if now - shownAt > 0.066 { lines[at].text = BuddyMarks.split(answer).shown; shownAt = now } } else {
-                        let words = BuddyMarks.split(answer).shown
-                        if !words.isEmpty { say(.buddy, words); at = lines.count - 1; onMood(.talking, nil) }
-                    }
+                    answer += t; stream(answer, &at, &shownAt)
                 case .end(let n)?: note = n; break reading
                 case .failed(let n)?: note = n; bad = true; break reading
                 }
@@ -559,6 +554,16 @@ enum BuddySettings {
         if !bad, !answer.isEmpty { turns = Array((asked + [ChatTurn(role: .assistant, text: answer, here: here)]).suffix(Self.keptTurns)) }
         if answer.isEmpty, note == nil { note = L("No answer came back. Try again.", "Không có câu trả lời. Hãy thử lại.") }
         end(note, flash: bad ? .worried : nil, missed: bad || answer.isEmpty ? text : nil)
+    }
+
+    /// The answer so far, on its line; the line begins with the first words there are to show.
+    private func stream(_ answer: String, _ at: inout Int?, _ shownAt: inout Double) {
+        // About 15 times a second is as fast as anyone reads; the rest would only redraw. Commands stay hidden.
+        let now = ProcessInfo.processInfo.systemUptime
+        if let at { if now - shownAt > 0.066 { lines[at].text = BuddyMarks.split(answer).shown; shownAt = now } } else {
+            let words = BuddyMarks.split(answer).shown
+            if !words.isEmpty { say(.buddy, words); at = lines.count - 1; onMood(.talking, nil) }
+        }
     }
 
     /// The whole answer, on its line: the words without their commands, and under them what the commands stand for.
@@ -588,12 +593,7 @@ enum BuddySettings {
                     switch p.read(line: line) {
                     case nil: continue
                     case .text(let t)?:
-                        answer += t
-                        let now = ProcessInfo.processInfo.systemUptime
-                        if let at { if now - shownAt > 0.066 { lines[at].text = BuddyMarks.split(answer).shown; shownAt = now } } else {
-                            let words = BuddyMarks.split(answer).shown
-                            if !words.isEmpty { say(.buddy, words); at = lines.count - 1; onMood(.talking, nil) }
-                        }
+                        answer += t; stream(answer, &at, &shownAt)
                     case .end(let n)?: note = n; break reading
                     case .failed(let n)?: note = n; bad = true; break reading
                     }
@@ -1234,7 +1234,7 @@ enum BuddySettings {
             switch round.next(s) {
             case .answer: break rounds
             case .refused: note = L("Claude declined to answer this.", "Claude từ chối trả lời câu này."); break rounds
-            case .cut: note = L("The answer was cut off because it got too long.", "Câu trả lời bị cắt vì quá dài."); break rounds
+            case .cut: note = ChatProviders.cutOff; break rounds
             case .stopped(let why): note = why; bad = true; break rounds
             case .look:
                 // Something to do, not a question: no lookups, the plan comes next.
@@ -1517,7 +1517,6 @@ final class SavedMemory: AgentMemory {
         return nil
     }
 
-    /// False while an answer or a task is under way.
     /// A row's button in Settings › Experimental › AI: use it, sign in to the tool, or set it up in the chat.
     func settings(ai act: String, _ id: String) -> Bool {
         guard let c = Connection.all.first(where: { $0.id == id }) else { return false }
@@ -1533,6 +1532,7 @@ final class SavedMemory: AgentMemory {
         default: return false
         }
     }
+    /// False while an answer or a task is under way.
     func set(model pick: String) -> Bool {
         if let chat { guard chat.free else { return false }; chat.choose(provider: pick) } else { BuddySettings.provider = ChatProviders.find(pick).pick }
         onChange()
@@ -1746,7 +1746,7 @@ final class SavedMemory: AgentMemory {
         if share?.messages.visible == true { share?.messages.close() }
         guard let chat else { return }
         if talk == nil {
-            let t = ChatPanel()
+            let t = ChatPanel(title: L("Buddy", "Bạn nhỏ"))
             t.appearance = BuddyTheme.now.appearance
             t.contentView = chatView(chat)
             t.onEscape = { [weak self] in if self?.chat?.picker != nil { self?.chat?.picker = nil } else { self?.closeChat() } }

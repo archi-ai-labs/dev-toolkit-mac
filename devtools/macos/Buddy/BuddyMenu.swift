@@ -86,19 +86,18 @@ struct MenuHead {
 
     /// Every page at once, for typing a few letters of anything.
     private var found: [MenuSection] {
-        let q = Self.fold(query)
+        let q = Fold.plain(query)
         var seen = Set<String>(), hits: [MenuEntry] = []
         for p in MenuPage.allCases {
             for e in build(p).flatMap(\.entries) where !seen.contains(e.id) {
                 seen.insert(e.id)
                 var e = e
                 if p != .main { e.title = p.title + " › " + e.title }
-                if Self.fold(e.title + " " + (e.detail ?? "")).contains(q) { hits.append(e) }
+                if Fold.plain(e.title + " " + (e.detail ?? "")).contains(q) { hits.append(e) }
             }
         }
         return [MenuSection(id: "found", entries: hits)]
     }
-    static func fold(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "đ", with: "d") }
 
     var flat: [MenuEntry] { shown.flatMap(\.entries).filter(\.enabled) }
 

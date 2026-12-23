@@ -3,7 +3,7 @@ import SwiftUI
 
 // The two small windows that keep the buddy company: the strip of numbers and the speech bubble.
 
-/// Never takes the keyboard, follows the buddy to every Space, stays out of screen captures.
+/// Never takes the keyboard, follows the buddy to every Space.
 final class BesidePanel<Content: View>: NSPanel {
     /// Buttons answer the first click although Dev Buddy is not the active app.
     private final class Host: NSHostingView<Content> {
