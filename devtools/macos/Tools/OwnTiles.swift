@@ -1,8 +1,8 @@
 import AppKit
 
-/// Personal › My corner and the small Dev Buddy tile of the Overview: what the page asks for, and only while it shows them.
-/// `use` every few seconds, `page` when it opens and once a minute.
-enum CornerPage {
+/// The Overview's tiles about Dev Buddy itself and about the day: what the page asks for, and only while it shows them.
+/// `use` every few seconds, `page` when the Overview opens and once a minute.
+enum OwnTiles {
     private static let queue = DispatchQueue(label: "devtools.use", qos: .utility)
     nonisolated(unsafe) private static var meter = UseMeter(), disk: (at: Double, app: Int64, now: Int64)?
     /// Walking the data folders takes a moment, and their size changes slowly.
@@ -25,11 +25,11 @@ enum CornerPage {
         }
     }
 
-    /// `have`: the look whose pictures the page already holds.
-    @MainActor static func page(have: String?, outside: BuddyOutside?, _ done: @escaping ([String: Any]) -> Void) {
+    /// `faces`: the look whose pictures the page already holds, "" for none; nil when no tile draws them.
+    @MainActor static func page(faces have: String?, outside: BuddyOutside?, _ done: @escaping ([String: Any]) -> Void) {
         let look = BuddySettings.look, key = "\(look.character.rawValue) \(look.tint)"
-        var out: [String: Any] = ["look": key, "sky": sky(outside)]
-        if have != key { out["faces"] = faces(look) }
+        var out: [String: Any] = ["sky": sky(outside)]
+        if let have, have != key { out["faces"] = faces(look).merging(["look": key]) { $1 } }
         DispatchQueue.global(qos: .userInitiated).async {
             let now = Date()
             out["ai"] = AISpend.shared.page()
@@ -39,9 +39,9 @@ enum CornerPage {
         }
     }
 
-    /// The person's own buddy: well, under load, resting while NOW is off, and bored on an empty page.
+    /// The person's own buddy: well, under load, and resting while NOW is off.
     @MainActor private static func faces(_ look: BuddyLook) -> [String: String] {
-        let moods: [(String, Mood, Double)] = [("ok", .happy, 0), ("high", .worried, 0.4), ("off", .sleepy, 0.5), ("empty", .bored, 0)]
+        let moods: [(String, Mood, Double)] = [("ok", .happy, 0), ("high", .worried, 0.4), ("off", .sleepy, 0.5)]
         return Dictionary(uniqueKeysWithValues: moods.compactMap { name, mood, beat in
             guard let p = BuddyArt.portrait(look, mood, beat: beat, scale: 1.3), let png = NSBitmapImageRep(cgImage: p).representation(using: .png, properties: [:]) else { return nil }
             return (name, "data:image/png;base64," + png.base64EncodedString())
