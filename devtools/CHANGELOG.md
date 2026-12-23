@@ -25,7 +25,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with your voice, and lets you turn it off or hang up.
 - Pings, calls and missed calls stay in the conversation for 7 days, like messages.
 - **Character library**, a page beside the Vault: a library of prompts, each with a name, a job, a personality and
-  the prompt itself. **Copy prompt** gives the whole text for any AI. A project coordinator is there to start with.
+  the prompt itself. **Copy prompt** gives the whole text for any AI. Three are there to start with: a project coordinator, a security
+  reviewer (holes an attacker could really use, fixed at the least cost to users) and a performance engineer (measures
+  first, then proposes what shortens the response time).
 - Public items in the Vault take long text: the box has many lines, and a long value opens in full.
 - **Overview shows the day as a scene**: what needs you first, and today's habits along the sun's path.
   Every tile now has its own small picture beside the number, and the chip's temperature is easy to read.
