@@ -182,7 +182,7 @@ for was in [IdleTime.seconds(600), .text("600"), .notSet, .never, .text("0")] {
     check(f.savedAtWrite.allSatisfy { $0?.idleTime == was }, "on disk before the lock stops: \(was)")
     let again = remoteOn(w)
     check(again.saved?.idleTime == was && again.lock == .fine && f.value == .never, "second Remote keeps \(was)")
-    check(normalOn(w) == (nil, .fine) && f.value == was && w.store.load() == nil, "Normal puts back \(was)")
+    check(normalOn(w) == (nil, was.isNever ? .fine : .lockOnce) && f.value == was && w.store.load() == nil, "Normal puts back \(was)")
 }
 
 // A cancelled prompt or a failed root step changes nothing, on the way in and on the way out.
@@ -199,7 +199,7 @@ for bad in [RootOutcome.cancelled, .failed("pmset")] {
 do {
     let (f, w) = setup(.notSet)
     _ = remoteOn(w); f.value = .seconds(300)
-    check(normalOn(w) == (nil, .fine) && f.value == .seconds(300), "the user's own time stays")
+    check(normalOn(w) == (nil, .lockOnce) && f.value == .seconds(300), "the user's own time stays")
 }
 do {
     let (f, w) = setup(.notSet)
@@ -226,7 +226,7 @@ do {
     let r = normalOn(w)
     check(r.lock == .notRestored && r.saved?.idleTime == .seconds(600) && w.store.load() == r.saved, "not put back: the value stays saved")
     f.works = true
-    check(normalOn(w) == (nil, .fine) && f.value == .seconds(600), "Normal again puts it back")
+    check(normalOn(w) == (nil, .lockOnce) && f.value == .seconds(600), "Normal again puts it back")
 }
 
 // A file from before this existed: decodes, keeps its values, and says "never recorded" rather than "not set".
@@ -244,7 +244,7 @@ for button in [false, true] {
         let r = w.stopLock(existing: old)
         var rest = r.saved; rest.idleTime = nil
         check(r.lock == .fine && r.saved.idleTime == .notSet && rest == old && f.value == .never && w.store.load() == r.saved, "the button stops the lock, rest kept")
-        check(normalOn(w) == (nil, .fine) && f.value == .notSet, "and Normal puts it back")
+        check(normalOn(w) == (nil, .lockOnce) && f.value == .notSet, "and Normal puts it back")
     } else {
         check(remoteOn(w, stopLock: false).saved == old && f.writes.isEmpty, "Eco on an old file: lock untouched, still not recorded")
         check(normalOn(w) == (nil, .fine) && f.writes.isEmpty, "Normal from an old file leaves the preference alone")

@@ -64,7 +64,7 @@ extension IdlePreference {
 
 final class WorkMode {
     static let shared = WorkMode()
-    static let ecoKey = "workModeEco", targetKey = "workModeDisplay", customKey = "workModeCustom"
+    static let ecoKey = "workModeEco", targetKey = "workModeDisplay", customKey = "workModeCustom", lockBackKey = "workModeLockBackAt"
     /// For the other Mac: it needs AWDL off too, or its Wi-Fi keeps leaving the channel.
     static let otherMacCommand = "sudo ifconfig awdl0 down"
 
@@ -99,14 +99,31 @@ final class WorkMode {
     private(set) var note: String?
     /// The note says something failed (red on the page), not just what happened.
     private(set) var noteError = false
+    /// When Normal put the automatic lock back; it works again after the next unlock or restart. Kept over a relaunch.
+    private var lockBackAt: Date? {
+        get { UserDefaults.standard.object(forKey: Self.lockBackKey) as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: Self.lockBackKey) }
+    }
+    var lockOnce: Bool { !isRemote && lockBackAt != nil }
     var onChange: () -> Void = {}
     private var timer: Timer?
 
     private init() { saved = store.load() }
 
     func start() {
+        if let at = lockBackAt, let boot = Self.bootTime(), boot > at { lockBackAt = nil }
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.lockBackAt != nil else { return }
+            self.lockBackAt = nil; self.onChange()
+        }
         refresh()
         watch()
+    }
+
+    private static func bootTime() -> Date? {
+        var t = timeval(), size = MemoryLayout<timeval>.stride
+        guard sysctlbyname("kern.boottime", &t, &size, nil, 0) == 0 else { return nil }
+        return Date(timeIntervalSince1970: Double(t.tv_sec))
     }
 
     // MARK: Readings (no root)
@@ -224,6 +241,7 @@ final class WorkMode {
                         self.custom = custom
                         let done = self.switcher.remote(after: outcome, existing: existing, before: before, eco: eco, stopLock: stopLock)
                         self.saved = done.saved
+                        self.lockBackAt = nil
                         self.note = target.flatMap { self.showRemote($0) }
                         self.say(done.lock)
                     } else {
@@ -243,6 +261,7 @@ final class WorkMode {
     private func say(_ lock: WorkSwitch.Lock) {
         switch lock {
         case .fine: return
+        case .lockOnce: lockBackAt = Date(); return   // the card and the menu say it until the next unlock
         case .notStopped: note = L("Automatic lock could not be turned off: this Mac may still lock by itself.",
                                    "Chưa tắt được tự khoá: máy vẫn có thể tự khoá.")
         case .notRestored: note = L("Automatic lock is still off. Choose Normal again, or set it in System Settings › Lock Screen.",
@@ -329,7 +348,7 @@ final class WorkMode {
         // Remote runs at 60 Hz (half the redraws of 120), so the list holds the 60 Hz modes; the saved target always stays.
         choices = choices.filter { $0.hz == 60 || $0.id == target }
         var s: [String: Any] = [
-            "mode": mode, "remote": isRemote, "busy": busy, "eco": eco, "target": target, "awdlBack": awdlBack,
+            "mode": mode, "remote": isRemote, "busy": busy, "eco": eco, "target": target, "awdlBack": awdlBack, "lockOnce": lockOnce,
             "choices": choices.map { ["id": $0.id, "label": $0.label] }, "command": Self.otherMacCommand,
         ]
         if let r = reading {
