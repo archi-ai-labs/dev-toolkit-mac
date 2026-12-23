@@ -48,6 +48,8 @@ suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/T
 
 # CPU/RAM (Stats/, merged from MiniStats).
 suite "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here/Tests/main.swift"
+# The item in the menu bar (Stats/MenuBarLook.swift, StatusImage.swift): what is kept, and every look drawn off screen.
+suite "$tmp/run-menubar-tests" -- -target $app_target "$here/Lang.swift" "$here"/Now/NowBadge.swift "$here"/Stats/Stats.swift "$here"/Stats/MenuBarLook.swift "$here"/Stats/StatusImage.swift "$here/Tests/MenuBar/main.swift"
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
 suite "$tmp/run-clip-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
   "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/PublicVault.swift "$here"/Clip/SavedCharacter.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift \

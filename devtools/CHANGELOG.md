@@ -11,6 +11,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Personal › Menu bar: choose what the icon in the macOS menu bar shows.** Six ready-made looks, one press each: as it
+  comes, icon only, short, bars, working with Claude (your buddy, the quota and the sessions waiting for you), and the
+  whole Mac (CPU, RAM, network, disk). Then show or hide any part. The page shows the real item on a light and a dark
+  menu bar, and says so when it gets wide enough for a MacBook's notch to hide it. *Customize Menu Bar…* in the
+  right-click menu opens it, in place of the two switches that were there; what you had hidden stays hidden.
 - **Tunnels with no port of their own.** cloudflared as a program or in a Docker container, Tailscale serve
   and funnel, and ngrok, each with its hostname and what is behind it. An address that is not known on this
   Mac says so, and so does Docker when it does not answer. Read only, while the page is open; tokens,

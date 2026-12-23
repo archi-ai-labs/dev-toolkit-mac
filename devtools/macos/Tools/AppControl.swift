@@ -241,7 +241,7 @@ enum AppControl {
 /// `{notify: "waiting" | "health", on: Bool}`, `{server: Bool}`, `{quit: true}`, `{off: true}`,
 /// `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddySize: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{buddyTheme: id}`, `{buddyKnowsMac | buddyChanges | buddyKeepChat: Bool}`, `{buddyInstructions: String}`, `{buddyPresets: [String]}`, `{buddyPresetsReset: true}`, `{buddyForget | buddyRemember: String}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
 /// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. `{use: true}` and
-/// `{tiles: true, faces?: look, weather?: true}` answer the Overview's own tiles (OwnTiles.swift). Every other reply is the fresh snapshot, plus `error` when something failed.
+/// `{tiles: true, faces?: look, weather?: true}` answer the Overview's own tiles (OwnTiles.swift), `{menubar: true, dark: Bool, set?: id, part?: id, on?: Bool}` answers Personal › Menu bar. Every other reply is the fresh snapshot, plus `error` when something failed.
 final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onNotifyWaiting: (Bool) -> Void = { _ in }
     var onServer: (Bool, @escaping (Bool) -> Void) -> Void = { $1(false) }
@@ -264,10 +264,12 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// The buddy's weather, for the Overview; nil while the buddy is off. `onWeather` switches it on.
     var outside: () -> BuddyOutside? = { nil }
     var onWeather: () -> Void = {}
+    var onMenuBar: ([String: Any]) -> [String: Any] = { _ in [:] }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
         if body["use"] != nil { return OwnTiles.use { replyHandler($0, nil) } }
+        if body["menubar"] != nil { return replyHandler(onMenuBar(body), nil) }
         if body["tiles"] != nil {
             if body["weather"] as? Bool == true { onWeather() }
             return OwnTiles.page(faces: body["faces"] as? String, outside: outside()) { replyHandler($0, nil) }
