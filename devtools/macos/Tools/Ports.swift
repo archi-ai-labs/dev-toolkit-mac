@@ -10,6 +10,7 @@ struct ListeningPort {
     let cwd: String       // the folder it was started in, which names the project
     let local: Bool       // bound to localhost only, unreachable from other machines
     var info = ProcessInfoRow()
+    var owner = PortOwner(kind: .app, name: "")   // its line on the page, set by Ports.list()
 
     /// Part of macOS (AirPlay receiver, rapportd…): listed, never stopped from here.
     var system: Bool { command.hasPrefix("/System/") || command.hasPrefix("/usr/libexec/") || command.hasPrefix("/usr/sbin/") }
@@ -30,7 +31,7 @@ struct ListeningPort {
 
     var json: [String: Any] {
         let advice = PortAdvice.assess(facts)
-        var j: [String: Any] = ["port": port, "pid": Int(pid), "name": name, "command": command, "cwd": cwd, "local": local,
+        var j: [String: Any] = ["port": port, "pid": Int(pid), "name": name, "command": TunnelArgs.redacted(command), "kind": owner.kind.rawValue, "owner": owner.name, "cwd": cwd, "local": local,
                                 "system": system, "dev": dev, "connections": info.connections,
                                 "chain": info.chain, "level": advice.level.rawValue, "reasons": advice.reasons,
                                 "ifStopped": advice.ifStopped, "stoppable": advice.stoppable,
@@ -84,7 +85,7 @@ enum Ports {
         }
         let pids = Set(rows.map { $0.1 })
         let statics = staticFacts(pids), stats = statsOf(pids), conns = connectionsOf(pids)
-        return rows.map { port, pid, name, _ in
+        var list = rows.map { port, pid, name, _ in
             let st = statics[pid]
             var row = ListeningPort(port: port, pid: pid, name: name, command: st?.command ?? name,
                                     cwd: st?.cwd ?? "", local: addrs[pid]?[port] ?? false)
@@ -101,6 +102,13 @@ enum Ports {
             row.info.branch = st?.branch
             return row
         }.sorted { ($0.port, $0.pid) < ($1.port, $1.pid) }
+        let home = NSHomeDirectory()
+        let owners = PortOwner.list(list.map { r in
+            .init(port: r.port, name: r.name, command: r.command, cwd: r.cwd, home: home, system: r.system, service: r.info.service,
+                  app: r.info.app, ownApp: appName(r.command), repo: r.info.repo)
+        })
+        for i in list.indices { list[i].owner = owners[i] }
+        return list
     }
 
     /// Stops a process that is in the current list (never an arbitrary pid sent by the page).
@@ -319,7 +327,8 @@ enum Ports {
 }
 
 /// Page → app messages for the "Cổng đang mở" panel:
-/// "list" → [port]; {"stop": pid, "force": Bool} → whether it is gone; {"open": port} → opens localhost:port;
+/// "list" → [port]; "outside" → what reaches this Mac through a tunnel (ExposureScan); {"visit": id} → opens one of those;
+/// {"stop": pid, "force": Bool} → whether it is gone; {"open": port} → opens localhost:port;
 /// {"probe": port} → what the server answers on "/"; {"reveal": pid} → shows its folder in Finder.
 final class PortsBridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
@@ -331,7 +340,19 @@ final class PortsBridge: NSObject, WKScriptMessageHandlerWithReply {
             }
             return
         }
+        if (m.body as? String) == "outside" {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let found = ExposureScan.run().json
+                DispatchQueue.main.async { replyHandler(found, nil) }
+            }
+            return
+        }
         guard let body = m.body as? [String: Any] else { return replyHandler(nil, "unknown message") }
+        if let id = body["visit"] as? String {   // only an address from the last scan, never one sent by the page
+            let url = id == "cloudflare" ? URL(string: "https://one.dash.cloudflare.com/") : ExposureScan.url(id: id)
+            if let url { NSWorkspace.shared.open(url) }
+            return replyHandler(url != nil, nil)
+        }
         if let t = body["tunnel"] as? String {
             // Sharing on the internet (Tools/Tunnel.swift). Starting asks in a macOS alert first.
             MainActor.assumeIsolated {

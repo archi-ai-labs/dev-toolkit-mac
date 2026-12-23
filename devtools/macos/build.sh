@@ -53,7 +53,7 @@ suite "$tmp/run-clip-tests" -- -target $app_target "$here/Lang.swift" "$here"/To
   "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/PublicVault.swift "$here"/Clip/SavedCharacter.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift \
   "$here/Tests/Clip/main.swift"
 # Open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.
-suite "$tmp/run-port-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
+suite "$tmp/run-port-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here"/Tools/PortGroup.swift "$here"/Tools/Exposure.swift "$here/Tests/Ports/main.swift"
 # Sharing a port (Tools/Tunnel.swift): start, link, stop, and nothing left open, with a pretend cloudflared in a temp home; no network.
 mkdir -p "$tmp/tunnel-home"
 suite env CFFIXED_USER_HOME="$tmp/tunnel-home" "$tmp/run-tunnel-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/Tunnel.swift "$here/Tests/Tunnel/main.swift"
