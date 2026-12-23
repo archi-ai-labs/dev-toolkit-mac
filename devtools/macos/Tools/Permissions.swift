@@ -51,6 +51,18 @@ enum Permissions {
             case .notDetermined: return .ask
             default: return .off
             }
+        case .automation: return finder(ask: false)
+        }
+    }
+
+    /// Whether Finder may be asked what is selected. With `ask: false` macOS only answers and never shows its question;
+    /// with true it may, and waits for the answer, so not on the main thread.
+    private static func finder(ask: Bool) -> PermState {
+        let target = NSAppleEventDescriptor(bundleIdentifier: "com.apple.finder")
+        return switch AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, ask) {
+        case noErr: .on
+        case OSStatus(errAEEventNotPermitted): .off
+        default: .ask   // -1744, not asked yet; or Finder is not running and there is no answer
         }
     }
 
@@ -65,7 +77,7 @@ enum Permissions {
 
     /// Locked Vault keys count as one: the AI pages miss them until they are unlocked.
     static var missing: Int {
-        PermRules.missing(Dictionary(uniqueKeysWithValues: PermKind.allCases.map { ($0, state($0)) }), features)
+        PermRules.missing(features, state)
             + (lockedKeys.isEmpty ? 0 : 1)
     }
 
@@ -100,6 +112,8 @@ enum Permissions {
                 AVCaptureDevice.requestAccess(for: .audio) { _ in finish() }
             case .speech:
                 SFSpeechRecognizer.requestAuthorization { _ in finish() }
+            case .automation:
+                DispatchQueue.global(qos: .userInitiated).async { _ = finder(ask: true); finish() }
             }
         }
     }
@@ -116,8 +130,18 @@ enum Permissions {
         case .screen: "com.apple.preference.security?Privacy_ScreenCapture"
         case .microphone: "com.apple.preference.security?Privacy_Microphone"
         case .speech: "com.apple.preference.security?Privacy_SpeechRecognition"
+        case .automation: "com.apple.preference.security?Privacy_Automation"
         case .notifications: "com.apple.Notifications-Settings.extension?id=\(Bundle.main.bundleIdentifier ?? "")"
         }
+        openPane(pane)
+    }
+
+    /// The links under the list: where a permission is taken back, and the local network, which macOS lets no app read.
+    static func openPrivacy(localNetwork: Bool) {
+        openPane("com.apple.preference.security?Privacy" + (localNetwork ? "_LocalNetwork" : ""))
+    }
+
+    private static func openPane(_ pane: String) {
         if let url = URL(string: "x-apple.systempreferences:" + pane) { NSWorkspace.shared.open(url) }
     }
 
@@ -142,14 +166,15 @@ enum Permissions {
 
     // MARK: Page
 
-    /// Rows for Settings › Permissions: `{id, name, state, step, usedBy}`; only the ones worth showing.
+    /// Groups for Settings › Permissions: `{id, name, about, rows: [{id, name, state, step, needed, uses}]}`. A group
+    /// without rows is one that nothing needs yet.
     static func page() -> [[String: Any]] {
         let f = features
-        return PermKind.allCases.compactMap { kind in
-            let s = state(kind)
-            guard PermRules.listed(kind, s, f) else { return nil }
-            return ["id": kind.rawValue, "name": kind.name, "state": s.rawValue, "step": PermRules.step(s).rawValue,
-                    "usedBy": PermRules.usedBy(kind, f)]
+        return PermRules.page(f, state).map { g, rows in
+            ["id": g.rawValue, "name": g.name, "about": g.about, "rows": rows.map { kind, s in
+                ["id": kind.rawValue, "name": kind.name, "state": s.rawValue, "step": PermRules.step(s).rawValue,
+                 "needed": !PermRules.usedBy(kind, f).isEmpty, "uses": PermRules.uses(kind, s, f)] as [String: Any]
+            }]
         }
     }
 }

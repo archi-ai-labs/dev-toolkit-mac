@@ -25,21 +25,54 @@ var agentNoBuddy = all; agentNoBuddy.buddy = false
 check(PermRules.usedBy(.screen, agentNoBuddy).isEmpty, "tasks switch without the buddy needs nothing")
 check(PermRules.usedBy(.microphone, all).isEmpty && PermRules.usedBy(.speech, all).isEmpty, "voice never required")
 
+// asked for on first use: never needed, never counted
+check(PermRules.onFirstUse(.microphone, all) == ["typing by voice", "voice calls"], "the microphone serves typing and calls")
+check(PermRules.onFirstUse(.speech, all) == ["typing by voice"], "speech recognition only for typing")
+check(PermRules.onFirstUse(.automation, all) == ["the send-file shortcut"], "Finder for the send shortcut")
+check(PermKind.allCases.allSatisfy { PermRules.onFirstUse($0, agentNoBuddy).isEmpty }, "without the buddy nothing asks later")
+check(PermKind.allCases.allSatisfy { PermRules.usedBy($0, all).isEmpty != PermRules.onFirstUse($0, all).isEmpty }, "every permission has a feature, needed or on first use")
+
+// each switch alone names its feature under the right permission
+func only(_ set: (inout PermFeatures) -> Void) -> [PermKind: [String]] {
+    var f = PermFeatures(); set(&f)
+    return Dictionary(uniqueKeysWithValues: PermKind.allCases.map { ($0, PermRules.usedBy($0, f).filter { $0 != "translate the selection" }) }).filter { !$0.value.isEmpty }
+}
+check(only { $0.autoPaste = true } == [.accessibility: ["auto-paste"]], "auto-paste")
+check(only { $0.autoDecode = true } == [.accessibility: ["decode badge"]], "decode badge")
+check(only { $0.buddy = true; $0.buddyAgent = true } == [.accessibility: ["buddy tasks"], .screen: ["buddy tasks"]], "buddy tasks need two")
+check(only { $0.notifyWaiting = true } == [.notifications: ["Claude waiting"]], "Claude waiting")
+check(only { $0.notifyHealth = true } == [.notifications: ["Mac Health"]], "Mac Health")
+
+// what the page names: what is broken without it, all it serves with it
+check(PermRules.uses(.notifications, .off, all) == ["Claude waiting", "Mac Health"], "refused: only what stops")
+check(PermRules.uses(.notifications, .on, all) == ["Claude waiting", "Mac Health", "new versions", "shared port links"], "granted: also what shows up by itself")
+check(PermRules.uses(.screen, .on, none).isEmpty, "granted and unused: no feature is named")
+
 // the count
-let ask: [PermKind: PermState] = [:]
-check(PermRules.missing(ask, none) == 1, "fresh install: accessibility only")
-check(PermRules.missing(ask, all) == 3, "all on, none granted: accessibility, notifications, screen")
-let granted = Dictionary(uniqueKeysWithValues: PermKind.allCases.map { ($0, PermState.on) })
-check(PermRules.missing(granted, all) == 0, "all granted")
-var refused = granted; refused[.notifications] = .off
-check(PermRules.missing(refused, all) == 1 && PermRules.missing(refused, none) == 0, "refused counts only when needed")
-var noMic = granted; noMic[.microphone] = .off; noMic[.speech] = .ask
-check(PermRules.missing(noMic, all) == 0, "microphone never counted")
+check(PermRules.missing(none) { _ in .ask } == 1, "fresh install: accessibility only")
+check(PermRules.missing(all) { _ in .ask } == 3, "all on, none granted: accessibility, notifications, screen")
+check(PermRules.missing(all) { _ in .on } == 0, "all granted")
+let refused: (PermKind) -> PermState = { $0 == .notifications ? .off : .on }
+check(PermRules.missing(all, refused) == 1 && PermRules.missing(none, refused) == 0, "refused counts only when needed")
+check(PermRules.missing(all) { [.microphone, .automation].contains($0) ? .off : $0 == .speech ? .ask : .on } == 0, "first-use permissions never counted")
 
 // listed rows
 check(PermRules.listed(.accessibility, .ask, none), "accessibility always listed")
 check(!PermRules.listed(.screen, .ask, none) && PermRules.listed(.screen, .on, none), "screen: when needed or granted")
-check(!PermRules.listed(.microphone, .ask, none) && PermRules.listed(.microphone, .ask, agentOff), "mic: while the buddy is on")
+for k in [PermKind.microphone, .speech, .automation] {
+    check(!PermRules.listed(k, .ask, none) && PermRules.listed(k, .ask, agentOff) && PermRules.listed(k, .off, agentOff), "\(k): while the buddy is on")
+}
+
+// groups: every permission in exactly one, no empty group, the count equals the marked rows
+check(PermGroup.allCases.flatMap(\.kinds).map(\.rawValue).sorted() == PermKind.allCases.map(\.rawValue).sorted(), "each permission once")
+check(PermGroup.allCases.allSatisfy { !$0.kinds.isEmpty }, "no group without a permission")
+check(PermGroup.ears.kinds == [.microphone, .speech] && PermGroup.hands.kinds == [.accessibility], "hearing is two permissions")
+let full = PermRules.page(all) { _ in .ask }
+check(full.map(\.group) == PermGroup.allCases && full.allSatisfy { !$0.rows.isEmpty }, "all on: every group has rows, in order")
+check(full.flatMap(\.rows).filter { !PermRules.usedBy($0.kind, all).isEmpty && $0.state != .on }.count == PermRules.missing(all) { _ in .ask }, "as many marked rows as the gear counts")
+let idle = PermRules.page(none) { _ in .ask }
+check(idle.map(\.group) == PermGroup.allCases && idle.filter { !$0.rows.isEmpty }.map(\.group) == [.hands], "all off: only typing and clicking, the others nothing needs yet")
+check(PermRules.page(none) { $0 == .screen ? .on : .ask }[1].rows.map(\.kind) == [.screen], "a granted one stays listed when nothing uses it")
 
 // a click
 check(PermRules.step(.ask) == .ask && PermRules.step(.off) == .settings && PermRules.step(.on) == .none, "steps")
@@ -47,6 +80,10 @@ check(PermRules.step(.ask) == .ask && PermRules.step(.off) == .settings && PermR
 // names in both languages
 Lang.override = .vi
 check(PermKind.screen.name == "Ghi màn hình" && PermRules.usedBy(.screen, all) == ["giao việc cho nhân vật"], "Vietnamese")
+let vi = PermGroup.allCases.map { [$0.name, $0.about] } + PermKind.allCases.map { [$0.name] }
+Lang.override = .en
+let en = PermGroup.allCases.map { [$0.name, $0.about] } + PermKind.allCases.map { [$0.name] }
+check(zip(vi, en).allSatisfy { zip($0, $1).allSatisfy { $0 != $1 && !$0.isEmpty && !$1.isEmpty } }, "every group and permission is named in both languages")
 
 print(failures == 0 ? "Permission tests: \(checks) passed" : "Permission tests: \(failures) of \(checks) FAILED")
 exit(failures == 0 ? 0 : 1)

@@ -69,7 +69,8 @@ Bảng tự mở. Lần đầu, nó mở ở **Cài đặt › Chung**, nơi b�
 
 - **Trợ năng:** tự dán và đọc chữ đang bôi đen.
 - **Ghi màn hình:** chỉ khi bạn bật giao việc cho [nhân vật nổi](#nhân-vật-nổi-thử-nghiệm). Không phần nào khác dùng quyền này.
-- **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro hoặc giữ phím nói.
+- **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro hoặc giữ phím nói. Gọi thoại cũng dùng Micro.
+- **Tự động hoá (Finder):** biết bạn đang chọn file nào khi bấm phím tắt gửi file, hỏi lần đầu bạn dùng.
 - **Thông báo:** phiên Claude đang chờ bạn, hoặc cảnh báo sức khoẻ máy. Mỗi loại có công tắc riêng.
 
 Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.

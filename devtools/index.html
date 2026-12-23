@@ -1429,9 +1429,36 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 #set-work .work-warn{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--warn)}
 #set-work [hidden]{display:none}
 #set-work .kt small{display:block;margin-top:2px;font-size:12px;color:var(--mute)}
-/* Settings › Permissions: on a narrow window the "used by" text drops under the name, status and button stay whole. */
-#permList .gstat,#permList .btn{white-space:nowrap;flex:none}
-@media (max-width:600px){#permList .krow2{flex-wrap:wrap;row-gap:2px}#permList .kt{flex:1 1 auto}#permList .kfx{order:3;flex-basis:100%;text-align:left}}
+/* Settings › Permissions: one row for each thing Dev Buddy may do, its macOS permissions on the right. Only a group that
+   lacks a needed permission is tinted; a granted one is a quiet line. */
+#set-perm{padding:0;background:none;border:0;box-shadow:none}
+#permList{display:block;padding:0}
+.pgrp{display:grid;grid-template-columns:226px minmax(0,1fr);gap:16px;padding:12px 16px}
+.pgrp+.pgrp{border-top:1px solid var(--rule)}
+.pgrp[data-need]{background:var(--warn-bg)}
+.pg-n{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 11px;align-content:start}
+.pg-n .i{width:18px;height:18px;margin-top:2px;color:var(--mute)}
+#set-perm .pg-n h3{margin:0;font-size:14.5px;line-height:21px;font-weight:650}
+.pg-n p{grid-column:2}
+.pg-n p,.pg-r p{margin:0;text-wrap:pretty;font-size:12px;line-height:17px;color:var(--mute)}
+.pg-r{display:flex;align-items:center;gap:4px 16px}
+.pg-r+.pg-r{margin-top:10px}
+.pg-t{flex:1;min-width:0}
+#set-perm .pg-t h4{margin:0;font-size:13.5px;line-height:21px;font-weight:500}
+.pg-do{flex:none;display:flex;align-items:center;gap:10px;min-height:26px}
+.pg-do .btn{min-height:26px}
+.pg-s{font-size:12px;font-weight:600;white-space:nowrap;color:var(--mute)}
+.pg-s[data-s=on]{color:var(--ok);font-weight:500}
+.pg-s[data-s=need]{color:var(--warn);font-weight:650}
+.pgrp[data-need] .pg-s[data-s=need]{color:color-mix(in srgb,var(--warn) 90%,var(--ink))}
+.pgrp[data-need] :is(.pg-n p,.pg-t p,.pg-n .i){color:var(--ink)}
+.pg-foot{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;padding:10px 4px 0;font-size:12px;color:var(--mute)}
+.pg-foot p{margin:0}.pg-foot p+p{margin-left:auto}
+.pg-foot button{all:unset;box-sizing:border-box;min-height:24px;line-height:24px;cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-color:var(--mute);text-underline-offset:3px}
+.pg-foot button+button{margin-left:12px}
+.pg-foot button:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:2px}
+@media (max-width:860px){.pgrp{grid-template-columns:minmax(0,1fr);gap:8px}.pg-r{padding-left:29px}}
+@media (max-width:760px){.pg-r{flex-wrap:wrap}.pg-t{flex-basis:100%}.pg-foot p+p{margin-left:0}}
 #set-work #workModes{margin:4px 0 8px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 #set-work .models .tn{border-top:0;font-size:13px}
 :is(#set-work,#set-lab) .models .ab{padding:0 10px 8px;font-size:12px;color:var(--mute)}
@@ -1770,6 +1797,10 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <symbol id="i-spark" viewBox="0 0 16 16"><path d="M7 1.75l1.3 3.45L11.75 6.5 8.3 7.8 7 11.25 5.7 7.8 2.25 6.5 5.7 5.2z"/><path d="M12 10.25l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></symbol>
   <symbol id="i-monitor" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="8.5" rx="1.25"/><path d="M4 8.5l2-2.25 1.75 1.5L10.5 5l1.5 1.5M6 13.75h4M8 11.25v2.5"/></symbol>
   <symbol id="i-gauge" viewBox="0 0 16 16"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.6-3.4M1.75 13.5h12.5"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 16 16"><path d="M3.25 2.5l9.75 4.9-4.2 1.35L7.1 13z"/><path d="M9 9l3.75 3.75"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8S4 3.75 8 3.75 14.5 8 14.5 8 12 12.25 8 12.25 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 16 16"><rect x="5.75" y="1.75" width="4.5" height="7.5" rx="2.25"/><path d="M3.25 7.5a4.75 4.75 0 0 0 9.5 0M8 12.25v2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16"><path d="M8 2a4 4 0 0 0-4 4c0 3.5-1.25 4.75-1.25 5.25h10.5C13.25 10.75 12 9.5 12 6a4 4 0 0 0-4-4zM6.5 13.5a1.6 1.6 0 0 0 3 0"/></symbol>
   <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
   <symbol id="i-bin" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 6v4M8 6v4M11 6v4"/></symbol>
   <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"/></symbol>
@@ -2406,11 +2437,9 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 <main id="set" class="view page" data-sec="lang">
   <section class="hero pg" id="h-set"><div class="hero-top"></div><h1><b>Settings</b> · <span data-hl>Language</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <section class="set-block" id="set-perm" aria-labelledby="setPermH">
-    <div class="kblk">
-      <h2 id="setPermH">Permissions</h2>
-      <div id="permList" data-no-tr></div>
-      <p class="us-note" data-keep>Only what a feature you switched on needs. Turning a feature off does not take a permission back: System Settings › Privacy &amp; Security does.</p>
-    </div>
+    <h2 id="setPermH">Permissions</h2>
+    <div class="card" id="permList" data-no-tr></div>
+    <div id="permFoot" data-no-tr></div>
   </section>
   <section class="set-block" id="set-app" aria-labelledby="setAppH">
     <div class="kblk">
@@ -2910,7 +2939,6 @@ const VI_STATIC = {
   "Remove Dev Buddy…": "Gỡ Dev Buddy…",
   "Permissions": "Quyền",
 "Permissions…": "Quyền…",
-"Only what a feature you switched on needs. Turning a feature off does not take a permission back: System Settings › Privacy & Security does.": "Chỉ những quyền mà tính năng đang bật cần. Tắt tính năng không thu lại quyền: thu lại trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật.",
   "Experimental": "Thử nghiệm",
   "Floating buddy": "Nhân vật nổi",
   "Work mode": "Chế độ làm việc",
@@ -9717,28 +9745,41 @@ function labPaint() {
   $('#labPerm').hidden = !tasks || !lack.length;
   $('#labPermFx').textContent = '! ' + L('Needs ', 'Cần ') + lack.join(' · ');
 }
-/* Settings › Permissions: every permission a switched-on feature needs, one row and one button each. The app decides
-   what a click does (macOS's question the first time, System Settings after a refusal): Tools/Permissions.swift. */
+/* Settings › Permissions: grouped by what Dev Buddy may do for you, each permission once. Groups, names and who needs
+   what come from Tools/PermissionRules.swift. The app decides what a click does (macOS's question the first time,
+   System Settings after a refusal): Tools/Permissions.swift. */
+const PERM_ICON = { hands: 'cursor', eyes: 'eye', ears: 'mic', tell: 'bell', files: 'file', keys: 'lock' };
 function permPaint() {
   const s = appState, title = L('Settings', 'Cài đặt'), label = L('Permissions', 'Quyền');
   if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
   const n = s.missing | 0;
   heroSet('set', n ? { title, label, big: n, unit: L(plural(n, 'permission') + ' not granted yet', 'quyền chưa cấp'), tone: 'warn', subs: [] }
     : { title, label, big: L('All granted', 'Đã cấp đủ'), word: true, subs: [] });
-  const rows = (s.perms || []).map(p => {
-    const need = p.usedBy.length > 0, ok = p.state === 'on';
-    const stat = ok ? `<span class="gstat" data-s="on">✓ ${L('Granted', 'Đã cấp')}</span>`
-      // Accessibility and Screen Recording have no "no" button: off there only means not switched on yet.
-      : need ? `<span class="gstat" data-s="off">! ${p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')}</span>` : '';
-    const btn = ok ? '' : `<button type="button" class="btn sm${need ? ' pri' : ''}" data-grant="${esc(p.id)}">${p.step === 'settings' ? L('Open System Settings…', 'Mở Cài đặt hệ thống…') : L('Grant…', 'Cấp quyền…')}</button>`;
-    const fx = need ? p.usedBy.join(', ') : L('buddy voice, asked on first use', 'giọng nói nhân vật, hỏi khi dùng lần đầu');
-    return `<div class="krow2"><span class="kt">${esc(p.name)}</span><span class="kfx">${esc(fx)}</span>${stat}${btn}</div>`;
-  });
-  if (s.lockedKeys) rows.push(`<div class="krow2"><span class="kt">${L('Vault keys', 'Khoá trong Két')}</span><span class="kfx">${L(`${s.lockedKeys} not sent to NOW: unlocking needs Touch ID`, `${s.lockedKeys} khoá chưa gửi cho NOW: cần Touch ID để mở`)}</span><button type="button" class="btn sm pri" data-grant="keys">${L('Unlock…', 'Mở khoá…')}</button></div>`);
-  const list = $('#permList');
-  // Only the first needed button is the main one.
-  list.innerHTML = rows.join('');
-  list.querySelectorAll('.btn.pri').forEach((b, i) => { if (i) b.classList.remove('pri') });
+  const groups = (s.perms || []).map(g => ({ ...g }));
+  if (s.lockedKeys) groups.push({ id: 'keys', name: L('Use keys from the Vault', 'Dùng khoá trong Két'), about: L('Touch ID, once for all of them', 'Touch ID một lần cho tất cả'),
+    rows: [{ id: 'keys', name: L(`${s.lockedKeys} Vault ${s.lockedKeys === 1 ? 'key is' : 'keys are'} locked`, `${s.lockedKeys} khoá trong Két đang khoá`), state: 'off', needed: true, uses: [L('sending them to NOW', 'gửi khoá cho NOW')] }] });
+  const lacks = p => p.needed && p.state !== 'on', first = groups.flatMap(g => g.rows).find(lacks);   // only the first needed button is the main one
+  const word = p => p.state === 'on' ? ['on', '✓', L('Granted', 'Đã cấp')]
+    : p.id === 'keys' ? ['need', '!', L('Locked', 'Đang khoá')]
+    // Accessibility and Screen Recording have no "no" button: off there only means not switched on yet.
+    : lacks(p) ? ['need', '!', p.state === 'off' && !['accessibility', 'screen'].includes(p.id) ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')]
+    : p.state === 'off' ? ['', '✕', L('Refused', 'Đã từ chối')] : ['', '◷', L('Asked on first use', 'Hỏi khi dùng')];
+  const line = p => !p.uses.length ? L('No feature uses it now', 'Chưa tính năng nào đang dùng')
+    : (p.state === 'off' || lacks(p) ? L('Not working: ', 'Chưa chạy được: ') : L('Used by: ', 'Dùng cho: ')) + p.uses.join(', ');
+  const row = p => {
+    const [st, mark, say] = word(p), act = p.id === 'keys' ? L('Unlock…', 'Mở khoá…') : p.step === 'settings' ? L('Open System Settings…', 'Mở Cài đặt hệ thống…') : L('Grant…', 'Cấp quyền…');
+    return `<div class="pg-r"><div class="pg-t"><h4>${esc(p.name)}</h4><p>${esc(line(p))}</p></div><div class="pg-do"><span class="pg-s" data-s="${st}"><span aria-hidden="true">${mark}</span> ${say}</span>${
+      p.state === 'on' ? '' : `<button type="button" class="btn sm${p === first ? ' pri' : ''}" data-grant="${esc(p.id)}" aria-label="${esc(act + ' ' + p.name)}">${act}</button>`}</div></div>`;
+  };
+  const list = $('#permList'), foot = $('#permFoot'), at = document.activeElement?.closest('#set-perm button')?.dataset;
+  list.innerHTML = groups.filter(g => g.rows.length).map(g => `<section class="pgrp"${g.rows.some(lacks) ? ' data-need' : ''}><div class="pg-n"><svg class="i" aria-hidden="true"><use href="#i-${PERM_ICON[g.id]}"/></svg><h3>${esc(g.name)}</h3><p>${esc(g.about)}</p></div><div>${g.rows.map(row).join('')}</div></section>`).join('');
+  const idle = groups.filter(g => !g.rows.length).map(g => g.name[0].toLowerCase() + g.name.slice(1)), go = (k, t) => `<button type="button" data-go="${k}">${t}</button>`;
+  foot.innerHTML = (idle.length ? `<div class="pg-foot"><p>${L('Nothing needs these yet: ', 'Chưa cần tới: ')}${esc(idle.join(', '))}.</p></div>` : '')
+    + `<div class="pg-foot"><p>${L('Take one back in', 'Thu lại quyền trong')} ${go('privacy', L('System Settings', 'Cài đặt hệ thống') + ' ↗')}</p><p>${L('Elsewhere:', 'Ở chỗ khác:')} ${go('app', L('Open when the Mac starts', 'Mở khi bật máy'))}${
+      workCtl() ? go('work', L('Work mode password', 'Mật khẩu ở Chế độ làm việc')) : ''}${go('localNetwork', L('Local network', 'Mạng nội bộ') + ' ↗')}</p></div>`;
+  // A repaint keeps the keyboard where it was; a button that is gone hands it to the next one to press.
+  if (at?.grant) (list.querySelector(`[data-grant="${at.grant}"]`) || list.querySelector('[data-grant]') || foot.querySelector('button')).focus();
+  else if (at?.go) foot.querySelector(`[data-go="${at.go}"]`)?.focus();
 }
 /* What the chat knows, and how its windows look. The two boxes are saved a moment after typing stops and never
    rewritten while they have the focus, so a reply cannot take words away from under the cursor. */
@@ -9987,6 +10028,10 @@ function appAskOff() {
   });
 }
 $('#permList').onclick = e => { const b = e.target.closest('[data-grant]'); if (b) appSend({ grant: b.dataset.grant }) };
+$('#permFoot').onclick = e => {
+  const to = e.target.closest('[data-go]')?.dataset.go;
+  if (to === 'app' || to === 'work') { setSec = to; goTab('set') } else if (to) appSend({ open: to });
+};
 $('#labPermGo').onclick = () => { setSec = 'perm'; goTab('set') };
 $('#buddyOn').onclick = () => appSend({ buddy: !appState?.buddy });
 $('#buddyAgent').onclick = () => { if (appState?.buddy) appSend({ buddyAgent: !appState.buddyAgent }) };
