@@ -337,7 +337,7 @@ function navPip(key, s) {
 /**
  * Nav là `<button>`, không phải `<div>` gắn onclick.
  *
- * Sáu mục này là lối đi chính của cả app mà trước đây không Tab tới được cái nào —
+ * Mấy mục này là lối đi chính của cả app mà trước đây không Tab tới được cái nào —
  * dùng bàn phím thì chỉ còn phím số, và phím số thì phải biết trước là có.
  *
  * `aria-current="page"` cho màn đang xem: dấu hiệu duy nhất trước đây là màu nền,
@@ -1299,8 +1299,7 @@ applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
    Toàn bộ chữ nằm ở `lib/i18n.js`; đổi ngôn ngữ chỉ là đổi một biến rồi vẽ lại —
    đúng cơ chế của nút đổi nền. Nút hiện MÃ ngôn ngữ đang bật (VI/EN). Phần tĩnh
    trong `index.html` do `applyStaticI18n` dịch, phần động do `render()` dịch. */
-// Cờ hiện là cờ của ngôn ngữ ĐANG bật, khớp với mã ngay bên cạnh. Bảng ấy dọn sang
-// `lib/i18n.js` ở lượt này — popover có nút thứ hai đọc chung nó.
+// Cờ hiện là cờ của ngôn ngữ ĐANG bật, khớp với mã ngay bên cạnh.
 function refreshLang() {
   $('#lang-flag').textContent = LANG_FLAG[getLang()] ?? '';
   $('#lang-t').textContent = getLang().toUpperCase();

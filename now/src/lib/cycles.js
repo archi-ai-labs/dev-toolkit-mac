@@ -148,7 +148,7 @@ export function claudeLookback(map, { now = Date.now(), planUsd } = {}) {
  * Cursor — cents thật, so với gói của CHÍNH chu kỳ đó.
  *
  * `planCents` đi kèm từng bản ghi (xem `cursorCycleWindows`); thiếu thì rơi về
- * `fallbackPlanUsd` từ config — sổ đời đầu chưa ghi trường này.
+ * `planUsd` từ config — sổ đời đầu chưa ghi trường này.
  */
 export function cursorLookback(map, { now = Date.now(), planUsd } = {}) {
   const rows = foldCycles(map, ['billing'], now).map((c) => {

@@ -434,7 +434,7 @@ export function phaseOf(hour) {
  * Ở nhịp 60 phút hôm nay, mốc rơi vào phút 40. Ở nhịp 90 cũ nó rơi vào phút 70.
  *
  * Xuất ra chứ không nằm trơn trong `focusMoodOf`, vì từ lúc thanh tập trung tự chia ô theo
- * cấu trúc của chu kỳ (xem `focusBar`) thì cái vạch ngăn trên thanh và cái ngưỡng bật lời
+ * cấu trúc của chu kỳ (xem `dialRows` trong `lib/pet.js`) thì cái vạch ngăn trên thanh và cái ngưỡng bật lời
  * nhắc phải là MỘT con số. Hai bản của nó là một cái thanh có vạch ở chỗ này còn lời nhắc
  * nổ ở chỗ kia — và người đọc sẽ tin cái vạch.
  */

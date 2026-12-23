@@ -2151,11 +2151,6 @@ export function nudgeOf(pet, now = new Date()) {
 export const butlerSays = (pet, { cheer = false } = {}) =>
   t(pet?.on ? `pet.says.${butlerLook(pet, { cheer }).state}` : 'pet.says.off');
 
-/* Có một `nudgeText` ở đây — bản chỉ-trả-câu-chữ cho popover — và nó đã bị GỠ: từ lượt này
-   popover cũng cần cái BẬC to nhỏ, nên nó đọc thẳng `nudgeOf` như màn Cửa hàng. Một cửa xuất
-   chỉ chở một phần ba của cái mà cả hai người dùng đều cần là một cửa mời người ta quên hai
-   phần còn lại. */
-
 /* ── NÓI và NGHĨ ───────────────────────────────────────────────────────────────
 
    Quản gia có hai giọng, và ranh giới giữa chúng KHÔNG do khẩu vị đặt — nó là đúng cái

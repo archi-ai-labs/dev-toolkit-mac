@@ -1919,7 +1919,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 
    Nâng số của cái danh sách lên 6 thì lần này chạy và lần sau lại hỏng, vì nó không nói ra
    một luật nào — nó chỉ thắng một cuộc đua mà bất cứ ai thêm một lớp mới vào bức tranh cũng
-   có thể thắng lại. Hai lớp đã sẵn ở trong tranh (`.mb-shop` z-index 5, `.mb-sky-tag` 3) cho
+   có thể thắng lại. Hai lớp đã sẵn ở trong tranh (`.mb-stat` z-index 5, `.mb-sky-tag` 3) cho
    thấy cuộc đua ấy có thật.
 
    Nên luật là: **bức tranh là một hộp kín.** `isolation: isolate` dựng cho `.mb-stage` một
@@ -3493,10 +3493,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 .pet-slot { position: absolute; filter: drop-shadow(2px 2px 0 rgb(10 6 24 / 0.42)); }
 .slot-back { left: 50%; bottom: 4px; transform: translateX(-50%); opacity: 0.85; }
 .slot-top { left: 50%; top: 2px; transform: translateX(-50%); }
-/* Món góc TRÁI dọn vào 96px, không còn ôm mép tranh — góc trái-dưới từ lượt này là chỗ
-   đứng của tấm biển cửa hàng, thứ LUÔN hiện (xem `.mb-shop`). Đây là một cái giá thật và
-   viết ra chứ không giấu: món đồ người dùng mua phải nhường chỗ cho một cái cửa.
-   Cả hai góc dưới GIỮ NGUYÊN mốc 8px. Bản trung gian của lượt mười bảy đẩy món bên trái vào
+/* Cả hai góc dưới GIỮ NGUYÊN mốc 8px. Bản trung gian của lượt mười bảy đẩy món bên trái vào
    104px để nhường góc cho một tấm biển cửa hàng; tấm biển ấy đã dọn hẳn ra ngoài tranh, nên
    món đồ được trả lại đúng chỗ cũ. Ghi lại vì đây là bằng chứng cho một luật: chỗ đứng của
    món đồ người dùng MUA không phải là chỗ để mượn tạm khi giao diện thiếu đất. */
@@ -3874,13 +3871,6 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 .pet-dial .px.flame { background: #ffb347; }
 .pet-dial .px.spent { background: var(--text-3); }
 .pet-dial .px.smoke { background: var(--text-3); }
-
-/* DẢI CHÂN của khung cảnh đã BỊ XOÁ ở lượt mười bảy — cùng với `.mb-pet` và bốn luật con
-   của nó. Ba mảnh trong đó dọn vào ba chỗ khác nhau ngay TRONG bức tranh: hai chỉ số vào
-   `.mb-stat`, cái ví thành `.mb-shop`. Cái dải cũ tồn tại vì một lý do đã hết hiệu lực —
-   "chữ trên nền tối cố định là chữ chỉ đọc được ở một theme" — mà giờ hai chỗ nhận nó đều
-   tự khai lại sắc chữ cố định, đúng cách bong bóng thoại vẫn làm. Popover ngắn đi 39px và
-   bức tranh cao thêm 18px, tức 21px thật sự trả về cho nửa dưới.
 
 /* ── Lời nhắc sức khoẻ ────────────────────────────────────────────────────────
 
@@ -4989,7 +4979,7 @@ ul.steps .blocked { color: var(--now); font-size: 12.5px; }
 /* Đang làm việc thì ĐỨNG YÊN, và món đồ mới là thứ chuyển động. Hai chuyển động cùng lúc
    trong một khung 144px thì không cái nào được nhìn. */
 /* Món đồ neo vào đúng BÀN TAY, và toạ độ đến từ chính mấy hàng pixel của tư thế `hold` —
-   xem `BUTLER_HAND` trong `lib/pet.js`, nên ở đây không có con số nào. Bản trước neo vào
+   xem `butlerHand` trong `lib/pet.js`, nên ở đây không có con số nào. Bản trước neo vào
    mép phải sprite (`left: 100%`) với `bottom` cố định, và nó đứng được đúng một lần: bàn
    tay giơ cao nằm THỤT VÀO hai ô so với mép khung, nên món đồ lơ lửng cách tay 8px, còn
    một món cao hơn cốc nước thì tụt hẳn xuống ngang hông.
