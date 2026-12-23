@@ -133,6 +133,8 @@ launchctl kickstart -k gui/$(id -u)/io.github.archi-ai-labs.now-dash
 
 NOW also answers an OpenAI-style chat API on the same port (`127.0.0.1:4400`). Point another tool's base URL at `http://127.0.0.1:4400/v1`.
 
+The port answers programs on this Mac and its own pages. Requests from a web page served anywhere else, or that reach it under another host name, get a 403. When a source's address changes, the key held in memory for it is forgotten.
+
 Each source is one of two kinds:
 
 - **key** — OpenRouter (`OPENROUTER_API_KEY`, model `openrouter/free`), Groq (`GROQ_API_KEY`, models `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) and Claude (`ANTHROPIC_API_KEY`, model `claude-haiku-5-5`). When you translate from Dev Buddy, the app also hands the Keychain key to the port in memory. The secret is not written to a file. Groq is a port on this gate; Clip's translators stay on Apple, Haiku and OpenRouter.

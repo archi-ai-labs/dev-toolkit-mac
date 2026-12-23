@@ -2,7 +2,7 @@ import { PORT } from '../config.js';
 import { forwardAnthropic, toAnthropicBody } from './anthropic.js';
 import { ANTHROPIC_VERSION, CAPABILITIES, configPath, findModel, loadCatalog, removeNode, saveNode, setPlugged, updateNode } from './catalog.js';
 import { expose, readBody, sendJson } from './http.js';
-import { forgetKey, keyState, keyValue, rememberKey } from './keys.js';
+import { forgetKey, forgetMoved, keyState, keyValue, rememberKey } from './keys.js';
 import { forwardOpenAI } from './openai.js';
 
 const TIMEOUT_MS = { key: 120_000, local: 180_000 };
@@ -209,6 +209,7 @@ async function postUpdate(req, res, ctx, id) {
   delete body.apiKey;
   const saved = updateNode(catalogFile(ctx), id, body);
   if (saved.error) throw expose(saved.status || 400, saved.error, 'bad_request');
+  forgetMoved(ctx.memory, ctx.load().providers);
   sendJson(res, 200, saved);
 }
 
@@ -230,7 +231,7 @@ async function putKey(req, res, ctx) {
   const provider = catalog.providers.find((p) => p.id === id);
   if (!provider) throw expose(404, 'Không có nguồn này.', 'provider_not_found');
   if (provider.mode !== 'key') throw expose(400, 'Nguồn local không nhận khóa.', 'bad_request');
-  const saved = rememberKey(ctx.memory, provider.id, body.apiKey);
+  const saved = rememberKey(ctx.memory, provider, body.apiKey);
   if (!saved.ok) throw expose(saved.status, saved.message, 'bad_request');
   sendJson(res, 200, { ok: true, provider: provider.id, keyFrom: 'memory' });
 }
@@ -301,6 +302,7 @@ export function createHandler({
         if (req.method !== 'DELETE') throw expose(405, 'POST hoặc DELETE.', 'method_not_allowed');
         const removed = removeNode(catalogFile(ctx), id);
         if (removed.error) throw expose(removed.status || 400, removed.error, 'bad_request');
+        forgetMoved(ctx.memory, ctx.load().providers);
         sendJson(res, 200, removed);
         return true;
       }

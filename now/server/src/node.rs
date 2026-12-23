@@ -56,6 +56,12 @@ impl Node {
         me
     }
 
+    /// A Node already listening on `port`.
+    #[cfg(test)]
+    pub fn at(port: u16) -> Arc<Node> {
+        Arc::new(Node { port: AtomicU16::new(port) })
+    }
+
     pub fn present(&self) -> bool {
         self.port.load(Ordering::Relaxed) != 0
     }

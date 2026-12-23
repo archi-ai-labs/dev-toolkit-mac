@@ -5971,7 +5971,9 @@ async function aiCommitEdit() {
     ...(vaultChanged ? { vault: vaultName } : {}),
   });
   if (!saved || saved.down || saved.error) { $('#aiEditHint').dataset.lock = '1'; return aiFail(saved) }
-  if (vaultChanged) {
+  /* The port forgets a key when its address changes. This change was made here, so the Vault item goes in again. */
+  const moved = p.mode === 'key' && $('#aiEditUrl').value.trim().replace(/\/+$/, '') !== String(p.baseUrl || '').replace(/\/+$/, '');
+  if (vaultChanged || (moved && vaultName)) {
     let pushed = null;
     try { pushed = await nowBridge()?.postMessage({ aiVault: true, provider: id, name: vaultName }) } catch { pushed = { error: 'vault' } }
     if (!pushed || pushed.down || pushed.error || pushed.ok !== true) {
@@ -5982,7 +5984,9 @@ async function aiCommitEdit() {
   }
   aiEditSnap = aiEditSnapNow();
   aiCloseEdit();
-  toast(L('Saved ', 'Đã lưu ') + aiEditName(p));
+  toast(moved && !vaultName && p.keyFrom === 'memory'
+    ? L('Address saved. Enter the key again for it.', 'Đã lưu địa chỉ. Hãy nhập lại khóa cho địa chỉ này.')
+    : L('Saved ', 'Đã lưu ') + aiEditName(p));
   aiLoad();
 }
 function aiSaveEdit(e) {

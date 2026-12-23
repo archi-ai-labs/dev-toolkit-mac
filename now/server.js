@@ -9,6 +9,7 @@ import { PORT, LISTEN_PORT, SESSIONS_DIR, TASKS_DIR } from './src/config.js';
 import { buildState } from './src/state.js';
 import { badgeOf } from './src/badge.js';
 import { reqUrl } from './src/reqpath.js';
+import { allowed } from './src/origin.js';
 import { handleAi } from './src/ai/proxy.js';
 import {
   accrue, buy, cancelBreak, emptyLedger, observeRest, petView, readLedger, resolveBreak,
@@ -581,6 +582,10 @@ async function openPath(res, target, app) {
 }
 
 async function handle(req, res) {
+  // Trước mọi đường: dashboard, cổng AI và MCP. `PORT` là cổng người dùng thấy, kể cả khi server
+  // Rust đứng trước, vì nó chuyển nguyên `Host` qua.
+  if (!allowed(req, PORT)) return json(res, 403, { error: { message: 'Origin not allowed.', type: 'forbidden' } });
+
   // Địa chỉ hỏng là một CÂU TRẢ LỜI, không phải một sự cố — xem `src/reqpath.js`. Cùng
   // luật với nhánh `decodeURIComponent` trong `serveStatic`: client gõ sai thì client nhận
   // 400, còn 500 là lời khai rằng server này hỏng.

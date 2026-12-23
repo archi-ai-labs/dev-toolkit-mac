@@ -86,6 +86,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   caller hears that you are busy, and you find the ping or missed call in Messages.
 - Each Mac can ping once every 30 seconds and call 4 times in 5 minutes.
 - Both Macs need this version. An older one is recognised, and you are told to update it.
+- **The AI port (4400) answers only this Mac's programs and its own pages.** Requests from web pages served elsewhere,
+  or under another host name, are refused on every route: the AI port, the NOW dashboard, voice and MCP. Dev Buddy,
+  command-line tools and MCP clients work as before.
+- When a source on the AI port gets a new address, the key held in memory for it is forgotten. A key from the Vault is
+  put back when you change the address in Dev Buddy; one typed by hand is asked for again.
 
 ## [1.28.0] — 2026-12-22
 

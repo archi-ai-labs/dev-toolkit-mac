@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { configKeys, configRename, configSet, configSetType, readFull } from '../src/config-doc.js';
 import { LANGS, THEMES } from '../src/settings.js';
+import { allowed } from '../src/origin.js';
 
 const pathField = z.array(z.string()).min(1).describe('Đường dẫn. Ví dụ ["ai","providers","groq","apiKeyEnv"].');
 
@@ -99,6 +100,11 @@ export async function handleMcp(req, res, { settingsFile, aiFile } = {}) {
 /** Chỉ dùng trong test: một HTTP server tối giản chỉ có /mcp. */
 export function createHttpServer({ settingsFile, aiFile } = {}) {
   return http.createServer(async (req, res) => {
+    // Trên cổng NOW thì `server.js` đã kiểm trước khi tới đây.
+    if (!allowed(req, req.socket.localPort)) {
+      reject(res, 403, 'Origin not allowed.');
+      return;
+    }
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     if (url.pathname !== '/mcp') {
       reject(res, 404, 'Không có đường này.');
