@@ -460,9 +460,11 @@ do {
     // The character library: what is kept, what is refused, and the text that is copied.
     for lang in [Lang.en, .vi] {
         Lang.override = lang
-        let c = SavedCharacter.coordinator
-        check(c.isValid && c.trimmed == c && c.whole.contains(c.prompt) && c.whole.contains(c.job) && c.whole.contains(c.personality), "nhân vật có sẵn (\(lang)) hợp lệ, chép đủ ba phần")
+        for c in SavedCharacter.builtIn {
+            check(c.isValid && c.trimmed == c && c.whole.contains(c.prompt) && c.whole.contains(c.job) && c.whole.contains(c.personality), "nhân vật có sẵn \(c.id) (\(lang)) hợp lệ, chép đủ ba phần")
+        }
     }
+    check(SavedCharacter.builtIn.map(\.id) == ["coordinator", "security", "performance"], "ba nhân vật có sẵn, id không đổi")
     Lang.override = .vi
     let hero = SavedCharacter(id: "a", name: "  Biên tập\nviên ", personality: " kỹ tính ", job: "", prompt: "Dòng 1\n\nDòng 2\n")
     let kept = SavedCharacter.saving(hero, in: [.coordinator]) ?? []
@@ -475,6 +477,12 @@ do {
     let full = (0..<SavedCharacter.most).map { SavedCharacter(id: "\($0)", name: "N", job: "x") }
     check(SavedCharacter.saving(hero, in: full) == nil && SavedCharacter.saving(SavedCharacter(id: "3", name: "Mới", job: "x"), in: full)?.count == SavedCharacter.most, "đủ số thì không thêm, vẫn sửa được")
     check((try? JSONDecoder().decode([SavedCharacter].self, from: JSONEncoder().encode(kept))) == kept, "ghi ra đọc lại như cũ")
+    // Built-in ones that came later reach a library saved before them, once.
+    let stock = SavedCharacter.builtIn
+    check(SavedCharacter.adding(stock, to: kept, given: ["coordinator"]).map(\.id) == ["coordinator", "a", "security", "performance"], "kho đã lưu từ trước nhận thêm nhân vật mới, xếp cuối")
+    check(SavedCharacter.adding(stock, to: [hero], given: ["coordinator"]).map(\.id) == ["a", "security", "performance"], "đã xoá điều phối viên thì không tự quay lại")
+    check(SavedCharacter.adding(stock, to: [hero], given: stock.map(\.id)) == [hero], "nhân vật có sẵn đã đưa một lần, xoá rồi thì thôi")
+    check(SavedCharacter.adding(stock, to: full, given: []).count == SavedCharacter.most, "kho đầy thì không vượt giới hạn")
 }
 
 // English text: the same functions with the language switched.
