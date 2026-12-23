@@ -10,7 +10,7 @@
 
 **Dev Buddy** is one macOS menu bar app for everyday developer chores:
 
-- **Status item:** CPU, RAM and your Claude quota at a glance; right-click for the dashboard.
+- **Status item:** CPU, RAM and your Claude quota at a glance, or what you pick in **Personal › Menu bar**; right-click for the dashboard.
 - **Tools page** (⌃⌥T): JSON, timestamps, encode/decode (Base64, URL, JWT), generators, open ports, system info, a ⌘K command palette and a local vault.
 - **Clipboard stack** (⌘⇧V): hold ⌘⇧ and press V to walk back through what you copied, release to paste.
 - **Selection panel** (⌃⇧T T): select text anywhere, then translate it (Apple Translation offline, or Claude Haiku) or decode it.
