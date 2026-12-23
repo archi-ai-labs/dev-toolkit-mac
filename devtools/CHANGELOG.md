@@ -56,6 +56,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `trycloudflare.com` link. The Ports page now says that the port is shared and the link is still opening, and
   shows and copies the link only once it opens. If you are elsewhere by then, a notification tells you and your
   clipboard is left alone. After 15 minutes it offers to keep waiting, try a new link or use your own domain.
+- **A shared port stopped with “Cloudflare refused the token”** though a quick link has no token. A lost connection no
+  longer ends the sharing: the page says so, takes the link back while it connects again, and shows the same link once it
+  opens. If Cloudflare keeps refusing for 5 minutes, or the link ends, it says that the link is closed and offers a new
+  one. What cloudflared said last is kept on this Mac, in `~/.now-dashboard/tunnel/last-end.log`, without tokens.
 - A shared port stayed open after Dev Buddy was ended by an update or `kill`. It now closes with the app, and one left by
   a crash is closed at the next launch.
 - Dev servers that turn away unknown addresses, such as Vite, are now asked for as `localhost`.
