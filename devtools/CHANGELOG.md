@@ -7,6 +7,14 @@ Notable changes to **Dev Buddy**, the macOS menu bar app in `devtools/`. Release
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Health shows one warning, the rest as a stack.** With two or more warnings the most serious one is shown in
+  full, and the edges of the others under it say how many there are, and how many are serious. Press the card or
+  that edge to read them all in place, press again to fold. An open stack stays open when a new reading arrives.
+
 ## [1.29.0] — 2026-12-23
 
 News, weather and topics you follow in the buddy, voice calls and pings between buddies, a redrawn
