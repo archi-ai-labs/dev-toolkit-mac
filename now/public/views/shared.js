@@ -148,4 +148,26 @@ export function empty(icon, msg, hint) {
   </div>`;
 }
 
+/** `2026-07-18` → `18/7`: cách viết ngày trên trục và bảng của mọi màn. */
+export const dmy = (iso) => {
+  const [, m, d] = iso.split('-');
+  return `${Number(d)}/${Number(m)}`;
+};
+
+export const pctOf = (v) => `${(v * 100).toFixed(1)}%`;
+
+/** Xu → đô. Cursor trả mọi khoản tiền bằng xu, kể cả phần lẻ (`3156.9393`). */
+export const money = (cents) => (cents == null ? '—' : usd(cents / 100));
+
+/**
+ * Trung vị, cho vạch mốc tham chiếu. Không dùng `median` của `collect/efficiency.js`: file
+ * đó chạy ở Node, kéo theo cả `node:fs`.
+ */
+export function median(list) {
+  if (!list.length) return 0;
+  const a = list.slice().sort((x, y) => x - y);
+  const m = a.length >> 1;
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
 export const matches = (q, ...parts) => !q || parts.filter(Boolean).join(' ').toLowerCase().includes(q);

@@ -506,8 +506,6 @@ export function restStageOf(satMin) {
  * chạy cả trên server qua `src/pet.js`), và bảng tên→tư thế thì nằm cạnh chính mấy hàng
  * pixel ở `lib/pet.js`. Tách vậy để thứ hạng kiểm được bằng test mà không phải dựng DOM.
  */
-export const PET_STATES = ['busy', 'spent', 'dip', 'well'];
-
 export function stateOf(pet) {
   if (!pet || pet.on === false) return 'well';
   if (pet.doing) return 'busy';
