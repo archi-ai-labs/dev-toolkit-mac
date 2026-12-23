@@ -199,7 +199,7 @@ What the chat knows, each part with its own control in **Settings › Experiment
 - **Focus with a countdown:** right-click › Focus, then pick 15, 25, 45 minutes or an hour, or type `/focus 40` in the chat. The countdown shows beside the buddy; click it to stop. `/focus stop` stops it too.
 - **Idle bounce:** standing about, the buddy breathes and gives two little bounces every 7 seconds or so. Not while asleep, carried, or with Reduce Motion on.
 - **Low battery:** with the "Mac health" reminders on, the buddy says to plug in at 10% and again at 5%, even while you type. Plugged in, it stays quiet.
-- **Rows that show only when high:** in Settings › Experimental › Strip of numbers, set CPU, RAM, Battery, Disk or Claude to "Show only when high". The row is off while the Mac is fine, comes on after its number stays high for 10 seconds, and goes off a minute after it is back.
+- **Rows that show only when high:** in Settings › Experimental › Strip of numbers, set CPU, RAM, Battery, Disk or Claude to "Show only when high". The row is off while the Mac is fine, comes on after its number stays high for 10 seconds, and goes off a minute after it is back. A row in trouble says what is wrong and what to do; RAM counts as high when macOS reports it is short of memory.
 - **Use the Dev Buddy AI port:** the buddy talks to the port at `127.0.0.1:4400` and can pick any model plugged in on the AI port tab, with the keys the port holds. OpenRouter and Groq on their own keys let you pick each model; the OpenRouter list has a find box and marks free ones.
 - **AI tools run locked:** Dev Buddy starts your own copy of the tool, in an empty folder, with its tools switched off or read-only (Claude Code with no tools, Antigravity in plan mode). It never reads or keeps the tool's sign-in; **Sign in** opens the tool's own login in Terminal. The first time, macOS may ask whether the tool can use its Keychain item.
 - **A key pasted into the chat** is not sent or kept: add it to the Vault instead.
@@ -242,5 +242,4 @@ If you created the signing certificate, delete "dev-toolkit-mac local signing" i
 |---|---|
 | [`devtools/`](devtools/) | The Dev Buddy app: `index.html` (the tools page) and `macos/` (Swift sources, `build.sh`) |
 | [`now/`](now/README.md) | NOW: local Node server for the NOW tab and the `/now` Claude Code plugin |
-| [`ministats/`](ministats/README.md) | Standalone CPU/RAM menu bar app, now merged into Dev Buddy |
 | `design-review/` | Design explorations and screenshots |

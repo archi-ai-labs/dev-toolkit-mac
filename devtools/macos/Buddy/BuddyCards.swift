@@ -52,18 +52,18 @@ enum MacFacts {
         let all = asked.contains(.status)
         var out: [MacFact] = []
         if all || asked.contains(.cpu), let c = r.cpu {
-            out.append(MacFact(value: "\(Int(c.rounded()))%", label: "CPU", share: min(1, max(0, c / 100)), warn: c >= InfoAlarm.cpu ? L("Busy", "Bận") : nil))
+            out.append(MacFact(value: "\(Int(c.rounded()))%", label: "CPU", share: min(1, max(0, c / 100)), warn: InfoAlarm.trouble(.cpu, r)?.word))
         }
         if all || asked.contains(.ram), let m = r.ram {
             out.append(MacFact(value: "\(Int(m.rounded()))%", label: "RAM", share: min(1, max(0, m / 100)),
-                               warn: r.pressure >= 4 ? L("Almost full", "Sắp đầy") : r.pressure >= 2 ? L("Tight", "Căng") : nil))
+                               warn: InfoAlarm.trouble(.ram, r)?.word))
         }
         if all || asked.contains(.battery), let b = r.battery {
             out.append(MacFact(value: "\(b)%", label: r.onAC ? L("Battery, charging", "Pin, đang sạc") : L("Battery", "Pin"),
-                               warn: b <= InfoAlarm.battery && !r.onAC ? L("Low", "Yếu") : nil))
+                               warn: InfoAlarm.trouble(.battery, r)?.word))
         }
         if all || asked.contains(.disk), let d = r.diskFree {
-            out.append(MacFact(value: bytes(d), label: L("Disk free", "Ổ đĩa trống"), warn: d < InfoAlarm.disk ? L("Low", "Sắp hết") : nil))
+            out.append(MacFact(value: bytes(d), label: L("Disk free", "Ổ đĩa trống"), warn: InfoAlarm.trouble(.disk, r)?.word))
         }
         return out
     }

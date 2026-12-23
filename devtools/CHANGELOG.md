@@ -25,9 +25,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with your voice, and lets you turn it off or hang up.
 - Pings, calls and missed calls stay in the conversation for 7 days, like messages.
 - **Character library**, a page beside the Vault: a library of prompts, each with a name, a job, a personality and
-  the prompt itself. **Copy prompt** gives the whole text for any AI. Three are there to start with: a project coordinator, a security
-  reviewer (holes an attacker could really use, fixed at the least cost to users) and a performance engineer (measures
-  first, then proposes what shortens the response time).
+  the prompt itself. **Copy prompt** gives the whole text for any AI. Four are there to start with: a project coordinator, a security
+  reviewer (holes an attacker could really use, fixed at the least cost to users), a performance engineer (measures
+  first, then proposes what shortens the response time) and a duplicate code reviewer (repeated code and useless comments).
 - Public items in the Vault take long text: the box has many lines, and a long value opens in full.
 - **Overview shows the day as a scene**: what needs you first, and today's habits along the sun's path.
   Every tile now has its own small picture beside the number, and the chip's temperature is easy to read.
@@ -38,6 +38,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The strip of numbers beside the buddy says what is wrong in words: Busy, Tight, Almost full or Low next to the number,
+  and what to do about it in the small table, under the big number, or when you point at the row.
+- Memory is a warning only when macOS says it is short, no longer at 90% in use: macOS fills memory on purpose.
 - **Work mode: Remote and Custom stop the Mac from locking by itself.** They switch off the idle screen saver, which
   locks the Mac after 20 minutes unless you chose another time; Normal puts back exactly what was there. A time you set
   yourself while in Remote is kept. Until you lock it with Control-Command-Q, anyone at the Mac can use it, and the card

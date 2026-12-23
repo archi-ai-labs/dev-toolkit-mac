@@ -1458,6 +1458,12 @@ do {
     // "Only when high": which numbers count as high, and how a row comes and goes.
     var r = BuddyReading(); r.cpu = 50; r.ram = 60
     check(InfoAlarm.items(r).isEmpty, "số bình thường: không dòng nào bật")
+    r.ram = 95
+    check(InfoAlarm.items(r).isEmpty && MacFacts.cards([.ram], r)[0].warn == nil, "RAM 95% mà macOS thấy ổn thì không báo")
+    r.pressure = 4
+    let full = InfoRow.rows([.ram], r, now: Date())[0]
+    check(full.tone == .warn && full.urgent && full.trouble?.word == "Sắp đầy" && full.trouble?.advice.contains("Đóng") == true, "dòng báo động nói rõ chuyện gì và nên làm gì: \(full)")
+    r.pressure = 1; r.ram = 60
     r.cpu = 85; r.pressure = 2; r.battery = 15; r.diskFree = 5e9; r.quotaShort = true
     check(InfoAlarm.items(r) == [.cpu, .ram, .battery, .disk, .quota], "số cao: đủ năm loại")
     r.onAC = true; r.quotaFresh = false

@@ -464,7 +464,7 @@ do {
             check(c.isValid && c.trimmed == c && c.whole.contains(c.prompt) && c.whole.contains(c.job) && c.whole.contains(c.personality), "nhân vật có sẵn \(c.id) (\(lang)) hợp lệ, chép đủ ba phần")
         }
     }
-    check(SavedCharacter.builtIn.map(\.id) == ["coordinator", "security", "performance"], "ba nhân vật có sẵn, id không đổi")
+    check(SavedCharacter.builtIn.map(\.id) == ["coordinator", "security", "performance", "dedupe-reviewer"], "bốn nhân vật có sẵn, id không đổi")
     Lang.override = .vi
     let hero = SavedCharacter(id: "a", name: "  Biên tập\nviên ", personality: " kỹ tính ", job: "", prompt: "Dòng 1\n\nDòng 2\n")
     let kept = SavedCharacter.saving(hero, in: [.coordinator]) ?? []
@@ -479,8 +479,8 @@ do {
     check((try? JSONDecoder().decode([SavedCharacter].self, from: JSONEncoder().encode(kept))) == kept, "ghi ra đọc lại như cũ")
     // Built-in ones that came later reach a library saved before them, once.
     let stock = SavedCharacter.builtIn
-    check(SavedCharacter.adding(stock, to: kept, given: ["coordinator"]).map(\.id) == ["coordinator", "a", "security", "performance"], "kho đã lưu từ trước nhận thêm nhân vật mới, xếp cuối")
-    check(SavedCharacter.adding(stock, to: [hero], given: ["coordinator"]).map(\.id) == ["a", "security", "performance"], "đã xoá điều phối viên thì không tự quay lại")
+    check(SavedCharacter.adding(stock, to: kept, given: ["coordinator"]).map(\.id) == ["coordinator", "a", "security", "performance", "dedupe-reviewer"], "kho đã lưu từ trước nhận thêm nhân vật mới, xếp cuối")
+    check(SavedCharacter.adding(stock, to: [hero], given: ["coordinator"]).map(\.id) == ["a", "security", "performance", "dedupe-reviewer"], "đã xoá điều phối viên thì không tự quay lại")
     check(SavedCharacter.adding(stock, to: [hero], given: stock.map(\.id)) == [hero], "nhân vật có sẵn đã đưa một lần, xoá rồi thì thôi")
     check(SavedCharacter.adding(stock, to: full, given: []).count == SavedCharacter.most, "kho đầy thì không vượt giới hạn")
 }

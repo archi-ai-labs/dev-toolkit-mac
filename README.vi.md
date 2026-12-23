@@ -200,7 +200,7 @@ Những gì cuộc trò chuyện biết, mỗi phần có chỗ chỉnh riêng �
 - **Tập trung có đồng hồ:** chuột phải › Tập trung, chọn 15, 25, 45 phút hoặc 1 giờ, hoặc gõ `/focus 40` trong chat. Đồng hồ đếm ngược hiện cạnh nhân vật; bấm vào để dừng. `/focus stop` cũng dừng.
 - **Nhún lúc rảnh:** đứng yên thì nhân vật thở nhẹ và cứ khoảng 7 giây nhún hai cái. Không nhún khi ngủ, khi bị cầm hay khi bật Giảm chuyển động.
 - **Báo pin yếu:** khi bật nhắc "Sức khoẻ máy", nhân vật nhắc cắm sạc lúc pin còn 10% và nhắc lại lúc 5%, kể cả khi bạn đang gõ. Cắm sạc thì im.
-- **Dòng chỉ hiện khi cao:** ở Cài đặt › Thử nghiệm › Dải số liệu, đặt CPU, RAM, Pin, Ổ đĩa hay Claude thành "Chỉ hiện khi số cao". Dòng đó tắt khi máy ổn, bật khi số cao quá 10 giây, tắt lại sau 1 phút khi đã ổn.
+- **Dòng chỉ hiện khi cao:** ở Cài đặt › Thử nghiệm › Dải số liệu, đặt CPU, RAM, Pin, Ổ đĩa hay Claude thành "Chỉ hiện khi số cao". Dòng đó tắt khi máy ổn, bật khi số cao quá 10 giây, tắt lại sau 1 phút khi đã ổn. Dòng đang có chuyện ghi rõ chuyện gì và nên làm gì; RAM tính là cao khi macOS báo thiếu bộ nhớ.
 - **Dùng Cổng AI của Dev Buddy:** nhân vật nói với cổng `127.0.0.1:4400` và chọn được mọi model đã cắm ở tab Cổng AI, dùng khoá cổng đang giữ. OpenRouter và Groq dùng khoá riêng thì chọn được từng model; danh sách OpenRouter có ô tìm và ghi "miễn phí".
 - **Công cụ AI chạy bị khoá:** Dev Buddy mở bản công cụ của chính bạn, trong một thư mục trống, tắt công cụ hoặc chỉ cho đọc (Claude Code không công cụ, Antigravity chế độ plan). Nó không đọc, không giữ thông tin đăng nhập của công cụ; nút **Đăng nhập** mở lệnh đăng nhập của chính công cụ trong Terminal. Lần đầu, macOS có thể hỏi công cụ có được dùng mục Keychain của nó không.
 - **Khoá dán vào chat** không được gửi hay lưu: hãy cất vào Két.
@@ -243,5 +243,4 @@ Nếu đã tạo chứng chỉ ký, xoá "dev-toolkit-mac local signing" trong K
 |---|---|
 | [`devtools/`](devtools/) | App Dev Buddy: `index.html` (trang công cụ) và `macos/` (mã Swift, `build.sh`) |
 | [`now/`](now/README.vi.md) | NOW: server Node cục bộ cho tab NOW và plugin Claude Code `/now` |
-| [`ministats/`](ministats/README.md) | App CPU/RAM chạy riêng, nay đã gộp vào Dev Buddy |
 | `design-review/` | Bản thử thiết kế và ảnh chụp màn hình |
