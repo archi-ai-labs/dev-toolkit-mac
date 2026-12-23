@@ -19,7 +19,7 @@ enum OutsidePart: String, CaseIterable {
     var told: String {
         switch self {
         case .weather: L("While on, Open-Meteo gets your city's coordinates.", "Khi bật, Open-Meteo biết toạ độ thành phố của bạn.")
-        case .news: L("Headlines are read from the news sites when you ask.", "Tiêu đề được đọc từ các trang báo khi bạn hỏi.")
+        case .news: L("Read from the papers' own sites when you look: they see which topics you read. Google News gets the topics you type.", "Đọc từ trang của các báo khi bạn xem: báo biết máy bạn đọc mục nào. Google News biết chủ đề bạn tự gõ.")
         case .follow: L("While on, Google News gets the words you follow; links are read from their own site.", "Khi bật, Google News biết từ bạn theo dõi; link thì đọc thẳng từ trang đó.")
         }
     }
@@ -214,11 +214,21 @@ struct Weather: Codable, Equatable {
 /// One title from a feed. Written by strangers: shown as plain text, never sent to the AI.
 struct Headline: Codable, Equatable {
     var id: String, title: String, link: String, source: String, at: Double?
+    /// The address of its picture, when the feed gives one.
+    var image: String? = nil
 
+    private static let latin: [String: String] = {
+        let names = "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml"
+        var out = Dictionary(uniqueKeysWithValues: names.split(separator: " ").enumerated().map { (String($1), String(UnicodeScalar(UInt8(160 + $0)))) })
+        for (n, c) in [("ndash", "–"), ("mdash", "—"), ("lsquo", "‘"), ("rsquo", "’"), ("ldquo", "“"), ("rdquo", "”"), ("hellip", "…"), ("bull", "•"), ("euro", "€"), ("trade", "™")] { out[n] = c }
+        return out
+    }()
     /// One line of plain text: entities decoded, tags and invisible characters gone.
     static func clean(_ s: String, _ most: Int = 200) -> String {
         var t = s
         for (a, b) in [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&apos;", "'"), ("&nbsp;", " ")] { t = t.replacingOccurrences(of: a, with: b) }
+        // Some papers write "qu&acirc;n" for "quân".
+        t = t.replacing(#/&([A-Za-z]{2,8}\d{0,2});/#) { m in latin[String(m.1)] ?? String(m.0) }
         t = t.replacing(#/&#(x[0-9a-fA-F]{1,6}|\d{1,7});/#) { m in
             let n = m.1.hasPrefix("x") ? UInt32(m.1.dropFirst(), radix: 16) : UInt32(m.1)
             return n.flatMap(Unicode.Scalar.init).map { String(Character($0)) } ?? ""
@@ -234,8 +244,19 @@ struct Headline: Codable, Equatable {
         return u
     }
 
+    /// A picture's address, always over https. BBC gives a small one; the same picture is there larger.
+    static func picture(_ s: String) -> String? {
+        guard var c = web(clean(s, 1000).replacingOccurrences(of: " ", with: "%20")).flatMap({ URLComponents(url: $0, resolvingAgainstBaseURL: false) }) else { return nil }
+        c.scheme = "https"
+        let u = c.url?.absoluteString
+        return c.host == "ichef.bbci.co.uk" ? u?.replacingOccurrences(of: "/240/", with: "/640/") : u
+    }
+
     static func date(_ s: String) -> Double? {
-        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Thanh Niên writes the year as "26", VTV the zone as "+07".
+        t.replace(#/^(\w{3}, \d{1,2} \w{3}) (\d\d) (\d\d:)/#) { "\($0.1) 20\($0.2) \($0.3)" }
+        t.replace(#/ ([+-]\d\d)$/#) { " \($0.1)00" }
         if t.isEmpty { return nil }
         if t.contains("T"), let d = (try? Date(t, strategy: .iso8601)) ?? (try? Date(t, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) { return d.timeIntervalSince1970 }
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX")
@@ -281,12 +302,17 @@ final class FeedReader: NSObject, XMLParserDelegate {
     }
 
     private var source = "", isFeed = false, items: [Headline] = [], path: [String] = [], text = ""
-    private var title = "", link = "", id = "", when = "", from = ""
+    private var title = "", link = "", id = "", when = "", from = "", image = "", wide = -1
 
     func parser(_ p: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes a: [String: String]) {
         if path.isEmpty { isFeed = ["rss", "feed", "rdf:RDF"].contains(name) }
         path.append(name); text = ""
-        if name == "item" || name == "entry" { title = ""; link = ""; id = ""; when = ""; from = "" }
+        if name == "item" || name == "entry" { title = ""; link = ""; id = ""; when = ""; from = ""; image = ""; wide = -1 }
+        // Pictures: RSS's own enclosure, or Media RSS in several widths, the widest taken.
+        if inItem, let u = a["url"], name == "media:thumbnail" || (name == "enclosure" || name == "media:content") && (a["type"]?.hasPrefix("image") ?? (name == "media:content" && a["medium"] ?? "image" == "image")) {
+            let w = Int(a["width"] ?? "") ?? 0
+            if w > wide { wide = w; image = u }
+        }
         // Atom: <link rel="alternate" href="…"/>
         if name == "link", parent == "entry", let h = a["href"], a["rel"] ?? "alternate" == "alternate" { link = h }
     }
@@ -301,6 +327,8 @@ final class FeedReader: NSObject, XMLParserDelegate {
             case "pubDate", "published", "dc:date": when = text
             case "updated": if when.isEmpty { when = text }
             case "source": from = text
+            // Else the first picture in the text.
+            case "description", "summary", "content", "content:encoded": if image.isEmpty, let m = text.firstMatch(of: #/<img[^>]{0,400}?src=["']([^"']+)["']/#) { image = String(m.1) }
             default: break
             }
         }
@@ -308,6 +336,7 @@ final class FeedReader: NSObject, XMLParserDelegate {
         if !path.isEmpty { path.removeLast() }
         text = ""
     }
+    private var inItem: Bool { path.contains("item") || path.contains("entry") }
     private var parent: String { path.count >= 2 ? path[path.count - 2] : "" }
 
     private func finish() {
@@ -318,37 +347,7 @@ final class FeedReader: NSObject, XMLParserDelegate {
         guard !t.isEmpty else { return }
         if s.isEmpty { s = source }
         let key = id.trimmingCharacters(in: .whitespacesAndNewlines)
-        items.append(Headline(id: String((key.isEmpty ? url.absoluteString : key).prefix(400)), title: t, link: url.absoluteString, source: s, at: Headline.date(when)))
-    }
-}
-
-enum NewsSource: String, CaseIterable {
-    case vnexpress, tuoitre, google
-    var name: String { switch self { case .vnexpress: "VnExpress"; case .tuoitre: "Tuổi Trẻ"; case .google: "Google News" } }
-    var url: URL? {
-        switch self {
-        case .vnexpress: URL(string: "https://vnexpress.net/rss/tin-moi-nhat.rss")
-        case .tuoitre: URL(string: "https://tuoitre.vn/rss/tin-moi-nhat.rss")
-        case .google: URL(string: "https://news.google.com/rss?" + Self.edition)
-        }
-    }
-    static var edition: String { Lang.current == .vi ? "hl=vi&gl=VN&ceid=VN:vi" : "hl=en-US&gl=US&ceid=US:en" }
-    static var usual: Set<NewsSource> { Lang.current == .vi ? Set(allCases) : [.google] }
-    static func read(_ saved: [String]?) -> Set<NewsSource> {
-        let s = Set((saved ?? []).compactMap(NewsSource.init))
-        return s.isEmpty ? usual : s
-    }
-
-    /// One from each paper in turn, the same story once.
-    static func mix(_ lists: [[Headline]], most: Int) -> [Headline] {
-        var out: [Headline] = [], seen = Set<String>()
-        for i in 0..<(lists.map(\.count).max() ?? 0) {
-            for l in lists where i < l.count {
-                if out.count >= most { return out }
-                if seen.insert(Fold.words(l[i].title).joined(separator: " ")).inserted { out.append(l[i]) }
-            }
-        }
-        return out
+        items.append(Headline(id: String((key.isEmpty ? url.absoluteString : key).prefix(400)), title: t, link: url.absoluteString, source: s, at: Headline.date(when), image: Headline.picture(image)))
     }
 }
 

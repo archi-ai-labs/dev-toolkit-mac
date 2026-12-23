@@ -5,7 +5,7 @@ import SwiftUI
 // a small panel of three lines beside the buddy. Both show what BuddyOutside read; no AI has a part in it.
 
 @MainActor final class BriefModel: ObservableObject {
-    enum Page: Equatable { case home, city, add, topic(String) }
+    enum Page: Equatable { case home, city, add, topic(String), choose, papers }
 
     /// The list under the weather strip (the weather itself only while it is off), and what is open on it.
     @Published private(set) var part = OutsidePart.news
@@ -18,7 +18,13 @@ import SwiftUI
     @Published private(set) var on: Set<OutsidePart> = []
     @Published private(set) var weather: Weather?
     @Published private(set) var follows: [Follow] = []
-    @Published private(set) var news: (at: Double, items: [Headline])?
+    @Published private(set) var news: BuddyOutside.News?
+    /// The papers and topics picked; the feeds the person added; and what the page to pick from shows first, set when it opens so
+    /// nothing jumps under the pointer.
+    @Published private(set) var choice = NewsChoice(sources: [])
+    @Published private(set) var papers: [NewsSource] = []
+    @Published private(set) var shown: (topics: [String], papers: [String]) = ([], [])
+    @Published var allTopics = false
     /// Being read now, and those the last try could not reach.
     @Published private(set) var reading: Set<OutsidePart> = []
     @Published private(set) var lost: Set<OutsidePart> = []
@@ -48,6 +54,7 @@ import SwiftUI
         weather = outside?.shown.flatMap { $0.city == BuddyOutside.city ? $0 : nil }
         follows = outside?.follows ?? []
         lost.formIntersection(on)
+        choice = BuddyOutside.choice; papers = NewsSource.all + BuddyOutside.ownPapers.compactMap(NewsSource.own)
         if !on.contains(.news) { news = nil }
         if part == .weather, on.contains(.weather) { part = OutsidePart.place(nil, was: part, on: on).part }   // switched on elsewhere
         if case .topic(let u) = page, !follows.contains(where: { $0.url == u }) { page = .home }
@@ -60,19 +67,23 @@ import SwiftUI
         guard let outside, on.contains(p), !reading.contains(p) else { return }
         if p == .weather, BuddyOutside.city == nil { return }
         reading.insert(p)
+        // Other papers or topics since: the old headlines are not theirs.
+        if p == .news, news?.from != choice { news = nil }
+        let asked = choice
         Task {
             var ok = true
             switch p {
             case .weather: if weather == nil || now - (weather?.at ?? 0) > 600 { ok = await outside.readWeather() }
             case .news:
                 let n = await outside.readNews()
-                if on.contains(.news) { news = n }
+                if on.contains(.news), n == nil || n?.from == BuddyOutside.choice { news = n }
                 ok = n.map { Date().timeIntervalSince1970 - $0.at < BuddyOutside.newsKeeps } ?? false
             case .follow: await outside.readFollows(); ok = !outside.followLost
             }
             reading.remove(p)
             if ok { lost.remove(p) } else { lost.insert(p) }
             sync()
+            if p == .news, asked != choice, !picking { load(.news) }   // picked anew while it was read
         }
     }
 
@@ -88,16 +99,19 @@ import SwiftUI
     }
     var needsCity: Bool { on.contains(.weather) && BuddyOutside.city == nil && weather == nil }
     /// Everything on again: one press for the strip and the list under it.
-    func retry() { for p in on { load(p) } }
+    func retry() { NewsPictures.shared.again(); for p in on { load(p) } }
     func go(_ p: Page) {
+        let picked = picking
         page = p; draft = ""; trouble = nil
+        if picking { arrange() } else if picked, news?.from != choice { load(.news) }
         guard case .topic(let u) = p, let f = follows.first(where: { $0.url == u }) else { return }
         fresh = Set(f.fresh)
         outside?.looked(u); sync()
     }
     /// Back from what is open; false when there is nothing to go back from.
     func back() -> Bool {
-        if page != .home { go(.home); return true }
+        if page == .choose, !draft.isEmpty { draft = ""; trouble = nil; return true }
+        if page != .home { go(page == .papers ? .choose : .home); return true }
         if sky { sky = false; return true }
         return false
     }
@@ -106,6 +120,68 @@ import SwiftUI
         onSwitch(p, true); sync()
         (part, sky) = (OutsidePart.place(p, was: part, on: on).part, on == [.weather])
         go(p == .weather && needsCity ? .city : .home); load(p)
+    }
+
+    // MARK: The papers and topics
+
+    var picking: Bool { page == .choose || page == .papers }
+    private func arrange() {
+        allTopics = false
+        shown = (NewsChoice.six(choice.topics, NewsField.allCases.map(\.rawValue)), NewsChoice.six(choice.sources.map(\.id), NewsSource.first))
+    }
+    /// What is typed points at.
+    var found: (topics: [String], sources: [NewsSource], add: NewsChoice.Extra?) { NewsChoice.find(draft, topics: choice.topics, sources: papers) }
+    /// Kept at once; read when the page is left.
+    private func keep(_ c: NewsChoice) { choice = c; BuddyOutside.choice = c }
+    func flip(topic t: String) {
+        trouble = nil
+        var c = choice
+        if let i = c.topics.firstIndex(of: t) { c.topics.remove(at: i) }
+        else if c.topics.count < NewsChoice.mostTopics { c.topics.append(t) }
+        else { trouble = L("\(NewsChoice.mostTopics) topics is the most. Drop one first.", "Tối đa \(NewsChoice.mostTopics) chủ đề, bỏ bớt một mục trước nhé."); return }
+        keep(c)
+    }
+    func flip(paper s: NewsSource) {
+        trouble = nil
+        var ids = Set(choice.sources.map(\.id))
+        if ids == [s.id] { trouble = L("At least one paper stays on.", "Cần ít nhất một báo."); return }
+        ids.formSymmetricDifference([s.id])
+        keep(NewsChoice(sources: papers.filter { ids.contains($0.id) }, topics: choice.topics))
+    }
+    func allNews() { keep(NewsChoice(sources: choice.sources)); load(.news) }
+    /// Return: the first one found, or what was typed.
+    func enter() {
+        let f = found
+        if let t = f.topics.first { flip(topic: t) } else if let s = f.sources.first { flip(paper: s) } else if let a = f.add { take(a) }
+    }
+    func take(_ a: NewsChoice.Extra) {
+        guard !trying else { return }
+        switch a {
+        case .word(let w):
+            guard let t = NewsChoice.topic(w), !choice.topics.contains(t) else { return }
+            flip(topic: t)
+            if trouble == nil { draft = ""; arrange() }
+        case .link(let u):
+            trying = true; trouble = nil
+            Task {
+                let got = await BuddyOutside.paper(u)
+                trying = false
+                switch got {
+                case .ok(let s):
+                    sync()
+                    if !choice.sources.contains(where: { $0.id == s.id }) { flip(paper: s) }
+                    draft = ""; if picking { arrange() } else { load(.news) }
+                case .full: trouble = L("\(NewsSource.mostOwn) added papers is the most.", "Chỉ thêm được tối đa \(NewsSource.mostOwn) báo.")
+                case .notFeed: trouble = L("There is no feed at that address.", "Địa chỉ này không có nguồn tin RSS hay Atom.")
+                case .offline: trouble = L("No network. Try again in a moment.", "Đang mất mạng, lát nữa thử lại nhé.")
+                }
+            }
+        }
+    }
+    /// Takes an added paper out for good.
+    func forget(_ s: NewsSource) {
+        if choice.sources.map(\.id) == [s.id] { trouble = L("At least one paper stays on.", "Cần ít nhất một báo."); return }
+        BuddyOutside.ownPapers.removeAll { $0 == s.id }; sync()
     }
 
     func read(_ h: Headline, of f: Follow? = nil) {
@@ -162,11 +238,11 @@ import SwiftUI
     func undo() { let u = toast?.undo; toastEnd?.cancel(); toast = nil; u?() }
 
     /// Made-up readings, to draw every state in a test picture.
-    func pretend(on: Set<OutsidePart>, weather: Weather?, news: [Headline]?, follows: [Follow], fresh: Set<String> = [], reading: Set<OutsidePart> = [], lost: Set<OutsidePart> = [], toast: String? = nil, now: Double) {
-        self.on = on; self.weather = weather; self.news = news.map { (now, $0) }; self.follows = follows; self.fresh = fresh
+    func pretend(on: Set<OutsidePart>, weather: Weather?, news: [Headline]?, follows: [Follow], fresh: Set<String> = [], reading: Set<OutsidePart> = [], lost: Set<OutsidePart> = [], toast: String? = nil, choice: NewsChoice = NewsChoice(sources: NewsSource.read(nil)), failed: Set<String> = [], now: Double) {
+        self.on = on; self.weather = weather; self.news = news.map { .init(at: now, items: $0, failed: failed, from: choice) }; self.choice = choice; papers = NewsSource.all; self.follows = follows; self.fresh = fresh
         self.reading = reading; self.lost = lost; self.toast = toast.map { ($0, {}) }; self.now = now
     }
-    func pretend(part: OutsidePart, sky: Bool = false, page: Page = .home) { self.part = part; self.sky = sky; self.page = page }
+    func pretend(part: OutsidePart, sky: Bool = false, page: Page = .home, draft: String = "") { self.part = part; self.sky = sky; self.page = page; self.draft = draft; arrange() }
 }
 
 /// The two windows.

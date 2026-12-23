@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bản tin: tin theo ý mình</title>
+<style>
+/* The news as each person likes it: papers to switch on and off, and topics, at the real size of the Brief tab (420 x 600). Sample data only; nothing is fetched.
+   Dark = Graphite, light = Companion, with the numbers of BuddyTheme.swift. */
+*{box-sizing:border-box}
+[data-t=dark]{--bg:#1A1B1D;--pill:#242528;--solid:#2A2C2F;--card:#303236;--field:#1F2022;--line:#34363A;--ink:#ECEDEE;--mute:#A9ADB3;--acc:#4CC3CB;--fill:#4CC3CB;--onfill:#08191B;--warn:#EDB45C;--ok:#6FD39A;--edge:#7C8188;
+  --rain:#6CB4F0;--raintext:#6CB4F0;--sun:#F6BE4B;--sun2:#FFDD8A;--cl:#D5DCE4;--cl2:#97A3B0;--rb:12px;color-scheme:dark}
+[data-t=light]{--bg:#FFFAF3;--pill:#F4EBDE;--solid:#FFF;--card:#FFF;--field:#FBF4EA;--line:#EFE3D2;--ink:#3A2A20;--mute:#75604F;--acc:#B0451F;--fill:#B0451F;--onfill:#FFF;--warn:#8A5900;--ok:#21805A;--edge:#9A8573;
+  --rain:#2D7DC4;--raintext:#1F6CB0;--sun:#EFA72B;--sun2:#FFD677;--cl:#C3CCD6;--cl2:#8F9BA8;--rb:12px;color-scheme:light}
+body{margin:0;padding:32px 20px 60px;background:#C9CED5;color:#23282E;font:14px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+h1,h2,h3,p,ul{margin:0;padding:0;font-weight:inherit;font-size:inherit}ul{list-style:none}
+button,input{font:inherit;color:inherit}button{cursor:pointer;padding:0;border:0;background:none;text-align:left}
+:focus-visible{outline:2px solid var(--acc,#0B5C63);outline-offset:2px;border-radius:6px}
+.i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.wx{display:block;flex:none}
+
+/* the page around the windows */
+.page{max-width:1444px;margin:auto}
+.page>header h1{font-size:26px;font-weight:650;letter-spacing:-.01em}.page>header p{font-size:15px;margin-top:6px;max-width:70ch}
+.sec{margin-top:48px}.sec>h2{font-size:20px;font-weight:650}.sec>p{margin-top:4px;max-width:74ch}
+.row{display:flex;flex-wrap:wrap;gap:36px 28px;margin-top:20px;align-items:flex-start}
+.cell{width:420px;max-width:100%}.cell.s{width:340px}.cell h3{font-size:15px;font-weight:650}.cell h3+p{margin:2px 0 12px;font-size:13px;color:#454D56}.cell h3:has(+.win),.cell h3:has(+.peek){margin-bottom:12px}
+
+/* the window */
+.win{width:420px;max-width:100%;height:600px;display:flex;flex-direction:column;position:relative;background:var(--bg);color:var(--ink);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line),0 14px 34px -16px #0008;overflow:hidden;font-size:14px;font-variant-numeric:tabular-nums}
+[data-t=light].win{border-radius:16px}
+.tabs{display:flex;align-items:center;gap:4px;padding:6px 6px 2px 10px;flex:none}
+.tabs span{display:flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:500;color:var(--mute)}.tabs .on{background:var(--pill);color:var(--ink);font-weight:600}
+.tabs .i{width:12px;height:12px}.tabs .x{margin-left:auto;padding:0 8px}
+.dot{width:6px;height:6px;border-radius:9px;background:var(--acc);flex:none;display:inline-block}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;padding:20px 30px 0}
+.sc{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:6px}
+.sc.more{-webkit-mask:linear-gradient(#000 calc(100% - 44px),transparent);mask:linear-gradient(#000 calc(100% - 44px),transparent)}
+.dn{position:absolute;left:50%;margin-left:-14px;bottom:66px;width:28px;height:28px;border-radius:99px;background:var(--solid);box-shadow:inset 0 0 0 1px var(--edge);display:grid;place-items:center}
+.nav{flex:none;display:flex;justify-content:center;gap:30px;padding:14px 0 20px}
+.nav button{display:flex;align-items:center;gap:6px;min-height:30px;color:var(--mute);border-bottom:1.5px solid transparent}.nav [aria-pressed=true]{color:var(--ink);border-color:var(--ink)}.nav button:hover{color:var(--ink)}
+.q{color:var(--mute)}.quiet{display:inline-flex;align-items:center;gap:5px;min-height:28px;font-size:13px;color:var(--mute)}.quiet:hover{color:var(--ink)}.quiet .i{width:12px;height:12px}
+.lost{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--warn);white-space:nowrap}.lost button{color:var(--ink);text-decoration:underline;text-underline-offset:3px;min-height:24px}
+.its{display:grid;gap:20px}.it{display:block;width:100%}.it small{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);margin-bottom:3px}
+.it b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:400;font-size:15px;line-height:1.4;text-wrap:pretty}.it:hover b{color:var(--acc)}
+.tp{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;font-size:16px}.tp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tp small{margin-left:auto;padding-left:8px;font-size:12px;color:var(--mute);white-space:nowrap}.tp:hover{color:var(--acc)}
+.bk{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:14px;font-size:17px;flex:none}.bk .i{color:var(--mute)}
+.sk{display:block;border-radius:5px;background:var(--pill)}
+.ask{font-size:17px;margin-bottom:14px}.fld{display:flex;gap:8px}.fld input{flex:1;min-width:0;height:36px;padding:0 12px;border:1px solid var(--edge);border-radius:var(--rb);background:var(--field)}.fld input::placeholder{color:var(--mute);opacity:1}
+.ch{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.ch button{min-height:30px;padding:0 12px;border-radius:var(--rb);background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:13px}
+.told{font-size:12px;color:var(--mute);margin-top:18px}
+.sws{flex:1;display:flex;flex-direction:column;justify-content:center;gap:26px}.swr{display:flex;gap:16px;align-items:flex-start}.swr div{flex:1}.swr h4{margin:0 0 3px;font-size:16px;font-weight:400}.swr p{font-size:12px;color:var(--mute)}
+.sw{width:38px;height:24px;border-radius:99px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge);position:relative;flex:none}.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:99px;background:var(--mute)}
+.old{color:var(--mute)!important}
+
+/* A: the strip */
+.strip{flex:none;position:relative;margin:4px 30px 0;border-bottom:1px solid var(--line)}
+.strip .hd{display:flex;align-items:center;gap:12px;width:100%;min-height:68px}
+.strip .t{font-size:36px;font-weight:300;letter-spacing:-.02em;line-height:1}.strip .w{font-size:15px;flex:1}
+.strip .hd>.i{color:var(--mute)}.strip .hd:hover>.i{color:var(--ink)}
+.strip .lost{position:absolute;left:126px;top:22px}
+.in{padding:0 0 12px}
+.hill{position:relative}.hill svg{display:block;width:100%;overflow:visible}.hill em{position:absolute;transform:translate(-50%,-100%);font-style:normal;font-size:12px;font-weight:550;color:var(--raintext);padding-bottom:3px}
+.ax{position:relative;display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:5px;line-height:16px}.ax span:nth-child(2){position:absolute;transform:translateX(-50%)}
+.dl{display:flex;align-items:center;gap:20px;margin-top:10px;min-height:28px}.dl>span{display:flex;align-items:center;gap:6px;white-space:nowrap}.dl .quiet{margin-left:auto}
+
+/* the filter */
+.fb{flex:none;margin:-8px 0 10px}.fb .quiet{max-width:100%}.fb .quiet span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fb .set,.nav .set{color:var(--ink)}
+.words{flex:none;display:flex;flex-wrap:wrap;gap:0 18px;margin:-10px 0 12px}.words button{min-height:30px;font-size:13px;color:var(--mute);border-bottom:1.5px solid transparent}.words [aria-pressed=true]{color:var(--ink);border-color:var(--ink)}.words button:hover{color:var(--ink)}.words .i{width:12px;height:12px}
+.ck{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:38px;font-size:15px}.ck:hover{color:var(--acc)}.ck.all{border-bottom:1px solid var(--line)}
+.bk{margin-bottom:6px}.bk small{margin-left:auto;font-size:12px;color:var(--mute)}
+.nav{position:relative}.nav .ft{position:absolute;right:26px;top:14px;width:30px;justify-content:center;border:0}.ft .dot{position:absolute;right:3px;top:5px}
+.none{display:grid;gap:6px;justify-items:start}
+.pt{display:flex;gap:22px;flex:none;margin:0 0 6px}.pt button{min-height:30px;color:var(--mute);border-bottom:1.5px solid transparent}.pt [aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+.g{font-size:12px;color:var(--mute);margin:16px 0 2px}.g:first-child{margin-top:8px}
+.src{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;font-size:15px}.src>span:first-child{flex:1;min-width:0}.src small{font-size:12px;color:var(--mute);margin-left:8px}.src small.bad{color:var(--warn)}
+.src .sw{display:block;width:34px;height:20px}.src .sw::after{width:14px;height:14px}.src[aria-checked=true] .sw{background:var(--ok);box-shadow:none}.src[aria-checked=true] .sw::after{left:17px;background:#fff}
+.tc{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}.tc button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 13px;border-radius:99px;box-shadow:inset 0 0 0 1px var(--edge);font-size:14px}.tc [aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}.tc .i{width:12px;height:12px}
+.note{font-size:12px;color:var(--mute);margin-top:14px}.fld button{min-height:36px;padding:0 14px;border-radius:var(--rb);background:var(--fill);color:var(--onfill);font-size:13px;font-weight:600}
+.dn{bottom:66px}
+@media (max-width:480px){body{padding:20px 0 40px}.page>header,.sec>h2,.sec>p,.cell h3,.cell p{padding-inline:16px}.cell .win p,.cell .peek p{padding-inline:0}.body{padding-inline:20px}.strip{margin-inline:20px}.dl{gap:12px;flex-wrap:wrap}.peek{margin-inline:auto}}
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<script>
+const P = {
+  spark: '<path d="M8 2l1.4 4.6L14 8l-4.6 1.4L8 14l-1.4-4.6L2 8l4.6-1.4z"/>', chat: '<path d="M2.5 3.5h11v7.500h-6l-3 2.500v-2.500h-2z"/>', x: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  sky: '<path d="M4.500 12.500h7a2.500 2.500 0 0 0 0-5 4 4 0 0 0-7.700 1A2 2 0 0 0 4.500 12.500z"/>', news: '<path d="M2.500 3.500h9v9h-8a1 1 0 0 1-1-1zM11.500 6h2v5.500a1 1 0 0 1-2 0M5 6h4M5 8.500h4"/>', word: '<circle cx="7" cy="7" r="4"/><path d="M10 10l3.500 3.500"/>',
+  down: '<path d="M4 6l4 4 4-4"/>', up: '<path d="M4 10l4-4 4 4"/>', left: '<path d="M10 4L6 8l4 4"/>', check: '<path d="M3 8.500l3.500 3.500L13 4.500"/>', tune: '<path d="M2.500 4.500h11M4.500 8h7M6.500 11.500h3"/>', plus: '<path d="M8 3v10M3 8h10"/>', pin: '<path d="M8 14s4.500-4 4.500-7.500a4.500 4.500 0 0 0-9 0C3.500 10 8 14 8 14z"/><circle cx="8" cy="6.500" r="1.500"/>', drop: '<path d="M8 2.500S4 7 4 10a4 4 0 0 0 8 0C12 7 8 2.500 8 2.500z"/>',
+};
+const ic = k => `<svg class="i" viewBox="0 0 16 16" aria-hidden="true">${P[k]}</svg>`;
+let gid = 0;
+// The same drawing as SkyArt in BuddySky.swift.
+function wx(kind, s) {
+  const id = 'g' + ++gid, f = n => n.toFixed(1);
+  const sun = (x, y, r) => `<g stroke="var(--sun)" stroke-width="2.2" stroke-linecap="round">${[...Array(8)].map((_, i) => { const a = i * Math.PI / 4, c = Math.cos(a), d = Math.sin(a); return `<path d="M${f(x + c * (r + 3.6))} ${f(y + d * (r + 3.6))}L${f(x + c * (r + 6.6))} ${f(y + d * (r + 6.6))}"/>`; }).join('')}</g><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id}s)"/>`;
+  const cloud = y => `<path transform="translate(0 ${y})" d="M14 38a8.5 8.5 0 0 1-.8-16.96A11.5 11.5 0 0 1 35 18.5 9.8 9.8 0 0 1 36 38z" fill="url(#${id}c)"/>`;
+  const drops = [[15, 35], [23, 37], [31, 35]].map(([x, y]) => `<path d="M${x} ${y}l-2.400 6.500" stroke="var(--rain)" stroke-width="2.600" stroke-linecap="round"/>`).join('');
+  const b = { sun: sun(24, 24, 9.5), part: sun(32, 16, 7.5) + cloud(3), cloud: cloud(-2), rain: cloud(-6) + drops }[kind];
+  return `<svg class="wx" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="${id}s" x2="1" y2="1"><stop stop-color="var(--sun2)"/><stop offset="1" stop-color="var(--sun)"/></linearGradient><linearGradient id="${id}c" x2="0" y2="1"><stop stop-color="var(--cl)"/><stop offset="1" stop-color="var(--cl2)"/></linearGradient></defs>${b}</svg>`;
+}
+
+const DAYS = [['Hôm nay', 'Nay', 'rain', 33, 24, 80], ['Thứ Năm', 'Mai', 'rain', 32, 24, 65], ['Thứ Sáu', 'Th 6', 'part', 31, 23, 15]];
+const HOURS = [10, 20, 35, 75, 80, 55, 25, 10];
+const NEWS = [['Metro số 1 tăng chuyến dịp cuối năm, chạy tới 23 giờ để phục vụ người đi xem pháo hoa', 'VnExpress · 8 phút'], ['Miền Trung đón đợt lạnh mới từ đêm Giáng sinh', 'Tuổi Trẻ · 19 phút'], ['Vé tàu Tết còn chỗ ở nhiều chuyến ban ngày', 'Google News · 26 phút'], ['Trường học được chủ động lịch nghỉ Tết dương lịch, phụ huynh cần xem thông báo riêng', 'VnExpress · 41 phút'], ['Cà phê xuất khẩu lập kỷ lục mới về giá trị', 'Tuổi Trẻ · 55 phút']];
+const CATS = ['Thời sự', 'Thế giới', 'Kinh doanh', 'Công nghệ', 'Thể thao', 'Giải trí', 'Sức khoẻ', 'Khoa học'];
+// Every one of these answered with fresh news on 23 Dec 2026.
+const PAPERS = [['Tin chung', [['VnExpress'], ['Tuổi Trẻ'], ['Thanh Niên'], ['Dân trí'], ['VTV'], ['24h'], ['Google News']]], ['Kinh doanh', [['CafeF'], ['CafeBiz'], ['VnEconomy']]], ['Công nghệ', [['GenK'], ['Hacker News', 'tiếng Anh'], ['The Verge', 'tiếng Anh'], ['TechCrunch', 'tiếng Anh'], ['Ars Technica', 'tiếng Anh']]], ['Giải trí', [['Kênh 14']]], ['Nước ngoài', [['BBC Tiếng Việt'], ['BBC News', 'tiếng Anh'], ['The Guardian', 'tiếng Anh']]]];
+const MINE = [['Điện thoại gập ba màn hình bắt đầu bán ở Việt Nam', 'GenK · 14 phút'], ['Trạm sạc xe điện mở thêm ở các khu chung cư cũ', 'Tuổi Trẻ · 32 phút'], ['Trường đại học mở phòng thí nghiệm chip cho sinh viên năm nhất', 'Dân trí · 48 phút'], ['Xe điện cũ được định giá theo tình trạng pin', 'VnExpress · 1 giờ'], ['A tiny static site generator', 'Hacker News · 2 giờ']];
+const GOLD = [['Vàng miếng giảm phiên thứ ba liên tiếp', 'CafeF · 12 phút', 1], ['Giá vàng thế giới xuống thấp nhất ba tuần, trong nước đồng loạt giảm theo', 'Bnews · 34 phút', 1], ['Người mua vàng nhẫn xếp hàng ít hơn đầu tháng', 'VTC News · 3 giờ'], ['Chênh lệch trong nước và thế giới thu hẹp', 'Thanh Niên · 5 giờ']];
+const FOLLOW = [['Giá vàng', '12 phút', 1], ['ollama/ollama', '1 giờ', 1], ['Bóng đá', '3 giờ'], ['hnrss.org/frontpage', '2 giờ']];
+const MANY = [...FOLLOW, ['Nhà ở xã hội', '4 giờ', 1], ['Lịch cắt điện ở các quận trung tâm thành phố', '5 giờ'], ['Xe điện', '6 giờ'], ['swiftlang/swift', '9 giờ'], ['Tỷ giá', '11 giờ'], ['Học bổng', '1 ngày'], ['Phim chiếu rạp', '2 ngày'], ['Cà phê', '3 ngày']];
+const TOLD = { sky: ['Thời tiết', 'Khi bật, Open-Meteo biết toạ độ thành phố của bạn.'], news: ['Tin tức', 'Tiêu đề được đọc từ các trang báo khi bạn hỏi.'], follow: ['Theo dõi', 'Khi bật, Google News biết từ bạn theo dõi; link thì đọc thẳng từ trang đó.'] };
+
+const dot = '<i class="dot" role="img" aria-label="có tin mới"></i>';
+const lost = () => `<div class="lost" role="status"><span>Mất mạng · 09:12</span><button data-a="retry">Thử lại</button></div>`;
+const list = (rows) => `<div class="its">${rows.map(([t, o, n]) => `<button class="it" title="${t}"><small>${n ? dot : ''}${o}</small><b>${t}</b></button>`).join('')}</div>`;
+const scroll = h => `<div class="sc">${h}</div>`;
+// The chance of rain as one soft hill; only the ends, the first wet hour and the top are named.
+function hill(tall) {
+  const id = 'h' + ++gid, p = HOURS.map((r, i) => [i * 100 / 7, tall - r / 100 * tall]); let d = `M${p[0]}`;
+  for (let i = 1; i < 8; i++) { const m = (p[i - 1][0] + p[i][0]) / 2; d += `C${m} ${p[i - 1][1]} ${m} ${p[i][1]} ${p[i]}`; }
+  return `<div class="hill" style="padding-top:18px" role="img" aria-label="Khả năng mưa, cao nhất 80% lúc 18 giờ"><em style="left:57.1%;top:${18 + tall * .2}px">80%</em><svg height="${tall}" viewBox="0 0 100 ${tall}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="var(--rain)" stop-opacity=".38"/><stop offset="1" stop-color="var(--rain)" stop-opacity="0"/></linearGradient></defs><path d="${d}V${tall}H0z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="var(--rain)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><div class="ax" aria-hidden="true"><span>14h</span><span style="left:42.9%">17h</span><span>21h</span></div></div>`;
+}
+const daysLine = () => DAYS.slice(1).map(d => `<span><span class="q">${d[1]}</span>${wx(d[2], 22)}<span>${d[3]}°</span><span class="q">${d[4]}°</span></span>`).join('');
+const city = () => `<button class="quiet" title="Đổi thành phố">${ic('pin')}TP.HCM</button>`;
+const tabs = s => `<div class="tabs"><span>${ic('spark')}Hỏi AI</span><span>${ic('chat')}Nhắn tin</span><span class="on">${ic('sky')}Bản tin${s.on.follow && follows(s).some(f => f[2]) ? dot : ''}</span><span class="x">${ic('x')}</span></div>`;
+const follows = s => s.st === 'none' ? [] : s.st === 'many' ? MANY : FOLLOW;
+const switches = ks => `<div class="sws">${ks.map(k => `<div class="swr"><div><h4>${TOLD[k][0]}</h4><p>${TOLD[k][1]}</p></div><button class="sw" role="switch" aria-checked="false" aria-label="${TOLD[k][0]}" data-a="on:${k}"></button></div>`).join('')}</div>`;
+
+const strip = s => `<div class="strip"><button class="hd" data-a="open" aria-expanded="${!!s.open}">${wx('part', 44)}<span class="t">31°</span><span class="w">Mưa lúc 17 giờ</span>${ic(s.open ? 'up' : 'down')}</button>${s.open ? `<div class="in">${hill(36)}<div class="dl">${daysLine()}${city()}</div></div>` : ''}</div>`;
+const said = s => `${!s.c.length ? 'Mọi chủ đề' : s.c.length < 3 ? s.c.join(', ') : `${s.c[0]}, ${s.c[1]} và ${s.c.length - 2} chủ đề nữa`} · ${s.on2.length} báo`;
+const src = (s, [n, note]) => { const on = s.on2.includes(n), bad = on && s.bad === n, last = on && s.on2.length === 1; return `<button class="src" role="switch" aria-checked="${on}" data-a="src:${n}"${last ? ' aria-disabled="true" title="Cần ít nhất một báo"' : ''}><span>${n}${bad ? '<small class="bad">! chưa đọc được</small>' : last ? '<small>cần ít nhất một báo</small>' : note ? `<small>${note}</small>` : ''}</span><span class="sw" aria-hidden="true"></span></button>`; };
+const papers = s => PAPERS.map(([g, l]) => `<h4 class="g" style="font-weight:400">${g}</h4>${l.map(p => src(s, p)).join('')}`).join('') + (s.own || []).map((n, i) => (i ? '' : '<h4 class="g" style="font-weight:400">Bạn thêm</h4>') + src(s, [n])).join('') + `<button class="quiet" style="margin-top:8px" data-a="link">${ic('plus')}Thêm link RSS</button>`;
+const topicsPick = s => `<div class="tc">${[...CATS, ...s.c.filter(x => !CATS.includes(x))].map(k => `<button data-a="cat:${k}" aria-pressed="${s.c.includes(k)}">${s.c.includes(k) ? ic('check') : ''}${k}</button>`).join('')}</div><div class="fld" style="margin-top:14px"><input aria-label="Chủ đề khác" placeholder="VD: xe điện, cà phê"><button data-a="word">Thêm</button></div>`;
+const told = '<p class="note">Các báo biết máy bạn đọc mục nào. Google News biết từ bạn tự gõ.</p>';
+const picker = s => `<button class="bk" data-a="pick">${ic('left')}Tin của bạn</button>` + (s.dir === 'a'
+  ? `<div class="pt"><button data-a="tab:papers" aria-pressed="${s.tab !== 'topics'}">Báo</button><button data-a="tab:topics" aria-pressed="${s.tab === 'topics'}">Chủ đề</button></div>` + (s.tab === 'topics' ? `<div>${topicsPick(s)}${told}</div>` : scroll(papers(s)))
+  : scroll(`<h4 class="g" style="font-weight:400">Chủ đề</h4>${topicsPick(s)}${papers(s)}${told}`));
+const news = s => scroll(list(s.c.length ? MINE : NEWS));
+const topics = () => scroll(FOLLOW.map(([n, t, f]) => `<button class="tp"><span>${n}</span>${f ? dot : ''}<small>${t}</small></button>`).join(''));
+function render(s) {
+  const body = s.part === 'follow' ? topics() : s.pick ? picker(s) : `<div class="fb"><button class="quiet set" data-a="pick"><span>${said(s)}</span>${ic('down')}</button></div>` + news(s);
+  return tabs(s) + (s.pick && s.part === 'news' ? '' : strip(s)) + `<div class="body">${body}</div><div class="nav">${[['news', 'Tin'], ['follow', 'Theo dõi']].map(([k, n]) => `<button data-a="part:${k}" aria-pressed="${s.part === k}">${n}${k === 'follow' ? dot : ''}</button>`).join('')}</div>`;
+}
+const wins = [];
+function win(dir, t, o = {}) { wins.push({ dir, part: 'news', c: [], on2: ['VnExpress', 'Tuổi Trẻ', 'Google News'], on: { follow: true }, ...o }); return `<div class="win" data-t="${t}" data-w="${wins.length - 1}" role="group" aria-label="Bản tin"></div>`; }
+const cell = (title, about, html) => `<div class="cell"><h3>${title}</h3>${about ? `<p>${about}</p>` : ''}${html}</div>`;
+const sec = (id, title, about, cells) => `<section class="sec" id="${id}"><h2>${title}</h2>${about ? `<p>${about}</p>` : ''}<div class="row">${cells.join('')}</div></section>`;
+const mine = { c: ['Công nghệ', 'xe điện'], on2: ['VnExpress', 'Tuổi Trẻ', 'Dân trí', 'GenK', 'Hacker News'] };
+document.getElementById('page').innerHTML = `<header><h1>Bản tin: tin theo ý mình</h1><p>Bật tắt từng báo và chọn chủ đề. Vẽ đúng cỡ thật, bấm thử được. Tiêu đề là mẫu.</p></header>`
+  + sec('compare', 'Danh sách tin và trang chọn', 'Dòng nhỏ trên danh sách mở trang chọn. Bấm là áp dụng ngay và được nhớ.', [
+    cell('Danh sách tin', 'Dòng trên cho biết đang xem chủ đề nào, mấy báo.', win('a', 'dark', mine)),
+    cell('Cách 1. Hai phần riêng', 'Báo và Chủ đề, mỗi lần một thứ.', win('a', 'dark', { ...mine, pick: 1 })),
+    cell('Cách 2. Chung một trang', 'Chủ đề ở trên, báo ở dưới, cuộn để xem hết.', win('b', 'dark', { ...mine, pick: 1 }))])
+  + sec('states', 'Các trạng thái khác', '', [
+    cell('Mới bật, chưa chọn gì', '', win('a', 'light')), cell('Cách 1, Báo', '', win('a', 'light', { ...mine, pick: 1 })), cell('Cách 1, Chủ đề', '', win('a', 'light', { ...mine, pick: 1, tab: 'topics' })),
+    cell('Cách 1, Chủ đề, nền tối', '', win('a', 'dark', { ...mine, pick: 1, tab: 'topics' })), cell('Một báo chưa đọc được', '', win('a', 'dark', { ...mine, pick: 1, bad: 'Dân trí' })), cell('Chỉ còn một báo', '', win('a', 'light', { on2: ['VnExpress'], pick: 1 }))]);
+function draw(i) {
+  const el = document.querySelector(`[data-w="${i}"]`), s = wins[i], k = document.activeElement?.closest(`[data-w="${i}"]`) && document.activeElement.dataset.a;
+  el.innerHTML = render(s);
+  if (k !== null && k !== undefined && k !== false) el.querySelector(`[data-a="${k}"]`)?.focus({ preventScroll: true });
+  const sc = el.querySelector('.sc'); if (!sc) return;
+  const b = document.createElement('button'); b.className = 'dn'; b.innerHTML = ic('down'); b.setAttribute('aria-label', 'Xem tiếp'); b.onclick = () => sc.scrollBy({ top: 200 }); el.append(b);
+  sc.onscroll = () => { const m = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 7; sc.classList.toggle('more', m); b.style.display = m ? '' : 'none'; }; sc.onscroll();
+}
+wins.forEach((_, i) => draw(i));
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'), w = e.target.closest('[data-w]'); if (!b || !w) return;
+  const s = wins[w.dataset.w], i = b.dataset.a.indexOf(':'), a = i < 0 ? b.dataset.a : b.dataset.a.slice(0, i), v = b.dataset.a.slice(i + 1), flip = (l, x) => l.includes(x) ? l.filter(y => y !== x) : [...l, x];
+  if (a === 'open') s.open = !s.open; if (a === 'part') { s.part = v; s.pick = 0; } if (a === 'pick') s.pick = !s.pick; if (a === 'tab') s.tab = v;
+  if (a === 'cat') s.c = flip(s.c, v); if (a === 'src' && !(s.on2.length === 1 && s.on2[0] === v)) s.on2 = flip(s.on2, v);
+  if (a === 'word') { const t = w.querySelector('.fld input').value.trim(); if (t && !s.c.includes(t)) s.c = [...s.c, t]; }
+  if (a === 'link') { s.own = ['blog.example.com']; s.on2 = [...new Set([...s.on2, 'blog.example.com'])]; }
+  const at = w.querySelector('.sc')?.scrollTop;
+  draw(w.dataset.w); if (a !== 'pick' && a !== 'tab' && at) w.querySelector('.sc').scrollTop = at;
+});
+</script>
+</body>
+</html>

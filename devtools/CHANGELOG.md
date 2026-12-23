@@ -20,6 +20,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   tab: the weather is one slim row at the top that opens to the hours of rain and the next two days, and the
   rest is for the news or what you follow. Press the weather on the strip for a small panel of three lines; a
   line opens in place, with the chance of rain drawn as a hill. Stopping a topic can be undone.
+- **News made of what you like.** The line over the headlines opens a page to pick from 19 papers and eight
+  topics, with one search box for both. Type a topic of your own, or paste the link of a feed to add a paper.
+  The first headline has a large picture, the others a small one, and each shows its paper's logo. Pictures
+  and logos come straight from the papers; the papers see which topics you read, and Google News gets the
+  topics you type.
 - **Ping another buddy.** The wave button in Messages, beside each friend and in each conversation,
   makes the other buddy look up and sound once. You see that it arrived and how long the round trip
   took, or why it did not arrive.

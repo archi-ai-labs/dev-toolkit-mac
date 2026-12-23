@@ -5,7 +5,7 @@ import SwiftUI
 // things to do, drawn in the theme in use; pages for what used to be submenus; arrows, Return and Esc work everywhere.
 
 enum MenuPage: String, CaseIterable {
-    case main, strip, reminders, model, key, theme, energy, plans, focus, quiet, outside, city, sources, follows, unfollow
+    case main, strip, reminders, model, key, theme, energy, plans, focus, quiet, outside, city, follows, unfollow
     var title: String {
         switch self {
         case .main: L("Buddy", "Bạn nhỏ")
@@ -15,7 +15,6 @@ enum MenuPage: String, CaseIterable {
         case .quiet: L("Quiet for", "Im lặng trong")
         case .outside: L("Weather, news, following", "Thời tiết, tin, theo dõi")
         case .city: L("City", "Thành phố")
-        case .sources: L("News from", "Đọc tin từ")
         case .follows: L("Following", "Đang theo dõi")
         case .unfollow: L("Stop following", "Bỏ theo dõi")
         case .strip: L("Strip of numbers", "Dải số liệu")
@@ -29,7 +28,7 @@ enum MenuPage: String, CaseIterable {
 
 extension MenuPage {
     /// The page a deeper one goes back to; nil: the first.
-    var parent: MenuPage? { [.city, .sources, .follows].contains(self) ? .outside : self == .unfollow ? .follows : nil }
+    var parent: MenuPage? { [.city, .follows].contains(self) ? .outside : self == .unfollow ? .follows : nil }
 }
 
 struct MenuEntry: Identifiable {

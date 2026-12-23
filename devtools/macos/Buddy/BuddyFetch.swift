@@ -22,14 +22,21 @@ import AppKit
         set { save("city", newValue) }
     }
     private static let guessed: City? = City.guess(zone: TimeZone.current.identifier, table: (try? String(contentsOfFile: "/usr/share/zoneinfo/zone.tab", encoding: .utf8)) ?? "")
-    static var sources: Set<NewsSource> {
-        get { NewsSource.read(d.stringArray(forKey: "buddy.out.sources")) }
-        set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.out.sources") }
+    /// The papers and topics of the news, and the feeds the person added.
+    static var choice: NewsChoice {
+        get { NewsChoice(sources: NewsSource.read(d.stringArray(forKey: "buddy.out.sources"), own: ownPapers), topics: d.stringArray(forKey: "buddy.out.topics") ?? []) }
+        set { d.set(newValue.sources.map(\.id), forKey: "buddy.out.sources"); d.set(newValue.topics, forKey: "buddy.out.topics") }
+    }
+    static var ownPapers: [String] {
+        get { d.stringArray(forKey: "buddy.out.ownPapers") ?? [] }
+        set { d.set(newValue, forKey: "buddy.out.ownPapers") }
     }
 
     private(set) var weather: Weather? = load("forecast", Weather.self) { didSet { Self.save("forecast", weather); onRead() } }
     private(set) var follows: [Follow] = load("follows", [Follow].self) ?? [] { didSet { Self.save("follows", follows); onRead() } }
-    private var news: (at: Double, from: Set<NewsSource>, items: [Headline])?
+    /// The headlines as last read. `failed`: the papers that did not answer.
+    struct News { var at: Double, items: [Headline], failed: Set<String> = [], from: NewsChoice }
+    private var news: News?
     private var weatherNext = 0.0, followNext = 0.0, reading: Task<Bool, Never>?, busyFollow = false
     /// Says something through the buddy's own gate.
     var post: (BuddyCue, String, String) -> Void = { _, _, _ in }
@@ -109,22 +116,40 @@ import AppKit
         return City.found(data).map { .found($0) } ?? .unknown
     }
 
-    /// nil: nothing could be read and nothing is kept.
-    func readNews() async -> (at: Double, items: [Headline])? {
-        let now = Date().timeIntervalSince1970, from = Self.sources
-        if let n = news, n.from == from, now - n.at < Self.newsKeeps { return (n.at, n.items) }
-        let lists = await withTaskGroup(of: (Int, [Headline]).self) { g in
-            for (i, s) in NewsSource.allCases.enumerated() where from.contains(s) {
-                g.addTask { if let u = s.url, case .ok(let d) = await Self.get(u) { return (i, FeedReader.read(d, source: s.name) ?? []) } else { return (i, []) } }
+    /// nil: no paper could be read and nothing is kept for this choice. No items: they were read, and have nothing on it.
+    func readNews() async -> News? {
+        let now = Date().timeIntervalSince1970, from = Self.choice
+        if let n = news, n.from == from, now - n.at < Self.newsKeeps { return n }
+        let jobs = from.jobs, names = Dictionary(from.sources.map { ($0.id, $0.name) }) { a, _ in a }
+        let feeds = await withTaskGroup(of: (String, [Headline]?).self) { g in
+            for u in Set(jobs.map(\.url)) {
+                g.addTask { if let a = URL(string: u), case .ok(let d) = await Self.get(a) { return (u, FeedReader.read(d)) } else { return (u, nil) } }
             }
-            var out: [(Int, [Headline])] = []
-            for await r in g { out.append(r) }
-            return out.sorted { $0.0 < $1.0 }.map(\.1)
+            var out: [String: [Headline]] = [:]
+            for await (u, items) in g { if let items { out[u] = items } }
+            return out
         }
-        let mixed = NewsSource.mix(lists, most: 6)
-        if mixed.isEmpty { return news.map { ($0.at, $0.items) } }
-        news = (now, from, mixed)
-        return (now, mixed)
+        // Google names the paper of each story itself.
+        let got = jobs.compactMap { j in feeds[j.url].map { (job: j, items: $0.map { h in var h = h; if h.source.isEmpty { h.source = names[j.source] ?? "" }; return h }) } }
+        if got.isEmpty, !jobs.isEmpty { return news.flatMap { $0.from == from ? $0 : nil } }
+        let bad = Set(jobs.map(\.source)).subtracting(got.map(\.job.source))
+        news = News(at: now, items: from.put(got, now: now, most: 6), failed: bad, from: from)
+        return news
+    }
+
+    enum Paper { case ok(NewsSource), full, notFeed, offline }
+    /// Reads the feed once before it is kept, as `add` does.
+    static func paper(_ link: String) async -> Paper {
+        guard let s = NewsSource.own(link), let u = URL(string: s.home) else { return .notFeed }
+        if ownPapers.contains(s.id) { return .ok(s) }
+        guard ownPapers.count < NewsSource.mostOwn else { return .full }
+        switch await get(u) {
+        case .offline: return .offline
+        case .refused: return .notFeed
+        case .ok(let d): guard FeedReader.read(d) != nil else { return .notFeed }
+        }
+        if !ownPapers.contains(s.id) { ownPapers.append(s.id) }
+        return .ok(s)
     }
 
     /// Reads what is due, a few at a time.
