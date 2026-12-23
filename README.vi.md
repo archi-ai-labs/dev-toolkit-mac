@@ -134,6 +134,8 @@ launchctl kickstart -k gui/$(id -u)/io.github.archi-ai-labs.now-dash
 
 NOW cũng trả một API chat kiểu OpenAI trên cùng cổng (`127.0.0.1:4400`). App khác đặt base URL thành `http://127.0.0.1:4400/v1`.
 
+Cổng chỉ trả lời chương trình trên máy này và trang của chính nó. Yêu cầu từ trang web ở nơi khác, hoặc tới bằng tên miền khác, nhận 403. Khi một nguồn đổi địa chỉ, khóa đang giữ trong bộ nhớ cho nguồn đó bị quên.
+
 Mỗi nguồn thuộc một trong hai kiểu:
 
 - **key** — OpenRouter (`OPENROUTER_API_KEY`, model `openrouter/free`), Groq (`GROQ_API_KEY`, model `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) và Claude (`ANTHROPIC_API_KEY`, model `claude-haiku-5-5`). Khi dịch từ Dev Buddy, app còn đưa khóa trong Keychain vào bộ nhớ của cổng. Khóa không ghi ra file. Groq là một cổng trên cửa này; bản dịch của Clip vẫn là Apple, Haiku và OpenRouter.

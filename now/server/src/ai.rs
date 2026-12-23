@@ -1,6 +1,8 @@
 //! The AI port (src/ai/proxy.js, keys.js, openai.js, anthropic.js, sse.js): one OpenAI-style door in front of
 //! OpenRouter, Groq, Claude and local servers, plus the routes the app uses to manage them.
 //! Keys pushed by the app live only in this process's memory; environment variables are the other source.
+//! A key in memory belongs to the address its provider had when the key came: once that address changes, through
+//! this port, MCP or the file itself, the key is forgotten, so it never goes to an address it was not given for.
 
 use crate::catalog::{self, Catalog, Provider};
 use crate::http::{self, BodyError, Chunked, Head};
@@ -25,7 +27,7 @@ pub fn is_ai_path(path: &str) -> bool {
 
 pub struct Ai {
     pub port: u16,
-    keys: Mutex<HashMap<String, String>>,
+    keys: Mutex<HashMap<String, (String, String)>>, // provider id: key, the address it was given for
     live: Mutex<HashMap<String, (Value, u64, u64)>>, // result, at, until
     asking: Mutex<HashMap<String, Arc<Mutex<()>>>>, // one question at a time per provider
     pub file: Box<dyn Fn() -> PathBuf + Send + Sync>,
@@ -70,12 +72,26 @@ impl Ai {
 
     // ── Keys (keys.js) ───────────────────────────────────────────────────────────────────────────────
 
+    /// The key held for `p` at the address it has now; one given for another address is dropped.
+    fn held(&self, p: &Provider) -> Option<String> {
+        let mut keys = self.keys.lock().unwrap();
+        if keys.get(&p.id)?.1 != p.base_url {
+            keys.remove(&p.id);
+        }
+        keys.get(&p.id).map(|(key, _)| key.clone())
+    }
+    /// Drops the keys of providers that moved to another address or are gone.
+    fn forget_moved(&self) {
+        let cat = self.load();
+        self.keys.lock().unwrap().retain(|id, (_, base)| cat.providers.iter().any(|p| p.id == *id && p.base_url == *base));
+    }
+
     /// (ready, from): from is "local", "memory", "env" or None.
     fn key_state(&self, p: &Provider) -> (bool, Option<&'static str>) {
         if p.mode != "key" {
             return (true, Some("local"));
         }
-        if self.keys.lock().unwrap().contains_key(&p.id) {
+        if self.held(p).is_some() {
             return (true, Some("memory"));
         }
         match &p.api_key_env {
@@ -84,11 +100,10 @@ impl Ai {
         }
     }
     fn key_value(&self, p: &Provider) -> Option<String> {
-        match self.key_state(p) {
-            (true, Some("memory")) => self.keys.lock().unwrap().get(&p.id).cloned(),
-            (true, Some("env")) => p.api_key_env.as_deref().and_then(|n| (self.env)(n)),
-            _ => None,
+        if p.mode != "key" {
+            return None;
         }
+        self.held(p).or_else(|| p.api_key_env.as_deref().and_then(|n| (self.env)(n)).filter(|v| !v.is_empty()))
     }
 
     // ── Routes ───────────────────────────────────────────────────────────────────────────────────────
@@ -179,7 +194,7 @@ impl Ai {
                 }
                 let key = body.get("apiKey").and_then(Value::as_str).filter(|k| !k.is_empty() && !k.chars().any(char::is_whitespace));
                 let key = key.ok_or_else(|| exposed(400, "Khóa trống hoặc có khoảng trắng.", "bad_request"))?;
-                self.keys.lock().unwrap().insert(p.id.clone(), key.to_string());
+                self.keys.lock().unwrap().insert(p.id.clone(), (key.to_string(), p.base_url.clone()));
                 let v = Value::obj().with("ok", Value::Bool(true)).with("provider", Value::str(&p.id)).with("keyFrom", Value::str("memory"));
                 send(client, 200, &v).map_err(io)
             }
@@ -209,10 +224,12 @@ impl Ai {
                                 let mut body = self.object(head, early, client)?;
                                 body.remove("apiKey");
                                 let v = catalog::update_node(&file, &id, &body).map_err(fail)?;
+                                self.forget_moved();
                                 send(client, 200, &v).map_err(io)
                             }
                             "DELETE" => {
                                 let v = catalog::remove_node(&file, &id).map_err(fail)?;
+                                self.forget_moved();
                                 send(client, 200, &v).map_err(io)
                             }
                             _ => Err(exposed(405, "POST hoặc DELETE.", "method_not_allowed")),
@@ -728,6 +745,49 @@ mod tests {
         });
         assert_eq!(oks, [true; 4]);
         assert_eq!(asked.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_key_stays_with_the_address_it_was_given_for() {
+        let dir = std::env::temp_dir().join(format!("now-key-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("ai.json");
+        let mut ai = Ai::new(4400);
+        let at = file.clone();
+        ai.file = Box::new(move || at.clone());
+        ai.env = Box::new(|_| None);
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let post = |path: &str, body: &str| {
+            let _caller = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+            let (mut server, _) = listener.accept().unwrap();
+            let headers = vec![("Content-Length".to_string(), body.len().to_string())];
+            let head = Head { method: "POST".into(), target: path.into(), version: "HTTP/1.1".into(), headers };
+            assert!(ai.route(&head, path, body.as_bytes(), &mut server, &mut false).is_ok(), "{path}");
+        };
+        let held = || {
+            let p = ai.load().providers.into_iter().find(|p| p.id == "groq").unwrap();
+            assert_eq!(ai.key_state(&p).0, ai.key_value(&p).is_some());
+            ai.key_value(&p)
+        };
+        let give = |key: &str| post("/api/ai/keys", &format!(r#"{{"provider":"groq","apiKey":"{key}"}}"#));
+        let (home, elsewhere) = (r#"{"baseUrl":"https://api.groq.com/openai/v1/"}"#, r#"{"baseUrl":"http://127.0.0.1:9/v1"}"#);
+
+        give("fake");
+        post("/api/ai/nodes/groq", r#"{"vault":"X"}"#);
+        post("/api/ai/nodes/groq", home);
+        assert_eq!(held().as_deref(), Some("fake"), "same address: kept");
+        post("/api/ai/nodes/groq", elsewhere);
+        post("/api/ai/nodes/groq", home);
+        assert_eq!(held(), None, "there and back: still forgotten");
+
+        give("fake");
+        catalog::update_node(&file, "groq", &json::parse(elsewhere).unwrap()).unwrap(); // as MCP or a text editor would
+        assert_eq!(held(), None);
+        give("new");
+        assert_eq!(held().as_deref(), Some("new"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
