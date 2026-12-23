@@ -357,6 +357,20 @@ struct Follow: Codable, Equatable {
         readAt = now
     }
 
+    /// The one meant by a name (or its address), with or without marks.
+    static func named(_ name: String, in all: [Follow]) -> Int? {
+        let w = Fold.words(name)
+        return all.firstIndex { $0.url == name } ?? (w.isEmpty ? nil : all.firstIndex { Fold.words($0.name) == w })
+    }
+    /// "3 mới" where the number of unread is shown; nil when there are none.
+    static func unread(_ all: [Follow]) -> String? {
+        let n = all.reduce(0) { $0 + $1.fresh.count }
+        return n > 0 ? L("\(n) new", "\(n) mới") : nil
+    }
+    var icon: String { switch kind { case .repo: "shippingbox"; case .feed: "link"; case .word: "text.magnifyingglass" } }
+    /// Offered when asked what to follow: a topic of the day, another, and a project's releases.
+    static var examples: [String] { [L("Gold price", "Giá vàng"), L("AI", "Bóng đá"), "ollama/ollama"] }
+
     /// Everything new, said as one thing; nil when nothing is.
     static func notice(_ all: [Follow]) -> (title: String, detail: String)? {
         let with = all.filter { !$0.fresh.isEmpty }, n = with.reduce(0) { $0 + $1.fresh.count }
@@ -375,8 +389,10 @@ struct Follow: Codable, Equatable {
             .sorted { $0.new != $1.new ? $0.new : ($0.h.at ?? 0) > ($1.h.at ?? 0) }
         var seen = Set<String>()
         let once = rows.filter { seen.insert($0.h.link).inserted }.prefix(8)
-        return AnswerCard(rows: once.map { $0.h.row(now, fresh: $0.new, about: $0.name) }, tags: all.map(\.name),
-                          note: all.isEmpty ? "" : L("To stop one: /follow stop \(all[0].name)", "Bỏ một mục: /follow stop \(all[0].name)"))
+        // One alone: its name is already in the words above.
+        let one = all.count == 1
+        return AnswerCard(rows: once.map { $0.h.row(now, fresh: $0.new, about: one ? nil : $0.name) }, tags: one ? [] : all.map(\.name),
+                          note: one || all.isEmpty ? "" : L("To stop one: /follow stop \(all[0].name)", "Bỏ một mục: /follow stop \(all[0].name)"))
     }
 }
 
@@ -388,6 +404,10 @@ enum OutsideAsk: Equatable {
     /// The city, when one was named: asked about once, not saved.
     case weather(String?)
     case news, following
+    /// Only one of those followed, by its name or address.
+    case reading(String)
+    /// Asks what to follow; the next message, if it is a plain topic, is the answer.
+    case choosing
     case follow(String), unfollow(String)
 
     static func ahead(_ text: String) -> Bool { let w = Fold.words(text); return w.contains("tomorrow") || zip(w, w.dropFirst()).contains { $0 == "ngay" && $1 == "mai" } }
@@ -431,6 +451,22 @@ enum OutsideAsk: Equatable {
         }
         if let (a, b) = at(papers), plain(w[..<a]), plain(w[b...]) { return .news }
         return nil
+    }
+
+    enum Topic: Equatable { case follow(String), no, other }
+    /// What was typed right after "what do you want to follow?": a topic, a link or a project; "để sau"; or something else
+    /// altogether, which goes where it always goes.
+    static func topic(_ text: String) -> Topic {
+        var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, !t.hasPrefix("/"), !t.contains("\n") else { return .other }
+        for start in ["theo dõi ", "theo doi ", "follow "] where t.lowercased().hasPrefix(start) { t = String(t.dropFirst(start.count)).trimmingCharacters(in: .whitespaces) }
+        if t.contains("://") { return t.contains(" ") ? .other : .follow(t) }
+        let w = Fold.words(t), low = " " + t.lowercased() + " "
+        if [["khong"], ["ko"], ["thoi"], ["de", "sau"], ["thoi", "de", "sau"], ["bo", "qua"], ["huy"], ["no"], ["skip"], ["later"], ["not", "now"], ["cancel"], ["never", "mind"]].contains(w) { return .no }
+        guard !w.isEmpty, w.count <= 6, t.count <= 60, !t.contains("?"), !BuddyIntent.isTask(t), !BuddyIntent.asks.contains(where: { low.contains(" " + $0.trimmingCharacters(in: .whitespaces) + " ") }) else { return .other }
+        // "chào", "mấy giờ rồi", "máy đang thế nào", "hôm nay còn việc gì": said to the buddy, not the name of a topic.
+        if !Set(BuddyRouter.questions(t)).isDisjoint(with: [.hello, .time, .status, .busy, .habits, .devtools, .size]) { return .other }
+        return .follow(t)
     }
 
     /// "/weather Huế", "/news", "/follow owner/repo", "/follow stop owner/repo", "/unfollow …".

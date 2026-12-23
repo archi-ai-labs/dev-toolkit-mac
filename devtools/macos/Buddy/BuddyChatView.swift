@@ -295,7 +295,7 @@ struct BuddyChatView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if theme == .compact { Text("›").font(.system(size: 14, weight: .bold, design: .monospaced)).foregroundStyle(Tone.accent).accessibilityHidden(true) }
-                    TextField(asked ? L("e.g. The Work folder", "VD: Thư mục Công việc") : chat.canTask ? L("Ask, or ask me to do something", "Hỏi, hoặc nhờ tôi làm gì đó") : chat.provider is OfflineProvider ? L("Ask about this Mac, or type /", "Hỏi về máy, hoặc gõ /") : L("Ask anything, or type /", "Hỏi gì cũng được, hoặc gõ /"), text: $chat.draft, axis: .vertical)
+                    TextField(asked ? L("e.g. The Work folder", "VD: Thư mục Công việc") : chat.choosingTopic ? L("A topic, a feed link or a GitHub project", "Chủ đề, link RSS hoặc dự án GitHub") : chat.canTask ? L("Ask, or ask me to do something", "Hỏi, hoặc nhờ tôi làm gì đó") : chat.provider is OfflineProvider ? L("Ask about this Mac, or type /", "Hỏi về máy, hoặc gõ /") : L("Ask anything, or type /", "Hỏi gì cũng được, hoặc gõ /"), text: $chat.draft, axis: .vertical)
                         .textFieldStyle(.plain).lineLimit(1...6).focused($typing)
                         .onSubmit { chat.send(); typing = true }
                 }

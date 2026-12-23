@@ -1805,6 +1805,18 @@ do {
     for q in ["viết app thời tiết bằng SwiftUI", "thời tiết api nào tốt", "how do I build a weather app", "có mua không", "có mua được không", "theo dõi cổng 3000", "theo dõi build này giúp tôi", "tin nhắn mới", "làm trang tin tức", "parse news feed in python", "máy đang thế nào", "mấy giờ rồi", "fix lỗi trong component Weather", "hôm nay còn việc gì", "tin tức\nviết lại đoạn này"] {
         check(OutsideAsk.read(q) == nil, "câu này để AI trả lời: \(q) → \(String(describing: OutsideAsk.read(q)))")
     }
+    // Right after "what do you want to follow?": a plain topic is the answer, anything else goes where it always goes.
+    for (q, t) in [("giá vàng", "giá vàng"), ("Theo dõi giá vàng", "giá vàng"), ("AI", "AI"), ("ollama/ollama", "ollama/ollama"), ("https://hnrss.org/frontpage", "https://hnrss.org/frontpage"), ("bóng đá Việt Nam", "bóng đá Việt Nam"), ("giá RAM", "giá RAM"), ("follow bitcoin", "bitcoin")] {
+        check(OutsideAsk.topic(q) == .follow(t), "chủ đề để theo dõi: \(q) → \(OutsideAsk.topic(q))")
+    }
+    for q in ["thôi", "Để sau", "không", "later", "not now"] { check(OutsideAsk.topic(q) == .no, "không theo dõi nữa: \(q)") }
+    for q in ["máy đang thế nào", "máy đang thế nào?", "chào", "mấy giờ rồi", "mở Safari", "tạo thư mục mới trên Desktop", "/news", "làm sao cài node", "what is a closure", "một câu dài hơn hẳn một chủ đề bình thường", "dòng một\ndòng hai", "đọc giúp https://x.vn/a", "", "???"] {
+        check(OutsideAsk.topic(q) == .other, "không phải chủ đề: \(q) → \(OutsideAsk.topic(q))")
+    }
+    check(Follow.examples.allSatisfy { OutsideAsk.topic($0) == .follow($0) && Follow.target($0, now: now) != nil } && Follow.target(Follow.examples[2], now: now)?.kind == .repo, "ví dụ nào bấm cũng theo dõi được")
+    check(Follow.named("GIA VANG", in: [r, f]) == 1 && Follow.named(r.url, in: [f, r]) == 1 && Follow.named("???", in: [f, r]) == nil && Follow.named("khác", in: [f]) == nil, "tìm mục theo tên hoặc địa chỉ")
+    check(Follow.unread([f, r]) == "3 mới" && Follow.unread([]) == nil && Follow.unread([Follow.target("x", now: now)!]) == nil, "đếm tin chưa xem")
+    check(Follow.card([f], now: now).tags.isEmpty && !Follow.card([f], now: now).rows[0].detail.contains("giá vàng"), "một mục thì khỏi nhắc lại tên")
     check(OutsideAsk.command(.weather, "/weather Huế") == .weather("Huế") && OutsideAsk.command(.follow, "/follow stop giá vàng") == .unfollow("giá vàng") && OutsideAsk.command(.follow, "/unfollow a/b") == .unfollow("a/b") && OutsideAsk.command(.follow, "/follow") == .following && OutsideAsk.command(.follow, "/follow bitcoin") == .follow("bitcoin"), "các lệnh")
     check(BuddyRouter.route("/unfollow x", offline: false) == .command(.follow) && BuddyRouter.route("/news", offline: false) == .command(.news) && BuddyRouter.route("/new", offline: false) == .command(.new), "lệnh /new và /news không lẫn")
 

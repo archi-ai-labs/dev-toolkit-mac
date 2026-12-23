@@ -162,11 +162,10 @@ import AppKit
     }
     /// The name of what was dropped, matched without marks or case.
     func drop(_ name: String) -> String? {
-        let w = Fold.words(name)
-        guard let i = follows.firstIndex(where: { $0.url == name || Fold.words($0.name) == w }) else { return nil }
-        return follows.remove(at: i).name
+        Follow.named(name, in: follows).map { follows.remove(at: $0).name }
     }
-    func looked() { for i in follows.indices where !follows[i].fresh.isEmpty { follows[i].fresh = [] } }
+    /// Seen: all of them, or only the one with this address.
+    func looked(_ url: String? = nil) { for i in follows.indices where !follows[i].fresh.isEmpty && (url == nil || follows[i].url == url) { follows[i].fresh = [] } }
 
     // MARK: The network
 
