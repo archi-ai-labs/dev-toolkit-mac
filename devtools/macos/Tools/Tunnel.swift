@@ -11,6 +11,78 @@ import Foundation
 // cloudflared is not shipped: it is downloaded on the first use from Cloudflare's GitHub release, pinned by SHA-256,
 // into ~/.now-dashboard/tunnel. One tunnel at a time, stopped when Dev Buddy quits. Every start asks first, in a
 // macOS alert raised here, so a page cannot open the Mac to the internet on its own.
+//
+// Cloudflare prints a quick tunnel's address within seconds, but the name can stay out of DNS for many minutes
+// (github.com/cloudflare/cloudflared/issues/1835). So the address is kept back (stage `opening`) until LinkCheck has
+// seen the link answer.
+
+/// Does a quick tunnel's link open yet? The decisions are here, without network; LinkProbe asks.
+enum LinkCheck {
+    /// What DNS over HTTPS says about the name. `unreachable`: no resolver answered, which says nothing about the name.
+    enum DNS: Equatable { case record(String), none, unreachable }
+
+    /// The first IPv4 address in a `application/dns-json` answer. nil: not such an answer.
+    static func dns(_ data: Data) -> DNS? {
+        guard let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let status = j["Status"] as? Int else { return nil }
+        guard status == 0 || status == 3 else { return nil }   // 3 is NXDOMAIN; anything else is the resolver's own trouble
+        let a = (j["Answer"] as? [[String: Any]] ?? []).first { $0["type"] as? Int == 1 }?["data"] as? String
+        return a.map { .record($0) } ?? DNS.none
+    }
+
+    /// `edge` is the HTTP status of the link itself, nil when nothing answered. 530 is Cloudflare saying it has no
+    /// tunnel for the name; any other status came through the tunnel, also a 404 or 500 of the user's own server.
+    static func opens(_ dns: DNS, edge: Int?) -> Bool {
+        guard dns != .none, let edge else { return false }
+        return (100...599).contains(edge) && edge != 530
+    }
+
+    /// Seconds until the next look: often at first, gently later.
+    static func pause(waited: TimeInterval) -> TimeInterval { waited < 120 ? 5 : waited < slowAfter ? 15 : 30 }
+
+    /// Waited this long since the address came, or since the user chose to keep waiting: time to offer another way.
+    static let slowAfter: TimeInterval = 15 * 60
+    static func isSlow(waited: TimeInterval) -> Bool { waited >= slowAfter }
+}
+
+/// Asks for LinkCheck. Never through this Mac's own resolver while DNS over HTTPS works: a lookup that comes too early
+/// would leave "no such name" in its cache, and the link would stay dead here after it opened for everyone else.
+enum LinkProbe {
+    static func dns(_ host: String) async -> LinkCheck.DNS {
+        for resolver in ["https://cloudflare-dns.com/dns-query", "https://dns.google/resolve"] {
+            var r = URLRequest(url: URL(string: "\(resolver)?name=\(host)&type=A")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+            r.setValue("application/dns-json", forHTTPHeaderField: "Accept")
+            if let (data, _) = try? await URLSession.shared.data(for: r), let answer = LinkCheck.dns(data) { return answer }
+            if Task.isCancelled { break }
+        }
+        return .unreachable
+    }
+
+    /// curl rather than URLSession, which cannot be told the IP. Only when no DNS over HTTPS resolver could be reached
+    /// is the name left to this Mac's resolver.
+    static func edgeArguments(_ host: String, _ dns: LinkCheck.DNS) -> [String] {
+        var a = ["-q", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "10"]
+        if case .record(let ip) = dns { a += ["--resolve", "\(host):443:\(ip)"] }
+        return a + ["https://\(host)/"]
+    }
+
+    static func edge(_ host: String, _ dns: LinkCheck.DNS) async -> Int? {
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
+        p.arguments = edgeArguments(host, dns)
+        p.environment = [:]
+        p.standardInput = FileHandle.nullDevice
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { c in
+                p.terminationHandler = { _ in
+                    c.resume(returning: Int(String(decoding: out.fileHandleForReading.availableData, as: UTF8.self)).flatMap { $0 == 0 ? nil : $0 })
+                }
+                do { try p.run() } catch { p.terminationHandler = nil; c.resume(returning: nil) }
+            }
+        } onCancel: { if p.isRunning { p.terminate() } }
+    }
+}
 
 @MainActor
 final class Tunnel {
@@ -22,18 +94,31 @@ final class Tunnel {
     nonisolated static let size: Int64 = 20_120_113
 
     enum Kind: String { case quick, named }
-    enum Stage: String { case off, installing, starting, up, failed }
+    enum Stage: String { case off, installing, starting, opening, up, failed }
 
     private(set) var stage: Stage = .off
     private(set) var kind: Kind?
     private(set) var port: Int?
-    private(set) var address: String?
+    private var address: String?
+    /// The address, once it opens. Nothing else hands it out.
+    var link: String? { stage == .up ? address : nil }
     private(set) var error: String?
+    /// When the port became reachable from outside: the tunnel runs, also while its link does not open yet.
     private(set) var since: Date?
+    /// The wait that LinkCheck.slowAfter counts: starts over when the user chooses to keep waiting.
+    private var patience: Date?
+    private var watch: Task<Void, Never>?
+    /// A quick tunnel's link just opened, on this port. The user may be elsewhere by then.
+    var onOpen: (Int) -> Void = { _ in }
     private(set) var installDone: Int64 = 0
     private var process: Process?
     /// Tests answer the question here instead of in an alert.
     var asks: ((Kind, Int?) -> Bool)?
+    /// And give the network's answers and the time here.
+    var askDNS: (String) async -> LinkCheck.DNS = LinkProbe.dns
+    var askEdge: (String, LinkCheck.DNS) async -> Int? = LinkProbe.edge
+    var pause: (TimeInterval) -> TimeInterval = LinkCheck.pause
+    var now: () -> Date = Date.init
     /// The end of cloudflared's log: a line can arrive in two reads.
     private var tail = ""
     private var download: URLSessionDownloadTask?
@@ -87,9 +172,10 @@ final class Tunnel {
         ]
         if let kind { j["kind"] = kind.rawValue }
         if let port { j["port"] = port }
-        if let address { j["address"] = address }
+        if let link { j["address"] = link }
         if let error { j["error"] = error }
-        if let since { j["since"] = Int(Date().timeIntervalSince(since)) }
+        if let since { j["since"] = Int(now().timeIntervalSince(since)) }
+        if stage == .opening, let patience { j["slow"] = LinkCheck.isSlow(waited: now().timeIntervalSince(patience)) }
         return j
     }
 
@@ -104,18 +190,37 @@ final class Tunnel {
         if kind == .quick { guard let port, (1...65535).contains(port) else { return done(L("No such port.", "Không có cổng này.")) } }
         if kind == .named, !Self.hasToken { return done(L("Add your tunnel token first.", "Thêm token của tunnel trước đã.")) }
         guard asks?(kind, port) ?? confirm(kind, port: port) else { return done(L("Not shared.", "Chưa chia sẻ.")) }
+        begin(kind, port: port)
+        done(nil)
+    }
+
+    /// Another link for the same port, for when this one takes too long. Asks like any start; the old link goes only
+    /// after a yes.
+    func renew(done: @escaping (String?) -> Void) {
+        guard stage == .opening, let port else { return done(L("Nothing is waiting for a link.", "Không có link nào đang chờ.")) }
+        guard asks?(.quick, port) ?? confirm(.quick, port: port) else { return done(L("Still waiting for the same link.", "Vẫn đang chờ link cũ.")) }
+        guard stage == .opening else { return done(L("The link changed while you were asked. Nothing was replaced.", "Link đã thay đổi trong lúc hỏi. Chưa thay link nào.")) }
+        stop()
+        begin(.quick, port: port)
+        done(nil)
+    }
+
+    /// The user would rather wait: say nothing about slowness for another while.
+    func keepWaiting() { if stage == .opening { patience = now(); changed() } }
+
+    private func begin(_ kind: Kind, port: Int?) {
         self.kind = kind; self.port = kind == .quick ? port : nil
         address = nil; error = nil; since = nil
-        if installed { launch(); return done(nil) }
+        if installed { return launch() }
         install { [weak self] problem in
             guard let self else { return }
             if let problem { self.fail(problem) } else { self.launch() }
         }
-        done(nil)
     }
 
     func stop() {
         download?.cancel(); download = nil
+        endWatch()
         if let p = process, p.isRunning {
             p.terminate()
             let pid = p.processIdentifier
@@ -222,20 +327,46 @@ final class Tunnel {
         let text = tail
         if stage == .starting, kind == .quick,
            let r = text.range(of: #"https://[a-z0-9-]+\.trycloudflare\.com"#, options: .regularExpression) {
-            address = String(text[r]); up()
+            address = String(text[r]); open()
         } else if stage == .starting, kind == .named, text.contains("Registered tunnel connection") {
-            address = Self.hostname.isEmpty ? nil : "https://" + Self.hostname; up()
+            address = Self.hostname.isEmpty ? nil : "https://" + Self.hostname; since = now(); up()
         } else if text.contains("Unauthorized") || text.contains("Invalid tunnel secret") {
             stop(); fail(L("Cloudflare refused the token.", "Cloudflare từ chối token."))
         }
     }
 
     private func up() {
-        stage = .up; since = Date()
+        stage = .up
         changed()
     }
 
+    /// The address is known and the port is reachable through it, once the link opens: look until it does. It never
+    /// gives up by itself; the page offers other ways after LinkCheck.slowAfter.
+    private func open() {
+        guard let host = address.flatMap({ URL(string: $0)?.host }) else { return }
+        stage = .opening; since = now(); patience = since
+        changed()
+        endWatch()
+        watch = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                let dns = await self.askDNS(host)
+                let edge = dns == .none || Task.isCancelled ? nil : await self.askEdge(host, dns)
+                guard !Task.isCancelled, self.stage == .opening else { return }
+                if LinkCheck.opens(dns, edge: edge) {
+                    self.watch = nil
+                    self.up()
+                    if let port = self.port { self.onOpen(port) }
+                    return
+                }
+                try? await Task.sleep(for: .seconds(self.pause(self.now().timeIntervalSince(self.since ?? self.now()))))
+            }
+        }
+    }
+
+    private func endWatch() { watch?.cancel(); watch = nil }
+
     private func fail(_ message: String) {
+        endWatch()
         stage = .failed; error = message
         changed()
     }

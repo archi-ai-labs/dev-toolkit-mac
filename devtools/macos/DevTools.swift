@@ -580,6 +580,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             }
         }
         if !AppControl.isTestCopy { Tunnel.stopLeftover(); quitOnTerm() }
+        Tunnel.shared.onOpen = { [weak self] in self?.sharedLinkOpened($0) }
         if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }
@@ -746,6 +747,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
+    /// The link of a shared port can take minutes to open. On the Ports page the page itself says so and copies it;
+    /// anywhere else a notification does, or a toast in the open panel when notifications are off. Never the clipboard.
+    func sharedLinkOpened(_ port: Int) {
+        func tell(panelOpen: Bool) {
+            UNUserNotificationCenter.current().getNotificationSettings { [weak self] s in
+                let allowed = s.authorizationStatus == .authorized
+                DispatchQueue.main.async {
+                    let title = L("The link to port \(port) is open", "Link cổng \(port) đã mở được")
+                    if allowed {
+                        let c = UNMutableNotificationContent()
+                        c.title = title
+                        c.body = L("Click to copy it from the Ports page.", "Bấm để vào trang Cổng và chép link.")
+                        c.sound = .default
+                        c.categoryIdentifier = Self.linkCategory
+                        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "tunnel-open", content: c, trigger: nil))
+                    } else if panelOpen { self?.web.evaluateJavaScript("toast('\(title)')") }
+                }
+            }
+        }
+        guard popover.isShown, loaded else { return tell(panelOpen: false) }
+        web.evaluateJavaScript("document.body.dataset.tab") { tab, _ in if tab as? String != "ports" { tell(panelOpen: true) } }
+    }
+    static let linkCategory = "tunnel.open"
+
     func setNotifyWaiting(_ on: Bool) {
         notifyWaiting = on
         seenWaiting = Set(nowBadge.waitingList.map(\.id))   // only sessions that start waiting from now on
@@ -763,6 +788,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             else if r.actionIdentifier == UNNotificationDefaultActionIdentifier { openAbout(via: "update") }
             return done()
         }
+        if r.notification.request.content.categoryIdentifier == Self.linkCategory { switchTab("ports"); show(via: "notification"); return done() }
         if let ccd = r.notification.request.content.userInfo["ccdId"] as? String, ccd.hasPrefix("local_") || ccd.hasPrefix("host:") { openClaudeSession(ccd) }
         done()
     }

@@ -356,6 +356,13 @@ final class PortsBridge: NSObject, WKScriptMessageHandlerWithReply {
                         if let problem { j["message"] = problem }
                         replyHandler(j, nil)
                     }
+                case "renew":
+                    tunnel.renew { problem in
+                        var j = tunnel.json
+                        if let problem { j["message"] = problem }
+                        replyHandler(j, nil)
+                    }
+                case "wait": tunnel.keepWaiting(); replyHandler(tunnel.json, nil)
                 case "stop": tunnel.stop(); replyHandler(tunnel.json, nil)
                 case "remove": tunnel.remove(); replyHandler(tunnel.json, nil)
                 case "save":
@@ -367,11 +374,11 @@ final class PortsBridge: NSObject, WKScriptMessageHandlerWithReply {
                     if tunnel.kind == .named { tunnel.stop() }
                     Tunnel.forgetNamed(); replyHandler(tunnel.json, nil)
                 case "copy":
-                    if let a = tunnel.address { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(a, forType: .string) }
-                    replyHandler(tunnel.address != nil, nil)
+                    if let a = tunnel.link { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(a, forType: .string) }
+                    replyHandler(tunnel.link != nil, nil)
                 case "visit":
-                    if let a = tunnel.address, let u = URL(string: a) { NSWorkspace.shared.open(u) }
-                    replyHandler(tunnel.address != nil, nil)
+                    if let a = tunnel.link, let u = URL(string: a) { NSWorkspace.shared.open(u) }
+                    replyHandler(tunnel.link != nil, nil)
                 default: replyHandler(nil, "unknown message")
                 }
             }
