@@ -22,68 +22,75 @@ sdk=$(xcrun --show-sdk-path)
 target=arm64-apple-macos14.0     # widget
 app_target=arm64-apple-macos26.0 # menu bar app: the clipboard translator uses the Translation framework
 
-# 0. CPU/RAM tests (Stats/, merged from MiniStats). Runs before anything touches the installed app.
-swiftc -O -target $target -o "$tmp/run-tests" "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here/Tests/main.swift"
-"$tmp/run-tests"
+# 0. Tests, before anything touches the installed app. swiftc without -j compiles one file at a time on one core.
+#    suite COMMAND... -- SWIFTC-ARGS...   compiles the test program COMMAND names, then runs COMMAND. Three suites go at a
+#    time and each prints when it ends. After a failure no new suite starts, and suites_done stops the build.
+suite() {
+  typeset -a cmd=("${(@)argv[1,${argv[(i)--]}-1]}") args=("${(@)argv[${argv[(i)--]}+1,-1]}")
+  local bin=${cmd[(r)$tmp/run-*]}
+  while (( ${#jobstates} >= 3 )); do sleep 0.1; done
+  if [[ -e "$tmp/failed" ]]; then return 0; fi
+  touch "$bin.unproven"   # gone only when the suite passed, so one that was killed counts as failed too
+  {
+    if { swiftc -O -j3 -o "$bin" "${args[@]}" && "${cmd[@]}" } > "$bin.log" 2>&1; then rm "$bin.unproven"; else touch "$tmp/failed"; fi
+    cat "$bin.log"
+  } &
+}
+suites_done() {
+  wait
+  local bad=("$tmp"/run-*.unproven(N:t:r))
+  if (( $#bad )); then echo "Tests failed (${(j:, :)bad}): nothing was built or installed." >&2; exit 1; fi
+}
+
+# Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
+suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift \
+  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
+
+# CPU/RAM (Stats/, merged from MiniStats).
+suite "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here/Tests/main.swift"
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
-swiftc -O -target $app_target -o "$tmp/run-clip-tests" "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
+suite "$tmp/run-clip-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
   "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/PublicVault.swift "$here"/Clip/SavedCharacter.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift \
   "$here/Tests/Clip/main.swift"
-"$tmp/run-clip-tests"
 # Open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.
-swiftc -O -target $app_target -o "$tmp/run-port-tests" "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
-"$tmp/run-port-tests"
+suite "$tmp/run-port-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
 # Sharing a port (Tools/Tunnel.swift): start, link, stop, and nothing left open, with a pretend cloudflared in a temp home; no network.
-swiftc -O -target $app_target -o "$tmp/run-tunnel-tests" "$here/Lang.swift" "$here"/Tools/Tunnel.swift "$here/Tests/Tunnel/main.swift"
-mkdir -p "$tmp/tunnel-home"; CFFIXED_USER_HOME="$tmp/tunnel-home" "$tmp/run-tunnel-tests"
+mkdir -p "$tmp/tunnel-home"
+suite env CFFIXED_USER_HOME="$tmp/tunnel-home" "$tmp/run-tunnel-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/Tunnel.swift "$here/Tests/Tunnel/main.swift"
 
 # New versions: which release is offered, and the line its notes carry for the notification.
-swiftc -O -target $app_target -o "$tmp/run-release-tests" "$here"/Tools/ReleaseFeed.swift "$here/Tests/Release/main.swift"
-"$tmp/run-release-tests"
+suite "$tmp/run-release-tests" -- -target $app_target "$here"/Tools/ReleaseFeed.swift "$here/Tests/Release/main.swift"
 # Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
-swiftc -O -target $app_target -o "$tmp/run-usage-tests" "$here"/Tools/SupportFolder.swift "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
-"$tmp/run-usage-tests"
+suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
 
 # Mac Health rules (Health/HealthModel.swift, HealthRules.swift) and the SMART parser: made-up samples, no live system.
-swiftc -O -target $app_target -o "$tmp/run-health-tests" "$here/Lang.swift" "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here"/Health/HealthNative.swift "$here/Tests/Health/main.swift"
-"$tmp/run-health-tests"
+suite "$tmp/run-health-tests" -- -target $app_target "$here/Lang.swift" "$here"/Health/HealthModel.swift "$here"/Health/HealthRules.swift "$here"/Health/HealthNative.swift "$here/Tests/Health/main.swift"
 
 # Work mode (Tools/WorkMode.swift): display mode picking, saved values, root commands; made-up modes, no root, no display change.
-swiftc -O -target $app_target -o "$tmp/run-work-tests" "$here"/Tools/WorkMode.swift "$here/Tests/WorkMode/main.swift"
-"$tmp/run-work-tests"
+suite "$tmp/run-work-tests" -- -target $app_target "$here"/Tools/WorkMode.swift "$here/Tests/WorkMode/main.swift"
 
 # Permissions (Tools/PermissionRules.swift): which switched-on feature needs which permission, the count, what a click does.
-swiftc -O -target $app_target -o "$tmp/run-perm-tests" "$here"/Lang.swift "$here"/Tools/PermissionRules.swift "$here/Tests/Permissions/main.swift"
-"$tmp/run-perm-tests"
+suite "$tmp/run-perm-tests" -- -target $app_target "$here"/Lang.swift "$here"/Tools/PermissionRules.swift "$here/Tests/Permissions/main.swift"
 
 # Buddy to buddy (Buddy/ShareWire.swift, ShareTalk.swift): pairing, keys, sealed frames, file names and attacks, over a pipe.
-swiftc -O -target $app_target -o "$tmp/run-share-tests" "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareCall.swift "$here"/Buddy/CallAudio.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here/Tests/Share/main.swift"
-"$tmp/run-share-tests"
+suite "$tmp/run-share-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareCall.swift "$here"/Buddy/CallAudio.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here/Tests/Share/main.swift"
 
 # The fill-in form (Clip/FormSheet.swift) and what steps aside for a popup (Tools/PopupRoom.swift): built, never shown.
 # `run-form-tests --shots DIR` draws the form in every theme.
-swiftc -O -target $app_target -o "$tmp/run-form-tests" "$here/Lang.swift" "$here"/Clip/VaultName.swift "$here"/Clip/FormRules.swift "$here"/Clip/FormSheet.swift "$here"/Tools/PopupRoom.swift "$here"/Tools/GlassPanel.swift "$here"/Buddy/BuddyTheme.swift "$here/Tests/Forms/main.swift"
-"$tmp/run-form-tests"
+suite "$tmp/run-form-tests" -- -target $app_target "$here/Lang.swift" "$here"/Clip/VaultName.swift "$here"/Clip/FormRules.swift "$here"/Clip/FormSheet.swift "$here"/Tools/PopupRoom.swift "$here"/Tools/GlassPanel.swift "$here"/Buddy/BuddyTheme.swift "$here/Tests/Forms/main.swift"
 
 # Command risk (Tools/CommandRisk.swift, agentic-ai's rules): every classifyBash case from its TS suite, plus Dev Buddy's roots.
-swiftc -O -target $app_target -o "$tmp/run-command-tests" "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here/Tests/Command/main.swift"
-"$tmp/run-command-tests"
+suite "$tmp/run-command-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here/Tests/Command/main.swift"
 
 # Dev › YouTube (Tools/YouTubeCaptions.swift): video ids, both subtitle formats, SRT and per-minute text; no network.
-swiftc -O -target $app_target -o "$tmp/run-youtube-tests" "$here"/Tools/YouTubeCaptions.swift "$here/Tests/YouTube/main.swift"
-"$tmp/run-youtube-tests"
-
-# Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
-swiftc -O -target $app_target -o "$tmp/run-buddy-tests" "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift \
-  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
-"$tmp/run-buddy-tests"
+suite "$tmp/run-youtube-tests" -- -target $app_target "$here"/Tools/YouTubeCaptions.swift "$here/Tests/YouTube/main.swift"
 
 # The habits (Habits/): the real rules from nep/src/domain in JavaScriptCore, a temp folder, a pinned clock.
 # Habits/habit-core.js and Habits/ui are committed; they are built again here only when nep/ has its packages (npm ci in nep/).
 habits_src=${here:h:h}/nep
 if [[ -d "$habits_src/node_modules" ]]; then (cd "$habits_src" && npm run --silent build:core >/dev/null && npm run --silent build:devbuddy >/dev/null); fi
-swiftc -O -target $app_target -o "$tmp/run-habit-tests" "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/*.swift "$here/Tests/Habits/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
-"$tmp/run-habit-tests" "$here/Habits/habit-core.js"
+suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/*.swift "$here/Tests/Habits/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
+suites_done
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
 #    NOW's status colours are read from its stylesheet at build time (Now/make-tones.py stops the build if it can't).
@@ -98,7 +105,7 @@ enum NowConfig {
     static let port = "${NOW_PORT:-4400}"
 }
 SWIFT
-swiftc -O -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
+swiftc -O -j8 -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
   "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
