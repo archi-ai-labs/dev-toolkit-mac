@@ -533,6 +533,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web = makePanelWeb(NSRect(x: 0, y: 0, width: 1040, height: 600))
         loadPanel()
 
+        // A popup is never under the panel, and a click in it does not close the panel.
+        PopupRoom.shared.also = { [weak self] in
+            guard let self, !(self.popover is GlassPopover) else { return [] }
+            return [self.popover.contentViewController?.view.window]
+        }
+        PopupRoom.shared.onChange = { [weak self] up in self?.popover.behavior = up ? .applicationDefined : .transient }
+        PopupRoom.shared.start()
+        FormSheet.theme = { AppSettings.load().theme }
+
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
         if wantsGlass { popover = GlassPopover() }
         fillPopover()

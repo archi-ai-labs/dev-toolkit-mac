@@ -319,38 +319,30 @@ final class VaultController {
         onNotice(L("Copied \(entry.name).", "Đã chép \(entry.name)."))
     }
 
-    /// Saves to the public side, after the checks that keep the two sides apart and secrets out of the open.
-    /// False: go back to the dialog.
-    private func storePublic(_ name: String, _ value: String, _ note: String, replacing: Bool) -> Bool {
-        if known(name) {
-            alert(L("\(name) is already a secret", "\(name) đã có ở phần bí mật"), L("Pick another name, or delete the secret first.", "Đặt tên khác, hoặc xoá mục bí mật trước."))
-            return false
-        }
+    /// Saves to the public side, after the questions that keep secrets out of the open.
+    private func storePublic(_ name: String, _ value: String, _ note: String, replacing: Bool) -> FormVerdict {
         if !replacing, PublicVault.find(name) != nil,
            !confirm(L("\(name) is already in the Vault", "\(name) đã có trong Két"), L("Saving replaces the old value.", "Lưu sẽ thay giá trị cũ."), button: L("Replace value", "Thay giá trị")) {
-            return false
+            return .stay
         }
         if PublicVault.looksSecret(name: name, value: value),
            !confirm(L("This looks like a secret", "Giá trị này trông như bí mật"), L("Public items are stored unencrypted and shown on the page. Keep secrets on the secret side, which uses the Keychain.", "Mục công khai được lưu không mã hoá và hiện trên trang. Bí mật nên để ở phần bí mật, cất trong Keychain."), button: L("Save as public", "Vẫn lưu công khai")) {
-            return false
+            return .stay
         }
         guard PublicVault.upsert(PublicEntry(name: name, value: value, note: note, modified: Date().timeIntervalSince1970)) else {
-            alert(L("Couldn't save", "Không lưu được"), L("The file \(PublicVault.fileURL.path) can't be written.", "Không ghi được file \(PublicVault.fileURL.path)."))
-            return false
+            return .wrong([.form: L("Couldn't write \(PublicVault.fileURL.path).", "Không ghi được file \(PublicVault.fileURL.path).")])
         }
         clip.forgetCopied(value)
         onChange()
         onNotice(L("Saved \(name).", "Đã lưu \(name)."))
-        return true
+        return .done
     }
 
     private func editPublic(_ name: String) {
         guard let entry = PublicVault.find(name) else { onChange(); return }
-        var form = Form(name: name, note: entry.note, value: entry.value, isPublic: true)
-        while let filled = ask(form, editing: name) {
-            form = filled
-            guard let value = form.value else { continue }
-            if storePublic(name, value, form.note, replacing: true) { return }
+        _ = FormSheet.ask(FormSpec(kind: .open, editing: name), FormDraft(note: entry.note, typed: entry.value)) { [self] d in
+            guard let value = d.value else { return .stay }
+            return storePublic(name, value, d.cleanNote, replacing: true)
         }
     }
 
@@ -383,39 +375,35 @@ final class VaultController {
     // MARK: Add, replace, delete
 
     private func add(isPublic: Bool = false) {
-        var form = Form(isPublic: isPublic)
-        while let filled = ask(form, editing: nil) {
-            form = filled
-            let name = VaultName.normalize(form.name)
-            if let problem = VaultName.problem(name) { alert(L("Invalid name", "Tên chưa hợp lệ"), problem); continue }
-            guard let value = form.value else { continue }
-            if form.isPublic {
-                if storePublic(name, value, form.note, replacing: false) { return }
-                continue
+        // Secret and Public are separate types: the tab the form was opened from decides which, and an entry stays on its side.
+        let spec = FormSpec(kind: isPublic ? .open : .secret)
+        var replace = false
+        let filled = FormSheet.ask(spec) { [self] d in
+            let secrets = Set(VaultStore.catalogSnapshot().map(\.name)), open = Set(PublicVault.all().map(\.name))
+            let wrong = FormRules.wrong(d, spec, secrets: secrets, open: open)
+            guard wrong.isEmpty, let value = d.value else { return .wrong(wrong) }
+            let name = VaultName.normalize(d.name)
+            if isPublic { return storePublic(name, value, d.cleanNote, replacing: false) }
+            replace = known(name)
+            if replace {
+                return confirm(L("\(name) is already in the Vault", "\(name) đã có trong Két"), L("Saving replaces the old value, and the old value is lost for good.", "Lưu sẽ thay giá trị cũ, và giá trị cũ mất hẳn."), button: L("Replace value", "Thay giá trị")) ? .done : .stay
             }
-            if PublicVault.find(name) != nil {
-                alert(L("\(name) is already public", "\(name) đã có ở phần công khai"), L("Pick another name, or delete the public item first.", "Đặt tên khác, hoặc xoá mục công khai trước."))
-                continue
-            }
-            let kinds = form.kinds.isEmpty ? [VaultKind.guess(name)] : form.kinds
-            if known(name) {
-                guard confirm(L("\(name) is already in the Vault", "\(name) đã có trong Két"), L("Saving replaces the old value, and the old value is lost for good.", "Lưu sẽ thay giá trị cũ, và giá trị cũ mất hẳn."), button: L("Replace value", "Thay giá trị")) else { continue }
-                return unlock(L("replace the value of \(name) in the Vault", "thay giá trị \(name) trong Két")) { [self] in store(name, value, form.note, kinds) }
-            }
-            return store(name, value, form.note, kinds)
+            return store(name, value, d.cleanNote, kinds(d, name)).map { .wrong([.form: $0]) } ?? .done
         }
+        guard replace, let filled, let value = filled.value else { return }
+        let name = VaultName.normalize(filled.name)
+        unlock(L("replace the value of \(name) in the Vault", "thay giá trị \(name) trong Két")) { [self] in storeOrSay(name, value, filled.cleanNote, kinds(filled, name)) }
     }
+
+    private func kinds(_ d: FormDraft, _ name: String) -> Set<VaultKind> { d.kinds.isEmpty ? [VaultKind.guess(name)] : d.kinds }
 
     private func edit(_ name: String) {
         guard known(name) else { onChange(); return onNotice(L("\(name) is no longer in the Vault.", "\(name) không còn trong Két.")) }
         let entry = VaultStore.catalogSnapshot().first { $0.name == name }
-        var form = Form(name: name, note: entry?.note ?? "", kinds: Set(entry?.kinds ?? [VaultKind.guess(name)]))
-        while let filled = ask(form, editing: name) {
-            form = filled
-            guard form.value != nil || form.keepValue else { continue }
-            let kinds = form.kinds.isEmpty ? [VaultKind.guess(name)] : form.kinds
-            return unlock(L("edit \(name) in the Vault", "sửa \(name) trong Két")) { [self] in store(name, form.value, form.note, kinds) }
-        }
+        let now = FormDraft(note: entry?.note ?? "", kinds: Set(entry?.kinds ?? [VaultKind.guess(name)]))
+        guard let d = FormSheet.ask(FormSpec(kind: .secret, editing: name), now, check: { _ in .done }) else { return }
+        // No value: the stored one stays, only the note and kind change.
+        unlock(L("edit \(name) in the Vault", "sửa \(name) trong Két")) { [self] in storeOrSay(name, d.value, d.cleanNote, kinds(d, name)) }
     }
 
     private func remove(_ name: String) {
@@ -430,10 +418,11 @@ final class VaultController {
         }
     }
 
-    private func store(_ name: String, _ value: String?, _ note: String, _ kinds: Set<VaultKind>) {
+    /// Saves to the Keychain; what went wrong, or nil.
+    private func store(_ name: String, _ value: String?, _ note: String, _ kinds: Set<VaultKind>) -> String? {
         let status = VaultStore.save(name, value: value, note: note, kinds: kinds)
         guard status == errSecSuccess else {
-            return alert(L("Couldn't save to the Keychain", "Không lưu được vào Keychain"), L("Error code \(status). Try again, or open Keychain Access to check.", "Mã lỗi \(status). Thử lại, hoặc mở Keychain Access để kiểm tra."))
+            return L("The Keychain didn't save it (error \(status)). Try again, or open Keychain Access to check.", "Keychain chưa lưu được (mã lỗi \(status)). Thử lại, hoặc mở Keychain Access để kiểm tra.")
         }
         VaultStore.catalogUpsert(name: name, note: note, kinds: kinds)
         if let value {
@@ -442,104 +431,15 @@ final class VaultController {
         }
         onChange()
         onNotice(L("Saved \(name).", "Đã lưu \(name)."))
+        return nil
     }
 
-    // MARK: Dialogs
-
-    struct Form {
-        var name = ""
-        var note = ""
-        /// Empty: guess from the name when saving.
-        var kinds: Set<VaultKind> = []
-        /// nil: nothing usable was given.
-        var value: String?
-        /// Editing with the value left empty: keep the stored one, change only the note and kind.
-        var keepValue = false
-        /// Public side: plain file, value shown, no unlock.
-        var isPublic = false
+    /// After an unlock the form is gone, so a failure is said in an alert.
+    private func storeOrSay(_ name: String, _ value: String?, _ note: String, _ kinds: Set<VaultKind>) {
+        if let problem = store(name, value, note, kinds) { alert(L("Couldn't save \(name)", "Chưa lưu được \(name)"), problem) }
     }
 
-    /// The add/replace dialog. Keeps what was typed when it comes back after an error.
-    /// "Dùng clipboard" takes the value from the clipboard: secure fields drop line breaks, keys and
-    /// certificates do not.
-    private func ask(_ form: Form, editing: String?) -> Form? {
-        NSApp.activate(ignoringOtherApps: true)
-        // Secret and Public are separate types: the tab the dialog was opened from decides which, and an entry stays on its side.
-        let pub = form.isPublic
-        let alert = NSAlert()
-        alert.messageText = editing.map { L("Edit \($0)", "Sửa \($0)") } ?? (pub ? L("Add a public item", "Thêm mục công khai") : L("Add a secret", "Thêm bí mật"))
-        alert.informativeText = pub
-            ? L("Stored in a plain file on this Mac, not the Keychain. The value is shown on the page and copied at once, without Touch ID.", "Lưu trong một file thường trên máy, không qua Keychain. Giá trị hiện trên trang và chép ngay, không cần Touch ID.")
-            : L("The value is stored in the macOS Keychain. Editing or deleting asks for Touch ID or the Mac password. A key chosen for translation is used and copied without asking again.", "Giá trị được cất trong Keychain của macOS. Sửa hay xoá thì hỏi Touch ID hoặc mật khẩu máy. Khóa đã chọn để dịch thì dùng và chép không cần hỏi lại.")
-
-        let nameField = NSTextField(string: editing ?? form.name)
-        nameField.placeholderString = pub ? L("e.g. TRON_MAIN_ADDR", "VD: TRON_MAIN_ADDR") : L("e.g. GITHUB_TOKEN", "VD: GITHUB_TOKEN")
-        nameField.isEnabled = editing == nil
-        // Secret: a hidden field. Public: nothing to hide, and it may be a whole prompt or certificate, so a box of a
-        // fixed height that wraps, scrolls and keeps line breaks. Both keep the value when the dialog comes back after an error.
-        let valueBox = pub ? LongValueBox(form.value ?? "", label: L("Value", "Giá trị")) : nil
-        let secretField = NSSecureTextField(string: form.value ?? "")
-        let valueField: NSView = valueBox ?? secretField
-        secretField.placeholderString = editing == nil ? L("Paste the value, or click Use clipboard", "Dán giá trị, hoặc bấm Dùng clipboard") : L("Leave empty to keep the old value", "Để trống: giữ giá trị cũ")
-        // Kinds (secrets only): one checkbox each, several allowed. None ticked when saving → guessed from the name (GITHUB_TOKEN → Token).
-        let boxes = VaultKind.allCases.map { kind -> NSButton in
-            let b = NSButton(checkboxWithTitle: kind.label, target: nil, action: nil)
-            b.state = form.kinds.contains(kind) ? .on : .off
-            b.toolTip = kind.menuTitle
-            return b
-        }
-        let kindGrid = NSGridView(views: [Array(boxes[0..<3]), Array(boxes[3..<6])])
-        kindGrid.columnSpacing = 14
-        kindGrid.rowSpacing = 4
-        let noteField = NSTextField(string: form.note)
-        noteField.placeholderString = pub ? L("Optional. e.g. main wallet", "Không bắt buộc. VD: ví chính") : L("Optional. e.g. repo read token, expires 03/2027", "Không bắt buộc. VD: token đọc repo, hết hạn 03/2027")
-        for f in [nameField, valueField, noteField] as [NSView] { f.translatesAutoresizingMaskIntoConstraints = false }
-
-        let kindViews: [NSView] = pub ? [] : [label(L("Type (pick several; leave empty to guess from the name)", "Loại (chọn được nhiều, bỏ trống thì tự nhận theo tên)")), kindGrid]
-        let stack = NSStackView(views: [label(L("Name", "Tên")), nameField] + kindViews + [label(L("Value", "Giá trị")), valueField, label(L("Note", "Ghi chú")), noteField])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 4
-        stack.setCustomSpacing(10, after: nameField)
-        if !pub { stack.setCustomSpacing(10, after: kindGrid) }
-        stack.setCustomSpacing(10, after: valueField)
-        let width: CGFloat = pub ? 460 : 340
-        for f in [nameField, valueField, noteField] as [NSView] { f.widthAnchor.constraint(equalToConstant: width).isActive = true }
-        // As tall as what is in it, so nothing spills over the buttons.
-        stack.frame = NSRect(x: 0, y: 0, width: width, height: stack.fittingSize.height)
-        alert.accessoryView = stack
-        alert.addButton(withTitle: L("Save", "Lưu"))
-        alert.addButton(withTitle: L("Cancel", "Huỷ"))
-        alert.addButton(withTitle: L("Use clipboard", "Dùng clipboard"))
-        alert.window.initialFirstResponder = editing == nil ? nameField : (valueBox?.text ?? secretField)
-        if let valueBox { nameField.nextKeyView = valueBox.text; valueBox.text.nextKeyView = noteField }
-
-        let response = alert.runModal()
-        guard response != .alertSecondButtonReturn else { return nil }
-        let isPublic = pub
-        var out = Form(name: nameField.stringValue, note: noteField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines),
-                       kinds: isPublic ? [] : Set(zip(VaultKind.allCases, boxes).filter { $0.1.state == .on }.map(\.0)), isPublic: isPublic)
-        if response == .alertThirdButtonReturn {
-            let text = NSPasteboard.general.string(forType: .string) ?? ""
-            if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                self.alert(L("The clipboard is empty", "Clipboard đang trống"), L("Copy the value first (⌘C), then click Use clipboard.", "Chép giá trị trước (⌘C), rồi bấm Dùng clipboard."))
-                return out
-            }
-            out.value = text.trimmingCharacters(in: .newlines)
-        } else {
-            let text = (valueBox?.text.string ?? secretField.stringValue).trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty && editing != nil && !isPublic { out.keepValue = true; return out }
-            if text.isEmpty { self.alert(L("No value yet", "Chưa có giá trị"), L("Paste the value into the Value field, or click Use clipboard.", "Dán giá trị vào ô Giá trị, hoặc bấm Dùng clipboard.")); return out }
-            out.value = text
-        }
-        return out
-    }
-
-    private func label(_ text: String) -> NSTextField {
-        let l = NSTextField(labelWithString: text)
-        l.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium)
-        return l
-    }
+    // MARK: Questions
 
     private func confirm(_ title: String, _ message: String, button: String, destructive: Bool = false) -> Bool {
         NSApp.activate(ignoringOtherApps: true)
@@ -558,49 +458,6 @@ final class VaultController {
         a.messageText = title
         a.informativeText = message
         a.runModal()
-    }
-}
-
-/// The Value box for public items: plain text of any length, wrapped, scrolling inside a fixed height.
-/// Return starts a new line; Tab and Shift-Tab move between the fields, as in the one-line ones.
-final class LongValueBox: NSScrollView, NSTextViewDelegate {
-    static let height: CGFloat = 150
-    let text = NSTextView()
-
-    init(_ value: String, label: String) {
-        super.init(frame: NSRect(x: 0, y: 0, width: 460, height: Self.height))
-        borderType = .bezelBorder
-        hasVerticalScroller = true
-        autohidesScrollers = true
-        text.frame = NSRect(origin: .zero, size: contentSize)
-        text.autoresizingMask = .width
-        text.isVerticallyResizable = true
-        text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
-        text.textContainer?.widthTracksTextView = true
-        text.textContainerInset = NSSize(width: 2, height: 4)
-        text.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
-        text.isRichText = false
-        text.allowsUndo = true
-        // A key or a prompt is kept letter for letter.
-        text.isAutomaticQuoteSubstitutionEnabled = false
-        text.isAutomaticDashSubstitutionEnabled = false
-        text.isAutomaticTextReplacementEnabled = false
-        text.isAutomaticSpellingCorrectionEnabled = false
-        text.isContinuousSpellCheckingEnabled = false
-        text.setAccessibilityLabel(label)
-        text.string = value
-        text.delegate = self
-        documentView = text
-        heightAnchor.constraint(equalToConstant: Self.height).isActive = true
-    }
-    required init?(coder: NSCoder) { fatalError() }
-
-    func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
-        switch command {
-        case #selector(NSResponder.insertTab(_:)): view.window?.selectNextKeyView(nil); return true
-        case #selector(NSResponder.insertBacktab(_:)): view.window?.selectPreviousKeyView(nil); return true
-        default: return false
-        }
     }
 }
 

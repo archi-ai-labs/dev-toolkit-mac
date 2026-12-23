@@ -35,6 +35,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The Vault's add and edit form and the Claude API key form are redrawn** in the panel's theme: labelled
+  fields, what to fix right under the field, kinds as chips, and a Paste button that keeps line breaks and
+  now fills the field instead of saving at once.
 - **Share** is on the row of each dev server, and the link is copied as soon as it is ready.
 - **Overview: the SSD and the network share one tile**: free space with a thin bar, download and upload below. A page
   still laid out as it came is rearranged; on your own layout the new tile takes the place of the first of the two.
@@ -46,6 +49,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A dialog, save panel or file picker is no longer covered by the panel, the chat or the buddy's menus, and the
+  Smoked glass panel stays open after a Touch ID prompt.
 - **Sharing a port on the internet**: Copy link, Open and Stop sharing on the open card did nothing when pressed.
 - **A shared port's link was given out before it worked.** Cloudflare can take many minutes to open a new
   `trycloudflare.com` link. The Ports page now says that the port is shared and the link is still opening, and

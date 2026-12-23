@@ -60,6 +60,11 @@ swiftc -O -target $app_target -o "$tmp/run-perm-tests" "$here"/Lang.swift "$here
 swiftc -O -target $app_target -o "$tmp/run-share-tests" "$here/Lang.swift" "$here"/Buddy/ShareWire.swift "$here"/Buddy/ShareTalk.swift "$here"/Buddy/ShareCall.swift "$here"/Buddy/CallAudio.swift "$here"/Buddy/ShareChat.swift "$here"/Buddy/BuddyStorage.swift "$here/Tests/Share/main.swift"
 "$tmp/run-share-tests"
 
+# The fill-in form (Clip/FormSheet.swift) and what steps aside for a popup (Tools/PopupRoom.swift): built, never shown.
+# `run-form-tests --shots DIR` draws the form in every theme.
+swiftc -O -target $app_target -o "$tmp/run-form-tests" "$here/Lang.swift" "$here"/Clip/VaultName.swift "$here"/Clip/FormRules.swift "$here"/Clip/FormSheet.swift "$here"/Tools/PopupRoom.swift "$here"/Tools/GlassPanel.swift "$here"/Buddy/BuddyTheme.swift "$here/Tests/Forms/main.swift"
+"$tmp/run-form-tests"
+
 # Command risk (Tools/CommandRisk.swift, agentic-ai's rules): every classifyBash case from its TS suite, plus Dev Buddy's roots.
 swiftc -O -target $app_target -o "$tmp/run-command-tests" "$here/Lang.swift" "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here/Tests/Command/main.swift"
 "$tmp/run-command-tests"
