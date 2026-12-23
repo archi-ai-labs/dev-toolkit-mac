@@ -11,7 +11,7 @@ const code = cut('const HOME_DEFAULT = ', 'const HOME_SIZE = ') + cut('function 
 /** Opens the page with what is saved; returns the tiles and the storage after it. */
 function open(saved) {
   const kept = { ...saved };
-  const HOME = Object.fromEntries(['today', 'quota', 'sess', 'cpu', 'ram', 'ports', 'health', 'io', 'paste', 'tools', 'buddy', 'gpu'].map(k => [k, { sizes: 'swbf' }]));
+  const HOME = Object.fromEntries(['today', 'quota', 'sess', 'cpu', 'ram', 'ports', 'health', 'io', 'paste', 'tools', 'buddy', 'ai', 'gpu'].map(k => [k, { sizes: 'swbf' }]));
   const box = { HOME, LS: { get: (k, d) => k in kept ? kept[k] : d, set: (k, v) => { kept[k] = v } } };
   vm.createContext(box);
   const tiles = vm.runInContext(`(() => { ${code}; return JSON.stringify({ tiles: homeRead().map(t => t[0] + ':' + t[1]), was: HOME_WAS, def: HOME_DEFAULT.map(t => t.join(':')) }) })()`, box);
@@ -19,18 +19,18 @@ function open(saved) {
 }
 const mine = '[["ram","w"],["today","f"],["cpu","s"]]';
 
-test('nothing saved: the default page, with the Dev Buddy tile in it', () => {
+test('nothing saved: the default page, with the Dev Buddy and AI spend tiles in it', () => {
   const o = open({});
   assert.deepEqual(o.tiles, o.def);
-  assert.ok(o.tiles.includes('buddy:s'));
+  assert.ok(o.tiles.includes('buddy:s') && o.tiles.includes('ai:b'));
 });
 test('a page nobody arranged moves to the new default', () => {
   for (const was of open({}).was) { const o = open({ 'dt.home': was }); assert.deepEqual(o.tiles, o.def) }
 });
-test('an arranged page keeps its order and sizes, the new tile comes last and is saved', () => {
+test('an arranged page keeps its order and sizes, the new tiles come last and are saved', () => {
   const o = open({ 'dt.home': mine });
-  assert.deepEqual(o.tiles, ['ram:w', 'today:f', 'cpu:s', 'buddy:s']);
-  assert.equal(o.kept['dt.home'], '[["ram","w"],["today","f"],["cpu","s"],["buddy","s"]]');
+  assert.deepEqual(o.tiles, ['ram:w', 'today:f', 'cpu:s', 'buddy:s', 'ai:b']);
+  assert.equal(o.kept['dt.home'], '[["ram","w"],["today","f"],["cpu","s"],["buddy","s"],["ai","b"]]');
 });
 test('taken off, it does not come back', () => {
   const { kept } = open({ 'dt.home': mine });
@@ -42,7 +42,10 @@ test('taken off the default page, it does not come back either', () => {
   assert.ok(!open({ ...kept, 'dt.home': left }).tiles.includes('buddy:s'));
 });
 test('already there: not twice, and its size stays', () => {
-  assert.deepEqual(open({ 'dt.home': '[["buddy","w"],["cpu","s"]]' }).tiles, ['buddy:w', 'cpu:s']);
+  assert.deepEqual(open({ 'dt.home': '[["buddy","w"],["cpu","s"]]' }).tiles, ['buddy:w', 'cpu:s', 'ai:b']);
+});
+test('Dev Buddy joined earlier and was taken off: only AI spend joins', () => {
+  assert.deepEqual(open({ 'dt.home': '[["cpu","s"]]', 'dt.homeTold': 'buddy' }).tiles, ['cpu:s', 'ai:b']);
 });
 test('something unreadable saved: the default page', () => {
   const o = open({ 'dt.home': '{' });

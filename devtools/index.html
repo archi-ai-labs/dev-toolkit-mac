@@ -583,7 +583,7 @@ body[data-tab=now] #now,body[data-tab=nowsess] #now{display:block;height:100%}
 body[data-tab=habits] #habits{display:block;height:100%}
 /* Personal › Today and This week: drawn here from the habit rules' today() through the habits bridge (Habits/HabitTab.swift).
    Done is green with a tick, missed is orange with "!": never red for a habit (colour-meaning, never-miss-twice). */
-body[data-tab=home] #home,body[data-tab=habittoday] #habittoday,body[data-tab=habitweek] #habitweek,body[data-tab=corner] #corner{display:block}
+body[data-tab=home] #home,body[data-tab=habittoday] #habittoday,body[data-tab=habitweek] #habitweek{display:block}
 .nt{display:flex;flex-direction:column;gap:12px;padding:16px 20px 24px;max-width:640px}
 .nt-next{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r-card);padding:12px 14px}
 .nt-next b{display:block;font-size:14px;font-weight:600}
@@ -699,7 +699,7 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 .hm-tray{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
 .hm-tray h2{margin:0 4px 0 0;font:600 13px var(--sans)}
 @media (max-width:760px){.hm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-now{left:14px;right:14px;top:12px;width:auto}.hm-now b{font-size:18px}.hm-now span{margin-bottom:8px}}
-/* ---------- Personal › My corner, and the Dev Buddy tile of the Overview ---------- */
+/* ---------- Overview: Dev Buddy, AI spend, the sky, the break, the helping hand ---------- */
 .cn-big{display:block;margin-top:6px;font:600 34px/1.15 var(--sans);letter-spacing:-.025em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cn-mid{display:block;font:600 22px/28px var(--sans);letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cn-two{font:600 28px/1.2 var(--sans);letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}
@@ -727,23 +727,13 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 @container (max-width:370px){.cn-ai{padding-right:158px}.cn-ai .cn-big{font-size:26px;line-height:39px}.cn-rc{right:12px;width:160px}.cn-rc>div{padding-inline:11px}.cn-rc p{font-size:12px}}
 .cn-art{position:absolute;right:0;top:0;height:100%;pointer-events:none}
 .cn-art text{font:11px var(--sans);fill:var(--mute)}
-.hm-t:is([data-w=sky],[data-w=rest],[data-w=hands]) :is(.hm-h,.hm-b){z-index:1}
+.hm-t:is([data-w=sky],[data-w=rest],[data-w=hands]) .hm-h{z-index:1}
 .hm-t[data-w=sky].lit{border:0;color:#16324A;background:linear-gradient(#A9CFEC,#DFEDF5);--hill:#5E9CC9;--hl:#1F6CB0}
 .hm-t[data-w=sky].lit.night{color:#fff;background:linear-gradient(#1B2C4E,#3F5D86);--hill:#7FA6D6;--hl:#CFE3FA}
 .hm-t[data-w=sky].lit :is(.hm-h,.cn-say,small){color:inherit;opacity:.92}.hm-t[data-w=sky].lit text{fill:currentColor}
 .hm-t[data-w=sky].lit .cn-say{max-width:118px}
 .cn-low{display:grid;margin:0;font-size:12.5px;line-height:17px;color:var(--mute);white-space:nowrap}
 .cn-low i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
-.cn-add{all:unset;grid-column:span 2;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px dashed var(--faint);border-radius:var(--r-card);color:var(--mute);font:500 13px var(--sans);cursor:pointer}
-.cn-add:hover{background:var(--hover);color:var(--ink)}.cn-add:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.cn-none{grid-column:1/-1;grid-row:span 3;display:grid;place-content:center;justify-items:center;gap:12px;color:var(--mute)}.cn-none p{margin:0}.cn-none img{width:120px}
-/* Choosing the tiles */
-.cn-pick{position:fixed;right:0;top:0;bottom:0;width:min(336px,100vw);box-sizing:border-box;padding:14px 18px;background:var(--pop,var(--surface));color:var(--ink);border-left:1px solid var(--line);box-shadow:-18px 0 40px #00000038;overflow:auto}
-.cn-pick header{display:flex;align-items:center;margin-bottom:8px}.cn-pick h2{flex:1;margin:0;font-size:16px}
-.cn-pick h3{margin:14px 0 2px;padding-top:14px;border-top:1px solid var(--rule);font:500 12.5px var(--sans);color:var(--mute)}
-.cn-sw{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:60px;font:600 13.5px/18px var(--sans);cursor:pointer}
-.cn-sw small{display:block;font:400 12.5px/17px var(--sans);color:var(--mute)}
-.cn-sw .pi{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--chip)}.cn-sw .pi .i{width:18px;height:18px}
 /* The opened detail */
 .cn-dlg h2{display:flex;align-items:center;gap:10px;margin:0}
 .cn-ver{display:flex;align-items:center;gap:10px;margin-top:10px}.cn-ver>div{flex:1;min-width:0}.cn-ver b{font:600 26px/1.2 var(--sans);letter-spacing:-.02em}.cn-ver .cn-say{display:inline;margin-left:8px}
@@ -761,13 +751,13 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 .cn-days{display:block;width:100%;height:58px;margin-bottom:12px}.cn-days text{font:11px var(--sans);fill:var(--mute)}
 .cn-src{display:grid;grid-template-columns:minmax(0,1fr) 64px 92px;gap:0 8px;padding:8px 0;border-top:1px solid var(--rule);font-size:13px;line-height:19px;font-variant-numeric:tabular-nums}
 .cn-src small{display:block;font-size:12px;color:var(--mute)}.cn-src>span{text-align:right;font-weight:600}.cn-src>.m{font-weight:500;color:var(--mute)}
-/* On the Overview */
+/* Dev Buddy, small and wide */
 .db-num{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:5px;white-space:nowrap}
 .db-num b{font:600 22px/30px var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}.db-num small{margin-left:3px;font:500 12.5px var(--sans);color:var(--mute)}
-[data-size=s] .db-num{gap:4px}[data-size=s] .db-num b{font-size:19px}[data-size=s] .db-num small{margin-left:2px;font-size:12px}[data-w=buddy][data-size=s] .hm-h>.i{display:none}
+[data-size=s] .db-num{gap:4px}[data-size=s] .db-num:has(.cn-hot) b{font-size:15.5px!important}[data-size=s] .db-num b{font-size:19px}[data-size=s] .db-num small{margin-left:2px;font-size:12px}[data-w=buddy][data-size=s] .hm-h>.i{display:none}
 [data-size=w] .db-num b{font-size:23px}[data-size=w] .db-num small{font-size:13px;margin-left:4px}
 .hm-t[data-w=buddy] .hm-side{color:var(--ink);font-weight:600}
-@media (max-width:480px){.cn-ai{padding-right:0}.hm-t[data-w=ai]{grid-row:span 3}.cn-rc{top:auto;bottom:0;left:16px;right:16px;width:auto}.cn-rc svg{display:none}.hm-b .cn-ai .cn-end{margin-top:0}.cn-3{gap:12px}}
+@media (max-width:480px){.cn-ai{padding-right:0}.hm-t[data-w=ai][data-size=b]{grid-row:span 3}.cn-rc{top:auto;bottom:0;left:16px;right:16px;width:auto}.cn-rc svg{display:none}.hm-b .cn-ai .cn-end{margin-top:0}.cn-3{gap:12px}}
 
 .nt-list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
 .nt-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--rule)}
@@ -2025,7 +2015,6 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <a href="#today" data-tab="habittoday" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Today<span class="cnt" id="todayNav"></span></a>
   <a href="#habits" data-tab="habits" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Habits</a>
   <a href="#week" data-tab="habitweek" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>This week</a>
-  <a href="#corner" data-tab="corner" data-g="me" hidden><svg class="i" aria-hidden="true"><use href="#i-buddy"/></svg>My corner</a>
   <a href="#characters" data-tab="cast" data-g="clip" id="navCast" hidden><svg class="i" aria-hidden="true"><use href="#i-me"/></svg>Character library</a>
   <a href="#clip-settings" data-tab="clipset" data-g="clip" hidden><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>Settings</a>
   <span class="subnav-sep" data-g="set" hidden>App</span>
@@ -2311,12 +2300,6 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   </div>
 </main>
 
-<!-- ================= PERSONAL › MY CORNER (Dev Buddy itself, its AI spend, the day; cnBuild) ================= -->
-<main id="corner" class="view" aria-labelledby="cnH">
-  <section class="hero pg" id="h-corner"><div class="hero-top" data-no-tr><button type="button" class="btn sm" id="cnPickBtn" data-cn="pick"></button></div><h1 id="cnH" data-no-tr><b></b><span data-hl hidden></span></h1><span class="hero-big empty" data-big hidden></span><div class="hero-sub" hidden><span data-sub></span></div></section>
-  <div class="home" data-no-tr><div class="hm-grid" id="cnGrid"></div></div>
-</main>
-
 <!-- ================= PERSONAL › TODAY and THIS WEEK (drawn here from the habit rules' today()) ================= -->
 <main id="habittoday" class="view" aria-labelledby="ntTodayH">
   <section class="hero pg" id="h-habittoday"><div class="hero-top"><button type="button" class="btn sm" id="ntAsk"><svg class="i" aria-hidden="true"><use href="#i-ai"/></svg>Ask buddy</button></div><h1 id="ntTodayH"><b>Today</b> · <span data-hl></span></h1><span class="hero-big empty" data-big></span><div class="hero-sub"><span data-sub></span></div></section>
@@ -2479,8 +2462,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hl-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--rule)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--mute)" stroke-width="1.8"/></pattern></defs></svg>
 <div class="ai-back" id="cnBack" data-no-tr hidden>
-  <div class="ai-dlg cn-dlg" id="cnDlg" role="dialog" aria-modal="true" aria-labelledby="cnDlgT" hidden></div>
-  <aside class="cn-pick" id="cnPick" role="dialog" aria-modal="true" aria-labelledby="cnPickT" hidden></aside>
+  <div class="ai-dlg cn-dlg" id="cnDlg" role="dialog" aria-modal="true" aria-labelledby="cnDlgT"></div>
 </div>
 <div class="ai-back" id="castBack" hidden>
   <div class="ai-dlg cast" id="castDlg" role="dialog" aria-modal="true" aria-labelledby="castTitle">
@@ -3066,7 +3048,7 @@ const VI_STATIC = {
   "Habits": "Thói quen",
   "Personal": "Cá nhân",
   "Today": "Hôm nay",
-  "This week": "Tuần này", "My corner": "Góc riêng",
+  "This week": "Tuần này",
   "Ask buddy": "Hỏi buddy",
   "App": "Ứng dụng",
   "Buddy and AI": "Buddy và AI",
@@ -3864,7 +3846,7 @@ function sysRail() {
    reading (expired token…). How much quota goes unused is not a danger, so it is not counted. */
 window.setAiAlert = a => {
   const bad = a.level === 'bang' || a.level === 'flood' ? 1 : 0, rest = a.level === 'dot' ? 1 : 0, broken = a.note ? 1 : 0, wait = a.waiting | 0;
-  AI_LAST = a; heroAi(); homePaint(); cnPaint();
+  AI_LAST = a; heroAi(); cnPaint();
   // Sessions waiting for the user count on the AI icon too: work piled up on your side is worth a badge.
   railBadge('ai', bad, rest + broken + wait, [(bad || rest) && (a.say || L('time for a short break', 'nên nghỉ một chút')), broken && L("NOW can't read its data", 'NOW chưa đọc được số liệu'), wait && L(`${wait} ${plural(wait, 'session')} waiting for you`, `${wait} phiên chờ bạn`)]);
   // Awake Claude sessions: the number on the icon corner of "Sessions", like the port count on "Open ports".
@@ -3968,7 +3950,7 @@ function setTab(t) {
   NOW_VIEW[t] ? nowWake() : nowSleep();
   t === 'habits' ? habitWake() : habitSleep();
   if (t === 'home') homeLoad();
-  if (t === 'corner') cnLoad();
+  if (t !== 'home') cnClose();
   if (t === 'habittoday' || t === 'habitweek') ntLoad();
   if (grp === 'sys') portsLoad();
   if (t === 'health') healthLoad();
@@ -5463,7 +5445,6 @@ function nowPanelShown(on) {
   nowPanel = on; on ? nowWake() : nowSleep();
   on && document.body.dataset.tab === 'habits' ? habitWake() : habitSleep();
   if (on && document.body.dataset.tab === 'home') homeLoad();
-  else if (on && document.body.dataset.tab === 'corner') cnLoad();
   else if (on && TAB_GRP[document.body.dataset.tab] === 'me') ntLoad();
   tickArm();
   // on open, refresh what the rail badges count even for sections not on screen
@@ -6983,11 +6964,12 @@ $('#ytSum').onclick = async () => {
 };
 $('#ytSumCopy').onclick = () => copy($('#ytSumText').textContent, L('summary', 'bản tóm tắt'));
 $('#ytSumSave').onclick = () => ytSave(`# ${YT?.title || ''}\n\n${$('#ytSumText').textContent}\n`, 'md');
-const HASH_TAB = { '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#characters': 'cast', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#home': 'home', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#corner': 'corner', '#settings': 'set' };
-const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', cast: 'clip', clipset: 'clip', home: 'me', habittoday: 'me', habits: 'me', habitweek: 'me', corner: 'me', set: 'set' };
+const HASH_TAB = { '#dev': 'dev', '#clip': 'clip', '#vault': 'vault', '#clip-settings': 'clipset', '#characters': 'cast', '#ports': 'ports', '#health': 'health', '#timestamp': 'ts', '#json': 'json', '#encode': 'enc', '#chain': 'chain', '#generate': 'gen', '#youtube': 'yt', '#commands': 'cmd', '#system': 'sys', '#now': 'now', '#sessions': 'nowsess', '#ai-port': 'aiport', '#corner': 'home', '#home': 'home', '#today': 'habittoday', '#habits': 'habits', '#week': 'habitweek', '#settings': 'set' };
+const TAB_GRP = { dev: 'dev', ts: 'dev', json: 'dev', enc: 'dev', chain: 'dev', gen: 'dev', now: 'ai', nowsess: 'ai', aiport: 'ai', sys: 'sys', ports: 'sys', health: 'sys', clip: 'clip', vault: 'clip', cast: 'clip', clipset: 'clip', home: 'me', habittoday: 'me', habits: 'me', habitweek: 'me', set: 'set' };
+/* '#corner' was a page of its own for a day; its links land on the Overview. TAB_HASH keeps the last name of a tab. */
 const TAB_HASH = Object.fromEntries(Object.entries(HASH_TAB).map(([h, t]) => [t, h]));
 const GRP_HEAD = { dev: ['Dev',   // same name as the rail label
- L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: overview, today, habits and my corner', 'Cá nhân: tổng quan, hôm nay, thói quen và góc riêng')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
+ L('Developer tools', 'Công cụ lập trình')], ai: ['AI', L('AI: Claude projects and sessions', 'AI: dự án và phiên Claude')], sys: [L('Mac', 'Máy'), L('Mac: system and ports', 'Máy: hệ thống và cổng')], clip: [L('Clip', 'Kho'), L('Clipboard: history and Vault', 'Kho: lịch sử chép và Két')], me: [L('Personal', 'Cá nhân'), L('Personal: overview, today and habits', 'Cá nhân: tổng quan, hôm nay và thói quen')], set: [L('Settings', 'Cài đặt'), L('Settings', 'Cài đặt')] };
 const appCtl = () => window.webkit?.messageHandlers?.app;
 let setSec = appCtl() ? 'app' : 'lang';   // General needs the app: permissions, login item, quit
 // Every section opens on its first page: nothing remembers where the user was.
@@ -10759,12 +10741,13 @@ requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.
    The page the panel opens on when the user opens it themself (icon, shortcut, Dock); a link, a notification or the
    buddy still lands on its own page. The user picks the tiles, their order and size; kept in localStorage dt.home as
    [[id, size], …]. Sizes: s = 1 column, w = 2 columns, b = 2 columns and 2 rows, f = the whole row, 2 rows high. */
-const HOME_DEFAULT = [['today', 'f'], ['quota', 's'], ['sess', 's'], ['cpu', 's'], ['ram', 's'], ['ports', 's'], ['health', 's'], ['io', 's'], ['buddy', 's'], ['paste', 'w'], ['tools', 'w']];
+const HOME_DEFAULT = [['today', 'f'], ['quota', 's'], ['sess', 's'], ['cpu', 's'], ['ram', 's'], ['ports', 's'], ['health', 's'], ['io', 's'], ['buddy', 's'], ['ai', 'b'], ['paste', 'w'], ['tools', 'w']];
 /* The page as it came until 1.28, when the disk and the network had a tile each: kept as saved by someone who only opened Customize. */
 const HOME_WAS = ['[["today","f"],["quota","s"],["sess","s"],["cpu","s"],["ram","s"],["ports","s"],["health","s"],["disk","s"],["net","s"],["paste","w"],["tools","w"]]',
-  '[["today","f"],["quota","s"],["sess","w"],["cpu","s"],["ram","s"],["ports","s"],["health","s"],["io","s"],["paste","w"],["tools","w"]]'];
+  '[["today","f"],["quota","s"],["sess","w"],["cpu","s"],["ram","s"],["ports","s"],["health","s"],["io","s"],["paste","w"],["tools","w"]]',
+  '[["today","f"],["quota","s"],["sess","s"],["cpu","s"],["ram","s"],["ports","s"],["health","s"],["io","s"],["buddy","s"],["paste","w"],["tools","w"]]'];
 /* Tiles added after someone may have arranged the page: each joins once, at the end. Taken off, it stays off. */
-const HOME_NEW = [['buddy', 's']];
+const HOME_NEW = [['buddy', 's'], ['ai', 'b']];
 function homeJoin(list, told) { return [...list, ...HOME_NEW.filter(([id]) => !told.includes(id) && !list.some(t => t[0] === id))] }
 const HOME_SIZE = { s: () => L('Small', 'Nhỏ'), w: () => L('Wide', 'Rộng'), b: () => L('Large', 'Lớn'), f: () => L('Full row', 'Cả hàng') };
 /* A tile: the number, a short reading in the corner (`side`), and the picture of that number. `line` says the whole thing for a
@@ -10894,7 +10877,8 @@ const HOME = {
   cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load'], s => { const t = s.sensors?.chipC, lv = levelOf('chipt', s) || 'ok', n = L(`${s.cores} cores`, `${s.cores} nhân`);
     return [Math.round(s.cpu.total), '%', t == null ? n : `${n}, ${Math.round(t)}°C`, { side: t == null ? n : '', temp: t == null ? '' : `${hmMark(lv)}${Math.round(t)}°`, sl: lv, pic: xmChart(s.cpu.history, 100, [M.cpu.warn, M.cpu.bad]), wide: true }] }) },
   ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: size => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), (s, lv) => { const g = `${nVi(s.ram.used / 1073741824, 1)} / ${nVi(s.ram.total / 1073741824)} GB`; return [Math.round(s.ram.percent), '%', g, { side: g, pic: HM_PIC.ram(hmW(size), s.ram.percent, lv) }] }) },
-  buddy: { name: () => 'Dev Buddy', icon: 'i-buddy', sizes: 'sw', go: 'corner', here: () => !!appCtl(), html: size => cnSmall(size) },
+  buddy: { name: () => 'Dev Buddy', icon: 'i-buddy', sizes: 'swb', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnBuddy() : cnSmall(size) },
+  ai: { name: () => L('AI spend', 'Tiền AI'), icon: 'i-receipt', sizes: 'bs', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnAi() : cnAiSmall() },
   gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; if (q?.gpu == null) return hmWait();
     const f = q.gpuMHz ? xrGHz(q.gpuMHz) : '', t = q.gpuC ? `${Math.round(q.gpuC)}°C` : ''; return hmNum(Math.round(q.gpu), '%', [f, t].filter(Boolean).join(' · '), { side: f, temp: q.gpuC ? `${Math.round(q.gpuC)}°` : '', pic: xmChart(q.hist?.gpu, 100), wide: true }) } },
   heat: { name: () => L('Heat', 'Nhiệt'), icon: 'i-pulse', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: size => { const q = SYS.last?.sensors; if (q?.chipC == null) return hmWait();
@@ -10930,6 +10914,9 @@ const HOME = {
     const it = clipState.items.slice(0, size === 'b' ? 5 : 2);
     return it.length ? `<div class="hm-list">${it.map((c, i) => `<button type="button" class="hm-clip" data-hm-clip="${i}" title="${esc(L('Copy again', 'Chép lại'))}"><span>${esc(clipFirstLine(c.text))}</span><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button>`).join('')}</div>`
       : `<p class="hm-none">${esc(L('Nothing copied yet', 'Chưa chép gì'))}</p>` } },
+  sky: { name: () => L('Sky today', 'Trời hôm nay'), icon: 'i-cloud', sizes: 'w', here: () => !!appCtl(), html: cnSky },
+  rest: { name: () => L('Time for a break', 'Nhịp nghỉ'), icon: 'i-clock', sizes: 'w', here: () => !!nowBridge(), html: cnRest },
+  hands: { name: () => L('A helping hand', 'Buddy đỡ tay'), icon: 'i-check', sizes: 'w', here: () => !!appCtl(), html: cnHands },
 };
 function homeRead() {
   let v; try { v = JSON.parse(LS.get('dt.home', '')) } catch {}
@@ -10956,7 +10943,7 @@ function homeBuild() {
     const head = hmIcon(w.icon) + `<span>${esc(name)}</span>`;
     const act = (a, icon, label, off) => `<button type="button" data-hm-act="${a}" aria-label="${esc(label + ': ' + name)}" title="${esc(label)}"${off ? ' disabled' : ''}>${icon}</button>`;
     return `<section class="hm-t" data-w="${id}" data-size="${size}" aria-label="${esc(name)}"${homeEdit ? ' draggable="true"' : ''}>`
-      + (w.go && !homeEdit ? `<button type="button" class="hm-h" data-hm-go="${w.go}">${head}</button>` : `<div class="hm-h">${head}</div>`)
+      + ((w.go || w.open) && !homeEdit ? `<button type="button" class="hm-h" ${w.open ? `data-cn-open="${id}" aria-haspopup="dialog"` : `data-hm-go="${w.go}"`}>${head}</button>` : `<div class="hm-h">${head}</div>`)
       + `<div class="hm-b"${homeEdit ? ' inert' : ''}></div>`
       + (homeEdit ? `<div class="hm-act">${act('prev', '←', L('Move earlier', 'Dời lên trước'), !i)}${act('next', '→', L('Move later', 'Dời ra sau'), i === shown.length - 1)}`
         + (w.sizes.length > 1 ? `<button type="button" data-hm-act="size" class="sz" aria-label="${esc(L(`Size of ${name}: ${HOME_SIZE[size]()}. Change to ${HOME_SIZE[next]()}`, `Cỡ ô ${name}: ${HOME_SIZE[size]()}. Đổi sang ${HOME_SIZE[next]()}`))}">${esc(HOME_SIZE[size]())}</button>` : '')
@@ -10972,6 +10959,7 @@ function homePaint() {
   if (document.body.dataset.tab !== 'home') return;
   for (const el of document.querySelectorAll('#homeGrid .hm-t')) {
     const b = el.querySelector('.hm-b'), html = HOME[el.dataset.w].html(el.dataset.size);
+    if (el.dataset.w === 'sky') { const k = cnPage?.sky, on = k?.state === 'on'; el.classList.toggle('lit', on); el.classList.toggle('night', on && !k.day) }
     if (b._html === html) continue;
     const on = b.contains(document.activeElement) ? document.activeElement : null, main = on?.matches('.hm-do'), at = on?.dataset.hmMark ?? on?.dataset.hmGo;
     b._html = html; b.innerHTML = html;
@@ -10986,6 +10974,7 @@ function homeLoad() {
   const has = id => homeTiles.some(t => t[0] === id);
   if (has('today')) ntLoad();
   if (has('buddy')) { if (!appState) appLoad().then(homePaint); cnUseLoad() }
+  if (cnAsks()) cnPageLoad();
   if (has('clips')) clipLoad();
   if (has('ports')) portsLoad();
   if (has('health') && (!HEALTH || Date.now() - homeHealthAt > 6e5)) { homeHealthAt = Date.now(); healthLoad() }   // a reading takes a moment: at most every 10 minutes from here
@@ -11019,6 +11008,8 @@ $('#homeGrid').addEventListener('click', e => {
   if (homeEdit) return;
   const m = q('mark'); if (m) return void ntMark(m.dataset.hmMark, m.getAttribute('aria-pressed') !== 'true');
   const c = q('clip'); if (c) { const t = clipText(c.dataset.hmClip); if (t != null) { clipSend({ copy: t }); toast(L('Copied', 'Đã chép')) } return }
+  const cn = e.target.closest('[data-cn]'); if (cn) return void cnAct(cn.dataset.cn);
+  const o = e.target.closest('[data-cn-open]'); if (o) return cnShow(o.dataset.cnOpen);
   const go = q('go'); if (go) goTab(go.dataset.hmGo);
 });
 const hmRead = v => { if (!v.trim()) return; $('#hmPaste').value = ''; goTab('dev'); devIn.value = v; devIn.dispatchEvent(new Event('input', { bubbles: true })); devIn.focus() };
@@ -11043,18 +11034,9 @@ $('#homeGrid').addEventListener('dragend', () => {
   homeSave(); homeBuild();
 });
 
-/* ================= Personal › My corner =================
-   What Dev Buddy itself uses, what its AI answers cost, and three small things about the day. The numbers come from
-   CornerPage.swift: `use` every 3 seconds and the rest once a minute, only while this page or its Overview tile shows. */
-let cnUse = null, cnPage = null, cnFaces = {}, cnBusy = false, cnOpen = '', cnFrom = null, cnPageAt = 0;
-const CN_TILES = {
-  buddy: { name: () => 'Dev Buddy', icon: 'i-buddy', size: 'b', about: () => L('Version, CPU, memory, disk', 'Phiên bản, CPU, bộ nhớ, đĩa'), html: cnBuddy },
-  ai: { name: () => L('AI spend', 'Tiền AI'), icon: 'i-receipt', size: 'b', about: () => L('Money and tokens the buddy used', 'Tiền và token Buddy đã dùng'), html: cnAi },
-  sky: { name: () => L('Sky today', 'Trời hôm nay'), icon: 'i-cloud', size: 'w', about: () => L('Temperature and when it may rain', 'Nhiệt độ và giờ dễ mưa'), html: cnSky },
-  rest: { name: () => L('Time for a break', 'Nhịp nghỉ'), icon: 'i-clock', size: 'w', about: () => L('How long since the last one', 'Bao lâu rồi chưa nghỉ'), html: cnRest },
-  hands: { name: () => L('A helping hand', 'Buddy đỡ tay'), icon: 'i-check', size: 'w', about: () => L('Shortcuts and translations used', 'Phím tắt và lượt dịch đã dùng'), html: cnHands },
-};
-let cnOn = (() => { let v; try { v = JSON.parse(LS.get('dt.corner', '')) } catch {} return Array.isArray(v) ? v.filter(x => Object.hasOwn(CN_TILES, x)) : Object.keys(CN_TILES) })();
+/* ================= Overview: Dev Buddy itself, its AI spend, and three small things about the day =================
+   The numbers come from OwnTiles.swift: `use` every 3 seconds and the rest once a minute, only while a tile that needs them shows. */
+let cnUse = null, cnPage = null, cnFaces = {}, cnBusy = false, cnOpen = '', cnPageAt = 0;
 /* ---- words and numbers ---- */
 const cnTok = n => n < 1000 ? nInt(n) : n < 999500 ? nVi(n / 1e3, n < 9950 ? 1 : 0) + 'k' : nVi(n / 1e6, 1) + L('M', ' tr');
 const cnUsd = v => v > 0 && v < .005 ? '< $' + nVi(.01, 2) : '$' + nVi(v, 2);
@@ -11122,6 +11104,13 @@ function cnAi() {
       + (rest ? `<p class="rest">${esc(L(`and ${rest} more`, `và ${rest} nguồn nữa`))}</p>` : '') + `<svg viewBox="0 0 154 28" preserveAspectRatio="none" aria-hidden="true">${cnBars(a.days, 154, 28, 0, '#24262A')}</svg>`
       : `<p class="none">${esc(L('Nothing on it yet', 'Hoá đơn trống'))}</p>`) + '</div></div>';
 }
+function cnAiSmall() {
+  const a = cnPage?.ai; if (!a) return hmWait();
+  const t = a.total, tok = cnTok(t.tokens), unit = L('tokens', 'token'), left = cnLeft(a), pic = `<svg viewBox="0 0 154 28" preserveAspectRatio="none" aria-hidden="true">${cnBars(a.days, 154, 28, 1, 'var(--c1)')}</svg>`;
+  if (!t.answers) return hmNum('–', '', L('Nothing asked yet', 'Chưa hỏi câu nào'));
+  if (left && t.paid + t.estimate > 0) return hmNum(cnMoney(t), '', left, { side: tok });   // a total with a gap names the gap, in the picture's place
+  return t.paid + t.estimate > 0 ? hmNum(cnMoney(t), '', `${cnMonth(a)}, ${tok} ${unit}`, { side: tok, pic }) : hmNum(tok, unit, [cnMonth(a), left].filter(Boolean).join(', '), { pic });
+}
 /* ---- the day ---- */
 function cnSky() {
   const k = cnPage?.sky; if (!k) return hmWait();
@@ -11160,28 +11149,10 @@ function cnHands() {
   return `<span class="cn-two">${nInt(keys + tr)}<small>${esc(L('times, 7 days', 'lần, 7 ngày'))}</small></span><p class="cn-low cn-end"><span><i style="background:var(--c1)"></i>${nInt(keys)} ${esc(L(plural(keys, 'shortcut'), 'phím tắt'))}</span><span><i style="background:var(--c2)"></i>${nInt(tr)} ${esc(L(plural(tr, 'translation'), 'dịch'))}</span></p>`
     + `<svg class="cn-art" viewBox="0 0 170 112" width="170" height="112" aria-hidden="true">${pic}</svg>`;
 }
-/* ---- the page ---- */
-function cnBuild() {
-  $('#cnPickBtn').innerHTML = hmIcon('i-sliders') + esc(L('Choose tiles', 'Chọn thẻ'));
-  heroSet('corner', { title: L('My corner', 'Góc riêng'), label: '', big: '' });
-  $('#cnGrid').innerHTML = cnOn.length ? Object.keys(CN_TILES).filter(k => cnOn.includes(k)).map(k => { const t = CN_TILES[k], head = `${hmIcon(t.icon)}<span>${esc(t.name())}</span>`;
-    return `<section class="hm-t" data-w="${k}" data-size="${t.size}" aria-label="${esc(t.name())}">${k === 'buddy' || k === 'ai' ? `<button type="button" class="hm-h" data-cn-open="${k}">${head}</button>` : `<div class="hm-h">${head}</div>`}<div class="hm-b"></div></section>` }).join('')
-    + `<button type="button" class="cn-add" data-cn="pick">${hmIcon('i-plus')}${esc(L('Choose tiles', 'Chọn thẻ'))}</button>` : `<div class="cn-none">${cnFace('empty')}<p>${esc(L('This corner is empty', 'Góc này đang trống'))}</p><button type="button" class="btn pri" data-cn="pick">${esc(L('Choose tiles', 'Chọn thẻ'))}</button></div>`;
-  cnPaint();
-}
-function cnPaint() {
-  if (document.body.dataset.tab === 'home') homePaint();
-  if (document.body.dataset.tab !== 'corner') return;
-  for (const el of document.querySelectorAll('#cnGrid .hm-t')) {
-    const b = el.querySelector('.hm-b'), html = CN_TILES[el.dataset.w].html();
-    if (el.dataset.w === 'sky') { const k = cnPage?.sky; el.classList.toggle('lit', k?.state === 'on'); el.classList.toggle('night', k?.state === 'on' && !k.day) }
-    if (b._html === html) continue;
-    const had = b.contains(document.activeElement); b._html = html; b.innerHTML = html;
-    if (had) (b.querySelector('button') || el.querySelector('button'))?.focus();
-  }
-  if (cnOpen === 'buddy' || cnOpen === 'ai') cnDetail();
-}
-const cnShown = () => nowPanel && (document.body.dataset.tab === 'corner' || document.body.dataset.tab === 'home' && homeTiles.some(t => t[0] === 'buddy'));
+/* ---- reading ---- */
+function cnPaint() { homePaint(); if (cnOpen) cnDetail() }
+const cnHas = (...ids) => homeTiles.some(t => ids.includes(t[0])), cnFaced = () => homeTiles.some(t => t[0] === 'buddy' && t[1] === 'b'), cnAsks = () => cnHas('ai', 'sky', 'hands') || cnFaced();
+const cnShown = () => nowPanel && document.body.dataset.tab === 'home';
 async function cnUseLoad() {
   if (!appCtl() || cnBusy) return; cnBusy = true;
   try { const u = await appCtl().postMessage({ use: true }); if (u?.parts) { cnUse = u; cnPaint() } } catch {}
@@ -11190,14 +11161,12 @@ async function cnUseLoad() {
 async function cnPageLoad(more = {}) {
   if (!appCtl()) return; cnPageAt = Date.now();
   try {
-    const p = await appCtl().postMessage({ corner: true, have: cnPage?.look, ...more }); if (!p?.ai) return;
-    const first = !!p.faces; if (first) cnFaces = p.faces; cnPage = p;
-    first && !cnOn.length && document.body.dataset.tab === 'corner' ? cnBuild() : cnPaint();
+    const p = await appCtl().postMessage({ tiles: true, ...(cnFaced() ? { faces: cnFaces.look || '' } : {}), ...more }); if (!p?.ai) return;
+    if (p.faces) cnFaces = p.faces; cnPage = p; cnPaint();
   } catch {}
 }
-function cnLoad() { cnBuild(); if (!appState) appLoad().then(cnPaint); cnUseLoad(); cnPageLoad() }
-setInterval(() => { if (!cnShown()) return; cnUseLoad(); if (document.body.dataset.tab === 'corner' && Date.now() - cnPageAt > 6e4) cnPageLoad() }, 3000);
-/* ---- what opens over it: the chooser and the two details ---- */
+setInterval(() => { if (!cnShown()) return; if (cnHas('buddy')) cnUseLoad(); if (cnAsks() && Date.now() - cnPageAt > 6e4) cnPageLoad() }, 3000);
+/* ---- the two details ---- */
 const cnArea = (i, hot) => { const p = cnUse?.points || [], max = Math.max(i === 1 ? 20 : 0, ...p.map(x => x[i])) * 1.15 || 1; if (p.length < 2) return '<svg viewBox="0 0 120 34" aria-hidden="true"></svg>';
   const d = p.map((x, j) => `${j ? 'L' : 'M'}${(120 + x[0] * 120 / cnUse.keeps).toFixed(1)} ${(33 - x[i] / max * 31).toFixed(1)}`).join(''), c = hot ? 'var(--warn)' : 'var(--c1)';
   return `<svg viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 33.500H120" stroke="var(--rule)"/><path d="${d}V34H${(120 + p[0][0] * 120 / cnUse.keeps).toFixed(1)}Z" fill="${c}" opacity=".22"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.500" vector-effect="non-scaling-stroke"/></svg>` };
@@ -11231,28 +11200,17 @@ function cnAiDetail() {
     + `<div class="cn-f"><p>${esc(cnSince(a))}, ${esc(L('only counts are kept', 'chỉ lưu con số'))}${t.estimate > 0 ? `<br>${esc(L(`≈ is an estimate from the prices of ${cnDay(a.prices)}`, `≈ là ước tính theo bảng giá ngày ${+pd}/${+pm}`))}` : ''}<br>${esc(L('Claude Code and plan quota are not in here', 'Không gồm Claude Code và quota gói'))}</p><div><button type="button" class="btn" data-cn="now">${esc(L('See quota', 'Xem quota'))}</button><button type="button" class="btn" data-cn="close">${esc(L('Close', 'Đóng'))}</button></div></div>`;
 }
 function cnDetail() {
-  const box = $('#cnDlg'), t = CN_TILES[cnOpen], html = `<h2 id="cnDlgT">${hmIcon(t.icon)}${esc(t.name())}</h2>` + (cnOpen === 'ai' ? cnAiDetail() : cnBuddyDetail());
+  const box = $('#cnDlg'), t = HOME[cnOpen], html = `<h2 id="cnDlgT">${hmIcon(t.icon)}${esc(t.name())}</h2>` + (cnOpen === 'ai' ? cnAiDetail() : cnBuddyDetail());
   if (box._html === html) return;
   const on = box.contains(document.activeElement) ? document.activeElement.dataset.cn : null;
   box._html = html; box.innerHTML = html; if (on) (box.querySelector(`[data-cn="${on}"]`) || box.querySelector('[data-cn=close]')).focus();
 }
-function cnPickPaint() {
-  const sw = (id, icon, name, about, on) => `<label class="cn-sw" for="cnSw-${id}"><span class="pi">${hmIcon(icon)}</span><span>${esc(name)}<small>${esc(about)}</small></span><button type="button" class="tgl" role="switch" id="cnSw-${id}" data-cn-sw="${id}" aria-checked="${on}"></button></label>`;
-  $('#cnPick').innerHTML = `<header><h2 id="cnPickT">${esc(L('Choose tiles', 'Chọn thẻ'))}</h2><button type="button" class="btn sm" data-cn="close">${esc(L('Done', 'Xong'))}</button></header>${Object.entries(CN_TILES).map(([k, t]) => sw(k, t.icon, t.name(), t.about(), cnOn.includes(k))).join('')}`
-    + `<h3>${esc(L('On the Overview', 'Ở trang Tổng quan'))}</h3>${sw('home', 'i-home', L('Small Dev Buddy tile', 'Ô Dev Buddy nhỏ'), L('Opens this page', 'Bấm vào để mở trang này'), homeTiles.some(t => t[0] === 'buddy'))}`;
-}
-function cnShow(what, from) {
-  cnOpen = what; cnFrom = from;
-  $('#cnBack').hidden = false; $('#cnDlg').hidden = what === 'pick'; $('#cnPick').hidden = what !== 'pick';
-  if (what === 'pick') cnPickPaint(); else { $('#cnDlg')._html = ''; cnDetail() }
-  $(what === 'pick' ? '#cnPick' : '#cnDlg').querySelector('[data-cn=close]').focus();
-}
+function cnShow(what) { cnOpen = what; $('#cnBack').hidden = false; $('#cnDlg')._html = ''; cnDetail(); $('#cnDlg [data-cn=close]')?.focus() }
 function cnClose() {
   if (!cnOpen) return; const was = cnOpen; cnOpen = ''; $('#cnBack').hidden = true;
-  (was === 'pick' ? $('#cnPickBtn') : $(`#cnGrid [data-cn-open=${was}]`) || cnFrom)?.focus(); cnFrom = null;
+  $(`#homeGrid [data-cn-open=${was}]`)?.focus();
 }
-async function cnAct(what, el) {
-  if (what === 'pick') return cnShow('pick', el);
+async function cnAct(what) {
   if (what === 'close') return cnClose();
   if (what === 'update') { await appSend({ update: true }); return cnPaint() }
   if (what === 'server') { const done = appServer(true); cnPaint(); await done; if (appState?.server !== true) toast(appErrText(appState?.error ? appState : { ...appState, error: 'server' })); return cnPaint() }
@@ -11260,25 +11218,16 @@ async function cnAct(what, el) {
   cnClose();
   if (what === 'parts') { setSec = 'usage'; goTab('set') } else if (what === 'lab') { setSec = 'lab'; goTab('set') } else if (what === 'now') goTab('now');
 }
-$('#corner').addEventListener('click', e => {
-  const o = e.target.closest('[data-cn-open]'), a = e.target.closest('[data-cn]');
-  if (a) cnAct(a.dataset.cn, a); else if (o) cnShow(o.dataset.cnOpen, o);
-});
 $('#cnBack').addEventListener('click', e => {
   if (e.target === $('#cnBack')) return cnClose();
-  const a = e.target.closest('[data-cn]'), s = e.target.closest('[data-cn-sw]')?.dataset.cnSw;
-  if (a) return cnAct(a.dataset.cn, a);
-  if (!s) return;
-  if (s === 'home') { homeTiles = homeTiles.some(t => t[0] === 'buddy') ? homeTiles.filter(t => t[0] !== 'buddy') : [...homeTiles, ['buddy', 's']]; homeSave() }
-  else { cnOn = cnOn.includes(s) ? cnOn.filter(x => x !== s) : [...cnOn, s]; LS.set('dt.corner', JSON.stringify(cnOn)); cnBuild() }
-  cnPickPaint(); $('#cnSw-' + s).focus();
+  const a = e.target.closest('[data-cn]'); if (a) cnAct(a.dataset.cn);
 });
 document.addEventListener('keydown', e => {
   if (!cnOpen) return;
   if (e.key === 'Escape') { e.preventDefault(); cnClose() }
   else if (e.key === 'Tab') {   // keep focus inside
-    const f = [...$(cnOpen === 'pick' ? '#cnPick' : '#cnDlg').querySelectorAll('button:not(:disabled)')], i = f.indexOf(document.activeElement);
-    e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    const f = [...$('#cnDlg').querySelectorAll('button:not(:disabled)')], i = f.indexOf(document.activeElement);
+    e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length]?.focus();
   }
 });
 

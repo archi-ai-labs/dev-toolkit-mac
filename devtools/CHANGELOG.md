@@ -15,16 +15,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and funnel, and ngrok, each with its hostname and what is behind it. An address that is not known on this
   Mac says so, and so does Docker when it does not answer. Read only, while the page is open; tokens,
   credentials and container environments are never read or shown.
-- **My corner, a new page in Personal.** Five tiles you switch on and off with one button. *Dev Buddy* shows
-  its version, whether a newer one is out, and what the whole app uses now: CPU, memory and disk. *AI spend* is a
-  receipt: one line for each AI the buddy asked this month, with tokens and money. *Sky today*, *Time for a
-  break* and *A helping hand* are about your day. Press the first two for the details.
+- **Dev Buddy and AI spend on the Overview.** *Dev Buddy* shows its version, whether a newer one is out, and what
+  the whole app uses now: CPU, memory and disk, in three sizes. *AI spend* is a receipt: one line for each AI the
+  buddy asked this month, with tokens and money; small, it is the total alone. Press either for the details. Both
+  join an arranged page once, at the end; take one off and it stays off.
+- **Three more tiles to add with Customize**: *Sky today*, *Time for a break* and *A helping hand*. They are off until
+  you add them.
 - **AI spend counts Dev Buddy's own questions only**, from the day this version is installed: chat, tasks, video
   summaries and AI translations. Money is what the provider reports, or tokens times a dated price table, marked
   ≈. A plan or a model on this Mac says so instead of $0, and an unknown price is named, not guessed. Only counts
   are kept, never what you asked. Claude Code and the plan's quota are not in it.
-- **A small Dev Buddy tile on the Overview** with CPU, memory and its split by part. It joins an arranged page
-  once, at the end; take it off and it stays off.
 
 ### Changed
 
