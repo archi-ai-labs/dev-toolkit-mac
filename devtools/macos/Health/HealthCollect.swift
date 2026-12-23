@@ -27,6 +27,11 @@ enum HealthCollect {
         return data
     }
 
+    /// The same, as text; "" when it failed. For the app's own readings, which may take longer than a health reading.
+    static func text(_ path: String, _ args: [String], timeout: Double = 30) -> String {
+        run(path, args, timeout: timeout).map { String(decoding: $0, as: UTF8.self) } ?? ""
+    }
+
     static func sample(now: Date = Date()) -> HealthSample {
         let pageSize = Double(vm_kernel_page_size)
         var vm = vm_statistics64(), count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)

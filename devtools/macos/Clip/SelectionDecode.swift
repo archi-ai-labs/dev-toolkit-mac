@@ -116,12 +116,17 @@ enum SelectionDecode {
 
     // MARK: JSON
 
+    private static func countText(_ v: Any) -> String {
+        if let d = v as? [String: Any] { return L("\(d.count) \(d.count == 1 ? "key" : "keys")", "\(d.count) khoá") }
+        if let a = v as? [Any] { return L("\(a.count) \(a.count == 1 ? "item" : "items")", "\(a.count) phần tử") }
+        return ""
+    }
+
     private static func json(_ s: String) -> Decoded? {
         guard let first = s.first, first == "{" || first == "[",
               let v = jsonObject(Data(s.utf8)) else { return nil }
-        let count = (v as? [String: Any]).map { L("\($0.count) \($0.count == 1 ? "key" : "keys")", "\($0.count) khoá") } ?? (v as? [Any]).map { L("\($0.count) \($0.count == 1 ? "item" : "items")", "\($0.count) phần tử") } ?? ""
         let text = pretty(v, compact: false)
-        return Decoded(kind: "JSON · \(count)", rows: [.init(label: L("Formatted, keys sorted A–Z", "Đã định dạng, khoá xếp A–Z"), value: text)],
+        return Decoded(kind: "JSON · \(countText(v))", rows: [.init(label: L("Formatted, keys sorted A–Z", "Đã định dạng, khoá xếp A–Z"), value: text)],
                        copy: text, copyLabel: L("formatted JSON", "JSON đã định dạng"), autoOpen: true)
     }
 
@@ -129,8 +134,7 @@ enum SelectionDecode {
     private static func object(_ s: String) -> Decoded? {
         guard let fixed = DevDecode.relaxedJSON(s), let v = jsonObject(Data(fixed.utf8)) else { return nil }
         let text = pretty(v, compact: false)
-        let count = (v as? [String: Any]).map { L("\($0.count) \($0.count == 1 ? "key" : "keys")", "\($0.count) khoá") } ?? (v as? [Any]).map { L("\($0.count) items", "\($0.count) phần tử") } ?? ""
-        return Decoded(kind: L("Object → JSON · \(count)", "Object → JSON · \(count)"),
+        return Decoded(kind: "Object → JSON · \(countText(v))",
                        rows: [.init(label: L("As strict JSON, keys sorted A–Z", "Thành JSON chuẩn, khoá xếp A–Z"), value: text)],
                        copy: text, copyLabel: "JSON", autoOpen: true)
     }

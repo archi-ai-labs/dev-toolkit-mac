@@ -37,12 +37,6 @@ final class ClipStore {
         return true
     }
 
-    func moveToTop(_ index: Int) {
-        guard items.indices.contains(index), index != 0 else { return }
-        let text = items.remove(at: index)
-        items.insert(text, at: 0)
-    }
-
     func remove(at index: Int) {
         guard items.indices.contains(index) else { return }
         items.remove(at: index)

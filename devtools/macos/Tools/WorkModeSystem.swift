@@ -111,28 +111,16 @@ final class WorkMode {
 
     // MARK: Readings (no root)
 
-    private static func run(_ path: String, _ args: [String]) -> String {
-        let p = Process(), out = Pipe()
-        p.executableURL = URL(fileURLWithPath: path)
-        p.arguments = args
-        p.standardOutput = out
-        p.standardError = out
-        do { try p.run() } catch { return "" }
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
-    }
-
-    static func awdlUp() -> Bool? { WorkParse.interfaceUp(run(WorkPlan.ifconfig, ["awdl0"])) }
+    static func awdlUp() -> Bool? { WorkParse.interfaceUp(HealthCollect.text(WorkPlan.ifconfig, ["awdl0"])) }
 
     /// A few short commands; call it off the main thread.
     static func read() -> WorkReading {
-        let pmset = run(WorkPlan.pmset, ["-g"]), custom = WorkParse.lowPowerBySource(run(WorkPlan.pmset, ["-g", "custom"]))
+        let pmset = HealthCollect.text(WorkPlan.pmset, ["-g"]), custom = WorkParse.lowPowerBySource(HealthCollect.text(WorkPlan.pmset, ["-g", "custom"]))
         let d = WorkDisplay.main
         return WorkReading(sleepDisabled: WorkParse.sleepDisabled(pmset), awdlUp: awdlUp(), lowPower: WorkParse.lowPower(pmset),
                            lowPowerBattery: custom.battery, lowPowerAC: custom.ac,
                            display: WorkDisplay.current(d), displayKey: WorkDisplay.key(d),
-                           sharing: !run("/usr/bin/pgrep", ["-x", "screensharingd"]).isEmpty,
+                           sharing: !HealthCollect.text("/usr/bin/pgrep", ["-x", "screensharingd"]).isEmpty,
                            idleTime: IdlePreference.live.read(), displaySleep: WorkParse.displaySleep(pmset))
     }
 

@@ -144,19 +144,19 @@ enum SystemSampler {
     /// SMART status of the boot disk ("Verified", "Failing", "Not Supported"), via `diskutil info -plist /`.
     /// Slow-ish (spawns a process): call off the main thread, rarely.
     static func smartStatus() -> String? {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
-        p.arguments = ["info", "-plist", "/"]
-        let pipe = Pipe()
-        p.standardOutput = pipe
-        p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
+        guard let data = HealthCollect.run("/usr/sbin/diskutil", ["info", "-plist", "/"], timeout: 30) else { return nil }
         guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else { return nil }
         return plist["SMARTStatus"] as? String
     }
+}
+
+private func sysctlString(_ name: String) -> String {
+    var size = 0
+    guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return "" }
+    var buf = [CChar](repeating: 0, count: size)
+    guard sysctlbyname(name, &buf, &size, nil, 0) == 0 else { return "" }
+    return String(cString: buf)
 }
 
 // MARK: Per-core CPU and chip name (for the System tab's chip drawing)
@@ -188,13 +188,7 @@ enum CoreSampler {
         }
     }
 
-    static let chipName: String = {
-        var size = 0
-        guard sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0) == 0, size > 0 else { return "" }
-        var buf = [CChar](repeating: 0, count: size)
-        guard sysctlbyname("machdep.cpu.brand_string", &buf, &size, nil, 0) == 0 else { return "" }
-        return String(cString: buf).replacingOccurrences(of: "Apple ", with: "")
-    }()
+    static let chipName: String = sysctlString("machdep.cpu.brand_string").replacingOccurrences(of: "Apple ", with: "")
 }
 
 // MARK: Which Mac this is (for the System tab drawing)
@@ -212,13 +206,7 @@ enum Machine {
     }()
 
     /// Model identifier, e.g. "MacBookPro18,1".
-    static let model: String = {
-        var size = 0
-        guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return "" }
-        var buf = [CChar](repeating: 0, count: size)
-        guard sysctlbyname("hw.model", &buf, &size, nil, 0) == 0 else { return "" }
-        return String(cString: buf)
-    }()
+    static let model: String = sysctlString("hw.model")
 
     static let kind = machineKind(name: productName, model: model)
 }

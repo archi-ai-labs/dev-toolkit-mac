@@ -4,7 +4,7 @@
 #   build.sh                 build, install, open
 #   build.sh --package DIR   build into DIR with the NOW server inside the app, for a download (used by package.sh).
 #                            The installed app, its services and the running copy are left alone.
-# Re-run after editing index.html, *.swift, Stats/*.swift, Now/*.swift, DevToolsWidget.swift or now/public/styles.css.
+# Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
 version=1.28.0

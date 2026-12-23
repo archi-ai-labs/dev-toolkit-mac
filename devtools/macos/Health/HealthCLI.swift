@@ -12,6 +12,7 @@ import UserNotifications
 enum HealthCLI {
     static let label = "local.devtools.mac-health"
     static var agentURL: URL { URL(fileURLWithPath: NSHomeDirectory() + "/Library/LaunchAgents/\(label).plist") }
+    static var logPath: String { NSHomeDirectory() + "/Library/Logs/DevTools-mac-health.log" }
     /// What launchd runs: a small script outside the app that never changes between versions. Pointing launchd at the
     /// app's own binary made macOS see a new service after every update: it announced "can run in the background" again,
     /// and refused to start the job until it was loaded anew. The file name is what Login Items shows.
@@ -66,8 +67,6 @@ enum HealthCLI {
 
     // MARK: notifications
 
-    /// From the app's own bundle, so they show as Dev Buddy. If macOS has not allowed that (or the answer does
-    /// not come in time), AppleScript's `display notification` still gets the words out.
     static let alertNote = Notification.Name("local.devtools.mac-health.alerts")
 
     static func notify(_ alerts: [HealthAlert]) {
@@ -278,7 +277,6 @@ enum HealthCLI {
         }
         HealthStore.ensureConfig()
         let t = HealthStore.loadThresholds()
-        let logs = NSHomeDirectory() + "/Library/Logs/DevTools-mac-health.log"
         let plist: [String: Any] = [
             "Label": label,
             "ProgramArguments": [launcherURL.path, "collect"],
@@ -287,7 +285,7 @@ enum HealthCLI {
             "ProcessType": "Background",
             "LowPriorityIO": true,
             "Nice": 10,
-            "StandardErrorPath": logs,   // errors only: a reading that works prints nothing
+            "StandardErrorPath": logPath,   // errors only: a reading that works prints nothing
         ]
         do {
             try FileManager.default.createDirectory(at: agentURL.deletingLastPathComponent(), withIntermediateDirectories: true)

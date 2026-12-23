@@ -136,8 +136,6 @@ enum VaultMemory {
     private static var secrets: [String: String] = [:]
     private static var waiters: [String: [@MainActor (String?) -> Void]] = [:]
 
-    /// Always calls `done` on a later turn of the main queue, never inside the caller's stack.
-    /// One name is read once, even if several callers ask together.
     /// Without Touch ID or a dialog: the cached value, or the item when it opens silently. nil otherwise.
     static func quietSecret(_ name: String, done: @escaping @MainActor (String?) -> Void) {
         if let hit = gate.sync(execute: { secrets[name] }) { DispatchQueue.main.async { done(hit) }; return }
@@ -148,6 +146,8 @@ enum VaultMemory {
         }
     }
 
+    /// Always calls `done` on a later turn of the main queue, never inside the caller's stack.
+    /// One name is read once, even if several callers ask together.
     static func secret(_ name: String, done: @escaping @MainActor (String?) -> Void) {
         let start = gate.sync { () -> Bool in
             if let hit = secrets[name] {
@@ -231,7 +231,7 @@ final class VaultController {
     }
 
     func handle(_ body: [String: Any]) {
-        if let name = body["copy"] as? String { copy(name) }
+        if let name = body["copy"] as? String { copy(name, paste: false, source: "page") }
         else if let name = body["star"] as? String { VaultFavorites.toggle(name); onChange() }
         else if body["add"] != nil { add(isPublic: body["add"] as? String == "public") }
         else if let name = body["edit"] as? String { PublicVault.find(name) != nil ? editPublic(name) : edit(name) }
@@ -261,33 +261,25 @@ final class VaultController {
 
     // MARK: Copy a value
 
-    /// Only ever copies: you paste it yourself (⌘V) where it belongs.
     private func known(_ name: String) -> Bool {
         VaultStore.catalogSnapshot().contains { $0.name == name }
     }
 
-    private func copy(_ name: String) {
-        if let entry = PublicVault.find(name) { return copyPublic(entry, paste: false, source: "page") }
+    /// Touch ID (unless the name was chosen for translation), then onto the clipboard, marked concealed.
+    /// From the page it only copies: you paste it yourself (⌘V) where it belongs. From the ⌘⇧V bezel, `paste` types it
+    /// into the app that was frontmost (the bezel never became the active app).
+    func copy(_ name: String, paste: Bool, source: String) {
+        if let entry = PublicVault.find(name) { return copyPublic(entry, paste: paste, source: source) }
         guard known(name) else { onChange(); return onNotice(L("\(name) is no longer in the Vault.", "\(name) không còn trong Két.")) }
         let started = UsageClock.now()
-        if chosenForTranslation(name) { deliver(name, paste: false, usage: ("page", false, started)); return }
-        unlock(L("use \(name) from the Vault", "dùng \(name) trong Két")) { [self] in deliver(name, paste: false, usage: ("page", true, started)) }
+        if chosenForTranslation(name) { deliver(name, paste: paste, usage: (source, false, started)); return }
+        unlock(L("use \(name) from the Vault", "dùng \(name) trong Két")) { [self] in deliver(name, paste: paste, usage: (source, true, started)) }
     }
 
     /// Reads the key already chosen for translation. No Touch ID: choosing it was the confirmation.
     /// Nothing is copied to the clipboard or the page.
     func readForApp(_ name: String, done: @escaping @MainActor (String?) -> Void) {
         VaultMemory.secret(name, done: done)
-    }
-
-    /// A name clicked in the ⌘⇧V bezel. Same unlock and concealed clipboard as Copy.
-    /// `paste` types it into the app that was frontmost (the bezel never became the active app).
-    func copyFromBezel(_ name: String, paste: Bool) {
-        if let entry = PublicVault.find(name) { return copyPublic(entry, paste: paste, source: "bezel") }
-        guard known(name) else { onChange(); return onNotice(L("\(name) is no longer in the Vault.", "\(name) không còn trong Két.")) }
-        let started = UsageClock.now()
-        if chosenForTranslation(name) { deliver(name, paste: paste, usage: ("bezel", false, started)); return }
-        unlock(L("use \(name) from the Vault", "dùng \(name) trong Két")) { [self] in deliver(name, paste: paste, usage: ("bezel", true, started)) }
     }
 
     /// `usage`: where it was asked from, whether it needed an unlock, and when (UsageClock) — logged as

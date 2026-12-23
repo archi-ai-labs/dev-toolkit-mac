@@ -118,24 +118,8 @@ enum TranslateEngine: String {
         }
     }
 
+    /// Also the order of the segments in the translate panel.
     static let order: [TranslateEngine] = [.apple, .haiku, .openrouter]
-
-    /// Segment index in the translate panel. Apple is first.
-    var segment: Int {
-        switch self {
-        case .apple: return 0
-        case .haiku: return 1
-        case .openrouter: return 2
-        }
-    }
-
-    static func from(segment: Int) -> TranslateEngine {
-        switch segment {
-        case 1: return .haiku
-        case 2: return .openrouter
-        default: return .apple
-        }
-    }
 }
 
 /// One model's result for the sentence on screen. `loading` means that card is still waiting.
@@ -191,10 +175,12 @@ final class AppleTranslator {
     }
 }
 
-/// Sends the selected text (and only that) to the local AI port, which calls Anthropic.
+/// Sends the selected text (and only that) to the local AI port, which calls Anthropic or OpenRouter.
 /// Ephemeral session: no cache, no cookies. The clipboard history is never part of a request.
 @MainActor
-final class HaikuClient {
+final class PortClient {
+    private let provider: String
+    private let model: String
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -204,30 +190,15 @@ final class HaikuClient {
         config.timeoutIntervalForRequest = 130
         return URLSession(configuration: config)
     }()
+
+    init(provider: String, model: String) {
+        self.provider = provider
+        self.model = model
+    }
 
     /// The translation, plus notes on hard terms when the model added any.
-    /// The text goes to the local AI port; that port calls Anthropic with the key.
     func translate(_ text: String, apiKey: @escaping () async throws -> String, from: TranslateLang, to: TranslateLang) async throws -> (translation: String, terms: [HaikuAPI.Term]) {
-        try await translateViaPort(session: session, provider: AiProxyAPI.claudeProvider, model: HaikuAPI.model, text: text, apiKey: apiKey,
-                                    prompt: HaikuAPI.prompt(from: from.englishName, to: to.englishName))
-    }
-}
-
-/// Sends the selected text (and only that) to the local AI port, which calls OpenRouter. Ephemeral session, same as Haiku.
-@MainActor
-final class OpenRouterClient {
-    private let session: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.urlCache = nil
-        config.httpCookieStorage = nil
-        config.httpShouldSetCookies = false
-        config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.timeoutIntervalForRequest = 130
-        return URLSession(configuration: config)
-    }()
-
-    func translate(_ text: String, apiKey: @escaping () async throws -> String, from: TranslateLang, to: TranslateLang) async throws -> (translation: String, terms: [HaikuAPI.Term]) {
-        try await translateViaPort(session: session, provider: AiProxyAPI.openRouterProvider, model: OpenRouterAPI.model, text: text, apiKey: apiKey,
+        try await translateViaPort(session: session, provider: provider, model: model, text: text, apiKey: apiKey,
                                     prompt: HaikuAPI.prompt(from: from.englishName, to: to.englishName))
     }
 }
