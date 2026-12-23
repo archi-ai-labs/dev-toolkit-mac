@@ -223,7 +223,8 @@ struct ClaudeProvider: ChatProvider {
 /// The OpenAI chat format.
 enum OpenChat {
     static func body(_ model: String, _ turns: [ChatTurn], longest: Int, system: String) -> [String: Any] {
-        ["model": model, "max_tokens": longest, "stream": true,
+        // The token counts come in one more chunk, after the last words (AISpend).
+        ["model": model, "max_tokens": longest, "stream": true, "stream_options": ["include_usage": true],
          "messages": [["role": "system", "content": system]] + turns.map { ["role": $0.role.rawValue, "content": $0.text] }]
     }
     static func read(_ line: String, from company: String) -> ChatEvent? {

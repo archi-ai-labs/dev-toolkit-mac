@@ -525,7 +525,9 @@ test('Claude: body Messages và chữ trả về dạng chat OpenAI, stream đ�
     seen.push({ url: req.url, key: req.headers['x-api-key'], version: req.headers['anthropic-version'], body });
     if (body.stream) {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write('event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":9,"cache_read_input_tokens":4,"output_tokens":1}}}\n\n');
       res.write('event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Xin"}}\n\n');
+      res.write('event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}\n\n');
       res.write('event: message_stop\ndata: {"type":"message_stop"}\n\n');
       res.end();
       return;
@@ -535,6 +537,7 @@ test('Claude: body Messages và chữ trả về dạng chat OpenAI, stream đ�
       id: 'msg_1',
       content: [{ type: 'thinking', thinking: 'bỏ' }, { type: 'text', text: 'Xin chào' }],
       stop_reason: 'end_turn',
+      usage: { input_tokens: 10, cache_read_input_tokens: 5, cache_creation_input_tokens: 2, output_tokens: 3 },
     }));
   });
   const gw = await gateway(createHandler({
@@ -553,6 +556,7 @@ test('Claude: body Messages và chữ trả về dạng chat OpenAI, stream đ�
     assert.equal(chat.status, 200);
     assert.equal(chat.json.choices[0].message.content, 'Xin chào');
     assert.equal(chat.json.model, 'claude-haiku-5-5');
+    assert.deepEqual(chat.json.usage, { prompt_tokens: 17, completion_tokens: 3, total_tokens: 20, prompt_tokens_details: { cached_tokens: 5 } });
     assert.equal(seen[0].url, '/v1/messages');
     assert.equal(seen[0].key, 'sk-ant-test');
     assert.equal(seen[0].version, '2026-10-21');
@@ -567,6 +571,19 @@ test('Claude: body Messages và chữ trả về dạng chat OpenAI, stream đ�
     assert.equal(streamed.status, 200);
     assert.match(streamed.text, /Xin/);
     assert.match(streamed.text, /\[DONE\]/);
+    assert.doesNotMatch(streamed.text, /usage/, 'không xin thì không gửi số token');
+
+    const counted = await call(gw, 'POST', '/v1/chat/completions', {
+      model: 'claude-haiku-5-5',
+      stream: true,
+      stream_options: { include_usage: true },
+      messages: [{ role: 'user', content: 'Hello' }],
+    });
+    const pieces = counted.text.trim().split('\n\n').map((l) => l.slice(6));
+    assert.equal(pieces.pop(), '[DONE]');
+    const last = JSON.parse(pieces.pop());
+    assert.deepEqual(last.choices, []);
+    assert.deepEqual(last.usage, { prompt_tokens: 13, completion_tokens: 7, total_tokens: 20, prompt_tokens_details: { cached_tokens: 4 } });
   } finally {
     await stop(gw);
     await stop(fake);

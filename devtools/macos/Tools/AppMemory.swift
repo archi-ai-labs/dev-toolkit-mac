@@ -33,6 +33,46 @@ enum AppMemory {
         return out
     }
 
+    // MARK: For the Dev Buddy tile, every few seconds while it is on screen
+
+    private struct Known { var part: String, child: Bool }
+    /// Which process is what. Looked up again every half minute; in between only new processes are.
+    nonisolated(unsafe) private static var known: [pid_t: Known?] = [:], knownAt = 0.0
+    private static let scale: Double = { var t = mach_timebase_info(); mach_timebase_info(&t); return Double(t.numer) / Double(t.denom) / 1e9 }()
+
+    /// The same processes and the same measure as `read()`, with their processor time. launchctl runs twice a minute at
+    /// most. One caller at a time, never on the main thread.
+    static func reading() -> [UseMeter.Proc] {
+        let me = getpid(), now = ProcessInfo.processInfo.systemUptime, all = processes()
+        if now - knownAt > 30 {
+            knownAt = now; known = [me: Known(part: "app", child: false)]
+            for (part, label) in [("server", NowClient.serviceLabel), ("health", HealthCLI.label)] { if let root = agentPID(label) { known[root] = Known(part: part, child: false) } }
+        }
+        let alive = Set(all)
+        known = known.filter { alive.contains($0.key) }
+        for p in all where known[p] == nil {   // a parent is listed before or after its child, so new ones are asked for their whole line
+            var up = parent(p), line = 0
+            while let u = up, u > 1, line < 6 {
+                if let k = known[u] ?? nil, k.part == "server" || k.part == "health" { known[p] = Known(part: k.part, child: true); break }
+                up = parent(u); line += 1
+            }
+            if known[p] != nil { continue }
+            let at = path(p)
+            if at.hasSuffix("/DevToolsWidget") { known[p] = Known(part: "widget", child: false) }
+            else if at.contains(".xpc/"), responsible(for: p) == me { known[p] = Known(part: "panel", child: false) }
+            else { known.updateValue(nil, forKey: p) }
+        }
+        return known.compactMap { pid, k in
+            guard let k, let r = usage(pid), let b = began(pid) else { return nil }
+            // What the app itself started (Claude Code, launchctl) is not Dev Buddy's own use, so its children stay out.
+            let family = k.part == "server" || k.part == "health"
+            return UseMeter.Proc(pid: pid, part: k.part, bytes: r.ri_phys_footprint, cpu: Double(r.ri_user_time + r.ri_system_time) * scale,
+                                 children: family ? Double(r.ri_child_user_time + r.ri_child_system_time) * scale : 0, began: b, child: k.child)
+        }
+    }
+    /// When this app was started, seconds since 1970.
+    static var startedAt: Double? { began(getpid()) }
+
     /// Once the panel's page is gone: WebKit leaves its drawing process running (15 MB) and starts a new one when a page
     /// needs it, as after a crash. The process that stores page data is left alone. Then the app's own free pages.
     static func giveBack() {
@@ -48,22 +88,25 @@ enum AppMemory {
         let n = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         return pids.prefix(Int(max(n, 0))).filter { $0 > 0 }
     }
-    private static func footprint(_ pid: pid_t) -> UInt64? {
+    private static func footprint(_ pid: pid_t) -> UInt64? { usage(pid)?.ri_phys_footprint }
+    private static func usage(_ pid: pid_t) -> rusage_info_v2? {
         var r = rusage_info_v2()
         let ok = withUnsafeMutablePointer(to: &r) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
         }
-        return ok == 0 ? r.ri_phys_footprint : nil
+        return ok == 0 ? r : nil
     }
     private static func path(_ pid: pid_t) -> String {
         var buf = [CChar](repeating: 0, count: 4096)
         return proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 ? String(cString: buf) : ""
     }
-    private static func parent(_ pid: pid_t) -> pid_t? {
+    private static func info(_ pid: pid_t) -> proc_bsdinfo? {
         var b = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-        return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &b, size) == size ? pid_t(b.pbi_ppid) : nil
+        return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &b, size) == size ? b : nil
     }
+    private static func parent(_ pid: pid_t) -> pid_t? { info(pid).map { pid_t($0.pbi_ppid) } }
+    private static func began(_ pid: pid_t) -> Double? { info(pid).map { Double($0.pbi_start_tvsec) + Double($0.pbi_start_tvusec) / 1e6 } }
     private static func agentPID(_ label: String) -> pid_t? {
         guard let text = HealthCollect.run("/bin/launchctl", ["list", label]).flatMap({ String(data: $0, encoding: .utf8) }),
               let line = text.split(separator: "\n").first(where: { $0.contains("\"PID\" = ") }) else { return nil }

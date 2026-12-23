@@ -412,6 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         NSApp.servicesProvider = BuddyService(buddy: buddy)
         NSUpdateDynamicServices()
         AppSettings.seedDefaults()
+        if !AppControl.isTestCopy { AISpend.shared.begin() }   // counting starts today, not with the first question
         buildMainMenu()
         if !NowClient.inTemporaryPlace { HealthCLI.followApp() }   // after the rename to Dev Buddy.app, or any move
 
@@ -452,6 +453,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onBuddyMind = { [weak self] in self?.buddy.set(mind: $0) }
         appBridge.onBuddyNews = { [weak self] in self?.buddy.set(news: $0) }
         appBridge.onBuddyTopics = { [weak self] in self?.buddy.set(topics: $0) }
+        appBridge.outside = { [weak self] in self?.buddy.outside }
+        appBridge.onWeather = { [weak self] in self?.buddy.set(outside: .weather, true) }
         appBridge.onBuddyLook = { [weak self] look in self?.buddy.set(look: look) }
         appBridge.onBuddyModel = { [weak self] pick in self?.buddy.set(model: pick) ?? false }
         PortProvider.port = AppSettings.gatewayPort
@@ -716,7 +719,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let b = nowBadge
         let week: Any = b.live && b.weekUsed != nil
             ? ["used": b.weekUsed!, "exhaustInMs": b.weekExhaustMs as Any? ?? NSNull(), "known": b.weekKnown, "elapsed": b.weekElapsed as Any? ?? NSNull()] as [String: Any] : NSNull()
-        let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "waiting": b.live ? b.waiting : 0, "live": b.live, "week": week]
+        let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "waiting": b.live ? b.waiting : 0, "live": b.live, "week": week, "sat": b.live ? b.satMin as Any? ?? NSNull() : NSNull()]
         guard let json = jsLiteral(a) else { return }
         web.evaluateJavaScript("window.setAiAlert && setAiAlert(\(json))")
     }

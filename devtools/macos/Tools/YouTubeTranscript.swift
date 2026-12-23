@@ -100,15 +100,26 @@ extension YouTubeTranscript {
             for try await b in bytes { data.append(b); if data.count > 64_000 { break } }
             throw Problem(message: ai.problem(status: status, body: data))
         }
-        var out = ""
-        for try await line in bytes.lines {
-            switch ai.read(line: line) {
-            case .text(let t): out += t
-            case .end(let note): if let note { out += "\n\n" + note }; return out.trimmingCharacters(in: .whitespacesAndNewlines)
-            case .failed(let m): throw Problem(message: m)
-            case nil: break
+        var out = "", meter = AIMeter(), ended = false
+        defer { AISpend.shared.add(meter, id: ai.id, stays: ai.stays) }
+        do {
+            for try await line in bytes.lines {
+                meter.take(line)
+                if !ended {
+                    switch ai.read(line: line) {
+                    case .text(let t): out += t
+                    case .end(let note):
+                        if let note { out += "\n\n" + note }
+                        ended = true
+                        // The counts may follow the last words; a server that sends none is not waited for.
+                        if !meter.done { let task = bytes.task; Task { try? await Task.sleep(for: .seconds(2)); task.cancel() } }
+                    case .failed(let m): throw Problem(message: m)
+                    case nil: break
+                    }
+                }
+                if ended, meter.done { break }
             }
-        }
+        } catch where ended {}
         if out.isEmpty { throw Problem(message: L("The AI returned nothing.", "AI không trả về gì.")) }
         return out.trimmingCharacters(in: .whitespacesAndNewlines)
     }
