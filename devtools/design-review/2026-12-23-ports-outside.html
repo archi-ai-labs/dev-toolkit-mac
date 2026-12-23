@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cổng đang mở: hai bố cục</title>
+<!-- Board: every case of sketches/ports-outside.html at the real panel size (1040 x 600). Made-up data. Each one is live. ?only=a|b, ?set=main|states -->
+<style>
+body{margin:0;padding:32px;background:#CDD2D8;color:#1A1D21;font:15px/22px -apple-system,system-ui,sans-serif;width:2176px;box-sizing:border-box}
+h1{font-size:28px;line-height:36px;margin:0 0 24px}
+.g{display:grid;grid-template-columns:1040px 1040px;gap:28px 32px}
+h2{font-size:18px;font-weight:600;margin:0 0 8px}
+iframe{display:block;width:1040px;height:600px;border:0;border-radius:18px;box-shadow:0 12px 32px #0003}
+</style>
+</head>
+<body>
+<h1 id="t"></h1><div class="g" id="g"></div>
+<script>
+const q=new URLSearchParams(location.search),only=q.get('only'),set=q.get('set')||'main';
+const names={full:'75 cổng, một địa chỉ công khai',several:'Nhiều địa chỉ, một cái đang chia sẻ',none:'Không có gì công khai',unknown:'Tunnel chưa rõ địa chỉ',dockeroff:'Docker đang tắt',dockerslow:'Docker không trả lời',empty:'Tìm không ra',long:'Tên dài',open:'Mở một nhóm',openpub:'Mở một địa chỉ'};
+const L=set==='main'?[['a','full','light'],['b','full','light'],['a','full','smoke'],['b','full','smoke'],['a','several','graphite'],['b','several','graphite']]
+ :['openpub','open','several','none','unknown','dockeroff','dockerslow','empty','long'].map((s,i)=>[only||'a',s,['light','graphite','smoke'][i%3]]);
+if(set!=='main')L.push([only||'a','full','graphite','en']);
+document.getElementById('t').textContent=set==='main'?'A: một danh sách, từ ngoài vào trong  ·  B: ba vòng là bộ lọc':'Bố cục '+(only||'a').toUpperCase()+', các trường hợp';
+document.getElementById('g').innerHTML=L.map(([d,s,k,l])=>`<section><h2>${set==='main'?d.toUpperCase()+' · ':''}${names[s]}${l?' (tiếng Anh)':''}</h2><iframe title="${d} ${s}" src="sketches/ports-outside.html?d=${d}&s=${s}&lk=${k}&lang=${l||'vi'}"></iframe></section>`).join('');
+</script>
+</body>
+</html>
