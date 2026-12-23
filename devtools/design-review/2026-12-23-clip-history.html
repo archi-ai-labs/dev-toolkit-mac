@@ -18,7 +18,7 @@ body{margin:0;padding:36px 24px 72px;background:#C9CED5;color:#23282E;font:15px/
 .bar button{min-height:30px;padding:0 12px;border:1px solid #7C8691;border-radius:99px;background:none;color:#23282E;font:500 13px -apple-system,system-ui,sans-serif;cursor:pointer}
 .bar button[aria-pressed=true]{background:#23282E;border-color:#23282E;color:#fff}
 .bar :focus-visible{outline:2px solid #0B5C63;outline-offset:2px}
-.wrap{overflow-x:auto;border-radius:12px}
+.wrap{overflow:hidden;border-radius:12px}
 .win{
   --bg:#F2F3F5;--surface:#FFFFFF;--ink:#1A1D21;--mute:#565F6B;--faint:#9AA2AD;
   --line:#DADDE2;--rule:#ECEEF1;--hover:#F3F5F7;--field:#F7F8FA;
@@ -230,7 +230,7 @@ body{margin:0;padding:36px 24px 72px;background:#C9CED5;color:#23282E;font:15px/
 .win .inp:focus,.dt input:focus{outline:none;border-color:var(--acc);background:var(--surface);box-shadow:0 0 0 3px var(--acc-soft)}
 .win{--solid:var(--surface)}
 .win:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]){--solid:var(--pop)}
-.win{width:1040px;height:600px;position:relative;border-radius:12px;text-align:left}
+.win{transform-origin:0 0;width:1040px;height:600px;position:relative;border-radius:12px;text-align:left}
 .win .rail i{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r-rail);color:var(--rail-ink)}.win .rail i.on{background:var(--rail-on);color:#fff}
 .win .rail i svg{width:18px;height:18px}
 .win .rail{gap:8px}
@@ -387,8 +387,11 @@ for (const id of ['A', 'B']) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); go('row', Math.max(0, Math.min(39, m.sel + (e.key === 'ArrowDown' ? 1 : -1)))) }
     else if (e.key === 'p') { e.preventDefault(); go('save') } else if (e.key === ' ' && id === 'B') { e.preventDefault(); go('peek') } });
 }
+// The windows keep their real 1040 px layout and shrink as a whole, so nothing falls outside a narrow view.
+const fit = () => { for (const id of ['A', 'B']) { const el = $('#' + id), box = el.parentNode, k = Math.min(1, box.clientWidth / 1040); el.style.transform = `scale(${k})`; box.style.height = 600 * k + 'px' } };
+new ResizeObserver(fit).observe($('.doc'));
 if (window.SKETCH) Object.assign(S, window.SKETCH);
-all();
+all(); fit();
 </script>
 </body>
 </html>
