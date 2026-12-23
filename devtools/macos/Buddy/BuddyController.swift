@@ -737,6 +737,7 @@ enum BuddySettings {
                 }
             case .news:
                 guard let n = await outside.readNews() else { return done { $0.text = offline } }
+                guard !n.items.isEmpty else { return done { $0.text = L("Nothing new on the topics you picked in the last three days.", "Ba ngày qua chưa có tin nào về chủ đề bạn chọn.") } }
                 done {
                     $0.text = L("The latest headlines. Press one to read it.", "Tin mới nhất đây. Bấm vào tin để đọc.")
                     $0.card = AnswerCard(rows: n.items.map { $0.row(now) }); $0.by = Self.by(L("From the news sites", "Từ các trang báo"), at: Date(timeIntervalSince1970: n.at))
@@ -2082,7 +2083,7 @@ final class SavedMemory: AgentMemory {
                 }),
             ]
         case .outside:
-            let pages: [OutsidePart: MenuPage] = [.weather: .city, .news: .sources, .follow: .follows]
+            let pages: [OutsidePart: MenuPage] = [.weather: .city, .follow: .follows]
             return OutsidePart.allCases.map { p in
                 var e = toggle("out." + p.rawValue, p.name, BuddyOutside.isOn(p), icon: p.icon, more: pages[p]) { $0.flip(p) }
                 switch p {
@@ -2096,6 +2097,7 @@ final class SavedMemory: AgentMemory {
                     switch p {
                     case .weather: rows.append(action("see.weather", L("See the weather", "Xem thời tiết"), icon: "arrow.right") { $0.openBrief(.weather) })
                     case .news: rows.append(action("see.news", L("See the headlines", "Xem tin mới nhất"), icon: "arrow.right") { $0.openBrief(.news) })
+                        rows.append(action("news.choose", L("Papers and topics…", "Chọn báo và chủ đề…"), icon: "slider.horizontal.3") { $0.openBrief(.news, page: .choose) })
                     case .follow: rows.append(seeFollows(chat.outside?.follows ?? []))
                     }
                 }
@@ -2107,11 +2109,6 @@ final class SavedMemory: AgentMemory {
             if let now, !list.contains(now) { list.insert(now, at: 0) }
             return [MenuSection(id: "cities", entries: list.map { c in pick("city." + c.name, c.name, c == now) { $0.pick(city: c) } }),
                     MenuSection(id: "cities.more", entries: [action("city.other", L("Another city…", "Thành phố khác…"), icon: "magnifyingglass") { $0.openBrief(.weather, page: .city) }])]
-        case .sources:
-            let on = BuddyOutside.sources
-            return [MenuSection(id: "sources", entries: NewsSource.allCases.map { s in
-                pick("source." + s.rawValue, s.name, on.contains(s), enabled: !(on == [s])) { _ in BuddyOutside.sources = BuddyOutside.sources.symmetricDifference([s]) }
-            })]
         case .follows:
             // A click reads; stopping one is its own row, on its own page.
             let all = chat.outside?.follows ?? []

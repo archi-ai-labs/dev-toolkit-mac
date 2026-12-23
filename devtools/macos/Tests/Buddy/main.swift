@@ -1798,12 +1798,56 @@ do {
     check(FeedReader.read(Data("<html><body>x</body></html>".utf8)) == nil && FeedReader.read(Data("abc".utf8)) == nil && rss("") == [], "trang thường không phải nguồn tin; nguồn trống thì rỗng")
     check(FeedReader.read(Data("<!DOCTYPE r [<!ENTITY a \"aa\">]><rss><channel/></rss>".utf8)) == nil && FeedReader.read(Data(count: FeedReader.mostBytes + 1)) == nil, "không nhận entity tự khai và file quá lớn")
     check(Headline.clean("a\u{202E}b\u{0007}  c\n") == "ab c" && Headline.clean(String(repeating: "x", count: 300)).count == 200, "bỏ ký tự ẩn, cắt ngắn")
+    check(Headline.clean("Nghĩa vụ qu&acirc;n sự c&ocirc;ng d&acirc;n &ldquo;A&rdquo; &la; R&D;") == "Nghĩa vụ quân sự công dân “A” &la; R&D;" && Headline.clean("&yuml;&nbsp;&Agrave;") == "ÿ À", "chữ có dấu viết bằng tên")
+    check(NewsSource.named("Báo Dân trí", in: NewsSource.all)?.id == "dantri" && NewsSource.named("Báo Lạ", in: NewsSource.all) == nil, "tên báo theo cách Google viết")
     check(Headline.clean("&amp;lt;b&amp;gt; 5 < 6") == "&lt;b&gt; 5 < 6", "giải mã một lần: \(Headline.clean("&amp;lt;b&amp;gt; 5 < 6"))")
     check(rss((0..<200).map { "<item><title>t\($0)</title><link>https://x.vn/\($0)</link></item>" }.joined())?.count == FeedReader.mostItems, "tối đa \(FeedReader.mostItems) tin")
 
     func h(_ id: String, _ at: Double?, _ title: String? = nil) -> Headline { Headline(id: id, title: title ?? id, link: "https://x.vn/" + id, source: "S", at: at) }
     check(NewsSource.mix([[h("a", 1), h("b", 1)], [h("c", 1, "A!"), h("d", 1)]], most: 3).map(\.id) == ["a", "b", "d"], "xen kẽ các báo, tin trùng tên một lần")
-    check(NewsSource.read(nil) == Set(NewsSource.allCases) && NewsSource.read(["google", "lạ"]) == [.google] && NewsSource.read([]) == NewsSource.usual, "nguồn tin đã chọn")
+    check(NewsSource.read(nil).map(\.id) == ["vnexpress", "tuoitre", "google"] && NewsSource.read(["google", "lạ"]).map(\.id) == ["google"] && NewsSource.read([]).map(\.id) == NewsSource.usual, "nguồn tin đã chọn, cả từ bản cũ")
+
+    // The papers and topics.
+    let papers = NewsSource.all, ids = papers.map(\.id)
+    check(Set(ids).count == papers.count && Set(papers.map(\.name)).count == papers.count, "mỗi báo một tên")
+    check(papers.allSatisfy { p in ([p.home] + p.fields.values + [p.logo].compactMap { $0 }).allSatisfy { URL(string: $0)?.scheme == "https" && !$0.contains("%") } }, "địa chỉ nào cũng là https, điền đủ")
+    check(papers.first { $0.id == "google" }?.fields[.tech] == "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?" + NewsSource.edition && papers.first { $0.id == "verge" }?.home == "https://www.theverge.com/rss/index.xml", "ghép địa chỉ")
+    check(NewsSource.first.allSatisfy(ids.contains) && NewsField.allCases.allSatisfy { f in papers.contains { $0.fields[f] != nil } }, "báo gợi ý có thật, chủ đề nào cũng có báo")
+    let own = NewsSource.own("http://www.blog.vn/feed.xml")
+    check(own?.id == "https://www.blog.vn/feed.xml" && own?.name == "blog.vn" && NewsSource.own("xe điện") == nil && NewsSource.own("ftp://x/y") == nil, "báo tự thêm bằng link")
+    check(NewsSource.read(["https://www.blog.vn/feed.xml"], own: ["https://www.blog.vn/feed.xml"]).map(\.name) == ["blog.vn"] && NewsSource.read(["https://www.blog.vn/feed.xml"]).map(\.id) == NewsSource.usual, "báo tự thêm bị bỏ thì về mặc định")
+    func pick(_ s: [String], _ t: [String] = []) -> NewsChoice { NewsChoice(sources: NewsSource.read(s), topics: t) }
+    check(pick(["genk", "vnexpress"]).line == "Mọi chủ đề · 2 báo" && pick(["genk"], ["tech", "xe điện"]).line == "Công nghệ, xe điện · 1 báo" && pick(["genk"], ["tech", "xe điện", "world"]).line == "Công nghệ, xe điện và 1 chủ đề nữa · 1 báo", "dòng nhỏ trên danh sách")
+    check(NewsChoice.topic("cong nghe") == "tech" && NewsChoice.topic(" xe điện ") == "xe điện" && NewsChoice.topic("!!") == nil, "gõ tên chủ đề có sẵn thì là chủ đề đó")
+    check(pick(["genk", "vnexpress"]).jobs.map(\.url) == ["https://vnexpress.net/rss/tin-moi-nhat.rss", "https://genk.vn/rss/home.rss"], "không chọn chủ đề thì đọc tin mới nhất")
+    check(pick(["genk", "vnexpress"], ["sports"]).jobs.map(\.url) == ["https://vnexpress.net/rss/the-thao.rss"] && pick(["genk"], ["sports"]).jobs.isEmpty, "báo không có chủ đề thì không đọc")
+    let word = pick(["genk", "vnexpress"], ["xe điện"]).jobs
+    check(word.map(\.source) == ["vnexpress", "genk", "google"] && word[0].word == "xe điện" && word[2].search && word[2].url.contains("site%3Avnexpress%2Enet%20OR%20site%3Agenk%2Evn"), "chữ tự gõ: tìm trong các báo đã chọn: \(word)")
+    check(!pick(["google", "genk"], ["xe điện"]).jobs.last!.url.contains("site%3A"), "bật Google News thì tìm mọi nơi")
+    let lots = pick(ids, NewsField.allCases.map(\.rawValue) + ["a", "b", "c", "d"]).jobs
+    check(Set(lots.map(\.url)).count == NewsChoice.mostFeeds && Set(lots.map(\.topic)).count == 12, "chọn rất nhiều vẫn đọc có hạn, đủ mọi chủ đề: \(Set(lots.map(\.url)).count) \(Set(lots.map(\.topic)).count)")
+    check(NewsChoice.has("Giá vàng tăng", "vàng") && !NewsChoice.has("Đường vắng", "vàng") && NewsChoice.has("Đường vắng", "vang") && NewsChoice.has("Trạm sạc XE ĐIỆN mới", "xe điện") && !NewsChoice.has("Xe chạy điện", "xe điện") && !NewsChoice.has("Air France", "AI"), "tìm chữ trong tiêu đề")
+    check(NewsChoice.has("Xe điện".decomposedStringWithCanonicalMapping, "xe điện"), "dấu tách rời vẫn khớp")
+    let two = pick(["genk", "vnexpress"], ["tech", "xe điện"])
+    func job(_ t: Int, _ s: String, _ w: String? = nil, search: Bool = false) -> NewsChoice.Job { .init(topic: t, source: s, url: s, word: w, search: search) }
+    let put = two.put([(job(0, "vnexpress"), [h("cũ hơn", now - 900), h("ba", now - 950)]), (job(0, "genk"), [h("mới nhất", now - 60), h("quá cũ", now - 9 * 86400)]), (job(1, "vnexpress", "xe điện"), [h("Xe điện A", now - 500), h("Chuyện khác", now - 10)]), (job(1, "google", search: true), [h("Xe điện B", now - 5)])], now: now, most: 6)
+    check(put.map(\.title) == ["mới nhất", "Xe điện A", "cũ hơn", "Xe điện B", "ba"], "xen kẽ chủ đề rồi tới báo; tin cũ và tin lạc bị bỏ; Google sau cùng: \(put.map(\.title))")
+    var hit = NewsChoice.find("the", topics: ["xe điện"], sources: papers)
+    check(hit.topics == ["world", "sports"] && hit.sources.map(\.id) == ["verge", "guardian"] && hit.add == .word("the"), "tìm không cần dấu: \(hit)")
+    hit = NewsChoice.find("dan tri", topics: [], sources: papers); check(hit.sources.map(\.id) == ["dantri"] && hit.add == nil, "đúng tên báo thì không mời thêm chủ đề")
+    hit = NewsChoice.find("dien", topics: ["xe điện"], sources: papers); check(hit.topics == ["xe điện"], "tìm giữa tên, cả chủ đề tự gõ")
+    check(NewsChoice.find("https://blog.vn/rss", topics: [], sources: papers).add == .link("https://blog.vn/rss") && NewsChoice.find("  ", topics: [], sources: papers).add == nil && NewsChoice.find("https://", topics: [], sources: papers).add == nil, "dán link thì thêm báo")
+    check(NewsChoice.six(["a", "b"], ["b", "c", "d", "e", "f", "g"]) == ["a", "b", "c", "d", "e", "f"] && NewsChoice.six(Array("abcdefgh").map(String.init), ["z"]).count == 8, "đang bật đứng trước, tối thiểu sáu ô")
+
+    // Pictures and the dates of the new papers.
+    func pic(_ x: String) -> String? { FeedReader.read(Data("<rss xmlns:media=\"m\"><channel><item><title>t</title><link>https://x.vn/1</link>\(x)</item></channel></rss>".utf8))?.first?.image }
+    check(pic("<enclosure type=\"image/jpeg\" url=\"https://i.vn/a.jpg?w=1&amp;h=2\"/>") == "https://i.vn/a.jpg?w=1&h=2" && pic("<enclosure type=\"audio/mpeg\" url=\"https://i.vn/a.mp3\"/>") == nil, "ảnh đính kèm")
+    check(pic("<media:content width=\"140\" url=\"https://i.vn/s\"/><media:content width=\"700\" url=\"https://i.vn/l\"/><media:content width=\"460\" url=\"https://i.vn/m\"/>") == "https://i.vn/l", "lấy ảnh rộng nhất")
+    check(pic("<description><![CDATA[<a href=\"x\"><img src=\"http://i.vn/a.jpg\"></a>chữ]]></description>") == "https://i.vn/a.jpg" && pic("<description>&lt;img src='https://i.vn/b.webp' width='80'&gt;</description>") == "https://i.vn/b.webp" && pic("<description>chữ</description>") == nil, "ảnh trong phần tóm tắt, luôn https")
+    check(pic("<media:thumbnail width=\"240\" url=\"https://ichef.bbci.co.uk/ace/standard/240/x.jpg\"/>") == "https://ichef.bbci.co.uk/ace/standard/640/x.jpg" && pic("<enclosure type=\"image/png\" url=\"file:///etc/passwd\"/>") == nil, "ảnh BBC cỡ lớn; chỉ nhận link web")
+    let day = Headline.date("Wed, 23 Dec 2026 19:10:00 +0700")
+    check(day != nil && Headline.date("Wed, 23 Dec 26 19:10:00 +0700") == day && Headline.date("Wed, 23 Dec 2026 19:10:00 +07") == day, "ngày của Thanh Niên và VTV")
+    check((try? JSONDecoder().decode(Headline.self, from: Data(#"{"id":"1","title":"t","link":"l","source":"s"}"#.utf8)))?.image == nil, "tin lưu từ bản cũ vẫn đọc được")
 
     // Following: the first reading is silent, old stories that surface are not news.
     var f = Follow.target("giá vàng", now: now)!

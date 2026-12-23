@@ -101,7 +101,7 @@ struct BriefView: View {
     var body: some View {
         VStack(spacing: 0) {
             TabsBar(now: .brief) { m.close() }
-            if m.on.contains(.weather), m.page != .city { strip }
+            if m.on.contains(.weather), m.page != .city, !m.picking { strip }
             screen
                 .padding(.horizontal, 30).padding(.top, 20)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -122,7 +122,7 @@ struct BriefView: View {
         else {
             switch m.part {
             case .weather: EmptyView()   // on, it is the strip
-            case .news: news
+            case .news: if m.page == .choose { choosing } else if m.page == .papers { papers } else { news }
             case .follow:
                 if case .topic(let u) = m.page, let f = m.follows.first(where: { $0.url == u }) { topic(f) }
                 else if m.page == .add || m.follows.isEmpty { adding }
@@ -244,19 +244,136 @@ struct BriefView: View {
 
     private var news: some View {
         VStack(alignment: .leading, spacing: 0) {
+            Button { m.go(.choose) } label: {
+                HStack(spacing: 5) { Text(m.choice.line).font(.system(size: 13)).lineLimit(1); chevron("chevron.down") }.frame(minHeight: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).padding(.top, -8).padding(.bottom, 8)
+            .hint(L("Pick papers and topics", "Chọn báo và chủ đề")).accessibilityHint(L("Pick papers and topics", "Chọn báo và chủ đề"))
             // Said once: with the weather gone too, the strip says it.
             if m.lost.contains(.news), !m.reading.contains(.news), !skyGone {
                 Lost(at: m.news?.at) { m.load(.news) }.frame(maxWidth: .infinity, maxHeight: m.news == nil ? .infinity : nil, alignment: m.news == nil ? .center : .leading).padding(.bottom, 12)
             }
-            if let n = m.news {
-                Reach { VStack(spacing: 20) { ForEach(n.items.prefix(5), id: \.link) { h in Title(headline: h, over: h.from(m.now)) { m.read(h) } } }.padding(.vertical, 2) }
+            if let n = m.news, n.items.isEmpty {
+                Text(L("Nothing new on this in the last three days.", "Ba ngày qua chưa có tin nào về mục này.")).fixedSize(horizontal: false, vertical: true)
+                if !m.choice.topics.isEmpty { Quiet(L("See all topics", "Xem mọi chủ đề")) { m.allNews() } }
+            } else if let n = m.news {
+                Reach { Stories(items: Array(n.items.prefix(5)), papers: m.papers, now: m.now) { m.read($0) } }
             } else if m.reading.contains(.news) {
-                VStack(alignment: .leading, spacing: 26) { ForEach(0..<5, id: \.self) { i in VStack(alignment: .leading, spacing: 9) { Blank(width: 90, height: 10); Blank(width: [320, 250, 290, 220, 300][i], height: 14) } } }
-                    .padding(.top, 4).accessibilityElement().accessibilityLabel(L("Reading the news", "Đang đọc tin"))
+                VStack(alignment: .leading, spacing: 26) { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Tone.pill).frame(height: Stories.tall); ForEach(0..<3, id: \.self) { i in VStack(alignment: .leading, spacing: 9) { Blank(width: 90, height: 10); Blank(width: [320, 250, 290, 220, 300][i], height: 14) } } }
+                    .accessibilityElement().accessibilityLabel(L("Reading the news", "Đang đọc tin"))
                 Spacer(minLength: 0)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    // MARK: The papers and topics
+
+    private var choosing: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            back(L("Your news", "Tin của bạn"), gap: 8)
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Tone.quiet).accessibilityHidden(true)
+                let ask = L("Find a paper or a topic", "Tìm báo hoặc chủ đề")
+                TextField(ask, text: $m.draft, prompt: Text(ask).foregroundStyle(Tone.quiet)).textFieldStyle(.plain).focused($typing).onSubmit { m.enter() }
+                if !m.draft.isEmpty {
+                    Button { m.draft = ""; typing = true } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .medium)).foregroundStyle(Tone.quiet).frame(width: 28, height: 28).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).accessibilityLabel(L("Clear", "Xoá chữ đã gõ"))
+                }
+            }
+            .padding(.leading, 12).padding(.trailing, 4).frame(height: 36)
+            .background(Tone.body, in: RoundedRectangle(cornerRadius: BuddyTheme.now.button, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: BuddyTheme.now.button, style: .continuous).strokeBorder(typing ? Tone.accent : Tone.line))
+            .onAppear { typing = true }
+            troubled
+            if m.draft.trimmingCharacters(in: .whitespaces).isEmpty { offered } else { found }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+    @ViewBuilder private var troubled: some View {
+        if let t = m.trouble { Text(t).font(.system(size: 12)).foregroundStyle(Tone.warn).fixedSize(horizontal: false, vertical: true).padding(.top, 6) }
+    }
+
+    /// A few of each: those that are on, then others.
+    private var offered: some View {
+        let more = NewsField.allCases.map(\.rawValue).filter { !m.shown.topics.contains($0) }
+        return Reach {
+            VStack(alignment: .leading, spacing: 0) {
+                head(L("Topics", "Chủ đề"), more.isEmpty || m.allTopics ? nil : L("Show more", "Xem thêm")) { m.allTopics = true }
+                tiles {
+                    ForEach(m.shown.topics + (m.allTopics ? more : []), id: \.self) { t in
+                        Tile(name: NewsChoice.name(t), on: m.choice.topics.contains(t)) { icon(t, on: m.choice.topics.contains(t)) } action: { m.flip(topic: t) }
+                    }
+                }
+                head(L("Papers", "Báo"), L("All \(m.papers.count) papers", "Cả \(m.papers.count) báo")) { m.go(.papers) }
+                tiles {
+                    ForEach(m.shown.papers.compactMap { id in m.papers.first { $0.id == id } }) { p in
+                        Tile(name: p.name, on: m.choice.sources.contains(p)) { PaperLogo(paper: p) } action: { m.flip(paper: p) }
+                    }
+                }
+            }
+            .padding(.bottom, 4)
+        }
+        .padding(.top, 8)
+    }
+    private func head(_ title: String, _ more: String?, _ go: @escaping () -> Void) -> some View {
+        HStack { Text(title).font(.system(size: 13)).foregroundStyle(Tone.quiet).accessibilityAddTraits(.isHeader); Spacer(); if let more { Quiet(more, action: go) } }.frame(minHeight: 28).padding(.top, 8).padding(.bottom, 6)
+    }
+    private func tiles<C: View>(@ViewBuilder _ c: () -> C) -> some View { LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8, content: c) }
+    private func icon(_ topic: String, on: Bool) -> some View {
+        Image(systemName: NewsChoice.icon(topic)).font(.system(size: 14)).foregroundStyle(on ? Tone.accent : Tone.quiet).frame(width: 20).accessibilityHidden(true)
+    }
+
+    private var found: some View {
+        let f = m.found
+        return Reach {
+            VStack(spacing: 0) {
+                ForEach(f.topics, id: \.self) { t in let on = m.choice.topics.contains(t); SwitchRow(name: NewsChoice.name(t), note: L("topic", "chủ đề"), on: on) { icon(t, on: on) } action: { m.flip(topic: t) } }
+                ForEach(f.sources) { p in SwitchRow(name: p.name, note: L("paper", "báo"), on: m.choice.sources.contains(p)) { PaperLogo(paper: p) } action: { m.flip(paper: p) } }
+                if let a = f.add {
+                    Button { m.take(a) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "plus").font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.quiet).frame(width: 20).accessibilityHidden(true)
+                            Group { switch a { case .word(let w): Text(L("Add the topic “\(w)”", "Thêm chủ đề “\(w)”")); case .link: Text(m.trying ? L("Reading it…", "Đang đọc thử…") : L("Add the paper at this link", "Thêm báo từ link này")) } }.font(.system(size: 15)).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 40).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).disabled(m.trying)
+                } else if f.topics.isEmpty, f.sources.isEmpty {
+                    Text(L("Type a topic, a paper, or a feed's https link.", "Gõ một chủ đề, tên báo, hoặc link RSS.")).font(.system(size: 13)).foregroundStyle(Tone.quiet).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                }
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    /// Every paper, by kind, each with its switch. One that did not answer says so here.
+    private var papers: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            back(L("Papers", "Các báo"), to: .choose, gap: 2)
+            troubled
+            Reach {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(NewsSource.Kind.allCases, id: \.self) { k in group(k.name, m.papers.filter { $0.kind == k && !mine($0) }) }
+                    group(L("Added by you", "Bạn thêm"), m.papers.filter(mine))
+                }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+    private func mine(_ p: NewsSource) -> Bool { p.id.contains("://") }
+    @ViewBuilder private func group(_ title: String, _ list: [NewsSource]) -> some View {
+        if !list.isEmpty {
+            Text(title).font(.system(size: 12)).foregroundStyle(Tone.quiet).padding(.top, 12).padding(.bottom, 2).accessibilityAddTraits(.isHeader)
+            ForEach(list) { p in
+                let on = m.choice.sources.contains(p), bad = on && m.news?.failed.contains(p.id) == true
+                HStack(spacing: 6) {
+                    SwitchRow(name: p.name, note: bad ? L("! not reached", "! chưa đọc được") : p.english && Lang.current == .vi ? "tiếng Anh" : "", bad: bad, on: on) { PaperLogo(paper: p) } action: { m.flip(paper: p) }
+                    if mine(p) { IconButton("minus.circle", L("Remove \(p.name)", "Bỏ \(p.name)")) { m.forget(p) } }
+                }
+            }
+        }
     }
 
     // MARK: Following
@@ -302,15 +419,15 @@ struct BriefView: View {
 
     // MARK: Parts
 
-    private func back(_ title: String) -> some View {
-        Button { m.go(.home) } label: {
+    private func back(_ title: String, to: BriefModel.Page = .home, gap: CGFloat = 14) -> some View {
+        Button { m.go(to) } label: {
             HStack(spacing: 8) {
                 Image(systemName: "chevron.left").font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.quiet).accessibilityHidden(true)
                 Text(title).font(.system(size: 17)).lineLimit(1)
             }
             .frame(minHeight: 32).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).padding(.bottom, 14)
+        .buttonStyle(.plain).padding(.bottom, gap)
         .accessibilityLabel(L("Back from \(title)", "Quay lại từ \(title)"))
     }
 
@@ -343,6 +460,101 @@ struct BriefView: View {
             }
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// The headlines with their pictures: the first that has one is large and leads, the rest have it small at the end.
+private struct Stories: View {
+    static let tall: CGFloat = 148
+    var items: [Headline], papers: [NewsSource], now: Double, read: (Headline) -> Void
+    @ObservedObject private var pics = NewsPictures.shared
+    private func has(_ h: Headline, _ side: Int) -> Bool { h.image.map { !pics.failed.contains(NewsPictures.key($0, side)) } ?? false }
+    var body: some View {
+        let lead = items.first { has($0, Story.large) }
+        VStack(spacing: 16) {
+            if let lead { Story(headline: lead, paper: NewsSource.named(lead.source, in: papers), now: now, big: true) { read(lead) } }
+            ForEach(items.filter { $0.link != lead?.link }, id: \.link) { h in
+                Story(headline: h, paper: NewsSource.named(h.source, in: papers), now: now, big: false) { read(h) }
+            }
+        }
+        .padding(.bottom, 2)
+    }
+}
+private struct Story: View {
+    static let large = 720, small = 160
+    var headline: Headline, paper: NewsSource?, now: Double, big: Bool, action: () -> Void
+    @ObservedObject private var pics = NewsPictures.shared
+    @State private var near = false
+    var body: some View {
+        let side = big ? Self.large : Self.small, image = headline.image.flatMap { pics.failed.contains(NewsPictures.key($0, side)) ? nil : $0 }
+        Button(action: action) {
+            Group {
+                if big, let image { VStack(alignment: .leading, spacing: 10) { picture(image, side).frame(maxWidth: .infinity).frame(height: Stories.tall).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)); words } }
+                else { HStack(spacing: 14) { words; if let image { picture(image, side).frame(width: 76, height: 57).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)) } } }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).onHover { near = $0 }
+        .accessibilityHint(L("Opens in the browser", "Mở trong trình duyệt"))
+        .task(id: headline.image) { if let i = headline.image { await pics.want(i, side: side) } }
+    }
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                if let paper { PaperLogo(paper: paper, size: 14) }
+                Text(headline.from(now)).font(.system(size: 12)).foregroundStyle(Tone.quiet).lineLimit(1)
+            }
+            Text(headline.title).font(.system(size: 15)).lineSpacing(2).lineLimit(2).multilineTextAlignment(.leading).foregroundStyle(near ? Tone.accent : Tone.ink).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    /// The room is kept while it is on its way, so the words do not jump.
+    private func picture(_ url: String, _ side: Int) -> some View {
+        Tone.pill.overlay { if let i = pics.ready[NewsPictures.key(url, side)] { Image(nsImage: i).resizable().interpolation(.high).scaledToFill() } }.accessibilityHidden(true)
+    }
+}
+
+/// One to pick: what it looks like, its name, a check when it is on.
+private struct Tile<Mark: View>: View {
+    var name: String, on: Bool
+    @ViewBuilder var mark: () -> Mark
+    var action: () -> Void
+    @State private var near = false
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: BuddyTheme.now.button, style: .continuous)
+        Button(action: action) {
+            HStack(spacing: 9) {
+                mark()
+                Text(name).lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 0)
+                if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true) }
+            }
+            .padding(.horizontal, 11).frame(height: 40)
+            .background(on ? Tone.pill : .clear, in: shape).overlay(shape.strokeBorder(near ? Tone.quiet : Tone.line)).contentShape(shape)
+        }
+        .buttonStyle(.plain).onHover { near = $0 }.accessibilityLabel(name).accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// A row that is a switch: pressed anywhere.
+private struct SwitchRow<Mark: View>: View {
+    var name: String, note = "", bad = false, on: Bool
+    @ViewBuilder var mark: () -> Mark
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                mark()
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(name).font(.system(size: 15)).lineLimit(1)
+                    if !note.isEmpty { Text(note).font(.system(size: 12)).foregroundStyle(bad ? Tone.warn : Tone.quiet).fixedSize() }
+                }
+                Spacer(minLength: 0)
+                Toggle("", isOn: .constant(on)).toggleStyle(.switch).controlSize(.small).tint(Tone.ok).labelsHidden().allowsHitTesting(false).focusable(false).accessibilityHidden(true)
+            }
+            .frame(minHeight: 40).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(.isToggle).accessibilityValue(on ? L("On", "Bật") : L("Off", "Tắt"))
     }
 }
 
