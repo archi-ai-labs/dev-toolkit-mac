@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cổng đang mở, bản phác thảo</title>
+<!-- Sketch only, made-up data. The panel at its real size, 1040 x 600.
+     ?d=a|b            A: one list, from the outside in. B: rings that are the filter, list on the right.
+     &s=full|several|none|unknown|dockeroff|dockerslow|empty|long|open|openpub
+     &lk=light|graphite|smoke  &lang=vi|en
+     Keys: ⌘F or / search, 1-6 filters (A), ↑ ↓ rows, ↩ open, Esc clears. -->
+<style>
+:root{--bg:#F2F3F5;--surface:#FFF;--ink:#1A1D21;--mute:#565F6B;--line:#DADDE2;--rule:#E3E6EA;--hover:#1a1d210a;--field:#FFF;--on:#FFF;
+  --acc:#0B7A83;--ok:#237040;--warn:#8A5208;--warn-bg:#B7700B1C;--rail:#1C1F24;--rail-ink:#A9B0BA;--rail-on:#FFFFFF1F;--col:#FFFFFF80;--ctl:#7D8692;
+  --ring0:#FFFFFF;--ring1:#E9ECEF;--ring2:#DCE0E5;--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+:root[data-lk=graphite]{color-scheme:dark;--bg:#1A1B1D;--surface:#242528;--ink:#ECEDEE;--mute:#A9ADB3;--line:#34363A;--rule:#2C2E32;--hover:#FFFFFF0A;--field:#1F2022;--on:#34363A;
+  --acc:#4CC3CB;--ok:#6FD39A;--warn:#EDB45C;--warn-bg:#EDB45C21;--rail:#1A1B1D;--rail-on:#34363A;--col:#212225;--ctl:#7E848C;--ring0:#212225;--ring1:#292B2E;--ring2:#34363A}
+:root[data-lk=smoke]{color-scheme:dark;--bg:#2A3138;--surface:#FFFFFF0F;--ink:#FFF;--mute:#D6DBE0;--line:#FFFFFF24;--rule:#FFFFFF1A;--hover:#FFFFFF0D;--field:#0000002E;--on:#FFFFFF24;
+  --acc:#F1F2F0;--ok:#B0F2CB;--warn:#FFD684;--warn-bg:#E8A94A24;--rail:transparent;--rail-on:#FFFFFF26;--col:#00000029;--ctl:#A9B2BA;--ring0:#FFFFFF0A;--ring1:#FFFFFF12;--ring2:#FFFFFF1C}
+*{box-sizing:border-box}
+body{margin:0;width:1040px;height:600px;overflow:hidden;background:var(--bg);color:var(--ink);font:13px/18px var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;
+  display:grid;grid-template-columns:56px 172px minmax(0,1fr)}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:start}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+h1,h2,p,ul,dl,dd{margin:0;padding:0;font-weight:400;list-style:none}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+/* The shell, as in the app: rail, column of pages. */
+.rail{background:var(--rail);color:var(--rail-ink);display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:16px}
+.rail i{width:36px;height:36px;display:grid;place-items:center;border-radius:12px}
+.rail .on{background:var(--rail-on);color:#fff}
+.sub{background:var(--col);padding:16px 8px}
+.sub b{display:block;font-size:17px;font-weight:600;padding:0 10px 14px}
+.sub span{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:12px;color:var(--mute)}
+.sub .on{background:var(--on);color:var(--ink);font-weight:600}
+.page{display:flex;flex-direction:column;min-width:0;height:600px;position:relative}
+.top{height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 24px}
+.top h1{font-size:15px;font-weight:600}
+.top .n{color:var(--mute)}
+.icon{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;color:var(--mute)}
+.icon:hover{background:var(--hover);color:var(--ink)}
+.top .icon{margin-inline-start:auto;margin-inline-end:-6px}
+.find{position:relative;display:flex;align-items:center;flex:none}
+.find .i{position:absolute;inset-inline-start:9px;width:14px;height:14px;color:var(--mute);pointer-events:none}
+.find input{width:100%;height:32px;padding:0 40px 0 30px;border:1px solid var(--ctl);border-radius:10px;background:var(--field);outline-offset:1px}
+.find input::placeholder{color:var(--mute);opacity:1}
+.find input::-webkit-search-cancel-button{display:none}
+kbd{font:500 11px/16px var(--sans);color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.find kbd{position:absolute;inset-inline-end:8px;pointer-events:none}
+.scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 24px 28px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.btn{height:28px;padding:0 11px;border:1px solid var(--line);border-radius:9px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;background:var(--surface)}
+.btn:hover{border-color:var(--ctl)}
+.btn .i{width:13px;height:13px}
+.more{position:absolute;inset:auto auto 10px 50%;width:28px;height:28px;margin-inline-start:-14px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--ctl);background:var(--bg);color:var(--ink)}
+.more[hidden]{display:none}
+/* One row: a public address (big) or an owner of ports. */
+.sec{display:flex;align-items:baseline;gap:8px;padding:18px 0 6px;font-size:13px;font-weight:600}
+.sec span{font-weight:400;color:var(--mute)}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:4px 10px;margin:0;border-radius:10px}
+.row:hover{background:var(--hover)}
+.row>.i{color:var(--mute)}
+.li+.li{border-top:1px solid var(--rule)}
+.nm{font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.dt{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:60px}
+.pt{color:var(--ink);white-space:nowrap;flex:none}
+.pt em{font-style:normal;color:var(--mute);margin-inline-start:12px}
+.pt b{font-weight:400;margin-inline-start:12px}
+.chev{width:10px!important;height:10px!important;color:var(--mute);transition:transform .15s cubic-bezier(.2,0,0,1)}
+[aria-expanded=true] .chev{transform:rotate(90deg)}
+.see{color:var(--warn);font-size:12px;white-space:nowrap;display:inline-flex;gap:5px;align-items:center;flex:none}
+.see .i{width:12px;height:12px}
+.pub{background:var(--surface);border-radius:16px;padding:6px}
+.pub .row{min-height:60px;padding:8px 12px;gap:14px}
+.pub .row>.i:first-child{width:20px;height:20px;color:var(--ink)}
+.pub .tx{min-width:0;flex:1}
+.pub strong{display:block;font-weight:600;font-size:17px;line-height:23px;overflow-wrap:anywhere;letter-spacing:-.005em}
+.pub small{display:block;font-size:13px;line-height:18px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pub .li{position:relative}
+.pub .side{position:absolute;inset:16px 40px auto auto}
+.has-side .row{padding-inline-end:150px}
+.has-side .chev{position:absolute;inset-inline-end:14px}
+.quiet{display:flex;align-items:center;gap:10px;padding:13px 14px;color:var(--mute)}
+.quiet b{font-weight:500;color:var(--ink);font-size:14px}
+.quiet .i{color:var(--mute)}
+.wait{color:var(--warn)}.wait b,.wait .i{color:var(--warn)}
+.wait .btn{margin-inline-start:auto;color:var(--ink)}
+/* Opened */
+.kids{padding:2px 10px 12px 38px}
+.kids li{display:flex;align-items:center;gap:12px;min-height:36px}
+.kids li>b{font-weight:500;width:52px;flex:none}
+.kids li>span{flex:1;min-width:0;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kids .btn{height:26px}
+.way{padding:2px 14px 14px 46px;display:grid;gap:12px}
+.way dl{display:grid;grid-template-columns:92px 1fr;gap:6px 12px}
+.way dt{color:var(--mute)}
+.way dd{overflow-wrap:anywhere}
+.way div{display:flex;gap:8px}
+.none{text-align:center;padding:96px 0 0}
+.none b{display:block;font-size:15px;line-height:22px;font-weight:600;overflow-wrap:anywhere}
+.none p{color:var(--mute);margin:2px 0 16px}
+.own{display:flex;align-items:center;gap:8px;color:var(--mute);padding:8px 10px;margin-top:14px;border-radius:8px}
+/* A: one line of filters over one list, from the outside in. */
+.bar{display:flex;align-items:center;gap:16px;padding:2px 24px 6px;flex:none}
+.fl{display:flex;gap:2px;margin-inline-start:-10px}
+.fl button{height:30px;padding:0 10px;border-radius:9px;color:var(--mute);white-space:nowrap}
+.fl button i{font-style:normal;margin-inline-start:5px;opacity:.85}
+.fl button:hover{color:var(--ink)}
+.fl [aria-pressed=true]{background:var(--on);color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+.bar .find{width:216px;margin-inline-start:auto}
+[data-d=a] .scroll>.sec:first-child{padding-top:10px}
+[data-d=a] .li .row{margin:0 -10px;width:calc(100% + 20px)}
+[data-d=a] .pub .li .row{margin:0;width:100%}
+[data-d=a] .kids{padding-inline:28px 0}
+/* B: three rings, the filter itself. Each mark on a ring is one address or one port. */
+.two{flex:1;min-height:0;display:grid;grid-template-columns:332px minmax(0,1fr)}
+.rings{position:relative;width:292px;height:292px;margin:38px 0 0 24px}
+.rg{position:absolute;border-radius:50%;display:flex;flex-direction:column;align-items:center;text-align:center;transition:background .15s}
+.rg.r0{inset:0;background:var(--ring0);padding-top:12px}
+.rg.r1{inset:52px;background:var(--ring1);padding-top:11px}
+.rg.r2{inset:100px;background:var(--ring2);justify-content:center}
+.rg:focus-visible{border-radius:50%}
+.rg b{font-weight:600;font-size:15px;line-height:18px}
+.rg span{color:var(--mute);font-size:12px;line-height:15px}
+.r0 b{font-size:19px;line-height:20px}
+.r2 b{font-size:28px;line-height:30px;font-weight:500;letter-spacing:-.02em}
+.rg[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+.rings svg.marks{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.key{margin:22px 24px 0;text-align:center;color:var(--mute);width:292px}
+.key .fl{justify-content:center;margin:0}
+.r-side{display:flex;flex-direction:column;min-height:0;min-width:0}
+.r-side .find{margin:2px 24px 8px 0}
+.r-side .scroll{padding-inline-start:0}
+[data-d=b] .row{min-height:52px;padding-inline:8px}
+[data-d=b] .nm{display:block}
+[data-d=b] .stack{flex:1;min-width:0}
+[data-d=b] .stack .dt{display:block;font-size:12.5px}
+[data-d=b] .pub{background:none;padding:0;border-bottom:1px solid var(--rule);border-radius:0}
+[data-d=b] .pub .row{padding-inline:8px;gap:12px}
+[data-d=b] .pub .row>.i:first-child{width:16px;height:16px}
+[data-d=b] .more{inset-inline-start:calc(332px + (100% - 356px)/2)}
+[data-d=b] .has-side .row{padding-inline-end:142px}
+[data-d=b] .has-side .chev{inset-inline-end:8px}
+[data-d=b] .pub .side{inset-inline-end:30px}
+[data-d=b] .kids{padding-inline-start:36px}
+[data-d=b] .way{padding-inline-start:40px}
+[data-d=b] .quiet{padding-inline:8px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c4 4 4 8.5 0 12.5M8 1.75c-4 4-4 8.5 0 12.5"/></symbol>
+<symbol id="term" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="m4.5 6 2 2-2 2M8.5 10.25h3"/></symbol>
+<symbol id="box" viewBox="0 0 16 16"><path d="M8 1.75 13.75 5v6L8 14.25 2.25 11V5zM2.25 5 8 8.25 13.75 5M8 8.25v6"/></symbol>
+<symbol id="spark" viewBox="0 0 16 16"><path d="M8 1.75v12.5M1.75 8h12.5M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8"/></symbol>
+<symbol id="chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75V4M9.5 1.75V4M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
+<symbol id="mac" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="7" rx="1.25"/><path d="M1.5 12.75h13"/></symbol>
+<symbol id="apps" viewBox="0 0 16 16"><rect x="2.25" y="2.25" width="4.75" height="4.75" rx="1.25"/><rect x="9" y="2.25" width="4.75" height="4.75" rx="1.25"/><rect x="2.25" y="9" width="4.75" height="4.75" rx="1.25"/><rect x="9" y="9" width="4.75" height="4.75" rx="1.25"/></symbol>
+<symbol id="find" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.75"/><path d="m10.6 10.6 3.4 3.4"/></symbol>
+<symbol id="again" viewBox="0 0 16 16"><path d="M13.25 8A5.25 5.25 0 1 1 11.6 4.2L13.25 5.75M13.25 2.5v3.25H10"/></symbol>
+<symbol id="chev" viewBox="0 0 10 10"><path d="M3 1.5 7 5 3 8.5"/></symbol>
+<symbol id="tri" viewBox="0 0 12 12"><path d="M6 1.2 11.2 10.5H.8zM6 4.6v2.6M6 8.8v.1"/></symbol>
+<symbol id="link" viewBox="0 0 16 16"><path d="M6.5 9.5 9.5 6.5M7 4.5l1.4-1.4a3.2 3.2 0 0 1 4.5 4.5L11.5 9M9 11.5l-1.4 1.4a3.2 3.2 0 0 1-4.5-4.5L4.5 7"/></symbol>
+<symbol id="pulse" viewBox="0 0 16 16"><path d="M1.75 8h3l2-4.5 3 9 2-4.5h2.5"/></symbol>
+<symbol id="gauge" viewBox="0 0 16 16"><path d="M2.5 12a6.25 6.25 0 1 1 11 0M8 9.5l2.5-3"/></symbol>
+<symbol id="down" viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></symbol>
+</svg>
+<div class="rail" id="rail" aria-hidden="true"></div>
+<div class="sub" id="sub" aria-hidden="true"></div>
+<main class="page" id="page"></main>
+<script>
+const Q=new URLSearchParams(location.search),D=Q.get('d')||'a',S=Q.get('s')||'full',LK=Q.get('lk')||'light',VI=(Q.get('lang')||'vi')==='vi';
+const H=document.documentElement;H.dataset.d=D;H.dataset.lk=LK;H.lang=VI?'vi':'en';
+const L=(en,vi)=>VI?vi:en,$=s=>document.querySelector(s),I=(n,c='')=>`<svg class="i ${c}" aria-hidden="true"><use href="#${n}"/></svg>`;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fold=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+const P=n=>L(n===1?'1 port':`${n} ports`,`${n} cổng`);
+/* ---- made-up data: 75 ports, as many as measured on a real Mac ---- */
+const long=S==='long',proj=long?'customer-dashboard-internal-tools-redesign':'web-app';
+const T=(host,to,box,kind='docker',x={})=>({id:'t'+host,host,to,box,kind,reach:'net',...x});
+let pubs=[T('app.example.com','gateway:8750','shop-gateway-1')];
+if(S==='several')pubs=[T('app.example.com','gateway:8750','shop-gateway-1'),T('api.example.com','api:9000','shop-api-1'),T('*.preview.example.com','localhost:3000',proj,'dev'),T('quiet-river-demo.trycloudflare.com','localhost:3000',proj,'dev',{share:1})];
+if(S==='none'||S==='dockeroff'||S==='dockerslow')pubs=[];
+if(S==='unknown')pubs=[T('','','shop-cloudflared-1','docker',{unknown:1})];
+if(long)pubs=[T('staging-customer-dashboard-eu-west.internal-preview.example.com','customer-dashboard-gateway:8750','customer-dashboard-internal-tools-gateway-1')];
+const noDocker=S==='dockeroff';
+let groups=[
+ {id:'buddy47',name:'Dev Buddy',icon:'mac',kind:'app',reach:'lan',sub:L('receives calls between buddies','nhận cuộc gọi giữa các buddy'),ports:[[47820,'Dev Buddy']],see:1},
+ {id:'macos',name:'macOS',icon:'mac',kind:'mac',reach:'lan',sub:L('Handoff and AirDrop','Handoff và AirDrop'),ports:[[49160,'rapportd'],[49161,'rapportd'],[49162,'rapportd']],lock:1,random:1},
+ {id:'web',name:proj,icon:'term',kind:'dev',reach:'mac',sub:long?'feature/very-long-branch-name-for-the-new-settings-page':'main',ports:[[3000,L('web page','trang web')],[8787,'workerd'],[9229,L('debugger','gỡ lỗi')]],extra:5},
+ {id:'docker',name:'Docker',icon:'box',kind:'docker',reach:'mac',sub:'shop, blog',ports:[[5433,'blog-db-1'],[8750,'shop-entry-1'],[8751,'shop-entry-1']]},
+ {id:'claude',name:'Claude Code',icon:'spark',kind:'claude',reach:'mac',sub:L('one per session','mỗi phiên một cổng'),ports:[],count:49},
+ {id:'ollama',name:'Ollama',icon:'chip',kind:'ai',reach:'mac',sub:L('AI on this Mac','AI trên máy'),ports:[[11434,L('model server','máy chủ model')],[52110,L('helper','cổng phụ')]]},
+ {id:'now',name:'NOW',icon:'mac',kind:'app',reach:'mac',sub:L('part of Dev Buddy','thuộc Dev Buddy'),ports:[[4400,'NOW'],[51020,L('helper','cổng phụ')]]},
+ {id:'rest',name:L('Other apps','App khác'),icon:'apps',kind:'app',reach:'mac',sub:L('5 apps','5 app'),ports:[],count:7}];
+if(noDocker)groups=groups.filter(g=>g.id!=='docker');
+const cnt=g=>g.count||g.ports.length+(g.extra||0);
+/* ---- state ---- */
+let filter='all',text=S==='empty'?'redis':'',open=new Set(S==='open'?['web']:S==='openpub'?['tapp.example.com']:[]);
+const hit=(g,o=filter)=>o==='all'||g.reach===o||g.kind===o;
+const words=g=>fold([g.host,g.to,g.box,g.name,g.sub,g.kind,...(g.ports||[]).flat()].filter(Boolean).join(' '));
+const seen=(l,o)=>l.filter(g=>hit(g,o)&&(!text||fold(text).split(/\s+/).every(w=>words(g).includes(w))));
+const sum=l=>l.reduce((a,g)=>a+(g.reach==='net'?1:cnt(g)),0);
+/* ---- parts ---- */
+const from=p=>p.unknown?L(`Cloudflare tunnel in ${p.box}`,`Tunnel Cloudflare trong ${p.box}`):p.share?L(`Shared by you → ${p.box}, port 3000`,`Anh đang chia sẻ → ${p.box}, cổng 3000`):p.kind==='dev'?`Cloudflare → ${p.box}, ${L('port 3000','cổng 3000')}`:`Cloudflare → ${p.box}, Docker`;
+function pub(p){const o=open.has(p.id),side=p.share?`<button class="btn side" type="button">${L('Stop sharing','Dừng chia sẻ')}</button>`:p.unknown?`<button class="btn side" type="button">${I('globe')}${L('Look it up','Xem ở web')} ↗</button>`:'';
+ return `<div class="li ${side?'has-side':''}"><button class="row" type="button" data-open="${esc(p.id)}" aria-expanded="${o}">${I('globe')}<span class="tx"><strong>${p.unknown?L('Address unknown','Chưa rõ địa chỉ'):esc(p.host)}</strong><small title="${esc(from(p))}">${esc(from(p))}</small></span>${I('chev','chev')}</button>${side}${o?way(p):''}</div>`}
+const way=p=>p.unknown?`<div class="way"><p>${L('It runs with a token, so its addresses are kept at Cloudflare.','Tunnel chạy bằng token nên tên miền nằm ở Cloudflare, không có trên máy.')}</p></div>`:`<div class="way"><dl><dt>${L('Goes to','Đi tới')}</dt><dd>${esc(p.to)}, container ${esc(p.box)}</dd><dt>${L('Through','Qua')}</dt><dd>shop-cloudflared-1, ${L('running for 2 h','chạy 2 giờ')}</dd><dt>${L('Login','Đăng nhập')}</dt><dd>${L('Not known. Dev Buddy cannot tell from this Mac.','Chưa biết. Từ máy này không xem được.')}</dd></dl><div><button class="btn" type="button">${I('globe')}${L('Open','Mở')} ↗</button><button class="btn" type="button">${L('Copy address','Chép địa chỉ')}</button></div></div>`;
+const pts=g=>!g.ports.length||g.random?`<em>${P(cnt(g))}</em>`:g.ports.slice(0,3).map(p=>`<b>${p[0]}</b>`).join('')+(g.extra?`<em>+${g.extra}</em>`:'');
+function kids(g){
+ if(g.id==='claude')return `<ul class="kids"><li><span>${L('Closes by itself when the session ends.','Tự đóng khi phiên kết thúc.')}</span><button class="btn" type="button">${L('Show 49 ports','Xem 49 cổng')}</button></li></ul>`;
+ if(!g.ports.length)return `<ul class="kids"><li><span>Notes, Music, Design, Chat, Sync</span></li></ul>`;
+ return `<ul class="kids">${g.ports.map(([n,w],i)=>`<li><b>${n}</b><span>${esc(w)}</span>${g.kind==='dev'&&!i?`<button class="btn" type="button">${I('link')}${L('Share','Chia sẻ')}</button>`:''}${g.lock||g.kind==='dev'&&i?'':`<button class="btn" type="button">${L('Stop','Dừng')}</button>`}</li>`).join('')}${g.extra?`<li><b>+${g.extra}</b><span>${L('helper ports of the same server','cổng phụ của cùng server')}</span></li>`:''}</ul>`}
+function row(g){const o=open.has(g.id),see=g.see?`<span class="see">${I('tri')}${L('Review','Xem lại')}</span>`:'';
+ const lan=D==='b'&&g.reach==='lan'?L('same network','cùng mạng')+' · ':'';
+ const mid=D==='b'?`<span class="stack"><span class="nm" title="${esc(g.name)}">${esc(g.name)}</span><span class="dt">${lan}${esc(g.sub)}</span></span>`:`<span class="nm" title="${esc(g.name)}">${esc(g.name)}</span><span class="dt">${esc(g.sub)}</span>`;
+ return `<div class="li"><button class="row" type="button" data-open="${g.id}" aria-expanded="${o}">${I(g.icon)}${mid}${see}<span class="pt">${pts(g)}</span>${I('chev','chev')}</button>${o?kids(g):''}</div>`}
+const sec=(t,n)=>`<h2 class="sec">${t} <span>${n}</span></h2>`;
+/* Nothing found is not the same as nothing there: Docker that does not answer says so. */
+const noPub=()=>S==='dockerslow'?`<div class="pub"><div class="quiet wait">${I('tri')}<b>${L('Docker is not answering, so its tunnels are not checked','Docker chưa trả lời, chưa xem được tunnel trong đó')}</b><button class="btn" type="button">${L('Try again','Thử lại')}</button></div></div>`
+ :`<div class="pub"><div class="quiet">${I('globe')}<b>${L('No public address found','Không thấy địa chỉ công khai nào')}</b>${noDocker?`<span>${L('Docker is off','Docker đang tắt')}</span>`:''}</div></div>`;
+const none=()=>`<div class="none"><b>${text?L(`Nothing matches “${esc(text)}”`,`Không có gì khớp “${esc(text)}”`):L('Nothing here','Không có gì ở đây')}</b><p>${L('Looked in ports, names, folders and addresses.','Đã tìm trong số cổng, tên, thư mục, tên miền.')}</p><button class="btn" type="button" data-clear>${L('Show everything','Xem tất cả')}</button></div>`;
+const own=()=>filter==='all'&&!text?`<button class="own" type="button">${I('chev','chev')}${L('Your own domain for sharing','Tên miền riêng để chia sẻ')}</button>`:'';
+function list(){const p=seen(pubs),g=seen(groups),lan=g.filter(x=>x.reach==='lan'),mac=g.filter(x=>x.reach==='mac');
+ const showNo=!pubs.length&&!text&&(filter==='all'||filter==='net');
+ if(!p.length&&!g.length&&!showNo)return none();
+ const box=p.length?`<div class="pub">${p.map(pub).join('')}</div>`:showNo?noPub():'';
+ if(D==='b')return box+g.sort((a,b)=>(a.reach==='mac')-(b.reach==='mac')).map(row).join('')+own();
+ return (box?sec(L('On the internet','Ra internet'),p.length||'')+box:'')+(lan.length?sec(L('Same network','Cùng mạng'),sum(lan))+lan.map(row).join(''):'')+(mac.length?sec(L('Only this Mac','Chỉ máy này'),sum(mac))+mac.map(row).join(''):'')+own()}
+const FL=[['all',L('All','Tất cả')],['net','Internet'],['lan',L('Same network','Cùng mạng')],['dev','Dev'],['docker','Docker'],['claude','Claude']];
+const search=`<label class="find">${I('find')}<input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="${L('Search ports','Tìm cổng')}" placeholder="${L('e.g. 3000, web-app','VD: 3000, web-app')}"><kbd>⌘F</kbd></label>`;
+function marks(){ // one mark per address or port, on the edge of its ring
+ const C=146,out=[],put=(r,n,len,w,cls,gap=[])=>{for(let i=0;i<n;i++){const a=(i+.5)/n*2*Math.PI-Math.PI/2+(n<8?Math.PI/n*1:0);const c=Math.cos(a),s=Math.sin(a);out.push(`<path d="M${(C+c*r).toFixed(1)} ${(C+s*r).toFixed(1)}L${(C+c*(r-len)).toFixed(1)} ${(C+s*(r-len)).toFixed(1)}" stroke="var(--${cls})" stroke-width="${w}"/>`)}};
+ const dot=(r,n)=>{for(let i=0;i<n;i++){const a=(35+i*24)*Math.PI/180;out.push(`<circle cx="${(C+Math.cos(a)*r).toFixed(1)}" cy="${(C+Math.sin(a)*r).toFixed(1)}" r="${r>120?5.5:3.5}" fill="var(--${r>120?'ink':'mute'})"/>`)}};
+ dot(146,pubs.length);dot(94,sum(groups.filter(g=>g.reach==='lan')));put(46,sum(groups.filter(g=>g.reach==='mac')),4,1,'mute');
+ return `<svg class="marks" width="292" height="292" fill="none" aria-hidden="true">${out.join('')}</svg>`}
+function shell(){
+ $('#rail').innerHTML=['apps','spark','mac','link'].map((n,i)=>`<i class="${i===2?'on':''}">${I(n)}</i>`).join('');
+ $('#sub').innerHTML=`<b>Mac</b><span>${I('gauge')}${L('System','Hệ thống')}</span><span class="on">${I('link')}${L('Open ports','Cổng đang mở')}</span><span>${I('pulse')}${L('Health','Sức khoẻ')}</span>`;
+ const top=`<header class="top"><h1>${L('Open ports','Cổng đang mở')}</h1><span class="n">${sum(groups)}</span><button class="icon" type="button" aria-label="${L('Refresh','Làm mới')}" title="${L('Refresh','Làm mới')}">${I('again')}</button></header>`;
+ const scroll=`<div class="scroll" id="list"></div>`;
+ $('#page').innerHTML=top+(D==='a'?`<div class="bar"><div class="fl" role="group" aria-label="${L('Filter','Lọc')}" id="fl"></div>${search}</div>${scroll}`
+  :`<div class="two"><div><div class="rings" id="rings" role="group" aria-label="${L('Reachable from','Vào được từ')}"></div><div class="key"><div class="fl" id="key" role="group" aria-label="${L('Kind','Loại')}"></div></div></div><div class="r-side">${search}${scroll}</div></div>`)
+  +`<button class="more" id="more" type="button" tabindex="-1" aria-label="${L('More below','Còn nữa ở dưới')}">${I('down')}</button>`;
+ $('#q').value=text;
+ $('#q').oninput=e=>{text=e.target.value.trim();paint()};
+ $('#list').onscroll=hint;$('#more').onclick=()=>$('#list').scrollBy({top:240,behavior:'smooth'});
+}
+const hint=()=>{const l=$('#list');$('#more').hidden=l.scrollHeight-l.clientHeight-l.scrollTop<40};
+function paint(){
+ $('#list').innerHTML=list();
+ if(D==='a')$('#fl').innerHTML=FL.filter(([k])=>k!=='docker'||!noDocker).map(([k,t])=>`<button type="button" data-f="${k}" aria-pressed="${filter===k}">${t}${k==='all'?'':`<i>${k==='net'&&S==='dockerslow'?'?':sum([...pubs,...groups].filter(g=>hit(g,k)))}</i>`}</button>`).join('');
+ else{const n=k=>k==='net'?pubs.length:sum(groups.filter(g=>g.reach===k));
+  const unk=S==='dockerslow'?'?':n('net');
+  $('#rings').innerHTML=[['net',unk,'internet'],['lan',n('lan'),L('same network','cùng mạng')],['mac',n('mac'),L('this Mac','máy này')]].map(([k,v,t],i)=>`<button type="button" class="rg r${i}" data-f="${k}" aria-pressed="${filter===k}"><b>${v}</b><span>${t}</span></button>`).join('')+marks();
+  $('#key').innerHTML=FL.filter(([k])=>k==='all'||k==='dev'||k==='claude'||k==='docker'&&!noDocker).map(([k,t])=>`<button type="button" data-f="${k}" aria-pressed="${filter===k}">${t}${k==='all'?'':`<i>${sum([...pubs,...groups].filter(g=>hit(g,k)))}</i>`}</button>`).join('')}
+ hint()}
+document.addEventListener('click',e=>{const f=e.target.closest('[data-f]'),o=e.target.closest('[data-open]'),c=e.target.closest('[data-clear]');
+ if(f){filter=filter===f.dataset.f&&D==='b'?'all':f.dataset.f;const k=f.dataset.f;paint();$(`[data-f="${k}"]`).focus()}
+ else if(o){const k=o.dataset.open;open.has(k)?open.delete(k):open.add(k);paint();document.querySelector(`[data-open="${CSS.escape(k)}"]`).focus()}
+ else if(c){filter='all';text='';$('#q').value='';paint();$('#q').focus()}});
+document.addEventListener('keydown',e=>{const q=$('#q'),typing=e.target===q;
+ if((e.metaKey&&e.key==='f')||(e.key==='/'&&!typing)){e.preventDefault();q.focus();q.select()}
+ else if(e.key==='Escape'){filter='all';text='';q.value='';paint()}
+ else if(e.key==='ArrowDown'||e.key==='ArrowUp'){const r=[...document.querySelectorAll('.row')];if(!r.length)return;e.preventDefault();const i=r.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1);i<0?q.focus():r[Math.min(i,r.length-1)].focus()}
+ else if(!typing&&D==='a'&&/^[1-6]$/.test(e.key)&&!e.metaKey){const b=document.querySelectorAll('[data-f]')[e.key-1];b&&b.click()}});
+shell();paint();
+</script>
+</body>
+</html>
