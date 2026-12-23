@@ -61,7 +61,6 @@ enum BuddySettings {
     static var news: Bool { get { d.object(forKey: "buddy.news") as? Bool ?? true } set { d.set(newValue, forKey: "buddy.news") } }
     static var topics: Set<NewsTopic> { get { NewsTopic.read(d.stringArray(forKey: "buddy.news.topics")) } set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.news.topics") } }
     static let toldKey = "buddy.news.told"
-    /// How lively it is: what it does unasked (BuddyEnergy.swift).
     /// The focus length used last, offered first next time.
     static var focusMinutes: Int { get { let m = d.integer(forKey: "buddy.focus.minutes"); return (1...180).contains(m) ? m : 25 } set { d.set(newValue, forKey: "buddy.focus.minutes") } }
     static let focusLengths = [15, 25, 45, 60]
@@ -72,6 +71,7 @@ enum BuddySettings {
         m == 0 ? L("until tomorrow morning", "tới sáng mai") : m < 60 ? L("\(m) min", "\(m) phút") : L("\(m / 60) h", "\(m / 60) giờ")
     }
     static func quietEnd(_ m: Int) -> Date { m == 0 ? BuddyManners.tomorrowMorning(Date()) : Date().addingTimeInterval(Double(m) * 60) }
+    /// How lively it is: what it does unasked (BuddyEnergy.swift).
     static var energy: BuddyEnergy { get { d.string(forKey: "buddy.energy").flatMap(BuddyEnergy.init) ?? .standard } set { d.set(newValue.rawValue, forKey: "buddy.energy") } }
     /// Ports whose server going up or down it mentions.
     static var ports: [Int] {
@@ -1517,7 +1517,6 @@ final class SavedMemory: AgentMemory {
         return nil
     }
 
-    /// False while an answer or a task is under way.
     /// A row's button in Settings › Experimental › AI: use it, sign in to the tool, or set it up in the chat.
     func settings(ai act: String, _ id: String) -> Bool {
         guard let c = Connection.all.first(where: { $0.id == id }) else { return false }
@@ -1533,6 +1532,7 @@ final class SavedMemory: AgentMemory {
         default: return false
         }
     }
+    /// False while an answer or a task is under way.
     func set(model pick: String) -> Bool {
         if let chat { guard chat.free else { return false }; chat.choose(provider: pick) } else { BuddySettings.provider = ChatProviders.find(pick).pick }
         onChange()

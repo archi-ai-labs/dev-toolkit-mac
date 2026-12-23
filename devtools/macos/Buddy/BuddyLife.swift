@@ -385,8 +385,8 @@ import Vision
         workTimer = t
     }
 
-    /// Fed from how long the keyboard and mouse have been still: no permission, nothing read but the time.
     private var night = NightOwl()
+    /// Fed from how long the keyboard and mouse have been still: no permission, nothing read but the time.
     private func checkWork() {
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         // Moping when left alone, and coffee after midnight, are wordless things like a stroll.

@@ -219,7 +219,7 @@ struct ClaudeProvider: ChatProvider {
     }
 }
 
-/// The format OpenRouter and Ollama share.
+/// The OpenAI chat format.
 enum OpenChat {
     static func body(_ model: String, _ turns: [ChatTurn], longest: Int, system: String) -> [String: Any] {
         ["model": model, "max_tokens": longest, "stream": true,

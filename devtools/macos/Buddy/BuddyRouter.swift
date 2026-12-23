@@ -80,8 +80,6 @@ enum BuddyRoute: Equatable {
     case mac([MacQuestion])
 }
 
-/// Without the model's own judgement (no lookups): an order to do something on the Mac, said plainly. Anything unsure is a
-/// question, and a task still only shows a plan to approve. Pure. Tested in Tests/Buddy.
 /// "/focus 40" → 40 minutes, "/focus" → 25, "/focus stop" → stop (0). nil: not understood.
 enum FocusWords {
     static func minutes(_ text: String) -> Int? {
@@ -94,6 +92,8 @@ enum FocusWords {
     }
 }
 
+/// Without the model's own judgement (no lookups): an order to do something on the Mac, said plainly. Anything unsure is a
+/// question, and a task still only shows a plan to approve. Pure. Tested in Tests/Buddy.
 enum BuddyIntent {
     static let verbs = ["mở", "tạo", "đóng", "tắt", "bật", "xoá", "xóa", "di chuyển", "chuyển", "đổi tên", "sắp xếp", "dọn", "gõ", "điền", "gửi", "lưu", "chép", "sao chép", "dán", "thêm", "nén", "giải nén", "cài", "gỡ", "khởi động lại", "chụp",
                         "open", "create", "make", "close", "quit", "turn on", "turn off", "delete", "remove", "move", "rename", "sort", "clean up", "type", "fill", "send", "save", "copy", "paste", "add", "zip", "unzip", "install", "uninstall", "restart", "take a screenshot"]

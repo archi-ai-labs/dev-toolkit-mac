@@ -305,7 +305,6 @@ struct OfflineProvider: ChatProvider {
     func problem(status: Int, body: Data) -> String { "" }
 }
 
-/// The list "AI" picks from: one row a way of connecting, its models one level down.
 /// Dev Buddy' own AI port on this Mac: it holds the keys and lists the models of every source plugged into it.
 struct PortProvider: ChatProvider {
     var model: String?
@@ -347,6 +346,7 @@ struct PortProvider: ChatProvider {
     }
 }
 
+/// The list "AI" picks from: one row a way of connecting, its models one level down.
 struct Connection: Identifiable, Equatable {
     enum Kind: Equatable { case tool(CLITool), port, key, here, server, none }
     let id: String, name: String, kind: Kind

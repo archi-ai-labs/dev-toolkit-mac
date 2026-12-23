@@ -1,13 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// The chat window: takes the keyboard without making Dev Buddy the active app, and stays out of screen captures.
 /// The chat answers the first click, like the buddy's other windows: a button pressed while another app is in front
 /// works at once, instead of only bringing the chat forward.
 final class ChatHost<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// The chat window: takes the keyboard without making Dev Buddy the active app.
 final class ChatPanel: NSPanel {
     static let size = CGSize(width: 420, height: 600)
     init() {

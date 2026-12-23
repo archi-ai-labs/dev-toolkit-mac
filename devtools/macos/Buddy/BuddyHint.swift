@@ -15,8 +15,8 @@ struct BuddyHintKey: PreferenceKey {
     static func reduce(value: inout [BuddyHint], nextValue: () -> [BuddyHint]) { value.append(contentsOf: nextValue()) }
 }
 
-/// Says what an icon or a title is after the pointer rests on it a moment. The system tooltip only shows in the
-/// active window, and the buddy's panels never are one, so each draws its own (`buddyHints()`).
+/// Says what an icon or a title is after the pointer rests on it a moment. Each window draws its own
+/// (`buddyHints()`).
 struct BuddyHinted: ViewModifier {
     let text: String
     @State private var shown = false
