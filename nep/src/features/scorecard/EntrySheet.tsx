@@ -18,7 +18,7 @@ import { isDomainError } from '../../domain/errors';
 import { own } from '../../domain/records';
 import { beforeWake, outOfOrder } from '../../domain/scorecard';
 import type { AnchorRef, AppData, Id, Minute, Rating, ScorecardEntry } from '../../domain/types';
-import { apply, revertUndo, useAppStore } from '../../store/appStore';
+import { apply, useAppStore } from '../../store/appStore';
 import { useData, useLivePlan, useProgress, useSettings, useSortedEntries } from '../../store/selectors';
 import { showToast } from '../../store/uiStore';
 import { Button } from '../../ui/Button';
@@ -27,6 +27,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { Sheet } from '../../ui/Overlay';
 import { ActionRow, ActionRows, PageBack, PageItem, PageItems } from '../../ui/SheetPages';
 import { useStartBreak } from '../break/start';
+import { undoAction } from '../habit/actions';
 import { useStartHabit } from '../wizard/start';
 import { TextCommitField, TimeCommitField } from './CommitFields';
 import styles from './EntrySheet.module.css';
@@ -219,11 +220,7 @@ export function EntrySheet(props: { id: string; onClose: () => void }) {
     }
     setReanchorOpen(false);
     leaveDeleted();
-    showToast({
-      text,
-      // The toast closes itself after the action.
-      actions: [{ label: vi.common.undo, onClick: () => revertUndo(), undo: true }],
-    });
+    showToast({ text, actions: [undoAction()] });
   };
 
   const timeField = (

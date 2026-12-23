@@ -1,5 +1,5 @@
 import type { ActivityIcon } from '../domain/activityIcon';
-import styles from './Icon.module.css';
+import { Drawing } from './Icon';
 
 // The activity icons of the Ngày timeline (SPEC §4 T1): the same pen as Icon, a 24px grid, 2px round
 // strokes and joins, drawn and never filled, one path each. 2026-10-25: drawn so that each still reads
@@ -130,20 +130,8 @@ const PATHS: Record<ActivityIcon, string> = {
 /** An activity icon: inline SVG in currentColor, aria-hidden. Default size 24. */
 export function ActivityGlyph({ name, size = 24 }: { name: ActivityIcon; size?: number }) {
   return (
-    <svg
-      className={styles.icon}
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <Drawing size={size}>
       <path d={PATHS[name]} />
-    </svg>
+    </Drawing>
   );
 }

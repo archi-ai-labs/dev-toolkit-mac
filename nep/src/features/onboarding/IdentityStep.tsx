@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { cleanStatement } from '../../copy/format';
 import { vi } from '../../copy/vi';
 import { archiveIdentity, upsertIdentity } from '../../domain/commands';
 import { foldVi, looksLikeOutcome } from '../../domain/text';
@@ -39,10 +40,6 @@ function initialState(): Initial {
     outcome: saved[0]?.desiredOutcome ?? '',
   };
 }
-
-// People often type the whole sentence; the prefix is already on screen.
-const prefixPattern = new RegExp(`^${vi.common.identityPrefix}\\s+`, 'iu');
-const cleanStatement = (raw: string) => raw.normalize('NFC').trim().replace(prefixPattern, '').trim();
 
 const CHIPS: readonly string[] = vi.onboarding.identity.chips;
 /** A statement and a chip are the same when they read the same without accents or case. */

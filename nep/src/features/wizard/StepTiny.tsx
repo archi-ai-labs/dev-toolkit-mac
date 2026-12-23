@@ -1,13 +1,15 @@
 import { useId, useMemo, useRef } from 'react';
 import { paths, useNav } from '../../app/routes';
+import { clause } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { validateStep } from '../../domain/draft';
 import { suggestTwoMinute } from '../../domain/text';
 import { patchDraft } from '../../store/draftStore';
 import { Button } from '../../ui/Button';
 import { ChipRow, Field, TextInput } from '../../ui/Field';
-import { clause, describedBy, missingText, useDeferredWarning } from './helpers';
+import { describedBy, missingText, useDeferredWarning } from './helpers';
 import { PartsLine, Prompt, WizardScreen, type StepFrame } from './parts';
+import shared from './shared.module.css';
 import s from './Wizard.module.css';
 
 /** W-tiny: the two-minute version, which is the bar logged every day. SPEC §4 W-tiny. */
@@ -24,12 +26,6 @@ export function StepTiny({ frame }: { frame: StepFrame }) {
   const v = validateStep('tiny', draft, data, today);
   const warning = useDeferredWarning(v.warning?.code, inputRef);
   const missing = missingText(v.missing);
-
-  const shrink = () => {
-    warning.hide();
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  };
 
   const onNext = () => {
     if (warning.pass()) frame.next();
@@ -75,14 +71,14 @@ export function StepTiny({ frame }: { frame: StepFrame }) {
           />
         )}
         <Prompt id={warningId} text={warning.visible ? t.warning : null}>
-          <Button variant="text" onClick={shrink}>
+          <Button variant="text" onClick={warning.rewrite}>
             {t.shrink}
           </Button>
           <Button variant="text" onClick={warning.keep}>
             {vi.common.keep}
           </Button>
         </Prompt>
-        {behavior && <p className={s.note}>{t.footnote(behavior)}</p>}
+        {behavior && <p className={shared.note}>{t.footnote(behavior)}</p>}
         <div>
           <Button variant="text" onClick={() => go(paths.aboutCard('hai-phut'))}>
             {t.why}

@@ -369,6 +369,10 @@
   overflow-wrap: anywhere;
 }
 
+.moreOptions {
+  display: grid;
+}
+
 @keyframes reveal {
   from {
     opacity: 0;

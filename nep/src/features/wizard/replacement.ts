@@ -1,8 +1,7 @@
-import { lowerFirst } from '../../copy/sentences';
+import { clause, lowerFirst } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { isLive, replacementNeed } from '../../domain/breakPlan';
 import type { AppData, HabitDraft } from '../../domain/types';
-import { clause } from './helpers';
 
 /** What a replacement-habit draft says about the habit it replaces (SPEC §13.4 hand-off). */
 export interface ReplacementContext {

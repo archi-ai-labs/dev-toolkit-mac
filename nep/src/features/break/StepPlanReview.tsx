@@ -10,6 +10,7 @@ import type { BreakStepFrame } from './BreakWizard';
 import { cueLineOf, validCueId } from './guards';
 import { MoreFields } from './MoreFields';
 import { WhoFields } from './WhoFields';
+import shared from '../wizard/shared.module.css';
 import s from './wizard.module.css';
 
 /** The entry of the newest other live plan, for the pacing note ("one at a time"). */
@@ -35,7 +36,7 @@ export function StepPlanReview({ frame }: { frame: BreakStepFrame }) {
   const missing = validateBreakStep('review', draft).missing ? vi.breakPlan.levers.missing : null;
 
   const footer = (
-    <div className={s.actions}>
+    <div className={shared.actions}>
       <Button missing={missing} onClick={frame.next}>
         {t.start}
       </Button>
@@ -47,7 +48,7 @@ export function StepPlanReview({ frame }: { frame: BreakStepFrame }) {
 
   return (
     <Screen title={t.title(entry.label)} titleSize="question" focusTitle header={frame.header} footer={footer}>
-      <div className={s.card}>
+      <div className={shared.card}>
         {cue && <p className={s.cardLine}>{t.cue(cueLineOf(cue))}</p>}
         <h2 className={s.cardHeading}>{t.tasksHeading}</h2>
         <ul className={s.bullets}>
@@ -77,7 +78,7 @@ export function StepPlanReview({ frame }: { frame: BreakStepFrame }) {
         onUnsatisfying={(unsatisfying) => patchBreakDraft({ unsatisfying })}
       />
 
-      {other && <p className={s.pacing}>{t.pacing(other.label)}</p>}
+      {other && <p className={shared.pacing}>{t.pacing(other.label)}</p>}
     </Screen>
   );
 }

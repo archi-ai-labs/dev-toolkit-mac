@@ -88,6 +88,10 @@ describe('offers', () => {
     expect(r.data.progress.onboardingStep).toBe('done');
   });
 
+  it('drops a decomposed "Tôi là người" too', () => {
+    const r = offer(empty(), { do: 'identity', statement: 'Tôi là người khỏe mạnh'.normalize('NFD') });
+    expect(Object.values(r.data.identities as Record<string, any>)[0].statement).toBe('khỏe mạnh');
+  });
   it('adds a habit to an identity that exists, after an entry that exists', () => {
     const r = offer(demo(), { do: 'new', identity: 'đọc sách', text: 'Đọc 1 câu', after: 'Pha cà phê', where: 'bàn ăn' });
     expect(r.ok).toBe(true);

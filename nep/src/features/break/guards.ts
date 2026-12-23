@@ -1,5 +1,5 @@
 import { paths, type BreakEditPart } from '../../app/routes';
-import { planCueLine } from '../../copy/sentences';
+import { clause, planCueLine } from '../../copy/sentences';
 import { vi } from '../../copy/vi';
 import { BREAK_STEPS } from '../../domain/breakDraft';
 import { canStartPlan, isLive, livePlanFor, planTopic, reviewDue } from '../../domain/breakPlan';
@@ -105,8 +105,7 @@ export function parseStatement(raw: string): { kind?: StatementKind; text: strin
   let text = raw.normalize('NFC').trim();
   const typed = PREFIXES.find(([, re]) => re.test(text));
   if (typed) text = text.replace(typed[1], '');
-  // The lookbehind starts the match only where the run of marks starts: linear on a long inner run.
-  return { kind: typed?.[0], text: text.trim().replace(/(?<![.!?…;,:])[.!?…;,:]+$/u, '').trim() };
+  return { kind: typed?.[0], text: clause(text) };
 }
 
 export const cleanStatementText = (raw: string): string => parseStatement(raw).text;

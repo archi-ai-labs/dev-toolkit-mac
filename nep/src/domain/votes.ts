@@ -1,4 +1,4 @@
-import { sortedEntries } from './scorecard';
+import { dayStacks } from './anchors';
 import { addDays } from './time';
 import type {
   AppData,
@@ -134,37 +134,12 @@ export function strokeJitter(seed: string): { angleDeg: number; lengthScale: num
  *  depth-first by (stackOrder, createdAt). Habits whose chain does not reach an active entry
  *  come last, by createdAt. */
 export function habitsInDayOrder(data: AppData): Habit[] {
-  const live = Object.values(data.habits)
-    .filter((h) => h.lifecycle !== 'retired')
-    .sort((a, b) => a.stackOrder - b.stackOrder || compare(a.createdAt, b.createdAt) || compare(a.id, b.id));
-  const children = new Map<string, Habit[]>();
-  for (const h of live) {
-    const k = `${h.anchor.type}:${h.anchor.id}`;
-    const kids = children.get(k);
-    if (kids) kids.push(h);
-    else children.set(k, [h]);
-  }
-
-  const out: Habit[] = [];
-  const seen = new Set<Id>();
-  for (const e of sortedEntries(data.entries)) {
-    // Depth-first with an explicit stack of sibling lists, like anchors.dayStacks: a chain thousands
-    // deep must not overflow the call stack.
-    const stack: { kids: readonly Habit[]; next: number }[] = [{ kids: children.get(`entry:${e.id}`) ?? [], next: 0 }];
-    for (let top = stack.at(-1); top; top = stack.at(-1)) {
-      const h = top.kids[top.next++];
-      if (!h) {
-        stack.pop();
-        continue;
-      }
-      if (seen.has(h.id)) continue;
-      seen.add(h.id);
-      out.push(h);
-      stack.push({ kids: children.get(`habit:${h.id}`) ?? [], next: 0 });
-    }
-  }
-  for (const h of live.filter((x) => !seen.has(x.id)).sort((a, b) => compare(a.createdAt, b.createdAt))) out.push(h);
-  return out;
+  const out = dayStacks(data).flatMap((d) => d.habits);
+  const shown = new Set(out.map((h) => h.id));
+  const unreached = Object.values(data.habits)
+    .filter((h) => h.lifecycle !== 'retired' && !shown.has(h.id))
+    .sort((a, b) => compare(a.createdAt, b.createdAt) || a.stackOrder - b.stackOrder || compare(a.id, b.id));
+  return [...out, ...unreached];
 }
 
 /** All identities (archived too) by order, with their non-retired habits in timeline order. One pass

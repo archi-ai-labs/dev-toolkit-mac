@@ -20,92 +20,10 @@
   min-inline-size: 0;
 }
 
-.note {
-  font: var(--text-meta);
-  color: var(--color-pencil);
-}
-
-/* Footer: the primary stretches, the text button hugs the left edge. */
-/* Footer contents: the primary, then the text buttons, on one line. */
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-5);
-}
-
-.list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 /* ---------- radios (cue list, identity) ---------- */
 
-.group {
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.legend {
-  padding: 0;
-  margin-block-end: var(--space-1);
-  font: var(--text-section);
-  color: var(--color-ink);
-}
-
 .radioRow {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  inline-size: 100%;
-  min-block-size: 40px;
   padding-block: var(--space-3);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.radioRow:has(.radio:focus-visible) {
-  outline: 2px solid var(--color-violet);
-  outline-offset: 2px;
-}
-
-.radio {
-  /* Visually hidden, still focusable and announced. */
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* 20px ring on the first 24px text line; checked adds a Mực centre and border. */
-.dot {
-  flex: none;
-  display: grid;
-  place-items: center;
-  inline-size: 20px;
-  block-size: 20px;
-  margin-block-start: 2px;
-  border: 2px solid var(--color-pencil);
-  border-radius: var(--radius-full);
-}
-
-.radio:checked + .dot {
-  border-color: var(--color-ink);
-}
-
-.radio:checked + .dot::after {
-  content: '';
-  inline-size: 10px;
-  block-size: 10px;
-  border-radius: var(--radius-full);
-  background: var(--color-ink);
 }
 
 .radioMeta {
@@ -239,15 +157,6 @@
 
 /* ---------- BW-review ---------- */
 
-.card {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-sheet);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-}
-
 .cardLine {
   font: var(--text-body);
   color: var(--color-ink);
@@ -275,47 +184,8 @@
   color: var(--color-ink);
 }
 
-.disclosure {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  inline-size: 100%;
-  min-block-size: 40px;
-  margin-block-start: var(--space-5);
-  border-radius: var(--radius-sm);
-  font: var(--text-body);
-  font-weight: 500;
-  color: var(--color-ink);
-  text-align: start;
-}
-
-.chevron {
-  flex: none;
-  display: grid;
-  color: var(--color-pencil);
-  transform: rotate(90deg);
-  transition: transform var(--dur-expand) var(--ease-out);
-}
-
-.chevronOpen {
-  transform: rotate(-90deg);
-}
-
 .more {
   display: grid;
   gap: var(--space-5);
   padding-block: var(--space-2) var(--space-4);
-}
-
-.pacing {
-  margin-block-start: var(--space-5);
-  font: var(--text-meta);
-  color: var(--color-pencil);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chevron {
-    transition: none;
-  }
 }

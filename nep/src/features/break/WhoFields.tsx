@@ -5,6 +5,8 @@ import type { Id } from '../../domain/types';
 import { useActiveIdentities } from '../../store/selectors';
 import { Segmented } from '../../ui/Field';
 import { PlanText } from './MoreFields';
+import { cx } from '../../ui/cx';
+import shared from '../wizard/shared.module.css';
 import s from './wizard.module.css';
 
 export type StatementKind = 'iAm' | 'iAmNot';
@@ -37,11 +39,11 @@ export function WhoFields(props: {
   return (
     <div className={s.stack}>
       {identities.length > 0 && (
-        <fieldset className={s.group} aria-labelledby={legendId} aria-describedby={hintId}>
-          <legend id={legendId} className={s.legend}>
+        <fieldset className={shared.group} aria-labelledby={legendId} aria-describedby={hintId}>
+          <legend id={legendId} className={shared.legend}>
             {t.whoLabel}
           </legend>
-          <ul className={s.list}>
+          <ul className={shared.list}>
             <li>
               <RadioRow
                 name={name}
@@ -61,7 +63,7 @@ export function WhoFields(props: {
               </li>
             ))}
           </ul>
-          <p id={hintId} className={s.note}>
+          <p id={hintId} className={shared.note}>
             {t.whoHint}
           </p>
         </fieldset>
@@ -90,9 +92,9 @@ export function WhoFields(props: {
 
 export function RadioRow(props: { name: string; label: string; meta?: string; checked: boolean; onSelect: () => void }) {
   return (
-    <label className={s.radioRow}>
-      <input type="radio" className={s.radio} name={props.name} checked={props.checked} onChange={props.onSelect} />
-      <span className={s.dot} aria-hidden="true" />
+    <label className={cx(shared.row, s.radioRow)}>
+      <input type="radio" className={shared.radio} name={props.name} checked={props.checked} onChange={props.onSelect} />
+      <span className={shared.dot} aria-hidden="true" />
       {props.meta && <span className={s.radioMeta}>{props.meta}</span>}
       <span className={s.radioLabel}>{props.label}</span>
     </label>

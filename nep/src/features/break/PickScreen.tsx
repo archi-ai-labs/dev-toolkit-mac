@@ -8,7 +8,7 @@ import type { AppData, BreakPlan, ScorecardEntry } from '../../domain/types';
 import { useData, useSortedEntries } from '../../store/selectors';
 import { EmptyState, RowButton, Screen, StepHeader } from '../../ui/Layout';
 import { useStartBreak } from './start';
-import s from './wizard.module.css';
+import shared from '../wizard/shared.module.css';
 
 /** "{06:32}, ở {phòng ngủ}", leaving out what the entry does not have. */
 function pickSub(e: ScorecardEntry): string | undefined {
@@ -49,7 +49,7 @@ export function PickScreen() {
       {rows.length === 0 ? (
         <EmptyState text={t.pickEmpty} action={{ label: t.pickRate, onClick: () => go(paths.editDayRate) }} />
       ) : (
-        <ul className={s.list}>
+        <ul className={shared.list}>
           {rows.map(({ entry, plan }) => (
             <li key={entry.id}>
               <RowButton

@@ -13,7 +13,7 @@ import { StepHeader } from '../../ui/Layout';
 import { applyReanchorDraft } from './commit';
 import { isWizardStep, wizardRedirect } from './guards';
 import type { StepFrame } from './parts';
-import { reanchorSheet, wizardBase, wizardState } from './start';
+import { leaveWizard, reanchorSheet, wizardBase, wizardState } from './start';
 import { StepAnchor } from './StepAnchor';
 import { StepBehavior } from './StepBehavior';
 import { StepIdentity } from './StepIdentity';
@@ -56,13 +56,9 @@ export function Wizard(props: { step: string }) {
   const reanchor = draft.mode === 'reanchor';
   const habitId = draft.reanchorHabitId;
 
-  /** Leaves the wizard in one move: history pops back to where the wizard was opened, taking every
-   *  step with it, then `land` makes the final navigation. A deep-linked step just lands. */
   const leave = (land: () => void) => {
     leaving.current = true;
-    const base = wizardBase();
-    if (base === undefined) land();
-    else unwind(base, land);
+    leaveWizard(unwind, land);
   };
 
   /** Re-anchoring is one screen over the habit sheet: every way out drops its draft (a create draft
