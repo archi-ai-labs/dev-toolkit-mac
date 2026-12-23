@@ -10,6 +10,7 @@ import {
   QUOTA_TTL_MS,
 } from '../config.js';
 import { writeAtomic } from '../lib/atomic.js';
+import { readSnapshot } from '../lib/snapshot.js';
 
 /**
  * Hạn mức gói thuê bao: % đã dùng của khung 5 giờ, khung 7 ngày, và khung 7 ngày
@@ -137,16 +138,15 @@ export function forecastOf(used, resetsAt, windowMs, now) {
   const frac = elapsedMs / windowMs;
   if (frac < MIN_ELAPSED_FRAC) return { known: false, reason: 'early', elapsedMs, leftMs, frac };
 
-  const perMs = used / elapsedMs;
+  return { known: true, elapsedMs, leftMs, frac, ...projectAt(used, used / elapsedMs, leftMs, now) };
+}
+
+/** Giữ nguyên nhịp `perMs` tới lúc reset thì dừng ở đâu, và cạn lúc nào. */
+function projectAt(used, perMs, leftMs, now) {
   const projected = used + perMs * leftMs;
   // Đã kịch trần thì không còn gì để đoán: cạn NGAY, không phải "sẽ cạn".
   const exhaustInMs = used >= 100 ? 0 : perMs > 0 ? (100 - used) / perMs : null;
-
   return {
-    known: true,
-    elapsedMs,
-    leftMs,
-    frac,
     perHour: perMs * 3600_000,
     projected,
     // So với 100 chứ không với `remaining`: câu hỏi là "nhịp này có đụng trần trước khi
@@ -247,15 +247,9 @@ export function forecastWith(used, resetsAt, windowMs, now, trail) {
   }
   if (paceMs == null) return base;
 
-  const projected = used + perMs * base.leftMs;
-  const exhaustInMs = used >= 100 ? 0 : perMs > 0 ? (100 - used) / perMs : null;
   return {
     ...base,
-    perHour: perMs * 3600_000,
-    projected,
-    willExhaust: projected > 100,
-    exhaustInMs: exhaustInMs != null && exhaustInMs < base.leftMs ? exhaustInMs : null,
-    exhaustAt: exhaustInMs != null && exhaustInMs < base.leftMs ? now + exhaustInMs : null,
+    ...projectAt(used, perMs, base.leftMs, now),
     /** Quãng đã thắng (ms). Vắng mặt = đường cũ thắng — tooltip nói được nguồn con số. */
     paceMs,
   };
@@ -431,15 +425,6 @@ async function fetchFresh(now) {
   }
 }
 
-async function readCache() {
-  try {
-    const snap = JSON.parse(await fs.readFile(QUOTA_API_CACHE, 'utf8'));
-    return typeof snap?.at === 'number' && snap.body ? snap : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Ghi tạm rồi đổi tên: đọc trúng lúc đang ghi thì thấy bản cũ nguyên vẹn, không thấy file dở. */
 async function writeCache(snap) {
   await writeAtomic(QUOTA_API_CACHE, JSON.stringify(snap)).catch(() => {});
@@ -470,7 +455,7 @@ export async function collectQuota({ now = Date.now(), watched = true } = {}) {
   // Nạp lại ảnh chụp trên đĩa sau khi khởi động, TRƯỚC khi xét TTL: không có bước này
   // thì mỗi lần restart là một lượt gọi mới, và mười lần restart trong lúc sửa code là
   // mười lượt gọi dồn vào nhau.
-  if (!memo) memo = await readCache();
+  if (!memo) memo = await readSnapshot(QUOTA_API_CACHE);
   if (memo && now - memo.at < QUOTA_TTL_MS) return { ...parseApiQuota(memo.body, memo.at, now), calls };
 
   // Không bề mặt nào đang BÀY con số này thì không gõ cửa endpoint. Nhịp dựng lại trạng

@@ -34,16 +34,7 @@
 import fs from 'node:fs/promises';
 import { QUOTA_CYCLES_KEEP, QUOTA_LOG } from '../config.js';
 import { writeAtomic } from '../lib/atomic.js';
-
-/**
- * Theo tới ngần này phần cửa sổ thì coi như đỉnh đã chắc.
- *
- * 0,9 chứ không phải 1: nhịp lấy số là 2 phút, nên lượt cuối của một cửa sổ 5 giờ luôn
- * cách mốc reset tới 2 phút (~0,7%), và đòi đúng 1 là đánh dấu MỌI chu kỳ là thiếu. Chừa
- * 10% cũng ôm được cả trường hợp đóng laptop mười lăm phút trước reset — quãng đó gần như
- * chắc chắn không tiêu thêm gì, vì đang không ngồi máy.
- */
-const WATCHED_ENOUGH = 0.9;
+import { WATCHED_ENOUGH, coverageOf } from '../lib/cycles.js';
 
 /**
  * Độ hạt của khoá chu kỳ. Đây là chỗ **bắt buộc**, không phải một sự cẩn thận thêm.
@@ -346,8 +337,6 @@ export function bumpCycles(cycles, q, now = Date.now()) {
   );
 }
 
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-
 /**
  * Chu kỳ ĐÃ CHỐT, kèm phần bỏ phí và độ phủ.
  *
@@ -364,18 +353,13 @@ export function cyclesOf(cycles, now = Date.now()) {
     // AG một tuần là chân trời tụt lại sau `now`, và lúc ấy nó sẽ trưng ra một con số "bỏ
     // phí" cho một chu kỳ chưa từng tồn tại.
     if (c.rolling) continue;
-    // Độ phủ suy từ MỐC THỜI GIAN, không lấy `elapsedFrac` của lượt đọc: `elapsedFrac`
-    // tính theo `now`, nên một chu kỳ chỉ được nhìn mười phút đầu vẫn ra 1 sau khi nó đã
-    // trôi qua — tức là tự nhận đã theo trọn, đúng ngược sự thật.
-    const watchedTo = c.windowMs ? clamp01((c.windowMs - (c.resetsAt - c.lastAt)) / c.windowMs) : null;
     rows.push({
       kind: c.kind,
       resetsAt: c.resetsAt,
       used: c.peak,
       waste: 100 - c.peak,
       samples: c.samples,
-      watchedTo,
-      partial: watchedTo == null || watchedTo < WATCHED_ENOUGH,
+      ...coverageOf(c),
     });
   }
   rows.sort((a, b) => a.resetsAt - b.resetsAt);

@@ -60,14 +60,6 @@ export function parseClaudeTier(raw) {
   return { label, raw: s };
 }
 
-/**
- * Bậc gói Claude, từ `~/.claude.json`.
- *
- * `userRateLimitTier` thắng `organizationRateLimitTier` khi có: tài khoản trong tổ chức
- * có thể được cấp bậc riêng đè lên bậc chung. Trên máy này `userRateLimitTier` là `null`
- * và bậc thật nằm ở trường tổ chức — nên thứ tự này KHÔNG kiểm tra được bằng dữ liệu ở
- * đây, nó đến từ nghĩa của hai cái tên. Đọc phòng thủ: hỏng thì trả `null`, không ném.
- */
 /** Danh tính tối thiểu để nhận ra tài khoản: email, tên tổ chức. Chuỗi rỗng là `null`. */
 export function accountOf(acc) {
   const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -76,6 +68,14 @@ export function accountOf(acc) {
   return { email, org: str(acc?.organizationName), orgType: str(acc?.organizationType) };
 }
 
+/**
+ * Bậc gói Claude, từ `~/.claude.json`.
+ *
+ * `userRateLimitTier` thắng `organizationRateLimitTier` khi có: tài khoản trong tổ chức
+ * có thể được cấp bậc riêng đè lên bậc chung. Trên máy này `userRateLimitTier` là `null`
+ * và bậc thật nằm ở trường tổ chức — nên thứ tự này KHÔNG kiểm tra được bằng dữ liệu ở
+ * đây, nó đến từ nghĩa của hai cái tên. Đọc phòng thủ: hỏng thì trả `null`, không ném.
+ */
 export async function collectClaudePlan() {
   let acc;
   try {

@@ -33,14 +33,26 @@
 export const usdPerWeek = (usdMonth) => (usdMonth * 12 * 7) / 365.25;
 
 /**
- * Theo tới ngần này phần cửa sổ thì đỉnh coi như chắc — TRÙNG trị với `quotalog.js`
- * (hai chỗ nhắc tên nhau). Đỉnh ghi được là cận DƯỚI: đóng máy giữa chu kỳ thì phần
+ * Theo tới ngần này phần cửa sổ thì đỉnh coi như chắc. 0,9 chứ không phải 1:
+ * nhịp lấy số là 2 phút, nên lượt cuối của một cửa sổ 5 giờ luôn cách mốc reset tới 2 phút,
+ * và đòi đúng 1 là đánh dấu MỌI chu kỳ là thiếu. Chừa 10% cũng ôm được ca đóng laptop mười
+ * lăm phút trước reset, quãng gần như chắc chắn không tiêu thêm gì. Đỉnh ghi được là cận DƯỚI: đóng máy giữa chu kỳ thì phần
  * sau không ai nhìn, và "bỏ phí" suy từ đỉnh hụt là cận TRÊN — tô tiền lên nó là vẽ
  * ra một khoản lỗ không có gì bảo đảm. Chu kỳ thiếu vẫn hiện, nhưng không mang tiền.
  */
-const WATCHED_ENOUGH = 0.9;
+export const WATCHED_ENOUGH = 0.9;
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+/**
+ * Độ phủ của một chu kỳ đã chốt. Suy từ MỐC THỜI GIAN, không lấy `elapsedFrac` của lượt đọc:
+ * nó tính theo `now`, nên một chu kỳ chỉ được nhìn mười phút đầu vẫn ra 1 sau khi đã trôi
+ * qua — tức là tự nhận đã theo trọn, đúng ngược sự thật.
+ */
+export function coverageOf(c) {
+  const watchedTo = c.windowMs ? clamp01((c.windowMs - (c.resetsAt - c.lastAt)) / c.windowMs) : null;
+  return { watchedTo, partial: watchedTo == null || watchedTo < WATCHED_ENOUGH };
+}
 
 /**
  * Chu kỳ ĐÃ ĐÓNG của một sổ, lọc theo kind, cũ → mới.
@@ -57,13 +69,10 @@ export function foldCycles(map, kinds, now = Date.now()) {
     // Cùng luật với `cyclesOf`: cửa sổ lăn không bao giờ chốt nên không có chu kỳ để kể.
     // Xem khối "Cửa sổ LĂN" trong `collect/quotalog.js`.
     if (c.rolling) continue;
-    // Cùng phép suy với `cyclesOf`: độ phủ đo từ MỐC THỜI GIAN, không tin `elapsedFrac`
-    // của lượt đọc — chu kỳ chỉ được nhìn mười phút đầu vẫn phải khai là theo hụt.
-    const watchedTo = c.windowMs ? clamp01((c.windowMs - (c.resetsAt - c.lastAt)) / c.windowMs) : null;
     // Vệt mẫu ở lại sổ — nó là đầu vào của dự phóng, không phải dữ liệu của màn Nhìn lại,
     // và mấy hàng này đi thẳng vào payload SSE (bài học `usage.inSig`, 118 KB).
     const { trail, ...bare } = c;
-    rows.push({ ...bare, watchedTo, partial: watchedTo == null || watchedTo < WATCHED_ENOUGH });
+    rows.push({ ...bare, ...coverageOf(c) });
   }
   return rows.sort((a, b) => a.resetsAt - b.resetsAt);
 }
