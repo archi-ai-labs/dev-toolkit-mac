@@ -368,7 +368,7 @@ final class FormSheet: NSWindow, PopupWindow, NSTextFieldDelegate, NSTextViewDel
         let text = clipboard()
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return mark([.value: FormRules.clipboardHint], .bad) }
         clear(.value)
-        draft.pasted = text; draft.typed = ""
+        draft.pasted = text; draft.typed = ""; draft.whole = false
         if let t = long?.text {
             t.insertText(text, replacementRange: NSRange(location: 0, length: (t.string as NSString).length))   // ⌘Z brings the old text back
             draft.pasted = text

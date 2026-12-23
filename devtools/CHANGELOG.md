@@ -32,6 +32,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the prompt itself. **Copy prompt** gives the whole text for any AI. Four are there to start with: a project coordinator, a security
   reviewer (holes an attacker could really use, fixed at the least cost to users), a performance engineer (measures
   first, then proposes what shortens the response time) and a duplicate code reviewer (repeated code and useless comments).
+- **Save as public key** in the clipboard History (or press P): the Vault's public form opens with the copied item filled in, so only
+  a name is left to type. The item stays in the history.
 - Public items in the Vault take long text: the box has many lines, and a long value opens in full.
 - **Overview shows the day as a scene**: what needs you first, and today's habits along the sun's path.
   Every tile now has its own small picture beside the number, and the chip's temperature is easy to read.
@@ -42,6 +44,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The clipboard History has fewer buttons under an item: Copy, Save as public key and Delete, none of them cut off any more. The keys are
+  shown under the list; ↩, a double-click and 1–9 still paste.
 - **Habits: times and names are easier to read.** The hour leads each row in large figures, the next habit stands out, and
   the time now is written at the end of the dial's hand. With more than eight habits each takes one line, and earlier,
   later, done and skipped ones fold behind a line that says how many. Three or more in one hour become a number on the

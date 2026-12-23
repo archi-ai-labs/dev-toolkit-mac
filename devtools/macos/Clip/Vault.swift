@@ -210,6 +210,8 @@ final class VaultController {
     var onChange: () -> Void = {}
     /// One-line result for the page's toast.
     var onNotice: (String) -> Void = { _ in }
+    /// An item of the clipboard history was saved under this name: the page says so, with a way to see it.
+    var onKept: (String) -> Void = { _ in }
 
     init(clip: ClipController) { self.clip = clip }
 
@@ -233,6 +235,7 @@ final class VaultController {
     func handle(_ body: [String: Any]) {
         if let name = body["copy"] as? String { copy(name, paste: false, source: "page") }
         else if let name = body["star"] as? String { VaultFavorites.toggle(name); onChange() }
+        else if body["add"] as? String == "public", let text = body["value"] as? String { add(isPublic: true, kept: text) }
         else if body["add"] != nil { add(isPublic: body["add"] as? String == "public") }
         else if let name = body["edit"] as? String { PublicVault.find(name) != nil ? editPublic(name) : edit(name) }
         else if let name = body["remove"] as? String { PublicVault.find(name) != nil ? removePublic(name) : remove(name) }
@@ -312,7 +315,7 @@ final class VaultController {
     }
 
     /// Saves to the public side, after the questions that keep secrets out of the open.
-    private func storePublic(_ name: String, _ value: String, _ note: String, replacing: Bool) -> FormVerdict {
+    private func storePublic(_ name: String, _ value: String, _ note: String, replacing: Bool, kept: Bool = false) -> FormVerdict {
         if !replacing, PublicVault.find(name) != nil,
            !confirm(L("\(name) is already in the Vault", "\(name) đã có trong Két"), L("Saving replaces the old value.", "Lưu sẽ thay giá trị cũ."), button: L("Replace value", "Thay giá trị")) {
             return .stay
@@ -324,9 +327,10 @@ final class VaultController {
         guard PublicVault.upsert(PublicEntry(name: name, value: value, note: note, modified: Date().timeIntervalSince1970)) else {
             return .wrong([.form: L("Couldn't write \(PublicVault.fileURL.path).", "Không ghi được file \(PublicVault.fileURL.path).")])
         }
-        clip.forgetCopied(value)
+        // Saved from the history: nothing secret to forget, so it stays there and on the clipboard.
+        if !kept { clip.forgetCopied(value) }
         onChange()
-        onNotice(L("Saved \(name).", "Đã lưu \(name)."))
+        kept ? onKept(name) : onNotice(L("Saved \(name).", "Đã lưu \(name)."))
         return .done
     }
 
@@ -366,16 +370,17 @@ final class VaultController {
 
     // MARK: Add, replace, delete
 
-    private func add(isPublic: Bool = false) {
+    /// `kept`: the text of a clipboard history item, for the public side.
+    private func add(isPublic: Bool = false, kept: String? = nil) {
         // Secret and Public are separate types: the tab the form was opened from decides which, and an entry stays on its side.
         let spec = FormSpec(kind: isPublic ? .open : .secret)
         var replace = false
-        let filled = FormSheet.ask(spec) { [self] d in
+        let filled = FormSheet.ask(spec, kept.map(FormDraft.kept) ?? FormDraft()) { [self] d in
             let secrets = Set(VaultStore.catalogSnapshot().map(\.name)), open = Set(PublicVault.all().map(\.name))
             let wrong = FormRules.wrong(d, spec, secrets: secrets, open: open)
             guard wrong.isEmpty, let value = d.value else { return .wrong(wrong) }
             let name = VaultName.normalize(d.name)
-            if isPublic { return storePublic(name, value, d.cleanNote, replacing: false) }
+            if isPublic { return storePublic(name, value, d.cleanNote, replacing: false, kept: kept != nil) }
             replace = known(name)
             if replace {
                 return confirm(L("\(name) is already in the Vault", "\(name) đã có trong Két"), L("Saving replaces the old value, and the old value is lost for good.", "Lưu sẽ thay giá trị cũ, và giá trị cũ mất hẳn."), button: L("Replace value", "Thay giá trị")) ? .done : .stay
@@ -453,7 +458,8 @@ final class VaultController {
     }
 }
 
-/// Page → app for the Két tab: "list" → entries; {copy|edit|remove: name}, {add: true} → entries now,
+/// Page → app for the Két tab: "list" → entries; {copy|edit|remove: name}, {add: true},
+/// {add: "public", value: text of a history item} → entries now,
 /// the action finishes later (dialogs, unlock) and the page is told through onChange / onNotice.
 final class VaultBridge: NSObject, WKScriptMessageHandlerWithReply {
     let vault: VaultController

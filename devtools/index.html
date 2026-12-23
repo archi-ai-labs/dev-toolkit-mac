@@ -248,6 +248,7 @@ body[data-tab=sys] #sys,body[data-tab=ports] #ports,body[data-tab=health] #healt
 /* ---------- Clip (clipboard stack, history from the app, RAM only) ----------
    Two panes that fit the 600 px panel: a compact list (only it scrolls) and the chosen clip in full. */
 body[data-tab=clip] #clip{display:flex}
+#clip{position:relative}
 #clip,#vault{height:100%;flex-direction:column;gap:10px;padding:16px 20px 14px;box-sizing:border-box}
 .clip-head{display:flex;align-items:center;gap:8px}.clip-head .sp{flex:1}
 .clip-head h1{display:flex;align-items:center;gap:8px;margin:0;font-size:18px;font-weight:650;letter-spacing:-.015em}
@@ -283,10 +284,17 @@ body[data-tab=clip] #clip{display:flex}
 .clip-pv pre{flex:1;min-height:0;margin:0;padding:12px 14px;overflow:auto;overscroll-behavior:contain;font:12.5px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;tab-size:4}
 .clip-pv-a{display:flex;align-items:center;gap:6px;padding:9px 12px;border-top:1px solid var(--rule)}
 .clip-pv-a .sp{flex:1}
-.clip-pv-a kbd,.clip-foot kbd{font:600 10.5px var(--mono);padding:0 4px;border-radius:4px;border:1px solid var(--line);color:var(--mute)}
-.clip-pv-a .keys{font-size:11.5px;color:var(--mute);white-space:nowrap}
-.clip-pv{container-type:inline-size}
-@container (max-width:440px){.clip-pv-a .keys{display:none}}
+.clip-keys kbd,.clip-foot kbd{font:600 10.5px var(--mono);padding:0 4px;border-radius:4px;border:1px solid var(--line);color:var(--mute)}
+/* The list and its keys share one frame, so the keys' line and the preview's buttons end the two panes at the same height. */
+.clip-box{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:11px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.clip-box .clip-list{border:0;border-radius:0;background:none}
+.clip-keys{flex:none;display:flex;align-items:center;gap:14px;min-height:43px;padding:0 14px;border-top:1px solid var(--rule);font-size:12px;color:var(--mute);white-space:nowrap}
+.clip-keys kbd+kbd{margin-left:2px}
+.clip-body.empty .clip-keys{display:none}
+/* Said after an item is saved as a public key, over the preview: it can be opened from here. */
+#clipSaved{position:absolute;right:32px;bottom:72px;z-index:2;display:flex;align-items:center;gap:8px;max-width:436px;padding:7px 8px 7px 14px;border-radius:99px;background:var(--pop,var(--surface));border:1px solid var(--line);box-shadow:0 8px 24px -10px #0007}
+#clipSaved>.i{color:var(--ok)}#clipSaved>.btn{flex:none}
+#clipSaved>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .clip-pv-empty{flex:1;display:grid;place-items:center;padding:20px;text-align:center;color:var(--mute);font-size:12.5px}
 .clip-foot{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--mute)}
 .clip-foot .chk{display:flex;align-items:center;gap:6px;color:var(--ink);cursor:pointer}
@@ -1717,7 +1725,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   /* Every page inside, drawn one way (DESIGN.md, 22/12): ink headers with no pattern, borderless cards at one corner and
      one edge, one kind of title, tab bar and empty box. Colour only says a state. */
   & .tool>h2>.chip, & .card[data-lv=ok]::before {display:none}
-  & :is(.tool,.card,.set-block,.nt-list,.nt-tip,.nt-grid,.nt-empty,.nt-tile,.ports-list,.dev-out,.clip-list,.clip-pv,.vault-list,.ai-scene-box) {border:0;border-radius:var(--r-card)}
+  & :is(.tool,.card,.set-block,.nt-list,.nt-tip,.nt-grid,.nt-empty,.nt-tile,.ports-list,.dev-out,.clip-box,.clip-pv,.vault-list,.ai-scene-box) {border:0;border-radius:var(--r-card)}
   & .ai-node {border-color:transparent;padding:10px 12px}
   & .ai-node.sel {border-color:var(--acc)}
   & .ai-node[data-plugged="0"] {border-color:var(--line)}
@@ -2327,10 +2335,12 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <div class="clip-body">
     <div class="clip-side">
       <input class="inp clip-q" id="clipQ" type="search" placeholder="e.g. https, @gmail.com" aria-label="Filter copied items" autocomplete="off" spellcheck="false">
-      <ol class="clip-list" id="clipList" role="listbox" aria-label="Copied items, newest first"></ol>
+      <div class="clip-box"><ol class="clip-list" id="clipList" role="listbox" aria-label="Copied items, newest first"></ol>
+        <div class="clip-keys" id="clipKeys" data-no-tr></div></div>
     </div>
     <section class="clip-pv" id="clipPv" aria-label="Content of the selected item"></section>
   </div>
+  <p id="clipSaved" role="status" data-no-tr hidden></p>
 </main>
 <main id="vault" class="view page">
   <section class="hero pg" id="h-vault"><div class="hero-top"><button class="btn sm pri" id="vaultAdd" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add…</button></div><h1><b>Vault</b> · <span data-hl>Stored</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
@@ -3787,8 +3797,8 @@ function setTab(t) {
 
 /* ================= Clip (clipboard stack) =================
    The history lives in the app's RAM. The page asks for it only while the Clip tab is open and keeps no copy
-   in storage. Clicking a row shows it in full on the right; ↩, double-click, the main button or 1–9 close the panel
-   and paste it into the app you were typing in (copy it only, without Accessibility). */
+   in storage. Clicking a row shows it in full on the right; ↩, double-click or 1–9 close the panel and paste it into
+   the app you were typing in (copy it only, without Accessibility). The buttons copy it, save it as a public key, delete it. */
 const clipBridge = () => window.webkit?.messageHandlers?.cliphist;
 /* A shortcut as keycaps: "⌘⇧V" → ⌘ ⇧ V, "⌃⇧T T" → ⌃ ⇧ T  T (a space separates presses). */
 const kbdKeys = sc => String(sc || '').trim().split(/\s+/).map(ch => (ch.match(/[⌘⇧⌃⌥]|[^⌘⇧⌃⌥]+/g) || []).map(k => `<kbd>${esc(k)}</kbd>`).join('')).join(' ');
@@ -3833,6 +3843,7 @@ function clipPaint() {
   $('#clipWarn').innerHTML = warn.map(w => `<div class="clip-warn">${w}</div>`).join('');
   clipRail(st);
   const paste = st.autoPaste && !st.needsAccessibility;
+  $('#clipKeys').innerHTML = `<span><kbd>↑</kbd><kbd>↓</kbd> ${L('select', 'chọn')}</span><span><kbd>↩</kbd> ${paste ? L('paste', 'dán') : L('copy', 'chép')}</span>`;
   $('#clipList').innerHTML = items.length ? items.map(c => `<li role="presentation"><button class="clip-row" type="button" role="option" id="clipR${c.i}" data-i="${c.i}" aria-selected="${c.i === clipSel}" tabindex="${c.i === clipSel ? 0 : -1}">
       <span class="no">${c.n <= 9 ? c.n : ''}</span><span class="kd" title="${esc(c.kind)}">${clipKindMark(c)}</span>
       <span class="tx"><span class="t1">${esc(clipFirstLine(c.text))}</span><span class="t2">${esc(c.sub)}</span></span></button></li>`).join('')
@@ -3844,10 +3855,10 @@ function clipPaint() {
   $('#clipPv').innerHTML = c ? `<div class="clip-pv-h"><span class="kd">${clipKindMark(c)}${esc(c.kind)}</span>
       <span>${L(`${c.text.length.toLocaleString(LOC)} ${plural(c.text.length, 'character')} · ${clipWords(c.text).toLocaleString(LOC)} ${plural(clipWords(c.text), 'word')}${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} lines` : ''}`, `${c.text.length.toLocaleString(LOC)} ký tự · ${clipWords(c.text).toLocaleString(LOC)} từ${clipLines(c.text) > 1 ? ` · ${clipLines(c.text)} dòng` : ''}`)}</span><span class="sp"></span><span>${c.n === 1 ? L('Newest', 'Mới nhất') : L(`#${c.n} from the top`, `Thứ ${c.n} từ trên`)}</span></div>
     <pre tabindex="0" aria-label="${L('Full text', 'Toàn văn')}">${esc(c.text.length > 20000 ? c.text.slice(0, 20000) + '\n…' : c.text)}</pre>
-    <div class="clip-pv-a"><button class="btn sm pri" type="button" data-act="pick"><svg class="i" aria-hidden="true"><use href="#i-paste"/></svg>${paste ? L('Paste into your app', 'Dán vào app đang gõ') : L('Copy', 'Chép lại')}</button>
-      ${paste ? '<button class="btn sm" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>' + L('Copy only', 'Chỉ chép') + '</button>' : ''}
-      <span class="sp"></span><span class="keys"><kbd>↑</kbd><kbd>↓</kbd> ${L('select', 'chọn')} · <kbd>↩</kbd> ${paste ? L('paste', 'dán') : L('copy', 'chép')}</span>
-      <button class="btn sm" type="button" data-act="del" aria-label="${L('Delete this item from history', 'Xoá mục này khỏi lịch sử')}"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg>${L('Delete', 'Xoá')}</button></div>`
+    <div class="clip-pv-a"><button class="btn sm pri" type="button" data-act="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy', 'Chép')}</button>
+      <button class="btn sm" type="button" data-act="keep" title="${L('Keep it on the Public side of the Vault (P)', 'Cất vào Két, phần công khai (P)')}"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>${L('Save as public key…', 'Lưu public key…')}</button>
+      <span class="sp"></span>
+      <button class="btn sm icon-only" type="button" data-act="del" aria-label="${L('Delete this item from history', 'Xoá mục này khỏi lịch sử')}" title="${L('Delete', 'Xoá')}"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></div>`
     : `<div class="clip-pv-empty">${L('Pick an item on the left to see its full text.', 'Chọn một mục bên trái để xem toàn văn.')}</div>`;
   // No items yet: one how-to block across the page, no filter box and no empty preview beside it.
   $('#clip .clip-body').classList.toggle('empty', !st.items.length);
@@ -3911,10 +3922,31 @@ $('#clipList').addEventListener('dblclick', e => { const b = e.target.closest('.
 $('#clipPv').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const t = clipText(clipSel); if (t == null) return;
-  if (b.dataset.act === 'pick') clipSend({ pick: t });
+  if (b.dataset.act === 'keep') clipKeep(t);
   else if (b.dataset.act === 'copy') { clipSend({ copy: t }); toast(L('Copied', 'Đã chép')) }
   else if (b.dataset.act === 'del') clipSend({ remove: t });
 });
+/* Saves an item to the Vault's Public side. The app gets the text itself, not its place in the list, which may shift
+   meanwhile, and opens the usual form with the value filled in: only a name is left to type. */
+const clipKeep = text => { $('#clipSaved').hidden = true; vaultSend({ add: 'public', value: text }) };
+let clipSavedT = 0;
+/* From the app, once the form has saved. The item stays in the history. */
+window.clipSaved = name => {
+  if (document.body.dataset.tab !== 'clip') return toast(L(`Saved ${name}.`, `Đã lưu ${name}.`));
+  const p = $('#clipSaved'), hide = () => { p.hidden = true }, wait = () => { clearTimeout(clipSavedT); clipSavedT = setTimeout(hide, 8000) };
+  p.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span title="${esc(name)}">${L('Saved', 'Đã lưu')} <b>${esc(name)}</b></span><button type="button" class="btn sm">${L('See in Vault', 'Xem trong Két')}</button>`;
+  p.hidden = false; wait();
+  p.onmouseenter = p.onfocusin = () => clearTimeout(clipSavedT);
+  p.onmouseleave = p.onfocusout = wait;
+  p.querySelector('button').onclick = async () => {
+    clearTimeout(clipSavedT); hide();
+    vaultSideSet('public'); goTab('vault');
+    await vaultLoad();
+    const row = $(`#vaultList [data-name="${CSS.escape(name)}"]`);
+    row?.scrollIntoView({ block: 'nearest' });
+    row?.querySelector('[data-act=copy]').focus({ preventScroll: true });
+  };
+};
 $('#clipWarn').addEventListener('click', e => { if (e.target.closest('[data-clip=grant]')) clipSend({ grant: true }) });
 $('#clipQ').oninput = clipPaint;
 $('#clipQ').addEventListener('keydown', e => {
@@ -4041,12 +4073,13 @@ $('#clipClear').onclick = () => {
     run: () => clipSend({ clear: true }),
   });
 };
-/* ↑↓ choose, ↩ pastes the chosen clip, 1–9 paste straight away, Delete removes, / jumps to the filter. */
+/* ↑↓ choose, ↩ pastes the chosen clip, 1–9 paste straight away, P saves it as a public key, Delete removes, / jumps to the filter. */
 document.addEventListener('keydown', e => {
   if (document.body.dataset.tab !== 'clip' || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
   if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !document.activeElement?.closest('#clipPv')) { e.preventDefault(); clipMove(e.key === 'ArrowDown' ? 1 : -1) }
   else if (e.key === 'Enter' && document.activeElement?.closest('#clipList') && clipText(clipSel) != null) { e.preventDefault(); clipSend({ pick: clipText(clipSel) }) }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement?.closest('#clipList') && clipText(clipSel) != null) { e.preventDefault(); clipSend({ remove: clipText(clipSel) }) }
+  else if (e.key.toLowerCase() === 'p' && !e.repeat && !$('#clipPv .clip-pv-empty') && clipText(clipSel) != null) { e.preventDefault(); clipKeep(clipText(clipSel)) }
   else if (e.key === '/') { e.preventDefault(); $('#clipQ').focus() }
   else if (/^[1-9]$/.test(e.key) && clipState?.items[+e.key - 1]) { e.preventDefault(); clipSend({ pick: clipState.items[+e.key - 1].text }) }
 });

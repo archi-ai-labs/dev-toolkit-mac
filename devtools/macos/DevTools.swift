@@ -472,6 +472,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             guard let json = jsLiteral([text]) else { return }
             self?.web.evaluateJavaScript("window.toast && toast(\(json)[0])")
         }
+        vault.onKept = { [weak self] name in
+            guard let json = jsLiteral([name]) else { return }
+            self?.web.evaluateJavaScript("window.clipSaved && clipSaved(\(json)[0])")
+        }
         ucc.addScriptMessageHandler(VaultBridge(vault), contentWorld: .page, name: "vault")
         clipController.onVaultUse = { [weak vault] name, paste in vault?.copy(name, paste: paste, source: "bezel") }
         clipController.onVaultValue = { [weak vault] name, done in

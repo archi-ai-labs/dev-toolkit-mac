@@ -45,6 +45,9 @@ func rules() {
     check(FormDraft(typed: "  abc \n").value == "abc", "typed: trimmed")
     check(FormDraft(pasted: "\n  a\n  b \n").value == "  a\n  b ", "pasted: line breaks and spaces inside kept")
     check(FormDraft(typed: "", pasted: "  \n ").value == nil, "a blank clipboard is no value")
+    check(FormDraft.kept("\n  a\r\n\n b \n\n").value == "\n  a\r\n\n b \n\n", "from the history: letter for letter, ends too")
+    check(FormDraft.kept(" \n ").value == nil, "a blank history item is no value")
+    check(FormRules.missing(.kept("x"), FormSpec(kind: .open)) == [.name], "from the history: only the name is missing")
 
     check(FormRules.wrong(FormDraft(name: "github token", typed: "x"), add).isEmpty, "a name is put in shape")
     check(FormRules.wrong(FormDraft(name: "9X", typed: "x"), add)[.name]?.contains("số") == true, "a bad name says why")
@@ -128,6 +131,20 @@ func rules() {
     f.takeClipboard()
     check(f.long?.text.string == "a\n\nb\n" && f.draft.value == "a\n\nb", "public: the clipboard replaces it")
 
+    // From the clipboard history: the value is there, the name has the keyboard, and saving sends it untouched.
+    let item = "\nline 1\r\n\tline 2 \n\n"
+    f = make(FormSpec(kind: .open), .kept(item))
+    f.focusFirst()
+    check((f.firstResponder as? NSView)?.isDescendant(of: f.nameField) == true, "history: the cursor is in the name")
+    check(f.save.toolTip == "Còn thiếu: tên", "history: only the name is asked for")
+    type(f, f.nameField, "review prompt"); type(f, f.noteField, "n")
+    answer = .stay
+    f.submit()
+    check(asked.count == 1 && asked[0].value == item, "history: saved letter for letter")
+    f.clipboard = { "b\n" }
+    f.takeClipboard()
+    check(f.draft.value == "b", "history: Paste replaces it by the usual rule")
+
     f = make(FormSpec(kind: .apiKey))
     check(f.nameRow == nil && f.noteRow == nil && f.chips == nil, "API key: one field")
 
@@ -160,7 +177,7 @@ func rules() {
         (FormSpec(kind: .secret), FormDraft(name: "github token", note: L("sample note", "ghi chú mẫu"), kinds: [.token, .apiKey], typed: "sample-value"), { $0.focus(.note) }),
         (FormSpec(kind: .secret), FormDraft(name: "9 token"), { $0.submit(); $0.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification, object: $0.nameField)); $0.focus(.value) }),
         (FormSpec(kind: .secret, editing: "PRODUCTION_PAYMENT_GATEWAY_WEBHOOK_SIGNING_PRIVATE_KEY_2026_EU"), FormDraft(note: "note", kinds: [.privateKey], pasted: "a\nb\nc\nd"), { $0.focus(.value) }),
-        (FormSpec(kind: .open), FormDraft(), { $0.focus(.value) }),
+        (FormSpec(kind: .open), .kept("TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"), { $0.focusFirst() }),
         (FormSpec(kind: .open, editing: "REVIEW_PROMPT"), FormDraft(note: "prompt", typed: long), { $0.submit() }),
         (FormSpec(kind: .apiKey), FormDraft(), { $0.submit() }),
         (FormSpec(kind: .apiKey), FormDraft(typed: "sk-ant sample"), { $0.submit() }),

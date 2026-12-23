@@ -15,10 +15,15 @@ struct FormDraft {
     /// Taken from the clipboard and not touched since: kept letter for letter, with its line breaks and outer spaces,
     /// which a hidden field would drop.
     var pasted: String?
+    /// Filled in from the clipboard history: line breaks at its ends are kept too.
+    var whole = false
+
+    /// The public form for an item of the clipboard history: only a name is left to type.
+    static func kept(_ text: String) -> FormDraft { FormDraft(pasted: text, whole: true) }
 
     /// The value to save; nil when there is none.
     var value: String? {
-        let v = pasted?.trimmingCharacters(in: .newlines) ?? typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let v = pasted.map { whole ? $0 : $0.trimmingCharacters(in: .newlines) } ?? typed.trimmingCharacters(in: .whitespacesAndNewlines)
         return v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : v
     }
     var cleanNote: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
