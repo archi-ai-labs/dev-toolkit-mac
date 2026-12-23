@@ -49,7 +49,7 @@ final class BezelController: NSObject, NSWindowDelegate {
     private let vaultBox = NSView()
     private let vaultTitle = NSTextField(labelWithString: "")
     private let vaultScroll = NSScrollView()
-    private let vaultDoc = FlippedDoc()
+    private let vaultDoc = FlippedView()
     private let emptyLabel = NSTextField(wrappingLabelWithString: "")
 
     private var index = 0
@@ -578,11 +578,6 @@ final class BezelController: NSObject, NSWindowDelegate {
     func windowDidResize(_ notification: Notification) {
         layoutVaultRows()
     }
-}
-
-/// Document view whose top is y = 0, so the first Vault row sits under the title.
-private final class FlippedDoc: NSView {
-    override var isFlipped: Bool { true }
 }
 
 /// The bottom strip. mouseDown opens the Vault; the pointer on it is reported so a key release does not paste.

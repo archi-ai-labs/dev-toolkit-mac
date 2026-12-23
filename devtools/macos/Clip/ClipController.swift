@@ -2,10 +2,10 @@ import AppKit
 import Carbon.HIToolbox
 import WebKit
 
-/// Clipboard stack (merged from ClipStack): ⌘⇧V bezel, quick EN → VI translation (⌃⇧T twice),
-/// and the Clip tab of the popover (ClipBridge below gives the page the history only when it asks).
+/// Clipboard stack (merged from ClipStack): ⌘⇧V bezel, quick translation (⌃⇧T twice),
+/// and the Clip tab of the popover (ClipHistoryBridge below gives the page the history only when it asks).
 ///
-/// History lives only in RAM, is never written to disk and is never handed to the web page.
+/// History lives only in RAM and is never written to disk.
 /// Since the merge it shares a process with Dev Buddy (which has network access): the old
 /// sandbox guarantee no longer applies, so the code itself must never send `store` anywhere.
 @MainActor
@@ -54,8 +54,8 @@ final class ClipController: NSObject {
     private var isTranslating = false
     private lazy var grabber = SelectionGrabber(watcher: watcher)
     private let appleTranslator = AppleTranslator()
-    private let haikuClient = HaikuClient()
-    private let openRouterClient = OpenRouterClient()
+    private let haikuClient = PortClient(provider: AiProxyAPI.claudeProvider, model: HaikuAPI.model)
+    private let openRouterClient = PortClient(provider: AiProxyAPI.openRouterProvider, model: OpenRouterAPI.model)
     /// One result per model for this sentence and this language pair. Switching back does not translate again.
     private var tabCache: [TranslateEngine: (source: String, pair: String, text: String, terms: [HaikuAPI.Term])] = [:]
     private let translatePanel = TranslatePanel()
@@ -423,10 +423,10 @@ final class ClipController: NSObject {
         return nil
     }
 
-    /// Translates `source` with every model that is on, into the chosen target language.
-    /// A model already filled for this sentence and this pair is shown again.
     private var translateGeneration = 0
 
+    /// Translates `source` with every model that is on, into the chosen target language.
+    /// A model already filled for this sentence and this pair is shown again.
     private func translate(_ source: String) async {
         translateGeneration += 1
         let generation = translateGeneration
@@ -537,7 +537,6 @@ final class ClipController: NSObject {
     }
     @objc private func grantAccessibility() { Permissions.request(.accessibility) }
     @objc private func toggleClearOnLock() { clearOnLock.toggle() }
-    @objc private func clearAll() { store.clear() }
 
     /// A Vault item wins over a key typed into the Keychain. Both are kept after the first read.
     private func cloudKey(engine: TranslateEngine, missing: String) async throws -> String {

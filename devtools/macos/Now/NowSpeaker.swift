@@ -116,7 +116,7 @@ final class NowSpeaker: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDele
         Task { @MainActor in if self.owner != nil, self.player == nil, self.task == nil { self.end(.success(.mac)) } }
     }
 
-    // ── Text ─────────────────────────────────────────────────────────────────────────────────────────
+    // MARK: Text
 
     /// "vi", "en"…, from the words themselves; Vietnamese when unsure and the text has Vietnamese letters.
     nonisolated static func language(of text: String) -> String {

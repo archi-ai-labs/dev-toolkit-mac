@@ -76,13 +76,7 @@ enum AppSettings {
         var hotkeys: [String: [String: Any]] = [:]
         for (id, body) in snapshot {
             guard let parsed = HotkeyPrefs.parse(body) else { continue }
-            hotkeys[id] = [
-                "keyCode": Int(parsed.keyCode),
-                "mods": Int(parsed.carbonMods),
-                "code": parsed.code,
-                "label": parsed.label,
-                "symbol": parsed.symbol,
-            ]
+            hotkeys[id] = parsed.json()
         }
         guard !hotkeys.isEmpty else { return }
         merge { $0["hotkeys"] = hotkeys }

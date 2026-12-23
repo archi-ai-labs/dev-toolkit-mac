@@ -43,7 +43,7 @@ enum AiProxyAPI {
             return .failed(L("Couldn't read the AI port's reply (HTTP \(status)).", "Không đọc được phản hồi từ cổng AI (HTTP \(status))."))
         }
         if status != 200 {
-            let message = (json["error"] as? [String: Any])?["message"] as? String ?? ""
+            let message = json["error"] as? String ?? (json["error"] as? [String: Any])?["message"] as? String ?? ""
             return .failed(hint(for: status) + (message.isEmpty ? "" : " (\(message))"))
         }
         let choices = json["choices"] as? [[String: Any]] ?? []

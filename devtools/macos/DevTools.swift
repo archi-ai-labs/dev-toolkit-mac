@@ -28,6 +28,12 @@ final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onOpen: (String, @escaping (Bool) -> Void) -> Void = { $1(false) }
     var onClose: () -> Void = {}
     static let views: Set<String> = ["overview", "sessions"]
+    private static func relay(_ url: URL, _ method: String, body: Any?, timeout: Double, _ replyHandler: @escaping (Any?, String?) -> Void) {
+        NowClient.send(url, method, body: body, timeout: timeout) { data, _ in
+            let obj: Any = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? ["down": true]
+            DispatchQueue.main.async { replyHandler(obj, nil) }
+        }
+    }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         if let d = m.body as? [String: Any] {
@@ -53,18 +59,7 @@ final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
                       let url = URL(string: NowClient.base + path) else {
                     return replyHandler(["down": true], nil)
                 }
-                var req = URLRequest(url: url)
-                req.httpMethod = method
-                req.timeoutInterval = 20
-                if let body = d["body"] {
-                    req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                }
-                URLSession.shared.dataTask(with: req) { data, _, _ in
-                    let obj: Any = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? ["down": true]
-                    DispatchQueue.main.async { replyHandler(obj, nil) }
-                }.resume()
-                return
+                return Self.relay(url, method, body: d["body"], timeout: 20, replyHandler)
             }
             // The Settings test sentence: played by the app, so the page needs no audio of its own.
             if let text = d["say"] as? String {
@@ -88,18 +83,7 @@ final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
                       let url = URL(string: NowClient.base + path) else {
                     return replyHandler(["down": true], nil)
                 }
-                var req = URLRequest(url: url)
-                req.httpMethod = method
-                req.timeoutInterval = 5
-                if let body = d["body"] {
-                    req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                }
-                URLSession.shared.dataTask(with: req) { data, _, _ in
-                    let obj: Any = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? ["down": true]
-                    DispatchQueue.main.async { replyHandler(obj, nil) }
-                }.resume()
-                return
+                return Self.relay(url, method, body: d["body"], timeout: 5, replyHandler)
             }
         }
         switch m.body as? String {
@@ -128,10 +112,10 @@ final class NowBridge: NSObject, WKScriptMessageHandlerWithReply {
 enum AiVaultPush {
     static func push(provider: String, name: String, done: @escaping @MainActor (Bool) -> Void) {
         let idOk = provider.range(of: "^[a-z][a-z0-9-]{0,31}$", options: .regularExpression) != nil
-        let nameOk = name.isEmpty || name.range(of: "^[A-Z_][A-Z0-9_]{0,63}$", options: .regularExpression) != nil
+        let nameOk = name.isEmpty || VaultName.isValid(name)
         guard idOk, nameOk else { DispatchQueue.main.async { done(false) }; return }
-        if provider == "claude" { VaultKeyChoice.save(name.isEmpty ? nil : name, for: .haiku) }
-        if provider == "openrouter" { VaultKeyChoice.save(name.isEmpty ? nil : name, for: .openrouter) }
+        if provider == AiProxyAPI.claudeProvider { VaultKeyChoice.save(name.isEmpty ? nil : name, for: .haiku) }
+        if provider == AiProxyAPI.openRouterProvider { VaultKeyChoice.save(name.isEmpty ? nil : name, for: .openrouter) }
         if name.isEmpty {
             send(method: "DELETE", path: "/api/ai/keys/\(provider)", body: nil, done: done)
             return
@@ -202,18 +186,10 @@ enum AiVaultPush {
 
     private static func send(method: String, path: String, body: [String: String]?, done: @escaping @MainActor (Bool) -> Void) {
         guard let url = URL(string: NowClient.base + path) else { DispatchQueue.main.async { done(false) }; return }
-        var req = URLRequest(url: url)
-        req.httpMethod = method
-        req.timeoutInterval = 5
-        if let body {
-            req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        }
-        URLSession.shared.dataTask(with: req) { data, response, _ in
-            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            let ok = (200...299).contains(code)
+        NowClient.send(url, method, body: body, timeout: 5) { data, status in
+            let ok = (200...299).contains(status)
             DispatchQueue.main.async { done(ok && data != nil) }
-        }.resume()
+        }
     }
 }
 
@@ -320,8 +296,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var ucc: WKUserContentController!
     var nowUcc = WKUserContentController()
 
-    // Claude quota from the NOW server, polled every 30 s (the server's own scan rhythm; asking more often
-    // only returns the same numbers). Drawn next to CPU/RAM unless turned off in the right-click menu.
     /// Off by default: a macOS notification when a Claude session finishes its turn and waits for you.
     /// Switched on the Phiên page (`now://notify?on=1|0`).
     static let notifyWaitingKey = "notifyWaitingSessions"
@@ -333,6 +307,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// waiting when the app started (or when the switch went on) do not all ring at once.
     var seenWaiting: Set<String>?
 
+    /// Claude quota from the NOW server, polled every 30 s (the server's own scan rhythm; asking more often
+    /// only returns the same numbers). Drawn next to CPU/RAM unless turned off in the right-click menu.
     static let showQuotaKey = "showClaudeQuotaInMenuBar"
     var showQuota: Bool {
         get { UserDefaults.standard.object(forKey: Self.showQuotaKey) as? Bool ?? true }
@@ -493,12 +469,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let vault = VaultController(clip: clipController)
         vault.onChange = { [weak self] in self?.web.evaluateJavaScript("window.vaultLoad && vaultLoad()") }
         vault.onNotice = { [weak self] text in
-            guard let data = try? JSONSerialization.data(withJSONObject: [text]),
-                  let json = String(data: data, encoding: .utf8) else { return }
+            guard let json = jsLiteral([text]) else { return }
             self?.web.evaluateJavaScript("window.toast && toast(\(json)[0])")
         }
         ucc.addScriptMessageHandler(VaultBridge(vault), contentWorld: .page, name: "vault")
-        clipController.onVaultUse = { [weak vault] name, paste in vault?.copyFromBezel(name, paste: paste) }
+        clipController.onVaultUse = { [weak vault] name, paste in vault?.copy(name, paste: paste, source: "bezel") }
         clipController.onVaultValue = { [weak vault] name, done in
             guard let vault else { done(nil); return }
             vault.readForApp(name, done: done)
@@ -521,7 +496,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         buddy.translate = { [weak self] in self?.clipController.translateText($0) }
         clipController.onOpenVault = { [weak self] in
             guard let self else { return }
-            if self.loaded { self.switchTab("vault") } else { self.pendingTab = "vault" }
+            self.switchTab("vault")
             self.show(via: "vault")
         }
         VaultStore.onCatalog = { [weak self] in
@@ -657,8 +632,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                 art[mood.rawValue] = "data:image/png;base64," + png.base64EncodedString()
             }
         }
-        if let data = try? JSONSerialization.data(withJSONObject: ["name": look.character.name, "moods": art]),
-           let json = String(data: data, encoding: .utf8) {
+        if let json = jsLiteral(["name": look.character.name, "moods": art]) {
             nowUcc.addUserScript(WKUserScript(source: "window.BUDDY_ART = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
     }
@@ -667,6 +641,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard l != Lang.current else { return }
         Lang.current = l
         AppSettings.setLanguage(l.rawValue)
+        relang()
+    }
+
+    /// Everything on screen again, in `Lang.current`.
+    private func relang() {
         installPageScripts()
         loaded = false
         web.reload()   // the hash keeps the open tab
@@ -734,7 +713,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let week: Any = b.live && b.weekUsed != nil
             ? ["used": b.weekUsed!, "exhaustInMs": b.weekExhaustMs as Any? ?? NSNull(), "known": b.weekKnown, "elapsed": b.weekElapsed as Any? ?? NSNull()] as [String: Any] : NSNull()
         let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "waiting": b.live ? b.waiting : 0, "live": b.live, "week": week]
-        guard let data = try? JSONSerialization.data(withJSONObject: a), let json = String(data: data, encoding: .utf8) else { return }
+        guard let json = jsLiteral(a) else { return }
         web.evaluateJavaScript("window.setAiAlert && setAiAlert(\(json))")
     }
 
@@ -1256,8 +1235,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
-    /// Public IP: only on the user's click in the System tab. One HTTPS GET to api.ipify.org
-    /// (the only outside request Dev Buddy makes); the answer is checked to be a bare IP before use.
+    /// Public IP: only on the user's click in the System tab. One HTTPS GET to api.ipify.org;
+    /// the answer is checked to be a bare IP before use.
     func lookUpPublicIP() {
         var req = URLRequest(url: URL(string: "https://api.ipify.org")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
         req.httpShouldHandleCookies = false
@@ -1345,8 +1324,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                 "totalRead": lastDiskBytes?.read ?? 0, "totalWritten": lastDiskBytes?.written ?? 0,
             ]
         }
-        guard let data = try? JSONSerialization.data(withJSONObject: payload),
-              let json = String(data: data, encoding: .utf8) else { return }
+        guard let json = jsLiteral(payload) else { return }
         web.evaluateJavaScript("window.setStats && setStats(\(json))")
     }
 
@@ -1589,7 +1567,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     @objc func openFromMenu() { show(via: "menu", home: true) }
     @objc func toggleBuddy() { buddy.set(on: !buddy.isOn) }
-    @objc func openGeneralFromMenu() { openGeneral(via: "menu") }
     @objc func openPermissionsFromMenu() { openPermissions(via: "menu") }
     /// Settings › Permissions: every permission in one list (Tools/Permissions.swift).
     func openPermissions(via: String) { runInPage("setSec = 'perm'; goTab('set')"); show(via: via) }
@@ -1656,7 +1633,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if w === nowWeb { if w.url?.scheme != "about" { revealNowView() }; return }
         guard w === web else { return }
         loaded = true
-        if let typed = panelTyped, let data = try? JSONSerialization.data(withJSONObject: [typed]), let json = String(data: data, encoding: .utf8) {
+        if let typed = panelTyped, let json = jsLiteral([typed]) {
             panelTyped = nil
             web.evaluateJavaScript("panelRestore(\(json)[0])")
         }
@@ -1739,13 +1716,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                      "msg: $('#nowState').hidden ? null : $('#nowMsg').textContent })"
             w.evaluateJavaScript(js) { r, e in
                 print("probe-now:", r ?? e as Any, "· view:", self.nowWeb.map { "\($0.isHidden ? "hidden" : "shown") \($0.frame) \($0.url?.absoluteString ?? "-")" } ?? "none")
-                (self.nowWeb.flatMap { $0.isHidden ? nil : $0 } ?? w).takeSnapshot(with: nil) { img, _ in
-                    if let png, let img, let tiff = img.tiffRepresentation,
-                       let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
-                        try? data.write(to: URL(fileURLWithPath: png))
-                    }
-                    exit(0)
-                }
+                (self.nowWeb.flatMap { $0.isHidden ? nil : $0 } ?? w).savePNG(png) { exit(0) }
             }
         }
     }
@@ -1772,19 +1743,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                           "· habits view:", self.habitTab.web.map { $0.isHidden ? "hidden" : "shown \($0.url?.absoluteString ?? "-")" } ?? "none")
                     // The Habits tab draws in its own view over the page: that is the picture to keep, and the page
                     // (rail and column) goes beside it as <png>-panel.png.
-                    func save(_ v: WKWebView, _ path: String?, then: @escaping () -> Void) {
-                        v.takeSnapshot(with: nil) { img, _ in
-                            if let path, let img, let tiff = img.tiffRepresentation,
-                               let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
-                                try? data.write(to: URL(fileURLWithPath: path))
-                            }
-                            then()
-                        }
-                    }
                     if tab == "habits", let page = self.habitTab.web {
-                        save(page, png) { save(w, png?.replacingOccurrences(of: ".png", with: "-panel.png")) { exit(0) } }
+                        page.savePNG(png) { w.savePNG(png?.replacingOccurrences(of: ".png", with: "-panel.png")) { exit(0) } }
                     } else {
-                        save(w, png) { exit(0) }
+                        w.savePNG(png) { exit(0) }
                     }
                 }
             }
@@ -1803,7 +1765,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if u.host == "work-mode" { DispatchQueue.main.async { [self] in openWorkSettings() }; return }
         let tab = ["dev": "dev", "json": "json", "encode": "enc", "chain": "chain", "generate": "gen", "youtube": "yt", "commands": "cmd", "system": "sys", "ports": "ports", "health": "health", "clip-settings": "clipset", "now": "now", "habits": "habits", "home": "home", "characters": "cast", "today": "habittoday", "week": "habitweek"][u.host ?? ""] ?? "ts"
         DispatchQueue.main.async { [self] in
-            if loaded { switchTab(tab) } else { pendingTab = tab }
+            switchTab(tab)
             show(via: "url")
         }
     }
@@ -1813,7 +1775,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// Fills a page tool with a value (window.openFromApp in index.html). The value goes in as a JSON string literal.
     func openTool(_ tool: String, _ value: String) {
-        guard let data = try? JSONSerialization.data(withJSONObject: [tool, value]), let args = String(data: data, encoding: .utf8) else { return }
+        guard let args = jsLiteral([tool, value]) else { return }
         show(via: "decodePanel")
         runInPage("window.openFromApp && openFromApp(...\(args))")
     }
@@ -1912,17 +1874,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if let hotkeys = stored.hotkeys { applyStoredHotkeys(hotkeys) }
         if let raw = stored.language, let lang = Lang(rawValue: raw), lang != Lang.current {
             Lang.current = lang
-            installPageScripts()
-            loaded = false
-            web.reload()
-            if let v = nowWeb, !v.isHidden { v.reload() }
-            habitTab.relang()
-            refreshNowBadge()
+            relang()
             return
         }
-        if let theme = stored.theme, AppSettings.themes.contains(theme),
-           let data = try? JSONSerialization.data(withJSONObject: [theme]),
-           let json = String(data: data, encoding: .utf8) {
+        if let theme = stored.theme, AppSettings.themes.contains(theme), let json = jsLiteral([theme]) {
             web.evaluateJavaScript("window.paintTheme && paintTheme(\(json)[0], false)")
             restylePanel()
         }
@@ -1948,10 +1903,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.evaluateJavaScript("window.APP_HOTKEYS = \(Self.hotkeyJSON()); if (window.loadHot) { HOT = loadHot(); paintKeys() }")
     }
 
-    private static func hotkeyJSON() -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: HotkeyPrefs.snapshot()),
-              let text = String(data: data, encoding: .utf8) else { return "{}" }
-        return text
-    }
+    private static func hotkeyJSON() -> String { jsLiteral(HotkeyPrefs.snapshot()) ?? "{}" }
 }
 
+/// A JSON array or object as text to paste into a script. Nil when a value has no JSON form.
+private func jsLiteral(_ value: Any) -> String? {
+    (try? JSONSerialization.data(withJSONObject: value)).flatMap { String(data: $0, encoding: .utf8) }
+}
+
+private extension WKWebView {
+    func savePNG(_ path: String?, then: @escaping () -> Void) {
+        takeSnapshot(with: nil) { img, _ in
+            if let path, let img, let tiff = img.tiffRepresentation,
+               let data = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                try? data.write(to: URL(fileURLWithPath: path))
+            }
+            then()
+        }
+    }
+}

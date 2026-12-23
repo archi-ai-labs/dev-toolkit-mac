@@ -50,7 +50,7 @@ enum Ports {
     /// Port → the program listening on it. One lsof call, nothing else: the buddy's watch of pinned ports.
     static func listening() -> [Int: String] {
         var out: [Int: String] = [:], name = ""
-        for line in run("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fcn"]).split(separator: "\n") {
+        for line in HealthCollect.text("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fcn"]).split(separator: "\n") {
             guard let tag = line.first else { continue }
             let value = String(line.dropFirst())
             if tag == "c" { name = value }
@@ -62,7 +62,7 @@ enum Ports {
     /// Listening TCP ports of the current user's processes (lsof without sudo sees only those),
     /// one entry per (process, port), sorted by port.
     static func list() -> [ListeningPort] {
-        let raw = run("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn"])
+        let raw = HealthCollect.text("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn"])
         var seen = Set<String>(), rows: [(Int, Int32, String, Bool)] = []
         var pid: Int32 = 0, name = ""
         var addrs: [Int32: [Int: Bool]] = [:]
@@ -122,7 +122,7 @@ enum Ports {
 
     private static func cwdOf(_ pids: Set<Int32>) -> [Int32: String] {
         guard !pids.isEmpty else { return [:] }
-        let raw = run("/usr/sbin/lsof", ["-a", "-d", "cwd", "-Fpn", "-p", pids.map(String.init).joined(separator: ",")])
+        let raw = HealthCollect.text("/usr/sbin/lsof", ["-a", "-d", "cwd", "-Fpn", "-p", pids.map(String.init).joined(separator: ",")])
         var out: [Int32: String] = [:], pid: Int32 = 0
         for line in raw.split(separator: "\n") {
             if line.first == "p" { pid = Int32(line.dropFirst()) ?? 0 }
@@ -133,7 +133,7 @@ enum Ports {
 
     private static func commandOf(_ pids: Set<Int32>) -> [Int32: String] {
         guard !pids.isEmpty else { return [:] }
-        let raw = run("/bin/ps", ["-o", "pid=,command=", "-p", pids.map(String.init).joined(separator: ",")])
+        let raw = HealthCollect.text("/bin/ps", ["-o", "pid=,command=", "-p", pids.map(String.init).joined(separator: ",")])
         var out: [Int32: String] = [:]
         for line in raw.split(separator: "\n") {
             let parts = line.trimmingCharacters(in: .whitespaces).split(separator: " ", maxSplits: 1)
@@ -180,7 +180,7 @@ enum Ports {
     /// pid, parent, elapsed time, CPU and memory in one ps call.
     private static func statsOf(_ pids: Set<Int32>) -> [Int32: Stat] {
         guard !pids.isEmpty else { return [:] }
-        let raw = run("/bin/ps", ["-o", "pid=,ppid=,etime=,%cpu=,rss=,comm=", "-p", pids.map(String.init).joined(separator: ",")])
+        let raw = HealthCollect.text("/bin/ps", ["-o", "pid=,ppid=,etime=,%cpu=,rss=,comm=", "-p", pids.map(String.init).joined(separator: ",")])
         var out: [Int32: Stat] = [:]
         for line in raw.split(separator: "\n") {
             let f = line.split(separator: " ", maxSplits: 5, omittingEmptySubsequences: true)
@@ -197,7 +197,7 @@ enum Ports {
         var known: [Int32: (ppid: Int32, comm: String)] = [:]
         var frontier = Set(stats.values.map(\.ppid)).filter { $0 > 1 }
         for _ in 0..<6 where !frontier.isEmpty {
-            let raw = run("/bin/ps", ["-o", "pid=,ppid=,comm=", "-p", frontier.map(String.init).joined(separator: ",")])
+            let raw = HealthCollect.text("/bin/ps", ["-o", "pid=,ppid=,comm=", "-p", frontier.map(String.init).joined(separator: ",")])
             var next = Set<Int32>()
             for line in raw.split(separator: "\n") {
                 let f = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
@@ -238,7 +238,7 @@ enum Ports {
     /// pid → launchd label (`launchctl list`: "PID<TAB>Status<TAB>Label", "-" when not running).
     private static func servicesByPid() -> [Int32: String] {
         var out: [Int32: String] = [:]
-        for line in run("/bin/launchctl", ["list"]).split(separator: "\n").dropFirst() {
+        for line in HealthCollect.text("/bin/launchctl", ["list"]).split(separator: "\n").dropFirst() {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false)
             if f.count >= 3, let pid = Int32(f[0]) { out[pid] = String(f[2]) }
         }
@@ -248,7 +248,7 @@ enum Ports {
     /// "pid:port" → clients connected to that listening port right now.
     private static func connectionsOf(_ pids: Set<Int32>) -> [String: Int] {
         guard !pids.isEmpty else { return [:] }
-        let raw = run("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:ESTABLISHED", "-a", "-p", pids.map(String.init).joined(separator: ","), "-Fpn"])
+        let raw = HealthCollect.text("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:ESTABLISHED", "-a", "-p", pids.map(String.init).joined(separator: ","), "-Fpn"])
         var out: [String: Int] = [:], pid: Int32 = 0
         for line in raw.split(separator: "\n") {
             if line.first == "p" { pid = Int32(line.dropFirst()) ?? 0; continue }
@@ -315,18 +315,6 @@ enum Ports {
             }
             DispatchQueue.main.async { done(out) }
         }.resume()
-    }
-
-    private static func run(_ path: String, _ args: [String]) -> String {
-        let p = Process(), pipe = Pipe()
-        p.executableURL = URL(fileURLWithPath: path)
-        p.arguments = args
-        p.standardOutput = pipe
-        p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { return "" }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
     }
 }
 
