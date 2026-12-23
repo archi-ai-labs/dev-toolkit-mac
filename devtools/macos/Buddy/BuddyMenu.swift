@@ -5,7 +5,7 @@ import SwiftUI
 // things to do, drawn in the theme in use; pages for what used to be submenus; arrows, Return and Esc work everywhere.
 
 enum MenuPage: String, CaseIterable {
-    case main, strip, reminders, model, key, theme, energy, plans, focus, quiet, outside, city, sources, follows
+    case main, strip, reminders, model, key, theme, energy, plans, focus, quiet, outside, city, sources, follows, unfollow
     var title: String {
         switch self {
         case .main: L("Buddy", "Bạn nhỏ")
@@ -13,10 +13,11 @@ enum MenuPage: String, CaseIterable {
         case .plans: L("Your reminders", "Lời hẹn")
         case .focus: L("Focus for", "Tập trung trong")
         case .quiet: L("Quiet for", "Im lặng trong")
-        case .outside: L("Weather and news", "Thời tiết và tin")
+        case .outside: L("Weather, news, following", "Thời tiết, tin, theo dõi")
         case .city: L("City", "Thành phố")
         case .sources: L("News from", "Đọc tin từ")
         case .follows: L("Following", "Đang theo dõi")
+        case .unfollow: L("Stop following", "Bỏ theo dõi")
         case .strip: L("Strip of numbers", "Dải số liệu")
         case .reminders: L("Reminders", "Lời nhắc")
         case .model: L("Model", "Model")
@@ -28,7 +29,7 @@ enum MenuPage: String, CaseIterable {
 
 extension MenuPage {
     /// The page a deeper one goes back to; nil: the first.
-    var parent: MenuPage? { [.city, .sources, .follows].contains(self) ? .outside : nil }
+    var parent: MenuPage? { [.city, .sources, .follows].contains(self) ? .outside : self == .unfollow ? .follows : nil }
 }
 
 struct MenuEntry: Identifiable {
@@ -46,6 +47,8 @@ struct MenuEntry: Identifiable {
     var more: MenuPage? = nil
     /// The size it sets, for the look that shows the buddy at each size.
     var size: BuddySize? = nil
+    /// Pressing it leaves the panel open: several may be pressed in a row.
+    var stays = false
     var run: () -> Void = {}
 }
 
@@ -104,7 +107,7 @@ struct MenuHead {
         switch e.kind {
         case .open(let p): go(p)
         case .toggle, .pick: e.run(); tick += 1
-        case .action: close(); e.run()
+        case .action: if e.stays { e.run(); tick += 1 } else { close(); e.run() }
         }
     }
     func go(_ p: MenuPage) { page = p; query = ""; chosen = nil }
