@@ -3,7 +3,8 @@ import CoreGraphics
 import WebKit
 
 // Work mode, the live side: the main display's modes through CoreGraphics, readings from pmset / ifconfig / pgrep,
-// one admin prompt per switch for the root steps, the AWDL watch while in Remote, and the page bridge.
+// one admin prompt per switch for the root steps, the idle screen saver's preference, the AWDL watch while in Remote,
+// and the page bridge.
 // The rules (which mode, what is saved, which commands) are in Tools/WorkMode.swift and tested there.
 
 enum WorkDisplay {
@@ -45,6 +46,22 @@ enum WorkDisplay {
     }
 }
 
+extension IdlePreference {
+    /// `idleTime` in com.apple.screensaver, for the current user on this Mac (`defaults -currentHost`). No root needed.
+    static let live = IdlePreference(read: readLive, write: { value in
+        CFPreferencesSetValue(key, value.preference as CFPropertyList?, domain, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
+        return sync() && readLive() == value
+    })
+    private static func readLive() -> IdleTime? {
+        sync()
+        return IdleTime(preference: CFPreferencesCopyValue(key, domain, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost))
+    }
+    private static let key = "idleTime" as CFString, domain = "com.apple.screensaver" as CFString
+    @discardableResult private static func sync() -> Bool {
+        CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
+    }
+}
+
 final class WorkMode {
     static let shared = WorkMode()
     static let ecoKey = "workModeEco", targetKey = "workModeDisplay", customKey = "workModeCustom"
@@ -52,6 +69,7 @@ final class WorkMode {
     static let otherMacCommand = "sudo ifconfig awdl0 down"
 
     let store = WorkStore(url: SupportFolder.url.appendingPathComponent("work-mode.json"))
+    private var switcher: WorkSwitch { WorkSwitch(store: store, idle: .live) }
 
     var eco: Bool {
         get { UserDefaults.standard.bool(forKey: Self.ecoKey) }
@@ -114,7 +132,8 @@ final class WorkMode {
         return WorkReading(sleepDisabled: WorkParse.sleepDisabled(pmset), awdlUp: awdlUp(), lowPower: WorkParse.lowPower(pmset),
                            lowPowerBattery: custom.battery, lowPowerAC: custom.ac,
                            display: WorkDisplay.current(d), displayKey: WorkDisplay.key(d),
-                           sharing: !run("/usr/bin/pgrep", ["-x", "screensharingd"]).isEmpty)
+                           sharing: !run("/usr/bin/pgrep", ["-x", "screensharingd"]).isEmpty,
+                           idleTime: IdlePreference.live.read(), displaySleep: WorkParse.displaySleep(pmset))
     }
 
     /// `notify: false` for reads the page asked for: telling the page again would make it ask again, forever.
@@ -151,8 +170,6 @@ final class WorkMode {
 
     // MARK: Switching
 
-    enum RootOutcome { case ok, cancelled, failed(String) }
-
     /// One admin prompt for the whole line. The line holds only fixed paths and digits (tests check: no quotes).
     private static func root(_ script: String, prompt: String) -> RootOutcome {
         let src = "do shell script \"\(script)\" with administrator privileges with prompt \"\(prompt)\""
@@ -170,7 +187,7 @@ final class WorkMode {
     }
 
     /// Normal, Remote or Custom (Remote with the user's display and Eco). Cancelling the password prompt changes nothing,
-    /// the display included.
+    /// the display and the idle lock included. Only picking a mode stops the lock; the Eco switch leaves it as it is.
     func set(mode: String, eco newEco: Bool? = nil) {
         guard !busy, ["normal", "remote", "custom"].contains(mode) else { return }
         let remote = mode != "normal", custom = mode == "custom"
@@ -189,7 +206,10 @@ final class WorkMode {
             }
             let script = remote ? WorkPlan.remoteScript(existing: existing, eco: eco, awdl: before.awdlUp != nil)
                                 : WorkPlan.normalScript(existing, awdl: before.awdlUp != nil)
-            let prompt = remote ? L("Dev Buddy wants to switch this Mac to Remote mode.", "Dev Buddy muốn chuyển máy sang chế độ Từ xa.")
+            let stopLock = remote && newEco == nil
+            let prompt = stopLock ? L("Dev Buddy wants to switch this Mac to Remote mode. It will no longer lock by itself.",
+                                      "Dev Buddy muốn chuyển máy sang chế độ Từ xa. Máy sẽ không tự khoá nữa.")
+                       : remote ? L("Dev Buddy wants to change Eco in Custom mode.", "Dev Buddy muốn đổi mục Tiết kiệm của chế độ Tuỳ chỉnh.")
                                 : L("Dev Buddy wants to switch this Mac back to Normal mode.", "Dev Buddy muốn đưa máy về chế độ Bình thường.")
             let outcome = Self.root(script, prompt: prompt)
             DispatchQueue.main.async {
@@ -202,18 +222,48 @@ final class WorkMode {
                     if let newEco { self.eco = newEco }
                     if remote {
                         self.custom = custom
-                        let keep = WorkPlan.remember(existing: existing, now: before, eco: eco)
-                        self.store.save(keep); self.saved = keep
+                        let done = self.switcher.remote(after: outcome, existing: existing, before: before, eco: eco, stopLock: stopLock)
+                        self.saved = done.saved
                         self.note = target.flatMap { self.showRemote($0) }
+                        self.say(done.lock)
                     } else {
                         self.note = self.showNormal(existing)
-                        self.store.clear(); self.saved = nil
+                        let done = self.switcher.normal(after: outcome, existing: existing)
+                        self.saved = done.saved
+                        self.say(done.lock)
                     }
                 }
                 self.watch()
                 self.refresh { self.busy = false; self.onChange() }
             }
         }
+    }
+
+    /// A lock that didn't follow the switch is said before anything else.
+    private func say(_ lock: WorkSwitch.Lock) {
+        switch lock {
+        case .fine: return
+        case .notStopped: note = L("Automatic lock could not be turned off: this Mac may still lock by itself.",
+                                   "Chưa tắt được tự khoá: máy vẫn có thể tự khoá.")
+        case .notRestored: note = L("Automatic lock is still off. Choose Normal again, or set it in System Settings › Lock Screen.",
+                                    "Tự khoá vẫn đang tắt. Chọn lại Bình thường, hoặc đặt trong Cài đặt hệ thống › Màn hình khoá.")
+        }
+        noteError = true
+    }
+
+    /// In Remote while macOS still starts the screen saver and locks: in Remote since before this existed, or the user set a
+    /// time. Never changed without a click.
+    var stillLocks: Bool { isRemote && reading?.idleTime.map { !$0.isNever } == true }
+    var lockStopped: Bool { isRemote && reading?.idleTime?.isNever == true }
+
+    /// The one-click fix for `stillLocks`. No password: it is the user's own preference.
+    func stopLock() {
+        guard !busy, let existing = saved else { return }
+        note = nil; noteError = false
+        let done = switcher.stopLock(existing: existing)
+        saved = done.saved
+        say(done.lock)
+        refresh()
     }
 
     /// Display → the Remote mode. Says so when the exact mode was not there.
@@ -287,6 +337,9 @@ final class WorkMode {
             s["awdl"] = r.awdlUp.map { $0 ? "up" : "down" } ?? "none"
             s["lowPower"] = r.lowPower
             s["sharing"] = r.sharing
+            s["stillLocks"] = stillLocks
+            s["lockStopped"] = lockStopped
+            s["displaySleep"] = r.displaySleep ?? 0
         }
         if let current { s["display"] = current.label }
         if let note { s["note"] = note; s["noteError"] = noteError }
@@ -295,7 +348,7 @@ final class WorkMode {
 }
 
 /// Page → app for Settings › Work mode: `{read}`, `{mode: "normal" | "remote" | "custom"}`, `{eco: Bool}`, `{display: id}`,
-/// `{awdlOff: true}`. Replies with `WorkMode.snapshot()`; switches reply at once with `busy` and the page reads again
+/// `{awdlOff: true}`, `{stopLock: true}`. Replies with `WorkMode.snapshot()`; switches reply at once with `busy` and the page reads again
 /// when `workLoad()` is called after the switch.
 final class WorkModeBridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
@@ -306,6 +359,7 @@ final class WorkModeBridge: NSObject, WKScriptMessageHandlerWithReply {
         else if let on = body["eco"] as? Bool { w.setEco(on) }
         else if let id = body["display"] as? String { w.setTarget(id) }
         else if body["awdlOff"] != nil { w.awdlOff() }
+        else if body["stopLock"] != nil { w.stopLock() }
         else if body["read"] != nil { return w.refresh(notify: false) { replyHandler(w.snapshot(), nil) } }
         replyHandler(w.snapshot(), nil)
     }

@@ -38,6 +38,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Work mode: Remote and Custom stop the Mac from locking by itself.** They switch off the idle screen saver, which
+  locks the Mac after 20 minutes unless you chose another time; Normal puts back exactly what was there. A time you set
+  yourself while in Remote is kept. Until you lock it with Control-Command-Q, anyone at the Mac can use it, and the card
+  and the menu say so. A display set to turn off still locks the Mac. The password requirement is not touched.
+  If you are already in Remote when you update, nothing changes until you press **Stop automatic lock** in the card.
 - **The Vault's add and edit form and the Claude API key form are redrawn** in the panel's theme: labelled
   fields, what to fix right under the field, kinds as chips, and a Paste button that keeps line breaks and
   now fills the field instead of saving at once.
