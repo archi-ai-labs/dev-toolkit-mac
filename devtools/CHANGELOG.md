@@ -16,6 +16,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sit on the strip, and the buddy says when rain is likely (once a day) or when something new appears in a
   topic, feed or GitHub project you follow. Each part is off until you switch it on; the row under its
   switch shows it, and switching Following on asks what to follow.
+- **A place to look at them: the Brief tab, and three lines beside the buddy.** The chat window has a third
+  tab with three calm screens, Sky, News and Following. Press the weather on the strip for a small panel of
+  three lines; a line opens in place, with the chance of rain drawn as a hill. The weather is drawn anew, the
+  temperature is large, and stopping a topic can be undone.
 - **Ping another buddy.** The wave button in Messages, beside each friend and in each conversation,
   makes the other buddy look up and sound once. You see that it arrived and how long the round trip
   took, or why it did not arrive.

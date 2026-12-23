@@ -27,12 +27,16 @@ import AppKit
         set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.out.sources") }
     }
 
-    private(set) var weather: Weather? = load("forecast", Weather.self) { didSet { Self.save("forecast", weather) } }
-    private(set) var follows: [Follow] = load("follows", [Follow].self) ?? [] { didSet { Self.save("follows", follows) } }
+    private(set) var weather: Weather? = load("forecast", Weather.self) { didSet { Self.save("forecast", weather); onRead() } }
+    private(set) var follows: [Follow] = load("follows", [Follow].self) ?? [] { didSet { Self.save("follows", follows); onRead() } }
     private var news: (at: Double, from: Set<NewsSource>, items: [Headline])?
     private var weatherNext = 0.0, followNext = 0.0, reading: Task<Bool, Never>?, busyFollow = false
     /// Says something through the buddy's own gate.
     var post: (BuddyCue, String, String) -> Void = { _, _, _ in }
+    /// The weather or what you follow changed: the brief shows it at once (BuddyBrief.swift).
+    var onRead: () -> Void = {}
+    /// The last look at what you follow found no network. A feed that is gone does not count.
+    private(set) var followLost = false
     /// A new number for the strip.
     var onChange: () -> Void = {}
 
@@ -129,12 +133,15 @@ import AppKit
         busyFollow = true
         defer { busyFollow = false }
         let now = Date().timeIntervalSince1970
-        var failed = false
+        var failed = false, lost = false
         for f in follows where now - (f.readAt ?? 0) >= Self.followEvery {
             guard Self.isOn(.follow) else { return }
-            guard let u = URL(string: f.url), case .ok(let data) = await Self.get(u), let items = FeedReader.read(data) else { failed = true; continue }
+            guard let u = URL(string: f.url) else { failed = true; continue }
+            let got = await Self.get(u)
+            guard case .ok(let data) = got, let items = FeedReader.read(data) else { failed = true; if case .offline = got { lost = true }; continue }
             if let i = follows.firstIndex(where: { $0.url == f.url }) { follows[i].take(items, now: now) }
         }
+        followLost = lost
         if failed { followNext = now + Self.retry }
     }
 
@@ -163,6 +170,14 @@ import AppKit
     /// The name of what was dropped, matched without marks or case.
     func drop(_ name: String) -> String? {
         Follow.named(name, in: follows).map { follows.remove(at: $0).name }
+    }
+    /// Takes one out and says where it stood, so it can be put back.
+    func remove(_ url: String) -> (follow: Follow, at: Int)? {
+        follows.firstIndex { $0.url == url }.map { (follows.remove(at: $0), $0) }
+    }
+    func restore(_ f: Follow, at i: Int) {
+        guard !follows.contains(where: { $0.url == f.url }), follows.count < Follow.most else { return }
+        follows.insert(f, at: min(i, follows.count))
     }
     /// Seen: all of them, or only the one with this address.
     func looked(_ url: String? = nil) { for i in follows.indices where !follows[i].fresh.isEmpty && (url == nil || follows[i].url == url) { follows[i].fresh = [] } }

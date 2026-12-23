@@ -7,7 +7,7 @@ final class ChatHost<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// The chat window, and the messages between Macs: two tabs of one window. Takes the keyboard without making Dev Buddy
+/// The chat window, the messages between Macs and the brief: three tabs of one window. Takes the keyboard without making Dev Buddy
 /// the active app; Escape closes it.
 final class ChatPanel: NSPanel {
     static let size = CGSize(width: 420, height: 600)

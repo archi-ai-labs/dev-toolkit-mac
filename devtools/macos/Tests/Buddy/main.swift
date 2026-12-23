@@ -1747,6 +1747,23 @@ do {
     check(Weather.degrees(-0.3) == "0°", "không có âm không độ")
     check((0...99).allSatisfy { !Weather.words($0).isEmpty && NSImage(systemSymbolName: Weather.icon($0), accessibilityDescription: nil) != nil && NSImage(systemSymbolName: Weather.icon($0, daylight: false), accessibilityDescription: nil) != nil }, "mã trời nào cũng có chữ và hình")
     check(Weather.url(hcm)!.absoluteString.contains("latitude=10.82&longitude=106.63"), "toạ độ thành phố, hai số lẻ")
+    // At a glance: one line, the next days by name, the hill of rain.
+    check(w.line(now) == "Mưa lúc 3 giờ" && wet.line(now) == "Đang mưa", "một dòng về trời: \(w.line(now))")
+    var dry = w; dry.hours = w.hours.map { .init(at: $0.at, rain: 5) }
+    check(dry.line(now) == "Ít khả năng mưa" && dry.hill(now).isEmpty && w.hill(now).map(\.rain) == [0, 10, 62, 67, 5] && w.hill(now + 9 * 3600).isEmpty, "không mưa thì không vẽ đồi mưa")
+    let local = Int(now) + 25200, late = Double((local / 86400) * 86400 + 22 * 3600 - 25200)   // 22:00 there
+    var night = w; night.at = late; night.hours = [.init(at: late + 5 * 3600, rain: 80)]
+    check(night.line(late) == "Mai mưa lúc 3 giờ", "mưa sau nửa đêm thì nói là mai: \(night.line(late))")
+    var ahead = w; ahead.later = .init(code: 0, high: 31, low: 22, rain: 0)
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(secondsFromGMT: 25200)!
+    let names = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"], first = cal.component(.weekday, from: Date(timeIntervalSince1970: now)) - 1
+    check(ahead.days(now).map(\.name) == [names[(first + 1) % 7], names[(first + 2) % 7]] && ahead.days(now, short: true)[0].name == "Mai" && w.days(now).count == 1, "tên hai ngày tới: \(ahead.days(now).map(\.name))")
+    check(ahead.days(now + 86400, short: true)[0].name != "Mai", "số của hôm qua thì không gọi hôm nay là mai")
+    check(Weather.url(hcm)!.absoluteString.contains("forecast_days=3"), "hỏi đủ hai ngày tới")
+    let kept = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(w)) as! [String: Any]
+    check(kept["later"] == nil && (try? JSONDecoder().decode(Weather.self, from: JSONSerialization.data(withJSONObject: kept))) == w, "dự báo lưu từ bản cũ vẫn đọc được")
+    check(Headline.age(now - 480, now) == "8 phút" && Headline.ago(now - 480, now) == "8 phút trước" && Headline.ago(now - 5, now) == "vừa xong", "bao lâu rồi")
+    check(Headline(id: "1", title: "t", link: "https://a.vn", source: "VnExpress", at: now - 480).from(now) == "VnExpress · 8 phút", "dòng nhỏ trên tiêu đề")
     let row = InfoRow.rows([.weather], { var r = BuddyReading(); r.weather = w; return r }(), now: Date(timeIntervalSince1970: now))[0]
     check(row.label == "TP.HCM" && row.value == "27°" && row.tone == .normal && row.more == "mưa 67%", "mục thời tiết trên dải số")
     check(InfoRow.rows([.weather], { var r = BuddyReading(); r.weather = w; return r }(), now: Date(timeIntervalSince1970: now + 9000))[0].tone == .dim, "số cũ thì xám")
@@ -1821,6 +1838,9 @@ do {
     }
     check(Follow.examples.allSatisfy { OutsideAsk.topic($0) == .follow($0) && Follow.target($0, now: now) != nil } && Follow.target(Follow.examples[2], now: now)?.kind == .repo, "ví dụ nào bấm cũng theo dõi được")
     check(Follow.named("GIA VANG", in: [r, f]) == 1 && Follow.named(r.url, in: [f, r]) == 1 && Follow.named("???", in: [f, r]) == nil && Follow.named("khác", in: [f]) == nil, "tìm mục theo tên hoặc địa chỉ")
+    var calm = f; calm.fresh = []; calm.name = "bóng đá"
+    check(Follow.line([]) == "Chưa theo dõi gì" && Follow.line([calm]) == "Chưa có gì mới" && Follow.line([calm, f]) == "giá vàng có tin mới" && Follow.line([f, r]) == "2 mục có tin mới", "mục theo dõi trong một dòng")
+    check(Follow.tops([calm, f, r], most: 2).allSatisfy { !$0.follow.fresh.isEmpty && $0.follow.fresh.contains($0.top.id) } && Follow.tops([calm, f, r], most: 9).last?.follow.name == "bóng đá" && Follow.tops([Follow.target("x", now: now)!], most: 4).isEmpty, "mỗi mục một tin, mục có tin mới đứng trước")
     check(Follow.unread([f, r]) == "3 mới" && Follow.unread([]) == nil && Follow.unread([Follow.target("x", now: now)!]) == nil, "đếm tin chưa xem")
     check(Follow.card([f], now: now).tags.isEmpty && !Follow.card([f], now: now).rows[0].detail.contains("giá vàng"), "một mục thì khỏi nhắc lại tên")
     check(OutsideAsk.command(.weather, "/weather Huế") == .weather("Huế") && OutsideAsk.command(.follow, "/follow stop giá vàng") == .unfollow("giá vàng") && OutsideAsk.command(.follow, "/unfollow a/b") == .unfollow("a/b") && OutsideAsk.command(.follow, "/follow") == .following && OutsideAsk.command(.follow, "/follow bitcoin") == .follow("bitcoin"), "các lệnh")

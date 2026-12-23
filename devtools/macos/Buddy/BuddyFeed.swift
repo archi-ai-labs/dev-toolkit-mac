@@ -24,7 +24,7 @@ extension AppDelegate {
         case .cpu, .ram, .battery, .network, .disk: switchTab("sys"); show(via: "buddy")
         case .quota: switchTab("now"); show(via: "buddy")
         case .sessions: switchTab("nowsess"); show(via: "buddy")
-        case .weather: BuddyCompany.openWeather()
+        case .weather: break   // the three lines beside the buddy (BuddyController)
         }
     }
 

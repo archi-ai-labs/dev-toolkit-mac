@@ -293,6 +293,8 @@ import SwiftUI
         resize()
         window?.orderFrontRegardless()
     }
+    /// Where the card stands, while it is up.
+    var frame: CGRect? { window?.isVisible == true ? window?.frame : nil }
     private func resize() {
         guard let w = window else { return }
         w.setContentSize(w.show(CallCard(m: model)))

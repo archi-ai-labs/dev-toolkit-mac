@@ -77,6 +77,8 @@ struct Weather: Codable, Equatable {
     struct Hour: Codable, Equatable { var at: Double, rain: Int }
     var city: City, temp: Double, code: Int, daylight: Bool
     var today: Day, tomorrow: Day?, hours: [Hour]
+    /// The day after tomorrow. nil too in a forecast kept by an older version.
+    var later: Day? = nil
     /// When it was read, seconds since 1970, and the place's distance from UTC.
     var at: Double, offset: Int
 
@@ -84,7 +86,7 @@ struct Weather: Codable, Equatable {
         var u = URLComponents(string: "https://api.open-meteo.com/v1/forecast")
         u?.queryItems = [("latitude", String(format: "%.2f", c.lat)), ("longitude", String(format: "%.2f", c.lon)), ("current", "temperature_2m,weather_code,is_day"),
                          ("hourly", "precipitation_probability"), ("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
-                         ("timezone", "auto"), ("timeformat", "unixtime"), ("forecast_days", "2")].map { URLQueryItem(name: $0.0, value: $0.1) }
+                         ("timezone", "auto"), ("timeformat", "unixtime"), ("forecast_days", "3")].map { URLQueryItem(name: $0.0, value: $0.1) }
         return u?.url
     }
 
@@ -104,7 +106,7 @@ struct Weather: Codable, Equatable {
         guard let today = day(0) else { return nil }
         let hours = a.hourly.map { h in zip(h.time, h.precipitation_probability).compactMap { t, p in p.map { Hour(at: t, rain: Int($0.rounded())) } } } ?? []
         return Weather(city: city, temp: a.current.temperature_2m, code: a.current.weather_code, daylight: a.current.is_day != 0, today: today, tomorrow: day(1), hours: hours,
-                       at: now, offset: a.utc_offset_seconds ?? 0)
+                       later: day(2), at: now, offset: a.utc_offset_seconds ?? 0)
     }
 
     static let likely = 60, stale = 7200.0
@@ -114,6 +116,36 @@ struct Weather: Codable, Equatable {
     func old(_ now: Double) -> Bool { now - at > Self.stale }
     /// The hour on the clock there.
     func clock(_ t: Double) -> Int { ((Int(t) + offset) / 3600 % 24 + 24) % 24 }
+
+    // MARK: At a glance (BuddyBriefView.swift)
+
+    var snowing: Bool { (71...77).contains(code) || (85...86).contains(code) }
+    private func day(_ t: Double) -> Int { Int((t + Double(offset)) / 86400) }
+    /// The one thing worth knowing about the sky, in a few words.
+    func line(_ now: Double) -> String {
+        if raining { return L("Raining now", "Đang mưa") }
+        if snowing { return L("Snowing now", "Đang có tuyết") }
+        guard let r = hours.first(where: { $0.at > now - 1800 && $0.at < now + 18 * 3600 && $0.rain >= Self.likely }) else { return L("Rain unlikely", "Ít khả năng mưa") }
+        let h = clock(r.at)
+        return day(r.at) > day(now) ? L("Rain at \(h):00 tomorrow", "Mai mưa lúc \(h) giờ") : L("Rain at \(h):00", "Mưa lúc \(h) giờ")
+    }
+    /// The two days after the reading's own, by name: a reading from yesterday never calls today "tomorrow".
+    func days(_ now: Double, short: Bool = false) -> [(name: String, day: Day)] {
+        [tomorrow, later].enumerated().compactMap { i, d in
+            d.map { (short && i == 0 && day(at) == day(now) ? L("Tomorrow", "Mai") : Self.weekday(day(at) + i + 1, short: short), $0) }
+        }
+    }
+    /// `n`: days since 1 January 1970, a Thursday.
+    private static func weekday(_ n: Int, short: Bool) -> String {
+        let i = (n + 4) % 7
+        if short { return [L("Sun", "CN"), L("Mon", "Th 2"), L("Tue", "Th 3"), L("Wed", "Th 4"), L("Thu", "Th 5"), L("Fri", "Th 6"), L("Sat", "Th 7")][i] }
+        return [L("Sunday", "Chủ Nhật"), L("Monday", "Thứ Hai"), L("Tuesday", "Thứ Ba"), L("Wednesday", "Thứ Tư"), L("Thursday", "Thứ Năm"), L("Friday", "Thứ Sáu"), L("Saturday", "Thứ Bảy")][i]
+    }
+    /// The next eight hours, for the hill of rain. Empty when there is too little left, or no rain worth drawing.
+    func hill(_ now: Double) -> [Hour] {
+        let next = Array(hours.filter { $0.at > now - 3600 }.prefix(8))
+        return next.count >= 4 && next.contains { $0.rain >= 20 } ? next : []
+    }
 
     static func degrees(_ v: Double) -> String { let n = Int(v.rounded()); return "\(n)°" }
     var icon: String { Self.icon(code, daylight: daylight) }
@@ -208,12 +240,18 @@ struct Headline: Codable, Equatable {
         return nil
     }
     /// "12 phút trước".
-    static func ago(_ t: Double, _ now: Double) -> String {
+    static func ago(_ t: Double, _ now: Double) -> String { now - t < 60 ? age(t, now) : L("\(age(t, now)) ago", "\(age(t, now)) trước") }
+    /// "12 phút".
+    static func age(_ t: Double, _ now: Double) -> String {
         let m = Int(max(0, now - t) / 60)
         if m < 1 { return L("just now", "vừa xong") }
-        if m < 60 { return L("\(m) min ago", "\(m) phút trước") }
-        if m < 1440 { return L("\(m / 60) h ago", "\(m / 60) giờ trước") }
-        return L("\(m / 1440) d ago", "\(m / 1440) ngày trước")
+        if m < 60 { return L("\(m) min", "\(m) phút") }
+        if m < 1440 { return L("\(m / 60) h", "\(m / 60) giờ") }
+        return L("\(m / 1440) d", "\(m / 1440) ngày")
+    }
+    /// The quiet line over a title: "VnExpress · 8 phút".
+    func from(_ now: Double, about: String? = nil) -> String {
+        [about ?? (source.isEmpty ? nil : source), at.map { Self.age($0, now) }].compactMap { $0 }.joined(separator: " · ")
     }
     func row(_ now: Double, fresh: Bool = false, about: String? = nil) -> AnswerCard.Row {
         AnswerCard.Row(icon: fresh ? "sparkle" : "newspaper", title: title, detail: [about, source.isEmpty ? nil : source, at.map { Self.ago($0, now) }].compactMap { $0 }.joined(separator: " · "),
@@ -366,6 +404,23 @@ struct Follow: Codable, Equatable {
     static func unread(_ all: [Follow]) -> String? {
         let n = all.reduce(0) { $0 + $1.fresh.count }
         return n > 0 ? L("\(n) new", "\(n) mới") : nil
+    }
+    /// All of it in one line, for the small panel beside the buddy.
+    static func line(_ all: [Follow]) -> String {
+        let with = all.filter { !$0.fresh.isEmpty }
+        if all.isEmpty { return L("Nothing followed yet", "Chưa theo dõi gì") }
+        if with.isEmpty { return L("Nothing new", "Chưa có gì mới") }
+        return with.count == 1 ? L("New in \(with[0].name)", "\(with[0].name) có tin mới") : L("New in \(with.count) topics", "\(with.count) mục có tin mới")
+    }
+    /// The latest title of each, those with something new first.
+    static func tops(_ all: [Follow], most: Int) -> [(follow: Follow, top: Headline)] {
+        let rows = all.compactMap { f in (f.latest.first { f.fresh.contains($0.id) } ?? f.latest.first).map { (follow: f, top: $0) } }
+        return Array(rows.enumerated().sorted { a, b in
+            let x = !a.element.follow.fresh.isEmpty, y = !b.element.follow.fresh.isEmpty
+            if x != y { return x }
+            let s = a.element.top.at ?? 0, t = b.element.top.at ?? 0
+            return s != t ? s > t : a.offset < b.offset
+        }.map(\.element).prefix(most))
     }
     var icon: String { switch kind { case .repo: "shippingbox"; case .feed: "link"; case .word: "text.magnifyingglass" } }
     /// Offered when asked what to follow: a topic of the day, another, and a project's releases.
