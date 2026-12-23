@@ -6154,6 +6154,22 @@ var NepCore = (function(exports) {
 		}
 		return first;
 	}
+	globalThis.APP_LANG;
+	// src/copy/format.ts
+	/** Monday-first order used by every weekday list in the UI (T2 … CN). */
+	var MONDAY_FIRST = [
+		1,
+		2,
+		3,
+		4,
+		5,
+		6,
+		0
+	];
+	var mondayFirst = (days) => {
+		const set = new Set(days);
+		return MONDAY_FIRST.filter((d) => set.has(d));
+	};
 	// src/core/chat.ts
 	var T = (lang, vi, en) => lang === "vi" ? vi : en;
 	var bad = (detail) => new DomainError("INVALID_INPUT", detail);
@@ -6212,7 +6228,7 @@ var NepCore = (function(exports) {
 			case "daily": return T(lang, "mỗi ngày", "every day");
 			case "weekdays": return T(lang, "T2–T6", "weekdays");
 			case "weekends": return T(lang, "T7, CN", "weekends");
-			case "custom": return s.days.map((d) => lang === "vi" ? VI_DAYS[d] : Object.keys(DAY_NAMES)[d]).join(", ");
+			case "custom": return mondayFirst(s.days).map((d) => lang === "vi" ? VI_DAYS[d] : Object.keys(DAY_NAMES)[d]).join(", ");
 		}
 	}
 	var liveHabits = (data) => Object.values(data.habits).filter((h) => h.lifecycle !== "retired");

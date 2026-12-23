@@ -12,7 +12,7 @@ import {
   type Ref,
 } from 'react';
 import { vi } from '../copy/vi';
-import { weekdayShort } from '../copy/format';
+import { MONDAY_FIRST, weekdayShort } from '../copy/format';
 import { normalizeSchedule, scheduleDays } from '../domain/schedule';
 import { MAX_TEXT } from '../domain/textLimit';
 import type { Minute, Schedule, Weekday } from '../domain/types';
@@ -234,7 +234,6 @@ export interface ScheduleFieldProps {
 
 type ScheduleKind = Schedule['kind'];
 const KINDS: readonly ScheduleKind[] = ['daily', 'weekdays', 'weekends', 'custom'];
-const MONDAY_FIRST: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
 export function ScheduleField({ label, value, onChange, hideLabel }: ScheduleFieldProps) {
   // Picking days that happen to normalise to a named schedule (e.g. T2–T6) must not hide the

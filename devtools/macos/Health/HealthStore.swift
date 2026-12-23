@@ -4,10 +4,7 @@ import SQLite3
 /// ~/Library/Application Support/Dev Tools/health.sqlite: one row per reading (JSON) plus a small state table
 /// (each process's bytes written at the last reading, and which alerts were sent when). Nothing leaves the Mac.
 final class HealthStore {
-    static var directory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Dev Tools", isDirectory: true)
-    }
+    static var directory: URL { SupportFolder.url }
     static var dbURL: URL { directory.appendingPathComponent("health.sqlite") }
     static var configURL: URL { directory.appendingPathComponent("mac-health.json") }
 

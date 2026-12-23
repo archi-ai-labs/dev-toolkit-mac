@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { HOME, TRANSCRIPTS_DIR, USAGE_ROLLUP, USAGE_DAYS } from '../config.js';
+import { writeAtomic } from '../lib/atomic.js';
 import { mapLimit } from '../lib/sh.js';
 import { efficiencyOf } from './efficiency.js';
 import { pack, unpack } from './rowpack.js';
@@ -356,12 +357,7 @@ async function writeRollup(merged, file = USAGE_ROLLUP) {
     days[day] = models;
   }
   const body = JSON.stringify({ version: 1, cols: ROLLUP_COLS, updatedAt: Date.now(), days }, null, 1);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  // Ghi qua file tạm rồi đổi tên: dashboard bị đóng giữa lượt ghi thì sổ cũ vẫn
-  // nguyên vẹn, thay vì còn lại một file JSON cụt không đọc được.
-  const tmp = `${file}.tmp`;
-  await fs.writeFile(tmp, body);
-  await fs.rename(tmp, file);
+  await writeAtomic(file, body);
 }
 
 /* ── Tổng hợp ─────────────────────────────────────────────────────────────── */

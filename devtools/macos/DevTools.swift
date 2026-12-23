@@ -1866,15 +1866,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if HotkeyPrefs.conflicts(id, next) {
             return ["ok": false, "reason": "same", "hotkeys": HotkeyPrefs.snapshot()]
         }
-        let ok: Bool
-        switch id {
-        case HotkeyPrefs.open: ok = tryRebindOpen(next)
-        case HotkeyPrefs.clip, HotkeyPrefs.translate, HotkeyPrefs.speak: ok = clipController.tryRebind(id, to: next)
-        case HotkeyPrefs.send: ok = buddy.tryRebindSend(next)
-        default:
-            HotkeyPrefs.save(id, next)
-            ok = true
-        }
+        let ok = rebind(id, to: next)
         if ok { AppSettings.setHotkeys(HotkeyPrefs.snapshot()) }
         return ["ok": ok, "reason": ok ? "ok" : "taken", "hotkeys": HotkeyPrefs.snapshot()]
     }
@@ -1934,17 +1926,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
     }
 
+    /// Saves the shortcut and registers it with whoever answers it. false: macOS or another app has it, the old one stays.
+    private func rebind(_ id: String, to next: HotkeyBinding) -> Bool {
+        switch id {
+        case HotkeyPrefs.open: return tryRebindOpen(next)
+        case HotkeyPrefs.clip, HotkeyPrefs.translate, HotkeyPrefs.speak: return clipController.tryRebind(id, to: next)
+        case HotkeyPrefs.send: return buddy.tryRebindSend(next)
+        default: HotkeyPrefs.save(id, next); return true   // the command bar's: the page listens for it
+        }
+    }
+
     private func applyStoredHotkeys(_ raw: [String: [String: Any]]) {
         for id in HotkeyPrefs.ids {
             guard let body = raw[id], let next = HotkeyPrefs.parse(body) else { continue }
             if HotkeyPrefs.binding(id) == next { continue }
             if HotkeyPrefs.conflicts(id, next) { continue }
-            switch id {
-            case HotkeyPrefs.open: _ = tryRebindOpen(next)
-            case HotkeyPrefs.clip, HotkeyPrefs.translate: _ = clipController.tryRebind(id, to: next)
-            case HotkeyPrefs.send: _ = buddy.tryRebindSend(next)
-            default: HotkeyPrefs.save(id, next)
-            }
+            _ = rebind(id, to: next)
         }
         web.evaluateJavaScript("window.APP_HOTKEYS = \(Self.hotkeyJSON()); if (window.loadHot) { HOT = loadHot(); paintKeys() }")
     }

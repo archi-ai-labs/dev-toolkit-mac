@@ -10,6 +10,7 @@ import {
   AG_APP_STORAGE,
   ANTIGRAVITY_DIR,
 } from '../config.js';
+import { writeAtomic } from '../lib/atomic.js';
 import { run } from '../lib/sh.js';
 import { forecastOf } from './quota.js';
 
@@ -364,14 +365,7 @@ async function readCache() {
 
 /** Ghi tạm rồi đổi tên — đọc trúng lúc đang ghi thì thấy bản cũ nguyên vẹn. */
 async function writeCache(snap) {
-  const tmp = `${AG_QUOTA_CACHE}.${process.pid}`;
-  try {
-    await fs.mkdir(path.dirname(AG_QUOTA_CACHE), { recursive: true });
-    await fs.writeFile(tmp, JSON.stringify(snap));
-    await fs.rename(tmp, AG_QUOTA_CACHE);
-  } catch {
-    await fs.rm(tmp, { force: true }).catch(() => {});
-  }
+  await writeAtomic(AG_QUOTA_CACHE, JSON.stringify(snap)).catch(() => {});
 }
 
 /**

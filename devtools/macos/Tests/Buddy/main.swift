@@ -124,7 +124,7 @@ do {
     check(row(.clock).value == String(format: "%02d:%02d", parts.hour!, parts.minute!) && row(.clock).label.hasSuffix("/12"), "giờ và ngày: \(row(.clock))")
     check(row(.cpu).value == "12%" && row(.ram).value == "62%" && row(.ram).tone == .normal, "CPU, RAM")
     check(row(.battery).tone == .warn && row(.sessions).tone == .warn && row(.sessions).value == "2", "pin yếu và phiên chờ thì báo")
-    check(row(.network).value == "↓ 1.2 MB/s" && row(.network).more == "↑ 900 B/s" && row(.disk).value == "212 GB", "mạng và ổ đĩa: \(row(.network))")
+    check(row(.network).value == "↓ 1,2 MB/s" && row(.network).more == "↑ 900 B/s" && row(.disk).value == "212 GB", "mạng và ổ đĩa: \(row(.network))")
     r.onAC = true; r.pressure = 2; r.quotaFresh = false
     check(row(.battery).tone == .normal && row(.ram).tone == .warn && row(.quota).tone == .dim, "cắm sạc thì thôi, RAM theo macOS, hạn mức cũ thì mờ")
     let none = InfoRow.rows(InfoItem.allCases, BuddyReading(), now: now, calendar: cal)
@@ -222,6 +222,10 @@ do {
     var thin = BuddyReading(); thin.cpu = 91
     check(MacFacts.cards([.status], thin).map(\.label) == ["CPU"] && MacFacts.cards([.status], thin)[0].warn == "Bận", "số chưa có thì không có thẻ; CPU cao thì Bận")
     check(MacFacts.bytes(512e9) == "512 GB" && MacFacts.bytes(1.5e12) == "1,5 TB" && MacFacts.bytes(900) == "900 B", "đọc dung lượng")
+    // The card and the strip warn at the same numbers, and write them the same way.
+    var edge = BuddyReading(); edge.cpu = 80; edge.battery = 20; edge.diskFree = 9.9e9
+    check(MacFacts.cards([.status], edge).allSatisfy { $0.warn != nil } && InfoAlarm.items(edge) == [.cpu, .battery, .disk], "đúng ngưỡng: thẻ và dải số cùng cảnh báo")
+    check(MacFacts.rate(1.2e6) == "1,2 MB/s", "tốc độ mạng, số kiểu Việt")
     check(MacFacts.told(cards).contains("RAM 81% (Căng)") && MacFacts.told(cards).contains("Do not repeat"), "model được dặn không đọc lại số")
 
     let off = OfflineAnswer.reply([.status], r)

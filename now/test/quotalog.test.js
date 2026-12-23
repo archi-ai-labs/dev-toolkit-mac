@@ -8,7 +8,6 @@ import {
   bumpWindows,
   collapseRolling,
   cyclesOf,
-  cyclesTmpPath,
   packCycles,
   readCycles,
   trailOf,
@@ -448,18 +447,6 @@ test('ảnh chụp về TRỄ kèm mốc reset lạ vẫn bị bỏ, không mở
 });
 
 /* ── Ghi đĩa: hai lượt ghi chồng nhau ────────────────────────────────────────── */
-
-test('mỗi lượt ghi có tên file tạm riêng, mang theo pid', () => {
-  // Khoá đúng cái làm hỏng lượt ghi chồng: một tên tạm dùng chung. Hai lượt gọi liền nhau
-  // phải ra hai tên khác nhau, và tên phải mang pid để hai tiến trình cùng mở một sổ cũng
-  // không giẫm lên nhau.
-  const file = '/tmp/khong-ton-tai/ag-cycles.json';
-  const a = cyclesTmpPath(file);
-  const b = cyclesTmpPath(file);
-  assert.notEqual(a, b, 'hai lượt ghi trong cùng tiến trình phải có hai tên tạm khác nhau');
-  assert.ok(a.startsWith(`${file}.`), 'tên tạm phải nằm cạnh sổ, để rename không qua thiết bị khác');
-  assert.ok(a.includes(`.${process.pid}.`), 'thiếu pid thì hai tiến trình vẫn đụng nhau');
-});
 
 test('hai mươi lượt writeCycles chồng nhau đều xong, không để lại file tạm', async () => {
   // `trackQuota` và `makeTracker` gọi `writeCycles` KHÔNG await, nên các lượt ghi thật sự

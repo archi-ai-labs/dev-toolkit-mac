@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import { promisify } from 'node:util';
 import {
   KEYCHAIN_SERVICE,
@@ -10,6 +9,7 @@ import {
   QUOTA_STALE_MS,
   QUOTA_TTL_MS,
 } from '../config.js';
+import { writeAtomic } from '../lib/atomic.js';
 
 /**
  * Hạn mức gói thuê bao: % đã dùng của khung 5 giờ, khung 7 ngày, và khung 7 ngày
@@ -442,14 +442,7 @@ async function readCache() {
 
 /** Ghi tạm rồi đổi tên: đọc trúng lúc đang ghi thì thấy bản cũ nguyên vẹn, không thấy file dở. */
 async function writeCache(snap) {
-  const tmp = `${QUOTA_API_CACHE}.${process.pid}`;
-  try {
-    await fs.mkdir(path.dirname(QUOTA_API_CACHE), { recursive: true });
-    await fs.writeFile(tmp, JSON.stringify(snap));
-    await fs.rename(tmp, QUOTA_API_CACHE);
-  } catch {
-    await fs.rm(tmp, { force: true }).catch(() => {});
-  }
+  await writeAtomic(QUOTA_API_CACHE, JSON.stringify(snap)).catch(() => {});
 }
 
 async function collectHookQuota(file, now) {

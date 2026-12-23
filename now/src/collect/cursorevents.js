@@ -1,5 +1,4 @@
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import {
   CURSOR_EVENTS_FILE,
   CURSOR_EVENTS_MAX_PAGES,
@@ -9,6 +8,7 @@ import {
 } from '../config.js';
 import { post, readCursorAuth } from './cursor.js';
 import { localDay } from './usage.js';
+import { writeAtomic } from '../lib/atomic.js';
 
 /**
  * Sổ sự kiện Cursor — trục thời gian mà hai endpoint kia không có.
@@ -195,14 +195,7 @@ async function readBook() {
 
 /** Ghi tạm rồi đổi tên — đọc trúng lúc đang ghi thì thấy bản cũ nguyên vẹn. */
 async function writeBook(next) {
-  const tmp = `${CURSOR_EVENTS_FILE}.${process.pid}`;
-  try {
-    await fs.mkdir(path.dirname(CURSOR_EVENTS_FILE), { recursive: true });
-    await fs.writeFile(tmp, JSON.stringify(next));
-    await fs.rename(tmp, CURSOR_EVENTS_FILE);
-  } catch {
-    await fs.rm(tmp, { force: true }).catch(() => {});
-  }
+  await writeAtomic(CURSOR_EVENTS_FILE, JSON.stringify(next)).catch(() => {});
 }
 
 /**

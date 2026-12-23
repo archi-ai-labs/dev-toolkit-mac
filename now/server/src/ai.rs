@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::io::{self, Read};
 use std::net::TcpStream;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const BODY_LIMIT: usize = 1_000_000;
@@ -27,6 +27,7 @@ pub struct Ai {
     pub port: u16,
     keys: Mutex<HashMap<String, String>>,
     live: Mutex<HashMap<String, (Value, u64, u64)>>, // result, at, until
+    asking: Mutex<HashMap<String, Arc<Mutex<()>>>>, // one question at a time per provider
     pub file: Box<dyn Fn() -> PathBuf + Send + Sync>,
     pub env: Box<dyn Fn(&str) -> Option<String> + Send + Sync>,
 }
@@ -41,6 +42,9 @@ fn exposed(status: u16, message: impl Into<String>, kind: &'static str) -> Expos
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
+fn anthropic_version(p: &Provider) -> String {
+    p.api_version.clone().filter(|v| !v.is_empty()).unwrap_or_else(|| catalog::ANTHROPIC_VERSION.into())
+}
 fn send(client: &mut TcpStream, status: u16, v: &Value) -> io::Result<()> {
     http::respond_json(client, status, &v.to_json())
 }
@@ -54,6 +58,7 @@ impl Ai {
             port,
             keys: Mutex::new(HashMap::new()),
             live: Mutex::new(HashMap::new()),
+            asking: Mutex::new(HashMap::new()),
             file: Box::new(catalog::config_path),
             env: Box::new(|name| std::env::var(name).ok()),
         }
@@ -257,6 +262,9 @@ impl Ai {
 
     fn live_cached(&self, p: &Provider) -> Value {
         let key = format!("{}|{}|{}", p.id, p.adapter, p.base_url);
+        // Whoever comes while the provider is being asked waits here, then finds the answer kept below.
+        let gate = self.asking.lock().unwrap().entry(key.clone()).or_default().clone();
+        let _turn = gate.lock().unwrap_or_else(|e| e.into_inner());
         let now = now_ms();
         if let Some((result, at, until)) = self.live.lock().unwrap().get(&key) {
             if now < *until {
@@ -289,7 +297,7 @@ impl Ai {
             if let Some(k) = &key {
                 headers.push(("x-api-key".into(), k.clone()));
             }
-            headers.push(("anthropic-version".into(), p.api_version.clone().filter(|v| !v.is_empty()).unwrap_or_else(|| "2023-06-01".into())));
+            headers.push(("anthropic-version".into(), anthropic_version(p)));
         } else if let Some(k) = &key {
             headers.push(("authorization".into(), format!("Bearer {k}")));
         }
@@ -340,7 +348,7 @@ impl Ai {
             let stream = converted.get("stream").is_some_and(Value::is_true);
             let mut headers = vec![("content-type".to_string(), "application/json".to_string())];
             headers.push(("x-api-key".into(), key.unwrap_or_default()));
-            headers.push(("anthropic-version".into(), p.api_version.clone().filter(|v| !v.is_empty()).unwrap_or_else(|| "2026-10-21".into())));
+            headers.push(("anthropic-version".into(), anthropic_version(p)));
             let url = format!("{}/v1/messages", p.base_url);
             let req = Request { method: "POST", url: &url, headers, body: Some(converted.to_json()), timeout };
             let mut res = match upstream::send(&req) {
@@ -693,5 +701,43 @@ mod tests {
         assert_eq!(ids, ["a/y:free", "b/x", "c/z", "named", "plain"]);
         assert_eq!(free, ["a/y:free", "b/x"]);
         assert_eq!(chat, ["b/x"]);
+    }
+
+    #[test]
+    fn live_asks_once_for_callers_at_the_same_time() {
+        use std::io::Write;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut p = catalog::builtin().into_iter().find(|p| p.id == "local").unwrap();
+        p.base_url = format!("http://{}", listener.local_addr().unwrap());
+        let asked = Arc::new(AtomicUsize::new(0));
+        let seen = asked.clone();
+        std::thread::spawn(move || {
+            for c in listener.incoming() {
+                let mut c = c.unwrap();
+                seen.fetch_add(1, Ordering::SeqCst);
+                let _ = c.read(&mut [0u8; 4096]);
+                std::thread::sleep(Duration::from_millis(80));
+                let _ = c.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 21\r\nconnection: close\r\n\r\n{\"data\":[{\"id\":\"m\"}]}");
+            }
+        });
+        let ai = Ai::new(4400);
+        let oks = std::thread::scope(|s| {
+            let jobs: Vec<_> = (0..4).map(|_| s.spawn(|| ai.live_cached(&p).get("ok").is_some_and(Value::is_true))).collect();
+            jobs.into_iter().map(|j| j.join().unwrap()).collect::<Vec<_>>()
+        });
+        assert_eq!(oks, [true; 4]);
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn one_anthropic_version() {
+        let mut p = catalog::builtin().into_iter().find(|p| p.id == "claude").unwrap();
+        for v in [None, Some(String::new())] {
+            p.api_version = v;
+            assert_eq!(anthropic_version(&p), catalog::ANTHROPIC_VERSION);
+        }
+        p.api_version = Some("2023-06-01".into());
+        assert_eq!(anthropic_version(&p), "2023-06-01");
     }
 }

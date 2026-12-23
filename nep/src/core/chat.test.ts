@@ -65,6 +65,8 @@ describe('offers', () => {
     expect(habitByText(cleared.data, 'Mở sách, đọc 1 trang').timeMin).toBeUndefined();
     const days = offer(demo(), { do: 'schedule', habit: 'Mở sách, đọc 1 trang', days: 'mon,wed,fri' });
     expect(days.title).toBe('Làm “Mở sách, đọc 1 trang” T2, T4, T6');
+    const sunday = offer(demo(), { do: 'schedule', habit: 'Mở sách, đọc 1 trang', days: 'sun,tue' });
+    expect(sunday.title).toBe('Làm “Mở sách, đọc 1 trang” T3, CN');
     expect(offer(demo(), { do: 'time', habit: 'Mở sách, đọc 1 trang', at: '25:00' })).toMatchObject({ ok: false, code: 'INVALID_INPUT' });
   });
 

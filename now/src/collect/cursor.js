@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import {
   CURSOR_ANALYTICS_DAYS,
   CURSOR_API_BASE,
@@ -9,6 +8,7 @@ import {
   CURSOR_STATE_DB,
   CURSOR_TTL_MS,
 } from '../config.js';
+import { writeAtomic } from '../lib/atomic.js';
 import { run } from '../lib/sh.js';
 import { forecastOf } from './quota.js';
 
@@ -601,14 +601,7 @@ async function readCache() {
 
 /** Ghi tạm rồi đổi tên — đọc trúng lúc đang ghi thì thấy bản cũ nguyên vẹn. */
 async function writeCache(snap) {
-  const tmp = `${CURSOR_API_CACHE}.${process.pid}`;
-  try {
-    await fs.mkdir(path.dirname(CURSOR_API_CACHE), { recursive: true });
-    await fs.writeFile(tmp, JSON.stringify(snap));
-    await fs.rename(tmp, CURSOR_API_CACHE);
-  } catch {
-    await fs.rm(tmp, { force: true }).catch(() => {});
-  }
+  await writeAtomic(CURSOR_API_CACHE, JSON.stringify(snap)).catch(() => {});
 }
 
 /**

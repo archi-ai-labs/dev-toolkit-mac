@@ -3565,7 +3565,7 @@ function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('o
 async function copy(text, label, el) {
   text = String(text);
   try { await navigator.clipboard.writeText(text) }
-  catch { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove() }
+  catch { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) return toast(L('Could not copy', 'Không chép được')) }
   const hint = el && (el.querySelector('.hint') || null);
   if (el && (hint || el.matches('.cp,.out'))) {
     el.classList.add('ok-flash');
@@ -9951,10 +9951,7 @@ const labPorts = () => [...new Set(($('#labPorts').value.match(/\d+/g) || []).ma
 $('#labPorts').onchange = () => appSend({ buddyPorts: labPorts() });
 $('#labPorts').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#labPorts').blur() } };
 $('#labMuted').onclick = e => { const b = e.target.closest('[data-unmute]'); if (b) appSend({ buddyUnmute: b.dataset.unmute }) };
-$('#labDoneCopy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('#labDone').textContent.trim()); $('#labDoneCopy').textContent = L('Copied', 'Đã sao chép') } catch {}
-  setTimeout(() => { $('#labDoneCopy').textContent = L('Copy', 'Sao chép') }, 1500);
-};
+$('#labDoneCopy').onclick = () => copy($('#labDone').textContent.trim());
 $('#buddyKnowsMac').onclick = () => appSend({ buddyKnowsMac: !appState?.buddyExtras?.knowsMac });
 $('#buddyChanges').onclick = () => appSend({ buddyChanges: !appState?.buddyExtras?.changes });
 $('#buddyKeepChat').onclick = () => appSend({ buddyKeepChat: !appState?.buddyExtras?.keepChat });
@@ -10086,7 +10083,7 @@ $('#vcTry').onclick = async () => {
   vcLoad();
 };
 $('#vcText').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#vcTry').click() } };
-$('#vcCopy').onclick = () => { navigator.clipboard.writeText($('#vcUrl').textContent); toast(L('Copied', 'Đã chép')) };
+$('#vcCopy').onclick = () => copy($('#vcUrl').textContent);
 $('#vcRemove').onclick = () => aiAsk({
   title: L('Remove the voice?', 'Gỡ giọng đọc?'),
   body: L(`Deletes the voice kit and model (${vcMB(vcSt?.bytes)}) from this Mac. Using it again means downloading it again; until then the macOS voice reads.`,
@@ -10313,7 +10310,7 @@ $('#gatePort').addEventListener('keydown', e => { if (e.key === 'Enter') { e.pre
 $('#gateOn').onclick = async () => { await appServer(true); await loadGate(); if (serverOff() && appState.error) gateErr(appErrText(appState)) };
 $('#gateSave').onclick = () => saveGate();
 $('#gateUndo').onclick = () => { $('#gatePort').value = gateSaved ?? '4400'; gatePaint(); $('#gatePort').focus() };
-$('#gateCopy').onclick = () => { navigator.clipboard.writeText($('#mcpUrl').textContent); toast(L('Copied', 'Đã chép')) };
+$('#gateCopy').onclick = () => copy($('#mcpUrl').textContent);
 window.addEventListener('keydown', e => {
   if (!keyCapture) return;
   if (e.key === 'Escape') { e.preventDefault(); keyCapture = null; paintKeys(); return }

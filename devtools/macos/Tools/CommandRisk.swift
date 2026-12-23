@@ -50,7 +50,7 @@ enum CommandRisk {
     /// Dev Buddy's app, NOW's data folder and Dev Buddy's support folder.
     static var defaultRoots: [String] {
         let home = NSHomeDirectory()
-        return [home + "/Applications/Dev Buddy.app", home + "/.now-dashboard", home + "/Library/Application Support/Dev Buddy"]
+        return [home + "/Applications/Dev Buddy.app", home + "/.now-dashboard", SupportFolder.url.path]
     }
 
     /// The tier of a command line: the highest tier of its pieces.

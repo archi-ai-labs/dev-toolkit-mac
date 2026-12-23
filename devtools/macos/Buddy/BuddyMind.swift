@@ -352,7 +352,7 @@ struct SavedChat: Codable, Equatable {
     }
 
     static var place: URL {
-        elsewhere ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Dev Tools/buddy-chat.json")
+        elsewhere ?? SupportFolder.url.appendingPathComponent("buddy-chat.json")
     }
     /// Pictures and trials keep their made-up talk here, away from the person's own.
     nonisolated(unsafe) static var elsewhere: URL?

@@ -92,11 +92,11 @@ struct InfoRow: Equatable, Identifiable {
             case .battery:
                 // The same 20% at which macOS warns.
                 return InfoRow(item: item, label: r.onAC && r.battery != nil ? L("Battery, plugged in", "Pin, cắm sạc") : L("Battery", "Pin"), value: r.battery.map { "\($0)%" } ?? "—",
-                               share: r.battery.map { Double($0) / 100 }, tone: r.battery == nil ? .dim : !r.onAC && r.battery! <= 20 ? .warn : .normal,
+                               share: r.battery.map { Double($0) / 100 }, tone: r.battery == nil ? .dim : !r.onAC && r.battery! <= InfoAlarm.battery ? .warn : .normal,
                                urgent: !r.onAC && (r.battery ?? 100) <= InfoAlarm.batteryUrgent)
             case .network:
-                return InfoRow(item: item, label: L("Network", "Mạng"), value: r.down.map { "↓ " + Fmt.rate($0) } ?? "—", more: r.up.map { "↑ " + Fmt.rate($0) }, tone: r.down == nil ? .dim : .normal)
-            case .disk: return InfoRow(item: item, label: L("Disk free", "Ổ đĩa trống"), value: r.diskFree.map { Fmt.bytes($0) } ?? "—",
+                return InfoRow(item: item, label: L("Network", "Mạng"), value: r.down.map { "↓ " + MacFacts.rate($0) } ?? "—", more: r.up.map { "↑ " + MacFacts.rate($0) }, tone: r.down == nil ? .dim : .normal)
+            case .disk: return InfoRow(item: item, label: L("Disk free", "Ổ đĩa trống"), value: r.diskFree.map { MacFacts.bytes($0) } ?? "—",
                                        tone: r.diskFree == nil ? .dim : r.diskFree! < InfoAlarm.disk ? .warn : .normal, urgent: (r.diskFree ?? .infinity) < InfoAlarm.diskUrgent)
             case .quota: return InfoRow(item: item, label: "Claude", value: r.quota ?? "—", tone: r.quota == nil || !r.quotaFresh ? .dim : r.quotaShort ? .warn : .normal)
             case .sessions: return InfoRow(item: item, label: L("Waiting for you", "Phiên chờ bạn"), value: r.waiting.map(String.init) ?? "—", tone: r.waiting == nil ? .dim : r.waiting! > 0 ? .warn : .normal)

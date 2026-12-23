@@ -177,7 +177,7 @@ enum OfflineAnswer {
         case .devtools:
             return L("Dev Buddy keeps these in one place.", "Dev Buddy gom những việc này vào một chỗ.")
         case .size: return L("Right-click me, then Size.", "Bấm chuột phải vào mình, chọn Cỡ.")
-        case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + ($0 > 80 ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
+        case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + ($0 >= InfoAlarm.cpu ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
         case .ram:
             guard let m = r.ram else { return unknown }
             let p = r.pressure >= 4 ? L(" Memory is almost full.", " Bộ nhớ sắp đầy.") : r.pressure >= 2 ? L(" Memory is getting tight.", " Bộ nhớ hơi căng.") : ""
@@ -186,7 +186,7 @@ enum OfflineAnswer {
             guard let b = r.battery else { return noBattery }
             return L("Battery at \(b)%", "Pin còn \(b)%") + (r.onAC ? L(", charging.", ", đang cắm sạc.") : ".")
         case .disk:
-            return r.diskFree.map { L("\(Fmt.bytes($0)) free on the disk.", "Ổ đĩa còn trống \(Fmt.bytes($0)).") } ?? unknown
+            return r.diskFree.map { L("\(MacFacts.bytes($0)) free on the disk.", "Ổ đĩa còn trống \(MacFacts.bytes($0)).") } ?? unknown
         case .time:
             let f = DateFormatter(); f.locale = Locale(identifier: Lang.current == .vi ? "vi_VN" : "en_US"); f.dateFormat = Lang.current == .vi ? "H:mm, EEEE d/M/yyyy" : "h:mm a, EEEE, MMMM d"
             return L("It's \(f.string(from: now)).", "Bây giờ là \(f.string(from: now)).")

@@ -51,8 +51,7 @@ final class WorkMode {
     /// For the other Mac: it needs AWDL off too, or its Wi-Fi keeps leaving the channel.
     static let otherMacCommand = "sudo ifconfig awdl0 down"
 
-    let store = WorkStore(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Dev Tools/work-mode.json"))
+    let store = WorkStore(url: SupportFolder.url.appendingPathComponent("work-mode.json"))
 
     var eco: Bool {
         get { UserDefaults.standard.bool(forKey: Self.ecoKey) }

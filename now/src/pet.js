@@ -41,6 +41,7 @@ import {
   BREAK_MS, FOCUS_MS, MOVE_MS, MOVES, MOVE_IDS, REST_RAMP_MS,
   doingOf, focusAt, focusMoodOf, satMinAt,
 } from '../public/lib/petmath.js';
+import { writeAtomic } from './lib/atomic.js';
 
 /**
  * Hằng số và phép suy của mô hình sống ở `public/lib/petmath.js`, không ở đây.
@@ -700,11 +701,6 @@ export async function readLedger() {
   }
 }
 
-/** Ghi sổ. Ghi tạm rồi đổi tên — cùng cách `collect/quotalog.js` làm, để một lần tắt
- *  máy giữa chừng không để lại một file JSON cụt. */
 export async function writeLedger(ledger) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const tmp = `${PET_FILE}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(ledger, null, 1));
-  await fs.rename(tmp, PET_FILE);
+  await writeAtomic(PET_FILE, JSON.stringify(ledger, null, 1));
 }

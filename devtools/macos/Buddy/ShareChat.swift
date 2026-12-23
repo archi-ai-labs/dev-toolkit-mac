@@ -158,7 +158,7 @@ struct ShareChatLog: Codable, Equatable, Sendable {
     // MARK: On disk
 
     static var place: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Dev Tools/buddy-messages.json")
+        SupportFolder.url.appendingPathComponent("buddy-messages.json")
     }
 
     static func load(_ url: URL = place) -> ShareChatLog {

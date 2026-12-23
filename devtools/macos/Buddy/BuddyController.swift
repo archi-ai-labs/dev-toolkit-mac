@@ -301,7 +301,8 @@ enum BuddySettings {
         let before = provider
         provider = ChatProviders.find(pick); BuddySettings.provider = provider.pick; keyName = BuddySettings.keyName(provider.id)
         if !canTask { mode = .talk }
-        if let m = (provider as? ToolProvider)?.model ?? (provider as? GroqProvider)?.model ?? (provider as? ClaudeProvider)?.model.rawValue ?? (provider as? LocalProvider)?.model {
+        // Groq's stand-in model is not a pick, so it is not kept.
+        if let m = provider is GroqProvider ? (provider as? GroqProvider)?.model : modelID {
             BuddySettings.setLastModel(m, provider.id)
         }
         guard before.stays, !provider.stays, !turns.isEmpty || missed != nil else { return }

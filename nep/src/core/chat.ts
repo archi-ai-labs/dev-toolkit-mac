@@ -6,6 +6,7 @@
 // the change for the button. Dev Buddy shows the button; the change happens only when the person presses it,
 // and it is worked out again then, on the document as it is at that moment.
 
+import { mondayFirst } from '../copy/format';
 import { anchorLabel } from '../domain/anchors';
 import * as commands from '../domain/commands';
 import { DomainError } from '../domain/errors';
@@ -62,7 +63,7 @@ function scheduleWords(s: Schedule, lang: Lang): string {
     case 'daily': return T(lang, 'mỗi ngày', 'every day');
     case 'weekdays': return T(lang, 'T2–T6', 'weekdays');
     case 'weekends': return T(lang, 'T7, CN', 'weekends');
-    case 'custom': return s.days.map((d) => (lang === 'vi' ? VI_DAYS[d] : Object.keys(DAY_NAMES)[d])).join(', ');
+    case 'custom': return mondayFirst(s.days).map((d) => (lang === 'vi' ? VI_DAYS[d] : Object.keys(DAY_NAMES)[d])).join(', ');
   }
 }
 

@@ -6,6 +6,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod';
 
 import { configKeys, configRename, configSet, configSetType, readFull } from '../src/config-doc.js';
+import { LANGS, THEMES } from '../src/settings.js';
 
 const pathField = z.array(z.string()).min(1).describe('Đường dẫn. Ví dụ ["ai","providers","groq","apiKeyEnv"].');
 
@@ -46,7 +47,7 @@ export function createMcpServer({ settingsFile, aiFile } = {}) {
   }, async ({ path: keyPath, name }) => textResult(configRename({ ...files(), path: keyPath, name })));
 
   server.registerTool('config_set_type', {
-    description: 'Đổi loại. language (en|vi), theme (system|paper|carbon|phosphor|dusk), mode (key|local), adapter (openai|anthropic), capabilities (mảng language|image|video).',
+    description: `Đổi loại. language (${LANGS.join('|')}), theme (${THEMES.join('|')}), mode (key|local), adapter (openai|anthropic), capabilities (mảng language|image|video).`,
     inputSchema: z.object({
       path: pathField,
       type: z.union([z.string(), z.array(z.string())]).describe('Loại mới.'),

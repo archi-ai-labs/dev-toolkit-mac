@@ -51,6 +51,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A dialog, save panel or file picker is no longer covered by the panel, the chat or the buddy's menus, and the
   Smoked glass panel stays open after a Touch ID prompt.
+- The model picked for the AI port or OpenRouter is remembered when you switch to another AI and come back.
+- A read-aloud shortcut changed in the settings file works at once, without reopening the app.
+- The settings an AI reads and changes over MCP now know the Smoke, Graphite and Dial themes and the read-aloud and send shortcuts.
+- Copy buttons in Settings no longer say "Copied" when nothing was copied.
+- The command checker protects the folder where Dev Buddy really keeps its data.
+- The buddy's cards and its strip of numbers warn at the same CPU and battery levels, and write numbers the same way in Vietnamese.
+- Two saves at the same moment can no longer lose the pet's or the usage history's file.
+- The buddy lists the days of a habit from Monday, like the Habits page.
 - **Sharing a port on the internet**: Copy link, Open and Stop sharing on the open card did nothing when pressed.
 - **A shared port's link was given out before it worked.** Cloudflare can take many minutes to open a new
   `trycloudflare.com` link. The Ports page now says that the port is shared and the link is still opening, and

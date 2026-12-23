@@ -11,7 +11,7 @@ struct BuddyStorage: Sendable {
     var total: Int64 { parts.reduce(0) { $0 + $1.bytes } }
 
     static let home = FileManager.default.homeDirectoryForCurrentUser
-    static let folder = home.appendingPathComponent("Library/Application Support/Dev Tools")
+    static let folder = SupportFolder.url
     /// Kept by macOS for the app: web storage and caches.
     static let others = ["Library/Caches/local.devtools.menubar", "Library/WebKit/local.devtools.menubar", "Library/HTTPStorages/local.devtools.menubar"]
 

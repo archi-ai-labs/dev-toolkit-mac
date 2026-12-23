@@ -32,8 +32,8 @@
  */
 
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import { QUOTA_CYCLES_KEEP, QUOTA_LOG } from '../config.js';
+import { writeAtomic } from '../lib/atomic.js';
 
 /**
  * Theo tới ngần này phần cửa sổ thì coi như đỉnh đã chắc.
@@ -448,22 +448,6 @@ export function packCycles(cycles, now) {
 }
 
 /**
- * Tên file tạm, RIÊNG cho từng lượt ghi.
- *
- * `writeCycles` được gọi từ một đường ghi không await (`trackQuota` ở cuối file này và
- * `makeTracker` trong `collect/cycletrack.js`), nên hai lượt ghi cùng một sổ có thể chồng
- * lên nhau. Nếu cả hai dùng chung một tên tạm thì lượt sau `rename` vào cái file mà lượt
- * trước vừa dời đi, và nó ném `ENOENT`. Ngoài đời hai lượt ghi cách nhau 5 phút nên hầu như
- * không đụng, còn test gọi chúng nối đuôi trong cùng một tick nên hỏng thấy rõ.
- *
- * `process.pid` tách hai tiến trình cùng mở một sổ, còn bộ đếm tách hai lượt ghi trong cùng
- * một tiến trình vì chúng chung pid. `collect/hosts.js` và `collect/cursor.js` đặt tên theo
- * cùng lối này; chúng không cần bộ đếm vì đường ghi của chúng có await.
- */
-let tmpSeq = 0;
-export const cyclesTmpPath = (file) => `${file}.${process.pid}.${(tmpSeq += 1)}`;
-
-/**
  * Ghi tạm rồi đổi tên — cùng khuôn với `writeRollup`, cùng lý do.
  *
  * Gộp cửa sổ lăn chạy ở ĐÂY chứ không chỉ ở `readCycles`. Sổ chỉ lành lúc mở nghĩa là một
@@ -487,17 +471,7 @@ export async function writeCycles(cycles, file = QUOTA_LOG, now = Date.now()) {
   if (merged) console.log(`quotalog: ${file} — gộp ${merged} bản ghi của cửa sổ lăn (${cycles.size} → ${healed.size})`);
   const trimmed = trimCycles(healed, QUOTA_CYCLES_KEEP, now);
   const body = { version: LOG_VERSION, updatedAt: now, cycles: packCycles(trimmed, now) };
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = cyclesTmpPath(file);
-  try {
-    await fs.writeFile(tmp, JSON.stringify(body, null, 1));
-    await fs.rename(tmp, file);
-  } catch (err) {
-    // Tên tạm là duy nhất nên nó không còn được lượt ghi sau đè lên. Không dọn ở đây thì
-    // mỗi lượt ghi hỏng để lại một file rác nằm cạnh sổ vĩnh viễn.
-    await fs.rm(tmp, { force: true }).catch(() => {});
-    throw err; // chỗ gọi cần lỗi này để đặt `writeError` hoặc in ra log
-  }
+  await writeAtomic(file, JSON.stringify(body, null, 1)); // chỗ gọi cần lỗi của nó để đặt `writeError` hoặc in ra log
   return trimmed;
 }
 

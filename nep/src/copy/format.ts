@@ -14,7 +14,7 @@ function civil(k: DateKey): { y: number; m: number; d: number; weekday: Weekday 
 }
 
 /** Monday-first order used by every weekday list in the UI (T2 … CN). */
-const MONDAY_FIRST: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
+export const MONDAY_FIRST: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
 const WEEKDAY_EN: Record<Weekday, string> = { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' };
 
@@ -87,7 +87,7 @@ export function weekdayName(w: Weekday): string {
   return WEEKDAY_NAME[w];
 }
 
-const mondayFirst = (days: readonly Weekday[]): Weekday[] => {
+export const mondayFirst = (days: readonly Weekday[]): Weekday[] => {
   const set = new Set(days);
   return MONDAY_FIRST.filter((d) => set.has(d));
 };

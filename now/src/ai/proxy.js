@@ -1,6 +1,6 @@
 import { PORT } from '../config.js';
 import { forwardAnthropic, toAnthropicBody } from './anthropic.js';
-import { CAPABILITIES, configPath, findModel, loadCatalog, removeNode, saveNode, setPlugged, updateNode } from './catalog.js';
+import { ANTHROPIC_VERSION, CAPABILITIES, configPath, findModel, loadCatalog, removeNode, saveNode, setPlugged, updateNode } from './catalog.js';
 import { expose, readBody, sendJson } from './http.js';
 import { forgetKey, keyState, keyValue, rememberKey } from './keys.js';
 import { forwardOpenAI } from './openai.js';
@@ -84,7 +84,7 @@ async function liveOf(provider, ctx) {
   const headers = { accept: 'application/json' };
   if (anthropic) {
     if (apiKey) headers['x-api-key'] = apiKey;
-    headers['anthropic-version'] = provider.apiVersion || '2023-06-01';
+    headers['anthropic-version'] = provider.apiVersion || ANTHROPIC_VERSION;
   } else if (apiKey) headers.authorization = `Bearer ${apiKey}`;
   let res;
   try {
@@ -162,7 +162,7 @@ async function chat(req, res, ctx) {
       url: `${found.provider.baseUrl}/v1/messages`,
       body: converted.body,
       apiKey,
-      apiVersion: found.provider.apiVersion || '2026-10-21',
+      apiVersion: found.provider.apiVersion || ANTHROPIC_VERSION,
       timeoutMs,
       publicModel: found.publicId,
       fetchImpl: ctx.fetchImpl,

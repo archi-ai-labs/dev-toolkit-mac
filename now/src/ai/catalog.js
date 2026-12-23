@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { writeAtomicSync } from '../lib/atomic.js';
+
 /**
  * Một nguồn là một cổng upstream, thuộc đúng một trong hai kiểu:
  *   key   — cần khóa (env hoặc bộ nhớ do app đẩy vào). OpenRouter, Groq và Claude đi cửa này.
@@ -22,6 +24,9 @@ export const CAPABILITIES = ['language', 'image', 'video'];
 const ID = /^[a-z][a-z0-9-]{0,31}$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const VAULT_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
+
+/** Header `anthropic-version` khi nguồn không khai `apiVersion`. */
+export const ANTHROPIC_VERSION = '2026-10-21';
 
 export const BUILTIN = [
   {
@@ -52,7 +57,7 @@ export const BUILTIN = [
     adapter: 'anthropic',
     baseUrl: 'https://api.anthropic.com',
     apiKeyEnv: 'ANTHROPIC_API_KEY',
-    apiVersion: '2026-10-21',
+    apiVersion: ANTHROPIC_VERSION,
     models: [
       { id: 'claude-haiku-5-5', upstream: 'claude-haiku-5-5', capabilities: ['language'] },
     ],
@@ -288,10 +293,7 @@ function readDoc(file) {
 }
 
 function writeDoc(file, doc) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`);
-  fs.renameSync(tmp, file);
+  writeAtomicSync(file, `${JSON.stringify(doc, null, 2)}\n`);
 }
 
 function stripSecrets(entry) {
