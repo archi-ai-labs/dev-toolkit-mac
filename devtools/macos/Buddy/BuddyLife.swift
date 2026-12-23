@@ -256,7 +256,7 @@ import Vision
         case (.translate, .text(let s)): translate(s)
         case (.ask, .text(let s)): ask(L("About this:", "Về đoạn này:"), s)
         case (.ask, .file(let u)):
-            guard let s = try? String(contentsOf: u, encoding: .utf8) else { return say(L("It is not plain text", "File này không phải chữ thường"), u.lastPathComponent) }
+            guard let s = try? String(contentsOf: u, encoding: .utf8) else { company?.say(L("It is not plain text", "File này không phải chữ thường"), u.lastPathComponent); return }
             ask(L("About the file \(u.lastPathComponent):", "Về file \(u.lastPathComponent):"), s)
         case (.readText, .image(let img, _)): readText(img)
         case (.hash, .file(let u)): hash(u)
@@ -282,7 +282,7 @@ import Vision
             let text = (r.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 guard let self else { return }
-                guard !text.isEmpty else { return self.say(L("No text found in it", "Không thấy chữ trong ảnh"), "") }
+                guard !text.isEmpty else { self.company?.say(L("No text found in it", "Không thấy chữ trong ảnh"), ""); return }
                 self.company?.answer(BuddyNotice(topic: nil, title: L("Text in the picture", "Chữ trong ảnh"), detail: String(text.prefix(240)),
                                                  button: L("Copy all", "Chép hết"), place: .here, cue: .dropped),
                                      main: { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) })
@@ -299,17 +299,13 @@ import Vision
                 try? f.close()
             }
             let hex = h.finalize().map { String(format: "%02x", $0) }.joined()
-            let sizeText = ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
+            let sizeText = BuddyStorage.bytes(Int64(size))
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 self?.company?.answer(BuddyNotice(topic: nil, title: u.lastPathComponent, detail: "\(sizeText) · SHA-256 \(hex.prefix(12))…\(hex.suffix(6))",
                                                   button: L("Copy SHA-256", "Chép SHA-256"), place: .here, cue: .dropped),
                                       main: { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(hex, forType: .string) })
             } }
         }
-    }
-
-    private func say(_ title: String, _ detail: String) {
-        company?.answer(BuddyNotice(topic: nil, title: title, detail: detail, button: "", place: .none, cue: .dropped))
     }
 
     // MARK: Strolls (lively)

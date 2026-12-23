@@ -120,7 +120,7 @@ struct ShareSheetView: View {
             Image(nsImage: f.icon).resizable().interpolation(.high).frame(width: 30, height: 30).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(f.name).lineLimit(1).truncationMode(.middle)
-                Text(f.folder && f.size == 0 ? L("Folder, packed as zip", "Thư mục, nén thành zip") : Self.size(f.size) + (f.folder ? " · zip" : ""))
+                Text(f.folder && f.size == 0 ? L("Folder, packed as zip", "Thư mục, nén thành zip") : BuddyStorage.bytes(f.size) + (f.folder ? " · zip" : ""))
                     .font(.system(size: 12)).foregroundStyle(Tone.quiet)
             }
             Spacer(minLength: 0)
@@ -129,7 +129,6 @@ struct ShareSheetView: View {
         .background(Tone.pill.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
-    private static func size(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
     private static func route(_ r: String) -> String { r == "Tailscale" ? "Tailscale" : L("LAN", "mạng LAN") }
 
     private func bar(_ part: Double) -> some View {

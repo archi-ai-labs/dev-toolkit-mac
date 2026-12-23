@@ -102,7 +102,7 @@ enum CLITool: String, CaseIterable {
                 return .text(t)
             case "result":
                 if j["is_error"] as? Bool == true { return .failed(Self.why(j["result"] as? String, self)) }
-                return .end(j["stop_reason"] as? String == "max_tokens" ? L("The answer was cut off because it got too long.", "Câu trả lời bị cắt vì quá dài.") : nil)
+                return .end(j["stop_reason"] as? String == "max_tokens" ? ChatProviders.cutOff : nil)
             default: return nil
             }
         case .antigravity:

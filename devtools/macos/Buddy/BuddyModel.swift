@@ -71,6 +71,7 @@ extension ChatProvider {
 enum ChatProviders {
     /// The key was not accepted: another one is needed, trying again won't help.
     static func refused(_ status: Int) -> Bool { status == 401 || status == 403 }
+    static var cutOff: String { L("The answer was cut off because it got too long.", "Câu trả lời bị cắt vì quá dài.") }
 
     /// The companies' models. Those on this Mac come and go: see `listed`.
     static let all: [ChatProvider] = ClaudeModel.allCases.map { ClaudeProvider(model: $0) } + [OpenRouterProvider()]
@@ -191,7 +192,7 @@ struct ClaudeProvider: ChatProvider {
         case "message_delta":
             switch (j["delta"] as? [String: Any])?["stop_reason"] as? String {
             case "refusal": return .end(L("Claude declined to answer this.", "Claude từ chối trả lời câu này."))
-            case "max_tokens": return .end(L("The answer was cut off because it got too long.", "Câu trả lời bị cắt vì quá dài."))
+            case "max_tokens": return .end(ChatProviders.cutOff)
             case nil: return nil
             default: return .end(nil)
             }
@@ -232,7 +233,7 @@ enum OpenChat {
         if let t = (c["delta"] as? [String: Any])?["content"] as? String, !t.isEmpty { return .text(t) }
         switch c["finish_reason"] as? String {
         case nil: return nil
-        case "length": return .end(L("The answer was cut off because it got too long.", "Câu trả lời bị cắt vì quá dài."))
+        case "length": return .end(ChatProviders.cutOff)
         default: return .end(nil)
         }
     }

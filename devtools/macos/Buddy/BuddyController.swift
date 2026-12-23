@@ -234,6 +234,7 @@ enum BuddySettings {
 
     init(voice: BuddyVoice? = nil) {
         self.voice = voice ?? BuddyVoice()
+        self.voice.allowed = Permissions.allowed
         Effort.now = effort
         if BuddySettings.keepChat, let s = SavedChat.load(SavedChat.place) { restore(s) }
         self.voice.onStart = { [weak self] in
@@ -537,13 +538,7 @@ enum BuddySettings {
                 switch provider.read(line: line) {
                 case nil: continue
                 case .text(let t)?:
-                    answer += t
-                    // About 15 times a second is as fast as anyone reads; the rest would only redraw. Commands stay hidden.
-                    let now = ProcessInfo.processInfo.systemUptime
-                    if let at { if now - shownAt > 0.066 { lines[at].text = BuddyMarks.split(answer).shown; shownAt = now } } else {
-                        let words = BuddyMarks.split(answer).shown
-                        if !words.isEmpty { say(.buddy, words); at = lines.count - 1; onMood(.talking, nil) }
-                    }
+                    answer += t; stream(answer, &at, &shownAt)
                 case .end(let n)?: note = n; break reading
                 case .failed(let n)?: note = n; bad = true; break reading
                 }
@@ -559,6 +554,16 @@ enum BuddySettings {
         if !bad, !answer.isEmpty { turns = Array((asked + [ChatTurn(role: .assistant, text: answer, here: here)]).suffix(Self.keptTurns)) }
         if answer.isEmpty, note == nil { note = L("No answer came back. Try again.", "Không có câu trả lời. Hãy thử lại.") }
         end(note, flash: bad ? .worried : nil, missed: bad || answer.isEmpty ? text : nil)
+    }
+
+    /// The answer so far, on its line; the line begins with the first words there are to show.
+    private func stream(_ answer: String, _ at: inout Int?, _ shownAt: inout Double) {
+        // About 15 times a second is as fast as anyone reads; the rest would only redraw. Commands stay hidden.
+        let now = ProcessInfo.processInfo.systemUptime
+        if let at { if now - shownAt > 0.066 { lines[at].text = BuddyMarks.split(answer).shown; shownAt = now } } else {
+            let words = BuddyMarks.split(answer).shown
+            if !words.isEmpty { say(.buddy, words); at = lines.count - 1; onMood(.talking, nil) }
+        }
     }
 
     /// The whole answer, on its line: the words without their commands, and under them what the commands stand for.
@@ -588,12 +593,7 @@ enum BuddySettings {
                     switch p.read(line: line) {
                     case nil: continue
                     case .text(let t)?:
-                        answer += t
-                        let now = ProcessInfo.processInfo.systemUptime
-                        if let at { if now - shownAt > 0.066 { lines[at].text = BuddyMarks.split(answer).shown; shownAt = now } } else {
-                            let words = BuddyMarks.split(answer).shown
-                            if !words.isEmpty { say(.buddy, words); at = lines.count - 1; onMood(.talking, nil) }
-                        }
+                        answer += t; stream(answer, &at, &shownAt)
                     case .end(let n)?: note = n; break reading
                     case .failed(let n)?: note = n; bad = true; break reading
                     }
@@ -1234,7 +1234,7 @@ enum BuddySettings {
             switch round.next(s) {
             case .answer: break rounds
             case .refused: note = L("Claude declined to answer this.", "Claude từ chối trả lời câu này."); break rounds
-            case .cut: note = L("The answer was cut off because it got too long.", "Câu trả lời bị cắt vì quá dài."); break rounds
+            case .cut: note = ChatProviders.cutOff; break rounds
             case .stopped(let why): note = why; bad = true; break rounds
             case .look:
                 // Something to do, not a question: no lookups, the plan comes next.
@@ -1746,7 +1746,7 @@ final class SavedMemory: AgentMemory {
         if share?.messages.visible == true { share?.messages.close() }
         guard let chat else { return }
         if talk == nil {
-            let t = ChatPanel()
+            let t = ChatPanel(title: L("Buddy", "Bạn nhỏ"))
             t.appearance = BuddyTheme.now.appearance
             t.contentView = chatView(chat)
             t.onEscape = { [weak self] in if self?.chat?.picker != nil { self?.chat?.picker = nil } else { self?.closeChat() } }

@@ -104,6 +104,12 @@ enum Permissions {
         }
     }
 
+    /// For a feature that needs a yes or no on the spot: macOS's question when it has not asked yet, never System Settings.
+    @MainActor static func allowed(_ kind: PermKind, _ done: @escaping @MainActor (Bool) -> Void) {
+        guard state(kind) == .ask else { return done(granted(kind)) }
+        request(kind) { MainActor.assumeIsolated { done(granted(kind)) } }
+    }
+
     static func openSettings(_ kind: PermKind) {
         let pane = switch kind {
         case .accessibility: "com.apple.preference.security?Privacy_Accessibility"

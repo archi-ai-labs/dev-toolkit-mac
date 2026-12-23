@@ -1,5 +1,4 @@
 import AppKit
-import AVFoundation
 import Combine
 import SwiftUI
 
@@ -119,7 +118,7 @@ import SwiftUI
         guard let messages, let peer = messages.peer(id) else { return }
         begin(peer, .connecting)
         let mine = turn
-        Self.microphone { [weak self] ok in
+        Permissions.allowed(.microphone) { [weak self] ok in
             guard let self, self.turn == mine, self.model.stage == .connecting else { return }
             guard ok else { return self.over(CallWords.noMic) }
             guard let to = messages.reach(id) else { return self.missed(CallWords.away(self.model.name)) }
@@ -203,7 +202,7 @@ import SwiftUI
         guard model.stage == .incoming, !answering, let c = call else { return }
         answering = true; bell.stop()
         let mine = turn
-        Self.microphone { [weak self] ok in
+        Permissions.allowed(.microphone) { [weak self] ok in
             guard let self else { return }
             self.answering = false
             guard self.turn == mine, self.model.stage == .incoming else { return }
@@ -306,14 +305,6 @@ import SwiftUI
 
     // MARK: The microphone
 
-    /// Asked for on the first call, never before.
-    private static func microphone(_ done: @escaping @MainActor (Bool) -> Void) {
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized: done(true)
-        case .notDetermined: AVCaptureDevice.requestAccess(for: .audio) { ok in Task { @MainActor in done(ok) } }
-        default: done(false)
-        }
-    }
     func openMicSettings() { Permissions.openSettings(.microphone); close() }
 
     private static func announce(_ s: String) {

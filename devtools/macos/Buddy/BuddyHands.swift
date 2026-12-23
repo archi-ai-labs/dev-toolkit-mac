@@ -57,6 +57,14 @@ import ScreenCaptureKit
         }
     }
 
+    /// Where an app is, by any of its names: an installed one first, else one that runs from somewhere else.
+    static func url(app name: String) -> URL? {
+        let want = AgentGuard.plain(name)
+        guard !want.isEmpty else { return nil }
+        return installed().first { $0.names.contains { AgentGuard.plain($0) == want } }?.url
+            ?? NSWorkspace.shared.runningApplications.first { names($0.localizedName, $0.bundleURL).contains { AgentGuard.plain($0) == want } }?.bundleURL
+    }
+
     private static func names(_ shown: String?, _ url: URL?) -> [String] {
         var n = [shown ?? ""]
         if let url {
@@ -251,7 +259,7 @@ import ScreenCaptureKit
         try await Task.sleep(for: .milliseconds(1200))
     }
 
-    private static func flags(_ m: Set<KeyChord.Mod>) -> CGEventFlags {
+    static func flags(_ m: Set<KeyChord.Mod>) -> CGEventFlags {
         var f = CGEventFlags()
         if m.contains(.command) { f.insert(.maskCommand) }
         if m.contains(.shift) { f.insert(.maskShift) }

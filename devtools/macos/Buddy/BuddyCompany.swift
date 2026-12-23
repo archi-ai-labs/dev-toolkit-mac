@@ -256,6 +256,11 @@ import SwiftUI
         say(n); onMain = main; onPick = pick; onGone = gone
     }
 
+    /// The same with no button: a short word about what just happened.
+    func say(_ title: String, _ detail: String) {
+        answer(BuddyNotice(topic: nil, title: title, detail: detail, button: "", place: .none, cue: .dropped))
+    }
+
     /// The words on screen change in place (a file on its way): same buttons, and the time to go away starts again.
     /// False when what is shown is no longer `title`.
     @discardableResult func reword(_ title: String, to n: BuddyNotice) -> Bool {

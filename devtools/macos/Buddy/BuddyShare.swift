@@ -134,7 +134,7 @@ import CryptoKit
             switch Self.finderSelection() {
             case .files(let urls): return send(urls)
             case .denied:
-                say(L("Finder did not answer", "Finder chưa cho đọc"),
+                company?.say(L("Finder did not answer", "Finder chưa cho đọc"),
                     L("Allow Dev Buddy for Finder in System Settings › Privacy & Security › Automation, or pick the file here.",
                       "Cho phép Dev Buddy với Finder trong System Settings › Privacy & Security › Automation, hoặc chọn file ở đây."))
             case .none: break
@@ -187,7 +187,8 @@ import CryptoKit
             }
         } catch {
             try? FileManager.default.removeItem(at: root)
-            return say(L("Can't send", "Chưa gửi được"), L("Those files could not be read.", "Không đọc được các file đó."))
+            company?.say(L("Can't send", "Chưa gửi được"), L("Those files could not be read.", "Không đọc được các file đó."))
+            return
         }
         send(folder, to: target)
         bundle = root
@@ -198,7 +199,8 @@ import CryptoKit
     func send(_ url: URL, to target: ShareTarget? = nil) {
         if busy {
             show()
-            return say(L("Busy with another file", "Đang bận với file khác"), L("Wait for it, or stop it first.", "Chờ xong, hoặc dừng nó trước."))
+            company?.say(L("Busy with another file", "Đang bận với file khác"), L("Wait for it, or stop it first.", "Chờ xong, hoặc dừng nó trước."))
+            return
         }
         cancelPick()
         source = url
@@ -321,7 +323,7 @@ import CryptoKit
         case .declined("space"): L("\(name) does not have room for it.", "\(name) không còn đủ chỗ trống.")
         case .declined: L("\(name) said no, or did not answer.", "\(name) đã từ chối hoặc không trả lời.")
         case .cancelled: L("Stopped. Nothing was kept on the other Mac.", "Đã dừng. Máy kia không giữ lại gì.")
-        case .refused: L("Another Mac answered in place of \(name), so nothing was sent.", "Một máy khác trả lời thay cho \(name) nên không gửi gì.")
+        case .refused: CallWords.other(name)
         case .damaged: L("The file changed on the way and was thrown away. Try again.", "File bị sai lệch trên đường đi nên đã bị bỏ. Hãy gửi lại.")
         default: e is CancellationError ? L("Stopped. Nothing was kept on the other Mac.", "Đã dừng. Máy kia không giữ lại gì.")
             : L("Could not reach \(name). Its buddy may be off, or its LAN window closed.", "Không kết nối được \(name). Buddy bên đó có thể đã tắt, hoặc đã đóng cửa sổ LAN.")
@@ -406,10 +408,5 @@ import CryptoKit
 
     func reveal(_ u: URL) { NSWorkspace.shared.activateFileViewerSelecting([u]); hide() }
 
-    private func problem(_ s: String) { say(L("Can't receive files", "Không nhận file được"), s) }
-
-    /// A short word from the buddy, outside the sheet.
-    private func say(_ title: String, _ detail: String) {
-        company?.answer(BuddyNotice(topic: nil, title: title, detail: detail, button: "", place: .none, cue: .dropped))
-    }
+    private func problem(_ s: String) { company?.say(L("Can't receive files", "Không nhận file được"), s) }
 }
