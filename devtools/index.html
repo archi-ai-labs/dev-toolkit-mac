@@ -1013,7 +1013,20 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .zrow .cpv:focus-visible{outline:2px solid var(--acc)}
 .cards > .tool:not(.solo) .row{grid-template-columns:104px minmax(0,1fr) auto;gap:10px}
 /* ---------- Máy › Sức khoẻ (Mac Health: battery, SSD, RAM/swap, history from the LaunchAgent) ---------- */
-.hl-alerts{display:grid;gap:8px;margin:0 0 14px}
+#hlAlerts:not(:empty){margin:0 0 14px}
+/* Two or more warnings: the worst in front, the edges of the next two under it. The second card's edge is the button. */
+.hl-top{cursor:pointer}
+.hl-fold{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:calc(100% - 20px);min-height:28px;margin:0 10px;padding:3px 12px 3px 34px;cursor:pointer;
+  border:1px solid color-mix(in srgb,var(--lv) 32%,transparent);border-top:0;border-radius:0 0 10px 10px;background:color-mix(in srgb,var(--lv) 9%,transparent);font-size:12.5px;font-weight:600;color:var(--ink);transition:background var(--dur-sm) var(--ease-std)}
+.hl-fold,.hl-edge{--lv:var(--warn)}:is(.hl-fold,.hl-edge)[data-lv=bad]{--lv:var(--bad)}
+.hl-stack:hover .hl-fold{background:color-mix(in srgb,var(--lv) 18%,transparent)}
+.hl-fold:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hl-fold .chev{margin-left:auto;transition:transform var(--dur-sm) var(--ease-std)}
+.hl-fold[aria-expanded=true] .chev{transform:rotate(180deg)}
+.hl-edge{height:6px;margin:0 20px;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--lv) 24%,transparent);border-top:0;border-radius:0 0 8px 8px;background:color-mix(in srgb,var(--lv) 5%,transparent);transition:opacity var(--dur-sm) var(--ease-std),height var(--dur-sm) var(--ease-std)}
+.hl-fold[aria-expanded=true]+.hl-edge{height:0;opacity:0}
+.hl-rest:not([hidden]){display:flow-root;overflow:hidden}   /* its height moves, so the gap above the list belongs to the list */
+.hl-rest>div{display:grid;gap:8px;padding-top:8px}
 .hl-alert{display:grid;grid-template-columns:20px minmax(0,1fr);gap:1px 10px;padding:10px 14px;border-radius:10px;background:var(--warn-bg);border:1px solid color-mix(in srgb,var(--warn) 32%,transparent)}
 .hl-alert[data-lv=bad]{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
 .hl-alert .ic{grid-row:span 2;width:20px;height:20px;margin-top:1px;border-radius:99px;display:grid;place-items:center;font:700 11px var(--mono);background:var(--warn);color:var(--surface)}
@@ -4479,6 +4492,40 @@ async function healthLoad(msg = 'summary') {
   healthPaint(HEALTH);
 }
 
+/* The warnings: one is a plain card. Two or more are a stack: the worst in front, the others opened in place by a press.
+   Whether it is open is kept in HL_OPEN, so a new reading repaints it as it was. */
+let hlAlertsHtml = '', hlAlertsN = null;   // what is painted now; hlAlertsN: how many are behind, serious ones among them
+function hlAlertsPaint(alerts) {
+  const al = [...alerts].sort((a, b) => (b.level === 'bad') - (a.level === 'bad')), [top, ...rest] = al;
+  const card = (a, cls = '', role = '') => `<div class="hl-alert${cls}"${role} data-lv="${a.level}"><span class="ic" aria-hidden="true">${a.level === 'bad' ? '‼' : '!'}</span><span class="t">${a.level === 'bad' ? `<span class="vh">${L('Serious:', 'Nghiêm trọng:')} </span>` : ''}${hlE(a.title)}</span><span class="a">${hlE(a.advice)}</span></div>`;
+  const html = !top ? '' : !rest.length ? card(top) : `<div class="hl-stack">${card(top, ' hl-top')}
+    <button type="button" class="hl-fold" data-lv="${rest[0].level}" aria-controls="hlRest"><span></span><svg class="i chev" aria-hidden="true"><use href="#i-expand"/></svg></button>${rest[1] ? `<div class="hl-edge" data-lv="${rest[1].level}"></div>` : ''}</div>
+    <div class="hl-rest" id="hlRest"><div role="list">${rest.map(a => card(a, '', ' role="listitem"')).join('')}</div></div>`;
+  if (!rest.length) HL_OPEN.delete('alerts');
+  if (html === hlAlertsHtml) return;   // the same warnings: keep the focus, a selection and a running motion
+  const box = $('#hlAlerts'), had = box.contains(document.activeElement);
+  hlAlertsHtml = html; hlAlertsN = [rest.length, rest.filter(a => a.level === 'bad').length];
+  box.innerHTML = html;
+  hlFold(HL_OPEN.has('alerts'), false);
+  if (had && top) { const to = box.querySelector('.hl-fold') || box.querySelector('.hl-alert'); if (to.tagName !== 'BUTTON') to.tabIndex = -1; to.focus({ preventScroll: true }) }
+}
+function hlFold(open, move = true) {
+  const btn = $('#hlAlerts .hl-fold'), rest = $('#hlRest'); if (!btn) return;
+  const [n, bad] = hlAlertsN, from = rest.hidden ? 0 : rest.offsetHeight;
+  rest.getAnimations().forEach(a => a.cancel());
+  open ? HL_OPEN.add('alerts') : HL_OPEN.delete('alerts');
+  btn.setAttribute('aria-expanded', open);
+  btn.firstElementChild.textContent = open ? L('Show less', 'Thu gọn')
+    : L(`${n} more`, `${n} lưu ý nữa`) + (!bad ? '' : bad < n ? L(`, ${bad} serious`, `, ${bad} nghiêm trọng`) : n > 1 ? L(', all serious', ', đều nghiêm trọng') : L(', serious', ', nghiêm trọng'));
+  if (!move || REDUCE.matches) { rest.hidden = !open; return }
+  rest.hidden = false;
+  const to = open ? rest.offsetHeight : 0, ms = cssMs(open ? '--dur-md' : '--dur-sm');
+  const a = rest.animate([{ height: from + 'px', opacity: from ? 1 : 0 }, { height: to + 'px', opacity: open ? 1 : 0 }], { duration: ms, easing: cssVar('--ease-std'), fill: 'forwards' });
+  // The timer covers a paused timeline (panel closed mid-way). Whoever ends last, the button says how it should be.
+  const end = () => { a.cancel(); rest.hidden = btn.getAttribute('aria-expanded') !== 'true' };
+  a.onfinish = end; setTimeout(end, ms + 80);
+}
+
 function healthPaint(x) {
   if (!x || x.error || !x.sample) {
     heroSet('health', { label: '', empty: L('Could not read the Mac', 'Chưa đọc được máy'), ctx: x?.error || '' });
@@ -4496,10 +4543,7 @@ function healthPaint(x) {
     unit: al.length ? L(`${plural(al.length, 'thing')} to look at`, 'điều cần chú ý') : '', tone: bad ? 'bad' : warn ? 'warn' : 'ok' });
   $('#healthNav').innerHTML = al.length ? `<span class="pv ${bad ? 'close' : 'review'}" title="${hlE(L(`${al.length} ${plural(al.length, 'alert')}`, `${al.length} cảnh báo`))}">${al.length}</span>` : '';
 
-  $('#hlAlerts').innerHTML = al.length
-    ? hlMore('alerts', al, a => `<div class="hl-alert" role="listitem" data-lv="${a.level}"><span class="ic" aria-hidden="true">${a.level === 'bad' ? '‼' : '!'}</span><span class="t">${hlE(a.title)}</span><span class="a">${hlE(a.advice)}</span></div>`,
-        r => `<div class="hl-alerts" role="list">${r}</div>`)
-    : '';
+  hlAlertsPaint(al);
 
   // Battery
   const b = s.battery, batEl = $('#hlBat');
@@ -4914,6 +4958,8 @@ $('#healthBox').addEventListener('click', e => {
   const det = e.target.closest('[data-det]'); if (det) return hlDetOpen(det.dataset.det, det);
   const row = e.target.closest('[data-metric]'); if (row) { const mt = HL_METRICS.find(m => m.id === row.dataset.metric); return mt && hlDetOpen(mt.group, row, mt.id) }
   const act = e.target.closest('[data-act]'); if (act) return hlDoAct(act.dataset.act, act);
+  // The front card opens the stack too, unless its words are being selected; the button beside it is for the keyboard.
+  if (e.target.closest('.hl-fold') || e.target.closest('.hl-top') && !String(getSelection())) return hlFold(!HL_OPEN.has('alerts'));
   const b = e.target.closest('[data-more]'); if (!b || !HEALTH) return;
   HL_OPEN.has(b.dataset.more) ? HL_OPEN.delete(b.dataset.more) : HL_OPEN.add(b.dataset.more);
   healthPaint(HEALTH);

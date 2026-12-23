@@ -18,6 +18,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   folder, container or hostname. ⌘F or / searches, ↑ ↓ move, Esc clears.
 - Docker's own ports no longer have a Stop button: it stopped all of Docker, not the container on the row.
   Node's debugger ports no longer have a Share button.
+- **Health shows one warning, the rest as a stack.** With two or more warnings the most serious one is shown in
+  full, and the edges of the others under it say how many there are, and how many are serious. Press the card or
+  that edge to read them all in place, press again to fold. An open stack stays open when a new reading arrives.
 
 ### Added
 
