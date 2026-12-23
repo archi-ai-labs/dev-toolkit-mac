@@ -33,6 +33,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The Overview fits on one page.** Today is a slimmer strip, then one row for AI, one for the Mac and one for the rest.
+  The weekly quota is wide, AI spend is small, and *Tools*, which the sidebar has too, waits in *Customize*. A larger
+  window draws everything larger. A page you arranged keeps every tile and is drawn tighter to fit; with more than one
+  page of tiles it scrolls, and *Customize* says so.
 - **Settings › Permissions is grouped by what Dev Buddy may do for you**: type and click, see your screen, hear you,
   tell you in time, take files from Finder. Each permission is shown once, with the name macOS gives it, the features
   that use it and, when it is missing, what does not work without it. Only a group that lacks something you need is
