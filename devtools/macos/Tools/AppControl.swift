@@ -295,6 +295,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
         if body["remove"] != nil { AppControl.turnOff(removing: true) { reply(error: "off") }; return }
         if let id = body["show"] as? String { AppControl.reveal(id); return reply() }
         if let site = body["open"] as? String {
+            if site == "privacy" || site == "localNetwork" { Permissions.openPrivacy(localNetwork: site == "localNetwork"); return reply() }
             let pages = ["source": "https://github.com/\(Release.repo)", "node": "https://nodejs.org/en/download"]
             if let url = pages[site].flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
             return reply()

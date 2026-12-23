@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Settings › Permissions: two layouts beside the current page</title>
+<!-- Sketch, made-up states only. ?only=now|a|b&state=granted|missing|refused|off|long&lang=vi|en&theme=light|dark shows one panel at 1040×600. -->
+<style>
+:root{--bg:#F2F3F5;--surface:#fff;--ink:#1A1D21;--mute:#565F6B;--line:#DADDE2;--rule:#ECEEF1;--hover:#F3F5F7;--field:#F7F8FA;--acc:#0B7A83;--acc-ink:#fff;--ok:#237040;--warn:#96590A;--ok-bg:#2E8A4F17;--warn-bg:#B7700B1C;--rail:#1C1F24;--rail-ink:#A9B0BA;--rail-on:#FFFFFF1F;--chip:#EEF0F2;--board:#E3E5E8;
+--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+[data-theme=dark]{color-scheme:dark;--bg:#17191C;--surface:#212429;--ink:#E4E7EB;--mute:#949DA9;--line:#32363C;--rule:#2A2E33;--hover:#292D33;--field:#1B1E22;--acc:#3FB8C1;--acc-ink:#0A1B1D;--ok:#5CC487;--warn:#E8A94A;--ok-bg:#5CC4871C;--warn-bg:#E8A94A21;--rail:#0F1113;--chip:#2A2E33;--board:#0B0C0E}
+*{box-sizing:border-box}body{margin:0;background:var(--board);color:var(--ink);font:13.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}h1,h2,h3,p{margin:0}
+.i{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+/* board */
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 24px;padding:12px 20px;background:var(--board);border-bottom:1px solid var(--line)}
+.bar div{display:flex;flex-wrap:wrap;gap:4px}.bar button{padding:4px 12px;border:0;border-radius:8px;background:none;cursor:pointer}.bar [aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.board{display:grid;gap:28px;padding:20px;justify-content:center}.board h2{font-size:18px;margin-bottom:8px}.board h2 small{font-weight:400;font-size:14px;color:var(--mute);margin-left:8px}
+.frame{max-width:calc(100vw - 40px);overflow-x:auto;border-radius:12px;box-shadow:0 0 0 1px var(--line)}
+body.one{overflow:hidden}body.one .bar,body.one h2.cap{display:none}body.one .board{padding:0;display:block}body.one .frame{border-radius:0;box-shadow:none;max-width:none}
+/* the panel */
+.panel{width:1040px;height:600px;display:grid;grid-template-columns:56px 172px minmax(0,1fr);background:var(--bg);overflow:hidden}
+.rail{background:var(--rail);color:var(--rail-ink);display:flex;flex-direction:column;align-items:center;padding:12px 0 10px;gap:4px}
+.rail b{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#0B7A83;color:#fff;font:700 11px var(--mono);margin-bottom:10px}
+.rail span{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:10px}.rail .i{width:18px;height:18px}.rail .sp{flex:1}.rail .on{background:var(--rail-on);color:#fff}
+.rail em{position:absolute;top:2px;right:1px;min-width:16px;height:16px;display:grid;place-items:center;border-radius:4px;background:#E8A94A;color:#1C1F24;font:700 10px/1 var(--sans)}
+.sub{padding:14px 8px;background:var(--surface);border-right:1px solid var(--line);overflow:hidden;white-space:nowrap;display:flex;flex-direction:column;gap:2px}
+.sub strong{font:650 15px/1.3 var(--sans);padding:0 8px 10px}.sub u{font:650 13.5px/1.3 var(--sans);text-decoration:none;margin:10px 10px 0;padding:12px 0 5px;border-top:1px solid var(--line)}
+.sub span{display:flex;align-items:center;gap:9px;height:32px;padding:0 9px;border-radius:8px;color:var(--mute);font:450 13px var(--sans)}.sub .on{background:var(--chip);color:var(--ink);font-weight:600}
+.sub em{margin-left:auto;min-width:17px;height:17px;border-radius:9px;background:var(--warn);color:var(--surface);font:700 10px/17px var(--mono);text-align:center}
+.body{min-width:0;overflow:hidden auto}.hero{display:flex;align-items:center;gap:14px;height:52px;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.hero h1{font-size:15px;font-weight:650}.hero span{color:var(--mute);font-size:14px}.hero span b{color:var(--warn);font-weight:600}.hero span.ok{color:var(--ink);font-weight:600}
+.pad{padding:16px 20px}.card{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.btn{display:inline-flex;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:2px 10px;min-height:26px;font-size:12.5px;font-weight:500;white-space:nowrap;cursor:pointer}.btn:hover{background:var(--hover)}.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.st{font-size:12px;font-weight:600;white-space:nowrap;color:var(--mute)}.st.on{color:var(--ok);font-weight:500}.st.need{padding:3px 9px;border-radius:99px;background:var(--warn-bg);color:var(--warn);font-weight:650}
+.foot{display:flex;flex-wrap:wrap;gap:2px 14px;padding:10px 4px 0;font-size:12px;color:var(--mute)}.foot p+p{margin-left:auto}
+.lnk{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-color:var(--mute);text-underline-offset:3px;padding:3px 0}.lnk+.lnk{margin-left:12px}.lnk:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* today */
+.now{padding:30px 16px 30px}.now .r{display:flex;align-items:center;gap:12px;padding:6px 0}.now .r b{flex:1;font-weight:400;white-space:nowrap}.now small{font-size:12px;color:var(--mute)}.now .st{padding:3px 9px;border-radius:99px;font-weight:650}.now .on{background:var(--ok-bg)}.now .nt{margin-top:8px;font-size:12px;color:var(--mute)}
+/* A: one row for each thing Dev Buddy may do; its macOS permissions on the right */
+.a{overflow:hidden}.ga{display:grid;grid-template-columns:226px minmax(0,1fr);gap:16px;padding:12px 16px}.ga+.ga{border-top:1px solid var(--rule)}.ga.need{background:var(--warn-bg)}
+.gn{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 11px;align-content:start}.gn .i{width:18px;height:18px;margin-top:2px;color:var(--mute)}.gn h3{font-size:14.5px;line-height:21px;font-weight:650}.gn p{grid-column:2;font-size:12px;line-height:17px;color:var(--mute)}
+.pa{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 16px}.pa+.pa{margin-top:10px}.pa h4{margin:0;font-size:13.5px;line-height:21px;font-weight:500}.pa p{font-size:12px;line-height:17px;color:var(--mute)}
+.pa .do{display:flex;align-items:center;gap:10px}.ga.need .st.need{background:none;padding:0}.ga.need :is(.gn p,.pa p,.gn .i){color:color-mix(in srgb,var(--ink) 78%,var(--warn))}
+/* B: what needs you on top, then one card for each kind of work */
+.fix{margin-bottom:12px;padding:4px 16px;border-color:color-mix(in srgb,var(--warn) 45%,var(--line));background:var(--surface)}.fx{display:flex;align-items:center;gap:12px;padding:9px 0}.fx+.fx{border-top:1px solid var(--rule)}.fx div{flex:1;min-width:0}.fx b{font-weight:600}.fx p{font-size:12px;line-height:17px;color:var(--mute)}
+.gb{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cb{display:flex;flex-direction:column;padding:11px 16px 4px}.cb h3{display:flex;align-items:center;gap:9px;font-size:14.5px;line-height:21px;font-weight:650}.cb h3 .i{width:17px;height:17px;color:var(--mute)}.cb>p{margin:1px 0 8px;font-size:12px;line-height:17px;color:var(--mute)}
+.pb{display:flex;align-items:center;gap:10px;min-height:35px;border-top:1px solid var(--rule)}.pb span:first-child{flex:1}.pb .st.need{background:none;padding:0}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-me" viewBox="0 0 16 16"><circle cx="8" cy="5.25" r="2.75"/><path d="M2.75 14c.5-2.75 2.6-4.5 5.25-4.5s4.75 1.75 5.25 4.5"/></symbol><symbol id="i-ai" viewBox="0 0 16 16"><path d="M3 3.25h10a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H7.5L4.5 14v-2.25H3a1 1 0 0 1-1-1v-6.5a1 1 0 0 1 1-1z"/><path d="M8 5.25l.65 1.6 1.6.65-1.6.65L8 9.75l-.65-1.6-1.6-.65 1.6-.65z"/></symbol><symbol id="i-gauge" viewBox="0 0 16 16"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.6-3.4M1.75 13.5h12.5"/></symbol><symbol id="i-clip" viewBox="0 0 16 16"><rect x="3" y="2.75" width="10" height="11.5" rx="1.75"/><path d="M6 2.75V2.5c0-.55.45-1 1-1h2c.55 0 1 .45 1 1v.25M5.75 7h4.5M5.75 9.75h3"/></symbol><symbol id="i-term" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M4.5 6.25l2 1.75-2 1.75M8.25 10h3.25"/></symbol><symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></symbol><symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 4.5h6M12 4.5h1.5M2.5 11.5h1.5M7.5 11.5h6"/><circle cx="10.25" cy="4.5" r="1.75"/><circle cx="5.75" cy="11.5" r="1.75"/></symbol><symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.9h.01"/></symbol><symbol id="i-laptop" viewBox="0 0 16 16"><rect x="3" y="3.5" width="10" height="7" rx="1"/><path d="M1.5 12.5h13"/></symbol><symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol><symbol id="i-text" viewBox="0 0 16 16"><path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h7"/></symbol><symbol id="i-spark" viewBox="0 0 16 16"><path d="M7 1.75l1.3 3.45L11.75 6.5 8.3 7.8 7 11.25 5.7 7.8 2.25 6.5 5.7 5.2z"/><path d="M12 10.25l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></symbol><symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="8" r="2.75"/><path d="M7.75 8h6.5M12 8v2.5M10 8v1.75"/></symbol><symbol id="i-star" viewBox="0 0 16 16"><path d="M8 1.8 9.7 6.1h4.6L10.6 8.8l1.2 4.4L8 10.7 4.2 13.2l1.2-4.4L1.7 6.1h4.6z"/></symbol><symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol><symbol id="i-speaker" viewBox="0 0 16 16"><path d="M2.5 6.25v3.5h2.75L8.75 12.5v-9L5.25 6.25z"/><path d="M11 5.75a3.25 3.25 0 0 1 0 4.5M12.9 3.9a5.9 5.9 0 0 1 0 8.2"/></symbol><symbol id="i-mac" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M6 14h4M8 11v3"/></symbol><symbol id="i-bars" viewBox="0 0 16 16"><path d="M2.5 13.5h11M4.5 11V8M8 11V4M11.5 11V6.5"/></symbol><symbol id="i-monitor" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="8.5" rx="1.25"/><path d="M4 8.5l2-2.25 1.75 1.5L10.5 5l1.5 1.5M6 13.75h4M8 11.25v2.5"/></symbol><symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.75h5l3 3v9.5H4zM9 1.75v3h3"/></symbol><symbol id="i-paste" viewBox="0 0 16 16"><rect x="3.5" y="2.75" width="9" height="11.5" rx="1.5"/><path d="M6 2.75h4v2H6z"/></symbol><symbol id="i-unlock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/></symbol><symbol id="i-cursor" viewBox="0 0 16 16"><path d="M3.25 2.5l9.75 4.9-4.2 1.35L7.1 13z"/><path d="M9 9l3.75 3.75"/></symbol><symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8S4 3.75 8 3.75 14.5 8 14.5 8 12 12.25 8 12.25 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></symbol><symbol id="i-mic" viewBox="0 0 16 16"><rect x="5.75" y="1.75" width="4.5" height="7.5" rx="2.25"/><path d="M3.25 7.5a4.75 4.75 0 0 0 9.5 0M8 12.25v2"/></symbol><symbol id="i-bell" viewBox="0 0 16 16"><path d="M8 2a4 4 0 0 0-4 4c0 3.5-1.25 4.75-1.25 5.25h10.5C13.25 10.75 12 9.5 12 6a4 4 0 0 0-4-4zM6.5 13.5a1.6 1.6 0 0 0 3 0"/></symbol></defs></svg>
+<nav class="bar" id="bar" aria-label="Sketch options"></nav><main class="board" id="board"></main>
+<script>
+const q = new URLSearchParams(location.search), S = { state: q.get('state') || 'missing', lang: q.get('lang') || 'vi', theme: q.get('theme') || 'light' }, only = q.get('only');
+const L = (en, vi) => S.lang === 'vi' ? vi : en, ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+// state of each permission: on, ask (macOS has not asked), off (refused); need: a switched-on feature cannot work without it
+const STATES = {
+  granted: { ax: 'on', screen: 'on', mic: 'on', speech: 'on', note: 'on', auto: 'on' },
+  missing: { ax: 'ask', screen: 'on', mic: 'ask', speech: 'ask', note: 'on', auto: 'ask' },
+  refused: { ax: 'on', screen: 'on', mic: 'off', speech: 'on', note: 'off', auto: 'on' },
+  off: { ax: 'on' },
+  long: { ax: 'off', screen: 'off', mic: 'off', speech: 'off', note: 'off', auto: 'off', keys: 'off' },
+};
+const NEED = { ax: 1, screen: 1, note: 1, keys: 1 };
+const P = () => ({
+  ax: { n: L('Accessibility', 'Trợ năng'), use: S.state === 'off' ? [L('translate the selection', 'dịch chữ đang chọn')] : [L('translate the selection', 'dịch chữ đang chọn'), L('auto-paste', 'tự dán'), L('decode badge', 'nút giải mã'), L('buddy tasks', 'giao việc cho nhân vật')] },
+  screen: { n: L('Screen Recording', 'Ghi màn hình'), use: [L('buddy tasks', 'giao việc cho nhân vật')] },
+  mic: { n: L('Microphone', 'Micro'), use: [L('typing by voice', 'gõ bằng giọng nói'), L('voice calls', 'gọi thoại')] },
+  speech: { n: L('Speech Recognition', 'Nhận dạng giọng nói'), use: [L('typing by voice', 'gõ bằng giọng nói')] },
+  note: { n: L('Notifications', 'Thông báo'), use: [L('Claude waiting', 'Claude chờ bạn'), 'Mac Health'] },
+  auto: { n: L('Automation (Finder)', 'Tự động hoá (Finder)'), use: [L('the send-file shortcut', 'phím tắt gửi file')] },
+  keys: { n: L('3 Vault keys are locked', '3 khoá trong Két đang khoá'), use: [L('sending them to NOW', 'gửi khoá cho NOW')] },
+});
+const st = k => STATES[S.state][k], need = k => st(k) !== 'on' && NEED[k];
+const word = k => { const s = st(k);
+  if (s === 'on') return `<span class="st on">✓ ${L('Granted', 'Đã cấp')}</span>`;
+  if (k === 'keys') return `<span class="st need">! ${L('Locked', 'Đang khoá')}</span>`;
+  if (need(k)) return `<span class="st need">! ${s === 'off' && k === 'note' ? L('Refused', 'Đã từ chối') : L('Not yet', 'Chưa cấp')}</span>`;
+  return `<span class="st">${s === 'off' ? '✕ ' + L('Refused', 'Đã từ chối') : '◷ ' + L('Asked on first use', 'Hỏi khi dùng')}</span>` };
+const btn = (k, pri, short) => st(k) === 'on' ? '' : `<button type="button" class="btn${pri ? ' pri' : ''}">${k === 'keys' ? L('Unlock…', 'Mở khoá…') : st(k) === 'off' ? short ? L('Settings…', 'Mở cài đặt…') : L('Open System Settings…', 'Mở Cài đặt hệ thống…') : L('Grant…', 'Cấp quyền…')}</button>`;
+const first = ks => ks.find(need);
+const ORDER = ['ax', 'screen', 'mic', 'speech', 'note', 'auto', 'keys'], here = () => ORDER.filter(st);
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+function now() {
+  const p = P(), ks = ['ax', 'note', 'screen', 'mic', 'speech', 'keys'].filter(st), f = first(ks);
+  return `<div class="card now">${ks.map(k => { const v = k === 'mic' || k === 'speech';
+    return `<div class="r"><b>${k === 'keys' ? L('Vault keys', 'Khoá trong Két') : p[k].n}</b><small>${k === 'keys' ? L('3 not sent to NOW: unlocking needs Touch ID', '3 khoá chưa gửi cho NOW: cần Touch ID để mở') : v ? L('buddy voice, asked on first use', 'giọng nói nhân vật, hỏi khi dùng lần đầu') : p[k].use.join(', ')}</small>${k === 'keys' || v && st(k) !== 'on' ? '' : word(k)}${btn(k, k === f)}</div>` }).join('')}
+    <p class="nt">${L('Only what a feature you switched on needs. Turning a feature off does not take a permission back: System Settings › Privacy & Security does.', 'Chỉ những quyền mà tính năng đang bật cần. Tắt tính năng không thu lại quyền: thu lại trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật.')}</p></div>`;
+}
+const foot = () => `<div class="foot"><p>${L('Take one back in', 'Thu lại quyền trong')} <button class="lnk" type="button">${L('System Settings', 'Cài đặt hệ thống')} ↗</button></p>
+  <p>${L('Elsewhere:', 'Ở chỗ khác:')} <button class="lnk" type="button">${L('Open when the Mac starts', 'Mở khi bật máy')}</button><button class="lnk" type="button">${L('Work mode password', 'Mật khẩu ở Chế độ làm việc')}</button><button class="lnk" type="button">${L('Local network', 'Mạng nội bộ')} ↗</button></p></div>`;
+const GA = () => [
+  { i: 'cursor', n: L('Type and click for you', 'Gõ và bấm hộ bạn'), d: L('Reads what you select, pastes, clicks', 'Đọc chữ bạn chọn, dán, bấm nút'), k: ['ax'] },
+  { i: 'eye', n: L('See your screen', 'Nhìn màn hình'), d: L('Only during a task you gave it', 'Chỉ khi đang làm việc bạn giao'), k: ['screen'] },
+  { i: 'mic', n: L('Hear you', 'Nghe bạn nói'), d: L('Only when you press talk or call', 'Chỉ khi bạn bấm nói hoặc đang gọi'), k: ['mic', 'speech'] },
+  { i: 'bell', n: L('Tell you in time', 'Báo khi có việc'), d: L('In the corner of the screen', 'Hiện ở góc màn hình'), k: ['note'] },
+  { i: 'file', n: L('Take files from Finder', 'Lấy file từ Finder'), d: L('Only the ones you selected', 'Chỉ file bạn đang chọn'), k: ['auto'] },
+  { i: 'lock', n: L('Use keys from the Vault', 'Dùng khoá trong Két'), d: L('Touch ID, once for all of them', 'Touch ID một lần cho tất cả'), k: ['keys'] },
+];
+function a() {
+  const p = P(), gs = GA().map(g => ({ ...g, k: g.k.filter(st) })), on = gs.filter(g => g.k.length), idle = gs.filter(g => !g.k.length && g.i !== 'lock'), f = first(on.flatMap(g => g.k));
+  return `<div class="card a">${on.map(g => `<section class="ga${g.k.some(need) ? ' need' : ''}"><div class="gn">${ic(g.i)}<h3>${g.n}</h3><p>${g.d}</p></div><div>${g.k.map(k =>
+    `<div class="pa"><div><h4>${p[k].n}</h4><p>${st(k) === 'on' || !need(k) && st(k) === 'ask' ? L('For ', 'Dùng cho ') : L('Not working: ', 'Chưa chạy được: ')}${p[k].use.join(', ')}</p></div><div class="do">${word(k)}${btn(k, k === f)}</div></div>`).join('')}</div></section>`).join('')}</div>
+    ${idle.length ? `<div class="foot"><p>${L('Nothing needs these yet: ', 'Chưa cần tới: ')}${idle.map(g => g.n[0].toLowerCase() + g.n.slice(1)).join(', ')}.</p></div>` : ''}${foot()}`;
+}
+const GB = () => [
+  { i: 'text', n: L('Translate and paste', 'Dịch và dán'), d: S.state === 'off' ? L('Translate the selection', 'Dịch chữ đang chọn') : L('Translate the selection, auto-paste, decode badge', 'Dịch chữ đang chọn, tự dán, nút giải mã'), k: ['ax'] },
+  { i: 'star', n: L('Give the buddy a task', 'Giao việc cho nhân vật'), d: L('It looks at the screen, then clicks and types', 'Nhìn màn hình rồi bấm và gõ'), k: ['ax', 'screen'] },
+  { i: 'mic', n: L('Talk and call', 'Nói và gọi'), d: L('Typing by voice, voice calls', 'Gõ bằng giọng nói, gọi thoại'), k: ['mic', 'speech'] },
+  { i: 'bell', n: L('Tell you', 'Báo cho bạn'), d: L('Claude waiting, Mac Health', 'Claude chờ bạn, Mac Health'), k: ['note'] },
+  { i: 'file', n: L('Send files', 'Gửi file'), d: L('The shortcut sends what you selected in Finder', 'Phím tắt gửi file đang chọn trong Finder'), k: ['auto'] },
+];
+function b() {
+  const p = P(), miss = here().filter(need), gs = GB().filter(g => g.k.every(st)), f = miss[0];
+  return `${miss.length ? `<section class="card fix">${miss.map(k => `<div class="fx"><div><b>${p[k].n}</b><p>${L('Not working: ', 'Chưa chạy được: ')}${p[k].use.join(', ')}</p></div>${word(k)}${btn(k, k === f)}</div>`).join('')}</section>` : ''}
+    <div class="gb">${gs.map(g => `<section class="card cb"><h3>${ic(g.i)}${g.n}</h3><p>${g.d}</p>${g.k.map(k => `<div class="pb"><span>${p[k].n}</span>${word(k)}${need(k) ? '' : btn(k, 0, 1)}</div>`).join('')}</section>`).join('')}</div>${foot()}`;
+}
+function panel(html) {
+  const n = here().filter(need).length, big = n ? `<span><b>${n}</b> ${L(n > 1 ? 'permissions not granted yet' : 'permission not granted yet', 'quyền chưa cấp')}</span>` : `<span class="ok">${L('All granted', 'Đã cấp đủ')}</span>`;
+  const row = (i, t, on) => `<span${on ? ' class="on"' : ''}>${ic(i)}${t}${on && n ? `<em>${n}</em>` : ''}</span>`;
+  return `<div class="panel"><div class="rail"><b>{ }</b><span>${ic('me')}</span><span>${ic('ai')}</span><span>${ic('gauge')}</span><span>${ic('clip')}</span><i class="sp"></i><span>${ic('term')}</span><span>${ic('search')}</span><span class="on">${ic('sliders')}${n ? `<em>${n}</em>` : ''}</span><span>${ic('info')}</span></div>
+    <div class="sub"><strong>${L('Settings', 'Cài đặt')}</strong><u>${L('App', 'Ứng dụng')}</u>${row('laptop', L('General', 'Chung'))}${row('lock', L('Permissions', 'Quyền'), 1)}${row('text', L('Language', 'Ngôn ngữ'))}${row('spark', L('Theme', 'Giao diện'))}${row('key', L('Shortcuts', 'Phím tắt'))}<u>${L('Buddy and AI', 'Buddy và AI')}</u>${row('star', L('Experimental', 'Thử nghiệm'))}${row('chip', L('Default gateway', 'Cổng mặc định'))}${row('speaker', L('Voice', 'Giọng đọc'))}${row('mac', L('Work mode', 'Chế độ làm việc'))}<u>${L('Info', 'Thông tin')}</u>${row('bars', L('Usage', 'Mức dùng'))}${row('info', L('About', 'Giới thiệu'))}</div>
+    <div class="body"><header class="hero"><h1>${L('Permissions', 'Quyền')}</h1>${big}</header><div class="pad">${html}</div></div></div>`;
+}
+const OPT = { state: { granted: 'Đã cấp đủ', missing: 'Thiếu một quyền', refused: 'Bị từ chối', off: 'Tắt hết tính năng', long: 'Dài nhất' }, lang: { vi: 'Tiếng Việt', en: 'English' }, theme: { light: 'Sáng', dark: 'Tối' } };
+function draw() {
+  document.documentElement.dataset.theme = S.theme; document.documentElement.lang = S.lang; document.body.classList.toggle('one', !!only);
+  bar.innerHTML = Object.entries(OPT).map(([k, o]) => `<div>${Object.entries(o).map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${S[k] === v}">${t}</button>`).join('')}</div>`).join('');
+  board.innerHTML = [['now', 'Hiện tại', '', now], ['a', 'A', 'nhóm theo việc Dev Buddy được làm', a], ['b', 'B', 'nhóm theo tính năng, việc cần làm ở trên', b]].filter(x => !only || only === x[0]).map(([id, t, d, f]) => `<section><h2 class="cap">${t}<small>${d}</small></h2><div class="frame" data-id="${id}">${panel(f())}</div></section>`).join('');
+}
+bar.onclick = e => { const b = e.target.closest('button'); if (!b) return; S[b.dataset.k] = b.dataset.v; draw(); bar.querySelector(`[data-v="${b.dataset.v}"]`).focus() };
+draw();
+</script></body></html>

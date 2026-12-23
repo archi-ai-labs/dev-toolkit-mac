@@ -11,9 +11,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Settings › Permissions is grouped by what Dev Buddy may do for you**: type and click, see your screen, hear you,
+  tell you in time, take files from Finder. Each permission is shown once, with the name macOS gives it, the features
+  that use it and, when it is missing, what does not work without it. Only a group that lacks something you need is
+  tinted. The page now also shows the permission to ask Finder which files you selected, used by the send-file shortcut.
 - **Health shows one warning, the rest as a stack.** With two or more warnings the most serious one is shown in
   full, and the edges of the others under it say how many there are, and how many are serious. Press the card or
   that edge to read them all in place, press again to fold. An open stack stays open when a new reading arrives.
+
+### Fixed
+
+- Settings › Permissions says that voice calls use the microphone, says when the microphone was refused, and no longer
+  calls a granted permission that nothing uses "buddy voice".
 
 ## [1.29.0] — 2026-12-23
 
