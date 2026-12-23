@@ -29,6 +29,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   folder, container or hostname. ⌘F or / searches, ↑ ↓ move, Esc clears.
 - Docker's own ports no longer have a Stop button: it stopped all of Docker, not the container on the row.
   Node's debugger ports no longer have a Share button.
+- **My corner, a new page in Personal.** Five tiles you switch on and off with one button. *Dev Buddy* shows
+  its version, whether a newer one is out, and what the whole app uses now: CPU, memory and disk. *AI spend* is a
+  receipt: one line for each AI the buddy asked this month, with tokens and money. *Sky today*, *Time for a
+  break* and *A helping hand* are about your day. Press the first two for the details.
+- **AI spend counts Dev Buddy's own questions only**, from the day this version is installed: chat, tasks, video
+  summaries and AI translations. Money is what the provider reports, or tokens times a dated price table, marked
+  ≈. A plan or a model on this Mac says so instead of $0, and an unknown price is named, not guessed. Only counts
+  are kept, never what you asked. Claude Code and the plan's quota are not in it.
+- **A small Dev Buddy tile on the Overview** with CPU, memory and its split by part. It joins an arranged page
+  once, at the end; take it off and it stays off.
+- **NOW's AI port passes on token counts** when a client asks for them (`stream_options.include_usage`).
 - **Health shows one warning, the rest as a stack.** With two or more warnings the most serious one is shown in
   full, and the edges of the others under it say how many there are, and how many are serious. Press the card or
   that edge to read them all in place, press again to fold. An open stack stays open when a new reading arrives.

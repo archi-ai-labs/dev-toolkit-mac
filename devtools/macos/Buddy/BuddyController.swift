@@ -519,7 +519,9 @@ enum BuddySettings {
     private func talk(_ text: String, _ key: String) async {
         let here = provider.stays
         let asked = ChatTurn.outgoing(turns, here: here) + [ChatTurn(role: .user, text: text, here: here)]
-        var answer = "", note: String?, bad = false, at: Int?, shownAt = 0.0
+        var answer = "", note: String?, bad = false, at: Int?, shownAt = 0.0, meter = AIMeter(), sent = false, ended = false
+        let source = provider.id
+        defer { if sent { AISpend.shared.add(meter, id: source, stays: here) } }   // a stopped answer was paid for too
         // A question about the Mac's numbers: the cards come at once, and the model is told not to read them out again.
         let cards = MacFacts.cards(BuddyRouter.questions(text), readings())
         if !cards.isEmpty { say(.buddy, ""); at = lines.count - 1; lines[lines.count - 1].facts = cards }
@@ -534,15 +536,24 @@ enum BuddySettings {
                 if !provider.needsKey { await checkHere(); if Task.isCancelled { return } }   // the model may be gone
                 return provider.needsKey && ChatProviders.refused(status) ? drop(key: why, text) : end(why, flash: .worried, missed: text)
             }
+            sent = true
             reading: for try await line in bytes.lines {
-                switch provider.read(line: line) {
-                case nil: continue
-                case .text(let t)?:
-                    answer += t; stream(answer, &at, &shownAt)
-                case .end(let n)?: note = n; break reading
-                case .failed(let n)?: note = n; bad = true; break reading
+                meter.take(line)
+                if !ended {
+                    switch provider.read(line: line) {
+                    case nil: break
+                    case .text(let t)?:
+                        answer += t; stream(answer, &at, &shownAt)
+                    case .end(let n)?:
+                        note = n; ended = true
+                        // The counts may follow the last words. A server that sends none and stays open is not waited for.
+                        if !meter.done { let task = bytes.task; Task { try? await Task.sleep(for: .seconds(2)); task.cancel() } }
+                    case .failed(let n)?: note = n; bad = true; break reading
+                    }
                 }
+                if ended, meter.done { break reading }
             }
+        } catch where ended {
         } catch {
             if Task.isCancelled { return }
             note = L("Couldn't reach \(provider.company): \(error.localizedDescription)", "Không kết nối được \(provider.company): \(error.localizedDescription)"); bad = true
@@ -586,10 +597,12 @@ enum BuddySettings {
         let asked = ChatTurn.outgoing(turns, here: false)
         let run = ToolRun()
         let args = p.tool.arguments(prompt: CLITool.prompt(asked, text), system: prompt(false), model: p.model, effort: effort)
-        var answer = "", note: String?, bad = false, at: Int?, shownAt = 0.0
+        var answer = "", note: String?, bad = false, at: Int?, shownAt = 0.0, meter = AIMeter()
+        defer { if !meter.uses.isEmpty || !answer.isEmpty { AISpend.shared.add(meter, id: p.id) } }
         await withTaskCancellationHandler {
             do {
                 reading: for try await line in try run.lines(path, args) {
+                    meter.take(line)
                     switch p.read(line: line) {
                     case nil: continue
                     case .text(let t)?:
@@ -1189,7 +1202,8 @@ enum BuddySettings {
             edit { $0.text = words }; shownAt = now
         }
         rounds: while true {
-            var s = ClaudeStream(), thoughtAt = 0.0, words = "", thinking = false
+            var s = ClaudeStream(), thoughtAt = 0.0, words = "", thinking = false, meter = AIMeter()
+            defer { if !meter.uses.isEmpty { AISpend.shared.add(meter, id: claude.id) } }   // each round is billed
             do {
                 let (bytes, response) = try await ClaudeBrain.session.bytes(for: try claude.lookRequest(round.messages, key: key, system: system, last: round.last, acting: acting))
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -1208,6 +1222,7 @@ enum BuddySettings {
                 }
                 streaming: for try await line in bytes.lines {
                     if Task.isCancelled { return }
+                    meter.take(line)
                     for bit in s.take(line) {
                         switch bit {
                         case .text(let t):
@@ -1298,6 +1313,7 @@ enum BuddySettings {
         let model = (provider as? ClaudeProvider)?.model ?? .opus
         do {
             let (status, data) = try await ClaudeBrain.send(try AgentAPI.planRequest(task: task, talk: ChatTurn.outgoing(turns, here: false), key: key, model: model), within: 90)
+            if status == 200 { AISpend.shared.add(.of(data), id: "claude") }
             if Task.isCancelled { return }
             switch AgentAPI.readPlan(status: status, body: data) {
             case .failed(let why): ChatProviders.refused(status) ? drop(key: why, task) : end(why, flash: .worried, missed: task)
@@ -1403,6 +1419,7 @@ final class SavedMemory: AgentMemory {
     var wantFeed: () -> Void = {}
 
     var isOn: Bool { panel != nil }
+    var outside: BuddyOutside? { company?.outside }
 
     /// Follows the saved switches. Called at launch and after every change.
     func apply() {

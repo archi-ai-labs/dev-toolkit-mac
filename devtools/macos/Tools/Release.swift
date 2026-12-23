@@ -21,6 +21,9 @@ enum Release {
         return v
     }
 
+    /// GitHub answered within the last three days, so "newest" is known and not only assumed.
+    static var checked: Bool { Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: checkedKey) < 3 * 86_400 }
+
     // MARK: Checking
 
     private static var timer: Timer?

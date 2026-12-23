@@ -62,6 +62,9 @@ struct NowBadge {
     /// How much of that window has passed, 0 to 1, for the pace mark on the Overview.
     var weekElapsed: Double?
 
+    /// Minutes since the last break, from NOW's character. nil while its game is off.
+    var satMin: Int?
+
     var dim: Bool { !(live && fresh) }
 }
 
@@ -113,6 +116,7 @@ enum NowClient {
                         return WaitingSession(id: id, title: x["title"] as? String ?? id, project: x["project"] as? String, ccdId: x["ccdId"] as? String, host: x["host"] as? String)
                     }
                 }
+                b.satMin = (root["rest"] as? [String: Any])?["satMin"] as? Int
                 if let a = root["alert"] as? [String: Any], let level = a["level"] as? String {
                     b.alertLevel = level
                     if let say = a["say"] as? String, !say.isEmpty { b.tip += "\n\(say)"; b.alertSay = say }

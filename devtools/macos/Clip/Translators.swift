@@ -220,7 +220,9 @@ private func translateViaPort(session: URLSession, provider: String, model: Stri
             _ = try? await session.data(for: keyRequest)
             (data, response) = try await session.data(for: request)
         }
-        switch AiProxyAPI.parse(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data) {
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 200 { AISpend.shared.add(.of(data), id: provider) }
+        switch AiProxyAPI.parse(status: status, data: data) {
         case .translated(let reply):
             switch HaikuAPI.decode(reply) {
             case .ready(let translation, let terms): return (translation, terms)

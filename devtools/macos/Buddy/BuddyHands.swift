@@ -340,6 +340,7 @@ enum AX {
         for attempt in 0..<2 {
             let (status, data) = try await Self.send(request, within: end - ProcessInfo.processInfo.systemUptime)
             if status == 200 {
+                AISpend.shared.add(.of(data), id: "claude")
                 guard let r = AgentReply(data) else { throw AgentProblem(text: L("The answer came back unreadable.", "Câu trả lời không đọc được.")) }
                 return r
             }
