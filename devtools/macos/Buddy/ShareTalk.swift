@@ -254,7 +254,8 @@ enum ShareTalk {
     }
 
     private static func take(_ ch: ShareChannel, _ o: Offer, from peer: SharePeer, inbox: Inbox) async throws -> URL? {
-        if let room = inbox.room(), room < o.size + ShareWire.spare {
+        // The size is the other Mac's word: adding to it could overflow and stop the app.
+        if let room = inbox.room(), room - ShareWire.spare < o.size {
             try await ch.say(ShareMsg(t: "no", why: "space")); return nil
         }
         guard await inbox.decide(o, peer) else { try await ch.say(ShareMsg(t: "no", why: "no")); return nil }

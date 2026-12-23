@@ -91,6 +91,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   command-line tools and MCP clients work as before.
 - When a source on the AI port gets a new address, the key held in memory for it is forgotten. A key from the Vault is
   put back when you change the address in Dev Buddy; one typed by hand is asked for again.
+- Scanning a project folder no longer lets the folder's own git settings start a program. A Git filter set up inside
+  one repository is skipped too, so NOW may count a file it covers as changed; filters in your own git settings,
+  such as Git LFS, work as before.
+- A file offer with an impossible size, time or speed no longer closes Dev Buddy.
 
 ## [1.28.0] — 2026-12-22
 
