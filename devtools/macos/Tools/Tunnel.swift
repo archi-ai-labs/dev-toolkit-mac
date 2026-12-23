@@ -84,6 +84,94 @@ enum LinkProbe {
     }
 }
 
+/// What cloudflared's log says about its connections, read a whole line at a time: a read can end in the middle of one.
+/// Pure. Written against cloudflared 2026.12.2 (supervisor/tunnel.go, supervisor.go, connection_exit.go), where
+///   "Registered tunnel connection"               a connection is up; `connIndex` says which (a quick tunnel has only 0)
+///   "Retrying connection in up to …" and errors  it is down, and cloudflared tries again by itself
+///   "Register tunnel error from server side"     Cloudflare answered no. When the answer is "Unauthorized", cloudflared
+///                                                tries again for as long as it runs, so its own exit never comes.
+/// Only the message counts, never the fields after it: they can carry a visitor's URL.
+struct TunnelLog {
+    enum News: Equatable { case address(String), connected, lost, refused }
+
+    private var partial = ""
+    private var active: Set<Int> = []
+    private(set) var refusals = 0
+    private var firstRefusal: Date?, lastRefusal: Date?
+    private var recent: [String] = [], atLoss: [String] = []
+
+    /// How long Cloudflare has kept saying no, with no connection in between. Between two answers, so a Mac that slept
+    /// or was offline since the last one does not count.
+    var refusedFor: TimeInterval { firstRefusal.flatMap { a in lastRefusal.map { $0.timeIntervalSince(a) } } ?? 0 }
+
+    /// A quick tunnel's link is not coming back. Our own limit, not Cloudflare's: a no can also be short, while new
+    /// credentials spread.
+    var linkIsGone: Bool { refusals >= 5 && refusedFor >= 5 * 60 }
+    /// The token of a named tunnel is really refused, again and again.
+    var tokenIsRefused: Bool { refusals >= 3 && refusedFor >= 10 }
+
+    mutating func take(_ chunk: String, now: Date) -> [News] {
+        var lines = (partial + chunk).components(separatedBy: "\n")
+        partial = String(lines.removeLast().suffix(4096))
+        return lines.flatMap { line(String($0.prefix(4096)), now) }
+    }
+
+    private static let losses = ["Retrying connection in up to", "Connection terminated", "Register tunnel error from server side", "Serve tunnel error",
+                                 "Unable to establish connection", "Failed to dial a quic connection", "Lost connection with the edge", "Unregistered tunnel connection"]
+
+    private mutating func line(_ line: String, _ now: Date) -> [News] {
+        guard !line.isEmpty else { return [] }
+        if line.range(of: #" INF (\||\+-|precheck )"#, options: .regularExpression) == nil { recent = (recent + [line]).suffix(25) }   // not its start-up tables
+        guard let level = line.range(of: #"^\S+ (DBG|INF|WRN|ERR|FTL) "#, options: .regularExpression) else { return [] }
+        let said = line[level.upperBound...]
+        // The address stands alone in a box drawn with bars; elsewhere a URL is Cloudflare's API or a visitor's request.
+        if let r = said.range(of: #"^\| +https://[a-z0-9-]+\.trycloudflare\.com +\|"#, options: .regularExpression) {
+            return [.address(said[r].trimmingCharacters(in: CharacterSet(charactersIn: "| ")))]
+        }
+        let index = said.range(of: #" connIndex=\d+"#, options: [.regularExpression, .backwards]).flatMap { Int(said[$0].dropFirst(11)) } ?? 0
+        if said.hasPrefix("Registered tunnel connection") {
+            active.insert(index)
+            refusals = 0; firstRefusal = nil; lastRefusal = nil
+            return [.connected]
+        }
+        if said.hasPrefix("Account region changed") { active = [] }
+        else if Self.losses.contains(where: said.hasPrefix) { active.remove(index) }
+        else { return [] }
+        guard active.isEmpty else { return [] }
+        guard said.hasPrefix("Register tunnel error from server side"),
+              said.range(of: #" error="?(Unauthorized|Invalid tunnel secret)"#, options: .regularExpression) != nil else { return [.lost] }
+        refusals += 1; lastRefusal = now
+        if firstRefusal == nil { firstRefusal = now }
+        return [.lost, .refused]
+    }
+
+    // MARK: The record of how sharing ended
+
+    /// Keep the lines that led to the loss: a long wait would push them out.
+    mutating func markLoss() { atLoss = recent }
+
+    /// The last lines, without what may be private: visitors' paths, and anything long enough to be a token.
+    func record(_ why: String, at: Date, secret: String? = nil) -> String {
+        let before = atLoss.isEmpty || atLoss == recent ? [] : ["-- when the connection was lost"] + atLoss + ["-- at the end"]
+        return (["=== \(at.ISO8601Format()) \(why)"] + (before + recent).map { Self.plain($0, secret: secret) }).joined(separator: "\n") + "\n"
+    }
+
+    static func plain(_ line: String, secret: String? = nil) -> String {
+        var s = line
+        if let secret, !secret.isEmpty { s = s.replacingOccurrences(of: secret, with: "…") }
+        s = s.replacingOccurrences(of: #"(https?://[^\s"/\\?#]+)[/?#][^\s"\\]*"#, with: "$1/…", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"(?=[+/_-]*[A-Za-z0-9])[A-Za-z0-9+/_-]{40,}=*"#, with: "…", options: .regularExpression)
+        return String(s.prefix(400))
+    }
+
+    /// The last three endings are kept, newest last.
+    static func append(_ record: String, to old: String) -> String {
+        let kept = old.components(separatedBy: "\n=== ").enumerated().map { $0.offset == 0 ? $0.element : "=== " + $0.element }
+            .map { $0.trimmingCharacters(in: .newlines) }.filter { !$0.isEmpty }.suffix(2)
+        return kept.map { $0 + "\n" }.joined() + record
+    }
+}
+
 @MainActor
 final class Tunnel {
     static let shared = Tunnel()
@@ -94,7 +182,7 @@ final class Tunnel {
     nonisolated static let size: Int64 = 20_120_113
 
     enum Kind: String { case quick, named }
-    enum Stage: String { case off, installing, starting, opening, up, failed }
+    enum Stage: String { case off, installing, starting, opening, up, lost, failed }
 
     private(set) var stage: Stage = .off
     private(set) var kind: Kind?
@@ -119,8 +207,10 @@ final class Tunnel {
     var askEdge: (String, LinkCheck.DNS) async -> Int? = LinkProbe.edge
     var pause: (TimeInterval) -> TimeInterval = LinkCheck.pause
     var now: () -> Date = Date.init
-    /// The end of cloudflared's log: a line can arrive in two reads.
-    private var tail = ""
+    private var log = TunnelLog()
+    private var lostSince: Date?
+    /// This link has opened before: coming back after a lost connection is not news.
+    private var told = false
     private var download: URLSessionDownloadTask?
     private var progress: NSKeyValueObservation?
 
@@ -176,6 +266,10 @@ final class Tunnel {
         if let error { j["error"] = error }
         if let since { j["since"] = Int(now().timeIntervalSince(since)) }
         if stage == .opening, let patience { j["slow"] = LinkCheck.isSlow(waited: now().timeIntervalSince(patience)) }
+        if stage == .lost {
+            if let lostSince { j["lost"] = Int(now().timeIntervalSince(lostSince)) }
+            j["gone"] = kind == .quick && log.linkIsGone
+        }
         return j
     }
 
@@ -194,12 +288,15 @@ final class Tunnel {
         done(nil)
     }
 
-    /// Another link for the same port, for when this one takes too long. Asks like any start; the old link goes only
-    /// after a yes.
+    /// Another link for the same port, for when this one takes too long, lost its connection or has ended. Asks like
+    /// any start; the old link goes only after a yes.
     func renew(done: @escaping (String?) -> Void) {
-        guard stage == .opening, let port else { return done(L("Nothing is waiting for a link.", "Không có link nào đang chờ.")) }
-        guard asks?(.quick, port) ?? confirm(.quick, port: port) else { return done(L("Still waiting for the same link.", "Vẫn đang chờ link cũ.")) }
-        guard stage == .opening else { return done(L("The link changed while you were asked. Nothing was replaced.", "Link đã thay đổi trong lúc hỏi. Chưa thay link nào.")) }
+        var replaceable: Bool { kind == .quick && [.opening, .lost, .failed].contains(stage) }
+        guard replaceable, let port else { return done(L("Nothing is waiting for a link.", "Không có link nào đang chờ.")) }
+        guard asks?(.quick, port) ?? confirm(.quick, port: port) else {
+            return done(stage == .failed ? L("Not shared.", "Chưa chia sẻ.") : L("Still waiting for the same link.", "Vẫn đang chờ link cũ."))
+        }
+        guard replaceable else { return done(L("The link changed while you were asked. Nothing was replaced.", "Link đã thay đổi trong lúc hỏi. Chưa thay link nào.")) }
         stop()
         begin(.quick, port: port)
         done(nil)
@@ -210,7 +307,7 @@ final class Tunnel {
 
     private func begin(_ kind: Kind, port: Int?) {
         self.kind = kind; self.port = kind == .quick ? port : nil
-        address = nil; error = nil; since = nil
+        address = nil; error = nil; since = nil; lostSince = nil; told = false
         if installed { return launch() }
         install { [weak self] problem in
             guard let self else { return }
@@ -219,7 +316,14 @@ final class Tunnel {
     }
 
     func stop() {
+        if stage == .lost { keepRecord("stopped by the user, or with the app, while the connection was lost") }
         download?.cancel(); download = nil
+        halt()
+        stage = .off; kind = nil; port = nil; address = nil; since = nil; lostSince = nil; error = nil
+        changed()
+    }
+
+    private func halt() {
         endWatch()
         if let p = process, p.isRunning {
             p.terminate()
@@ -228,8 +332,29 @@ final class Tunnel {
         }
         process = nil
         try? FileManager.default.removeItem(at: Self.pidFile)
-        stage = .off; kind = nil; port = nil; address = nil; since = nil; error = nil
-        changed()
+    }
+
+    /// Sharing is over and the user did not ask for it: say so, and keep what cloudflared said last. The kind and port
+    /// stay, so the page can offer another link.
+    private func end(_ message: String, _ why: String) {
+        keepRecord(why)
+        halt()
+        address = nil
+        fail(message)
+    }
+
+    nonisolated static var recordFile: URL { dir.appendingPathComponent("last-end.log") }
+
+    /// On this Mac only, readable by this user only.
+    private func keepRecord(_ why: String) {
+        let old = (try? String(contentsOf: Self.recordFile, encoding: .utf8)) ?? ""
+        let text = TunnelLog.append(log.record("\(kind?.rawValue ?? "?") tunnel, \(stage.rawValue): \(why)", at: now(),
+                                               secret: kind == .named ? KeyStore.read(account: Self.tokenAccount) : nil), to: old)
+        let fd = Darwin.open(Self.recordFile.path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { return }
+        fchmod(fd, 0o600)
+        let h = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        try? h.write(contentsOf: Data(text.utf8))
     }
 
     /// The dev server sees the address it knows: Vite and others turn away a Host they were not told about.
@@ -299,39 +424,62 @@ final class Tunnel {
         err.fileHandleForReading.readabilityHandler = { [weak self] h in
             let text = String(decoding: h.availableData, as: UTF8.self)
             guard !text.isEmpty else { h.readabilityHandler = nil; return }
-            Task { @MainActor in self?.read(text) }
+            Task { @MainActor in if let self, self.process === p { self.read(text) } }   // not the last words of one just replaced
         }
         p.terminationHandler = { [weak self] proc in
             Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(200))   // its last lines may still be on their way
                 guard let self, self.process === proc else { return }
-                self.process = nil
-                if self.stage != .off { self.fail(L("cloudflared stopped (code \(proc.terminationStatus)).", "cloudflared đã dừng (mã \(proc.terminationStatus)).")) }
+                self.end(self.exitMessage(proc.terminationStatus), "cloudflared ended, code \(proc.terminationStatus)")
             }
         }
         do { try p.run() } catch { return fail(L("cloudflared could not start: \(error.localizedDescription)", "Không chạy được cloudflared: \(error.localizedDescription)")) }
         process = p
         try? "\(p.processIdentifier)".write(to: Self.pidFile, atomically: true, encoding: .utf8)
-        tail = ""
+        log = TunnelLog()
         stage = .starting
         changed()
         // A quick tunnel that has no address after 30 s will not get one.
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
             guard let self, self.process === p, self.stage == .starting else { return }
-            self.stop()
-            self.fail(L("Cloudflare did not answer within 30 s. Check the connection and try again.", "Cloudflare không trả lời trong 30 giây. Kiểm tra mạng rồi thử lại."))
+            if kind == .named, self.log.refusals > 0 { return self.end(Self.refusedToken, "token refused") }
+            self.end(L("Cloudflare did not answer within 30 s. Check the connection and try again.", "Cloudflare không trả lời trong 30 giây. Kiểm tra mạng rồi thử lại."), "not connected within 30 s")
         }
     }
 
+    private static var refusedToken: String { L("Cloudflare refused the token.", "Cloudflare từ chối token.") }
+
+    private func exitMessage(_ code: Int32) -> String {
+        guard kind == .quick, let port else { return L("cloudflared stopped (code \(code)).", "cloudflared đã dừng (mã \(code)).") }
+        if address == nil { return L("Cloudflare gave no link for port \(port).", "Cloudflare chưa cấp được link cho cổng \(port).") }
+        if log.refusals > 0 { return L("Cloudflare closed the link to port \(port).", "Cloudflare đã đóng link cổng \(port).") }
+        return L("The link to port \(port) is closed: the connection to Cloudflare ended.", "Link cổng \(port) đã đóng: kết nối tới Cloudflare đã dừng.")
+    }
+
     private func read(_ chunk: String) {
-        tail = String((tail + chunk).suffix(4096))
-        let text = tail
-        if stage == .starting, kind == .quick,
-           let r = text.range(of: #"https://[a-z0-9-]+\.trycloudflare\.com"#, options: .regularExpression) {
-            address = String(text[r]); open()
-        } else if stage == .starting, kind == .named, text.contains("Registered tunnel connection") {
-            address = Self.hostname.isEmpty ? nil : "https://" + Self.hostname; since = now(); up()
-        } else if text.contains("Unauthorized") || text.contains("Invalid tunnel secret") {
-            stop(); fail(L("Cloudflare refused the token.", "Cloudflare từ chối token."))
+        for news in log.take(chunk, now: now()) {
+            switch news {
+            case .address(let a):
+                if stage == .starting, kind == .quick { address = a; open() }
+            case .connected:
+                if kind == .named, stage == .starting || stage == .lost {
+                    address = Self.hostname.isEmpty ? nil : "https://" + Self.hostname
+                    since = since ?? now(); lostSince = nil
+                    up()
+                } else if stage == .lost {   // the same link again, shown once it answers
+                    stage = .opening; lostSince = nil; patience = now()
+                    changed()
+                    look()
+                }
+            case .lost:   // cloudflared connects again by itself; until then nobody gets through
+                guard stage == .up || stage == .opening else { break }
+                endWatch()
+                log.markLoss()
+                stage = .lost; lostSince = now()
+                changed()
+            case .refused:
+                if kind == .named, log.tokenIsRefused { return end(Self.refusedToken, "token refused") }
+            }
         }
     }
 
@@ -343,9 +491,13 @@ final class Tunnel {
     /// The address is known and the port is reachable through it, once the link opens: look until it does. It never
     /// gives up by itself; the page offers other ways after LinkCheck.slowAfter.
     private func open() {
-        guard let host = address.flatMap({ URL(string: $0)?.host }) else { return }
         stage = .opening; since = now(); patience = since
         changed()
+        look()
+    }
+
+    private func look() {
+        guard let host = address.flatMap({ URL(string: $0)?.host }) else { return }
         endWatch()
         watch = Task { [weak self] in
             while let self, !Task.isCancelled {
@@ -355,7 +507,7 @@ final class Tunnel {
                 if LinkCheck.opens(dns, edge: edge) {
                     self.watch = nil
                     self.up()
-                    if let port = self.port { self.onOpen(port) }
+                    if !self.told, let port = self.port { self.told = true; self.onOpen(port) }
                     return
                 }
                 try? await Task.sleep(for: .seconds(self.pause(self.now().timeIntervalSince(self.since ?? self.now()))))

@@ -4851,7 +4851,7 @@ $('#hlFoot').addEventListener('click', e => {
    The state is polled while it changes (download, start, a link that does not open yet) and every 5 s while it is up and
    this page is open. A link that opens while the user is elsewhere is told by the app (sharedLinkOpened). */
 let tun = null, tunTimer = 0, tunMine = false;   // tunMine: started from this page just now, so its link is copied when it comes
-const tunBusy = () => !!tun && ['installing', 'starting', 'opening', 'up'].includes(tun.stage);
+const tunBusy = () => !!tun && ['installing', 'starting', 'opening', 'up', 'lost'].includes(tun.stage);
 async function tunLoad() {
   if (!portsBridge()) return;
   $('#tunBox').hidden = false;
@@ -4862,7 +4862,7 @@ function tunPoll() {
   clearTimeout(tunTimer);
   if (document.body.dataset.tab !== 'ports' || !nowPanel) tunMine = false;   // gone elsewhere: no surprise in the clipboard later
   if (!tunBusy() || document.body.dataset.tab !== 'ports') return;
-  tunTimer = setTimeout(tunLoad, tun.stage === 'up' ? 5000 : tun.stage === 'opening' ? 2000 : 800);
+  tunTimer = setTimeout(tunLoad, tun.stage === 'up' ? 5000 : ['opening', 'lost'].includes(tun.stage) ? 2000 : 800);
 }
 function tunPaint() {
   const t = tun, el = $('#tunLive');
@@ -4873,9 +4873,19 @@ function tunPaint() {
   if (tunMine && t.stage === 'up' && nowPanel && document.body.dataset.tab === 'ports') { tunMine = false; if (t.address) portsBridge().postMessage({ tunnel: 'copy' }).then(ok => ok && toast(L('Link copied. Send it to anyone.', 'Đã chép link, gửi cho ai cũng mở được.'))).catch(() => {}) }
   if (['off', 'failed'].includes(t.stage)) tunMine = false;
   const what = t.kind === 'quick' ? L(`Port ${t.port}`, `Cổng ${t.port}`) : (t.named?.hostname || L('Your tunnel', 'Tunnel của bạn'));
-  const stop = `<button type="button" class="btn sm" data-tun="stop">${['up', 'opening'].includes(t.stage) ? L('Stop sharing', 'Dừng chia sẻ') : L('Stop', 'Dừng')}</button>`;
+  const stop = `<button type="button" class="btn sm" data-tun="stop">${['up', 'opening', 'lost'].includes(t.stage) ? L('Stop sharing', 'Dừng chia sẻ') : L('Stop', 'Dừng')}</button>`;
   const alert = (ic, title, body, extra = '') => `<div class="hl-alert"><span class="ic" aria-hidden="true">${ic}</span><span class="t">${title}</span><span class="a">${body}</span>${extra}</div>`;
-  if (t.stage === 'up') {
+  const again = t.kind === 'quick' && t.port ? `<button type="button" class="btn sm" data-tun="renew">${L('Create a new link…', 'Tạo link mới…')}</button>` : '';   // asks in the macOS alert, like any start
+  if (t.stage === 'lost') {   // the tunnel still runs and connects again by itself; the link opens for nobody until then
+    const ago = t.lost < 60 ? L('less than a minute', 'chưa tới 1 phút') : portsAgo(t.lost - t.lost % 60);
+    draw(t.gone ? alert('!', L(`Cloudflare closed the link to port ${t.port}`, `Cloudflare đã đóng link cổng ${t.port}`),
+      L(`It refuses to connect this link again. Lost for ${ago}. Create a new link to go on sharing.`, `Cloudflare không cho nối lại link này. Đã mất kết nối ${ago}. Tạo link mới để chia sẻ tiếp.`),
+      `<div class="tun-acts">${again}${stop}</div>`)
+      : alert('◷', L(`${esc(what)} lost its connection to Cloudflare`, `${esc(what)} mất kết nối với Cloudflare`),
+      (t.kind === 'quick' ? L('Connecting again. The link does not open for now; it stays the same once connected.', 'Đang tự nối lại. Link tạm thời không mở được; nối lại được thì vẫn dùng link cũ.')
+        : L('Connecting again. The address does not open for now.', 'Đang tự nối lại. Địa chỉ tạm thời không mở được.')) + L(` Lost for ${ago}.`, ` Đã mất ${ago}.`),
+      `<div class="tun-acts">${stop}</div>`));
+  } else if (t.stage === 'up') {
     draw(alert('!', L(`${esc(what)} is open to the internet`, `${esc(what)} đang mở ra internet`),
       L(`Anyone with the link can reach it, with no password. Running ${portsAgo(t.since || 0)}; it stops when you press Stop or quit Dev Buddy.`, `Ai có link cũng vào được, không cần mật khẩu. Đã chạy ${portsAgo(t.since || 0)}; tự tắt khi bạn bấm Dừng hoặc thoát Dev Buddy.`),
       `${t.address ? `<code class="tun-addr" data-no-tr>${esc(t.address)}</code>` : ''}<div class="tun-acts">${t.address ? `<button type="button" class="btn sm" data-tun="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy link', 'Chép link')}</button><button type="button" class="btn sm" data-tun="visit">${L('Open', 'Mở')}</button>` : ''}${stop}</div>`));
@@ -4895,14 +4905,14 @@ function tunPaint() {
   } else if (t.stage === 'starting') {
     draw(`<div class="krow2"><span class="kt kfx" role="status">${t.kind === 'quick' ? L(`Asking Cloudflare for a link to port ${t.port}…`, `Đang xin Cloudflare một link cho cổng ${t.port}…`) : L('Connecting your tunnel…', 'Đang kết nối tunnel của bạn…')}</span>${stop}</div>`);
   } else if (t.stage === 'failed') {
-    draw(`<p class="set-err" role="alert">${esc(t.error || L('Sharing stopped.', 'Đã dừng chia sẻ.'))}<button type="button" class="btn sm" data-tun="stop">${L('Close', 'Đóng')}</button></p>`);
+    draw(`<p class="set-err" role="alert">${esc(t.error || L('Sharing stopped.', 'Đã dừng chia sẻ.'))} ${again}<button type="button" class="btn sm" data-tun="stop">${L('Close', 'Đóng')}</button></p>`);
   } else draw('');
   const own = t.named || {};
   if (document.activeElement !== $('#tunHost')) $('#tunHost').value = own.hostname || '';
   $('#tunSaved').textContent = own.token ? L('Token saved in the Keychain.', 'Đã lưu token trong Keychain.') + (tunBusy() && t.kind === 'quick' ? L(` Stop sharing port ${t.port} to start this tunnel.`, ` Dừng chia sẻ cổng ${t.port} để bật tunnel này.`) : '') : L('No token yet.', 'Chưa có token.');
   $('#tunForget').hidden = !own.token;
   $('#tunNamed').disabled = !own.token || tunBusy();
-  const live = tunBusy() ? `${t.stage}:${t.port ?? t.kind}` : ''; if (live !== tunPaint.live) { tunPaint.live = live;
+  const live = tunBusy() ? `${t.stage}${t.gone ? '!' : ''}:${t.port ?? t.kind}` : ''; if (live !== tunPaint.live) { tunPaint.live = live;
     const from = !!document.activeElement?.closest?.('#portsOut [data-tun-port]');
     if (portsRows.length) portsPaint();
     if (from) el.querySelector('[data-tun]')?.focus() }   // its button is gone: on to the card, where the link comes
@@ -4988,7 +4998,7 @@ const PD_KEY = /(\d[\d.,:]*(?:\s(?:ngày|giờ|phút|giây|kết nối|MB|GB|day
 const hl = t => esc(t).replace(PD_KEY, '<b>$1</b>');
 /* A dev server's row carries it; other ports that answer as a web page have it in their details. */
 function tunBtn(r, label) {
-  if (tunBusy() && tun.kind === 'quick' && tun.port === r.port) return `<span class="tun-on">${tun.stage === 'up' ? L('Shared', 'Đang chia sẻ') : tun.stage === 'opening' ? L('Waiting for the link…', 'Đang chờ link…') : L('Opening…', 'Đang mở…')}</span>`;   // stopped from the card above: next to “Stop” (the server) a second stop is easy to press by mistake
+  if (tunBusy() && tun.kind === 'quick' && tun.port === r.port) return `<span class="tun-on">${tun.stage === 'up' ? L('Shared', 'Đang chia sẻ') : tun.stage === 'opening' ? L('Waiting for the link…', 'Đang chờ link…') : tun.stage === 'lost' ? (tun.gone ? L('Link closed', 'Link đã đóng') : L('Connecting again…', 'Đang nối lại…')) : L('Opening…', 'Đang mở…')}</span>`;   // stopped from the card above: next to “Stop” (the server) a second stop is easy to press by mistake
   return `<button type="button" class="btn sm" data-tun-port="${r.port}" aria-label="${esc(L(`Share port ${r.port} on the internet`, `Chia sẻ cổng ${r.port} ra internet`))}"${tunBusy() ? ` disabled title="${esc(L('One at a time: stop the current one first', 'Mỗi lần một cổng: dừng cái đang chia sẻ trước'))}"` : ''}><svg class="i" aria-hidden="true"><use href="#i-link"/></svg>${label}</button>`;
 }
 function portsDetail(r) {
