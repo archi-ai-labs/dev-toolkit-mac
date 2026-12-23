@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { paths, useNav } from '../../app/routes';
 import { formatMin } from '../../copy/format';
 import { afterLine } from '../../copy/sentences';
@@ -23,7 +23,7 @@ import { statusLine } from '../today/planLines';
 import { WaitingCards } from '../today/WaitingCards';
 import { useAddYourself, useAskBuddy } from './add';
 import { HabitGlyph } from './HabitGlyph';
-import { homeDay, lastSeven, type HomeHabit, type HomeKind, type WeekMark } from './homeDay';
+import { homeDay, lastSeven, SHORT_OVER, shorten, type HomeHabit, type HomeKind, type WeekMark } from './homeDay';
 import { HomeDial } from './HomeDial';
 import s from './HomeScreen.module.css';
 
@@ -56,8 +56,21 @@ export function HomeScreen({ sheet }: { sheet?: TodaySheet }) {
     const group = (kind: HomeKind) => (held.size > 0 ? of(kind).sort(byTime) : of(kind));
     return { late: group('late'), upcoming: group('upcoming'), done: group('done'), off: group('off') };
   }, [day, held, settings.dayStartMin]);
-  const any = day.late.length + day.upcoming.length + day.done.length + day.off.length > 0;
-  useInsertedRow(listRef);
+  const todo = rows.late.length + rows.upcoming.length;
+  const total = todo + rows.done.length + rows.off.length;
+  const any = total > 0;
+  const short = total > SHORT_OVER;
+  const parts = short ? shorten(rows.late, rows.upcoming) : { early: [], late: rows.late, upcoming: rows.upcoming, later: [] };
+  const [unfolded, setUnfolded] = useState<ReadonlySet<FoldName>>(new Set());
+  const unfold = useCallback((name: FoldName, open: boolean) => {
+    setUnfolded((was) => {
+      const now = new Set(was);
+      if (open) now.add(name);
+      else now.delete(name);
+      return now;
+    });
+  }, []);
+  useInsertedRow(listRef, unfolded, unfold);
 
   // The shell keeps the scroll of the page before this one (AppShell), for the sheets.
   useEffect(() => {
@@ -75,7 +88,12 @@ export function HomeScreen({ sheet }: { sheet?: TodaySheet }) {
   };
 
   const focusFirst = () => (listRef.current?.querySelector<HTMLElement>('button') ?? titleRef.current)?.focus({ preventScroll: true });
-  const row = (h: HomeHabit) => <HabitLine key={h.habit.id} item={h} onToggle={() => toggle(h)} />;
+  const line = (h: HomeHabit) => {
+    const next = h.habit.id === day.next;
+    return <HabitLine key={h.habit.id} item={h} next={next} oneLine={short && !next} onToggle={() => toggle(h)} />;
+  };
+  const fold = (name: FoldName) => ({ name, open: unfolded.has(name), onOpen: (open: boolean) => unfold(name, open) });
+  const count = (n: number) => (short ? n : undefined);
 
   const waiting = (part: 'first' | 'last') => (
     <div className={s.waiting}>
@@ -107,18 +125,35 @@ export function HomeScreen({ sheet }: { sheet?: TodaySheet }) {
         {waiting('first')}
         {any ? null : <EmptyDay />}
         <div ref={listRef} className={s.list}>
-          <Group kind="late" title={t.group.late} mark="!">
-            {rows.late.map((h) => row(h))}
+          <Group show={rows.late.length > 0} kind="late" title={t.group.late} mark="!" count={count(rows.late.length)}>
+            {parts.early.length > 0 ? (
+              <Fold {...fold('early')} late label={t.early(parts.early.length, formatMin(parts.early[0]?.timeMin ?? 0))}>
+                {parts.early.map(line)}
+              </Fold>
+            ) : null}
+            <Rows>{parts.late.map(line)}</Rows>
           </Group>
-          <Group title={t.group.upcoming}>{rows.upcoming.map((h) => row(h))}</Group>
-          <Group title={t.group.done} mark="✓">
-            {rows.done.map((h) => row(h))}
+          <Group show={rows.upcoming.length > 0} title={t.group.upcoming} count={count(rows.upcoming.length)}>
+            <Rows>{parts.upcoming.map(line)}</Rows>
+            {parts.later.length > 0 ? (
+              <Fold {...fold('later')} label={t.later(parts.later.length, lastHour(parts.later))}>
+                {parts.later.map(line)}
+              </Fold>
+            ) : null}
           </Group>
-          <Group title={t.group.off}>{rows.off.map((h) => row(h))}</Group>
-          <Group title={t.group.plans}>
-            {plans.map((p) => (
-              <PlanLine key={p.plan.id} item={p} />
-            ))}
+          {/* With nothing left to do, what was done is the page. */}
+          <Group show={rows.done.length > 0} title={t.group.done} mark="✓" count={count(rows.done.length)} fold={short && todo > 0 ? fold('done') : undefined}>
+            <Rows>{rows.done.map(line)}</Rows>
+          </Group>
+          <Group show={rows.off.length > 0} title={t.group.off} count={count(rows.off.length)} fold={short ? fold('off') : undefined}>
+            <Rows>{rows.off.map(line)}</Rows>
+          </Group>
+          <Group show={plans.length > 0} title={t.group.plans}>
+            <Rows>
+              {plans.map((p) => (
+                <PlanLine key={p.plan.id} item={p} />
+              ))}
+            </Rows>
           </Group>
           {any ? (
             <Button variant="text" className={s.yourself} onClick={addYourself}>
@@ -149,7 +184,7 @@ function useHeldRows(listRef: { readonly current: HTMLElement | null }) {
   useLayoutEffect(() => {
     const id = refocus.current;
     refocus.current = null;
-    if (id && (document.activeElement === null || document.activeElement === document.body)) tickOf(listRef.current, id)?.focus({ preventScroll: true });
+    if (id && (document.activeElement === null || document.activeElement === document.body)) reachable(tickOf(listRef.current, id))?.focus({ preventScroll: true });
   });
   const hold = (id: Id, kind: HomeKind) => {
     clearTimeout(timers.current.get(id));
@@ -173,36 +208,114 @@ function useHeldRows(listRef: { readonly current: HTMLElement | null }) {
 
 const tickOf = (list: HTMLElement | null, id: Id) => list?.querySelector<HTMLElement>(`[data-tick="${CSS.escape(id)}"]`) ?? null;
 
-/** The habit just added by hand: its row comes into view, takes focus and shows itself once (data-fresh, which
- *  nothing else reads). */
-function useInsertedRow(listRef: { readonly current: HTMLElement | null }) {
+/** The element, or the button of the closed fold it is in. */
+const reachable = (el: HTMLElement | null) => {
+  const closed = el?.closest<HTMLElement>('[data-fold][hidden]');
+  return closed ? document.getElementById(closed.getAttribute('aria-labelledby') ?? '') : el;
+};
+
+const lastHour = (list: readonly HomeHabit[]) => {
+  const min = list.findLast((h) => h.timeMin !== undefined)?.timeMin;
+  return min === undefined ? undefined : formatMin(min);
+};
+
+/** The habit just added by hand: its fold opens, its row comes into view, takes focus and shows itself once
+ *  (data-fresh, which nothing else reads). */
+function useInsertedRow(
+  listRef: { readonly current: HTMLElement | null },
+  unfolded: ReadonlySet<FoldName>,
+  unfold: (name: FoldName, open: boolean) => void,
+) {
   const insertion = useUIStore((st) => st.insertion);
   useEffect(() => {
     if (!insertion) return;
     const name = listRef.current?.querySelector<HTMLElement>(`[data-name="${CSS.escape(insertion.habitId)}"]`);
+    const closed = name?.closest<HTMLElement>('[data-fold][hidden]');
+    if (closed) {
+      unfold(closed.dataset.fold as FoldName, true);
+      return; // and again once it is open
+    }
     name?.scrollIntoView?.({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     name?.focus({ preventScroll: true });
     name?.closest('li')?.setAttribute('data-fresh', '');
     setInsertion(null);
-  }, [insertion, listRef]);
+  }, [insertion, listRef, unfolded, unfold]);
 }
 
-function Group(props: { title: string; kind?: 'late'; mark?: string; children: ReactNode[] }) {
-  if (props.children.length === 0) return null;
+type FoldName = 'early' | 'later' | 'done' | 'off';
+interface FoldState {
+  name: FoldName;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+}
+
+function Rows({ children }: { children: ReactNode[] | ReactNode }) {
+  return <ul className={s.rows}>{children}</ul>;
+}
+
+/** A group under its name. `fold`: the name is a button that opens it. */
+function Group(props: { show: boolean; title: string; kind?: 'late'; mark?: string; count?: number; fold?: FoldState; children: ReactNode }) {
+  const { fold } = props;
+  const id = useId();
+  if (!props.show) return null;
+  const name = (
+    <span>
+      {props.mark ? <span aria-hidden="true">{props.mark} </span> : null}
+      {props.title}
+      {props.count === undefined ? null : ' '}
+      {props.count === undefined ? null : <span className={s.count}>{props.count}</span>}
+    </span>
+  );
   return (
-    <section className={s.group}>
+    <section className={cx(s.group, fold && s.folded)}>
       <h2 className={cx(s.groupName, props.kind === 'late' && s.lateName)}>
-        {props.mark ? <span aria-hidden="true">{props.mark} </span> : null}
-        {props.title}
+        {fold ? <FoldButton id={id} fold={fold}>{name}</FoldButton> : name}
       </h2>
-      <ul className={s.rows}>{props.children}</ul>
+      {fold ? <FoldBody id={id} fold={fold}>{props.children}</FoldBody> : props.children}
     </section>
   );
 }
 
+/** Rows of a long list behind one line that says how many. */
+function Fold(props: FoldState & { label: string; late?: boolean; children: ReactNode }) {
+  const id = useId();
+  return (
+    <>
+      <div className={cx(s.fold, props.late && s.lateName)}>
+        <FoldButton id={id} fold={props}>
+          {props.label}
+        </FoldButton>
+      </div>
+      <FoldBody id={id} fold={props}>
+        <Rows>{props.children}</Rows>
+      </FoldBody>
+    </>
+  );
+}
 
-function HabitLine(props: { item: HomeHabit; onToggle: () => void }) {
-  const { item, onToggle } = props;
+function FoldButton({ id, fold, children }: { id: string; fold: FoldState; children: ReactNode }) {
+  return (
+    <button type="button" id={id} className={s.foldButton} aria-expanded={fold.open} aria-controls={`${id}-rows`} onClick={() => fold.onOpen(!fold.open)}>
+      {children}
+      <span className={cx(s.caret, fold.open && s.caretOpen)}>
+        <Icon name="chevron" size={16} />
+      </span>
+    </button>
+  );
+}
+
+function FoldBody({ id, fold, children }: { id: string; fold: FoldState; children: ReactNode }) {
+  return (
+    <div id={`${id}-rows`} role="group" aria-labelledby={id} data-fold={fold.name} hidden={!fold.open}>
+      {children}
+    </div>
+  );
+}
+
+/** `next`: the first still to come, stronger than the rest. `oneLine`: a long list's row; its seven days show when it is
+ *  pointed at or holds the focus. */
+function HabitLine(props: { item: HomeHabit; next: boolean; oneLine: boolean; onToggle: () => void }) {
+  const { item, next, oneLine, onToggle } = props;
   const { habit, action, state } = item;
   const nav = useNav();
   const data = useData();
@@ -218,15 +331,15 @@ function HabitLine(props: { item: HomeHabit; onToggle: () => void }) {
   const open = () => nav.go(paths.habit(habit.id));
 
   return (
-    <li className={cx(s.row, late && s.late, done && s.done)}>
+    <li className={cx(s.row, late && s.late, done && s.done, item.kind === 'off' && s.off, next && s.next, oneLine && s.one)}>
       <span className={s.time}>{time}</span>
       <span className={s.what}>
         <button type="button" className={s.name} data-name={habit.id} title={item.anchor ? afterLine(item.anchor.kind, item.anchor.label) : undefined} onClick={open}>
           {action}
         </button>
         {twice ? (
-          <button type="button" className={s.twice} onClick={open}>
-            {t.missedTwice}
+          <button type="button" className={s.twice} title={oneLine ? t.missedTwice : undefined} onClick={open}>
+            {oneLine ? t.missedTwiceShort : t.missedTwice}
           </button>
         ) : off ? (
           <span className={s.sub}>{off}</span>

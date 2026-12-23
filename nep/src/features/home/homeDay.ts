@@ -25,7 +25,7 @@ export interface HomeDay {
   upcoming: HomeHabit[];
   done: HomeHabit[];
   off: HomeHabit[];
-  /** The first one still to come: drawn a little larger. */
+  /** The first one still to come: drawn stronger. */
   next?: Id;
 }
 
@@ -85,19 +85,81 @@ export function lastSeven(data: AppData, h: HomeHabit, today: DateKey): { date: 
   });
 }
 
-/** Moves marks apart along a line so each has `gap` to itself, keeping their order and staying inside lo…hi. A
+/** More habits than this and the list shortens: one line each, the far ends folded (HomeScreen). */
+export const SHORT_OVER = 8;
+const LATE_SHOWN = 3;
+const NEXT_SHOWN = 3;
+
+/** What a long list shows at once and what it folds. The late ones nearest to now stay, the earlier fold above them;
+ *  the next one and a few after it stay, the later fold below. A fold hides two or more, never one. */
+export function shorten<T>(late: readonly T[], upcoming: readonly T[]): { early: T[]; late: T[]; upcoming: T[]; later: T[] } {
+  const cut = late.length > LATE_SHOWN + 1 ? late.length - LATE_SHOWN : 0;
+  const end = upcoming.length > NEXT_SHOWN + 2 ? NEXT_SHOWN + 1 : upcoming.length;
+  return { early: late.slice(0, cut), late: late.slice(cut), upcoming: upcoming.slice(0, end), later: upcoming.slice(end) };
+}
+
+export type TimedHabit = HomeHabit & { timeMin: Minute };
+/** One mark on the dial: a habit, or three and more of one kind that share an hour. */
+export interface DialMark {
+  kind: 'late' | 'next' | 'upcoming' | 'done';
+  habits: TimedHabit[];
+  /** Where it stands, in minutes after the day starts. */
+  at: number;
+}
+
+/** The marks need this many minutes of the circle: 24 px or more for one habit, 36 for a number. */
+export const markRoom = (m: Pick<DialMark, 'habits'>) => (m.habits.length > 1 ? 84 : 56);
+const DAY = 24 * 60;
+
+/** Today's marks by the clock. Late, coming and done ones never share a mark, and the next one is always its own.
+ *  When the circle would be too full, more of them share, so none is left out. */
+export function dialMarks(day: HomeDay, dayStartMin: Minute): DialMark[] {
+  const timed = (list: readonly HomeHabit[]) => list.filter((h): h is TimedHabit => h.timeMin !== undefined);
+  const rel = (h: TimedHabit) => dayRel(h.timeMin, dayStartMin);
+  const next = timed(day.upcoming).filter((h) => h.habit.id === day.next);
+  const kinds: [DialMark['kind'], TimedHabit[]][] = [
+    ['late', timed(day.late)],
+    ['next', next],
+    ['upcoming', timed(day.upcoming).filter((h) => h.habit.id !== day.next)],
+    ['done', timed(day.done)],
+  ];
+  const within = (span: number) =>
+    kinds
+      .flatMap(([kind, list]) => {
+        const marks: DialMark[] = [];
+        for (let i = 0; i < list.length; ) {
+          const first = rel(list[i]!);
+          const same = list.slice(i).filter((h) => rel(h) - first <= span);
+          const habits = same.length > 2 ? same : list.slice(i, i + 1);
+          marks.push({ kind, habits, at: (first + rel(habits.at(-1)!)) / 2 });
+          i += habits.length;
+        }
+        return marks;
+      })
+      .sort((a, b) => a.at - b.at);
+  for (let span = 60; ; span *= 1.5) {
+    const marks = within(span);
+    if (span > DAY || marks.reduce((sum, m) => sum + markRoom(m), 0) <= DAY) return marks;
+  }
+}
+
+/** Moves marks apart along a line so each has its `rooms` to itself, keeping their order and staying inside lo…hi. A
  *  crowd opens round its own middle, so no mark ends up far from its hour. */
-export function spread(xs: readonly number[], gap: number, lo: number, hi: number): number[] {
-  // With i * gap taken off, "at least gap apart" is "never falling": neighbours that fall share their mean.
+export function spread(xs: readonly number[], rooms: number | readonly number[], lo: number, hi: number): number[] {
+  const room = (i: number) => (typeof rooms === 'number' ? rooms : (rooms[i] ?? 0));
+  // How far each is from the first when they all touch.
+  const off: number[] = [];
+  xs.forEach((_, i) => off.push(i === 0 ? 0 : off[i - 1]! + (room(i - 1) + room(i)) / 2));
+  // With that taken off, "far enough apart" is "never falling": neighbours that fall share their mean.
   const runs: { sum: number; n: number }[] = [];
   xs.forEach((x, i) => {
-    let run = { sum: x - i * gap, n: 1 };
+    let run = { sum: x - off[i]!, n: 1 };
     for (let last = runs.at(-1); last && last.sum / last.n > run.sum / run.n; last = runs.at(-1)) {
       run = { sum: run.sum + last.sum, n: run.n + last.n };
       runs.pop();
     }
     runs.push(run);
   });
-  const room = hi - (xs.length - 1) * gap;
-  return runs.flatMap((r) => Array<number>(r.n).fill(Math.max(lo, Math.min(room, r.sum / r.n)))).map((x, i) => x + i * gap);
+  const last = hi - (off.at(-1) ?? 0);
+  return runs.flatMap((r) => Array<number>(r.n).fill(Math.max(lo, Math.min(last, r.sum / r.n)))).map((x, i) => x + off[i]!);
 }

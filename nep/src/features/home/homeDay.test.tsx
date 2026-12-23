@@ -3,7 +3,7 @@ import { appData, byId, done, entry, habit, keyed, missed, skipped } from '../..
 import { habitStatsFor } from '../../domain/rhythm';
 import { buildTimeline } from '../../domain/timeline';
 import type { AppData } from '../../domain/types';
-import { homeDay, lastSeven, spread } from './homeDay';
+import { dialMarks, homeDay, lastSeven, markRoom, shorten, spread } from './homeDay';
 
 const TODAY = '2026-10-22'; // a Thursday
 const NOW = 10 * 60;
@@ -90,5 +90,51 @@ describe('spread', () => {
   it('moves crowded ones apart, inside the line', () => {
     expect(spread([100, 101, 102], 50, 40, 772)).toEqual([51, 101, 151]);
     expect(spread([770, 771, 772], 50, 40, 772)).toEqual([672, 722, 772]);
+  });
+});
+
+describe('spread with rooms of their own', () => {
+  it('gives each its room', () => {
+    expect(spread([100, 100], [84, 56], 0, 1400)).toEqual([65, 135]);
+  });
+});
+
+describe('shorten', () => {
+  const n = (k: number) => Array.from({ length: k }, (_, i) => i);
+  it('keeps the late ones nearest to now and the next few, in order, and folds the rest', () => {
+    expect(shorten(n(8), n(8))).toEqual({ early: [0, 1, 2, 3, 4], late: [5, 6, 7], upcoming: [0, 1, 2, 3], later: [4, 5, 6, 7] });
+  });
+  it('never folds just one', () => {
+    for (let late = 0; late < 12; late++)
+      for (let up = 0; up < 12; up++) {
+        const p = shorten(n(late), n(up));
+        expect([...p.early, ...p.late]).toEqual(n(late));
+        expect([...p.upcoming, ...p.later]).toEqual(n(up));
+        expect(p.early.length).not.toBe(1);
+        expect(p.later.length).not.toBe(1);
+      }
+  });
+});
+
+describe('dialMarks', () => {
+  const at = (...mins: number[]) => dayOf(base({ habits: byId(...mins.map((timeMin, i) => habit(`h${i}`, { timeMin, stackOrder: i }))) }));
+  const shape = (d: ReturnType<typeof dayOf>) => dialMarks(d, 0).map((m) => [m.kind, m.habits.length, m.at]);
+
+  it('three of a kind in one hour share a mark, two do not, and the next one never does', () => {
+    expect(shape(at(420, 425, 440, 540, 545, 700, 705, 710, 715))).toEqual([
+      ['late', 3, 430],
+      ['late', 1, 540],
+      ['late', 1, 545],
+      ['next', 1, 700],
+      ['upcoming', 3, 710],
+    ]);
+  });
+  it('leaves none out, however many, and they fit round the circle', () => {
+    for (const every of [5, 14, 31]) {
+      const mins = Array.from({ length: Math.floor(1380 / every) }, (_, i) => i * every);
+      const marks = dialMarks(at(...mins), 0);
+      expect(marks.reduce((sum, m) => sum + m.habits.length, 0)).toBe(mins.length);
+      expect(marks.reduce((sum, m) => sum + markRoom(m), 0)).toBeLessThanOrEqual(1440);
+    }
   });
 });

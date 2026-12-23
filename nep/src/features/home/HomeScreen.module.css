@@ -27,16 +27,65 @@
 }
 
 .group + .group {
-  margin-block-start: var(--space-4);
+  margin-block-start: var(--space-5);
 }
 
 .groupName {
   padding-block-end: var(--space-2);
-  font: var(--text-meta);
-  color: var(--color-pencil);
+  font: var(--text-item);
+  font-weight: 600;
+  color: var(--color-ink);
 }
 .lateName {
   color: var(--color-amber-text);
+}
+.count {
+  margin-inline-start: 2px;
+  font-weight: 400;
+  color: var(--color-pencil);
+}
+.lateName .count {
+  color: inherit;
+}
+
+/* One line for what a long list keeps back: how many, and a way to open it. */
+.fold {
+  border-block-start: 1px solid var(--color-border);
+  font: 500 0.8125rem/1.25rem var(--font-ui);
+}
+.foldButton {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding-inline-end: 4px;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.foldButton:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+.caret {
+  display: grid;
+  rotate: 90deg;
+  transition: rotate var(--dur-expand) var(--ease-out);
+}
+.caretOpen {
+  rotate: -90deg;
+}
+.folded {
+  border-block-start: 1px solid var(--color-border);
+}
+.folded > .groupName {
+  padding: 0;
+}
+.folded + .folded {
+  margin-block-start: 0;
 }
 
 .rows,
@@ -50,7 +99,7 @@
 /* Lines, not boxes. */
 .row {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--space-2);
   padding-block: 10px;
@@ -60,12 +109,17 @@
 /* On the name's line. */
 .time {
   align-self: start;
-  padding-block-start: 3px;
-  font: var(--text-meta);
-  color: var(--color-pencil);
+  padding-block-start: 2px;
+  font: var(--text-hour);
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
 }
 .late .time {
   color: var(--color-amber-text);
+}
+.done .time,
+.off .time {
+  color: var(--color-pencil);
 }
 
 .icon {
@@ -87,8 +141,7 @@
 .name {
   min-block-size: 24px;
   border-radius: var(--radius-sm);
-  font: var(--text-body);
-  font-weight: 500;
+  font: var(--text-item);
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -97,9 +150,20 @@
   text-decoration: underline 1px;
   text-underline-offset: 3px;
 }
-.done .name {
+.done .name,
+.off .name {
   font-weight: 400;
   color: var(--color-pencil);
+}
+/* The next one, as its mark on the dial: stronger, never larger, so the rows keep their height. */
+.next .name {
+  font-weight: 700;
+}
+.next .time {
+  font-weight: 600;
+}
+.next .ring {
+  border: 2px solid var(--color-ink);
 }
 
 .sub {
@@ -114,6 +178,44 @@
   font: var(--text-meta);
   color: var(--color-amber-text);
   text-align: start;
+}
+
+/* A long list's row. */
+.one {
+  position: relative;
+  min-block-size: 36px;
+  padding-block: 0;
+}
+.one .time {
+  align-self: center;
+  padding: 0;
+  font: var(--text-hour-small);
+}
+.one .what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-block: 5px;
+}
+.one .tick {
+  block-size: 36px;
+}
+.one .week {
+  position: absolute;
+  inset-inline-end: 32px;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-sheet);
+  opacity: 0;
+  pointer-events: none;
+}
+.one:hover .week,
+.one:focus-within .week {
+  opacity: 1;
 }
 
 /* Seven days, oldest first; what each was is in the label. */
@@ -230,6 +332,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .caret {
+    transition: none;
+  }
   .tick:active .ring {
     transform: none;
   }

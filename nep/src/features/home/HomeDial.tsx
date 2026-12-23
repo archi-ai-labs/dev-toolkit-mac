@@ -1,11 +1,11 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { formatMin } from '../../copy/format';
 import { vi } from '../../copy/vi';
-import { dayRel } from '../../domain/time';
-import type { Minute } from '../../domain/types';
+import type { Id, Minute } from '../../domain/types';
 import { cx } from '../../ui/cx';
+import { Icon } from '../../ui/Icon';
 import { dayShare, daySpan } from '../today/sky';
-import { spread, type HomeDay, type HomeHabit } from './homeDay';
+import { dialMarks, markRoom, spread, type DialMark, type HomeDay, type HomeHabit } from './homeDay';
 import s from './HomeDial.module.css';
 
 const t = vi.home;
@@ -14,9 +14,6 @@ const MID = SIZE / 2;
 const DAY = 24 * 60;
 /** The circle the habits stand on. */
 const RING = 108;
-/** The minutes that keep two marks 26 px apart on it. */
-const GAP = 56;
-const MOST = Math.floor(DAY / GAP);
 
 /** A clock time on the 24-hour dial: noon at the top, midnight at the foot, clockwise. */
 function at(min: Minute, r: number): [number, number] {
@@ -34,19 +31,19 @@ const ticks = (every: number, inner: number, skip = 0) =>
     .join('');
 const HOURS = ticks(60, 126);
 const QUARTERS = ticks(15, 129.5, 60);
-const NUMERALS = [0, 6, 12, 18].map((h) => ({ h, xy: at(h * 60, 92) }));
+const NUMERALS = [0, 6, 12, 18].map((h) => ({ h, xy: at(h * 60, 86) }));
+const place = ([x, y]: [number, number]) => ({ '--x': `${(x / SIZE) * 100}%`, '--y': `${(y / SIZE) * 100}%` }) as CSSProperties;
+/** The middle of the hour now, written just outside the rim at the end of its hand: 36 by 14, never over the rim. */
+function beside(min: Minute): [number, number] {
+  const a = (min / DAY) * 2 * Math.PI;
+  return at(min, 142 + 18 * Math.abs(Math.sin(a)) + 7 * Math.abs(Math.cos(a)));
+}
 const TURNS = Array.from({ length: 48 }, (_, i) => i * 3.75);
 
-/** Those on the dial: with an hour, by the hour. When they are too many, the done ones leave first. */
-function shown(day: HomeDay): (HomeHabit & { timeMin: Minute })[] {
-  const timed = (list: readonly HomeHabit[]) => list.filter((h): h is HomeHabit & { timeMin: Minute } => h.timeMin !== undefined);
-  const todo = timed([...day.late, ...day.upcoming]).slice(0, MOST);
-  return [...todo, ...timed(day.done).slice(0, MOST - todo.length)];
-}
-
 /** The day at a glance: an engraved 24-hour dial, a gold hand at the time now, the waking day gone so far in gold, and
- *  today's habits as buttons at their hours. Pressing one ticks it, as its row does. How many are left stands in the
- *  middle, the next one under the dial. `motion` draws the gold once when the page opens, then it stays still. */
+ *  today's habits as buttons at their hours. Pressing one ticks it, as its row does; three and more in one hour are a
+ *  number that opens them. The hour now is written at the end of the hand, how many are left in the middle, the next
+ *  one under the dial. `motion` draws the gold once when the page opens, then it stays still. */
 export function HomeDial(props: {
   day: HomeDay;
   nowMin: Minute;
@@ -57,8 +54,11 @@ export function HomeDial(props: {
   onPress?: (h: HomeHabit) => void;
 }) {
   const { day, nowMin, wake = 6 * 60, sleep = 22 * 60, dayStart, motion, onPress } = props;
-  const marks = shown(day).sort((a, b) => dayRel(a.timeMin, dayStart) - dayRel(b.timeMin, dayStart));
-  const places = spread(marks.map((h) => dayRel(h.timeMin, dayStart)), GAP, 0, DAY - GAP).map((m) => m + dayStart);
+  const marks = dialMarks(day, dayStart);
+  const rooms = marks.map(markRoom);
+  // The last keeps clear of the first, a day later.
+  const places = spread(marks.map((m) => m.at), rooms, 0, DAY - ((rooms[0] ?? 0) + (rooms.at(-1) ?? 0)) / 2);
+  const [open, setOpen] = useState<Open | null>(null);
 
   const span = daySpan(wake, sleep);
   const gone = span * dayShare(nowMin, wake, sleep);
@@ -86,13 +86,14 @@ export function HomeDial(props: {
           <circle cx={MID} cy={MID} r="137.5" fill="none" stroke="url(#dial-rim)" />
           <g className={s.engraved}>
             {TURNS.map((a) => (
-              <ellipse key={a} cx={MID} cy={MID} rx="77" ry="47" transform={`rotate(${a} ${MID} ${MID})`} />
+              <ellipse key={a} cx={MID} cy={MID} rx="77" ry="52" transform={`rotate(${a} ${MID} ${MID})`} />
             ))}
           </g>
           <circle className={s.inner} cx={MID} cy={MID} r="80" />
           <path className={s.quarters} d={QUARTERS} />
           <path className={s.hours} d={HOURS} />
-          {NUMERALS.map(({ h, xy: [x, y] }) => (
+          {/* The hand would stand on a numeral of about its own hour, and the hour now is written at its end. */}
+          {NUMERALS.filter((n) => !any || Math.abs(((nowMin - n.h * 60 + DAY * 1.5) % DAY) - DAY / 2) > 25).map(({ h, xy: [x, y] }) => (
             <text key={h} className={s.numeral} x={x} y={y + 4}>
               {h}
             </text>
@@ -126,16 +127,47 @@ export function HomeDial(props: {
           )}
         </div>
 
-        {marks.map((h, i) => {
-          const [x, y] = at(places[i] ?? h.timeMin, RING);
+        {any ? (
+          <time className={s.now} dateTime={formatMin(nowMin)} style={place(beside(nowMin))}>
+            <span className="visually-hidden">{t.now(formatMin(nowMin))}</span>
+            <span aria-hidden="true">{formatMin(nowMin)}</span>
+          </time>
+        ) : null}
+
+        {marks.map((m, i) => {
+          const many = m.habits.length > 1;
+          const h = m.habits[0]!;
+          const xy = at((places[i] ?? m.at) + dayStart, many ? RING + 4 : RING);
+          const ids = m.habits.map((x) => x.habit.id);
+          if (many) {
+            const name = manyName(m);
+            const isOpen = open !== null && open.ids[0] === ids[0];
+            return (
+              <button
+                key={`${m.kind} ${h.habit.id}`}
+                type="button"
+                className={cx(s.mark, s.many, m.kind === 'done' && s.done, m.kind === 'late' && s.late)}
+                style={place(xy)}
+                data-marks={ids.join(' ')}
+                aria-expanded={isOpen}
+                aria-label={name}
+                title={name}
+                onClick={() => setOpen(isOpen ? null : { ids, xy, name })}
+              >
+                {m.kind === 'late' ? <span>!</span> : m.kind === 'done' ? <span>✓</span> : null}
+                {m.habits.length}
+              </button>
+            );
+          }
           const name = t.at(formatMin(h.timeMin), h.action);
-          const done = h.kind === 'done';
+          const done = m.kind === 'done';
           return (
             <button
               key={h.habit.id}
               type="button"
-              className={cx(s.mark, done && s.done, h.kind === 'late' && s.late, h === next && s.next)}
-              style={{ '--x': `${(x / SIZE) * 100}%`, '--y': `${(y / SIZE) * 100}%` } as CSSProperties}
+              className={cx(s.mark, done && s.done, m.kind === 'late' && s.late, m.kind === 'next' && s.next)}
+              style={place(xy)}
+              data-marks={h.habit.id}
               aria-pressed={done}
               aria-label={name}
               title={name}
@@ -143,21 +175,91 @@ export function HomeDial(props: {
             >
               <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
                 <circle className={s.ring} cx="9" cy="9" r="8" />
-                {done ? <path d="M5.8 9.3L8 11.6l4-4.8" /> : h.kind === 'late' ? <path d="M9 5.5v4M9 12.3v.01" /> : null}
-                {h === next ? <circle className={s.dot} cx="9" cy="9" r="3" /> : null}
+                {done ? <path d="M5.8 9.3L8 11.6l4-4.8" /> : m.kind === 'late' ? <path d="M9 5.5v4M9 12.3v.01" /> : null}
+                {m.kind === 'next' ? <circle className={s.dot} cx="9" cy="9" r="3" /> : null}
               </svg>
             </button>
           );
         })}
+
+        {open ? <ManyList open={open} day={day} onPress={onPress} onClose={() => setOpen(null)} /> : null}
       </div>
 
       {any && todo === 0 ? <p className={s.under} aria-hidden="true">{all > 0 ? t.allDone : t.nothingDue}</p> : null}
       {next?.timeMin !== undefined ? (
         <p className={s.under}>
-          <span>{t.nextAt(formatMin(next.timeMin))}</span>
-          {next.action}
+          <span className={s.lead}>{t.next}</span> <span className={s.hour}>{formatMin(next.timeMin)}</span> <span>{next.action}</span>
         </p>
       ) : null}
     </section>
+  );
+}
+
+const manyName = (m: DialMark) =>
+  t.many(m.habits.length, m.kind === 'next' ? 'upcoming' : m.kind, formatMin(m.habits[0]!.timeMin), formatMin(m.habits.at(-1)!.timeMin));
+
+interface Open {
+  ids: Id[];
+  xy: [number, number];
+  name: string;
+}
+
+/** What a number on the dial holds, each a tick. It keeps the habits it opened with, so one just ticked stays there with
+ *  its ✓ while the dial behind it changes. Esc, a press elsewhere or leaving it by Tab closes it. */
+function ManyList(props: { open: Open; day: HomeDay; onPress?: (h: HomeHabit) => void; onClose: () => void }) {
+  const { open, day, onPress, onClose } = props;
+  const ref = useRef<HTMLUListElement>(null);
+  const all = [...day.late, ...day.upcoming, ...day.done, ...day.off];
+  const habits = open.ids.flatMap((id) => all.find((h) => h.habit.id === id) ?? []);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    ref.current?.querySelector('button')?.focus({ preventScroll: true });
+    const away = (e: PointerEvent) => {
+      const el = e.target as Element;
+      // Its own number closes it by itself.
+      if (!ref.current?.contains(el) && !el.closest('[aria-expanded="true"][data-marks]')) close.current();
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  const back = () => {
+    const mark = [...(ref.current?.parentElement?.querySelectorAll<HTMLElement>('[data-marks]') ?? [])].find((m) =>
+      open.ids.some((id) => m.dataset.marks?.split(' ').includes(id)),
+    );
+    onClose();
+    mark?.focus({ preventScroll: true });
+  };
+  return (
+    <ul
+      ref={ref}
+      className={s.list}
+      style={place(open.xy)}
+      aria-label={open.name}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        back();
+      }}
+      onBlur={(e) => {
+        const to = e.relatedTarget as Element | null;
+        if (to && !e.currentTarget.contains(to) && !to.closest('[aria-expanded="true"][data-marks]')) onClose();
+      }}
+    >
+      {habits.map((h) => (
+        <li key={h.habit.id}>
+          <button type="button" className={s.item} aria-pressed={h.kind === 'done'} onClick={() => onPress?.(h)}>
+            <span className={s.itemHour}>{h.timeMin === undefined ? null : formatMin(h.timeMin)}</span>
+            <span className={s.itemName}>{h.action}</span>
+            <span className={s.itemTick}>
+              <Icon name="check" size={16} />
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

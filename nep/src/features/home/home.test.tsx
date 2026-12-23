@@ -45,6 +45,8 @@ describe('Hôm nay', () => {
     expect(screen.getByRole('link', { name: copy.common.tabs.home })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByText(t.left(2))).toBeInTheDocument();
     expect(screen.getByText(t.doneOf(0, 2))).toBeInTheDocument();
+    expect(screen.getByText(t.now('07:40'))).toBeInTheDocument();
+    expect(screen.getByText(t.next).closest('p')).toHaveTextContent(`${t.next} 19:00 Đi 100 bước`);
     expect(inGroup(t.group.late).getByRole('button', { name: 'Đọc 1 trang' })).toBeInTheDocument();
     expect(inGroup(t.group.upcoming).getByRole('button', { name: 'Đi 100 bước' })).toBeInTheDocument();
     expect(onSky('07:00', 'Đọc 1 trang')).toHaveAttribute('aria-pressed', 'false');
@@ -107,6 +109,79 @@ describe('Hôm nay', () => {
     expect(screen.queryByText(t.left(2))).toBeNull();
     await goBack();
     expect(hashPath()).toBe('/day');
+  });
+});
+
+describe('a long list', () => {
+  // Now is 07:40: the late ones within half an hour, then the coming ones.
+  const many = (late: number, coming: number) =>
+    [...Array.from({ length: late }, (_, i) => 400 + i * 5), ...Array.from({ length: coming }, (_, i) => 600 + i * 70)].map((timeMin, i) =>
+      habit(`m${i}`, { anchor: { type: 'entry', id: 'e1' }, timeMin, stackOrder: i, levels: [{ from: '2026-10-01', text: `Việc ${i}`, reason: 'start' }] }),
+    );
+  const row = (i: number) => screen.queryByRole('button', { name: `Việc ${i}` });
+  const folded = (name: string | RegExp) => screen.getByRole('button', { name, expanded: false });
+
+  it('up to eight, nothing folds', async () => {
+    await open(day({ habits: many(4, 4) }));
+    expect(screen.queryByRole('button', { name: t.early(2, '06:40') })).toBeNull();
+    for (let i = 0; i < 8; i++) expect(row(i)).toBeInTheDocument();
+  });
+
+  it('says how many it folds and opens them in their place', async () => {
+    await open(day({ habits: many(6, 7) }));
+    expect(screen.getByText(t.left(13))).toBeInTheDocument();
+    expect(group(`${t.group.late} 6`)).not.toBeNull();
+    expect([0, 1, 2, 3, 4, 5].map((i) => row(i) !== null)).toEqual([false, false, false, true, true, true]);
+    fireEvent.click(folded(t.early(3, '06:40')));
+    const names = within(group(`${t.group.late} 6`) as HTMLElement).getAllByRole('button', { name: /^Việc/ });
+    expect(names.map((b) => b.textContent)).toEqual([0, 1, 2, 3, 4, 5].map((i) => `Việc ${i}`));
+    expect(row(12)).toBeNull();
+    fireEvent.click(folded(t.later(3, '17:00')));
+    expect(row(12)).toBeInTheDocument();
+  });
+
+  it('a tick goes to the folded Đã xong, and the focus to its name', async () => {
+    await open(day({ habits: many(6, 7) }));
+    tick('Việc 5').focus();
+    fireEvent.click(tick('Việc 5'));
+    await settle(HOLD_MS + 60);
+    expect(row(5)).toBeNull();
+    const done = folded(new RegExp(`${t.group.done} 1`));
+    expect(done).toHaveFocus();
+    fireEvent.click(done);
+    expect(tick('Việc 5')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('with all done, what was done is open', async () => {
+    const habits = many(6, 7);
+    await open(day({ habits, data: { checkIns: Object.fromEntries(habits.map((h) => [`${h.id}|${TODAY}`, done(h.id, TODAY)])) } }));
+    expect(row(0)).toBeInTheDocument();
+    expect(row(12)).toBeInTheDocument();
+  });
+
+  it('a habit just added opens the fold it is in', async () => {
+    await open(day({ habits: many(6, 7) }));
+    act(() => useUIStore.setState({ insertion: { habitId: 'm12' } as never }));
+    await settle();
+    expect(row(12)).toHaveFocus();
+  });
+
+  it('a number on the dial opens its habits, ticks them in place, and Esc gives the focus back', async () => {
+    await open(day({ habits: many(6, 7) }));
+    const number = screen.getByRole('button', { name: t.many(6, 'late', '06:40', '07:05') });
+    fireEvent.click(number);
+    const list = screen.getByRole('list', { name: t.many(6, 'late', '06:40', '07:05') });
+    const first = within(list).getByRole('button', { name: /Việc 0/ });
+    expect(first).toHaveFocus();
+    fireEvent.click(first);
+    expect(store().checkIns[`m0|${TODAY}`]?.status).toBe('done');
+    expect(within(list).getByRole('button', { name: /Việc 0/ })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyDown(first, { key: 'Escape' });
+    expect(screen.queryByRole('list', { name: t.many(6, 'late', '06:40', '07:05') })).toBeNull();
+    expect(document.activeElement).toHaveAttribute('data-marks');
+    fireEvent.click(screen.getByRole('button', { name: t.many(5, 'late', '06:45', '07:05') }));
+    fireEvent.pointerDown(document.body);
+    expect(document.querySelector('[data-marks][aria-expanded="true"]')).toBeNull();
   });
 });
 

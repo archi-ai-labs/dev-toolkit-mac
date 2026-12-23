@@ -10,7 +10,8 @@
 
 .dial {
   position: relative;
-  inline-size: min(300px, 100%);
+  /* A little under its column, so the hour now has room beside the rim at 6 and at 18. */
+  inline-size: min(276px, 100%);
   aspect-ratio: 1;
 }
 
@@ -55,8 +56,8 @@
   stroke-linecap: round;
 }
 .numeral {
-  fill: var(--color-pencil);
-  font: 400 11px/1 var(--font-ui);
+  fill: var(--color-ink);
+  font: 500 13px/1 var(--font-ui);
   text-anchor: middle;
 }
 
@@ -68,7 +69,7 @@
   justify-items: center;
   /* The marks round it stay pressable. */
   pointer-events: none;
-  font: var(--text-meta);
+  font: 500 0.8125rem/1.125rem var(--font-ui);
   color: var(--color-ink);
 }
 .number {
@@ -90,16 +91,34 @@
 
 .under {
   display: grid;
-  max-inline-size: 260px;
+  max-inline-size: 280px;
   color: var(--color-ink);
-  font: var(--text-body);
-  font-weight: 500;
+  font: var(--text-item);
+  font-weight: 600;
   text-align: center;
   overflow-wrap: anywhere;
 }
-.under > span {
+.lead {
   color: var(--color-pencil);
   font: var(--text-meta);
+}
+.hour {
+  margin-block-end: var(--space-1);
+  font: var(--text-hour-big);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* The hour now, at the end of the gold hand. */
+.now {
+  position: absolute;
+  inset-block-start: var(--y);
+  inset-inline-start: var(--x);
+  translate: -50% -50%;
+  color: var(--dial-gold);
+  font: 600 0.8125rem/0.875rem var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .mark {
@@ -143,6 +162,81 @@
 }
 .mark:active svg {
   transform: scale(0.92);
+}
+
+/* Three and more in one hour: how many, in the shape of their kind's sign. */
+.many {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  inline-size: 34px;
+  margin-inline: -17px;
+  border: 1.5px solid;
+  background: var(--color-paper);
+  font: 700 0.8125rem/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.many:hover,
+.many[aria-expanded='true'] {
+  background: var(--color-sheet);
+}
+
+/* What such a number holds, under it and inside the dial's width. */
+.list {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(var(--y) + 18px);
+  inset-inline-start: clamp(0px, var(--x) - 26px, 100% - 264px);
+  box-sizing: border-box;
+  inline-size: 264px;
+  max-block-size: 206px;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-float);
+  list-style: none;
+}
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font: var(--text-body);
+  text-align: start;
+}
+.item:hover {
+  background: color-mix(in srgb, var(--color-pencil) 12%, transparent);
+}
+.itemHour {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.itemName {
+  overflow-wrap: anywhere;
+}
+.itemTick {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 22px;
+  block-size: 22px;
+  border: 1.25px solid var(--color-pencil);
+  border-radius: var(--radius-full);
+  color: transparent;
+}
+.item[aria-pressed='true'] .itemTick {
+  border-color: var(--color-ok);
+  color: var(--color-ok);
 }
 
 @media (max-width: 640px) {

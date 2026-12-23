@@ -42,6 +42,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Habits: times and names are easier to read.** The hour leads each row in large figures, the next habit stands out, and
+  the time now is written at the end of the dial's hand. With more than eight habits each takes one line, and earlier,
+  later, done and skipped ones fold behind a line that says how many. Three or more in one hour become a number on the
+  dial; press it to see and tick them.
 - The strip of numbers beside the buddy says what is wrong in words: Busy, Tight, Almost full or Low next to the number,
   and what to do about it in the small table, under the big number, or when you point at the row.
 - Memory is a warning only when macOS says it is short, no longer at 90% in use: macOS fills memory on purpose.

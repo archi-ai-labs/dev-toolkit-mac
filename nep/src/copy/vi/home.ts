@@ -5,7 +5,9 @@ export const home = {
   left: (n: number) => `Còn ${n} việc`,
   /** Under the number in the middle of the dial. */
   leftWord: 'việc còn lại',
-  nextAt: (time: string) => `Kế tiếp lúc ${time}`,
+  /** Above the hour of the next one, under the dial. */
+  next: 'Kế tiếp',
+  now: (time: string) => `Bây giờ ${time}`,
   allDone: 'Xong hết hôm nay',
   nothingDue: 'Hôm nay không có việc nào',
   doneOf: (done: number, all: number) => `Đã làm ${done} trong ${all}`,
@@ -19,6 +21,15 @@ export const home = {
   offWhy: { skipped: 'Đã chọn nghỉ', notScheduled: 'Không có lịch', beforeStart: 'Chưa bắt đầu', paused: 'Đang tạm dừng' },
   after: { action: (label: string) => `Sau khi ${label}`, event: (label: string) => `Khi ${label}` },
   missedTwice: 'Lỡ hai lần, chỉnh cho nhẹ hơn',
+  /** The same on a one-line row. */
+  missedTwiceShort: 'Lỡ hai lần',
+
+  /** The folds of a long list. */
+  early: (n: number, from: string) => `${n} việc sớm hơn, từ ${from}`,
+  later: (n: number, to: string | undefined) => (to ? `${n} việc nữa, đến ${to}` : `${n} việc nữa`),
+  /** A number on the dial: what it holds. */
+  many: (n: number, kind: 'late' | 'upcoming' | 'done', from: string, to: string) =>
+    `${n} việc ${{ late: 'đã quá giờ', upcoming: 'sắp tới', done: 'đã xong' }[kind]}, từ ${from} đến ${to}`,
 
   /** The seven squares, oldest first. `parts` is weekday and state, ready to read. */
   weekName: (parts: string) => `Bảy ngày qua: ${parts}`,

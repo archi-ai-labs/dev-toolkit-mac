@@ -74,7 +74,7 @@
   --dial-top: color-mix(in srgb, var(--color-sheet) 60%, var(--color-paper));
   --dial-foot: color-mix(in srgb, black 7%, var(--color-paper));
   --dial-shade: light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.26));
-  --dial-gold: light-dark(#8C6A2C, #E3CFA4);
+  --dial-gold: light-dark(#7D5D22, #E3CFA4);   /* also the hour now, as text: 4.7:1 or more */
   /* Onboarding drawings (features/onboarding/art): flat shapes, decorative only, never carrying text.
      The ink lines, the sun and the leaves keep their colours in both themes; the scenery and the rice
      grain (O3's Hạt nếp) follow the paper. */
@@ -146,12 +146,16 @@
   --text-question: 600 1.25rem/1.75rem var(--font-ui);       /* 20/28 */
   --text-title: 600 1rem/1.5rem var(--font-ui);              /* 16/24 */
   --text-sentence: 500 1rem/1.5rem var(--font-ui);           /* 16/24 */
+  --text-item: 500 0.9375rem/1.25rem var(--font-ui);         /* 15/20: a habit's name, a group's name (600) */
   --text-section: 600 0.875rem/1.25rem var(--font-ui);       /* 14/20 */
   --text-input: 400 0.875rem/1.25rem var(--font-ui);         /* 14/20 */
   --text-body: 400 0.84375rem/1.25rem var(--font-ui);        /* 13.5/20 */
   --text-meta: 400 0.78125rem/1.125rem var(--font-ui);       /* 12.5/18: times, places, reasons */
   --text-small: 500 0.75rem/1rem var(--font-ui);             /* 12/16: counts, "mới" */
   --text-number: 700 2rem/2.25rem var(--font-ui);            /* 32/36: the count on Tiến độ */
+  --text-hour: 400 1.375rem/1.25rem var(--font-ui);          /* 22/20: the hour that leads a row */
+  --text-hour-small: 400 1.125rem/1.25rem var(--font-ui);    /* 18/20: the same on a one-line row */
+  --text-hour-big: 300 2.5rem/2.75rem var(--font-ui);        /* 40/44: the hour of the next one */
 
   /* space (8px grid) */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
