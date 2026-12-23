@@ -9608,11 +9608,11 @@ function workPaint() {
   $('#workWarn').hidden = !s.remote;
   // Said from what the Mac reports: a display that turns off locks it too, whatever the screen saver does.
   const keys = '<kbd>⌃</kbd><kbd>⌘</kbd><kbd>Q</kbd>', min = s.displaySleep;
-  $('#workOpen').hidden = !s.lockStopped;
-  $('#workOpen').innerHTML = '<span aria-hidden="true">⚠ </span>' + (min
+  $('#workOpen').hidden = !s.lockStopped && !s.lockOnce;
+  $('#workOpen').innerHTML = '<span aria-hidden="true">⚠ </span>' + (s.lockOnce ? L(`Automatic lock starts working again after you lock this Mac once: press ${keys}, then unlock.`, `Tự khoá chỉ chạy lại sau khi bạn khoá máy một lần: nhấn ${keys} rồi mở khoá.`) : (min
     ? L(`This Mac now locks only when its display turns off (after ${min} min). Until then anyone at it can use it.`, `Máy chỉ còn khoá khi màn hình tắt (sau ${min} phút). Trước lúc đó ai ngồi vào máy cũng dùng được.`)
     : L('This Mac no longer locks by itself: anyone at it can use it.', 'Máy không tự khoá nữa: ai ngồi vào máy cũng dùng được.'))
-    + ' ' + L(`Press ${keys} to lock it by hand.`, `Nhấn ${keys} để khoá tay.`);
+    + ' ' + L(`Press ${keys} to lock it by hand.`, `Nhấn ${keys} để khoá tay.`));
   $('#workLock').hidden = !s.stillLocks; $('#workLockOff').setAttribute('aria-disabled', String(!!s.busy));
   $('#workNote').hidden = !s.note || s.noteError; $('#workNote').textContent = s.noteError ? '' : s.note || '';
   $('#workErr').hidden = !s.noteError; $('#workErr').textContent = s.noteError ? s.note : '';

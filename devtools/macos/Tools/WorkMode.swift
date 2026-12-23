@@ -301,7 +301,9 @@ struct IdlePreference {
 /// The steps that follow the admin prompt: the saved file and the idle screen saver, in an order that never leaves the
 /// lock off with nothing saved. The file is written before the lock is stopped, and removed only after it is back.
 struct WorkSwitch {
-    enum Lock: Equatable { case fine, notStopped, notRestored }
+    /// `lockOnce`: the preference is back, but loginwindow drops its idle timer when it reads 0 and was only seen to start
+    /// it again after an unlock (measured on macOS 26.6).
+    enum Lock: Equatable { case fine, notStopped, notRestored, lockOnce }
     let store: WorkStore
     let idle: IdlePreference
 
@@ -321,7 +323,8 @@ struct WorkSwitch {
         guard outcome == .ok else { return (existing, .fine) }
         if let back = WorkPlan.idleToRestore(existing?.idleTime, now: idle.read()), !idle.write(back) { return (existing, .notRestored) }
         store.clear()
-        return (nil, .fine)
+        // Also when the user set a time meanwhile: the timer went with our 0.
+        return (nil, existing?.idleTime != nil && idle.read()?.isNever == false ? .lockOnce : .fine)
     }
 
     /// Only the lock, while already in Remote: the button for a Mac that was in Remote before this existed, or whose
