@@ -219,11 +219,17 @@ do {
     if case .failure(let e) = sent, case .success(nil) = got { check(e as? ShareError == .declined("no"), "saying no stops the sender") } else { check(false, "decline: \(sent) \(got)") }
     let (sent2, _, asked) = await transfer(name: "big.iso", room: 500)
     if case .failure(let e) = sent2 { check(e as? ShareError == .declined("space") && asked == nil, "no room: refused without asking") } else { check(false, "no room") }
+    let (sent4, _, asked4) = await transfer(name: "huge.iso", room: 5_000_000_000, size: .max)
+    if case .failure(let e) = sent4 { check(e as? ShareError == .declined("space") && asked4 == nil, "the largest size a number holds is refused as no room, without a crash") } else { check(false, "largest size") }
     let (_, got3, _) = await transfer(name: "lie.bin", sabotage: true)
     if case .failure = got3 { check(true, "more bytes than offered end the transfer") } else { check(false, "oversend: \(got3)") }
     let left = (try? FileManager.default.contentsOfDirectory(atPath: inboxDir.path)) ?? []
     check(!left.contains { $0.hasPrefix(".part") }, "nothing half-written is left behind: \(left)")
 }
+
+// Numbers an offer can carry that do not fit an Int: shown as something, never a crash.
+for v in [1e19, 1e308, .infinity, -.infinity, .nan, -1e308] as [Double] { check(!ShareETA.words(v).isEmpty && !ShareETA.speed(v).isEmpty, "a time or speed of \(v) is shown without a crash") }
+check(ShareETA.words(3725) == "about 1 h 2 min" || ShareETA.words(3725) == "khoảng 1 giờ 2 phút", "an ordinary time reads as before")
 
 // MARK: Messages
 

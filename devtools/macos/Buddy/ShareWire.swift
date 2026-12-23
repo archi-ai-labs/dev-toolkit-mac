@@ -231,7 +231,10 @@ enum ShareETA {
     static func seconds(size: Int64, rate: Double, rtt: Double) -> Double {
         Double(size) / max(rate, 1) + rtt * 2
     }
-    static func words(_ s: Double) -> String {
+    /// Times and speeds also come from the other Mac, and `Int(_:)` stops the app on a number it can't hold.
+    private static func sane(_ v: Double, most: Double) -> Double { v.isNaN ? 0 : min(max(v, 0), most) }
+    static func words(_ said: Double) -> String {
+        let s = sane(said, most: 1e9)
         if s < 1.5 { return L("under 2 seconds", "dưới 2 giây") }
         if s < 60 { let n = Int(s.rounded()); return L("about \(n) seconds", "khoảng \(n) giây") }
         if s < 3600 {
@@ -242,7 +245,7 @@ enum ShareETA {
         return L("about \(h) h \(m) min", "khoảng \(h) giờ \(m) phút")
     }
     static func speed(_ rate: Double) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(rate), countStyle: .file) + "/s"
+        ByteCountFormatter.string(fromByteCount: Int64(sane(rate, most: 1e15)), countStyle: .file) + "/s"
     }
 }
 
