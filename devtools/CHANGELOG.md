@@ -7,7 +7,10 @@ Notable changes to **Dev Buddy**, the macOS menu bar app in `devtools/`. Release
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.29.0] — 2026-12-23
+
+News, weather and topics you follow in the buddy, voice calls and pings between buddies, a redrawn
+Habits page, a character library, and three new looks.
 
 ### Added
 
@@ -40,6 +43,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Save as public key** in the clipboard History (or press P): the Vault's public form opens with the copied item filled in, so only
   a name is left to type. The item stays in the history.
 - Public items in the Vault take long text: the box has many lines, and a long value opens in full.
+- **Three new looks**: Smoked glass, Graphite and Watch dial, for the panel and, separately, for the buddy's chat.
+  Every page inside follows the look, NOW and Habits too. The earlier looks stay.
+- **An Overview you arrange yourself**: pick, move, resize and remove its tiles. The panel opens there.
+- **System on one screen**: the Mac in the middle, large numbers with charts at both sides, now with the GPU, heat,
+  clocks, fans and power.
+- **Habits in the chat**: a click on the buddy shows today's habits, to tick right there. Say what you did, such as
+  "đọc sách rồi", and it offers to log it, also offline. The buddy helps make a new habit, and Personal has
+  **Today** and **This week**.
+- **Tiny**, a fourth size for the buddy, half of Small.
 - **Overview shows the day as a scene**: what needs you first, and today's habits along the sun's path.
   Every tile now has its own small picture beside the number, and the chip's temperature is easy to read.
 - **Habits opens on today.** A picture of the day shows what is left, with each habit at its hour;
@@ -49,6 +61,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Dev tools are slimmer** and start with one paste box, which recognizes timestamps, JSON, JWT, cURL, cron, links,
+  wallet addresses and shell commands. Time goes from six tabs to three.
+- Answers the buddy gives without an AI are drawn as cards, tables line up their numbers, and the AI picker lists the
+  models you ask most (kept on this Mac only).
+- Much less CPU while the info strip or the chat is open.
 - The clipboard History has fewer buttons under an item: Copy, Save as public key and Delete, none of them cut off any more. The keys are
   shown under the list; ↩, a double-click and 1–9 still paste.
 - **Habits: times and names are easier to read.** The hour leads each row in large figures, the next habit stands out, and
@@ -79,6 +96,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- cURL to fetch always failed; it works again.
 - A dialog, save panel or file picker is no longer covered by the panel, the chat or the buddy's menus, and the
   Smoked glass panel stays open after a Touch ID prompt.
 - The model picked for the AI port or OpenRouter is remembered when you switch to another AI and come back.
