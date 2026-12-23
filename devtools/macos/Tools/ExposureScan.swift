@@ -12,7 +12,7 @@ enum ExposureScan {
     struct Result {
         var ways: [WayIn] = []
         var docker = Docker.none
-        var boxes: [Box] = []
+        var boxes: [ContainerBox] = []
         var json: [String: Any] {
             ["ways": ways.map(\.json), "docker": docker.rawValue,
              "boxes": boxes.flatMap { b in b.published.map { ["port": $0, "name": b.name, "project": b.project] as [String: Any] } }]
@@ -47,7 +47,7 @@ enum ExposureScan {
             .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    private static func containers() -> (state: Docker, boxes: [Box], ways: [WayIn]) {
+    private static func containers() -> (state: Docker, boxes: [ContainerBox], ways: [WayIn]) {
         guard let docker = dockerTool else { return (.none, [], []) }
         func ask(_ args: [String]) -> String? { HealthCollect.run(docker, args).map { String(decoding: $0, as: UTF8.self) } }
         guard let list = ask(["ps", "-q", "--no-trunc"]) else { return (.slow, [], []) }
@@ -56,8 +56,8 @@ enum ExposureScan {
             guard let v = ask(["version", "--format", "{{.Server.Version}}"]) else { return (.slow, [], []) }
             return (v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .off : .on, [], [])
         }
-        guard let text = ask(["inspect", "--type", "container", "--format", Box.format] + ids) else { return (.slow, [], []) }
-        let boxes = Box.list(text)
+        guard let text = ask(["inspect", "--type", "container", "--format", ContainerBox.format] + ids) else { return (.slow, [], []) }
+        let boxes = ContainerBox.list(text)
         var ways: [WayIn] = []
         for b in boxes {
             if b.isCloudflared { ways += cloudflared(b, ask).map { b.resolve($0, among: boxes) } }
@@ -66,7 +66,7 @@ enum ExposureScan {
         return (.on, boxes, ways)
     }
 
-    private static func cloudflared(_ b: Box, _ ask: ([String]) -> String?) -> [WayIn] {
+    private static func cloudflared(_ b: ContainerBox, _ ask: ([String]) -> String?) -> [WayIn] {
         let base = WayIn(via: .cloudflare, through: b.name, docker: true)
         // Only for this container: its arguments, which say where the config is, and its mounts.
         let raw = ask(["inspect", "--type", "container", "--format", #"{"args":{{json .Args}},"mounts":{{json .Mounts}}}"#, b.id]) ?? ""
@@ -92,7 +92,7 @@ enum ExposureScan {
     }
 
     /// What the tunnel wrote as it started and lately. Kept for a minute: a log can be long.
-    private static func log(_ b: Box, _ ask: ([String]) -> String?) -> (ways: Ingress, quick: String?) {
+    private static func log(_ b: ContainerBox, _ ask: ([String]) -> String?) -> (ways: Ingress, quick: String?) {
         let key = b.id + b.started
         lock.lock(); let known = logged[key]; lock.unlock()
         if let known, -known.at.timeIntervalSinceNow < 60 { return (known.ways, known.quick) }

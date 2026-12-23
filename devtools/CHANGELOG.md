@@ -7,6 +7,29 @@ Notable changes to **Dev Buddy**, the macOS menu bar app in `devtools/`. Release
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Open ports shows what can be reached from outside.** Three rings, internet, same network and this Mac,
+  count what each one holds; press a ring to see only that. The list beside them starts with the public
+  addresses, and ports fold into one line per owner: a project with its helper ports, Docker, Claude Code,
+  AI, databases, apps, macOS. Filters for Dev, Docker and Claude, and one search box for a port, name,
+  folder, container or hostname. ⌘F or / searches, ↑ ↓ move, Esc clears.
+- Docker's own ports no longer have a Stop button: it stopped all of Docker, not the container on the row.
+  Node's debugger ports no longer have a Share button.
+
+### Added
+
+- **Tunnels with no port of their own.** cloudflared as a program or in a Docker container, Tailscale serve
+  and funnel, and ngrok, each with its hostname and what is behind it. An address that is not known on this
+  Mac says so, and so does Docker when it does not answer. Read only, while the page is open; tokens,
+  credentials and container environments are never read or shown.
+
+### Fixed
+
+- The command of a cloudflared or ngrok process is shown without its token.
+
 ## [1.29.0] — 2026-12-23
 
 News, weather and topics you follow in the buddy, voice calls and pings between buddies, a redrawn

@@ -154,14 +154,14 @@ let inspect = """
 {"id":"c3","name":"/blog-gateway-1","image":"registry.example.com:5000/ngrok/ngrok@sha256:00","path":"/entrypoint.sh","started":"","nets":{"blog":{"Aliases":["gateway"]}},"ports":{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"5433"},{"HostIp":"::1","HostPort":"5433"}]},"project":null}
 garbage
 """
-let boxes = Box.list(inspect)
+let boxes = ContainerBox.list(inspect)
 check(boxes.count == 3 && boxes[0].isCloudflared && !boxes[1].isCloudflared && boxes[2].isNgrok && boxes[2].published == [5433], "containers read")
 func behind(_ service: String) -> WayIn { var w = base; w.service = service; return boxes[0].resolve(w, among: boxes) }
 check(behind("http://gateway:8750").backend == "shop-gateway-1", "the gateway on the shared network, not the other project's")
 check(behind("http://host.docker.internal:3000").port == 3000 && behind("http://localhost:80").backend == "shop-tunnel-1" && behind("http://nowhere:1").backend == nil, "host, itself, unknown")
 check(Mount.host(of: "/etc/cloudflared/config.yml", in: [Mount(from: "/a", to: "/etc"), Mount(from: "/Users/me/shop/tunnel.yml", to: "/etc/cloudflared/config.yml")]) == "/Users/me/shop/tunnel.yml", "file mount")
 check(Mount.host(of: "/etc/cloudflared/config.yml", in: [Mount(from: "/host_mnt/Users/me/cf", to: "/etc/cloudflared")]) == "/Users/me/cf/config.yml" && Mount.host(of: "/etcx/a.yml", in: [Mount(from: "/a", to: "/etc")]) == nil, "folder mount")
-check(!Box.format.contains("Env") && !Box.format.contains("Args"), "no environment, no arguments asked for")
+check(!ContainerBox.format.contains("Env") && !ContainerBox.format.contains("Args"), "no environment, no arguments asked for")
 
 // Tailscale and ngrok.
 let serve = Exposure.tailscale(Data(#"{"TCP":{"443":{"HTTPS":true},"8443":{"HTTPS":true},"5432":{"TCPForward":"127.0.0.1:5432"}},"Web":{"mac.tail0000.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:3000"}}},"mac.tail0000.ts.net:8443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8080"}}}},"AllowFunnel":{"mac.tail0000.ts.net:443":true}}"#.utf8))

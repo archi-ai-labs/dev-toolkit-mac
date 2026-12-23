@@ -1012,7 +1012,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .zrow .cpv{all:unset;box-sizing:border-box;grid-column:2 / 4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px}
 .zrow .cpv:focus-visible{outline:2px solid var(--acc)}
 .cards > .tool:not(.solo) .row{grid-template-columns:104px minmax(0,1fr) auto;gap:10px}
-#ports .sys-head .btn{margin-left:auto}
 /* ---------- Máy › Sức khoẻ (Mac Health: battery, SSD, RAM/swap, history from the LaunchAgent) ---------- */
 .hl-alerts{display:grid;gap:8px;margin:0 0 14px}
 .hl-alert{display:grid;grid-template-columns:20px minmax(0,1fr);gap:1px 10px;padding:10px 14px;border-radius:10px;background:var(--warn-bg);border:1px solid color-mix(in srgb,var(--warn) 32%,transparent)}
@@ -1161,28 +1160,92 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .hl-more:hover{text-decoration:underline}.hl-more:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
 .hl-mark{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:6px;border-radius:99px;background:var(--warn);color:var(--surface);font:700 11px var(--sans);vertical-align:middle;cursor:help}
 #healthBox[aria-busy=true]{opacity:.6;transition:opacity var(--dur-sm) var(--ease-std)}
-.ports-sum{display:flex;gap:6px;flex-wrap:wrap}
 .pv{display:inline-flex;align-items:center;gap:5px;font:600 11.5px var(--sans);padding:1px 8px 1px 6px;border-radius:99px;white-space:nowrap;border:1px solid transparent}
 .pv b{font:700 11px var(--mono);width:12px;text-align:center}
 .pv.keep{background:var(--hover);color:var(--mute);border-color:var(--rule)}
 .pv.review{background:transparent;color:var(--warn);border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
 .pv.close{background:var(--warn-bg);color:var(--warn)}
-.ports-list{list-style:none;margin:0;padding:0;border:1px solid var(--rule);border-radius:var(--r);overflow:hidden;background:var(--surface)}
-.ports-list>li+li{border-top:1px solid var(--rule)}
-.pr{display:grid;grid-template-columns:70px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:6px 10px 6px 8px}
-.pr .port{font:600 13px var(--mono)}
-.pr-main{all:unset;box-sizing:border-box;min-width:0;cursor:pointer;display:flex;flex-direction:column;padding:2px 4px;border-radius:6px}
+/* Open ports: rings on the left stay while the list scrolls. */
+.po:not([hidden]){display:grid;grid-template-columns:292px minmax(0,1fr);gap:0 24px;align-items:start}
+.po-l{position:sticky;top:16px;padding-top:12px}
+.po-rings{position:relative;width:292px;height:292px}
+.po-rings button{all:unset;box-sizing:border-box;position:absolute;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;text-align:center;font-variant-numeric:tabular-nums}
+.po-rings .r0{inset:0;padding-top:12px;background:var(--po0,var(--surface))}
+.po-rings .r1{inset:52px;padding-top:11px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.po-rings .r2{inset:100px;justify-content:center;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.po-rings button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.po-rings button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+.po-rings b{font:600 15px/18px var(--sans);color:var(--ink)}
+.po-rings .r0 b{font-size:19px;line-height:20px}
+.po-rings .r2 b{font-size:28px;line-height:30px;font-weight:500;letter-spacing:-.02em}
+.po-rings span{font-size:12px;line-height:15px;color:var(--mute)}
+.po-rings svg{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.po-k{display:flex;justify-content:center;gap:2px;margin-top:20px}
+.po-k button{all:unset;box-sizing:border-box;cursor:pointer;height:30px;padding:0 9px;display:flex;align-items:center;gap:5px;border-radius:var(--r-ctrl);font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.po-k button:hover{color:var(--ink)}
+.po-k button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.po-k button[aria-pressed=true]{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink);font-weight:600}
+#ports .btn.sm{min-height:26px}
+.po-find{position:relative;display:flex;align-items:center;margin-bottom:8px}
+.po-find .i{position:absolute;left:10px;width:14px;height:14px;color:var(--mute);pointer-events:none}
+.po-find .inp{width:100%;height:32px;box-sizing:border-box;margin:0;padding:0 44px 0 31px;font:13px var(--sans);border-color:var(--mute)}
+.po-find .inp::-webkit-search-cancel-button{display:none}
+.po-find kbd{position:absolute;right:9px;font:500 11px/16px var(--sans);color:var(--mute);pointer-events:none}
+.po #portsMsg:empty{display:none}
+.po #portsMsg{margin:0 0 8px}
+.po-li{border-top:1px solid var(--rule)}
+.po-li:first-child{border-top:0}
+.po-row{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 8px;border-radius:var(--r-ctrl)}
+.po-row:hover{background:var(--hover)}
+.po-row:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.po-row>.i{width:16px;height:16px;flex:none;color:var(--mute)}
+.po-row .tx{flex:1;min-width:0}
+.po-row .tx b,.po-row .tx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.po-row .tx b{font:500 14px/19px var(--sans);color:var(--ink)}
+.po-row .tx small{font-size:12.5px;line-height:17px;color:var(--mute)}
+.po-row.pub{min-height:60px}
+.po-row.pub>.i{color:var(--ink)}
+.po-row.pub .tx b{font-weight:600;font-size:17px;line-height:22px;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.po-row .pt{flex:none;display:flex;gap:12px;font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.po-row .pt em{font-style:normal;color:var(--mute)}
+.chev{flex:none;width:10px;height:10px;color:var(--mute);fill:none;stroke:currentColor;stroke-width:1.5;transition:transform var(--dur-sm) var(--ease-std)}
+[aria-expanded=true]>.chev,[aria-expanded=true] .nm .chev{transform:rotate(90deg)}
+.po-see{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--warn);white-space:nowrap}
+.po-see .i{width:13px;height:13px}
+.po-kids{list-style:none;margin:0;padding:0 8px 10px 36px}
+.po-kids .say{display:flex;align-items:center;gap:12px;min-height:36px;color:var(--mute)}
+.po-kids .say span{flex:1;min-width:0}
+.po-way{padding:0 8px 14px 36px;display:grid;gap:12px}
+.po-way dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px 12px;margin:0}
+.po-way dt{color:var(--mute)}.po-way dd{margin:0;overflow-wrap:anywhere}.po-way p{margin:0;color:var(--mute)}
+.po-way div,.po-share div{display:flex;flex-wrap:wrap;gap:8px}
+.po-quiet{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 8px;color:var(--mute)}
+.po-quiet .i{width:16px;height:16px;flex:none}
+.po-quiet span{flex:1;min-width:0}
+.po-quiet.wait span,.po-quiet.wait .i{color:var(--warn)}
+.po-none{text-align:center;padding:72px 0 0}
+.po-none b{display:block;font-size:15px;line-height:22px;font-weight:600;overflow-wrap:anywhere}
+.po-none p{color:var(--mute);margin:2px 0 16px}
+.po-share{display:grid;grid-template-columns:16px minmax(0,1fr);gap:2px 12px;padding:9px 8px 12px;border-bottom:1px solid var(--rule)}
+.po-share>.i{width:16px;height:16px;margin-top:3px}
+.po-share strong{font:600 17px/22px var(--sans);overflow-wrap:anywhere}
+.po-share small{grid-column:2;font-size:12.5px;line-height:17px;color:var(--mute)}
+.po-share div{grid-column:2;margin-top:8px}
+.pr{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:38px}
+.pr .port{font:500 13px var(--sans);font-variant-numeric:tabular-nums}
+.pr-main{all:unset;box-sizing:border-box;min-width:0;cursor:pointer;padding:3px 4px;border-radius:6px}
 .pr-main:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.pr-main:hover .nm{text-decoration:underline;text-decoration-color:var(--line)}
-.pr-main .nm{font-weight:600;display:flex;align-items:center;gap:6px;min-width:0}
-.pr-main .nm .chev{width:10px;color:var(--faint);transition:transform var(--dur-sm) var(--ease-std)}
-.pr-main[aria-expanded=true] .chev{transform:rotate(90deg)}
-.pr-main .sub{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pr .act{display:flex;justify-content:flex-end;gap:6px;min-width:62px}
+.pr-main .nm{display:flex;align-items:center;gap:7px;min-width:0;color:var(--mute)}
+.pr-main:hover .nm{color:var(--ink)}
+.pr-main .nm span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr-main .nm>.i{flex:none;width:13px;height:13px;color:var(--warn)}
+.pr .act{display:flex;justify-content:flex-end;gap:6px}
+@media (min-width:821px){body[data-tab=ports] .more-hint{left:220px;padding-left:440px}}   /* over the list, clear of the rings and the names */
+@media (max-width:820px){.po:not([hidden]){grid-template-columns:minmax(0,1fr)}.po-l{position:static;padding:0 0 20px;justify-self:center}}
+@media (max-width:360px){.po-rings{zoom:.85}.pr{grid-template-columns:46px minmax(0,1fr)}.pr .act{grid-column:2;justify-content:flex-start}}
 .tun-on{align-self:center;font-size:12px;color:var(--warn);white-space:nowrap}
-@media (max-width:560px){.pr{grid-template-columns:52px minmax(0,1fr) auto}.pr .act{grid-column:2/-1;justify-content:flex-start}}
 .pr .act .btn.confirm{color:var(--warn);border-color:var(--warn)}
-.pr-d{padding:4px 14px 14px 88px;font-size:12.5px;display:grid;gap:12px;container-type:inline-size}
+.pr-d{padding:4px 0 14px;font-size:12.5px;display:grid;gap:12px;container-type:inline-size}
 /* 1. The verdict: what to do and why, the one block colored by level. */
 .pd-verdict{border-left:3px solid var(--line);background:var(--field);border-radius:0 8px 8px 0;padding:9px 12px 10px}
 .lv-keep .pd-verdict{border-left-color:var(--ok)}
@@ -1223,8 +1286,6 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .pd-k{display:block;font-size:12px;font-weight:650;color:var(--ink);margin-bottom:5px}
 .pd-cmd code{display:block;font:11.5px/1.5 var(--mono);background:var(--field);border:1px solid var(--rule);border-left:3px solid var(--acc);padding:6px 9px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 .pr-d .acts{display:flex;gap:6px;flex-wrap:wrap}
-.ports .none{margin:0 0 8px;color:var(--mute);font-size:13px}
-#portsAll{margin-top:8px}
 .rx-pat{display:flex;align-items:center;gap:6px;font:15px var(--mono);color:var(--mute)}
 .rx-pat .inp{flex:1;min-width:0}
 .rx-flags{display:inline-flex;gap:8px;margin-left:6px;font:12.5px var(--mono)}
@@ -1709,7 +1770,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .nt-empty.nt-start p{margin:0 0 10px;max-width:44ch;line-height:1.5}
 #tunLive:empty{display:none}
 .tun{margin:14px 0 0}
-#tunLive.tun{margin:0 0 14px}
+#tunLive.tun{margin:0}#tunLive.tun:has(.hl-alert,.vc-prog,.krow2){margin-bottom:10px}
 .tun-h{margin:12px 0 4px;font-size:13px;font-weight:600}
 .hl-watch{display:block}
 .hl-watch>summary{list-style:none;cursor:pointer;border-radius:6px}
@@ -1725,7 +1786,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   /* Every page inside, drawn one way (DESIGN.md, 22/12): ink headers with no pattern, borderless cards at one corner and
      one edge, one kind of title, tab bar and empty box. Colour only says a state. */
   & .tool>h2>.chip, & .card[data-lv=ok]::before {display:none}
-  & :is(.tool,.card,.set-block,.nt-list,.nt-tip,.nt-grid,.nt-empty,.nt-tile,.ports-list,.dev-out,.clip-box,.clip-pv,.vault-list,.ai-scene-box) {border:0;border-radius:var(--r-card)}
+  & :is(.tool,.card,.set-block,.nt-list,.nt-tip,.nt-grid,.nt-empty,.nt-tile,.dev-out,.clip-box,.clip-pv,.vault-list,.ai-scene-box) {border:0;border-radius:var(--r-card)}
   & .ai-node {border-color:transparent;padding:10px 12px}
   & .ai-node.sel {border-color:var(--acc)}
   & .ai-node[data-plugged="0"] {border-color:var(--line)}
@@ -1734,8 +1795,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   & .jtabs {padding:3px;border-radius:var(--r-ctrl)}
   & .jtabs button {height:26px;padding:0 11px;font-size:12.5px;border-radius:7px}
   & .nt {max-width:none}
-  & .pr .port {font-family:var(--sans)}
-  & :is(.hl-alert,.hl-watch li[data-lv=warn],.hl-watch li[data-lv=bad]) .ic {color:#15181B}   /* the see-through surface colour vanished on the amber dot */
+  & :is(.hl-alert,.hl-watch li[data-lv=warn],.hl-watch li[data-lv=bad]) .ic, & .pd-vh b span {color:#15181B}   /* the see-through surface colour vanished on the amber dot */
 }
 </style>
 </head>
@@ -1801,6 +1861,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <symbol id="i-disk" viewBox="0 0 16 16"><rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M1.75 9.5h12.5M11.5 11h.01"/></symbol>
   <symbol id="i-wifi" viewBox="0 0 16 16"><path d="M1.75 6.5a9 9 0 0 1 12.5 0M4 9a5.75 5.75 0 0 1 8 0M6.25 11.4a2.6 2.6 0 0 1 3.5 0M8 13.25v.01"/></symbol>
   <symbol id="i-batt" viewBox="0 0 16 16"><rect x="1.75" y="4.5" width="11" height="7" rx="1.5"/><path d="M14.25 7v2"/></symbol>
+  <symbol id="i-box" viewBox="0 0 16 16"><path d="M8 1.75 13.75 5v6L8 14.25 2.25 11V5zM2.25 5 8 8.25 13.75 5M8 8.25v6"/></symbol>
   <symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c4 4 4 8.5 0 12.5M8 1.75c-4 4-4 8.5 0 12.5"/></symbol><symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.9h.01"/></symbol><symbol id="i-laptop" viewBox="0 0 16 16"><rect x="3" y="3.5" width="10" height="7" rx="1"/><path d="M1.5 12.5h13"/></symbol><symbol id="i-server" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.75h.01M4.5 11.25h.01M8 4.75h3.5M8 11.25h3.5"/></symbol><symbol id="i-mac" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M6 14h4M8 11v3"/></symbol><symbol id="i-cloud" viewBox="0 0 16 16"><path d="M4.5 12.5h7a2.8 2.8 0 0 0 .4-5.6A4 4 0 0 0 4.2 7.6a2.5 2.5 0 0 0 .3 4.9Z"/></symbol><symbol id="i-chip" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.75v2.25M9.5 1.75v2.25M6.5 12v2.25M9.5 12v2.25M1.75 6.5H4M1.75 9.5H4M12 6.5h2.25M12 9.5h2.25"/></symbol>
 </svg>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -2690,23 +2751,28 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 </main>
 
 <main id="ports" class="view page">
-  <section class="hero pg" id="h-ports"><div class="hero-top"><span class="ports-sum" id="portsN"></span><button type="button" class="btn sm" id="portsRefresh"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Refresh</button></div><h1><b>Open ports</b> · <span data-hl>Your ports</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
-  <div id="tunLive" class="tun" aria-live="polite"></div>
-  <section class="ports" id="portsBox" aria-label="Open ports" hidden>
-    <div id="portsOut"></div>
-    <p class="help" id="portsMsg" role="status"></p>
-  </section>
-  <section class="tun" id="tunBox" aria-label="Share on the internet" hidden>
-    <details class="more tun-own" id="tunOwn">
-      <summary><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>Share on the internet</summary><div class="more-in">
-      <p class="us-note" data-keep>To share a dev server for a while, press “Share” on its row. Each start asks first.</p>
-      <h3 class="tun-h">Your own Cloudflare tunnel (fixed address)</h3>
-      <p class="us-note">For a link that stays the same: make a tunnel in Cloudflare › Zero Trust › Networks › Tunnels, point its public hostname at the port you want, and paste its token here. The token stays in the Keychain.</p>
-      <div class="krow2"><label class="kt" for="tunHost">Public hostname</label><input class="inp" id="tunHost" type="text" placeholder="e.g. app.example.com" autocomplete="off" spellcheck="false" maxlength="253"></div>
-      <div class="krow2"><label class="kt" for="tunToken">Tunnel token</label><input class="inp" id="tunToken" type="password" spellcheck="false" maxlength="4096"></div>
-      <div class="krow2"><span class="kt kfx" id="tunSaved" role="status"></span><button type="button" class="btn sm" id="tunForget" hidden>Forget token</button><button type="button" class="btn sm" id="tunSave">Save</button><button type="button" class="btn sm pri" id="tunNamed" disabled>Start tunnel…</button></div>
-      <p class="set-err" id="tunErr" role="alert" hidden></p>
-    </div></details>
+  <section class="hero pg" id="h-ports"><div class="hero-top"><button type="button" class="btn sm icon-only" id="portsRefresh" aria-label="Refresh" title="Refresh"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></div><h1><b>Open ports</b></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-hl hidden></span><span data-sub></span></div></section>
+  <!-- Left: three rings, how far each port reaches, and the filter itself. Right: what they hold, the outermost first. -->
+  <section class="ports po" id="portsBox" aria-label="Open ports" hidden>
+    <div class="po-l"><div class="po-rings" id="poRings" role="group"></div><div class="po-k" id="poKind" role="group"></div></div>
+    <div class="po-r">
+      <label class="po-find"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input class="inp" id="poFind" type="search" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">⌘F</kbd></label>
+      <p class="help" id="portsMsg" role="status"></p>
+      <div id="tunLive" class="tun" aria-live="polite"></div>
+      <div id="portsOut"></div>
+      <section class="tun" id="tunBox" aria-label="Share on the internet" hidden>
+        <details class="more tun-own" id="tunOwn">
+          <summary><svg class="i" aria-hidden="true"><use href="#i-expand"/></svg>Share on the internet</summary><div class="more-in">
+          <p class="us-note" data-keep>To share a dev server for a while, press “Share” on its row. Each start asks first.</p>
+          <h3 class="tun-h">Your own Cloudflare tunnel (fixed address)</h3>
+          <p class="us-note">For a link that stays the same: make a tunnel in Cloudflare › Zero Trust › Networks › Tunnels, point its public hostname at the port you want, and paste its token here. The token stays in the Keychain.</p>
+          <div class="krow2"><label class="kt" for="tunHost">Public hostname</label><input class="inp" id="tunHost" type="text" placeholder="e.g. app.example.com" autocomplete="off" spellcheck="false" maxlength="253"></div>
+          <div class="krow2"><label class="kt" for="tunToken">Tunnel token</label><input class="inp" id="tunToken" type="password" spellcheck="false" maxlength="4096"></div>
+          <div class="krow2"><span class="kt kfx" id="tunSaved" role="status"></span><button type="button" class="btn sm" id="tunForget" hidden>Forget token</button><button type="button" class="btn sm" id="tunSave">Save</button><button type="button" class="btn sm pri" id="tunNamed" disabled>Start tunnel…</button></div>
+          <p class="set-err" id="tunErr" role="alert" hidden></p>
+        </div></details>
+      </section>
+    </div>
   </section>
 </main>
 
@@ -4298,14 +4364,15 @@ $('#vaultQ').addEventListener('keydown', e => {
    if the process ignores that, the button offers "Force stop" (SIGKILL), again with a second click. The list
    refreshes every 5 s while the System tab is on screen in an open panel. */
 const portsBridge = () => window.webkit?.messageHandlers?.ports;
-let portsRows = [], portsArm = null, portsArmTimer = 0, portsAll = false;
+let portsRows = [], portsArm = null, portsArmTimer = 0;
 const portsStuck = new Set();   // pids that ignored SIGTERM: their button offers SIGKILL
 const portsOpen = new Set();    // "pid:port" rows shown open
 const portsProbe = new Map();   // "pid:port" → what the server answered (asked once per row)
+const poOpen = new Set(), poMore = new Set();   // groups and addresses shown open; groups that also list their random ports
+let poOut = null, poAt = 0, poBusy = false, poFilter = 'all', poText = '';   // poOut: what tunnels open (Tools/ExposureScan.swift), null until the first answer
 const home = s => s.replace(/^\/Users\/[^/]+/, '~');
 const PV = { keep: ['✓', L('Keep', 'Giữ')], review: ['!', L('Review', 'Xem lại')], close: ['!!', L('Should close', 'Nên đóng')] };
 const PV_RANK = { close: 0, review: 1, keep: 2 };
-const pvBadge = (l, count) => `<span class="pv ${l}"><b aria-hidden="true">${PV[l][0]}</b>${count ? `${count} ` : ''}${count ? PV[l][1].toLowerCase() : PV[l][1]}</span>`;
 function portsAgo(sec) {
   if (sec == null) return '';
   const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
@@ -4863,7 +4930,6 @@ let tun = null, tunTimer = 0, tunMine = false;   // tunMine: started from this p
 const tunBusy = () => !!tun && ['installing', 'starting', 'opening', 'up', 'lost'].includes(tun.stage);
 async function tunLoad() {
   if (!portsBridge()) return;
-  $('#tunBox').hidden = false;
   try { tun = await portsBridge().postMessage({ tunnel: 'status' }) } catch { tun = null }
   tunPaint();
 }
@@ -4896,9 +4962,9 @@ function tunPaint() {
         : L('Connecting again. The address does not open for now.', 'Đang tự nối lại. Địa chỉ tạm thời không mở được.')) + L(` Lost for ${ago}.`, ` Đã mất ${ago}.`),
       `<div class="tun-acts">${stop}</div>`));
   } else if (t.stage === 'up') {
-    draw(alert('!', L(`${esc(what)} is open to the internet`, `${esc(what)} đang mở ra internet`),
-      L(`Anyone with the link can reach it, with no password. Running ${portsAgo(t.since || 0)}; it stops when you press Stop or quit Dev Buddy.`, `Ai có link cũng vào được, không cần mật khẩu. Đã chạy ${portsAgo(t.since || 0)}; tự tắt khi bạn bấm Dừng hoặc thoát Dev Buddy.`),
-      `${t.address ? `<code class="tun-addr" data-no-tr>${esc(t.address)}</code>` : ''}<div class="tun-acts">${t.address ? `<button type="button" class="btn sm" data-tun="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy link', 'Chép link')}</button><button type="button" class="btn sm" data-tun="visit">${L('Open', 'Mở')}</button>` : ''}${stop}</div>`));
+    draw(`<div class="po-share"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><strong data-no-tr>${esc(t.address ? t.address.replace('https://', '') : what)}</strong>
+      <small>${L(`You are sharing ${t.kind === 'quick' ? `port ${t.port}` : 'your tunnel'}, for ${portsAgo(t.since || 0)}.`, `Bạn đang chia sẻ ${t.kind === 'quick' ? `cổng ${t.port}` : 'tunnel của mình'}, đã ${portsAgo(t.since || 0)}.`)} ${t.kind === 'quick' ? L('Anyone with the link can open it, with no password from Dev Buddy.', 'Ai có link cũng mở được, Dev Buddy không đặt mật khẩu.') : ''}</small>
+      <div>${t.address ? `<button type="button" class="btn sm" data-tun="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>${L('Copy link', 'Chép link')}</button><button type="button" class="btn sm" data-tun="visit">${L('Open', 'Mở')}</button>` : ''}${stop}</div></div>`);
   } else if (t.stage === 'opening') {   // the port is out already; only the link does not work yet, so it is not shown
     const wait = tunFor(t.since), b = (k, l) => `<button type="button" class="btn sm" data-tun="${k}">${l}</button>`;
     draw(t.slow ? alert('◷', L(`Cloudflare is slow: the link to port ${t.port} still doesn't open`, `Cloudflare đang chậm: link cổng ${t.port} vẫn chưa mở được`),
@@ -4937,9 +5003,9 @@ async function tunStart(kind, port) {
   if (r?.message) { $('#portsMsg').textContent = r.message; if (kind === 'named') { $('#tunErr').textContent = r.message; $('#tunErr').hidden = false } }
   tunPaint();
 }
-$('#ports').addEventListener('click', async e => {   // the whole page: the live card sits above the list, outside #tunBox
+$('#ports').addEventListener('click', async e => {   // the whole page: the live card sits above the list
   const b = e.target.closest('[data-tun]');
-  if (b?.dataset.tun === 'own') { $('#tunOwn').open = true; $('#tunOwn').scrollIntoView({ block: 'start' }); return $('#tunHost').focus({ preventScroll: true }) }
+  if (b?.dataset.tun === 'own') { poClear(); $('#tunOwn').open = true; $('#tunOwn').scrollIntoView({ block: 'start' }); return $('#tunHost').focus({ preventScroll: true }) }
   if (b) {
     const r = await portsBridge()?.postMessage({ tunnel: b.dataset.tun }).catch(() => null);
     if (b.dataset.tun === 'copy') { toast(r ? L('Link copied', 'Đã chép link') : L('Nothing copied', 'Chưa chép được')); return }
@@ -4962,44 +5028,159 @@ $('#ports').addEventListener('click', async e => {   // the whole page: the live
 async function portsLoad() {
   if (!portsBridge()) return;
   $('#portsBox').hidden = false;
-  tunLoad();
+  tunLoad(); poLoad();
   try { portsRows = await portsBridge().postMessage('list') || [] } catch { portsRows = [] }
   portsPaint();
 }
 const portsKey = r => `${r.pid}:${r.port}`;
-/* By default: dev servers plus anything the advice flags; the rest (apps, macOS) behind a toggle. */
+/* What a tunnel opens has no listening port here, so it is asked for apart (Docker, cloudflared, Tailscale, ngrok): only
+   while this page is on screen, every 10 s, one question at a time. */
+async function poLoad(now) {
+  if (poBusy || !nowPanel || document.body.dataset.tab !== 'ports' || (!now && Date.now() - poAt < 9500)) return;
+  poBusy = true;
+  try { poOut = await portsBridge().postMessage('outside') } catch { poOut ??= { ways: [], docker: 'slow', boxes: [] } }
+  poBusy = false; poAt = Date.now();
+  portsPaint();
+}
+const PO_KIND = { dev: 'i-term', docker: 'i-box', db: 'i-db', claude: 'i-ai', ai: 'i-chip', buddy: 'i-laptop', app: 'i-apps', macos: 'i-laptop' };
+const poI = id => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`;
+const PO_CHEV = '<svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 7 5l-4 3.5"/></svg>';
+const poPorts = n => L(`${n} ${plural(n, 'port')}`, `${n} cổng`);
+const poRandom = p => p >= 49152;   // handed out by macOS, new at each start: the number says nothing (PortOwner.random)
+const poBox = port => poOut?.boxes.find(b => b.port === port);
+const poShared = () => tunBusy() && !['installing', 'starting'].includes(tun.stage) ? 1 : 0;
+/* One line per owner and reach. Single ports of single apps share the line "Other apps". */
+function poGroups() {
+  const by = new Map();
+  for (const r of portsRows) {
+    const reach = r.local ? 'mac' : 'lan', id = `${reach}|${r.kind}|${r.kind === 'app' ? '' : r.owner}`;
+    by.has(id) || by.set(id, { id, reach, kind: r.kind, name: r.owner, rows: [] });
+    by.get(id).rows.push(r);
+  }
+  const uniq = a => [...new Set(a.filter(Boolean))], kinds = Object.keys(PO_KIND);
+  return [...by.values()].map(g => {
+    const r = g.rows[0], n = g.rows.length;
+    g.lv = Math.min(...g.rows.map(x => PV_RANK[x.level]));
+    if (g.kind === 'app') { const apps = uniq(g.rows.map(x => x.owner)); g.sub = apps.length > 1 ? apps.join(', ') : ''; if (apps.length > 1) g.name = L('Other apps', 'App khác') }
+    else g.sub = g.kind === 'dev' ? uniq(g.rows.map(x => x.branch))[0] || (r.cwd && r.cwd !== '/' ? home(r.cwd) : '')
+      : g.kind === 'docker' ? uniq(g.rows.map(x => { const b = poBox(x.port); return b && (b.project || b.name) })).join(', ')
+      : g.kind === 'claude' ? L('one or more per session', 'cổng riêng của từng phiên')
+      : g.kind === 'ai' ? L('AI on this Mac', 'AI trên máy này') : g.kind === 'db' ? L('database', 'cơ sở dữ liệu')
+      : g.kind === 'buddy' ? (g.reach === 'lan' ? L('calls between buddies', 'nhắn và gọi giữa các buddy') : L('NOW, projects and sessions', 'NOW, dự án và phiên'))
+      : L('part of macOS', 'thành phần của macOS');
+    g.words = fold([g.name, g.sub, g.kind, g.kind === 'db' ? 'database' : ''].join(' '));
+    g.n = n; return g;
+  }).sort((a, b) => (a.reach === 'mac') - (b.reach === 'mac') || a.lv - b.lv || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.name.localeCompare(b.name));
+}
+const poRowWords = r => fold([r.port, r.name, r.owner, r.repo, r.branch, r.app, r.cwd && home(r.cwd), poBox(r.port)?.name, poBox(r.port)?.project].filter(Boolean).join(' '));
+const poHas = (words, q) => q.every(w => words.includes(w));
+/* Where an address leads, in the words of this page: the project or the container, else what the config says. */
+const poBehind = w => { const r = w.port && portsRows.find(x => x.port === w.port), name = w.backend || (r && r.owner);
+  return name ? `${name}${w.port ? L(`, port ${w.port}`, `, cổng ${w.port}`) : ''}` : w.port ? L(`port ${w.port}`, `cổng ${w.port}`) : w.to };
+const PO_VIA = { cloudflare: 'Cloudflare', tailscale: 'Tailscale', ngrok: 'ngrok' };
+const poWayKind = w => w.docker ? 'docker' : w.port && portsRows.some(r => r.port === w.port && r.kind === 'dev') ? 'dev' : '';
+const poWayWords = w => fold([w.host, w.path, w.to, w.through, w.backend, PO_VIA[w.via], poBehind(w)].filter(Boolean).join(' '));
+function poWay(w) {
+  const k = 'way:' + w.id, open = poOpen.has(k), at = L('tunnel in', 'tunnel trong');
+  const sub = w.host == null ? `${PO_VIA[w.via]}, ${w.docker ? `${at} ${w.through}` : L('running on this Mac', 'đang chạy trên máy này')}`
+    : w.net ? `${PO_VIA[w.via]} → ${poBehind(w)}${w.docker && w.backend ? ', Docker' : ''}` : L(`Only your Tailscale devices → ${poBehind(w)}`, `Chỉ thiết bị Tailscale của bạn → ${poBehind(w)}`);
+  const name = w.host == null ? L('Address unknown', 'Chưa rõ địa chỉ') : w.host + w.path, fact = (t, v) => v ? `<dt>${t}</dt><dd>${esc(v)}</dd>` : '';
+  const b = (a, l) => `<button type="button" class="btn sm" ${a}="${esc(w.id)}">${l}</button>`;
+  return `<div class="po-li"><button type="button" class="po-row pub" data-po-open="${esc(k)}" aria-expanded="${open}">${poI(w.net ? 'i-globe' : 'i-wifi')}<span class="tx"><b title="${esc(name)}">${esc(name)}</b><small title="${esc(sub)}">${esc(sub)}</small></span>${PO_CHEV}</button>${open ? `<div class="po-way">
+    ${w.host == null ? `<p>${w.via === 'cloudflare' ? L('A tunnel is running, but its addresses are not on this Mac. Cloudflare keeps them when it runs with a token.', 'Có tunnel đang chạy nhưng tên miền không nằm trên máy này. Tunnel chạy bằng token thì Cloudflare giữ tên miền.') : L('It is running, but does not say its address here.', 'Đang chạy nhưng không cho biết địa chỉ ở đây.')}</p>` : ''}
+    <dl>${fact(L('Goes to', 'Đi tới'), w.to && poBehind(w) !== w.to ? `${w.to} (${poBehind(w)})` : w.to)}${fact(L('Through', 'Đi qua'), w.through)}${w.net && w.host != null ? fact(L('Login', 'Đăng nhập'), L('Not known. This Mac cannot tell whether it asks for one.', 'Chưa biết. Từ máy này không xem được có hỏi đăng nhập không.')) : ''}</dl>
+    <div>${w.opens ? b('data-po-visit', `${poI('i-globe')}${L('Open', 'Mở')} ↗`) : ''}${w.host != null ? b('data-po-copy', L('Copy address', 'Chép địa chỉ')) : w.via === 'cloudflare' ? `<button type="button" class="btn sm" data-po-visit="cloudflare">${poI('i-globe')}${L('See it at Cloudflare', 'Xem ở Cloudflare')} ↗</button>` : ''}</div></div>` : ''}</div>`;
+}
+/* One port inside an open group. The stop button acts on the process, so it stands once per process; Docker's process
+   is all of Docker, not the container named on the row, so there is none. */
+function poPort(r, first) {
+  const k = portsKey(r), open = portsOpen.has(k), arm = portsArm && portsArm.pid === r.pid ? portsArm : null;
+  // launchd starts a service again at once: for those the button says what really happens.
+  const verb = r.service ? L('Restart', 'Khởi động lại') : L('Stop', 'Dừng');
+  const label = arm ? (arm.force ? L('Really force stop?', 'Buộc dừng thật?') : r.service ? L('Really restart?', 'Khởi động lại thật?') : L('Really stop?', 'Dừng thật?')) : (portsStuck.has(r.pid) ? L('Force stop', 'Buộc dừng') : verb);
+  const name = r.kind === 'docker' ? poBox(r.port)?.name || r.name : r.kind === 'claude' ? r.repo || r.cwd?.split('/').pop() || r.name : r.kind === 'app' ? r.owner : r.name;
+  const share = r.dev && ![9229, 9230].includes(r.port);   // Node's debugger runs any code it is sent: never one press from the internet
+  return `<li><div class="pr"><span class="port">${r.port}</span>
+    <button type="button" class="pr-main" data-port-row="${k}" aria-expanded="${open}" aria-controls="pd-${r.pid}-${r.port}"><span class="nm">${r.level === 'keep' ? '' : `<svg class="i" role="img" aria-label="${PV[r.level][1]}"><title>${PV[r.level][1]}</title><use href="#i-warn"/></svg>`}<span title="${esc(name)}">${esc(name)}</span>${PO_CHEV}</span></button>
+    <span class="act">${share ? tunBtn(r, L('Share', 'Chia sẻ')) : ''}${r.stoppable && first && r.kind !== 'docker' ? `<button type="button" class="btn sm${arm ? ' confirm' : ''}" data-port-stop="${r.pid}" data-force="${portsStuck.has(r.pid) ? 1 : 0}" aria-label="${esc(label)}: ${esc(r.name)}, ${L('port', 'cổng')} ${r.port}">${label}</button>` : ''}</span>
+    </div>${open ? portsDetail(r) : ''}</li>`;
+}
+function poGroup(g, q) {
+  // Found by one of its ports rather than by its own name: open on just those.
+  const hit = q.length && !poHas(g.words, q) ? g.rows.filter(r => poHas(poRowWords(r) + ' ' + g.words, q)) : null;
+  const open = !!hit || poOpen.has(g.id), all = hit || g.rows, fixed = all.filter(r => !poRandom(r.port)), loose = all.length - fixed.length;
+  const listed = hit || all.length <= 6 && !fixed.length || poMore.has(g.id) ? all : fixed, rest = all.length - listed.length, seen = new Set();
+  const nums = fixed.length && g.kind !== 'app' && g.kind !== 'macos' && g.kind !== 'claude' ? fixed.slice(0, 3).map(r => `<span>${r.port}</span>`).join('') + (all.length > Math.min(3, fixed.length) ? `<em>+${all.length - Math.min(3, fixed.length)}</em>` : '')
+    : g.n === 1 && !poRandom(g.rows[0].port) ? `<span>${g.rows[0].port}</span>` : `<em>${poPorts(all.length)}</em>`;
+  const sub = [g.reach === 'lan' ? L('same network', 'cùng mạng') : '', g.sub].filter(Boolean).join(' · ');
+  return `<div class="po-li"><button type="button" class="po-row" data-po-open="${esc(g.id)}" aria-expanded="${open}">${poI(PO_KIND[g.kind] || 'i-apps')}<span class="tx"><b title="${esc(g.name)}">${esc(g.name)}</b><small title="${esc(sub)}">${esc(sub)}</small></span>${g.lv < 2 ? `<span class="po-see">${poI('i-warn')}${g.lv ? L('Review', 'Xem lại') : L('Should close', 'Nên đóng')}</span>` : ''}<span class="pt">${nums}</span>${PO_CHEV}</button>${open ? `<ul class="po-kids">
+    ${listed.map(r => poPort(r, !seen.has(r.pid) && !!seen.add(r.pid))).join('')}
+    ${!hit && (rest || poMore.has(g.id) && fixed.length !== all.length && all.length > (fixed.length ? 0 : 6)) ? `<li class="say"><span>${g.kind === 'claude' ? L('They close when the session ends.', 'Tự đóng khi phiên kết thúc.') : fixed.length ? L(`${loose} helper ${plural(loose, 'port')} of the same server`, `${loose} cổng phụ của cùng server`) : ''}</span><button type="button" class="btn sm" data-po-more="${esc(g.id)}" aria-expanded="${!rest}">${rest ? L(`Show ${rest}`, `Xem ${rest} cổng`) : L('Show fewer', 'Thu gọn')}</button></li>` : ''}</ul>` : ''}</div>`;
+}
+/* One mark per address or port, on the edge of its ring. */
+function poMarks(net, lan, mac) {
+  const C = 146, pt = (a, d) => `${(C + Math.cos(a) * d).toFixed(1)} ${(C + Math.sin(a) * d).toFixed(1)}`;
+  const dots = (n, d, w, c) => Array.from({ length: Math.min(n, 60) }, (_, i) => `<path d="M${pt((35 + i * Math.min(24, 290 / n)) * Math.PI / 180, d)}h.01" stroke="var(--${c})" stroke-width="${w}"/>`).join('');
+  const ticks = Array.from({ length: Math.min(mac, 120) }, (_, i) => { const a = (i + .5) / Math.min(mac, 120) * 2 * Math.PI - Math.PI / 2; return `M${pt(a, 46)}L${pt(a, 42)}` }).join('');
+  return `<svg width="292" height="292" fill="none" stroke-linecap="round" aria-hidden="true">${dots(net, 146, 11, 'ink')}${dots(lan, 94, 7, 'mute')}<path d="${ticks}" stroke="var(--mute)" stroke-linecap="butt"/></svg>`;
+}
+/* Redrawn every few seconds: only when something changed, and the focus stays on its button. */
+function poDraw(el, html) {
+  if (el._h === html) return;
+  const on = el.contains(document.activeElement) ? document.activeElement : null, at = on && [...on.attributes].find(a => a.name.startsWith('data-'));
+  el._h = html; el.innerHTML = html;
+  if (at) [...el.querySelectorAll(`[${at.name}]`)].find(x => x.getAttribute(at.name) === at.value)?.focus({ preventScroll: true });
+}
 function portsPaint() {
-  const flagged = r => r.dev || r.level !== 'keep';
-  const rows = [...portsRows].sort((a, b) => PV_RANK[a.level] - PV_RANK[b.level] || a.port - b.port);
-  const shown = portsAll ? rows : rows.filter(flagged), more = rows.length - rows.filter(flagged).length;
   const n = l => portsRows.filter(r => r.level === l).length;
   SYS_ALERT.close = n('close'); sysRail();
   homePorts = true; homePaint();
-  heroSet('ports', { label: '', big: rows.filter(flagged).length, unit: L(plural(rows.filter(flagged).length, 'port'), 'cổng') });
+  heroSet('ports', { label: '', big: portsRows.length, unit: L(plural(portsRows.length, 'port'), 'cổng') });
   const look = n('close') + n('review');   // one compact count in the column; the page itself says which is which
   $('#portsNav').innerHTML = look ? `<span class="pv ${n('close') ? 'close' : 'review'}" title="${[n('close') && L(`${n('close')} should close`, `${n('close')} nên đóng`), n('review') && L(`${n('review')} to review`, `${n('review')} xem lại`)].filter(Boolean).join(', ')}">${look}</span>` : '';
-  $('#portsN').innerHTML = [n('close') && pvBadge('close', n('close')), n('review') && pvBadge('review', n('review'))]
-    .filter(Boolean).join('') || `<span class="pv keep"><b aria-hidden="true">✓</b>${L('Nothing to review', 'Không có gì cần xem lại')}</span>`;
-  const toggle = more ? `<button type="button" class="btn sm" id="portsAll" aria-expanded="${portsAll}">${portsAll ? L('Hide app and macOS ports', 'Ẩn cổng của app và macOS') : L(`Show ${more} more app and macOS ${plural(more, 'port')}`, `Hiện thêm ${more} cổng của app và macOS`)}</button>` : '';
-  if (!shown.length) return $('#portsOut').innerHTML = `<p class="none">${L('No dev servers are running and no ports need review.', 'Không có server dev nào đang chạy, không có cổng nào cần xem lại.')}</p>${toggle}`;
-  $('#portsOut').innerHTML = `<ul class="ports-list">${shown.map(r => {
-    const k = portsKey(r), open = portsOpen.has(k);
-    const arm = portsArm && portsArm.pid === r.pid ? portsArm : null;
-    // launchd starts a service again at once: for those the button says what really happens.
-    const verb = r.service ? L('Restart', 'Khởi động lại') : L('Stop', 'Dừng');
-    const label = arm ? (arm.force ? L('Really force stop?', 'Buộc dừng thật?') : r.service ? L('Really restart?', 'Khởi động lại thật?') : L('Really stop?', 'Dừng thật?')) : (portsStuck.has(r.pid) ? L('Force stop', 'Buộc dừng') : verb);
-    const where = r.repo ? `${r.repo}${r.branch ? ` · ${r.branch}` : ''}` : (r.cwd && r.cwd !== '/' ? home(r.cwd) : (r.app || ''));
-    const sub = [r.local ? L('this Mac only', 'chỉ máy này') : L('open to the network', 'mở ra mạng'), where, r.dev && r.app ? L(`opened from ${r.app}`, `mở từ ${r.app}`) : '', r.uptime != null ? L(`running ${portsAgo(r.uptime)}`, `chạy ${portsAgo(r.uptime)}`) : ''].filter(Boolean).join(' · ');
-    return `<li><div class="pr">
-      <span class="port">${r.port}</span>
-      <button type="button" class="pr-main" data-port-row="${k}" aria-expanded="${open}" aria-controls="pd-${r.pid}-${r.port}">
-        <span class="nm"><svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5 7 5l-4 3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>${esc(r.name)}</span>
-        <span class="sub">${esc(sub)}</span></button>
-      ${pvBadge(r.level)}
-      <span class="act">${r.dev ? tunBtn(r, L('Share', 'Chia sẻ')) : ''}${r.stoppable ? `<button type="button" class="btn sm${arm ? ' confirm' : ''}" data-port-stop="${r.pid}" data-force="${portsStuck.has(r.pid) ? 1 : 0}" aria-label="${esc(label)}: ${esc(r.name)}, ${L('port', 'cổng')} ${r.port}">${label}</button>` : ''}</span>
-    </div>${open ? portsDetail(r) : ''}</li>`;
-  }).join('')}</ul>${toggle}`;
+  if (document.body.dataset.tab !== 'ports') return;
+  const groups = poGroups(), ways = poOut?.ways || [], share = poShared(), q = fold(poText).split(/\s+/).filter(Boolean);
+  const shareDev = share && portsRows.some(r => r.port === tun.port && r.kind === 'dev');
+  const inF = (reach, kind, f = poFilter) => f === 'all' || reach === f || kind === f;
+  const count = f => ways.filter(w => inF(w.net ? 'net' : 'lan', poWayKind(w), f)).length + groups.filter(g => inF(g.reach, g.kind, f)).reduce((a, g) => a + g.n, 0) + (share && inF('net', shareDev ? 'dev' : '', f) ? 1 : 0);
+  // Docker that does not answer may hold a tunnel: a number would claim to know.
+  const net = count('net'), lan = count('lan'), mac = count('mac'), unsure = !poOut || poOut.docker === 'slow';
+  const ring = (i, f, v, t) => `<button type="button" class="r${i}" data-po-f="${f}" aria-pressed="${poFilter === f}"><b>${v}</b><span>${t}</span></button>`;
+  poDraw($('#poRings'), ring(0, 'net', unsure ? net ? `${net}+` : poOut ? '?' : '…' : net, 'internet') + ring(1, 'lan', lan, L('same network', 'cùng mạng')) + ring(2, 'mac', mac, L('this Mac', 'máy này')) + poMarks(net, lan, mac));
+  poDraw($('#poKind'), [['all', L('All', 'Tất cả')], ['dev', 'Dev'], ['docker', 'Docker'], ['claude', 'Claude']].filter(([f]) => f === 'all' || f === poFilter || count(f)).map(([f, t]) => `<button type="button" data-po-f="${f}" aria-pressed="${poFilter === f}">${t}${f === 'all' ? '' : `<span>${count(f)}</span>`}</button>`).join(''));
+  const w = ways.filter(x => inF(x.net ? 'net' : 'lan', poWayKind(x)) && poHas(poWayWords(x), q));
+  const g = groups.filter(x => inF(x.reach, x.kind) && (poHas(x.words, q) || x.rows.some(r => poHas(poRowWords(r) + ' ' + x.words, q))));
+  // The live share follows the filters only once it is up; while it opens or fails it has something to say.
+  const hideShare = !!tun && tun.stage === 'up' && !(inF('net', shareDev ? 'dev' : '') && poHas(fold([tun.address, tun.named?.hostname, tun.port].filter(Boolean).join(' ')), q));
+  $('#tunLive').hidden = hideShare;
+  const quiet = (cls, icon, t, x = '') => `<div class="po-li"><div class="po-quiet ${cls}">${poI(icon)}<span>${t}</span>${x}</div></div>`;
+  const note = q.length || !['all', 'net'].includes(poFilter) ? '' : !poOut ? quiet('', 'i-globe', L('Looking for public addresses…', 'Đang tìm địa chỉ công khai…'))
+    : poOut.docker === 'slow' ? quiet('wait', 'i-warn', L('Docker is not answering, so its tunnels are not checked', 'Docker chưa trả lời, chưa xem được tunnel trong đó'), `<button type="button" class="btn sm" data-po-again>${L('Try again', 'Thử lại')}</button>`)
+    : net ? '' : quiet('', 'i-globe', L('No public address found', 'Không thấy địa chỉ công khai nào') + (poOut.docker === 'off' ? L('. Docker is off.', '. Docker đang tắt.') : ''));
+  poDraw($('#portsOut'), !w.length && !g.length && !note && (hideShare || !share)
+    ? `<div class="po-none"><b>${poText ? L(`Nothing matches “${esc(poText)}”`, `Không có gì khớp “${esc(poText)}”`) : L('Nothing here', 'Không có gì ở đây')}</b><p>${poText ? L('Looked in ports, names, folders and addresses.', 'Đã tìm trong số cổng, tên, thư mục, tên miền.') : ''}</p><button type="button" class="btn sm" data-po-clear>${L('Show everything', 'Xem tất cả')}</button></div>`
+    : w.filter(x => x.net).map(poWay).join('') + note + w.filter(x => !x.net).map(poWay).join('') + g.map(x => poGroup(x, q)).join(''));
+  $('#tunBox').hidden = !tun || poFilter !== 'all' || !!q.length;
 }
+function poClear() { poFilter = 'all'; poText = ''; $('#poFind').value = ''; portsPaint() }
+$('#poFind').placeholder = L('e.g. 3000, web-app', 'VD: 3000, web-app');
+$('#poFind').setAttribute('aria-label', L('Search ports, names, folders and addresses', 'Tìm số cổng, tên, thư mục, tên miền'));
+$('#poRings').setAttribute('aria-label', L('Reachable from', 'Vào được từ')); $('#poKind').setAttribute('aria-label', L('Kind', 'Loại'));
+$('#poFind').oninput = e => { poText = e.target.value.trim(); portsPaint() };
+/* ⌘F or / to search, ↑ ↓ along the rows, Esc takes the filters off before it closes the panel. */
+document.addEventListener('keydown', e => {
+  if (document.body.dataset.tab !== 'ports' || e.defaultPrevented || [...document.querySelectorAll('[aria-modal=true]')].some(d => d.checkVisibility())) return;
+  const f = $('#poFind'), field = /INPUT|TEXTAREA/.test(e.target.tagName);
+  if (e.key === 'f' && e.metaKey || e.key === '/' && !field && !e.metaKey) { e.preventDefault(); f.focus(); f.select() }
+  else if (e.key === 'Escape' && (poFilter !== 'all' || poText)) { e.preventDefault(); poClear() }
+  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.target === f || e.target === document.body || e.target.closest?.('#portsOut'))) {
+    const rows = [...document.querySelectorAll('#portsOut :is(.po-row,.pr-main)')], here = e.target.closest?.('.po-li,.pr'), at = rows.indexOf(document.activeElement);
+    if (!rows.length) return;
+    e.preventDefault();
+    const from = at < 0 && here && e.target !== f ? rows.indexOf(here.querySelector('.po-row,.pr-main')) : at, to = from + (e.key === 'ArrowDown' ? 1 : -1);
+    to < 0 ? f.focus() : rows[Math.min(to, rows.length - 1)].focus();
+  }
+});
 /* Reasons that decide "review" or "close" (wording from PortAdvice.swift: keep the two in step): shown first, in ink.
    Idle and age count only toward "close"; zero connections alone never decides. */
 const PV_FLAG = /bị xoá|Không còn terminal|Mở ra cả mạng|was deleted|No terminal or app|Open to the whole network/, PV_FLAG_CLOSE = /^Không có kết nối|^Đã chạy \d+ ngày|^No connections|^Running for \d+ days?/;
@@ -5055,9 +5236,20 @@ function portsDetail(r) {
     </div>
   </div>`;
 }
-$('#portsRefresh').onclick = portsLoad;
+$('#portsRefresh').onclick = () => { portsLoad(); poLoad(true) };
 $('#portsBox').addEventListener('click', async e => {
-  if (e.target.closest('#portsAll')) { portsAll = !portsAll; return portsPaint() }
+  const po = e.target.closest('[data-po-f],[data-po-open],[data-po-more],[data-po-visit],[data-po-copy],[data-po-again],[data-po-clear]')?.dataset;
+  if (po) {
+    const flip = (set, k) => { set.has(k) ? set.delete(k) : set.add(k); portsPaint() };
+    if ('poF' in po) { const f = po.poF; poFilter = poFilter === f ? 'all' : f; portsPaint(); $('#content').scrollTop = 0 }
+    else if ('poOpen' in po) flip(poOpen, po.poOpen);
+    else if ('poMore' in po) flip(poMore, po.poMore);
+    else if ('poVisit' in po) portsBridge()?.postMessage({ visit: po.poVisit });
+    else if ('poCopy' in po) { const w = poOut?.ways.find(x => x.id === po.poCopy); if (w) copy(w.host) }
+    else if ('poAgain' in po) { poOut = null; portsPaint(); poLoad(true) }
+    else { poClear(); $('#poFind').focus() }
+    return;
+  }
   const row = e.target.closest('[data-port-row]');
   if (row) {
     const k = row.dataset.portRow;
@@ -8080,7 +8272,7 @@ document.addEventListener('paste', e => {
   else { showGroupOf(tIn); tIn.value = t.trim(); t2d(); tIn.focus() }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === '/' && !typing() && !e.metaKey && !e.ctrlKey) {
+  if (e.key === '/' && !typing() && !e.metaKey && !e.ctrlKey && document.body.dataset.tab !== 'ports') {
     e.preventDefault();
     const target = { dev: devIn, json: jin, enc: jwtIn, gen: hIn }[document.body.dataset.tab] || tIn;
     if (target === jin) setJTab('text'); else showGroupOf(target);

@@ -205,7 +205,7 @@ struct TunnelArgs: Equatable {
 }
 
 /// A running container, as far as finding what is behind a tunnel needs it.
-struct Box: Equatable {
+struct ContainerBox: Equatable {
     var id = "", name = "", image = "", path = "", project = "", started = ""
     var nets: [String: Set<String>] = [:]      // network → the names this container answers to there
     var published: [Int] = []                  // ports on this Mac
@@ -222,10 +222,10 @@ struct Box: Equatable {
     /// What `docker inspect` is asked for: no environment, no command line.
     static let format = #"{"id":{{json .Id}},"name":{{json .Name}},"image":{{json .Config.Image}},"path":{{json .Path}},"started":{{json .State.StartedAt}},"nets":{{json .NetworkSettings.Networks}},"ports":{{json .NetworkSettings.Ports}},"project":{{json (index .Config.Labels "com.docker.compose.project")}}}"#
 
-    static func list(_ text: String) -> [Box] {
+    static func list(_ text: String) -> [ContainerBox] {
         text.split(separator: "\n").compactMap { line in
             guard let j = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any], let id = j["id"] as? String else { return nil }
-            var b = Box(id: id, image: j["image"] as? String ?? "", path: j["path"] as? String ?? "",
+            var b = ContainerBox(id: id, image: j["image"] as? String ?? "", path: j["path"] as? String ?? "",
                         project: j["project"] as? String ?? "", started: j["started"] as? String ?? "")
             b.name = (j["name"] as? String ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             for (net, v) in j["nets"] as? [String: [String: Any]] ?? [:] {
@@ -240,7 +240,7 @@ struct Box: Equatable {
     }
 
     /// Fills in what is behind `way.service`, seen from this container.
-    func resolve(_ way: WayIn, among boxes: [Box]) -> WayIn {
+    func resolve(_ way: WayIn, among boxes: [ContainerBox]) -> WayIn {
         var w = way
         guard let (host, port) = Exposure.endpoint(way.service) else { return w }
         if host == "host.docker.internal" || nets["host"] != nil && Exposure.isLoopback(host) { w.port = port }
