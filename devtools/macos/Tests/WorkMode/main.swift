@@ -1,7 +1,8 @@
 import Foundation
 
 // Tests for Work mode (Tools/WorkMode.swift): mode picking, saved values, root commands, pmset/ifconfig text.
-// Made-up modes and text only: nothing here touches the display, pmset or ifconfig.
+// Made-up modes and text only: nothing here touches the display, pmset or ifconfig. The screen saver preference is a
+// pretend one; the code that writes the real one (WorkModeSystem.swift) is not part of this program.
 
 var failures = 0, checks = 0
 func check(_ c: @autoclosure () -> Bool, _ m: String, line: Int = #line) {
@@ -141,6 +142,116 @@ check(WorkStore(url: url).load() == nil, "cleared")
 try? "{bad".write(to: url, atomically: true, encoding: .utf8)
 check(store.load() == nil, "broken file reads as nothing")
 try? FileManager.default.removeItem(at: dir)
+
+// the idle screen saver: reading the preference
+check(IdleTime(preference: nil) == .notSet && IdleTime(preference: 600) == .seconds(600) && IdleTime(preference: "600") == .text("600"), "idle time read")
+for odd in [true, 1.5, "soon", [1], Data()] as [Any] { check(IdleTime(preference: odd) == nil, "not restorable: \(odd)") }
+check(IdleTime.notSet.preference == nil && IdleTime.seconds(600).preference as? Int == 600 && IdleTime.text("600").preference as? String == "600", "idle time written")
+check(IdleTime.never.isNever && IdleTime.text("0").isNever && !IdleTime.notSet.isNever && !IdleTime.seconds(1200).isNever, "never")
+check(WorkParse.displaySleep(" displaysleep         10 (display sleep prevented by x)\n") == 10 && WorkParse.displaySleep(pmsetOff) == nil, "displaysleep")
+
+/// A pretend preference. `file` is looked at on every write, to see what was saved by then.
+final class FakeIdle {
+    var value: IdleTime?, writes: [IdleTime] = [], works = true, savedAtWrite: [WorkSaved?] = []
+    let store: WorkStore
+    init(_ v: IdleTime?, _ store: WorkStore) { value = v; self.store = store }
+    var preference: IdlePreference {
+        IdlePreference(read: { self.value }, write: { v in
+            self.savedAtWrite.append(self.store.load())
+            guard self.works else { return false }
+            self.value = v; self.writes.append(v); return true
+        })
+    }
+}
+let idleDir = FileManager.default.temporaryDirectory.appendingPathComponent("work-idle-test-\(getpid())")
+func setup(_ v: IdleTime?, line: Int = #line) -> (FakeIdle, WorkSwitch) {
+    let store = WorkStore(url: idleDir.appendingPathComponent("\(line)/work-mode.json")), f = FakeIdle(v, store)
+    return (f, WorkSwitch(store: store, idle: f.preference))
+}
+func remoteOn(_ w: WorkSwitch, _ outcome: RootOutcome = .ok, stopLock: Bool = true) -> (saved: WorkSaved?, lock: WorkSwitch.Lock) {
+    w.remote(after: outcome, existing: w.store.load(), before: before, eco: false, stopLock: stopLock, at: t0)
+}
+func normalOn(_ w: WorkSwitch, _ outcome: RootOutcome = .ok) -> (saved: WorkSaved?, lock: WorkSwitch.Lock) {
+    w.normal(after: outcome, existing: w.store.load())
+}
+
+// Remote then Normal puts back exactly what was there: a number, text, "not set", and 0.
+for was in [IdleTime.seconds(600), .text("600"), .notSet, .never, .text("0")] {
+    let (f, w) = setup(was, line: abs("\(was)".hashValue))
+    check(remoteOn(w).lock == .fine && f.value == .never && w.store.load()?.idleTime == was, "Remote stops the lock, keeps \(was)")
+    check(f.savedAtWrite.allSatisfy { $0?.idleTime == was }, "on disk before the lock stops: \(was)")
+    let again = remoteOn(w)
+    check(again.saved?.idleTime == was && again.lock == .fine && f.value == .never, "second Remote keeps \(was)")
+    check(normalOn(w) == (nil, .fine) && f.value == was && w.store.load() == nil, "Normal puts back \(was)")
+}
+
+// A cancelled prompt or a failed root step changes nothing, on the way in and on the way out.
+for bad in [RootOutcome.cancelled, .failed("pmset")] {
+    let (f, w) = setup(.seconds(600), line: bad == .cancelled ? 1 : 2)
+    check(remoteOn(w, bad) == (nil, .fine) && f.value == .seconds(600) && f.writes.isEmpty && w.store.load() == nil, "Remote \(bad)")
+    _ = remoteOn(w)
+    let kept = w.store.load(), n = f.writes.count
+    check(remoteOn(w, bad) == (kept, .fine) && normalOn(w, bad) == (kept, .fine), "in Remote, \(bad): still in Remote")
+    check(f.value == .never && f.writes.count == n && w.store.load() == kept, "in Remote, \(bad): nothing written")
+}
+
+// The user sets a time while in Remote: Normal leaves it; choosing a mode again stops the lock and Normal returns to theirs.
+do {
+    let (f, w) = setup(.notSet)
+    _ = remoteOn(w); f.value = .seconds(300)
+    check(normalOn(w) == (nil, .fine) && f.value == .seconds(300), "the user's own time stays")
+}
+do {
+    let (f, w) = setup(.notSet)
+    _ = remoteOn(w); f.value = .seconds(300)
+    check(remoteOn(w, stopLock: false).lock == .fine && f.value == .seconds(300), "Eco leaves the user's time alone")
+    check(remoteOn(w).lock == .fine && f.value == .never, "a mode picked again stops the lock")
+    check(normalOn(w).saved == nil && f.value == .seconds(300), "Normal returns to the user's latest time")
+}
+
+// Failures never leave the lock off with nothing saved.
+do {
+    let (f, _) = setup(.seconds(600))
+    let blocked = WorkSwitch(store: WorkStore(url: URL(fileURLWithPath: "/dev/null/work-mode.json")), idle: f.preference)
+    check(remoteOn(blocked).lock == .notStopped && f.writes.isEmpty, "file not saved: the lock stays on")
+}
+do {
+    let (f, w) = setup(nil)
+    check(remoteOn(w).lock == .notStopped && f.writes.isEmpty && w.store.load()?.idleTime == nil, "unreadable value: left alone, said")
+    check(normalOn(w) == (nil, .fine) && f.writes.isEmpty, "and Normal leaves it too")
+}
+do {
+    let (f, w) = setup(.seconds(600))
+    _ = remoteOn(w); f.works = false
+    let r = normalOn(w)
+    check(r.lock == .notRestored && r.saved?.idleTime == .seconds(600) && w.store.load() == r.saved, "not put back: the value stays saved")
+    f.works = true
+    check(normalOn(w) == (nil, .fine) && f.value == .seconds(600), "Normal again puts it back")
+}
+
+// A file from before this existed: decodes, keeps its values, and says "never recorded" rather than "not set".
+let oldJSON = """
+{ "awdlUp": true, "display": { "height": 1117, "pixelHeight": 2234, "pixelWidth": 3456, "refresh": 120, "width": 1728 },
+  "displayKey": "1-2-3", "since": "2026-12-21T07:10:57Z", "sleepDisabled": false }
+"""
+for button in [false, true] {
+    let (f, w) = setup(.notSet, line: button ? 3 : 4)
+    try? FileManager.default.createDirectory(at: w.store.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try? oldJSON.write(to: w.store.url, atomically: true, encoding: .utf8)
+    guard let old = w.store.load() else { check(false, "old file decodes"); continue }
+    check(old.idleTime == nil && old.awdlUp && !old.sleepDisabled && old.displayKey == "1-2-3" && old.display == mode(1728, 1117, 2, 120), "old file keeps its values")
+    if button {
+        let r = w.stopLock(existing: old)
+        var rest = r.saved; rest.idleTime = nil
+        check(r.lock == .fine && r.saved.idleTime == .notSet && rest == old && f.value == .never && w.store.load() == r.saved, "the button stops the lock, rest kept")
+        check(normalOn(w) == (nil, .fine) && f.value == .notSet, "and Normal puts it back")
+    } else {
+        check(remoteOn(w, stopLock: false).saved == old && f.writes.isEmpty, "Eco on an old file: lock untouched, still not recorded")
+        check(normalOn(w) == (nil, .fine) && f.writes.isEmpty, "Normal from an old file leaves the preference alone")
+    }
+}
+try? FileManager.default.removeItem(at: idleDir)
+check(!FileManager.default.fileExists(atPath: idleDir.path), "nothing left behind")
 
 print(failures == 0 ? "Work mode tests: \(checks) passed" : "Work mode tests: \(failures) of \(checks) FAILED")
 exit(failures == 0 ? 0 : 1)

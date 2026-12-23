@@ -1545,7 +1545,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         return item
     }
 
-    /// "Work Mode" submenu: Normal / Remote / Custom, and only what needs you (the bag warning, AWDL back on, a note).
+    /// "Work Mode" submenu: Normal / Remote / Custom, and only what needs you (the bag and lock warnings, AWDL back on, a note).
     /// The details live in Settings › Work mode under Custom.
     func workModeItem() -> NSMenuItem {
         let w = WorkMode.shared
@@ -1562,6 +1562,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         for id in ["normal", "remote", "custom"] { add(names[id] ?? id, #selector(workPick(_:)), id: id) }
         if let note = w.note { add(note, nil) }
         if w.awdlBack { add(L("AWDL is back on. Turn It Off…", "AWDL đã bật lại. Tắt đi…"), #selector(workAwdlOff)) }
+        if w.stillLocks { add(L("This Mac Still Locks by Itself…", "Máy vẫn tự khoá…"), #selector(openWorkSettings)) }
+        if w.lockStopped { add("⚠︎ " + L("No automatic lock. Lock by hand: ⌃⌘Q", "Máy không tự khoá. Khoá tay: ⌃⌘Q"), nil) }
         if w.isRemote { add("⚠︎ " + L("Do not put the Mac in a bag.", "Đừng cho máy vào túi."), nil) }
         sub.addItem(.separator())
         add(L("Settings…", "Cài đặt…"), #selector(openWorkSettings))

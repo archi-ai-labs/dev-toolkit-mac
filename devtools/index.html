@@ -1424,6 +1424,7 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 /* Settings › Work mode: two switches, the Remote display, then what the Mac reports now. */
 #set-work .work-warn{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--warn)}
 #set-work [hidden]{display:none}
+#set-work .kt small{display:block;margin-top:2px;font-size:12px;color:var(--mute)}
 /* Settings › Permissions: on a narrow window the "used by" text drops under the name, status and button stay whole. */
 #permList .gstat,#permList .btn{white-space:nowrap;flex:none}
 @media (max-width:600px){#permList .krow2{flex-wrap:wrap;row-gap:2px}#permList .kt{flex:1 1 auto}#permList .kfx{order:3;flex-basis:100%;text-align:left}}
@@ -2434,9 +2435,11 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <div class="themes models" id="workModes" role="radiogroup" aria-labelledby="setWorkH"></div>
       <p class="kfx" id="workBusy" role="status" hidden>Type your Mac password in the macOS window…</p>
       <p class="work-warn" id="workWarn" hidden><span aria-hidden="true">⚠ </span><span>Do not put the Mac in a bag.</span></p>
+      <p class="work-warn" id="workOpen" hidden data-no-tr></p>
       <p class="us-note" id="workNote" role="status" hidden data-no-tr></p>
       <p class="set-err" id="workErr" role="alert" hidden data-no-tr></p>
       <div class="krow2" id="workAwdl" hidden><span class="kt">AWDL is back on</span><button type="button" class="btn sm pri" id="workAwdlOff">Turn off…</button></div>
+      <div class="krow2" id="workLock" hidden><span class="kt">This Mac still locks by itself<small>Without the lock, anyone at this Mac can use it. <kbd data-no-tr>⌃</kbd><kbd data-no-tr>⌘</kbd><kbd data-no-tr>Q</kbd> locks it by hand.</small></span><button type="button" class="btn sm" id="workLockOff">Stop automatic lock</button></div>
     </div>
     <div class="kblk" id="workCustom" hidden>
       <h2>Custom</h2>
@@ -2919,6 +2922,10 @@ const VI_STATIC = {
   "Remote": "Từ xa",
   "Eco": "Tiết kiệm",
   "AWDL is back on": "AWDL đã bật lại",
+  "This Mac still locks by itself": "Máy vẫn tự khoá",
+  "Without the lock, anyone at this Mac can use it.": "Khi tắt tự khoá, ai ngồi vào máy cũng dùng được.",
+  "locks it by hand.": "để khoá tay.",
+  "Stop automatic lock": "Tắt tự khoá",
   "Turn off…": "Tắt đi…",
   "Display": "Màn hình",
   "Low Power Mode": "Nguồn điện thấp",
@@ -9584,7 +9591,7 @@ function workLoad(pushed) {
 window.workLoad = workLoad;
 const WORK_MODES = () => [
   ['normal', L('Normal', 'Bình thường'), L('as usual', 'như thường ngày')],
-  ['remote', L('Remote', 'Từ xa'), L('for Screen Sharing from another Mac', 'để điều khiển từ máy Mac khác')],
+  ['remote', L('Remote', 'Từ xa'), L('for Screen Sharing from another Mac; no automatic lock', 'để điều khiển từ máy Mac khác; máy không tự khoá')],
   ['custom', L('Custom', 'Tuỳ chỉnh'), L('Remote with your own choices', 'Từ xa theo lựa chọn của bạn')]];
 function workPaint() {
   const s = workState;
@@ -9599,6 +9606,14 @@ function workPaint() {
   if (held) $('#workModes').querySelector(`[data-id="${held}"]`)?.focus();
   $('#workBusy').hidden = !s.busy;
   $('#workWarn').hidden = !s.remote;
+  // Said from what the Mac reports: a display that turns off locks it too, whatever the screen saver does.
+  const keys = '<kbd>⌃</kbd><kbd>⌘</kbd><kbd>Q</kbd>', min = s.displaySleep;
+  $('#workOpen').hidden = !s.lockStopped;
+  $('#workOpen').innerHTML = '<span aria-hidden="true">⚠ </span>' + (min
+    ? L(`This Mac now locks only when its display turns off (after ${min} min). Until then anyone at it can use it.`, `Máy chỉ còn khoá khi màn hình tắt (sau ${min} phút). Trước lúc đó ai ngồi vào máy cũng dùng được.`)
+    : L('This Mac no longer locks by itself: anyone at it can use it.', 'Máy không tự khoá nữa: ai ngồi vào máy cũng dùng được.'))
+    + ' ' + L(`Press ${keys} to lock it by hand.`, `Nhấn ${keys} để khoá tay.`);
+  $('#workLock').hidden = !s.stillLocks; $('#workLockOff').setAttribute('aria-disabled', String(!!s.busy));
   $('#workNote').hidden = !s.note || s.noteError; $('#workNote').textContent = s.noteError ? '' : s.note || '';
   $('#workErr').hidden = !s.noteError; $('#workErr').textContent = s.noteError ? s.note : '';
   $('#workAwdl').hidden = !s.awdlBack; $('#workAwdlOff').setAttribute('aria-disabled', String(!!s.busy));
@@ -9627,6 +9642,7 @@ $('#workModes').addEventListener('keydown', e => {
 $('#workEco').onclick = () => { if (workState && !workState.busy) workSend({ eco: !workState.eco }) };
 $('#workDisplay').onchange = e => workSend({ display: e.target.value });
 $('#workAwdlOff').onclick = () => { if (workState && !workState.busy) workSend({ awdlOff: true }) };
+$('#workLockOff').onclick = () => { if (workState && !workState.busy) workSend({ stopLock: true }) };
 $('#workCopy').onclick = e => copy(workState?.command || 'sudo ifconfig awdl0 down', L('Command', 'Lệnh'), e.currentTarget);
 /* Settings › Experimental: the floating buddy. Both switches start off; its permissions are asked for only once tasks are on. */
 function labPaint() {
