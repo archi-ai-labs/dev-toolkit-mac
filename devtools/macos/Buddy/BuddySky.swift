@@ -6,6 +6,8 @@ import SwiftUI
     static var dark: Bool { BuddyTheme.now.dark }
     static func hex(_ h: Int) -> Color { Color(red: Double(h >> 16 & 255) / 255, green: Double(h >> 8 & 255) / 255, blue: Double(h & 255) / 255) }
     static var rain: Color { hex(dark ? 0x6CB4F0 : 0x2D7DC4) }
+    /// The same blue for small words: 4.5:1 on the light look too.
+    static var rainInk: Color { hex(dark ? 0x6CB4F0 : 0x1F6CB0) }
     static var sun: [Color] { dark ? [hex(0xFFDD8A), hex(0xF6BE4B)] : [hex(0xFFD677), hex(0xEFA72B)] }
     static var cloud: [Color] { dark ? [hex(0xD5DCE4), hex(0x97A3B0)] : [hex(0xC3CCD6), hex(0x8F9BA8)] }
     static var moon: Color { hex(dark ? 0xE9E3C6 : 0xC9B978) }
@@ -19,7 +21,7 @@ struct SkyArt: View {
     var body: some View {
         // Read here, not in the drawing block, which runs off the main actor.
         let sun = SkyTone.sun, cloud = SkyTone.cloud, moon = SkyTone.moon, rain = SkyTone.rain, snow = SkyTone.snow
-        let code = code, daylight = daylight, big = size >= 56
+        let code = code, daylight = daylight
         Canvas { c, s in
             c.scaleBy(x: s.width / 48, y: s.height / 48)
             func drawSun(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
@@ -38,10 +40,6 @@ struct SkyArt: View {
             }
             func drawCloud(_ y: CGFloat) {
                 c.fill(Self.cloudShape.offsetBy(dx: 0, dy: y), with: .linearGradient(Gradient(colors: cloud), startPoint: CGPoint(x: 24, y: 12 + y), endPoint: CGPoint(x: 24, y: 38 + y)))
-                guard big else { return }
-                var lit = Path()
-                lit.move(to: CGPoint(x: 16.5, y: 22.5 + y)); lit.addSVGArc(to: CGPoint(x: 23.5, y: 16 + y), r: 8.5)
-                c.stroke(lit, with: .color(.white.opacity(0.55)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
             }
             func drops(_ at: [CGPoint], _ length: CGFloat) {
                 var p = Path()
@@ -109,20 +107,20 @@ private extension Path {
 
 /// The chance of rain over the next hours as one curve: only the ends, the first wet hour and the top are named.
 struct RainHill: View {
-    var hours: [Weather.Hour], clock: (Double) -> Int
-    private static let head: CGFloat = 18, tall: CGFloat = 52
+    var hours: [Weather.Hour], clock: (Double) -> Int, tall: CGFloat
+    private static let head: CGFloat = 18
 
     var body: some View {
         let top = hours.indices.max { hours[$0].rain < hours[$1].rain } ?? 0, rain = SkyTone.rain
         VStack(spacing: 6) {
             GeometryReader { g in
-                let p = hours.indices.map { CGPoint(x: x($0, g.size.width), y: Self.head + Self.tall * (1 - CGFloat(hours[$0].rain) / 100)) }
-                curve(p, closed: true, foot: Self.head + Self.tall).fill(LinearGradient(colors: [rain.opacity(0.38), rain.opacity(0)], startPoint: .top, endPoint: .bottom))
+                let p = hours.indices.map { CGPoint(x: x($0, g.size.width), y: Self.head + tall * (1 - CGFloat(hours[$0].rain) / 100)) }
+                curve(p, closed: true, foot: Self.head + tall).fill(LinearGradient(colors: [rain.opacity(0.38), rain.opacity(0)], startPoint: .top, endPoint: .bottom))
                 curve(p, closed: false, foot: 0).stroke(rain, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                Text("\(hours[top].rain)%").font(.system(size: 12, weight: .medium)).foregroundStyle(rain).fixedSize()
+                Text("\(hours[top].rain)%").font(.system(size: 12, weight: .medium)).foregroundStyle(SkyTone.rainInk).fixedSize()
                     .position(x: min(max(p[top].x, 14), g.size.width - 14), y: p[top].y - 11)
             }
-            .frame(height: Self.head + Self.tall)
+            .frame(height: Self.head + tall)
             GeometryReader { g in
                 ForEach(named, id: \.self) { i in
                     Text(L("\(clock(hours[i].at)):00", "\(clock(hours[i].at))h")).fixedSize()
@@ -150,5 +148,40 @@ struct RainHill: View {
         }
         if closed { d.addLine(to: CGPoint(x: z.x, y: foot)); d.addLine(to: CGPoint(x: a.x, y: foot)); d.closeSubpath() }
         return d
+    }
+}
+
+/// What the weather opens to, in the tab and beside the buddy: the hours of rain, then the next days on one line.
+struct SkyMore: View {
+    var weather: Weather, now: Double, tall: CGFloat
+    /// Another city. nil: not offered here.
+    var city: (() -> Void)?
+
+    var body: some View {
+        let hill = weather.hill(now)
+        VStack(alignment: .leading, spacing: 8) {
+            if !hill.isEmpty { RainHill(hours: hill, clock: weather.clock, tall: tall) }
+            // The lows go first when it gets tight.
+            ViewThatFits(in: .horizontal) { row(lows: true); row(lows: false) }
+        }
+    }
+
+    private func row(lows: Bool) -> some View {
+        HStack(spacing: 16) {
+            ForEach(weather.days(now, short: true), id: \.name) { d in
+                HStack(spacing: 5) {
+                    Text(d.name).foregroundStyle(Tone.quiet)
+                    SkyArt(code: d.day.code, daylight: true, size: 22)
+                    Text(Weather.degrees(d.day.high))
+                    if lows { Text(Weather.degrees(d.day.low)).foregroundStyle(Tone.quiet) }
+                }
+                .fixedSize().accessibilityElement(children: .combine)
+            }
+            if let city {
+                Spacer(minLength: 0)
+                Quiet(weather.city.name, icon: "mappin.and.ellipse", action: city).lineLimit(1).hint(L("Another city", "Đổi thành phố"))
+            }
+        }
+        .font(.system(size: 14)).monospacedDigit().frame(minHeight: 28)
     }
 }

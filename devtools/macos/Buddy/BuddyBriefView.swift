@@ -1,20 +1,14 @@
 import SwiftUI
 
-// How the Brief tab and the three lines look: large and few. One thing on a screen, nothing in boxes.
-
-private extension OutsidePart {
-    /// As short as it goes, for the row at the foot of the tab.
-    var short: String {
-        switch self { case .weather: L("Sky", "Trời"); case .news: L("News", "Tin"); case .follow: L("Following", "Theo dõi") }
-    }
-}
+// How the Brief tab and the three lines look: few words, nothing in boxes. In the tab the weather is one strip that is
+// always there and opens in place; the rest of the room is for one list, the news or what you follow.
 
 private struct Dot: View {
     var body: some View { Circle().fill(Tone.accent).frame(width: 6, height: 6).accessibilityLabel(L("New", "Có tin mới")) }
 }
 
 /// Words that act, with no box around them.
-private struct Quiet: View {
+struct Quiet: View {
     var text: String, icon: String?, action: () -> Void
     init(_ text: String, icon: String? = nil, action: @escaping () -> Void) { self.text = text; self.icon = icon; self.action = action }
     @State private var over = false
@@ -83,7 +77,7 @@ private struct Reach<Content: View>: View {
     var body: some View {
         ScrollView { content().frame(maxWidth: .infinity, alignment: .leading) }
             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize).scrollPosition($at)
-            .onScrollGeometryChange(for: CGPoint.self) { CGPoint(x: $0.contentSize.height - $0.containerSize.height - $0.contentOffset.y, y: $0.contentOffset.y) } action: { more = $1.x > 16; y = $1.y }
+            .onScrollGeometryChange(for: CGPoint.self) { CGPoint(x: $0.contentSize.height - $0.containerSize.height - $0.contentOffset.y, y: $0.contentOffset.y) } action: { more = $1.x > 4; y = $1.y }
             .mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, more ? .clear : .black], startPoint: .top, endPoint: .bottom).frame(height: 44) } }
             .overlay(alignment: .bottom) {
                 if more {
@@ -102,10 +96,12 @@ private struct Reach<Content: View>: View {
 struct BriefView: View {
     @ObservedObject var m: BriefModel
     @FocusState private var typing: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         VStack(spacing: 0) {
             TabsBar(now: .brief) { m.close() }
+            if m.on.contains(.weather), m.page != .city { strip }
             screen
                 .padding(.horizontal, 30).padding(.top, 20)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -121,10 +117,11 @@ struct BriefView: View {
 
     @ViewBuilder private var screen: some View {
         if m.on.isEmpty { switches(OutsidePart.allCases) }
+        else if m.page == .city, m.on.contains(.weather) { cities }
         else if !m.on.contains(m.part) { switches([m.part]) }
         else {
             switch m.part {
-            case .weather: if m.page == .city || BuddyOutside.city == nil && m.weather == nil { cities } else { sky }
+            case .weather: EmptyView()   // on, it is the strip
             case .news: news
             case .follow:
                 if case .topic(let u) = m.page, let f = m.follows.first(where: { $0.url == u }) { topic(f) }
@@ -136,11 +133,13 @@ struct BriefView: View {
 
     private var nav: some View {
         HStack(spacing: 30) {
-            ForEach(OutsidePart.allCases, id: \.self) { p in
+            // The weather is up in its strip; while it is off, the way to its switch comes last.
+            ForEach([.news, .follow] + (m.on.isEmpty || m.on.contains(.weather) ? [] : [.weather]), id: \.self) { (p: OutsidePart) in
                 let on = p == m.part
                 Button { m.show(p) } label: {
                     HStack(spacing: 6) {
-                        Text(p.short)
+                        if p == .weather { Image(systemName: "plus").font(.system(size: 11, weight: .medium)).accessibilityHidden(true) }
+                        Text(p == .news ? L("News", "Tin") : p.name)
                         if p == .follow, m.on.contains(.follow), m.follows.contains(where: { !$0.fresh.isEmpty }) { Dot() }
                     }
                     .foregroundStyle(on ? Tone.ink : Tone.quiet).frame(minHeight: 30)
@@ -163,40 +162,66 @@ struct BriefView: View {
         .padding(.horizontal, 24)
     }
 
-    // MARK: Sky
+    // MARK: Weather
 
-    private var sky: some View {
-        VStack(spacing: 0) {
-            Quiet(m.weather?.city.name ?? BuddyOutside.city?.name ?? "", icon: "mappin.and.ellipse") { m.go(.city) }.hint(L("Another city", "Đổi thành phố"))
-            Spacer(minLength: 0)
-            if let w = m.weather {
-                let old = w.old(m.now) || m.lost.contains(.weather)
-                SkyArt(code: w.code, daylight: w.daylight, size: 128)
-                Text(Weather.degrees(w.temp)).font(.system(size: 84, weight: .thin)).tracking(-3).monospacedDigit().padding(.leading, 18).padding(.top, 2)
-                    .foregroundStyle(old ? Tone.quiet : Tone.ink)
-                if old, !m.reading.contains(.weather) { Lost(at: w.at) { m.load(.weather) }.padding(.top, 8) }
-                else { Text(w.line(m.now)).font(.system(size: 17)).padding(.top, 8) }
-                HStack(spacing: 34) {
-                    ForEach(w.days(m.now), id: \.name) { d in
-                        HStack(spacing: 7) { Text(d.name).foregroundStyle(Tone.quiet); Text(Weather.degrees(d.day.high)).monospacedDigit() }
-                            .accessibilityElement(children: .combine)
+    /// The weather cannot be trusted now: read long ago, or the last try did not get through.
+    private var skyGone: Bool { m.on.contains(.weather) && !m.reading.contains(.weather) && (m.lost.contains(.weather) || m.weather?.old(m.now) == true) }
+    private func turnSky() { withAnimation(still ? nil : .easeOut(duration: 0.2)) { m.sky.toggle() } }
+
+    private var strip: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if let w = m.weather { reading(w) }
+                else if m.needsCity {
+                    Button { m.go(.city) } label: {
+                        HStack(spacing: 12) { cloud; Text(L("Pick a city", "Chọn thành phố")).font(.system(size: 15)); Spacer(minLength: 0); chevron("chevron.right") }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                else if m.lost.contains(.weather), !m.reading.contains(.weather) { HStack(spacing: 12) { cloud; Lost(at: nil) { m.retry() } } }
+                else {
+                    HStack(spacing: 12) { Circle().fill(Tone.pill).frame(width: 40, height: 40); Blank(width: 54, height: 30); Blank(width: 130, height: 14) }
+                        .accessibilityElement().accessibilityLabel(L("Reading the weather", "Đang đọc thời tiết"))
+                }
+            }
+            .frame(height: 68)
+            if m.sky, let w = m.weather { SkyMore(weather: w, now: m.now, tall: 36) { m.go(.city) }.padding(.bottom, 10).transition(.opacity) }
+            Rectangle().fill(Tone.line).frame(height: 1)
+        }
+        .padding(.horizontal, 30).padding(.top, 4)
+    }
+
+    private func reading(_ w: Weather) -> some View {
+        let old = w.old(m.now) || m.lost.contains(.weather)
+        return HStack(spacing: 12) {
+            Button(action: turnSky) {
+                HStack(spacing: 12) {
+                    SkyArt(code: w.code, daylight: w.daylight, size: 44).padding(.leading, -4)   // its cloud starts where the titles do
+                    Text(Weather.degrees(w.temp)).font(.system(size: 36, weight: .light)).tracking(-0.7).monospacedDigit().foregroundStyle(old ? Tone.quiet : Tone.ink).fixedSize()
+                    if !skyGone {
+                        Text(old ? L("Reading…", "Đang đọc…") : w.line(m.now)).font(.system(size: 15)).lineLimit(1)
+                        Spacer(minLength: 0); chevron(m.sky ? "chevron.up" : "chevron.down")
                     }
                 }
-                .padding(.top, 30)
-            } else if m.lost.contains(.weather), !m.reading.contains(.weather) {
-                Lost(at: nil) { m.load(.weather) }
-            } else {
-                VStack(spacing: 18) { Circle().fill(Tone.pill).frame(width: 96, height: 96); Blank(width: 120, height: 60); Blank(width: 150) }
-                    .accessibilityElement().accessibilityLabel(L("Reading the weather", "Đang đọc thời tiết"))
+                .frame(maxHeight: .infinity).contentShape(Rectangle())
             }
-            Spacer(minLength: 0)
+            .buttonStyle(.plain).accessibilityValue(m.sky ? L("Open", "Đang mở") : L("Closed", "Đang đóng"))
+            // Its own button, so it stands beside the strip's and not in it.
+            if skyGone {
+                Lost(at: w.at) { m.retry() }
+                Button(action: turnSky) { HStack { Spacer(minLength: 0); chevron(m.sky ? "chevron.up" : "chevron.down") }.frame(maxHeight: .infinity).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityHidden(true)
+            }
         }
+        .hint(m.sky ? L("Close", "Thu gọn") : L("Rain by the hour and the next days", "Mưa theo giờ và các ngày tới"))
     }
+    private var cloud: some View { Image(systemName: "cloud").font(.system(size: 24, weight: .light)).foregroundStyle(Tone.quiet).frame(width: 40).accessibilityHidden(true) }
+    private func chevron(_ name: String) -> some View { Image(systemName: name).font(.system(size: 11, weight: .medium)).foregroundStyle(Tone.quiet).accessibilityHidden(true) }
 
     private var cities: some View {
         let now = BuddyOutside.city
         return VStack(alignment: .leading, spacing: 0) {
-            if now != nil { back(L("City", "Thành phố")) } else { Text(L("Which city?", "Bạn ở thành phố nào?")).font(.system(size: 17)).padding(.bottom, 14) }
+            back(now != nil ? L("City", "Thành phố") : L("Which city?", "Bạn ở thành phố nào?"))
             field(L("Another city…", "Thành phố khác…"), go: L("Find", "Tìm")) { m.findCity() }.padding(.bottom, 10)
             if Lang.current == .vi {
                 Reach {
@@ -219,7 +244,8 @@ struct BriefView: View {
 
     private var news: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if m.lost.contains(.news), !m.reading.contains(.news) {
+            // Said once: with the weather gone too, the strip says it.
+            if m.lost.contains(.news), !m.reading.contains(.news), !skyGone {
                 Lost(at: m.news?.at) { m.load(.news) }.frame(maxWidth: .infinity, maxHeight: m.news == nil ? .infinity : nil, alignment: m.news == nil ? .center : .leading).padding(.bottom, 12)
             }
             if let n = m.news {
@@ -230,14 +256,14 @@ struct BriefView: View {
                 Spacer(minLength: 0)
             }
         }
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     // MARK: Following
 
     private var topics: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if m.lost.contains(.follow), !m.reading.contains(.follow) { Lost(at: m.follows.compactMap(\.readAt).max()) { m.load(.follow) }.padding(.bottom, 8) }
+            if m.lost.contains(.follow), !m.reading.contains(.follow), !skyGone { Lost(at: m.follows.compactMap(\.readAt).max()) { m.load(.follow) }.padding(.bottom, 8) }
             Reach {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(m.follows, id: \.url) { f in TopicRow(follow: f, now: m.now) { m.go(.topic(f.url)) } }
@@ -349,7 +375,7 @@ struct PeekView: View {
             ForEach(parts, id: \.self) { p in
                 if p != parts.first { Rectangle().fill(Tone.line).frame(height: 1) }
                 row(p)
-                if m.line == p { inside(p).padding(.leading, 46).padding(.top, 2).padding(.bottom, 18) }
+                if m.line == p { inside(p).padding(.leading, 46).padding(.top, p == .weather ? 0 : 2).padding(.bottom, p == .weather ? 12 : 18) }
             }
         }
         .padding(.horizontal, 22).padding(.vertical, 8)
@@ -397,15 +423,7 @@ struct PeekView: View {
             if gone(p) { Button { m.load(p) } label: { Text(L("Try again", "Thử lại")).font(.system(size: 13)).underline().frame(minHeight: 24).contentShape(Rectangle()) }.buttonStyle(.plain) }
             switch p {
             case .weather:
-                if let w = m.weather {
-                    let hill = w.hill(m.now)
-                    if !hill.isEmpty { RainHill(hours: hill, clock: w.clock) }
-                    HStack(spacing: 22) {
-                        ForEach(w.days(m.now, short: true), id: \.name) { d in
-                            HStack(spacing: 6) { Text(d.name).foregroundStyle(Tone.quiet); Text(Weather.degrees(d.day.high)).monospacedDigit() }.accessibilityElement(children: .combine)
-                        }
-                    }
-                    .font(.system(size: 14))
+                if let w = m.weather { SkyMore(weather: w, now: m.now, tall: 28)
                 } else if BuddyOutside.city == nil { more(p, L("Pick a city", "Chọn thành phố")) }
             case .news:
                 ForEach((m.news?.items ?? []).prefix(4), id: \.link) { h in Title(headline: h, over: h.from(m.now), size: 14) { m.read(h) } }

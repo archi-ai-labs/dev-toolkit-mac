@@ -1760,6 +1760,16 @@ do {
     check(ahead.days(now).map(\.name) == [names[(first + 1) % 7], names[(first + 2) % 7]] && ahead.days(now, short: true)[0].name == "Mai" && w.days(now).count == 1, "tên hai ngày tới: \(ahead.days(now).map(\.name))")
     check(ahead.days(now + 86400, short: true)[0].name != "Mai", "số của hôm qua thì không gọi hôm nay là mai")
     check(Weather.url(hcm)!.absoluteString.contains("forecast_days=3"), "hỏi đủ hai ngày tới")
+    Lang.override = .en
+    check(ahead.days(now, short: true)[0].name.count == 3, "tiếng Anh: tên ngày ngắn để vừa một dòng: \(ahead.days(now, short: true)[0].name)")
+    Lang.override = .vi
+    // Where the Brief tab opens: the weather is a strip over a list, never a screen of its own while it is on.
+    let every = Set(OutsidePart.allCases)
+    check(OutsidePart.place(nil, was: .follow, on: every) == (.follow, false) && OutsidePart.place(.news, was: .follow, on: every) == (.news, false), "mở lại đúng chỗ xem lần trước, dải thời tiết gọn")
+    check(OutsidePart.place(.weather, was: .follow, on: every) == (.follow, true), "xem thời tiết thì mở dải, danh sách bên dưới giữ nguyên")
+    check(OutsidePart.place(.weather, was: .news, on: [.news]) == (.weather, false), "thời tiết đang tắt thì hiện công tắc của nó")
+    check(OutsidePart.place(nil, was: .news, on: [.weather, .follow]) == (.follow, false) && OutsidePart.place(nil, was: .weather, on: every) == (.news, false), "phần đang tắt thì qua phần đang bật")
+    check(OutsidePart.place(nil, was: .news, on: [.weather]) == (.news, true) && OutsidePart.place(.follow, was: .news, on: [.weather]) == (.follow, true), "chỉ bật thời tiết thì dải mở sẵn")
     let kept = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(w)) as! [String: Any]
     check(kept["later"] == nil && (try? JSONDecoder().decode(Weather.self, from: JSONSerialization.data(withJSONObject: kept))) == w, "dự báo lưu từ bản cũ vẫn đọc được")
     check(Headline.age(now - 480, now) == "8 phút" && Headline.ago(now - 480, now) == "8 phút trước" && Headline.ago(now - 5, now) == "vừa xong", "bao lâu rồi")

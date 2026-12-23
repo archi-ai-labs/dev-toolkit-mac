@@ -1,14 +1,16 @@
 import AppKit
 import SwiftUI
 
-// Weather, news and what you follow, to look at: the Brief tab of the chat window (three screens, one thing on each) and
+// Weather, news and what you follow, to look at: the Brief tab of the chat window (the weather in a strip, one list under it) and
 // a small panel of three lines beside the buddy. Both show what BuddyOutside read; no AI has a part in it.
 
 @MainActor final class BriefModel: ObservableObject {
     enum Page: Equatable { case home, city, add, topic(String) }
 
-    /// The screen of the tab, and what is open on it.
-    @Published var part = OutsidePart.weather
+    /// The list under the weather strip (the weather itself only while it is off), and what is open on it.
+    @Published private(set) var part = OutsidePart.news
+    /// The strip is open: the hours of rain, the next days, the city.
+    @Published var sky = false
     @Published var page = Page.home
     /// The line open in the small panel.
     @Published var line: OutsidePart?
@@ -47,6 +49,7 @@ import SwiftUI
         follows = outside?.follows ?? []
         lost.formIntersection(on)
         if !on.contains(.news) { news = nil }
+        if part == .weather, on.contains(.weather) { part = OutsidePart.place(nil, was: part, on: on).part }   // switched on elsewhere
         if case .topic(let u) = page, !follows.contains(where: { $0.url == u }) { page = .home }
         BuddyTabs.shared.fresh = on.contains(.follow) && follows.contains { !$0.fresh.isEmpty }
     }
@@ -76,6 +79,16 @@ import SwiftUI
     // MARK: What is pressed
 
     func show(_ p: OutsidePart) { part = p; go(.home); load(p) }
+    /// The tab comes up, at what was asked for or where it was.
+    func open(_ asked: OutsidePart?) {
+        sync()
+        (part, sky) = OutsidePart.place(asked, was: part, on: on)
+        go(asked == .weather && needsCity ? .city : .home)
+        load(.weather); load(part)
+    }
+    var needsCity: Bool { on.contains(.weather) && BuddyOutside.city == nil && weather == nil }
+    /// Everything on again: one press for the strip and the list under it.
+    func retry() { for p in on { load(p) } }
     func go(_ p: Page) {
         page = p; draft = ""; trouble = nil
         guard case .topic(let u) = p, let f = follows.first(where: { $0.url == u }) else { return }
@@ -83,9 +96,17 @@ import SwiftUI
         outside?.looked(u); sync()
     }
     /// Back from what is open; false when there is nothing to go back from.
-    func back() -> Bool { if page == .home { return false }; go(.home); return true }
+    func back() -> Bool {
+        if page != .home { go(.home); return true }
+        if sky { sky = false; return true }
+        return false
+    }
 
-    func turnOn(_ p: OutsidePart) { onSwitch(p, true); part = p; page = .home; load(p) }
+    func turnOn(_ p: OutsidePart) {
+        onSwitch(p, true); sync()
+        (part, sky) = (OutsidePart.place(p, was: part, on: on).part, on == [.weather])
+        go(p == .weather && needsCity ? .city : .home); load(p)
+    }
 
     func read(_ h: Headline, of f: Follow? = nil) {
         if let u = Headline.web(h.link) { NSWorkspace.shared.open(u) }
@@ -100,7 +121,7 @@ import SwiftUI
         Task {
             let r = await BuddyOutside.find(name)
             trying = false
-            guard page == .city || BuddyOutside.city == nil else { return }
+            guard page == .city else { return }
             switch r {
             case .found(let c): pick(c)
             case .unknown: trouble = L("No place called “\(name)”.", "Không tìm thấy nơi nào tên “\(name)”.")
@@ -145,6 +166,7 @@ import SwiftUI
         self.on = on; self.weather = weather; self.news = news.map { (now, $0) }; self.follows = follows; self.fresh = fresh
         self.reading = reading; self.lost = lost; self.toast = toast.map { ($0, {}) }; self.now = now
     }
+    func pretend(part: OutsidePart, sky: Bool = false, page: Page = .home) { self.part = part; self.sky = sky; self.page = page }
 }
 
 /// The two windows.
@@ -182,8 +204,7 @@ import SwiftUI
             tab = w
         }
         tab?.appearance = BuddyTheme.now.appearance
-        model.sync()
-        model.show(part ?? model.part)
+        model.open(part)
         if page != .home { model.go(page) }
         place(); onOpen()
         tab?.makeKeyAndOrderFront(nil)

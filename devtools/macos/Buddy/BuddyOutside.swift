@@ -23,6 +23,14 @@ enum OutsidePart: String, CaseIterable {
         case .follow: L("While on, Google News gets the words you follow; links are read from their own site.", "Khi bật, Google News biết từ bạn theo dõi; link thì đọc thẳng từ trang đó.")
         }
     }
+    /// Where the Brief tab opens: the list under the weather strip, and whether the strip is open. The weather has a screen
+    /// of its own only while it is off, for its switch. `was`: the list seen last.
+    static func place(_ asked: OutsidePart?, was: OutsidePart, on: Set<OutsidePart>) -> (part: OutsidePart, sky: Bool) {
+        if asked == .weather, !on.contains(.weather) { return (.weather, false) }
+        let lists = [OutsidePart.news, .follow]
+        let list = lists.first { $0 == asked } ?? lists.first { $0 == was && on.contains($0) } ?? lists.first(where: on.contains) ?? .news
+        return (list, asked == .weather || on == [.weather])
+    }
 }
 
 // MARK: Weather
@@ -132,7 +140,7 @@ struct Weather: Codable, Equatable {
     /// The two days after the reading's own, by name: a reading from yesterday never calls today "tomorrow".
     func days(_ now: Double, short: Bool = false) -> [(name: String, day: Day)] {
         [tomorrow, later].enumerated().compactMap { i, d in
-            d.map { (short && i == 0 && day(at) == day(now) ? L("Tomorrow", "Mai") : Self.weekday(day(at) + i + 1, short: short), $0) }
+            d.map { (short && i == 0 && day(at) == day(now) && Lang.current == .vi ? "Mai" : Self.weekday(day(at) + i + 1, short: short), $0) }
         }
     }
     /// `n`: days since 1 January 1970, a Thursday.
