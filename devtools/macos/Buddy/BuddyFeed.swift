@@ -5,11 +5,11 @@ extension AppDelegate {
     func feedBuddy() {
         guard buddy.isOn else { return }
         var r = BuddyReading()
-        r.cpu = cpu?.total; r.ram = memory?.usedPercent
+        r.cpu = cpu?.total; r.beat = cpuHistory.values; r.ram = memory?.usedPercent
         var level: Int32 = 0, size = MemoryLayout<Int32>.size
         if sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0, level > 0 { r.pressure = Int(level) }
         if net != nil { r.down = rxRate; r.up = txRate }
-        r.diskFree = disk.map { Double($0.free) }
+        r.diskFree = disk.map { Double($0.free) }; r.diskTotal = disk.map { Double($0.total) }
         let b = nowBadge, live = AppControl.serverOn && b.live, sure = live && b.fresh
         if live { r.quota = b.quotaText; r.quotaFresh = b.fresh; r.waiting = b.waiting }
         let left = sure && b.weekKnown ? b.weekExhaustMs.map { $0 / 1000 } : nil

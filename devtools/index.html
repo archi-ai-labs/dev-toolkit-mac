@@ -1161,7 +1161,7 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-two{flex:1;min-height:0;display:grid;grid-template-columns:262px minmax(0,1fr)}
 .lim-l{overflow:auto;overscroll-behavior:contain;padding:0 8px 12px 12px}
 .lim-l p{margin:0;padding:8px 10px 3px;font-size:12px;font-weight:600;color:var(--mute)}
-.lim-l button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;height:35px;padding:0 10px;border-radius:var(--r-ctrl);cursor:pointer}
+.lim-l button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 10px;border-radius:var(--r-ctrl);cursor:pointer}
 .lim-l button:hover{background:var(--hover)}
 .lim-l [aria-current=true]{background:var(--chip);font-weight:600}
 .lim-l .i{flex:none;width:14px;height:14px;color:var(--acc)}
@@ -4816,21 +4816,25 @@ function hlFold(open, move = true) {
 
 /* The two limits of a measure in the file (HealthThresholds in HealthModel.swift), by the key of its alert. */
 const HL_LIMITS = { 'bat.capacity': ['batteryCapacityPercent', 'batteryCapacitySeriousPercent'], 'bat.temp': ['batteryTempC', 'batteryTempSeriousC'], 'ssd.write': ['ssdWriteGBPerDay', 'ssdWriteSeriousGBPerDay'],
-  'swap.used': ['swapUsedGB', 'swapUsedSeriousGB'], 'swap.out': ['swapOutGBPerDay', 'swapOutSeriousGBPerDay'], 'proc.ram': ['procFootprintGB', 'procFootprintSeriousGB'], uptime: ['uptimeDays', 'uptimeSeriousDays'] };
+  'swap.used': ['swapUsedGB', 'swapUsedSeriousGB'], 'swap.out': ['swapOutGBPerDay', 'swapOutSeriousGBPerDay'], 'proc.ram': ['procFootprintGB', 'procFootprintSeriousGB'], uptime: ['uptimeDays', 'uptimeSeriousDays'],
+  'mem.used': ['memoryUsedPercent', 'memoryUsedSeriousPercent'], 'disk.used': ['diskUsedPercent', 'diskUsedSeriousPercent'], 'bat.low': ['batteryLowPercent', 'batteryLowSeriousPercent'] };
+/* What is in use right now counts from the limit itself (LiveLimits in Trend.swift); the others only past it. */
+const HL_LIVE = ['mem.used', 'disk.used', 'bat.low'];
 /** ok, warn or bad; info when the measure does not warn. */
 function hlLevel(t, id, v) {
   if (t.off?.includes(id)) return 'info';
-  const [w, b] = HL_LIMITS[id].map(k => t[k]), past = l => id === 'bat.capacity' ? v < l : v > l;
+  const [w, b] = HL_LIMITS[id].map(k => t[k]), past = l => v === l ? HL_LIVE.includes(id) : id.startsWith('bat.') && id !== 'bat.temp' ? v < l : v > l;
   return v == null ? 'ok' : past(b) ? 'bad' : past(w) ? 'warn' : 'ok';
 }
 const hlOver = (t, id, v) => ['warn', 'bad'].includes(hlLevel(t, id, v));
-/* One store of limits for the whole app: System colours swap and the battery by the same numbers, so two pages never disagree. */
-const HL_SHARED = { swap: 'swap.used', btemp: 'bat.temp', bhealth: 'bat.capacity' };
+/* One store of limits for the whole app: System and Overview colour memory, the disk, swap and the battery by the same numbers, so two pages never disagree. */
+const HL_SHARED = { swap: 'swap.used', btemp: 'bat.temp', bhealth: 'bat.capacity', mem: 'mem.used', disk: 'disk.used', batt: 'bat.low' };
 function hlShare(t) {
   if (!t) return;
   for (const [k, id] of Object.entries(HL_SHARED)) {
     const m = M[k], [warn, bad] = HL_LIMITS[id].map(x => t[x]); if (warn == null || bad == null) continue;
-    Object.assign(m, { warn, bad, strict: true, info: !!t.off?.includes(id) });
+    Object.assign(m, { warn, bad, strict: !HL_LIVE.includes(id), info: !!t.off?.includes(id) });
+    if (HL_LIVE.includes(id)) continue;   // these run from 0 to 100% whatever the limits
     if (m.dir === 'up') m.max = Math.max(m.max, bad * 1.25); else m.min = Math.min(m.min, bad - 5);
   }
 }
@@ -5079,7 +5083,7 @@ function hlMetrics(x) {
     chip: now?.pressure ? hlTxt(`macOS: ${LV[levelOf('pressure', now)].toLowerCase()}`) : null,
     what: L('Apps, macOS and compressed memory, as on the System page.', 'Gồm ứng dụng, macOS và phần nén, như ở trang Hệ thống.')
       + (s.memFreePercent != null ? L(` macOS can still use ${s.memFreePercent}% right away: that also counts memory it can take back.`, ` macOS vẫn dùng được ngay ${s.memFreePercent}%: số này tính cả phần nó lấy lại được.`) : ''),
-    normal: L('Go by what macOS says, not by the %: 70 to 90% in use is an ordinary day.', 'Nhìn đánh giá của macOS, đừng nhìn %: dùng 70 đến 90% là chuyện thường.'),
+    normal: L(`Under ${t.memoryUsedPercent}%, and macOS says normal.`, `Dưới ${t.memoryUsedPercent}% và macOS đánh giá bình thường.`),
     fix: [L('Quit the app that uses most memory.', 'Tắt app tốn bộ nhớ nhất.')], act: HL_ACT.ram() });
   m({ id: 'swap', group: 'mem', uses: ['server'], name: 'Swap', value: s.swapTotal ? `${hlN(swapGB)} / ${hlGB(s.swapTotal / GIB)}` : hlGB(swapGB), lv: hlLevel(t, 'swap.used', swapGB),
     what: L('Memory that did not fit in RAM, kept on the SSD.', 'Phần bộ nhớ không vừa RAM, đẩy xuống SSD.'),
@@ -5274,18 +5278,28 @@ function healthCharts(x) {
    {setLimits}, the one file the alerts read) and can be taken back. Suggestions come from this Mac's own days, from the
    buddy's AI or worked out on this Mac; none is used until it is accepted. */
 const LIM = { on: false, data: null, m: null, sug: null, by: '', busy: false, fail: null, err: null, undo: null, opener: null, saving: Promise.resolve(), frozen: null };
-const LIM_G = [['bat', () => L('Battery', 'Pin'), 'bat.'], ['ssd', () => 'SSD', 'ssd.'], ['mem', () => L('Memory', 'Bộ nhớ'), '']];
+const LIM_G = [['bat', () => L('Battery', 'Pin')], ['ssd', () => L('Disk', 'Ổ đĩa')], ['mem', () => L('Memory and CPU', 'Bộ nhớ và CPU')]];
 const LIM_N = {
   'bat.capacity': [() => L('Battery capacity', 'Dung lượng pin'), () => '%'], 'bat.temp': [() => L('Battery temperature', 'Nhiệt độ pin'), () => '°C'],
   'bat.limit': [() => L('Charge, plugged in', 'Mức sạc khi cắm lâu'), () => '%'], 'ssd.write': [() => L('Written to the SSD', 'Ghi vào SSD'), () => L('GB/day', 'GB/ngày')],
   'ssd.wear': [() => L('SSD wear', 'SSD mòn thêm'), () => L('%/week', '%/tuần')], 'swap.used': [() => L('Swap in use', 'Swap đang dùng'), () => 'GB'],
   'swap.out': [() => L('Moved to the SSD', 'Bộ nhớ đẩy ra SSD'), () => L('GB/day', 'GB/ngày')], 'proc.ram': [() => L('Largest app', 'App tốn RAM nhất'), () => 'GB'],
   'proc.grow': [() => L('App growing in an hour', 'App phình trong 1 giờ'), () => 'GB'], uptime: [() => L('Since the last restart', 'Chưa khởi động lại'), () => L('days', 'ngày')],
+  'mem.used': [() => L('Memory in use', 'Bộ nhớ đang dùng'), () => '%'], 'disk.used': [() => L('Disk in use', 'Ổ đĩa đã dùng'), () => '%'],
+  'cpu.busy': [() => L('CPU at work', 'CPU đang chạy'), () => '%'], 'bat.low': [() => L('Low battery', 'Pin sắp hết'), () => '%'],
 };
+/* What the limits of a measure do, where that is not a notification. */
+const LIM_NOTE = {
+  'mem.used': () => L('Changes colours only, no notifications. macOS may warn earlier.', 'Chỉ đổi màu, không gửi thông báo. macOS có thể báo sớm hơn.'),
+  'disk.used': () => L('Changes colours only, no notifications.', 'Chỉ đổi màu, không gửi thông báo.'),
+  'bat.low': () => L('Changes colours only, and not while plugged in.', 'Chỉ đổi màu, và không tính khi đang cắm sạc.'),
+  'cpu.busy': () => L('A busy CPU is not a fault: this only colours it beside the buddy.', 'CPU bận không phải lỗi: mức này chỉ đổi màu CPU cạnh buddy.'),
+};
+const LIM_PCT = Object.keys(LIM_NOTE);
 const limName = m => LIM_N[m.id][0](), limUnit = m => LIM_N[m.id][1]();
 const limVal = (m, v) => hlN(v) + (limUnit(m)[0] === '%' ? '' : ' ') + limUnit(m), limShort = (m, v) => limVal(m, v).replace(/\/.*/, '');
 const limLv = k => k === 'warn' ? L('Needs attention', 'Cần chú ý') : L('Serious', 'Nghiêm trọng');
-const limPast = (m, v, l) => m.lower ? v < l : m.atLeast ? v >= l : v > l;
+const limPast = (m, v, l) => v === l ? !!m.atLeast : m.lower ? v < l : v > l;
 const limLevel = (m, v = m.now) => !m.on ? 'off' : v == null ? 'ok' : limPast(m, v, m.bad) ? 'bad' : limPast(m, v, m.warn) ? 'warn' : 'ok';
 const limDays = (m, l) => m.days.filter(d => limPast(m, d[1], l)).length;
 const limRound = (m, v) => m.whole ? Math.round(v) : Math.round(v * 10) / 10;
@@ -5304,6 +5318,7 @@ function limRead(m, k, text) {
 }
 /** The ends of the chart and of the bar: room for the days, the limits and a suggestion, on a round number. */
 function limScale(m, s) {
+  if (LIM_PCT.includes(m.id)) return [0, 100];
   if (m.id.startsWith('bat.')) return [m.min, m.max];
   const top = Math.max(m.bad * 1.4, m.bad0 * 1.2, (m.now ?? 0) * 1.1, ...m.days.map(d => d[1] * 1.1), s ? s.bad * 1.15 : 0), p = 10 ** Math.floor(Math.log10(top));
   return [0, Math.min(m.max, [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(x => x * p).find(x => x >= top - 1e-9))];
@@ -5331,7 +5346,7 @@ async function limOpen(opener) {
 async function limLoad() {
   await LIM.saving;
   let r; try { r = await healthBridge().postMessage({ limits: true, use: HL_USE }) } catch { r = null }
-  if (!r?.measures) { LIM.data = null; LIM.fail = { load: true } } else { LIM.data = r; LIM.fail = null; if (!limBy(LIM.m)) LIM.m = (r.measures.find(m => ['warn', 'bad'].includes(limLevel(m))) || limBy('swap.used') || r.measures[0]).id }
+  if (!r?.measures) { LIM.data = null; LIM.fail = { load: true } } else { LIM.data = r; LIM.fail = null; const cpu = limBy('cpu.busy'); if (cpu) cpu.now = SYS.last?.cpu.total ?? null;   /* no reading of Health has it */ if (!limBy(LIM.m)) LIM.m = (r.measures.find(m => ['warn', 'bad'].includes(limLevel(m))) || limBy('swap.used') || r.measures[0]).id }
   if (LIM.on) limPaint();
 }
 function limClose() {
@@ -5347,9 +5362,10 @@ function limBar() {
   const n = LIM.sug.length;
   return `<div class="lim-bar"><p><b>${L(`${n} ${plural(n, 'limit')} suggested`, `${n} ngưỡng được gợi ý`)}</b><small>${LIM.by === 'ai' ? esc(LIM.data.ai.name) : L('No AI', 'Không dùng AI')} · ${L(`from this Mac's own ${LIM.data.days} days`, `theo ${LIM.data.days} ngày của chính máy này`)}</small></p>${limBtn('none', L('Dismiss all', 'Bỏ hết'))}${limBtn('all', n > 1 ? L(`Use all ${n}`, `Dùng cả ${n}`) : L('Use it', 'Dùng'), { pri: true })}</div>`;
 }
+const limIn = id => /^bat\./.test(id) ? 'bat' : /^(ssd|disk)\./.test(id) ? 'ssd' : 'mem';
 function limList() {
-  return LIM_G.map(([g, name, at]) => {
-    const ms = LIM.data.measures.filter(m => at ? m.id.startsWith(at) : !/^(bat|ssd)\./.test(m.id));
+  return LIM_G.map(([g, name]) => {
+    const ms = LIM.data.measures.filter(m => limIn(m.id) === g);
     return !ms.length ? '' : `<p>${name()}</p>` + ms.map(m => { const lv = limLevel(m);
       return `<button type="button" data-lim-act="pick" data-id="${m.id}" data-f="pick-${m.id}" aria-current="${m.id === LIM.m}"><span${m.on ? '' : ' class="off"'}>${limName(m)}</span>${limSug(m) ? `${limIc('spark')}<span class="vh">${L('has a suggestion', 'có gợi ý')}</span>` : ''}<span class="v ${lv}">${m.on ? limMk(lv) + (m.now == null ? '–' : limVal(m, m.now)) : L('Off', 'Tắt')}</span></button>` }).join('');
   }).join('');
@@ -5366,14 +5382,14 @@ function limDetail() {
   const field = k => `<label><span>${limMk(k)}${limLv(k)}</span><span class="lim-f"${LIM.err?.k === k ? ' data-err' : ''}><input inputmode="decimal" autocomplete="off" data-k="${k}" data-f="n-${k}" value="${esc(LIM.err?.k === k ? LIM.err.text : String(m[k]).replace('.', LANG === 'vi' ? ',' : '.'))}" aria-label="${limName(m)}, ${limLv(k)}"${LIM.err?.k === k ? ' aria-invalid="true" aria-describedby="limErr"' : ''}${m.on ? '' : ' disabled'}><span>${limUnit(m)}</span></span></label>`;
   return `<header><h2>${limName(m)}</h2>${moved ? `<button type="button" class="lim-ic" data-lim-act="default" data-id="${m.id}" data-f="default-${m.id}" title="${L('Back to', 'Về mặc định')} ${limShort(m, m.warn0)} / ${limShort(m, m.bad0)}" aria-label="${L('Back to the default', 'Về mặc định')}: ${limShort(m, m.warn0)} / ${limShort(m, m.bad0)}">${limIc('undo')}</button>` : ''}<button type="button" class="tgl" role="switch" aria-checked="${m.on}" data-lim-act="switch" data-id="${m.id}" data-f="switch" aria-label="${L('Warn about', 'Cảnh báo')}: ${limName(m)}"></button></header>
     <p class="lim-n">${m.now == null ? '–' : hlN(m.now) + (limUnit(m)[0] === '%' ? '' : ' ') + limUnit(m)}<small>${L('now', 'hiện tại')}</small></p>
-    <div class="lim-p${m.on ? '' : ' lim-dim'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L(`The worst of each day, ${n} days`, `Mức xấu nhất mỗi ngày, ${n} ngày`)}">${marks}</svg>${n ? '' : `<p class="none">${L('No full day of readings yet', 'Chưa có ngày nào đủ số đo')}</p>`}
+    <div class="lim-p${m.on ? '' : ' lim-dim'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L(`The worst of each day, ${n} days`, `Mức xấu nhất mỗi ngày, ${n} ngày`)}">${marks}</svg>${n ? '' : `<p class="none">${m.id === 'cpu.busy' ? L('No daily history is kept for the CPU', 'CPU không có lịch sử theo ngày') : L('No full day of readings yet', 'Chưa có ngày nào đủ số đo')}</p>`}
       ${s ? ['warn', 'bad'].map(k => `<div class="lim-gh" data-k="${k}" style="bottom:${at(s[k])}%"></div>`).join('') : ''}
       ${['bad', 'warn'].map(k => `<div ${slide(k)} data-at="${100 - at(m[k])}" style="top:${100 - at(m[k])}%"><span>${limShort(m, m[k])}</span></div>`).join('')}</div>
     <div class="lim-ax"><span>${L('30 days ago', '30 ngày trước')}</span><span>${L('Today', 'Hôm nay')}</span></div>
     <div class="lim-fs">${field('warn')}${field('bad')}<p>${!m.on ? L('No warnings for this', 'Không cảnh báo mục này') : !n ? '' : L(`With these limits: <b>${nW} of ${n} days</b>${nB ? `, ${nB} serious` : ''}`, `Với mức này: báo <b>${nW}/${n} ngày</b>${nB ? `, ${nB} ngày nghiêm trọng` : ''}`)}</p></div>
     ${LIM.err ? `<p class="lim-e" id="limErr" role="alert">${LIM.err.why}</p>` : ''}
     ${s ? `<div class="lim-s">${limIc('spark')}<p><b>${limShort(m, s.warn)} ${L('and', 'và')} ${limShort(m, s.bad)}</b> · ${L(`warns ${limDays(m, s.warn)} of ${n} days`, `báo ${limDays(m, s.warn)}/${n} ngày`)}<small>${limWhy(m)}</small></p>${limBtn('skip', L('Dismiss', 'Bỏ'), { id: m.id })}${limBtn('use', L('Use', 'Dùng'), { id: m.id })}</div>`
-      : `<div class="lim-q"><span>${L('Memory in use stays at 85% and 95%. SSD faults and battery service always warn.', 'Bộ nhớ đã dùng giữ 85% và 95%. SSD lỗi, pin cần bảo dưỡng thì luôn báo.')}</span>${LIM.data.measures.filter(x => x.warn !== x.warn0 || x.bad !== x.bad0).length > 1 ? `<button type="button" data-lim-act="defaults" data-f="defaults">${L('All back to default', 'Tất cả về mặc định')}</button>` : ''}</div>`}`;
+      : `<div class="lim-q"><span>${LIM_NOTE[m.id]?.() ?? L('SSD faults and battery service always warn.', 'SSD lỗi, pin cần bảo dưỡng thì luôn báo.')}</span>${LIM.data.measures.filter(x => x.warn !== x.warn0 || x.bad !== x.bad0).length > 1 ? `<button type="button" data-lim-act="defaults" data-f="defaults">${L('All back to default', 'Tất cả về mặc định')}</button>` : ''}</div>`}`;
 }
 function limPaint() {
   const box = $('#hlLim'), f = box.contains(document.activeElement) ? document.activeElement.dataset.f : null, sc = box.querySelector('.lim-l')?.scrollTop;
@@ -9080,14 +9096,14 @@ const M = {
   batt: {
     title: 'Battery charge', vi: L('Charge level', 'Mức pin'), dir: 'down', warn: 20, bad: 10, min: 0, max: 100, unit: '%',
     get: s => s.battery?.percent ?? null, fmt: v => v + '%',
-    level: v => { const b = SYS.last?.battery; if (b && b.onAC) return 'ok'; return v <= 10 ? 'bad' : v <= 20 ? 'warn' : 'ok' },
+    level: v => { const b = SYS.last?.battery; if (b && b.onAC) return 'ok'; return v <= M.batt.bad ? 'bad' : v <= M.batt.warn ? 'warn' : 'ok' },
     detail: s => { const b = s.battery, m = b.minutes; const hm = m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : '';
       return L(b.charging ? `charging${hm ? ' · full in ' + hm : ''}` : b.onAC ? 'plugged in' : `on battery${hm ? ' · ' + hm + ' left' : ''}`,
         b.charging ? `đang sạc${hm ? ' · đầy sau ' + hm : ''}` : b.onAC ? 'đang cắm sạc' : `dùng pin${hm ? ' · còn ' + hm : ''}`) },
     what: L('The current battery percentage. When the Mac is plugged in, a low charge is not a problem.', 'Phần trăm pin hiện có. Khi đang cắm sạc thì mức pin thấp không phải vấn đề.'),
     why: { ok: L('The battery has enough charge, or the Mac is plugged in.', 'Pin còn đủ dùng, hoặc máy đang cắm sạc.'),
-           warn: L('Battery below 20% and not plugged in: macOS will soon turn on Low Power Mode.', 'Pin dưới 20% và đang không cắm sạc: macOS sắp bật chế độ tiết kiệm.'),
-           bad: L('Battery below 10%: the Mac may shut down suddenly and unsaved data will be lost.', 'Pin dưới 10%: máy có thể tắt đột ngột, dữ liệu chưa lưu sẽ mất.') },
+           warn: L('The battery is getting low and the Mac is not plugged in.', 'Pin sắp hết mà máy đang không cắm sạc.'),
+           bad: L('The battery is almost empty: the Mac may shut down suddenly and unsaved data will be lost.', 'Pin gần cạn: máy có thể tắt đột ngột, dữ liệu chưa lưu sẽ mất.') },
     todo: { ok: L('Nothing to do.', 'Không cần làm gì.'), warn: L('Plug in when convenient.', 'Cắm sạc khi tiện.'), bad: L('Plug in now and save the work in progress.', 'Cắm sạc ngay và lưu công việc đang dở.') },
   },
   bhealth: {
@@ -9718,9 +9734,9 @@ window.setStats = s => {
     const [dk, dL] = worst(s, ['disk', 'smart']), du = levelOf('disk', s);
     disk.dataset.lv = dL; pill(disk.querySelector('[data-pill]'), dL, dk);
     disk.querySelector('[data-name]').textContent = d.name;
-    const db = disk.querySelector('[data-big]'); db.textContent = pct(d.percent); db.className = 'big mx ' + du;
+    const db = disk.querySelector('[data-big]'); db.textContent = pct(d.percent); db.className = 'big mx ' + (du === 'info' ? 'ok' : du);
     disk.querySelector('[data-note]').textContent = `${L('Free', 'Còn trống')} ${fmtB(d.free)} / ${fmtB(d.total)}`;
-    meter(disk.querySelector('.meter'), [[d.percent / 100, du === 'ok' ? 'var(--acc)' : LV_COLOR[du], `${L('Used', 'Đã dùng')} ${fmtB(d.total - d.free)}`]]);
+    meter(disk.querySelector('.meter'), [[d.percent / 100, du === 'ok' || du === 'info' ? 'var(--acc)' : LV_COLOR[du], `${L('Used', 'Đã dùng')} ${fmtB(d.total - d.free)}`]]);
     disk.querySelector('[data-tiles]').innerHTML =
       tile('disk', s, L('Free', 'Còn trống'), fmtB(d.free)) +
       (d.smart ? tile('smart', s, L('SMART health', 'Sức khoẻ SMART'), esc(SMART_VI[d.smart] || d.smart)) : '');
@@ -9733,9 +9749,9 @@ window.setStats = s => {
   if (b) {
     const [bk, bL] = worst(s, ['batt', 'bhealth', 'btemp']), bl = levelOf('batt', s);
     bat.dataset.lv = bL; pill(bat.querySelector('[data-pill]'), bL, bk);
-    const bb = bat.querySelector('[data-big]'); bb.textContent = b.percent + '%'; bb.className = 'big mx ' + bl;
+    const bb = bat.querySelector('[data-big]'); bb.textContent = b.percent + '%'; bb.className = 'big mx ' + (bl === 'info' ? 'ok' : bl);
     bat.querySelector('[data-note]').textContent = M.batt.detail(s);
-    meter(bat.querySelector('.meter'), [[b.percent / 100, bl === 'ok' ? 'var(--acc)' : LV_COLOR[bl]]]);
+    meter(bat.querySelector('.meter'), [[b.percent / 100, bl === 'ok' || bl === 'info' ? 'var(--acc)' : LV_COLOR[bl]]]);
     bat.querySelector('[data-tiles]').innerHTML =
       (b.health != null ? tile('bhealth', s, L('Health', 'Độ bền'), Math.round(b.health) + '%') : '') +
       (b.cycles != null ? `<button class="tile" data-m="bhealth"><small><span class="dot info"></span>${L('Charge cycles', 'Số lần sạc')}${qm}</small><b>${b.cycles}</b><em class="info" style="color:var(--mute)">${L('cycles', 'lần sạc')}</em></button>` : '') +

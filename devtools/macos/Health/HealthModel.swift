@@ -18,6 +18,8 @@ struct HealthSample: Codable, Equatable {
     var compressions: Double            // pages compressed since boot
     var memFreePercent: Int?            // what `memory_pressure` prints as "System-wide memory free percentage"
     var ramTotal: Double
+    var memUsedPercent: Double?         // as the menu bar shows it; nil in readings from before 1.31
+    var diskUsedPercent: Double?        // of the startup disk, free space as Finder counts it; nil in the same readings
     var topRAM: [Proc] = []
     var topWrite: [Proc] = []           // by bytes written since the previous reading, not since the process started
     var skippedProcs = 0                // processes of other users (root…) that rusage cannot read without sudo
@@ -89,6 +91,11 @@ struct HealthThresholds: Codable, Equatable {
     var batteryTempSeriousC = 45.0
     var chargeAboveSeriousPercent = 95
     var uptimeSeriousDays = 14
+    // What is in use right now. The defaults are those of LiveLimits (Stats/Trend.swift), which every colour reads.
+    var memoryUsedPercent = Int(LiveLimits.standard.memory.warn), memoryUsedSeriousPercent = Int(LiveLimits.standard.memory.bad)
+    var diskUsedPercent = Int(LiveLimits.standard.disk.warn), diskUsedSeriousPercent = Int(LiveLimits.standard.disk.bad)
+    var cpuPercent = Int(LiveLimits.standard.cpu.warn), cpuSeriousPercent = Int(LiveLimits.standard.cpu.bad)
+    var batteryLowPercent = Int(LiveLimits.standard.battery.warn), batteryLowSeriousPercent = Int(LiveLimits.standard.battery.bad)
     /// Measures that do not warn, by HealthMeasure.
     var off: [String] = []
     /// The same alert is not repeated within this many hours while it stays on.
@@ -110,6 +117,10 @@ struct HealthThresholds: Codable, Equatable {
         v(.ssdWriteSeriousGBPerDay, &ssdWriteSeriousGBPerDay); v(.ssdWearSeriousPercentPerWeek, &ssdWearSeriousPercentPerWeek)
         v(.batteryCapacitySeriousPercent, &batteryCapacitySeriousPercent); v(.batteryTempSeriousC, &batteryTempSeriousC)
         v(.chargeAboveSeriousPercent, &chargeAboveSeriousPercent); v(.uptimeSeriousDays, &uptimeSeriousDays); v(.off, &off)
+        v(.memoryUsedPercent, &memoryUsedPercent); v(.memoryUsedSeriousPercent, &memoryUsedSeriousPercent)
+        v(.diskUsedPercent, &diskUsedPercent); v(.diskUsedSeriousPercent, &diskUsedSeriousPercent)
+        v(.cpuPercent, &cpuPercent); v(.cpuSeriousPercent, &cpuSeriousPercent)
+        v(.batteryLowPercent, &batteryLowPercent); v(.batteryLowSeriousPercent, &batteryLowSeriousPercent)
         mend()
     }
 }

@@ -38,12 +38,15 @@ test('the scale holds the days, both limits and a suggestion, within what can be
   assert.deepEqual(call('limScale', cap), [50, 100]);
 });
 test('Health and System give the same verdict, whatever the limits are', () => {
-  const T = { swapUsedGB: 12, swapUsedSeriousGB: 20, batteryTempC: 38, batteryTempSeriousC: 43, batteryCapacityPercent: 85, batteryCapacitySeriousPercent: 75, off: [] };
-  const code = t => `const M = { swap: { dir: 'up', max: 20, get: s => s }, btemp: { dir: 'up', max: 55, get: s => s }, bhealth: { dir: 'down', min: 50, get: s => s } };
+  const T = { swapUsedGB: 12, swapUsedSeriousGB: 20, batteryTempC: 38, batteryTempSeriousC: 43, batteryCapacityPercent: 85, batteryCapacitySeriousPercent: 75, memoryUsedPercent: 70, memoryUsedSeriousPercent: 80, diskUsedPercent: 75, diskUsedSeriousPercent: 85, batteryLowPercent: 38, batteryLowSeriousPercent: 12, off: [] };
+  const code = t => `const M = { swap: { dir: 'up', max: 20, get: s => s }, btemp: { dir: 'up', max: 55, get: s => s }, bhealth: { dir: 'down', min: 50, get: s => s }, mem: { dir: 'up', max: 100, get: s => s }, disk: { dir: 'up', max: 100, get: s => s }, batt: { dir: 'down', min: 0, get: s => s } };
     ${cut('const HL_LIMITS = ', 'healthBridge()?.postMessage')} ${cut('function levelOf(', '/* Memory has one verdict')}
     const t = ${JSON.stringify(t)}; hlShare(t);
     return JSON.stringify(Object.entries(HL_SHARED).flatMap(([k, id]) => [8, 12, 12.1, 20, 20.1, 38, 38.1, 43.5, 70, 75, 80, 85, 90].map(v => [k, v, levelOf(k, v), hlLevel(t, id, v)])))`;
   for (const t of [T, { ...T, off: ['swap.used', 'bat.temp'] }]) for (const [k, v, sys, health] of run(code(t))) assert.equal(sys, health, `${k} ${v}`);
+  // What is in use right now counts from the limit itself.
+  const at = Object.fromEntries(run(code(T)).map(([k, v, l]) => [k + v, l]));
+  assert.deepEqual(['mem70', 'mem80', 'disk75', 'disk85', 'batt38', 'batt12', 'swap12'].map(k => at[k]), ['warn', 'bad', 'warn', 'bad', 'warn', 'bad', 'ok']);
   assert.deepEqual(run(code({ ...T, off: ['swap.used'] })).filter(r => r[0] === 'swap').map(r => r[2]), Array(13).fill('info'));
 });
 test('the page knows every measure the app has, and its keys in the file', () => {
@@ -51,7 +54,16 @@ test('the page knows every measure the app has, and its keys in the file', () =>
   const ids = [...cut('const LIM_N = {', '\n};').matchAll(/(?:'([a-z.]+)'|(uptime)): \[/g)].map(m => m[1] || m[2]);
   const cases = swift.slice(swift.indexOf('enum HealthMeasure'), swift.indexOf('/// Limits that make sense')), raw = [...cases.matchAll(/"([a-z]+\.[a-z]+)"/g)].map(m => m[1]).concat('uptime');
   assert.deepEqual(ids.sort(), raw.sort());
-  for (const [, k] of cut('const HL_LIMITS = ', '};').matchAll(/'([a-zA-Z]+)'(?=[,\]])/g)) assert.match(model, new RegExp(`var ${k} = `), k);
+  for (const [, k] of cut('const HL_LIMITS = ', '};').matchAll(/'([a-zA-Z]+)'(?=[,\]])/g)) assert.match(model, new RegExp(`(?:var |, )${k} = `), k);
+});
+test('memory, disk, CPU and battery: from 0 to 100%, from the limit itself, and said to be colours only', () => {
+  const m = { id: 'mem.used', warn: 85, bad: 95, min: 10, max: 100, step: 1, whole: true, atLeast: true, on: true, days: [] }, low = { ...m, id: 'bat.low', warn: 20, bad: 10, min: 1, max: 80, lower: true };
+  assert.deepEqual(call('limScale', m), [0, 100]); assert.deepEqual(call('limScale', low), [0, 100]);
+  assert.deepEqual([84, 85, 95].map(now => call('limLevel', { ...m, now })), ['ok', 'warn', 'bad']);
+  assert.deepEqual([21, 20, 10].map(now => call('limLevel', { ...low, now })), ['ok', 'warn', 'bad']);
+  assert.equal(call('limMove', low, 'bad', 40), 19);
+  const live = read('macos/Health/HealthLimits.swift').match(/var live: Bool \{ \[(.*?)\]/)[1].split(',').length;
+  assert.equal(cut('const LIM_NOTE = {', '\n};').match(/^  '/gm).length, live);
 });
 test('nothing is used or sent by itself', () => {
   assert.equal(page.match(/suggest: how/g).length, 1);

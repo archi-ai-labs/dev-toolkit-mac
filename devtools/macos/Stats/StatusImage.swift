@@ -17,7 +17,7 @@ enum StatusImage {
         var badge: NowBadge?
         /// Bytes a second, and bytes left on the disk.
         var down: Double?, up: Double?, free: Double?, full: Double?
-        var diskLevel: Level { Level.of(full, Level.disk) }
+        var diskLevel: Level { LiveLimits.now.disk.level(full) }
     }
 
     static let height: CGFloat = 18

@@ -412,6 +412,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         // Replace navigator.clipboard with a native bridge (file:// pages have limited clipboard access in WebKit).
         ucc = WKUserContentController()
         ucc.addScriptMessageHandler(clip, contentWorld: .page, name: "clip")
+        HealthStore.refreshLive()
+        HealthBridge.onLimits = { [weak self] in self?.takeLimits() }
         langBridge.onPick = { [weak self] in self?.setLanguage($0) }
         ucc.add(langBridge, name: "lang")
         cfgBridge.onMessage = { [weak self] in self?.handleCfg($0) ?? ["ok": false] }
@@ -1179,7 +1181,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if ProcessInfo.processInfo.systemUptime - lastSampleTime > statsInterval { sampleNetAndDisk() }
     }
 
+    /// Health › Limits changed, on the page or by hand in the file: every colour follows at once, on the page too.
+    func takeLimits() {
+        guard HealthStore.refreshLive() else { return }
+        updateStatusImage()
+        dashboard.needsDisplay = true
+        buddy.company?.limitsChanged()
+        feedBuddy()
+        guard loaded, let json = jsLiteral([HealthBridge.json(HealthStore.loadThresholds())]) else { return }
+        web.evaluateJavaScript("window.hlShare && hlShare(\(json)[0])")
+    }
+
     func refreshStats() {
+        takeLimits()
         if let now = Sampler.cpuTicks() {
             if let last = lastTicks, let usage = CPUUsage.between(last, now) {
                 cpu = usage

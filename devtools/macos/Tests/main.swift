@@ -73,6 +73,11 @@ check(Level.cpu(queue: nil, celsius: nil, thermal: 0) == .normal && Level.gpu(ce
 check((0...3).contains(Sampler.thermal()) && (Sampler.queue() ?? -1) >= 0, "both are read on this Mac")
 for (used, want) in [(84.9, Level.normal), (85, .warm), (94.9, .warm), (95, .hot)] { check(Level.memory(used: used, pressure: 1) == want && Level.memory(used: used, pressure: nil) == want, "memory at \(used)%") }
 check(Level.memory(used: 60, pressure: 2) == .warm && Level.memory(used: 90, pressure: 4) == .hot && Level.memory(used: 96, pressure: 2) == .hot, "macOS may warn earlier; the worse of the two counts")
+LiveLimits.now.memory = .init(warn: 70, bad: 80)
+check([69.9, 70, 80].map { Level.memory(used: $0, pressure: 1) } == [.normal, .warm, .hot], "a limit of one's own")
+LiveLimits.now.memory.on = false
+check(Level.memory(used: 99, pressure: 1) == .normal && Level.memory(used: 99, pressure: 2) == .warm, "switched off: only macOS's word is left")
+LiveLimits.now = .standard
 check(Level.memory(used: nil, pressure: nil) == .normal, "nothing read: no verdict")
 
 // Which apps use the processor and the graphics chip

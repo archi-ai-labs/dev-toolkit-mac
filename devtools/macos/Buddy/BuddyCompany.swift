@@ -85,6 +85,9 @@ import SwiftUI
         speak()
     }
 
+    /// Other limits were set (Health › Limits): what is past them now shows, or goes, without the usual wait.
+    func limitsChanged() { watch.jump(InfoAlarm.items(reading), at: ProcessInfo.processInfo.systemUptime) }
+
     /// The Health tab's own alerts, from the readings its agent stored. Every 15 minutes, as often as that agent measures.
     private func checkHealth(_ now: Double) {
         guard BuddySettings.news, BuddySettings.topics.contains(.health), now - checkedHealth >= 900 else { return }
@@ -115,7 +118,9 @@ import SwiftUI
         guard info || focusUntil != nil || hush != nil else { strip?.close(); strip = nil; rows = []; shownFocus = nil; shownHush = nil; return place() }
         // VoiceOver has no pointer to rest on it: everything is there from the start.
         let wide = look == .bar && info && (over || NSWorkspace.shared.isVoiceOverEnabled)
-        var now = info ? InfoRow.rows(wide ? BuddySettings.infoItems : items, reading, now: Date()) : []
+        var known = reading
+        if look != .card { known.beat = [] }   // drawn there alone: elsewhere it would only redraw the strip
+        var now = info ? InfoRow.rows(wide ? BuddySettings.infoItems : items, known, now: Date()) : []
         if look == .bar { now = wide ? InfoRow.whole(now) : InfoRow.brief(now, on: watch.on) }
         guard now != rows || wide != shownWide || look != style || strip == nil || focusUntil != shownFocus || hush != shownHush else { return }
         rows = now; style = look; shownWide = wide; shownFocus = focusUntil; shownHush = hush
@@ -215,9 +220,7 @@ import SwiftUI
     func now() -> BuddyReading {
         var r = reading
         if r.battery == nil, let b = BatterySampler.read() { r.battery = b.percent; r.onAC = b.onAC }
-        if r.diskFree == nil, let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage {
-            r.diskFree = Double(v)
-        }
+        if r.diskFree == nil, let d = SystemSampler.disk() { r.diskFree = Double(d.free); r.diskTotal = Double(d.total) }
         return r
     }
 

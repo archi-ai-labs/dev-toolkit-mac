@@ -95,6 +95,11 @@ check(Level.quota(used: 100, exhaustMs: 0, known: true, elapsed: 0.99) == .hot &
 check(Level.quota(used: 80, exhaustMs: nil, known: false, elapsed: nil) == .warm && Level.quota(used: 79, exhaustMs: nil, known: false, elapsed: 0.01) == .normal, "pace unknown: the percent decides")
 check(Level.quota(used: nil, exhaustMs: 1, known: true, elapsed: 0.5) == .normal && NowBadge().weekLevel == .normal, "nothing read: no verdict")
 for (v, want) in [(79.9, Level.normal), (80, .warm), (90, .hot)] { check(StatusImage.Reading(full: v).diskLevel == want, "disk at \(v)") }
+LiveLimits.now.disk = .init(warn: 60, bad: 64)
+check(StatusImage.Reading(full: 65).diskLevel == .hot && !StatusImage.make(Look([.disk]), full).isTemplate, "the disk follows the limits a person set")
+LiveLimits.now.disk.on = false
+check(StatusImage.Reading(full: 99).diskLevel == .normal, "and stays plain when they are off")
+LiveLimits.now = .standard
 
 /// `full` with the levels of CPU, RAM, disk and Claude set one by one, and the week at `at`.
 func state(_ cpu: Level = .normal, _ ram: Level = .normal, disk: Level = .normal, claude: Level = .normal, at: Double? = nil, used: Double = 41) -> StatusImage.Reading {

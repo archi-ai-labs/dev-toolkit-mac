@@ -140,7 +140,7 @@ struct InfoStrip: View {
         HStack(spacing: 3) {
             if r.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(Tone.alarm(r.urgent)).pulse(r) }
             Text(r.value).fontWeight(.semibold)
-            if let t = r.trouble { Text(t.word).fontWeight(.medium) }
+            if let t = r.trouble, !(style == .card && r.item == .cpu) { Text(t.word).fontWeight(.medium) }
         }
         .foregroundStyle(r.tone == .warn ? Tone.alarmText(r.urgent) : r.tone == .dim ? Tone.quiet : Tone.ink)
     }
@@ -174,19 +174,25 @@ struct InfoStrip: View {
                             value(r)
                             if let more = r.more { Text(more).foregroundStyle(Tone.quiet) }
                         }
-                        if r.share != nil { Meter(row: r) }
-                        if let t = r.trouble {
+                        switch r.item {
+                        case .cpu: CPUBeat(row: r)
+                        case .ram, .disk, .battery: if r.share != nil { Blocks(row: r) }
+                        default: if r.share != nil { Meter(row: r) }
+                        }
+                        if let t = shown(r) {
                             Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).lineLimit(2)
                                 .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .padding(.horizontal, 10).padding(.vertical, r.trouble == nil ? 0 : 4).frame(minHeight: 26)
+                    .padding(.horizontal, 10).padding(.vertical, shown(r) == nil ? 0 : 4).padding(.bottom, shown(r) != nil ? 0 : r.item == .cpu ? 4 : r.share != nil ? 2 : 0).frame(minHeight: 26)
                     .background { if r.tone == .warn { Tone.alarm(r.urgent).opacity(0.2).pulse(r) } }
                 }
             }
         }
-        .lineLimit(1).padding(.vertical, 4).frame(width: rows.contains { $0.more != nil || $0.trouble != nil } ? 244 : 176)
+        .lineLimit(1).padding(.vertical, 4).frame(width: rows.contains { $0.more != nil || shown($0) != nil } ? 246 : 174)
     }
+    /// What a row of the table says is wrong. A busy CPU says nothing: its beat has the colour, VoiceOver and the tooltip the words.
+    private func shown(_ r: InfoRow) -> InfoAlarm.Trouble? { r.item == .cpu ? nil : r.trouble }
 
     private var big: some View {
         VStack(spacing: 0) {
@@ -199,7 +205,7 @@ struct InfoStrip: View {
                         }
                         .foregroundStyle(first.tone == .warn ? Tone.alarmText(first.urgent) : first.tone == .dim ? Tone.quiet : Tone.ink)
                         Text(first.trouble.map { "\(first.label) · \($0.word)" } ?? first.label).font(.system(size: 11)).foregroundStyle(first.tone == .warn ? Tone.alarmText(first.urgent) : Tone.quiet)
-                        if let t = first.trouble { Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).multilineTextAlignment(.center).frame(width: 150) }
+                        if first.item != .cpu, let t = first.trouble { Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).multilineTextAlignment(.center).frame(width: 150) }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 6)
                 }
@@ -290,6 +296,46 @@ private struct Meter: View {
             if let s = row.share, s > 0 { bar.fill(part(s), with: .color(fill)) }
         }
         .frame(height: 9).opacity(dim ? 0.5 : 1).accessibilityHidden(true)
+    }
+}
+
+/// The processor's last readings as a thin line, newest at the right, on a scale that is always 0 to 100%: a quiet Mac is a
+/// quiet line. Past the person's limits it is amber or red, and that is all. Nothing here moves by itself: it is drawn again
+/// only when a new reading comes in. Without readings there is only the ground line.
+private struct CPUBeat: View {
+    var row: InfoRow
+    var body: some View {
+        let ink = row.level == .normal ? Tone.machine : Tone.alarm(row.level == .hot), ground = Tone.ink.opacity(0.15)
+        Canvas { c, size in
+            c.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(ground))
+            let step: CGFloat = 4, line: CGFloat = 1.5, v = row.beat.suffix(Int(size.width / step) + 1)
+            guard v.count > 1 else { return }
+            var p = Path(), x = size.width - step * CGFloat(v.count - 1)
+            for (i, s) in v.enumerated() {
+                // The lower edge of a level stretch lies on a whole point, so it is sharp on a plain screen too.
+                let base = size.height - 1, at = CGPoint(x: x, y: (base - (base - line) * min(max(s, 0), 1)).rounded() - line / 2)
+                if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
+                x += step
+            }
+            c.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: line, lineCap: .butt, lineJoin: .round))
+        }
+        .frame(height: 16).opacity(row.tone == .dim ? 0.5 : 1).accessibilityHidden(true)
+    }
+}
+
+/// How full something of this Mac is: twelve separate blocks, so that it never looks like Claude's bar. All on whole points:
+/// the table is 154 or 226 points wide inside, which is twelve blocks and the gaps of 2 between them.
+private struct Blocks: View {
+    var row: InfoRow
+    var body: some View {
+        let ink = row.level == .normal ? Tone.machine : Tone.alarm(row.level == .hot), empty = Tone.ink.opacity(0.15), count = InfoRow.blocks, lit = InfoRow.lit(row.share ?? 0)
+        Canvas { c, size in
+            let gap: CGFloat = 2, pitch = ((size.width + gap) / CGFloat(count)).rounded(.down)
+            for i in 0..<count {
+                c.fill(Path(roundedRect: CGRect(x: CGFloat(i) * pitch, y: 2, width: pitch - gap, height: 5), cornerRadius: 1), with: .color(i < lit ? ink : empty))
+            }
+        }
+        .frame(height: 9).opacity(row.tone == .dim ? 0.5 : 1).accessibilityHidden(true)
     }
 }
 
