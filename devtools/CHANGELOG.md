@@ -46,8 +46,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The YouTube summary also works with an AI tool signed in on this Mac (Claude Code, Codex and others).
 - The buddy's strip warns about the disk by percent used, 80% and 90%, as the System page does, not at 10 GB and 2 GB free: on
   a large disk that is earlier than before. A low battery is red from 10%, not 5%.
-- The buddy's strip warns more softly: the amber and red of the menu bar, three breaths and then still. A busy CPU says
-  so in words and keeps its colour.
+- The buddy's strip warns more softly: the amber and red of the menu bar, three breaths and then still. A warning is a sign and
+  a colour beside the number, with no sentence under it, so the small table never changes size. What is wrong and what to do
+  are in the tooltip and for VoiceOver.
 
 ## [1.30.0] — 2026-12-24
 

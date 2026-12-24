@@ -136,11 +136,12 @@ struct InfoStrip: View {
             + (r.next.map { L(", heading for \($0) at the reset", ", dự đoán \($0) lúc hết tuần") } ?? "") + (r.ends.map { ", " + $0 } ?? "")
     }
 
+    /// A warning is a sign and a colour and never adds words or a line, so the table keeps its size; the tooltip and VoiceOver
+    /// say what is wrong and what to do.
     private func value(_ r: InfoRow) -> some View {
         HStack(spacing: 3) {
             if r.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(Tone.alarm(r.urgent)).pulse(r) }
             Text(r.value).fontWeight(.semibold)
-            if let t = r.trouble, !(style == .card && r.item == .cpu) { Text(t.word).fontWeight(.medium) }
         }
         .foregroundStyle(r.tone == .warn ? Tone.alarmText(r.urgent) : r.tone == .dim ? Tone.quiet : Tone.ink)
     }
@@ -164,14 +165,14 @@ struct InfoStrip: View {
     }
 
     @ViewBuilder private var card: some View {
-        if draw == .columns { columns } else { table(rows).lineLimit(1).padding(.vertical, 4).frame(width: rows.contains { $0.more != nil || shown($0) != nil } ? 246 : 174) }
+        if draw == .columns { columns } else { table(rows).lineLimit(1).padding(.vertical, 4).frame(width: rows.contains { $0.more != nil } ? 246 : 174) }
     }
 
-    /// This Mac's numbers as upright columns side by side, each with its number and name under it; what is wrong in words
-    /// under them all, then Claude's row and the rest as in the table.
+    /// This Mac's numbers as upright columns side by side, each with its number and name under it, then
+    /// Claude's row and the rest as in the table.
     private var columns: some View {
-        let (up, rest) = InfoRow.columns(rows), bad = up.filter { shown($0) != nil }
-        let width: CGFloat = up.count > 3 || !bad.isEmpty || rest.contains { $0.more != nil || shown($0) != nil } ? 246 : 174
+        let (up, rest) = InfoRow.columns(rows)
+        let width: CGFloat = up.count > 3 || rest.contains { $0.more != nil } ? 246 : 174
         // Even whole widths, so that every column stands on whole points.
         let each = up.isEmpty ? 0 : ((width - 20) / CGFloat(up.count) / 2).rounded(.down) * 2
         return VStack(spacing: 0) {
@@ -188,18 +189,8 @@ struct InfoStrip: View {
                         }
                     }
                 }
-                .padding(.top, 6).padding(.bottom, bad.isEmpty && rest.isEmpty ? 2 : 6)
-                ForEach(bad) { r in
-                    button(r) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("\(r.label) · \(shown(r)!.word)").fontWeight(.medium).foregroundStyle(Tone.alarmText(r.urgent))
-                            Text(shown(r)!.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.vertical, 4)
-                        .background { Tone.alarm(r.urgent).opacity(0.2).pulse(r) }
-                    }
-                }
-                if !rest.isEmpty { Tone.line.frame(height: 1).padding(.horizontal, bad.isEmpty ? 10 : 0).padding(.bottom, 3) }
+                .padding(.top, 6).padding(.bottom, rest.isEmpty ? 2 : 6)
+                if !rest.isEmpty { Tone.line.frame(height: 1).padding(.horizontal, 10).padding(.bottom, 3) }
             }
             table(rest)
         }
@@ -227,20 +218,13 @@ struct InfoStrip: View {
                         case .ram, .disk, .battery: if r.share != nil { if draw == .blocks { Blocks(row: r) } else { Meter(row: r) } }
                         default: if r.share != nil { Meter(row: r, levelled: r.item == .cpu) }
                         }
-                        if let t = shown(r) {
-                            Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).lineLimit(2)
-                                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                        }
                     }
-                    .padding(.horizontal, 10).padding(.vertical, shown(r) == nil ? 0 : 4).padding(.bottom, shown(r) != nil ? 0 : r.item == .cpu && draw == .blocks ? 4 : r.share != nil ? 2 : 0).frame(minHeight: 26)
+                    .padding(.horizontal, 10).padding(.bottom, r.item == .cpu && draw == .blocks ? 4 : r.share != nil ? 2 : 0).frame(minHeight: 26)
                     .background { if r.tone == .warn { Tone.alarm(r.urgent).opacity(0.2).pulse(r) } }
                 }
             }
         }
     }
-    /// What a row of the table says is wrong. A busy CPU says nothing: its beat has the colour, VoiceOver and the tooltip the words.
-    private func shown(_ r: InfoRow) -> InfoAlarm.Trouble? { r.item == .cpu ? nil : r.trouble }
-
     private var big: some View {
         VStack(spacing: 0) {
             if let first = rows.first {
@@ -251,8 +235,7 @@ struct InfoStrip: View {
                             Text(first.value).font(.system(size: 26, weight: .semibold))
                         }
                         .foregroundStyle(first.tone == .warn ? Tone.alarmText(first.urgent) : first.tone == .dim ? Tone.quiet : Tone.ink)
-                        Text(first.trouble.map { "\(first.label) · \($0.word)" } ?? first.label).font(.system(size: 11)).foregroundStyle(first.tone == .warn ? Tone.alarmText(first.urgent) : Tone.quiet)
-                        if first.item != .cpu, let t = first.trouble { Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).multilineTextAlignment(.center).frame(width: 150) }
+                        Text(first.label).font(.system(size: 11)).foregroundStyle(first.tone == .warn ? Tone.alarmText(first.urgent) : Tone.quiet)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 6)
                 }
