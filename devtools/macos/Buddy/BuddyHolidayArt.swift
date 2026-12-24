@@ -13,6 +13,8 @@ enum HolidayArt: Hashable {
     /// What was in the box.
     case globe, ginger, teddy, cocoa, mini(BuddyLook)
     case tree, bulb(Int, lit: Bool), star
+    /// New Year: a firework fully open, its flash, the stick that throws sparks, the big number counting down, the year's digits.
+    case bloom(Int), flash, sparkler, count(Int), digit(Int)
 
     /// What the present holds: five things in turn, the last a tiny copy of the buddy itself.
     static func present(_ i: Int, _ look: BuddyLook) -> HolidayArt { [.globe, .teddy, .cocoa, .mini(look), .ginger][((i % 5) + 5) % 5] }
@@ -20,7 +22,7 @@ enum HolidayArt: Hashable {
     /// Looks one way, so it is flipped when the scene is.
     var mirrors: Bool { switch self { case .ribbon: true; default: false } }
     /// Light has no shadow.
-    private var shadow: Bool { switch self { case .glow, .rays, .ground, .bulb, .twinkle: false; default: true } }
+    private var shadow: Bool { switch self { case .glow, .rays, .ground, .bulb, .twinkle, .bloom, .flash: false; default: true } }
 
     /// The room it needs around its anchor, in canvas units, y down.
     var box: CGRect {
@@ -40,6 +42,11 @@ enum HolidayArt: Hashable {
         case .tree: CGRect(x: -40, y: -104, width: 80, height: 110)
         case .bulb: CGRect(x: -11, y: -11, width: 22, height: 22)
         case .star: CGRect(x: -17, y: -17, width: 34, height: 34)
+        case .bloom: CGRect(x: -41, y: -41, width: 82, height: 82)
+        case .flash: CGRect(x: -30, y: -30, width: 60, height: 60)
+        case .sparkler: CGRect(x: -6, y: -40, width: 12, height: 52)
+        case .count: CGRect(x: -36, y: -44, width: 72, height: 88)
+        case .digit: CGRect(x: -16, y: -40, width: 32, height: 46)
         }
     }
 
@@ -67,6 +74,9 @@ enum HolidayArt: Hashable {
     static let bulbs: [CGPoint] = [(-20, -27), (-3, -22), (17, -29), (-12, -47), (9, -45), (-5, -65), (7, -70)].map { CGPoint(x: $0.0, y: $0.1) }
     static let treeTop: CGFloat = 92
     private static let bulbColours = [0xFFC93C, 0xFF6B6B, 0x6CC5FF, 0xFF9DE0]
+    /// From the hand to where a sparkler burns.
+    static let sparklerTip: CGFloat = 33
+    private static let fires: [(Int, Int, Int)] = [(0xFFB020, 0xE8590C, 0xFFE9A8), (0xFF6FA5, 0xC2255C, 0xFFD6E5), (0x4CC2FF, 0x1C6DD0, 0xD3F1FF), (0x5FD98B, 0x1E8E5A, 0xDDFBD2)]
     static let glints = [0xFFD24A, 0xFFF1B8, 0xFFA94D]
 
     private func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
@@ -296,6 +306,44 @@ enum HolidayArt: Hashable {
             let s = Self.fivePoints(14, 6.4)
             pen.fade(s, hue(0xFFE88A), hue(0xF5A623)); edge(pen, s, hue(0xC97A10, 0.75), 1)
             pen.fill(Self.fivePoints(6.5, 3), hue(0xFFF7D1, 0.9))
+
+        case .bloom(let i):
+            // Two rings of streaks, thin at the heart and round at the tip, with a spark beyond every other one.
+            let k = Self.fires[i % 4]
+            func ring(_ n: Int, _ from: CGFloat, _ to: CGFloat, _ width: CGFloat, _ off: CGFloat, _ low: CGColor, _ high: CGColor) {
+                for j in 0..<n { pen.turned(CGFloat(j) / CGFloat(n) * 360 + off, around: 0, 0) {
+                    let long = to * (j % 2 == 0 ? 1 : 0.86)
+                    pen.fade(BuddyPen.stroke(p(0, -long), p(0, -long * 0.8), p(0, -from * 1.6), p(0, -from), (width, width * 0.72, 0.5)), high, low, lean: 0)
+                } }
+            }
+            ring(16, 11, 33, 3.4, 0, hue(k.1, 0.12), hue(k.1)); ring(16, 13, 32.4, 2, 0, hue(k.0, 0.3), hue(k.0))
+            ring(10, 5, 18, 2.6, 18, hue(k.0, 0.1), hue(k.0))
+            for j in 0..<16 { let a = CGFloat(j) / 16 * 2 * .pi - .pi / 2, r: CGFloat = j % 2 == 0 ? 32.4 : 27.8; pen.fill(BuddyPen.oval(cos(a) * r, sin(a) * r, 1.25, 1.25), hue(k.2)) }
+            for j in 0..<8 { let a = (CGFloat(j) + 0.5) / 8 * 2 * .pi - .pi / 2; c.saveGState(); c.translateBy(x: cos(a) * 36.5, y: sin(a) * 36.5); pen.fill(Self.spark(3.4), hue(k.0)); c.restoreGState() }
+        case .flash:
+            pen.glow(0, 0, 29, hue(0xFFC94D, 0.7)); pen.glow(0, 0, 12, hue(0xFFFBEA, 0.95))
+        case .sparkler:
+            pen.fill(BuddyPen.stroke(p(0, 9), p(0, 2), p(0, -4), p(0, -14), (2.2, 2.2, 2)), hue(0x8D95A5))
+            pen.fade(BuddyPen.stroke(p(0, -10), p(0, -18), p(0, -26), p(0, -33), (3.6, 4, 3.2)), hue(0xFFC857), hue(0x6D6470), lean: 0)
+        case .count(let n): number(pen, n, 74, middle: true, hue(0xFF8A5C), hue(0xD6336C), hue(0x8E1F4B))
+        case .digit(let n): number(pen, n, 37, middle: false, hue(0xFFE48A), hue(0xF08C00), hue(0xA85B00))
+        }
+    }
+    /// A plump number with a light upper edge. `middle`: around its anchor, else standing on it.
+    private func number(_ pen: BuddyPen, _ n: Int, _ size: CGFloat, middle: Bool, _ top: CGColor, _ bottom: CGColor, _ line: CGColor) {
+        let base = NSFont.systemFont(ofSize: size, weight: .black), font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+        var ch = Array(String(n % 10).utf16), glyph: [CGGlyph] = [0]
+        guard CTFontGetGlyphsForCharacters(font, &ch, &glyph, 1), let raw = CTFontCreatePathForGlyph(font, glyph[0], nil) else { return }
+        let b = raw.boundingBoxOfPath
+        var t = CGAffineTransform(scaleX: 1, y: -1).translatedBy(x: -b.midX, y: middle ? -b.midY : -b.minY)
+        guard let path = raw.copy(using: &t) else { return }
+        edge(pen, path, line, size * 0.075); edge(pen, path, hue(0xFFFFFF), size * 0.03)
+        pen.fade(path, top, bottom, lean: 0.1)
+        pen.inside(path) {
+            // Light along its upper left edges: the shape itself, pushed down and right, covers the rest.
+            var shift = CGAffineTransform(translationX: size * 0.035, y: size * 0.045)
+            guard let lower = path.copy(using: &shift) else { return }
+            pen.fill(path.subtracting(lower), hue(0xFFFFFF, 0.6))
         }
     }
 }

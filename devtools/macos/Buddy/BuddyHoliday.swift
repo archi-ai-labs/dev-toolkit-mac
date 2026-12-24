@@ -8,17 +8,20 @@ import Foundation
 enum HolidayScene: String, CaseIterable {
     /// Christmas: a present to open; a small tree in the snow.
     case gift, snow
+    /// New Year: three, two, one, and fireworks over the new year's number.
+    case countdown
 
     var name: String {
         switch self {
         case .gift: L("Christmas: opening a present", "Giáng sinh: mở hộp quà")
         case .snow: L("Christmas: a tree in the snow", "Giáng sinh: cây thông và tuyết")
+        case .countdown: L("New Year: countdown and fireworks", "Năm mới: đếm ngược và pháo hoa")
         }
     }
     /// Seconds from the first thing that shows until everything is gone.
-    var length: Double { switch self { case .gift: 10; case .snow: 10 } }
+    var length: Double { 10 }
     /// The moment that tells the whole story: the one picture shown with Reduce Motion.
-    var still: Double { switch self { case .gift: 7.6; case .snow: 5.4 } }
+    var still: Double { switch self { case .gift: 7.6; case .snow: 5.4; case .countdown: 5.0 } }
     /// How long that picture stays.
     static let stillFor = 5.0
 }
@@ -34,9 +37,12 @@ enum HolidaySeason {
     static func scenes(_ day: BuddyDay) -> [HolidayScene] {
         switch day {
         case .christmas: [.gift, .snow]
-        case .newYear, .tet, .midAutumn: []
+        case .newYear: [.countdown]
+        case .tet, .midAutumn: []
         }
     }
+    /// The year a countdown leads to: the one whose first day is nearest.
+    static func year(_ date: Date) -> Int { calendar.component(.year, from: date.addingTimeInterval(183 * 86_400)) }
     static var calendar: Calendar {
         var g = Calendar(identifier: .gregorian)
         g.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? .current
@@ -44,8 +50,8 @@ enum HolidaySeason {
     }
 }
 
-/// When scenes play: the first a few minutes after the buddy is up that day, then hours apart, a few a day at most. A scene
-/// that has to wait (you type, a call, the chat) waits; it does not pile up. Kept across restarts.
+/// When scenes play: the first a few minutes after the buddy is up that day (New Year's at midnight itself, if the Mac is
+/// awake), then hours apart, a few a day at most. A scene that has to wait (you type, a call, the chat) waits; it does not pile up. Kept across restarts.
 struct HolidayPlan: Equatable, Codable {
     private(set) var day = 0
     private(set) var shown = 0
@@ -62,7 +68,7 @@ struct HolidayPlan: Equatable, Codable {
         guard let season, Self.hours(season).contains(hour) else { return nil }
         let scenes = HolidaySeason.scenes(season)
         guard !scenes.isEmpty else { return nil }
-        if day != self.day { self.day = day; shown = 0; next = now + Self.at(Self.first, pick) }
+        if day != self.day { self.day = day; shown = 0; next = season == .newYear && hour == 0 ? max(now, next) : now + Self.at(Self.first, pick) }
         guard shown < Self.most, now >= next else { return nil }
         return scenes[shown % scenes.count]
     }
@@ -141,10 +147,12 @@ enum HolidayShow {
     /// The floor, and the middle of what stands beside the buddy.
     static let floor: CGFloat = 188, beside: CGFloat = 236
 
+    /// `gift`: which present is in the box; for the countdown, the year.
     static func frame(_ scene: HolidayScene, _ t: Double, room: HolidayRoom, look: BuddyLook, gift: Int) -> HolidayFrame {
         let f = switch scene {
         case .gift: opening(t, room, look, gift)
         case .snow: snowing(t, room, look)
+        case .countdown: counting(t, room, look, year: gift)
         }
         return f.on(room.side)
     }
@@ -329,6 +337,67 @@ enum HolidayShow {
         case ..<placed: f.mood = .curious; f.look = CGVector(dx: 7, dy: 1 + 3 * Double(place))
         case ..<(placed + 0.75): f.mood = .curious; f.look = CGVector(dx: 7, dy: 3)
         case ..<9.0: f.mood = .happy; f.look = CGVector(dx: 5 + 2 * sin(t * 0.8), dy: 3 + 2 * cos(t * 0.6))
+        default: f.mood = .curious; f.look = .zero
+        }
+        return f
+    }
+
+    // MARK: New Year
+
+    private static func counting(_ t: Double, _ room: HolidayRoom, _ look: BuddyLook, year: Int) -> HolidayFrame {
+        var f = HolidayFrame()
+        let x = beside, zero = 3.7, out = 1 - ramp(t, 9.0, 9.6)
+        // Fireworks: a spark climbs from the floor, then opens. Higher when there is room above.
+        let up = min(34, room.top * 0.6)
+        let fires: [(at: Double, x: CGFloat, y: CGFloat, size: CGFloat)] = [(zero, 236, 64, 1), (4.5, 207, 34, 0.76), (5.15, 248, 36, 0.7), (6.0, 222, 60, 0.95), (6.85, 246, 44, 0.76), (7.6, 212, 40, 0.86)]
+        for (i, b) in fires.enumerated() {
+            let l = t - b.at, y = b.y - up * (i == 0 ? 0.5 : 1)
+            let climb = ramp(l, -0.45, 0), start = i == 0 ? floor - 20 : floor - 44
+            if l < 0 { f.add(.twinkle(i % 3), b.x + CGFloat(sin(l * 22)) * 1.2, start + (y - start) * climb, 0.5, turn: CGFloat(l * 200), alpha: ramp(l, -0.45, -0.3)) }
+            guard l >= 0, l < 1.7 else { continue }
+            let grown = 0.1 + 0.9 * CGFloat(1 - pow(1 - min(1, l / 0.75), 3))
+            f.add(.bloom(i % 4), b.x, y + CGFloat(l * l) * 3.5, b.size * grown, turn: CGFloat(i) * 11, alpha: 1 - ramp(l, 0.65, 1.7))
+            f.add(.flash, b.x, y, b.size, alpha: (1 - ramp(l, 0, 0.35)) * 0.9)
+        }
+
+        // The number of the year stands up on the floor, digit by digit, and hops a little with every bang.
+        let digits = String(year).compactMap(\.wholeNumberValue), wide: CGFloat = 21.5
+        let hop = fires.dropFirst().map { b in CGFloat(sin(Double(ramp(t, b.at, b.at + 0.32)) * .pi)) * 3 }.reduce(0, +)
+        f.add(.ground(76), x - 3, floor + 1, 1, alpha: ramp(t, zero + 0.15, zero + 0.5) * 0.9 * out)
+        for (i, d) in digits.enumerated() {
+            let place = CGFloat(i) - CGFloat(digits.count - 1) / 2
+            // Read from left to right on either side.
+            f.add(.digit(d), x - 3 + place * wide * (room.side < 0 ? -1 : 1), floor - (i % 2 == 0 ? hop : hop * 0.5), pop(t, zero + 0.15 + 0.13 * Double(i)), alpha: out)
+        }
+
+        // Three, two, one.
+        for i in 0..<3 {
+            let from = 1.0 + 0.9 * Double(i), l = t - from
+            guard l > 0, l < 0.95 else { continue }
+            f.add(.count(3 - i), x, 134, pop(l, 0, 0.35) * (1 + 0.3 * ramp(l, 0.68, 0.92)), turn: CGFloat(i - 1) * 5, alpha: 1 - ramp(l, 0.68, 0.9))
+        }
+
+        // A sparkler in its hand until the first one goes up.
+        let palm = look.character.lifted, wave = CGFloat(sin(t * 5)) * 2.4
+        f.hand = CGPoint(x: palm.x + wave, y: palm.y + wave * 0.3); f.reach = Double(ramp(t, 0.1, 0.65) * (1 - ramp(t, zero + 0.5, zero + 1.1)))
+        let held = look.character.stageHand(f.hand, CGFloat(f.reach)), there = pop(t, 0.35, 0.3) * (1 - ramp(t, zero + 0.35, zero + 0.7)), lean: CGFloat = 14 + wave * 3
+        f.add(.sparkler, held.x, held.y, there, turn: lean, alpha: 1 - ramp(t, zero + 0.35, zero + 0.7))
+        f.add(.arm, 0, 0)
+        let burning = ramp(t, 0.6, 0.8) * (1 - ramp(t, zero + 0.1, zero + 0.4)), a = lean * .pi / 180
+        let tip = CGPoint(x: held.x + sin(a) * HolidayArt.sparklerTip, y: held.y - cos(a) * HolidayArt.sparklerTip)
+        f.add(.flash, tip.x, tip.y, 0.42 + 0.05 * CGFloat(sin(t * 31)), alpha: burning * 0.8)
+        for i in 0..<9 where burning > 0 {
+            // Each spark lives a fifth of a second and comes back somewhere else.
+            let life = t * 4.6 + Double(i) / 9, k = life - life.rounded(.down), at = noise(Int(life) * 9 + i, 11) * 2 * .pi
+            let d = CGFloat(5 + 15 * k)
+            f.add(.twinkle(i % 3), tip.x + CGFloat(cos(at)) * d, tip.y + CGFloat(sin(at)) * d + CGFloat(k * k) * 4, 0.42 * CGFloat(1 - k * 0.6), turn: CGFloat(at * 57), alpha: burning * CGFloat(1 - k * k))
+        }
+
+        switch t {
+        case ..<0.9: f.mood = .curious; f.look = CGVector(dx: 6, dy: 5)
+        case ..<(zero - 0.1): f.mood = .curious; f.look = CGVector(dx: 7, dy: -3)
+        case ..<(zero + 0.7): f.mood = .surprised; f.look = CGVector(dx: 7, dy: 5)
+        case ..<9.0: f.mood = .happy; f.look = CGVector(dx: 6, dy: 5 + sin(t * 1.7))
         default: f.mood = .curious; f.look = .zero
         }
         return f

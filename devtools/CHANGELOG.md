@@ -17,6 +17,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   seconds each. Never while you type, present, focus, use a full screen window or have the chat open; a click ends it.
   With Reduce Motion it is one still picture. *Holiday hats and scenes* on the *How lively* page of the right-click
   panel switches it off, and its arrow plays one now.
+- **And New Year.** On 1 January the buddy holds a sparkler, counts three, two, one, and fireworks open over the new year's
+  number. With the Mac awake and nothing in the way, the first plays right at midnight.
 - **System and Health name the apps behind a busy CPU or GPU**: the ones using the most over the last seconds, with the
   time written beside them. Press the CPU or GPU number on System for its card; Health has both lists. CPU is a share of
   the whole Mac. It is measured only while one of these pages is open.

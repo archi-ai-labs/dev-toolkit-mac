@@ -406,9 +406,17 @@ import Vision
         BuddySettings.holidayPlan = plan
     }
 
+    private func which(_ scene: HolidayScene) -> Int {
+        switch scene {
+        case .gift: plan.unwrap()
+        case .countdown: HolidaySeason.year(Date())
+        case .snow: 0
+        }
+    }
+
     private func start(_ scene: HolidayScene, asked: Bool) -> Bool {
         guard let view, view.canPlay(asked: asked) else { return false }
-        guard view.play(scene, gift: scene == .gift ? plan.unwrap() : 0, avoid: company?.stripFrame, asked: asked) else { return false }
+        guard view.play(scene, gift: which(scene), avoid: company?.stripFrame, asked: asked) else { return false }
         // Slides, a call or a full screen window that comes up meanwhile ends it.
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated {
             guard let self else { return }

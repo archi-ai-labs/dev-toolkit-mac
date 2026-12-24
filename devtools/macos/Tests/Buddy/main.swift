@@ -2080,6 +2080,15 @@ do {
     check(BuddyDay.on(day(2026, 12, 23)) == nil && BuddyDay.on(day(2026, 12, 24)) == .christmas && BuddyDay.on(day(2026, 12, 26)) == nil, "mũ vẫn chỉ 24 và 25")
     check(HolidaySeason.on(day(2027, 1, 1)) == .newYear && HolidaySeason.on(day(2027, 1, 2)) == nil && HolidaySeason.on(day(2026, 7, 15)) == nil, "ngày thường không có cảnh")
     check(HolidaySeason.scenes(.christmas).first == .gift, "Giáng sinh mở quà trước")
+    check(HolidaySeason.year(day(2026, 12, 24)) == 2027 && HolidaySeason.year(day(2026, 12, 31, 23)) == 2027 && HolidaySeason.year(day(2027, 1, 1, 0)) == 2027 && HolidaySeason.year(day(2027, 3, 1)) == 2027, "đếm ngược tới đúng năm")
+    var eve = HolidayPlan(); _ = eve.due(nil, day: 1, hour: 23, now: 0, pick: 1)
+    check(eve.due(.newYear, day: 2, hour: 0, now: 3600, pick: 1) == .countdown, "giao thừa đang mở máy: đếm ngược ngay lúc không giờ")
+    var morning = HolidayPlan(); check(morning.due(.newYear, day: 2, hour: 8, now: 3600, pick: 1) == nil, "sáng mùng 1 tháng 1: đợi vài phút như ngày khác")
+    for side in [1.0, -1] as [CGFloat] {
+        let f = HolidayShow.frame(.countdown, 7, room: HolidayRoom(side: side, top: 0), look: BuddyLook(), gift: 2027)
+        let read = f.sprites.compactMap { s -> (CGFloat, Int)? in if case .digit(let d) = s.art { (s.x, d) } else { nil } }.sorted { $0.0 < $1.0 }.map(\.1)
+        check(read == [2, 0, 2, 7], "số năm đọc từ trái sang phải ở cả hai bên: \(read)")
+    }
     check(HolidayScene.allCases.allSatisfy { !$0.name.isEmpty && (6...12).contains($0.length) && $0.still < $0.length }, "mỗi cảnh có tên, dài 6 đến 12 giây")
 
     // The rhythm: a whole day with nothing in the way, looked at every half minute.
