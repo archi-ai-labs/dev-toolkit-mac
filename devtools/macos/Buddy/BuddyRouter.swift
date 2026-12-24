@@ -184,7 +184,7 @@ enum OfflineAnswer {
         case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + ($0 >= InfoAlarm.cpu ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
         case .ram:
             guard let m = r.ram else { return unknown }
-            let p = r.pressure >= 4 ? L(" Memory is almost full.", " Bộ nhớ sắp đầy.") : r.pressure >= 2 ? L(" Memory is getting tight.", " Bộ nhớ hơi căng.") : ""
+            let p = r.pressure >= 4 || m >= InfoAlarm.ramUrgent ? L(" Memory is almost full.", " Bộ nhớ sắp đầy.") : r.pressure >= 2 ? L(" Memory is getting tight.", " Bộ nhớ hơi căng.") : m >= InfoAlarm.ram ? L(" That's high.", " Hơi cao.") : ""
             return L("Memory is \(Int(m.rounded()))% used.", "RAM đang dùng \(Int(m.rounded()))%.") + p
         case .battery:
             guard let b = r.battery else { return noBattery }

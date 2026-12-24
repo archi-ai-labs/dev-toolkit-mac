@@ -1343,7 +1343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     private var barReading: StatusImage.Reading {
         let heat = ProcessInfo.processInfo.systemUptime - sensorsAt < 15 ? sensorsNow?.chipC : nil   // an old reading says nothing about now
-        return StatusImage.Reading(cpu: cpu?.total, ram: memory?.usedPercent, cpuLevel: Level.cpu(queue: Sampler.queue(), celsius: heat, thermal: Sampler.thermal()), ramLevel: Level.of(pressure: Sampler.pressure()),
+        return StatusImage.Reading(cpu: cpu?.total, ram: memory?.usedPercent, cpuLevel: Level.cpu(queue: Sampler.queue(), celsius: heat, thermal: Sampler.thermal()), ramLevel: Level.memory(used: memory?.usedPercent, pressure: Sampler.pressure()),
                             badge: AppControl.serverOn ? nowBadge : nil, down: net == nil ? nil : rxRate, up: net == nil ? nil : txRate,
                             free: disk.map { Double($0.free) }, full: disk?.usedPercent)
     }

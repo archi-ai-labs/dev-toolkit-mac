@@ -1618,8 +1618,13 @@ do {
     // "Only when high": which numbers count as high, and how a row comes and goes.
     var r = BuddyReading(); r.cpu = 50; r.ram = 60
     check(InfoAlarm.items(r).isEmpty, "số bình thường: không dòng nào bật")
+    r.ram = 84.9
+    check(InfoAlarm.items(r).isEmpty && MacFacts.cards([.ram], r)[0].warn == nil, "RAM dưới 85% mà macOS thấy ổn thì không báo")
+    r.ram = 85
+    check(InfoAlarm.items(r) == [.ram] && MacFacts.cards([.ram], r)[0].warn == "Cao" && !InfoRow.rows([.ram], r, now: Date())[0].urgent, "RAM từ 85%: cần chú ý")
     r.ram = 95
-    check(InfoAlarm.items(r).isEmpty && MacFacts.cards([.ram], r)[0].warn == nil, "RAM 95% mà macOS thấy ổn thì không báo")
+    check(InfoAlarm.trouble(.ram, r)?.word == "Sắp đầy" && InfoRow.rows([.ram], r, now: Date())[0].urgent, "RAM từ 95%: nguy hiểm, dù macOS chưa báo")
+    r.ram = 70
     r.pressure = 4
     let full = InfoRow.rows([.ram], r, now: Date())[0]
     check(full.tone == .warn && full.urgent && full.trouble?.word == "Sắp đầy" && full.trouble?.advice.contains("Đóng") == true, "dòng báo động nói rõ chuyện gì và nên làm gì: \(full)")

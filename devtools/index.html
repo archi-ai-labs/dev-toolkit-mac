@@ -4967,7 +4967,7 @@ function hlMetrics(x) {
   // The same number and the same verdict as System. The share macOS calls free counts other things, so it says which.
   const now = SYS.last, ramLv = now ? memLv(now) : 'info';
   m({ id: 'ram', group: 'mem', uses: [], name: 'RAM', value: now ? L(`${pct(now.ram.percent)} of ${hlGB(s.ramTotal / GIB, 0)} in use`, `đã dùng ${pct(now.ram.percent)} của ${hlGB(s.ramTotal / GIB, 0)}`) : hlGB(s.ramTotal / GIB, 0), lv: ramLv === 'ok' ? 'info' : ramLv,
-    chip: now?.pressure ? hlTxt(L(`macOS: ${LV[ramLv].toLowerCase()}`, `macOS: ${LV[ramLv].toLowerCase()}`)) : null,
+    chip: now?.pressure ? hlTxt(`macOS: ${LV[levelOf('pressure', now)].toLowerCase()}`) : null,
     what: L('Apps, macOS and compressed memory, as on the System page.', 'Gồm ứng dụng, macOS và phần nén, như ở trang Hệ thống.')
       + (s.memFreePercent != null ? L(` macOS can still use ${s.memFreePercent}% right away: that also counts memory it can take back.`, ` macOS vẫn dùng được ngay ${s.memFreePercent}%: số này tính cả phần nó lấy lại được.`) : ''),
     normal: L('Go by what macOS says, not by the %: 70 to 90% in use is an ordinary day.', 'Nhìn đánh giá của macOS, đừng nhìn %: dùng 70 đến 90% là chuyện thường.'),
@@ -8643,9 +8643,15 @@ const M = {
             bad: L('Close heavy apps right away (browsers with many tabs, Docker, virtual machines) and save your unfinished work.', 'Đóng app nặng ngay (trình duyệt nhiều tab, Docker, máy ảo), lưu công việc đang dở.') },
   },
   mem: {
-    title: 'Memory used', vi: L('RAM used', 'RAM đã dùng'), info: true,
+    title: 'Memory used', vi: L('RAM used', 'RAM đã dùng'), dir: 'up', warn: 85, bad: 95, min: 0, max: 100, unit: '%',
     get: s => s.ram.percent, fmt: v => pct(v), detail: s => `${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}`,
-    what: L('RAM used = Apps + Wired + Compressed (Cache is not counted because macOS gives it back as soon as an app needs it). macOS deliberately fills RAM to run faster, so this number sitting at 70–90% all the time is normal. To know whether RAM is enough, look at Memory pressure.', 'RAM đã dùng = Ứng dụng + Khoá cứng + Nén (Cache không tính vì macOS trả lại ngay khi app cần). macOS cố tình lấp đầy RAM để chạy nhanh hơn, nên con số này đứng ở 70–90% suốt là bình thường. Muốn biết RAM có đủ không, xem Memory pressure.'),
+    what: L('RAM used = Apps + Wired + Compressed (Cache is not counted because macOS gives it back as soon as an app needs it). macOS deliberately fills RAM to run faster, so a high number does not always mean a slow Mac. Memory pressure says whether RAM is really short.', 'RAM đã dùng = Ứng dụng + Khoá cứng + Nén (Cache không tính vì macOS trả lại ngay khi app cần). macOS cố tình lấp đầy RAM để chạy nhanh hơn, nên số cao chưa chắc máy đã chậm. Áp lực bộ nhớ cho biết RAM có thiếu thật không.'),
+    why: { ok: L('There is RAM to spare.', 'RAM còn thoải mái.'),
+           warn: L('Most of the RAM is in use: little is left for new apps.', 'Đã dùng phần lớn RAM, còn ít chỗ cho app mới.'),
+           bad: L('Almost all the RAM is in use: the Mac may slow down at any moment.', 'Gần như hết RAM: máy có thể chậm bất cứ lúc nào.') },
+    todo: { ok: L('Nothing to do.', 'Không cần làm gì.'),
+            warn: L('Close apps and tabs you are not using.', 'Đóng app và tab không dùng.'),
+            bad: L('Close a heavy app now and save your work.', 'Đóng ngay một app nặng và lưu việc đang làm.') },
     refs: [[L('Apps', 'Ứng dụng'), L('memory used by apps', 'bộ nhớ của các ứng dụng')], [L('Wired', 'Khoá cứng'), L('locked by macOS, cannot be freed', 'macOS khoá cứng, không dọn được')], [L('Compressed', 'Nén'), L('data compressed for lack of space', 'dữ liệu bị nén vì thiếu chỗ')], ['Cache', L('recently read files, returned when needed', 'file đọc gần đây, trả lại khi cần')]],
   },
   compressed: {
@@ -8820,9 +8826,10 @@ function levelOf(key, s) {
   return m.dir === 'up' ? (v >= m.bad ? 'bad' : v >= m.warn ? 'warn' : 'ok')
                         : (v <= m.bad ? 'bad' : v <= m.warn ? 'warn' : 'ok');
 }
-/* Memory has one verdict on every page: macOS's own (memory pressure). How much is in use says little, since macOS fills
-   memory on purpose. Without that verdict, how much is compressed and swapped stands in. */
-const memLv = s => s.pressure ? levelOf('pressure', s) : worst(s, ['compressed', 'swap'])[1];
+/* Memory has one verdict on every page: the worse of how much is in use and macOS's own word (memory pressure), which may
+   come earlier. Without that word, how much is compressed and swapped stands in. The same as Level.memory in Stats/Trend.swift. */
+const memKeys = s => s.pressure ? ['pressure', 'mem'] : ['compressed', 'swap', 'mem'];
+const memLv = s => worst(s, memKeys(s))[1];
 /** A reading that is off its limits, in one line. */
 const offLine = (k, s) => M[k].say?.(s) || `${M[k].vi}: ${M[k].fmt(M[k].get(s))}`;
 /* The processor and the graphics chip are judged by trouble, never by how busy they are: 100% for a while is work. Trouble is
@@ -9179,8 +9186,8 @@ function xmPaint(s) {
   // A busy chip keeps its plain colour; trouble colours the number, heat the temperature, and the tooltip says which.
   const chip = (keys, t) => { const own = keys.filter(k => k !== t), say = keys.filter(k => lvOf(k)).map(k => offLine(k, s)).join(' · ');
     return { lv: Math.max(...own.map(lvOf)), heat: M[t].get(s), hl: lvOf(t), note: say } };
-  const ml = { warn: 1, bad: 2 }[memLv(s)] || 0;   // the colour is macOS's verdict, the same as on the card below
-  const ram = load('RAM', s.ram.percent, q ? XH.ram : null, { lv: ml, note: ml ? LV[memLv(s)] : '', tip: s.pressure ? L(`macOS rates memory: ${LV[memLv(s)].toLowerCase()}`, `macOS đánh giá bộ nhớ: ${LV[memLv(s)].toLowerCase()}`) : '', more: [s.swap && `swap ${nVi(s.swap.used / 1073741824, s.swap.used >= 10737418240 ? 0 : 1)} GB`], card: 'cRam', ...(q ? {} : { level: Math.min(s.ram.percent, 100) }) });
+  const ml = { warn: 1, bad: 2 }[memLv(s)] || 0;   // the same verdict as on the card below
+  const ram = load('RAM', s.ram.percent, q ? XH.ram : null, { lv: ml, note: ml ? LV[memLv(s)] : '', tip: s.pressure ? L(`macOS rates memory: ${LV[levelOf('pressure', s)].toLowerCase()}`, `macOS đánh giá bộ nhớ: ${LV[levelOf('pressure', s)].toLowerCase()}`) : '', more: [s.swap && `swap ${nVi(s.swap.used / 1073741824, s.swap.used >= 10737418240 ? 0 : 1)} GB`], card: 'cRam', ...(q ? {} : { level: Math.min(s.ram.percent, 100) }) });
   const fan = Math.max(0, ...(q?.fans || [])), watt = (k, v) => v != null && `${k} ${xrW(v)}`, io = d?.readHist?.map((v, i) => v + (d.writeHist?.[i] || 0));
   const mac = [split ? `${q.pCores.length}P + ${q.eCores.length}E` : L(`${s.cores} cores`, `${s.cores} nhân`), Math.round(s.ram.total / 1073741824) + ' GB', d && `SSD ${fmtB(d.total)}`, s.os, s.uptime && L('up ', 'đã chạy ') + upFor(s.uptime)];
   $('#xm').innerHTML = `<b>${esc(s.chip || '')}</b> · ${esc(mac.filter(Boolean).join(' · '))}`;
@@ -9326,13 +9333,13 @@ window.setStats = s => {
   }
 
   // Memory
-  const ram = $('#cRam'), [ramK, ramL] = s.pressure ? ['pressure', memLv(s)] : worst(s, ['compressed', 'swap']), cpL = levelOf('compressed', s), swL = levelOf('swap', s);
+  const ram = $('#cRam'), [ramK, ramL] = worst(s, memKeys(s)), prL = levelOf('pressure', s) || 'ok', cpL = levelOf('compressed', s), swL = levelOf('swap', s);
   const why = l => ramL === 'ok' ? '' : `<span class="dot ${l}" title="${LV[l]}"></span>`;   // the parts explain the verdict; they do not raise one of their own
   const names = [L('Apps', 'Ứng dụng'), L('Wired', 'Khoá cứng'), L('Compressed', 'Nén'), 'Cache'], cols = ['var(--k)', 'var(--wired)', 'var(--m)', 'var(--s)'];
   ram.dataset.lv = ramL; pill(ram.querySelector('[data-pill]'), ramL, ramK);
   ram.querySelector('[data-big]').textContent = pct(s.ram.percent);
   ram.querySelector('[data-note]').innerHTML = `${L('Used', 'Đã dùng')} ${fmtG(s.ram.used)} / ${fmtG(s.ram.total)}` +
-    (s.pressure ? ` · <button class="mx" data-m="pressure"><span class="dot ${ramL}" title="${LV[ramL]}"></span>${L('Pressure', 'Áp lực')}: ${M.pressure.fmt(s.pressure)}${qm}</button>` : '');
+    (s.pressure ? ` · <button class="mx" data-m="pressure"><span class="dot ${prL}" title="${LV[prL]}"></span>${L('Pressure', 'Áp lực')}: ${M.pressure.fmt(s.pressure)}${qm}</button>` : '');
   meter(ram.querySelector('.meter'), s.ram.segments.map((v, i) => [v, cols[i], names[i]]));
   ram.querySelector('.legend').innerHTML = names.map((n, i) => i === 2
     ? `<button class="mx" data-m="compressed"><i style="background:${cols[i]}"></i>${n}${why(cpL)}<b>${fmtG(s.ram.parts[i])}</b></button>`
@@ -9398,7 +9405,7 @@ window.setStats = s => {
   }
 
   // Overall status in the header: counts of metrics needing attention.
-  const keys = ['load', 'chipt', 'gput', 'thermal', s.pressure ? 'pressure' : 'swap', 'rssi', 'snr', 'link', 'disk', 'smart', 'batt', 'bhealth', 'btemp'];
+  const keys = ['load', 'chipt', 'gput', 'thermal', worst(s, memKeys(s))[0], 'rssi', 'snr', 'link', 'disk', 'smart', 'batt', 'bhealth', 'btemp'];
   const lv = keys.map(k => [k, levelOf(k, s)]).filter(([, l]) => l);
   const bads = lv.filter(([, l]) => l === 'bad'), warns = lv.filter(([, l]) => l === 'warn');
   const all = $('#sysAll'); all.hidden = false;
@@ -11058,7 +11065,7 @@ const HOME = {
     return hmNum(n, L('awake', 'đang thức'), wait ? L(`${wait} waiting for you`, `${wait} phiên chờ bạn`) : L('none waiting for you', 'không phiên nào chờ bạn'), { side: wait ? L(`! ${wait} waiting`, `! ${wait} chờ`) : '', sl: 'warn', pic: n ? HM_PIC.sess(hmW(size), n, wait) : '' }) } },
   cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', card: 'cCpu', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load', 'thermal'], s => { const t = s.sensors?.chipC, lv = levelOf('chipt', s) || 'ok', n = L(`${s.cores} cores`, `${s.cores} nhân`);
     return [Math.round(s.cpu.total), '%', t == null ? n : `${n}, ${Math.round(t)}°C`, { side: t == null ? n : '', temp: t == null ? '' : `${hmMark(lv)}${Math.round(t)}°`, sl: lv, mark: worst(s, ['load', 'thermal'])[1], pic: xmChart(s.cpu.history, 100), wide: true }] }) },
-  ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', card: 'cRam', here: () => grpHere('sys'), html: size => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), (s, lv) => { const g = `${nVi(s.ram.used / 1073741824, 1)} / ${nVi(s.ram.total / 1073741824)} GB`; return [Math.round(s.ram.percent), '%', g, { side: g.replace(' / ', '/'), pic: HM_PIC.ram(hmW(size), s.ram.percent, lv) }] }) },
+  ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', card: 'cRam', here: () => grpHere('sys'), html: size => hmSys(SYS.last ? memKeys(SYS.last) : ['mem'], (s, lv) => { const g = `${nVi(s.ram.used / 1073741824, 1)} / ${nVi(s.ram.total / 1073741824)} GB`; return [Math.round(s.ram.percent), '%', g, { side: g.replace(' / ', '/'), pic: HM_PIC.ram(hmW(size), s.ram.percent, lv) }] }) },
   buddy: { name: () => 'Dev Buddy', icon: 'i-buddy', sizes: 'swb', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnBuddy() : cnSmall(size) },
   ai: { name: () => L('AI spend', 'Tiền AI'), icon: 'i-receipt', sizes: 'sb', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnAi() : cnAiSmall() },
   gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', card: 'cGpu', here: () => !!SYS.last?.sensors, html: () => { const s = SYS.last, q = s?.sensors; if (q?.gpu == null) return hmWait(); const gl = levelOf('gput', s) || 'ok', slow = levelOf('thermal', s) || 'ok';

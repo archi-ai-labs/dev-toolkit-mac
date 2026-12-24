@@ -90,7 +90,7 @@ struct InfoRow: Equatable, Identifiable {
             case .cpu: return InfoRow(item: item, label: "CPU", value: percent(r.cpu), share: part(r.cpu), tone: r.cpu == nil ? .dim : .normal,
                                       urgent: (r.cpu ?? 0) >= InfoAlarm.cpuUrgent)
             case .ram: return InfoRow(item: item, label: "RAM", value: percent(r.ram), share: part(r.ram), tone: r.ram == nil ? .dim : .normal,
-                                      urgent: r.ram != nil && r.pressure >= 4)
+                                      urgent: r.ram.map { r.pressure >= 4 || $0 >= InfoAlarm.ramUrgent } ?? false)
             case .battery:
                 return InfoRow(item: item, label: r.onAC && r.battery != nil ? L("Battery, plugged in", "Pin, cắm sạc") : L("Battery", "Pin"), value: r.battery.map { "\($0)%" } ?? "—",
                                share: r.battery.map { Double($0) / 100 }, tone: r.battery == nil ? .dim : .normal,
@@ -120,9 +120,9 @@ struct InfoRow: Equatable, Identifiable {
 enum InfoAlarm {
     struct Trouble: Equatable { var word: String, advice: String }
 
-    static let cpu = 80.0, battery = 20, disk = 10e9
+    static let cpu = 80.0, ram = 85.0, battery = 20, disk = 10e9
     /// Past these the row pulses fast: the Mac is close to stalling, dying or running out of room.
-    static let cpuUrgent = 95.0, batteryUrgent = 5, diskUrgent = 2e9
+    static let cpuUrgent = 95.0, ramUrgent = 95.0, batteryUrgent = 5, diskUrgent = 2e9
 
     static func items(_ r: BuddyReading) -> Set<InfoItem> { Set(InfoItem.canWait.filter { trouble($0, r) != nil }) }
 
@@ -132,9 +132,11 @@ enum InfoAlarm {
             guard let c = r.cpu, c >= cpu else { return nil }
             return Trouble(word: L("Busy", "Bận"), advice: L("An app is working hard. The Mac may feel slow.", "Có app đang chạy nặng. Máy có thể chậm."))
         case .ram:
-            // macOS's verdict, not the percentage: it fills memory on purpose, so 90% in use can be fine.
-            guard r.pressure >= 2 else { return nil }
-            return r.pressure >= 4
+            // The worse of the two, as Level.memory: how much is in use, and macOS's word, which may come earlier.
+            let used = r.ram ?? 0
+            guard r.pressure >= 2 || used >= ram else { return nil }
+            if r.pressure < 2, used < ramUrgent { return Trouble(word: L("High", "Cao"), advice: L("Most of the memory is in use. Close apps you are not using.", "Đã dùng gần hết bộ nhớ. Đóng app không dùng.")) }
+            return r.pressure >= 4 || used >= ramUrgent
                 ? Trouble(word: L("Almost full", "Sắp đầy"), advice: L("The Mac may freeze. Close a large app now.", "Máy có thể bị đứng. Đóng ngay một app nặng."))
                 : Trouble(word: L("Tight", "Căng"), advice: L("Memory is short. Close apps you are not using.", "Máy đang thiếu bộ nhớ. Đóng app không dùng."))
         case .battery:

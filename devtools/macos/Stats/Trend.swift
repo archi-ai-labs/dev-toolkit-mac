@@ -9,6 +9,8 @@ enum Level: Int, Comparable {
     static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
 
     static let chipHeat = (warm: 95.0, hot: 105.0), ssdHeat = (warm: 70.0, hot: 80.0), queue = (warm: 1.5, hot: 3.0)
+    /// Percent of memory in use, as `mem` on the page and `ram` in InfoAlarm (Buddy/BuddyInfo.swift). The user's own limits.
+    static let memory = (warm: 85.0, hot: 95.0)
     /// Percent of the startup disk in use, as `disk` on the page.
     static let disk = (warm: 80.0, hot: 90.0)
 
@@ -21,11 +23,11 @@ enum Level: Int, Comparable {
     /// queue: work waiting for each core, over 15 minutes.
     static func cpu(queue q: Double?, celsius: Double?, thermal: Int) -> Level { max(of(q, queue), of(celsius, chipHeat), of(thermal: thermal)) }
     static func gpu(celsius: Double?, thermal: Int) -> Level { max(of(celsius, chipHeat), of(thermal: thermal)) }
-    /// Memory is judged by macOS, not by how much is in use: it fills memory on purpose, so 80% is an ordinary day.
-    /// 1 normal, 2 warning, 4 critical; nil when macOS does not say.
-    static func of(pressure: Int?) -> Level {
-        guard let p = pressure else { return .normal }
-        return p >= 4 ? .hot : p >= 2 ? .warm : .normal
+    /// Memory: the worse of how much is in use and macOS's own word, which may come earlier (1 normal, 2 warning,
+    /// 4 critical; nil when macOS does not say). The same as memLv on the page.
+    static func memory(used: Double?, pressure: Int?) -> Level {
+        let p = pressure ?? 1
+        return max(of(used, memory), p >= 4 ? .hot : p >= 2 ? .warm : .normal)
     }
     /// Claude's week, by pace and not by how much is used: 85% on the last day is on time. The same rule as quotaLv on
     /// the page. `exhaustMs`: NOW's word on when it runs out, nil when it lasts until the reset. Red: used up, or gone

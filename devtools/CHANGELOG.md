@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Rest the pointer on the buddy on a holiday, and its scene plays.** No click, no typing: it looks curious for a moment,
   then opens a present, or whatever the day brings, another one each time you come back. Passing over it, clicking,
   dragging and rubbing its head do what they always did. Not while you type, present, focus or have the chat open.
+  It works in Remote mode too, where the buddy plays none by itself.
 - **The buddy celebrates Christmas.** Now and then from 20 to 26 December a present drops in beside it: it shakes the box,
   pulls the bow undone, and holds up what was inside, one of five things in turn. In between it puts the star on a small
   tree in the snow. The first comes a few minutes after the start of the day, then hours apart, four a day at most, ten
@@ -79,8 +80,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The version grows with every build from source.** 1.29.55 is 55 changes after 1.29.0, so you see at a glance that a new
   build is in place. A release raises the middle number.
 - **Every part of the menu bar item warns on its own**, as numbers, bars or short: amber when it needs attention, red when
-  it is critical, with a small "!" and without getting wider. The bars use softer shades than the text, so they do not glare. CPU goes by heat and a long queue, RAM by macOS's memory
-  pressure, the disk by 80% and 90% full, Claude by whether the week will last. The tooltip says it in words, and
+  it is critical, with a small "!" and without getting wider. The bars use softer shades than the text, so they do not glare. CPU goes by heat and a long queue, RAM from 85%
+  and 95% in use or when macOS says memory is short, the disk by 80% and 90% full, Claude by whether the week will last. The tooltip says it in words, and
   Personal › Menu bar has a short key.
 - **Claude's week is judged by pace, not by how much is used**, on the Overview and the AI page as in the menu bar: 85% on
   the last day is on time and no longer amber; running out within a day, with much of the week left, is red. The reminder
@@ -94,8 +95,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   now mean a hot chip (95 °C, 105 °C), macOS slowing the Mac down because of heat, or more work than the CPU can take for
   15 minutes. The header, numbers and cards of System, the Overview, the right-click menu and the menu bar all follow it, and
   the GPU card has a verdict too.
-- **Memory has one verdict everywhere: macOS's own.** The colour on System, Health, the Overview and the menu follows
-  memory pressure, not how full memory is, since a full memory is normal on a Mac. Percentages say what they count.
+- **Memory has one verdict everywhere.** Amber from 85% in use, red from 95%, and earlier when macOS itself says memory is
+  short: the same on System, Health, the Overview, both menus and the buddy's numbers. Percentages say what they count.
 - **The Overview counts every open port**, the same number as the Open ports page. Pressing CPU, Memory or GPU there opens
   its card.
 - **The Overview fits on one page.** Today is a slimmer strip, then one row for AI, one for the Mac and one for the rest.

@@ -71,7 +71,9 @@ check(Level.cpu(queue: 0, celsius: 95, thermal: 0) == .warm && Level.gpu(celsius
 check(Level.cpu(queue: 0, celsius: 60, thermal: 2) == .warm && Level.gpu(celsius: 60, thermal: 3) == .hot, "and macOS slowing the Mac down")
 check(Level.cpu(queue: nil, celsius: nil, thermal: 0) == .normal && Level.gpu(celsius: nil, thermal: 0) == .normal, "not measured: no verdict")
 check((0...3).contains(Sampler.thermal()) && (Sampler.queue() ?? -1) >= 0, "both are read on this Mac")
-check(Level.of(pressure: 1) == .normal && Level.of(pressure: 2) == .warm && Level.of(pressure: 4) == .hot && Level.of(pressure: nil) == .normal, "memory is judged by macOS's pressure, not by the % in use")
+for (used, want) in [(84.9, Level.normal), (85, .warm), (94.9, .warm), (95, .hot)] { check(Level.memory(used: used, pressure: 1) == want && Level.memory(used: used, pressure: nil) == want, "memory at \(used)%") }
+check(Level.memory(used: 60, pressure: 2) == .warm && Level.memory(used: 90, pressure: 4) == .hot && Level.memory(used: 96, pressure: 2) == .hot, "macOS may warn earlier; the worse of the two counts")
+check(Level.memory(used: nil, pressure: nil) == .normal, "nothing read: no verdict")
 
 // Which apps use the processor and the graphics chip
 do {

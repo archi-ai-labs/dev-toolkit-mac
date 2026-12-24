@@ -394,11 +394,12 @@ import Vision
         if start(scene, asked: false) { plan.played(scene, now: now, pick: .random(in: 0...1)) }
     }
 
-    /// Nobody else is looking, the front window does not fill the screen, and nothing of the buddy's is open.
-    private func free() -> Bool { allowed(.holiday) != nil && undisturbed() }
-    private func undisturbed() -> Bool { !occupied() && !WorkMode.shared.isRemote && !Self.fullScreen(on: panel?.screen) }
+    /// By itself: nobody else is looking, and not in Remote mode, where every frame goes over the network.
+    private func free() -> Bool { allowed(.holiday) != nil && !WorkMode.shared.isRemote && undisturbed() }
+    /// The front window does not fill the screen, and nothing of the buddy's is open.
+    private func undisturbed() -> Bool { !occupied() && !Self.fullScreen(on: panel?.screen) }
 
-    /// The pointer rests on the buddy on a holiday: the side its scene would play on, or nil. At any level and hour, but not
+    /// The pointer rests on the buddy on a holiday: the side its scene would play on, or nil. At any level and hour, in Remote mode too, but not
     /// while you type, present, focus or have asked for quiet, nor right after another scene.
     private func surpriseSide() -> CGFloat? {
         guard BuddySettings.holidays, HolidaySeason.on(Date()) != nil, let view, let panel, let company, stepper == nil, view.canPlay(asked: true),

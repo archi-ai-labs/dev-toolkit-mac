@@ -10,16 +10,16 @@ const cut = (from, to) => { const i = page.indexOf(from), j = page.indexOf(to, i
 const run = (code, box = {}) => JSON.parse(vm.runInContext(`(() => { ${code} })()`, vm.createContext(box)));
 const fold = cut('const fold = ', '\n');
 
-test('memory is judged by macOS, not by how much is in use', () => {
-  const code = `const levelOf = (k, s) => k === 'pressure' ? (s.pressure >= 4 ? 'bad' : s.pressure >= 2 ? 'warn' : 'ok') : s[k], RANK = { ok: 0, warn: 1, bad: 2 };
-    ${cut('const memLv = ', 'function meter(')}
-    return JSON.stringify([{ pressure: 1, swap: 'bad', ram: { percent: 97 } }, { pressure: 2, swap: 'ok' }, { pressure: 4 }, { compressed: 'warn', swap: 'ok' }].map(memLv))`;
-  assert.deepEqual(run(code), ['ok', 'warn', 'bad', 'warn']);
+test('memory: the worse of how much is in use and macOS\'s own word', () => {
+  const code = `const levelOf = (k, s) => k === 'pressure' ? (s.pressure >= 4 ? 'bad' : s.pressure >= 2 ? 'warn' : 'ok') : k === 'mem' ? (s.ram?.percent >= 95 ? 'bad' : s.ram?.percent >= 85 ? 'warn' : 'ok') : s[k], RANK = { ok: 0, warn: 1, bad: 2 };
+    ${cut('const memKeys = ', 'function meter(')}
+    return JSON.stringify([{ pressure: 1, swap: 'bad', ram: { percent: 84 } }, { pressure: 1, ram: { percent: 85 } }, { pressure: 2, ram: { percent: 95 } }, { pressure: 2, swap: 'ok' }, { pressure: 4 }, { compressed: 'warn', swap: 'ok' }].map(memLv))`;
+  assert.deepEqual(run(code), ['ok', 'warn', 'bad', 'warn', 'bad', 'warn']);
 });
 test('a busy chip is no trouble; heat, macOS slowing down and 15 minutes of too much work are', () => {
   const code = `const L = e => e, pct = v => v, nVi = v => v, plural = (n, w) => w, xrW = v => v, SYS = {};
     ${cut('const RANK = ', '\n')}
-    ${cut('const M = {', 'const memLv = ')}
+    ${cut('const M = {', 'const memKeys = ')}
     ${cut('const CPU_KEYS = ', 'function meter(')}
     const at = (o, q = {}) => { const s = { cores: 10, cpu: { total: 100 }, load: [40, 12, 9], thermal: 1, sensors: { gpu: 100, chipC: 90, gpuC: 90, ...q }, ...o }; return worst(s, CPU_KEYS)[1] + ' ' + worst(s, GPU_KEYS)[1] };
     return JSON.stringify([at(), at({ load: [1, 5, 15] }), at({ load: [1, 5, 30] }), at({}, { chipC: 95 }), at({}, { gpuC: 105 }), at({ thermal: 2 }), at({ thermal: 3 }), at({ load: null, sensors: null, thermal: null })])`;
@@ -31,6 +31,9 @@ test('the page and the right-click menu have the same limits', () => {
   assert.deepEqual(sw('chipHeat'), js('chipt'));
   assert.deepEqual(sw('queue'), js('load'));
   assert.deepEqual(sw('disk'), js('disk'));
+  assert.deepEqual(sw('memory'), js('mem'));
+  const strip = fs.readFileSync(new URL('../../devtools/macos/Buddy/BuddyInfo.swift', import.meta.url), 'utf8');
+  assert.deepEqual([/\bram = ([\d.]+)/, /ramUrgent = ([\d.]+)/].map(r => +strip.match(r)[1]), js('mem'));
   assert.match(cut('  cpu: {', '\n  },'), /info: true/);
 });
 test('Claude’s week is judged by pace, the same on the page as in the menu bar', () => {
@@ -41,7 +44,7 @@ test('Claude’s week is judged by pace, the same on the page as in the menu bar
   assert.equal(page.match(/quotaLv\(w\)/g).length, 3);
 });
 test('the memory tile, the drawing, the card and Health all ask for that verdict', () => {
-  for (const [from, to] of [["const ram = load('RAM'", '\n'], ['function xrUpdate(', '// the machine'], ["const ram = $('#cRam')", '\n'], ["const now = SYS.last, ramLv", '\n']]) assert.match(cut(from, to), /memLv\(|lv: ml/, from);
+  for (const [from, to] of [["const ram = load('RAM'", '\n'], ['function xrUpdate(', '// the machine'], ["const ram = $('#cRam')", '\n'], ["const now = SYS.last, ramLv", '\n']]) assert.match(cut(from, to), /memLv\(|memKeys\(|lv: ml/, from);
 });
 test('the Overview counts the ports the page counts', () => {
   assert.match(cut("  ports: { name: () => L('Open ports'", "  paste: {"), /const n = portsRows\.length,/);
