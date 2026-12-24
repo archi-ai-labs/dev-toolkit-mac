@@ -43,6 +43,7 @@ final class BuddyView: NSView {
     var mood: Mood? {
         didSet {
             guard mood != oldValue else { return }
+            if mood != nil { endScene() }
             wake()
             let now = movedAt
             // A short answer arrives in a blink: let the buddy finish its sentence.
@@ -56,9 +57,9 @@ final class BuddyView: NSView {
     var pointer: () -> CGPoint = { NSEvent.mouseLocation }   // the CPU probe feeds a still or a circling one
 
     private let art = BuddyArt.Layers()
-    var look: BuddyLook { get { art.look } set { art.look = newValue; settled = nil } }
+    var look: BuddyLook { get { art.look } set { if newValue != art.look { endScene() }; art.look = newValue; settled = nil } }
     /// Everything is drawn in the large size's points; the layers are scaled, and drawn with just the pixels that needs.
-    var zoom: CGFloat = 1 { didSet { if zoom != oldValue { rescale(); pose(); settled = nil } } }
+    var zoom: CGFloat = 1 { didSet { if zoom != oldValue { endScene(); rescale(); pose(); settled = nil } } }
     private func rescale() { art.rescale((window?.backingScaleFactor ?? 2) * zoom) }
     private var middle: CGPoint { CGPoint(x: BuddyArt.middle.x * zoom, y: BuddyArt.middle.y * zoom) }
     private var face = (params: FaceParams(), gaze: [CGVector.zero, .zero], blink: 0.0)
@@ -86,6 +87,33 @@ final class BuddyView: NSView {
         return true
     }
 
+    // MARK: A holiday scene (BuddyHoliday)
+
+    private var stage: HolidayStage?
+    /// A scene began or ended. BuddyLife watches the moment, and the strip of numbers makes room.
+    var onScene: (Bool) -> Void = { _ in }
+    var staging: Bool { stage != nil }
+    /// Nothing else going on: awake, on its feet, at its place. `asked`: you pressed the button, so asleep or following the
+    /// Mac's mood does not matter.
+    func canPlay(asked: Bool) -> Bool {
+        guard ticking, window?.screen != nil, stage == nil, !busy, !exercising, !ledge, walking == nil, home == nil else { return false }
+        return asked || (!quiet && !focused && mood == nil && ![.sleepy, .lonely].contains(drawn))
+    }
+    func play(_ scene: HolidayScene, gift: Int, avoid: CGRect?, asked: Bool) -> Bool {
+        guard canPlay(asked: asked), let window else { return false }
+        art.fadeEmote(); wake(); settled = nil; flash = nil
+        stage = HolidayStage(scene, over: window, look: look, zoom: zoom, gift: gift, avoid: avoid,
+                             still: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, now: ProcessInfo.processInfo.systemUptime)
+        onScene(true)
+        return true
+    }
+    /// The scene is over, or something else comes first: everything on the stage is gone at once.
+    func endScene() {
+        guard let s = stage else { return }
+        stage = nil; s.close(); settled = nil
+        onScene(false)
+    }
+
     // MARK: Antics (BuddyAntics): thrown, dizzy, sulking, won back with a biscuit; tickled; poked asleep; hiding
 
     private var antics = Antics()
@@ -97,7 +125,7 @@ final class BuddyView: NSView {
     /// How far the figure has slid past the side of the window while it hides (window points; minus is left).
     private var tuck: CGFloat = 0
     /// In the air, dizzy, sulking, eating, giggling, hiding…: no strolls, no workout.
-    var busy: Bool { antics.busy || flight != nil || dash != nil }
+    var busy: Bool { antics.busy || stage != nil || flight != nil || dash != nil }
     private var poppedAt = -10.0, sparkledAt = -10.0
     /// The pointer going round it.
     private var circling = Circling()
@@ -157,7 +185,7 @@ final class BuddyView: NSView {
 
     /// What the face just turned to, and the emote that goes with it. Events that pop their own come first.
     private func popFor(_ shown: Mood, after old: Mood, _ now: Double) {
-        guard !antics.busy, now - poppedAt > 0.6 else { return }
+        guard !antics.busy, stage == nil, now - poppedAt > 0.6 else { return }
         switch shown {
         case .happy where now - sparkledAt > 6: sparkledAt = now; pop(.sparkle)
         case .worried: pop(.sweat)
@@ -261,6 +289,7 @@ final class BuddyView: NSView {
     func setTicking(_ on: Bool) {
         if !on {
             timer?.invalidate(); timer = nil
+            endScene()
             // Put away mid-air: it lands where it is. Hiding: back at its place.
             if let f = flight { flight = nil; window?.setFrameOrigin(f.at); onMoved(f.at) }
             stopHiding(back: true)
@@ -277,9 +306,9 @@ final class BuddyView: NSView {
     private func wake() { movedAt = ProcessInfo.processInfo.systemUptime }
 
     /// Quiet mode (BuddyEnergy): drowsy when it stands about, no bounce, asleep sooner.
-    var quiet = false { didSet { guard quiet != oldValue else { return }; settled = nil; art.calm = quiet } }
+    var quiet = false { didSet { guard quiet != oldValue else { return }; settled = nil; art.calm = quiet; if quiet { endScene() } } }
     /// Focusing with you: it keeps its nose in a book, eyes along the lines, instead of dozing off.
-    var focused = false { didSet { if focused != oldValue { settled = nil } } }
+    var focused = false { didSet { if focused != oldValue { settled = nil; if focused { endScene() } } } }
 
     private func tick() {
         guard let window else { return }
@@ -357,6 +386,10 @@ final class BuddyView: NSView {
                 onPet()
             }
         }
+        if let s = stage {
+            // Anything of its own comes first; else the scene moves on.
+            if antics.busy || flight != nil || home != nil || !s.step(now) { endScene() } else { wake() }
+        }
         let middle = CGPoint(x: origin.x + self.middle.x, y: origin.y + self.middle.y)
         if let f = flash, now >= f.until { flash = nil }
         var routine: Mood?
@@ -371,7 +404,7 @@ final class BuddyView: NSView {
         let lonely = mopes && !quiet && Lonely.now(touched: touchedAt, now: now, awake: now - movedAt < IdleMood.sleepAfter)
         let idle: Mood = ledge ? .hanging : lonely ? .lonely : IdleMood.pick(distance: hypot(at.x - middle.x, at.y - middle.y), stillFor: now - movedAt, quiet: quiet)
         let calmMood: Mood = antics.mood ?? routine ?? flash?.mood ?? mood ?? (focused ? .reading : idle)
-        var shown: Mood = held ? (dozing ? .dozing : .carried) : flight != nil ? .carried : walking != nil ? .walking : chatting ? mood! : calmMood
+        var shown: Mood = held ? (dozing ? .dozing : .carried) : flight != nil ? .carried : walking != nil ? .walking : chatting ? mood! : stage?.frame.mood ?? calmMood
 
         if shown == .thinking { shown = ThinkingScene.pick(after: now - moodAt, turn: max(0, questions)) }
         if shown != drawn {
@@ -390,14 +423,18 @@ final class BuddyView: NSView {
         }
         // Nothing moved and the face has settled: most ticks end here.
         let scene = (at, origin, shown, shown == .reading && !calm ? (acting * Beat.glances).rounded(.down) : 0)
-        art.stir(!calm && !quiet && ![.sleepy, .carried, .walking, .pullUp, .drinking].contains(shown))
-        if let s = settled, s == scene, blink == face.blink, step == beat { return }
+        art.stir(!calm && !quiet && stage == nil && ![.sleepy, .carried, .walking, .pullUp, .drinking].contains(shown))
+        if stage == nil, let s = settled, s == scene, blink == face.blink, step == beat { return }
         var want = quiet && shown == .bored ? IdleMood.drowsy(look.character.face(shown)) : look.character.face(shown)
         if shown == .sulking { want.away = antics.turned }   // each biscuit turns it a little further round
-        let params = face.params.eased(to: want, calm ? 1 : Gaze.share(dt: dt, time: 0.11))
+        // The scene has borrowed a hand: the body leaves it out and stands still, so that it stays on its shoulder.
+        let taken = stage.map { $0.frame.reach > 0.02 ? Double($0.side) : 0 } ?? 0
+        if taken != 0 { want.stretch = 0 }
+        var params = face.params.eased(to: want, calm ? 1 : Gaze.share(dt: dt, time: 0.11))
+        params.taken = taken
         let k = Gaze.share(dt: dt, time: 0.07)
         let gaze = look.character.eyes.map(BuddyArt.place).enumerated().map { i, eye in
-            let target = switch shown {
+            let target = if let s = stage { s.frame.look } else { switch shown {
             case .thinking: CGVector(dx: 4, dy: 7)   // looks up while it thinks
             case .scratching: CGVector(dx: -4, dy: 6)
             case .reading: calm ? CGVector(dx: 0, dy: -6) : Beat.line(acting)
@@ -407,7 +444,7 @@ final class BuddyView: NSView {
             case .lonely: CGVector(dx: -3, dy: -7)   // looking at the floor
             case .hanging: CGVector(dx: 0, dy: -6)   // down: it is a long way
             default: Gaze.offset(eye: CGPoint(x: origin.x + eye.x * zoom + tuck, y: origin.y + eye.y * zoom), cursor: at, reach: BuddyArt.reach)
-            }
+            } }
             return Gaze.eased(face.gaze[i], to: target, k)
         }
         guard params != face.params || shown != drawn || gaze != face.gaze || blink != face.blink || step != beat else { settled = scene; return }
@@ -474,6 +511,7 @@ final class BuddyView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
+        endScene()
         let from = NSEvent.mouseLocation, origin = home ?? window.frame.origin
         var moved = false, releasedAt = event.timestamp
         sense.reset(); sense.add(from, at: event.timestamp)
@@ -539,7 +577,7 @@ final class BuddyView: NSView {
 
     // MARK: Dropped on it
 
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { react(.curious, for: 1.5); pop(.question); return .copy }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { endScene(); react(.curious, for: 1.5); pop(.question); return .copy }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let took = take(sender.draggingPasteboard)

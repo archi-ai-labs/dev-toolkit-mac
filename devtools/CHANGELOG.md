@@ -11,6 +11,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **The buddy celebrates Christmas.** Now and then from 20 to 26 December a present drops in beside it: it shakes the box,
+  pulls the bow undone, and holds up what was inside, one of five things in turn. In between it puts the star on a small
+  tree in the snow. The first comes a few minutes after the start of the day, then hours apart, four a day at most, ten
+  seconds each. Never while you type, present, focus, use a full screen window or have the chat open; a click ends it.
+  With Reduce Motion it is one still picture. *Holiday hats and scenes* on the *How lively* page of the right-click
+  panel switches it off, and its arrow plays one now.
 - **System and Health name the apps behind a busy CPU or GPU**: the ones using the most over the last seconds, with the
   time written beside them. Press the CPU or GPU number on System for its card; Health has both lists. CPU is a share of
   the whole Mac. It is measured only while one of these pages is open.

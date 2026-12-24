@@ -210,6 +210,12 @@ import SwiftUI
     var away: () -> Bool = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) > 60 }
     /// A call or slides in front, or the screen mirrored: set by the controller.
     var presenting: () -> Bool = { false }
+    /// A scene stands where the strip of numbers is: the strip steps back until it is over.
+    func scene(_ on: Bool) {
+        guard let strip, let buddy = panel?.frame, let view else { return }
+        let covered = on && HolidayStage.frame(buddy, zoom: view.zoom).intersects(strip.frame)
+        strip.alphaValue = covered ? 0 : 1
+    }
     /// The one gate: everything said unasked goes through it (BuddyEnergy.swift).
     private(set) var herald = BuddyHerald(manners: BuddyManners(level: BuddySettings.energy),
                                           news: BuddyNews(told: UserDefaults.standard.dictionary(forKey: BuddySettings.toldKey) as? [String: Double] ?? [:]))
@@ -333,7 +339,7 @@ import SwiftUI
     }
 
     private func say(_ n: BuddyNotice) {
-        makeRoom()
+        makeRoom(); view?.endScene()
         let gone = onGone
         notice = n; onMain = nil; onPick = nil; onGone = nil
         gone?()

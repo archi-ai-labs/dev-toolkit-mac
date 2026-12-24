@@ -1,0 +1,336 @@
+import CoreGraphics
+import Foundation
+
+// Holiday scenes as numbers: which scene belongs to which days, how often one plays, and where everything is at each moment.
+// No AppKit, no clock, no screen. Drawn by BuddyHolidayArt, put on the screen by BuddyHolidayStage. Tested in Tests/Buddy.
+
+/// A short scene the buddy plays now and then on a holiday.
+enum HolidayScene: String, CaseIterable {
+    /// Christmas: a present to open; a small tree in the snow.
+    case gift, snow
+
+    var name: String {
+        switch self {
+        case .gift: L("Christmas: opening a present", "Giáng sinh: mở hộp quà")
+        case .snow: L("Christmas: a tree in the snow", "Giáng sinh: cây thông và tuyết")
+        }
+    }
+    /// Seconds from the first thing that shows until everything is gone.
+    var length: Double { switch self { case .gift: 10; case .snow: 10 } }
+    /// The moment that tells the whole story: the one picture shown with Reduce Motion.
+    var still: Double { switch self { case .gift: 7.6; case .snow: 5.4 } }
+    /// How long that picture stays.
+    static let stillFor = 5.0
+}
+
+/// The days scenes play on. A little wider than the hat's days at Christmas: 20 to 26 December.
+enum HolidaySeason {
+    static func on(_ date: Date) -> BuddyDay? {
+        if let d = BuddyDay.on(date) { return d }
+        let c = calendar.dateComponents([.month, .day], from: date)
+        return c.month == 12 && (20...26).contains(c.day ?? 0) ? .christmas : nil
+    }
+    /// The first scene of a day is the first of these; then they take turns.
+    static func scenes(_ day: BuddyDay) -> [HolidayScene] {
+        switch day {
+        case .christmas: [.gift, .snow]
+        case .newYear, .tet, .midAutumn: []
+        }
+    }
+    static var calendar: Calendar {
+        var g = Calendar(identifier: .gregorian)
+        g.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? .current
+        return g
+    }
+}
+
+/// When scenes play: the first a few minutes after the buddy is up that day, then hours apart, a few a day at most. A scene
+/// that has to wait (you type, a call, the chat) waits; it does not pile up. Kept across restarts.
+struct HolidayPlan: Equatable, Codable {
+    private(set) var day = 0
+    private(set) var shown = 0
+    /// Not before this (seconds since 1970).
+    private(set) var next = 0.0
+    /// How many presents were ever opened: each time another thing is inside.
+    private(set) var gifts = 0
+    static let most = 4, first = 120.0...300, gap = 7200.0...12_600
+    /// The hours it plays in. New Year may start at midnight.
+    static func hours(_ d: BuddyDay) -> Range<Int> { d == .newYear ? 0..<23 : 7..<23 }
+
+    /// The scene to play now, or nil. `day` counts days; `pick` is 0...1.
+    mutating func due(_ season: BuddyDay?, day: Int, hour: Int, now: Double, pick: Double) -> HolidayScene? {
+        guard let season, Self.hours(season).contains(hour) else { return nil }
+        let scenes = HolidaySeason.scenes(season)
+        guard !scenes.isEmpty else { return nil }
+        if day != self.day { self.day = day; shown = 0; next = now + Self.at(Self.first, pick) }
+        guard shown < Self.most, now >= next else { return nil }
+        return scenes[shown % scenes.count]
+    }
+    /// The buddy has just come up: never a scene in the first minute.
+    mutating func started(now: Double) { next = max(next, now + 60) }
+    mutating func played(now: Double, pick: Double) { shown += 1; next = now + Self.at(Self.gap, pick) }
+    /// Which present comes out of the next box.
+    mutating func unwrap() -> Int { defer { gifts += 1 }; return gifts }
+    private static func at(_ r: ClosedRange<Double>, _ k: Double) -> Double { r.lowerBound + (r.upperBound - r.lowerBound) * min(1, max(0, k)) }
+}
+
+/// The room around the buddy, in canvas units: which side the scene stands on, and how far up it may go.
+struct HolidayRoom: Equatable {
+    /// 1: to the right of the buddy, -1: to the left. Everything is laid out for the right and mirrored.
+    var side: CGFloat = 1
+    /// Free screen above the canvas.
+    var top: CGFloat = 60
+    /// The scene goes this far past the canvas on its side, and never past it on the other.
+    static let reach: CGFloat = 76, most: CGFloat = 60
+    /// The canvas inside the window goes from here to here.
+    static let left: CGFloat = -6, right: CGFloat = 206
+
+    /// `buddy`, `area`, `avoid` (the strip of numbers): screen points, y up. Prefers the side away from the strip, then the
+    /// middle of the screen, but only a side with room.
+    static func around(_ buddy: CGRect, area: CGRect, avoid: CGRect?, zoom: CGFloat) -> HolidayRoom {
+        let need = (reach - (right - 200)) * 0.77 * zoom
+        let free: [CGFloat: CGFloat] = [1: area.maxX - buddy.maxX, -1: buddy.minX - area.minX]
+        var side: CGFloat = buddy.midX < area.midX ? 1 : -1
+        if let a = avoid, a.maxY > buddy.minY, a.minY < buddy.maxY { side = a.midX > buddy.midX ? -1 : 1 }
+        if free[side]! < need, free[-side]! > free[side]! { side = -side }
+        return HolidayRoom(side: side, top: min(most, max(0, (area.maxY - buddy.maxY) / (0.77 * zoom))))
+    }
+}
+
+/// One thing on the stage at one moment, on the buddy's canvas (200 × 200, y down). It turns and grows around its own anchor.
+struct HolidaySprite: Equatable {
+    var art: HolidayArt
+    var x: CGFloat, y: CGFloat
+    var sx: CGFloat = 1, sy: CGFloat = 1
+    /// Degrees, clockwise.
+    var turn: CGFloat = 0
+    var alpha: CGFloat = 1
+}
+
+/// Everything at one moment: what is on the stage (back to front), and what the buddy does.
+struct HolidayFrame {
+    var sprites: [HolidaySprite] = []
+    var mood = Mood.curious
+    /// Where it looks, in points (y up).
+    var look = CGVector.zero
+    /// The hand on the scene's side: where it reaches, and how far on the way it is (0: hangs as always).
+    var hand = CGPoint.zero, reach = 0.0
+
+    mutating func add(_ art: HolidayArt, _ x: CGFloat, _ y: CGFloat, _ scale: CGFloat = 1, turn: CGFloat = 0, alpha: CGFloat = 1) {
+        guard alpha > 0.004, scale > 0.01 else { return }
+        sprites.append(HolidaySprite(art: art, x: x, y: y, sx: scale, sy: scale, turn: turn, alpha: min(1, alpha)))
+    }
+
+    /// Laid out for the right; on the left it is mirrored around the middle of the buddy.
+    func on(_ side: CGFloat) -> HolidayFrame {
+        guard side < 0 else { return self }
+        var f = self
+        f.sprites = sprites.map { s in
+            var s = s
+            s.x = 200 - s.x; s.turn = -s.turn
+            if s.art.mirrors { s.sx = -s.sx }
+            return s
+        }
+        f.look.dx = -look.dx; f.hand.x = 200 - hand.x
+        return f
+    }
+}
+
+/// The scenes, moment by moment.
+enum HolidayShow {
+    /// The floor, and the middle of what stands beside the buddy.
+    static let floor: CGFloat = 188, beside: CGFloat = 236
+
+    static func frame(_ scene: HolidayScene, _ t: Double, room: HolidayRoom, look: BuddyLook, gift: Int) -> HolidayFrame {
+        let f = switch scene {
+        case .gift: opening(t, room, look, gift)
+        case .snow: snowing(t, room, look)
+        }
+        return f.on(room.side)
+    }
+
+    // MARK: Moving
+
+    /// 0 before `a`, 1 after `b`, smooth in between.
+    static func ramp(_ t: Double, _ a: Double, _ b: Double) -> CGFloat {
+        let x = min(1, max(0, (t - a) / (b - a)))
+        return CGFloat(x * x * (3 - 2 * x))
+    }
+    /// Up over 0...`in`, down over the last `out` seconds before `b`.
+    static func window(_ t: Double, _ a: Double, _ b: Double, in i: Double = 0.2, out o: Double = 0.3) -> CGFloat { ramp(t, a, a + i) * (1 - ramp(t, b - o, b)) }
+    /// Grows past its size and settles.
+    static func pop(_ t: Double, _ a: Double, _ length: Double = 0.45) -> CGFloat {
+        let x = min(1, max(0, (t - a) / length)), s = 1.7, u = x - 1
+        return x <= 0 ? 0 : CGFloat(1 + (s + 1) * u * u * u + s * u * u)
+    }
+    static func mix(_ a: CGPoint, _ b: CGPoint, _ k: CGFloat) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k) }
+    /// The same scattered number, 0...1, every time.
+    static func noise(_ i: Int, _ salt: Double) -> Double { let v = sin(Double(i) * 12.9898 + salt * 78.233) * 43758.5453; return v - v.rounded(.down) }
+
+    /// Twinkles thrown out of a point: up and out, slower, then falling a little as they fade. Those going `up` stay
+    /// closer on the outer side, where the window ends.
+    static func burst(_ f: inout HolidayFrame, _ t: Double, at c: CGPoint, count: Int, reach: CGFloat, life: Double, salt: Double, up: Bool = true) {
+        guard t > 0, t < life * 1.25 else { return }
+        for i in 0..<count {
+            let mine = life * (0.7 + 0.5 * noise(i, salt)), k = t / mine
+            guard k < 1 else { continue }
+            let spread = (Double(i) + 0.5) / Double(count)
+            let a = up ? -.pi * (0.1 + 0.82 * spread) : 2 * .pi * spread, go = CGFloat(1 - pow(1 - k, 3)) * reach * CGFloat(0.55 + 0.45 * noise(i, salt + 1))
+            let size = CGFloat(0.35 + 0.65 * noise(i, salt + 2)) * CGFloat(k < 0.15 ? k / 0.15 : 1 - pow(k, 3) * 0.6)
+            f.add(.twinkle(i % 3), c.x + CGFloat(cos(a)) * go * (up && cos(a) > 0 ? 0.42 : 1), c.y + CGFloat(sin(a)) * go + CGFloat(k * k) * 14, size, turn: CGFloat(k * 50 * (i % 2 == 0 ? 1 : -1)), alpha: CGFloat(1 - pow(k, 4)))
+        }
+    }
+
+    // MARK: Christmas: the present
+
+    /// The moments of the story, in seconds.
+    enum Gift { static let lands = 0.46, reaches = 1.35, shakes = 1.8, ties = 3.0, pulls = 3.5, loose = 4.2, pops = 4.75, rises = 5.0, held = 6.5, ends = 8.9 }
+
+    private static func opening(_ t: Double, _ room: HolidayRoom, _ look: BuddyLook, _ gift: Int) -> HolidayFrame {
+        typealias G = Gift
+        var f = HolidayFrame()
+        let wrap = gift % 3, x = beside, out = 1 - ramp(t, G.ends, G.ends + 0.6)
+        let tall: CGFloat = 46   // of the box, without its lid
+
+        // Falls, squashes, settles. Then it is shaken, and at last trembles before the lid goes.
+        let fall = CGFloat(min(1, t / G.lands)), drop = (1 - fall * fall) * min(120, room.top + 90)
+        let after = t - G.lands
+        let settle = after > 0 ? CGFloat(exp(-after * 7) * cos(after * 24)) * 0.16 : -0.06 * fall
+        let hop = after > 0 && after < 0.3 ? CGFloat(sin(after / 0.3 * .pi)) * 5 : 0
+        let shake = CGFloat(sin((t - G.shakes) * 2 * .pi * 2.6)) * window(t, G.shakes, G.ties - 0.1, in: 0.15, out: 0.25) * 7
+        let tremble = CGFloat(sin(t * 58)) * window(t, G.loose, G.pops + 0.02, in: 0.4, out: 0.02) * 1.6
+        let crouch = window(t, G.pops - 0.3, G.pops + 0.12, in: 0.28, out: 0.1) * 0.1
+        let open = t >= G.pops
+        let kick = open ? CGFloat(exp(-(t - G.pops) * 8) * cos((t - G.pops) * 26)) * 0.09 : 0
+        let sy = 1 - settle - crouch + kick, sx = 1 + settle * 0.6 + crouch * 0.6 - kick * 0.5
+        let base = CGPoint(x: x, y: floor - drop - hop), turn = shake + tremble
+        let shown = ramp(t, 0, 0.12) * out
+        /// A point of the box (from the middle of its bottom) where it is now.
+        func on(_ dx: CGFloat, _ dy: CGFloat) -> CGPoint {
+            let a = turn * .pi / 180, px = dx * sx, py = dy * sy
+            return CGPoint(x: base.x + px * cos(a) - py * sin(a), y: base.y + px * sin(a) + py * cos(a))
+        }
+        func part(_ art: HolidayArt, _ dx: CGFloat, _ dy: CGFloat, alpha: CGFloat = 1) {
+            let p = on(dx, dy)
+            f.sprites.append(HolidaySprite(art: art, x: p.x, y: p.y, sx: sx, sy: sy, turn: turn, alpha: shown * alpha))
+        }
+
+        f.add(.ground(66), x, floor + 1, 0.55 + 0.45 * fall, alpha: 0.9 * fall * out)
+        // The light inside, let out with the lid.
+        let light = open ? ramp(t, G.pops, G.pops + 0.18) * (1 - 0.65 * ramp(t, G.pops + 0.5, G.held)) * out : 0
+        if light > 0 {
+            f.add(.glow, x, floor - tall - 8, 0.8 + 0.35 * light, alpha: light)
+            f.add(.rays, x, floor - tall + 4, 0.55 + 0.45 * ramp(t, G.pops, G.pops + 0.35), turn: CGFloat(sin(t * 1.3)) * 3, alpha: light * 0.9)
+        }
+        if open { part(.boxBack(wrap), 0, -tall) }
+
+        // The present rises out of the box, behind its front, then over to the hand held up for it.
+        let palm = look.character.lifted, rise = ramp(t, G.rises, G.rises + 0.7), over = ramp(t, G.rises + 0.6, G.held)
+        let bob = CGFloat(sin((t - G.held) * 2 * .pi * 0.9)) * 2.2 * window(t, G.held, G.ends, in: 0.4, out: 0.2)
+        let inBox = CGPoint(x: x, y: floor - 4), above = CGPoint(x: x, y: floor - tall - 14), inHand = CGPoint(x: palm.x, y: palm.y - 4 + bob)
+        let arc = CGFloat(sin(Double(over) * .pi)) * 12
+        let spot = over > 0 ? { let p = mix(above, inHand, over); return CGPoint(x: p.x, y: p.y - arc) }() : mix(inBox, above, rise)
+        let thing = HolidayArt.present(gift, look), size = 0.8 + 0.35 * over
+        let sway = CGFloat(sin((t - G.held) * 2 * .pi * 0.9 + 0.6)) * 4 * window(t, G.held, G.ends, in: 0.4, out: 0.2)
+        if t >= G.rises, over <= 0 { f.add(thing, spot.x, spot.y, size, alpha: out) }
+
+        part(.box(wrap), 0, 0)
+
+        // The lid jumps up and away, turning over, and is gone before it could land.
+        if open {
+            let l = t - G.pops, gone = 1 - ramp(l, 0.45, 0.85)
+            f.add(.lid(wrap), x + CGFloat(l) * 7, floor - tall - CGFloat(150 * l - 175 * l * l), 1, turn: CGFloat(l) * 95, alpha: gone)
+        } else { part(.lid(wrap), 0, -tall) }
+
+        // The bow: pulled by one end until it comes undone, and the ribbon goes with the hand.
+        let pull = ramp(t, G.pulls, G.loose)
+        if t < G.loose {
+            let p = on(-pull * 4, -tall - 13)
+            f.sprites.append(HolidaySprite(art: .bow(wrap), x: p.x, y: p.y, sx: sx * (1 - 0.55 * pull), sy: sy * (1 - 0.3 * pull), turn: turn - pull * 14, alpha: shown * (1 - ramp(t, G.loose - 0.18, G.loose))))
+        }
+
+        // The hand: on the lid, shaking; to the bow, pulling; down; then up, holding the present.
+        let lid = on(-22, -tall - 14), knot = on(-13, -tall - 17), away = CGPoint(x: x - 46, y: floor - tall - 34)
+        if t < G.rises + 0.2 {
+            let to = mix(mix(lid, knot, ramp(t, G.ties, G.ties + 0.35)), away, pull)
+            f.hand = to; f.reach = Double(ramp(t, G.reaches, G.shakes) * (1 - ramp(t, G.loose + 0.1, G.rises + 0.2)))
+        } else {
+            f.hand = CGPoint(x: palm.x, y: palm.y + bob); f.reach = Double(ramp(t, G.rises + 0.2, G.held - 0.35) * (1 - ramp(t, G.ends + 0.05, G.ends + 0.65)))
+        }
+        if t > G.pulls + 0.1, t < G.loose + 0.75 {
+            let end = look.character.stageHand(f.hand, CGFloat(f.reach)), fallen = CGFloat(max(0, t - G.loose - 0.05))
+            f.add(.ribbon(wrap), end.x, end.y + fallen * fallen * 60, 0.5 + 0.5 * pull, turn: -14 + CGFloat(sin(t * 7)) * 5, alpha: ramp(t, G.pulls + 0.1, G.pulls + 0.4) * (1 - ramp(t, G.loose + 0.3, G.loose + 0.75)))
+        }
+        if over > 0 { f.add(thing, spot.x, spot.y, size * (1 - 0.25 * ramp(t, G.ends, G.ends + 0.5)), turn: sway, alpha: out) }
+        f.add(.arm, 0, 0)
+
+        burst(&f, t - G.pops, at: CGPoint(x: x, y: floor - tall - 4), count: 11, reach: 74, life: 1.35, salt: Double(gift % 7))
+        // Two or three glints around what it holds.
+        for i in 0..<3 {
+            let k = (t - G.held - 0.1 - Double(i) * 0.55) / 0.8
+            guard k > 0, k < 1 else { continue }
+            let at = [CGPoint(x: 25, y: -40), CGPoint(x: -21, y: -44), CGPoint(x: 27, y: -12)][i]
+            f.add(.twinkle(i), inHand.x + at.x, inHand.y + at.y, CGFloat(sin(k * .pi)) * 0.95, turn: CGFloat(k) * 40, alpha: CGFloat(sin(k * .pi)))
+        }
+
+        switch t {
+        case ..<0.3: f.mood = .curious; f.look = CGVector(dx: 7, dy: 6)
+        case ..<0.95: f.mood = .surprised; f.look = CGVector(dx: 7, dy: -4)
+        case ..<G.pops: f.mood = .curious; f.look = CGVector(dx: 7, dy: -5)
+        case ..<(G.rises + 0.55): f.mood = .surprised; f.look = CGVector(dx: 7, dy: -2)
+        case ..<G.ends: f.mood = .happy; f.look = CGVector(dx: 6.5, dy: 2 + 4 * Double(over))
+        default: f.mood = .curious; f.look = .zero
+        }
+        return f
+    }
+
+    // MARK: Christmas: the tree in the snow
+
+    private static func snowing(_ t: Double, _ room: HolidayRoom, _ look: BuddyLook) -> HolidayFrame {
+        var f = HolidayFrame()
+        let x = beside, out = 1 - ramp(t, 9.1, 9.9)
+        // Snow behind the tree, then the tree, then the nearer flakes.
+        func flakes(_ near: Bool) {
+            let top = -room.top + 4, bottom = floor
+            for i in 0..<(near ? 9 : 13) {
+                let salt = near ? 3.0 : 7.0, time = 5.2 + 2.6 * noise(i, salt), start = -0.2 + 5.4 * noise(i, salt + 1)
+                let k = (t - start) / time
+                guard k > 0, k < 1 else { continue }
+                var across = 4 + (HolidayRoom.right + 52 - 4) * CGFloat((Double(i) + 0.2 + 0.6 * noise(i, salt + 2)) / (near ? 9 : 13))
+                if near, across > 44, across < 156 { across = across < 100 ? across - 44 + 8 : across + 56 }   // none across its face
+                let sway = CGFloat(sin(t * (0.9 + 0.5 * noise(i, salt + 3)) + Double(i))) * 6
+                f.add(.flake(i % 3), across + sway, top + (bottom - top) * CGFloat(k), near ? 1 : 0.68, turn: CGFloat(t * 24 * (i % 2 == 0 ? 1 : -1)), alpha: window(k, 0, 1, in: 0.08, out: 0.14) * (near ? 1 : 0.8) * out)
+            }
+        }
+        flakes(false)
+        let grow = pop(t, 0.35, 0.7), placed = 2.75, lit = ramp(t, placed, placed + 0.3)
+        f.add(.ground(58), x, floor + 1, grow, alpha: 0.9 * out)
+        if lit > 0 { f.add(.glow, x, floor - 58, 1.15, alpha: lit * 0.55 * out) }
+        if grow > 0.01 { f.sprites.append(HolidaySprite(art: .tree, x: x, y: floor, sx: 0.8 + 0.2 * grow, sy: grow, alpha: ramp(t, 0.35, 0.5) * out)) }
+        // The lights come on one after another once the star is up, then breathe in turn.
+        for (i, p) in HolidayArt.bulbs.enumerated() {
+            let on = ramp(t, placed + 0.12 * Double(i) + 0.15, placed + 0.12 * Double(i) + 0.35), breath = 0.5 + 0.5 * sin(t * 2.6 + Double(i) * 1.9)
+            f.add(.bulb(i % 4, lit: false), x + p.x, floor + p.y * grow, grow, alpha: ramp(t, 0.9, 1.2) * out)
+            f.add(.bulb(i % 4, lit: true), x + p.x, floor + p.y * grow, 1, alpha: on * CGFloat(0.45 + 0.55 * breath) * out)
+        }
+        // It puts the star on top itself.
+        let top = CGPoint(x: x, y: floor - HolidayArt.treeTop), lifted = look.character.lifted
+        let carry = ramp(t, 1.2, 1.7), place = ramp(t, 1.95, placed - 0.1), back = ramp(t, placed + 0.1, placed + 0.7)
+        f.hand = mix(CGPoint(x: lifted.x, y: lifted.y), CGPoint(x: top.x - 13, y: top.y + 5), place); f.reach = Double(carry * (1 - back))
+        let held = look.character.stageHand(f.hand, CGFloat(f.reach))
+        let star = t < placed ? mix(CGPoint(x: held.x + 6, y: held.y - 13), CGPoint(x: top.x, y: top.y - 2), ramp(t, placed - 0.45, placed - 0.05)) : CGPoint(x: top.x, y: top.y - 2)
+        f.add(.arm, 0, 0)
+        f.add(.star, star.x, star.y, pop(t, 1.45, 0.4) * (1 + 0.14 * window(t, placed, placed + 0.5, in: 0.12, out: 0.3)), turn: CGFloat(sin(t * 5)) * 6 * (1 - ramp(t, placed - 0.3, placed)), alpha: out)
+        burst(&f, t - placed, at: CGPoint(x: top.x, y: top.y - 2), count: 7, reach: 30, life: 0.9, salt: 5, up: false)
+        flakes(true)
+
+        switch t {
+        case ..<1.0: f.mood = .curious; f.look = CGVector(dx: 5, dy: 6)
+        case ..<placed: f.mood = .curious; f.look = CGVector(dx: 7, dy: 1 + 3 * Double(place))
+        case ..<(placed + 0.75): f.mood = .curious; f.look = CGVector(dx: 7, dy: 3)
+        case ..<9.0: f.mood = .happy; f.look = CGVector(dx: 5 + 2 * sin(t * 0.8), dy: 3 + 2 * cos(t * 0.6))
+        default: f.mood = .curious; f.look = .zero
+        }
+        return f
+    }
+}

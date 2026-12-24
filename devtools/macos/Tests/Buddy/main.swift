@@ -1019,7 +1019,7 @@ do {
     }
     check(q.verdict(.petted, calm) == .now(.face), "xoa đầu chỉ đổi nét mặt")
     for c in [BuddyCue.session, .memory, .port] { check(q.verdict(c, calm) == .now(.bubble), "Im lặng vẫn báo việc cần bạn: \(c)") }
-    for c in [BuddyCue.quota, .health, .rest, .clipboard, .macMood, .dayHat, .stroll, .perch] {
+    for c in [BuddyCue.quota, .health, .rest, .clipboard, .macMood, .dayHat, .holiday, .stroll, .perch] {
         check(q.verdict(c, calm) == .never, "Im lặng không gợi ý, không cử động thêm: \(c)")
     }
     check(b.verdict(.clipboard, calm) == .now(.badge), "Vừa phải: thứ vừa chép chỉ có dấu nhỏ, không lời")
@@ -2067,6 +2067,98 @@ do {
     check(gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 60, typing: true)) == nil && gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 3600))?.cue == .rain, "đang gõ thì đợi, một giờ sau vẫn nói")
     gate.post(.follow, title: "Tin", detail: "", now: now + 3600)
     check(gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 3700)) == nil && gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 4300))?.cue == .follow, "cách lời trước mười phút")
+}
+
+// MARK: Holiday scenes
+
+do {
+    let g = HolidaySeason.calendar
+    func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date { g.date(from: DateComponents(year: y, month: m, day: d, hour: h))! }
+
+    // The days.
+    check(HolidaySeason.on(day(2026, 12, 19, 23)) == nil && HolidaySeason.on(day(2026, 12, 20, 0)) == .christmas && HolidaySeason.on(day(2026, 12, 26, 23)) == .christmas && HolidaySeason.on(day(2026, 12, 27, 0)) == nil, "cảnh Giáng sinh: 20 đến 26 tháng 12, giờ Việt Nam")
+    check(BuddyDay.on(day(2026, 12, 23)) == nil && BuddyDay.on(day(2026, 12, 24)) == .christmas && BuddyDay.on(day(2026, 12, 26)) == nil, "mũ vẫn chỉ 24 và 25")
+    check(HolidaySeason.on(day(2027, 1, 1)) == .newYear && HolidaySeason.on(day(2027, 1, 2)) == nil && HolidaySeason.on(day(2026, 7, 15)) == nil, "ngày thường không có cảnh")
+    check(HolidaySeason.scenes(.christmas).first == .gift, "Giáng sinh mở quà trước")
+    check(HolidayScene.allCases.allSatisfy { !$0.name.isEmpty && (6...12).contains($0.length) && $0.still < $0.length }, "mỗi cảnh có tên, dài 6 đến 12 giây")
+
+    // The rhythm: a whole day with nothing in the way, looked at every half minute.
+    for pick in [0.0, 1.0] {
+        var p = HolidayPlan(), at: [Double] = [], played: [HolidayScene] = []
+        let start = 7 * 3600.0
+        for t in stride(from: start, to: 86_400, by: 30) {
+            if let s = p.due(.christmas, day: 1, hour: Int(t / 3600), now: t, pick: pick) { p.played(now: t, pick: pick); at.append(t); played.append(s) }
+        }
+        check(at.count == HolidayPlan.most && at[0] - start >= 120 && at[0] - start <= 330, "cảnh đầu vài phút sau khi dậy, cả ngày tối đa 4: \(at)")
+        check(zip(at, at.dropFirst()).allSatisfy { $1 - $0 >= 7200 } && at.last! < 23 * 3600, "hai cảnh cách nhau ít nhất hai giờ, không diễn khuya")
+        check(played.starts(with: [.gift, .snow, .gift]), "hai cảnh thay phiên")
+        check(p.due(.christmas, day: 2, hour: 8, now: 90_000, pick: 0) == nil && p.shown == 0 && p.due(.christmas, day: 2, hour: 8, now: 90_120, pick: 0) == .gift, "hôm sau đếm lại từ đầu")
+    }
+    var p = HolidayPlan()
+    check(p.due(nil, day: 1, hour: 12, now: 0, pick: 0) == nil && p == HolidayPlan(), "ngày thường: không đếm gì")
+    check(p.due(.christmas, day: 1, hour: 3, now: 0, pick: 0) == nil, "ba giờ sáng không diễn")
+    _ = p.due(.christmas, day: 1, hour: 12, now: 0, pick: 0)
+    // Blocked for hours, it plays once, not once for each it missed.
+    check(p.due(.christmas, day: 1, hour: 17, now: 18_000, pick: 0) == .gift, "bị chặn lâu thì vẫn chờ")
+    p.played(now: 18_000, pick: 0)
+    check(p.due(.christmas, day: 1, hour: 17, now: 18_030, pick: 0) == nil, "không diễn bù dồn dập")
+    var back = try! JSONDecoder().decode(HolidayPlan.self, from: JSONEncoder().encode(p))
+    check(back == p, "nhịp giữ qua lần mở lại")
+    back.started(now: 26_000)
+    check(back.due(.christmas, day: 1, hour: 18, now: 26_030, pick: 0) == nil && back.due(.christmas, day: 1, hour: 18, now: 26_060, pick: 0) != nil, "vừa mở app thì đợi một phút")
+    check((0..<5).map { _ in p.unwrap() } == [0, 1, 2, 3, 4] && Set((0..<5).map { HolidayArt.present($0, BuddyLook()) }).count == 5, "năm món quà, hết năm món mới lặp")
+
+    // The guards.
+    let calm = BuddyMoment(now: 1000), b = BuddyManners(level: .balanced)
+    check(b.verdict(.holiday, calm) == .now(.face), "Vừa phải thì diễn")
+    for (what, set) in [("trình chiếu", { $0.presenting = true }), ("vắng mặt", { $0.away = true }), ("đang gõ", { $0.typing = true }), ("đang bận", { $0.busy = true })] as [(String, (inout BuddyMoment) -> Void)] {
+        var m = calm; set(&m); check(b.verdict(.holiday, m) == .later, "\(what): không diễn")
+    }
+    var hush = b; hush.snooze(until: 2000); var focus = b; focus.focus(until: 2000)
+    check(hush.verdict(.holiday, calm) == .later && focus.verdict(.holiday, calm) == .later, "im lặng hay tập trung: không diễn")
+    var still = calm; still.reduceMotion = true
+    check(b.verdict(.holiday, still) == .now(.face), "Giảm chuyển động: vẫn có, là một hình đứng yên")
+
+    // The side: with room, away from the strip, else toward the middle.
+    let area = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    for size in BuddySize.allCases {
+        let w = size.window, z = size.zoom
+        for x in [0, 300, area.maxX - w.width - 24, area.maxX - w.width] { for y in [0, 400, area.maxY - w.height] {
+            let at = CGRect(origin: CGPoint(x: x, y: y), size: w), r = HolidayRoom.around(at, area: area, avoid: nil, zoom: z)
+            let edge = r.side > 0 ? at.minX + BuddyArt.place(CGPoint(x: 200 + HolidayRoom.reach, y: 0)).x * z : at.minX + BuddyArt.place(CGPoint(x: -HolidayRoom.reach, y: 0)).x * z
+            check(edge >= area.minX - 0.5 && edge <= area.maxX + 0.5, "\(size) ở \(x), \(y): cảnh nằm trọn trên màn hình")
+            check(r.top >= 0 && at.maxY + r.top * 0.77 * z <= area.maxY + 0.5, "\(size): không vượt mép trên")
+        } }
+    }
+    let mid = CGRect(x: 600, y: 0, width: 164, height: 168)
+    check(HolidayRoom.around(mid, area: area, avoid: CGRect(x: 770, y: 20, width: 90, height: 90), zoom: 1).side == -1 && HolidayRoom.around(mid, area: area, avoid: CGRect(x: 500, y: 20, width: 90, height: 90), zoom: 1).side == 1, "tránh dải số liệu")
+
+    // Nothing is cut off, whoever plays it: past the reach, over the buddy's far side, or above the room there is.
+    let pad = CGSize(width: 68, height: 60), whole = CGSize(width: BuddyArt.size.width + 2 * pad.width, height: BuddyArt.size.height + 2 * pad.height)
+    for scene in HolidayScene.allCases { for (i, who) in BuddyCharacter.allCases.enumerated() { for top in [0.0, 60] as [CGFloat] {
+        let side: CGFloat = (i + (top > 0 ? 1 : 0)) % 2 == 0 ? 1 : -1, look = BuddyLook(character: who), room = HolidayRoom(side: side, top: top)
+        for t in stride(from: 0.2 + Double(i) * 0.05, to: scene.length, by: 0.85) {
+            let f = HolidayShow.frame(scene, t, room: room, look: look, gift: i)
+            guard let image = f.picture(look, side: side, size: whole, at: CGPoint(x: pad.width, y: pad.height), zoom: 1, scale: 0.5, buddy: false), let data = image.dataProvider?.data as Data? else { check(false, "vẽ được"); continue }
+            // The box of what shows, in points of the window (y up).
+            var x0 = Int.max, x1 = -1, y0 = Int.max
+            for y in 0..<image.height { for x in 0..<image.width where data[y * image.bytesPerRow + x * 4 + 3] > 60 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y) } }
+            guard x1 >= 0 else { continue }
+            let left = CGFloat(x0) * 2 - pad.width, right = CGFloat(x1 + 1) * 2 - pad.width, high = whole.height - CGFloat(y0) * 2 - pad.height
+            let far = BuddyArt.place(CGPoint(x: 200 + HolidayRoom.reach, y: 0)).x, near = BuddyArt.size.width
+            check(side > 0 ? right <= far + 2 && left >= -2 : left >= near - far - 2 - 2 && right <= near + 2, "\(scene) \(who) \(t): không bị cắt ở mép bên (\(left), \(right))")
+            check(high <= BuddyArt.size.height + top * 0.77 + 2, "\(scene) \(who) \(t): không vượt lên trên (\(high))")
+        }
+        let last = HolidayShow.frame(scene, scene.length - 0.01, room: room, look: look, gift: i)
+        check(last.sprites.allSatisfy { $0.art == .arm || $0.alpha < 0.05 } && last.reach < 0.02, "\(scene) \(who): hết cảnh thì sạch sân khấu, tay trả lại")
+        // The hand comes and goes from where it hangs: no jump.
+        var was = HolidayFrame()
+        for t in stride(from: 0.0, to: scene.length, by: 1.0 / 30) {
+            let f = HolidayShow.frame(scene, t, room: room, look: look, gift: i)
+            let a = who.stageHand(CGPoint(x: 100 + side * (was.hand.x - 100), y: was.hand.y), CGFloat(was.reach)), b = who.stageHand(CGPoint(x: 100 + side * (f.hand.x - 100), y: f.hand.y), CGFloat(f.reach))
+            check(hypot(a.x - b.x, a.y - b.y) < 16, "\(scene) \(who) \(t): tay không nhảy"); was = f
+        }
+    } } }
 }
 
 print("Buddy: \(passed) đúng, \(failed) sai")

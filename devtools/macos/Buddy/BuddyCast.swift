@@ -134,7 +134,7 @@ enum BuddyCharacter: String, CaseIterable {
     }
 
     /// Whether this arm is busy, and so drawn in front of the body by `drawProps`.
-    static func busy(_ p: FaceParams, left: Bool) -> Bool { p.book > 0.02 || (!left && (p.scratch > 0.02 || p.glass > 0.02)) }
+    static func busy(_ p: FaceParams, left: Bool) -> Bool { p.book > 0.02 || (!left && (p.scratch > 0.02 || p.glass > 0.02)) || p.taken == (left ? -1 : 1) }
 
     /// The ones that walk on legs; the others hop along.
     var legs: Bool { [.screen, .fluff, .octopus, .axolotl, .cat, .terminal].contains(self) }
@@ -615,6 +615,26 @@ enum BuddyCharacter: String, CaseIterable {
         let l = limb, r = l.arm ? max(5, l.widths.2 * 0.62) : 10
         pen.fill(BuddyPen.oval(c.x, c.y, r + 1.8, r * 0.94 + 1.8), pen.t(shade))
         pen.fade(BuddyPen.oval(c.x, c.y, r, r * 0.94), pen.t(l.left), pen.t(side < 0 ? l.left : l.right))
+    }
+
+    // MARK: The hand a holiday scene borrows (BuddyHoliday)
+
+    /// Where the hand is when it holds something up beside the head. On the right; the scene mirrors it.
+    var lifted: CGPoint { limb.arm ? at(max(196, limb.up[3].x + 8), limb.up[3].y + 4) : at(198, 82) }
+    /// Where the hand is on its way from hanging (0) to `target` (1). `target` is on the canvas, on either side.
+    func stageHand(_ target: CGPoint, _ k: CGFloat) -> CGPoint { mix(limb.arm ? limb.down[3] : at(184, 128), target, k) }
+    /// That arm, in front of the body: it starts out exactly where the body's own arm hangs.
+    func drawStageArm(_ pen: BuddyPen, _ side: CGFloat, to target: CGPoint, _ k: CGFloat) {
+        func flip(_ q: CGPoint) -> CGPoint { at(100 + side * (q.x - 100), q.y) }
+        let l = limb, to = flip(target), hand = stageHand(to, k)
+        pen.c.saveGState(); pen.c.setAlpha(l.arm && self != .ghost ? 1 : min(1, k * 4)); pen.c.beginTransparencyLayer(auxiliaryInfo: nil)
+        if l.arm {
+            let s = l.down[0], dx = to.x - s.x, dy = to.y - s.y, sag = min(12, hypot(dx, dy) * 0.14)
+            let out = [s, at(s.x + dx * 0.34, s.y + dy * 0.24 + sag), at(s.x + dx * 0.78, s.y + dy * 0.66 + sag), to]
+            reach(pen, zip(l.down, out).map { flip(mix($0, $1, k)) }, side)
+        }
+        palm(pen, flip(hand), side)
+        pen.c.endTransparencyLayer(); pen.c.restoreGState()
     }
 
     /// The bar, in a layer of its own that stays put while the body goes up and down (BuddyArt.Layers).
