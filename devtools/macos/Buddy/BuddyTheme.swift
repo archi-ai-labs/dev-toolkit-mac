@@ -126,8 +126,18 @@ enum BuddyTheme: String, CaseIterable {
     static var ink: Color { p.ink }
     static var quiet: Color { p.quiet }
     static var warn: Color { p.warn }
-    /// A number past its line, bright in every look: orange when high, red when the Mac is close to trouble.
-    static func alarm(_ urgent: Bool) -> Color { urgent ? Color(red: 0.93, green: 0.27, blue: 0.22) : Color(red: 0.98, green: 0.56, blue: 0.12) }
+    /// A bar, a sign or a tint past its line: amber when high, red when the Mac is close to trouble. Softened as in the menu
+    /// bar (StatusImage.paint): a filled bar in the text's colour glares.
+    static func alarm(_ urgent: Bool) -> Color {
+        BuddyTheme.now.dark ? (urgent ? Color(red: 0.769, green: 0.388, blue: 0.369) : Color(red: 0.725, green: 0.553, blue: 0.322))
+                            : (urgent ? Color(red: 0.761, green: 0.353, blue: 0.333) : Color(red: 0.722, green: 0.478, blue: 0.271))
+    }
+    /// Words in trouble: thin, so stronger than the bars.
+    static func alarmText(_ urgent: Bool) -> Color { !urgent ? warn : BuddyTheme.now.dark ? Color(red: 0.953, green: 0.635, blue: 0.608) : Color(red: 0.659, green: 0.216, blue: 0.184) }
+    /// A bar that is fine. Never a colour that could be taken for a warning, which the Companion look's accent could.
+    static var meter: Color { switch BuddyTheme.now { case .glass: Color(red: 0.875, green: 0.89, blue: 0.918); case .warm: Color(red: 0.549, green: 0.416, blue: 0.333); default: accent } }
+    /// Today, on the Claude week.
+    static var today: Color { BuddyTheme.now.dark ? Color(red: 0.816, green: 0.388, blue: 0.365) : Color(red: 0.8, green: 0.353, blue: 0.333) }
     static var ok: Color { p.ok }
     static var fill: Color { p.fill }
     static var onFill: Color { p.onFill }

@@ -20,12 +20,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Limits suggested from this Mac's own days.** One press asks the buddy's AI, or works them out on this Mac with no AI.
   Only numbers and the names of measures are sent, and the page shows exactly what. Nothing changes until you accept it, one
   by one or all. With fewer than seven full days of readings nothing is suggested. An answer that makes no sense is refused.
+- **One bar under the buddy: Claude's week at a glance.** Used in full colour, where the week is heading in a middle one,
+  a thin red line for today, and the percent used. Memory, the battery and the rest add one short line only when they
+  need you, the worst on top; rest the pointer on the bar for all the numbers you chose. It is the style for anyone who never
+  picked one; yours stays, and *One bar* is in the right-click panel and in Settings.
 
 ### Changed
 
 - **Health warnings have a serious level.** Swap over 16 GB, an app over 8 GB, 400 GB a day written to the SSD, 14 days
   without a restart and the like are now serious, not only worth attention, and are notified again when they get there.
 - The YouTube summary also works with an AI tool signed in on this Mac (Claude Code, Codex and others).
+- The buddy's strip warns more softly: the amber and red of the menu bar, three breaths and then still. A busy CPU says
+  so in words and keeps its colour.
 
 ## [1.30.0] — 2026-12-24
 

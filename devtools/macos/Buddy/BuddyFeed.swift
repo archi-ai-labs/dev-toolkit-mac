@@ -14,6 +14,9 @@ extension AppDelegate {
         if live { r.quota = b.quotaText; r.quotaFresh = b.fresh; r.waiting = b.waiting }
         let left = sure && b.weekKnown ? b.weekExhaustMs.map { $0 / 1000 } : nil
         r.quotaShort = left != nil
+        if live, let used = b.weekUsed {
+            r.week = QuotaWeek(used: used, elapsed: b.weekElapsed, projected: b.weekKnown ? b.weekProjected : nil, runsOut: left.map { Date().addingTimeInterval($0) }, level: b.fresh ? b.weekLevel.rawValue : 0)
+        }
         buddy.company?.feed(r, waiting: live ? b.waitingList.map { .init(id: $0.id, title: $0.title, open: $0.open) } : nil, quotaLeft: left,
                             rest: sure ? b.alertLevel.flatMap { l in b.alertSay.map { (l, $0) } } : nil)
     }

@@ -48,6 +48,9 @@ struct InfoStrip: View {
     /// Keeping quiet: shown so the quiet is never a guess.
     var hush: Hush? = nil
     var tapFocus: () -> Void = {}
+    /// The one bar with every chosen row: the pointer rests on it.
+    var wide = false
+    var hover: (Bool) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -64,6 +67,7 @@ struct InfoStrip: View {
             }
         }
         .fixedSize()
+        .contentShape(Rectangle()).onHover(perform: hover)
     }
 
     @ViewBuilder private func quiet(_ h: Hush) -> some View {
@@ -103,6 +107,7 @@ struct InfoStrip: View {
     private var numbers: some View {
         Group {
             switch style {
+            case .bar: one
             case .line: line(rows)
             case .card: card
             case .big: big
@@ -116,13 +121,19 @@ struct InfoStrip: View {
 
     /// A pill in the glass look when it is one line; the cards keep their corners.
     private var corner: CGFloat {
-        switch BuddyTheme.now { case .glass, .smoke, .graphite, .dial: style == .line ? 13 : 14; case .compact: 6; case .warm: 12 }
+        switch BuddyTheme.now { case .glass, .smoke, .graphite, .dial: style == .line || style == .bar ? 13 : 14; case .compact: 6; case .warm: 12 }
     }
 
     private func button(_ r: InfoRow, @ViewBuilder _ label: () -> some View) -> some View {
         Button { open(r.item) } label: { label().contentShape(Rectangle()) }
             .buttonStyle(.plain).help((r.trouble.map { "\(r.label): \($0.word). \($0.advice)\n" } ?? "") + r.item.hint)
-            .accessibilityLabel("\(r.label): \(r.value)" + (r.trouble.map { ", \($0.word). \($0.advice)" } ?? (r.tone == .warn ? L(", needs attention", ", cần chú ý") : "")))
+            .accessibilityLabel("\(r.label): \(style == .bar ? r.short ?? r.value : r.value)" + week(r) + (r.trouble.map { ", \($0.word). \($0.advice)" } ?? (r.tone == .warn ? L(", needs attention", ", cần chú ý") : "")))
+    }
+
+    /// The Claude bar in words.
+    private func week(_ r: InfoRow) -> String {
+        (r.mark.map { L(", \(Fmt.percent($0 * 100)) of the week gone", ", đã qua \(Fmt.percent($0 * 100)) tuần") } ?? "")
+            + (r.next.map { L(", heading for \($0) at the reset", ", dự đoán \($0) lúc hết tuần") } ?? "") + (r.ends.map { ", " + $0 } ?? "")
     }
 
     private func value(_ r: InfoRow) -> some View {
@@ -131,7 +142,7 @@ struct InfoStrip: View {
             Text(r.value).fontWeight(.semibold)
             if let t = r.trouble { Text(t.word).fontWeight(.medium) }
         }
-        .foregroundStyle(r.tone == .warn ? Tone.warn : r.tone == .dim ? Tone.quiet : Tone.ink)
+        .foregroundStyle(r.tone == .warn ? Tone.alarmText(r.urgent) : r.tone == .dim ? Tone.quiet : Tone.ink)
     }
 
     private func line(_ rows: [InfoRow]) -> some View {
@@ -163,7 +174,7 @@ struct InfoStrip: View {
                             value(r)
                             if let more = r.more { Text(more).foregroundStyle(Tone.quiet) }
                         }
-                        if let share = r.share { bar(share, r) }
+                        if r.share != nil { Meter(row: r) }
                         if let t = r.trouble {
                             Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).lineLimit(2)
                                 .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
@@ -183,11 +194,11 @@ struct InfoStrip: View {
                 button(first) {
                     VStack(spacing: 0) {
                         HStack(spacing: 5) {
-                            if first.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).foregroundStyle(Tone.warn).pulse(first) }
+                            if first.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).foregroundStyle(Tone.alarm(first.urgent)).pulse(first) }
                             Text(first.value).font(.system(size: 26, weight: .semibold))
                         }
-                        .foregroundStyle(first.tone == .warn ? Tone.warn : first.tone == .dim ? Tone.quiet : Tone.ink)
-                        Text(first.trouble.map { "\(first.label) · \($0.word)" } ?? first.label).font(.system(size: 11)).foregroundStyle(first.trouble == nil ? Tone.quiet : Tone.warn)
+                        .foregroundStyle(first.tone == .warn ? Tone.alarmText(first.urgent) : first.tone == .dim ? Tone.quiet : Tone.ink)
+                        Text(first.trouble.map { "\(first.label) · \($0.word)" } ?? first.label).font(.system(size: 11)).foregroundStyle(first.tone == .warn ? Tone.alarmText(first.urgent) : Tone.quiet)
                         if let t = first.trouble { Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).multilineTextAlignment(.center).frame(width: 150) }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 6)
@@ -198,19 +209,92 @@ struct InfoStrip: View {
         .fixedSize()
     }
 
-    private func bar(_ share: Double, _ r: InfoRow) -> some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Tone.pill)
-                Capsule().fill(r.tone == .warn ? Tone.alarm(r.urgent) : Tone.accent).frame(width: max(3, g.size.width * share)).pulse(r)
+    // MARK: One bar
+
+    /// Claude's week and nothing else while all is well. Under the pointer: the other numbers above it, on the same bar.
+    @ViewBuilder private var one: some View {
+        if let main = rows.first {
+            let rest = Array(rows.dropFirst())
+            VStack(spacing: 0) {
+                if wide {
+                    if !rest.isEmpty {
+                        HStack(spacing: 12) { ForEach(rest) { r in button(r) { HStack(spacing: 4) { name(r); number(r) }.frame(minHeight: 24) } } }.padding(.horizontal, 10).padding(.top, 2)
+                    }
+                    button(main) {
+                        VStack(spacing: 1) {
+                            HStack(spacing: 5) {
+                                name(main); Spacer(minLength: 12); number(main)
+                            }
+                            if main.share != nil { Meter(row: main) }
+                        }
+                        .padding(.horizontal, 10).padding(.top, rest.isEmpty ? 5 : 1).padding(.bottom, 6)
+                    }
+                } else {
+                    button(main) {
+                        VStack(spacing: 1) {
+                            HStack(spacing: 5) { name(main); Spacer(minLength: 8); number(main) }
+                            if main.share != nil { Meter(row: main) }
+                        }
+                        .padding(.horizontal, 10).padding(.top, 5).padding(.bottom, 6)
+                    }
+                    ForEach(rest) { r in
+                        Tone.line.frame(height: 1)
+                        button(r) {
+                            HStack(spacing: 5) {
+                                name(r)
+                                Spacer(minLength: 8)
+                                Text(r.value).fontWeight(.semibold)
+                            }
+                            .padding(.horizontal, 10).frame(minHeight: 24)
+                        }
+                    }
+                }
             }
+            .lineLimit(1).frame(minWidth: wide ? 216 : 132).fixedSize()
         }
-        .frame(height: 3).accessibilityHidden(true)
+    }
+
+    private func tint(_ r: InfoRow) -> Color { r.tone == .warn ? Tone.alarmText(r.urgent) : Tone.quiet }
+    /// Its name, with a "!" when something is wrong: the colour alone does not say it.
+    private func name(_ r: InfoRow) -> some View {
+        HStack(spacing: 3) {
+            Text(r.label).foregroundStyle(Tone.quiet)
+            if r.tone == .warn { Text("!").fontWeight(.heavy).foregroundStyle(tint(r)).pulse(r) }
+        }
+    }
+    /// Used now. Where it is heading is on the bar, and in words for VoiceOver only.
+    private func number(_ r: InfoRow) -> some View {
+        Text(r.short ?? r.value).font(.system(size: 13, weight: .semibold, design: BuddyTheme.now.mono ? .monospaced : .default)).foregroundStyle(r.tone == .dim ? Tone.quiet : Tone.ink)
+    }
+}
+
+/// A level. On the Claude week: used in full colour, where it is heading in a middle one, the rest pale, and a thin red
+/// line for today, a little taller, with a gap on both sides. On whole points, so it is sharp on a plain screen too.
+private struct Meter: View {
+    var row: InfoRow
+    var body: some View {
+        let fill = row.tone == .warn ? Tone.alarm(row.urgent) : Tone.meter, today = Tone.today, empty = Tone.ink.opacity(0.15), dim = row.tone == .dim
+        Canvas { c, size in
+            let w = size.width, y: CGFloat = 2, tall: CGFloat = 5
+            func part(_ share: Double) -> Path { Path(roundedRect: CGRect(x: 0, y: y, width: min(w, max(tall, (w * share).rounded())), height: tall), cornerRadius: tall / 2) }
+            var bar = c
+            if let m = row.mark {
+                let x = min(max((w * m).rounded(.down), 0), w - 1)
+                c.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)), with: .color(today))
+                var sides = Path(CGRect(x: 0, y: 0, width: max(x - 1, 0), height: size.height))
+                sides.addRect(CGRect(x: x + 2, y: 0, width: max(w - x - 2, 0), height: size.height))
+                bar.clip(to: sides)
+            }
+            bar.fill(part(1), with: .color(empty))
+            if let a = row.ahead { bar.fill(part(a), with: .color(fill.opacity(0.45))) }
+            if let s = row.share, s > 0 { bar.fill(part(s), with: .color(fill)) }
+        }
+        .frame(height: 9).opacity(dim ? 0.5 : 1).accessibilityHidden(true)
     }
 }
 
 /// A row in trouble breathes so the eye finds it: slow and soft when it is only high, quicker and deeper when it is
-/// urgent. Rows that are fine stay still, and so does everything under Reduce Motion.
+/// urgent, three times and then it rests. Rows that are fine stay still, and so does everything under Reduce Motion.
 private struct Pulse<Content: View>: View {
     var row: InfoRow, content: Content
     @Environment(\.accessibilityReduceMotion) private var still
@@ -230,8 +314,8 @@ private extension View {
     func pulse(_ row: InfoRow) -> some View { Pulse(row: row, content: self) }
 }
 
-/// Fades its content in and out for ever with Core Animation, which runs in the window server. A SwiftUI animation that
-/// never ends lays the whole strip out again for every frame, which kept the app at several percent of a CPU core.
+/// Fades its content in and out with Core Animation, which runs in the window server. A SwiftUI animation lays the whole
+/// strip out again for every frame, which kept the app at several percent of a CPU core.
 /// It also caught the row's place: a row that appeared slid in from the top edge instead of standing where it belongs.
 private struct Breathing<Content: View>: NSViewRepresentable {
     var content: Content, low: Double, half: Double
@@ -259,7 +343,7 @@ private struct Breathing<Content: View>: NSViewRepresentable {
             guard window != nil, let pace, let layer else { return }
             let a = CABasicAnimation(keyPath: "opacity"), whole = pace.half * 2
             a.fromValue = 1; a.toValue = pace.low; a.duration = pace.half
-            a.autoreverses = true; a.repeatCount = .infinity; a.isRemovedOnCompletion = false
+            a.autoreverses = true; a.repeatCount = 3
             a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             a.beginTime = (CACurrentMediaTime() / whole).rounded(.down) * whole   // every part of a row in step
             a.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 20)

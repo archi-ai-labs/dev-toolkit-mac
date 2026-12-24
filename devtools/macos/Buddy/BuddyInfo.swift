@@ -12,10 +12,33 @@ struct BuddyReading: Equatable {
     var diskFree: Double?                   // bytes
     /// Claude quota as the menu bar writes it: 5 hours · 7 days. `quotaShort`: at this pace the week runs out early.
     var quota: String?, quotaFresh = true, quotaShort = false
+    /// The same week in numbers, for its bar.
+    var week: QuotaWeek?
     /// Claude sessions that finished their turn and wait for the person.
     var waiting: Int?
     /// Outside, when that part is on (BuddyOutside.swift).
     var weather: Weather?
+}
+
+/// Claude's 7 days as NOW reads them.
+struct QuotaWeek: Equatable {
+    /// Percent used now, and at the reset at the current pace: over 100 when it runs out early.
+    var used: Double, elapsed: Double?, projected: Double?
+    var runsOut: Date?
+    /// `Level.quota`: 0 fine, 1 needs attention, 2 danger.
+    var level = 0
+
+    /// When it runs out, in one or two words: the day, or the hour (to the half) within a day.
+    func ends(now: Date, calendar: Calendar) -> String? {
+        if used >= 100 { return L("used up", "đã hết") }
+        guard let t = runsOut else { return nil }
+        guard t.timeIntervalSince(now) < 86400 else {
+            let d = calendar.component(.weekday, from: t) - 1
+            return L("out on " + ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d], "hết " + ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][d])
+        }
+        let half = Date(timeIntervalSince1970: (t.timeIntervalSince1970 / 1800).rounded(.down) * 1800), c = calendar.dateComponents([.hour, .minute], from: half)
+        return L("out at ", "hết ") + String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
 }
 
 enum InfoItem: String, CaseIterable {
@@ -49,9 +72,12 @@ enum InfoItem: String, CaseIterable {
 }
 
 enum InfoStyle: String, CaseIterable {
-    case line, card, big
+    case bar, line, card, big
+    /// For who never picked one.
+    static let usual = InfoStyle.bar
     var name: String {
         switch self {
+        case .bar: L("One bar", "Một vạch")
         case .line: L("One line", "Một dòng")
         case .card: L("Small table", "Bảng nhỏ")
         case .big: L("Big number", "Số to")
@@ -59,6 +85,7 @@ enum InfoStyle: String, CaseIterable {
     }
     var about: String {
         switch self {
+        case .bar: L("Claude's week; the rest when it matters, or under the pointer", "tuần Claude; mục khác hiện khi có chuyện hoặc khi trỏ vào")
         case .line: L("everything side by side", "các mục nằm cạnh nhau")
         case .card: L("one row each, with bars", "mỗi mục một hàng, có thanh mức")
         case .big: L("the first item large, the rest below", "mục đầu hiện to, các mục khác ở dưới")
@@ -71,6 +98,10 @@ struct InfoRow: Equatable, Identifiable {
     var item: InfoItem, label: String, value: String
     var more: String?          // only where there is room
     var share: Double?         // 0...1, drawn as a bar
+    /// On the Claude bar, 0...1: how much of the week has passed, and where the use is heading.
+    var mark: Double?, ahead: Double?
+    /// The used percent alone; the forecast and when it runs out, both for VoiceOver.
+    var short: String?, next: String?, ends: String?
     var tone = Tone.normal
     /// Past the warning line into real trouble: the row pulses faster.
     var urgent = false
@@ -99,7 +130,16 @@ struct InfoRow: Equatable, Identifiable {
                 return InfoRow(item: item, label: L("Network", "Mạng"), value: r.down.map { "↓ " + MacFacts.rate($0) } ?? "—", more: r.up.map { "↑ " + MacFacts.rate($0) }, tone: r.down == nil ? .dim : .normal)
             case .disk: return InfoRow(item: item, label: L("Disk free", "Ổ đĩa trống"), value: r.diskFree.map { MacFacts.bytes($0) } ?? "—",
                                        tone: r.diskFree == nil ? .dim : .normal, urgent: (r.diskFree ?? .infinity) < InfoAlarm.diskUrgent)
-            case .quota: return InfoRow(item: item, label: "Claude", value: r.quota ?? "—", tone: r.quota == nil || !r.quotaFresh ? .dim : .normal)
+            case .quota:
+                var row = InfoRow(item: item, label: "Claude", value: r.quota ?? "—", tone: r.quota == nil || !r.quotaFresh ? .dim : .normal)
+                guard r.quota != nil, let w = r.week else { return row }
+                // In steps too small to see, so that the passing minutes alone do not redraw the strip.
+                func step(_ v: Double) -> Double { (min(max(v, 0), 1) * 200).rounded() / 200 }
+                row.share = step(w.used / 100); row.short = Fmt.percent(w.used); row.mark = w.elapsed.map(step)
+                if w.used < 100, let p = w.projected, p.rounded() > w.used.rounded() { row.ahead = step(p / 100); row.next = Fmt.percent(min(p, 999)) }
+                if r.quotaFresh { row.ends = w.ends(now: now, calendar: calendar) }
+                if r.quotaFresh, w.level > 0 { row.tone = .warn; row.urgent = w.level > 1 }
+                return row
             case .sessions: return InfoRow(item: item, label: L("Waiting for you", "Phiên chờ bạn"), value: r.waiting.map(String.init) ?? "—", tone: r.waiting == nil ? .dim : r.waiting! > 0 ? .warn : .normal)
             case .weather:
                 // An old number says so by being grey.
@@ -110,10 +150,25 @@ struct InfoRow: Equatable, Identifiable {
         return items.map { item in
             var row = plain(item)
             row.trouble = InfoAlarm.trouble(item, r)
-            if row.trouble != nil { row.tone = .warn }
+            // A busy CPU is work, not a fault: it says so in words and keeps its colour.
+            if row.trouble != nil, item != .cpu { row.tone = .warn }
             return row
         }
     }
+
+    /// For the one bar: the row that gets it first (the Claude week, else the first with a level), then those in amber or
+    /// red, the worst on top. A busy CPU is neither, so it stays under the pointer. `on`: what InfoWatch holds up, so a spike of a second or two adds no line.
+    static func brief(_ rows: [InfoRow], on: Set<InfoItem>) -> [InfoRow] {
+        guard let main = lead(rows) else { return [] }
+        let rest = rows.filter { $0.item != main.item && $0.tone == .warn && (!InfoItem.canWait.contains($0.item) || on.contains($0.item)) }
+        return [main] + rest.filter(\.urgent) + rest.filter { !$0.urgent }
+    }
+    /// The same bar with every chosen row, for the pointer.
+    static func whole(_ rows: [InfoRow]) -> [InfoRow] {
+        guard let main = lead(rows) else { return [] }
+        return [main] + rows.filter { $0.item != main.item }
+    }
+    private static func lead(_ rows: [InfoRow]) -> InfoRow? { rows.first { $0.item == .quota && $0.share != nil } ?? rows.first { $0.share != nil } ?? rows.first }
 }
 
 /// What is wrong in a reading, and what to do about it. The strip, the cards and "only when high" all ask here. Pure. Tested in Tests/Buddy.
@@ -173,9 +228,10 @@ struct InfoWatch {
 
 /// Where the strip, the bubble and the chat go around the buddy. Pure. Tested in Tests/Buddy.
 enum BesidePlace {
-    /// Under the feet when there is room, otherwise over the head.
-    static func strip(_ s: CGSize, buddy b: CGRect, area: CGRect) -> CGRect {
-        let y = b.minY - s.height - 2 >= area.minY + 2 ? b.minY - s.height - 2 : min(b.maxY + 2, area.maxY - s.height - 4)
+    /// Under the feet when there is room, otherwise over the head. `under`: it opened up under the pointer and stays on its
+    /// side, so that it never jumps away from it.
+    static func strip(_ s: CGSize, buddy b: CGRect, area: CGRect, under: Bool? = nil) -> CGRect {
+        let low = b.minY - s.height - 2, y = under ?? (low >= area.minY + 2) ? max(low, area.minY + 2) : min(b.maxY + 2, area.maxY - s.height - 4)
         return CGRect(x: clamp(b.midX - s.width / 2, area.minX + 8, area.maxX - s.width - 8), y: y, width: s.width, height: s.height)
     }
     /// Over the head, and over the strip if that is there; beside the buddy when the top of the screen is too near.
