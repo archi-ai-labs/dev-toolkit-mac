@@ -29,8 +29,10 @@ enum StatusImage {
     static let bracePad: CGFloat = 2
     /// Space around the thin divider between two parts.
     static let gap: CGFloat = 9
-    /// Room for the alert mark, added only while an alert shows.
-    static let markWidth: CGFloat = 10
+    /// The alert marks: a disc with "!", or a dot. Their room, with the space before them, is added only while an alert shows.
+    static let discSize: CGFloat = 12, dotSize: CGFloat = 5, markSpace: CGFloat = 2
+    /// The disc's own red: a white "!" has to be read on it, which it is not on the light red of text on a dark menu bar.
+    static let discRed = NSColor(srgbRed: 0.83, green: 0.18, blue: 0.16, alpha: 1)
     /// Room for the "!" of a part that warns, kept while it does not.
     static let signRoom: CGFloat = 3
 
@@ -126,7 +128,7 @@ enum StatusImage {
         case .claude:
             guard let q = r.badge else { return nil }
             let alert = q.alertLevel, dim = q.dim && alert == nil   // an alert speaks for the icon, as in NOW
-            let mark: CGFloat = alert == nil ? 1 : markWidth, level = q.weekLevel, fade: CGFloat = dim ? 0.4 : 1
+            let bang = alert != "dot", size = bang ? discSize : dotSize, mark: CGFloat = alert == nil ? 1 : markSpace + size, level = q.weekLevel, fade: CGFloat = dim ? 0.4 : 1
             let paint = { (ink: NSColor) in faded(tint(level, ink), fade) }
             var c: Cell
             if style == .short {
@@ -144,19 +146,19 @@ enum StatusImage {
                 }
             }
             if style == .bar, q.live, q.weekUsed != nil, q.weekElapsed != nil { c.coloured = true }
-            guard let alert else { return c }
+            guard alert != nil else { return c }
             c.coloured = true
             let inner = c
             c.draw = { x, ink in
                 inner.draw(x, ink)
-                let bang = alert != "dot", d: CGFloat = bang ? 8 : 5
-                let box = NSRect(x: x + inner.width - d + 2, y: height - d, width: d, height: d)   // top right of the quota
-                (bang ? Tones.crit : Tones.warn).setFill()
+                // Right of the quota and inside its own room: with no brace after it the picture ends there. On whole points, and
+                // the "!" as a path, so that it is sharp on a screen that is not Retina too.
+                let box = NSRect(x: (x + inner.width - size).rounded(.down), y: bang ? (height - size) / 2 : height - size - 1, width: size, height: size)
+                (bang ? discRed : Tones.warn).setFill()
                 NSBezierPath(ovalIn: box).fill()
-                if bang {
-                    let ex = NSAttributedString(string: "!", attributes: [.font: NSFont.systemFont(ofSize: 6.5, weight: .heavy), .foregroundColor: NSColor.white]), es = ex.size()
-                    ex.draw(at: NSPoint(x: box.midX - es.width / 2, y: box.midY - es.height / 2))
-                }
+                guard bang else { return }
+                NSColor.white.setFill()
+                for (y, h) in [(2, 2), (5, 5)] as [(CGFloat, CGFloat)] { NSRect(x: box.minX + 5, y: box.minY + y, width: 2, height: h).fill() }
             }
             return c
         case .wait:

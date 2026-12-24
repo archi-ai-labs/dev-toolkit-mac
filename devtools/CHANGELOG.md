@@ -85,7 +85,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Personal › Menu bar has a short key.
 - **Claude's week is judged by pace, not by how much is used**, on the Overview and the AI page as in the menu bar: 85% on
   the last day is on time and no longer amber; running out within a day, with much of the week left, is red. The reminder
-  that you have been sitting for too long no longer paints the quota red; its red "!" stays.
+  that you have been sitting for too long no longer paints the quota red; its red "!" is larger, sharp on every screen and no longer cut off without braces.
 - **The three lines beside the buddy and *At a glance* in its menu are gone**; the lines above the chat take their place.
   Pressing the weather on the strip of numbers, or a notice of rain, opens the Brief.
 - **Pictures weigh far less.** Dev Buddy asks for WebP and, from the papers that allow it, for the size it draws; what was
