@@ -63,6 +63,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ≈. A plan or a model on this Mac says so instead of $0, and an unknown price is named, not guessed. Only counts
   are kept, never what you asked. Claude Code and the plan's quota are not in it.
 
+- **Pictures in Following.** Each thing you follow has a picture before its name: that of its latest story, the owner of a
+  GitHub project, or the logo of a feed; without one it has a sign. Its page looks like the news, with a large picture first.
+  Google News gives no pictures, so for words you follow Dev Buddy also reads the feeds of up to four papers and looks for
+  the word in the titles on your Mac: the papers never learn it. Those stories open straight at the paper.
+- **More headlines.** *Show more* at the end of the list adds more in place, up to 60, and you choose whether 5, 10 or 20 are
+  there at first (10 until you choose), on the page where you pick papers and topics. A story that several papers tell is
+  shown once. A longer list downloads nothing extra by itself: a picture is read when its row comes into view.
+- **The weather, news and what you follow, above the chat.** Press the buddy and the chat opens with one small line for each
+  part you switched on; press a line for the Brief. In a conversation they fold into a single line, and with nothing
+  switched on there is none.
+
 ### Changed
 
 - **Every part of the menu bar item warns on its own**, as numbers, bars or short: amber when it needs attention, red when
@@ -72,6 +83,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Claude's week is judged by pace, not by how much is used**, on the Overview and the AI page as in the menu bar: 85% on
   the last day is on time and no longer amber; running out within a day, with much of the week left, is red. The reminder
   that you have been sitting for too long no longer paints the quota red; its red "!" stays.
+- **The three lines beside the buddy and *At a glance* in its menu are gone**; the lines above the chat take their place.
+  Pressing the weather on the strip of numbers, or a notice of rain, opens the Brief.
+- **Pictures weigh far less.** Dev Buddy asks for WebP and, from the papers that allow it, for the size it draws; what was
+  drawn is kept on disk (20 MB at most, 14 days), so opening the Brief again downloads no pictures. One picture is never
+  more than 1.5 MB, none are read in macOS's Low Data Mode, and switching both News and Following off deletes them.
 - **A busy CPU or GPU is no longer shown as trouble.** 99% for a while is work, so it keeps its plain colour. Amber and red
   now mean a hot chip (95 °C, 105 °C), macOS slowing the Mac down because of heat, or more work than the CPU can take for
   15 minutes. The header, numbers and cards of System, the Overview, the right-click menu and the menu bar all follow it, and
@@ -102,6 +118,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Every headline has its paper's icon**, in News and in Following. Only 19 papers had one before, and
+  Following had none. For a paper outside that list the icon comes from Google, which named the paper in the first place;
+  with no icon at all it is the paper's first letter.
+- **Closing the Brief too soon no longer loses a picture or a logo**: it stayed missing until *Try again* was pressed.
 - **The SSD warning and the list under it agree.** Both add up what each app wrote over the same time, which is written on
   the list, and the app named in the warning is the first row.
 - **⌘K finds every page by its English or Vietnamese name**, with or without accents, in either language, and no longer

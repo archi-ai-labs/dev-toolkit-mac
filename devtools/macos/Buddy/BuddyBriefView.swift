@@ -1,6 +1,6 @@
 import SwiftUI
 
-// How the Brief tab and the three lines look: few words, nothing in boxes. In the tab the weather is one strip that is
+// How the Brief tab and the lines in the chat look: few words, nothing in boxes. In the tab the weather is one strip that is
 // always there and opens in place; the rest of the room is for one list, the news or what you follow.
 
 private struct Dot: View {
@@ -21,28 +21,6 @@ struct Quiet: View {
             .font(.system(size: 13)).foregroundStyle(over ? Tone.ink : Tone.quiet).frame(minHeight: 28).contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { over = $0 }
-    }
-}
-
-/// One title: who and when on a quiet line, the words under it.
-private struct Title: View {
-    var headline: Headline, over: String, new = false, size: CGFloat = 15
-    var action: () -> Void
-    @State private var near = false
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    if new { Dot() }
-                    Text(over).font(.system(size: 12)).foregroundStyle(Tone.quiet).lineLimit(1)
-                }
-                Text(headline.title).font(.system(size: size)).lineSpacing(2).lineLimit(2).multilineTextAlignment(.leading)
-                    .foregroundStyle(near ? Tone.accent : Tone.ink).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).onHover { near = $0 }
-        .accessibilityHint(L("Opens in the browser", "Mở trong trình duyệt"))
     }
 }
 
@@ -95,6 +73,8 @@ private struct Reach<Content: View>: View {
 
 struct BriefView: View {
     @ObservedObject var m: BriefModel
+    /// Taller only in a test picture, to draw a list to its end.
+    var height = ChatPanel.size.height
     @FocusState private var typing: Bool
     @Environment(\.accessibilityReduceMotion) private var still
 
@@ -108,7 +88,7 @@ struct BriefView: View {
             if let t = m.toast { toast(t.text, undo: t.undo != nil) }
             nav
         }
-        .frame(width: ChatPanel.size.width, height: ChatPanel.size.height)
+        .frame(width: ChatPanel.size.width, height: height)
         .font(.system(size: 14)).foregroundStyle(Tone.ink)
         .buddyHints()
         .buddySurface(radius: BuddyTheme.now.inner)
@@ -257,7 +237,17 @@ struct BriefView: View {
                 Text(L("Nothing new on this in the last three days.", "Ba ngày qua chưa có tin nào về mục này.")).fixedSize(horizontal: false, vertical: true)
                 if !m.choice.topics.isEmpty { Quiet(L("See all topics", "Xem mọi chủ đề")) { m.allNews() } }
             } else if let n = m.news {
-                Reach { Stories(items: Array(n.items.prefix(5)), papers: m.papers, now: m.now) { m.read($0) } }
+                let n = n.items, show = m.count + m.more[.news, default: 0]
+                Reach {
+                    Stories(items: Array(n.prefix(show)), lead: 5, papers: m.papers, now: m.now) { m.read($0) }
+                    // Where the list ends is where one wants more of it, or something else in it.
+                    HStack {
+                        if show < n.count { more(.news, n.count - show) }
+                        Spacer(minLength: 0)
+                        Quiet(L("Papers and how many", "Chọn báo, số tin"), icon: "slider.horizontal.3") { m.go(.choose) }
+                    }
+                    .padding(.top, 10).padding(.bottom, 30)
+                }
             } else if m.reading.contains(.news) {
                 VStack(alignment: .leading, spacing: 26) { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Tone.pill).frame(height: Stories.tall); ForEach(0..<3, id: \.self) { i in VStack(alignment: .leading, spacing: 9) { Blank(width: 90, height: 10); Blank(width: [320, 250, 290, 220, 300][i], height: 14) } } }
                     .accessibilityElement().accessibilityLabel(L("Reading the news", "Đang đọc tin"))
@@ -265,6 +255,11 @@ struct BriefView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func more(_ p: OutsidePart, _ left: Int) -> some View {
+        let n = min(m.count, left)
+        return Quiet(L("Show \(n) more", "Xem thêm \(n) tin"), icon: "plus") { m.showMore(p) }
     }
 
     // MARK: The papers and topics
@@ -299,6 +294,19 @@ struct BriefView: View {
         let more = NewsField.allCases.map(\.rawValue).filter { !m.shown.topics.contains($0) }
         return Reach {
             VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Text(L("Headlines at first", "Số tin hiện sẵn")).font(.system(size: 13)).foregroundStyle(Tone.quiet).accessibilityHidden(true)
+                    Spacer()
+                    ForEach(NewsChoice.counts, id: \.self) { n in
+                        let shape = RoundedRectangle(cornerRadius: BuddyTheme.now.button, style: .continuous)
+                        Button { m.set(count: n) } label: {
+                            Text("\(n)").font(.system(size: 14, weight: n == m.count ? .semibold : .regular)).monospacedDigit().foregroundStyle(n == m.count ? Tone.ink : Tone.quiet).frame(width: 44, height: 30)
+                                .background(n == m.count ? Tone.pill : .clear, in: shape).overlay(shape.strokeBorder(n == m.count ? Tone.quiet : .clear)).contentShape(shape)
+                        }
+                        .buttonStyle(.plain).accessibilityLabel(L("\(n) headlines at first", "Hiện sẵn \(n) tin")).accessibilityAddTraits(n == m.count ? .isSelected : [])
+                    }
+                }
+                .padding(.top, 8)
                 head(L("Topics", "Chủ đề"), more.isEmpty || m.allTopics ? nil : L("Show more", "Xem thêm")) { m.allTopics = true }
                 tiles {
                     ForEach(m.shown.topics + (m.allTopics ? more : []), id: \.self) { t in
@@ -396,9 +404,11 @@ struct BriefView: View {
             back(f.name)
             if f.latest.isEmpty { Text(L("Nothing to read yet.", "Chưa có tin nào.")).foregroundStyle(Tone.quiet); Spacer(minLength: 0) }
             else {
-                // Four, or everything that is new.
-                let show = f.latest.prefix(max(4, f.latest.lastIndex { m.fresh.contains($0.id) }.map { $0 + 1 } ?? 0))
-                Reach { VStack(spacing: 20) { ForEach(show, id: \.id) { h in Title(headline: h, over: h.from(m.now), new: m.fresh.contains(h.id)) { m.read(h) } } }.padding(.vertical, 2) }
+                let page = f.page(m.fresh, count: m.count), show = page.first + m.more[.follow, default: 0]
+                Reach {
+                    Stories(items: Array(page.all.prefix(show)), lead: page.first, papers: m.papers, now: m.now, follow: f, new: m.fresh) { m.read($0) }
+                    if show < page.all.count { more(.follow, page.all.count - show).padding(.top, 10).padding(.bottom, 30) }
+                }
             }
             Quiet(L("Stop following", "Bỏ theo dõi")) { m.stop(f) }.padding(.top, 10)
         }
@@ -466,51 +476,75 @@ struct BriefView: View {
 /// The headlines with their pictures: the first that has one is large and leads, the rest have it small at the end.
 private struct Stories: View {
     static let tall: CGFloat = 148
-    var items: [Headline], papers: [NewsSource], now: Double, read: (Headline) -> Void
+    /// `lead`: the large picture is one of the first few, so it stays the same one when more is shown.
+    var items: [Headline], lead: Int, papers: [NewsSource], now: Double, follow: Follow? = nil, new: Set<String> = [], read: (Headline) -> Void
     @ObservedObject private var pics = NewsPictures.shared
-    private func has(_ h: Headline, _ side: Int) -> Bool { h.image.map { !pics.failed.contains(NewsPictures.key($0, side)) } ?? false }
+    private func has(_ h: Headline, _ size: PictureSize) -> Bool { h.image.map { !pics.failed.contains(NewsPictures.key($0, size)) } ?? false }
     var body: some View {
-        let lead = items.first { has($0, Story.large) }
-        VStack(spacing: 16) {
-            if let lead { Story(headline: lead, paper: NewsSource.named(lead.source, in: papers), now: now, big: true) { read(lead) } }
-            ForEach(items.filter { $0.link != lead?.link }, id: \.link) { h in
-                Story(headline: h, paper: NewsSource.named(h.source, in: papers), now: now, big: false) { read(h) }
-            }
+        let lead = items.prefix(lead).first { has($0, .large) }
+        // Lazy: a picture is asked for when its row comes into view.
+        LazyVStack(spacing: 16) {
+            if let lead { story(lead, big: true) }
+            ForEach(items.filter { $0.link != lead?.link }, id: \.link) { story($0, big: false) }
         }
         .padding(.bottom, 2)
     }
+    private func story(_ h: Headline, big: Bool) -> some View {
+        Story(headline: h, paper: NewsSource.of(h, in: papers, follow: follow), now: now, big: big, new: new.contains(h.id)) { read(h) }
+    }
 }
 private struct Story: View {
-    static let large = 720, small = 160
-    var headline: Headline, paper: NewsSource?, now: Double, big: Bool, action: () -> Void
+    var headline: Headline, paper: NewsSource, now: Double, big: Bool, new: Bool, action: () -> Void
     @ObservedObject private var pics = NewsPictures.shared
     @State private var near = false
     var body: some View {
-        let side = big ? Self.large : Self.small, image = headline.image.flatMap { pics.failed.contains(NewsPictures.key($0, side)) ? nil : $0 }
+        let size: PictureSize = big ? .large : .small, image = headline.image.flatMap { pics.failed.contains(NewsPictures.key($0, size)) ? nil : $0 }
         Button(action: action) {
             Group {
-                if big, let image { VStack(alignment: .leading, spacing: 10) { picture(image, side).frame(maxWidth: .infinity).frame(height: Stories.tall).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)); words } }
-                else { HStack(spacing: 14) { words; if let image { picture(image, side).frame(width: 76, height: 57).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)) } } }
+                if big, let image { VStack(alignment: .leading, spacing: 10) { Picture(url: image, size: size).frame(maxWidth: .infinity).frame(height: Stories.tall).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)); words } }
+                else { HStack(spacing: 14) { words; if let image { Picture(url: image, size: size).frame(width: 76, height: 57).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)) } } }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { near = $0 }
         .accessibilityHint(L("Opens in the browser", "Mở trong trình duyệt"))
-        .task(id: headline.image) { if let i = headline.image { await pics.want(i, side: side) } }
     }
     private var words: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                if let paper { PaperLogo(paper: paper, size: 14) }
+                PaperLogo(paper: paper, size: 14)
+                if new { Dot() }
                 Text(headline.from(now)).font(.system(size: 12)).foregroundStyle(Tone.quiet).lineLimit(1)
             }
             Text(headline.title).font(.system(size: 15)).lineSpacing(2).lineLimit(2).multilineTextAlignment(.leading).foregroundStyle(near ? Tone.accent : Tone.ink).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    /// The room is kept while it is on its way, so the words do not jump.
-    private func picture(_ url: String, _ side: Int) -> some View {
-        Tone.pill.overlay { if let i = pics.ready[NewsPictures.key(url, side)] { Image(nsImage: i).resizable().interpolation(.high).scaledToFill() } }.accessibilityHidden(true)
+}
+
+/// A picture filling the room it is given. The room is kept while it is on its way, so the words do not jump.
+private struct Picture: View {
+    var url: String, size: PictureSize
+    @ObservedObject private var pics = NewsPictures.shared
+    var body: some View {
+        Tone.pill.overlay { if let i = pics.ready[NewsPictures.key(url, size)] { Image(nsImage: i).resizable().interpolation(.high).scaledToFill() } }
+            .accessibilityHidden(true).onAppear { pics.want(url, size) }.onChange(of: url) { pics.want(url, size) }
+    }
+}
+
+/// What stands before something followed: its latest picture, a project's owner, a feed's logo; a word without one has its sign.
+private struct FollowMark: View {
+    static let side: CGFloat = 44
+    var follow: Follow
+    @ObservedObject private var pics = NewsPictures.shared
+    var body: some View {
+        let image = follow.pictures.first { !pics.failed.contains(NewsPictures.key($0, .small)) }
+        Group {
+            if let image { Picture(url: image, size: .small) }
+            else if follow.kind == .repo { PaperLogo(paper: follow.source, size: Self.side) }
+            else { Tone.pill.overlay { if follow.kind == .feed { PaperLogo(paper: follow.source, size: 24) } else { Image(systemName: follow.icon).font(.system(size: 17, weight: .light)).foregroundStyle(Tone.quiet) } } }
+        }
+        .frame(width: Self.side, height: Self.side).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).accessibilityHidden(true)
     }
 }
 
@@ -564,91 +598,75 @@ private struct TopicRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 9) {
-                Text(follow.name).font(.system(size: 16)).lineLimit(1).foregroundStyle(near ? Tone.accent : Tone.ink)
+                FollowMark(follow: follow).padding(.trailing, 5)
+                Text(follow.name).font(.system(size: 16)).lineLimit(2).multilineTextAlignment(.leading).foregroundStyle(near ? Tone.accent : Tone.ink)
                 if !follow.fresh.isEmpty { Dot() }   // after the name, so the names stay in one line
                 Spacer(minLength: 8)
                 if let t = follow.latest.first?.at { Text(Headline.age(t, now)).font(.system(size: 12)).foregroundStyle(Tone.quiet).fixedSize() }
             }
-            .frame(minHeight: 44).contentShape(Rectangle())
+            .frame(minHeight: 60).contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { near = $0 }
     }
 }
 
-// MARK: Three lines beside the buddy
+// MARK: At the top of the AI chat
 
-struct PeekView: View {
-    static let width: CGFloat = 340
+/// The sky, the newest headline and what is new in what you follow; only the parts that are on, each opening its place in the Brief
+/// tab. A line each while the chat is empty; `short`: one line for all, so the conversation has the room.
+struct GlanceStrip: View {
+    static let line: CGFloat = 32
     @ObservedObject var m: BriefModel
+    var short: Bool
 
     var body: some View {
         let parts = OutsidePart.allCases.filter(m.on.contains)
-        VStack(spacing: 0) {
-            ForEach(parts, id: \.self) { p in
-                if p != parts.first { Rectangle().fill(Tone.line).frame(height: 1) }
-                row(p)
-                if m.line == p { inside(p).padding(.leading, 46).padding(.top, p == .weather ? 0 : 2).padding(.bottom, p == .weather ? 12 : 18) }
+        if !parts.isEmpty {
+            Group {
+                if short { HStack(spacing: 20) { ForEach(parts, id: \.self) { part($0) }; Spacer(minLength: 0) } }
+                else { VStack(spacing: 0) { ForEach(parts, id: \.self) { part($0) } } }
             }
+            .font(.system(size: 13)).padding(.horizontal, 20).padding(.bottom, 4)
+            .overlay(alignment: .bottom) { Rectangle().fill(Tone.line).frame(height: 1).padding(.horizontal, 20) }
+            .accessibilityElement(children: .contain).accessibilityLabel(L("At a glance", "Xem nhanh"))
         }
-        .padding(.horizontal, 22).padding(.vertical, 8)
-        .frame(width: Self.width).fixedSize(horizontal: false, vertical: true)
-        .font(.system(size: 15)).foregroundStyle(Tone.ink)
-        .buddySurface(radius: BuddyTheme.now == .compact ? 14 : 24)
-        .accessibilityElement(children: .contain).accessibilityLabel(L("At a glance", "Xem nhanh"))
     }
 
     private func gone(_ p: OutsidePart) -> Bool { !m.reading.contains(p) && (m.lost.contains(p) || p == .weather && m.weather?.old(m.now) == true) }
-    private func readAt(_ p: OutsidePart) -> Double? { switch p { case .weather: m.weather?.at; case .news: m.news?.at; case .follow: m.follows.compactMap(\.readAt).max() } }
 
-    private func row(_ p: OutsidePart) -> some View {
-        Button { m.line = m.line == p ? nil : p } label: {
-            HStack(spacing: 12) {
+    private func part(_ p: OutsidePart) -> some View {
+        Button { m.openTab(p) } label: {
+            HStack(spacing: 7) {
                 Group {
-                    if p == .weather, let w = m.weather { SkyArt(code: w.code, daylight: w.daylight, size: 34) }
-                    else { Image(systemName: p == .weather ? "cloud.sun" : p == .news ? "newspaper" : "magnifyingglass").font(.system(size: 17, weight: .light)).foregroundStyle(Tone.quiet).accessibilityHidden(true) }
+                    if p == .weather, let w = m.weather { SkyArt(code: w.code, daylight: w.daylight, size: 22) }
+                    else { Image(systemName: p.icon).font(.system(size: 13, weight: .light)).foregroundStyle(Tone.quiet).accessibilityHidden(true) }
                 }
-                .frame(width: 34)
-                if p == .weather, let w = m.weather {
-                    Text(Weather.degrees(w.temp)).font(.system(size: 28, weight: .light)).tracking(-0.5).monospacedDigit().foregroundStyle(gone(p) ? Tone.quiet : Tone.ink).fixedSize()
-                }
-                Text(gone(p) ? Lost.words(readAt(p)) : words(p)).lineLimit(1).truncationMode(.tail).foregroundStyle(gone(p) ? Tone.warn : Tone.ink)
-                Spacer(minLength: 0)
+                .frame(width: 22)
+                if p == .weather, let w = m.weather { Text(Weather.degrees(w.temp)).font(.system(size: 15, weight: .medium)).monospacedDigit().foregroundStyle(gone(p) ? Tone.quiet : Tone.ink).fixedSize() }
+                if let t = short ? brief(p) : words(p) { Text(t).lineLimit(1).truncationMode(.tail).foregroundStyle(gone(p) && !short ? Tone.warn : Tone.quiet) }
                 if p == .follow, m.follows.contains(where: { !$0.fresh.isEmpty }) { Dot() }
+                if !short { Spacer(minLength: 0) }
             }
-            .frame(minHeight: 62).contentShape(Rectangle())
+            .frame(minHeight: Self.line).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityValue(m.line == p ? L("Open", "Đang mở") : L("Closed", "Đang đóng"))
+        .buttonStyle(.plain).hint(p == .weather ? L("The weather by the hour", "Thời tiết theo giờ") : p == .news ? L("The latest headlines", "Tin mới nhất") : L("What you follow", "Mục bạn theo dõi"))
+        .accessibilityLabel(p.name).accessibilityValue(words(p))
     }
 
     private func words(_ p: OutsidePart) -> String {
-        switch p {
-        case .weather: m.weather?.line(m.now) ?? (BuddyOutside.city == nil ? L("Pick a city", "Chọn thành phố") : L("Reading…", "Đang đọc…"))
-        // Open, the title is in the list: said twice it would only be cut twice.
-        case .news: m.line == .news ? L("Latest news", "Tin mới nhất") : m.news?.items.first?.title ?? L("Reading…", "Đang đọc…")
+        if gone(p) { return Lost.words(p == .weather ? m.weather?.at : p == .news ? m.news?.at : m.follows.compactMap(\.readAt).max()) }
+        return switch p {
+        case .weather: m.weather?.line(m.now) ?? (m.needsCity ? L("Pick a city", "Chọn thành phố") : L("Reading…", "Đang đọc…"))
+        case .news: m.news.map { $0.items.first?.title ?? L("Nothing new", "Chưa có gì mới") } ?? L("Reading…", "Đang đọc…")
         case .follow: Follow.line(m.follows)
         }
     }
-
-    @ViewBuilder private func inside(_ p: OutsidePart) -> some View {
-        VStack(alignment: .leading, spacing: 15) {
-            if gone(p) { Button { m.load(p) } label: { Text(L("Try again", "Thử lại")).font(.system(size: 13)).underline().frame(minHeight: 24).contentShape(Rectangle()) }.buttonStyle(.plain) }
-            switch p {
-            case .weather:
-                if let w = m.weather { SkyMore(weather: w, now: m.now, tall: 28)
-                } else if BuddyOutside.city == nil { more(p, L("Pick a city", "Chọn thành phố")) }
-            case .news:
-                ForEach((m.news?.items ?? []).prefix(4), id: \.link) { h in Title(headline: h, over: h.from(m.now), size: 14) { m.read(h) } }
-                if m.news == nil, m.reading.contains(p) { ForEach([230.0, 180, 210], id: \.self) { Blank(width: $0) } }
-                else { more(p, L("Open the brief", "Mở bản tin")) }
-            case .follow:
-                ForEach(Follow.tops(m.follows, most: 4), id: \.follow.url) { t in
-                    Title(headline: t.top, over: t.top.from(m.now, about: t.follow.name), new: !t.follow.fresh.isEmpty, size: 14) { m.read(t.top, of: t.follow) }
-                }
-                more(p, m.follows.isEmpty ? L("Pick something to follow", "Chọn chủ đề") : L("See all", "Xem tất cả"))
-            }
+    /// A word or two; nil beside the degrees, which say enough.
+    private func brief(_ p: OutsidePart) -> String? {
+        switch p {
+        case .weather: m.weather == nil ? p.name : nil
+        case .news: L("News", "Tin")
+        case .follow: Follow.unread(m.follows) ?? p.name
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
-    private func more(_ p: OutsidePart, _ title: String) -> some View { Quiet(title, icon: "arrow.right") { m.openTab(p) } }
 }

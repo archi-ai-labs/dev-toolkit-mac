@@ -32,6 +32,8 @@ final class ChatPanel: NSPanel {
 /// Two screens that never mix: talking, and giving a task. Each shows its own words and one thing to do.
 struct BuddyChatView: View {
     @ObservedObject var chat: BuddyChat
+    /// The weather, the news and what you follow, for the lines under the header.
+    var brief: BriefModel
     @ObservedObject private var day = BuddyPlan.shared
     var close: () -> Void
     /// The two answers to what the buddy says by itself.
@@ -76,7 +78,7 @@ struct BuddyChatView: View {
         .onAppear { typing = true }
         .onChange(of: chat.run != nil) { chat.choosing = false }   // a plan to approve is never hidden
         // What is late or next changes with the clock.
-        .task(id: chat.shown) { while chat.shown, !Task.isCancelled { try? await Task.sleep(for: .seconds(60)); if chat.shown { day.refresh() } } }
+        .task(id: chat.shown) { while chat.shown, !Task.isCancelled { try? await Task.sleep(for: .seconds(60)); if chat.shown { day.refresh(); brief.sync() } } }
         // Talking now: the list folds to its one line, for this time only.
         .onChange(of: lines.count { $0.who == .me }) { was, n in if n > was { day.open = false } }
     }
@@ -101,8 +103,11 @@ struct BuddyChatView: View {
             .padding(.horizontal, 16).padding(.top, 4)
             .accessibilityElement(children: .contain)
         }
-        if empty { Spacer(minLength: 0); hello; Spacer(minLength: 0) } else {
-            if chat.run == nil { PlanBar() }   // a task to approve or to watch has the window to itself
+        if empty {
+            // A line for each part where they fit, one for all where the rest needs the height.
+            ViewThatFits(in: .vertical) { opening(short: false); opening(short: true) }
+        } else {
+            if chat.run == nil { GlanceStrip(m: brief, short: true); PlanBar() }   // a task to approve or to watch has the window to itself
             transcript
         }
         if let run = chat.run { TaskCard(chat: chat, run: run).fixedSize(horizontal: false, vertical: true).layoutPriority(1) }
@@ -233,6 +238,9 @@ struct BuddyChatView: View {
         }
     }
 
+    private func opening(short: Bool) -> some View {
+        VStack(spacing: 0) { GlanceStrip(m: brief, short: short); Spacer(minLength: 0); hello.padding(.vertical, 8); Spacer(minLength: 0) }
+    }
     /// Nothing said yet: the buddy itself, one line, a few ways to begin.
     @ViewBuilder private var hello: some View {
         if let p = day.plan, !p.rows.isEmpty { PlanHello(look: chat.look, plan: p) { chat.choosing = true }.padding(.horizontal, Self.edge) } else { greeting }

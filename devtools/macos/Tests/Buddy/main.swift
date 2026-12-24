@@ -1949,7 +1949,7 @@ do {
     // Feeds: RSS, Google's paper after the title, Tuổi Trẻ's dates, Atom.
     func rss(_ items: String) -> [Headline]? { FeedReader.read(Data("<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>Trang</title><link>https://t.vn</link>\(items)</channel></rss>".utf8), source: "Báo") }
     let g = rss("<item><title>Giá vàng tăng - Tuổi Trẻ</title><link>https://news.google.com/a?b=1&amp;c=2</link><guid isPermaLink=\"false\">g1</guid><pubDate>Tue, 22 Dec 2026 17:27:33 GMT</pubDate><source url=\"https://tuoitre.vn\">Tuổi Trẻ</source></item>")!
-    check(g == [Headline(id: "g1", title: "Giá vàng tăng", link: "https://news.google.com/a?b=1&c=2", source: "Tuổi Trẻ", at: 1_797_960_453)], "Google News: tách tên báo khỏi tiêu đề: \(g)")
+    check(g == [Headline(id: "g1", title: "Giá vàng tăng", link: "https://news.google.com/a?b=1&c=2", source: "Tuổi Trẻ", at: 1_797_960_453, site: "tuoitre.vn")], "Google News: tách tên báo khỏi tiêu đề: \(g)")
     let tt = rss("<item><title><![CDATA[&quot;Tin&quot; <b>đậm</b> &#8211; A &amp; B]]></title><link><![CDATA[https://tuoitre.vn/x.htm]]></link><pubDate>12/22/2026 10:29:00 PM</pubDate></item>")!
     check(tt.first?.title == "\"Tin\" đậm – A & B" && tt.first?.source == "Báo" && tt.first?.id == "https://tuoitre.vn/x.htm" && tt.first?.at == 1_797_953_340, "Tuổi Trẻ: CDATA, ký tự mã hoá, ngày giờ Việt Nam: \(tt)")
     let atom = FeedReader.read(Data(#"<feed xmlns="http://www.w3.org/2005/Atom"><title>R</title><entry><id>t1</id><updated>2026-12-17T17:28:10Z</updated><link rel="self" href="https://x/self"/><link rel="alternate" href="https://github.com/a/b/releases/tag/1"/><title>1.0</title><author><name>me</name></author><content type="html">&lt;h3&gt;x</content></entry></feed>"#.utf8))
@@ -2004,10 +2004,77 @@ do {
     check(pic("<enclosure type=\"image/jpeg\" url=\"https://i.vn/a.jpg?w=1&amp;h=2\"/>") == "https://i.vn/a.jpg?w=1&h=2" && pic("<enclosure type=\"audio/mpeg\" url=\"https://i.vn/a.mp3\"/>") == nil, "ảnh đính kèm")
     check(pic("<media:content width=\"140\" url=\"https://i.vn/s\"/><media:content width=\"700\" url=\"https://i.vn/l\"/><media:content width=\"460\" url=\"https://i.vn/m\"/>") == "https://i.vn/l", "lấy ảnh rộng nhất")
     check(pic("<description><![CDATA[<a href=\"x\"><img src=\"http://i.vn/a.jpg\"></a>chữ]]></description>") == "https://i.vn/a.jpg" && pic("<description>&lt;img src='https://i.vn/b.webp' width='80'&gt;</description>") == "https://i.vn/b.webp" && pic("<description>chữ</description>") == nil, "ảnh trong phần tóm tắt, luôn https")
-    check(pic("<media:thumbnail width=\"240\" url=\"https://ichef.bbci.co.uk/ace/standard/240/x.jpg\"/>") == "https://ichef.bbci.co.uk/ace/standard/640/x.jpg" && pic("<enclosure type=\"image/png\" url=\"file:///etc/passwd\"/>") == nil, "ảnh BBC cỡ lớn; chỉ nhận link web")
+    check(pic("<media:thumbnail width=\"240\" url=\"https://ichef.bbci.co.uk/ace/standard/240/x.jpg\"/>") == "https://ichef.bbci.co.uk/ace/standard/240/x.jpg" && pic("<enclosure type=\"image/png\" url=\"file:///etc/passwd\"/>") == nil, "giữ địa chỉ ảnh như báo đưa; chỉ nhận link web")
     let day = Headline.date("Wed, 23 Dec 2026 19:10:00 +0700")
     check(day != nil && Headline.date("Wed, 23 Dec 26 19:10:00 +0700") == day && Headline.date("Wed, 23 Dec 2026 19:10:00 +07") == day, "ngày của Thanh Niên và VTV")
     check((try? JSONDecoder().decode(Headline.self, from: Data(#"{"id":"1","title":"t","link":"l","source":"s"}"#.utf8)))?.image == nil, "tin lưu từ bản cũ vẫn đọc được")
+
+    // Where to ask for a picture of the size it is drawn in; the feed's own address is always there to fall back on.
+    for (u, small, large) in [
+        ("https://cdn2.tuoitre.vn/thumb_w/1200/471584752817336320/2026/12/24/a-1.png", "https://cdn2.tuoitre.vn/zoom/160_120/471584752817336320/2026/12/24/a-1.png", "https://cdn2.tuoitre.vn/zoom/720_296/471584752817336320/2026/12/24/a-1.png"),
+        ("https://cdn-images.vtv.vn/zoom/600_315/66349b6076cb4dee98746cf1/2026/12/24/a.png", "https://cdn-images.vtv.vn/zoom/160_120/66349b6076cb4dee98746cf1/2026/12/24/a.png", "https://cdn-images.vtv.vn/zoom/720_296/66349b6076cb4dee98746cf1/2026/12/24/a.png"),
+        ("https://genk.mediacdn.vn/zoom/700_438/139269124445442048/a%20b.jpg", "https://genk.mediacdn.vn/zoom/160_120/139269124445442048/a%20b.jpg", "https://genk.mediacdn.vn/zoom/720_296/139269124445442048/a%20b.jpg"),
+        ("https://ichef.bbci.co.uk/ace/ws/240/cpsprodpb/x.jpg", "https://ichef.bbci.co.uk/ace/ws/240/cpsprodpb/x.jpg", "https://ichef.bbci.co.uk/ace/ws/640/cpsprodpb/x.jpg"),
+        ("https://platform.theverge.com/a.jpg?quality=90&crop=0,0,100,100", "https://platform.theverge.com/a.jpg?quality=90&crop=0,0,100,100&w=160", "https://platform.theverge.com/a.jpg?quality=90&crop=0,0,100,100&w=720"),
+    ] {
+        check(PictureSize.small.tries(u) == (small == u ? [u] : [small, u]) && PictureSize.large.tries(u) == [large, u], "xin ảnh đúng cỡ, có đường lui: \(PictureSize.small.tries(u)) \(PictureSize.large.tries(u))")
+    }
+    for u in ["https://i1-vnexpress.vnecdn.net/a.png?w=1200&h=0&s=ZEPq", "https://cdnphoto.dantri.com.vn/YMTC=/a.jpg", "https://tuoitre.vn.evil.com/thumb_w/1200/471584752817336320/a.png", "https://nottuoitre.vn/thumb_w/1200/471584752817336320/a.png", "https://cdn2.tuoitre.vn/2026/a.png", ""] {
+        check(PictureSize.small.tries(u) == [u], "địa chỉ có chữ ký hay lạ thì để nguyên: \(u)")
+    }
+
+    // Whose story it is: never nobody.
+    func from(_ name: String, _ site: String? = nil) -> Headline { Headline(id: "1", title: "t", link: "https://news.google.com/a", source: name, at: nil, site: site) }
+    check(NewsSource.of(from("Báo Dân trí", "dantri.com.vn"), in: papers).id == "dantri" && NewsSource.of(from("Tin tức 24h", "www.24h.com.vn"), in: papers).id == "24h" && NewsSource.of(from("Kenh14.vn", "kenh14.vn"), in: papers).id == "kenh14", "báo quen, dù Google ghi tên khác")
+    let far = NewsSource.of(from("Báo Lâm Đồng", "www.baolamdong.vn"), in: papers)
+    check(far.logo == "https://www.google.com/s2/favicons?domain=baolamdong.vn&sz=64" && far.letter == "L" && far.id == "site baolamdong.vn", "báo lạ có icon theo tên miền, chưa tải được thì chữ L")
+    check(NewsSource.of(from("Báo lạ", "evil24h.com.vn"), in: papers).id != "24h" && NewsSource.of(from("Laodong.vn"), in: papers).letter == "L" && NewsSource.of(from(""), in: papers).letter == "", "không nhận nhầm tên miền; tin cũ không có tên miền vẫn có chữ")
+    check(papers.allSatisfy { !$0.letter.isEmpty }, "báo nào cũng có chữ thay logo")
+    check(NewsSource.forPictures(papers.filter { ["google", "genk"].contains($0.id) }).map(\.id) == ["genk", "vnexpress", "tuoitre", "thanhnien"] && NewsSource.forPictures(papers).count == 4, "tối đa bốn báo để lấy ảnh, báo đã chọn đứng trước")
+
+    // Pictures for a word followed: Google gives none, the papers' own feeds do.
+    func p(_ id: String, _ at: Double, _ title: String, image: String? = "https://i.vn/a.jpg") -> Headline { Headline(id: id, title: title, link: "https://bao.vn/" + id, source: "Báo", at: at, image: image) }
+    let both = Follow.joined([h("g1", now - 50, "Giá vàng tăng mạnh"), h("g2", now - 60, "Vàng nhẫn đứng giá")],
+                             papers: [p("p1", now - 40, "Giá vàng tăng mạnh"), p("p2", now - 30, "Dự báo giá vàng tuần tới"), p("p3", now - 30, "Đội tuyển thắng"), p("p4", now - 90_000, "Giá vàng hôm kia"), p("p5", now - 30, "Giá vàng không ảnh", image: nil)], word: "giá vàng", now: now)
+    check(both.map(\.id) == ["g1", "g2", "p2"] && both[0].image != nil && both[0].link == "https://bao.vn/p1" && both[1].image == nil, "cùng bài thì mượn ảnh và link thẳng; thêm bài có từ đó trong ngày: \(both.map(\.id))")
+    var pw = Follow.target("giá vàng", now: now)!
+    pw.take([p("p1", now - 40, "Giá vàng tăng mạnh")], now: now)
+    pw.take([h("g1", now + 50, "Giá vàng tăng mạnh"), h("g9", now + 60, "Giá vàng tăng mạnh")], now: now + 3600)
+    check(pw.fresh.isEmpty && pw.latest.map(\.id) == ["p1"] && pw.latest[0].image != nil, "một bài hai mã thì không báo mới lần nữa, ảnh còn nguyên: \(pw.latest.map(\.id)) \(pw.fresh)")
+    pw.take((0..<30).map { h("n\($0)", now + 100 + Double($0), "Tin \($0)") }, now: now + 7200)
+    check(pw.latest.count == Follow.kept && pw.latest.last?.id == "p1" && pw.pictures.count == 1 && pw.page([], count: 5).all.prefix(6).map(\.id) == ["n29", "n28", "n27", "n26", "n25", "p1"] && pw.page([], count: 5).first == 6, "tin dồn dập vẫn chừa chỗ cho bài có ảnh: \(pw.latest.map(\.id))")
+    var release = Follow.target("example/app", now: now)!
+    release.take([p("v1", now, "v1.0")], now: now)
+    check(release.pictures.isEmpty && release.source.logo == "https://github.com/example.png?size=88" && NewsSource.of(release.latest[0], in: papers, follow: release).name == "example", "dự án GitHub dùng ảnh của chủ dự án, không lấy ảnh trong ghi chú")
+    check(Follow.target("https://blog.vn/feed.xml", now: now)?.source.logo == "https://blog.vn/favicon.ico", "nguồn tin dùng logo của trang")
+
+    // More of a list: nothing already shown moves, nothing is lost, everything new is there from the start.
+    let short_ = pw.page([], count: 5), long = pw.page(["n15"], count: 5)
+    check(Set(short_.all.map(\.id)) == Set(pw.latest.map(\.id)) && short_.all.count == Follow.kept && long.first == 16, "xem thêm là thấy hết, tin mới không bị giấu: \(short_.all.count) \(long.first)")
+    let many = (0..<200).map { h("m\($0)", now - Double($0), "Chuyện số \($0)") }
+    let whole = NewsChoice(sources: [papers[0]]).put([(NewsChoice.Job(topic: 0, source: "vnexpress", url: "x"), many)], now: now, most: NewsChoice.most)
+    check(whole.count == NewsChoice.most && Array(whole.prefix(6)) == NewsChoice(sources: [papers[0]]).put([(NewsChoice.Job(topic: 0, source: "vnexpress", url: "x"), many)], now: now, most: 6), "giữ \(NewsChoice.most) tin của một lần đọc, thứ tự đầu danh sách như cũ")
+    check(NewsChoice.counts.contains(NewsChoice.usualCount) && NewsChoice.counts.max()! <= NewsChoice.most, "số tin hiện sẵn")
+
+    // The same story told by two papers; stories that only sound alike stay.
+    func stories(_ a: String, _ b: String) -> Int { NewsSource.mix([[h("a", now, a)], [h("b", now, b)]], most: 9).count }
+    check(stories("Trung Quốc ghi nhận 3 ca mắc MERS-CoV, Bộ Y tế khuyến cáo gì?", "Bộ Y tế khuyến cáo phòng bệnh MERS-CoV sau khi Trung Quốc ghi nhận 3 ca mắc") == 1 && stories("Mỹ, Trung Quốc gia hạn đình chiến thương mại thêm 6 tháng", "Mỹ - Trung gia hạn thỏa thuận ngừng chiến thương mại thêm 6 tháng") == 1, "cùng một chuyện, hai báo thì hiện một lần")
+    check(stories("Giá xăng dầu hôm nay 24.12.2026: Dầu thế giới đảo chiều giảm, trong nước thế nào?", "Giá USD hôm nay 24.12.2026: Trong nước giảm, thế giới đi lên") == 2 && stories("Giá vàng tăng", "Giá vàng giảm") == 2, "chuyện khác nhau thì giữ cả hai")
+
+    // The pictures kept on disk: never more than the limit, those not looked at for longest go first, old ones are not used.
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("shelf-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let shelf = PictureShelf("p", most: 1000, days: 14, renew: true, counted: true, in: root), t = Date()
+    for i in 0..<6 { await shelf.write("k\(i)", Data(count: 200)); _ = await shelf.read("k\(i)", now: t.addingTimeInterval(Double(i) - 100)) }
+    _ = await shelf.read("k0", now: t)
+    await shelf.trim(now: t)
+    let left = await [shelf.read("k0", now: t), shelf.read("k1", now: t), shelf.read("k5", now: t)].map { $0 != nil }
+    check(left == [true, false, true], "đầy thì bỏ ảnh lâu không xem nhất: \(left)")
+    await shelf.write("big", Data(count: 300))
+    let big = await shelf.read("big"), expired = await shelf.read("k5", now: t.addingTimeInterval(15 * 86400))
+    check(big == nil && expired == nil, "ảnh quá lớn không giữ; quá hạn thì tải lại")
+    await shelf.clear()
+    check(!FileManager.default.fileExists(atPath: root.appendingPathComponent("p").path), "tắt cả Tin và Theo dõi thì xoá ảnh đã giữ")
 
     // Following: the first reading is silent, old stories that surface are not news.
     var f = Follow.target("giá vàng", now: now)!
@@ -2054,7 +2121,6 @@ do {
     check(Follow.named("GIA VANG", in: [r, f]) == 1 && Follow.named(r.url, in: [f, r]) == 1 && Follow.named("???", in: [f, r]) == nil && Follow.named("khác", in: [f]) == nil, "tìm mục theo tên hoặc địa chỉ")
     var calm = f; calm.fresh = []; calm.name = "bóng đá"
     check(Follow.line([]) == "Chưa theo dõi gì" && Follow.line([calm]) == "Chưa có gì mới" && Follow.line([calm, f]) == "giá vàng có tin mới" && Follow.line([f, r]) == "2 mục có tin mới", "mục theo dõi trong một dòng")
-    check(Follow.tops([calm, f, r], most: 2).allSatisfy { !$0.follow.fresh.isEmpty && $0.follow.fresh.contains($0.top.id) } && Follow.tops([calm, f, r], most: 9).last?.follow.name == "bóng đá" && Follow.tops([Follow.target("x", now: now)!], most: 4).isEmpty, "mỗi mục một tin, mục có tin mới đứng trước")
     check(Follow.unread([f, r]) == "3 mới" && Follow.unread([]) == nil && Follow.unread([Follow.target("x", now: now)!]) == nil, "đếm tin chưa xem")
     check(Follow.card([f], now: now).tags.isEmpty && !Follow.card([f], now: now).rows[0].detail.contains("giá vàng"), "một mục thì khỏi nhắc lại tên")
     check(OutsideAsk.command(.weather, "/weather Huế") == .weather("Huế") && OutsideAsk.command(.follow, "/follow stop giá vàng") == .unfollow("giá vàng") && OutsideAsk.command(.follow, "/unfollow a/b") == .unfollow("a/b") && OutsideAsk.command(.follow, "/follow") == .following && OutsideAsk.command(.follow, "/follow bitcoin") == .follow("bitcoin"), "các lệnh")
