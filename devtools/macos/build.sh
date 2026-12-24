@@ -15,11 +15,11 @@ if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=
 package=
 out="$HOME/Applications"
 if [[ "${1:-}" == "--package" ]]; then package=1; out=${2:?which folder?}; out=${out:A}; fi
-# Built between releases, the version grows by itself: 1.29.0.54 is 54 commits after 1.29.0, and still older than 1.29.1.
-# A download keeps the plain number.
+# Built between releases, the last number grows by itself: 1.29.55 is 55 commits after 1.29.0. So a release raises the
+# middle number (1.30.0), never the last one, or it would look older than these builds. A download keeps the plain number.
 if [[ -z "$package" ]]; then
   since=$(git -C "$here" rev-list --count "devtools--v$version..HEAD" 2>/dev/null || true)
-  if (( ${since:-0} > 0 )); then version+=.$since; build+=.$since; fi
+  if (( ${since:-0} > 0 )); then version=${version%.*}.$(( ${version##*.} + since )); build+=.$since; fi
 fi
 app="$out/Dev Buddy.app"
 appex="$app/Contents/PlugIns/DevToolsWidget.appex"
