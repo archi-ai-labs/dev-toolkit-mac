@@ -5,16 +5,19 @@ import AppKit
 ///   {  RAM  82%  |  11%·41% }
 /// With nothing to show it is the `{…}` glyph alone.
 /// Normal: template image → macOS tints it like system menu bar icons.
-/// Hot (the Mac is in trouble: `Level`, not a high %): only the CPU/RAM rows turn red.
-/// NOW alert (from the server): `dot` amber dot, `bang` red disc with "!", `flood` red disc + red quota text.
-/// Either one, or the buddy's face, makes the image non-template; it is then drawn with dynamic colours that resolve in the menu bar.
+/// Each part has a `Level` of its own, the same one as on the pages: amber or red, always with a small "!" beside it.
+/// The room for that sign is always kept, so a part never gets wider when it warns.
+/// The Claude bar has a red line where the week is now: fill short of it is quota to spare, past it is too fast.
+/// NOW alert (from the server, about sitting too long): `dot` amber dot, else a red disc with "!".
+/// Any of these, or the buddy's face, makes the image non-template; it is then drawn with dynamic colours that resolve in the menu bar.
 enum StatusImage {
     /// What there is to show. `badge` nil: NOW is off, and its parts are left out.
     struct Reading {
-        var cpu: Double?, ram: Double?, hot = false
+        var cpu: Double?, ram: Double?, cpuLevel = Level.normal, ramLevel = Level.normal
         var badge: NowBadge?
         /// Bytes a second, and bytes left on the disk.
         var down: Double?, up: Double?, free: Double?, full: Double?
+        var diskLevel: Level { Level.of(full, Level.disk) }
     }
 
     static let height: CGFloat = 18
@@ -28,6 +31,8 @@ enum StatusImage {
     static let gap: CGFloat = 9
     /// Room for the alert mark, added only while an alert shows.
     static let markWidth: CGFloat = 10
+    /// Room for the "!" of a part that warns, kept while it does not.
+    static let signRoom: CGFloat = 3
 
     static let labelFont = NSFont.systemFont(ofSize: 7.5, weight: .bold)
     static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .bold)
@@ -45,23 +50,61 @@ enum StatusImage {
     }
 
     /// One part: its width, and how it is drawn from `x`. Widths hold the widest value, so the item does not move as numbers change.
-    private struct Cell { var width: CGFloat; var draw: (_ x: CGFloat, _ ink: NSColor) -> Void }
+    private struct Cell { var width: CGFloat; var coloured = false; var draw: (_ x: CGFloat, _ ink: NSColor) -> Void }
 
     private static func text(_ t: String, _ x: CGFloat, _ y: CGFloat, _ f: NSFont, _ c: NSColor, kern: CGFloat = 0, end: Bool = false) {
         let s = NSAttributedString(string: t, attributes: [.font: f, .foregroundColor: c, .kern: kern])
         s.draw(at: NSPoint(x: end ? x - s.size().width : x, y: y))
     }
-    private static func meter(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ percent: Double, _ c: NSColor) {
-        c.withAlphaComponent(0.28).setFill()
+    /// Colours of the bars alone: a filled bar in the text's amber or red glares, most of all on a dark menu bar. Text and "!" are thin and keep `Tones`.
+    /// The line of the week is a mark, not an alarm, so it is thin and in a softened red.
+    struct Paint {
+        var warm: NSColor, hot: NSColor, line: NSColor
+        init(warm: (Int, Int), hot: (Int, Int), line: (Int, Int)) { (self.warm, self.hot, self.line) = (Paint.dyn(warm), Paint.dyn(hot), Paint.dyn(line)) }
+        /// (on a light menu bar, on a dark one)
+        private static func dyn(_ c: (Int, Int)) -> NSColor {
+            let of = { (v: Int) in NSColor(srgbRed: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
+            let light = of(c.0), dark = of(c.1)
+            return NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light }
+        }
+    }
+    static let paint = Paint(warm: (0xB87A45, 0xB98D52), hot: (0xC25A55, 0xC4635E), line: (0xCC5A55, 0xD0635D))
+    private static func tint(_ l: Level, _ ink: NSColor) -> NSColor { l == .hot ? Tones.crit : l == .warm ? Tones.warn : ink }
+    /// Not simply alpha 1 when nothing fades: labelColor has an alpha of its own.
+    private static func faded(_ c: NSColor, _ fade: CGFloat) -> NSColor { fade < 1 ? c.withAlphaComponent(fade) : c }
+    /// The "!" that goes with a colour, 1.4 wide, standing on `base`. A path: a glyph this small comes out blurred.
+    private static func sign(_ l: Level, _ x: CGFloat, _ base: CGFloat, fade: CGFloat = 1) {
+        guard l != .normal else { return }
+        tint(l, .black).withAlphaComponent(fade).setFill()
+        for (y, h) in [(0, 1.4), (2.2, 3.5)] as [(CGFloat, CGFloat)] { NSBezierPath(roundedRect: NSRect(x: x, y: base + y, width: 1.4, height: h), xRadius: 0.5, yRadius: 0.5).fill() }
+    }
+    /// Where the line of the week stands on a bar `w` wide: its middle, never off the ends.
+    static func weekLine(_ elapsed: Double, _ w: CGFloat) -> CGFloat { min(max(CGFloat(elapsed) * w, 0.5), w - 0.5) }
+    /// `now` (0 to 1): a thin red line there, a little taller than the bar, on whole pixels. The bar stops short of it on both sides, so the line is seen
+    /// on the filled part, on the empty part and on a bar that is red itself.
+    private static func meter(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ percent: Double, _ level: Level, _ ink: NSColor, now: Double? = nil, fade: CGFloat = 1) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        if let now {
+            let line = NSRect(x: ((x + weekLine(now, w) - 0.5) * 2).rounded() / 2, y: ((y - 0.75) * 2).rounded() / 2, width: 1, height: 6)
+            paint.line.withAlphaComponent(fade).setFill()
+            line.fill()
+            let left = NSRect(x: x, y: y, width: max(line.minX - 1 - x, 0), height: 4.5), from = line.maxX + 1
+            let clip = NSBezierPath(rect: left)
+            clip.appendRect(NSRect(x: from, y: y, width: max(x + w - from, 0), height: 4.5))
+            clip.addClip()
+        }
+        ink.withAlphaComponent(0.28 * fade).setFill()   // the empty part is never tinted
         NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: 4.5), xRadius: 2.25, yRadius: 2.25).fill()
         guard percent > 0 else { return }
-        c.setFill()
+        faded(level == .hot ? paint.hot : level == .warm ? paint.warm : ink, fade).setFill()
         NSBezierPath(roundedRect: NSRect(x: x, y: y, width: max(4.5, w * min(percent, 100) / 100), height: 4.5), xRadius: 2.25, yRadius: 2.25).fill()
     }
-    /// A small label over whatever `below` draws.
-    private static func labelled(_ label: String, width: CGFloat, dim: Bool = false, _ below: @escaping (CGFloat, NSColor) -> Void) -> Cell {
-        Cell(width: width) { x, ink in
+    /// A small label over whatever `below` draws, and the sign of `level` after it.
+    private static func labelled(_ label: String, width: CGFloat, dim: Bool = false, level: Level = .normal, _ below: @escaping (CGFloat, NSColor) -> Void) -> Cell {
+        Cell(width: width, coloured: level != .normal) { x, ink in
             text(label, x, 8.5, labelFont, ink.withAlphaComponent(dim ? 0.3 : 0.6), kern: 0.6)
+            sign(level, x + wide(label, labelFont, kern: 0.6) + 0.8, 10.3, fade: dim ? 0.4 : 1)
             below(x, ink)
         }
     }
@@ -71,31 +114,38 @@ enum StatusImage {
         case .mac:
             let cpu = r.cpu.map(Fmt.percent) ?? "–", ram = r.ram.map(Fmt.percent) ?? "–", hundred = wide("100%", valueFont)
             let label = max(wide("CPU", labelFont), wide("RAM", labelFont))
-            let w = style == .short ? ceil(hundred) : style == .bar ? ceil(label + 4 + 26) : ceil(label + 3 + hundred)
-            return Cell(width: w) { x, ink in
-                let c: NSColor = r.hot ? .systemRed : ink
-                for (name, value, percent, y) in [("CPU", cpu, r.cpu, 7.5), ("RAM", ram, r.ram, -1.5)] as [(String, String, Double?, CGFloat)] {
-                    if style != .short { text(name, x, y + 1, labelFont, c) }
-                    if style == .bar { meter(x + w - 26, y + 3.2, 26, percent ?? 0, c) } else { text(value, x + w, y, valueFont, c, end: true) }
+            let w = style == .short ? ceil(hundred + signRoom) : style == .bar ? ceil(label + 4 + 26) : ceil(label + 3 + hundred)
+            return Cell(width: w, coloured: max(r.cpuLevel, r.ramLevel) != .normal) { x, ink in
+                for (name, value, percent, level, y) in [("CPU", cpu, r.cpu, r.cpuLevel, 7.5), ("RAM", ram, r.ram, r.ramLevel, -1.5)] as [(String, String, Double?, Level, CGFloat)] {
+                    let c = tint(level, ink), room = level == .normal ? 0 : signRoom   // a bar that warns gives its first points to the sign
+                    if style != .short { text(name, x, y + 1, labelFont, ink) }
+                    sign(level, style == .short ? x + w - wide(value, valueFont) - 2.4 : x + label + (style == .bar ? 3.6 : 0.8), y + 2.8)
+                    if style == .bar { meter(x + w - 26 + room, y + 3.2, 26 - room, percent ?? 0, level, ink) } else { text(value, x + w, y, valueFont, c, end: true) }
                 }
             }
         case .claude:
             guard let q = r.badge else { return nil }
             let alert = q.alertLevel, dim = q.dim && alert == nil   // an alert speaks for the icon, as in NOW
-            let mark: CGFloat = alert == nil ? 1 : markWidth
-            let paint = { (ink: NSColor) in dim ? ink.withAlphaComponent(0.4) : alert == "flood" ? Tones.crit : ink }
+            let mark: CGFloat = alert == nil ? 1 : markWidth, level = q.weekLevel, fade: CGFloat = dim ? 0.4 : 1
+            let paint = { (ink: NSColor) in faded(tint(level, ink), fade) }
             var c: Cell
             if style == .short {
                 let v = q.weekUsed.map(Fmt.percent) ?? "—"
-                c = Cell(width: ceil(wide(v, largeFont)) + mark) { x, ink in text(v, x, 1.5, largeFont, paint(ink)) }
+                let w = wide(v, largeFont)
+                c = Cell(width: ceil(w + signRoom) + mark, coloured: level != .normal) { x, ink in
+                    text(v, x, 1.5, largeFont, paint(ink))
+                    sign(level, x + w + 0.8, 4.5, fade: fade)
+                }
             } else {
                 // Never narrower than the label, so "—·—" while the server is down keeps its width.
-                let w = ceil(max(wide(q.quotaText, valueFont), wide("CLAUDE", labelFont, kern: 0.6)))
-                c = labelled("CLAUDE", width: w + mark, dim: dim) { x, ink in
-                    if style == .bar { meter(x, 1.7, w, q.weekUsed ?? 0, paint(ink)) } else { text(q.quotaText, x, -1.5, valueFont, paint(ink)) }
+                let w = ceil(max(wide(q.quotaText, valueFont), wide("CLAUDE", labelFont, kern: 0.6) + signRoom)), week = style == .bar && q.live && q.weekUsed != nil ? q.weekElapsed : nil
+                c = labelled("CLAUDE", width: w + mark, dim: dim, level: level) { x, ink in
+                    if style == .bar { meter(x, 1.7, w, q.weekUsed ?? 0, level, ink, now: week, fade: fade) } else { text(q.quotaText, x, -1.5, valueFont, paint(ink)) }
                 }
             }
+            if style == .bar, q.live, q.weekUsed != nil, q.weekElapsed != nil { c.coloured = true }
             guard let alert else { return c }
+            c.coloured = true
             let inner = c
             c.draw = { x, ink in
                 inner.draw(x, ink)
@@ -135,12 +185,27 @@ enum StatusImage {
             }
         case .disk:
             let v = amount(r.free, short: style == .short)
-            if style == .short { return Cell(width: ceil(wide(v, largeFont))) { x, ink in text(v, x, 1.5, largeFont, ink) } }
-            let label = style == .bar ? L("DISK", "Ổ ĐĨA") : L("DISK FREE", "CÒN TRỐNG"), w = ceil(max(wide(label, labelFont, kern: 0.6), style == .bar ? 30 : wide(v, valueFont)))
-            return labelled(label, width: w) { x, ink in
-                if style == .bar { meter(x, 1.7, w, r.full ?? 0, ink) } else { text(v, x, -1.5, valueFont, ink) }
+            let level = r.diskLevel
+            if style == .short {
+                return Cell(width: ceil(wide(v, largeFont) + signRoom), coloured: level != .normal) { x, ink in
+                    text(v, x, 1.5, largeFont, tint(level, ink))
+                    sign(level, x + wide(v, largeFont) + 0.8, 4.5)
+                }
+            }
+            let label = style == .bar ? L("DISK", "Ổ ĐĨA") : L("DISK FREE", "CÒN TRỐNG"), w = ceil(max(wide(label, labelFont, kern: 0.6) + signRoom, style == .bar ? 30 : wide(v, valueFont)))
+            return labelled(label, width: w, level: level) { x, ink in
+                if style == .bar { meter(x, 1.7, w, r.full ?? 0, level, ink) } else { text(v, x, -1.5, valueFont, tint(level, ink)) }
             }
         }
+    }
+
+    /// What the colours and the red line say, in words, for the tooltip.
+    static func words(_ look: MenuBarLook, _ r: Reading) -> [String] {
+        let q = look.has(.claude) ? r.badge : nil
+        let parts = (look.has(.mac) ? [("CPU", r.cpuLevel), ("RAM", r.ramLevel)] : []) + [("Claude", q?.weekLevel ?? .normal)] + (look.has(.disk) ? [(L("Disk", "Ổ đĩa"), r.diskLevel)] : [])
+        let bad = parts.filter { $0.1 != .normal }.map { "! \($0.0): " + ($0.1 == .hot ? L("Critical", "Nguy hiểm") : L("Needs attention", "Cần chú ý")) }
+        guard let q, q.live, let used = q.weekUsed, let gone = q.weekElapsed else { return bad }
+        return bad + [L("Claude week: \(Fmt.percent(used)) used, \(Fmt.percent(gone * 100)) of the time gone", "Tuần Claude: đã dùng \(Fmt.percent(used)), đã qua \(Fmt.percent(gone * 100)) thời gian")]
     }
 
     /// Two faint lines in place of the parts, for the pictures of the icons on the page.
@@ -157,7 +222,7 @@ enum StatusImage {
         let alone = cells.isEmpty && icon != .face
         let inner = cells.reduce(0) { $0 + $1.width } + gap * CGFloat(max(cells.count - 1, 0))
         let width = alone ? glyphWidth : cells.isEmpty ? height : start + inner + (icon == .hug ? braceWidth + bracePad : 0)
-        let coloured = look.has(.mac) && r.hot || look.has(.claude) && r.badge?.alertLevel != nil || icon == .face
+        let coloured = cells.contains { $0.coloured } || icon == .face
         // Template: black = full opacity, macOS tints it. Otherwise labelColor, resolved while the button draws.
         let template = !coloured && !plain, ink: NSColor = template ? .black : .labelColor
         let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in
