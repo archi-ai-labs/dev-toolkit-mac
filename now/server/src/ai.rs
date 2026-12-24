@@ -334,12 +334,14 @@ impl Ai {
             return base.with("ok", Value::Bool(false)).with("reason", Value::str("bad-reply")).with("ms", ms(t0));
         };
         let (ids, free, chat) = live_lists(&doc);
+        let silent = silent_of(&doc, &ids);
         base.with("ok", Value::Bool(true))
             .with("ms", ms(t0))
             .with("total", Value::int(ids.len() as i64))
             .with("models", Value::strs(&ids[..ids.len().min(LIVE_CAP)]))
             .with("free", Value::strs(&free))
             .with("chat", Value::strs(&chat))
+            .with("silent", Value::strs(&silent))
     }
 
     // ── Chat ─────────────────────────────────────────────────────────────────────────────────────────
@@ -499,6 +501,23 @@ fn models_of(cat: &Catalog, capability: Option<&str>) -> Value {
         }
     }
     Value::obj().with("object", Value::str("list")).with("data", Value::Arr(data))
+}
+
+/// The models that cannot chat (they embed, rank, listen or speak): the port only has a chat address, so the page does
+/// not offer them. oMLX says the kind; Ollama's list has only names.
+fn silent_of(doc: &Value, ids: &[String]) -> Vec<String> {
+    let list = doc.get("data").and_then(Value::as_arr);
+    ids.iter().filter(|id| {
+        let kind = list.and_then(|l| l.iter().find(|m| m.get("id").and_then(Value::as_str) == Some(id.as_str())))
+            .and_then(|m| m.get("model_type")).and_then(Value::as_str).filter(|k| !k.is_empty());
+        match kind {
+            Some(k) => k != "llm" && k != "vlm",
+            None => {
+                let low = id.to_lowercase();
+                ["embed", "rerank", "bge-"].iter().any(|w| low.contains(w))
+            }
+        }
+    }).cloned().collect()
 }
 
 /// All model ids, the free ones (zero price or a ":free" name) and the text-only chat ones, each sorted and unique.
@@ -778,6 +797,9 @@ mod tests {
         assert_eq!(ids, ["a/y:free", "b/x", "c/z", "named", "plain"]);
         assert_eq!(free, ["a/y:free", "b/x"]);
         assert_eq!(chat, ["b/x"]);
+        let doc = json::parse(r#"{"data":[{"id":"bge-m3:latest"},{"id":"gemma-chat","model_type":"vlm"},{"id":"qwen3-embedding:0.6b"},
+            {"id":"embed-story","model_type":"llm"},{"id":"judge","model_type":"reranker"}]}"#).unwrap();
+        assert_eq!(silent_of(&doc, &live_lists(&doc).0), ["bge-m3:latest", "judge", "qwen3-embedding:0.6b"]);
     }
 
     #[test]

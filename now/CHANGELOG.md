@@ -13,6 +13,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - **AI port: oMLX beside Ollama.** Call a model as `omlx/<name>`. The port is read from `~/.omlx/settings.json`, else
   `8000`; an address in `ai.json` wins. `local/<name>` still means Ollama.
+- `GET /api/ai/live` names the models that cannot chat (`silent`), so the page does not offer them.
 
 ## [1.3.0] — 2026-09-20
 

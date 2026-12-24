@@ -179,6 +179,39 @@ struct LocalProvider: ChatProvider {
             return silent.contains(where: low.contains) ? nil : id
         }).sorted()
     }
+    /// A model's name as people say it: Ollama adds ":latest".
+    nonisolated static func short(_ m: String) -> String { m.hasSuffix(":latest") ? String(m.dropLast(7)) : m }
+    /// The same model under the other app's name for it. Only ever suggested: the person switches.
+    nonisolated static func twin(_ m: String?, in have: [String]) -> String? {
+        guard let m else { return nil }
+        return have.first { short($0).lowercased() == short(m).lowercased() }
+    }
+    /// What "Use" picks: the model used last, or for a first time the one used in the other app, else the first.
+    /// nil: the one used last is gone, so the person picks; or there is none.
+    nonisolated static func start(saved: String?, have: [String], elsewhere: String?) -> String? {
+        if let saved { return have.contains(saved) ? saved : nil }
+        return twin(elsewhere, in: have) ?? have.first
+    }
+    nonisolated static func gone(_ saved: String?, _ s: State) -> Bool {
+        if case .models(let have) = s, let saved { !have.contains(saved) } else { false }
+    }
+    /// The line under the app's name in Settings. No model to chat with is a plain fact, not a fault.
+    nonisolated static func line(_ e: LocalEngine, saved: String?, mine: State, other: State) -> (ok: Bool, text: String) {
+        switch mine {
+        case .unknown, .off: return (false, L("Not running", "Chưa chạy"))
+        case .locked: return (false, L("Needs its key", "Cần khoá"))
+        case .spread: return (false, L("Shared with other Macs", "Đang chạy chung nhiều máy"))
+        case .models(let have):
+            guard gone(saved, mine), let saved else {
+                return have.isEmpty ? (false, L("No chat model", "Chưa có mô hình trò chuyện")) : (true, L("Ready · \(have.count) model(s)", "Sẵn sàng · \(have.count) mô hình"))
+            }
+            var there: [String] = []
+            if case .models(let o) = other { there = o }
+            let left = twin(saved, in: there) != nil ? L("\(e.other.name) has it", "\(e.other.name) đang có")
+                : have.isEmpty ? L("no chat model", "chưa có mô hình trò chuyện") : L("pick another", "chọn mô hình khác")
+            return (!have.isEmpty, L("\(short(saved)) is gone · \(left)", "Không còn \(short(saved)) · \(left)"))
+        }
+    }
     /// How oMLX words a 401.
     nonisolated static func asksForKey(_ data: Data) -> Bool {
         let e = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? [String: Any]

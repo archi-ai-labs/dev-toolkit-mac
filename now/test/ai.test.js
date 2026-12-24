@@ -817,7 +817,10 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
       res.end(JSON.stringify({ data: [{ id: 'b/model', pricing: { prompt: '0', completion: '0' }, architecture: { output_modalities: ['text'] } }, { id: 'a/model', pricing: { prompt: '0.000001', completion: '0' } }, { id: 'a/model' }, { id: 'c/x:free', architecture: { output_modalities: ['text', 'audio'] } }] }));
     } else if (req.url === '/local/v1/models') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ object: 'list', data: [{ id: 'qwen4:latest' }] }));
+      res.end(JSON.stringify({ object: 'list', data: [{ id: 'qwen4:latest' }, { id: 'bge-m3:latest' }, { id: 'qwen3-embedding:0.6b' }] }));
+    } else if (req.url === '/omlx/v1/models') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ data: [{ id: 'gemma-chat', model_type: 'vlm' }, { id: 'judge', model_type: 'reranker' }, { id: 'embed-story', model_type: 'llm' }] }));
     } else { res.writeHead(500); res.end('lỗi Bearer sk-live-or'); }
   });
   const base = origin(upstream);
@@ -825,7 +828,8 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
     { id: 'openrouter', baseUrl: `${base}/v1` },
     { id: 'local', baseUrl: `${base}/local/v1` },
     { id: 'groq', baseUrl: `${base}/groq/v1` },
-    { id: 'claude', plugged: false }, { id: 'omlx', plugged: false },
+    { id: 'claude', plugged: false },
+    { id: 'omlx', baseUrl: `${base}/omlx/v1` },
   ] });
   const memory = new Map([['openrouter', { apiKey: 'sk-live-or', baseUrl: `${base}/v1` }]]);
   const server = await gateway(createHandler({ load: () => catalog, memory, env: {} }));
@@ -839,7 +843,10 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
     assert.deepEqual(by.openrouter.free, ['b/model', 'c/x:free']);
     assert.deepEqual(by.openrouter.chat, ['b/model']);
     assert.deepEqual(by.local.free, []);
-    assert.deepEqual(by.local.models, ['qwen4:latest']);
+    assert.deepEqual(by.local.models, ['bge-m3:latest', 'qwen3-embedding:0.6b', 'qwen4:latest']);
+    assert.deepEqual(by.local.silent, ['bge-m3:latest', 'qwen3-embedding:0.6b']);
+    assert.deepEqual(by.omlx.silent, ['judge']);
+    assert.deepEqual(by.openrouter.silent, []);
     assert.equal(by.groq.ok, false);
     assert.equal(by.groq.reason, 'no-key');
     assert.equal(by.claude, undefined);

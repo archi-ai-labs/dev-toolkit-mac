@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   models next to Ollama's, each under its own app; what you had chosen stays chosen. The AI port has it as `omlx/<name>`,
   Open ports calls it by its name, and AI spend counts it as free. It stays on this Mac: an oMLX that shares its work with
   other Macs is not used. A key, if oMLX asks for one, comes from the Vault and goes only to oMLX.
+- **A model that was deleted is said calmly.** Settings and the chat name the one that is gone, and point to the other app
+  when that one has it; nothing is switched for you. Embedding models are not offered for chat, on the AI port either, and
+  an Ollama with none to chat with is no longer called "Not running".
 - **Personal › Menu bar: mix what the item in the macOS menu bar shows.** Pick the icon (braces, your buddy or none), then
   switch on CPU and RAM, the Claude quota, the sessions waiting for you, the network and the disk, each as numbers, bars or
   short. Every choice is a small picture of the real thing, one press each, and the item shows at once, large on a light

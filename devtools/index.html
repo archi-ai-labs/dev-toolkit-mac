@@ -6530,7 +6530,7 @@ const aimFree = new Set();   // sources with "free only" on
    in full and added. OpenRouter marks free models, so they can be found without remembering the name. */
 function aimPickHtml(p, i) {
   const r = aimLive && !aimLive.failed ? aimLive[p.id] : null;
-  const list = r?.ok ? r.models : [];
+  const mute = new Set(r?.silent || []), list = r?.ok ? r.models.filter(m => !mute.has(m)) : [];   // no embedding models: the port only chats
   /* the filter keeps free chat models (text out); OpenRouter also lists free music models such as lyria */
   const chat = r?.ok && r.chat?.length ? new Set(r.chat) : null;
   const free = new Set((r?.ok ? r.free || [] : []).filter(m => !chat || chat.has(m)));
@@ -6545,7 +6545,7 @@ function aimPickHtml(p, i) {
     + shown.map(m => `<li><button type="button" data-add="${esc(p.id)}" data-up="${esc(m)}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="aim-mname">${esc(m)}</span>${freeTag(m)}</button></li>`).join('');
   const empty = !r?.ok ? L('The source has not answered: type the exact model name to add it.', 'Nguồn chưa trả lời: gõ đúng tên model để thêm.')
     : q ? L('Not in the list. Type the full name to add it as typed.', 'Không có trong danh sách. Gõ đủ tên để thêm đúng như gõ.')
-    : L('Every model is already on the port.', 'Mọi model đã có ở cổng.');
+    : mute.size && !list.length ? L('No chat model here.', 'Ở đây chưa có model trò chuyện.') : L('Every model is already on the port.', 'Mọi model đã có ở cổng.');
   return `<div class="aim-qrow"><input class="inp" id="aim-q-${i}" data-q="${esc(p.id)}" type="search" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="${esc(L('Find or type a model of ', 'Tìm hoặc gõ model của ') + aiName(p))}" placeholder="${esc(L('e.g. llama, or a full model name', 'VD: llama, hoặc gõ đủ tên model'))}" value="${esc(aimPick.get(p.id) || '')}">`
     + (free.size ? `<button type="button" class="btn sm aim-free" id="aim-f-${i}" data-aimfree="${esc(p.id)}" aria-pressed="${onlyFree}">${onlyFree ? '✓ ' : ''}${esc(chat ? L(`Free chat · ${free.size}`, `Chat miễn phí · ${free.size}`) : L(`Free only · ${free.size}`, `Chỉ miễn phí · ${free.size}`))}</button>` : '') + '</div>'
     + (items ? `<ul>${items}</ul>` : '')
@@ -10259,7 +10259,7 @@ let labChecked = false, labRestOpen = false;
 function labAI(rows) {
   const held = document.activeElement?.closest('#labAI,#labAIRest') ? document.activeElement.dataset.id : null;
   const row = r => `<div class="lab-ai" role="listitem"><span class="lab-ai-mark" style="--c:${esc(r.tint)}" aria-hidden="true">${esc(r.mark)}</span><span class="lab-ai-name">${esc(r.name)}</span><span class="lab-ai-st">${esc(r.status)}</span>`
-    + (r.on ? `<span class="lab-ai-on"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${L('In use', 'Đang dùng')}</span>`
+    + (r.on && !r.act ? `<span class="lab-ai-on"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>${L('In use', 'Đang dùng')}</span>`
             : r.act ? `<button type="button" class="btn sm" data-act="${esc(r.act)}" data-id="${esc(r.id)}" aria-label="${esc(r.label + ': ' + r.name)}">${esc(r.label)}</button>` : '')
     + '</div>';
   const main = rows.filter(r => r.ok || r.on), rest = rows.filter(r => !main.includes(r));

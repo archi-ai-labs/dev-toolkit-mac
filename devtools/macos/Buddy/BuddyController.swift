@@ -936,10 +936,13 @@ enum BuddySettings {
             }
         case .here:
             let e = c.engine, have = LocalAI.shared.names(e)
-            guard let m = last.flatMap({ have.contains($0) ? $0 : nil }) ?? have.first else {
+            guard let m = LocalAI.start(saved: last, have: have, elsewhere: BuddySettings.lastModel(e.other.rawValue)) else {
                 // The card under the chat says what is missing, and takes the key.
-                if LocalAI.shared.state(e) == .locked { return choose(provider: LocalProvider(engine: e, model: last).pick) }
-                return reply(L("\(e.name) isn't running, or has no model yet.", "\(e.name) chưa chạy hoặc chưa có mô hình."), .needs)
+                // The model used last is gone: the card lists what there is, nothing is picked in its place.
+                if LocalAI.shared.state(e) == .locked || !have.isEmpty { return choose(provider: LocalProvider(engine: e, model: last).pick) }
+                let there = LocalAI.shared.names(e.other)
+                return reply(L("\(e.name) isn't running, or has no model to chat with.", "\(e.name) chưa chạy hoặc chưa có mô hình trò chuyện."), .needs,
+                             picks: there.isEmpty ? [] : [Pick(label: L("Use \(e.other.name)", "Dùng \(e.other.name)"), act: .use(e.other.rawValue), main: true)])
             }
             choose(provider: LocalProvider(engine: e, model: m).pick)
             reply(L("Done: \(m) answers, on this Mac.", "Xong: \(m) trả lời, ngay trên máy này."), .done)
@@ -2348,10 +2351,7 @@ extension Connection {
         case .key:
             return BuddySettings.keyName(id) != nil ? (true, L("Ready · API key", "Sẵn sàng · Khoá API")) : (false, L("Not set up · Uses a key", "Chưa thiết lập · Dùng khoá"))
         case .here:
-            let n = LocalAI.shared.names(engine).count
-            if LocalAI.shared.state(engine) == .locked { return (false, L("Needs its key", "Cần khoá")) }
-            if LocalAI.shared.state(engine) == .spread { return (false, L("Shared with other Macs", "Đang chạy chung nhiều máy")) }
-            return n > 0 ? (true, L("Ready · \(n) model(s)", "Sẵn sàng · \(n) mô hình")) : (false, L("Not running", "Chưa chạy"))
+            return LocalAI.line(engine, saved: BuddySettings.lastModel(id), mine: LocalAI.shared.state(engine), other: LocalAI.shared.state(engine.other))
         case .server:
             let o = BuddySettings.other
             return o.address.isEmpty ? (false, L("Not set up", "Chưa thiết lập")) : (true, L("Ready · ", "Sẵn sàng · ") + (URL(string: o.address)?.host ?? o.address))
@@ -2360,7 +2360,10 @@ extension Connection {
     }
     /// The one thing Settings offers on its row, or nil: there is nothing to press.
     @MainActor func offer(chosen: Bool) -> (act: String, label: String)? {
-        if chosen { return nil }
+        if chosen {
+            // The model in use is gone: the chat has the ones to pick from.
+            return kind == .here && LocalAI.gone(BuddySettings.lastModel(id), LocalAI.shared.state(engine)) ? ("use", L("Choose…", "Chọn…")) : nil
+        }
         let ok = status().ok
         switch kind {
         case .tool(let t):

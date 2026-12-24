@@ -754,6 +754,24 @@ do {
     check(BuddyRouter.route("dùng omlx", offline: false) == .use("omlx") && BuddyRouter.route("kết nối với oMLX", offline: false) == .use("omlx") && BuddyRouter.route("dùng ollama", offline: false) == .use("local"), "nói để chọn oMLX")
 }
 
+// The model used last was deleted, and Ollama is left with embedding models only.
+do {
+    let left = #"{"models":[{"name":"bge-m3:latest","capabilities":["embedding"],"details":{"family":"bert"}},{"name":"qwen3-embedding:0.6b","capabilities":["tools","thinking","embedding"],"details":{"family":"qwen3"}},{"name":"ranker","capabilities":["embedding"],"details":{"family":"qwen3"}}]}"#
+    check(LocalAI.models(in: Data(left.utf8)) == [], "Ollama chỉ còn model nhúng thì không có gì để trò chuyện")
+    let none = LocalAI.State.models([]), omlx = LocalAI.State.models(["gemma-chat", "qwen-code"]), saved = "gemma-chat:latest"
+    func line(_ s: String?, _ mine: LocalAI.State, _ other: LocalAI.State) -> String { let l = LocalAI.line(.ollama, saved: s, mine: mine, other: other); return "\(l.ok) \(l.text)" }
+    check(line(nil, none, .off) == "false Chưa có mô hình trò chuyện", "không có model là chuyện bình thường")
+    check(line(saved, none, omlx) == "false Không còn gemma-chat · oMLX đang có", "gợi ý đúng model bên oMLX")
+    check(line(saved, none, .off) == "false Không còn gemma-chat · chưa có mô hình trò chuyện" && line(saved, .models(["b"]), .off) == "true Không còn gemma-chat · chọn mô hình khác", "model đã lưu không còn thì nói rõ")
+    check(line(saved, .off, omlx) == "false Chưa chạy" && line(saved, .models([saved]), omlx) == "true Sẵn sàng · 1 mô hình", "app tắt thì không nói model đã mất")
+    check(LocalAI.start(saved: saved, have: ["b"], elsewhere: nil) == nil && LocalAI.start(saved: saved, have: [saved, "a"], elsewhere: nil) == saved, "model đã mất thì không tự chọn thay")
+    check(LocalAI.start(saved: nil, have: ["a", "gemma-chat"], elsewhere: saved) == "gemma-chat" && LocalAI.start(saved: nil, have: ["a", "b"], elsewhere: saved) == "a" && LocalAI.start(saved: nil, have: [], elsewhere: saved) == nil, "lần đầu dùng oMLX thì lấy model quen")
+    check(!LocalProvider(pick: "local:" + saved)!.ready(none) && ChatProviders.find("local:" + saved).pick == "local:" + saved, "không gửi tới model đã mất, cũng không đổi lựa chọn")
+    // The answer in use stays: nothing here touches it.
+    let mine = "cli:claude:claude-haiku-5-5"
+    check(ChatProviders.find(mine).pick == mine && ChatProviders.listed(here: [], omlx: ["gemma-chat"], chosen: mine).contains { $0.pick == mine }, "AI đang dùng giữ nguyên")
+}
+
 /// A pretend oMLX or Ollama on a spare port of this Mac. `answer` nil: it takes the request and never replies.
 final class FakeServer: @unchecked Sendable {
     typealias Reply = (status: Int, headers: String, body: String)

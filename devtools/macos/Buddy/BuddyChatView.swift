@@ -330,6 +330,8 @@ struct BuddyChatView: View {
 private struct LocalCard: View {
     @ObservedObject var chat: BuddyChat
     private var engine: LocalEngine { (chat.provider as? LocalProvider)?.engine ?? .ollama }
+    /// The model that was picked. The card shows only when it can't answer.
+    private var gone: String? { (chat.provider as? LocalProvider)?.model }
     private var app: URL? { ["/Applications/", NSHomeDirectory() + "/Applications/"].map { $0 + engine.app }.first(where: FileManager.default.fileExists).map { URL(fileURLWithPath: $0) } }
 
     var body: some View {
@@ -352,8 +354,11 @@ private struct LocalCard: View {
                 words(L("What you type could leave this Mac. Turn off distributed inference in oMLX, and I connect by myself.", "Chữ bạn gõ có thể rời máy này. Tắt “distributed inference” trong oMLX, tôi sẽ tự nối."))
                 ways { admin }
             case .models(let have) where have.isEmpty:
-                title(L("\(its) has no model yet", "\(its) chưa có model"))
-                if engine == .ollama {
+                title(L("\(its) has no model to chat with", "\(its) chưa có model trò chuyện"))
+                if let gone, LocalAI.twin(gone, in: LocalAI.shared.names(engine.other)) != nil {
+                    words(L("\(LocalAI.short(gone)) is no longer in \(its), but \(engine.other.name) has it.", "\(LocalAI.short(gone)) không còn trong \(its), nhưng \(engine.other.name) đang có."))
+                    ways { EmptyView() }
+                } else if engine == .ollama {
                     words(L("Run this in Terminal. It downloads about 3 GB; I connect by myself when it is done.", "Chạy lệnh này trong Terminal. Tải khoảng 3 GB, xong tôi tự nối."))
                     CodeBox(code: "ollama pull gemma3:4b")
                     ways { EmptyView() }
@@ -363,7 +368,7 @@ private struct LocalCard: View {
                 }
             case .models(let have):
                 title(L("Pick a model on this Mac", "Chọn model trên máy này"))
-                if let gone = (chat.provider as? LocalProvider)?.model { words(L("\(its) no longer has \(gone).", "\(its) không còn \(gone).")) }
+                if let gone { words(L("\(its) no longer has \(LocalAI.short(gone)).", "\(its) không còn \(LocalAI.short(gone)).")) }
                 ScrollView {
                     VStack(spacing: 6) {
                         ForEach(have, id: \.self) { m in
@@ -376,6 +381,7 @@ private struct LocalCard: View {
                 }
                 .scrollIndicators(have.count > 3 ? .visible : .never)
                 .frame(height: min(CGFloat(have.count) * 42 - 6, 120))
+                if LocalAI.twin(gone, in: LocalAI.shared.names(engine.other)) != nil { ways { EmptyView() } }
             }
         }
         .font(.system(size: 13))
@@ -387,7 +393,10 @@ private struct LocalCard: View {
         let _ = chat.modelsTick, other = engine.other
         return HStack {
             first()
-            if let m = LocalAI.shared.names(other).first { Choice(L("Use \(other.name) instead", "Dùng \(other.name)"), raised: true) { chat.choose(provider: LocalProvider(engine: other, model: BuddySettings.lastModel(other.rawValue).flatMap { LocalAI.shared.names(other).contains($0) ? $0 : nil } ?? m).pick) } }
+            let there = LocalAI.shared.names(other), twin = LocalAI.twin(gone, in: there), last = BuddySettings.lastModel(other.rawValue)
+            if let m = twin ?? last.flatMap({ there.contains($0) ? $0 : nil }) ?? there.first {
+                Choice(twin == nil ? L("Use \(other.name) instead", "Dùng \(other.name)") : L("Use \(m) in \(other.name)", "Dùng \(m) của \(other.name)"), raised: true) { chat.choose(provider: LocalProvider(engine: other, model: m).pick) }
+            }
         }
     }
     private var admin: some View { Choice(L("Open oMLX…", "Mở oMLX…"), main: true) { if let u = URL(string: LocalAI.home(.omlx) + "/admin") { NSWorkspace.shared.open(u) } } }
