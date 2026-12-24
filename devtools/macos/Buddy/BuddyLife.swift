@@ -408,7 +408,7 @@ import Vision
 
     private func which(_ scene: HolidayScene) -> Int {
         switch scene {
-        case .gift, .spring: plan.unwrap()
+        case .gift, .spring, .moon: plan.unwrap()
         case .countdown: HolidaySeason.year(Date())
         case .snow: 0
         }

@@ -21,6 +21,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   number. With the Mac awake and nothing in the way, the first plays right at midnight.
 - **And Tết.** On the first three days of the lunar year a bare branch comes into bloom, peach and apricot in turn, petals
   drift down, and the buddy holds out a red envelope for you.
+- **And Mid-Autumn.** The full moon comes up out of the clouds over a plate of mooncakes, and the buddy lights a star
+  lantern, red, yellow or green in turn.
 - **System and Health name the apps behind a busy CPU or GPU**: the ones using the most over the last seconds, with the
   time written beside them. Press the CPU or GPU number on System for its card; Health has both lists. CPU is a share of
   the whole Mac. It is measured only while one of these pages is open.

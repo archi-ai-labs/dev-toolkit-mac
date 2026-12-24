@@ -12,6 +12,8 @@ enum HolidayScene: String, CaseIterable {
     case countdown
     /// Lunar New Year: a branch comes into bloom, and a red envelope for you.
     case spring
+    /// Mid-Autumn: a star lantern under the full moon, and mooncakes.
+    case moon
 
     var name: String {
         switch self {
@@ -19,12 +21,13 @@ enum HolidayScene: String, CaseIterable {
         case .snow: L("Christmas: a tree in the snow", "Giáng sinh: cây thông và tuyết")
         case .countdown: L("New Year: countdown and fireworks", "Năm mới: đếm ngược và pháo hoa")
         case .spring: L("Lunar New Year: blossoms and a red envelope", "Tết: cành hoa nở và lì xì")
+        case .moon: L("Mid-Autumn: a star lantern under the moon", "Trung thu: đèn ông sao dưới trăng")
         }
     }
     /// Seconds from the first thing that shows until everything is gone.
     var length: Double { 10 }
     /// The moment that tells the whole story: the one picture shown with Reduce Motion.
-    var still: Double { switch self { case .gift: 7.6; case .snow: 5.4; case .countdown: 5.0; case .spring: 6.4 } }
+    var still: Double { switch self { case .gift: 7.6; case .snow: 5.4; case .countdown: 5.0; case .spring: 6.4; case .moon: 6.0 } }
     /// How long that picture stays.
     static let stillFor = 5.0
 }
@@ -42,7 +45,7 @@ enum HolidaySeason {
         case .christmas: [.gift, .snow]
         case .newYear: [.countdown]
         case .tet: [.spring]
-        case .midAutumn: []
+        case .midAutumn: [.moon]
         }
     }
     /// The year a countdown leads to: the one whose first day is nearest.
@@ -61,7 +64,8 @@ struct HolidayPlan: Equatable, Codable {
     private(set) var shown = 0
     /// Not before this (seconds since 1970).
     private(set) var next = 0.0
-    /// How many presents were ever opened: each time another thing is inside. Peach and apricot take turns by it too.
+    /// How many presents were ever opened: each time another thing is inside. Peach and apricot, and the
+    /// lanterns' colours, take turns by it too.
     private(set) var gifts = 0
     static let most = 4, first = 120.0...300, gap = 7200.0...12_600
     /// The hours it plays in. New Year may start at midnight.
@@ -151,13 +155,14 @@ enum HolidayShow {
     /// The floor, and the middle of what stands beside the buddy.
     static let floor: CGFloat = 188, beside: CGFloat = 236
 
-    /// `gift`: which present is in the box; for the countdown, the year; which blossom.
+    /// `gift`: which present is in the box; for the countdown, the year; which blossom or lantern.
     static func frame(_ scene: HolidayScene, _ t: Double, room: HolidayRoom, look: BuddyLook, gift: Int) -> HolidayFrame {
         let f = switch scene {
         case .gift: opening(t, room, look, gift)
         case .snow: snowing(t, room, look)
         case .countdown: counting(t, room, look, year: gift)
         case .spring: blooming(t, room, look, gift)
+        case .moon: shining(t, room, look, gift)
         }
         return f.on(room.side)
     }
@@ -451,6 +456,55 @@ enum HolidayShow {
         case ..<2.2: f.mood = .surprised; f.look = CGVector(dx: 7, dy: -2)
         case ..<(gives - 0.1): f.mood = .curious; f.look = CGVector(dx: 7, dy: 1 + 1.2 * (t - 2.2))
         case ..<9.0: f.mood = .happy; f.look = CGVector(dx: 2.5 + sin(t), dy: 1)
+        default: f.mood = .curious; f.look = .zero
+        }
+        return f
+    }
+
+    // MARK: Mid-Autumn
+
+    private static func shining(_ t: Double, _ room: HolidayRoom, _ look: BuddyLook, _ gift: Int) -> HolidayFrame {
+        var f = HolidayFrame()
+        let x = beside, out = 1 - ramp(t, 9.0, 9.8), lights = 2.9
+        // The moon comes up out of the clouds. Higher when there is room above.
+        let up = min(16, room.top * 0.3), rise = ramp(t, 0.1, 2.2)
+        let moon = CGPoint(x: x - 3, y: 118 - (50 + up) * rise), clear = ramp(t, 0.1, 0.9) * out
+        f.add(.halo, moon.x, moon.y, 0.8 + 0.2 * rise + 0.02 * CGFloat(sin(t * 1.4)), alpha: clear * 0.9)
+        for (i, p) in [CGPoint(x: 197, y: 22), CGPoint(x: 268, y: 28), CGPoint(x: 262, y: 118)].enumerated() {
+            f.add(.twinkle(1), p.x, p.y - up, 0.42 + 0.14 * CGFloat(sin(t * 2.3 + Double(i) * 2)), alpha: ramp(t, 1.4 + 0.3 * Double(i), 1.9 + 0.3 * Double(i)) * CGFloat(0.65 + 0.35 * sin(t * 2.3 + Double(i) * 2)) * out)
+        }
+        f.add(.moon, moon.x, moon.y, 0.9 + 0.1 * rise, alpha: clear)
+        let drift = CGFloat(t) * 1.1
+        f.add(.cloud, x - 20 + drift, 104 - up * 0.5, 0.72, alpha: ramp(t, 0, 0.6) * 0.95 * out)
+        f.add(.cloud, x + 18 - drift, 119 - up * 0.5, 0.6, alpha: ramp(t, 0.15, 0.75) * 0.95 * out)
+
+        // Mooncakes on the floor, one of them cut.
+        let cakes = pop(t, 0.9, 0.5)
+        f.add(.ground(72), x, floor + 1, cakes, alpha: 0.9 * out)
+        f.add(.cakes, x, floor, cakes, alpha: ramp(t, 0.9, 1.05) * out)
+
+        // The lantern hangs from a stick in its hand, sways, and is lit.
+        let palm = look.character.lifted, wave = CGFloat(sin(t * 1.6)) * 1.8
+        f.hand = CGPoint(x: palm.x + wave * 0.4, y: palm.y + 6 + wave); f.reach = Double(ramp(t, 1.5, 2.1) * (1 - ramp(t, 9.05, 9.7)))
+        let held = look.character.stageHand(f.hand, CGFloat(f.reach)), there = pop(t, 1.7, 0.5) * (1 - 0.3 * ramp(t, 9.0, 9.6))
+        let tip = CGPoint(x: held.x + HolidayArt.stickTip.x * there, y: held.y + HolidayArt.stickTip.y * there)
+        let swing = CGFloat(sin(t * 2.1 + 0.4)) * 6 + CGFloat(exp(-max(0, t - 1.8) * 1.4) * sin((t - 1.8) * 7)) * 14 * ramp(t, 1.7, 1.9)
+        let a = -swing * .pi / 180, down = HolidayArt.lanternDrop * there, heart = CGPoint(x: tip.x + sin(a) * down, y: tip.y + cos(a) * down)
+        // A flame settles after it catches, then breathes.
+        let flame = ramp(t, lights, lights + 0.12) * CGFloat(0.86 + 0.14 * sin(t * 3.1) - 0.5 * exp(-max(0, t - lights) * 5) * abs(sin(t * 26)))
+        let kind = abs(gift) % 3
+        f.add(.stick, held.x, held.y, there, alpha: ramp(t, 1.7, 1.85) * out)
+        f.add(.shine, heart.x, heart.y, 0.9 + 0.1 * flame, alpha: flame * out)
+        f.add(.lantern(kind, lit: false), tip.x, tip.y, there, turn: swing, alpha: ramp(t, 1.7, 1.85) * out)
+        f.add(.lantern(kind, lit: true), tip.x, tip.y, there, turn: swing, alpha: flame * out)
+        f.add(.arm, 0, 0)
+        burst(&f, t - lights, at: heart, count: 8, reach: 36, life: 1.0, salt: 3, up: false)
+
+        switch t {
+        case ..<1.5: f.mood = .curious; f.look = CGVector(dx: 7, dy: -2 + 4 * Double(rise))
+        case ..<lights: f.mood = .curious; f.look = CGVector(dx: 7, dy: 2)
+        case ..<(lights + 0.8): f.mood = .surprised; f.look = CGVector(dx: 7, dy: 2)
+        case ..<9.0: f.mood = .happy; f.look = CGVector(dx: 5.5 + sin(t * 0.9), dy: 4)
         default: f.mood = .curious; f.look = .zero
         }
         return f

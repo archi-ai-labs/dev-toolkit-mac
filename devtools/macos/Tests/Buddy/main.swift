@@ -2097,6 +2097,10 @@ do {
     func flowers(_ gift: Int) -> Set<HolidayArt> { Set(HolidayShow.frame(.spring, 6.4, room: HolidayRoom(), look: BuddyLook(), gift: gift).sprites.map(\.art).filter { if case .blossom = $0 { true } else { false } }) }
     check(flowers(0) == [.blossom(0)] && flowers(1) == [.blossom(1)] && flowers(2) == [.blossom(0)], "đào rồi mai, thay phiên")
 
+    // Mid-Autumn: the full moon of the eighth month.
+    check(HolidaySeason.on(day(2027, 9, 15)) == .midAutumn && HolidaySeason.on(day(2027, 9, 14)) == nil && HolidaySeason.on(day(2027, 9, 16)) == nil && HolidaySeason.scenes(.midAutumn) == [.moon], "Trung thu 2027: 15 tháng 9")
+    check(BuddyDay.allCases.allSatisfy { !HolidaySeason.scenes($0).isEmpty } && Set(BuddyDay.allCases.flatMap(HolidaySeason.scenes)) == Set(HolidayScene.allCases), "ngày lễ nào cũng có cảnh, cảnh nào cũng có ngày")
+
     // The rhythm: a whole day with nothing in the way, looked at every half minute.
     for pick in [0.0, 1.0] {
         var p = HolidayPlan(), at: [Double] = [], played: [HolidayScene] = []

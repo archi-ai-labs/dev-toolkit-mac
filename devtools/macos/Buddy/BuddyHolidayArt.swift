@@ -17,14 +17,16 @@ enum HolidayArt: Hashable {
     case bloom(Int), flash, sparkler, count(Int), digit(Int)
     /// Lunar New Year: a branch in a vase, its buds, blossoms and petals (peach or apricot), a red envelope.
     case vase, branch, bud(Int), blossom(Int), petal(Int), envelope
+    /// Mid-Autumn: the moon, its halo, a cloud, a plate of mooncakes, the stick, the star lantern hanging from it, its light.
+    case moon, halo, cloud, cakes, stick, lantern(Int, lit: Bool), shine
 
     /// What the present holds: five things in turn, the last a tiny copy of the buddy itself.
     static func present(_ i: Int, _ look: BuddyLook) -> HolidayArt { [.globe, .teddy, .cocoa, .mini(look), .ginger][((i % 5) + 5) % 5] }
 
     /// Looks one way, so it is flipped when the scene is.
-    var mirrors: Bool { switch self { case .ribbon, .branch: true; default: false } }
+    var mirrors: Bool { switch self { case .ribbon, .branch, .stick, .cakes: true; default: false } }
     /// Light has no shadow.
-    private var shadow: Bool { switch self { case .glow, .rays, .ground, .bulb, .twinkle, .bloom, .flash: false; default: true } }
+    private var shadow: Bool { switch self { case .glow, .rays, .ground, .bulb, .twinkle, .bloom, .flash, .halo, .shine, .lantern(_, lit: true): false; default: true } }
 
     /// The room it needs around its anchor, in canvas units, y down.
     var box: CGRect {
@@ -55,6 +57,13 @@ enum HolidayArt: Hashable {
         case .blossom: CGRect(x: -14, y: -14, width: 28, height: 28)
         case .petal: CGRect(x: -6, y: -6, width: 12, height: 12)
         case .envelope: CGRect(x: -20, y: -52, width: 40, height: 60)
+        case .moon: CGRect(x: -36, y: -36, width: 72, height: 72)
+        case .halo: CGRect(x: -44, y: -44, width: 88, height: 88)
+        case .cloud: CGRect(x: -34, y: -20, width: 68, height: 32)
+        case .cakes: CGRect(x: -38, y: -30, width: 76, height: 36)
+        case .stick: CGRect(x: -14, y: -46, width: 56, height: 60)
+        case .lantern: CGRect(x: -28, y: -3, width: 56, height: 82)
+        case .shine: CGRect(x: -38, y: -38, width: 76, height: 76)
         }
     }
 
@@ -86,6 +95,10 @@ enum HolidayArt: Hashable {
     static let blossoms: [(at: CGPoint, size: CGFloat, turn: CGFloat)] = [(-9, -17, 0.8, 10), (13, -25, 0.95, -20), (-19, -33, 1, 30), (28, -39, 0.85, 5), (0, -42, 1.05, -12), (-31, -47, 0.8, 50), (15, -54, 1, 22), (-13, -61, 0.95, -35), (31, -61, 0.72, 40), (4, -74, 0.95, 8), (-22, -78, 0.72, 0), (19, -80, 0.74, -25)].map { (CGPoint(x: $0.0, y: $0.1), $0.2, $0.3) }
     /// Light, deep, edge, heart, stamen.
     private static let flowers = [(0xFFD3E0, 0xF778A1, 0xC83E72, 0xC2255C, 0xFFD43B), (0xFFF2A6, 0xFFC61A, 0xCC8500, 0xD9730D, 0xE8590C)]
+    /// From the hand to the end of the stick, and from there down to the heart of the lantern.
+    static let stickTip = CGPoint(x: 34, y: -38), lanternDrop: CGFloat = 34
+    /// The cellophane: the points in light and shade, the ring around the heart, the tassel.
+    private static let lanterns = [(0xFF5A4F, 0xC81E2B, 0xFFD23F, 0xFFC21A), (0xFFC93C, 0xF08C00, 0xF0443E, 0xE5343F), (0x43C98A, 0x127A4E, 0xFFD23F, 0xFF6B6B)]
     /// From the hand to where a sparkler burns.
     static let sparklerTip: CGFloat = 33
     private static let fires: [(Int, Int, Int)] = [(0xFFB020, 0xE8590C, 0xFFE9A8), (0xFF6FA5, 0xC2255C, 0xFFD6E5), (0x4CC2FF, 0x1C6DD0, 0xD3F1FF), (0x5FD98B, 0x1E8E5A, 0xDDFBD2)]
@@ -403,6 +416,73 @@ enum HolidayArt: Hashable {
             for j in 0..<5 { let a = CGFloat(j) / 5 * 2 * .pi - .pi / 2; pen.fill(BuddyPen.oval(cos(a) * 3.5, -19 + sin(a) * 3.5, 2.3, 2.3), hue(0xD3212E)) }
             pen.fill(BuddyPen.oval(0, -19, 1.6, 1.6), hue(0xFFEDB0))
             pen.line(p(-12.4, -36), p(-12.8, -24), p(-12.4, -10), 1.6, white(0.35), ends: 0.2)
+        case .moon:
+            let m = BuddyPen.oval(0, 0, 32, 32)
+            pen.fade(m, hue(0xFFF6CF), hue(0xFFD25E), lean: 0.3)
+            pen.inside(m) {
+                for (x, y, rx, ry, a) in [(-11.0, -9.0, 8.5, 7.0, 0.3), (9, 4, 10.5, 8, 0.26), (-9, 14, 6.5, 5, 0.26), (14, -14, 5, 4.2, 0.24), (-21, 4, 3.6, 3.2, 0.24), (4, 22, 4.4, 3, 0.22), (1, -21, 3.2, 2.4, 0.2)] as [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] { pen.fill(BuddyPen.oval(x, y, rx, ry, turn: 18), hue(0xE5A92F, a)) }
+                pen.glow(-14, -16, 24, white(0.55)); across(pen, 6, 34, hue(0xD98A0B, 0), hue(0xD98A0B, 0.28))
+            }
+            edge(pen, m, hue(0xE09A1A, 0.6), 0.9)
+        case .halo:
+            pen.glow(0, 0, 43, hue(0xFFD86B, 0.8))
+        case .cloud:
+            var puff = BuddyPen.box(-29, -5, 58, 12, 6) as CGPath
+            for (x, y, r) in [(-14.0, -4.0, 8.5), (0, -8, 10.5), (14, -4, 8)] as [(CGFloat, CGFloat, CGFloat)] { puff = puff.union(BuddyPen.oval(x, y, r, r)) }
+            pen.fade(puff, hue(0xFFFFFF), hue(0xCBDCF6)); edge(pen, puff, hue(0x9DB6DE, 0.6), 0.8)
+            pen.line(p(-7, -13), p(-1, -17), p(6, -14.6), 1.7, white(0.95), ends: 0.2)
+        case .cakes:
+            // Two whole ones and one with a slice cut out, its yolk like a small moon, on a blue-rimmed plate.
+            func cake(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) {
+                let h = w * 0.42, side = CGMutablePath(); side.move(to: p(x - w / 2, y - h)); side.addLine(to: p(x - w / 2, y - 3)); side.addQuadCurve(to: p(x + w / 2, y - 3), control: p(x, y + 3.6)); side.addLine(to: p(x + w / 2, y - h)); side.closeSubpath()
+                pen.fade(side, hue(0xE09A45), hue(0x9A5518))
+                pen.inside(side) { for i in 0..<7 { let u = x - w / 2 + CGFloat(i) * w / 6; pen.line(p(u, y - h), p(u, y - h / 2), p(u, y + 2), 1.1, hue(0x7A3F0F, 0.5), ends: 1) } }
+                let top = BuddyPen.oval(x, y - h, w / 2, w * 0.19)
+                pen.fade(top, hue(0xFFCF85), hue(0xDD9440)); edge(pen, top, hue(0x9A5518, 0.8), 0.7)
+                for j in 0..<6 { let a = CGFloat(j) / 6 * 2 * .pi; pen.fill(BuddyPen.oval(x + cos(a) * w * 0.24, y - h + sin(a) * w * 0.09, w * 0.09, w * 0.038), hue(0xB56A20, 0.75)) }
+                pen.fill(BuddyPen.oval(x, y - h, w * 0.1, w * 0.045), hue(0xB56A20, 0.8))
+            }
+            cake(-1, -10.5, 24)
+            let plate = CGMutablePath(); plate.move(to: p(-34, -6)); plate.addQuadCurve(to: p(-14, 0.5), control: p(-28, 0.5)); plate.addLine(to: p(14, 0.5)); plate.addQuadCurve(to: p(34, -6), control: p(28, 0.5)); plate.closeSubpath()
+            pen.fade(plate, hue(0xFFFFFF), hue(0xC9D8EC)); let rim = BuddyPen.oval(0, -6, 34, 4.2); pen.fade(rim, hue(0xF3F8FF), hue(0xDCE7F5)); edge(pen, rim, hue(0x2F62B8), 1.1)
+            cake(-15, -4.5, 25)
+            // The slice, seen from its cut side.
+            let cut = BuddyPen.box(4, -15, 22, 11, 2.2)
+            pen.fade(cut, hue(0xE2A25A), hue(0xA9641F)); pen.fade(BuddyPen.box(5.8, -13, 18.4, 7.6, 1.8), hue(0x8A4B26), hue(0x5E2E14))
+            pen.fade(BuddyPen.oval(15, -9.2, 4, 3.6), hue(0xFFD25E), hue(0xF08C00)); pen.fill(BuddyPen.oval(13.8, -10.3, 1.2, 0.8), white(0.7)); edge(pen, cut, hue(0x8A4A14, 0.8), 0.7)
+        case .stick:
+            pen.fade(BuddyPen.stroke(p(-8, 9), p(6, -7), p(20, -24), p(34, -38), (3.6, 3.2, 2.2)), hue(0xD9A066), hue(0x8F5B2E))
+            pen.fill(BuddyPen.oval(34, -38, 1.9, 1.9), hue(0x8F5B2E))
+        case .lantern(let i, let lit):
+            // A five-pointed star of cellophane on a bamboo frame inside a ring, hung on a thread, with a tassel.
+            let k = Self.lanterns[i % 3], y: CGFloat = 34, r: CGFloat = 20.5, inner = r * 0.44
+            func q(_ j: Int, _ d: CGFloat) -> CGPoint { let a = CGFloat(j) / 10 * 2 * .pi - .pi / 2; return p(cos(a) * d, y + sin(a) * d) }
+            if !lit {
+                pen.line(p(0, 0), p(0.5, 6), p(0, y - r), 1, hue(0x7A5A3A), ends: 1)
+                pen.fill(BuddyPen.stroke(p(0, y + r - 5), p(0, y + r), p(0, y + r + 3), p(0, y + r + 6), (1.2, 1.2, 1.2)), hue(k.3))
+                pen.fill(BuddyPen.oval(0, y + r + 5.4, 2.7, 2.5), hue(k.2))
+                for s in -2...2 { let d = CGFloat(s); pen.fill(BuddyPen.stroke(p(d * 0.8, y + r + 7), p(d * 1.1, y + r + 11), p(d * 1.6, y + r + 14), p(d * 1.8, y + r + 19 - abs(d)), (1.4, 1.5, 0.9)), hue(s % 2 == 0 ? k.3 : k.1)) }
+                edge(pen, BuddyPen.oval(0, y, r, r), hue(k.1), 2.6); edge(pen, BuddyPen.oval(0, y, r, r), hue(k.2), 1.6)
+            }
+            for j in 0..<5 {
+                // Each point has a light and a dark side: the paper is folded over the frame.
+                for (s, h) in [(-1, k.0), (1, lit ? k.0 : k.1)] {
+                    let half = CGMutablePath(); half.addLines(between: [p(0, y), q(j * 2, r), q((j * 2 + s + 10) % 10, inner)]); half.closeSubpath()
+                    pen.fill(half, hue(h, lit && s > 0 ? 0.75 : 1))
+                }
+            }
+            if lit {
+                // The flame shows through the paper: brightest at the heart, the points keep their colour.
+                let star = CGMutablePath(); star.addLines(between: (0..<10).map { q($0, $0 % 2 == 0 ? r : inner) }); star.closeSubpath()
+                pen.inside(star) { pen.glow(0, y, 17, hue(0xFFE27A, 0.85)) }
+                edge(pen, star, hue(0xFFF3C4), 1.3); pen.glow(0, y, 7.5, hue(0xFFFBE6, 0.95)); return
+            }
+            let star = CGMutablePath(); star.addLines(between: (0..<10).map { q($0, $0 % 2 == 0 ? r : inner) }); star.closeSubpath()
+            edge(pen, star, hue(0xFFE7A8), 1.3)
+            for j in 0..<5 { pen.line(p(0, y), q(j * 2, r * 0.5), q(j * 2, r), 0.7, hue(0xFFE7A8, 0.8), ends: 1) }
+            pen.fade(BuddyPen.oval(0, y, 4.4, 4.4), hue(0xFFF0B0), hue(k.3)); edge(pen, BuddyPen.oval(0, y, 4.4, 4.4), hue(k.1, 0.7), 0.7)
+        case .shine:
+            pen.glow(0, 0, 37, hue(0xFFB347, 0.75)); pen.glow(0, 0, 20, hue(0xFFE9A8, 0.6))
         case .digit(let n): number(pen, n, 37, middle: false, hue(0xFFE48A), hue(0xF08C00), hue(0xA85B00))
         }
     }
