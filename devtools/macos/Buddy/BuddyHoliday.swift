@@ -24,6 +24,7 @@ enum HolidayScene: String, CaseIterable {
         case .moon: L("Mid-Autumn: a star lantern under the moon", "Trung thu: đèn ông sao dưới trăng")
         }
     }
+    var icon: String { switch self { case .gift: "gift"; case .snow: "snowflake"; case .countdown: "sparkles"; case .spring: "camera.macro"; case .moon: "moon.stars" } }
     /// Seconds from the first thing that shows until everything is gone.
     var length: Double { 10 }
     /// The moment that tells the whole story: the one picture shown with Reduce Motion.
@@ -107,7 +108,98 @@ struct HolidayRoom: Equatable {
         var side: CGFloat = buddy.midX < area.midX ? 1 : -1
         if let a = avoid, a.maxY > buddy.minY, a.minY < buddy.maxY { side = a.midX > buddy.midX ? -1 : 1 }
         if free[side]! < need, free[-side]! > free[side]! { side = -side }
-        return HolidayRoom(side: side, top: min(most, max(0, (area.maxY - buddy.maxY) / (0.77 * zoom))))
+        return HolidayRoom(side: side, top: headroom(buddy, area, zoom))
+    }
+    private static func headroom(_ buddy: CGRect, _ area: CGRect, _ zoom: CGFloat) -> CGFloat { min(most, max(0, (area.maxY - buddy.maxY) / (0.77 * zoom))) }
+
+    /// The part of the screen a scene draws on: the buddy's window, on past it on this side, and up.
+    func ground(_ buddy: CGRect, zoom: CGFloat) -> CGRect {
+        let wide = (Self.reach - (Self.right - 200)) * 0.77 * zoom + 2
+        return CGRect(x: side > 0 ? buddy.minX : buddy.minX - wide, y: buddy.minY, width: buddy.width + wide, height: buddy.height + top * 0.77 * zoom)
+    }
+
+    /// What the chat is placed beside while the scene plays: the ground, and the few points the chat would lean into it.
+    func clearing(_ buddy: CGRect, zoom: CGFloat) -> CGRect { ground(buddy, zoom: zoom).insetBy(dx: -Self.lean - 1, dy: 0) }
+
+    /// Room for a scene next to the open chat, so that neither covers the other: where the chat stands now if that will do,
+    /// else with the chat a little further along. nil: no room for both. `spot`: where the chat goes beside such a rectangle.
+    static func beside(_ chat: CGRect, buddy: CGRect, area: CGRect, zoom: CGFloat, spot: (CGRect) -> CGPoint) -> (room: HolidayRoom, chat: CGPoint)? {
+        let rooms = (chat.midX < buddy.midX ? [1, -1] : [-1, 1]).map { HolidayRoom(side: $0, top: headroom(buddy, area, zoom)) }
+            .filter { let g = $0.ground(buddy, zoom: zoom); return g.minX >= area.minX && g.maxX <= area.maxX }
+        // The chat leans a few points into the buddy's window, which is empty there: fine on the side away from the scene.
+        func clear(_ r: HolidayRoom, _ at: CGPoint) -> Bool {
+            var g = r.ground(buddy, zoom: zoom); g.size.width -= lean + 1; if r.side > 0 { g.origin.x += lean + 1 }
+            return !g.intersects(CGRect(origin: at, size: chat.size))
+        }
+        if let r = rooms.first(where: { clear($0, chat.origin) }) { return (r, chat.origin) }
+        for r in rooms { let at = spot(r.clearing(buddy, zoom: zoom)); if area.contains(CGRect(origin: at, size: chat.size)), clear(r, at) { return (r, at) } }
+        return nil
+    }
+    private static let lean: CGFloat = 8
+}
+
+/// Asking for a scene by name: a greeting said to the buddy, or "/scene tet". Pure. Tested in Tests/Buddy.
+enum HolidayWords {
+    /// What a message may say, whole, to be taken as a greeting. Typed with marks they must be right ("mờ quá" is no present);
+    /// typed without any, they are matched without.
+    private static let phrases: [(HolidayScene, [String])] = [
+        (.gift, ["giáng sinh vui vẻ", "giáng sinh an lành", "giáng sinh ấm áp", "mừng giáng sinh", "chúc mừng giáng sinh", "noel vui vẻ", "mừng noel", "merry christmas", "merry xmas", "happy christmas",
+                 "mở quà", "mở hộp quà", "mở quà giáng sinh", "open the present", "open your present", "open a present"]),
+        (.snow, ["trang trí cây thông", "let it snow", "decorate the tree"]),
+        (.countdown, ["năm mới vui vẻ", "năm mới an lành", "mừng năm mới", "chúc mừng năm mới", "đếm ngược năm mới", "bắn pháo hoa", "happy new year"]),
+        (.spring, ["tết vui vẻ", "tết an lành", "mừng tết", "chúc tết", "chúc mừng tết", "mừng xuân", "chúc mừng xuân", "cung chúc tân xuân", "an khang thịnh vượng", "chúc mừng năm mới âm lịch",
+                   "lì xì", "lì xì cho mình", "lì xì cho tôi", "lì xì cho em", "happy tet", "happy lunar new year"]),
+        (.moon, ["trung thu vui vẻ", "trung thu an lành", "mừng trung thu", "chúc mừng trung thu", "phá cỗ", "phá cỗ trung thu", "rước đèn", "thắp đèn ông sao", "happy mid autumn", "happy mid autumn festival"]),
+    ]
+    /// Said around a greeting without changing it.
+    private static let before: Set<String> = ["hey", "hi", "oi", "a", "buddy", "nay", "nao"], after: Set<String> = ["nhe", "nha", "nhen", "nho", "di", "nao", "oi", "a", "ban", "buddy", "everyone"]
+    private static let whom: Set<String> = ["ban", "buddy", "em", "anh", "chi", "moi", "nguoi", "ca", "nha"]
+
+    /// The scene a greeting asks for, or nil when the message is anything more than the greeting. During the days of Tết
+    /// "happy new year" means Tết.
+    static func greeting(_ text: String, day: BuddyDay?) -> HolidayScene? {
+        guard text.count <= 60, !text.contains("?"), !text.hasPrefix("/") else { return nil }
+        let bare = Fold.unmarked(text)
+        func split(_ s: String) -> [String] { (bare ? Fold.plain(s) : s.precomposedStringWithCanonicalMapping.lowercased()).split { !$0.isLetter && !$0.isNumber }.map(String.init) }
+        var words = split(text)
+        while let w = words.first, words.count > 1, before.contains(Fold.plain(w)) { words.removeFirst() }
+        while let w = words.last, words.count > 1, after.contains(Fold.plain(w)) || (w.count == 4 && Int(w) != nil) { words.removeLast() }
+        // "Chúc bạn giáng sinh vui vẻ": the greeting without whom it is for.
+        var short = words
+        if short.first.map(Fold.plain) == "chuc" { short.removeFirst(); while let w = short.first, whom.contains(Fold.plain(w)) { short.removeFirst() } }
+        let scene = phrases.first { $0.1.contains { let p = split($0); return p == words || p == short } }?.0
+        return scene == .countdown && day == .tet ? .spring : scene
+    }
+
+    /// What follows "/scene".
+    static func command(_ s: HolidayScene) -> String { switch s { case .gift: "christmas"; case .snow: "snow"; case .countdown: "newyear"; case .spring: "tet"; case .moon: "midautumn" } }
+    static func named(_ text: String) -> HolidayScene? {
+        let w = Fold.words(text).joined()
+        return HolidayScene.allCases.first { command($0) == w } ?? ["noel": .gift, "xmas": .gift, "giangsinh": .gift, "gift": .gift, "tree": .snow, "nammoi": .countdown, "moon": .moon, "trungthu": .moon][w]
+    }
+
+    /// The buddy's answer to a greeting.
+    static func back(_ s: HolidayScene) -> String {
+        switch s {
+        case .gift, .snow: L("Merry Christmas!", "Giáng sinh vui vẻ nhé!")
+        case .countdown: L("Happy New Year!", "Chúc mừng năm mới!")
+        case .spring: L("Happy Lunar New Year!", "Chúc mừng năm mới, an khang thịnh vượng!")
+        case .moon: L("Happy Mid-Autumn!", "Trung thu vui vẻ nhé!")
+        }
+    }
+}
+
+/// What became of a scene you asked for, and how the buddy says it.
+enum HolidayAnswer: Equatable {
+    case playing, chatCloses, already, presenting, notNow
+    var words: String {
+        switch self {
+        case .playing: L("Look at me!", "Nhìn mình này!")
+        case .chatCloses: L("I'm putting the chat away to make room. Click me to have it back.", "Mình cất khung chat cho đủ chỗ diễn, bấm vào mình là mở lại.")
+        case .already: L("Let me finish this one first.", "Đợi mình diễn xong cảnh này đã nhé.")
+        case .presenting: L("You are presenting or on a call, so I'll keep this one. Ask me again afterwards.", "Bạn đang trình chiếu hoặc họp nên mình để dành cảnh này. Xong thì gọi mình lại nhé.")
+        case .notNow: L("I can't play it just now. Put me on my feet, then ask again.", "Lúc này mình chưa diễn được. Đặt mình đứng yên rồi gọi lại nhé.")
+        }
     }
 }
 

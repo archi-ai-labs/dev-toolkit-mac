@@ -34,7 +34,7 @@ import Vision
         company.onReading = { [weak self] in self?.read($0) }
         view.onPet = { [weak self] in self?.petted() }
         view.onDrop = { [weak self] in self?.dropped($0) }
-        view.onScene = { [weak self] on in self?.company?.scene(on); if !on { self?.sceneWatch?.invalidate(); self?.sceneWatch = nil } }
+        view.onScene = { [weak self] on in self?.company?.scene(on); if !on { self?.sceneWatch?.invalidate(); self?.sceneWatch = nil; self?.onSceneOver() } }
         plan.started(now: now)
         // A reminder due while the Mac slept is said when it wakes.
         woke = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -396,14 +396,18 @@ import Vision
     private func free() -> Bool { allowed(.holiday) != nil && undisturbed() }
     private func undisturbed() -> Bool { !occupied() && !WorkMode.shared.isRemote && !Self.fullScreen(on: panel?.screen) }
 
-    /// You pressed the button: plays now, at any level and on any day. Says so when it cannot.
-    func show(_ scene: HolidayScene) {
+    /// A scene is over, or was cut short.
+    var onSceneOver: () -> Void = {}
+
+    /// You asked for it: plays now, at any level, on any day, with the switch off too, and does not count toward the day's.
+    /// Never over slides or a call. `room`: where, when the chat stays open beside it.
+    func show(_ scene: HolidayScene, room: HolidayRoom? = nil) -> HolidayAnswer {
+        if view?.staging == true { return .already }
+        if company?.moment().presenting == true { return .presenting }
         stopWalk()
         if perchedAt != nil { comeHome() }
-        if !start(scene, asked: true) {
-            company?.say(L("Not just now", "Lúc này chưa diễn được"), L("Put me on my feet and let me finish, then try again.", "Đặt mình đứng yên và đợi mình xong việc rồi thử lại nhé."))
-        }
-        BuddySettings.holidayPlan = plan
+        defer { BuddySettings.holidayPlan = plan }
+        return start(scene, asked: true, room: room) ? .playing : .notNow
     }
 
     private func which(_ scene: HolidayScene) -> Int {
@@ -414,13 +418,14 @@ import Vision
         }
     }
 
-    private func start(_ scene: HolidayScene, asked: Bool) -> Bool {
+    private func start(_ scene: HolidayScene, asked: Bool, room: HolidayRoom? = nil) -> Bool {
         guard let view, view.canPlay(asked: asked) else { return false }
-        guard view.play(scene, gift: which(scene), avoid: company?.stripFrame, asked: asked) else { return false }
+        guard view.play(scene, gift: which(scene), avoid: company?.stripFrame, room: room, asked: asked) else { return false }
+        let open = occupied()   // the chat it was asked in may stay
         // Slides, a call or a full screen window that comes up meanwhile ends it.
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated {
             guard let self else { return }
-            if self.occupied() || self.company?.moment().presenting == true || (!asked && !self.undisturbed()) { self.view?.endScene() }
+            if (!open && self.occupied()) || self.company?.moment().presenting == true || (!asked && !self.undisturbed()) { self.view?.endScene() }
         } }
         t.tolerance = 0.2
         RunLoop.main.add(t, forMode: .common)

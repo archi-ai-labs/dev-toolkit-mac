@@ -18,10 +18,10 @@ import AppKit
     /// Where the window of a scene goes for a buddy standing at `buddy`.
     static func frame(_ buddy: CGRect, zoom: CGFloat) -> CGRect { buddy.insetBy(dx: -margin.width * zoom, dy: -margin.height * zoom) }
 
-    init(_ scene: HolidayScene, over window: NSWindow, look: BuddyLook, zoom: CGFloat, gift: Int, avoid: CGRect?, still: Bool, now: Double) {
+    init(_ scene: HolidayScene, over window: NSWindow, look: BuddyLook, zoom: CGFloat, gift: Int, avoid: CGRect?, room given: HolidayRoom? = nil, still: Bool, now: Double) {
         self.scene = scene; self.look = look; self.zoom = zoom; self.gift = gift; self.still = still; began = now
         let area = window.screen?.visibleFrame ?? window.frame
-        room = HolidayRoom.around(window.frame, area: area, avoid: avoid, zoom: zoom)
+        room = given ?? HolidayRoom.around(window.frame, area: area, avoid: avoid, zoom: zoom)
         scale = window.backingScaleFactor
         frame = HolidayShow.frame(scene, still ? scene.still : 0, room: room, look: look, gift: gift)
         let f = Self.frame(window.frame, zoom: zoom), view = NSView(frame: CGRect(origin: .zero, size: f.size))

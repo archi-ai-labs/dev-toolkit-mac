@@ -99,10 +99,10 @@ final class BuddyView: NSView {
         guard ticking, window?.screen != nil, stage == nil, !busy, !exercising, !ledge, walking == nil, home == nil else { return false }
         return asked || (!quiet && !focused && mood == nil && ![.sleepy, .lonely].contains(drawn))
     }
-    func play(_ scene: HolidayScene, gift: Int, avoid: CGRect?, asked: Bool) -> Bool {
+    func play(_ scene: HolidayScene, gift: Int, avoid: CGRect?, room: HolidayRoom? = nil, asked: Bool) -> Bool {
         guard canPlay(asked: asked), let window else { return false }
         art.fadeEmote(); wake(); settled = nil; flash = nil
-        stage = HolidayStage(scene, over: window, look: look, zoom: zoom, gift: gift, avoid: avoid,
+        stage = HolidayStage(scene, over: window, look: look, zoom: zoom, gift: gift, avoid: avoid, room: room,
                              still: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, now: ProcessInfo.processInfo.systemUptime)
         onScene(true)
         return true

@@ -2138,6 +2138,44 @@ do {
     var still = calm; still.reduceMotion = true
     check(b.verdict(.holiday, still) == .now(.face), "Giảm chuyển động: vẫn có, là một hình đứng yên")
 
+    // Asked for by a greeting: the whole message, with marks or without, on any day.
+    func said(_ s: String, _ d: BuddyDay? = nil) -> BuddyRoute? { BuddyRouter.route(s, offline: false, day: d) }
+    for (scene, words) in [
+        (.gift, ["Giáng sinh vui vẻ!", "giang sinh vui ve", "Chúc bạn Giáng sinh an lành nhé", "Merry Christmas 🎄", "mở quà", "mo qua di", "Buddy ơi, mở quà nào", "chúc mừng giáng sinh 2026"]),
+        (.snow, ["let it snow", "trang tri cay thong"]),
+        (.countdown, ["Chúc mừng năm mới", "chuc mung nam moi", "Happy New Year 2027!", "chúc cả nhà năm mới vui vẻ"]),
+        (.spring, ["Chúc mừng Tết", "chuc tet", "lì xì", "li xi di", "lì xì cho mình nhé", "happy lunar new year"]),
+        (.moon, ["Trung thu vui vẻ", "trung thu vui ve nha", "phá cỗ", "pha co nao", "Happy Mid-Autumn!"]),
+    ] as [(HolidayScene, [String])] { for w in words {
+        check(said(w) == .scene(scene) && BuddyRouter.route(w, offline: true, day: nil) == .scene(scene), "lời chúc gọi cảnh \(scene): \(w)")
+        check(OutsideAsk.read(w) == nil && !BuddyRouter.looksLikeKey(w), "không bị nhầm việc khác: \(w)")
+    } }
+    check(said("Chúc mừng năm mới", .tet) == .scene(.spring) && said("happy new year", .tet) == .scene(.spring) && said("giáng sinh vui vẻ", .tet) == .scene(.gift), "trong ba ngày Tết, năm mới là Tết")
+    for w in ["giáng sinh nên tặng quà gì cho bạn", "viết lời chúc giáng sinh vui vẻ cho sếp", "chúc mừng năm mới tiếng Nhật là gì", "mở quà?", "mờ quá", "tuyệt rồi", "lì xì bao nhiêu là vừa", "tết này đi đâu", "giáng sinh", "tết",
+              "Merry Christmas in French", "write a happy new year email", "how do I open the present file", "chúc bạn", "chúc", "trung thu là ngày nào", "", "nhé", "2027"] {
+        if case .scene? = said(w) { check(false, "câu dài hơn lời chúc vẫn tới AI: \(w)") } else { check(true, w) }
+    }
+    check(HolidayScene.allCases.allSatisfy { HolidayWords.named(HolidayWords.command($0)) == $0 } && HolidayWords.named("Trung thu") == .moon && HolidayWords.named("new year") == .countdown && HolidayWords.named("") == nil && HolidayWords.named("abc") == nil, "/scene kèm tên")
+    check(said("/scene tet") == .command(.scene) && said("/holiday") == .command(.scene) && OfflineAnswer.sceneCard.rows.count == HolidayScene.allCases.count, "/scene: có trong danh sách lệnh, thẻ có đủ cảnh")
+    check(OfflineAnswer.sceneCard.rows.allSatisfy { r in r.say.flatMap { $0.split(separator: " ").last }.flatMap { HolidayWords.named(String($0)) } != nil && !r.detail.isEmpty }, "dòng nào trong thẻ cũng bấm được")
+    check(HolidayScene.allCases.allSatisfy { NSImage(systemSymbolName: $0.icon, accessibilityDescription: nil) != nil }, "biểu tượng nào cũng có thật")
+
+    // Beside the open chat: neither covers the other, wherever the buddy stands and whatever its size.
+    let desk = CGRect(x: 0, y: 0, width: 1440, height: 875), chatSize = CGSize(width: 420, height: 600)
+    var moved = 0, stayed = 0
+    for size in BuddySize.allCases { for x in stride(from: 0.0, through: desk.maxX - size.window.width, by: 37) { for y in [0.0, 12, 500, desk.maxY - size.window.height] {
+        let me = CGRect(origin: CGPoint(x: x, y: y), size: size.window), at = CGRect(origin: BesidePlace.chat(chatSize, buddy: me, strip: nil, area: desk), size: chatSize)
+        guard let b = HolidayRoom.beside(at, buddy: me, area: desk, zoom: size.zoom, spot: { BesidePlace.chat(chatSize, buddy: $0, strip: nil, area: desk) }) else { check(false, "\(size) ở \(x), \(y): màn hình rộng thì luôn đủ chỗ"); continue }
+        b.chat == at.origin ? (stayed += 1) : (moved += 1)
+        let g = b.room.ground(me, zoom: size.zoom)
+        // What the scene draws past the buddy's own window.
+        let past = CGRect(x: b.room.side > 0 ? me.maxX : g.minX, y: g.minY, width: g.width - me.width, height: g.height)
+        check(!past.intersects(CGRect(origin: b.chat, size: chatSize)) && desk.contains(CGRect(origin: b.chat, size: chatSize)) && g.minX >= 0 && g.maxX <= desk.maxX, "\(size) ở \(x), \(y): cảnh và khung chat không che nhau")
+    } } }
+    check(moved > 0 && stayed > moved, "khung chat thường đứng yên, sát mép mới nhích: \(stayed), \(moved)")
+    let tight = CGRect(x: 0, y: 0, width: 600, height: 700), corner = CGRect(x: 430, y: 0, width: 164, height: 168)
+    check(HolidayRoom.beside(CGRect(x: 10, y: 12, width: 420, height: 600), buddy: corner, area: tight, zoom: 1, spot: { BesidePlace.chat(chatSize, buddy: $0, strip: nil, area: tight) }) == nil, "màn hình chật: khung chat phải cất đi")
+
     // The side: with room, away from the strip, else toward the middle.
     let area = CGRect(x: 0, y: 0, width: 1440, height: 900)
     for size in BuddySize.allCases {

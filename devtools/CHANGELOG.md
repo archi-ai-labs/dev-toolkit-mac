@@ -23,6 +23,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   drift down, and the buddy holds out a red envelope for you.
 - **And Mid-Autumn.** The full moon comes up out of the clouds over a plate of mooncakes, and the buddy lights a star
   lantern, red, yellow or green in turn.
+- **Ask for a holiday scene.** Wish the buddy a merry Christmas, a happy new year, a happy Tết or Mid-Autumn in the chat, or
+  say "open the present" or "lì xì", and it plays, any day of the year. `/scene` lists all five. The chat moves along a
+  little to make room, or closes when there is none. It is answered on this Mac, without the AI, and only when the message
+  is the greeting itself. Not while you present or are on a call.
 - **System and Health name the apps behind a busy CPU or GPU**: the ones using the most over the last seconds, with the
   time written beside them. Press the CPU or GPU number on System for its card; Health has both lists. CPU is a share of
   the whole Mac. It is measured only while one of these pages is open.
