@@ -123,6 +123,30 @@ struct NewsSource: Hashable, Identifiable {
         return list.first { $0.name == name } ?? list.first { $0.name == n }
     }
 
+    /// Whose story it is, for the mark beside it: there is always one. A known paper by name, then by site; a project by its owner;
+    /// else the paper Google names, whose icon Google has too, so a site nobody picked is not visited for it.
+    static func of(_ h: Headline, in list: [NewsSource], follow f: Follow? = nil) -> NewsSource {
+        if let f, f.kind == .repo { return f.source }
+        let host = (h.site ?? "").replacingOccurrences(of: "www.", with: "")
+        if let s = named(h.source, in: list) ?? list.first(where: { !host.isEmpty && ($0.site == host || host.hasSuffix("." + $0.site)) }) { return s }
+        if !host.isEmpty { return NewsSource(id: "site " + host, name: h.source.isEmpty ? host : h.source, home: "", site: host, logo: "https://www.google.com/s2/favicons?domain=\(host)&sz=64") }
+        if let f, f.kind == .feed { return f.source }
+        // Read by an older version, which did not keep the site.
+        return NewsSource(id: "name " + h.source, name: h.source, home: "", site: "", logo: nil)
+    }
+    /// The feeds read for pictures of the words followed: the papers picked, then a few with short feeds, four in all.
+    static func forPictures(_ picked: [NewsSource]) -> [NewsSource] {
+        let more = Lang.current == .vi ? ["vnexpress", "tuoitre", "thanhnien", "vtv"] : ["bbc", "verge", "ars"]
+        let mine = picked.filter { $0.id != google }, rest = all.filter { s in more.contains(s.id) && !mine.contains { $0.id == s.id } }
+        return Array((mine + rest).prefix(4))
+    }
+    /// For when there is no logo: "Báo Lâm Đồng" is an L, not one more B.
+    var letter: String {
+        if id == "24h" { return "24" }
+        let n = ["Báo ", "Tạp chí "].first(where: name.hasPrefix).map { String(name.dropFirst($0.count)) } ?? name
+        return n.first { $0.isLetter || $0.isNumber }.map { String($0).uppercased() } ?? ""
+    }
+
     /// One from each paper in turn, the same story once.
     static func mix(_ lists: [[Headline]], most: Int) -> [Headline] {
         var out: [Headline] = [], seen = Set<String>()
@@ -133,6 +157,19 @@ struct NewsSource: Hashable, Identifiable {
             }
         }
         return out
+    }
+}
+
+extension Follow {
+    /// Its own mark: a project's owner, a feed's site. A word has none of its own.
+    var source: NewsSource {
+        switch kind {
+        case .repo:
+            let owner = String(name.split(separator: "/").first ?? "")
+            return NewsSource(id: "github " + owner, name: owner, home: "", site: "github.com", logo: "https://github.com/\(owner).png?size=88")
+        case .feed: return NewsSource.own(url) ?? NewsSource(id: url, name: name, home: url, site: "", logo: nil)
+        case .word: return NewsSource(id: "word", name: name, home: "", site: "", logo: nil)
+        }
     }
 }
 

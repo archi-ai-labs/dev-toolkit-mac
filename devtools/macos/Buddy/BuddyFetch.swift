@@ -12,7 +12,12 @@ import AppKit
     // MARK: Kept
 
     static func isOn(_ p: OutsidePart) -> Bool { d.bool(forKey: "buddy.out." + p.rawValue) }
-    static func set(_ p: OutsidePart, _ on: Bool) { d.set(on, forKey: "buddy.out." + p.rawValue) }
+    static func set(_ p: OutsidePart, _ on: Bool) {
+        d.set(on, forKey: "buddy.out." + p.rawValue)
+        if !on, !isOn(.news), !isOn(.follow) { onIdle() }
+    }
+    /// Neither news nor following is on: the kept pictures can go. Set by NewsPictures.
+    static var onIdle: () -> Void = {}
     private static func load<T: Decodable>(_ key: String, _: T.Type) -> T? { d.data(forKey: "buddy.out." + key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
     private static func save<T: Encodable>(_ key: String, _ v: T?) { d.set(v.flatMap { try? JSONEncoder().encode($0) }, forKey: "buddy.out." + key) }
 
@@ -152,6 +157,26 @@ import AppKit
         return .ok(s)
     }
 
+    /// The latest of a few papers, with their pictures: Google News, asked about a word, gives none. Read once for all words.
+    private var pool: (at: Double, from: [String], items: [Headline])?
+    private func fromPapers(_ now: Double) async -> [Headline] {
+        let papers = NewsSource.forPictures(Self.choice.sources), ids = papers.map(\.id)
+        if let p = pool, p.from == ids, now - p.at < Self.newsKeeps { return p.items }
+        let items = await withTaskGroup(of: (Int, [Headline]).self) { g in
+            for (i, s) in papers.enumerated() {
+                g.addTask {
+                    guard let u = URL(string: s.home), case .ok(let d) = await Self.get(u) else { return (i, []) }
+                    return (i, (FeedReader.read(d) ?? []).map { h in var h = h; if h.source.isEmpty { h.source = s.name }; return h })
+                }
+            }
+            var out: [Int: [Headline]] = [:]
+            for await (i, l) in g { out[i] = l }
+            return papers.indices.flatMap { out[$0] ?? [] }
+        }
+        if !items.isEmpty { pool = (now, ids, items) }
+        return items
+    }
+
     /// Reads what is due, a few at a time.
     func readFollows() async {
         guard !busyFollow else { return }
@@ -163,7 +188,8 @@ import AppKit
             guard Self.isOn(.follow) else { return }
             guard let u = URL(string: f.url) else { failed = true; continue }
             let got = await Self.get(u)
-            guard case .ok(let data) = got, let items = FeedReader.read(data) else { failed = true; if case .offline = got { lost = true }; continue }
+            guard case .ok(let data) = got, var items = FeedReader.read(data) else { failed = true; if case .offline = got { lost = true }; continue }
+            if f.kind == .word { items = Follow.joined(items, papers: await fromPapers(now), word: f.name, now: now) }
             if let i = follows.firstIndex(where: { $0.url == f.url }) { follows[i].take(items, now: now) }
         }
         followLost = lost
@@ -184,7 +210,8 @@ import AppKit
         case .offline: return .offline
         case .refused: return .notFeed
         case .ok(let data):
-            guard let items = FeedReader.read(data) else { return .notFeed }
+            guard var items = FeedReader.read(data) else { return .notFeed }
+            if f.kind == .word { items = Follow.joined(items, papers: await fromPapers(now), word: f.name, now: now) }
             f.take(items, now: now)
         }
         if follows.contains(where: { $0.url == f.url }) { return .already(f.name) }
@@ -210,6 +237,7 @@ import AppKit
     // MARK: The network
 
     enum Got: Sendable { case ok(Data), refused, offline }
+    nonisolated static let mostPicture = 1_500_000
     private nonisolated static let session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 10; c.timeoutIntervalForResource = 20
@@ -217,14 +245,19 @@ import AppKit
         c.httpAdditionalHeaders = ["User-Agent": "Mozilla/5.0 (Macintosh) FeedReader"]   // nothing about the person or the app
         return URLSession(configuration: c)
     }()
-    /// Stops reading past the size a feed can have.
-    nonisolated static func get(_ u: URL) async -> Got {
+    /// Stops reading past the size a feed can have. `picture`: a smaller limit, WebP welcome (some papers send a tenth of the
+    /// size then), and nothing at all in macOS's Low Data Mode.
+    nonisolated static func get(_ u: URL, picture: Bool = false) async -> Got {
         guard u.scheme == "https" else { return .refused }
+        let most = picture ? mostPicture : FeedReader.mostBytes
+        var q = URLRequest(url: u)
+        if picture { q.setValue("image/webp,image/*;q=0.8", forHTTPHeaderField: "Accept"); q.allowsConstrainedNetworkAccess = false }
         do {
-            let (bytes, r) = try await session.bytes(from: u)
+            let (bytes, r) = try await session.bytes(for: q)
+            if r.expectedContentLength > Int64(most) { bytes.task.cancel(); return .refused }
             guard (r as? HTTPURLResponse)?.statusCode == 200 else { bytes.task.cancel(); return ((r as? HTTPURLResponse)?.statusCode ?? 500) >= 500 ? .offline : .refused }
             var data = Data(); data.reserveCapacity(65_536)
-            for try await b in bytes { data.append(b); if data.count > FeedReader.mostBytes { bytes.task.cancel(); return .refused } }
+            for try await b in bytes { data.append(b); if data.count > most { bytes.task.cancel(); return .refused } }
             return .ok(data)
         } catch { return .offline }
     }

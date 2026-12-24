@@ -92,14 +92,14 @@ import SwiftUI
     func show(_ p: OutsidePart) { part = p; go(.home); load(p) }
     /// The tab comes up, at what was asked for or where it was.
     func open(_ asked: OutsidePart?) {
-        sync()
+        sync(); NewsPictures.shared.again()
         (part, sky) = OutsidePart.place(asked, was: part, on: on)
         go(asked == .weather && needsCity ? .city : .home)
         load(.weather); load(part)
     }
     var needsCity: Bool { on.contains(.weather) && BuddyOutside.city == nil && weather == nil }
     /// Everything on again: one press for the strip and the list under it.
-    func retry() { NewsPictures.shared.again(); for p in on { load(p) } }
+    func retry() { NewsPictures.shared.again(all: true); for p in on { load(p) } }
     func go(_ p: Page) {
         let picked = picking
         page = p; draft = ""; trouble = nil
@@ -258,6 +258,7 @@ import SwiftUI
 
     init(_ outside: BuddyOutside) {
         model.outside = outside
+        BuddyOutside.onIdle = { NewsPictures.shared.forget() }
         outside.onRead = { [weak self] in self?.model.sync() }
         model.close = { [weak self] in self?.close() }
         model.openTab = { [weak self] in self?.open($0) }
@@ -292,7 +293,7 @@ import SwiftUI
 
     /// `line`: opened at that line. With nothing switched on there is nothing to glance at: the tab offers the switches.
     func glance(_ line: OutsidePart? = nil) {
-        model.sync()
+        model.sync(); NewsPictures.shared.again()
         guard !model.on.isEmpty else { return open(line) }
         close()   // the same things twice
         if peek == nil {
