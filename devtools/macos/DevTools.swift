@@ -479,6 +479,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             guard let vault else { done(nil); return }
             vault.readForApp(name, done: done)
         }
+        LocalAI.shared.omlxKey = {
+            guard let name = BuddySettings.keyName(LocalEngine.omlx.rawValue) else { return nil }
+            return await withCheckedContinuation { c in VaultMemory.quietSecret(name) { c.resume(returning: $0) } }
+        }
         buddy.readKey = { [weak vault] name, done in if let vault { vault.readForApp(name, done: done) } else { done(nil) } }
         buddy.addKey = { [weak vault] in vault?.handle(["add": true]) }
         buddy.openSettings = { [weak self] in self?.runInPage("setSec = 'lab'; goTab('set')"); self?.show(via: "buddy") }

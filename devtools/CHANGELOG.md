@@ -11,6 +11,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **oMLX beside Ollama.** The buddy finds [oMLX](https://github.com/jundot/omlx) on this Mac by itself and lists its chat
+  models next to Ollama's, each under its own app; what you had chosen stays chosen. The AI port has it as `omlx/<name>`,
+  Open ports calls it by its name, and AI spend counts it as free. It stays on this Mac: an oMLX that shares its work with
+  other Macs is not used. A key, if oMLX asks for one, comes from the Vault and goes only to oMLX.
 - **Personal › Menu bar: choose what the icon in the macOS menu bar shows.** Six ready-made looks, one press each: as it
   comes, icon only, short, bars, working with Claude (your buddy, the quota and the sessions waiting for you), and the
   whole Mac (CPU, RAM, network, disk). Then show or hide any part. The page shows the real item on a light and a dark
@@ -51,6 +55,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A YouTube summary by a model on this Mac goes straight to it**, past any proxy and never on to another address, as the
+  chat already did.
 - Settings › Permissions says that voice calls use the microphone, says when the microphone was refused, and no longer
   calls a granted permission that nothing uses "buddy voice".
 - The command of a cloudflared or ngrok process is shown without its token.

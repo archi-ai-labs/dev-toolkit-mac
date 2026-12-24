@@ -79,12 +79,16 @@ let owners = PortOwner.list([
     owner(5432, "postgres", cwd: "/opt/homebrew/var/postgresql"),                                    // 10
     owner(44950, "Figma Helper", own: "Figma"),                                                      // 11
     owner(8000, "python3", cwd: "/Users/me/scripts"),                                                // 12 no repository: the folder names it
+    owner(8123, "python3.11", "omlx-server", service: "local.omlx"),                                 // 13 oMLX runs as Python
+    owner(8001, "python3.11", "/opt/homebrew/bin/omlx-server --port 8001"),                          // 14
+    owner(8002, "python3", "python3 -m http.server --directory notes-omlx-server", cwd: "/Users/me/scripts"),   // 15 only mentions it
 ])
 check(owners[0] == .init(kind: .dev, name: "web-app") && owners[1] == owners[0], "helper port joins its server: \(owners[1])")
 check(owners[2].kind == .claude && owners[3].kind == .claude, "a session's ports are Claude's")
 check(owners[4] == .init(kind: .dev, name: "blog"), "a random port someone started is a server")
 check(owners[5].kind == .docker && owners[6].kind == .macos && owners[7] == .init(kind: .buddy, name: "Dev Buddy"), "Docker, macOS, Dev Buddy")
 check(owners[8] == owners[9] && owners[8].kind == .ai && owners[10] == .init(kind: .db, name: "PostgreSQL"), "AI and database")
+check(owners[13] == .init(kind: .ai, name: "oMLX") && owners[14] == owners[13] && owners[15].kind == .dev, "oMLX beside Ollama: \(owners[13...15])")
 check(owners[11] == .init(kind: .app, name: "Figma") && owners[12] == .init(kind: .dev, name: "scripts"), "app, folder without a repository")
 let many = PortOwner.list((0..<49).map { owner(49200 + $0, "claude", cwd: "/Users/me/code/p\($0)") })
 check(Set(many.map(\.name)).count == 1, "49 sessions are one line")

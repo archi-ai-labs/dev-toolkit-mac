@@ -40,7 +40,7 @@ export function createMcpServer({ settingsFile, aiFile } = {}) {
   });
 
   server.registerTool('config_rename', {
-    description: 'Đổi tên. path trỏ tới id của nguồn người dùng, apiKeyEnv, vault, hoặc id của model. Không đổi id openrouter, groq, claude, local.',
+    description: 'Đổi tên. path trỏ tới id của nguồn người dùng, apiKeyEnv, vault, hoặc id của model. Không đổi id openrouter, groq, claude, local, omlx.',
     inputSchema: z.object({
       path: pathField,
       name: z.string().describe('Tên mới.'),

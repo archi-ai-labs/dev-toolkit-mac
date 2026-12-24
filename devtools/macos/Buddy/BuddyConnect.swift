@@ -363,9 +363,12 @@ struct Connection: Identifiable, Equatable {
         Connection(id: "groq", name: "Groq", kind: .key, mark: "G", tint: 0xF55036),
         Connection(id: "openrouter", name: "OpenRouter", kind: .key, mark: "R", tint: 0x6467F2),
         Connection(id: "local", name: "Ollama", kind: .here, mark: "O", tint: 0x9A9A9A),
+        Connection(id: "omlx", name: "oMLX", kind: .here, mark: "M", tint: 0x3F7FBF),
         Connection(id: "other", name: L("Other (OpenAI-compatible)", "Khác (chuẩn OpenAI)"), kind: .server, mark: "o", tint: 0x9A9A9A),
         Connection(id: "offline", name: L("Offline", "Ngoại tuyến"), kind: .none, mark: "⌁", tint: 0x9A9A9A),
     ]
+    /// The app behind a `.here` row.
+    var engine: LocalEngine { LocalEngine(rawValue: id) ?? .ollama }
     static func of(_ p: ChatProvider) -> Connection { all.first { $0.id == p.id } ?? all[all.count - 1] }
     var thinks: Bool {
         switch kind { case .tool(let t): t.thinks; case .key: id == "claude"; default: false }
@@ -381,6 +384,7 @@ struct Connection: Identifiable, Equatable {
         case "groq": ["groq"]
         case "openrouter": ["openrouter", "open router"]
         case "local": ["ollama"]
+        case "omlx": ["omlx", "mlx"]
         case "port": ["cổng ai", "cổng", "ai port", "port", "dev tools"]
         case "other": ["lm studio", "lmstudio", "openai-compatible", "máy chủ khác", "other server"]
         default: ["offline", "ngoại tuyến", "không dùng ai", "không ai", "no ai"]

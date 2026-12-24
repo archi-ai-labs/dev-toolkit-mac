@@ -107,7 +107,11 @@ struct BuddyChatView: View {
         }
         if let run = chat.run { TaskCard(chat: chat, run: run).fixedSize(horizontal: false, vertical: true).layoutPriority(1) }
         if !chat.ready, chat.run == nil, !chat.busy {
-            if chat.provider.needsKey { keyCard } else if chat.provider is LocalProvider { LocalCard(chat: chat) }
+            if chat.provider.needsKey { keyCard } else if chat.provider is LocalProvider {
+                // Looks again by itself while it is in view.
+                Group { if chat.here == .locked { keyCard } else { LocalCard(chat: chat) } }
+                    .task(id: chat.shown) { while chat.shown, !Task.isCancelled { await chat.checkHere(); try? await Task.sleep(for: .seconds(3)) } }
+            }
         }
         if chat.draft.hasPrefix("/") { SlashList(chat: chat).padding(.top, 6) } else { presets }
         VoiceNote(voice: chat.voice); box
@@ -256,7 +260,8 @@ struct BuddyChatView: View {
                                   : L("From your Vault · only to \(chat.provider.company)", "Từ Két · chỉ gửi tới \(chat.provider.company)"))
             }
             .font(.system(size: 13)).foregroundStyle(Tone.quiet).fixedSize(horizontal: false, vertical: true)
-            .hint(keys.isEmpty
+            .hint(chat.provider.stays ? L("oMLX is set to ask for a key. It goes only to oMLX on this Mac.", "oMLX đang được đặt để hỏi khoá. Khoá chỉ gửi tới oMLX trên máy này.")
+                 : keys.isEmpty
                  ? L("Create one on their site, then add it to the Vault with \(chat.provider.keyWords[0]) in its name. API use is billed on its own, apart from a chat subscription.", "Tạo khoá trên trang của họ, rồi thêm vào Két với tên có chữ \(chat.provider.keyWords[0]). Dùng API tính tiền riêng, không nằm trong gói chat hằng tháng.")
                  : L("From your Vault, sent only to \(chat.provider.company). Requests are billed to that account.", "Lấy từ Két, chỉ gửi tới \(chat.provider.company). Chi phí tính vào tài khoản đó."))
             if !keys.isEmpty {
@@ -276,7 +281,7 @@ struct BuddyChatView: View {
             }
             HStack {
                 Choice(L("Add a key to the Vault…", "Thêm khoá vào Két…"), main: keys.isEmpty, raised: true, action: addKey)
-                Choice(L("Create a key…", "Tạo khoá…"), raised: true) { if let u = URL(string: chat.provider.keysPage) { NSWorkspace.shared.open(u) } }
+                Choice(chat.provider.stays ? L("Open oMLX…", "Mở oMLX…") : L("Create a key…", "Tạo khoá…"), raised: true) { if let u = URL(string: chat.provider.keysPage) { NSWorkspace.shared.open(u) } }
             }
             .font(.system(size: 13))
             if keys.isEmpty, let other = ChatProviders.all.first(where: { $0.id != chat.provider.id && !BuddyController.keys(for: $0).isEmpty }) {
@@ -321,36 +326,48 @@ struct BuddyChatView: View {
     }
 }
 
-/// What is missing before a model on this Mac can answer, and the way to get it. Looks again by itself while it is in view.
+/// What is missing before a model on this Mac can answer, and the way to get it.
 private struct LocalCard: View {
     @ObservedObject var chat: BuddyChat
-    private var app: URL? { ["/Applications/Ollama.app", NSHomeDirectory() + "/Applications/Ollama.app"].first(where: FileManager.default.fileExists).map { URL(fileURLWithPath: $0) } }
+    private var engine: LocalEngine { (chat.provider as? LocalProvider)?.engine ?? .ollama }
+    private var app: URL? { ["/Applications/", NSHomeDirectory() + "/Applications/"].map { $0 + engine.app }.first(where: FileManager.default.fileExists).map { URL(fileURLWithPath: $0) } }
 
     var body: some View {
+        let its = engine.name
         VStack(alignment: .leading, spacing: 10) {
             switch chat.here {
-            case .unknown: Text(L("Looking for Ollama…", "Đang tìm Ollama…")).foregroundStyle(Tone.quiet)
-            case .off:
+            case .unknown: Text(L("Looking for \(its)…", "Đang tìm \(its)…")).foregroundStyle(Tone.quiet)
+            case .off, .locked:   // locked has the key card
                 if let app {
-                    title(L("Ollama is not running", "Ollama chưa chạy"))
-                    words(L("Open it, and I connect by myself once it is ready.", "Mở Ollama lên, khi nó sẵn sàng tôi tự nối."))
-                    Choice(L("Open Ollama", "Mở Ollama"), main: true) { NSWorkspace.shared.openApplication(at: app, configuration: .init()) }
+                    title(L("\(its) is not running", "\(its) chưa chạy"))
+                    words(L("Open it, and I connect by myself once it is ready.", "Mở \(its) lên, khi nó sẵn sàng tôi tự nối."))
+                    ways { Choice(L("Open \(its)", "Mở \(its)"), main: true) { NSWorkspace.shared.openApplication(at: app, configuration: .init()) } }
                 } else {
-                    title(L("You need Ollama", "Cần cài Ollama"))
+                    title(L("You need \(its)", "Cần cài \(its)"))
                     words(L("A free app that runs AI models on this Mac. No key needed.", "App miễn phí, chạy model AI ngay trên máy này. Không cần khoá."))
-                    Choice(L("Get Ollama…", "Tải Ollama…"), main: true) { NSWorkspace.shared.open(URL(string: "https://ollama.com/download")!) }
+                    ways { Choice(L("Get \(its)…", "Tải \(its)…"), main: true) { NSWorkspace.shared.open(URL(string: engine.site)!) } }
                 }
+            case .spread:
+                title(L("oMLX shares its work with other Macs", "oMLX đang chạy chung với máy khác"))
+                words(L("What you type could leave this Mac. Turn off distributed inference in oMLX, and I connect by myself.", "Chữ bạn gõ có thể rời máy này. Tắt “distributed inference” trong oMLX, tôi sẽ tự nối."))
+                ways { admin }
             case .models(let have) where have.isEmpty:
-                title(L("Ollama has no model yet", "Ollama chưa có model"))
-                words(L("Run this in Terminal. It downloads about 3 GB; I connect by myself when it is done.", "Chạy lệnh này trong Terminal. Tải khoảng 3 GB, xong tôi tự nối."))
-                CodeBox(code: "ollama pull gemma3:4b")
+                title(L("\(its) has no model yet", "\(its) chưa có model"))
+                if engine == .ollama {
+                    words(L("Run this in Terminal. It downloads about 3 GB; I connect by myself when it is done.", "Chạy lệnh này trong Terminal. Tải khoảng 3 GB, xong tôi tự nối."))
+                    CodeBox(code: "ollama pull gemma3:4b")
+                    ways { EmptyView() }
+                } else {
+                    words(L("Download one in oMLX; I connect by myself when it is done.", "Tải một model trong oMLX, xong tôi tự nối."))
+                    ways { admin }
+                }
             case .models(let have):
                 title(L("Pick a model on this Mac", "Chọn model trên máy này"))
-                if let gone = (chat.provider as? LocalProvider)?.model { words(L("Ollama no longer has \(gone).", "Ollama không còn \(gone).")) }
+                if let gone = (chat.provider as? LocalProvider)?.model { words(L("\(its) no longer has \(gone).", "\(its) không còn \(gone).")) }
                 ScrollView {
                     VStack(spacing: 6) {
                         ForEach(have, id: \.self) { m in
-                            Button { chat.choose(provider: LocalProvider(model: m).pick) } label: {
+                            Button { chat.choose(provider: LocalProvider(engine: engine, model: m).pick) } label: {
                                 HStack { Text(m).lineLimit(1).truncationMode(.middle); Spacer() }.font(.system(size: 13)).padding(.horizontal, 12).frame(height: 36).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).background(Tone.card, in: RoundedRectangle(cornerRadius: 9))
@@ -364,8 +381,16 @@ private struct LocalCard: View {
         .font(.system(size: 13))
         .frame(maxWidth: .infinity, alignment: .leading).padding(16)
         .background(Tone.pill, in: RoundedRectangle(cornerRadius: 14)).padding(16)
-        .task(id: chat.shown) { while chat.shown, !Task.isCancelled { await chat.checkHere(); try? await Task.sleep(for: .seconds(3)) } }
     }
+    /// The way forward, and beside it the other app when that one could answer now.
+    private func ways(@ViewBuilder _ first: () -> some View) -> some View {
+        let _ = chat.modelsTick, other = engine.other
+        return HStack {
+            first()
+            if let m = LocalAI.shared.names(other).first { Choice(L("Use \(other.name) instead", "Dùng \(other.name)"), raised: true) { chat.choose(provider: LocalProvider(engine: other, model: BuddySettings.lastModel(other.rawValue).flatMap { LocalAI.shared.names(other).contains($0) ? $0 : nil } ?? m).pick) } }
+        }
+    }
+    private var admin: some View { Choice(L("Open oMLX…", "Mở oMLX…"), main: true) { if let u = URL(string: LocalAI.home(.omlx) + "/admin") { NSWorkspace.shared.open(u) } } }
     private func title(_ s: String) -> some View { Text(s).font(.system(size: 14, weight: .semibold)) }
     private func words(_ s: String) -> some View { Text(s).foregroundStyle(Tone.quiet).fixedSize(horizontal: false, vertical: true) }
 }

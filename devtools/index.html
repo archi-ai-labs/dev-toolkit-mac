@@ -2372,6 +2372,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <button type="button" class="btn" data-pick="openrouter">OpenRouter</button>
       <button type="button" class="btn" data-pick="claude">Claude</button>
       <button type="button" class="btn" data-pick="local">Ollama local</button>
+      <button type="button" class="btn" data-pick="omlx">oMLX</button>
       <button type="button" class="btn" data-pick="custom">Another port</button>
     </div>
     <form id="aiNodeForm">
@@ -5865,10 +5866,10 @@ function aiAskStay() {
    (the page opens on the final state, no opening scene): a plugged block hops from the shelf to the rack and its
    cable draws, an unplugged one does the reverse. The repeating motion is the signal on the wires and the lamps that
    blink with it, asked for by the user: it runs only while this tab is on screen. Reduced motion jumps to the end, no signal. */
-const AI_BRAND = { openrouter: '#6467F2', groq: '#F55036', claude: '#D97757', local: '#7A8491' };
-const AI_NAME = { openrouter: 'OpenRouter', groq: 'Groq', claude: 'Claude', local: 'Ollama local' };
-const AI_SHORT = { openrouter: 'OpenRouter', groq: 'Groq', claude: 'Claude', local: 'Ollama' };
-const AI_MARK = { openrouter: 'OR', groq: 'G', claude: '✳', local: 'O' };
+const AI_BRAND = { openrouter: '#6467F2', groq: '#F55036', claude: '#D97757', local: '#7A8491', omlx: '#3F7FBF' };
+const AI_NAME = { openrouter: 'OpenRouter', groq: 'Groq', claude: 'Claude', local: 'Ollama local', omlx: 'oMLX' };
+const AI_SHORT = { openrouter: 'OpenRouter', groq: 'Groq', claude: 'Claude', local: 'Ollama', omlx: 'oMLX' };
+const AI_MARK = { openrouter: 'OR', groq: 'G', claude: '✳', local: 'O', omlx: 'M' };
 function aiBrand(id) {
   if (AI_BRAND[id]) return AI_BRAND[id];
   let h = 0;
@@ -5884,7 +5885,7 @@ function aiNodeCard(p, plugged, selected) {
     : !p.ready ? L('Needs a key', 'Cần khóa')
     : p.keyFrom === 'env' ? L('Uses ', 'Dùng ') + (p.apiKeyEnv || '')
     : L('Key in memory', 'Khóa trong bộ nhớ');
-  const builtin = p.builtin === true || (p.builtin == null && ['openrouter', 'groq', 'claude', 'local'].includes(p.id));
+  const builtin = p.builtin === true || (p.builtin == null && ['openrouter', 'groq', 'claude', 'local', 'omlx'].includes(p.id));
   const del = builtin ? '' : `<button type="button" class="btn sm danger" data-act="del" data-id="${esc(p.id)}">${esc(L('Delete', 'Xoá'))}</button>`;
   const host = String(p.baseUrl || '').replace(/^https?:\/\//, '');
   const edit = `<button type="button" class="btn sm" data-act="edit" data-id="${esc(p.id)}">${esc(L('Edit…', 'Sửa…'))}</button>`;
@@ -6254,7 +6255,7 @@ function aiEditDirty() {
   const back = document.getElementById('aiEditBack');
   return !!back && !back.hidden && aiEditSnapNow() !== aiEditSnap;
 }
-function aiEditName(p) { return p.id === 'local' ? 'Ollama local' : p.id }
+function aiEditName(p) { return p.mode === 'local' ? aiName(p) : p.id }
 function aiOpenEdit(id, push) {
   const p = aiData?.providers?.find(x => x.id === id);
   if (!p) return;
@@ -11069,7 +11070,7 @@ const cnUsd = v => v > 0 && v < .005 ? '< $' + nVi(.01, 2) : '$' + nVi(v, 2);
 const cnMoney = r => (r.estimate > 0 ? '≈ ' : '') + cnUsd(r.paid + r.estimate);
 const cnMb = v => v >= 1000 ? [nVi(v / 1024, 1), 'GB'] : [nInt(v), 'MB'];
 const cnDay = s => { const [, m, d] = s.split('-'); return LANG === 'vi' ? `${+d}/${+m}` : `${+d} ${new Date(2000, m - 1, 1).toLocaleDateString('en-GB', { month: 'short' })}` };
-const cnSrc = id => ({ claude: 'Claude API', openrouter: 'OpenRouter', groq: 'Groq', local: L('This Mac', 'Máy này'), port: L('AI port', 'Cổng AI'), other: L('Other server', 'Máy chủ khác'), 'other.here': L('Server on this Mac', 'Máy chủ tại máy'),
+const cnSrc = id => ({ claude: 'Claude API', openrouter: 'OpenRouter', groq: 'Groq', local: 'Ollama', omlx: 'oMLX', port: L('AI port', 'Cổng AI'), other: L('Other server', 'Máy chủ khác'), 'other.here': L('Server on this Mac', 'Máy chủ tại máy'),
   'cli.claude': L('Claude plan', 'Gói Claude'), 'cli.antigravity': L('Antigravity plan', 'Gói Antigravity') })[id] || id.replace(/^cli\./, '');
 const cnCost = r => r.kind === 'money' ? cnMoney(r) : ({ plan: L('in the plan', 'trong gói'), free: L('free', 'miễn phí'), unknown: L('price unknown', 'chưa rõ giá') })[r.kind];
 /* ---- Dev Buddy: version and own use ---- */
@@ -11217,7 +11218,7 @@ function cnBuddyDetail() {
 function cnAiDetail() {
   const a = cnPage?.ai; if (!a) return hmWait();
   const t = a.total, some = t.answers > 0, money = t.paid + t.estimate > 0, [, pm, pd] = a.prices.split('-'), left = cnLeft(a);
-  const why = s => [s.kind === 'plan' ? L('already paid by the plan', 'đã trả theo gói') : s.kind === 'free' ? s.id === 'local' || s.id === 'other.here' ? L('runs on this Mac', 'model chạy trên máy') : L('free model', 'model miễn phí') : s.kind === 'unknown' ? L('not in the price table', 'chưa có trong bảng giá') : s.estimate > 0 ? L('tokens times the price table', 'token nhân bảng giá') : L('as the provider reports it', 'số nhà cung cấp báo'),
+  const why = s => [s.kind === 'plan' ? L('already paid by the plan', 'đã trả theo gói') : s.kind === 'free' ? ['local', 'omlx', 'other.here'].includes(s.id) ? L('runs on this Mac', 'model chạy trên máy') : L('free model', 'model miễn phí') : s.kind === 'unknown' ? L('not in the price table', 'chưa có trong bảng giá') : s.estimate > 0 ? L('tokens times the price table', 'token nhân bảng giá') : L('as the provider reports it', 'số nhà cung cấp báo'),
     s.kind === 'money' && s.unpriced && L(`${s.unpriced} without a price`, `${s.unpriced} câu chưa rõ giá`), s.uncounted && L(`${s.uncounted} without a token count`, `${s.uncounted} câu không có số token`)].filter(Boolean).join(', ');
   return (some ? `<div class="cn-sum"><div><b class="cn-big">${money ? cnMoney(t) : esc(left ? L('Unknown', 'Chưa rõ') : L('Nothing', 'Không tốn'))}</b><p class="cn-say">${esc([cnMonth(a), money && left].filter(Boolean).join(', '))}</p></div><div><b class="cn-big">${cnTok(t.tokens)}</b><p class="cn-say">${L('tokens', 'token')}</p></div></div>`
       + `<svg class="cn-days" viewBox="0 0 400 58" role="img" aria-label="${esc(L('Tokens each day, 14 days', 'Token mỗi ngày, 14 ngày'))}">${cnBars(a.days, 400, 40, 3, 'var(--c1)')}<path d="M0 41.500H400" stroke="var(--rule)"/><text x="2" y="55">${cnDay(a.days[0].day)}</text><text x="398" y="55" text-anchor="end">${esc(L('today', 'hôm nay'))}</text></svg>`

@@ -1,46 +1,106 @@
 import Foundation
 
-/// A model that runs on this Mac, through Ollama. No key and no cost, and what is typed stays here.
+/// The apps that run AI models on this Mac. The raw value is the start of a saved pick ("local:gemma3:4b", "omlx:qwen"):
+/// "local" has meant Ollama since before there was a choice, so the same model name in both apps never gets mixed up.
+enum LocalEngine: String, CaseIterable {
+    case ollama = "local", omlx
+
+    var name: String { switch self { case .ollama: "Ollama"; case .omlx: "oMLX" } }
+    var app: String { name + ".app" }
+    var site: String { switch self { case .ollama: "https://ollama.com/download"; case .omlx: "https://github.com/jundot/omlx/releases" } }
+    var other: LocalEngine { self == .ollama ? .omlx : .ollama }
+}
+
+/// A model that runs on this Mac, through Ollama or oMLX. No cost, and what is typed stays here.
 struct LocalProvider: ChatProvider {
+    var engine = LocalEngine.ollama
     /// nil: the person wants one, but there is none to pick yet.
     var model: String?
-    let id = "local", company = "Ollama", keyWords: [String] = [], keyStart = "", keysPage = "", canAct = false, needsKey = false
+    var id: String { engine.rawValue }
+    var company: String { engine.name }
+    /// oMLX can be set to ask for a key of its own; Ollama never does.
+    var keyWords: [String] { engine == .omlx ? ["OMLX"] : [] }
+    var keysPage: String { engine == .omlx ? LocalAI.home(.omlx) + "/admin" : "" }
+    let keyStart = "", canAct = false, needsKey = false
     var name: String { model ?? L("AI on this Mac", "AI trên máy này") }
-    var about: String { model == nil ? L("Free, no key; needs Ollama", "Miễn phí, không cần khoá; cần Ollama") : L("On this Mac, free; chat only", "Trên máy này, miễn phí; chỉ trò chuyện") }
-    var pick: String { model.map { "local:" + $0 } ?? "local" }
+    var about: String {
+        model == nil ? L("Free, no key; needs \(engine.name)", "Miễn phí, không cần khoá; cần \(engine.name)")
+            : L("\(engine.name), on this Mac; chat only", "\(engine.name), trên máy này; chỉ trò chuyện")
+    }
+    var pick: String { id + (model.map { ":" + $0 } ?? "") }
 
-    init(model: String? = nil) { self.model = model }
+    init(engine: LocalEngine = .ollama, model: String? = nil) { self.engine = engine; self.model = model }
     /// From what is saved. nil: not a model on this Mac.
     init?(pick: String?) {
-        guard let pick, pick == "local" || pick.hasPrefix("local:") else { return nil }
-        let m = String(pick.dropFirst("local:".count))
-        model = m.isEmpty ? nil : m
+        guard let pick, let e = LocalEngine.allCases.first(where: { pick == $0.rawValue || pick.hasPrefix($0.rawValue + ":") }) else { return nil }
+        let m = String(pick.dropFirst(e.rawValue.count + 1))
+        engine = e; model = m.isEmpty ? nil : m
     }
 
     /// Can answer now, as far as is known.
     func ready(_ s: LocalAI.State) -> Bool {
         switch s {
         case .unknown: model != nil
-        case .off: false
+        case .off, .locked, .spread: false
         case .models(let have): model.map(have.contains) ?? false
         }
     }
 
-    /// The key is never used, whatever is handed in. Loading a model into memory takes a while, hence the long wait.
+    /// Loading a model into memory takes a while, hence the long wait. `key` is oMLX's own; Ollama is never handed one.
     func chatRequest(_ turns: [ChatTurn], key: String, system: String) throws -> URLRequest {
-        try ChatProviders.post(LocalAI.home + "/v1/chat/completions", headers: [:], body: OpenChat.body(model ?? "", turns, longest: 8_000, system: system), timeout: 300)
+        var body = OpenChat.body(model ?? "", turns, longest: 8_000, system: system), headers: [String: String] = [:]
+        if engine == .omlx {
+            // Some models there think unless told not to: a long silence, and the answer cut short by what was thought.
+            body["reasoning_effort"] = "none"
+            if !key.isEmpty { headers["authorization"] = "Bearer \(key)" }
+        }
+        return try ChatProviders.post(LocalAI.home(engine) + "/v1/chat/completions", headers: headers, body: body, timeout: 300)
     }
     func read(line: String) -> ChatEvent? { OpenChat.read(line, from: company) }
     func problem(status: Int, body: Data) -> String { ChatProviders.problem(company, status: status, body: body) }
 }
 
-/// What Ollama has on this Mac. Asked only when a list or the chat is about to be shown.
+/// What Ollama and oMLX have on this Mac. Asked only when a list or the chat is about to be shown.
 @MainActor final class LocalAI {
-    enum State: Equatable { case unknown, off, models([String]) }
-    nonisolated static let home = "http://127.0.0.1:11434"
+    enum State: Equatable {
+        case unknown, off, models([String])
+        /// oMLX wants a key, and there is none or it is not the right one.
+        case locked
+        /// oMLX may split a model over several Macs: the words would leave this one, so it is not used.
+        case spread
+    }
     static let shared = LocalAI()
-    private(set) var state = State.unknown
-    var names: [String] { if case .models(let m) = state { m } else { [] } }
+    private var states: [LocalEngine: State] = [:]
+    func state(_ e: LocalEngine) -> State { states[e] ?? .unknown }
+    func names(_ e: LocalEngine) -> [String] { if case .models(let m) = state(e) { m } else { [] } }
+
+    /// Where each one listens, always on this Mac. oMLX's is looked up again at every check.
+    nonisolated static func home(_ e: LocalEngine) -> String { switch e { case .ollama: ollamaHome; case .omlx: omlxHome } }
+    nonisolated(unsafe) static var ollamaHome = "http://127.0.0.1:11434"
+    nonisolated(unsafe) static var omlxHome = omlxDefault
+    nonisolated static let omlxDefault = "http://127.0.0.1:8000"
+    /// An address of your own for oMLX: `defaults write local.devtools.menubar buddy.omlx.address http://127.0.0.1:9000`.
+    nonisolated static let addressKey = "buddy.omlx.address"
+    /// Reads the saved address and oMLX's settings file.
+    var omlxFacts: () -> (saved: String?, settings: Data?) = {
+        (UserDefaults.standard.string(forKey: LocalAI.addressKey), try? Data(contentsOf: URL(fileURLWithPath: NSHomeDirectory() + "/.omlx/settings.json")))
+    }
+    /// The key chosen for oMLX, without asking for Touch ID. Set by the app; nil: none, or still locked.
+    var omlxKey: () async -> String? = { nil }
+
+    /// The two things needed from oMLX's own settings. The file also holds secrets: nothing else in it is decoded.
+    struct OMLXSettings: Decodable {
+        struct Server: Decodable { var port: Int?, distributed_inference_enabled: Bool? }
+        var server: Server?
+    }
+    /// The address of your own when it is on this Mac, else the port in oMLX's settings, else the one oMLX comes with.
+    nonisolated static func omlx(saved: String?, settings: Data?) -> (home: String, spread: Bool) {
+        let s = settings.flatMap { try? JSONDecoder().decode(OMLXSettings.self, from: $0) }?.server
+        let spread = s?.distributed_inference_enabled == true
+        if let base = saved.flatMap(OtherProvider.base), OtherProvider.loopback(base) { return (String(base.dropLast("/v1".count)), spread) }
+        if let p = s?.port, (1...65535).contains(p) { return ("http://127.0.0.1:\(p)", spread) }
+        return (omlxDefault, spread)
+    }
 
     /// Straight to this Mac: past any proxy, and never on to another address.
     nonisolated static let session: URLSession = {
@@ -52,10 +112,44 @@ struct LocalProvider: ChatProvider {
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? { nil }
     }
 
-    @discardableResult func check() async -> State {
-        let r = URLRequest(url: URL(string: Self.home + "/api/tags")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1.5)
-        if let (data, response) = try? await Self.session.data(for: r), (response as? HTTPURLResponse)?.statusCode == 200, let m = Self.models(in: data) { state = .models(m) } else { state = .off }
-        return state
+    @discardableResult func check(_ e: LocalEngine) async -> State {
+        let s = e == .ollama ? await askOllama() : await askOMLX()
+        states[e] = s
+        return s
+    }
+    /// Both at the same time: one that is off or slow adds nothing to the other's wait.
+    func checkAll() async {
+        async let a = check(.ollama), b = check(.omlx)
+        _ = await (a, b)
+    }
+
+    private func askOllama() async -> State {
+        guard let (status, data) = await Self.get(Self.home(.ollama) + "/api/tags"), status == 200, let m = Self.models(in: data) else { return .off }
+        return .models(m)
+    }
+    private func askOMLX() async -> State {
+        let f = omlxFacts(), at = Self.omlx(saved: f.saved, settings: f.settings)
+        Self.omlxHome = at.home
+        if at.spread { return .spread }
+        let url = at.home + "/v1/models"
+        guard var (status, data) = await Self.get(url) else { return .off }
+        // The key goes out only once oMLX itself has asked for it: something else may be listening on that port.
+        if status == 401 {
+            guard Self.asksForKey(data) else { return .off }
+            guard let key = await omlxKey(), !key.isEmpty else { return .locked }
+            guard let again = await Self.get(url, key: key) else { return .off }
+            (status, data) = again
+            if status == 401 { return .locked }
+        }
+        guard status == 200, let m = Self.omlxModels(in: data) else { return .off }
+        return .models(m)
+    }
+    nonisolated private static func get(_ url: String, key: String? = nil) async -> (Int, Data)? {
+        guard let u = URL(string: url) else { return nil }
+        var r = URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1.5)
+        if let key { r.setValue("Bearer \(key)", forHTTPHeaderField: "authorization") }
+        guard let (data, response) = try? await session.data(for: r), let h = response as? HTTPURLResponse else { return nil }
+        return (h.statusCode, data)
     }
 
     /// The models that can chat and run here. Ollama also lists ones that run on its own servers: those send the words out.
@@ -69,5 +163,25 @@ struct LocalProvider: ChatProvider {
             let talks = can.map { $0.isEmpty || $0.contains("completion") } ?? true
             return away || !talks || family.contains("bert") || name.contains("embed") ? nil : name
         }.sorted()
+    }
+
+    /// oMLX's models that can chat, from GET /v1/models. nil: some other server answered.
+    /// Each says its kind: "llm" and "vlm" chat, the rest embed, rank, listen or speak. One without a kind goes by its name.
+    nonisolated static func omlxModels(in data: Data) -> [String]? {
+        guard let list = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["data"] as? [[String: Any]] else { return nil }
+        let own = list.filter { $0["owned_by"] as? String == "omlx" }
+        if own.isEmpty, !list.isEmpty { return nil }
+        let silent = ["embed", "rerank", "bert", "bge-", "whisper", "tts"]
+        return Set(own.compactMap { m -> String? in
+            guard let id = m["id"] as? String, !id.isEmpty, !id.hasPrefix("cluster--") else { return nil }
+            if let kind = m["model_type"] as? String { return kind == "llm" || kind == "vlm" ? id : nil }
+            let low = id.lowercased()
+            return silent.contains(where: low.contains) ? nil : id
+        }).sorted()
+    }
+    /// How oMLX words a 401.
+    nonisolated static func asksForKey(_ data: Data) -> Bool {
+        let e = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["error"] as? [String: Any]
+        return e?["type"] as? String == "authentication_error"
     }
 }
