@@ -80,6 +80,12 @@ enum BuddySettings {
     }
     /// Sits on top of the front window (lively only). Off until switched on.
     static var perch: Bool { get { d.bool(forKey: "buddy.perch") } set { d.set(newValue, forKey: "buddy.perch") } }
+    /// Holiday hats and scenes, one switch. On until switched off.
+    static var holidays: Bool { get { d.object(forKey: "buddy.holidays") as? Bool ?? true } set { d.set(newValue, forKey: "buddy.holidays") } }
+    static var holidayPlan: HolidayPlan {
+        get { d.data(forKey: "buddy.holidayPlan").flatMap { try? JSONDecoder().decode(HolidayPlan.self, from: $0) } ?? HolidayPlan() }
+        set { d.set(try? JSONEncoder().encode(newValue), forKey: "buddy.holidayPlan") }
+    }
     static var pets: Int { get { d.integer(forKey: "buddy.pets") } set { d.set(newValue, forKey: "buddy.pets") } }
     /// What the person allowed for good in agent mode (AgentRun.key). Never typed words or anything heavy.
     static var allowed: [String] { get { d.stringArray(forKey: "buddy.allowed") ?? [] } set { d.set(Array(newValue.suffix(300)), forKey: "buddy.allowed") } }
@@ -413,6 +419,8 @@ enum BuddySettings {
     var remind: ((String) -> String?)?
     /// Starts the focus timer for so many minutes, or stops it (nil).
     var onFocus: ((Int?) -> Void)?
+    /// Plays a holiday scene and says what became of it.
+    var onScene: ((HolidayScene) -> HolidayAnswer)?
 
     /// Asks the question that got no answer once more, in place of the failed try.
     func again() {
@@ -690,11 +698,21 @@ enum BuddySettings {
                 }
             case .offline: use("offline", said: text)
             case .weather, .news, .follow: if let o = OutsideAsk.command(c, text) { answer(o, text, command: true) }
+            case .scene:
+                let rest = text.split(separator: " ", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
+                if let s = HolidayWords.named(rest) { return follow(.scene(s), text) }
+                say(.me, text); reply(L("Which one?", "Bạn muốn xem cảnh nào?"), card: OfflineAnswer.sceneCard)
             case .start: say(.me, text); welcome(again: true)
             case .help: say(.me, text); reply(OfflineAnswer.help, card: OfflineAnswer.helpCard(habits: Habits.store != nil))
             }
         case .use(let id): use(id, said: text)
         case .setup: say(.me, text); setup()
+        case .scene(let s):
+            say(.me, text)
+            let a = onScene?(s) ?? .notNow
+            var l = Line(who: .buddy, text: [.playing, .chatCloses].contains(a) ? HolidayWords.back(s) + " " + a.words : a.words, mode: mode)
+            l.by = Self.by(L("On this Mac", "Trên máy này"))
+            lines.append(l); onGrowth(); keep()
         case .mac(let qs):
             say(.me, text)
             let habits = Habits.store != nil
@@ -1499,6 +1517,7 @@ final class SavedMemory: AgentMemory {
     }
     func set(energy e: BuddyEnergy) { BuddySettings.energy = e; company?.level = e; life?.levelChanged(picked: true); onChange() }
     func set(perch on: Bool) { BuddySettings.perch = on; life?.levelChanged(); onChange() }
+    func set(holidays on: Bool) { BuddySettings.holidays = on; if !on { view?.endScene() }; life?.levelChanged(); onChange() }
     func set(ports: [Int]) { BuddySettings.ports = ports; life?.portsChanged(); onChange() }
     /// nil: speak again now.
     func snooze(until t: Date?) { company?.snooze(until: t); life?.levelChanged(); onChange() }
@@ -1629,6 +1648,9 @@ final class SavedMemory: AgentMemory {
         l.translate = { [weak self] in self?.translate($0) }
         l.showChat = { [weak self] in self?.showChat(focus: true) }
         l.onChange = { [weak self] in self?.onChange() }
+        l.onSceneOver = { [weak self] in if self?.sceneGround != nil { self?.sceneGround = nil; self?.placeChat() } }
+        c.onScene = { [weak self] in self?.play($0) ?? .notNow }
+        l.occupied = { [weak self] in self?.talk?.isVisible == true || self?.options?.isVisible == true || self?.share?.messages.visible == true || self?.brief?.visible == true }
         let s = BuddyShare(company: b)
         s.onChange = { [weak self] in self?.onChange() }
         l.sendFile = { [weak s] in s?.send($0) }
@@ -1860,6 +1882,32 @@ final class SavedMemory: AgentMemory {
 
     private func closeChat() { chat?.voice.shutDown(); talk?.orderOut(nil); chat?.shown = false; company?.chatClosed() }
 
+    /// The ground of a scene playing beside the open chat: the chat stands clear of it until it is over.
+    private var sceneGround: CGRect?
+
+    /// Plays a scene you asked for. With the chat open it plays beside it, the chat moving along a little when that makes
+    /// room; with no room for both the chat closes first, after `wait` seconds, so that its answer can be read.
+    private func play(_ scene: HolidayScene, wait: Double = 1.8) -> HolidayAnswer {
+        guard let life, let view, let panel else { return .notNow }
+        guard let talk, talk.isVisible else { return life.show(scene) }
+        if view.staging { return .already }
+        if Self.presenting() { return .presenting }
+        guard view.canPlay(asked: true) else { return .notNow }
+        if let area = (panel.screen ?? NSScreen.main)?.visibleFrame,
+           let b = HolidayRoom.beside(talk.frame, buddy: panel.frame, area: area, zoom: view.zoom, spot: { BesidePlace.chat(talk.frame.size, buddy: $0, strip: nil, area: area) }) {
+            let a = life.show(scene, room: b.room)
+            if a == .playing, b.chat != talk.frame.origin { sceneGround = b.room.clearing(panel.frame, zoom: view.zoom); placeChat() }
+            return a
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            // Closed meanwhile, or something else was asked: that comes first.
+            guard let self, self.chat?.busy == false, self.chat?.run == nil else { return }
+            if self.talk?.isVisible == true { self.closeChat() }
+            _ = self.life?.show(scene)
+        }
+        return .chatCloses
+    }
+
     private func placeChat() {
         share?.messages.place(); brief?.place()
         guard let talk, let o = chatSpot(talk.frame.size) else { return }
@@ -1871,6 +1919,7 @@ final class SavedMemory: AgentMemory {
         guard let panel else { return nil }
         let b = CGRect(origin: view?.home ?? panel.frame.origin, size: panel.frame.size)
         guard let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return nil }
+        if let sceneGround { return BesidePlace.chat(size, buddy: sceneGround, strip: nil, area: area) }
         return BesidePlace.chat(size, buddy: b, strip: company?.stripFrame, area: area)
     }
 
@@ -2200,6 +2249,8 @@ final class SavedMemory: AgentMemory {
                 }),
                 MenuSection(id: "energy.perch", entries: [
                     toggle("perch", L("Sit on the front window", "Ngồi trên cửa sổ đang dùng"), BuddySettings.perch, icon: "macwindow", enabled: BuddySettings.energy == .lively) { $0.set(perch: !BuddySettings.perch) },
+                    { var e = toggle("holidays", L("Holiday hats and scenes", "Mũ và cảnh ngày lễ"), BuddySettings.holidays, icon: "gift", more: .holidays) { $0.set(holidays: !BuddySettings.holidays) }
+                      e.hint = L("On a holiday, rest the pointer on me; the arrow plays one any day", "Dịp lễ, để yên chuột trên mình là diễn; mũi tên để xem thử"); return e }(),
                 ]),
                 MenuSection(id: "energy.quiet", title: L("Quiet", "Im lặng"), entries: company?.snoozedUntil != nil
                     ? [action("energy.wake", L("Speak again", "Nói lại"), icon: "speaker.wave.2") { $0.snooze(until: nil) }]
@@ -2212,6 +2263,14 @@ final class SavedMemory: AgentMemory {
                 }))
             }
             return out
+        case .holidays:
+            return [MenuSection(id: "holidays.play", title: L("Play one now", "Xem thử ngay"), entries: HolidayScene.allCases.map { s in
+                action("holiday." + s.rawValue, s.name, icon: "play.circle") { c in 
+                    let a = c.play(s, wait: 0)
+                    if a == .presenting || a == .notNow { c.company?.say(L("Not just now", "Lúc này chưa diễn được"), a.words) }
+                }
+            }, note: L("On a holiday, rest the pointer on me for a second. They also come by themselves a few times a day, never while you type, present or focus.",
+                       "Dịp lễ, để yên chuột trên mình một giây là diễn. Mỗi ngày mình cũng tự diễn vài lần, trừ lúc bạn đang gõ, trình chiếu hay tập trung."))]
         case .quiet:
             return [MenuSection(id: "quiet.lengths", entries: BuddySettings.quietLengths.map { m in
                 pick("quiet.\(m)", BuddySettings.quietName(m), m == BuddySettings.quietMinutes) { BuddySettings.quietMinutes = m; $0.snooze(until: BuddySettings.quietEnd(m)) }

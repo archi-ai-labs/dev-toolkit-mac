@@ -70,6 +70,8 @@ struct FaceParams: Equatable {
     var roll: Double = 0
     /// 1 = hanging from the edge of the screen, not from a bar: the bar is not drawn.
     var ledge: Double = 0
+    /// The hand a holiday scene has borrowed (BuddyHoliday): 1 the right one, -1 the left one. The body leaves it out.
+    var taken: Double = 0
 
     static func of(_ mood: Mood) -> FaceParams {
         switch mood {

@@ -173,7 +173,7 @@ Both extras have their own switch, in **Settings › Experimental** and in the r
 | | What it does by itself | At most |
 |---|---|---|
 | **Quiet** | nothing: only what you asked for and what needs you | — |
-| **Balanced** (default) | adds quota, Mac health, breaks (after 50 minutes at the keyboard without a 5-minute pause it does a few pull-ups and drinks a glass of water, and tells you to do the same), a small sign when you copy something it can decode, a face that follows the Mac, holiday hats | 4 an hour, 10 minutes apart |
+| **Balanced** (default) | adds quota, Mac health, breaks (after 50 minutes at the keyboard without a 5-minute pause it does a few pull-ups and drinks a glass of water, and tells you to do the same), a small sign when you copy something it can decode, a face that follows the Mac, holiday hats and scenes | 4 an hour, 10 minutes apart |
 | **Lively** | adds strolls: it walks a little way along the bottom of the screen and back, legs stepping, while the readings strip stays where it is (the first about 30 seconds after you pick Lively, then every 3 to 5 minutes; only when it stands at the bottom of the screen, never while the chat is open), sitting on the window you work in, a few words about what you copy, sleepy late at night | 8 an hour, 5 minutes apart |
 
 At every level it comes when you asked for it: a reminder you set, the end of a focus timer, a command that finished, something you dropped on it. What needs you comes too: a waiting Claude session, memory almost full, a port you watch. Whatever the level, it waits while you type, are away, on a call or showing slides; one bubble at a time, and several of the same kind become one ("3 commands finished"). Close the same kind three times in a row and it stays quiet about it until tomorrow; switch it back on in Settings. A notice you never saw makes that kind wait longer next time.
@@ -186,6 +186,7 @@ At every level it comes when you asked for it: a reminder you set, the end of a 
 - **What you copy:** a JWT, a timestamp, JSON, Base64 and the like get a small sign you can click to decode; an error log gets **Ask the chat**. It never shows what you copied, and it says nothing while Dev Buddy is in front.
 - **Drop something on it:** text to decode, translate or ask about; a picture to read its text (on this Mac, with Vision); a file to get its SHA-256.
 - **Rub its head** back and forth with the pointer and it is happy.
+- **Holiday scenes:** at Christmas, New Year, Tết and Mid-Autumn rest the pointer on the buddy for a second and it plays a short scene, another one each time you come back. It also plays one by itself now and then. On other days, press the arrow beside the switch, **How lively › Holiday hats and scenes**.
 
 What the chat knows, each part with its own control in **Settings › Experimental**:
 
@@ -195,7 +196,7 @@ What the chat knows, each part with its own control in **Settings › Experiment
 - **Instructions** sent with every answer, and **things it remembers about you**: it remembers something only when you ask and then press Remember, and you can forget each one in Settings.
 - **Changes to its own settings:** ask "make yourself smaller" and a button appears under the answer. Nothing changes until you press it, and only the buddy's size, character, look, strip and reminders can change this way.
 - **The chat is kept** on this Mac between launches (`~/Library/Application Support/Dev Tools/buddy-chat.json`); switching that off deletes it.
-- **Pick the AI in the chat:** the pill under the text box (AI, model, how hard it thinks), or just say it: "use groq", "kết nối AI". Commands: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/weather`, `/news`, `/follow`, `/help`. `/ai other localhost:1234 qwen3` adds an OpenAI-compatible server.
+- **Pick the AI in the chat:** the pill under the text box (AI, model, how hard it thinks), or just say it: "use groq", "kết nối AI". Commands: `/new`, `/clear`, `/task`, `/ai`, `/model`, `/offline`, `/weather`, `/news`, `/follow`, `/scene`, `/help`. `/ai other localhost:1234 qwen3` adds an OpenAI-compatible server.
 - **Quiet means drowsy:** at the Quiet energy level the buddy stops bouncing, its eyes droop and it breathes slowly; 30 seconds still and it sleeps.
 - **Focus with a countdown:** right-click › Focus, then pick 15, 25, 45 minutes or an hour, or type `/focus 40` in the chat. The countdown shows beside the buddy; click it to stop. `/focus stop` stops it too.
 - **Idle bounce:** standing about, the buddy breathes and gives two little bounces every 7 seconds or so. Not while asleep, carried, or with Reduce Motion on.
