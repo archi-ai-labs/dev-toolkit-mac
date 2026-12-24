@@ -151,11 +151,11 @@ struct RainHill: View {
     }
 }
 
-/// What the weather opens to, in the tab and beside the buddy: the hours of rain, then the next days on one line.
+/// What the weather opens to in the Brief: the hours of rain, then the next days on one line.
 struct SkyMore: View {
     var weather: Weather, now: Double, tall: CGFloat
-    /// Another city. nil: not offered here.
-    var city: (() -> Void)?
+    /// Another city.
+    var city: () -> Void
 
     var body: some View {
         let hill = weather.hill(now)
@@ -177,10 +177,8 @@ struct SkyMore: View {
                 }
                 .fixedSize().accessibilityElement(children: .combine)
             }
-            if let city {
-                Spacer(minLength: 0)
-                Quiet(weather.city.name, icon: "mappin.and.ellipse", action: city).lineLimit(1).hint(L("Another city", "Đổi thành phố"))
-            }
+            Spacer(minLength: 0)
+            Quiet(weather.city.name, icon: "mappin.and.ellipse", action: city).lineLimit(1).hint(L("Another city", "Đổi thành phố"))
         }
         .font(.system(size: 14)).monospacedDigit().frame(minHeight: 28)
     }

@@ -48,9 +48,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   GitHub project, or the logo of a feed; without one it has a sign. Its page looks like the news, with a large picture first.
   Google News gives no pictures, so for words you follow Dev Buddy also reads the feeds of up to four papers and looks for
   the word in the titles on your Mac: the papers never learn it. Those stories open straight at the paper.
+- **More headlines.** *Show more* at the end of the list adds more in place, up to 60, and you choose whether 5, 10 or 20 are
+  there at first (10 until you choose), on the page where you pick papers and topics. A story that several papers tell is
+  shown once. A longer list downloads nothing extra by itself: a picture is read when its row comes into view.
+- **The weather, news and what you follow, above the chat.** Press the buddy and the chat opens with one small line for each
+  part you switched on; press a line for the Brief. In a conversation they fold into a single line, and with nothing
+  switched on there is none.
 
 ### Changed
 
+- **The three lines beside the buddy and *At a glance* in its menu are gone**; the lines above the chat take their place.
+  Pressing the weather on the strip of numbers, or a notice of rain, opens the Brief.
 - **Pictures weigh far less.** Dev Buddy asks for WebP and, from the papers that allow it, for the size it draws; what was
   drawn is kept on disk (20 MB at most, 14 days), so opening the Brief again downloads no pictures. One picture is never
   more than 1.5 MB, none are read in macOS's Low Data Mode, and switching both News and Following off deletes them.
@@ -84,7 +92,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- **Every headline has its paper's icon**, in News, in Following and beside the buddy. Only 19 papers had one before, and
+- **Every headline has its paper's icon**, in News and in Following. Only 19 papers had one before, and
   Following had none. For a paper outside that list the icon comes from Google, which named the paper in the first place;
   with no icon at all it is the paper's first letter.
 - **Closing the Brief too soon no longer loses a picture or a logo**: it stayed missing until *Try again* was pressed.

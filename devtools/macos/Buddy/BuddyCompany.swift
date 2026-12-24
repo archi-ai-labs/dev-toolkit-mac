@@ -227,16 +227,12 @@ import SwiftUI
         m.typing = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 2
         m.away = away()
         m.presenting = presenting()
-        m.busy = notice != nil || chat?.free != true || chat?.choosing == true || view?.home != nil || moving || calling || glancing()
+        m.busy = notice != nil || chat?.free != true || chat?.choosing == true || view?.home != nil || moving || calling
         m.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         return m
     }
     /// A call with another buddy is on: its card stands where words would, so those wait.
     var calling = false { didSet { if calling { hideBadge() } else if oldValue { speak() } } }
-    /// The three lines (BuddyBrief.swift) stand where words would: what is said unasked waits for them to close, and
-    /// words that answer something you did close them.
-    var glancing: () -> Bool = { false }
-    var makeRoom: () -> Void = {}
     /// A ping or a call from another buddy should make no sound now.
     var hushed: Bool { herald.manners.hushed(moment()) }
     /// Another buddy called or pinged: it looks up, glad.
@@ -279,7 +275,7 @@ import SwiftUI
     /// The sign beside the buddy for what you copied. One at a time, gone in six seconds.
     func sign(_ text: String, icon: String, act: @escaping () -> Void) {
         hideBadge()
-        guard !calling, !glancing(), let b = body, let area else { return }
+        guard !calling, let b = body, let area else { return }
         badgeAct = act
         let content = Badge(text: text, icon: icon, act: { [weak self] in let a = self?.badgeAct; self?.hideBadge(); a?() }, hover: { [weak self] on in
             guard let self else { return }
@@ -333,7 +329,6 @@ import SwiftUI
     }
 
     private func say(_ n: BuddyNotice) {
-        makeRoom()
         let gone = onGone
         notice = n; onMain = nil; onPick = nil; onGone = nil
         gone?()

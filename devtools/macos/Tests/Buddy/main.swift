@@ -2042,11 +2042,24 @@ do {
     pw.take([h("g1", now + 50, "Giá vàng tăng mạnh"), h("g9", now + 60, "Giá vàng tăng mạnh")], now: now + 3600)
     check(pw.fresh.isEmpty && pw.latest.map(\.id) == ["p1"] && pw.latest[0].image != nil, "một bài hai mã thì không báo mới lần nữa, ảnh còn nguyên: \(pw.latest.map(\.id)) \(pw.fresh)")
     pw.take((0..<30).map { h("n\($0)", now + 100 + Double($0), "Tin \($0)") }, now: now + 7200)
-    check(pw.latest.count == Follow.kept && pw.latest.last?.id == "p1" && pw.pictures.count == 1 && pw.shown([]).map(\.id) == ["n29", "n28", "n27", "n26", "p1"], "tin dồn dập vẫn chừa chỗ cho bài có ảnh: \(pw.latest.map(\.id))")
+    check(pw.latest.count == Follow.kept && pw.latest.last?.id == "p1" && pw.pictures.count == 1 && pw.page([], count: 5).all.prefix(6).map(\.id) == ["n29", "n28", "n27", "n26", "n25", "p1"] && pw.page([], count: 5).first == 6, "tin dồn dập vẫn chừa chỗ cho bài có ảnh: \(pw.latest.map(\.id))")
     var release = Follow.target("example/app", now: now)!
     release.take([p("v1", now, "v1.0")], now: now)
     check(release.pictures.isEmpty && release.source.logo == "https://github.com/example.png?size=88" && NewsSource.of(release.latest[0], in: papers, follow: release).name == "example", "dự án GitHub dùng ảnh của chủ dự án, không lấy ảnh trong ghi chú")
     check(Follow.target("https://blog.vn/feed.xml", now: now)?.source.logo == "https://blog.vn/favicon.ico", "nguồn tin dùng logo của trang")
+
+    // More of a list: nothing already shown moves, nothing is lost, everything new is there from the start.
+    let short_ = pw.page([], count: 5), long = pw.page(["n15"], count: 5)
+    check(Set(short_.all.map(\.id)) == Set(pw.latest.map(\.id)) && short_.all.count == Follow.kept && long.first == 16, "xem thêm là thấy hết, tin mới không bị giấu: \(short_.all.count) \(long.first)")
+    let many = (0..<200).map { h("m\($0)", now - Double($0), "Chuyện số \($0)") }
+    let whole = NewsChoice(sources: [papers[0]]).put([(NewsChoice.Job(topic: 0, source: "vnexpress", url: "x"), many)], now: now, most: NewsChoice.most)
+    check(whole.count == NewsChoice.most && Array(whole.prefix(6)) == NewsChoice(sources: [papers[0]]).put([(NewsChoice.Job(topic: 0, source: "vnexpress", url: "x"), many)], now: now, most: 6), "giữ \(NewsChoice.most) tin của một lần đọc, thứ tự đầu danh sách như cũ")
+    check(NewsChoice.counts.contains(NewsChoice.usualCount) && NewsChoice.counts.max()! <= NewsChoice.most, "số tin hiện sẵn")
+
+    // The same story told by two papers; stories that only sound alike stay.
+    func stories(_ a: String, _ b: String) -> Int { NewsSource.mix([[h("a", now, a)], [h("b", now, b)]], most: 9).count }
+    check(stories("Trung Quốc ghi nhận 3 ca mắc MERS-CoV, Bộ Y tế khuyến cáo gì?", "Bộ Y tế khuyến cáo phòng bệnh MERS-CoV sau khi Trung Quốc ghi nhận 3 ca mắc") == 1 && stories("Mỹ, Trung Quốc gia hạn đình chiến thương mại thêm 6 tháng", "Mỹ - Trung gia hạn thỏa thuận ngừng chiến thương mại thêm 6 tháng") == 1, "cùng một chuyện, hai báo thì hiện một lần")
+    check(stories("Giá xăng dầu hôm nay 24.12.2026: Dầu thế giới đảo chiều giảm, trong nước thế nào?", "Giá USD hôm nay 24.12.2026: Trong nước giảm, thế giới đi lên") == 2 && stories("Giá vàng tăng", "Giá vàng giảm") == 2, "chuyện khác nhau thì giữ cả hai")
 
     // The pictures kept on disk: never more than the limit, those not looked at for longest go first, old ones are not used.
     let root = FileManager.default.temporaryDirectory.appendingPathComponent("shelf-\(UUID().uuidString)")
@@ -2108,7 +2121,6 @@ do {
     check(Follow.named("GIA VANG", in: [r, f]) == 1 && Follow.named(r.url, in: [f, r]) == 1 && Follow.named("???", in: [f, r]) == nil && Follow.named("khác", in: [f]) == nil, "tìm mục theo tên hoặc địa chỉ")
     var calm = f; calm.fresh = []; calm.name = "bóng đá"
     check(Follow.line([]) == "Chưa theo dõi gì" && Follow.line([calm]) == "Chưa có gì mới" && Follow.line([calm, f]) == "giá vàng có tin mới" && Follow.line([f, r]) == "2 mục có tin mới", "mục theo dõi trong một dòng")
-    check(Follow.tops([calm, f, r], most: 2).allSatisfy { !$0.follow.fresh.isEmpty && $0.follow.fresh.contains($0.top.id) } && Follow.tops([calm, f, r], most: 9).last?.follow.name == "bóng đá" && Follow.tops([Follow.target("x", now: now)!], most: 4).isEmpty, "mỗi mục một tin, mục có tin mới đứng trước")
     check(Follow.unread([f, r]) == "3 mới" && Follow.unread([]) == nil && Follow.unread([Follow.target("x", now: now)!]) == nil, "đếm tin chưa xem")
     check(Follow.card([f], now: now).tags.isEmpty && !Follow.card([f], now: now).rows[0].detail.contains("giá vàng"), "một mục thì khỏi nhắc lại tên")
     check(OutsideAsk.command(.weather, "/weather Huế") == .weather("Huế") && OutsideAsk.command(.follow, "/follow stop giá vàng") == .unfollow("giá vàng") && OutsideAsk.command(.follow, "/unfollow a/b") == .unfollow("a/b") && OutsideAsk.command(.follow, "/follow") == .following && OutsideAsk.command(.follow, "/follow bitcoin") == .follow("bitcoin"), "các lệnh")

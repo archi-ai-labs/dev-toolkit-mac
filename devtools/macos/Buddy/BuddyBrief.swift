@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 // Weather, news and what you follow, to look at: the Brief tab of the chat window (the weather in a strip, one list under it) and
-// a small panel of three lines beside the buddy. Both show what BuddyOutside read; no AI has a part in it.
+// a few small lines at the top of the AI chat. Both show what BuddyOutside read; no AI has a part in it.
 
 @MainActor final class BriefModel: ObservableObject {
     enum Page: Equatable { case home, city, add, topic(String), choose, papers }
@@ -12,8 +12,9 @@ import SwiftUI
     /// The strip is open: the hours of rain, the next days, the city.
     @Published var sky = false
     @Published var page = Page.home
-    /// The line open in the small panel.
-    @Published var line: OutsidePart?
+    /// How many headlines a list starts with, and how many more were asked for since.
+    @Published private(set) var count = NewsChoice.usualCount
+    @Published private(set) var more: [OutsidePart: Int] = [:]
 
     @Published private(set) var on: Set<OutsidePart> = []
     @Published private(set) var weather: Weather?
@@ -45,7 +46,7 @@ import SwiftUI
     /// Another city, or something followed or dropped.
     var onChange: () -> Void = {}
     var close: () -> Void = {}
-    /// From the small panel to the tab.
+    /// From the lines in the chat to the tab.
     var openTab: (OutsidePart) -> Void = { _ in }
 
     func sync() {
@@ -54,7 +55,7 @@ import SwiftUI
         weather = outside?.shown.flatMap { $0.city == BuddyOutside.city ? $0 : nil }
         follows = outside?.follows ?? []
         lost.formIntersection(on)
-        choice = BuddyOutside.choice; papers = NewsSource.all + BuddyOutside.ownPapers.compactMap(NewsSource.own)
+        choice = BuddyOutside.choice; count = BuddyOutside.count; papers = NewsSource.all + BuddyOutside.ownPapers.compactMap(NewsSource.own)
         if !on.contains(.news) { news = nil }
         if part == .weather, on.contains(.weather) { part = OutsidePart.place(nil, was: part, on: on).part }   // switched on elsewhere
         if case .topic(let u) = page, !follows.contains(where: { $0.url == u }) { page = .home }
@@ -76,7 +77,10 @@ import SwiftUI
             case .weather: if weather == nil || now - (weather?.at ?? 0) > 600 { ok = await outside.readWeather() }
             case .news:
                 let n = await outside.readNews()
-                if on.contains(.news), n == nil || n?.from == BuddyOutside.choice { news = n }
+                if on.contains(.news), n == nil || n?.from == BuddyOutside.choice {
+                    if news?.at != n?.at { more[.news] = nil }   // another list: from its top
+                    news = n
+                }
                 ok = n.map { Date().timeIntervalSince1970 - $0.at < BuddyOutside.newsKeeps } ?? false
             case .follow: await outside.readFollows(); ok = !outside.followLost
             }
@@ -105,7 +109,7 @@ import SwiftUI
         page = p; draft = ""; trouble = nil
         if picking { arrange() } else if picked, news?.from != choice { load(.news) }
         guard case .topic(let u) = p, let f = follows.first(where: { $0.url == u }) else { return }
-        fresh = Set(f.fresh)
+        fresh = Set(f.fresh); more[.follow] = nil
         outside?.looked(u); sync()
     }
     /// Back from what is open; false when there is nothing to go back from.
@@ -121,6 +125,10 @@ import SwiftUI
         (part, sky) = (OutsidePart.place(p, was: part, on: on).part, on == [.weather])
         go(p == .weather && needsCity ? .city : .home); load(p)
     }
+
+    /// More of the list, under what is there. All of it was read already.
+    func showMore(_ p: OutsidePart) { more[p, default: 0] += count }
+    func set(count n: Int) { count = n; BuddyOutside.count = n; more = [:] }
 
     // MARK: The papers and topics
 
@@ -242,17 +250,16 @@ import SwiftUI
         self.on = on; self.weather = weather; self.news = news.map { .init(at: now, items: $0, failed: failed, from: choice) }; self.choice = choice; papers = NewsSource.all; self.follows = follows; self.fresh = fresh
         self.reading = reading; self.lost = lost; self.toast = toast.map { ($0, {}) }; self.now = now
     }
-    func pretend(part: OutsidePart, sky: Bool = false, page: Page = .home, draft: String = "") { self.part = part; self.sky = sky; self.page = page; self.draft = draft; arrange() }
+    func pretend(part: OutsidePart, sky: Bool = false, page: Page = .home, draft: String = "", count: Int = NewsChoice.usualCount, more: Int = 0) { self.count = count; self.more = [part: more]; self.part = part; self.sky = sky; self.page = page; self.draft = draft; arrange() }
 }
 
-/// The two windows.
+/// The window of the Brief tab.
 @MainActor final class BuddyBrief {
     let model = BriefModel()
-    private var tab: ChatPanel?, peek: ChatPanel?
-    private var minute: Timer?, clicks: Any?
-    /// Where a chat-sized window stands, and where one stands over the buddy's head. Set by BuddyController.
+    private var tab: ChatPanel?
+    private var minute: Timer?
+    /// Where a chat-sized window stands. Set by BuddyController.
     var spot: (CGSize) -> CGPoint? = { _ in nil }
-    var peekSpot: (CGSize) -> CGPoint? = { _ in nil }
     /// The tab opened: the other two windows step aside.
     var onOpen: () -> Void = {}
 
@@ -261,19 +268,15 @@ import SwiftUI
         BuddyOutside.onIdle = { NewsPictures.shared.forget() }
         outside.onRead = { [weak self] in self?.model.sync() }
         model.close = { [weak self] in self?.close() }
-        model.openTab = { [weak self] in self?.open($0) }
         model.sync()
     }
 
     var visible: Bool { tab?.isVisible == true }
     var frame: CGRect? { visible ? tab?.frame : nil }
-    var peeking: Bool { peek?.isVisible == true }
-    var peekFrame: CGRect? { peeking ? peek?.frame : nil }
 
     // MARK: The tab
 
     func open(_ part: OutsidePart? = nil, page: BriefModel.Page = .home) {
-        closePeek()
         if tab == nil {
             let w = ChatPanel(title: L("Brief", "Bản tin"))
             w.contentView = tabView
@@ -289,68 +292,27 @@ import SwiftUI
     }
     func close() { tab?.orderOut(nil); keepTime() }
 
-    // MARK: The three lines
-
-    /// `line`: opened at that line. With nothing switched on there is nothing to glance at: the tab offers the switches.
-    func glance(_ line: OutsidePart? = nil) {
+    /// The AI chat came up, with the lines at its top: what is kept shows at once, what is old is read again behind it.
+    func glance() {
         model.sync(); NewsPictures.shared.again()
-        guard !model.on.isEmpty else { return open(line) }
-        close()   // the same things twice
-        if peek == nil {
-            let w = ChatPanel(title: L("At a glance", "Xem nhanh"))
-            w.contentView = peekView
-            w.onEscape = { [weak self] in self?.closePeek() }
-            peek = w
-        }
-        peek?.appearance = BuddyTheme.now.appearance
-        model.line = line.flatMap { model.on.contains($0) ? $0 : nil }
         for p in model.on { model.load(p) }
-        fit()
-        peek?.makeKeyAndOrderFront(nil)
-        // A click anywhere else puts it away; needs no permission. Clicks in the app's own windows do not come here.
-        if clicks == nil {
-            clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in MainActor.assumeIsolated { self?.closePeek() } }
-        }
-        keepTime()
     }
-    func closePeek() {
-        if let clicks { NSEvent.removeMonitor(clicks) }
-        clicks = nil
-        peek?.orderOut(nil); keepTime()
-    }
-
-    /// As tall as what it shows.
-    private func fit(_ size: CGSize? = nil) {
-        guard let peek, let s = size ?? (peek.contentView as? ChatHost<AnyView>)?.fittingSize, s.height > 0 else { return }
-        let to = CGSize(width: PeekView.width, height: s.height.rounded(.up))
-        guard to != peek.frame.size || !peek.isVisible else { return }
-        peek.setFrame(CGRect(origin: peekSpot(to) ?? peek.frame.origin, size: to), display: true)
-    }
-
-    // MARK: Both
 
     func place() {
         if let tab, let o = spot(tab.frame.size) { tab.setFrameOrigin(o) }
-        if let peek, peek.isVisible, let o = peekSpot(peek.frame.size) { peek.setFrameOrigin(o) }
     }
     /// The look changed: drawn anew.
     func restyle() {
-        tab?.appearance = BuddyTheme.now.appearance; peek?.appearance = BuddyTheme.now.appearance
-        tab?.contentView = tabView; peek?.contentView = peekView
+        tab?.appearance = BuddyTheme.now.appearance
+        tab?.contentView = tabView
     }
-    func stop() { close(); closePeek(); tab?.close(); peek?.close(); tab = nil; peek = nil }
+    func stop() { close(); tab?.close(); tab = nil }
 
     private var tabView: NSView { ChatHost(rootView: BriefView(m: model)) }
-    private var peekView: NSView {
-        let h = ChatHost(rootView: AnyView(PeekView(m: model).onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] in self?.fit($0) }))
-        h.sizingOptions = [.intrinsicContentSize]
-        return h
-    }
-
     /// "8 phút" keeps counting while somebody looks; nothing runs otherwise.
     private func keepTime() {
         minute?.invalidate(); minute = nil
-        guard visible || peeking else { return }
+        guard visible else { return }
         minute = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.model.sync() } }
     }
 }

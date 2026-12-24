@@ -149,11 +149,11 @@ struct NewsSource: Hashable, Identifiable {
 
     /// One from each paper in turn, the same story once.
     static func mix(_ lists: [[Headline]], most: Int) -> [Headline] {
-        var out: [Headline] = [], seen = Set<String>()
+        var out: [Headline] = [], told = Told()
         for i in 0..<(lists.map(\.count).max() ?? 0) {
             for l in lists where i < l.count {
                 if out.count >= most { return out }
-                if seen.insert(Fold.words(l[i].title).joined(separator: " ")).inserted { out.append(l[i]) }
+                if told.isNew(l[i]) { out.append(l[i]) }
             }
         }
         return out
@@ -173,11 +173,28 @@ extension Follow {
     }
 }
 
+/// The stories already in a list, to tell the same one from another paper by its title: two of three words shared. Measured on
+/// 635 titles of 11 papers: "3 ca mắc MERS-CoV" told twice is caught, today's petrol price and today's dollar stay two stories.
+struct Told {
+    private var keys = Set<String>(), words: [Set<String>] = []
+    mutating func isNew(_ h: Headline) -> Bool {
+        let list = Fold.words(h.title), w = Set(list)
+        guard keys.insert(list.joined(separator: " ")).inserted else { return false }
+        // A short title says too little to compare.
+        guard w.count >= 5 else { return true }
+        if words.contains(where: { Double($0.intersection(w).count) >= 0.65 * Double($0.union(w).count) }) { return false }
+        words.append(w)
+        return true
+    }
+}
+
 /// What the news is made of: the papers that are on and the topics picked. No topic: everything.
 struct NewsChoice: Equatable {
     /// `topics`: a NewsField's own word, or what was typed.
     var sources: [NewsSource], topics: [String] = []
     static let mostTopics = 12, mostFeeds = 40, fresh = 3 * 86400.0
+    /// Headlines kept of one reading, and how many are shown before "Show more". The feeds hold them all: more costs no reading.
+    static let most = 60, counts = [5, 10, 20], usualCount = 10
 
     static func name(_ topic: String) -> String { NewsField(rawValue: topic)?.name ?? topic }
     static func icon(_ topic: String) -> String { NewsField(rawValue: topic)?.icon ?? "number" }

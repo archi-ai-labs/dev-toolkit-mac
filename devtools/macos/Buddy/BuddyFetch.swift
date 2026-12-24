@@ -32,6 +32,11 @@ import AppKit
         get { NewsChoice(sources: NewsSource.read(d.stringArray(forKey: "buddy.out.sources"), own: ownPapers), topics: d.stringArray(forKey: "buddy.out.topics") ?? []) }
         set { d.set(newValue.sources.map(\.id), forKey: "buddy.out.sources"); d.set(newValue.topics, forKey: "buddy.out.topics") }
     }
+    /// How many headlines are shown before "Show more".
+    static var count: Int {
+        get { let n = d.integer(forKey: "buddy.out.count"); return NewsChoice.counts.contains(n) ? n : NewsChoice.usualCount }
+        set { d.set(newValue, forKey: "buddy.out.count") }
+    }
     static var ownPapers: [String] {
         get { d.stringArray(forKey: "buddy.out.ownPapers") ?? [] }
         set { d.set(newValue, forKey: "buddy.out.ownPapers") }
@@ -138,7 +143,7 @@ import AppKit
         let got = jobs.compactMap { j in feeds[j.url].map { (job: j, items: $0.map { h in var h = h; if h.source.isEmpty { h.source = names[j.source] ?? "" }; return h }) } }
         if got.isEmpty, !jobs.isEmpty { return news.flatMap { $0.from == from ? $0 : nil } }
         let bad = Set(jobs.map(\.source)).subtracting(got.map(\.job.source))
-        news = News(at: now, items: from.put(got, now: now, most: 6), failed: bad, from: from)
+        news = News(at: now, items: from.put(got, now: now, most: NewsChoice.most), failed: bad, from: from)
         return news
     }
 

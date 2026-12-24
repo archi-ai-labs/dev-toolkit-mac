@@ -19,7 +19,7 @@ enum OutsidePart: String, CaseIterable {
     var told: String {
         switch self {
         case .weather: L("While on, Open-Meteo gets your city's coordinates.", "Khi bật, Open-Meteo biết toạ độ thành phố của bạn.")
-        case .news: L("Read from the papers' own sites when you look: they see which topics you read. Google News gets the topics you type.", "Đọc từ trang của các báo khi bạn xem: báo biết máy bạn đọc mục nào. Google News biết chủ đề bạn tự gõ.")
+        case .news: L("Read from the papers' own sites when you open the Brief or the chat: they see which topics you read. Google News gets the topics you type.", "Đọc từ trang của các báo khi bạn mở Bản tin hay khung chat: báo biết máy bạn đọc mục nào. Google News biết chủ đề bạn tự gõ.")
         case .follow: L("While on, Google News gets the words you follow. Links and the papers' pictures are read from their own sites.", "Khi bật, Google News biết từ bạn theo dõi. Link và ảnh của các báo thì đọc thẳng từ trang của họ.")
         }
     }
@@ -394,7 +394,7 @@ struct Follow: Codable, Equatable {
     var seen: [String] = [], latest: [Headline] = []
     /// Not looked at yet: ids of new ones.
     var fresh: [String] = []
-    static let most = 12, kept = 10
+    static let most = 12, kept = 20
 
     /// What to follow for what was typed; nil when there is nothing in it.
     static func target(_ typed: String, now: Double) -> Follow? {
@@ -478,10 +478,14 @@ struct Follow: Codable, Equatable {
 
     /// The pictures that can stand for all of it: of something new first.
     var pictures: [String] { (latest.filter { fresh.contains($0.id) } + latest.filter { !fresh.contains($0.id) }).compactMap(\.image) }
-    /// What its page shows: four, or everything that is new, and two more that have a picture.
-    func shown(_ new: Set<String>) -> [Headline] {
-        let n = max(4, latest.lastIndex { new.contains($0.id) }.map { $0 + 1 } ?? 0)
-        return Array(latest.prefix(n)) + latest.dropFirst(n).filter { $0.image != nil }.prefix(2)
+    /// What its page shows, the same story once: `first` of them at once (`count`, or everything that is new, and two more that
+    /// have a picture), the rest after "Show more". Those shown first keep their places when the rest comes.
+    func page(_ new: Set<String>, count: Int) -> (all: [Headline], first: Int) {
+        var told = Told()
+        let list = latest.filter { kind != .word || told.isNew($0) }
+        let n = max(count, list.lastIndex { new.contains($0.id) }.map { $0 + 1 } ?? 0)
+        let top = Array(list.prefix(n)) + list.dropFirst(n).filter { $0.image != nil }.prefix(2), ids = Set(top.map(\.id))
+        return (top + list.filter { !ids.contains($0.id) }, top.count)
     }
 
     /// The one meant by a name (or its address), with or without marks.
@@ -494,22 +498,12 @@ struct Follow: Codable, Equatable {
         let n = all.reduce(0) { $0 + $1.fresh.count }
         return n > 0 ? L("\(n) new", "\(n) mới") : nil
     }
-    /// All of it in one line, for the small panel beside the buddy.
+    /// All of it in one line, for the line above the chat.
     static func line(_ all: [Follow]) -> String {
         let with = all.filter { !$0.fresh.isEmpty }
         if all.isEmpty { return L("Nothing followed yet", "Chưa theo dõi gì") }
         if with.isEmpty { return L("Nothing new", "Chưa có gì mới") }
         return with.count == 1 ? L("New in \(with[0].name)", "\(with[0].name) có tin mới") : L("New in \(with.count) topics", "\(with.count) mục có tin mới")
-    }
-    /// The latest title of each, those with something new first.
-    static func tops(_ all: [Follow], most: Int) -> [(follow: Follow, top: Headline)] {
-        let rows = all.compactMap { f in (f.latest.first { f.fresh.contains($0.id) } ?? f.latest.first).map { (follow: f, top: $0) } }
-        return Array(rows.enumerated().sorted { a, b in
-            let x = !a.element.follow.fresh.isEmpty, y = !b.element.follow.fresh.isEmpty
-            if x != y { return x }
-            let s = a.element.top.at ?? 0, t = b.element.top.at ?? 0
-            return s != t ? s > t : a.offset < b.offset
-        }.map(\.element).prefix(most))
     }
     var icon: String { switch kind { case .repo: "shippingbox"; case .feed: "link"; case .word: "text.magnifyingglass" } }
     /// Offered when asked what to follow: a topic of the day, another, and a project's releases.
