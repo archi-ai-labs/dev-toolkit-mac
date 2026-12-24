@@ -1374,15 +1374,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             updateStatusImage()
         }
         let r = barReading, face = barPortrait(), dark = body["dark"] as? Bool ?? false
-        func picture(_ l: Look, _ r: StatusImage.Reading, _ dark: Bool, iconOnly: Bool = false) -> [String: Any] {
-            ["w": Double(StatusImage.make(l, r, face: face, iconOnly: iconOnly).size.width), "img": "data:image/png;base64," + (StatusImage.png(l, r, face: face, dark: dark, iconOnly: iconOnly) ?? Data()).base64EncodedString()]
+        func picture(_ l: Look, _ r: StatusImage.Reading, _ dark: Bool, iconOnly: Bool = false, scale: CGFloat = 3) -> [String: Any] {
+            ["w": Double(StatusImage.make(l, r, face: face, iconOnly: iconOnly).size.width), "img": "data:image/png;base64," + (StatusImage.png(l, r, face: face, dark: dark, scale: scale, iconOnly: iconOnly) ?? Data()).base64EncodedString()]
         }
         // A choice has to look like itself while NOW is off or nothing waits: then its picture uses made-up numbers.
         var shown = r, b = r.badge ?? NowBadge()
         if !b.live || b.weekUsed == nil { b.live = true; b.fresh = true; b.quotaText = "12%·41%"; b.weekUsed = 41 }
         if !(1...6).contains(b.waiting) { b.waiting = 3 }
         b.alertLevel = nil; shown.badge = b
-        return ["light": picture(look, r, false), "dark": picture(look, r, true), "icon": look.icon.rawValue,
+        return ["light": picture(look, r, false, scale: 4) /* shown twice as large */, "dark": picture(look, r, true), "icon": look.icon.rawValue,
                 "parts": Dictionary(uniqueKeysWithValues: look.styles.map { ($0.rawValue, $1.rawValue) }),
                 "icons": Look.Icon.allCases.map { picture(Look([:], $0), shown, dark, iconOnly: true).merging(["id": $0.rawValue]) { $1 } },
                 "pieces": Look.Part.allCases.map { p in ["id": p.rawValue, "styles": p.styles.map { picture(Look([p: $0], .none), shown, dark).merging(["id": $0.rawValue]) { $1 } }] as [String: Any] },

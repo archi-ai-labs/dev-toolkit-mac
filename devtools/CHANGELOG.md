@@ -12,9 +12,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **Personal › Menu bar: mix what the item in the macOS menu bar shows.** Pick the icon (braces, your buddy or none), then
-  for CPU and RAM, the Claude quota, the sessions waiting for you, the network and the disk: off, numbers, bars or short,
-  each on its own. Every choice is a small picture of the real thing, one press each, and the item shows at once on a light
-  and a dark menu bar. Six ready-made mixes are there to start from, with a way back to yours. It says so when the item gets
+  switch on CPU and RAM, the Claude quota, the sessions waiting for you, the network and the disk, each as numbers, bars or
+  short. Every choice is a small picture of the real thing, one press each, and the item shows at once, large on a light
+  menu bar and in its real size on a dark one. Six ready-made mixes are there to start from, with a way back to yours. It says so when the item gets
   wide enough for a MacBook's notch to hide it. *Customize Menu Bar…* in the right-click menu opens the page, in place of
   the two switches that were there; what you had hidden stays hidden.
 - **Tunnels with no port of their own.** cloudflared as a program or in a Docker container, Tailscale serve
