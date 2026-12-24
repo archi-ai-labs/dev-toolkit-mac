@@ -1177,25 +1177,19 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-d header .tgl{margin-left:auto}
 .lim-n{display:flex;align-items:baseline;gap:8px;margin:0;font:600 34px/40px var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .lim-n small{font-size:13px;font-weight:400;letter-spacing:0;color:var(--mute)}
-.lim-p{position:relative;flex:1;min-height:110px;max-height:300px;margin:12px 84px 0 0;border-bottom:1px solid var(--line);touch-action:none}
+.lim-p{position:relative;flex:1;min-height:110px;max-height:340px;margin:14px 84px 0 0;border-bottom:1px solid var(--line);touch-action:none}
 .lim-p svg{position:absolute;inset:0;width:100%;height:100%}
 .lim-p .none{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute)}
-.lim-ln{position:absolute;left:0;right:-84px;height:24px;margin-top:-12px;display:flex;align-items:center;border-radius:7px;cursor:ns-resize}
+.lim-ln{position:absolute;left:0;right:-84px;height:28px;margin-top:-14px;display:flex;align-items:center;cursor:grab}
+.lim-ln[data-held]{cursor:grabbing}.lim-ln:is(:hover,[data-held])::before{border-top-width:3px}
 .lim-ln::before{content:"";flex:1;border-top:2px solid var(--c)}
-.lim-ln span{box-sizing:border-box;width:84px;height:22px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:7px;background:var(--c);color:var(--lim-on);font-size:12px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lim-ln span{position:relative;z-index:1;box-sizing:border-box;width:84px;height:28px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:7px;background:var(--c);color:var(--lim-on);font-size:12px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lim-ln span::before{content:"";width:7px;height:4px;box-sizing:content-box;border:solid currentColor;border-width:1px 0;opacity:.8}
 .lim-gh{position:absolute;left:0;right:0;border-top:2px dashed var(--c);pointer-events:none}
+.lim-ax+.lim-fs{margin-top:16px}
 .lim-ax{display:flex;justify-content:space-between;margin:4px 84px 0 0;font-size:12px;color:var(--mute)}
-.lim-t{position:relative;flex:none;height:32px;margin:6px 84px 0 0;touch-action:none}
-.lim-t i{position:absolute;top:13px;height:6px;background:var(--c)}
-.lim-t i:nth-child(1){border-radius:3px 0 0 3px}.lim-t i:nth-child(3){border-radius:0 3px 3px 0}
-.lim-t [data-z=ok]{--c:color-mix(in srgb,var(--ok) 55%,transparent)}.lim-t [data-z=warn]{--c:var(--warn)}.lim-t [data-z=bad]{--c:var(--bad)}
-.lim-t b{position:absolute;top:8px;width:3px;height:16px;margin-left:-1.500px;border-radius:2px;background:var(--ink);pointer-events:none}
-.lim-hd{position:absolute;top:0;width:32px;height:32px;margin-left:-16px;border-radius:50%;cursor:ew-resize}
-.lim-hd::after{content:"";position:absolute;inset:6px;border-radius:50%;box-sizing:border-box;border:4px solid var(--c);background:var(--lim-on);transition:transform var(--dur-xs) var(--ease-std)}
-.lim-hd:hover::after,.lim-hd[data-held]::after{transform:scale(1.150)}
-:is(.lim-ln,.lim-hd):focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.lim-dim{opacity:.45}.lim-dim :is(.lim-ln,.lim-hd){pointer-events:none}
+.lim-ln:focus-visible{outline:none}.lim-ln:focus-visible span{outline:2px solid var(--acc);outline-offset:2px}
+.lim-dim{opacity:.45}.lim-dim .lim-ln{pointer-events:none}
 .lim-fs{flex:none;display:flex;align-items:flex-end;gap:20px;margin-top:8px}
 .lim-fs label{display:grid;gap:4px;font-size:12px;color:var(--mute)}
 .lim-fs label>span:first-child{display:flex;align-items:center;gap:6px}
@@ -5367,18 +5361,15 @@ function limDetail() {
   // Bars start at 0. A measure that lives far from 0 is a line instead.
   const marks = lo > 0 ? `<polyline points="${slots.map((v, i) => v == null ? '' : `${((i + .5) * W).toFixed(1)},${(100 - at(v)).toFixed(1)}`).filter(Boolean).join(' ')}" fill="none" stroke="var(--ok)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
     : slots.map((v, i) => v == null ? '' : `<rect x="${(i * W + .4).toFixed(2)}" y="${(100 - Math.max(1, at(v))).toFixed(1)}" width="${(W - .8).toFixed(2)}" height="${Math.max(1, at(v)).toFixed(1)}" style="fill:${color(limLevel(m, v))}"/>`).join('');
-  const slide = (k, cls, axis) => `role="slider" tabindex="${m.on ? 0 : -1}" class="${cls}" data-k="${k}" data-drag="${axis}" data-f="${axis}-${k}" aria-label="${limName(m)}, ${limLv(k)}" aria-orientation="${axis === 'y' ? 'vertical' : 'horizontal'}" aria-valuemin="${m.min}" aria-valuemax="${m.max}" aria-valuenow="${m[k]}" aria-valuetext="${limVal(m, m[k])}"${m.on ? '' : ' aria-disabled="true"'}`;
-  const [a, b] = [at(m.lower ? m.bad : m.warn), at(m.lower ? m.warn : m.bad)], z = m.lower ? ['bad', 'warn', 'ok'] : ['ok', 'warn', 'bad'];
+  const slide = k => `role="slider" tabindex="${m.on ? 0 : -1}" class="lim-ln" data-k="${k}" data-drag data-f="y-${k}" aria-label="${limName(m)}, ${limLv(k)}" aria-orientation="vertical" aria-valuemin="${m.min}" aria-valuemax="${m.max}" aria-valuenow="${m[k]}" aria-valuetext="${limVal(m, m[k])}"${m.on ? '' : ' aria-disabled="true"'}`;
   const n = m.days.length, nW = limDays(m, m.warn), nB = limDays(m, m.bad), moved = m.warn !== m.warn0 || m.bad !== m.bad0;
   const field = k => `<label><span>${limMk(k)}${limLv(k)}</span><span class="lim-f"${LIM.err?.k === k ? ' data-err' : ''}><input inputmode="decimal" autocomplete="off" data-k="${k}" data-f="n-${k}" value="${esc(LIM.err?.k === k ? LIM.err.text : String(m[k]).replace('.', LANG === 'vi' ? ',' : '.'))}" aria-label="${limName(m)}, ${limLv(k)}"${LIM.err?.k === k ? ' aria-invalid="true" aria-describedby="limErr"' : ''}${m.on ? '' : ' disabled'}><span>${limUnit(m)}</span></span></label>`;
   return `<header><h2>${limName(m)}</h2>${moved ? `<button type="button" class="lim-ic" data-lim-act="default" data-id="${m.id}" data-f="default-${m.id}" title="${L('Back to', 'Về mặc định')} ${limShort(m, m.warn0)} / ${limShort(m, m.bad0)}" aria-label="${L('Back to the default', 'Về mặc định')}: ${limShort(m, m.warn0)} / ${limShort(m, m.bad0)}">${limIc('undo')}</button>` : ''}<button type="button" class="tgl" role="switch" aria-checked="${m.on}" data-lim-act="switch" data-id="${m.id}" data-f="switch" aria-label="${L('Warn about', 'Cảnh báo')}: ${limName(m)}"></button></header>
     <p class="lim-n">${m.now == null ? '–' : hlN(m.now) + (limUnit(m)[0] === '%' ? '' : ' ') + limUnit(m)}<small>${L('now', 'hiện tại')}</small></p>
     <div class="lim-p${m.on ? '' : ' lim-dim'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L(`The worst of each day, ${n} days`, `Mức xấu nhất mỗi ngày, ${n} ngày`)}">${marks}</svg>${n ? '' : `<p class="none">${L('No full day of readings yet', 'Chưa có ngày nào đủ số đo')}</p>`}
       ${s ? ['warn', 'bad'].map(k => `<div class="lim-gh" data-k="${k}" style="bottom:${at(s[k])}%"></div>`).join('') : ''}
-      ${['bad', 'warn'].map(k => `<div ${slide(k, 'lim-ln', 'y')} data-at="${100 - at(m[k])}" style="top:${100 - at(m[k])}%"><span>${limShort(m, m[k])}</span></div>`).join('')}</div>
+      ${['bad', 'warn'].map(k => `<div ${slide(k)} data-at="${100 - at(m[k])}" style="top:${100 - at(m[k])}%"><span>${limShort(m, m[k])}</span></div>`).join('')}</div>
     <div class="lim-ax"><span>${L('30 days ago', '30 ngày trước')}</span><span>${L('Today', 'Hôm nay')}</span></div>
-    <div class="lim-t${m.on ? '' : ' lim-dim'}"><i data-z="${z[0]}" style="left:0;width:${a}%"></i><i data-z="${z[1]}" style="left:${a}%;width:${b - a}%"></i><i data-z="${z[2]}" style="left:${b}%;width:${100 - b}%"></i>${m.now == null ? '' : `<b style="left:${at(m.now)}%" title="${L('Now', 'Hiện tại')}: ${limVal(m, m.now)}"></b>`}
-      ${['warn', 'bad'].map(k => `<div ${slide(k, 'lim-hd', 'x')} style="left:${at(m[k])}%"></div>`).join('')}</div>
     <div class="lim-fs">${field('warn')}${field('bad')}<p>${!m.on ? L('No warnings for this', 'Không cảnh báo mục này') : !n ? '' : L(`With these limits: <b>${nW} of ${n} days</b>${nB ? `, ${nB} serious` : ''}`, `Với mức này: báo <b>${nW}/${n} ngày</b>${nB ? `, ${nB} ngày nghiêm trọng` : ''}`)}</p></div>
     ${LIM.err ? `<p class="lim-e" id="limErr" role="alert">${LIM.err.why}</p>` : ''}
     ${s ? `<div class="lim-s">${limIc('spark')}<p><b>${limShort(m, s.warn)} ${L('and', 'và')} ${limShort(m, s.bad)}</b> · ${L(`warns ${limDays(m, s.warn)} of ${n} days`, `báo ${limDays(m, s.warn)}/${n} ngày`)}<small>${limWhy(m)}</small></p>${limBtn('skip', L('Dismiss', 'Bỏ'), { id: m.id })}${limBtn('use', L('Use', 'Dùng'), { id: m.id })}</div>`
@@ -5393,7 +5384,7 @@ function limPaint() {
   // Two close limits: their tags step apart, the lines stay where they are.
   const p = box.querySelector('.lim-p');
   if (p) {
-    const [t1, t2] = [...p.querySelectorAll('.lim-ln')].sort((x, y) => x.dataset.at - y.dataset.at), gap = (t2.dataset.at - t1.dataset.at) / 100 * p.clientHeight, off = Math.max(0, (24 - gap) / 2);
+    const [t1, t2] = [...p.querySelectorAll('.lim-ln')].sort((x, y) => x.dataset.at - y.dataset.at), gap = (t2.dataset.at - t1.dataset.at) / 100 * p.clientHeight, off = Math.max(0, (30 - gap) / 2);
     if (off) { t1.lastElementChild.style.transform = `translateY(${-off}px)`; t2.lastElementChild.style.transform = `translateY(${off}px)` }
   }
   if (f) limFocus(f);
@@ -5479,20 +5470,19 @@ $('#hlLim').addEventListener('change', e => {
 let limKeyWas = null, limKeyT = 0;
 $('#hlLim').addEventListener('keydown', e => {
   const t = e.target, k = t.dataset.k, d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
-  if (!k || !d || !(t.dataset.drag || /Up|Down/.test(e.key))) return;
+  if (!k || !d || !('drag' in t.dataset || /Up|Down/.test(e.key))) return;
   const m = limBy(LIM.m), v = limMove(m, k, m[k] + d * m.step); e.preventDefault(); if (!m.on || v === m[k]) return;
   limKeyWas ??= limState(); m[k] = v; LIM.err = null; limPaint();
   // A held key is one change, saved when it rests.
   clearTimeout(limKeyT); limKeyT = setTimeout(() => { const was = limKeyWas; limKeyWas = null; limSave(was, `${limName(m)}: ${limLv(k).toLowerCase()} ${limShort(m, m[k])}`) }, 500);
 });
 $('#hlLim').addEventListener('pointerdown', e => {
-  const m = limBy(LIM.m), y = !!e.target.closest('.lim-p'), track = e.target.closest('.lim-p,.lim-t');
-  if (!track || !m?.on || e.button) return;
-  const r = track.getBoundingClientRect(), [lo, hi] = limScale(m, limSug(m)), val = p => lo + (hi - lo) * (y ? 1 - (p.clientY - r.top) / r.height : (p.clientX - r.left) / r.width);
-  // On the bar a press anywhere takes the nearer dot there; on the chart only the lines are held.
-  let h = e.target.closest('[data-drag]'); if (!h && y) return;
-  const at = val(e), k = h && !(!y && Math.abs(m.warn - m.bad) / (hi - lo) * r.width < 32) ? h.dataset.k : Math.abs(at - m.warn) <= Math.abs(at - m.bad) ? 'warn' : 'bad';
-  e.preventDefault(); const was = limState(), from = m[k], f = `${y ? 'y' : 'x'}-${k}`, grab = h ? at - from : 0;
+  const m = limBy(LIM.m), h = e.target.closest('.lim-ln');
+  if (!h || !m?.on || e.button) return;
+  const r = h.parentElement.getBoundingClientRect(), [lo, hi] = limScale(m, limSug(m)), val = p => lo + (hi - lo) * (1 - (p.clientY - r.top) / r.height);
+  // A tag moves its own limit. Between two close lines, the nearer one moves.
+  const at = val(e), k = e.target !== h ? h.dataset.k : Math.abs(at - m.warn) <= Math.abs(at - m.bad) ? 'warn' : 'bad';
+  e.preventDefault(); const was = limState(), from = m[k], f = 'y-' + k, grab = at - from;
   LIM.frozen = [lo, hi]; LIM.err = null; limFocus(f);
   const move = p => { const v = limMove(m, k, val(p) - grab); if (v !== m[k]) { m[k] = v; limPaint() } $(`#hlLim [data-f="${f}"]`)?.setAttribute('data-held', '') };
   const end = () => { for (const [n, fn] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) removeEventListener(n, fn); LIM.frozen = null; m[k] === from ? limPaint() : limSave(was, `${limName(m)}: ${limLv(k).toLowerCase()} ${limShort(m, m[k])}`) };

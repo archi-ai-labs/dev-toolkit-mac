@@ -12,7 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **Set your own warning limits in Health.** *Limits* on the Health page shows each measure over its last 30 days, with two
-  limits: needs attention, and serious. Drag the lines on the chart or the dots on the bar, or type the numbers, and see at
+  limits: needs attention, and serious. Drag the yellow and red markers on the chart, or type the numbers, and see at
   once on how many days they would have warned. Every measure can be switched off or put back to its default, and every
   change can be undone. The limits are the ones in `mac-health.json`, so notifications, the buddy, `mac-health` and the
   System page (swap, battery temperature and capacity) follow them. A failing SSD and a battery that needs service always
