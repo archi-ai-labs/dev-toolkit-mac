@@ -34,7 +34,9 @@ import Vision
         company.onReading = { [weak self] in self?.read($0) }
         view.onPet = { [weak self] in self?.petted() }
         view.onDrop = { [weak self] in self?.dropped($0) }
-        view.onScene = { [weak self] on in self?.company?.scene(on); if !on { self?.sceneWatch?.invalidate(); self?.sceneWatch = nil; self?.onSceneOver() } }
+        view.onScene = { [weak self] on in self?.company?.scene(on); if !on { self?.sceneWatch?.invalidate(); self?.sceneWatch = nil; self?.sceneOver = ProcessInfo.processInfo.systemUptime; self?.onSceneOver() } }
+        view.maySurprise = { [weak self] in self?.surpriseSide() }
+        view.surprise = { [weak self] in self?.surprise() }
         plan.started(now: now)
         // A reminder due while the Mac slept is said when it wakes.
         woke = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -379,7 +381,7 @@ import Vision
     // MARK: Holiday scenes (BuddyHoliday)
 
     private var plan = BuddySettings.holidayPlan
-    private var sceneWatch: Timer?
+    private var sceneWatch: Timer?, sceneOver = -Double.infinity
 
     /// Looked at every half minute with the work clock, so nothing runs between scenes: plays the day's next scene when it is
     /// due and nothing else is going on; else it waits for a better moment.
@@ -389,12 +391,26 @@ import Vision
         let scene = plan.due(HolidaySeason.on(d), day: c.ordinality(of: .day, in: .era, for: d) ?? 0, hour: c.component(.hour, from: d), now: now, pick: .random(in: 0...1))
         defer { if plan != was { BuddySettings.holidayPlan = plan } }
         guard let scene, stepper == nil, view.canPlay(asked: false), free() else { return }
-        if start(scene, asked: false) { plan.played(now: now, pick: .random(in: 0...1)) }
+        if start(scene, asked: false) { plan.played(scene, now: now, pick: .random(in: 0...1)) }
     }
 
     /// Nobody else is looking, the front window does not fill the screen, and nothing of the buddy's is open.
     private func free() -> Bool { allowed(.holiday) != nil && undisturbed() }
     private func undisturbed() -> Bool { !occupied() && !WorkMode.shared.isRemote && !Self.fullScreen(on: panel?.screen) }
+
+    /// The pointer rests on the buddy on a holiday: the side its scene would play on, or nil. At any level and hour, but not
+    /// while you type, present, focus or have asked for quiet, nor right after another scene.
+    private func surpriseSide() -> CGFloat? {
+        guard BuddySettings.holidays, HolidaySeason.on(Date()) != nil, let view, let panel, let company, stepper == nil, view.canPlay(asked: true),
+              ProcessInfo.processInfo.systemUptime - sceneOver >= HolidayVisit.pause, company.snoozedUntil == nil, company.focusUntil == nil else { return nil }
+        let m = company.moment()
+        guard !m.presenting, !m.typing, !m.busy, undisturbed() else { return nil }
+        return HolidayRoom.around(panel.frame, area: panel.screen?.visibleFrame ?? panel.frame, avoid: company.stripFrame, zoom: view.zoom).side
+    }
+    private func surprise() {
+        guard let day = HolidaySeason.on(Date()), let scene = plan.turn(day), start(scene, asked: true, disturbs: false) else { return }
+        plan.asked(scene, now: now); BuddySettings.holidayPlan = plan
+    }
 
     /// A scene is over, or was cut short.
     var onSceneOver: () -> Void = {}
@@ -407,7 +423,9 @@ import Vision
         stopWalk()
         if perchedAt != nil { comeHome() }
         defer { BuddySettings.holidayPlan = plan }
-        return start(scene, asked: true, room: room) ? .playing : .notNow
+        guard start(scene, asked: true, room: room) else { return .notNow }
+        plan.asked(scene, now: now)
+        return .playing
     }
 
     private func which(_ scene: HolidayScene) -> Int {
@@ -418,14 +436,15 @@ import Vision
         }
     }
 
-    private func start(_ scene: HolidayScene, asked: Bool, room: HolidayRoom? = nil) -> Bool {
+    private func start(_ scene: HolidayScene, asked: Bool, room: HolidayRoom? = nil, disturbs: Bool? = nil) -> Bool {
+        let polite = !(disturbs ?? asked)   // ends when something else fills the screen
         guard let view, view.canPlay(asked: asked) else { return false }
         guard view.play(scene, gift: which(scene), avoid: company?.stripFrame, room: room, asked: asked) else { return false }
         let open = occupied()   // the chat it was asked in may stay
         // Slides, a call or a full screen window that comes up meanwhile ends it.
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated {
             guard let self else { return }
-            if (!open && self.occupied()) || self.company?.moment().presenting == true || (!asked && !self.undisturbed()) { self.view?.endScene() }
+            if (!open && self.occupied()) || self.company?.moment().presenting == true || (polite && !self.undisturbed()) { self.view?.endScene() }
         } }
         t.tolerance = 0.2
         RunLoop.main.add(t, forMode: .common)

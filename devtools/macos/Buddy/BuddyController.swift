@@ -2250,7 +2250,7 @@ final class SavedMemory: AgentMemory {
                 MenuSection(id: "energy.perch", entries: [
                     toggle("perch", L("Sit on the front window", "Ngồi trên cửa sổ đang dùng"), BuddySettings.perch, icon: "macwindow", enabled: BuddySettings.energy == .lively) { $0.set(perch: !BuddySettings.perch) },
                     { var e = toggle("holidays", L("Holiday hats and scenes", "Mũ và cảnh ngày lễ"), BuddySettings.holidays, icon: "gift", more: .holidays) { $0.set(holidays: !BuddySettings.holidays) }
-                      e.hint = L("Now and then on a holiday, at Balanced and Lively; the arrow plays one now", "Thỉnh thoảng trong dịp lễ, ở mức Vừa phải và Năng nổ; mũi tên để xem thử"); return e }(),
+                      e.hint = L("On a holiday, rest the pointer on me; the arrow plays one any day", "Dịp lễ, để yên chuột trên mình là diễn; mũi tên để xem thử"); return e }(),
                 ]),
                 MenuSection(id: "energy.quiet", title: L("Quiet", "Im lặng"), entries: company?.snoozedUntil != nil
                     ? [action("energy.wake", L("Speak again", "Nói lại"), icon: "speaker.wave.2") { $0.snooze(until: nil) }]
@@ -2269,8 +2269,8 @@ final class SavedMemory: AgentMemory {
                     let a = c.play(s, wait: 0)
                     if a == .presenting || a == .notNow { c.company?.say(L("Not just now", "Lúc này chưa diễn được"), a.words) }
                 }
-            }, note: L("By themselves they come a few times a day, only on the holiday, and never while you type, present or focus.",
-                       "Tới dịp lễ, mỗi ngày tự diễn vài lần; không diễn khi bạn đang gõ, trình chiếu hay tập trung."))]
+            }, note: L("On a holiday, rest the pointer on me for a second. They also come by themselves a few times a day, never while you type, present or focus.",
+                       "Dịp lễ, để yên chuột trên mình một giây là diễn. Mỗi ngày mình cũng tự diễn vài lần, trừ lúc bạn đang gõ, trình chiếu hay tập trung."))]
         case .quiet:
             return [MenuSection(id: "quiet.lengths", entries: BuddySettings.quietLengths.map { m in
                 pick("quiet.\(m)", BuddySettings.quietName(m), m == BuddySettings.quietMinutes) { BuddySettings.quietMinutes = m; $0.snooze(until: BuddySettings.quietEnd(m)) }

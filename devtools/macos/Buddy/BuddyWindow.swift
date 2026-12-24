@@ -92,6 +92,16 @@ final class BuddyView: NSView {
     private var stage: HolidayStage?
     /// A scene began or ended. BuddyLife watches the moment, and the strip of numbers makes room.
     var onScene: (Bool) -> Void = { _ in }
+    /// The pointer rests on it: which side a scene would play on, or nil when none may; and then, play it.
+    var maySurprise: () -> CGFloat? = { nil }
+    var surprise: () -> Void = {}
+    private var visit = HolidayVisit()
+    /// A scene is about to begin: it looks curious, toward where the scene will be.
+    private var peeking: CGFloat? { didSet { if peeking != oldValue { settled = nil } } }
+    /// The pointer is on its figure, with no button down.
+    private func pointed(_ at: CGPoint, _ f: CGRect) -> Bool {
+        NSEvent.pressedMouseButtons == 0 && art.covers(CGPoint(x: (at.x - f.minX - tuck) / zoom, y: (at.y - f.minY) / zoom))
+    }
     var staging: Bool { stage != nil }
     /// Nothing else going on: awake, on its feet, at its place. `asked`: you pressed the button, so asleep or following the
     /// Mac's mood does not matter.
@@ -358,6 +368,7 @@ final class BuddyView: NSView {
         if doze != dozing { dozing = doze; settled = nil; if doze { pop(.snore) } else if art.emote == .snore { art.fadeEmote() } }
         if at != cursor {
             cursor = at
+            visit.move(at, inside: window.frame.contains(at), at: now)
             // Round and round it: dizzy. Not while it is held, busy, or kept quiet.
             if !held, flight == nil, dash == nil, antics.phase == .calm, !quiet, !focused, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                 let f = window.frame
@@ -373,6 +384,7 @@ final class BuddyView: NSView {
             // Over the top half of the window, not while carried.
             let head = CGRect(x: origin.x, y: origin.y + self.middle.y, width: window.frame.width, height: window.frame.height - self.middle.y)
             if !held, pets.move(x: at.x, t: now, overHead: head.contains(at)) {
+                visit.spend()
                 // Stroked again and again: shy, then giggling, then a sneeze.
                 let b = antics.phase
                 touch()
@@ -385,6 +397,11 @@ final class BuddyView: NSView {
                 if antics.phase != b { entered(antics.phase, from: b) }
                 onPet()
             }
+        }
+        switch visit.step(now, ready: { pointed(at, window.frame) && drawn != .sleepy && { peeking = maySurprise(); return peeking != nil }() }) {
+        case .play: peeking = nil; surprise()
+        case .hint: wake(); pop(.sparkle)
+        case .none: if !visit.hinting, peeking != nil { peeking = nil; if art.emote == .sparkle { art.fadeEmote() } }
         }
         if let s = stage {
             // Anything of its own comes first; else the scene moves on.
@@ -404,7 +421,7 @@ final class BuddyView: NSView {
         let lonely = mopes && !quiet && Lonely.now(touched: touchedAt, now: now, awake: now - movedAt < IdleMood.sleepAfter)
         let idle: Mood = ledge ? .hanging : lonely ? .lonely : IdleMood.pick(distance: hypot(at.x - middle.x, at.y - middle.y), stillFor: now - movedAt, quiet: quiet)
         let calmMood: Mood = antics.mood ?? routine ?? flash?.mood ?? mood ?? (focused ? .reading : idle)
-        var shown: Mood = held ? (dozing ? .dozing : .carried) : flight != nil ? .carried : walking != nil ? .walking : chatting ? mood! : stage?.frame.mood ?? calmMood
+        var shown: Mood = held ? (dozing ? .dozing : .carried) : flight != nil ? .carried : walking != nil ? .walking : chatting ? mood! : stage?.frame.mood ?? (peeking != nil ? .curious : calmMood)
 
         if shown == .thinking { shown = ThinkingScene.pick(after: now - moodAt, turn: max(0, questions)) }
         if shown != drawn {
@@ -434,7 +451,7 @@ final class BuddyView: NSView {
         params.taken = taken
         let k = Gaze.share(dt: dt, time: 0.07)
         let gaze = look.character.eyes.map(BuddyArt.place).enumerated().map { i, eye in
-            let target = if let s = stage { s.frame.look } else { switch shown {
+            let target = if let s = stage { s.frame.look } else if let peeking, shown == .curious { CGVector(dx: 7 * peeking, dy: 4) } else { switch shown {
             case .thinking: CGVector(dx: 4, dy: 7)   // looks up while it thinks
             case .scratching: CGVector(dx: -4, dy: 6)
             case .reading: calm ? CGVector(dx: 0, dy: -6) : Beat.line(acting)
@@ -511,7 +528,7 @@ final class BuddyView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
-        endScene()
+        endScene(); visit.spend()
         let from = NSEvent.mouseLocation, origin = home ?? window.frame.origin
         var moved = false, releasedAt = event.timestamp
         sense.reset(); sense.add(from, at: event.timestamp)
@@ -573,11 +590,11 @@ final class BuddyView: NSView {
         default: break
         }
     }
-    override func rightMouseDown(with event: NSEvent) { onMenu(event) }
+    override func rightMouseDown(with event: NSEvent) { visit.spend(); onMenu(event) }
 
     // MARK: Dropped on it
 
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { endScene(); react(.curious, for: 1.5); pop(.question); return .copy }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { endScene(); visit.spend(); react(.curious, for: 1.5); pop(.question); return .copy }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let took = take(sender.draggingPasteboard)

@@ -186,7 +186,7 @@ At every level it comes when you asked for it: a reminder you set, the end of a 
 - **What you copy:** a JWT, a timestamp, JSON, Base64 and the like get a small sign you can click to decode; an error log gets **Ask the chat**. It never shows what you copied, and it says nothing while Dev Buddy is in front.
 - **Drop something on it:** text to decode, translate or ask about; a picture to read its text (on this Mac, with Vision); a file to get its SHA-256.
 - **Rub its head** back and forth with the pointer and it is happy.
-- **Holiday scenes:** at Christmas, New Year, Tết and Mid-Autumn it plays a short scene now and then. To see one any day, wish it a merry Christmas or a happy new year in the chat, or type `/scene`. This is answered on your Mac, without the AI. The switch is **How lively › Holiday hats and scenes**.
+- **Holiday scenes:** at Christmas, New Year, Tết and Mid-Autumn rest the pointer on the buddy for a second and it plays a short scene, another one each time you come back. It also plays one by itself now and then. On other days, press the arrow beside the switch, **How lively › Holiday hats and scenes**.
 
 What the chat knows, each part with its own control in **Settings › Experimental**:
 

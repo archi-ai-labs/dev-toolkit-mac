@@ -2106,7 +2106,7 @@ do {
         var p = HolidayPlan(), at: [Double] = [], played: [HolidayScene] = []
         let start = 7 * 3600.0
         for t in stride(from: start, to: 86_400, by: 30) {
-            if let s = p.due(.christmas, day: 1, hour: Int(t / 3600), now: t, pick: pick) { p.played(now: t, pick: pick); at.append(t); played.append(s) }
+            if let s = p.due(.christmas, day: 1, hour: Int(t / 3600), now: t, pick: pick) { p.played(s, now: t, pick: pick); at.append(t); played.append(s) }
         }
         check(at.count == HolidayPlan.most && at[0] - start >= 120 && at[0] - start <= 330, "cảnh đầu vài phút sau khi dậy, cả ngày tối đa 4: \(at)")
         check(zip(at, at.dropFirst()).allSatisfy { $1 - $0 >= 7200 } && at.last! < 23 * 3600, "hai cảnh cách nhau ít nhất hai giờ, không diễn khuya")
@@ -2119,7 +2119,7 @@ do {
     _ = p.due(.christmas, day: 1, hour: 12, now: 0, pick: 0)
     // Blocked for hours, it plays once, not once for each it missed.
     check(p.due(.christmas, day: 1, hour: 17, now: 18_000, pick: 0) == .gift, "bị chặn lâu thì vẫn chờ")
-    p.played(now: 18_000, pick: 0)
+    p.played(.gift, now: 18_000, pick: 0)
     check(p.due(.christmas, day: 1, hour: 17, now: 18_030, pick: 0) == nil, "không diễn bù dồn dập")
     var back = try! JSONDecoder().decode(HolidayPlan.self, from: JSONEncoder().encode(p))
     check(back == p, "nhịp giữ qua lần mở lại")
@@ -2137,6 +2137,57 @@ do {
     check(hush.verdict(.holiday, calm) == .later && focus.verdict(.holiday, calm) == .later, "im lặng hay tập trung: không diễn")
     var still = calm; still.reduceMotion = true
     check(b.verdict(.holiday, still) == .now(.face), "Giảm chuyển động: vẫn có, là một hình đứng yên")
+
+    // The pointer resting on it.
+    typealias V = HolidayVisit
+    /// Feeds a path at 30 steps a second; `path` gives the pointer and whether it is over the buddy. What happened, and when.
+    func visit(_ seconds: Double, _ v: inout V, from t0: Double = 0, ready: @escaping (Double) -> Bool = { _ in true }, _ path: (Double) -> (CGPoint, Bool)) -> [(V.Step, Double)] {
+        var out: [(V.Step, Double)] = [], was: CGPoint?
+        for i in 0..<Int(seconds * 30) {
+            let t = t0 + Double(i) / 30, (p, on) = path(t)
+            if p != was { v.move(p, inside: on, at: t); was = p }
+            let s = v.step(t) { ready(t) }
+            if s != .none { out.append((s, t)) }
+        }
+        return out
+    }
+    let off = CGPoint(x: 0, y: 0), on = CGPoint(x: 100, y: 50)
+    var v = V(); var r = visit(20, &v) { $0 < 1 ? (off, false) : (on, true) }
+    check(r.map(\.0) == [.hint, .play] && abs(r[0].1 - 1.5) < 0.1 && abs(r[1].1 - 2.2) < 0.1, "để yên chuột: gợi ý sau nửa giây, diễn sau 1,2 giây, chỉ một lần: \(r)")
+    r = visit(5, &v, from: 20) { $0 < 21 ? (off, false) : (on, true) }
+    check(r.map(\.0) == [.hint, .play], "rời ra rồi trỏ lại thì diễn tiếp")
+    v = V(); r = visit(5, &v) { t in (CGPoint(x: t * 300, y: 50), (300...460).contains(t * 300)) }
+    check(r.isEmpty, "lướt ngang thì không")
+    v = V(); r = visit(5, &v) { t in t < 0.5 ? (off, false) : (CGPoint(x: 100 + 30 * sin(t * 6), y: 50), true) }
+    check(!r.contains { $0.0 == .play }, "xoa đầu qua lại thì không")
+    v = V(); r = visit(5, &v) { t in t < 0.5 ? (off, false) : (CGPoint(x: 100 + (Int(t * 10) % 2 == 0 ? 0 : 2), y: 50), true) }
+    check(r.map(\.0) == [.hint, .play], "tay run nhẹ vẫn là để yên")
+    v = V(); r = visit(10, &v) { _ in (on, true) }
+    check(r.isEmpty, "chuột nằm sẵn ở đó từ trước thì không")
+    v = V(); r = visit(2, &v) { $0 < 0.5 ? (off, false) : (on, true) }; v = V(); _ = visit(1.4, &v) { $0 < 0.5 ? (off, false) : (on, true) }
+    check(v.hinting, "đang gợi ý"); v.spend()
+    check(!v.hinting && visit(5, &v, from: 1.4) { _ in (on, true) }.isEmpty, "bấm hay vuốt thì lượt này thôi")
+    v = V(); _ = visit(1.4, &v) { $0 < 0.5 ? (off, false) : (on, true) }; v.move(off, inside: false, at: 1.5)
+    check(!v.hinting, "rời ra giữa chừng: thôi gợi ý")
+    var askedAt = 0
+    v = V(); r = visit(60, &v, ready: { _ in askedAt += 1; return false }) { $0 < 0.5 ? (off, false) : (on, true) }
+    check(r.isEmpty && askedAt > 3 && askedAt < 20, "bị chặn thì chỉ hỏi lại vài lần rồi thôi: \(askedAt)")
+    v = V(); r = visit(60, &v, ready: { $0 > 30 }) { $0 < 0.5 ? (off, false) : (on, true) }
+    check(r.isEmpty, "chuột bỏ quên trong lúc gõ: gõ xong cũng không diễn")
+    v = V(); r = visit(5, &v, ready: { $0 > 2 }) { $0 < 0.5 ? (off, false) : (on, true) }
+    check(r.map(\.0) == [.hint, .play], "vừa gõ xong thì đợi một chút rồi diễn")
+    v = V(); r = visit(5, &v, ready: { $0 < 1.2 }) { $0 < 0.5 ? (off, false) : (on, true) }
+    check(!r.contains { $0.0 == .play }, "bị chặn giữa lúc gợi ý thì không diễn")
+    var idle = V(), called = 0; for i in 0..<3000 { _ = idle.step(Double(i) / 30) { called += 1; return true } }
+    check(called == 0, "chuột ở nơi khác: không hỏi gì cả")
+
+    // Pointed at, the scenes take turns, do not count, and hold back the next one that comes by itself.
+    var h = HolidayPlan(); _ = h.due(.christmas, day: 1, hour: 9, now: 0, pick: 0)
+    var seen: [HolidayScene] = []
+    for i in 0..<4 { let s = h.turn(.christmas)!; seen.append(s); h.asked(s, now: Double(i) * 20) }
+    check(seen == [.gift, .snow, .gift, .snow] && h.shown == 0, "trỏ nhiều lần: cảnh thay phiên, không tính vào bốn lần")
+    check(h.due(.christmas, day: 1, hour: 9, now: 1000, pick: 0) == nil && h.due(.christmas, day: 1, hour: 10, now: 1900, pick: 0) == .gift, "vừa trỏ xem xong thì nửa giờ sau mới tự diễn")
+    check(BuddyDay.allCases.allSatisfy { HolidayPlan().turn($0) != nil }, "ngày lễ nào trỏ vào cũng có cảnh")
 
     // Asked for by a greeting: the whole message, with marks or without, on any day.
     func said(_ s: String, _ d: BuddyDay? = nil) -> BuddyRoute? { BuddyRouter.route(s, offline: false, day: d) }

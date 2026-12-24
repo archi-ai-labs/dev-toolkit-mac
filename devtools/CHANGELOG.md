@@ -11,6 +11,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Rest the pointer on the buddy on a holiday, and its scene plays.** No click, no typing: it looks curious for a moment,
+  then opens a present, or whatever the day brings, another one each time you come back. Passing over it, clicking,
+  dragging and rubbing its head do what they always did. Not while you type, present, focus or have the chat open.
 - **The buddy celebrates Christmas.** Now and then from 20 to 26 December a present drops in beside it: it shakes the box,
   pulls the bow undone, and holds up what was inside, one of five things in turn. In between it puts the star on a small
   tree in the snow. The first comes a few minutes after the start of the day, then hours apart, four a day at most, ten
@@ -23,10 +26,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   drift down, and the buddy holds out a red envelope for you.
 - **And Mid-Autumn.** The full moon comes up out of the clouds over a plate of mooncakes, and the buddy lights a star
   lantern, red, yellow or green in turn.
-- **Ask for a holiday scene.** Wish the buddy a merry Christmas, a happy new year, a happy Tết or Mid-Autumn in the chat, or
-  say "open the present" or "lì xì", and it plays, any day of the year. `/scene` lists all five. The chat moves along a
-  little to make room, or closes when there is none. It is answered on this Mac, without the AI, and only when the message
-  is the greeting itself. Not while you present or are on a call.
+- **Greetings play them too**, on any day of the year: wish it a merry Christmas, a happy new year, a happy Tết or
+  Mid-Autumn in the chat, or type `/scene`. Answered on this Mac, without the AI.
 - **System and Health name the apps behind a busy CPU or GPU**: the ones using the most over the last seconds, with the
   time written beside them. Press the CPU or GPU number on System for its card; Health has both lists. CPU is a share of
   the whole Mac. It is measured only while one of these pages is open.

@@ -5,7 +5,7 @@ import Foundation
 // No AppKit, no clock, no screen. Drawn by BuddyHolidayArt, put on the screen by BuddyHolidayStage. Tested in Tests/Buddy.
 
 /// A short scene the buddy plays now and then on a holiday.
-enum HolidayScene: String, CaseIterable {
+enum HolidayScene: String, CaseIterable, Codable {
     /// Christmas: a present to open; a small tree in the snow.
     case gift, snow
     /// New Year: three, two, one, and fireworks over the new year's number.
@@ -68,7 +68,11 @@ struct HolidayPlan: Equatable, Codable {
     /// How many presents were ever opened: each time another thing is inside. Peach and apricot, and the
     /// lanterns' colours, take turns by it too.
     private(set) var gifts = 0
-    static let most = 4, first = 120.0...300, gap = 7200.0...12_600
+    /// The scene played last, however it came: the next one is another.
+    private(set) var last: HolidayScene?
+    /// After one you asked for, none by itself before this.
+    private(set) var hold: Double?
+    static let most = 4, afterAsked = 1800.0, first = 120.0...300, gap = 7200.0...12_600
     /// The hours it plays in. New Year may start at midnight.
     static func hours(_ d: BuddyDay) -> Range<Int> { d == .newYear ? 0..<23 : 7..<23 }
 
@@ -77,16 +81,68 @@ struct HolidayPlan: Equatable, Codable {
         guard let season, Self.hours(season).contains(hour) else { return nil }
         let scenes = HolidaySeason.scenes(season)
         guard !scenes.isEmpty else { return nil }
-        if day != self.day { self.day = day; shown = 0; next = season == .newYear && hour == 0 ? max(now, next) : now + Self.at(Self.first, pick) }
-        guard shown < Self.most, now >= next else { return nil }
-        return scenes[shown % scenes.count]
+        if day != self.day { self.day = day; shown = 0; last = nil; next = season == .newYear && hour == 0 ? max(now, next) : now + Self.at(Self.first, pick) }
+        guard shown < Self.most, now >= next, now >= hold ?? 0 else { return nil }
+        return turn(season)
     }
+    /// Whose turn it is among a day's scenes.
+    func turn(_ season: BuddyDay) -> HolidayScene? {
+        let s = HolidaySeason.scenes(season)
+        return last.flatMap(s.firstIndex).map { s[($0 + 1) % s.count] } ?? s.first
+    }
+    /// One you asked for: it does not count toward the day's.
+    mutating func asked(_ scene: HolidayScene, now: Double) { last = scene; hold = now + Self.afterAsked }
     /// The buddy has just come up: never a scene in the first minute.
     mutating func started(now: Double) { next = max(next, now + 60) }
-    mutating func played(now: Double, pick: Double) { shown += 1; next = now + Self.at(Self.gap, pick) }
+    mutating func played(_ scene: HolidayScene, now: Double, pick: Double) { shown += 1; last = scene; next = now + Self.at(Self.gap, pick) }
     /// Which present comes out of the next box.
     mutating func unwrap() -> Int { defer { gifts += 1 }; return gifts }
     private static func at(_ r: ClosedRange<Double>, _ k: Double) -> Double { r.lowerBound + (r.upperBound - r.lowerBound) * min(1, max(0, k)) }
+}
+
+/// The pointer resting on the buddy: a hint after half a second, the scene after a little more than one. Passing over,
+/// stroking, pressing and dragging are not resting, and a pointer that was there already is not either. One scene for each
+/// time the pointer comes. Fed from the pointer the buddy watches anyway. Pure. Tested in Tests/Buddy.
+struct HolidayVisit: Equatable {
+    /// Still this long: the hint; this long: the scene. Whoever comes to click has clicked by then.
+    static let hint = 0.5, rest = 1.2
+    /// A hand is never quite still; and how long a pointer lying there goes on asking when it may not play yet.
+    static let drift: CGFloat = 4, every = 0.25, patience = 4.0
+    /// Between the end of one scene and the next.
+    static let pause = 10.0
+    enum Step { case none, hint, play }
+
+    /// nil: not known yet, the pointer has not moved.
+    private var inside: Bool?, spent = true, anchor = CGPoint.zero, since = 0.0, asked = -Double.infinity
+    private var hinted: Double?
+    var hinting: Bool { hinted != nil }
+
+    /// The pointer moved. `inside`: over the buddy's window.
+    mutating func move(_ p: CGPoint, inside now: Bool, at t: Double) {
+        if !now { inside = false; hinted = nil; return }
+        if inside == false { spent = false; anchor = p; since = t; asked = -.infinity }
+        inside = true
+        if hypot(p.x - anchor.x, p.y - anchor.y) > Self.drift { anchor = p; since = t; hinted = nil }
+    }
+    /// Pressed, stroked, or its scene has played: nothing more until the pointer has left and come back.
+    mutating func spend() { spent = true; hinted = nil }
+
+    /// `ready` is asked only while the pointer rests here, a few times at most.
+    mutating func step(_ t: Double, ready: () -> Bool) -> Step {
+        guard inside == true, !spent, t - since >= Self.hint else { return .none }
+        if let h = hinted {
+            guard t - h >= Self.rest - Self.hint else { return .none }
+            hinted = nil
+            guard ready() else { return .none }
+            spent = true
+            return .play
+        }
+        guard t - since <= Self.patience, t - asked >= Self.every else { return .none }
+        asked = t
+        guard ready() else { return .none }
+        hinted = t
+        return .hint
+    }
 }
 
 /// The room around the buddy, in canvas units: which side the scene stands on, and how far up it may go.
