@@ -29,6 +29,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the strip's style in the right-click panel or in Settings, or ask the buddy.
 - **Blocks in the menu bar too**, for CPU and RAM and for the disk, as one more style on the Menu bar page. They are as wide as
   the bars, and Claude's week stays a continuous bar. Your own mix stays as it is.
+- **The percent beside bars and blocks in the menu bar.** On as it comes, for CPU and RAM, Claude's week and the disk; one switch
+  on the Menu bar page takes it off again for a narrower item.
 - **Limits suggested from this Mac's own days.** One press asks the buddy's AI, or works them out on this Mac with no AI.
   Only numbers and the names of measures are sent, and the page shows exactly what. Nothing changes until you accept it, one
   by one or all. With fewer than seven full days of readings nothing is suggested. An answer that makes no sense is refused.

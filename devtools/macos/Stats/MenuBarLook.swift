@@ -17,6 +17,8 @@ struct MenuBarLook: Equatable {
     /// The parts that show, and how.
     private(set) var styles: [Part: Style] = [:]
     var icon: Icon
+    /// The percent written beside a bar or blocks. On unless switched off: a bar alone is hard to read.
+    var numbers = true
 
     init(_ styles: [Part: Style], _ icon: Icon = .hug) {
         self.icon = icon
@@ -46,13 +48,15 @@ struct MenuBarLook: Equatable {
             // Until each part had a style of its own, one `style` was kept for all of them.
             let own = v["styles"] as? [String: Any] ?? [:], all = v["style"] as? String
             let parts = (v["parts"] as? [String] ?? []).compactMap(Part.init)
-            return MenuBarLook(Dictionary(parts.map { ($0, (own[$0.rawValue] as? String ?? all).flatMap(Style.init) ?? .num) }) { a, _ in a }, (v["icon"] as? String).flatMap(Icon.init) ?? .hug)
+            var look = MenuBarLook(Dictionary(parts.map { ($0, (own[$0.rawValue] as? String ?? all).flatMap(Style.init) ?? .num) }) { a, _ in a }, (v["icon"] as? String).flatMap(Icon.init) ?? .hug)
+            look.numbers = v["numbers"] as? Bool ?? true
+            return look
         }
         let on = { (k: String) in d.object(forKey: k) as? Bool ?? true }
         return MenuBarLook((on(oldStats) ? [.mac] : []) + (on(oldQuota) ? [.claude] : []))
     }
     func save(_ d: UserDefaults = .standard) {
-        d.set(["parts": parts.map(\.rawValue), "icon": icon.rawValue, "styles": Dictionary(uniqueKeysWithValues: styles.map { ($0.rawValue, $1.rawValue) })], forKey: Self.key)
+        d.set(["parts": parts.map(\.rawValue), "icon": icon.rawValue, "numbers": numbers, "styles": Dictionary(uniqueKeysWithValues: styles.map { ($0.rawValue, $1.rawValue) })], forKey: Self.key)
         d.removeObject(forKey: Self.oldStats); d.removeObject(forKey: Self.oldQuota)
     }
 }

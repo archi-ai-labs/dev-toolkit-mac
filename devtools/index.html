@@ -732,8 +732,8 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
    The ready-made ones stand aside, a card each. */
 .mb-pick{display:grid;grid-template-columns:minmax(0,1fr) 226px;gap:14px;margin-top:14px}
 .mb-rows{padding:3px 14px;border-radius:var(--r-card);background:var(--surface)}
-.mb-row{display:grid;grid-template-columns:30px minmax(0,1fr) repeat(4,76px);gap:0 8px;align-items:center;height:54px}
-.mb-row+.mb-row{border-top:1px solid var(--rule)}
+.mb-row{display:grid;grid-template-columns:30px minmax(0,1fr) repeat(4,76px);gap:0 8px;align-items:center;height:52px}
+.mb-row+.mb-row{border-top:1px solid var(--rule)}.mb-pct{grid-template-columns:30px 1fr;height:42px}
 .mb-row h2{margin:0 0 0 2px;font:500 13.5px/18px var(--sans)}.mb-row.off h2{color:var(--mute)}
 .mb-c{display:grid;place-items:center;min-width:0;height:40px;padding:0 6px;border:0;border-radius:var(--r-ctrl);background:none;cursor:pointer}
 .mb-c img{height:19px;max-width:100%;object-fit:contain;opacity:.7}.off .mb-c img{opacity:.45}
@@ -11814,7 +11814,7 @@ function mbPaint() {
   const s = mbState, box = $('#mbBody'); if (!s) { box.innerHTML = hmWait(); return }
   $('#mbBack').textContent = L('Back to my mix', 'Lấy lại bản trước'); $('#mbBack').hidden = !mbWas;
   const img = p => `<img src="${p.img}" width="${p.w}" height="18" alt="">`, now = new Date(), clock = now.toLocaleDateString(LOC, { weekday: 'short' }) + ' ' + now.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' }), w = Math.ceil(s.light.w);
-  const on = L('On a light menu bar, enlarged', 'Trên thanh menu sáng, phóng to'), k = Math.min(2, 560 / w), icon = L('Icon', 'Biểu tượng');
+  const on = L('On a light menu bar, enlarged', 'Trên thanh menu sáng, phóng to'), k = Math.min(2, 560 / w), icon = L('Icon', 'Biểu tượng'), pct = L('Percent beside bars and blocks', 'Số % cạnh vạch và vạch nấc');
   const pick = (attrs, name, now, p) => `<button type="button" class="mb-c" ${attrs} aria-pressed="${now}" aria-label="${esc(name)}" title="${esc(name)}">${img(p)}</button>`;
   const row = (id, name, now, cells) => `<div class="mb-row${now ? '' : ' off'}" role="group" aria-label="${esc(name)}"><button type="button" class="tgl mb-sw" role="switch" data-sw="${id}" aria-checked="${now}" aria-label="${esc(name)}"></button><h2>${esc(name)}</h2>${cells}</div>`;
   if (s.icon !== 'none') mbLast.icon = s.icon; Object.assign(mbLast, s.parts);
@@ -11822,13 +11822,14 @@ function mbPaint() {
     + `<div class="mb-pick"><div><div class="mb-rows">`
     + row('icon', icon, s.icon !== 'none', s.icons.filter(p => MB_ICONS[p.id]).map(p => pick(`data-icon="${p.id}"`, MB_ICONS[p.id](), s.icon === p.id, p)).join(''))
     + s.pieces.map(({ id, styles }) => { const n = MB_PARTS[id](); return row(id, n, !!s.parts[id], styles.map(p => pick(`data-part="${id}" data-style="${p.id}"`, `${n}: ${MB_STYLES[p.id]()}`, s.parts[id] === p.id, p)).join('')) }).join('')
+    + `<div class="mb-row mb-pct${s.numbers ? '' : ' off'}"><button type="button" class="tgl mb-sw" role="switch" data-num aria-checked="${s.numbers}" aria-label="${esc(pct)}"></button><h2>${esc(pct)}</h2></div>`
     + `</div><div class="mb-notes"><p class="mb-note mb-key">${s.parts.claude === 'bar' && !s.off ? `<span><i class="wk"></i>${esc(L('Now, in Claude’s week', 'Tuần Claude đã tới đây'))}</span>` : ''}<span><b class="w">!</b>${esc(L('Needs attention', 'Cần chú ý'))}</span><span><b class="d">!</b>${esc(L('Critical', 'Nguy hiểm'))}</span></p>`   // below, so that a note coming or going never moves a choice
     + (s.off ? `<p class="mb-note">${esc(L('NOW is off, so the Claude parts are hidden', 'Server NOW đang tắt nên phần của Claude chưa hiện'))}<button type="button" class="btn sm" data-mb-on${serverBusy ? ' disabled' : ''}>${esc(serverBusy ? L('Turning on…', 'Đang bật…') : L('Turn NOW on', 'Bật NOW'))}</button></p>` : '')
     + (w > MB_WIDE ? `<p class="mb-note warn">! ${esc(L(`${w} pt wide, a MacBook’s notch may hide it`, `Rộng ${w} pt, dễ khuất sau tai thỏ của MacBook`))}</p>` : '')
     + `</div></div><div class="mb-ready"><h2>${esc(L('Start from', 'Bắt đầu từ mẫu'))}</h2>${s.sets.map(p => `<button type="button" data-set="${p.id}">${esc(MB_SETS[p.id]())}${img(p)}</button>`).join('')}</div></div>`;
   if (box._html === html) return;
   const d = box.contains(document.activeElement) ? document.activeElement.dataset : null; box._html = html; box.innerHTML = html;
-  if (d) box.querySelector(d.set ? `[data-set=${d.set}]` : d.sw ? `[data-sw=${d.sw}]` : d.icon ? `[data-icon=${d.icon}]` : d.part ? `[data-part=${d.part}][data-style=${d.style}]` : '.mb-sw')?.focus();
+  if (d) box.querySelector('num' in d ? '[data-num]' : d.set ? `[data-set=${d.set}]` : d.sw ? `[data-sw=${d.sw}]` : d.icon ? `[data-icon=${d.icon}]` : d.part ? `[data-part=${d.part}][data-style=${d.style}]` : '.mb-sw')?.focus();
 }
 async function mbLoad(change = {}) {
   if (!appCtl()) return; const n = ++mbSeq; if (!mbState) mbPaint();
@@ -11837,6 +11838,7 @@ async function mbLoad(change = {}) {
 $('#mbBack').onclick = async () => { const look = mbWas; mbWas = null; await mbLoad({ look }); $('#mbBody .mb-sw')?.focus() };
 $('#mbBody').addEventListener('click', async e => {
   const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
+  if ('num' in d) return mbLoad({ numbers: b.ariaChecked !== 'true' });
   if (d.set) { mbWas ??= { icon: mbState.icon, parts: mbState.parts }; return mbLoad({ set: d.set }) }
   if (d.icon || d.part || d.sw) {
     mbWas = null; const k = d.sw, off = b.ariaChecked === 'true';

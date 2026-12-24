@@ -74,7 +74,7 @@ var other = full; other.cpu = 100; other.ram = 0; other.down = 99.9e6; other.up 
 for icon in Look.Icon.allCases { for (i, styles) in mixes.enumerated() {
     let look = Look(styles, icon), im = StatusImage.make(look, full, face: face), w = im.size.width
     if StatusImage.make(look, other, face: face).size.width != w { check(false, "\(look) moves as the numbers change") }
-    if w < 18 || w > 330 { check(false, "\(look) is \(w) wide") }
+    if w < 18 || w > 365 { check(false, "\(look) is \(w) wide") }
     // Every fourth mix is drawn too, moving on by one with each icon: all the pieces, in a few seconds.
     if (i + drawn / mixes.count) % 4 == 0, ink(StatusImage.png(look, full, face: face, dark: i % 8 < 4, scale: 1), { 0..<$0 }) < 12 { check(false, "\(look) is empty") }
     drawn += 1
@@ -190,6 +190,22 @@ check(StatusImage.make(Look([.claude, .wait], .none), off).size.width == StatusI
 check(!StatusImage.make(Look([.mac], .face), full, face: face).isTemplate, "the face keeps its colours")
 check(StatusImage.make(Look([], .face), full, face: face).size.width == 18, "the face alone")
 
+// The percent beside a bar or blocks.
+for (part, style) in [(Look.Part.mac, Look.Style.bar), (.mac, .block), (.claude, .bar), (.disk, .bar), (.disk, .block)] {
+    let with = Look([part], .none, style); var bare = with; bare.numbers = false
+    check(StatusImage.make(with, full).size.width > StatusImage.make(bare, full).size.width, "\(part) \(style): the percent has its room")
+    check(ink(StatusImage.png(with, full, dark: false), { 0..<$0 }) > ink(StatusImage.png(bare, full, dark: false), { 0..<$0 }) + 60, "\(part) \(style): and is written")
+    bare.save(d)
+    check(!Look.load(d).numbers && Look.load(d) == bare, "\(part) \(style): switched off, it stays off")
+}
+for style in [Look.Style.num, .short] {
+    let a = Look(Look.Part.allCases, .hug, style); var b = a; b.numbers = false
+    check(StatusImage.png(a, full, dark: false) == StatusImage.png(b, full, dark: false), "\(style) does not change with it")
+}
+d.set(["parts": ["mac"], "icon": "none", "styles": ["mac": "block"]], forKey: Look.key)
+check(Look.load(d).numbers, "a look kept before this choice gets the percent")
+d.removePersistentDomain(forName: name)
+
 // Blocks: whole points, so on a plain screen every pixel is a block or a gap, and no wider than the bar.
 for part in [Look.Part.mac, .disk] {
     check(alone(part, .block) == alone(part, .bar), "\(part): blocks are as wide as the bar")
@@ -198,7 +214,8 @@ for part in [Look.Part.mac, .disk] {
 func across(_ look: Look, _ r: StatusImage.Reading, _ up: Int, dark: Bool = false) -> [CGFloat] {
     StatusImage.png(look, r, dark: dark, scale: 1).flatMap(NSBitmapImageRep.init(data:)).map { b in (0..<b.pixelsWide).map { b.colorAt(x: $0, y: b.pixelsHigh - 1 - up)?.alphaComponent ?? 0 } } ?? []
 }
-let nicks = Look([.mac], .none, .block)
+var nicks = Look([.mac], .none, .block)
+nicks.numbers = false
 for (percent, lit) in [(0.0, 0), (3, 1), (50, 3), (82, 5), (99, 5), (100, 6)] {
     var r = full; r.ram = percent
     let row = Array(across(nicks, r, 3).suffix(23))
@@ -214,6 +231,10 @@ if let i = CommandLine.arguments.firstIndex(of: "--shots") {
         try? StatusImage.png(Look([.mac: .bar, .claude: .num], .none), alarm, dark: dark, scale: s)?.write(to: dir.appendingPathComponent("bar-alert-\(n)-\(dark ? "dark" : "light").png"))
     } }
     for (id, look) in Look.sets { try? StatusImage.png(look, full, face: face, dark: false, scale: 6)?.write(to: dir.appendingPathComponent("bar-\(id).png")) }
+    for on in [true, false] { for dark in [false, true] { for (n, s) in [("6x", 6.0), ("1x", 1.0)] { for style in [Look.Style.bar, .block] {
+        var l = Look([.mac, .claude, .disk], .hug, style); l.numbers = on
+        try? StatusImage.png(l, state(.warm, .hot, disk: .warm, at: 0.7), dark: dark, scale: s)?.write(to: dir.appendingPathComponent("pct-\(style)-\(on)-\(dark ? "dark" : "light")-\(n).png"))
+    } } } }
     for s in [Look.Style.num, .bar, .short] { try? StatusImage.png(Look(Look.Part.allCases, .hug, s), full, dark: false, scale: 6)?.write(to: dir.appendingPathComponent("bar-all-\(s.rawValue).png")) }
 }
 print("Menu bar: \(passed) passed, \(failed) wrong")
