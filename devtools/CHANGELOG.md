@@ -7,6 +7,54 @@ Notable changes to **Dev Buddy**, the macOS menu bar app in `devtools/`. Release
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Personal › Menu bar: choose what the icon in the macOS menu bar shows.** Six ready-made looks, one press each: as it
+  comes, icon only, short, bars, working with Claude (your buddy, the quota and the sessions waiting for you), and the
+  whole Mac (CPU, RAM, network, disk). Then show or hide any part. The page shows the real item on a light and a dark
+  menu bar, and says so when it gets wide enough for a MacBook's notch to hide it. *Customize Menu Bar…* in the
+  right-click menu opens it, in place of the two switches that were there; what you had hidden stays hidden.
+- **Tunnels with no port of their own.** cloudflared as a program or in a Docker container, Tailscale serve
+  and funnel, and ngrok, each with its hostname and what is behind it. An address that is not known on this
+  Mac says so, and so does Docker when it does not answer. Read only, while the page is open; tokens,
+  credentials and container environments are never read or shown.
+- **Dev Buddy and AI spend on the Overview.** *Dev Buddy* shows its version, whether a newer one is out, and what
+  the whole app uses now: CPU, memory and disk, in three sizes. *AI spend* is a receipt: one line for each AI the
+  buddy asked this month, with tokens and money; small, it is the total alone. Press either for the details. Both
+  join an arranged page once, at the end; take one off and it stays off.
+- **Three more tiles to add with Customize**: *Sky today*, *Time for a break* and *A helping hand*. They are off until
+  you add them.
+- **AI spend counts Dev Buddy's own questions only**, from the day this version is installed: chat, tasks, video
+  summaries and AI translations. Money is what the provider reports, or tokens times a dated price table, marked
+  ≈. A plan or a model on this Mac says so instead of $0, and an unknown price is named, not guessed. Only counts
+  are kept, never what you asked. Claude Code and the plan's quota are not in it.
+
+### Changed
+
+- **Settings › Permissions is grouped by what Dev Buddy may do for you**: type and click, see your screen, hear you,
+  tell you in time, take files from Finder. Each permission is shown once, with the name macOS gives it, the features
+  that use it and, when it is missing, what does not work without it. Only a group that lacks something you need is
+  tinted. The page now also shows the permission to ask Finder which files you selected, used by the send-file shortcut.
+- **Open ports shows what can be reached from outside.** Three rings, internet, same network and this Mac,
+  count what each one holds; press a ring to see only that. The list beside them starts with the public
+  addresses, and ports fold into one line per owner: a project with its helper ports, Docker, Claude Code,
+  AI, databases, apps, macOS. Filters for Dev, Docker and Claude, and one search box for a port, name,
+  folder, container or hostname. ⌘F or / searches, ↑ ↓ move, Esc clears.
+- Docker's own ports no longer have a Stop button: it stopped all of Docker, not the container on the row.
+  Node's debugger ports no longer have a Share button.
+- **NOW's AI port passes on token counts** when a client asks for them (`stream_options.include_usage`).
+- **Health shows one warning, the rest as a stack.** With two or more warnings the most serious one is shown in
+  full, and the edges of the others under it say how many there are, and how many are serious. Press the card or
+  that edge to read them all in place, press again to fold. An open stack stays open when a new reading arrives.
+
+### Fixed
+
+- Settings › Permissions says that voice calls use the microphone, says when the microphone was refused, and no longer
+  calls a granted permission that nothing uses "buddy voice".
+- The command of a cloudflared or ngrok process is shown without its token.
+
 ## [1.29.0] — 2026-12-23
 
 News, weather and topics you follow in the buddy, voice calls and pings between buddies, a redrawn

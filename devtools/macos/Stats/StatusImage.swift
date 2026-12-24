@@ -1,14 +1,22 @@
 import AppKit
 
-/// Menu bar image for Dev Buddy: CPU/RAM rows and the Claude quota (NOW), each optional, held between braces
-///   {  CPU  11%   CLAUDE  }
-///   {  RAM  82%   11%·41% }
+/// Menu bar image for Dev Buddy, drawn as MenuBarLook says. As it comes:
+///   {  CPU  11%  |  CLAUDE  }
+///   {  RAM  82%  |  11%·41% }
 /// With nothing to show it is the `{…}` glyph alone.
 /// Normal: template image → macOS tints it like system menu bar icons.
 /// Hot (CPU or RAM ≥ threshold): only the CPU/RAM rows turn red.
 /// NOW alert (from the server): `dot` amber dot, `bang` red disc with "!", `flood` red disc + red quota text.
-/// Either one makes the image non-template; it is then drawn with dynamic colours that resolve in the menu bar.
+/// Either one, or the buddy's face, makes the image non-template; it is then drawn with dynamic colours that resolve in the menu bar.
 enum StatusImage {
+    /// What there is to show. `badge` nil: NOW is off, and its parts are left out.
+    struct Reading {
+        var cpu: Double?, ram: Double?, hot = false
+        var badge: NowBadge?
+        /// Bytes a second, and bytes left on the disk.
+        var down: Double?, up: Double?, free: Double?, full: Double?
+    }
+
     static let height: CGFloat = 18
     /// Width of the `{…}` glyph shown alone.
     static let glyphWidth: CGFloat = 20
@@ -16,125 +24,193 @@ enum StatusImage {
     static let braceWidth: CGFloat = 8
     /// Space between a brace and what it holds.
     static let bracePad: CGFloat = 2
-    /// Measured, not guessed: the wider label, a gap, and "100%". Fixed, so the icon does not move as the numbers change.
-    static let statsWidth: CGFloat = {
-        let label = ["CPU", "RAM"].map { ($0 as NSString).size(withAttributes: [.font: labelFont]).width }.max() ?? 0
-        return ceil(label + 3 + ("100%" as NSString).size(withAttributes: [.font: valueFont]).width)
-    }()
-    /// Space around the thin divider between the machine stats and the Claude quota.
-    static let quotaGap: CGFloat = 9
+    /// Space around the thin divider between two parts.
+    static let gap: CGFloat = 9
     /// Room for the alert mark, added only while an alert shows.
     static let markWidth: CGFloat = 10
 
     static let labelFont = NSFont.systemFont(ofSize: 7.5, weight: .bold)
     static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .bold)
+    static let largeFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
 
-    /// Left-aligned and sized to what it shows, so it sits right after CPU/RAM with no padding.
-    /// Never narrower than the CLAUDE label, so "—·—" while the server is down keeps its width.
-    static func textWidth(_ text: String) -> CGFloat {
-        ceil(max((text as NSString).size(withAttributes: [.font: valueFont]).width,
-                 ("CLAUDE" as NSString).size(withAttributes: [.font: labelFont, .kern: 0.6]).width))
+    private static func wide(_ t: String, _ f: NSFont, kern: CGFloat = 0) -> CGFloat { (t as NSString).size(withAttributes: [.font: f, .kern: kern]).width }
+
+    /// "12 KB", "0.5 MB", "120 MB"; short: "12K", "0.5M". 1000-based like Finder.
+    static func amount(_ v: Double?, short: Bool = false) -> String {
+        guard let v else { return "–" }
+        var n = max(v, 0) / 1000, i = 0
+        while n >= 999.5, i < 3 { n /= 1000; i += 1 }
+        let t = i > 0 && n < 99.95 ? String(format: "%.1f", n) : "\(Int(n.rounded()))"
+        return (Lang.current == .vi ? t.replacingOccurrences(of: ".", with: ",") : t) + (short ? "" : " ") + ["K", "M", "G", "T"][i] + (short ? "" : "B")
     }
 
-    static func quotaWidth(_ q: NowBadge) -> CGFloat {
-        textWidth(q.quotaText) + (q.alertLevel == nil ? 1 : markWidth)
+    /// One part: its width, and how it is drawn from `x`. Widths hold the widest value, so the item does not move as numbers change.
+    private struct Cell { var width: CGFloat; var draw: (_ x: CGFloat, _ ink: NSColor) -> Void }
+
+    private static func text(_ t: String, _ x: CGFloat, _ y: CGFloat, _ f: NSFont, _ c: NSColor, kern: CGFloat = 0, end: Bool = false) {
+        let s = NSAttributedString(string: t, attributes: [.font: f, .foregroundColor: c, .kern: kern])
+        s.draw(at: NSPoint(x: end ? x - s.size().width : x, y: y))
+    }
+    private static func meter(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ percent: Double, _ c: NSColor) {
+        c.withAlphaComponent(0.28).setFill()
+        NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: 4.5), xRadius: 2.25, yRadius: 2.25).fill()
+        guard percent > 0 else { return }
+        c.setFill()
+        NSBezierPath(roundedRect: NSRect(x: x, y: y, width: max(4.5, w * min(percent, 100) / 100), height: 4.5), xRadius: 2.25, yRadius: 2.25).fill()
+    }
+    /// A small label over whatever `below` draws.
+    private static func labelled(_ label: String, width: CGFloat, dim: Bool = false, _ below: @escaping (CGFloat, NSColor) -> Void) -> Cell {
+        Cell(width: width) { x, ink in
+            text(label, x, 8.5, labelFont, ink.withAlphaComponent(dim ? 0.3 : 0.6), kern: 0.6)
+            below(x, ink)
+        }
     }
 
-    static func width(showStats: Bool, quota: NowBadge? = nil) -> CGFloat {
-        guard showStats || quota != nil else { return glyphWidth }
-        var inner = showStats ? statsWidth : 0
-        if let quota { inner += (showStats ? quotaGap : 0) + quotaWidth(quota) }
-        return 2 * (braceWidth + bracePad) + inner
-    }
-
-    /// `cpu`/`ram` are preformatted ("11%", "–"); ignored when `showStats` is false. `quota` nil = no quota section.
-    static func make(showStats: Bool, cpu: String = "", ram: String = "", hot: Bool = false, quota: NowBadge? = nil) -> NSImage {
-        let size = NSSize(width: width(showStats: showStats, quota: quota), height: height)
-        let alert = quota?.alertLevel
-        let template = !hot && alert == nil
-        // Template: black = full opacity, macOS tints it. Otherwise labelColor, resolved while the button draws.
-        let ink: NSColor = template ? .black : .labelColor
-        let image = NSImage(size: size, flipped: false) { rect in
-            let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
-                .applying(.init(paletteColors: [ink]))
-            func symbol(_ name: String) -> NSImage? {
-                NSImage(systemSymbolName: name, accessibilityDescription: "Dev Buddy")?.withSymbolConfiguration(config)
-            }
-            guard showStats || quota != nil else {
-                // Nothing to show: the braces hold an ellipsis.
-                if let glyph = symbol("ellipsis.curlybraces") {
-                    let g = glyph.size
-                    glyph.draw(in: NSRect(x: (rect.width - g.width) / 2, y: (rect.height - g.height) / 2,
-                                          width: g.width, height: g.height))
+    private static func cell(_ part: MenuBarLook.Part, _ style: MenuBarLook.Style, _ r: Reading) -> Cell? {
+        switch part {
+        case .mac:
+            let cpu = r.cpu.map(Fmt.percent) ?? "–", ram = r.ram.map(Fmt.percent) ?? "–", hundred = wide("100%", valueFont)
+            let label = max(wide("CPU", labelFont), wide("RAM", labelFont))
+            let w = style == .short ? ceil(hundred) : style == .bar ? ceil(label + 4 + 26) : ceil(label + 3 + hundred)
+            return Cell(width: w) { x, ink in
+                let c: NSColor = r.hot ? .systemRed : ink
+                for (name, value, percent, y) in [("CPU", cpu, r.cpu, 7.5), ("RAM", ram, r.ram, -1.5)] as [(String, String, Double?, CGFloat)] {
+                    if style != .short { text(name, x, y + 1, labelFont, c) }
+                    if style == .bar { meter(x + w - 26, y + 3.2, 26, percent ?? 0, c) } else { text(value, x + w, y, valueFont, c, end: true) }
                 }
+            }
+        case .claude:
+            guard let q = r.badge else { return nil }
+            let alert = q.alertLevel, dim = q.dim && alert == nil   // an alert speaks for the icon, as in NOW
+            let mark: CGFloat = alert == nil ? 1 : markWidth
+            let paint = { (ink: NSColor) in dim ? ink.withAlphaComponent(0.4) : alert == "flood" ? Tones.crit : ink }
+            var c: Cell
+            if style == .short {
+                let v = q.weekUsed.map(Fmt.percent) ?? "—"
+                c = Cell(width: ceil(wide(v, largeFont)) + mark) { x, ink in text(v, x, 1.5, largeFont, paint(ink)) }
+            } else {
+                // Never narrower than the label, so "—·—" while the server is down keeps its width.
+                let w = ceil(max(wide(q.quotaText, valueFont), wide("CLAUDE", labelFont, kern: 0.6)))
+                c = labelled("CLAUDE", width: w + mark, dim: dim) { x, ink in
+                    if style == .bar { meter(x, 1.7, w, q.weekUsed ?? 0, paint(ink)) } else { text(q.quotaText, x, -1.5, valueFont, paint(ink)) }
+                }
+            }
+            guard let alert else { return c }
+            let inner = c
+            c.draw = { x, ink in
+                inner.draw(x, ink)
+                let bang = alert != "dot", d: CGFloat = bang ? 8 : 5
+                let box = NSRect(x: x + inner.width - d + 2, y: height - d, width: d, height: d)   // top right of the quota
+                (bang ? Tones.crit : Tones.warn).setFill()
+                NSBezierPath(ovalIn: box).fill()
+                if bang {
+                    let ex = NSAttributedString(string: "!", attributes: [.font: NSFont.systemFont(ofSize: 6.5, weight: .heavy), .foregroundColor: NSColor.white]), es = ex.size()
+                    ex.draw(at: NSPoint(x: box.midX - es.width / 2, y: box.midY - es.height / 2))
+                }
+            }
+            return c
+        case .wait:
+            guard let q = r.badge else { return nil }
+            let v = q.live ? "\(q.waiting)" : "—", label = L("WAITING", "CHỜ BẠN"), fade = { (ink: NSColor) in q.dim ? ink.withAlphaComponent(0.4) : ink }
+            if style == .short {
+                return Cell(width: max(20, ceil(wide(v, valueFont)) + 10)) { x, ink in
+                    let c = fade(ink), w = max(20, ceil(wide(v, valueFont)) + 10)
+                    let p = NSBezierPath(roundedRect: NSRect(x: x + 0.6, y: 2.6, width: w - 1.2, height: 12.8), xRadius: 3.5, yRadius: 3.5)
+                    p.lineWidth = 1.2; c.setStroke(); p.stroke()
+                    text(v, x + (w - wide(v, valueFont)) / 2, 3.3, valueFont, c)
+                }
+            }
+            return labelled(label, width: ceil(wide(label, labelFont, kern: 0.6)), dim: q.dim) { x, ink in
+                let c = fade(ink)
+                guard style == .bar, q.live, (1...6).contains(q.waiting) else { return text(v, x, -1.5, valueFont, c) }
+                c.setFill()
+                for i in 0..<q.waiting { NSBezierPath(ovalIn: NSRect(x: x + CGFloat(i) * 6.2, y: 1.7, width: 4.6, height: 4.6)).fill() }
+            }
+        case .net:
+            let short = style == .short, w = ceil(10 + max(wide(short ? "99.9M" : "99.9 MB", valueFont), wide(short ? "999K" : "999 KB", valueFont)))
+            return Cell(width: w) { x, ink in
+                for (arrow, v, y) in [("↓", r.down, 7.5), ("↑", r.up, -1.5)] as [(String, Double?, CGFloat)] {
+                    text(arrow, x, y, valueFont, ink); text(amount(v, short: short), x + w, y, valueFont, ink, end: true)
+                }
+            }
+        case .disk:
+            let v = amount(r.free, short: style == .short)
+            if style == .short { return Cell(width: ceil(wide(v, largeFont))) { x, ink in text(v, x, 1.5, largeFont, ink) } }
+            let label = style == .bar ? L("DISK", "Ổ ĐĨA") : L("DISK FREE", "CÒN TRỐNG"), w = ceil(max(wide(label, labelFont, kern: 0.6), style == .bar ? 30 : wide(v, valueFont)))
+            return labelled(label, width: w) { x, ink in
+                if style == .bar { meter(x, 1.7, w, r.full ?? 0, ink) } else { text(v, x, -1.5, valueFont, ink) }
+            }
+        }
+    }
+
+    /// `face`: the buddy, for the look that shows it. `plain`: colours that follow the appearance instead of a template, for the pictures of the page.
+    static func make(_ look: MenuBarLook, _ r: Reading, face: NSImage? = nil, plain: Bool = false) -> NSImage {
+        let cells = look.parts.compactMap { cell($0, look.style, r) }
+        let icon: MenuBarLook.Icon = look.icon == .face && face == nil ? .lead : look.icon
+        let start: CGFloat = switch icon { case .hug: braceWidth + bracePad; case .lead: 22; case .face: 24; case .none: 0 }
+        let alone = cells.isEmpty && icon != .face
+        let inner = cells.reduce(0) { $0 + $1.width } + gap * CGFloat(max(cells.count - 1, 0))
+        let width = alone ? glyphWidth : cells.isEmpty ? height : start + inner + (icon == .hug ? braceWidth + bracePad : 0)
+        let coloured = look.has(.mac) && r.hot || look.has(.claude) && r.badge?.alertLevel != nil || icon == .face
+        // Template: black = full opacity, macOS tints it. Otherwise labelColor, resolved while the button draws.
+        let template = !coloured && !plain, ink: NSColor = template ? .black : .labelColor
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in
+            let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular).applying(.init(paletteColors: [ink]))
+            func symbol(_ name: String, _ draw: (NSImage, CGFloat) -> Void) {
+                guard let g = NSImage(systemSymbolName: name, accessibilityDescription: "Dev Buddy")?.withSymbolConfiguration(config) else { return }
+                draw(g, (rect.height - g.size.height) / 2)
+            }
+            if alone {   // nothing to show: the braces hold an ellipsis
+                symbol("ellipsis.curlybraces") { g, y in g.draw(in: NSRect(x: (rect.width - g.size.width) / 2, y: y, width: g.size.width, height: g.size.height)) }
                 return true
             }
-            // `{` on the left and `}` on the right: each is one half of the curlybraces symbol, clipped.
-            if let glyph = symbol("curlybraces") {
-                let g = glyph.size, y = (rect.height - g.height) / 2
-                for (clip, x) in [(NSRect(x: 0, y: 0, width: braceWidth, height: rect.height), CGFloat(0)),
-                                  (NSRect(x: rect.width - braceWidth, y: 0, width: braceWidth, height: rect.height), rect.width - g.width)] {
-                    NSGraphicsContext.saveGraphicsState()
-                    clip.clip()
-                    glyph.draw(in: NSRect(x: x, y: y, width: g.width, height: g.height))
-                    NSGraphicsContext.restoreGraphicsState()
-                }
-            }
-            var x = braceWidth + bracePad
-
-            if showStats {
-                let color: NSColor = hot ? .systemRed : ink
-                let x0 = x, x1 = x0 + statsWidth
-                func row(_ label: String, _ value: String, baseline y: CGFloat) {
-                    (label as NSString).draw(at: NSPoint(x: x0, y: y + 1),
-                                             withAttributes: [.font: labelFont, .foregroundColor: color])
-                    let attrs: [NSAttributedString.Key: Any] = [.font: valueFont, .foregroundColor: color]
-                    let text = value as NSString
-                    text.draw(at: NSPoint(x: x1 - text.size(withAttributes: attrs).width, y: y), withAttributes: attrs)
-                }
-                row("CPU", cpu, baseline: 7.5)
-                row("RAM", ram, baseline: -1.5)
-                x = x1
-            }
-
-            if let q = quota {
-                // Divider: CPU/RAM is this Mac, the rest is Claude. Same ink as the text, faint.
-                if showStats {
-                    ink.withAlphaComponent(0.3).setFill()
-                    NSRect(x: x + (quotaGap - 1) / 2, y: 3, width: 1, height: rect.height - 6).fill()
-                }
-                let x0 = showStats ? x + quotaGap : x
-                // Dimmed when the number is not current, unless an alert speaks for the icon (as in NOW).
-                let dimText = q.dim && alert == nil
-                let valueColor: NSColor = alert == "flood" ? Tones.crit : ink
-                let label = NSAttributedString(string: "CLAUDE", attributes: [
-                    .font: labelFont, .kern: 0.6, .foregroundColor: ink.withAlphaComponent(dimText ? 0.3 : 0.6),
-                ])
-                let value = NSAttributedString(string: q.quotaText, attributes: [
-                    .font: valueFont, .foregroundColor: valueColor.withAlphaComponent(dimText ? 0.4 : 1),
-                ])
-                label.draw(at: NSPoint(x: x0, y: 8.5))
-                value.draw(at: NSPoint(x: x0, y: -1.5))
-
-                if let alert {
-                    let bang = alert != "dot"
-                    let d: CGFloat = bang ? 8 : 5
-                    // Top right, just inside the closing brace.
-                    let box = NSRect(x: rect.width - braceWidth - bracePad - d + 2, y: rect.height - d, width: d, height: d)
-                    (bang ? Tones.crit : Tones.warn).setFill()
-                    NSBezierPath(ovalIn: box).fill()
-                    if bang {
-                        let ex = NSAttributedString(string: "!", attributes: [
-                            .font: NSFont.systemFont(ofSize: 6.5, weight: .heavy), .foregroundColor: NSColor.white,
-                        ])
-                        let es = ex.size()
-                        ex.draw(at: NSPoint(x: box.midX - es.width / 2, y: box.midY - es.height / 2))
+            switch icon {
+            case .hug:   // `{` on the left and `}` on the right: each is one half of the curlybraces symbol, clipped
+                symbol("curlybraces") { g, y in
+                    for (clip, x) in [(NSRect(x: 0, y: 0, width: braceWidth, height: rect.height), CGFloat(0)),
+                                      (NSRect(x: rect.width - braceWidth, y: 0, width: braceWidth, height: rect.height), rect.width - g.size.width)] {
+                        NSGraphicsContext.saveGraphicsState()
+                        clip.clip()
+                        g.draw(in: NSRect(x: x, y: y, width: g.size.width, height: g.size.height))
+                        NSGraphicsContext.restoreGraphicsState()
                     }
                 }
+            case .lead: symbol("curlybraces") { g, y in g.draw(in: NSRect(x: 0, y: y, width: g.size.width, height: g.size.height)) }
+            case .face:
+                if let f = face {
+                    let k = min(height / f.size.width, height / f.size.height), s = NSSize(width: f.size.width * k, height: f.size.height * k)
+                    f.draw(in: NSRect(x: (height - s.width) / 2, y: (height - s.height) / 2, width: s.width, height: s.height))
+                }
+            case .none: break
+            }
+            var x = start
+            for (i, c) in cells.enumerated() {
+                if i > 0 {   // same ink as the text, faint
+                    ink.withAlphaComponent(0.3).setFill()
+                    NSRect(x: x + (gap - 1) / 2, y: 3, width: 1, height: rect.height - 6).fill()
+                    x += gap
+                }
+                c.draw(x, ink)
+                x += c.width
             }
             return true
         }
         image.isTemplate = template
         return image
+    }
+
+    /// The same drawing as a picture for the page, on a light or a dark menu bar.
+    static func png(_ look: MenuBarLook, _ r: Reading, face: NSImage? = nil, dark: Bool, scale: CGFloat = 3) -> Data? {
+        let im = make(look, r, face: face, plain: true)
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(im.size.width * scale), pixelsHigh: Int(im.size.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        rep.size = im.size
+        NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            im.draw(in: NSRect(origin: .zero, size: im.size))
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        return rep.representation(using: .png, properties: [:])
     }
 }

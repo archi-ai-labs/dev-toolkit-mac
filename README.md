@@ -10,7 +10,7 @@
 
 **Dev Buddy** is one macOS menu bar app for everyday developer chores:
 
-- **Status item:** CPU, RAM and your Claude quota at a glance; right-click for the dashboard.
+- **Status item:** CPU, RAM and your Claude quota at a glance, or what you pick in **Personal › Menu bar**; right-click for the dashboard.
 - **Tools page** (⌃⌥T): JSON, timestamps, encode/decode (Base64, URL, JWT), generators, open ports, system info, a ⌘K command palette and a local vault.
 - **Clipboard stack** (⌘⇧V): hold ⌘⇧ and press V to walk back through what you copied, release to paste.
 - **Selection panel** (⌃⇧T T): select text anywhere, then translate it (Apple Translation offline, or Claude Haiku) or decode it.
@@ -68,7 +68,8 @@ The panel opens by itself. The first time, it opens on **Settings › General**,
 
 - **Accessibility:** paste for you and read the text you select.
 - **Screen Recording:** only if you switch on tasks for the [floating buddy](#floating-buddy-experimental). Nothing else uses it.
-- **Microphone and Speech Recognition:** only when you talk to the floating buddy, asked the first time you click its microphone or hold its key.
+- **Microphone and Speech Recognition:** only when you talk to the floating buddy, asked the first time you click its microphone or hold its key. Voice calls use the microphone too.
+- **Automation (Finder):** which files you selected, when you press the send-file shortcut. Asked the first time.
 - **Notifications:** a Claude session is waiting for you, or a Mac Health alert. Each has its own switch.
 
 Until they are granted, the Settings button shows how many are missing.

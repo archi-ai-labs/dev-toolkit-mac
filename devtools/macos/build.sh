@@ -48,18 +48,22 @@ suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/T
 
 # CPU/RAM (Stats/, merged from MiniStats).
 suite "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here/Tests/main.swift"
+# The item in the menu bar (Stats/MenuBarLook.swift, StatusImage.swift): what is kept, and every look drawn off screen.
+suite "$tmp/run-menubar-tests" -- -target $app_target "$here/Lang.swift" "$here"/Now/NowBadge.swift "$here"/Stats/Stats.swift "$here"/Stats/MenuBarLook.swift "$here"/Stats/StatusImage.swift "$here/Tests/MenuBar/main.swift"
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
 suite "$tmp/run-clip-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
   "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/PublicVault.swift "$here"/Clip/SavedCharacter.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift \
   "$here/Tests/Clip/main.swift"
 # Open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.
-suite "$tmp/run-port-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
+suite "$tmp/run-port-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here"/Tools/PortGroup.swift "$here"/Tools/Exposure.swift "$here/Tests/Ports/main.swift"
 # Sharing a port (Tools/Tunnel.swift): start, link, stop, and nothing left open, with a pretend cloudflared in a temp home; no network.
 mkdir -p "$tmp/tunnel-home"
 suite env CFFIXED_USER_HOME="$tmp/tunnel-home" "$tmp/run-tunnel-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/Tunnel.swift "$here/Tests/Tunnel/main.swift"
 
 # New versions: which release is offered, and the line its notes carry for the notification.
 suite "$tmp/run-release-tests" -- -target $app_target "$here"/Tools/ReleaseFeed.swift "$here/Tests/Release/main.swift"
+# What Dev Buddy uses itself (Buddy/AISpend.swift, Tools/UseMeter.swift): tokens, prices, adding up, processor time; no network.
+suite "$tmp/run-spend-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Tools/UseMeter.swift "$here"/Buddy/AISpend.swift "$here/Tests/Spend/main.swift"
 # Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
 suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
 

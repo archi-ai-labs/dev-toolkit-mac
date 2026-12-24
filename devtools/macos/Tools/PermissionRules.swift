@@ -1,10 +1,11 @@
 import Foundation
 
-// Which macOS permission each switched-on feature needs, and what one click should do about it. Pure rules: the live
+// Which macOS permission each switched-on feature needs, which plain-word group it is shown in, and what one click
+// should do about it. Pure rules: the live
 // side (asking macOS, reading the answers, the page) is Tools/Permissions.swift, the one place the app asks.
 
 enum PermKind: String, CaseIterable {
-    case accessibility, notifications, screen, microphone, speech
+    case accessibility, screen, microphone, speech, notifications, automation
 
     var name: String {
         switch self {
@@ -13,8 +14,47 @@ enum PermKind: String, CaseIterable {
         case .screen: L("Screen Recording", "Ghi màn hình")
         case .microphone: L("Microphone", "Micro")
         case .speech: L("Speech Recognition", "Nhận dạng giọng nói")
+        case .automation: L("Automation (Finder)", "Tự động hoá (Finder)")
         }
     }
+
+    /// Every permission is in exactly one group.
+    var group: PermGroup {
+        switch self {
+        case .accessibility: .hands
+        case .screen: .eyes
+        case .microphone, .speech: .ears
+        case .notifications: .tell
+        case .automation: .files
+        }
+    }
+}
+
+/// What a permission lets Dev Buddy do, in words that need no knowledge of macOS. In the order of the page.
+enum PermGroup: String, CaseIterable {
+    case hands, eyes, ears, tell, files
+
+    var name: String {
+        switch self {
+        case .hands: L("Type and click for you", "Gõ và bấm hộ bạn")
+        case .eyes: L("See your screen", "Nhìn màn hình")
+        case .ears: L("Hear you", "Nghe bạn nói")
+        case .tell: L("Tell you in time", "Báo khi có việc")
+        case .files: L("Take files from Finder", "Lấy file từ Finder")
+        }
+    }
+
+    var about: String {
+        switch self {
+        case .hands: L("Reads what you select, pastes, clicks", "Đọc chữ bạn chọn, dán, bấm nút")
+        case .eyes: L("Only during a task you gave it", "Chỉ khi đang làm việc bạn giao")
+        case .ears: L("Only when you press talk or call", "Chỉ khi bạn bấm nói hoặc đang gọi")
+        case .tell: L("In the corner of the screen", "Hiện ở góc màn hình")
+        case .files: L("Only the ones you selected", "Chỉ file bạn đang chọn")
+        }
+    }
+
+    var kinds: [PermKind] { PermKind.allCases.filter { $0.group == self } }
 }
 
 /// `ask`: macOS has not asked yet, so a click shows its question. `off`: asked and refused (or switched off), so only
@@ -47,21 +87,49 @@ enum PermRules {
             if f.notifyHealth { out.append("Mac Health") }
         case .screen:
             if f.buddy && f.buddyAgent { out.append(L("buddy tasks", "giao việc cho nhân vật")) }
-        case .microphone, .speech:
-            break   // the buddy's microphone asks on its first press; never counted as missing
+        case .microphone, .speech, .automation:
+            break   // asked for on first use (`onFirstUse`); never counted as missing
         }
         return out
     }
 
-    /// Listed on the page: needed now, already granted, or part of a feature that is on (the buddy's voice).
+    /// The switched-on features that ask for `kind` themselves the first time they are used. Not having it is no fault,
+    /// so it is never counted as missing.
+    static func onFirstUse(_ kind: PermKind, _ f: PermFeatures) -> [String] {
+        guard f.buddy else { return [] }
+        let typing = L("typing by voice", "gõ bằng giọng nói")
+        return switch kind {
+        case .microphone: [typing, L("voice calls", "gọi thoại")]
+        case .speech: [typing]
+        case .automation: [L("the send-file shortcut", "phím tắt gửi file")]
+        case .accessibility, .notifications, .screen: []
+        }
+    }
+
+    /// What the page names beside a permission. Without it: what does not work. With it: everything that uses it, also
+    /// what only shows up when it happens to be there (a new version, a shared port's link).
+    static func uses(_ kind: PermKind, _ state: PermState, _ f: PermFeatures) -> [String] {
+        let out = usedBy(kind, f) + onFirstUse(kind, f)
+        guard kind == .notifications, state == .on else { return out }
+        return out + [L("new versions", "bản mới"), L("shared port links", "link cổng")]
+    }
+
+    /// Listed on the page: needed now, already granted, or asked for on first use by a feature that is on.
     static func listed(_ kind: PermKind, _ state: PermState, _ f: PermFeatures) -> Bool {
-        if !usedBy(kind, f).isEmpty || state == .on { return true }
-        return (kind == .microphone || kind == .speech) && f.buddy
+        state == .on || !usedBy(kind, f).isEmpty || !onFirstUse(kind, f).isEmpty
+    }
+
+    /// The page: every group in its fixed order with the permissions listed in it. A group with none is what nothing
+    /// needs yet. `state` is asked once for each kind.
+    static func page(_ f: PermFeatures, _ state: (PermKind) -> PermState) -> [(group: PermGroup, rows: [(kind: PermKind, state: PermState)])] {
+        PermGroup.allCases.map { g in
+            (g, g.kinds.map { ($0, state($0)) }.filter { listed($0.0, $0.1, f) })
+        }
     }
 
     /// The count on the gear: permissions that a switched-on feature needs and does not have.
-    static func missing(_ states: [PermKind: PermState], _ f: PermFeatures) -> Int {
-        PermKind.allCases.filter { states[$0, default: .ask] != .on && !usedBy($0, f).isEmpty }.count
+    static func missing(_ f: PermFeatures, _ state: (PermKind) -> PermState) -> Int {
+        PermKind.allCases.filter { !usedBy($0, f).isEmpty && state($0) != .on }.count
     }
 
     enum Step: String { case none, ask, settings }

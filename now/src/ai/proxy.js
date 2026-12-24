@@ -166,6 +166,7 @@ async function chat(req, res, ctx) {
       timeoutMs,
       publicModel: found.publicId,
       fetchImpl: ctx.fetchImpl,
+      includeUsage: body.stream_options?.include_usage === true,
     });
     return;
   }
