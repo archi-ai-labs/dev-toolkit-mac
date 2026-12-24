@@ -9,7 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [1.30.0] - 2026-12-24
+## [1.30.0] — 2026-12-24
 
 A buddy that celebrates Christmas, New Year, Tết and Mid-Autumn, a menu bar item you mix yourself, open ports that show what
 the internet can reach, oMLX beside Ollama, and an Overview on one page.
