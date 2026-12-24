@@ -9,6 +9,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **One bar under the buddy: Claude's week at a glance.** Used in full colour, where the week is heading in a middle one,
+  a thin red line for today, and both percents in small. Memory, CPU and the rest show only when they have something to
+  say, the worst on top; rest the pointer on the bar for all the numbers you chose. It is the style for anyone who never
+  picked one; yours stays, and *One bar* is in the right-click panel and in Settings.
+
+### Changed
+
+- The buddy's strip warns more softly: the amber and red of the menu bar, three breaths and then still. A busy CPU says
+  so in words and keeps its colour.
+
 ## [1.30.0] — 2026-12-24
 
 A buddy that celebrates Christmas, New Year, Tết and Mid-Autumn, a menu bar item you mix yourself, open ports that show what

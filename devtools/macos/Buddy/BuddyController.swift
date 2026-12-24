@@ -56,7 +56,7 @@ enum BuddySettings {
         get { Set((d.stringArray(forKey: "buddy.info.wait") ?? []).compactMap(InfoItem.init).filter(InfoItem.canWait.contains)) }
         set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.info.wait") }
     }
-    static var infoStyle: InfoStyle { get { d.string(forKey: "buddy.info.style").flatMap(InfoStyle.init) ?? .line } set { d.set(newValue.rawValue, forKey: "buddy.info.style") } }
+    static var infoStyle: InfoStyle { get { d.string(forKey: "buddy.info.style").flatMap(InfoStyle.init) ?? .usual } set { d.set(newValue.rawValue, forKey: "buddy.info.style") } }
     /// Whether it speaks up by itself, and about what.
     static var news: Bool { get { d.object(forKey: "buddy.news") as? Bool ?? true } set { d.set(newValue, forKey: "buddy.news") } }
     static var topics: Set<NewsTopic> { get { NewsTopic.read(d.stringArray(forKey: "buddy.news.topics")) } set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.news.topics") } }

@@ -132,6 +132,28 @@ do {
     check(none.dropFirst().allSatisfy { $0.value == "—" && $0.tone == .dim }, "chưa biết thì ghi gạch, không bịa số 0")
     check(InfoItem.read(nil) == InfoItem.usual && InfoItem.read(InfoItem.allCases.map(\.rawValue) + ["lạ"]).count == InfoItem.most && InfoItem.read(["ram", "cpu"]) == [.cpu, .ram], "đọc lựa chọn đã lưu")
 
+    // The one bar: Claude's week, where it is heading, and what else has something to say.
+    r = BuddyReading(cpu: 91, ram: 61.6, battery: 80, diskFree: 212e9, quota: "34·61")
+    r.week = QuotaWeek(used: 61, elapsed: 0.7, projected: 87.2)
+    let q = row(.quota)
+    check(q.short == "61%" && q.share == 0.61 && q.mark == 0.7 && q.next == "87%" && q.ahead == 0.87 && q.ends == nil && q.tone == .normal, "vạch Claude: đã dùng, hôm nay, dự đoán: \(q)")
+    r.week = QuotaWeek(used: 61, elapsed: 0.2, projected: 305, runsOut: now.addingTimeInterval(3 * 86400), level: 1)
+    check(row(.quota).ahead == 1 && row(.quota).next == "305%" && row(.quota).tone == .warn && !row(.quota).urgent && row(.quota).ends?.hasPrefix("hết ") == true, "sẽ hết sớm: vạch đầy, màu cần chú ý: \(row(.quota))")
+    r.week?.level = 2; check(row(.quota).urgent, "hết trong ngày: nguy hiểm")
+    r.quotaFresh = false; check(row(.quota).tone == .dim && row(.quota).ends == nil, "số cũ thì mờ, không báo")
+    r.quotaFresh = true; r.week = QuotaWeek(used: 61, elapsed: 0.2, projected: nil)
+    check(row(.quota).next == nil && row(.quota).ahead == nil, "NOW chưa biết nhịp thì không vẽ dự đoán")
+    r.week = QuotaWeek(used: 100, elapsed: 0.9, projected: 111, level: 2)
+    check(row(.quota).next == nil && row(.quota).ends == "đã hết", "đã hết thì không còn gì để đoán")
+    check(row(.cpu).tone == .normal && row(.cpu).trouble != nil, "CPU bận không phải lỗi: có chữ, không đổi màu")
+    r.week = QuotaWeek(used: 40, elapsed: 0.5, projected: 80); r.ram = 96
+    let picked = InfoRow.rows([.cpu, .ram, .quota, .disk], r, now: now, calendar: cal)
+    check(InfoRow.brief(picked, on: []).map(\.item) == [.quota], "mọi thứ ổn hoặc mới vọt lên: chỉ có Claude")
+    check(InfoRow.brief(picked, on: [.cpu, .ram]).map(\.item) == [.quota, .ram, .cpu], "có chuyện thì hiện thêm, nặng nhất ở trên")
+    check(InfoRow.whole(picked).map(\.item) == [.quota, .cpu, .ram, .disk], "trỏ chuột vào: đủ các mục đã chọn")
+    check(InfoRow.brief(InfoRow.rows([.clock, .ram], r, now: now, calendar: cal), on: []).map(\.item) == [.ram] && InfoRow.brief([], on: []).isEmpty, "không chọn Claude thì mục có vạch đứng đầu")
+    check(InfoStyle.usual == .bar && InfoStyle(rawValue: "card") == .card && BuddyChange.read("strip-style bar") == .stripStyle(.bar), "mặc định mới, kiểu đã chọn vẫn đọc được")
+
     let area = CGRect(x: 0, y: 0, width: 1440, height: 870), corner = CGRect(x: 1252, y: 12, width: 164, height: 168), middle = CGRect(x: 600, y: 400, width: 164, height: 168), top = CGRect(x: 600, y: 700, width: 164, height: 168)
     let small = CGSize(width: 240, height: 28), bubble = CGSize(width: 272, height: 120), chat = CGSize(width: 420, height: 600)
     let littles = [BuddySize.medium, .small, .tiny].flatMap { s in [corner, middle, top].map { CGRect(origin: $0.origin, size: s.window) } }
@@ -143,6 +165,8 @@ do {
     }
     check(BesidePlace.strip(small, buddy: middle, area: area).maxY < middle.minY && BesidePlace.strip(small, buddy: corner, area: area).minY > corner.maxY, "dưới chân, sát đáy thì trên đầu")
     check(BesidePlace.bubble(bubble, buddy: middle, strip: nil, area: area).tail != nil && BesidePlace.bubble(bubble, buddy: top, strip: nil, area: area).tail == nil, "sát mép trên thì đứng cạnh, không đuôi")
+    let tall = CGSize(width: 240, height: 90), near = CGRect(x: 600, y: 50, width: 164, height: 168)
+    check(BesidePlace.strip(small, buddy: near, area: area).maxY < near.minY && BesidePlace.strip(tall, buddy: near, area: area, under: true).minY < near.minY && area.contains(BesidePlace.strip(tall, buddy: near, area: area, under: true)), "mở rộng dưới con trỏ thì không nhảy sang phía kia")
 }
 
 // MARK: What it says by itself

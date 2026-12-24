@@ -62,6 +62,8 @@ struct NowBadge {
     var weekKnown = false
     /// How much of that window has passed, 0 to 1, for the pace mark on the Overview.
     var weekElapsed: Double?
+    /// Percent used at the reset at the current pace, over 100 when it runs out early. nil: NOW cannot tell.
+    var weekProjected: Double?
 
     /// Minutes since the last break, from NOW's character. nil while its game is off.
     var satMin: Int?

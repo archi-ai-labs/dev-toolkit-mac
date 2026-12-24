@@ -101,7 +101,7 @@ enum BuddyMind {
         [[look glass]], [[look smoke]], [[look graphite]], [[look dial]], [[look compact]], [[look warm]]: how the chat, the strip and the panel look
         [[character NAME]] with NAME one of \(BuddyCharacter.allCases.map(\.rawValue).joined(separator: ", "))
         [[strip on]], [[strip off]]: the strip of numbers
-        [[strip-style line]], [[strip-style card]], [[strip-style big]]
+        [[strip-style bar]], [[strip-style line]], [[strip-style card]], [[strip-style big]]
         [[strip-item ITEM on]] or [[strip-item ITEM off]] with ITEM one of \(InfoItem.allCases.map(\.rawValue).joined(separator: ", ")); at most \(InfoItem.most) show
         [[reminders on]], [[reminders off]]
         [[reminder TOPIC on]] or [[reminder TOPIC off]] with TOPIC one of \(NewsTopic.allCases.map(\.rawValue).joined(separator: ", "))
