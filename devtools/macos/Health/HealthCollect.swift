@@ -51,6 +51,8 @@ enum HealthCollect {
                              swapins: vmOK ? Double(vm.swapins) * pageSize : 0,
                              compressions: vmOK ? Double(vm.compressions) : 0,
                              memFreePercent: freeOK ? Int(free) : nil, ramTotal: Double(ram))
+        s.memUsedPercent = Sampler.memory()?.usedPercent
+        s.diskUsedPercent = SystemSampler.disk()?.usedPercent
         s.battery = battery()
         if let ssd = NVMeSmart.read() { s.ssd = ssd } else { s.ssdError = "unreadable" }
         if s.battery != nil {   // a Mac mini or Studio has no limit to read

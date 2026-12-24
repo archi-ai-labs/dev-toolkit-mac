@@ -16,7 +16,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   once on how many days they would have warned. Every measure can be switched off or put back to its default, and every
   change can be undone. The limits are the ones in `mac-health.json`, so notifications, the buddy, `mac-health` and the
   System page (swap, battery temperature and capacity) follow them. A failing SSD and a battery that needs service always
-  warn, and memory in use stays at 85% and 95%.
+  warn.
+- **The same page sets when memory, disk, CPU and battery change colour.** One number for each, read by the strip under
+  the buddy, the menu bar, System, Overview, the right-click panel and the buddy's answers, and a change shows at once. They
+  start at 85% and 95% of memory, 80% and 90% of the disk, 80% and 95% of the CPU, and 20% and 10% of battery left. They
+  change colours only and send no notifications. macOS may still warn about memory earlier. Memory and disk build up their days
+  from now on; the CPU keeps no daily history.
+- **The small table under the buddy tells its numbers apart.** The CPU is a thin line of its latest readings, memory, battery
+  and disk are twelve separate blocks, and only Claude's week is a continuous bar. The disk's blocks show how much is used,
+  and its number is still the free space.
+- **Three ways to draw that table:** *Blocks*, *Plain bars* as before, or *Columns*, upright and side by side. Pick one under
+  the strip's style in the right-click panel or in Settings, or ask the buddy.
+- **Blocks in the menu bar too**, for CPU and RAM and for the disk, as one more style on the Menu bar page. They are as wide as
+  the bars, and Claude's week stays a continuous bar. Your own mix stays as it is.
 - **Limits suggested from this Mac's own days.** One press asks the buddy's AI, or works them out on this Mac with no AI.
   Only numbers and the names of measures are sent, and the page shows exactly what. Nothing changes until you accept it, one
   by one or all. With fewer than seven full days of readings nothing is suggested. An answer that makes no sense is refused.
@@ -30,6 +42,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Health warnings have a serious level.** Swap over 16 GB, an app over 8 GB, 400 GB a day written to the SSD, 14 days
   without a restart and the like are now serious, not only worth attention, and are notified again when they get there.
 - The YouTube summary also works with an AI tool signed in on this Mac (Claude Code, Codex and others).
+- The buddy's strip warns about the disk by percent used, 80% and 90%, as the System page does, not at 10 GB and 2 GB free: on
+  a large disk that is earlier than before. A low battery is red from 10%, not 5%.
 - The buddy's strip warns more softly: the amber and red of the menu bar, three breaths and then still. A busy CPU says
   so in words and keeps its colour.
 

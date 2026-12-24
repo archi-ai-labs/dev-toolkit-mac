@@ -136,6 +136,8 @@ enum BuddyTheme: String, CaseIterable {
     static func alarmText(_ urgent: Bool) -> Color { !urgent ? warn : BuddyTheme.now.dark ? Color(red: 0.953, green: 0.635, blue: 0.608) : Color(red: 0.659, green: 0.216, blue: 0.184) }
     /// A bar that is fine. Never a colour that could be taken for a warning, which the Companion look's accent could.
     static var meter: Color { switch BuddyTheme.now { case .glass: Color(red: 0.875, green: 0.89, blue: 0.918); case .warm: Color(red: 0.549, green: 0.416, blue: 0.333); default: accent } }
+    /// The Mac's own numbers on the strip: the beat and the blocks. A quiet slate, unlike Claude's bar in every look.
+    static var machine: Color { BuddyTheme.now.dark ? Color(red: 0.525, green: 0.604, blue: 0.678) : Color(red: 0.404, green: 0.475, blue: 0.529) }
     /// Today, on the Claude week.
     static var today: Color { BuddyTheme.now.dark ? Color(red: 0.816, green: 0.388, blue: 0.365) : Color(red: 0.8, green: 0.353, blue: 0.333) }
     static var ok: Color { p.ok }

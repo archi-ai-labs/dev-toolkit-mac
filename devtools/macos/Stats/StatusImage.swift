@@ -17,7 +17,7 @@ enum StatusImage {
         var badge: NowBadge?
         /// Bytes a second, and bytes left on the disk.
         var down: Double?, up: Double?, free: Double?, full: Double?
-        var diskLevel: Level { Level.of(full, Level.disk) }
+        var diskLevel: Level { LiveLimits.now.disk.level(full) }
     }
 
     static let height: CGFloat = 18
@@ -102,6 +102,15 @@ enum StatusImage {
         faded(level == .hot ? paint.hot : level == .warm ? paint.warm : ink, fade).setFill()
         NSBezierPath(roundedRect: NSRect(x: x, y: y, width: max(4.5, w * min(percent, 100) / 100), height: 4.5), xRadius: 2.25, yRadius: 2.25).fill()
     }
+    /// The same level in separate blocks 3 wide and 5 high with a gap of 1, all on whole points, so they are sharp on a plain
+    /// screen too. The colours are the bar's.
+    private static func blocks(_ x: CGFloat, _ y: CGFloat, _ count: Int, _ percent: Double, _ level: Level, _ ink: NSColor) {
+        let lit = litBlocks(percent / 100, of: count), on = level == .hot ? paint.hot : level == .warm ? paint.warm : ink
+        for i in 0..<count {
+            (i < lit ? on : ink.withAlphaComponent(0.28)).setFill()
+            NSRect(x: x + CGFloat(i) * 4, y: y, width: 3, height: 5).fill()
+        }
+    }
     /// A small label over whatever `below` draws, and the sign of `level` after it.
     private static func labelled(_ label: String, width: CGFloat, dim: Bool = false, level: Level = .normal, _ below: @escaping (CGFloat, NSColor) -> Void) -> Cell {
         Cell(width: width, coloured: level != .normal) { x, ink in
@@ -116,13 +125,16 @@ enum StatusImage {
         case .mac:
             let cpu = r.cpu.map(Fmt.percent) ?? "–", ram = r.ram.map(Fmt.percent) ?? "–", hundred = wide("100%", valueFont)
             let label = max(wide("CPU", labelFont), wide("RAM", labelFont))
-            let w = style == .short ? ceil(hundred + signRoom) : style == .bar ? ceil(label + 4 + 26) : ceil(label + 3 + hundred)
+            let drawn = style == .bar || style == .block
+            let w = style == .short ? ceil(hundred + signRoom) : drawn ? ceil(label + 4 + 26) : ceil(label + 3 + hundred)
             return Cell(width: w, coloured: max(r.cpuLevel, r.ramLevel) != .normal) { x, ink in
                 for (name, value, percent, level, y) in [("CPU", cpu, r.cpu, r.cpuLevel, 7.5), ("RAM", ram, r.ram, r.ramLevel, -1.5)] as [(String, String, Double?, Level, CGFloat)] {
                     let c = tint(level, ink), room = level == .normal ? 0 : signRoom   // a bar that warns gives its first points to the sign
                     if style != .short { text(name, x, y + 1, labelFont, ink) }
-                    sign(level, style == .short ? x + w - wide(value, valueFont) - 2.4 : x + label + (style == .bar ? 3.6 : 0.8), y + 2.8)
-                    if style == .bar { meter(x + w - 26 + room, y + 3.2, 26 - room, percent ?? 0, level, ink) } else { text(value, x + w, y, valueFont, c, end: true) }
+                    sign(level, style == .short ? x + w - wide(value, valueFont) - 2.4 : x + label + (drawn ? 3.6 : 0.8), y + 2.8)
+                    // Six blocks and the room of the sign are as wide as the bar, so blocks never move or shrink for it.
+                    if style == .block { blocks(x + w - 23, y + 2.5, 6, percent ?? 0, level, ink) }
+                    else if style == .bar { meter(x + w - 26 + room, y + 3.2, 26 - room, percent ?? 0, level, ink) } else { text(value, x + w, y, valueFont, c, end: true) }
                 }
             }
         case .claude:
@@ -194,9 +206,10 @@ enum StatusImage {
                     sign(level, x + wide(v, largeFont) + 0.8, 4.5)
                 }
             }
-            let label = style == .bar ? L("DISK", "Ổ ĐĨA") : L("DISK FREE", "CÒN TRỐNG"), w = ceil(max(wide(label, labelFont, kern: 0.6) + signRoom, style == .bar ? 30 : wide(v, valueFont)))
+            let drawn = style == .bar || style == .block
+            let label = drawn ? L("DISK", "Ổ ĐĨA") : L("DISK FREE", "CÒN TRỐNG"), w = ceil(max(wide(label, labelFont, kern: 0.6) + signRoom, drawn ? 30 : wide(v, valueFont)))
             return labelled(label, width: w, level: level) { x, ink in
-                if style == .bar { meter(x, 1.7, w, r.full ?? 0, level, ink) } else { text(v, x, -1.5, valueFont, tint(level, ink)) }
+                if style == .block { blocks(x, 1, Int((w + 1) / 4), r.full ?? 0, level, ink) } else if style == .bar { meter(x, 1.7, w, r.full ?? 0, level, ink) } else { text(v, x, -1.5, valueFont, tint(level, ink)) }
             }
         }
     }

@@ -2,18 +2,20 @@ import Foundation
 
 /// What Health warns about and a person can set: the raw value is the key of its alert, so what was sent stays known.
 /// The limits themselves live in HealthThresholds (mac-health.json), one store for the app, launchd and `mac-health`.
-/// Not here, on purpose: a failing SSD and a battery that needs service always warn; memory in use is 85% and 95% in the
-/// whole app (Level.memory). Pure. Tested in Tests/Health.
+/// Not here, on purpose: a failing SSD and a battery that needs service always warn. Pure. Tested in Tests/Health.
 enum HealthMeasure: String, CaseIterable, Codable {
     case batteryCapacity = "bat.capacity", batteryTemp = "bat.temp", charge = "bat.limit"
-    case ssdWrite = "ssd.write", ssdWear = "ssd.wear"
-    case swap = "swap.used", swapOut = "swap.out", app = "proc.ram", growth = "proc.grow", uptime
+    case batteryLow = "bat.low"
+    case disk = "disk.used", ssdWrite = "ssd.write", ssdWear = "ssd.wear"
+    case memory = "mem.used", cpu = "cpu.busy", swap = "swap.used", swapOut = "swap.out", app = "proc.ram", growth = "proc.grow", uptime
 
     /// Limits that make sense at all. Anything outside is a slip of the finger, a damaged file or a confused AI.
     var range: ClosedRange<Double> {
         switch self {
         case .batteryCapacity, .charge: 50...100
         case .batteryTemp: 25...60
+        case .batteryLow: 1...80
+        case .memory, .disk, .cpu: 10...100
         case .ssdWrite: 10...2000
         case .ssdWear: 1...10
         case .swap, .app: 1...128
@@ -24,7 +26,11 @@ enum HealthMeasure: String, CaseIterable, Codable {
     }
     /// One notch of the slider, and what suggestions are rounded to.
     var step: Double { switch self { case .ssdWrite: 10; case .growth: 0.5; default: 1 } }
-    var lowIsWorse: Bool { self == .batteryCapacity }
+    var lowIsWorse: Bool { self == .batteryCapacity || self == .batteryLow }
+    /// What is in use right now: colours everywhere (LiveLimits), and no alert or notification of its own.
+    var live: Bool { [.memory, .disk, .cpu, .batteryLow].contains(self) }
+    /// Counts from the limit itself, not only past it.
+    var atLeast: Bool { live || self == .ssdWear }
     /// Wear on the battery and the SSD cannot be undone: a suggestion may be stricter than the standard limit, never looser.
     var lasting: Bool { [.batteryCapacity, .batteryTemp, .charge, .ssdWear].contains(self) }
     /// For the AI, in plain words.
@@ -32,6 +38,10 @@ enum HealthMeasure: String, CaseIterable, Codable {
         switch self {
         case .batteryCapacity: "battery capacity left, % of new"
         case .batteryTemp: "battery temperature, degrees C"
+        case .batteryLow: "battery charge left while not plugged in, %, lowest of the day"
+        case .disk: "startup disk in use, %"
+        case .memory: "memory in use, %"
+        case .cpu: "processor at work, %"
         case .charge: "battery charge while plugged in for hours, %"
         case .ssdWrite: "written to the SSD, GB per day"
         case .ssdWear: "SSD wear added in a week, %"
@@ -43,11 +53,11 @@ enum HealthMeasure: String, CaseIterable, Codable {
         }
     }
 
-    func past(_ v: Double, _ limit: Double) -> Bool { lowIsWorse ? v < limit : self == .ssdWear ? v >= limit : v > limit }
+    func past(_ v: Double, _ limit: Double) -> Bool { v == limit ? atLeast : lowIsWorse ? v < limit : v > limit }
     /// The nearest limit that can be kept: whole where the unit is whole, else one decimal.
     func rounded(_ v: Double) -> Double {
         switch self {
-        case .batteryCapacity, .charge, .ssdWear, .uptime: v.rounded()
+        case .batteryCapacity, .charge, .ssdWear, .uptime, .memory, .disk, .cpu, .batteryLow: v.rounded()
         default: (v * 10).rounded() / 10
         }
     }
@@ -73,6 +83,10 @@ extension HealthThresholds {
             case .batteryCapacity: (Double(batteryCapacityPercent), Double(batteryCapacitySeriousPercent))
             case .batteryTemp: (batteryTempC, batteryTempSeriousC)
             case .charge: (Double(chargeAbovePercent), Double(chargeAboveSeriousPercent))
+            case .batteryLow: (Double(batteryLowPercent), Double(batteryLowSeriousPercent))
+            case .disk: (Double(diskUsedPercent), Double(diskUsedSeriousPercent))
+            case .memory: (Double(memoryUsedPercent), Double(memoryUsedSeriousPercent))
+            case .cpu: (Double(cpuPercent), Double(cpuSeriousPercent))
             case .ssdWrite: (ssdWriteGBPerDay, ssdWriteSeriousGBPerDay)
             case .ssdWear: (Double(ssdWearPercentPerWeek), Double(ssdWearSeriousPercentPerWeek))
             case .swap: (swapUsedGB, swapUsedSeriousGB)
@@ -89,6 +103,10 @@ extension HealthThresholds {
             case .batteryCapacity: batteryCapacityPercent = Int(w); batteryCapacitySeriousPercent = Int(b)
             case .batteryTemp: batteryTempC = w; batteryTempSeriousC = b
             case .charge: chargeAbovePercent = Int(w); chargeAboveSeriousPercent = Int(b)
+            case .batteryLow: batteryLowPercent = Int(w); batteryLowSeriousPercent = Int(b)
+            case .disk: diskUsedPercent = Int(w); diskUsedSeriousPercent = Int(b)
+            case .memory: memoryUsedPercent = Int(w); memoryUsedSeriousPercent = Int(b)
+            case .cpu: cpuPercent = Int(w); cpuSeriousPercent = Int(b)
             case .ssdWrite: ssdWriteGBPerDay = w; ssdWriteSeriousGBPerDay = b
             case .ssdWear: ssdWearPercentPerWeek = Int(w); ssdWearSeriousPercentPerWeek = Int(b)
             case .swap: swapUsedGB = w; swapUsedSeriousGB = b
@@ -100,6 +118,12 @@ extension HealthThresholds {
             off.removeAll { $0 == m.rawValue }
             if !newValue.on { off.append(m.rawValue); off.sort() }
         }
+    }
+
+    /// The part that every colour in the app reads.
+    var live: LiveLimits {
+        func pair(_ m: HealthMeasure) -> LiveLimits.Pair { let l = self[m]; return .init(warn: l.warn, bad: l.bad, on: l.on) }
+        return LiveLimits(memory: pair(.memory), disk: pair(.disk), cpu: pair(.cpu), battery: pair(.batteryLow))
     }
 
     /// With limits from the page, by measure. nil when any of them is unknown, incomplete or makes no sense: all or none.
@@ -166,6 +190,7 @@ extension HealthRules {
             sums.append(swapped)
             while h[dayAgo].ts < s.ts - day { dayAgo += 1 }
             while h[twoHours].ts < s.ts - 2 * hour { twoHours += 1 }
+            note(.memory, i, s.memUsedPercent); note(.disk, i, s.diskUsedPercent)
             note(.swap, i, s.swapUsed / gib)
             note(.app, i, s.topRAM.map(\.footprint).max().map { $0 / gib })
             note(.uptime, i, (s.ts - s.bootTime) / day)
@@ -175,6 +200,7 @@ extension HealthRules {
             if s.battery?.onAC != true { unplugged = i }
             if let b = s.battery {
                 note(.batteryCapacity, i, b.maxCapacity.map(Double.init)); note(.batteryTemp, i, b.tempC)
+                if !b.onAC { note(.batteryLow, i, Double(b.percent)) }
                 if unplugged < twoHours, i > twoHours, s.ts - h[twoHours].ts >= hour { note(.charge, i, Double(b.percent)) }
             }
             if let z = s.ssd {
@@ -214,6 +240,8 @@ extension HealthRules {
         guard let s = h.last else { return [:] }
         let d = derive(h)
         var out: [HealthMeasure: Double] = [.swap: s.swapUsed / gib, .uptime: max(0, (s.ts - s.bootTime) / day)]
+        out[.memory] = s.memUsedPercent; out[.disk] = s.diskUsedPercent
+        if let b = s.battery, !b.onAC { out[.batteryLow] = Double(b.percent) }
         out[.app] = s.topRAM.map(\.footprint).max().map { $0 / gib }
         out[.growth] = growth(h, h.count - 1)
         out[.swapOut] = d.swapOutGBPerDay; out[.ssdWrite] = d.ssdWriteGBPerDay

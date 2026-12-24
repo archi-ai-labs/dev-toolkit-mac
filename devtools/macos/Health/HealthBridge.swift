@@ -14,6 +14,9 @@ import WebKit
 ///   {suggest: "ai"|"here", use}   limits suggested from this Mac's own days; nothing is saved. {suggest: "stop"} gives up
 ///   {open: "battery"|"activity"}   System Settings › Battery, or Activity Monitor
 final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
+    /// The limits were saved: the strip, the menu bar and the panel take them at once.
+    nonisolated(unsafe) static var onLimits: (() -> Void)?
+
     override init() {
         super.init()
         Self.listen()   // no question at launch: turning readings on is the moment to ask (Tools/Permissions.swift)
@@ -59,6 +62,7 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
         if let set = body?["setLimits"] as? [String: Any] {
             guard let t = HealthStore.loadThresholds().taking(set) else { return replyHandler(["error": L("These limits make no sense, so nothing was saved.", "Ngưỡng không hợp lý nên chưa lưu gì.")], nil) }
             guard HealthStore.save(t) else { return replyHandler(["error": L("Could not save the limits.", "Không lưu được ngưỡng.")], nil) }
+            Self.onLimits?()
             return replyHandler(["limits": Self.json(t)], nil)
         }
         let server = body?["use"] as? String == "server"
@@ -118,9 +122,10 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
     static func limitsPage(server: Bool) -> [String: Any] {
         let h = readings(HealthStore()), t = HealthStore.loadThresholds(), standard = HealthThresholds()
         let days = HealthRules.habits(h), now = HealthRules.current(h)
-        let list = HealthMeasure.allCases.filter { now[$0] != nil || days[$0] != nil }.map { m -> [String: Any] in
+        // The processor has no number here (the page knows it), the battery none while plugged in: both can still be set.
+        let list = HealthMeasure.allCases.filter { now[$0] != nil || days[$0] != nil || $0 == .cpu || $0 == .batteryLow && h.last?.battery != nil }.map { m -> [String: Any] in
             ["id": m.rawValue, "warn": t[m].warn, "bad": t[m].bad, "on": t[m].on, "warn0": standard[m].warn, "bad0": standard[m].bad,
-             "min": m.range.lowerBound, "max": m.range.upperBound, "step": m.step, "lower": m.lowIsWorse, "atLeast": m.past(1, 1), "whole": m.rounded(1.5) != 1.5,
+             "min": m.range.lowerBound, "max": m.range.upperBound, "step": m.step, "lower": m.lowIsWorse, "atLeast": m.atLeast, "whole": m.rounded(1.5) != 1.5,
              "now": now[m].map { $0 as Any } ?? NSNull(), "days": (days[m] ?? []).map { [$0.day, $0.value] as [Any] }]
         }
         return ["measures": list, "days": days.values.map(\.count).max() ?? 0, "need": HealthRules.enoughDays, "known": HealthSuggest.known(days).count,

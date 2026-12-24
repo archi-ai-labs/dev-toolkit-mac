@@ -732,20 +732,20 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
    The ready-made ones stand aside, a card each. */
 .mb-pick{display:grid;grid-template-columns:minmax(0,1fr) 226px;gap:14px;margin-top:14px}
 .mb-rows{padding:3px 14px;border-radius:var(--r-card);background:var(--surface)}
-.mb-row{display:grid;grid-template-columns:30px minmax(0,1fr) repeat(3,92px);gap:0 8px;align-items:center;height:54px}
+.mb-row{display:grid;grid-template-columns:30px minmax(0,1fr) repeat(4,76px);gap:0 8px;align-items:center;height:54px}
 .mb-row+.mb-row{border-top:1px solid var(--rule)}
 .mb-row h2{margin:0 0 0 2px;font:500 13.5px/18px var(--sans)}.mb-row.off h2{color:var(--mute)}
 .mb-c{display:grid;place-items:center;min-width:0;height:40px;padding:0 6px;border:0;border-radius:var(--r-ctrl);background:none;cursor:pointer}
 .mb-c img{height:19px;max-width:100%;object-fit:contain;opacity:.7}.off .mb-c img{opacity:.45}
 .mb-c:hover{background:var(--hover)}.mb-row .mb-c:hover img,.mb-c[aria-pressed=true] img{opacity:1}
 .mb-c[aria-pressed=true]{background:var(--acc-soft);box-shadow:inset 0 0 0 1.5px var(--acc)}
-.mb-c[data-style=bar]{grid-column:4}.mb-c[data-style=short]{grid-column:5}
+.mb-c[data-style=bar]{grid-column:4}.mb-c[data-style=block]{grid-column:5}.mb-c[data-style=short]{grid-column:6}
 .mb-ready{display:flex;flex-direction:column;gap:8px;min-height:388px}
 .mb-ready h2{margin:0 0 -3px 2px;font:500 12.5px/18px var(--sans);color:var(--mute)}
 .mb-ready button{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;padding:3px 12px;border:0;border-radius:var(--r-card);background:var(--surface);color:var(--ink);font:500 12.5px/16px var(--sans);text-align:left;cursor:pointer}
 .mb-ready button:hover{background:color-mix(in srgb,var(--ink) 6%,var(--surface))}.mb-ready button:active{background:var(--acc-soft)}
 .mb-ready img{height:19px;max-width:100%;object-fit:contain;object-position:left}
-@media (max-width:760px){.mb-pick{grid-template-columns:1fr;gap:20px}.mb-row{grid-template-columns:30px repeat(2,minmax(0,1fr)) minmax(0,1fr);height:auto;padding:9px 0}.mb-row h2{grid-column:2/-1}.mb-c{margin-top:6px}.mb-c:nth-of-type(2){grid-column:2}.mb-c[data-style=bar]{grid-column:3}.mb-c[data-style=short]{grid-column:4}.mb-ready{display:grid;grid-template-columns:1fr 1fr;min-height:0}.mb-ready h2{grid-column:1/-1}.mb-ready button{min-height:52px}}
+@media (max-width:760px){.mb-pick{grid-template-columns:1fr;gap:20px}.mb-row{grid-template-columns:30px repeat(4,minmax(0,1fr));height:auto;padding:9px 0}.mb-row h2{grid-column:2/-1}.mb-c{margin-top:6px}.mb-c:nth-of-type(2){grid-column:2}.mb-c[data-style=bar]{grid-column:3}.mb-c[data-style=block]{grid-column:4}.mb-c[data-style=short]{grid-column:5}.mb-ready{display:grid;grid-template-columns:1fr 1fr;min-height:0}.mb-ready h2{grid-column:1/-1}.mb-ready button{min-height:52px}}
 /* ---------- Overview: Dev Buddy, AI spend, the sky, the break, the helping hand ---------- */
 .cn-big{display:block;margin-top:6px;font:600 34px/1.15 var(--sans);letter-spacing:-.025em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cn-mid{display:block;font:600 22px/28px var(--sans);letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -1161,7 +1161,7 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-two{flex:1;min-height:0;display:grid;grid-template-columns:262px minmax(0,1fr)}
 .lim-l{overflow:auto;overscroll-behavior:contain;padding:0 8px 12px 12px}
 .lim-l p{margin:0;padding:8px 10px 3px;font-size:12px;font-weight:600;color:var(--mute)}
-.lim-l button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;height:35px;padding:0 10px;border-radius:var(--r-ctrl);cursor:pointer}
+.lim-l button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 10px;border-radius:var(--r-ctrl);cursor:pointer}
 .lim-l button:hover{background:var(--hover)}
 .lim-l [aria-current=true]{background:var(--chip);font-weight:600}
 .lim-l .i{flex:none;width:14px;height:14px;color:var(--acc)}
@@ -1752,7 +1752,7 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lab-go:focus-visible,.lab-more:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
 #set-lab .krow2 .set-choice{margin:0 0 0 auto}
 #set-lab #labTints+.krow2{margin-top:12px}
-#set-lab #labStyles{margin-top:12px}
+#set-lab #labStyles,#set-lab #labDrawsNote{margin-top:12px}
 #set-lab #labWaitNote{margin-top:16px}
 #set-lab .lab-lbl{display:block;margin:16px 0 6px;font-size:13px;font-weight:600}
 #set-lab .lab-txt{display:block;width:100%;max-width:66ch;box-sizing:border-box;resize:vertical;font:13px/1.5 var(--sans,inherit)}
@@ -2788,6 +2788,8 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
         <p class="us-note" id="labWaitNote" data-no-tr></p>
         <div class="set-choice" id="labWait" role="group" aria-labelledby="labWaitNote" data-no-tr></div>
         <div class="themes models" id="labStyles" role="radiogroup" aria-label="Style" data-no-tr></div>
+        <p class="us-note" id="labDrawsNote" data-no-tr hidden></p>
+        <div class="themes models" id="labDraws" role="radiogroup" aria-labelledby="labDrawsNote" data-no-tr hidden></div>
       </div>
     </div>
     <div class="kblk" data-lab="remind">
@@ -4816,21 +4818,25 @@ function hlFold(open, move = true) {
 
 /* The two limits of a measure in the file (HealthThresholds in HealthModel.swift), by the key of its alert. */
 const HL_LIMITS = { 'bat.capacity': ['batteryCapacityPercent', 'batteryCapacitySeriousPercent'], 'bat.temp': ['batteryTempC', 'batteryTempSeriousC'], 'ssd.write': ['ssdWriteGBPerDay', 'ssdWriteSeriousGBPerDay'],
-  'swap.used': ['swapUsedGB', 'swapUsedSeriousGB'], 'swap.out': ['swapOutGBPerDay', 'swapOutSeriousGBPerDay'], 'proc.ram': ['procFootprintGB', 'procFootprintSeriousGB'], uptime: ['uptimeDays', 'uptimeSeriousDays'] };
+  'swap.used': ['swapUsedGB', 'swapUsedSeriousGB'], 'swap.out': ['swapOutGBPerDay', 'swapOutSeriousGBPerDay'], 'proc.ram': ['procFootprintGB', 'procFootprintSeriousGB'], uptime: ['uptimeDays', 'uptimeSeriousDays'],
+  'mem.used': ['memoryUsedPercent', 'memoryUsedSeriousPercent'], 'disk.used': ['diskUsedPercent', 'diskUsedSeriousPercent'], 'bat.low': ['batteryLowPercent', 'batteryLowSeriousPercent'] };
+/* What is in use right now counts from the limit itself (LiveLimits in Trend.swift); the others only past it. */
+const HL_LIVE = ['mem.used', 'disk.used', 'bat.low'];
 /** ok, warn or bad; info when the measure does not warn. */
 function hlLevel(t, id, v) {
   if (t.off?.includes(id)) return 'info';
-  const [w, b] = HL_LIMITS[id].map(k => t[k]), past = l => id === 'bat.capacity' ? v < l : v > l;
+  const [w, b] = HL_LIMITS[id].map(k => t[k]), past = l => v === l ? HL_LIVE.includes(id) : id.startsWith('bat.') && id !== 'bat.temp' ? v < l : v > l;
   return v == null ? 'ok' : past(b) ? 'bad' : past(w) ? 'warn' : 'ok';
 }
 const hlOver = (t, id, v) => ['warn', 'bad'].includes(hlLevel(t, id, v));
-/* One store of limits for the whole app: System colours swap and the battery by the same numbers, so two pages never disagree. */
-const HL_SHARED = { swap: 'swap.used', btemp: 'bat.temp', bhealth: 'bat.capacity' };
+/* One store of limits for the whole app: System and Overview colour memory, the disk, swap and the battery by the same numbers, so two pages never disagree. */
+const HL_SHARED = { swap: 'swap.used', btemp: 'bat.temp', bhealth: 'bat.capacity', mem: 'mem.used', disk: 'disk.used', batt: 'bat.low' };
 function hlShare(t) {
   if (!t) return;
   for (const [k, id] of Object.entries(HL_SHARED)) {
     const m = M[k], [warn, bad] = HL_LIMITS[id].map(x => t[x]); if (warn == null || bad == null) continue;
-    Object.assign(m, { warn, bad, strict: true, info: !!t.off?.includes(id) });
+    Object.assign(m, { warn, bad, strict: !HL_LIVE.includes(id), info: !!t.off?.includes(id) });
+    if (HL_LIVE.includes(id)) continue;   // these run from 0 to 100% whatever the limits
     if (m.dir === 'up') m.max = Math.max(m.max, bad * 1.25); else m.min = Math.min(m.min, bad - 5);
   }
 }
@@ -5079,7 +5085,7 @@ function hlMetrics(x) {
     chip: now?.pressure ? hlTxt(`macOS: ${LV[levelOf('pressure', now)].toLowerCase()}`) : null,
     what: L('Apps, macOS and compressed memory, as on the System page.', 'Gồm ứng dụng, macOS và phần nén, như ở trang Hệ thống.')
       + (s.memFreePercent != null ? L(` macOS can still use ${s.memFreePercent}% right away: that also counts memory it can take back.`, ` macOS vẫn dùng được ngay ${s.memFreePercent}%: số này tính cả phần nó lấy lại được.`) : ''),
-    normal: L('Go by what macOS says, not by the %: 70 to 90% in use is an ordinary day.', 'Nhìn đánh giá của macOS, đừng nhìn %: dùng 70 đến 90% là chuyện thường.'),
+    normal: L(`Under ${t.memoryUsedPercent}%, and macOS says normal.`, `Dưới ${t.memoryUsedPercent}% và macOS đánh giá bình thường.`),
     fix: [L('Quit the app that uses most memory.', 'Tắt app tốn bộ nhớ nhất.')], act: HL_ACT.ram() });
   m({ id: 'swap', group: 'mem', uses: ['server'], name: 'Swap', value: s.swapTotal ? `${hlN(swapGB)} / ${hlGB(s.swapTotal / GIB)}` : hlGB(swapGB), lv: hlLevel(t, 'swap.used', swapGB),
     what: L('Memory that did not fit in RAM, kept on the SSD.', 'Phần bộ nhớ không vừa RAM, đẩy xuống SSD.'),
@@ -5274,18 +5280,28 @@ function healthCharts(x) {
    {setLimits}, the one file the alerts read) and can be taken back. Suggestions come from this Mac's own days, from the
    buddy's AI or worked out on this Mac; none is used until it is accepted. */
 const LIM = { on: false, data: null, m: null, sug: null, by: '', busy: false, fail: null, err: null, undo: null, opener: null, saving: Promise.resolve(), frozen: null };
-const LIM_G = [['bat', () => L('Battery', 'Pin'), 'bat.'], ['ssd', () => 'SSD', 'ssd.'], ['mem', () => L('Memory', 'Bộ nhớ'), '']];
+const LIM_G = [['bat', () => L('Battery', 'Pin')], ['ssd', () => L('Disk', 'Ổ đĩa')], ['mem', () => L('Memory and CPU', 'Bộ nhớ và CPU')]];
 const LIM_N = {
   'bat.capacity': [() => L('Battery capacity', 'Dung lượng pin'), () => '%'], 'bat.temp': [() => L('Battery temperature', 'Nhiệt độ pin'), () => '°C'],
   'bat.limit': [() => L('Charge, plugged in', 'Mức sạc khi cắm lâu'), () => '%'], 'ssd.write': [() => L('Written to the SSD', 'Ghi vào SSD'), () => L('GB/day', 'GB/ngày')],
   'ssd.wear': [() => L('SSD wear', 'SSD mòn thêm'), () => L('%/week', '%/tuần')], 'swap.used': [() => L('Swap in use', 'Swap đang dùng'), () => 'GB'],
   'swap.out': [() => L('Moved to the SSD', 'Bộ nhớ đẩy ra SSD'), () => L('GB/day', 'GB/ngày')], 'proc.ram': [() => L('Largest app', 'App tốn RAM nhất'), () => 'GB'],
   'proc.grow': [() => L('App growing in an hour', 'App phình trong 1 giờ'), () => 'GB'], uptime: [() => L('Since the last restart', 'Chưa khởi động lại'), () => L('days', 'ngày')],
+  'mem.used': [() => L('Memory in use', 'Bộ nhớ đang dùng'), () => '%'], 'disk.used': [() => L('Disk in use', 'Ổ đĩa đã dùng'), () => '%'],
+  'cpu.busy': [() => L('CPU at work', 'CPU đang chạy'), () => '%'], 'bat.low': [() => L('Low battery', 'Pin sắp hết'), () => '%'],
 };
+/* What the limits of a measure do, where that is not a notification. */
+const LIM_NOTE = {
+  'mem.used': () => L('Changes colours only, no notifications. macOS may warn earlier.', 'Chỉ đổi màu, không gửi thông báo. macOS có thể báo sớm hơn.'),
+  'disk.used': () => L('Changes colours only, no notifications.', 'Chỉ đổi màu, không gửi thông báo.'),
+  'bat.low': () => L('Changes colours only, and not while plugged in.', 'Chỉ đổi màu, và không tính khi đang cắm sạc.'),
+  'cpu.busy': () => L('A busy CPU is not a fault: this only colours it beside the buddy.', 'CPU bận không phải lỗi: mức này chỉ đổi màu CPU cạnh buddy.'),
+};
+const LIM_PCT = Object.keys(LIM_NOTE);
 const limName = m => LIM_N[m.id][0](), limUnit = m => LIM_N[m.id][1]();
 const limVal = (m, v) => hlN(v) + (limUnit(m)[0] === '%' ? '' : ' ') + limUnit(m), limShort = (m, v) => limVal(m, v).replace(/\/.*/, '');
 const limLv = k => k === 'warn' ? L('Needs attention', 'Cần chú ý') : L('Serious', 'Nghiêm trọng');
-const limPast = (m, v, l) => m.lower ? v < l : m.atLeast ? v >= l : v > l;
+const limPast = (m, v, l) => v === l ? !!m.atLeast : m.lower ? v < l : v > l;
 const limLevel = (m, v = m.now) => !m.on ? 'off' : v == null ? 'ok' : limPast(m, v, m.bad) ? 'bad' : limPast(m, v, m.warn) ? 'warn' : 'ok';
 const limDays = (m, l) => m.days.filter(d => limPast(m, d[1], l)).length;
 const limRound = (m, v) => m.whole ? Math.round(v) : Math.round(v * 10) / 10;
@@ -5304,6 +5320,7 @@ function limRead(m, k, text) {
 }
 /** The ends of the chart and of the bar: room for the days, the limits and a suggestion, on a round number. */
 function limScale(m, s) {
+  if (LIM_PCT.includes(m.id)) return [0, 100];
   if (m.id.startsWith('bat.')) return [m.min, m.max];
   const top = Math.max(m.bad * 1.4, m.bad0 * 1.2, (m.now ?? 0) * 1.1, ...m.days.map(d => d[1] * 1.1), s ? s.bad * 1.15 : 0), p = 10 ** Math.floor(Math.log10(top));
   return [0, Math.min(m.max, [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(x => x * p).find(x => x >= top - 1e-9))];
@@ -5331,7 +5348,7 @@ async function limOpen(opener) {
 async function limLoad() {
   await LIM.saving;
   let r; try { r = await healthBridge().postMessage({ limits: true, use: HL_USE }) } catch { r = null }
-  if (!r?.measures) { LIM.data = null; LIM.fail = { load: true } } else { LIM.data = r; LIM.fail = null; if (!limBy(LIM.m)) LIM.m = (r.measures.find(m => ['warn', 'bad'].includes(limLevel(m))) || limBy('swap.used') || r.measures[0]).id }
+  if (!r?.measures) { LIM.data = null; LIM.fail = { load: true } } else { LIM.data = r; LIM.fail = null; const cpu = limBy('cpu.busy'); if (cpu) cpu.now = SYS.last?.cpu.total ?? null;   /* no reading of Health has it */ if (!limBy(LIM.m)) LIM.m = (r.measures.find(m => ['warn', 'bad'].includes(limLevel(m))) || limBy('swap.used') || r.measures[0]).id }
   if (LIM.on) limPaint();
 }
 function limClose() {
@@ -5347,9 +5364,10 @@ function limBar() {
   const n = LIM.sug.length;
   return `<div class="lim-bar"><p><b>${L(`${n} ${plural(n, 'limit')} suggested`, `${n} ngưỡng được gợi ý`)}</b><small>${LIM.by === 'ai' ? esc(LIM.data.ai.name) : L('No AI', 'Không dùng AI')} · ${L(`from this Mac's own ${LIM.data.days} days`, `theo ${LIM.data.days} ngày của chính máy này`)}</small></p>${limBtn('none', L('Dismiss all', 'Bỏ hết'))}${limBtn('all', n > 1 ? L(`Use all ${n}`, `Dùng cả ${n}`) : L('Use it', 'Dùng'), { pri: true })}</div>`;
 }
+const limIn = id => /^bat\./.test(id) ? 'bat' : /^(ssd|disk)\./.test(id) ? 'ssd' : 'mem';
 function limList() {
-  return LIM_G.map(([g, name, at]) => {
-    const ms = LIM.data.measures.filter(m => at ? m.id.startsWith(at) : !/^(bat|ssd)\./.test(m.id));
+  return LIM_G.map(([g, name]) => {
+    const ms = LIM.data.measures.filter(m => limIn(m.id) === g);
     return !ms.length ? '' : `<p>${name()}</p>` + ms.map(m => { const lv = limLevel(m);
       return `<button type="button" data-lim-act="pick" data-id="${m.id}" data-f="pick-${m.id}" aria-current="${m.id === LIM.m}"><span${m.on ? '' : ' class="off"'}>${limName(m)}</span>${limSug(m) ? `${limIc('spark')}<span class="vh">${L('has a suggestion', 'có gợi ý')}</span>` : ''}<span class="v ${lv}">${m.on ? limMk(lv) + (m.now == null ? '–' : limVal(m, m.now)) : L('Off', 'Tắt')}</span></button>` }).join('');
   }).join('');
@@ -5366,14 +5384,14 @@ function limDetail() {
   const field = k => `<label><span>${limMk(k)}${limLv(k)}</span><span class="lim-f"${LIM.err?.k === k ? ' data-err' : ''}><input inputmode="decimal" autocomplete="off" data-k="${k}" data-f="n-${k}" value="${esc(LIM.err?.k === k ? LIM.err.text : String(m[k]).replace('.', LANG === 'vi' ? ',' : '.'))}" aria-label="${limName(m)}, ${limLv(k)}"${LIM.err?.k === k ? ' aria-invalid="true" aria-describedby="limErr"' : ''}${m.on ? '' : ' disabled'}><span>${limUnit(m)}</span></span></label>`;
   return `<header><h2>${limName(m)}</h2>${moved ? `<button type="button" class="lim-ic" data-lim-act="default" data-id="${m.id}" data-f="default-${m.id}" title="${L('Back to', 'Về mặc định')} ${limShort(m, m.warn0)} / ${limShort(m, m.bad0)}" aria-label="${L('Back to the default', 'Về mặc định')}: ${limShort(m, m.warn0)} / ${limShort(m, m.bad0)}">${limIc('undo')}</button>` : ''}<button type="button" class="tgl" role="switch" aria-checked="${m.on}" data-lim-act="switch" data-id="${m.id}" data-f="switch" aria-label="${L('Warn about', 'Cảnh báo')}: ${limName(m)}"></button></header>
     <p class="lim-n">${m.now == null ? '–' : hlN(m.now) + (limUnit(m)[0] === '%' ? '' : ' ') + limUnit(m)}<small>${L('now', 'hiện tại')}</small></p>
-    <div class="lim-p${m.on ? '' : ' lim-dim'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L(`The worst of each day, ${n} days`, `Mức xấu nhất mỗi ngày, ${n} ngày`)}">${marks}</svg>${n ? '' : `<p class="none">${L('No full day of readings yet', 'Chưa có ngày nào đủ số đo')}</p>`}
+    <div class="lim-p${m.on ? '' : ' lim-dim'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L(`The worst of each day, ${n} days`, `Mức xấu nhất mỗi ngày, ${n} ngày`)}">${marks}</svg>${n ? '' : `<p class="none">${m.id === 'cpu.busy' ? L('No daily history is kept for the CPU', 'CPU không có lịch sử theo ngày') : L('No full day of readings yet', 'Chưa có ngày nào đủ số đo')}</p>`}
       ${s ? ['warn', 'bad'].map(k => `<div class="lim-gh" data-k="${k}" style="bottom:${at(s[k])}%"></div>`).join('') : ''}
       ${['bad', 'warn'].map(k => `<div ${slide(k)} data-at="${100 - at(m[k])}" style="top:${100 - at(m[k])}%"><span>${limShort(m, m[k])}</span></div>`).join('')}</div>
     <div class="lim-ax"><span>${L('30 days ago', '30 ngày trước')}</span><span>${L('Today', 'Hôm nay')}</span></div>
     <div class="lim-fs">${field('warn')}${field('bad')}<p>${!m.on ? L('No warnings for this', 'Không cảnh báo mục này') : !n ? '' : L(`With these limits: <b>${nW} of ${n} days</b>${nB ? `, ${nB} serious` : ''}`, `Với mức này: báo <b>${nW}/${n} ngày</b>${nB ? `, ${nB} ngày nghiêm trọng` : ''}`)}</p></div>
     ${LIM.err ? `<p class="lim-e" id="limErr" role="alert">${LIM.err.why}</p>` : ''}
     ${s ? `<div class="lim-s">${limIc('spark')}<p><b>${limShort(m, s.warn)} ${L('and', 'và')} ${limShort(m, s.bad)}</b> · ${L(`warns ${limDays(m, s.warn)} of ${n} days`, `báo ${limDays(m, s.warn)}/${n} ngày`)}<small>${limWhy(m)}</small></p>${limBtn('skip', L('Dismiss', 'Bỏ'), { id: m.id })}${limBtn('use', L('Use', 'Dùng'), { id: m.id })}</div>`
-      : `<div class="lim-q"><span>${L('Memory in use stays at 85% and 95%. SSD faults and battery service always warn.', 'Bộ nhớ đã dùng giữ 85% và 95%. SSD lỗi, pin cần bảo dưỡng thì luôn báo.')}</span>${LIM.data.measures.filter(x => x.warn !== x.warn0 || x.bad !== x.bad0).length > 1 ? `<button type="button" data-lim-act="defaults" data-f="defaults">${L('All back to default', 'Tất cả về mặc định')}</button>` : ''}</div>`}`;
+      : `<div class="lim-q"><span>${LIM_NOTE[m.id]?.() ?? L('SSD faults and battery service always warn.', 'SSD lỗi, pin cần bảo dưỡng thì luôn báo.')}</span>${LIM.data.measures.filter(x => x.warn !== x.warn0 || x.bad !== x.bad0).length > 1 ? `<button type="button" data-lim-act="defaults" data-f="defaults">${L('All back to default', 'Tất cả về mặc định')}</button>` : ''}</div>`}`;
 }
 function limPaint() {
   const box = $('#hlLim'), f = box.contains(document.activeElement) ? document.activeElement.dataset.f : null, sc = box.querySelector('.lim-l')?.scrollTop;
@@ -9080,14 +9098,14 @@ const M = {
   batt: {
     title: 'Battery charge', vi: L('Charge level', 'Mức pin'), dir: 'down', warn: 20, bad: 10, min: 0, max: 100, unit: '%',
     get: s => s.battery?.percent ?? null, fmt: v => v + '%',
-    level: v => { const b = SYS.last?.battery; if (b && b.onAC) return 'ok'; return v <= 10 ? 'bad' : v <= 20 ? 'warn' : 'ok' },
+    level: v => { const b = SYS.last?.battery; if (b && b.onAC) return 'ok'; return v <= M.batt.bad ? 'bad' : v <= M.batt.warn ? 'warn' : 'ok' },
     detail: s => { const b = s.battery, m = b.minutes; const hm = m ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : '';
       return L(b.charging ? `charging${hm ? ' · full in ' + hm : ''}` : b.onAC ? 'plugged in' : `on battery${hm ? ' · ' + hm + ' left' : ''}`,
         b.charging ? `đang sạc${hm ? ' · đầy sau ' + hm : ''}` : b.onAC ? 'đang cắm sạc' : `dùng pin${hm ? ' · còn ' + hm : ''}`) },
     what: L('The current battery percentage. When the Mac is plugged in, a low charge is not a problem.', 'Phần trăm pin hiện có. Khi đang cắm sạc thì mức pin thấp không phải vấn đề.'),
     why: { ok: L('The battery has enough charge, or the Mac is plugged in.', 'Pin còn đủ dùng, hoặc máy đang cắm sạc.'),
-           warn: L('Battery below 20% and not plugged in: macOS will soon turn on Low Power Mode.', 'Pin dưới 20% và đang không cắm sạc: macOS sắp bật chế độ tiết kiệm.'),
-           bad: L('Battery below 10%: the Mac may shut down suddenly and unsaved data will be lost.', 'Pin dưới 10%: máy có thể tắt đột ngột, dữ liệu chưa lưu sẽ mất.') },
+           warn: L('The battery is getting low and the Mac is not plugged in.', 'Pin sắp hết mà máy đang không cắm sạc.'),
+           bad: L('The battery is almost empty: the Mac may shut down suddenly and unsaved data will be lost.', 'Pin gần cạn: máy có thể tắt đột ngột, dữ liệu chưa lưu sẽ mất.') },
     todo: { ok: L('Nothing to do.', 'Không cần làm gì.'), warn: L('Plug in when convenient.', 'Cắm sạc khi tiện.'), bad: L('Plug in now and save the work in progress.', 'Cắm sạc ngay và lưu công việc đang dở.') },
   },
   bhealth: {
@@ -9718,9 +9736,9 @@ window.setStats = s => {
     const [dk, dL] = worst(s, ['disk', 'smart']), du = levelOf('disk', s);
     disk.dataset.lv = dL; pill(disk.querySelector('[data-pill]'), dL, dk);
     disk.querySelector('[data-name]').textContent = d.name;
-    const db = disk.querySelector('[data-big]'); db.textContent = pct(d.percent); db.className = 'big mx ' + du;
+    const db = disk.querySelector('[data-big]'); db.textContent = pct(d.percent); db.className = 'big mx ' + (du === 'info' ? 'ok' : du);
     disk.querySelector('[data-note]').textContent = `${L('Free', 'Còn trống')} ${fmtB(d.free)} / ${fmtB(d.total)}`;
-    meter(disk.querySelector('.meter'), [[d.percent / 100, du === 'ok' ? 'var(--acc)' : LV_COLOR[du], `${L('Used', 'Đã dùng')} ${fmtB(d.total - d.free)}`]]);
+    meter(disk.querySelector('.meter'), [[d.percent / 100, du === 'ok' || du === 'info' ? 'var(--acc)' : LV_COLOR[du], `${L('Used', 'Đã dùng')} ${fmtB(d.total - d.free)}`]]);
     disk.querySelector('[data-tiles]').innerHTML =
       tile('disk', s, L('Free', 'Còn trống'), fmtB(d.free)) +
       (d.smart ? tile('smart', s, L('SMART health', 'Sức khoẻ SMART'), esc(SMART_VI[d.smart] || d.smart)) : '');
@@ -9733,9 +9751,9 @@ window.setStats = s => {
   if (b) {
     const [bk, bL] = worst(s, ['batt', 'bhealth', 'btemp']), bl = levelOf('batt', s);
     bat.dataset.lv = bL; pill(bat.querySelector('[data-pill]'), bL, bk);
-    const bb = bat.querySelector('[data-big]'); bb.textContent = b.percent + '%'; bb.className = 'big mx ' + bl;
+    const bb = bat.querySelector('[data-big]'); bb.textContent = b.percent + '%'; bb.className = 'big mx ' + (bl === 'info' ? 'ok' : bl);
     bat.querySelector('[data-note]').textContent = M.batt.detail(s);
-    meter(bat.querySelector('.meter'), [[b.percent / 100, bl === 'ok' ? 'var(--acc)' : LV_COLOR[bl]]]);
+    meter(bat.querySelector('.meter'), [[b.percent / 100, bl === 'ok' || bl === 'info' ? 'var(--acc)' : LV_COLOR[bl]]]);
     bat.querySelector('[data-tiles]').innerHTML =
       (b.health != null ? tile('bhealth', s, L('Health', 'Độ bền'), Math.round(b.health) + '%') : '') +
       (b.cycles != null ? `<button class="tile" data-m="bhealth"><small><span class="dot info"></span>${L('Charge cycles', 'Số lần sạc')}${qm}</small><b>${b.cycles}</b><em class="info" style="color:var(--mute)">${L('cycles', 'lần sạc')}</em></button>` : '') +
@@ -10509,7 +10527,7 @@ function labPaint() {
   }
   $('#labInfo').hidden = !info; $('#labTopics').hidden = !news;
   if (x) {
-    const held = document.activeElement?.closest('#labItems,#labWait,#labTopics,#labStyles,#labSizes'), at = held && document.activeElement.dataset.id;
+    const held = document.activeElement?.closest('#labItems,#labWait,#labTopics,#labStyles,#labDraws,#labSizes'), at = held && document.activeElement.dataset.id;
     const full = x.items.filter(o => o.on).length >= x.most, last = x.items.filter(o => o.on).length === 1;
     const box = (o, off) => `<button type="button" role="checkbox" aria-checked="${o.on}" aria-disabled="${!!off}" data-id="${esc(o.id)}">${o.on ? '✓ ' : ''}${esc(o.name)}</button>`;
     $('#labItemsNote').textContent = full ? L(`Showing ${x.most}, the most there is room for. Switch one off to pick another.`, `Đang hiện ${x.most} mục, tối đa rồi. Bỏ một mục để chọn mục khác.`) : L(`Pick up to ${x.most}. Click a number on the strip to open its page.`, `Chọn tối đa ${x.most} mục. Bấm vào số trên dải để mở trang của nó.`);
@@ -10518,7 +10536,10 @@ function labPaint() {
     $('#labWait').innerHTML = (x.wait || []).map(o => box(o)).join('');
     $('#labWaitNote').hidden = $('#labWait').hidden = !(x.wait || []).length;
     $('#labTopics').innerHTML = x.topics.map(o => box(o)).join('');
-    $('#labStyles').innerHTML = x.styles.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.style}" tabindex="${o.id === x.style ? 0 : -1}" data-id="${esc(o.id)}"><span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(o.about)}</span></button>`).join('');
+    const cards = (list, now) => list.map(o => `<button type="button" role="radio" aria-checked="${o.id === now}" tabindex="${o.id === now ? 0 : -1}" data-id="${esc(o.id)}"><span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(o.about)}</span></button>`).join('');
+    $('#labStyles').innerHTML = cards(x.styles, x.style);
+    $('#labDraws').innerHTML = cards(x.draws || [], x.draw); $('#labDraws').hidden = $('#labDrawsNote').hidden = !(x.draws || []).length;   // only the small table has the choice
+    $('#labDrawsNote').textContent = L('In the table, draw CPU, RAM, disk and battery as:', 'Trong bảng, vẽ CPU, RAM, ổ đĩa và pin bằng:');
     $('#labSizes').innerHTML = x.sizes.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.size}" tabindex="${o.id === x.size ? 0 : -1}" data-id="${esc(o.id)}">${o.id === x.size ? '✓ ' : ''}${esc(o.name)}</button>`).join('');
     if (at) held.querySelector(`[data-id="${CSS.escape(at)}"]`)?.focus();   // the keyboard stays where it was
     labMind(x);
@@ -10829,10 +10850,11 @@ $('#labItems').onclick = e => labFlip(e, appState.buddyExtras.items, 'buddyItems
 $('#labTopics').onclick = e => labFlip(e, appState.buddyExtras.topics, 'buddyTopics');
 $('#labWait').onclick = e => labFlip(e, appState.buddyExtras.wait || [], 'buddyWait');
 $('#labStyles').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyStyle: b.dataset.id }) };
+$('#labDraws').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyDraw: b.dataset.id }) };
 $('#labSizes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddySize: b.dataset.id }) };
 $('#labLooks').onclick = e => { const b = e.target.closest('[data-look]'); if (b) labSend({ buddyLook: b.dataset.look, tint: 0 }) };
 $('#labTints').onclick = e => { const b = e.target.closest('[data-tint]'); if (b) labSend({ buddyLook: labData.character, tint: +b.dataset.tint }) };
-for (const id of ['#labLooks', '#labTints', '#labStyles', '#labSizes', '#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
+for (const id of ['#labLooks', '#labTints', '#labStyles', '#labDraws', '#labSizes', '#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
   e.preventDefault();
   const all = [...$(id).querySelectorAll('button')], i = all.indexOf(document.activeElement);
@@ -11779,10 +11801,10 @@ document.addEventListener('keydown', e => {
    Mix and match: an icon, and each part hidden or in a style of its own; one press each. The ready-made ones are a place to
    start from. Every picture is drawn by the app itself (StatusImage.swift) from what it reads now, so the page cannot
    differ from the menu bar. Asked for every 3 seconds, only while the page shows. */
-const MB_SETS = { now: () => L('As it comes', 'Mặc định'), icon: () => L('Icon only', 'Chỉ biểu tượng'), short: () => L('Short', 'Gọn'), bar: () => L('Bars', 'Vạch'), claude: () => L('Working with Claude', 'Làm với Claude'), full: () => L('Whole Mac', 'Cả máy') };
+const MB_SETS = { now: () => L('As it comes', 'Mặc định'), icon: () => L('Icon only', 'Chỉ biểu tượng'), short: () => L('Short', 'Gọn'), bar: () => L('Bars', 'Vạch'), block: () => L('Blocks', 'Vạch nấc'), claude: () => L('Working with Claude', 'Làm với Claude'), full: () => L('Whole Mac', 'Cả máy') };
 const MB_PARTS = { mac: () => L('CPU and RAM', 'CPU và RAM'), claude: () => L('Claude quota', 'Quota Claude'), wait: () => L('Sessions waiting', 'Phiên chờ bạn'), net: () => L('Network', 'Mạng'), disk: () => L('Disk space left', 'Đĩa còn trống') };
 const MB_ICONS = { hug: () => L('Braces around', 'Ngoặc ôm hai bên'), lead: () => L('Braces in front', 'Ngoặc đứng trước'), face: () => L('Your buddy', 'Buddy của bạn') };
-const MB_STYLES = { num: () => L('numbers', 'số'), bar: () => L('bars', 'vạch'), short: () => L('short', 'gọn') };
+const MB_STYLES = { num: () => L('numbers', 'số'), bar: () => L('bars', 'vạch'), block: () => L('blocks', 'vạch nấc'), short: () => L('short', 'gọn') };
 const MB_WIDE = 190;   // points: past this a MacBook's notch may hide it
 const MB_SIDE = '<svg width="25" height="12" viewBox="0 0 25 12" aria-hidden="true"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="1.8" fill="currentColor"/><path d="M23 4v4c1-.3 1.5-1 1.5-2S24 4.3 23 4z" fill="currentColor" opacity=".5"/></svg><svg width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.5a10 10 0 0 1 14 0M4 7.3a6.4 6.4 0 0 1 9 0"/><circle cx="8.5" cy="10.7" r="1" fill="currentColor"/></svg>';
 let mbLast = {};   // the style a part had when it was switched off, to come back with

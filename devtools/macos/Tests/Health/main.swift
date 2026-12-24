@@ -171,6 +171,19 @@ for bad in [#"{"swapUsedGB": -5, "swapUsedSeriousGB": 1e300}"#, #"{"swapUsedGB":
     check(HealthMeasure.allCases.allSatisfy { r[$0].fits($0) } && r.repeatHours >= 1 && r.intervalMinutes >= 5, "usable after \(bad)")
 }
 check(file(#"{"off": ["swap.used", "swap.used", "nothing"]}"#).off == ["swap.used"], "only known measures are off, once")
+// What is in use right now: the same defaults as the colours, from the limit itself, and no alert of its own.
+check(std.live == .standard, "the file and the colours start from the same limits")
+check(older.live == .standard, "a file from before these four: their defaults, and the rest as it was")
+let own = file(#"{"swapUsedGB": 12, "memoryUsedPercent": 70, "memoryUsedSeriousPercent": 80, "diskUsedPercent": 95, "batteryLowPercent": 30, "off": ["cpu.busy"]}"#)
+check(own.live.memory == .init(warn: 70, bad: 80) && own.live.disk.warn == 95 && own.live.disk.bad > 95 && own.live.battery == .init(warn: 30, bad: 10) && !own.live.cpu.on && own.swapUsedGB == 12, "one's own, mended where they cross: \(own.live)")
+for m in HealthMeasure.allCases where m.live {
+    check(std[m].level(m, std[m].warn) == .warn && std[m].level(m, std[m].bad) == .bad && std[m].level(m, std[m].warn + (m.lowIsWorse ? 1 : -1)) == nil, "from the number itself: \(m)")
+    let p = [HealthMeasure.memory: std.live.memory, .disk: std.live.disk, .cpu: std.live.cpu, .batteryLow: std.live.battery][m]!
+    for v in stride(from: 0.0, through: 100, by: 0.5) { check((p.level(v, lowIsWorse: m.lowIsWorse) == .hot) == (std[m].level(m, v) == .bad) && (p.level(v, lowIsWorse: m.lowIsWorse) == .normal) == (std[m].level(m, v) == nil), "\(m) at \(v)") }
+}
+var crowded = sample(t0, pct: 3); crowded.memUsedPercent = 99; crowded.diskUsedPercent = 99
+check(HealthRules.alerts([crowded], std).isEmpty, "they colour, and notify nobody: \(HealthRules.alerts([crowded], std))")
+
 // From the page: all or none.
 let taken = std.taking(["swap.used": ["warn": 12.0, "bad": 20.0, "on": true], "uptime": ["warn": 9.0, "bad": 21.0, "on": false]])
 check(taken?[.swap] == HealthLimit(warn: 12, bad: 20) && taken?[.uptime] == HealthLimit(warn: 9, bad: 21, on: false) && taken?.off == ["uptime"], "limits from the page")
@@ -198,7 +211,12 @@ check(HealthStore.save(taken!, to: url) && HealthStore.loadThresholds(url) == ta
 try? Data("{ damaged".utf8).write(to: url)
 check(HealthStore.loadThresholds(url) == std, "a damaged file: the standard limits")
 check(HealthStore.save(taken!, to: url) && HealthStore.loadThresholds(url) == taken && (try? String(contentsOf: url.appendingPathExtension("damaged"), encoding: .utf8)) == "{ damaged", "the damaged file is kept aside")
+// The copy in memory that every colour reads.
+check(HealthStore.save(own, to: url) && HealthStore.refreshLive(url) && LiveLimits.now == own.live && !HealthStore.refreshLive(url), "read once, then only when the file changes")
+try? FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: url.path)
+check(!HealthStore.refreshLive(url), "a new date with the same limits changes nothing")
 try? FileManager.default.removeItem(at: dir)
+check(HealthStore.refreshLive(url) && LiveLimits.now == .standard, "the file is gone: the defaults")
 
 // ---- This Mac's own days ----
 var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
@@ -214,6 +232,13 @@ check(ten[.app]?.allSatisfy { abs($0.value - 3) < 0.001 } == true && ten[.growth
 check(HealthRules.habits(month(5, per: 3) { _ in 9 }, calendar: utc).isEmpty, "days with a few readings are not counted")
 check(HealthRules.habits(month(31) { _ in 2 }, calendar: utc)[.swap]?.count == 30, "never more than 30 days")
 check(HealthRules.habits([], calendar: utc).isEmpty && HealthRules.current([]).isEmpty, "no readings")
+// Readings from before they were kept have none of the new numbers: no day is made up for them.
+check(ten[.memory] == nil && ten[.disk] == nil && ten[.cpu] == nil, "no history, no days")
+let kept = HealthRules.habits(month(8) { _ in 1 }.enumerated().map { i, s in var s = s; s.memUsedPercent = 60 + Double(i % 16); s.diskUsedPercent = 70; s.battery?.onAC = i < 16; return s }, calendar: utc)
+check(kept[.memory]?.map(\.value) == Array(repeating: 75, count: 8) && kept[.disk]?.count == 8, "the fullest of each day")
+check(kept[.batteryLow]?.count == 7 && kept[.batteryLow]?.first?.value == 50, "battery: only days away from the charger")
+let oldRow = try? JSONDecoder().decode(HealthSample.self, from: JSONEncoder().encode(sample(t0)))
+check(oldRow != nil && oldRow?.memUsedPercent == nil, "a reading without them is still read")
 let nowIs = HealthRules.current(month(10) { _ in 5 })
 check(nowIs[.swap] == 1 && nowIs[.batteryCapacity] == 90 && nowIs[.charge] == nil, "the number now; charge only while plugged in: \(nowIs)")
 

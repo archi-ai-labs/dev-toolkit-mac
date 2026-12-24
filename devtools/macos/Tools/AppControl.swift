@@ -252,6 +252,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onBuddyItems: ([InfoItem]) -> Void = { _ in }
     var onBuddyWait: (Set<InfoItem>) -> Void = { _ in }
     var onBuddyStyle: (InfoStyle) -> Void = { _ in }
+    var onBuddyDraw: (InfoDraw) -> Void = { _ in }
     var onBuddySize: (BuddySize) -> Void = { _ in }
     var onBuddyNews: (Bool) -> Void = { _ in }
     var onBuddyTopics: (Set<NewsTopic>) -> Void = { _ in }
@@ -330,6 +331,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
         if let names = body["buddyItems"] as? [String] { let items = InfoItem.read(names); if !items.isEmpty { onBuddyItems(items) }; return reply() }
         if let names = body["buddyWait"] as? [String] { onBuddyWait(Set(names.compactMap(InfoItem.init))); return reply() }
         if let style = (body["buddyStyle"] as? String).flatMap(InfoStyle.init) { onBuddyStyle(style); return reply() }
+        if let draw = (body["buddyDraw"] as? String).flatMap(InfoDraw.init) { onBuddyDraw(draw); return reply() }
         if let size = (body["buddySize"] as? String).flatMap(BuddySize.init) { onBuddySize(size); return reply() }
         if let on = body["buddyNews"] as? Bool { onBuddyNews(on); return reply() }
         if !Set(body.keys).isDisjoint(with: BuddyController.mindKeys) { onBuddyMind(body); return reply() }

@@ -150,8 +150,8 @@ do {
     let picked = InfoRow.rows([.cpu, .ram, .quota, .disk], r, now: now, calendar: cal)
     check(InfoRow.brief(picked, on: []).map(\.item) == [.quota], "mọi thứ ổn hoặc mới vọt lên: chỉ có Claude")
     check(InfoRow.brief(picked, on: [.cpu, .ram]).map(\.item) == [.quota, .ram], "bộ nhớ sắp đầy thì thêm một dòng, CPU bận thì không")
-    r.diskFree = 5e9
-    check(InfoRow.brief(InfoRow.rows([.ram, .quota, .disk], { var x = r; x.ram = 88; x.diskFree = 1e9; return x }(), now: now, calendar: cal), on: [.ram, .disk]).map(\.item) == [.quota, .disk, .ram], "nặng nhất ở trên")
+    r.diskFree = 80e9; r.diskTotal = 500e9
+    check(InfoRow.brief(InfoRow.rows([.ram, .quota, .disk], { var x = r; x.ram = 88; x.diskFree = 40e9; return x }(), now: now, calendar: cal), on: [.ram, .disk]).map(\.item) == [.quota, .disk, .ram], "nặng nhất ở trên")
     r.diskFree = 212e9
     check(InfoRow.whole(picked).map(\.item) == [.quota, .cpu, .ram, .disk], "trỏ chuột vào: đủ các mục đã chọn")
     check(InfoRow.brief(InfoRow.rows([.clock, .ram], r, now: now, calendar: cal), on: []).map(\.item) == [.ram] && InfoRow.brief([], on: []).isEmpty, "không chọn Claude thì mục có vạch đứng đầu")
@@ -251,7 +251,7 @@ do {
     check(MacFacts.cards([.status], thin).map(\.label) == ["CPU"] && MacFacts.cards([.status], thin)[0].warn == "Bận", "số chưa có thì không có thẻ; CPU cao thì Bận")
     check(MacFacts.bytes(512e9) == "512 GB" && MacFacts.bytes(1.5e12) == "1,5 TB" && MacFacts.bytes(900) == "900 B", "đọc dung lượng")
     // The card and the strip warn at the same numbers, and write them the same way.
-    var edge = BuddyReading(); edge.cpu = 80; edge.battery = 20; edge.diskFree = 9.9e9
+    var edge = BuddyReading(); edge.cpu = 80; edge.battery = 20; edge.diskFree = 100e9; edge.diskTotal = 500e9
     check(MacFacts.cards([.status], edge).allSatisfy { $0.warn != nil } && InfoAlarm.items(edge) == [.cpu, .battery, .disk], "đúng ngưỡng: thẻ và dải số cùng cảnh báo")
     check(MacFacts.rate(1.2e6) == "1,2 MB/s", "tốc độ mạng, số kiểu Việt")
     check(MacFacts.told(cards).contains("RAM 81% (Căng)") && MacFacts.told(cards).contains("Do not repeat"), "model được dặn không đọc lại số")
@@ -940,7 +940,7 @@ do {
     check(st.contains("about 2 hours") && st.contains("runs out before") && st.contains("Ổ đĩa sắp đầy") && st.contains("waiting for the user: 1"), "hạn mức, cảnh báo, phiên chờ")
     check(!st.contains("</mac_state>") && !st.contains("lỗi\nlogin") && !st.contains("Network"), "chữ của app khác không phá khung; không đoán số không có")
     check(BuddyMind.state(BuddyReading(), BuddyFacts(), now: at).contains("Mac Health alerts: none"), "không có cảnh báo thì nói rõ")
-    let set = BuddyMind.settings(theme: .compact, size: .small, character: .ghost, strip: true, items: [.cpu, .ram], style: .card, reminders: false, topics: [])
+    let set = BuddyMind.settings(theme: .compact, size: .small, character: .ghost, strip: true, items: [.cpu, .ram], style: .card, draw: .columns, reminders: false, topics: [])
     check(set.contains("look: compact") && set.contains("size: small") && set.contains("showing cpu, ram") && set.contains("reminders: off"), "cài đặt hiện tại")
 
     // Commands: only those on the list, hidden from the words, never half shown while streaming.
@@ -1656,11 +1656,51 @@ do {
     let full = InfoRow.rows([.ram], r, now: Date())[0]
     check(full.tone == .warn && full.urgent && full.trouble?.word == "Sắp đầy" && full.trouble?.advice.contains("Đóng") == true, "dòng báo động nói rõ chuyện gì và nên làm gì: \(full)")
     r.pressure = 1; r.ram = 60
-    r.cpu = 85; r.pressure = 2; r.battery = 15; r.diskFree = 5e9; r.quotaShort = true
+    r.cpu = 85; r.pressure = 2; r.battery = 15; r.diskFree = 5e9; r.diskTotal = 500e9; r.quotaShort = true
     check(InfoAlarm.items(r) == [.cpu, .ram, .battery, .disk, .quota], "số cao: đủ năm loại")
     r.onAC = true; r.quotaFresh = false
     check(!InfoAlarm.items(r).contains(.battery) && !InfoAlarm.items(r).contains(.quota), "đang sạc thì pin không tính; hạn mức cũ không tính")
+
+    // The limits are the person's own (Health › Limits): the strip, the cards and the answers all follow the same ones.
+    let std = LiveLimits.standard
+    defer { LiveLimits.now = std }
+    check([std.memory.warn, std.memory.bad, std.disk.warn, std.disk.bad, std.cpu.warn, std.cpu.bad, std.battery.warn, std.battery.bad] == [85, 95, 80, 90, 80, 95, 20, 10], "mức mặc định")
+    r = BuddyReading(); r.cpu = 60; r.ram = 60; r.battery = 40; r.diskFree = 200e9; r.diskTotal = 500e9
+    func levels() -> [Level] { InfoRow.rows([.cpu, .ram, .battery, .disk], r, now: Date()).map(\.level) }
+    check(levels() == [.normal, .normal, .normal, .normal] && OfflineAnswer.text(.ram, r).hasSuffix("60%."), "mặc định: đều ổn")
+    LiveLimits.now = LiveLimits(memory: .init(warn: 50, bad: 60), disk: .init(warn: 60, bad: 70), cpu: .init(warn: 50, bad: 60), battery: .init(warn: 40, bad: 30))
+    check(levels() == [.hot, .hot, .warm, .warm], "đổi ngưỡng là đổi màu ngay, tính từ đúng con số: \(levels())")
+    check(MacFacts.cards([.status], r).allSatisfy { $0.warn != nil } && OfflineAnswer.text(.cpu, r).contains("bận") && OfflineAnswer.text(.ram, r).contains("sắp đầy"), "thẻ số và câu trả lời theo cùng ngưỡng")
+    r.onAC = true; check(levels()[2] == .normal, "cắm sạc thì pin không tính, ngưỡng nào cũng vậy"); r.onAC = false
+    LiveLimits.now.memory.on = false; LiveLimits.now.disk.on = false; LiveLimits.now.cpu.on = false; LiveLimits.now.battery.on = false
+    check(InfoAlarm.items(r).isEmpty, "tắt cảnh báo: không đổi màu")
+    r.pressure = 2; check(levels()[1] == .warm, "macOS báo thiếu bộ nhớ thì vẫn báo"); r.pressure = 1
+    LiveLimits.now = std
+
+    // The table: a beat for the processor, blocks for what fills up, and the disk's bar says how much is used.
+    r.beat = [10, 20, 97]; r.cpu = 97
+    let table = InfoRow.rows([.cpu, .ram, .disk], r, now: Date())
+    check(table[0].beat == [0.1, 0.2, 0.97] && table[0].level == .hot && table[0].tone == .normal, "CPU bận: chỉ nhịp đổi màu, dòng vẫn như thường")
+    check(table[2].share == 0.6 && table[2].value == "200 GB", "ổ đĩa: vạch là phần đã dùng, số là phần còn trống")
+    r.diskTotal = nil; check(InfoRow.rows([.disk], r, now: Date())[0].share == nil && InfoAlarm.level(.disk, r) == .normal, "chưa biết cỡ ổ thì không vẽ, không đoán")
+    check(InfoRow.rows([.cpu], BuddyReading(), now: Date())[0].beat.isEmpty, "chưa có số thì không có nhịp")
+    check([0, 0.01, 0.5, 0.62, 0.99, 1].map { litBlocks($0, of: 12) } == [0, 1, 6, 7, 11, 12], "ô sáng: có dùng thì ít nhất một, đầy hẳn mới đủ")
+    check(InfoRow.brief(InfoRow.rows([.network, .disk], { var x = BuddyReading(); x.diskFree = 1e11; x.diskTotal = 5e11; return x }(), now: Date()), on: []).map(\.item) == [.network], "một vạch: ổ đĩa có vạch cũng không đổi mục đứng đầu")
+
+    // How the table draws them is a choice of its own: blocks unless another was picked.
+    check(InfoDraw.usual == .blocks && InfoDraw.allCases.map(\.rawValue) == ["blocks", "plain", "columns"], "ba cách vẽ, mặc định vạch nấc")
+    check(InfoDraw.allCases.allSatisfy { BuddyChange.read("strip-draw \($0.rawValue)") == .stripDraw($0) && BuddyMind.changeRules.contains("[[strip-draw \($0.rawValue)]]") } && BuddyChange.read("strip-draw pie") == nil, "chat đổi được cách vẽ")
+    check(Set(InfoDraw.allCases.map { BuddyChange.stripDraw($0).title }).count == 3, "nút nói rõ cách vẽ nào")
+    r = BuddyReading(); r.cpu = 24; r.ram = 62; r.battery = 50; r.onAC = true; r.diskFree = 1.2e12; r.diskTotal = 2e12
+    let cut = InfoRow.columns(InfoRow.rows([.clock, .cpu, .ram, .battery, .disk, .quota, .weather], r, now: Date()))
+    check(cut.columns.map(\.item) == [.cpu, .ram, .battery, .disk] && cut.rows.map(\.item) == [.quota, .clock, .weather], "cột cho số của máy, Claude ngay dưới, mục khác sau cùng")
+    check(cut.columns.map(\.plugged) == [false, false, true, false] && cut.columns.map(\.share) == [0.24, 0.62, 0.5, 0.4], "đang sạc có dấu riêng; ổ đĩa đầy theo phần đã dùng")
+    check(InfoRow.columns([]).columns.isEmpty && InfoRow.columns(InfoRow.rows([.clock], r, now: Date())).columns.isEmpty, "không có số nào thì không có cột")
+    check([0, 0.05, 0.62, 0.97, 1].map { litBlocks($0, of: 6) } == [0, 1, 4, 5, 6], "cột sáu ô")
+
     var w = InfoWatch()
+    w.jump([.ram], at: 0); check(w.on == [.ram], "vừa đổi ngưỡng: hiện ngay, không đợi")
+    w.jump([], at: 1); check(w.on.isEmpty, "nới ngưỡng: tắt ngay")
     w.see([.cpu], at: 0); check(!w.on.contains(.cpu), "vừa cao: chưa bật")
     w.see([], at: 3); w.see([.cpu], at: 4); w.see([.cpu], at: 12); check(!w.on.contains(.cpu), "vọt lên rồi xuống: đếm lại từ đầu")
     w.see([.cpu], at: 14); check(w.on.contains(.cpu), "cao quá 10 giây: bật")

@@ -90,6 +90,19 @@ final class HealthStore {
         return t
     }
 
+    /// Reads the limits every colour uses into LiveLimits.now, when the file is new or changed since the last look. True when
+    /// they are other than before. Cheap enough for every tick: a look at the date of one file. Main thread.
+    @discardableResult static func refreshLive(_ url: URL = configURL) -> Bool {
+        let at = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        guard !liveRead || at != liveAt else { return false }
+        liveRead = true; liveAt = at
+        let new = loadThresholds(url).live
+        guard new != LiveLimits.now else { return false }
+        LiveLimits.now = new
+        return true
+    }
+    nonisolated(unsafe) private static var liveAt: Date?, liveRead = false
+
     /// The limits set on the page. A file that could not be read is kept beside it, in case it was edited by hand.
     @discardableResult static func save(_ t: HealthThresholds, to url: URL = configURL) -> Bool {
         let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
