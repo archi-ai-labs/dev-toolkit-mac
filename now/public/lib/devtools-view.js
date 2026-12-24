@@ -313,7 +313,7 @@ function quotaWin(r, o) {
     <span class="dq-l"><span class="dq-name">${r.win ?? r.short}${money ? html` <span class="dq-money">· ${money}</span>` : ''}</span>
       ${reset ? html`<span class="dq-meta">${glyph(RESET_ICON, t('dt.qResetIn'))}${reset}</span>` : ''}</span>
     <span class="dq-r"><span class="dq-used mb-win-used tone-${r.tone}">${usedText(w)}</span>${issue ?? ''}</span>
-    <span class="dq-bar">${quotaBar(w, { labels: false, tall: true, pace: false, est: o.est })}</span>
+    <span class="dq-bar">${quotaBar(w, { labels: false, tall: true, est: o.est })}</span>
     ${say ? html`<span class="dq-say">${say}</span>` : ''}
     ${quotaCard(r, kind)}
   </div>`;
