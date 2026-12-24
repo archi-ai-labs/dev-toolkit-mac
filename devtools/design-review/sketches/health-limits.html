@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sức khoẻ: ngưỡng cảnh báo, bản phác thảo</title>
+<!-- Sketch only, made-up data. The panel is the app at 1040 x 600.
+     ?d=a|b|c        A: one list with number fields. B: one measure at a time over its 30 days. C: a scale per measure.
+     &lk=light|graphite|smoke &lang=vi|en &ai=cloud|here|none|bad &v=limits|health &ask=1|review &m=<measure> &only=1 (panel alone) -->
+<style>
+:root{--bg:#F2F3F5;--surface:#FFF;--pop:#FFF;--ink:#1A1D21;--mute:#565F6B;--line:#DADDE2;--rule:#E6E8EC;--hover:#1A1D210A;--field:#FFF;--on:#FFF;--ctl:#7D8692;
+  --acc:#0B7A83;--acc-ink:#FFF;--ok:#237040;--warn:#8A5208;--bad:#B4302A;--warn-bg:#B7700B1C;--bad-bg:#C2362B17;--warn-fill:#D9942E;--bad-fill:#C9483E;--ok-fill:#6FAF87;
+  --rail:#1C1F24;--rail-ink:#A9B0BA;--rail-on:#FFFFFF1F;--col:#FFFFFF80;--board:#E2E4E8;--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+:root[data-lk=graphite]{color-scheme:dark;--bg:#1A1B1D;--surface:#242528;--pop:#2A2C2F;--ink:#ECEDEE;--mute:#A9ADB3;--line:#34363A;--rule:#2C2E32;--hover:#FFFFFF0A;--field:#1F2022;--on:#34363A;--ctl:#7E848C;
+  --acc:#4CC3CB;--acc-ink:#08191B;--ok:#6FD39A;--warn:#EDB45C;--bad:#FF8D82;--warn-bg:#EDB45C21;--bad-bg:#FF8D821F;--warn-fill:#D9A04C;--bad-fill:#E0786E;--ok-fill:#4E9A70;--rail:#1A1B1D;--rail-on:#34363A;--col:#212225;--board:#0C0D0E}
+:root[data-lk=smoke]{color-scheme:dark;--bg:#2A3138;--surface:#FFFFFF0F;--pop:#363E46;--ink:#FFF;--mute:#D6DBE0;--line:#FFFFFF2E;--rule:#FFFFFF1A;--hover:#FFFFFF0D;--field:#0000002E;--on:#FFFFFF24;--ctl:#A9B2BA;
+  --acc:#F1F2F0;--acc-ink:#16181B;--ok:#B0F2CB;--warn:#FFD684;--bad:#FFC4BC;--warn-bg:#E8A94A24;--bad-bg:#FF7A6E29;--warn-fill:#E5B45F;--bad-fill:#EE8F84;--ok-fill:#79BE97;--rail:#242A30;--rail-ink:#D6DBE0;--rail-on:#FFFFFF26;--col:#00000029;--board:#14181C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--board);color:var(--ink);font:13px/18px var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:start}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0;font-weight:400;list-style:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+/* The board around the panel */
+.top-b{max-width:1040px;margin:0 auto;padding:22px 0 12px}
+.top-b h1{font-size:20px;line-height:26px;font-weight:650}
+.top-b>p{color:var(--mute);margin-top:2px}
+.picks{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin-top:14px}
+.picks div{display:flex;gap:2px}
+.picks button{min-height:30px;padding:0 11px;border-radius:9px;color:var(--mute)}
+.picks button:hover{color:var(--ink)}
+.picks [aria-pressed=true]{background:var(--ink);color:var(--board);font-weight:600}
+.about{min-height:18px;margin-top:10px}
+main,.scope{max-width:1040px;margin:0 auto}
+.wrap{margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.scope{padding:26px 0 48px}
+.scope h2{font-size:16px;font-weight:650}
+.scope>p{color:var(--mute);margin:2px 0 12px;max-width:70ch}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.opt{background:var(--bg);border-radius:14px;padding:16px 18px;box-shadow:0 0 0 1px var(--line)}
+.opt h3{font-weight:650;font-size:14px}
+.opt>p{color:var(--mute);margin-top:8px}
+.opt dl{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:12px}
+.opt dd{font-weight:600}
+.opt .warn{color:var(--warn)}.opt .ok{color:var(--ok)}
+body.only{overflow:hidden}body.only :is(.top-b,.scope){display:none}body.only main{max-width:none}body.only .wrap{border-radius:0;box-shadow:none}
+/* The app */
+.app{width:1040px;height:600px;background:var(--bg);display:grid;grid-template-columns:56px 172px minmax(0,1fr);position:relative;overflow:hidden}
+.rail{background:var(--rail);color:var(--rail-ink);display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:16px}
+.rail i{width:36px;height:36px;display:grid;place-items:center;border-radius:12px}
+.rail .on{background:var(--rail-on);color:#fff}
+.sub{background:var(--col);padding:16px 8px}
+.sub b{display:block;font-size:17px;font-weight:600;padding:0 10px 14px}
+.sub span{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:12px;color:var(--mute)}
+.sub .on{background:var(--on);color:var(--ink);font-weight:600}
+.sub em{margin-inline-start:auto;font:600 11px/18px var(--sans);min-width:18px;text-align:center;border-radius:9px;background:var(--warn-fill);color:#1A1206}
+.page{display:flex;flex-direction:column;min-width:0;height:600px;position:relative}
+.head{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 24px}
+.head h2{font-size:15px;font-weight:600}
+.head .n{color:var(--mute)}
+.head .r{margin-inline-start:auto;display:flex;gap:8px}
+.icon{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;color:var(--mute);flex:none}
+.icon:hover{background:var(--hover);color:var(--ink)}
+.head>.icon:first-child{margin-inline-start:-8px}
+.btn{min-height:28px;padding:0 11px;border:1px solid var(--line);border-radius:9px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--surface);font-weight:500}
+.btn:hover{border-color:var(--ctl)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+.btn .i{width:14px;height:14px}
+.lnk{color:var(--acc);text-decoration:underline;text-underline-offset:2px;min-height:24px}
+.scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 24px 16px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.sw{width:32px;height:20px;border-radius:10px;background:var(--ctl);position:relative;flex:none;transition:background .15s}
+.sw::before{content:"";position:absolute;inset:-4px}
+.sw::after{content:"";position:absolute;width:16px;height:16px;inset:2px auto auto 2px;border-radius:50%;background:#fff;transition:transform .15s cubic-bezier(.2,0,0,1)}
+.sw[aria-checked=true]{background:var(--acc)}
+.sw[aria-checked=true]::after{transform:translateX(12px)}
+[data-lk=smoke] .sw[aria-checked=true]{background:#8FC9A8}
+.mk{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;font:700 10px/1 var(--sans);flex:none}
+.mk.warn{background:var(--warn-fill);color:#1A1206}.mk.bad{background:var(--bad-fill);color:#fff}
+[data-lk=graphite] .mk.bad,[data-lk=smoke] .mk.bad{color:#2A0E0B}
+.now{font-weight:600;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.now.warn{color:var(--warn)}.now.bad{color:var(--bad)}
+.g{font-weight:600;color:var(--mute);font-size:12px}
+.off{color:var(--mute)}
+/* A number with its unit */
+.f{display:inline-flex;align-items:center;height:28px;border:1px solid var(--ctl);border-radius:9px;background:var(--field);padding:0 9px;gap:5px;width:112px}
+.f:focus-within{outline:2px solid var(--acc);outline-offset:1px}
+.f input{width:100%;min-width:0;border:0;background:none;padding:0;text-align:end;font-weight:600;outline:0}
+.f span{color:var(--mute);white-space:nowrap}
+.f[data-bad]{border-color:var(--bad)}
+.err{color:var(--bad);font-size:12px}
+.fixed{margin-top:8px;padding-top:9px;border-top:1px solid var(--rule);color:var(--mute);font-size:12px;display:flex;gap:16px;align-items:center;min-height:32px}
+.fixed .lnk{margin-inline-start:auto;flex:none}
+/* A */
+.ta{display:grid;grid-template-columns:32px minmax(0,1fr) 112px 112px 112px 28px;column-gap:16px;align-items:center}
+.ta.h{height:30px;color:var(--mute);font-size:12px;position:sticky;top:0;background:var(--bg);z-index:2}
+.ta.h>span{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.ta.r{min-height:41px;border-top:1px solid var(--rule)}
+.ta.r .now{justify-content:flex-end}
+.ta.gr{border-top-color:var(--line)}
+.ta .nm{font-weight:500}
+.ta .err{grid-column:2/-1;padding:0 0 7px;text-align:end;padding-inline-end:44px}
+/* Suggestions, one by one (A) */
+.rv li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 24px;align-items:center;padding:13px 0;border-top:1px solid var(--rule)}
+.rv li:first-child{border:0}
+.rv b{font-weight:600;font-size:14px}
+.rv .why{grid-column:1;color:var(--mute)}
+.ch{grid-row:1/3;grid-column:2;display:grid;grid-template-columns:auto auto auto auto;gap:3px 8px;align-items:center;justify-items:end}
+.ch s{color:var(--mute);text-decoration:none}.ch b{font-size:15px}
+.rv .do{grid-row:1/3;grid-column:3;display:flex;gap:6px}
+.bar{display:flex;align-items:center;gap:8px;flex:none;margin:0 24px 6px;padding:8px 8px 8px 14px;border-radius:12px;background:var(--surface);min-height:44px}
+.bar p{flex:1}.bar p small{color:var(--mute);font-size:12px;margin-inline-start:8px}
+.bar.bad{background:var(--bad-bg)}
+/* B */
+.split{flex:1;min-height:0;display:grid;grid-template-columns:262px minmax(0,1fr)}
+.lst{overflow:auto;padding:0 8px 12px 14px;scrollbar-width:none}
+.lst .g{padding:8px 10px 3px}
+.lst button{display:flex;width:100%;height:35px;align-items:center;gap:8px;padding:0 10px;border-radius:10px}
+.lst button:hover{background:var(--hover)}
+.lst [aria-current=true]{background:var(--on);font-weight:600}
+.lst .now{margin-inline-start:auto}
+.lst .sg{width:14px;height:14px;color:var(--acc)}
+.det{padding:0 24px 16px 18px;display:flex;flex-direction:column;min-width:0}
+.det header{display:flex;align-items:center;gap:10px}
+.det h3{font-size:17px;line-height:24px;font-weight:600}
+.det header .sw{margin-inline-start:auto}
+.bign{font-size:34px;line-height:40px;font-weight:600;letter-spacing:-.02em;margin-top:2px;display:flex;align-items:baseline;gap:8px}
+.bign small{font-size:13px;font-weight:400;letter-spacing:0;color:var(--mute)}
+.plot{position:relative;height:200px;margin:14px 74px 0 0;border-bottom:1px solid var(--line);touch-action:none}
+.plot svg{position:absolute;inset:0;width:100%;height:100%}
+.ln{position:absolute;inset-inline:0 -74px;height:24px;margin-top:-12px;cursor:ns-resize;display:flex;align-items:center;width:calc(100% + 74px);border-radius:8px}
+.ln::before{content:"";flex:1;border-top:2px solid var(--c)}
+.ln span{width:74px;height:22px;border-radius:7px;background:var(--c);color:var(--ct);font-weight:600;font-size:12px;display:grid;place-items:center;white-space:nowrap}
+.warnc{--c:var(--warn-fill);--ct:#1A1206}.badc{--c:var(--bad-fill);--ct:#fff}
+[data-lk=graphite] .badc,[data-lk=smoke] .badc{--ct:#2A0E0B}
+.split:first-child .plot,.head+.split .plot{height:252px}
+.gh{position:absolute;inset-inline:0;border-top:2px dashed var(--c);opacity:.75;pointer-events:none}
+.ax{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin:4px 74px 0 0}
+.flds{display:flex;gap:24px;align-items:end;margin-top:12px}
+.flds label{display:grid;gap:4px;color:var(--mute);font-size:12px}
+.flds label>span:first-child{display:flex;gap:6px;align-items:center}
+.flds p{margin-inline-start:auto;text-align:end;color:var(--mute)}
+.flds p b{color:var(--ink);font-weight:600}
+.hint{margin-top:auto;border-radius:12px;background:var(--surface);padding:10px 10px 10px 14px;display:flex;gap:12px;align-items:center;min-height:56px}
+.hint p{flex:1}.hint small{display:block;color:var(--mute);font-size:12px}
+.quiet{margin-top:auto;color:var(--mute);font-size:12px;padding-top:10px}
+/* C */
+.tc{display:grid;grid-template-columns:32px 172px 92px minmax(0,1fr) 28px;column-gap:14px;align-items:center;min-height:46px;border-top:1px solid var(--rule)}
+.tc.f0{border-top:0}
+.tc .nm{font-weight:500}
+.tc .now{justify-content:flex-end}
+.tr{position:relative;height:42px;touch-action:none;margin:0 26px}
+.tr .z{position:absolute;top:26px;height:6px}
+.tr .z:first-of-type{border-radius:3px 0 0 3px}
+.z.ok{background:var(--ok-fill)}.z.warn{background:var(--warn-fill)}.z.bad{background:var(--bad-fill)}
+.tr .pin{position:absolute;top:21px;width:3px;height:16px;margin-inline-start:-1.5px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--bg)}
+.h{cursor:ew-resize}
+.hd{position:absolute;top:2px;width:56px;margin-inline-start:-28px;height:36px;cursor:ew-resize;text-align:center;font-size:12px;font-weight:600;line-height:16px;border-radius:8px;color:var(--ct2);white-space:nowrap}
+.hd::after{content:"";position:absolute;inset:19px auto auto 50%;width:16px;height:16px;margin-inline-start:-8px;border-radius:50%;background:var(--pop);border:3px solid var(--c)}
+.hd.warnc{--ct2:var(--warn)}.hd.badc{--ct2:var(--bad)}
+.tc .why{grid-column:2/-1;display:flex;gap:12px;align-items:center;padding:0 0 9px;color:var(--mute);font-size:12px}
+.tc .why .do{margin-inline-start:auto;display:flex;gap:6px;color:var(--ink);flex:none}
+.tc .why b{color:var(--ink);white-space:nowrap}
+.dim{opacity:.45}
+.ky{display:flex;gap:16px;color:var(--mute);font-size:12px;padding:0 24px 4px;align-items:center}
+.ky>span{display:flex;gap:6px;align-items:center}
+.ky i{width:3px;height:12px;background:var(--ink);border-radius:2px}
+/* Health page, shortened */
+.al{border-radius:12px;background:var(--warn-bg);padding:11px 14px;display:grid;grid-template-columns:16px 1fr;gap:1px 10px;margin-bottom:8px}
+.al.bad{background:var(--bad-bg)}
+.al b{font-weight:600}.al p{grid-column:2}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.card{background:var(--surface);border-radius:16px;padding:14px 16px}
+.card b{display:block;font-size:28px;line-height:34px;font-weight:600;margin-top:14px;letter-spacing:-.02em}
+.card span{color:var(--mute)}
+/* Dialog and note */
+.back{position:absolute;inset:0;background:#0007;display:grid;place-items:center;z-index:8}
+.dlg{width:432px;background:var(--pop);border-radius:18px;padding:20px 22px;box-shadow:0 16px 48px #0005;max-height:560px;overflow:auto}
+.dlg h3{font-size:16px;line-height:22px;font-weight:650}
+.who{display:flex;gap:10px;align-items:center;margin:12px 0;font-weight:600}
+.who small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.dlg dl{display:grid;grid-template-columns:84px 1fr;gap:7px 12px}
+.dlg dt{color:var(--mute)}
+.dlg pre{margin:8px 0 0;font:11px/16px ui-monospace,Menlo,monospace;background:var(--hover);border-radius:10px;padding:9px 11px;max-height:132px;overflow:auto;white-space:pre}
+.dlg summary{cursor:pointer;color:var(--mute);min-height:24px;margin-top:10px}
+.acts{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+.acts .btn{min-height:32px;padding:0 14px}
+.acts .x{margin-inline-end:auto;border-color:transparent;background:none}
+.toast{position:absolute;bottom:14px;inset-inline-start:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 8px 6px 14px;display:flex;gap:12px;align-items:center;z-index:9;white-space:nowrap}
+[data-lk=smoke] .toast{color:#1E242A}
+.toast button{font-weight:650;padding:4px 8px;border-radius:7px;text-decoration:underline;text-underline-offset:2px}
+.sk{height:14px;border-radius:7px;background:var(--rule);margin:22px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:1080px){.top-b,.scope{padding-inline:16px}}
+</style>
+</head>
+<body>
+<div class="top-b" id="board"></div>
+<main><div class="wrap" id="wrap"><div class="app" id="app"></div></div></main>
+<section class="scope" id="scope"></section>
+<script>
+'use strict';
+const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s);
+const S = { d: Q.get('d') || 'b', lk: Q.get('lk') || 'light', lang: Q.get('lang') || 'vi', ai: Q.get('ai') || 'cloud', v: Q.get('v') || 'limits', m: Q.get('m') || 'swap',
+  ask: Q.get('ask') === '1', busy: false, sug: null, err: null, fail: false, toast: null };
+const L = (en, vi) => S.lang === 'vi' ? vi : en;
+const num = (v, d = 1) => (+v).toLocaleString(S.lang === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: d });
+const IC = { chev: '<path d="M10 3.5 5.5 8l4.5 4.5"/>', spark: '<path d="M8 2.2c.5 3.3 2.2 5 5.6 5.6-3.4.6-5.1 2.3-5.6 5.6-.5-3.3-2.2-5-5.6-5.6C5.8 7.200 7.500 5.500 8 2.200Z"/>', undo: '<path d="M3 6.500h6.500a3.500 3.500 0 0 1 0 7H6M3 6.500l3-3M3 6.500l3 3"/>',
+  gauge: '<path d="M2.500 11.500a5.800 5.800 0 1 1 11 0M8 9.500l2.600-3"/>', pulse: '<path d="M1.500 8.500h3l2-5 3 9 2-4h3"/>', link: '<path d="M6.500 9.500 9.500 6.500M7 4.500l1.200-1.200a3 3 0 0 1 4.300 4.300L11.300 8.800M9 11.500l-1.200 1.200a3 3 0 0 1-4.300-4.300L4.700 7.200"/>',
+  grid: '<rect x="2.500" y="2.500" width="4.500" height="4.500" rx="1"/><rect x="9" y="2.500" width="4.500" height="4.500" rx="1"/><rect x="2.500" y="9" width="4.500" height="4.500" rx="1"/><rect x="9" y="9" width="4.500" height="4.500" rx="1"/>',
+  sun: '<circle cx="8" cy="8" r="3"/><path d="M8 1.500v1.500M8 13v1.500M1.500 8H3M13 8h1.500"/>', sliders: '<path d="M2.500 5h6M12 5h1.500M2.500 11H4M7.500 11h6"/><circle cx="10.200" cy="5" r="1.700"/><circle cx="5.700" cy="11" r="1.700"/>', cpu: '<rect x="4" y="4" width="8" height="8" rx="1.500"/><path d="M6.500 1.800V4M9.500 1.800V4M6.500 12v2.200M9.500 12v2.200M1.800 6.500H4M1.800 9.500H4M12 6.500h2.200M12 9.500h2.200"/>' };
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 16 16" aria-hidden="true">${IC[n]}</svg>`;
+/* Made-up measures. dn: lower is worse. w, b: the defaults the app would ship (w is today's own; b is new, except where System already has one). */
+const wave = (lo, hi, last, k) => Array.from({ length: 30 }, (_, i) => i === 29 ? last : +(lo + (hi - lo) * (.5 + .32 * Math.sin(i * .9 + k) + .18 * Math.sin(i * 2.3 + k * 2))).toFixed(1));
+const M = [
+  { id: 'cap', g: 'bat', n: () => L('Battery capacity', 'Dung lượng pin'), u: '%', dn: 1, w: 80, b: 70, lo: 60, hi: 100, st: 1, d: Array.from({ length: 30 }, (_, i) => i < 14 ? 89 : 88) },
+  { id: 'temp', g: 'bat', n: () => L('Battery temperature', 'Nhiệt độ pin'), u: '°C', w: 40, b: 45, lo: 25, hi: 50, st: 1, d: wave(30, 36, 33.5, 1) },
+  { id: 'chg', g: 'bat', n: () => L('Charge, plugged in', 'Mức sạc khi cắm lâu'), u: '%', w: 85, b: 95, lo: 60, hi: 100, st: 1, d: Array(30).fill(80) },
+  { id: 'wr', g: 'ssd', n: () => L('Written to the SSD', 'Ghi vào SSD'), u: () => L('GB/day', 'GB/ngày'), w: 200, b: 400, lo: 0, hi: 600, st: 10, d: wave(80, 245, 142, 2).map(Math.round) },
+  { id: 'wear', g: 'ssd', n: () => L('SSD wear', 'SSD mòn thêm'), u: () => L('%/week', '%/tuần'), w: 1, b: 2, lo: 0, hi: 5, st: 1, ge: 1, d: Array(30).fill(0) },
+  { id: 'swap', g: 'mem', n: () => L('Swap in use', 'Swap đang dùng'), u: 'GB', w: 8, b: 16, lo: 0, hi: 24, st: 1, d: wave(4.5, 11, 9.4, .4) },
+  { id: 'out', g: 'mem', n: () => L('Moved to the SSD', 'Bộ nhớ đẩy ra SSD'), u: () => L('GB/day', 'GB/ngày'), w: 20, b: 60, lo: 0, hi: 80, st: 5, d: wave(5, 19, 12, 3) },
+  { id: 'app', g: 'mem', n: () => L('Largest app', 'App tốn RAM nhất'), u: 'GB', w: 4, b: 8, lo: 0, hi: 16, st: 1, d: wave(2.4, 5.3, 3.1, 5) },
+  { id: 'grow', g: 'mem', n: () => L('App growing in an hour', 'App phình trong 1 giờ'), u: 'GB', w: 1, b: 3, lo: 0, hi: 6, st: .5, d: wave(0, .7, .2, 4) },
+  { id: 'up', g: 'mem', n: () => L('Since the last restart', 'Chưa khởi động lại'), u: () => L('days', 'ngày'), w: 7, b: 14, lo: 0, hi: 30, st: 1, d: Array.from({ length: 30 }, (_, i) => i < 7 ? i + 1 : i < 13 ? i - 6 : i < 24 ? i - 12 : i - 24) },
+];
+M.forEach(m => { m.W = m.w; m.B = m.b; m.on = true });
+const G = { bat: () => L('Battery', 'Pin'), ssd: () => 'SSD', mem: () => L('Memory', 'Bộ nhớ') };
+const by = id => M.find(m => m.id === id), unit = m => typeof m.u === 'function' ? m.u() : m.u;
+const val = (m, v) => unit(m) === '%' || /^%/.test(unit(m)) ? `${num(v)}${unit(m)}` : `${num(v)} ${unit(m)}`;
+const short = (m, v) => val(m, v).replace(/\/.*/, ''), cur = m => m.d[29];
+const past = (m, v, l) => m.dn ? v < l : m.ge ? v >= l : v > l;
+const lv = (m, v = cur(m)) => !m.on ? 'off' : past(m, v, m.B) ? 'bad' : past(m, v, m.W) ? 'warn' : 'ok';
+const daysPast = (m, l) => m.d.filter(v => past(m, v, l)).length;
+const top95 = m => [...m.d].sort((a, b) => a - b)[28];
+const moved = m => m.W !== m.w || m.B !== m.b;
+/* Serious must lie beyond attention. */
+const fits = (m, w, b) => m.dn ? b < w : b > w, inside = (m, v) => v >= m.lo && v <= m.hi;
+const mark = l => l === 'warn' ? `<span class="mk warn"><span aria-hidden="true">!</span><span class="vh">${L('Needs attention', 'Cần chú ý')}</span></span>` : l === 'bad' ? `<span class="mk bad"><span aria-hidden="true">‼</span><span class="vh">${L('Serious', 'Nghiêm trọng')}</span></span>` : '';
+const now = m => `<span class="now ${lv(m)}">${mark(lv(m))}${val(m, cur(m))}</span>`;
+const sw = m => `<button class="sw" role="switch" aria-checked="${m.on}" data-f="sw-${m.id}" data-act="sw" data-id="${m.id}" aria-label="${L('Warn about', 'Cảnh báo')}: ${m.n()}"></button>`;
+const back = m => moved(m) ? `<button class="icon" data-act="def" data-id="${m.id}" data-f="def-${m.id}" title="${L('Back to', 'Về mặc định')} ${short(m, m.w)} / ${short(m, m.b)}" aria-label="${L('Back to the default', 'Về mặc định')}: ${m.n()}">${ic('undo')}</button>` : '<span></span>';
+const field = (m, k) => `<span class="f"${S.err?.id === m.id && S.err.k === k ? ' data-bad' : ''}><input inputmode="decimal" autocomplete="off" data-f="${k}-${m.id}" data-k="${k}" data-id="${m.id}" value="${S.err?.id === m.id && S.err.k === k ? S.err.v : num(m[k]).replace(/\.(?=\d{3})/g, '')}" ${m.on ? '' : 'disabled'} aria-label="${m.n()}, ${k === 'W' ? L('needs attention', 'cần chú ý') : L('serious', 'nghiêm trọng')}"><span>${unit(m)}</span></span>`;
+const errLine = m => S.err?.id === m.id ? `<p class="err" role="alert">${S.err.t}</p>` : '';
+const lvName = k => k === 'W' ? L('Attention', 'Cần chú ý') : L('Serious', 'Nghiêm trọng');
+
+/* Suggestions. The AI's are written here by hand; the Mac's own are worked out from the 30 days. */
+function suggestAI() {
+  const range = m => { const s = [...m.d].sort((a, b) => a - b); return `${num(s[6], 0)}–${num(s[24], 0)} ${unit(m)}` };
+  const noisy = m => L(`Usually ${range(m)}. Today's limit warns on ${daysPast(m, m.W)} of 30 days.`, `Thường ở ${range(m)}. Mức đang đặt báo ${daysPast(m, m.W)}/30 ngày.`);
+  return { by: 'ai', list: [
+    { id: 'swap', w: 12, b: 20, why: noisy(by('swap')) }, { id: 'wr', w: 250, b: 450, why: noisy(by('wr')) }, { id: 'app', w: 6, b: 12, why: noisy(by('app')) },
+    { id: 'temp', w: 38, b: 43, why: L(`Highest in 30 days: ${num(Math.max(...by('temp').d))} °C. Warn a little earlier.`, `30 ngày qua cao nhất ${num(Math.max(...by('temp').d))} °C. Nên báo sớm hơn.`) }] };
+}
+function suggestHere() {
+  return { by: 'mac', list: ['wr', 'swap', 'out', 'app'].map(by).map(m => {
+    const p = top95(m), w = Math.ceil(p * 1.1 / m.st) * m.st, b = Math.min(m.hi, Math.ceil(w * 1.7 / m.st) * m.st);
+    return { id: m.id, w, b, why: L(`29 of 30 days stayed at or under ${val(m, p)}. Added 10%.`, `29/30 ngày không quá ${val(m, p)}. Cộng thêm 10%.`) } }).filter(s => s.w !== by(s.id).W || s.b !== by(s.id).B) };
+}
+const sugOf = m => S.sug?.list.find(s => s.id === m.id);
+const AI = () => ({ cloud: { n: 'Claude Opus', w: L('Anthropic, over the internet', 'Anthropic, gửi qua mạng') }, bad: { n: 'Claude Opus', w: L('Anthropic, over the internet', 'Anthropic, gửi qua mạng') }, here: { n: 'Qwen · oMLX', w: L('On this Mac, nothing leaves it', 'Chạy trên máy này, không gửi đi đâu') } })[S.ai];
+const payload = () => JSON.stringify({ use: 'personal', ram_gb: 32, days: 30, measures: M.map(m => { const s = [...m.d].sort((a, b) => a - b); return { id: m.id, now: cur(m), low: s[0], usual: s[15], high: s[29], limits: [m.W, m.B] } }) }, null, 1).replace(/\n\s{3,}/g, ' ').replace(/ \]/g, ']');
+
+/* Every change saves itself; the note can take it back. */
+let undo = null, tt;
+function change(text, fn) { undo = JSON.stringify([M.map(m => [m.W, m.B, m.on]), S.sug]); fn(); S.err = null; say(text, true) }
+function say(t, u) { S.toast = { t, u }; clearTimeout(tt); tt = setTimeout(() => { S.toast = null; draw() }, 7000) }
+
+function bar() {
+  if (S.busy) return `<div class="bar" role="status"><p>${L('Asking', 'Đang hỏi')} ${AI().n}…</p><button class="btn" data-act="stop">${L('Cancel', 'Huỷ')}</button></div>`;
+  if (S.fail) return `<div class="bar bad" role="alert"><p>${L('The AI answered with limits that make no sense, so none were used.', 'AI trả về ngưỡng không hợp lý nên không dùng số nào.')}</p><button class="btn" data-act="here">${L('Work it out on this Mac', 'Tính trên máy này')}</button><button class="btn" data-act="ask">${L('Try again', 'Thử lại')}</button></div>`;
+  if (!S.sug) return '';
+  const n = S.sug.list.length, who = S.sug.by === 'ai' ? AI().n : L('Worked out on this Mac, no AI', 'Tính trên máy này, không dùng AI');
+  return `<div class="bar"><p><b>${L(`${n} new limits suggested`, `${n} ngưỡng mới được gợi ý`)}</b><small>${who}</small></p><button class="btn" data-act="none">${L('Dismiss all', 'Bỏ hết')}</button><button class="btn pri" data-act="all" data-f="all">${L(`Use all ${n}`, `Dùng cả ${n}`)}</button></div>`;
+}
+const useBtns = s => `<button class="btn" data-act="skip" data-id="${s.id}">${L('Dismiss', 'Bỏ')}</button><button class="btn" data-act="use" data-id="${s.id}" data-f="use-${s.id}">${L('Use', 'Dùng')}</button>`;
+const foot = () => `<div class="fixed"><span>${L('Memory in use stays at 85% and 95%, as everywhere in the app. SSD faults and a battery that needs service always warn.', 'Bộ nhớ đã dùng giữ 85% và 95% như cả app. SSD lỗi, pin cần bảo dưỡng thì luôn báo.')}</span>${M.filter(moved).length > 1 ? `<button class="lnk" data-act="defall">${L('All back to default', 'Tất cả về mặc định')}</button>` : ''}</div>`;
+
+function viewA() {
+  if (S.sug) return bar() + `<div class="scroll"><ul class="rv">${S.sug.list.map(s => { const m = by(s.id);
+    return `<li><b>${m.n()} <span class="off" style="font-weight:400;font-size:13px">· ${L('now', 'đang')} ${val(m, cur(m))}</span></b><p class="why">${s.why}</p><div class="ch">${mark('warn')}<s>${short(m, m.W)}</s><span>→</span><b>${short(m, s.w)}</b>${mark('bad')}<s>${short(m, m.B)}</s><span>→</span><b>${short(m, s.b)}</b></div><div class="do">${useBtns(s)}</div></li>` }).join('')}</ul>
+    <div class="fixed"><span>${L(`The other ${M.length - S.sug.list.length} stay as they are.`, `${M.length - S.sug.list.length} mục còn lại giữ nguyên.`)}</span></div></div>`;
+  return bar() + `<div class="scroll"><div class="ta h"><span></span><i></i><span>${L('Now', 'Hiện tại')}</span><span>${mark('warn')}${lvName('W')}</span><span>${mark('bad')}${lvName('B')}</span></div>${M.map((m, i) =>
+    `<div class="ta r${i && M[i - 1].g !== m.g ? ' gr' : ''}">${sw(m)}<span class="nm${m.on ? '' : ' off'}">${m.n()}</span>${now(m)}${field(m, 'W')}${field(m, 'B')}${back(m)}${errLine(m)}</div>`).join('')}${foot()}</div>`;
+}
+const frac = (m, v) => (v - m.lo) / (m.hi - m.lo) * 100;
+const slider = (m, k, cls, pos, axis) => `role="slider" tabindex="${m.on ? 0 : -1}" class="${cls} ${k === 'W' ? 'warnc' : 'badc'}" data-drag="${axis}" data-id="${m.id}" data-k="${k}" data-f="s${k}-${m.id}" aria-label="${m.n()}, ${lvName(k)}" aria-valuemin="${m.lo}" aria-valuemax="${m.hi}" aria-valuenow="${m[k]}" aria-valuetext="${val(m, m[k])}" aria-orientation="${axis === 'y' ? 'vertical' : 'horizontal'}" style="${pos}"`;
+function viewB() {
+  const m = by(S.m), s = sugOf(m), W = 100 / 30;
+  let g = '';
+  const list = M.map(x => { const h = x.g !== g ? `<p class="g">${G[g = x.g]()}</p>` : ''; return h + `<button data-act="pick" data-id="${x.id}" data-f="pick-${x.id}" aria-current="${x === m}"><span class="${x.on ? '' : 'off'}">${x.n()}</span>${sugOf(x) ? `${ic('spark', 'sg')}<span class="vh">${L('has a suggestion', 'có gợi ý')}</span>` : ''}${x.on ? now(x) : `<span class="now off">${L('Off', 'Tắt')}</span>`}</button>` }).join('');
+  const nW = daysPast(m, m.W), nB = daysPast(m, m.B);
+  return bar() + `<div class="split"><nav class="lst" aria-label="${L('Measures', 'Các chỉ số')}">${list}</nav><section class="det">
+    <header><h3>${m.n()}</h3>${back(m)}${sw(m)}</header>
+    <p class="bign">${num(cur(m))} ${unit(m)}<small>${L('now', 'hiện tại')}</small></p>
+    <div class="plot${m.on ? '' : ' dim'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L('Last 30 days', '30 ngày qua')}">${m.lo > 0 ? `<polyline points="${m.d.map((v, i) => `${(i / 29 * 100).toFixed(1)},${100 - frac(m, v)}`).join(' ')}" fill="none" stroke="var(--ok-fill)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : m.d.map((v, i) => { const h = Math.max(.8, frac(m, v)), l = lv(m, v); return `<rect x="${i * W + .4}" y="${100 - h}" width="${W - .8}" height="${h}" fill="var(--${l === 'bad' ? 'bad-fill' : l === 'warn' ? 'warn-fill' : 'ok-fill'})" opacity="${l === 'ok' ? .6 : 1}"/>` }).join('')}</svg>
+      ${s ? `<i class="gh warnc" style="bottom:${frac(m, s.w)}%"></i><i class="gh badc" style="bottom:${frac(m, s.b)}%"></i>` : ''}
+      ${['B', 'W'].map(k => `<div ${slider(m, k, 'ln', `top:${100 - frac(m, m[k])}%`, 'y')}><span>${short(m, m[k])}</span></div>`).join('')}</div>
+    <div class="ax"><span>${L('30 days ago', '30 ngày trước')}</span><span>${L('Today', 'Hôm nay')}</span></div>
+    <div class="flds">${['W', 'B'].map(k => `<label><span>${mark(k === 'W' ? 'warn' : 'bad')}${lvName(k)}</span>${field(m, k)}</label>`).join('')}
+      <p>${!m.on ? L('No warnings for this', 'Không cảnh báo mục này') : nW ? L(`With these limits: <b>${nW} of 30 days</b>${nB ? `, ${nB} serious` : ''}`, `Với mức này: báo <b>${nW}/30 ngày</b>${nB ? `, ${nB} ngày nghiêm trọng` : ''}`) : L('With these limits: <b>0 of 30 days</b>', 'Với mức này: báo <b>0/30 ngày</b>')}</p></div>${errLine(m)}
+    ${s ? `<div class="hint">${ic('spark')}<p><b>${short(m, s.w)} ${L('and', 'và')} ${short(m, s.b)}</b><small>${s.why}</small></p>${useBtns(s)}</div>`
+      : `<p class="quiet">${L('Memory in use stays at 85% and 95%, as everywhere in the app. SSD faults and a battery that needs service always warn.', 'Bộ nhớ đã dùng giữ 85% và 95% như cả app. SSD lỗi, pin cần bảo dưỡng thì luôn báo.')}</p>`}</section></div>`;
+}
+function viewC() {
+  return bar() + `<div class="ky"><span><i></i>${L('Now', 'Hiện tại')}</span><span>${mark('warn')}${lvName('W')}</span><span>${mark('bad')}${lvName('B')}</span></div><div class="scroll">${M.map((m, i) => {
+    const s = sugOf(m), a = frac(m, m.dn ? m.B : m.W), b = frac(m, m.dn ? m.W : m.B), z = m.dn ? ['bad', 'warn', 'ok'] : ['ok', 'warn', 'bad'], p = Math.min(100, Math.max(0, frac(m, cur(m))));
+    return `<div class="tc${i ? '' : ' f0'}">${sw(m)}<span class="nm${m.on ? '' : ' off'}">${m.n()}</span>${now(m)}<div class="tr${m.on ? '' : ' dim'}"><i class="z ${z[0]}" style="left:0;width:${a}%"></i><i class="z ${z[1]}" style="left:${a}%;width:${b - a}%"></i><i class="z ${z[2]}" style="left:${b}%;width:${100 - b}%"></i><i class="pin" style="left:${p}%"></i>
+      ${['W', 'B'].map(k => `<div ${slider(m, k, 'hd', `left:${frac(m, m[k])}%`, 'x')}>${short(m, m[k])}</div>`).join('')}</div>${back(m)}
+      ${s ? `<div class="why">${ic('spark')}<b>${short(m, s.w)} · ${short(m, s.b)}</b><span>${s.why}</span><span class="do">${useBtns(s)}</span></div>` : ''}</div>` }).join('')}${foot()}</div>`;
+}
+function viewHealth() {
+  const al = M.filter(m => ['warn', 'bad'].includes(lv(m))).sort((a, b) => (lv(b) === 'bad') - (lv(a) === 'bad'));
+  return `<div class="scroll">${al.length ? al.slice(0, 1).map(m => `<div class="al ${lv(m)}">${mark(lv(m))}<b>${m.n()}: ${val(m, cur(m))} (${L('limit', 'ngưỡng')} ${short(m, lv(m) === 'bad' ? m.B : m.W)})</b><p>${L('Quit the app that uses the most, or restart the Mac.', 'Đóng app dùng nhiều nhất, hoặc khởi động lại máy.')}</p></div>`).join('') + (al.length > 1 ? `<p class="off">${L(`${al.length - 1} more`, `${al.length - 1} lưu ý nữa`)}</p>` : '') : ''}
+    <div class="cards"><div class="card">${G.bat()}<b>88%</b><span>${L('of new', 'so với lúc mới')}</span></div><div class="card">SSD<b>6%</b><span>${L('worn', 'đã mòn')}</span></div><div class="card">${G.mem()}<b>${val(by('swap'), cur(by('swap')))}</b><span>swap</span></div></div></div>`;
+}
+function dialog() {
+  const a = AI();
+  if (!a) return `<div class="back"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h3 id="dt">${L('No AI chosen yet', 'Chưa chọn AI')}</h3><p style="margin-top:8px">${L('This Mac can still suggest limits from its last 30 days, by a simple sum. Nothing is sent.', 'Máy vẫn tự gợi ý được từ số đo 30 ngày qua, bằng phép tính đơn giản. Không gửi gì đi.')}</p>
+    <div class="acts"><button class="btn x" data-act="close">${L('Cancel', 'Huỷ')}</button><button class="btn" data-act="fakeai">${L('Choose an AI…', 'Chọn AI…')}</button><button class="btn pri" data-act="here" data-f="go">${L('Work it out here', 'Tính trên máy này')}</button></div></div></div>`;
+  const here = S.ai === 'here';
+  return `<div class="back"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h3 id="dt">${L('Suggest limits for this Mac', 'Gợi ý ngưỡng cho máy này')}</h3>
+    <div class="who">${ic(here ? 'cpu' : 'spark')}<span>${a.n}<small>${a.w}</small></span></div>
+    <dl><dt>${here ? L('It reads', 'AI đọc') : L('Sent', 'Gửi đi')}</dt><dd>${L('10 measures: now, low, usual and high over 30 days, and your limits. RAM size, how the Mac is used.', '10 chỉ số: số hiện tại, thấp, thường, cao trong 30 ngày và ngưỡng đang đặt. Dung lượng RAM, cách dùng máy.')}</dd>
+    <dt>${here ? L('Never', 'Không đọc') : L('Never sent', 'Không gửi')}</dt><dd>${L('Names of apps, files, projects or this Mac.', 'Tên app, file, dự án, tên máy.')}</dd></dl>
+    <details><summary>${L('See exactly what', 'Xem đúng nội dung')}</summary><pre tabindex="0">${payload()}</pre></details>
+    <div class="acts"><button class="btn x" data-act="close">${L('Cancel', 'Huỷ')}</button><button class="btn" data-act="here">${L('Without AI', 'Không dùng AI')}</button><button class="btn pri" data-act="send" data-f="go">${here ? L('Get suggestions', 'Lấy gợi ý') : L('Send and suggest', 'Gửi và lấy gợi ý')}</button></div></div></div>`;
+}
+const ABOUT = { a: () => L('A. One list. Everything on one screen; type the numbers. The simplest.', 'A. Một danh sách. Thấy hết trong một màn, gõ số trực tiếp. Đơn giản nhất.'),
+  b: () => L('B. One at a time, over its last 30 days. Drag the lines and see how often it would have warned.', 'B. Từng mục, trên biểu đồ 30 ngày. Kéo hai vạch là thấy ngay mức đó sẽ báo mấy ngày.'),
+  c: () => L('C. A scale for each. Everything on one screen; drag the dots.', 'C. Mỗi mục một thang màu. Thấy hết trong một màn, kéo hai nút tròn.') };
+function draw() {
+  document.documentElement.dataset.lk = S.lk; document.documentElement.lang = S.lang;
+  const f = document.activeElement?.dataset?.f, sc = $('.scroll')?.scrollTop, ls = $('.lst')?.scrollTop, det = $('.dlg details')?.open;
+  const n = M.filter(m => ['warn', 'bad'].includes(lv(m))).length, lim = S.v === 'limits';
+  const seg = (k, o) => `<div role="group">${o.map(([v, t]) => `<button data-set="${k}" data-v="${v}" data-f="set-${k}-${v}" aria-pressed="${S[k] === v}">${t}</button>`).join('')}</div>`;
+  $('#board').innerHTML = `<h1>${L('Health: your own warning limits', 'Sức khoẻ: tự đặt ngưỡng cảnh báo')}</h1><p>${L('Sketch, made-up numbers. Everything can be pressed.', 'Bản phác thảo, số liệu bịa. Bấm thử được hết.')}</p>
+    <div class="picks">${seg('d', [['a', L('A · List', 'A · Danh sách')], ['b', L('B · 30 days', 'B · 30 ngày')], ['c', L('C · Scales', 'C · Thang màu')]])}${seg('lk', [['light', L('Light', 'Sáng')], ['graphite', L('Graphite', 'Than chì')], ['smoke', L('Smoke', 'Kính khói')]])}${seg('ai', [['cloud', 'Claude'], ['here', L('AI on this Mac', 'AI trên máy')], ['none', L('No AI', 'Chưa có AI')], ['bad', L('AI answers badly', 'AI trả lời sai')]])}${seg('lang', [['vi', 'VI'], ['en', 'EN']])}</div><p class="about">${ABOUT[S.d]()}</p>`;
+  $('#app').innerHTML = `<div class="rail" aria-hidden="true"><i>${ic('sun')}</i><i>${ic('grid')}</i><i class="on">${ic('cpu')}</i></div>
+    <div class="sub" aria-hidden="true"><b>${L('Mac', 'Máy')}</b><span>${ic('gauge')}${L('System', 'Hệ thống')}</span><span>${ic('link')}${L('Open ports', 'Cổng đang mở')}</span><span class="on">${ic('pulse')}${L('Health', 'Sức khoẻ')}${n ? `<em>${n}</em>` : ''}</span></div>
+    <div class="page"><div class="head">${lim ? `<button class="icon" data-act="health" data-f="back" aria-label="${L('Back to Mac health', 'Về Sức khoẻ máy')}">${ic('chev')}</button><h2>${L('Warning limits', 'Ngưỡng cảnh báo')}</h2>` : `<h2>${L('Mac health', 'Sức khoẻ máy')}</h2><span class="n">${n ? L(`${n} to look at`, `${n} điều cần chú ý`) : L('All within limits', 'Mọi chỉ số trong ngưỡng')}</span>`}
+      <div class="r">${lim ? (S.sug || S.busy ? '' : `<button class="btn" data-act="ask" data-f="ask">${ic('spark')}${L('Suggest limits…', 'Gợi ý ngưỡng…')}</button>`) : `<button class="btn" data-act="limits" data-f="lim">${ic('sliders')}${L('Limits', 'Ngưỡng')}</button>`}</div></div>
+      ${lim ? { a: viewA, b: viewB, c: viewC }[S.d]() : viewHealth()}</div>${S.ask ? dialog() : ''}${S.toast ? `<div class="toast" role="status">${S.toast.t}${S.toast.u ? `<button data-act="undo" data-f="undo">${L('Undo', 'Hoàn tác')}</button>` : ''}</div>` : ''}`;
+  $('#scope').innerHTML = `<h2>${L('One more choice: how far does a limit reach?', 'Còn một điều cần chọn: ngưỡng áp dụng tới đâu?')}</h2><p>${L('Swap, battery temperature and battery capacity are also coloured on the System page. Example: swap at 9.4 GB, your limit 12 GB.', 'Swap, nhiệt độ pin và dung lượng pin cũng được tô màu ở trang Hệ thống. Ví dụ: swap 9,4 GB, anh đặt ngưỡng 12 GB.')}</p><div class="two">
+    <div class="opt"><h3>${L('1. The whole app (suggested)', '1. Cả app theo (em đề xuất)')}</h3><dl><dt>${L('Health', 'Sức khoẻ')}</dt><dd class="ok">✓ 9${S.lang === 'vi' ? ',' : '.'}4 GB</dd><dt>${L('System', 'Hệ thống')}</dt><dd class="ok">✓ 9${S.lang === 'vi' ? ',' : '.'}4 GB</dd></dl><p>${L('Two pages never disagree.', 'Hai trang không bao giờ nói ngược nhau.')}</p></div>
+    <div class="opt"><h3>${L('2. Health only', '2. Chỉ mục Sức khoẻ')}</h3><dl><dt>${L('Health', 'Sức khoẻ')}</dt><dd class="ok">✓ 9${S.lang === 'vi' ? ',' : '.'}4 GB</dd><dt>${L('System', 'Hệ thống')}</dt><dd class="warn">! 9${S.lang === 'vi' ? ',' : '.'}4 GB</dd></dl><p>${L('System keeps its fixed limits.', 'Hệ thống giữ mốc cố định.')}</p></div></div>
+    <p style="margin-top:12px">${L('Either way, memory in use stays amber from 85% and red from 95% everywhere, the menu bar and the buddy included.', 'Cách nào thì bộ nhớ đã dùng vẫn cam từ 85%, đỏ từ 95% ở mọi nơi, kể cả thanh menu và nhân vật.')}</p>`;
+  if ($('.scroll') && sc) $('.scroll').scrollTop = sc; if ($('.lst') && ls) $('.lst').scrollTop = ls; if (det && $('.dlg details')) $('.dlg details').open = true;
+  if (S.ask && !document.activeElement?.closest?.('.dlg')) $('.dlg [data-f=go]').focus({ preventScroll: true });
+  else if (f) document.querySelector(`[data-f="${f}"]`)?.focus({ preventScroll: true });
+}
+const focus = f => document.querySelector(`[data-f="${f}"]`)?.focus({ preventScroll: true });
+const drop = id => { S.sug.list = S.sug.list.filter(s => s.id !== id); if (!S.sug.list.length) S.sug = null };
+let wait;
+const ACT = {
+  health: () => { S.v = 'health' }, limits: () => { S.v = 'limits' }, pick: id => { S.m = id; S.err = null },
+  sw: id => { const m = by(id); change(`${m.n()}: ${m.on ? L('warning off', 'đã tắt cảnh báo') : L('warning on', 'đã bật cảnh báo')}`, () => { m.on = !m.on }) },
+  def: id => { const m = by(id); change(`${m.n()}: ${L('back to the default', 'đã về mặc định')}`, () => { m.W = m.w; m.B = m.b }) },
+  defall: () => change(L('All limits back to default', 'Đã đưa mọi ngưỡng về mặc định'), () => M.forEach(m => { m.W = m.w; m.B = m.b })),
+  ask: () => { S.ask = true; S.fail = false }, close: () => { S.ask = false }, fakeai: () => { S.ask = false; say(L('In the app this opens the choice of AI', 'Trong app, nút này mở chỗ chọn AI')) },
+  send: () => { S.ask = false; S.busy = true; wait = setTimeout(() => { S.busy = false; if (S.ai === 'bad') S.fail = true; else { S.sug = suggestAI(); if (!sugOf(by(S.m))) S.m = S.sug.list[0].id } draw() }, 1300) },
+  stop: () => { clearTimeout(wait); S.busy = false },
+  here: () => { S.ask = S.fail = false; S.sug = suggestHere(); if (!S.sug.list.length) { S.sug = null; say(L('Your limits already fit this Mac', 'Ngưỡng hiện tại đã hợp với máy')) } else if (!sugOf(by(S.m))) S.m = S.sug.list[0].id },
+  use: id => { const m = by(id), s = sugOf(m); change(`${m.n()}: ${short(m, s.w)} / ${short(m, s.b)}`, () => { m.W = s.w; m.B = s.b; m.on = true; drop(id) }); if (S.sug && S.d === 'b') S.m = S.sug.list[0].id },
+  skip: id => { drop(id); if (S.sug && S.d === 'b') S.m = S.sug.list[0].id }, none: () => { S.sug = null },
+  all: () => { const n = S.sug.list.length; change(L(`${n} limits changed`, `Đã đổi ${n} ngưỡng`), () => { S.sug.list.forEach(s => { const m = by(s.id); m.W = s.w; m.B = s.b; m.on = true }); S.sug = null }) },
+  undo: () => { const [a, s] = JSON.parse(undo); M.forEach((m, i) => { [m.W, m.B, m.on] = a[i] }); S.sug = s; S.toast = null },
+};
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-set],[data-act]');
+  if (!t) { if (e.target.classList.contains('back')) { S.ask = false; draw(); focus('ask') } return }
+  if (t.dataset.set) { S[t.dataset.set] = t.dataset.v; if (t.dataset.set === 'ai') { clearTimeout(wait); S.sug = null; S.fail = S.busy = false } if (t.dataset.set === 'lang' && S.sug) S.sug = S.sug.by === 'ai' ? suggestAI() : suggestHere(); return draw() }
+  const a = t.dataset.act; ACT[a](t.dataset.id); draw(); if (a === 'close') focus('ask');
+});
+/* Fields save on Enter or on leaving. A wrong number stays in the field with the reason under it. */
+function commit(el) {
+  const m = by(el.dataset.id), k = el.dataset.k, raw = el.value.trim(), v = /^\d+([.,]\d+)?$/.test(raw) ? +raw.replace(',', '.') : NaN;
+  if (v === m[k]) { if (S.err) { S.err = null; draw() } return }
+  const w = k === 'W' ? v : m.W, b = k === 'B' ? v : m.B;
+  const t = !Number.isFinite(v) || !inside(m, v) ? L(`Enter a number from ${num(m.lo)} to ${num(m.hi)}.`, `Nhập số từ ${num(m.lo)} đến ${num(m.hi)}.`)
+    : !fits(m, w, b) ? (m.dn ? L('Serious must be lower than needs attention.', 'Mức nghiêm trọng phải thấp hơn mức cần chú ý.') : L('Serious must be higher than needs attention.', 'Mức nghiêm trọng phải cao hơn mức cần chú ý.')) : null;
+  if (t) S.err = { id: m.id, k, v: raw.replace(/["<>&]/g, ''), t }; else change(`${m.n()}: ${lvName(k).toLowerCase()} ${short(m, v)}`, () => { m[k] = v });
+  draw();
+}
+document.addEventListener('change', e => { if (e.target.dataset.k) commit(e.target) });
+function step(m, k, v) {
+  v = Math.round(v / m.st) * m.st;
+  const worse = m.dn ? 'W' : 'B', o = k === 'W' ? m.B : m.W;   // the two never cross
+  v = k === worse ? Math.max(v, o + m.st) : Math.min(v, o - m.st);
+  m[k] = Math.min(m.hi, Math.max(m.lo, v));
+}
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key === 'Escape' && S.ask) { S.ask = false; draw(); return focus('ask') }
+  if (e.key === 'Tab' && S.ask) { const f = [...document.querySelectorAll('.dlg :is(button,summary)')], i = f.indexOf(document.activeElement); e.preventDefault(); return f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus() }
+  const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+  if (d && (t.dataset.drag || t.tagName === 'INPUT' && /Up|Down/.test(e.key))) { e.preventDefault(); const m = by(t.dataset.id); undo = JSON.stringify([M.map(x => [x.W, x.B, x.on]), S.sug]); step(m, t.dataset.k, m[t.dataset.k] + d * m.st); S.err = null; draw() }
+});
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest('[data-drag]'); if (!h) return;
+  const m = by(h.dataset.id), k = h.dataset.k; if (!m.on) return;
+  e.preventDefault(); h.focus({ preventScroll: true });
+  const y = h.dataset.drag === 'y', r = h.parentElement.getBoundingClientRect(), was = JSON.stringify([M.map(x => [x.W, x.B, x.on]), S.sug]), from = m[k];
+  const mv = p => { step(m, k, m.lo + (m.hi - m.lo) * (y ? 1 - (p.clientY - r.top) / r.height : (p.clientX - r.left) / r.width)); draw() };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (m[k] !== from) { undo = was; say(`${m.n()}: ${lvName(k).toLowerCase()} ${short(m, m[k])}`, true); draw() } };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+/* A narrow window shows the whole panel, smaller. */
+const fit = () => { if (S_only) return; const z = Math.min(1, (document.documentElement.clientWidth - 24) / 1040); $('#wrap').style.zoom = z; $('#wrap').style.width = '1040px' };
+const S_only = Q.get('only') === '1'; document.body.classList.toggle('only', S_only);
+if (Q.get('ask') === 'review') { S.sug = suggestAI(); if (!sugOf(by(S.m))) S.m = S.sug.list[0].id }
+addEventListener('resize', fit); draw(); fit();
+</script>
+</body>
+</html>
