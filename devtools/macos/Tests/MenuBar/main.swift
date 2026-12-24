@@ -173,16 +173,21 @@ var sat = full; sat.badge!.alertLevel = "flood"
 check(paint(Look([.claude], .none), sat, Ink.red).allSatisfy { CGFloat($0) >= (StatusImage.make(Look([.claude], .none), full).size.width - 1) * 3 }, "sitting too long does not colour the quota")
 check(StatusImage.words(Look([.mac, .claude, .disk]), state(.hot, .warm, disk: .warm, at: 0.5)).count == 4 && StatusImage.words(Look([.net]), state(.hot)).isEmpty, "the tooltip says it in words, for what shows")
 var alarm = full; alarm.badge!.alertLevel = "bang"
-check(StatusImage.make(usual, alarm).size.width == StatusImage.make(usual, full).size.width + 13, "an alert makes room for its mark")
-var hint = full; hint.badge!.alertLevel = "dot"
-for icon in Look.Icon.allCases { for style in [Look.Style.num, .bar, .short] { for dark in [false, true] {
-    // Last or not, with or without a brace after it: the whole disc is there, as wide as it is, and so is the dot.
-    for parts in [[Look.Part.claude], [.claude, .disk]] {
-        let disc = paint(Look(parts, icon == .face ? .none : icon, style), alarm, .red, dark: dark), dot = paint(Look(parts, icon == .face ? .none : icon, style), hint, .amber, dark: dark)
-        check(disc.max().map { $0 - disc.min()! + 1 >= 35 } ?? false, "\(icon) \(style): the whole disc")
-        check(dot.max().map { $0 - dot.min()! + 1 >= 14 } ?? false, "\(icon) \(style): the whole dot")
+alarm.badge!.satMin = 95
+var hint = alarm; hint.badge!.alertLevel = "dot"
+for icon in Look.Icon.allCases { for style in [Look.Style.num, .bar, .short] {
+    let look = Look([.claude], icon == .face ? .none : icon, style), calm = StatusImage.make(look, full).size.width
+    check(StatusImage.make(look, alarm).size.width >= calm + StatusImage.gap + 20, "\(icon) \(style): sitting too long is a part of its own")
+    for dark in [false, true] {
+        let red = paint(look, alarm, Ink.red, dark: dark), amber = paint(look, hint, Ink.amber, dark: dark)
+        let start = Int((calm - (icon == .hug ? StatusImage.braceWidth + StatusImage.bracePad : 0)) * 3)   // where the quota ends
+        check(!red.isEmpty && red.min()! > start && !amber.isEmpty && amber.min()! > start, "\(icon) \(style): its colour stays off the quota, dark \(dark)")
     }
-} } }
+} }
+var untold = alarm; untold.badge!.satMin = nil
+check(StatusImage.make(usual, untold).size.width > StatusImage.make(usual, full).size.width, "minutes not known: said in words")
+var dashed = state(at: 0.5); dashed.badge!.quotaText = "—·74%"
+check(StatusImage.words(Look([.claude]), dashed).contains { $0.hasPrefix("— :") } && !StatusImage.words(Look([.claude: .bar], .none), dashed).contains { $0.hasPrefix("— :") }, "the dash is explained where it shows")
 check(!StatusImage.make(usual, alarm).isTemplate && StatusImage.make(Look([.mac]), alarm).isTemplate, "no alert where the quota is hidden")
 var off = full; off.badge = nil
 check(StatusImage.make(usual, off).size == StatusImage.make(Look([.mac]), full).size, "NOW off: its parts leave no hole")

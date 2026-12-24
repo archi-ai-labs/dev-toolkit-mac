@@ -50,6 +50,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a colour beside the number, with no sentence under it, so the small table never changes size. What is wrong and what to do
   are in the tooltip and for VoiceOver.
 
+### Fixed
+
+- Health: a leak is an app that keeps growing reading after reading. One that loads an AI model in one step and holds it, or gives
+  it back, is no longer called a leak or told to restart. A large app on a Mac with RAM to spare is an amber note that says so.
+- Health: the SSD warning follows what wrote most, an app or swap, gives both numbers and says how much has no known source.
+- Menu bar: sitting too long is a part of its own at the end, "SITTING 95 min", in place of a red "!" beside the Claude quota. The
+  legend and the tooltip explain the dash in "—·74%".
+- Dev Buddy's tile and the list of busiest apps count the processor the same way: a share of the whole Mac over the last ten
+  seconds, the NOW server included.
+
 ## [1.30.0] — 2026-12-24
 
 A buddy that celebrates Christmas, New Year, Tết and Mid-Autumn, a menu bar item you mix yourself, open ports that show what

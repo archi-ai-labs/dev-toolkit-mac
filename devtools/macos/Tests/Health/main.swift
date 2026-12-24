@@ -55,6 +55,14 @@ let who = HealthRules.writers(told)
 check(who?.rows.map(\.app) == ["Shop", "Studio", "Model"] && abs((who?.rows[0].written ?? 0) - 17.5e9) < 1 && who?.since == told[0].ts, "writers over the same time as the rate: \(String(describing: who))")
 let ssdSay = HealthRules.alerts(told, t).first { $0.key == "ssd.write" }?.advice ?? ""
 check(ssdSay.contains("Shop ghi nhiều nhất: 17,5 GB trong 2 giờ qua.") && !ssdSay.contains("Model"), "the warning says the first row and its time: \(ssdSay)")
+check(ssdSay.contains("Xem Shop đang ghi gì trước.") && !ssdSay.contains("swap") && !ssdSay.contains("chưa rõ"), "no word of swap when it wrote nothing: \(ssdSay)")
+// The Mac of 2026-12-24: 644 GB in a day, 267 of them by oMLX, 4 by swap.
+let omlx = (0...96).map { i in wrote(sample(t0 + Double(i) * H / 4, swapouts: Double(i) / 96 * 4.1, units: 1_000_000 + Double(i) / 96 * 644e9 / HealthRules.ssdUnit), i > 0 ? [("oMLX", "python", 267e9 / 96)] : []) }
+let omlxSay = HealthRules.alerts(omlx, t).first { $0.key == "ssd.write" }?.advice ?? ""
+check(omlxSay == "oMLX ghi nhiều nhất: 267 GB trong 24 giờ qua. Swap ghi 4,1 GB. Xem oMLX đang ghi gì trước. Còn 373 GB chưa rõ do đâu: macOS không cho xem tiến trình hệ thống ghi bao nhiêu.", "follows what wrote most and says what is not known: \(omlxSay)")
+let swapper = (0...96).map { i in wrote(sample(t0 + Double(i) * H / 4, swapouts: Double(i) / 96 * 300, units: 1_000_000 + Double(i) / 96 * 340e9 / HealthRules.ssdUnit), [("Shop", "Shop", 0.1e9)]) }
+let swapSay = HealthRules.alerts(swapper, t).first { $0.key == "ssd.write" }?.advice ?? ""
+check(swapSay.hasPrefix("Swap ghi nhiều nhất: 300 GB trong 24 giờ qua. Đóng bớt app nặng") && !swapSay.contains("chưa rõ"), "swap first only when swap wrote most: \(swapSay)")
 let gap = HealthRules.writers([wrote(sample(t0), [("Old", "Old", 5)]), wrote(sample(t0 + 3 * D), [("Shop", "Shop", 7)])])
 check(gap?.rows.map(\.app) == ["Shop"] && gap?.since == t0, "after days off, the newest reading covers the gap")
 check(HealthRules.writers([told[1]]) == nil && HealthRules.writers(busier) == nil, "one reading, or nobody known: no list")
@@ -79,10 +87,27 @@ let big = [sample(t0, procs: [proc("10:1", "Termius", 5.7), proc("11:1", "Safari
 check(keys(big).contains("proc.ram:Termius") && !keys(big).contains("proc.ram:Safari"), "process over 4 GB")
 let a = HealthRules.alerts(big, t).first { $0.key == "proc.ram:Termius" }
 check(a?.title.contains("5,7 GB") == true && a?.advice.contains("Khởi động lại Termius") == true, "names the app and the fix: \(a?.title ?? "")")
-let grow = [sample(t0, procs: [proc("10:1", "Termius", 1.5)]), sample(t0 + H, procs: [proc("10:1", "Termius", 3)])]
-check(keys(grow).contains("proc.grow:Termius"), "1.5 GB in an hour looks like a leak")
-let restarted = [sample(t0, procs: [proc("10:1", "Termius", 1.5)]), sample(t0 + H, procs: [proc("12:9", "Termius", 3)])]
-check(!keys(restarted).contains("proc.grow:Termius"), "a restarted process (new key) is not growth")
+/// Readings a quarter of an hour apart of one app with these sizes, GB.
+func sizes(_ v: [Double], app: String = "oMLX", key: (Int) -> String = { _ in "10:1" }) -> [HealthSample] {
+    v.enumerated().map { i, g in sample(t0 + Double(i) * H / 4, procs: [proc(key(i), app, g)]) }
+}
+let leaks = { (v: [Double]) in keys(sizes(v)).contains("proc.grow:oMLX") }
+check(leaks([1.5, 1.9, 2.3, 2.6, 3]) && leaks([2, 5, 8, 11, 14]) && leaks([1, 1, 1, 1.4, 1.9, 2.3, 2.8]), "growing reading after reading looks like a leak")
+check(!leaks([1.7, 1.7, 1.7, 1.7, 17.8]) && !leaks([1.7, 17.8, 17.8, 17.9, 17.8]) && !leaks([1.7, 17.8, 15.9, 15.9, 16.2]), "a model loaded in one step is not a leak, at any moment of the hour after")
+check(!leaks([1.6, 7, 12, 16.7, 16.7]), "no longer growing")
+check(leaks([1.6, 1.6, 7, 12, 16.7]) && !leaks([16.7, 1.6, 1.6, 7, 12, 16.7]), "loaded slowly, but it had been this large and gave it back")
+check(leaks([3, 1.5, 1.5, 3, 5, 7, 9]), "past everything it held before: still a leak")
+check(!leaks([1.5, 2.3, 1.6, 2.4, 3]), "gives back on the way")
+check(!keys([sizes([1.5, 1.5, 1.5, 1.5, 3])[0], sizes([1.5, 1.5, 1.5, 1.5, 3])[4]]).contains("proc.grow:oMLX"), "two readings an hour apart cannot tell a leak from a load")
+check(!keys(sizes([1.5, 1.9, 2.3, 2.6, 3]) { $0 < 4 ? "10:1" : "12:9" }).contains("proc.grow:oMLX"), "a restarted process (new key) is not growth")
+check(HealthRules.growth(sizes([1.7, 17.8, 17.8, 17.9, 17.8]), 4) == 0 && HealthRules.growth(sizes([1, 2, 3, 4, 5]), 4).map { abs($0 - 4) < 0.01 } == true && HealthRules.growth(sizes([1, 2]), 1) == nil, "the limits page counts it as the warning does")
+// A large app while the Mac has RAM to spare: said, but not as an alarm and with nothing to close.
+func bigApp(mem: Double?, swap: Double = 1) -> HealthAlert? {
+    var s = sample(t0, swap: swap, procs: [proc("10:1", "oMLX", 16.7)]); s.memUsedPercent = mem
+    return HealthRules.alerts([s], t).first { $0.key == "proc.ram:oMLX" }
+}
+check(bigApp(mem: 52)?.level == .warn && bigApp(mem: 52)?.advice == "RAM của máy vẫn đủ: đang dùng 52%. Chưa cần đóng app nào.", "RAM to spare: \(bigApp(mem: 52)?.advice ?? "")")
+check(bigApp(mem: 96)?.level == .bad && bigApp(mem: 96)?.advice.contains("Khởi động lại oMLX") == true && bigApp(mem: 52, swap: 9)?.level == .bad && bigApp(mem: nil)?.level == .bad, "short of RAM, swapping, or not known: as before")
 
 // SSD wear and health.
 let wear = [sample(t0, used: 10), sample(t0 + 6 * D, used: 11)]

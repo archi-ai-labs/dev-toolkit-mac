@@ -123,6 +123,12 @@ check(run(60, seconds: 90).high == ["cpu"] && run(60, seconds: 30).high.isEmpty 
 check(run(5, seconds: 9, bytes: 801 * mb).high == ["memory"] && run(5, seconds: 9, bytes: 799 * mb).high.isEmpty, "large memory")
 check(run(5, seconds: 600).points.count == 41, "two minutes are kept")
 
+let shares = run(40, seconds: 90).shares(cores: 10)
+check(near(shares!.cpu, 4) && near(shares!.parts["app"]!, 4) && UseMeter().shares(cores: 10) == nil, "40% of one core is 4% of a Mac with ten")
+var burst = run(0, seconds: 30)
+burst.take([P(pid: 1, part: "app", bytes: mb, cpu: 3, began: 0)], at: 33)
+check(near(burst.shares(cores: 10)!.cpu, 2.5) && near(burst.cpu!, 100), "over ten seconds, as the list of apps: one busy moment does not fill it")
+
 let noon = cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 12))!, ms = { (d: Date) in Int(d.timeIntervalSince1970 * 1000) }
 let hands = HandsCount.week([["e": "hotkey.clip", "t": ms(noon)], ["e": "hotkey.translate", "t": ms(noon)], ["e": "translate.engine", "ok": true, "t": ms(noon.addingTimeInterval(-86400))],
                              ["e": "translate.engine", "ok": false, "t": ms(noon)], ["e": "selection", "t": ms(noon)], ["e": "hotkey.clip", "t": ms(noon.addingTimeInterval(-7 * 86400))]], end: noon, calendar: cal)

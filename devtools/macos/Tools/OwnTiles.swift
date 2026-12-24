@@ -12,10 +12,11 @@ enum OwnTiles {
         queue.async {
             let now = Date().timeIntervalSince1970
             meter.take(AppMemory.reading(), at: now)
+            let cores = ProcessInfo.processInfo.activeProcessorCount, shares = meter.shares(cores: cores)
             var out: [String: Any] = ["mb": Double(meter.bytes) / 1_048_576, "high": meter.high, "keeps": UseMeter.keeps,
-                                      "parts": meter.parts.mapValues { p in ["mb": Double(p.bytes) / 1_048_576].merging(p.cpu.map { ["cpu": $0] } ?? [:]) { $1 } },
-                                      "points": meter.points.map { [$0.at - now, $0.cpu, Double($0.bytes) / 1_048_576] }]
-            if let c = meter.cpu { out["cpu"] = c }
+                                      "parts": Dictionary(uniqueKeysWithValues: meter.parts.map { k, p in (k, ["mb": Double(p.bytes) / 1_048_576].merging(shares?.parts[k].map { ["cpu": $0] } ?? [:]) { $1 }) }),
+                                      "points": meter.points.map { [$0.at - now, $0.cpu / Double(cores), Double($0.bytes) / 1_048_576] }]
+            if let s = shares { out["cpu"] = s.cpu }
             if let s = AppMemory.startedAt { out["up"] = now - s }
             if let d = disk { out["disk"] = ["app": d.app, "now": d.now] }
             DispatchQueue.main.async { done(out) }

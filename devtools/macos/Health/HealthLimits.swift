@@ -48,7 +48,7 @@ enum HealthMeasure: String, CaseIterable, Codable {
         case .swap: "swap in use, GB"
         case .swapOut: "memory moved out to swap, GB per day"
         case .app: "memory of the largest app, GB"
-        case .growth: "memory one app gained within an hour, GB"
+        case .growth: "memory one app kept gaining, reading after reading, within an hour, GB (a model loaded in one step does not count)"
         case .uptime: "days since the last restart"
         }
     }
@@ -222,17 +222,37 @@ extension HealthRules {
     }
 
     /// The reading an hour before number `i`, as the leak warning compares it.
-    static func hourBefore(_ h: [HealthSample], _ i: Int) -> HealthSample? {
+    private static func hourBefore(_ h: [HealthSample], _ i: Int) -> Int? {
         var j = i - 1
         while j >= 0, h[i].ts - h[j].ts < 50 * 60 { j -= 1 }
-        return j >= 0 && h[i].ts - h[j].ts <= 90 * 60 ? h[j] : nil
+        return j >= 0 && h[i].ts - h[j].ts <= 90 * 60 ? j : nil
     }
-    /// The most one process gained in that hour, GB. nil: nothing to compare with.
+    /// The processes that kept growing over that hour, and by how many GB an hour. A leak climbs reading after reading and
+    /// gives nothing back. An app that loads something large (an AI model) takes one step up and then holds; the same
+    /// size later is the same thing loaded again. Neither is a leak. Too few readings to tell (the Mac slept): nothing.
+    static func growing(_ h: [HealthSample], _ i: Int) -> [(proc: HealthSample.Proc, perHour: Double)] {
+        guard let j = hourBefore(h, i), i - j >= 3 else { return [] }
+        let hours = (h[i].ts - h[j].ts) / hour
+        func size(_ k: Int, _ key: String) -> Double? { h[k].topRAM.first { $0.key == key }?.footprint }
+        return h[i].topRAM.compactMap { p in
+            guard let was = size(j, p.key), p.footprint > was else { return nil }
+            let gain = p.footprint - was, seen = (j...i).compactMap { size($0, p.key) }
+            let steps = zip(seen, seen.dropFirst()).map { ($1 - $0) / gain }
+            guard steps.filter({ $0 > 0.05 }).count >= 3, steps.max()! <= 0.6, steps.min()! >= -0.1, steps.last! > 0.05 else { return nil }
+            // It was this large before within the day and gave the memory back by itself.
+            var k = j, low = was
+            while k > 0, h[i].ts - h[k - 1].ts <= day {
+                k -= 1
+                guard let v = size(k, p.key) else { continue }
+                if v >= p.footprint, v - low >= gain / 2 { return nil }
+                low = min(low, v)
+            }
+            return (p, gain / gib / hours)
+        }
+    }
+    /// The most one process kept gaining in that hour, GB. nil: nothing to compare with.
     static func growth(_ h: [HealthSample], _ i: Int) -> Double? {
-        guard let ago = hourBefore(h, i) else { return nil }
-        let was = Dictionary(ago.topRAM.map { ($0.key, $0.footprint) }, uniquingKeysWith: max)
-        let gains = h[i].topRAM.compactMap { p in was[p.key].map { (p.footprint - $0) / gib / ((h[i].ts - ago.ts) / hour) } }
-        return gains.max().map { max(0, $0) }
+        hourBefore(h, i) == nil ? nil : growing(h, i).map(\.perHour).max() ?? 0
     }
 
     /// The number each alert looks at right now.

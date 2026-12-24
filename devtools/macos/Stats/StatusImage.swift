@@ -8,7 +8,8 @@ import AppKit
 /// Each part has a `Level` of its own, the same one as on the pages: amber or red, always with a small "!" beside it.
 /// The room for that sign is always kept, so a part never gets wider when it warns.
 /// The Claude bar has a red line where the week is now: fill short of it is quota to spare, past it is too fast.
-/// NOW alert (from the server, about sitting too long): `dot` amber dot, else a red disc with "!".
+/// Sitting too long (NOW's alert) is a part of its own at the end, "SITTING 95 min", only while it lasts: a bare mark beside
+/// the quota read as the quota running out.
 /// Any of these, or the buddy's face, makes the image non-template; it is then drawn with dynamic colours that resolve in the menu bar.
 enum StatusImage {
     /// What there is to show. `badge` nil: NOW is off, and its parts are left out.
@@ -29,10 +30,6 @@ enum StatusImage {
     static let bracePad: CGFloat = 2
     /// Space around the thin divider between two parts.
     static let gap: CGFloat = 9
-    /// The alert marks: a disc with "!", or a dot. Their room, with the space before them, is added only while an alert shows.
-    static let discSize: CGFloat = 12, dotSize: CGFloat = 5, markSpace: CGFloat = 2
-    /// The disc's own red: a white "!" has to be read on it, which it is not on the light red of text on a dark menu bar.
-    static let discRed = NSColor(srgbRed: 0.83, green: 0.18, blue: 0.16, alpha: 1)
     /// Room for the "!" of a part that warns, kept while it does not.
     static let signRoom: CGFloat = 3
 
@@ -145,40 +142,25 @@ enum StatusImage {
             }
         case .claude:
             guard let q = r.badge else { return nil }
-            let alert = q.alertLevel, dim = q.dim && alert == nil   // an alert speaks for the icon, as in NOW
-            let bang = alert != "dot", size = bang ? discSize : dotSize, mark: CGFloat = alert == nil ? 1 : markSpace + size, level = q.weekLevel, fade: CGFloat = dim ? 0.4 : 1
+            let dim = q.dim, level = q.weekLevel, fade: CGFloat = dim ? 0.4 : 1
             let paint = { (ink: NSColor) in faded(tint(level, ink), fade) }
             var c: Cell
             if style == .short {
                 let v = q.weekUsed.map(Fmt.percent) ?? "—"
                 let w = wide(v, largeFont)
-                c = Cell(width: ceil(w + signRoom) + mark, coloured: level != .normal) { x, ink in
+                c = Cell(width: ceil(w + signRoom) + 1, coloured: level != .normal) { x, ink in
                     text(v, x, 1.5, largeFont, paint(ink))
                     sign(level, x + w + 0.8, 4.5, fade: fade)
                 }
             } else {
                 // Never narrower than the label, so "—·—" while the server is down keeps its width.
                 let w = ceil(max(wide(q.quotaText, valueFont), wide("CLAUDE", labelFont, kern: 0.6) + signRoom + (style == .bar ? over : 0))), week = style == .bar && q.live && q.weekUsed != nil ? q.weekElapsed : nil
-                c = labelled("CLAUDE", width: w + mark, dim: dim, level: level) { x, ink in
+                c = labelled("CLAUDE", width: w + 1, dim: dim, level: level) { x, ink in
                     if style == .bar, numbers { text(q.weekUsed.map(Fmt.percent) ?? "—", x + w, 7.5, valueFont, paint(ink), end: true) }
                     if style == .bar { meter(x, 1.7, w, q.weekUsed ?? 0, level, ink, now: week, fade: fade) } else { text(q.quotaText, x, -1.5, valueFont, paint(ink)) }
                 }
             }
             if style == .bar, q.live, q.weekUsed != nil, q.weekElapsed != nil { c.coloured = true }
-            guard alert != nil else { return c }
-            c.coloured = true
-            let inner = c
-            c.draw = { x, ink in
-                inner.draw(x, ink)
-                // Right of the quota and inside its own room: with no brace after it the picture ends there. On whole points, and
-                // the "!" as a path, so that it is sharp on a screen that is not Retina too.
-                let box = NSRect(x: (x + inner.width - size).rounded(.down), y: bang ? (height - size) / 2 : height - size - 1, width: size, height: size)
-                (bang ? discRed : Tones.warn).setFill()
-                NSBezierPath(ovalIn: box).fill()
-                guard bang else { return }
-                NSColor.white.setFill()
-                for (y, h) in [(2, 2), (5, 5)] as [(CGFloat, CGFloat)] { NSRect(x: box.minX + 5, y: box.minY + y, width: 2, height: h).fill() }
-            }
             return c
         case .wait:
             guard let q = r.badge else { return nil }
@@ -223,13 +205,22 @@ enum StatusImage {
         }
     }
 
+    /// How long the person has been sitting, once NOW says it is time for a break.
+    private static func sitting(_ q: NowBadge) -> Cell? {
+        guard let alert = q.alertLevel else { return nil }
+        // No letter that reaches below the line: the bottom row stands on the picture's edge.
+        let level: Level = alert == "dot" ? .warm : .hot, label = L("SITTING", "NGỒI"), v = q.satMin.map { L("\($0) min", "\($0)′") } ?? L("too much", "lâu")
+        return labelled(label, width: ceil(max(wide(label, labelFont, kern: 0.6) + signRoom, wide(v, valueFont))), level: level) { x, ink in text(v, x, -1.5, valueFont, tint(level, ink)) }
+    }
+
     /// What the colours and the red line say, in words, for the tooltip.
     static func words(_ look: MenuBarLook, _ r: Reading) -> [String] {
         let q = look.has(.claude) ? r.badge : nil
         let parts = (look.has(.mac) ? [("CPU", r.cpuLevel), ("RAM", r.ramLevel)] : []) + [("Claude", q?.weekLevel ?? .normal)] + (look.has(.disk) ? [(L("Disk", "Ổ đĩa"), r.diskLevel)] : [])
         let bad = parts.filter { $0.1 != .normal }.map { "! \($0.0): " + ($0.1 == .hot ? L("Critical", "Nguy hiểm") : L("Needs attention", "Cần chú ý")) }
         guard let q, q.live, let used = q.weekUsed, let gone = q.weekElapsed else { return bad }
-        return bad + [L("Claude week: \(Fmt.percent(used)) used, \(Fmt.percent(gone * 100)) of the time gone", "Tuần Claude: đã dùng \(Fmt.percent(used)), đã qua \(Fmt.percent(gone * 100)) thời gian")]
+        let dash = look.styles[.claude] == .num && q.quotaText.hasPrefix("—") ? [L("— : no number for the 5 hours yet", "— : chưa có số của khung 5 giờ")] : []
+        return bad + dash + [L("Claude week: \(Fmt.percent(used)) used, \(Fmt.percent(gone * 100)) of the time gone", "Tuần Claude: đã dùng \(Fmt.percent(used)), đã qua \(Fmt.percent(gone * 100)) thời gian")]
     }
 
     /// Two faint lines in place of the parts, for the pictures of the icons on the page.
@@ -240,7 +231,7 @@ enum StatusImage {
 
     /// `face`: the buddy, for the look that shows it. `plain`: colours that follow the appearance instead of a template, for the pictures of the page. `iconOnly`: the icon beside a stand-in for the parts.
     static func make(_ look: MenuBarLook, _ r: Reading, face: NSImage? = nil, plain: Bool = false, iconOnly: Bool = false) -> NSImage {
-        let cells = iconOnly ? [stand] : look.parts.compactMap { p in cell(p, look.styles[p] ?? .num, r, numbers: look.numbers) }
+        let cells = iconOnly ? [stand] : look.parts.compactMap { p in cell(p, look.styles[p] ?? .num, r, numbers: look.numbers) } + (look.has(.claude) ? [r.badge.flatMap(sitting)].compactMap { $0 } : [])
         let icon: MenuBarLook.Icon = look.icon == .face && face == nil ? .lead : look.icon
         let start: CGFloat = switch icon { case .hug: braceWidth + bracePad; case .lead: 22; case .face: 24; case .none: 0 }
         let alone = cells.isEmpty && icon != .face
