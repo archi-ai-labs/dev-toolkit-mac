@@ -43,7 +43,8 @@ struct NowBadge {
     var live = false
     /// The answer is still current. A stale number looks exactly like a fresh one, so it is drawn dimmed.
     var fresh = true
-    /// `dot` (amber dot), `bang` (red disc with "!") or `flood` (red disc, red text). Nil = nothing to flag.
+    /// `dot` (amber dot), `bang` or `flood` (red disc with "!"). Nil = nothing to flag. It is about sitting for too long,
+    /// not about the quota, so it never colours the quota.
     var alertLevel: String?
     /// Tooltip line for the alert, and NOW's note when it cannot read the data (fix included). For the rail badge.
     var alertSay: String?
@@ -66,4 +67,6 @@ struct NowBadge {
     var satMin: Int?
 
     var dim: Bool { !(live && fresh) }
+    /// How the week is going, for the colour of the quota wherever the app draws it.
+    var weekLevel: Level { live ? Level.quota(used: weekUsed, exhaustMs: weekExhaustMs, known: weekKnown, elapsed: weekElapsed) : .normal }
 }

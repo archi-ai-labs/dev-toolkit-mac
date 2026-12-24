@@ -3,9 +3,6 @@ import AppKit
 // The item in the menu bar: what is kept, the move from the two old switches, and every look drawn off screen.
 // `run-menubar-tests --shots DIR` writes the ready-made ones as pictures.
 
-/// The app's own colours are made from NOW's stylesheet at build time.
-enum Tones { static let crit = NSColor.systemRed, warn = NSColor.systemOrange }
-
 var passed = 0, failed = 0
 func check(_ ok: Bool, _ what: String, line: UInt = #line) {
     if ok { passed += 1 } else { failed += 1; print("  WRONG [line \(line)] \(what)") }
@@ -84,8 +81,63 @@ check(StatusImage.make(mix, full, face: face).size.width == 24 + alone(.mac, .ba
 for i in Look.Icon.allCases { check(StatusImage.make(Look([:], i), full, face: face, iconOnly: true).size.width >= 24, "\(i) has a picture to choose it by") }
 let usual = Look([.mac, .claude])
 check(StatusImage.make(usual, full).isTemplate, "macOS tints the usual item")
-var hot = full; hot.hot = true
+var hot = full; hot.cpuLevel = .hot
 check(!StatusImage.make(usual, hot).isTemplate && StatusImage.make(Look([.claude]), hot).isTemplate, "red only where CPU and RAM show")
+
+// MARK: Levels and the line of the week
+
+let day = 864e5
+check(Level.quota(used: 85, exhaustMs: nil, known: true, elapsed: 0.95) == .normal, "nearly used up on the last day is on time")
+check(Level.quota(used: 60, exhaustMs: 2 * day, known: true, elapsed: 0.4) == .warm, "runs out before the reset")
+check(Level.quota(used: 80, exhaustMs: 0.7 * day, known: true, elapsed: 0.4) == .hot, "gone today, days still to wait")
+check(Level.quota(used: 97, exhaustMs: 0.2 * day, known: true, elapsed: 0.95) == .warm, "gone a few hours early is no disaster")
+check(Level.quota(used: 100, exhaustMs: 0, known: true, elapsed: 0.99) == .hot && Level.quota(used: 100, exhaustMs: nil, known: false, elapsed: nil) == .hot, "used up")
+check(Level.quota(used: 80, exhaustMs: nil, known: false, elapsed: nil) == .warm && Level.quota(used: 79, exhaustMs: nil, known: false, elapsed: 0.01) == .normal, "pace unknown: the percent decides")
+check(Level.quota(used: nil, exhaustMs: 1, known: true, elapsed: 0.5) == .normal && NowBadge().weekLevel == .normal, "nothing read: no verdict")
+for (v, want) in [(79.9, Level.normal), (80, .warm), (90, .hot)] { check(StatusImage.Reading(full: v).diskLevel == want, "disk at \(v)") }
+
+/// `full` with the levels of CPU, RAM, disk and Claude set one by one, and the week at `at`.
+func state(_ cpu: Level = .normal, _ ram: Level = .normal, disk: Level = .normal, claude: Level = .normal, at: Double? = nil, used: Double = 41) -> StatusImage.Reading {
+    var r = full; r.cpuLevel = cpu; r.ramLevel = ram; r.full = disk == .hot ? 94 : disk == .warm ? 84 : 65
+    r.badge!.weekUsed = used; r.badge!.quotaText = "11%·\(Int(used))%"; r.badge!.weekKnown = true; r.badge!.weekElapsed = at
+    r.badge!.weekExhaustMs = claude == .hot ? 0.5 * day : claude == .warm ? 2 * day : nil
+    return r
+}
+enum Ink { case red, amber }
+/// The columns of every pixel of that colour, at three pixels a point. By hue: a PNG comes back in another colour space.
+func paint(_ look: Look, _ r: StatusImage.Reading, _ c: Ink, dark: Bool = false) -> [Int] {
+    guard let png = StatusImage.png(look, r, dark: dark), let b = NSBitmapImageRep(data: png) else { return [] }
+    return (0..<b.pixelsWide).flatMap { x in (0..<b.pixelsHigh).compactMap { y in
+        guard let p = b.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), p.alphaComponent > 0.5, p.saturationComponent > 0.4 else { return nil }
+        let hue = p.hueComponent * 360, red = hue < 14 || hue > 346
+        return (c == .red ? red : hue > 18 && hue < 48) ? x : nil
+    } }
+}
+for style in [Look.Style.num, .bar, .short] {
+    for (part, warm, hot) in [(Look.Part.mac, state(.warm), state(.hot)), (.mac, state(.normal, .warm), state(.normal, .hot)), (.disk, state(disk: .warm), state(disk: .hot)), (.claude, state(claude: .warm, at: 0.3), state(claude: .hot, at: 0.3))] {
+        let look = Look([part], .hug, style), calm = StatusImage.make(look, state(at: 0.3)).size
+        check(StatusImage.make(look, warm).size == calm && StatusImage.make(look, hot).size == calm, "\(part) \(style): as wide when it warns")
+        check(!StatusImage.make(look, warm).isTemplate && !StatusImage.make(look, hot).isTemplate, "\(part) \(style): in colour")
+        for dark in [false, true] {
+            check(!paint(look, warm, Ink.amber, dark: dark).isEmpty && paint(look, state(), Ink.amber, dark: dark).isEmpty, "\(part) \(style): amber only when it warns")
+            check(paint(look, hot, Ink.red, dark: dark).count > paint(look, warm, Ink.red, dark: dark).count + 8, "\(part) \(style): red when it is dangerous")
+        }
+    }
+}
+check(paint(Look([.mac], .none, .bar), state(.hot), Ink.amber).isEmpty && !paint(Look([.mac], .none, .bar), state(.hot, .warm), Ink.amber).isEmpty, "CPU and RAM warn on their own")
+let week = Look([.claude], .none, .bar)
+for at in [0, 0.1, 0.5, 0.9, 1.0] { for used in [3.0, 41, 97] {
+    let weekW = StatusImage.make(week, state(used: used)).size.width - 1, xs = paint(week, state(at: at, used: used), Ink.red), mid = StatusImage.weekLine(at, weekW) * 3
+    check(!xs.isEmpty && xs.allSatisfy { abs(CGFloat($0) + 0.5 - mid) <= 3 }, "the line is at \(at) with \(used)% used")
+    check(StatusImage.make(week, state(at: at, used: used)).size.width == weekW + 1, "the line takes no room")
+} }
+check(StatusImage.make(week, state()).isTemplate, "week unknown: no line")
+var down = state(at: 0.5); down.badge!.live = false
+check(StatusImage.make(week, down).isTemplate && StatusImage.words(week, down).isEmpty, "server down: no line, no words")
+check(StatusImage.make(Look([.claude]), state(at: 0.5)).isTemplate, "the line belongs to the bar")
+var sat = full; sat.badge!.alertLevel = "flood"
+check(paint(Look([.claude], .none), sat, Ink.red).allSatisfy { CGFloat($0) >= (StatusImage.make(Look([.claude], .none), full).size.width - 1) * 3 }, "sitting too long does not colour the quota")
+check(StatusImage.words(Look([.mac, .claude, .disk]), state(.hot, .warm, disk: .warm, at: 0.5)).count == 4 && StatusImage.words(Look([.net]), state(.hot)).isEmpty, "the tooltip says it in words, for what shows")
 var alarm = full; alarm.badge!.alertLevel = "bang"
 check(StatusImage.make(usual, alarm).size.width == StatusImage.make(usual, full).size.width + 9, "an alert makes room for its mark")
 check(!StatusImage.make(usual, alarm).isTemplate && StatusImage.make(Look([.mac]), alarm).isTemplate, "no alert where the quota is hidden")

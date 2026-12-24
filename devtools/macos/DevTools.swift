@@ -1338,11 +1338,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         item.length = image.size.width + 6
         item.button?.image = image
         let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
-        item.button?.toolTip = "Dev Buddy  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "")
+        item.button?.toolTip = "Dev Buddy  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "") + StatusImage.words(barLook, r).map { "\n\($0)" }.joined()
     }
 
     private var barReading: StatusImage.Reading {
-        StatusImage.Reading(cpu: cpu?.total, ram: memory?.usedPercent, hot: Level.cpu(queue: Sampler.queue(), celsius: nil, thermal: Sampler.thermal()) == .hot || Level.of(pressure: Sampler.pressure()) == .hot,
+        let heat = ProcessInfo.processInfo.systemUptime - sensorsAt < 15 ? sensorsNow?.chipC : nil   // an old reading says nothing about now
+        return StatusImage.Reading(cpu: cpu?.total, ram: memory?.usedPercent, cpuLevel: Level.cpu(queue: Sampler.queue(), celsius: heat, thermal: Sampler.thermal()), ramLevel: Level.of(pressure: Sampler.pressure()),
                             badge: AppControl.serverOn ? nowBadge : nil, down: net == nil ? nil : rxRate, up: net == nil ? nil : txRate,
                             free: disk.map { Double($0.free) }, full: disk?.usedPercent)
     }
@@ -1381,7 +1382,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         // A choice has to look like itself while NOW is off or nothing waits: then its picture uses made-up numbers.
         var shown = r, b = r.badge ?? NowBadge()
-        if !b.live || b.weekUsed == nil { b.live = true; b.fresh = true; b.quotaText = "12%·41%"; b.weekUsed = 41 }
+        if !b.live || b.weekUsed == nil { b.live = true; b.fresh = true; b.quotaText = "12%·41%"; b.weekUsed = 41; b.weekElapsed = 0.6; b.weekKnown = true; b.weekExhaustMs = nil }
         if !(1...6).contains(b.waiting) { b.waiting = 3 }
         b.alertLevel = nil; shown.badge = b
         return ["light": picture(look, r, false, scale: 4) /* shown twice as large */, "dark": picture(look, r, true), "icon": look.icon.rawValue,

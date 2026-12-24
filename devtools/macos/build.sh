@@ -49,7 +49,10 @@ suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/T
 # CPU/RAM (Stats/, merged from MiniStats).
 suite "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here"/Stats/AppLoad.swift "$here/Tests/main.swift"
 # The item in the menu bar (Stats/MenuBarLook.swift, StatusImage.swift): what is kept, and every look drawn off screen.
-suite "$tmp/run-menubar-tests" -- -target $app_target "$here/Lang.swift" "$here"/Now/NowBadge.swift "$here"/Stats/Stats.swift "$here"/Stats/MenuBarLook.swift "$here"/Stats/StatusImage.swift "$here/Tests/MenuBar/main.swift"
+# NOW's status colours are read from its stylesheet (Now/make-tones.py stops the build if it can't); the app has the same file.
+now_root=${here:h:h}/now
+python3 "$here/Now/make-tones.py" "$now_root/public/styles.css" > "$tmp/Tones.swift"
+suite "$tmp/run-menubar-tests" -- -target $app_target "$here/Lang.swift" "$tmp/Tones.swift" "$here"/Now/NowBadge.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/MenuBarLook.swift "$here"/Stats/StatusImage.swift "$here/Tests/MenuBar/main.swift"
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
 suite "$tmp/run-clip-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
   "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/PublicVault.swift "$here"/Clip/SavedCharacter.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift \
@@ -97,9 +100,6 @@ suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target
 suites_done
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
-#    NOW's status colours are read from its stylesheet at build time (Now/make-tones.py stops the build if it can't).
-now_root=${here:h:h}/now
-python3 "$here/Now/make-tones.py" "$now_root/public/styles.css" > "$tmp/Tones.swift"
 config_root=$now_root
 if [[ -n "$package" ]]; then config_root=; fi   # empty in a download: the server is inside the app
 cat > "$tmp/NowConfig.swift" <<SWIFT

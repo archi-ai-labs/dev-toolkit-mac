@@ -9,6 +9,8 @@ enum Level: Int, Comparable {
     static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
 
     static let chipHeat = (warm: 95.0, hot: 105.0), ssdHeat = (warm: 70.0, hot: 80.0), queue = (warm: 1.5, hot: 3.0)
+    /// Percent of the startup disk in use, as `disk` on the page.
+    static let disk = (warm: 80.0, hot: 90.0)
 
     static func of(_ v: Double?, _ limit: (warm: Double, hot: Double)) -> Level {
         guard let v else { return .normal }
@@ -24,6 +26,18 @@ enum Level: Int, Comparable {
     static func of(pressure: Int?) -> Level {
         guard let p = pressure else { return .normal }
         return p >= 4 ? .hot : p >= 2 ? .warm : .normal
+    }
+    /// Claude's week, by pace and not by how much is used: 85% on the last day is on time. The same rule as quotaLv on
+    /// the page. `exhaustMs`: NOW's word on when it runs out, nil when it lasts until the reset. Red: used up, or gone
+    /// within a day with more than 6% of the week (ten hours, NOW's STUCK_FRAC) still to wait. NOW cannot tell the pace
+    /// yet (`known` false): only then the percent decides.
+    static func quota(used: Double?, exhaustMs: Double?, known: Bool, elapsed: Double?) -> Level {
+        guard let used else { return .normal }
+        if used >= 100 { return .hot }
+        guard known else { return used >= 80 ? .warm : .normal }
+        guard let ms = exhaustMs else { return .normal }
+        let week = 7 * 864e5, wait = elapsed.map { (1 - $0) * week - ms } ?? week
+        return ms < 864e5 && wait > 0.06 * week ? .hot : .warm
     }
 }
 

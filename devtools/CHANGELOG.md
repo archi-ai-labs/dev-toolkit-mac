@@ -11,6 +11,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **The Claude bar in the menu bar shows where the week is.** A thin red line stands at the share of the week that has
+  passed: fill short of it is quota to spare, past it is too fast. There is none while the week is unknown or NOW is off.
 - **System and Health name the apps behind a busy CPU or GPU**: the ones using the most over the last seconds, with the
   time written beside them. Press the CPU or GPU number on System for its card; Health has both lists. CPU is a share of
   the whole Mac. It is measured only while one of these pages is open.
@@ -46,6 +48,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Every part of the menu bar item warns on its own**, as numbers, bars or short: amber when it needs attention, red when
+  it is critical, with a small "!" and without getting wider. CPU goes by heat and a long queue, RAM by macOS's memory
+  pressure, the disk by 80% and 90% full, Claude by whether the week will last. The tooltip says it in words, and
+  Personal › Menu bar has a short key.
+- **Claude's week is judged by pace, not by how much is used**, on the Overview and the AI page as in the menu bar: 85% on
+  the last day is on time and no longer amber; running out within a day, with much of the week left, is red. The reminder
+  that you have been sitting for too long no longer paints the quota red; its red "!" stays.
 - **A busy CPU or GPU is no longer shown as trouble.** 99% for a while is work, so it keeps its plain colour. Amber and red
   now mean a hot chip (95 °C, 105 °C), macOS slowing the Mac down because of heat, or more work than the CPU can take for
   15 minutes. The header, numbers and cards of System, the Overview, the right-click menu and the menu bar all follow it, and
