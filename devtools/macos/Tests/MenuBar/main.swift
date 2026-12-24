@@ -14,24 +14,38 @@ typealias Look = MenuBarLook
 
 // MARK: Kept
 
-let name = "devtools.menubar-test.\(ProcessInfo.processInfo.processIdentifier)", d = UserDefaults(suiteName: name)!
-check(Look.load(d) == Look([.mac, .claude]) && Look.load(d).set == "now", "nothing kept: as it always was")
+let name = "devtools.menubar-test", d = UserDefaults(suiteName: name)!
+check(Look.load(d) == Look([.mac, .claude]) && Look.load(d) == Look.sets[0].look, "nothing kept: as it always was")
 for (stats, quota, want) in [(true, false, [Look.Part.mac]), (false, true, [.claude]), (false, false, [])] {
     d.set(stats, forKey: Look.oldStats); d.set(quota, forKey: Look.oldQuota)
     check(Look.load(d) == Look(want), "old switches \(stats) \(quota) are kept")
 }
-Look([.disk, .mac], .face, .short).save(d)
-check(Look.load(d) == Look([.mac, .disk], .face, .short), "saved and read back")
+let mix = Look([.disk: .num, .mac: .bar, .wait: .short], .face)
+mix.save(d)
+check(Look.load(d) == mix, "a mix is saved and read back")
 check(d.object(forKey: Look.oldStats) == nil && d.object(forKey: Look.oldQuota) == nil, "the old switches are gone after a save")
 d.set(["parts": ["mac", "moon"], "icon": "x", "style": 3], forKey: Look.key)
 check(Look.load(d) == Look([.mac]), "unknown values fall back")
 check(Look([.disk, .claude, .mac]).parts == [.mac, .claude, .disk], "the order is fixed")
-check(Look([], .none).icon == .hug, "nothing to show: the icon stays")
-check(Look([.mac], .none).with(.mac, false).icon == .hug, "the last part taken off brings the icon back")
-check(Look([.mac, .claude]).with(.claude, false).with(.claude, true).set == "now", "off and on again is the same look")
-check(Set(Look.sets.map(\.id)).count == 6 && Look.sets.allSatisfy { $0.look.set == $0.id }, "the ready-made ones are all different")
+var one = Look([.mac, .claude])
+one.set(.claude, nil); one.set(.claude, .num)
+check(one == Look.sets[0].look, "off and on again is the same look")
+one.set(.net, .bar)
+check(one.styles[.net] == .num, "a style the part does not have becomes the plain one")
+one.set(.mac, .bar); one.icon = .face
+check(one.styles == [.mac: .bar, .claude: .num, .net: .num] && one.icon == .face, "one choice leaves the others alone")
+check(Set(Look.sets.map(\.id)).count == 6 && Look.sets.allSatisfy { s in Look.sets.filter { $0.look == s.look }.count == 1 }, "the ready-made ones are all different")
 
+// Kept by the version before, when one style was for every part: the same picture, whatever was chosen.
+let before = ["num", "bar", "short"].flatMap { s in Look.Icon.allCases.map { (s, $0) } }
+check(before.allSatisfy { s, icon in
+    d.set(["parts": Look.Part.allCases.map(\.rawValue), "icon": icon.rawValue, "style": s], forKey: Look.key)
+    let l = Look.load(d), style = Look.Style(rawValue: s)!
+    return l.icon == icon && l.parts == Look.Part.allCases && l.parts.allSatisfy { l.styles[$0] == ($0 == .net && s == "bar" ? .num : style) }
+}, "one style for all is carried to every part")
 d.removePersistentDomain(forName: name)
+d.synchronize()
+try? FileManager.default.removeItem(at: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences/\(name).plist"))
 
 // MARK: Numbers
 
@@ -52,16 +66,22 @@ func ink(_ png: Data?, _ columns: (Int) -> Range<Int>) -> Int {
     return columns(r.pixelsWide).reduce(0) { n, x in n + (0..<r.pixelsHigh).filter { (r.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.05 }.count }
 }
 var drawn = 0
-for icon in [Look.Icon.hug, .lead, .face, .none] { for style in [Look.Style.num, .bar, .short] { for bits in 0..<32 {
-    let look = Look(Look.Part.allCases.enumerated().filter { bits >> $0.offset & 1 == 1 }.map(\.element), icon, style)
-    let w = StatusImage.make(look, full, face: face).size.width
-    var idle = full; idle.cpu = 100; idle.ram = 0; idle.down = 99.9e6; idle.up = 0
-    if StatusImage.make(look, idle, face: face).size.width != w { check(false, "\(look) moves as the numbers change") }
+/// Every way to have the parts: each one hidden or in one of its styles.
+let mixes = Look.Part.allCases.reduce([[:]]) { all, p in all.flatMap { m in [m] + p.styles.map { s in m.merging([p: s]) { $1 } } } } as [[Look.Part: Look.Style]]
+var other = full; other.cpu = 100; other.ram = 0; other.down = 99.9e6; other.up = 0
+for icon in Look.Icon.allCases { for (i, styles) in mixes.enumerated() {
+    let look = Look(styles, icon), im = StatusImage.make(look, full, face: face), w = im.size.width
+    if StatusImage.make(look, other, face: face).size.width != w { check(false, "\(look) moves as the numbers change") }
     if w < 18 || w > 330 { check(false, "\(look) is \(w) wide") }
-    if ink(StatusImage.png(look, full, face: face, dark: bits % 2 == 0), { 0..<$0 }) < 40 { check(false, "\(look) is empty") }
+    // Every fourth mix is drawn too, moving on by one with each icon: all the pieces, in a few seconds.
+    if (i + drawn / mixes.count) % 4 == 0, ink(StatusImage.png(look, full, face: face, dark: i % 8 < 4, scale: 1), { 0..<$0 }) < 12 { check(false, "\(look) is empty") }
     drawn += 1
-} } }
-check(drawn == 384, "every look drawn")
+} }
+check(mixes.count == 768 && drawn == 3072, "every mix has a width that holds still")
+check(StatusImage.make(Look([:], .none), full).size.width == StatusImage.glyphWidth, "no icon and no part: still something to press")
+let alone = { (p: Look.Part, s: Look.Style) in StatusImage.make(Look([p: s], .none), full).size.width }
+check(StatusImage.make(mix, full, face: face).size.width == 24 + alone(.mac, .bar) + alone(.wait, .short) + alone(.disk, .num) + 18, "a mix is its pieces side by side")
+for i in Look.Icon.allCases { check(StatusImage.make(Look([:], i), full, face: face, iconOnly: true).size.width >= 24, "\(i) has a picture to choose it by") }
 let usual = Look([.mac, .claude])
 check(StatusImage.make(usual, full).isTemplate, "macOS tints the usual item")
 var hot = full; hot.hot = true
