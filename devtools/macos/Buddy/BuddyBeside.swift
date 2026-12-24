@@ -229,11 +229,6 @@ struct InfoStrip: View {
                         }
                         .padding(.horizontal, 10).padding(.top, rest.isEmpty ? 5 : 1).padding(.bottom, 6)
                     }
-                    if let bad = rest.first(where: { $0.urgent && $0.tone == .warn && $0.trouble != nil }) ?? rest.first(where: { $0.trouble != nil }), let t = bad.trouble {
-                        Tone.line.frame(height: 1)
-                        Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.vertical, 4)
-                    }
                 } else {
                     button(main) {
                         VStack(spacing: 1) {
@@ -247,7 +242,6 @@ struct InfoStrip: View {
                         button(r) {
                             HStack(spacing: 5) {
                                 name(r)
-                                if let t = r.trouble { Text(t.word).fontWeight(.medium).foregroundStyle(tint(r)) }
                                 Spacer(minLength: 8)
                                 Text(r.value).fontWeight(.semibold)
                             }

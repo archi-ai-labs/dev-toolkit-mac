@@ -156,13 +156,12 @@ struct InfoRow: Equatable, Identifiable {
         }
     }
 
-    /// For the one bar: the row that gets it first (the Claude week, else the first with a level), then those with something
-    /// to say, the worst on top. `on`: what InfoWatch holds up, so a spike of a second or two adds no line.
+    /// For the one bar: the row that gets it first (the Claude week, else the first with a level), then those in amber or
+    /// red, the worst on top. A busy CPU is neither, so it stays under the pointer. `on`: what InfoWatch holds up, so a spike of a second or two adds no line.
     static func brief(_ rows: [InfoRow], on: Set<InfoItem>) -> [InfoRow] {
         guard let main = lead(rows) else { return [] }
-        func rank(_ r: InfoRow) -> Int { r.tone != .warn ? 2 : r.urgent ? 0 : 1 }
-        let rest = rows.filter { $0.item != main.item && (InfoItem.canWait.contains($0.item) ? on.contains($0.item) : $0.tone == .warn) }
-        return [main] + (0...2).flatMap { n in rest.filter { rank($0) == n } }
+        let rest = rows.filter { $0.item != main.item && $0.tone == .warn && (!InfoItem.canWait.contains($0.item) || on.contains($0.item)) }
+        return [main] + rest.filter(\.urgent) + rest.filter { !$0.urgent }
     }
     /// The same bar with every chosen row, for the pointer.
     static func whole(_ rows: [InfoRow]) -> [InfoRow] {

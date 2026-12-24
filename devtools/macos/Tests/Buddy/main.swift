@@ -149,7 +149,10 @@ do {
     r.week = QuotaWeek(used: 40, elapsed: 0.5, projected: 80); r.ram = 96
     let picked = InfoRow.rows([.cpu, .ram, .quota, .disk], r, now: now, calendar: cal)
     check(InfoRow.brief(picked, on: []).map(\.item) == [.quota], "mọi thứ ổn hoặc mới vọt lên: chỉ có Claude")
-    check(InfoRow.brief(picked, on: [.cpu, .ram]).map(\.item) == [.quota, .ram, .cpu], "có chuyện thì hiện thêm, nặng nhất ở trên")
+    check(InfoRow.brief(picked, on: [.cpu, .ram]).map(\.item) == [.quota, .ram], "bộ nhớ sắp đầy thì thêm một dòng, CPU bận thì không")
+    r.diskFree = 5e9
+    check(InfoRow.brief(InfoRow.rows([.ram, .quota, .disk], { var x = r; x.ram = 88; x.diskFree = 1e9; return x }(), now: now, calendar: cal), on: [.ram, .disk]).map(\.item) == [.quota, .disk, .ram], "nặng nhất ở trên")
+    r.diskFree = 212e9
     check(InfoRow.whole(picked).map(\.item) == [.quota, .cpu, .ram, .disk], "trỏ chuột vào: đủ các mục đã chọn")
     check(InfoRow.brief(InfoRow.rows([.clock, .ram], r, now: now, calendar: cal), on: []).map(\.item) == [.ram] && InfoRow.brief([], on: []).isEmpty, "không chọn Claude thì mục có vạch đứng đầu")
     check(InfoStyle.usual == .bar && InfoStyle(rawValue: "card") == .card && BuddyChange.read("strip-style bar") == .stripStyle(.bar), "mặc định mới, kiểu đã chọn vẫn đọc được")
