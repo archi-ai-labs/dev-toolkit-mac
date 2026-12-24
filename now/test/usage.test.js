@@ -8,6 +8,7 @@ import {
   mergeRollup,
   inputSignature,
   PRICES,
+  priceOf,
 } from '../src/collect/usage.js';
 
 /**
@@ -260,6 +261,19 @@ test('model đời mới có giá, không rơi vào "không tính được"', ()
     assert.notEqual(costOf({ model: m, day: '2026-12-08', inTok: 1, out: 1, cw: 0, cw5: 0, cw1: 0, cr: 0 }), null, m);
   }
   assert.equal(normalizeModel('claude-opus-5-5[1m]'), 'claude-opus-5-5');
+});
+
+test('model chưa có giá thì mượn bản gần nhất cùng hạng', () => {
+  const same = (m, as) => assert.equal(priceOf(m), PRICES[as], `${m} → ${as}`);
+  same('claude-opus-5-7', 'claude-opus-5-6');
+  same('claude-opus-5-10-20270101', 'claude-opus-5-6');
+  same('claude-opus-6[1m]', 'claude-opus-5-6');
+  same('claude-sonnet-5-3', 'claude-sonnet-5');
+  same('claude-sonnet-4-5-20250929', 'claude-sonnet-4-6');
+  same('claude-3-5-haiku-20241022', 'claude-haiku-4-5');
+  same('claude-haiku-latest', 'claude-haiku-5-5');
+  same('claude-opus-5-20260701', 'claude-opus-5');
+  for (const m of ['<synthetic>', 'gpt-9', 'claude-thử-9', 'my-opus-5', '', null]) assert.equal(priceOf(m), null, String(m));
 });
 
 test('giá cache đọc riêng của đời 5.1 / 5.2 / 5.5 / 5.6 thay cho hệ số 0,1', () => {

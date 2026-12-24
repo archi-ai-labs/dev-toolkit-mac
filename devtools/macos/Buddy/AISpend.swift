@@ -69,15 +69,18 @@ struct AIMeter {
 /// Claude's prices, US dollars for a million tokens. The API gives tokens and no amount, so what comes of this is an estimate.
 enum AIPrices {
     /// The day the table was read from platform.claude.com. Shown next to every estimate.
-    static let asOf = "2026-12-23"
+    static let asOf = "2026-12-24"
     struct Price { var input: Double, output: Double, read: Double }
 
     static func of(_ u: AIUse) -> Price? {
-        func named(_ s: String) -> Bool { u.model == s || u.model.hasPrefix(s + "-2") }   // with or without its date
-        if named("claude-fable-5-2") { return Price(input: 8, output: 40, read: 0.2) }
-        if named("claude-opus-5-5") || named("claude-opus-5-6") { return Price(input: 4, output: 20, read: 0.2) }
-        if named("claude-sonnet-5-5") || named("claude-sonnet-5-6") { return Price(input: 2, output: 10, read: 0.1) }
-        if named("claude-haiku-5-5") {
+        // One price per tier: Fable 5.2, Opus and Sonnet 5.5 and 5.6, Haiku 5.5. Another version of a tier borrows its price.
+        // When a version comes with a new price, give it its own line above its tier.
+        guard u.model.hasPrefix("claude-") else { return nil }
+        func tier(_ s: String) -> Bool { u.model.contains("-" + s) }
+        if tier("fable") { return Price(input: 8, output: 40, read: 0.2) }
+        if tier("opus") { return Price(input: 4, output: 20, read: 0.2) }
+        if tier("sonnet") { return Price(input: 2, output: 10, read: 0.1) }
+        if tier("haiku") {
             let long = u.tokens - u.output > 100_000
             return long ? Price(input: 0.5, output: 2.5, read: 0.05) : Price(input: 0.1, output: 0.5, read: 0.01)
         }

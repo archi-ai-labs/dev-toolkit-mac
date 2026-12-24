@@ -82,15 +82,40 @@ export function normalizeModel(model) {
     .replace(/-\d{8}$/, '');
 }
 
+/** Hạng và số phiên bản: `claude-opus-5-6` → opus, 506. Không có số thì coi là bản mới nhất. */
+function tierOf(key) {
+  const tier = /^claude-.*?(fable|mythos|opus|sonnet|haiku)/.exec(key)?.[1];
+  if (!tier) return null;
+  const v = /-(\d{1,2})(?:-(\d{1,2}))?(?!\d)/.exec(key);
+  return { tier, version: v ? v[1] * 100 + Number(v[2] ?? 0) : Infinity };
+}
+
+/**
+ * Giá của một model. Chưa có trong bảng thì mượn giá bản gần nhất CÙNG HẠNG: bản liền
+ * trước (5.7 lấy 5.6), không có bản trước thì bản liền sau. Không rõ hạng → `null`.
+ */
+export function priceOf(model) {
+  const key = normalizeModel(model);
+  if (Object.hasOwn(PRICES, key)) return PRICES[key];
+  const want = tierOf(key);
+  if (!want) return null;
+  const same = Object.keys(PRICES)
+    .map((k) => ({ k, ...tierOf(k) }))
+    .filter((x) => x.tier === want.tier)
+    .sort((a, b) => a.version - b.version);
+  const pick = same.findLast((x) => x.version <= want.version) ?? same[0];
+  return pick ? PRICES[pick.k] : null;
+}
+
 /**
  * Ước lượng tiền cho một hàng, theo đô-la.
  *
- * Model lạ (model mới ra, hoặc `<synthetic>` — bản ghi nội bộ của Claude Code,
+ * Model không rõ hạng (hãng khác, hoặc `<synthetic>` — bản ghi nội bộ của Claude Code,
  * không phải lượt gọi API) trả `null` chứ không trả 0: 0 trông y hệt "miễn phí",
  * còn `null` thì chỗ hiển thị biết mà nói ra là không tính được.
  */
 export function costOf(row) {
-  const p = PRICES[normalizeModel(row.model)];
+  const p = priceOf(row.model);
   if (!p) return null;
 
   // Bản ghi đời cũ không tách `cache_creation` theo TTL. Dồn hết vào mức 5 phút:

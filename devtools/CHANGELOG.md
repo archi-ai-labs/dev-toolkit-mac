@@ -58,6 +58,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **NOW counts the money of Opus 5.6 and Sonnet 5.6**, days already recorded included; they were left out of every total.
   Cache reads of Fable 5.1 and of fast mode now use the published price.
+- **A Claude model with no price of its own yet borrows the nearest one of its tier**, in NOW and in AI spend: a new
+  Opus counts at the last Opus price until the table has it. Other companies' models are still named, not guessed.
 - Settings › Permissions says that voice calls use the microphone, says when the microphone was refused, and no longer
   calls a granted permission that nothing uses "buddy voice".
 - The command of a cloudflared or ngrok process is shown without its token.
