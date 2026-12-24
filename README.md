@@ -124,6 +124,12 @@ git clone https://github.com/archi-ai-labs/dev-toolkit-mac.git ~/Projects/dev-to
 
 To make the download, run [`devtools/macos/package.sh`](devtools/macos/package.sh). It writes the zip and its checksum to `build/` and prints the command that publishes them.
 
+Before a release, measure what the app costs while it only stands by, with the panel closed: the second time minus the first, over 120 seconds. The goal is under 1% of one core; above 2% look for the cause first. For comparison, 1.30.20 on an M1 Max took 1.0% with nobody at the Mac and 1.7% in use.
+
+```bash
+P=$(pgrep -f "Dev Buddy.app/Contents/MacOS/DevTools"); ps -o time= -p $P; sleep 120; ps -o time= -p $P
+```
+
 Run `build.sh` again after any change to the Swift sources, `devtools/index.html` or `now/public/styles.css`. Test suites that passed that day and did not change are skipped; `build.sh --all-tests` runs them all. The NOW server reads its own files live; restart it only after changing `now/src`:
 
 ```bash
