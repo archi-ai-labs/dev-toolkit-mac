@@ -40,21 +40,23 @@ import { pack, unpack } from './rowpack.js';
  * là ước lượng.
  */
 export const PRICES = {
-  // Đối chiếu bảng giá công khai ngày 2026-11-03. `cr` = giá cache đọc khi nó KHÔNG bằng
-  // 0,1 × input (đời 5.2 / 5.5 hạ riêng giá cache đọc). `long` = giá khi prompt của MỘT lượt
+  // Đối chiếu bảng giá công khai ngày 2026-12-24. `cr` = giá cache đọc khi nó KHÔNG bằng
+  // 0,1 × input (đời 5.1 / 5.2 / 5.5 / 5.6 hạ riêng giá cache đọc). `long` = giá khi prompt của MỘT lượt
   // gọi vượt `over` token (Haiku 5.5).
   'claude-fable-5-2': { in: 8, out: 40, cr: 0.2, fast: { in: 16, out: 80 } },
   'claude-mythos-5-2': { in: 8, out: 40, cr: 0.2, fast: { in: 16, out: 80 } },
-  'claude-fable-5-1': { in: 10, out: 50 },
-  'claude-mythos-5-1': { in: 10, out: 50 },
+  'claude-fable-5-1': { in: 10, out: 50, cr: 0.25 },
+  'claude-mythos-5-1': { in: 10, out: 50, cr: 0.25 },
   'claude-fable-5': { in: 10, out: 50 },
   'claude-mythos-5': { in: 10, out: 50 },
+  'claude-opus-5-6': { in: 4, out: 20, cr: 0.2, fast: { in: 8, out: 40 } },
   'claude-opus-5-5': { in: 4, out: 20, cr: 0.2, fast: { in: 8, out: 40 } },
   'claude-opus-5': { in: 5, out: 25, fast: { in: 10, out: 50 } },
   'claude-opus-4-8': { in: 5, out: 25, fast: { in: 10, out: 50 } },
   'claude-opus-4-7': { in: 5, out: 25 },
   'claude-opus-4-6': { in: 5, out: 25 },
   'claude-opus-4-5': { in: 5, out: 25 },
+  'claude-sonnet-5-6': { in: 2, out: 10, cr: 0.1 },
   'claude-sonnet-5-5': { in: 2, out: 10, cr: 0.1 },
   // Giá giới thiệu $2/$10 của Sonnet 5 đã thành giá thường. Cơ chế `intro` (áp theo NGÀY
   // của lượt gọi, không theo hôm nay) vẫn giữ cho lần sau có model mở bằng giá giới thiệu.
@@ -103,8 +105,8 @@ export function costOf(row) {
   const long = p.long && prompt > p.long.over ? p.long : null;
   const intro = p.intro && row.day && row.day <= p.intro.until ? p.intro : null;
   const rate = row.speed === 'fast' && p.fast ? p.fast : (long ?? intro ?? p);
-  // Giá cache đọc riêng chỉ áp ở giá thường; bậc dài, fast và giá giới thiệu theo hệ số.
-  const crRate = rate === p && p.cr != null ? p.cr : rate.in * CACHE_RATE.read;
+  // Model có giá cache đọc riêng thì giữ đúng tỉ lệ đó ở mọi bậc giá, kể cả fast.
+  const crRate = p.cr == null ? rate.in * CACHE_RATE.read : rate === p ? p.cr : (rate.in * p.cr) / p.in;
 
   return (
     (row.inTok * rate.in +

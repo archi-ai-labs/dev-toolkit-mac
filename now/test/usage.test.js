@@ -256,19 +256,22 @@ test('giá giới thiệu áp theo NGÀY của lượt gọi, không theo hôm n
 });
 
 test('model đời mới có giá, không rơi vào "không tính được"', () => {
-  for (const m of ['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-mythos-5-2']) {
+  for (const m of ['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-mythos-5-2']) {
     assert.notEqual(costOf({ model: m, day: '2026-12-08', inTok: 1, out: 1, cw: 0, cw5: 0, cw1: 0, cr: 0 }), null, m);
   }
   assert.equal(normalizeModel('claude-opus-5-5[1m]'), 'claude-opus-5-5');
 });
 
-test('giá cache đọc riêng của đời 5.2 / 5.5 thay cho hệ số 0,1', () => {
+test('giá cache đọc riêng của đời 5.1 / 5.2 / 5.5 / 5.6 thay cho hệ số 0,1', () => {
   const row = { day: '2026-12-08', inTok: 0, out: 0, cw: 0, cw5: 0, cw1: 0, cr: 1e6 };
   assert.equal(costOf({ ...row, model: 'claude-opus-5-5' }), 0.2);
   assert.equal(costOf({ ...row, model: 'claude-fable-5-2' }), 0.2);
   assert.equal(costOf({ ...row, model: 'claude-sonnet-5-5' }), 0.1);
-  // fast không có giá cache đọc riêng → hệ số 0,1 của giá fast
-  assert.equal(costOf({ ...row, model: 'claude-opus-5-5', speed: 'fast' }), 0.8);
+  assert.equal(costOf({ ...row, model: 'claude-opus-5-6' }), 0.2);
+  assert.equal(costOf({ ...row, model: 'claude-sonnet-5-6' }), 0.1);
+  assert.equal(costOf({ ...row, model: 'claude-fable-5-1' }), 0.25);
+  // fast giữ đúng tỉ lệ của model (0,05 × giá fast), theo trang giá công khai
+  assert.equal(costOf({ ...row, model: 'claude-opus-5-6', speed: 'fast' }), 0.4);
 });
 
 test('Haiku 5.5: prompt một lượt vượt 100K thì sang bậc giá dài', () => {
