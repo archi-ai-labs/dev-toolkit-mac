@@ -268,12 +268,9 @@ struct InfoStrip: View {
             if r.tone == .warn { Text("!").fontWeight(.heavy).foregroundStyle(tint(r)).pulse(r) }
         }
     }
-    /// Used now, and in small where it is heading.
+    /// Used now. Where it is heading is on the bar, and in words for VoiceOver only.
     private func number(_ r: InfoRow) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(r.short ?? r.value).font(.system(size: 13, weight: .semibold, design: BuddyTheme.now.mono ? .monospaced : .default)).foregroundStyle(r.tone == .dim ? Tone.quiet : Tone.ink)
-            if let n = r.next { Text("→" + n).font(.system(size: 11, design: BuddyTheme.now.mono ? .monospaced : .default)).foregroundStyle(tint(r)) }
-        }
+        Text(r.short ?? r.value).font(.system(size: 13, weight: .semibold, design: BuddyTheme.now.mono ? .monospaced : .default)).foregroundStyle(r.tone == .dim ? Tone.quiet : Tone.ink)
     }
 }
 

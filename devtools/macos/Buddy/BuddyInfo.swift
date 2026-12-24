@@ -100,7 +100,7 @@ struct InfoRow: Equatable, Identifiable {
     var share: Double?         // 0...1, drawn as a bar
     /// On the Claude bar, 0...1: how much of the week has passed, and where the use is heading.
     var mark: Double?, ahead: Double?
-    /// The used percent alone, the forecast in small, and when it runs out.
+    /// The used percent alone; the forecast and when it runs out, both for VoiceOver.
     var short: String?, next: String?, ends: String?
     var tone = Tone.normal
     /// Past the warning line into real trouble: the row pulses faster.
