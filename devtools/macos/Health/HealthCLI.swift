@@ -133,10 +133,11 @@ enum HealthCLI {
         for (i, p) in s.topRAM.prefix(5).enumerated() {
             print("  \(i + 1). \(pad(HealthRules.label(p), 52)) \(HealthRules.gbText(p.footprint / HealthRules.gib))")
         }
-        if !s.topWrite.isEmpty, let last = store?.samples(since: s.ts - 2 * HealthRules.day).last {
-            print(L("\nWrote most since the reading at \(time(last.ts))", "\nGhi nhiều nhất từ lần đo lúc \(time(last.ts))"))
-            for (i, p) in s.topWrite.prefix(5).enumerated() {
-                print("  \(i + 1). \(pad(HealthRules.label(p), 52)) \(mbText(p.written))")
+        if let w = HealthRules.writers(history) {
+            let span = HealthRules.span(s.ts - w.since)
+            print(L("\nWrote most to the SSD, \(span)", "\nGhi nhiều nhất vào SSD, \(span)"))
+            for (i, p) in w.rows.prefix(5).enumerated() {
+                print("  \(i + 1). \(pad(HealthRules.appLabel(p.app), 52)) \(mbText(p.written))")
             }
         }
         if s.skippedProcs > 0 { print(L("  (\(s.skippedProcs) system processes cannot be read without sudo)", "  (\(s.skippedProcs) tiến trình của hệ thống không đọc được khi không có sudo)")) }
@@ -224,7 +225,7 @@ enum HealthCLI {
             out.append("SSD   " + L("could not read the SSD", "không đọc được SSD"))
         }
         var m = "RAM   swap \(gb(s.swapUsed / gib))/\(gb(s.swapTotal / gib))"
-        if let f = s.memFreePercent { m += " · " + L("memory free \(f)%", "bộ nhớ trống \(f)%") }
+        if let f = s.memFreePercent { m += " · " + L("macOS can use \(f)% of memory right away", "macOS dùng được ngay \(f)% bộ nhớ") }
         m += " · swap-out " + (d.swapOutGBPerDay.map { L("\(gb($0))/day (last 24 h)", "\(gb($0))/ngày (24 giờ qua)") }
                                ?? L("\(gb(s.swapouts / gib)) since boot", "\(gb(s.swapouts / gib)) từ lúc khởi động"))
         out.append(m)

@@ -96,7 +96,7 @@ enum AppMemory {
         }
         return ok == 0 ? r : nil
     }
-    private static func path(_ pid: pid_t) -> String {
+    static func path(_ pid: pid_t) -> String {
         var buf = [CChar](repeating: 0, count: 4096)
         return proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 ? String(cString: buf) : ""
     }
@@ -118,7 +118,7 @@ enum AppMemory {
         guard let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid") else { return nil }
         return unsafeBitCast(f, to: (@convention(c) (pid_t) -> pid_t).self)
     }()
-    private static func responsible(for pid: pid_t) -> pid_t? { responsibleFn?(pid) }
+    static func responsible(for pid: pid_t) -> pid_t? { responsibleFn?(pid) }
 }
 
 /// The panel's page. While `asleep` it has no web process, and a script sent to it is dropped: WebKit would start an

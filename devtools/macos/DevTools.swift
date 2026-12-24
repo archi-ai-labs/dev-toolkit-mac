@@ -1283,10 +1283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ]
         if hasLoad { payload["load"] = load }
         // macOS's own verdict, the same one behind Activity Monitor's Memory Pressure graph: 1 normal, 2 warning, 4 critical.
-        var pressure: Int32 = 0, pLen = MemoryLayout<Int32>.size
-        if sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &pLen, nil, 0) == 0, pressure > 0 {
-            payload["pressure"] = Int(pressure)
-        }
+        if let p = Sampler.pressure() { payload["pressure"] = p }
         var freeLevel: Int32 = 0, fLen = MemoryLayout<Int32>.size
         if sysctlbyname("kern.memorystatus_level", &freeLevel, &fLen, nil, 0) == 0 { payload["memFree"] = Int(freeLevel) }
         var swap = xsw_usage(), swapLen = MemoryLayout<xsw_usage>.size

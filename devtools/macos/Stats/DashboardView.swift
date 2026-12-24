@@ -111,7 +111,7 @@ final class DashboardView: NSView {
     private func drawRAM(in card: NSRect) {
         drawCard(card)
         let inner = card.insetBy(dx: Layout.inset, dy: Layout.inset)
-        let level = Level.of(memory?.usedPercent ?? 0)
+        let level = Level.of(pressure: Sampler.pressure())   // macOS's verdict, as on every page
 
         drawTitle("RAM", symbol: "memorychip", level: level, at: inner.origin)
         drawBigPercent(memory.map { Fmt.percent($0.usedPercent) } ?? "–", level: level, rightAt: inner.maxX, y: inner.minY - 4)

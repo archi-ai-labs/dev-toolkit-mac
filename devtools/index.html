@@ -515,7 +515,7 @@ html[data-theme=smoke] .xray{--g:#8DEBB3;--y:var(--warn);--h:#FFA095;--yt:var(--
 /* only the drawing by default; clicking a part shows that part's card */
 #sys .sys-grid{grid-template-columns:1fr}
 #sys .sys-grid .card{display:none}
-#sys[data-card=cCpu] #cCpu,#sys[data-card=cRam] #cRam,#sys[data-card=cNet] #cNet,#sys[data-card=cDisk] #cDisk,#sys[data-card=cBat] #cBat{display:flex;animation:cardIn var(--dur-md) var(--ease-in)}
+#sys[data-card=cCpu] #cCpu,#sys[data-card=cRam] #cRam,#sys[data-card=cNet] #cNet,#sys[data-card=cDisk] #cDisk,#sys[data-card=cBat] #cBat,#sys[data-card=cGpu] #cGpu{display:flex;animation:cardIn var(--dur-md) var(--ease-in)}
 @keyframes cardIn{from{opacity:0;transform:translateY(6px)}}
 .card-x{position:absolute;top:10px;right:10px;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--mute);cursor:pointer;z-index:1}
 .card-x:hover{background:var(--hover);color:var(--ink)}
@@ -1169,14 +1169,17 @@ p.bad::before{content:"";width:13px;height:13px;margin-top:3px;flex:none;backgro
 .hl-axis .lim-l{color:var(--warn)}
 .hl-empty{display:grid;place-items:center;height:92px;margin-top:8px;border:1px dashed var(--line);border-radius:8px;color:var(--faint);font-size:12px;text-align:center;padding:0 12px}
 .hl-tip{position:absolute;z-index:5;pointer-events:none;background:var(--ink);color:var(--surface);font-size:11.5px;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-100%)}
-.hl-procs table{width:100%;border-collapse:collapse;font-size:12.5px}
-.hl-procs td{padding:4px 0;border-top:1px solid var(--rule);vertical-align:baseline}
-.hl-procs td:first-child{color:var(--faint);width:20px;font:500 11px var(--mono)}
-.hl-procs td.nm{overflow-wrap:anywhere;padding-right:10px}
-.hl-procs td.nm small{display:block;color:var(--mute);font-size:11px}
-.hl-procs td.v{text-align:right;font:500 12.5px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
-.hl-procs td.v.warn{color:var(--warn);font-weight:700}
-.hl-procs .none{color:var(--mute);font-size:12.5px;margin:0}
+:is(.hl-procs,.ap) table{width:100%;border-collapse:collapse;font-size:12.5px}
+:is(.hl-procs,.ap) td{padding:4px 0;border-top:1px solid var(--rule);vertical-align:baseline}
+:is(.hl-procs,.ap) td:first-child{color:var(--faint);width:20px;font:500 11px var(--mono)}
+:is(.hl-procs,.ap) td.nm{overflow-wrap:anywhere;padding-right:10px}
+:is(.hl-procs,.ap) td.nm small{display:block;color:var(--mute);font-size:11px}
+:is(.hl-procs,.ap) td.v{text-align:right;font:500 12.5px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+:is(.hl-procs,.ap) td.v.warn{color:var(--warn);font-weight:700}
+:is(.hl-procs,.ap) .none{color:var(--mute);font-size:12.5px;margin:0}
+.hl-procs .card .card-h{padding-right:0}
+.ap-t{margin-left:auto;font-weight:400;color:var(--mute);font-size:12px;text-align:right}
+.ap h2{display:flex;gap:10px;margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--ink)}
 .hl-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--mute)}
 .hl-foot .sp{flex:1}
 .hl-days{margin-top:12px;font-size:12.5px}
@@ -2873,6 +2876,13 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <div class="meter"></div>
       <div class="legend"></div>
       <div class="note"><button class="mx" data-m="load" data-load></button><button class="mx" data-heat data-m="chipt" hidden></button></div>
+      <div class="ap"><h2>Using the most<small class="ap-t" data-apps-t="cpu"></small></h2><div data-apps="cpu"></div></div>
+    </section>
+    <section class="card" id="cGpu"><button class="card-x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>GPU<b class="big" data-big></b></div>
+      <svg class="spark" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="note" data-note></div>
+      <div class="ap"><h2>Using the most<small class="ap-t" data-apps-t="gpu"></small></h2><div data-apps="gpu"></div></div>
     </section>
     <section class="card" id="cRam"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
       <div class="card-h"><svg viewBox="0 0 16 16"><rect x="1.75" y="4.5" width="12.5" height="7" rx="1.25"/><path d="M4.5 7v2M7 7v2M9.5 7v2M12 7v2M4 11.5v2M12 11.5v2"/></svg>Memory<button class="pill" data-pill></button><button class="big mx" data-m="mem" data-big></button></div>
@@ -2955,8 +2965,10 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     <section class="card"><div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Last 30 days</div><div class="hl-charts" id="hlCharts"></div>
       <details class="hl-days"><summary>Daily numbers</summary><div id="hlDays"></div></details></section>
     <div class="hl-procs" style="margin-top:12px">
-      <section class="card"><div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Top processes by RAM</div><div id="hlRam"></div></section>
-      <section class="card"><div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>Wrote most to the SSD</div><div id="hlWrite"></div></section>
+      <section class="card"><div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-chip"/></svg>Using the most CPU<small class="ap-t" data-apps-t="cpu"></small></div><div data-apps="cpu"></div></section>
+      <section class="card"><div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>Using the most GPU<small class="ap-t" data-apps-t="gpu"></small></div><div data-apps="gpu"></div></section>
+      <section class="card"><div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-ram"/></svg>Top processes by RAM</div><div id="hlRam"></div></section>
+      <section class="card"><div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>Wrote most to the SSD<small class="ap-t" id="hlWriteT" data-no-tr></small></div><div id="hlWrite"></div></section>
     </div>
     <div class="hl-foot" id="hlFoot"></div>
   </div>
@@ -3575,6 +3587,9 @@ const VI_STATIC = {
   "open and close": "mở và đóng",
   "Open file": "Mở tệp",
   "Open ports": "Cổng đang mở",
+  "Using the most": "Dùng nhiều nhất",
+  "Using the most CPU": "Dùng CPU nhiều nhất",
+  "Using the most GPU": "Dùng GPU nhiều nhất",
   "Open macOS Activity Monitor": "Mở Activity Monitor của macOS",
   "Open the System tab": "Mở tab Hệ thống",
   "Opening NOW…": "Đang mở NOW…",
@@ -4009,6 +4024,7 @@ function setTab(t) {
   if (t === 'menubar') mbLoad();
   if (grp === 'sys') portsLoad();
   if (t === 'health') healthLoad();
+  if (t === 'sys' || t === 'health') appsShow()
   if (t === 'dev') devOpen();
   if (t === 'yt') ytOpen();
   if (t === 'cmd') cmdOpen();
@@ -4632,6 +4648,30 @@ function hlRamSvg(usedPct, swapGB, ramGB, high) {
     ${sw ? `<rect class="swap${high ? ' over' : ''}" x="${W + 9}" y="12" width="${sw.toFixed(1)}" height="20" rx="2"/>` : ''}</svg>`;
 }
 
+/* The apps using most of the processor and the graphics chip (Tools/AppLoadMeter.swift): asked every 5 s while System or
+   Health is on screen, and painted in both. Shares are of the whole Mac, like the big CPU number, not of one core. */
+let APPS = null, appsBusy = false, appsAt = 0;
+async function appsLoad() {
+  if (appsBusy || !healthBridge() || !nowPanel || !['sys', 'health'].includes(document.body.dataset.tab)) return;
+  appsBusy = true;
+  try { APPS = await healthBridge().postMessage('apps') } catch { APPS ??= { failed: true } }
+  appsBusy = false; appsAt = Date.now(); appsPaint();
+}
+/** The page is on screen again: a list from before is no longer the last seconds. */
+function appsShow() { if (Date.now() - appsAt > 15e3) APPS = null; appsPaint(); appsLoad() }
+function appsPaint() {
+  const put = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html } };
+  for (const k of ['cpu', 'gpu']) {
+    const rows = APPS?.[k], none = t => `<p class="none">${esc(t)}</p>`;
+    const html = !APPS ? none(L('Measuring…', 'Đang đo…')) : !rows ? none(k === 'gpu' && !APPS.failed ? L('macOS does not say which app uses the GPU on this Mac.', 'Trên máy này macOS không cho biết app nào dùng GPU.') : L('Could not measure', 'Chưa đo được'))
+      : !rows.length ? none(L('No app uses much', 'Không app nào dùng nhiều'))
+      : `<table>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(r.app)}</td><td class="v">${r.share < 1 ? '< 1%' : pct(r.share)}</td></tr>`).join('')}</table>`;
+    document.querySelectorAll(`[data-apps=${k}]`).forEach(el => put(el, html));
+    const n = Math.round(APPS?.seconds || 0), when = !n || !rows ? '' : L(`last ${n} s`, `${n} giây qua`) + (k === 'cpu' ? L(' · % of the whole Mac', ' · % của cả máy') : '');
+    document.querySelectorAll(`[data-apps-t=${k}]`).forEach(el => put(el, when));
+  }
+}
+setInterval(appsLoad, 5000);
 async function healthLoad(msg = 'summary') {
   if (!healthBridge() || healthBusy) return;
   healthBusy = true; $('#healthBox').setAttribute('aria-busy', 'true'); $('#healthNow').disabled = true;
@@ -4722,7 +4762,7 @@ function healthPaint(x) {
   // Memory and swap
   const memEl = $('#hlMem'), swapGB = s.swapUsed / GIB, swapHigh = swapGB > t.swapUsedGB;
   memEl.dataset.lv = cardLv('mem');
-  const ramGB = s.ramTotal / GIB, usedPct = s.memFreePercent != null ? 100 - s.memFreePercent : null;
+  const ramGB = s.ramTotal / GIB, usedPct = SYS.last ? Math.round(SYS.last.ram.percent) : s.memFreePercent != null ? 100 - s.memFreePercent : null;   // the number System shows
   memEl.querySelector('.hl-body').innerHTML = hlViz(hlRamSvg(usedPct, swapGB, ramGB, swapHigh), hlN(swapGB), 'GB', 'swap',
     cardWarns('mem'));
 
@@ -4735,8 +4775,10 @@ function healthPaint(x) {
   $('#hlRam').innerHTML = ram.length ? hlMore('ram', ram, (p, i) => { const g = p.footprint / GIB, over = g > ramLim;
     return `<tr><td>${i + 1}</td><td class="nm">${hlProc(p, x)}</td><td class="v${over ? ' warn' : ''}">${over ? '<span aria-hidden="true">! </span>' : ''}${hlGB(g)}</td></tr>` }, r => `<table>${r}</table>`) : `<p class="none">–</p>`;
   const wr = (s.topWrite || []).filter(p => p.written > 0);
-  $('#hlWrite').innerHTML = wr.length ? hlMore('write', wr, (p, i) => `<tr><td>${i + 1}</td><td class="nm">${hlProc(p, x)}</td><td class="v">${hlBytes(p.written)}</td></tr>`, r => `<table>${r}</table>`)
+  $('#hlWrite').innerHTML = wr.length ? hlMore('write', wr, (p, i) => `<tr><td>${i + 1}</td><td class="nm">${hlE(hlApp(p.app, x))}</td><td class="v">${hlBytes(p.written)}</td></tr>`, r => `<table>${r}</table><p class="none" style="margin-top:6px">${L('Swap and macOS’s own writes are not in this list.', 'Chưa gồm swap và phần macOS tự ghi.')}</p>`)
     : `<p class="none">${L('After two readings', 'Sau hai lần đo')}</p>`;
+
+  $('#hlWriteT').textContent = wr.length && s.topWriteSpan || '';   // the time the warning's number covers too
 
   // Footer: readings, the agent, missing tools, limits.
   const hints = [];
@@ -4911,9 +4953,14 @@ function hlMetrics(x) {
       fix: [L('Keep the vents clear.', 'Để thoáng khe tản nhiệt.'), L('Find what writes heavily and pause it.', 'Tìm việc đang ghi nặng và tạm dừng.')], act: HL_ACT.writers() });
   }
   const swapGB = s.swapUsed / GIB, upDays = (s.ts - s.bootTime) / 86400;
-  m({ id: 'ram', group: 'mem', uses: [], name: 'RAM', value: hlGB(s.ramTotal / GIB, 0) + (s.memFreePercent != null ? ` · ${L('free', 'trống')} ${s.memFreePercent}%` : ''), lv: 'info',
-    what: L('Memory free as macOS counts it (compressed memory counts as used).', 'Bộ nhớ trống theo cách macOS tính (bộ nhớ nén tính là đang dùng).'),
-    normal: L('Usually above 20%. Low for long means the Mac swaps a lot.', 'Thường trên 20%. Thấp kéo dài thì máy dùng swap nhiều.') });
+  // The same number and the same verdict as System. The share macOS calls free counts other things, so it says which.
+  const now = SYS.last, ramLv = now ? memLv(now) : 'info';
+  m({ id: 'ram', group: 'mem', uses: [], name: 'RAM', value: now ? L(`${pct(now.ram.percent)} of ${hlGB(s.ramTotal / GIB, 0)} in use`, `đã dùng ${pct(now.ram.percent)} của ${hlGB(s.ramTotal / GIB, 0)}`) : hlGB(s.ramTotal / GIB, 0), lv: ramLv === 'ok' ? 'info' : ramLv,
+    chip: now?.pressure ? hlTxt(L(`macOS: ${LV[ramLv].toLowerCase()}`, `macOS: ${LV[ramLv].toLowerCase()}`)) : null,
+    what: L('Apps, macOS and compressed memory, as on the System page.', 'Gồm ứng dụng, macOS và phần nén, như ở trang Hệ thống.')
+      + (s.memFreePercent != null ? L(` macOS can still use ${s.memFreePercent}% right away: that also counts memory it can take back.`, ` macOS vẫn dùng được ngay ${s.memFreePercent}%: số này tính cả phần nó lấy lại được.`) : ''),
+    normal: L('Go by what macOS says, not by the %: 70 to 90% in use is an ordinary day.', 'Nhìn đánh giá của macOS, đừng nhìn %: dùng 70 đến 90% là chuyện thường.'),
+    fix: [L('Quit the app that uses most memory.', 'Tắt app tốn bộ nhớ nhất.')], act: HL_ACT.ram() });
   m({ id: 'swap', group: 'mem', uses: ['server'], name: 'Swap', value: s.swapTotal ? `${hlN(swapGB)} / ${hlGB(s.swapTotal / GIB)}` : hlGB(swapGB), lv: swapGB > t.swapUsedGB ? 'warn' : 'ok',
     what: L('Memory that did not fit in RAM, kept on the SSD.', 'Phần bộ nhớ không vừa RAM, đẩy xuống SSD.'),
     normal: L(`Under ${t.swapUsedGB} GB.`, `Dưới ${t.swapUsedGB} GB.`),
@@ -5498,6 +5545,7 @@ const NOW_VIEW = { now: 'overview', nowsess: 'sessions' };
 const nowTabView = () => NOW_VIEW[document.body.dataset.tab];
 function nowPanelShown(on) {
   nowPanel = on; on ? nowWake() : nowSleep();
+  if (on) appsShow();
   on && document.body.dataset.tab === 'habits' ? habitWake() : habitSleep();
   if (on && document.body.dataset.tab === 'home') homeLoad();
   else if (on && document.body.dataset.tab === 'menubar') mbLoad();
@@ -8545,8 +8593,8 @@ const M = {
            warn: L('The CPU is working hard. Brief peaks when opening apps, building code or exporting video are normal.', 'CPU đang làm việc nặng. Thoáng qua khi mở app, build code hay xuất video là chuyện bình thường.'),
            bad: L('The CPU is nearly fully busy: apps may stutter, fans spin loudly, battery drains fast. Worrying if it lasts several minutes.', 'CPU gần kín việc: app có thể giật, quạt quay to, pin tụt nhanh. Đáng lo khi kéo dài nhiều phút.') },
     todo: { ok: L('Nothing to do.', 'Không cần làm gì.'),
-            warn: L('Look at the 2-minute chart: a short spike can be ignored. If it stays high, open Activity Monitor and sort by % CPU.', 'Nhìn biểu đồ 2 phút: chỉ là một nhịp ngắn thì bỏ qua. Nếu đứng cao liên tục, mở Activity Monitor và xếp theo % CPU.'),
-            bad: L('Open Activity Monitor (right-click the {} icon in the menu bar › Open Activity Monitor), sort by % CPU, quit the app using the most.', 'Mở Activity Monitor (chuột phải icon {} trên thanh menu › Open Activity Monitor), xếp theo % CPU, thoát app đang ngốn nhiều nhất.') },
+            warn: L('Look at the 2-minute chart: a short spike can be ignored. If it stays high, quit the first app in the list below.', 'Nhìn biểu đồ 2 phút: chỉ là một nhịp ngắn thì bỏ qua. Nếu đứng cao liên tục, thoát app đứng đầu danh sách bên dưới.'),
+            bad: L('Quit the first app in the list below, or restart it.', 'Thoát hoặc mở lại app đứng đầu danh sách bên dưới.') },
   },
   load: {
     title: 'Load average', vi: L('CPU queue', 'Hàng chờ CPU'), dir: 'up', warn: 1, bad: 1.5, min: 0, max: 2, unit: L('/ core', '/ nhân'),
@@ -8565,7 +8613,7 @@ const M = {
     get: s => s.pressure ?? null, fmt: v => ({ 1: 'Normal', 2: 'Warning', 4: 'Critical' })[v] || String(v),
     level: v => v >= 4 ? 'bad' : v >= 2 ? 'warn' : 'ok',
     zones: { ok: L('Normal (green)', 'Normal (xanh)'), warn: L('Warning (yellow)', 'Warning (vàng)'), bad: L('Critical (red)', 'Critical (đỏ)') },
-    detail: s => s.memFree != null ? L(`macOS has ≈ ${s.memFree}% of memory available right away`, `macOS còn ≈ ${s.memFree}% bộ nhớ dùng được ngay`) : '',
+    detail: s => s.memFree != null ? L(`macOS can use ≈ ${s.memFree}% right away, counting memory it can take back`, `macOS dùng được ngay ≈ ${s.memFree}%, tính cả phần nó lấy lại được`) : '',
     what: L('macOS\'s own verdict on whether RAM is enough, like the Memory Pressure graph in Activity Monitor. It also counts compressed RAM, swap and how fast they grow, so it is more reliable than the % used.', 'Đánh giá của chính macOS về việc RAM có đủ dùng không, giống biểu đồ Memory Pressure trong Activity Monitor. Nó tính cả RAM nén, swap và tốc độ chúng tăng, nên đáng tin hơn % đã dùng.'),
     why: { ok: L('macOS sees enough RAM for everything that is open, even when the % used is high.', 'macOS thấy RAM đủ cho mọi thứ đang mở, kể cả khi % đã dùng cao.'),
            warn: L('macOS has to compress and push data out to swap often to cope: it still runs, but switching apps may stutter.', 'macOS đang phải nén và đẩy dữ liệu ra swap thường xuyên để xoay xở: vẫn chạy được, nhưng chuyển app có thể khựng.'),
@@ -8593,7 +8641,7 @@ const M = {
             bad: L('Close heavy apps now. If this keeps happening every day, consider a Mac with more RAM.', 'Đóng app nặng ngay. Nếu tình trạng lặp lại hằng ngày, cân nhắc máy nhiều RAM hơn.') },
   },
   swap: {
-    title: 'Swap used', vi: L('RAM spilling onto disk', 'RAM tràn ra ổ cứng'), dir: 'up', warn: 4, bad: 12, min: 0, max: 16, unit: 'GB',
+    title: 'Swap used', vi: L('RAM spilling onto disk', 'RAM tràn ra ổ cứng'), dir: 'up', warn: 8, bad: 16, min: 0, max: 20, unit: 'GB',
     get: s => s.swap ? s.swap.used / 1073741824 : null, fmt: v => nVi(v, 1) + ' GB',
     detail: s => `trong file swap ${fmtG(s.swap.total)}`,
     what: L('When RAM and compression are not enough, macOS moves data out to the disk (swap). An SSD is hundreds of times slower than RAM, so the more swap, the slower the Mac, and the more the disk is written.', 'Khi RAM và phần nén đều không đủ, macOS chuyển dữ liệu ra ổ cứng (swap). Ổ SSD chậm hơn RAM hàng trăm lần, nên swap càng lớn máy càng ì, và ổ bị ghi nhiều hơn.'),
@@ -8748,6 +8796,9 @@ function levelOf(key, s) {
   return m.dir === 'up' ? (v >= m.bad ? 'bad' : v >= m.warn ? 'warn' : 'ok')
                         : (v <= m.bad ? 'bad' : v <= m.warn ? 'warn' : 'ok');
 }
+/* Memory has one verdict on every page: macOS's own (memory pressure). How much is in use says little, since macOS fills
+   memory on purpose. Without that verdict, how much is compressed and swapped stands in. */
+const memLv = s => s.pressure ? levelOf('pressure', s) : worst(s, ['compressed', 'swap'])[1];
 const worst = (s, keys) => keys.map(k => [k, levelOf(k, s)]).filter(([, l]) => l && l !== 'info')
   .reduce((a, b) => RANK[b[1]] > RANK[a[1]] ? b : a, [keys[0], 'ok']);
 
@@ -8894,7 +8945,7 @@ const xel = (tag, attrs = {}, parent) => { const e = document.createElementNS(XN
 const XC = l => l === 'bad' ? 'var(--x-bad)' : l === 'warn' ? 'var(--x-warn)' : 'var(--x-ok)';
 const machineKindOf = s => s.machine?.kind || (s.battery ? 'laptop' : 'mini');
 const KIND_NAME = { laptop: 'MacBook', mini: 'Mac mini', studio: 'Mac Studio', imac: 'iMac', pro: 'Mac Pro' };
-const PART_CARD = { cpu: 'cCpu', ram: 'cRam', swap: 'cRam', ssd: 'cDisk', net: 'cNet', bat: 'cBat' };
+const PART_CARD = { gpu: 'cGpu', cpu: 'cCpu', ram: 'cRam', swap: 'cRam', ssd: 'cDisk', net: 'cNet', bat: 'cBat' };
 
 /* The machine is drawn in its own coordinates (XR_AT); the viewBox of #xr shows just the machine. */
 const XR_AT = 'translate(382 36) scale(.9) translate(-382 -92)';
@@ -9039,7 +9090,7 @@ function xrUpdate(s) {
   const tone = l => l === 'bad' || l === 'warn' ? XC(l) : 'var(--x-a)', edge = l => l === 'bad' || l === 'warn' ? XC(l) : idle;
   const b = s.battery, d = s.disk, n = s.net, w = n?.wifi, off = n?.kind === 'Offline';
   const lv = {
-    ram: levelOf(s.pressure ? 'pressure' : 'swap', s) || 'ok',
+    ram: memLv(s),
     ssd: d ? worst(s, ['disk', 'smart'])[1] : 'ok', net: !n ? 'ok' : off ? 'bad' : w ? worst(s, ['rssi', 'snr', 'link'])[1] : 'ok',
   };
   // the machine
@@ -9098,7 +9149,8 @@ function xmPaint(s) {
         (level == null ? xmChart(hist, max, lim) : `<span class="xm-b"><i style="width:${level}%;background:var(--${['g', 'y', 'h'][lv]})"></i></span>`) };
   };
   const load = (name, v, hist, o) => tile({ name, big: v == null ? '…' : pct(v), lv: v == null ? 0 : xmLevel(v, XM_LOAD), hist, lim: XM_LOAD, ...o });
-  const ram = load('RAM', s.ram.percent, q ? XH.ram : null, { more: [s.swap && `swap ${nVi(s.swap.used / 1073741824, s.swap.used >= 10737418240 ? 0 : 1)} GB`], card: 'cRam', ...(q ? {} : { level: Math.min(s.ram.percent, 100) }) });
+  const ml = { warn: 1, bad: 2 }[memLv(s)] || 0;   // the colour is macOS's verdict, the same as on the card below
+  const ram = load('RAM', s.ram.percent, q ? XH.ram : null, { lv: ml, lim: null, note: ml ? LV[memLv(s)] : '', tip: s.pressure ? L(`macOS rates memory: ${LV[memLv(s)].toLowerCase()}`, `macOS đánh giá bộ nhớ: ${LV[memLv(s)].toLowerCase()}`) : '', more: [s.swap && `swap ${nVi(s.swap.used / 1073741824, s.swap.used >= 10737418240 ? 0 : 1)} GB`], card: 'cRam', ...(q ? {} : { level: Math.min(s.ram.percent, 100) }) });
   const fan = Math.max(0, ...(q?.fans || [])), watt = (k, v) => v != null && `${k} ${xrW(v)}`, io = d?.readHist?.map((v, i) => v + (d.writeHist?.[i] || 0));
   const mac = [split ? `${q.pCores.length}P + ${q.eCores.length}E` : L(`${s.cores} cores`, `${s.cores} nhân`), Math.round(s.ram.total / 1073741824) + ' GB', d && `SSD ${fmtB(d.total)}`, s.os, s.uptime && L('up ', 'đã chạy ') + upFor(s.uptime)];
   $('#xm').innerHTML = `<b>${esc(s.chip || '')}</b> · ${esc(mac.filter(Boolean).join(' · '))}`;
@@ -9107,7 +9159,7 @@ function xmPaint(s) {
   xmPut(left, [
     ...(split ? [load('E-CPU', XH.e?.at(-1), XH.e, { more: [clock(q.eMHz)], card: 'cCpu' }), load('P-CPU', XH.p?.at(-1), XH.p, { heat: q.chipC, more: [clock(q.pMHz)], card: 'cCpu' })]
       : [load('CPU', s.cpu.total, s.cpu.history, { heat: q?.chipC, card: 'cCpu' })]),
-    q && load('GPU', q.gpu, XH.gpu, { heat: q.gpuC, more: [clock(q.gpuMHz)] }),
+    q && load('GPU', q.gpu, XH.gpu, { heat: q.gpuC, more: [clock(q.gpuMHz)], card: 'cGpu' }),
     q && tile({ name: L('Power', 'Điện'), big: q.watts == null ? '–' : xrW(q.watts), more: [q.fans?.length && (fan < 1 ? L('fans off', 'quạt nghỉ') : `${nInt(fan)} rpm`)], hist: XH.w, max: top(XH.w, 20),
       tip: [watt('CPU', q.cpuW), watt('GPU', q.gpuW), watt('ANE', q.aneW)].filter(Boolean).join(' · ') }),
     !q && ram].filter(Boolean));
@@ -9208,7 +9260,9 @@ function expirePublicIP(s) {
 }
 
 window.setStats = s => {
+  const was = SYS.last && memLv(SYS.last);
   SYS.last = s; expirePublicIP(s);
+  if (HEALTH && was !== memLv(s) && document.body.dataset.tab === 'health') healthPaint(HEALTH);   // the two pages never disagree on memory
   $('#ngSys').hidden = false;
   // Which Mac, and how long it has been on. Cores and memory are in the drawing; the full list is the tooltip.
   const mac = s.machine?.name || s.host, inch = mac.match(/(\d+)-inch/)?.[1], up = s.uptime && upFor(s.uptime);
@@ -9228,8 +9282,17 @@ window.setStats = s => {
   const hl = levelOf('chipt', s), ht = cpu.querySelector('[data-heat]'); ht.hidden = !hl;
   if (hl) ht.innerHTML = `<span class="dot ${hl}" title="${LV[hl]}"></span>${L('Temperature', 'Nhiệt độ')} ${M.chipt.fmt(s.sensors.chipC)}${qm}`;
 
+  // GPU
+  const g = $('#cGpu'), gs = s.sensors;
+  if (gs) {
+    g.querySelector('[data-big]').textContent = gs.gpu == null ? '…' : pct(gs.gpu);
+    spark(g.querySelector('.spark'), [[gs.hist?.gpu || [], 'var(--acc)']], 100);
+    g.querySelector('[data-note]').textContent = [gs.gpuC && L(`Temperature ${Math.round(gs.gpuC)} °C`, `Nhiệt độ ${Math.round(gs.gpuC)} °C`), gs.gpuMHz && xrGHz(gs.gpuMHz), gs.gpuW != null && xrW(gs.gpuW)].filter(Boolean).join(' · ');
+  }
+
   // Memory
-  const ram = $('#cRam'), [ramK, ramL] = s.pressure ? ['pressure', levelOf('pressure', s)] : worst(s, ['compressed', 'swap']), cpL = levelOf('compressed', s), swL = levelOf('swap', s);
+  const ram = $('#cRam'), [ramK, ramL] = s.pressure ? ['pressure', memLv(s)] : worst(s, ['compressed', 'swap']), cpL = levelOf('compressed', s), swL = levelOf('swap', s);
+  const why = l => ramL === 'ok' ? '' : `<span class="dot ${l}" title="${LV[l]}"></span>`;   // the parts explain the verdict; they do not raise one of their own
   const names = [L('Apps', 'Ứng dụng'), L('Wired', 'Khoá cứng'), L('Compressed', 'Nén'), 'Cache'], cols = ['var(--k)', 'var(--wired)', 'var(--m)', 'var(--s)'];
   ram.dataset.lv = ramL; pill(ram.querySelector('[data-pill]'), ramL, ramK);
   ram.querySelector('[data-big]').textContent = pct(s.ram.percent);
@@ -9237,9 +9300,9 @@ window.setStats = s => {
     (s.pressure ? ` · <button class="mx" data-m="pressure"><span class="dot ${ramL}" title="${LV[ramL]}"></span>${L('Pressure', 'Áp lực')}: ${M.pressure.fmt(s.pressure)}${qm}</button>` : '');
   meter(ram.querySelector('.meter'), s.ram.segments.map((v, i) => [v, cols[i], names[i]]));
   ram.querySelector('.legend').innerHTML = names.map((n, i) => i === 2
-    ? `<button class="mx" data-m="compressed"><i style="background:${cols[i]}"></i>${n}<span class="dot ${cpL}" title="${LV[cpL]}"></span><b>${fmtG(s.ram.parts[i])}</b></button>`
+    ? `<button class="mx" data-m="compressed"><i style="background:${cols[i]}"></i>${n}${why(cpL)}<b>${fmtG(s.ram.parts[i])}</b></button>`
     : `<span><i style="background:${cols[i]}"></i>${n}<b>${fmtG(s.ram.parts[i])}</b></span>`).join('') +
-    (s.swap ? `<button class="mx" data-m="swap"><i style="background:var(--faint)"></i>Swap<span class="dot ${swL}" title="${LV[swL]}"></span><b>${fmtG(s.swap.used)}</b></button>` : '');
+    (s.swap ? `<button class="mx" data-m="swap"><i style="background:var(--faint)"></i>Swap${why(swL)}<b>${fmtG(s.swap.used)}</b></button>` : '');
 
   // Network
   const n = s.net, net = $('#cNet');
@@ -9456,10 +9519,24 @@ devOut.addEventListener('click', e => { const b = e.target.closest('[data-i]'); 
 /* ================= command palette (⌘K) =================
    One box for everything: type a command ("uuid 5", "sha256 abc", "now") or paste a value (timestamp, JWT, JSON, cron,
    curl…) and the answer shows as you type; ↩ copies it or opens the tool. Pages are listed too, so it doubles as search. */
-const PAL = { items: [], act: 0, back: null };
+const PAL = { items: [], act: 0, back: null, ports: false };
 const palEl = $('#pal'), palQ = $('#palQ'), palList = $('#palList');
 const palCopy = (title, value, icon = 'i-copy', label) => ({ title, sub: value, icon, key: L('Copy', 'Chép'), run: () => copy(value, label || title) });
-const palGo = (title, sub, icon, fn) => ({ title, sub, icon, key: L('Open', 'Mở'), run: fn });
+const palGo = (title, sub, icon, fn, words) => ({ title, sub, icon, key: L('Open', 'Mở'), run: fn, words: words || [title, sub] });
+/* Pages answer to their English and Vietnamese names, with or without marks, whatever language the page is in, and to
+   a few words people use for what is on them. */
+const VI_EN = Object.fromEntries(Object.entries(VI_STATIC).map(([en, vi]) => [vi, en]));
+const PAL_ALSO = { sys: 'cpu gpu ram memory bộ nhớ nhiệt độ temperature mạng network wifi máy chậm slow', ports: 'port ports cổng localhost tunnel', health: 'battery pin ssd swap disk ổ cứng', clip: 'clipboard lịch sử chép copy',
+  vault: 'password secret mật khẩu', ts: 'timestamp date ngày giờ', nowsess: 'claude session phiên', menubar: 'menubar icon biểu tượng', keys: 'hotkey keyboard bàn phím', theme: 'dark light tối sáng', work: 'remote từ xa', now: 'quota claude' };
+const PAL_GRP = { dev: 'Dev developer tools công cụ', ai: 'AI', sys: 'Mac Máy', clip: 'Clip Kho clipboard', me: 'Personal Cá nhân', set: 'Settings Cài đặt' };
+const palBoth = t => [t, VI_STATIC[t], VI_EN[t]].filter(Boolean).join(' ');
+/* −1: the one word people use for the page (PAL_ALSO) · 0: every word starts a word of the name · 1: of anything said about it · 2: is somewhere inside · none: no match. */
+function palRank(x, words) {
+  const starts = (t, w) => (' ' + t).includes(' ' + w), name = x.f0 ??= fold(x.words[0]).replace(/[^\p{L}\p{N}]+/gu, ' '), all = x.f1 ??= fold(x.words.join(' ')).replace(/[^\p{L}\p{N}]+/gu, ' ');
+  if (!words.length) return 0;
+  if (words.length === 1 && x.words[2] && fold(x.words[2]).split(' ').includes(words[0])) return -1;
+  return words.every(w => starts(name, w)) ? 0 : words.every(w => starts(all, w)) ? 1 : words.every(w => all.includes(w)) ? 2 : null;
+}
 function palOpenTool(tab, input, value, fn) {
   goTab(tab);
   if (input) { const el = $(input); showGroupOf(el); const fold = el.closest('details'); if (fold) fold.open = true; if (value != null) { el.value = value; fn?.() } setTimeout(() => el.focus(), 50) }
@@ -9472,23 +9549,23 @@ function palTools() {
     const t = a.dataset.tab, g = a.dataset.g;
     if (!grpHere(g) || (t === 'habitweek' && themeId() === 'smoke')) continue;
     const sec0 = a.dataset.sec, title = [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim(), icon = a.querySelector('use')?.getAttribute('href')?.slice(1);
-    list.push(palGo(title, GRP_HEAD[g][0], icon, () => { if (sec0) setSec = sec0; goTab(t) }));
+    list.push(palGo(title, GRP_HEAD[g][0], icon, () => { if (sec0) setSec = sec0; goTab(t) }, [palBoth(title), PAL_GRP[g], PAL_ALSO[sec0 || t] || '']));
     if (sec0) continue;
     const page = document.getElementById(t);
     for (const sec of page?.querySelectorAll('.cards > .tool[data-glabel]') || []) {
       const ic = sec.dataset.gicon || sec.querySelector('h2 use')?.getAttribute('href')?.slice(1);
-      list.push(palGo(sec.dataset.glabel, title, ic, () => { goTab(t); setGroup(t, sec.dataset.group) }));
+      list.push(palGo(sec.dataset.glabel, title, ic, () => { goTab(t); setGroup(t, sec.dataset.group) }, [palBoth(sec.dataset.glabel), palBoth(title)]));
     }
   }
   if (appCtl()) {
     const general = L('General', 'Chung');
-    list.push(palGo(L('Permissions: what Dev Buddy may do', 'Quyền: Dev Buddy được làm gì'), general, 'i-lock', () => { setSec = 'perm'; goTab('set') }),
-      palGo(L('Notifications and startup', 'Thông báo và khởi động'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }),
-      palGo(L('Floating buddy (experimental)', 'Nhân vật nổi (thử nghiệm)'), L('Settings', 'Cài đặt'), 'i-star', () => { setSec = 'lab'; goTab('set') }),
-      palGo(L('Work mode: Normal, Remote or Custom', 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh'), L('Settings', 'Cài đặt'), 'i-mac', () => { setSec = 'work'; goTab('set') }),
-      palGo(L('About Dev Buddy: what it put on this Mac', 'Giới thiệu Dev Buddy: đã cài gì lên máy'), L('Settings', 'Cài đặt'), 'i-info', () => { setSec = 'about'; goTab('set') }),
-      palGo(L('Quit Dev Buddy', 'Thoát Dev Buddy'), general, 'i-x', () => appSend({ quit: true })),
-      palGo(L('Turn off completely…', 'Tắt hẳn…'), general, 'i-x', () => { setSec = 'app'; goTab('set'); appAskOff() }));
+    list.push(palGo(L('Permissions: what Dev Buddy may do', 'Quyền: Dev Buddy được làm gì'), general, 'i-lock', () => { setSec = 'perm'; goTab('set') }, ['Permissions: what Dev Buddy may do' + ' ' + 'Quyền: Dev Buddy được làm gì', 'Settings Cài đặt']),
+      palGo(L('Notifications and startup', 'Thông báo và khởi động'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }, ['Notifications and startup' + ' ' + 'Thông báo và khởi động', 'Settings Cài đặt']),
+      palGo(L('Floating buddy (experimental)', 'Nhân vật nổi (thử nghiệm)'), L('Settings', 'Cài đặt'), 'i-star', () => { setSec = 'lab'; goTab('set') }, ['Floating buddy (experimental)' + ' ' + 'Nhân vật nổi (thử nghiệm)', 'Settings Cài đặt']),
+      palGo(L('Work mode: Normal, Remote or Custom', 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh'), L('Settings', 'Cài đặt'), 'i-mac', () => { setSec = 'work'; goTab('set') }, ['Work mode: Normal, Remote or Custom' + ' ' + 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh', 'Settings Cài đặt']),
+      palGo(L('About Dev Buddy: what it put on this Mac', 'Giới thiệu Dev Buddy: đã cài gì lên máy'), L('Settings', 'Cài đặt'), 'i-info', () => { setSec = 'about'; goTab('set') }, ['About Dev Buddy: what it put on this Mac' + ' ' + 'Giới thiệu Dev Buddy: đã cài gì lên máy', 'Settings Cài đặt']),
+      palGo(L('Quit Dev Buddy', 'Thoát Dev Buddy'), general, 'i-x', () => appSend({ quit: true }), ['Quit Dev Buddy' + ' ' + 'Thoát Dev Buddy', 'Settings Cài đặt']),
+      palGo(L('Turn off completely…', 'Tắt hẳn…'), general, 'i-x', () => { setSec = 'app'; goTab('set'); appAskOff() }, ['Turn off completely…' + ' ' + 'Tắt hẳn…', 'Settings Cài đặt']));
   }
   return list;
 }
@@ -9503,6 +9580,12 @@ function palAnswers(q) {
     r.push(palCopy(L('Unix time now', 'Giờ Unix bây giờ'), String(Math.floor(n / 1000)), 'i-clock'), palCopy(L('New UUID v4', 'UUID v4 mới'), uuid('4'), 'i-id'),
       palCopy(L('32-character secret', 'Chuỗi bí mật 32 ký tự'), secret(32, 'b64'), 'i-key'));
     return r;
+  }
+  // A small number is a port far more often than a second of 1970.
+  if (portsBridge() && (m = lo.match(/^(?:(?:port|cổng|cong|localhost|127\.0\.0\.1)\s*:?\s*|:)?(\d{1,5})$/)) && +m[1] > 0 && +m[1] < 65536) {
+    const n = +m[1], at = portsRows.filter(x => x.port === n), fresh = PAL.ports || palEl.hidden;
+    at.slice(0, 3).forEach(x => r.push(palGo(L(`Port ${n}: ${x.owner || x.name}`, `Cổng ${n}: ${x.owner || x.name}`), [x.name, x.cwd && x.cwd !== '/' ? home(x.cwd) : '', x.local ? '' : L('open to the network', 'mở ra mạng')].filter(Boolean).join(' · '), 'i-link', () => palPort(n))));
+    if (!at.length && !palEl.hidden) r.push({ title: fresh ? L(`Port ${n} looks free`, `Cổng ${n} đang trống`) : L(`Port ${n}: looking…`, `Cổng ${n}: đang xem…`), sub: fresh ? L('none of your programs holds it', 'không chương trình nào của bạn đang giữ') : '', icon: 'i-link', key: '', run: () => {} });
   }
   if (/^(now|bây giờ|bay gio)$/.test(lo)) { const n = Date.now(); r.push(palCopy(L('Unix seconds', 'Unix giây'), String(Math.floor(n / 1000)), 'i-clock'), palCopy(L('Unix milliseconds', 'Unix mili-giây'), String(n), 'i-clock'), palCopy('ISO 8601', new Date(n).toISOString(), 'i-clock'), palCopy(L('Your time', 'Giờ của bạn'), `${fmt(n)} ${off(n)}`, 'i-clock')) }
   if ((m = lo.match(/^uuid(?:\s+(v?7))?(?:\s+(\d{1,2}))?(?:\s+(v?7))?$/))) {
@@ -9545,7 +9628,8 @@ function palAnswers(q) {
       r.push({ title: cronSay(fs), sub: nx ? L(`next: ${fmt(nx)} (${rel(nx)})`, `lần tới: ${fmt(nx)} (${rel(nx)})`) : '', icon: 'i-repeat', key: 'Mở', run: () => palOpenTool('ts', '#cronIn', t, cron) });
     } catch {}
   } else {
-    const p = parseTs(t);
+    // Under nine digits is before 1973: nobody pastes that as a time. The Time page still reads it.
+    const p = /^-?\d{1,8}(\.\d+)?$/.test(t) ? null : parseTs(t);
     if (p) {
       const isNum = /^-?\d/.test(t) && /^[\d.\-]+$/.test(t);
       if (isNum || /ObjectId|^[0-9a-f]{24}$/i.test(t)) r.push(palCopy(L('Your time', 'Giờ của bạn'), `${fms(p.ms)} ${off(p.ms)}`, 'i-clock'), palCopy('UTC', fms(p.ms, 'UTC'), 'i-clock'), palCopy('ISO 8601', new Date(p.ms).toISOString(), 'i-clock'));
@@ -9566,10 +9650,12 @@ function palVault(q) {
     .map(e => ({ title: e.name, sub: [e.kinds.map(k => (VAULT_KIND[k] || VAULT_KIND.other)[0]).join(', '), e.note].filter(Boolean).join(' · '),
       icon: (VAULT_KIND[e.kinds[0]] || VAULT_KIND.other)[1], key: L('Copy', 'Chép'), run: () => vaultSend({ copy: e.name }) }));
 }
+/* The ports page, narrowed to one port. */
+function palPort(n) { goTab('ports'); poFilter = 'all'; poText = String(n); $('#poFind').value = poText; portsPaint() }
 function palRender() {
   const q = palQ.value, f = fold(q.trim());
   const ans = palAnswers(q), vault = palVault(q);
-  const tools = palTools().filter(x => !f || fold(x.title + ' ' + x.sub).includes(f));
+  const words = f.split(/[^\p{L}\p{N}]+/u).filter(Boolean), tools = (f && !words.length ? [] : palTools()).map(x => [palRank(x, words), x]).filter(([k]) => k != null).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
   PAL.items = [...ans, ...vault, ...tools.slice(0, q.trim() ? 8 : 60)];
   PAL.act = 0;
   let html = '', i = 0;
@@ -9595,6 +9681,9 @@ function palOpen() {
   // Vault names for palVault: fetched fresh each time, so an entry added a moment ago is found.
   PAL.vault = [];
   if (vaultBridge()) vaultBridge().postMessage('list').then(v => { PAL.vault = v || []; if (!palEl.hidden && palQ.value.trim()) palRender() }).catch(() => {});
+  // The ports too: a number typed here is looked up among what is open now.
+  PAL.ports = false;
+  if (portsBridge()) portsLoad().then(() => { PAL.ports = true; if (!palEl.hidden && /\d/.test(palQ.value)) palRender() });
   // The NOW view is a native web view drawn over the page: hide it while the palette is open, or it covers the list.
   PAL.now = nowLive || nowBusy; if (PAL.now) nowSleep();
   palEl.hidden = false; $('#palBack').hidden = false;
@@ -10932,12 +11021,12 @@ const HOME = {
     if (!a?.live) return hmNum('–', '', HOME_AI_OFF());
     const n = a.awake | 0, wait = a.waiting | 0;
     return hmNum(n, L('awake', 'đang thức'), wait ? L(`${wait} waiting for you`, `${wait} phiên chờ bạn`) : L('none waiting for you', 'không phiên nào chờ bạn'), { side: wait ? L(`! ${wait} waiting`, `! ${wait} chờ`) : '', sl: 'warn', pic: n ? HM_PIC.sess(hmW(size), n, wait) : '' }) } },
-  cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load'], s => { const t = s.sensors?.chipC, lv = levelOf('chipt', s) || 'ok', n = L(`${s.cores} cores`, `${s.cores} nhân`);
+  cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', card: 'cCpu', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load'], s => { const t = s.sensors?.chipC, lv = levelOf('chipt', s) || 'ok', n = L(`${s.cores} cores`, `${s.cores} nhân`);
     return [Math.round(s.cpu.total), '%', t == null ? n : `${n}, ${Math.round(t)}°C`, { side: t == null ? n : '', temp: t == null ? '' : `${hmMark(lv)}${Math.round(t)}°`, sl: lv, pic: xmChart(s.cpu.history, 100, [M.cpu.warn, M.cpu.bad]), wide: true }] }) },
-  ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: size => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), (s, lv) => { const g = `${nVi(s.ram.used / 1073741824, 1)} / ${nVi(s.ram.total / 1073741824)} GB`; return [Math.round(s.ram.percent), '%', g, { side: g.replace(' / ', '/'), pic: HM_PIC.ram(hmW(size), s.ram.percent, lv) }] }) },
+  ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', card: 'cRam', here: () => grpHere('sys'), html: size => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), (s, lv) => { const g = `${nVi(s.ram.used / 1073741824, 1)} / ${nVi(s.ram.total / 1073741824)} GB`; return [Math.round(s.ram.percent), '%', g, { side: g.replace(' / ', '/'), pic: HM_PIC.ram(hmW(size), s.ram.percent, lv) }] }) },
   buddy: { name: () => 'Dev Buddy', icon: 'i-buddy', sizes: 'swb', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnBuddy() : cnSmall(size) },
   ai: { name: () => L('AI spend', 'Tiền AI'), icon: 'i-receipt', sizes: 'sb', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnAi() : cnAiSmall() },
-  gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; if (q?.gpu == null) return hmWait();
+  gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', card: 'cGpu', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; if (q?.gpu == null) return hmWait();
     const f = q.gpuMHz ? xrGHz(q.gpuMHz) : '', t = q.gpuC ? `${Math.round(q.gpuC)}°C` : ''; return hmNum(Math.round(q.gpu), '%', [f, t].filter(Boolean).join(' · '), { side: f, temp: q.gpuC ? `${Math.round(q.gpuC)}°` : '', pic: xmChart(q.hist?.gpu, 100), wide: true }) } },
   heat: { name: () => L('Heat', 'Nhiệt'), icon: 'i-pulse', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: size => { const q = SYS.last?.sensors; if (q?.chipC == null) return hmWait();
     const fans = q.fans?.length ? q.fans.some(f => f >= 1) ? L(`fans ${nInt(Math.max(...q.fans))}`, `quạt ${nInt(Math.max(...q.fans))}`) : L('fans resting', 'quạt nghỉ') : '', lv = levelOf('chipt', SYS.last), side = [q.watts && xrW(q.watts), size === 'w' && fans].filter(Boolean).join(' · ');
@@ -10961,7 +11050,7 @@ const HOME = {
     return al.length ? hmNum(al.length, L('to look at', 'cần chú ý'), al.map(a => a.title).join(' · '), { lv, pic }) : hmNum(L('Good', 'Ổn'), '', L('all within limits', 'mọi chỉ số trong ngưỡng'), { pic }) } },
   ports: { name: () => L('Open ports', 'Cổng mở'), icon: 'i-link', sizes: 'sw', go: 'ports', here: () => !!portsBridge(), html: size => {
     if (!homePorts) return hmWait();
-    const n = portsRows.filter(r => r.dev || r.level !== 'keep').length, look = portsRows.filter(r => r.level !== 'keep').length;
+    const n = portsRows.length, look = portsRows.filter(r => r.level !== 'keep').length;
     return hmNum(n, L(plural(n, 'port'), 'cổng'), look ? L(`${look} to review`, `${look} cổng nên xem lại`) : L('nothing to review', 'không có gì cần xem lại'), { side: look ? L(`! ${look} check`, `! ${look} xem lại`) : '', sl: 'warn', pic: n ? HM_PIC.ports(hmW(size), n, look) : '' }) } },
   paste: { name: () => L('Paste and read', 'Dán để đọc'), icon: 'i-paste', sizes: 'w', go: 'dev', here: () => true, html: () =>
     `<div class="hm-paste"><input class="inp" id="hmPaste" autocomplete="off" spellcheck="false" aria-label="${esc(L('Paste a value to read', 'Dán giá trị cần đọc'))}" placeholder="${esc(L('e.g. 1731200000, JSON, JWT, cURL', 'VD: 1731200000, JSON, JWT, cURL'))}"></div>` },
@@ -11001,7 +11090,7 @@ function homeBuild() {
     const head = hmIcon(w.icon) + `<span>${esc(name)}</span>`;
     const act = (a, icon, label, off) => `<button type="button" data-hm-act="${a}" aria-label="${esc(label + ': ' + name)}" title="${esc(label)}"${off ? ' disabled' : ''}>${icon}</button>`;
     return `<section class="hm-t" data-w="${id}" data-size="${size}" aria-label="${esc(name)}"${homeEdit ? ' draggable="true"' : ''}>`
-      + ((w.go || w.open) && !homeEdit ? `<button type="button" class="hm-h" ${w.open ? `data-cn-open="${id}" aria-haspopup="dialog"` : `data-hm-go="${w.go}"`}>${head}</button>` : `<div class="hm-h">${head}</div>`)
+      + ((w.go || w.open) && !homeEdit ? `<button type="button" class="hm-h" ${w.open ? `data-cn-open="${id}" aria-haspopup="dialog"` : `data-hm-go="${w.go}"${w.card ? ` data-hm-card="${w.card}"` : ''}`}>${head}</button>` : `<div class="hm-h">${head}</div>`)
       + `<div class="hm-b"${homeEdit ? ' inert' : ''}></div>`
       + (homeEdit ? `<div class="hm-act">${act('prev', '←', L('Move earlier', 'Dời lên trước'), !i)}${act('next', '→', L('Move later', 'Dời ra sau'), i === shown.length - 1)}`
         + (w.sizes.length > 1 ? `<button type="button" data-hm-act="size" class="sz" aria-label="${esc(L(`Size of ${name}: ${HOME_SIZE[size]()}. Change to ${HOME_SIZE[next]()}`, `Cỡ ô ${name}: ${HOME_SIZE[size]()}. Đổi sang ${HOME_SIZE[next]()}`))}">${esc(HOME_SIZE[size]())}</button>` : '')
@@ -11085,7 +11174,7 @@ $('#homeGrid').addEventListener('click', e => {
   const c = q('clip'); if (c) { const t = clipText(c.dataset.hmClip); if (t != null) { clipSend({ copy: t }); toast(L('Copied', 'Đã chép')) } return }
   const cn = e.target.closest('[data-cn]'); if (cn) return void cnAct(cn.dataset.cn);
   const o = e.target.closest('[data-cn-open]'); if (o) return cnShow(o.dataset.cnOpen);
-  const go = q('go'); if (go) goTab(go.dataset.hmGo);
+  const go = q('go'); if (go) { goTab(go.dataset.hmGo); if (go.dataset.hmCard && SYS.last && SYS.card !== go.dataset.hmCard) showCard(go.dataset.hmCard) }
 });
 const hmRead = v => { if (!v.trim()) return; $('#hmPaste').value = ''; goTab('dev'); devIn.value = v; devIn.dispatchEvent(new Event('input', { bubbles: true })); devIn.focus() };
 $('#homeGrid').addEventListener('paste', e => { if (e.target.id !== 'hmPaste') return; const t = e.clipboardData.getData('text'); setTimeout(() => hmRead(t)) });   // the whole text: a one-line field drops line breaks

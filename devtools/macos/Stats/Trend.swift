@@ -10,6 +10,12 @@ enum Level: Equatable {
     static func of(_ percent: Double) -> Level {
         percent >= hotPercent ? .hot : percent >= warmPercent ? .warm : .normal
     }
+    /// Memory is judged by macOS, not by how much is in use: it fills memory on purpose, so 80% is an ordinary day.
+    /// 1 normal, 2 warning, 4 critical; nil when macOS does not say.
+    static func of(pressure: Int?) -> Level {
+        guard let p = pressure else { return .normal }
+        return p >= 4 ? .hot : p >= 2 ? .warm : .normal
+    }
 }
 
 /// Fixed-size history of percentages (oldest first), for the CPU sparkline.
