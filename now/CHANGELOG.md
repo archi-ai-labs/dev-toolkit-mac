@@ -11,9 +11,11 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- AI overview: each quota bar has a red line where its cycle is now, as in the menu bar.
 - **AI port: oMLX beside Ollama.** Call a model as `omlx/<name>`. The port is read from `~/.omlx/settings.json`, else
   `8000`; an address in `ai.json` wins. `local/<name>` still means Ollama.
 - `GET /api/ai/live` names the models that cannot chat (`silent`), so the page does not offer them.
+- `GET /api/badge`: `quota.week.projected`, the percent of the week used at the reset at the current pace.
 
 ## [1.3.0] — 2026-09-20
 

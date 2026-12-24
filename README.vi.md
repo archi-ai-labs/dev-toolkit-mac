@@ -125,6 +125,12 @@ git clone https://github.com/archi-ai-labs/dev-toolkit-mac.git ~/Projects/dev-to
 
 Muốn tạo bản tải về thì chạy [`devtools/macos/package.sh`](devtools/macos/package.sh). Nó ghi file zip và checksum vào `build/`, rồi in lệnh phát hành.
 
+Trước khi phát hành, đo CPU của app lúc chỉ chạy nền, bảng đang đóng: lấy số sau trừ số trước, chia cho 120 giây. Mục tiêu là dưới 1% một nhân; quá 2% thì tìm nguyên nhân trước đã. Để so sánh, bản 1.30.20 trên M1 Max tốn 1,0% khi không ai dùng máy và 1,7% khi đang dùng.
+
+```bash
+P=$(pgrep -f "Dev Buddy.app/Contents/MacOS/DevTools"); ps -o time= -p $P; sleep 120; ps -o time= -p $P
+```
+
 Chạy lại `build.sh` sau mỗi lần sửa mã Swift, `devtools/index.html` hay `now/public/styles.css`. Server NOW đọc file của nó trực tiếp; chỉ cần khởi động lại khi sửa `now/src`:
 
 ```bash

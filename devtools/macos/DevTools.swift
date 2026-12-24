@@ -358,10 +358,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var sensorsNow: SensorReading?, sensorsAt = -Double.infinity
     var sensorHist: [String: [Double]] = [:], sensorHistAt = -Double.infinity   // the last 60 of each, for the charts
 
-    func sampleSensors() {
+    func sampleSensors(watched: Bool = true) {
         sensorQueue.async { [weak self] in
             guard let self else { return }
-            let r = self.sensors.read()
+            let r = self.sensors.read(watched: watched)
             DispatchQueue.main.async {
                 let now = ProcessInfo.processInfo.systemUptime
                 self.sensorsNow = r; self.sensorsAt = now
@@ -383,6 +383,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var net: NetInfo?
     var disk: DiskInfo?
     var smart: String?
+    var netAt = -Double.infinity, diskAt = -Double.infinity
+    var barShown: StatusImage.Shown?, barShownAt = -Double.infinity
     var lastSampleTime: TimeInterval = 0
     var lastNetBytes: (iface: String, rx: UInt64, tx: UInt64)?
     var lastDiskBytes: (read: UInt64, written: UInt64)?
@@ -412,6 +414,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         // Replace navigator.clipboard with a native bridge (file:// pages have limited clipboard access in WebKit).
         ucc = WKUserContentController()
         ucc.addScriptMessageHandler(clip, contentWorld: .page, name: "clip")
+        HealthStore.refreshLive()
+        HealthBridge.onLimits = { [weak self] in self?.takeLimits() }
         langBridge.onPick = { [weak self] in self?.setLanguage($0) }
         ucc.add(langBridge, name: "lang")
         cfgBridge.onMessage = { [weak self] in self?.handleCfg($0) ?? ["ok": false] }
@@ -442,6 +446,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onBuddyItems = { [weak self] in self?.buddy.set(infoItems: $0) }
         appBridge.onBuddyWait = { [weak self] in self?.buddy.set(infoWait: $0) }
         appBridge.onBuddyStyle = { [weak self] in self?.buddy.set(infoStyle: $0) }
+        appBridge.onBuddyDraw = { [weak self] in self?.buddy.set(infoDraw: $0) }
         appBridge.onBuddySize = { [weak self] in self?.buddy.set(size: $0) }
         appBridge.onBuddyMind = { [weak self] in self?.buddy.set(mind: $0) }
         appBridge.onBuddyNews = { [weak self] in self?.buddy.set(news: $0) }
@@ -1176,10 +1181,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// Fresh network/disk reading before the panel or the menu shows it, when the last one is older than a tick.
     func sampleNetAndDiskIfStale() {
-        if ProcessInfo.processInfo.systemUptime - lastSampleTime > statsInterval { sampleNetAndDisk() }
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - lastSampleTime > statsInterval { sampleNetAndDisk(watched: true) } else if now - netAt > statsInterval { readNet(now) }
+    }
+
+    /// Health › Limits changed, on the page or by hand in the file: every colour follows at once, on the page too.
+    func takeLimits() {
+        guard HealthStore.refreshLive() else { return }
+        updateStatusImage()
+        dashboard.needsDisplay = true
+        buddy.company?.limitsChanged()
+        feedBuddy()
+        guard loaded, let json = jsLiteral([HealthBridge.json(HealthStore.loadThresholds())]) else { return }
+        web.evaluateJavaScript("window.hlShare && hlShare(\(json)[0])")
     }
 
     func refreshStats() {
+        takeLimits()
         if let now = Sampler.cpuTicks() {
             if let last = lastTicks, let usage = CPUUsage.between(last, now) {
                 cpu = usage
@@ -1192,13 +1210,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         dashboard.cpu = cpu
         dashboard.cpuHistory = cpuHistory.values
         dashboard.memory = memory
-        sampleSensors()
+        sampleSensors(watched: numbersShown)
         updateStatusImage()
         feedBuddy()
         if popover.isShown { pushStatsToPage() }
     }
 
-    func sampleNetAndDisk() {
+    /// The panel is open, or the right-click menu with its dashboard.
+    var numbersShown: Bool { popover.isShown || dashboard.window?.isVisible == true }
+
+    /// Wi-Fi, addresses and DNS.
+    private func readNet(_ now: TimeInterval) { net = SystemSampler.net(); netAt = now }
+
+    /// `watched`: the panel or the menu shows it. Otherwise only the speeds are read each time; the rest is slow to read and
+    /// hardly changes, so it waits a minute, or until the Mac moves to another network.
+    func sampleNetAndDisk(watched: Bool? = nil) {
+        let watched = watched ?? numbersShown
         let now = ProcessInfo.processInfo.systemUptime
         let dt = lastSampleTime > 0 ? now - lastSampleTime : 0
         lastSampleTime = now
@@ -1209,9 +1236,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             lastCoreTicks = t
         }
 
-        let n = SystemSampler.net()
-        net = n
-        if let iface = n.primary, let b = SystemSampler.netBytes(iface: iface) {
+        if watched || net == nil || now - netAt >= 60 || SystemSampler.primary() != net?.primary { readNet(now) }
+        if let iface = net?.primary, let b = SystemSampler.netBytes(iface: iface) {
             if let last = lastNetBytes, last.iface == iface, dt > 0 {
                 rxRate = Rate.perSecond(from: last.rx, to: b.rx, seconds: dt)
                 txRate = Rate.perSecond(from: last.tx, to: b.tx, seconds: dt)
@@ -1220,7 +1246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             lastNetBytes = (iface, b.rx, b.tx)
         } else { rxRate = 0; txRate = 0; lastNetBytes = nil }
 
-        disk = SystemSampler.disk()
+        if disk == nil || now - diskAt >= (watched ? 10 : 60) { disk = SystemSampler.disk(); diskAt = now }
         if let b = SystemSampler.diskBytes() {
             if let last = lastDiskBytes, dt > 0 {
                 readRate = Rate.perSecond(from: last.read, to: b.read, seconds: dt)
@@ -1333,11 +1359,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func updateStatusImage() {
         let cpuText = cpu.map { Fmt.percent($0.total) } ?? "–"
         let ramText = memory.map { Fmt.percent($0.usedPercent) } ?? "–"
-        let r = barReading, image = StatusImage.make(barLook, r, face: barPortrait())
+        var r = barReading
+        let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label, look = BuddySettings.look
+        // Drawn again only when it would look different; and once a minute whatever happens, in case macOS changed around it.
+        let shown = StatusImage.Shown(barLook, r, more: [look.character.rawValue, "\(look.tint)", openKey, "\(Lang.current)"]), now = ProcessInfo.processInfo.systemUptime
+        if shown == barShown, now - barShownAt < 60 { return }
+        barShown = shown; barShownAt = now
+        (r.cpu, r.ram) = (shown.cpu, shown.ram)
+        let image = StatusImage.make(barLook, r, face: barPortrait())
         let quota = barLook.has(.claude) ? r.badge : nil
         item.length = image.size.width + 6
         item.button?.image = image
-        let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
         item.button?.toolTip = "Dev Buddy  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "") + StatusImage.words(barLook, r).map { "\n\($0)" }.joined()
     }
 
@@ -1357,20 +1389,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         return barFace?.image
     }
 
-    /// Personal › Menu bar: takes the change (`set`: a ready-made one, `icon`, `part` with `style` or without one to hide it, or
+    /// Personal › Menu bar: takes the change (`set`: a ready-made one, `icon`, `part` with `style` or without one to hide it, `numbers`, or
     /// `look`: all of it), then answers with the item as it is now on a light and a dark bar and a picture of every
     /// choice, all drawn by StatusImage from the current readings.
     func menuBarPage(_ body: [String: Any]) -> [String: Any] {
         typealias Look = MenuBarLook
         var look = barLook
         let word = { (k: String) in body[k] as? String }
-        if let s = word("set"), let ready = Look.sets.first(where: { $0.id == s }) { look = ready.look }
+        if let s = word("set"), let ready = Look.sets.first(where: { $0.id == s }) { look = ready.look; look.numbers = barLook.numbers }
         if let i = word("icon").flatMap(Look.Icon.init) { look.icon = i }
         if let p = word("part").flatMap(Look.Part.init) { look.set(p, word("style").flatMap(Look.Style.init)) }
         if let all = body["look"] as? [String: Any] {
             look = Look([:], (all["icon"] as? String).flatMap(Look.Icon.init) ?? .hug)
+            look.numbers = barLook.numbers
             for (k, v) in all["parts"] as? [String: String] ?? [:] { if let p = Look.Part(rawValue: k), let s = Look.Style(rawValue: v) { look.set(p, s) } }
         }
+        if let on = body["numbers"] as? Bool { look.numbers = on }
         if look != barLook {
             barLook = look; look.save()
             if netDiskDue() { sampleNetAndDisk() }
@@ -1385,11 +1419,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if !b.live || b.weekUsed == nil { b.live = true; b.fresh = true; b.quotaText = "12%·41%"; b.weekUsed = 41; b.weekElapsed = 0.6; b.weekKnown = true; b.weekExhaustMs = nil }
         if !(1...6).contains(b.waiting) { b.waiting = 3 }
         b.alertLevel = nil; shown.badge = b
-        return ["light": picture(look, r, false, scale: 4) /* shown twice as large */, "dark": picture(look, r, true), "icon": look.icon.rawValue,
+        func choice(_ l: Look) -> [String: Any] { var l = l; l.numbers = look.numbers; return picture(l, shown, dark) }
+        return ["light": picture(look, r, false, scale: 4) /* shown twice as large */, "dark": picture(look, r, true), "icon": look.icon.rawValue, "numbers": look.numbers,
                 "parts": Dictionary(uniqueKeysWithValues: look.styles.map { ($0.rawValue, $1.rawValue) }),
                 "icons": Look.Icon.allCases.map { picture(Look([:], $0), shown, dark, iconOnly: true).merging(["id": $0.rawValue]) { $1 } },
-                "pieces": Look.Part.allCases.map { p in ["id": p.rawValue, "styles": p.styles.map { picture(Look([p: $0], .none), shown, dark).merging(["id": $0.rawValue]) { $1 } }] as [String: Any] },
-                "sets": Look.sets.map { s in picture(s.look, shown, dark).merging(["id": s.id]) { $1 } }, "off": r.badge == nil && look.has(.claude, .wait)]
+                "pieces": Look.Part.allCases.map { p in ["id": p.rawValue, "styles": p.styles.map { choice(Look([p: $0], .none)).merging(["id": $0.rawValue]) { $1 } }] as [String: Any] },
+                "sets": Look.sets.map { s in choice(s.look).merging(["id": s.id]) { $1 } }, "off": r.badge == nil && look.has(.claude, .wait)]
     }
     @objc func openMenuBarPage() { switchTab("menubar"); show(via: "menu") }
 

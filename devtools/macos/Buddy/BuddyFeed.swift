@@ -5,15 +5,18 @@ extension AppDelegate {
     func feedBuddy() {
         guard buddy.isOn else { return }
         var r = BuddyReading()
-        r.cpu = cpu?.total; r.ram = memory?.usedPercent
+        r.cpu = cpu?.total; r.beat = cpuHistory.values; r.ram = memory?.usedPercent
         var level: Int32 = 0, size = MemoryLayout<Int32>.size
         if sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0, level > 0 { r.pressure = Int(level) }
         if net != nil { r.down = rxRate; r.up = txRate }
-        r.diskFree = disk.map { Double($0.free) }
+        r.diskFree = disk.map { Double($0.free) }; r.diskTotal = disk.map { Double($0.total) }
         let b = nowBadge, live = AppControl.serverOn && b.live, sure = live && b.fresh
         if live { r.quota = b.quotaText; r.quotaFresh = b.fresh; r.waiting = b.waiting }
         let left = sure && b.weekKnown ? b.weekExhaustMs.map { $0 / 1000 } : nil
         r.quotaShort = left != nil
+        if live, let used = b.weekUsed {
+            r.week = QuotaWeek(used: used, elapsed: b.weekElapsed, projected: b.weekKnown ? b.weekProjected : nil, runsOut: left.map { Date().addingTimeInterval($0) }, level: b.fresh ? b.weekLevel.rawValue : 0)
+        }
         buddy.company?.feed(r, waiting: live ? b.waitingList.map { .init(id: $0.id, title: $0.title, open: $0.open) } : nil, quotaLeft: left,
                             rest: sure ? b.alertLevel.flatMap { l in b.alertSay.map { (l, $0) } } : nil)
     }

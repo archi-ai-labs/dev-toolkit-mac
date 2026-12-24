@@ -30,10 +30,16 @@ test('the page and the right-click menu have the same limits', () => {
   const js = k => cut(`\n  ${k}: {`, '\n  },').match(/warn: ([\d.]+), bad: ([\d.]+)/).slice(1).map(Number), sw = k => swift.match(new RegExp(`${k} = \\(warm: ([\\d.]+), hot: ([\\d.]+)\\)`)).slice(1).map(Number);
   assert.deepEqual(sw('chipHeat'), js('chipt'));
   assert.deepEqual(sw('queue'), js('load'));
-  assert.deepEqual(sw('disk'), js('disk'));
-  assert.deepEqual(sw('memory'), js('mem'));
-  const strip = fs.readFileSync(new URL('../../devtools/macos/Buddy/BuddyInfo.swift', import.meta.url), 'utf8');
-  assert.deepEqual([/\bram = ([\d.]+)/, /ramUrgent = ([\d.]+)/].map(r => +strip.match(r)[1]), js('mem'));
+  // The ones a person sets start from the same numbers in both, and no other file of the app keeps any of its own.
+  const own = k => swift.match(new RegExp(`${k} = Pair\\(warn: ([\\d.]+), bad: ([\\d.]+)\\)`)).slice(1).map(Number), src = f => fs.readFileSync(new URL('../../devtools/macos/' + f, import.meta.url), 'utf8');
+  assert.deepEqual([own('disk'), own('memory'), own('battery')], [js('disk'), js('mem'), js('batt')]);
+  assert.deepEqual([own('memory'), own('disk'), own('cpu')], [[85, 95], [80, 90], [80, 95]]);
+  const model = src('Health/HealthModel.swift');
+  for (const k of ['memoryUsedPercent', 'diskUsedPercent', 'cpuPercent', 'batteryLowPercent']) assert.match(model, new RegExp(`var ${k} = Int\\(LiveLimits\\.standard\\.`), k);
+  const alarm = src('Buddy/BuddyInfo.swift').split('enum InfoAlarm')[1].split('struct InfoWatch')[0];
+  assert.match(alarm, /LiveLimits\.now/); assert.doesNotMatch(alarm, /static let|\d{2}/);
+  assert.match(src('Stats/StatusImage.swift'), /diskLevel: Level \{ LiveLimits\.now\.disk/);
+  assert.match(src('Buddy/BuddyRouter.swift'), /InfoAlarm\.level\(\.cpu, r\)/);
   assert.match(cut('  cpu: {', '\n  },'), /info: true/);
 });
 test('Claude’s week is judged by pace, the same on the page as in the menu bar', () => {

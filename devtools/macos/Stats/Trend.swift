@@ -1,5 +1,25 @@
 import Foundation
 
+/// The limits a person sets for what is in use right now (Health › Limits), as every colour outside Health reads them: the
+/// strip, the menu bar item, the right-click panel, System, Overview and the buddy's answers. One number per measure, kept in
+/// mac-health.json (HealthThresholds); this is the copy in memory. The page has the same defaults in `M` (index.html).
+struct LiveLimits: Equatable {
+    /// Both count from the number itself: 85 warns at 85%.
+    struct Pair: Equatable {
+        var warn: Double, bad: Double, on = true
+        func level(_ v: Double?, lowIsWorse: Bool = false) -> Level {
+            guard on, let v else { return .normal }
+            func past(_ l: Double) -> Bool { lowIsWorse ? v <= l : v >= l }
+            return past(bad) ? .hot : past(warn) ? .warm : .normal
+        }
+    }
+    /// Percent of memory in use, of the startup disk in use, of the processor at work, and of charge left on the battery.
+    var memory = Pair(warn: 85, bad: 95), disk = Pair(warn: 80, bad: 90), cpu = Pair(warn: 80, bad: 95), battery = Pair(warn: 20, bad: 10)
+    static let standard = LiveLimits()
+    /// The ones in force. Set on the main thread, when the app starts and whenever the file changes.
+    nonisolated(unsafe) static var now = LiveLimits()
+}
+
 /// Whether something is wrong; drives the colour of numbers and charts in the menu.
 ///
 /// Never by how busy a chip is: 100% for a while is work, not a fault. The same limits as CPU_KEYS and GPU_KEYS on the
@@ -9,10 +29,6 @@ enum Level: Int, Comparable {
     static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
 
     static let chipHeat = (warm: 95.0, hot: 105.0), ssdHeat = (warm: 70.0, hot: 80.0), queue = (warm: 1.5, hot: 3.0)
-    /// Percent of memory in use, as `mem` on the page and `ram` in InfoAlarm (Buddy/BuddyInfo.swift). The user's own limits.
-    static let memory = (warm: 85.0, hot: 95.0)
-    /// Percent of the startup disk in use, as `disk` on the page.
-    static let disk = (warm: 80.0, hot: 90.0)
 
     static func of(_ v: Double?, _ limit: (warm: Double, hot: Double)) -> Level {
         guard let v else { return .normal }
@@ -27,7 +43,7 @@ enum Level: Int, Comparable {
     /// 4 critical; nil when macOS does not say). The same as memLv on the page.
     static func memory(used: Double?, pressure: Int?) -> Level {
         let p = pressure ?? 1
-        return max(of(used, memory), p >= 4 ? .hot : p >= 2 ? .warm : .normal)
+        return max(LiveLimits.now.memory.level(used), p >= 4 ? .hot : p >= 2 ? .warm : .normal)
     }
     /// Claude's week, by pace and not by how much is used: 85% on the last day is on time. The same rule as quotaLv on
     /// the page. `exhaustMs`: NOW's word on when it runs out, nil when it lasts until the reset. Red: used up, or gone
@@ -42,6 +58,9 @@ enum Level: Int, Comparable {
         return ms < 864e5 && wait > 0.06 * week ? .hot : .warm
     }
 }
+
+/// A level as separate blocks: how many of `count` are lit. Something in use lights at least one, and only a full one lights them all.
+func litBlocks(_ share: Double, of count: Int) -> Int { share <= 0 ? 0 : share >= 1 ? count : min(max(Int((share * Double(count)).rounded()), 1), count - 1) }
 
 /// Fixed-size history of percentages (oldest first), for the CPU sparkline.
 struct History: Equatable {

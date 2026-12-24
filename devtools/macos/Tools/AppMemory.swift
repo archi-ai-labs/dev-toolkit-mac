@@ -22,16 +22,22 @@ enum AppMemory {
         }
         for (part, label) in [("server", NowClient.serviceLabel), ("health", HealthCLI.label)] {
             guard let root = agentPID(label) else { continue }
-            // With what it started: the server runs git and ps now and then.
-            var family: Set<pid_t> = [root], grew = true
-            while grew {
-                let next = family.union(all.filter { parent($0).map(family.contains) ?? false })
-                grew = next.count > family.count; family = next
-            }
-            family.forEach { add(part, $0) }
+            family(root, all).forEach { add(part, $0) }
         }
         return out
     }
+    /// A process with what it started: the server runs git and ps now and then.
+    private static func family(_ root: pid_t, _ all: [pid_t]) -> Set<pid_t> {
+        var family: Set<pid_t> = [root], grew = true
+        while grew {
+            let next = family.union(all.filter { parent($0).map(family.contains) ?? false })
+            grew = next.count > family.count; family = next
+        }
+        return family
+    }
+    /// The NOW server's processes. `node` says nothing about whose it is, so the list of busiest apps asks here.
+    static func server(root: pid_t) -> Set<pid_t> { family(root, processes()) }
+    static func serverRoot() -> pid_t? { agentPID(NowClient.serviceLabel) }
 
     // MARK: For the Dev Buddy tile, every few seconds while it is on screen
 

@@ -178,6 +178,9 @@ button.dt-btn { margin-left: 0; cursor: pointer; font-family: var(--sans); }
 .dq-issue .dq-ic { color: inherit; }
 .dq-say { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.4; color: var(--faint); }
 .dt-quota .qbar { --pad: 0; }
+/* Where the cycle is now: the same red line as in the menu bar and beside the buddy. The hover card names it
+   ("Time elapsed"). Its casing is the card's own background, so it stays readable on the filled part. */
+.dt-quota .qb-pace { background: var(--crit); box-shadow: 0 0 0 1.5px var(--surface); }
 /* Khung lớn: mọi hàng của mọi nhóm chung một lưới (subgrid), nên cột phải chỉ rộng bằng
    nhãn dài nhất ĐANG CÓ, không phải một con số đặt trước cho ca xấu nhất; thanh vì thế dài
    hết mức mà vẫn bằng nhau ở mọi hàng. */

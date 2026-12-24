@@ -31,7 +31,12 @@ one.set(.net, .bar)
 check(one.styles[.net] == .num, "a style the part does not have becomes the plain one")
 one.set(.mac, .bar); one.icon = .face
 check(one.styles == [.mac: .bar, .claude: .num, .net: .num] && one.icon == .face, "one choice leaves the others alone")
-check(Set(Look.sets.map(\.id)).count == 6 && Look.sets.allSatisfy { s in Look.sets.filter { $0.look == s.look }.count == 1 }, "the ready-made ones are all different")
+check(Set(Look.sets.map(\.id)).count == 7 && Look.sets.allSatisfy { s in Look.sets.filter { $0.look == s.look }.count == 1 }, "the ready-made ones are all different")
+
+let blocky = Look(Look.Part.allCases, .hug, .block)
+check(blocky.styles == [.mac: .block, .claude: .bar, .wait: .bar, .net: .num, .disk: .block], "blocks are for this Mac's numbers; Claude keeps its bar")
+blocky.save(d)
+check(Look.load(d) == blocky && Look.sets[0].look.styles.values.allSatisfy { $0 == .num }, "blocks are kept, and nobody gets them unasked")
 
 // Kept by the version before, when one style was for every part: the same picture, whatever was chosen.
 let before = ["num", "bar", "short"].flatMap { s in Look.Icon.allCases.map { (s, $0) } }
@@ -69,12 +74,12 @@ var other = full; other.cpu = 100; other.ram = 0; other.down = 99.9e6; other.up 
 for icon in Look.Icon.allCases { for (i, styles) in mixes.enumerated() {
     let look = Look(styles, icon), im = StatusImage.make(look, full, face: face), w = im.size.width
     if StatusImage.make(look, other, face: face).size.width != w { check(false, "\(look) moves as the numbers change") }
-    if w < 18 || w > 330 { check(false, "\(look) is \(w) wide") }
+    if w < 18 || w > 365 { check(false, "\(look) is \(w) wide") }
     // Every fourth mix is drawn too, moving on by one with each icon: all the pieces, in a few seconds.
     if (i + drawn / mixes.count) % 4 == 0, ink(StatusImage.png(look, full, face: face, dark: i % 8 < 4, scale: 1), { 0..<$0 }) < 12 { check(false, "\(look) is empty") }
     drawn += 1
 } }
-check(mixes.count == 768 && drawn == 3072, "every mix has a width that holds still")
+check(mixes.count == 1200 && drawn == 4800, "every mix has a width that holds still")
 check(StatusImage.make(Look([:], .none), full).size.width == StatusImage.glyphWidth, "no icon and no part: still something to press")
 let alone = { (p: Look.Part, s: Look.Style) in StatusImage.make(Look([p: s], .none), full).size.width }
 check(StatusImage.make(mix, full, face: face).size.width == 24 + alone(.mac, .bar) + alone(.wait, .short) + alone(.disk, .num) + 18, "a mix is its pieces side by side")
@@ -95,6 +100,11 @@ check(Level.quota(used: 100, exhaustMs: 0, known: true, elapsed: 0.99) == .hot &
 check(Level.quota(used: 80, exhaustMs: nil, known: false, elapsed: nil) == .warm && Level.quota(used: 79, exhaustMs: nil, known: false, elapsed: 0.01) == .normal, "pace unknown: the percent decides")
 check(Level.quota(used: nil, exhaustMs: 1, known: true, elapsed: 0.5) == .normal && NowBadge().weekLevel == .normal, "nothing read: no verdict")
 for (v, want) in [(79.9, Level.normal), (80, .warm), (90, .hot)] { check(StatusImage.Reading(full: v).diskLevel == want, "disk at \(v)") }
+LiveLimits.now.disk = .init(warn: 60, bad: 64)
+check(StatusImage.Reading(full: 65).diskLevel == .hot && !StatusImage.make(Look([.disk]), full).isTemplate, "the disk follows the limits a person set")
+LiveLimits.now.disk.on = false
+check(StatusImage.Reading(full: 99).diskLevel == .normal, "and stays plain when they are off")
+LiveLimits.now = .standard
 
 /// `full` with the levels of CPU, RAM, disk and Claude set one by one, and the week at `at`.
 func state(_ cpu: Level = .normal, _ ram: Level = .normal, disk: Level = .normal, claude: Level = .normal, at: Double? = nil, used: Double = 41) -> StatusImage.Reading {
@@ -113,7 +123,7 @@ func paint(_ look: Look, _ r: StatusImage.Reading, _ c: Ink, dark: Bool = false)
         return (c == .red ? red : hue > 18 && hue < 48) ? x : nil
     } }
 }
-for style in [Look.Style.num, .bar, .short] {
+for style in [Look.Style.num, .bar, .block, .short] {
     for (part, warm, hot) in [(Look.Part.mac, state(.warm), state(.hot)), (.mac, state(.normal, .warm), state(.normal, .hot)), (.disk, state(disk: .warm), state(disk: .hot)), (.claude, state(claude: .warm, at: 0.3), state(claude: .hot, at: 0.3))] {
         let look = Look([part], .hug, style), calm = StatusImage.make(look, state(at: 0.3)).size
         check(StatusImage.make(look, warm).size == calm && StatusImage.make(look, hot).size == calm, "\(part) \(style): as wide when it warns")
@@ -163,16 +173,21 @@ var sat = full; sat.badge!.alertLevel = "flood"
 check(paint(Look([.claude], .none), sat, Ink.red).allSatisfy { CGFloat($0) >= (StatusImage.make(Look([.claude], .none), full).size.width - 1) * 3 }, "sitting too long does not colour the quota")
 check(StatusImage.words(Look([.mac, .claude, .disk]), state(.hot, .warm, disk: .warm, at: 0.5)).count == 4 && StatusImage.words(Look([.net]), state(.hot)).isEmpty, "the tooltip says it in words, for what shows")
 var alarm = full; alarm.badge!.alertLevel = "bang"
-check(StatusImage.make(usual, alarm).size.width == StatusImage.make(usual, full).size.width + 13, "an alert makes room for its mark")
-var hint = full; hint.badge!.alertLevel = "dot"
-for icon in Look.Icon.allCases { for style in [Look.Style.num, .bar, .short] { for dark in [false, true] {
-    // Last or not, with or without a brace after it: the whole disc is there, as wide as it is, and so is the dot.
-    for parts in [[Look.Part.claude], [.claude, .disk]] {
-        let disc = paint(Look(parts, icon == .face ? .none : icon, style), alarm, .red, dark: dark), dot = paint(Look(parts, icon == .face ? .none : icon, style), hint, .amber, dark: dark)
-        check(disc.max().map { $0 - disc.min()! + 1 >= 35 } ?? false, "\(icon) \(style): the whole disc")
-        check(dot.max().map { $0 - dot.min()! + 1 >= 14 } ?? false, "\(icon) \(style): the whole dot")
+alarm.badge!.satMin = 95
+var hint = alarm; hint.badge!.alertLevel = "dot"
+for icon in Look.Icon.allCases { for style in [Look.Style.num, .bar, .short] {
+    let look = Look([.claude], icon == .face ? .none : icon, style), calm = StatusImage.make(look, full).size.width
+    check(StatusImage.make(look, alarm).size.width >= calm + StatusImage.gap + 20, "\(icon) \(style): sitting too long is a part of its own")
+    for dark in [false, true] {
+        let red = paint(look, alarm, Ink.red, dark: dark), amber = paint(look, hint, Ink.amber, dark: dark)
+        let start = Int((calm - (icon == .hug ? StatusImage.braceWidth + StatusImage.bracePad : 0)) * 3)   // where the quota ends
+        check(!red.isEmpty && red.min()! > start && !amber.isEmpty && amber.min()! > start, "\(icon) \(style): its colour stays off the quota, dark \(dark)")
     }
-} } }
+} }
+var untold = alarm; untold.badge!.satMin = nil
+check(StatusImage.make(usual, untold).size.width > StatusImage.make(usual, full).size.width, "minutes not known: said in words")
+var dashed = state(at: 0.5); dashed.badge!.quotaText = "—·74%"
+check(StatusImage.words(Look([.claude]), dashed).contains { $0.hasPrefix("— :") } && !StatusImage.words(Look([.claude: .bar], .none), dashed).contains { $0.hasPrefix("— :") }, "the dash is explained where it shows")
 check(!StatusImage.make(usual, alarm).isTemplate && StatusImage.make(Look([.mac]), alarm).isTemplate, "no alert where the quota is hidden")
 var off = full; off.badge = nil
 check(StatusImage.make(usual, off).size == StatusImage.make(Look([.mac]), full).size, "NOW off: its parts leave no hole")
@@ -180,12 +195,73 @@ check(StatusImage.make(Look([.claude, .wait], .none), off).size.width == StatusI
 check(!StatusImage.make(Look([.mac], .face), full, face: face).isTemplate, "the face keeps its colours")
 check(StatusImage.make(Look([], .face), full, face: face).size.width == 18, "the face alone")
 
+// The percent beside a bar or blocks.
+for (part, style) in [(Look.Part.mac, Look.Style.bar), (.mac, .block), (.claude, .bar), (.disk, .bar), (.disk, .block)] {
+    let with = Look([part], .none, style); var bare = with; bare.numbers = false
+    check(StatusImage.make(with, full).size.width > StatusImage.make(bare, full).size.width, "\(part) \(style): the percent has its room")
+    check(ink(StatusImage.png(with, full, dark: false), { 0..<$0 }) > ink(StatusImage.png(bare, full, dark: false), { 0..<$0 }) + 60, "\(part) \(style): and is written")
+    bare.save(d)
+    check(!Look.load(d).numbers && Look.load(d) == bare, "\(part) \(style): switched off, it stays off")
+}
+for style in [Look.Style.num, .short] {
+    let a = Look(Look.Part.allCases, .hug, style); var b = a; b.numbers = false
+    check(StatusImage.png(a, full, dark: false) == StatusImage.png(b, full, dark: false), "\(style) does not change with it")
+}
+d.set(["parts": ["mac"], "icon": "none", "styles": ["mac": "block"]], forKey: Look.key)
+check(Look.load(d).numbers, "a look kept before this choice gets the percent")
+d.removePersistentDomain(forName: name)
+
+// Blocks: whole points, so on a plain screen every pixel is a block or a gap, and no wider than the bar.
+for part in [Look.Part.mac, .disk] {
+    check(alone(part, .block) == alone(part, .bar), "\(part): blocks are as wide as the bar")
+}
+/// The strength of each pixel in a row of the picture, `up` points from the bottom, on a plain screen.
+func across(_ look: Look, _ r: StatusImage.Reading, _ up: Int, dark: Bool = false) -> [CGFloat] {
+    StatusImage.png(look, r, dark: dark, scale: 1).flatMap(NSBitmapImageRep.init(data:)).map { b in (0..<b.pixelsWide).map { b.colorAt(x: $0, y: b.pixelsHigh - 1 - up)?.alphaComponent ?? 0 } } ?? []
+}
+var nicks = Look([.mac], .none, .block)
+nicks.numbers = false
+for (percent, lit) in [(0.0, 0), (3, 1), (50, 3), (82, 5), (99, 5), (100, 6)] {
+    var r = full; r.ram = percent
+    let row = Array(across(nicks, r, 3).suffix(23))
+    check((0..<23).allSatisfy { i in i % 4 == 3 ? row[i] < 0.02 : (row[i] > 0.5) == (i / 4 < lit) && row[i] > 0.1 }, "\(percent)%: \(lit) of 6 blocks, sharp gaps: \(row)")
+}
+for y in [1, 5, 10, 14] { check(across(nicks, full, y).suffix(23).first! > 0.5, "a block fills whole points up to its edge, at \(y)") }
+for y in [0, 6, 9, 15] { check((across(nicks, full, y).suffix(23).max() ?? 1) < 0.02, "and stops there, at \(y)") }
+check(paint(nicks, state(.hot), Ink.amber).isEmpty && !paint(nicks, state(.hot, .warm), Ink.amber).isEmpty, "in blocks too, CPU and RAM warn on their own")
+
+// The item is drawn again only when `Shown` differs: equal ones must be the same picture, and what changes the picture must differ.
+do {
+    let look = Look(Look.Part.allCases, .hug, .bar), base = state(.normal)
+    func shown(_ r: StatusImage.Reading, _ l: Look = look, _ more: [String] = []) -> StatusImage.Shown { StatusImage.Shown(l, r, more: more) }
+    func pixels(_ r: StatusImage.Reading) -> Data? {
+        var r = r; let s = shown(r); (r.cpu, r.ram) = (s.cpu, s.ram)
+        return StatusImage.png(look, r, dark: false)
+    }
+    var a = base, b = base
+    a.cpu = 41.6; b.cpu = 42.4; a.ram = 60.6; b.ram = 61.4; a.down = 1_230_000; b.down = 1_234_000
+    check(shown(a) == shown(b) && pixels(a) == pixels(b), "the same whole percent and the same words: the same picture")
+    let changes: [(String, (inout StatusImage.Reading) -> Void)] = [
+        ("cpu", { $0.cpu = 77 }), ("ram", { $0.ram = 12 }), ("cpu level", { $0.cpuLevel = .hot }), ("ram level", { $0.ramLevel = .warm }), ("speed", { $0.down = 9_900_000 }),
+        ("disk", { $0.full = 97 }), ("quota", { $0.badge?.weekUsed = 99 }), ("week", { $0.badge?.weekElapsed = 0.1 }), ("waiting", { $0.badge?.waiting = 5 }),
+        ("stale", { $0.badge?.fresh = false }), ("sitting", { $0.badge?.alertLevel = "bang"; $0.badge?.satMin = 95 }), ("server off", { $0.badge = nil })]
+    for (name, change) in changes {
+        var r = full; change(&r)
+        check(shown(r) != shown(full), "\(name) is drawn again")
+    }
+    check(shown(base, Look([.mac], .none, .num)) != shown(base) && shown(base, look, ["vi"]) != shown(base, look, ["en"]), "another look or language is drawn again")
+}
+
 if let i = CommandLine.arguments.firstIndex(of: "--shots") {
     let dir = URL(fileURLWithPath: CommandLine.arguments[i + 1])
     for (n, s) in [("retina", 2.0), ("plain", 1.0)] { for dark in [false, true] {
         try? StatusImage.png(Look([.mac: .bar, .claude: .num], .none), alarm, dark: dark, scale: s)?.write(to: dir.appendingPathComponent("bar-alert-\(n)-\(dark ? "dark" : "light").png"))
     } }
     for (id, look) in Look.sets { try? StatusImage.png(look, full, face: face, dark: false, scale: 6)?.write(to: dir.appendingPathComponent("bar-\(id).png")) }
+    for on in [true, false] { for dark in [false, true] { for (n, s) in [("6x", 6.0), ("1x", 1.0)] { for style in [Look.Style.bar, .block] {
+        var l = Look([.mac, .claude, .disk], .hug, style); l.numbers = on
+        try? StatusImage.png(l, state(.warm, .hot, disk: .warm, at: 0.7), dark: dark, scale: s)?.write(to: dir.appendingPathComponent("pct-\(style)-\(on)-\(dark ? "dark" : "light")-\(n).png"))
+    } } } }
     for s in [Look.Style.num, .bar, .short] { try? StatusImage.png(Look(Look.Part.allCases, .hug, s), full, dark: false, scale: 6)?.write(to: dir.appendingPathComponent("bar-all-\(s.rawValue).png")) }
 }
 print("Menu bar: \(passed) passed, \(failed) wrong")

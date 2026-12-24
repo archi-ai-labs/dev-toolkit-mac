@@ -73,6 +73,11 @@ check(Level.cpu(queue: nil, celsius: nil, thermal: 0) == .normal && Level.gpu(ce
 check((0...3).contains(Sampler.thermal()) && (Sampler.queue() ?? -1) >= 0, "both are read on this Mac")
 for (used, want) in [(84.9, Level.normal), (85, .warm), (94.9, .warm), (95, .hot)] { check(Level.memory(used: used, pressure: 1) == want && Level.memory(used: used, pressure: nil) == want, "memory at \(used)%") }
 check(Level.memory(used: 60, pressure: 2) == .warm && Level.memory(used: 90, pressure: 4) == .hot && Level.memory(used: 96, pressure: 2) == .hot, "macOS may warn earlier; the worse of the two counts")
+LiveLimits.now.memory = .init(warn: 70, bad: 80)
+check([69.9, 70, 80].map { Level.memory(used: $0, pressure: 1) } == [.normal, .warm, .hot], "a limit of one's own")
+LiveLimits.now.memory.on = false
+check(Level.memory(used: 99, pressure: 1) == .normal && Level.memory(used: 99, pressure: 2) == .warm, "switched off: only macOS's word is left")
+LiveLimits.now = .standard
 check(Level.memory(used: nil, pressure: nil) == .normal, "nothing read: no verdict")
 
 // Which apps use the processor and the graphics chip
@@ -132,6 +137,18 @@ do {
     func pairs(_ v: [UInt32]) -> Data { v.reduce(into: Data()) { d, x in for y in [x, 7] { withUnsafeBytes(of: y) { d.append(contentsOf: $0) } } } }
     check(SensorMath.clockTable(pairs([0, 600_000_000, 2_064_000_000])) == [600, 2064] && SensorMath.clockTable(pairs([1_020_000, 4_512_000])) == [1020, 4512], "clock tables in Hz (M1–M3) and kHz (M4)")
     check(near(SensorMath.watts(3000, unit: "mJ", seconds: 2) ?? -1, 1.5) && near(SensorMath.watts(4_000_000_000, unit: "nJ ", seconds: 2) ?? -1, 2) && SensorMath.watts(1, unit: "x", seconds: 1) == nil, "energy → watts")
+}
+
+// Nobody looks: a reading keeps the CPU's temperature and leaves out the sensors that only the panel shows.
+do {
+    let s = SensorSampler()
+    let all = s.read(now: 100), rest = s.read(now: 102, watched: false), later = s.read(now: 111, watched: false)
+    if let c = all.chipC, all.gpuC != nil {
+        check(rest.chipC == c, "kept for a while")
+        check(later.chipC.map { abs($0 - c) < 25 } == true, "the CPU is still read: \(later.chipC ?? -1) after \(c)")
+        check(later.ssdC == nil && later.watts != nil, "the others rest")
+        check(s.read(now: 111.5).gpuC != nil, "someone looks: everything at once")
+    }
 }
 
 // Network / disk helpers (Rates.swift)

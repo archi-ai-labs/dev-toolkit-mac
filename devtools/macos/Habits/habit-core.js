@@ -2,14 +2,14 @@ var NepCore = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 	// \0rolldown/runtime.js
 	var __defProp = Object.defineProperty;
-	var __exportAll = (all, no_symbols) => {
-		let target = {};
+	var __exportAll = (all, flags) => {
+		let target = Object.setPrototypeOf({}, null);
 		for (var name in all) __defProp(target, name, {
 			get: all[name],
 			enumerable: true
 		});
-		if (!no_symbols) __defProp(target, Symbol.toStringTag, { value: "Module" });
-		return target;
+		if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
+		return flags & 2 ? target : Object.preventExtensions(target);
 	};
 	// src/domain/records.ts
 	/** True for a name every plain object already answers to. No stored id may be one. */
@@ -2579,7 +2579,7 @@ var NepCore = (function(exports) {
 		let ordered = true;
 		for (const p of h.pauses) {
 			const from = dayNumber(p.from);
-			const to = p.to === void 0 ? Infinity : dayNumber(p.to);
+			const to = p.to === void 0 ? 1e400 : dayNumber(p.to);
 			if (!(from <= today && to > low && to > from)) continue;
 			if (runs.length > 0 && from < runs.at(-1).from) ordered = false;
 			runs.push({
@@ -2677,7 +2677,7 @@ var NepCore = (function(exports) {
 	/** Today joins the considered days only as a scheduled done day: a bonus rep is a vote, not rhythm. */
 	var todayCountsAsDone = (v) => v.checkInOn(v.today)?.status === "done" && scheduledOn(v, v.today);
 	/** How many days the newest-n walk keeps: none for n <= 0, else ⌈n⌉, and every one for NaN. */
-	var upTo = (n) => n > 0 ? Math.ceil(n) : n <= 0 ? 0 : Infinity;
+	var upTo = (n) => n > 0 ? Math.ceil(n) : n <= 0 ? 0 : 1e400;
 	/** The newest `limit` considered days, newest first: today when it is a scheduled done day and not
 	*  before `lowest`, then the past walked back to `lowest`. */
 	function consideredDays(v, limit, lowest) {

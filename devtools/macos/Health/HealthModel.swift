@@ -18,6 +18,8 @@ struct HealthSample: Codable, Equatable {
     var compressions: Double            // pages compressed since boot
     var memFreePercent: Int?            // what `memory_pressure` prints as "System-wide memory free percentage"
     var ramTotal: Double
+    var memUsedPercent: Double?         // as the menu bar shows it; nil in readings from before 1.31
+    var diskUsedPercent: Double?        // of the startup disk, free space as Finder counts it; nil in the same readings
     var topRAM: [Proc] = []
     var topWrite: [Proc] = []           // by bytes written since the previous reading, not since the process started
     var skippedProcs = 0                // processes of other users (root…) that rusage cannot read without sudo
@@ -65,7 +67,8 @@ struct HealthSample: Codable, Equatable {
     }
 }
 
-/// Every limit the alerts use. Stored as JSON next to the database; missing keys take the defaults.
+/// Every limit the alerts use. Stored as JSON next to the database; missing keys take the defaults. Each measure has two:
+/// needs attention, and serious. Set on the page (Health › Limits) or by hand in the file; read through HealthLimits.swift.
 struct HealthThresholds: Codable, Equatable {
     var intervalMinutes = 15
     var swapUsedGB = 8.0
@@ -78,6 +81,23 @@ struct HealthThresholds: Codable, Equatable {
     var batteryTempC = 40.0
     var chargeAbovePercent = 85
     var uptimeDays = 7
+    var swapUsedSeriousGB = 16.0
+    var swapOutSeriousGBPerDay = 60.0
+    var procFootprintSeriousGB = 8.0
+    var procGrowthSeriousGBPerHour = 3.0
+    var ssdWriteSeriousGBPerDay = 400.0
+    var ssdWearSeriousPercentPerWeek = 2
+    var batteryCapacitySeriousPercent = 70
+    var batteryTempSeriousC = 45.0
+    var chargeAboveSeriousPercent = 95
+    var uptimeSeriousDays = 14
+    // What is in use right now. The defaults are those of LiveLimits (Stats/Trend.swift), which every colour reads.
+    var memoryUsedPercent = Int(LiveLimits.standard.memory.warn), memoryUsedSeriousPercent = Int(LiveLimits.standard.memory.bad)
+    var diskUsedPercent = Int(LiveLimits.standard.disk.warn), diskUsedSeriousPercent = Int(LiveLimits.standard.disk.bad)
+    var cpuPercent = Int(LiveLimits.standard.cpu.warn), cpuSeriousPercent = Int(LiveLimits.standard.cpu.bad)
+    var batteryLowPercent = Int(LiveLimits.standard.battery.warn), batteryLowSeriousPercent = Int(LiveLimits.standard.battery.bad)
+    /// Measures that do not warn, by HealthMeasure.
+    var off: [String] = []
     /// The same alert is not repeated within this many hours while it stays on.
     var repeatHours = 24
 
@@ -92,7 +112,16 @@ struct HealthThresholds: Codable, Equatable {
         v(.ssdWriteGBPerDay, &ssdWriteGBPerDay); v(.ssdWearPercentPerWeek, &ssdWearPercentPerWeek)
         v(.batteryCapacityPercent, &batteryCapacityPercent); v(.batteryTempC, &batteryTempC)
         v(.chargeAbovePercent, &chargeAbovePercent); v(.uptimeDays, &uptimeDays); v(.repeatHours, &repeatHours)
-        intervalMinutes = max(5, intervalMinutes)
+        v(.swapUsedSeriousGB, &swapUsedSeriousGB); v(.swapOutSeriousGBPerDay, &swapOutSeriousGBPerDay)
+        v(.procFootprintSeriousGB, &procFootprintSeriousGB); v(.procGrowthSeriousGBPerHour, &procGrowthSeriousGBPerHour)
+        v(.ssdWriteSeriousGBPerDay, &ssdWriteSeriousGBPerDay); v(.ssdWearSeriousPercentPerWeek, &ssdWearSeriousPercentPerWeek)
+        v(.batteryCapacitySeriousPercent, &batteryCapacitySeriousPercent); v(.batteryTempSeriousC, &batteryTempSeriousC)
+        v(.chargeAboveSeriousPercent, &chargeAboveSeriousPercent); v(.uptimeSeriousDays, &uptimeSeriousDays); v(.off, &off)
+        v(.memoryUsedPercent, &memoryUsedPercent); v(.memoryUsedSeriousPercent, &memoryUsedSeriousPercent)
+        v(.diskUsedPercent, &diskUsedPercent); v(.diskUsedSeriousPercent, &diskUsedSeriousPercent)
+        v(.cpuPercent, &cpuPercent); v(.cpuSeriousPercent, &cpuSeriousPercent)
+        v(.batteryLowPercent, &batteryLowPercent); v(.batteryLowSeriousPercent, &batteryLowSeriousPercent)
+        mend()
     }
 }
 

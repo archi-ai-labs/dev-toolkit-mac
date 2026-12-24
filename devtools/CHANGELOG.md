@@ -9,6 +9,70 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.31.0] — 2026-12-25
+
+Much less processor time while it stands by, warning limits you set yourself, numbers under the buddy and in the menu bar
+that read at a glance, and health advice that follows the readings.
+
+### Added
+
+- **Set your own warning limits in Health.** *Limits* on the Health page shows each measure over its last 30 days, with two
+  limits: needs attention, and serious. Drag the yellow and red markers on the chart, or type the numbers, and see at
+  once on how many days they would have warned. Every measure can be switched off or put back to its default, and every
+  change can be undone. The limits are the ones in `mac-health.json`, so notifications, the buddy, `mac-health` and the
+  System page (swap, battery temperature and capacity) follow them. A failing SSD and a battery that needs service always
+  warn.
+- **The same page sets when memory, disk, CPU and battery change colour.** One number for each, read by the strip under
+  the buddy, the menu bar, System, Overview, the right-click panel and the buddy's answers, and a change shows at once. They
+  start at 85% and 95% of memory, 80% and 90% of the disk, 80% and 95% of the CPU, and 20% and 10% of battery left. They
+  change colours only and send no notifications. macOS may still warn about memory earlier. Memory and disk build up their days
+  from now on; the CPU keeps no daily history.
+- **The small table under the buddy tells its numbers apart.** The CPU is a thin line of its latest readings, memory, battery
+  and disk are twelve separate blocks, and only Claude's week is a continuous bar. The disk's blocks show how much is used,
+  and its number is still the free space.
+- **Three ways to draw that table:** *Blocks*, *Plain bars* as before, or *Columns*, upright and side by side. Pick one under
+  the strip's style in the right-click panel or in Settings, or ask the buddy.
+- **Blocks in the menu bar too**, for CPU and RAM and for the disk, as one more style on the Menu bar page. They are as wide as
+  the bars, and Claude's week stays a continuous bar. Your own mix stays as it is.
+- **Every quota bar on the AI overview has a thin red line** at the point its cycle has reached now, like Claude's week in the menu
+  bar: fill past it is too fast.
+- **The percent beside bars and blocks in the menu bar.** On as it comes, for CPU and RAM, Claude's week and the disk; one switch
+  on the Menu bar page takes it off again for a narrower item.
+- **Limits suggested from this Mac's own days.** One press asks the buddy's AI, or works them out on this Mac with no AI.
+  Only numbers and the names of measures are sent, and the page shows exactly what. Nothing changes until you accept it, one
+  by one or all. With fewer than seven full days of readings nothing is suggested. An answer that makes no sense is refused.
+- **One bar under the buddy: Claude's week at a glance.** Used in full colour, where the week is heading in a middle one,
+  a thin red line for today, and the percent used. Memory, the battery and the rest add one short line only when they
+  need you, the worst on top; rest the pointer on the bar for all the numbers you chose. It is the style for anyone who never
+  picked one; yours stays, and *One bar* is in the right-click panel and in Settings.
+
+### Changed
+
+- **Health warnings have a serious level.** Swap over 16 GB, an app over 8 GB, 400 GB a day written to the SSD, 14 days
+  without a restart and the like are now serious, not only worth attention, and are notified again when they get there.
+- The YouTube summary also works with an AI tool signed in on this Mac (Claude Code, Codex and others).
+- The buddy's strip warns about the disk by percent used, 80% and 90%, as the System page does, not at 10 GB and 2 GB free: on
+  a large disk that is earlier than before. A low battery is red from 10%, not 5%.
+- The buddy's strip warns more softly: the amber and red of the menu bar, three breaths and then still. A warning is a sign and
+  a colour beside the number, with no sentence under it, so the small table never changes size. What is wrong and what to do
+  are in the tooltip and for VoiceOver.
+
+### Fixed
+
+- **Much less processor time while Dev Buddy only stands by.** The buddy drew itself thirty times a second whenever the mouse
+  moved; it now draws only a turn of the eyes you could see, and looks around ten times a second while nothing moves.
+  The menu bar item is drawn only when it would look different. With the panel closed, only the sensors that colour the menu bar
+  are read, and Wi-Fi, addresses and free space once a minute. With no page of NOW open, its server keeps git's answers for up to
+  five minutes, or until a commit, and no longer scans twice for the same news. An open page always gets fresh numbers.
+- Health: a leak is an app that keeps growing reading after reading. One that loads an AI model in one step and holds it, or gives
+  it back, is no longer called a leak or told to restart. A large app on a Mac with RAM to spare is an amber note that says so.
+- Health: the SSD warning follows what wrote most, an app or swap, gives both numbers and says how much has no known source.
+- Menu bar: sitting too long is a part of its own at the end, "SITTING 95 min", in place of a red "!" beside the Claude quota. The
+  legend and the tooltip explain the dash in "—·74%".
+- Dev Buddy's tile and the list of busiest apps count the processor the same way: a share of the whole Mac over the last ten
+  seconds, the NOW server included.
+- The habits pages are built with Vite 8.4.2, which closes CVE-2026-140097.
+
 ## [1.30.0] — 2026-12-24
 
 A buddy that celebrates Christmas, New Year, Tết and Mid-Autumn, a menu bar item you mix yourself, open ports that show what

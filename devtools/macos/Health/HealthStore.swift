@@ -83,18 +83,41 @@ final class HealthStore {
 
     // MARK: Thresholds file
 
-    static func loadThresholds() -> HealthThresholds {
-        guard let d = try? Data(contentsOf: configURL), let t = try? JSONDecoder().decode(HealthThresholds.self, from: d) else {
+    static func loadThresholds(_ url: URL = configURL) -> HealthThresholds {
+        guard let d = try? Data(contentsOf: url), let t = try? JSONDecoder().decode(HealthThresholds.self, from: d) else {
             return HealthThresholds()
         }
         return t
     }
 
+    /// Reads the limits every colour uses into LiveLimits.now, when the file is new or changed since the last look. True when
+    /// they are other than before. Cheap enough for every tick: a look at the date of one file. Main thread.
+    @discardableResult static func refreshLive(_ url: URL = configURL) -> Bool {
+        var st = stat()
+        let at = stat(url.path, &st) == 0 ? Double(st.st_mtimespec.tv_sec) + Double(st.st_mtimespec.tv_nsec) / 1e9 : nil
+        guard !liveRead || at != liveAt else { return false }
+        liveRead = true; liveAt = at
+        let new = loadThresholds(url).live
+        guard new != LiveLimits.now else { return false }
+        LiveLimits.now = new
+        return true
+    }
+    nonisolated(unsafe) private static var liveAt: Double?, liveRead = false
+
+    /// The limits set on the page. A file that could not be read is kept beside it, in case it was edited by hand.
+    @discardableResult static func save(_ t: HealthThresholds, to url: URL = configURL) -> Bool {
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let new = try? enc.encode(t) else { return false }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let old = try? Data(contentsOf: url), (try? JSONSerialization.jsonObject(with: old)) as? [String: Any] == nil {
+            try? old.write(to: url.appendingPathExtension("damaged"))
+        }
+        return (try? new.write(to: url, options: .atomic)) != nil
+    }
+
     /// Writes the defaults once, so the user has a file to edit.
     static func ensureConfig() {
         guard !FileManager.default.fileExists(atPath: configURL.path) else { return }
-        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? enc.encode(HealthThresholds()).write(to: configURL)
+        save(HealthThresholds())
     }
 }

@@ -10,7 +10,8 @@ import IOKit
 /// I/O registry, readable without any permission; on a Mac that has none the page says so.
 enum AppLoadMeter {
     static let queue = DispatchQueue(label: "app.load", qos: .utility)
-    nonisolated(unsafe) private static var kept: [AppLoad.Reading] = []   // on `queue` only
+    // On `queue` only.
+    nonisolated(unsafe) private static var kept: [AppLoad.Reading] = [], server: (at: Double, root: pid_t?) = (-60, nil), own: Set<pid_t> = []
 
     /// The busiest apps over the last 10 s, or over the time since the page opened. The first answer takes a second.
     static func answer() -> [String: Any] {
@@ -20,6 +21,9 @@ enum AppLoadMeter {
         }
         kept.append(now)
         while kept.count > 2, now.at - kept[1].at >= 9.5 { kept.removeFirst() }
+        // The NOW server is part of Dev Buddy here too, as in its own tile. launchctl is asked twice a minute at most.
+        if now.at - server.at > 30 { server = (now.at, AppMemory.serverRoot()) }
+        own = server.root.map(AppMemory.server(root:)) ?? []
         let first = kept[0], top = AppLoad.top(first, now, cores: ProcessInfo.processInfo.activeProcessorCount, name: name)
         func json(_ r: [AppLoad.Row]) -> [[String: Any]] { r.map { ["app": $0.app, "share": $0.share] } }
         return ["seconds": now.at - first.at, "cpu": json(top.cpu), "gpu": top.gpu.map { json($0) as Any } ?? NSNull()]
@@ -56,6 +60,7 @@ enum AppLoadMeter {
 
     /// What a person would call it: the app a helper belongs to, the folder a script runs in, words for macOS's own.
     private static func name(_ pid: Int32, _ path: String) -> String {
+        if own.contains(pid) || path.hasSuffix("/DevToolsWidget") { return "Dev Buddy" }
         if path.contains("/WebKit.framework/"), let owner = AppMemory.responsible(for: pid), owner != pid,
            let app = HealthCollect.appName(AppMemory.path(owner)) { return app }
         let file = (path as NSString).lastPathComponent

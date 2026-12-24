@@ -40,6 +40,7 @@ enum NowClient {
                     b.weekExhaustMs = (wk["exhaustInMs"] as? NSNumber)?.doubleValue
                     b.weekKnown = (wk["known"] as? Bool) ?? false
                     b.weekElapsed = (wk["elapsed"] as? NSNumber)?.doubleValue
+                    b.weekProjected = (wk["projected"] as? NSNumber)?.doubleValue
                 }
                 if let w = root["work"] as? [String: Any], let n = w["awake"] as? Int {
                     b.awake = n; b.waiting = w["waiting"] as? Int ?? 0

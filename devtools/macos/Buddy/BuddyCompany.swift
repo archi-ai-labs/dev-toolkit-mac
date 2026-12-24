@@ -15,7 +15,7 @@ import SwiftUI
     var menu: () -> Void = {}
 
     private var strip: BesidePanel<InfoStrip>?, bubble: BesidePanel<Bubble>?
-    private var rows: [InfoRow] = [], style = BuddySettings.infoStyle
+    private var rows: [InfoRow] = [], style = BuddySettings.infoStyle, drawn = BuddySettings.infoDraw
     private var reading = BuddyReading(), facts = BuddyFacts(), watch = InfoWatch()
     private var notice: BuddyNotice?, closing: Timer?
     private var near = false, waited = false   // the pointer is on the bubble; it already got its second chance
@@ -76,7 +76,7 @@ import SwiftUI
         if new.pressure < 4 { criticalSince = nil } else if criticalSince == nil { criticalSince = now }
         facts.memoryCritical = criticalSince.map { now - $0 >= 20 } ?? false
         facts.waiting = waiting; facts.quotaLeft = quotaLeft; facts.rest = rest
-        if !wait.isEmpty { watch.see(InfoAlarm.items(reading), at: now) }
+        if !wait.isEmpty || BuddySettings.infoStyle == .bar { watch.see(InfoAlarm.items(reading), at: now) }
         guard view?.ticking == true else { return }   // nobody can see it
         outside?.tick()
         onReading?(reading)
@@ -84,6 +84,9 @@ import SwiftUI
         checkHealth(now)
         speak()
     }
+
+    /// Other limits were set (Health › Limits): what is past them now shows, or goes, without the usual wait.
+    func limitsChanged() { watch.jump(InfoAlarm.items(reading), at: ProcessInfo.processInfo.systemUptime) }
 
     /// The Health tab's own alerts, from the readings its agent stored. Every 15 minutes, as often as that agent measures.
     private func checkHealth(_ now: Double) {
@@ -106,26 +109,45 @@ import SwiftUI
     func refresh() {
         if let f = focusUntil, f <= Date() { focusUntil = nil }
         settle()
-        let items = watch.shown(BuddySettings.infoItems, waiting: BuddySettings.infoWait)
+        let look = BuddySettings.infoStyle, draw = BuddySettings.infoDraw, items = watch.shown(BuddySettings.infoItems, waiting: BuddySettings.infoWait)
+        // The pointer left while the strip was drawn anew: no word of it came.
+        if over, look != .bar || strip.map({ !$0.frame.insetBy(dx: -4, dy: -4).contains(NSEvent.mouseLocation) }) ?? true { over = false; under = nil }
         let info = BuddySettings.info && !items.isEmpty
         // Said beside it, so it is never a guess whether it is keeping quiet.
         let hush: Hush? = snoozedUntil.map { .until($0, from: hushFrom ?? Date()) } ?? (level == .quiet ? .always : nil)
         guard info || focusUntil != nil || hush != nil else { strip?.close(); strip = nil; rows = []; shownFocus = nil; shownHush = nil; return place() }
-        let now = info ? InfoRow.rows(items, reading, now: Date()) : [], look = BuddySettings.infoStyle
-        guard now != rows || look != style || strip == nil || focusUntil != shownFocus || hush != shownHush else { return }
-        rows = now; style = look; shownFocus = focusUntil; shownHush = hush
-        let content = InfoStrip(rows: rows, style: style, open: { [weak self] in self?.open($0) }, focus: focusUntil, focusFrom: focusFrom, hush: hush,
-                                tapFocus: { [weak self] in self?.menu() })
+        // VoiceOver has no pointer to rest on it: everything is there from the start.
+        let wide = look == .bar && info && (over || NSWorkspace.shared.isVoiceOverEnabled)
+        var known = reading
+        if look != .card || draw != .blocks { known.beat = [] }   // drawn there alone: elsewhere it would only redraw the strip
+        var now = info ? InfoRow.rows(wide ? BuddySettings.infoItems : items, known, now: Date()) : []
+        if look == .bar { now = wide ? InfoRow.whole(now) : InfoRow.brief(now, on: watch.on) }
+        guard now != rows || wide != shownWide || look != style || draw != drawn || strip == nil || focusUntil != shownFocus || hush != shownHush else { return }
+        rows = now; style = look; drawn = draw; shownWide = wide; shownFocus = focusUntil; shownHush = hush
+        let content = InfoStrip(rows: rows, style: style, draw: draw, open: { [weak self] in self?.open($0) }, focus: focusUntil, focusFrom: focusFrom, hush: hush,
+                                tapFocus: { [weak self] in self?.menu() }, wide: wide, hover: { [weak self] in self?.pointer($0) })
         let new = strip == nil
         if new { strip = BesidePanel(content, shadow: false) }
         guard let strip else { return }
         let size = strip.show(content)
         if new || size != strip.frame.size {
             // Size and place in one step: grown first and moved after, a new row seemed to fall from above the buddy.
-            if let s = stays, let area { strip.setFrame(BesidePlace.strip(size, buddy: s, area: area), display: true) } else { strip.setContentSize(size) }
+            if let s = stays, let area { strip.setFrame(BesidePlace.strip(size, buddy: s, area: area, under: under), display: true) } else { strip.setContentSize(size) }
             place()
         }
         if new { strip.orderFrontRegardless() }
+    }
+
+    /// The pointer rests on the one bar: it opens up, on the side of the buddy where it stands. Passing over it does nothing.
+    private var over = false, shownWide = false, under: Bool?, resting: Timer?
+    private func pointer(_ on: Bool) {
+        resting?.invalidate(); resting = nil
+        guard BuddySettings.infoStyle == .bar, on != over else { return }
+        resting = .scheduledTimer(withTimeInterval: on ? 0.2 : 0.3, repeats: false) { [weak self] _ in MainActor.assumeIsolated {
+            guard let self, let strip = self.strip, let s = self.stays else { return }
+            self.over = on; self.under = on ? strip.frame.midY < s.midY : nil
+            self.refresh()
+        } }
     }
 
     private var body: CGRect? { panel.map { CGRect(origin: view?.home ?? $0.frame.origin, size: $0.frame.size) } }
@@ -158,7 +180,7 @@ import SwiftUI
     func place() {
         follow?()
         guard let b = body, let area else { return }
-        if let strip, let s = stays { strip.setFrameOrigin(BesidePlace.strip(strip.frame.size, buddy: s, area: area).origin) }
+        if let strip, let s = stays { strip.setFrameOrigin(BesidePlace.strip(strip.frame.size, buddy: s, area: area, under: under).origin) }
         if let bubble, let notice { put(bubble, notice, b, area) }
         if let badge { badge.setFrameOrigin(BesidePlace.bubble(badge.frame.size, buddy: b, strip: stripFrame, area: area).frame.origin) }
         if let dot { dot.setFrameOrigin(Self.dotSpot(dot.frame.size, b)) }
@@ -198,9 +220,7 @@ import SwiftUI
     func now() -> BuddyReading {
         var r = reading
         if r.battery == nil, let b = BatterySampler.read() { r.battery = b.percent; r.onAC = b.onAC }
-        if r.diskFree == nil, let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage {
-            r.diskFree = Double(v)
-        }
+        if r.diskFree == nil, let d = SystemSampler.disk() { r.diskFree = Double(d.free); r.diskTotal = Double(d.total) }
         return r
     }
 

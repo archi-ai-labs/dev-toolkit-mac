@@ -12,7 +12,7 @@ struct UseMeter {
         /// Started by another process of the same part: when it ends, its time shows up in that one's `children`.
         var child = false
     }
-    struct Point: Equatable { var at: Double, cpu: Double, bytes: UInt64 }
+    struct Point: Equatable { var at: Double, cpu: Double, bytes: UInt64, parts: [String: Double] = [:] }
     struct Part: Equatable {
         var bytes: UInt64 = 0
         var cpu: Double?
@@ -50,8 +50,17 @@ struct UseMeter {
             for k in now.keys { now[k]?.cpu = max(0, used[k] ?? 0) / (at - l.at) * 100 }
         }
         parts = now; last = (at, seen)
-        if let cpu { points.append(Point(at: at, cpu: cpu, bytes: bytes)) }
+        if let cpu { points.append(Point(at: at, cpu: cpu, bytes: bytes, parts: parts.compactMapValues(\.cpu))) }
         points.removeAll { at - $0.at > Self.keeps }
+    }
+
+    /// The last ten seconds, as shares of the whole Mac's processor: the same measure as the list of busiest apps
+    /// (AppLoad), so the tile and that list agree. A part that was not running then is absent.
+    func shares(cores: Int) -> (cpu: Double, parts: [String: Double])? {
+        guard let end = points.last?.at, cores > 0 else { return nil }
+        let some = points.filter { end - $0.at < 10 }, whole = Double(some.count * cores)
+        let names = Set(some.flatMap(\.parts.keys)).intersection(parts.keys)
+        return (some.map(\.cpu).reduce(0, +) / whole, Dictionary(uniqueKeysWithValues: names.map { n in (n, some.compactMap { $0.parts[n] }.reduce(0, +) / whole) }))
     }
 
     /// "cpu", "memory", both or neither.

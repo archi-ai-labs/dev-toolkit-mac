@@ -257,13 +257,13 @@ test('chưa có sổ (lần chạy đầu) không phải là đã tắt — vẫ
 
 test('quota.week: khung 7 ngày cho đầu trang AI của Dev Tools', () => {
   const calm = badgeOf(healthy(), NOW);
-  assert.deepEqual(calm.quota.week, { used: 41, exhaustInMs: null, known: false, elapsed: 0.57 });
+  assert.deepEqual(calm.quota.week, { used: 41, exhaustInMs: null, known: false, elapsed: 0.57, projected: null });
 
   const hot = badgeOf(healthy({
     sevenDay: { used: 90, resetsAt: NOW + 86400_000, windowMs: 604800_000, elapsedFrac: 0.8, expired: false,
-      forecast: { known: true, willExhaust: true, exhaustInMs: 7200_000 } },
+      forecast: { known: true, willExhaust: true, exhaustInMs: 7200_000, projected: 131 } },
   }), NOW);
-  assert.deepEqual(hot.quota.week, { used: 90, exhaustInMs: 7200_000, known: true, elapsed: 0.8 });
+  assert.deepEqual(hot.quota.week, { used: 90, exhaustInMs: 7200_000, known: true, elapsed: 0.8, projected: 131 });
 
   // Khung đã qua mốc reset hay không đọc được: không gửi số không có thật.
   assert.equal(badgeOf(healthy({ sevenDay: { used: 41, expired: true } }), NOW).quota.week, null);

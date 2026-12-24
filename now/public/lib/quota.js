@@ -558,7 +558,7 @@ const dodge = (from, to, at) => {
  * rãnh. Chỉ `mid` và `end` giữ được luật "số nằm trong đúng mảng nó nói về"; hai bản kia
  * đổi luật ấy lấy chỗ, nên đang để bàn chỉnh popover chọn chứ chưa chốt.
  *
- * `pace: false` bỏ vạch mốc đều và dòng chú thích của nó. Chỉ popover thanh menu dùng:
+ * `pace: false` bỏ vạch mốc đều và dòng chú thích của nó. Chỉ popover thanh menu cũ dùng:
  * ở đó mỗi cửa sổ chỉ được chừng 40px, mà vạch mốc đều muốn có nghĩa thì phải kéo theo
  * dòng chữ "mốc đều 55%" ở dưới — 15px cho một mốc tham chiếu, trong khi thứ nó dùng để
  * so (đã tiêu, dự phóng) đều đã có nhãn nằm ngay trong thân thanh. Trên web thì còn chỗ,

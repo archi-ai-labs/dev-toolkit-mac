@@ -181,10 +181,10 @@ enum OfflineAnswer {
         case .devtools:
             return L("Dev Buddy keeps these in one place.", "Dev Buddy gom những việc này vào một chỗ.")
         case .size: return L("Right-click me, then Size.", "Bấm chuột phải vào mình, chọn Cỡ.")
-        case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + ($0 >= InfoAlarm.cpu ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
+        case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + (InfoAlarm.level(.cpu, r) > .normal ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
         case .ram:
             guard let m = r.ram else { return unknown }
-            let p = r.pressure >= 4 || m >= InfoAlarm.ramUrgent ? L(" Memory is almost full.", " Bộ nhớ sắp đầy.") : r.pressure >= 2 ? L(" Memory is getting tight.", " Bộ nhớ hơi căng.") : m >= InfoAlarm.ram ? L(" That's high.", " Hơi cao.") : ""
+            let p = InfoAlarm.level(.ram, r) == .hot ? L(" Memory is almost full.", " Bộ nhớ sắp đầy.") : r.pressure >= 2 ? L(" Memory is getting tight.", " Bộ nhớ hơi căng.") : InfoAlarm.level(.ram, r) > .normal ? L(" That's high.", " Hơi cao.") : ""
             return L("Memory is \(Int(m.rounded()))% used.", "RAM đang dùng \(Int(m.rounded()))%.") + p
         case .battery:
             guard let b = r.battery else { return noBattery }

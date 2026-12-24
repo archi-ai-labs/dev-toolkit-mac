@@ -1,7 +1,7 @@
 import AppKit
 
 /// One Claude session that finished its turn and waits for the user (`work.waitingList` of /api/badge).
-struct WaitingSession {
+struct WaitingSession: Equatable {
     let id: String
     let title: String
     let project: String?
@@ -36,7 +36,7 @@ enum HostApp {
 ///
 /// The app knows no quota rule: text, tone and alert level are all decided by the server
 /// (now/src/badge.js), so the menu bar and the dashboard can never disagree.
-struct NowBadge {
+struct NowBadge: Equatable {
     var quotaText = "—"
     var tip = "NOW: server not reachable"
     /// The server answered.
@@ -62,6 +62,8 @@ struct NowBadge {
     var weekKnown = false
     /// How much of that window has passed, 0 to 1, for the pace mark on the Overview.
     var weekElapsed: Double?
+    /// Percent used at the reset at the current pace, over 100 when it runs out early. nil: NOW cannot tell.
+    var weekProjected: Double?
 
     /// Minutes since the last break, from NOW's character. nil while its game is off.
     var satMin: Int?

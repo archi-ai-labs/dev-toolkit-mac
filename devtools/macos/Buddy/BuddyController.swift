@@ -56,7 +56,9 @@ enum BuddySettings {
         get { Set((d.stringArray(forKey: "buddy.info.wait") ?? []).compactMap(InfoItem.init).filter(InfoItem.canWait.contains)) }
         set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.info.wait") }
     }
-    static var infoStyle: InfoStyle { get { d.string(forKey: "buddy.info.style").flatMap(InfoStyle.init) ?? .line } set { d.set(newValue.rawValue, forKey: "buddy.info.style") } }
+    static var infoStyle: InfoStyle { get { d.string(forKey: "buddy.info.style").flatMap(InfoStyle.init) ?? .usual } set { d.set(newValue.rawValue, forKey: "buddy.info.style") } }
+    /// How the small table draws the Mac's numbers.
+    static var infoDraw: InfoDraw { get { d.string(forKey: "buddy.info.draw").flatMap(InfoDraw.init) ?? .usual } set { d.set(newValue.rawValue, forKey: "buddy.info.draw") } }
     /// Whether it speaks up by itself, and about what.
     static var news: Bool { get { d.object(forKey: "buddy.news") as? Bool ?? true } set { d.set(newValue, forKey: "buddy.news") } }
     static var topics: Set<NewsTopic> { get { NewsTopic.read(d.stringArray(forKey: "buddy.news.topics")) } set { d.set(newValue.map(\.rawValue).sorted(), forKey: "buddy.news.topics") } }
@@ -1550,7 +1552,7 @@ final class SavedMemory: AgentMemory {
             persona: ChatProviders.persona(tasks: tasks, looks: looks), guide: true, changes: BuddySettings.changes,
             instructions: BuddySettings.instructions, memory: BuddySettings.memory,
             settings: BuddyMind.settings(theme: BuddySettings.theme, size: BuddySettings.size, character: BuddySettings.look.character, strip: BuddySettings.info, items: BuddySettings.infoItems,
-                                         style: BuddySettings.infoStyle, reminders: BuddySettings.news, topics: BuddySettings.topics),
+                                         style: BuddySettings.infoStyle, draw: BuddySettings.infoDraw, reminders: BuddySettings.news, topics: BuddySettings.topics),
             state: BuddySettings.knowsMac ? company?.state() : nil,
             // The habits go with "knows the Mac": off, the model is told nothing kept on this Mac.
             habits: BuddySettings.knowsMac ? Habits.context() : nil)
@@ -1564,6 +1566,7 @@ final class SavedMemory: AgentMemory {
         case .character(let ch): set(look: BuddyLook(character: ch))
         case .strip(let on): set(info: on)
         case .stripStyle(let s): set(infoStyle: s)
+        case .stripDraw(let d): BuddySettings.infoStyle = .card; set(infoDraw: d)   // it is a way to draw the table
         case .stripItem(let item, let on):
             guard let items = BuddyMind.items(BuddySettings.infoItems, item, on: on) else {
                 return L("The strip shows 1 to \(InfoItem.most) items. Take one off first, in Settings › Experimental.", "Dải số hiện từ 1 tới \(InfoItem.most) mục. Bỏ bớt một mục trước, trong Cài đặt › Thử nghiệm.")
@@ -1621,6 +1624,7 @@ final class SavedMemory: AgentMemory {
     }
     func set(infoWait items: Set<InfoItem>) { BuddySettings.infoWait = items; showInfo() }
     func set(infoStyle style: InfoStyle) { BuddySettings.infoStyle = style; showInfo() }
+    func set(infoDraw draw: InfoDraw) { BuddySettings.infoDraw = draw; showInfo() }
     func set(news on: Bool) { BuddySettings.news = on; if !on { company?.dismiss() }; onChange() }
     func set(topics: Set<NewsTopic>) { BuddySettings.topics = topics; onChange() }
     private func showInfo() { wantFeed(); company?.refresh(); placeChat(); onChange() }
@@ -2159,7 +2163,11 @@ final class SavedMemory: AgentMemory {
                 MenuSection(id: "strip.style", title: L("Style", "Kiểu"), entries: InfoStyle.allCases.map { s in
                     pick("style." + s.rawValue, s.name, s == BuddySettings.infoStyle, enabled: on) { $0.set(infoStyle: s) }
                 }),
-            ]
+            ] + (BuddySettings.infoStyle != .card ? [] : [
+                MenuSection(id: "strip.draw", title: L("CPU, RAM, disk, battery", "CPU, RAM, ổ đĩa, pin"), entries: InfoDraw.allCases.map { d in
+                    pick("draw." + d.rawValue, d.name, d == BuddySettings.infoDraw, enabled: on) { $0.set(infoDraw: d) }
+                }),
+            ])
         case .outside:
             let pages: [OutsidePart: MenuPage] = [.weather: .city, .follow: .follows]
             return OutsidePart.allCases.map { p in
@@ -2459,6 +2467,7 @@ enum BuddyCatalog {
                 "items": InfoItem.allCases.map { ["id": $0.rawValue, "name": $0.name, "on": items.contains($0)] as [String: Any] },
                 "wait": InfoItem.canWait.filter(items.contains).map { ["id": $0.rawValue, "name": $0.name, "on": BuddySettings.infoWait.contains($0)] as [String: Any] },
                 "styles": InfoStyle.allCases.map { ["id": $0.rawValue, "name": $0.name, "about": $0.about] },
+                "draw": BuddySettings.infoDraw.rawValue, "draws": BuddySettings.infoStyle == .card ? InfoDraw.allCases.map { ["id": $0.rawValue, "name": $0.name, "about": $0.about] } : [],
                 "topics": NewsTopic.allCases.map { ["id": $0.rawValue, "name": $0.name, "on": topics.contains($0)] as [String: Any] },
                 "theme": BuddySettings.theme.rawValue, "themes": BuddyTheme.allCases.map { ["id": $0.rawValue, "name": $0.name, "about": $0.about] },
                 "knowsMac": BuddySettings.knowsMac, "changes": BuddySettings.changes, "keepChat": BuddySettings.keepChat,

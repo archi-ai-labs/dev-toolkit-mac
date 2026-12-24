@@ -37,6 +37,9 @@ const MIME = {
 
 let cache = null;
 let building = null;
+/** Whether `cache` and `building` asked git anew, as somebody looking gets it, or took kept answers (`lib/kept.js`). */
+let cacheFull = false;
+let buildingFull = false;
 const clients = new Set();
 
 /** Quá tuổi này thì bản trong tay coi như cũ, phải dựng lượt mới. */
@@ -51,11 +54,15 @@ const STALE_MS = 1500;
  * ngoài, và gọi cho không ai đọc thì vừa phí vừa ăn rate limit vô ích.
  */
 function getState({ force = false, watched = clients.size > 0, badge = false } = {}) {
-  if (building) return building;
-  if (!force && cache && Date.now() - cache.generatedAt < STALE_MS) return Promise.resolve(cache);
+  if (building && (buildingFull || !watched)) return building;
+  // Somebody looks while a scan with kept answers runs: theirs comes right after it.
+  if (building) return building.catch(() => {}).then(() => getState({ force: true, watched, badge }));
+  if (!force && cache && (cacheFull || !watched) && Date.now() - cache.generatedAt < STALE_MS) return Promise.resolve(cache);
+  buildingFull = watched;
   building = buildState({ watched, badge })
     .then((s) => {
       cache = s;
+      cacheFull = watched;
       return s;
     })
     .finally(() => {
@@ -95,7 +102,8 @@ function getState({ force = false, watched = clients.size > 0, badge = false } =
  */
 function peekState({ watched = clients.size > 0, refresh = true, badge = false } = {}) {
   if (!cache) return null;
-  if (refresh && !building && Date.now() - cache.generatedAt >= STALE_MS) {
+  const missing = watched && !cacheFull; // the kept answers are not for somebody who looks
+  if (refresh && (!building || (missing && !buildingFull)) && (missing || Date.now() - cache.generatedAt >= STALE_MS)) {
     getState({ force: true, watched, badge })
       .then(broadcast)
       .catch((err) => console.error('[now-dash] dựng nền lỗi:', err.message));
@@ -854,7 +862,9 @@ function tidy() {
 function scheduleScan() {
   scanTimer = setTimeout(async () => {
     try {
-      const s = await getState({ force: true });
+      // The app asks for the badge every 30 s and each time that builds a new state: with nobody looking, that one will do.
+      const recent = !clients.size && cache && Date.now() - cache.generatedAt < SCAN_MS.idle * 0.75;
+      const s = recent ? cache : await getState({ force: true });
       await installWatchers(s);
       broadcast(s);
     } catch (err) {

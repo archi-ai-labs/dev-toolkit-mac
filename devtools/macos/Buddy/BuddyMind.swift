@@ -101,7 +101,8 @@ enum BuddyMind {
         [[look glass]], [[look smoke]], [[look graphite]], [[look dial]], [[look compact]], [[look warm]]: how the chat, the strip and the panel look
         [[character NAME]] with NAME one of \(BuddyCharacter.allCases.map(\.rawValue).joined(separator: ", "))
         [[strip on]], [[strip off]]: the strip of numbers
-        [[strip-style line]], [[strip-style card]], [[strip-style big]]
+        [[strip-style bar]], [[strip-style line]], [[strip-style card]], [[strip-style big]]
+        [[strip-draw blocks]], [[strip-draw plain]], [[strip-draw columns]]: how the small table (card) draws CPU, RAM, disk and battery; it also turns that table on
         [[strip-item ITEM on]] or [[strip-item ITEM off]] with ITEM one of \(InfoItem.allCases.map(\.rawValue).joined(separator: ", ")); at most \(InfoItem.most) show
         [[reminders on]], [[reminders off]]
         [[reminder TOPIC on]] or [[reminder TOPIC off]] with TOPIC one of \(NewsTopic.allCases.map(\.rawValue).joined(separator: ", "))
@@ -111,10 +112,10 @@ enum BuddyMind {
         """
 
     /// The buddy's switches, as the model needs them to know what a change would do.
-    static func settings(theme: BuddyTheme, size: BuddySize, character: BuddyCharacter, strip: Bool, items: [InfoItem], style: InfoStyle, reminders: Bool, topics: Set<NewsTopic>) -> String {
+    static func settings(theme: BuddyTheme, size: BuddySize, character: BuddyCharacter, strip: Bool, items: [InfoItem], style: InfoStyle, draw: InfoDraw, reminders: Bool, topics: Set<NewsTopic>) -> String {
         [
             "look: \(theme.rawValue)", "size: \(size.rawValue)", "character: \(character.rawValue)",
-            "strip: " + (strip ? "on, \(style.rawValue), showing " + items.map(\.rawValue).joined(separator: ", ") : "off"),
+            "strip: " + (strip ? "on, \(style.rawValue)\(style == .card ? " drawn as \(draw.rawValue)" : ""), showing " + items.map(\.rawValue).joined(separator: ", ") : "off"),
             "reminders: " + (reminders ? "on, about " + NewsTopic.allCases.filter(topics.contains).map(\.rawValue).joined(separator: ", ") : "off"),
         ].joined(separator: "\n")
     }
@@ -194,7 +195,7 @@ enum BuddyMind {
 /// A setting the buddy offers to change. Nothing outside this list can be offered, whatever the model writes.
 enum BuddyChange: Equatable {
     case size(BuddySize), character(BuddyCharacter), theme(BuddyTheme)
-    case strip(Bool), stripStyle(InfoStyle), stripItem(InfoItem, Bool)
+    case strip(Bool), stripStyle(InfoStyle), stripDraw(InfoDraw), stripItem(InfoItem, Bool)
     case reminders(Bool), reminder(NewsTopic, Bool)
     case remember(String), forget(String)
     /// A change to the habits: the offer as the model wrote it, and the words the app worked out for its button.
@@ -219,6 +220,7 @@ enum BuddyChange: Equatable {
         case "look": return BuddyTheme(rawValue: rest.lowercased()).map(Self.theme)
         case "strip": return flag(rest).map(Self.strip)
         case "strip-style": return InfoStyle(rawValue: rest.lowercased()).map(Self.stripStyle)
+        case "strip-draw": return InfoDraw(rawValue: rest.lowercased()).map(Self.stripDraw)
         case "strip-item": return named(rest).flatMap { n, on in InfoItem(rawValue: n).map { .stripItem($0, on) } }
         case "reminders": return flag(rest).map(Self.reminders)
         case "reminder": return named(rest).flatMap { n, on in NewsTopic(rawValue: n).map { .reminder($0, on) } }
@@ -243,6 +245,7 @@ enum BuddyChange: Equatable {
         case .theme(let t): L("Change the look to \(t.name)", "Đổi giao diện thành \(t.name)")
         case .strip(let on): on ? L("Show the strip of numbers", "Bật dải số liệu") : L("Hide the strip of numbers", "Tắt dải số liệu")
         case .stripStyle(let s): L("Show the strip as \(s.name.lowercased())", "Đổi kiểu dải số thành \(s.name)")
+        case .stripDraw(let d): L("Show the strip as a small table: \(d.name.lowercased())", "Hiện dải số kiểu Bảng nhỏ, \(d.name.lowercased())")
         case .stripItem(let i, let on): on ? L("Add \(i.name) to the strip", "Thêm \(i.name) vào dải số") : L("Take \(i.name) off the strip", "Bỏ \(i.name) khỏi dải số")
         case .reminders(let on): on ? L("Switch reminders on", "Bật lời nhắc") : L("Switch reminders off", "Tắt lời nhắc")
         case .reminder(let t, let on): on ? L("Remind me: \(t.name)", "Bật lời nhắc: \(t.name)") : L("No more reminders: \(t.name)", "Tắt lời nhắc: \(t.name)")
