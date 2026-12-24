@@ -22,7 +22,9 @@ check(near(AIPrices.dollars(m.uses[0])!, (1450 * 4 + 500 * 20 + 2000 * 0.2) / 1e
 check(read([#"data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"\"usage\": 5"}}"#]).uses.isEmpty, "the word usage in an answer is not a count")
 check(near(AIPrices.dollars(AIUse(model: "claude-haiku-5-5", input: 100_000, output: 1000))!, 0.0105), "Haiku, short prompt")
 check(near(AIPrices.dollars(AIUse(model: "claude-haiku-5-5", input: 60_000, output: 1000, cacheRead: 40_001))!, (60_000 * 0.5 + 1000 * 2.5 + 40_001 * 0.05) / 1e6), "Haiku, a prompt over 100k counts the cache")
-check(AIPrices.of(AIUse(model: "claude-sonnet-5-5-20261101")) != nil && AIPrices.of(AIUse(model: "claude-sonnet-5-55")) == nil && AIPrices.of(AIUse(model: "gpt-9")) == nil, "a dated name is found, another model is not")
+check(["claude-sonnet-5-5-20261101", "claude-sonnet-5-9", "claude-sonnet-7"].allSatisfy { AIPrices.of(AIUse(model: $0))?.input == 2 }
+      && AIPrices.of(AIUse(model: "claude-opus-6"))?.output == 20, "a version that is not in the table borrows its tier's price")
+check(["gpt-9", "claude-new-9", "my-opus-5", ""].allSatisfy { AIPrices.of(AIUse(model: $0)) == nil }, "another company or an unknown tier has no price")
 
 let two = AIMeter.of(Data(#"{"model":"claude-opus-5-6","content":[],"usage":{"input_tokens":400,"output_tokens":200,"iterations":[{"type":"message","model":"claude-fable-5-2","input_tokens":500,"output_tokens":100},{"type":"fallback_message","model":"claude-opus-5-6","input_tokens":400,"output_tokens":200}]}}"#.utf8))
 let twoRow = AIRow.of(two.uses, source: "claude")
