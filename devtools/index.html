@@ -590,13 +590,15 @@ body[data-tab=home] #home,body[data-tab=habittoday] #habittoday,body[data-tab=ha
 .nt-next span{font-size:12px;color:var(--mute)}
 .nt-next .w{flex:1;min-width:0}
 /* ---------- Personal › Overview: tiles the user picks ---------- */
-.home{padding:14px 20px 20px}
-.hm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:112px;grid-auto-flow:row dense;gap:12px}
-.hm-t{position:relative;display:flex;flex-direction:column;min-width:0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;transition:background var(--dur-sm) var(--ease-std)}
+/* One page, no scrolling: a small tile is two rows of the grid, Today three, a large tile four, and homeFit gives a row
+   the height that fills the window. `.dense`: an arranged page with more tiles, drawn tighter so that it still fits. */
+.home{padding:12px 20px}
+.hm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:49px;grid-auto-flow:row dense;gap:10px}
+.hm-t{position:relative;grid-row:span 2;display:flex;flex-direction:column;min-width:0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;transition:background var(--dur-sm) var(--ease-std)}
 html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) .hm-t{border-color:transparent}
 .hm-t:is([data-size=w],[data-size=b]){grid-column:span 2}
-.hm-t[data-size=f]{grid-column:1/-1}
-.hm-t:is([data-size=b],[data-size=f]){grid-row:span 2}
+.hm-t[data-size=f]{grid-column:1/-1;grid-row:span 3}
+.hm-t[data-size=b]{grid-row:span 4}
 .hm-h{all:unset;display:flex;align-items:center;gap:7px;flex:none;font:500 12.5px/18px var(--sans);color:var(--mute)}
 .hm-h span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button.hm-h{cursor:pointer}
@@ -620,6 +622,7 @@ html:is([data-theme=carbon],[data-theme=dusk],[data-theme=graphite],[data-theme=
 html[data-theme=smoke] :is(.home,.cn-dlg){--c1:#7FE0E6;--c2:#C3B8FF}
 html[data-theme=phosphor] :is(.home,.cn-dlg){--c1:var(--acc);--c2:#A394F2}
 html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
+:is(html[data-theme=carbon],html[data-theme=phosphor]) .hm-t[data-size=s] .hm-h>.i{display:none}   /* their letters are wide: the name needs the room */
 .hm-n[data-lv=warn] b{color:var(--warn)}.hm-n[data-lv=bad] b{color:var(--bad)}
 .hm-h{width:100%}.hm-h .hm-side{flex:none;max-width:70%;margin-left:auto;font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
 .hm-side[data-lv=warn]{color:var(--warn)}.hm-side[data-lv=bad]{color:var(--bad)}
@@ -643,13 +646,13 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 .hm-sky{position:absolute;inset:0;background:linear-gradient(var(--st),var(--sl));color:var(--si);border-radius:inherit;overflow:hidden;pointer-events:none}
 .hm-sky button{pointer-events:auto}
 .hm-sky>svg{position:absolute;inset:0;width:100%;height:100%}
-.hm-now{position:absolute;left:20px;top:18px;width:300px}
-.hm-now b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance;font-size:22px;font-weight:600;line-height:1.25;letter-spacing:-.015em}
-.hm-now span{display:block;margin:4px 0 12px;font-size:13px;line-height:18px;color:color-mix(in srgb,var(--si) 88%,transparent)}
-.hm-do{position:relative;z-index:1;min-height:32px;padding:5px 14px;border:0;border-radius:var(--r-ctrl);background:var(--si);color:var(--st);font:600 13px var(--sans);cursor:pointer}
+.hm-now{position:absolute;left:16px;top:12px;width:320px}
+.hm-now b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance;font-size:20px;font-weight:600;line-height:1.25;letter-spacing:-.015em}
+.hm-now span{display:block;margin:2px 0 6px;font-size:13px;line-height:18px;color:color-mix(in srgb,var(--si) 88%,transparent)}
+.hm-do{position:relative;z-index:1;min-height:30px;padding:4px 14px;border:0;border-radius:var(--r-ctrl);background:var(--si);color:var(--st);font:600 13px var(--sans);cursor:pointer}
 .hm-do:hover{opacity:.9}
 .hm-sky button:focus-visible{outline:2px solid var(--si);outline-offset:2px}
-.hm-day{position:absolute;left:12px;right:12px;bottom:10px;display:flex;gap:6px;margin:0;padding:0;list-style:none}
+.hm-day{position:absolute;left:12px;right:12px;bottom:8px;display:flex;gap:6px;margin:0;padding:0;list-style:none}
 .hm-day li{flex:1;min-width:0}.hm-day li.hm-rest{flex:none}
 .hm-day button{position:relative;z-index:1;display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 10px;border:0;border-radius:10px;background:#0A0E1A9E;color:#fff;font:12px/1.25 var(--sans);text-align:left;cursor:pointer;transition:background var(--dur-sm) var(--ease-std)}
 .hm-day button:hover{background:#0A0E1AC7}
@@ -666,6 +669,8 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 [data-size=w] .hm-now b{font-size:14px;-webkit-line-clamp:2}
 [data-size=w] .hm-now span{margin:1px 0 5px;font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-size=w] .hm-do{min-height:26px;padding:2px 11px;font-size:12px}
+/* The whole row: the button stands beside the line it belongs to, clear of the habits below. */
+@media (min-width:761px){[data-size=f] .hm-now{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 14px;width:440px}[data-size=f] .hm-now b{grid-column:1/-1;font-size:22px}[data-size=f] .hm-now span{margin:0}[data-size=f] .hm-now span:last-child{grid-column:1/-1}[data-size=f] .hm-do{justify-self:start}}
 /* The sun comes up once when the page opens, then stands still. */
 .hm-in .hm-sun{animation:hm-rise .7s var(--ease-in) both}
 @keyframes hm-rise{from{transform:translateY(24px);opacity:0}}
@@ -698,23 +703,47 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 .hm-act .i{width:12px;height:12px}
 .hm-tray{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
 .hm-tray h2{margin:0 4px 0 0;font:600 13px var(--sans)}
-@media (max-width:760px){.hm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-now{left:14px;right:14px;top:12px;width:auto}.hm-now b{font-size:18px}.hm-now span{margin-bottom:8px}}
+.dense .hm-t:not([data-w=today]){padding:7px 12px}.dense .hm-h{line-height:16px}
+.dense :is(.hm-n,.hm-io){min-height:0}.dense :is(.hm-n>*,.hm-two>*):not(.hm-pic){flex-shrink:0}.dense .cn-b img{width:108px;top:-16px}
+.dense .hm-n b{margin-top:0;font-size:24px;line-height:26px}.dense .hm-temp{font-size:20px;line-height:26px}
+.dense .hm-io b{margin-top:0;line-height:24px}.dense .hm-pic text{display:none}.dense .hm-pic.wide{margin:auto -12px -7px}
+.dense .db-num{margin-top:0}.dense .db-num b{line-height:26px}.dense .cn-two{margin-top:0;font-size:23px}
+.dense .hm-t[data-size=w] .hm-list{margin-top:0}.dense .hm-t[data-size=w] :is(.hm-list .nt-row,.hm-clip){height:26px}
+.tight .hm-t:not([data-w=today]){padding-block:5px}.dense .cn-low{display:flex;gap:10px}
+.dense .hm-tools{margin-top:3px}.dense .hm-tools button{gap:1px}
+.dense [data-size=w] .hm-now{top:7px}.dense [data-size=w] .hm-now b{-webkit-line-clamp:1}
+.tight [data-size=w] .hm-now b{-webkit-line-clamp:2;margin-bottom:4px}.tight [data-size=w] .hm-now b+span:not([role=alert]):not(:last-child){display:none}
+.dense [data-size=f] .hm-now{top:9px}.tight [data-size=f] .hm-now b{-webkit-line-clamp:1}
+.dense .cn-big{margin-top:2px;font-size:28px}.dense .cn-ai .cn-mid{margin-top:4px}.dense .cn-rc>div{padding-top:10px}.dense .cn-rc p small{display:none}
+.dense .cn-n{padding-top:6px}.dense .cn-b>.btn{margin-top:4px}.dense .hm-act{bottom:6px}
+.hm-tray p{margin:0;font-size:13px;color:var(--mute)}
+@media (max-width:760px){.hm-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:50px;gap:12px}.hm-t[data-size=f]{grid-row:span 4}.hm-now{left:14px;right:14px;top:12px;width:auto}.hm-now b{font-size:18px}.hm-now span{margin-bottom:8px}}
 /* ---------- Personal › Menu bar: the item itself on a light and a dark bar, and the ready-made ones ---------- */
-.mbar{padding:16px 20px 24px;max-width:760px}
-.mb-now{overflow:hidden;border:1px solid var(--line);border-radius:var(--r-card)}
+.mbar{padding:14px 20px;max-width:900px}
+.mb-now{overflow:hidden;border-radius:var(--r-card);background:radial-gradient(90% 160% at 12% 0,#A9CDE8,transparent 70%),radial-gradient(80% 170% at 95% 10%,#F3CDB4,transparent 70%),#DCE3EC}
+.mb-big{display:grid;place-items:center;height:84px;padding:0 16px}.mb-big img{max-width:100%;height:auto}
 .mb-bar{display:flex;align-items:center;justify-content:flex-end;gap:13px;height:28px;padding:0 14px;color:#000;background:linear-gradient(#ffffff66 0 0),linear-gradient(120deg,#8FB7D8,#C9D6E4 45%,#E7CDBB);font:500 13px var(--sans);white-space:nowrap}
 .mb-bar.dk{color:#fff;background:linear-gradient(#00000040 0 0),linear-gradient(120deg,#131C33,#2B3358 50%,#51405F)}
 .mb-bar img{height:18px;margin-right:1px}.mb-bar svg{flex:none}
-.mb-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0 0;font-size:13px;color:var(--mute)}.mb-note.warn{color:var(--warn)}
-.mb-sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 20px}
-.mb-set{padding:0;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);color:var(--ink);font:13px var(--sans);text-align:left;cursor:pointer}
-.mb-set>span{display:flex;justify-content:space-between;gap:8px;padding:8px 12px}.mb-set>.pic{height:40px;padding:0 8px;align-items:center;justify-content:center;background:linear-gradient(120deg,#A9C8E1,#D9E1EA 45%,#EBD7C9)}
-.mbar.dk .mb-set>.pic{background:linear-gradient(120deg,#131C33,#2B3358 50%,#51405F)}
-.mb-set img{height:22.5px;max-width:100%;object-fit:contain}.mb-set small{font-size:12.5px;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
-.mb-set:hover>span:last-child{background:var(--hover)}.mb-set[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);font-weight:600}
-.mbar h2{margin:0 0 8px;font:600 13px var(--sans)}.mb-parts{display:flex;flex-wrap:wrap;gap:8px}
-.mb-parts [aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
-@media (max-width:520px){.mb-sets{grid-template-columns:1fr}}
+.mb-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:9px 0 0;font-size:13px;color:var(--mute)}.mb-note.warn{color:var(--warn)}
+/* One row for the icon and one for each part: a switch, and a picture for each way to draw it. Only the chosen one has a frame.
+   The ready-made ones stand aside, a card each. */
+.mb-pick{display:grid;grid-template-columns:minmax(0,1fr) 226px;gap:14px;margin-top:14px}
+.mb-rows{padding:3px 14px;border-radius:var(--r-card);background:var(--surface)}
+.mb-row{display:grid;grid-template-columns:30px minmax(0,1fr) repeat(3,92px);gap:0 8px;align-items:center;height:54px}
+.mb-row+.mb-row{border-top:1px solid var(--rule)}
+.mb-row h2{margin:0 0 0 2px;font:500 13.5px/18px var(--sans)}.mb-row.off h2{color:var(--mute)}
+.mb-c{display:grid;place-items:center;min-width:0;height:40px;padding:0 6px;border:0;border-radius:var(--r-ctrl);background:none;cursor:pointer}
+.mb-c img{height:19px;max-width:100%;object-fit:contain;opacity:.7}.off .mb-c img{opacity:.45}
+.mb-c:hover{background:var(--hover)}.mb-row .mb-c:hover img,.mb-c[aria-pressed=true] img{opacity:1}
+.mb-c[aria-pressed=true]{background:var(--acc-soft);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.mb-c[data-style=bar]{grid-column:4}.mb-c[data-style=short]{grid-column:5}
+.mb-ready{display:flex;flex-direction:column;gap:8px;min-height:388px}
+.mb-ready h2{margin:0 0 -3px 2px;font:500 12.5px/18px var(--sans);color:var(--mute)}
+.mb-ready button{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;padding:3px 12px;border:0;border-radius:var(--r-card);background:var(--surface);color:var(--ink);font:500 12.5px/16px var(--sans);text-align:left;cursor:pointer}
+.mb-ready button:hover{background:color-mix(in srgb,var(--ink) 6%,var(--surface))}.mb-ready button:active{background:var(--acc-soft)}
+.mb-ready img{height:19px;max-width:100%;object-fit:contain;object-position:left}
+@media (max-width:760px){.mb-pick{grid-template-columns:1fr;gap:20px}.mb-row{grid-template-columns:30px repeat(2,minmax(0,1fr)) minmax(0,1fr);height:auto;padding:9px 0}.mb-row h2{grid-column:2/-1}.mb-c{margin-top:6px}.mb-c:nth-of-type(2){grid-column:2}.mb-c[data-style=bar]{grid-column:3}.mb-c[data-style=short]{grid-column:4}.mb-ready{display:grid;grid-template-columns:1fr 1fr;min-height:0}.mb-ready h2{grid-column:1/-1}.mb-ready button{min-height:52px}}
 /* ---------- Overview: Dev Buddy, AI spend, the sky, the break, the helping hand ---------- */
 .cn-big{display:block;margin-top:6px;font:600 34px/1.15 var(--sans);letter-spacing:-.025em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cn-mid{display:block;font:600 22px/28px var(--sans);letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -773,7 +802,7 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 [data-size=s] .db-num{gap:4px}[data-size=s] .db-num:has(.cn-hot) b{font-size:15.5px!important}[data-size=s] .db-num b{font-size:19px}[data-size=s] .db-num small{margin-left:2px;font-size:12px}[data-w=buddy][data-size=s] .hm-h>.i{display:none}
 [data-size=w] .db-num b{font-size:23px}[data-size=w] .db-num small{font-size:13px;margin-left:4px}
 .hm-t[data-w=buddy] .hm-side{color:var(--ink);font-weight:600}
-@media (max-width:480px){.cn-ai{padding-right:0}.hm-t[data-w=ai][data-size=b]{grid-row:span 3}.cn-rc{top:auto;bottom:0;left:16px;right:16px;width:auto}.cn-rc svg{display:none}.hm-b .cn-ai .cn-end{margin-top:0}.cn-3{gap:12px}}
+@media (max-width:480px){.cn-ai{padding-right:0}.hm-t[data-w=ai][data-size=b]{grid-row:span 6}.cn-rc{top:auto;bottom:0;left:16px;right:16px;width:auto}.cn-rc svg{display:none}.hm-b .cn-ai .cn-end{margin-top:0}.cn-3{gap:12px}}
 
 .nt-list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
 .nt-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--rule)}
@@ -2334,7 +2363,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 
 <!-- ================= PERSONAL › MENU BAR (what the item in the macOS menu bar shows; mbPaint) ================= -->
 <main id="menubar" class="view" aria-labelledby="mbH">
-  <section class="hero pg" id="h-menubar"><div class="hero-top" data-no-tr><button type="button" class="btn sm" id="mbReset" hidden></button></div><h1 id="mbH"><b>Menu bar</b><span data-hl hidden></span></h1><span class="hero-big empty" data-big hidden></span><div class="hero-sub" hidden><span data-sub></span></div></section>
+  <section class="hero pg" id="h-menubar"><div class="hero-top" data-no-tr><button type="button" class="btn sm" id="mbBack" hidden></button></div><h1 id="mbH"><b>Menu bar</b><span data-hl hidden></span></h1><span class="hero-big empty" data-big hidden></span><div class="hero-sub" hidden><span data-sub></span></div></section>
   <div class="mbar" id="mbBody" data-no-tr></div>
 </main>
 
@@ -10767,14 +10796,16 @@ requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.
 /* ================= Personal › Overview =================
    The page the panel opens on when the user opens it themself (icon, shortcut, Dock); a link, a notification or the
    buddy still lands on its own page. The user picks the tiles, their order and size; kept in localStorage dt.home as
-   [[id, size], …]. Sizes: s = 1 column, w = 2 columns, b = 2 columns and 2 rows, f = the whole row, 2 rows high. */
-const HOME_DEFAULT = [['today', 'f'], ['quota', 's'], ['sess', 's'], ['cpu', 's'], ['ram', 's'], ['ports', 's'], ['health', 's'], ['io', 's'], ['buddy', 's'], ['ai', 'b'], ['paste', 'w'], ['tools', 'w']];
+   [[id, size], …]. Sizes: s = 1 column, w = 2 columns, b = 2 columns and 2 rows, f = the whole row, half as high again.
+   As it comes it fits the panel without scrolling: Today, then a row for AI, a row for the Mac, a row for the rest. */
+const HOME_DEFAULT = [['today', 'f'], ['quota', 'w'], ['sess', 's'], ['ai', 's'], ['cpu', 's'], ['ram', 's'], ['io', 's'], ['buddy', 's'], ['ports', 's'], ['health', 's'], ['paste', 'w']];
 /* The page as it came until 1.28, when the disk and the network had a tile each: kept as saved by someone who only opened Customize. */
 const HOME_WAS = ['[["today","f"],["quota","s"],["sess","s"],["cpu","s"],["ram","s"],["ports","s"],["health","s"],["disk","s"],["net","s"],["paste","w"],["tools","w"]]',
   '[["today","f"],["quota","s"],["sess","w"],["cpu","s"],["ram","s"],["ports","s"],["health","s"],["io","s"],["paste","w"],["tools","w"]]',
-  '[["today","f"],["quota","s"],["sess","s"],["cpu","s"],["ram","s"],["ports","s"],["health","s"],["io","s"],["buddy","s"],["paste","w"],["tools","w"]]'];
+  '[["today","f"],["quota","s"],["sess","s"],["cpu","s"],["ram","s"],["ports","s"],["health","s"],["io","s"],["buddy","s"],["paste","w"],["tools","w"]]',
+  '[["today","f"],["quota","s"],["sess","s"],["cpu","s"],["ram","s"],["ports","s"],["health","s"],["io","s"],["buddy","s"],["ai","b"],["paste","w"],["tools","w"]]'];
 /* Tiles added after someone may have arranged the page: each joins once, at the end. Taken off, it stays off. */
-const HOME_NEW = [['buddy', 's'], ['ai', 'b']];
+const HOME_NEW = [['buddy', 's'], ['ai', 's']];
 function homeJoin(list, told) { return [...list, ...HOME_NEW.filter(([id]) => !told.includes(id) && !list.some(t => t[0] === id))] }
 const HOME_SIZE = { s: () => L('Small', 'Nhỏ'), w: () => L('Wide', 'Rộng'), b: () => L('Large', 'Lớn'), f: () => L('Full row', 'Cả hàng') };
 /* A tile: the number, a short reading in the corner (`side`), and the picture of that number. `line` says the whole thing for a
@@ -10848,10 +10879,10 @@ function hmTown(awake, wait, light) {
   for (let i = 0; i < Math.min(awake, 54); i++) lit[HM_LIT[i % 9]].push(i < wait);
   const pane = (x, y, on) => `M${x} ${y}h7.5v8.5h-7.5z`, dark = [], warm = [], amber = [];
   const walls = HM_TOWN.map(([x, y, w], b) => { for (let i = 0; i < 6; i++) (lit[b][i] == null ? dark : lit[b][i] ? amber : warm).push(pane(x + w / 2 - 9 + i % 2 * 11, y + 22 + (i / 2 | 0) * 13)); return `M${x} ${y + 14}h${w}V280h${-w}z` }).join('');
-  return `<path d="M-300 176H0C120 150 220 158 380 166S640 150 764 158H900V280H-300z${HM_FAR.map(([x, y, w]) => `M${x} ${y + 18}h${w}V280h${-w}z`).join('')}" fill="${c(72)}"/><path d="${walls}" fill="${c(45)}"/>`
+  return `<path d="M-1200 176H0C120 150 220 158 380 166S640 150 764 158H900V280H-1200z${HM_FAR.map(([x, y, w]) => `M${x} ${y + 18}h${w}V280h${-w}z`).join('')}" fill="${c(72)}"/><path d="${walls}" fill="${c(45)}"/>`
     + `<path d="${dark.join('')}" fill="#fff" opacity="${light ? .14 : .07}"/><path d="${warm.join('')}" fill="#FFE9A8"/><path d="${amber.join('')}" fill="#FFB84A"/>`
     + HM_TOWN.map(([x, y, w], b) => lit[b].includes(true) ? `<circle cx="${x + w / 2}" cy="${y - 1}" r="7.5" fill="#FFB84A"/><path d="M${x + w / 2} ${y - 5}v4.6M${x + w / 2} ${y + 2.6}v.2" stroke="#2A1A00" stroke-width="1.9" stroke-linecap="round"/>` : '').join('')
-    + `<path d="M-300 190H0C160 172 300 186 420 190S660 180 764 186H900V280H-300z" fill="${c(24)}"/>`;
+    + `<path d="M-1200 190H0C160 172 300 186 420 190S660 180 764 186H900V280H-1200z" fill="${c(24)}"/>`;
 }
 /* The one thing to do now: sessions waiting for you, then the next habit in the order of the Today page. */
 function hmNext(all, today, left, m, wait) {
@@ -10878,9 +10909,9 @@ function hmScene(size) {
     return `<circle cx="${x}" cy="${y}" r="5" fill="var(${done ? '--si' : '--st'})" stroke="var(--si)" stroke-width="1.6"/>` + (done ? `<path d="M${x - 2.3} ${y}l1.7 1.7 3-3.2" fill="none" stroke="var(--st)" stroke-width="1.5"/>` : '') }).join('');
   const say = [ntTime(m), awake && L(`${awake} Claude ${plural(awake, 'session')} awake`, `${awake} phiên Claude đang thức`), wait && L(`${wait} waiting for you`, `${wait} phiên chờ bạn`), today.length && L(`${today.length - left.length} of ${today.length} habits done`, `đã xong ${today.length - left.length}/${today.length} thói quen`)].filter(Boolean).join(', ');
   /* The chips keep the order of the day, starting one before the next habit, so a wrong tick is undone where it was made. */
-  const room = size === 'w' ? 0 : full ? 5 : 2, max = today.length > room && full ? 4 : room, from = Math.max(0, Math.min(today.length - max, today.indexOf(left[0]) - 1)), chips = today.slice(from, from + max), rest = today.length - chips.length;
-  return `<div class="hm-sky" style="--st:${k.top};--sl:${k.low};--si:${k.light ? '#14213A' : '#fff'}"><svg viewBox="0 0 ${full ? '764 236' : size === 'w' ? '376 112' : '376 236'}" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="${esc(say)}">`
-    + `<g${full ? '' : ` transform="${size === 'w' ? 'translate(-36 -10) scale(.55)' : 'translate(-84 74) scale(.62)'}"`}>${sky}<path d="M372 158A182 122 0 0 1 736 158" fill="none" stroke="var(--si)" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="1 6" stroke-linecap="round"/>${dots}<g class="hm-sun">${sun}</g>${hmTown(awake, wait, k.light)}</g></svg>`
+  const max = size === 'w' ? 0 : full ? 3 : 2, from = Math.max(0, Math.min(today.length - max, today.indexOf(left[0]) - 1)), chips = today.slice(from, from + max), rest = today.length - chips.length;
+  return `<div class="hm-sky" style="--st:${k.top};--sl:${k.low};--si:${k.light ? '#14213A' : '#fff'}"><svg viewBox="0 0 ${full ? '764 168' : size === 'w' ? '376 112' : '376 236'}" preserveAspectRatio="xMaxYMax meet" role="img" aria-label="${esc(say)}">`
+    + `<g transform="${full ? 'translate(214 -2) scale(.72)' : size === 'w' ? 'translate(-36 -10) scale(.55)' : 'translate(-84 74) scale(.62)'}">${sky}<path d="M372 158A182 122 0 0 1 736 158" fill="none" stroke="var(--si)" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="1 6" stroke-linecap="round"/>${dots}<g class="hm-sun">${sun}</g>${hmTown(awake, wait, k.light)}</g></svg>`
     + `<div class="hm-now"><b title="${esc(n.big)}">${esc(n.big)}</b>${ntProblem ? `<span role="alert">${esc(ntProblem)}</span>` : `<span>${esc(n.why)}</span>`}${n.btn ? `<button type="button" class="hm-do" ${n.attr}>${esc(n.btn)}</button>` : ''}</div>`
     + (chips.length ? `<ul class="hm-day">${chips.map(h => { const done = h.today === 'done';
       return `<li><button type="button" data-hm-mark="${esc(h.id)}" aria-pressed="${done}" title="${esc(h.text)}" aria-label="${esc(done ? L(`Not done: ${h.text}`, `Bỏ đánh dấu ${h.text}`) : L(`Done: ${h.text}`, `Đánh dấu xong ${h.text}`))}"><i>${hmIcon('i-check')}</i><span>${esc(h.text)}<small>${h.timeMin == null ? esc(L('Any time', 'Lúc nào cũng được')) : ntTime(h.timeMin)}</small></span></button></li>` }).join('')}`
@@ -10903,16 +10934,16 @@ const HOME = {
     return hmNum(n, L('awake', 'đang thức'), wait ? L(`${wait} waiting for you`, `${wait} phiên chờ bạn`) : L('none waiting for you', 'không phiên nào chờ bạn'), { side: wait ? L(`! ${wait} waiting`, `! ${wait} chờ`) : '', sl: 'warn', pic: n ? HM_PIC.sess(hmW(size), n, wait) : '' }) } },
   cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load'], s => { const t = s.sensors?.chipC, lv = levelOf('chipt', s) || 'ok', n = L(`${s.cores} cores`, `${s.cores} nhân`);
     return [Math.round(s.cpu.total), '%', t == null ? n : `${n}, ${Math.round(t)}°C`, { side: t == null ? n : '', temp: t == null ? '' : `${hmMark(lv)}${Math.round(t)}°`, sl: lv, pic: xmChart(s.cpu.history, 100, [M.cpu.warn, M.cpu.bad]), wide: true }] }) },
-  ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: size => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), (s, lv) => { const g = `${nVi(s.ram.used / 1073741824, 1)} / ${nVi(s.ram.total / 1073741824)} GB`; return [Math.round(s.ram.percent), '%', g, { side: g, pic: HM_PIC.ram(hmW(size), s.ram.percent, lv) }] }) },
+  ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', here: () => grpHere('sys'), html: size => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), (s, lv) => { const g = `${nVi(s.ram.used / 1073741824, 1)} / ${nVi(s.ram.total / 1073741824)} GB`; return [Math.round(s.ram.percent), '%', g, { side: g.replace(' / ', '/'), pic: HM_PIC.ram(hmW(size), s.ram.percent, lv) }] }) },
   buddy: { name: () => 'Dev Buddy', icon: 'i-buddy', sizes: 'swb', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnBuddy() : cnSmall(size) },
-  ai: { name: () => L('AI spend', 'Tiền AI'), icon: 'i-receipt', sizes: 'bs', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnAi() : cnAiSmall() },
+  ai: { name: () => L('AI spend', 'Tiền AI'), icon: 'i-receipt', sizes: 'sb', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnAi() : cnAiSmall() },
   gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; if (q?.gpu == null) return hmWait();
     const f = q.gpuMHz ? xrGHz(q.gpuMHz) : '', t = q.gpuC ? `${Math.round(q.gpuC)}°C` : ''; return hmNum(Math.round(q.gpu), '%', [f, t].filter(Boolean).join(' · '), { side: f, temp: q.gpuC ? `${Math.round(q.gpuC)}°` : '', pic: xmChart(q.hist?.gpu, 100), wide: true }) } },
   heat: { name: () => L('Heat', 'Nhiệt'), icon: 'i-pulse', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: size => { const q = SYS.last?.sensors; if (q?.chipC == null) return hmWait();
-    const fans = q.fans?.length ? q.fans.some(f => f >= 1) ? L(`fans ${nInt(Math.max(...q.fans))} rpm`, `quạt ${nInt(Math.max(...q.fans))}`) : L('fans resting', 'quạt nghỉ') : '', lv = levelOf('chipt', SYS.last), side = [q.watts && xrW(q.watts), size === 'w' && fans].filter(Boolean).join(' · ');
+    const fans = q.fans?.length ? q.fans.some(f => f >= 1) ? L(`fans ${nInt(Math.max(...q.fans))}`, `quạt ${nInt(Math.max(...q.fans))}`) : L('fans resting', 'quạt nghỉ') : '', lv = levelOf('chipt', SYS.last), side = [q.watts && xrW(q.watts), size === 'w' && fans].filter(Boolean).join(' · ');
     return hmNum(Math.round(q.chipC) + '°', size === 'w' || !fans ? 'CPU' : fans, [q.watts && xrW(q.watts), fans].filter(Boolean).join(' · '), { lv, side, pic: HM_PIC.heat(hmW(size), q.chipC, lv) }) } },
   /* The disk and the network share a tile, a line each. The corner says how full the disk is, or names what is off its limits. */
-  io: { name: () => L('SSD, network', 'SSD, mạng'), icon: 'i-disk', sizes: 's', go: 'sys', here: () => grpHere('sys'), html: () => {
+  io: { name: () => L('SSD, net', 'SSD, mạng'), icon: 'i-disk', sizes: 's', go: 'sys', here: () => grpHere('sys'), html: () => {
     const s = SYS.last; if (!s) return hmWait();
     const d = s.disk, n = s.net, off = n?.kind === 'Offline', [dk, dl] = worst(s, ['disk', 'smart']), [nk, nl] = off ? ['', 'bad'] : n?.wifi ? worst(s, ['rssi', 'snr', 'link']) : ['', 'ok'];
     const name = k => `${M[k].vi}: ${M[k].fmt(M[k].get(s))}`;
@@ -10978,9 +11009,26 @@ function homeBuild() {
     || `<p class="hm-empty">${esc(L('No tiles yet. Press Customize to add some.', 'Chưa có ô nào. Bấm Tuỳ chỉnh để thêm.'))}</p>`;
   const rest = Object.keys(HOME).filter(id => HOME[id].here() && !homeTiles.some(t => t[0] === id));
   $('#homeTray').hidden = !homeEdit;
-  $('#homeTray').innerHTML = homeEdit ? `<h2>${esc(rest.length ? L('Add a tile', 'Thêm ô') : L('Every tile is on the page', 'Mọi ô đều đang hiện'))}</h2>${rest.map(id => `<button type="button" class="btn sm" data-hm-add="${id}">${hmIcon('i-plus')}${esc(HOME[id].name())}</button>`).join('')}` : '';
-  homePaint();
+  $('#homeTray').innerHTML = homeEdit ? `<h2>${esc(rest.length ? L('Add a tile', 'Thêm ô') : L('Every tile is on the page', 'Mọi ô đều đang hiện'))}</h2>${rest.map(id => `<button type="button" class="btn sm" data-hm-add="${id}">${hmIcon('i-plus')}${esc(HOME[id].name())}</button>`).join('')}<p hidden>${esc(L('More than one page holds, so it scrolls', 'Nhiều hơn một trang nên phải cuộn'))}</p>` : '';
+  homeFit(); homePaint();
 }
+/* The rows share the height of the window. A large window draws everything larger, up to a half, before it adds air; an
+   arranged page with more tiles is drawn tighter. Past HM_ROW_MIN the page scrolls, with rows of the usual height. */
+const HM_ROW = 49, HM_ROW_MIN = 34, HM_ROW_MAX = 78, HM_GAP = 10;
+function homeFit() {
+  if (document.body.dataset.tab !== 'home') return;
+  const g = $('#homeGrid'), c = $('#content'), set = (z, row, dense) => { g.style.zoom = z; g.style.gridAutoRows = row; g.classList.toggle('dense', dense); g.classList.toggle('tight', dense && parseFloat(row) < 38) };
+  const n = getComputedStyle(g).gridTemplateRows.split(' ').length, W = c.clientWidth - 40, H = c.clientHeight - $('#h-home').offsetHeight - 24;
+  let long = false;
+  if (innerWidth <= 760) set('', '', false);
+  else {
+    const z = Math.max(1, Math.min(1.5, W / 772, H / (n * (HM_ROW + HM_GAP) - HM_GAP))), row = (H / z + HM_GAP) / n - HM_GAP;
+    long = row < HM_ROW_MIN;
+    set(z === 1 ? '' : z.toFixed(3), (long ? HM_ROW : Math.min(HM_ROW_MAX, Math.floor(row * 20) / 20)) + 'px', !long && row < 46);
+  }
+  const say = $('#homeTray p'); if (say) say.hidden = !long;
+}
+addEventListener('resize', homeFit);
 /* Only a tile whose words changed is drawn again, so hover, focus and a half-typed value stay put. */
 function homePaint() {
   if (document.body.dataset.tab !== 'home') return;
@@ -11259,39 +11307,51 @@ document.addEventListener('keydown', e => {
 });
 
 /* ================= Personal › Menu bar =================
-   Six ready-made looks and a switch for each part. Every picture is drawn by the app itself (StatusImage.swift) from what it
-   reads now, so the page cannot differ from the menu bar. Asked for every 3 seconds, only while the page shows. */
+   Mix and match: an icon, and each part hidden or in a style of its own; one press each. The ready-made ones are a place to
+   start from. Every picture is drawn by the app itself (StatusImage.swift) from what it reads now, so the page cannot
+   differ from the menu bar. Asked for every 3 seconds, only while the page shows. */
 const MB_SETS = { now: () => L('As it comes', 'Mặc định'), icon: () => L('Icon only', 'Chỉ biểu tượng'), short: () => L('Short', 'Gọn'), bar: () => L('Bars', 'Vạch'), claude: () => L('Working with Claude', 'Làm với Claude'), full: () => L('Whole Mac', 'Cả máy') };
 const MB_PARTS = { mac: () => L('CPU and RAM', 'CPU và RAM'), claude: () => L('Claude quota', 'Quota Claude'), wait: () => L('Sessions waiting', 'Phiên chờ bạn'), net: () => L('Network', 'Mạng'), disk: () => L('Disk space left', 'Đĩa còn trống') };
+const MB_ICONS = { hug: () => L('Braces around', 'Ngoặc ôm hai bên'), lead: () => L('Braces in front', 'Ngoặc đứng trước'), face: () => L('Your buddy', 'Buddy của bạn') };
+const MB_STYLES = { num: () => L('numbers', 'số'), bar: () => L('bars', 'vạch'), short: () => L('short', 'gọn') };
 const MB_WIDE = 190;   // points: past this a MacBook's notch may hide it
 const MB_SIDE = '<svg width="25" height="12" viewBox="0 0 25 12" aria-hidden="true"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="1.8" fill="currentColor"/><path d="M23 4v4c1-.3 1.5-1 1.5-2S24 4.3 23 4z" fill="currentColor" opacity=".5"/></svg><svg width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.5a10 10 0 0 1 14 0M4 7.3a6.4 6.4 0 0 1 9 0"/><circle cx="8.5" cy="10.7" r="1" fill="currentColor"/></svg>';
-let mbState = null, mbSeq = 0;
+let mbLast = {};   // the style a part had when it was switched off, to come back with
+let mbState = null, mbSeq = 0, mbWas = null;   // mbWas: the mix a ready-made one took the place of, to bring back
 const mbDark = () => { const c = getComputedStyle($('#mbBody')).color.match(/[\d.]+/g) || [0]; return +c[0] > 128 };   // light ink: a dark look
 function mbPaint() {
   const s = mbState, box = $('#mbBody'); if (!s) { box.innerHTML = hmWait(); return }
-  $('#mbReset').textContent = L('Reset to default', 'Về mặc định'); $('#mbReset').hidden = s.set === 'now';
-  box.classList.toggle('dk', mbDark());
+  $('#mbBack').textContent = L('Back to my mix', 'Lấy lại bản trước'); $('#mbBack').hidden = !mbWas;
   const img = p => `<img src="${p.img}" width="${p.w}" height="18" alt="">`, now = new Date(), clock = now.toLocaleDateString(LOC, { weekday: 'short' }) + ' ' + now.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' }), w = Math.ceil(s.light.w);
-  const bar = (p, dk) => `<div class="mb-bar${dk ? ' dk' : ''}" role="img" aria-label="${esc(dk ? L('On a dark menu bar', 'Trên thanh menu tối') : L('On a light menu bar', 'Trên thanh menu sáng'))}">${img(p)}${MB_SIDE}<span>${esc(clock)}</span></div>`;
-  const html = `<div class="mb-now">${bar(s.light)}${bar(s.dark, true)}</div>`
+  const on = L('On a light menu bar, enlarged', 'Trên thanh menu sáng, phóng to'), k = Math.min(2, 560 / w), icon = L('Icon', 'Biểu tượng');
+  const pick = (attrs, name, now, p) => `<button type="button" class="mb-c" ${attrs} aria-pressed="${now}" aria-label="${esc(name)}" title="${esc(name)}">${img(p)}</button>`;
+  const row = (id, name, now, cells) => `<div class="mb-row${now ? '' : ' off'}" role="group" aria-label="${esc(name)}"><button type="button" class="tgl mb-sw" role="switch" data-sw="${id}" aria-checked="${now}" aria-label="${esc(name)}"></button><h2>${esc(name)}</h2>${cells}</div>`;
+  if (s.icon !== 'none') mbLast.icon = s.icon; Object.assign(mbLast, s.parts);
+  const html = `<div class="mb-now"><div class="mb-big"><img src="${s.light.img}" width="${s.light.w * k}" alt="${esc(on)}"></div><div class="mb-bar dk" role="img" aria-label="${esc(L('On a dark menu bar', 'Trên thanh menu tối'))}">${img(s.dark)}${MB_SIDE}<span>${esc(clock)}</span></div></div>`
+    + `<div class="mb-pick"><div><div class="mb-rows">`
+    + row('icon', icon, s.icon !== 'none', s.icons.filter(p => MB_ICONS[p.id]).map(p => pick(`data-icon="${p.id}"`, MB_ICONS[p.id](), s.icon === p.id, p)).join(''))
+    + s.pieces.map(({ id, styles }) => { const n = MB_PARTS[id](); return row(id, n, !!s.parts[id], styles.map(p => pick(`data-part="${id}" data-style="${p.id}"`, `${n}: ${MB_STYLES[p.id]()}`, s.parts[id] === p.id, p)).join('')) }).join('')
+    + `</div><div class="mb-notes">`   // below, so that a note coming or going never moves a choice
     + (s.off ? `<p class="mb-note">${esc(L('NOW is off, so the Claude parts are hidden', 'Server NOW đang tắt nên phần của Claude chưa hiện'))}<button type="button" class="btn sm" data-mb-on${serverBusy ? ' disabled' : ''}>${esc(serverBusy ? L('Turning on…', 'Đang bật…') : L('Turn NOW on', 'Bật NOW'))}</button></p>` : '')
     + (w > MB_WIDE ? `<p class="mb-note warn">! ${esc(L(`${w} pt wide, a MacBook’s notch may hide it`, `Rộng ${w} pt, dễ khuất sau tai thỏ của MacBook`))}</p>` : '')
-    + `<div class="mb-sets">${s.sets.map(p => `<button type="button" class="mb-set" data-mb-set="${p.id}" aria-pressed="${s.set === p.id}"><span class="pic">${img(p)}</span><span>${esc(MB_SETS[p.id]())}<small>${Math.ceil(p.w)} pt</small></span></button>`).join('')}</div>`
-    + `<h2>${esc(L('Show or hide a part', 'Thêm bớt từng phần'))}</h2><div class="mb-parts">${Object.keys(MB_PARTS).map(k => `<button type="button" class="btn" data-mb-part="${k}" aria-pressed="${s.parts.includes(k)}">${esc(MB_PARTS[k]())}</button>`).join('')}</div>`;
+    + `</div></div><div class="mb-ready"><h2>${esc(L('Start from', 'Bắt đầu từ mẫu'))}</h2>${s.sets.map(p => `<button type="button" data-set="${p.id}">${esc(MB_SETS[p.id]())}${img(p)}</button>`).join('')}</div></div>`;
   if (box._html === html) return;
-  const on = box.contains(document.activeElement) ? document.activeElement.dataset : null; box._html = html; box.innerHTML = html;
-  if (on) box.querySelector(on.mbSet ? `[data-mb-set=${on.mbSet}]` : on.mbPart ? `[data-mb-part=${on.mbPart}]` : '.mb-set')?.focus();
+  const d = box.contains(document.activeElement) ? document.activeElement.dataset : null; box._html = html; box.innerHTML = html;
+  if (d) box.querySelector(d.set ? `[data-set=${d.set}]` : d.sw ? `[data-sw=${d.sw}]` : d.icon ? `[data-icon=${d.icon}]` : d.part ? `[data-part=${d.part}][data-style=${d.style}]` : '.mb-sw')?.focus();
 }
 async function mbLoad(change = {}) {
   if (!appCtl()) return; const n = ++mbSeq; if (!mbState) mbPaint();
   try { const s = await appCtl().postMessage({ menubar: true, dark: mbDark(), ...change }); if (n === mbSeq && s?.sets) { mbState = s; mbPaint() } } catch {}
 }
-$('#mbReset').onclick = async () => { await mbLoad({ set: 'now' }); $('#mbBody [data-mb-set=now]')?.focus() };
+$('#mbBack').onclick = async () => { const look = mbWas; mbWas = null; await mbLoad({ look }); $('#mbBody .mb-sw')?.focus() };
 $('#mbBody').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.mbSet) mbLoad({ set: b.dataset.mbSet });
-  else if (b.dataset.mbPart) mbLoad({ part: b.dataset.mbPart, on: b.getAttribute('aria-pressed') !== 'true' });
-  else { const done = appServer(true); mbPaint(); await done; if (appState?.server !== true) toast(appErrText(appState?.error ? appState : { ...appState, error: 'server' })); mbLoad() }
+  const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
+  if (d.set) { mbWas ??= { icon: mbState.icon, parts: mbState.parts }; return mbLoad({ set: d.set }) }
+  if (d.icon || d.part || d.sw) {
+    mbWas = null; const k = d.sw, off = b.ariaChecked === 'true';
+    return mbLoad(k === 'icon' ? { icon: off ? 'none' : mbLast.icon || 'hug' } : k ? { part: k, ...(!off && { style: mbLast[k] || 'num' }) } : d.icon ? { icon: d.icon } : { part: d.part, style: d.style });
+  }
+  const done = appServer(true); mbPaint(); await done; if (appState?.server !== true) toast(appErrText(appState?.error ? appState : { ...appState, error: 'server' })); mbLoad();
 });
 setInterval(() => { if (nowPanel && document.body.dataset.tab === 'menubar') mbLoad() }, 3000);
 

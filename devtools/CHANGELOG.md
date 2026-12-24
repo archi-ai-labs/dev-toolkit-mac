@@ -15,11 +15,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   models next to Ollama's, each under its own app; what you had chosen stays chosen. The AI port has it as `omlx/<name>`,
   Open ports calls it by its name, and AI spend counts it as free. It stays on this Mac: an oMLX that shares its work with
   other Macs is not used. A key, if oMLX asks for one, comes from the Vault and goes only to oMLX.
-- **Personal › Menu bar: choose what the icon in the macOS menu bar shows.** Six ready-made looks, one press each: as it
-  comes, icon only, short, bars, working with Claude (your buddy, the quota and the sessions waiting for you), and the
-  whole Mac (CPU, RAM, network, disk). Then show or hide any part. The page shows the real item on a light and a dark
-  menu bar, and says so when it gets wide enough for a MacBook's notch to hide it. *Customize Menu Bar…* in the
-  right-click menu opens it, in place of the two switches that were there; what you had hidden stays hidden.
+- **Personal › Menu bar: mix what the item in the macOS menu bar shows.** Pick the icon (braces, your buddy or none), then
+  switch on CPU and RAM, the Claude quota, the sessions waiting for you, the network and the disk, each as numbers, bars or
+  short. Every choice is a small picture of the real thing, one press each, and the item shows at once, large on a light
+  menu bar and in its real size on a dark one. Six ready-made mixes are there to start from, with a way back to yours. It says so when the item gets
+  wide enough for a MacBook's notch to hide it. *Customize Menu Bar…* in the right-click menu opens the page, in place of
+  the two switches that were there; what you had hidden stays hidden.
 - **Tunnels with no port of their own.** cloudflared as a program or in a Docker container, Tailscale serve
   and funnel, and ngrok, each with its hostname and what is behind it. An address that is not known on this
   Mac says so, and so does Docker when it does not answer. Read only, while the page is open; tokens,
@@ -37,6 +38,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The Overview fits on one page.** Today is a slimmer strip, then one row for AI, one for the Mac and one for the rest.
+  The weekly quota is wide, AI spend is small, and *Tools*, which the sidebar has too, waits in *Customize*. A larger
+  window draws everything larger. A page you arranged keeps every tile and is drawn tighter to fit; with more than one
+  page of tiles it scrolls, and *Customize* says so.
 - **Settings › Permissions is grouped by what Dev Buddy may do for you**: type and click, see your screen, hear you,
   tell you in time, take files from Finder. Each permission is shown once, with the name macOS gives it, the features
   that use it and, when it is missing, what does not work without it. Only a group that lacks something you need is

@@ -79,7 +79,7 @@ let owners = PortOwner.list([
     owner(5432, "postgres", cwd: "/opt/homebrew/var/postgresql"),                                    // 10
     owner(44950, "Figma Helper", own: "Figma"),                                                      // 11
     owner(8000, "python3", cwd: "/Users/me/scripts"),                                                // 12 no repository: the folder names it
-    owner(8123, "python3.11", "omlx-server", service: "local.omlx"),                                 // 13 oMLX runs as Python
+    owner(8123, "python3.11", "omlx-server", service: "io.example.omlx"),                                 // 13 oMLX runs as Python
     owner(8001, "python3.11", "/opt/homebrew/bin/omlx-server --port 8001"),                          // 14
     owner(8002, "python3", "python3 -m http.server --directory notes-omlx-server", cwd: "/Users/me/scripts"),   // 15 only mentions it
 ])

@@ -143,9 +143,15 @@ enum StatusImage {
         }
     }
 
-    /// `face`: the buddy, for the look that shows it. `plain`: colours that follow the appearance instead of a template, for the pictures of the page.
-    static func make(_ look: MenuBarLook, _ r: Reading, face: NSImage? = nil, plain: Bool = false) -> NSImage {
-        let cells = look.parts.compactMap { cell($0, look.style, r) }
+    /// Two faint lines in place of the parts, for the pictures of the icons on the page.
+    private static let stand = Cell(width: 24) { x, ink in
+        ink.withAlphaComponent(0.35).setFill()
+        for (y, w) in [(10.5, 24.0), (4.0, 16.0)] { NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: 3.5), xRadius: 1.75, yRadius: 1.75).fill() }
+    }
+
+    /// `face`: the buddy, for the look that shows it. `plain`: colours that follow the appearance instead of a template, for the pictures of the page. `iconOnly`: the icon beside a stand-in for the parts.
+    static func make(_ look: MenuBarLook, _ r: Reading, face: NSImage? = nil, plain: Bool = false, iconOnly: Bool = false) -> NSImage {
+        let cells = iconOnly ? [stand] : look.parts.compactMap { p in cell(p, look.styles[p] ?? .num, r) }
         let icon: MenuBarLook.Icon = look.icon == .face && face == nil ? .lead : look.icon
         let start: CGFloat = switch icon { case .hug: braceWidth + bracePad; case .lead: 22; case .face: 24; case .none: 0 }
         let alone = cells.isEmpty && icon != .face
@@ -200,8 +206,8 @@ enum StatusImage {
     }
 
     /// The same drawing as a picture for the page, on a light or a dark menu bar.
-    static func png(_ look: MenuBarLook, _ r: Reading, face: NSImage? = nil, dark: Bool, scale: CGFloat = 3) -> Data? {
-        let im = make(look, r, face: face, plain: true)
+    static func png(_ look: MenuBarLook, _ r: Reading, face: NSImage? = nil, dark: Bool, scale: CGFloat = 3, iconOnly: Bool = false) -> Data? {
+        let im = make(look, r, face: face, plain: true, iconOnly: iconOnly)
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(im.size.width * scale), pixelsHigh: Int(im.size.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
                                          hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
         rep.size = im.size
