@@ -43,6 +43,23 @@ let busier = (0...8).map { sample(t0 + Double($0) * 15 * 60, units: 1_000_000 + 
 check(keys(busier).contains("ssd.write"), "211 GB/day alerts")
 check(HealthRules.derive([busy[0], busy[1]]).ssdWriteGBPerDay == nil, "less than an hour of data: no rate")
 
+// Who wrote most: the same time as the rate, summed by app; the warning names the first row of the table.
+func wrote(_ s: HealthSample, _ w: [(String, String, Double)]) -> HealthSample {
+    var s = s; s.topWrite = w.map { .init(key: $0.1, name: $0.1, app: $0.0, footprint: 0, written: $0.2) }; return s
+}
+var told = busier
+told[0] = wrote(told[0], [("Before", "Before", 900e9)])            // written before the time the rate covers
+for i in 1...7 { told[i] = wrote(told[i], [("Studio", "Studio", 2e9), ("Shop", "Shop Helper", 1.5e9), ("Shop", "Shop", 1e9)]) }
+told[8] = wrote(told[8], [("Model", "model-server", 3e9)])          // tops the newest reading only
+let who = HealthRules.writers(told)
+check(who?.rows.map(\.app) == ["Shop", "Studio", "Model"] && abs((who?.rows[0].written ?? 0) - 17.5e9) < 1 && who?.since == told[0].ts, "writers over the same time as the rate: \(String(describing: who))")
+let ssdSay = HealthRules.alerts(told, t).first { $0.key == "ssd.write" }?.advice ?? ""
+check(ssdSay.contains("Shop ghi nhiều nhất: 17,5 GB trong 2 giờ qua.") && !ssdSay.contains("Model"), "the warning says the first row and its time: \(ssdSay)")
+let gap = HealthRules.writers([wrote(sample(t0), [("Old", "Old", 5)]), wrote(sample(t0 + 3 * D), [("Shop", "Shop", 7)])])
+check(gap?.rows.map(\.app) == ["Shop"] && gap?.since == t0, "after days off, the newest reading covers the gap")
+check(HealthRules.writers([told[1]]) == nil && HealthRules.writers(busier) == nil, "one reading, or nobody known: no list")
+check(HealthRules.span(40 * 60) == "40 phút qua" && HealthRules.span(D - 200) == "24 giờ qua" && HealthRules.span(3 * D) == "72 giờ qua", "the time in words")
+
 // Swap-out per day, with a reboot in the middle: the counter restarts and must not count negative.
 let reboot = t0 + 60 * 60
 var sw = [sample(t0, swapouts: 100), sample(t0 + 30 * 60, swapouts: 101)]     // +1

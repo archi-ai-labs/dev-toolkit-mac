@@ -4,6 +4,7 @@ import WebKit
 
 /// Page → app messages from Máy › Sức khoẻ.
 ///   "summary"         a fresh reading (not stored) with the stored history: rates, alerts, 30 daily points
+///   "apps"            the apps using most of the processor and the graphics chip (Tools/AppLoadMeter.swift)
 ///   {collect: true}   take a reading now and store it (as the LaunchAgent does), then the summary
 ///   {install: true}   turn on automatic readings (LaunchAgent + ~/.local/bin/mac-health), then the summary
 ///   {config: true}    open the limits file in the default editor
@@ -50,6 +51,10 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
         if let target = body?["open"] as? String {
             return replyHandler(Self.open(target), nil)
         }
+        if (m.body as? String) == "apps" {
+            AppLoadMeter.queue.async { let r = AppLoadMeter.answer(); DispatchQueue.main.async { replyHandler(r, nil) } }
+            return
+        }
         let collect = body?["collect"] != nil, install = body?["install"] != nil
         guard collect || install || (m.body as? String) == "summary" else { return replyHandler(nil, "unknown message") }
         DispatchQueue.global(qos: .userInitiated).async {
@@ -83,9 +88,11 @@ final class HealthBridge: NSObject, WKScriptMessageHandlerWithReply {
         let d = HealthRules.derive(history)
         func json<T: Encodable>(_ v: T) -> Any { (try? JSONEncoder().encode(v)).flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? NSNull() }
         func opt(_ v: Double?) -> Any { v ?? NSNull() }
-        // The processes that wrote most come from the last stored reading: its numbers cover a whole interval.
+        // Who wrote most: the very list the SSD warning names, over the same time.
         var sample = json(fresh) as? [String: Any] ?? [:]
-        if let last = stored.last, !last.topWrite.isEmpty { sample["topWrite"] = json(last.topWrite); sample["topWriteSince"] = last.ts }
+        let writers = HealthRules.writers(history)
+        sample["topWrite"] = json(writers?.rows ?? [])
+        if let w = writers { sample["topWriteSpan"] = HealthRules.span(fresh.ts - w.since) }
         let days = HealthRules.daily(history).suffix(30).map { x -> [String: Any] in
             ["day": x.day, "swapMax": x.swapUsedMaxGB, "swapOut": x.swapOutGB, "written": opt(x.ssdWrittenGB),
              "used": x.percentUsed.map { $0 as Any } ?? NSNull(), "cap": x.maxCapacity.map { $0 as Any } ?? NSNull(), "n": x.samples]

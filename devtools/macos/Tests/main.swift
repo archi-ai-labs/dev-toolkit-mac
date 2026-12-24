@@ -65,9 +65,31 @@ check(Fmt.percent(12.4) == "12%" && Fmt.percent(12.6) == "13%", "percent roundin
 check(Fmt.gb(1_073_741_824 * 3 / 2) == "1.5 GB", "GB format")
 
 // Level
-check(Level.of(0) == .normal && Level.of(69.9) == .normal, "level normal below 70")
-check(Level.of(70) == .warm && Level.of(89.9) == .warm, "level warm 70…<90")
-check(Level.of(90) == .hot && Level.of(100) == .hot, "level hot from 90")
+check(Level.cpu(queue: 0.9, celsius: 88, thermal: 1) == .normal && Level.gpu(celsius: 88, thermal: 0) == .normal, "hard work is no trouble")
+check(Level.cpu(queue: 1.5, celsius: 60, thermal: 0) == .warm && Level.cpu(queue: 3, celsius: 60, thermal: 0) == .hot, "15 minutes of too much work is")
+check(Level.cpu(queue: 0, celsius: 95, thermal: 0) == .warm && Level.gpu(celsius: 105, thermal: 0) == .hot, "so is a hot chip")
+check(Level.cpu(queue: 0, celsius: 60, thermal: 2) == .warm && Level.gpu(celsius: 60, thermal: 3) == .hot, "and macOS slowing the Mac down")
+check(Level.cpu(queue: nil, celsius: nil, thermal: 0) == .normal && Level.gpu(celsius: nil, thermal: 0) == .normal, "not measured: no verdict")
+check((0...3).contains(Sampler.thermal()) && (Sampler.queue() ?? -1) >= 0, "both are read on this Mac")
+check(Level.of(pressure: 1) == .normal && Level.of(pressure: 2) == .warm && Level.of(pressure: 4) == .hot && Level.of(pressure: nil) == .normal, "memory is judged by macOS's pressure, not by the % in use")
+
+// Which apps use the processor and the graphics chip
+do {
+    check(AppLoad.seconds("0:46.71") == 46.71 && AppLoad.seconds("113:58,50") == 6838.5 && AppLoad.seconds("2:03:04.50") == 7384.5 && AppLoad.seconds("-") == nil, "ps times")
+    let ps = AppLoad.parse("  415 113:58.41 /Applications/Shop.app/Contents/Frameworks/Shop Helper (GPU).app/Contents/MacOS/Shop Helper (GPU)\n    1   0:10.00 /sbin/launchd\nnonsense\n")
+    check(ps.count == 2 && ps[415]?.path.hasSuffix("Shop Helper (GPU)") == true && ps[1]?.seconds == 10, "ps lines, with spaces in the path")
+    func reading(_ at: Double, _ p: [(Int32, String, Double)], _ g: [UInt64: AppLoad.Client]?) -> AppLoad.Reading {
+        .init(at: at, procs: Dictionary(uniqueKeysWithValues: p.map { ($0.0, .init(pid: $0.0, path: $0.1, seconds: $0.2)) }), gpu: g)
+    }
+    let a = reading(100, [(1, "Shop", 50), (2, "Shop", 10), (3, "Mail", 900), (5, "Old", 80)], [7: .init(pid: 1, seconds: 4), 8: .init(pid: 3, seconds: 90)])
+    let b = reading(110, [(1, "Shop", 70), (2, "Shop", 20), (3, "Mail", 900.1), (4, "New", 8), (5, "Reused", 2)], [7: .init(pid: 1, seconds: 9), 8: .init(pid: 3, seconds: 90), 9: .init(pid: 1, seconds: 1)])
+    let t = AppLoad.top(a, b, cores: 10) { $1 }
+    check(t.cpu == [.init(app: "Shop", share: 30), .init(app: "New", share: 8), .init(app: "Reused", share: 2)], "helpers count with their app, a new process counts from its start, a reused number is a new one, nothing under half a percent: \(t.cpu)")
+    check(t.gpu == [.init(app: "Shop", share: 60)], "every connection of an app counts: \(t.gpu ?? [])")
+    check(AppLoad.top(a, reading(110, [], nil), cores: 10) { $1 }.gpu == nil, "a Mac that does not tell gives no graphics list")
+    check(AppLoad.top(reading(100, [], nil), b, cores: 10) { $1 }.gpu == [], "no first reading of the chip: no guess")
+    check(AppLoad.top(a, b, cores: 10, limit: 1) { $1 }.cpu.count == 1 && AppLoad.top(b, b, cores: 10) { $1 }.cpu.isEmpty, "limit; no time passed")
+}
 
 // History
 do {

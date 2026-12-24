@@ -5,7 +5,7 @@ import AppKit
 ///   {  RAM  82%  |  11%·41% }
 /// With nothing to show it is the `{…}` glyph alone.
 /// Normal: template image → macOS tints it like system menu bar icons.
-/// Hot (CPU or RAM ≥ threshold): only the CPU/RAM rows turn red.
+/// Hot (the Mac is in trouble: `Level`, not a high %): only the CPU/RAM rows turn red.
 /// NOW alert (from the server): `dot` amber dot, `bang` red disc with "!", `flood` red disc + red quota text.
 /// Either one, or the buddy's face, makes the image non-template; it is then drawn with dynamic colours that resolve in the menu bar.
 enum StatusImage {

@@ -11,6 +11,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **System and Health name the apps behind a busy CPU or GPU**: the ones using the most over the last seconds, with the
+  time written beside them. Press the CPU or GPU number on System for its card; Health has both lists. CPU is a share of
+  the whole Mac. It is measured only while one of these pages is open.
+- **⌘K finds open ports.** Type `3000`, `:3000` or `port 3000` for the program and project on it, and Return opens Open
+  ports on that one; a port nobody uses is said to be free.
 - **oMLX beside Ollama.** The buddy finds [oMLX](https://github.com/jundot/omlx) on this Mac by itself and lists its chat
   models next to Ollama's, each under its own app; what you had chosen stays chosen. The AI port has it as `omlx/<name>`,
   Open ports calls it by its name, and AI spend counts it as free. It stays on this Mac: an oMLX that shares its work with
@@ -41,6 +46,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A busy CPU or GPU is no longer shown as trouble.** 99% for a while is work, so it keeps its plain colour. Amber and red
+  now mean a hot chip (95 °C, 105 °C), macOS slowing the Mac down because of heat, or more work than the CPU can take for
+  15 minutes. The header, numbers and cards of System, the Overview, the right-click menu and the menu bar all follow it, and
+  the GPU card has a verdict too.
+- **Memory has one verdict everywhere: macOS's own.** The colour on System, Health, the Overview and the menu follows
+  memory pressure, not how full memory is, since a full memory is normal on a Mac. Percentages say what they count.
+- **The Overview counts every open port**, the same number as the Open ports page. Pressing CPU, Memory or GPU there opens
+  its card.
 - **The Overview fits on one page.** Today is a slimmer strip, then one row for AI, one for the Mac and one for the rest.
   The weekly quota is wide, AI spend is small, and *Tools*, which the sidebar has too, waits in *Customize*. A larger
   window draws everything larger. A page you arranged keeps every tile and is drawn tighter to fit; with more than one
@@ -63,6 +76,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The SSD warning and the list under it agree.** Both add up what each app wrote over the same time, which is written on
+  the list, and the app named in the warning is the first row.
+- **⌘K finds every page by its English or Vietnamese name**, with or without accents, in either language, and no longer
+  reads a small number as a day in 1970.
 - **A YouTube summary by a model on this Mac goes straight to it**, past any proxy and never on to another address, as the
   chat already did.
 - **NOW counts the money of Opus 5.6 and Sonnet 5.6**, days already recorded included; they were left out of every total.
