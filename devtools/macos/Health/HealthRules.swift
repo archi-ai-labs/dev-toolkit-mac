@@ -155,6 +155,11 @@ enum HealthRules {
         guard let last = h.last else { return [] }
         let d = derive(h)
         var out: [HealthAlert] = []
+        /// Past a limit: how bad, and the limit it passed.
+        func over(_ m: HealthMeasure, _ v: Double?) -> (HealthAlert.Level, Double)? {
+            guard let v, let l = t[m].level(m, v) else { return nil }
+            return (l, l == .bad ? t[m].bad : t[m].warn)
+        }
         func add(_ key: String, _ level: HealthAlert.Level, _ title: String, _ advice: String) {
             out.append(HealthAlert(key: key, level: level, title: title, advice: advice))
         }
@@ -163,29 +168,30 @@ enum HealthRules {
         let top = last.topRAM.max { $0.footprint < $1.footprint }
         let hog = top.map { L(" \(label($0)) uses the most (\(gbText($0.footprint / gib))).",
                               " \(label($0)) đang dùng nhiều nhất (\(gbText($0.footprint / gib))).") } ?? ""
-        if last.swapUsed / gib > t.swapUsedGB {
-            add("swap.used", .warn, L("Swap at \(gbText(last.swapUsed / gib)) (limit \(gbText(t.swapUsedGB)))",
-                                      "Swap đang dùng \(gbText(last.swapUsed / gib)) (ngưỡng \(gbText(t.swapUsedGB)))"),
+        if let (lv, lim) = over(.swap, last.swapUsed / gib) {
+            add("swap.used", lv, L("Swap at \(gbText(last.swapUsed / gib)) (limit \(gbText(lim)))",
+                                      "Swap đang dùng \(gbText(last.swapUsed / gib)) (ngưỡng \(gbText(lim)))"),
                 L("The Mac is short of RAM and pages memory out to the SSD.\(hog) Quit or restart the app using the most.",
                   "Máy thiếu RAM nên đẩy bộ nhớ ra SSD.\(hog) Đóng hoặc khởi động lại app ăn RAM nhất."))
         }
-        if let r = d.swapOutGBPerDay, r > t.swapOutGBPerDay {
-            add("swap.out", .warn, L("Swap-out \(gbText(r))/day (limit \(gbText(t.swapOutGBPerDay)))",
-                                     "Swap-out \(gbText(r))/ngày (ngưỡng \(gbText(t.swapOutGBPerDay)))"),
+        if let r = d.swapOutGBPerDay, let (lv, lim) = over(.swapOut, r) {
+            add("swap.out", lv, L("Swap-out \(gbText(r))/day (limit \(gbText(lim)))",
+                                     "Swap-out \(gbText(r))/ngày (ngưỡng \(gbText(lim)))"),
                 L("Constant swapping wears the SSD.\(hog) Give Docker less RAM or close heavy apps.",
                   "Swap ghi liên tục làm mòn SSD.\(hog) Giảm RAM cấp cho Docker hoặc đóng bớt app nặng."))
         }
-        for p in last.topRAM where p.footprint / gib > t.procFootprintGB {
-            add("proc.ram:\(p.app)", .warn, L("\(label(p)) uses \(gbText(p.footprint / gib)) of RAM", "\(label(p)) dùng \(gbText(p.footprint / gib)) RAM"),
+        for p in last.topRAM {
+            guard let (lv, _) = over(.app, p.footprint / gib) else { continue }
+            add("proc.ram:\(p.app)", lv, L("\(label(p)) uses \(gbText(p.footprint / gib)) of RAM", "\(label(p)) dùng \(gbText(p.footprint / gib)) RAM"),
                 ramAdvice(p, last))
         }
-        if let ago = h.last(where: { last.ts - $0.ts >= 50 * 60 && last.ts - $0.ts <= 90 * 60 }) {
+        if let ago = hourBefore(h, h.count - 1) {
             let hours = (last.ts - ago.ts) / hour
             for p in last.topRAM {
                 guard let q = ago.topRAM.first(where: { $0.key == p.key }) else { continue }
                 let perHour = (p.footprint - q.footprint) / gib / hours
-                if perHour > t.procGrowthGBPerHour {
-                    add("proc.grow:\(p.app)", .warn,
+                if let (lv, _) = over(.growth, perHour) {
+                    add("proc.grow:\(p.app)", lv,
                         L("\(label(p)) grew \(gbText(perHour)) in an hour: possible memory leak",
                           "\(label(p)) tăng \(gbText(perHour)) RAM trong 1 giờ, nghi rò bộ nhớ"),
                         L("Now at \(gbText(p.footprint / gib)). Restart \(p.app); if it happens again, report it to the developer.",
@@ -209,28 +215,28 @@ enum HealthRules {
                       "SSD đã bắt đầu thay khối hỏng. Sao lưu đều đặn và theo dõi con số này."))
             }
         }
-        if let r = d.ssdWriteGBPerDay, r > t.ssdWriteGBPerDay {
+        if let r = d.ssdWriteGBPerDay, let (lv, lim) = over(.ssdWrite, r) {
             let w = writers(h).map { w in
                 let app = appLabel(w.rows[0].app), size = gbText(w.rows[0].written / gb), time = span(last.ts - w.since)
                 return L(" \(app) wrote most: \(size) in \(time).", " \(app) ghi nhiều nhất: \(size) trong \(time).")
             } ?? ""
-            add("ssd.write", .warn, L("SSD writing \(gbText(r))/day (limit \(gbText(t.ssdWriteGBPerDay)))",
-                                      "SSD ghi \(gbText(r))/ngày (ngưỡng \(gbText(t.ssdWriteGBPerDay)))"),
+            add("ssd.write", lv, L("SSD writing \(gbText(r))/day (limit \(gbText(lim)))",
+                                      "SSD ghi \(gbText(r))/ngày (ngưỡng \(gbText(lim)))"),
                 L("Most of it is usually swap.\(w) Cut swap first, then see the table of what wrote most to the SSD.",
                   "Phần lớn thường là swap.\(w) Giảm swap trước, rồi xem bảng Ghi nhiều nhất vào SSD."))
         }
         if let last7 = h.first(where: { $0.ssd != nil && last.ts - $0.ts <= 7 * day }),
-           let a = last7.ssd?.percentUsed, let b = last.ssd?.percentUsed, b - a >= t.ssdWearPercentPerWeek {
-            add("ssd.wear", .warn, L("SSD wear up \(b - a)% in a week (now \(b)%)", "Độ mòn SSD tăng \(b - a)% trong một tuần (đang \(b)%)"),
+           let a = last7.ssd?.percentUsed, let b = last.ssd?.percentUsed, let (lv, _) = over(.ssdWear, Double(b - a)) {
+            add("ssd.wear", lv, L("SSD wear up \(b - a)% in a week (now \(b)%)", "Độ mòn SSD tăng \(b - a)% trong một tuần (đang \(b)%)"),
                 L("This much writing wears the SSD fast. Cut swap and find the apps that write most.",
                   "Mức ghi này làm SSD mòn nhanh. Giảm swap và tìm app ghi nhiều."))
         }
 
         // Battery
         if let b = last.battery {
-            if let c = b.maxCapacity, c < t.batteryCapacityPercent {
-                add("bat.capacity", .warn, L("Battery at \(c)% of its original capacity (limit \(t.batteryCapacityPercent)%)",
-                                             "Pin còn \(c)% dung lượng gốc (ngưỡng \(t.batteryCapacityPercent)%)"),
+            if let c = b.maxCapacity, let (lv, lim) = over(.batteryCapacity, Double(c)) {
+                add("bat.capacity", lv, L("Battery at \(c)% of its original capacity (limit \(numText(lim, 0))%)",
+                                             "Pin còn \(c)% dung lượng gốc (ngưỡng \(numText(lim, 0))%)"),
                     L("The battery is due for replacement. See Settings › Battery › Battery Health, and ask Apple for a price.",
                       "Pin đã tới mức nên thay. Xem Cài đặt › Pin › Tình trạng pin, và hỏi Apple về giá thay."))
             }
@@ -238,18 +244,18 @@ enum HealthRules {
                 add("bat.condition", .warn, L("Battery condition: \(c)", "Tình trạng pin: \(c)"),
                     L("macOS recommends service. Book a check with Apple.", "macOS khuyên bảo dưỡng pin. Đặt lịch kiểm tra với Apple."))
             }
-            if let tc = b.tempC, tc > t.batteryTempC {
-                add("bat.temp", .warn, L("Battery at \(numText(tc, 1)) °C (limit \(numText(t.batteryTempC, 0)) °C)",
-                                         "Pin nóng \(numText(tc, 1))°C (ngưỡng \(numText(t.batteryTempC, 0))°C)"),
+            if let tc = b.tempC, let (lv, lim) = over(.batteryTemp, tc) {
+                add("bat.temp", lv, L("Battery at \(numText(tc, 1)) °C (limit \(numText(lim, lim == lim.rounded() ? 0 : 1)) °C)",
+                                         "Pin nóng \(numText(tc, 1))°C (ngưỡng \(numText(lim, lim == lim.rounded() ? 0 : 1))°C)"),
                     L("Give the Mac air, unplug for a while and stop heavy work: heat wears batteries fast.",
                       "Để máy chỗ thoáng, rút sạc tạm thời và đóng việc nặng; nhiệt làm pin mòn nhanh."))
             }
             // Plugged in for the last 2 hours and above the limit: the charge limiter is not working.
             let plugged = window(h, 2 * hour)
-            if b.onAC, b.percent > t.chargeAbovePercent, plugged.count >= 2, last.ts - plugged[0].ts >= hour,
+            if b.onAC, let (lv, _) = over(.charge, Double(b.percent)), plugged.count >= 2, last.ts - plugged[0].ts >= hour,
                plugged.allSatisfy({ $0.battery?.onAC == true }) {
                 let limit = last.chargeLimit.map { L(" (limit \($0)%)", " (giới hạn \($0)%)") } ?? ""
-                add("bat.limit", .warn, L("Battery at \(b.percent)% while plugged in for hours\(limit)", "Pin \(b.percent)% dù cắm sạc liên tục\(limit)"),
+                add("bat.limit", lv, L("Battery at \(b.percent)% while plugged in for hours\(limit)", "Pin \(b.percent)% dù cắm sạc liên tục\(limit)"),
                     L("The charge limit is not working. Set it in System Settings › Battery; keep about 80% when plugged in for long.",
                       "Giới hạn sạc không hoạt động. Đặt trong Cài đặt hệ thống › Pin; giữ khoảng 80% khi cắm lâu."))
             }
@@ -257,8 +263,8 @@ enum HealthRules {
 
         // Uptime
         let up = (last.ts - last.bootTime) / day
-        if up > Double(t.uptimeDays) {
-            add("uptime", .warn, L("Up for \(Int(up)) days without a restart", "Máy chạy liên tục \(Int(up)) ngày"),
+        if let (lv, _) = over(.uptime, up) {
+            add("uptime", lv, L("Up for \(Int(up)) days without a restart", "Máy chạy liên tục \(Int(up)) ngày"),
                 L("Restart to clear swap and compressed memory.", "Khởi động lại để xả swap và bộ nhớ nén."))
         }
         return out

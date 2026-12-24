@@ -65,7 +65,8 @@ struct HealthSample: Codable, Equatable {
     }
 }
 
-/// Every limit the alerts use. Stored as JSON next to the database; missing keys take the defaults.
+/// Every limit the alerts use. Stored as JSON next to the database; missing keys take the defaults. Each measure has two:
+/// needs attention, and serious. Set on the page (Health › Limits) or by hand in the file; read through HealthLimits.swift.
 struct HealthThresholds: Codable, Equatable {
     var intervalMinutes = 15
     var swapUsedGB = 8.0
@@ -78,6 +79,18 @@ struct HealthThresholds: Codable, Equatable {
     var batteryTempC = 40.0
     var chargeAbovePercent = 85
     var uptimeDays = 7
+    var swapUsedSeriousGB = 16.0
+    var swapOutSeriousGBPerDay = 60.0
+    var procFootprintSeriousGB = 8.0
+    var procGrowthSeriousGBPerHour = 3.0
+    var ssdWriteSeriousGBPerDay = 400.0
+    var ssdWearSeriousPercentPerWeek = 2
+    var batteryCapacitySeriousPercent = 70
+    var batteryTempSeriousC = 45.0
+    var chargeAboveSeriousPercent = 95
+    var uptimeSeriousDays = 14
+    /// Measures that do not warn, by HealthMeasure.
+    var off: [String] = []
     /// The same alert is not repeated within this many hours while it stays on.
     var repeatHours = 24
 
@@ -92,7 +105,12 @@ struct HealthThresholds: Codable, Equatable {
         v(.ssdWriteGBPerDay, &ssdWriteGBPerDay); v(.ssdWearPercentPerWeek, &ssdWearPercentPerWeek)
         v(.batteryCapacityPercent, &batteryCapacityPercent); v(.batteryTempC, &batteryTempC)
         v(.chargeAbovePercent, &chargeAbovePercent); v(.uptimeDays, &uptimeDays); v(.repeatHours, &repeatHours)
-        intervalMinutes = max(5, intervalMinutes)
+        v(.swapUsedSeriousGB, &swapUsedSeriousGB); v(.swapOutSeriousGBPerDay, &swapOutSeriousGBPerDay)
+        v(.procFootprintSeriousGB, &procFootprintSeriousGB); v(.procGrowthSeriousGBPerHour, &procGrowthSeriousGBPerHour)
+        v(.ssdWriteSeriousGBPerDay, &ssdWriteSeriousGBPerDay); v(.ssdWearSeriousPercentPerWeek, &ssdWearSeriousPercentPerWeek)
+        v(.batteryCapacitySeriousPercent, &batteryCapacitySeriousPercent); v(.batteryTempSeriousC, &batteryTempSeriousC)
+        v(.chargeAboveSeriousPercent, &chargeAboveSeriousPercent); v(.uptimeSeriousDays, &uptimeSeriousDays); v(.off, &off)
+        mend()
     }
 }
 

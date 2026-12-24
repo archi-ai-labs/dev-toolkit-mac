@@ -9,6 +9,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Set your own warning limits in Health.** *Limits* on the Health page shows each measure over its last 30 days, with two
+  limits: needs attention, and serious. Drag the yellow and red markers on the chart, or type the numbers, and see at
+  once on how many days they would have warned. Every measure can be switched off or put back to its default, and every
+  change can be undone. The limits are the ones in `mac-health.json`, so notifications, the buddy, `mac-health` and the
+  System page (swap, battery temperature and capacity) follow them. A failing SSD and a battery that needs service always
+  warn, and memory in use stays at 85% and 95%.
+- **Limits suggested from this Mac's own days.** One press asks the buddy's AI, or works them out on this Mac with no AI.
+  Only numbers and the names of measures are sent, and the page shows exactly what. Nothing changes until you accept it, one
+  by one or all. With fewer than seven full days of readings nothing is suggested. An answer that makes no sense is refused.
+
+### Changed
+
+- **Health warnings have a serious level.** Swap over 16 GB, an app over 8 GB, 400 GB a day written to the SSD, 14 days
+  without a restart and the like are now serious, not only worth attention, and are notified again when they get there.
+- The YouTube summary also works with an AI tool signed in on this Mac (Claude Code, Codex and others).
+
 ## [1.30.0] — 2026-12-24
 
 A buddy that celebrates Christmas, New Year, Tết and Mid-Autumn, a menu bar item you mix yourself, open ports that show what

@@ -8,7 +8,7 @@ import WebKit
 // The summary goes to the AI chosen for the buddy, with its key from the Vault, as the buddy would send it.
 
 extension YouTubeTranscript {
-    struct Problem: Error { var message: String }
+    typealias Problem = BuddyAsk.Problem
 
     // MARK: Network
 
@@ -69,66 +69,14 @@ extension YouTubeTranscript {
 
     static let summaryLimit = 60_000
 
-    /// The AI chosen for the buddy, or why there is none.
-    @MainActor static func summaryAI() -> (ChatProvider?, String) {
-        let p = ChatProviders.find(BuddySettings.provider)
-        if p is OfflineProvider { return (nil, L("Choose an AI for the buddy first (/ai in its chat).", "Chọn AI cho buddy trước đã (gõ /ai trong khung chat).")) }
-        return (p, p.stays ? L("\(p.name), on this Mac", "\(p.name), trên máy này") : L("\(p.name) (\(p.company))", "\(p.name) (\(p.company))"))
-    }
-
     @MainActor static func summarize(title: String, text: String) async throws -> String {
-        let (ai, why) = summaryAI()
-        guard let ai else { throw Problem(message: why) }
-        var key = ""
-        // Finds where it listens, and that it still keeps the words on this Mac.
-        if let own = ai as? LocalProvider, await LocalAI.shared.check(own.engine) == .spread {
-            throw Problem(message: L("oMLX shares its work with other Macs, so nothing was sent.", "oMLX đang chạy chung với máy khác nên chưa gửi gì."))
-        }
-        if ai.needsKey {
-            guard let name = BuddySettings.keyName(ai.id) else { throw Problem(message: L("The buddy's AI has no key yet. Add it in the buddy's chat.", "AI của buddy chưa có khoá. Thêm trong khung chat của buddy.")) }
-            let read: String? = await withCheckedContinuation { c in VaultMemory.secret(name) { c.resume(returning: $0) } }
-            guard let read, let usable = ai.usable(read) else { throw Problem(message: L("Couldn't read \(name) from the Vault.", "Không đọc được \(name) từ Két.")) }
-            key = usable
-        } else if let own = BuddySettings.keyName(ai.id) {   // oMLX, when it asks for a key
-            key = await withCheckedContinuation { c in VaultMemory.secret(own) { c.resume(returning: $0) } } ?? ""
-        }
         let cut = text.count > summaryLimit
         let body = String(text.prefix(summaryLimit))
         let ask = L("Summarize the subtitles of the YouTube video “\(title)”.", "Tóm tắt phụ đề video YouTube “\(title)”.")
             + (cut ? L(" Only the first part is given.", " Chỉ có phần đầu của phụ đề.") : "") + "\n\n" + body
         let system = L("You summarize video subtitles. Write in English: a two-sentence overview, then the main points as a short bulleted list with their [mm:ss] time when the text has one. Plain Markdown, no preamble.",
                        "Bạn tóm tắt phụ đề video. Viết bằng tiếng Việt: hai câu tổng quan, rồi các ý chính thành danh sách gạch đầu dòng ngắn, kèm mốc [mm:ss] nếu phụ đề có. Markdown đơn giản, không mở đầu dài dòng.")
-        let req = try ai.chatRequest([ChatTurn(role: .user, text: ask)], key: key, system: system)
-        // A model on this Mac: past any proxy, and never on to another address.
-        let (bytes, response) = try await (ai.stays ? LocalAI.session : URLSession.shared).bytes(for: req)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if status != 200 {
-            var data = Data()
-            for try await b in bytes { data.append(b); if data.count > 64_000 { break } }
-            throw Problem(message: ai.problem(status: status, body: data))
-        }
-        var out = "", meter = AIMeter(), ended = false
-        defer { AISpend.shared.add(meter, id: ai.id, stays: ai.stays) }
-        do {
-            for try await line in bytes.lines {
-                meter.take(line)
-                if !ended {
-                    switch ai.read(line: line) {
-                    case .text(let t): out += t
-                    case .end(let note):
-                        if let note { out += "\n\n" + note }
-                        ended = true
-                        // The counts may follow the last words; a server that sends none is not waited for.
-                        if !meter.done { let task = bytes.task; Task { try? await Task.sleep(for: .seconds(2)); task.cancel() } }
-                    case .failed(let m): throw Problem(message: m)
-                    case nil: break
-                    }
-                }
-                if ended, meter.done { break }
-            }
-        } catch where ended {}
-        if out.isEmpty { throw Problem(message: L("The AI returned nothing.", "AI không trả về gì.")) }
-        return out.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try await BuddyAsk.once(ask, system: system)
     }
 }
 
@@ -138,7 +86,7 @@ final class YouTubeBridge: NSObject, WKScriptMessageHandlerWithReply {
         guard let body = m.body as? [String: Any] else { return replyHandler(nil, "unknown message") }
         MainActor.assumeIsolated {
             if body["ai"] != nil {
-                let (ai, label) = YouTubeTranscript.summaryAI()
+                let (ai, label) = BuddyAsk.chosen()
                 return replyHandler(["ok": ai != nil, "label": label, "local": ai?.stays ?? false], nil)
             }
             if let input = body["get"] as? String {
