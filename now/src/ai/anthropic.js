@@ -62,6 +62,21 @@ export function fromAnthropic(json, publicModel) {
     object: 'chat.completion',
     model: publicModel,
     choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: finish }],
+    ...(json.usage ? { usage: openaiUsage(json.usage) } : {}),
+  };
+}
+
+/** Số token của Claude theo dạng OpenAI: prompt gộp cả phần đọc và ghi cache. */
+export function openaiUsage(u) {
+  const n = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const read = n(u.cache_read_input_tokens);
+  const input = n(u.input_tokens) + read + n(u.cache_creation_input_tokens);
+  const output = n(u.output_tokens);
+  return {
+    prompt_tokens: input,
+    completion_tokens: output,
+    total_tokens: input + output,
+    prompt_tokens_details: { cached_tokens: read },
   };
 }
 
@@ -80,7 +95,21 @@ export function anthropicDeltas(event) {
   return [];
 }
 
-export async function forwardAnthropic(res, { url, body, apiKey, apiVersion, timeoutMs, publicModel, fetchImpl }) {
+/** Gom số token từ message_start và message_delta. Sự kiện sau đè số của sự kiện trước. */
+export function usageSoFar(event, before) {
+  if (!event.data.includes('"usage"')) return before;
+  let json;
+  try { json = JSON.parse(event.data); } catch { return before; }
+  const usage = json.usage || json.message?.usage;
+  return usage ? { ...before, ...usage } : before;
+}
+
+/** Mẩu cuối mang số token, đúng dạng OpenAI: choices rỗng. */
+export function usageChunk(usage, model) {
+  return JSON.stringify({ id: 'chatcmpl-local', object: 'chat.completion.chunk', model, choices: [], usage: openaiUsage(usage) });
+}
+
+export async function forwardAnthropic(res, { url, body, apiKey, apiVersion, timeoutMs, publicModel, fetchImpl, includeUsage = false }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let upstream;
@@ -121,9 +150,18 @@ export async function forwardAnthropic(res, { url, body, apiKey, apiVersion, tim
       const decoder = new TextDecoder();
       let pending = '';
       let doneSent = false;
+      let usage = null;
       const write = (line) => {
-        if (line.includes('[DONE]')) doneSent = true;
+        if (line === chunkLine('[DONE]')) {
+          if (doneSent) return;
+          if (includeUsage && usage) res.write(chunkLine(usageChunk(usage, publicModel)));
+          doneSent = true;
+        }
         res.write(line);
+      };
+      const pass = (event) => {
+        if (includeUsage) usage = usageSoFar(event, usage);
+        for (const line of anthropicDeltas({ ...event, model: publicModel })) write(line);
       };
       while (true) {
         const { done, value } = await reader.read();
@@ -131,17 +169,13 @@ export async function forwardAnthropic(res, { url, body, apiKey, apiVersion, tim
         pending += decoder.decode(value, { stream: true });
         const pulled = pullSse(pending);
         pending = pulled.rest;
-        for (const event of pulled.events) {
-          for (const line of anthropicDeltas({ ...event, model: publicModel })) write(line);
-        }
+        pulled.events.forEach(pass);
       }
       if (pending.trim()) {
         const pulled = pullSse(`${pending}\n\n`);
-        for (const event of pulled.events) {
-          for (const line of anthropicDeltas({ ...event, model: publicModel })) write(line);
-        }
+        pulled.events.forEach(pass);
       }
-      if (!doneSent) res.write(chunkLine('[DONE]'));
+      write(chunkLine('[DONE]'));
       res.end();
       return;
     }

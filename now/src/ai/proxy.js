@@ -60,6 +60,12 @@ function statusOf(catalog, memory, env) {
 /** Hỏi thật mỗi nguồn: tổng thời gian phải dưới 5 giây mà app chờ cầu nối. */
 const LIVE_MS = 4000;
 const LIVE_CAP = 3000;
+/** Model không trò chuyện được: theo loại nguồn ghi, không ghi thì theo tên. */
+function mute(id, kind) {
+  if (typeof kind === 'string' && kind) return kind !== 'llm' && kind !== 'vlm';
+  return /embed|rerank|bge-/i.test(id);
+}
+
 /**
  * Hỏi nguồn dồn dập dễ bị chặn vì rate limit: mỗi nguồn chỉ hỏi lần đầu, rồi tối đa 1 giờ một lần.
  * Lỗi mạng (máy LAN tắt, hết giờ) giữ 5 phút để bật máy lên là thấy; 429 cũng giữ 1 giờ.
@@ -111,7 +117,9 @@ async function liveOf(provider, ctx) {
   const outs = (m) => m?.architecture?.output_modalities;
   const chat = [...new Set(list.filter((m) => Array.isArray(outs(m)) && outs(m).length === 1 && outs(m)[0] === 'text')
     .map(idOf).filter((x) => typeof x === 'string' && x))].sort();
-  return { ...base, ok: true, ms: Date.now() - t0, total: ids.length, models: ids.slice(0, LIVE_CAP), free, chat };
+  /* Model nhúng, xếp hạng, nghe, đọc: cổng chỉ có đường chat nên trang không mời thêm. oMLX ghi loại; Ollama chỉ có tên. */
+  const silent = ids.filter((id) => mute(id, list.find((m) => idOf(m) === id)?.model_type));
+  return { ...base, ok: true, ms: Date.now() - t0, total: ids.length, models: ids.slice(0, LIVE_CAP), free, chat, silent };
 }
 
 async function liveCached(provider, ctx) {
@@ -166,6 +174,7 @@ async function chat(req, res, ctx) {
       timeoutMs,
       publicModel: found.publicId,
       fetchImpl: ctx.fetchImpl,
+      includeUsage: body.stream_options?.include_usage === true,
     });
     return;
   }

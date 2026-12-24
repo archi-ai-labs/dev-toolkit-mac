@@ -99,7 +99,6 @@ import CryptoKit
             window = BesidePanel(ShareSheetView(m: sheet), shadow: true)
         }
         window?.appearance = BuddyTheme.now.appearance
-        company?.makeRoom()
         resize()
         window?.orderFrontRegardless()
     }

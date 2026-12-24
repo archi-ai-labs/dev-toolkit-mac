@@ -1,14 +1,45 @@
 import Foundation
 
-/// How loaded a resource is; drives the colour of numbers and charts in the menu.
-enum Level: Equatable {
+/// Whether something is wrong; drives the colour of numbers and charts in the menu.
+///
+/// Never by how busy a chip is: 100% for a while is work, not a fault. The same limits as CPU_KEYS and GPU_KEYS on the
+/// page (index.html), which now/test/machinepages.test.js compares.
+enum Level: Int, Comparable {
     case normal, warm, hot
+    static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
 
-    static let warmPercent: Double = 70
-    static let hotPercent: Double = 90
+    static let chipHeat = (warm: 95.0, hot: 105.0), ssdHeat = (warm: 70.0, hot: 80.0), queue = (warm: 1.5, hot: 3.0)
+    /// Percent of memory in use, as `mem` on the page and `ram` in InfoAlarm (Buddy/BuddyInfo.swift). The user's own limits.
+    static let memory = (warm: 85.0, hot: 95.0)
+    /// Percent of the startup disk in use, as `disk` on the page.
+    static let disk = (warm: 80.0, hot: 90.0)
 
-    static func of(_ percent: Double) -> Level {
-        percent >= hotPercent ? .hot : percent >= warmPercent ? .warm : .normal
+    static func of(_ v: Double?, _ limit: (warm: Double, hot: Double)) -> Level {
+        guard let v else { return .normal }
+        return v >= limit.hot ? .hot : v >= limit.warm ? .warm : .normal
+    }
+    /// macOS's own word on slowing the Mac down because of heat: 0 no, 1 slightly warm, 2 serious, 3 critical.
+    static func of(thermal: Int) -> Level { thermal >= 3 ? .hot : thermal >= 2 ? .warm : .normal }
+    /// queue: work waiting for each core, over 15 minutes.
+    static func cpu(queue q: Double?, celsius: Double?, thermal: Int) -> Level { max(of(q, queue), of(celsius, chipHeat), of(thermal: thermal)) }
+    static func gpu(celsius: Double?, thermal: Int) -> Level { max(of(celsius, chipHeat), of(thermal: thermal)) }
+    /// Memory: the worse of how much is in use and macOS's own word, which may come earlier (1 normal, 2 warning,
+    /// 4 critical; nil when macOS does not say). The same as memLv on the page.
+    static func memory(used: Double?, pressure: Int?) -> Level {
+        let p = pressure ?? 1
+        return max(of(used, memory), p >= 4 ? .hot : p >= 2 ? .warm : .normal)
+    }
+    /// Claude's week, by pace and not by how much is used: 85% on the last day is on time. The same rule as quotaLv on
+    /// the page. `exhaustMs`: NOW's word on when it runs out, nil when it lasts until the reset. Red: used up, or gone
+    /// within a day with more than 6% of the week (ten hours, NOW's STUCK_FRAC) still to wait. NOW cannot tell the pace
+    /// yet (`known` false): only then the percent decides.
+    static func quota(used: Double?, exhaustMs: Double?, known: Bool, elapsed: Double?) -> Level {
+        guard let used else { return .normal }
+        if used >= 100 { return .hot }
+        guard known else { return used >= 80 ? .warm : .normal }
+        guard let ms = exhaustMs else { return .normal }
+        let week = 7 * 864e5, wait = elapsed.map { (1 - $0) * week - ms } ?? week
+        return ms < 864e5 && wait > 0.06 * week ? .hot : .warm
     }
 }
 

@@ -1,20 +1,33 @@
 #!/bin/zsh
 # Builds "Dev Buddy.app" (menu bar app with CPU/RAM, Claude quota from NOW + desktop widget) into ~/Applications,
 # and installs the NOW server (../../now) as a LaunchAgent when it is missing or points elsewhere.
-#   build.sh                 build, install, open
+#   build.sh                 build, install, open. A test suite that passed today and whose inputs are the same is skipped.
+#   build.sh --all-tests     the same, with every suite run and compiled as for a release
 #   build.sh --package DIR   build into DIR with the NOW server inside the app, for a download (used by package.sh).
-#                            The installed app, its services and the running copy are left alone.
+#                            The installed app, its services and the running copy are left alone. Runs every suite.
 # Re-run after editing any source here, index.html or now/public/styles.css.
 set -euo pipefail
 here=${0:A:h}
-version=1.29.0
-build=64
+version=1.30.0
+build=65
 # Shown in Settings › About next to the version; "+" means files were changed after that commit.
 commit=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || true)
 if [[ -n "$commit" && -n "$(git -C "$here" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then commit+=+; fi
 package=
 out="$HOME/Applications"
-if [[ "${1:-}" == "--package" ]]; then package=1; out=${2:?which folder?}; out=${out:A}; fi
+all_tests=
+case "${1:-}" in
+  --package) package=1; all_tests=1; out=${2:?which folder?}; out=${out:A} ;;
+  --all-tests) all_tests=1 ;;
+  "") ;;
+  *) echo "Unknown option: $1 (--all-tests or --package DIR)" >&2; exit 2 ;;
+esac
+# Built between releases, the last number grows by itself: 1.29.55 is 55 commits after 1.29.0. So a release raises the
+# middle number (1.30.0), never the last one, or it would look older than these builds. A download keeps the plain number.
+if [[ -z "$package" ]]; then
+  since=$(git -C "$here" rev-list --count "devtools--v$version..HEAD" 2>/dev/null || true)
+  if (( ${since:-0} > 0 )); then version=${version%.*}.$(( ${version##*.} + since )); build+=.$since; fi
+fi
 app="$out/Dev Buddy.app"
 appex="$app/Contents/PlugIns/DevToolsWidget.appex"
 tmp=$(mktemp -d)
@@ -25,14 +38,42 @@ app_target=arm64-apple-macos26.0 # menu bar app: the clipboard translator uses t
 # 0. Tests, before anything touches the installed app. swiftc without -j compiles one file at a time on one core.
 #    suite COMMAND... -- SWIFTC-ARGS...   compiles the test program COMMAND names, then runs COMMAND. Three suites go at a
 #    time and each prints when it ends. After a failure no new suite starts, and suites_done stops the build.
+#    A suite that passed is remembered as an empty file in $passed, named by everything its result depends on (suite_key), and
+#    skipped while that stays the same. The day is part of it: the first build of a day runs them all, for whatever a suite
+#    may read from macOS itself. `suite live ...` always runs: it tests this Mac as it is now. To forget all: rm -r "$passed".
+passed="$HOME/Library/Caches/dev-buddy-build/passed"
+mkdir -p "$passed"
+find "$passed" -type f -mtime +2 -delete
+around="$(swiftc --version 2>&1) $sdk $(sw_vers -buildVersion) $(date +%F) $(readlink /etc/localtime) $HOME ${LANG:-} ${LC_ALL:-} ${TZ:-}"
+quick=-Onone; if [[ -n "$all_tests" ]]; then quick=-O; fi   # for the Buddy suite, which takes the longest to compile
+# suite_key COMMAND... -- SWIFTC... : the surroundings, the two commands without this run's folders, and every file they name.
+suite_key() {
+  local word
+  {
+    print -r -- "$around"
+    for word; do
+      print -r -- "${${word//$tmp/TMP}//$here/HERE}"
+      if [[ -f "$word" && "$word" != "$tmp"/run-* ]]; then shasum -a 256 < "$word"; fi
+    done
+  } | shasum -a 256 | cut -c1-40
+}
 suite() {
+  local live=; if [[ "$1" == live ]]; then live=1; shift; fi
   typeset -a cmd=("${(@)argv[1,${argv[(i)--]}-1]}") args=("${(@)argv[${argv[(i)--]}+1,-1]}")
-  local bin=${cmd[(r)$tmp/run-*]}
+  local bin=${cmd[(r)$tmp/run-*]} key mark
+  typeset -a compile=(swiftc ${opt:--O} -j3 -o "$bin" "${args[@]}")
+  key=$(suite_key "${cmd[@]}" -- "${compile[@]}")
+  mark="$passed/${bin:t}-$key"
+  if [[ -z "$live$all_tests" && -e "$mark" ]]; then echo "${${bin:t}#run-}: unchanged, passed earlier today"; return 0; fi
   while (( ${#jobstates} >= 3 )); do sleep 0.1; done
   if [[ -e "$tmp/failed" ]]; then return 0; fi
   touch "$bin.unproven"   # gone only when the suite passed, so one that was killed counts as failed too
   {
-    if { swiftc -O -j3 -o "$bin" "${args[@]}" && "${cmd[@]}" } > "$bin.log" 2>&1; then rm "$bin.unproven"; else touch "$tmp/failed"; fi
+    if { "${compile[@]}" && "${cmd[@]}" } > "$bin.log" 2>&1; then
+      rm "$bin.unproven"
+      # Not remembered when a file was saved while the suite was at work: it is not known which text was tested.
+      if [[ -z "$live" && "$(suite_key "${cmd[@]}" -- "${compile[@]}")" == "$key" ]]; then touch "$mark"; fi
+    else touch "$tmp/failed"; rm -f "$mark"; fi
     cat "$bin.log"
   } &
 }
@@ -43,23 +84,31 @@ suites_done() {
 }
 
 # Floating buddy (Buddy/): eyes, providers and every safety rule of agent mode, with a fake screen, mouse and model.
-suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift \
-  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Tools/PermissionRules.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Buddy/BuddyPapers.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
+opt=$quick suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift "$here"/Buddy/BuddyHoliday.swift "$here"/Buddy/BuddyHolidayArt.swift "$here"/Buddy/BuddyHolidayStage.swift \
+  "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Tools/PermissionRules.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Buddy/BuddyPapers.swift "$here"/Buddy/BuddyPictureShelf.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
 
-# CPU/RAM (Stats/, merged from MiniStats).
-suite "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here/Tests/main.swift"
+# CPU/RAM (Stats/, merged from MiniStats). Reads this Mac's own numbers too.
+suite live "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here"/Stats/AppLoad.swift "$here/Tests/main.swift"
+# The item in the menu bar (Stats/MenuBarLook.swift, StatusImage.swift): what is kept, and every look drawn off screen.
+# NOW's status colours are read from its stylesheet (Now/make-tones.py stops the build if it can't); the app has the same file.
+now_root=${here:h:h}/now
+python3 "$here/Now/make-tones.py" "$now_root/public/styles.css" > "$tmp/Tones.swift"
+suite "$tmp/run-menubar-tests" -- -target $app_target "$here/Lang.swift" "$tmp/Tones.swift" "$here"/Now/NowBadge.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/MenuBarLook.swift "$here"/Stats/StatusImage.swift "$here/Tests/MenuBar/main.swift"
 # Clipboard stack tests (Clip/, merged from ClipStack): private pasteboards, sample JSON, no network.
 suite "$tmp/run-clip-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Clip/ClipStore.swift "$here"/Clip/ClipFilter.swift \
   "$here"/Clip/ClipFormat.swift "$here"/Clip/ClipKind.swift "$here"/Clip/PasteboardWatcher.swift "$here"/Clip/HaikuAPI.swift "$here"/Clip/OpenRouterAPI.swift "$here"/Clip/AiProxyAPI.swift "$here"/Clip/WordLookup.swift "$here"/Clip/VaultName.swift "$here"/Clip/PublicVault.swift "$here"/Clip/SavedCharacter.swift "$here"/Clip/SelectionDecode.swift "$here"/Clip/TronDecode.swift "$here"/Clip/DevDecode.swift \
   "$here/Tests/Clip/main.swift"
 # Open-ports advice (Tools/PortAdvice.swift): pure rules, no live system.
-suite "$tmp/run-port-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here/Tests/Ports/main.swift"
+suite "$tmp/run-port-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/PortAdvice.swift "$here"/Tools/PortGroup.swift "$here"/Tools/Exposure.swift "$here/Tests/Ports/main.swift"
 # Sharing a port (Tools/Tunnel.swift): start, link, stop, and nothing left open, with a pretend cloudflared in a temp home; no network.
+# Starts and stops real programs, so it always runs.
 mkdir -p "$tmp/tunnel-home"
-suite env CFFIXED_USER_HOME="$tmp/tunnel-home" "$tmp/run-tunnel-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/Tunnel.swift "$here/Tests/Tunnel/main.swift"
+suite live env CFFIXED_USER_HOME="$tmp/tunnel-home" "$tmp/run-tunnel-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/Tunnel.swift "$here/Tests/Tunnel/main.swift"
 
 # New versions: which release is offered, and the line its notes carry for the notification.
 suite "$tmp/run-release-tests" -- -target $app_target "$here"/Tools/ReleaseFeed.swift "$here/Tests/Release/main.swift"
+# What Dev Buddy uses itself (Buddy/AISpend.swift, Tools/UseMeter.swift): tokens, prices, adding up, processor time; no network.
+suite "$tmp/run-spend-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Tools/UseMeter.swift "$here"/Buddy/AISpend.swift "$here/Tests/Spend/main.swift"
 # Usage log (Clip/UsageLog.swift) and the Translate offer on the selection badge: temp folder, no network.
 suite "$tmp/run-usage-tests" -- -target $app_target "$here"/Tools/SupportFolder.swift "$here"/Clip/UsageLog.swift "$here"/Clip/TranslateOffer.swift "$here/Tests/Usage/main.swift"
 
@@ -93,9 +142,6 @@ suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target
 suites_done
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)
-#    NOW's status colours are read from its stylesheet at build time (Now/make-tones.py stops the build if it can't).
-now_root=${here:h:h}/now
-python3 "$here/Now/make-tones.py" "$now_root/public/styles.css" > "$tmp/Tones.swift"
 config_root=$now_root
 if [[ -n "$package" ]]; then config_root=; fi   # empty in a download: the server is inside the app
 cat > "$tmp/NowConfig.swift" <<SWIFT

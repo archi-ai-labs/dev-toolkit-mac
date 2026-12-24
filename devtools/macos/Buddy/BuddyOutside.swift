@@ -19,8 +19,8 @@ enum OutsidePart: String, CaseIterable {
     var told: String {
         switch self {
         case .weather: L("While on, Open-Meteo gets your city's coordinates.", "Khi bật, Open-Meteo biết toạ độ thành phố của bạn.")
-        case .news: L("Read from the papers' own sites when you look: they see which topics you read. Google News gets the topics you type.", "Đọc từ trang của các báo khi bạn xem: báo biết máy bạn đọc mục nào. Google News biết chủ đề bạn tự gõ.")
-        case .follow: L("While on, Google News gets the words you follow; links are read from their own site.", "Khi bật, Google News biết từ bạn theo dõi; link thì đọc thẳng từ trang đó.")
+        case .news: L("Read from the papers' own sites when you open the Brief or the chat: they see which topics you read. Google News gets the topics you type.", "Đọc từ trang của các báo khi bạn mở Bản tin hay khung chat: báo biết máy bạn đọc mục nào. Google News biết chủ đề bạn tự gõ.")
+        case .follow: L("While on, Google News gets the words you follow. Links and the papers' pictures are read from their own sites.", "Khi bật, Google News biết từ bạn theo dõi. Link và ảnh của các báo thì đọc thẳng từ trang của họ.")
         }
     }
     /// Where the Brief tab opens: the list under the weather strip, and whether the strip is open. The weather has a screen
@@ -216,6 +216,8 @@ struct Headline: Codable, Equatable {
     var id: String, title: String, link: String, source: String, at: Double?
     /// The address of its picture, when the feed gives one.
     var image: String? = nil
+    /// The paper's own site, when the feed names it: Google News does.
+    var site: String? = nil
 
     private static let latin: [String: String] = {
         let names = "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml"
@@ -244,13 +246,14 @@ struct Headline: Codable, Equatable {
         return u
     }
 
-    /// A picture's address, always over https. BBC gives a small one; the same picture is there larger.
+    /// A picture's address, always over https.
     static func picture(_ s: String) -> String? {
         guard var c = web(clean(s, 1000).replacingOccurrences(of: " ", with: "%20")).flatMap({ URLComponents(url: $0, resolvingAgainstBaseURL: false) }) else { return nil }
         c.scheme = "https"
-        let u = c.url?.absoluteString
-        return c.host == "ichef.bbci.co.uk" ? u?.replacingOccurrences(of: "/240/", with: "/640/") : u
+        return c.url?.absoluteString
     }
+    /// Two titles that are the same story have the same key.
+    var key: String { Fold.words(title).joined(separator: " ") }
 
     static func date(_ s: String) -> Double? {
         var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -288,6 +291,33 @@ struct Headline: Codable, Equatable {
     }
 }
 
+/// The sizes a picture is drawn in, in dots, and where to ask for just that. Measured on 2026-12-24: a small one is 5 to 35 KB
+/// this way, the feed's own address up to 1.7 MB.
+enum PictureSize: Int {
+    case small = 160, large = 720
+    private var box: (w: Int, h: Int) { self == .small ? (160, 120) : (720, 296) }
+    /// The papers whose picture server cuts to any size asked for: /zoom/WIDTH_HEIGHT/.
+    private static let zooms = ["tuoitre.vn", "thanhnien.vn", "vtv.vn", "mediacdn.vn", "cafefcdn.com", "cafebizcdn.vn", "kenh14cdn.com"]
+
+    /// The addresses to try, best first. The feed's own is always the last. Others (VnExpress, Dân trí, VnEconomy) sign
+    /// their addresses, and another size is refused.
+    func tries(_ url: String) -> [String] {
+        guard var c = URLComponents(string: url), let host = c.host else { return [url] }
+        var sized: String?
+        if Self.zooms.contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
+            let p = c.percentEncodedPath.replacing(#/^\/(?:thumb_w\/\d+|zoom\/\d+_\d+)\/(?=[0-9a-f]{10,}\/)/#) { _ in "/zoom/\(box.w)_\(box.h)/" }
+            if p != c.percentEncodedPath { c.percentEncodedPath = p; sized = c.string }
+        } else if host == "ichef.bbci.co.uk" {
+            let p = c.percentEncodedPath.replacing(#/^(\/(?:ace|news)\/(?:[a-z]+\/)?)\d{3,4}\//#) { "\($0.1)\(self == .small ? 240 : 640)/" }
+            if p != c.percentEncodedPath { c.percentEncodedPath = p; sized = c.string }
+        } else if host == "platform.theverge.com" {
+            c.queryItems = (c.queryItems ?? []).filter { $0.name != "w" } + [URLQueryItem(name: "w", value: "\(box.w)")]
+            sized = c.string
+        }
+        return sized.map { [$0, url] } ?? [url]
+    }
+}
+
 /// RSS 2.0 and Atom, with macOS's own XML reader. nil: not a feed at all.
 final class FeedReader: NSObject, XMLParserDelegate {
     static let mostBytes = 3_000_000, mostItems = 120
@@ -302,12 +332,13 @@ final class FeedReader: NSObject, XMLParserDelegate {
     }
 
     private var source = "", isFeed = false, items: [Headline] = [], path: [String] = [], text = ""
-    private var title = "", link = "", id = "", when = "", from = "", image = "", wide = -1
+    private var title = "", link = "", id = "", when = "", from = "", image = "", site = "", wide = -1
 
     func parser(_ p: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes a: [String: String]) {
         if path.isEmpty { isFeed = ["rss", "feed", "rdf:RDF"].contains(name) }
         path.append(name); text = ""
-        if name == "item" || name == "entry" { title = ""; link = ""; id = ""; when = ""; from = ""; image = ""; wide = -1 }
+        if name == "item" || name == "entry" { title = ""; link = ""; id = ""; when = ""; from = ""; image = ""; site = ""; wide = -1 }
+        if name == "source", inItem, let u = a["url"] { site = u }
         // Pictures: RSS's own enclosure, or Media RSS in several widths, the widest taken.
         if inItem, let u = a["url"], name == "media:thumbnail" || (name == "enclosure" || name == "media:content") && (a["type"]?.hasPrefix("image") ?? (name == "media:content" && a["medium"] ?? "image" == "image")) {
             let w = Int(a["width"] ?? "") ?? 0
@@ -347,7 +378,8 @@ final class FeedReader: NSObject, XMLParserDelegate {
         guard !t.isEmpty else { return }
         if s.isEmpty { s = source }
         let key = id.trimmingCharacters(in: .whitespacesAndNewlines)
-        items.append(Headline(id: String((key.isEmpty ? url.absoluteString : key).prefix(400)), title: t, link: url.absoluteString, source: s, at: Headline.date(when), image: Headline.picture(image)))
+        items.append(Headline(id: String((key.isEmpty ? url.absoluteString : key).prefix(400)), title: t, link: url.absoluteString, source: s, at: Headline.date(when), image: Headline.picture(image),
+                              site: Headline.web(site)?.host?.lowercased()))
     }
 }
 
@@ -362,7 +394,7 @@ struct Follow: Codable, Equatable {
     var seen: [String] = [], latest: [Headline] = []
     /// Not looked at yet: ids of new ones.
     var fresh: [String] = []
-    static let most = 12, kept = 10
+    static let most = 12, kept = 20
 
     /// What to follow for what was typed; nil when there is nothing in it.
     static func target(_ typed: String, now: Double) -> Follow? {
@@ -387,7 +419,8 @@ struct Follow: Codable, Equatable {
 
     /// Takes in a reading. The first one is only taken note of. Later, new means not seen before and written since the last
     /// reading (six hours of grace: papers show up late), so an old story that floats up is not news.
-    mutating func take(_ items: [Headline], now: Double) {
+    mutating func take(_ read: [Headline], now: Double) {
+        let items = settled(read)
         let known = Set(seen)
         if let last = readAt {
             let from = max(since, last - 6 * 3600)
@@ -397,9 +430,62 @@ struct Follow: Codable, Equatable {
         let ids = items.map(\.id), now_ = Set(ids)
         seen = Array((ids + seen.filter { !now_.contains($0) }).prefix(400))
         let old = latest.filter { !now_.contains($0.id) }
-        latest = Array((items + old).enumerated().sorted { ($0.element.at ?? 0, -$0.offset) > ($1.element.at ?? 0, -$1.offset) }.map(\.element).prefix(Self.kept))
+        latest = Self.keep((items + old).enumerated().sorted { ($0.element.at ?? 0, -$0.offset) > ($1.element.at ?? 0, -$1.offset) }.map(\.element), now: now)
         fresh = fresh.filter { f in latest.contains { $0.id == f } }
         readAt = now
+    }
+
+    /// What was read, made to fit what is kept. The pictures in release notes are badges and faces: left out. The same story about
+    /// a word may come under two ids, from Google and from the paper: it stays the one already known, with the picture it had.
+    private func settled(_ read: [Headline]) -> [Headline] {
+        if kind == .repo { return read.map { var h = $0; h.image = nil; return h } }
+        guard kind == .word else { return read }
+        let had = Dictionary(latest.map { ($0.key, $0) }) { a, _ in a }
+        var ids = Set<String>()
+        return read.map { h in
+            guard let old = had[h.key] else { return h }
+            var h = h
+            h.id = old.id
+            if h.image == nil, old.image != nil { h.image = old.image; h.link = old.link }
+            return h
+        }.filter { ids.insert($0.id).inserted }
+    }
+    /// The newest, with room for a few that have a picture: Google News gives none, and fills the list within the hour.
+    private static func keep(_ sorted: [Headline], now: Double) -> [Headline] {
+        var out = Array(sorted.prefix(kept))
+        for h in sorted.dropFirst(kept) where h.image != nil && now - (h.at ?? 0) < NewsChoice.fresh {
+            guard out.count(where: { $0.image != nil }) < pictured, let i = out.lastIndex(where: { $0.image == nil }) else { break }
+            out.remove(at: i); out.append(h)
+        }
+        return out
+    }
+    static let pictured = 3
+
+    /// Google's answer about a word, with what the papers' own feeds have: a picture and a straight link for the same story, and
+    /// their stories of the last day with the word in the title. The word itself never leaves for the papers.
+    static func joined(_ google: [Headline], papers: [Headline], word: String, now: Double) -> [Headline] {
+        let pool = Dictionary(papers.filter { $0.image != nil }.map { ($0.key, $0) }) { a, _ in a }
+        var used = Set<String>()
+        let out = google.map { h in
+            guard let p = pool[h.key] else { return h }
+            used.insert(h.key)
+            var h = h
+            h.image = p.image; h.link = p.link
+            return h
+        }
+        return out + papers.filter { $0.image != nil && now - ($0.at ?? 0) < 86400 && NewsChoice.has($0.title, word) && used.insert($0.key).inserted }
+    }
+
+    /// The pictures that can stand for all of it: of something new first.
+    var pictures: [String] { (latest.filter { fresh.contains($0.id) } + latest.filter { !fresh.contains($0.id) }).compactMap(\.image) }
+    /// What its page shows, the same story once: `first` of them at once (`count`, or everything that is new, and two more that
+    /// have a picture), the rest after "Show more". Those shown first keep their places when the rest comes.
+    func page(_ new: Set<String>, count: Int) -> (all: [Headline], first: Int) {
+        var told = Told()
+        let list = latest.filter { kind != .word || told.isNew($0) }
+        let n = max(count, list.lastIndex { new.contains($0.id) }.map { $0 + 1 } ?? 0)
+        let top = Array(list.prefix(n)) + list.dropFirst(n).filter { $0.image != nil }.prefix(2), ids = Set(top.map(\.id))
+        return (top + list.filter { !ids.contains($0.id) }, top.count)
     }
 
     /// The one meant by a name (or its address), with or without marks.
@@ -412,22 +498,12 @@ struct Follow: Codable, Equatable {
         let n = all.reduce(0) { $0 + $1.fresh.count }
         return n > 0 ? L("\(n) new", "\(n) mới") : nil
     }
-    /// All of it in one line, for the small panel beside the buddy.
+    /// All of it in one line, for the line above the chat.
     static func line(_ all: [Follow]) -> String {
         let with = all.filter { !$0.fresh.isEmpty }
         if all.isEmpty { return L("Nothing followed yet", "Chưa theo dõi gì") }
         if with.isEmpty { return L("Nothing new", "Chưa có gì mới") }
         return with.count == 1 ? L("New in \(with[0].name)", "\(with[0].name) có tin mới") : L("New in \(with.count) topics", "\(with.count) mục có tin mới")
-    }
-    /// The latest title of each, those with something new first.
-    static func tops(_ all: [Follow], most: Int) -> [(follow: Follow, top: Headline)] {
-        let rows = all.compactMap { f in (f.latest.first { f.fresh.contains($0.id) } ?? f.latest.first).map { (follow: f, top: $0) } }
-        return Array(rows.enumerated().sorted { a, b in
-            let x = !a.element.follow.fresh.isEmpty, y = !b.element.follow.fresh.isEmpty
-            if x != y { return x }
-            let s = a.element.top.at ?? 0, t = b.element.top.at ?? 0
-            return s != t ? s > t : a.offset < b.offset
-        }.map(\.element).prefix(most))
     }
     var icon: String { switch kind { case .repo: "shippingbox"; case .feed: "link"; case .word: "text.magnifyingglass" } }
     /// Offered when asked what to follow: a topic of the day, another, and a project's releases.

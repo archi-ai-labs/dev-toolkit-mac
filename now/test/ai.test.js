@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toAnthropicBody } from '../src/ai/anthropic.js';
-import { findModel, loadCatalog, mergeCatalog } from '../src/ai/catalog.js';
+import { findModel, loadCatalog, mergeCatalog, omlxBase } from '../src/ai/catalog.js';
 import { createHandler, handleAi, isAiPath } from '../src/ai/proxy.js';
 import { reqUrl } from '../src/reqpath.js';
 import { pullSse } from '../src/ai/sse.js';
@@ -16,6 +16,9 @@ import { pullSse } from '../src/ai/sse.js';
  * hỏng không được gọi upstream khi chưa đủ khóa hoặc model.
  * Phần HTTP dùng upstream giả trên 127.0.0.1 — không đụng OpenRouter hay Claude thật.
  */
+
+// Không đọc cài đặt oMLX thật của máy đang chạy test.
+process.env.OMLX_SETTINGS = path.join(os.tmpdir(), 'no-such-omlx', 'settings.json');
 
 function listen(fn) {
   const server = http.createServer(fn);
@@ -97,7 +100,7 @@ test('server.js hỏi cổng AI trước file tĩnh', () => {
 
 test('catalog: nguồn có sẵn, ghi đè địa chỉ, thêm cổng, bỏ mục hỏng', () => {
   const fresh = mergeCatalog(null);
-  assert.deepEqual(fresh.providers.map((p) => p.id), ['openrouter', 'groq', 'claude', 'local']);
+  assert.deepEqual(fresh.providers.map((p) => p.id), ['openrouter', 'groq', 'claude', 'local', 'omlx']);
   assert.equal(fresh.providers[0].mode, 'key');
   assert.equal(fresh.providers.find((p) => p.id === 'local').mode, 'local');
   const groq = fresh.providers.find((p) => p.id === 'groq');
@@ -157,9 +160,54 @@ test('catalog: nguồn có sẵn, ghi đè địa chỉ, thêm cổng, bỏ mụ
   const broken = path.join(dir, 'broken.json');
   fs.writeFileSync(broken, '{');
   const loaded = loadCatalog(broken);
-  assert.equal(loaded.providers.length, 4);
+  assert.equal(loaded.providers.length, 5);
   assert.ok(loaded.ignored.length >= 1);
-  assert.equal(loadCatalog(path.join(dir, 'absent.json')).providers.length, 4);
+  assert.equal(loadCatalog(path.join(dir, 'absent.json')).providers.length, 5);
+});
+
+test('oMLX: cổng lấy từ cài đặt của nó, hỏng hay thiếu thì về mặc định, ai.json luôn thắng', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omlx-'));
+  const file = path.join(dir, 'settings.json');
+  const put = (v) => fs.writeFileSync(file, typeof v === 'string' ? v : JSON.stringify(v));
+  put({ server: { port: 8123, host: '192.0.2.1' }, auth: { api_key: 'secret' } });
+  assert.equal(omlxBase(file), 'http://127.0.0.1:8123/v1');
+  for (const bad of ['{', 'null', {}, { server: null }, { server: { port: '8123' } }, { server: { port: 0 } }, { server: { port: 70000 } }]) {
+    put(bad);
+    assert.equal(omlxBase(file), null);
+  }
+  assert.equal(omlxBase(path.join(dir, 'absent.json')), null);
+  const at = (cat) => cat.providers.find((p) => p.id === 'omlx').baseUrl;
+  assert.equal(at(mergeCatalog(null)), 'http://127.0.0.1:8000/v1');
+  assert.equal(at(mergeCatalog(null, 'http://127.0.0.1:8123/v1')), 'http://127.0.0.1:8123/v1');
+  assert.equal(at(mergeCatalog({ providers: [{ id: 'omlx', baseUrl: 'http://127.0.0.1:9/v1' }] }, 'http://127.0.0.1:8123/v1')), 'http://127.0.0.1:9/v1');
+  assert.equal(at(mergeCatalog(null)), 'http://127.0.0.1:8000/v1');
+});
+
+test('Ollama và oMLX cạnh nhau: cùng tên model vẫn đi đúng nơi, một bên tắt không ảnh hưởng bên kia', async () => {
+  const seen = [];
+  const box = (name) => listen(async (req, res) => {
+    let body = '';
+    for await (const c of req) body += c;
+    seen.push({ name, model: JSON.parse(body).model, auth: req.headers.authorization || null });
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ choices: [{ message: { content: name } }] }));
+  });
+  const ollama = await box('ollama');
+  const omlx = await box('omlx');
+  const catalog = mergeCatalog({ providers: [
+    { id: 'local', baseUrl: `${origin(ollama)}/v1` },
+    { id: 'omlx', baseUrl: `${origin(omlx)}/v1` },
+  ] });
+  const gw = await gateway(createHandler({ load: () => catalog, memory: new Map(), env: {} }));
+  const ask = (model) => call(gw, 'POST', '/v1/chat/completions', { model, messages: [{ role: 'user', content: 'hi' }] });
+  try {
+    assert.equal((await ask('local/same')).json.choices[0].message.content, 'ollama');
+    assert.equal((await ask('omlx/same')).json.choices[0].message.content, 'omlx');
+    assert.deepEqual(seen, [{ name: 'ollama', model: 'same', auth: null }, { name: 'omlx', model: 'same', auth: null }]);
+    await stop(ollama);
+    assert.ok((await ask('local/same')).status >= 500);
+    assert.equal((await ask('omlx/same')).status, 200);
+  } finally { await stop(gw); await stop(omlx); await stop(ollama).catch(() => {}); }
 });
 
 test('SSE Anthropic: mảnh cắt giữa chừng vẫn ra chữ', () => {
@@ -525,7 +573,9 @@ test('Claude: body Messages và chữ trả về dạng chat OpenAI, stream đ�
     seen.push({ url: req.url, key: req.headers['x-api-key'], version: req.headers['anthropic-version'], body });
     if (body.stream) {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write('event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":9,"cache_read_input_tokens":4,"output_tokens":1}}}\n\n');
       res.write('event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Xin"}}\n\n');
+      res.write('event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}\n\n');
       res.write('event: message_stop\ndata: {"type":"message_stop"}\n\n');
       res.end();
       return;
@@ -535,6 +585,7 @@ test('Claude: body Messages và chữ trả về dạng chat OpenAI, stream đ�
       id: 'msg_1',
       content: [{ type: 'thinking', thinking: 'bỏ' }, { type: 'text', text: 'Xin chào' }],
       stop_reason: 'end_turn',
+      usage: { input_tokens: 10, cache_read_input_tokens: 5, cache_creation_input_tokens: 2, output_tokens: 3 },
     }));
   });
   const gw = await gateway(createHandler({
@@ -553,6 +604,7 @@ test('Claude: body Messages và chữ trả về dạng chat OpenAI, stream đ�
     assert.equal(chat.status, 200);
     assert.equal(chat.json.choices[0].message.content, 'Xin chào');
     assert.equal(chat.json.model, 'claude-haiku-5-5');
+    assert.deepEqual(chat.json.usage, { prompt_tokens: 17, completion_tokens: 3, total_tokens: 20, prompt_tokens_details: { cached_tokens: 5 } });
     assert.equal(seen[0].url, '/v1/messages');
     assert.equal(seen[0].key, 'sk-ant-test');
     assert.equal(seen[0].version, '2026-10-21');
@@ -567,6 +619,19 @@ test('Claude: body Messages và chữ trả về dạng chat OpenAI, stream đ�
     assert.equal(streamed.status, 200);
     assert.match(streamed.text, /Xin/);
     assert.match(streamed.text, /\[DONE\]/);
+    assert.doesNotMatch(streamed.text, /usage/, 'không xin thì không gửi số token');
+
+    const counted = await call(gw, 'POST', '/v1/chat/completions', {
+      model: 'claude-haiku-5-5',
+      stream: true,
+      stream_options: { include_usage: true },
+      messages: [{ role: 'user', content: 'Hello' }],
+    });
+    const pieces = counted.text.trim().split('\n\n').map((l) => l.slice(6));
+    assert.equal(pieces.pop(), '[DONE]');
+    const last = JSON.parse(pieces.pop());
+    assert.deepEqual(last.choices, []);
+    assert.deepEqual(last.usage, { prompt_tokens: 13, completion_tokens: 7, total_tokens: 20, prompt_tokens_details: { cached_tokens: 4 } });
   } finally {
     await stop(gw);
     await stop(fake);
@@ -752,7 +817,10 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
       res.end(JSON.stringify({ data: [{ id: 'b/model', pricing: { prompt: '0', completion: '0' }, architecture: { output_modalities: ['text'] } }, { id: 'a/model', pricing: { prompt: '0.000001', completion: '0' } }, { id: 'a/model' }, { id: 'c/x:free', architecture: { output_modalities: ['text', 'audio'] } }] }));
     } else if (req.url === '/local/v1/models') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ object: 'list', data: [{ id: 'qwen4:latest' }] }));
+      res.end(JSON.stringify({ object: 'list', data: [{ id: 'qwen4:latest' }, { id: 'bge-m3:latest' }, { id: 'qwen3-embedding:0.6b' }] }));
+    } else if (req.url === '/omlx/v1/models') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ data: [{ id: 'gemma-chat', model_type: 'vlm' }, { id: 'judge', model_type: 'reranker' }, { id: 'embed-story', model_type: 'llm' }] }));
     } else { res.writeHead(500); res.end('lỗi Bearer sk-live-or'); }
   });
   const base = origin(upstream);
@@ -761,6 +829,7 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
     { id: 'local', baseUrl: `${base}/local/v1` },
     { id: 'groq', baseUrl: `${base}/groq/v1` },
     { id: 'claude', plugged: false },
+    { id: 'omlx', baseUrl: `${base}/omlx/v1` },
   ] });
   const memory = new Map([['openrouter', { apiKey: 'sk-live-or', baseUrl: `${base}/v1` }]]);
   const server = await gateway(createHandler({ load: () => catalog, memory, env: {} }));
@@ -774,7 +843,10 @@ test('GET /api/ai/live: hỏi /models của từng nguồn đang cắm, khóa đ
     assert.deepEqual(by.openrouter.free, ['b/model', 'c/x:free']);
     assert.deepEqual(by.openrouter.chat, ['b/model']);
     assert.deepEqual(by.local.free, []);
-    assert.deepEqual(by.local.models, ['qwen4:latest']);
+    assert.deepEqual(by.local.models, ['bge-m3:latest', 'qwen3-embedding:0.6b', 'qwen4:latest']);
+    assert.deepEqual(by.local.silent, ['bge-m3:latest', 'qwen3-embedding:0.6b']);
+    assert.deepEqual(by.omlx.silent, ['judge']);
+    assert.deepEqual(by.openrouter.silent, []);
     assert.equal(by.groq.ok, false);
     assert.equal(by.groq.reason, 'no-key');
     assert.equal(by.claude, undefined);
@@ -790,7 +862,7 @@ test('GET /api/ai/live: nguồn im thì timeout, nguồn tắt thì unreachable,
   const catalog = mergeCatalog({ providers: [
     { id: 'local', baseUrl: `${origin(quiet)}/v1` },
     { id: 'box', mode: 'local', adapter: 'openai', baseUrl: `${deadBase}/v1`, models: [] },
-    { id: 'openrouter', plugged: false }, { id: 'groq', plugged: false }, { id: 'claude', plugged: false },
+    { id: 'openrouter', plugged: false }, { id: 'groq', plugged: false }, { id: 'claude', plugged: false }, { id: 'omlx', plugged: false },
   ] });
   const server = await gateway(createHandler({ load: () => catalog, memory: new Map(), env: {}, liveMs: 300 }));
   try {
@@ -813,7 +885,7 @@ test('GET /api/ai/live: mỗi nguồn hỏi một lần rồi giữ 1 giờ, đ�
   let clock = 1_000_000;
   let catalog = mergeCatalog({ providers: [
     { id: 'local', baseUrl: `${base}/v1` },
-    { id: 'openrouter', plugged: false }, { id: 'groq', plugged: false }, { id: 'claude', plugged: false },
+    { id: 'openrouter', plugged: false }, { id: 'groq', plugged: false }, { id: 'claude', plugged: false }, { id: 'omlx', plugged: false },
   ] });
   const server = await gateway(createHandler({ load: () => catalog, memory: new Map(), env: {}, now: () => clock }));
   try {
@@ -830,7 +902,7 @@ test('GET /api/ai/live: mỗi nguồn hỏi một lần rồi giữ 1 giờ, đ�
     assert.equal(hits, 2);
     catalog = mergeCatalog({ providers: [
       { id: 'local', baseUrl: `${base}/other/v1` },
-      { id: 'openrouter', plugged: false }, { id: 'groq', plugged: false }, { id: 'claude', plugged: false },
+      { id: 'openrouter', plugged: false }, { id: 'groq', plugged: false }, { id: 'claude', plugged: false }, { id: 'omlx', plugged: false },
     ] });
     await call(server, 'GET', '/api/ai/live');
     assert.equal(hits, 3);

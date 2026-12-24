@@ -89,11 +89,12 @@ enum ChatProviders {
     }
     /// Where the OpenAI-compatible server is, and its model (set by talking, or in Settings).
     nonisolated(unsafe) static var other = (address: "", model: "")
-    /// Everything there is to pick from. The chosen one is always in it, even when Ollama is closed or the model is gone.
-    static func listed(here: [String], chosen: String) -> [ChatProvider] {
+    /// Everything there is to pick from. The chosen one is always in it, even when its app is closed or the model is gone.
+    /// `here`: Ollama's models, `omlx`: oMLX's. With neither, one row says what a model on this Mac needs.
+    static func listed(here: [String], omlx: [String] = [], chosen: String) -> [ChatProvider] {
         // The AI tools on this Mac first (their own sign-in), then keys, models here, and no AI at all.
         let tools: [ChatProvider] = CLITool.allCases.filter { $0.checked && $0.path() != nil }.map { ToolProvider(tool: $0, model: nil) }
-        let list = tools + [PortProvider()] + all + [GroqProvider(model: nil)] + (here.isEmpty ? [LocalProvider()] : here.map { LocalProvider(model: $0) }) + [OfflineProvider()]
+        let list = tools + [PortProvider()] + all + [GroqProvider(model: nil)] + (here.isEmpty && omlx.isEmpty ? [LocalProvider()] : here.map { LocalProvider(model: $0) } + omlx.map { LocalProvider(engine: .omlx, model: $0) }) + [OfflineProvider()]
         return list.contains { $0.pick == chosen } ? list : list + [find(chosen)]
     }
 
@@ -223,7 +224,8 @@ struct ClaudeProvider: ChatProvider {
 /// The OpenAI chat format.
 enum OpenChat {
     static func body(_ model: String, _ turns: [ChatTurn], longest: Int, system: String) -> [String: Any] {
-        ["model": model, "max_tokens": longest, "stream": true,
+        // The token counts come in one more chunk, after the last words (AISpend).
+        ["model": model, "max_tokens": longest, "stream": true, "stream_options": ["include_usage": true],
          "messages": [["role": "system", "content": system]] + turns.map { ["role": $0.role.rawValue, "content": $0.text] }]
     }
     static func read(_ line: String, from company: String) -> ChatEvent? {

@@ -4,7 +4,7 @@ import Foundation
 // simple questions about the Mac. Pure.
 
 enum ChatCommand: String, CaseIterable {
-    case new, clear, task, focus, ai, model, offline, weather, news, follow, start, help
+    case new, clear, task, focus, ai, model, offline, weather, news, follow, scene, start, help
 
     var about: String {
         switch self {
@@ -18,6 +18,7 @@ enum ChatCommand: String, CaseIterable {
         case .weather: L("Weather: /weather, /weather Paris", "Thời tiết: /weather, /weather Huế")
         case .news: L("Today's headlines", "Tin mới")
         case .follow: L("Follow a topic: /follow gold price", "Theo dõi: /follow giá vàng")
+        case .scene: L("Holiday scene: /scene tet", "Cảnh ngày lễ: /scene tet")
         case .start: L("Getting started", "Làm quen")
         case .help: L("What I can do", "Mình làm được gì")
         }
@@ -34,6 +35,7 @@ enum ChatCommand: String, CaseIterable {
         case .offline, .weather: []
         case .news: ["headlines"]
         case .follow: ["unfollow"]
+        case .scene: ["scenes", "holiday"]
         case .start: ["tour", "welcome"]
         case .help: ["?"]
         }
@@ -78,6 +80,8 @@ enum BuddyRoute: Equatable {
     /// "kết nối AI": show the ways.
     case setup
     case mac([MacQuestion])
+    /// A holiday greeting: its scene plays.
+    case scene(HolidayScene)
 }
 
 /// "/focus 40" → 40 minutes, "/focus" → 25, "/focus stop" → stop (0). nil: not understood.
@@ -119,14 +123,14 @@ enum BuddyRouter {
     }
 
     /// What to do with what was typed, or nil to hand it to the AI. `offline`: there is no AI, so questions are answered here.
-    static func route(_ text: String, offline: Bool) -> BuddyRoute? {
+    static func route(_ text: String, offline: Bool, day: BuddyDay? = BuddyDay.on(Date())) -> BuddyRoute? {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.hasPrefix("/") {
             let word = t.dropFirst().split(separator: " ").first.map { $0.lowercased() } ?? ""
             if let c = ChatCommand.allCases.first(where: { $0.rawValue == word || $0.also.contains(word) }) { return .command(c) }
             return .command(.help)
         }
-        let low = " " + t.lowercased() + " "
+        if let s = HolidayWords.greeting(t, day: day) { return .scene(s) }
         // Only a message that is nothing but "switch to X" is taken as one: "how do I use claude code hooks?" goes to the AI.
         var bare = t.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " .!?,"))
         for filler in [" nhé", " nha", " đi", " thôi", " luôn", " giúp mình", " giúp tôi", " please", " instead"] where bare.hasSuffix(filler) { bare.removeLast(filler.count) }
@@ -180,7 +184,7 @@ enum OfflineAnswer {
         case .cpu: return r.cpu.map { L("The CPU is at \(Int($0.rounded()))%.", "CPU đang dùng \(Int($0.rounded()))%.") + ($0 >= InfoAlarm.cpu ? L(" That's busy.", " Hơi bận đấy.") : "") } ?? unknown
         case .ram:
             guard let m = r.ram else { return unknown }
-            let p = r.pressure >= 4 ? L(" Memory is almost full.", " Bộ nhớ sắp đầy.") : r.pressure >= 2 ? L(" Memory is getting tight.", " Bộ nhớ hơi căng.") : ""
+            let p = r.pressure >= 4 || m >= InfoAlarm.ramUrgent ? L(" Memory is almost full.", " Bộ nhớ sắp đầy.") : r.pressure >= 2 ? L(" Memory is getting tight.", " Bộ nhớ hơi căng.") : m >= InfoAlarm.ram ? L(" That's high.", " Hơi cao.") : ""
             return L("Memory is \(Int(m.rounded()))% used.", "RAM đang dùng \(Int(m.rounded()))%.") + p
         case .battery:
             guard let b = r.battery else { return noBattery }
@@ -236,10 +240,19 @@ enum OfflineAnswer {
             .init(icon: "newspaper", title: L("Any news?", "Có tin gì mới?"), value: "/news", say: "/news"),
             .init(icon: "dot.radiowaves.left.and.right", title: L("What I follow", "Mục đang theo dõi"), value: "/follow", say: "/follow"),
             .init(icon: "timer", title: L("Focus for 25 minutes", "Tập trung 25 phút"), value: "/focus", say: "/focus 25"),
+            .init(icon: "gift", title: L("Play a holiday scene", "Xem cảnh ngày lễ"), value: "/scene", say: "/scene"),
             .init(icon: "sparkles", title: L("Choose the AI that answers", "Chọn AI trả lời"), value: "/ai", say: "/ai"),
             .init(icon: "hand.wave", title: L("The first steps again", "Xem lại phần làm quen"), value: "/start", say: "/start"),
         ]
         return AnswerCard(rows: rows, note: L("Type / to see every command.", "Gõ / để xem mọi lệnh."))
+    }
+
+    /// /scene alone: every scene, played when pressed.
+    static var sceneCard: AnswerCard {
+        AnswerCard(rows: HolidayScene.allCases.map { s in
+            let name = s.name.components(separatedBy: ": "), word = "/scene " + HolidayWords.command(s)
+            return .init(icon: s.icon, title: name[0], detail: name.count > 1 ? name[1].prefix(1).uppercased() + name[1].dropFirst() : "", value: word, say: word)
+        }, note: L("Or just wish me a merry Christmas, a happy new year…", "Hoặc cứ chúc mình: Giáng sinh vui vẻ, chúc mừng năm mới…"))
     }
 
     /// One line over the cards: what needs a look, or that all is well.

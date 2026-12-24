@@ -84,7 +84,7 @@ final class DashboardView: NSView {
     private func drawCPU(in card: NSRect) {
         drawCard(card)
         let inner = card.insetBy(dx: Layout.inset, dy: Layout.inset)
-        let level = Level.of(cpu?.total ?? 0)
+        let level = Level.cpu(queue: Sampler.queue(), celsius: sensors?.chipC, thermal: Sampler.thermal())   // the page's rule: trouble, not load
 
         drawTitle("CPU", symbol: "cpu", level: level, at: inner.origin)
         drawBigPercent(cpu.map { Fmt.percent($0.total) } ?? "–", level: level, rightAt: inner.maxX, y: inner.minY - 4)
@@ -111,7 +111,7 @@ final class DashboardView: NSView {
     private func drawRAM(in card: NSRect) {
         drawCard(card)
         let inner = card.insetBy(dx: Layout.inset, dy: Layout.inset)
-        let level = Level.of(memory?.usedPercent ?? 0)
+        let level = Level.memory(used: memory?.usedPercent, pressure: Sampler.pressure())   // as on every page
 
         drawTitle("RAM", symbol: "memorychip", level: level, at: inner.origin)
         drawBigPercent(memory.map { Fmt.percent($0.usedPercent) } ?? "–", level: level, rightAt: inner.maxX, y: inner.minY - 4)
@@ -141,7 +141,7 @@ final class DashboardView: NSView {
         drawCard(card)
         let inner = card.insetBy(dx: Layout.inset, dy: Layout.inset)
         let busy = sensors?.gpu
-        let level = Level.of(busy ?? 0)
+        let level = Level.gpu(celsius: sensors?.gpuC, thermal: Sampler.thermal())
 
         drawTitle("GPU", symbol: "display", level: level, at: inner.origin)
         drawBigPercent(busy.map(Fmt.percent) ?? "–", level: level, rightAt: inner.maxX, y: inner.minY - 4)
@@ -150,18 +150,18 @@ final class DashboardView: NSView {
         drawStackedBar(in: bar, shares: [(busy ?? 0) / 100], colors: [Palette.accent(level)])
 
         func deg(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))°" } ?? "–" }
-        let cells: [(String, String, Bool)] = [
-            (L("Chip", "Chip"), deg(sensors?.chipC), (sensors?.chipC ?? 0) >= 95),
-            ("GPU", deg(sensors?.gpuC), (sensors?.gpuC ?? 0) >= 95),
-            ("SSD", deg(sensors?.ssdC), (sensors?.ssdC ?? 0) >= 70),
-            (L("Power", "Điện"), sensors?.watts.map { String(format: "%.0f W", $0) } ?? "–", false),
+        let cells: [(String, String, Level)] = [
+            (L("Chip", "Chip"), deg(sensors?.chipC), Level.of(sensors?.chipC, Level.chipHeat)),
+            ("GPU", deg(sensors?.gpuC), Level.of(sensors?.gpuC, Level.chipHeat)),
+            ("SSD", deg(sensors?.ssdC), Level.of(sensors?.ssdC, Level.ssdHeat)),
+            (L("Power", "Điện"), sensors?.watts.map { String(format: "%.0f W", $0) } ?? "–", .normal),
         ]
         let w = inner.width / CGFloat(cells.count)
         for (i, c) in cells.enumerated() {
             let x = inner.minX + CGFloat(i) * w
             text(c.0, at: NSPoint(x: x, y: bar.maxY + 8), font: .systemFont(ofSize: 10), color: .secondaryLabelColor)
             text(c.1, at: NSPoint(x: x, y: bar.maxY + 21), font: .monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
-                 color: c.2 ? .systemRed : .labelColor)
+                 color: c.2 == .normal ? .labelColor : Palette.accent(c.2))
         }
     }
 
@@ -189,7 +189,7 @@ final class DashboardView: NSView {
         text(title, at: NSPoint(x: origin.x + 19, y: origin.y), font: titleFont, color: .secondaryLabelColor)
 
         guard level != .normal else { return }
-        let label = level == .hot ? L("Overloaded", "Quá tải") : L("High", "Cao")
+        let label = level == .hot ? L("Critical", "Nguy hiểm") : L("Needs attention", "Cần chú ý")   // the page's words
         let color = Palette.accent(level)
         let badgeFont = NSFont.systemFont(ofSize: 10, weight: .bold)
         let titleWidth = (title as NSString).size(withAttributes: [.font: titleFont]).width

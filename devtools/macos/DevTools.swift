@@ -308,12 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var seenWaiting: Set<String>?
 
     /// Claude quota from the NOW server, polled every 30 s (the server's own scan rhythm; asking more often
-    /// only returns the same numbers). Drawn next to CPU/RAM unless turned off in the right-click menu.
-    static let showQuotaKey = "showClaudeQuotaInMenuBar"
-    var showQuota: Bool {
-        get { UserDefaults.standard.object(forKey: Self.showQuotaKey) as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: Self.showQuotaKey) }
-    }
+    /// only returns the same numbers). Personal › Menu bar says whether the item shows it.
     var nowBadge = NowBadge()
     var nowTimer: Timer?
     /// The NOW tab: now/public/popover.html in its own web view, laid over the content area right of the rail.
@@ -347,11 +342,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         get { (UserDefaults.standard.object(forKey: Self.closedEveryKey) as? Double).flatMap { v in Self.closedChoices.contains { $0.0 == v } ? v : nil } ?? 10 }
         set { UserDefaults.standard.set(newValue, forKey: Self.closedEveryKey) }
     }
-    static let showStatsKey = "showStatsInMenuBar"
-    var showStats: Bool {
-        get { UserDefaults.standard.object(forKey: Self.showStatsKey) as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: Self.showStatsKey) }
-    }
+    /// What the item in the menu bar shows, set in Personal › Menu bar.
+    var barLook = MenuBarLook.load()
+    private var barFace: (key: String, image: NSImage?)?
     var statsTimer: Timer?
     var lastTicks: CPUTicks?
     var cpu: CPUUsage?
@@ -412,6 +405,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         NSApp.servicesProvider = BuddyService(buddy: buddy)
         NSUpdateDynamicServices()
         AppSettings.seedDefaults()
+        if !AppControl.isTestCopy { AISpend.shared.begin() }   // counting starts today, not with the first question
         buildMainMenu()
         if !NowClient.inTemporaryPlace { HealthCLI.followApp() }   // after the rename to Dev Buddy.app, or any move
 
@@ -452,6 +446,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onBuddyMind = { [weak self] in self?.buddy.set(mind: $0) }
         appBridge.onBuddyNews = { [weak self] in self?.buddy.set(news: $0) }
         appBridge.onBuddyTopics = { [weak self] in self?.buddy.set(topics: $0) }
+        appBridge.outside = { [weak self] in self?.buddy.outside }
+        appBridge.onMenuBar = { [weak self] in self?.menuBarPage($0) ?? [:] }
+        appBridge.onWeather = { [weak self] in self?.buddy.set(outside: .weather, true) }
         appBridge.onBuddyLook = { [weak self] look in self?.buddy.set(look: look) }
         appBridge.onBuddyModel = { [weak self] pick in self?.buddy.set(model: pick) ?? false }
         PortProvider.port = AppSettings.gatewayPort
@@ -481,6 +478,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         clipController.onVaultValue = { [weak vault] name, done in
             guard let vault else { done(nil); return }
             vault.readForApp(name, done: done)
+        }
+        LocalAI.shared.omlxKey = {
+            guard let name = BuddySettings.keyName(LocalEngine.omlx.rawValue) else { return nil }
+            return await withCheckedContinuation { c in VaultMemory.quietSecret(name) { c.resume(returning: $0) } }
         }
         buddy.readKey = { [weak vault] name, done in if let vault { vault.readForApp(name, done: done) } else { done(nil) } }
         buddy.addKey = { [weak vault] in vault?.handle(["add": true]) }
@@ -536,7 +537,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         habitTodayBridge.onAsk = askBuddy
         habitTab.onAsk = askBuddy
 
-        item = NSStatusBar.system.statusItem(withLength: StatusImage.width(showStats: showStats) + 6)
+        item = NSStatusBar.system.statusItem(withLength: StatusImage.glyphWidth + 6)
         if let b = item.button {
             b.imagePosition = .imageOnly
             b.target = self
@@ -716,7 +717,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let b = nowBadge
         let week: Any = b.live && b.weekUsed != nil
             ? ["used": b.weekUsed!, "exhaustInMs": b.weekExhaustMs as Any? ?? NSNull(), "known": b.weekKnown, "elapsed": b.weekElapsed as Any? ?? NSNull()] as [String: Any] : NSNull()
-        let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "waiting": b.live ? b.waiting : 0, "live": b.live, "week": week]
+        let a: [String: Any] = ["level": b.alertLevel ?? "", "say": b.alertSay ?? "", "note": b.note ?? "", "awake": b.live ? b.awake : 0, "waiting": b.live ? b.waiting : 0, "live": b.live, "week": week, "sat": b.live ? b.satMin as Any? ?? NSNull() : NSNull()]
         guard let json = jsLiteral(a) else { return }
         web.evaluateJavaScript("window.setAiAlert && setAiAlert(\(json))")
     }
@@ -785,7 +786,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         done()
     }
 
-    @objc func toggleShowQuota() { showQuota.toggle(); updateStatusImage(); refreshNowBadge() }
     @objc func openNowTab() { switchTab("now"); show(via: "menu") }
     @objc func openNowWindow() { NowClient.openDashboard() }
     @objc func toggleNowServer() {
@@ -1168,8 +1168,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// Network/disk are due on this tick: always while the panel is open, else per the Scan Speed setting.
     func netDiskDue() -> Bool {
         if popover.isShown || lastSampleTime == 0 { return true }
-        // The buddy may be showing these: then they are read even when nothing else needs them.
-        let every = BuddyCompany.wantsNetAndDisk ? (closedEvery < 0 ? 10 : min(closedEvery, 10)) : closedEvery
+        // The buddy or the menu bar may be showing these: then they are read even when nothing else needs them.
+        let every = BuddyCompany.wantsNetAndDisk || barLook.has(.net, .disk) ? (closedEvery < 0 ? 10 : min(closedEvery, 10)) : closedEvery
         if every < 0 { return false }
         return ProcessInfo.processInfo.systemUptime - lastSampleTime >= max(every, statsInterval) - 0.6
     }
@@ -1283,10 +1283,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ]
         if hasLoad { payload["load"] = load }
         // macOS's own verdict, the same one behind Activity Monitor's Memory Pressure graph: 1 normal, 2 warning, 4 critical.
-        var pressure: Int32 = 0, pLen = MemoryLayout<Int32>.size
-        if sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &pLen, nil, 0) == 0, pressure > 0 {
-            payload["pressure"] = Int(pressure)
-        }
+        if let p = Sampler.pressure() { payload["pressure"] = p }
+        payload["thermal"] = Sampler.thermal()
         var freeLevel: Int32 = 0, fLen = MemoryLayout<Int32>.size
         if sysctlbyname("kern.memorystatus_level", &freeLevel, &fLen, nil, 0) == 0 { payload["memFree"] = Int(freeLevel) }
         var swap = xsw_usage(), swapLen = MemoryLayout<xsw_usage>.size
@@ -1335,15 +1333,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func updateStatusImage() {
         let cpuText = cpu.map { Fmt.percent($0.total) } ?? "–"
         let ramText = memory.map { Fmt.percent($0.usedPercent) } ?? "–"
-        let hot = (cpu?.total ?? 0) >= Level.hotPercent || (memory?.usedPercent ?? 0) >= Level.hotPercent
-        let quota = showQuota && AppControl.serverOn ? nowBadge : nil
-        item.length = StatusImage.width(showStats: showStats, quota: quota) + 6
-        item.button?.image = StatusImage.make(showStats: showStats, cpu: cpuText, ram: ramText, hot: showStats && hot, quota: quota)
+        let r = barReading, image = StatusImage.make(barLook, r, face: barPortrait())
+        let quota = barLook.has(.claude) ? r.badge : nil
+        item.length = image.size.width + 6
+        item.button?.image = image
         let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
-        item.button?.toolTip = "Dev Buddy  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "")
+        item.button?.toolTip = "Dev Buddy  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "") + StatusImage.words(barLook, r).map { "\n\($0)" }.joined()
     }
 
-    @objc func toggleShowStats() { showStats.toggle(); updateStatusImage() }
+    private var barReading: StatusImage.Reading {
+        let heat = ProcessInfo.processInfo.systemUptime - sensorsAt < 15 ? sensorsNow?.chipC : nil   // an old reading says nothing about now
+        return StatusImage.Reading(cpu: cpu?.total, ram: memory?.usedPercent, cpuLevel: Level.cpu(queue: Sampler.queue(), celsius: heat, thermal: Sampler.thermal()), ramLevel: Level.memory(used: memory?.usedPercent, pressure: Sampler.pressure()),
+                            badge: AppControl.serverOn ? nowBadge : nil, down: net == nil ? nil : rxRate, up: net == nil ? nil : txRate,
+                            free: disk.map { Double($0.free) }, full: disk?.usedPercent)
+    }
+
+    /// The user's buddy at the height of the menu bar, drawn once per look.
+    private func barPortrait() -> NSImage? {
+        let look = BuddySettings.look, key = "\(look.character.rawValue) \(look.tint)"
+        if barFace?.key != key {
+            barFace = (key, BuddyArt.portrait(look, .happy, scale: 1).map { NSImage(cgImage: $0, size: NSSize(width: $0.width, height: $0.height)) })
+        }
+        return barFace?.image
+    }
+
+    /// Personal › Menu bar: takes the change (`set`: a ready-made one, `icon`, `part` with `style` or without one to hide it, or
+    /// `look`: all of it), then answers with the item as it is now on a light and a dark bar and a picture of every
+    /// choice, all drawn by StatusImage from the current readings.
+    func menuBarPage(_ body: [String: Any]) -> [String: Any] {
+        typealias Look = MenuBarLook
+        var look = barLook
+        let word = { (k: String) in body[k] as? String }
+        if let s = word("set"), let ready = Look.sets.first(where: { $0.id == s }) { look = ready.look }
+        if let i = word("icon").flatMap(Look.Icon.init) { look.icon = i }
+        if let p = word("part").flatMap(Look.Part.init) { look.set(p, word("style").flatMap(Look.Style.init)) }
+        if let all = body["look"] as? [String: Any] {
+            look = Look([:], (all["icon"] as? String).flatMap(Look.Icon.init) ?? .hug)
+            for (k, v) in all["parts"] as? [String: String] ?? [:] { if let p = Look.Part(rawValue: k), let s = Look.Style(rawValue: v) { look.set(p, s) } }
+        }
+        if look != barLook {
+            barLook = look; look.save()
+            if netDiskDue() { sampleNetAndDisk() }
+            updateStatusImage()
+        }
+        let r = barReading, face = barPortrait(), dark = body["dark"] as? Bool ?? false
+        func picture(_ l: Look, _ r: StatusImage.Reading, _ dark: Bool, iconOnly: Bool = false, scale: CGFloat = 3) -> [String: Any] {
+            ["w": Double(StatusImage.make(l, r, face: face, iconOnly: iconOnly).size.width), "img": "data:image/png;base64," + (StatusImage.png(l, r, face: face, dark: dark, scale: scale, iconOnly: iconOnly) ?? Data()).base64EncodedString()]
+        }
+        // A choice has to look like itself while NOW is off or nothing waits: then its picture uses made-up numbers.
+        var shown = r, b = r.badge ?? NowBadge()
+        if !b.live || b.weekUsed == nil { b.live = true; b.fresh = true; b.quotaText = "12%·41%"; b.weekUsed = 41; b.weekElapsed = 0.6; b.weekKnown = true; b.weekExhaustMs = nil }
+        if !(1...6).contains(b.waiting) { b.waiting = 3 }
+        b.alertLevel = nil; shown.badge = b
+        return ["light": picture(look, r, false, scale: 4) /* shown twice as large */, "dark": picture(look, r, true), "icon": look.icon.rawValue,
+                "parts": Dictionary(uniqueKeysWithValues: look.styles.map { ($0.rawValue, $1.rawValue) }),
+                "icons": Look.Icon.allCases.map { picture(Look([:], $0), shown, dark, iconOnly: true).merging(["id": $0.rawValue]) { $1 } },
+                "pieces": Look.Part.allCases.map { p in ["id": p.rawValue, "styles": p.styles.map { picture(Look([p: $0], .none), shown, dark).merging(["id": $0.rawValue]) { $1 } }] as [String: Any] },
+                "sets": Look.sets.map { s in picture(s.look, shown, dark).merging(["id": s.id]) { $1 } }, "off": r.badge == nil && look.has(.claude, .wait)]
+    }
+    @objc func openMenuBarPage() { switchTab("menubar"); show(via: "menu") }
 
     @objc func openActivityMonitor() {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") else { return }
@@ -1467,8 +1515,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             m.addItem(withTitle: line, action: nil, keyEquivalent: "").isEnabled = false
         }
         m.addItem(withTitle: L("Open System Tab", "Mở tab Hệ thống"), action: #selector(openSystemTab), keyEquivalent: "")
-        let stats = m.addItem(withTitle: L("Show CPU/RAM in Menu Bar", "Hiện CPU/RAM trên thanh menu"), action: #selector(toggleShowStats), keyEquivalent: "")
-        stats.state = showStats ? .on : .off
+        m.addItem(withTitle: L("Customize Menu Bar…", "Tuỳ chỉnh thanh menu…"), action: #selector(openMenuBarPage), keyEquivalent: "")
         m.addItem(scanSpeedItem())
         m.addItem(.separator())
         let server = m.addItem(withTitle: L("NOW Server, Port \(AppSettings.gatewayPort)", "Server NOW, cổng \(AppSettings.gatewayPort)"), action: #selector(toggleNowServer), keyEquivalent: "")
@@ -1477,8 +1524,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             m.addItem(withTitle: L("Open NOW Tab", "Mở tab NOW"), action: #selector(openNowTab), keyEquivalent: "")
             m.addItem(withTitle: L("Open NOW Dashboard in a Window", "Mở bảng NOW trong cửa sổ riêng"), action: #selector(openNowWindow), keyEquivalent: "")
             m.addItem(withTitle: L("Restart NOW Server", "Khởi động lại server NOW"), action: #selector(restartNowServer), keyEquivalent: "")
-            let quota = m.addItem(withTitle: L("Show Claude Quota in Menu Bar", "Hiện hạn mức Claude trên thanh menu"), action: #selector(toggleShowQuota), keyEquivalent: "")
-            quota.state = showQuota ? .on : .off
         }
         m.addItem(.separator())
         let character = m.addItem(withTitle: L("Floating Buddy (Experimental)", "Nhân vật nổi (Thử nghiệm)"), action: #selector(toggleBuddy), keyEquivalent: "")

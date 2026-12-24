@@ -216,6 +216,7 @@ enum AppControl {
                 var about: [String: Any] = ["version": Release.current, "commit": Release.commit, "built": Release.built, "packaged": NowClient.bundled, "parts": parts]
                 if let v = Release.update { about["update"] = v }
                 about["updating"] = Release.installing
+                about["checked"] = Release.checked
                 if let p = Release.problem { about["updateProblem"] = p }
                 if let p = serverProblem { about["problem"] = p }
                 done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,
@@ -239,7 +240,8 @@ enum AppControl {
 /// Page → app for Settings › General: `{read}`, `{grant: PermKind | "keys"}` (Tools/Permissions.swift), `{login: Bool}`,
 /// `{notify: "waiting" | "health", on: Bool}`, `{server: Bool}`, `{quit: true}`, `{off: true}`,
 /// `{buddy: Bool}` and `{buddyAgent: Bool}` (Settings › Experimental), `{buddyInfo: Bool}`, `{buddyItems: [id]}`, `{buddyStyle: id}`, `{buddySize: id}`, `{buddyNews: Bool}`, `{buddyTopics: [id]}`, `{buddyTheme: id}`, `{buddyKnowsMac | buddyChanges | buddyKeepChat: Bool}`, `{buddyInstructions: String}`, `{buddyPresets: [String]}`, `{buddyPresetsReset: true}`, `{buddyForget | buddyRemember: String}`, `{looks: true}`, `{buddyLook: character, tint: Int}` and `{buddyModel: id}` (answer with BuddyCatalog.page), `{remove: true}`, `{show: part id}`, `{open: "source" | "node"}`, `{update: true}`. `{memory: true}` and
-/// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. Every other reply is the fresh snapshot, plus `error` when something failed.
+/// `{part: "panel" | "health", on: Bool}` (Settings › Usage) answer with the memory of each part instead. `{use: true}` and
+/// `{tiles: true, faces?: look, weather?: true}` answer the Overview's own tiles (OwnTiles.swift), `{menubar: true, dark: Bool, set? | icon? | look?, part?: id, style?: id}` answers Personal › Menu bar. Every other reply is the fresh snapshot, plus `error` when something failed.
 final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onNotifyWaiting: (Bool) -> Void = { _ in }
     var onServer: (Bool, @escaping (Bool) -> Void) -> Void = { $1(false) }
@@ -259,9 +261,19 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
     var onBuddyAI: (String, String) -> Bool = { _, _ in false }
     /// The look, what the chat knows and keeps, and the questions at hand: `BuddyController.set(mind:)` reads the keys.
     var onBuddyMind: ([String: Any]) -> Void = { _ in }
+    /// The buddy's weather, for the Overview; nil while the buddy is off. `onWeather` switches it on.
+    var outside: () -> BuddyOutside? = { nil }
+    var onWeather: () -> Void = {}
+    var onMenuBar: ([String: Any]) -> [String: Any] = { _ in [:] }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard let body = m.body as? [String: Any] else { return replyHandler(nil, "bad") }
+        if body["use"] != nil { return OwnTiles.use { replyHandler($0, nil) } }
+        if body["menubar"] != nil { return replyHandler(onMenuBar(body), nil) }
+        if body["tiles"] != nil {
+            if body["weather"] as? Bool == true { onWeather() }
+            return OwnTiles.page(faces: body["faces"] as? String, outside: outside()) { replyHandler($0, nil) }
+        }
         func reply(error: String? = nil) {
             AppControl.snapshot { s in
                 var s = s
@@ -295,6 +307,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
         if body["remove"] != nil { AppControl.turnOff(removing: true) { reply(error: "off") }; return }
         if let id = body["show"] as? String { AppControl.reveal(id); return reply() }
         if let site = body["open"] as? String {
+            if site == "privacy" || site == "localNetwork" { Permissions.openPrivacy(localNetwork: site == "localNetwork"); return reply() }
             let pages = ["source": "https://github.com/\(Release.repo)", "node": "https://nodejs.org/en/download"]
             if let url = pages[site].flatMap(URL.init(string:)) { NSWorkspace.shared.open(url) }
             return reply()
@@ -321,7 +334,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
         if let on = body["buddyNews"] as? Bool { onBuddyNews(on); return reply() }
         if !Set(body.keys).isDisjoint(with: BuddyController.mindKeys) { onBuddyMind(body); return reply() }
         if let names = body["buddyTopics"] as? [String] { onBuddyTopics(NewsTopic.read(names)); return reply() }
-        if body["looks"] != nil { Task { await LocalAI.shared.check(); replyHandler(BuddyCatalog.page(), nil) }; return }
+        if body["looks"] != nil { Task { await LocalAI.shared.checkAll(); replyHandler(BuddyCatalog.page(), nil) }; return }
         if let who = (body["buddyLook"] as? String).flatMap(BuddyCharacter.init), let tint = body["tint"] as? Int, BuddyArt.tints.contains(tint) {
             onBuddyLook(BuddyLook(character: who, tint: tint))
             return replyHandler(BuddyCatalog.page(), nil)

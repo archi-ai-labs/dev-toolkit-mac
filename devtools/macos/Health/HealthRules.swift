@@ -89,6 +89,26 @@ enum HealthRules {
         return d
     }
 
+    /// Who wrote most to the SSD over the same day as the rate above, helpers counted with their app: each reading knows
+    /// what was written since the one before. The warning and the table both read this. `since` is when that time starts.
+    static func writers(_ h: [HealthSample]) -> (rows: [HealthSample.Proc], since: Double)? {
+        let w = window(h, day)
+        guard h.count >= 2, let last = h.last else { return nil }
+        // The Mac was off for over a day: only the newest reading is in the window, and it covers all of the gap.
+        let (parts, since) = w.count >= 2 ? (Array(w.dropFirst()), w[0].ts) : ([last], h[h.count - 2].ts)
+        var by: [String: Double] = [:]
+        for s in parts { for p in s.topWrite where p.written > 0 { by[p.app.isEmpty ? p.name : p.app, default: 0] += p.written } }
+        guard !by.isEmpty else { return nil }
+        let rows = by.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.prefix(10)
+            .map { HealthSample.Proc(key: $0.key, name: $0.key, app: $0.key, footprint: 0, written: $0.value) }
+        return (rows, since)
+    }
+    /// "the last 24 hours", "the last 3 hours", "the last 40 minutes".
+    static func span(_ seconds: Double) -> String {
+        let m = max(1, Int((seconds / 60).rounded())), hrs = Int((seconds / hour).rounded())
+        return m < 90 ? L("the last \(m) minutes", "\(m) phút qua") : L("the last \(hrs) hours", "\(hrs) giờ qua")
+    }
+
     // MARK: Daily series (charts and `mac-health report`)
 
     struct Day: Equatable {
@@ -190,11 +210,14 @@ enum HealthRules {
             }
         }
         if let r = d.ssdWriteGBPerDay, r > t.ssdWriteGBPerDay {
-            let w = last.topWrite.first.map { L(" \(label($0)) wrote most since the last reading.", " \(label($0)) ghi nhiều nhất ở lần đo vừa rồi.") } ?? ""
+            let w = writers(h).map { w in
+                let app = appLabel(w.rows[0].app), size = gbText(w.rows[0].written / gb), time = span(last.ts - w.since)
+                return L(" \(app) wrote most: \(size) in \(time).", " \(app) ghi nhiều nhất: \(size) trong \(time).")
+            } ?? ""
             add("ssd.write", .warn, L("SSD writing \(gbText(r))/day (limit \(gbText(t.ssdWriteGBPerDay)))",
                                       "SSD ghi \(gbText(r))/ngày (ngưỡng \(gbText(t.ssdWriteGBPerDay)))"),
-                L("Most of it is usually swap.\(w) Cut swap first, then check the apps that write most.",
-                  "Phần lớn thường là swap.\(w) Giảm swap trước, rồi xem app ghi nhiều trong bảng tiến trình."))
+                L("Most of it is usually swap.\(w) Cut swap first, then see the table of what wrote most to the SSD.",
+                  "Phần lớn thường là swap.\(w) Giảm swap trước, rồi xem bảng Ghi nhiều nhất vào SSD."))
         }
         if let last7 = h.first(where: { $0.ssd != nil && last.ts - $0.ts <= 7 * day }),
            let a = last7.ssd?.percentUsed, let b = last.ssd?.percentUsed, b - a >= t.ssdWearPercentPerWeek {

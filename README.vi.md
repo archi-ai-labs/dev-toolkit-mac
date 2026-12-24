@@ -69,7 +69,8 @@ Bảng tự mở. Lần đầu, nó mở ở **Cài đặt › Chung**, nơi b�
 
 - **Trợ năng:** tự dán và đọc chữ đang bôi đen.
 - **Ghi màn hình:** chỉ khi bạn bật giao việc cho [nhân vật nổi](#nhân-vật-nổi-thử-nghiệm). Không phần nào khác dùng quyền này.
-- **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro hoặc giữ phím nói.
+- **Micro và Nhận dạng giọng nói:** chỉ khi bạn nói với nhân vật nổi, hỏi lần đầu bạn bấm nút micro hoặc giữ phím nói. Gọi thoại cũng dùng Micro.
+- **Tự động hoá (Finder):** biết bạn đang chọn file nào khi bấm phím tắt gửi file, hỏi lần đầu bạn dùng.
 - **Thông báo:** phiên Claude đang chờ bạn, hoặc cảnh báo sức khoẻ máy. Mỗi loại có công tắc riêng.
 
 Khi còn thiếu quyền, nút Cài đặt hiện số quyền chưa cấp.
@@ -139,7 +140,7 @@ Cổng chỉ trả lời chương trình trên máy này và trang của chính 
 Mỗi nguồn thuộc một trong hai kiểu:
 
 - **key** — OpenRouter (`OPENROUTER_API_KEY`, model `openrouter/free`), Groq (`GROQ_API_KEY`, model `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) và Claude (`ANTHROPIC_API_KEY`, model `claude-haiku-5-5`). Khi dịch từ Dev Buddy, app còn đưa khóa trong Keychain vào bộ nhớ của cổng. Khóa không ghi ra file. Groq là một cổng trên cửa này; bản dịch của Clip vẫn là Apple, Haiku và OpenRouter.
-- **local** — không khóa. Trên popover node này tên là **Ollama local**, nói với `http://127.0.0.1:11434/v1`. Gọi model dạng `local/<tên>` (tên model Ollama đã có).
+- **local** — không khóa. Trên popover node này tên là **Ollama local**, nói với `http://127.0.0.1:11434/v1`. Gọi model dạng `local/<tên>` (tên model Ollama đã có). **oMLX** là nguồn thứ hai, gọi dạng `omlx/<tên>`: cổng đọc từ `~/.omlx/settings.json`, không có thì `8000`. Địa chỉ ghi trong `ai.json` luôn thắng.
 
 `GET /v1/models` liệt kê model kèm năng lực gắn trước: `language`, `image`, hoặc `video`. Lọc bằng `?capability=image`. Chưa gắn model ảnh hay video nào cho tới khi bạn khai id upstream.
 
@@ -160,7 +161,7 @@ Một nhân vật nhỏ nổi trên các cửa sổ. Chọn một trong mười 
 | Trò chuyện qua công cụ AI trên máy (Claude Code, Antigravity; Cursor và Codex sau) | công cụ đã cài và bạn tự đăng nhập | chữ bạn gõ, các lượt trước, lời dặn và điều nó nhớ về bạn, và (cùng công tắc) số liệu máy, qua công cụ đó, tới công ty của nó, tính vào gói của bạn |
 | Trò chuyện bằng khoá API (Claude, Groq, OpenRouter) | một khoá API bạn chọn trong Két | chữ bạn gõ, lời dặn và điều nó nhớ về bạn, và (có công tắc, mặc định bật) số liệu máy, tên các phiên Claude đang chờ và, với Claude, những gì nó tra trong Dev Buddy, tới công ty đó |
 | Nói thay vì gõ | quyền Micro và Nhận dạng giọng nói, hỏi lần đầu bạn dùng | âm thanh, tới Apple, trừ khi macOS chuyển được ngôn ngữ của bạn thành chữ ngay trên máy |
-| Trò chuyện bằng AI trên máy | [Ollama](https://ollama.com/download) và một model, hoặc máy chủ chuẩn OpenAI ở `localhost`, không cần khoá | không gửi gì |
+| Trò chuyện bằng AI trên máy | [Ollama](https://ollama.com/download) hoặc [oMLX](https://github.com/jundot/omlx) và một model, hoặc máy chủ chuẩn OpenAI ở `localhost`, không cần khoá | không gửi gì |
 | Giao việc (công tắc riêng, cũng mặc định tắt) | quyền Ghi màn hình và Trợ năng | việc bạn giao và ảnh màn hình lúc làm, tới Anthropic |
 
 Hai phần thêm có công tắc riêng, ở **Cài đặt › Thử nghiệm** và trong bảng chuột phải:
@@ -207,7 +208,7 @@ Những gì cuộc trò chuyện biết, mỗi phần có chỗ chỉnh riêng �
 - **Câu soạn sẵn** trên ô gõ: bấm một cái là hỏi. Tự viết câu của bạn trong Cài đặt.
 - **Nói thay vì gõ:** bấm nút micro, hoặc giữ Control-Option-V ở bất cứ đâu. Chữ hiện vào ô gõ, bạn bấm Return thì mới gửi. Nó thôi nghe sau một phút.
 
-Muốn trò chuyện bằng AI trên máy thì mở Ollama, tải một model (ví dụ `ollama pull gemma3:4b`, khoảng 3 GB), rồi chọn nó trong danh sách model. Nhân vật tự tìm thấy ở `127.0.0.1:11434`. Model cloud của Ollama không hiện trong danh sách, vì chúng gửi chữ bạn gõ tới máy chủ của họ. Khi đổi từ AI trên máy sang Claude hay OpenRouter, đoạn trò chuyện trước đó không bị gửi theo. AI trên máy chỉ trò chuyện được; giao việc cần Claude.
+Muốn trò chuyện bằng AI trên máy thì mở Ollama, tải một model (ví dụ `ollama pull gemma3:4b`, khoảng 3 GB), rồi chọn nó trong danh sách model. Nhân vật tự tìm thấy ở `127.0.0.1:11434`. Model cloud của Ollama không hiện trong danh sách, vì chúng gửi chữ bạn gõ tới máy chủ của họ. [oMLX](https://github.com/jundot/omlx) dùng được song song: model trò chuyện của nó nằm chung danh sách, mỗi model ghi rõ thuộc app nào, nên trùng tên cũng không lẫn. Nhân vật chỉ đọc hai thứ trong `~/.omlx/settings.json`: cổng, và oMLX có chia việc cho máy Mac khác không; nếu có thì nhân vật không dùng, vì chữ bạn gõ có thể rời máy. Muốn dùng địa chỉ khác trên máy này: `defaults write local.devtools.menubar buddy.omlx.address http://127.0.0.1:9000`. Nếu oMLX được đặt để hỏi khoá thì lưu khoá vào Két, tên có chữ `OMLX`. Khi đổi từ AI trên máy sang Claude hay OpenRouter, đoạn trò chuyện trước đó không bị gửi theo. AI trên máy chỉ trò chuyện được; giao việc cần Claude.
 
 Giao việc ngay trong khung chat: cứ nói việc cần làm ("Mở thư mục Tải về"), nhân vật tự phân biệt việc với câu hỏi, hoặc gõ `/task` ở đầu. Tên model ở đầu khung chat dùng để đổi AI và model. Việc này dùng khoá Anthropic của bạn và tính tiền vào đó. Luật nằm trong code, không chỉ trong lời dặn AI (`devtools/macos/Buddy/BuddyGuard.swift` và `BuddyAgent.swift`):
 

@@ -7,6 +7,145 @@ Notable changes to **Dev Buddy**, the macOS menu bar app in `devtools/`. Release
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.30.0] — 2026-12-24
+
+A buddy that celebrates Christmas, New Year, Tết and Mid-Autumn, a menu bar item you mix yourself, open ports that show what
+the internet can reach, oMLX beside Ollama, and an Overview on one page.
+
+### Added
+
+- **Rest the pointer on the buddy on a holiday, and its scene plays.** No click, no typing: it looks curious for a moment,
+  then opens a present, or whatever the day brings, another one each time you come back. Passing over it, clicking,
+  dragging and rubbing its head do what they always did. Not while you type, present, focus or have the chat open.
+  It works in Remote mode too, where the buddy plays none by itself.
+- **The buddy celebrates Christmas.** Now and then from 20 to 26 December a present drops in beside it: it shakes the box,
+  pulls the bow undone, and holds up what was inside, one of five things in turn. In between it puts the star on a small
+  tree in the snow. The first comes a few minutes after the start of the day, then hours apart, four a day at most, ten
+  seconds each. Never while you type, present, focus, use a full screen window or have the chat open; a click ends it.
+  With Reduce Motion it is one still picture. *Holiday hats and scenes* on the *How lively* page of the right-click
+  panel switches it off, and its arrow plays one now.
+- **And New Year.** On 1 January the buddy holds a sparkler, counts three, two, one, and fireworks open over the new year's
+  number. With the Mac awake and nothing in the way, the first plays right at midnight.
+- **And Tết.** On the first three days of the lunar year a bare branch comes into bloom, peach and apricot in turn, petals
+  drift down, and the buddy holds out a red envelope for you.
+- **And Mid-Autumn.** The full moon comes up out of the clouds over a plate of mooncakes, and the buddy lights a star
+  lantern, red, yellow or green in turn.
+- **Greetings play them too**, on any day of the year: wish it a merry Christmas, a happy new year, a happy Tết or
+  Mid-Autumn in the chat, or type `/scene`. Answered on this Mac, without the AI.
+- **The Claude bar in the menu bar shows where the week is.** A thin red line stands at the share of the week that has
+  passed: fill short of it is quota to spare, past it is too fast. There is none while the week is unknown or NOW is off.
+- **System and Health name the apps behind a busy CPU or GPU**: the ones using the most over the last seconds, with the
+  time written beside them. Press the CPU or GPU number on System for its card; Health has both lists. CPU is a share of
+  the whole Mac. It is measured only while one of these pages is open.
+- **⌘K finds open ports.** Type `3000`, `:3000` or `port 3000` for the program and project on it, and Return opens Open
+  ports on that one; a port nobody uses is said to be free.
+- **oMLX beside Ollama.** The buddy finds [oMLX](https://github.com/jundot/omlx) on this Mac by itself and lists its chat
+  models next to Ollama's, each under its own app; what you had chosen stays chosen. The AI port has it as `omlx/<name>`,
+  Open ports calls it by its name, and AI spend counts it as free. It stays on this Mac: an oMLX that shares its work with
+  other Macs is not used. A key, if oMLX asks for one, comes from the Vault and goes only to oMLX.
+- **A model that was deleted is said calmly.** Settings and the chat name the one that is gone, and point to the other app
+  when that one has it; nothing is switched for you. Embedding models are not offered for chat, on the AI port either, and
+  an Ollama with none to chat with is no longer called "Not running".
+- **Personal › Menu bar: mix what the item in the macOS menu bar shows.** Pick the icon (braces, your buddy or none), then
+  switch on CPU and RAM, the Claude quota, the sessions waiting for you, the network and the disk, each as numbers, bars or
+  short. Every choice is a small picture of the real thing, one press each, and the item shows at once, large on a light
+  menu bar and in its real size on a dark one. Six ready-made mixes are there to start from, with a way back to yours. It says so when the item gets
+  wide enough for a MacBook's notch to hide it. *Customize Menu Bar…* in the right-click menu opens the page, in place of
+  the two switches that were there; what you had hidden stays hidden.
+- **Tunnels with no port of their own.** cloudflared as a program or in a Docker container, Tailscale serve
+  and funnel, and ngrok, each with its hostname and what is behind it. An address that is not known on this
+  Mac says so, and so does Docker when it does not answer. Read only, while the page is open; tokens,
+  credentials and container environments are never read or shown.
+- **Dev Buddy and AI spend on the Overview.** *Dev Buddy* shows its version, whether a newer one is out, and what
+  the whole app uses now: CPU, memory and disk, in three sizes. *AI spend* is a receipt: one line for each AI the
+  buddy asked this month, with tokens and money; small, it is the total alone. Press either for the details. Both
+  join an arranged page once, at the end; take one off and it stays off.
+- **Three more tiles to add with Customize**: *Sky today*, *Time for a break* and *A helping hand*. They are off until
+  you add them.
+- **AI spend counts Dev Buddy's own questions only**, from the day this version is installed: chat, tasks, video
+  summaries and AI translations. Money is what the provider reports, or tokens times a dated price table, marked
+  ≈. A plan or a model on this Mac says so instead of $0, and an unknown price is named, not guessed. Only counts
+  are kept, never what you asked. Claude Code and the plan's quota are not in it.
+- **Pictures in Following.** Each thing you follow has a picture before its name: that of its latest story, the owner of a
+  GitHub project, or the logo of a feed; without one it has a sign. Its page looks like the news, with a large picture first.
+  Google News gives no pictures, so for words you follow Dev Buddy also reads the feeds of up to four papers and looks for
+  the word in the titles on your Mac: the papers never learn it. Those stories open straight at the paper.
+- **More headlines.** *Show more* at the end of the list adds more in place, up to 60, and you choose whether 5, 10 or 20 are
+  there at first (10 until you choose), on the page where you pick papers and topics. A story that several papers tell is
+  shown once. A longer list downloads nothing extra by itself: a picture is read when its row comes into view.
+- **The weather, news and what you follow, above the chat.** Press the buddy and the chat opens with one small line for each
+  part you switched on; press a line for the Brief. In a conversation they fold into a single line, and with nothing
+  switched on there is none.
+
+### Changed
+
+- **`build.sh` skips a test suite that passed earlier the same day and whose files, commands and compiler are the same.** The
+  suites that test the Mac itself always run, the first build of a day runs all of them, and so do `--package` and the new
+  `--all-tests`. A wrong option now stops the script instead of being ignored.
+- **The version grows with every build from source.** 1.29.55 is 55 changes after 1.29.0, so you see at a glance that a new
+  build is in place. A release raises the middle number.
+- **Every part of the menu bar item warns on its own**, as numbers, bars or short: amber when it needs attention, red when
+  it is critical, with a small "!" and without getting wider. The bars use softer shades than the text, so they do not glare. CPU goes by heat and a long queue, RAM from 85%
+  and 95% in use or when macOS says memory is short, the disk by 80% and 90% full, Claude by whether the week will last. The tooltip says it in words, and
+  Personal › Menu bar has a short key.
+- **Claude's week is judged by pace, not by how much is used**, on the Overview and the AI page as in the menu bar: 85% on
+  the last day is on time and no longer amber; running out within a day, with much of the week left, is red. The reminder
+  that you have been sitting for too long no longer paints the quota red; its red "!" is larger, sharp on every screen and no longer cut off without braces.
+- **The three lines beside the buddy and *At a glance* in its menu are gone**; the lines above the chat take their place.
+  Pressing the weather on the strip of numbers, or a notice of rain, opens the Brief.
+- **Pictures weigh far less.** Dev Buddy asks for WebP and, from the papers that allow it, for the size it draws; what was
+  drawn is kept on disk (20 MB at most, 14 days), so opening the Brief again downloads no pictures. One picture is never
+  more than 1.5 MB, none are read in macOS's Low Data Mode, and switching both News and Following off deletes them.
+- **A busy CPU or GPU is no longer shown as trouble.** 99% for a while is work, so it keeps its plain colour. Amber and red
+  now mean a hot chip (95 °C, 105 °C), macOS slowing the Mac down because of heat, or more work than the CPU can take for
+  15 minutes. The header, numbers and cards of System, the Overview, the right-click menu and the menu bar all follow it, and
+  the GPU card has a verdict too.
+- **Memory has one verdict everywhere.** Amber from 85% in use, red from 95%, and earlier when macOS itself says memory is
+  short: the same on System, Health, the Overview, both menus and the buddy's numbers. Percentages say what they count.
+- **The Overview counts every open port**, the same number as the Open ports page. Pressing CPU, Memory or GPU there opens
+  its card.
+- **The Overview fits on one page.** Today is a slimmer strip, then one row for AI, one for the Mac and one for the rest.
+  The weekly quota is wide, AI spend is small, and *Tools*, which the sidebar has too, waits in *Customize*. A larger
+  window draws everything larger. A page you arranged keeps every tile and is drawn tighter to fit; with more than one
+  page of tiles it scrolls, and *Customize* says so.
+- **Settings › Permissions is grouped by what Dev Buddy may do for you**: type and click, see your screen, hear you,
+  tell you in time, take files from Finder. Each permission is shown once, with the name macOS gives it, the features
+  that use it and, when it is missing, what does not work without it. Only a group that lacks something you need is
+  tinted. The page now also shows the permission to ask Finder which files you selected, used by the send-file shortcut.
+- **Open ports shows what can be reached from outside.** Three rings, internet, same network and this Mac,
+  count what each one holds; press a ring to see only that. The list beside them starts with the public
+  addresses, and ports fold into one line per owner: a project with its helper ports, Docker, Claude Code,
+  AI, databases, apps, macOS. Filters for Dev, Docker and Claude, and one search box for a port, name,
+  folder, container or hostname. ⌘F or / searches, ↑ ↓ move, Esc clears.
+- Docker's own ports no longer have a Stop button: it stopped all of Docker, not the container on the row.
+  Node's debugger ports no longer have a Share button.
+- **NOW's AI port passes on token counts** when a client asks for them (`stream_options.include_usage`).
+- **Health shows one warning, the rest as a stack.** With two or more warnings the most serious one is shown in
+  full, and the edges of the others under it say how many there are, and how many are serious. Press the card or
+  that edge to read them all in place, press again to fold. An open stack stays open when a new reading arrives.
+
+### Fixed
+
+- **Every headline has its paper's icon**, in News and in Following. Only 19 papers had one before, and
+  Following had none. For a paper outside that list the icon comes from Google, which named the paper in the first place;
+  with no icon at all it is the paper's first letter.
+- **Closing the Brief too soon no longer loses a picture or a logo**: it stayed missing until *Try again* was pressed.
+- **The SSD warning and the list under it agree.** Both add up what each app wrote over the same time, which is written on
+  the list, and the app named in the warning is the first row.
+- **⌘K finds every page by its English or Vietnamese name**, with or without accents, in either language, and no longer
+  reads a small number as a day in 1970.
+- **A YouTube summary by a model on this Mac goes straight to it**, past any proxy and never on to another address, as the
+  chat already did.
+- **NOW counts the money of Opus 5.6 and Sonnet 5.6**, days already recorded included; they were left out of every total.
+  Cache reads of Fable 5.1 and of fast mode now use the published price.
+- **A Claude model with no price of its own yet borrows the nearest one of its tier**, in NOW and in AI spend: a new
+  Opus counts at the last Opus price until the table has it. Other companies' models are still named, not guessed.
+- Settings › Permissions says that voice calls use the microphone, says when the microphone was refused, and no longer
+  calls a granted permission that nothing uses "buddy voice".
+- The command of a cloudflared or ngrok process is shown without its token.
+
 ## [1.29.0] — 2026-12-23
 
 News, weather and topics you follow in the buddy, voice calls and pings between buddies, a redrawn

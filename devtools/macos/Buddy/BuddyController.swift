@@ -80,6 +80,12 @@ enum BuddySettings {
     }
     /// Sits on top of the front window (lively only). Off until switched on.
     static var perch: Bool { get { d.bool(forKey: "buddy.perch") } set { d.set(newValue, forKey: "buddy.perch") } }
+    /// Holiday hats and scenes, one switch. On until switched off.
+    static var holidays: Bool { get { d.object(forKey: "buddy.holidays") as? Bool ?? true } set { d.set(newValue, forKey: "buddy.holidays") } }
+    static var holidayPlan: HolidayPlan {
+        get { d.data(forKey: "buddy.holidayPlan").flatMap { try? JSONDecoder().decode(HolidayPlan.self, from: $0) } ?? HolidayPlan() }
+        set { d.set(try? JSONEncoder().encode(newValue), forKey: "buddy.holidayPlan") }
+    }
     static var pets: Int { get { d.integer(forKey: "buddy.pets") } set { d.set(newValue, forKey: "buddy.pets") } }
     /// What the person allowed for good in agent mode (AgentRun.key). Never typed words or anything heavy.
     static var allowed: [String] { get { d.stringArray(forKey: "buddy.allowed") ?? [] } set { d.set(Array(newValue.suffix(300)), forKey: "buddy.allowed") } }
@@ -181,7 +187,8 @@ enum BuddySettings {
     @Published var agentOn = BuddySettings.agent { didSet { if !agentOn { mode = .talk } } }
     @Published private(set) var provider = ChatProviders.find(BuddySettings.provider)
     @Published private(set) var keyName = BuddySettings.keyName(ChatProviders.find(BuddySettings.provider).id)
-    @Published var here = LocalAI.shared.state   // what Ollama has on this Mac
+    /// What the app behind the chosen model on this Mac has: Ollama, or oMLX.
+    @Published var here = LocalAI.shared.state(LocalProvider(pick: BuddySettings.provider)?.engine ?? .ollama)
     @Published var shown = false                      // the window is on screen
     @Published var look = BuddySettings.look
     @Published var choosing = false                   // the characters are shown in place of the conversation
@@ -301,6 +308,7 @@ enum BuddySettings {
         if !free { stop() }   // picking another AI mid-answer stops the answer instead of doing nothing
         let before = provider
         provider = ChatProviders.find(pick); BuddySettings.provider = provider.pick; keyName = BuddySettings.keyName(provider.id)
+        if let e = (provider as? LocalProvider)?.engine { here = LocalAI.shared.state(e) }
         if !canTask { mode = .talk }
         // Groq's stand-in model is not a pick, so it is not kept.
         if let m = provider is GroqProvider ? (provider as? GroqProvider)?.model : modelID {
@@ -312,11 +320,18 @@ enum BuddySettings {
         say(.note, L("What you wrote before stays on this Mac. \(provider.company) starts fresh.", "Những gì bạn viết trước đó ở lại trên máy này. \(provider.company) bắt đầu lại từ đầu."))
     }
 
-    /// Asks Ollama what it has. Someone who wanted a model on this Mac gets the first one as soon as there is one.
+    /// Asks Ollama and oMLX what they have; the one in use is not kept waiting by the other.
+    /// Someone who wanted a model on this Mac gets the first one as soon as there is one.
     func checkHere() async {
-        let s = await LocalAI.shared.check()
+        let mine = (provider as? LocalProvider)?.engine ?? .ollama
+        Task { [weak self] in
+            let was = LocalAI.shared.state(mine.other)
+            if await LocalAI.shared.check(mine.other) != was { self?.modelsTick += 1 }
+        }
+        let s = await LocalAI.shared.check(mine)
+        guard (provider as? LocalProvider)?.engine ?? .ollama == mine else { return }   // another one was picked meanwhile
         if here != s { here = s }
-        if free, let p = provider as? LocalProvider, p.model == nil, let first = LocalAI.shared.names.first { choose(provider: LocalProvider(model: first).pick) }
+        if free, let p = provider as? LocalProvider, p.model == nil, let first = LocalAI.shared.names(mine).first { choose(provider: LocalProvider(engine: mine, model: first).pick) }
     }
 
     /// There is something to answer with: a key, or a model on this Mac.
@@ -334,7 +349,11 @@ enum BuddySettings {
     /// Nothing is being answered or done, so the model may change.
     var free: Bool { !busy && run == nil }
 
-    func choose(key name: String?) { BuddySettings.setKeyName(name, provider.id); keyName = name }
+    func choose(key name: String?) {
+        BuddySettings.setKeyName(name, provider.id); keyName = name
+        // oMLX asked for it: read it now, with Touch ID if the Vault wants it, and look again.
+        if let name, provider is LocalProvider { readKey(name) { [weak self] _ in Task { await self?.checkHere() } } }
+    }
 
     func checkAccess() { granted = (Permissions.granted(.screen), Permissions.granted(.accessibility)) }
 
@@ -400,6 +419,8 @@ enum BuddySettings {
     var remind: ((String) -> String?)?
     /// Starts the focus timer for so many minutes, or stops it (nil).
     var onFocus: ((Int?) -> Void)?
+    /// Plays a holiday scene and says what became of it.
+    var onScene: ((HolidayScene) -> HolidayAnswer)?
 
     /// Asks the question that got no answer once more, in place of the failed try.
     func again() {
@@ -424,7 +445,12 @@ enum BuddySettings {
                 return await plan(text, key)
             }
             if let t = provider as? ToolProvider { return await runTool(text, t) }
-            if !provider.needsKey { return await talk(text, "") }
+            if !provider.needsKey {
+                // oMLX may have been given a key of its own.
+                guard let keyName, provider is LocalProvider else { return await talk(text, "") }
+                let key: String? = await withCheckedContinuation { c in readKey(keyName) { c.resume(returning: $0) } }
+                return Task.isCancelled ? () : await talk(text, key ?? "")
+            }
             guard let keyName else { return end(nil) }
             let key: String? = await withCheckedContinuation { c in readKey(keyName) { c.resume(returning: $0) } }
             if Task.isCancelled { return }
@@ -519,7 +545,9 @@ enum BuddySettings {
     private func talk(_ text: String, _ key: String) async {
         let here = provider.stays
         let asked = ChatTurn.outgoing(turns, here: here) + [ChatTurn(role: .user, text: text, here: here)]
-        var answer = "", note: String?, bad = false, at: Int?, shownAt = 0.0
+        var answer = "", note: String?, bad = false, at: Int?, shownAt = 0.0, meter = AIMeter(), sent = false, ended = false
+        let source = provider.id
+        defer { if sent { AISpend.shared.add(meter, id: source, stays: here) } }   // a stopped answer was paid for too
         // A question about the Mac's numbers: the cards come at once, and the model is told not to read them out again.
         let cards = MacFacts.cards(BuddyRouter.questions(text), readings())
         if !cards.isEmpty { say(.buddy, ""); at = lines.count - 1; lines[lines.count - 1].facts = cards }
@@ -534,15 +562,24 @@ enum BuddySettings {
                 if !provider.needsKey { await checkHere(); if Task.isCancelled { return } }   // the model may be gone
                 return provider.needsKey && ChatProviders.refused(status) ? drop(key: why, text) : end(why, flash: .worried, missed: text)
             }
+            sent = true
             reading: for try await line in bytes.lines {
-                switch provider.read(line: line) {
-                case nil: continue
-                case .text(let t)?:
-                    answer += t; stream(answer, &at, &shownAt)
-                case .end(let n)?: note = n; break reading
-                case .failed(let n)?: note = n; bad = true; break reading
+                meter.take(line)
+                if !ended {
+                    switch provider.read(line: line) {
+                    case nil: break
+                    case .text(let t)?:
+                        answer += t; stream(answer, &at, &shownAt)
+                    case .end(let n)?:
+                        note = n; ended = true
+                        // The counts may follow the last words. A server that sends none and stays open is not waited for.
+                        if !meter.done { let task = bytes.task; Task { try? await Task.sleep(for: .seconds(2)); task.cancel() } }
+                    case .failed(let n)?: note = n; bad = true; break reading
+                    }
                 }
+                if ended, meter.done { break reading }
             }
+        } catch where ended {
         } catch {
             if Task.isCancelled { return }
             note = L("Couldn't reach \(provider.company): \(error.localizedDescription)", "Không kết nối được \(provider.company): \(error.localizedDescription)"); bad = true
@@ -586,10 +623,12 @@ enum BuddySettings {
         let asked = ChatTurn.outgoing(turns, here: false)
         let run = ToolRun()
         let args = p.tool.arguments(prompt: CLITool.prompt(asked, text), system: prompt(false), model: p.model, effort: effort)
-        var answer = "", note: String?, bad = false, at: Int?, shownAt = 0.0
+        var answer = "", note: String?, bad = false, at: Int?, shownAt = 0.0, meter = AIMeter()
+        defer { if !meter.uses.isEmpty || !answer.isEmpty { AISpend.shared.add(meter, id: p.id) } }
         await withTaskCancellationHandler {
             do {
                 reading: for try await line in try run.lines(path, args) {
+                    meter.take(line)
                     switch p.read(line: line) {
                     case nil: continue
                     case .text(let t)?:
@@ -659,11 +698,21 @@ enum BuddySettings {
                 }
             case .offline: use("offline", said: text)
             case .weather, .news, .follow: if let o = OutsideAsk.command(c, text) { answer(o, text, command: true) }
+            case .scene:
+                let rest = text.split(separator: " ", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
+                if let s = HolidayWords.named(rest) { return follow(.scene(s), text) }
+                say(.me, text); reply(L("Which one?", "Bạn muốn xem cảnh nào?"), card: OfflineAnswer.sceneCard)
             case .start: say(.me, text); welcome(again: true)
             case .help: say(.me, text); reply(OfflineAnswer.help, card: OfflineAnswer.helpCard(habits: Habits.store != nil))
             }
         case .use(let id): use(id, said: text)
         case .setup: say(.me, text); setup()
+        case .scene(let s):
+            say(.me, text)
+            let a = onScene?(s) ?? .notNow
+            var l = Line(who: .buddy, text: [.playing, .chatCloses].contains(a) ? HolidayWords.back(s) + " " + a.words : a.words, mode: mode)
+            l.by = Self.by(L("On this Mac", "Trên máy này"))
+            lines.append(l); onGrowth(); keep()
         case .mac(let qs):
             say(.me, text)
             let habits = Habits.store != nil
@@ -859,7 +908,7 @@ enum BuddySettings {
             case .tool(let t): if t.checked, t.path() != nil { picks.append(Pick(label: c.name, act: .use(c.id))) }
             case .port: if (ToolCheck.portModels ?? 0) > 0 { picks.append(Pick(label: c.name, act: .use(c.id))) }
             case .key: picks.append(Pick(label: c.name, act: .use(c.id)))
-            case .here: if !LocalAI.shared.names.isEmpty { picks.append(Pick(label: c.name, act: .use(c.id))) }
+            case .here: if !LocalAI.shared.names(c.engine).isEmpty || LocalAI.shared.state(c.engine) == .locked { picks.append(Pick(label: c.name, act: .use(c.id))) }
             case .server: if !BuddySettings.other.address.isEmpty { picks.append(Pick(label: c.name, act: .use(c.id))) }
             case .none: picks.append(Pick(label: c.name, act: .use(c.id)))
             }
@@ -904,10 +953,16 @@ enum BuddySettings {
                 loadModels()
             }
         case .here:
-            guard let m = last.flatMap({ LocalAI.shared.names.contains($0) ? $0 : nil }) ?? LocalAI.shared.names.first else {
-                return reply(L("Ollama isn't running, or has no model yet.", "Ollama chưa chạy hoặc chưa có mô hình."), .needs)
+            let e = c.engine, have = LocalAI.shared.names(e)
+            guard let m = LocalAI.start(saved: last, have: have, elsewhere: BuddySettings.lastModel(e.other.rawValue)) else {
+                // The card under the chat says what is missing, and takes the key.
+                // The model used last is gone: the card lists what there is, nothing is picked in its place.
+                if LocalAI.shared.state(e) == .locked || !have.isEmpty { return choose(provider: LocalProvider(engine: e, model: last).pick) }
+                let there = LocalAI.shared.names(e.other)
+                return reply(L("\(e.name) isn't running, or has no model to chat with.", "\(e.name) chưa chạy hoặc chưa có mô hình trò chuyện."), .needs,
+                             picks: there.isEmpty ? [] : [Pick(label: L("Use \(e.other.name)", "Dùng \(e.other.name)"), act: .use(e.other.rawValue), main: true)])
             }
-            choose(provider: LocalProvider(model: m).pick)
+            choose(provider: LocalProvider(engine: e, model: m).pick)
             reply(L("Done: \(m) answers, on this Mac.", "Xong: \(m) trả lời, ngay trên máy này."), .done)
         case .server:
             let o = BuddySettings.other
@@ -1046,7 +1101,7 @@ enum BuddySettings {
         case is GroqProvider:
             let l = BuddySettings.models("groq")
             return (l.isEmpty ? [GroqProvider.fallback] : l).map { ($0, $0) }
-        case is LocalProvider: return LocalAI.shared.names.map { ($0, $0) }
+        case let l as LocalProvider: return LocalAI.shared.names(l.engine).map { ($0, $0) }
         case let o as OtherProvider: return o.model.isEmpty ? [] : [(o.model, o.model)]
         case is OpenRouterProvider:
             return [(OpenRouterProvider.free, L("Any free model", "Tự chọn mô hình miễn phí"))]
@@ -1078,7 +1133,7 @@ enum BuddySettings {
         case is GroqProvider: choose(provider: GroqProvider(model: id).pick)
         case is OpenRouterProvider: choose(provider: OpenRouterProvider(model: id).pick)
         case is PortProvider: choose(provider: PortProvider(model: id).pick)
-        case is LocalProvider: choose(provider: LocalProvider(model: id).pick)
+        case let l as LocalProvider: choose(provider: LocalProvider(engine: l.engine, model: id).pick)
         default: break
         }
     }
@@ -1189,7 +1244,8 @@ enum BuddySettings {
             edit { $0.text = words }; shownAt = now
         }
         rounds: while true {
-            var s = ClaudeStream(), thoughtAt = 0.0, words = "", thinking = false
+            var s = ClaudeStream(), thoughtAt = 0.0, words = "", thinking = false, meter = AIMeter()
+            defer { if !meter.uses.isEmpty { AISpend.shared.add(meter, id: claude.id) } }   // each round is billed
             do {
                 let (bytes, response) = try await ClaudeBrain.session.bytes(for: try claude.lookRequest(round.messages, key: key, system: system, last: round.last, acting: acting))
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -1208,6 +1264,7 @@ enum BuddySettings {
                 }
                 streaming: for try await line in bytes.lines {
                     if Task.isCancelled { return }
+                    meter.take(line)
                     for bit in s.take(line) {
                         switch bit {
                         case .text(let t):
@@ -1298,6 +1355,7 @@ enum BuddySettings {
         let model = (provider as? ClaudeProvider)?.model ?? .opus
         do {
             let (status, data) = try await ClaudeBrain.send(try AgentAPI.planRequest(task: task, talk: ChatTurn.outgoing(turns, here: false), key: key, model: model), within: 90)
+            if status == 200 { AISpend.shared.add(.of(data), id: "claude") }
             if Task.isCancelled { return }
             switch AgentAPI.readPlan(status: status, body: data) {
             case .failed(let why): ChatProviders.refused(status) ? drop(key: why, task) : end(why, flash: .worried, missed: task)
@@ -1403,6 +1461,7 @@ final class SavedMemory: AgentMemory {
     var wantFeed: () -> Void = {}
 
     var isOn: Bool { panel != nil }
+    var outside: BuddyOutside? { company?.outside }
 
     /// Follows the saved switches. Called at launch and after every change.
     func apply() {
@@ -1458,6 +1517,7 @@ final class SavedMemory: AgentMemory {
     }
     func set(energy e: BuddyEnergy) { BuddySettings.energy = e; company?.level = e; life?.levelChanged(picked: true); onChange() }
     func set(perch on: Bool) { BuddySettings.perch = on; life?.levelChanged(); onChange() }
+    func set(holidays on: Bool) { BuddySettings.holidays = on; if !on { view?.endScene() }; life?.levelChanged(); onChange() }
     func set(ports: [Int]) { BuddySettings.ports = ports; life?.portsChanged(); onChange() }
     /// nil: speak again now.
     func snooze(until t: Date?) { company?.snooze(until: t); life?.levelChanged(); onChange() }
@@ -1577,7 +1637,7 @@ final class SavedMemory: AgentMemory {
         v.onMenu = { [weak self] _ in self?.openOptions() }
         let b = BuddyCompany(panel: p, view: v, chat: c)
         b.chatOpen = { [weak self] in self?.talk?.isVisible == true }
-        b.open = { [weak self] i in if i == .weather { self?.glance() } else { self?.openInfo(i) } }
+        b.open = { [weak self] i in if i == .weather { self?.toggleWeather() } else { self?.openInfo(i) } }
         b.go = { [weak self] in self?.openNotice($0) }
         b.menu = { [weak self] in self?.openOptions(.strip) }
         b.presenting = { Self.presenting() }
@@ -1588,6 +1648,9 @@ final class SavedMemory: AgentMemory {
         l.translate = { [weak self] in self?.translate($0) }
         l.showChat = { [weak self] in self?.showChat(focus: true) }
         l.onChange = { [weak self] in self?.onChange() }
+        l.onSceneOver = { [weak self] in if self?.sceneGround != nil { self?.sceneGround = nil; self?.placeChat() } }
+        c.onScene = { [weak self] in self?.play($0) ?? .notNow }
+        l.occupied = { [weak self] in self?.talk?.isVisible == true || self?.options?.isVisible == true || self?.share?.messages.visible == true || self?.brief?.visible == true }
         let s = BuddyShare(company: b)
         s.onChange = { [weak self] in self?.onChange() }
         l.sendFile = { [weak s] in s?.send($0) }
@@ -1601,11 +1664,11 @@ final class SavedMemory: AgentMemory {
         }
         s.messages.onOpen = { [weak self] in
             if self?.talk?.isVisible == true { self?.closeChat() }
-            self?.brief?.close(); self?.brief?.closePeek()
+            self?.brief?.close()
         }
         s.messages.spot = { [weak self] size in self?.chatSpot(size) }
         s.calls.avoid = { [weak self, weak s] in
-            [s?.frame, s?.messages.frame, self?.brief?.frame, self?.brief?.peekFrame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 }
+            [s?.frame, s?.messages.frame, self?.brief?.frame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 }
         }
         s.calls.onTalking = { [weak c] in c?.voice.shutDown() }
         share = s
@@ -1617,10 +1680,6 @@ final class SavedMemory: AgentMemory {
         c.onOutside = { [weak self] part, on in self?.set(outside: part, on) }
         let n = BuddyBrief(o)
         n.spot = { [weak self] in self?.chatSpot($0) }
-        n.peekSpot = { [weak self, weak b, weak s] size in
-            let others = [s?.frame, s?.calls.frame, s?.messages.frame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 } + (b?.windows ?? []).filter(\.isVisible).map(\.frame)
-            return b?.beside(size, clear: others)
-        }
         n.onOpen = { [weak self] in
             if self?.talk?.isVisible == true { self?.closeChat() }
             if self?.share?.messages.visible == true { self?.share?.messages.close() }
@@ -1628,9 +1687,8 @@ final class SavedMemory: AgentMemory {
         n.model.onSwitch = { [weak self] part, on in self?.set(outside: part, on) }
         n.model.onChange = { [weak self] in self?.company?.refresh(); self?.onChange() }
         brief = n
-        b.glancing = { [weak n] in n?.peeking == true }
-        b.makeRoom = { [weak n] in n?.closePeek() }
-        b.showWeather = { [weak self] in self?.glance(.weather) }
+        n.model.openTab = { [weak self] in self?.openBrief($0) }
+        b.showWeather = { [weak self] in self?.openBrief(.weather) }
         // One topic with news: straight to it.
         b.showFollows = { [weak self, weak o] in
             let new = o?.follows.filter { !$0.fresh.isEmpty } ?? []
@@ -1758,7 +1816,7 @@ final class SavedMemory: AgentMemory {
     private func toggleChat() {
         if let talk, talk.isVisible { return closeChat() }
         if share?.messages.visible == true { return share?.messages.close() ?? () }
-        if let b = brief, b.visible || b.peeking { b.close(); return b.closePeek() }
+        if let b = brief, b.visible { return b.close() }
         if let s = share, s.messages.unread > 0 { return s.messages.open() }
         showChat(focus: true)
     }
@@ -1773,7 +1831,7 @@ final class SavedMemory: AgentMemory {
     func showChat(focus: Bool) {
         life?.stopWalk()   // the chat opens beside it, where it belongs
         if share?.messages.visible == true { share?.messages.close() }
-        brief?.close(); brief?.closePeek()
+        brief?.close()
         guard let chat else { return }
         if talk == nil {
             let t = ChatPanel(title: L("Buddy", "Bạn nhỏ"))
@@ -1788,20 +1846,18 @@ final class SavedMemory: AgentMemory {
         Task { await chat.checkHere() }
         placeChat()
         focus ? talk?.makeKeyAndOrderFront(nil) : talk?.orderFrontRegardless()
+        brief?.glance()
         company?.chatOpened()
     }
 
     /// The Brief tab: weather, news and what you follow.
     private func openBrief(_ part: OutsidePart? = nil, page: BriefModel.Page = .home) { life?.stopWalk(); brief?.open(part, page: page) }
-    /// The three lines beside the buddy; pressed again on the strip, they go.
-    private func glance(_ line: OutsidePart? = nil) {
-        if line == nil, brief?.peeking == true { brief?.closePeek(); return }
-        life?.stopWalk(); brief?.glance(line)
-    }
+    /// The weather on the strip of numbers; pressed again, it goes.
+    private func toggleWeather() { if let b = brief, b.visible { b.close() } else { openBrief(.weather) } }
 
     private func chatView(_ chat: BuddyChat) -> NSView {
         ChatHost(rootView: BuddyChatView(
-            chat: chat, close: { [weak self] in self?.closeChat() }, act: { [weak self] in self?.company?.act() }, dismiss: { [weak self] in self?.company?.dismiss() },
+            chat: chat, brief: brief?.model ?? BriefModel(), close: { [weak self] in self?.closeChat() }, act: { [weak self] in self?.company?.act() }, dismiss: { [weak self] in self?.company?.dismiss() },
             options: { [weak self] in self?.openOptions(chatOnly: true) }, addKey: { [weak self] in self?.addKey() },
             models: { [weak self] in self?.openOptions(.model, chatOnly: true) }, pick: { [weak self] in self?.set(look: $0) }, choose: { [weak self] in self?.company?.pick($0) })
             .id(BuddyTheme.now))
@@ -1819,6 +1875,32 @@ final class SavedMemory: AgentMemory {
 
     private func closeChat() { chat?.voice.shutDown(); talk?.orderOut(nil); chat?.shown = false; company?.chatClosed() }
 
+    /// The ground of a scene playing beside the open chat: the chat stands clear of it until it is over.
+    private var sceneGround: CGRect?
+
+    /// Plays a scene you asked for. With the chat open it plays beside it, the chat moving along a little when that makes
+    /// room; with no room for both the chat closes first, after `wait` seconds, so that its answer can be read.
+    private func play(_ scene: HolidayScene, wait: Double = 1.8) -> HolidayAnswer {
+        guard let life, let view, let panel else { return .notNow }
+        guard let talk, talk.isVisible else { return life.show(scene) }
+        if view.staging { return .already }
+        if Self.presenting() { return .presenting }
+        guard view.canPlay(asked: true) else { return .notNow }
+        if let area = (panel.screen ?? NSScreen.main)?.visibleFrame,
+           let b = HolidayRoom.beside(talk.frame, buddy: panel.frame, area: area, zoom: view.zoom, spot: { BesidePlace.chat(talk.frame.size, buddy: $0, strip: nil, area: area) }) {
+            let a = life.show(scene, room: b.room)
+            if a == .playing, b.chat != talk.frame.origin { sceneGround = b.room.clearing(panel.frame, zoom: view.zoom); placeChat() }
+            return a
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            // Closed meanwhile, or something else was asked: that comes first.
+            guard let self, self.chat?.busy == false, self.chat?.run == nil else { return }
+            if self.talk?.isVisible == true { self.closeChat() }
+            _ = self.life?.show(scene)
+        }
+        return .chatCloses
+    }
+
     private func placeChat() {
         share?.messages.place(); brief?.place()
         guard let talk, let o = chatSpot(talk.frame.size) else { return }
@@ -1830,6 +1912,7 @@ final class SavedMemory: AgentMemory {
         guard let panel else { return nil }
         let b = CGRect(origin: view?.home ?? panel.frame.origin, size: panel.frame.size)
         guard let area = (panel.screen ?? NSScreen.main)?.visibleFrame else { return nil }
+        if let sceneGround { return BesidePlace.chat(size, buddy: sceneGround, strip: nil, area: area) }
         return BesidePlace.chat(size, buddy: b, strip: company?.stripFrame, area: area)
     }
 
@@ -1983,11 +2066,6 @@ final class SavedMemory: AgentMemory {
             news.detail = BuddyOutside.isOn(.follow) ? Follow.unread(chat.outside?.follows ?? []) : nil
             news.hint = L("Weather, news and what you follow", "Thời tiết, tin tức và mục bạn theo dõi")
             go.append(news)
-            if !chatOnly, OutsidePart.allCases.contains(where: BuddyOutside.isOn) {
-                var e = action("glance", L("At a glance", "Xem nhanh"), icon: "eye") { $0.glance() }
-                e.hint = L("Three lines beside the buddy", "Ba dòng ngay cạnh buddy")
-                go.append(e)
-            }
             if chat.agentOn, !BuddySettings.allowed.isEmpty {
                 var e = action("forget", L("Forget permissions", "Quên quyền đã cho"), icon: "hand.raised.slash", enabled: free) { _ in BuddySettings.allowed = [] }
                 e.hint = L("Forget what you let me always do; I ask again next time", "Quên những việc bạn cho tôi luôn làm; lần sau tôi hỏi lại")
@@ -2140,7 +2218,7 @@ final class SavedMemory: AgentMemory {
                 }),
             ]
         case .model:
-            return [MenuSection(id: "models", entries: ChatProviders.listed(here: LocalAI.shared.names, chosen: chat.provider.pick).map { p in
+            return [MenuSection(id: "models", entries: ChatProviders.listed(here: LocalAI.shared.names(.ollama), omlx: LocalAI.shared.names(.omlx), chosen: chat.provider.pick).map { p in
                 pick("model." + p.pick, p.name, p.pick == chat.provider.pick, detail: p.about, enabled: free) { _ = $0.set(model: p.pick) }
             })]
         case .key:
@@ -2159,6 +2237,8 @@ final class SavedMemory: AgentMemory {
                 }),
                 MenuSection(id: "energy.perch", entries: [
                     toggle("perch", L("Sit on the front window", "Ngồi trên cửa sổ đang dùng"), BuddySettings.perch, icon: "macwindow", enabled: BuddySettings.energy == .lively) { $0.set(perch: !BuddySettings.perch) },
+                    { var e = toggle("holidays", L("Holiday hats and scenes", "Mũ và cảnh ngày lễ"), BuddySettings.holidays, icon: "gift", more: .holidays) { $0.set(holidays: !BuddySettings.holidays) }
+                      e.hint = L("On a holiday, rest the pointer on me; the arrow plays one any day", "Dịp lễ, để yên chuột trên mình là diễn; mũi tên để xem thử"); return e }(),
                 ]),
                 MenuSection(id: "energy.quiet", title: L("Quiet", "Im lặng"), entries: company?.snoozedUntil != nil
                     ? [action("energy.wake", L("Speak again", "Nói lại"), icon: "speaker.wave.2") { $0.snooze(until: nil) }]
@@ -2171,6 +2251,14 @@ final class SavedMemory: AgentMemory {
                 }))
             }
             return out
+        case .holidays:
+            return [MenuSection(id: "holidays.play", title: L("Play one now", "Xem thử ngay"), entries: HolidayScene.allCases.map { s in
+                action("holiday." + s.rawValue, s.name, icon: "play.circle") { c in 
+                    let a = c.play(s, wait: 0)
+                    if a == .presenting || a == .notNow { c.company?.say(L("Not just now", "Lúc này chưa diễn được"), a.words) }
+                }
+            }, note: L("On a holiday, rest the pointer on me for a second. They also come by themselves a few times a day, never while you type, present or focus.",
+                       "Dịp lễ, để yên chuột trên mình một giây là diễn. Mỗi ngày mình cũng tự diễn vài lần, trừ lúc bạn đang gõ, trình chiếu hay tập trung."))]
         case .quiet:
             return [MenuSection(id: "quiet.lengths", entries: BuddySettings.quietLengths.map { m in
                 pick("quiet.\(m)", BuddySettings.quietName(m), m == BuddySettings.quietMinutes) { BuddySettings.quietMinutes = m; $0.snooze(until: BuddySettings.quietEnd(m)) }
@@ -2310,8 +2398,7 @@ extension Connection {
         case .key:
             return BuddySettings.keyName(id) != nil ? (true, L("Ready · API key", "Sẵn sàng · Khoá API")) : (false, L("Not set up · Uses a key", "Chưa thiết lập · Dùng khoá"))
         case .here:
-            let n = LocalAI.shared.names.count
-            return n > 0 ? (true, L("Ready · \(n) model(s)", "Sẵn sàng · \(n) mô hình")) : (false, L("Not running", "Chưa chạy"))
+            return LocalAI.line(engine, saved: BuddySettings.lastModel(id), mine: LocalAI.shared.state(engine), other: LocalAI.shared.state(engine.other))
         case .server:
             let o = BuddySettings.other
             return o.address.isEmpty ? (false, L("Not set up", "Chưa thiết lập")) : (true, L("Ready · ", "Sẵn sàng · ") + (URL(string: o.address)?.host ?? o.address))
@@ -2320,7 +2407,10 @@ extension Connection {
     }
     /// The one thing Settings offers on its row, or nil: there is nothing to press.
     @MainActor func offer(chosen: Bool) -> (act: String, label: String)? {
-        if chosen { return nil }
+        if chosen {
+            // The model in use is gone: the chat has the ones to pick from.
+            return kind == .here && LocalAI.gone(BuddySettings.lastModel(id), LocalAI.shared.state(engine)) ? ("use", L("Choose…", "Chọn…")) : nil
+        }
         let ok = status().ok
         switch kind {
         case .tool(let t):
@@ -2329,7 +2419,7 @@ extension Connection {
             return ("use", L("Use", "Dùng"))
         case .port: return ok ? ("use", L("Use", "Dùng")) : nil
         case .key: return ok ? ("use", L("Use", "Dùng")) : ("setup", L("Set up", "Thiết lập"))
-        case .here: return ok ? ("use", L("Use", "Dùng")) : nil
+        case .here: return ok ? ("use", L("Use", "Dùng")) : LocalAI.shared.state(engine) == .locked ? ("setup", L("Set up", "Thiết lập")) : nil
         case .server: return ok ? ("use", L("Use", "Dùng")) : ("setup", L("Set up", "Thiết lập"))
         case .none: return ("use", L("Use", "Dùng"))
         }
@@ -2348,7 +2438,7 @@ enum BuddyCatalog {
         return ["character": now.character.rawValue, "tint": now.tint, "model": BuddySettings.provider,
                 "characters": BuddyCharacter.allCases.map { ["id": $0.rawValue, "name": $0.name, "image": image(BuddyLook(character: $0))] },
                 "tints": BuddyArt.tints.map { ["id": String($0), "name": tintName($0), "image": image(BuddyLook(character: now.character, tint: $0))] },
-                "models": ChatProviders.listed(here: LocalAI.shared.names, chosen: BuddySettings.provider).map { ["id": $0.pick, "name": $0.name, "about": $0.about] },
+                "models": ChatProviders.listed(here: LocalAI.shared.names(.ollama), omlx: LocalAI.shared.names(.omlx), chosen: BuddySettings.provider).map { ["id": $0.pick, "name": $0.name, "about": $0.about] },
                 "ai": ai()]
     }
     /// One row an AI: its sign, name, one line of status and the button, if any. Usable ones first.

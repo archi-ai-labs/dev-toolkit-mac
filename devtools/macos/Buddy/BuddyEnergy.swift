@@ -38,7 +38,7 @@ enum BuddyCue: String, CaseIterable {
     // Tips.
     case quota, health, rest, clipboard, stretch, rain, follow
     // No words: the face and where it stands.
-    case macMood, dayHat, stroll, perch
+    case macMood, dayHat, holiday, stroll, perch
 
     enum Kind { case asked, needsYou, tip, wordless }
     var kind: Kind {
@@ -46,14 +46,14 @@ enum BuddyCue: String, CaseIterable {
         case .done, .reminder, .focusEnd, .dropped, .petted: .asked
         case .session, .memory, .battery, .port: .needsYou
         case .quota, .health, .rest, .clipboard, .stretch, .rain, .follow: .tip
-        case .macMood, .dayHat, .stroll, .perch: .wordless
+        case .macMood, .dayHat, .holiday, .stroll, .perch: .wordless
         }
     }
     /// The lowest level it happens at.
     var from: BuddyEnergy {
         switch self {
         case .done, .reminder, .focusEnd, .dropped, .petted, .session, .memory, .battery, .port: .quiet
-        case .quota, .health, .rest, .clipboard, .stretch, .rain, .follow, .macMood, .dayHat: .balanced
+        case .quota, .health, .rest, .clipboard, .stretch, .rain, .follow, .macMood, .dayHat, .holiday: .balanced
         case .stroll, .perch: .lively
         }
     }
@@ -81,6 +81,7 @@ enum BuddyCue: String, CaseIterable {
         case .follow: L("News in what you follow", "Tin mới ở mục theo dõi")
         case .macMood: L("Face follows the Mac", "Nét mặt theo tình trạng máy")
         case .dayHat: L("Holiday hats", "Mũ ngày lễ")
+        case .holiday: L("Holiday scenes", "Cảnh ngày lễ")
         case .stroll: L("Strolls", "Đi dạo")
         case .perch: L("Sits on your window", "Ngồi trên cửa sổ")
         }
@@ -125,6 +126,8 @@ struct BuddyManners: Equatable {
         if level.rank < c.from.rank { return .never }
         switch c.kind {
         case .wordless:
+            // A scene is for your eyes, and only when they are free; with Reduce Motion it is one still picture.
+            if c == .holiday { return m.presenting || m.away || m.typing || m.busy || snoozing || focus > t ? .later : .now(.face) }
             if c.moves, m.reduceMotion || m.presenting || snoozing { return .never }
             return .now(.face)
         case .asked:

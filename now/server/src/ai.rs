@@ -334,12 +334,14 @@ impl Ai {
             return base.with("ok", Value::Bool(false)).with("reason", Value::str("bad-reply")).with("ms", ms(t0));
         };
         let (ids, free, chat) = live_lists(&doc);
+        let silent = silent_of(&doc, &ids);
         base.with("ok", Value::Bool(true))
             .with("ms", ms(t0))
             .with("total", Value::int(ids.len() as i64))
             .with("models", Value::strs(&ids[..ids.len().min(LIVE_CAP)]))
             .with("free", Value::strs(&free))
             .with("chat", Value::strs(&chat))
+            .with("silent", Value::strs(&silent))
     }
 
     // ── Chat ─────────────────────────────────────────────────────────────────────────────────────────
@@ -388,10 +390,21 @@ impl Ai {
                 let mut bytes = Vec::new();
                 let mut done_sent = false;
                 let mut buf = [0u8; 8192];
-                let emit = |out: &mut Chunked<TcpStream>, events: Vec<(String, String)>, done_sent: &mut bool| -> io::Result<()> {
+                let counting = body.get("stream_options").and_then(|o| o.get("include_usage")).is_some_and(Value::is_true);
+                let mut usage = Value::obj();
+                let mut emit = |out: &mut Chunked<TcpStream>, events: Vec<(String, String)>, done_sent: &mut bool| -> io::Result<()> {
                     for (event, data) in events {
+                        if counting {
+                            usage_so_far(&mut usage, &data);
+                        }
                         for line in anthropic_deltas(&event, &data, &found.public_id) {
-                            if line.contains("[DONE]") {
+                            if line == DONE {
+                                if *done_sent {
+                                    continue;
+                                }
+                                if matches!(&usage, Value::Obj(o) if !o.is_empty()) {
+                                    out.send(format!("data: {}\n\n", usage_chunk(&usage, &found.public_id)).as_bytes())?;
+                                }
                                 *done_sent = true;
                             }
                             out.send(line.as_bytes())?;
@@ -421,9 +434,7 @@ impl Ai {
                     let (events, _) = pull_sse(&format!("{pending}\n\n"));
                     emit(&mut out, events, &mut done_sent).map_err(io)?;
                 }
-                if !done_sent {
-                    out.send(b"data: [DONE]\n\n").map_err(io)?;
-                }
+                emit(&mut out, vec![("message_stop".into(), "{}".into())], &mut done_sent).map_err(io)?; // the end, if it never came
                 return out.finish().map_err(io);
             }
             let raw = res.read_all().map_err(io)?;
@@ -490,6 +501,23 @@ fn models_of(cat: &Catalog, capability: Option<&str>) -> Value {
         }
     }
     Value::obj().with("object", Value::str("list")).with("data", Value::Arr(data))
+}
+
+/// The models that cannot chat (they embed, rank, listen or speak): the port only has a chat address, so the page does
+/// not offer them. oMLX says the kind; Ollama's list has only names.
+fn silent_of(doc: &Value, ids: &[String]) -> Vec<String> {
+    let list = doc.get("data").and_then(Value::as_arr);
+    ids.iter().filter(|id| {
+        let kind = list.and_then(|l| l.iter().find(|m| m.get("id").and_then(Value::as_str) == Some(id.as_str())))
+            .and_then(|m| m.get("model_type")).and_then(Value::as_str).filter(|k| !k.is_empty());
+        match kind {
+            Some(k) => k != "llm" && k != "vlm",
+            None => {
+                let low = id.to_lowercase();
+                ["embed", "rerank", "bge-"].iter().any(|w| low.contains(w))
+            }
+        }
+    }).cloned().collect()
 }
 
 /// All model ids, the free ones (zero price or a ":free" name) and the text-only chat ones, each sorted and unique.
@@ -611,14 +639,57 @@ pub fn from_anthropic(reply: &Value, public_model: &str) -> Value {
         _ => "stop",
     };
     let id = reply.get("id").filter(|v| v.truthy()).cloned().unwrap_or_else(|| Value::str("chatcmpl-local"));
-    Value::obj()
+    let out = Value::obj()
         .with("id", id)
         .with("object", Value::str("chat.completion"))
         .with("model", Value::str(public_model))
         .with("choices", Value::Arr(vec![Value::obj()
             .with("index", Value::int(0))
             .with("message", Value::obj().with("role", Value::str("assistant")).with("content", Value::str(text)))
-            .with("finish_reason", Value::str(finish))]))
+            .with("finish_reason", Value::str(finish))]));
+    match reply.get("usage") {
+        Some(u) if u.is_obj() => out.with("usage", openai_usage(u)),
+        _ => out,
+    }
+}
+
+const DONE: &str = "data: [DONE]\n\n";
+
+/// Claude's token counts the OpenAI way: the prompt includes what was read from and written to the cache.
+fn openai_usage(u: &Value) -> Value {
+    let n = |k: &str| u.get(k).map(Value::number).filter(|v| v.is_finite() && *v > 0.0).unwrap_or(0.0);
+    let read = n("cache_read_input_tokens");
+    let input = n("input_tokens") + read + n("cache_creation_input_tokens");
+    let output = n("output_tokens");
+    Value::obj()
+        .with("prompt_tokens", num(input))
+        .with("completion_tokens", num(output))
+        .with("total_tokens", num(input + output))
+        .with("prompt_tokens_details", Value::obj().with("cached_tokens", num(read)))
+}
+
+/// Adds the counts of message_start and message_delta; a later event replaces the numbers of an earlier one.
+fn usage_so_far(all: &mut Value, data: &str) {
+    if !data.contains("\"usage\"") {
+        return;
+    }
+    let Ok(v) = json::parse(data) else { return };
+    if let Some(Value::Obj(fields)) = v.get("usage").or_else(|| v.get("message").and_then(|m| m.get("usage"))) {
+        for (k, n) in fields {
+            all.set(k, n.clone());
+        }
+    }
+}
+
+/// The last piece of a stream, with the counts and no choices, as OpenAI sends it.
+fn usage_chunk(usage: &Value, model: &str) -> String {
+    Value::obj()
+        .with("id", Value::str("chatcmpl-local"))
+        .with("object", Value::str("chat.completion.chunk"))
+        .with("model", Value::str(model))
+        .with("choices", Value::Arr(vec![]))
+        .with("usage", openai_usage(usage))
+        .to_json()
 }
 
 /// Whole events out of an SSE buffer, and what is left over.
@@ -669,7 +740,7 @@ pub fn anthropic_deltas(event: &str, data: &str, model: &str) -> Vec<String> {
         }
     }
     if kind == Some("message_stop") || event == "message_stop" {
-        return vec!["data: [DONE]\n\n".into()];
+        return vec![DONE.into()];
     }
     vec![]
 }
@@ -700,6 +771,14 @@ mod tests {
         let r = json::parse(r#"{"id":"msg_1","content":[{"type":"text","text":"a"},{"type":"tool_use"},{"type":"text","text":"b"}],"stop_reason":"max_tokens"}"#).unwrap();
         assert_eq!(from_anthropic(&r, "pub").to_json(),
             r#"{"id":"msg_1","object":"chat.completion","model":"pub","choices":[{"index":0,"message":{"role":"assistant","content":"ab"},"finish_reason":"length"}]}"#);
+        let r = json::parse(r#"{"content":[],"usage":{"input_tokens":10,"cache_read_input_tokens":5,"cache_creation_input_tokens":2,"output_tokens":3}}"#).unwrap();
+        assert_eq!(from_anthropic(&r, "pub").get("usage").unwrap().to_json(),
+            r#"{"prompt_tokens":17,"completion_tokens":3,"total_tokens":20,"prompt_tokens_details":{"cached_tokens":5}}"#);
+        let mut u = Value::obj();
+        usage_so_far(&mut u, r#"{"type":"message_start","message":{"usage":{"input_tokens":9,"output_tokens":1}}}"#);
+        usage_so_far(&mut u, r#"{"type":"message_delta","usage":{"output_tokens":7}}"#);
+        assert_eq!(usage_chunk(&u, "m"),
+            r#"{"id":"chatcmpl-local","object":"chat.completion.chunk","model":"m","choices":[],"usage":{"prompt_tokens":9,"completion_tokens":7,"total_tokens":16,"prompt_tokens_details":{"cached_tokens":0}}}"#);
         let (events, rest) = pull_sse("event: content_block_delta\r\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"Xin\"}}\r\n\r\n: ping\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\npart");
         assert_eq!(rest, "part");
         assert_eq!(events.len(), 2);
@@ -718,6 +797,9 @@ mod tests {
         assert_eq!(ids, ["a/y:free", "b/x", "c/z", "named", "plain"]);
         assert_eq!(free, ["a/y:free", "b/x"]);
         assert_eq!(chat, ["b/x"]);
+        let doc = json::parse(r#"{"data":[{"id":"bge-m3:latest"},{"id":"gemma-chat","model_type":"vlm"},{"id":"qwen3-embedding:0.6b"},
+            {"id":"embed-story","model_type":"llm"},{"id":"judge","model_type":"reranker"}]}"#).unwrap();
+        assert_eq!(silent_of(&doc, &live_lists(&doc).0), ["bge-m3:latest", "judge", "qwen3-embedding:0.6b"]);
     }
 
     #[test]

@@ -15,6 +15,8 @@ import Vision
     var showChat: () -> Void = {}
     /// Sends a file to a paired buddy (BuddyShare).
     var sendFile: (URL) -> Void = { _ in }
+    /// A window of the buddy's is open: the chat, messages, news or the right-click panel.
+    var occupied: () -> Bool = { false }
     var onChange: () -> Void = {}
 
     private var book = ReminderBook(BuddySettings.reminders), due: Timer?
@@ -32,6 +34,10 @@ import Vision
         company.onReading = { [weak self] in self?.read($0) }
         view.onPet = { [weak self] in self?.petted() }
         view.onDrop = { [weak self] in self?.dropped($0) }
+        view.onScene = { [weak self] on in self?.company?.scene(on); if !on { self?.sceneWatch?.invalidate(); self?.sceneWatch = nil; self?.sceneOver = ProcessInfo.processInfo.systemUptime; self?.onSceneOver() } }
+        view.maySurprise = { [weak self] in self?.surpriseSide() }
+        view.surprise = { [weak self] in self?.surprise() }
+        plan.started(now: now)
         // A reminder due while the Mac slept is said when it wakes.
         woke = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.schedule() }
@@ -45,7 +51,7 @@ import Vision
     func stop() {
         for t in [due, focusEnds, portTimer, walkPlan, perchTimer, workTimer] { t?.invalidate() }
         due = nil; focusEnds = nil; portTimer = nil; walkPlan = nil; perchTimer = nil; workTimer = nil
-        endWalk()
+        endWalk(); view?.endScene()
         if let woke { NSWorkspace.shared.notificationCenter.removeObserver(woke) }
         woke = nil
         view?.day = nil
@@ -61,7 +67,7 @@ import Vision
     /// so the first stroll comes soon and you see what it does.
     func levelChanged(picked: Bool = false) {
         dayAt = -.infinity
-        if allowed(.dayHat) == nil { view?.day = nil }
+        if allowed(.dayHat) == nil || !BuddySettings.holidays { view?.day = nil }
         if allowed(.macMood) == nil, let m = heldMood, view?.mood == m { view?.mood = nil; heldMood = nil }
         if allowed(.stroll) == nil { endWalk() }
         if stepper == nil { planWalk(picked ? BuddyWalk.first : BuddyWalk.every) }
@@ -211,7 +217,7 @@ import Vision
     private func read(_ r: BuddyReading) {
         guard let view, let chat else { return }
         let t = ProcessInfo.processInfo.systemUptime
-        if now - dayAt >= 3600 { dayAt = now; view.day = allowed(.dayHat) != nil ? BuddyDay.on(Date()) : nil }
+        if now - dayAt >= 3600 { dayAt = now; view.day = allowed(.dayHat) != nil && BuddySettings.holidays ? BuddyDay.on(Date()) : nil }
         guard allowed(.macMood) != nil else { return }
         // Late nights make it sleepy only when it is lively: a sleeping buddy all evening is too much otherwise.
         let hour = company?.level == .lively ? Calendar.current.component(.hour, from: Date()) : 12
@@ -363,13 +369,107 @@ import Vision
     }
 
     /// The chat opens or it is clicked: a walk under way ends at once, back at its place.
-    func stopWalk() { endWalk() }
+    func stopWalk() { endWalk(); view?.endScene() }
 
     /// Picked up: any walk or perch stops where it is, and perching waits two minutes.
     func carried() {
         endWalk(home: false)
         if perchedAt != nil { perchedAt = nil; company?.anchor = nil }
         perchPause = now + 120
+    }
+
+    // MARK: Holiday scenes (BuddyHoliday)
+
+    private var plan = BuddySettings.holidayPlan
+    private var sceneWatch: Timer?, sceneOver = -Double.infinity
+
+    /// Looked at every half minute with the work clock, so nothing runs between scenes: plays the day's next scene when it is
+    /// due and nothing else is going on; else it waits for a better moment.
+    private func celebrate() {
+        guard BuddySettings.holidays, let view else { return }
+        let d = Date(), c = HolidaySeason.calendar, was = plan
+        let scene = plan.due(HolidaySeason.on(d), day: c.ordinality(of: .day, in: .era, for: d) ?? 0, hour: c.component(.hour, from: d), now: now, pick: .random(in: 0...1))
+        defer { if plan != was { BuddySettings.holidayPlan = plan } }
+        guard let scene, stepper == nil, view.canPlay(asked: false), free() else { return }
+        if start(scene, asked: false) { plan.played(scene, now: now, pick: .random(in: 0...1)) }
+    }
+
+    /// By itself: nobody else is looking, and not in Remote mode, where every frame goes over the network.
+    private func free() -> Bool { allowed(.holiday) != nil && !WorkMode.shared.isRemote && undisturbed() }
+    /// The front window does not fill the screen, and nothing of the buddy's is open.
+    private func undisturbed() -> Bool { !occupied() && !Self.fullScreen(on: panel?.screen) }
+
+    /// The pointer rests on the buddy on a holiday: the side its scene would play on, or nil. At any level and hour, in Remote mode too, but not
+    /// while you type, present, focus or have asked for quiet, nor right after another scene.
+    private func surpriseSide() -> CGFloat? {
+        guard BuddySettings.holidays, HolidaySeason.on(Date()) != nil, let view, let panel, let company, stepper == nil, view.canPlay(asked: true),
+              ProcessInfo.processInfo.systemUptime - sceneOver >= HolidayVisit.pause, company.snoozedUntil == nil, company.focusUntil == nil else { return nil }
+        let m = company.moment()
+        guard !m.presenting, !m.typing, !m.busy, undisturbed() else { return nil }
+        return HolidayRoom.around(panel.frame, area: panel.screen?.visibleFrame ?? panel.frame, avoid: company.stripFrame, zoom: view.zoom).side
+    }
+    private func surprise() {
+        guard let day = HolidaySeason.on(Date()), let scene = plan.turn(day), start(scene, asked: true, disturbs: false) else { return }
+        plan.asked(scene, now: now); BuddySettings.holidayPlan = plan
+    }
+
+    /// A scene is over, or was cut short.
+    var onSceneOver: () -> Void = {}
+
+    /// You asked for it: plays now, at any level, on any day, with the switch off too, and does not count toward the day's.
+    /// Never over slides or a call. `room`: where, when the chat stays open beside it.
+    func show(_ scene: HolidayScene, room: HolidayRoom? = nil) -> HolidayAnswer {
+        if view?.staging == true { return .already }
+        if company?.moment().presenting == true { return .presenting }
+        stopWalk()
+        if perchedAt != nil { comeHome() }
+        defer { BuddySettings.holidayPlan = plan }
+        guard start(scene, asked: true, room: room) else { return .notNow }
+        plan.asked(scene, now: now)
+        return .playing
+    }
+
+    private func which(_ scene: HolidayScene) -> Int {
+        switch scene {
+        case .gift, .spring, .moon: plan.unwrap()
+        case .countdown: HolidaySeason.year(Date())
+        case .snow: 0
+        }
+    }
+
+    private func start(_ scene: HolidayScene, asked: Bool, room: HolidayRoom? = nil, disturbs: Bool? = nil) -> Bool {
+        let polite = !(disturbs ?? asked)   // ends when something else fills the screen
+        guard let view, view.canPlay(asked: asked) else { return false }
+        guard view.play(scene, gift: which(scene), avoid: company?.stripFrame, room: room, asked: asked) else { return false }
+        let open = occupied()   // the chat it was asked in may stay
+        // Slides, a call or a full screen window that comes up meanwhile ends it.
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated {
+            guard let self else { return }
+            if (!open && self.occupied()) || self.company?.moment().presenting == true || (polite && !self.undisturbed()) { self.view?.endScene() }
+        } }
+        t.tolerance = 0.2
+        RunLoop.main.add(t, forMode: .common)
+        sceneWatch = t
+        return true
+    }
+
+    /// The front app's window covers the whole of this screen, menu bar and all. Bounds and owner only: no permission.
+    private static func fullScreen(on screen: NSScreen?) -> Bool {
+        guard let screen, let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid(), let top = NSScreen.screens.first?.frame.maxY,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+        let s = screen.frame
+        // Under the notch a full screen window may stop short of the top, just where a maximized one does; then the menu bar tells.
+        let short = s.height - screen.safeAreaInsets.top
+        func on(_ w: [String: Any]) -> CGRect? {
+            guard let b = w[kCGWindowBounds as String] as? [String: CGFloat], let x = b["X"], let y = b["Y"], let width = b["Width"], let height = b["Height"] else { return nil }
+            let f = CGRect(x: x, y: top - y - height, width: width, height: height)
+            return s.contains(CGPoint(x: f.midX, y: f.midY)) ? f : nil
+        }
+        let bar = list.contains { ($0[kCGWindowLayer as String] as? Int) == Int(CGWindowLevelForKey(.mainMenuWindow)) && on($0) != nil }
+        return list.contains { w in
+            guard (w[kCGWindowOwnerPID as String] as? Int32) == front.processIdentifier, (w[kCGWindowLayer as String] as? Int) == 0, let f = on(w) else { return false }
+            return f.width >= s.width && (f.height >= s.height || (f.height >= short && !bar))
+        }
     }
 
     // MARK: Working a long time without a break
@@ -392,6 +492,7 @@ import Vision
             let c = Calendar.current, d = Date()
             if night.due(day: c.ordinality(of: .day, in: .era, for: d) ?? 0, hour: c.component(.hour, from: d), idle: idle) { view?.lateNight() }
         }
+        celebrate()
         guard streak.feed(idle: idle, now: now), BuddySettings.news, BuddySettings.topics.contains(.rest) else { return }
         let n = streak.minutes(now: now)
         company?.post(.stretch, title: L("\(n) minutes without a break", "Bạn làm liền \(n) phút rồi"),

@@ -80,11 +80,17 @@ extension YouTubeTranscript {
         let (ai, why) = summaryAI()
         guard let ai else { throw Problem(message: why) }
         var key = ""
+        // Finds where it listens, and that it still keeps the words on this Mac.
+        if let own = ai as? LocalProvider, await LocalAI.shared.check(own.engine) == .spread {
+            throw Problem(message: L("oMLX shares its work with other Macs, so nothing was sent.", "oMLX đang chạy chung với máy khác nên chưa gửi gì."))
+        }
         if ai.needsKey {
             guard let name = BuddySettings.keyName(ai.id) else { throw Problem(message: L("The buddy's AI has no key yet. Add it in the buddy's chat.", "AI của buddy chưa có khoá. Thêm trong khung chat của buddy.")) }
             let read: String? = await withCheckedContinuation { c in VaultMemory.secret(name) { c.resume(returning: $0) } }
             guard let read, let usable = ai.usable(read) else { throw Problem(message: L("Couldn't read \(name) from the Vault.", "Không đọc được \(name) từ Két.")) }
             key = usable
+        } else if let own = BuddySettings.keyName(ai.id) {   // oMLX, when it asks for a key
+            key = await withCheckedContinuation { c in VaultMemory.secret(own) { c.resume(returning: $0) } } ?? ""
         }
         let cut = text.count > summaryLimit
         let body = String(text.prefix(summaryLimit))
@@ -93,22 +99,34 @@ extension YouTubeTranscript {
         let system = L("You summarize video subtitles. Write in English: a two-sentence overview, then the main points as a short bulleted list with their [mm:ss] time when the text has one. Plain Markdown, no preamble.",
                        "Bạn tóm tắt phụ đề video. Viết bằng tiếng Việt: hai câu tổng quan, rồi các ý chính thành danh sách gạch đầu dòng ngắn, kèm mốc [mm:ss] nếu phụ đề có. Markdown đơn giản, không mở đầu dài dòng.")
         let req = try ai.chatRequest([ChatTurn(role: .user, text: ask)], key: key, system: system)
-        let (bytes, response) = try await URLSession.shared.bytes(for: req)
+        // A model on this Mac: past any proxy, and never on to another address.
+        let (bytes, response) = try await (ai.stays ? LocalAI.session : URLSession.shared).bytes(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status != 200 {
             var data = Data()
             for try await b in bytes { data.append(b); if data.count > 64_000 { break } }
             throw Problem(message: ai.problem(status: status, body: data))
         }
-        var out = ""
-        for try await line in bytes.lines {
-            switch ai.read(line: line) {
-            case .text(let t): out += t
-            case .end(let note): if let note { out += "\n\n" + note }; return out.trimmingCharacters(in: .whitespacesAndNewlines)
-            case .failed(let m): throw Problem(message: m)
-            case nil: break
+        var out = "", meter = AIMeter(), ended = false
+        defer { AISpend.shared.add(meter, id: ai.id, stays: ai.stays) }
+        do {
+            for try await line in bytes.lines {
+                meter.take(line)
+                if !ended {
+                    switch ai.read(line: line) {
+                    case .text(let t): out += t
+                    case .end(let note):
+                        if let note { out += "\n\n" + note }
+                        ended = true
+                        // The counts may follow the last words; a server that sends none is not waited for.
+                        if !meter.done { let task = bytes.task; Task { try? await Task.sleep(for: .seconds(2)); task.cancel() } }
+                    case .failed(let m): throw Problem(message: m)
+                    case nil: break
+                    }
+                }
+                if ended, meter.done { break }
             }
-        }
+        } catch where ended {}
         if out.isEmpty { throw Problem(message: L("The AI returned nothing.", "AI không trả về gì.")) }
         return out.trimmingCharacters(in: .whitespacesAndNewlines)
     }

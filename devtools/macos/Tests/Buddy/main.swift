@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import Network
 
 // Unit tests for the floating buddy: eyes, chat providers, and every safety rule of agent mode. The screen, the mouse
 // and the model are fakes: nothing here captures, clicks or sends. Run by build.sh; exits non-zero on failure.
@@ -718,6 +719,165 @@ do {
     check(picks([], "local:a") == ["local", "local:a"] && picks(["b"], "local:a") == ["local:b", "local:a"] && picks(["b"], "local") == ["local:b", "local"], "model đang chọn luôn có trong danh sách")
 }
 
+// oMLX beside Ollama: two apps, two lists, one never mistaken for the other.
+do {
+    let a = LocalProvider(model: "same"), b = LocalProvider(engine: .omlx, model: "same")
+    check(a.pick == "local:same" && b.pick == "omlx:same" && a.company == "Ollama" && b.company == "oMLX", "cùng tên model, hai lựa chọn khác nhau")
+    for p in ["local", "local:gemma3:4b", "omlx", "omlx:org/model:4bit"] { check(ChatProviders.find(p).pick == p, "đọc lại đúng \(p)") }
+    check((ChatProviders.find("local:omlx:x") as? LocalProvider)?.engine == .ollama && LocalProvider(pick: "omlxs") == nil && LocalProvider(pick: "localhost") == nil, "lựa chọn cũ vẫn là Ollama")
+
+    // The four cases: neither, only one, both.
+    func picks(_ o: [String], _ m: [String], _ chosen: String = "openrouter") -> [String] {
+        ChatProviders.listed(here: o, omlx: m, chosen: chosen).filter { $0 is LocalProvider }.map(\.pick)
+    }
+    check(picks([], []) == ["local"] && picks(["a"], []) == ["local:a"] && picks([], ["a"]) == ["omlx:a"] && picks(["a"], ["a", "b"]) == ["local:a", "omlx:a", "omlx:b"], "danh sách khi có một, hai hoặc không có app nào")
+    check(picks([], ["a"], "local:a") == ["omlx:a", "local:a"] && picks(["a"], [], "omlx:a") == ["local:a", "omlx:a"], "model đang chọn vẫn còn khi app của nó tắt")
+
+    let kinds = #"{"object":"list","data":[{"id":"gemma-chat","owned_by":"omlx","model_type":"vlm"},{"id":"coder","owned_by":"omlx","model_type":"llm"},{"id":"bge-m3","owned_by":"omlx","model_type":"embedding"},{"id":"judge","owned_by":"omlx","model_type":"reranker"},{"id":"ears","owned_by":"omlx","model_type":"audio_stt"},{"id":"cluster--big","owned_by":"omlx","model_type":"llm"},{"id":"claude-x","owned_by":"else","model_type":"llm"},{"id":"old-chat","owned_by":"omlx"},{"id":"BGE-M3-mlx","owned_by":"omlx"},{"id":"qwen-embedding","owned_by":"omlx"}]}"#
+    check(LocalAI.omlxModels(in: Data(kinds.utf8)) == ["coder", "gemma-chat", "old-chat"], "bỏ bge-m3, model xếp hạng, nghe, và model chạy ở nơi khác")
+    check(LocalAI.omlxModels(in: Data(#"{"data":[]}"#.utf8)) == [] && LocalAI.omlxModels(in: Data(#"{"data":[{"id":"x","owned_by":"vllm"}]}"#.utf8)) == nil && LocalAI.omlxModels(in: Data("<html>".utf8)) == nil, "chưa có model khác với không phải oMLX")
+
+    // Where oMLX is: always this Mac.
+    func at(_ saved: String?, _ settings: String? = nil) -> String { LocalAI.omlx(saved: saved, settings: settings.map { Data($0.utf8) }).home }
+    let file = #"{"server":{"host":"192.0.2.1","port":8123},"auth":{"api_key":"secret"}}"#
+    check(at(nil) == "http://127.0.0.1:8000" && at(nil, file) == "http://127.0.0.1:8123" && at(nil, "{") == LocalAI.omlxDefault && at(nil, #"{"server":{"port":70000}}"#) == LocalAI.omlxDefault, "cổng lấy từ cài đặt của oMLX")
+    check(at("http://127.0.0.1:9000", file) == "http://127.0.0.1:9000" && at("localhost:9000/v1", file) == "http://localhost:9000", "địa chỉ tự đặt thắng")
+    for far in ["http://192.0.2.1:8000", "https://example.com", "http://127.0.0.1.example.com:8000", "http://127.0.0.1@example.com", ""] { check(at(far, file) == "http://127.0.0.1:8123", "không ra khỏi máy: \(far)") }
+    check(LocalAI.omlx(saved: nil, settings: Data(#"{"server":{"distributed_inference_enabled":true}}"#.utf8)).spread && !LocalAI.omlx(saved: nil, settings: Data(file.utf8)).spread, "biết khi oMLX chia model cho máy khác")
+
+    // What is sent: thinking off and the key for oMLX only.
+    let ra = try! a.chatRequest(talk, key: "k-123", system: ""), rb = try! b.chatRequest(talk, key: "k-123", system: ""), rc = try! b.chatRequest(talk, key: "", system: "")
+    check(body(ra)["reasoning_effort"] == nil && body(rb)["reasoning_effort"] as? String == "none" && body(rb)["model"] as? String == "same", "oMLX không nghĩ thành tiếng, Ollama giữ như cũ")
+    check(ra.value(forHTTPHeaderField: "authorization") == nil && rb.value(forHTTPHeaderField: "authorization") == "Bearer k-123" && rc.value(forHTTPHeaderField: "authorization") == nil, "khoá của oMLX không tới Ollama")
+    check(!b.ready(.locked) && !b.ready(.spread) && !b.ready(.off) && b.ready(.models(["same"])) && !b.needsKey && !b.canAct, "chỉ cho gõ khi oMLX trả lời được")
+    check(b.owns(name: "OMLX_API_KEY") && !b.owns(name: "OPENAI_API_KEY") && !b.owns(name: "OLLAMA_KEY"), "chỉ nhận khoá của oMLX")
+    check(BuddyRouter.route("dùng omlx", offline: false) == .use("omlx") && BuddyRouter.route("kết nối với oMLX", offline: false) == .use("omlx") && BuddyRouter.route("dùng ollama", offline: false) == .use("local"), "nói để chọn oMLX")
+}
+
+// The model used last was deleted, and Ollama is left with embedding models only.
+do {
+    let left = #"{"models":[{"name":"bge-m3:latest","capabilities":["embedding"],"details":{"family":"bert"}},{"name":"qwen3-embedding:0.6b","capabilities":["tools","thinking","embedding"],"details":{"family":"qwen3"}},{"name":"ranker","capabilities":["embedding"],"details":{"family":"qwen3"}}]}"#
+    check(LocalAI.models(in: Data(left.utf8)) == [], "Ollama chỉ còn model nhúng thì không có gì để trò chuyện")
+    let none = LocalAI.State.models([]), omlx = LocalAI.State.models(["gemma-chat", "qwen-code"]), saved = "gemma-chat:latest"
+    func line(_ s: String?, _ mine: LocalAI.State, _ other: LocalAI.State) -> String { let l = LocalAI.line(.ollama, saved: s, mine: mine, other: other); return "\(l.ok) \(l.text)" }
+    check(line(nil, none, .off) == "false Chưa có mô hình trò chuyện", "không có model là chuyện bình thường")
+    check(line(saved, none, omlx) == "false Không còn gemma-chat · oMLX đang có", "gợi ý đúng model bên oMLX")
+    check(line(saved, none, .off) == "false Không còn gemma-chat · chưa có mô hình trò chuyện" && line(saved, .models(["b"]), .off) == "true Không còn gemma-chat · chọn mô hình khác", "model đã lưu không còn thì nói rõ")
+    check(line(saved, .off, omlx) == "false Chưa chạy" && line(saved, .models([saved]), omlx) == "true Sẵn sàng · 1 mô hình", "app tắt thì không nói model đã mất")
+    check(LocalAI.start(saved: saved, have: ["b"], elsewhere: nil) == nil && LocalAI.start(saved: saved, have: [saved, "a"], elsewhere: nil) == saved, "model đã mất thì không tự chọn thay")
+    check(LocalAI.start(saved: nil, have: ["a", "gemma-chat"], elsewhere: saved) == "gemma-chat" && LocalAI.start(saved: nil, have: ["a", "b"], elsewhere: saved) == "a" && LocalAI.start(saved: nil, have: [], elsewhere: saved) == nil, "lần đầu dùng oMLX thì lấy model quen")
+    check(!LocalProvider(pick: "local:" + saved)!.ready(none) && ChatProviders.find("local:" + saved).pick == "local:" + saved, "không gửi tới model đã mất, cũng không đổi lựa chọn")
+    // The answer in use stays: nothing here touches it.
+    let mine = "cli:claude:claude-haiku-5-5"
+    check(ChatProviders.find(mine).pick == mine && ChatProviders.listed(here: [], omlx: ["gemma-chat"], chosen: mine).contains { $0.pick == mine }, "AI đang dùng giữ nguyên")
+}
+
+/// A pretend oMLX or Ollama on a spare port of this Mac. `answer` nil: it takes the request and never replies.
+final class FakeServer: @unchecked Sendable {
+    typealias Reply = (status: Int, headers: String, body: String)
+    private let listener: NWListener, queue = DispatchQueue(label: "fake"), answer: @Sendable (String) -> Reply?
+    private var asked: [String] = [], open: [NWConnection] = []
+    var requests: [String] { queue.sync { asked } }
+    var home: String { "http://127.0.0.1:\(listener.port!.rawValue)" }
+
+    init(_ answer: @escaping @Sendable (String) -> Reply?) async {
+        self.answer = answer
+        let p = NWParameters.tcp
+        p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try! NWListener(using: p)
+        listener.newConnectionHandler = { [self] c in open.append(c); c.start(queue: queue); read(c, Data()) }
+        await withCheckedContinuation { (go: CheckedContinuation<Void, Never>) in
+            listener.stateUpdateHandler = { [listener] s in
+                guard s == .ready else { return }
+                listener.stateUpdateHandler = nil
+                go.resume()
+            }
+            listener.start(queue: queue)
+        }
+    }
+    private func read(_ c: NWConnection, _ had: Data) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [self] d, _, done, error in
+            let all = had + (d ?? Data()), text = String(decoding: all, as: UTF8.self)
+            guard text.contains("\r\n\r\n") else { if !done && error == nil { read(c, all) }; return }
+            asked.append(text)
+            guard let r = answer(text) else { return }
+            let out = "HTTP/1.1 \(r.status) X\r\n\(r.headers)content-length: \(r.body.utf8.count)\r\nconnection: close\r\n\r\n\(r.body)"
+            c.send(content: Data(out.utf8), completion: .contentProcessed { _ in c.cancel() })
+        }
+    }
+    func stop() { queue.sync { listener.cancel(); open.forEach { $0.cancel() } } }
+}
+
+// Asking both, against pretend servers. Nothing here reaches the real Ollama or oMLX.
+do {
+    let mine = #"{"data":[{"id":"same","owned_by":"omlx","model_type":"llm"}]}"#
+    let locked = #"{"error":{"type":"authentication_error","message":"no"}}"#
+    let tags = await FakeServer { _ in (200, "", #"{"models":[{"name":"same"}]}"#) }
+    let good = await FakeServer { _ in (200, "", mine) }
+    let slow = await FakeServer { _ in nil }
+    let keyed = await FakeServer { $0.lowercased().contains("authorization: bearer k-right") ? (200, "", mine) : (401, "", locked) }
+    let stranger = await FakeServer { _ in (401, "", #"{"error":"who are you"}"#) }
+    let away = good.home
+    let moved = await FakeServer { _ in (302, "location: \(away)/v1/models\r\n", "") }
+    let gone = await FakeServer { _ in nil }
+    let closed = gone.home
+    gone.stop()
+    let ai = LocalAI(), oldOllama = LocalAI.ollamaHome, oldOMLX = LocalAI.omlxHome
+    func point(_ home: String, _ settings: String? = nil) { ai.omlxFacts = { (home, settings.map { Data($0.utf8) }) } }
+    func seconds(_ work: () async -> Void) async -> Double { let t = Date(); await work(); return Date().timeIntervalSince(t) }
+
+    // Both, only one, neither.
+    LocalAI.ollamaHome = tags.home; point(good.home)
+    await ai.checkAll()
+    check(ai.names(.ollama) == ["same"] && ai.names(.omlx) == ["same"], "cả hai cùng chạy")
+    point(closed); await ai.checkAll()
+    check(ai.names(.ollama) == ["same"] && ai.state(.omlx) == .off, "chỉ có Ollama")
+    LocalAI.ollamaHome = closed; point(good.home); await ai.checkAll()
+    check(ai.state(.ollama) == .off && ai.names(.omlx) == ["same"], "chỉ có oMLX")
+    point(closed); await ai.checkAll()
+    check(ai.state(.ollama) == .off && ai.state(.omlx) == .off, "không có app nào")
+
+    // One that hangs holds up nothing but itself.
+    LocalAI.ollamaHome = tags.home; point(slow.home)
+    let hung = Task { await ai.check(.omlx) }
+    let quick = await seconds { _ = await ai.check(.ollama) }
+    check(quick < 1 && ai.names(.ollama) == ["same"], "oMLX treo không làm chậm Ollama (\(quick) giây)")
+    let state = await hung.value
+    check(state == .off, "treo thì coi như tắt")
+    LocalAI.ollamaHome = slow.home
+    let both = await seconds { await ai.checkAll() }
+    check(both < 2.8, "cả hai treo thì chỉ chờ một lần (\(both) giây)")
+    LocalAI.ollamaHome = tags.home
+
+    // The key: only for oMLX, and only once it has asked.
+    var asked = 0
+    ai.omlxKey = { asked += 1; return "k-right" }
+    point(good.home); await ai.checkAll()
+    check(asked == 0 && (good.requests + tags.requests).allSatisfy { !$0.lowercased().contains("authorization") }, "không ai hỏi thì không đưa khoá")
+    point(stranger.home); await ai.checkAll()
+    check(ai.state(.omlx) == .off && asked == 0 && stranger.requests.count == 1, "máy chủ khác đòi khoá thì không đưa")
+    point(keyed.home); await ai.checkAll()
+    check(ai.names(.omlx) == ["same"] && asked == 1 && keyed.requests.count == 2 && !keyed.requests[0].contains("k-right"), "oMLX đòi thì đưa đúng khoá")
+    ai.omlxKey = { "k-wrong" }; await ai.checkAll()
+    check(ai.state(.omlx) == .locked, "khoá sai thì báo cần khoá")
+    ai.omlxKey = { nil }; await ai.checkAll()
+    check(ai.state(.omlx) == .locked, "chưa có khoá thì báo cần khoá")
+
+    // Never on to another address, and not when oMLX shares the work with other Macs.
+    let before = good.requests.count
+    point(moved.home); await ai.checkAll()
+    check(ai.state(.omlx) == .off && good.requests.count == before && moved.requests.count == 1, "không đi theo chuyển hướng")
+    point(good.home, #"{"server":{"distributed_inference_enabled":true}}"#); await ai.checkAll()
+    check(ai.state(.omlx) == .spread && good.requests.count == before, "chia cho máy khác thì không hỏi tới")
+
+    // Talking goes to the one that was chosen.
+    let o = try! LocalProvider(model: "same").chatRequest(talk, key: "", system: ""), m = try! LocalProvider(engine: .omlx, model: "same").chatRequest(talk, key: "", system: "")
+    check(o.url!.absoluteString == tags.home + "/v1/chat/completions" && m.url!.absoluteString == good.home + "/v1/chat/completions", "cùng tên model vẫn gửi đúng app")
+
+    LocalAI.ollamaHome = oldOllama; LocalAI.omlxHome = oldOMLX
+    for s in [tags, good, slow, keyed, stranger, moved] { s.stop() }
+}
+
 // MARK: What the buddy knows, and what it may change
 do {
     // Talk said to a model on this Mac never goes to a company, even after a restart.
@@ -859,7 +1019,7 @@ do {
     }
     check(q.verdict(.petted, calm) == .now(.face), "xoa đầu chỉ đổi nét mặt")
     for c in [BuddyCue.session, .memory, .port] { check(q.verdict(c, calm) == .now(.bubble), "Im lặng vẫn báo việc cần bạn: \(c)") }
-    for c in [BuddyCue.quota, .health, .rest, .clipboard, .macMood, .dayHat, .stroll, .perch] {
+    for c in [BuddyCue.quota, .health, .rest, .clipboard, .macMood, .dayHat, .holiday, .stroll, .perch] {
         check(q.verdict(c, calm) == .never, "Im lặng không gợi ý, không cử động thêm: \(c)")
     }
     check(b.verdict(.clipboard, calm) == .now(.badge), "Vừa phải: thứ vừa chép chỉ có dấu nhỏ, không lời")
@@ -1458,8 +1618,13 @@ do {
     // "Only when high": which numbers count as high, and how a row comes and goes.
     var r = BuddyReading(); r.cpu = 50; r.ram = 60
     check(InfoAlarm.items(r).isEmpty, "số bình thường: không dòng nào bật")
+    r.ram = 84.9
+    check(InfoAlarm.items(r).isEmpty && MacFacts.cards([.ram], r)[0].warn == nil, "RAM dưới 85% mà macOS thấy ổn thì không báo")
+    r.ram = 85
+    check(InfoAlarm.items(r) == [.ram] && MacFacts.cards([.ram], r)[0].warn == "Cao" && !InfoRow.rows([.ram], r, now: Date())[0].urgent, "RAM từ 85%: cần chú ý")
     r.ram = 95
-    check(InfoAlarm.items(r).isEmpty && MacFacts.cards([.ram], r)[0].warn == nil, "RAM 95% mà macOS thấy ổn thì không báo")
+    check(InfoAlarm.trouble(.ram, r)?.word == "Sắp đầy" && InfoRow.rows([.ram], r, now: Date())[0].urgent, "RAM từ 95%: nguy hiểm, dù macOS chưa báo")
+    r.ram = 70
     r.pressure = 4
     let full = InfoRow.rows([.ram], r, now: Date())[0]
     check(full.tone == .warn && full.urgent && full.trouble?.word == "Sắp đầy" && full.trouble?.advice.contains("Đóng") == true, "dòng báo động nói rõ chuyện gì và nên làm gì: \(full)")
@@ -1789,7 +1954,7 @@ do {
     // Feeds: RSS, Google's paper after the title, Tuổi Trẻ's dates, Atom.
     func rss(_ items: String) -> [Headline]? { FeedReader.read(Data("<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>Trang</title><link>https://t.vn</link>\(items)</channel></rss>".utf8), source: "Báo") }
     let g = rss("<item><title>Giá vàng tăng - Tuổi Trẻ</title><link>https://news.google.com/a?b=1&amp;c=2</link><guid isPermaLink=\"false\">g1</guid><pubDate>Tue, 22 Dec 2026 17:27:33 GMT</pubDate><source url=\"https://tuoitre.vn\">Tuổi Trẻ</source></item>")!
-    check(g == [Headline(id: "g1", title: "Giá vàng tăng", link: "https://news.google.com/a?b=1&c=2", source: "Tuổi Trẻ", at: 1_797_960_453)], "Google News: tách tên báo khỏi tiêu đề: \(g)")
+    check(g == [Headline(id: "g1", title: "Giá vàng tăng", link: "https://news.google.com/a?b=1&c=2", source: "Tuổi Trẻ", at: 1_797_960_453, site: "tuoitre.vn")], "Google News: tách tên báo khỏi tiêu đề: \(g)")
     let tt = rss("<item><title><![CDATA[&quot;Tin&quot; <b>đậm</b> &#8211; A &amp; B]]></title><link><![CDATA[https://tuoitre.vn/x.htm]]></link><pubDate>12/22/2026 10:29:00 PM</pubDate></item>")!
     check(tt.first?.title == "\"Tin\" đậm – A & B" && tt.first?.source == "Báo" && tt.first?.id == "https://tuoitre.vn/x.htm" && tt.first?.at == 1_797_953_340, "Tuổi Trẻ: CDATA, ký tự mã hoá, ngày giờ Việt Nam: \(tt)")
     let atom = FeedReader.read(Data(#"<feed xmlns="http://www.w3.org/2005/Atom"><title>R</title><entry><id>t1</id><updated>2026-12-17T17:28:10Z</updated><link rel="self" href="https://x/self"/><link rel="alternate" href="https://github.com/a/b/releases/tag/1"/><title>1.0</title><author><name>me</name></author><content type="html">&lt;h3&gt;x</content></entry></feed>"#.utf8))
@@ -1844,10 +2009,77 @@ do {
     check(pic("<enclosure type=\"image/jpeg\" url=\"https://i.vn/a.jpg?w=1&amp;h=2\"/>") == "https://i.vn/a.jpg?w=1&h=2" && pic("<enclosure type=\"audio/mpeg\" url=\"https://i.vn/a.mp3\"/>") == nil, "ảnh đính kèm")
     check(pic("<media:content width=\"140\" url=\"https://i.vn/s\"/><media:content width=\"700\" url=\"https://i.vn/l\"/><media:content width=\"460\" url=\"https://i.vn/m\"/>") == "https://i.vn/l", "lấy ảnh rộng nhất")
     check(pic("<description><![CDATA[<a href=\"x\"><img src=\"http://i.vn/a.jpg\"></a>chữ]]></description>") == "https://i.vn/a.jpg" && pic("<description>&lt;img src='https://i.vn/b.webp' width='80'&gt;</description>") == "https://i.vn/b.webp" && pic("<description>chữ</description>") == nil, "ảnh trong phần tóm tắt, luôn https")
-    check(pic("<media:thumbnail width=\"240\" url=\"https://ichef.bbci.co.uk/ace/standard/240/x.jpg\"/>") == "https://ichef.bbci.co.uk/ace/standard/640/x.jpg" && pic("<enclosure type=\"image/png\" url=\"file:///etc/passwd\"/>") == nil, "ảnh BBC cỡ lớn; chỉ nhận link web")
+    check(pic("<media:thumbnail width=\"240\" url=\"https://ichef.bbci.co.uk/ace/standard/240/x.jpg\"/>") == "https://ichef.bbci.co.uk/ace/standard/240/x.jpg" && pic("<enclosure type=\"image/png\" url=\"file:///etc/passwd\"/>") == nil, "giữ địa chỉ ảnh như báo đưa; chỉ nhận link web")
     let day = Headline.date("Wed, 23 Dec 2026 19:10:00 +0700")
     check(day != nil && Headline.date("Wed, 23 Dec 26 19:10:00 +0700") == day && Headline.date("Wed, 23 Dec 2026 19:10:00 +07") == day, "ngày của Thanh Niên và VTV")
     check((try? JSONDecoder().decode(Headline.self, from: Data(#"{"id":"1","title":"t","link":"l","source":"s"}"#.utf8)))?.image == nil, "tin lưu từ bản cũ vẫn đọc được")
+
+    // Where to ask for a picture of the size it is drawn in; the feed's own address is always there to fall back on.
+    for (u, small, large) in [
+        ("https://cdn2.tuoitre.vn/thumb_w/1200/471584752817336320/2026/12/24/a-1.png", "https://cdn2.tuoitre.vn/zoom/160_120/471584752817336320/2026/12/24/a-1.png", "https://cdn2.tuoitre.vn/zoom/720_296/471584752817336320/2026/12/24/a-1.png"),
+        ("https://cdn-images.vtv.vn/zoom/600_315/66349b6076cb4dee98746cf1/2026/12/24/a.png", "https://cdn-images.vtv.vn/zoom/160_120/66349b6076cb4dee98746cf1/2026/12/24/a.png", "https://cdn-images.vtv.vn/zoom/720_296/66349b6076cb4dee98746cf1/2026/12/24/a.png"),
+        ("https://genk.mediacdn.vn/zoom/700_438/139269124445442048/a%20b.jpg", "https://genk.mediacdn.vn/zoom/160_120/139269124445442048/a%20b.jpg", "https://genk.mediacdn.vn/zoom/720_296/139269124445442048/a%20b.jpg"),
+        ("https://ichef.bbci.co.uk/ace/ws/240/cpsprodpb/x.jpg", "https://ichef.bbci.co.uk/ace/ws/240/cpsprodpb/x.jpg", "https://ichef.bbci.co.uk/ace/ws/640/cpsprodpb/x.jpg"),
+        ("https://platform.theverge.com/a.jpg?quality=90&crop=0,0,100,100", "https://platform.theverge.com/a.jpg?quality=90&crop=0,0,100,100&w=160", "https://platform.theverge.com/a.jpg?quality=90&crop=0,0,100,100&w=720"),
+    ] {
+        check(PictureSize.small.tries(u) == (small == u ? [u] : [small, u]) && PictureSize.large.tries(u) == [large, u], "xin ảnh đúng cỡ, có đường lui: \(PictureSize.small.tries(u)) \(PictureSize.large.tries(u))")
+    }
+    for u in ["https://i1-vnexpress.vnecdn.net/a.png?w=1200&h=0&s=ZEPq", "https://cdnphoto.dantri.com.vn/YMTC=/a.jpg", "https://tuoitre.vn.evil.com/thumb_w/1200/471584752817336320/a.png", "https://nottuoitre.vn/thumb_w/1200/471584752817336320/a.png", "https://cdn2.tuoitre.vn/2026/a.png", ""] {
+        check(PictureSize.small.tries(u) == [u], "địa chỉ có chữ ký hay lạ thì để nguyên: \(u)")
+    }
+
+    // Whose story it is: never nobody.
+    func from(_ name: String, _ site: String? = nil) -> Headline { Headline(id: "1", title: "t", link: "https://news.google.com/a", source: name, at: nil, site: site) }
+    check(NewsSource.of(from("Báo Dân trí", "dantri.com.vn"), in: papers).id == "dantri" && NewsSource.of(from("Tin tức 24h", "www.24h.com.vn"), in: papers).id == "24h" && NewsSource.of(from("Kenh14.vn", "kenh14.vn"), in: papers).id == "kenh14", "báo quen, dù Google ghi tên khác")
+    let far = NewsSource.of(from("Báo Lâm Đồng", "www.baolamdong.vn"), in: papers)
+    check(far.logo == "https://www.google.com/s2/favicons?domain=baolamdong.vn&sz=64" && far.letter == "L" && far.id == "site baolamdong.vn", "báo lạ có icon theo tên miền, chưa tải được thì chữ L")
+    check(NewsSource.of(from("Báo lạ", "evil24h.com.vn"), in: papers).id != "24h" && NewsSource.of(from("Laodong.vn"), in: papers).letter == "L" && NewsSource.of(from(""), in: papers).letter == "", "không nhận nhầm tên miền; tin cũ không có tên miền vẫn có chữ")
+    check(papers.allSatisfy { !$0.letter.isEmpty }, "báo nào cũng có chữ thay logo")
+    check(NewsSource.forPictures(papers.filter { ["google", "genk"].contains($0.id) }).map(\.id) == ["genk", "vnexpress", "tuoitre", "thanhnien"] && NewsSource.forPictures(papers).count == 4, "tối đa bốn báo để lấy ảnh, báo đã chọn đứng trước")
+
+    // Pictures for a word followed: Google gives none, the papers' own feeds do.
+    func p(_ id: String, _ at: Double, _ title: String, image: String? = "https://i.vn/a.jpg") -> Headline { Headline(id: id, title: title, link: "https://bao.vn/" + id, source: "Báo", at: at, image: image) }
+    let both = Follow.joined([h("g1", now - 50, "Giá vàng tăng mạnh"), h("g2", now - 60, "Vàng nhẫn đứng giá")],
+                             papers: [p("p1", now - 40, "Giá vàng tăng mạnh"), p("p2", now - 30, "Dự báo giá vàng tuần tới"), p("p3", now - 30, "Đội tuyển thắng"), p("p4", now - 90_000, "Giá vàng hôm kia"), p("p5", now - 30, "Giá vàng không ảnh", image: nil)], word: "giá vàng", now: now)
+    check(both.map(\.id) == ["g1", "g2", "p2"] && both[0].image != nil && both[0].link == "https://bao.vn/p1" && both[1].image == nil, "cùng bài thì mượn ảnh và link thẳng; thêm bài có từ đó trong ngày: \(both.map(\.id))")
+    var pw = Follow.target("giá vàng", now: now)!
+    pw.take([p("p1", now - 40, "Giá vàng tăng mạnh")], now: now)
+    pw.take([h("g1", now + 50, "Giá vàng tăng mạnh"), h("g9", now + 60, "Giá vàng tăng mạnh")], now: now + 3600)
+    check(pw.fresh.isEmpty && pw.latest.map(\.id) == ["p1"] && pw.latest[0].image != nil, "một bài hai mã thì không báo mới lần nữa, ảnh còn nguyên: \(pw.latest.map(\.id)) \(pw.fresh)")
+    pw.take((0..<30).map { h("n\($0)", now + 100 + Double($0), "Tin \($0)") }, now: now + 7200)
+    check(pw.latest.count == Follow.kept && pw.latest.last?.id == "p1" && pw.pictures.count == 1 && pw.page([], count: 5).all.prefix(6).map(\.id) == ["n29", "n28", "n27", "n26", "n25", "p1"] && pw.page([], count: 5).first == 6, "tin dồn dập vẫn chừa chỗ cho bài có ảnh: \(pw.latest.map(\.id))")
+    var release = Follow.target("example/app", now: now)!
+    release.take([p("v1", now, "v1.0")], now: now)
+    check(release.pictures.isEmpty && release.source.logo == "https://github.com/example.png?size=88" && NewsSource.of(release.latest[0], in: papers, follow: release).name == "example", "dự án GitHub dùng ảnh của chủ dự án, không lấy ảnh trong ghi chú")
+    check(Follow.target("https://blog.vn/feed.xml", now: now)?.source.logo == "https://blog.vn/favicon.ico", "nguồn tin dùng logo của trang")
+
+    // More of a list: nothing already shown moves, nothing is lost, everything new is there from the start.
+    let short_ = pw.page([], count: 5), long = pw.page(["n15"], count: 5)
+    check(Set(short_.all.map(\.id)) == Set(pw.latest.map(\.id)) && short_.all.count == Follow.kept && long.first == 16, "xem thêm là thấy hết, tin mới không bị giấu: \(short_.all.count) \(long.first)")
+    let many = (0..<200).map { h("m\($0)", now - Double($0), "Chuyện số \($0)") }
+    let whole = NewsChoice(sources: [papers[0]]).put([(NewsChoice.Job(topic: 0, source: "vnexpress", url: "x"), many)], now: now, most: NewsChoice.most)
+    check(whole.count == NewsChoice.most && Array(whole.prefix(6)) == NewsChoice(sources: [papers[0]]).put([(NewsChoice.Job(topic: 0, source: "vnexpress", url: "x"), many)], now: now, most: 6), "giữ \(NewsChoice.most) tin của một lần đọc, thứ tự đầu danh sách như cũ")
+    check(NewsChoice.counts.contains(NewsChoice.usualCount) && NewsChoice.counts.max()! <= NewsChoice.most, "số tin hiện sẵn")
+
+    // The same story told by two papers; stories that only sound alike stay.
+    func stories(_ a: String, _ b: String) -> Int { NewsSource.mix([[h("a", now, a)], [h("b", now, b)]], most: 9).count }
+    check(stories("Trung Quốc ghi nhận 3 ca mắc MERS-CoV, Bộ Y tế khuyến cáo gì?", "Bộ Y tế khuyến cáo phòng bệnh MERS-CoV sau khi Trung Quốc ghi nhận 3 ca mắc") == 1 && stories("Mỹ, Trung Quốc gia hạn đình chiến thương mại thêm 6 tháng", "Mỹ - Trung gia hạn thỏa thuận ngừng chiến thương mại thêm 6 tháng") == 1, "cùng một chuyện, hai báo thì hiện một lần")
+    check(stories("Giá xăng dầu hôm nay 24.12.2026: Dầu thế giới đảo chiều giảm, trong nước thế nào?", "Giá USD hôm nay 24.12.2026: Trong nước giảm, thế giới đi lên") == 2 && stories("Giá vàng tăng", "Giá vàng giảm") == 2, "chuyện khác nhau thì giữ cả hai")
+
+    // The pictures kept on disk: never more than the limit, those not looked at for longest go first, old ones are not used.
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("shelf-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let shelf = PictureShelf("p", most: 1000, days: 14, renew: true, counted: true, in: root), t = Date()
+    for i in 0..<6 { await shelf.write("k\(i)", Data(count: 200)); _ = await shelf.read("k\(i)", now: t.addingTimeInterval(Double(i) - 100)) }
+    _ = await shelf.read("k0", now: t)
+    await shelf.trim(now: t)
+    let left = await [shelf.read("k0", now: t), shelf.read("k1", now: t), shelf.read("k5", now: t)].map { $0 != nil }
+    check(left == [true, false, true], "đầy thì bỏ ảnh lâu không xem nhất: \(left)")
+    await shelf.write("big", Data(count: 300))
+    let big = await shelf.read("big"), expired = await shelf.read("k5", now: t.addingTimeInterval(15 * 86400))
+    check(big == nil && expired == nil, "ảnh quá lớn không giữ; quá hạn thì tải lại")
+    await shelf.clear()
+    check(!FileManager.default.fileExists(atPath: root.appendingPathComponent("p").path), "tắt cả Tin và Theo dõi thì xoá ảnh đã giữ")
 
     // Following: the first reading is silent, old stories that surface are not news.
     var f = Follow.target("giá vàng", now: now)!
@@ -1894,7 +2126,6 @@ do {
     check(Follow.named("GIA VANG", in: [r, f]) == 1 && Follow.named(r.url, in: [f, r]) == 1 && Follow.named("???", in: [f, r]) == nil && Follow.named("khác", in: [f]) == nil, "tìm mục theo tên hoặc địa chỉ")
     var calm = f; calm.fresh = []; calm.name = "bóng đá"
     check(Follow.line([]) == "Chưa theo dõi gì" && Follow.line([calm]) == "Chưa có gì mới" && Follow.line([calm, f]) == "giá vàng có tin mới" && Follow.line([f, r]) == "2 mục có tin mới", "mục theo dõi trong một dòng")
-    check(Follow.tops([calm, f, r], most: 2).allSatisfy { !$0.follow.fresh.isEmpty && $0.follow.fresh.contains($0.top.id) } && Follow.tops([calm, f, r], most: 9).last?.follow.name == "bóng đá" && Follow.tops([Follow.target("x", now: now)!], most: 4).isEmpty, "mỗi mục một tin, mục có tin mới đứng trước")
     check(Follow.unread([f, r]) == "3 mới" && Follow.unread([]) == nil && Follow.unread([Follow.target("x", now: now)!]) == nil, "đếm tin chưa xem")
     check(Follow.card([f], now: now).tags.isEmpty && !Follow.card([f], now: now).rows[0].detail.contains("giá vàng"), "một mục thì khỏi nhắc lại tên")
     check(OutsideAsk.command(.weather, "/weather Huế") == .weather("Huế") && OutsideAsk.command(.follow, "/follow stop giá vàng") == .unfollow("giá vàng") && OutsideAsk.command(.follow, "/unfollow a/b") == .unfollow("a/b") && OutsideAsk.command(.follow, "/follow") == .following && OutsideAsk.command(.follow, "/follow bitcoin") == .follow("bitcoin"), "các lệnh")
@@ -1907,6 +2138,206 @@ do {
     check(gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 60, typing: true)) == nil && gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 3600))?.cue == .rain, "đang gõ thì đợi, một giờ sau vẫn nói")
     gate.post(.follow, title: "Tin", detail: "", now: now + 3600)
     check(gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 3700)) == nil && gate.next(BuddyFacts(), wants: [], BuddyMoment(now: now + 4300))?.cue == .follow, "cách lời trước mười phút")
+}
+
+// MARK: Holiday scenes
+
+do {
+    let g = HolidaySeason.calendar
+    func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date { g.date(from: DateComponents(year: y, month: m, day: d, hour: h))! }
+
+    // The days.
+    check(HolidaySeason.on(day(2026, 12, 19, 23)) == nil && HolidaySeason.on(day(2026, 12, 20, 0)) == .christmas && HolidaySeason.on(day(2026, 12, 26, 23)) == .christmas && HolidaySeason.on(day(2026, 12, 27, 0)) == nil, "cảnh Giáng sinh: 20 đến 26 tháng 12, giờ Việt Nam")
+    check(BuddyDay.on(day(2026, 12, 23)) == nil && BuddyDay.on(day(2026, 12, 24)) == .christmas && BuddyDay.on(day(2026, 12, 26)) == nil, "mũ vẫn chỉ 24 và 25")
+    check(HolidaySeason.on(day(2027, 1, 1)) == .newYear && HolidaySeason.on(day(2027, 1, 2)) == nil && HolidaySeason.on(day(2026, 7, 15)) == nil, "ngày thường không có cảnh")
+    check(HolidaySeason.scenes(.christmas).first == .gift, "Giáng sinh mở quà trước")
+    check(HolidaySeason.year(day(2026, 12, 24)) == 2027 && HolidaySeason.year(day(2026, 12, 31, 23)) == 2027 && HolidaySeason.year(day(2027, 1, 1, 0)) == 2027 && HolidaySeason.year(day(2027, 3, 1)) == 2027, "đếm ngược tới đúng năm")
+    var eve = HolidayPlan(); _ = eve.due(nil, day: 1, hour: 23, now: 0, pick: 1)
+    check(eve.due(.newYear, day: 2, hour: 0, now: 3600, pick: 1) == .countdown, "giao thừa đang mở máy: đếm ngược ngay lúc không giờ")
+    var morning = HolidayPlan(); check(morning.due(.newYear, day: 2, hour: 8, now: 3600, pick: 1) == nil, "sáng mùng 1 tháng 1: đợi vài phút như ngày khác")
+    for side in [1.0, -1] as [CGFloat] {
+        let f = HolidayShow.frame(.countdown, 7, room: HolidayRoom(side: side, top: 0), look: BuddyLook(), gift: 2027)
+        let read = f.sprites.compactMap { s -> (CGFloat, Int)? in if case .digit(let d) = s.art { (s.x, d) } else { nil } }.sorted { $0.0 < $1.0 }.map(\.1)
+        check(read == [2, 0, 2, 7], "số năm đọc từ trái sang phải ở cả hai bên: \(read)")
+    }
+    check(HolidayScene.allCases.allSatisfy { !$0.name.isEmpty && (6...12).contains($0.length) && $0.still < $0.length }, "mỗi cảnh có tên, dài 6 đến 12 giây")
+
+    // Tết: three days from the first of the first month, peach and apricot in turn.
+    check(HolidaySeason.on(day(2027, 2, 5)) == nil && [6, 7, 8].allSatisfy { HolidaySeason.on(day(2027, 2, $0)) == .tet } && HolidaySeason.on(day(2027, 2, 9)) == nil, "Tết 2027: 6 đến 8 tháng 2")
+    check(HolidaySeason.scenes(.tet) == [.spring], "Tết có cành hoa và lì xì")
+    func flowers(_ gift: Int) -> Set<HolidayArt> { Set(HolidayShow.frame(.spring, 6.4, room: HolidayRoom(), look: BuddyLook(), gift: gift).sprites.map(\.art).filter { if case .blossom = $0 { true } else { false } }) }
+    check(flowers(0) == [.blossom(0)] && flowers(1) == [.blossom(1)] && flowers(2) == [.blossom(0)], "đào rồi mai, thay phiên")
+
+    // Mid-Autumn: the full moon of the eighth month.
+    check(HolidaySeason.on(day(2027, 9, 15)) == .midAutumn && HolidaySeason.on(day(2027, 9, 14)) == nil && HolidaySeason.on(day(2027, 9, 16)) == nil && HolidaySeason.scenes(.midAutumn) == [.moon], "Trung thu 2027: 15 tháng 9")
+    check(BuddyDay.allCases.allSatisfy { !HolidaySeason.scenes($0).isEmpty } && Set(BuddyDay.allCases.flatMap(HolidaySeason.scenes)) == Set(HolidayScene.allCases), "ngày lễ nào cũng có cảnh, cảnh nào cũng có ngày")
+
+    // The rhythm: a whole day with nothing in the way, looked at every half minute.
+    for pick in [0.0, 1.0] {
+        var p = HolidayPlan(), at: [Double] = [], played: [HolidayScene] = []
+        let start = 7 * 3600.0
+        for t in stride(from: start, to: 86_400, by: 30) {
+            if let s = p.due(.christmas, day: 1, hour: Int(t / 3600), now: t, pick: pick) { p.played(s, now: t, pick: pick); at.append(t); played.append(s) }
+        }
+        check(at.count == HolidayPlan.most && at[0] - start >= 120 && at[0] - start <= 330, "cảnh đầu vài phút sau khi dậy, cả ngày tối đa 4: \(at)")
+        check(zip(at, at.dropFirst()).allSatisfy { $1 - $0 >= 7200 } && at.last! < 23 * 3600, "hai cảnh cách nhau ít nhất hai giờ, không diễn khuya")
+        check(played.starts(with: [.gift, .snow, .gift]), "hai cảnh thay phiên")
+        check(p.due(.christmas, day: 2, hour: 8, now: 90_000, pick: 0) == nil && p.shown == 0 && p.due(.christmas, day: 2, hour: 8, now: 90_120, pick: 0) == .gift, "hôm sau đếm lại từ đầu")
+    }
+    var p = HolidayPlan()
+    check(p.due(nil, day: 1, hour: 12, now: 0, pick: 0) == nil && p == HolidayPlan(), "ngày thường: không đếm gì")
+    check(p.due(.christmas, day: 1, hour: 3, now: 0, pick: 0) == nil, "ba giờ sáng không diễn")
+    _ = p.due(.christmas, day: 1, hour: 12, now: 0, pick: 0)
+    // Blocked for hours, it plays once, not once for each it missed.
+    check(p.due(.christmas, day: 1, hour: 17, now: 18_000, pick: 0) == .gift, "bị chặn lâu thì vẫn chờ")
+    p.played(.gift, now: 18_000, pick: 0)
+    check(p.due(.christmas, day: 1, hour: 17, now: 18_030, pick: 0) == nil, "không diễn bù dồn dập")
+    var back = try! JSONDecoder().decode(HolidayPlan.self, from: JSONEncoder().encode(p))
+    check(back == p, "nhịp giữ qua lần mở lại")
+    back.started(now: 26_000)
+    check(back.due(.christmas, day: 1, hour: 18, now: 26_030, pick: 0) == nil && back.due(.christmas, day: 1, hour: 18, now: 26_060, pick: 0) != nil, "vừa mở app thì đợi một phút")
+    check((0..<5).map { _ in p.unwrap() } == [0, 1, 2, 3, 4] && Set((0..<5).map { HolidayArt.present($0, BuddyLook()) }).count == 5, "năm món quà, hết năm món mới lặp")
+
+    // The guards.
+    let calm = BuddyMoment(now: 1000), b = BuddyManners(level: .balanced)
+    check(b.verdict(.holiday, calm) == .now(.face), "Vừa phải thì diễn")
+    for (what, set) in [("trình chiếu", { $0.presenting = true }), ("vắng mặt", { $0.away = true }), ("đang gõ", { $0.typing = true }), ("đang bận", { $0.busy = true })] as [(String, (inout BuddyMoment) -> Void)] {
+        var m = calm; set(&m); check(b.verdict(.holiday, m) == .later, "\(what): không diễn")
+    }
+    var hush = b; hush.snooze(until: 2000); var focus = b; focus.focus(until: 2000)
+    check(hush.verdict(.holiday, calm) == .later && focus.verdict(.holiday, calm) == .later, "im lặng hay tập trung: không diễn")
+    var still = calm; still.reduceMotion = true
+    check(b.verdict(.holiday, still) == .now(.face), "Giảm chuyển động: vẫn có, là một hình đứng yên")
+
+    // The pointer resting on it.
+    typealias V = HolidayVisit
+    /// Feeds a path at 30 steps a second; `path` gives the pointer and whether it is over the buddy. What happened, and when.
+    func visit(_ seconds: Double, _ v: inout V, from t0: Double = 0, ready: @escaping (Double) -> Bool = { _ in true }, _ path: (Double) -> (CGPoint, Bool)) -> [(V.Step, Double)] {
+        var out: [(V.Step, Double)] = [], was: CGPoint?
+        for i in 0..<Int(seconds * 30) {
+            let t = t0 + Double(i) / 30, (p, on) = path(t)
+            if p != was { v.move(p, inside: on, at: t); was = p }
+            let s = v.step(t) { ready(t) }
+            if s != .none { out.append((s, t)) }
+        }
+        return out
+    }
+    let off = CGPoint(x: 0, y: 0), on = CGPoint(x: 100, y: 50)
+    var v = V(); var r = visit(20, &v) { $0 < 1 ? (off, false) : (on, true) }
+    check(r.map(\.0) == [.hint, .play] && abs(r[0].1 - 1.5) < 0.1 && abs(r[1].1 - 2.2) < 0.1, "để yên chuột: gợi ý sau nửa giây, diễn sau 1,2 giây, chỉ một lần: \(r)")
+    r = visit(5, &v, from: 20) { $0 < 21 ? (off, false) : (on, true) }
+    check(r.map(\.0) == [.hint, .play], "rời ra rồi trỏ lại thì diễn tiếp")
+    v = V(); r = visit(5, &v) { t in (CGPoint(x: t * 300, y: 50), (300...460).contains(t * 300)) }
+    check(r.isEmpty, "lướt ngang thì không")
+    v = V(); r = visit(5, &v) { t in t < 0.5 ? (off, false) : (CGPoint(x: 100 + 30 * sin(t * 6), y: 50), true) }
+    check(!r.contains { $0.0 == .play }, "xoa đầu qua lại thì không")
+    v = V(); r = visit(5, &v) { t in t < 0.5 ? (off, false) : (CGPoint(x: 100 + (Int(t * 10) % 2 == 0 ? 0 : 2), y: 50), true) }
+    check(r.map(\.0) == [.hint, .play], "tay run nhẹ vẫn là để yên")
+    v = V(); r = visit(10, &v) { _ in (on, true) }
+    check(r.isEmpty, "chuột nằm sẵn ở đó từ trước thì không")
+    v = V(); r = visit(2, &v) { $0 < 0.5 ? (off, false) : (on, true) }; v = V(); _ = visit(1.4, &v) { $0 < 0.5 ? (off, false) : (on, true) }
+    check(v.hinting, "đang gợi ý"); v.spend()
+    check(!v.hinting && visit(5, &v, from: 1.4) { _ in (on, true) }.isEmpty, "bấm hay vuốt thì lượt này thôi")
+    v = V(); _ = visit(1.4, &v) { $0 < 0.5 ? (off, false) : (on, true) }; v.move(off, inside: false, at: 1.5)
+    check(!v.hinting, "rời ra giữa chừng: thôi gợi ý")
+    var askedAt = 0
+    v = V(); r = visit(60, &v, ready: { _ in askedAt += 1; return false }) { $0 < 0.5 ? (off, false) : (on, true) }
+    check(r.isEmpty && askedAt > 3 && askedAt < 20, "bị chặn thì chỉ hỏi lại vài lần rồi thôi: \(askedAt)")
+    v = V(); r = visit(60, &v, ready: { $0 > 30 }) { $0 < 0.5 ? (off, false) : (on, true) }
+    check(r.isEmpty, "chuột bỏ quên trong lúc gõ: gõ xong cũng không diễn")
+    v = V(); r = visit(5, &v, ready: { $0 > 2 }) { $0 < 0.5 ? (off, false) : (on, true) }
+    check(r.map(\.0) == [.hint, .play], "vừa gõ xong thì đợi một chút rồi diễn")
+    v = V(); r = visit(5, &v, ready: { $0 < 1.2 }) { $0 < 0.5 ? (off, false) : (on, true) }
+    check(!r.contains { $0.0 == .play }, "bị chặn giữa lúc gợi ý thì không diễn")
+    var idle = V(), called = 0; for i in 0..<3000 { _ = idle.step(Double(i) / 30) { called += 1; return true } }
+    check(called == 0, "chuột ở nơi khác: không hỏi gì cả")
+
+    // Pointed at, the scenes take turns, do not count, and hold back the next one that comes by itself.
+    var h = HolidayPlan(); _ = h.due(.christmas, day: 1, hour: 9, now: 0, pick: 0)
+    var seen: [HolidayScene] = []
+    for i in 0..<4 { let s = h.turn(.christmas)!; seen.append(s); h.asked(s, now: Double(i) * 20) }
+    check(seen == [.gift, .snow, .gift, .snow] && h.shown == 0, "trỏ nhiều lần: cảnh thay phiên, không tính vào bốn lần")
+    check(h.due(.christmas, day: 1, hour: 9, now: 1000, pick: 0) == nil && h.due(.christmas, day: 1, hour: 10, now: 1900, pick: 0) == .gift, "vừa trỏ xem xong thì nửa giờ sau mới tự diễn")
+    check(BuddyDay.allCases.allSatisfy { HolidayPlan().turn($0) != nil }, "ngày lễ nào trỏ vào cũng có cảnh")
+
+    // Asked for by a greeting: the whole message, with marks or without, on any day.
+    func said(_ s: String, _ d: BuddyDay? = nil) -> BuddyRoute? { BuddyRouter.route(s, offline: false, day: d) }
+    for (scene, words) in [
+        (.gift, ["Giáng sinh vui vẻ!", "giang sinh vui ve", "Chúc bạn Giáng sinh an lành nhé", "Merry Christmas 🎄", "mở quà", "mo qua di", "Buddy ơi, mở quà nào", "chúc mừng giáng sinh 2026"]),
+        (.snow, ["let it snow", "trang tri cay thong"]),
+        (.countdown, ["Chúc mừng năm mới", "chuc mung nam moi", "Happy New Year 2027!", "chúc cả nhà năm mới vui vẻ"]),
+        (.spring, ["Chúc mừng Tết", "chuc tet", "lì xì", "li xi di", "lì xì cho mình nhé", "happy lunar new year"]),
+        (.moon, ["Trung thu vui vẻ", "trung thu vui ve nha", "phá cỗ", "pha co nao", "Happy Mid-Autumn!"]),
+    ] as [(HolidayScene, [String])] { for w in words {
+        check(said(w) == .scene(scene) && BuddyRouter.route(w, offline: true, day: nil) == .scene(scene), "lời chúc gọi cảnh \(scene): \(w)")
+        check(OutsideAsk.read(w) == nil && !BuddyRouter.looksLikeKey(w), "không bị nhầm việc khác: \(w)")
+    } }
+    check(said("Chúc mừng năm mới", .tet) == .scene(.spring) && said("happy new year", .tet) == .scene(.spring) && said("giáng sinh vui vẻ", .tet) == .scene(.gift), "trong ba ngày Tết, năm mới là Tết")
+    for w in ["giáng sinh nên tặng quà gì cho bạn", "viết lời chúc giáng sinh vui vẻ cho sếp", "chúc mừng năm mới tiếng Nhật là gì", "mở quà?", "mờ quá", "tuyệt rồi", "lì xì bao nhiêu là vừa", "tết này đi đâu", "giáng sinh", "tết",
+              "Merry Christmas in French", "write a happy new year email", "how do I open the present file", "chúc bạn", "chúc", "trung thu là ngày nào", "", "nhé", "2027"] {
+        if case .scene? = said(w) { check(false, "câu dài hơn lời chúc vẫn tới AI: \(w)") } else { check(true, w) }
+    }
+    check(HolidayScene.allCases.allSatisfy { HolidayWords.named(HolidayWords.command($0)) == $0 } && HolidayWords.named("Trung thu") == .moon && HolidayWords.named("new year") == .countdown && HolidayWords.named("") == nil && HolidayWords.named("abc") == nil, "/scene kèm tên")
+    check(said("/scene tet") == .command(.scene) && said("/holiday") == .command(.scene) && OfflineAnswer.sceneCard.rows.count == HolidayScene.allCases.count, "/scene: có trong danh sách lệnh, thẻ có đủ cảnh")
+    check(OfflineAnswer.sceneCard.rows.allSatisfy { r in r.say.flatMap { $0.split(separator: " ").last }.flatMap { HolidayWords.named(String($0)) } != nil && !r.detail.isEmpty }, "dòng nào trong thẻ cũng bấm được")
+    check(HolidayScene.allCases.allSatisfy { NSImage(systemSymbolName: $0.icon, accessibilityDescription: nil) != nil }, "biểu tượng nào cũng có thật")
+
+    // Beside the open chat: neither covers the other, wherever the buddy stands and whatever its size.
+    let desk = CGRect(x: 0, y: 0, width: 1440, height: 875), chatSize = CGSize(width: 420, height: 600)
+    var moved = 0, stayed = 0
+    for size in BuddySize.allCases { for x in stride(from: 0.0, through: desk.maxX - size.window.width, by: 37) { for y in [0.0, 12, 500, desk.maxY - size.window.height] {
+        let me = CGRect(origin: CGPoint(x: x, y: y), size: size.window), at = CGRect(origin: BesidePlace.chat(chatSize, buddy: me, strip: nil, area: desk), size: chatSize)
+        guard let b = HolidayRoom.beside(at, buddy: me, area: desk, zoom: size.zoom, spot: { BesidePlace.chat(chatSize, buddy: $0, strip: nil, area: desk) }) else { check(false, "\(size) ở \(x), \(y): màn hình rộng thì luôn đủ chỗ"); continue }
+        b.chat == at.origin ? (stayed += 1) : (moved += 1)
+        let g = b.room.ground(me, zoom: size.zoom)
+        // What the scene draws past the buddy's own window.
+        let past = CGRect(x: b.room.side > 0 ? me.maxX : g.minX, y: g.minY, width: g.width - me.width, height: g.height)
+        check(!past.intersects(CGRect(origin: b.chat, size: chatSize)) && desk.contains(CGRect(origin: b.chat, size: chatSize)) && g.minX >= 0 && g.maxX <= desk.maxX, "\(size) ở \(x), \(y): cảnh và khung chat không che nhau")
+    } } }
+    check(moved > 0 && stayed > moved, "khung chat thường đứng yên, sát mép mới nhích: \(stayed), \(moved)")
+    let tight = CGRect(x: 0, y: 0, width: 600, height: 700), corner = CGRect(x: 430, y: 0, width: 164, height: 168)
+    check(HolidayRoom.beside(CGRect(x: 10, y: 12, width: 420, height: 600), buddy: corner, area: tight, zoom: 1, spot: { BesidePlace.chat(chatSize, buddy: $0, strip: nil, area: tight) }) == nil, "màn hình chật: khung chat phải cất đi")
+
+    // The side: with room, away from the strip, else toward the middle.
+    let area = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    for size in BuddySize.allCases {
+        let w = size.window, z = size.zoom
+        for x in [0, 300, area.maxX - w.width - 24, area.maxX - w.width] { for y in [0, 400, area.maxY - w.height] {
+            let at = CGRect(origin: CGPoint(x: x, y: y), size: w), r = HolidayRoom.around(at, area: area, avoid: nil, zoom: z)
+            let edge = r.side > 0 ? at.minX + BuddyArt.place(CGPoint(x: 200 + HolidayRoom.reach, y: 0)).x * z : at.minX + BuddyArt.place(CGPoint(x: -HolidayRoom.reach, y: 0)).x * z
+            check(edge >= area.minX - 0.5 && edge <= area.maxX + 0.5, "\(size) ở \(x), \(y): cảnh nằm trọn trên màn hình")
+            check(r.top >= 0 && at.maxY + r.top * 0.77 * z <= area.maxY + 0.5, "\(size): không vượt mép trên")
+        } }
+    }
+    let mid = CGRect(x: 600, y: 0, width: 164, height: 168)
+    check(HolidayRoom.around(mid, area: area, avoid: CGRect(x: 770, y: 20, width: 90, height: 90), zoom: 1).side == -1 && HolidayRoom.around(mid, area: area, avoid: CGRect(x: 500, y: 20, width: 90, height: 90), zoom: 1).side == 1, "tránh dải số liệu")
+
+    // Nothing is cut off, whoever plays it: past the reach, over the buddy's far side, or above the room there is.
+    let pad = CGSize(width: 68, height: 60), whole = CGSize(width: BuddyArt.size.width + 2 * pad.width, height: BuddyArt.size.height + 2 * pad.height)
+    for scene in HolidayScene.allCases { for (i, who) in BuddyCharacter.allCases.enumerated() { for top in [0.0, 60] as [CGFloat] {
+        let side: CGFloat = (i + (top > 0 ? 1 : 0)) % 2 == 0 ? 1 : -1, look = BuddyLook(character: who), room = HolidayRoom(side: side, top: top)
+        for t in stride(from: 0.2 + Double(i) * 0.05, to: scene.length, by: 0.85) {
+            let f = HolidayShow.frame(scene, t, room: room, look: look, gift: i)
+            guard let image = f.picture(look, side: side, size: whole, at: CGPoint(x: pad.width, y: pad.height), zoom: 1, scale: 0.5, buddy: false), let data = image.dataProvider?.data as Data? else { check(false, "vẽ được"); continue }
+            // The box of what shows, in points of the window (y up).
+            var x0 = Int.max, x1 = -1, y0 = Int.max
+            for y in 0..<image.height { for x in 0..<image.width where data[y * image.bytesPerRow + x * 4 + 3] > 60 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y) } }
+            guard x1 >= 0 else { continue }
+            let left = CGFloat(x0) * 2 - pad.width, right = CGFloat(x1 + 1) * 2 - pad.width, high = whole.height - CGFloat(y0) * 2 - pad.height
+            let far = BuddyArt.place(CGPoint(x: 200 + HolidayRoom.reach, y: 0)).x, near = BuddyArt.size.width
+            check(side > 0 ? right <= far + 2 && left >= -2 : left >= near - far - 2 - 2 && right <= near + 2, "\(scene) \(who) \(t): không bị cắt ở mép bên (\(left), \(right))")
+            check(high <= BuddyArt.size.height + top * 0.77 + 2, "\(scene) \(who) \(t): không vượt lên trên (\(high))")
+        }
+        let last = HolidayShow.frame(scene, scene.length - 0.01, room: room, look: look, gift: i)
+        check(last.sprites.allSatisfy { $0.art == .arm || $0.alpha < 0.05 } && last.reach < 0.02, "\(scene) \(who): hết cảnh thì sạch sân khấu, tay trả lại")
+        // The hand comes and goes from where it hangs: no jump.
+        var was = HolidayFrame()
+        for t in stride(from: 0.0, to: scene.length, by: 1.0 / 30) {
+            let f = HolidayShow.frame(scene, t, room: room, look: look, gift: i)
+            let a = who.stageHand(CGPoint(x: 100 + side * (was.hand.x - 100), y: was.hand.y), CGFloat(was.reach)), b = who.stageHand(CGPoint(x: 100 + side * (f.hand.x - 100), y: f.hand.y), CGFloat(f.reach))
+            check(hypot(a.x - b.x, a.y - b.y) < 16, "\(scene) \(who) \(t): tay không nhảy"); was = f
+        }
+    } } }
 }
 
 print("Buddy: \(passed) đúng, \(failed) sai")
