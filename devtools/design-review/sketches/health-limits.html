@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sức khoẻ: ngưỡng cảnh báo, bản phác thảo</title>
 <!-- Sketch only, made-up data. The panel is the app at 1040 x 600.
+     Suggestions come only from this Mac's own readings: under 7 days there are none. &h=30|7|3 days of readings.
      ?d=a|b|c        A: one list with number fields. B: one measure at a time over its 30 days. C: a scale per measure.
      &lk=light|graphite|smoke &lang=vi|en &ai=cloud|here|none|bad &v=limits|health &ask=1|review &m=<measure> &only=1 (panel alone) -->
 <style>
@@ -203,7 +204,7 @@ body.only{overflow:hidden}body.only :is(.top-b,.scope){display:none}body.only ma
 <script>
 'use strict';
 const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s);
-const S = { d: Q.get('d') || 'b', lk: Q.get('lk') || 'light', lang: Q.get('lang') || 'vi', ai: Q.get('ai') || 'cloud', v: Q.get('v') || 'limits', m: Q.get('m') || 'swap',
+const S = { d: Q.get('d') || 'b', lk: Q.get('lk') || 'light', lang: Q.get('lang') || 'vi', ai: Q.get('ai') || 'cloud', v: Q.get('v') || 'limits', m: Q.get('m') || 'swap', h: +Q.get('h') || 30,
   ask: Q.get('ask') === '1', busy: false, sug: null, err: null, fail: false, toast: null };
 const L = (en, vi) => S.lang === 'vi' ? vi : en;
 const num = (v, d = 1) => (+v).toLocaleString(S.lang === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: d });
@@ -233,8 +234,9 @@ const val = (m, v) => unit(m) === '%' || /^%/.test(unit(m)) ? `${num(v)}${unit(m
 const short = (m, v) => val(m, v).replace(/\/.*/, ''), cur = m => m.d[29];
 const past = (m, v, l) => m.dn ? v < l : m.ge ? v >= l : v > l;
 const lv = (m, v = cur(m)) => !m.on ? 'off' : past(m, v, m.B) ? 'bad' : past(m, v, m.W) ? 'warn' : 'ok';
-const daysPast = (m, l) => m.d.filter(v => past(m, v, l)).length;
-const top95 = m => [...m.d].sort((a, b) => a - b)[28];
+const own = m => m.d.slice(-S.h), sorted = m => own(m).sort((a, b) => a - b), at = (m, q) => sorted(m)[Math.ceil(q * S.h) - 1];
+const daysPast = (m, l) => own(m).filter(v => past(m, v, l)).length;
+const top95 = m => at(m, .95);
 const moved = m => m.W !== m.w || m.B !== m.b;
 /* Serious must lie beyond attention. */
 const fits = (m, w, b) => m.dn ? b < w : b > w, inside = (m, v) => v >= m.lo && v <= m.hi;
@@ -248,20 +250,20 @@ const lvName = k => k === 'W' ? L('Attention', 'Cần chú ý') : L('Serious', '
 
 /* Suggestions. The AI's are written here by hand; the Mac's own are worked out from the 30 days. */
 function suggestAI() {
-  const range = m => { const s = [...m.d].sort((a, b) => a - b); return `${num(s[6], 0)}–${num(s[24], 0)} ${unit(m)}` };
-  const noisy = m => L(`Usually ${range(m)}. Today's limit warns on ${daysPast(m, m.W)} of 30 days.`, `Thường ở ${range(m)}. Mức đang đặt báo ${daysPast(m, m.W)}/30 ngày.`);
+  const range = m => `${num(at(m, .2), 0)}–${num(at(m, .8), 0)} ${unit(m)}`;
+  const noisy = m => L(`Usually ${range(m)}. Today's limit warns on ${daysPast(m, m.W)} of ${S.h} days.`, `Thường ở ${range(m)}. Mức đang đặt báo ${daysPast(m, m.W)}/${S.h} ngày.`);
   return { by: 'ai', list: [
     { id: 'swap', w: 12, b: 20, why: noisy(by('swap')) }, { id: 'wr', w: 250, b: 450, why: noisy(by('wr')) }, { id: 'app', w: 6, b: 12, why: noisy(by('app')) },
-    { id: 'temp', w: 38, b: 43, why: L(`Highest in 30 days: ${num(Math.max(...by('temp').d))} °C. Warn a little earlier.`, `30 ngày qua cao nhất ${num(Math.max(...by('temp').d))} °C. Nên báo sớm hơn.`) }] };
+    { id: 'temp', w: 38, b: 43, why: L(`Highest in ${S.h} days: ${num(Math.max(...own(by('temp'))))} °C. Warn a little earlier.`, `${S.h} ngày qua cao nhất ${num(Math.max(...own(by('temp'))))} °C. Nên báo sớm hơn.`) }] };
 }
 function suggestHere() {
   return { by: 'mac', list: ['wr', 'swap', 'out', 'app'].map(by).map(m => {
     const p = top95(m), w = Math.ceil(p * 1.1 / m.st) * m.st, b = Math.min(m.hi, Math.ceil(w * 1.7 / m.st) * m.st);
-    return { id: m.id, w, b, why: L(`29 of 30 days stayed at or under ${val(m, p)}. Added 10%.`, `29/30 ngày không quá ${val(m, p)}. Cộng thêm 10%.`) } }).filter(s => s.w !== by(s.id).W || s.b !== by(s.id).B) };
+    return { id: m.id, w, b, why: L(`${S.h - daysPast(m, p)} of ${S.h} days stayed at or under ${val(m, p)}. Added 10%.`, `${S.h - daysPast(m, p)}/${S.h} ngày không quá ${val(m, p)}. Cộng thêm 10%.`) } }).filter(s => s.w !== by(s.id).W || s.b !== by(s.id).B) };
 }
 const sugOf = m => S.sug?.list.find(s => s.id === m.id);
 const AI = () => ({ cloud: { n: 'Claude Opus', w: L('Anthropic, over the internet', 'Anthropic, gửi qua mạng') }, bad: { n: 'Claude Opus', w: L('Anthropic, over the internet', 'Anthropic, gửi qua mạng') }, here: { n: 'Qwen · oMLX', w: L('On this Mac, nothing leaves it', 'Chạy trên máy này, không gửi đi đâu') } })[S.ai];
-const payload = () => JSON.stringify({ use: 'personal', ram_gb: 32, days: 30, measures: M.map(m => { const s = [...m.d].sort((a, b) => a - b); return { id: m.id, now: cur(m), low: s[0], usual: s[15], high: s[29], limits: [m.W, m.B] } }) }, null, 1).replace(/\n\s{3,}/g, ' ').replace(/ \]/g, ']');
+const payload = () => JSON.stringify({ use: 'personal', ram_gb: 32, days: S.h, measures: M.map(m => { const s = sorted(m); return { id: m.id, now: cur(m), low: s[0], usual: at(m, .5), high: s[S.h - 1], days_over: daysPast(m, m.W), limits: [m.W, m.B] } }) }, null, 1).replace(/\n\s{3,}/g, ' ').replace(/ \]/g, ']');
 
 /* Every change saves itself; the note can take it back. */
 let undo = null, tt;
@@ -272,7 +274,7 @@ function bar() {
   if (S.busy) return `<div class="bar" role="status"><p>${L('Asking', 'Đang hỏi')} ${AI().n}…</p><button class="btn" data-act="stop">${L('Cancel', 'Huỷ')}</button></div>`;
   if (S.fail) return `<div class="bar bad" role="alert"><p>${L('The AI answered with limits that make no sense, so none were used.', 'AI trả về ngưỡng không hợp lý nên không dùng số nào.')}</p><button class="btn" data-act="here">${L('Work it out on this Mac', 'Tính trên máy này')}</button><button class="btn" data-act="ask">${L('Try again', 'Thử lại')}</button></div>`;
   if (!S.sug) return '';
-  const n = S.sug.list.length, who = S.sug.by === 'ai' ? AI().n : L('Worked out on this Mac, no AI', 'Tính trên máy này, không dùng AI');
+  const n = S.sug.list.length, who = (S.sug.by === 'ai' ? AI().n : L('No AI', 'Không dùng AI')) + L(` · from this Mac's own ${S.h} days`, ` · theo ${S.h} ngày của chính máy này`);
   return `<div class="bar"><p><b>${L(`${n} new limits suggested`, `${n} ngưỡng mới được gợi ý`)}</b><small>${who}</small></p><button class="btn" data-act="none">${L('Dismiss all', 'Bỏ hết')}</button><button class="btn pri" data-act="all" data-f="all">${L(`Use all ${n}`, `Dùng cả ${n}`)}</button></div>`;
 }
 const useBtns = s => `<button class="btn" data-act="skip" data-id="${s.id}">${L('Dismiss', 'Bỏ')}</button><button class="btn" data-act="use" data-id="${s.id}" data-f="use-${s.id}">${L('Use', 'Dùng')}</button>`;
@@ -295,12 +297,12 @@ function viewB() {
   return bar() + `<div class="split"><nav class="lst" aria-label="${L('Measures', 'Các chỉ số')}">${list}</nav><section class="det">
     <header><h3>${m.n()}</h3>${back(m)}${sw(m)}</header>
     <p class="bign">${num(cur(m))} ${unit(m)}<small>${L('now', 'hiện tại')}</small></p>
-    <div class="plot${m.on ? '' : ' dim'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L('Last 30 days', '30 ngày qua')}">${m.lo > 0 ? `<polyline points="${m.d.map((v, i) => `${(i / 29 * 100).toFixed(1)},${100 - frac(m, v)}`).join(' ')}" fill="none" stroke="var(--ok-fill)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : m.d.map((v, i) => { const h = Math.max(.8, frac(m, v)), l = lv(m, v); return `<rect x="${i * W + .4}" y="${100 - h}" width="${W - .8}" height="${h}" fill="var(--${l === 'bad' ? 'bad-fill' : l === 'warn' ? 'warn-fill' : 'ok-fill'})" opacity="${l === 'ok' ? .6 : 1}"/>` }).join('')}</svg>
+    <div class="plot${m.on ? '' : ' dim'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L('Last 30 days', '30 ngày qua')}">${m.lo > 0 ? `<polyline points="${own(m).map((v, i) => `${((i + 30 - S.h) / 29 * 100).toFixed(1)},${100 - frac(m, v)}`).join(' ')}" fill="none" stroke="var(--ok-fill)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : own(m).map((v, j) => { const i = j + 30 - S.h, h = Math.max(.8, frac(m, v)), l = lv(m, v); return `<rect x="${i * W + .4}" y="${100 - h}" width="${W - .8}" height="${h}" fill="var(--${l === 'bad' ? 'bad-fill' : l === 'warn' ? 'warn-fill' : 'ok-fill'})" opacity="${l === 'ok' ? .6 : 1}"/>` }).join('')}</svg>
       ${s ? `<i class="gh warnc" style="bottom:${frac(m, s.w)}%"></i><i class="gh badc" style="bottom:${frac(m, s.b)}%"></i>` : ''}
       ${['B', 'W'].map(k => `<div ${slider(m, k, 'ln', `top:${100 - frac(m, m[k])}%`, 'y')}><span>${short(m, m[k])}</span></div>`).join('')}</div>
     <div class="ax"><span>${L('30 days ago', '30 ngày trước')}</span><span>${L('Today', 'Hôm nay')}</span></div>
     <div class="flds">${['W', 'B'].map(k => `<label><span>${mark(k === 'W' ? 'warn' : 'bad')}${lvName(k)}</span>${field(m, k)}</label>`).join('')}
-      <p>${!m.on ? L('No warnings for this', 'Không cảnh báo mục này') : nW ? L(`With these limits: <b>${nW} of 30 days</b>${nB ? `, ${nB} serious` : ''}`, `Với mức này: báo <b>${nW}/30 ngày</b>${nB ? `, ${nB} ngày nghiêm trọng` : ''}`) : L('With these limits: <b>0 of 30 days</b>', 'Với mức này: báo <b>0/30 ngày</b>')}</p></div>${errLine(m)}
+      <p>${!m.on ? L('No warnings for this', 'Không cảnh báo mục này') : nW ? L(`With these limits: <b>${nW} of ${S.h} days</b>${nB ? `, ${nB} serious` : ''}`, `Với mức này: báo <b>${nW}/${S.h} ngày</b>${nB ? `, ${nB} ngày nghiêm trọng` : ''}`) : L(`With these limits: <b>0 of ${S.h} days</b>`, `Với mức này: báo <b>0/${S.h} ngày</b>`)}</p></div>${errLine(m)}
     ${s ? `<div class="hint">${ic('spark')}<p><b>${short(m, s.w)} ${L('and', 'và')} ${short(m, s.b)}</b><small>${s.why}</small></p>${useBtns(s)}</div>`
       : `<p class="quiet">${L('Memory in use stays at 85% and 95%, as everywhere in the app. SSD faults and a battery that needs service always warn.', 'Bộ nhớ đã dùng giữ 85% và 95% như cả app. SSD lỗi, pin cần bảo dưỡng thì luôn báo.')}</p>`}</section></div>`;
 }
@@ -318,12 +320,14 @@ function viewHealth() {
 }
 function dialog() {
   const a = AI();
-  if (!a) return `<div class="back"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h3 id="dt">${L('No AI chosen yet', 'Chưa chọn AI')}</h3><p style="margin-top:8px">${L('This Mac can still suggest limits from its last 30 days, by a simple sum. Nothing is sent.', 'Máy vẫn tự gợi ý được từ số đo 30 ngày qua, bằng phép tính đơn giản. Không gửi gì đi.')}</p>
+  if (S.h < 7) return `<div class="back"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h3 id="dt">${L('Not enough history yet', 'Chưa đủ lịch sử')}</h3><p style="margin-top:8px">${L(`This Mac has ${S.h} days of readings. Suggestions follow its own habits, so they need 7. Until then the defaults stay.`, `Máy mới có ${S.h} ngày số đo. Gợi ý dựa trên thói quen của chính máy này nên cần 7 ngày. Trước đó giữ mức mặc định.`)}</p>
+    <div class="acts"><button class="btn pri" data-act="close" data-f="go">${L('Close', 'Đóng')}</button></div></div></div>`;
+  if (!a) return `<div class="back"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h3 id="dt">${L('No AI chosen yet', 'Chưa chọn AI')}</h3><p style="margin-top:8px">${L('This Mac can still suggest limits from its own readings, by a simple sum. Nothing is sent.', 'Máy vẫn tự gợi ý được từ lịch sử của chính nó, bằng phép tính đơn giản. Không gửi gì đi.')}</p>
     <div class="acts"><button class="btn x" data-act="close">${L('Cancel', 'Huỷ')}</button><button class="btn" data-act="fakeai">${L('Choose an AI…', 'Chọn AI…')}</button><button class="btn pri" data-act="here" data-f="go">${L('Work it out here', 'Tính trên máy này')}</button></div></div></div>`;
   const here = S.ai === 'here';
   return `<div class="back"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h3 id="dt">${L('Suggest limits for this Mac', 'Gợi ý ngưỡng cho máy này')}</h3>
     <div class="who">${ic(here ? 'cpu' : 'spark')}<span>${a.n}<small>${a.w}</small></span></div>
-    <dl><dt>${here ? L('It reads', 'AI đọc') : L('Sent', 'Gửi đi')}</dt><dd>${L('10 measures: now, low, usual and high over 30 days, and your limits. RAM size, how the Mac is used.', '10 chỉ số: số hiện tại, thấp, thường, cao trong 30 ngày và ngưỡng đang đặt. Dung lượng RAM, cách dùng máy.')}</dd>
+    <dl><dt>${L('Based on', 'Dựa trên')}</dt><dd><b style="font-weight:600">${L(`${S.h} days of this Mac's own readings`, `${S.h} ngày số đo của chính máy này`)}</b></dd><dt>${here ? L('It reads', 'AI đọc') : L('Sent', 'Gửi đi')}</dt><dd>${L('10 measures: now, low, usual, high, days over, and your limits. RAM size, how the Mac is used.', '10 chỉ số: số hiện tại, thấp, thường, cao, số ngày vượt và ngưỡng đang đặt. Dung lượng RAM, cách dùng máy.')}</dd>
     <dt>${here ? L('Never', 'Không đọc') : L('Never sent', 'Không gửi')}</dt><dd>${L('Names of apps, files, projects or this Mac.', 'Tên app, file, dự án, tên máy.')}</dd></dl>
     <details><summary>${L('See exactly what', 'Xem đúng nội dung')}</summary><pre tabindex="0">${payload()}</pre></details>
     <div class="acts"><button class="btn x" data-act="close">${L('Cancel', 'Huỷ')}</button><button class="btn" data-act="here">${L('Without AI', 'Không dùng AI')}</button><button class="btn pri" data-act="send" data-f="go">${here ? L('Get suggestions', 'Lấy gợi ý') : L('Send and suggest', 'Gửi và lấy gợi ý')}</button></div></div></div>`;
@@ -337,7 +341,7 @@ function draw() {
   const n = M.filter(m => ['warn', 'bad'].includes(lv(m))).length, lim = S.v === 'limits';
   const seg = (k, o) => `<div role="group">${o.map(([v, t]) => `<button data-set="${k}" data-v="${v}" data-f="set-${k}-${v}" aria-pressed="${S[k] === v}">${t}</button>`).join('')}</div>`;
   $('#board').innerHTML = `<h1>${L('Health: your own warning limits', 'Sức khoẻ: tự đặt ngưỡng cảnh báo')}</h1><p>${L('Sketch, made-up numbers. Everything can be pressed.', 'Bản phác thảo, số liệu bịa. Bấm thử được hết.')}</p>
-    <div class="picks">${seg('d', [['a', L('A · List', 'A · Danh sách')], ['b', L('B · 30 days', 'B · 30 ngày')], ['c', L('C · Scales', 'C · Thang màu')]])}${seg('lk', [['light', L('Light', 'Sáng')], ['graphite', L('Graphite', 'Than chì')], ['smoke', L('Smoke', 'Kính khói')]])}${seg('ai', [['cloud', 'Claude'], ['here', L('AI on this Mac', 'AI trên máy')], ['none', L('No AI', 'Chưa có AI')], ['bad', L('AI answers badly', 'AI trả lời sai')]])}${seg('lang', [['vi', 'VI'], ['en', 'EN']])}</div><p class="about">${ABOUT[S.d]()}</p>`;
+    <div class="picks">${seg('d', [['a', L('A · List', 'A · Danh sách')], ['b', L('B · 30 days', 'B · 30 ngày')], ['c', L('C · Scales', 'C · Thang màu')]])}${seg('lk', [['light', L('Light', 'Sáng')], ['graphite', L('Graphite', 'Than chì')], ['smoke', L('Smoke', 'Kính khói')]])}${seg('ai', [['cloud', 'Claude'], ['here', L('AI on this Mac', 'AI trên máy')], ['none', L('No AI', 'Chưa có AI')], ['bad', L('AI answers badly', 'AI trả lời sai')]])}${seg('h', [[30, L('30 days read', 'Đo 30 ngày')], [7, L('7 days', '7 ngày')], [3, L('3 days', '3 ngày')]])}${seg('lang', [['vi', 'VI'], ['en', 'EN']])}</div><p class="about">${ABOUT[S.d]()}</p>`;
   $('#app').innerHTML = `<div class="rail" aria-hidden="true"><i>${ic('sun')}</i><i>${ic('grid')}</i><i class="on">${ic('cpu')}</i></div>
     <div class="sub" aria-hidden="true"><b>${L('Mac', 'Máy')}</b><span>${ic('gauge')}${L('System', 'Hệ thống')}</span><span>${ic('link')}${L('Open ports', 'Cổng đang mở')}</span><span class="on">${ic('pulse')}${L('Health', 'Sức khoẻ')}${n ? `<em>${n}</em>` : ''}</span></div>
     <div class="page"><div class="head">${lim ? `<button class="icon" data-act="health" data-f="back" aria-label="${L('Back to Mac health', 'Về Sức khoẻ máy')}">${ic('chev')}</button><h2>${L('Warning limits', 'Ngưỡng cảnh báo')}</h2>` : `<h2>${L('Mac health', 'Sức khoẻ máy')}</h2><span class="n">${n ? L(`${n} to look at`, `${n} điều cần chú ý`) : L('All within limits', 'Mọi chỉ số trong ngưỡng')}</span>`}
@@ -371,7 +375,7 @@ const ACT = {
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-set],[data-act]');
   if (!t) { if (e.target.classList.contains('back')) { S.ask = false; draw(); focus('ask') } return }
-  if (t.dataset.set) { S[t.dataset.set] = t.dataset.v; if (t.dataset.set === 'ai') { clearTimeout(wait); S.sug = null; S.fail = S.busy = false } if (t.dataset.set === 'lang' && S.sug) S.sug = S.sug.by === 'ai' ? suggestAI() : suggestHere(); return draw() }
+  if (t.dataset.set) { S[t.dataset.set] = t.dataset.set === 'h' ? +t.dataset.v : t.dataset.v; if (['ai', 'h'].includes(t.dataset.set)) { clearTimeout(wait); S.sug = null; S.fail = S.busy = false } if (t.dataset.set === 'lang' && S.sug) S.sug = S.sug.by === 'ai' ? suggestAI() : suggestHere(); return draw() }
   const a = t.dataset.act; ACT[a](t.dataset.id); draw(); if (a === 'close') focus('ask');
 });
 /* Fields save on Enter or on leaving. A wrong number stays in the field with the reason under it. */
