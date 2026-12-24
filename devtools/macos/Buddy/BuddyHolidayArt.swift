@@ -15,12 +15,14 @@ enum HolidayArt: Hashable {
     case tree, bulb(Int, lit: Bool), star
     /// New Year: a firework fully open, its flash, the stick that throws sparks, the big number counting down, the year's digits.
     case bloom(Int), flash, sparkler, count(Int), digit(Int)
+    /// Lunar New Year: a branch in a vase, its buds, blossoms and petals (peach or apricot), a red envelope.
+    case vase, branch, bud(Int), blossom(Int), petal(Int), envelope
 
     /// What the present holds: five things in turn, the last a tiny copy of the buddy itself.
     static func present(_ i: Int, _ look: BuddyLook) -> HolidayArt { [.globe, .teddy, .cocoa, .mini(look), .ginger][((i % 5) + 5) % 5] }
 
     /// Looks one way, so it is flipped when the scene is.
-    var mirrors: Bool { switch self { case .ribbon: true; default: false } }
+    var mirrors: Bool { switch self { case .ribbon, .branch: true; default: false } }
     /// Light has no shadow.
     private var shadow: Bool { switch self { case .glow, .rays, .ground, .bulb, .twinkle, .bloom, .flash: false; default: true } }
 
@@ -47,6 +49,12 @@ enum HolidayArt: Hashable {
         case .sparkler: CGRect(x: -6, y: -40, width: 12, height: 52)
         case .count: CGRect(x: -36, y: -44, width: 72, height: 88)
         case .digit: CGRect(x: -16, y: -40, width: 32, height: 46)
+        case .vase: CGRect(x: -22, y: -42, width: 44, height: 46)
+        case .branch: CGRect(x: -44, y: -100, width: 88, height: 112)
+        case .bud: CGRect(x: -7, y: -7, width: 14, height: 14)
+        case .blossom: CGRect(x: -14, y: -14, width: 28, height: 28)
+        case .petal: CGRect(x: -6, y: -6, width: 12, height: 12)
+        case .envelope: CGRect(x: -20, y: -52, width: 40, height: 60)
         }
     }
 
@@ -74,6 +82,10 @@ enum HolidayArt: Hashable {
     static let bulbs: [CGPoint] = [(-20, -27), (-3, -22), (17, -29), (-12, -47), (9, -45), (-5, -65), (7, -70)].map { CGPoint(x: $0.0, y: $0.1) }
     static let treeTop: CGFloat = 92
     private static let bulbColours = [0xFFC93C, 0xFF6B6B, 0x6CC5FF, 0xFF9DE0]
+    /// Where the blossoms sit on the branch, from the mouth of the vase; from the lowest up.
+    static let blossoms: [(at: CGPoint, size: CGFloat, turn: CGFloat)] = [(-9, -17, 0.8, 10), (13, -25, 0.95, -20), (-19, -33, 1, 30), (28, -39, 0.85, 5), (0, -42, 1.05, -12), (-31, -47, 0.8, 50), (15, -54, 1, 22), (-13, -61, 0.95, -35), (31, -61, 0.72, 40), (4, -74, 0.95, 8), (-22, -78, 0.72, 0), (19, -80, 0.74, -25)].map { (CGPoint(x: $0.0, y: $0.1), $0.2, $0.3) }
+    /// Light, deep, edge, heart, stamen.
+    private static let flowers = [(0xFFD3E0, 0xF778A1, 0xC83E72, 0xC2255C, 0xFFD43B), (0xFFF2A6, 0xFFC61A, 0xCC8500, 0xD9730D, 0xE8590C)]
     /// From the hand to where a sparkler burns.
     static let sparklerTip: CGFloat = 33
     private static let fires: [(Int, Int, Int)] = [(0xFFB020, 0xE8590C, 0xFFE9A8), (0xFF6FA5, 0xC2255C, 0xFFD6E5), (0x4CC2FF, 0x1C6DD0, 0xD3F1FF), (0x5FD98B, 0x1E8E5A, 0xDDFBD2)]
@@ -326,6 +338,71 @@ enum HolidayArt: Hashable {
             pen.fill(BuddyPen.stroke(p(0, 9), p(0, 2), p(0, -4), p(0, -14), (2.2, 2.2, 2)), hue(0x8D95A5))
             pen.fade(BuddyPen.stroke(p(0, -10), p(0, -18), p(0, -26), p(0, -33), (3.6, 4, 3.2)), hue(0xFFC857), hue(0x6D6470), lean: 0)
         case .count(let n): number(pen, n, 74, middle: true, hue(0xFF8A5C), hue(0xD6336C), hue(0x8E1F4B))
+        case .vase:
+            // White and blue, with a gold rim.
+            let v = CGMutablePath(); v.move(to: p(-7, -34)); v.addCurve(to: p(-16, -15), control1: p(-7, -26), control2: p(-16, -25)); v.addCurve(to: p(-9, 0), control1: p(-16, -7), control2: p(-12, -2))
+            v.addLine(to: p(9, 0)); v.addCurve(to: p(16, -15), control1: p(12, -2), control2: p(16, -7)); v.addCurve(to: p(7, -34), control1: p(16, -25), control2: p(7, -26)); v.closeSubpath()
+            pen.fade(v, hue(0xFFFFFF), hue(0xD5E2F3), lean: 0.3)
+            pen.inside(v) {
+                let blue = hue(0x2F62B8)
+                pen.line(p(-17, -23), p(0, -20.5), p(17, -23), 1.3, blue, ends: 1); pen.line(p(-17, -5), p(0, -2.5), p(17, -5), 1.3, blue, ends: 1)
+                for i in -2...2 { c.saveGState(); c.translateBy(x: CGFloat(i) * 9, y: -12.6 + CGFloat(abs(i)) * -0.5)
+                    if i % 2 == 0 { for j in 0..<5 { let a = CGFloat(j) / 5 * 2 * .pi - .pi / 2; pen.fill(BuddyPen.oval(cos(a) * 2.6, sin(a) * 2.6, 1.8, 1.8), blue) }; pen.fill(BuddyPen.oval(0, 0, 1.3, 1.3), hue(0xFFFFFF)) }
+                    else { pen.fill(Self.spark(2.6, waist: 0.35), hue(0x6C97DB)) }
+                    c.restoreGState() }
+                across(pen, 2, 18, hue(0x1D3C73, 0), hue(0x1D3C73, 0.3))
+                pen.line(p(-7.5, -27), p(-12.5, -21), p(-12, -12), 2.2, white(0.95), ends: 0.2)
+            }
+            edge(pen, v, hue(0x7F9CC9, 0.8), 0.8)
+            pen.fade(BuddyPen.box(-9, -37, 18, 4.6, 2.3), hue(0xFFE08A), hue(0xD9930F), lean: 0)
+        case .branch:
+            // Dark twigs that turn at every knot, a few young leaves.
+            func twig(_ q: [(CGFloat, CGFloat)], _ from: CGFloat, _ to: CGFloat) {
+                for i in 0..<(q.count - 1) {
+                    let k0 = CGFloat(i) / CGFloat(q.count - 1), k1 = CGFloat(i + 1) / CGFloat(q.count - 1), a = p(q[i].0, q[i].1), b = p(q[i + 1].0, q[i + 1].1)
+                    let w0 = from + (to - from) * k0, w1 = from + (to - from) * k1, bend = CGFloat(i % 2 == 0 ? 1.6 : -1.6)
+                    pen.fade(BuddyPen.stroke(a, p(a.x + (b.x - a.x) * 0.33 + bend, a.y + (b.y - a.y) * 0.33), p(a.x + (b.x - a.x) * 0.66 + bend, a.y + (b.y - a.y) * 0.66), b, (w0, (w0 + w1) / 2, w1)), hue(0x8A5A3C), hue(0x54321F))
+                }
+            }
+            twig([(1, 8), (0, -14), (-4, -30), (0, -46), (-1, -62), (5, -76), (3, -88)], 5, 1.4)
+            twig([(0, -10), (10, -22), (15, -34), (28, -40), (35, -50)], 3.4, 1.1); twig([(-3, -27), (-15, -32), (-23, -42), (-33, -48)], 3, 1.1)
+            twig([(0, -46), (11, -52), (18, -60), (31, -63)], 2.6, 1); twig([(17, -58), (17, -70), (21, -84)], 1.9, 0.9)
+            twig([(-1, -56), (-11, -61), (-16, -72), (-25, -82)], 2.4, 0.9); twig([(0, -8), (-7, -14), (-13, -18)], 2.4, 1)
+            for (x, y, a) in [(35.0, -51.0, 35.0), (-34, -49, -55), (3, -89, 5), (21, -85, 25), (-26, -83, -40), (8, -33, 60), (-9, -52, -70)] as [(CGFloat, CGFloat, CGFloat)] { pen.turned(a, around: x, y) {
+                let leaf = CGMutablePath(); leaf.move(to: p(x, y)); leaf.addQuadCurve(to: p(x, y - 9.5), control: p(x + 4.6, y - 4)); leaf.addQuadCurve(to: p(x, y), control: p(x - 4.6, y - 4)); leaf.closeSubpath()
+                pen.fade(leaf, hue(0xA8E063), hue(0x4E9A2E))
+            } }
+        case .bud(let i):
+            let k = Self.flowers[i % 2]
+            pen.fade(BuddyPen.oval(0, -0.6, 3.7, 4.4), hue(k.0), hue(k.1)); pen.fill(BuddyPen.path("M -3.4 1 Q 0 5.6 3.4 1 Q 1.6 3 0 0.6 Q -1.6 3 -3.4 1 Z"), hue(0x5E9B3A)); pen.fill(BuddyPen.oval(-1.2, -2.2, 0.9, 1.3), white(0.7))
+        case .blossom(let i):
+            // Five round petals, each deeper toward the heart, and stamens.
+            let k = Self.flowers[i % 2]
+            for j in 0..<5 { pen.turned(CGFloat(j) * 72, around: 0, 0) {
+                let q = CGMutablePath(); q.move(to: p(0, 0.5)); q.addCurve(to: p(0, -11), control1: p(-7.6, -3), control2: p(-6.6, -11.8)); q.addCurve(to: p(0, 0.5), control1: p(6.6, -11.8), control2: p(7.6, -3)); q.closeSubpath()
+                pen.fade(q, hue(k.0), hue(k.1), lean: 0); edge(pen, q, hue(k.2, 0.45), 0.6)
+                pen.fill(BuddyPen.oval(-1.8, -8.4, 1.5, 1), white(0.5))
+            } }
+            for j in 0..<10 { let a = CGFloat(j) / 10 * 2 * .pi + 0.3, r: CGFloat = j % 2 == 0 ? 4.9 : 3.6; pen.line(p(0, 0), p(cos(a) * r * 0.5, sin(a) * r * 0.5), p(cos(a) * r, sin(a) * r), 0.55, hue(k.3), ends: 1); pen.fill(BuddyPen.oval(cos(a) * r, sin(a) * r, 0.85, 0.85), hue(k.4)) }
+            pen.fill(BuddyPen.oval(0, 0, 1.6, 1.6), hue(k.3))
+        case .petal(let i):
+            let k = Self.flowers[i % 2], q = CGMutablePath(); q.move(to: p(0, 4)); q.addCurve(to: p(0, -3.6), control1: p(-5, 1), control2: p(-3.6, -5)); q.addCurve(to: p(0, 4), control1: p(3.6, -5), control2: p(5, 1)); q.closeSubpath()
+            pen.fade(q, hue(k.0), hue(k.1)); edge(pen, q, hue(k.2, 0.5), 0.5)
+        case .envelope:
+            // Red paper with a gold edge, its flap, and a gold blossom on a round seal.
+            let e = BuddyPen.box(-16, -46, 32, 47, 3.6)
+            pen.fade(e, hue(0xF24A4A), hue(0xB3121F), lean: 0.4)
+            pen.inside(e) {
+                for y in 0..<8 { for x in 0..<5 { c.saveGState(); c.translateBy(x: CGFloat(x) * 8 - 16 + (y % 2 == 0 ? 0 : 4), y: CGFloat(y) * 6.6 - 45); pen.fill(Self.spark(1.7, waist: 0.35), hue(0xFFB36B, 0.4)); c.restoreGState() } }
+                let flap = CGMutablePath(); flap.move(to: p(-17, -47)); flap.addLine(to: p(17, -47)); flap.addLine(to: p(17, -39)); flap.addQuadCurve(to: p(-17, -39), control: p(0, -25)); flap.closeSubpath()
+                pen.fill(BuddyPen.path("M -17 -38 Q 0 -23.6 17 -38 L 17 -35.6 Q 0 -21 -17 -35.6 Z"), hue(0x5C0710, 0.4))
+                pen.fade(flap, hue(0xFF6A5E), hue(0xCF2230)); pen.line(p(-17, -39), p(0, -25), p(17, -39), 1.2, hue(0xFFD36B), ends: 1)
+            }
+            edge(pen, BuddyPen.box(-14.4, -44.4, 28.8, 43.8, 2.4), hue(0xFFD36B, 0.95), 0.9)
+            pen.fade(BuddyPen.oval(0, -19, 8.8, 8.8), hue(0xFFEDB0), hue(0xE69A13)); edge(pen, BuddyPen.oval(0, -19, 8.8, 8.8), hue(0xA86A08), 0.7)
+            for j in 0..<5 { let a = CGFloat(j) / 5 * 2 * .pi - .pi / 2; pen.fill(BuddyPen.oval(cos(a) * 3.5, -19 + sin(a) * 3.5, 2.3, 2.3), hue(0xD3212E)) }
+            pen.fill(BuddyPen.oval(0, -19, 1.6, 1.6), hue(0xFFEDB0))
+            pen.line(p(-12.4, -36), p(-12.8, -24), p(-12.4, -10), 1.6, white(0.35), ends: 0.2)
         case .digit(let n): number(pen, n, 37, middle: false, hue(0xFFE48A), hue(0xF08C00), hue(0xA85B00))
         }
     }

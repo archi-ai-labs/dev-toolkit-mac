@@ -2091,6 +2091,12 @@ do {
     }
     check(HolidayScene.allCases.allSatisfy { !$0.name.isEmpty && (6...12).contains($0.length) && $0.still < $0.length }, "mỗi cảnh có tên, dài 6 đến 12 giây")
 
+    // Tết: three days from the first of the first month, peach and apricot in turn.
+    check(HolidaySeason.on(day(2027, 2, 5)) == nil && [6, 7, 8].allSatisfy { HolidaySeason.on(day(2027, 2, $0)) == .tet } && HolidaySeason.on(day(2027, 2, 9)) == nil, "Tết 2027: 6 đến 8 tháng 2")
+    check(HolidaySeason.scenes(.tet) == [.spring], "Tết có cành hoa và lì xì")
+    func flowers(_ gift: Int) -> Set<HolidayArt> { Set(HolidayShow.frame(.spring, 6.4, room: HolidayRoom(), look: BuddyLook(), gift: gift).sprites.map(\.art).filter { if case .blossom = $0 { true } else { false } }) }
+    check(flowers(0) == [.blossom(0)] && flowers(1) == [.blossom(1)] && flowers(2) == [.blossom(0)], "đào rồi mai, thay phiên")
+
     // The rhythm: a whole day with nothing in the way, looked at every half minute.
     for pick in [0.0, 1.0] {
         var p = HolidayPlan(), at: [Double] = [], played: [HolidayScene] = []

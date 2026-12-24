@@ -10,18 +10,21 @@ enum HolidayScene: String, CaseIterable {
     case gift, snow
     /// New Year: three, two, one, and fireworks over the new year's number.
     case countdown
+    /// Lunar New Year: a branch comes into bloom, and a red envelope for you.
+    case spring
 
     var name: String {
         switch self {
         case .gift: L("Christmas: opening a present", "Giáng sinh: mở hộp quà")
         case .snow: L("Christmas: a tree in the snow", "Giáng sinh: cây thông và tuyết")
         case .countdown: L("New Year: countdown and fireworks", "Năm mới: đếm ngược và pháo hoa")
+        case .spring: L("Lunar New Year: blossoms and a red envelope", "Tết: cành hoa nở và lì xì")
         }
     }
     /// Seconds from the first thing that shows until everything is gone.
     var length: Double { 10 }
     /// The moment that tells the whole story: the one picture shown with Reduce Motion.
-    var still: Double { switch self { case .gift: 7.6; case .snow: 5.4; case .countdown: 5.0 } }
+    var still: Double { switch self { case .gift: 7.6; case .snow: 5.4; case .countdown: 5.0; case .spring: 6.4 } }
     /// How long that picture stays.
     static let stillFor = 5.0
 }
@@ -38,7 +41,8 @@ enum HolidaySeason {
         switch day {
         case .christmas: [.gift, .snow]
         case .newYear: [.countdown]
-        case .tet, .midAutumn: []
+        case .tet: [.spring]
+        case .midAutumn: []
         }
     }
     /// The year a countdown leads to: the one whose first day is nearest.
@@ -57,7 +61,7 @@ struct HolidayPlan: Equatable, Codable {
     private(set) var shown = 0
     /// Not before this (seconds since 1970).
     private(set) var next = 0.0
-    /// How many presents were ever opened: each time another thing is inside.
+    /// How many presents were ever opened: each time another thing is inside. Peach and apricot take turns by it too.
     private(set) var gifts = 0
     static let most = 4, first = 120.0...300, gap = 7200.0...12_600
     /// The hours it plays in. New Year may start at midnight.
@@ -147,12 +151,13 @@ enum HolidayShow {
     /// The floor, and the middle of what stands beside the buddy.
     static let floor: CGFloat = 188, beside: CGFloat = 236
 
-    /// `gift`: which present is in the box; for the countdown, the year.
+    /// `gift`: which present is in the box; for the countdown, the year; which blossom.
     static func frame(_ scene: HolidayScene, _ t: Double, room: HolidayRoom, look: BuddyLook, gift: Int) -> HolidayFrame {
         let f = switch scene {
         case .gift: opening(t, room, look, gift)
         case .snow: snowing(t, room, look)
         case .countdown: counting(t, room, look, year: gift)
+        case .spring: blooming(t, room, look, gift)
         }
         return f.on(room.side)
     }
@@ -398,6 +403,54 @@ enum HolidayShow {
         case ..<(zero - 0.1): f.mood = .curious; f.look = CGVector(dx: 7, dy: -3)
         case ..<(zero + 0.7): f.mood = .surprised; f.look = CGVector(dx: 7, dy: 5)
         case ..<9.0: f.mood = .happy; f.look = CGVector(dx: 6, dy: 5 + sin(t * 1.7))
+        default: f.mood = .curious; f.look = .zero
+        }
+        return f
+    }
+
+    // MARK: Lunar New Year
+
+    private static func blooming(_ t: Double, _ room: HolidayRoom, _ look: BuddyLook, _ gift: Int) -> HolidayFrame {
+        var f = HolidayFrame()
+        let kind = abs(gift) % 2, x = beside - 4, out = 1 - ramp(t, 9.0, 9.7), gives = 4.5
+        let grow = pop(t, 0.15, 0.6), sway = CGFloat(sin(t * 1.5)) * 1.1 * ramp(t, 0.8, 1.6), a = sway * .pi / 180
+        f.add(.ground(50), x, floor + 1, grow, alpha: 0.9 * out)
+        if grow > 0.01 { f.sprites.append(HolidaySprite(art: .branch, x: x, y: floor - 30, sx: 0.75 + 0.25 * grow, sy: grow, turn: sway, alpha: ramp(t, 0.15, 0.3) * out)) }
+        // Buds first; then they open one after another, from the vase up to the tips.
+        for (i, b) in HolidayArt.blossoms.enumerated() {
+            let at = CGPoint(x: x + b.at.x * cos(a) - b.at.y * sin(a), y: floor - 30 + (b.at.x * sin(a) + b.at.y * cos(a)) * grow)
+            let from = 1.3 + 0.2 * Double(i), open = pop(t, from, 0.55)
+            f.add(.bud(kind), at.x, at.y, pop(t, 0.7 + 0.05 * Double(i), 0.3) * (1 - 0.6 * ramp(t, from, from + 0.15)), turn: b.turn, alpha: (1 - ramp(t, from + 0.05, from + 0.25)) * out)
+            f.add(.blossom(kind), at.x, at.y, open * b.size * 0.88, turn: b.turn - 50 * (1 - ramp(t, from, from + 0.7)) + sway * 2, alpha: out)
+        }
+        f.add(.vase, x, floor, grow, alpha: ramp(t, 0.15, 0.3) * out)
+        // Petals let go now and then, and rock their way down.
+        for i in 0..<9 {
+            let k = (t - 2.7 - 5.2 * noise(i, 4)) / (2.3 + 0.7 * noise(i, 5))
+            guard k > 0, k < 1 else { continue }
+            let from = HolidayArt.blossoms[(i * 5 + 2) % HolidayArt.blossoms.count].at, rock = sin(k * 9 + Double(i))
+            let drift = CGFloat(-26 * k * (0.4 + noise(i, 6))) + CGFloat(rock) * 5
+            f.add(.petal(kind), x + from.x + drift, floor - 30 + from.y + (30 - from.y - 3) * CGFloat(k), 1, turn: CGFloat(rock * 40 + k * 120), alpha: window(k, 0, 1, in: 0.08, out: 0.2) * out)
+        }
+        // From behind its back, a red envelope, held out to you.
+        let palm = look.character.lifted, bob = CGFloat(sin((t - gives) * 2 * .pi * 0.8)) * 2.2 * window(t, gives + 0.6, 8.8, in: 0.4, out: 0.2)
+        f.hand = CGPoint(x: palm.x, y: palm.y + bob); f.reach = Double(ramp(t, gives - 0.35, gives + 0.35) * (1 - ramp(t, 9.05, 9.7)))
+        let held = look.character.stageHand(f.hand, CGFloat(f.reach)), size = pop(t, gives - 0.05, 0.5)
+        f.add(.envelope, held.x, held.y - 2, size * (1 - 0.25 * ramp(t, 9.0, 9.5)), turn: 7 + CGFloat(sin(t * 2.4)) * 4, alpha: out)
+        f.add(.arm, 0, 0)
+        burst(&f, t - gives - 0.2, at: CGPoint(x: palm.x, y: palm.y - 26), count: 8, reach: 38, life: 1.0, salt: 2, up: false)
+        for i in 0..<3 {
+            let k = (t - gives - 1.4 - Double(i) * 0.7) / 0.8
+            guard k > 0, k < 1 else { continue }
+            let at = [CGPoint(x: 20, y: -46), CGPoint(x: -17, y: -38), CGPoint(x: 19, y: -14)][i]
+            f.add(.twinkle(i), held.x + at.x, held.y + at.y, CGFloat(sin(k * .pi)) * 0.9, turn: CGFloat(k) * 40, alpha: CGFloat(sin(k * .pi)))
+        }
+
+        switch t {
+        case ..<1.2: f.mood = .curious; f.look = CGVector(dx: 7, dy: -5)
+        case ..<2.2: f.mood = .surprised; f.look = CGVector(dx: 7, dy: -2)
+        case ..<(gives - 0.1): f.mood = .curious; f.look = CGVector(dx: 7, dy: 1 + 1.2 * (t - 2.2))
+        case ..<9.0: f.mood = .happy; f.look = CGVector(dx: 2.5 + sin(t), dy: 1)
         default: f.mood = .curious; f.look = .zero
         }
         return f
