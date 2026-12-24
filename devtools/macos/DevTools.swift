@@ -1354,24 +1354,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         return barFace?.image
     }
 
-    /// Personal › Menu bar (`{menubar: true, dark, set?, part?, on?}`): takes the change, then answers with the item as it is
-    /// now on a light and a dark bar and with every ready-made one, all drawn by StatusImage from the current readings.
+    /// Personal › Menu bar: takes the change (`set`: a ready-made one, `icon`, `part` with `style` or without one to hide it, or
+    /// `look`: all of it), then answers with the item as it is now on a light and a dark bar and a picture of every
+    /// choice, all drawn by StatusImage from the current readings.
     func menuBarPage(_ body: [String: Any]) -> [String: Any] {
+        typealias Look = MenuBarLook
         var look = barLook
-        if let id = body["set"] as? String, let s = MenuBarLook.sets.first(where: { $0.id == id }) { look = s.look }
-        if let p = (body["part"] as? String).flatMap(MenuBarLook.Part.init), let on = body["on"] as? Bool { look = look.with(p, on) }
+        let word = { (k: String) in body[k] as? String }
+        if let s = word("set"), let ready = Look.sets.first(where: { $0.id == s }) { look = ready.look }
+        if let i = word("icon").flatMap(Look.Icon.init) { look.icon = i }
+        if let p = word("part").flatMap(Look.Part.init) { look.set(p, word("style").flatMap(Look.Style.init)) }
+        if let all = body["look"] as? [String: Any] {
+            look = Look([:], (all["icon"] as? String).flatMap(Look.Icon.init) ?? .hug)
+            for (k, v) in all["parts"] as? [String: String] ?? [:] { if let p = Look.Part(rawValue: k), let s = Look.Style(rawValue: v) { look.set(p, s) } }
+        }
         if look != barLook {
             barLook = look; look.save()
             if netDiskDue() { sampleNetAndDisk() }
             updateStatusImage()
         }
         let r = barReading, face = barPortrait(), dark = body["dark"] as? Bool ?? false
-        func picture(_ l: MenuBarLook, _ r: StatusImage.Reading, _ dark: Bool) -> [String: Any] {
-            ["w": Double(StatusImage.make(l, r, face: face).size.width), "img": "data:image/png;base64," + (StatusImage.png(l, r, face: face, dark: dark) ?? Data()).base64EncodedString()]
+        func picture(_ l: Look, _ r: StatusImage.Reading, _ dark: Bool, iconOnly: Bool = false) -> [String: Any] {
+            ["w": Double(StatusImage.make(l, r, face: face, iconOnly: iconOnly).size.width), "img": "data:image/png;base64," + (StatusImage.png(l, r, face: face, dark: dark, iconOnly: iconOnly) ?? Data()).base64EncodedString()]
         }
-        var sample = r; if sample.badge == nil { sample.badge = NowBadge() }   // the ready-made ones keep their Claude parts while NOW is off
-        return ["light": picture(look, r, false), "dark": picture(look, r, true), "parts": look.parts.map(\.rawValue), "set": look.set as Any? ?? NSNull(),
-                "sets": MenuBarLook.sets.map { s in picture(s.look, sample, dark).merging(["id": s.id]) { $1 } }, "off": r.badge == nil && look.has(.claude, .wait)]
+        // A choice has to look like itself while NOW is off or nothing waits: then its picture uses made-up numbers.
+        var shown = r, b = r.badge ?? NowBadge()
+        if !b.live || b.weekUsed == nil { b.live = true; b.fresh = true; b.quotaText = "12%·41%"; b.weekUsed = 41 }
+        if !(1...6).contains(b.waiting) { b.waiting = 3 }
+        b.alertLevel = nil; shown.badge = b
+        return ["light": picture(look, r, false), "dark": picture(look, r, true), "icon": look.icon.rawValue,
+                "parts": Dictionary(uniqueKeysWithValues: look.styles.map { ($0.rawValue, $1.rawValue) }),
+                "icons": Look.Icon.allCases.map { picture(Look([:], $0), shown, dark, iconOnly: true).merging(["id": $0.rawValue]) { $1 } },
+                "pieces": Look.Part.allCases.map { p in ["id": p.rawValue, "styles": p.styles.map { picture(Look([p: $0], .none), shown, dark).merging(["id": $0.rawValue]) { $1 } }] as [String: Any] },
+                "sets": Look.sets.map { s in picture(s.look, shown, dark).merging(["id": s.id]) { $1 } }, "off": r.badge == nil && look.has(.claude, .wait)]
     }
     @objc func openMenuBarPage() { switchTab("menubar"); show(via: "menu") }
 
