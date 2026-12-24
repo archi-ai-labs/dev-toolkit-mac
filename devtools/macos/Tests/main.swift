@@ -65,9 +65,12 @@ check(Fmt.percent(12.4) == "12%" && Fmt.percent(12.6) == "13%", "percent roundin
 check(Fmt.gb(1_073_741_824 * 3 / 2) == "1.5 GB", "GB format")
 
 // Level
-check(Level.of(0) == .normal && Level.of(69.9) == .normal, "level normal below 70")
-check(Level.of(70) == .warm && Level.of(89.9) == .warm, "level warm 70…<90")
-check(Level.of(90) == .hot && Level.of(100) == .hot, "level hot from 90")
+check(Level.cpu(queue: 0.9, celsius: 88, thermal: 1) == .normal && Level.gpu(celsius: 88, thermal: 0) == .normal, "hard work is no trouble")
+check(Level.cpu(queue: 1.5, celsius: 60, thermal: 0) == .warm && Level.cpu(queue: 3, celsius: 60, thermal: 0) == .hot, "15 minutes of too much work is")
+check(Level.cpu(queue: 0, celsius: 95, thermal: 0) == .warm && Level.gpu(celsius: 105, thermal: 0) == .hot, "so is a hot chip")
+check(Level.cpu(queue: 0, celsius: 60, thermal: 2) == .warm && Level.gpu(celsius: 60, thermal: 3) == .hot, "and macOS slowing the Mac down")
+check(Level.cpu(queue: nil, celsius: nil, thermal: 0) == .normal && Level.gpu(celsius: nil, thermal: 0) == .normal, "not measured: no verdict")
+check((0...3).contains(Sampler.thermal()) && (Sampler.queue() ?? -1) >= 0, "both are read on this Mac")
 check(Level.of(pressure: 1) == .normal && Level.of(pressure: 2) == .warm && Level.of(pressure: 4) == .hot && Level.of(pressure: nil) == .normal, "memory is judged by macOS's pressure, not by the % in use")
 
 // Which apps use the processor and the graphics chip

@@ -16,6 +16,22 @@ test('memory is judged by macOS, not by how much is in use', () => {
     return JSON.stringify([{ pressure: 1, swap: 'bad', ram: { percent: 97 } }, { pressure: 2, swap: 'ok' }, { pressure: 4 }, { compressed: 'warn', swap: 'ok' }].map(memLv))`;
   assert.deepEqual(run(code), ['ok', 'warn', 'bad', 'warn']);
 });
+test('a busy chip is no trouble; heat, macOS slowing down and 15 minutes of too much work are', () => {
+  const code = `const L = e => e, pct = v => v, nVi = v => v, plural = (n, w) => w, xrW = v => v, SYS = {};
+    ${cut('const RANK = ', '\n')}
+    ${cut('const M = {', 'const memLv = ')}
+    ${cut('const CPU_KEYS = ', 'function meter(')}
+    const at = (o, q = {}) => { const s = { cores: 10, cpu: { total: 100 }, load: [40, 12, 9], thermal: 1, sensors: { gpu: 100, chipC: 90, gpuC: 90, ...q }, ...o }; return worst(s, CPU_KEYS)[1] + ' ' + worst(s, GPU_KEYS)[1] };
+    return JSON.stringify([at(), at({ load: [1, 5, 15] }), at({ load: [1, 5, 30] }), at({}, { chipC: 95 }), at({}, { gpuC: 105 }), at({ thermal: 2 }), at({ thermal: 3 }), at({ load: null, sensors: null, thermal: null })])`;
+  assert.deepEqual(run(code), ['ok ok', 'warn ok', 'bad ok', 'warn ok', 'ok bad', 'warn warn', 'bad bad', 'ok ok']);
+});
+test('the page and the right-click menu have the same limits', () => {
+  const swift = fs.readFileSync(new URL('../../devtools/macos/Stats/Trend.swift', import.meta.url), 'utf8');
+  const js = k => cut(`\n  ${k}: {`, '\n  },').match(/warn: ([\d.]+), bad: ([\d.]+)/).slice(1).map(Number), sw = k => swift.match(new RegExp(`${k} = \\(warm: ([\\d.]+), hot: ([\\d.]+)\\)`)).slice(1).map(Number);
+  assert.deepEqual(sw('chipHeat'), js('chipt'));
+  assert.deepEqual(sw('queue'), js('load'));
+  assert.match(cut('  cpu: {', '\n  },'), /info: true/);
+});
 test('the memory tile, the drawing, the card and Health all ask for that verdict', () => {
   for (const [from, to] of [["const ram = load('RAM'", '\n'], ['function xrUpdate(', '// the machine'], ["const ram = $('#cRam')", '\n'], ["const now = SYS.last, ramLv", '\n']]) assert.match(cut(from, to), /memLv\(|lv: ml/, from);
 });

@@ -422,6 +422,7 @@ button.big.warn{color:var(--warn)}button.big.bad{color:var(--bad)}
 .pair small i{width:8px;height:2px;border-radius:1px}
 .pair b{font:600 17px var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .note{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.chip-n{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px}
 .tile{display:flex;flex-direction:column;gap:2px;text-align:left;font:inherit;color:inherit;background:var(--field);border:1px solid var(--rule);border-radius:9px;padding:8px 9px;min-width:0;position:relative}
 .tile:hover{border-color:color-mix(in srgb,var(--acc) 60%,var(--line))}
@@ -2875,13 +2876,13 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <svg class="spark" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="meter"></div>
       <div class="legend"></div>
-      <div class="note"><button class="mx" data-m="load" data-load></button><button class="mx" data-heat data-m="chipt" hidden></button></div>
+      <div class="note chip-n"><button class="mx" data-m="load" data-load></button><button class="mx" data-heat data-m="chipt" hidden></button><button class="mx" data-slow data-m="thermal" hidden></button></div>
       <div class="ap"><h2>Using the most<small class="ap-t" data-apps-t="cpu"></small></h2><div data-apps="cpu"></div></div>
     </section>
     <section class="card" id="cGpu"><button class="card-x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
-      <div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>GPU<b class="big" data-big></b></div>
+      <div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>GPU<button class="pill" data-pill></button><b class="big" data-big></b></div>
       <svg class="spark" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"></svg>
-      <div class="note" data-note></div>
+      <div class="note chip-n"><button class="mx" data-heat data-m="gput" hidden></button><button class="mx" data-slow data-m="thermal" hidden></button><span data-note></span></div>
       <div class="ap"><h2>Using the most<small class="ap-t" data-apps-t="gpu"></small></h2><div data-apps="gpu"></div></div>
     </section>
     <section class="card" id="cRam"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
@@ -8585,28 +8586,37 @@ const RANK = { ok: 0, info: 0, warn: 1, bad: 2 };
    warn/bad are the thresholds where that level starts. why/todo are per level. */
 const M = {
   cpu: {
-    title: 'CPU usage', vi: L('CPU usage', 'Mức bận của CPU'), dir: 'up', warn: 70, bad: 90, min: 0, max: 100, unit: '%',
+    title: 'CPU usage', vi: L('CPU usage', 'Mức bận của CPU'), info: true,
     get: s => s.cpu.total, fmt: v => pct(v),
     detail: s => L(`Apps ${pct(s.cpu.user)} · macOS ${pct(s.cpu.system)}`, `Ứng dụng ${pct(s.cpu.user)} · macOS ${pct(s.cpu.system)}`),
-    what: L('Share of time the CPU cores are busy, measured over the last 2 seconds. Apps is your own software, macOS is the operating system part (kernel, drivers).', 'Phần trăm thời gian các nhân CPU đang làm việc, đo trong 2 giây gần nhất. Ứng dụng là app của bạn, macOS là phần của hệ điều hành (kernel, driver).'),
-    why: { ok: L('Plenty of CPU left, apps respond instantly.', 'CPU còn dư nhiều, app phản hồi ngay.'),
-           warn: L('The CPU is working hard. Brief peaks when opening apps, building code or exporting video are normal.', 'CPU đang làm việc nặng. Thoáng qua khi mở app, build code hay xuất video là chuyện bình thường.'),
-           bad: L('The CPU is nearly fully busy: apps may stutter, fans spin loudly, battery drains fast. Worrying if it lasts several minutes.', 'CPU gần kín việc: app có thể giật, quạt quay to, pin tụt nhanh. Đáng lo khi kéo dài nhiều phút.') },
-    todo: { ok: L('Nothing to do.', 'Không cần làm gì.'),
-            warn: L('Look at the 2-minute chart: a short spike can be ignored. If it stays high, quit the first app in the list below.', 'Nhìn biểu đồ 2 phút: chỉ là một nhịp ngắn thì bỏ qua. Nếu đứng cao liên tục, thoát app đứng đầu danh sách bên dưới.'),
-            bad: L('Quit the first app in the list below, or restart it.', 'Thoát hoặc mở lại app đứng đầu danh sách bên dưới.') },
+    what: L('Share of time the CPU cores are busy, measured over the last 2 seconds. Apps is your own software, macOS is the operating system part (kernel, drivers). A high number is work being done, not a fault.', 'Phần trăm thời gian các nhân CPU đang làm việc, đo trong 2 giây gần nhất. Ứng dụng là app của bạn, macOS là phần của hệ điều hành (kernel, driver). Số cao là máy đang làm việc, không phải lỗi.'),
+    refs: [[L('Browsing, writing', 'Lướt web, soạn thảo'), '5–20%'], [L('Video call', 'Gọi video'), '15–40%'], [L('Building code, exporting video', 'Build code, xuất video'), L('up to 100%', 'tới 100%')]],
   },
   load: {
-    title: 'Load average', vi: L('CPU queue', 'Hàng chờ CPU'), dir: 'up', warn: 1, bad: 1.5, min: 0, max: 2, unit: L('/ core', '/ nhân'),
-    get: s => s.load ? s.load[0] / s.cores : null, fmt: v => nVi(v, 2),
-    detail: s => L(`${nVi(s.load[0], 2)} ÷ ${s.cores} ${plural(s.cores, 'core')} · 5 min ${nVi(s.load[1], 2)} · 15 min ${nVi(s.load[2], 2)}`, `${nVi(s.load[0], 2)} ÷ ${s.cores} nhân · 5 phút ${nVi(s.load[1], 2)} · 15 phút ${nVi(s.load[2], 2)}`),
-    what: L('Number of tasks running or queued for the CPU, averaged over 1 minute. Divide by the number of cores to compare: 1.0 per core means the CPU is just fully busy.', 'Số tác vụ đang chạy hoặc xếp hàng chờ CPU, trung bình 1 phút. Chia cho số nhân để so sánh: 1.0 mỗi nhân nghĩa là CPU vừa kín việc.'),
-    why: { ok: L('Each core has less than 1 task: nothing has to wait.', 'Mỗi nhân có ít hơn 1 việc: không việc nào phải chờ.'),
-           warn: L('Some tasks are queuing for the CPU, the machine starts to respond more slowly.', 'Đã có việc phải xếp hàng chờ CPU, máy bắt đầu phản hồi chậm hơn.'),
-           bad: L('The queue is 1.5 times the number of cores: every action shows noticeable lag.', 'Hàng chờ dài gấp rưỡi số nhân: thao tác nào cũng thấy rõ độ trễ.') },
+    title: 'Load average', vi: L('CPU queue', 'Hàng chờ CPU'), dir: 'up', warn: 1.5, bad: 3, min: 0, max: 4, unit: L('/ core', '/ nhân'),
+    get: s => s.load ? s.load[2] / s.cores : null, fmt: v => nVi(v, 2),
+    detail: s => L(`${nVi(s.load[2], 2)} ÷ ${s.cores} ${plural(s.cores, 'core')} · 5 min ${nVi(s.load[1], 2)} · 1 min ${nVi(s.load[0], 2)}`, `${nVi(s.load[2], 2)} ÷ ${s.cores} nhân · 5 phút ${nVi(s.load[1], 2)} · 1 phút ${nVi(s.load[0], 2)}`),
+    what: L('Tasks running or queued for each CPU core, averaged over 15 minutes, so a short burst does not count. 1.0 means the CPU is just fully busy.', 'Số việc đang chạy hoặc xếp hàng chờ trên mỗi nhân CPU, trung bình 15 phút, nên một lúc bận ngắn không tính. 1,0 nghĩa là CPU vừa kín việc.'),
+    why: { ok: L('The CPU keeps up with its work.', 'CPU theo kịp việc được giao.'),
+           warn: L('For 15 minutes there has been more work than the CPU can take: the Mac may respond slowly.', 'Suốt 15 phút qua việc nhiều hơn sức CPU: máy có thể phản hồi chậm.'),
+           bad: L('For 15 minutes there has been three times the work the CPU can take: everything lags.', 'Suốt 15 phút qua việc nhiều gấp ba sức CPU: thao tác nào cũng trễ.') },
     todo: { ok: L('Nothing to do.', 'Không cần làm gì.'),
-            warn: L('Compare the 1-minute number with the 15-minute one: if the first is larger, the load is rising. Wait for the heavy task to finish or close some apps.', 'So số 1 phút với số 15 phút: số đầu lớn hơn là tải đang tăng. Đợi tác vụ nặng chạy xong hoặc đóng bớt app.'),
-            bad: L('Close heavy apps or stop background tasks (builds, Docker, photo sync) until this number drops.', 'Đóng app nặng hoặc dừng tác vụ nền (build, Docker, đồng bộ ảnh) cho tới khi số này giảm.') },
+            warn: L('Wait for the heavy work to finish, or quit the first app in the list below.', 'Đợi việc nặng chạy xong, hoặc thoát app đứng đầu danh sách bên dưới.'),
+            bad: L('Quit the first app in the list below, or stop background work (builds, Docker, photo sync).', 'Thoát app đứng đầu danh sách bên dưới, hoặc dừng việc chạy nền (build, Docker, đồng bộ ảnh).') },
+  },
+  thermal: {
+    title: 'Thermal state', vi: L('Slowed down by heat (rated by macOS)', 'Giảm tốc vì nóng (do macOS đánh giá)'), unit: '',
+    get: s => s.thermal ?? null, fmt: v => [L('No', 'Không'), L('Slightly warm', 'Hơi ấm'), L('Slowed down', 'Đang giảm tốc'), L('Slowed a lot', 'Giảm tốc mạnh')][v] || String(v),
+    say: s => `${M.thermal.fmt(s.thermal)} ${L('by heat', 'vì nóng')}`,   // on its own, without the long name before it
+    level: v => v >= 3 ? 'bad' : v >= 2 ? 'warn' : 'ok',
+    zones: { ok: L('No', 'Không'), warn: L('Slowed down', 'Đang giảm tốc'), bad: L('A lot', 'Giảm mạnh') },
+    what: L('macOS slows the CPU and GPU down when the Mac is too hot. This is its own report, not a guess from the temperature.', 'Khi máy quá nóng, macOS cho CPU và GPU chạy chậm lại. Đây là điều macOS tự báo, không phải đoán từ nhiệt độ.'),
+    why: { ok: L('The Mac runs at full speed.', 'Máy đang chạy hết tốc độ.'),
+           warn: L('The Mac is hot, so macOS holds the CPU and GPU back.', 'Máy nóng, macOS đang ghìm CPU và GPU lại.'),
+           bad: L('The Mac is very hot: macOS holds everything back to protect it.', 'Máy rất nóng: macOS ghìm mọi thứ lại để bảo vệ máy.') },
+    todo: { ok: L('Nothing to do.', 'Không cần làm gì.'),
+            warn: L('Leave space around the vents and quit the first app in the list below.', 'Chừa khoảng trống quanh khe gió và thoát app đứng đầu danh sách bên dưới.'),
+            bad: L('Quit heavy apps now and let the Mac cool down somewhere with airflow.', 'Thoát app nặng ngay, để máy nguội ở chỗ thoáng.') },
   },
   pressure: {
     title: 'Memory pressure', vi: L('Memory pressure (rated by macOS)', 'Áp lực bộ nhớ (do macOS đánh giá)'), unit: '',
@@ -8789,6 +8799,10 @@ const M = {
     what: L('The address websites see, assigned by your ISP to the router. All devices at home share one public IP. The Look up button asks api.ipify.org: the only request Dev Buddy sends outside, and only when you click.', 'Địa chỉ mà các website nhìn thấy, do nhà mạng cấp cho router. Mọi thiết bị trong nhà dùng chung một IP công khai. Nút Tra cứu hỏi api.ipify.org: request duy nhất Dev Buddy gửi ra ngoài, chỉ khi bạn bấm.') },
 };
 
+/* The graphics chip runs as hot as the processor and has the same limits. */
+M.gput = { ...M.chipt, title: 'GPU temperature', vi: L('GPU temperature', 'Nhiệt độ GPU'), get: s => s.sensors?.gpuC ?? null, detail: null,
+  what: L('Average of the temperature sensors in the GPU. Apple chips are built to run hot: 70 to 95 °C under heavy work is normal.', 'Trung bình các cảm biến nhiệt trong GPU. Chip Apple chịu nóng tốt: 70 đến 95 °C khi làm việc nặng là bình thường.') };
+
 function levelOf(key, s) {
   const m = M[key]; if (m.info) return 'info';
   const v = m.get(s); if (v == null) return null;
@@ -8799,6 +8813,12 @@ function levelOf(key, s) {
 /* Memory has one verdict on every page: macOS's own (memory pressure). How much is in use says little, since macOS fills
    memory on purpose. Without that verdict, how much is compressed and swapped stands in. */
 const memLv = s => s.pressure ? levelOf('pressure', s) : worst(s, ['compressed', 'swap'])[1];
+/** A reading that is off its limits, in one line. */
+const offLine = (k, s) => M[k].say?.(s) || `${M[k].vi}: ${M[k].fmt(M[k].get(s))}`;
+/* The processor and the graphics chip are judged by trouble, never by how busy they are: 100% for a while is work. Trouble is
+   heat, macOS slowing the Mac down, or 15 minutes of more work than the processor can take. The same limits as Level.cpu and
+   Level.gpu in Stats/Trend.swift. The parts that are read beside the temperature leave it out, since it wears its own colour. */
+const CPU_KEYS = ['load', 'chipt', 'thermal'], GPU_KEYS = ['gput', 'thermal'];
 const worst = (s, keys) => keys.map(k => [k, levelOf(k, s)]).filter(([, l]) => l && l !== 'info')
   .reduce((a, b) => RANK[b[1]] > RANK[a[1]] ? b : a, [keys[0], 'ok']);
 
@@ -9094,7 +9114,7 @@ function xrUpdate(s) {
     ssd: d ? worst(s, ['disk', 'smart'])[1] : 'ok', net: !n ? 'ok' : off ? 'bad' : w ? worst(s, ['rssi', 'snr', 'link'])[1] : 'ok',
   };
   // the machine
-  const cl = levelOf('cpu', s) || 'ok';
+  const cl = worst(s, CPU_KEYS)[1];
   set(XR.die, { stroke: edge(cl) }); XR.cores.forEach(r => r.setAttribute('fill', tone(cl)));
   XR.chipT.textContent = s.chip || '';
   XR.ramDies.forEach(r => r.setAttribute('stroke', edge(lv.ram)));
@@ -9111,7 +9131,7 @@ function xrUpdate(s) {
 
   const q = s.sensors || {}, heat = (v, lim, bad = lim + 10) => v >= bad ? 'var(--x-bad)' : v >= lim ? 'var(--x-warn)' : '';
   const pinSet = (p, v, name, ...lim) => { if (!p) return; p.g.style.display = v == null ? 'none' : ''; if (v != null) { p.t.textContent = `${name}${Math.round(v)}°`; p.t.style.fill = heat(v, ...lim) } };
-  pinSet(XR.pins.chipC, q.chipC, 'CPU ', ...XM_HEAT); pinSet(XR.pins.gpuC, q.gpuC, 'GPU ', ...XM_HEAT); pinSet(XR.pins.ssdC, q.ssdC >= 70 ? q.ssdC : null, '', 70); pinSet(XR.pins.bat, b?.temp >= 40 ? b.temp : null, '', 40);   // these two only when hot
+  pinSet(XR.pins.chipC, q.chipC, 'CPU ', M.chipt.warn); pinSet(XR.pins.gpuC, q.gpuC, 'GPU ', M.gput.warn); pinSet(XR.pins.ssdC, q.ssdC >= 70 ? q.ssdC : null, '', 70); pinSet(XR.pins.bat, b?.temp >= 40 ? b.temp : null, '', 40);   // these two only when hot
   XR.gpuCells.forEach((c, i) => c.setAttribute('opacity', Math.max(.1, Math.min(1, (q.gpu || 0) / 100 * 24 - i)).toFixed(2)));
   XR.fans.forEach((f, i) => { f.rpm = q.fans?.[i] });
 
@@ -9124,42 +9144,42 @@ function xrUpdate(s) {
 /* Last two minutes of each sensor. The app keeps them while the panel is closed too, so the charts are full the moment it opens. */
 const XH = {};
 const xhPush = s => Object.assign(XH, s.sensors?.hist);
-/* How hard a part works: 0 normal, 1 busy, 2 strained. Never by colour alone: the number carries a mark too. */
-const XM_LOAD = [60, 85], XM_HEAT = [75, 95], XM_MARK = ['', '△ ', '▲ '], xmLevel = (v, lim) => v >= lim[1] ? 2 : v >= lim[0] ? 1 : 0;
-/* The last two minutes as a filled line, newest at the right edge; the fill keeps a quiet reading in sight. Each stretch takes the colour of its own level, so a strained minute stays in sight. */
-let xmId = 0;
-function xmChart(hist, max, lim) {
-  const n = 60, a = (hist || []).slice(-n), y = v => 38 - Math.min(Math.max(v, 0) / max, 1) * 36, id = 'xl' + (xmId = (xmId + 1) % 100);
+/* 0 normal, 1 needs attention, 2 critical. Never by colour alone: the number carries a mark too. */
+const XM_MARK = ['', '△ ', '▲ '];
+/* The last two minutes as a filled line, newest at the right edge; the fill keeps a quiet reading in sight. */
+function xmChart(hist, max) {
+  const n = 60, a = (hist || []).slice(-n), y = v => 38 - Math.min(Math.max(v, 0) / max, 1) * 36;
   const d = a.length < 2 ? '' : a.map((v, i) => `${i ? 'L' : 'M'}${((n - a.length + i) * 200 / (n - 1)).toFixed(1)} ${y(v).toFixed(1)}`).join('');
-  const col = lim ? `url(#${id})` : 'var(--g)', stop = (at, c) => `<stop offset="${at / max}" stop-color="var(--${c})"/>`;
   return `<svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">` +
-    (lim ? `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y(0)}" x2="0" y2="${y(max)}">${stop(lim[0], 'g')}${stop(lim[0], 'y')}${stop(lim[1], 'y')}${stop(lim[1], 'h')}</linearGradient>` : '') +
-    (d && `<path d="${d}V40H${((n - a.length) * 200 / (n - 1)).toFixed(1)}Z" fill="${col}" opacity=".3"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`) + '</svg>';
+    (d && `<path d="${d}V40H${((n - a.length) * 200 / (n - 1)).toFixed(1)}Z" fill="var(--g)" opacity=".3"/><path d="${d}" fill="none" stroke="var(--g)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`) + '</svg>';
 }
 /* Left: what computes and what it costs. Right: memory, disk, network (where its dots fly to) and battery. */
 function xmPaint(s) {
   const q = s.sensors, b = s.battery, d = s.disk, n = s.net, split = q?.eCores?.length && q?.pCores?.length, off = !n || n.kind === 'Offline';
-  const says = ['', L('Busy', 'Đang bận'), L('Strained', 'Đang căng')], lvOf = k => ({ warn: 1, bad: 2 })[levelOf(k, s)] || 0, offOf = k => lvOf(k) ? LV[levelOf(k, s)] : '';
+  const lvOf = k => ({ warn: 1, bad: 2 })[levelOf(k, s)] || 0, offOf = k => lvOf(k) ? LV[levelOf(k, s)] : '';
   const top = (h, least) => Math.max(least, ...(h || [])) * 1.05;   // rates and power have no 100%: the tallest reading, but idle stays low
   const clock = v => !v ? '' : v >= 1000 ? `${nVi(v / 1000, 1)} GHz` : `${Math.round(v)} MHz`;
-  const tile = ({ name, big, lv = 0, more = [], ml = 0, heat, hist, max = 100, lim, level, tip = '', note = '', card = '' }) => {
-    const hl = heat == null ? 0 : xmLevel(heat, XM_HEAT), deg = heat == null ? '' : Math.round(heat) + '°', why = note || says[Math.max(lv, hl)], rest = more.filter(Boolean).join(' · ');
+  const tile = ({ name, big, lv = 0, more = [], ml = 0, heat, hl = 0, hist, max = 100, level, tip = '', note = '', card = '' }) => {
+    const deg = heat == null ? '' : Math.round(heat) + '°', why = note, rest = more.filter(Boolean).join(' · ');
     return { card, why: [why, tip].filter(Boolean).join(' · '), say: [name, big, deg, rest, tip, why].filter(Boolean).join(', '),
       html: `<span class="xm-h">${name}<span>${deg && `<span class="l${hl}">${XM_MARK[hl]}${deg}</span>`}${deg && rest && ' · '}${rest && `<span class="l${ml}">${XM_MARK[ml]}${esc(rest)}</span>`}</span></span><span class="xm-v l${lv}">${XM_MARK[lv]}${big}</span>` +
-        (level == null ? xmChart(hist, max, lim) : `<span class="xm-b"><i style="width:${level}%;background:var(--${['g', 'y', 'h'][lv]})"></i></span>`) };
+        (level == null ? xmChart(hist, max) : `<span class="xm-b"><i style="width:${level}%;background:var(--${['g', 'y', 'h'][lv]})"></i></span>`) };
   };
-  const load = (name, v, hist, o) => tile({ name, big: v == null ? '…' : pct(v), lv: v == null ? 0 : xmLevel(v, XM_LOAD), hist, lim: XM_LOAD, ...o });
+  const load = (name, v, hist, o) => tile({ name, big: v == null ? '…' : pct(v), hist, ...o });
+  // A busy chip keeps its plain colour; trouble colours the number, heat the temperature, and the tooltip says which.
+  const chip = (keys, t) => { const own = keys.filter(k => k !== t), say = keys.filter(k => lvOf(k)).map(k => offLine(k, s)).join(' · ');
+    return { lv: Math.max(...own.map(lvOf)), heat: M[t].get(s), hl: lvOf(t), note: say } };
   const ml = { warn: 1, bad: 2 }[memLv(s)] || 0;   // the colour is macOS's verdict, the same as on the card below
-  const ram = load('RAM', s.ram.percent, q ? XH.ram : null, { lv: ml, lim: null, note: ml ? LV[memLv(s)] : '', tip: s.pressure ? L(`macOS rates memory: ${LV[memLv(s)].toLowerCase()}`, `macOS đánh giá bộ nhớ: ${LV[memLv(s)].toLowerCase()}`) : '', more: [s.swap && `swap ${nVi(s.swap.used / 1073741824, s.swap.used >= 10737418240 ? 0 : 1)} GB`], card: 'cRam', ...(q ? {} : { level: Math.min(s.ram.percent, 100) }) });
+  const ram = load('RAM', s.ram.percent, q ? XH.ram : null, { lv: ml, note: ml ? LV[memLv(s)] : '', tip: s.pressure ? L(`macOS rates memory: ${LV[memLv(s)].toLowerCase()}`, `macOS đánh giá bộ nhớ: ${LV[memLv(s)].toLowerCase()}`) : '', more: [s.swap && `swap ${nVi(s.swap.used / 1073741824, s.swap.used >= 10737418240 ? 0 : 1)} GB`], card: 'cRam', ...(q ? {} : { level: Math.min(s.ram.percent, 100) }) });
   const fan = Math.max(0, ...(q?.fans || [])), watt = (k, v) => v != null && `${k} ${xrW(v)}`, io = d?.readHist?.map((v, i) => v + (d.writeHist?.[i] || 0));
   const mac = [split ? `${q.pCores.length}P + ${q.eCores.length}E` : L(`${s.cores} cores`, `${s.cores} nhân`), Math.round(s.ram.total / 1073741824) + ' GB', d && `SSD ${fmtB(d.total)}`, s.os, s.uptime && L('up ', 'đã chạy ') + upFor(s.uptime)];
   $('#xm').innerHTML = `<b>${esc(s.chip || '')}</b> · ${esc(mac.filter(Boolean).join(' · '))}`;
   const [left, right] = document.querySelectorAll('#xb .xm-c');
   // A chip that names its cores differently gives no split: one number for all of them. A Mac without sensors has no GPU and power.
   xmPut(left, [
-    ...(split ? [load('E-CPU', XH.e?.at(-1), XH.e, { more: [clock(q.eMHz)], card: 'cCpu' }), load('P-CPU', XH.p?.at(-1), XH.p, { heat: q.chipC, more: [clock(q.pMHz)], card: 'cCpu' })]
-      : [load('CPU', s.cpu.total, s.cpu.history, { heat: q?.chipC, card: 'cCpu' })]),
-    q && load('GPU', q.gpu, XH.gpu, { heat: q.gpuC, more: [clock(q.gpuMHz)], card: 'cGpu' }),
+    ...(split ? [load('E-CPU', XH.e?.at(-1), XH.e, { ...chip(CPU_KEYS, 'chipt'), heat: null, more: [clock(q.eMHz)], card: 'cCpu' }), load('P-CPU', XH.p?.at(-1), XH.p, { ...chip(CPU_KEYS, 'chipt'), more: [clock(q.pMHz)], card: 'cCpu' })]
+      : [load('CPU', s.cpu.total, s.cpu.history, { ...chip(CPU_KEYS, 'chipt'), card: 'cCpu' })]),
+    q && load('GPU', q.gpu, XH.gpu, { ...chip(GPU_KEYS, 'gput'), more: [clock(q.gpuMHz)], card: 'cGpu' }),
     q && tile({ name: L('Power', 'Điện'), big: q.watts == null ? '–' : xrW(q.watts), more: [q.fans?.length && (fan < 1 ? L('fans off', 'quạt nghỉ') : `${nInt(fan)} rpm`)], hist: XH.w, max: top(XH.w, 20),
       tip: [watt('CPU', q.cpuW), watt('GPU', q.gpuW), watt('ANE', q.aneW)].filter(Boolean).join(' · ') }),
     !q && ram].filter(Boolean));
@@ -9270,24 +9290,29 @@ window.setStats = s => {
   $('#sysHost').title = mac;
 
   // CPU
-  const cpu = $('#cCpu'), [cpuK, cpuL] = worst(s, ['cpu', 'load', 'chipt']), cl = levelOf('cpu', s);
+  const cpu = $('#cCpu'), [cpuK, cpuL] = worst(s, CPU_KEYS), hot = k => ({ warn: 1, bad: 1 })[levelOf(k, s)];
   cpu.dataset.lv = cpuL; pill(cpu.querySelector('[data-pill]'), cpuL, cpuK);
-  const cb = cpu.querySelector('[data-big]'); cb.textContent = pct(s.cpu.total); cb.className = 'big mx ' + cl;
-  spark(cpu.querySelector('.spark'), [[s.cpu.history, LV_COLOR[cl] === LV_COLOR.ok ? 'var(--acc)' : LV_COLOR[cl]]], 100);
+  const cb = cpu.querySelector('[data-big]'); cb.textContent = pct(s.cpu.total);
+  spark(cpu.querySelector('.spark'), [[s.cpu.history, 'var(--acc)']], 100);
   meter(cpu.querySelector('.meter'), [[s.cpu.user / 100, 'var(--k)', L('Apps', 'Ứng dụng')], [s.cpu.system / 100, 'var(--sys)', 'macOS']]);
   cpu.querySelector('.legend').innerHTML = `<span><i style="background:var(--k)"></i>${L('Apps', 'Ứng dụng')}<b>${pct(s.cpu.user)}</b></span><span><i style="background:var(--sys)"></i>macOS<b>${pct(s.cpu.system)}</b></span>`;
   const ll = levelOf('load', s), ld = cpu.querySelector('[data-load]');
   ld.hidden = !s.load;
-  if (s.load) ld.innerHTML = `<span class="dot ${ll}" title="${LV[ll]}"></span>${L('Load', 'Hàng chờ')} ${s.load.map(v => nVi(v, 2)).join(' · ')} <span style="opacity:.8">(${nVi(s.load[0] / s.cores, 2)} / ${L('core', 'nhân')})</span>${qm}`;
+  if (s.load) ld.innerHTML = `<span class="dot ${ll}" title="${LV[ll]}"></span>${L('Queue', 'Hàng chờ')} ${M.load.fmt(M.load.get(s))} / ${L('core', 'nhân')} · ${L('15 min', '15 phút')}${qm}`;
   const hl = levelOf('chipt', s), ht = cpu.querySelector('[data-heat]'); ht.hidden = !hl;
   if (hl) ht.innerHTML = `<span class="dot ${hl}" title="${LV[hl]}"></span>${L('Temperature', 'Nhiệt độ')} ${M.chipt.fmt(s.sensors.chipC)}${qm}`;
+  const slow = (box, on) => { const e = box.querySelector('[data-slow]'); e.hidden = !on; if (on) e.innerHTML = `<span class="dot ${levelOf('thermal', s)}"></span>${M.thermal.say(s)}${qm}` };
+  slow(cpu, hot('thermal'));
 
   // GPU
   const g = $('#cGpu'), gs = s.sensors;
   if (gs) {
+    const [gk, gl] = worst(s, GPU_KEYS); g.dataset.lv = gl; pill(g.querySelector('[data-pill]'), gl, gk); slow(g, hot('thermal'));
+    const gh = levelOf('gput', s), gt = g.querySelector('[data-heat]'); gt.hidden = !gh;
+    if (gh) gt.innerHTML = `<span class="dot ${gh}" title="${LV[gh]}"></span>${L('Temperature', 'Nhiệt độ')} ${M.gput.fmt(gs.gpuC)}${qm}`;
     g.querySelector('[data-big]').textContent = gs.gpu == null ? '…' : pct(gs.gpu);
     spark(g.querySelector('.spark'), [[gs.hist?.gpu || [], 'var(--acc)']], 100);
-    g.querySelector('[data-note]').textContent = [gs.gpuC && L(`Temperature ${Math.round(gs.gpuC)} °C`, `Nhiệt độ ${Math.round(gs.gpuC)} °C`), gs.gpuMHz && xrGHz(gs.gpuMHz), gs.gpuW != null && xrW(gs.gpuW)].filter(Boolean).join(' · ');
+    g.querySelector('[data-note]').textContent = [gs.gpuMHz && xrGHz(gs.gpuMHz), gs.gpuW != null && xrW(gs.gpuW)].filter(Boolean).join(' · ');
   }
 
   // Memory
@@ -9363,7 +9388,7 @@ window.setStats = s => {
   }
 
   // Overall status in the header: counts of metrics needing attention.
-  const keys = ['cpu', 'load', 'chipt', s.pressure ? 'pressure' : 'swap', 'rssi', 'snr', 'link', 'disk', 'smart', 'batt', 'bhealth', 'btemp'];
+  const keys = ['load', 'chipt', 'gput', 'thermal', s.pressure ? 'pressure' : 'swap', 'rssi', 'snr', 'link', 'disk', 'smart', 'batt', 'bhealth', 'btemp'];
   const lv = keys.map(k => [k, levelOf(k, s)]).filter(([, l]) => l);
   const bads = lv.filter(([, l]) => l === 'bad'), warns = lv.filter(([, l]) => l === 'warn');
   const all = $('#sysAll'); all.hidden = false;
@@ -10945,7 +10970,7 @@ function hmSys(keys, part) {
   const s = SYS.last; if (!s) return hmWait();
   const [k, lv] = worst(s, keys), own = levelOf(keys[0], s), mark = own === 'warn' || own === 'bad' ? own : 'ok';
   const x = part(s, mark); if (!x) return `<p class="hm-none">${esc(L('Not on this Mac', 'Máy này không có'))}</p>`;
-  const [big, unit, line, o = {}] = x, why = lv !== 'ok' && k !== keys[0] && M[k]?.get ? `${M[k].vi}: ${M[k].fmt(M[k].get(s))}` : '';
+  const [big, unit, line, o = {}] = x, why = lv !== 'ok' && k !== keys[0] && M[k]?.get ? offLine(k, s) : '';
   return hmNum(big, unit, line, { lv, mark, why, ...o });
 }
 /* Today as a place: the sky is the hour, the sun or the moon stands where the clock is, each habit is a mark on its
@@ -11021,13 +11046,13 @@ const HOME = {
     if (!a?.live) return hmNum('–', '', HOME_AI_OFF());
     const n = a.awake | 0, wait = a.waiting | 0;
     return hmNum(n, L('awake', 'đang thức'), wait ? L(`${wait} waiting for you`, `${wait} phiên chờ bạn`) : L('none waiting for you', 'không phiên nào chờ bạn'), { side: wait ? L(`! ${wait} waiting`, `! ${wait} chờ`) : '', sl: 'warn', pic: n ? HM_PIC.sess(hmW(size), n, wait) : '' }) } },
-  cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', card: 'cCpu', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load'], s => { const t = s.sensors?.chipC, lv = levelOf('chipt', s) || 'ok', n = L(`${s.cores} cores`, `${s.cores} nhân`);
-    return [Math.round(s.cpu.total), '%', t == null ? n : `${n}, ${Math.round(t)}°C`, { side: t == null ? n : '', temp: t == null ? '' : `${hmMark(lv)}${Math.round(t)}°`, sl: lv, pic: xmChart(s.cpu.history, 100, [M.cpu.warn, M.cpu.bad]), wide: true }] }) },
+  cpu: { name: () => 'CPU', icon: 'i-chip', sizes: 'sw', go: 'sys', card: 'cCpu', here: () => grpHere('sys'), html: () => hmSys(['cpu', 'load', 'thermal'], s => { const t = s.sensors?.chipC, lv = levelOf('chipt', s) || 'ok', n = L(`${s.cores} cores`, `${s.cores} nhân`);
+    return [Math.round(s.cpu.total), '%', t == null ? n : `${n}, ${Math.round(t)}°C`, { side: t == null ? n : '', temp: t == null ? '' : `${hmMark(lv)}${Math.round(t)}°`, sl: lv, mark: worst(s, ['load', 'thermal'])[1], pic: xmChart(s.cpu.history, 100), wide: true }] }) },
   ram: { name: () => L('Memory', 'Bộ nhớ'), icon: 'i-ram', sizes: 'sw', go: 'sys', card: 'cRam', here: () => grpHere('sys'), html: size => hmSys(['ram', SYS.last?.pressure ? 'pressure' : 'swap'].filter(k => M[k]), (s, lv) => { const g = `${nVi(s.ram.used / 1073741824, 1)} / ${nVi(s.ram.total / 1073741824)} GB`; return [Math.round(s.ram.percent), '%', g, { side: g.replace(' / ', '/'), pic: HM_PIC.ram(hmW(size), s.ram.percent, lv) }] }) },
   buddy: { name: () => 'Dev Buddy', icon: 'i-buddy', sizes: 'swb', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnBuddy() : cnSmall(size) },
   ai: { name: () => L('AI spend', 'Tiền AI'), icon: 'i-receipt', sizes: 'sb', open: true, here: () => !!appCtl(), html: size => size === 'b' ? cnAi() : cnAiSmall() },
-  gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', card: 'cGpu', here: () => !!SYS.last?.sensors, html: () => { const q = SYS.last?.sensors; if (q?.gpu == null) return hmWait();
-    const f = q.gpuMHz ? xrGHz(q.gpuMHz) : '', t = q.gpuC ? `${Math.round(q.gpuC)}°C` : ''; return hmNum(Math.round(q.gpu), '%', [f, t].filter(Boolean).join(' · '), { side: f, temp: q.gpuC ? `${Math.round(q.gpuC)}°` : '', pic: xmChart(q.hist?.gpu, 100), wide: true }) } },
+  gpu: { name: () => 'GPU', icon: 'i-monitor', sizes: 'sw', go: 'sys', card: 'cGpu', here: () => !!SYS.last?.sensors, html: () => { const s = SYS.last, q = s?.sensors; if (q?.gpu == null) return hmWait(); const gl = levelOf('gput', s) || 'ok', slow = levelOf('thermal', s) || 'ok';
+    const f = q.gpuMHz ? xrGHz(q.gpuMHz) : '', t = q.gpuC ? `${Math.round(q.gpuC)}°C` : ''; return hmNum(Math.round(q.gpu), '%', [f, t].filter(Boolean).join(' · '), { side: f, lv: slow, why: slow === 'ok' ? '' : offLine('thermal', s), sl: gl, temp: q.gpuC ? `${hmMark(gl)}${Math.round(q.gpuC)}°` : '', pic: xmChart(q.hist?.gpu, 100), wide: true }) } },
   heat: { name: () => L('Heat', 'Nhiệt'), icon: 'i-pulse', sizes: 'sw', go: 'sys', here: () => !!SYS.last?.sensors, html: size => { const q = SYS.last?.sensors; if (q?.chipC == null) return hmWait();
     const fans = q.fans?.length ? q.fans.some(f => f >= 1) ? L(`fans ${nInt(Math.max(...q.fans))}`, `quạt ${nInt(Math.max(...q.fans))}`) : L('fans resting', 'quạt nghỉ') : '', lv = levelOf('chipt', SYS.last), side = [q.watts && xrW(q.watts), size === 'w' && fans].filter(Boolean).join(' · ');
     return hmNum(Math.round(q.chipC) + '°', size === 'w' || !fans ? 'CPU' : fans, [q.watts && xrW(q.watts), fans].filter(Boolean).join(' · '), { lv, side, pic: HM_PIC.heat(hmW(size), q.chipC, lv) }) } },

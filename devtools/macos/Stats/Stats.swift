@@ -64,6 +64,15 @@ enum Sampler {
         return sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &len, nil, 0) == 0 && level > 0 ? Int(level) : nil
     }
 
+    /// macOS's own verdict on heat: 0 nominal, 1 fair, 2 serious (the chip is slowed down), 3 critical.
+    static func thermal() -> Int { ProcessInfo.processInfo.thermalState.rawValue }
+
+    /// Work running or waiting for each core, over the last 15 minutes.
+    static func queue() -> Double? {
+        var load = [Double](repeating: 0, count: 3)
+        return getloadavg(&load, 3) == 3 ? load[2] / Double(max(1, ProcessInfo.processInfo.activeProcessorCount)) : nil
+    }
+
     private static let host = mach_host_self() // fetched once: each call creates a port right
 
     static func cpuTicks() -> CPUTicks? {

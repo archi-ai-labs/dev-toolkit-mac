@@ -46,6 +46,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A busy CPU or GPU is no longer shown as trouble.** 99% for a while is work, so it keeps its plain colour. Amber and red
+  now mean a hot chip (95 °C, 105 °C), macOS slowing the Mac down because of heat, or more work than the CPU can take for
+  15 minutes. The header, numbers and cards of System, the Overview, the right-click menu and the menu bar all follow it, and
+  the GPU card has a verdict too.
 - **Memory has one verdict everywhere: macOS's own.** The colour on System, Health, the Overview and the menu follows
   memory pressure, not how full memory is, since a full memory is normal on a Mac. Percentages say what they count.
 - **The Overview counts every open port**, the same number as the Open ports page. Pressing CPU, Memory or GPU there opens

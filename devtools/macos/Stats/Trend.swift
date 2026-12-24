@@ -1,15 +1,24 @@
 import Foundation
 
-/// How loaded a resource is; drives the colour of numbers and charts in the menu.
-enum Level: Equatable {
+/// Whether something is wrong; drives the colour of numbers and charts in the menu.
+///
+/// Never by how busy a chip is: 100% for a while is work, not a fault. The same limits as CPU_KEYS and GPU_KEYS on the
+/// page (index.html), which now/test/machinepages.test.js compares.
+enum Level: Int, Comparable {
     case normal, warm, hot
+    static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
 
-    static let warmPercent: Double = 70
-    static let hotPercent: Double = 90
+    static let chipHeat = (warm: 95.0, hot: 105.0), ssdHeat = (warm: 70.0, hot: 80.0), queue = (warm: 1.5, hot: 3.0)
 
-    static func of(_ percent: Double) -> Level {
-        percent >= hotPercent ? .hot : percent >= warmPercent ? .warm : .normal
+    static func of(_ v: Double?, _ limit: (warm: Double, hot: Double)) -> Level {
+        guard let v else { return .normal }
+        return v >= limit.hot ? .hot : v >= limit.warm ? .warm : .normal
     }
+    /// macOS's own word on slowing the Mac down because of heat: 0 no, 1 slightly warm, 2 serious, 3 critical.
+    static func of(thermal: Int) -> Level { thermal >= 3 ? .hot : thermal >= 2 ? .warm : .normal }
+    /// queue: work waiting for each core, over 15 minutes.
+    static func cpu(queue q: Double?, celsius: Double?, thermal: Int) -> Level { max(of(q, queue), of(celsius, chipHeat), of(thermal: thermal)) }
+    static func gpu(celsius: Double?, thermal: Int) -> Level { max(of(celsius, chipHeat), of(thermal: thermal)) }
     /// Memory is judged by macOS, not by how much is in use: it fills memory on purpose, so 80% is an ordinary day.
     /// 1 normal, 2 warning, 4 critical; nil when macOS does not say.
     static func of(pressure: Int?) -> Level {
