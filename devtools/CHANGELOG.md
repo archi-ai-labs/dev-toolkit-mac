@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.30.0] - 2026-12-24
+
+A buddy that celebrates Christmas, New Year, Tết and Mid-Autumn, a menu bar item you mix yourself, open ports that show what
+the internet can reach, oMLX beside Ollama, and an Overview on one page.
+
 ### Added
 
 - **Rest the pointer on the buddy on a holiday, and its scene plays.** No click, no typing: it looks curious for a moment,
@@ -63,7 +68,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   summaries and AI translations. Money is what the provider reports, or tokens times a dated price table, marked
   ≈. A plan or a model on this Mac says so instead of $0, and an unknown price is named, not guessed. Only counts
   are kept, never what you asked. Claude Code and the plan's quota are not in it.
-
 - **Pictures in Following.** Each thing you follow has a picture before its name: that of its latest story, the owner of a
   GitHub project, or the logo of a feed; without one it has a sign. Its page looks like the news, with a large picture first.
   Google News gives no pictures, so for words you follow Dev Buddy also reads the feeds of up to four papers and looks for
