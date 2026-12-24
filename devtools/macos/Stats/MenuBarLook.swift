@@ -5,13 +5,14 @@ import Foundation
 struct MenuBarLook: Equatable {
     enum Part: String, CaseIterable {
         case mac, claude, wait, net, disk
-        /// The styles this part can be drawn in. A network speed has no full mark, so it has no bar.
-        var styles: [Style] { self == .net ? [.num, .short] : [.num, .bar, .short] }
+        /// The styles this part can be drawn in. A network speed has no full mark, so it has no bar. Blocks are for what this
+        /// Mac fills up: Claude's week stays a bar, so the two never look alike.
+        var styles: [Style] { switch self { case .net: [.num, .short]; case .mac, .disk: [.num, .bar, .block, .short]; case .claude, .wait: [.num, .bar, .short] } }
     }
     /// `hug`: braces around the parts. `lead`: braces before them. `face`: the user's own buddy. `none`: parts only; with no
     /// part to show either, the drawing falls back to the braces, so there is always something to press.
     enum Icon: String, CaseIterable { case hug, lead, face, none }
-    enum Style: String { case num, bar, short }
+    enum Style: String { case num, bar, block, short }
 
     /// The parts that show, and how.
     private(set) var styles: [Part: Style] = [:]
@@ -24,14 +25,14 @@ struct MenuBarLook: Equatable {
     init(_ parts: [Part], _ icon: Icon = .hug, _ style: Style = .num) { self.init(Dictionary(parts.map { ($0, style) }) { a, _ in a }, icon) }
 
     var parts: [Part] { Part.allCases.filter { styles[$0] != nil } }
-    /// nil hides the part. A style it does not have becomes the plain one.
-    mutating func set(_ p: Part, _ s: Style?) { styles[p] = s.map { p.styles.contains($0) ? $0 : .num } }
+    /// nil hides the part. A style it does not have becomes the nearest one: a bar for blocks, else the plain one.
+    mutating func set(_ p: Part, _ s: Style?) { styles[p] = s.map { p.styles.contains($0) ? $0 : $0 == .block && p.styles.contains(.bar) ? .bar : .num } }
     func has(_ p: Part...) -> Bool { p.contains { styles[$0] != nil } }
 
     /// The ready-made ones, in the order of the page. The first is how it comes.
     static let sets: [(id: String, look: MenuBarLook)] = [
         ("now", MenuBarLook([.mac, .claude])), ("icon", MenuBarLook([])), ("short", MenuBarLook([.mac, .claude], .lead, .short)),
-        ("bar", MenuBarLook([.mac, .claude], .hug, .bar)), ("claude", MenuBarLook([.claude, .wait], .face)), ("full", MenuBarLook([.mac, .net, .disk], .none)),
+        ("bar", MenuBarLook([.mac, .claude], .hug, .bar)), ("block", MenuBarLook([.mac, .claude], .hug, .block)), ("claude", MenuBarLook([.claude, .wait], .face)), ("full", MenuBarLook([.mac, .net, .disk], .none)),
     ]
 
     // MARK: Kept

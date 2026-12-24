@@ -59,6 +59,9 @@ enum Level: Int, Comparable {
     }
 }
 
+/// A level as separate blocks: how many of `count` are lit. Something in use lights at least one, and only a full one lights them all.
+func litBlocks(_ share: Double, of count: Int) -> Int { share <= 0 ? 0 : share >= 1 ? count : min(max(Int((share * Double(count)).rounded()), 1), count - 1) }
+
 /// Fixed-size history of percentages (oldest first), for the CPU sparkline.
 struct History: Equatable {
     let capacity: Int

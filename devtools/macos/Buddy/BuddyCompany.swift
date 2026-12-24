@@ -15,7 +15,7 @@ import SwiftUI
     var menu: () -> Void = {}
 
     private var strip: BesidePanel<InfoStrip>?, bubble: BesidePanel<Bubble>?
-    private var rows: [InfoRow] = [], style = BuddySettings.infoStyle
+    private var rows: [InfoRow] = [], style = BuddySettings.infoStyle, drawn = BuddySettings.infoDraw
     private var reading = BuddyReading(), facts = BuddyFacts(), watch = InfoWatch()
     private var notice: BuddyNotice?, closing: Timer?
     private var near = false, waited = false   // the pointer is on the bubble; it already got its second chance
@@ -109,7 +109,7 @@ import SwiftUI
     func refresh() {
         if let f = focusUntil, f <= Date() { focusUntil = nil }
         settle()
-        let look = BuddySettings.infoStyle, items = watch.shown(BuddySettings.infoItems, waiting: BuddySettings.infoWait)
+        let look = BuddySettings.infoStyle, draw = BuddySettings.infoDraw, items = watch.shown(BuddySettings.infoItems, waiting: BuddySettings.infoWait)
         // The pointer left while the strip was drawn anew: no word of it came.
         if over, look != .bar || strip.map({ !$0.frame.insetBy(dx: -4, dy: -4).contains(NSEvent.mouseLocation) }) ?? true { over = false; under = nil }
         let info = BuddySettings.info && !items.isEmpty
@@ -119,12 +119,12 @@ import SwiftUI
         // VoiceOver has no pointer to rest on it: everything is there from the start.
         let wide = look == .bar && info && (over || NSWorkspace.shared.isVoiceOverEnabled)
         var known = reading
-        if look != .card { known.beat = [] }   // drawn there alone: elsewhere it would only redraw the strip
+        if look != .card || draw != .blocks { known.beat = [] }   // drawn there alone: elsewhere it would only redraw the strip
         var now = info ? InfoRow.rows(wide ? BuddySettings.infoItems : items, known, now: Date()) : []
         if look == .bar { now = wide ? InfoRow.whole(now) : InfoRow.brief(now, on: watch.on) }
-        guard now != rows || wide != shownWide || look != style || strip == nil || focusUntil != shownFocus || hush != shownHush else { return }
-        rows = now; style = look; shownWide = wide; shownFocus = focusUntil; shownHush = hush
-        let content = InfoStrip(rows: rows, style: style, open: { [weak self] in self?.open($0) }, focus: focusUntil, focusFrom: focusFrom, hush: hush,
+        guard now != rows || wide != shownWide || look != style || draw != drawn || strip == nil || focusUntil != shownFocus || hush != shownHush else { return }
+        rows = now; style = look; drawn = draw; shownWide = wide; shownFocus = focusUntil; shownHush = hush
+        let content = InfoStrip(rows: rows, style: style, draw: draw, open: { [weak self] in self?.open($0) }, focus: focusUntil, focusFrom: focusFrom, hush: hush,
                                 tapFocus: { [weak self] in self?.menu() }, wide: wide, hover: { [weak self] in self?.pointer($0) })
         let new = strip == nil
         if new { strip = BesidePanel(content, shadow: false) }

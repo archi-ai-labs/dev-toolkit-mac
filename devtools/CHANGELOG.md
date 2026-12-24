@@ -25,6 +25,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The small table under the buddy tells its numbers apart.** The CPU is a thin line of its latest readings, memory, battery
   and disk are twelve separate blocks, and only Claude's week is a continuous bar. The disk's blocks show how much is used,
   and its number is still the free space.
+- **Three ways to draw that table:** *Blocks*, *Plain bars* as before, or *Columns*, upright and side by side. Pick one under
+  the strip's style in the right-click panel or in Settings, or ask the buddy.
+- **Blocks in the menu bar too**, for CPU and RAM and for the disk, as one more style on the Menu bar page. They are as wide as
+  the bars, and Claude's week stays a continuous bar. Your own mix stays as it is.
 - **Limits suggested from this Mac's own days.** One press asks the buddy's AI, or works them out on this Mac with no AI.
   Only numbers and the names of measures are sent, and the page shows exactly what. Nothing changes until you accept it, one
   by one or all. With fewer than seven full days of readings nothing is suggested. An answer that makes no sense is refused.

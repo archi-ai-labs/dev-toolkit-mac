@@ -732,20 +732,20 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
    The ready-made ones stand aside, a card each. */
 .mb-pick{display:grid;grid-template-columns:minmax(0,1fr) 226px;gap:14px;margin-top:14px}
 .mb-rows{padding:3px 14px;border-radius:var(--r-card);background:var(--surface)}
-.mb-row{display:grid;grid-template-columns:30px minmax(0,1fr) repeat(3,92px);gap:0 8px;align-items:center;height:54px}
+.mb-row{display:grid;grid-template-columns:30px minmax(0,1fr) repeat(4,76px);gap:0 8px;align-items:center;height:54px}
 .mb-row+.mb-row{border-top:1px solid var(--rule)}
 .mb-row h2{margin:0 0 0 2px;font:500 13.5px/18px var(--sans)}.mb-row.off h2{color:var(--mute)}
 .mb-c{display:grid;place-items:center;min-width:0;height:40px;padding:0 6px;border:0;border-radius:var(--r-ctrl);background:none;cursor:pointer}
 .mb-c img{height:19px;max-width:100%;object-fit:contain;opacity:.7}.off .mb-c img{opacity:.45}
 .mb-c:hover{background:var(--hover)}.mb-row .mb-c:hover img,.mb-c[aria-pressed=true] img{opacity:1}
 .mb-c[aria-pressed=true]{background:var(--acc-soft);box-shadow:inset 0 0 0 1.5px var(--acc)}
-.mb-c[data-style=bar]{grid-column:4}.mb-c[data-style=short]{grid-column:5}
+.mb-c[data-style=bar]{grid-column:4}.mb-c[data-style=block]{grid-column:5}.mb-c[data-style=short]{grid-column:6}
 .mb-ready{display:flex;flex-direction:column;gap:8px;min-height:388px}
 .mb-ready h2{margin:0 0 -3px 2px;font:500 12.5px/18px var(--sans);color:var(--mute)}
 .mb-ready button{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;padding:3px 12px;border:0;border-radius:var(--r-card);background:var(--surface);color:var(--ink);font:500 12.5px/16px var(--sans);text-align:left;cursor:pointer}
 .mb-ready button:hover{background:color-mix(in srgb,var(--ink) 6%,var(--surface))}.mb-ready button:active{background:var(--acc-soft)}
 .mb-ready img{height:19px;max-width:100%;object-fit:contain;object-position:left}
-@media (max-width:760px){.mb-pick{grid-template-columns:1fr;gap:20px}.mb-row{grid-template-columns:30px repeat(2,minmax(0,1fr)) minmax(0,1fr);height:auto;padding:9px 0}.mb-row h2{grid-column:2/-1}.mb-c{margin-top:6px}.mb-c:nth-of-type(2){grid-column:2}.mb-c[data-style=bar]{grid-column:3}.mb-c[data-style=short]{grid-column:4}.mb-ready{display:grid;grid-template-columns:1fr 1fr;min-height:0}.mb-ready h2{grid-column:1/-1}.mb-ready button{min-height:52px}}
+@media (max-width:760px){.mb-pick{grid-template-columns:1fr;gap:20px}.mb-row{grid-template-columns:30px repeat(4,minmax(0,1fr));height:auto;padding:9px 0}.mb-row h2{grid-column:2/-1}.mb-c{margin-top:6px}.mb-c:nth-of-type(2){grid-column:2}.mb-c[data-style=bar]{grid-column:3}.mb-c[data-style=block]{grid-column:4}.mb-c[data-style=short]{grid-column:5}.mb-ready{display:grid;grid-template-columns:1fr 1fr;min-height:0}.mb-ready h2{grid-column:1/-1}.mb-ready button{min-height:52px}}
 /* ---------- Overview: Dev Buddy, AI spend, the sky, the break, the helping hand ---------- */
 .cn-big{display:block;margin-top:6px;font:600 34px/1.15 var(--sans);letter-spacing:-.025em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cn-mid{display:block;font:600 22px/28px var(--sans);letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -1752,7 +1752,7 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lab-go:focus-visible,.lab-more:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
 #set-lab .krow2 .set-choice{margin:0 0 0 auto}
 #set-lab #labTints+.krow2{margin-top:12px}
-#set-lab #labStyles{margin-top:12px}
+#set-lab #labStyles,#set-lab #labDrawsNote{margin-top:12px}
 #set-lab #labWaitNote{margin-top:16px}
 #set-lab .lab-lbl{display:block;margin:16px 0 6px;font-size:13px;font-weight:600}
 #set-lab .lab-txt{display:block;width:100%;max-width:66ch;box-sizing:border-box;resize:vertical;font:13px/1.5 var(--sans,inherit)}
@@ -2788,6 +2788,8 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
         <p class="us-note" id="labWaitNote" data-no-tr></p>
         <div class="set-choice" id="labWait" role="group" aria-labelledby="labWaitNote" data-no-tr></div>
         <div class="themes models" id="labStyles" role="radiogroup" aria-label="Style" data-no-tr></div>
+        <p class="us-note" id="labDrawsNote" data-no-tr hidden></p>
+        <div class="themes models" id="labDraws" role="radiogroup" aria-labelledby="labDrawsNote" data-no-tr hidden></div>
       </div>
     </div>
     <div class="kblk" data-lab="remind">
@@ -10525,7 +10527,7 @@ function labPaint() {
   }
   $('#labInfo').hidden = !info; $('#labTopics').hidden = !news;
   if (x) {
-    const held = document.activeElement?.closest('#labItems,#labWait,#labTopics,#labStyles,#labSizes'), at = held && document.activeElement.dataset.id;
+    const held = document.activeElement?.closest('#labItems,#labWait,#labTopics,#labStyles,#labDraws,#labSizes'), at = held && document.activeElement.dataset.id;
     const full = x.items.filter(o => o.on).length >= x.most, last = x.items.filter(o => o.on).length === 1;
     const box = (o, off) => `<button type="button" role="checkbox" aria-checked="${o.on}" aria-disabled="${!!off}" data-id="${esc(o.id)}">${o.on ? '✓ ' : ''}${esc(o.name)}</button>`;
     $('#labItemsNote').textContent = full ? L(`Showing ${x.most}, the most there is room for. Switch one off to pick another.`, `Đang hiện ${x.most} mục, tối đa rồi. Bỏ một mục để chọn mục khác.`) : L(`Pick up to ${x.most}. Click a number on the strip to open its page.`, `Chọn tối đa ${x.most} mục. Bấm vào số trên dải để mở trang của nó.`);
@@ -10534,7 +10536,10 @@ function labPaint() {
     $('#labWait').innerHTML = (x.wait || []).map(o => box(o)).join('');
     $('#labWaitNote').hidden = $('#labWait').hidden = !(x.wait || []).length;
     $('#labTopics').innerHTML = x.topics.map(o => box(o)).join('');
-    $('#labStyles').innerHTML = x.styles.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.style}" tabindex="${o.id === x.style ? 0 : -1}" data-id="${esc(o.id)}"><span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(o.about)}</span></button>`).join('');
+    const cards = (list, now) => list.map(o => `<button type="button" role="radio" aria-checked="${o.id === now}" tabindex="${o.id === now ? 0 : -1}" data-id="${esc(o.id)}"><span class="tn">${esc(o.name)}<svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="ab">${esc(o.about)}</span></button>`).join('');
+    $('#labStyles').innerHTML = cards(x.styles, x.style);
+    $('#labDraws').innerHTML = cards(x.draws || [], x.draw); $('#labDraws').hidden = $('#labDrawsNote').hidden = !(x.draws || []).length;   // only the small table has the choice
+    $('#labDrawsNote').textContent = L('In the table, draw CPU, RAM, disk and battery as:', 'Trong bảng, vẽ CPU, RAM, ổ đĩa và pin bằng:');
     $('#labSizes').innerHTML = x.sizes.map(o => `<button type="button" role="radio" aria-checked="${o.id === x.size}" tabindex="${o.id === x.size ? 0 : -1}" data-id="${esc(o.id)}">${o.id === x.size ? '✓ ' : ''}${esc(o.name)}</button>`).join('');
     if (at) held.querySelector(`[data-id="${CSS.escape(at)}"]`)?.focus();   // the keyboard stays where it was
     labMind(x);
@@ -10845,10 +10850,11 @@ $('#labItems').onclick = e => labFlip(e, appState.buddyExtras.items, 'buddyItems
 $('#labTopics').onclick = e => labFlip(e, appState.buddyExtras.topics, 'buddyTopics');
 $('#labWait').onclick = e => labFlip(e, appState.buddyExtras.wait || [], 'buddyWait');
 $('#labStyles').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyStyle: b.dataset.id }) };
+$('#labDraws').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyDraw: b.dataset.id }) };
 $('#labSizes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddySize: b.dataset.id }) };
 $('#labLooks').onclick = e => { const b = e.target.closest('[data-look]'); if (b) labSend({ buddyLook: b.dataset.look, tint: 0 }) };
 $('#labTints').onclick = e => { const b = e.target.closest('[data-tint]'); if (b) labSend({ buddyLook: labData.character, tint: +b.dataset.tint }) };
-for (const id of ['#labLooks', '#labTints', '#labStyles', '#labSizes', '#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
+for (const id of ['#labLooks', '#labTints', '#labStyles', '#labDraws', '#labSizes', '#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
   e.preventDefault();
   const all = [...$(id).querySelectorAll('button')], i = all.indexOf(document.activeElement);
@@ -11795,10 +11801,10 @@ document.addEventListener('keydown', e => {
    Mix and match: an icon, and each part hidden or in a style of its own; one press each. The ready-made ones are a place to
    start from. Every picture is drawn by the app itself (StatusImage.swift) from what it reads now, so the page cannot
    differ from the menu bar. Asked for every 3 seconds, only while the page shows. */
-const MB_SETS = { now: () => L('As it comes', 'Mặc định'), icon: () => L('Icon only', 'Chỉ biểu tượng'), short: () => L('Short', 'Gọn'), bar: () => L('Bars', 'Vạch'), claude: () => L('Working with Claude', 'Làm với Claude'), full: () => L('Whole Mac', 'Cả máy') };
+const MB_SETS = { now: () => L('As it comes', 'Mặc định'), icon: () => L('Icon only', 'Chỉ biểu tượng'), short: () => L('Short', 'Gọn'), bar: () => L('Bars', 'Vạch'), block: () => L('Blocks', 'Vạch nấc'), claude: () => L('Working with Claude', 'Làm với Claude'), full: () => L('Whole Mac', 'Cả máy') };
 const MB_PARTS = { mac: () => L('CPU and RAM', 'CPU và RAM'), claude: () => L('Claude quota', 'Quota Claude'), wait: () => L('Sessions waiting', 'Phiên chờ bạn'), net: () => L('Network', 'Mạng'), disk: () => L('Disk space left', 'Đĩa còn trống') };
 const MB_ICONS = { hug: () => L('Braces around', 'Ngoặc ôm hai bên'), lead: () => L('Braces in front', 'Ngoặc đứng trước'), face: () => L('Your buddy', 'Buddy của bạn') };
-const MB_STYLES = { num: () => L('numbers', 'số'), bar: () => L('bars', 'vạch'), short: () => L('short', 'gọn') };
+const MB_STYLES = { num: () => L('numbers', 'số'), bar: () => L('bars', 'vạch'), block: () => L('blocks', 'vạch nấc'), short: () => L('short', 'gọn') };
 const MB_WIDE = 190;   // points: past this a MacBook's notch may hide it
 const MB_SIDE = '<svg width="25" height="12" viewBox="0 0 25 12" aria-hidden="true"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="15" height="8" rx="1.8" fill="currentColor"/><path d="M23 4v4c1-.3 1.5-1 1.5-2S24 4.3 23 4z" fill="currentColor" opacity=".5"/></svg><svg width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.5a10 10 0 0 1 14 0M4 7.3a6.4 6.4 0 0 1 9 0"/><circle cx="8.5" cy="10.7" r="1" fill="currentColor"/></svg>';
 let mbLast = {};   // the style a part had when it was switched off, to come back with

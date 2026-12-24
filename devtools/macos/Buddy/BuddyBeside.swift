@@ -40,7 +40,7 @@ final class BesidePanel<Content: View>: NSPanel {
 // MARK: The strip
 
 struct InfoStrip: View {
-    var rows: [InfoRow], style: InfoStyle
+    var rows: [InfoRow], style: InfoStyle, draw = InfoDraw.usual
     var open: (InfoItem) -> Void
     /// Focusing until then: a countdown that keeps itself up to date. Clicking it opens the menu, where it can be stopped.
     var focus: Date? = nil
@@ -163,7 +163,55 @@ struct InfoStrip: View {
         .lineLimit(1)
     }
 
-    private var card: some View {
+    @ViewBuilder private var card: some View {
+        if draw == .columns { columns } else { table(rows).lineLimit(1).padding(.vertical, 4).frame(width: rows.contains { $0.more != nil || shown($0) != nil } ? 246 : 174) }
+    }
+
+    /// This Mac's numbers as upright columns side by side, each with its number and name under it; what is wrong in words
+    /// under them all, then Claude's row and the rest as in the table.
+    private var columns: some View {
+        let (up, rest) = InfoRow.columns(rows), bad = up.filter { shown($0) != nil }
+        let width: CGFloat = up.count > 3 || !bad.isEmpty || rest.contains { $0.more != nil || shown($0) != nil } ? 246 : 174
+        // Even whole widths, so that every column stands on whole points.
+        let each = up.isEmpty ? 0 : ((width - 20) / CGFloat(up.count) / 2).rounded(.down) * 2
+        return VStack(spacing: 0) {
+            if !up.isEmpty {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(up) { r in
+                        button(r) {
+                            VStack(spacing: 0) {
+                                Column(row: r).overlay(alignment: .topTrailing) { beside(r).frame(width: 12).offset(x: 14) }.padding(.bottom, 4)
+                                Text(r.value).fontWeight(.semibold).foregroundStyle(r.tone == .warn ? Tone.alarmText(r.urgent) : r.tone == .dim ? Tone.quiet : Tone.ink).minimumScaleFactor(0.8)
+                                Text(r.brief).font(.system(size: 11, design: BuddyTheme.now.mono ? .monospaced : .default)).foregroundStyle(Tone.quiet).minimumScaleFactor(0.8)
+                            }
+                            .frame(width: each)
+                        }
+                    }
+                }
+                .padding(.top, 6).padding(.bottom, bad.isEmpty && rest.isEmpty ? 2 : 6)
+                ForEach(bad) { r in
+                    button(r) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("\(r.label) · \(shown(r)!.word)").fontWeight(.medium).foregroundStyle(Tone.alarmText(r.urgent))
+                            Text(shown(r)!.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.vertical, 4)
+                        .background { Tone.alarm(r.urgent).opacity(0.2).pulse(r) }
+                    }
+                }
+                if !rest.isEmpty { Tone.line.frame(height: 1).padding(.horizontal, bad.isEmpty ? 10 : 0).padding(.bottom, 3) }
+            }
+            table(rest)
+        }
+        .lineLimit(1).padding(.vertical, 4).frame(width: width)
+    }
+    /// Beside a column, where it takes no width from the number: the sign of trouble, or the bolt of the charger.
+    @ViewBuilder private func beside(_ r: InfoRow) -> some View {
+        if r.tone == .warn { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(Tone.alarm(r.urgent)).pulse(r) }
+        else if r.plugged { Image(systemName: "bolt.fill").font(.system(size: 9)).foregroundStyle(Tone.quiet) }
+    }
+
+    private func table(_ rows: [InfoRow]) -> some View {
         VStack(spacing: 0) {
             ForEach(rows) { r in
                 button(r) {
@@ -175,21 +223,20 @@ struct InfoStrip: View {
                             if let more = r.more { Text(more).foregroundStyle(Tone.quiet) }
                         }
                         switch r.item {
-                        case .cpu: CPUBeat(row: r)
-                        case .ram, .disk, .battery: if r.share != nil { Blocks(row: r) }
-                        default: if r.share != nil { Meter(row: r) }
+                        case .cpu where draw == .blocks: CPUBeat(row: r)
+                        case .ram, .disk, .battery: if r.share != nil { if draw == .blocks { Blocks(row: r) } else { Meter(row: r) } }
+                        default: if r.share != nil { Meter(row: r, levelled: r.item == .cpu) }
                         }
                         if let t = shown(r) {
                             Text(t.advice).font(.system(size: 11)).foregroundStyle(Tone.ink).lineLimit(2)
                                 .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .padding(.horizontal, 10).padding(.vertical, shown(r) == nil ? 0 : 4).padding(.bottom, shown(r) != nil ? 0 : r.item == .cpu ? 4 : r.share != nil ? 2 : 0).frame(minHeight: 26)
+                    .padding(.horizontal, 10).padding(.vertical, shown(r) == nil ? 0 : 4).padding(.bottom, shown(r) != nil ? 0 : r.item == .cpu && draw == .blocks ? 4 : r.share != nil ? 2 : 0).frame(minHeight: 26)
                     .background { if r.tone == .warn { Tone.alarm(r.urgent).opacity(0.2).pulse(r) } }
                 }
             }
         }
-        .lineLimit(1).padding(.vertical, 4).frame(width: rows.contains { $0.more != nil || shown($0) != nil } ? 246 : 174)
     }
     /// What a row of the table says is wrong. A busy CPU says nothing: its beat has the colour, VoiceOver and the tooltip the words.
     private func shown(_ r: InfoRow) -> InfoAlarm.Trouble? { r.item == .cpu ? nil : r.trouble }
@@ -278,8 +325,10 @@ struct InfoStrip: View {
 /// line for today, a little taller, with a gap on both sides. On whole points, so it is sharp on a plain screen too.
 private struct Meter: View {
     var row: InfoRow
+    /// The processor in the table: its bar takes the colour of its level though the row is not in trouble.
+    var levelled = false
     var body: some View {
-        let fill = row.tone == .warn ? Tone.alarm(row.urgent) : Tone.meter, today = Tone.today, empty = Tone.ink.opacity(0.15), dim = row.tone == .dim
+        let fill = row.tone == .warn || levelled && row.level != .normal ? Tone.alarm(row.urgent) : Tone.meter, today = Tone.today, empty = Tone.ink.opacity(0.15), dim = row.tone == .dim
         Canvas { c, size in
             let w = size.width, y: CGFloat = 2, tall: CGFloat = 5
             func part(_ share: Double) -> Path { Path(roundedRect: CGRect(x: 0, y: y, width: min(w, max(tall, (w * share).rounded())), height: tall), cornerRadius: tall / 2) }
@@ -328,7 +377,7 @@ private struct CPUBeat: View {
 private struct Blocks: View {
     var row: InfoRow
     var body: some View {
-        let ink = row.level == .normal ? Tone.machine : Tone.alarm(row.level == .hot), empty = Tone.ink.opacity(0.15), count = InfoRow.blocks, lit = InfoRow.lit(row.share ?? 0)
+        let ink = row.level == .normal ? Tone.machine : Tone.alarm(row.level == .hot), empty = Tone.ink.opacity(0.15), count = 12, lit = litBlocks(row.share ?? 0, of: count)
         Canvas { c, size in
             let gap: CGFloat = 2, pitch = ((size.width + gap) / CGFloat(count)).rounded(.down)
             for i in 0..<count {
@@ -336,6 +385,20 @@ private struct Blocks: View {
             }
         }
         .frame(height: 9).opacity(row.tone == .dim ? 0.5 : 1).accessibilityHidden(true)
+    }
+}
+
+/// The same level standing up: six blocks filled from the bottom, 18 wide and 34 high, on whole points.
+private struct Column: View {
+    var row: InfoRow
+    var body: some View {
+        let ink = row.level == .normal ? Tone.machine : Tone.alarm(row.level == .hot), empty = Tone.ink.opacity(0.15), lit = litBlocks(row.share ?? 0, of: 6)
+        Canvas { c, size in
+            for i in 0..<6 {
+                c.fill(Path(roundedRect: CGRect(x: 0, y: size.height - 4 - CGFloat(i) * 6, width: size.width, height: 4), cornerRadius: 1), with: .color(i < lit ? ink : empty))
+            }
+        }
+        .frame(width: 18, height: 34).opacity(row.tone == .dim ? 0.5 : 1).accessibilityHidden(true)
     }
 }
 

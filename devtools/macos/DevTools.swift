@@ -444,6 +444,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onBuddyItems = { [weak self] in self?.buddy.set(infoItems: $0) }
         appBridge.onBuddyWait = { [weak self] in self?.buddy.set(infoWait: $0) }
         appBridge.onBuddyStyle = { [weak self] in self?.buddy.set(infoStyle: $0) }
+        appBridge.onBuddyDraw = { [weak self] in self?.buddy.set(infoDraw: $0) }
         appBridge.onBuddySize = { [weak self] in self?.buddy.set(size: $0) }
         appBridge.onBuddyMind = { [weak self] in self?.buddy.set(mind: $0) }
         appBridge.onBuddyNews = { [weak self] in self?.buddy.set(news: $0) }

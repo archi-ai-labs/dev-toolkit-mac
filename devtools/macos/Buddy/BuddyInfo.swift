@@ -94,8 +94,28 @@ enum InfoStyle: String, CaseIterable {
         switch self {
         case .bar: L("Claude's week; the rest when it matters, or under the pointer", "tuần Claude; mục khác hiện khi có chuyện hoặc khi trỏ vào")
         case .line: L("everything side by side", "các mục nằm cạnh nhau")
-        case .card: L("one row each, with bars", "mỗi mục một hàng, có thanh mức")
+        case .card: L("one row each, with its level drawn", "mỗi mục một hàng, có hình mức")
         case .big: L("the first item large, the rest below", "mục đầu hiện to, các mục khác ở dưới")
+        }
+    }
+}
+
+/// How the small table draws this Mac's own numbers. Claude's week is the same continuous bar in all of them.
+enum InfoDraw: String, CaseIterable {
+    case blocks, plain, columns
+    static let usual = InfoDraw.blocks
+    var name: String {
+        switch self {
+        case .blocks: L("Blocks", "Vạch nấc")
+        case .plain: L("Plain bars", "Vạch thường")
+        case .columns: L("Columns", "Cột đứng")
+        }
+    }
+    var about: String {
+        switch self {
+        case .blocks: L("CPU as a line, the rest in blocks", "CPU là đường nhịp, còn lại là các nấc")
+        case .plain: L("continuous bars", "thanh liền")
+        case .columns: L("side by side, filled from the bottom", "đứng cạnh nhau, đầy từ dưới lên")
         }
     }
 }
@@ -120,9 +140,15 @@ struct InfoRow: Equatable, Identifiable {
     var trouble: InfoAlarm.Trouble?
     var id: InfoItem { item }
 
-    /// The blocks of a level, and how many are lit: something in use lights at least one, and only a full one lights them all.
-    static let blocks = 12
-    static func lit(_ share: Double) -> Int { share <= 0 ? 0 : share >= 1 ? blocks : min(max(Int((share * Double(blocks)).rounded()), 1), blocks - 1) }
+    /// The Mac's numbers with a level, which the columns stand for, and the rows under them: Claude's first.
+    static func columns(_ rows: [InfoRow]) -> (columns: [InfoRow], rows: [InfoRow]) {
+        let up = rows.filter { [.cpu, .ram, .battery, .disk].contains($0.item) }, rest = rows.filter { r in !up.contains { $0.item == r.item } }
+        return (up, rest.filter { $0.item == .quota } + rest.filter { $0.item != .quota })
+    }
+    /// The name under a column, short enough for it.
+    var brief: String { item == .disk ? L("Free", "Trống") : item == .battery ? L("Battery", "Pin") : label }
+    /// On the charger: a small bolt says it where there is no room for the words.
+    var plugged = false
 
     static func rows(_ items: [InfoItem], _ r: BuddyReading, now: Date, calendar: Calendar = .current) -> [InfoRow] {
         func percent(_ v: Double?) -> String { v.map { Fmt.percent($0) } ?? "—" }
@@ -137,7 +163,7 @@ struct InfoRow: Equatable, Identifiable {
             case .ram: return InfoRow(item: item, label: "RAM", value: percent(r.ram), share: part(r.ram), tone: r.ram == nil ? .dim : .normal)
             case .battery:
                 return InfoRow(item: item, label: r.onAC && r.battery != nil ? L("Battery, plugged in", "Pin, cắm sạc") : L("Battery", "Pin"), value: r.battery.map { "\($0)%" } ?? "—",
-                               share: r.battery.map { Double($0) / 100 }, tone: r.battery == nil ? .dim : .normal)
+                               share: r.battery.map { Double($0) / 100 }, tone: r.battery == nil ? .dim : .normal, plugged: r.onAC && r.battery != nil)
             case .network:
                 return InfoRow(item: item, label: L("Network", "Mạng"), value: r.down.map { "↓ " + MacFacts.rate($0) } ?? "—", more: r.up.map { "↑ " + MacFacts.rate($0) }, tone: r.down == nil ? .dim : .normal)
             case .disk: return InfoRow(item: item, label: L("Disk free", "Ổ đĩa trống"), value: r.diskFree.map { MacFacts.bytes($0) } ?? "—",

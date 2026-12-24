@@ -31,7 +31,12 @@ one.set(.net, .bar)
 check(one.styles[.net] == .num, "a style the part does not have becomes the plain one")
 one.set(.mac, .bar); one.icon = .face
 check(one.styles == [.mac: .bar, .claude: .num, .net: .num] && one.icon == .face, "one choice leaves the others alone")
-check(Set(Look.sets.map(\.id)).count == 6 && Look.sets.allSatisfy { s in Look.sets.filter { $0.look == s.look }.count == 1 }, "the ready-made ones are all different")
+check(Set(Look.sets.map(\.id)).count == 7 && Look.sets.allSatisfy { s in Look.sets.filter { $0.look == s.look }.count == 1 }, "the ready-made ones are all different")
+
+let blocky = Look(Look.Part.allCases, .hug, .block)
+check(blocky.styles == [.mac: .block, .claude: .bar, .wait: .bar, .net: .num, .disk: .block], "blocks are for this Mac's numbers; Claude keeps its bar")
+blocky.save(d)
+check(Look.load(d) == blocky && Look.sets[0].look.styles.values.allSatisfy { $0 == .num }, "blocks are kept, and nobody gets them unasked")
 
 // Kept by the version before, when one style was for every part: the same picture, whatever was chosen.
 let before = ["num", "bar", "short"].flatMap { s in Look.Icon.allCases.map { (s, $0) } }
@@ -74,7 +79,7 @@ for icon in Look.Icon.allCases { for (i, styles) in mixes.enumerated() {
     if (i + drawn / mixes.count) % 4 == 0, ink(StatusImage.png(look, full, face: face, dark: i % 8 < 4, scale: 1), { 0..<$0 }) < 12 { check(false, "\(look) is empty") }
     drawn += 1
 } }
-check(mixes.count == 768 && drawn == 3072, "every mix has a width that holds still")
+check(mixes.count == 1200 && drawn == 4800, "every mix has a width that holds still")
 check(StatusImage.make(Look([:], .none), full).size.width == StatusImage.glyphWidth, "no icon and no part: still something to press")
 let alone = { (p: Look.Part, s: Look.Style) in StatusImage.make(Look([p: s], .none), full).size.width }
 check(StatusImage.make(mix, full, face: face).size.width == 24 + alone(.mac, .bar) + alone(.wait, .short) + alone(.disk, .num) + 18, "a mix is its pieces side by side")
@@ -118,7 +123,7 @@ func paint(_ look: Look, _ r: StatusImage.Reading, _ c: Ink, dark: Bool = false)
         return (c == .red ? red : hue > 18 && hue < 48) ? x : nil
     } }
 }
-for style in [Look.Style.num, .bar, .short] {
+for style in [Look.Style.num, .bar, .block, .short] {
     for (part, warm, hot) in [(Look.Part.mac, state(.warm), state(.hot)), (.mac, state(.normal, .warm), state(.normal, .hot)), (.disk, state(disk: .warm), state(disk: .hot)), (.claude, state(claude: .warm, at: 0.3), state(claude: .hot, at: 0.3))] {
         let look = Look([part], .hug, style), calm = StatusImage.make(look, state(at: 0.3)).size
         check(StatusImage.make(look, warm).size == calm && StatusImage.make(look, hot).size == calm, "\(part) \(style): as wide when it warns")
@@ -184,6 +189,24 @@ check(StatusImage.make(usual, off).size == StatusImage.make(Look([.mac]), full).
 check(StatusImage.make(Look([.claude, .wait], .none), off).size.width == StatusImage.glyphWidth, "nothing left to show: the glyph")
 check(!StatusImage.make(Look([.mac], .face), full, face: face).isTemplate, "the face keeps its colours")
 check(StatusImage.make(Look([], .face), full, face: face).size.width == 18, "the face alone")
+
+// Blocks: whole points, so on a plain screen every pixel is a block or a gap, and no wider than the bar.
+for part in [Look.Part.mac, .disk] {
+    check(alone(part, .block) == alone(part, .bar), "\(part): blocks are as wide as the bar")
+}
+/// The strength of each pixel in a row of the picture, `up` points from the bottom, on a plain screen.
+func across(_ look: Look, _ r: StatusImage.Reading, _ up: Int, dark: Bool = false) -> [CGFloat] {
+    StatusImage.png(look, r, dark: dark, scale: 1).flatMap(NSBitmapImageRep.init(data:)).map { b in (0..<b.pixelsWide).map { b.colorAt(x: $0, y: b.pixelsHigh - 1 - up)?.alphaComponent ?? 0 } } ?? []
+}
+let nicks = Look([.mac], .none, .block)
+for (percent, lit) in [(0.0, 0), (3, 1), (50, 3), (82, 5), (99, 5), (100, 6)] {
+    var r = full; r.ram = percent
+    let row = Array(across(nicks, r, 3).suffix(23))
+    check((0..<23).allSatisfy { i in i % 4 == 3 ? row[i] < 0.02 : (row[i] > 0.5) == (i / 4 < lit) && row[i] > 0.1 }, "\(percent)%: \(lit) of 6 blocks, sharp gaps: \(row)")
+}
+for y in [1, 5, 10, 14] { check(across(nicks, full, y).suffix(23).first! > 0.5, "a block fills whole points up to its edge, at \(y)") }
+for y in [0, 6, 9, 15] { check((across(nicks, full, y).suffix(23).max() ?? 1) < 0.02, "and stops there, at \(y)") }
+check(paint(nicks, state(.hot), Ink.amber).isEmpty && !paint(nicks, state(.hot, .warm), Ink.amber).isEmpty, "in blocks too, CPU and RAM warn on their own")
 
 if let i = CommandLine.arguments.firstIndex(of: "--shots") {
     let dir = URL(fileURLWithPath: CommandLine.arguments[i + 1])
