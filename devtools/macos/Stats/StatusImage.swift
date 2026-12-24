@@ -56,6 +56,19 @@ enum StatusImage {
         let s = NSAttributedString(string: t, attributes: [.font: f, .foregroundColor: c, .kern: kern])
         s.draw(at: NSPoint(x: end ? x - s.size().width : x, y: y))
     }
+    /// Colours of the bars alone: a filled bar in the text's amber or red glares, most of all on a dark menu bar. Text and "!" are thin and keep `Tones`.
+    /// The line of the week is a mark, not an alarm, so it is thin and in a softened red.
+    struct Paint {
+        var warm: NSColor, hot: NSColor, line: NSColor
+        init(warm: (Int, Int), hot: (Int, Int), line: (Int, Int)) { (self.warm, self.hot, self.line) = (Paint.dyn(warm), Paint.dyn(hot), Paint.dyn(line)) }
+        /// (on a light menu bar, on a dark one)
+        private static func dyn(_ c: (Int, Int)) -> NSColor {
+            let of = { (v: Int) in NSColor(srgbRed: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
+            let light = of(c.0), dark = of(c.1)
+            return NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light }
+        }
+    }
+    static let paint = Paint(warm: (0xB87A45, 0xB98D52), hot: (0xC25A55, 0xC4635E), line: (0xCC5A55, 0xD0635D))
     private static func tint(_ l: Level, _ ink: NSColor) -> NSColor { l == .hot ? Tones.crit : l == .warm ? Tones.warn : ink }
     /// Not simply alpha 1 when nothing fades: labelColor has an alpha of its own.
     private static func faded(_ c: NSColor, _ fade: CGFloat) -> NSColor { fade < 1 ? c.withAlphaComponent(fade) : c }
@@ -66,25 +79,25 @@ enum StatusImage {
         for (y, h) in [(0, 1.4), (2.2, 3.5)] as [(CGFloat, CGFloat)] { NSBezierPath(roundedRect: NSRect(x: x, y: base + y, width: 1.4, height: h), xRadius: 0.5, yRadius: 0.5).fill() }
     }
     /// Where the line of the week stands on a bar `w` wide: its middle, never off the ends.
-    static func weekLine(_ elapsed: Double, _ w: CGFloat) -> CGFloat { min(max(CGFloat(elapsed) * w, 0.75), w - 0.75) }
-    /// `now` (0 to 1): a red line there, taller than the bar, on whole pixels. The bar stops short of it on both sides, so the line is seen
+    static func weekLine(_ elapsed: Double, _ w: CGFloat) -> CGFloat { min(max(CGFloat(elapsed) * w, 0.5), w - 0.5) }
+    /// `now` (0 to 1): a thin red line there, a little taller than the bar, on whole pixels. The bar stops short of it on both sides, so the line is seen
     /// on the filled part, on the empty part and on a bar that is red itself.
-    private static func meter(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ percent: Double, _ c: NSColor, now: Double? = nil, fade: CGFloat = 1) {
+    private static func meter(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ percent: Double, _ level: Level, _ ink: NSColor, now: Double? = nil, fade: CGFloat = 1) {
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         if let now {
-            let line = NSRect(x: ((x + weekLine(now, w) - 0.75) * 2).rounded() / 2, y: y - 1.5, width: 1.5, height: 7.5)
-            Tones.crit.withAlphaComponent(fade).setFill()
+            let line = NSRect(x: ((x + weekLine(now, w) - 0.5) * 2).rounded() / 2, y: ((y - 0.75) * 2).rounded() / 2, width: 1, height: 6)
+            paint.line.withAlphaComponent(fade).setFill()
             line.fill()
             let left = NSRect(x: x, y: y, width: max(line.minX - 1 - x, 0), height: 4.5), from = line.maxX + 1
             let clip = NSBezierPath(rect: left)
             clip.appendRect(NSRect(x: from, y: y, width: max(x + w - from, 0), height: 4.5))
             clip.addClip()
         }
-        c.withAlphaComponent(0.28 * fade).setFill()
+        ink.withAlphaComponent(0.28 * fade).setFill()   // the empty part is never tinted
         NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: 4.5), xRadius: 2.25, yRadius: 2.25).fill()
         guard percent > 0 else { return }
-        faded(c, fade).setFill()
+        faded(level == .hot ? paint.hot : level == .warm ? paint.warm : ink, fade).setFill()
         NSBezierPath(roundedRect: NSRect(x: x, y: y, width: max(4.5, w * min(percent, 100) / 100), height: 4.5), xRadius: 2.25, yRadius: 2.25).fill()
     }
     /// A small label over whatever `below` draws, and the sign of `level` after it.
@@ -107,7 +120,7 @@ enum StatusImage {
                     let c = tint(level, ink), room = level == .normal ? 0 : signRoom   // a bar that warns gives its first points to the sign
                     if style != .short { text(name, x, y + 1, labelFont, ink) }
                     sign(level, style == .short ? x + w - wide(value, valueFont) - 2.4 : x + label + (style == .bar ? 3.6 : 0.8), y + 2.8)
-                    if style == .bar { meter(x + w - 26 + room, y + 3.2, 26 - room, percent ?? 0, c) } else { text(value, x + w, y, valueFont, c, end: true) }
+                    if style == .bar { meter(x + w - 26 + room, y + 3.2, 26 - room, percent ?? 0, level, ink) } else { text(value, x + w, y, valueFont, c, end: true) }
                 }
             }
         case .claude:
@@ -127,7 +140,7 @@ enum StatusImage {
                 // Never narrower than the label, so "—·—" while the server is down keeps its width.
                 let w = ceil(max(wide(q.quotaText, valueFont), wide("CLAUDE", labelFont, kern: 0.6) + signRoom)), week = style == .bar && q.live && q.weekUsed != nil ? q.weekElapsed : nil
                 c = labelled("CLAUDE", width: w + mark, dim: dim, level: level) { x, ink in
-                    if style == .bar { meter(x, 1.7, w, q.weekUsed ?? 0, tint(level, ink), now: week, fade: fade) } else { text(q.quotaText, x, -1.5, valueFont, paint(ink)) }
+                    if style == .bar { meter(x, 1.7, w, q.weekUsed ?? 0, level, ink, now: week, fade: fade) } else { text(q.quotaText, x, -1.5, valueFont, paint(ink)) }
                 }
             }
             if style == .bar, q.live, q.weekUsed != nil, q.weekElapsed != nil { c.coloured = true }
@@ -181,7 +194,7 @@ enum StatusImage {
             }
             let label = style == .bar ? L("DISK", "Ổ ĐĨA") : L("DISK FREE", "CÒN TRỐNG"), w = ceil(max(wide(label, labelFont, kern: 0.6) + signRoom, style == .bar ? 30 : wide(v, valueFont)))
             return labelled(label, width: w, level: level) { x, ink in
-                if style == .bar { meter(x, 1.7, w, r.full ?? 0, tint(level, ink)) } else { text(v, x, -1.5, valueFont, tint(level, ink)) }
+                if style == .bar { meter(x, 1.7, w, r.full ?? 0, level, ink) } else { text(v, x, -1.5, valueFont, tint(level, ink)) }
             }
         }
     }

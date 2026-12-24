@@ -49,7 +49,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - **Every part of the menu bar item warns on its own**, as numbers, bars or short: amber when it needs attention, red when
-  it is critical, with a small "!" and without getting wider. CPU goes by heat and a long queue, RAM by macOS's memory
+  it is critical, with a small "!" and without getting wider. The bars use softer shades than the text, so they do not glare. CPU goes by heat and a long queue, RAM by macOS's memory
   pressure, the disk by 80% and 90% full, Claude by whether the week will last. The tooltip says it in words, and
   Personal › Menu bar has a short key.
 - **Claude's week is judged by pace, not by how much is used**, on the Overview and the AI page as in the menu bar: 85% on

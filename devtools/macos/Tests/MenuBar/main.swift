@@ -131,6 +131,30 @@ for at in [0, 0.1, 0.5, 0.9, 1.0] { for used in [3.0, 41, 97] {
     check(!xs.isEmpty && xs.allSatisfy { abs(CGFloat($0) + 0.5 - mid) <= 3 }, "the line is at \(at) with \(used)% used")
     check(StatusImage.make(week, state(at: at, used: used)).size.width == weekW + 1, "the line takes no room")
 } }
+/// The colour in the middle of the bar of `week`, at `x` points.
+func onBar(_ r: StatusImage.Reading, _ x: CGFloat, dark: Bool) -> NSColor? {
+    StatusImage.png(week, r, dark: dark).flatMap(NSBitmapImageRep.init(data:))?.colorAt(x: Int(x * 3), y: Int((StatusImage.height - 4) * 3))?.usingColorSpace(.sRGB)
+}
+func light(_ c: NSColor) -> CGFloat {
+    let s = c.usingColorSpace(.sRGB)!, l = [s.redComponent, s.greenComponent, s.blueComponent].map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+}
+for dark in [false, true] {
+    NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+        let p = StatusImage.paint, back = light(NSColor(srgbRed: dark ? 0.13 : 0.95, green: dark ? 0.13 : 0.95, blue: dark ? 0.13 : 0.95, alpha: 1))
+        for (n, c) in [("amber", p.warm), ("red", p.hot), ("line", p.line)] {
+            let l = light(c), ratio = (max(l, back) + 0.05) / (min(l, back) + 0.05)
+            check(ratio >= 3, "\(n) stands out from the menu bar, dark \(dark): \(ratio)")
+        }
+        for (n, soft, loud) in [("amber", p.warm, Tones.warn), ("red", p.hot, Tones.crit), ("line", p.line, Tones.crit)] {
+            check(soft.usingColorSpace(.sRGB)!.saturationComponent < loud.usingColorSpace(.sRGB)!.saturationComponent, "\(n) is softer than the text, dark \(dark)")
+        }
+    }
+    let r = state(claude: .hot, at: 0.4, used: 70), w = StatusImage.make(week, r).size.width - 1, line = StatusImage.weekLine(0.4, w)
+    check((onBar(r, w * 0.85, dark: dark)?.saturationComponent ?? 1) < 0.1, "the empty part of a red bar is not tinted, dark \(dark)")
+    let clear = { (from: CGFloat) in (0..<6).contains { (onBar(r, from + CGFloat($0) / 3, dark: dark)?.alphaComponent ?? 1) < 0.1 } }   // two points to look in: the line stands on whole pixels
+    check(clear(line - 2.1) && clear(line + 0.4) && (onBar(r, line, dark: dark)?.alphaComponent ?? 0) > 0.9, "a gap on both sides of the line on a red bar, dark \(dark)")
+}
 check(StatusImage.make(week, state()).isTemplate, "week unknown: no line")
 var down = state(at: 0.5); down.badge!.live = false
 check(StatusImage.make(week, down).isTemplate && StatusImage.words(week, down).isEmpty, "server down: no line, no words")
