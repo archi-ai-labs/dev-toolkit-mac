@@ -77,6 +77,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **`build.sh` skips a test suite that passed earlier the same day and whose files, commands and compiler are the same.** The
+  suites that test the Mac itself always run, the first build of a day runs all of them, and so do `--package` and the new
+  `--all-tests`. A wrong option now stops the script instead of being ignored.
 - **The version grows with every build from source.** 1.29.55 is 55 changes after 1.29.0, so you see at a glance that a new
   build is in place. A release raises the middle number.
 - **Every part of the menu bar item warns on its own**, as numbers, bars or short: amber when it needs attention, red when

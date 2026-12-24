@@ -124,7 +124,7 @@ git clone https://github.com/archi-ai-labs/dev-toolkit-mac.git ~/Projects/dev-to
 
 To make the download, run [`devtools/macos/package.sh`](devtools/macos/package.sh). It writes the zip and its checksum to `build/` and prints the command that publishes them.
 
-Run `build.sh` again after any change to the Swift sources, `devtools/index.html` or `now/public/styles.css`. The NOW server reads its own files live; restart it only after changing `now/src`:
+Run `build.sh` again after any change to the Swift sources, `devtools/index.html` or `now/public/styles.css`. Test suites that passed that day and did not change are skipped; `build.sh --all-tests` runs them all. The NOW server reads its own files live; restart it only after changing `now/src`:
 
 ```bash
 launchctl kickstart -k gui/$(id -u)/io.github.archi-ai-labs.now-dash
