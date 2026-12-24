@@ -18,7 +18,8 @@ import { collectPlans } from './collect/plans.js';
 import { collectEditors } from './collect/editors.js';
 import { syncHosts } from './collect/hosts.js';
 import { appRunning } from './collect/procs.js';
-import { mapLimit, git, drainRunFailures } from './lib/sh.js';
+import { mapLimit, gitDetail, drainRunFailures } from './lib/sh.js';
+import { keptAnswer, forgetExcept, KEEP_MS } from './lib/kept.js';
 
 const HEAT_RANK = { now: 0, soon: 1, later: 2 };
 
@@ -66,7 +67,7 @@ const countOf = (v) => (Array.isArray(v) ? v.length : 0);
  * Dựng một dự án từ thư mục board. Tách khỏi `buildState` để chỗ gọi bọc được try/catch
  * mà vẫn trả về một dự án đủ hình dạng — xem `brokenProject`.
  */
-async function buildProject(dir) {
+async function buildProject(dir, gitAge = 0) {
   const { data, errors, warnings, parseError } = await readBoard(dir);
 
   // Chỉ hỏi `git rev-list` khi mốc board là thứ git trả lời được — luật nằm ở
@@ -76,7 +77,8 @@ async function buildProject(dir) {
   // được. `validateNow` đã kêu đúng chỗ ấy rồi, nên đây chỉ cần thôi hỏi.
   const boardCommit = data?.updatedAtCommit;
   const badCommit = boardCommit != null && !isBoardCommit(boardCommit);
-  const gitInfo = await collectGit(dir, badCommit ? null : boardCommit);
+  const since = badCommit ? null : boardCommit;
+  const gitInfo = await keptAnswer(dir, `repo ${since ?? ''}`, gitAge, () => collectGit(dir, since), (g) => !g.degraded);
   // Mốc không dùng được thì độ lệch cũng không đo được. Nói ra bằng đúng cờ mà giao diện
   // đang hiểu, còn LÝ DO thì để dòng lỗi schema ngay bên cạnh kể, khỏi bịa thêm chữ mới.
   if (badCommit && gitInfo.isRepo) gitInfo.unknownCommit = true;
@@ -245,6 +247,7 @@ function withSpend(quota, spentIn) {
  */
 export async function buildState({ watched = true, badge = false } = {}) {
   const t0 = Date.now();
+  const gitAge = watched ? 0 : KEEP_MS; // nobody looks at the git part: see lib/kept.js
   const [{ boards, repos }, claudeLive, editors, quota, cursor, cursorEvents] = await Promise.all([
     scanRoots(),
     collectSessions(),
@@ -395,7 +398,7 @@ export async function buildState({ watched = true, badge = false } = {}) {
     6,
     async (dir) => {
       try {
-        return await buildProject(dir);
+        return await buildProject(dir, gitAge);
       } catch (err) {
         return brokenProject(dir, err);
       }
@@ -531,11 +534,13 @@ export async function buildState({ watched = true, badge = false } = {}) {
   // Worktree phụ cũng có `.git` nên lọt vào danh sách repo; chúng đã được kể ở
   // dự án mẹ rồi, liệt kê lại thành "chưa có board" là báo động giả.
   const boardSet = new Set(boards);
+  forgetExcept([...boards, ...repos]);
   const worktreePaths = new Set(live.flatMap((p) => (p.git.worktrees ?? []).map((w) => w.path)));
   const orphanCandidates = repos.filter((r) => !boardSet.has(r) && !worktreePaths.has(r));
   const orphans = (
     await mapLimit(orphanCandidates, 6, async (dir) => {
-      const ts = (await git(dir, 'log', '-1', '--format=%ct')).trim();
+      const log = await keptAnswer(dir, 'last commit', gitAge, () => gitDetail(dir, 'log', '-1', '--format=%ct'), (r) => !r.failed || r.reason === 'exit');
+      const ts = log.out.trim();
       if (!ts) return null;
       const lastCommitAt = Number(ts) * 1000;
       const ageDays = Math.floor((Date.now() - lastCommitAt) / 86400000);

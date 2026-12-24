@@ -218,8 +218,8 @@ test('`peekState` đưa `badge` xuống lượt dựng nền', () => {
   const calls = [];
   const peek = loadFn(
     'function peekState(',
-    ['cache', 'building', 'STALE_MS', 'getState', 'broadcast', 'clients'],
-    [{ generatedAt: 0 }, null, 1500, (opt) => (calls.push(opt), Promise.resolve({})), () => {}, { size: 0 }],
+    ['cache', 'building', 'cacheFull', 'buildingFull', 'STALE_MS', 'getState', 'broadcast', 'clients'],
+    [{ generatedAt: 0 }, null, true, false, 1500, (opt) => (calls.push(opt), Promise.resolve({})), () => {}, { size: 0 }],
   );
   peek({ watched: false, badge: true });
   assert.deepEqual(calls, [{ force: true, watched: false, badge: true }]);

@@ -2407,5 +2407,32 @@ do {
     } } }
 }
 
+// MARK: It costs next to nothing while it stands still
+
+do {
+    check(Pace.next(.bored, stillFor: 1, moving: false) == Pace.still && Pace.next(.sleepy, stillFor: 1, moving: false) == Pace.still, "đứng yên hay ngủ: nhìn quanh thưa hơn")
+    check(Pace.next(.bored, stillFor: 0.2, moving: false) == Pace.full && Pace.next(.bored, stillFor: 9, moving: true) == Pace.full, "vừa động đậy, hay đang bị xách: đủ nhịp")
+    check(Mood.allCases.filter { !Pace.restful.contains($0) }.allSatisfy { Pace.next($0, stillFor: 9, moving: false) == Pace.full }, "đang nói, đọc, tập: giữ đủ nhịp")
+    check(!Pace.seen([CGVector(dx: 1, dy: 1)], [CGVector(dx: 1.1, dy: 0.9)]) && Pace.seen([CGVector(dx: 1, dy: 1)], [CGVector(dx: 1.3, dy: 1)]) && Pace.seen([.zero], []), "mắt lệch chưa tới một phần ba điểm ảnh thì không vẽ lại")
+
+    let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: 300, y: 300), size: BuddyArt.size), styleMask: .borderless, backing: .buffered, defer: true)
+    w.isReleasedWhenClosed = false
+    let v = BuddyView(frame: CGRect(origin: .zero, size: BuddyArt.size))
+    w.contentView = v
+    var at = CGPoint(x: 1200, y: 300)
+    v.pointer = { at }
+    func run(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+    v.setTicking(true)
+    let slowed = (0..<40).contains { _ in run(0.1); return v.pace == Pace.still }   // between two blinks
+    check(slowed, "chuột đứng yên thì chậm lại")
+    let before = v.redraws
+    at = CGPoint(x: 100, y: 900); run(0.35)
+    check(v.pace == Pace.full && v.redraws > before + 2, "chuột chạy thì nhìn theo ngay, đủ nhịp (\(v.redraws - before) hình)")
+    let slowedAgain = (0..<40).contains { _ in run(0.1); return v.pace == Pace.still }
+    v.react(.happy, for: 1)
+    check(slowedAgain && v.pace == Pace.full, "đổi nét mặt là đủ nhịp ngay")
+    v.setTicking(false); check(!v.ticking, "không ai thấy thì dừng hẳn")
+}
+
 print("Buddy: \(passed) đúng, \(failed) sai")
 exit(failed == 0 ? 0 : 1)

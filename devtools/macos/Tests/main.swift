@@ -139,6 +139,18 @@ do {
     check(near(SensorMath.watts(3000, unit: "mJ", seconds: 2) ?? -1, 1.5) && near(SensorMath.watts(4_000_000_000, unit: "nJ ", seconds: 2) ?? -1, 2) && SensorMath.watts(1, unit: "x", seconds: 1) == nil, "energy → watts")
 }
 
+// Nobody looks: a reading keeps the CPU's temperature and leaves out the sensors that only the panel shows.
+do {
+    let s = SensorSampler()
+    let all = s.read(now: 100), rest = s.read(now: 102, watched: false), later = s.read(now: 111, watched: false)
+    if let c = all.chipC, all.gpuC != nil {
+        check(rest.chipC == c, "kept for a while")
+        check(later.chipC.map { abs($0 - c) < 25 } == true, "the CPU is still read: \(later.chipC ?? -1) after \(c)")
+        check(later.ssdC == nil && later.watts != nil, "the others rest")
+        check(s.read(now: 111.5).gpuC != nil, "someone looks: everything at once")
+    }
+}
+
 // Network / disk helpers (Rates.swift)
 do {
     check(near(Rate.perSecond(from: 1000, to: 5000, seconds: 2), 2000), "rate 4000 B over 2 s")

@@ -99,13 +99,22 @@ final class SensorSampler {
     private var temps: (chip: Double?, gpu: Double?, ssd: Double?) = (nil, nil, nil)
     private var tempsAt = -Double.infinity
     var tempEvery: Double = 6
+    /// While nobody looks: only what colours the menu bar, the chip's own temperature.
+    var restEvery: Double = 10
+    private var allAt = -Double.infinity
     /// The fans this Mac has, found once: a Mac without fans has no such key.
     private lazy var fanKeys = ["F0Ac", "F1Ac"].filter { smc?.float($0) != nil }
 
-    func read(now: Double = ProcessInfo.processInfo.systemUptime) -> SensorReading {
+    /// `watched: false`: nobody looks at the numbers. The GPU and SSD sensors then rest and the CPU's are read less often:
+    /// temperatures are most of what a reading costs.
+    func read(now: Double = ProcessInfo.processInfo.systemUptime, watched: Bool = true) -> SensorReading {
         var r = chip?.read(now: now) ?? SensorReading()   // first: the temperature keys take half a second to find once
-        if now - tempsAt >= tempEvery {
-            temps = SensorMath.temps(hid?.read() ?? []); tempsAt = now
+        if !watched, smc?.hasCPU == true {
+            if now - tempsAt >= restEvery {
+                temps = (SensorMath.average(smc?.temperatures(cpuOnly: true).map(\.celsius) ?? []), nil, nil); tempsAt = now
+            }
+        } else if now - allAt >= tempEvery || now - tempsAt >= tempEvery {
+            temps = SensorMath.temps(hid?.read() ?? []); tempsAt = now; allAt = now
             let t = smc?.temperatures() ?? []
             temps.chip = SensorMath.average(t.filter { $0.key.hasPrefix("Tp") || $0.key.hasPrefix("Te") }.map(\.celsius)) ?? temps.chip
             temps.gpu = SensorMath.average(t.filter { $0.key.hasPrefix("Tg") }.map(\.celsius)) ?? temps.gpu
@@ -278,6 +287,7 @@ private final class SMC {
         var bytes: (UInt64, UInt64, UInt64, UInt64) = (0, 0, 0, 0)
     }
     private var connection: io_connect_t = 0
+    private var floats: Set<UInt32> = []   // keys known to hold a Float
 
     init?() {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
@@ -297,9 +307,12 @@ private final class SMC {
     /// A key of type "flt " (little-endian Float), e.g. PSTR.
     func float(_ key: String) -> Double? {
         let code = key.utf8.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
-        guard let info = call(Param(key: code, command: 9))?.info,   // 9: key info
-              info.type == 0x666C_7420, info.size == 4 else { return nil }   // "flt "
-        var read = Param(key: code, command: 5); read.info.size = info.size   // 5: read bytes
+        if !floats.contains(code) {   // asked once per key: it is half of what a reading costs
+            guard let info = call(Param(key: code, command: 9))?.info,   // 9: key info
+                  info.type == 0x666C_7420, info.size == 4 else { return nil }   // "flt "
+            floats.insert(code)
+        }
+        var read = Param(key: code, command: 5); read.info.size = 4   // 5: read bytes
         guard let out = call(read) else { return nil }
         return Double(withUnsafeBytes(of: out.bytes) { $0.load(as: Float.self) })
     }
@@ -321,7 +334,11 @@ private final class SMC {
             return found
         }
     }()
-    func temperatures() -> [(key: String, celsius: Double)] { temperatureKeys.compactMap { k in float(k).map { (k, $0) } } }
+    private static func isCPU(_ key: String) -> Bool { key.hasPrefix("Tp") || key.hasPrefix("Te") }
+    var hasCPU: Bool { temperatureKeys.contains(where: Self.isCPU) }
+    func temperatures(cpuOnly: Bool = false) -> [(key: String, celsius: Double)] {
+        temperatureKeys.filter { !cpuOnly || Self.isCPU($0) }.compactMap { k in float(k).map { (k, $0) } }
+    }
     private func read(_ key: String, size: UInt32) -> Param? {
         var p = Param(key: key.utf8.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }, command: 5); p.info.size = size
         return call(p)

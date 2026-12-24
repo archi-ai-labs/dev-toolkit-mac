@@ -57,6 +57,9 @@ enum SystemSampler {
                        addresses: addrs, wifi: wifi)
     }
 
+    /// The interface in use: one question, for telling whether the rest has to be read again.
+    static func primary() -> String? { globalIPv4().0 }
+
     /// Primary interface and router from the system configuration store (what `scutil` shows).
     private static func globalIPv4() -> (String?, String?) {
         guard let store = SCDynamicStoreCreate(nil, "DevTools" as CFString, nil, nil),

@@ -52,6 +52,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Much less processor time while Dev Buddy only stands by.** The buddy drew itself thirty times a second whenever the mouse
+  moved; it now draws only a turn of the eyes you could see, and looks around ten times a second while nothing moves.
+  The menu bar item is drawn only when it would look different. With the panel closed, only the sensors that colour the menu bar
+  are read, and Wi-Fi, addresses and free space once a minute. With no page of NOW open, its server keeps git's answers for up to
+  five minutes, or until a commit, and no longer scans twice for the same news. An open page always gets fresh numbers.
 - Health: a leak is an app that keeps growing reading after reading. One that loads an AI model in one step and holds it, or gives
   it back, is no longer called a leak or told to restart. A large app on a Mac with RAM to spare is an amber note that says so.
 - Health: the SSD warning follows what wrote most, an app or swap, gives both numbers and says how much has no known source.

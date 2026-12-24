@@ -21,6 +21,22 @@ enum StatusImage {
         var diskLevel: Level { LiveLimits.now.disk.level(full) }
     }
 
+    /// Everything `make` and the tooltip show of a reading, as shown: two readings with the same one look the same. `reading`
+    /// is what to draw, with the CPU and memory at the whole percent that the number says.
+    struct Shown: Equatable {
+        let look: MenuBarLook, cpu: Double?, ram: Double?, levels: [Level], badge: NowBadge?, down: String, up: String, free: String, full: Double?
+        let more: [String]   // the buddy's portrait, the shortcut, the language
+        init(_ look: MenuBarLook, _ r: Reading, more: [String]) {
+            self.look = look; self.more = more
+            let net = look.has(.net), disk = look.has(.disk)
+            (cpu, ram) = (r.cpu?.rounded(), r.ram?.rounded())
+            levels = [r.cpuLevel, r.ramLevel, disk ? r.diskLevel : .normal]
+            badge = r.badge
+            (down, up) = net ? (amount(r.down), amount(r.up)) : ("", "")
+            (free, full) = disk ? (amount(r.free), r.full?.rounded()) : ("", nil)
+        }
+    }
+
     static let height: CGFloat = 18
     /// Width of the `{…}` glyph shown alone.
     static let glyphWidth: CGFloat = 20

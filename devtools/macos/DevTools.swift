@@ -358,10 +358,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var sensorsNow: SensorReading?, sensorsAt = -Double.infinity
     var sensorHist: [String: [Double]] = [:], sensorHistAt = -Double.infinity   // the last 60 of each, for the charts
 
-    func sampleSensors() {
+    func sampleSensors(watched: Bool = true) {
         sensorQueue.async { [weak self] in
             guard let self else { return }
-            let r = self.sensors.read()
+            let r = self.sensors.read(watched: watched)
             DispatchQueue.main.async {
                 let now = ProcessInfo.processInfo.systemUptime
                 self.sensorsNow = r; self.sensorsAt = now
@@ -383,6 +383,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var net: NetInfo?
     var disk: DiskInfo?
     var smart: String?
+    var netAt = -Double.infinity, diskAt = -Double.infinity
+    var barShown: StatusImage.Shown?, barShownAt = -Double.infinity
     var lastSampleTime: TimeInterval = 0
     var lastNetBytes: (iface: String, rx: UInt64, tx: UInt64)?
     var lastDiskBytes: (read: UInt64, written: UInt64)?
@@ -1179,7 +1181,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// Fresh network/disk reading before the panel or the menu shows it, when the last one is older than a tick.
     func sampleNetAndDiskIfStale() {
-        if ProcessInfo.processInfo.systemUptime - lastSampleTime > statsInterval { sampleNetAndDisk() }
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - lastSampleTime > statsInterval { sampleNetAndDisk(watched: true) } else if now - netAt > statsInterval { readNet(now) }
     }
 
     /// Health › Limits changed, on the page or by hand in the file: every colour follows at once, on the page too.
@@ -1207,13 +1210,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         dashboard.cpu = cpu
         dashboard.cpuHistory = cpuHistory.values
         dashboard.memory = memory
-        sampleSensors()
+        sampleSensors(watched: numbersShown)
         updateStatusImage()
         feedBuddy()
         if popover.isShown { pushStatsToPage() }
     }
 
-    func sampleNetAndDisk() {
+    /// The panel is open, or the right-click menu with its dashboard.
+    var numbersShown: Bool { popover.isShown || dashboard.window?.isVisible == true }
+
+    /// Wi-Fi, addresses and DNS.
+    private func readNet(_ now: TimeInterval) { net = SystemSampler.net(); netAt = now }
+
+    /// `watched`: the panel or the menu shows it. Otherwise only the speeds are read each time; the rest is slow to read and
+    /// hardly changes, so it waits a minute, or until the Mac moves to another network.
+    func sampleNetAndDisk(watched: Bool? = nil) {
+        let watched = watched ?? numbersShown
         let now = ProcessInfo.processInfo.systemUptime
         let dt = lastSampleTime > 0 ? now - lastSampleTime : 0
         lastSampleTime = now
@@ -1224,9 +1236,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             lastCoreTicks = t
         }
 
-        let n = SystemSampler.net()
-        net = n
-        if let iface = n.primary, let b = SystemSampler.netBytes(iface: iface) {
+        if watched || net == nil || now - netAt >= 60 || SystemSampler.primary() != net?.primary { readNet(now) }
+        if let iface = net?.primary, let b = SystemSampler.netBytes(iface: iface) {
             if let last = lastNetBytes, last.iface == iface, dt > 0 {
                 rxRate = Rate.perSecond(from: last.rx, to: b.rx, seconds: dt)
                 txRate = Rate.perSecond(from: last.tx, to: b.tx, seconds: dt)
@@ -1235,7 +1246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             lastNetBytes = (iface, b.rx, b.tx)
         } else { rxRate = 0; txRate = 0; lastNetBytes = nil }
 
-        disk = SystemSampler.disk()
+        if disk == nil || now - diskAt >= (watched ? 10 : 60) { disk = SystemSampler.disk(); diskAt = now }
         if let b = SystemSampler.diskBytes() {
             if let last = lastDiskBytes, dt > 0 {
                 readRate = Rate.perSecond(from: last.read, to: b.read, seconds: dt)
@@ -1348,11 +1359,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func updateStatusImage() {
         let cpuText = cpu.map { Fmt.percent($0.total) } ?? "–"
         let ramText = memory.map { Fmt.percent($0.usedPercent) } ?? "–"
-        let r = barReading, image = StatusImage.make(barLook, r, face: barPortrait())
+        var r = barReading
+        let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label, look = BuddySettings.look
+        // Drawn again only when it would look different; and once a minute whatever happens, in case macOS changed around it.
+        let shown = StatusImage.Shown(barLook, r, more: [look.character.rawValue, "\(look.tint)", openKey, "\(Lang.current)"]), now = ProcessInfo.processInfo.systemUptime
+        if shown == barShown, now - barShownAt < 60 { return }
+        barShown = shown; barShownAt = now
+        (r.cpu, r.ram) = (shown.cpu, shown.ram)
+        let image = StatusImage.make(barLook, r, face: barPortrait())
         let quota = barLook.has(.claude) ? r.badge : nil
         item.length = image.size.width + 6
         item.button?.image = image
-        let openKey = HotkeyPrefs.binding(HotkeyPrefs.open).label
         item.button?.toolTip = "Dev Buddy  (\(openKey)) · CPU \(cpuText) · RAM \(ramText)" + (quota.map { "\n\($0.tip)" } ?? "") + StatusImage.words(barLook, r).map { "\n\($0)" }.joined()
     }
 

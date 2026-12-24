@@ -230,6 +230,28 @@ for y in [1, 5, 10, 14] { check(across(nicks, full, y).suffix(23).first! > 0.5, 
 for y in [0, 6, 9, 15] { check((across(nicks, full, y).suffix(23).max() ?? 1) < 0.02, "and stops there, at \(y)") }
 check(paint(nicks, state(.hot), Ink.amber).isEmpty && !paint(nicks, state(.hot, .warm), Ink.amber).isEmpty, "in blocks too, CPU and RAM warn on their own")
 
+// The item is drawn again only when `Shown` differs: equal ones must be the same picture, and what changes the picture must differ.
+do {
+    let look = Look(Look.Part.allCases, .hug, .bar), base = state(.normal)
+    func shown(_ r: StatusImage.Reading, _ l: Look = look, _ more: [String] = []) -> StatusImage.Shown { StatusImage.Shown(l, r, more: more) }
+    func pixels(_ r: StatusImage.Reading) -> Data? {
+        var r = r; let s = shown(r); (r.cpu, r.ram) = (s.cpu, s.ram)
+        return StatusImage.png(look, r, dark: false)
+    }
+    var a = base, b = base
+    a.cpu = 41.6; b.cpu = 42.4; a.ram = 60.6; b.ram = 61.4; a.down = 1_230_000; b.down = 1_234_000
+    check(shown(a) == shown(b) && pixels(a) == pixels(b), "the same whole percent and the same words: the same picture")
+    let changes: [(String, (inout StatusImage.Reading) -> Void)] = [
+        ("cpu", { $0.cpu = 77 }), ("ram", { $0.ram = 12 }), ("cpu level", { $0.cpuLevel = .hot }), ("ram level", { $0.ramLevel = .warm }), ("speed", { $0.down = 9_900_000 }),
+        ("disk", { $0.full = 97 }), ("quota", { $0.badge?.weekUsed = 99 }), ("week", { $0.badge?.weekElapsed = 0.1 }), ("waiting", { $0.badge?.waiting = 5 }),
+        ("stale", { $0.badge?.fresh = false }), ("sitting", { $0.badge?.alertLevel = "bang"; $0.badge?.satMin = 95 }), ("server off", { $0.badge = nil })]
+    for (name, change) in changes {
+        var r = full; change(&r)
+        check(shown(r) != shown(full), "\(name) is drawn again")
+    }
+    check(shown(base, Look([.mac], .none, .num)) != shown(base) && shown(base, look, ["vi"]) != shown(base, look, ["en"]), "another look or language is drawn again")
+}
+
 if let i = CommandLine.arguments.firstIndex(of: "--shots") {
     let dir = URL(fileURLWithPath: CommandLine.arguments[i + 1])
     for (n, s) in [("retina", 2.0), ("plain", 1.0)] { for dark in [false, true] {
