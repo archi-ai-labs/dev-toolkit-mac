@@ -60,13 +60,31 @@ pub fn builtin() -> Vec<Provider> {
     claude.api_version = Some(ANTHROPIC_VERSION.into());
     let mut local = p("local", "local", "openai", "http://127.0.0.1:11434/v1", None, vec![]);
     local.passthrough = true;
+    let mut omlx = p("omlx", "local", "openai", "http://127.0.0.1:8000/v1", None, vec![]);
+    omlx.passthrough = true;
     vec![
         p("openrouter", "key", "openai", "https://openrouter.ai/api/v1", Some("OPENROUTER_API_KEY"), vec![model("openrouter/free")]),
         p("groq", "key", "openai", "https://api.groq.com/openai/v1", Some("GROQ_API_KEY"),
           vec![model("openai/gpt-oss-120b"), model("openai/gpt-oss-20b"), model("qwen/qwen3.8-27b")]),
         claude,
         local,
+        omlx,
     ]
+}
+
+/// Where oMLX listens on this Mac: the port in its own settings, `None` for the usual one above. That file also
+/// holds keys: only the port number is taken. An address in ai.json always wins. Same as omlxBase in catalog.js.
+fn omlx_base() -> Option<String> {
+    let file = match std::env::var_os("OMLX_SETTINGS") {
+        Some(p) if !p.is_empty() => PathBuf::from(p),
+        _ => PathBuf::from(std::env::var_os("HOME")?).join(".omlx").join("settings.json"),
+    };
+    omlx_port(&std::fs::read_to_string(file).ok()?)
+}
+fn omlx_port(settings: &str) -> Option<String> {
+    let doc = json::parse(settings).ok()?;
+    let Value::Num(n) = doc.get("server")?.get("port")? else { return None };
+    n.parse::<u16>().ok().filter(|p| *p > 0).map(|p| format!("http://127.0.0.1:{p}/v1"))
 }
 
 fn is_builtin(id: &str) -> bool {
@@ -238,8 +256,11 @@ fn replace_models(existing: &mut Provider, incoming: &[Value]) -> Result<Vec<Mod
     Ok(models)
 }
 
-pub fn merge(doc: Option<&Value>) -> Catalog {
+pub fn merge(doc: Option<&Value>, omlx: Option<String>) -> Catalog {
     let mut providers = builtin();
+    if let (Some(base), Some(p)) = (omlx, providers.iter_mut().find(|p| p.id == "omlx")) {
+        p.base_url = base;
+    }
     let mut ignored = Vec::new();
     let empty = Vec::new();
     let list = doc.and_then(|d| d.get("providers")).and_then(Value::as_arr).unwrap_or(&empty);
@@ -289,12 +310,12 @@ pub fn merge(doc: Option<&Value>) -> Catalog {
 
 pub fn load(file: &Path) -> Catalog {
     let Ok(text) = std::fs::read_to_string(file) else {
-        return merge(None); // missing (an unreadable file reads as missing too)
+        return merge(None, omlx_base()); // missing (an unreadable file reads as missing too)
     };
     match json::parse(&text) {
-        Ok(doc) => merge(Some(&doc)),
+        Ok(doc) => merge(Some(&doc), omlx_base()),
         Err(e) => {
-            let mut cat = merge(None);
+            let mut cat = merge(None, omlx_base());
             cat.ignored.push((None, format!("không đọc được file cấu hình: {e}")));
             cat
         }
@@ -512,13 +533,13 @@ mod tests {
     use super::*;
 
     fn cat(doc: &str) -> Catalog {
-        merge(Some(&json::parse(doc).unwrap()))
+        merge(Some(&json::parse(doc).unwrap()), None)
     }
 
     #[test]
     fn builtins_and_checks() {
-        let c = merge(None);
-        assert_eq!(c.providers.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["openrouter", "groq", "claude", "local"]);
+        let c = merge(None, None);
+        assert_eq!(c.providers.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["openrouter", "groq", "claude", "local", "omlx"]);
         assert!(valid_id("my-node1") && !valid_id("1x") && !valid_id("A") && !valid_id(&"a".repeat(33)));
         assert!(valid_env("MY_KEY") && !valid_env("_X") && valid_vault("_X") && !valid_vault("x"));
         assert_eq!(http_base(Some(&Value::str("https://x.io/v1//"))).as_deref(), Some("https://x.io/v1"));
@@ -567,8 +588,23 @@ mod tests {
     }
 
     #[test]
+    fn omlx_beside_ollama() {
+        assert_eq!(omlx_port(r#"{"server":{"port":8123},"auth":{"api_key":"x"}}"#).as_deref(), Some("http://127.0.0.1:8123/v1"));
+        for bad in [r#"{"server":{"port":0}}"#, r#"{"server":{"port":70000}}"#, r#"{"server":{"port":"8123"}}"#, r#"{"server":{"port":8123.5}}"#, "{}", "["] {
+            assert_eq!(omlx_port(bad), None, "{bad}");
+        }
+        let at = Some("http://127.0.0.1:8123/v1".to_string());
+        let c = merge(None, at.clone());
+        let (a, b) = (find_model(&c, "local/gemma").unwrap(), find_model(&c, "omlx/gemma").unwrap());
+        assert_eq!((a.provider.base_url.as_str(), a.upstream.as_str()), ("http://127.0.0.1:11434/v1", "gemma"));
+        assert_eq!((b.provider.base_url.as_str(), b.upstream.as_str()), ("http://127.0.0.1:8123/v1", "gemma"));
+        let own = json::parse(r#"{"providers":[{"id":"omlx","baseUrl":"http://127.0.0.1:9000/v1"}]}"#).unwrap();
+        assert_eq!(find_model(&merge(Some(&own), at), "omlx/gemma").unwrap().provider.base_url, "http://127.0.0.1:9000/v1");
+    }
+
+    #[test]
     fn finds_models() {
-        let c = merge(None);
+        let c = merge(None, None);
         assert_eq!(find_model(&c, "openai/gpt-oss-20b").unwrap().provider.id, "groq");
         let local = find_model(&c, "local/llama3").unwrap();
         assert_eq!((local.provider.id.as_str(), local.upstream.as_str()), ("local", "llama3"));

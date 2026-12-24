@@ -55,7 +55,7 @@ check(AIRow.of([AIUse(input: 5, cost: 0)], source: "openrouter").kind("openroute
 check(AIRow.of([AIUse(model: "claude-new-9", input: 5)], source: "claude").kind("claude") == .unknown, "a Claude model that is not in the table")
 check(AIBook.source("other", stays: true, uses: []) == "other.here" && AIBook.source("other", stays: false, uses: []) == "other", "a server on this Mac, or elsewhere")
 check(AIBook.source("port", stays: false, uses: [AIUse(cost: 0.1)]) == "openrouter" && AIBook.source("port", stays: false, uses: [AIUse(model: "claude-haiku-5-5")]) == "claude"
-      && AIBook.source("port", stays: false, uses: [AIUse(model: "local/a")]) == "local" && AIBook.source("port", stays: false, uses: [AIUse(model: "openai/gpt-oss-20b")]) == "port", "what is behind the AI port")
+      && AIBook.source("port", stays: false, uses: [AIUse(model: "local/a")]) == "local" && AIBook.source("port", stays: false, uses: [AIUse(model: "omlx/a")]) == "omlx" && AIRow.kind("omlx") == .free && AIBook.source("port", stays: false, uses: [AIUse(model: "openai/gpt-oss-20b")]) == "port", "what is behind the AI port")
 
 // MARK: Adding up
 

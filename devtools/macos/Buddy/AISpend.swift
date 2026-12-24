@@ -127,7 +127,7 @@ struct AIRow: Codable, Equatable, Sendable {
     /// Sources that never bill an answer. nil: it depends on the answer.
     static func kind(_ source: String) -> Kind? {
         if source.hasPrefix("cli.") { return .plan }
-        return source == "local" || source == "other.here" ? .free : nil
+        return source == "local" || source == "omlx" || source == "other.here" ? .free : nil
     }
     func kind(_ source: String) -> Kind {
         if let k = Self.kind(source) { return k }
@@ -158,7 +158,7 @@ struct AIBook: Codable, Equatable, Sendable {
         guard id == "port" else { return id }
         if uses.contains(where: { $0.cost != nil }) { return "openrouter" }
         let model = uses.last?.model ?? ""
-        return model.hasPrefix("claude-") ? "claude" : model.hasPrefix("local/") ? "local" : "port"
+        return model.hasPrefix("claude-") ? "claude" : model.hasPrefix("local/") ? "local" : model.hasPrefix("omlx/") ? "omlx" : "port"
     }
 
     /// The calendar month `now` is in, by source (most money first, then most tokens), and the last days, oldest first.

@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import Network
 
 // Unit tests for the floating buddy: eyes, chat providers, and every safety rule of agent mode. The screen, the mouse
 // and the model are fakes: nothing here captures, clicks or sends. Run by build.sh; exits non-zero on failure.
@@ -716,6 +717,165 @@ do {
     func picks(_ here: [String], _ chosen: String) -> [String] { ChatProviders.listed(here: here, chosen: chosen).map(\.pick).filter { $0.hasPrefix("local") } }
     check(picks([], "openrouter") == ["local"] && picks(["a", "b"], "openrouter") == ["local:a", "local:b"], "danh sách theo model đang có")
     check(picks([], "local:a") == ["local", "local:a"] && picks(["b"], "local:a") == ["local:b", "local:a"] && picks(["b"], "local") == ["local:b", "local"], "model đang chọn luôn có trong danh sách")
+}
+
+// oMLX beside Ollama: two apps, two lists, one never mistaken for the other.
+do {
+    let a = LocalProvider(model: "same"), b = LocalProvider(engine: .omlx, model: "same")
+    check(a.pick == "local:same" && b.pick == "omlx:same" && a.company == "Ollama" && b.company == "oMLX", "cùng tên model, hai lựa chọn khác nhau")
+    for p in ["local", "local:gemma3:4b", "omlx", "omlx:org/model:4bit"] { check(ChatProviders.find(p).pick == p, "đọc lại đúng \(p)") }
+    check((ChatProviders.find("local:omlx:x") as? LocalProvider)?.engine == .ollama && LocalProvider(pick: "omlxs") == nil && LocalProvider(pick: "localhost") == nil, "lựa chọn cũ vẫn là Ollama")
+
+    // The four cases: neither, only one, both.
+    func picks(_ o: [String], _ m: [String], _ chosen: String = "openrouter") -> [String] {
+        ChatProviders.listed(here: o, omlx: m, chosen: chosen).filter { $0 is LocalProvider }.map(\.pick)
+    }
+    check(picks([], []) == ["local"] && picks(["a"], []) == ["local:a"] && picks([], ["a"]) == ["omlx:a"] && picks(["a"], ["a", "b"]) == ["local:a", "omlx:a", "omlx:b"], "danh sách khi có một, hai hoặc không có app nào")
+    check(picks([], ["a"], "local:a") == ["omlx:a", "local:a"] && picks(["a"], [], "omlx:a") == ["local:a", "omlx:a"], "model đang chọn vẫn còn khi app của nó tắt")
+
+    let kinds = #"{"object":"list","data":[{"id":"gemma-chat","owned_by":"omlx","model_type":"vlm"},{"id":"coder","owned_by":"omlx","model_type":"llm"},{"id":"bge-m3","owned_by":"omlx","model_type":"embedding"},{"id":"judge","owned_by":"omlx","model_type":"reranker"},{"id":"ears","owned_by":"omlx","model_type":"audio_stt"},{"id":"cluster--big","owned_by":"omlx","model_type":"llm"},{"id":"claude-x","owned_by":"else","model_type":"llm"},{"id":"old-chat","owned_by":"omlx"},{"id":"BGE-M3-mlx","owned_by":"omlx"},{"id":"qwen-embedding","owned_by":"omlx"}]}"#
+    check(LocalAI.omlxModels(in: Data(kinds.utf8)) == ["coder", "gemma-chat", "old-chat"], "bỏ bge-m3, model xếp hạng, nghe, và model chạy ở nơi khác")
+    check(LocalAI.omlxModels(in: Data(#"{"data":[]}"#.utf8)) == [] && LocalAI.omlxModels(in: Data(#"{"data":[{"id":"x","owned_by":"vllm"}]}"#.utf8)) == nil && LocalAI.omlxModels(in: Data("<html>".utf8)) == nil, "chưa có model khác với không phải oMLX")
+
+    // Where oMLX is: always this Mac.
+    func at(_ saved: String?, _ settings: String? = nil) -> String { LocalAI.omlx(saved: saved, settings: settings.map { Data($0.utf8) }).home }
+    let file = #"{"server":{"host":"192.0.2.1","port":8123},"auth":{"api_key":"secret"}}"#
+    check(at(nil) == "http://127.0.0.1:8000" && at(nil, file) == "http://127.0.0.1:8123" && at(nil, "{") == LocalAI.omlxDefault && at(nil, #"{"server":{"port":70000}}"#) == LocalAI.omlxDefault, "cổng lấy từ cài đặt của oMLX")
+    check(at("http://127.0.0.1:9000", file) == "http://127.0.0.1:9000" && at("localhost:9000/v1", file) == "http://localhost:9000", "địa chỉ tự đặt thắng")
+    for far in ["http://192.0.2.1:8000", "https://example.com", "http://127.0.0.1.example.com:8000", "http://127.0.0.1@example.com", ""] { check(at(far, file) == "http://127.0.0.1:8123", "không ra khỏi máy: \(far)") }
+    check(LocalAI.omlx(saved: nil, settings: Data(#"{"server":{"distributed_inference_enabled":true}}"#.utf8)).spread && !LocalAI.omlx(saved: nil, settings: Data(file.utf8)).spread, "biết khi oMLX chia model cho máy khác")
+
+    // What is sent: thinking off and the key for oMLX only.
+    let ra = try! a.chatRequest(talk, key: "k-123", system: ""), rb = try! b.chatRequest(talk, key: "k-123", system: ""), rc = try! b.chatRequest(talk, key: "", system: "")
+    check(body(ra)["reasoning_effort"] == nil && body(rb)["reasoning_effort"] as? String == "none" && body(rb)["model"] as? String == "same", "oMLX không nghĩ thành tiếng, Ollama giữ như cũ")
+    check(ra.value(forHTTPHeaderField: "authorization") == nil && rb.value(forHTTPHeaderField: "authorization") == "Bearer k-123" && rc.value(forHTTPHeaderField: "authorization") == nil, "khoá của oMLX không tới Ollama")
+    check(!b.ready(.locked) && !b.ready(.spread) && !b.ready(.off) && b.ready(.models(["same"])) && !b.needsKey && !b.canAct, "chỉ cho gõ khi oMLX trả lời được")
+    check(b.owns(name: "OMLX_API_KEY") && !b.owns(name: "OPENAI_API_KEY") && !b.owns(name: "OLLAMA_KEY"), "chỉ nhận khoá của oMLX")
+    check(BuddyRouter.route("dùng omlx", offline: false) == .use("omlx") && BuddyRouter.route("kết nối với oMLX", offline: false) == .use("omlx") && BuddyRouter.route("dùng ollama", offline: false) == .use("local"), "nói để chọn oMLX")
+}
+
+// The model used last was deleted, and Ollama is left with embedding models only.
+do {
+    let left = #"{"models":[{"name":"bge-m3:latest","capabilities":["embedding"],"details":{"family":"bert"}},{"name":"qwen3-embedding:0.6b","capabilities":["tools","thinking","embedding"],"details":{"family":"qwen3"}},{"name":"ranker","capabilities":["embedding"],"details":{"family":"qwen3"}}]}"#
+    check(LocalAI.models(in: Data(left.utf8)) == [], "Ollama chỉ còn model nhúng thì không có gì để trò chuyện")
+    let none = LocalAI.State.models([]), omlx = LocalAI.State.models(["gemma-chat", "qwen-code"]), saved = "gemma-chat:latest"
+    func line(_ s: String?, _ mine: LocalAI.State, _ other: LocalAI.State) -> String { let l = LocalAI.line(.ollama, saved: s, mine: mine, other: other); return "\(l.ok) \(l.text)" }
+    check(line(nil, none, .off) == "false Chưa có mô hình trò chuyện", "không có model là chuyện bình thường")
+    check(line(saved, none, omlx) == "false Không còn gemma-chat · oMLX đang có", "gợi ý đúng model bên oMLX")
+    check(line(saved, none, .off) == "false Không còn gemma-chat · chưa có mô hình trò chuyện" && line(saved, .models(["b"]), .off) == "true Không còn gemma-chat · chọn mô hình khác", "model đã lưu không còn thì nói rõ")
+    check(line(saved, .off, omlx) == "false Chưa chạy" && line(saved, .models([saved]), omlx) == "true Sẵn sàng · 1 mô hình", "app tắt thì không nói model đã mất")
+    check(LocalAI.start(saved: saved, have: ["b"], elsewhere: nil) == nil && LocalAI.start(saved: saved, have: [saved, "a"], elsewhere: nil) == saved, "model đã mất thì không tự chọn thay")
+    check(LocalAI.start(saved: nil, have: ["a", "gemma-chat"], elsewhere: saved) == "gemma-chat" && LocalAI.start(saved: nil, have: ["a", "b"], elsewhere: saved) == "a" && LocalAI.start(saved: nil, have: [], elsewhere: saved) == nil, "lần đầu dùng oMLX thì lấy model quen")
+    check(!LocalProvider(pick: "local:" + saved)!.ready(none) && ChatProviders.find("local:" + saved).pick == "local:" + saved, "không gửi tới model đã mất, cũng không đổi lựa chọn")
+    // The answer in use stays: nothing here touches it.
+    let mine = "cli:claude:claude-haiku-5-5"
+    check(ChatProviders.find(mine).pick == mine && ChatProviders.listed(here: [], omlx: ["gemma-chat"], chosen: mine).contains { $0.pick == mine }, "AI đang dùng giữ nguyên")
+}
+
+/// A pretend oMLX or Ollama on a spare port of this Mac. `answer` nil: it takes the request and never replies.
+final class FakeServer: @unchecked Sendable {
+    typealias Reply = (status: Int, headers: String, body: String)
+    private let listener: NWListener, queue = DispatchQueue(label: "fake"), answer: @Sendable (String) -> Reply?
+    private var asked: [String] = [], open: [NWConnection] = []
+    var requests: [String] { queue.sync { asked } }
+    var home: String { "http://127.0.0.1:\(listener.port!.rawValue)" }
+
+    init(_ answer: @escaping @Sendable (String) -> Reply?) async {
+        self.answer = answer
+        let p = NWParameters.tcp
+        p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try! NWListener(using: p)
+        listener.newConnectionHandler = { [self] c in open.append(c); c.start(queue: queue); read(c, Data()) }
+        await withCheckedContinuation { (go: CheckedContinuation<Void, Never>) in
+            listener.stateUpdateHandler = { [listener] s in
+                guard s == .ready else { return }
+                listener.stateUpdateHandler = nil
+                go.resume()
+            }
+            listener.start(queue: queue)
+        }
+    }
+    private func read(_ c: NWConnection, _ had: Data) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [self] d, _, done, error in
+            let all = had + (d ?? Data()), text = String(decoding: all, as: UTF8.self)
+            guard text.contains("\r\n\r\n") else { if !done && error == nil { read(c, all) }; return }
+            asked.append(text)
+            guard let r = answer(text) else { return }
+            let out = "HTTP/1.1 \(r.status) X\r\n\(r.headers)content-length: \(r.body.utf8.count)\r\nconnection: close\r\n\r\n\(r.body)"
+            c.send(content: Data(out.utf8), completion: .contentProcessed { _ in c.cancel() })
+        }
+    }
+    func stop() { queue.sync { listener.cancel(); open.forEach { $0.cancel() } } }
+}
+
+// Asking both, against pretend servers. Nothing here reaches the real Ollama or oMLX.
+do {
+    let mine = #"{"data":[{"id":"same","owned_by":"omlx","model_type":"llm"}]}"#
+    let locked = #"{"error":{"type":"authentication_error","message":"no"}}"#
+    let tags = await FakeServer { _ in (200, "", #"{"models":[{"name":"same"}]}"#) }
+    let good = await FakeServer { _ in (200, "", mine) }
+    let slow = await FakeServer { _ in nil }
+    let keyed = await FakeServer { $0.lowercased().contains("authorization: bearer k-right") ? (200, "", mine) : (401, "", locked) }
+    let stranger = await FakeServer { _ in (401, "", #"{"error":"who are you"}"#) }
+    let away = good.home
+    let moved = await FakeServer { _ in (302, "location: \(away)/v1/models\r\n", "") }
+    let gone = await FakeServer { _ in nil }
+    let closed = gone.home
+    gone.stop()
+    let ai = LocalAI(), oldOllama = LocalAI.ollamaHome, oldOMLX = LocalAI.omlxHome
+    func point(_ home: String, _ settings: String? = nil) { ai.omlxFacts = { (home, settings.map { Data($0.utf8) }) } }
+    func seconds(_ work: () async -> Void) async -> Double { let t = Date(); await work(); return Date().timeIntervalSince(t) }
+
+    // Both, only one, neither.
+    LocalAI.ollamaHome = tags.home; point(good.home)
+    await ai.checkAll()
+    check(ai.names(.ollama) == ["same"] && ai.names(.omlx) == ["same"], "cả hai cùng chạy")
+    point(closed); await ai.checkAll()
+    check(ai.names(.ollama) == ["same"] && ai.state(.omlx) == .off, "chỉ có Ollama")
+    LocalAI.ollamaHome = closed; point(good.home); await ai.checkAll()
+    check(ai.state(.ollama) == .off && ai.names(.omlx) == ["same"], "chỉ có oMLX")
+    point(closed); await ai.checkAll()
+    check(ai.state(.ollama) == .off && ai.state(.omlx) == .off, "không có app nào")
+
+    // One that hangs holds up nothing but itself.
+    LocalAI.ollamaHome = tags.home; point(slow.home)
+    let hung = Task { await ai.check(.omlx) }
+    let quick = await seconds { _ = await ai.check(.ollama) }
+    check(quick < 1 && ai.names(.ollama) == ["same"], "oMLX treo không làm chậm Ollama (\(quick) giây)")
+    let state = await hung.value
+    check(state == .off, "treo thì coi như tắt")
+    LocalAI.ollamaHome = slow.home
+    let both = await seconds { await ai.checkAll() }
+    check(both < 2.8, "cả hai treo thì chỉ chờ một lần (\(both) giây)")
+    LocalAI.ollamaHome = tags.home
+
+    // The key: only for oMLX, and only once it has asked.
+    var asked = 0
+    ai.omlxKey = { asked += 1; return "k-right" }
+    point(good.home); await ai.checkAll()
+    check(asked == 0 && (good.requests + tags.requests).allSatisfy { !$0.lowercased().contains("authorization") }, "không ai hỏi thì không đưa khoá")
+    point(stranger.home); await ai.checkAll()
+    check(ai.state(.omlx) == .off && asked == 0 && stranger.requests.count == 1, "máy chủ khác đòi khoá thì không đưa")
+    point(keyed.home); await ai.checkAll()
+    check(ai.names(.omlx) == ["same"] && asked == 1 && keyed.requests.count == 2 && !keyed.requests[0].contains("k-right"), "oMLX đòi thì đưa đúng khoá")
+    ai.omlxKey = { "k-wrong" }; await ai.checkAll()
+    check(ai.state(.omlx) == .locked, "khoá sai thì báo cần khoá")
+    ai.omlxKey = { nil }; await ai.checkAll()
+    check(ai.state(.omlx) == .locked, "chưa có khoá thì báo cần khoá")
+
+    // Never on to another address, and not when oMLX shares the work with other Macs.
+    let before = good.requests.count
+    point(moved.home); await ai.checkAll()
+    check(ai.state(.omlx) == .off && good.requests.count == before && moved.requests.count == 1, "không đi theo chuyển hướng")
+    point(good.home, #"{"server":{"distributed_inference_enabled":true}}"#); await ai.checkAll()
+    check(ai.state(.omlx) == .spread && good.requests.count == before, "chia cho máy khác thì không hỏi tới")
+
+    // Talking goes to the one that was chosen.
+    let o = try! LocalProvider(model: "same").chatRequest(talk, key: "", system: ""), m = try! LocalProvider(engine: .omlx, model: "same").chatRequest(talk, key: "", system: "")
+    check(o.url!.absoluteString == tags.home + "/v1/chat/completions" && m.url!.absoluteString == good.home + "/v1/chat/completions", "cùng tên model vẫn gửi đúng app")
+
+    LocalAI.ollamaHome = oldOllama; LocalAI.omlxHome = oldOMLX
+    for s in [tags, good, slow, keyed, stranger, moved] { s.stop() }
 }
 
 // MARK: What the buddy knows, and what it may change

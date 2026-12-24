@@ -181,7 +181,8 @@ enum BuddySettings {
     @Published var agentOn = BuddySettings.agent { didSet { if !agentOn { mode = .talk } } }
     @Published private(set) var provider = ChatProviders.find(BuddySettings.provider)
     @Published private(set) var keyName = BuddySettings.keyName(ChatProviders.find(BuddySettings.provider).id)
-    @Published var here = LocalAI.shared.state   // what Ollama has on this Mac
+    /// What the app behind the chosen model on this Mac has: Ollama, or oMLX.
+    @Published var here = LocalAI.shared.state(LocalProvider(pick: BuddySettings.provider)?.engine ?? .ollama)
     @Published var shown = false                      // the window is on screen
     @Published var look = BuddySettings.look
     @Published var choosing = false                   // the characters are shown in place of the conversation
@@ -301,6 +302,7 @@ enum BuddySettings {
         if !free { stop() }   // picking another AI mid-answer stops the answer instead of doing nothing
         let before = provider
         provider = ChatProviders.find(pick); BuddySettings.provider = provider.pick; keyName = BuddySettings.keyName(provider.id)
+        if let e = (provider as? LocalProvider)?.engine { here = LocalAI.shared.state(e) }
         if !canTask { mode = .talk }
         // Groq's stand-in model is not a pick, so it is not kept.
         if let m = provider is GroqProvider ? (provider as? GroqProvider)?.model : modelID {
@@ -312,11 +314,18 @@ enum BuddySettings {
         say(.note, L("What you wrote before stays on this Mac. \(provider.company) starts fresh.", "Những gì bạn viết trước đó ở lại trên máy này. \(provider.company) bắt đầu lại từ đầu."))
     }
 
-    /// Asks Ollama what it has. Someone who wanted a model on this Mac gets the first one as soon as there is one.
+    /// Asks Ollama and oMLX what they have; the one in use is not kept waiting by the other.
+    /// Someone who wanted a model on this Mac gets the first one as soon as there is one.
     func checkHere() async {
-        let s = await LocalAI.shared.check()
+        let mine = (provider as? LocalProvider)?.engine ?? .ollama
+        Task { [weak self] in
+            let was = LocalAI.shared.state(mine.other)
+            if await LocalAI.shared.check(mine.other) != was { self?.modelsTick += 1 }
+        }
+        let s = await LocalAI.shared.check(mine)
+        guard (provider as? LocalProvider)?.engine ?? .ollama == mine else { return }   // another one was picked meanwhile
         if here != s { here = s }
-        if free, let p = provider as? LocalProvider, p.model == nil, let first = LocalAI.shared.names.first { choose(provider: LocalProvider(model: first).pick) }
+        if free, let p = provider as? LocalProvider, p.model == nil, let first = LocalAI.shared.names(mine).first { choose(provider: LocalProvider(engine: mine, model: first).pick) }
     }
 
     /// There is something to answer with: a key, or a model on this Mac.
@@ -334,7 +343,11 @@ enum BuddySettings {
     /// Nothing is being answered or done, so the model may change.
     var free: Bool { !busy && run == nil }
 
-    func choose(key name: String?) { BuddySettings.setKeyName(name, provider.id); keyName = name }
+    func choose(key name: String?) {
+        BuddySettings.setKeyName(name, provider.id); keyName = name
+        // oMLX asked for it: read it now, with Touch ID if the Vault wants it, and look again.
+        if let name, provider is LocalProvider { readKey(name) { [weak self] _ in Task { await self?.checkHere() } } }
+    }
 
     func checkAccess() { granted = (Permissions.granted(.screen), Permissions.granted(.accessibility)) }
 
@@ -424,7 +437,12 @@ enum BuddySettings {
                 return await plan(text, key)
             }
             if let t = provider as? ToolProvider { return await runTool(text, t) }
-            if !provider.needsKey { return await talk(text, "") }
+            if !provider.needsKey {
+                // oMLX may have been given a key of its own.
+                guard let keyName, provider is LocalProvider else { return await talk(text, "") }
+                let key: String? = await withCheckedContinuation { c in readKey(keyName) { c.resume(returning: $0) } }
+                return Task.isCancelled ? () : await talk(text, key ?? "")
+            }
             guard let keyName else { return end(nil) }
             let key: String? = await withCheckedContinuation { c in readKey(keyName) { c.resume(returning: $0) } }
             if Task.isCancelled { return }
@@ -872,7 +890,7 @@ enum BuddySettings {
             case .tool(let t): if t.checked, t.path() != nil { picks.append(Pick(label: c.name, act: .use(c.id))) }
             case .port: if (ToolCheck.portModels ?? 0) > 0 { picks.append(Pick(label: c.name, act: .use(c.id))) }
             case .key: picks.append(Pick(label: c.name, act: .use(c.id)))
-            case .here: if !LocalAI.shared.names.isEmpty { picks.append(Pick(label: c.name, act: .use(c.id))) }
+            case .here: if !LocalAI.shared.names(c.engine).isEmpty || LocalAI.shared.state(c.engine) == .locked { picks.append(Pick(label: c.name, act: .use(c.id))) }
             case .server: if !BuddySettings.other.address.isEmpty { picks.append(Pick(label: c.name, act: .use(c.id))) }
             case .none: picks.append(Pick(label: c.name, act: .use(c.id)))
             }
@@ -917,10 +935,16 @@ enum BuddySettings {
                 loadModels()
             }
         case .here:
-            guard let m = last.flatMap({ LocalAI.shared.names.contains($0) ? $0 : nil }) ?? LocalAI.shared.names.first else {
-                return reply(L("Ollama isn't running, or has no model yet.", "Ollama chưa chạy hoặc chưa có mô hình."), .needs)
+            let e = c.engine, have = LocalAI.shared.names(e)
+            guard let m = LocalAI.start(saved: last, have: have, elsewhere: BuddySettings.lastModel(e.other.rawValue)) else {
+                // The card under the chat says what is missing, and takes the key.
+                // The model used last is gone: the card lists what there is, nothing is picked in its place.
+                if LocalAI.shared.state(e) == .locked || !have.isEmpty { return choose(provider: LocalProvider(engine: e, model: last).pick) }
+                let there = LocalAI.shared.names(e.other)
+                return reply(L("\(e.name) isn't running, or has no model to chat with.", "\(e.name) chưa chạy hoặc chưa có mô hình trò chuyện."), .needs,
+                             picks: there.isEmpty ? [] : [Pick(label: L("Use \(e.other.name)", "Dùng \(e.other.name)"), act: .use(e.other.rawValue), main: true)])
             }
-            choose(provider: LocalProvider(model: m).pick)
+            choose(provider: LocalProvider(engine: e, model: m).pick)
             reply(L("Done: \(m) answers, on this Mac.", "Xong: \(m) trả lời, ngay trên máy này."), .done)
         case .server:
             let o = BuddySettings.other
@@ -1059,7 +1083,7 @@ enum BuddySettings {
         case is GroqProvider:
             let l = BuddySettings.models("groq")
             return (l.isEmpty ? [GroqProvider.fallback] : l).map { ($0, $0) }
-        case is LocalProvider: return LocalAI.shared.names.map { ($0, $0) }
+        case let l as LocalProvider: return LocalAI.shared.names(l.engine).map { ($0, $0) }
         case let o as OtherProvider: return o.model.isEmpty ? [] : [(o.model, o.model)]
         case is OpenRouterProvider:
             return [(OpenRouterProvider.free, L("Any free model", "Tự chọn mô hình miễn phí"))]
@@ -1091,7 +1115,7 @@ enum BuddySettings {
         case is GroqProvider: choose(provider: GroqProvider(model: id).pick)
         case is OpenRouterProvider: choose(provider: OpenRouterProvider(model: id).pick)
         case is PortProvider: choose(provider: PortProvider(model: id).pick)
-        case is LocalProvider: choose(provider: LocalProvider(model: id).pick)
+        case let l as LocalProvider: choose(provider: LocalProvider(engine: l.engine, model: id).pick)
         default: break
         }
     }
@@ -2157,7 +2181,7 @@ final class SavedMemory: AgentMemory {
                 }),
             ]
         case .model:
-            return [MenuSection(id: "models", entries: ChatProviders.listed(here: LocalAI.shared.names, chosen: chat.provider.pick).map { p in
+            return [MenuSection(id: "models", entries: ChatProviders.listed(here: LocalAI.shared.names(.ollama), omlx: LocalAI.shared.names(.omlx), chosen: chat.provider.pick).map { p in
                 pick("model." + p.pick, p.name, p.pick == chat.provider.pick, detail: p.about, enabled: free) { _ = $0.set(model: p.pick) }
             })]
         case .key:
@@ -2327,8 +2351,7 @@ extension Connection {
         case .key:
             return BuddySettings.keyName(id) != nil ? (true, L("Ready · API key", "Sẵn sàng · Khoá API")) : (false, L("Not set up · Uses a key", "Chưa thiết lập · Dùng khoá"))
         case .here:
-            let n = LocalAI.shared.names.count
-            return n > 0 ? (true, L("Ready · \(n) model(s)", "Sẵn sàng · \(n) mô hình")) : (false, L("Not running", "Chưa chạy"))
+            return LocalAI.line(engine, saved: BuddySettings.lastModel(id), mine: LocalAI.shared.state(engine), other: LocalAI.shared.state(engine.other))
         case .server:
             let o = BuddySettings.other
             return o.address.isEmpty ? (false, L("Not set up", "Chưa thiết lập")) : (true, L("Ready · ", "Sẵn sàng · ") + (URL(string: o.address)?.host ?? o.address))
@@ -2337,7 +2360,10 @@ extension Connection {
     }
     /// The one thing Settings offers on its row, or nil: there is nothing to press.
     @MainActor func offer(chosen: Bool) -> (act: String, label: String)? {
-        if chosen { return nil }
+        if chosen {
+            // The model in use is gone: the chat has the ones to pick from.
+            return kind == .here && LocalAI.gone(BuddySettings.lastModel(id), LocalAI.shared.state(engine)) ? ("use", L("Choose…", "Chọn…")) : nil
+        }
         let ok = status().ok
         switch kind {
         case .tool(let t):
@@ -2346,7 +2372,7 @@ extension Connection {
             return ("use", L("Use", "Dùng"))
         case .port: return ok ? ("use", L("Use", "Dùng")) : nil
         case .key: return ok ? ("use", L("Use", "Dùng")) : ("setup", L("Set up", "Thiết lập"))
-        case .here: return ok ? ("use", L("Use", "Dùng")) : nil
+        case .here: return ok ? ("use", L("Use", "Dùng")) : LocalAI.shared.state(engine) == .locked ? ("setup", L("Set up", "Thiết lập")) : nil
         case .server: return ok ? ("use", L("Use", "Dùng")) : ("setup", L("Set up", "Thiết lập"))
         case .none: return ("use", L("Use", "Dùng"))
         }
@@ -2365,7 +2391,7 @@ enum BuddyCatalog {
         return ["character": now.character.rawValue, "tint": now.tint, "model": BuddySettings.provider,
                 "characters": BuddyCharacter.allCases.map { ["id": $0.rawValue, "name": $0.name, "image": image(BuddyLook(character: $0))] },
                 "tints": BuddyArt.tints.map { ["id": String($0), "name": tintName($0), "image": image(BuddyLook(character: now.character, tint: $0))] },
-                "models": ChatProviders.listed(here: LocalAI.shared.names, chosen: BuddySettings.provider).map { ["id": $0.pick, "name": $0.name, "about": $0.about] },
+                "models": ChatProviders.listed(here: LocalAI.shared.names(.ollama), omlx: LocalAI.shared.names(.omlx), chosen: BuddySettings.provider).map { ["id": $0.pick, "name": $0.name, "about": $0.about] },
                 "ai": ai()]
     }
     /// One row an AI: its sign, name, one line of status and the button, if any. Usable ones first.

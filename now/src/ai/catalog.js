@@ -7,7 +7,7 @@ import { writeAtomicSync } from '../lib/atomic.js';
 /**
  * Một nguồn là một cổng upstream, thuộc đúng một trong hai kiểu:
  *   key   — cần khóa (env hoặc bộ nhớ do app đẩy vào). OpenRouter, Groq và Claude đi cửa này.
- *   local — không khóa. Mặc định nói chuyện với Ollama ở 127.0.0.1:11434.
+ *   local — không khóa. `local` là Ollama ở 127.0.0.1:11434, `omlx` là oMLX (cổng đọc từ cài đặt của nó).
  *
  * Adapter là cách nói chuyện, không phải nhà cung cấp: `openai` là mọi cổng
  * hiểu /chat/completions (OpenRouter, Ollama, vLLM, một hộp ảnh sau này);
@@ -70,7 +70,26 @@ export const BUILTIN = [
     passthrough: true,
     models: [],
   },
+  {
+    id: 'omlx',
+    mode: 'local',
+    adapter: 'openai',
+    baseUrl: 'http://127.0.0.1:8000/v1',
+    passthrough: true,
+    models: [],
+  },
 ];
+
+/**
+ * Địa chỉ oMLX trên máy này: cổng trong cài đặt của chính nó, null khi không có thì dùng cổng mặc định ở trên.
+ * File đó còn chứa khóa: chỉ lấy đúng số cổng. Địa chỉ ghi trong ai.json luôn thắng.
+ */
+export function omlxBase(file = process.env.OMLX_SETTINGS || path.join(os.homedir(), '.omlx', 'settings.json')) {
+  try {
+    const port = JSON.parse(fs.readFileSync(file, 'utf8'))?.server?.port;
+    return Number.isInteger(port) && port > 0 && port < 65536 ? `http://127.0.0.1:${port}/v1` : null;
+  } catch { return null; }
+}
 
 export function configPath() {
   return process.env.AI_CONFIG || path.join(os.homedir(), '.now-dashboard', 'ai.json');
@@ -197,8 +216,9 @@ function replaceModels(existing, incoming) {
 }
 
 /** Ghép file người dùng lên các nguồn có sẵn. Mục hỏng bị bỏ, không làm rơi cả cổng. */
-export function mergeCatalog(doc) {
+export function mergeCatalog(doc, omlx = null) {
   const providers = BUILTIN.map(cloneProvider);
+  if (omlx) providers.find((p) => p.id === 'omlx').baseUrl = omlx;
   const ignored = [];
   const list = doc && Array.isArray(doc.providers) ? doc.providers : [];
   for (const raw of list) {
@@ -241,11 +261,12 @@ export function mergeCatalog(doc) {
 }
 
 export function loadCatalog(file = configPath()) {
-  if (!file || !fs.existsSync(file)) return mergeCatalog(null);
+  const omlx = omlxBase();
+  if (!file || !fs.existsSync(file)) return mergeCatalog(null, omlx);
   try {
-    return mergeCatalog(JSON.parse(fs.readFileSync(file, 'utf8')));
+    return mergeCatalog(JSON.parse(fs.readFileSync(file, 'utf8')), omlx);
   } catch (err) {
-    const cat = mergeCatalog(null);
+    const cat = mergeCatalog(null, omlx);
     cat.ignored.push({ id: null, reason: `không đọc được file cấu hình: ${err.message}` });
     return cat;
   }

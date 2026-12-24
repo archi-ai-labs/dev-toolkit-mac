@@ -334,7 +334,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
         if let on = body["buddyNews"] as? Bool { onBuddyNews(on); return reply() }
         if !Set(body.keys).isDisjoint(with: BuddyController.mindKeys) { onBuddyMind(body); return reply() }
         if let names = body["buddyTopics"] as? [String] { onBuddyTopics(NewsTopic.read(names)); return reply() }
-        if body["looks"] != nil { Task { await LocalAI.shared.check(); replyHandler(BuddyCatalog.page(), nil) }; return }
+        if body["looks"] != nil { Task { await LocalAI.shared.checkAll(); replyHandler(BuddyCatalog.page(), nil) }; return }
         if let who = (body["buddyLook"] as? String).flatMap(BuddyCharacter.init), let tint = body["tint"] as? Int, BuddyArt.tints.contains(tint) {
             onBuddyLook(BuddyLook(character: who, tint: tint))
             return replyHandler(BuddyCatalog.page(), nil)

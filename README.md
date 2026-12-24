@@ -139,7 +139,7 @@ The port answers programs on this Mac and its own pages. Requests from a web pag
 Each source is one of two kinds:
 
 - **key** — OpenRouter (`OPENROUTER_API_KEY`, model `openrouter/free`), Groq (`GROQ_API_KEY`, models `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) and Claude (`ANTHROPIC_API_KEY`, model `claude-haiku-5-5`). When you translate from Dev Buddy, the app also hands the Keychain key to the port in memory. The secret is not written to a file. Groq is a port on this gate; Clip's translators stay on Apple, Haiku and OpenRouter.
-- **local** — no key. The popover shows this node as **Ollama local**. It talks to `http://127.0.0.1:11434/v1`. Call a model as `local/<name>` (the name Ollama already has).
+- **local** — no key. The popover shows this node as **Ollama local**. It talks to `http://127.0.0.1:11434/v1`. Call a model as `local/<name>` (the name Ollama already has). **oMLX** is a second one, called as `omlx/<name>`: its port is read from `~/.omlx/settings.json`, else `8000`. An address in `ai.json` wins.
 
 `GET /v1/models` lists models with a capability chosen ahead of time: `language`, `image`, or `video`. Filter with `?capability=image`. No image or video model is wired until you name its upstream id.
 
@@ -160,7 +160,7 @@ A small character that floats above your windows. Pick one of twelve characters,
 | Chat through an AI tool on this Mac (Claude Code, Antigravity; Cursor and Codex later) | the tool installed and signed in by you | what you type, the earlier turns, your instructions and what it remembers about you, and (the same switch) the Mac's readings, through that tool, to its company, billed to your own plan |
 | Chat with an API key (Claude, Groq, OpenRouter) | an API key you pick from the Vault | what you type, your instructions and what it remembers about you, and (a switch, on by default) the Mac's readings, the titles of waiting Claude sessions and, with Claude, what it looks up in Dev Buddy, to that company |
 | Talking instead of typing | Microphone and Speech Recognition, asked for the first time you use it | the sound, to Apple, unless macOS can turn your language into text on this Mac |
-| Chat with a model on this Mac | [Ollama](https://ollama.com/download) and a model, or any OpenAI-compatible server at `localhost`, no key | nothing |
+| Chat with a model on this Mac | [Ollama](https://ollama.com/download) or [oMLX](https://github.com/jundot/omlx) and a model, or any OpenAI-compatible server at `localhost`, no key | nothing |
 | Tasks (a second switch, also off) | Screen Recording and Accessibility | the task, and screenshots while it works, to Anthropic |
 
 Both extras have their own switch, in **Settings › Experimental** and in the right-click panel:
@@ -207,7 +207,7 @@ What the chat knows, each part with its own control in **Settings › Experiment
 - **Questions at hand** above the text box: one click asks them. Write your own in Settings.
 - **Talk instead of typing:** click the microphone, or hold Control-Option-V anywhere. The words land in the text box and nothing is sent until you press Return. It stops listening after a minute.
 
-To chat with a model on this Mac, open Ollama, download a model (for example `ollama pull gemma3:4b`, about 3 GB), then pick it from the list of models. The buddy finds it by itself at `127.0.0.1:11434`. Ollama's cloud models are left out, because they send your words to its servers. When you change from a model on this Mac to Claude or OpenRouter, the earlier conversation is not sent along. Models on this Mac can only chat; tasks need Claude.
+To chat with a model on this Mac, open Ollama, download a model (for example `ollama pull gemma3:4b`, about 3 GB), then pick it from the list of models. The buddy finds it by itself at `127.0.0.1:11434`. Ollama's cloud models are left out, because they send your words to its servers. [oMLX](https://github.com/jundot/omlx) works beside it: its chat models join the same list, each under its own app, so the same name in both is never mixed up. The buddy reads two things from `~/.omlx/settings.json`, the port and whether oMLX shares its work with other Macs; if it does, the buddy does not use it, because your words could leave this Mac. For another address on this Mac: `defaults write local.devtools.menubar buddy.omlx.address http://127.0.0.1:9000`. If oMLX is set to ask for a key, save it in the Vault with `OMLX` in its name. When you change from a model on this Mac to Claude or OpenRouter, the earlier conversation is not sent along. Models on this Mac can only chat; tasks need Claude.
 
 Tasks go in the same chat: say what to do ("Open the Downloads folder") and the buddy tells a task from a question by itself, or start with `/task`. The model name at the top of the chat changes the AI and model. They use your own Anthropic key and are billed to it. The rules are in the code, not only in the prompt (`devtools/macos/Buddy/BuddyGuard.swift` and `BuddyAgent.swift`):
 

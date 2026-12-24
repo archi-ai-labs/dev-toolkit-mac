@@ -29,6 +29,8 @@ struct PortOwner: Equatable {
         if n.hasPrefix("com.docker") || own == "Docker" || n == "orbstack" || own == "OrbStack" { return .init(kind: .docker, name: own == "OrbStack" ? own : "Docker") }
         if own == "Dev Buddy" || f.service?.hasSuffix(".now-dash") == true { return .init(kind: .buddy, name: "Dev Buddy") }
         if n.hasPrefix("ollama") || own == "Ollama" { return .init(kind: .ai, name: "Ollama") }
+        // oMLX runs as Python and renames itself, so the command says more than the process name.
+        if n.hasPrefix("omlx") || own == "oMLX" || f.command.split(separator: "/").last?.hasPrefix("omlx-server") == true { return .init(kind: .ai, name: "oMLX") }
         if own == "LM Studio" { return .init(kind: .ai, name: own) }
         if n.hasPrefix("llama-server") || n.hasPrefix("mlx_lm") { return .init(kind: .ai, name: f.name) }
         if let db = [("postgres", "PostgreSQL"), ("redis-ser", "Redis"), ("mysqld", "MySQL"), ("mariadbd", "MariaDB"), ("mongod", "MongoDB")].first(where: { n.hasPrefix($0.0) }) { return .init(kind: .db, name: db.1) }
