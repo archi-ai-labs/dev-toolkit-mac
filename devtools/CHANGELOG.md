@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.31.0] — 2026-12-25
+
+Much less processor time while it stands by, warning limits you set yourself, numbers under the buddy and in the menu bar
+that read at a glance, and health advice that follows the readings.
+
 ### Added
 
 - **Set your own warning limits in Health.** *Limits* on the Health page shows each measure over its last 30 days, with two
@@ -29,6 +34,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the strip's style in the right-click panel or in Settings, or ask the buddy.
 - **Blocks in the menu bar too**, for CPU and RAM and for the disk, as one more style on the Menu bar page. They are as wide as
   the bars, and Claude's week stays a continuous bar. Your own mix stays as it is.
+- **Every quota bar on the AI overview has a thin red line** at the point its cycle has reached now, like Claude's week in the menu
+  bar: fill past it is too fast.
 - **The percent beside bars and blocks in the menu bar.** On as it comes, for CPU and RAM, Claude's week and the disk; one switch
   on the Menu bar page takes it off again for a narrower item.
 - **Limits suggested from this Mac's own days.** One press asks the buddy's AI, or works them out on this Mac with no AI.
@@ -64,6 +71,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   legend and the tooltip explain the dash in "—·74%".
 - Dev Buddy's tile and the list of busiest apps count the processor the same way: a share of the whole Mac over the last ten
   seconds, the NOW server included.
+- The habits pages are built with Vite 8.4.2, which closes CVE-2026-140097.
 
 ## [1.30.0] — 2026-12-24
 
