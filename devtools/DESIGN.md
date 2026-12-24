@@ -6,6 +6,7 @@ Mới có mục Quyết định; các mục khác (hướng đi, token, componen
 ## Quyết định
 | Ngày | Quyết định | Vì sao |
 |---|---|---|
+| 2026-12-25 | **Thanh menu không nhắc ngồi lâu.** Bỏ mục `NGỒI 95′`, đĩa đỏ “!” cũng không quay lại; buddy vẫn nhắc nghỉ. Thanh menu chỉ hiện phần người dùng đã chọn. | Người dùng: “tôi đâu có yêu cầu” |
 | 2026-12-24 | **Không ai nhìn thì không vẽ, không đo.** Buddy đứng yên chỉ nhìn quanh 10 lần mỗi giây, mắt lệch dưới 1/3 điểm ảnh thì không vẽ lại; thanh menu chỉ vẽ khi hình khác đi; bảng đóng thì chỉ đo thứ đang hiện trên thanh menu và dưới buddy. Có gì động đậy là về đủ nhịp ngay. | Khách đo bản 1.27.0 tốn khoảng 7% một nhân suốt gần 3 ngày |
 | 2026-12-24 | **Ngồi lâu là một mục riêng trên thanh menu.** `NGỒI 95′`, cam rồi đỏ, đứng cuối và chỉ hiện khi NOW nhắc; bỏ đĩa đỏ “!” cạnh Claude. Dấu “!” luôn đứng trong mục nó nói tới. | Khách thử: dấu đỏ trông như Claude sắp hết quota |
 | 2026-12-24 | **% CPU luôn là của cả máy**, tính trên 10 giây, ở ô Dev Buddy, bảng chi tiết và danh sách app; nhãn ghi rõ “CPU máy”. Không dùng % của một nhân trên giao diện. | Khách thử: ô ghi 41%, danh sách ghi 1% |

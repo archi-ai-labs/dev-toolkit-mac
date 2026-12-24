@@ -8,8 +8,7 @@ import AppKit
 /// Each part has a `Level` of its own, the same one as on the pages: amber or red, always with a small "!" beside it.
 /// The room for that sign is always kept, so a part never gets wider when it warns.
 /// The Claude bar has a red line where the week is now: fill short of it is quota to spare, past it is too fast.
-/// Sitting too long (NOW's alert) is a part of its own at the end, "SITTING 95 min", only while it lasts: a bare mark beside
-/// the quota read as the quota running out.
+/// Sitting too long is not shown here: the buddy says it, and the tooltip.
 /// Any of these, or the buddy's face, makes the image non-template; it is then drawn with dynamic colours that resolve in the menu bar.
 enum StatusImage {
     /// What there is to show. `badge` nil: NOW is off, and its parts are left out.
@@ -221,14 +220,6 @@ enum StatusImage {
         }
     }
 
-    /// How long the person has been sitting, once NOW says it is time for a break.
-    private static func sitting(_ q: NowBadge) -> Cell? {
-        guard let alert = q.alertLevel else { return nil }
-        // No letter that reaches below the line: the bottom row stands on the picture's edge.
-        let level: Level = alert == "dot" ? .warm : .hot, label = L("SITTING", "NGỒI"), v = q.satMin.map { L("\($0) min", "\($0)′") } ?? L("too much", "lâu")
-        return labelled(label, width: ceil(max(wide(label, labelFont, kern: 0.6) + signRoom, wide(v, valueFont))), level: level) { x, ink in text(v, x, -1.5, valueFont, tint(level, ink)) }
-    }
-
     /// What the colours and the red line say, in words, for the tooltip.
     static func words(_ look: MenuBarLook, _ r: Reading) -> [String] {
         let q = look.has(.claude) ? r.badge : nil
@@ -247,7 +238,7 @@ enum StatusImage {
 
     /// `face`: the buddy, for the look that shows it. `plain`: colours that follow the appearance instead of a template, for the pictures of the page. `iconOnly`: the icon beside a stand-in for the parts.
     static func make(_ look: MenuBarLook, _ r: Reading, face: NSImage? = nil, plain: Bool = false, iconOnly: Bool = false) -> NSImage {
-        let cells = iconOnly ? [stand] : look.parts.compactMap { p in cell(p, look.styles[p] ?? .num, r, numbers: look.numbers) } + (look.has(.claude) ? [r.badge.flatMap(sitting)].compactMap { $0 } : [])
+        let cells = iconOnly ? [stand] : look.parts.compactMap { p in cell(p, look.styles[p] ?? .num, r, numbers: look.numbers) }
         let icon: MenuBarLook.Icon = look.icon == .face && face == nil ? .lead : look.icon
         let start: CGFloat = switch icon { case .hug: braceWidth + bracePad; case .lead: 22; case .face: 24; case .none: 0 }
         let alone = cells.isEmpty && icon != .face

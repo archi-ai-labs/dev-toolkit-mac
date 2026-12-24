@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Removed
+
+- "SITTING 52 min" in the menu bar, new in 1.31.0. The buddy still reminds you to take a break.
+
 ## [1.31.0] — 2026-12-25
 
 Much less processor time while it stands by, warning limits you set yourself, numbers under the buddy and in the menu bar
