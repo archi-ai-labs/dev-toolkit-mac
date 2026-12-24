@@ -76,6 +76,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The version grows with every build from source.** 1.29.0.54 is 54 changes after 1.29.0, so you see at a glance that a new
+  build is in place. Downloads keep three numbers.
 - **Every part of the menu bar item warns on its own**, as numbers, bars or short: amber when it needs attention, red when
   it is critical, with a small "!" and without getting wider. The bars use softer shades than the text, so they do not glare. CPU goes by heat and a long queue, RAM by macOS's memory
   pressure, the disk by 80% and 90% full, Claude by whether the week will last. The tooltip says it in words, and
