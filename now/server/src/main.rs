@@ -7,13 +7,18 @@
 
 mod ai;
 mod catalog;
+mod claude;
 mod guard;
 mod http;
 mod json;
+mod memory;
 mod node;
 mod statics;
 mod tts;
 mod upstream;
+
+#[global_allocator]
+static MEMORY: memory::Memory = memory::Memory;
 
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -210,6 +215,10 @@ mod tests {
             }
         });
 
+        for post in ["POST /v1/messages", "POST /v1/messages/count_tokens", "POST /v1/embeddings", "POST /v1/chat/completions"] {
+            let bad = format!("Host: localhost:{port}\r\nOrigin: https://elsewhere.example\r\n");
+            assert_eq!(status(port, post, &bad, r#"{"model":"claude-haiku-5-5"}"#), 403, "{post}");
+        }
         let routes = ["GET /", "GET /v1/models", "GET /api/ai", "GET /api/tts", "GET /api/state", "POST /mcp"];
         let host = format!("Host: localhost:{port}\r\n");
         for bad in [
@@ -240,7 +249,7 @@ mod tests {
         for p in ["/api/state", "/api/ping", "/mcp"] {
             assert!(is_node_path(p), "{p}");
         }
-        for p in ["/v1", "/v1/models", "/v1/chat/completions", "/api/ai", "/api/ai/live"] {
+        for p in ["/v1", "/v1/models", "/v1/chat/completions", "/v1/messages", "/v1/embeddings", "/api/ai", "/api/ai/live"] {
             assert!(super::ai::is_ai_path(p), "{p}");
         }
         for p in ["/", "/app.js", "/views/x.html", "/apix", "/mcpx", "/v10"] {

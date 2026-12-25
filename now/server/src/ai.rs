@@ -1,21 +1,29 @@
-//! The AI port (src/ai/proxy.js, keys.js, openai.js, anthropic.js, sse.js): one OpenAI-style door in front of
-//! OpenRouter, Groq, Claude and local servers, plus the routes the app uses to manage them.
+//! The AI port (src/ai/proxy.js, keys.js, relay.js): one OpenAI-style door in front of OpenRouter, Groq, Claude and
+//! local servers, Claude's own Messages API beside it, and the routes the app uses to manage them. A body passed on in
+//! its own format keeps every byte but the model name; claude.rs translates for a chat with Claude.
+//! No retries here: the callers' SDKs do that, helped by the headers of the source (`passed_on`).
 //! Keys pushed by the app live only in this process's memory; environment variables are the other source.
 //! A key in memory belongs to the address its provider had when the key came: once that address changes, through
 //! this port, MCP or the file itself, the key is forgotten, so it never goes to an address it was not given for.
 
 use crate::catalog::{self, Catalog, Provider};
+use crate::claude;
 use crate::http::{self, BodyError, Chunked, Head};
-use crate::json::{self, num, Value};
-use crate::upstream::{self, Failure, Request};
+use crate::json::{self, Value};
+use crate::upstream::{self, Cancel, Failure, Request, Response};
 use std::collections::HashMap;
 use std::io::{self, Read};
-use std::net::TcpStream;
+use std::net::{Shutdown, TcpStream};
+use std::ops::Range;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+/// For the routes that manage the port.
 const BODY_LIMIT: usize = 1_000_000;
+/// For what goes to a model: Claude's own limit for one message with its images (docs: Claude API errors, 128 MB).
+const AI_BODY_LIMIT: usize = 128 * 1024 * 1024;
 const LIVE_MS: u64 = 4000;
 const LIVE_CAP: usize = 3000;
 const LIVE_TTL_MS: u64 = 60 * 60_000;
@@ -25,7 +33,18 @@ pub fn is_ai_path(path: &str) -> bool {
     path == "/v1" || path.starts_with("/v1/") || path == "/api/ai" || path.starts_with("/api/ai/")
 }
 
+/// How long a source may stay silent. No limit on the whole answer: as long as something comes, it goes on. A caller
+/// that gives up earlier closes its connection, which stops the source too.
+pub struct Patience {
+    /// A stream, before its first byte (a large local model being loaded) and between two. As long as Anthropic's SDK.
+    pub stream: Duration,
+    /// An answer in one piece: nothing comes until all of it is written. The longest wait of Anthropic's SDK.
+    pub whole: Duration,
+}
+
 pub struct Ai {
+    pub patience: Patience,
+    pub body_limit: usize,
     pub port: u16,
     keys: Mutex<HashMap<String, (String, String)>>, // provider id: key, the address it was given for
     live: Mutex<HashMap<String, (Value, u64, u64)>>, // result, at, until
@@ -50,6 +69,89 @@ fn anthropic_version(p: &Provider) -> String {
 fn send(client: &mut TcpStream, status: u16, v: &Value) -> io::Result<()> {
     http::respond_json(client, status, &v.to_json())
 }
+/// Whose words an answer of the port itself is in.
+#[derive(Clone, Copy, PartialEq)]
+enum Style {
+    OpenAi,
+    Claude,
+}
+
+impl Style {
+    fn of(path: &str) -> Style {
+        if path == "/v1/messages" || path.starts_with("/v1/messages/") { Style::Claude } else { Style::OpenAi }
+    }
+    fn error(self, status: u16, message: &str, kind: &str) -> Value {
+        if self == Style::OpenAi {
+            return error_body(message, kind);
+        }
+        let kind = match status {
+            401 => "authentication_error",
+            404 => "not_found_error",
+            413 => "request_too_large",
+            504 => "timeout_error",
+            500.. => "api_error",
+            _ => "invalid_request_error",
+        };
+        Value::obj().with("type", Value::str("error")).with("error", Value::obj().with("type", Value::str(kind)).with("message", Value::str(message)))
+    }
+    /// The same inside a stream that has begun. The blank line first ends whatever was cut.
+    fn stream_error(self, message: &str) -> String {
+        let name = if self == Style::Claude { "event: error\n" } else { "" };
+        format!("\n\n{name}data: {}\n\n", self.error(504, message, "timeout").to_json())
+    }
+}
+
+/// Notices that the caller went away, before the first byte of an answer as well as after, and stops the source.
+/// The request has been read whole, so a waiting caller sends nothing more: the read ends only when it closes.
+struct Watch {
+    cancel: Cancel,
+    client: Option<TcpStream>,
+    done: Arc<AtomicBool>,
+}
+
+impl Watch {
+    fn start(client: &TcpStream) -> Watch {
+        let w = Watch { cancel: Cancel::default(), client: client.try_clone().ok(), done: Arc::default() };
+        if let Some(mut c) = client.try_clone().ok().filter(|_| w.client.is_some()) {
+            let (cancel, done) = (w.cancel.clone(), w.done.clone());
+            std::thread::spawn(move || {
+                let mut buf = [0u8; 1024];
+                while matches!(c.read(&mut buf), Ok(n) if n > 0) {} // the answer closes the connection: extra bytes have no use
+                if !done.load(Ordering::SeqCst) {
+                    cancel.cancel();
+                }
+            });
+        }
+        w
+    }
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        self.done.store(true, Ordering::SeqCst);
+        if let Some(c) = &self.client {
+            let _ = c.shutdown(Shutdown::Read); // wakes the thread
+        }
+    }
+}
+
+/// The headers of a source that its SDKs act on or show: when to try again, how much is left, which request it was.
+fn passed_on(res: &Response) -> Vec<(String, String)> {
+    let wanted = |name: &str| {
+        let n = name.to_ascii_lowercase();
+        ["retry-after", "retry-after-ms", "x-should-retry", "request-id", "x-request-id"].contains(&n.as_str())
+            || n.contains("ratelimit")
+            || n.starts_with("anthropic-")
+    };
+    res.headers.iter().filter(|(k, _)| wanted(k)).cloned().collect()
+}
+
+/// The last of the fields called `name`, as JSON.parse picks it.
+fn field(fields: &[(String, Range<usize>)], raw: &[u8], name: &str) -> Option<Value> {
+    let (_, at) = fields.iter().rev().find(|(k, _)| k == name)?;
+    json::parse(std::str::from_utf8(&raw[at.clone()]).ok()?).ok()
+}
+
 fn error_body(message: &str, kind: &str) -> Value {
     Value::obj().with("error", Value::obj().with("message", Value::str(message)).with("type", Value::str(kind)))
 }
@@ -57,6 +159,8 @@ fn error_body(message: &str, kind: &str) -> Value {
 impl Ai {
     pub fn new(port: u16) -> Ai {
         Ai {
+            patience: Patience { stream: Duration::from_secs(600), whole: Duration::from_secs(3600) },
+            body_limit: AI_BODY_LIMIT,
             port,
             keys: Mutex::new(HashMap::new()),
             live: Mutex::new(HashMap::new()),
@@ -116,20 +220,26 @@ impl Ai {
             Err(_) if started => Ok(()), // the head is out: closing is all that is left
             Err(Exposed(status, message, kind)) => {
                 eprintln!("[now-server] cổng AI {} {} {} {}", head.method, path, status, message);
-                send(client, status, &error_body(&message, kind))
+                send(client, status, &Style::of(&path).error(status, &message, kind))?;
+                if status == 413 {
+                    http::linger(client);
+                }
+                Ok(())
             }
         }
     }
 
+    fn raw(&self, head: &Head, early: &[u8], client: &mut TcpStream, limit: usize) -> Result<Vec<u8>, Exposed> {
+        match http::read_body(client, head, early, limit) {
+            Ok(b) if b.is_empty() => Ok(b"{}".to_vec()),
+            Ok(b) => Ok(b),
+            Err(BodyError::TooLarge) => Err(exposed(413, format!("Nội dung yêu cầu quá lớn, tối đa {} MB.", limit / 1_000_000), "proxy_error")),
+            Err(BodyError::Io(_)) => Err(exposed(400, "Body không phải JSON.", "bad_request")),
+        }
+    }
     fn body(&self, head: &Head, early: &[u8], client: &mut TcpStream) -> Result<Value, Exposed> {
-        let raw = match http::read_body(client, head, early, BODY_LIMIT) {
-            Ok(b) => b,
-            Err(BodyError::TooLarge) => return Err(exposed(413, "Nội dung yêu cầu quá lớn.", "proxy_error")),
-            Err(BodyError::Io(_)) => return Err(exposed(400, "Body không phải JSON.", "bad_request")),
-        };
-        let text = String::from_utf8_lossy(&raw);
-        let text = if text.is_empty() { "{}" } else { &text };
-        json::parse(text).map_err(|_| exposed(400, "Body không phải JSON.", "bad_request"))
+        let raw = self.raw(head, early, client, BODY_LIMIT)?;
+        json::parse(&String::from_utf8_lossy(&raw)).map_err(|_| exposed(400, "Body không phải JSON.", "bad_request"))
     }
     fn object(&self, head: &Head, early: &[u8], client: &mut TcpStream) -> Result<Value, Exposed> {
         let v = self.body(head, early, client)?;
@@ -157,9 +267,9 @@ impl Ai {
                 }
                 send(client, 200, &models_of(&self.load(), cap.as_deref())).map_err(io)
             }
-            "/v1/chat/completions" => {
+            "/v1/chat/completions" | "/v1/embeddings" | "/v1/messages" | "/v1/messages/count_tokens" => {
                 only("POST", "POST.")?;
-                self.chat(head, early, client, started)
+                self.ask(head, path, early, client, started)
             }
             "/api/ai" => {
                 only("GET", "GET.")?;
@@ -318,8 +428,8 @@ impl Ai {
         } else if let Some(k) = &key {
             headers.push(("authorization".into(), format!("Bearer {k}")));
         }
-        let req = Request { method: "GET", url: &url, headers, body: None, timeout: Duration::from_millis(LIVE_MS) };
-        let mut res = match upstream::send(&req) {
+        let req = Request { method: "GET", url: &url, headers, body: None, silence: Duration::from_millis(LIVE_MS), total: Some(Duration::from_millis(LIVE_MS)) };
+        let mut res = match upstream::send(req, &Cancel::default()) {
             Ok(r) => r,
             Err(f) => {
                 let reason = if matches!(f, Failure::Timeout) { "timeout" } else { "unreachable" };
@@ -344,138 +454,161 @@ impl Ai {
             .with("silent", Value::strs(&silent))
     }
 
-    // ── Chat ─────────────────────────────────────────────────────────────────────────────────────────
+    // ── To a model ───────────────────────────────────────────────────────────────────────────────────
 
-    fn chat(&self, head: &Head, early: &[u8], client: &mut TcpStream, started: &mut bool) -> Answer {
-        let mut body = self.object(head, early, client)?;
-        let model = body.get("model").and_then(Value::as_str).filter(|m| !m.is_empty()).map(String::from);
+    /// `/v1/chat/completions`, `/v1/embeddings` and Claude's `/v1/messages*`: finds the source of the model, puts in
+    /// its key and its name for the model, and passes the answer on as it arrives.
+    fn ask(&self, head: &Head, path: &str, early: &[u8], client: &mut TcpStream, started: &mut bool) -> Answer {
+        let not_json = |_| exposed(400, "Body không phải JSON.", "bad_request");
+        let mut raw = self.raw(head, early, client, self.body_limit)?;
+        let fields = json::fields(std::str::from_utf8(&raw).map_err(|_| not_json(String::new()))?).map_err(not_json)?;
+        let fields = fields.ok_or_else(|| exposed(400, "Body phải là object.", "bad_request"))?;
+        let model = field(&fields, &raw, "model").and_then(|m| m.as_str().filter(|m| !m.is_empty()).map(String::from));
         let model = model.ok_or_else(|| exposed(400, "Thiếu model.", "bad_request"))?;
+        let stream = field(&fields, &raw, "stream").is_some_and(|v| v.is_true());
+
         let cat = self.load();
         let found = catalog::find_model(&cat, &model)
             .ok_or_else(|| exposed(404, format!("Không có model \"{model}\". Xem GET /v1/models."), "model_not_found"))?;
         let p = found.provider;
+        let style = Style::of(path);
+        let claude = p.adapter == "anthropic";
+        if style == Style::Claude && !claude {
+            return Err(exposed(400, format!("Model \"{model}\" thuộc nguồn {}, không phải Claude. Gọi nó qua POST /v1/chat/completions.", p.id), "bad_request"));
+        }
+        if claude && path == "/v1/embeddings" {
+            return Err(exposed(400, format!("Nguồn {} không có embeddings.", p.id), "bad_request"));
+        }
         if !self.key_state(p).0 {
             let env = p.api_key_env.clone().unwrap_or_else(|| "undefined".into());
             return Err(exposed(401, format!("Thiếu khóa cho {}. Đặt {env}, hoặc POST /api/ai/keys từ app.", p.id), "missing_key"));
         }
-        let timeout = Duration::from_millis(if p.mode == "local" { 180_000 } else { 120_000 });
         let key = self.key_value(p);
-        let io = |_: io::Error| exposed(500, "Cổng AI gặp lỗi nội bộ.", "proxy_error");
 
-        if p.adapter == "anthropic" {
-            let converted = to_anthropic_body(&body, &found.upstream).map_err(|e| exposed(400, e, "bad_request"))?;
-            let stream = converted.get("stream").is_some_and(Value::is_true);
-            let mut headers = vec![("content-type".to_string(), "application/json".to_string())];
-            headers.push(("x-api-key".into(), key.unwrap_or_default()));
-            headers.push(("anthropic-version".into(), anthropic_version(p)));
-            let url = format!("{}/v1/messages", p.base_url);
-            let req = Request { method: "POST", url: &url, headers, body: Some(converted.to_json()), timeout };
-            let mut res = match upstream::send(&req) {
-                Ok(r) => r,
-                Err(Failure::Timeout) => return send(client, 504, &error_body("Claude không trả lời kịp.", "timeout")).map_err(io),
-                Err(Failure::Unreachable) => return send(client, 502, &error_body("Không nối được tới Claude.", "upstream_unreachable")).map_err(io),
-            };
-            if !res.ok() {
-                let raw = res.read_all().unwrap_or_default();
-                let message = json::parse(&String::from_utf8_lossy(&raw))
-                    .ok()
-                    .and_then(|v| v.get("error").and_then(|e| e.get("message")).filter(|m| m.truthy()).and_then(|m| m.as_str().map(String::from)))
-                    .unwrap_or_else(|| format!("Claude trả HTTP {}.", res.status));
-                return send(client, res.status, &error_body(&message, "upstream_error")).map_err(io);
-            }
-            if stream {
-                *started = true;
-                let mut out = Chunked::start(client, 200, "text/event-stream; charset=utf-8").map_err(io)?;
-                let mut pending = String::new();
-                let mut bytes = Vec::new();
-                let mut done_sent = false;
-                let mut buf = [0u8; 8192];
-                let counting = body.get("stream_options").and_then(|o| o.get("include_usage")).is_some_and(Value::is_true);
-                let mut usage = Value::obj();
-                let mut emit = |out: &mut Chunked<TcpStream>, events: Vec<(String, String)>, done_sent: &mut bool| -> io::Result<()> {
-                    for (event, data) in events {
-                        if counting {
-                            usage_so_far(&mut usage, &data);
-                        }
-                        for line in anthropic_deltas(&event, &data, &found.public_id) {
-                            if line == DONE {
-                                if *done_sent {
-                                    continue;
-                                }
-                                if matches!(&usage, Value::Obj(o) if !o.is_empty()) {
-                                    out.send(format!("data: {}\n\n", usage_chunk(&usage, &found.public_id)).as_bytes())?;
-                                }
-                                *done_sent = true;
-                            }
-                            out.send(line.as_bytes())?;
-                        }
-                    }
-                    Ok(())
-                };
-                loop {
-                    let n = res.body.read(&mut buf).map_err(io)?;
-                    if n == 0 {
-                        break;
-                    }
-                    bytes.extend_from_slice(&buf[..n]);
-                    // Only whole UTF-8 characters go into the text; a split one waits for its next bytes.
-                    let valid = match std::str::from_utf8(&bytes) {
-                        Ok(s) => s.len(),
-                        Err(e) => e.valid_up_to(),
-                    };
-                    pending.push_str(std::str::from_utf8(&bytes[..valid]).unwrap_or(""));
-                    bytes.drain(..valid);
-                    let (events, rest) = pull_sse(&pending);
-                    pending = rest;
-                    emit(&mut out, events, &mut done_sent).map_err(io)?;
-                }
-                res.ended_well().map_err(io)?; // cut: close without the end, as Node does
-                if !pending.trim().is_empty() {
-                    let (events, _) = pull_sse(&format!("{pending}\n\n"));
-                    emit(&mut out, events, &mut done_sent).map_err(io)?;
-                }
-                emit(&mut out, vec![("message_stop".into(), "{}".into())], &mut done_sent).map_err(io)?; // the end, if it never came
-                return out.finish().map_err(io);
-            }
-            let raw = res.read_all().map_err(io)?;
-            let reply = json::parse(&String::from_utf8_lossy(&raw)).map_err(|_| exposed(500, "Cổng AI gặp lỗi nội bộ.", "proxy_error"))?;
-            return send(client, 200, &from_anthropic(&reply, &found.public_id)).map_err(io);
-        }
-
-        // OpenAI-style: the same body, with the provider's own model name.
-        body.set("model", Value::str(&found.upstream));
-        let stream = body.get("stream").is_some_and(Value::is_true);
+        // Only these headers go out. The caller's own Authorization or x-api-key stays here.
         let mut headers = vec![("content-type".to_string(), "application/json".to_string())];
-        if p.id == "openrouter" {
-            headers.push(("x-title".into(), "Dev Buddy".into()));
+        let translate = claude && style == Style::OpenAi;
+        let mut counting = false;
+        if translate {
+            let openai = json::parse(std::str::from_utf8(&raw).unwrap_or("")).map_err(not_json)?;
+            raw = Vec::new(); // images are large: not kept twice
+            counting = openai.get("stream_options").and_then(|o| o.get("include_usage")).is_some_and(Value::is_true);
+            let body = claude::to_anthropic_body(&openai, &found.upstream).map_err(|e| exposed(400, e, "bad_request"))?;
+            drop(openai);
+            raw.extend(body.to_json().into_bytes());
+        } else {
+            let name = Value::str(&found.upstream).to_json();
+            for (_, at) in fields.iter().rev().filter(|(k, _)| k == "model") {
+                raw.splice(at.clone(), name.bytes());
+            }
         }
-        if let Some(k) = key {
-            headers.push(("authorization".into(), format!("Bearer {k}")));
-        }
-        let url = format!("{}/chat/completions", p.base_url);
-        let req = Request { method: "POST", url: &url, headers, body: Some(body.to_json()), timeout };
-        let mut res = match upstream::send(&req) {
-            Ok(r) => r,
-            Err(Failure::Timeout) => return send(client, 504, &error_body("Nguồn không trả lời kịp.", "timeout")).map_err(io),
-            Err(Failure::Unreachable) => return send(client, 502, &error_body("Không nối được tới nguồn.", "upstream_unreachable")).map_err(io),
+        let url = if claude {
+            headers.push(("x-api-key".into(), key.unwrap_or_default()));
+            let sent = |name: &str| if translate { None } else { head.header(name).map(String::from) };
+            headers.push(("anthropic-version".into(), sent("anthropic-version").unwrap_or_else(|| anthropic_version(p))));
+            if !translate {
+                headers.extend(head.headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case("anthropic-beta")).cloned());
+            }
+            // The SDK's `client.beta` adds this one to the path.
+            let beta = if !translate && head.query("beta").as_deref() == Some("true") { "?beta=true" } else { "" };
+            format!("{}{}{beta}", p.base_url, if translate { "/v1/messages" } else { path })
+        } else {
+            if p.id == "openrouter" {
+                headers.push(("x-title".into(), "Dev Buddy".into()));
+            }
+            if let Some(k) = key {
+                headers.push(("authorization".into(), format!("Bearer {k}")));
+            }
+            format!("{}{}", p.base_url, path.strip_prefix("/v1").unwrap_or(path))
         };
-        if stream && res.ok() && res.content_type.contains("text/event-stream") {
+
+        let io = |_: io::Error| exposed(500, "Cổng AI gặp lỗi nội bộ.", "proxy_error");
+        let _ = client.set_nodelay(true);
+        let watch = Watch::start(client);
+        let silence = if stream { self.patience.stream } else { self.patience.whole };
+        let req = Request { method: "POST", url: &url, headers, body: Some(raw), silence, total: None };
+        let late = || exposed(504, if claude { "Claude không trả lời kịp." } else { "Nguồn không trả lời kịp." }, "timeout");
+        let mut res = match upstream::send(req, &watch.cancel) {
+            Ok(r) => r,
+            Err(Failure::Gone) => {
+                *started = true; // nobody is there to answer
+                return Ok(());
+            }
+            Err(Failure::Timeout) => return Err(late()),
+            Err(Failure::Unreachable) => return Err(exposed(502, if claude { "Không nối được tới Claude." } else { "Không nối được tới nguồn." }, "upstream_unreachable")),
+        };
+        let mut extra = passed_on(&res);
+        if translate && res.header("x-request-id").is_empty() && !res.header("request-id").is_empty() {
+            extra.push(("x-request-id".into(), res.header("request-id").into())); // where OpenAI's SDKs look
+        }
+
+        if stream && res.ok() && (translate || res.is_stream()) {
             *started = true;
-            let mut out = Chunked::start(client, res.status, "text/event-stream; charset=utf-8").map_err(io)?;
+            let mut out = Chunked::start(client, res.status, "text/event-stream; charset=utf-8", &extra).map_err(io)?;
+            let mut said = translate.then(|| claude::Stream::new(&found.public_id, counting));
             let mut buf = [0u8; 8192];
             loop {
-                let n = res.body.read(&mut buf).map_err(io)?;
-                if n == 0 {
-                    break;
-                }
-                out.send(&buf[..n]).map_err(io)?;
+                let end = match res.read(&mut buf) {
+                    Ok(0) => said.as_mut().map(|s| s.close()),
+                    Ok(n) => {
+                        match &mut said {
+                            Some(s) => out.send(s.feed(&buf[..n]).as_bytes()).map_err(io)?,
+                            None => out.send(&buf[..n]).map_err(io)?,
+                        }
+                        continue;
+                    }
+                    Err(_) if watch.cancel.is_cancelled() => return Ok(()),
+                    Err(e) => {
+                        let silent = e.kind() == io::ErrorKind::TimedOut;
+                        match &mut said {
+                            Some(s) if silent => Some(s.fail(&late().1, "timeout", None)),
+                            Some(s) => Some(s.close()),
+                            // In the source's own format a cut is what it is without the port: a broken connection.
+                            // Only the port knows about a silence, so it says so first.
+                            None => {
+                                if silent {
+                                    out.send(style.stream_error(&late().1).as_bytes()).map_err(io)?;
+                                }
+                                return Err(io(e));
+                            }
+                        }
+                    }
+                };
+                out.send(end.unwrap_or_default().as_bytes()).map_err(io)?;
+                return out.finish().map_err(io);
             }
-            res.ended_well().map_err(io)?;
-            return out.finish().map_err(io);
         }
-        let raw = res.read_all().map_err(io)?;
-        let ctype = if res.content_type.is_empty() { "application/json; charset=utf-8".to_string() } else { res.content_type.clone() };
-        http::respond(client, res.status, &[("Content-Type", &ctype), ("Cache-Control", "no-store")], &raw).map_err(io)
+
+        let raw = match res.read_all() {
+            Ok(raw) => raw,
+            Err(_) if watch.cancel.is_cancelled() => {
+                *started = true;
+                return Ok(());
+            }
+            Err(e) if e.kind() == io::ErrorKind::TimedOut => return Err(late()),
+            Err(_) => return Err(exposed(502, "Nguồn ngắt giữa chừng, câu trả lời chưa trọn.", "upstream_cut")),
+        };
+        let mut head = vec![("Cache-Control", "no-store")];
+        head.extend(extra.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        if !translate {
+            let ctype = res.header("content-type");
+            head.push(("Content-Type", if ctype.is_empty() { "application/json; charset=utf-8" } else { ctype }));
+            return http::respond(client, res.status, &head, &raw).map_err(io);
+        }
+        head.push(("Content-Type", "application/json; charset=utf-8"));
+        let reply = json::parse(&String::from_utf8_lossy(&raw));
+        let answer = if res.ok() {
+            claude::from_anthropic(&reply.map_err(|_| exposed(502, "Claude trả lời không đọc được.", "bad_reply"))?, &found.public_id)
+        } else {
+            let error = reply.ok().and_then(|v| v.get("error").cloned()).unwrap_or(Value::Null);
+            let message = error.get("message").and_then(Value::as_str).filter(|m| !m.is_empty()).map(String::from);
+            let mut body = error_body(&message.unwrap_or_else(|| format!("Claude trả HTTP {}.", res.status)), "upstream_error");
+            if let (Some(e), Some(kind)) = (body.get_mut("error"), error.get("type")) {
+                e.set("code", kind.clone());
+            }
+            body
+        };
+        http::respond(client, res.status, &head, answer.to_json().as_bytes()).map_err(io)
     }
 }
 
@@ -549,243 +682,13 @@ fn live_lists(doc: &Value) -> (Vec<String>, Vec<String>, Vec<String>) {
     (ids, free, chat)
 }
 
-// ── Claude adapter (anthropic.js, sse.js) ────────────────────────────────────────────────────────────────
-
-fn text_of(content: Option<&Value>) -> Result<String, String> {
-    match content {
-        Some(Value::Str(s)) => Ok(s.clone()),
-        Some(Value::Arr(parts)) => {
-            let mut text = String::new();
-            for part in parts {
-                match part {
-                    Value::Str(s) => text.push_str(s),
-                    p if p.get("type").and_then(Value::as_str) == Some("text") && p.get("text").and_then(Value::as_str).is_some() => {
-                        text.push_str(p.get("text").and_then(Value::as_str).unwrap_or(""))
-                    }
-                    _ => return Err("Adapter Claude hiện chỉ nhận nội dung chữ.".into()),
-                }
-            }
-            Ok(text)
-        }
-        _ => Err("content không đọc được".into()),
-    }
-}
-
-pub fn to_anthropic_body(openai: &Value, upstream_model: &str) -> Result<Value, String> {
-    let messages = openai.get("messages").and_then(Value::as_arr).ok_or("Thiếu messages.")?;
-    let mut system: Vec<String> = Vec::new();
-    let mut out: Vec<(String, String)> = Vec::new();
-    for m in messages {
-        let role = m.get("role");
-        let text = text_of(m.get("content"))?;
-        let role_s = role.and_then(Value::as_str);
-        if role_s == Some("system") {
-            if !text.is_empty() {
-                system.push(text);
-            }
-            continue;
-        }
-        let Some(role_s) = role_s.filter(|r| *r == "user" || *r == "assistant") else {
-            let shown = match role {
-                None => "undefined".to_string(),
-                Some(Value::Str(s)) => s.clone(),
-                Some(Value::Obj(_)) => "[object Object]".to_string(),
-                Some(v) => v.to_json(), // null, numbers, booleans read the same; arrays are rare enough
-            };
-            return Err(format!("Role \"{shown}\" không dùng được với Claude."));
-        };
-        if text.is_empty() {
-            continue;
-        }
-        match out.last_mut() {
-            Some((r, c)) if r == role_s => {
-                c.push('\n');
-                c.push_str(&text);
-            }
-            _ => out.push((role_s.into(), text)),
-        }
-    }
-    if out.first().map(|(r, _)| r.as_str()) != Some("user") {
-        return Err("Claude cần tin nhắn đầu là user.".into());
-    }
-    let max = openai.get("max_tokens").map(Value::number).filter(|n| *n > 0.0).unwrap_or(4000.0);
-    let mut body = Value::obj()
-        .with("model", Value::str(upstream_model))
-        .with("max_tokens", num(max))
-        .with("messages", Value::Arr(out.into_iter().map(|(r, c)| Value::obj().with("role", Value::str(r)).with("content", Value::str(c))).collect()));
-    if !system.is_empty() {
-        body.set("system", Value::str(system.join("\n\n")));
-    }
-    if openai.get("stream").is_some_and(Value::is_true) {
-        body.set("stream", Value::Bool(true));
-    }
-    let rf = openai.get("response_format");
-    if rf.and_then(|r| r.get("type")).and_then(Value::as_str) == Some("json_schema") {
-        if let Some(schema) = rf.and_then(|r| r.get("json_schema")).and_then(|j| j.get("schema")).filter(|s| matches!(s, Value::Obj(_) | Value::Arr(_))) {
-            body.set("output_config", Value::obj().with("format", Value::obj().with("type", Value::str("json_schema")).with("schema", schema.clone())));
-        }
-    }
-    Ok(body)
-}
-
-pub fn from_anthropic(reply: &Value, public_model: &str) -> Value {
-    let empty = Vec::new();
-    let blocks = reply.get("content").and_then(Value::as_arr).unwrap_or(&empty);
-    let text: String = blocks.iter().filter(|b| b.get("type").and_then(Value::as_str) == Some("text"))
-        .map(|b| b.get("text").and_then(Value::as_str).unwrap_or("")).collect();
-    let finish = match reply.get("stop_reason").and_then(Value::as_str) {
-        Some("max_tokens") => "length",
-        Some("refusal") => "content_filter",
-        _ => "stop",
-    };
-    let id = reply.get("id").filter(|v| v.truthy()).cloned().unwrap_or_else(|| Value::str("chatcmpl-local"));
-    let out = Value::obj()
-        .with("id", id)
-        .with("object", Value::str("chat.completion"))
-        .with("model", Value::str(public_model))
-        .with("choices", Value::Arr(vec![Value::obj()
-            .with("index", Value::int(0))
-            .with("message", Value::obj().with("role", Value::str("assistant")).with("content", Value::str(text)))
-            .with("finish_reason", Value::str(finish))]));
-    match reply.get("usage") {
-        Some(u) if u.is_obj() => out.with("usage", openai_usage(u)),
-        _ => out,
-    }
-}
-
-const DONE: &str = "data: [DONE]\n\n";
-
-/// Claude's token counts the OpenAI way: the prompt includes what was read from and written to the cache.
-fn openai_usage(u: &Value) -> Value {
-    let n = |k: &str| u.get(k).map(Value::number).filter(|v| v.is_finite() && *v > 0.0).unwrap_or(0.0);
-    let read = n("cache_read_input_tokens");
-    let input = n("input_tokens") + read + n("cache_creation_input_tokens");
-    let output = n("output_tokens");
-    Value::obj()
-        .with("prompt_tokens", num(input))
-        .with("completion_tokens", num(output))
-        .with("total_tokens", num(input + output))
-        .with("prompt_tokens_details", Value::obj().with("cached_tokens", num(read)))
-}
-
-/// Adds the counts of message_start and message_delta; a later event replaces the numbers of an earlier one.
-fn usage_so_far(all: &mut Value, data: &str) {
-    if !data.contains("\"usage\"") {
-        return;
-    }
-    let Ok(v) = json::parse(data) else { return };
-    if let Some(Value::Obj(fields)) = v.get("usage").or_else(|| v.get("message").and_then(|m| m.get("usage"))) {
-        for (k, n) in fields {
-            all.set(k, n.clone());
-        }
-    }
-}
-
-/// The last piece of a stream, with the counts and no choices, as OpenAI sends it.
-fn usage_chunk(usage: &Value, model: &str) -> String {
-    Value::obj()
-        .with("id", Value::str("chatcmpl-local"))
-        .with("object", Value::str("chat.completion.chunk"))
-        .with("model", Value::str(model))
-        .with("choices", Value::Arr(vec![]))
-        .with("usage", openai_usage(usage))
-        .to_json()
-}
-
-/// Whole events out of an SSE buffer, and what is left over.
-pub fn pull_sse(buffer: &str) -> (Vec<(String, String)>, String) {
-    let text = buffer.replace("\r\n", "\n");
-    let mut parts: Vec<&str> = text.split("\n\n").collect();
-    let rest = parts.pop().unwrap_or("").to_string();
-    let mut events = Vec::new();
-    for block in parts {
-        let mut event = "message".to_string();
-        let mut data = Vec::new();
-        for line in block.split('\n') {
-            if line.is_empty() || line.starts_with(':') {
-                continue;
-            }
-            if let Some(v) = line.strip_prefix("event:") {
-                event = v.trim().to_string();
-            } else if let Some(v) = line.strip_prefix("data:") {
-                data.push(v.strip_prefix(' ').unwrap_or(v).to_string());
-            }
-        }
-        if !data.is_empty() {
-            events.push((event, data.join("\n")));
-        }
-    }
-    (events, rest)
-}
-
-fn openai_chunk(text: &str, model: &str) -> String {
-    Value::obj()
-        .with("id", Value::str("chatcmpl-local"))
-        .with("object", Value::str("chat.completion.chunk"))
-        .with("model", Value::str(model))
-        .with("choices", Value::Arr(vec![Value::obj()
-            .with("index", Value::int(0))
-            .with("delta", Value::obj().with("content", Value::str(text)))
-            .with("finish_reason", Value::Null)]))
-        .to_json()
-}
-
-pub fn anthropic_deltas(event: &str, data: &str, model: &str) -> Vec<String> {
-    let Ok(v) = json::parse(data) else { return vec![] };
-    let kind = v.get("type").and_then(Value::as_str);
-    let delta = v.get("delta");
-    if kind == Some("content_block_delta") && delta.and_then(|d| d.get("type")).and_then(Value::as_str) == Some("text_delta") {
-        if let Some(t) = delta.and_then(|d| d.get("text")).and_then(Value::as_str).filter(|t| !t.is_empty()) {
-            return vec![format!("data: {}\n\n", openai_chunk(t, model))];
-        }
-    }
-    if kind == Some("message_stop") || event == "message_stop" {
-        return vec![DONE.into()];
-    }
-    vec![]
-}
+#[cfg(test)]
+#[path = "ai_port_tests.rs"]
+mod port_tests;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn claude_body() {
-        let req = json::parse(r#"{"model":"claude-haiku-5-5","max_tokens":"200","stream":true,
-            "messages":[{"role":"system","content":"Be brief."},{"role":"user","content":"Hi"},{"role":"user","content":[{"type":"text","text":"there"}]}],
-            "response_format":{"type":"json_schema","json_schema":{"schema":{"type":"object"}}}}"#).unwrap();
-        assert_eq!(
-            to_anthropic_body(&req, "up").unwrap().to_json(),
-            r#"{"model":"up","max_tokens":200,"messages":[{"role":"user","content":"Hi\nthere"}],"system":"Be brief.","stream":true,"output_config":{"format":{"type":"json_schema","schema":{"type":"object"}}}}"#
-        );
-        let bad = |s: &str| to_anthropic_body(&json::parse(s).unwrap(), "m").err().unwrap();
-        assert_eq!(bad(r#"{}"#), "Thiếu messages.");
-        assert_eq!(bad(r#"{"messages":[{"role":"tool","content":"x"}]}"#), "Role \"tool\" không dùng được với Claude.");
-        assert_eq!(bad(r#"{"messages":[{"content":"x"}]}"#), "Role \"undefined\" không dùng được với Claude.");
-        assert_eq!(bad(r#"{"messages":[{"role":"assistant","content":"x"}]}"#), "Claude cần tin nhắn đầu là user.");
-        assert_eq!(bad(r#"{"messages":[{"role":"user","content":[{"type":"image"}]}]}"#), "Adapter Claude hiện chỉ nhận nội dung chữ.");
-    }
-
-    #[test]
-    fn claude_reply_and_stream() {
-        let r = json::parse(r#"{"id":"msg_1","content":[{"type":"text","text":"a"},{"type":"tool_use"},{"type":"text","text":"b"}],"stop_reason":"max_tokens"}"#).unwrap();
-        assert_eq!(from_anthropic(&r, "pub").to_json(),
-            r#"{"id":"msg_1","object":"chat.completion","model":"pub","choices":[{"index":0,"message":{"role":"assistant","content":"ab"},"finish_reason":"length"}]}"#);
-        let r = json::parse(r#"{"content":[],"usage":{"input_tokens":10,"cache_read_input_tokens":5,"cache_creation_input_tokens":2,"output_tokens":3}}"#).unwrap();
-        assert_eq!(from_anthropic(&r, "pub").get("usage").unwrap().to_json(),
-            r#"{"prompt_tokens":17,"completion_tokens":3,"total_tokens":20,"prompt_tokens_details":{"cached_tokens":5}}"#);
-        let mut u = Value::obj();
-        usage_so_far(&mut u, r#"{"type":"message_start","message":{"usage":{"input_tokens":9,"output_tokens":1}}}"#);
-        usage_so_far(&mut u, r#"{"type":"message_delta","usage":{"output_tokens":7}}"#);
-        assert_eq!(usage_chunk(&u, "m"),
-            r#"{"id":"chatcmpl-local","object":"chat.completion.chunk","model":"m","choices":[],"usage":{"prompt_tokens":9,"completion_tokens":7,"total_tokens":16,"prompt_tokens_details":{"cached_tokens":0}}}"#);
-        let (events, rest) = pull_sse("event: content_block_delta\r\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"Xin\"}}\r\n\r\n: ping\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\npart");
-        assert_eq!(rest, "part");
-        assert_eq!(events.len(), 2);
-        assert_eq!(anthropic_deltas(&events[0].0, &events[0].1, "m"),
-            vec!["data: {\"id\":\"chatcmpl-local\",\"object\":\"chat.completion.chunk\",\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Xin\"},\"finish_reason\":null}]}\n\n".to_string()]);
-        assert_eq!(anthropic_deltas(&events[1].0, &events[1].1, "m"), vec!["data: [DONE]\n\n".to_string()]);
-    }
 
     #[test]
     fn live_model_lists() {

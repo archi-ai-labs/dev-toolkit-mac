@@ -139,7 +139,25 @@ launchctl kickstart -k gui/$(id -u)/io.github.archi-ai-labs.now-dash
 
 ## Cổng AI
 
-NOW cũng trả một API chat kiểu OpenAI trên cùng cổng (`127.0.0.1:4400`). App khác đặt base URL thành `http://127.0.0.1:4400/v1`.
+NOW cũng nhận lời gọi AI trên cùng cổng (`127.0.0.1:4400`), theo hai kiểu:
+
+| Kiểu | Base URL | Đường | Model |
+|---|---|---|---|
+| OpenAI | `http://127.0.0.1:4400/v1` | `/chat/completions`, `/embeddings` | mọi nguồn; riêng embeddings không có ở Claude |
+| Anthropic | `http://127.0.0.1:4400` | `/v1/messages`, `/v1/messages/count_tokens` | chỉ Claude |
+
+Với SDK của Anthropic, đặt base URL và một khóa bất kỳ: cổng tự gắn khóa của nó.
+
+```js
+const client = new Anthropic({ baseURL: 'http://127.0.0.1:4400', apiKey: 'unused' });
+```
+
+- **`/v1/messages` chuyển nguyên vẹn mọi thứ** — tool, ảnh, thinking, cache, header beta. Chỉ khóa và tên model được thay. Gọi Claude thì nên dùng đường này.
+- **Claude qua `/v1/chat/completions` thì được dịch**: chữ, ảnh, tool, kết quả theo `json_schema`, `reasoning_effort`, `stop`. Thứ Claude không làm được nhận 400 kèm tên trường, ví dụ `temperature` khác 1.
+- **Câu trả lời hỏng không bao giờ trông như đã trọn.** Claude lỗi hay bị ngắt giữa stream thì mẩu cuối có `finish_reason: "error"` cùng `error`, và không có `[DONE]`. Ở dạng gốc của nguồn thì kết nối đứt, như khi không có cổng.
+- **Giới hạn**: nguồn được im tối đa 10 phút khi stream, 60 phút khi trả lời một cục, còn cả câu trả lời dài bao lâu cũng được. Một yêu cầu tối đa 128 MiB. Bên gọi ngắt kết nối thì nguồn cũng dừng.
+- **Cổng không tự thử lại.** `retry-after`, header giới hạn lượt gọi và mã yêu cầu được chuyển về để SDK của bên gọi tự quyết.
+- **Chỉ trả lời model đã khai.** Muốn dùng model Claude khác thì thêm vào `ai.json`. `models` của một nguồn thay cả danh sách có sẵn, nên ghi lại cả những model muốn giữ.
 
 Cổng chỉ trả lời chương trình trên máy này và trang của chính nó. Yêu cầu từ trang web ở nơi khác, hoặc tới bằng tên miền khác, nhận 403. Khi một nguồn đổi địa chỉ, khóa đang giữ trong bộ nhớ cho nguồn đó bị quên.
 
