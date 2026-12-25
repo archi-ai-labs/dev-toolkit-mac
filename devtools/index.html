@@ -1179,13 +1179,16 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 html:is([data-theme=carbon],[data-theme=phosphor]) .lim{--lim-l:312px}
 html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .lim-l{overflow:auto;overscroll-behavior:contain;padding:0 8px 12px 12px}
-/* 14 rows of 30 and three titles: the whole list in a 600 px window. */
+/* All 14 rows, three titles and the button: the whole list in a 600 px window. */
 .lim-l .grp-t{margin-top:6px;padding:8px 0 4px}.lim-l>:first-child .grp-t{margin-top:0;padding-top:3px;border:0}
 .lim-l button{position:relative;display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 10px 0 34px;border:0;background:none;text-align:left;border-radius:var(--r-ctrl);cursor:pointer}
+.lim-l[data-all] button{height:28px}
 .lim-l button:not([aria-current=true]):hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .lim-l button>:first-child{white-space:nowrap}
 .lim-l [aria-current=true]{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);font-weight:600}
 .lim-l button .i{position:absolute;left:11px;width:14px;height:14px;color:var(--acc)}   /* a suggestion: under the icon of the group */
+.lim-l .lim-more{margin-top:8px;color:var(--mute);font-weight:500}.lim-l .lim-more:hover{color:var(--ink)}
+.lim-l .lim-more .i{color:inherit}.lim-l [aria-expanded=true] .i{transform:rotate(180deg)}
 .lim-l .v{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.lim-l .v.ok{color:var(--ink)}
 .lim .off{color:var(--mute);font-weight:400}
 .lim .warn{color:var(--warn)}.lim .bad{display:inline-flex;color:var(--bad)}
@@ -1241,7 +1244,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .lim-who small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
 .lim-dlg summary{margin-top:10px;font-size:12.500px;color:var(--mute);cursor:pointer}
 .lim-dlg pre{max-height:150px;overflow:auto;margin:8px 0 0;padding:9px 11px;border-radius:10px;background:var(--hover);font:11px/16px var(--mono);white-space:pre}
-@media (max-width:760px){.lim-say{top:auto;bottom:14px;right:20px}.lim{height:auto}.lim-two{grid-template-columns:minmax(0,1fr)}.lim-l{max-height:190px}.lim-p{flex:none;height:180px}.lim-ax [data-odd]{display:none}.lim-d{padding-top:12px}.lim-fs{flex-wrap:wrap}.lim-bar{flex-wrap:wrap}}
+@media (max-width:760px){.lim-say{top:auto;bottom:14px;right:20px}.lim{height:auto}.lim-two{grid-template-columns:minmax(0,1fr)}.lim-l[data-all]{max-height:340px}.lim-p{flex:none;height:180px}.lim-ax [data-odd]{display:none}.lim-d{padding-top:12px}.lim-fs{flex-wrap:wrap}.lim-bar{flex-wrap:wrap}}
 /* ---------- Máy › Cổng › Chia sẻ ra internet (Tools/Tunnel.swift) ---------- */
 .tun .hl-alert{margin-bottom:10px}
 .tun-acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -5320,7 +5323,7 @@ function healthCharts(x) {
    Each measure over its own days, with two limits: needs attention, and serious. Every change saves itself (HealthBridge
    {setLimits}, the one file the alerts read) and can be taken back. Suggestions come from this Mac's own days, from the
    buddy's AI or worked out on this Mac; none is used until it is accepted. */
-const LIM = { on: false, data: null, m: null, sug: null, by: '', busy: false, fail: null, err: null, undo: null, opener: null, saving: Promise.resolve(), frozen: null };
+const LIM = { on: false, data: null, m: null, sug: null, by: '', busy: false, fail: null, err: null, undo: null, opener: null, saving: Promise.resolve(), frozen: null, all: false, keep: new Set() };
 const LIM_G = [['bat', 'batt', () => L('Battery', 'Pin')], ['ssd', 'disk', () => L('Disk', 'Ổ đĩa')], ['mem', 'chip', () => L('Memory and CPU', 'Bộ nhớ và CPU')]];
 const LIM_N = {
   'bat.capacity': [() => L('Battery capacity', 'Dung lượng pin'), () => '%'], 'bat.temp': [() => L('Battery temperature', 'Nhiệt độ pin'), () => '°C'],
@@ -5381,7 +5384,7 @@ const limBtn = (act, text, o = {}) => `<button type="button" class="btn sm${o.pr
 
 async function limOpen(opener) {
   if (!healthBridge()) return;
-  LIM.on = true; LIM.opener = opener; LIM.err = LIM.fail = null;
+  LIM.on = true; LIM.all = false; LIM.keep.clear(); LIM.opener = opener; LIM.err = LIM.fail = null;
   $('#health').dataset.lim = ''; $('#content').scrollTop = 0;
   limPaint(); limFocus('back');
   await limLoad();
@@ -5405,13 +5408,20 @@ function limBar() {
   const n = LIM.sug.length;
   return `<div class="lim-bar"><p><b>${L(`${n} ${plural(n, 'limit')} suggested`, `${n} ngưỡng được gợi ý`)}</b><small>${LIM.by === 'ai' ? esc(LIM.data.ai.name) : L('No AI', 'Không dùng AI')} · ${L(`from this Mac's own ${LIM.data.days} days`, `theo ${LIM.data.days} ngày của chính máy này`)}</small></p>${limBtn('none', L('Dismiss all', 'Bỏ hết'))}${limBtn('all', n > 1 ? L(`Use all ${n}`, `Dùng cả ${n}`) : L('Use it', 'Dùng'), { pri: true })}</div>`;
 }
+/* A few measures at first, so the page is not a wall of numbers. The rest wait under one button, except those with something to
+   say: past a limit now, changed or switched off by the user, with a suggestion, or open. A row once shown stays for the visit. */
+const LIM_MAIN = ['bat.capacity', 'disk.used', 'mem.used', 'swap.used'];
+const limShown = (m, all, keep, open, sug) => all || LIM_MAIN.includes(m.id) || keep.has(m.id) || m.id === open || !!sug || !m.on || m.warn !== m.warn0 || m.bad !== m.bad0 || ['warn', 'bad'].includes(limLevel(m));
 const limIn = id => /^bat\./.test(id) ? 'bat' : /^(ssd|disk)\./.test(id) ? 'ssd' : 'mem';
 function limList() {
+  const all = LIM.data.measures, shown = all.filter(m => limShown(m, LIM.all, LIM.keep, LIM.m, limSug(m)));
+  if (!LIM.all) shown.forEach(m => LIM.keep.add(m.id));
+  const more = LIM.all ? L('Show fewer', 'Thu gọn') : all.length > shown.length ? L(`${all.length - shown.length} more`, `Thêm ${all.length - shown.length} chỉ số`) : '';
   return LIM_G.map(([g, icon, name]) => {
-    const ms = LIM.data.measures.filter(m => limIn(m.id) === g);
+    const ms = shown.filter(m => limIn(m.id) === g);
     return !ms.length ? '' : `<div role="group" aria-labelledby="limG-${g}">${grpTitle(icon, name(), `limG-${g}`)}` + ms.map(m => { const lv = limLevel(m);
       return `<button type="button" class="grp-in" data-lim-act="pick" data-id="${m.id}" data-f="pick-${m.id}" aria-current="${m.id === LIM.m}"><span${m.on ? '' : ' class="off"'}>${limName(m)}</span>${limSug(m) ? `${limIc('spark')}<span class="vh">${L('has a suggestion', 'có gợi ý')}</span>` : ''}<span class="v ${lv}">${m.on ? limMk(lv) + (m.now == null ? '–' : limVal(m, m.now)) : L('Off', 'Tắt')}</span></button>` }).join('') + '</div>';
-  }).join('');
+  }).join('') + (more && `<button type="button" class="lim-more" data-lim-act="more" data-f="more" aria-expanded="${LIM.all}">${limIc('expand')}<span>${more}</span></button>`);
 }
 function limDetail() {
   const m = limBy(LIM.m), s = limSug(m), [lo, hi] = LIM.frozen || limScale(m, s), at = v => Math.min(100, Math.max(0, (v - lo) / (hi - lo) * 100)), W = 100 / 30;
@@ -5438,7 +5448,7 @@ function limPaint() {
   const box = $('#hlLim'), f = box.contains(document.activeElement) ? document.activeElement.dataset.f : null, sc = box.querySelector('.lim-l')?.scrollTop;
   const top = `<div class="lim-h"><button type="button" class="lim-ic" data-lim-act="back" data-f="back" aria-label="${L('Back to Mac health', 'Về Sức khoẻ máy')}" title="${L('Back', 'Quay lại')}"><svg class="i" aria-hidden="true" style="transform:rotate(90deg)"><use href="#i-expand"/></svg></button><h1>${L('Warning limits', 'Ngưỡng cảnh báo')}</h1>${!LIM.data || LIM.busy || LIM.sug ? '' : limBtn('ask', L('Suggest limits…', 'Gợi ý ngưỡng…'), { ic: 'spark' })}</div>`;
   box.innerHTML = top + (!LIM.data ? `<div class="lim-bar" role="status"><p>${LIM.fail ? L('Could not read the Mac.', 'Chưa đọc được máy.') : L('Reading the days of this Mac…', 'Đang đọc lịch sử của máy…')}</p>${LIM.fail ? limBtn('reload', L('Try again', 'Thử lại')) : ''}</div>`
-    : `${limBar()}<div class="lim-two"><nav class="lim-l" aria-label="${L('Measures', 'Các chỉ số')}">${limList()}</nav><section class="lim-d">${limDetail()}</section></div>`);
+    : `${limBar()}<div class="lim-two"><nav class="lim-l"${LIM.all ? ' data-all' : ''} aria-label="${L('Measures', 'Các chỉ số')}">${limList()}</nav><section class="lim-d">${limDetail()}</section></div>`);
   if (sc) box.querySelector('.lim-l').scrollTop = sc;
   // Two close limits: their tags step apart, the lines stay where they are.
   const p = box.querySelector('.lim-p');
@@ -5502,6 +5512,7 @@ const limAskClose = () => { $('#limBack').hidden = true };
 
 const LIM_ACT = {
   back: limClose, reload: limLoad, pick: id => { LIM.m = id; LIM.err = null; limPaint() },
+  more: () => { LIM.all = !LIM.all; limPaint() },
   // The bar shows again what can be sent: days and limits may have moved since the page was opened.
   ask: async () => { LIM.fail = null; await limLoad(); if (LIM.on && LIM.data) limAsk() },
   close: () => { limAskClose(); limFocus('ask') }, ai: () => limSuggest('ai'), here: () => limSuggest('here'),

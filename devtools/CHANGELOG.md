@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Health › Limits: each group in the list has an icon and a title that stands out, with its items indented under it.
+- Health › Limits opens with four main measures instead of fourteen. The rest are under one button; any that is past its
+  limit, changed, switched off or has a suggestion shows by itself.
 - Charts have an axis with round numbers and a faint grid behind them: Limits, the last 30 days in Health, the
   CPU, GPU, network and disk cards in System, usage per day and AI spend.
 

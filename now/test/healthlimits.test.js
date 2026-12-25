@@ -95,3 +95,13 @@ test('chart axis: round steps, few lines, the highest column stays inside', () =
 test('a live chart rewrites its lines each tick, the grid only when its scale changes', () => {
   assert.match(page, /dataset\.top !== |dataset\.top != /);
 });
+test('few measures at first: the main ones, and any with something to say', () => {
+  const src = pure + cut('const LIM_MAIN = ', 'const limIn = '), shown = (m, ...a) => run(`${src} return JSON.stringify(limShown(${JSON.stringify(m)}, ${a[0] ?? false}, new Set(${JSON.stringify(a[1] ?? [])}), ${JSON.stringify(a[2] ?? '')}, ${JSON.stringify(a[3] ?? null)}))`);
+  const quiet = { ...swap, id: 'proc.ram', now: 1 };
+  assert.equal(shown(quiet), false);
+  assert.equal(shown({ ...quiet, id: 'swap.used' }), true);
+  for (const m of [{ ...quiet, now: 9 }, { ...quiet, now: 20 }, { ...quiet, warn: 7 }, { ...quiet, on: false }]) assert.equal(shown(m), true, JSON.stringify(m));
+  assert.equal(shown(quiet, true), true); assert.equal(shown(quiet, false, ['proc.ram']), true); assert.equal(shown(quiet, false, [], 'proc.ram'), true); assert.equal(shown(quiet, false, [], '', { warn: 9 }), true);
+  const main = run(`${src} return JSON.stringify(LIM_MAIN)`);
+  assert.ok(main.length <= 5); for (const id of main) assert.ok(pure.includes(`'${id}'`), id);
+});
