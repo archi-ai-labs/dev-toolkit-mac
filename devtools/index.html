@@ -203,7 +203,12 @@ code{font:12.5px var(--mono);background:var(--hover);padding:1px 5px;border-radi
 .subnav a .cnt .pv.review{background:var(--warn);color:var(--surface)}
 .subnav a .cnt .pv.live{background:var(--acc);color:var(--acc-ink)}.subnav a .cnt .pv.wait{background:var(--warn);color:var(--surface)}
 /* A group's name inside the column: a heading, not one more item. Bold ink over lighter items, a line and space above it. */
-.subnav-sep{font:650 13.5px/1.3 var(--sans);color:var(--ink);margin:10px 10px 0;padding:12px 0 5px;border-top:1px solid var(--line)}
+/* The title of a group, in every list with groups (settings column, Health › Limits; grpTitle() draws it): ink, bold, larger than
+   its items, with a line and room above. The items under it are lighter and quieter, and start where its words start (.grp-in). */
+.subnav-sep,.grp-t{font:650 13.5px/1.3 var(--sans);color:var(--ink);margin:10px 10px 0;padding:12px 0 5px;border-top:1px solid var(--line)}
+.grp-t{display:flex;align-items:center;gap:8px}
+.grp-t .i{width:16px;height:16px;color:var(--ink)}
+.grp-in{font-weight:450;color:var(--mute)}
 .subnav a[data-sec]{height:32px;font-weight:450}
 .subnav a[data-sec]:not([aria-current=page]){color:var(--mute)}
 .subnav a[data-sec][aria-current=page]{font-weight:600}
@@ -405,8 +410,19 @@ button.big.warn{color:var(--warn)}button.big.bad{color:var(--bad)}
 [data-m]:hover .qm{opacity:1;color:var(--acc)}
 .big.mx{color:var(--ink);font:650 26px/1 var(--mono);letter-spacing:-.04em;margin:-4px -6px -4px auto;padding:4px 6px}
 
-.spark{width:100%;height:46px;display:block;overflow:visible}
-.spark.sm{height:34px}
+/* The frame of a full-size chart (gxGrid): an axis at the left and below, a few round numbers with their unit above them, and faint
+   lines behind the data. .gx-p holds the drawing, .gx-x is the time under it. Not for tiles, the menu bar or the buddy: too small. */
+:root{--gx-line:color-mix(in srgb,var(--ink) 9%,transparent);--gx-axis:color-mix(in srgb,var(--ink) 40%,transparent)}
+.gx-p{--gx-w:34px;position:relative;margin:26px 0 0 var(--gx-w)}
+.gx-p svg{position:relative;display:block;width:100%}
+.gx{position:absolute;inset:0;border:solid var(--gx-axis);border-width:0 0 1px 1px;pointer-events:none;font:11px/14px var(--sans);font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.gx i{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--gx-line);font-style:normal}
+.gx i[data-lo]{border-color:transparent}
+.gx b{position:absolute;right:100%;margin:-7px 6px 0 0;font-weight:400}
+.gx small{position:absolute;bottom:100%;left:calc(-1*var(--gx-w));margin-bottom:8px;font-size:inherit}
+.gx-x{display:flex;justify-content:space-between;gap:8px;margin:4px 0 0 34px;font-size:11px;line-height:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.card>.gx-x{margin-top:-4px}
+.spark{width:100%;height:56px;display:block;overflow:visible}
 .meter{display:flex;height:7px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .meter i{display:block;height:100%;transition:width var(--dur-data) var(--ease-std)}   /* data moving to its new value */
 .meter i + i{box-shadow:-1px 0 0 var(--surface)}
@@ -795,7 +811,7 @@ html[data-theme=paper] :is(.home,.cn-dlg){--c1:#1F6E54;--c2:#6B5FA8}
 .cn-r.hd{min-height:22px;border-top:1px solid var(--rule);padding-top:10px;color:var(--mute);font-size:12px}.cn-r.hd .n{font-weight:500}
 .cn-f{display:flex;align-items:end;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}.cn-f p{flex:1;margin:0;font-size:12px;line-height:18px;color:var(--mute)}.cn-f div{display:flex;gap:8px}
 .cn-sum{display:flex;gap:34px;margin:12px 0 14px}.cn-sum .cn-big{margin:0;font-size:28px}
-.cn-days{display:block;width:100%;height:58px;margin-bottom:12px}.cn-days text{font:11px var(--sans);fill:var(--mute)}
+.cn-days svg{height:56px}.cn-days+.gx-x{margin-bottom:12px}
 .cn-src{display:grid;grid-template-columns:minmax(0,1fr) 64px 92px;gap:0 8px;padding:8px 0;border-top:1px solid var(--rule);font-size:13px;line-height:19px;font-variant-numeric:tabular-nums}
 .cn-src small{display:block;font-size:12px;color:var(--mute)}.cn-src>span{text-align:right;font-weight:600}.cn-src>.m{font-weight:500;color:var(--mute)}
 /* Dev Buddy, small and wide */
@@ -1158,14 +1174,19 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-bar{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;margin:0 20px 8px;padding:7px 8px 7px 14px;border-radius:var(--r-card);background:var(--surface);box-shadow:0 0 0 1px var(--line)}
 .lim-bar[data-lv=bad]{background:var(--bad-bg)}
 .lim-bar p{flex:1;margin:0;min-width:0}.lim-bar small{margin-left:8px;font-size:12px;color:var(--mute)}
-.lim-two{flex:1;min-height:0;display:grid;grid-template-columns:262px minmax(0,1fr)}
+.lim-two{flex:1;min-height:0;display:grid;grid-template-columns:var(--lim-l,296px) minmax(0,1fr)}
+/* Letters of one width (Carbon, Phosphor) need more room. */
+html:is([data-theme=carbon],[data-theme=phosphor]) .lim{--lim-l:312px}
+html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .lim-l{overflow:auto;overscroll-behavior:contain;padding:0 8px 12px 12px}
-.lim-l p{margin:0;padding:8px 10px 3px;font-size:12px;font-weight:600;color:var(--mute)}
-.lim-l button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 10px;border-radius:var(--r-ctrl);cursor:pointer}
-.lim-l button:hover{background:var(--hover)}
-.lim-l [aria-current=true]{background:var(--chip);font-weight:600}
-.lim-l .i{flex:none;width:14px;height:14px;color:var(--acc)}
-.lim-l .v{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 14 rows of 30 and three titles: the whole list in a 600 px window. */
+.lim-l .grp-t{margin-top:6px;padding:8px 0 4px}.lim-l>:first-child .grp-t{margin-top:0;padding-top:3px;border:0}
+.lim-l button{position:relative;display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 10px 0 34px;border:0;background:none;text-align:left;border-radius:var(--r-ctrl);cursor:pointer}
+.lim-l button:not([aria-current=true]):hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.lim-l button>:first-child{white-space:nowrap}
+.lim-l [aria-current=true]{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);font-weight:600}
+.lim-l button .i{position:absolute;left:11px;width:14px;height:14px;color:var(--acc)}   /* a suggestion: under the icon of the group */
+.lim-l .v{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.lim-l .v.ok{color:var(--ink)}
 .lim .off{color:var(--mute);font-weight:400}
 .lim .warn{color:var(--warn)}.lim .bad{display:inline-flex;color:var(--bad)}
 .lim .bad::before{content:none}
@@ -1177,7 +1198,8 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-d header .tgl{margin-left:auto}
 .lim-n{display:flex;align-items:baseline;gap:8px;margin:0;font:600 34px/40px var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .lim-n small{font-size:13px;font-weight:400;letter-spacing:0;color:var(--mute)}
-.lim-p{position:relative;flex:1;min-height:110px;max-height:340px;margin:14px 84px 0 0;border-bottom:1px solid var(--line);touch-action:none}
+.lim-p{position:relative;flex:1;min-height:110px;max-height:340px;--gx-w:42px;margin:26px 84px 0 var(--gx-w);touch-action:none}
+.lim-p .gx{font-size:12px}
 .lim-p svg{position:absolute;inset:0;width:100%;height:100%}
 .lim-p .none{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute)}
 .lim-ln{position:absolute;left:0;right:-84px;height:28px;margin-top:-14px;display:flex;align-items:center;cursor:grab}
@@ -1187,7 +1209,8 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-ln span::before{content:"";width:7px;height:4px;box-sizing:content-box;border:solid currentColor;border-width:1px 0;opacity:.8}
 .lim-gh{position:absolute;left:0;right:0;border-top:2px dashed var(--c);pointer-events:none}
 .lim-ax+.lim-fs{margin-top:16px}
-.lim-ax{display:flex;justify-content:space-between;margin:4px 84px 0 0;font-size:12px;color:var(--mute)}
+.lim-ax{position:relative;height:18px;margin:4px 84px 0 42px;font-size:12px;line-height:18px;color:var(--mute);font-variant-numeric:tabular-nums}
+.lim-ax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .lim-ln:focus-visible{outline:none}.lim-ln:focus-visible span{outline:2px solid var(--acc);outline-offset:2px}
 .lim-dim{opacity:.45}.lim-dim .lim-ln{pointer-events:none}
 .lim-fs{flex:none;display:flex;align-items:flex-end;gap:20px;margin-top:8px}
@@ -1218,7 +1241,7 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .lim-who small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
 .lim-dlg summary{margin-top:10px;font-size:12.500px;color:var(--mute);cursor:pointer}
 .lim-dlg pre{max-height:150px;overflow:auto;margin:8px 0 0;padding:9px 11px;border-radius:10px;background:var(--hover);font:11px/16px var(--mono);white-space:pre}
-@media (max-width:760px){.lim-say{top:auto;bottom:14px;right:20px}.lim{height:auto}.lim-two{grid-template-columns:minmax(0,1fr)}.lim-l{max-height:190px}.lim-p{flex:none;height:180px}.lim-d{padding-top:12px}.lim-fs{flex-wrap:wrap}.lim-bar{flex-wrap:wrap}}
+@media (max-width:760px){.lim-say{top:auto;bottom:14px;right:20px}.lim{height:auto}.lim-two{grid-template-columns:minmax(0,1fr)}.lim-l{max-height:190px}.lim-p{flex:none;height:180px}.lim-ax [data-odd]{display:none}.lim-d{padding-top:12px}.lim-fs{flex-wrap:wrap}.lim-bar{flex-wrap:wrap}}
 /* ---------- Máy › Cổng › Chia sẻ ra internet (Tools/Tunnel.swift) ---------- */
 .tun .hl-alert{margin-bottom:10px}
 .tun-acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -1241,15 +1264,13 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .hl-chart{margin:0;position:relative}
 .hl-chart figcaption{display:flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:600;color:var(--mute)}
 .hl-chart figcaption b{margin-left:auto;font:650 13px var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
-.hl-chart svg{display:block;width:100%;height:92px;margin-top:8px;overflow:visible}
+.hl-chart svg{height:92px;overflow:visible}
 .hl-chart .bar{fill:var(--acc)}.hl-chart .bar.over{fill:var(--warn)}
 .hl-chart .hov{fill:var(--hover);opacity:0}.hl-chart .hov.on{opacity:1}
 .hl-chart .lim{stroke:var(--warn);stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
-.hl-chart .base{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
 .hl-chart .ln{fill:none;stroke:var(--acc);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.hl-axis{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:11px;color:var(--faint)}
-.hl-axis .lim-l{color:var(--warn)}
-.hl-empty{display:grid;place-items:center;height:92px;margin-top:8px;border:1px dashed var(--line);border-radius:8px;color:var(--faint);font-size:12px;text-align:center;padding:0 12px}
+.hl-chart .lim-t{color:var(--warn)}
+.hl-empty{display:grid;place-items:center;height:92px;margin-top:26px;border:1px dashed var(--line);border-radius:8px;color:var(--faint);font-size:12px;text-align:center;padding:0 12px}
 .hl-tip{position:absolute;z-index:5;pointer-events:none;background:var(--ink);color:var(--surface);font-size:11.5px;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-100%)}
 :is(.hl-procs,.ap) table{width:100%;border-collapse:collapse;font-size:12.5px}
 :is(.hl-procs,.ap) td{padding:4px 0;border-top:1px solid var(--rule);vertical-align:baseline}
@@ -1659,8 +1680,8 @@ html:is([data-theme=carbon],[data-theme=phosphor],[data-theme=dusk],[data-theme=
 .us-sec{margin:0 0 14px}
 .us-sec h3{margin:0 0 6px;font-size:13px;font-weight:650}
 .us-sec .help{margin:0 0 8px;font-size:12px}
-.us-chart{display:block;width:100%;height:150px}
-.us-chart text{fill:var(--mute);font:11px var(--sans)}
+.us-chart{height:130px}
+.us-x{position:relative;height:14px}.us-x span{position:absolute}
 .us-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px;font-size:12px;color:var(--mute)}
 .us-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .us-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
@@ -2961,7 +2982,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <div class="sys-grid">
     <section class="card" id="cCpu"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
       <div class="card-h"><svg class="i"><use href="#i-chip"/></svg>CPU<button class="pill" data-pill></button><button class="big mx" data-m="cpu" data-big></button></div>
-      <svg class="spark" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="gx-p"><svg class="spark" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="gx-x" aria-hidden="true"><span>2 min ago</span><span>Now</span></div>
       <div class="meter"></div>
       <div class="legend"></div>
       <div class="note chip-n"><button class="mx" data-m="load" data-load></button><button class="mx" data-heat data-m="chipt" hidden></button><button class="mx" data-slow data-m="thermal" hidden></button></div>
@@ -2969,7 +2990,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
     </section>
     <section class="card" id="cGpu"><button class="card-x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
       <div class="card-h"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg>GPU<button class="pill" data-pill></button><b class="big" data-big></b></div>
-      <svg class="spark" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="gx-p"><svg class="spark" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="gx-x" aria-hidden="true"><span>2 min ago</span><span>Now</span></div>
       <div class="note chip-n"><button class="mx" data-heat data-m="gput" hidden></button><button class="mx" data-slow data-m="thermal" hidden></button><span data-note></span></div>
       <div class="ap"><h2>Using the most<small class="ap-t" data-apps-t="gpu"></small></h2><div data-apps="gpu"></div></div>
     </section>
@@ -2985,7 +3006,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
         <div><small><i style="background:var(--acc)"></i>Receiving</small><b data-rx></b></div>
         <div><small><i style="background:var(--m)"></i>Sending<span class="qm" style="margin-left:auto">?</span></small><b data-tx></b></div>
       </div>
-      <svg class="spark sm" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="gx-p"><svg class="spark" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="gx-x" aria-hidden="true"><span>2 min ago</span><span>Now</span></div>
       <div class="tiles" data-tiles></div>
       <div class="kv" data-kv></div>
     </section>
@@ -2998,7 +3019,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
         <div><small><i style="background:var(--k)"></i>Read</small><b data-rd></b></div>
         <div><small><i style="background:var(--sys)"></i>Write<span class="qm" style="margin-left:auto">?</span></small><b data-wr></b></div>
       </div>
-      <svg class="spark sm" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="gx-p"><svg class="spark" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="gx-x" aria-hidden="true"><span>2 min ago</span><span>Now</span></div>
     </section>
     <section class="card" id="cBat"><button class="card-x" data-close aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
       <div class="card-h"><svg viewBox="0 0 16 16"><rect x="1.75" y="4.5" width="11" height="7" rx="1.5"/><path d="M14.25 7v2"/></svg>Battery<button class="pill" data-pill></button><button class="big mx" data-m="batt" data-big></button></div>
@@ -3692,7 +3713,7 @@ const VI_STATIC = {
   "RAM": "RAM",
   "Random secret string": "Chuỗi bí mật ngẫu nhiên",
   "Read": "Đọc",
-  "Receiving": "Đang nhận",
+  "2 min ago": "2 phút trước", "Now": "Bây giờ", "Receiving": "Đang nhận",
   "Reference": "Bảng tra",
   "Refresh": "Làm mới",
   "Regex": "Regex",
@@ -5215,6 +5236,26 @@ $('#hlUse').addEventListener('change', e => {
 });
 $('#hlUse').value = HL_USE; $('#hlUse')._ddPaint?.();
 
+/* The title of a group in a list, the one way to draw it: an icon (#i-…) and the name. Its rows carry class grp-in. */
+const grpTitle = (icon, name, id = '') => `<h2 class="grp-t"${id ? ` id="${id}"` : ''}><svg class="i" aria-hidden="true"><use href="#i-${icon}"/></svg>${esc(name)}</h2>`;
+
+/* ---- The axis and grid behind every full-size chart (.gx) ---- */
+/** The round step nearest to n parts of what is shown: 1, 2 or 5 and tens of them, or 25, 250… */
+function gxStep(span, n = 4) {
+  const raw = span / n, p = 10 ** Math.floor(Math.log10(raw)), far = x => Math.abs(Math.log(x * p / raw));
+  return p * [1, 2, 5, 10].concat(p >= 10 ? 2.5 : []).sort((a, b) => far(a) - far(b))[0];
+}
+/** The round numbers from lo to hi. */
+function gxTicks(lo, hi, n) {
+  const st = gxStep(hi - lo, n), from = Math.ceil(lo / st - 1e-9);
+  return Array.from({ length: Math.floor(hi / st + 1e-9) - from + 1 }, (_, i) => +((from + i) * st).toPrecision(12));
+}
+/** The top of a chart from 0 that ends on a round number, and still holds v. */
+const gxTop = (v, n) => { const st = gxStep(v, n); return +(Math.ceil(v / st - 1e-9) * st).toPrecision(12) };
+/** The lines and numbers as HTML, so letters keep their shape under a stretched drawing. It goes before the svg, inside .gx-p. */
+const gxGrid = (ticks, lo, hi, unit, fmt = v => hlN(v, 2)) => `<div class="gx" aria-hidden="true"><small>${esc(unit)}</small>${ticks.map(v => `<i${v === lo ? ' data-lo' : ''} style="bottom:${((v - lo) / (hi - lo) * 100).toFixed(2)}%"><b>${esc(fmt(v))}</b></i>`).join('')}</div>`;
+const gxDay = ago => { const d = new Date(); d.setDate(d.getDate() - ago); return d.toLocaleDateString(LOC, { day: 'numeric', month: 'numeric' }) };
+
 /* Four small single-series charts over the last 30 calendar days (days without a reading stay empty).
    Bars for daily amounts, a line for the slow percentages; the dashed line is the alert limit. */
 function healthCharts(x) {
@@ -5224,8 +5265,8 @@ function healthCharts(x) {
   const specs = [
     { id: 'swap', title: L('Swap, daily peak', 'Swap cao nhất mỗi ngày'), key: 'swapMax', kind: 'bar', unit: 'GB', fmt: v => hlGB(v), limit: t.swapUsedGB },
     { id: 'written', title: L('SSD written per day', 'SSD ghi mỗi ngày'), key: 'written', kind: 'bar', unit: 'GB', fmt: v => hlGB(v, 0), limit: t.ssdWriteGBPerDay },
-    { id: 'used', title: L('SSD wear (Percentage Used)', 'Độ mòn SSD (Percentage Used)'), key: 'used', kind: 'line', fmt: v => `${v}%` },
-    { id: 'cap', title: L('Battery capacity (Maximum Capacity)', 'Dung lượng pin (Maximum Capacity)'), key: 'cap', kind: 'line', fmt: v => `${v}%`, limit: t.batteryCapacityPercent },
+    { id: 'used', title: L('SSD wear (Percentage Used)', 'Độ mòn SSD (Percentage Used)'), key: 'used', kind: 'line', unit: '%', fmt: v => `${v}%` },
+    { id: 'cap', title: L('Battery capacity (Maximum Capacity)', 'Dung lượng pin (Maximum Capacity)'), key: 'cap', kind: 'line', unit: '%', fmt: v => `${v}%`, limit: t.batteryCapacityPercent },
   ];
   const label = k => new Date(k + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'numeric' });
   $('#hlCharts').innerHTML = specs.map(c => {
@@ -5236,7 +5277,7 @@ function healthCharts(x) {
     if (have.length < need) return `<figure class="hl-chart">${head}<div class="hl-empty">${(c.key === 'written' || c.key === 'used') && !x.sample.ssd ? L('SSD unreadable', 'Không đọc được SSD') : L('Not enough data yet', 'Chưa đủ dữ liệu')}</div></figure>`;
     const W = 300, H = 92, n = slots.length, step = W / n;
     let lo, hi;
-    if (c.kind === 'bar') { lo = 0; hi = Math.max(...have, c.limit ?? 0) * 1.1 || 1 }
+    if (c.kind === 'bar') { lo = 0; hi = gxTop(Math.max(...have, c.limit ?? 0) || 1, 3) }
     else { lo = Math.min(...have, c.limit ?? Infinity) - 2; hi = Math.max(...have) + 2 }
     const y = v => H - (v - lo) / (hi - lo) * H;
     let marks = '';
@@ -5247,8 +5288,8 @@ function healthCharts(x) {
     }
     const lim = c.limit != null && c.limit <= hi && c.limit >= lo ? `<line class="lim" x1="0" x2="${W}" y1="${y(c.limit).toFixed(1)}" y2="${y(c.limit).toFixed(1)}"/>` : '';
     const hov = vals.map((v, i) => `<rect class="hov" data-i="${i}" x="${(i * step).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}"/>`).join('');
-    const axis = `<div class="hl-axis"><span>${label(slots[0])}</span>${c.limit != null ? `<span class="lim-l">┄ ${L('limit', 'ngưỡng')} ${c.fmt(c.limit)}</span>` : `<span>${c.fmt(Math.round(lo + 2))} – ${c.fmt(Math.round(hi - 2))}</span>`}<span>${L('today', 'hôm nay')}</span></div>`;
-    return `<figure class="hl-chart" data-c="${c.id}">${head}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${hlE(c.title)}">${hov}<line class="base" x1="0" x2="${W}" y1="${H}" y2="${H}"/>${lim}${marks}</svg>${axis}</figure>`;
+    const axis = `<div class="gx-x"><span>${label(slots[0])}</span>${c.limit != null ? `<span class="lim-t">┄ ${L('limit', 'ngưỡng')} ${c.fmt(c.limit)}</span>` : ''}<span>${L('today', 'hôm nay')}</span></div>`;
+    return `<figure class="hl-chart" data-c="${c.id}">${head}<div class="gx-p">${gxGrid(gxTicks(lo, hi, 3), lo, hi, c.unit)}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${hlE(c.title)}">${hov}${lim}${marks}</svg></div>${axis}</figure>`;
   }).join('');
   // Hover: one tooltip per chart, the day and its value.
   $('#hlCharts').querySelectorAll('.hl-chart[data-c]').forEach(fig => {
@@ -5280,7 +5321,7 @@ function healthCharts(x) {
    {setLimits}, the one file the alerts read) and can be taken back. Suggestions come from this Mac's own days, from the
    buddy's AI or worked out on this Mac; none is used until it is accepted. */
 const LIM = { on: false, data: null, m: null, sug: null, by: '', busy: false, fail: null, err: null, undo: null, opener: null, saving: Promise.resolve(), frozen: null };
-const LIM_G = [['bat', () => L('Battery', 'Pin')], ['ssd', () => L('Disk', 'Ổ đĩa')], ['mem', () => L('Memory and CPU', 'Bộ nhớ và CPU')]];
+const LIM_G = [['bat', 'batt', () => L('Battery', 'Pin')], ['ssd', 'disk', () => L('Disk', 'Ổ đĩa')], ['mem', 'chip', () => L('Memory and CPU', 'Bộ nhớ và CPU')]];
 const LIM_N = {
   'bat.capacity': [() => L('Battery capacity', 'Dung lượng pin'), () => '%'], 'bat.temp': [() => L('Battery temperature', 'Nhiệt độ pin'), () => '°C'],
   'bat.limit': [() => L('Charge, plugged in', 'Mức sạc khi cắm lâu'), () => '%'], 'ssd.write': [() => L('Written to the SSD', 'Ghi vào SSD'), () => L('GB/day', 'GB/ngày')],
@@ -5366,16 +5407,16 @@ function limBar() {
 }
 const limIn = id => /^bat\./.test(id) ? 'bat' : /^(ssd|disk)\./.test(id) ? 'ssd' : 'mem';
 function limList() {
-  return LIM_G.map(([g, name]) => {
+  return LIM_G.map(([g, icon, name]) => {
     const ms = LIM.data.measures.filter(m => limIn(m.id) === g);
-    return !ms.length ? '' : `<p>${name()}</p>` + ms.map(m => { const lv = limLevel(m);
-      return `<button type="button" data-lim-act="pick" data-id="${m.id}" data-f="pick-${m.id}" aria-current="${m.id === LIM.m}"><span${m.on ? '' : ' class="off"'}>${limName(m)}</span>${limSug(m) ? `${limIc('spark')}<span class="vh">${L('has a suggestion', 'có gợi ý')}</span>` : ''}<span class="v ${lv}">${m.on ? limMk(lv) + (m.now == null ? '–' : limVal(m, m.now)) : L('Off', 'Tắt')}</span></button>` }).join('');
+    return !ms.length ? '' : `<div role="group" aria-labelledby="limG-${g}">${grpTitle(icon, name(), `limG-${g}`)}` + ms.map(m => { const lv = limLevel(m);
+      return `<button type="button" class="grp-in" data-lim-act="pick" data-id="${m.id}" data-f="pick-${m.id}" aria-current="${m.id === LIM.m}"><span${m.on ? '' : ' class="off"'}>${limName(m)}</span>${limSug(m) ? `${limIc('spark')}<span class="vh">${L('has a suggestion', 'có gợi ý')}</span>` : ''}<span class="v ${lv}">${m.on ? limMk(lv) + (m.now == null ? '–' : limVal(m, m.now)) : L('Off', 'Tắt')}</span></button>` }).join('') + '</div>';
   }).join('');
 }
 function limDetail() {
   const m = limBy(LIM.m), s = limSug(m), [lo, hi] = LIM.frozen || limScale(m, s), at = v => Math.min(100, Math.max(0, (v - lo) / (hi - lo) * 100)), W = 100 / 30;
   const byDay = Object.fromEntries(m.days), slots = Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return byDay[hlDayKey(d)] ?? null });
-  const color = l => l === 'bad' ? 'var(--bad)' : l === 'warn' ? 'var(--warn)' : 'color-mix(in srgb,var(--ok) 55%,transparent)';
+  const color = l => l === 'bad' ? 'var(--bad)' : l === 'warn' ? 'var(--warn)' : 'color-mix(in srgb,var(--ok) 55%,var(--bg))';   // solid, so the grid stays behind it
   // Bars start at 0. A measure that lives far from 0 is a line instead.
   const marks = lo > 0 ? `<polyline points="${slots.map((v, i) => v == null ? '' : `${((i + .5) * W).toFixed(1)},${(100 - at(v)).toFixed(1)}`).filter(Boolean).join(' ')}" fill="none" stroke="var(--ok)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
     : slots.map((v, i) => v == null ? '' : `<rect x="${(i * W + .4).toFixed(2)}" y="${(100 - Math.max(1, at(v))).toFixed(1)}" width="${(W - .8).toFixed(2)}" height="${Math.max(1, at(v)).toFixed(1)}" style="fill:${color(limLevel(m, v))}"/>`).join('');
@@ -5384,10 +5425,10 @@ function limDetail() {
   const field = k => `<label><span>${limMk(k)}${limLv(k)}</span><span class="lim-f"${LIM.err?.k === k ? ' data-err' : ''}><input inputmode="decimal" autocomplete="off" data-k="${k}" data-f="n-${k}" value="${esc(LIM.err?.k === k ? LIM.err.text : String(m[k]).replace('.', LANG === 'vi' ? ',' : '.'))}" aria-label="${limName(m)}, ${limLv(k)}"${LIM.err?.k === k ? ' aria-invalid="true" aria-describedby="limErr"' : ''}${m.on ? '' : ' disabled'}><span>${limUnit(m)}</span></span></label>`;
   return `<header><h2>${limName(m)}</h2>${moved ? `<button type="button" class="lim-ic" data-lim-act="default" data-id="${m.id}" data-f="default-${m.id}" title="${L('Back to', 'Về mặc định')} ${limShort(m, m.warn0)} / ${limShort(m, m.bad0)}" aria-label="${L('Back to the default', 'Về mặc định')}: ${limShort(m, m.warn0)} / ${limShort(m, m.bad0)}">${limIc('undo')}</button>` : ''}<button type="button" class="tgl" role="switch" aria-checked="${m.on}" data-lim-act="switch" data-id="${m.id}" data-f="switch" aria-label="${L('Warn about', 'Cảnh báo')}: ${limName(m)}"></button></header>
     <p class="lim-n">${m.now == null ? '–' : hlN(m.now) + (limUnit(m)[0] === '%' ? '' : ' ') + limUnit(m)}<small>${L('now', 'hiện tại')}</small></p>
-    <div class="lim-p${m.on ? '' : ' lim-dim'}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L(`The worst of each day, ${n} days`, `Mức xấu nhất mỗi ngày, ${n} ngày`)}">${marks}</svg>${n ? '' : `<p class="none">${m.id === 'cpu.busy' ? L('No daily history is kept for the CPU', 'CPU không có lịch sử theo ngày') : L('No full day of readings yet', 'Chưa có ngày nào đủ số đo')}</p>`}
+    <div class="lim-p${m.on ? '' : ' lim-dim'}">${gxGrid(gxTicks(lo, hi), lo, hi, limUnit(m))}<svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${L(`The worst of each day, ${n} days`, `Mức xấu nhất mỗi ngày, ${n} ngày`)}">${marks}</svg>${n ? '' : `<p class="none">${m.id === 'cpu.busy' ? L('No daily history is kept for the CPU', 'CPU không có lịch sử theo ngày') : L('No full day of readings yet', 'Chưa có ngày nào đủ số đo')}</p>`}
       ${s ? ['warn', 'bad'].map(k => `<div class="lim-gh" data-k="${k}" style="bottom:${at(s[k])}%"></div>`).join('') : ''}
       ${['bad', 'warn'].map(k => `<div ${slide(k)} data-at="${100 - at(m[k])}" style="top:${100 - at(m[k])}%"><span>${limShort(m, m[k])}</span></div>`).join('')}</div>
-    <div class="lim-ax"><span>${L('30 days ago', '30 ngày trước')}</span><span>${L('Today', 'Hôm nay')}</span></div>
+    <div class="lim-ax" aria-hidden="true">${[1, 8, 15, 22, 29].map(i => `<span${i % 14 === 8 ? ' data-odd' : ''} style="left:${((i + .5) * W).toFixed(1)}%">${i === 29 ? L('Today', 'Hôm nay') : gxDay(29 - i)}</span>`).join('')}</div>
     <div class="lim-fs">${field('warn')}${field('bad')}<p>${!m.on ? L('No warnings for this', 'Không cảnh báo mục này') : !n ? '' : L(`With these limits: <b>${nW} of ${n} days</b>${nB ? `, ${nB} serious` : ''}`, `Với mức này: báo <b>${nW}/${n} ngày</b>${nB ? `, ${nB} ngày nghiêm trọng` : ''}`)}</p></div>
     ${LIM.err ? `<p class="lim-e" id="limErr" role="alert">${LIM.err.why}</p>` : ''}
     ${s ? `<div class="lim-s">${limIc('spark')}<p><b>${limShort(m, s.warn)} ${L('and', 'và')} ${limShort(m, s.bad)}</b> · ${L(`warns ${limDays(m, s.warn)} of ${n} days`, `báo ${limDays(m, s.warn)}/${n} ngày`)}<small>${limWhy(m)}</small></p>${limBtn('skip', L('Dismiss', 'Bỏ'), { id: m.id })}${limBtn('use', L('Use', 'Dùng'), { id: m.id })}</div>`
@@ -9202,12 +9243,17 @@ function meter(el, parts) {
 function pill(el, level, key, text) {
   el.className = 'pill lv-' + level; el.textContent = text ?? LV[level]; el.dataset.m = key;
 }
-// Area sparklines, newest sample at the right edge. series: [[values, color], …]; max: fixed (100) or auto.
+/* The last two minutes in an open card, newest at the right edge. series: [[values, color], …]; no max: bytes a second.
+   Only the lines are drawn at each reading. The grid is drawn once, and again when its scale moves to another round number. */
 function spark(svg, series, max) {
-  const [, , W, H] = svg.getAttribute('viewBox').split(' ').map(Number);
-  const top = max ?? Math.max(1, ...series.flatMap(([v]) => v)) * 1.15;
-  svg.innerHTML = `<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" style="stroke:var(--rule);stroke-width:1;vector-effect:non-scaling-stroke"/>` +
-    series.map(([v, color]) => {
+  const [, , W, H] = svg.getAttribute('viewBox').split(' ').map(Number), most = Math.max(1000, ...series.flatMap(([v]) => v));
+  const k = most >= 1e9 ? 3 : most >= 1e6 ? 2 : 1, top = max ?? gxTop(most / 1e3 ** k, 2) * 1e3 ** k, key = `${top} ${k}`;
+  if (svg.dataset.top !== key) {
+    svg.dataset.top = key; svg.parentElement.querySelector('.gx')?.remove();
+    const u = max ? 1 : 1e3 ** k, hi = top / u;
+    svg.insertAdjacentHTML('beforebegin', gxGrid(gxTicks(0, hi, 2), 0, hi, max ? '%' : ['', 'KB/s', 'MB/s', 'GB/s'][k]));
+  }
+  svg.innerHTML = series.map(([v, color]) => {
       if (v.length < 2) return '';
       const cap = Math.max(v.length, 60), step = W / (cap - 1), x0 = W - step * (v.length - 1);
       const pts = v.map((y, i) => `${(x0 + step * i).toFixed(2)},${(H - (H - 1) * Math.min(y / top, 1)).toFixed(2)}`);
@@ -10173,15 +10219,13 @@ const US_SERIES = [
   ['vault', '--k', () => L('Vault', 'Két')],
 ];
 function usChart(daily) {
-  const W = 600, H = 150, top = 8, bottom = 20, left = 28;
+  const W = 600, H = 130;
   const tot = daily.map(d => US_SERIES.reduce((a, [k]) => a + (d[k] || 0), 0));
-  const max = Math.max(1, ...tot), step = (W - left) / daily.length, bw = Math.max(1, Math.min(18, step * .7));
-  const y = v => H - bottom - v / max * (H - top - bottom);
-  let out = `<line x1="${left}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="${cssVar('--line')}"/>`;
-  out += `<text x="${left - 4}" y="${y(max) + 4}" text-anchor="end">${nInt(max)}</text><text x="${left - 4}" y="${y(0) + 4}" text-anchor="end">0</text>`;
-  const labelEvery = Math.ceil(daily.length / 8);
+  const max = gxTop(Math.max(4, ...tot)), step = W / daily.length, bw = Math.max(1, Math.min(18, step * .7));
+  const y = v => H - v / max * H, labelEvery = Math.ceil(daily.length / 8);
+  let out = '', days = '';
   daily.forEach((d, i) => {
-    const x = left + i * step + (step - bw) / 2;
+    const x = i * step + (step - bw) / 2;
     let base = 0;
     const title = `${d.day}: ` + US_SERIES.map(([k, , n]) => `${n()} ${nInt(d[k] || 0)}`).join(', ');
     out += `<g><title>${esc(title)}</title>`;
@@ -10190,11 +10234,11 @@ function usChart(daily) {
       out += `<rect x="${x.toFixed(1)}" y="${y(base + v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(base) - y(base + v)).toFixed(1)}" fill="${cssVar(c)}"/>`;
       base += v;
     }
-    out += `<rect x="${(left + i * step).toFixed(1)}" y="${top}" width="${step.toFixed(1)}" height="${H - top - bottom}" fill="transparent"/></g>`;
+    out += `<rect x="${(i * step).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}" fill="transparent"/></g>`;
     const last = i === daily.length - 1;
-    if ((i % labelEvery === 0 && (last || daily.length - 1 - i >= labelEvery / 2 + .5)) || last) out += `<text x="${(last ? W : x + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="${last ? 'end' : 'middle'}">${esc(d.day.slice(5).split('-').reverse().join('/'))}</text>`;
+    if ((i % labelEvery === 0 && (last || daily.length - 1 - i >= labelEvery / 2 + .5)) || last) days += `<span style="${last ? 'right:0' : `left:${((x + bw / 2) / W * 100).toFixed(1)}%;transform:translateX(-50%)`}">${esc(d.day.slice(5).split('-').reverse().join('/'))}</span>`;
   });
-  return `<svg class="us-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(L('Interactions per day', 'Tương tác theo ngày'))}">${out}</svg>
+  return `<div class="gx-p">${gxGrid(gxTicks(0, max), 0, max, L('times', 'lần'), nInt)}<svg class="us-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(L('Interactions per day', 'Tương tác theo ngày'))}">${out}</svg></div><div class="gx-x us-x" aria-hidden="true">${days}</div>
     <div class="us-legend">${US_SERIES.map(([k, c, n]) => `<span><i style="background:var(${c})"></i>${esc(n())} ${nInt(daily.reduce((a, d) => a + (d[k] || 0), 0))}</span>`).join('')}</div>`;
 }
 /* One sentence worth knowing, only when there is enough data to say it (analytics-order). */
@@ -11605,6 +11649,7 @@ $('#homeGrid').addEventListener('dragend', () => {
 let cnUse = null, cnPage = null, cnFaces = {}, cnBusy = false, cnOpen = '', cnPageAt = 0;
 /* ---- words and numbers ---- */
 const cnTok = n => n < 1000 ? nInt(n) : n < 999500 ? nVi(n / 1e3, n < 9950 ? 1 : 0) + 'k' : nVi(n / 1e6, 1) + L('M', ' tr');
+const cnAxis = v => v >= 1e6 ? hlN(v / 1e6, 1) + L('M', ' tr') : v >= 1e3 ? hlN(v / 1e3, 1) + 'k' : hlN(v, 0);   // round numbers: no zeros behind the comma
 const cnUsd = v => v > 0 && v < .005 ? '< $' + nVi(.01, 2) : '$' + nVi(v, 2);
 const cnMoney = r => (r.estimate > 0 ? '≈ ' : '') + cnUsd(r.paid + r.estimate);
 const cnMb = v => v >= 1000 ? [nVi(v / 1024, 1), 'GB'] : [nInt(v), 'MB'];
@@ -11652,7 +11697,7 @@ function cnSmall(size) {
     + (v?.version ? `<span class="hm-side"${v.update ? ` title="${esc(L(`Version ${v.update} is out`, `Có bản ${v.update}`))}"` : ''}>${v.update ? '↑ ' + esc(v.update) : esc(v.version)}</span>` : '');
 }
 /* ---- AI spend: the receipt ---- */
-const cnBars = (days, w, h, r, fill) => { const max = Math.max(1, ...days.map(d => d.tokens)), s = w / days.length; return days.map((d, i) => { const n = d.tokens ? Math.max(1.5, d.tokens / max * h) : 0; return n ? `<rect x="${(i * s + s * .1).toFixed(1)}" y="${(h - n).toFixed(1)}" width="${(s * .72).toFixed(1)}" height="${n.toFixed(1)}" rx="${r}" fill="${fill}"/>` : '' }).join('') };
+const cnBars = (days, w, h, r, fill, top) => { const max = top || Math.max(1, ...days.map(d => d.tokens)), s = w / days.length; return days.map((d, i) => { const n = d.tokens ? Math.max(1.5, d.tokens / max * h) : 0; return n ? `<rect x="${(i * s + s * .1).toFixed(1)}" y="${(h - n).toFixed(1)}" width="${(s * .72).toFixed(1)}" height="${n.toFixed(1)}" rx="${r}" fill="${fill}"/>` : '' }).join('') };
 const cnMonth = a => new Date(+a.month.slice(0, 4), +a.month.slice(5) - 1, 1).toLocaleDateString(LOC, { month: 'long' });
 const cnSince = a => a.since === a.days.at(-1).day ? L('Counted from today', 'Đếm từ hôm nay') : L(`Counted from ${cnDay(a.since)}`, `Đếm từ ${cnDay(a.since)}`);
 /* What the total leaves out: sources whose price nobody knows, or a few answers of a priced one. */
@@ -11756,11 +11801,11 @@ function cnBuddyDetail() {
 }
 function cnAiDetail() {
   const a = cnPage?.ai; if (!a) return hmWait();
-  const t = a.total, some = t.answers > 0, money = t.paid + t.estimate > 0, [, pm, pd] = a.prices.split('-'), left = cnLeft(a);
+  const t = a.total, some = t.answers > 0, money = t.paid + t.estimate > 0, [, pm, pd] = a.prices.split('-'), left = cnLeft(a), top = gxTop(Math.max(10, ...a.days.map(d => d.tokens)), 2);
   const why = s => [s.kind === 'plan' ? L('already paid by the plan', 'đã trả theo gói') : s.kind === 'free' ? ['local', 'omlx', 'other.here'].includes(s.id) ? L('runs on this Mac', 'model chạy trên máy') : L('free model', 'model miễn phí') : s.kind === 'unknown' ? L('not in the price table', 'chưa có trong bảng giá') : s.estimate > 0 ? L('tokens times the price table', 'token nhân bảng giá') : L('as the provider reports it', 'số nhà cung cấp báo'),
     s.kind === 'money' && s.unpriced && L(`${s.unpriced} without a price`, `${s.unpriced} câu chưa rõ giá`), s.uncounted && L(`${s.uncounted} without a token count`, `${s.uncounted} câu không có số token`)].filter(Boolean).join(', ');
   return (some ? `<div class="cn-sum"><div><b class="cn-big">${money ? cnMoney(t) : esc(left ? L('Unknown', 'Chưa rõ') : L('Nothing', 'Không tốn'))}</b><p class="cn-say">${esc([cnMonth(a), money && left].filter(Boolean).join(', '))}</p></div><div><b class="cn-big">${cnTok(t.tokens)}</b><p class="cn-say">${L('tokens', 'token')}</p></div></div>`
-      + `<svg class="cn-days" viewBox="0 0 400 58" role="img" aria-label="${esc(L('Tokens each day, 14 days', 'Token mỗi ngày, 14 ngày'))}">${cnBars(a.days, 400, 40, 3, 'var(--c1)')}<path d="M0 41.500H400" stroke="var(--rule)"/><text x="2" y="55">${cnDay(a.days[0].day)}</text><text x="398" y="55" text-anchor="end">${esc(L('today', 'hôm nay'))}</text></svg>`
+      + `<div class="gx-p cn-days">${gxGrid(gxTicks(0, top, 2), 0, top, L('tokens', 'token'), cnAxis)}<svg viewBox="0 0 400 56" preserveAspectRatio="none" role="img" aria-label="${esc(L('Tokens each day, 14 days', 'Token mỗi ngày, 14 ngày'))}">${cnBars(a.days, 400, 56, 2, 'var(--c1)', top)}</svg></div><div class="gx-x" aria-hidden="true"><span>${cnDay(a.days[0].day)}</span><span>${esc(L('today', 'hôm nay'))}</span></div>`
       + a.sources.map(s => `<div class="cn-src"><div>${esc(cnSrc(s.id))}<small>${esc(why(s))}</small></div><span class="m">${s.tokens || !s.uncounted ? cnTok(s.tokens) : '–'}</span><span${s.kind === 'money' ? '' : ' class="m"'}>${esc(cnCost(s))}</span></div>`).join('')
     : `<p class="cn-say" style="margin:18px 0">${esc(L('The buddy counts what it is asked. Ask it something, or translate with AI, and numbers appear here.', 'Buddy đếm những câu bạn hỏi nó. Hỏi buddy hoặc dịch bằng AI là có số.'))}</p>`)
     + `<div class="cn-f"><p>${esc(cnSince(a))}, ${esc(L('only counts are kept', 'chỉ lưu con số'))}${t.estimate > 0 ? `<br>${esc(L(`≈ is an estimate from the prices of ${cnDay(a.prices)}`, `≈ là ước tính theo bảng giá ngày ${+pd}/${+pm}`))}` : ''}<br>${esc(L('Claude Code and plan quota are not in here', 'Không gồm Claude Code và quota gói'))}</p><div><button type="button" class="btn" data-cn="now">${esc(L('See quota', 'Xem quota'))}</button><button type="button" class="btn" data-cn="close">${esc(L('Close', 'Đóng'))}</button></div></div>`;

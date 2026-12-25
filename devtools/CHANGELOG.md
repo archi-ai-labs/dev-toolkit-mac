@@ -9,6 +9,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Health › Limits: each group in the list has an icon and a title that stands out, with its items indented under it.
+- Charts have an axis with round numbers and a faint grid behind them: Limits, the last 30 days in Health, the
+  CPU, GPU, network and disk cards in System, usage per day and AI spend.
+
 ### Removed
 
 - "SITTING 52 min" in the menu bar, new in 1.31.0. The buddy still reminds you to take a break.
