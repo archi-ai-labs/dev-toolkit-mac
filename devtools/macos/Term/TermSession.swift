@@ -1,0 +1,267 @@
+import Foundation
+import os
+import Synchronization
+
+/// One tab: a program, and the terminal it writes to. Bytes are read and worked on away from the main thread, in pieces; the
+/// window takes a copy of the rows it shows when it is about to draw, so the two share the lock for well under a millisecond.
+final class TermSession {
+    enum Kind: Equatable { case local, server(String) }
+    let kind: Kind
+    private(set) var launch: TermLaunch
+    private(set) var pty: TermPty?
+    /// Exit code once the program is gone. Main thread.
+    private(set) var ended: Int32?
+
+    /// Main thread: there is something new to draw. Called once, then not again until `take` was called.
+    var onOutput: () -> Void = {}
+    /// Main thread: the title changed, or the program ended.
+    var onChange: () -> Void = {}
+
+    private let core: TermCore
+    private let lock = OSAllocatedUnfairLock()
+    private let queue = DispatchQueue(label: "term.read", qos: .userInitiated)
+    private let told = Atomic<Bool>(false), watched = Atomic<Bool>(false)
+    private var title = ""
+
+    // What the window remembers for each tab. Main thread.
+    /// First row shown while scrolled back; nil follows the output.
+    var anchor: Int?
+    var selection: TermSelection?
+
+    init(_ kind: Kind, _ launch: TermLaunch, cols: Int = 100, rows: Int = 30, limit: Int = 10_000) {
+        self.kind = kind; self.launch = launch
+        core = TermCore(cols: cols, rows: rows, limit: limit)
+    }
+
+    /// Starts the program, again after it ended. False when it could not be started.
+    @discardableResult
+    func start() -> Bool {
+        guard pty == nil else { return true }
+        let (c, r) = with { ($0.cols, $0.rows) }
+        guard let p = TermPty(launch, cols: c, rows: r, queue: queue) else { return false }
+        ended = nil
+        with { core in
+            core.tidyAfterExit()
+            core.reply = { [weak p] in p?.answer($0) }
+        }
+        p.onData = { [weak self] bytes, n in self?.take(bytes, n) }
+        p.onEnd = { [weak self] code in
+            DispatchQueue.main.async {
+                guard let self, self.pty === p else { return }
+                self.pty = nil; self.ended = code
+                self.with { $0.tidyAfterExit() }
+                self.onChange(); self.onOutput()
+            }
+        }
+        pty = p
+        p.start()
+        return true
+    }
+
+    private func take(_ bytes: UnsafePointer<UInt8>, _ n: Int) {
+        // Small pieces, so a frame never waits long for the lock.
+        var i = 0, title = ""
+        while i < n {
+            let m = min(8192, n - i)
+            lock.lock()
+            core.feed(bytes + i, m)
+            title = core.title
+            lock.unlock()
+            i += m
+        }
+        if title != self.title { self.title = title; DispatchQueue.main.async { [weak self] in self?.onChange() } }
+        if watched.load(ordering: .relaxed), !told.exchange(true, ordering: .acquiringAndReleasing) {
+            DispatchQueue.main.async { [weak self] in self?.onOutput() }
+        }
+    }
+
+    /// Nobody looks: output is kept, and no one is told about it.
+    func watch(_ on: Bool) { watched.store(on, ordering: .relaxed); told.store(false, ordering: .releasing) }
+    /// Before a copy is taken: whatever comes from now on is told again.
+    func acknowledge() { told.store(false, ordering: .releasing) }
+
+    func with<T>(_ body: (TermCore) -> T) -> T {
+        lock.lock(); defer { lock.unlock() }
+        return body(core)
+    }
+
+    // MARK: Keys and size
+
+    func send(_ bytes: [UInt8]) {
+        guard !bytes.isEmpty else { return }
+        pty?.write(bytes, urgent: bytes.count == 1 && [3, 26, 28].contains(bytes[0]))   // Ctrl-C, Ctrl-Z, Ctrl-\
+    }
+    func send(_ s: String) { send(Array(s.utf8)) }
+
+    /// Pasted text cannot end the paste early or press keys of its own: control characters are taken out.
+    static func pasted(_ s: String, bracketed: Bool) -> [UInt8] {
+        var out: [UInt8] = []
+        let text = s.replacingOccurrences(of: "\r\n", with: "\n")
+        for u in text.unicodeScalars {
+            switch u.value {
+            case 10, 13: out.append(13)
+            case 9: out.append(9)
+            case 0..<32, 127..<160: break
+            default: out += Array(String(u).utf8)
+            }
+        }
+        return bracketed ? Array("\u{1b}[200~".utf8) + out + Array("\u{1b}[201~".utf8) : out
+    }
+    func paste(_ s: String) {
+        let bracketed = with { $0.bracketedPaste }
+        pty?.write(Self.pasted(s, bracketed: bracketed))
+    }
+
+    func resize(cols: Int, rows: Int) {
+        var keep: (line: Int, cell: Int)?
+        let changed = with { core -> Bool in
+            guard core.cols != cols || core.rows != rows else { return false }
+            if let anchor { keep = core.history.place(ofRow: anchor) }
+            core.resize(cols: cols, rows: rows)
+            if let k = keep { anchor = core.history.row(ofLine: k.line, cell: k.cell) }
+            return true
+        }
+        guard changed else { return }
+        selection = nil
+        pty?.resize(cols: cols, rows: rows)
+    }
+
+    /// A program other than the shell is in front, or a server's full screen would be lost.
+    var busyWith: String? {
+        guard let pty else { return nil }
+        if case .server(let host) = kind { return with { $0.isAlternate } ? host : nil }
+        return pty.foreground
+    }
+
+    func close() { pty?.close(); pty = nil; onOutput = {}; onChange = {} }
+
+    // MARK: Text
+
+    /// The selected text. Rows that are one line come out as one line.
+    func text(_ s: TermSelection) -> String {
+        with { core in
+            let (a, b) = s.ordered
+            var out = String.UnicodeScalarView(), wraps = false
+            let row = UnsafeMutablePointer<TermCell>.allocate(capacity: core.cols)
+            defer { row.deallocate() }
+            for r in max(a.row, core.firstRow)...max(b.row, core.firstRow) {
+                guard core.read(row: r, into: row, wraps: &wraps) else { continue }
+                let from = r == a.row ? a.col : 0, to = r == b.row ? min(b.col, core.cols) : core.cols
+                var line: [UInt32] = [], last = 0
+                for i in from..<max(from, to) {
+                    let c = row[i]
+                    if c.flags & (TermFlag.tail | TermFlag.spacer) != 0 { continue }
+                    line.append(c.ch)
+                    if c.marks != 0 { line += core.marks.list(c.marks) }
+                    if c.ch != 32 { last = line.count }
+                }
+                for c in wraps ? line[...] : line[..<last] { if let u = Unicode.Scalar(c) { out.append(u) } }
+                if r < b.row, !wraps { out.append("\n") }
+            }
+            return String(out)
+        }
+    }
+
+    /// Everywhere `words` is, oldest first, at most `most` (the newest are kept). The lock is let go between blocks of rows.
+    func find(_ words: String, most: Int = 5000) -> [TermSelection] {
+        let q = TermFind(words)
+        guard !q.isEmpty else { return [] }
+        var found: [TermSelection] = []
+        var next = with { $0.screenTop + $0.rows } - 1
+        while true {
+            let more = with { core -> Bool in
+                var wraps = false
+                let row = UnsafeMutablePointer<TermCell>.allocate(capacity: core.cols)
+                defer { row.deallocate() }
+                var done = 0
+                while done < 512 {
+                    guard next >= core.firstRow, found.count < most else { return false }
+                    // Up to the start of the line this row is part of.
+                    var first = next
+                    while first > core.firstRow, core.read(row: first - 1, into: row, wraps: &wraps), wraps { first -= 1 }
+                    var line = TermFind.Line()
+                    for r in first...next { _ = core.read(row: r, into: row, wraps: &wraps); line.add(row, core.cols, r) }
+                    found += q.matches(line).reversed()
+                    done += next - first + 1
+                    next = first - 1
+                }
+                return true
+            }
+            if !more { break }
+        }
+        return found.prefix(most).reversed()
+    }
+}
+
+/// A place between two cells, by row number.
+struct TermSpot: Equatable, Comparable {
+    var row: Int, col: Int
+    static func < (a: TermSpot, b: TermSpot) -> Bool { (a.row, a.col) < (b.row, b.col) }
+}
+struct TermSelection: Equatable {
+    var from: TermSpot, to: TermSpot
+    var ordered: (TermSpot, TermSpot) { from <= to ? (from, to) : (to, from) }
+    /// Columns of this row inside it.
+    func columns(row: Int, cols: Int) -> Range<Int>? {
+        let (a, b) = ordered
+        guard row >= a.row, row <= b.row else { return nil }
+        let x = row == a.row ? a.col : 0, z = row == b.row ? min(b.col, cols) : cols
+        return x < z ? x..<z : nil
+    }
+}
+
+/// Looks for words regardless of case, and of accents when none were typed: `loi` finds `lỗi`, `lỗi` does not find `loi`.
+struct TermFind {
+    private let words: [UInt32], plain: Bool
+    var isEmpty: Bool { words.isEmpty }
+
+    init(_ s: String) {
+        let u = s.precomposedStringWithCanonicalMapping.unicodeScalars.map(\.value).prefix(200)
+        plain = u.allSatisfy { $0 < 128 }
+        words = u.map { [plain] in TermFind.fold($0, plain) }
+    }
+
+    /// A line's cells one after another, with where each one is.
+    struct Line {
+        var cells: [UInt32] = [], at: [TermSpot] = [], ends: [Int] = []
+        mutating func add(_ row: UnsafePointer<TermCell>, _ cols: Int, _ r: Int) {
+            for i in 0..<cols where row[i].flags & (TermFlag.tail | TermFlag.spacer) == 0 { 
+                cells.append(row[i].ch); at.append(TermSpot(row: r, col: i))
+                ends.append(i + (row[i].flags & TermFlag.wide != 0 ? 2 : 1))
+            }
+        }
+    }
+
+    func matches(_ l: Line) -> [TermSelection] {
+        guard !words.isEmpty, l.cells.count >= words.count else { return [] }
+        let text = l.cells.map { TermFind.fold($0, plain) }, n = words.count
+        var out: [TermSelection] = [], i = 0
+        while i + n <= text.count {
+            var k = 0
+            while k < n, text[i + k] == words[k] { k += 1 }
+            if k == n {
+                out.append(TermSelection(from: l.at[i], to: TermSpot(row: l.at[i + n - 1].row, col: l.ends[i + n - 1])))
+                i += n
+            } else { i += 1 }
+        }
+        return out
+    }
+
+    private static let folded = OSAllocatedUnfairLock(initialState: [UInt32: UInt32]())
+    static func fold(_ c: UInt32, _ plain: Bool) -> UInt32 {
+        if c < 128 { return c &- 65 < 26 ? c + 32 : c }
+        return folded.withLock { known in
+            let key = plain ? c | 1 << 31 : c
+            if let k = known[key] { return k }
+            var to = c
+            if let u = Unicode.Scalar(c) {
+                var s = String(u).lowercased()
+                if plain { s = s == "đ" ? "d" : s.folding(options: .diacriticInsensitive, locale: nil) }
+                if s.unicodeScalars.count == 1, let f = s.unicodeScalars.first { to = f.value }
+            }
+            if known.count > 8192 { known.removeAll() }
+            known[key] = to
+            return to
+        }
+    }
+}
