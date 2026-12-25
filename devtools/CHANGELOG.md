@@ -14,6 +14,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
 
+### Changed
+
+- Health › Limits: each group in the list has an icon and a title that stands out, with its items indented under it.
+- Health › Limits opens with four main measures instead of fourteen. The rest are under one button; any that is past its
+  limit, changed, switched off or has a suggestion shows by itself.
+- Charts have an axis with round numbers and a faint grid behind them: Limits, the last 30 days in Health, the
+  CPU, GPU, network and disk cards in System, usage per day and AI spend.
+
 ### Removed
 
 - "SITTING 52 min" in the menu bar, new in 1.31.0. The buddy still reminds you to take a break.

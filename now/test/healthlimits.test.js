@@ -70,3 +70,38 @@ test('nothing is used or sent by itself', () => {
   assert.match(cut('async function limSuggest(', '\n}'), /LIM\.sug = list/);
   assert.doesNotMatch(cut('async function limSuggest(', '\n}'), /limSave|limTake/);
 });
+
+test('a group title stands above its items: one shared style, an icon, ink, bolder and larger', () => {
+  const css = sel => { const i = page.indexOf('\n' + sel + '{'); assert.ok(i > 0, sel); return page.slice(i, page.indexOf('}', i)) };
+  const title = css('.subnav-sep,.grp-t'), item = css('.grp-in');
+  assert.match(title, /font:650 13\.5px[^;]*;color:var\(--ink\)/);
+  assert.match(item, /font-weight:450;color:var\(--mute\)/);
+  const list = cut('function limList() {', '\nfunction ');
+  assert.match(list, /role="group" aria-labelledby/); assert.match(list, /grpTitle\(icon, name\(\)/); assert.match(list, /class="grp-in"/);
+  for (const [, id] of cut('const LIM_G = ', '\n').matchAll(/\['\w+', '(\w+)'/g)) assert.ok(page.includes(`id="i-${id}"`), `icon ${id}`);
+  assert.doesNotMatch(page, /\.lim-l p\{/, 'the list has no title style of its own');
+});
+test('chart axis: round steps, few lines, the highest column stays inside', () => {
+  const gx = cut('function gxStep(', 'const gxGrid');
+  const at = code => run(`${gx} return JSON.stringify(${code})`);
+  for (const v of [.4, 3, 9.4, 17, 100, 234, 1240, 98000]) {
+    const top = at(`gxTop(${v}, 3)`), ticks = at(`gxTicks(0, ${top}, 3)`);
+    assert.ok(top >= v && top < v * 2.6, `top of ${v}: ${top}`);
+    assert.ok(ticks.length >= 2 && ticks.length <= 6, `ticks of ${v}: ${ticks}`);
+    assert.equal(ticks[0], 0); assert.equal(ticks.at(-1), top);
+  }
+  for (const [lo, hi] of [[78, 95], [1, 5], [40, 128]]) assert.ok(at(`gxTicks(${lo}, ${hi}, 4)`).every(t => t >= lo && t <= hi));
+});
+test('a live chart rewrites its lines each tick, the grid only when its scale changes', () => {
+  assert.match(page, /dataset\.top !== |dataset\.top != /);
+});
+test('few measures at first: the main ones, and any with something to say', () => {
+  const src = pure + cut('const LIM_MAIN = ', 'const limIn = '), shown = (m, ...a) => run(`${src} return JSON.stringify(limShown(${JSON.stringify(m)}, ${a[0] ?? false}, new Set(${JSON.stringify(a[1] ?? [])}), ${JSON.stringify(a[2] ?? '')}, ${JSON.stringify(a[3] ?? null)}))`);
+  const quiet = { ...swap, id: 'proc.ram', now: 1 };
+  assert.equal(shown(quiet), false);
+  assert.equal(shown({ ...quiet, id: 'swap.used' }), true);
+  for (const m of [{ ...quiet, now: 9 }, { ...quiet, now: 20 }, { ...quiet, warn: 7 }, { ...quiet, on: false }]) assert.equal(shown(m), true, JSON.stringify(m));
+  assert.equal(shown(quiet, true), true); assert.equal(shown(quiet, false, ['proc.ram']), true); assert.equal(shown(quiet, false, [], 'proc.ram'), true); assert.equal(shown(quiet, false, [], '', { warn: 9 }), true);
+  const main = run(`${src} return JSON.stringify(LIM_MAIN)`);
+  assert.ok(main.length <= 5); for (const id of main) assert.ok(pure.includes(`'${id}'`), id);
+});
