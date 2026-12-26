@@ -34,8 +34,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ready ones for Docker, logs, services, network and more. A click types one and you press Return; the ones that change
   something are marked. One terminal gets the whole width; the list on the left comes by itself when a tab has two or more
   screens, to go from one to another and to add one. `⌘\` hides it.
-  ☆ or `⇧⌘\` slides the commands out of the right edge, over the terminal, which keeps its width; the drawer leaves when you take one, press
+  ☆ Commands or `⌘J` slides the commands out of the right edge, over the terminal, which keeps its width; the drawer leaves when you take one, press
   Esc or click the terminal. The library shows its subjects as tiles, and each command as a card with what it will type.
+  Keys for what is done often: `⌥⌘1`–`⌥⌘9` for your own commands, `⇧⌘T` opens a closed tab again, `⇧⌘D` picks what to add
+  beside a screen, `⇧⌘S` opens the files of its server, and `⌘/` shows all of them on one page.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
 

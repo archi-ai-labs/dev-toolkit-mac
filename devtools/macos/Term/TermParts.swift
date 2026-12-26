@@ -171,6 +171,10 @@ final class TermStrip: NSView {
     var sideHidden = false { didSet { needsLayout = true } }
     /// The window has the whole display, and its three buttons are away.
     var full = false { didSet { needsLayout = true } }
+    /// The commands are out: their button stays lit.
+    var drawer = false { didSet { stars.layer?.backgroundColor = drawer ? look.shade(look.dark ? 0.16 : 0.12).cgColor : nil; stars.setAccessibilityValue(drawer ? L("open", "đang mở") : "") } }
+    /// The places to put beside the screen in front, from the keyboard.
+    func askSplit() { if !split.isHidden { onSplit(split) } }
     private let look: FormLook
     private var tabs: [(id: ObjectIdentifier, view: TermTab)] = []
     private var side: FormButton!, new: FormButton!, split: FormButton!, log: FormButton!, find: FormButton!, gear: FormButton!, stars: FormButton!, together: TermChoice!
@@ -186,7 +190,8 @@ final class TermStrip: NSView {
         log = tool("", "text.alignleft", L("View log", "Xem log"), "⇧⌘L") { [weak self] in self?.onLog() }
         find = tool("", "magnifyingglass", L("Find", "Tìm"), "⌘F") { [weak self] in self?.onFind() }
         gear = tool("", "gearshape", L("Settings", "Cài đặt"), "⌘,") { [weak self] in self?.onSettings() }
-        stars = tool("", "star", L("Commands", "Lệnh"), "⇧⌘\\") { [weak self] in self?.onCommands() }
+        stars = tool("", "star", L("Commands", "Lệnh"), "⌘J") { [weak self] in self?.onCommands() }
+        stars.layer?.cornerRadius = min(look.small, 7)
         together = TermChoice(L("Type in all", "Gõ mọi màn"), icon: nil, look, radio: false) { [weak self] in self?.onTogether() }
         together.toolTip = L("What you type goes to every screen of this tab", "Gõ một màn, mọi màn trong tab này cùng nhận") + "  ⇧⌘I"
         for v in [side, new, split, log, find, gear, stars, together] as [NSView] { addSubview(v) }
@@ -254,7 +259,11 @@ final class TermStrip: NSView {
         var x: CGFloat = sideHidden && !full ? 80 : 8   // room for the window's three buttons
         if !side.isHidden { side.frame = NSRect(x: x, y: 5, width: 30, height: 26); x += 36 }
         var right = bounds.width - 6
-        for b in [gear, stars, find, log, split] as [FormButton] where !b.isHidden { right -= 32; b.frame = NSRect(x: right, y: 5, width: 30, height: 26) }
+        stars.title = bounds.width > 620 ? L("Commands", "Lệnh") : ""   // the sign alone where it is narrow
+        for b in [gear, stars, find, log, split] as [FormButton] where !b.isHidden {
+            let w = b === stars && !b.title.isEmpty ? b.intrinsicContentSize.width + 4 : 30
+            right -= w + 2; b.frame = NSRect(x: right, y: 5, width: w, height: 26)
+        }
         if !together.isHidden { let w = together.intrinsicContentSize.width; right -= w + 8; together.frame = NSRect(x: right, y: 4, width: w, height: 28) }
         let room = right - 12 - 34 - x
         let w = tabs.isEmpty ? 0 : min(190, max(30, (room / CGFloat(tabs.count)).rounded(.down)))

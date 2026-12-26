@@ -73,6 +73,13 @@ struct TermCommand: Codable, Equatable {
         c.group = group.trimmingCharacters(in: .whitespacesAndNewlines); c.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return c
     }
+    /// As they are listed: group by group, first the ones without a name. The first nine have a key each.
+    static func inOrder(_ list: [TermCommand]) -> [TermCommand] {
+        Set(list.map(\.group)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }.flatMap { g in
+            let here = list.filter { $0.group == g }
+            return here.filter(\.name.isEmpty) + here.filter { !$0.name.isEmpty }
+        }
+    }
     /// Without a name the command is its own.
     var title: String { name.isEmpty ? text : name }
     var problem: Problem? {

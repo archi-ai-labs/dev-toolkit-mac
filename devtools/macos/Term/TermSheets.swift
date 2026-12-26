@@ -379,7 +379,7 @@ final class TermKeepSheet: TermSheet {
     private var cards: [TermThemeCard] = [], lines: [TermChoice] = [], sizes: [TermChoice] = []
     private let onSave: (TermKeep, TermTheme) -> Void
 
-    init(_ look: FormLook, _ now: TermKeep, app: FormLook, onSave: @escaping (TermKeep, TermTheme) -> Void) {
+    init(_ look: FormLook, _ now: TermKeep, app: FormLook, onKeys: @escaping () -> Void, onSave: @escaping (TermKeep, TermTheme) -> Void) {
         keep = now; self.onSave = onSave
         super.init(look, L("Settings", "Cài đặt"))
         cards = TermTheme.allCases.map { t in TermThemeCard(t, app: app, look) { [weak self] in self?.theme = t; self?.draw() } }
@@ -388,10 +388,11 @@ final class TermKeepSheet: TermSheet {
         sizes = TermKeep.megabyteSteps.map { n in TermChoice("\(n) MB", icon: "memorychip", look, radio: true) { [weak self] in self?.keep.megabytes = n; self?.draw() } }
         let a = NSStackView(views: lines), b = NSStackView(views: sizes), c = NSStackView(views: cards)
         a.spacing = 6; b.spacing = 6; c.spacing = 10; c.distribution = .fillEqually
+        let keys = FormButton(L("Shortcuts", "Phím tắt") + "  ⌘/", .plain, look, icon: "keyboard") { [weak self] in self?.finish(); onKeys() }
         lay(lead: L("A screen's log is in memory only. When either limit is reached, the oldest lines go.",
                     "Log của mỗi màn chỉ nằm trong RAM. Chạm một trong hai mức thì dòng cũ nhất bị bỏ."),
             [(label(L("Colours", "Màu")), 6, false), (c, 16, true), (label(L("Lines, at most", "Số dòng tối đa")), 6, false), (a, 14, false),
-             (label(L("Memory, at most", "RAM tối đa")), 6, false), (b, 8, false)], action: L("Save", "Lưu"))
+             (label(L("Memory, at most", "RAM tối đa")), 6, false), (b, 12, false), (keys, 4, false)], action: L("Save", "Lưu"))
         draw()
     }
     override func focusFirst() { _ = makeFirstResponder(run) }

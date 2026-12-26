@@ -354,9 +354,25 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         guard tabs.indices.contains(i) else { return }
         let t = tabs[i]
         guard agreed(t.panes, copying: (t.page as? FileDesk)?.isCopying == true), let k = tabs.firstIndex(where: { $0 === t }) else { return }
+        if t.body != .start { closed = closed.suffix(9) + [Closed(kinds: t.panes.map(\.kind), files: (t.page as? FileDesk)?.kind, name: t.name, saved: t.saved, at: k)] }
         t.panes.forEach { $0.close() }
         (t.page as? FileDesk)?.close()
         gone(k)
+    }
+    /// The tabs that were closed, the latest last: only where they led to, nothing of what was in them.
+    private struct Closed { var kinds: [TermSession.Kind], files: TermSession.Kind?, name: String, saved: String?, at: Int }
+    private var closed: [Closed] = []
+    /// The last one again, with new terminals in it.
+    private func reopen() {
+        guard let c = closed.popLast() else { return NSSound.beep() }
+        if let f = c.files { return openFiles(f) }
+        let t = TermSpace(.screens)
+        t.name = c.name; t.saved = c.saved
+        guard put(c.kinds, in: t) else { return }
+        let i = min(c.at, tabs.count)
+        tabs.insert(t, at: i)
+        if i <= at { at += 1 }   // the one in front moved over
+        pick(i)
     }
     private func closeScreen(_ s: TermSession) { if agreed([s]) { drop(s) } }
     /// Cmd-W: the screen in front, and with the last one the tab.
@@ -586,6 +602,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             if m.contains(.shift) { if dx != 0 { shift(dx) } } else { walk(dx, dy) }
             return true
         }
+        if m == [.command, .option], let n = Int(key), (1...9).contains(n) { if !e.isARepeat { use(at: n - 1) }; return true }
         if m == [.command, .shift], e.keyCode == 36 { if let s = current { toggleBig(s) }; return true }
         if m == [.command, .shift] {
             switch key {
@@ -594,6 +611,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             case "]", "}": if !tabs.isEmpty { pick((at + 1) % tabs.count) }
             case "l": showLog()
             case "i": toggleTogether()
+            case "t": if !e.isARepeat { reopen() }
+            case "d": strip.askSplit()
+            case "s": if let k = current?.kind, k != .local { openFiles(k) } else { NSSound.beep() }
             case "\\", "|": toggleCommands()
             case "+", "=": zoom(1)
             default: return false
@@ -610,6 +630,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         case "r" where space?.body == .files: (space?.page as? FileDesk)?.again(.mac); (space?.page as? FileDesk)?.again(.server)
         case "g": step(1)
         case ",": showKeep()
+        case "j": if !e.isARepeat { toggleCommands() }
+        case "/": showKeys()
         case "k": current?.with { $0.clearAll() }; current?.anchor = nil; current?.selection = nil; current?.send([12]); term?.scrollToEnd()
         case "=", "+": zoom(1)
         case "-": zoom(-1)
@@ -710,7 +732,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func showKeep() {
         guard attachedSheet == nil else { return }
-        present(TermKeepSheet(look, .saved(), app: Self.appLook()) { [weak self] k, theme in
+        present(TermKeepSheet(look, .saved(), app: Self.appLook(), onKeys: { [weak self] in DispatchQueue.main.async { self?.showKeys() } }) { [weak self] k, theme in
             guard let self else { return }
             k.save()
             self.sessions.forEach { $0.keep(k) }
@@ -779,6 +801,13 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         root.drawer = false
         focusScreen()
     }
+    /// One of the person's own, by its place in their list.
+    private func use(at i: Int) {
+        let list = TermCommand.inOrder(store.commands)
+        guard space?.body == .screens, list.indices.contains(i) else { return NSSound.beep() }
+        use(list[i])
+    }
+    private func showKeys() { if attachedSheet == nil { present(TermKeysSheet(look)) } }
     func tell(_ words: String) {
         let a = NSAlert()
         a.messageText = words
@@ -807,6 +836,7 @@ final class TermRoot: NSView {
     var drawer = false {
         didSet {
             guard drawer != oldValue else { return }
+            (strip as? TermStrip)?.drawer = drawer
             let away = TermCommands.width + 40
             guard drawer else { return TermMotion.leave(commands, by: away) }
             commands.isHidden = false; commands.layer?.removeAnimation(forKey: "leave")

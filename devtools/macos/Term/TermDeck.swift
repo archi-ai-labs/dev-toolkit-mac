@@ -42,20 +42,20 @@ final class TermTile: NSButton {
 
 /// One command: what it is for, and under it the command as it is typed, with a mark where a name is still to come.
 final class TermCard: NSButton {
-    private let look: FormLook, code: String, asks: String, mark: String?, run: () -> Void
+    private let look: FormLook, code: String, asks: String, mark: String?, key: String?, run: () -> Void
     private var tools: [FormButton] = []
     private var hovering = false { didSet { needsDisplay = true; showTools() } }
     /// Without a name the command is all there is to show.
     private var isBare: Bool { title == code }
     static let height: CGFloat = 72, bareHeight: CGFloat = 48
 
-    /// `mark`: a small sign after the name.
-    init(_ name: String, code: String, asks: String, mark: String?, says: String, tools: [(icon: String, name: String, run: () -> Void)], _ look: FormLook, run: @escaping () -> Void) {
-        self.look = look; self.code = code; self.asks = asks; self.mark = mark; self.run = run
+    /// `mark`: a small sign after the name. `key`: the shortcut, where the tools come when pointed at.
+    init(_ name: String, code: String, asks: String, mark: String?, key: String? = nil, says: String, tools: [(icon: String, name: String, run: () -> Void)], _ look: FormLook, run: @escaping () -> Void) {
+        self.look = look; self.code = code; self.asks = asks; self.mark = mark; self.key = key; self.run = run
         super.init(frame: .zero)
         title = name; isBordered = false; focusRingType = .none; wantsLayer = true
         target = self; action = #selector(pressed)
-        toolTip = code + (asks.isEmpty ? "" : "‹\(asks)›") + "\n" + says
+        toolTip = code + (asks.isEmpty ? "" : "‹\(asks)›") + "\n" + says + (key.map { "  " + $0 } ?? "")
         setAccessibilityLabel([name, code + asks, says].joined(separator: ", "))
         setAccessibilityCustomActions(tools.map { t in NSAccessibilityCustomAction(name: t.name) { t.run(); return true } })
         self.tools = tools.map { t in
@@ -90,11 +90,13 @@ final class TermCard: NSButton {
     override func draw(_ dirtyRect: NSRect) {
         look.card(bounds, lit: hovering || isHighlighted, focused: window?.firstResponder === self)
         let shown = tools.first.map { !$0.isHidden } ?? false
-        let strip = NSRect(x: 10, y: isBare ? 10 : 34, width: bounds.width - 20 - (isBare && shown ? CGFloat(tools.count) * 28 : 0), height: 28), r = min(look.small, 6)
-        let name = look.words(isBare ? "" : title, 13, .medium, look.ink), room = bounds.width - 24 - (shown ? CGFloat(tools.count) * 28 : 0) - (mark == nil ? 0 : 20)
+        let short = key.map { look.words($0, 11, .medium, look.quiet) }, side = shown ? CGFloat(tools.count) * 28 : short.map { $0.size().width + 12 } ?? 0
+        let strip = NSRect(x: 10, y: isBare ? 10 : 34, width: bounds.width - 20 - (isBare ? side : 0), height: 28), r = min(look.small, 6)
+        let name = look.words(isBare ? "" : title, 13, .medium, look.ink), room = bounds.width - 24 - side - (mark == nil ? 0 : 20)
         let wide = min(name.size().width + 1, max(0, room))
         name.draw(in: NSRect(x: 12, y: 10, width: wide, height: 18))
         if let mark, !isBare { look.put(mark, 11, look.quiet, in: NSRect(x: 12 + wide + 5, y: 10, width: 14, height: 17)) }
+        if !shown, let short { short.draw(at: NSPoint(x: bounds.width - 13 - short.size().width, y: ((isBare ? 24 : 19) - short.size().height / 2).rounded())) }
         look.well.setFill()
         NSBezierPath(roundedRect: strip, xRadius: r, yRadius: r).fill()
         func mono(_ s: String) -> NSAttributedString {
@@ -137,7 +139,7 @@ final class TermDeck: NSView {
     private let look: FormLook, says: (mine: String, ready: String), scroll = NSScrollView(), list = TermList(), none = NSTextField(wrappingLabelWithString: "")
     private var blocks: [Block] = [], cards: [TermCard] = []
     private(set) var library = false, group: String?, words = ""
-    private var saved: [TermCommand] = []
+    private var saved: [TermCommand] = [], keys: [String: String] = [:]
 
     /// `says`: what a click does, with a command of the person's own and with a ready one.
     init(_ look: FormLook, says: (mine: String, ready: String)) {
@@ -153,7 +155,7 @@ final class TermDeck: NSView {
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
-    func show(_ commands: [TermCommand]) { if commands != saved { saved = commands; fill() } }
+    func show(_ commands: [TermCommand]) { let list = TermCommand.inOrder(commands); if list != saved { saved = list; keys = Dictionary(uniqueKeysWithValues: saved.prefix(9).enumerated().map { ($1.id, "⌥⌘\($0 + 1)") }); fill() } }
     func find(_ s: String) { let w = s.trimmingCharacters(in: .whitespaces); if w != words { words = w; fill(); scroll.contentView.scroll(to: .zero) } }
     func turn(library on: Bool) { if on != library || group != nil { go(on, nil, forward: on) } }
     /// Out of a subject. False when there is nowhere to go back to.
@@ -210,7 +212,7 @@ final class TermDeck: NSView {
     }
     private func put(_ some: [TermCard], _ height: CGFloat = TermCard.height) { guard !some.isEmpty else { return }; blocks.append(.cards(some, height)); cards += some; some.forEach(list.addSubview) }
     private func card(_ c: TermCommand) -> TermCard {
-        TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: c.runs ? "play.fill" : nil, says: c.runs ? L("Runs at once", "Chạy ngay") : says.mine,
+        TermCard(c.title, code: c.text, asks: c.text.hasSuffix(" ") ? "…" : "", mark: c.runs ? "play.fill" : nil, key: keys[c.id], says: c.runs ? L("Runs at once", "Chạy ngay") : says.mine,
                  tools: [("trash", L("Remove…", "Xoá…"), { [weak self] in self?.onRemove(c) }), ("pencil", L("Edit…", "Sửa…"), { [weak self] in self?.onEdit(c) })], look) { [weak self] in self?.onCommand(c) }
     }
     private func card(_ r: TermRecipe) -> TermCard {

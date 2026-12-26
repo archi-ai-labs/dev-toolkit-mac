@@ -338,6 +338,8 @@ do {
     let again = TermStore(folder: home)
     check(again.groups == [g] && again.recent.count == 8 && again.recent.first == "config:a" && Set(again.recent).count == 8, "kept: \(again.groups) \(again.recent)")
     check(again.commands.first?.group == "Disk", "a command's group")
+    let mixed = [("b", "x", "G2"), ("", "y", "G10"), ("a", "z", ""), ("", "w", "G2")].map { TermCommand(name: $0.0, text: $0.1, group: $0.2) }
+    check(TermCommand.inOrder(mixed).map(\.text) == ["z", "w", "x", "y"], "commands in the order they are listed, for their keys")
     c.group = String(repeating: "x", count: 41); check(c.problem == .group, "a long group name"); c.group = "a\nb"; check(c.problem == .group, "one line")
     try? again.remove(group: g.id); check(TermStore(folder: home).groups.isEmpty, "a group removed")
     check(!TermGroup(name: "", places: ["local"]).isFine && !TermGroup(name: "x").isFine && !TermGroup(name: "x", places: Array(repeating: "local", count: 17)).isFine, "a group that will not do")
