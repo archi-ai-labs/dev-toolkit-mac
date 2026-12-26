@@ -54,7 +54,7 @@ enum BuddyArt {
             // On the bar, the bar stays and the rest hangs below it, as in the window.
             if p.bar > 0.02, p.ledge < 0.5 { look.character.drawBar(pen, p) }
             pen.c.saveGState(); pen.c.translateBy(x: 0, y: CGFloat(BuddyCharacter.hang(p)))
-            look.character.drawBehind(pen); look.character.drawWhole(pen, mood, p, [gaze, gaze], 0)
+            look.character.drawBehind(pen); look.character.drawWhole(pen, mood, p, [gaze, gaze], 0, beat)
             look.character.drawProps(pen, p, beat)
             pen.c.restoreGState()
         }
@@ -126,7 +126,7 @@ enum BuddyArt {
         var day: BuddyDay? { didSet { if day != oldValue { dress() } } }
         private var shown: (mood: Mood, params: FaceParams, gaze: [CGVector], blink: Double, beat: Double)
         private var pose: [Double] = [], hold: [Double] = []   // what the body and the hands were last drawn for
-        private var whole: (mood: Mood, params: FaceParams, gaze: [CGVector], blink: Double)?   // the same for a solid character
+        private var whole: (mood: Mood, params: FaceParams, gaze: [CGVector], blink: Double, beat: Double)?   // the same for a solid character
         private var outline: CGImage?
 
         init(_ look: BuddyLook = BuddyLook()) {
@@ -167,13 +167,13 @@ enum BuddyArt {
             CATransaction.begin(); CATransaction.setDisableActions(true)
             let now = [p.arms, p.rest, p.held, p.flail, p.kick, p.walk, p.stride, p.bar, p.lift, BuddyCharacter.busy(p, left: true) ? 1 : 0, BuddyCharacter.busy(p, left: false) ? 1 : 0]
             // A solid character is drawn whole, for any change: its head turns with its eyes.
-            let solid = look.character.solid, moved = solid && !(whole.map { $0 == (mood, p, gaze, blink) } ?? false)
+            let solid = look.character.solid, moved = solid && !(whole.map { $0 == (mood, p, gaze, blink, beat) } ?? false)
             if solid ? moved : pose != now {
-                pose = now; whole = solid ? (mood, p, gaze, blink) : nil
+                pose = now; whole = solid ? (mood, p, gaze, blink, beat) : nil
                 // On the bar the hands are above the window, and come into view as the figure hangs lower.
                 let part = CGRect(x: 0, y: 0, width: BuddyArt.size.width, height: BuddyArt.size.height + (p.bar > 0.02 ? Self.reach : 0))
                 if body.frame != part { body.frame = part }
-                let drawn = picture(scale: scale, look, shadow: true, part: part) { solid ? look.character.drawWhole($0, mood, p, gaze, blink) : look.character.drawBody($0, p) }
+                let drawn = picture(scale: scale, look, shadow: true, part: part) { solid ? look.character.drawWhole($0, mood, p, gaze, blink, beat) : look.character.drawBody($0, p) }
                 body.contents = drawn
                 // What a click may land on: the body as it stands, in the window's own size.
                 outline = p.bar > 0.02 ? outline : drawn

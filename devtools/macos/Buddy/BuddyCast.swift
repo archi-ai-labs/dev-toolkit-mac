@@ -147,8 +147,8 @@ enum BuddyCharacter: String, CaseIterable {
 
     /// Body and face in one: a solid character turns its head, so the two cannot be drawn apart. Without a graphics
     /// processor it falls back to the flat drawing.
-    func drawWhole(_ pen: BuddyPen, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double) {
-        if solid, let model = Buddy3D.shared, model.draw(pen, self, mood, p, gaze, blink) {
+    func drawWhole(_ pen: BuddyPen, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double, _ beat: Double = 0) {
+        if solid, let model = Buddy3D.shared, model.draw(pen, self, mood, p, gaze, blink, beat) {
             if p.rest > 0.4 { snore(pen, CGFloat(p.rest)) }
             return
         }
@@ -156,20 +156,8 @@ enum BuddyCharacter: String, CaseIterable {
         if p.away < 0.95 { drawFace(pen, mood, p, gaze, blink) }   // its back to you: no face
     }
 
-    /// The four points of each free arm (left, right), hanging, raised or on the bar; nil where the arm is busy.
-    func armPoints(_ p: FaceParams) -> [[CGPoint]?] {
-        let l = limb
-        return [-1, 1].map { (side: CGFloat) in
-            if p.bar > 0.02 {
-                let s = at(100 + side * (l.up[0].x - 100), l.up[0].y), hand = at(100 + side * min(64, abs(s.x - 100) - 2), barY - CGFloat(Self.hang(p)) + 1)
-                let bend = min(20 * CGFloat(p.lift), 96 - abs(s.x - 100)), a = mix(s, hand, 0.33), b = mix(s, hand, 0.66)
-                return [s, at(a.x + side * bend, a.y), at(b.x + side * bend * 0.8, b.y), hand]
-            }
-            guard !Self.busy(p, left: side < 0) else { return nil }
-            let k = CGFloat(max(0, min(1, p.arms + Double(side) * p.flail)))
-            return zip(l.down, l.up).map { d, u in let m = mix(d, u, k); return at(100 + side * (m.x - 100), m.y) }
-        }
-    }
+    /// Where the right hand holds the bar, on the canvas.
+    func barHand(_ p: FaceParams) -> CGPoint { at(100 + min(64, abs(limb.up[0].x - 100) - 2), barY - CGFloat(Self.hang(p)) + 1) }
 
     /// The arms that hang or are raised.
     private func arms(_ pen: BuddyPen, _ p: FaceParams) {
@@ -553,6 +541,11 @@ enum BuddyCharacter: String, CaseIterable {
     }
 
     func drawProps(_ pen: BuddyPen, _ p: FaceParams, _ beat: Double) {
+        // A solid character holds solid things (Buddy3D); only the marks of the scratching are drawn.
+        if solid, Buddy3D.shared != nil {
+            if p.scratch > 0.85 { itching(pen, mix(at(158, 78), at(170, 88), CGFloat(p.ear)), out: sin(beat * 2 * .pi * 2.5) > 0 ? 1 : 0, away: 1) }
+            return
+        }
         if p.glass > 0.02 { drawGlass(pen, p) }
         var book = CGFloat(max(0, min(1, p.book))), hand = CGFloat(max(0, min(1, p.scratch)))
         guard book > 0.02 || hand > 0.02 else { return }
@@ -590,13 +583,15 @@ enum BuddyCharacter: String, CaseIterable {
             pen.c.restoreGState()
         }
         if p.scratch > 0.85 {
-            // Two small marks that jump with the hand. A light edge first: they have to show on any wallpaper.
-            let out = swing > 0 ? 1.0 : 0.0, away: CGFloat = p.ear > 0.5 ? 1 : 0
-            for i in 0...1 {
-                let x = target.x + (away > 0 ? 15 + CGFloat(out) * 2 : -15 - CGFloat(i) * 7), y = target.y + (away > 0 ? -9 + CGFloat(i) * 9 : -7 + CGFloat(i) * 2 - CGFloat(out) * 2)
-                let b = away > 0 ? at(x + 6, y - 2 + CGFloat(i) * 3) : at(x - 3, y - 6)
-                for (color, w) in [(BuddyPen.rgb(0xFFFFFF, 0.9), 5.4), (BuddyPen.rgb(0x4A3B52), 2.8)] as [(CGColor, CGFloat)] { pen.line(at(x, y), at((x + b.x) / 2, (y + b.y) / 2), b, w, color, ends: 0.8) }
-            }
+            itching(pen, target, out: swing > 0 ? 1 : 0, away: p.ear > 0.5 ? 1 : 0)
+        }
+    }
+    /// Two small marks that jump with the hand. A light edge first: they have to show on any wallpaper.
+    private func itching(_ pen: BuddyPen, _ target: CGPoint, out: CGFloat, away: CGFloat) {
+        for i in 0...1 {
+            let x = target.x + (away > 0 ? 15 + out * 2 : -15 - CGFloat(i) * 7), y = target.y + (away > 0 ? -9 + CGFloat(i) * 9 : -7 + CGFloat(i) * 2 - out * 2)
+            let b = away > 0 ? at(x + 6, y - 2 + CGFloat(i) * 3) : at(x - 3, y - 6)
+            for (color, w) in [(BuddyPen.rgb(0xFFFFFF, 0.9), 5.4), (BuddyPen.rgb(0x4A3B52), 2.8)] as [(CGColor, CGFloat)] { pen.line(at(x, y), at((x + b.x) / 2, (y + b.y) / 2), b, w, color, ends: 0.8) }
         }
     }
 
@@ -659,6 +654,7 @@ enum BuddyCharacter: String, CaseIterable {
     func drawStageArm(_ pen: BuddyPen, _ side: CGFloat, to target: CGPoint, _ k: CGFloat) {
         func flip(_ q: CGPoint) -> CGPoint { at(100 + side * (q.x - 100), q.y) }
         let l = limb, to = flip(target), hand = stageHand(to, k)
+        if solid, let model = Buddy3D.shared, model.drawArm(pen, side, to: flip(hand)) { return }
         pen.c.saveGState(); pen.c.setAlpha(l.arm && self != .ghost ? 1 : min(1, k * 4)); pen.c.beginTransparencyLayer(auxiliaryInfo: nil)
         if l.arm {
             let s = l.down[0], dx = to.x - s.x, dy = to.y - s.y, sag = min(12, hypot(dx, dy) * 0.14)

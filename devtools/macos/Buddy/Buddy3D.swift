@@ -25,10 +25,12 @@ final class Buddy3D {
     private typealias V = SIMD3<Float>
     private let device: MTLDevice, queue: MTLCommandQueue, renderer: SCNRenderer
     private let scene = SCNScene(), camera = SCNNode()
-    /// Everything; the part above the hips; the head on its neck; the legs at their hips; the paws of raised arms.
-    private let figure = SCNNode(), torso = SCNNode(), head = SCNNode(), legs = [SCNNode(), SCNNode()], arms = [SCNNode(), SCNNode()], tail = SCNNode()
-    private let face = SCNMaterial(), back = SCNMaterial(), fur = SCNMaterial(), ear = SCNMaterial(), belly = SCNMaterial(), rump = SCNMaterial(), feet = SCNMaterial(), nose = SCNMaterial(), hair = SCNMaterial(), ringed = SCNMaterial(), sleeve = SCNMaterial()
-    private var turn: CGFloat?, armShown: [[CGPoint]?] = [nil, nil], tailShown: Float?
+    /// Everything; the part above the hips; the head on its neck; the legs at their hips; the arms at their shoulders, and what they hold.
+    private let figure = SCNNode(), torso = SCNNode(), head = SCNNode(), legs = [SCNNode(), SCNNode()], arms = [SCNNode(), SCNNode()], paws = [SCNNode(), SCNNode()], tail = SCNNode()
+    private var trunk: [SCNNode] = []
+    private let book = SCNNode(), leaf = SCNNode(), glass = SCNNode()
+    private let face = SCNMaterial(), back = SCNMaterial(), fur = SCNMaterial(), ear = SCNMaterial(), belly = SCNMaterial(), rump = SCNMaterial(), feet = SCNMaterial(), nose = SCNMaterial(), hair = SCNMaterial(), ringed = SCNMaterial(), cover = SCNMaterial(), sleeve = SCNMaterial()
+    private var turn: CGFloat?, armShown: [[V]] = [[], []], tailShown: Float?
     private var target: (color: MTLTexture, smooth: MTLTexture, depth: MTLTexture)?
     private var skin: (texture: MTLTexture, context: CGContext, density: CGFloat)?
 
@@ -114,7 +116,7 @@ final class Buddy3D {
         figure.position = SCNVector3(Self.hips); figure.pivot = SCNMatrix4MakeTranslation(0, CGFloat(Self.hips.y), 0)
         head.position = SCNVector3(Self.neck); head.pivot = SCNMatrix4MakeTranslation(0, CGFloat(Self.neck.y), 0)
         figure.addChildNode(torso); torso.addChildNode(head)
-        for m in [face, back, fur, ear, belly, rump, feet, nose, hair, ringed, sleeve] {
+        for m in [face, back, fur, ear, belly, rump, feet, nose, hair, ringed, cover, sleeve] {
             m.lightingModel = .blinn; m.specular.contents = NSColor(white: 0.17, alpha: 1); m.shininess = 0.3; m.isDoubleSided = false
             m.diffuse.wrapS = .clamp; m.diffuse.wrapT = .clamp; m.diffuse.mipFilter = .none
         }
@@ -140,16 +142,18 @@ final class Buddy3D {
             head.addChildNode(e)
             for dy: Float in [-1, 1] {
                 let y: Float = -11 - dy * 4
-                head.addChildNode(Self.tube([V(side * 32, y, 47), V(side * 46, y + 1 - dy * 1.5, 48), V(side * 58, y + 2 - dy * 3, 44), V(side * 72, y + 2 - dy * 6, 36)], (1.7, 1.3, 0.7), hair, 16))
+                let w = Self.tube([V(side * 32, y, 47), V(side * 46, y + 1 - dy * 1.5, 48), V(side * 58, y + 2 - dy * 3, 44), V(side * 72, y + 2 - dy * 6, 36)], (1.7, 1.3, 0.7), hair, 16)
+                w.castsShadow = false; head.addChildNode(w)
             }
         }
         // Body: an egg, wider at the bottom, with a cream belly.
         for (m, half) in [(belly, Float(0)), (rump, .pi)] {
-            torso.addChildNode(Self.surface(30, 30, m, canvas: Self.coat, centre: { _ in V(0, -50, 0) }) { u, v in
+            trunk.append(Self.surface(30, 30, m, canvas: Self.coat, centre: { _ in V(0, -50, 0) }) { u, v in
                 let a = u * .pi, b = half + v * .pi, y = cos(a), w = 1 - 0.13 * y
                 return V(33 * sin(a) * cos(b) * w, -48 + 31 * y, 27 * sin(a) * sin(b) * w)
             })
         }
+        trunk.forEach(torso.addChildNode)
         torso.addChildNode(tail)
         for (i, side) in [Float(-1), 1].enumerated() {
             let hip = V(side * 19, -66, 2), n = legs[i]
@@ -157,20 +161,66 @@ final class Buddy3D {
             n.addChildNode(Self.tube([hip, hip + V(0, -4, 1), hip + V(side, -7, 2), hip + V(side, -10, 3)], (22, 20, 18), fur, 14))
             n.addChildNode(Self.ball(V(side * 21, -80, 10), V(14.5, 8.5, 17), feet))
             figure.addChildNode(n)
-            torso.addChildNode(arms[i])
+            torso.addChildNode(arms[i]); torso.addChildNode(paws[i])
+            // A paw: a soft ball and three toes. Its fingers point down (-y), their tops to the front (z).
+            paws[i].addChildNode(Self.ball(V(0, 0, 0), V(8.4, 8.6, 8), feet, 14))
+            for x: Float in [-1, 0, 1] { paws[i].addChildNode(Self.ball(V(x * 4.7, -5.6 + abs(x) * 1.3, 2.6), V(3.5, 3.9, 3.7), feet, 9)) }
         }
-        func light(_ type: SCNLight.LightType, _ power: CGFloat, _ color: NSColor, from: V = V(0, 0, 1)) {
+        things()
+        // Only the main light casts a shadow: it is what lifts a paw off the cheek behind it.
+        func light(_ type: SCNLight.LightType, _ power: CGFloat, _ color: NSColor, from: V = V(0, 0, 1), shadow: Bool = false) {
             let n = SCNNode(); n.light = SCNLight(); n.light!.type = type; n.light!.intensity = power; n.light!.color = color
-            n.position = SCNVector3(from * 100); n.look(at: SCNVector3Zero); scene.rootNode.addChildNode(n)
+            if shadow, let l = n.light {
+                l.castsShadow = true; l.shadowMode = .forward; l.shadowMapSize = CGSize(width: 1024, height: 1024); l.shadowSampleCount = 8; l.shadowRadius = 5
+                l.shadowColor = NSColor(srgbRed: 0.35, green: 0.12, blue: 0, alpha: 0.6); l.automaticallyAdjustsShadowProjection = false
+                l.orthographicScale = 125; l.zNear = 20; l.zFar = 500; l.shadowBias = 3
+            }
+            n.position = SCNVector3(simd_normalize(from) * 220); n.look(at: SCNVector3Zero); scene.rootNode.addChildNode(n)
         }
         light(.ambient, 660, NSColor(srgbRed: 1, green: 0.94, blue: 0.93, alpha: 1))
-        light(.directional, 470, .white, from: V(-0.55, 0.85, 0.95))
+        light(.directional, 470, .white, from: V(-0.5, 0.8, 1.05), shadow: true)
         light(.directional, 150, NSColor(srgbRed: 1, green: 0.9, blue: 0.82, alpha: 1), from: V(0.7, -0.6, 0.8))
         camera.camera = SCNCamera(); camera.position = SCNVector3(0, Self.eyeHeight, Self.far)
         scene.rootNode.addChildNode(camera)
         renderer.scene = scene; renderer.pointOfView = camera
     }
     private var rightEar = SCNMaterial()
+
+    /// The book, open towards the cat, and the glass of water.
+    private func things() {
+        func plain(_ hex: Int, _ a: CGFloat = 1) -> SCNMaterial {
+            let m = SCNMaterial(); m.lightingModel = .blinn; m.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(hex)); m.specular.contents = NSColor(white: 0.2, alpha: 1); m.shininess = 0.4
+            m.transparency = a; if a < 1 { m.writesToDepthBuffer = false; m.specular.contents = NSColor.white; m.shininess = 0.9 }
+            return m
+        }
+        cover.diffuse.contents = Self.paint(CGRect(x: 0, y: 0, width: 40, height: 44), 5, turn: 0) { p in
+            p.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 40, height: 44), transform: nil), BuddyPen.rgb(0x4B74D9))
+            p.c.setStrokeColor(BuddyPen.rgb(0xF7D27A)); p.c.setLineWidth(1.5); p.c.addPath(BuddyPen.box(4, 4, 32, 36, 3)); p.c.strokePath()
+            // A fish: what else would a cat read about.
+            p.fill("M9 22Q18 12 27 22L33 16L33 28L27 22Q18 32 9 22Z", BuddyPen.rgb(0xF7D27A)); p.fill(BuddyPen.oval(14.5, 20.6, 1.4, 1.4), BuddyPen.rgb(0x2B4AA3))
+        }
+        let blue = plain(0x3D62C4), paper = plain(0xFFF8E8)
+        for side: CGFloat in [-1, 1] {
+            let hinge = SCNNode(); hinge.eulerAngles.y = side * 0.3
+            let board = SCNBox(width: 40, height: 44, length: 2.6, chamferRadius: 1.2); board.materials = [cover, blue, blue, blue, blue, blue]
+            let b = SCNNode(geometry: board); b.position = SCNVector3(side * 20.5, 0, 0); hinge.addChildNode(b)
+            let pages = SCNBox(width: 37, height: 40, length: 5, chamferRadius: 1); pages.materials = [paper]
+            let g = SCNNode(geometry: pages); g.position = SCNVector3(side * 19.5, 0.6, -3.6); hinge.addChildNode(g)
+            book.addChildNode(hinge)
+        }
+        let back = SCNNode(geometry: SCNCylinder(radius: 2.4, height: 44)); back.geometry!.materials = [blue]; book.addChildNode(back)
+        // The page that turns goes round behind the covers, on the cat's side, and shows above them.
+        let page = SCNBox(width: 34, height: 42, length: 0.7, chamferRadius: 0); page.materials = [paper]
+        let q = SCNNode(geometry: page); q.position = SCNVector3(18, 6, 0); leaf.addChildNode(q); leaf.position.z = -5; book.addChildNode(leaf)
+
+        let water = SCNNode(geometry: SCNCone(topRadius: 8.2, bottomRadius: 7, height: 15)); water.geometry!.materials = [plain(0x4FA9E8, 0.85)]; water.position.y = -4
+        let cup = SCNNode(geometry: SCNCone(topRadius: 9.6, bottomRadius: 7.8, height: 26)); cup.geometry!.materials = [plain(0xDDF1FF, 0.42), plain(0xFFFFFF, 0), plain(0xDDF1FF, 0.5)]
+        let rim = SCNNode(geometry: SCNTorus(ringRadius: 9.6, pipeRadius: 0.8)); rim.geometry!.materials = [plain(0xF4FBFF)]; rim.position.y = 13
+        let foot = SCNNode(geometry: SCNCylinder(radius: 7.8, height: 1.6)); foot.geometry!.materials = [plain(0xB9DDF2)]; foot.position.y = -13
+        water.renderingOrder = 1; cup.renderingOrder = 2
+        for n in [water, cup, rim, foot] { n.castsShadow = false; glass.addChildNode(n) }
+        torso.addChildNode(book); torso.addChildNode(glass)
+    }
 
     // MARK: Paint
 
@@ -221,9 +271,10 @@ final class Buddy3D {
             }
             if mirror { m.diffuse.contentsTransform = SCNMatrix4MakeTranslation((Self.lobe.minX - r.minX) / r.width, 0, 0) }
         }
+        // Stripes on the forearm: they keep it apart from the face behind it.
         sleeve.diffuse.contents = Self.paint(CGRect(x: 0, y: 0, width: 8, height: 100), 3, turn: turn) { p in
-            p.fill(CGPath(rect: CGRect(x: -1, y: -1, width: 10, height: 102), transform: nil), p.t(0xFBB469))
-            p.fill(CGPath(rect: CGRect(x: -1, y: 80, width: 10, height: 22), transform: nil), p.t(0xFFDDB0))   // a sock
+            p.fade(CGPath(rect: CGRect(x: -1, y: -1, width: 10, height: 102), transform: nil), p.t(0xFBB469), p.t(0xF29D4B), lean: 0)
+            for y: CGFloat in [50, 63] { p.fill(CGPath(rect: CGRect(x: -1, y: y, width: 10, height: 6), transform: nil), p.t(Self.stripe, 0.8)) }
         }
         ringed.diffuse.contents = Self.paint(CGRect(x: 0, y: 0, width: 8, height: 100), 3, turn: turn) { p in
             p.fill(CGPath(rect: CGRect(x: -1, y: -1, width: 10, height: 102), transform: nil), p.t(0xFBAE60))
@@ -235,7 +286,28 @@ final class Buddy3D {
     // MARK: A picture
 
     /// Draws the character over the whole bitmap behind `pen`, pixel for pixel. False when the picture could not be made.
-    func draw(_ pen: BuddyPen, _ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double) -> Bool {
+    func draw(_ pen: BuddyPen, _ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double, _ beat: Double) -> Bool {
+        picture(pen) { density in
+            guard wear(density, pen.turn, who, mood, p, gaze, blink) else { return false }
+            pose(who, mood, p, gaze.first ?? .zero, beat)
+            return true
+        }
+    }
+
+    /// Only one arm, reaching for `hand` on the canvas: the one a holiday scene has borrowed.
+    func drawArm(_ pen: BuddyPen, _ side: CGFloat, to hand: CGPoint) -> Bool {
+        let i = side < 0 ? 0 : 1, others = [head, tail, book, glass, legs[0], legs[1], arms[1 - i], paws[1 - i]] + trunk, were = others.map(\.isHidden)
+        defer { zip(others, were).forEach { $0.isHidden = $1 } }
+        return picture(pen) { _ in
+            others.forEach { $0.isHidden = true }
+            figure.eulerAngles = SCNVector3Zero
+            let to = Self.on(hand, 34)
+            bend(i, to, elbow: V(Float(side) * 0.6, -0.8, 0.1))
+            return true
+        }
+    }
+
+    private func picture(_ pen: BuddyPen, _ set: (CGFloat) -> Bool) -> Bool {
         let c = pen.c, w = c.width, h = c.height, m = c.ctm
         guard w > 0, h > 0, let to = targets(w, h) else { return false }
         SCNTransaction.begin(); SCNTransaction.disableActions = true
@@ -243,8 +315,7 @@ final class Buddy3D {
         // What the bitmap shows of the canvas.
         let seen = CGRect(x: 0, y: 0, width: w, height: h).applying(m.inverted())
         look(at: seen)
-        guard wear(max(1, min(6, m.a * 1.4)), pen.turn, who, mood, p, gaze, blink) else { SCNTransaction.commit(); return false }
-        pose(who, mood, p, gaze.first ?? .zero)
+        guard set(max(1, min(6, m.a * 1.4))) else { SCNTransaction.commit(); return false }
         SCNTransaction.commit()
 
         let pass = MTLRenderPassDescriptor(), color = pass.colorAttachments[0]!
@@ -314,31 +385,21 @@ final class Buddy3D {
         return true
     }
 
-    private func pose(_ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ g: CGVector) {
+    private func pose(_ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ g: CGVector, _ beat: Double) {
         let gx = CGFloat(g.dx) / BuddyArt.reach.width, gy = CGFloat(g.dy) / BuddyArt.reach.height
         let rest = CGFloat(p.rest), away = CGFloat(min(1, max(0, p.away))), walk = CGFloat(min(1, p.walk)), held = CGFloat(min(1, p.held))
         // A book, a glass or a borrowed hand are flat and in front: it faces you squarely then.
         let square = 1 - CGFloat(min(1, max(p.book, p.scratch, p.glass, p.bar, abs(p.taken))))
         // Stands a little to one side, goes the way it looks, and turns its back when it sulks.
         figure.eulerAngles = SCNVector3(0.05, (-0.14 + 0.1 * gx) * square * (1 - walk) + 0.75 * walk * (gx < 0 ? -1 : 1) + away * .pi, 0)
-        let nod = 0.24 * rest, roll = CGFloat(p.whirl) * 0.13 * sin(CGFloat(p.roll) * 0.6) + (mood == .curious ? -0.07 : 0) + CGFloat(p.flail) * 0.08
+        let nod = 0.24 * rest + 0.1 * CGFloat(p.book) - 0.16 * CGFloat(p.glass * p.sip), roll = CGFloat(p.whirl) * 0.13 * sin(CGFloat(p.roll) * 0.6) + (mood == .curious ? -0.07 : 0) + CGFloat(p.flail) * 0.08 - 0.13 * CGFloat(p.scratch)
         head.eulerAngles = SCNVector3(-0.2 * gy + nod, (0.34 * gx) * (0.45 + 0.55 * square) - 0.3 * walk * (gx < 0 ? -1 : 1), roll)
         head.position = SCNVector3(0, CGFloat(Self.neck.y) - 7 * rest, 3 * rest)
         for (i, side) in [CGFloat(-1), 1].enumerated() {
             legs[i].eulerAngles = SCNVector3(-side * CGFloat(p.stride) * 0.62 * walk - (0.2 + side * CGFloat(p.kick) * 0.5) * held, 0, 0)
         }
-        let points = who.armPoints(p)
-        for i in 0...1 where points[i] != armShown[i] || arms[i].childNodes.isEmpty && points[i] != nil {
-            armShown[i] = points[i]
-            arms[i].childNodes.forEach { $0.removeFromParentNode() }
-            guard let q = points[i] else { continue }
-            // Forward of the body as it hangs, beside the head as it goes up.
-            let up = Float(min(1, max(0, (140 - q[3].y) / 50)))
-            let z: [Float] = p.bar > 0.02 ? [0, -6, -10, 0] : [4, 10 + 4 * up, 15 + 5 * up, 17 + 6 * up]
-            // Raised, the paws come out beside the cheeks: in front of the face they would hide in its colour.
-            let wide: [Float] = p.bar > 0.02 ? [0, 0, 0, 0] : [0, 0.12, 0.32, 0.42]
-            arms[i].addChildNode(Self.tube(zip(q, zip(z, wide)).map { q, k in let v = Self.on(q, k.0); return V(v.x * (1 + k.1 * up), v.y, v.z) }, (15, 13.5, 14.5), sleeve, 24))
-        }
+        for i in 0...1 { reach(i, who, mood, p, beat) }
+        hold(p, beat)
         // The tail swings the other way, and hangs when it is carried.
         let swing = Float((-gx * 9) * 2).rounded() / 2 + Float(rest) * 0.5 + Float(held) * 100
         if swing != tailShown {
@@ -347,6 +408,86 @@ final class Buddy3D {
             let s = Float(-gx * 9), q = held > 0.5 ? [V(16, -64, -16), V(38, -70, -26), V(50, -84, -24), V(62, -74, -18)]
                 : [V(16, -62, -16), V(62 + s * 0.3, -66, -28), V(86 + s, -34, -24), V(68 + s * 1.3, -2 - 16 * Float(rest), -18)]
             tail.addChildNode(Self.tube(q, (15, 14, 12), ringed, 34))
+        }
+    }
+
+    // MARK: Arms
+
+    /// Upper arm and forearm together. Reaching further, it stretches a little, as cartoons do.
+    private static let armLength: Float = 44
+    private static func shoulder(_ side: Float, _ up: Float) -> V { V(side * 26, -34 + 4 * up, 5) }
+    private static func mix(_ a: V, _ b: V, _ k: Float) -> V { a + (b - a) * k }
+
+    /// Where a hand goes and which way its elbow points, for this moment of the mood.
+    private func reach(_ i: Int, _ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ beat: Double) {
+        let side: Float = i == 0 ? -1 : 1, t = Float(beat)
+        let gone = p.taken == Double(side)
+        arms[i].isHidden = gone; paws[i].isHidden = gone
+        if gone { return }
+        if p.bar > 0.02 {
+            let h = who.barHand(p), to = Self.on(CGPoint(x: 100 + CGFloat(side) * (h.x - 100), y: h.y), -4)
+            return bend(i, to, elbow: V(side, 0, -0.3), up: 1)
+        }
+        let walk = Float(min(1, p.walk)), held = Float(min(1, p.held))
+        // Up and down is a turn about the shoulder, so the hand goes round in an arc.
+        var k = Float(p.arms) + side * Float(p.flail) * (1 - walk), sweep: Float = 0, wave: Float = 0
+        if mood == .talking, beat > 0 { k += 0.17 * sin(t * 3.1 + side * 0.9) + 0.07 * sin(t * 5.3 + side); sweep = 0.35 + 0.3 * sin(t * 2.3 - side) }   // talks with its hands
+        if mood == .happy, beat > 0, side > 0 { wave = sin(t * 2 * .pi * 2.1) * min(1, t * 5) * min(1, max(0, (Float(Beat.wave) - t) * 2.5)) }
+        if mood == .giggling, beat > 0 { k += 0.09 * sin(t * 19 + side) }
+        if mood == .eating { k = 0.35; sweep = 1.0 }   // both hands before its mouth
+        k = min(1, max(0, k))
+        let s = Self.shoulder(side, k), angle = (-60 + 98 * k + 13 * wave) * .pi / 180, far = 35 + 13 * k
+        var h = V(side * cos(angle) * far, sin(angle) * far, 7 + 15 * k), pole = simd_normalize(Self.mix(V(side * 0.5, -0.1, -0.85), V(side * 0.55, -0.85, 0.1), k))
+        // Forward and back: with each step, against the leg on the same side; kicking about while it is carried.
+        let swing = sweep - walk * side * Float(p.stride) * 0.75 + held * side * Float(p.kick) * 0.35, c = cos(swing), n = sin(swing)
+        if walk > 0 || held > 0 || sweep != 0 { h = V(h.x, h.y * c, h.z + abs(h.y) * n) }
+        if mood == .eating { h.x *= 0.55; h.z += 22 }
+        h += s
+        // Something in the hands.
+        let book = Float(min(1, p.book)), scratch = side > 0 ? Float(min(1, p.scratch)) : 0, sip = side > 0 ? Float(min(1, p.glass)) : 0
+        if book > 0.02 { h = Self.mix(h, V(side * 40, -58, 41), book); pole = simd_normalize(Self.mix(pole, V(side * 0.8, -0.5, 0), book)) }
+        if scratch > 0.02 {
+            // The head leans into the paw, which rubs: across at the temple, up and down at the ear.
+            let rub = sin(t * 2 * .pi * 2.5), ear = Float(p.ear)
+            let spot = Self.mix(V(52 + rub * 4, 10 + rub * 1.5, 36), V(63, 3 + rub * 5, 24), ear)
+            h = Self.mix(h, spot, scratch); pole = simd_normalize(Self.mix(pole, V(0.9, -0.5, 0.1), scratch))
+        }
+        if sip > 0.02 { h = Self.mix(h, Self.cup(Float(p.sip)) + V(10, -5, -2), sip); pole = simd_normalize(Self.mix(pole, V(0.8, -0.7, 0), sip)) }
+        bend(i, h, elbow: pole, up: k)
+    }
+
+    /// Bends the arm at the elbow so that the paw is at `hand`.
+    private func bend(_ i: Int, _ hand: V, elbow pole: V, up: Float = 0) {
+        let side: Float = i == 0 ? -1 : 1, s = Self.shoulder(side, up), d = simd_length(hand - s), way = (hand - s) / max(d, 0.01)
+        let half = max(Self.armLength, d * 1.03) / 2, out = simd_normalize(pole - way * simd_dot(pole, way))
+        let e = s + way * (d / 2) + out * sqrt(max(0, half * half - d * d / 4))
+        let shown = [s, e, hand]
+        if armShown[i] == shown { return }
+        armShown[i] = shown
+        // A curve through shoulder, elbow and wrist, with the bend close to the elbow.
+        let knee = (e - (s + hand) * 0.125) / 0.75
+        arms[i].childNodes.forEach { $0.removeFromParentNode() }
+        arms[i].addChildNode(Self.tube([s, Self.mix(knee, s, 0.12), Self.mix(knee, hand, 0.12), hand], (17, 13.5, 11.5), sleeve, 28))
+        let y = -simd_normalize(hand - e), ahead = V(0, 0.35, 1), z = simd_normalize(ahead - y * simd_dot(ahead, y)), x = simd_cross(y, z)
+        paws[i].simdPosition = hand; paws[i].simdOrientation = simd_quatf(simd_float3x3(x, y, z))
+    }
+
+    /// The middle of the glass: beside the mouth, and up to it with each sip.
+    private static func cup(_ sip: Float) -> V { V(25 - 8 * sip, -19 + 7 * sip, 60) }
+
+    private func hold(_ p: FaceParams, _ beat: Double) {
+        let b = CGFloat(min(1, max(0, p.book))), g = CGFloat(min(1, max(0, p.glass)))
+        book.isHidden = b < 0.02; glass.isHidden = g < 0.02
+        if b >= 0.02 {
+            book.position = SCNVector3(0, -57 - 14 * (1 - b), 47); book.eulerAngles.x = -0.2
+            book.scale = SCNVector3(b, b, b)
+            let turn = CGFloat(beat.truncatingRemainder(dividingBy: 1))
+            leaf.isHidden = turn < 0.01
+            leaf.eulerAngles.y = 0.3 + turn * (.pi - 0.6)
+        }
+        if g >= 0.02 {
+            glass.simdPosition = Self.cup(Float(p.sip)); glass.eulerAngles = SCNVector3(0, 0, 0.16 + 0.95 * CGFloat(p.sip))
+            glass.scale = SCNVector3(g, g, g)
         }
     }
 }

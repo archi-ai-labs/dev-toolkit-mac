@@ -67,6 +67,9 @@ do {   // The solid cat: seen from the front it has a face, from behind it does 
     check(Buddy3D.shared != nil && !dark(.bored).isEmpty && dark(.sulking).isEmpty, "mèo 3D: quay lưng thì không thấy mặt")
     let left = dark(.bored, CGVector(dx: -7.5, dy: 0)), right = dark(.bored, CGVector(dx: 7.5, dy: 0))
     check((right.first ?? 0) - (left.first ?? 0) > 15, "mèo 3D: đầu quay theo con trỏ")
+    func image(_ mood: Mood, _ beat: Double) -> Data { BuddyArt.portrait(look, mood, beat: beat)!.dataProvider!.data! as Data }
+    check(image(.happy, 0) != image(.happy, 0.3) && image(.talking, 0.5) != image(.talking, 0.6) && image(.happy, 0) == image(.happy, Beat.wave), "mèo 3D: vẫy tay rồi thôi, tay cử động khi nói")
+    check(Beat.smooth(.happy, 9) == Beat.wave && Beat.smooth(.bored, 9) == 0, "mèo 3D: vẫy xong thì đứng yên, khỏi vẽ lại")
 }
 check(BuddyPen.turned(0x123456, by: 0) == 0x123456 && BuddyPen.turned(0xFFFFFF, by: 90) == 0xFFFFFF, "xoay màu giữ nguyên màu gốc và màu trắng")
 var blinker = Blinker(now: 0, random: { $0.lowerBound == 0 ? 1 : 3 }), shut = 0.0, at3 = 0.0
