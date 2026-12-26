@@ -11,11 +11,33 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- **AI port: the official Anthropic SDK works through it.** `/v1/messages` (streaming or not) and
+  `/v1/messages/count_tokens` pass through unchanged but for the key and the model name. Errors of the port itself come
+  in Anthropic's shape there.
+- AI port: `/v1/embeddings` for OpenAI-style sources.
+- AI port: Claude through `/v1/chat/completions` takes tools, tool results, images, `max_completion_tokens`, `stop` and
+  `reasoning_effort`.
+- AI port: `retry-after`, rate limit headers and request ids of every source reach the caller.
 - AI overview: each quota bar has a red line where its cycle is now, as in the menu bar.
 - **AI port: oMLX beside Ollama.** Call a model as `omlx/<name>`. The port is read from `~/.omlx/settings.json`, else
   `8000`; an address in `ai.json` wins. `local/<name>` still means Ollama.
 - `GET /api/ai/live` names the models that cannot chat (`silent`), so the page does not offer them.
 - `GET /api/badge`: `quota.week.projected`, the percent of the week used at the reset at the current pace.
+
+### Changed
+
+- AI port: a source may take as long as it needs, as long as it is not silent: 10 minutes in a stream, 60 for an answer
+  in one piece. It used to be cut after 2 or 3 minutes in all.
+- AI port: requests up to 128 MiB, from 1 MB. Larger ones get a 413 the caller can read.
+- AI port: a field Claude cannot honour through `/v1/chat/completions`, such as a `temperature` other than 1, is a 400
+  that names it. It used to be dropped without a word.
+
+### Fixed
+
+- AI port: a Claude stream that fails or is cut off no longer looks complete. The last chunk carries the error, without
+  `[DONE]`, and `finish_reason` is the real one, such as `length`.
+- AI port: when the caller disconnects before the first word, the source is stopped too.
+- The server gives the memory of large requests back to the system.
 
 ## [1.3.0] — 2026-09-20
 

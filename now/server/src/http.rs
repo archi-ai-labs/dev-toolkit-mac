@@ -2,6 +2,8 @@
 //! Bodies are never parsed here; a proxied request's body is streamed through as bytes.
 
 use std::io::{self, Read, Write};
+use std::net::{Shutdown, TcpStream};
+use std::time::{Duration, Instant};
 
 /// Longest request head accepted. Node's default is 16 KB; the dashboard sends far less.
 pub const MAX_HEAD: usize = 16 * 1024;
@@ -99,22 +101,23 @@ pub enum BodyError {
 
 /// The request body: by Content-Length or chunked, at most `limit` bytes. Answers `Expect: 100-continue` first.
 pub fn read_body(stream: &mut (impl Read + Write), head: &Head, early: &[u8], limit: usize) -> Result<Vec<u8>, BodyError> {
+    let chunked = head.header("transfer-encoding").is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
+    let len: usize = head.header("content-length").and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+    if !chunked && len > limit {
+        return Err(BodyError::TooLarge); // before the 100: a caller that waits for it never sends the body
+    }
     if head.header("expect").is_some_and(|e| e.eq_ignore_ascii_case("100-continue")) {
         stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n").map_err(BodyError::Io)?;
     }
-    let chunked = head.header("transfer-encoding").is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
     let mut buf = early.to_vec();
-    let mut chunk = [0u8; 16 * 1024];
+    let mut chunk = [0u8; 64 * 1024];
     let mut more = |buf: &mut Vec<u8>, stream: &mut dyn Read| -> Result<bool, BodyError> {
         let n = stream.read(&mut chunk).map_err(BodyError::Io)?;
         buf.extend_from_slice(&chunk[..n]);
         Ok(n > 0)
     };
     if !chunked {
-        let len: usize = head.header("content-length").and_then(|v| v.trim().parse().ok()).unwrap_or(0);
-        if len > limit {
-            return Err(BodyError::TooLarge);
-        }
+        buf.reserve_exact(len.saturating_sub(buf.len()));
         while buf.len() < len {
             if !more(&mut buf, stream)? {
                 return Err(BodyError::Io(io::ErrorKind::UnexpectedEof.into()));
@@ -151,7 +154,21 @@ pub fn read_body(stream: &mut (impl Read + Write), head: &Head, early: &[u8], li
         }
         out.extend_from_slice(&buf[pos..pos + size]);
         pos += size + 2;
+        if pos > 256 * 1024 {
+            buf.drain(..pos); // what was copied out is not kept twice
+            pos = 0;
+        }
     }
+}
+
+/// After an answer that did not wait for the whole request: closing now would reset the connection, and most callers
+/// would see only that. So the rest is read and thrown away until the caller has seen the answer and closed.
+pub fn linger(stream: &mut TcpStream) {
+    let _ = stream.shutdown(Shutdown::Write);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let until = Instant::now() + Duration::from_secs(30);
+    let mut chunk = [0u8; 64 * 1024];
+    while Instant::now() < until && matches!(stream.read(&mut chunk), Ok(n) if n > 0) {}
 }
 
 /// A response sent as it is made: head first, then chunks, then the end.
@@ -160,18 +177,25 @@ pub struct Chunked<'a, W: Write> {
 }
 
 impl<'a, W: Write> Chunked<'a, W> {
-    pub fn start(out: &'a mut W, status: u16, content_type: &str) -> io::Result<Self> {
-        write!(out, "HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\nCache-Control: no-cache\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n", reason(status))?;
+    pub fn start(out: &'a mut W, status: u16, content_type: &str, extra: &[(String, String)]) -> io::Result<Self> {
+        let mut head = format!("HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\n", reason(status));
+        for (k, v) in extra {
+            head.push_str(&format!("{k}: {v}\r\n"));
+        }
+        head.push_str("Cache-Control: no-cache\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n");
+        out.write_all(head.as_bytes())?;
         out.flush()?;
         Ok(Chunked { out })
     }
+    /// One write per chunk: several small ones would wait for each other in the network stack.
     pub fn send(&mut self, data: &[u8]) -> io::Result<()> {
         if data.is_empty() {
             return Ok(());
         }
-        write!(self.out, "{:x}\r\n", data.len())?;
-        self.out.write_all(data)?;
-        self.out.write_all(b"\r\n")?;
+        let mut chunk = format!("{:x}\r\n", data.len()).into_bytes();
+        chunk.extend_from_slice(data);
+        chunk.extend_from_slice(b"\r\n");
+        self.out.write_all(&chunk)?;
         self.out.flush()
     }
     pub fn finish(self) -> io::Result<()> {
@@ -284,6 +308,16 @@ mod tests {
         let c = parse_head(b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked").unwrap();
         let mut s = std::io::Cursor::new(b"3\r\nlo!\r\n0\r\n\r\n".to_vec());
         assert_eq!(read_body(&mut s, &c, b"2;x=1\r\nhe\r\n", 100).ok().unwrap(), b"helo!");
+        let mut s = std::io::Cursor::new(format!("{0:x}\r\n{1}\r\n", 200_000, "x".repeat(200_000)).repeat(3).into_bytes());
+        s.get_mut().extend_from_slice(b"0\r\n\r\n");
+        assert_eq!(read_body(&mut s, &c, b"", 600_000).ok().unwrap().len(), 600_000);
+        s.set_position(0);
+        assert!(matches!(read_body(&mut s, &c, b"", 599_999), Err(BodyError::TooLarge)));
+        // Too large and still waiting to be told to send: it is not told to.
+        let e = parse_head(b"POST / HTTP/1.1\r\nContent-Length: 5\r\nExpect: 100-continue").unwrap();
+        let mut s = std::io::Cursor::new(vec![]);
+        assert!(matches!(read_body(&mut s, &e, b"", 4), Err(BodyError::TooLarge)));
+        assert!(s.get_ref().is_empty());
     }
 
     #[test]

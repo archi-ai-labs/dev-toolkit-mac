@@ -1054,9 +1054,23 @@ struct Portrait: View {
     }
 }
 
-/// Every character and its colours. A click shows on the buddy at once.
+/// Every character and its colours, the flat and the solid ones on a tab each. A click shows on the buddy at once.
 private struct LookPicker: View {
     var now: BuddyLook, pick: (BuddyLook) -> Void, done: () -> Void
+    @State private var solid: Bool
+    init(now: BuddyLook, pick: @escaping (BuddyLook) -> Void, done: @escaping () -> Void) {
+        self.now = now; self.pick = pick; self.done = done
+        _solid = State(initialValue: now.character.solid)
+    }
+    private var shown: [BuddyCharacter] { BuddyCharacter.allCases.filter { $0.solid == solid } }
+
+    private func tab(_ deep: Bool, _ title: String) -> some View {
+        Button { solid = deep } label: {
+            Text(title).font(.system(size: 12, weight: solid == deep ? .semibold : .medium)).foregroundStyle(solid == deep ? Tone.ink : Tone.quiet)
+                .frame(maxWidth: .infinity, minHeight: 28).background(solid == deep ? Tone.pill : .clear, in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(solid == deep ? [.isSelected, .isButton] : .isButton)
+    }
 
     private func tile(_ look: BuddyLook, _ name: String, on: Bool, width: CGFloat) -> some View {
         Button { pick(look) } label: {
@@ -1070,12 +1084,22 @@ private struct LookPicker: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 4) {
-                ForEach(BuddyCharacter.allCases, id: \.self) { c in tile(BuddyLook(character: c), c.name, on: c == now.character, width: 78) }
+            HStack(spacing: 4) { tab(false, "2D"); tab(true, "3D") }.padding(.top, BuddyTheme.now == .compact ? 8 : 0)
+            // Only the characters scroll, when they are too many: the colours and the button below always stay in the window.
+            // It opens at the chosen one, however far down the list.
+            ScrollViewReader { list in
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 4) {
+                        ForEach(shown, id: \.self) { c in tile(BuddyLook(character: c), c.name, on: c == now.character, width: 78) }
+                    }
+                    .padding(1)   // the ring around the chosen one
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .onAppear { list.scrollTo(now.character) }
             }
+            .id(solid)
             Divider().overlay(Tone.line)
             HStack(spacing: 6) { ForEach(BuddyArt.tints, id: \.self) { t in tile(BuddyLook(character: now.character, tint: t), BuddyCatalog.tintName(t), on: t == now.tint, width: 60) } }
-            Spacer(minLength: 0)
             HStack { Spacer(); Choice(L("Done", "Xong"), main: true, action: done) }
         }
         .padding(.horizontal, 16).padding(.bottom, 16)

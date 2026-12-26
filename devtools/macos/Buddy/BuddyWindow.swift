@@ -451,7 +451,7 @@ final class BuddyView: NSView {
         }
         let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion   // no blinking, no gliding between moods
         let blink = shown == .sleepy || calm ? 0 : blinker.amount(now: now)
-        let acting = now - drawnSince, step = calm ? 0 : Beat.at(shown, acting)
+        let acting = now - drawnSince, step = calm ? 0 : look.character.solid ? Beat.smooth(shown, acting) : Beat.at(shown, acting)
         if let right = walking {
             // The bob and the lean follow the clock, not the steps of the drawing, so the body glides.
             let s = calm ? 0 : sin(acting * 2 * .pi * Walking.cadence)

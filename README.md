@@ -15,6 +15,7 @@
 - **Clipboard stack** (⌘⇧V): hold ⌘⇧ and press V to walk back through what you copied, release to paste.
 - **Selection panel** (⌃⇧T T): select text anywhere, then translate it (Apple Translation offline, or Claude Haiku) or decode it.
 - **NOW tab:** your NOW boards, open Claude sessions and quota for Claude, Cursor and Antigravity, served by the local NOW server in [`now/`](now/README.md).
+- **Terminal** (Dev › Terminal): a light native terminal for this Mac and the servers in your `~/.ssh/config`, made for watching heavy logs. Up to 16 screens in a tab, placed by dragging, with typing in all of them at once. Copy files to and from a server by dragging (SFTP, with keys or ssh-agent). Save servers, groups of screens and the commands you use often.
 - **Desktop widget** with CPU and RAM.
 
 ## Install
@@ -138,7 +139,25 @@ launchctl kickstart -k gui/$(id -u)/io.github.archi-ai-labs.now-dash
 
 ## AI port
 
-NOW also answers an OpenAI-style chat API on the same port (`127.0.0.1:4400`). Point another tool's base URL at `http://127.0.0.1:4400/v1`.
+NOW also answers AI calls on the same port (`127.0.0.1:4400`), in two styles:
+
+| Style | Base URL | Paths | Models |
+|---|---|---|---|
+| OpenAI | `http://127.0.0.1:4400/v1` | `/chat/completions`, `/embeddings` | every source; embeddings not on Claude |
+| Anthropic | `http://127.0.0.1:4400` | `/v1/messages`, `/v1/messages/count_tokens` | Claude only |
+
+With an Anthropic SDK, set the base URL and any text as the key: the port puts in its own.
+
+```js
+const client = new Anthropic({ baseURL: 'http://127.0.0.1:4400', apiKey: 'unused' });
+```
+
+- **`/v1/messages` passes everything through** — tools, images, thinking, caching, beta headers. Only the key and the model name change. Prefer it for Claude.
+- **Claude through `/v1/chat/completions` is translated**: text, images, tools, `json_schema` output, `reasoning_effort`, `stop`. What Claude cannot do gets a 400 that names the field, for example a `temperature` other than 1.
+- **A broken answer never looks complete.** If Claude fails or is cut off mid-stream, the last chunk has `finish_reason: "error"` and an `error`, and no `[DONE]` follows. In the source's own format the connection breaks, as it would without the port.
+- **Limits**: a source may be silent for 10 minutes in a stream and 60 minutes for an answer in one piece, however long the whole takes. A request may be 128 MiB. When the caller disconnects, the source is stopped.
+- **No retries in the port.** `retry-after`, rate limit headers and request ids are passed on, so the caller's SDK can decide.
+- **Only listed models are answered.** For another Claude model, add it to `ai.json`. A source's `models` replaces its built-in list, so repeat the ones you keep.
 
 The port answers programs on this Mac and its own pages. Requests from a web page served anywhere else, or that reach it under another host name, get a 403. When a source's address changes, the key held in memory for it is forgotten.
 
@@ -153,7 +172,7 @@ In the popover, AI port is two columns: nodes on the left, the port on the right
 
 ## Floating buddy (experimental)
 
-A small character that floats above your windows. Pick one of twelve characters, its color and the AI that answers (none at all, Claude Code or Antigravity with your own plan, Claude, Groq or OpenRouter with an API key, or a model on this Mac) in **Settings › Experimental**, or in the chat window: click its picture to change the character, and the pill under the text box to change the AI. While it thinks, it looks things up in a book or scratches its head. Its eyes follow the pointer, and you can chat with it. Pick it up and it swings from your hand and kicks. It comes in three sizes: large, medium and small, and its windows in three looks: **Glass** (see-through), **Compact** (dark and dense, keyboard first) and **Companion** (light and warm). Right-click the buddy, or press ⋯ in the chat, for a small panel with every option; arrows, Return and Esc work in it, and in the Compact look you can type to find an option. It is an idea we are trying out: **off by default**, and you switch it on and off in **Settings › Experimental** or in the right-click panel. Switched off, nothing of it runs.
+A small character that floats above your windows. Pick one of thirteen characters (one of them, Cat 3D, is a solid model that turns its head to the pointer), its color and the AI that answers (none at all, Claude Code or Antigravity with your own plan, Claude, Groq or OpenRouter with an API key, or a model on this Mac) in **Settings › Experimental**, or in the chat window: click its picture to change the character, and the pill under the text box to change the AI. While it thinks, it looks things up in a book or scratches its head. Its eyes follow the pointer, and you can chat with it. Pick it up and it swings from your hand and kicks. It comes in three sizes: large, medium and small, and its windows in three looks: **Glass** (see-through), **Compact** (dark and dense, keyboard first) and **Companion** (light and warm). Right-click the buddy, or press ⋯ in the chat, for a small panel with every option; arrows, Return and Esc work in it, and in the Compact look you can type to find an option. It is an idea we are trying out: **off by default**, and you switch it on and off in **Settings › Experimental** or in the right-click panel. Switched off, nothing of it runs.
 
 | Part | What it needs | What leaves your Mac |
 |---|---|---|

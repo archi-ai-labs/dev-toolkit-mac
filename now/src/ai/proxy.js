@@ -1,11 +1,21 @@
 import { PORT } from '../config.js';
-import { forwardAnthropic, toAnthropicBody } from './anthropic.js';
+import { toAnthropicBody } from './anthropic.js';
 import { ANTHROPIC_VERSION, CAPABILITIES, configPath, findModel, loadCatalog, removeNode, saveNode, setPlugged, updateNode } from './catalog.js';
 import { expose, readBody, sendJson } from './http.js';
 import { forgetKey, forgetMoved, keyState, keyValue, rememberKey } from './keys.js';
-import { forwardOpenAI } from './openai.js';
+import { claudeError, plainFetch, relay } from './relay.js';
+import { renameModel } from './sse.js';
 
-const TIMEOUT_MS = { key: 120_000, local: 180_000 };
+/**
+ * Nguồn được im lâu nhất bao lâu; cả câu trả lời thì không giới hạn. Caller bỏ cuộc sớm hơn thì nó đóng kết nối,
+ * và nguồn dừng theo. `stream`: trước byte đầu (model local lớn đang nạp) và giữa hai mẩu, bằng SDK Anthropic.
+ * `whole`: câu trả lời một cục, viết xong hết mới có gì gửi về; bằng mức chờ dài nhất của SDK Anthropic.
+ */
+const PATIENCE_MS = { stream: 600_000, whole: 3_600_000 };
+/** Bằng giới hạn của chính Claude cho một tin nhắn kèm ảnh (tài liệu: Claude API errors, 128 MB). */
+const AI_BODY_LIMIT = 128 * 1024 * 1024;
+const ASK = ['/v1/chat/completions', '/v1/embeddings', '/v1/messages', '/v1/messages/count_tokens'];
+const isClaudePath = (pathname) => pathname === '/v1/messages' || pathname.startsWith('/v1/messages/');
 
 export function isAiPath(pathname) {
   return pathname === '/v1'
@@ -147,59 +157,67 @@ async function liveAll(ctx) {
   return { port: PORT, providers: await Promise.all(plugged.map((p) => liveCached(p, ctx))) };
 }
 
-async function chat(req, res, ctx) {
-  const raw = await readBody(req);
-  let body;
-  try { body = JSON.parse(raw.toString('utf8') || '{}'); }
-  catch { throw expose(400, 'Body không phải JSON.', 'bad_request'); }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw expose(400, 'Body phải là object.', 'bad_request');
+/**
+ * `/v1/chat/completions`, `/v1/embeddings` và `/v1/messages*` của Claude: tìm nguồn của model, gắn khóa và tên model
+ * của nguồn, rồi chuyển câu trả lời về ngay khi tới. Không tự thử lại: SDK của caller làm việc đó.
+ */
+async function ask(req, res, ctx, url) {
+  const path = url.pathname;
+  const native = isClaudePath(path);
+  const { body, text } = await jsonText(req, ctx.bodyLimit);
   if (typeof body.model !== 'string' || !body.model) throw expose(400, 'Thiếu model.', 'bad_request');
-  const catalog = ctx.load();
-  const found = findModel(catalog, body.model);
+  const found = findModel(ctx.load(), body.model);
   if (!found) throw expose(404, `Không có model "${body.model}". Xem GET /v1/models.`, 'model_not_found');
-  const state = keyState(found.provider, ctx.memory, ctx.env);
-  if (!state.ready) {
-    throw expose(401, `Thiếu khóa cho ${found.provider.id}. Đặt ${found.provider.apiKeyEnv}, hoặc POST /api/ai/keys từ app.`, 'missing_key');
+  const { provider } = found;
+  const claude = provider.adapter === 'anthropic';
+  if (native && !claude) {
+    throw expose(400, `Model "${body.model}" thuộc nguồn ${provider.id}, không phải Claude. Gọi nó qua POST /v1/chat/completions.`, 'bad_request');
   }
-  const timeoutMs = ctx.timeoutMs[found.provider.mode] ?? TIMEOUT_MS.key;
-  const apiKey = keyValue(found.provider, ctx.memory, ctx.env);
-  if (found.provider.adapter === 'anthropic') {
-    const converted = toAnthropicBody(body, found.upstream);
-    if (converted.error) throw expose(400, converted.error, 'bad_request');
-    await forwardAnthropic(res, {
-      url: `${found.provider.baseUrl}/v1/messages`,
-      body: converted.body,
-      apiKey,
-      apiVersion: found.provider.apiVersion || ANTHROPIC_VERSION,
-      timeoutMs,
-      publicModel: found.publicId,
-      fetchImpl: ctx.fetchImpl,
-      includeUsage: body.stream_options?.include_usage === true,
-    });
+  if (claude && path === '/v1/embeddings') throw expose(400, `Nguồn ${provider.id} không có embeddings.`, 'bad_request');
+  const state = keyState(provider, ctx.memory, ctx.env);
+  if (!state.ready) {
+    throw expose(401, `Thiếu khóa cho ${provider.id}. Đặt ${provider.apiKeyEnv}, hoặc POST /api/ai/keys từ app.`, 'missing_key');
+  }
+  const apiKey = keyValue(provider, ctx.memory, ctx.env);
+  const stream = body.stream === true;
+  const to = { stream, silenceMs: ctx.patience[stream ? 'stream' : 'whole'], claude, native, fetchImpl: ctx.askImpl };
+  // Chỉ những header này đi ra. Authorization hay x-api-key của caller ở lại đây.
+  const headers = { 'content-type': 'application/json' };
+  if (!claude) {
+    if (provider.id === 'openrouter') headers['x-title'] = 'Dev Buddy';
+    if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+    await relay(res, { ...to, url: `${provider.baseUrl}${path.slice('/v1'.length)}`, headers, body: renameModel(text, found.upstream) });
     return;
   }
-  const extraHeaders = found.provider.id === 'openrouter' ? { 'x-title': 'Dev Buddy' } : {};
-  await forwardOpenAI(res, {
-    url: `${found.provider.baseUrl}/chat/completions`,
-    body: { ...body, model: found.upstream },
-    apiKey,
-    timeoutMs,
-    extraHeaders,
-    fetchImpl: ctx.fetchImpl,
-  });
+  headers['x-api-key'] = apiKey ?? '';
+  headers['anthropic-version'] = (native && req.headers['anthropic-version']) || provider.apiVersion || ANTHROPIC_VERSION;
+  if (native) {
+    if (req.headers['anthropic-beta']) headers['anthropic-beta'] = req.headers['anthropic-beta'];
+    const beta = url.searchParams.get('beta') === 'true' ? '?beta=true' : ''; // `client.beta` của SDK thêm chỗ này
+    await relay(res, { ...to, url: `${provider.baseUrl}${path}${beta}`, headers, body: renameModel(text, found.upstream) });
+    return;
+  }
+  const converted = toAnthropicBody(body, found.upstream);
+  if (converted.error) throw expose(400, converted.error, 'bad_request');
+  const translate = { model: found.publicId, counting: body.stream_options?.include_usage === true };
+  await relay(res, { ...to, url: `${provider.baseUrl}/v1/messages`, headers, body: JSON.stringify(converted.body), translate });
 }
 
 function catalogFile(ctx) {
   return typeof ctx.file === 'function' ? ctx.file() : ctx.file;
 }
 
-async function jsonObject(req) {
-  const raw = await readBody(req);
+async function jsonText(req, limit) {
+  const text = (await readBody(req, limit)).toString('utf8') || '{}';
   let body;
-  try { body = JSON.parse(raw.toString('utf8') || '{}'); }
+  try { body = JSON.parse(text); }
   catch { throw expose(400, 'Body không phải JSON.', 'bad_request'); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw expose(400, 'Body phải là object.', 'bad_request');
-  return body;
+  return { body, text };
+}
+
+async function jsonObject(req) {
+  return (await jsonText(req)).body;
 }
 
 async function postNode(req, res, ctx) {
@@ -254,14 +272,15 @@ export function createHandler({
   load = loadCatalog,
   memory = new Map(),
   env = process.env,
-  fetchImpl = globalThis.fetch,
-  timeoutMs = TIMEOUT_MS,
+  fetchImpl = undefined,
+  patience = PATIENCE_MS,
+  bodyLimit = AI_BODY_LIMIT,
   file = configPath,
   liveMs = LIVE_MS,
   liveTtl = LIVE_TTL_MS,
   now = Date.now,
 } = {}) {
-  const ctx = { load, memory, env, fetchImpl, timeoutMs, file, liveMs, liveTtl, now, liveCache: new Map(), livePending: new Map() };
+  const ctx = { load, memory, env, fetchImpl: fetchImpl ?? globalThis.fetch, askImpl: fetchImpl ?? plainFetch, patience, bodyLimit, file, liveMs, liveTtl, now, liveCache: new Map(), livePending: new Map() };
 
   return async function handleAi(req, res, url) {
     if (!url || !isAiPath(url.pathname)) return false;
@@ -275,9 +294,9 @@ export function createHandler({
         sendJson(res, 200, modelsOf(ctx.load(), capability));
         return true;
       }
-      if (url.pathname === '/v1/chat/completions') {
+      if (ASK.includes(url.pathname)) {
         if (req.method !== 'POST') throw expose(405, 'POST.', 'method_not_allowed');
-        await chat(req, res, ctx);
+        await ask(req, res, ctx, url);
         return true;
       }
       if (url.pathname === '/api/ai') {
@@ -336,7 +355,7 @@ export function createHandler({
       const status = err.expose ? err.status || 500 : 500;
       const message = err.expose ? err.message : 'Cổng AI gặp lỗi nội bộ.';
       console.error('[now-dash] cổng AI', req.method, url.pathname, status, err.expose ? message : err.message);
-      sendJson(res, status, { error: { message, type: err.type || 'proxy_error' } });
+      sendJson(res, status, isClaudePath(url.pathname) ? claudeError(status, message) : { error: { message, type: err.type || 'proxy_error' } });
       return true;
     }
   };

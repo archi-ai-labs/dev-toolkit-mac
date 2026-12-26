@@ -10,32 +10,24 @@ export function sendJson(res, code, body) {
 
 export function readBody(req, limit = 1_000_000) {
   return new Promise((resolve, reject) => {
-    const chunks = [];
+    let chunks = [];
     let size = 0;
-    let settled = false;
-    const fail = (err) => {
-      if (settled) return;
-      settled = true;
-      reject(err);
+    let late = null;
+    const refuse = () => {
+      clearTimeout(late);
+      reject(expose(413, `Nội dung yêu cầu quá lớn, tối đa ${Math.floor(limit / 1_000_000)} MB.`));
     };
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > limit) {
-        const err = new Error('Nội dung yêu cầu quá lớn.');
-        err.status = 413;
-        err.expose = true;
-        fail(err);
-        req.destroy();
-        return;
+      if (size <= limit) chunks.push(chunk);
+      else if (!late) {
+        // Trả lời ngay thì caller còn đang gửi sẽ chỉ thấy đứt kết nối: đọc bỏ phần còn lại trước, lâu nhất 30 giây.
+        chunks = [];
+        late = setTimeout(refuse, 30_000);
       }
-      chunks.push(chunk);
     });
-    req.on('end', () => {
-      if (settled) return;
-      settled = true;
-      resolve(Buffer.concat(chunks));
-    });
-    req.on('error', fail);
+    req.on('end', () => (size <= limit ? resolve(Buffer.concat(chunks)) : refuse()));
+    req.on('error', (err) => { clearTimeout(late); reject(err); });
   });
 }
 

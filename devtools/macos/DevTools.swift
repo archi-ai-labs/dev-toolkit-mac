@@ -268,10 +268,12 @@ final class LangBridge: NSObject, WKScriptMessageHandler {
 final class SysBridge: NSObject, WKScriptMessageHandler {
     var onOpen: () -> Void = {}
     var onPublicIP: () -> Void = {}
+    var onTerminal: () -> Void = {}
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         switch m.body as? String {
         case "activityMonitor": onOpen()
         case "publicIP": onPublicIP()
+        case "terminal": onTerminal()
         default: break
         }
     }
@@ -424,6 +426,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         ucc.addScriptMessageHandler(prefsBridge, contentWorld: .page, name: "prefs")
         sys.onOpen = { [weak self] in self?.closePopover(reason: "activityMonitor"); self?.openActivityMonitor() }
         sys.onPublicIP = { [weak self] in self?.lookUpPublicIP() }
+        sys.onTerminal = { [weak self] in self?.closePopover(reason: "terminal"); TermWindow.open() }
         ucc.add(sys, name: "sys")
         ucc.addScriptMessageHandler(nowBridge, contentWorld: .page, name: "now")
         ucc.addScriptMessageHandler(habitViewBridge, contentWorld: .page, name: "habitview")
@@ -526,6 +529,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         PopupRoom.shared.onChange = { [weak self] up in self?.popover.behavior = up ? .applicationDefined : .transient }
         PopupRoom.shared.start()
         FormSheet.theme = { AppSettings.load().theme }
+        TermWindow.theme = { AppSettings.load().theme }
 
         // The panel holds the main page plus, above it, the NOW view (shown only on the NOW tab).
         if wantsGlass { popover = GlassPopover() }
@@ -561,7 +565,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         clipController.start()
         // The Clip tab repaints itself when a new clip arrives; picking a clip closes the panel and hands focus back for the paste.
         clipController.onChange = { [weak self] in self?.web.evaluateJavaScript("window.clipLoad && clipLoad()") }
-        clipController.onPickFromPage = { [weak self] in self?.closePopover(reason: "pick"); NSApp.hide(nil) }
+        clipController.onPickFromPage = { [weak self] in
+            self?.closePopover(reason: "pick")
+            if self?.openedOverTerminal == true { TermWindow.open() } else { NSApp.hide(nil) }   // the paste goes where the person was
+        }
         // ⌃⇧T panel › Open in Dev Buddy: open the panel on the tool that fits, with the value filled in.
         clipController.onOpenTool = { [weak self] tool, value in self?.openTool(tool, value) }
         startStats()
@@ -596,7 +603,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         s.resume(); termSource = s
     }
 
-    func applicationWillTerminate(_ n: Notification) { buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush() }
+    func applicationWillTerminate(_ n: Notification) { TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush() }
 
     // MARK: Language
 
@@ -661,6 +668,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.reload()   // the hash keeps the open tab
         if let v = nowWeb, !v.isHidden { v.reload() }
         habitTab.relang()
+        TermWindow.restyle()
         refreshNowBadge()   // the tooltip and the AI header text come from NOW in the asked language
     }
 
@@ -1031,6 +1039,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard AppSettings.load().theme != dressedFor else { return }
         installPageScripts()   // a page loaded later starts in the new theme
         installNowScripts(force: true)
+        TermWindow.restyle()
         guard let vc = popover.contentViewController else { return }
         if wantsGlass != (popover is GlassPopover) {
             let old = popover, shown = old.isShown
@@ -1433,8 +1442,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
-    // Launching the app again (Dock, Spotlight) opens the panel.
-    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { show(via: "reopen", home: true); return false }
+    // Launching the app again (Dock, Spotlight) opens the panel. While a terminal is open the Dock icon is there for it.
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool {
+        if TermWindow.isOpen { TermWindow.open(); return false }
+        show(via: "reopen", home: true); return false
+    }
 
     @objc func clicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
@@ -1495,6 +1507,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     /// `home`: the user opened the panel themself (icon, shortcut, Dock, Open in the menu), so it starts on the Overview
     /// they set up. Everything that opens it for a page (a link, a notification, the buddy) leaves it off.
+    private var openedOverTerminal = false
     func show(via: String = "other", home: Bool = false) {
         panelSleep?.cancel()
         if web.asleep {   // didFinish shows it once the page is there
@@ -1504,6 +1517,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             return loadPanel()
         }
         if !popover.isShown {
+            openedOverTerminal = NSApp.isActive && TermWindow.isFront
             popoverOpenedAt = UsageClock.now()
             popoverVia = via
             popoverTabs = []
