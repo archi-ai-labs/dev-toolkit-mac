@@ -16,12 +16,17 @@ struct TermLaunch: Equatable {
     /// `ssh <host>`, by way of a login shell that is gone at once: it knows the PATH a ProxyCommand may need, which an app
     /// opened from the Finder does not. nil when the name could be read as anything but a name.
     static func server(_ host: String, ssh: String = "/usr/bin/ssh") -> TermLaunch? {
-        guard SSHHosts.isPlain(host), !ssh.contains("'") else { return nil }
+        SSHHosts.isPlain(host) ? server(["--", host], ssh: ssh) : nil
+    }
+    /// The same for a server saved in the app.
+    static func server(_ s: TermServer, ssh: String = "/usr/bin/ssh") -> TermLaunch? { s.arguments.map { server($0, ssh: ssh) } }
+
+    private static func server(_ words: [String], ssh: String) -> TermLaunch {
         let path = loginShell, name = (path as NSString).lastPathComponent
         guard ["zsh", "bash", "fish", "sh"].contains(name) else {
-            return TermLaunch(path: ssh, arguments: ["ssh", "--", host], environment: environment())
+            return TermLaunch(path: ssh, arguments: ["ssh"] + words, environment: environment())
         }
-        return TermLaunch(path: path, arguments: [name, "-l", "-c", "exec '\(ssh)' -- '\(host)'"], environment: environment())
+        return TermLaunch(path: path, arguments: [name, "-l", "-c", "exec " + ([ssh] + words).map(LogCommand.quote).joined(separator: " ")], environment: environment())
     }
 
     static var loginShell: String {

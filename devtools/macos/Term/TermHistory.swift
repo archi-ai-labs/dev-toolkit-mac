@@ -32,7 +32,7 @@ final class TermHistory {
     /// A line longer than this is kept as several, glued together again when copied.
     static let longest = 16 * 1024
 
-    let limit: Int, bytesLimit: Int
+    private(set) var limit: Int, bytesLimit: Int
     private(set) var cols: Int
     private let marks: TermMarks
 
@@ -41,6 +41,7 @@ final class TermHistory {
     private(set) var count = 0
     private var pages: [Page] = [], firstPage = 0
     private var spare: Page?
+    /// Text, colours and the list of lines.
     private(set) var bytes = 0
     private(set) var firstRow = 0
     /// Lines that had to go, because of either limit.
@@ -123,7 +124,7 @@ final class TermHistory {
         let new = Line(page: firstPage + pages.count - 1, at: Int32(page.used), bytes: Int32(openText.count), runs: Int32(openRuns.count),
                        cells: Int32(openCells), ascii: openAscii, narrow: openNarrow, glued: glued, endRow: closedEnd + openRows)
         page.used += need
-        bytes += need
+        bytes += need + MemoryLayout<Line>.stride
         if count == limit { dropFirst() }
         if count == lines.count { grow() }
         let at = head + count
@@ -164,7 +165,16 @@ final class TermHistory {
             if p.size == Self.pageSize { p.used = 0; spare = p }
         }
     }
-    private static func room(_ l: Line) -> Int { (Int(l.bytes) + 3) & ~3 + Int(l.runs) * MemoryLayout<Run>.stride }
+    private static func room(_ l: Line) -> Int { (Int(l.bytes) + 3) & ~3 + Int(l.runs) * MemoryLayout<Run>.stride + MemoryLayout<Line>.stride }
+
+    /// Other limits from now on. With lower ones the oldest lines go at once.
+    func setLimits(lines: Int, bytes most: Int) {
+        limit = max(1, lines); bytesLimit = max(Self.pageSize, most)
+        let before = count
+        while count > limit || (bytes > bytesLimit && count > 1) { dropFirst() }
+        guard count < before else { return }
+        self.lines = (0..<count).map(line); head = 0   // the list gives its room back too
+    }
 
     func clear() {
         firstRow = endRow
@@ -217,6 +227,7 @@ final class TermHistory {
 
     private func rows(of l: Line, _ base: UnsafeMutableRawPointer) -> Int {
         if l.narrow { return max(1, (Int(l.cells) + cols - 1) / cols) }
+        if l.cells <= cols { return 1 }
         var last = 0
         walk(l, base) { _, row, _ in last = row; return true }
         return last + 1

@@ -75,6 +75,9 @@ let fake = NSTemporaryDirectory() + "fake-ssh-\(getpid())"
 try! "#!/bin/sh\necho \"args: $*\"; tty\n".write(toFile: fake, atomically: true, encoding: .utf8); chmod(fake, 0o755)
 s = TermSession(.server("demo-web"), TermLaunch.server("demo-web", ssh: fake)!); s.start()
 check(until(10) { s.ended != nil } && s.all.contains("args: -- demo-web") && s.all.contains("/dev/ttys"), "ssh: \(s.all)")
+let own = TermServer(name: "Demo", address: "demo.example", user: "me", port: "2222", key: "/tmp/a key")
+s = TermSession(.saved(own), TermLaunch.server(own, ssh: fake)!); s.start()
+check(until(10) { s.ended != nil } && s.all.contains("args: -p 2222 -i /tmp/a key -o IdentitiesOnly=yes -- me@demo.example"), "a saved server: \(s.all)")
 try? FileManager.default.removeItem(atPath: fake)
 
 // Full-screen programs that come with macOS: they start, draw, and give the screen back.
@@ -90,7 +93,11 @@ for (a, s) in open { check(until(8) { s.all.contains(a.then) }, "\(a.command) af
 _ = until(0.4) { false }
 for (a, s) in open { s.send(String(a.quit.prefix(1))) }
 _ = until(1.2) { false }
-for (a, s) in open { s.send(String(a.quit.dropFirst())) }
+// Said again each second: a busy Mac may be slow to read the first one.
+for _ in 0..<8 where open.contains(where: { $0.1.ended == nil }) {
+    for (a, s) in open where s.ended == nil { s.send(String(a.quit.dropFirst())) }
+    _ = until(1) { open.allSatisfy { $0.1.ended != nil } }
+}
 for (a, s) in open { check(until(5) { s.ended != nil } && s.all.contains("after") && !s.with { $0.isAlternate }, "\(a.command) gives the screen back: \(s.all.suffix(200))"); s.close() }
 try? FileManager.default.removeItem(atPath: sample)
 

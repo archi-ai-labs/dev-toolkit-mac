@@ -5,8 +5,15 @@ import Synchronization
 /// One tab: a program, and the terminal it writes to. Bytes are read and worked on away from the main thread, in pieces; the
 /// window takes a copy of the rows it shows when it is about to draw, so the two share the lock for well under a millisecond.
 final class TermSession {
-    enum Kind: Equatable { case local, server(String) }
-    let kind: Kind
+    /// This Mac, a name of ~/.ssh/config, or a server saved here.
+    enum Kind: Equatable {
+        case local, server(String), saved(TermServer)
+        /// What tells one place from another; a saved server stays the same one when it is edited.
+        var id: String { switch self { case .local: ""; case .server(let h): "config:" + h; case .saved(let s): "saved:" + s.id } }
+        /// The server's name; nil for this Mac.
+        var server: String? { switch self { case .local: nil; case .server(let h): h; case .saved(let s): s.name } }
+    }
+    private(set) var kind: Kind
     private(set) var launch: TermLaunch
     private(set) var pty: TermPty?
     /// Exit code once the program is gone. Main thread.
@@ -28,10 +35,14 @@ final class TermSession {
     var anchor: Int?
     var selection: TermSelection?
 
-    init(_ kind: Kind, _ launch: TermLaunch, cols: Int = 100, rows: Int = 30, limit: Int = 10_000) {
+    init(_ kind: Kind, _ launch: TermLaunch, cols: Int = 100, rows: Int = 30, keep: TermKeep = TermKeep()) {
         self.kind = kind; self.launch = launch
-        core = TermCore(cols: cols, rows: rows, limit: limit)
+        core = TermCore(cols: cols, rows: rows, limit: keep.lines, bytesLimit: keep.megabytes << 20)
     }
+
+    /// The server was edited: its new name now, its new address at the next start.
+    func become(_ k: Kind, _ l: TermLaunch) { kind = k; launch = l }
+    func keep(_ k: TermKeep) { with { $0.history.setLimits(lines: k.lines, bytes: k.megabytes << 20) } }
 
     /// Starts the program, again after it ended. False when it could not be started.
     @discardableResult
@@ -129,7 +140,7 @@ final class TermSession {
     /// A program other than the shell is in front, or a server's full screen would be lost.
     var busyWith: String? {
         guard let pty else { return nil }
-        if case .server(let host) = kind { return with { $0.isAlternate } ? host : nil }
+        if let host = kind.server { return with { $0.isAlternate } ? host : nil }
         return pty.foreground
     }
 

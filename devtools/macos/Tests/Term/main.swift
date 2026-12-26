@@ -222,5 +222,70 @@ check(LogCommand(source: .file, name: "~/logs/a b.log").text == "tail -n 200 -F 
 check(LogCommand(source: .file, name: "a'; rm -rf / #").text == "tail -n 200 -F 'a'\\''; rm -rf / #'", "quoted")
 check(LogCommand(source: .docker, name: "a\nb").text == nil && LogCommand(source: .docker, name: "--help").text == nil && LogCommand(source: .docker, name: " ").text == nil, "refused")
 
+// Servers saved in the app: only words that belong on ssh's command line get there.
+var own = TermServer(name: "Shop", address: "203.0.113.10", user: "deploy", port: "2222", key: "~/.ssh/shop key")
+check(own.arguments == ["-p", "2222", "-i", NSHomeDirectory() + "/.ssh/shop key", "-o", "IdentitiesOnly=yes", "--", "deploy@203.0.113.10"], "ssh's words: \(own.arguments ?? [])")
+check(TermLaunch.server(own)?.arguments.last?.hasSuffix("'IdentitiesOnly=yes' '--' 'deploy@203.0.113.10'") == true, "quoted for the shell")
+check(TermServer(name: "a", address: "web").arguments == ["--", "web"], "the least there is")
+check(TermServer(name: " a ", address: " root@web ").tidied.arguments == ["--", "root@web"] && TermServer(name: "a", address: "x@web", user: "me").tidied.problem() == .address, "user in the address")
+check(own.place == "deploy@203.0.113.10:2222" && TermServer(name: "a", address: "2001:db8::1", port: "22").place == "[2001:db8::1]:22", "to read")
+func wrong(_ change: (inout TermServer) -> Void) -> TermServer.Problem? { var s = own; change(&s); return s.problem() }
+for bad in ["-oProxyCommand=id", "a b", "a;b", "$(id)", "a/b", "a'b", "a\nb", "%h", String(repeating: "a", count: 300)] {
+    check(wrong { $0.address = bad } == .address && wrong { $0.user = bad } == .user, "refused: \(bad)")
+}
+for bad in ["0", "65536", "-1", "2 2", "x", "99999999999999999999", "٢"] { check(wrong { $0.port = bad } == .port, "port \(bad)") }
+for bad in ["key", "-i", "~/k%h", "/k$HOME", "/a\nb", "/a\"b", "/a\\b"] { check(wrong { $0.key = bad } == .key, "key \(bad)") }
+check(wrong { $0.name = "" } == .noName && wrong { $0.address = "" } == .noAddress && wrong { $0.name = "a\tb" } == .name, "missing")
+check(own.problem(among: [own]) == nil && own.problem(among: [TermServer(name: "SHOP", address: "x")]) == .taken, "one name each")
+
+check(TermCommand(text: "ls").problem == nil && TermCommand(text: "a\rb").problem == .control && TermCommand(text: "a\u{1b}").problem == .control && TermCommand(text: "a\u{2028}b").problem == .control && TermCommand().problem == .empty, "commands")
+check(TermCommand(text: " docker ps \n").tidied.title == "docker ps", "its own name")
+
+// The file: kept private, put back whole, never overwritten when it cannot be read.
+let fm = FileManager.default, folder = fm.temporaryDirectory.appendingPathComponent("term-store-\(UUID().uuidString)")
+defer { try? fm.removeItem(at: folder) }
+let store = TermStore(folder: folder)
+check(store.servers.isEmpty && !store.isLocked && !fm.fileExists(atPath: folder.path), "nothing is written by looking")
+var cmd = TermCommand(name: "Log", text: "tail -f 'a b'", runs: true)
+do {
+    try store.put(own); try store.put(cmd); own.note = "ghi chú"; try store.put(own); cmd.text = "ls"; try store.put(cmd)
+    let again = TermStore(folder: folder)
+    check(again.servers == [own] && again.commands == [cmd], "saved and read again")
+    let mode = try fm.attributesOfItem(atPath: store.url.path)[.posixPermissions] as? Int
+    check(mode == 0o600, "only for the person")
+    try again.remove(server: own.id); try again.remove(command: cmd.id)
+    check(TermStore(folder: folder).servers.isEmpty && TermStore(folder: folder).commands.isEmpty, "removed")
+    for text in ["{ broken", #"{"version":2,"servers":[],"commands":[]}"#, #"{"version":1,"servers":[{"id":"1","name":"a","address":"-oProxyCommand=id","user":"","port":"","key":"","note":""}],"commands":[]}"#] {
+        try Data(text.utf8).write(to: store.url)
+        let locked = TermStore(folder: folder)
+        check(locked.isLocked && locked.servers.isEmpty, "not usable: \(text)")
+        check((try? locked.put(cmd)) == nil && (try? String(contentsOf: store.url, encoding: .utf8)) == text, "left as it is")
+    }
+} catch { check(false, "the file: \(error)") }
+try? fm.createDirectory(at: folder.appendingPathComponent(".ssh"), withIntermediateDirectories: true)
+for n in ["id_a", "id_a.pub", "config", "known_hosts", "lone.pub"] { fm.createFile(atPath: folder.path + "/.ssh/" + n, contents: nil) }
+check(TermServer.keys(home: folder.path) == ["~/.ssh/id_a"], "keys by name")
+
+// Other limits while a tab is open.
+let kept = TermCore(cols: 40, rows: 5, limit: 100)
+func count(_ n: Range<Int>) { for i in n { kept.feed("line \(i)\r\n") } }
+count(0..<500); kept.history.setLimits(lines: 1000, bytes: 1 << 20); count(500..<900)
+check(kept.history.count == 500 && kept.all.first == "line 396", "more room: \(kept.history.count) \(kept.all.first ?? "")")
+count(900..<3000); check(kept.history.count == 1000 && kept.all.first == "line 1996", "full again: \(kept.all.first ?? "")")
+let topRow = kept.screenTop
+kept.history.setLimits(lines: 50, bytes: 1 << 20)
+check(kept.history.count == 50 && kept.all.first == "line 2946" && kept.screenTop == topRow, "less room: the oldest go, rows keep their number")
+count(3000..<3200); kept.resize(cols: 7, rows: 5)
+check(kept.history.count == 50 && kept.all.contains("line 3199"), "and goes on")
+let small = TermCore(cols: 200, rows: 5, limit: 200_000, bytesLimit: 8 << 20)
+for i in 0..<100_000 { small.feed("\(i) " + String(repeating: "x", count: 150) + "\r\n") }
+check(small.history.bytes <= 8 << 20 && small.history.footprint < 12 << 20, "the list of lines counts too: \(small.history.footprint)")
+small.history.setLimits(lines: 200_000, bytes: 1 << 20)
+check(small.history.bytes <= 1 << 20 && small.history.footprint < 2 << 20, "memory is given back: \(small.history.footprint)")
+let prefs = UserDefaults(suiteName: "term-tests-\(getpid())")!
+prefs.set(7, forKey: "terminalLines"); check(TermKeep.saved(prefs) == TermKeep(), "only the steps on offer")
+TermKeep(lines: 200_000, megabytes: 256).save(prefs); check(TermKeep.saved(prefs) == TermKeep(lines: 200_000, megabytes: 256), "remembered")
+prefs.removePersistentDomain(forName: "term-tests-\(getpid())")
+
 print(failures == 0 ? "OK — \(checks) terminal checks passed" : "\(failures)/\(checks) terminal checks FAILED")
 exit(failures == 0 ? 0 : 1)

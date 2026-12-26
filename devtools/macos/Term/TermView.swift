@@ -172,7 +172,8 @@ final class TermView: NSView, NSTextInputClient {
     @objc private func keyChanged() { drawCursorRow() }
 
     /// Something changed: draw with the display's next picture.
-    private func wake() { dirty = true; if canBeSeen { link?.isPaused = false } }
+    /// Draws again soon, whether or not there is new output.
+    func wake() { dirty = true; if canBeSeen { link?.isPaused = false } }
 
     @objc private func tick() {
         guard dirty else { link?.isPaused = true; return }

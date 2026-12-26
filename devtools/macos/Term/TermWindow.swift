@@ -14,6 +14,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     /// Stand-ins for a test copy: another program in place of ssh, names in place of the person's own.
     static var ssh = "/usr/bin/ssh"
     static var hosts: () -> [String] = { SSHHosts.list() }
+    static var folder: () -> URL = { SupportFolder.url }
 
     /// Shows the window, with a tab on this Mac when it is new.
     static func open() {
@@ -33,6 +34,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     /// The app is quitting: every program is told to end.
     static func hangUp() { open_?.tabs.forEach { $0.pty?.hangUpNow() } }
 
+    private let store = TermStore(folder: TermWindow.folder())
+    private var places: [TermSession.Kind] { store.servers.map { .saved($0) } + Self.hosts().map { .server($0) } }
     private(set) var tabs: [TermSession] = []
     private(set) var at = 0
     var current: TermSession? { tabs.indices.contains(at) ? tabs[at] : nil }
@@ -77,9 +80,15 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         term?.show(nil)
         let words = findBar?.isHidden == false ? findBar.field.stringValue : nil
         term = TermView(colours: TermColours(ground: look.ground, ink: look.ink, quiet: look.quiet, accent: look.accent, dark: look.dark), fontSize: fontSize)
-        side = TermSide(look, hosts: Self.hosts())
+        side = TermSide(look)
+        side.show(places, store.commands)
         side.onLocal = { [weak self] in self?.newTab(.local) }
-        side.onHost = { [weak self] host, another in self?.connect(host, another: another) }
+        side.onServer = { [weak self] server, another in self?.connect(server, another: another) }
+        side.onEditServer = { [weak self] in self?.edit(server: $0) }
+        side.onRemoveServer = { [weak self] in self?.remove(server: $0) }
+        side.onCommand = { [weak self] in self?.use($0) }
+        side.onEditCommand = { [weak self] in self?.edit(command: $0) }
+        side.onRemoveCommand = { [weak self] in self?.remove(command: $0) }
         strip = TermStrip(look)
         strip.onPick = { [weak self] in self?.pick($0) }
         strip.onClose = { [weak self] in self?.closeTab($0) }
@@ -87,6 +96,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         strip.onSide = { [weak self] in self?.toggleSide() }
         strip.onLog = { [weak self] in self?.showLog() }
         strip.onFind = { [weak self] in self?.showFind() }
+        strip.onSettings = { [weak self] in self?.showKeep() }
         end = TermEndBar(look)
         end.onAgain = { [weak self] in guard let self, let s = self.current else { return }; if !s.start() { NSSound.beep() }; self.refresh(); self.makeFirstResponder(self.term) }
         end.onClose = { [weak self] in guard let self else { return }; self.closeTab(self.at) }
@@ -110,27 +120,31 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let names = tabs.map(Self.name)
         strip.show(zip(tabs, names).map { ($1, $0.kind != .local, $0.ended != nil) }, at: at)
         title = names.indices.contains(at) ? names[at] : L("Terminal", "Terminal")
-        side.mark(open: Set(tabs.compactMap { if case .server(let h) = $0.kind, $0.ended == nil { h } else { nil } }))
+        side.mark(open: Set(tabs.filter { $0.ended == nil }.map(\.kind.id)))
         if let s = current, let code = s.ended { end.say(s.kind, code) }
         root.ended = current?.ended != nil
         down.isHidden = current?.anchor == nil
     }
     private static func name(_ s: TermSession) -> String {
-        if case .server(let h) = s.kind { return h }
+        if let name = s.kind.server { return name }
         let t = s.with { $0.title }
         return t.isEmpty ? L("This Mac", "Máy này") : t
     }
 
     // MARK: Tabs
 
-    func newTab(_ kind: TermSession.Kind) {
-        let launch: TermLaunch
+    private static func launch(_ kind: TermSession.Kind) -> TermLaunch? {
         switch kind {
-        case .local: launch = .shell()
-        case .server(let h): guard let l = TermLaunch.server(h, ssh: Self.ssh) else { return NSSound.beep() }; launch = l
+        case .local: .shell()
+        case .server(let h): .server(h, ssh: ssh)
+        case .saved(let s): .server(s, ssh: ssh)
         }
+    }
+
+    func newTab(_ kind: TermSession.Kind) {
+        guard let launch = Self.launch(kind) else { return NSSound.beep() }
         let g = term.gridSize
-        let s = TermSession(kind, launch, cols: max(g.cols, 20), rows: max(g.rows, 5))
+        let s = TermSession(kind, launch, cols: max(g.cols, 20), rows: max(g.rows, 5), keep: .saved())
         s.onChange = { [weak self, weak s] in
             guard let self, let s, let i = self.tabs.firstIndex(where: { $0 === s }) else { return }
             // A shell that was left with `exit` has nothing more to say.
@@ -149,11 +163,11 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         pick(tabs.count - 1)
     }
     /// Goes to the tab of this server, or opens one.
-    func connect(_ host: String, another: Bool) {
-        if !another, let i = tabs.firstIndex(where: { $0.kind == .server(host) }) {
+    func connect(_ server: TermSession.Kind, another: Bool) {
+        if !another, let i = tabs.firstIndex(where: { $0.kind.id == server.id }) {
             if tabs[i].ended != nil { tabs[i].start() }
             pick(i)
-        } else { newTab(.server(host)) }
+        } else { newTab(server) }
     }
     func pick(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
@@ -200,7 +214,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         Self.open_ = nil
         NSApp.setActivationPolicy(.accessory)
     }
-    func windowDidBecomeKey(_ notification: Notification) { side.show(Self.hosts()); refresh() }
+    func windowDidBecomeKey(_ notification: Notification) { side.show(places, store.commands); refresh() }
 
     private func toggleSide() {
         root.sideHidden.toggle()
@@ -236,6 +250,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         case "q": performClose(nil)   // the window, not Dev Buddy: it stays in the menu bar
         case "f": showFind()
         case "g": step(1)
+        case ",": showKeep()
         case "k": current?.with { $0.clearAll() }; current?.anchor = nil; current?.selection = nil; current?.send([12]); term.scrollToEnd()
         case "=", "+": zoom(1)
         case "-": zoom(-1)
@@ -305,25 +320,105 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         term.reveal(row: hits[hit].from.row)
     }
 
-    // MARK: Log
+    // MARK: Forms
 
+    private func present(_ sheet: TermSheet) {
+        beginSheet(sheet) { [weak self] _ in self?.makeFirstResponder(self?.term) }
+        sheet.focusFirst()
+    }
+    /// Why nothing should be typed into this tab just now.
+    private static func wall(_ s: TermSession?) -> String? {
+        guard let s, s.ended == nil else { return L("This tab has ended. Start it again first.", "Tab này đã dừng. Hãy chạy lại tab trước.") }
+        return s.busyWith.map { L("This tab is running \($0). Leave it first.", "Tab này đang chạy \($0). Thoát ra trước đã.") }
+    }
+    private func type(_ words: String, into s: TermSession?) {
+        s?.anchor = nil
+        s?.send(words)
+        term.scrollToEnd()
+    }
     private func showLog() {
         guard attachedSheet == nil, let s = current else { return }
         let sheet = TermLogSheet(look, place: Self.name(s))
-        sheet.blocked = { [weak s] in
-            guard let s, s.ended == nil else { return L("This tab has ended. Start it again first.", "Tab này đã dừng. Hãy chạy lại tab trước.") }
-            return s.busyWith.map { L("This tab is running \($0). Leave it first.", "Tab này đang chạy \($0). Thoát ra trước đã.") }
+        sheet.blocked = { [weak s] in Self.wall(s) }
+        sheet.onRun = { [weak self, weak s] command in self?.type(command + "\r", into: s) }
+        present(sheet)
+    }
+    private func showKeep() {
+        guard attachedSheet == nil else { return }
+        present(TermKeepSheet(look, .saved()) { [weak self] k in
+            k.save()
+            self?.tabs.forEach { $0.keep(k) }
+            self?.term.wake()
+        })
+    }
+
+    // MARK: Saved servers and commands
+
+    /// Changes the file and shows it; answers with what went wrong.
+    private func saving(_ body: () throws -> Void) -> String? {
+        do { try body() } catch TermStore.Failure.unreadable {
+            return L("Not saved: \(store.url.lastPathComponent) is damaged or from a newer version. It was left as it is.",
+                     "Chưa lưu: file \(store.url.lastPathComponent) bị hỏng hoặc thuộc bản mới hơn. File vẫn được giữ nguyên.")
+        } catch TermStore.Failure.full { return L("Not saved: the list is full.", "Chưa lưu: danh sách đã đầy.") }
+        catch { return L("Not saved: the file could not be written.", "Chưa lưu: không ghi được file.") }
+        side.show(places, store.commands)
+        refresh()
+        return nil
+    }
+    private func edit(server old: TermServer?) {
+        guard attachedSheet == nil else { return }
+        present(TermServerSheet(look, old, others: store.servers) { [weak self] s in
+            guard let self else { return nil }
+            if let wrong = self.saving({ try self.store.put(s) }) { return wrong }
+            let kind = TermSession.Kind.saved(s)
+            if let l = Self.launch(kind) { for t in self.tabs where t.kind.id == kind.id { t.become(kind, l) } }
+            self.refresh()
+            return nil
+        })
+    }
+    private func edit(command old: TermCommand?) {
+        guard attachedSheet == nil else { return }
+        // What is selected in the terminal is most likely the one to keep.
+        let picked = old == nil ? current.flatMap { s in s.selection.map(s.text) }?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : ""
+        let start = old ?? TermCommand(text: TermCommand.isLine(picked) && picked.count <= 500 ? picked : "")
+        present(TermCommandSheet(look, start, new: old == nil) { [weak self] c in self.flatMap { me in me.saving { try me.store.put(c) } } })
+    }
+    private func remove(server s: TermServer) {
+        removing(s.name, L("The server itself and the key file are not touched.", "Server và file key vẫn còn nguyên.")) { try self.store.remove(server: s.id) }
+    }
+    private func remove(command c: TermCommand) { removing(c.title, c.text) { try self.store.remove(command: c.id) } }
+    private func removing(_ name: String, _ more: String, _ body: @escaping () throws -> Void) {
+        guard attachedSheet == nil else { return }
+        let a = NSAlert()
+        let short = name.count > 60 ? name.prefix(60) + "…" : name
+        a.messageText = L("Remove \(short) from the list?", "Xoá \(short) khỏi danh sách?")
+        a.informativeText = String(more.prefix(300))
+        a.addButton(withTitle: L("Remove", "Xoá")).hasDestructiveAction = true
+        a.addButton(withTitle: L("Keep", "Giữ lại")).keyEquivalent = "\u{1b}"
+        a.beginSheetModal(for: self) { [weak self] r in
+            guard let self else { return }
+            if r == .alertFirstButtonReturn, let wrong = self.saving(body) { self.tell(wrong) }
+            self.makeFirstResponder(self.term)
         }
-        sheet.onRun = { [weak self, weak s] command in s?.anchor = nil; s?.send(command + "\r"); self?.term.scrollToEnd() }
-        beginSheet(sheet) { [weak self] _ in self?.makeFirstResponder(self?.term) }
-        sheet.focusFirst()
+    }
+    /// Types the command at the prompt of the tab in front, and presses Return only when it was saved so.
+    func use(_ c: TermCommand) {
+        guard attachedSheet == nil else { return }
+        if let wall = Self.wall(current) { return tell(wall) }
+        type(c.text + (c.runs ? "\r" : ""), into: current)
+        makeFirstResponder(term)
+    }
+    private func tell(_ words: String) {
+        let a = NSAlert()
+        a.messageText = words
+        a.beginSheetModal(for: self) { [weak self] _ in self?.makeFirstResponder(self?.term) }
     }
 }
 
 /// Where the parts go. Plain frames, so a drag of the window's edge does no more work than it has to.
 final class TermRoot: NSView {
     private let side: NSView, strip: NSView, term: NSView, end: NSView, down: NSView, find: NSView
-    static let sideWidth: CGFloat = 196, top: CGFloat = 36, endHeight: CGFloat = 44
+    static let sideWidth: CGFloat = 204, top: CGFloat = 36, endHeight: CGFloat = 44
     var sideHidden = false { didSet { (strip as? TermStrip)?.sideHidden = sideHidden; needsLayout = true } }
     var ended = false { didSet { needsLayout = true } }
 

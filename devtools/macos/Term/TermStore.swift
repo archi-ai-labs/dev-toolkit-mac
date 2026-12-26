@@ -1,0 +1,148 @@
+import Foundation
+
+// What the person keeps for the terminal: servers of their own, commands they use often, and how much of a log a tab holds.
+// Servers and commands are in one small file, terminal.json; nothing a program prints is ever written there.
+
+/// A server typed in by hand. Of a key only the place of its file is kept: `ssh` reads the key, the app never does.
+struct TermServer: Codable, Equatable {
+    var id = UUID().uuidString
+    var name = "", address = "", user = "", port = "", key = "", note = ""
+
+    enum Problem: Equatable { case noName, name, taken, noAddress, address, user, port, key, note }
+
+    /// Spaces around a word go, and `deploy@web.example` in the address is taken apart.
+    var tidied: TermServer {
+        var s = self
+        func trim(_ t: String) -> String { t.trimmingCharacters(in: .whitespacesAndNewlines) }
+        s.name = trim(name); s.address = trim(address); s.user = trim(user); s.port = trim(port); s.note = trim(note)
+        if s.user.isEmpty, let at = s.address.lastIndex(of: "@") {
+            s.user = String(s.address[..<at]); s.address = String(s.address[s.address.index(after: at)...])
+        }
+        return s
+    }
+
+    /// nil when ssh can be given it. The words end up on a command line, so each may hold only what belongs there.
+    func problem(among others: [TermServer] = []) -> Problem? {
+        func word(_ s: String, _ extra: String) -> Bool {
+            s.utf8.count <= 255 && !s.hasPrefix("-") && s.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || extra.utf8.contains($0) }
+        }
+        if name.isEmpty { return .noName }
+        if name.count > 60 || !TermCommand.isLine(name) { return .name }
+        if others.contains(where: { $0.id != id && $0.name.compare(name, options: .caseInsensitive) == .orderedSame }) { return .taken }
+        if address.isEmpty { return .noAddress }
+        if !word(address, "._-:") { return .address }
+        if !word(user, "._-@+") { return .user }
+        if !port.isEmpty, !port.utf8.allSatisfy({ (48...57).contains($0) }) || !(1...65535).contains(Int(port) ?? 0) { return .port }
+        if !key.isEmpty, !Self.isKeyPath(key) { return .key }
+        return note.count > 300 || (!note.isEmpty && !TermCommand.isLine(note)) ? .note : nil
+    }
+    /// ssh fills in % and $ in the name of a key file by itself; such a path is not taken.
+    static func isKeyPath(_ s: String) -> Bool {
+        (s.hasPrefix("/") || s.hasPrefix("~/")) && s.utf8.count <= 1000 && TermCommand.isLine(s) && !s.contains { "%$\\\"".contains($0) }
+    }
+
+    /// `deploy@web.example:2222`, to read.
+    var place: String { (user.isEmpty ? "" : user + "@") + (port.isEmpty ? address : (address.contains(":") ? "[\(address)]" : address) + ":" + port) }
+
+    /// What follows `ssh`. nil when something in it will not do.
+    var arguments: [String]? {
+        guard problem() == nil else { return nil }
+        var a: [String] = []
+        if !port.isEmpty { a += ["-p", port] }
+        if !key.isEmpty { a += ["-i", (key as NSString).expandingTildeInPath, "-o", "IdentitiesOnly=yes"] }
+        return a + ["--", (user.isEmpty ? "" : user + "@") + address]
+    }
+
+    /// Key files in ~/.ssh, by name only: the ones with a `.pub` beside them.
+    static func keys(home: String = NSHomeDirectory()) -> [String] {
+        let all = Set((try? FileManager.default.contentsOfDirectory(atPath: home + "/.ssh")) ?? [])
+        return all.filter { all.contains($0 + ".pub") && isKeyPath("~/.ssh/" + $0) }.sorted().prefix(50).map { "~/.ssh/" + $0 }
+    }
+}
+
+/// A command used often. A click types it at the prompt; it runs by itself only when the person chose so.
+struct TermCommand: Codable, Equatable {
+    var id = UUID().uuidString
+    var name = "", text = "", runs = false
+
+    enum Problem: Equatable { case empty, long, control, name }
+    var tidied: TermCommand {
+        var c = self
+        c.text = text.trimmingCharacters(in: .whitespacesAndNewlines); c.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return c
+    }
+    /// Without a name the command is its own.
+    var title: String { name.isEmpty ? text : name }
+    var problem: Problem? {
+        if text.isEmpty { return .empty }
+        if text.utf8.count > 4000 { return .long }
+        if !Self.isLine(text) { return .control }
+        return name.count > 60 || (!name.isEmpty && !Self.isLine(name)) ? .name : nil
+    }
+    /// One line of plain characters: nothing in it presses a key.
+    static func isLine(_ s: String) -> Bool {
+        !s.unicodeScalars.contains { $0.value < 32 || (127..<160).contains($0.value) || [.lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory) }
+    }
+}
+
+final class TermStore {
+    private struct File: Codable { var version = 1, servers: [TermServer] = [], commands: [TermCommand] = [] }
+    enum Failure: Error { case unreadable, full, disk }
+    static let most = 500, version = 1
+
+    let url: URL
+    private var file = File()
+    /// The file is there but cannot be used (damaged, or of a newer version). It is left as it is, and nothing is saved.
+    private(set) var isLocked = false
+    var servers: [TermServer] { file.servers }
+    var commands: [TermCommand] { file.commands }
+
+    init(folder: URL) {
+        url = folder.appendingPathComponent("terminal.json")
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        guard let data = try? Data(contentsOf: url), data.count < 8 << 20, let f = try? JSONDecoder().decode(File.self, from: data), f.version <= Self.version else { isLocked = true; return }
+        file = f
+        // Checked again: the file may have been edited by hand.
+        file.servers = f.servers.filter { $0.problem() == nil }
+        file.commands = f.commands.filter { $0.problem == nil }
+        if file.servers.count != f.servers.count || file.commands.count != f.commands.count { isLocked = true }   // never drop them from the file
+    }
+
+    /// Adds it, or puts it in the place of the one with the same id.
+    func put(_ s: TermServer) throws { try change { Self.put(s, in: &$0.servers, \.id) } }
+    func put(_ c: TermCommand) throws { try change { Self.put(c, in: &$0.commands, \.id) } }
+    func remove(server id: String) throws { try change { $0.servers.removeAll { $0.id == id } } }
+    func remove(command id: String) throws { try change { $0.commands.removeAll { $0.id == id } } }
+
+    private static func put<T>(_ x: T, in list: inout [T], _ id: KeyPath<T, String>) {
+        if let i = list.firstIndex(where: { $0[keyPath: id] == x[keyPath: id] }) { list[i] = x } else { list.append(x) }
+    }
+    private func change(_ body: (inout File) -> Void) throws {
+        guard !isLocked else { throw Failure.unreadable }
+        var next = file
+        body(&next)
+        guard next.servers.count <= Self.most, next.commands.count <= Self.most else { throw Failure.full }
+        let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try e.encode(next).write(to: url, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        } catch { throw Failure.disk }
+        file = next
+    }
+}
+
+/// How much a tab keeps, whichever comes first. In memory only.
+struct TermKeep: Equatable {
+    var lines = 10_000, megabytes = 32
+    static let lineSteps = [10_000, 50_000, 100_000, 200_000], megabyteSteps = [32, 64, 128, 256]
+    private static let linesKey = "terminalLines", megabytesKey = "terminalMegabytes"
+
+    static func saved(_ d: UserDefaults = .standard) -> TermKeep {
+        var k = TermKeep()
+        if case let n = d.integer(forKey: linesKey), lineSteps.contains(n) { k.lines = n }
+        if case let n = d.integer(forKey: megabytesKey), megabyteSteps.contains(n) { k.megabytes = n }
+        return k
+    }
+    func save(_ d: UserDefaults = .standard) { d.set(lines, forKey: Self.linesKey); d.set(megabytes, forKey: Self.megabytesKey) }
+}
