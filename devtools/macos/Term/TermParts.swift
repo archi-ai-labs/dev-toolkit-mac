@@ -130,8 +130,6 @@ final class TermSection: NSView {
     override var isFlipped: Bool { true }
 
     private var listTop: CGFloat { tool.map { $0.isHidden ? 28 : 70 } ?? 28 }
-    /// As tall as all of it.
-    var whole: CGFloat { listTop + (rows.isEmpty ? 52 : CGFloat(rows.count) * Self.row) }
 
     override func layout() {
         super.layout()
@@ -147,16 +145,15 @@ final class TermSection: NSView {
     }
 }
 
-/// This Mac, the servers (saved here, then those of ~/.ssh/config), and the saved commands.
+/// This Mac and the servers: saved here, then those of ~/.ssh/config.
 final class TermSide: NSView, NSTextFieldDelegate {
     var onLocal: () -> Void = {}, onServer: (TermSession.Kind, Bool) -> Void = { _, _ in }
     var onEditServer: (TermServer?) -> Void = { _ in }, onRemoveServer: (TermServer) -> Void = { _ in }
-    var onCommand: (TermCommand) -> Void = { _ in }, onEditCommand: (TermCommand?) -> Void = { _ in }, onRemoveCommand: (TermCommand) -> Void = { _ in }
     private let look: FormLook
-    private var places: [TermSession.Kind] = [], shown: [TermSession.Kind] = [], saved: [TermCommand] = [], opened = Set<String>()
-    private let local: TermRowButton, rule = NSView(), rule2 = NSView()
+    private var places: [TermSession.Kind] = [], shown: [TermSession.Kind] = [], opened = Set<String>()
+    private let local: TermRowButton, rule = NSView()
     private let filter = NSTextField(), filterBox: FormBox
-    private var servers: TermSection!, commands: TermSection!
+    private var servers: TermSection!
     private static let filterFrom = 9
 
     init(_ look: FormLook) {
@@ -169,7 +166,7 @@ final class TermSide: NSView, NSTextFieldDelegate {
         wantsLayer = true
         layer?.backgroundColor = look.shade(look.dark ? 0.035 : 0.03).cgColor
         local.toolTip = L("New tab on this Mac", "Mở tab mới trên máy này")
-        for r in [rule, rule2] { r.wantsLayer = true; r.layer?.backgroundColor = look.shade(0.12).cgColor }
+        rule.wantsLayer = true; rule.layer?.backgroundColor = look.shade(0.12).cgColor
         filter.isBordered = false; filter.drawsBackground = false; filter.focusRingType = .none
         filter.font = look.font(13); filter.textColor = look.ink
         filter.placeholderAttributedString = NSAttributedString(string: L("e.g. web", "VD: web"), attributes: [.font: look.font(13), .foregroundColor: look.quiet])
@@ -177,27 +174,13 @@ final class TermSide: NSView, NSTextFieldDelegate {
         filter.delegate = self
         servers = TermSection(L("Servers", "Server"), icon: "server.rack", add: L("Add a server", "Thêm server"), look) { me?.onEditServer(nil) }
         servers.tool = filterBox
-        commands = TermSection(L("Commands", "Lệnh hay dùng"), icon: "star", add: L("Save a command", "Lưu một lệnh"), look) { me?.onEditCommand(nil) }
-        commands.empty.stringValue = L("Press + to save a command you use often.", "Bấm + để lưu lệnh hay dùng.")
-        for v in [local, rule, servers, rule2, commands] as [NSView] { addSubview(v) }
+        for v in [local, rule, servers] as [NSView] { addSubview(v) }
         fill()
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
-    func show(_ list: [TermSession.Kind], _ kept: [TermCommand]) {
-        if list != places { places = list; fill() }
-        guard kept != saved else { return }
-        saved = kept
-        commands.rows = kept.map { c in
-            let b = TermRowButton(c.title, icon: nil, look) { [weak self] _ in self?.onCommand(c) }
-            b.toolTip = c.text + "\n" + (c.runs ? L("Click: runs in this tab", "Bấm: chạy ngay trong tab này") : L("Click: types it, you press Return", "Bấm: gõ sẵn, bạn nhấn Return"))
-            b.choices = [TermMenuItem(L("Edit…", "Sửa…"), icon: "pencil") { [weak self] in self?.onEditCommand(c) },
-                         TermMenuItem(L("Remove…", "Xoá…"), icon: "trash") { [weak self] in self?.onRemoveCommand(c) }]
-            return b
-        }
-        needsLayout = true
-    }
+    func show(_ list: [TermSession.Kind]) { if list != places { places = list; fill() } }
     func mark(open: Set<String>) {
         opened = open
         for (k, r) in zip(shown, servers.rows) { r.on = open.contains(k.id); r.setAccessibilityValue(r.on ? L("tab open", "đang mở tab") : nil) }
@@ -232,29 +215,57 @@ final class TermSide: NSView, NSTextFieldDelegate {
         needsLayout = true
     }
 
-    /// The commands follow the servers; when there is not room for both, each keeps a part of its own and scrolls.
     override func layout() {
         super.layout()
         let w = bounds.width
         local.frame = NSRect(x: 8, y: TermRoot.top + 4, width: w - 16, height: 32)
         rule.frame = NSRect(x: 18, y: local.frame.maxY + 10, width: w - 36, height: 1)
-        let top = rule.frame.maxY + 9, gap: CGFloat = 21, room = max(0, bounds.height - top - gap - 8)
-        let below = min(commands.whole, max(room * 0.45, room - servers.whole)), above = min(servers.whole, room - below)
-        servers.frame = NSRect(x: 0, y: top, width: w, height: above)
-        rule2.frame = NSRect(x: 18, y: servers.frame.maxY + 10, width: w - 36, height: 1)
-        commands.frame = NSRect(x: 0, y: rule2.frame.maxY + 9, width: w, height: below)
+        let top = rule.frame.maxY + 9
+        servers.frame = NSRect(x: 0, y: top, width: w, height: max(0, bounds.height - top - 8))
     }
+}
+
+/// The saved commands, in a column of their own on the right.
+final class TermCommands: NSView {
+    var onCommand: (TermCommand) -> Void = { _ in }, onEdit: (TermCommand?) -> Void = { _ in }, onRemove: (TermCommand) -> Void = { _ in }
+    private let look: FormLook
+    private var saved: [TermCommand] = [], section: TermSection!
+
+    init(_ look: FormLook) {
+        self.look = look
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = look.shade(look.dark ? 0.035 : 0.03).cgColor
+        section = TermSection(L("Commands", "Lệnh hay dùng"), icon: "star", add: L("Save a command", "Lưu một lệnh"), look) { [weak self] in self?.onEdit(nil) }
+        section.empty.stringValue = L("Press + to save a command you use often.", "Bấm + để lưu lệnh hay dùng.")
+        addSubview(section)
+    }
+    required init?(coder: NSCoder) { nil }
+    override var isFlipped: Bool { true }
+
+    func show(_ kept: [TermCommand]) {
+        guard kept != saved else { return }
+        saved = kept
+        section.rows = kept.map { c in
+            let b = TermRowButton(c.title, icon: nil, look) { [weak self] _ in self?.onCommand(c) }
+            b.toolTip = c.text + "\n" + (c.runs ? L("Click: runs in this tab", "Bấm: chạy ngay trong tab này") : L("Click: types it, you press Return", "Bấm: gõ sẵn, bạn nhấn Return"))
+            b.choices = [TermMenuItem(L("Edit…", "Sửa…"), icon: "pencil") { [weak self] in self?.onEdit(c) },
+                         TermMenuItem(L("Remove…", "Xoá…"), icon: "trash") { [weak self] in self?.onRemove(c) }]
+            return b
+        }
+    }
+    override func layout() { super.layout(); section.frame = NSRect(x: 0, y: 12, width: bounds.width, height: max(0, bounds.height - 20)) }
 }
 final class TermList: NSView { override var isFlipped: Bool { true } }
 
 /// The tabs. They share the width there is; the names shorten before anything is cut off.
 final class TermStrip: NSView {
     var onPick: (Int) -> Void = { _ in }, onClose: (Int) -> Void = { _ in }
-    var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onSettings: () -> Void = {}
+    var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onSettings: () -> Void = {}, onCommands: () -> Void = {}
     var sideHidden = false { didSet { needsLayout = true } }
     private let look: FormLook
     private var tabs: [TermTab] = []
-    private var side: FormButton!, new: FormButton!, log: FormButton!, find: FormButton!, gear: FormButton!
+    private var side: FormButton!, new: FormButton!, log: FormButton!, find: FormButton!, gear: FormButton!, stars: FormButton!
     private let line = NSView()
 
     init(_ look: FormLook) {
@@ -267,8 +278,9 @@ final class TermStrip: NSView {
         log = tool(L("View log", "Xem log"), "text.alignleft", L("Follow a log in this tab", "Theo dõi log trong tab này"), "⇧⌘L") { [weak self] in self?.onLog() }
         find = tool("", "magnifyingglass", L("Find", "Tìm"), "⌘F") { [weak self] in self?.onFind() }
         gear = tool("", "gearshape", L("How much log to keep", "Giữ bao nhiêu log"), "⌘,") { [weak self] in self?.onSettings() }
+        stars = tool("", "sidebar.right", L("Show or hide the saved commands", "Hiện hoặc ẩn lệnh hay dùng"), "⇧⌘\\") { [weak self] in self?.onCommands() }
         line.wantsLayer = true; line.layer?.backgroundColor = look.shade(0.1).cgColor
-        for v in [line, side, new, log, find, gear] as [NSView] { addSubview(v) }
+        for v in [line, side, new, log, find, gear, stars] as [NSView] { addSubview(v) }
         setAccessibilityElement(true); setAccessibilityRole(.tabGroup); setAccessibilityLabel(L("Tabs", "Các tab"))
     }
     required init?(coder: NSCoder) { nil }
@@ -296,7 +308,8 @@ final class TermStrip: NSView {
         var x: CGFloat = sideHidden ? 80 : 8   // room for the window's three buttons
         side.frame = NSRect(x: x, y: 5, width: 30, height: 26); x += 36
         let logWidth = log.intrinsicContentSize.width
-        gear.frame = NSRect(x: bounds.width - 40, y: 5, width: 30, height: 26)
+        stars.frame = NSRect(x: bounds.width - 40, y: 5, width: 30, height: 26)
+        gear.frame = NSRect(x: stars.frame.minX - 34, y: 5, width: 30, height: 26)
         find.frame = NSRect(x: gear.frame.minX - 34, y: 5, width: 30, height: 26)
         log.frame = NSRect(x: find.frame.minX - logWidth - 4, y: 5, width: logWidth, height: 26)
         let room = log.frame.minX - 12 - 34 - x

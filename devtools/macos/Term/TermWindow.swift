@@ -42,10 +42,10 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     private(set) var look: FormLook
     private(set) var term: TermView!
-    private var root: TermRoot!, side: TermSide!, strip: TermStrip!, end: TermEndBar!, down: TermRound!, findBar: TermFindBar!
+    private var root: TermRoot!, side: TermSide!, commands: TermCommands!, strip: TermStrip!, end: TermEndBar!, down: TermRound!, findBar: TermFindBar!
     private var themeWatch: NSKeyValueObservation?
 
-    private static let sizeKey = "terminalFontSize", sideKey = "terminalSideHidden"
+    private static let sizeKey = "terminalFontSize", sideKey = "terminalSideHidden", commandsKey = "terminalCommandsHidden"
     private var fontSize: CGFloat {
         get { let v = UserDefaults.standard.double(forKey: Self.sizeKey); return TermView.sizes.contains(v) ? v : 12.5 }
         set { UserDefaults.standard.set(min(max(newValue, TermView.sizes.lowerBound), TermView.sizes.upperBound), forKey: Self.sizeKey) }
@@ -80,15 +80,15 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         term?.show(nil)
         let words = findBar?.isHidden == false ? findBar.field.stringValue : nil
         term = TermView(colours: TermColours(ground: look.ground, ink: look.ink, quiet: look.quiet, accent: look.accent, dark: look.dark), fontSize: fontSize)
-        side = TermSide(look)
-        side.show(places, store.commands)
+        side = TermSide(look); commands = TermCommands(look)
+        side.show(places); commands.show(store.commands)
         side.onLocal = { [weak self] in self?.newTab(.local) }
         side.onServer = { [weak self] server, another in self?.connect(server, another: another) }
         side.onEditServer = { [weak self] in self?.edit(server: $0) }
         side.onRemoveServer = { [weak self] in self?.remove(server: $0) }
-        side.onCommand = { [weak self] in self?.use($0) }
-        side.onEditCommand = { [weak self] in self?.edit(command: $0) }
-        side.onRemoveCommand = { [weak self] in self?.remove(command: $0) }
+        commands.onCommand = { [weak self] in self?.use($0) }
+        commands.onEdit = { [weak self] in self?.edit(command: $0) }
+        commands.onRemove = { [weak self] in self?.remove(command: $0) }
         strip = TermStrip(look)
         strip.onPick = { [weak self] in self?.pick($0) }
         strip.onClose = { [weak self] in self?.closeTab($0) }
@@ -97,6 +97,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         strip.onLog = { [weak self] in self?.showLog() }
         strip.onFind = { [weak self] in self?.showFind() }
         strip.onSettings = { [weak self] in self?.showKeep() }
+        strip.onCommands = { [weak self] in self?.toggleCommands() }
         end = TermEndBar(look)
         end.onAgain = { [weak self] in guard let self, let s = self.current else { return }; if !s.start() { NSSound.beep() }; self.refresh(); self.makeFirstResponder(self.term) }
         end.onClose = { [weak self] in guard let self else { return }; self.closeTab(self.at) }
@@ -106,8 +107,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         findBar.onStep = { [weak self] in self?.step($0) }
         findBar.onClose = { [weak self] in self?.hideFind() }
         term.onScrolled = { [weak self] back in self?.down.isHidden = !back }
-        root = TermRoot(side: side, strip: strip, term: term, end: end, down: down, find: findBar)
+        root = TermRoot(side: side, commands: commands, strip: strip, term: term, end: end, down: down, find: findBar)
         root.sideHidden = UserDefaults.standard.bool(forKey: Self.sideKey)
+        root.commandsHidden = UserDefaults.standard.bool(forKey: Self.commandsKey)
         contentView = root
         refresh()
         term.show(current)
@@ -214,11 +216,20 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         Self.open_ = nil
         NSApp.setActivationPolicy(.accessory)
     }
-    func windowDidBecomeKey(_ notification: Notification) { side.show(places, store.commands); refresh() }
+    func windowDidBecomeKey(_ notification: Notification) { side.show(places); commands.show(store.commands); refresh() }
 
     private func toggleSide() {
         root.sideHidden.toggle()
         UserDefaults.standard.set(root.sideHidden, forKey: Self.sideKey)
+    }
+    private func toggleCommands() {
+        if !root.commandsHidden, !root.commandsFit {   // wanted, but the window is too narrow: make room for it
+            var f = frame; f.size.width = root.widthForCommands
+            if let area = screen?.visibleFrame { f.origin.x = max(area.minX, min(f.minX, area.maxX - f.width)) }
+            return setFrame(f, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        }
+        root.commandsHidden.toggle()
+        UserDefaults.standard.set(root.commandsHidden, forKey: Self.commandsKey)
     }
 
     // MARK: Keys
@@ -238,6 +249,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             case "[", "{": if !tabs.isEmpty { pick((at + tabs.count - 1) % tabs.count) }
             case "]", "}": if !tabs.isEmpty { pick((at + 1) % tabs.count) }
             case "l": showLog()
+            case "\\", "|": toggleCommands()
             case "+", "=": zoom(1)
             default: return false
             }
@@ -361,7 +373,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
                      "Chưa lưu: file \(store.url.lastPathComponent) bị hỏng hoặc thuộc bản mới hơn. File vẫn được giữ nguyên.")
         } catch TermStore.Failure.full { return L("Not saved: the list is full.", "Chưa lưu: danh sách đã đầy.") }
         catch { return L("Not saved: the file could not be written.", "Chưa lưu: không ghi được file.") }
-        side.show(places, store.commands)
+        side.show(places); commands.show(store.commands)
         refresh()
         return nil
     }
@@ -417,15 +429,19 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
 /// Where the parts go. Plain frames, so a drag of the window's edge does no more work than it has to.
 final class TermRoot: NSView {
-    private let side: NSView, strip: NSView, term: NSView, end: NSView, down: NSView, find: NSView
-    static let sideWidth: CGFloat = 204, top: CGFloat = 36, endHeight: CGFloat = 44
+    private let side: NSView, commands: NSView, strip: NSView, term: NSView, end: NSView, down: NSView, find: NSView
+    static let sideWidth: CGFloat = 204, leastTerm: CGFloat = 380, top: CGFloat = 36, endHeight: CGFloat = 44
     var sideHidden = false { didSet { (strip as? TermStrip)?.sideHidden = sideHidden; needsLayout = true } }
+    var commandsHidden = false { didSet { needsLayout = true } }
+    /// The terminal comes first: in a narrow window the commands wait.
+    var widthForCommands: CGFloat { (sideHidden ? 0 : Self.sideWidth) + Self.leastTerm + Self.sideWidth }
+    var commandsFit: Bool { bounds.width >= widthForCommands }
     var ended = false { didSet { needsLayout = true } }
 
-    init(side: TermSide, strip: TermStrip, term: TermView, end: TermEndBar, down: TermRound, find: TermFindBar) {
-        self.side = side; self.strip = strip; self.term = term; self.end = end; self.down = down; self.find = find
+    init(side: TermSide, commands: TermCommands, strip: TermStrip, term: TermView, end: TermEndBar, down: TermRound, find: TermFindBar) {
+        self.side = side; self.commands = commands; self.strip = strip; self.term = term; self.end = end; self.down = down; self.find = find
         super.init(frame: NSRect(x: 0, y: 0, width: 1040, height: 640))
-        [term, end, down, find, side, strip].forEach(addSubview)
+        [term, commands, end, down, find, side, strip].forEach(addSubview)
         down.isHidden = true; find.isHidden = true
     }
     required init?(coder: NSCoder) { nil }
@@ -433,15 +449,18 @@ final class TermRoot: NSView {
     override func layout() {
         super.layout()
         let w = bounds.width, h = bounds.height, left = sideHidden ? 0 : Self.sideWidth, foot = ended ? Self.endHeight : 0
+        let showing = !commandsHidden && commandsFit, right = w - (showing ? Self.sideWidth : 0)
+        commands.isHidden = !showing
+        commands.frame = NSRect(x: w - Self.sideWidth, y: Self.top, width: Self.sideWidth, height: max(0, h - Self.top))
         side.isHidden = sideHidden
         side.frame = NSRect(x: 0, y: 0, width: Self.sideWidth, height: h)
         strip.frame = NSRect(x: left, y: 0, width: w - left, height: Self.top)
-        let t = NSRect(x: left, y: Self.top, width: w - left, height: max(0, h - Self.top - foot))
+        let t = NSRect(x: left, y: Self.top, width: right - left, height: max(0, h - Self.top - foot))
         if term.frame != t { term.frame = t }
         end.isHidden = !ended
-        end.frame = NSRect(x: left, y: h - foot, width: w - left, height: foot)
-        down.frame = NSRect(x: w - 52, y: t.maxY - 48, width: 32, height: 32)
+        end.frame = NSRect(x: left, y: h - foot, width: right - left, height: foot)
+        down.frame = NSRect(x: right - 52, y: t.maxY - 48, width: 32, height: 32)
         let f = min(360, t.width - 24)
-        find.frame = NSRect(x: w - f - 18, y: Self.top + 8, width: f, height: 40)
+        find.frame = NSRect(x: right - f - 18, y: Self.top + 8, width: f, height: 40)
     }
 }
