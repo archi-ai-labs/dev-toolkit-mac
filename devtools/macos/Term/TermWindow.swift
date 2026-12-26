@@ -1,6 +1,6 @@
 import AppKit
 
-// The terminal's window: this Mac and the servers on the left, tabs on top, and one to sixteen screens in each. It opens from the Dev page and has
+// The terminal's window: the screens of a tab on the left, tabs on top, and one to sixteen screens in each. It opens from the Dev page and has
 // nothing in the menu bar. While it is open Dev Buddy is in the Dock and in Cmd-Tab like any app with a window.
 
 @MainActor
@@ -40,6 +40,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     let store = TermStore(folder: TermWindow.folder())
     var places: [TermSession.Kind] { store.servers.map { .saved($0) } + Self.hosts().map { .server($0) } }
     var tabs: [TermSpace] = []
+    /// The tab that what is chosen in the Station goes into, when it was asked for from there.
+    private weak var joining: TermSpace?
     var at = 0
     var space: TermSpace? { tabs.indices.contains(at) ? tabs[at] : nil }
     var sessions: [TermSession] { tabs.flatMap(\.panes) }
@@ -108,12 +110,6 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         files.onTerminal = { [weak self] in self?.newTab($0) }
         for v in [stage, start, files] as [NSView] { look.frame(v) }
         side = TermSide(behind); commands = TermCommands(behind)
-        side.onLocal = { [weak self] in guard let self else { return }; if (self.space?.panes.count ?? 0) > 1 { self.open([.local]) } else { self.newTab(.local) } }
-        side.onFiles = { [weak self] in self?.openFiles($0) }
-        side.onServer = { [weak self] server, another in self?.connect(server, another: another) }
-        side.onEditServer = { [weak self] in self?.edit(server: $0) }
-        side.onRemoveServer = { [weak self] in self?.remove(server: $0) }
-        side.onDrag = { [weak self] kind, e in self?.drag(.place(kind), e) }
         side.onShelf = { [weak self] in guard let self else { return }; self.start.turn(to: $0); self.refresh(); self.focusScreen() }
         side.onScreen = { [weak self] i in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; if t.big { t.focus(on: t.panes[i]); self.arrange() }; self.focus(on: t.panes[i]) }
         side.onDragScreen = { [weak self] i, e in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; self.drag(.screen(t.panes[i]), e) }
@@ -150,7 +146,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         measure()
     }
     private func showLists() {
-        side.show(places); commands.show(store.commands)
+        commands.show(store.commands)
         showStation()
     }
     private func showStation() { start.show(places, recent: store.recent, groups: store.groups, keys: TermServer.keys(), commands: store.commands) }
@@ -199,9 +195,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let names = tabs.map(Self.name)
         strip.show(zip(tabs, names).map { t, n in
             TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), ended: !t.panes.isEmpty && t.panes.allSatisfy { $0.ended != nil })
-        }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.together : nil, commands: space?.body == .screens, side: space?.body != .start)
+        }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.together : nil, commands: space?.body == .screens, side: (space?.panes.count ?? 0) > 1)
         title = names.indices.contains(at) ? names[at] : L("Terminal", "Terminal")
-        side.mark(open: Set(sessions.filter { $0.ended == nil }.map(\.kind.id)))
         side.show(shelf: space?.body == .start ? start.shelf : nil, counts: start.counts, screens: space?.panes.map { (Self.name($0), $0.ended != nil) } ?? [], front: space?.focus ?? 0)
         guard let s = space else { return }
         for p in stage.panes {
@@ -330,6 +325,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func open(_ kinds: [TermSession.Kind], at i: Int? = nil) {
         guard let t = space else { return }
         guard put(kinds, in: t, at: i ?? (t.body == .screens ? t.focus + 1 : nil)) else { return }
+        if let to = joining, to !== t, tabs.contains(where: { $0 === to }) { joining = nil; start.joining = nil; return merge(t, into: to) }
         closeFind()
         arrange(moves: true); measure(); focusScreen()
     }
@@ -340,22 +336,11 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         open(kinds)
         if t.body == .start { t.name = ""; t.saved = nil }
     }
-    /// Goes to the screen of this server, or opens a tab for it.
-    func connect(_ server: TermSession.Kind, another: Bool) {
-        if !another, let t = space, t.panes.count > 1, let s = t.panes.first(where: { $0.kind.id == server.id }) {   // seen together: stay in this tab
-            if s.ended != nil { s.start() }
-            if t.big { t.focus(on: s); arrange() }
-            focus(on: s)
-        } else if !another, (space?.panes.count ?? 0) < 2, let i = tabs.firstIndex(where: { $0.panes.contains { $0.kind.id == server.id } }), let s = tabs[i].panes.first(where: { $0.kind.id == server.id }) {
-            if s.ended != nil { s.start() }
-            if tabs[i].current?.kind.id != server.id { tabs[i].focus(on: s) }
-            pick(i)
-        } else if space?.body == .start || (!another && (space?.panes.count ?? 0) > 1) { open([server]) } else { newTab(server) }
-    }
     func pick(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
         if tabs[i] !== space || !findBar.isHidden { closeFind() }
         let other = tabs[i] !== space
+        joining = nil; start.joining = nil
         at = i
         arrange()
         if other { TermMotion.turn(stage.isHidden ? start.isHidden ? files : start : stage) }
@@ -461,6 +446,13 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         var list = [item(same, detail: "⌘D")]
         if same != .local { list.append(item(.local)) }
         for (i, k) in rest.prefix(8).enumerated() { list.append(item(k, apart: i == 0)) }
+        if rest.count > 8 {
+            list.append(TermChoiceItem(title: L("Other servers…", "Server khác…"), icon: "house", apart: true) { [weak self, weak t] in
+                guard let self, let t else { return }
+                self.start.turn(to: .servers); self.newPage()
+                self.joining = t; self.start.joining = Self.name(t)
+            })
+        }
         TermMenu.open(list, under: v, width: 240, look)
     }
     private func tabMenu(_ i: Int, under v: NSView) {
@@ -534,7 +526,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func windowDidBecomeKey(_ notification: Notification) { showLists(); refresh() }
 
     private func toggleSide() {
-        guard let t = space, t.body != .start else { return }   // the Station is nothing without it
+        guard let t = space, t.panes.count > 1 else { return }   // the Station is nothing without it, and one terminal has nothing to list
         root.slide { root.sideHidden.toggle() }
         t.side = !root.sideHidden
     }

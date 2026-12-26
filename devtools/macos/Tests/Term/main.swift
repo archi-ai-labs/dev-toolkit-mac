@@ -351,7 +351,7 @@ do {
     let t = TermSpace(.start), a = one(), b = one()
     check(t.showsSide, "the Station has its pages")
     t.add([a]); check(!t.showsSide, "one terminal: no list")
-    t.side = true; check(t.showsSide, "asked for")
+    t.side = true; check(!t.showsSide, "nothing to list, even when asked")
     t.add([b]); check(t.showsSide && t.side == nil, "two seen together")
     t.side = false; check(!t.showsSide, "put away")
     t.take(b); check(!t.showsSide && t.side == nil, "one again")

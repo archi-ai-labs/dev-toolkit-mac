@@ -9,6 +9,8 @@ final class TermStart: NSView, NSTextFieldDelegate {
     var onServer: (TermServer?) -> Void = { _ in }, onRemoveServer: (TermServer) -> Void = { _ in }, onServerWith: (String) -> Void = { _ in }
     var onCommand: (TermCommand?) -> Void = { _ in }, onRemoveCommand: (TermCommand) -> Void = { _ in }, onKeep: (TermRecipe) -> Void = { _ in }
     private(set) var shelf = TermShelf.servers
+    /// The tab that what is chosen goes into, by name.
+    var joining: String? { didSet { if joining != oldValue { mark() } } }
     var counts: [TermShelf: Int] { [.servers: places.count, .keys: keys.count, .commands: commands.count, .library: TermRecipe.all.count] }
     private var keys: [String] = [], commands: [TermCommand] = []
     private let look: FormLook, field = NSTextField(), box: FormBox, scroll = NSScrollView(), list = TermList(), none = NSTextField(labelWithString: "")
@@ -156,6 +158,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
         let n = picked.count
         foot.isHidden = n == 0; hint.isHidden = n > 0 || (shelf == .servers ? places.isEmpty : shelf == .keys)
         hint.stringValue = switch shelf {
+        case .servers where joining != nil: L("Goes into the tab “\(joining!)”", "Sẽ vào tab “\(joining!)”")
         case .servers, .keys: L("⌘-click to pick several and open them side by side", "Giữ ⌘ và bấm để chọn nhiều, mở cạnh nhau")
         case .commands: L("In a terminal these are in the column on the right", "Khi mở terminal, các lệnh này nằm ở cột bên phải")
         case .library: L("⚠ changes something. In a terminal: right column, click to type it", "⚠ là lệnh có thay đổi máy. Khi mở terminal: cột bên phải, bấm là gõ sẵn")

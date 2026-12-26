@@ -53,7 +53,7 @@ final class TermSpace {
     enum Body { case start, screens, files }
     var body: Body
     private(set) var panes: [TermSession] = [] { didSet { if (panes.count > 1) != (oldValue.count > 1) { side = nil } } }
-    /// The list on the left, as the person asked for it in this tab; nil leaves it to `showsSide`.
+    /// The list on the left, when the person put it away in this tab or took it back.
     var side: Bool?
     /// The screen that has the keyboard.
     private(set) var focus = 0
@@ -67,8 +67,8 @@ final class TermSpace {
     var page: AnyObject?
 
     init(_ body: Body) { self.body = body }
-    /// The list is for choosing a place and for screens seen together. One terminal, or files, get the whole width.
-    var showsSide: Bool { body == .start || (side ?? (body == .screens && panes.count > 1)) }
+    /// The list is for the Station's pages and for screens seen together. One terminal, or files, get the whole width.
+    var showsSide: Bool { body == .start || (panes.count > 1 && side != false) }
     var current: TermSession? { panes.indices.contains(focus) ? panes[focus] : nil }
     var room: Int { body == .files ? 0 : TermTiling.most - panes.count }
     /// Who gets what is typed: the screen in front first.
