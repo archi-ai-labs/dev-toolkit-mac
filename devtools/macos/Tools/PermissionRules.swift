@@ -97,10 +97,10 @@ enum PermRules {
     /// so it is never counted as missing.
     static func onFirstUse(_ kind: PermKind, _ f: PermFeatures) -> [String] {
         guard f.buddy else { return [] }
-        let typing = L("typing by voice", "gõ bằng giọng nói")
+        let typing = L("typing by voice", "gõ bằng giọng nói"), talking = L("talking with the buddy", "nói chuyện với nhân vật")
         return switch kind {
-        case .microphone: [typing, L("voice calls", "gọi thoại")]
-        case .speech: [typing]
+        case .microphone: [typing, talking, L("voice calls", "gọi thoại")]
+        case .speech: [typing, talking]
         case .automation: [L("the send-file shortcut", "phím tắt gửi file")]
         case .accessibility, .notifications, .screen: []
         }

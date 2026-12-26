@@ -87,6 +87,9 @@ suites_done() {
 opt=$quick suite "$tmp/run-buddy-tests" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Buddy/BuddyFace.swift "$here"/Buddy/BuddyAntics.swift "$here"/Buddy/BuddyEmote.swift "$here"/Buddy/BuddyPen.swift "$here"/Buddy/BuddyCast.swift "$here"/Buddy/Buddy3D.swift "$here"/Buddy/BuddyArt.swift "$here"/Buddy/BuddyWindow.swift "$here"/Buddy/BuddyHoliday.swift "$here"/Buddy/BuddyHolidayArt.swift "$here"/Buddy/BuddyHolidayStage.swift \
   "$here"/Buddy/BuddyModel.swift "$here"/Buddy/BuddyConnect.swift "$here"/Buddy/BuddyRouter.swift "$here"/Buddy/BuddyLocal.swift "$here"/Buddy/BuddyGuard.swift "$here"/Buddy/BuddyTouch.swift "$here"/Buddy/BuddyAgent.swift "$here"/Buddy/BuddyInfo.swift "$here"/Buddy/BuddyNews.swift "$here"/Buddy/BuddyText.swift "$here"/Buddy/BuddyMind.swift "$here"/Buddy/BuddyTheme.swift "$here"/Buddy/BuddyVoice.swift "$here"/Tools/PermissionRules.swift "$here"/Buddy/BuddyTools.swift "$here"/Buddy/BuddyEnergy.swift "$here"/Buddy/BuddyKnacks.swift "$here"/Buddy/BuddyCards.swift "$here"/Buddy/BuddyOutside.swift "$here"/Buddy/BuddyPapers.swift "$here"/Buddy/BuddyPictureShelf.swift "$here"/Habits/HabitOffline.swift "$here"/Tools/CommandTokenize.swift "$here"/Tools/CommandPaths.swift "$here"/Tools/CommandRisk.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here/Tests/Buddy/main.swift"
 
+# Talking back and forth (Buddy/BuddyTalk.swift): turns, the end of a sentence, what is read aloud; no microphone, no network.
+suite "$tmp/run-talk-tests" -- -target $app_target "$here/Lang.swift" "$here"/Buddy/BuddyVoice.swift "$here"/Buddy/BuddyTalk.swift "$here"/Tools/PermissionRules.swift "$here/Tests/Talk/main.swift"
+
 # CPU/RAM (Stats/, merged from MiniStats). Reads this Mac's own numbers too.
 suite live "$tmp/run-tests" -- -target $target "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Stats/Rates.swift "$here"/Stats/Sensors.swift "$here"/Stats/AppLoad.swift "$here/Tests/main.swift"
 # The item in the menu bar (Stats/MenuBarLook.swift, StatusImage.swift): what is kept, and every look drawn off screen.
@@ -212,8 +215,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>DevToolsBuilt</key><string>$(date -u +%Y-%m-%dT%H:%M:%SZ)</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSUIElement</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>The buddy listens only while you hold its key or after you click its microphone, to turn what you say into text, and during a voice call you made or answered, to send your voice to the other Mac.</string>
-  <key>NSSpeechRecognitionUsageDescription</key><string>Turns what you say to the buddy into text in its chat box. Unless macOS can do it on this Mac, the sound goes to Apple to be recognized. The text is sent to a model only when you press Return.</string>
+  <key>NSMicrophoneUsageDescription</key><string>The buddy listens only while you hold its key, after you click its microphone, or while its talking screen is open, to turn what you say into text, and during a voice call you made or answered, to send your voice to the other Mac.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Turns what you say to the buddy into text. Unless macOS can do it on this Mac, the sound goes to Apple to be recognized. With the microphone button the text waits in the chat box until you press Return; on the talking screen each sentence is sent to the model by itself when you stop speaking.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSLocalNetworkUsageDescription</key><string>Sends files, messages, pings and calls to other Dev Buddies: your own Macs on Tailscale, and Macs on this network only while you let them in. Each file waits for a yes on the other Mac.</string>
   <key>NSAppleEventsUsageDescription</key><string>When you press the send shortcut, Dev Buddy asks Finder which files are selected, to send them to another Dev Buddy. Nothing else is read.</string>

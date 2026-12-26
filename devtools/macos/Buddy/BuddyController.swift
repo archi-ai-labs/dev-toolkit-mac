@@ -214,6 +214,21 @@ enum BuddySettings {
     /// Talking instead of typing; the words land in `draft`, after what was already there.
     let voice: BuddyVoice
     private var voiceBase = ""
+    /// Talking back and forth (BuddyTalkMode.swift); `aloud` while its screen is up.
+    lazy var talking = TalkMode(self)
+    @Published var aloud = false
+    private(set) var savedName = ""
+    private var lent = false
+    /// The AI kept for the chat, whichever answers right now.
+    var saved: ChatProvider { ChatProviders.find(BuddySettings.provider) }
+    /// Another AI answers for a while. The choice in Settings stays; nil gives the chat its own back.
+    func lend(_ p: ChatProvider?) {
+        if !lent { savedName = modelName }
+        guard lent || p != nil else { return }
+        lent = p != nil
+        provider = p ?? saved; keyName = BuddySettings.keyName(provider.id)
+        if let e = (provider as? LocalProvider)?.engine { here = LocalAI.shared.state(e) }
+    }
     var readKey: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
     /// The same without Touch ID or a Keychain dialog: for reads nobody clicked for (the model list).
     var readKeyQuietly: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
@@ -518,7 +533,7 @@ enum BuddySettings {
     }
 
     func shutDown() {
-        voice.shutDown()
+        voice.shutDown(); talking.stop()
         run?.stop(); work?.cancel()
         run = nil; busy = false; lines = []; turns = []; draft = ""
     }
@@ -1441,6 +1456,7 @@ final class SavedMemory: AgentMemory {
     private var watcher: NSObjectProtocol?, escape: HotKey?, clock: Timer?, talkKey: HotKey?, sendKey: HotKey?
     /// Hold to talk, from anywhere. Shown in the chat only when Dev Buddy got it.
     static let talkKeyName = "⌃⌥V"
+    private var calling: AnyCancellable?
     private var options: MenuPanel?, optionsWatch: [Any] = [], optionsLeft: NSObjectProtocol?, optionsFromChat = false
     var readKey: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
     var addKey: () -> Void = {}
@@ -1675,6 +1691,9 @@ final class SavedMemory: AgentMemory {
             [s?.frame, s?.messages.frame, self?.brief?.frame, self?.talk?.isVisible == true ? self?.talk?.frame : nil].compactMap { $0 }
         }
         s.calls.onTalking = { [weak c] in c?.voice.shutDown() }
+        // Ringing already: talking with the buddy ends, and its microphone with it.
+        calling = s.calls.model.$stage.sink { [weak c] stage in MainActor.assumeIsolated { if stage != .over { c?.talking.stop() } } }
+        c.talking.busyElsewhere = { [weak s] in s?.calls.live == true }
         share = s
         c.remind = { [weak l] in l?.remind($0) }
         let o = BuddyOutside()
@@ -1749,7 +1768,7 @@ final class SavedMemory: AgentMemory {
         if let watcher { NotificationCenter.default.removeObserver(watcher) }
         NotificationCenter.default.removeObserver(self)
         life?.stop(); share?.stop(); share = nil; brief?.stop(); brief = nil; company?.stop(); talk?.close(); panel?.close()
-        life = nil; watcher = nil; company = nil; talk = nil; panel = nil; view = nil; chat = nil
+        life = nil; watcher = nil; company = nil; talk = nil; panel = nil; view = nil; chat = nil; calling = nil
     }
 
     private static var screens: [CGRect] { NSScreen.screens.map(\.visibleFrame) }
@@ -1841,7 +1860,7 @@ final class SavedMemory: AgentMemory {
             let t = ChatPanel(title: L("Buddy", "Bạn nhỏ"))
             t.appearance = BuddyTheme.now.appearance
             t.contentView = chatView(chat)
-            t.onEscape = { [weak self] in if self?.chat?.picker != nil { self?.chat?.picker = nil } else { self?.closeChat() } }
+            t.onEscape = { [weak self] in if self?.chat?.picker != nil { self?.chat?.picker = nil } else if self?.chat?.aloud == true { self?.chat?.talking.stop() } else { self?.closeChat() } }
             talk = t
         }
         chat.checkAccess(); chat.shown = true
@@ -1870,14 +1889,14 @@ final class SavedMemory: AgentMemory {
     /// The key went down: the chat comes up on its talking screen and listens until the key is let go.
     private func holdToTalk() {
         // In a call the key does nothing: what you say goes to the other Mac.
-        guard let chat, chat.run == nil, !chat.busy, !chat.voice.flow.listening, chat.ready, share?.calls.live != true else { return }
+        guard let chat, chat.run == nil, !chat.busy, !chat.voice.flow.listening, !chat.aloud, chat.ready, share?.calls.live != true else { return }
         chat.choosing = false
         if chat.free { chat.mode = .talk }
         if talk?.isVisible != true { showChat(focus: true) }
         chat.voice.press()
     }
 
-    private func closeChat() { chat?.voice.shutDown(); talk?.orderOut(nil); chat?.shown = false; company?.chatClosed() }
+    private func closeChat() { chat?.voice.shutDown(); chat?.talking.stop(); talk?.orderOut(nil); chat?.shown = false; company?.chatClosed() }
 
     /// The ground of a scene playing beside the open chat: the chat stands clear of it until it is over.
     private var sceneGround: CGRect?

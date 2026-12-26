@@ -11,6 +11,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Talk back and forth with the buddy** (experimental, as the buddy is): the sound wave beside the chat's microphone. You
+  speak, it answers aloud and listens again. Each sentence is sent by itself, to a model on this Mac when there is one, and it
+  says so before the first time. Speak over it to stop it. Approvals still need their button. The microphone button works as
+  before: nothing is sent until you press Return.
 - **Cat 3D**, a thirteenth character for the buddy: the cat as a solid model. Its head, body and tail turn with the pointer, it
   shows its back when it sulks, and it has every mood and color of the flat cat, which stays as it was. Its arms bend at the
   elbow: it waves, swings them as it walks, and holds its book and its glass. It takes about 18 MB more memory while it moves.

@@ -58,8 +58,8 @@ struct BuddyChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !chat.choosing { TabsBar(now: .ai, close: close) }
-            header
-            if chat.choosing { LookPicker(now: chat.look, pick: pick) { chat.choosing = false; typing = true } } else { talk }
+            if chat.aloud { TalkScreen(chat: chat, talk: chat.talking) } else { header }
+            if chat.aloud {} else if chat.choosing { LookPicker(now: chat.look, pick: pick) { chat.choosing = false; typing = true } } else { talk }
         }
         .overlay(alignment: .topLeading) {
             if chat.picker != nil, !chat.choosing {
@@ -316,7 +316,10 @@ struct BuddyChatView: View {
                 .padding(.leading, theme == .compact ? 6 : 10).padding(.top, 8).padding(.trailing, 6)
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
-                    if !asked, !chat.busy { MicButton(voice: chat.voice) }
+                    if !asked, !chat.busy {
+                        MicButton(voice: chat.voice)
+                        TalkButton { chat.talking.start() }
+                    }
                     if chat.busy { RoundButton("stop.fill", L("Stop", "Dừng")) { chat.stop() } }
                     else { RoundButton("arrow.up", L("Send", "Gửi")) { chat.send() }.disabled(chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
                 }
@@ -426,6 +429,18 @@ private struct MicButton: View {
     }
 }
 
+/// Starts talking back and forth (BuddyTalkView.swift).
+private struct TalkButton: View {
+    var start: () -> Void
+    var body: some View {
+        let name = L("Talk back and forth", "Nói chuyện qua lại")
+        Button(action: start) {
+            Image(systemName: "waveform").font(.system(size: 13, weight: .semibold)).foregroundStyle(Tone.quiet).frame(width: 32, height: 32).contentShape(Circle())
+        }
+        .buttonStyle(.plain).hint(name).accessibilityLabel(name)
+    }
+}
+
 /// What the microphone is doing, above the text box: waiting for macOS, listening (and where the sound goes), or why it stopped.
 private struct VoiceNote: View {
     @ObservedObject var voice: BuddyVoice
@@ -480,7 +495,7 @@ private struct RoundButton: View {
 }
 
 /// Only a line whose words changed is laid out again: an answer in progress redraws itself, not the whole talk.
-private struct LineView: View, Equatable {
+struct LineView: View, Equatable {
     var line: BuddyChat.Line, last: Bool, writing: Bool, look: BuddyLook
     var again: () -> Void, take: (BuddyChat.Offer.ID, Bool) -> Void, press: (ActionOffer.ID) -> Void
     var pressed: (BuddyChat.Pick) -> Void = { _ in }
