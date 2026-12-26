@@ -16,6 +16,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   you like; you press Run. Add servers of your own (address, port, user, which key file, a note) and save the commands you use
   often: a click types one, or runs it if you say so. Only the place of a key file is kept; keys and passwords stay with
   macOS's own `ssh`. A tab keeps its last 10,000 lines in memory, never on the disk; the gear raises that to 200,000.
+  The line at the bottom shows lines kept, new lines a second, and the CPU and memory the tabs use.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
 

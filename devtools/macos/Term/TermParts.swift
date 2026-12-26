@@ -18,7 +18,7 @@ final class TermRowButton: NSButton {
     var on = false { didSet { if on != oldValue { needsDisplay = true } } }
     private var hovering = false { didSet { needsDisplay = true; showMore() } }
     /// What else can be done with it: under a button while the pointer or the keyboard is on the line, and with a right click.
-    var choices: [TermMenuItem] = [] { didSet { addMore() } }
+    var choices: [TermChoiceItem] = [] { didSet { addMore() } }
     private var more: FormButton?
 
     init(_ title: String, icon: String?, _ look: FormLook, run: @escaping (NSEvent.ModifierFlags) -> Void) {
@@ -35,28 +35,23 @@ final class TermRowButton: NSButton {
 
     private func addMore() {
         guard more == nil, !choices.isEmpty else { return }
-        let b = FormButton("", .link, look, icon: "ellipsis") { [weak self] in
-            guard let self, let m = self.menu(), let b = self.more else { return }
-            m.popUp(positioning: nil, at: NSPoint(x: 0, y: self.bounds.height), in: b)
-            self.showMore()
-        }
+        let b = FormButton("", .link, look, icon: "ellipsis") { [weak self] in self?.openMore() }
         b.toolTip = L("Edit or remove", "Sửa hoặc xoá")
         b.setAccessibilityLabel(L("More for \(title)", "Thêm lựa chọn cho \(title)"))
         b.isHidden = true
         addSubview(b); more = b
         setAccessibilityCustomActions(choices.map { c in NSAccessibilityCustomAction(name: c.title) { c.run(); return true } })
     }
-    private func menu() -> NSMenu? {
-        guard !choices.isEmpty else { return nil }
-        let m = NSMenu()
-        m.autoenablesItems = false
-        for c in choices { c.menu?.removeItem(c); m.addItem(c) }
-        return m
+    private func openMore() {
+        guard let b = more, !choices.isEmpty else { return }
+        listing = true; showMore()
+        TermMenu.open(choices, under: b, look) { [weak self] in self?.listing = false; self?.showMore() }
     }
-    override func menu(for event: NSEvent) -> NSMenu? { menu() }
+    private var listing = false
+    override func rightMouseDown(with event: NSEvent) { if choices.isEmpty { super.rightMouseDown(with: event) } else { openMore() } }
     private func showMore() {
         let here = window?.firstResponder
-        more?.isHidden = !(hovering || here === self || (more != nil && here === more))
+        more?.isHidden = !(hovering || listing || here === self || (more != nil && here === more))
         needsDisplay = true
     }
     /// After the keyboard has moved on.
@@ -88,19 +83,6 @@ final class TermRowButton: NSButton {
         let h = t.size().height
         t.draw(in: NSRect(x: 36, y: ((bounds.height - h) / 2).rounded(), width: bounds.width - 36 - (busy ? 32 : 22), height: h))
     }
-}
-
-/// A line of a menu with what it does.
-final class TermMenuItem: NSMenuItem {
-    let run: () -> Void
-    init(_ title: String, icon: String, run: @escaping () -> Void) {
-        self.run = run
-        super.init(title: title, action: #selector(pressed), keyEquivalent: "")
-        target = self
-        image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
-    }
-    required init(coder: NSCoder) { fatalError() }
-    @objc private func pressed() { run() }
 }
 
 /// A title with its icon and a plus, over a list of its own.
@@ -199,11 +181,11 @@ final class TermSide: NSView, NSTextFieldDelegate {
         shown = places.filter { words.isEmpty || $0.server?.range(of: words, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
         servers.rows = shown.map { k in
             let b = TermRowButton(k.server ?? "", icon: nil, look) { [weak self] m in self?.onServer(k, m.contains(.option)) }
-            let another = TermMenuItem(L("Open another tab", "Mở thêm tab"), icon: "plus.square.on.square") { [weak self] in self?.onServer(k, true) }
+            let another = TermChoiceItem(title: L("Open another tab", "Mở thêm tab"), icon: "plus.square.on.square", run: { [weak self] in self?.onServer(k, true) })
             if case .saved(let s) = k {
                 b.toolTip = [s.name, s.place, s.note].filter { !$0.isEmpty }.joined(separator: "\n")
-                b.choices = [another, TermMenuItem(L("Edit…", "Sửa…"), icon: "pencil") { [weak self] in self?.onEditServer(s) },
-                             TermMenuItem(L("Remove…", "Xoá…"), icon: "trash") { [weak self] in self?.onRemoveServer(s) }]
+                b.choices = [another, TermChoiceItem(title: L("Edit…", "Sửa…"), icon: "pencil", run: { [weak self] in self?.onEditServer(s) }),
+                             TermChoiceItem(title: L("Remove…", "Xoá…"), icon: "trash", run: { [weak self] in self?.onRemoveServer(s) })]
             } else {
                 b.toolTip = (k.server ?? "") + "\n~/.ssh/config\n" + L("Option-click: another tab", "Giữ Option và bấm: mở thêm tab")
             }
@@ -249,8 +231,8 @@ final class TermCommands: NSView {
         section.rows = kept.map { c in
             let b = TermRowButton(c.title, icon: nil, look) { [weak self] _ in self?.onCommand(c) }
             b.toolTip = c.text + "\n" + (c.runs ? L("Click: runs in this tab", "Bấm: chạy ngay trong tab này") : L("Click: types it, you press Return", "Bấm: gõ sẵn, bạn nhấn Return"))
-            b.choices = [TermMenuItem(L("Edit…", "Sửa…"), icon: "pencil") { [weak self] in self?.onEdit(c) },
-                         TermMenuItem(L("Remove…", "Xoá…"), icon: "trash") { [weak self] in self?.onRemove(c) }]
+            b.choices = [TermChoiceItem(title: L("Edit…", "Sửa…"), icon: "pencil", run: { [weak self] in self?.onEdit(c) }),
+                         TermChoiceItem(title: L("Remove…", "Xoá…"), icon: "trash", run: { [weak self] in self?.onRemove(c) })]
             return b
         }
     }
@@ -439,6 +421,102 @@ final class TermRound: NSButton {
         look.shade(isHighlighted ? 0.24 : 0.12).setFill(); c.fill()
         look.edge.setStroke(); c.lineWidth = 1; c.stroke()
         if let i = look.icon("arrow.down", 13, look.ink, .semibold) { i.draw(in: NSRect(x: (bounds.width - i.size.width) / 2, y: (bounds.height - i.size.height) / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil) }
+    }
+}
+
+/// The line at the bottom: the log of the tab in front on the left, what the terminal costs on the right.
+final class TermStatus: NSView {
+    struct Now: Equatable {
+        var lines = 0, most = 0, bytes = 0, mostBytes = 0, speed = 0
+        var cpu = 0.0, programs = 0, logs = 0, tabs = 0
+    }
+    static let height: CGFloat = 26
+    private let look: FormLook, line = NSView()
+    private let kept: Item, log: Item, speed: Item, cpu: Item, ram: Item
+
+    init(_ look: FormLook) {
+        self.look = look
+        func item(_ icon: String, _ widest: String) -> Item { Item(icon, widest: widest, look) }
+        kept = item("text.alignleft", L("200,000 / 200,000 lines", "200.000 / 200.000 dòng"))
+        log = item("tray.full", L("Log 256 / 256 MB", "Log 256 / 256 MB"))
+        speed = item("arrow.down.to.line", L("000,000 lines/s", "000.000 dòng/s"))
+        cpu = item("cpu", "CPU 000%"); ram = item("memorychip", "RAM 0,00 GB")
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = look.shade(look.dark ? 0.06 : 0.05).cgColor
+        line.wantsLayer = true; line.layer?.backgroundColor = look.shade(0.12).cgColor
+        for v in [line, kept, log, speed, cpu, ram] as [NSView] { addSubview(v) }
+        setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(L("Terminal status", "Tình trạng terminal"))
+        kept.toolTip = L("Lines kept in this tab, and the most it keeps", "Số dòng đang giữ trong tab này, và mức tối đa")
+        log.toolTip = L("Memory for the log of this tab, and the most it takes", "RAM cho log của tab này, và mức tối đa")
+        speed.toolTip = L("New lines in this tab", "Số dòng mới trong tab này")
+        cpu.toolTip = L("All tabs: reading, drawing and the programs in them. 100% is one core.", "Mọi tab: đọc log, vẽ chữ và các chương trình trong tab. 100% là một nhân.")
+        say(Now())
+    }
+    required init?(coder: NSCoder) { nil }
+    override var isFlipped: Bool { true }
+
+    private static func number(_ x: Double, _ digits: Int = 0) -> String {
+        let f = digits == 0 ? whole : tenth
+        f.groupingSeparator = L(",", "."); f.decimalSeparator = L(".", ",")
+        return f.string(from: x as NSNumber) ?? ""
+    }
+    private static let whole = make(0), tenth = make(1)
+    private static func make(_ d: Int) -> NumberFormatter { let f = NumberFormatter(); f.numberStyle = .decimal; f.usesGroupingSeparator = true; f.minimumFractionDigits = d; f.maximumFractionDigits = d; return f }
+    /// "3,2" under ten, "32" from there on.
+    private static func short(_ x: Double) -> String { number(x, x < 9.95 ? 1 : 0) }
+    static func size(_ bytes: Int) -> String {
+        let mb = Double(bytes) / 1_048_576
+        return mb < 1000 ? short(mb) + " MB" : number(mb / 1024, 1) + " GB"
+    }
+
+    func say(_ n: Now) {
+        let f = Self.number
+        kept.say(f(Double(n.lines), 0) + " / " + f(Double(n.most), 0) + L(" lines", " dòng"))
+        log.say("Log " + Self.short(Double(n.bytes) / 1_048_576) + " / " + Self.size(n.mostBytes))
+        speed.say(f(Double(n.speed), 0) + L(" lines/s", " dòng/s"))
+        cpu.say("CPU " + Self.short(n.cpu) + "%")
+        ram.say("RAM " + Self.size(n.programs + n.logs))
+        ram.toolTip = L("All \(n.tabs) tabs: \(Self.size(n.logs)) of log, \(Self.size(n.programs)) for the programs in them",
+                        "Cả \(n.tabs) tab: \(Self.size(n.logs)) log, \(Self.size(n.programs)) cho các chương trình trong tab")
+    }
+
+    /// What does not fit goes, the least needed first; nothing is cut off.
+    override func layout() {
+        super.layout()
+        line.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 1)
+        let gap: CGFloat = 18, room = bounds.width - 24
+        var shown = [kept, log, speed, cpu, ram]
+        for v in [log, speed, kept] where shown.reduce(-gap, { $0 + $1.widest + gap }) > room { shown.removeAll { $0 === v } }
+        for v in [kept, log, speed, cpu, ram] { v.isHidden = !shown.contains { $0 === v } }
+        var x: CGFloat = 12
+        for v in [kept, log, speed] where !v.isHidden { v.frame = NSRect(x: x, y: 1, width: v.widest, height: bounds.height - 1); x += v.widest + gap }
+        x = bounds.width - 12
+        for v in [ram, cpu] { x -= v.widest; v.frame = NSRect(x: x, y: 1, width: v.widest, height: bounds.height - 1); x -= gap }
+    }
+
+    /// An icon and a number. Its place is kept for the longest it can be, so nothing beside it moves.
+    final class Item: NSView {
+        let widest: CGFloat
+        private let icon = NSImageView(), words = NSTextField(labelWithString: "")
+        init(_ name: String, widest text: String, _ look: FormLook) {
+            words.font = look.mono ? look.font(11.5) : .monospacedDigitSystemFont(ofSize: 11.5, weight: .regular)
+            words.textColor = look.quiet
+            icon.image = look.icon(name, 10.5, look.quiet)
+            icon.setAccessibilityElement(false)
+            widest = (NSAttributedString(string: text, attributes: [.font: words.font!]).size().width + 26).rounded(.up)
+            super.init(frame: .zero)
+            addSubview(icon); addSubview(words)
+        }
+        required init?(coder: NSCoder) { nil }
+        override var isFlipped: Bool { true }
+        func say(_ s: String) { if words.stringValue != s { words.stringValue = s } }
+        override func layout() {
+            super.layout()
+            let s = icon.image?.size ?? .zero, h = words.intrinsicContentSize.height
+            icon.frame = NSRect(x: (16 - s.width) / 2, y: (bounds.height - s.height) / 2, width: s.width, height: s.height)
+            words.frame = NSRect(x: 18, y: ((bounds.height - h) / 2).rounded(), width: bounds.width - 18, height: h)
+        }
     }
 }
 

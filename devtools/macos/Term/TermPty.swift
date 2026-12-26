@@ -49,6 +49,8 @@ struct TermLaunch: Equatable {
 /// writes faster waits in the kernel, as it would for a slow terminal: nothing piles up here.
 final class TermPty {
     let pid: pid_t
+    /// The terminal device its programs sit on; 0 when it is not known.
+    let device: dev_t
     private let master: Int32
     private let queue: DispatchQueue, writing: DispatchQueue
     private var reader: DispatchSourceRead?, exit: DispatchSourceProcess?
@@ -89,8 +91,8 @@ final class TermPty {
         let path = strdup(launch.path)!, argv = list(launch.arguments), envp = list(launch.environment.map { "\($0.key)=\($0.value)" })
         defer { Darwin.free(path); free(argv); free(envp) }
         var size = winsize(ws_row: UInt16(rows), ws_col: UInt16(cols), ws_xpixel: 0, ws_ypixel: 0)
-        var t = termios(), side: Int32 = -1
-        let child = forkpty(&side, nil, nil, &size)
+        var t = termios(), side: Int32 = -1, name = [CChar](repeating: 0, count: 1024)
+        let child = forkpty(&side, &name, nil, &size)
         if child == 0 {
             if tcgetattr(0, &t) == 0 { t.c_iflag |= tcflag_t(IUTF8); tcsetattr(0, TCSANOW, &t) }   // Backspace takes a whole letter
             posix_spawn(nil, path, &actions, &attr, argv, envp)
@@ -99,6 +101,8 @@ final class TermPty {
         guard child > 0 else { return nil }
         master = side
         pid = child
+        var info = stat()
+        device = stat(name, &info) == 0 ? info.st_rdev : 0
         _ = fcntl(master, F_SETFD, FD_CLOEXEC)
         _ = fcntl(master, F_SETFL, O_NONBLOCK)
     }
@@ -134,6 +138,8 @@ final class TermPty {
     }
 
     private func drain(_ buffer: UnsafeMutablePointer<UInt8>, most: Int) {
+        let began = TermWork.now()
+        defer { TermWork.add(since: began) }
         for _ in 0..<most {
             let n = Darwin.read(master, buffer, Self.chunk)
             if n > 0 { onData(buffer, n); continue }

@@ -80,6 +80,18 @@ s = TermSession(.saved(own), TermLaunch.server(own, ssh: fake)!); s.start()
 check(until(10) { s.ended != nil } && s.all.contains("args: -p 2222 -i /tmp/a key -o IdentitiesOnly=yes -- me@demo.example"), "a saved server: \(s.all)")
 try? FileManager.default.removeItem(atPath: fake)
 
+// What the tabs cost: a program that keeps one core busy, found by the device it sits on.
+s = run("yes > /dev/null & yes=$!; sleep 0.1; echo go; read x; kill $yes")
+check(until { s.all.contains("go") }, "busy")
+let device = s.pty?.device ?? 0
+check(device != 0, "the device is known")
+var meter = TermMeter()
+meter.sample([device]); _ = until(1) { false }; meter.sample([device])
+check(meter.cpu > 40 && meter.cpu < 130, "one busy core: \(meter.cpu)")
+check(meter.programs > 500_000 && meter.programs < 200 << 20, "its programs' memory: \(meter.programs)")
+s.send("\r"); check(until { s.ended != nil }, "ends"); meter.sample([device]); check(meter.programs == 0, "nothing left: \(meter.programs)")
+check(TermWork.total > 0, "its own work is counted")
+
 // Full-screen programs that come with macOS: they start, draw, and give the screen back.
 let sample = NSTemporaryDirectory() + "term-sample-\(getpid()).txt"
 try! (1...300).map { "row \($0)" }.joined(separator: "\n").write(toFile: sample, atomically: true, encoding: .utf8)

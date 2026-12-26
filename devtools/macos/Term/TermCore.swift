@@ -94,6 +94,8 @@ final class TermCore {
     /// 0 block, 1 underline, 2 bar.
     private(set) var cursorShape = 0
     var isAlternate: Bool { alt != nil }
+    /// Lines written since the start; a full-screen program's do not count.
+    private(set) var linesCome = 0
 
     /// Window title a program asked for: one line, no control characters, at most 200 of them.
     private(set) var title = ""
@@ -214,7 +216,9 @@ final class TermCore {
         switch b {
         case 0x08: if x > 0 { x -= 1 }; pending = false
         case 0x09: tab(1)
-        case 0x0A, 0x0B, 0x0C: if newlineMode { x = 0 }; lineFeed()
+        case 0x0A, 0x0B, 0x0C:
+            if alt == nil { linesCome += 1 }
+            if newlineMode { x = 0 }; lineFeed()
         case 0x0D: x = 0; pending = false
         case 0x0E: shifted = true
         case 0x0F: shifted = false

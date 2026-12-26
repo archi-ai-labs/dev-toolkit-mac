@@ -42,7 +42,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     private(set) var look: FormLook
     private(set) var term: TermView!
-    private var root: TermRoot!, side: TermSide!, commands: TermCommands!, strip: TermStrip!, end: TermEndBar!, down: TermRound!, findBar: TermFindBar!
+    private var root: TermRoot!, side: TermSide!, commands: TermCommands!, strip: TermStrip!, end: TermEndBar!, down: TermRound!, findBar: TermFindBar!, status: TermStatus!
+    private var meter = TermMeter(), pulse: Timer?, counted: (tab: ObjectIdentifier, lines: Int, at: UInt64)?
     private var themeWatch: NSKeyValueObservation?
 
     private static let sizeKey = "terminalFontSize", sideKey = "terminalSideHidden", commandsKey = "terminalCommandsHidden"
@@ -107,7 +108,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         findBar.onStep = { [weak self] in self?.step($0) }
         findBar.onClose = { [weak self] in self?.hideFind() }
         term.onScrolled = { [weak self] back in self?.down.isHidden = !back }
-        root = TermRoot(side: side, commands: commands, strip: strip, term: term, end: end, down: down, find: findBar)
+        status = TermStatus(look)
+        root = TermRoot(side: side, commands: commands, strip: strip, term: term, end: end, down: down, find: findBar, status: status)
         root.sideHidden = UserDefaults.standard.bool(forKey: Self.sideKey)
         root.commandsHidden = UserDefaults.standard.bool(forKey: Self.commandsKey)
         contentView = root
@@ -115,6 +117,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         term.show(current)
         if let words { showFind(); findBar.field.stringValue = words; search() }
         makeFirstResponder(term)
+        measure()
     }
 
     /// Tabs, the line at the end and the marks in the list, as they are now.
@@ -131,6 +134,41 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         if let name = s.kind.server { return name }
         let t = s.with { $0.title }
         return t.isEmpty ? L("This Mac", "Máy này") : t
+    }
+
+    // MARK: What it costs
+
+    /// Once a second, and only while the window can be seen.
+    func windowDidChangeOcclusionState(_ n: Notification) { beat() }
+    private func beat() {
+        guard occlusionState.contains(.visible), !tabs.isEmpty else { pulse?.invalidate(); pulse = nil; return }
+        guard pulse == nil else { return }
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.measure(again: true) } }
+        t.tolerance = 0.2
+        RunLoop.main.add(t, forMode: .common)
+        pulse = t
+        measure(again: true)
+    }
+    /// `again`: a new reading; without it only what belongs to the tab in front is said anew.
+    private var said = TermStatus.Now()
+    private func measure(again: Bool = false) {
+        if again {
+            meter.sample(tabs.compactMap { $0.pty?.device })
+            said.cpu = meter.cpu; said.programs = Int(meter.programs)
+            said.logs = tabs.reduce(0) { $0 + $1.with { $0.history.footprint } }
+        }
+        said.tabs = tabs.count
+        guard let s = current else { return }
+        let (lines, total) = s.with { core -> (Int, Int) in
+            said.most = core.history.limit; said.mostBytes = core.history.bytesLimit; said.bytes = core.history.bytes
+            return (core.history.count, core.linesCome)
+        }
+        said.lines = lines
+        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        if let c = counted, c.tab == ObjectIdentifier(s) {
+            if now - c.at > 500_000_000 { said.speed = Int((Double(max(0, total - c.lines)) / (Double(now - c.at) / 1e9)).rounded()); counted = (c.tab, total, now) }
+        } else { said.speed = 0; counted = (ObjectIdentifier(s), total, now) }
+        status.say(said)
     }
 
     // MARK: Tabs
@@ -177,6 +215,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         hideFind()
         term.show(tabs[i])
         refresh()
+        measure(); beat()
         makeFirstResponder(term)
     }
     func closeTab(_ i: Int) {
@@ -213,6 +252,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         tabs.forEach { $0.close() }
         tabs = []
         themeWatch = nil
+        pulse?.invalidate(); pulse = nil
         Self.open_ = nil
         NSApp.setActivationPolicy(.accessory)
     }
@@ -361,6 +401,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             k.save()
             self?.tabs.forEach { $0.keep(k) }
             self?.term.wake()
+            self?.measure()
         })
     }
 
@@ -429,7 +470,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
 /// Where the parts go. Plain frames, so a drag of the window's edge does no more work than it has to.
 final class TermRoot: NSView {
-    private let side: NSView, commands: NSView, strip: NSView, term: NSView, end: NSView, down: NSView, find: NSView
+    private let side: NSView, commands: NSView, strip: NSView, term: NSView, end: NSView, down: NSView, find: NSView, status: NSView
     static let sideWidth: CGFloat = 204, leastTerm: CGFloat = 380, top: CGFloat = 36, endHeight: CGFloat = 44
     var sideHidden = false { didSet { (strip as? TermStrip)?.sideHidden = sideHidden; needsLayout = true } }
     var commandsHidden = false { didSet { needsLayout = true } }
@@ -438,20 +479,21 @@ final class TermRoot: NSView {
     var commandsFit: Bool { bounds.width >= widthForCommands }
     var ended = false { didSet { needsLayout = true } }
 
-    init(side: TermSide, commands: TermCommands, strip: TermStrip, term: TermView, end: TermEndBar, down: TermRound, find: TermFindBar) {
-        self.side = side; self.commands = commands; self.strip = strip; self.term = term; self.end = end; self.down = down; self.find = find
+    init(side: TermSide, commands: TermCommands, strip: TermStrip, term: TermView, end: TermEndBar, down: TermRound, find: TermFindBar, status: TermStatus) {
+        self.side = side; self.commands = commands; self.strip = strip; self.term = term; self.end = end; self.down = down; self.find = find; self.status = status
         super.init(frame: NSRect(x: 0, y: 0, width: 1040, height: 640))
-        [term, commands, end, down, find, side, strip].forEach(addSubview)
+        [term, commands, end, down, find, side, strip, status].forEach(addSubview)
         down.isHidden = true; find.isHidden = true
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
     override func layout() {
         super.layout()
-        let w = bounds.width, h = bounds.height, left = sideHidden ? 0 : Self.sideWidth, foot = ended ? Self.endHeight : 0
+        let w = bounds.width, h = bounds.height - TermStatus.height, left = sideHidden ? 0 : Self.sideWidth, foot = ended ? Self.endHeight : 0
         let showing = !commandsHidden && commandsFit, right = w - (showing ? Self.sideWidth : 0)
         commands.isHidden = !showing
         commands.frame = NSRect(x: w - Self.sideWidth, y: Self.top, width: Self.sideWidth, height: max(0, h - Self.top))
+        status.frame = NSRect(x: 0, y: h, width: w, height: TermStatus.height)
         side.isHidden = sideHidden
         side.frame = NSRect(x: 0, y: 0, width: Self.sideWidth, height: h)
         strip.frame = NSRect(x: left, y: 0, width: w - left, height: Self.top)

@@ -211,7 +211,7 @@ final class TermServerSheet: TermSheet {
         let door = dress(port, s.port, example: "22", code: true, says: L("Port", "Cổng"))
         let who = dress(user, s.user, example: L("e.g. deploy", "VD: deploy"), code: true, says: L("User", "Tên đăng nhập"))
         let more = dress(note, s.note, example: L("e.g. runs the shop's API", "VD: chạy API bán hàng"), code: false, says: L("Note", "Ghi chú"))
-        key = TermPicker(look, L("Key file", "File key")) { [weak self] in self?.keyMenu() ?? NSMenu() }
+        key = TermPicker(look, L("Key file", "File key")) { [weak self] in self?.keyItems() ?? [] }
         let line = NSStackView(views: [field(L("Address *", "Địa chỉ *"), where_), field(L("Port", "Cổng"), door, width: 92)])
         line.spacing = 10
         lay(lead: L("Only the place of the key file is kept. macOS's ssh reads the key and asks for any password.",
@@ -222,21 +222,19 @@ final class TermServerSheet: TermSheet {
     }
     override func focusFirst() { _ = makeFirstResponder(name) }
 
-    private func keyMenu() -> NSMenu {
-        let m = NSMenu()
-        func add(_ path: String, _ title: String, _ icon: String) {
-            let i = TermMenuItem(title, icon: icon) { [weak self] in self?.server.key = path; self?.draw() }
-            i.state = server.key == path ? .on : .off
-            m.addItem(i)
+    private func keyItems() -> [TermChoiceItem] {
+        func item(_ path: String) -> TermChoiceItem {
+            let (file, folder) = Self.parts(path)
+            return TermChoiceItem(title: file, detail: folder, icon: "key", on: server.key == path) { [weak self] in self?.server.key = path; self?.draw() }
         }
-        add("", Self.usual, "sparkles")
-        let known = TermServer.keys()
-        m.addItem(.separator())
-        for k in known { add(k, k, "key") }
-        if !server.key.isEmpty, !known.contains(server.key) { add(server.key, server.key, "key") }
-        m.addItem(TermMenuItem(L("Choose a file…", "Chọn file khác…"), icon: "folder") { [weak self] in self?.choose() })
-        return m
+        var keys = TermServer.keys()
+        if !server.key.isEmpty, !keys.contains(server.key) { keys.append(server.key) }
+        var all = [TermChoiceItem(title: Self.usual, icon: "sparkles", on: server.key.isEmpty) { [weak self] in self?.server.key = ""; self?.draw() }] + keys.map(item)
+        if all.count > 1 { all[1].apart = true }
+        all.append(TermChoiceItem(title: L("Choose a file…", "Chọn file khác…"), icon: "folder", apart: true) { [weak self] in self?.choose() })
+        return all
     }
+    private static func parts(_ path: String) -> (String, String) { ((path as NSString).lastPathComponent, (path as NSString).deletingLastPathComponent) }
     private static var usual: String { L("Automatic, as ssh does", "Tự động, theo ssh") }
     private func choose() {
         let p = NSOpenPanel()
@@ -258,7 +256,8 @@ final class TermServerSheet: TermSheet {
     }
     private func draw() {
         guard run != nil else { return }
-        key.show(server.key.isEmpty ? Self.usual : server.key, icon: server.key.isEmpty ? "sparkles" : "key")
+        let (file, folder) = Self.parts(server.key)
+        key.show(server.key.isEmpty ? Self.usual : file, detail: folder, icon: server.key.isEmpty ? "sparkles" : "key")
         let s = read(), p = s.problem(among: others)
         run.dimmed = p != nil
         if !pressed { say(gone) } else { let (w, f) = words(p); say(w ?? gone, at: f) }
@@ -365,9 +364,10 @@ final class TermKeepSheet: TermSheet {
 
 /// A field that opens a menu: what is chosen, and an arrow.
 final class TermPicker: NSButton {
-    private let look: FormLook, items: () -> NSMenu
-    private var icon = ""
-    init(_ look: FormLook, _ says: String, items: @escaping () -> NSMenu) {
+    private let look: FormLook, items: () -> [TermChoiceItem]
+    private var icon = "", detail = ""
+    private var open = false { didSet { needsDisplay = true } }
+    init(_ look: FormLook, _ says: String, items: @escaping () -> [TermChoiceItem]) {
         self.look = look; self.items = items
         super.init(frame: .zero)
         isBordered = false; focusRingType = .none
@@ -375,8 +375,17 @@ final class TermPicker: NSButton {
         setAccessibilityRole(.popUpButton); setAccessibilityLabel(says)
     }
     required init?(coder: NSCoder) { nil }
-    func show(_ s: String, icon: String) { title = s; self.icon = icon; toolTip = s; setAccessibilityValue(s); needsDisplay = true }
-    @objc private func pressed() { items().popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.height + 4), in: self) }
+    func show(_ s: String, detail: String, icon: String) {
+        title = s; self.icon = icon; self.detail = detail
+        toolTip = detail.isEmpty ? s : detail + "/" + s
+        setAccessibilityValue(toolTip); needsDisplay = true
+    }
+    @objc private func pressed() {
+        guard !open else { return }
+        window?.makeFirstResponder(self)
+        open = true
+        TermMenu.open(items(), under: self, width: bounds.width, look) { [weak self] in self?.open = false }
+    }
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { true }
     override func keyDown(with e: NSEvent) { if [36, 76, 125].contains(e.keyCode) { performClick(nil) } else { super.keyDown(with: e) } }
@@ -384,17 +393,23 @@ final class TermPicker: NSButton {
     override func resignFirstResponder() -> Bool { needsDisplay = true; return true }
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 34) }
     override func draw(_ dirtyRect: NSRect) {
-        let focused = window?.firstResponder === self, p = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: look.small, yRadius: look.small)
+        let focused = open || window?.firstResponder === self, p = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: look.small, yRadius: look.small)
         look.field.setFill(); p.fill()
         (focused ? look.accent : look.edge).setStroke(); p.lineWidth = focused ? 2 : 1; p.stroke()
         func put(_ name: String, _ x: CGFloat, _ size: CGFloat) {
             guard let i = look.icon(name, size, look.quiet) else { return }
             i.draw(in: NSRect(x: x + (16 - i.size.width) / 2, y: (bounds.height - i.size.height) / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
-        put(icon, 10, 11.5); put("chevron.down", bounds.width - 27, 10)
+        put(icon, 10, 11.5); put(open ? "chevron.up" : "chevron.down", bounds.width - 27, 10)
         let style = NSMutableParagraphStyle(); style.lineBreakMode = .byTruncatingMiddle
         let t = NSAttributedString(string: title, attributes: [.font: look.font(13), .foregroundColor: look.ink, .paragraphStyle: style]), h = t.size().height
-        t.draw(in: NSRect(x: 32, y: ((bounds.height - h) / 2).rounded(), width: bounds.width - 64, height: h))
+        var right = bounds.width - 34
+        if !detail.isEmpty {
+            let d = NSAttributedString(string: detail, attributes: [.font: look.font(12), .foregroundColor: look.quiet, .paragraphStyle: style]), s = d.size(), w = min(s.width + 1, bounds.width * 0.45)
+            d.draw(in: NSRect(x: right - w, y: ((bounds.height - s.height) / 2).rounded(), width: w, height: s.height))
+            right -= w + 10
+        }
+        t.draw(in: NSRect(x: 32, y: ((bounds.height - h) / 2).rounded(), width: max(0, right - 32), height: h))
     }
 }
 

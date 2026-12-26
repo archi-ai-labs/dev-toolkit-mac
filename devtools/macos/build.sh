@@ -141,7 +141,7 @@ if [[ -d "$habits_src/node_modules" ]]; then (cd "$habits_src" && npm run --sile
 suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/*.swift "$here/Tests/Habits/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
 
 # The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved and the log commands, whole and cut at random places.
-term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift)
+term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift)
 suite "$tmp/run-term-tests" -- -target $app_target "${term_core[@]}" "$here/Tests/Term/main.swift"
 # The same with real programs on a pseudo-terminal (a shell, vim, less, top, a pretend ssh); no network. Always runs.
 suite live env SECRET_X=1 "$tmp/run-termpty-tests" -- -target $app_target "${term_core[@]}" "$here/Tests/TermPty/main.swift"

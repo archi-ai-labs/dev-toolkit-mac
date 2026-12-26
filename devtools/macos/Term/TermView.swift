@@ -172,7 +172,6 @@ final class TermView: NSView, NSTextInputClient {
     @objc private func keyChanged() { drawCursorRow() }
 
     /// Something changed: draw with the display's next picture.
-    /// Draws again soon, whether or not there is new output.
     func wake() { dirty = true; if canBeSeen { link?.isPaused = false } }
 
     @objc private func tick() {
@@ -180,7 +179,9 @@ final class TermView: NSView, NSTextInputClient {
         // Every row was replaced since the last picture: nobody reads that, so every other picture is enough.
         if skip { skip = false; return }
         dirty = false
+        let began = TermWork.now()
         refresh()
+        TermWork.add(since: began)
     }
 
     private func redrawAll() {
@@ -236,6 +237,8 @@ final class TermView: NSView, NSTextInputClient {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        let began = TermWork.now()
+        defer { TermWork.add(since: began) }
         ctx.setFillColor(ground)
         ctx.fill(dirtyRect)
         guard rows > 0, session != nil else { return }

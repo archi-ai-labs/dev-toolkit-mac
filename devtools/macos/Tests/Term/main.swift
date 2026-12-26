@@ -286,6 +286,8 @@ let prefs = UserDefaults(suiteName: "term-tests-\(getpid())")!
 prefs.set(7, forKey: "terminalLines"); check(TermKeep.saved(prefs) == TermKeep(), "only the steps on offer")
 TermKeep(lines: 200_000, megabytes: 256).save(prefs); check(TermKeep.saved(prefs) == TermKeep(lines: 200_000, megabytes: 256), "remembered")
 prefs.removePersistentDomain(forName: "term-tests-\(getpid())")
+t = term(20, 5, "a\r\nb\r\nc"); t.resize(cols: 5, rows: 2); check(t.linesCome == 2, "a new size brings no lines: \(t.linesCome)")
+t.feed("\(esc)[?1049h\n\n\(esc)[?1049l\n"); check(t.linesCome == 3, "nor does a full-screen program: \(t.linesCome)")
 
 print(failures == 0 ? "OK — \(checks) terminal checks passed" : "\(failures)/\(checks) terminal checks FAILED")
 exit(failures == 0 ? 0 : 1)
