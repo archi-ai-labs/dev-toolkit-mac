@@ -55,7 +55,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     private var meter = TermMeter(), pulse: Timer?, counted: (tab: ObjectIdentifier, lines: Int, at: UInt64)?
     private var themeWatch: NSKeyValueObservation?
 
-    private static let sizeKey = "terminalFontSize", commandsKey = "terminalCommandsHidden"
+    private static let sizeKey = "terminalFontSize"
     private var fontSize: CGFloat {
         get { let v = UserDefaults.standard.double(forKey: Self.sizeKey); return TermView.sizes.contains(v) ? v : 12.5 }
         set { UserDefaults.standard.set(min(max(newValue, TermView.sizes.lowerBound), TermView.sizes.upperBound), forKey: Self.sizeKey) }
@@ -93,15 +93,20 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         stage?.show([], front: 0, big: false, moves: false)
         let words = findBar?.isHidden == false ? findBar.field.stringValue : nil
         stage = TermStage(look)
-        start = TermStart(look)
+        start = TermStart(look); commands = TermCommands(look.raised)
         start.onOpen = { [weak self] in self?.open($0) }
         start.onGroup = { [weak self] in self?.open(group: $0) }
         start.onServer = { [weak self] in self?.edit(server: $0) }
         start.onRemoveServer = { [weak self] in self?.remove(server: $0) }
         start.onServerWith = { [weak self] in self?.edit(server: TermServer(key: $0), new: true) }
-        start.onCommand = { [weak self] in self?.edit(command: $0) }
-        start.onRemoveCommand = { [weak self] in self?.remove(command: $0) }
-        start.onKeep = { [weak self] in self?.edit(command: $0.command, new: true) }
+        start.onAddCommand = { [weak self] in self?.edit(command: nil) }
+        start.deck.onCommand = { [weak self] in self?.edit(command: $0) }
+        start.deck.onRecipe = { [weak self] in self?.edit(command: $0.command, new: true) }
+        for d in [start.deck, commands.deck] {
+            d.onKeep = { [weak self] in self?.edit(command: $0.command, new: true) }
+            d.onEdit = { [weak self] in self?.edit(command: $0) }
+            d.onRemove = { [weak self] in self?.remove(command: $0) }
+        }
         start.onRemoveGroup = { [weak self] in self?.remove(group: $0) }
         start.onDrag = { [weak self] kind, e in self?.drag(.place(kind), e) }
         start.onFiles = { [weak self] in self?.openFiles($0) }
@@ -109,15 +114,14 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         files.host = self
         files.onTerminal = { [weak self] in self?.newTab($0) }
         for v in [stage, start, files] as [NSView] { look.frame(v) }
-        side = TermSide(behind); commands = TermCommands(behind)
+        side = TermSide(behind)
         side.onShelf = { [weak self] in guard let self else { return }; self.start.turn(to: $0); self.refresh(); self.focusScreen() }
         side.onScreen = { [weak self] i in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; if t.big { t.focus(on: t.panes[i]); self.arrange() }; self.focus(on: t.panes[i]) }
         side.onDragScreen = { [weak self] i, e in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; self.drag(.screen(t.panes[i]), e) }
         side.onSplit = { [weak self] in self?.splitMenu(under: $0) }
-        commands.onKeep = { [weak self] in self?.edit(command: $0.command, new: true) }
         commands.onCommand = { [weak self] in self?.use($0) }
-        commands.onEdit = { [weak self] in self?.edit(command: $0) }
-        commands.onRemove = { [weak self] in self?.remove(command: $0) }
+        commands.onAdd = { [weak self] in self?.edit(command: nil) }
+        commands.onShut = { [weak self] in self?.root.drawer = false; self?.focusScreen() }
         strip = TermStrip(behind); strip.full = isFull
         strip.onPick = { [weak self] in self?.pick($0) }
         strip.onClose = { [weak self] in self?.closeTab($0) }
@@ -138,7 +142,6 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         status = TermStatus(behind)
         showLists()
         root = TermRoot(side: side, commands: commands, strip: strip, stage: stage, pages: [start, files], find: findBar, status: status)
-        root.commandsHidden = UserDefaults.standard.bool(forKey: Self.commandsKey)
         contentView = root
         arrange()
         if let words { showFind(); findBar.field.stringValue = words; search() }
@@ -159,7 +162,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let s = space, on = s?.body == .screens
         stage.isHidden = !on; start.isHidden = s?.body != .start; files.isHidden = s?.body != .files
         files.show(s?.page as? FileDesk)
-        root.wide = !on
+        if !on { root.drawer = false }
         let hidden = s?.showsSide == false
         if hidden != root.sideHidden {   // it comes in by itself; the page is simply where it should be
             root.sideHidden = hidden
@@ -531,13 +534,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         t.side = !root.sideHidden
     }
     private func toggleCommands() {
-        if !root.commandsHidden, !root.commandsFit {   // wanted, but the window is too narrow: make room for it
-            var f = frame; f.size.width = root.widthForCommands
-            if let area = screen?.visibleFrame { f.origin.x = max(area.minX, min(f.minX, area.maxX - f.width)) }
-            return setFrame(f, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        }
-        root.slide { root.commandsHidden.toggle() }
-        UserDefaults.standard.set(root.commandsHidden, forKey: Self.commandsKey)
+        guard space?.body == .screens else { return }
+        root.drawer.toggle()
+        if root.drawer { commands.focus() } else { focusScreen() }
     }
 
     // MARK: The whole display
@@ -550,6 +549,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     /// The tabs and the list lie over the title bar, so macOS never sees two clicks there: they are taken here.
     override func sendEvent(_ e: NSEvent) {
+        // The panel of commands goes when the terminal beside it is wanted again.
+        if e.type == .leftMouseDown, attachedSheet == nil, let root, root.drawer, root.isPage(root.convert(e.locationInWindow, from: nil)) { root.drawer = false }
         super.sendEvent(e)
         guard e.type == .leftMouseUp, e.clickCount == 2, !isFull, attachedSheet == nil, let root, isTop(e.locationInWindow, root) else { return }
         let d = UserDefaults.standard
@@ -628,6 +629,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     private func showFind() {
         guard term != nil else { return }
+        root.drawer = false
         findBar.isHidden = false
         root.needsLayout = true
         makeFirstResponder(findBar.field)
@@ -774,6 +776,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         guard let list = space?.typists, current != nil else { return tell(L("Open a screen first.", "Hãy mở một màn trước.")) }
         if let wall = Self.wall(list) { return tell(wall) }
         type(c.text + (c.runs ? "\r" : ""), into: list)
+        root.drawer = false
         focusScreen()
     }
     func tell(_ words: String) {
@@ -786,31 +789,38 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 /// Where the parts go. Plain frames, so a drag of the window's edge does no more work than it has to.
 final class TermRoot: NSView {
     private let side: NSView, commands: NSView, strip: NSView, stage: NSView, pages: [NSView], find: NSView, status: NSView
-    static let sideWidth: CGFloat = 204, leastTerm: CGFloat = 380, top: CGFloat = 38, rim: CGFloat = 8, endHeight: CGFloat = 44
+    static let sideWidth: CGFloat = 204, top: CGFloat = 38, rim: CGFloat = 8, endHeight: CGFloat = 44
     var sideHidden = false { didSet { (strip as? TermStrip)?.sideHidden = sideHidden; needsLayout = true } }
-    var commandsHidden = false { didSet { needsLayout = true } }
-    /// The terminal comes first: in a narrow window the commands wait.
-    var widthForCommands: CGFloat { (sideHidden ? 0 : Self.sideWidth) + Self.leastTerm + Self.sideWidth }
-    /// Files need the room, and have no use for commands.
-    var wide = false { didSet { if wide != oldValue { needsLayout = true } } }
-    var commandsFit: Bool { bounds.width >= widthForCommands }
+    /// The panel of commands, over the page.
+    var drawer = false {
+        didSet {
+            guard drawer != oldValue else { return }
+            let away = TermCommands.width + 40
+            guard drawer else { return TermMotion.leave(commands, by: away) }
+            commands.isHidden = false; commands.layer?.removeAnimation(forKey: "leave")
+            needsLayout = true; layoutSubtreeIfNeeded()
+            TermMotion.glide(commands, from: commands.frame.offsetBy(dx: away, dy: 0), scales: false)
+        }
+    }
+    /// On the page, and not on the panel over it.
+    func isPage(_ p: NSPoint) -> Bool { stage.frame.contains(p) && !commands.frame.contains(p) }
 
     /// `pages`: what can be there in place of the screens.
     init(side: TermSide, commands: TermCommands, strip: TermStrip, stage: TermStage, pages: [NSView], find: TermFindBar, status: TermStatus) {
         self.side = side; self.commands = commands; self.strip = strip; self.stage = stage; self.pages = pages; self.find = find; self.status = status
         super.init(frame: NSRect(x: 0, y: 0, width: 1040, height: 640))
-        ([stage] + pages + [commands, find, side, strip, status]).forEach(addSubview)
-        find.isHidden = true
+        ([stage] + pages + [find, commands, side, strip, status]).forEach(addSubview)
+        find.isHidden = true; commands.isHidden = true
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
     /// A column comes or goes: what is beside it moves over.
     func slide(_ change: () -> Void) {
-        let all = [side, commands, strip, stage] + pages, was = all.map { $0.isHidden ? nil : TermMotion.seen($0) }
+        let all = [side, strip, stage] + pages, was = all.map { $0.isHidden ? nil : TermMotion.seen($0) }
         change()
         needsLayout = true; layoutSubtreeIfNeeded()
         for (v, f) in zip(all, was) where !v.isHidden {
-            let from = f ?? (v === side || v === commands ? v.frame.offsetBy(dx: v === side ? -Self.sideWidth : Self.sideWidth, dy: 0) : v.frame)
+            let from = f ?? (v === side ? v.frame.offsetBy(dx: -Self.sideWidth, dy: 0) : v.frame)
             v.wantsLayer = true
             TermMotion.glide(v, from: from, scales: false)
         }
@@ -818,16 +828,15 @@ final class TermRoot: NSView {
     override func layout() {
         super.layout()
         let w = bounds.width, h = bounds.height - TermStatus.height, left = sideHidden ? 0 : Self.sideWidth
-        let showing = !commandsHidden && commandsFit && !wide, right = w - (showing ? Self.sideWidth : 0)
-        commands.isHidden = !showing
-        commands.frame = NSRect(x: w - Self.sideWidth, y: Self.top, width: Self.sideWidth, height: max(0, h - Self.top))
         status.frame = NSRect(x: 0, y: h, width: w, height: TermStatus.height)
         side.isHidden = sideHidden
         side.frame = NSRect(x: 0, y: 0, width: Self.sideWidth, height: h)
         strip.frame = NSRect(x: left, y: 0, width: w - left, height: Self.top)
         // The page never touches the window's own edge.
-        let x = sideHidden ? Self.rim : left, t = NSRect(x: x, y: Self.top, width: right - (showing ? 0 : Self.rim) - x, height: max(0, h - Self.top))
+        let x = sideHidden ? Self.rim : left, t = NSRect(x: x, y: Self.top, width: w - Self.rim - x, height: max(0, h - Self.top))
         for v in [stage] + pages where v.frame != t { v.frame = t }
+        let d = min(TermCommands.width, t.width - 20)
+        commands.frame = NSRect(x: t.maxX - d - 10, y: t.minY + 10, width: d, height: max(0, t.height - 20))
         let f = min(360, t.width - 24)
         find.frame = NSRect(x: t.maxX - f - 18, y: Self.top + 8, width: f, height: 40)
     }

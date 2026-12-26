@@ -364,6 +364,7 @@ do {
         for r in all {
             let c = r.command
             check(c.problem == nil && c.tidied == c && !c.runs, "can be saved as it is: \(r.text)")
+            check(r.text.hasSuffix(" ") == !r.asks.isEmpty && !(r.text + r.asks).contains { "{}".contains($0) }, "what is asked for: \(r.text)")
             check(!r.text.hasSuffix("  ") && r.name.count <= 34, "short: \(r.name)")
         }
         let groups = TermRecipe.groups()
