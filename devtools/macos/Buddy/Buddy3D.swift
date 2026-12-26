@@ -32,7 +32,7 @@ final class Buddy3D {
     private let face = SCNMaterial(), back = SCNMaterial(), fur = SCNMaterial(), ear = SCNMaterial(), belly = SCNMaterial(), rump = SCNMaterial(), feet = SCNMaterial(), nose = SCNMaterial(), hair = SCNMaterial(), ringed = SCNMaterial(), cover = SCNMaterial(), sleeve = SCNMaterial()
     private var turn: CGFloat?, armShown: [[V]] = [[], []], tailShown: Float?
     private var target: (color: MTLTexture, smooth: MTLTexture, depth: MTLTexture)?
-    private var skin: (texture: MTLTexture, context: CGContext, density: CGFloat)?
+    private var skin: (texture: MTLTexture, context: CGContext, density: CGFloat, turn: CGFloat, coat: Data)?
 
     /// The piece of the canvas that is painted on the head, and on the body.
     private static let mask = CGRect(x: 28, y: 32, width: 144, height: 112), coat = CGRect(x: 60, y: 110, width: 80, height: 76), lobe = CGRect(x: 30, y: 12, width: 64, height: 72)
@@ -49,7 +49,7 @@ final class Buddy3D {
 
     /// A grid of points over `u` and `v` (0...1). Normals point away from `centre(u)`.
     private static func surface(_ nu: Int, _ nv: Int, _ material: SCNMaterial, canvas: CGRect? = nil, centre: (Float) -> V, _ at: (Float, Float) -> V) -> SCNNode {
-        var points: [SCNVector3] = [], normals: [SCNVector3] = [], uv: [CGPoint] = [], index: [Int32] = []
+        var points: [V] = [], normals: [V] = [], uv: [SIMD2<Float>] = [], index: [UInt16] = []
         for i in 0...nu { for j in 0...nv {
             let u = Float(i) / Float(nu), v = Float(j) / Float(nv), p = at(u, v), e: Float = 0.004
             // Just off the poles, where all of v is one point.
@@ -57,45 +57,69 @@ final class Buddy3D {
             var n = simd_cross(at(min(1, uu + e), v) - at(uu - e, v), at(uu, v + e) - at(uu, v - e))
             n = simd_length(n) > 1e-9 ? simd_normalize(n) : V(0, 1, 0)
             if simd_dot(n, at(uu, v) - centre(uu)) < 0 { n = -n }
-            points.append(SCNVector3(p)); normals.append(SCNVector3(n))
-            uv.append(canvas.map { CGPoint(x: (CGFloat(p.x) + 100 - $0.minX) / $0.width, y: (100 - CGFloat(p.y) - $0.minY) / $0.height) } ?? CGPoint(x: CGFloat(v), y: CGFloat(u)))
+            points.append(p); normals.append(n)
+            uv.append(canvas.map { SIMD2((p.x + 100 - Float($0.minX)) / Float($0.width), (100 - p.y - Float($0.minY)) / Float($0.height)) } ?? SIMD2(v, u))
         } }
         func add(_ a: Int, _ b: Int, _ c: Int) {
-            let p = simd_float3(points[a]), q = simd_float3(points[b]), r = simd_float3(points[c]), n = simd_cross(q - p, r - p)
+            let n = simd_cross(points[b] - points[a], points[c] - points[a])
             guard simd_length(n) > 1e-7 else { return }
-            index += (simd_dot(n, simd_float3(normals[a])) > 0 ? [a, b, c] : [a, c, b]).map(Int32.init)
+            index += (simd_dot(n, normals[a]) > 0 ? [a, b, c] : [a, c, b]).map(UInt16.init)
         }
         for i in 0..<nu { for j in 0..<nv { let a = i * (nv + 1) + j, b = a + nv + 1; add(a, b, a + 1); add(a + 1, b, b + 1) } }
-        let g = SCNGeometry(sources: [SCNGeometrySource(vertices: points), SCNGeometrySource(normals: normals), SCNGeometrySource(textureCoordinates: uv)],
+        let g = SCNGeometry(sources: [source(points, .vertex), source(normals, .normal), source(uv, .texcoord)],
                             elements: [SCNGeometryElement(indices: index, primitiveType: .triangles)])
         g.materials = [material]
         return SCNNode(geometry: g)
     }
 
-    private static func ball(_ c: V, _ r: V, _ material: SCNMaterial, _ n: Int = 20) -> SCNNode {
+    private static func source(_ p: [V], _ s: SCNGeometrySource.Semantic) -> SCNGeometrySource {
+        SCNGeometrySource(data: p.withUnsafeBytes { Data($0) }, semantic: s, vectorCount: p.count, usesFloatComponents: true, componentsPerVector: 3, bytesPerComponent: 4, dataOffset: 0, dataStride: MemoryLayout<V>.stride)
+    }
+    private static func source(_ p: [SIMD2<Float>], _ s: SCNGeometrySource.Semantic) -> SCNGeometrySource {
+        SCNGeometrySource(data: p.withUnsafeBytes { Data($0) }, semantic: s, vectorCount: p.count, usesFloatComponents: true, componentsPerVector: 2, bytesPerComponent: 4, dataOffset: 0, dataStride: 8)
+    }
+
+    private static func ball(_ c: V, _ r: V, _ material: SCNMaterial, _ n: Int = 14) -> SCNNode {
         surface(n, n * 2, material, centre: { _ in c }) { u, v in
             let a = u * .pi, b = v * 2 * .pi
             return c + r * V(sin(a) * cos(b), cos(a), sin(a) * sin(b))
         }
     }
 
-    /// A round, bending limb through four points, as BuddyPen.stroke: `widths` at the start, the middle and the end.
-    private static func tube(_ q: [V], _ widths: (Float, Float, Float), _ material: SCNMaterial, _ n: Int = 26) -> SCNNode {
-        func spine(_ t: Float) -> V { let u = 1 - t; let a = q[0] * (u * u * u) + q[1] * (3 * u * u * t); return a + q[2] * (3 * u * t * t) + q[3] * (t * t * t) }
-        func way(_ t: Float) -> V { let t = min(max(t, 0.03), 0.97); return simd_normalize(spine(t + 0.02) - spine(t - 0.02)) }
-        func radius(_ t: Float) -> Float { let u = 1 - t; return (2 * u * (u - 0.5) * widths.0 + 4 * u * t * widths.1 + 2 * t * (t - 0.5) * widths.2) / 2 }
-        // The first and the last eighth of u are the round ends.
-        func ring(_ u: Float) -> (V, Float, V) {
-            let cap: Float = 0.14
-            if u < cap { let a = (1 - u / cap) * .pi / 2, r = radius(0); return (spine(0) - way(0) * (r * sin(a)), r * cos(a), way(0)) }
-            if u > 1 - cap { let a = (u - 1 + cap) / cap * .pi / 2, r = radius(1); return (spine(1) + way(1) * (r * sin(a)), r * cos(a), way(1)) }
-            let t = (u - cap) / (1 - 2 * cap); return (spine(t), radius(t), way(t))
-        }
-        return surface(n, 14, material, centre: { u in let (c, _, _) = ring(u); return u < 0.14 ? spine(0) : u > 0.86 ? spine(1) : c }) { u, v in
-            let (c, r, w) = ring(u), side = simd_normalize(simd_cross(w, V(0, 0.02, 1))), up = simd_cross(side, w), a = v * 2 * .pi
-            return c + (side * cos(a) + up * sin(a)) * r
-        }
+    /// The corners and the paint of a limb never change, only its points do: made once for each number of rings.
+    private static var skeins: [Int: (uv: SCNGeometrySource, corners: SCNGeometryElement)] = [:]
+    private static let around = 12
+    private static let circle: [SIMD2<Float>] = (0...around).map { let a = Float($0) / Float(around) * 2 * .pi; return SIMD2(cos(a), sin(a)) }
+    private static func skein(_ n: Int) -> (uv: SCNGeometrySource, corners: SCNGeometryElement) {
+        if let s = skeins[n] { return s }
+        var uv: [SIMD2<Float>] = [], index: [UInt16] = []
+        for i in 0...n { for j in 0...around { uv.append(SIMD2(Float(j) / Float(around), Float(i) / Float(n))) } }
+        for i in 0..<n { for j in 0..<around { let a = i * (around + 1) + j, b = a + around + 1; index += [a, b, a + 1, a + 1, b, b + 1].map(UInt16.init) } }
+        let s = (source(uv, .texcoord), SCNGeometryElement(indices: index, primitiveType: .triangles))
+        skeins[n] = s
+        return s
     }
+
+    /// A round, bending limb through four points, as BuddyPen.stroke: `widths` at the start, the middle and the end. The arms
+    /// and the tail are made anew for every picture of a movement, so this counts.
+    private static func limb(_ q: [V], _ widths: (Float, Float, Float), _ material: SCNMaterial, _ n: Int = 20) -> SCNGeometry {
+        let cap: Float = 0.14, c1 = (q[1] - q[0]) * 3, c2 = (q[2] - q[1]) * 3 - c1, c3 = q[3] - q[0] - c1 - c2
+        var points: [V] = [], normals: [V] = []
+        points.reserveCapacity((n + 1) * (around + 1)); normals.reserveCapacity((n + 1) * (around + 1))
+        for i in 0...n {
+            // The first and the last seventh are the round ends.
+            let u = Float(i) / Float(n), end: Float = u < cap ? -1 : u > 1 - cap ? 1 : 0
+            let t = min(1, max(0, (u - cap) / (1 - 2 * cap))), w = 1 - t, a = end == 0 ? 0 : (end < 0 ? 1 - u / cap : (u - 1 + cap) / cap) * .pi / 2
+            let r = (2 * w * (w - 0.5) * widths.0 + 4 * w * t * widths.1 + 2 * t * (t - 0.5) * widths.2) / 2, k = min(max(t, 0.03), 0.97)
+            let way = simd_normalize(c1 + c2 * (2 * k) + c3 * (3 * k * k)), side = simd_normalize(simd_cross(way, V(0, 0.02, 1))), up = simd_cross(side, way)
+            let middle = q[0] + (c1 + (c2 + c3 * t) * t) * t, tip = way * (end * sin(a)), slim = cos(a)
+            for c in circle { let out = (side * c.x + up * c.y) * slim + tip; points.append(middle + out * r); normals.append(simd_length_squared(out) > 0 ? out : tip) }
+        }
+        let s = skein(n), g = SCNGeometry(sources: [source(points, .vertex), source(normals, .normal), s.uv], elements: [s.corners])
+        g.materials = [material]
+        return g
+    }
+    private static func tube(_ q: [V], _ widths: (Float, Float, Float), _ material: SCNMaterial, _ n: Int = 20) -> SCNNode { SCNNode(geometry: limb(q, widths, material, n)) }
 
     /// From the canvas (y down) to the model.
     private static func on(_ p: CGPoint, _ z: Float) -> V { V(Float(p.x) - 100, 100 - Float(p.y), z) }
@@ -124,13 +148,13 @@ final class Buddy3D {
         hair.lightingModel = .constant
 
         // Head: the front half wears the face, the back half only the coat. They meet at the sides, in one colour.
-        head.addChildNode(Self.surface(48, 48, face, canvas: Self.mask, centre: { _ in V(0, 11, 0) }) { u, v in Self.skull(u * .pi, v * .pi) })
-        head.addChildNode(Self.surface(40, 40, back, canvas: Self.mask, centre: { _ in V(0, 11, 0) }) { u, v in Self.skull(u * .pi, .pi + v * .pi) })
+        head.addChildNode(Self.surface(32, 32, face, canvas: Self.mask, centre: { _ in V(0, 11, 0) }) { u, v in Self.skull(u * .pi, v * .pi) })
+        head.addChildNode(Self.surface(24, 24, back, canvas: Self.mask, centre: { _ in V(0, 11, 0) }) { u, v in Self.skull(u * .pi, .pi + v * .pi) })
         head.addChildNode(Self.ball(V(0, -5.5, 57.5), V(5, 3.4, 3), nose, 12))
         for side: Float in [-1, 1] {
             // Ears: a wide foot, a soft tip leaning out, hollow in front.
             let foot = V(side * 36, 38, -4), tip = V(side * 48, 80, -4)
-            let e = Self.surface(22, 28, ear, canvas: Self.lobe, centre: { u in foot + (tip - foot) * (u * 0.9) }) { u, v in
+            let e = Self.surface(16, 20, ear, canvas: Self.lobe, centre: { u in foot + (tip - foot) * (u * 0.9) }) { u, v in
                 let a = v * 2 * .pi, r = pow(max(0, 1 - pow(u, 1.45)), 0.62), c = foot + (tip - foot) * u
                 let z = sin(a) * 11 * r
                 return c + V(cos(a) * 24 * r, 0, z > 0 ? z * (0.35 + 0.65 * abs(cos(a))) : z)
@@ -148,7 +172,7 @@ final class Buddy3D {
         }
         // Body: an egg, wider at the bottom, with a cream belly.
         for (m, half) in [(belly, Float(0)), (rump, .pi)] {
-            trunk.append(Self.surface(30, 30, m, canvas: Self.coat, centre: { _ in V(0, -50, 0) }) { u, v in
+            trunk.append(Self.surface(20, 20, m, canvas: Self.coat, centre: { _ in V(0, -50, 0) }) { u, v in
                 let a = u * .pi, b = half + v * .pi, y = cos(a), w = 1 - 0.13 * y
                 return V(33 * sin(a) * cos(b) * w, -48 + 31 * y, 27 * sin(a) * sin(b) * w)
             })
@@ -163,15 +187,15 @@ final class Buddy3D {
             figure.addChildNode(n)
             torso.addChildNode(arms[i]); torso.addChildNode(paws[i])
             // A paw: a soft ball and three toes. Its fingers point down (-y), their tops to the front (z).
-            paws[i].addChildNode(Self.ball(V(0, 0, 0), V(8.4, 8.6, 8), feet, 14))
-            for x: Float in [-1, 0, 1] { paws[i].addChildNode(Self.ball(V(x * 4.7, -5.6 + abs(x) * 1.3, 2.6), V(3.5, 3.9, 3.7), feet, 9)) }
+            paws[i].addChildNode(Self.ball(V(0, 0, 0), V(8.4, 8.6, 8), feet, 10))
+            for x: Float in [-1, 0, 1] { paws[i].addChildNode(Self.ball(V(x * 4.7, -5.6 + abs(x) * 1.3, 2.6), V(3.5, 3.9, 3.7), feet, 6)) }
         }
         things()
         // Only the main light casts a shadow: it is what lifts a paw off the cheek behind it.
         func light(_ type: SCNLight.LightType, _ power: CGFloat, _ color: NSColor, from: V = V(0, 0, 1), shadow: Bool = false) {
             let n = SCNNode(); n.light = SCNLight(); n.light!.type = type; n.light!.intensity = power; n.light!.color = color
             if shadow, let l = n.light {
-                l.castsShadow = true; l.shadowMode = .forward; l.shadowMapSize = CGSize(width: 1024, height: 1024); l.shadowSampleCount = 8; l.shadowRadius = 5
+                l.castsShadow = true; l.shadowMode = .forward; l.shadowMapSize = CGSize(width: 512, height: 512); l.shadowSampleCount = 4; l.shadowRadius = 3
                 l.shadowColor = NSColor(srgbRed: 0.35, green: 0.12, blue: 0, alpha: 0.6); l.automaticallyAdjustsShadowProjection = false
                 l.orthographicScale = 125; l.zNear = 20; l.zFar = 500; l.shadowBias = 3
             }
@@ -193,7 +217,7 @@ final class Buddy3D {
             m.transparency = a; if a < 1 { m.writesToDepthBuffer = false; m.specular.contents = NSColor.white; m.shininess = 0.9 }
             return m
         }
-        cover.diffuse.contents = Self.paint(CGRect(x: 0, y: 0, width: 40, height: 44), 5, turn: 0) { p in
+        cover.diffuse.contents = paint(CGRect(x: 0, y: 0, width: 40, height: 44), 5, turn: 0) { p in
             p.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 40, height: 44), transform: nil), BuddyPen.rgb(0x4B74D9))
             p.c.setStrokeColor(BuddyPen.rgb(0xF7D27A)); p.c.setLineWidth(1.5); p.c.addPath(BuddyPen.box(4, 4, 32, 36, 3)); p.c.strokePath()
             // A fish: what else would a cat read about.
@@ -225,11 +249,15 @@ final class Buddy3D {
     // MARK: Paint
 
     /// A picture of one piece of the canvas, `density` pixels a unit.
-    private static func paint(_ r: CGRect, _ density: CGFloat, turn: CGFloat, mirror: Bool = false, _ draw: (BuddyPen) -> Void) -> CGImage? {
-        guard let c = sheet(r, density) else { return nil }
+    private func paint(_ r: CGRect, _ density: CGFloat, turn: CGFloat, mirror: Bool = false, _ draw: (BuddyPen) -> Void) -> MTLTexture? {
+        guard let c = Self.sheet(r, density) else { return nil }
         if mirror { c.translateBy(x: 200, y: 0); c.scaleBy(x: -1, y: 1) }
         draw(BuddyPen(c: c, turn: turn))
-        return c.makeImage()
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: c.width, height: c.height, mipmapped: false)
+        d.usage = .shaderRead; d.storageMode = .shared
+        guard let t = device.makeTexture(descriptor: d), let bytes = c.data else { return nil }
+        t.replace(region: MTLRegionMake2D(0, 0, c.width, c.height), mipmapLevel: 0, withBytes: bytes, bytesPerRow: c.bytesPerRow)
+        return t
     }
     private static func sheet(_ r: CGRect, _ density: CGFloat) -> CGContext? {
         let w = Int(r.width * density), h = Int(r.height * density)
@@ -254,9 +282,9 @@ final class Buddy3D {
         let pen = { (hex: Int) in NSColor(cgColor: BuddyPen.rgb(BuddyPen.turned(hex, by: turn)))! }
         fur.diffuse.contents = pen(0xFBB469); feet.diffuse.contents = pen(0xFFD2A0); nose.diffuse.contents = pen(0xF27A8A)
         hair.diffuse.contents = pen(0x9A6238)
-        back.diffuse.contents = Self.paint(Self.mask, 3, turn: turn) { Self.coat($0, front: false) }
+        back.diffuse.contents = paint(Self.mask, 2, turn: turn) { Self.coat($0, front: false) }
         for m in [belly, rump] {
-            m.diffuse.contents = Self.paint(Self.coat, 3, turn: turn) { p in
+            m.diffuse.contents = paint(Self.coat, 3, turn: turn) { p in
                 // Darker under the chin, where the head keeps the light away.
                 p.fill(CGPath(rect: Self.coat.insetBy(dx: -2, dy: -2), transform: nil), p.t(0xFBB469))
                 p.fade(CGPath(rect: CGRect(x: 56, y: 106, width: 88, height: 40), transform: nil), p.t(0xD98138), p.t(0xFBB469), lean: 0)
@@ -265,18 +293,18 @@ final class Buddy3D {
         }
         for (m, mirror) in [(ear, false), (rightEar, true)] {
             let r = mirror ? CGRect(x: 200 - Self.lobe.maxX, y: Self.lobe.minY, width: Self.lobe.width, height: Self.lobe.height) : Self.lobe
-            m.diffuse.contents = Self.paint(r, 3, turn: turn, mirror: mirror) { p in
+            m.diffuse.contents = paint(r, 3, turn: turn, mirror: mirror) { p in
                 p.fade(CGPath(rect: Self.lobe, transform: nil), p.t(0xFFC27F), p.t(0xFBB469), lean: 0)
                 p.fill("M47 66Q43 42 53 30Q68 38 80 56Q64 66 47 66Z", p.t(0xFFA3A8))
             }
             if mirror { m.diffuse.contentsTransform = SCNMatrix4MakeTranslation((Self.lobe.minX - r.minX) / r.width, 0, 0) }
         }
         // Stripes on the forearm: they keep it apart from the face behind it.
-        sleeve.diffuse.contents = Self.paint(CGRect(x: 0, y: 0, width: 8, height: 100), 3, turn: turn) { p in
+        sleeve.diffuse.contents = paint(CGRect(x: 0, y: 0, width: 8, height: 100), 3, turn: turn) { p in
             p.fade(CGPath(rect: CGRect(x: -1, y: -1, width: 10, height: 102), transform: nil), p.t(0xFBB469), p.t(0xF29D4B), lean: 0)
             for y: CGFloat in [50, 63] { p.fill(CGPath(rect: CGRect(x: -1, y: y, width: 10, height: 6), transform: nil), p.t(Self.stripe, 0.8)) }
         }
-        ringed.diffuse.contents = Self.paint(CGRect(x: 0, y: 0, width: 8, height: 100), 3, turn: turn) { p in
+        ringed.diffuse.contents = paint(CGRect(x: 0, y: 0, width: 8, height: 100), 3, turn: turn) { p in
             p.fill(CGPath(rect: CGRect(x: -1, y: -1, width: 10, height: 102), transform: nil), p.t(0xFBAE60))
             for y: CGFloat in [44, 58, 72] { p.fill(CGPath(rect: CGRect(x: -1, y: y, width: 10, height: 6), transform: nil), p.t(Self.stripe, 0.75)) }
             p.fill(CGPath(rect: CGRect(x: -1, y: 87, width: 10, height: 14), transform: nil), p.t(0xFFE3BD))
@@ -284,6 +312,10 @@ final class Buddy3D {
     }
 
     // MARK: A picture
+
+    /// From an sRGB number to light (0...1023), and back.
+    private static let light: [Int] = (0...255).map { let v = Double($0) / 255; return Int(((v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)) * 1023).rounded()) }
+    private static let number: [UInt8] = (0...1023).map { let l = Double($0) / 1023; return UInt8(((l <= 0.0031308 ? 12.92 * l : 1.055 * pow(l, 1 / 2.4) - 0.055) * 255).rounded()) }
 
     /// Draws the character over the whole bitmap behind `pen`, pixel for pixel. False when the picture could not be made.
     func draw(_ pen: BuddyPen, _ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double, _ beat: Double) -> Bool {
@@ -294,15 +326,19 @@ final class Buddy3D {
         }
     }
 
-    /// Only one arm, reaching for `hand` on the canvas: the one a holiday scene has borrowed.
-    func drawArm(_ pen: BuddyPen, _ side: CGFloat, to hand: CGPoint) -> Bool {
-        let i = side < 0 ? 0 : 1, others = [head, tail, book, glass, legs[0], legs[1], arms[1 - i], paws[1 - i]] + trunk, were = others.map(\.isHidden)
-        defer { zip(others, were).forEach { $0.isHidden = $1 } }
+    /// Only one arm, on its way (`k`, 0...1) from hanging to `target` on the canvas: the one a holiday scene has borrowed. The head
+    /// and the body are there but leave no colour, so they still cover its shoulder.
+    func drawArm(_ pen: BuddyPen, _ side: CGFloat, to target: CGPoint, _ k: CGFloat) -> Bool {
+        let i = side < 0 ? 0 : 1, one = Float(side < 0 ? -1 : 1), k = Float(k)
+        let unseen = [tail, book, glass, legs[0], legs[1], arms[1 - i], paws[1 - i]] + head.childNodes.filter { $0.geometry?.firstMaterial !== face && $0.geometry?.firstMaterial !== back }
+        let solid = trunk + head.childNodes.filter { $0.geometry?.firstMaterial === face || $0.geometry?.firstMaterial === back }
+        let were = unseen.map(\.isHidden), covers = [face, back] + trunk.compactMap { $0.geometry?.firstMaterial }
+        defer { zip(unseen, were).forEach { $0.isHidden = $1 }; covers.forEach { $0.colorBufferWriteMask = .all }; solid.forEach { $0.renderingOrder = 0 } }
         return picture(pen) { _ in
-            others.forEach { $0.isHidden = true }
-            figure.eulerAngles = SCNVector3Zero
-            let to = Self.on(hand, 34)
-            bend(i, to, elbow: V(Float(side) * 0.6, -0.8, 0.1))
+            unseen.forEach { $0.isHidden = true }; covers.forEach { $0.colorBufferWriteMask = [] }; solid.forEach { $0.renderingOrder = -1 }
+            arms[i].isHidden = false; paws[i].isHidden = false   // the body was drawn without it
+            let rest = Self.shoulder(one, 0) + V(one * 17.5, -30.3, 7)
+            bend(i, Self.mix(rest, Self.on(target, 34), k), elbow: simd_normalize(Self.mix(V(one * 0.5, -0.1, -0.85), V(one * 0.55, -0.85, 0.1), k)), up: k)
             return true
         }
     }
@@ -330,12 +366,9 @@ final class Buddy3D {
         // The edges are mixed as light, not as sRGB numbers: put them the way a CGImage expects, or they shine.
         data.withUnsafeMutableBytes { raw in
             let q = raw.bindMemory(to: UInt8.self)
-            for i in stride(from: 0, to: q.count, by: 4) where q[i + 3] != 0 && q[i + 3] != 255 {
-                let a = Double(q[i + 3]) / 255
-                for k in i..<i + 3 {
-                    let v = Double(q[k]) / 255, l = min(1, (v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)) / a)
-                    q[k] = UInt8((l <= 0.0031308 ? 12.92 * l : 1.055 * pow(l, 1 / 2.4) - 0.055) * a * 255)
-                }
+            for i in stride(from: 3, to: q.count, by: 4) where q[i] != 0 && q[i] != 255 {
+                let a = Int(q[i]), light = Self.light, number = Self.number
+                for k in i - 3..<i { q[k] = UInt8(Int(number[min(1023, light[Int(q[k])] * 255 / a)]) * a / 255) }
             }
         }
         guard let provider = CGDataProvider(data: data as CFData),
@@ -369,16 +402,18 @@ final class Buddy3D {
 
     /// Paints this moment's face on the head.
     private func wear(_ density: CGFloat, _ turn: CGFloat, _ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double) -> Bool {
-        if skin?.density != density {
+        if skin?.density != density || skin?.turn != turn {
             guard let c = Self.sheet(Self.mask, density) else { return false }
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: c.width, height: c.height, mipmapped: false)
             d.usage = .shaderRead; d.storageMode = .shared
             guard let t = device.makeTexture(descriptor: d) else { return false }
-            skin = (t, c, density); face.diffuse.contents = t
+            Self.coat(BuddyPen(c: c, turn: turn), front: true)
+            guard let made = c.data else { return false }
+            skin = (t, c, density, turn, Data(bytes: made, count: c.bytesPerRow * c.height)); face.diffuse.contents = t
         }
         guard let s = skin, let bytes = s.context.data else { return false }
         let pen = BuddyPen(c: s.context, turn: turn)
-        Self.coat(pen, front: true)
+        s.coat.copyBytes(to: bytes.assumingMemoryBound(to: UInt8.self), count: s.coat.count)   // a clean coat, already painted
         var q = p; q.rest = 0   // the Zs are not on its face
         who.drawFace(pen, mood, q, gaze, blink)
         s.texture.replace(region: MTLRegionMake2D(0, 0, s.context.width, s.context.height), mipmapLevel: 0, withBytes: bytes, bytesPerRow: s.context.bytesPerRow)
@@ -404,10 +439,9 @@ final class Buddy3D {
         let swing = Float((-gx * 9) * 2).rounded() / 2 + Float(rest) * 0.5 + Float(held) * 100
         if swing != tailShown {
             tailShown = swing
-            tail.childNodes.forEach { $0.removeFromParentNode() }
             let s = Float(-gx * 9), q = held > 0.5 ? [V(16, -64, -16), V(38, -70, -26), V(50, -84, -24), V(62, -74, -18)]
                 : [V(16, -62, -16), V(62 + s * 0.3, -66, -28), V(86 + s, -34, -24), V(68 + s * 1.3, -2 - 16 * Float(rest), -18)]
-            tail.addChildNode(Self.tube(q, (15, 14, 12), ringed, 34))
+            tail.geometry = Self.limb(q, (15, 14, 12), ringed, 26)
         }
     }
 
@@ -466,8 +500,7 @@ final class Buddy3D {
         armShown[i] = shown
         // A curve through shoulder, elbow and wrist, with the bend close to the elbow.
         let knee = (e - (s + hand) * 0.125) / 0.75
-        arms[i].childNodes.forEach { $0.removeFromParentNode() }
-        arms[i].addChildNode(Self.tube([s, Self.mix(knee, s, 0.12), Self.mix(knee, hand, 0.12), hand], (17, 13.5, 11.5), sleeve, 28))
+        arms[i].geometry = Self.limb([s, Self.mix(knee, s, 0.12), Self.mix(knee, hand, 0.12), hand], (17, 13.5, 11.5), sleeve, 22)
         let y = -simd_normalize(hand - e), ahead = V(0, 0.35, 1), z = simd_normalize(ahead - y * simd_dot(ahead, y)), x = simd_cross(y, z)
         paws[i].simdPosition = hand; paws[i].simdOrientation = simd_quatf(simd_float3x3(x, y, z))
     }

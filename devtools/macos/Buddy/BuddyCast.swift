@@ -654,7 +654,7 @@ enum BuddyCharacter: String, CaseIterable {
     func drawStageArm(_ pen: BuddyPen, _ side: CGFloat, to target: CGPoint, _ k: CGFloat) {
         func flip(_ q: CGPoint) -> CGPoint { at(100 + side * (q.x - 100), q.y) }
         let l = limb, to = flip(target), hand = stageHand(to, k)
-        if solid, let model = Buddy3D.shared, model.drawArm(pen, side, to: flip(hand)) { return }
+        if solid, let model = Buddy3D.shared, model.drawArm(pen, side, to: target, k) { return }
         pen.c.saveGState(); pen.c.setAlpha(l.arm && self != .ghost ? 1 : min(1, k * 4)); pen.c.beginTransparencyLayer(auxiliaryInfo: nil)
         if l.arm {
             let s = l.down[0], dx = to.x - s.x, dy = to.y - s.y, sag = min(12, hypot(dx, dy) * 0.14)

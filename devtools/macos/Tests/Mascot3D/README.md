@@ -47,5 +47,7 @@ After the trial one character of the app became solid: `BuddyCharacter.cat3d` (`
 cat. It is drawn into a picture like the others, so hats, colors, sizes and holiday scenes work unchanged.
 `./run.sh try DIR` shows it alone, with its real movement.
 
-Same bench, `cat` and `cat3d`, one or three runs of 3 seconds: moving 13 MB and 5..11% CPU for the flat cat, 33 MB and 8..15% for the
-solid one (own GPU time 1.7%). Only breathing: 12 and 26 MB, both 0% CPU. After a minute without a new picture the model is let go.
+Same bench, `cat` and `cat3d`, three runs of 3 seconds moving: 12 MB and 9..14% CPU for the flat cat, 30 MB and 15..17% for the
+solid one (own GPU time 1.1..1.5%). Only breathing, one run: 12 and 24 MB, both 0% CPU. With jointed arms and a shadow the first
+version took 37 MB and 18..20%; now the limbs share their corners, the coat is painted once, and the meshes and the shadow map
+are smaller. Most of the memory left is SceneKit and Metal themselves. After a minute without a new picture the model is let go.

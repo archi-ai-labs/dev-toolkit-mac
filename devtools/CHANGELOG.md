@@ -12,8 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **Cat 3D**, a thirteenth character for the buddy: the cat as a solid model. Its head, body and tail turn with the pointer, it
-  shows its back when it sulks, and it has every mood and color of the flat cat, which stays as it was. It takes about 20 MB
-  more memory while it is on screen.
+  shows its back when it sulks, and it has every mood and color of the flat cat, which stays as it was. Its arms bend at the
+  elbow: it waves, swings them as it walks, and holds its book and its glass. It takes about 18 MB more memory while it moves.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
 

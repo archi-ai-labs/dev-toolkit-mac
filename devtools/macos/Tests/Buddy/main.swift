@@ -69,6 +69,14 @@ do {   // The solid cat: seen from the front it has a face, from behind it does 
     check((right.first ?? 0) - (left.first ?? 0) > 15, "mèo 3D: đầu quay theo con trỏ")
     func image(_ mood: Mood, _ beat: Double) -> Data { BuddyArt.portrait(look, mood, beat: beat)!.dataProvider!.data! as Data }
     check(image(.happy, 0) != image(.happy, 0.3) && image(.talking, 0.5) != image(.talking, 0.6) && image(.happy, 0) == image(.happy, Beat.wave), "mèo 3D: vẫy tay rồi thôi, tay cử động khi nói")
+    var lent = look.character.face(.happy); lent.taken = 1
+    func stage(_ arm: Bool) -> Data {
+        BuddyArt.picture(scale: 1, look, shadow: false) { pen in
+            look.character.drawWhole(pen, .happy, lent, [.zero, .zero], 0)
+            if arm { look.character.drawStageArm(pen, 1, to: look.character.lifted, 1) }
+        }!.dataProvider!.data! as Data
+    }
+    check(stage(true) != stage(false), "mèo 3D: tay cho cảnh ngày lễ mượn vẫn hiện")
     check(Beat.smooth(.happy, 9) == Beat.wave && Beat.smooth(.bored, 9) == 0, "mèo 3D: vẫy xong thì đứng yên, khỏi vẽ lại")
 }
 check(BuddyPen.turned(0x123456, by: 0) == 0x123456 && BuddyPen.turned(0xFFFFFF, by: 90) == 0xFFFFFF, "xoay màu giữ nguyên màu gốc và màu trắng")
