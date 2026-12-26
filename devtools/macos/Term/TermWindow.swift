@@ -35,7 +35,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     /// Another theme or language: the same tabs, drawn anew.
     static func restyle() { open_?.build() }
     /// The app is quitting: every program is told to end.
-    static func hangUp() { open_?.sessions.forEach { $0.pty?.hangUpNow() } }
+    static func hangUp() { open_?.sessions.forEach { $0.pty?.hangUpNow() }; open_?.tabs.forEach { ($0.page as? FileDesk)?.close() } }
 
     let store = TermStore(folder: TermWindow.folder())
     var places: [TermSession.Kind] { store.servers.map { .saved($0) } + Self.hosts().map { .server($0) } }
@@ -48,7 +48,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     var term: TermView? { stage?.focused?.term }
 
     var look: FormLook
-    var root: TermRoot!, stage: TermStage!, start: TermStart!, strip: TermStrip!
+    var root: TermRoot!, stage: TermStage!, start: TermStart!, files: TermFilesView!, strip: TermStrip!
     private var side: TermSide!, commands: TermCommands!, findBar: TermFindBar!, status: TermStatus!
     private var meter = TermMeter(), pulse: Timer?, counted: (tab: ObjectIdentifier, lines: Int, at: UInt64)?
     private var themeWatch: NSKeyValueObservation?
@@ -94,8 +94,13 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         start.onGroup = { [weak self] in self?.open(group: $0) }
         start.onRemoveGroup = { [weak self] in self?.remove(group: $0) }
         start.onDrag = { [weak self] kind, e in self?.drag(.place(kind), e) }
+        start.onFiles = { [weak self] in self?.openFiles($0) }
+        files = TermFilesView(look)
+        files.host = self
+        files.onTerminal = { [weak self] in self?.newTab($0) }
         side = TermSide(look); commands = TermCommands(look)
         side.onLocal = { [weak self] in self?.newTab(.local) }
+        side.onFiles = { [weak self] in self?.openFiles($0) }
         side.onServer = { [weak self] server, another in self?.connect(server, another: another) }
         side.onEditServer = { [weak self] in self?.edit(server: $0) }
         side.onRemoveServer = { [weak self] in self?.remove(server: $0) }
@@ -122,7 +127,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         findBar.onClose = { [weak self] in self?.hideFind() }
         status = TermStatus(look)
         showLists()
-        root = TermRoot(side: side, commands: commands, strip: strip, stage: stage, pages: [start], find: findBar, status: status)
+        root = TermRoot(side: side, commands: commands, strip: strip, stage: stage, pages: [start, files], find: findBar, status: status)
         root.sideHidden = UserDefaults.standard.bool(forKey: Self.sideKey)
         root.commandsHidden = UserDefaults.standard.bool(forKey: Self.commandsKey)
         contentView = root
@@ -136,13 +141,15 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         start.show(places, recent: store.recent, groups: store.groups)
     }
     func focusScreen() {
-        if let term { makeFirstResponder(term) } else if space?.body == .start { start.focus() }
+        if let term { makeFirstResponder(term) } else if space?.body == .start { start.focus() } else if space?.body == .files { files.focus() }
     }
 
     /// The tab in front, laid out. `moves`: its screens glide to where they go.
     func arrange(moves: Bool = false) {
         let s = space, on = s?.body == .screens
-        stage.isHidden = !on; start.isHidden = s?.body != .start
+        stage.isHidden = !on; start.isHidden = s?.body != .start; files.isHidden = s?.body != .files
+        files.show(s?.page as? FileDesk)
+        root.wide = s?.body == .files
         let old = stage.panes
         stage.show(on ? s!.panes.map { p in old.first { $0.session === p } ?? pane(p) } : [], front: s?.focus ?? 0, big: s?.big ?? false, moves: moves)
         refresh()
@@ -173,7 +180,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let names = tabs.map(Self.name)
         strip.show(zip(tabs, names).map { t, n in
             TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), ended: !t.panes.isEmpty && t.panes.allSatisfy { $0.ended != nil })
-        }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.together : nil)
+        }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.together : nil, commands: space?.body != .files)
         title = names.indices.contains(at) ? names[at] : L("Terminal", "Terminal")
         side.mark(open: Set(sessions.filter { $0.ended == nil }.map(\.kind.id)))
         guard let s = space else { return }
@@ -188,11 +195,12 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     static func name(_ t: TermSpace) -> String {
         if !t.name.isEmpty { return t.name }
+        if let d = t.page as? FileDesk { return L("Files · \(d.name)", "File · \(d.name)") }
         guard t.body != .start, let c = t.current else { return L("New tab", "Tab mới") }
         return name(c) + (t.panes.count > 1 ? " +\(t.panes.count - 1)" : "")
     }
     private static func icon(_ t: TermSpace) -> String {
-        if t.body == .start { return "plus.square" }
+        if t.body != .screens { return t.body == .start ? "plus.square" : "folder" }
         return t.panes.count > 1 ? "square.grid.2x2" : t.current?.kind == .local ? "laptopcomputer" : "server.rack"
     }
 
@@ -220,6 +228,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         }
         said.tabs = all.count
         said.typing = space?.together == true ? space!.panes.filter { $0.pty != nil }.count : 0
+        said.plain = current == nil
         guard let s = current else {
             said.lines = 0; said.bytes = 0; said.speed = 0; counted = nil
             return status.say(said)
@@ -286,6 +295,17 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         start.show(places, recent: store.recent, groups: store.groups)
         return true
     }
+    /// The files of a server and of this Mac. One page for each server.
+    func openFiles(_ kind: TermSession.Kind) {
+        if let i = tabs.firstIndex(where: { ($0.page as? FileDesk)?.kind.id == kind.id }) { return pick(i) }
+        guard let d = FileDesk(kind, ssh: Self.ssh) else { return NSSound.beep() }
+        let t = TermSpace(.files)
+        t.page = d
+        store.visited(kind.id)
+        if let s = space, s.body == .start { tabs[at] = t } else { tabs.append(t); at = tabs.count - 1 }
+        closeFind()
+        arrange(); TermMotion.turn(files); measure(); beat(); focusScreen()
+    }
     /// Beside the screen in front, or at that place; in a page to choose from, instead of it.
     func open(_ kinds: [TermSession.Kind], at i: Int? = nil) {
         guard let t = space else { return }
@@ -314,15 +334,16 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let other = tabs[i] !== space
         at = i
         arrange()
-        if other { TermMotion.turn(stage.isHidden ? start : stage) }
+        if other { TermMotion.turn(stage.isHidden ? start.isHidden ? files : start : stage) }
         measure(); beat()
         focusScreen()
     }
     func closeTab(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
         let t = tabs[i]
-        guard agreed(t.panes), let k = tabs.firstIndex(where: { $0 === t }) else { return }
+        guard agreed(t.panes, copying: (t.page as? FileDesk)?.isCopying == true), let k = tabs.firstIndex(where: { $0 === t }) else { return }
         t.panes.forEach { $0.close() }
+        (t.page as? FileDesk)?.close()
         gone(k)
     }
     private func closeScreen(_ s: TermSession) { if agreed([s]) { drop(s) } }
@@ -452,7 +473,15 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     /// Asks before a program that is still running is ended.
-    private func agreed(_ list: [TermSession]) -> Bool {
+    private func agreed(_ list: [TermSession], copying: Bool = false) -> Bool {
+        if copying {
+            let a = NSAlert()
+            a.messageText = L("Stop copying files?", "Dừng chép file?")
+            a.informativeText = L("The file under way is dropped; those that are done stay.", "File đang chép dở bị bỏ, file đã chép xong vẫn còn.")
+            a.addButton(withTitle: L("Close and stop", "Đóng và dừng"))
+            a.addButton(withTitle: L("Keep copying", "Chép tiếp")).keyEquivalent = "\u{1b}"
+            guard a.runModal() == .alertFirstButtonReturn else { return false }
+        }
         let busy = list.compactMap(\.busyWith)
         guard !busy.isEmpty else { return true }
         let a = NSAlert()
@@ -466,10 +495,12 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         return a.runModal() == .alertFirstButtonReturn
     }
 
-    func windowShouldClose(_ sender: NSWindow) -> Bool { agreed(sessions) }
+    func windowShouldClose(_ sender: NSWindow) -> Bool { agreed(sessions, copying: tabs.contains { ($0.page as? FileDesk)?.isCopying == true }) }
     func windowWillClose(_ notification: Notification) {
         stage.show([], front: 0, big: false, moves: false)
         sessions.forEach { $0.close() }
+        tabs.forEach { ($0.page as? FileDesk)?.close() }
+        files.show(nil)
         tabs = []
         themeWatch = nil
         pulse?.invalidate(); pulse = nil
@@ -528,7 +559,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         case "d": if let s = current { open([s.kind]) }
         case "w": closeFront()
         case "q": performClose(nil)   // the window, not Dev Buddy: it stays in the menu bar
-        case "f": showFind()
+        case "f": if space?.body == .files { files.column(files.left.table === firstResponder ? .mac : .server).flipFilter() } else { showFind() }
+        case "r" where space?.body == .files: (space?.page as? FileDesk)?.again(.mac); (space?.page as? FileDesk)?.again(.server)
         case "g": step(1)
         case ",": showKeep()
         case "k": current?.with { $0.clearAll() }; current?.anchor = nil; current?.selection = nil; current?.send([12]); term?.scrollToEnd()
@@ -603,7 +635,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 
     // MARK: Forms
 
-    private func present(_ sheet: TermSheet) {
+    func present(_ sheet: TermSheet) {
         beginSheet(sheet) { [weak self] _ in self?.focusScreen() }
         sheet.focusFirst()
     }
@@ -713,6 +745,8 @@ final class TermRoot: NSView {
     var commandsHidden = false { didSet { needsLayout = true } }
     /// The terminal comes first: in a narrow window the commands wait.
     var widthForCommands: CGFloat { (sideHidden ? 0 : Self.sideWidth) + Self.leastTerm + Self.sideWidth }
+    /// Files need the room, and have no use for commands.
+    var wide = false { didSet { if wide != oldValue { needsLayout = true } } }
     var commandsFit: Bool { bounds.width >= widthForCommands }
 
     /// `pages`: what can be there in place of the screens.
@@ -738,7 +772,7 @@ final class TermRoot: NSView {
     override func layout() {
         super.layout()
         let w = bounds.width, h = bounds.height - TermStatus.height, left = sideHidden ? 0 : Self.sideWidth
-        let showing = !commandsHidden && commandsFit, right = w - (showing ? Self.sideWidth : 0)
+        let showing = !commandsHidden && commandsFit && !wide, right = w - (showing ? Self.sideWidth : 0)
         commands.isHidden = !showing
         commands.frame = NSRect(x: w - Self.sideWidth, y: Self.top, width: Self.sideWidth, height: max(0, h - Self.top))
         status.frame = NSRect(x: 0, y: h, width: w, height: TermStatus.height)

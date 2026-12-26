@@ -21,6 +21,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   shows how it will be divided before you let go. "Type in all" sends what you type to every screen of the tab. The New tab
   page finds a server, opens several at once, and keeps groups of screens; saved commands go in groups too. Three colour
   themes: Dev Buddy's own, Nord and Paper.
+  "Files" on a server opens this Mac and the server side by side: drag files or folders across, or press the copy button. A
+  long copy shows how far it is and the time left. It asks before replacing or deleting. Works with keys and ssh-agent; a
+  server that wants a password can only be used in the terminal.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
 

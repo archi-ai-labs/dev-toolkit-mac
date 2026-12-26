@@ -61,6 +61,8 @@ final class TermSpace {
     var together = false { didSet { if panes.count < 2 { together = false } } }
     /// The name of the saved group it was opened from.
     var name = "", saved: String?
+    /// What a page of files is about.
+    var page: AnyObject?
 
     init(_ body: Body) { self.body = body }
     var current: TermSession? { panes.indices.contains(focus) ? panes[focus] : nil }

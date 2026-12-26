@@ -142,9 +142,11 @@ suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target
 
 # The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved and the log commands, whole and cut at random places.
 term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift)
+sftp_core=("${term_core[@]}" "$here"/Term/TermSftp.swift "$here"/Term/TermFiles.swift)
 suite "$tmp/run-term-tests" -- -target $app_target "${term_core[@]}" "$here/Tests/Term/main.swift"
 # The same with real programs on a pseudo-terminal (a shell, vim, less, top, a pretend ssh); no network. Always runs.
 suite live env SECRET_X=1 "$tmp/run-termpty-tests" -- -target $app_target "${term_core[@]}" "$here/Tests/TermPty/main.swift"
+suite live "$tmp/run-termsftp-tests" -- -target $app_target "${sftp_core[@]}" "$here/Tests/TermSftp/main.swift"
 suites_done
 
 # 1. Menu bar app (+ CPU/RAM and Claude quota in the status item, right-click dashboard)

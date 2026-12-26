@@ -346,12 +346,12 @@ final class TermCommandSheet: TermSheet {
 
 /// One name: of a tab, or of a group to keep.
 final class TermNameSheet: TermSheet {
-    private let name = NSTextField(), needed: Bool, keep: (String) -> String?
+    private let name = NSTextField(), needed: Bool, most: Int, keep: (String) -> String?
     private var pressed = false
-    init(_ look: FormLook, _ title: String, _ lead: String, _ old: String, needed: Bool, keep: @escaping (String) -> String?) {
-        self.needed = needed; self.keep = keep
+    init(_ look: FormLook, _ title: String, _ lead: String, _ old: String, needed: Bool, example: String = L("e.g. Shop servers", "VD: Cụm bán hàng"), most: Int = 60, keep: @escaping (String) -> String?) {
+        self.needed = needed; self.most = most; self.keep = keep
         super.init(look, title)
-        let box = dress(name, old, example: L("e.g. Shop servers", "VD: Cụm bán hàng"), code: false, says: L("Name", "Tên"))
+        let box = dress(name, old, example: example, code: false, says: L("Name", "Tên"))
         lay(lead: lead, [(field(needed ? L("Name *", "Tên *") : L("Name", "Tên"), box), 8, true)], action: L("Save", "Lưu"))
         check()
     }
@@ -360,7 +360,7 @@ final class TermNameSheet: TermSheet {
     private var words: String { name.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
     @discardableResult
     private func check() -> Bool {
-        let wrong = needed && words.isEmpty ? L("The name is missing.", "Còn thiếu tên.") : words.count > 60 || !TermCommand.isLine(words) ? L("The name is too long.", "Tên quá dài.") : nil
+        let wrong = needed && words.isEmpty ? L("The name is missing.", "Còn thiếu tên.") : words.count > most || !TermCommand.isLine(words) ? L("The name is too long.", "Tên quá dài.") : nil
         run.dimmed = wrong != nil
         say(pressed || !words.isEmpty ? wrong : nil, at: name)
         return wrong == nil

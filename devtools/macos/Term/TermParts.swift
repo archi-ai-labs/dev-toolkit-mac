@@ -354,7 +354,7 @@ final class TermStrip: NSView {
     }
 
     /// `screens`: a tab with a terminal is in front. `all`: typing in all is on; nil where there is only one.
-    func show(_ list: [Tab], at: Int, screens: Bool, all: Bool?) {
+    func show(_ list: [Tab], at: Int, screens: Bool, all: Bool?, commands: Bool = true) {
         let was = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, TermMotion.seen($0.view)) }), first = tabs.isEmpty
         for t in tabs where !list.contains(where: { $0.id == t.id }) { t.view.removeFromSuperview() }
         let old = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0.view) })
@@ -372,6 +372,7 @@ final class TermStrip: NSView {
         }
         for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, on: k == at) }
         for b in [split, log, find] as [FormButton] { b.isHidden = !screens }
+        stars.isHidden = !commands
         together.isHidden = all == nil; together.on = all == true
         needsLayout = true
         guard !same, !first else { return }
@@ -552,6 +553,8 @@ final class TermStatus: NSView {
         var cpu = 0.0, programs = 0, logs = 0, tabs = 0
         /// So many screens get what is typed; 0 or 1: only the one in front.
         var typing = 0
+        /// No screen in front: only what everything costs.
+        var plain = false
     }
     static let height: CGFloat = 26
     private let look: FormLook, line = NSView()
@@ -596,6 +599,7 @@ final class TermStatus: NSView {
 
     func say(_ n: Now) {
         let f = Self.number
+        if plain != n.plain { plain = n.plain; needsLayout = true }
         if typing != (n.typing > 1) { typing = n.typing > 1; needsLayout = true }
         all.say(L("Typing in \(n.typing) screens", "Đang gõ vào \(n.typing) màn"))
         kept.say(f(Double(n.lines), 0) + " / " + f(Double(n.most), 0) + L(" lines", " dòng"))
@@ -607,13 +611,13 @@ final class TermStatus: NSView {
                         "Cả \(n.tabs) màn: \(Self.size(n.logs)) log, \(Self.size(n.programs)) cho các chương trình trong tab")
     }
 
-    private var typing = false
+    private var typing = false, plain = false
     /// What does not fit goes, the least needed first; nothing is cut off.
     override func layout() {
         super.layout()
         line.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 1)
         let gap: CGFloat = 18, room = bounds.width - 24
-        var shown = (typing ? [all] : []) + [kept, log, speed, cpu, ram]
+        var shown = (typing ? [all] : []) + (plain ? [] : [kept, log, speed]) + [cpu, ram]
         for v in [log, speed, kept] where shown.reduce(-gap, { $0 + $1.widest + gap }) > room { shown.removeAll { $0 === v } }
         for v in [all, kept, log, speed, cpu, ram] { v.isHidden = !shown.contains { $0 === v } }
         var x: CGFloat = 12
