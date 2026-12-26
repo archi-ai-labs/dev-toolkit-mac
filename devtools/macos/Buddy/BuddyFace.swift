@@ -184,6 +184,15 @@ enum Beat {
         default: 0
         }
     }
+    /// The same for a solid character, whose arms swing: every frame while it acts, and a wave when it is glad.
+    static let wave = 2.4
+    static func smooth(_ mood: Mood, _ t: Double) -> Double {
+        switch mood {
+        case .happy: (min(t, wave) * 30).rounded(.down) / 30
+        case .talking, .scratching, .itching, .walking, .pullUp, .drinking, .eating, .giggling: (t * 30).rounded(.down) / 30
+        default: at(mood, t)
+        }
+    }
     /// How far the mouth is open while speaking: syllables of different sizes, with a short breath now and then.
     static func mouth(_ beat: Double) -> Double {
         guard beat.truncatingRemainder(dividingBy: 2.3) < 2 else { return 1 }

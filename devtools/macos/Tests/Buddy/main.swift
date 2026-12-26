@@ -58,6 +58,27 @@ for who in BuddyCharacter.allCases {
         check(edge.allSatisfy { $0 < 60 }, "\(who) \(m): không bị cắt ở mép cửa sổ")
     }
 }
+do {   // The solid cat: seen from the front it has a face, from behind it does not, and its head follows the pointer.
+    let look = BuddyLook(character: .cat3d)
+    func dark(_ mood: Mood, _ gaze: CGVector = .zero) -> [Int] {   // the columns with dark ink: eyes and mouth
+        let i = BuddyArt.portrait(look, mood, gaze: gaze)!, d = i.dataProvider!.data! as Data
+        return (0..<i.width).filter { x in (0..<i.height).contains { y in let o = y * i.bytesPerRow + x * 4; return d[o + 3] > 250 && Int(d[o]) + Int(d[o + 1]) + Int(d[o + 2]) < 160 } }
+    }
+    check(Buddy3D.shared != nil && !dark(.bored).isEmpty && dark(.sulking).isEmpty, "mèo 3D: quay lưng thì không thấy mặt")
+    let left = dark(.bored, CGVector(dx: -7.5, dy: 0)), right = dark(.bored, CGVector(dx: 7.5, dy: 0))
+    check((right.first ?? 0) - (left.first ?? 0) > 15, "mèo 3D: đầu quay theo con trỏ")
+    func image(_ mood: Mood, _ beat: Double) -> Data { BuddyArt.portrait(look, mood, beat: beat)!.dataProvider!.data! as Data }
+    check(image(.happy, 0) != image(.happy, 0.3) && image(.talking, 0.5) != image(.talking, 0.6) && image(.happy, 0) == image(.happy, Beat.wave), "mèo 3D: vẫy tay rồi thôi, tay cử động khi nói")
+    var lent = look.character.face(.happy); lent.taken = 1
+    func stage(_ arm: Bool) -> Data {
+        BuddyArt.picture(scale: 1, look, shadow: false) { pen in
+            look.character.drawWhole(pen, .happy, lent, [.zero, .zero], 0)
+            if arm { look.character.drawStageArm(pen, 1, to: look.character.lifted, 1) }
+        }!.dataProvider!.data! as Data
+    }
+    check(stage(true) != stage(false), "mèo 3D: tay cho cảnh ngày lễ mượn vẫn hiện")
+    check(Beat.smooth(.happy, 9) == Beat.wave && Beat.smooth(.bored, 9) == 0, "mèo 3D: vẫy xong thì đứng yên, khỏi vẽ lại")
+}
 check(BuddyPen.turned(0x123456, by: 0) == 0x123456 && BuddyPen.turned(0xFFFFFF, by: 90) == 0xFFFFFF, "xoay màu giữ nguyên màu gốc và màu trắng")
 var blinker = Blinker(now: 0, random: { $0.lowerBound == 0 ? 1 : 3 }), shut = 0.0, at3 = 0.0
 for i in 0..<600 { let b = blinker.amount(now: Double(i) / 100); shut = max(shut, b); if i == 299 { at3 = shut } }
@@ -1280,7 +1301,7 @@ do {
     check(Walking.along(0.1) < 0.1 && Walking.along(0.9) > 0.9, "chậm lúc đầu và lúc cuối")
     check(Walking.bob(1, legs: true) == 0 && Walking.bob(0, legs: true) > 0 && Walking.bob(0, legs: false) > Walking.bob(0, legs: true), "nhún giữa hai bước, không chân thì nhảy cao hơn")
     check(Walking.lean(toRight: true, 0) < 0 && Walking.lean(toRight: false, 0) > 0, "nghiêng về phía đang đi")
-    check(BuddyCharacter.allCases.count == 12 && BuddyCharacter.allCases.filter(\.legs).count == 6, "mười hai nhân vật, sáu có chân")
+    check(BuddyCharacter.allCases.count == 13 && BuddyCharacter.allCases.filter(\.legs).count == 7, "mười ba nhân vật, bảy có chân")
     check(["round", "mushroom", "mug"].allSatisfy { BuddyCharacter(rawValue: $0) == nil }, "nhân vật đã bỏ thì không đọc lại được, dùng hình mặc định")
     // Pull-ups, then water.
     check(Workout.mood(at: 0) == .pullUp && Workout.mood(at: Workout.hang + 3 * Workout.rep + 0.1) == .drinking && Workout.mood(at: Workout.length + 0.1) == nil, "hít xà rồi uống nước rồi thôi")
