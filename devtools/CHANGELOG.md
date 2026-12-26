@@ -15,6 +15,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   shows its back when it sulks, and it has every mood and color of the flat cat, which stays as it was. Its arms bend at the
   elbow: it waves, swings them as it walks, and holds its book and its glass. It takes about 18 MB more memory while it moves.
   The characters are chosen on two tabs, 2D and 3D, and the button below them always stays in the window.
+- **A light terminal of its own**, under Dev › Terminal or ⌘K: tabs, find, and the servers in your `~/.ssh/config` one click
+  away. "View log" writes the command for Docker, pm2, journalctl or a file, with the last 200 lines and only the errors if
+  you like; you press Run. Add servers of your own (address, port, user, which key file, a note) and save the commands you use
+  often: a click types one, or runs it if you say so. Only the place of a key file is kept; keys and passwords stay with
+  macOS's own `ssh`. A tab keeps its last 10,000 lines in memory, never on the disk; the gear raises that to 200,000.
+  The line at the bottom shows lines kept, new lines a second, and the CPU and memory the tabs use.
+  A tab shows up to 16 screens side by side: drag a tab, a server or a screen's bar to where it should go, and the window
+  shows how it will be divided before you let go. "Type in all" sends what you type to every screen of the tab. The New tab
+  page finds a server, opens several at once, and keeps groups of screens; saved commands go in groups too. Three colour
+  themes: Dev Buddy's own, Nord and Paper.
+  "Files" on a server opens this Mac and the server side by side: drag files or folders across, or press the copy button. A
+  long copy shows how far it is and the time left. It asks before replacing or deleting. Works with keys and ssh-agent; a
+  server that wants a password can only be used in the terminal.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
 

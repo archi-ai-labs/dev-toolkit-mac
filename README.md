@@ -15,6 +15,7 @@
 - **Clipboard stack** (⌘⇧V): hold ⌘⇧ and press V to walk back through what you copied, release to paste.
 - **Selection panel** (⌃⇧T T): select text anywhere, then translate it (Apple Translation offline, or Claude Haiku) or decode it.
 - **NOW tab:** your NOW boards, open Claude sessions and quota for Claude, Cursor and Antigravity, served by the local NOW server in [`now/`](now/README.md).
+- **Terminal** (Dev › Terminal): a light native terminal for this Mac and the servers in your `~/.ssh/config`, made for watching heavy logs. Up to 16 screens in a tab, placed by dragging, with typing in all of them at once. Copy files to and from a server by dragging (SFTP, with keys or ssh-agent). Save servers, groups of screens and the commands you use often.
 - **Desktop widget** with CPU and RAM.
 
 ## Install
