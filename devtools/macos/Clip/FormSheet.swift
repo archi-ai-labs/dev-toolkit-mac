@@ -10,6 +10,8 @@ struct FormLook {
     var dark: Bool
     var serif = false, mono = false
     var corner: CGFloat, small: CGFloat
+    /// For a part that stands back: the colour of the page in front of it.
+    var page: NSColor?
 
     /// `dark`: how the Mac is set; a theme with one look ignores it.
     init(_ layout: PanelLayout, dark macDark: Bool) {

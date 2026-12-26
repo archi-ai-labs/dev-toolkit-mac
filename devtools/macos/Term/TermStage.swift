@@ -23,7 +23,7 @@ final class TermPane: NSView {
         layer?.masksToBounds = true
         name.lineBreakMode = .byTruncatingMiddle
         icon.setAccessibilityElement(false)
-        big = tool("arrow.up.left.and.arrow.down.right", L("Over the wplan tab, and back", "Phóng to cả tab, bấm lại để thu nhỏ"), "⇧⌘↩") { [weak self] in self?.onBig() }
+        big = tool("arrow.up.left.and.arrow.down.right", L("Over the whole tab, and back", "Phóng to cả tab, bấm lại để thu nhỏ"), "⇧⌘↩") { [weak self] in self?.onBig() }
         more = tool("ellipsis", L("More", "Thêm lựa chọn"), "") { [weak self] in self?.openMore() }
         shut = tool("xmark", L("Close this screen", "Đóng màn này"), "⌘W") { [weak self] in self?.onClose() }
         end = TermEndBar(look)
@@ -41,7 +41,7 @@ final class TermPane: NSView {
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
-    /// The edge lies on top and takes no clicks; the bar is taken hold of as a wplan.
+    /// The edge lies on top and takes no clicks; the bar is taken hold of as a whole.
     override func hitTest(_ point: NSPoint) -> NSView? {
         let v = super.hitTest(point)
         return v === bar || v === icon || v === name ? self : v
@@ -55,7 +55,7 @@ final class TermPane: NSView {
         return b
     }
     private func openMore() {
-        TermMenu.open([TermChoiceItem(title: state.big ? L("Back to all screens", "Thu nhỏ lại") : L("Over the wplan tab", "Phóng to"), icon: "arrow.up.left.and.arrow.down.right") { [weak self] in self?.onBig() },
+        TermMenu.open([TermChoiceItem(title: state.big ? L("Back to all screens", "Thu nhỏ lại") : L("Over the whole tab", "Phóng to"), icon: "arrow.up.left.and.arrow.down.right") { [weak self] in self?.onBig() },
                        TermChoiceItem(title: L("Into a tab of its own", "Tách thành tab riêng"), icon: "rectangle.portrait.and.arrow.right") { [weak self] in self?.onApart() },
                        TermChoiceItem(title: L("Close", "Đóng"), icon: "xmark", apart: true) { [weak self] in self?.onClose() }], under: more, look)
     }
@@ -154,10 +154,12 @@ final class TermStage: NSView {
         guard moves else { return }
         for p in panes where !p.isHidden { p.layoutSubtreeIfNeeded(); TermMotion.glide(p, from: was[ObjectIdentifier(p)]) }
     }
-    private var inside: NSRect { panes.count > 1 ? bounds.insetBy(dx: Self.gap, dy: Self.gap) : bounds }
     private(set) var spots: [NSRect] = []
     private func place() {
-        let b = inside
+        let b = bounds
+        // One screen has the page's frame. Several are pages themselves, with what is behind showing between them.
+        look.frame(self)
+        if panes.count > 1 { layer?.backgroundColor = nil; layer?.borderWidth = 0; layer?.cornerRadius = 0 }
         guard b.width > 0, b.height > 0 else { return }
         spots = TermTiling.frames(panes.count, in: b.size, gap: Self.gap).map { $0.offsetBy(dx: b.minX, dy: b.minY) }
         for (i, p) in panes.enumerated() {
@@ -191,7 +193,7 @@ final class TermStage: NSView {
         guard plan.isHidden || list.map(\.id) != planned else { return }
         planned = list.map(\.id)
         plan.isHidden = false; plan.frame = bounds
-        let b = list.count > 1 ? bounds.insetBy(dx: Self.gap, dy: Self.gap) : bounds.insetBy(dx: 2, dy: 2)
+        let b = bounds
         let places = TermTiling.frames(list.count, in: b.size, gap: Self.gap).map { $0.offsetBy(dx: b.minX, dy: b.minY) }
         for (id, v) in slots where !planned.contains(id) { v.removeFromSuperview(); slots[id] = nil }
         for (one, f) in zip(list, places) {

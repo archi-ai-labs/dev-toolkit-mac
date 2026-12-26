@@ -43,6 +43,34 @@ enum TermTheme: String, CaseIterable {
     func terminal(_ l: FormLook) -> TermColours { TermColours(ground: l.ground, ink: l.ink, quiet: l.quiet, accent: l.accent, dark: l.dark, palette: palette) }
 }
 
+extension FormLook {
+    /// For what lies round the page (lists, tabs, the line at the bottom): one shade back, so the page stands out.
+    var behind: FormLook {
+        var l = self
+        l.page = ground
+        l.ground = dark ? Self.mix(.black.usingColorSpace(.sRGB)!, into: ground, 0.42) : Self.mix(ink, into: ground, 0.1)
+        // Small grey words stay readable on it.
+        var part: CGFloat = 0
+        while Self.contrast(l.quiet, l.ground) < 4.6, part < 1 { part += 0.1; l.quiet = Self.mix(ink, into: quiet, part) }
+        l.field = Self.mix(ink, into: l.ground, dark ? 0.06 : 0.03)
+        l.edge = Self.mix(l.quiet, into: l.ground, dark ? 0.62 : 0.68)
+        return l
+    }
+    /// For what opens over everything, wherever it was opened from.
+    var front: FormLook {
+        guard let page else { return self }
+        var l = self
+        l.ground = page; l.page = nil
+        return l
+    }
+    /// A page's own shape: its corners and a thin edge.
+    func frame(_ v: NSView) {
+        v.wantsLayer = true
+        v.layer?.backgroundColor = ground.cgColor; v.layer?.masksToBounds = true
+        v.layer?.cornerRadius = min(corner, 10); v.layer?.borderWidth = 1; v.layer?.borderColor = shade(dark ? 0.13 : 0.16).cgColor
+    }
+}
+
 /// Moves a view to its new place as a picture, so what is in it is laid out once and not at every step.
 @MainActor
 enum TermMotion {

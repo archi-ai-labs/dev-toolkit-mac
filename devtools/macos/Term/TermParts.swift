@@ -169,7 +169,7 @@ final class TermSide: NSView, NSTextFieldDelegate {
         super.init(frame: .zero)
         me = self
         wantsLayer = true
-        layer?.backgroundColor = look.shade(look.dark ? 0.035 : 0.03).cgColor
+        layer?.backgroundColor = look.ground.cgColor
         local.onDrag = { me?.onDrag(.local, $0) }
         local.toolTip = L("New tab on this Mac", "Mở tab mới trên máy này")
         rule.wantsLayer = true; rule.layer?.backgroundColor = look.shade(0.12).cgColor
@@ -247,7 +247,7 @@ final class TermCommands: NSView, NSTextFieldDelegate {
         shut = Set(UserDefaults.standard.stringArray(forKey: Self.key) ?? [])
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.backgroundColor = look.shade(look.dark ? 0.035 : 0.03).cgColor
+        layer?.backgroundColor = look.ground.cgColor
         filter.isBordered = false; filter.drawsBackground = false; filter.focusRingType = .none
         filter.font = look.font(13); filter.textColor = look.ink
         filter.placeholderAttributedString = NSAttributedString(string: L("e.g. docker", "VD: docker"), attributes: [.font: look.font(13), .foregroundColor: look.quiet])
@@ -319,7 +319,6 @@ final class TermStrip: NSView {
     private let look: FormLook
     private var tabs: [(id: ObjectIdentifier, view: TermTab)] = []
     private var side: FormButton!, new: FormButton!, split: FormButton!, log: FormButton!, find: FormButton!, gear: FormButton!, stars: FormButton!, together: TermChoice!
-    private let line = NSView()
 
     init(_ look: FormLook) {
         self.look = look
@@ -335,8 +334,7 @@ final class TermStrip: NSView {
         stars = tool("", "sidebar.right", L("Show or hide the saved commands", "Hiện hoặc ẩn lệnh hay dùng"), "⇧⌘\\") { [weak self] in self?.onCommands() }
         together = TermChoice(L("Type in all", "Gõ mọi màn"), icon: nil, look, radio: false) { [weak self] in self?.onTogether() }
         together.toolTip = L("What you type goes to every screen of this tab", "Gõ một màn, mọi màn trong tab này cùng nhận") + "  ⇧⌘I"
-        line.wantsLayer = true; line.layer?.backgroundColor = look.shade(0.1).cgColor
-        for v in [line, side, new, split, log, find, gear, stars, together] as [NSView] { addSubview(v) }
+        for v in [side, new, split, log, find, gear, stars, together] as [NSView] { addSubview(v) }
         setAccessibilityElement(true); setAccessibilityRole(.tabGroup); setAccessibilityLabel(L("Tabs", "Các tab"))
     }
     required init?(coder: NSCoder) { nil }
@@ -367,7 +365,7 @@ final class TermStrip: NSView {
             v.onClose = { [weak self] in if let k = i() { self?.onClose(k) } }
             v.onDrag = { [weak self] e in if let k = i() { self?.onDrag(k, e) } }
             v.onMenu = { [weak self, weak v] in if let k = i(), let v { self?.onMenu(k, v) } }
-            addSubview(v, positioned: .above, relativeTo: line)
+            addSubview(v)
             return (l.id, v)
         }
         for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, on: k == at) }
@@ -399,7 +397,6 @@ final class TermStrip: NSView {
     override func layout() {
         super.layout()
         let h = bounds.height
-        line.frame = NSRect(x: 0, y: h - 1, width: bounds.width, height: 1)
         var x: CGFloat = sideHidden ? 80 : 8   // room for the window's three buttons
         side.frame = NSRect(x: x, y: 5, width: 30, height: 26); x += 36
         var right = bounds.width - 6
@@ -462,7 +459,8 @@ final class TermTab: NSButton {
 
     override func draw(_ dirtyRect: NSRect) {
         let r = min(look.small, 8), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
-        if on { look.shade(look.dark ? 0.12 : 0.09).setFill(); box.fill() } else if hovering { look.ink.withAlphaComponent(0.06).setFill(); box.fill() }
+        // The one in front is of the page's own colour.
+        if on { (look.page ?? look.ground).setFill(); box.fill(); look.shade(look.dark ? 0.2 : 0.16).setStroke(); box.lineWidth = 1; box.stroke() } else if hovering { look.ink.withAlphaComponent(0.06).setFill(); box.fill() }
         if lit { look.accent.withAlphaComponent(0.2).setFill(); box.fill() }
         if lit || window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
         let colour = on ? look.ink : look.quiet
@@ -557,7 +555,7 @@ final class TermStatus: NSView {
         var plain = false
     }
     static let height: CGFloat = 26
-    private let look: FormLook, line = NSView()
+    private let look: FormLook
     private let kept: Item, log: Item, speed: Item, cpu: Item, ram: Item, all: Item
 
     init(_ look: FormLook) {
@@ -570,9 +568,8 @@ final class TermStatus: NSView {
         all = Item("keyboard", widest: L("Typing in 16 screens", "Đang gõ vào 16 màn"), look, colour: look.accent)
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.backgroundColor = look.shade(look.dark ? 0.06 : 0.05).cgColor
-        line.wantsLayer = true; line.layer?.backgroundColor = look.shade(0.12).cgColor
-        for v in [line, all, kept, log, speed, cpu, ram] as [NSView] { addSubview(v) }
+        layer?.backgroundColor = look.ground.cgColor
+        for v in [all, kept, log, speed, cpu, ram] as [NSView] { addSubview(v) }
         setAccessibilityElement(true); setAccessibilityRole(.group); setAccessibilityLabel(L("Terminal status", "Tình trạng terminal"))
         kept.toolTip = L("Lines kept in this tab, and the most it keeps", "Số dòng đang giữ trong tab này, và mức tối đa")
         log.toolTip = L("Memory for the log of this tab, and the most it takes", "RAM cho log của tab này, và mức tối đa")
@@ -615,7 +612,6 @@ final class TermStatus: NSView {
     /// What does not fit goes, the least needed first; nothing is cut off.
     override func layout() {
         super.layout()
-        line.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 1)
         let gap: CGFloat = 18, room = bounds.width - 24
         var shown = (typing ? [all] : []) + (plain ? [] : [kept, log, speed]) + [cpu, ram]
         for v in [log, speed, kept] where shown.reduce(-gap, { $0 + $1.widest + gap }) > room { shown.removeAll { $0 === v } }

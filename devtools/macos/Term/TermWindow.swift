@@ -85,7 +85,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     private func build() {
         look = TermTheme.saved.look(Self.appLook())
         appearance = NSAppearance(named: look.dark ? .darkAqua : .aqua)
-        backgroundColor = look.ground
+        let behind = look.behind
+        backgroundColor = behind.ground
         stage?.show([], front: 0, big: false, moves: false)
         let words = findBar?.isHidden == false ? findBar.field.stringValue : nil
         stage = TermStage(look)
@@ -98,7 +99,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         files = TermFilesView(look)
         files.host = self
         files.onTerminal = { [weak self] in self?.newTab($0) }
-        side = TermSide(look); commands = TermCommands(look)
+        for v in [stage, start, files] as [NSView] { look.frame(v) }
+        side = TermSide(behind); commands = TermCommands(behind)
         side.onLocal = { [weak self] in self?.newTab(.local) }
         side.onFiles = { [weak self] in self?.openFiles($0) }
         side.onServer = { [weak self] server, another in self?.connect(server, another: another) }
@@ -108,7 +110,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         commands.onCommand = { [weak self] in self?.use($0) }
         commands.onEdit = { [weak self] in self?.edit(command: $0) }
         commands.onRemove = { [weak self] in self?.remove(command: $0) }
-        strip = TermStrip(look)
+        strip = TermStrip(behind)
         strip.onPick = { [weak self] in self?.pick($0) }
         strip.onClose = { [weak self] in self?.closeTab($0) }
         strip.onDrag = { [weak self] i, e in guard let self, self.tabs.indices.contains(i) else { return }; self.drag(.tab(self.tabs[i]), e) }
@@ -125,7 +127,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         findBar.field.delegate = self
         findBar.onStep = { [weak self] in self?.step($0) }
         findBar.onClose = { [weak self] in self?.hideFind() }
-        status = TermStatus(look)
+        status = TermStatus(behind)
         showLists()
         root = TermRoot(side: side, commands: commands, strip: strip, stage: stage, pages: [start, files], find: findBar, status: status)
         root.sideHidden = UserDefaults.standard.bool(forKey: Self.sideKey)
@@ -740,7 +742,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
 /// Where the parts go. Plain frames, so a drag of the window's edge does no more work than it has to.
 final class TermRoot: NSView {
     private let side: NSView, commands: NSView, strip: NSView, stage: NSView, pages: [NSView], find: NSView, status: NSView
-    static let sideWidth: CGFloat = 204, leastTerm: CGFloat = 380, top: CGFloat = 36, endHeight: CGFloat = 44
+    static let sideWidth: CGFloat = 204, leastTerm: CGFloat = 380, top: CGFloat = 38, rim: CGFloat = 8, endHeight: CGFloat = 44
     var sideHidden = false { didSet { (strip as? TermStrip)?.sideHidden = sideHidden; needsLayout = true } }
     var commandsHidden = false { didSet { needsLayout = true } }
     /// The terminal comes first: in a narrow window the commands wait.
@@ -779,9 +781,10 @@ final class TermRoot: NSView {
         side.isHidden = sideHidden
         side.frame = NSRect(x: 0, y: 0, width: Self.sideWidth, height: h)
         strip.frame = NSRect(x: left, y: 0, width: w - left, height: Self.top)
-        let t = NSRect(x: left, y: Self.top, width: right - left, height: max(0, h - Self.top))
+        // The page never touches the window's own edge.
+        let x = sideHidden ? Self.rim : left, t = NSRect(x: x, y: Self.top, width: right - (showing ? 0 : Self.rim) - x, height: max(0, h - Self.top))
         for v in [stage] + pages where v.frame != t { v.frame = t }
         let f = min(360, t.width - 24)
-        find.frame = NSRect(x: right - f - 18, y: Self.top + 8, width: f, height: 40)
+        find.frame = NSRect(x: t.maxX - f - 18, y: Self.top + 8, width: f, height: 40)
     }
 }

@@ -38,6 +38,7 @@ final class TermMenu: NSWindow {
     }
 
     private init(_ items: [TermChoiceItem], width: CGFloat?, _ look: FormLook, done: @escaping () -> Void) {
+        let look = look.front
         rows = items.map { Row($0, look) }; self.done = done
         let w = width ?? max(180, rows.map(\.wanted).max() ?? 0) + Self.pad * 2
         let h = CGFloat(items.count) * Self.row + CGFloat(items.filter(\.apart).count) * Self.line + Self.pad * 2
