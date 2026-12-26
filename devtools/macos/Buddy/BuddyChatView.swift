@@ -1086,13 +1086,18 @@ private struct LookPicker: View {
         VStack(spacing: 6) {
             HStack(spacing: 4) { tab(false, "2D"); tab(true, "3D") }.padding(.top, BuddyTheme.now == .compact ? 8 : 0)
             // Only the characters scroll, when they are too many: the colours and the button below always stay in the window.
-            ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 4) {
-                    ForEach(shown, id: \.self) { c in tile(BuddyLook(character: c), c.name, on: c == now.character, width: 78) }
+            // It opens at the chosen one, however far down the list.
+            ScrollViewReader { list in
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 4) {
+                        ForEach(shown, id: \.self) { c in tile(BuddyLook(character: c), c.name, on: c == now.character, width: 78) }
+                    }
+                    .padding(1)   // the ring around the chosen one
                 }
-                .padding(1)   // the ring around the chosen one
+                .scrollBounceBehavior(.basedOnSize)
+                .onAppear { list.scrollTo(now.character) }
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .id(solid)
             Divider().overlay(Tone.line)
             HStack(spacing: 6) { ForEach(BuddyArt.tints, id: \.self) { t in tile(BuddyLook(character: now.character, tint: t), BuddyCatalog.tintName(t), on: t == now.tint, width: 60) } }
             HStack { Spacer(); Choice(L("Done", "Xong"), main: true, action: done) }
