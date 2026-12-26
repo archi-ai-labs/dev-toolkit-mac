@@ -25,6 +25,10 @@ final class TermRowButton: NSButton {
     var under = ""
     /// How many are in it: a line that opens a group.
     var count: Int?
+    /// A page to go to; `on` is the one that shows.
+    var isPage = false
+    /// What the button at the end is for.
+    var moreHelp = L("Edit or remove", "Sửa hoặc xoá")
     private var more: FormButton?
 
     init(_ title: String, icon: String?, _ look: FormLook, run: @escaping (NSEvent.ModifierFlags) -> Void) {
@@ -50,7 +54,7 @@ final class TermRowButton: NSButton {
     private func addMore() {
         guard more == nil, !choices.isEmpty else { return }
         let b = FormButton("", .link, look, icon: "ellipsis") { [weak self] in self?.openMore() }
-        b.toolTip = L("Edit or remove", "Sửa hoặc xoá")
+        b.toolTip = moreHelp
         b.setAccessibilityLabel(L("More for \(title)", "Thêm lựa chọn cho \(title)"))
         b.isHidden = true
         addSubview(b); more = b
@@ -82,22 +86,23 @@ final class TermRowButton: NSButton {
 
     override func draw(_ dirtyRect: NSRect) {
         let r = min(look.small, 8), box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: r, yRadius: r)
+        if isPage, on { look.shade(0.14).setFill(); box.fill() }
         if isHighlighted || hovering { look.ink.withAlphaComponent(isHighlighted ? 0.14 : 0.07).setFill(); box.fill() }
         if window?.firstResponder === self { look.accent.setStroke(); box.lineWidth = 2; box.stroke() }
         if let icon, let i = look.icon(icon, 12.5, look.quiet) {
             i.draw(in: NSRect(x: 10 + (18 - i.size.width) / 2, y: (bounds.height - i.size.height) / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         let busy = more?.isHidden == false
-        if on, !busy {   // a tab is open: a dot, and the letters a little stronger
+        if on, !busy, !isPage {   // a tab is open: a dot, and the letters a little stronger
             look.ink.setFill()
             NSBezierPath(ovalIn: NSRect(x: bounds.width - 17, y: bounds.midY - 3, width: 6, height: 6)).fill()
         }
-        if let count {
+        if let count, !busy {
             let n = NSAttributedString(string: "\(count)", attributes: [.font: look.font(12), .foregroundColor: look.quiet]), s = n.size()
             n.draw(at: NSPoint(x: bounds.width - 12 - s.width, y: ((bounds.height - s.height) / 2).rounded()))
         }
         let style = NSMutableParagraphStyle(); style.lineBreakMode = .byTruncatingTail
-        let t = NSAttributedString(string: title, attributes: [.font: look.font(13, on || count != nil ? .semibold : .regular), .foregroundColor: look.ink, .paragraphStyle: style])
+        let t = NSAttributedString(string: title, attributes: [.font: look.font(13, on || (count != nil && !isPage) ? .semibold : .regular), .foregroundColor: look.ink, .paragraphStyle: style])
         let h = t.size().height, wide = bounds.width - 36 - (busy ? 32 : 22)
         guard !under.isEmpty else { return t.draw(in: NSRect(x: 36, y: ((bounds.height - h) / 2).rounded(), width: wide, height: h)) }
         t.draw(in: NSRect(x: 36, y: 5, width: wide, height: h))
@@ -149,17 +154,21 @@ var down: CGFloat = 0
     }
 }
 
-/// This Mac and the servers: saved here, then those of ~/.ssh/config.
+/// The left column. In the Station it goes from page to page; beside screens it has the ones of this tab, then the servers.
 final class TermSide: NSView, NSTextFieldDelegate {
     var onLocal: () -> Void = {}, onServer: (TermSession.Kind, Bool) -> Void = { _, _ in }
     var onFiles: ((TermSession.Kind) -> Void)?, onDrag: (TermSession.Kind, NSEvent) -> Void = { _, _ in }
     var onEditServer: (TermServer?) -> Void = { _ in }, onRemoveServer: (TermServer) -> Void = { _ in }
+    var onShelf: (TermShelf) -> Void = { _ in }, onScreen: (Int) -> Void = { _ in }, onDragScreen: (Int, NSEvent) -> Void = { _, _ in }, onSplit: (NSView) -> Void = { _ in }
     private let look: FormLook
     private var places: [TermSession.Kind] = [], shown: [TermSession.Kind] = [], opened = Set<String>()
     private let local: TermRowButton, rule = NSView()
     private let filter = NSTextField(), filterBox: FormBox
-    private var servers: TermSection!
+    private var servers: TermSection!, screens: TermSection!, pages: [(TermShelf, TermRowButton)] = []
+    private var names: [String] = []
     private static let filterFrom = 9
+    /// The page of the Station that shows; nil beside screens.
+    private var shelf: TermShelf?
 
     init(_ look: FormLook) {
         self.look = look
@@ -171,7 +180,7 @@ final class TermSide: NSView, NSTextFieldDelegate {
         wantsLayer = true
         layer?.backgroundColor = look.ground.cgColor
         local.onDrag = { me?.onDrag(.local, $0) }
-        local.toolTip = L("New tab on this Mac", "Mở tab mới trên máy này")
+        local.toolTip = L("Another terminal on this Mac", "Mở thêm terminal trên máy này")
         rule.wantsLayer = true; rule.layer?.backgroundColor = look.shade(0.12).cgColor
         filter.isBordered = false; filter.drawsBackground = false; filter.focusRingType = .none
         filter.font = look.font(13); filter.textColor = look.ink
@@ -180,12 +189,40 @@ final class TermSide: NSView, NSTextFieldDelegate {
         filter.delegate = self
         servers = TermSection(L("Servers", "Server"), icon: "server.rack", add: L("Add a server", "Thêm server"), look) { me?.onEditServer(nil) }
         servers.tool = filterBox
-        for v in [local, rule, servers] as [NSView] { addSubview(v) }
+        screens = TermSection(L("In this tab", "Đang xem chung"), icon: "square.grid.2x2", add: L("Another screen in this tab", "Thêm một màn vào tab này"), look) { if let me { me.onSplit(me.screens) } }
+        pages = TermShelf.allCases.map { p in
+            let b = TermRowButton(p.name, icon: p.icon, look) { _ in me?.onShelf(p) }
+            b.isPage = true
+            return (p, b)
+        }
+        for v in [local, rule, screens, servers] as [NSView] + pages.map(\.1) { addSubview(v) }
         fill()
     }
     required init?(coder: NSCoder) { nil }
     override var isFlipped: Bool { true }
 
+    /// `shelf`: in the Station, at that page.
+    func show(shelf: TermShelf?, counts: [TermShelf: Int], screens list: [(name: String, ended: Bool)], front: Int) {
+        self.shelf = shelf
+        for (p, b) in pages {
+            b.isHidden = shelf == nil; b.on = p == shelf; b.count = counts[p]; b.needsDisplay = true
+            b.setAccessibilitySelected(p == shelf); b.setAccessibilityLabel("\(p.name), \(counts[p] ?? 0)")
+        }
+        for v in [local, rule, servers] as [NSView] { v.isHidden = shelf != nil }
+        screens.isHidden = shelf != nil || list.count < 2
+        let now = list.map { $0.ended ? L("\($0.name) (ended)", "\($0.name) (đã dừng)") : $0.name }
+        if now != names {
+            names = now
+            screens.rows = now.enumerated().map { i, n in
+                let b = TermRowButton(n, icon: nil, look) { [weak self] _ in self?.onScreen(i) }
+                b.isPage = true; b.toolTip = n
+                b.onDrag = { [weak self] e in self?.onDragScreen(i, e) }
+                return b
+            }
+        }
+        for (i, r) in screens.rows.enumerated() { r.on = i == front; r.setAccessibilitySelected(i == front) }
+        needsLayout = true
+    }
     func show(_ list: [TermSession.Kind]) { if list != places { places = list; fill() } }
     func mark(open: Set<String>) {
         opened = open
@@ -202,7 +239,7 @@ final class TermSide: NSView, NSTextFieldDelegate {
         filterBox.isHidden = places.count < Self.filterFrom
         if filterBox.isHidden { filter.stringValue = "" }
         let words = filter.stringValue.trimmingCharacters(in: .whitespaces)
-        shown = places.filter { words.isEmpty || $0.server?.range(of: words, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        shown = places.filter { TermRecipe.found(words, in: $0.server ?? "") }
         servers.rows = shown.map { k in
             let b = TermRowButton(k.server ?? "", icon: nil, look) { [weak self] m in self?.onServer(k, m.contains(.option)) }
             let another = TermChoiceItem(title: L("Open another tab", "Mở thêm tab"), icon: "plus.square.on.square", run: { [weak self] in self?.onServer(k, true) })
@@ -227,24 +264,33 @@ final class TermSide: NSView, NSTextFieldDelegate {
     override func layout() {
         super.layout()
         let w = bounds.width
-        local.frame = NSRect(x: 8, y: TermRoot.top + 4, width: w - 16, height: 32)
-        rule.frame = NSRect(x: 18, y: local.frame.maxY + 10, width: w - 36, height: 1)
-        let top = rule.frame.maxY + 9
-        servers.frame = NSRect(x: 0, y: top, width: w, height: max(0, bounds.height - top - 8))
+        for (i, p) in pages.enumerated() { p.1.frame = NSRect(x: 8, y: TermRoot.top + 4 + CGFloat(i) * 34, width: w - 16, height: 32) }
+        var y = TermRoot.top + 4
+        if !screens.isHidden {   // at most half the column; the rest of a long list scrolls
+            let h = min(28 + CGFloat(screens.rows.count) * 30, max(118, (bounds.height - y) * 0.5))
+            screens.frame = NSRect(x: 0, y: y + 2, width: w, height: h); y += h + 12
+            rule.frame = NSRect(x: 18, y: y, width: w - 36, height: 1); y += 9
+            local.frame = NSRect(x: 8, y: y, width: w - 16, height: 32); y += 38
+        } else {
+            local.frame = NSRect(x: 8, y: y, width: w - 16, height: 32); y += 42
+            rule.frame = NSRect(x: 18, y: y, width: w - 36, height: 1); y += 10
+        }
+        servers.frame = NSRect(x: 0, y: y, width: w, height: max(0, bounds.height - y - 8))
     }
 }
 
-/// The saved commands, in a column of their own on the right: by group, one or more of them open.
+/// The saved commands, in a column of their own on the right: by group, one or more of them open. Below them, shut until asked for, the library.
 final class TermCommands: NSView, NSTextFieldDelegate {
-    var onCommand: (TermCommand) -> Void = { _ in }, onEdit: (TermCommand?) -> Void = { _ in }, onRemove: (TermCommand) -> Void = { _ in }
+    var onCommand: (TermCommand) -> Void = { _ in }, onEdit: (TermCommand?) -> Void = { _ in }, onRemove: (TermCommand) -> Void = { _ in }, onKeep: (TermRecipe) -> Void = { _ in }
     private let look: FormLook, filter = NSTextField(), box: FormBox
-    private var saved: [TermCommand] = [], section: TermSection!, shut: Set<String>
-    private static let key = "terminalGroupsShut", filterFrom = 9
+    private var saved: [TermCommand] = [], section: TermSection!, shut: Set<String>, open: Set<String>
+    private static let key = "terminalGroupsShut", openKey = "terminalLibraryOpen", library = "*"
 
     init(_ look: FormLook) {
         self.look = look
         box = FormBox(filter, look)
         shut = Set(UserDefaults.standard.stringArray(forKey: Self.key) ?? [])
+        open = Set(UserDefaults.standard.stringArray(forKey: Self.openKey) ?? [Self.library])
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = look.ground.cgColor
@@ -270,23 +316,45 @@ final class TermCommands: NSView, NSTextFieldDelegate {
     }
 
     private func fill() {
-        box.isHidden = saved.count < Self.filterFrom
-        if box.isHidden { filter.stringValue = "" }
         let words = filter.stringValue.trimmingCharacters(in: .whitespaces)
-        func fits(_ s: String) -> Bool { s.range(of: words, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        func fits(_ s: String) -> Bool { TermRecipe.found(words, in: s) }
         let list = saved.filter { words.isEmpty || fits($0.name) || fits($0.text) || fits($0.group) }
         var rows: [TermRowButton] = list.filter { $0.group.isEmpty }.map(row)
         let groups = Set(list.map(\.group)).subtracting([""]).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         for g in groups {
             let inside = list.filter { $0.group == g }, open = !words.isEmpty || !shut.contains(g)
-            let h = TermRowButton(g, icon: open ? "chevron.down" : "chevron.right", look) { [weak self] _ in self?.flip(g) }
-            h.count = inside.count
-            h.setAccessibilityLabel(L("Group \(g), \(inside.count) commands", "Nhóm \(g), \(inside.count) lệnh")); h.setAccessibilityExpanded(open)
-            rows.append(h)
+            rows.append(head(g, open ? "chevron.down" : "chevron.right", inside.count, open) { [weak self] in self?.flip(g) })
             if open { rows += inside.map(row) }
         }
-        section.empty.stringValue = saved.isEmpty ? L("Press + to save a command you use often.", "Bấm + để lưu lệnh hay dùng.") : L("No command like that.", "Không có lệnh nào như vậy.")
+        let library = TermRecipe.groups(words), all = words.isEmpty ? open.contains(Self.library) : true
+        if !library.isEmpty {
+            rows.append(head(TermShelf.library.name, all ? "books.vertical.fill" : "books.vertical", library.reduce(0) { $0 + $1.list.count }, all) { [weak self] in self?.flipLibrary(Self.library) })
+            if all {
+                for g in library {
+                    let on = !words.isEmpty || open.contains(g.name)
+                    rows.append(head(g.name, on ? "chevron.down" : "chevron.right", g.list.count, on) { [weak self] in self?.flipLibrary(g.name) })
+                    if on { rows += g.list.map(row) }
+                }
+            }
+        }
+        section.empty.stringValue = L("No command like that.", "Không có lệnh nào như vậy.")
         section.rows = rows
+    }
+    private func head(_ name: String, _ icon: String, _ n: Int, _ open: Bool, _ run: @escaping () -> Void) -> TermRowButton {
+        let h = TermRowButton(name, icon: icon, look) { _ in run() }
+        h.count = n
+        h.setAccessibilityLabel(L("\(name), \(n) commands", "\(name), \(n) lệnh")); h.setAccessibilityExpanded(open)
+        return h
+    }
+    private func row(_ r: TermRecipe) -> TermRowButton {
+        let b = TermRowButton(r.name, icon: r.changes ? "exclamationmark.triangle" : nil, look) { [weak self] _ in self?.onCommand(r.command) }
+        b.under = r.shown
+        b.moreHelp = L("Save to my commands", "Lưu vào lệnh của tôi")
+        b.toolTip = r.shown + "\n" + (r.changes ? L("Changes something on that machine", "Lệnh này có thay đổi trên máy đó") + "\n" : "")
+            + (r.isOpen ? L("Click: types it, you add the name and press Return", "Bấm: gõ sẵn, bạn gõ thêm tên rồi nhấn Return") : L("Click: types it, you press Return", "Bấm: gõ sẵn, bạn nhấn Return"))
+        if r.changes { b.setAccessibilityLabel(r.name + ", " + L("changes something", "có thay đổi máy")) }
+        b.choices = [TermChoiceItem(title: L("Save to my commands…", "Lưu vào lệnh của tôi…"), icon: "star", run: { [weak self] in self?.onKeep(r) })]
+        return b
     }
     private func row(_ c: TermCommand) -> TermRowButton {
         let b = TermRowButton(c.title, icon: nil, look) { [weak self] _ in self?.onCommand(c) }
@@ -300,6 +368,14 @@ final class TermCommands: NSView, NSTextFieldDelegate {
     private func flip(_ g: String) {
         if shut.remove(g) == nil { shut.insert(g) }
         UserDefaults.standard.set(shut.sorted(), forKey: Self.key)
+        redraw()
+    }
+    private func flipLibrary(_ g: String) {
+        if open.remove(g) == nil { open.insert(g) }
+        UserDefaults.standard.set(open.sorted(), forKey: Self.openKey)
+        redraw()
+    }
+    private func redraw() {
         let was = Dictionary(section.rows.map { ($0.title + $0.under, $0.frame) }, uniquingKeysWith: { a, _ in a })
         fill()
         section.layoutSubtreeIfNeeded()
@@ -327,8 +403,8 @@ final class TermStrip: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = look.ground.cgColor
-        side = tool("", "sidebar.left", L("Show or hide the servers", "Hiện hoặc ẩn danh sách server"), "⌘\\") { [weak self] in self?.onSide() }
-        new = tool("", "plus", L("New tab", "Tab mới"), "⌘T") { [weak self] in self?.onNew() }
+        side = tool("", "sidebar.left", L("Show or hide the list for this tab", "Hiện hoặc ẩn danh sách ở tab này"), "⌘\\") { [weak self] in self?.onSide() }
+        new = tool("", "plus", L("New tab: servers, keys, commands", "Tab mới: server, key, lệnh"), "⌘T") { [weak self] in self?.onNew() }
         split = tool("", "rectangle.split.2x1", L("Another screen beside this one", "Thêm một màn bên cạnh"), "⌘D") { [weak self] in guard let self else { return }; self.onSplit(self.split) }
         log = tool("", "text.alignleft", L("View log", "Xem log"), "⇧⌘L") { [weak self] in self?.onLog() }
         find = tool("", "magnifyingglass", L("Find", "Tìm"), "⌘F") { [weak self] in self?.onFind() }
@@ -354,7 +430,7 @@ final class TermStrip: NSView {
     }
 
     /// `screens`: a tab with a terminal is in front. `all`: typing in all is on; nil where there is only one.
-    func show(_ list: [Tab], at: Int, screens: Bool, all: Bool?, commands: Bool = true) {
+    func show(_ list: [Tab], at: Int, screens: Bool, all: Bool?, commands: Bool = true, side showsSide: Bool = true) {
         let was = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, TermMotion.seen($0.view)) }), first = tabs.isEmpty
         for t in tabs where !list.contains(where: { $0.id == t.id }) { t.view.removeFromSuperview() }
         let old = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0.view) })
@@ -372,7 +448,7 @@ final class TermStrip: NSView {
         }
         for (k, t) in tabs.enumerated() { t.view.show(list[k].name, icon: list[k].icon, ended: list[k].ended, on: k == at) }
         for b in [split, log, find] as [FormButton] { b.isHidden = !screens }
-        stars.isHidden = !commands
+        stars.isHidden = !commands; side.isHidden = !showsSide
         together.isHidden = all == nil; together.on = all == true
         needsLayout = true
         guard !same, !first else { return }
@@ -399,7 +475,7 @@ final class TermStrip: NSView {
     override func layout() {
         super.layout()
         var x: CGFloat = sideHidden && !full ? 80 : 8   // room for the window's three buttons
-        side.frame = NSRect(x: x, y: 5, width: 30, height: 26); x += 36
+        if !side.isHidden { side.frame = NSRect(x: x, y: 5, width: 30, height: 26); x += 36 }
         var right = bounds.width - 6
         for b in [stars, gear, find, log, split] as [FormButton] where !b.isHidden { right -= 32; b.frame = NSRect(x: right, y: 5, width: 30, height: 26) }
         if !together.isHidden { let w = together.intrinsicContentSize.width; right -= w + 8; together.frame = NSRect(x: right, y: 4, width: w, height: 28) }

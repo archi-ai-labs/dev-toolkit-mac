@@ -18,13 +18,13 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     static var hosts: () -> [String] = { SSHHosts.list() }
     static var folder: () -> URL = { SupportFolder.url }
 
-    /// Shows the window, with a tab on this Mac when it is new.
+    /// Shows the window, at the Station when it is new.
     static func open() {
         let w = open_ ?? TermWindow()
         if open_ == nil {
             open_ = w
             if !isQuiet { NSApp.setActivationPolicy(.regular) }
-            w.newTab(.local)
+            w.newPage()
         }
         if isQuiet { return w.orderFrontRegardless() }
         NSApp.activate(ignoringOtherApps: true)
@@ -53,7 +53,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     private var meter = TermMeter(), pulse: Timer?, counted: (tab: ObjectIdentifier, lines: Int, at: UInt64)?
     private var themeWatch: NSKeyValueObservation?
 
-    private static let sizeKey = "terminalFontSize", sideKey = "terminalSideHidden", commandsKey = "terminalCommandsHidden"
+    private static let sizeKey = "terminalFontSize", commandsKey = "terminalCommandsHidden"
     private var fontSize: CGFloat {
         get { let v = UserDefaults.standard.double(forKey: Self.sizeKey); return TermView.sizes.contains(v) ? v : 12.5 }
         set { UserDefaults.standard.set(min(max(newValue, TermView.sizes.lowerBound), TermView.sizes.upperBound), forKey: Self.sizeKey) }
@@ -94,6 +94,12 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         start = TermStart(look)
         start.onOpen = { [weak self] in self?.open($0) }
         start.onGroup = { [weak self] in self?.open(group: $0) }
+        start.onServer = { [weak self] in self?.edit(server: $0) }
+        start.onRemoveServer = { [weak self] in self?.remove(server: $0) }
+        start.onServerWith = { [weak self] in self?.edit(server: TermServer(key: $0), new: true) }
+        start.onCommand = { [weak self] in self?.edit(command: $0) }
+        start.onRemoveCommand = { [weak self] in self?.remove(command: $0) }
+        start.onKeep = { [weak self] in self?.edit(command: $0.command, new: true) }
         start.onRemoveGroup = { [weak self] in self?.remove(group: $0) }
         start.onDrag = { [weak self] kind, e in self?.drag(.place(kind), e) }
         start.onFiles = { [weak self] in self?.openFiles($0) }
@@ -102,12 +108,17 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         files.onTerminal = { [weak self] in self?.newTab($0) }
         for v in [stage, start, files] as [NSView] { look.frame(v) }
         side = TermSide(behind); commands = TermCommands(behind)
-        side.onLocal = { [weak self] in self?.newTab(.local) }
+        side.onLocal = { [weak self] in guard let self else { return }; if (self.space?.panes.count ?? 0) > 1 { self.open([.local]) } else { self.newTab(.local) } }
         side.onFiles = { [weak self] in self?.openFiles($0) }
         side.onServer = { [weak self] server, another in self?.connect(server, another: another) }
         side.onEditServer = { [weak self] in self?.edit(server: $0) }
         side.onRemoveServer = { [weak self] in self?.remove(server: $0) }
         side.onDrag = { [weak self] kind, e in self?.drag(.place(kind), e) }
+        side.onShelf = { [weak self] in guard let self else { return }; self.start.turn(to: $0); self.refresh(); self.focusScreen() }
+        side.onScreen = { [weak self] i in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; if t.big { t.focus(on: t.panes[i]); self.arrange() }; self.focus(on: t.panes[i]) }
+        side.onDragScreen = { [weak self] i, e in guard let self, let t = self.space, t.panes.indices.contains(i) else { return }; self.drag(.screen(t.panes[i]), e) }
+        side.onSplit = { [weak self] in self?.splitMenu(under: $0) }
+        commands.onKeep = { [weak self] in self?.edit(command: $0.command, new: true) }
         commands.onCommand = { [weak self] in self?.use($0) }
         commands.onEdit = { [weak self] in self?.edit(command: $0) }
         commands.onRemove = { [weak self] in self?.remove(command: $0) }
@@ -131,7 +142,6 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         status = TermStatus(behind)
         showLists()
         root = TermRoot(side: side, commands: commands, strip: strip, stage: stage, pages: [start, files], find: findBar, status: status)
-        root.sideHidden = UserDefaults.standard.bool(forKey: Self.sideKey)
         root.commandsHidden = UserDefaults.standard.bool(forKey: Self.commandsKey)
         contentView = root
         arrange()
@@ -141,8 +151,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     private func showLists() {
         side.show(places); commands.show(store.commands)
-        start.show(places, recent: store.recent, groups: store.groups)
+        showStation()
     }
+    private func showStation() { start.show(places, recent: store.recent, groups: store.groups, keys: TermServer.keys(), commands: store.commands) }
     func focusScreen() {
         if let term { makeFirstResponder(term) } else if space?.body == .start { start.focus() } else if space?.body == .files { files.focus() }
     }
@@ -152,7 +163,12 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let s = space, on = s?.body == .screens
         stage.isHidden = !on; start.isHidden = s?.body != .start; files.isHidden = s?.body != .files
         files.show(s?.page as? FileDesk)
-        root.wide = s?.body == .files
+        root.wide = !on
+        let hidden = s?.showsSide == false
+        if hidden != root.sideHidden {   // it comes in by itself; the page is simply where it should be
+            root.sideHidden = hidden
+            if !hidden { root.layoutSubtreeIfNeeded(); TermMotion.glide(side, from: side.frame.offsetBy(dx: -TermRoot.sideWidth, dy: 0), scales: false) }
+        }
         let old = stage.panes
         stage.show(on ? s!.panes.map { p in old.first { $0.session === p } ?? pane(p) } : [], front: s?.focus ?? 0, big: s?.big ?? false, moves: moves)
         refresh()
@@ -183,9 +199,10 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         let names = tabs.map(Self.name)
         strip.show(zip(tabs, names).map { t, n in
             TermStrip.Tab(id: ObjectIdentifier(t), name: n, icon: Self.icon(t), ended: !t.panes.isEmpty && t.panes.allSatisfy { $0.ended != nil })
-        }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.together : nil, commands: space?.body != .files)
+        }, at: at, screens: space?.body == .screens, all: (space?.panes.count ?? 0) > 1 ? space?.together : nil, commands: space?.body == .screens, side: space?.body != .start)
         title = names.indices.contains(at) ? names[at] : L("Terminal", "Terminal")
         side.mark(open: Set(sessions.filter { $0.ended == nil }.map(\.kind.id)))
+        side.show(shelf: space?.body == .start ? start.shelf : nil, counts: start.counts, screens: space?.panes.map { (Self.name($0), $0.ended != nil) } ?? [], front: space?.focus ?? 0)
         guard let s = space else { return }
         for p in stage.panes {
             p.show(.init(title: Self.name(p.session), server: p.session.kind != .local, many: s.panes.count > 1, front: p.session === s.current, together: s.together && p.session.pty != nil, big: s.big))
@@ -199,11 +216,11 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     static func name(_ t: TermSpace) -> String {
         if !t.name.isEmpty { return t.name }
         if let d = t.page as? FileDesk { return L("Files · \(d.name)", "File · \(d.name)") }
-        guard t.body != .start, let c = t.current else { return L("New tab", "Tab mới") }
+        guard t.body != .start, let c = t.current else { return L("Station", "Trạm") }
         return name(c) + (t.panes.count > 1 ? " +\(t.panes.count - 1)" : "")
     }
     private static func icon(_ t: TermSpace) -> String {
-        if t.body != .screens { return t.body == .start ? "plus.square" : "folder" }
+        if t.body != .screens { return t.body == .start ? "house" : "folder" }
         return t.panes.count > 1 ? "square.grid.2x2" : t.current?.kind == .local ? "laptopcomputer" : "server.rack"
     }
 
@@ -295,7 +312,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         }
         guard !list.isEmpty else { if failed == nil { NSSound.beep() }; return false }
         t.add(list, at: i)
-        start.show(places, recent: store.recent, groups: store.groups)
+        showStation()
         return true
     }
     /// The files of a server and of this Mac. One page for each server.
@@ -325,11 +342,15 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
     /// Goes to the screen of this server, or opens a tab for it.
     func connect(_ server: TermSession.Kind, another: Bool) {
-        if !another, let i = tabs.firstIndex(where: { $0.panes.contains { $0.kind.id == server.id } }), let s = tabs[i].panes.first(where: { $0.kind.id == server.id }) {
+        if !another, let t = space, t.panes.count > 1, let s = t.panes.first(where: { $0.kind.id == server.id }) {   // seen together: stay in this tab
+            if s.ended != nil { s.start() }
+            if t.big { t.focus(on: s); arrange() }
+            focus(on: s)
+        } else if !another, (space?.panes.count ?? 0) < 2, let i = tabs.firstIndex(where: { $0.panes.contains { $0.kind.id == server.id } }), let s = tabs[i].panes.first(where: { $0.kind.id == server.id }) {
             if s.ended != nil { s.start() }
             if tabs[i].current?.kind.id != server.id { tabs[i].focus(on: s) }
             pick(i)
-        } else if space?.body == .start { open([server]) } else { newTab(server) }
+        } else if space?.body == .start || (!another && (space?.panes.count ?? 0) > 1) { open([server]) } else { newTab(server) }
     }
     func pick(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
@@ -367,8 +388,8 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     private func gone(_ i: Int) {
         let shown = i == at
         if shown { closeFind() }
-        tabs.remove(at: i)
-        if tabs.isEmpty { return close() }
+        let wasStation = tabs.remove(at: i).body == .start
+        if tabs.isEmpty { return wasStation ? close() : newPage() }   // the last terminal gone: back to where one is chosen
         if i < at || at >= tabs.count { at = max(0, at - 1) }
         if shown { pick(at) } else { refresh() }
     }
@@ -513,8 +534,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     func windowDidBecomeKey(_ notification: Notification) { showLists(); refresh() }
 
     private func toggleSide() {
+        guard let t = space, t.body != .start else { return }   // the Station is nothing without it
         root.slide { root.sideHidden.toggle() }
-        UserDefaults.standard.set(root.sideHidden, forKey: Self.sideKey)
+        t.side = !root.sideHidden
     }
     private func toggleCommands() {
         if !root.commandsHidden, !root.commandsFit {   // wanted, but the window is too narrow: make room for it
@@ -717,9 +739,9 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         refresh()
         return nil
     }
-    private func edit(server old: TermServer?) {
+    private func edit(server old: TermServer?, new: Bool = false) {
         guard attachedSheet == nil else { return }
-        present(TermServerSheet(look, old, others: store.servers) { [weak self] s in
+        present(TermServerSheet(look, old, new: new || old == nil, others: store.servers) { [weak self] s in
             guard let self else { return nil }
             if let wrong = self.saving({ try self.store.put(s) }) { return wrong }
             let kind = TermSession.Kind.saved(s)
@@ -728,12 +750,12 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             return nil
         })
     }
-    private func edit(command old: TermCommand?) {
+    private func edit(command old: TermCommand?, new: Bool = false) {
         guard attachedSheet == nil else { return }
         // What is selected in the terminal is most likely the one to keep.
         let picked = old == nil ? current.flatMap { s in s.selection.map(s.text) }?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : ""
         let first = old ?? TermCommand(text: TermCommand.isLine(picked) && picked.count <= 500 ? picked : "")
-        present(TermCommandSheet(look, first, new: old == nil, groups: Set(store.commands.map(\.group)).subtracting([""]).sorted()) { [weak self] c in self.flatMap { me in me.saving { try me.store.put(c) } } })
+        present(TermCommandSheet(look, first, new: new || old == nil, groups: Set(store.commands.map(\.group)).subtracting([""]).sorted()) { [weak self] c in self.flatMap { me in me.saving { try me.store.put(c) } } })
     }
     private func remove(server s: TermServer) {
         removing(s.name, L("The server itself and the key file are not touched.", "Server và file key vẫn còn nguyên.")) { try self.store.remove(server: s.id) }

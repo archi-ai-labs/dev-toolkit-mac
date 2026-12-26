@@ -202,9 +202,9 @@ final class TermServerSheet: TermSheet {
     private var key: TermPicker!, pressed = false
 
     /// `keep` saves it, and answers with what went wrong.
-    init(_ look: FormLook, _ old: TermServer?, others: [TermServer], keep: @escaping (TermServer) -> String?) {
+    init(_ look: FormLook, _ old: TermServer?, new: Bool, others: [TermServer], keep: @escaping (TermServer) -> String?) {
         server = old ?? TermServer(); self.others = others; self.keep = keep
-        super.init(look, old == nil ? L("Add a server", "Thêm server") : L("Edit server", "Sửa server"))
+        super.init(look, new ? L("Add a server", "Thêm server") : L("Edit server", "Sửa server"))
         let s = server
         let top = dress(name, s.name, example: L("e.g. Web shop", "VD: Web bán hàng"), code: false, says: L("Name", "Tên"))
         let where_ = dress(address, s.address, example: L("e.g. 203.0.113.10", "VD: 203.0.113.10"), code: true, says: L("Address", "Địa chỉ"))
