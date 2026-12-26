@@ -3,6 +3,7 @@
 # the bottom left of the screen, under its own bundle ids.
 #   run.sh build DIR           compile into DIR and draw the 3D loop into pictures
 #   run.sh round DIR FILE 1    half of the cases once, in a new random order, about a minute; then the same with 2 for the rest
+#   run.sh try DIR             the app's solid cat on its own, to play with; right-click it to close
 #   run.sh table FILE          middle value (lowest to highest) of every case, noisy runs left out
 set -euo pipefail
 here=${0:A:h}; mac=${here:h:h}
@@ -10,7 +11,7 @@ case "${1:-}" in
 build)
   out=${2:?}; mkdir -p "$out/data" "$out/m"; cp "$here/meter.swift" "$out/m/main.swift"
   [[ -f "$out/data/robot.mesh" ]] || gunzip -c "$here/robot.mesh.gz" > "$out/data/robot.mesh"
-  src=("$mac"/Lang.swift "$mac"/Tools/SupportFolder.swift "$mac"/Buddy/Buddy{Face,Antics,Emote,Pen,Cast,Art,Knacks}.swift "$here/main.swift")
+  src=("$mac"/Lang.swift "$mac"/Tools/SupportFolder.swift "$mac"/Buddy/Buddy{Face,Antics,Emote,Pen,Cast,Art,Knacks,3D}.swift "$here/main.swift")
   for kind in flat live; do
     app="$out/$kind.app/Contents"; mkdir -p "$app/MacOS"
     print -r -- "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>local.devtools.mascot-trial.$kind</string><key>CFBundleExecutable</key><string>bench</string><key>LSUIElement</key><true/></dict></plist>" > "$app/Info.plist"
@@ -33,6 +34,13 @@ round)
     m=$("$out/meter" $pid 4); wait $pid
     print -r -- "$c $(<"$out/rate") $m $before" >> "$file"
   done ;;
+try)
+  # The app's solid cat with its real movement: the files of the Buddy test suite, without the tests.
+  out=${2:?}; app="$out/Cat 3D.app/Contents"; mkdir -p "$app/MacOS"
+  files=(${(f)"$(sed -n '/run-buddy-tests/,/Buddy\/main.swift/p' "$mac/build.sh" | grep -oE '"\$here"/[A-Za-z0-9/]+\.swift' | sed "s|\"\$here\"|$mac|")"})
+  print -r -- "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>local.devtools.mascot-trial.try</string><key>CFBundleName</key><string>Cat 3D</string><key>CFBundleExecutable</key><string>try</string><key>LSUIElement</key><true/></dict></plist>" > "$app/Info.plist"
+  swiftc -O -j4 -target arm64-apple-macos26.0 -o "$app/MacOS/try" "$mac/Lang.swift" $files "$here/try/main.swift"
+  open "$out/Cat 3D.app" ;;
 table) python3 -I "$here/table.py" "${2:?}" ;;
-*) sed -n 2,7p "$0"; exit 2 ;;
+*) sed -n 2,8p "$0"; exit 2 ;;
 esac

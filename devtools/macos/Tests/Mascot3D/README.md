@@ -1,7 +1,7 @@
 # Trial: the robot in 3D
 
 Does a 3D buddy cost more than today's 2D one? The same robot, window and two-second motion (a wave, a sway, one blink, 30 pictures
-a second) shown in four ways. A trial only: nothing here is part of the app, and nothing touches the installed one.
+a second) shown in four ways. The programs here are not part of the app, and never touch the installed one.
 
 | Case | What it is |
 | --- | --- |
@@ -40,3 +40,12 @@ Standing still or only breathing, every case stays under 0.3% CPU (middle value)
 - `flat` draws its body again for every picture of a wave, which is where its CPU goes. The pictures' memory grows with their
   number: about 0.43 MB each at 328 x 336 pixels, and `CGImage`s are held twice.
 - `SCNView` gave 20 or 60 pictures a second for 30 poses, so `live` draws with `SCNRenderer` into a `CAMetalLayer`.
+
+## The cat in the app
+
+After the trial one character of the app became solid: `BuddyCharacter.cat3d` (`Buddy/Buddy3D.swift`), a choice beside the flat
+cat. It is drawn into a picture like the others, so hats, colors, sizes and holiday scenes work unchanged.
+`./run.sh try DIR` shows it alone, with its real movement.
+
+Same bench, `cat` and `cat3d`, one or three runs of 3 seconds: moving 13 MB and 5..11% CPU for the flat cat, 33 MB and 8..15% for the
+solid one (own GPU time 1.7%). Only breathing: 12 and 26 MB, both 0% CPU. After a minute without a new picture the model is let go.

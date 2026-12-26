@@ -1,6 +1,6 @@
 // One small window, the size and kind of the buddy's, showing the same robot in one of four ways. Built twice by run.sh:
 // with -D LIVE it can draw the 3D model with SceneKit, without it the program never loads SceneKit.
-//   bench CASE STATE SECONDS DIR   CASE: empty, flat (today's 2D code), frames and shared (3D drawn earlier, played as
+//   bench CASE STATE SECONDS DIR   CASE: empty, flat (today's 2D code), cat and cat3d (the app's own two cats), frames and shared (3D drawn earlier, played as
 //                                  pictures kept in two ways), live (3D)
 //                                  STATE: still, breathing (only the Core Animation breath of today), moving (30 fps on top)
 //   bench bake DIR                 (LIVE) draws the 3D loop into DIR/frame-NN.png
@@ -52,8 +52,8 @@ final class Empty: Actor {
 
 /// Today's code, untouched: BuddyArt.Layers with the default character.
 final class Flat: Actor {
-    let view = NSView(), art = BuddyArt.Layers(BuddyLook()); var drawn = 0
-    init(scale: CGFloat) { view.wantsLayer = true; view.layer!.addSublayer(art.root); art.rescale(scale) }
+    let view = NSView(), art: BuddyArt.Layers; var drawn = 0
+    init(scale: CGFloat, _ who: BuddyCharacter = .screen) { art = BuddyArt.Layers(BuddyLook(character: who)); view.wantsLayer = true; view.layer!.addSublayer(art.root); art.rescale(scale) }
     static func params(_ p: Pose) -> (FaceParams, [CGVector]) {
         var f = FaceParams.of(.bored)
         if p.up { f.arms = 0.45 + 0.05 * p.wave; f.flail = f.arms }   // the right arm up, the left one down
@@ -113,6 +113,8 @@ let actor: Actor
 switch args[1] {
 case "empty": actor = Empty()
 case "flat": actor = Flat(scale: screen.backingScaleFactor)
+case "cat": actor = Flat(scale: screen.backingScaleFactor, .cat)
+case "cat3d": actor = Flat(scale: screen.backingScaleFactor, .cat3d)
 case "frames": actor = Frames(dir: args[4], shared: false)
 case "shared": actor = Frames(dir: args[4], shared: true)
 #if LIVE
