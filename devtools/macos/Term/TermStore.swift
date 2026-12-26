@@ -63,12 +63,12 @@ struct TermServer: Codable, Equatable {
 /// A command used often. A click types it at the prompt; it runs by itself only when the person chose so.
 struct TermCommand: Codable, Equatable {
     var id = UUID().uuidString
-    var name = "", text = "", runs = false
+    var name = "", text = "", group = "", runs = false
 
-    enum Problem: Equatable { case empty, long, control, name }
+    enum Problem: Equatable { case empty, long, control, name, group }
     var tidied: TermCommand {
         var c = self
-        c.text = text.trimmingCharacters(in: .whitespacesAndNewlines); c.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        c.text = text.trimmingCharacters(in: .whitespacesAndNewlines); c.group = group.trimmingCharacters(in: .whitespacesAndNewlines); c.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return c
     }
     /// Without a name the command is its own.
@@ -77,7 +77,8 @@ struct TermCommand: Codable, Equatable {
         if text.isEmpty { return .empty }
         if text.utf8.count > 4000 { return .long }
         if !Self.isLine(text) { return .control }
-        return name.count > 60 || (!name.isEmpty && !Self.isLine(name)) ? .name : nil
+        if name.count > 60 || !Self.isLine(name) { return .name }
+        return group.count > 40 || !Self.isLine(group) ? .group : nil
     }
     /// One line of plain characters: nothing in it presses a key.
     static func isLine(_ s: String) -> Bool {
@@ -85,8 +86,15 @@ struct TermCommand: Codable, Equatable {
     }
 }
 
+/// Screens opened together often: which places, in order. Places go by their id, so an edited server is still found.
+struct TermGroup: Codable, Equatable {
+    var id = UUID().uuidString
+    var name = "", places: [String] = []
+    var isFine: Bool { !name.isEmpty && name.count <= 60 && TermCommand.isLine(name) && !places.isEmpty && places.count <= TermTiling.most }
+}
+
 final class TermStore {
-    private struct File: Codable { var version = 1, servers: [TermServer] = [], commands: [TermCommand] = [] }
+    private struct File: Codable { var version = 1, servers: [TermServer] = [], commands: [TermCommand] = [], groups: [TermGroup] = [], recent: [String] = [] }
     enum Failure: Error { case unreadable, full, disk }
     static let most = 500, version = 1
 
@@ -96,6 +104,9 @@ final class TermStore {
     private(set) var isLocked = false
     var servers: [TermServer] { file.servers }
     var commands: [TermCommand] { file.commands }
+    var groups: [TermGroup] { file.groups }
+    /// Where the person was last, newest first.
+    var recent: [String] { file.recent }
 
     init(folder: URL) {
         url = folder.appendingPathComponent("terminal.json")
@@ -105,12 +116,16 @@ final class TermStore {
         // Checked again: the file may have been edited by hand.
         file.servers = f.servers.filter { $0.problem() == nil }
         file.commands = f.commands.filter { $0.problem == nil }
-        if file.servers.count != f.servers.count || file.commands.count != f.commands.count { isLocked = true }   // never drop them from the file
+        file.groups = f.groups.filter(\.isFine)
+        if file.servers.count != f.servers.count || file.commands.count != f.commands.count || file.groups.count != f.groups.count { isLocked = true }   // never drop them from the file
     }
 
     /// Adds it, or puts it in the place of the one with the same id.
     func put(_ s: TermServer) throws { try change { Self.put(s, in: &$0.servers, \.id) } }
     func put(_ c: TermCommand) throws { try change { Self.put(c, in: &$0.commands, \.id) } }
+    func put(_ g: TermGroup) throws { try change { Self.put(g, in: &$0.groups, \.id) } }
+    func remove(group id: String) throws { try change { $0.groups.removeAll { $0.id == id } } }
+    func visited(_ place: String) { if file.recent.first != place { try? change { f in f.recent = Array(([place] + f.recent.filter { $0 != place }).prefix(8)) } } }
     func remove(server id: String) throws { try change { $0.servers.removeAll { $0.id == id } } }
     func remove(command id: String) throws { try change { $0.commands.removeAll { $0.id == id } } }
 
@@ -121,7 +136,7 @@ final class TermStore {
         guard !isLocked else { throw Failure.unreadable }
         var next = file
         body(&next)
-        guard next.servers.count <= Self.most, next.commands.count <= Self.most else { throw Failure.full }
+        guard next.servers.count <= Self.most, next.commands.count <= Self.most, next.groups.count <= Self.most else { throw Failure.full }
         let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

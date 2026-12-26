@@ -17,6 +17,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   often: a click types one, or runs it if you say so. Only the place of a key file is kept; keys and passwords stay with
   macOS's own `ssh`. A tab keeps its last 10,000 lines in memory, never on the disk; the gear raises that to 200,000.
   The line at the bottom shows lines kept, new lines a second, and the CPU and memory the tabs use.
+  A tab shows up to 16 screens side by side: drag a tab, a server or a screen's bar to where it should go, and the window
+  shows how it will be divided before you let go. "Type in all" sends what you type to every screen of the tab. The New tab
+  page finds a server, opens several at once, and keeps groups of screens; saved commands go in groups too. Three colour
+  themes: Dev Buddy's own, Nord and Paper.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
 

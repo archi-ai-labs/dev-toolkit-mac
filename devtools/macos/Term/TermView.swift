@@ -5,9 +5,11 @@ import QuartzCore
 struct TermColours {
     var ground: NSColor, ink: NSColor, quiet: NSColor, accent: NSColor
     var dark: Bool
-    var named: [Int] { dark
+    /// A theme's own sixteen.
+    var palette: [Int]?
+    var named: [Int] { palette ?? (dark
         ? [0x3B4048, 0xF2837B, 0x86CF9E, 0xE3B866, 0x82AEEB, 0xCB9BE0, 0x6CC7CF, 0xC9CED6, 0x7F8895, 0xFF9C94, 0xA0E3B5, 0xF3CD85, 0xA2C6F7, 0xDDB6EE, 0x8FDDE3, 0xFFFFFF]
-        : [0x24292F, 0xB3302A, 0x20703C, 0x8A5300, 0x1F5FAE, 0x84399B, 0x0B6C76, 0x5F6772, 0x66707C, 0xC2362B, 0x237A43, 0x8F5A0A, 0x2A6BC0, 0x9148A8, 0x0F7781, 0x1A1D21] }
+        : [0x24292F, 0xB3302A, 0x20703C, 0x8A5300, 0x1F5FAE, 0x84399B, 0x0B6C76, 0x5F6772, 0x66707C, 0xC2362B, 0x237A43, 0x8F5A0A, 0x2A6BC0, 0x9148A8, 0x0F7781, 0x1A1D21]) }
 }
 
 /// Draws one session and takes its keys. It keeps a copy of the rows on screen and draws only those that differ, at most once
@@ -18,6 +20,9 @@ final class TermView: NSView, NSTextInputClient {
     /// Tells the window: scrolled back or not, and another number of rows or columns.
     var onScrolled: (Bool) -> Void = { _ in }
     var onSizeChange: () -> Void = {}
+    var onFocus: () -> Void = {}
+    /// The other screens that get what is typed here.
+    var others: () -> [TermSession] = { [] }
     /// Words to mark on screen while the find bar is open.
     var marked = TermFind("") { didSet { redrawAll() } }
     /// The one match the find bar is on.
@@ -165,7 +170,7 @@ final class TermView: NSView, NSTextInputClient {
         makeFonts(); fit(); sight()
     }
     override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties(); makeFonts(); fit(); redrawAll() }
-    @objc private func sight() {
+    @objc func sight() {
         session?.watch(canBeSeen)
         if canBeSeen { wake() } else { link?.isPaused = true }
     }
@@ -555,6 +560,7 @@ final class TermView: NSView, NSTextInputClient {
         unmark()
         scrollToEnd()
         session?.paste(text)
+        for o in others() { o.anchor = nil; o.paste(text) }
     }
     @objc override func selectAll(_ sender: Any?) {
         guard let s = session else { return }
@@ -589,6 +595,8 @@ final class TermView: NSView, NSTextInputClient {
         if composing.isEmpty, let bytes = special(e) {
             recent = ""
             if s.pty != nil { toEnd(); s.send(bytes) }
+            // Arrow keys are said differently to a program that asked for it, so each screen gets its own.
+            if !bytes.isEmpty { for o in others() { o.anchor = nil; if let b = special(e, for: o) { o.send(b) } } }
             return
         }
         // A held key repeats, rather than offering accents.
@@ -598,17 +606,18 @@ final class TermView: NSView, NSTextInputClient {
 
     private func toEnd() { if session?.anchor != nil { scrollToEnd() }; if session?.selection != nil { session?.selection = nil; redrawAll() } }
     private func typed(_ s: String) {
-        guard session?.pty != nil else { return }
+        guard session?.pty != nil || !others().isEmpty else { return }
         toEnd()
         session?.send(s)
+        for o in others() { o.anchor = nil; o.send(s) }
         recent = String((recent + s).suffix(64))
     }
 
     /// Keys that are not text. nil leaves the event to the input method.
-    private func special(_ e: NSEvent) -> String? {
+    private func special(_ e: NSEvent, for other: TermSession? = nil) -> String? {
         let m = e.modifierFlags.intersection([.shift, .control, .option, .command])
         if m.contains(.command) { return nil }
-        let app = session?.with { $0.cursorKeys } ?? false
+        let app = (other ?? session)?.with { $0.cursorKeys } ?? false
         let shift = m.contains(.shift), option = m.contains(.option), control = m.contains(.control)
         let code = 1 + (shift ? 1 : 0) + (option ? 2 : 0) + (control ? 4 : 0)
         func arrow(_ c: String) -> String { code == 1 ? (app ? "\u{1b}O" : "\u{1b}[") + c : "\u{1b}[1;\(code)\(c)" }
@@ -675,6 +684,7 @@ final class TermView: NSView, NSTextInputClient {
         if replacementRange.location != NSNotFound, replacementRange.length > 0, NSMaxRange(replacementRange) == sent.length {
             let n = sent.substring(with: replacementRange).count
             session?.send([UInt8](repeating: 0x7F, count: n))
+            for o in others() { o.send([UInt8](repeating: 0x7F, count: n)) }
             recent = sent.substring(to: replacementRange.location)
         }
         if !s.isEmpty { typed(s) }
@@ -704,7 +714,7 @@ final class TermView: NSView, NSTextInputClient {
     }
     override func doCommand(by selector: Selector) {}   // the keys were dealt with in `special`
 
-    override func becomeFirstResponder() -> Bool { drawCursorRow(); return true }
+    override func becomeFirstResponder() -> Bool { drawCursorRow(); onFocus(); return true }
     override func resignFirstResponder() -> Bool { unmarkText(); drawCursorRow(); return true }
 
     // MARK: - VoiceOver

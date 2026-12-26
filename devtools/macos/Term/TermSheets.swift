@@ -294,23 +294,32 @@ final class TermServerSheet: TermSheet {
 final class TermCommandSheet: TermSheet {
     private var command: TermCommand
     private let keep: (TermCommand) -> String?
-    private let text = NSTextField(), name = NSTextField()
+    private let text = NSTextField(), name = NSTextField(), group = NSTextField()
     private var runs: TermChoice!, pressed = false
 
-    init(_ look: FormLook, _ old: TermCommand, new: Bool, keep: @escaping (TermCommand) -> String?) {
+    init(_ look: FormLook, _ old: TermCommand, new: Bool, groups: [String], keep: @escaping (TermCommand) -> String?) {
         command = old; self.keep = keep
         super.init(look, new ? L("Save a command", "Lưu một lệnh") : L("Edit command", "Sửa lệnh"))
         let what = dress(text, old.text, example: "docker ps", code: true, says: L("Command", "Lệnh"))
         let called = dress(name, old.name, example: L("e.g. Running containers", "VD: Container đang chạy"), code: false, says: L("Name", "Tên"))
         runs = TermChoice(L("Run at once when clicked", "Bấm là chạy ngay"), icon: nil, look, radio: false) { [weak self] in self?.command.runs.toggle(); self?.draw() }
         runs.toolTip = L("Off: the command is typed and you press Return", "Tắt: lệnh được gõ sẵn, bạn nhấn Return")
+        let into = dress(group, old.group, example: L("e.g. Docker", "VD: Docker"), code: false, says: L("Group", "Nhóm"))
+        var known: FormButton!
+        known = FormButton("", .plain, look, icon: "chevron.down") { [weak self] in
+            TermMenu.open(groups.map { g in TermChoiceItem(title: g, icon: "folder", on: self?.group.stringValue == g) { self?.group.stringValue = g; self?.draw() } }, under: known, width: 220, look)
+        }
+        known.setAccessibilityLabel(L("Groups there are", "Các nhóm đã có")); known.toolTip = L("Groups there are", "Các nhóm đã có")
+        known.isHidden = groups.isEmpty
+        known.widthAnchor.constraint(equalToConstant: 40).isActive = true
+        let line = NSStackView(views: [into, known]); line.spacing = 8
         lay(lead: L("Kept as plain text on this Mac, so leave passwords out.", "Lưu dạng chữ thường trên máy này, đừng để mật khẩu trong lệnh."),
-            [(field(L("Command *", "Lệnh *"), what), 12, true), (field(L("Name", "Tên"), called), 12, true), (runs, 8, false)], action: L("Save", "Lưu"))
+            [(field(L("Command *", "Lệnh *"), what), 12, true), (field(L("Name", "Tên"), called), 12, true), (field(L("Group", "Nhóm"), line), 12, true), (runs, 8, false)], action: L("Save", "Lưu"))
         draw()
     }
     override func focusFirst() { _ = makeFirstResponder(text) }
     func controlTextDidChange(_ n: Notification) { draw() }
-    private func read() -> TermCommand { var c = command; c.text = text.stringValue; c.name = name.stringValue; return c.tidied }
+    private func read() -> TermCommand { var c = command; c.text = text.stringValue; c.name = name.stringValue; c.group = group.stringValue; return c.tidied }
     private func draw() {
         guard run != nil else { return }
         runs.on = command.runs
@@ -322,44 +331,117 @@ final class TermCommandSheet: TermSheet {
         case .long: (L("The command is too long.", "Lệnh quá dài."), text)
         case .control: (L("One line only, plain characters.", "Chỉ một dòng, không có ký tự đặc biệt."), text)
         case .name: (L("The name is too long.", "Tên quá dài."), name)
+        case .group: (L("The group's name is too long.", "Tên nhóm quá dài."), group)
         }
         say(pressed || p == .control ? words : nil, at: at)
     }
     override func go() {
         pressed = true; draw()
         let c = read()
-        guard c.problem == nil else { _ = makeFirstResponder(c.problem == .name ? name : text); return }
+        guard c.problem == nil else { _ = makeFirstResponder(c.problem == .name ? name : c.problem == .group ? group : text); return }
         if let wrong = keep(c) { return say(wrong) }
         finish()
     }
 }
 
-/// How much of a log a tab keeps.
-final class TermKeepSheet: TermSheet {
-    private var keep: TermKeep
-    private var lines: [TermChoice] = [], sizes: [TermChoice] = []
-    private let onSave: (TermKeep) -> Void
+/// One name: of a tab, or of a group to keep.
+final class TermNameSheet: TermSheet {
+    private let name = NSTextField(), needed: Bool, keep: (String) -> String?
+    private var pressed = false
+    init(_ look: FormLook, _ title: String, _ lead: String, _ old: String, needed: Bool, keep: @escaping (String) -> String?) {
+        self.needed = needed; self.keep = keep
+        super.init(look, title)
+        let box = dress(name, old, example: L("e.g. Shop servers", "VD: Cụm bán hàng"), code: false, says: L("Name", "Tên"))
+        lay(lead: lead, [(field(needed ? L("Name *", "Tên *") : L("Name", "Tên"), box), 8, true)], action: L("Save", "Lưu"))
+        check()
+    }
+    override func focusFirst() { _ = makeFirstResponder(name) }
+    func controlTextDidChange(_ n: Notification) { check() }
+    private var words: String { name.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+    @discardableResult
+    private func check() -> Bool {
+        let wrong = needed && words.isEmpty ? L("The name is missing.", "Còn thiếu tên.") : words.count > 60 || !TermCommand.isLine(words) ? L("The name is too long.", "Tên quá dài.") : nil
+        run.dimmed = wrong != nil
+        say(pressed || !words.isEmpty ? wrong : nil, at: name)
+        return wrong == nil
+    }
+    override func go() {
+        pressed = true
+        guard check() else { return focusFirst() }
+        if let wrong = keep(words) { return say(wrong) }
+        finish()
+    }
+}
 
-    init(_ look: FormLook, _ now: TermKeep, onSave: @escaping (TermKeep) -> Void) {
+/// The theme, and how much of a log a screen keeps.
+final class TermKeepSheet: TermSheet {
+    private var keep: TermKeep, theme = TermTheme.saved
+    private var cards: [TermThemeCard] = [], lines: [TermChoice] = [], sizes: [TermChoice] = []
+    private let onSave: (TermKeep, TermTheme) -> Void
+
+    init(_ look: FormLook, _ now: TermKeep, app: FormLook, onSave: @escaping (TermKeep, TermTheme) -> Void) {
         keep = now; self.onSave = onSave
-        super.init(look, L("Log kept in each tab", "Log giữ trong mỗi tab"))
+        super.init(look, L("Settings", "Cài đặt"))
+        cards = TermTheme.allCases.map { t in TermThemeCard(t, app: app, look) { [weak self] in self?.theme = t; self?.draw() } }
         let f = NumberFormatter(); f.numberStyle = .decimal; f.groupingSeparator = L(",", ".")
         lines = TermKeep.lineSteps.map { n in TermChoice(f.string(from: n as NSNumber)!, icon: "text.alignleft", look, radio: true) { [weak self] in self?.keep.lines = n; self?.draw() } }
         sizes = TermKeep.megabyteSteps.map { n in TermChoice("\(n) MB", icon: "memorychip", look, radio: true) { [weak self] in self?.keep.megabytes = n; self?.draw() } }
-        let a = NSStackView(views: lines), b = NSStackView(views: sizes)
-        a.spacing = 6; b.spacing = 6
-        lay(lead: L("In memory only, nothing is written to the disk. When either limit is reached, the oldest lines go.",
-                    "Chỉ nằm trong RAM, không ghi xuống ổ đĩa. Chạm một trong hai mức thì dòng cũ nhất bị bỏ."),
-            [(label(L("Lines, at most", "Số dòng tối đa")), 6, false), (a, 14, false), (label(L("Memory, at most", "RAM tối đa")), 6, false), (b, 8, false)], action: L("Save", "Lưu"))
+        let a = NSStackView(views: lines), b = NSStackView(views: sizes), c = NSStackView(views: cards)
+        a.spacing = 6; b.spacing = 6; c.spacing = 10; c.distribution = .fillEqually
+        lay(lead: L("A screen's log is in memory only. When either limit is reached, the oldest lines go.",
+                    "Log của mỗi màn chỉ nằm trong RAM. Chạm một trong hai mức thì dòng cũ nhất bị bỏ."),
+            [(label(L("Colours", "Màu")), 6, false), (c, 16, true), (label(L("Lines, at most", "Số dòng tối đa")), 6, false), (a, 14, false),
+             (label(L("Memory, at most", "RAM tối đa")), 6, false), (b, 8, false)], action: L("Save", "Lưu"))
         draw()
     }
     override func focusFirst() { _ = makeFirstResponder(run) }
     private func draw() {
+        for c in cards { c.on = c.theme == theme }
         for (n, c) in zip(TermKeep.lineSteps, lines) { c.on = n == keep.lines }
         for (n, c) in zip(TermKeep.megabyteSteps, sizes) { c.on = n == keep.megabytes }
         fit()
     }
-    override func go() { finish(); onSave(keep) }
+    override func go() { finish(); onSave(keep, theme) }
+}
+
+/// A theme, shown as a few lines of a terminal in its colours.
+final class TermThemeCard: NSButton {
+    let theme: TermTheme
+    private let look: FormLook, colours: TermColours, run: () -> Void
+    var on = false { didSet { setAccessibilityValue(on ? 1 : 0); needsDisplay = true } }
+    init(_ theme: TermTheme, app: FormLook, _ look: FormLook, run: @escaping () -> Void) {
+        self.theme = theme; self.look = look; self.run = run
+        colours = theme.terminal(theme.look(app))
+        super.init(frame: .zero)
+        title = theme.title
+        isBordered = false; focusRingType = .none
+        target = self; action = #selector(pressed)
+        setAccessibilityRole(.radioButton); setAccessibilityLabel(theme.title)
+    }
+    required init?(coder: NSCoder) { nil }
+    @objc private func pressed() { wantsLayer = true; TermMotion.tap(self); run() }
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { true }
+    override func becomeFirstResponder() -> Bool { needsDisplay = true; return true }
+    override func resignFirstResponder() -> Bool { needsDisplay = true; return true }
+    override var intrinsicContentSize: NSSize { NSSize(width: 138, height: 92) }
+    override func draw(_ dirtyRect: NSRect) {
+        let well = NSRect(x: 1, y: 1, width: bounds.width - 2, height: 64), p = NSBezierPath(roundedRect: well, xRadius: min(look.small, 8), yRadius: min(look.small, 8))
+        colours.ground.setFill(); p.fill()
+        let focused = window?.firstResponder === self
+        (focused ? look.accent : on ? look.ink : look.edge).setStroke(); p.lineWidth = on || focused ? 2 : 1; p.stroke()
+        func named(_ i: Int) -> NSColor { let v = colours.named[i]; return NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
+        let rows: [[(String, NSColor)]] = [[("$ ", named(2)), ("ls", colours.ink)], [("api ", named(4)), ("web ", named(6)), ("run.sh", named(2))], [("WARN ", named(3)), ("ERROR", named(1))]]
+        for (i, row) in rows.enumerated() {
+            let t = NSMutableAttributedString()
+            for (s, c) in row { t.append(NSAttributedString(string: s, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 10.5, weight: .regular), .foregroundColor: c])) }
+            t.draw(at: NSPoint(x: 11, y: 10 + CGFloat(i) * 15))
+        }
+        let mark = on ? look.icon("checkmark", 10.5, look.ink, .bold) : nil
+        let t = NSAttributedString(string: title, attributes: [.font: look.font(12.5, on ? .semibold : .regular), .foregroundColor: look.ink])
+        mark?.draw(in: NSRect(x: 4, y: 75, width: mark!.size.width, height: mark!.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        t.draw(at: NSPoint(x: mark == nil ? 4 : 20, y: 72))
+    }
 }
 
 /// A field that opens a menu: what is chosen, and an arrow.
@@ -427,7 +509,7 @@ final class TermChoice: NSButton {
         setAccessibilityLabel(title)
     }
     required init?(coder: NSCoder) { nil }
-    @objc private func pressed() { run() }
+    @objc private func pressed() { wantsLayer = true; TermMotion.tap(self); run() }
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { true }
     override func becomeFirstResponder() -> Bool { needsDisplay = true; return true }

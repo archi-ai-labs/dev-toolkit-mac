@@ -29,7 +29,9 @@ final class TermMenu: NSWindow {
         if y < area.minY + 4 { y = min(box.maxY + 4, area.maxY - m.frame.height - 4) }
         x = max(area.minX + 4, min(x, area.maxX - m.frame.width - 4))
         m.setFrameOrigin(NSPoint(x: x.rounded(), y: y.rounded()))
+        if !TermMotion.isOff { m.alphaValue = 0 }
         parent.addChildWindow(m, ordered: .above)
+        if !TermMotion.isOff { NSAnimationContext.runAnimationGroup { $0.duration = 0.12; m.animator().alphaValue = 1 } }
         now = m
         m.at = items.firstIndex(where: \.on) ?? 0
         m.listen(parent)

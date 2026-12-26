@@ -289,5 +289,59 @@ prefs.removePersistentDomain(forName: "term-tests-\(getpid())")
 t = term(20, 5, "a\r\nb\r\nc"); t.resize(cols: 5, rows: 2); check(t.linesCome == 2, "a new size brings no lines: \(t.linesCome)")
 t.feed("\(esc)[?1049h\n\n\(esc)[?1049l\n"); check(t.linesCome == 3, "nor does a full-screen program: \(t.linesCome)")
 
+// MARK: Several screens in one tab
+do {
+    for (w, h) in [(CGFloat(1040), CGFloat(570)), (632.0, 540.0), (380.0, 284.0), (1600.0, 960.0)] {
+        for n in 1...TermTiling.most {
+            let f = TermTiling.frames(n, in: CGSize(width: w, height: h), gap: 6), all = CGRect(x: 0, y: 0, width: w, height: h)
+            check(f.count == n && f.allSatisfy { all.contains($0) && $0.width > 40 && $0.height > 40 }, "\(n) screens in \(w) x \(h): \(f)")
+            check(!f.indices.contains { a in f.indices.contains { b in a < b && f[a].insetBy(dx: -2, dy: -2).intersects(f[b]) } }, "\(n) screens keep apart in \(w) x \(h)")
+            check(f.last?.maxX == w && f.last?.maxY == h && f[0].origin == .zero, "\(n) screens reach the edges")
+        }
+    }
+    check(TermTiling.columns(3, in: CGSize(width: 1300, height: 700)) == 3 && TermTiling.columns(2, in: CGSize(width: 860, height: 500)) == 2, "side by side while there is room")
+    check(TermTiling.columns(16, in: CGSize(width: 1400, height: 900)) == 4 && TermTiling.columns(4, in: CGSize(width: 1040, height: 600)) == 2, "in rows when there are many")
+    check(TermTiling.frames(0, in: .zero, gap: 6).isEmpty && TermTiling.columns(5, in: .zero) == 1, "no room at all")
+    let f = TermTiling.frames(4, in: CGSize(width: 1000, height: 600), gap: 6)
+    check(TermTiling.next(from: 0, dx: 1, dy: 0, in: f) == 1 && TermTiling.next(from: 0, dx: 0, dy: 1, in: f) == 2 && TermTiling.next(from: 3, dx: -1, dy: 0, in: f) == 2 && TermTiling.next(from: 1, dx: 0, dy: -1, in: f) == nil && TermTiling.next(from: 9, dx: 1, dy: 0, in: f) == nil, "the one beside it")
+
+    func some(_ n: Int) -> [TermSession] { (0..<n).map { _ in TermSession(.local, TermLaunch(path: "/x", arguments: ["x"], environment: [:])) } }
+    let s = some(4), t = TermSpace(.start)
+    check(t.add([s[0]]) && t.body == .screens && t.current === s[0] && t.typists.count == 1, "a page becomes a screen")
+    t.together = true
+    check(!t.together, "nothing to type along with")
+    check(t.add([s[1], s[2]], at: 0) && t.panes.map { p in s.firstIndex { $0 === p } } == [1, 2, 0] && t.current === s[1], "put in before it")
+    t.together = true
+    check(t.together && t.typists.count == 3 && t.typists[0] === s[1], "all of them get what is typed")
+    t.move(s[1], to: 3); check(t.panes.last === s[1] && t.current === s[1], "to the end")
+    t.move(s[1], to: 0); check(t.panes.first === s[1] && t.focus == 0, "and back")
+    t.move(s[3], to: 0); check(t.panes.count == 3, "one that is not here")
+    t.focus(on: s[0]); t.take(s[1]); check(t.current === s[0] && t.together, "the keyboard stays where it was")
+    t.take(s[0]); check(t.current === s[2] && !t.together && t.panes.count == 1, "one left: typing in all is off")
+    t.take(s[2]); check(t.current == nil && t.typists.isEmpty, "none left")
+    let many = TermSpace(.screens)
+    check(many.add(some(16)) && many.room == 0 && !many.add(some(1)) && many.panes.count == 16, "sixteen and no more")
+    check(!TermSpace(.screens).add(some(17)) && !TermSpace(.files).add(some(1)), "nor all at once, nor among files")
+}
+
+// MARK: Groups and the latest places
+do {
+    let home = fm.temporaryDirectory.appendingPathComponent("term-groups-\(UUID().uuidString)")
+    defer { try? fm.removeItem(at: home) }
+    let st = TermStore(folder: home)
+    var g = TermGroup(name: "Shop", places: ["local", "config:web", "saved:1"])
+    try? st.put(g); g.name = "Shop 2"; try? st.put(g)
+    for p in ["config:a", "config:b", "config:a"] { st.visited(p) }
+    for i in 0..<20 { st.visited("config:n\(i)") }
+    st.visited("config:a")
+    var c = TermCommand(text: "df -h"); c.group = "  Disk "; try? st.put(c.tidied)
+    let again = TermStore(folder: home)
+    check(again.groups == [g] && again.recent.count == 8 && again.recent.first == "config:a" && Set(again.recent).count == 8, "kept: \(again.groups) \(again.recent)")
+    check(again.commands.first?.group == "Disk", "a command's group")
+    c.group = String(repeating: "x", count: 41); check(c.problem == .group, "a long group name"); c.group = "a\nb"; check(c.problem == .group, "one line")
+    try? again.remove(group: g.id); check(TermStore(folder: home).groups.isEmpty, "a group removed")
+    check(!TermGroup(name: "", places: ["local"]).isFine && !TermGroup(name: "x").isFine && !TermGroup(name: "x", places: Array(repeating: "local", count: 17)).isFine, "a group that will not do")
+}
+
 print(failures == 0 ? "OK — \(checks) terminal checks passed" : "\(failures)/\(checks) terminal checks FAILED")
 exit(failures == 0 ? 0 : 1)

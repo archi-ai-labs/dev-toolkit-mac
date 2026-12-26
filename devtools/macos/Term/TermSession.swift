@@ -9,7 +9,7 @@ final class TermSession {
     enum Kind: Equatable {
         case local, server(String), saved(TermServer)
         /// What tells one place from another; a saved server stays the same one when it is edited.
-        var id: String { switch self { case .local: ""; case .server(let h): "config:" + h; case .saved(let s): "saved:" + s.id } }
+        var id: String { switch self { case .local: "local"; case .server(let h): "config:" + h; case .saved(let s): "saved:" + s.id } }
         /// The server's name; nil for this Mac.
         var server: String? { switch self { case .local: nil; case .server(let h): h; case .saved(let s): s.name } }
     }
