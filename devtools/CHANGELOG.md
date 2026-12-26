@@ -28,6 +28,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   "Files" on a server opens this Mac and the server side by side: drag files or folders across, or press the copy button. A
   long copy shows how far it is and the time left. It asks before replacing or deleting. Works with keys and ssh-agent; a
   server that wants a password can only be used in the terminal.
+  It opens from the buddy too: Terminal in the right-click panel, or "open terminal" in the chat, which only brings the
+  window up. ⌃⌘F gives it the whole display, and two clicks on its top bar enlarge it as in other apps.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
 

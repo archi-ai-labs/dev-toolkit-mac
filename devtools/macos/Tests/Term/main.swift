@@ -343,5 +343,7 @@ do {
     check(!TermGroup(name: "", places: ["local"]).isFine && !TermGroup(name: "x").isFine && !TermGroup(name: "x", places: Array(repeating: "local", count: 17)).isFine, "a group that will not do")
 }
 
+check([nil, "Maximize", "Fill"].allSatisfy { TermTopClick(action: $0, old: false) == .zoom } && TermTopClick(action: "None", old: true) == .nothing && TermTopClick(action: "Minimize", old: false) == .minimize && TermTopClick(action: nil, old: true) == .minimize, "two clicks on the top do what the person has set")
+
 print(failures == 0 ? "OK — \(checks) terminal checks passed" : "\(failures)/\(checks) terminal checks FAILED")
 exit(failures == 0 ? 0 : 1)

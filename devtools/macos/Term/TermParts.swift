@@ -316,6 +316,8 @@ final class TermStrip: NSView {
     var onNew: () -> Void = {}, onSide: () -> Void = {}, onLog: () -> Void = {}, onFind: () -> Void = {}, onSettings: () -> Void = {}, onCommands: () -> Void = {}
     var onSplit: (NSView) -> Void = { _ in }, onTogether: () -> Void = {}
     var sideHidden = false { didSet { needsLayout = true } }
+    /// The window has the whole display, and its three buttons are away.
+    var full = false { didSet { needsLayout = true } }
     private let look: FormLook
     private var tabs: [(id: ObjectIdentifier, view: TermTab)] = []
     private var side: FormButton!, new: FormButton!, split: FormButton!, log: FormButton!, find: FormButton!, gear: FormButton!, stars: FormButton!, together: TermChoice!
@@ -396,8 +398,7 @@ final class TermStrip: NSView {
 
     override func layout() {
         super.layout()
-        let h = bounds.height
-        var x: CGFloat = sideHidden ? 80 : 8   // room for the window's three buttons
+        var x: CGFloat = sideHidden && !full ? 80 : 8   // room for the window's three buttons
         side.frame = NSRect(x: x, y: 5, width: 30, height: 26); x += 36
         var right = bounds.width - 6
         for b in [stars, gear, find, log, split] as [FormButton] where !b.isHidden { right -= 32; b.frame = NSRect(x: right, y: 5, width: 30, height: 26) }

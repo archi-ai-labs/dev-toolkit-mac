@@ -96,3 +96,17 @@ final class TermSpace {
         focus(on: s)
     }
 }
+
+/// What two clicks on the top of a window do, as the person has set it for every app (System Settings, Desktop & Dock).
+enum TermTopClick: Equatable {
+    case zoom, minimize, nothing
+    /// `action` is AppleActionOnDoubleClick, `old` the switch it took the place of.
+    init(action: String?, old: Bool) {
+        switch action?.lowercased() {
+        case "none"?: self = .nothing
+        case "minimize"?: self = .minimize
+        case nil: self = old ? .minimize : .zoom
+        default: self = .zoom   // Maximize, Fill, and whatever comes next
+        }
+    }
+}

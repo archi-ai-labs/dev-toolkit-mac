@@ -82,6 +82,8 @@ enum BuddyRoute: Equatable {
     case mac([MacQuestion])
     /// A holiday greeting: its scene plays.
     case scene(HolidayScene)
+    /// "mở terminal": Dev Buddy's own window comes up. Nothing is run or typed in it.
+    case terminal
 }
 
 /// "/focus 40" → 40 minutes, "/focus" → 25, "/focus stop" → stop (0). nil: not understood.
@@ -140,8 +142,16 @@ enum BuddyRouter {
             if ["ai", "model", "mô hình", "ai khác", "model khác", "mô hình khác", "an ai", "another ai", "another model"].contains(rest) { return .setup }
         }
         if ["cài ai", "cài đặt ai", "thiết lập ai", "setup ai", "set up ai", "chọn ai", "đổi ai"].contains(bare) { return .setup }
+        if opensTerminal(bare) { return .terminal }
         guard offline else { return nil }
         return .mac(questions(t))
+    }
+
+    /// Only the window, asked for and nothing more: "mở terminal và chạy ls" is a task for the AI, with its plan to approve.
+    private static func opensTerminal(_ bare: String) -> Bool {
+        var w = Fold.words(bare)
+        if let p = [["giup", "minh"], ["giup", "toi"], ["can", "you"], ["could", "you"], ["hay"], ["please"]].first(where: { w.starts(with: $0) }) { w.removeFirst(p.count) }
+        return ["mo terminal", "mo cua so terminal", "bat terminal", "open terminal", "open the terminal", "open a terminal", "show terminal", "show the terminal"].contains(w.joined(separator: " "))
     }
 
     /// The questions about the Mac in what was typed. Typed without marks ("may dang the nao"), the keywords are matched

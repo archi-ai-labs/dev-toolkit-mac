@@ -73,6 +73,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         title = L("Terminal", "Terminal")
         minSize = NSSize(width: 560, height: 320)
         tabbingMode = .disallowed
+        collectionBehavior.insert(.fullScreenPrimary)
         delegate = self
         build()
         center()
@@ -110,7 +111,7 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         commands.onCommand = { [weak self] in self?.use($0) }
         commands.onEdit = { [weak self] in self?.edit(command: $0) }
         commands.onRemove = { [weak self] in self?.remove(command: $0) }
-        strip = TermStrip(behind)
+        strip = TermStrip(behind); strip.full = isFull
         strip.onPick = { [weak self] in self?.pick($0) }
         strip.onClose = { [weak self] in self?.closeTab($0) }
         strip.onDrag = { [weak self] i, e in guard let self, self.tabs.indices.contains(i) else { return }; self.drag(.tab(self.tabs[i]), e) }
@@ -525,6 +526,31 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         UserDefaults.standard.set(root.commandsHidden, forKey: Self.commandsKey)
     }
 
+    // MARK: The whole display
+
+    var isFull: Bool { styleMask.contains(.fullScreen) }
+    func windowWillEnterFullScreen(_ notification: Notification) { strip.full = true }
+    func windowWillExitFullScreen(_ notification: Notification) { strip.full = false }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { strip.full = false }
+    func windowDidFailToExitFullScreen(_ window: NSWindow) { strip.full = true }
+
+    /// The tabs and the list lie over the title bar, so macOS never sees two clicks there: they are taken here.
+    override func sendEvent(_ e: NSEvent) {
+        super.sendEvent(e)
+        guard e.type == .leftMouseUp, e.clickCount == 2, !isFull, attachedSheet == nil, let root, isTop(e.locationInWindow, root) else { return }
+        let d = UserDefaults.standard
+        switch TermTopClick(action: d.string(forKey: "AppleActionOnDoubleClick"), old: d.bool(forKey: "AppleMiniaturizeOnDoubleClick")) {
+        case .zoom: super.zoom(nil)
+        case .minimize: miniaturize(nil)
+        case .nothing: break
+        }
+    }
+    private func isTop(_ p: NSPoint, _ root: TermRoot) -> Bool {
+        let at = root.convert(p, from: nil)
+        guard at.y >= 0, at.y < TermRoot.top, let v = contentView?.superview?.hitTest(p) else { return false }
+        return v === strip || v === side || v === root
+    }
+
     // MARK: Keys
 
     override func performKeyEquivalent(with e: NSEvent) -> Bool { shortcut(e) || super.performKeyEquivalent(with: e) }
@@ -532,6 +558,10 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     private func shortcut(_ e: NSEvent) -> Bool {
         guard e.type == .keyDown, attachedSheet == nil else { return false }
         let m = e.modifierFlags.intersection([.command, .shift, .control, .option]), key = e.charactersIgnoringModifiers?.lowercased() ?? ""
+        if m == [.command, .control], key == "f" {   // from a View menu in other apps; there is none here
+            if !e.isARepeat { toggleFullScreen(nil) }
+            return true
+        }
         if e.keyCode == 48, m == .control || m == [.control, .shift] {
             if !tabs.isEmpty { pick((at + (m == .control ? 1 : tabs.count - 1)) % tabs.count) }
             return true

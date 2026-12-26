@@ -421,6 +421,8 @@ enum BuddySettings {
     var remind: ((String) -> String?)?
     /// Starts the focus timer for so many minutes, or stops it (nil).
     var onFocus: ((Int?) -> Void)?
+    /// Brings Dev Buddy's terminal window up.
+    var openTerminal: () -> Void = {}
     /// Plays a holiday scene and says what became of it.
     var onScene: ((HolidayScene) -> HolidayAnswer)?
 
@@ -709,6 +711,9 @@ enum BuddySettings {
             }
         case .use(let id): use(id, said: text)
         case .setup: say(.me, text); setup()
+        case .terminal:
+            say(.me, text); reply(L("The terminal is open.", "Terminal mở rồi nhé."), .done)
+            openTerminal()
         case .scene(let s):
             say(.me, text)
             let a = onScene?(s) ?? .notNow
@@ -1445,6 +1450,7 @@ final class SavedMemory: AgentMemory {
     var readKey: (String, @escaping @MainActor (String?) -> Void) -> Void = { _, done in done(nil) }
     var addKey: () -> Void = {}
     var openSettings: () -> Void = {}
+    var openTerminal: () -> Void = {}
     var onChange: () -> Void = {}
     /// The strip and the bubble; nil while the buddy is off.
     private(set) var company: BuddyCompany?
@@ -1681,6 +1687,7 @@ final class SavedMemory: AgentMemory {
         o.post = { [weak b] cue, title, detail in b?.post(cue, title: title, detail: detail) }
         o.onChange = { [weak self] in self?.onChange() }
         b.outside = o; c.outside = o
+        c.openTerminal = { [weak self] in self?.openTerminal() }
         c.onOutside = { [weak self] part, on in self?.set(outside: part, on) }
         let n = BuddyBrief(o)
         n.spot = { [weak self] in self?.chatSpot($0) }
@@ -2070,6 +2077,12 @@ final class SavedMemory: AgentMemory {
             news.detail = BuddyOutside.isOn(.follow) ? Follow.unread(chat.outside?.follows ?? []) : nil
             news.hint = L("Weather, news and what you follow", "Thời tiết, tin tức và mục bạn theo dõi")
             go.append(news)
+            // In the chat it is enough to say so.
+            if !chatOnly {
+                var term = action("terminal", "Terminal", icon: "terminal") { $0.openTerminal() }
+                term.hint = L("Open the terminal window, or bring it forward", "Mở cửa sổ terminal, đang mở thì đưa lên trước")
+                go.append(term)
+            }
             if chat.agentOn, !BuddySettings.allowed.isEmpty {
                 var e = action("forget", L("Forget permissions", "Quên quyền đã cho"), icon: "hand.raised.slash", enabled: free) { _ in BuddySettings.allowed = [] }
                 e.hint = L("Forget what you let me always do; I ask again next time", "Quên những việc bạn cho tôi luôn làm; lần sau tôi hỏi lại")
