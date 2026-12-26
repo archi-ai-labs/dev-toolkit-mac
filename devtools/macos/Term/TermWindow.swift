@@ -786,9 +786,21 @@ final class TermWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
 }
 
+/// The page's own shape, over the page. What slides in is cut at its edge, so it comes out of the edge and not across the window.
+final class TermDrawer: NSView {
+    init(_ v: NSView) {
+        super.init(frame: .zero)
+        wantsLayer = true; layer?.masksToBounds = true
+        addSubview(v)
+    }
+    required init?(coder: NSCoder) { nil }
+    override var isFlipped: Bool { true }
+    override func hitTest(_ p: NSPoint) -> NSView? { let v = super.hitTest(p); return v === self ? nil : v }
+}
+
 /// Where the parts go. Plain frames, so a drag of the window's edge does no more work than it has to.
 final class TermRoot: NSView {
-    private let side: NSView, commands: NSView, strip: NSView, stage: NSView, pages: [NSView], find: NSView, status: NSView
+    private let side: NSView, commands: TermCommands, slot: TermDrawer, strip: NSView, stage: NSView, pages: [NSView], find: NSView, status: NSView
     static let sideWidth: CGFloat = 204, top: CGFloat = 38, rim: CGFloat = 8, endHeight: CGFloat = 44
     var sideHidden = false { didSet { (strip as? TermStrip)?.sideHidden = sideHidden; needsLayout = true } }
     /// The panel of commands, over the page.
@@ -803,13 +815,13 @@ final class TermRoot: NSView {
         }
     }
     /// On the page, and not on the panel over it.
-    func isPage(_ p: NSPoint) -> Bool { stage.frame.contains(p) && !commands.frame.contains(p) }
+    func isPage(_ p: NSPoint) -> Bool { stage.frame.contains(p) && !slot.convert(commands.frame, to: self).contains(p) }
 
     /// `pages`: what can be there in place of the screens.
     init(side: TermSide, commands: TermCommands, strip: TermStrip, stage: TermStage, pages: [NSView], find: TermFindBar, status: TermStatus) {
-        self.side = side; self.commands = commands; self.strip = strip; self.stage = stage; self.pages = pages; self.find = find; self.status = status
+        self.side = side; self.commands = commands; slot = TermDrawer(commands); self.strip = strip; self.stage = stage; self.pages = pages; self.find = find; self.status = status
         super.init(frame: NSRect(x: 0, y: 0, width: 1040, height: 640))
-        ([stage] + pages + [find, commands, side, strip, status]).forEach(addSubview)
+        ([stage] + pages + [find, slot, side, strip, status]).forEach(addSubview)
         find.isHidden = true; commands.isHidden = true
     }
     required init?(coder: NSCoder) { nil }
@@ -835,8 +847,12 @@ final class TermRoot: NSView {
         // The page never touches the window's own edge.
         let x = sideHidden ? Self.rim : left, t = NSRect(x: x, y: Self.top, width: w - Self.rim - x, height: max(0, h - Self.top))
         for v in [stage] + pages where v.frame != t { v.frame = t }
-        let d = min(TermCommands.width, t.width - 20)
-        commands.frame = NSRect(x: t.maxX - d - 10, y: t.minY + 10, width: d, height: max(0, t.height - 20))
+        slot.frame = t
+        // Several screens have their own, smaller corners, and the page has none.
+        let r = stage.layer?.cornerRadius ?? 0
+        commands.corner = r > 0 ? r : commands.paneCorner; slot.layer?.cornerRadius = commands.corner
+        let d = min(TermCommands.width, max(0, t.width - 48))
+        commands.frame = NSRect(x: t.width - d, y: 0, width: d, height: t.height)
         let f = min(360, t.width - 24)
         find.frame = NSRect(x: t.maxX - f - 18, y: Self.top + 8, width: f, height: 40)
     }

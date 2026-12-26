@@ -280,13 +280,15 @@ final class TermSwitch: NSView {
     }
 }
 
-/// The commands beside a terminal: a panel over it, in from the right when asked for and out again once a command is taken.
+/// The commands of a terminal: a drawer out of the page's right edge, as tall as the page, and in again once a command is taken.
 final class TermCommands: NSView, NSTextFieldDelegate {
     var onCommand: (TermCommand) -> Void = { _ in }, onAdd: () -> Void = {}, onShut: () -> Void = {}
     let deck: TermDeck
     private let look: FormLook, filter = NSTextField(), box: FormBox
     private var pages: TermSwitch!, add: FormButton!, shut: FormButton!, chosen = false
     static let width: CGFloat = 340
+    var corner: CGFloat = 0 { didSet { layer?.cornerRadius = corner } }
+    var paneCorner: CGFloat { min(look.small, 8) }
 
     init(_ look: FormLook) {
         self.look = look
@@ -296,9 +298,10 @@ final class TermCommands: NSView, NSTextFieldDelegate {
         super.init(frame: .zero)
         look.frame(self)
         layer?.masksToBounds = false
-        layer?.cornerRadius = 12
+        // One with the page on three sides; only the side towards the terminal is an edge, with its shadow on it.
+        layer?.maskedCorners = [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
         shadow = NSShadow()
-        layer?.shadowColor = NSColor.black.cgColor; layer?.shadowOpacity = look.dark ? 0.5 : 0.22; layer?.shadowRadius = 22; layer?.shadowOffset = CGSize(width: 0, height: -6)
+        layer?.shadowColor = NSColor.black.cgColor; layer?.shadowOpacity = look.dark ? 0.5 : 0.22; layer?.shadowRadius = 22; layer?.shadowOffset = CGSize(width: -4, height: 0)
         filter.isBordered = false; filter.drawsBackground = false; filter.focusRingType = .none
         filter.font = look.font(13); filter.textColor = look.ink
         filter.cell?.isScrollable = true; filter.cell?.wraps = false; filter.cell?.usesSingleLineMode = true
@@ -353,6 +356,6 @@ final class TermCommands: NSView, NSTextFieldDelegate {
         add.frame = NSRect(x: w - m - 58, y: m + 2, width: 26, height: 26)
         box.frame = NSRect(x: m, y: m + 42, width: w - m * 2, height: 34)
         deck.frame = NSRect(x: m, y: m + 90, width: w - m * 2, height: max(0, bounds.height - m - 90 - 4))
-        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: 12, cornerHeight: 12, transform: nil)
+        layer?.shadowPath = CGPath(rect: bounds, transform: nil)
     }
 }
