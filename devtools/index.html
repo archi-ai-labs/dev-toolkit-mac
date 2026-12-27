@@ -1678,7 +1678,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .kbtn[aria-current=page]{background:var(--rail-on);color:#fff}
 .kbtn:hover{background:var(--rail-hover);color:#fff}
 #set .set-block{display:none}
-#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem,#set[data-sec=voice] #set-voice,#set[data-sec=notice] #set-notice{display:block}
+#set[data-sec=app] #set-app,#set[data-sec=perm] #set-perm,#set[data-sec=lab] #set-lab,#set[data-sec=work] #set-work,#set[data-sec=about] #set-about,#set[data-sec=lang] #set-lang,#set[data-sec=theme] #set-theme,#set[data-sec=keys] #set-keys,#set[data-sec=gate] #set-gate,#set[data-sec=usage] #set-usage,#set[data-sec=usage] #set-mem,#set[data-sec=voice] #set-voice,#set[data-sec=notice] #set-notice,#set[data-sec=told] #set-told{display:block}
 /* Settings › Usage: insight → numbers → daily chart → breakdowns → tables (analytics-order). Numbers only, no text the user selected. */
 .us-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .us-head h2{margin:0 auto 0 0}
@@ -1715,6 +1715,27 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 #set-notice .nt-ask .kfx{flex:1;color:var(--ink)}
 #set-notice .nt-ask .i{color:var(--warn)}
 .tgl[aria-disabled=true]{opacity:.45;cursor:default}
+.told-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.told-bar[hidden]{display:none}
+.told-bar .seg{flex-wrap:wrap}
+.told-bar .seg .i{width:14px;height:14px}
+.told-do{display:flex;gap:8px;margin-left:auto}
+#set-told .told-day{margin:22px 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:13.5px;font-weight:650}
+.told-r{display:grid;grid-template-columns:44px 104px minmax(0,1fr) auto 12px;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 4px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.told-r:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.told-r:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.told-r time,.told-r .told-n{font:12.5px var(--num);font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.told-k{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.told-k .i{flex:none;width:14px;height:14px}
+.told-t{min-width:0}
+.told-t b,.told-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.told-t b{font-weight:550}
+.told-t small{font-size:12px;color:var(--mute)}
+.told-more{margin:12px auto 0;display:block}
+.told-none{display:grid;justify-items:center;gap:8px;padding:48px 20px;text-align:center;color:var(--mute)}
+.told-none .i{width:28px;height:28px}
+.told-none b{color:var(--ink);font-size:15px}
+@media (max-width:600px){.told-r{grid-template-columns:44px minmax(0,1fr) auto;gap:2px 10px}.told-k{grid-column:2;grid-row:1}.told-t{grid-column:2/4;grid-row:2}.told-r .told-n{grid-column:3;grid-row:1}.told-r .lab-ch{display:none}}
 /* Settings › Work mode: two switches, the Remote display, then what the Mac reports now. */
 #set-work .work-warn{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--warn)}
 #set-work [hidden]{display:none}
@@ -2196,6 +2217,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <a href="#settings" data-tab="set" data-g="set" data-sec="app" id="navApp" hidden><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg>General</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="perm" id="navPerm" hidden><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Permissions<span class="cnt" id="permNav"></span></a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="notice" id="navNotice" hidden><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>Notifications</a>
+  <a href="#settings" data-tab="set" data-g="set" data-sec="told" id="navTold" hidden><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Notification log</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="lang" hidden><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>Language</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="theme" hidden><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg>Theme</a>
   <a href="#settings" data-tab="set" data-g="set" data-sec="keys" hidden><svg class="i" aria-hidden="true"><use href="#i-key"/></svg>Shortcuts</a>
@@ -2777,6 +2799,11 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg><label class="kt" for="ntLink">The link to a shared port is open</label><button class="tgl" type="button" role="switch" aria-checked="false" id="ntLink"></button></div>
       <div class="krow2"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><label class="kt" for="ntUpdate">A new Dev Buddy is out</label><button class="tgl" type="button" role="switch" aria-checked="false" id="ntUpdate"></button></div>
     </div>
+    <div class="kblk"><button type="button" class="lab-go" id="ntPast"><span class="kt">Notification log</span><span class="kfx"></span><span class="lab-ch" aria-hidden="true">›</span></button></div>
+  </section>
+  <section class="set-block" id="set-told" aria-label="Notification log">
+    <div class="told-bar"><div class="seg" id="toldKind" role="group" aria-label="Kind" data-no-tr></div><span class="told-do"><button type="button" class="btn sm" id="toldSet">On and off</button><button type="button" class="btn sm" id="toldClear">Clear all…</button></span></div>
+    <div id="toldList" data-no-tr></div>
   </section>
   <section class="set-block" id="set-work" aria-labelledby="setWorkH">
     <div class="kblk">
@@ -3394,11 +3421,14 @@ const VI_STATIC = {
   "needed for the kinds switched on below": "cần cho các loại đang bật bên dưới",
   "Notify me when": "Báo cho tôi khi",
   "All notifications": "Tất cả thông báo",
+  "Notification log": "Lịch sử thông báo",
   "macOS does not let Dev Buddy show notifications yet": "macOS chưa cho Dev Buddy hiện thông báo",
   "Open Permissions": "Mở trang Quyền",
   "The link to a shared port is open": "Link cổng đang chia sẻ đã mở được",
   "A new Dev Buddy is out": "Có bản Dev Buddy mới",
   "Each session at most once in 15 minutes.\nAll sessions together at most once in 5 minutes.\nOne that is still waiting is told after that.": "Mỗi phiên báo tối đa 15 phút một lần.\nMọi phiên gộp lại tối đa 5 phút một lần.\nPhiên nào vẫn đang chờ thì hết khoảng đó sẽ được báo.",
+  "On and off": "Bật và tắt",
+  "Clear all…": "Xoá tất cả…",
   "A Claude session waits for me": "Phiên Claude chờ tôi",
   "needs the NOW server": "cần bật server NOW",
   "Mac Health finds a problem": "Sức khoẻ máy có vấn đề",
@@ -10559,6 +10589,7 @@ function appPaint() {
   if (setSec === 'lab') return labPaint();
   if (setSec === 'perm') return permPaint();
   if (setSec === 'notice') return noticePaint();
+  if (setSec === 'told') return toldLoad();
   if (setSec !== 'app') return;
   const s = appState, title = L('Settings', 'Cài đặt'), label = L('General', 'Chung');
   if (!s) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
@@ -10570,7 +10601,7 @@ function appPaint() {
   $('#appServer').setAttribute('aria-disabled', String(serverBusy));
   $('#appServerFx').textContent = serverBusy ? (s.server ? L('turning off…', 'đang tắt…') : L('turning on…', 'đang bật…')) : L(`port ${s.port}`, `cổng ${s.port}`);
 }
-/* Settings › Notifications: the switches (NoticeKind in Tools/Notice.swift). */
+/* Settings › Notifications: the switches (NoticeKind in Tools/Notice.swift) and what was sent (Tools/NoticeLog.swift). */
 const NOTICES = {
   waiting: ['i-ai', L('Claude', 'Claude'), '#ntWaiting'], health: ['i-pulse', L('Mac Health', 'Sức khoẻ'), '#ntHealth'],
   link: ['i-link', L('Shared link', 'Link chia sẻ'), '#ntLink'], update: ['i-refresh', L('New version', 'Bản mới'), '#ntUpdate'],
@@ -10594,6 +10625,62 @@ for (const [k, [, , id]] of Object.entries(NOTICES)) $(id).onclick = () => {
   appSend({ notify: k, on: !appState.notices[k] });
 };
 $('#ntAskGo').onclick = () => { setSec = 'perm'; goTab('set') };
+$('#ntPast').onclick = () => { setSec = 'told'; goTab('set') };
+$('#toldSet').onclick = () => { setSec = 'notice'; goTab('set') };
+const TOLD_STEP = 50;
+let toldRows = null, toldPick = '', toldMost = TOLD_STEP;
+async function toldAsk(body) {
+  try { const a = await appCtl()?.postMessage(body); if (a?.rows) toldRows = a.rows } catch {}
+  toldPaint();
+}
+const toldLoad = () => toldAsk({ noticeList: true });
+const toldDay = t => {
+  const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
+  return days === 0 ? L('Today', 'Hôm nay') : days === 1 ? L('Yesterday', 'Hôm qua') : d.toLocaleDateString(LOC, { weekday: 'long', day: '2-digit', month: '2-digit' });
+};
+function toldPaint() {
+  if (setSec !== 'told' || document.body.dataset.tab !== 'set') return;
+  const title = L('Settings', 'Cài đặt'), label = L('Notification log', 'Lịch sử thông báo'), box = $('#toldList');
+  if (!toldRows) { heroSet('set', { title, label, empty: L('Loading…', 'Đang tải…'), subs: [] }); return }
+  const total = toldRows.reduce((n, r) => n + r.count, 0);
+  heroSet('set', total ? { title, label, big: total.toLocaleString(LOC), unit: L(plural(total, 'notification') + ' in 30 days', 'thông báo trong 30 ngày'), subs: [] } : { title, label, big: L('None yet', 'Chưa có'), word: true, subs: [] });
+  $('#set-told .told-bar').hidden = !total;
+  if (!total) {
+    box.innerHTML = `<div class="told-none"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><b>${L('No notifications yet', 'Chưa có thông báo nào')}</b><span>${L('They are kept here for 30 days, on this Mac only.', 'Thông báo được giữ ở đây 30 ngày, chỉ trên máy này.')}</span><button type="button" class="btn sm" data-told="set">${L('Choose what to be told about', 'Chọn loại muốn nhận')}</button></div>`;
+    return;
+  }
+  const at = document.activeElement?.closest('#toldList [data-i]')?.dataset.i;
+  const kinds = [['', 'i-bell', L('All', 'Tất cả')], ...Object.entries(NOTICES).map(([k, [icon, name]]) => [k, icon, name])];
+  const segs = $('#toldKind');
+  if (!segs.querySelector('button')) segs.innerHTML = kinds.map(([k, icon, name]) => `<button type="button" data-v="${k}"><svg class="i" aria-hidden="true"><use href="#${icon}"/></svg>${name}</button>`).join('');
+  segs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === toldPick)));
+  placeInds();
+  const rows = toldRows.map((r, i) => ({ ...r, i })).filter(r => !toldPick || r.kind === toldPick);
+  let day = '', html = '';
+  for (const r of rows.slice(0, toldMost)) {
+    const d = toldDay(r.at), k = NOTICES[r.kind] || ['i-bell', L('Other', 'Khác')];
+    if (d !== day) html += `<h2 class="told-day">${esc(day = d)}</h2>`;
+    html += `<button type="button" class="told-r" data-i="${r.i}"><time>${new Date(r.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</time><span class="told-k"><svg class="i" aria-hidden="true"><use href="#${k[0]}"/></svg>${k[1]}</span><span class="told-t" title="${esc(r.title)}"><b>${esc(r.title)}</b>${r.detail ? `<small>${esc(r.detail)}</small>` : ''}</span><span class="told-n">${r.count > 1 ? L(`${r.count} times`, `${r.count} lần`) : ''}</span><span class="lab-ch" aria-hidden="true">›</span></button>`;
+  }
+  if (!rows.length) html = `<div class="told-none"><b>${L('None of this kind', 'Không có thông báo loại này')}</b><button type="button" class="btn sm" data-told="all">${L('Show all', 'Xem tất cả')}</button></div>`;
+  if (rows.length > toldMost) html += `<button type="button" class="btn sm told-more" data-told="more">${L('Show more', 'Xem thêm')}</button>`;
+  box.innerHTML = html;
+  if (at != null) box.querySelector(`[data-i="${at}"]`)?.focus();
+}
+$('#toldKind').onclick = e => { const b = e.target.closest('button'); if (b) { toldPick = b.dataset.v; toldMost = TOLD_STEP; toldPaint() } };
+$('#toldList').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.told === 'set') return $('#toldSet').onclick();
+  if (b.dataset.told === 'all') { toldPick = ''; toldPaint(); return $('#toldKind button').focus() }
+  if (b.dataset.told === 'more') { const n = toldMost; toldMost += TOLD_STEP; toldPaint(); return document.querySelectorAll('.told-r')[n]?.focus() }
+  const r = toldRows[b.dataset.i]; if (r) appCtl()?.postMessage({ noticeOpen: r.id, at: r.at });
+};
+$('#toldClear').onclick = () => aiAsk({
+  title: L('Clear the notification log?', 'Xoá lịch sử thông báo?'),
+  body: L('Every row on this page is deleted from this Mac and cannot be brought back.', 'Mọi dòng trên trang này bị xoá khỏi máy và không lấy lại được.'),
+  go: L('Clear all', 'Xoá tất cả'), stay: L('Cancel', 'Huỷ'), danger: true, back: $('#toldClear'),
+  run: async () => { toldPick = ''; await toldAsk({ noticeClear: true }); ($('#toldList button') || $('#toldClear')).focus() },
+});
 /* Settings › Work mode (Tools/WorkModeSystem.swift). A switch replies at once with busy; the app calls workLoad(true)
    when it is done, so the page shows what the Mac reports after it, not what was asked. */
 const workCtl = () => window.webkit?.messageHandlers?.work;
@@ -11202,7 +11289,7 @@ function heroSettings() {
   }
   else if (sec === 'perm') { appPaint(); appLoad() }   // read again: a switch may have changed in System Settings
   else if (sec === 'app' || sec === 'about' || sec === 'lab') appPaint();
-  else if (sec === 'notice') { appPaint(); appLoad() }
+  else if (sec === 'notice' || sec === 'told') { appPaint(); if (sec === 'notice') appLoad() }
   else if (sec === 'work') { workPaint(); workLoad() }
   else if (sec === 'voice') { vcHero(); vcLoad() }
   else heroSet('set', { title: L('Settings', 'Cài đặt'), label: L('Language', 'Ngôn ngữ'), big: LANG === 'vi' ? 'Tiếng Việt' : 'English', word: true, subs: [] });
@@ -12034,7 +12121,7 @@ setInterval(() => { if (nowPanel && document.body.dataset.tab === 'menubar') mbL
 { const t = tabFromHash() || (habitBridge() ? 'home' : 'dev'); const g = TAB_GRP[t]; setTab((g === 'sys' && !window.webkit?.messageHandlers?.sys) || (g === 'ai' && !nowBridge()) || (g === 'clip' && !clipBridge()) || (g === 'me' && !habitBridge()) ? 'dev' : t) }
 $('#ngClip').hidden = !clipBridge();
 if (!vaultBridge()) { $('#navVault').remove(); $('#navCast').remove() }
-if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navNotice').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
+if (!appCtl()) { $('#navApp').remove(); $('#navPerm').remove(); $('#navNotice').remove(); $('#navTold').remove(); $('#navAbout').remove(); $('#navLab').remove(); $('#aboutBtn').remove() }
 if (!workCtl()) $('#navWork').remove();
 if (!appCtl()) document.querySelector('.subnav [data-tab=menubar]').remove();
 </script>
