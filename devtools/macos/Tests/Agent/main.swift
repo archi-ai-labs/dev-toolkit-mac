@@ -57,7 +57,7 @@ struct World {
 // The list
 do {
     let w = World()
-    check(w.agent.actionNames == ["habits.change", "habits.read", "mac.health", "mac.ports", "news.follow", "news.read"], "the list: \(w.agent.actionNames)")
+    check(w.agent.actionNames == ["characters.read", "characters.save", "habits.change", "habits.read", "mac.health", "mac.ports", "news.follow", "news.read"], "the list: \(w.agent.actionNames)")
     for name in ["vault.read", "keys.read", "clipboard.history", "chats.read", "terminal.run", "shell", "settings.set", "habits.delete", "habits.reset", "command"] {
         await w.refused(name, ["command": "rm -rf ~"], "Not allowed")
     }
@@ -262,6 +262,37 @@ do {
     let z = w.lastChange.id
     p.list[p.list.count - 1].since = 1234   // they dropped it and followed it again themselves
     check(w.agent.undo(z) != nil && p.list.contains { $0.name == "z" }, "their own follow stays")
+}
+
+// Characters: read, add, edit, never delete; the library's limits; undo
+do {
+    let w = World()
+    var shelf: [SavedCharacter] = []
+    w.agent.library = AgentLibrary(all: { shelf }, save: { shelf = $0 })
+    let added = await w.result("characters.save", ["name": "Editor", "job": "tightens text", "prompt": "line one\nline two"])["character"] as? O ?? [:]
+    let id = added["id"] as? String ?? "", addEntry = w.lastChange.id
+    check(shelf.count == 1 && shelf[0].prompt == "line one\nline two" && added["prompt"] == nil, "added, and the answer is short: \(added)")
+    check(await w.result("characters.save", ["name": "Editor", "job": "tightens text", "prompt": "line one\nline two"])["already"] as? Bool == true && shelf.count == 1, "a retry adds nothing")
+    await w.refused("characters.save", ["name": "No parts"], "at least one")
+    await w.refused("characters.save", ["name": String(repeating: "n", count: 61), "job": "x"], "too long")
+    await w.refused("characters.save", ["name": "Long", "prompt": String(repeating: "p", count: 8001)], "too long")
+    await w.refused("characters.save", ["id": "made-up", "name": "x", "job": "y"], "Leave id out")
+    await w.refused("characters.delete", ["id": id], "Not allowed")
+    let full = await w.result("characters.read", ["id": id])
+    let v = (full["character"] as? O)?["v"] as? String ?? ""
+    check((full["note"] as? String ?? "").contains("data") && (full["character"] as? O)?["prompt"] as? String == shelf[0].prompt, "the whole text on request")
+    _ = await w.result("characters.save", ["id": id, "job": "cuts words", "v": v])
+    let edit = w.lastChange.id
+    check(shelf[0].job == "cuts words" && shelf[0].name == "Editor" && !shelf[0].prompt.isEmpty, "only what was given changes")
+    await w.refused("characters.save", ["id": id, "job": "again", "v": v], "changed since")
+    check(w.agent.undo(edit) == nil && shelf[0].job == "tightens text", "an edit is taken back")
+    shelf[0].name = "My editor"
+    check(w.agent.undo(addEntry) != nil && shelf.count == 1, "their rename keeps it")
+    shelf[0].name = "Editor"
+    check(w.agent.undo(addEntry) == nil && shelf.isEmpty, "an add is taken back")
+    shelf = (0..<SavedCharacter.most).map { SavedCharacter(id: "\($0)", name: "N\($0)", job: "x") }
+    await w.refused("characters.save", ["name": "One more", "job": "x"], "full")
+    check(await w.result("characters.save", ["id": "3", "name": "Renamed"])["character"] != nil && shelf.count == SavedCharacter.most, "a full library still edits")
 }
 
 // The socket

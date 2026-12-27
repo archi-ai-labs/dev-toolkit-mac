@@ -35,4 +35,18 @@ enum AgentApp {
     }
 
     static func stop() { socket?.stop(); socket = nil }
+
+    /// Why the last undo asked from the panel's page was not done.
+    private static var problem: String?
+    static func undo(_ id: String) { problem = core?.undo(id) }
+
+    /// The changes to one area, as the panel's page shows them (the character library).
+    static func changes(_ area: AgentLog.Area) -> [String: Any] {
+        let f = DateFormatter()
+        f.dateFormat = "d/M HH:mm"
+        let items = (core?.log.recent(area) ?? []).map { e -> [String: Any] in
+            ["id": e.id, "words": e.words, "who": L("\(e.client) (its own name)", "\(e.client) (tự xưng)") + " · " + f.string(from: Date(timeIntervalSince1970: e.at))]
+        }
+        return ["items": items, "problem": problem ?? ""]
+    }
 }

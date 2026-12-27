@@ -57,6 +57,18 @@ export function appTools() {
       description: 'Follow (add: topic, https feed link or GitHub project) or stop following (remove: its name). Only when the user has Following on.',
       input: { add: short(500), remove: short(500) },
     },
+    {
+      name: 'characters',
+      action: 'characters.read',
+      description: "The user's library of AI characters; id for the full text. Not the buddy.",
+      input: { id: short(80) },
+    },
+    {
+      name: 'character_save',
+      action: 'characters.save',
+      description: 'Add a character (name plus personality, job or prompt), or edit one with id; fields left out are kept. No deleting.',
+      input: { id: short(80), v: short(16), name: short(60), personality: short(600), job: short(600), prompt: short(8000) },
+    },
   ];
 }
 

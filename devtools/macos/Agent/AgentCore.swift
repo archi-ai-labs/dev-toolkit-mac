@@ -21,6 +21,7 @@ final class AgentCore {
     /// Set by the running app (AgentHost/); nil where there is none.
     var mac: AgentMacSource?
     var news: AgentNewsSource?
+    var library: AgentLibrary?
     /// Told when something an agent (or an undo) changed, with the area, so what is open shows it.
     var onChange: (AgentLog.Area) -> Void = { _ in }
 
@@ -44,6 +45,8 @@ final class AgentCore {
             },
             "news.read": { [unowned self] a, _ in try await readNews(a) },
             "news.follow": { [unowned self] a, who in try await changeFollows(a, client: who) },
+            "characters.read": { [unowned self] a, _ in try readCharacters(a) },
+            "characters.save": { [unowned self] a, who in try saveCharacter(a, client: who) },
         ]
     }
 
@@ -113,7 +116,7 @@ final class AgentCore {
         let problem: String? = switch entry.area {
         case .habits: undoHabits(entry.undo)
         case .follows: undoFollows(entry.undo)
-        case .characters: L("That can't be taken back here.", "Không hoàn tác được ở đây.")
+        case .characters: undoCharacters(entry.undo)
         }
         if problem == nil {
             log.markUndone(id)

@@ -65,6 +65,7 @@ enum AgentHost {
     static func connect(_ core: AgentCore, outside: @escaping @MainActor () -> BuddyOutside?) {
         core.mac = mac
         core.news = news(outside)
+        core.library = AgentLibrary(all: { SavedCharacter.all }, save: { SavedCharacter.all = $0 })
     }
 }
 
