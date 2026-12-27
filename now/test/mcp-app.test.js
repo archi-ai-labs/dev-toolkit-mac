@@ -11,6 +11,7 @@ import path from 'node:path';
 
 const { start } = await import('../mcp/server.js');
 const { access, callApp } = await import('../mcp/app-bridge.js');
+const { summary } = await import('../mcp/app-usage.js');
 
 const KEY = 'k'.repeat(64);
 const CONFIG = ['config_keys', 'config_read', 'config_rename', 'config_set', 'config_set_type'];
@@ -138,4 +139,28 @@ test('a refusal comes back with the item as it is now', async () => {
 test('without a key file there is no access', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-nokey-'));
   assert.equal(access({ headers: { authorization: `Bearer ${KEY}` } }, dir), 'nokey');
+});
+
+test('health and ports go to the app, usage is NOW own and carries no projects', async () => {
+  const dir = folder();
+  const app = await pretendApp(dir, () => ({ ok: true, result: { ports: [] } }));
+  const server = await start({ appDir: dir });
+  try {
+    const c = await client(server.port, bearer);
+    await c.callTool({ name: 'mac_status', arguments: { what: 'ports', detail: true } });
+    await c.callTool({ name: 'mac_status', arguments: { what: 'health', detail: true } });
+    assert.deepEqual(app.seen.map((r) => [r.action, r.args]), [['mac.ports', {}], ['mac.health', { detail: true }]]);
+    assert.equal((await c.callTool({ name: 'mac_status', arguments: { what: 'kill' } })).isError, true);
+    assert.equal(app.seen.length, 2);
+  } finally {
+    await server.close();
+    app.close();
+  }
+  const day = { msgs: 3, inTok: 10, out: 20, cw5: 1, cw1: 2, cr: 100, cost: 0.123 };
+  const usage = { ok: true, today: day, d7: day, d30: day, models: [{ key: 'claude-x', out: 20, cost: 0.1 }], projects: [{ key: '/Users/someone/secret-client' }] };
+  const out = summary(usage, { ok: false }, true);
+  assert.equal(out.today.cacheWrite, 3);
+  assert.equal(out.today.usd, 0.12);
+  assert.equal(out.models[0].model, 'claude-x');
+  assert.ok(!JSON.stringify(out).includes('secret-client'));
 });

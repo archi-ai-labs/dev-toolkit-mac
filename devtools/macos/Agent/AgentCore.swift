@@ -18,6 +18,8 @@ typealias AgentArgs = [String: Any]
 final class AgentCore {
     let log: AgentLog
     let habits: HabitStore?
+    /// Set by the running app (AgentHost/); nil where there is none.
+    var mac: AgentMacSource?
     /// Told when something an agent (or an undo) changed, with the area, so what is open shows it.
     var onChange: (AgentLog.Area) -> Void = { _ in }
 
@@ -31,6 +33,14 @@ final class AgentCore {
         [
             "habits.read": { [unowned self] a, _ in try readHabits(a) },
             "habits.change": { [unowned self] a, who in try changeHabits(a, client: who) },
+            "mac.health": { [unowned self] a, _ in
+                guard let read = await mac?.health() else { throw AgentError("Health readings are not available.") }
+                return Self.health(read.sample, cpuPercent: read.cpuPercent, alerts: read.alerts, detail: a["detail"] as? Bool ?? false)
+            },
+            "mac.ports": { [unowned self] _, _ in
+                guard let mac else { throw AgentError("The port list is not available.") }
+                return Self.ports(await mac.ports())
+            },
         ]
     }
 

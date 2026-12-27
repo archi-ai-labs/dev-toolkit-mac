@@ -413,6 +413,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         buildMainMenu()
         if !AppControl.isTestCopy {
             AgentApp.start()   // agents on this Mac, through the NOW server (Agent/AgentCore.swift)
+            if let core = AgentApp.core { AgentHost.connect(core) }
             AgentApp.core?.onChange = { [weak self] area in self?.agentChanged(area) }
         }
         if !NowClient.inTemporaryPlace { HealthCLI.followApp() }   // after the rename to Dev Buddy.app, or any move

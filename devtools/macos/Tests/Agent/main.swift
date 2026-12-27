@@ -57,7 +57,7 @@ struct World {
 // The list
 do {
     let w = World()
-    check(w.agent.actionNames == ["habits.change", "habits.read"], "the list: \(w.agent.actionNames)")
+    check(w.agent.actionNames == ["habits.change", "habits.read", "mac.health", "mac.ports"], "the list: \(w.agent.actionNames)")
     for name in ["vault.read", "keys.read", "clipboard.history", "chats.read", "terminal.run", "shell", "settings.set", "habits.delete", "habits.reset", "command"] {
         await w.refused(name, ["command": "rm -rf ~"], "Not allowed")
     }
@@ -183,6 +183,29 @@ do {
     await w.refused("habits.read", [:], "can't be read")
     await w.refused("habits.change", ["op": "add", "goal": "reads"], "can't be read")
     check((try? String(contentsOf: dir.appendingPathComponent("nep.json"), encoding: .utf8)) == "{ damaged", "untouched")
+}
+
+// Health and ports: read only, and only the fields named
+do {
+    let w = World()
+    await w.refused("mac.ports", [:], "not available")
+    let sample = HealthSample(ts: 1000, bootTime: 100, swapUsed: 2_147_483_648, swapTotal: 4_294_967_296, swapouts: 0, swapins: 0, compressions: 0, ramTotal: 34_359_738_368,
+                              topRAM: [.init(key: "4242:99", name: "node", app: "Cursor", footprint: 1_073_741_824, written: 0)])
+    var stopped = 0
+    w.agent.mac = AgentMacSource(health: { (sample, 12.34, [HealthAlert(key: "swap.used", level: .warn, title: "Swap is high", advice: "Close something.")]) }, ports: {
+        stopped += 0
+        return [AgentPort(port: 3000, program: "node", project: "/Users/someone/Projects/shop", thisMacOnly: false),
+                AgentPort(port: 3000, program: "node", project: "shop", thisMacOnly: false),
+                AgentPort(port: 5432, program: "postgres", project: nil, thisMacOnly: true)]
+    })
+    let ports = await w.result("mac.ports")["ports"] as? [O] ?? []
+    check(ports.count == 2 && ports[0]["project"] as? String == "shop" && ports[0]["reach"] as? String == "network" && ports[1]["reach"] as? String == "this Mac", "ports: \(ports)")
+    check(ports.allSatisfy { Set($0.keys).isSubset(of: ["port", "program", "project", "reach"]) }, "no other field, so no command line or environment")
+    let brief = await w.result("mac.health"), full = await w.result("mac.health", ["detail": true])
+    check(brief["cpuPct"] as? Double == 12.3 && brief["swapUsedGB"] as? Double == 2 && brief["topRAM"] == nil, "health in short: \(brief)")
+    let text = String(decoding: AgentCore.canonical(full), as: UTF8.self)
+    check(text.contains("Cursor") && !text.contains("4242") && !text.contains("/Users/"), "no process ids or paths: \(text)")
+    for name in ["mac.ports.stop", "mac.kill", "mac.free_memory"] { await w.refused(name, ["pid": 1], "Not allowed") }
 }
 
 // The socket

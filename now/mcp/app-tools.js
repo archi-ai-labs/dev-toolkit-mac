@@ -5,6 +5,8 @@
  */
 import { z } from 'zod';
 
+import { readUsage } from './app-usage.js';
+
 const short = (max) => z.string().max(max).optional();
 
 export function appTools() {
@@ -35,16 +37,24 @@ export function appTools() {
         done: z.union([z.boolean(), z.literal('skip')]).optional(),
       },
     },
+    {
+      name: 'mac_status',
+      description: 'Read only: this Mac\'s health and alerts, open TCP ports, or AI token usage, cost and plan limits.',
+      input: { what: z.enum(['health', 'ports', 'ai_usage']), detail: z.boolean().optional() },
+      run: async ({ what, detail }, call, usage) => (what === 'ai_usage'
+        ? { ok: true, result: await usage(detail) }
+        : call(`mac.${what}`, what === 'health' && detail ? { detail } : {})),
+    },
   ];
 }
 
-export function registerAppTools(server, call) {
+export function registerAppTools(server, call, usage = readUsage) {
   for (const tool of appTools()) {
     server.registerTool(tool.name, {
       description: tool.description,
       inputSchema: z.object(tool.input).strict(),
     }, async (args) => {
-      const answer = await call(tool.action, args);
+      const answer = tool.run ? await tool.run(args, call, usage) : await call(tool.action, args);
       if (answer.ok) return { content: [{ type: 'text', text: JSON.stringify(answer.result) }] };
       const current = answer.current ? ` ${JSON.stringify(answer.current)}` : '';
       return { isError: true, content: [{ type: 'text', text: `${answer.error}${current}` }] };
