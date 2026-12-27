@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// Its voice, worked out here from plain waves: a soft meow, or two beeps for the robot. No sound files.
+/// Its voice, worked out here from plain waves: a soft meow, two beeps for the robot, or a short growl for the troll. No sound files.
 final class CreatureVoice {
     private static let rate = 44_100.0
     private var players: [Creature.Kind: [AVAudioPlayer]] = [:], next = 0
@@ -13,7 +13,7 @@ final class CreatureVoice {
         all[next].volume = 0.35; all[next].currentTime = 0; all[next].play()
     }
 
-    static func wave(_ kind: Creature.Kind, _ which: Int) -> [Float] { kind == .cat ? meow(which) : beeps(which) }
+    static func wave(_ kind: Creature.Kind, _ which: Int) -> [Float] { switch kind { case .cat: meow(which); case .robot: beeps(which); case .troll: growl(which) } }
 
     private static func meow(_ which: Int) -> [Float] {
         let long = [0.52, 0.62, 0.44][which], high = [1, 0.93, 1.09][which], n = Int(long * rate)
@@ -45,6 +45,23 @@ final class CreatureVoice {
             let t = Double(i) / rate, u = t / 0.13, wave = sin(2 * .pi * f * t) + 0.28 * sin(6 * .pi * f * t) + 0.12 * sin(10 * .pi * f * t)
             return Float(wave * min(1, u / 0.08) * min(1, (1 - u) / 0.35))
         } })
+    }
+    /// Deep and rough: a low voice that shakes, through a throat that opens and closes, with breath in it.
+    private static func growl(_ which: Int) -> [Float] {
+        let long = [0.62, 0.74, 0.52][which], deep = [78.0, 70, 86][which], n = Int(long * rate)
+        var turn = 0.0, seed: UInt32 = 7, air = 0.0, out = [Float](repeating: 0, count: n)
+        for i in 0..<n {
+            let u = Double(i) / Double(n), t = Double(i) / rate, pitch = deep * (1.15 - 0.35 * u) * (1 + 0.03 * sin(2 * .pi * 5 * t))
+            turn += pitch / rate
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            air += (Double(seed >> 8) / 8_388_608 - 1 - air) * 0.12
+            let throat = 380 + 330 * sin(.pi * min(1, u * 1.3))
+            var v = 0.0
+            for k in 1...22 { let f = pitch * Double(k); v += sin(2 * .pi * turn * Double(k) + Double(k * k) * 0.7) * (1 / (1 + pow((f - throat) / 230, 2)) + 0.3 / Double(k)) }
+            let rough = 0.62 + 0.38 * sin(2 * .pi * 27 * t + 2 * sin(2 * .pi * 9 * t))
+            out[i] = Float((v * rough + air * 1.6) * min(1, u / 0.12) * min(1, (1 - u) / 0.4))
+        }
+        return even(out)
     }
     private static func even(_ w: [Float]) -> [Float] { let top = max(w.reduce(0) { max($0, abs($1)) }, 1e-6); return w.map { $0 / top * 0.8 } }
 

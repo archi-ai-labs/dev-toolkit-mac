@@ -146,8 +146,8 @@ suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target
 # What agents may do (Agent/): the list, habits, follows, characters, undo and the socket; temp folders, no network.
 suite "$tmp/run-agent-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/HabitCore.swift "$here"/Habits/HabitStore.swift "$here"/Clip/SavedCharacter.swift "$here"/Agent/AgentSocket.swift "$here"/Agent/AgentCore.swift "$here"/Agent/AgentLog.swift "$here"/Agent/AgentHabits.swift "$here"/Agent/AgentMac.swift "$here"/Agent/AgentFollows.swift "$here"/Agent/AgentCharacters.swift "$here"/Stats/Stats.swift "$here"/Stats/Trend.swift "$here"/Health/HealthModel.swift "$here"/Health/HealthLimits.swift "$here"/Health/HealthRules.swift "$here/Tests/Agent/main.swift" -framework JavaScriptCore
 
-# The cat or robot beside the pointer (Pointer/): what is kept, changed and given back, with a pretend system, and how it moves.
-pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureArt}.swift)
+# The cat, robot or troll beside the pointer (Pointer/): what is kept, changed and given back, with a pretend system, and how it moves.
+pointer_core=("$here/Buddy/BuddyPen.swift" "$here"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureRobot,CreatureTroll,CreatureArt}.swift)
 suite "$tmp/run-pointer-tests" -- -target $app_target "${pointer_core[@]}" "$here/Tests/Pointer/main.swift"
 
 # The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved, the log commands, whole and cut

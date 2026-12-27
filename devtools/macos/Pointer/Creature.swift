@@ -17,7 +17,7 @@ struct Creature {
     /// Something flat on the head: an eye or the mouth.
     struct Spot { var place: SIMD4<Float>, way: SIMD4<Float>, look: SIMD4<Float> }  // x, y, radius, how much is seen; its lean, kind; glad, shut, turning, angle
 
-    enum Kind: String, CaseIterable { case cat, robot }
+    enum Kind: String, CaseIterable { case cat, robot, troll }
     var kind = Kind.cat
     enum Doing { case rest, sit, sleep, go, pat, carry, dizzy, roll, call, wait }
 
@@ -137,7 +137,7 @@ struct Creature {
         let room = SIMD2<Float>(35 + 44 * shy, way.y < 0 ? 33 + 21 * way.y * way.y + 24 * shy : 21 + 32 * shy)
         let far = 1 / simd_length(way / room), clear = abs(home.x) > 18 || home.y * rollWay > 0
         shift = eased(shift, rolling > 0 && clear ? rollWay * 30 : 0, 5, dt)
-        let goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far + SIMD2(sin(time * 3.7), 0.4 * cos(time * 2.9)) * 9 * dizzy   // rolls some way up or down beside the pointer
+        let goal = roll > 0.05 ? at + home + SIMD2(0, shift) : at - way * far + SIMD2(sin(time * 3.7), 0.4 * cos(time * 2.9)) * 9 * (kind == .troll ? 0 : dizzy)   // rolls some way up or down beside the pointer
         let off = simd_distance(goal, body)
         if carries || off > 9 { going = true } else if off < 1 && simd_length(speed) < 12 { going = false }
         let firm: Float = carries ? 3600 : 420
@@ -171,7 +171,7 @@ struct Creature {
         var aim = simd_length(look) > 4 ? atan2(look.y, look.x) : head
         if sit > 0.4 || lie > 0.1 { let s: Float = way.x < 0 ? 1 : -1; aim = .pi / 2 + s * (lie > 0.1 ? 0.75 : 0.3) }
         if roll > 0.05 { aim = side < 0 ? .pi / 2 + 0.2 : .pi / 2 - 0.2 }
-        if dizzy > 0.3 { aim = .pi / 2 + sin(time * 4.3) * 0.5 }
+        if dizzy > 0.3 { aim = .pi / 2 + (kind == .troll ? 0 : sin(time * 4.3) * 0.5) }   // the troll does not reel, it is furious
         var rest = Self.turn(head, aim)
         if abs(rest) > 2.5 { rest = Self.turn(head, .pi / 2) >= 0 ? abs(rest) : -abs(rest) }   // straight back: turns with its face to the viewer
         let quick: Float = 9.5
@@ -191,7 +191,7 @@ struct Creature {
         lengthSpeed += ((1 + 0.55 * min(max(fast - 120, 0) / 800, 1) - length) * 260 - lengthSpeed * 17) * dt
         length += lengthSpeed * dt
         step = eased(step, min(fast / 150, 1), 16, dt)
-        phase += min(fast * 0.075, 21) * dt
+        phase += (kind == .troll ? min(fast * 0.058, 15) : min(fast * 0.075, 21)) * dt   // the troll takes long, heavy steps
     }
 
     // MARK: Body
@@ -212,10 +212,10 @@ struct Creature {
         return Self.foot + SIMD2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a))
     }
 
-    /// A cat has bones and spots, a robot pieces.
+    /// A cat has bones and spots, the others pieces.
     struct Shape { var bones: [Bone] = [], spots: [Spot] = [], pieces: [Piece] = [], top = SIMD2<Float>.zero }
 
-    func shape() -> Shape { kind == .cat ? catShape() : robotShape() }
+    func shape() -> Shape { switch kind { case .cat: catShape(); case .robot: robotShape(); case .troll: trollShape() } }
 
     private func catShape() -> Shape {
         var out = Shape()

@@ -1,7 +1,7 @@
 import AppKit
 import QuartzCore
 
-/// Lets the cat or the robot live on the screen: a clear window that no click can hit, over everything, on the screen with the pointer.
+/// Lets the cat, the robot or the troll live on the screen: a clear window that no click can hit, over everything, on the screen with the pointer.
 /// Looks at the pointer, never moves it. Mouse events need no permission. Draws with the screen as long as the cat moves, a few
 /// times a second while only its tail does, and nothing at all once the pointer has rested for a while.
 @MainActor final class CreatureStage: NSObject {
@@ -130,9 +130,9 @@ import QuartzCore
                 let u = (now / 3.6 + Double(i) / 3).truncatingRemainder(dividingBy: 1), size = 0.5 + 0.65 * u
                 l.position = CGPoint(x: top.x + 11 + u * 17 + sin(u * 7) * 2.2, y: top.y - 3 + u * 38); l.setAffineTransform(.init(scaleX: size, y: size)); l.opacity = c.lie < 0.02 ? 0 : c.lie * Float(min(1, u * 6) * min(1, (1 - u) * 2.6))
             }
-            for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it
+            for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it; none for the troll, which is angry, not dizzy
                 let a = now * 4.4 + Double(i) * 2.094, near = 0.85 + 0.2 * sin(a)
-                l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
+                l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = kind == .troll ? 0 : c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
             }
             bubble.contents = calls[c.call > 0.75 ? 1 : 0]; bubble.opacity = min(1, c.call * 3); bubble.setAffineTransform(.init(scaleX: CGFloat(0.5 + 0.5 * c.call), y: CGFloat(0.5 + 0.5 * c.call)))
         }
