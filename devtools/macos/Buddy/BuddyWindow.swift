@@ -190,6 +190,7 @@ final class BuddyView: NSView {
 
     /// Pops up a small picture by the head. Not while you focus; in quiet mode not at all.
     private func pop(_ e: Emote) {
+        if angryAt != nil, [.anger, .grawlix, .steam].contains(e) { return }   // it is shouting there already
         guard !focused, !quiet else { return }
         poppedAt = ProcessInfo.processInfo.systemUptime
         art.show(emote: e, still: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
@@ -301,7 +302,7 @@ final class BuddyView: NSView {
     func setTicking(_ on: Bool) {
         if !on {
             timer?.invalidate(); timer = nil
-            endScene()
+            endScene(); strikeAt = nil; angryAt = nil; strike?.close(); strike = nil
             // Put away mid-air: it lands where it is. Hiding: back at its place.
             if let f = flight { flight = nil; window?.setFrameOrigin(f.at); onMoved(f.at) }
             stopHiding(back: true)
@@ -324,7 +325,7 @@ final class BuddyView: NSView {
     private func paced(_ now: Double, changed: Bool) {
         if changed { changedAt = now }
         guard timer != nil else { return }
-        let moving = held || flight != nil || dash != nil || home != nil || walking != nil || stage != nil || peeking != nil || antics.busy
+        let moving = held || flight != nil || dash != nil || home != nil || walking != nil || stage != nil || peeking != nil || antics.busy || angryAt != nil || strike != nil
         let next = Pace.next(drawn, stillFor: now - changedAt, moving: moving, ease: Ease.now)
         if next != pace { run(next) }
     }
@@ -334,7 +335,7 @@ final class BuddyView: NSView {
         if timer != nil, pace != Pace.full { changedAt = movedAt; run(Pace.full) }
     }
     /// How much was drawn at the last look (Ease): a change is eased into like any other look of the face.
-    private var eased = Ease.full
+    private var eased = Ease.full, rested = false
 
     /// Quiet mode (BuddyEnergy): drowsy when it stands about, no bounce, asleep sooner.
     var quiet = false { didSet { guard quiet != oldValue else { return }; settled = nil; art.calm = quiet; if quiet { endScene() } } }
@@ -348,13 +349,14 @@ final class BuddyView: NSView {
         if Beat.acts.contains(drawn), now - drawnSince > 0.4, now - last < 0.06 { return }
         last = now
         if eased != Ease.now { eased = Ease.now; settled = nil }
+        strike(now)
         if var f = flight {
             f.step(dt); flight = f
             window.setFrameOrigin(f.at); onCarry(f.at)
             if f.done {
                 flight = nil; onMoved(f.at); wake()
                 if tossed == .wild || f.hardest >= Toss.wildHit { antics.landed(.wild, now: now); entered(antics.phase, from: .calm) }
-                else { react(.annoyed, for: 2.2); pop(.grawlix) }
+                else { anger(for: 2.2); pop(.grawlix) }
             }
         }
         if var d = dash {
@@ -457,7 +459,10 @@ final class BuddyView: NSView {
         let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion   // no blinking, no gliding between moods
         let holds = eased == .least   // the face still turns to a new mood, then holds: a solid character lets go of its graphics memory
         let blink = shown == .sleepy || calm || holds ? 0 : blinker.amount(now: now)
-        let acting = now - drawnSince, step = calm || holds && Beat.acts.contains(shown) ? 0 : look.character.solid ? Beat.smooth(shown, acting) : Beat.at(shown, acting)
+        let acting = now - drawnSince
+        // Archi's little acts while it stands about: one under way is finished, no new one begins, and afterwards none starts in the middle.
+        if eased > .full { if beat == 0 { rested = true } } else if rested, look.character.beat(shown, acting) == 0 { rested = false }
+        let step = calm || holds && Beat.acts.contains(shown) ? 0 : shown == .annoyed && angryAt != nil ? ((now - angryAt!) * 30).rounded(.down) / 30 : look.character.beat(shown, acting, quiet: quiet || rested)
         if let right = walking {
             // The bob and the lean follow the clock, not the steps of the drawing, so the body glides.
             let s = calm ? 0 : sin(acting * 2 * .pi * Walking.cadence)
@@ -546,6 +551,31 @@ final class BuddyView: NSView {
         grip = CGVector(dx: max(-24 * zoom, min(24 * zoom, p.x - origin.x - middle.x)), dy: max(38 * zoom, p.y - origin.y - middle.y))
     }
 
+    /// You made it cross. Archi works itself up, then points at the pointer and strikes (BuddyBolt); not in quiet mode, while you
+    /// focus, or with Reduce motion on.
+    func anger(for seconds: Double) {
+        let strikes = look.character == .archi && !quiet && !focused && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        react(.annoyed, for: strikes ? Bolt.over + 0.2 : seconds)
+        guard strikes else { return }
+        angryAt = ProcessInfo.processInfo.systemUptime; strikeAt = angryAt! + Bolt.charge
+    }
+    private(set) var strikeAt: Double?, angryAt: Double?
+    private(set) var strike: BoltStrike?
+    /// The tip of its finger on the screen, or the middle of that hand.
+    private func fingerOnScreen(palm: Bool = false) -> CGPoint {
+        guard let window else { return .zero }
+        let o = window.frame.origin, p = BuddyArt.place(SolidArchi.fingertip(face.gaze.first ?? .zero, palm: palm))
+        return CGPoint(x: o.x + p.x * zoom + tuck, y: o.y + p.y * zoom)
+    }
+    private func strike(_ now: Double) {
+        if strike?.done == true || held || quiet { strike?.close(); strike = nil }
+        if let a = angryAt, now - a > Bolt.over || held || quiet { angryAt = nil; strikeAt = nil }
+        guard let at = strikeAt, now >= at else { return }
+        strikeAt = nil
+        guard drawn == .annoyed, !held, let window, let screen = window.screen, Bolt.hits(from: fingerOnScreen(), to: pointer(), screen: screen.frame) else { return }
+        strike = BoltStrike(over: window, screen: screen.frame, now: now, zoom: zoom, lead: Bolt.after - Bolt.charge, hand: { [weak self] in self?.fingerOnScreen(palm: true) ?? .zero }, finger: { [weak self] in self?.fingerOnScreen() ?? .zero }, pointer: { [weak self] in self?.pointer() ?? .zero })
+    }
+
     /// Shows a mood for a moment, then goes back to what it was doing.
     func react(_ m: Mood, for seconds: Double) { flash = (m, ProcessInfo.processInfo.systemUptime + seconds); wake() }
 
@@ -587,7 +617,7 @@ final class BuddyView: NSView {
                 flight = Flight(at: window.frame.origin, v: v, size: window.frame.size, area: area)
                 return
             }
-            if turns >= 5 { react(.annoyed, for: 2) }   // shaken about
+            if turns >= 5 { anger(for: 2) }   // shaken about
             if dozing { react(.surprised, for: 0.8) }   // woken up by being put down
             putDown = turns < 5
             if let home { onMoved(home) } else { settle(window.frame.origin) }
@@ -615,7 +645,7 @@ final class BuddyView: NSView {
             if fuss { pop(.exclaim) }
             react(.surprised, for: 0.5)
             onPoke()
-        case .cross: pop(.steam); react(.annoyed, for: 2)   // enough: it does not open the chat any more
+        case .cross: pop(.steam); anger(for: 2)   // enough: it does not open the chat any more
         case .hide: hide()
         default: break
         }

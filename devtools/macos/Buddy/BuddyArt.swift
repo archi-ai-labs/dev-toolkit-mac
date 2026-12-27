@@ -239,7 +239,9 @@ enum BuddyArt {
                 // Squashes and stretches around its feet, so they stay on the ground.
                 let feet = 14 - stage.bounds.height * stage.anchorPoint.y
                 let a = CAKeyframeAnimation(keyPath: "transform")
-                let keys = calm ? IdleBounce.calmKeys : IdleBounce.keys, period = calm ? IdleBounce.calmPeriod : IdleBounce.period
+                let steady = look.character == .archi
+                let keys = calm ? IdleBounce.calmKeys : steady ? IdleBounce.steadyKeys : IdleBounce.keys
+                let period = calm ? IdleBounce.calmPeriod : steady ? IdleBounce.steadyPeriod : IdleBounce.period
                 a.values = keys.map { k in
                     var m = CATransform3DMakeTranslation(0, feet + k.up, 0)
                     m = CATransform3DScale(m, 1 - k.squash * 0.5, 1 + k.squash, 1)

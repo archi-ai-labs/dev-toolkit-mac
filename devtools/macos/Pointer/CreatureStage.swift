@@ -1,7 +1,7 @@
 import AppKit
 import QuartzCore
 
-/// Lets the cat or the robot live on the screen: a clear window that no click can hit, over everything, on the screen with the pointer.
+/// Lets the cat, the robot or Archi live on the screen: a clear window that no click can hit, over everything, on the screen with the pointer.
 /// Looks at the pointer, never moves it. Mouse events need no permission. Draws with the screen as long as the cat moves, a few
 /// times a second while only its tail does, and nothing at all once the pointer has rested for a while.
 @MainActor final class CreatureStage: NSObject {
@@ -15,6 +15,7 @@ import QuartzCore
     private let voice = CreatureVoice()
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
     private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snores: [CALayer] = [], stars: [CALayer] = [], link: CADisplayLink?, monitors: [Any] = []
+    private var strike: BoltStrike?, muzzle = CGPoint.zero   // Archi's lightning, and the hand it leaves from, on the screen
     private var scrolled: Float = 0, louder = false
     private var last: CFTimeInterval = 0, looked: CFTimeInterval = 0, seed: Int32?
     private var waiting = false, text = false, overLink = false, pretend: CFTimeInterval = 0
@@ -45,7 +46,7 @@ import QuartzCore
         monitors.forEach(NSEvent.removeMonitor); monitors = []; volume?.stop(); volume = nil
         close(); creature = nil; mark = nil; calls = []; turns = 0
     }
-    private func close() { link?.invalidate(); link = nil; window?.orderOut(nil); window = nil }
+    private func close() { strike?.close(); strike = nil; link?.invalidate(); link = nil; window?.orderOut(nil); window = nil }
 
     /// Shows for some seconds what happens while the Mac is busy.
     func pretendWaiting(_ seconds: Double) { pretend = CACurrentMediaTime() + seconds; felt() }
@@ -117,7 +118,7 @@ import QuartzCore
         ease()
         guard var c = creature, let window, let link, let screen = screen() else { return }
         if screen.frame != window.frame { open(); return }
-        let now = CACurrentMediaTime(), dt = last == 0 ? 1 / 60 : now - last, clicks = c.clicks, called = c.calls
+        let now = CACurrentMediaTime(), dt = last == 0 ? 1 / 60 : now - last, clicks = c.clicks, called = c.calls, struck = c.strikes
         c.yields = yields
         last = now; turns += 1
         lookAtPointer(now)
@@ -136,17 +137,25 @@ import QuartzCore
                 let u = (now / 3.6 + Double(i) / 3).truncatingRemainder(dividingBy: 1), size = 0.5 + 0.65 * u
                 l.position = CGPoint(x: top.x + 11 + u * 17 + sin(u * 7) * 2.2, y: top.y - 3 + u * 38); l.setAffineTransform(.init(scaleX: size, y: size)); l.opacity = c.lie < 0.02 ? 0 : c.lie * Float(min(1, u * 6) * min(1, (1 - u) * 2.6))
             }
-            for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it
+            for (i, l) in stars.enumerated() where c.dizzy > 0 || l.opacity > 0 {   // round the head, smaller behind it; none for Archi, which is angry, not dizzy
                 let a = now * 4.4 + Double(i) * 2.094, near = 0.85 + 0.2 * sin(a)
-                l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
+                l.position = CGPoint(x: top.x + cos(a) * 19, y: top.y - 5 - sin(a) * 5); l.setAffineTransform(.init(scaleX: near, y: near)); l.opacity = kind == .archi ? 0 : c.dizzy * (sin(a) < -0.3 ? 0.55 : 1)
             }
             bubble.contents = calls[c.call > 0.75 ? 1 : 0]; bubble.opacity = min(1, c.call * 3); bubble.setAffineTransform(.init(scaleX: CGFloat(0.5 + 0.5 * c.call), y: CGFloat(0.5 + 0.5 * c.call)))
         }
         if animal.opacity != c.strength { animal.opacity = c.strength }                                   // fades by itself
         if c.clicks != clicks { leaveMark(CGPoint(x: CGFloat(at.x), y: screen.frame.height - CGFloat(at.y))) }
+        muzzle = CGPoint(x: screen.frame.minX + CGFloat(c.body.x + shape.muzzle.x - Creature.foot.x), y: screen.frame.maxY - CGFloat(c.body.y + shape.muzzle.y - Creature.foot.y))
+        if strike?.done == true { strike = nil }
+        if c.strikes != struck {
+            strike?.close()
+            strike = BoltStrike(over: window, figure: CGRect(x: screen.frame.minX + CGFloat(c.body.x) - 30, y: screen.frame.maxY - CGFloat(c.body.y), width: 60, height: 58), screen: screen.frame, now: ProcessInfo.processInfo.systemUptime, zoom: 0.6,
+                                finger: { [weak self] in self?.muzzle ?? .zero }, pointer: { [weak self] in self?.pointer ?? .zero })
+        }
         if c.calls != called, sounds { voice.say(kind) }
-        // In trouble: half the pictures while it runs, and a slow tail.
-        let pace = Ease.now == .full ? c.pace : min(c.pace, c.pace > 60 ? 60 : 8)
+        // In trouble: 30 pictures while it runs, and a slow tail. 30 is a whole part of both 60 and 120; at 40 a screen with
+        // 60 a second stays at 60.
+        let pace = Ease.now == .full ? c.pace : min(c.pace, c.pace > 60 ? 30 : 8)
         link.isPaused = pace == 0
         if pace > 0 { link.preferredFrameRateRange = pace > 60 ? CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) : CAFrameRateRange(minimum: pace * 0.8, maximum: pace * 1.2, preferred: pace) }
     }

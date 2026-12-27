@@ -21,6 +21,7 @@ extension Creature {
     }
 
     /// The outline round all of them, in order.
+    static func outline(_ all: [SIMD2<Float>]) -> [SIMD2<Float>] { hull(all) }
     private static func hull(_ all: [SIMD2<Float>]) -> [SIMD2<Float>] {
         let p = all.sorted { $0.x == $1.x ? $0.y < $1.y : $0.x < $1.x }
         func half(_ p: [SIMD2<Float>]) -> [SIMD2<Float>] {
