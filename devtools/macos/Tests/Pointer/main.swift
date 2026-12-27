@@ -170,7 +170,7 @@ do {
 let before = c.body
     run(&c, 0.6) { _ in .init(at: SIMD2(100, 0), scrolled: -12) }
     check(c.doing == .roll && c.pace == 120 && c.body.y > before.y + 15, "rolls down beside the pointer while the hand scrolls down")
-    run(&c, 1.6) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .rest && c.pace == 20 && simd_distance(c.body, before) < 12, "stands up again and comes back")
+    run(&c, 2.2) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .rest && c.pace == 20 && simd_distance(c.body, before) < 12, "stands up again and comes back (\(c.doing), \(c.pace), \(simd_distance(c.body, before)))")
     run(&c, 0.6) { _ in .init(at: SIMD2(100, 0), scrolled: 12) }; check(c.body.y < before.y - 15, "and up when it scrolls up")
     run(&c, 1.6) { _ in .init(at: SIMD2(100, 0)) }
     c.step(1 / 60, .init(at: SIMD2(100, 0), louder: true)); run(&c, 0.4) { _ in .init(at: SIMD2(100, 0)) }

@@ -123,14 +123,14 @@ import QuartzCore
         if pace > 0 { link.preferredFrameRateRange = pace > 60 ? CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) : CAFrameRateRange(minimum: pace * 0.8, maximum: pace * 1.2, preferred: pace) }
     }
 
-    /// Pops up, stays for a moment and fades by itself, then is taken away.
+    /// Spreads and fades by itself, then is taken away.
     private func leaveMark(_ spot: CGPoint) {
         guard let mark, let root = window?.contentView?.layer else { return }
         let l = CALayer(); l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = animal.contentsScale; l.contents = mark; l.position = spot; l.opacity = 0
-        root.addSublayer(l)   // over the cat, so it is seen in any case
-        let grow = CAKeyframeAnimation(keyPath: "transform.scale"); grow.values = [0.4, 1.15, 1, 1.06]; grow.keyTimes = [0, 0.25, 0.42, 1]
-        let fade = CAKeyframeAnimation(keyPath: "opacity"); fade.values = [1, 1, 0]; fade.keyTimes = [0, 0.6, 1]
-        let both = CAAnimationGroup(); both.animations = [grow, fade]; both.duration = 0.7
+        root.insertSublayer(l, below: animal)
+        let grow = CABasicAnimation(keyPath: "transform.scale"); grow.fromValue = 0.6; grow.toValue = 1
+        let fade = CAKeyframeAnimation(keyPath: "opacity"); fade.values = [1, 1, 0]; fade.keyTimes = [0, 0.45, 1]
+        let both = CAAnimationGroup(); both.animations = [grow, fade]; both.duration = 0.4; both.timingFunction = CAMediaTimingFunction(name: .easeOut)
         CATransaction.begin(); CATransaction.setCompletionBlock { l.removeFromSuperlayer() }; l.add(both, forKey: "mark"); CATransaction.commit()
     }
 }

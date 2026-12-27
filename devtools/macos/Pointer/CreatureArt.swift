@@ -10,15 +10,10 @@ enum CreatureArt {
     /// Beside the cat while it calls, small and without the mark at first, and while it sleeps.
     static func bubble(loud: Bool, scale: CGFloat) -> CGImage? { draw(scale) { bubble($0, loud) } }
     static func snore(scale: CGFloat) -> CGImage? { draw(scale) { snore($0) } }
-    /// What a click leaves for a moment: the print of a paw, wide enough to be seen round the pointer, and rays about it.
+    /// What a click leaves for a moment: a thin ring round the pointer.
     static func mark(scale: CGFloat) -> CGImage? {
         draw(scale) { pen in
-            for (ink, w) in [(white, 6), (orange, 3)] as [(Int, CGFloat)] { for i in 0..<8 {
-                let a = (CGFloat(i) + 0.5) * .pi / 4; stroke(pen, ink, w, [at(cos(a) * 20.5, sin(a) * 20.5), at(cos(a) * 25, sin(a) * 25)])
-            } }
-            var pads = [oval(0, 5.4, 8.4, 6.6)]
-            for (x, y) in [(-11, -2.2), (-4.2, -8.4), (4.2, -8.4), (11, -2.2)] as [(CGFloat, CGFloat)] { pads.append(oval(x, y, 3, 3.9)) }
-            sticker(pen, pads, edge: 1.8)
+            for (ink, w) in [(white, 4), (orange, 2)] as [(Int, CGFloat)] { pen.c.setStrokeColor(BuddyPen.rgb(ink)); pen.c.setLineWidth(w); pen.c.addPath(oval(0, 0, 15, 15)); pen.c.strokePath() }
         }
     }
 
@@ -35,14 +30,6 @@ enum CreatureArt {
     }
     private static func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
     private static func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ turn: CGFloat = 0) -> CGPath { BuddyPen.oval(x, y, rx, ry, turn: turn) }
-    /// One black shape with a white edge round all of it.
-    private static func sticker(_ pen: BuddyPen, _ shapes: [CGPath], edge: CGFloat = 2) {
-        for (ink, w) in [(white, edge * 2 + 1), (black, 1)] as [(Int, CGFloat)] {   // the second rounds the corners
-            pen.c.setStrokeColor(BuddyPen.rgb(ink)); pen.c.setLineWidth(w)
-            for s in shapes { pen.c.addPath(s); pen.c.strokePath() }
-        }
-        for s in shapes { pen.fill(s, BuddyPen.rgb(black)) }
-    }
     private static func stroke(_ pen: BuddyPen, _ ink: Int, _ w: CGFloat, _ points: [CGPoint]) { pen.c.setStrokeColor(BuddyPen.rgb(ink)); pen.c.setLineWidth(w); pen.c.addLines(between: points); pen.c.strokePath() }
     /// Lettered by hand, a little uneven.
     private static func bubble(_ pen: BuddyPen, _ loud: Bool) {

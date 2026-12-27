@@ -43,6 +43,7 @@ struct Creature {
     private var turnRate: Float = 0, glance: Float = 0.4   // how much farther than the body the head turns to the viewer
 
     static let sitAfter: Float = 2.5, sleepAfter: Float = 9, goneAfter: Float = 25
+    static let ball: Float = 15.5
     static let patTime: Float = 0.42
     static let reach: Float = 92                    // never farther from the pointer than this
     static let side: CGFloat = 176                  // the square it is drawn in; the ground spot is at `foot`
@@ -126,7 +127,7 @@ struct Creature {
         if !going && idle > 0.3 && look.y < 0 { look = SIMD2(cos(head) < 0 ? -1 : 1, 0.55) * 10 }   // stopped with its back to the viewer: comes round again
         var aim = simd_length(look) > 4 ? atan2(look.y, look.x) : head
         if sit > 0.4 || lie > 0.1 { let s: Float = way.x < 0 ? 1 : -1; aim = .pi / 2 + s * (lie > 0.1 ? 0.75 : 0.3) }
-        if roll > 0.05 { aim = side < 0 ? .pi - 0.35 : 0.35 }
+        if roll > 0.05 { aim = side < 0 ? .pi / 2 + 0.2 : .pi / 2 - 0.2 }
         var rest = Self.turn(head, aim)
         if abs(rest) > 2.5 { rest = Self.turn(head, .pi / 2) >= 0 ? abs(rest) : -abs(rest) }   // straight back: turns with its face to the viewer
         let quick: Float = 9.5
@@ -164,14 +165,14 @@ struct Creature {
         var out = Shape()
         let hipsFrame = Frame(hips), chestFrame = Frame(chest), face = head + glance * cos(head), headFrame = Frame(face)
         func ground(_ frame: Frame, _ j: Joint) -> SIMD2<Float> { frame.f * j.x + frame.s * j.y }
-        let round = SIMD2(cos(spin), sin(spin)), middleOfBall = SIMD2(Self.foot.x, Self.foot.y - 15)
+        let round = SIMD2(cos(spin), sin(spin)), middleOfBall = SIMD2(Self.foot.x, Self.foot.y - Self.ball)
         /// The picture of the ball turns as it rolls.
         func turned(_ p: SIMD3<Float>) -> SIMD3<Float> {
             if spin == 0 { return p }
             let d = SIMD2(p.x, p.y) - middleOfBall; return SIMD3(middleOfBall.x + d.x * round.x - d.y * round.y, middleOfBall.y + d.x * round.y + d.y * round.x, p.z)
         }
         func add(_ a: SIMD2<Float>, _ az: Float, _ ra: Float, _ b: SIMD2<Float>, _ bz: Float, _ rb: Float, soft: Float, head: Float = 0) {
-            out.bones.append(Bone(a: SIMD4(turned(Self.seen(a, az)), ra), b: SIMD4(turned(Self.seen(b, bz)), rb), skin: SIMD4(soft, head, 0, 0)))
+            out.bones.append(Bone(a: SIMD4(turned(Self.seen(a, az)), ra), b: SIMD4(turned(Self.seen(b, bz)), rb), skin: SIMD4(soft, roll > 0.5 ? 0 : head, 0, 0)))
         }
         let hurry = min(max(length - 1, 0) / 0.5, 1) * (1 - roll), step = self.step * (1 - roll), breath = sin(time * (lie > 0.5 ? 1.7 : 2.6)) * 0.3
         let bob = abs(sin(phase)) * 1.6 * step
@@ -181,10 +182,10 @@ struct Creature {
         var hip = posed([-8.5 * length, 0, 14.5 + bob - 1.5 * hurry], sit: [-3, 0, 9.5], lie: [-7, 0, 7.4], carry: [-9 * length, 0, 16.5 + bob])
         var breast = posed([6.5 * length, 0, 15.5 + bob - 2.5 * hurry], sit: [2, 0, 17], lie: [5, 0, 7], carry: [6.5 * length, 0, 11 + bob * 0.5])
         var skull = posed([10.5 * length + 1.5 * hurry, 0, 29.5 + bob * 1.2 - 5 * hurry], sit: [4.5, 0, 33], lie: [11.5, 0, 12], carry: [10 * length, 0, 24.5 + bob])
-        if roll > 0.001 { hip = mix(hip, [-4.5, 0, 12], roll); breast = mix(breast, [3, 0, 10.5], roll); skull = mix(skull, [6.5, 0, 17.5], roll) }   // rolled up, nose to belly
+        if roll > 0.001 { let ball: Joint = [0, 0, Self.ball]; hip = mix(hip, ball, roll); breast = mix(breast, ball, roll); skull = mix(skull, ball, roll) }   // one round ball, only the ears out
         skull.z += call * 1.5 - pat * 1.5
-        let hipAt = ground(hipsFrame, hip), breastAt = ground(chestFrame, breast), headAt = ground(chestFrame, [skull.x - 3, 0, 0]) + headFrame.f * 3
-        let hipR = lerp(lerp(10.2, 11.2, sit), 10, lie) - 0.9 * hurry + breath, breastR = lerp(10, 9, sit) - 0.8 * hurry + breath
+        let hipAt = ground(hipsFrame, hip), breastAt = ground(chestFrame, breast), headAt = ground(chestFrame, [skull.x - 3 * (1 - roll), 0, 0]) + headFrame.f * 3 * (1 - roll)
+        let hipR = lerp(lerp(lerp(10.2, 11.2, sit), 10, lie) - 0.9 * hurry + breath, Self.ball, roll), breastR = lerp(lerp(10, 9, sit) - 0.8 * hurry + breath, Self.ball, roll)
         let middle = (hipAt + breastAt) / 2, arch = bob * 0.4 - 0.5 * hurry
         add(hipAt, hip.z, hipR, middle, (hip.z + breast.z) / 2 + arch, (hipR + breastR) / 2 - 0.3, soft: 0.5)
         add(middle, (hip.z + breast.z) / 2 + arch, (hipR + breastR) / 2 - 0.3, breastAt, breast.z, breastR, soft: 3)
@@ -198,13 +199,13 @@ struct Creature {
             var top: Joint = front ? [breast.x + 0.5, s * 3.8, breast.z - 3] : [hip.x, s * 4.2, hip.z - 2]
             var paw: Joint = posed([x + cos(ph) * swing, s * 4.3, 3.4 + max(0, -sin(ph)) * (3 + 3 * hurry) * step],
                                    sit: front ? [6.6, s * 3.5, 3.2] : [3, s * 8.6, 3.6], lie: front ? [10, s * 4, 3.4] : [1, s * 7.5, 4], carry: [x - 1 + cos(ph) * swing * 0.8, s * 4.6, 3.4 + max(0, -sin(ph)) * 3 * step])
-            if roll > 0.001 { paw = mix(paw, front ? [8, s * 4, 6.5] : [1, s * 5, 4.5], roll); top = mix(top, front ? [5, s * 4, 9] : [-3, s * 5, 9], roll) }
+            if roll > 0.001 { paw = mix(paw, [front ? 5 : -5, s * 4, 12], roll); top = mix(top, [0, s * 3, Self.ball], roll) }
             var pawAt = ground(frame, paw)
             if front {   // reaches for the pointer: both paws while it drags, one for a pat
                 let holds = max(carry, pat * min(max(0.5 + s * chestFrame.s.y * 2, 0), 1)), shoulder = ground(frame, top)   // the paw on the viewer's side pats
                 if holds > 0.001 {
                     let d = hand + frame.s * s * 2.6 * carry - shoulder, m = max(simd_length(d), 0.01), spot = shoulder + d * min(1, lerp(20, 16, carry) / m)
-                    let lift = pat * 16 * max(0, sin(min(patting / Self.patTime, 1) * .pi))
+                    let lift = pat * 9 * max(0, sin(min(patting / Self.patTime, 1) * .pi))
                     pawAt += (spot - pawAt) * holds; paw.z += (3.2 + lift - paw.z) * holds
                 }
             }
@@ -226,7 +227,7 @@ struct Creature {
             rise = lerp(rise, 0, lie); aside = lerp(aside, 0.95 + t * 2.1 + sway * 0.05, lie)
             let way = Frame(tail[i] + .pi + aside), long: Float = lerp(3.7, 3.9, max(sit, lie))
             let q = p + way.f * cos(rise) * long, qz = max(2.4, z + sin(rise) * long), rr = 3.1 - 1.7 * t
-            let a = .pi + t * 2.4, ball = hipsFrame.f * cos(a) * 13.5, tip = q + (ball - q) * roll, tipZ = lerp(qz, 14.5 + sin(a) * 12.5, roll)   // round the ball
+            let a = .pi + t * 2.4, ball = hipsFrame.f * cos(a) * 9, tip = q + (ball - q) * roll, tipZ = lerp(qz, Self.ball + sin(a) * 9, roll)   // round the ball
             add(shown, shownZ, r, tip, tipZ, rr, soft: i == 0 ? 3 : 0.4)
             shown = tip; shownZ = tipZ
             p = q; z = qz; r = rr
@@ -239,7 +240,8 @@ struct Creature {
         add(onHead(3.6, -1.4), hz - 2.8, 7.6, onHead(3.6, 1.4), hz - 2.8, 7.6, soft: 3, head: 1)
         let twitch: Float = time.truncatingRemainder(dividingBy: 5.3) < 0.2 ? sin(time * 34) * 0.9 : 0
         for s: Float in [-1, 1] {
-            add(onHead(-1.2, s * 5.6), hz + 5.2, 6.2, onHead(-1.8 - 3 * hurry, s * 10.2 + twitch * (s > 0 ? 1 : 0)), hz + 14.6 - 2 * hurry - 1.5 * lie - 4.5 * roll, 1.7, soft: 1.2, head: 1)
+            add(onHead(-1.2 * (1 - roll), s * lerp(5.6, 7.4, roll)), hz + lerp(5.2, 9.4, roll), lerp(6.2, 5.4, roll),
+                onHead((-1.8 - 3 * hurry) * (1 - roll), s * lerp(10.2, 11.4, roll) + twitch * (s > 0 ? 1 : 0)), hz + lerp(14.6 - 2 * hurry - 1.5 * lie, 15.6, roll), 1.7, soft: lerp(1.2, 3, roll), head: 1)
         }
         let blink: Float = time.truncatingRemainder(dividingBy: 4.1) < 0.13 ? 1 : 0, glad = max(call, pat) * (1 - roll)
         for s: Float in [-1, 1] {
