@@ -1811,6 +1811,7 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 #set-lab .looks .tn,#set-lab .models .tn{border-top:0;font-size:13px;padding-top:4px}
 #set-lab .models{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 #set-lab .models .tn{overflow-wrap:anywhere}
+#set-lab #petTips{margin-top:12px}
 #set-lab .us-note{margin:0 0 12px;max-width:66ch;font-size:13px}
 .lab-port{max-width:240px}
 .lab-code{display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
@@ -2802,6 +2803,18 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <div id="labAIRest" role="list" data-no-tr hidden></div>
       <p class="set-err" id="labModelErr" role="alert" hidden></p>
     </div>
+    <div class="kblk" id="labPetBlk">
+      <h2>Pointer companion</h2>
+      <p class="us-note">The arrow becomes a small dot, everywhere on this Mac, and a cat or a robot follows it. Your own pointer comes back when you switch this off or quit Dev Buddy. No permission needed.</p>
+      <div class="krow2"><label class="kt" for="petOn">Follow my pointer</label><span class="kfx" id="petStill" hidden>only the dot, because Reduce motion is on</span><button class="tgl" type="button" role="switch" aria-checked="false" id="petOn"></button></div>
+      <p class="set-err" id="petErr" role="alert" data-no-tr hidden></p>
+      <div id="labPet" hidden>
+        <div class="krow2"><span class="kt" id="petKindsH">Companion</span><div class="set-choice" id="petKinds" role="radiogroup" aria-labelledby="petKindsH" data-no-tr></div></div>
+        <div class="krow2"><label class="kt" for="petYields">Make room for buttons</label><span class="kfx">steps aside and fades when the pointer slows down</span><button class="tgl" type="button" role="switch" aria-checked="false" id="petYields"></button></div>
+        <div class="krow2"><label class="kt" for="petSounds">Let it be heard</label><button type="button" class="btn sm" id="petHear">Listen</button><button class="tgl" type="button" role="switch" aria-checked="false" id="petSounds"></button></div>
+        <p class="us-note" id="petTips">Move quickly to and fro to stroke it, go round a few times to make it dizzy, leave it alone and it falls asleep.</p>
+      </div>
+    </div>
     <div class="kblk" data-lab="look">
       <h2 id="labLooksH">Character</h2>
       <div class="themes looks" id="labLooks" role="radiogroup" aria-labelledby="labLooksH" data-no-tr></div>
@@ -3338,6 +3351,15 @@ const VI_STATIC = {
   "readings, instructions, memory": "số liệu máy, lời dặn, ghi nhớ",
   "Tasks on this Mac": "Giao việc trên máy",
   "mouse and keyboard, after you approve": "dùng chuột và bàn phím, sau khi bạn duyệt",
+  "Pointer companion": "Bạn đi theo chuột",
+  "The arrow becomes a small dot, everywhere on this Mac, and a cat or a robot follows it. Your own pointer comes back when you switch this off or quit Dev Buddy. No permission needed.": "Mũi tên thành một chấm nhỏ trên cả máy, và một con mèo hoặc robot đi theo. Chuột gốc trở lại khi bạn tắt mục này hoặc thoát Dev Buddy. Không cần quyền nào.",
+  "Follow my pointer": "Đi theo chuột",
+  "only the dot, because Reduce motion is on": "chỉ có chấm nhỏ, vì máy đang bật Giảm chuyển động",
+  "Companion": "Nhân vật",
+  "Make room for buttons": "Nhường chỗ cho nút",
+  "steps aside and fades when the pointer slows down": "né ra và mờ đi khi chuột chậm lại",
+  "Let it be heard": "Kêu thành tiếng",
+  "Move quickly to and fro to stroke it, go round a few times to make it dizzy, leave it alone and it falls asleep.": "Lắc nhanh chuột qua lại để nựng, xoay vài vòng cho nó chóng mặt, để yên thì nó ngủ.",
   "Show the buddy on screen": "Hiện nhân vật trên màn hình",
   "its eyes follow the pointer; click it to chat": "mắt nhìn theo chuột; bấm vào để trò chuyện",
   "no permission; to chat, an API key you pick from the Vault; to talk to it, Microphone and Speech Recognition, asked for the first time": "không cần quyền nào; muốn trò chuyện thì chọn một khoá API trong Két; muốn nói với nó thì cần quyền Micro và Nhận dạng giọng nói, hỏi lần đầu dùng",
@@ -10034,6 +10056,7 @@ function palTools() {
     list.push(palGo(L('Permissions: what Dev Buddy may do', 'Quyền: Dev Buddy được làm gì'), general, 'i-lock', () => { setSec = 'perm'; goTab('set') }, ['Permissions: what Dev Buddy may do' + ' ' + 'Quyền: Dev Buddy được làm gì', 'Settings Cài đặt']),
       palGo(L('Notifications and startup', 'Thông báo và khởi động'), general, 'i-laptop', () => { setSec = 'app'; goTab('set') }, ['Notifications and startup' + ' ' + 'Thông báo và khởi động', 'Settings Cài đặt']),
       palGo(L('Floating buddy (experimental)', 'Nhân vật nổi (thử nghiệm)'), L('Settings', 'Cài đặt'), 'i-star', () => { setSec = 'lab'; goTab('set') }, ['Floating buddy (experimental)' + ' ' + 'Nhân vật nổi (thử nghiệm)', 'Settings Cài đặt']),
+      palGo(L('Pointer companion: a cat or a robot', 'Bạn đi theo chuột: mèo hoặc robot'), L('Settings', 'Cài đặt'), 'i-cursor', () => { setSec = 'lab'; goTab('set') }, ['Pointer companion: a cat or a robot' + ' ' + 'Bạn đi theo chuột: mèo hoặc robot', 'Settings Cài đặt mouse']),
       palGo(L('Work mode: Normal, Remote or Custom', 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh'), L('Settings', 'Cài đặt'), 'i-mac', () => { setSec = 'work'; goTab('set') }, ['Work mode: Normal, Remote or Custom' + ' ' + 'Chế độ làm việc: Bình thường, Từ xa, Tuỳ chỉnh', 'Settings Cài đặt']),
       palGo(L('About Dev Buddy: what it put on this Mac', 'Giới thiệu Dev Buddy: đã cài gì lên máy'), L('Settings', 'Cài đặt'), 'i-info', () => { setSec = 'about'; goTab('set') }, ['About Dev Buddy: what it put on this Mac' + ' ' + 'Giới thiệu Dev Buddy: đã cài gì lên máy', 'Settings Cài đặt']),
       palGo(L('Quit Dev Buddy', 'Thoát Dev Buddy'), general, 'i-x', () => appSend({ quit: true }), ['Quit Dev Buddy' + ' ' + 'Thoát Dev Buddy', 'Settings Cài đặt']),
@@ -10593,6 +10616,7 @@ function labPaint() {
   $('#buddyAgent').setAttribute('aria-disabled', String(!s.buddy));
   $('#buddyAgentFx').hidden = !!s.buddy && !tasks;
   $('#buddyAgentFx').textContent = tasks ? L('just say it in the chat, e.g. “Open Downloads”', 'cứ nói trong chat, vd. “Mở thư mục Tải về”') : L('switch the buddy on first', 'bật nhân vật trước đã');
+  petPaint(s.pet);
   const x = s.buddyExtras, info = s.buddy && x?.info, news = s.buddy && x?.news;
   for (const [id, on] of [['#buddyInfo', info], ['#buddyNews', news]]) {
     $(id).setAttribute('aria-checked', String(!!on)); $(id).setAttribute('aria-disabled', String(!s.buddy)); $(id + 'Fx').hidden = !!s.buddy;
@@ -10621,6 +10645,16 @@ function labPaint() {
   const lack = [!s.screen && L('Screen Recording', 'Ghi màn hình'), !s.accessibility && L('Accessibility', 'Trợ năng')].filter(Boolean);
   $('#labPerm').hidden = !tasks || !lack.length;
   $('#labPermFx').textContent = '! ' + L('Needs ', 'Cần ') + lack.join(' · ');
+}
+/* The cat or robot beside the pointer (Pointer/PointerPet.swift). `on` is what the Mac shows, not what was asked for. */
+function petPaint(p) {
+  $('#labPetBlk').hidden = !p; if (!p) return;
+  for (const [id, on] of [['#petOn', p.on], ['#petYields', p.yields], ['#petSounds', p.sounds]]) $(id).setAttribute('aria-checked', String(!!on));
+  $('#labPet').hidden = !p.on; $('#petStill').hidden = !p.on || !p.still; $('#petTips').hidden = !!p.still;
+  $('#petErr').hidden = !p.problem; $('#petErr').textContent = p.problem || '';
+  const held = $('#petKinds').contains(document.activeElement);
+  $('#petKinds').innerHTML = p.kinds.map(o => `<button type="button" role="radio" aria-checked="${o.id === p.kind}" tabindex="${o.id === p.kind ? 0 : -1}" data-id="${esc(o.id)}">${o.id === p.kind ? '✓ ' : ''}${esc(o.name)}</button>`).join('');
+  if (held) $('#petKinds [aria-checked=true]')?.focus();
 }
 /* Settings › Permissions: grouped by what Dev Buddy may do for you, each permission once. Groups, names and who needs
    what come from Tools/PermissionRules.swift. The app decides what a click does (macOS's question the first time,
@@ -10921,6 +10955,11 @@ $('#permFoot').onclick = e => {
 };
 $('#labPermGo').onclick = () => { setSec = 'perm'; goTab('set') };
 $('#buddyOn').onclick = () => appSend({ buddy: !appState?.buddy });
+$('#petOn').onclick = () => appSend({ pet: !appState?.pet?.on });
+$('#petYields').onclick = () => appSend({ petYields: !appState?.pet?.yields });
+$('#petSounds').onclick = () => appSend({ petSounds: !appState?.pet?.sounds });
+$('#petHear').onclick = () => appSend({ petHear: true });
+$('#petKinds').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ petKind: b.dataset.id }) };
 $('#buddyAgent').onclick = () => { if (appState?.buddy) appSend({ buddyAgent: !appState.buddyAgent }) };
 $('#buddyInfo').onclick = () => { if (appState?.buddy) appSend({ buddyInfo: !appState.buddyExtras?.info }) };
 $('#buddyNews').onclick = () => { if (appState?.buddy) appSend({ buddyNews: !appState.buddyExtras?.news }) };
@@ -10936,7 +10975,7 @@ $('#labDraws').onclick = e => { const b = e.target.closest('[data-id]'); if (b) 
 $('#labSizes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddySize: b.dataset.id }) };
 $('#labLooks').onclick = e => { const b = e.target.closest('[data-look]'); if (b) labSend({ buddyLook: b.dataset.look, tint: 0 }) };
 $('#labTints').onclick = e => { const b = e.target.closest('[data-tint]'); if (b) labSend({ buddyLook: labData.character, tint: +b.dataset.tint }) };
-for (const id of ['#labLooks', '#labTints', '#labStyles', '#labDraws', '#labSizes', '#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
+for (const id of ['#petKinds', '#labLooks', '#labTints', '#labStyles', '#labDraws', '#labSizes', '#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
   e.preventDefault();
   const all = [...$(id).querySelectorAll('button')], i = all.indexOf(document.activeElement);

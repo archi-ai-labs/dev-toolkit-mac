@@ -4,11 +4,14 @@ import Foundation
 final class PointerWatch {
     private let program: URL, folder: URL
     private(set) var pid: pid_t = 0
-    private var source: DispatchSourceProcess?
+    private var source: DispatchSourceProcess?, ended = false
     /// The guard is gone and could not be started again: give the pointers back now.
     var lost: () -> Void = {}
 
     init(program: URL, folder: URL) { self.program = program; self.folder = folder }
+
+    /// The guard may end now, as it does by itself once the claim is free: it is not started again.
+    func stop() { ended = true }
 
     /// True once the guard says it is ready.
     func start() -> Bool {
@@ -32,11 +35,10 @@ final class PointerWatch {
         guard poll(&wait, 1, 3000) == 1, read(ends[0], &word, 5) == 5 else { kill(child, SIGKILL); waitpid(child, nil, 0); return false }
         pid = child
         let s = DispatchSource.makeProcessSource(identifier: child, eventMask: .exit, queue: .main)
-        s.setEventHandler { [weak self] in
+        s.setEventHandler { [self] in   // held until the guard is gone, so its end is always taken note of
             waitpid(child, nil, 0)
-            guard let self else { return }
             pid = 0; source = nil
-            if !start() { lost() }
+            if !ended, !start() { lost() }
         }
         s.resume(); source = s
         return true
