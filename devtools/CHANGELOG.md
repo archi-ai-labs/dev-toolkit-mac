@@ -11,12 +11,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- **Fewer effects while the Mac is under load.** When the Mac is hot, short of memory, or busy for about 20 seconds, Dev Buddy
-  draws less by itself, by the same limits that colour its numbers: the buddy no longer strolls or bounces, the pointer
-  companion moves in fewer pictures, and the drawings on the pages come to rest. In serious trouble the buddy and the
-  companion hold still too. One quiet line on System and Health says so, with the app that uses the most and **Turn back on**.
-  Everything returns after three calm minutes. Settings › Experimental › **Effects** has the choice: fewer under load, always
-  all, always few. Warnings, notifications, answers to a click and the terminal are never lowered. Low Power Mode counts too.
+- **Fewer effects while the Mac is under load.** When the Mac is hot or short of memory, or its processor has been at its
+  limit for a minute and a half, Dev Buddy draws less by itself. A long queue alone is a normal working day and lowers
+  nothing. The buddy no longer strolls or bounces, the pointer companion moves in fewer pictures, and the drawings on the
+  pages come to rest. In serious trouble the buddy and the companion hold still too. One quiet line on System and Health says
+  so, with the app that uses the most and **Turn back on**. Everything returns after three calm minutes. Settings ›
+  Experimental › **Effects** has the choice: fewer under load, always all, always few. Warnings, notifications, answers to a
+  click and the terminal are never lowered. Low Power Mode counts too.
 - **Pointer companion** (Settings › Experimental, off at first): the arrow becomes a small dot everywhere on the Mac, and a black
   cat or a robot runs after it. It taps where you click, holds what you drag, rolls up while you scroll, gets dizzy when you go
   round and round, and falls asleep when you leave it. It steps aside and fades when the pointer slows down, so buttons stay
