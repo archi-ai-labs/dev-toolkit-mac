@@ -15,7 +15,7 @@ commit=$(git -C "$mac" rev-parse --short=7 HEAD)
 if [[ -n "$(git -C "$mac" status --porcelain -- Pointer Tests/Pointer Buddy/BuddyPen.swift)" ]]; then commit+=+; fi
 
 core=("$mac/Buddy/BuddyPen.swift" "$mac"/Pointer/{PointerImage,PointerServer,PointerKeeper,PointerArt,Creature,CreatureArt}.swift)
-live=("$mac"/Pointer/{PointerWatch,CreatureStage}.swift)
+live=("$mac"/Pointer/{PointerWatch,VolumeWatch,CreatureStage}.swift)
 swiftc -O -target $target -o "$tmp/tests" "${core[@]}" "$mac/Tests/Pointer/main.swift" & tests=$!
 swiftc -O -target $target -o "$tmp/PointerGuard" "${core[@]}" "$mac/Pointer/Guard/main.swift" & guard=$!
 swiftc -O -target $target -o "$tmp/PointerTrial" "${core[@]}" "${live[@]}" "$mac/Pointer/Trial/main.swift" & trial=$!

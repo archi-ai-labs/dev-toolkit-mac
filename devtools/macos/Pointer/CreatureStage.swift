@@ -1,13 +1,15 @@
 import AppKit
 import QuartzCore
 
-/// Lets a Creature live on the screen: a clear window that no click can hit, over everything, on the screen with the pointer.
-/// Looks at the pointer, never moves it. Mouse events need no permission. The pictures are drawn once; after that a picture is
-/// only changed or moved: with the screen while the animal walks, a few times a second while it sits, not at all once it is gone.
+/// Lets the cat live on the screen: a clear window that no click can hit, over everything, on the screen with the pointer.
+/// Looks at the pointer, never moves it. Mouse events need no permission. A picture is drawn once;
+/// after that it is only shown or moved, with the screen while the cat walks. While the pointer rests nothing is drawn, only a look
+/// twice a second whether the Mac became busy, and not even that once the cat is gone.
 @MainActor final class CreatureStage: NSObject {
     private let server: SystemPointers
-    private var creature: Creature?, pictures: [CreatureArt.Key: CGImage] = [:], mark: CGImage?
+    private var creature: Creature?, pictures: [CreatureArt.Key: CGImage] = [:], mark: CGImage?, volume: VolumeWatch?
     private var window: NSPanel?, animal = CALayer(), link: CADisplayLink?, beat: Timer?, monitors: [Any] = []
+    private var scrolled = false, louder = false
     private var last: CFTimeInterval = 0, looked: CFTimeInterval = 0, seed: Int32?
     private var waiting = false, text = false, pretend: CFTimeInterval = 0
     private let beam: CGSize?, ball: CGSize?
@@ -22,16 +24,17 @@ import QuartzCore
         ball = server.read("com.apple.coregraphics.Wait")?.size
     }
 
-    func show(_ kind: Creature.Kind) {
+    func show() {
         hide()
-        open(kind)
+        open()
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged, .scrollWheel]
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] _ in self?.felt() }) { monitors.append(m) }
-        if let m = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] e in self?.felt(); return e }) { monitors.append(m) }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] e in self?.felt(e) }) { monitors.append(m) }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] e in self?.felt(e); return e }) { monitors.append(m) }
+        volume = VolumeWatch { [weak self] in MainActor.assumeIsolated { self?.louder = true; self?.felt() } }
     }
 
     func hide() {
-        monitors.forEach(NSEvent.removeMonitor); monitors = []
+        monitors.forEach(NSEvent.removeMonitor); monitors = []; volume?.stop(); volume = nil
         close(); creature = nil; pictures = [:]; mark = nil; turns = 0
     }
     private func close() { link?.invalidate(); link = nil; beat?.invalidate(); beat = nil; window?.orderOut(nil); window = nil }
@@ -46,7 +49,7 @@ import QuartzCore
     /// The pointer from the upper left corner of the screen, y down.
     private func place(on screen: NSScreen) -> SIMD2<Float> { let m = pointer; return SIMD2(Float(m.x - screen.frame.minX), Float(screen.frame.maxY - m.y)) }
 
-    private func open(_ kind: Creature.Kind) {
+    private func open() {
         close()
         guard let screen = screen() else { return }
         let w = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -56,20 +59,23 @@ import QuartzCore
         w.setAccessibilityElement(false)
         let view = NSView(frame: CGRect(origin: .zero, size: screen.frame.size)); view.wantsLayer = true; w.contentView = view
         let scale = screen.backingScaleFactor
-        pictures = CreatureArt.all(kind, scale: scale); mark = CreatureArt.mark(kind, scale: scale)
+        pictures = [:]; mark = CreatureArt.mark(scale: scale)
         animal = CALayer(); animal.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); animal.contentsScale = scale; animal.opacity = 0
         view.layer?.addSublayer(animal)
         w.setFrame(screen.frame, display: false); w.orderFrontRegardless()
         let link = view.displayLink(target: self, selector: #selector(turn)); link.isPaused = true
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60); link.add(to: .main, forMode: .common)
-        window = w; self.link = link; creature = Creature(kind, at: place(on: screen)); last = 0
+        window = w; self.link = link; creature = Creature(at: place(on: screen)); last = 0
         turn()
     }
 
     // MARK: Time
 
-    /// The hand did something. While the animal walks it looks by itself.
-    private func felt() { if link?.isPaused == true { turn() } }
+    /// The hand did something. While the cat walks it looks by itself.
+    private func felt(_ event: NSEvent? = nil) {
+        if event?.type == .scrollWheel { scrolled = true }
+        if link?.isPaused == true { turn() }
+    }
 
     private func lookAtPointer(_ now: CFTimeInterval) {
         guard now - looked > 0.2 else { return }
@@ -83,13 +89,14 @@ import QuartzCore
 
     @objc private func turn() {
         guard var c = creature, let window, let link, let screen = screen() else { return }
-        if screen.frame != window.frame { open(c.kind); return }
+        if screen.frame != window.frame { open(); return }
         let now = CACurrentMediaTime(), dt = last == 0 ? 1 / 60 : now - last, clicks = c.clicks
         last = now; turns += 1
         lookAtPointer(now)
-        let at = place(on: screen), w = Float(screen.frame.width), h = Float(screen.frame.height)
-        c.step(Float(dt), .init(at: at, pressed: NSEvent.pressedMouseButtons != 0, waiting: waiting || now < pretend, text: text,
-                                room: SIMD2(at.x < 75 ? 1 : at.x > w - 75 ? -1 : 0, at.y > h - 65 ? -1 : 1)))
+        let at = place(on: screen), w = Float(screen.frame.width)
+        c.step(Float(dt), .init(at: at, pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled, louder: louder, waiting: waiting || now < pretend, text: text,
+                                room: SIMD2(at.x < 75 ? 1 : at.x > w - 75 ? -1 : 0, at.y < 80 ? 1 : -1)))
+        scrolled = false; louder = false
         creature = c
         show(c, height: screen.frame.height, scale: screen.backingScaleFactor)
         if c.clicks != clicks { leaveMark(CGPoint(x: CGFloat(at.x), y: screen.frame.height - CGFloat(at.y))) }
@@ -103,13 +110,13 @@ import QuartzCore
     }
 
     private func show(_ c: Creature, height: CGFloat, scale: CGFloat) {
-        let picture = pictures[.init(pose: c.pose, frame: c.frame, blinks: c.blinks)]
+        let key = CreatureArt.Key(pose: c.pose, frame: c.frame, right: c.facesRight)
+        if pictures[key] == nil { pictures[key] = CreatureArt.picture(key, scale: scale) }
+        let picture = pictures[key]
         let spot = CGPoint(x: (CGFloat(c.body.x) * scale).rounded() / scale, y: ((height - CGFloat(c.body.y)) * scale).rounded() / scale)
-        let turned = c.facesRight || c.pose == .sleep ? CATransform3DIdentity : CATransform3DMakeScale(-1, 1, 1)   // letters are never mirrored
         CATransaction.begin(); CATransaction.setDisableActions(true)
         if (animal.contents as AnyObject?) !== picture { animal.contents = picture }
         if animal.position != spot { animal.position = spot }
-        if !CATransform3DEqualToTransform(animal.transform, turned) { animal.transform = turned }
         CATransaction.commit()
         if animal.opacity != c.strength { animal.opacity = c.strength }   // fades by itself
     }

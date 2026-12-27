@@ -1,23 +1,17 @@
 import AppKit
 import SwiftUI
 
-// "Dev Buddy Pointer Trial": tries a pointer with a living animal beside it before anything goes into Dev Buddy.
+// "Dev Buddy Pointer Trial": tries a pointer with a cat beside it before anything goes into Dev Buddy.
 // Off when it opens. Its own bundle id, folder and version; Dev Buddy is never touched.
-//   --check KIND DIR [SECONDS]   for measuring only: puts one look on for half a second or SECONDS, saves pictures
-//                                         of the window to DIR, gives back and quits
-
-extension Creature.Kind {
-    var title: String { self == .octopus ? "Bạch Tuộc" : "Mèo Mướp" }
-}
+//   --check DIR [SECONDS]   for measuring only: puts the cat on for half a second or SECONDS, saves pictures
+//                                    of the window to DIR, gives back and quits
 
 @MainActor final class Trial: ObservableObject {
     enum Mark { case plain, good, wait, bad }
-    @Published private(set) var look: Creature.Kind?
+    @Published private(set) var on = false
     @Published private(set) var line = "Đang tắt. Chuột là chuột gốc của máy."
     @Published private(set) var mark = Mark.plain
     @Published private(set) var usable = false
-    /// Whether the animal lives beside the pointer. Off: only the pointers in its colours.
-    @Published var follows = true { didSet { if let look { live(look) } } }
     private var stage: CreatureStage?
 
     private var keeper: PointerKeeper?, watch: PointerWatch?
@@ -47,18 +41,17 @@ extension Creature.Kind {
         }
     }
 
-    func put(_ next: Creature.Kind) {
+    func put() {
         guard let keeper, let watch else { return }
         guard watch.start() else { say("Phần canh trả chuột không chạy được nên không đổi gì.", .bad); return }
         do {
-            try keeper.apply(PointerArt.set(next))
-            look = next
-            live(next)
-            say("Đang bật \(next.title). macOS đã nhận đủ \(PointerRole.allCases.count) con trỏ, đọc lại đúng.", .good)
-        } catch { look = nil; stage?.hide(); say(words(error), .bad) }
+            try keeper.apply(PointerArt.set())
+            on = true
+            stage?.show()
+            say("Đang bật mèo. macOS đã nhận đủ \(PointerRole.allCases.count) con trỏ, đọc lại đúng.", .good)
+        } catch { on = false; stage?.hide(); say(words(error), .bad) }
     }
-    private func live(_ kind: Creature.Kind) { if follows { stage?.show(kind) } else { stage?.hide() } }
-    func tryWaiting() { stage?.pretendWaiting(5); for i in 0..<20 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.25) { [weak self] in if self?.look != nil { SystemPointers()?.show(4) } } } }
+    func tryWaiting() { stage?.pretendWaiting(5); for i in 0..<20 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.25) { [weak self] in if self?.on == true { SystemPointers()?.show(4) } } } }
     var turns: Int { stage?.turns ?? 0 }
 
     func giveBack(because: String? = nil) {
@@ -66,18 +59,18 @@ extension Creature.Kind {
         guard let keeper else { return }
         do {
             let back = try keeper.restore()
-            look = nil
+            on = false
             say(because ?? (back.isEmpty ? "Đang tắt. Chuột là chuột gốc của máy." : "Đã trả lại chuột gốc, đọc lại đúng như trước khi đổi."), because == nil ? .good : .wait)
         } catch { say(words(error), .bad) }
     }
 
     private func lookAgain(_ what: String) {
-        guard let keeper, let look else { return }
+        guard let keeper, on else { return }
         let state = keeper.state()
         note("\(what): \(state)")
         switch state {
         case .on: break
-        case .off: put(look)
+        case .off: put()
         case .changedElsewhere: giveBack(because: "Chuột vừa được đổi ở nơi khác (như Cài đặt hệ thống) nên bản thử đã tắt.")
         }
     }
@@ -102,25 +95,6 @@ extension Creature.Kind {
 }
 
 // MARK: Window
-
-struct LookCard: View {
-    let look: Creature.Kind, on: Bool, usable: Bool, choose: () -> Void
-    /// The animal as it sits by the pointer.
-    private var portrait: CGImage? { CreatureArt.picture(look, .rest, 0, scale: 4) }
-    var body: some View {
-        Button(action: choose) {
-            VStack(spacing: 4) {
-                Group { if let i = portrait { Image(decorative: i, scale: 1).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 130) } }
-                HStack(spacing: 5) { if on { Image(systemName: "checkmark.circle.fill") }; Text(look.title).fontWeight(.medium) }
-            }
-            .padding(10)
-            .background(Color.primary.opacity(on ? 0.1 : 0.04), in: .rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(on ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: on ? 2 : 1))
-            .contentShape(.rect(cornerRadius: 12))
-        }
-        .buttonStyle(.plain).disabled(!usable).accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
 
 struct TryArea: View {
     @State private var text = "Rê vào đây: con trỏ soạn chữ vẫn như cũ"
@@ -152,11 +126,16 @@ struct TrialView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) { ForEach(Creature.Kind.allCases, id: \.self) { l in LookCard(look: l, on: trial.look == l, usable: trial.usable) { trial.put(l) } } }
+            HStack(spacing: 14) {
+                ForEach([Creature.Pose.stand, .sit, .carry, .meow], id: \.self) { p in
+                    if let i = CreatureArt.picture(.init(pose: p, frame: 0, right: true), scale: 4) { Image(decorative: i, scale: 4).frame(maxWidth: .infinity) }
+                }
+            }
+            .padding(.vertical, 8).background(Color(red: 0.95, green: 0.82, blue: 0.66), in: .rect(cornerRadius: 12))
             HStack {
-                Toggle("Con vật đi theo chuột", isOn: $trial.follows).disabled(!trial.usable)
+                Toggle("Mèo đi theo chuột", isOn: Binding(get: { trial.on }, set: { $0 ? trial.put() : trial.giveBack() })).toggleStyle(.switch).disabled(!trial.usable)
                 Spacer()
-                Button("Thử lúc chờ") { trial.tryWaiting() }.controlSize(.large).disabled(trial.look == nil).help("Giả làm máy đang bận trong 5 giây")
+                Button("Thử lúc chờ") { trial.tryWaiting() }.controlSize(.large).disabled(!trial.on).help("Giả làm máy đang bận trong 5 giây")
                 Button("Trả lại chuột gốc") { trial.giveBack() }.keyboardShortcut(.cancelAction).controlSize(.large).disabled(!trial.usable)
                     .help("Phím Esc cũng được")
             }
@@ -164,7 +143,7 @@ struct TrialView: View {
                 .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
             Divider()
             TryArea()
-            Text("Bấm, giữ kéo, để yên 9 giây (ngủ) và 25 giây (ẩn đi) để xem con vật phản ứng. Trên ô chữ nó tự mờ.\nĐóng cửa sổ là chuột về như cũ. Nếu có gì lạ, đăng xuất rồi đăng nhập lại là máy tự về gốc.\nBản thử \(Bundle.main.infoDictionary?["TrialVersion"] as? String ?? "?")")
+            Text("Thử bấm, kéo một vật, cuộn, chỉnh âm lượng, rê thật nhanh. Để yên 9 giây mèo ngủ, 25 giây thì ẩn. Trên ô chữ mèo mờ đi.\nĐóng cửa sổ là chuột về như cũ. Nếu có gì lạ, đăng xuất rồi đăng nhập lại là máy tự về gốc.\nBản thử \(Bundle.main.infoDictionary?["TrialVersion"] as? String ?? "?")")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(20).frame(width: 520)
@@ -192,13 +171,13 @@ struct TrialView: View {
             source.resume(); signals.append(source)
         }
         let a = CommandLine.arguments
-        if a.count >= 4, a[1] == "--check", let look = Creature.Kind(rawValue: a[2]) { check(look, a[3], a.count > 4 ? Double(a[4]) ?? 0.5 : 0.5); return }
+        if a.count >= 3, a[1] == "--check" { check(a[2], a.count > 3 ? Double(a[3]) ?? 0.5 : 0.5); return }
         window.makeKeyAndOrderFront(nil); NSApp.activate()
     }
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
     func applicationWillTerminate(_: Notification) { trial.giveBack() }
 
-    private func check(_ look: Creature.Kind, _ folder: String, _ seconds: Double) {
+    private func check(_ folder: String, _ seconds: Double) {
         func shot(_ name: String) {
             guard let v = window.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
             v.layoutSubtreeIfNeeded(); v.cacheDisplay(in: v.bounds, to: r)
@@ -207,7 +186,7 @@ struct TrialView: View {
         }
         window.orderBack(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [self] in
-            shot("window-off"); trial.put(look); fflush(stdout)
+            shot("window-off"); trial.put(); fflush(stdout)
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in
                 shot("window-on"); print("turns", trial.turns); trial.giveBack()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { shot("window-back"); NSApp.terminate(nil) }

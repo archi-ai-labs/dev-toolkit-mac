@@ -63,7 +63,7 @@ final class PointerKeeper {
     var entries: [Entry] { load([Entry].self, journal) ?? [] }
 
     /// Our canvases have sizes that no pointer of macOS has, so our art is known even when every file is lost.
-    private func isOurs(_ image: PointerImage, _ role: PointerRole) -> Bool { image.size == PointerArt.canvas(role) }
+    private func isOurs(_ image: PointerImage, _ role: PointerRole) -> Bool { image.size == PointerArt.canvas(role) || PointerArt.formerCanvases.contains(image.size) }
 
     // MARK: Change
 
