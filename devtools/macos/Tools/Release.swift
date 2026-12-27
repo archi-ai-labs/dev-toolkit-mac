@@ -65,26 +65,24 @@ enum Release {
 
     /// One notification for each version. Never asks for the permission: without it, the menu and Settings show the version.
     private static func announce() {
-        guard let v = update, UserDefaults.standard.string(forKey: toldKey) != v else { return }
+        guard NoticeKind.update.on(), let v = update, UserDefaults.standard.string(forKey: toldKey) != v else { return }
         let center = UNUserNotificationCenter.current()
         center.getNotificationSettings { s in
             guard s.authorizationStatus == .authorized else { return }
             DispatchQueue.main.async {
                 guard UserDefaults.standard.string(forKey: toldKey) != v else { return }
                 UserDefaults.standard.set(v, forKey: toldKey)
-                center.setNotificationCategories([UNNotificationCategory(identifier: Notice.update, actions: [
-                    UNNotificationAction(identifier: Notice.updateNow, title: L("Update", "Cập nhật"), options: [.foreground]),
-                    UNNotificationAction(identifier: Notice.updateLater, title: L("Later", "Để sau")),
-                ], intentIdentifiers: [])])
                 let c = UNMutableNotificationContent()
                 c.title = L("Dev Buddy \(v) is out", "Đã có Dev Buddy \(v)")
                 let summary = UserDefaults.standard.dictionary(forKey: summaryKey)?[Lang.current.rawValue] as? String
                 c.body = summary ?? L("You have \(current).", "Máy này đang dùng \(current).")
-                c.categoryIdentifier = Notice.update
-                center.add(UNNotificationRequest(identifier: "update-\(v)", content: c, trigger: nil))
+                NoticeSend.send(.update, id: "update-\(v)", c)
             }
         }
     }
+
+    /// Notifications of this kind were switched on.
+    static func tell() { if timer != nil { announce() } }
 
     // MARK: Installing
 
