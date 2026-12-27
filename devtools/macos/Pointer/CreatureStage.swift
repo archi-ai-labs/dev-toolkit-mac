@@ -8,7 +8,7 @@ import QuartzCore
     private let server: SystemPointers, painter: CreaturePainter
     private var creature: Creature?, mark: CGImage?, calls: [CGImage?] = [], volume: VolumeWatch?
     private var window: NSPanel?, animal = CAMetalLayer(), bubble = CALayer(), snore = CALayer(), link: CADisplayLink?, monitors: [Any] = []
-    private var scrolled = false, louder = false
+    private var scrolled: Float = 0, louder = false
     private var last: CFTimeInterval = 0, looked: CFTimeInterval = 0, seed: Int32?
     private var waiting = false, text = false, pretend: CFTimeInterval = 0
     private let beam: CGSize?, ball: CGSize?
@@ -16,6 +16,8 @@ import QuartzCore
     private(set) var turns = 0
     /// For measuring: another place than the pointer's.
     var pretendPointer: (() -> CGPoint)?
+    /// And other fingers: whether they press, and how far they scroll.
+    var pretendHand: (() -> (pressed: Bool, scrolled: Float))?
 
     init(server: SystemPointers, painter: CreaturePainter) {
         self.server = server; self.painter = painter
@@ -77,7 +79,10 @@ import QuartzCore
 
     /// The hand did something. As long as the cat is alive it looks by itself.
     private func felt(_ event: NSEvent? = nil) {
-        if event?.type == .scrollWheel { scrolled = true }
+        if let event, event.type == .scrollWheel {
+            let x = event.scrollingDeltaX, y = event.scrollingDeltaY
+            scrolled += Float(abs(y) >= abs(x) ? y : x) * (event.hasPreciseScrollingDeltas ? 1 : 10)   // a wheel counts lines
+        }
         if link?.isPaused == true { last = 0; link?.isPaused = false }
     }
 
@@ -98,8 +103,9 @@ import QuartzCore
         last = now; turns += 1
         lookAtPointer(now)
         let at = place(on: screen)
-        c.step(Float(dt), .init(at: at, pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled, louder: louder, waiting: waiting || now < pretend, text: text))
-        scrolled = false; louder = false
+        let hand = pretendHand?() ?? (NSEvent.pressedMouseButtons != 0, scrolled)
+        c.step(Float(dt), .init(at: at, pressed: hand.pressed, scrolled: hand.scrolled, louder: louder, waiting: waiting || now < pretend, text: text))
+        scrolled = 0; louder = false
         creature = c
         let shape = c.shape(), scale = screen.backingScaleFactor
         func whole(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
@@ -117,14 +123,14 @@ import QuartzCore
         if pace > 0 { link.preferredFrameRateRange = pace > 60 ? CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) : CAFrameRateRange(minimum: pace * 0.8, maximum: pace * 1.2, preferred: pace) }
     }
 
-    /// Grows and fades by itself, then is taken away.
+    /// Pops up, stays for a moment and fades by itself, then is taken away.
     private func leaveMark(_ spot: CGPoint) {
         guard let mark, let root = window?.contentView?.layer else { return }
         let l = CALayer(); l.bounds = CGRect(x: 0, y: 0, width: CreatureArt.side, height: CreatureArt.side); l.contentsScale = animal.contentsScale; l.contents = mark; l.position = spot; l.opacity = 0
-        root.insertSublayer(l, below: animal)
-        let grow = CABasicAnimation(keyPath: "transform.scale"); grow.fromValue = 0.45; grow.toValue = 1.1
-        let fade = CABasicAnimation(keyPath: "opacity"); fade.fromValue = 1; fade.toValue = 0
-        let both = CAAnimationGroup(); both.animations = [grow, fade]; both.duration = 0.55; both.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        root.addSublayer(l)   // over the cat, so it is seen in any case
+        let grow = CAKeyframeAnimation(keyPath: "transform.scale"); grow.values = [0.4, 1.15, 1, 1.06]; grow.keyTimes = [0, 0.25, 0.42, 1]
+        let fade = CAKeyframeAnimation(keyPath: "opacity"); fade.values = [1, 1, 0]; fade.keyTimes = [0, 0.6, 1]
+        let both = CAAnimationGroup(); both.animations = [grow, fade]; both.duration = 0.7
         CATransaction.begin(); CATransaction.setCompletionBlock { l.removeFromSuperlayer() }; l.add(both, forKey: "mark"); CATransaction.commit()
     }
 }

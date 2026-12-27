@@ -10,11 +10,14 @@ enum CreatureArt {
     /// Beside the cat while it calls, small and without the mark at first, and while it sleeps.
     static func bubble(loud: Bool, scale: CGFloat) -> CGImage? { draw(scale) { bubble($0, loud) } }
     static func snore(scale: CGFloat) -> CGImage? { draw(scale) { snore($0) } }
-    /// What a click leaves for a moment: the print of a paw.
+    /// What a click leaves for a moment: the print of a paw, wide enough to be seen round the pointer, and rays about it.
     static func mark(scale: CGFloat) -> CGImage? {
         draw(scale) { pen in
-            var pads = [oval(0, 4, 6, 4.8)]
-            for (x, y) in [(-7.6, -1.6), (-2.8, -5.6), (2.8, -5.6), (7.6, -1.6)] as [(CGFloat, CGFloat)] { pads.append(oval(x, y, 2.1, 2.7)) }
+            for (ink, w) in [(white, 6), (orange, 3)] as [(Int, CGFloat)] { for i in 0..<8 {
+                let a = (CGFloat(i) + 0.5) * .pi / 4; stroke(pen, ink, w, [at(cos(a) * 20.5, sin(a) * 20.5), at(cos(a) * 25, sin(a) * 25)])
+            } }
+            var pads = [oval(0, 5.4, 8.4, 6.6)]
+            for (x, y) in [(-11, -2.2), (-4.2, -8.4), (4.2, -8.4), (11, -2.2)] as [(CGFloat, CGFloat)] { pads.append(oval(x, y, 3, 3.9)) }
             sticker(pen, pads, edge: 1.8)
         }
     }

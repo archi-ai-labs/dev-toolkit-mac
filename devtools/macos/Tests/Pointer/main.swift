@@ -150,7 +150,7 @@ do {
         for pressed in [false, true] {
             var c = Creature(at: path(0)), before = c.shape(), look = c.head
             for i in 1...240 {
-                c.step(1 / 120, .init(at: path(Float(i) / 120), pressed: pressed, scrolled: i == 100, louder: i == 150))
+                c.step(1 / 120, .init(at: path(Float(i) / 120), pressed: pressed, scrolled: i > 90 && i < 130 ? (i < 110 ? -20 : 20) : 0, louder: i == 150))
                 let now = c.shape()
                 for (n, (a, b)) in zip(before.bones, now.bones).enumerated() { if simd_length(a.a - b.a) > worst { worst = simd_length(a.a - b.a); where_ = "bone \(n), picture \(i), pressed \(pressed)" }; for j in [b.a, b.b] { edge = min(edge, j.x - j.w, j.y - j.w, Float(Creature.side) - j.x - j.w, Float(Creature.side) - j.y - j.w) } }
                 turned = max(turned, abs(c.head - look)); look = c.head; before = now
@@ -167,8 +167,13 @@ do {
     run(&c, 0.5) { _ in .init(at: .zero) }; check(c.doing == .rest, "and is done with it soon")
     run(&c, 0.5) { t in .init(at: SIMD2(t * 200, 0), pressed: true) }; check(c.doing == .carry && c.clicks == clicks + 2 && simd_distance(c.body, SIMD2(100, 0)) < 50, "holds what is dragged")
     run(&c, 1) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .rest, "and lets go of it")
-    c.step(1 / 60, .init(at: SIMD2(100, 0), scrolled: true)); check(c.doing == .climb, "climbs while scrolling")
-    run(&c, 0.7) { _ in .init(at: SIMD2(100, 0)) }; c.step(1 / 60, .init(at: SIMD2(100, 0), louder: true)); run(&c, 0.4) { _ in .init(at: SIMD2(100, 0)) }
+let before = c.body
+    run(&c, 0.6) { _ in .init(at: SIMD2(100, 0), scrolled: -12) }
+    check(c.doing == .roll && c.pace == 120 && c.body.y > before.y + 15, "rolls down beside the pointer while the hand scrolls down")
+    run(&c, 1.6) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .rest && c.pace == 20 && simd_distance(c.body, before) < 12, "stands up again and comes back")
+    run(&c, 0.6) { _ in .init(at: SIMD2(100, 0), scrolled: 12) }; check(c.body.y < before.y - 15, "and up when it scrolls up")
+    run(&c, 1.6) { _ in .init(at: SIMD2(100, 0)) }
+    c.step(1 / 60, .init(at: SIMD2(100, 0), louder: true)); run(&c, 0.4) { _ in .init(at: SIMD2(100, 0)) }
     check(c.doing == .call && c.call > 0.9 && c.shape().spots.count == 3, "says meow when the volume changes, with its mouth open")
     run(&c, 1.3) { _ in .init(at: SIMD2(100, 0)) }; check(c.doing == .rest && c.call == 0, "only for a moment")
     run(&c, 1) { _ in .init(at: SIMD2(100, 0), waiting: true) }; check(c.doing == .wait && c.idle == 0, "waits while the Mac is busy")
