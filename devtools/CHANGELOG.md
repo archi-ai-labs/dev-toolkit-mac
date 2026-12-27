@@ -76,6 +76,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Terminal: folders of commands fold**, in the drawer and in the Station, and so do the Station's sections (groups, recent,
+  servers). A folded one says how many are in it, it stays folded after a restart, and a search still finds what is inside.
 - **A notification opens what it is about, and the Terminal stays where it was.** With a Terminal window open, a click on any
   notification brought that window forward. Now a health alert opens Health at that alert, a waiting Claude session opens the
   session (or the list of sessions), a shared link opens Ports, and an update opens About. When the panel is closed, the

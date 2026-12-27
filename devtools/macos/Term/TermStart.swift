@@ -88,9 +88,23 @@ final class TermStart: NSView, NSTextFieldDelegate {
             h.spacing = 8
             lines.append((h, nil)); list.addSubview(h)
         }
+        /// A section that folds. False: it is folded, and its lines stay out.
+        func fold(_ s: String, _ icon: String, _ name: String, _ n: Int) -> Bool {
+            let key = "station/" + name, open = TermFolds.saved().isOpen(key, searching: !words.isEmpty)
+            guard words.isEmpty else { head(s, icon); return true }
+            let h = TermFoldHead(s, icon: icon, key: key, count: n, open: open, look) { [weak self] in
+                guard let self else { return }
+                var f = TermFolds.saved(); f.turn(key); f.save()
+                TermFoldHead.fold(in: self.list) { self.fill(); self.layoutSubtreeIfNeeded() }
+            }
+            h.identifier = .init("head " + key)
+            lines.append((h, nil)); list.addSubview(h)
+            return open
+        }
         func row(_ goal: Goal, _ title: String, _ detail: String, _ icon: String, tools: [(String, String, () -> Void)] = []) {
             let r = TermStartRow(title, detail: detail, icon: icon, tools: tools, look)
             r.goal = goal
+            switch goal { case .place(let k): r.identifier = .init("place " + k.id); case .group(let g, _): r.identifier = .init("group " + g.id); case .key(let k): r.identifier = .init("key " + k) }
             r.onPress = { [weak self, weak r] flags in
                 guard let self, let r else { return }
                 if flags.contains(.command), case .place(let k) = goal { self.pick(k) } else { self.at = self.rows.firstIndex { $0 === r } ?? 0; self.open(goal) }
@@ -131,16 +145,15 @@ final class TermStart: NSView, NSTextFieldDelegate {
         let known = Set(places.map(\.id) + ["local"])
         let some = groups.filter { fits($0.name) }
         if !some.isEmpty {
-            head(L("Groups", "Nhóm đã lưu"), "square.grid.2x2")
-            for g in some {
+            if fold(L("Groups", "Nhóm đã lưu"), "square.grid.2x2", "groups", some.count) { for g in some {
                 let n = g.places.filter(known.contains).count
                 row(.group(g, n), g.name, L(n == 1 ? "1 screen" : "\(n) screens", "\(n) màn"), "square.grid.2x2", tools: [("trash", L("Remove this group", "Xoá nhóm này"), { [weak self] in self?.onRemoveGroup(g) })])
-            }
+            } }
         }
         let found = places.filter { fits($0.server ?? "") }, latest = recent.compactMap { id in found.first { $0.id == id } }.prefix(5)
-        if !latest.isEmpty { head(L("Recent", "Gần đây"), "clock"); latest.forEach(place) }
+        if !latest.isEmpty, fold(L("Recent", "Gần đây"), "clock", "recent", latest.count) { latest.forEach(place) }
         let rest = found.filter { k in !latest.contains(k) }
-        if !rest.isEmpty { head(latest.isEmpty ? L("Servers", "Server") : L("Other servers", "Server khác"), "server.rack"); rest.forEach(place) }
+        if !rest.isEmpty, fold(latest.isEmpty ? L("Servers", "Server") : L("Other servers", "Server khác"), "server.rack", "servers", rest.count) { rest.forEach(place) }
     }
     private static func reveal(_ key: String) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: (key as NSString).expandingTildeInPath)]) }
     private func mark() {
@@ -214,7 +227,7 @@ final class TermStart: NSView, NSTextFieldDelegate {
         deck.frame = NSRect(x: x, y: top + 48, width: w, height: max(0, bounds.height - top - 48 - low))
         var y: CGFloat = 0
         for l in lines {
-            if let h = l.head { h.frame = NSRect(origin: NSPoint(x: 14, y: y + 16), size: h.fittingSize); y += 40 }
+            if let h = l.head as? TermFoldHead { h.frame = NSRect(x: 8, y: y + 8, width: w, height: TermFoldHead.height); y += 40 } else if let h = l.head { h.frame = NSRect(origin: NSPoint(x: 14, y: y + 16), size: h.fittingSize); y += 40 }
             if let r = l.row { r.frame = NSRect(x: 8, y: y, width: w, height: 38); y += 40 }
         }
         list.frame = NSRect(x: 0, y: 0, width: w + 16, height: y + 4)

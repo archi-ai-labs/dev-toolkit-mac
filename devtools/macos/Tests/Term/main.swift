@@ -381,6 +381,25 @@ do {
     check(TermCommand(text: " docker logs -f  ").tidied.text == "docker logs -f " && TermCommand(text: "   ").tidied.text.isEmpty, "one space at the end stays")
 }
 
+// Groups fold, stay so, and what is searched for is never hidden in one.
+do {
+    let d = UserDefaults(suiteName: "term-tests-\(getpid())")!
+    defer { d.removePersistentDomain(forName: "term-tests-\(getpid())") }
+    var f = TermFolds.saved(d)
+    check(f.isOpen("commands/Docker") && f.isOpen("station/recent"), "open at first")
+    f.turn("commands/Docker"); f.save(d)
+    let again = TermFolds.saved(d)
+    check(again == f && !again.isOpen("commands/Docker") && again.isOpen("commands/docker") && again.isOpen("station/Docker"), "folded after a relaunch, that one only")
+    check(again.isOpen("commands/Docker", searching: true), "open while searching")
+    f.turn("commands/Docker"); f.save(d)
+    check(TermFolds.saved(d).isOpen("commands/Docker") && f.shut.isEmpty, "and open again")
+    for i in 0..<(TermFolds.most + 20) { f.turn("commands/\(i)") }
+    f.save(d)
+    check(TermFolds.saved(d).shut.count == TermFolds.most && !f.isOpen("commands/\(TermFolds.most + 19)") && f.isOpen("commands/0"), "no more than so many are remembered")
+    d.set(7, forKey: "terminalFolded")
+    check(TermFolds.saved(d).shut.isEmpty, "something else in its place")
+}
+
 // What a click on a notification opens.
 do {
     func t(_ id: String, _ category: String = "", _ session: String? = nil, _ action: String? = nil) -> Notice.Target? { Notice.target(id: id, category: category, session: session, action: action) }
