@@ -3,8 +3,7 @@
  * (devtools/macos/Agent). One request per connection over a Unix socket in the app's support folder.
  *
  * Who may use it: a program on this Mac that sends the key from that folder. A request that came through a
- * tunnel is refused whatever it sends (`server.js` refuses it for all of /mcp): the Host rule alone does not stop it, because `cloudflared` is told to
- * rewrite the Host header to localhost (devtools/macos/Tools/Tunnel.swift).
+ * tunnel never gets here, whatever it sends: src/origin.js refuses it for the whole port.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -16,14 +15,8 @@ export const MOST_ANSWER = 1024 * 1024;
 
 export const supportDir = () => path.join(os.homedir(), 'Library', 'Application Support', 'Dev Tools');
 
-/** Headers only a proxy or a tunnel adds. A program calling this Mac directly sends none of them. */
-export function cameThroughProxy(headers) {
-  return Object.keys(headers).some((name) => /^(cf-|x-forwarded-|cdn-loop$|forwarded$|via$|x-real-ip$)/i.test(name));
-}
-
-/** "ok", "proxy" or "nokey". */
+/** "ok" or "nokey". */
 export function access(req, dir = supportDir()) {
-  if (cameThroughProxy(req.headers)) return 'proxy';
   let key;
   try {
     key = fs.readFileSync(path.join(dir, 'agent.key'), 'utf8').trim();

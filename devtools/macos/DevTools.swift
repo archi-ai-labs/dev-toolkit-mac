@@ -588,6 +588,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         }
         if !AppControl.isTestCopy { Tunnel.stopLeftover(); quitOnTerm() }
         Tunnel.shared.onOpen = { [weak self] in self?.sharedLinkOpened($0) }
+        Tunnel.shared.ownPort = { AppSettings.gatewayPort }
         if !AppControl.isTestCopy { buddy.apply() }   // off unless switched on in Settings › Experimental
         AppSettings.watch { [weak self] stored in self?.applyLive(stored) }
         Release.onChange = { [weak self] in self?.web.evaluateJavaScript("window.appLoad && appLoad()") }

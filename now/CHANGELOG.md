@@ -13,7 +13,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - **MCP: seven tools for the Dev Buddy app** (goals and habits, health, ports, AI usage, news, follows, characters), for callers
   with the app's key. The app itself makes every change.
-- MCP: a request that came through a proxy or a tunnel is refused, the configuration tools included.
+- The whole port (dashboard, API, AI port, MCP) refuses a request that came through a proxy or a tunnel.
 - **AI port: the official Anthropic SDK works through it.** `/v1/messages` (streaming or not) and
   `/v1/messages/count_tokens` pass through unchanged but for the key and the model name. Errors of the port itself come
   in Anthropic's shape there.

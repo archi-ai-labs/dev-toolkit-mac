@@ -109,7 +109,7 @@ test('a request through a proxy or tunnel gets no tool at all, with or without t
     ['tools/call', { name: 'habits', arguments: {} }],
   ];
   try {
-    for (const extra of [{ 'cf-connecting-ip': '203.0.113.9' }, { 'x-forwarded-for': '203.0.113.9' }, { 'cf-ray': 'abc' }, { 'cdn-loop': 'cloudflare' }]) {
+    for (const extra of ['cf-connecting-ip', 'cf-ray', 'cdn-loop', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'via', 'x-real-ip'].map((name) => ({ [name]: 'x' }))) {
       for (const headers of [extra, { ...bearer, ...extra }]) {
         for (const [method, params] of calls) {
           const res = await send(headers, method, params);
