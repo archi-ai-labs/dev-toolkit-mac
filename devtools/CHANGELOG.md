@@ -11,6 +11,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **AI agents on this Mac can work with Dev Buddy**, over the MCP server that was already on port 4400: read and change goals,
+  habits, what you follow and the character library; read this Mac's health, open ports, AI usage and the news. Each change
+  shows at once, with the name the agent gives itself and an Undo. An agent needs the key in the app's support folder. The
+  Vault, keys, the clipboard, chats, the Terminal, settings and deleting for good are not offered.
 - **Talk back and forth with the buddy** (experimental, as the buddy is): the sound wave beside the chat's microphone. You
   speak, it answers aloud and listens again. Each sentence is sent by itself, to a model on this Mac when there is one, and it
   says so before the first time. Speak over it to stop it. Approvals still need their button. The microphone button works as

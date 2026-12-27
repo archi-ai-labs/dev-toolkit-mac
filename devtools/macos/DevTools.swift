@@ -411,6 +411,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         AppSettings.seedDefaults()
         if !AppControl.isTestCopy { AISpend.shared.begin() }   // counting starts today, not with the first question
         buildMainMenu()
+        if !AppControl.isTestCopy {
+            AgentApp.start()   // agents on this Mac, through the NOW server (Agent/AgentCore.swift)
+            if let core = AgentApp.core { AgentHost.connect(core) { [weak self] in self?.buddy.outside } }
+            AgentApp.core?.onChange = { [weak self] area in self?.agentChanged(area) }
+        }
         if !NowClient.inTemporaryPlace { HealthCLI.followApp() }   // after the rename to Dev Buddy.app, or any move
 
         // Replace navigator.clipboard with a native bridge (file:// pages have limited clipboard access in WebKit).
@@ -604,7 +609,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         s.resume(); termSource = s
     }
 
-    func applicationWillTerminate(_ n: Notification) { TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush() }
+    func applicationWillTerminate(_ n: Notification) { TermWindow.hangUp(); buddy.stop(); clipController.stop(); Tunnel.shared.stop(); UsageLog.shared.flush(); AgentApp.stop() }
 
     // MARK: Language
 
@@ -1059,7 +1064,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         } else { dress(vc) }
         if let v = nowWeb { place(v, header: Self.heroHeight); v.reload() }   // it reads the scripts above as it loads
         habitTab.look = layout.dress(.habits)
-        if let v = habitTab.web { place(v); v.reload() }
+        if let v = habitTab.web { place(v); habitTab.fit(v.frame); v.reload() }
     }
 
     /// A view laid over the content area: its frame, and the sheet's round corners where the window has none of its own.
@@ -1088,7 +1093,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard let box = popover.contentViewController?.view else { return false }
         if habitTab.web == nil { habitTab.look = layout.dress(.habits) }
         guard habitTab.open(in: box, frame: layout.frame(in: box.bounds), above: web) else { return false }
-        if let v = habitTab.web { place(v) }
+        if let v = habitTab.web { place(v); habitTab.fit(v.frame) }
         return true
     }
 
@@ -1871,6 +1876,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     }
     func switchTab(_ t: String) { if loaded { web.evaluateJavaScript("setTab('\(t)')") } else { pendingTab = t } }
     /// Now, or as soon as the page is loaded.
+    /// An agent, or an undo of one, changed something: the screens that show it read again.
+    private func agentChanged(_ area: AgentLog.Area) {
+        guard loaded else { return }
+        switch area {
+        case .habits: web.evaluateJavaScript("window.ntLoad && ntLoad()")
+        case .characters: web.evaluateJavaScript("window.appLoad && appLoad()")
+        case .follows: break   // the buddy's own list reads what BuddyOutside tells it
+        }
+    }
+
     func runInPage(_ js: String) { if loaded { web.evaluateJavaScript(js) } else { pendingJS = js } }
 
     /// Fills a page tool with a value (window.openFromApp in index.html). The value goes in as a JSON string literal.

@@ -395,6 +395,7 @@ struct BriefView: View {
                     if m.follows.count < Follow.most { Quiet(L("Add", "Thêm"), icon: "plus") { m.go(.add) }.padding(.top, 8) }
                 }
             }
+            AgentFollowChanges().padding(.horizontal, -16)
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }

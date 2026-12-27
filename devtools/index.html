@@ -325,6 +325,13 @@ body[data-tab=cast] #cast{display:block}
 .cast-acts{display:flex;align-items:center;gap:6px;margin-top:auto}
 .cast-acts .n{margin-right:auto;padding-left:6px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .cast-none{grid-column:1/-1;padding:40px 16px;text-align:center;color:var(--mute)}
+/* What agents changed here, small under the list (devtools/macos/Agent). */
+#castAgents{margin-top:16px;font-size:12px;color:var(--mute)}
+#castAgents summary{cursor:pointer;min-height:28px;line-height:28px}
+#castAgents ul{list-style:none;margin:0;padding:0}
+#castAgents li{display:flex;align-items:center;gap:12px;padding:6px 0;border-top:1px solid var(--rule)}
+#castAgents li>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#castAgents li b{display:block;font-weight:500;color:var(--ink)}
 .cast-none p{margin:0 0 12px}
 #castUndo{position:sticky;bottom:12px;width:fit-content;margin:12px auto 0;padding:8px 8px 8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--card-shadow)}
 /* ---------- Vault: names from the keychain, values never reach the page ---------- */
@@ -2707,6 +2714,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
   <input class="inp" id="castQ" type="search" placeholder="Search by name, job or prompt" aria-label="Search the characters" autocomplete="off" spellcheck="false" hidden>
   <ul class="cast-grid" id="castList" aria-label="Character library" data-no-tr></ul>
   <p id="castUndo" role="status" data-no-tr hidden></p>
+  <details id="castAgents" data-no-tr hidden><summary></summary><ul></ul><p role="status" hidden></p></details>
 </main>
 <main id="clipset" class="view page">
   <section class="hero pg" id="h-clipset"><div class="hero-top"></div><h1><b>Clipboard settings</b> · <span data-hl></span></h1><span class="hero-big" data-big></span><div class="hero-sub"><span data-sub></span></div></section>
@@ -10709,7 +10717,17 @@ function castPaint() {
     || (q ? `<li class="cast-none"><p>${esc(L('No matches.', 'Không nhân vật nào khớp.'))}</p><button type="button" class="btn sm" data-cast="reset">${esc(L('Show all', 'Xem tất cả'))}</button></li>`
       : `<li class="cast-none"><p>${esc(L('No characters yet. Keep who an AI should be, how it talks and what it does, then copy it when you need it.', 'Kho đang trống. Cất lại một AI nên là ai, nói năng thế nào, làm việc gì, rồi chép ra khi cần.'))}</p></li>`);
   if (held) ($(`#castList [data-id="${CSS.escape(held.id)}"] [data-cast="${held.act}"]`) || $('#castAdd')).focus();
+  castAgentsPaint();
 }
+function castAgentsPaint() {
+  const box = $('#castAgents'), log = appState?.castAgents, n = log?.items.length || 0;
+  box.hidden = !n;
+  if (!n) return;
+  box.querySelector('summary').textContent = L(`${n} ${plural(n, 'change')} by agents`, `Agent đã đổi ${n} chỗ`);
+  box.querySelector('ul').innerHTML = log.items.map(e => `<li><div><b>${esc(e.words)}</b>${esc(e.who)}</div><button type="button" class="btn sm" data-agent="${esc(e.id)}">${esc(L('Undo', 'Hoàn tác'))}</button></li>`).join('');
+  const why = box.querySelector('p'); why.textContent = log.problem; why.hidden = !log.problem;
+}
+$('#castAgents').onclick = e => { const b = e.target.closest('[data-agent]'); if (b) appSend({ agentUndo: b.dataset.agent }) };
 $('#castQ').oninput = castPaint;
 const castPlain = p => ({ id: p.id, name: p.name, personality: p.personality, job: p.job, prompt: p.prompt });
 function castUndo(text, back) {

@@ -221,7 +221,7 @@ enum AppControl {
                 if let p = serverProblem { about["problem"] = p }
                 done(about.merging(["accessibility": accessibility, "notifications": notifications, "login": login, "missing": missing,
                       "notifyWaiting": waiting, "notifyHealth": notifyHealth, "server": !probeMissing && serverOn, "port": AppSettings.gatewayPort,
-                      "cast": SavedCharacter.page, "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && Permissions.granted(.screen),
+                      "cast": SavedCharacter.page, "castAgents": MainActor.assumeIsolated { AgentApp.changes(.characters) }, "buddy": BuddySettings.on, "buddyAgent": BuddySettings.agent, "buddyPicks": "\(BuddySettings.look.character) \(BuddySettings.look.tint) \(BuddySettings.provider)", "buddyExtras": BuddyCatalog.extras(), "screen": !probeMissing && Permissions.granted(.screen),
                       "healthReadings": FileManager.default.fileExists(atPath: HealthCLI.agentURL.path),
                       "perms": Permissions.page(), "lockedKeys": Permissions.lockedKeys.count]) { $1 })
         }
@@ -325,6 +325,7 @@ final class AppControlBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         if SavedCharacter.take(body) { return reply() }
+        if let id = body["agentUndo"] as? String { AgentApp.undo(id); return reply() }
         if let on = body["buddy"] as? Bool { onBuddy(on); return reply() }
         if let on = body["buddyAgent"] as? Bool { onBuddyAgent(on); return reply() }
         if let on = body["buddyInfo"] as? Bool { onBuddyInfo(on); return reply() }

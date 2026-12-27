@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import WebKit
 
 // The Habits tab: the habit screens (Habits/ui, built by `npm run build:devbuddy` in nep/) in a web view laid over the
@@ -113,6 +114,39 @@ final class HabitTab: NSObject, WKNavigationDelegate {
     var onAsk: (String) -> Bool = { _ in false }
     private var gen = 0
     private var shown = false
+    /// What agents changed here, in a strip under the page (Agent/AgentChangesView.swift).
+    private lazy var changes: AgentChangesModel = {
+        let m = AgentChangesModel(area: .habits, core: { AgentApp.core })
+        m.resized = { [weak self] in self?.fit() }
+        return m
+    }()
+    private lazy var strip = NSHostingView(rootView: AgentChangesView(m: changes))
+    /// The room the page and the strip share.
+    private var room = NSRect.zero
+
+    /// Lays the strip under the page. Called after the page is placed; with `frame`, the room is that one from now on.
+    func fit(_ frame: NSRect? = nil) {
+        guard let v = web, let box = v.superview else { return }
+        if let frame { room = frame }
+        let h = min(changes.height, room.height / 2)
+        guard h > 0, !v.isHidden else {
+            strip.removeFromSuperview()
+            v.frame = room
+            return
+        }
+        var page = room, under = room
+        under.size.height = h
+        page.size.height -= h
+        if box.isFlipped { under.origin.y = room.maxY - h } else { page.origin.y += h }
+        v.frame = page
+        strip.frame = under
+        strip.autoresizingMask = box.isFlipped ? [.width, .minYMargin] : [.width, .maxYMargin]
+        strip.wantsLayer = true
+        strip.layer?.cornerRadius = v.layer?.cornerRadius ?? 0
+        strip.layer?.maskedCorners = v.layer?.maskedCorners ?? []
+        strip.layer?.masksToBounds = (v.layer?.cornerRadius ?? 0) > 0
+        if strip.superview !== box { box.addSubview(strip, positioned: .above, relativeTo: v) }
+    }
 
     override init() {
         super.init()
@@ -125,8 +159,9 @@ final class HabitTab: NSObject, WKNavigationDelegate {
         gen += 1
         let v = web ?? make()
         if v.superview !== box { v.removeFromSuperview(); box.addSubview(v, positioned: .above, relativeTo: above) }
-        v.frame = frame
         v.isHidden = false
+        changes.read()
+        fit(frame)
         if v.url == nil || v.url?.scheme != HabitSchemeHandler.scheme { v.load(URLRequest(url: HabitSchemeHandler.start)) }
         shown = true
         return true
@@ -136,6 +171,7 @@ final class HabitTab: NSObject, WKNavigationDelegate {
         guard let v = web else { return }
         shown = false
         v.isHidden = true
+        strip.removeFromSuperview()
         let g = gen
         // Kept for a moment so switching back is quick; then the page and its memory go.
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
