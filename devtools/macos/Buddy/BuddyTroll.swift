@@ -6,12 +6,12 @@ import simd
 /// chin, a ringed tail, and leather armour edged with bronze (see Buddy3D.swift).
 final class SolidTroll: Buddy3D {
     private static let light = 0x7F99DC, skin = 0x6780C6, dark = 0x3D4F90
-    private static let middle = V(0, 35, 0)
+    private static let middle = V(0, 35, 0), strand = CGRect(x: 88, y: 95, width: 24, height: 34)
 
-    private let back = SCNMaterial(), hide = SCNMaterial(), brow = SCNMaterial(), lobe = SCNMaterial(), whisker = SCNMaterial(), hand = SCNMaterial()
+    private let back = SCNMaterial(), hide = SCNMaterial(), brow = SCNMaterial(), lobe = SCNMaterial(), shade = SCNMaterial(), feeler = SCNMaterial(), hand = SCNMaterial()
     private let hoof = SCNMaterial(), claw = SCNMaterial(), hollow = SCNMaterial(), bronze = SCNMaterial(), gold = SCNMaterial(), leather = SCNMaterial(), cloth = SCNMaterial()
     private let plates = [SCNNode(), SCNNode()], strands = [SCNNode(), SCNNode()], brows = [SCNNode(), SCNNode()], tail = SCNNode(), apron = SCNNode(), specs = SCNNode()
-    private let ears = [SCNNode(), SCNNode()], fingers = [SCNNode(), SCNNode()], thumbs = [SCNNode(), SCNNode()]
+    private let ears = [SCNNode(), SCNNode()], fingers = [SCNNode(), SCNNode()], thumbs = [SCNNode(), SCNNode()], pointers = [SCNNode(), SCNNode()]
     /// The flame it plays with: the whole of it, its tongues, its sparks, the light around it, and their colours from the outside in.
     private let fire = SCNNode(), tongues = (0..<4).map { _ in SCNNode() }, sparks = (0..<4).map { _ in SCNNode() }, glow = SCNNode()
     private let blaze = [SCNMaterial(), SCNMaterial(), SCNMaterial(), SCNMaterial()]
@@ -34,13 +34,13 @@ final class SolidTroll: Buddy3D {
         }
     }
     /// Round along a line, as thick as `radius` says (0...1 along it); `flat` presses it in depth.
-    private static func cord(_ line: [V], _ material: SCNMaterial, around: Int = 12, flat: Float = 1, pointed: Bool = false, _ radius: @escaping (Float) -> Float) -> SCNNode {
+    private static func cord(_ line: [V], _ material: SCNMaterial, around: Int = 12, flat: Float = 1, pointed: Bool = false, canvas: CGRect? = nil, _ radius: @escaping (Float) -> Float) -> SCNNode {
         let n = line.count - 1
         func way(_ i: Int) -> V { simd_normalize(line[min(n, i + 1)] - line[max(0, i - 1)]) }
         var side = simd_normalize(simd_cross(way(0), abs(way(0).z) > 0.9 ? V(0, 1, 0) : V(0, 0, 1))), frame: [(V, V)] = []
         for i in 0...n { let w = way(i); side = simd_normalize(side - w * simd_dot(side, w)); frame.append((side, simd_cross(side, w))) }
         func near(_ u: Float) -> Float { pointed ? 1 - pow(1 - u, 2.2) : u }
-        return surface(n, around, material, centre: { u in let t = near(u) * Float(n), i = min(n - 1, Int(t)); return mix(line[i], line[i + 1], t - Float(i)) }) { u, v in
+        return surface(n, around, material, canvas: canvas, centre: { u in let t = near(u) * Float(n), i = min(n - 1, Int(t)); return mix(line[i], line[i + 1], t - Float(i)) }) { u, v in
             let t = near(u) * Float(n), i = min(n - 1, Int(t)), k = t - Float(i), a = v * 2 * .pi, r = radius(near(u))
             return mix(line[i], line[i + 1], k) + (mix(frame[i].0, frame[i + 1].0, k) * cos(a) + mix(frame[i].1, frame[i + 1].1, k) * sin(a) * flat) * r
         }
@@ -101,8 +101,8 @@ final class SolidTroll: Buddy3D {
     }
 
     override func build() {
-        for m in [back, hide, brow, lobe, whisker, hand, hoof, claw, hollow, leather, cloth] { Self.soft(m) }
-        for m in [hide, back, brow, hand, whisker] { m.specular.contents = NSColor(white: 0.26, alpha: 1); m.shininess = 0.35 }
+        for m in [back, hide, brow, lobe, shade, feeler, hand, hoof, claw, hollow, leather, cloth] { Self.soft(m) }
+        for m in [hide, back, brow, hand, shade, feeler] { m.specular.contents = NSColor(white: 0.26, alpha: 1); m.shininess = 0.35 }
         for (m, c, shine) in [(bronze, 0x866644, 0.15), (gold, 0xA5844F, 0.2)] as [(SCNMaterial, Int, CGFloat)] {
             m.lightingModel = .blinn; m.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(c)); m.specular.contents = NSColor(cgColor: BuddyPen.rgb(0xFFE9B8)); m.shininess = 0.6
             m.reflective.contents = Self.workshop; m.reflective.intensity = shine
@@ -112,7 +112,7 @@ final class SolidTroll: Buddy3D {
         hollow.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x2E1C12)); hoof.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x5B4F55)); claw.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0x2C2A3C))
         headParts(); body(); armour(); below()
         // Over a hundred small shapes: those that move as one and look alike become one, or each is a call to the GPU.
-        let joints = plates + strands + brows + ears + fingers + thumbs + paws + legs + [tail, apron, specs, head, torso], apart = Set(joints + skull + trunk)
+        let joints = plates + strands + brows + ears + fingers + thumbs + pointers + paws + legs + [tail, apron, specs, head, torso], apart = Set(joints + skull + trunk)
         for j in joints {
             // All on one level first: flattenedClone forgets where a part of a part was.
             let whole = SCNNode()
@@ -133,7 +133,7 @@ final class SolidTroll: Buddy3D {
         skull.append(Self.surface(36, 36, face, canvas: form.mask, centre: { _ in Self.middle }) { u, v in Self.skull(u * .pi, v * .pi) })
         skull.append(Self.surface(24, 24, back, canvas: form.mask, centre: { _ in Self.middle }) { u, v in Self.skull(u * .pi, .pi + v * .pi) })
         skull.forEach(head.addChildNode)
-        head.addChildNode(Self.ball(V(0, 6, 8), V(19, 10.5, 12.5), whisker, 24))   // the throat, in the shadow of the jaw: it sets the chin off from the chest
+        head.addChildNode(Self.ball(V(0, 6, 8), V(19, 10.5, 12.5), shade, 24))   // the throat, in the shadow of the jaw: it sets the chin off from the chest
         // The crest: a roof of flat planes, and a folded blade over the forehead with two ribs on each side.
         let roof = Self.sheet([(-33, 46), (-36, 64), (-27, 77), (0, 91), (27, 77), (36, 64), (33, 46)], 48, 8, hide); roof.position.z = -3; head.addChildNode(roof)
         let b = V(0, 43, 33), k = V(0, 67, 38), t = V(0, 85, 22), t2 = V(0, 85, 8)
@@ -156,7 +156,7 @@ final class SolidTroll: Buddy3D {
             // The strands at the chin.
             let m = strands[i]; m.simdPosition = V(s * 20.5, 9, 22); head.addChildNode(m)
             let line = Self.curve([V(0, 3, -4), V(s * 0.6, -4, 4), V(-s * 0.6, -13, 6), V(-s * 0.2, -20, 6.5), V(s * 4.4, -26.5, 5.5)], 30)
-            m.addChildNode(Self.cord(line, whisker, around: 14, pointed: true) { u in (3.3 + 0.8 * sin(u * 5.2 - 0.6)) * pow(max(0, 1 - pow(u, 2.8)), 0.8) * sqrt(min(1, u * 6)) + 0.2 })
+            m.addChildNode(Self.cord(line, feeler, around: 14, pointed: true, canvas: Self.strand) { u in (3.3 + 0.8 * sin(u * 5.2 - 0.6)) * pow(max(0, 1 - pow(u, 2.8)), 0.8) * sqrt(min(1, u * 6)) + 0.2 })
             m.addChildNode(Self.cord(Array(line[10...13]), gold, around: 16) { _ in 4.1 })
             for q in [10, 13] { m.addChildNode(Self.cord(Array(line[q...(q + 1)]), gold, around: 16) { _ in 4.7 }) }
         }
@@ -186,8 +186,10 @@ final class SolidTroll: Buddy3D {
             let p = paws[i]
             p.addChildNode(Self.ball(V(0, -1, 0), V(7, 7, 4.4), hand, 14))
             let f = fingers[i], knuckles = V(0, -5.5, 0); f.simdPosition = knuckles; f.simdPivot = simd_float4x4(translation: knuckles); p.addChildNode(f)
+            let one = pointers[i]; one.simdPosition = knuckles; one.simdPivot = f.simdPivot; p.addChildNode(one)   // the forefinger, which can point
             for (x, y, a) in [(Float(-5), Float(-6), Float(-0.42)), (-0.6, -7.6, -0.04), (3.9, -6.6, 0.34)] as [(Float, Float, Float)] {
                 let foot = V(s * x, y, 0.4), way = V(s * sin(a), -cos(a), 0), tip = foot + way * 7.5 + V(0, 0, 1.6)
+                let f = x > 3 ? one : f
                 f.addChildNode(Self.tube([foot, foot + way * 3, foot + way * 5.4 + V(0, 0, 0.4), tip], (6, 5.6, 4.8), hand, 10))
                 f.addChildNode(Self.ball(tip + way * 2.2 + V(0, 0, 0.3), V(1.7, 2.1, 1.5), claw, 8))
             }
@@ -290,7 +292,9 @@ final class SolidTroll: Buddy3D {
 
     override func dye(_ turn: CGFloat) {
         let pen = { (hex: Int) in NSColor(cgColor: BuddyPen.rgb(BuddyPen.turned(hex, by: turn)))! }
-        hide.diffuse.contents = pen(0x6C86CC); hand.diffuse.contents = pen(0x7A94D8); brow.diffuse.contents = pen(0x6680C6); lobe.diffuse.contents = pen(0x9276BC); whisker.diffuse.contents = pen(0x4A5C96)
+        hide.diffuse.contents = pen(0x6C86CC); hand.diffuse.contents = pen(0x7A94D8); brow.diffuse.contents = pen(0x6680C6); lobe.diffuse.contents = pen(0x9276BC); shade.diffuse.contents = pen(0x4A5C96)
+        // The strands are feelers, of its own skin: a little darker towards the tip.
+        feeler.diffuse.contents = paint(Self.strand, 2, turn: turn) { $0.fade(CGPath(rect: Self.strand, transform: nil), $0.t(0x6C86CC), $0.t(0x5B74BA), lean: 0) }
         back.diffuse.contents = paint(form.mask, 2, turn: turn) { self.coat($0, front: false) }
         sleeve.diffuse.contents = pen(0x6C86CC)
         // The flame is of the light in its eyes, and keeps it in every colour.
@@ -306,7 +310,7 @@ final class SolidTroll: Buddy3D {
     }
 
     override func pose(_ who: BuddyCharacter, _ mood: Mood, _ p: FaceParams, _ g: CGVector, _ beat: Double) {
-        super.pose(who, mood, p, g, beat)
+        super.pose(who, mood, p, g, beat); gaze = g
         for (i, s) in [CGFloat(-1), 1].enumerated() {
             // Stern by nature; a glad mood lifts the brows.
             let glad: CGFloat = mood == .happy || mood == .giggling ? 1 : 0
@@ -321,11 +325,12 @@ final class SolidTroll: Buddy3D {
             strands[i].eulerAngles = SCNVector3(-head.eulerAngles.x * 0.8 - 0.35 * CGFloat(min(1, p.book)), 0, -head.eulerAngles.z)   // they hang down, whichever way the head leans
         }
         specs.isHidden = p.book < 0.02; specs.opacity = CGFloat(min(1, p.book))
-        tail.eulerAngles = SCNVector3Zero; torso.eulerAngles.y = 0; torso.scale = SCNVector3(1, 1, 1); head.scale = SCNVector3(1, 1, 1); fire.isHidden = true
+        tail.eulerAngles = SCNVector3Zero; torso.eulerAngles.y = 0; torso.scale = SCNVector3(1, 1, 1); head.scale = SCNVector3(1, 1, 1); fire.isHidden = true; aimed = [0, 0]
         for n in legs { n.position.y = -42 }
         move(mood, p, beat)
         for (i, s) in [CGFloat(-1), 1].enumerated() {   // the thumb folds over a fist, or it would look like a thumbs-up
             let shut = min(1, max(0, (-fingers[i].eulerAngles.x - 0.65) / 0.6))
+            pointers[i].eulerAngles = SCNVector3(fingers[i].eulerAngles.x * (1 - aimed[i]), 0, -s * 0.34 * aimed[i])
             thumbs[i].eulerAngles = SCNVector3(0, -s * 0.5 * shut, -s * 1.35 * shut); thumbs[i].position.z = 1 + 3.5 * shut
         }
     }
@@ -341,6 +346,7 @@ final class SolidTroll: Buddy3D {
         case .happy, .giggling, .talking:
             let k = mood == .happy ? sin(min(1, t / CGFloat(Beat.wave)) * .pi) : 1
             tail.eulerAngles.y = 0.32 * k * sin(t * (mood == .talking ? 2.2 : 7)); strand(0, (mood == .giggling ? 0.1 : 0.05) * k * sin(t * 6))
+        case .annoyed where beat > 0: point(beat)
         case .bored, .curious:
             guard let (which, u) = Beat.act(beat) else { return }
             let k = CGFloat(u), hold = CGFloat(Self.held(u)), swell = pow(sin(k * .pi), 2)
@@ -387,6 +393,31 @@ for (n, side) in [Float(-1), 1].enumerated() { bend(n, Self.mix(paws[n].simdPosi
         case 3, 4: p.lid += (which == 4 ? 0.24 : 0.12) * h; p.browTilt -= 0.16 * h; p.mouthCurve -= 1.5 * h; return (p, to(0, which == 4 ? -2 : -1))
         default: p.lid += 0.16 * pow(sin(u * .pi), 2); return (p, gaze)
         }
+    }
+
+    // MARK: Pointing
+
+    /// How far each arm points, and where it looks: set by `pose`.
+    private var aimed: [CGFloat] = [0, 0], gaze = CGVector.zero
+    /// The arm that points where it looks: which one, where its hand is, how the hand is turned, and the tip of the forefinger.
+    private static func aim(_ g: CGVector) -> (arm: Int, hand: V, turn: simd_quatf, tip: V) {
+        let x = Float(g.dx / BuddyArt.reach.width), y = Float(g.dy / BuddyArt.reach.height), d = max(0.001, hypot(x, y)), side: Float = x < 0 ? -1 : 1
+        let way = simd_normalize(V(x / d, y / d, 0.3)), out = simd_normalize(way + V(side * 0.5 * max(0, y / d), 0, 0.25))   // past its head when it points up
+        let hand = V(side * 30, -6, 1) + out * 35, up = -way, z = simd_normalize(V(0, 0.35, 1) - up * simd_dot(V(0, 0.35, 1), up)), turn = simd_quatf(simd_float3x3(simd_cross(up, z), up, z))
+        return (side < 0 ? 0 : 1, hand, turn, hand + turn.act(V(side * 3.4, -18, 1)))
+    }
+    /// On the canvas, for the lightning that starts there (BuddyBolt).
+    static func fingertip(_ g: CGVector) -> CGPoint {
+        let t = aim(g).tip, a = Float(-0.14 + 0.1 * g.dx / BuddyArt.reach.width)
+        return CGPoint(x: 100 + CGFloat(t.x * cos(a) + t.z * sin(a)), y: 100 - CGFloat(t.y))
+    }
+    private func point(_ beat: Double) {
+        let k = Float(Bolt.aim(beat)), a = Self.aim(gaze), i = a.arm, side: Float = i == 0 ? -1 : 1
+        bend(i, Self.mix(paws[i].simdPosition, a.hand, k), elbow: Self.mix(V(side * 0.5, -0.1, -0.85), V(side * 0.3, -1, -0.2), k))
+        paws[i].simdOrientation = simd_slerp(paws[i].simdOrientation, a.turn, k)
+        aimed[i] = CGFloat(k)
+        for n in fingers { n.eulerAngles.x = n.eulerAngles.x * CGFloat(1 - k) - 1.35 * CGFloat(k) }
+        plates[i].eulerAngles.z += CGFloat(side) * 0.3 * CGFloat(k); tail.eulerAngles.y = 0.4 * CGFloat(k) * sin(CGFloat(beat) * 9)
     }
 
     // MARK: The flame

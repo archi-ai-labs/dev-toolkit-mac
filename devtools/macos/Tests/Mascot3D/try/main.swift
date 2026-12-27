@@ -27,6 +27,7 @@ final class Try: NSObject {
         for t in BuddyArt.tints { add(L("Color \(t + 1)", "Màu \(t + 1)"), on: view.look.tint == t) { [unowned self] in view.look = BuddyLook(character: view.look.character, tint: t) } }
         m.addItem(.separator())
         for (i, n) in Self.named.enumerated() { add(n.1, on: view.mood == n.0) { [unowned self] in next = i; view.mood = n.0 } }
+        add(L("Make it angry (the troll strikes the pointer)", "Chọc giận (troll bắn tia sét vào chuột)")) { [unowned self] in view.mood = nil; view.anger(for: 2.2) }
         add(L("Pull-ups and a drink", "Hít xà rồi uống nước")) { [unowned self] in view.mood = nil; view.workout() }
         m.addItem(.separator())
         add(L("Close", "Đóng")) { NSApp.terminate(nil) }

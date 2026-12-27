@@ -97,6 +97,10 @@ do {   // The troll: its face, its own small movements while it stands about, an
     let fire = image(.bored, who.beat(.bored, start + 2)), quietNow = image(.bored)
     check(far(fire, quietNow) > 4000 && image(.bored) == quietNow, "troll: ngọn lửa bùng trên tay, rồi tắt hẳn")
     check(who.face(.carried).mouthCurve < 0 && who.face(.carried).browTilt < 0 && BuddyCharacter.cat3d.face(.carried) == FaceParams.of(.carried), "troll: bị nhấc lên thì cau có, không cười; các bạn khác như cũ")
+    // Pointing: the finger is where the lightning starts, on the side of the pointer.
+    let tips = [CGVector(dx: -7, dy: 0), CGVector(dx: 7, dy: 0), CGVector(dx: 0.5, dy: 6), CGVector(dx: 3, dy: -5)].map(SolidTroll.fingertip)
+    check(tips[0].x < 50 && tips[1].x > 150 && tips[2].y < 70 && tips[3].y > 130 && tips.allSatisfy { CGRect(x: 0, y: 0, width: 200, height: 200).contains($0) }, "troll: chỉ tay đúng phía con trỏ, không ra ngoài khung \(tips)")
+    check(image(.annoyed, 0.7, CGVector(dx: 7, dy: 0)) != image(.annoyed, 0, CGVector(dx: 7, dy: 0)) && Bolt.aim(0) == 0 && Bolt.aim(Bolt.after) == 1 && Bolt.aim(Bolt.over) == 0, "troll: cáu thì giơ tay chỉ, rồi hạ xuống")
     let s = IdleBounce.steadyKeys
     check(s.allSatisfy { $0.up == 0 && $0.squash >= 0 && $0.squash < 0.02 } && s.first?.squash == s.last?.squash && s.last?.t == IdleBounce.steadyPeriod, "troll: chỉ thở, không nhún")
     Buddy3D.off = true
@@ -2532,6 +2536,21 @@ do {
     v.react(.happy, for: 1)
     check(slowedAgain && v.pace == Pace.full, "đổi nét mặt là đủ nhịp ngay")
     v.setTicking(false); check(!v.ticking, "không ai thấy thì dừng hẳn")
+
+    // Red lightning: only the troll, never in quiet mode, and a window that lets the mouse through (here off every screen).
+    v.anger(for: 1); check(v.strikeAt == nil, "tia sét: nhân vật khác không bắn")
+    v.look = BuddyLook(character: .troll); v.quiet = true; v.anger(for: 1); check(v.strikeAt == nil, "tia sét: chế độ yên tĩnh thì không bắn")
+    v.quiet = false; v.focused = true; v.anger(for: 1); check(v.strikeAt == nil, "tia sét: đang tập trung thì không bắn")
+    v.focused = false; v.anger(for: 1); check((v.strikeAt != nil) != NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "tia sét: troll cáu thì bắn, trừ khi giảm chuyển động")
+    v.setTicking(true); v.setTicking(false); check(v.strikeAt == nil && v.strike == nil, "tia sét: cất đi thì thôi")
+    let a = CGPoint(x: 10, y: 20), b = CGPoint(x: 700, y: 400), line = Bolt.line(from: a, to: b, seed: 3)
+    check(line.first == a && line.last == b && line.count == 33 && line == Bolt.line(from: a, to: b, seed: 3) && line != Bolt.line(from: a, to: b, seed: 4), "tia sét: đúng hai đầu, mỗi lần một dáng")
+    let room = CGRect(x: 0, y: 0, width: 1500, height: 900)
+    check(Bolt.hits(from: a, to: b, screen: room) && !Bolt.hits(from: a, to: CGPoint(x: 1700, y: 20), screen: room) && !Bolt.hits(from: a, to: CGPoint(x: 15, y: 25), screen: room), "tia sét: không bắn sang màn hình khác hay khi chuột sát mặt")
+    check(Bolt.light(0) == 0 && Bolt.light(Bolt.length) == 0 && stride(from: 0.1, to: 0.6, by: 0.02).allSatisfy { Bolt.light($0) > 0.7 }, "tia sét: sáng đều, không nhấp nháy")
+    let far = CGRect(x: -9000, y: -9000, width: 1500, height: 900), s = BoltStrike(over: w, screen: far, now: 0, finger: { CGPoint(x: -8900, y: -8900) }, pointer: { CGPoint(x: -8000, y: -8500) })
+    check(s.panel.ignoresMouseEvents && !s.panel.canBecomeKey && !s.done, "tia sét: không cản chuột")
+    s.draw(Bolt.length); check(s.done && !s.panel.isVisible, "tia sét: xong là đóng")
 }
 
 print("Buddy: \(passed) đúng, \(failed) sai")

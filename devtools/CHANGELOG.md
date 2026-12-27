@@ -33,10 +33,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   elbow: it waves, swings them as it walks, and holds its book and its glass. It takes about 18 MB more memory while it moves.
   The characters are chosen on two tabs, 2D and 3D, and the button below them always stays in the window.
 - **Troll Warrior**, a second solid character on the 3D tab: blue, stern and stocky, with a crest, glowing green eyes, two
-  strands at the chin, a ringed tail and leather armour edged with bronze. It stands on the hind legs of a horse and never bounces: it breathes, and now
-  and then plays with a green flame in its palm, takes a heavy breath, keeps watch over both shoulders, stamps a hoof or puts
-  its fists on its hips; not in quiet mode or with Reduce motion on. Picked up, it scowls
-  and struggles.
+  feelers at the chin, a ringed tail, the hind legs of a horse and leather armour edged with bronze. It never bounces: it
+  breathes, and now and then plays with a green flame in its palm, takes a heavy breath, keeps watch over both shoulders,
+  stamps a hoof or puts its fists on its hips. Picked up, it scowls and struggles. Shaken, thrown or poked until it is angry,
+  its eyes turn red and red lightning jumps from its finger to the pointer (only a drawing: clicks go through). None of this
+  in quiet mode or with Reduce motion on.
 - **A light terminal of its own**, under Dev › Terminal or ⌘K: tabs, find, and the servers in your `~/.ssh/config` one click
   away. "View log" writes the command for Docker, pm2, journalctl or a file, with the last 200 lines and only the errors if
   you like; you press Run. Add servers of your own (address, port, user, which key file, a note) and save the commands you use

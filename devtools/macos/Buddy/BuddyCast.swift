@@ -430,7 +430,7 @@ enum BuddyCharacter: String, CaseIterable {
             pen.fade(BuddyPen.path("M66 34L73 23L100 9L127 23L134 34L132 84Q130 100 100 100Q70 100 68 84Z"), t(0x8AA4E4), t(0x6780C6))
             pen.fill("M100 57L83 31L100 15L117 31Z", t(0x93ACEA)); pen.fill("M100 57L117 31L100 15Z", t(0x7690D4))
             for side: CGFloat in [-1, 1] {
-                pen.fill(BuddyPen.stroke(at(100 + side * 18, 88), at(100 + side * 19, 98), at(100 + side * 17, 108), at(100 + side * 22, 118), (7, 7, 2)), t(0x43569E)); pen.line(at(100 + side * 15, 101), at(100 + side * 18, 102), at(100 + side * 21, 101), 4, bronze)
+                pen.fill(BuddyPen.stroke(at(100 + side * 18, 88), at(100 + side * 19, 98), at(100 + side * 17, 108), at(100 + side * 22, 118), (7, 7, 2)), t(0x6078BE)); pen.line(at(100 + side * 15, 101), at(100 + side * 18, 102), at(100 + side * 21, 101), 4, bronze)
             }
             pen.line(at(100, 62), at(100, 68), at(100, 74), 6, t(0x7690D4), ends: 0.7)
         case .cat, .cat3d:
@@ -876,7 +876,7 @@ enum BuddyCharacter: String, CaseIterable {
             bigEye(pen, p, look[0], blink)
             fangs(pen, p)
         case .troll:
-            for i in 0...1 { ember(pen, eyes[i], i == 0 ? -1 : 1, p, look[i], blink) }
+            for i in 0...1 { ember(pen, eyes[i], i == 0 ? -1 : 1, p, look[i], blink, angry: mood == .annoyed) }
             if p.mouthOpen < 2.2 {
                 // Pressed lips: one thin line, down at the ends unless it is pleased.
                 let m = mouthAt, w = max(5, CGFloat(p.mouthWidth) * 0.46), c = CGFloat(p.mouthCurve) * 0.7
@@ -945,7 +945,7 @@ enum BuddyCharacter: String, CaseIterable {
     }
 
     /// The troll's: no pupil, a green light that is brightest where it looks. Its brows are solid.
-    private func ember(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ p: FaceParams, _ g: CGVector, _ blink: Double) {
+    private func ember(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ p: FaceParams, _ g: CGVector, _ blink: Double, angry: Bool) {
         if Buddy3D.model(self) == nil {
             // Flat: the brows are drawn, and stern.
             let y = c.y - 13 - CGFloat(p.browRaise) * 0.6, in_ = laughing(p) ? -1 : 4 + CGFloat(p.lidTilt) * 5
@@ -964,9 +964,9 @@ enum BuddyCharacter: String, CaseIterable {
             let cut = CGMutablePath(); cut.addLines(between: [at(x - 30, edge - 30 * tilt), at(x + 30, edge + 30 * tilt), at(x + 30, y + 40), at(x - 30, y + 40)])
             pen.c.addPath(cut); pen.c.clip()
         }
-        pen.glow(x, y, 15, BuddyPen.rgb(0x9DFF6E, 0.5))
-        pen.fill(e, BuddyPen.rgb(0x6BEA3A))
-        pen.inside(e) { pen.glow(x + g.dx * 0.6, y + g.dy * 0.6, 9.5, BuddyPen.rgb(0xD6FF9E)) }
+        pen.glow(x, y, 15, BuddyPen.rgb(angry ? 0xFF4038 : 0x9DFF6E, angry ? 0.75 : 0.5))
+        pen.fill(e, BuddyPen.rgb(angry ? 0xF0202A : 0x6BEA3A))
+        pen.inside(e) { pen.glow(x + g.dx * 0.6, y + g.dy * 0.6, 9.5, BuddyPen.rgb(angry ? 0xFFC9A8 : 0xD6FF9E)) }
         pen.c.addPath(e); pen.c.setStrokeColor(pen.t(0x32437F, 0.9)); pen.c.setLineWidth(1.1); pen.c.strokePath()
         pen.c.restoreGState()
     }
