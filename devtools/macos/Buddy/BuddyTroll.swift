@@ -9,24 +9,24 @@ final class SolidTroll: Buddy3D {
     struct Plan {
         enum Top { case tuft, fringe, helmet }
         var top: Top, ear: [V], backHorns: Bool
-        var light: Int, skin: Int, dark: Int, belly: Int, lobe: Int, hair: (root: Int, tip: Int), cloth: (Int, Int)
+        var whisker: Int, light: Int, skin: Int, dark: Int, belly: Int, lobe: Int, hair: (root: Int, tip: Int), cloth: (Int, Int)
         var eyeY: CGFloat = 102, eyeGap: CGFloat = 27, mouthY: CGFloat = 121
     }
     static let plans = [
-        Plan(top: .tuft, ear: [V(48, 8, -6), V(66, 14, -9), V(80, 23, -12), V(90, 37, -16)], backHorns: true,
-             light: 0x86E6D3, skin: 0x4FC4B8, dark: 0x2E9A9C, belly: 0xD9FBEA, lobe: 0xFFA9BE, hair: (0x6A48C0, 0xB28CF5), cloth: (0xB05CE0, 0x7E3CB8)),
-        Plan(top: .fringe, ear: [V(48, 6, -6), V(66, 5, -9), V(80, -1, -10), V(91, -14, -10)], backHorns: false,
-             light: 0xBFD0FF, skin: 0x8FA6F2, dark: 0x6679D0, belly: 0xEEF2FF, lobe: 0xFFB3CC, hair: (0xE9DFF7, 0xFFFFFF), cloth: (0xB05CE0, 0x7E3CB8)),
-        Plan(top: .helmet, ear: [V(48, 2, -6), V(66, 4, -9), V(80, 6, -11), V(91, 13, -13)], backHorns: false,
-             light: 0x86E6D3, skin: 0x4FC4B8, dark: 0x2E9A9C, belly: 0xD9FBEA, lobe: 0xFFA9BE, hair: (0x6A48C0, 0xB28CF5), cloth: (0xB05CE0, 0x7E3CB8)),
+        Plan(top: .tuft, ear: [V(44, 14, -6), V(61, 26, -9), V(73, 42, -12), V(80, 64, -15)], backHorns: true,
+             whisker: 0x7D59D2, light: 0x86E6D3, skin: 0x4FC4B8, dark: 0x2E9A9C, belly: 0xD9FBEA, lobe: 0xFFA9BE, hair: (0x6A48C0, 0xB28CF5), cloth: (0xB05CE0, 0x7E3CB8)),
+        Plan(top: .fringe, ear: [V(44, 14, -6), V(61, 26, -9), V(73, 42, -12), V(80, 64, -15)], backHorns: false,
+             whisker: 0xDAC8FA, light: 0xBFD0FF, skin: 0x8FA6F2, dark: 0x6679D0, belly: 0xEEF2FF, lobe: 0xFFB3CC, hair: (0xE9DFF7, 0xFFFFFF), cloth: (0xB05CE0, 0x7E3CB8)),
+        Plan(top: .helmet, ear: [V(48, 0, -6), V(66, 8, -9), V(80, 19, -11), V(90, 36, -13)], backHorns: false,
+             whisker: 0x7D59D2, light: 0x86E6D3, skin: 0x4FC4B8, dark: 0x2E9A9C, belly: 0xD9FBEA, lobe: 0xFFA9BE, hair: (0x6A48C0, 0xB28CF5), cloth: (0xB05CE0, 0x7E3CB8)),
     ]
     static var plan = plans[0]
     private let plan = SolidTroll.plan
     private static let middle = V(0, 7, 0), round = V(61, 47, 48)
 
-    private let back = SCNMaterial(), hide = SCNMaterial(), belly = SCNMaterial(), rump = SCNMaterial(), lobe = SCNMaterial(), nose = SCNMaterial(), hair = SCNMaterial(), cloth = SCNMaterial(), feet = SCNMaterial()
+    private let back = SCNMaterial(), hide = SCNMaterial(), belly = SCNMaterial(), rump = SCNMaterial(), lobe = SCNMaterial(), nose = SCNMaterial(), whisker = SCNMaterial(), hair = SCNMaterial(), cloth = SCNMaterial(), feet = SCNMaterial()
     private let ivory = SCNMaterial(), horn = SCNMaterial(), gold = SCNMaterial(), shell = SCNMaterial(), gem = SCNMaterial()
-    private let plates = [SCNNode(), SCNNode()], cloak = SCNNode(), apron = SCNNode()
+    private let plates = [SCNNode(), SCNNode()], strands = [SCNNode(), SCNNode()], cloak = SCNNode(), apron = SCNNode()
     private static let chest = CGRect(x: 66, y: 120, width: 68, height: 66)
 
     init?() {
@@ -70,7 +70,7 @@ final class SolidTroll: Buddy3D {
     }
 
     override func build() {
-        for m in [back, hide, belly, rump, lobe, nose, hair, cloth, feet, ivory, horn, gem] { Self.soft(m) }
+        for m in [back, hide, belly, rump, lobe, nose, whisker, hair, cloth, feet, ivory, horn, gem] { Self.soft(m) }
         for m in [ivory, horn, gem, nose] { m.specular.contents = NSColor(white: 0.6, alpha: 1); m.shininess = 0.6 }
         for m in [gold, shell] {
             m.lightingModel = .blinn; m.diffuse.contents = NSColor(cgColor: BuddyPen.rgb(0xD9982F)); m.specular.contents = NSColor(cgColor: BuddyPen.rgb(0xFFEFC0)); m.shininess = 0.7
@@ -86,10 +86,18 @@ final class SolidTroll: Buddy3D {
         for s: Float in [-1, 1] {
             let line = Self.curve(plan.ear.map { V($0.x * s, $0.y, $0.z) }, 20)
             head.addChildNode(Self.cord(line, hide, around: 18, flat: 0.5, pointed: true) { u in 17 * pow(max(0, 1 - pow(u, 1.6)), 1.15) * min(1, 0.7 + u * 1.7) })
-            let inner = Self.curve(plan.ear.enumerated().map { V($1.x * s - s * Float($0) * 1.4, $1.y, $1.z + 5.6 - Float($0) * 0.9) }, 16)
+            var hollow = plan.ear; hollow[3] = Self.mix(hollow[2], hollow[3], 0.62)
+            let inner = Self.curve(hollow.enumerated().map { V($1.x * s - s * Float($0) * 0.9, $1.y, $1.z + 5.6 - Float($0) * 0.9) }, 16)
             head.addChildNode(Self.cord(inner, lobe, around: 14, flat: 0.42, pointed: true) { u in 10.5 * pow(max(0, 1 - pow(u, 1.5)), 1.15) * min(1, 0.6 + u * 2) })
             let ring = SCNTorus(ringRadius: 4.4, pipeRadius: 1.5); ring.ringSegmentCount = 22; ring.pipeSegmentCount = 8; ring.materials = [gold]
             let q = SCNNode(geometry: ring); q.simdPosition = line[11] + V(0, -10, 4); q.eulerAngles.x = .pi / 2; head.addChildNode(q)
+        }
+        // Two soft strands from the sides of the chin, each with a gold bead.
+        for (i, s) in [Float(-1), 1].enumerated() {
+            let n = strands[i]; n.simdPosition = V(s * 15, -29, 27); head.addChildNode(n)
+            let line = Self.curve([V(0, 3, -5), V(s * 0.5, -7, 7), V(s * 2.5, -17, 9), V(s * 7.5, -25, 9), V(s * 14, -26, 9)], 28)
+            n.addChildNode(Self.cord(line, whisker, around: 12, pointed: true) { u in 3.6 * pow(max(0, 1 - pow(u, 2.6)), 0.8) * sqrt(min(1, u * 5)) + 0.2 })
+            n.addChildNode(Self.ball(line[11], V(4.3, 3.1, 4.3), gold, 12))
         }
         switch plan.top {
         case .tuft: tuft()
@@ -200,7 +208,7 @@ final class SolidTroll: Buddy3D {
 
     override func dye(_ turn: CGFloat) {
         let pen = { (hex: Int) in NSColor(cgColor: BuddyPen.rgb(BuddyPen.turned(hex, by: turn)))! }
-        hide.diffuse.contents = pen(plan.skin); feet.diffuse.contents = pen(plan.light); lobe.diffuse.contents = pen(plan.lobe); nose.diffuse.contents = pen(plan.dark); gem.diffuse.contents = pen(0xC46BF0); horn.diffuse.contents = pen(0x5B4A86)
+        hide.diffuse.contents = pen(plan.skin); feet.diffuse.contents = pen(plan.light); lobe.diffuse.contents = pen(plan.lobe); nose.diffuse.contents = pen(plan.dark); whisker.diffuse.contents = pen(plan.whisker); gem.diffuse.contents = pen(0xC46BF0); horn.diffuse.contents = pen(0x5B4A86)
         back.diffuse.contents = paint(form.mask, 2, turn: turn) { self.coat($0, front: false) }
         hair.diffuse.contents = paint(CGRect(x: 0, y: 0, width: 8, height: 64), 2, turn: turn) { p in p.fade(CGPath(rect: CGRect(x: -1, y: -1, width: 10, height: 66), transform: nil), p.t(self.plan.hair.root), p.t(self.plan.hair.tip), lean: 0) }
         let c = Self.chest
