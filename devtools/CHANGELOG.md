@@ -57,6 +57,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   beside a screen, `⇧⌘S` opens the files of its server, and `⌘/` shows all of them on one page.
 - **The AI port takes the official Anthropic SDK**: base URL `http://127.0.0.1:4400`, any text as the key. Tools, images
   and long answers work, and an answer that breaks off says so. Details in [`now/CHANGELOG.md`](../now/CHANGELOG.md).
+- **Notifications have a page** (Personal › Notifications). **Past** lists what Dev Buddy told you in the last 30 days, by day,
+  with a filter by kind; the same session again on the same day is one row with a count, and a click opens what the
+  notification opens. It is a file on this Mac that only you can read, and **Clear all** empties it. **On and off** has one
+  switch for all and one each for a waiting Claude session, Mac Health, a shared link and a new version. What you had chosen
+  is kept, and a notification has a button that turns its kind off.
 
 ### Changed
 
@@ -69,6 +74,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   limit, changed, switched off or has a suggestion shows by itself.
 - Charts have an axis with round numbers and a faint grid behind them: Limits, the last 30 days in Health, the
   CPU, GPU, network and disk cards in System, usage per day and AI spend.
+- **Fewer notifications from Claude sessions:** the same session rings at most once in 15 minutes, and all sessions together at
+  most once in 5. Those that waited meanwhile come together in one notification, if they still wait. Mac Health is not held back.
 
 ### Removed
 
@@ -97,6 +104,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   copied from the buddy's own instructions no longer become a habit.
 - **A question drifting by in the chat could not be clicked** when it came up under a pointer that lay still, for example after
   an answer. The first click now works.
+- **Paper theme:** the red button that confirms a delete shows its words again; they were white on white.
 
 ## [1.31.0] — 2026-12-25
 

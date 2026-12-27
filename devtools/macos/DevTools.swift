@@ -299,15 +299,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var nowUcc = WKUserContentController()
 
     /// Off by default: a macOS notification when a Claude session finishes its turn and waits for you.
-    /// Switched on the Phiên page (`now://notify?on=1|0`).
-    static let notifyWaitingKey = "notifyWaitingSessions"
-    var notifyWaiting: Bool {
-        get { UserDefaults.standard.bool(forKey: Self.notifyWaitingKey) }
-        set { UserDefaults.standard.set(newValue, forKey: Self.notifyWaitingKey) }
-    }
-    /// Waiting session ids at the last reading. nil until the first reading, so sessions that were already
-    /// waiting when the app started (or when the switch went on) do not all ring at once.
-    var seenWaiting: Set<String>?
+    /// Switched in Personal › Notifications, and on the Phiên page (`now://notify?on=1|0`).
+    var notifyWaiting: Bool { NoticeKind.waiting.on() }
+    /// Sessions that were already waiting when the app started (or when the switch went on) do not ring.
+    var waitRing = WaitRing()
 
     /// Claude quota from the NOW server, polled every 30 s (the server's own scan rhythm; asking more often
     /// only returns the same numbers). Personal › Menu bar says whether the item shows it.
@@ -406,6 +401,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
 
     func applicationDidFinishLaunching(_ n: Notification) {
         UNUserNotificationCenter.current().delegate = self
+        NoticeSend.register()
         NSApp.servicesProvider = BuddyService(buddy: buddy)
         NSUpdateDynamicServices()
         AppSettings.seedDefaults()
@@ -445,7 +441,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         Permissions.onGranted = { [weak self] _ in self?.openPermissions(via: "granted") }
         Permissions.onChange = { [weak self] in self?.web?.evaluateJavaScript("window.appLoad && appLoad()") }
         Permissions.unlockKeys = { AiVaultPush.pushSaved(quiet: false) }   // one click: Touch ID once for all of them
-        appBridge.onNotifyWaiting = { [weak self] in self?.setNotifyWaiting($0) }
+        appBridge.onNotice = { [weak self] in self?.setNotice($0, $1) }
+        appBridge.onNoticeOpen = { [weak self] e in self?.openNotice(id: e.id, category: e.category, session: e.session, via: "history") }
         appBridge.onServer = { [weak self] on, done in self?.setServer(on, done) ?? done(false) }
         appBridge.onUpdate = { [weak self] in self?.installUpdate() }
         appBridge.onBuddy = { [weak self] on in self?.buddy.set(on: on) }
@@ -680,6 +677,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         if let v = nowWeb, !v.isHidden { v.reload() }
         habitTab.relang()
         TermWindow.restyle()
+        NoticeSend.register()
         refreshNowBadge()   // the tooltip and the AI header text come from NOW in the asked language
     }
 
@@ -725,7 +723,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     /// Runs even when the menu bar hides the quota: the AI page header and rail badge use the same reading.
     func refreshNowBadge() {
         guard AppControl.serverOn else {
-            nowBadge = NowBadge(); seenWaiting = nil
+            nowBadge = NowBadge(); waitRing.forget()
             updateStatusImage(); pushNowAlertToPage()
             return
         }
@@ -746,22 +744,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.evaluateJavaScript("window.setAiAlert && setAiAlert(\(json))")
     }
 
-    /// Ring once for each session that started waiting since the last reading (every 30 s). A session that goes
-    /// busy and comes back to waiting rings again: that is a new turn to review.
+    /// Rings for sessions that started waiting, as often as `WaitRing` allows. In the history each session has its own row.
     func notifyNewlyWaiting(_ b: NowBadge) {
         guard b.live else { return }
-        let now = Set(b.waitingList.map(\.id))
-        defer { seenWaiting = now }
-        guard notifyWaiting, let before = seenWaiting else { return }
-        for x in b.waitingList where !before.contains(x.id) {
-            let c = UNMutableNotificationContent()
+        let tell = Set(waitRing.next(b.waitingList.map(\.id), on: notifyWaiting, now: Date().timeIntervalSince1970))
+        let new = b.waitingList.filter { tell.contains($0.id) }
+        guard let first = new.first else { return }
+        let c = UNMutableNotificationContent()
+        c.sound = .default
+        c.threadIdentifier = "claude-waiting"
+        if new.count == 1 {
             c.title = L("A Claude session is waiting for you", "Phiên Claude chờ bạn duyệt")
-            c.body = x.project.map { "\(x.title) · \($0)" } ?? x.title
-            c.sound = .default
-            c.threadIdentifier = "claude-waiting"
-            if let open = x.open { c.userInfo = [Notice.session: open] }
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Notice.waiting + x.id, content: c, trigger: nil))
+            c.body = first.project.map { "\(first.title) · \($0)" } ?? first.title
+            if let open = first.open { c.userInfo = [Notice.session: open] }
+        } else {
+            c.title = L("\(new.count) Claude sessions are waiting for you", "\(new.count) phiên Claude chờ bạn duyệt")
+            c.body = new.prefix(3).map(\.title).joined(separator: ", ") + (new.count > 3 ? "…" : "")
         }
+        NoticeSend.send(.waiting, id: Notice.waiting + (new.count == 1 ? first.id : Notice.several), c,
+                        log: new.map { NoticeSend.entry(.waiting, id: Notice.waiting + $0.id, session: $0.open, title: $0.title, detail: $0.project ?? "") })
     }
 
     /// The link of a shared port can take minutes to open. On the Ports page the page itself says so and copies it;
@@ -769,7 +770,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     func sharedLinkOpened(_ port: Int) {
         func tell(panelOpen: Bool) {
             UNUserNotificationCenter.current().getNotificationSettings { [weak self] s in
-                let allowed = s.authorizationStatus == .authorized
+                let allowed = s.authorizationStatus == .authorized && NoticeKind.link.on()
                 DispatchQueue.main.async {
                     let title = L("The link to port \(port) is open", "Link cổng \(port) đã mở được")
                     if allowed {
@@ -777,8 +778,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                         c.title = title
                         c.body = L("Click to copy it from the Ports page.", "Bấm để vào trang Cổng và chép link.")
                         c.sound = .default
-                        c.categoryIdentifier = Notice.link
-                        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "tunnel-open", content: c, trigger: nil))
+                        NoticeSend.send(.link, id: "tunnel-open", c)
                     } else if panelOpen { self?.web.evaluateJavaScript("toast('\(title)')") }
                 }
             }
@@ -787,9 +787,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         web.evaluateJavaScript("document.body.dataset.tab") { tab, _ in if tab as? String != "ports" { tell(panelOpen: true) } }
     }
 
-    func setNotifyWaiting(_ on: Bool) {
-        notifyWaiting = on
-        seenWaiting = Set(nowBadge.waitingList.map(\.id))   // only sessions that start waiting from now on
+    /// `kind` nil: the switch for all of them.
+    func setNotice(_ kind: NoticeKind?, _ on: Bool) {
+        // Only sessions that start waiting from now on: until then the ring only takes note.
+        if on { _ = waitRing.next(nowBadge.waitingList.map(\.id), on: false, now: Date().timeIntervalSince1970) }
+        UserDefaults.standard.set(on, forKey: kind?.key ?? NoticeKind.allKey)
+        Release.tell()   // a version found while its kind was off
+        web.evaluateJavaScript("window.appLoad && appLoad()")
     }
 
     // Show the banner even while Dev Buddy is in front, and open what a notification is about when it is clicked.
@@ -803,33 +807,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         let q = r.notification.request
         noticeAt = ProcessInfo.processInfo.systemUptime
         let action = r.actionIdentifier == UNNotificationDefaultActionIdentifier ? nil : r.actionIdentifier
-        let kind = Notice.kind(id: q.identifier, category: q.content.categoryIdentifier)
+        openNotice(id: q.identifier, category: q.content.categoryIdentifier, session: q.content.userInfo[Notice.session] as? String, action: action)
+    }
+    /// A click on a notification, or on its row in the history.
+    func openNotice(id: String, category: String, session: String?, action: String? = nil, via: String = "notification") {
+        let kind = Notice.kind(id: id, category: category)
         // Sent before NOW knew which session of Claude Desktop it is: it may know by now.
-        let session = q.content.userInfo[Notice.session] as? String ?? nowBadge.waitingList.first { Notice.waiting + $0.id == q.identifier }?.open
-        guard let t = Notice.target(id: q.identifier, category: q.content.categoryIdentifier, session: session, action: action) else {
-            return UsageLog.shared.log("notice.click", ["kind": kind, "opened": "none"])
+        let session = session ?? nowBadge.waitingList.first { Notice.waiting + $0.id == id }?.open
+        guard let t = Notice.target(id: id, category: category, session: session, action: action) else {
+            return UsageLog.shared.log("notice.click", ["kind": kind, "opened": "none", "via": via])
         }
-        open(t, kind: kind)
+        open(t, kind: kind, via: via)
     }
     /// When the last click on a notification came in.
     private var noticeAt: TimeInterval?
     /// The one place that opens what a notification, or a word of the buddy, is about. `kind`: for the usage log.
     func open(_ t: Notice.Target, kind: String, via: String = "notification") {
         // The click has made Dev Buddy the app in front, and its terminal with it: that goes back to where it was.
-        let behind = TermWindow.stepBack()
+        // From the panel itself nothing has moved.
+        let behind = via != "history" && TermWindow.stepBack()
         var opened = t.name
         switch t {
         case .health(let key):
             if let args = jsLiteral([key]) { runInPage("openHealthAlert(\(args)[0])") }
             show(via: via)
-        case .session(let id): if !openClaudeSession(id) { opened = "sessions"; switchTab("nowsess"); show(via: via) }
+        case .session(let id):
+            if openClaudeSession(id) { closePopover(reason: "link") } else { opened = "sessions"; switchTab("nowsess"); show(via: via) }
         case .sessions: switchTab("nowsess"); show(via: via)
         case .ports: switchTab("ports"); show(via: via)
         case .about: openAbout(via: "update")
         case .update: updateFromMenu()
         case .home: show(via: via, home: true)
+        case .mute(let k): setNotice(k, false); openNotices(via: via)
         }
-        UsageLog.shared.log("notice.click", ["kind": kind, "opened": opened])
+        UsageLog.shared.log("notice.click", ["kind": kind, "opened": opened, "via": via])
         if behind { openedOverTerminal = false }
     }
 
@@ -1162,7 +1173,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
             NSPasteboard.general.setString(text, forType: .string)
         case ("now", "notify"):
             // The Phiên page's switch. The popover stays open.
-            setNotifyWaiting(param("on") == "1")
+            let on = param("on") == "1"
+            if on, !NoticeKind.all() { setNotice(nil, true) }   // that page has only this one switch
+            setNotice(.waiting, on)
             if param("on") == "1", Permissions.state(.notifications) == .ask { Permissions.request(.notifications) }
         case ("now", "claude-login"):
             // The quota note's button when the Claude Code token expired: open Terminal running `claude`,
@@ -1719,6 +1732,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         guard Release.update != nil else { return }
         Release.install { [weak self] in Release.onChange(); self?.openAbout(via: "update") }
     }
+    /// Personal › Notifications.
+    func openNotices(via: String) { runInPage("noticeSide = 'set'; goTab('notice')"); show(via: via) }
     /// Settings › General: permissions, Open at Login, Quit.
     func openGeneral(via: String) {
         runInPage("setSec = 'app'; goTab('set')")
