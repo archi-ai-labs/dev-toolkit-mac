@@ -240,8 +240,8 @@ struct Creature {
         add(onHead(3.6, -1.4), hz - 2.8, 7.6, onHead(3.6, 1.4), hz - 2.8, 7.6, soft: 3, head: 1)
         let twitch: Float = time.truncatingRemainder(dividingBy: 5.3) < 0.2 ? sin(time * 34) * 0.9 : 0
         for s: Float in [-1, 1] {
-            add(onHead(-1.2 * (1 - roll), s * lerp(5.6, 7.4, roll)), hz + lerp(5.2, 9.4, roll), lerp(6.2, 5.4, roll),
-                onHead((-1.8 - 3 * hurry) * (1 - roll), s * lerp(10.2, 11.4, roll) + twitch * (s > 0 ? 1 : 0)), hz + lerp(14.6 - 2 * hurry - 1.5 * lie, 15.6, roll), 1.7, soft: lerp(1.2, 3, roll), head: 1)
+            add(onHead(-1 * (1 - roll), s * lerp(5.6, 7, roll)), hz + lerp(4.8, 7.8, roll), lerp(6.8, 6.6, roll),
+                onHead((-1.4 - 3 * hurry) * (1 - roll), s * lerp(8.9, 9.8, roll) + twitch * (s > 0 ? 1 : 0)), hz + lerp(14 - 1.5 * hurry - 1.2 * lie, 14.8, roll), 1.8, soft: 1.2, head: 1)
         }
         let blink: Float = time.truncatingRemainder(dividingBy: 4.1) < 0.13 ? 1 : 0, glad = max(call, pat) * (1 - roll)
         for s: Float in [-1, 1] {
