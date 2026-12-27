@@ -46,9 +46,15 @@ enum TermTheme: String, CaseIterable {
 extension FormLook {
     /// For what lies round the page (lists, tabs, the line at the bottom): one shade back, so the page stands out.
     var behind: FormLook {
-        var l = self
+        var l = on(dark ? Self.mix(.black.usingColorSpace(.sRGB)!, into: ground, 0.42) : Self.mix(ink, into: ground, 0.1))
         l.page = ground
-        l.ground = dark ? Self.mix(.black.usingColorSpace(.sRGB)!, into: ground, 0.42) : Self.mix(ink, into: ground, 0.1)
+        return l
+    }
+    /// For a panel that lies over the page: one shade nearer.
+    var raised: FormLook { on(dark ? Self.mix(ink, into: ground, 0.05) : Self.mix(.white.usingColorSpace(.sRGB)!, into: ground, 0.6)) }
+    private func on(_ ground: NSColor) -> FormLook {
+        var l = self
+        l.ground = ground
         // Small grey words stay readable on it.
         var part: CGFloat = 0
         while Self.contrast(l.quiet, l.ground) < 4.6, part < 1 { part += 0.1; l.quiet = Self.mix(ink, into: quiet, part) }
@@ -112,6 +118,23 @@ enum TermMotion {
         guard !isOff, let layer = v.layer else { return }
         let a = CABasicAnimation(keyPath: "opacity"); a.fromValue = 0.3; a.duration = 0.14; a.timingFunction = ease
         layer.add(a, forKey: "turn")
+    }
+    /// The next page comes from the right, the one before from the left.
+    static func push(_ v: NSView, forward: Bool) {
+        guard !isOff, v.window != nil, let layer = v.layer else { return }
+        let a = CABasicAnimation(keyPath: "transform.translation.x"), o = CABasicAnimation(keyPath: "opacity")
+        a.fromValue = forward ? 36 : -36; o.fromValue = 0
+        add(a, to: layer, "push"); add(o, to: layer, "come")
+    }
+    /// Out to the right, and then hidden. It can be called back on its way.
+    static func leave(_ v: NSView, by dx: CGFloat) {
+        guard !isOff, v.window != nil, let layer = v.layer else { v.isHidden = true; return }
+        let a = CABasicAnimation(keyPath: "transform.translation.x")
+        a.toValue = dx; a.fillMode = .forwards; a.isRemovedOnCompletion = false
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { MainActor.assumeIsolated { if layer.animation(forKey: "leave") != nil { v.isHidden = true; layer.removeAnimation(forKey: "leave") } } }
+        add(a, to: layer, "leave")
+        CATransaction.commit()
     }
     private static func add(_ a: CABasicAnimation, to l: CALayer, _ key: String) { a.duration = time; a.timingFunction = ease; l.add(a, forKey: key) }
     /// Where it is on the display at this moment, in the middle of a move too.
