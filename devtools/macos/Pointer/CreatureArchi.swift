@@ -19,7 +19,7 @@ extension Creature {
         let chainSide = -side, turned = spin * side, haul = turned - 0.35 * sin(2 * turned), heave = abs(sin(haul)) * pound
         let guards = max(sit, wait) * (1 - lie) * (1 - flame) * (1 - rage) * (1 - pound) * (1 - pat) * (1 - carry)
         let shake = sin(time * 47) * 0.5 * rage, breath = sin(time * 1.7) * 0.3 * (1 - lie) + belly * 1.2, bob = abs(sin(phase)) * 1.7 * step
-        let chestFrame = Frame(chest), hipsFrame = Frame(hips), look = head + glance * cos(head) + sin(time * 0.75) * 0.55 * sit * (1 - lie) * (1 - flame), headFrame = Frame(look)
+        let square = Frame(chest), chestFrame = Frame(chest + 0.85 * chainSide * pound) /* turns its chest to the chain, so that both arms reach it */, hipsFrame = Frame(hips), look = head + glance * cos(head) + sin(time * 0.75) * 0.55 * sit * (1 - lie) * (1 - flame), headFrame = Frame(look)
         func ground(_ frame: Frame, _ j: Joint) -> SIMD2<Float> { frame.f * j.x + frame.s * j.y }
         func picture(_ g: SIMD2<Float>, _ z: Float) -> SIMD2<Float> { let q = Self.seen(g, z); return SIMD2(q.x + shake, q.y) }
         func at(_ frame: Frame, _ j: Joint) -> SIMD2<Float> { picture(ground(frame, j), j.z) }
@@ -28,12 +28,13 @@ extension Creature {
         // Leans into its run, and back when it hauls something.
         let lean = 5.5 * hurry + 1.6 * step - 2.5 * carry - 2.4 * seat, low = 1.2 * guards + 1.5 * hurry - bob + 2 * seat + (2 + 2.6 * heave) * pound
         let off = -chainSide * (1 + 3.6 * heave) * pound   // throws its weight away from the chain
-        let pelvis: Joint = [0, off * 0.5, 13.4 - low], breast: Joint = [lean * 0.6, off, 21 - low + breath], skull: Joint = [lean + 1.2, off * 1.7 + 1.6 * seat, 33.4 - low * 1.2 + breath * 0.8 - 2.2 * lie - 2 * hurry]
+        let thrown = square.s * off, away = SIMD2(simd_dot(thrown, chestFrame.f), simd_dot(thrown, chestFrame.s))
+        let pelvis: Joint = [0, off * 0.5, 13.4 - low], breast: Joint = [lean * 0.6 + away.x, away.y, 21 - low + breath], skull: Joint = [lean + 1.2 + away.x * 1.4, away.y * 1.4 + 1.6 * seat, 33.4 - low * 1.2 + breath * 0.8 - 2.2 * lie - 2 * hurry]
 
         // MARK: Limbs, each with how near it is
         var before: [(Float, [Piece])] = [], after: [(Float, [Piece])] = [], last: [Piece] = []
         // A chain hangs beside it, on the pointer's side; it moves as the page does.
-        let chainAt: Joint = [9, chainSide * 12.5, 20]
+        let chainAt: Joint = [10.5, chainSide * 9.6, 17]
         for s: Float in [-1, 1] {
             // The hind legs of a horse: knee forward, hock back.
             let ph = phase + (s > 0 ? 0 : .pi), swing = (5.5 + 6.5 * hurry) * step, tap = s > 0 ? max(0, sin(time * 5)) * 2.6 * wait * (1 - step) + (doing != .roll && spin == 0 ? 5 * sin(.pi * roll) : 0) : 0
@@ -52,7 +53,8 @@ extension Creature {
             palm = mix(palm, s > 0 ? [breast.x + 8, s * 11, breast.z - 3.6] : [breast.x + 2.5, s * 8, pelvis.z + 0.8], flame); out_ = mix(out_, s > 0 ? [-1, s * 2, -3] : [-1.5, s * 5.5, 0], flame)
             // Hand over hand: one goes with the chain, the other lets go and reaches for the next grip.
             let turn = haul + (s > 0 ? 0 : .pi), free = max(0, -sin(turn))
-            palm = mix(palm, [chainAt.x - 2 * free, chainAt.y - chainSide * 3.5 * free, chainAt.z + 10 * cos(turn)], pound); out_ = mix(out_, [-1, s * 1.5, -1.5], pound)
+            let link = ground(square, [chainAt.x - 2 * free, chainAt.y - chainSide * 3 * free, 0])
+            palm = mix(palm, [simd_dot(link, chestFrame.f), simd_dot(link, chestFrame.s), chainAt.z + 6.5 * cos(turn)], pound)
             palm = mix(palm, [breast.x + 4, s * 14.8, breast.z - 5 + 3 * call], rage)
             // On its throne: one fist under its chin, the other hand on the arm of the seat.
             palm = mix(palm, s > 0 ? [skull.x + 7, 8, skull.z - 9.6] : [7.5, -13.4, 16], seat)
@@ -65,7 +67,15 @@ extension Creature {
             }
             // Points straight at the pointer, before its body, whichever way that is.
             hold += (shoulder + SIMD2(aims.x * 16, 7) - hold) * points; pz += (sz - aims.y * 16 - pz) * points
-            let middle = simd_mix((shoulder + hold) / 2 + ground(chestFrame, [out_.x, out_.y, 0]), ground(chestFrame, [s > 0 ? 4 : 0.5, s * 13.4, 0]), SIMD2(repeating: seat)), mz = lerp((sz + pz) / 2 + out_.z, 15.6, seat)
+            var elbow = SIMD3<Float>.zero
+            if pound > 0 {   // Arms of flesh and bone: neither half gets longer, so the elbow bends out and down.
+                let from = SIMD3(shoulder.x, shoulder.y, sz); var d = SIMD3(hold.x, hold.y, pz) - from; let long = simd_length(d), half: Float = 8.8
+                if long > 2 * half { d *= lerp(1, 2 * half / long, pound); hold = shoulder + SIMD2(d.x, d.y); pz = sz + d.z }
+                let way = simd_normalize(d), wide = chestFrame.s * s * 0.7, out3 = SIMD3(wide.x, wide.y, -0.8), over = simd_normalize(out3 - way * simd_dot(out3, way))
+                elbow = from + d / 2 + over * max(half * half - simd_length_squared(d) / 4, 0).squareRoot()
+            }
+            var middle = simd_mix((shoulder + hold) / 2 + ground(chestFrame, [out_.x, out_.y, 0]), ground(chestFrame, [s > 0 ? 4 : 0.5, s * 13.4, 0]), SIMD2(repeating: seat)); var mz = lerp((sz + pz) / 2 + out_.z, 15.6, seat)
+            middle += (SIMD2(elbow.x, elbow.y) - middle) * pound; mz += (elbow.z - mz) * pound
             let p = picture(shoulder, sz), q = picture(middle, mz), r = picture(hold, pz), wrist = q + (r - q) * 0.25, cuff = q + (r - q) * 0.72
             var arm = [Piece([p, q], 2.9, to: 2.5, skin, line: line, part: s > 0 ? 9 : 10), Piece([wrist, cuff], 2.8, to: 3, leather, line: line, part: s > 0 ? 12 : 13), Piece([cuff, cuff], 1.2, gold),
                        Piece([r, r], 3.1, skin, line: line, part: s > 0 ? 14 : 15)]
@@ -92,7 +102,11 @@ extension Creature {
                 for (r, hex) in [(2.1, 0xF50A1A), (0.9, 0xFFE9E2)] as [(Float, Int)] { for (a, b) in zip(bolt, bolt.dropFirst()) { last.append(Piece([a, b], r * pat, hex, line: r > 1 ? 0.05 : 0, part: 43)) } }
                 last.append(Piece([to, to], 3.6 * pat, 0xFF4A4A, line: 0.05, part: 43)); last.append(Piece([to, to], 1.9 * pat, 0xFFFFFF))
             }
-            if pound > 0.5 || points > 0.5 { last += arm; before.append((shoulder.y - 1, armour)); continue }
+            if pound > 0.5 {   // the arm on the chain's side starts behind the head, the other one passes before the body
+                if s == chainSide { last.insert(contentsOf: arm.dropFirst(), at: 0); before.append((shoulder.y + 60, [arm[0]] + armour)) } else { last += arm + armour }
+                continue
+            }
+            if points > 0.5 { last += arm; before.append((shoulder.y - 1, armour)); continue }
             let near = hold.y + shoulder.y * 0.6
             if near > -1 || guards > 0.5 && chestFrame.f.y > 0 { after.append((near + guards * s, arm + (near > 60 ? [] : armour))) } else { before.append((near, armour.isEmpty ? arm : arm + armour)) }
         }
@@ -199,14 +213,36 @@ extension Creature {
             for s: Float in [-1, 1] { let v = time * 0.7 + (s > 0 ? 0.5 : 0), u = v - floor(v); stroke((s * 0.98, 0.3 - 0.75 * u), (s * 0.98, 0.16 - 0.75 * u), 0.5, to: 1.15, 0x9FE0FF, sweat * min(1, (1 - u) * 5)) }
         }
         if pound > 0.02 {
-            let half = floor(haul / .pi), run = 10 * (1 - cos(haul - half * .pi)) + 20 * half, gap: Float = 5.2, from = -run - floor(-run / gap) * gap
+            let half = floor(haul / .pi), run = 6.5 * (1 - cos(haul - half * .pi)) + 13 * half, gap: Float = 6.2, from = -run - floor(-run / gap) * gap
+            // A chain out of hell: black iron, red-hot where it leaves the burning ground, darker as it cools on its way up.
+            func warm(_ z: Float, _ cold: Int, _ hot: Int) -> Int {
+                let k = min(max(1 - (z - 4) / 34, 0), 1) * (0.85 + 0.15 * sin(time * 5 + z)); func part(_ n: Int) -> Int { Int(lerp(Float(cold >> n & 255), Float(hot >> n & 255), k)) << n }
+                return part(16) | part(8) | part(0)
+            }
+            let grown = smooth(pound * 1.4), foot = at(square, [chainAt.x, chainAt.y, 0])
             var links: [Piece] = []
-            for i in 0..<10 {
-                let z = 1 + from + Float(i) * gap, faint = min(1, min((z - 0.5) / 5, (52 - z) / 7)) * smooth(pound * 1.4); guard faint > 0.02 else { continue }
-                let sway = sin(haul * 2 + z * 0.12) * 0.7, c = at(chestFrame, [chainAt.x, chainAt.y + sway, z]), flat = (i + Int(floor(-run / gap))) % 2 != 0
-                let a = c + SIMD2(0, -1.7), b = c + SIMD2(0, 1.7)
-                if flat { links.append(Piece([a - SIMD2(0, 0.8), b + SIMD2(0, 0.8)], 1 * faint, 0x8F98AB, line: 0.8 * faint, part: 44)) }
-                else { links += [Piece([a, b], 2.5 * faint, 0xB9C1D0, line: 0.8 * faint, part: 44), Piece([a, b], 0.9 * faint, ink)] }
+            for (wide, hex, line) in [(8.6, 0x2C1A20, 0.8), (6.6, 0xE8361A, 0), (4.4, 0xFFB03A, 0)] as [(Float, Int, Float)] {   // the ground breaks open
+                links.append(Piece((0..<10).map { i in let a = Float(i) * .pi / 5, w = wide * grown * (i % 2 == 0 ? 1.12 : 0.78); return foot + SIMD2(cos(a) * w, sin(a) * w * 0.42) }, 0.4, hex, line: line * grown, part: line > 0 ? 47 : 0))
+            }
+            func tongue(_ x: Float, _ y: Float, _ tall: Float, _ n: Float) {
+                let t = tall * grown * (0.8 + 0.2 * sin(time * 11 + n * 2)), a = foot + SIMD2(x, y), sway = sin(time * 7 + n) * 1.2, b = a + SIMD2(sway * 0.4, -t * 0.5), c = a + SIMD2(sway, -t)
+                for (w, hex) in [(2.3, 0xE8361A), (1.2, 0xFFC24A)] as [(Float, Int)] { links += [Piece([a, b], w * grown, to: w * 0.75 * grown, hex, line: w > 2 ? 0.05 : 0, part: 48), Piece([b, b + (c - b) * (w > 2 ? 1 : 0.6)], w * 0.75 * grown, to: 0.25, hex, line: w > 2 ? 0.05 : 0, part: 48)] }
+            }
+            tongue(-5.4, -0.6, 10, 0); tongue(5.2, -0.8, 11.5, 1)
+            for i in 0..<9 {
+                let z = 1 + from + Float(i) * gap, faint = min(1, min((z + 1) / 4, (54 - z) / 7)) * grown; guard faint > 0.02 else { continue }
+                let sway = sin(haul * 2 + z * 0.12) * 0.7, c = at(square, [chainAt.x, chainAt.y + sway, z]), flat = (i + Int(floor(-run / gap))) % 2 != 0
+                let a = c + SIMD2(0, -2), b = c + SIMD2(0, 2), iron = warm(z, 0x3B3038, 0x7A2A22), glow = warm(z, 0xD8361C, 0xFFC24A)
+                if flat { links += [Piece([a - SIMD2(0, 1), b + SIMD2(0, 1)], 1.3 * faint, iron, line: 0.8 * faint, part: 44), Piece([a, b], 0.5 * faint, glow)] }
+                else {
+                    for s: Float in [-1, 1] { links.append(Piece([c + SIMD2(s * 2 * faint, 0), c + SIMD2(s * 5.2 * faint, -1.6 * faint)], 1.2 * faint, to: 0.3, iron, line: 0.7 * faint, part: 44)) }   // barbs
+                    links += [Piece([a, b], 3 * faint, iron, line: 0.8 * faint, part: 44), Piece([a, b], 1.75 * faint, glow), Piece([a, b], 1 * faint, 0x22141A)]
+                }
+            }
+            tongue(-2.4, 1.6, 7, 2); tongue(2.6, 1.8, 8, 3)
+            for i in 0..<5 {   // embers
+                let v = time * 0.9 + Float(i) / 5, u = v - floor(v), x = (i % 2 == 0 ? 1 : -1) * (3.5 + Float(i)) + sin(time * 3 + Float(i) * 2) * 1.5, q = foot + SIMD2(x, -6 - 34 * u), size = 1.1 * grown * min(1, (1 - u) * 2)
+                if size > 0.2 { links.append(Piece([q, q], size, u < 0.5 ? 0xFFB03A : 0xF0481E, line: 0.05, part: 49)) }
             }
             out.pieces += links
         }
@@ -215,19 +251,42 @@ extension Creature {
         return out
     }
 
-    /// Dark stone edged with gold, with a red back; it rises from the ground, `k` 0...1.
+    /// Black rock split by fire, with great horns, thorns and skulls; it rises from the ground, `k` 0...1.
     private func throne(_ k: Float, _ at: (SIMD3<Float>) -> SIMD2<Float>) -> [Piece] {
-        let wide = 0.5 + 0.5 * k, stone = 0x4A4F66, pale = 0x676E8A, gold = 0xE2A93F
+        let wide = 0.5 + 0.5 * k, rock = 0x2F2932, pale = 0x483E4A, bone = 0xD9CDB4, shade = 0x9C8D78, glow = 0.8 + 0.2 * sin(time * 1.9), fire = 0xE8361A, heart = 0xFFB03A
         func put(_ f: Float, _ s: Float, _ z: Float) -> SIMD2<Float> { at([f, s * wide, z * k]) }
-        func block(_ f: (Float, Float), _ s: (Float, Float), _ z: (Float, Float), _ hex: Int) -> Piece { Piece(Self.outline([f.0, f.1].flatMap { a in [s.0, s.1].flatMap { b in [put(a, b, z.0), put(a, b, z.1)] } }), 0.6, hex, line: 0.9, part: 45) }
-        func plane(_ p: [(Float, Float)], _ f: Float, _ hex: Int, line: Float = 0) -> Piece { Piece(p.map { put(f, $0.0, $0.1) }, 0.5, hex, line: line, part: line > 0 ? 45 : 0) }
-        var out = [plane([(-14, 0), (14, 0), (15.5, 52), (10, 43), (5.5, 47), (0, 58), (-5.5, 47), (-10, 43), (-15.5, 52)], -6.5, stone, line: 0.9),
-                   plane([(-11, 9), (11, 9), (11.4, 40), (9.4, 39.4), (5.4, 43), (0, 51), (-5.4, 43), (-9.4, 39.4), (-11.4, 40)], -6.4, gold), plane([(-9.8, 9), (9.8, 9), (9.8, 37.4), (5, 41), (0, 48.5), (-5, 41), (-9.8, 37.4)], -6.3, 0x8C2338)]
-        for (s, z) in [(-15.2, 51), (15.2, 51), (0, 57)] as [(Float, Float)] { out.append(Piece([put(-6.4, s, z), put(-6.4, s, z)], 1.9 * k, gold, line: 0.9, part: 45)) }
-        out.append(block((-6.5, 7), (-13.5, 13.5), (0, 8), stone)); out.append(plane([(-12, 1.4), (12, 1.4), (12, 6.6), (-12, 6.6)], 7.1, pale)); out.append(plane([(-10, 3.4), (10, 3.4), (10, 4.4), (-10, 4.4)], 7.2, gold))
+        func block(_ f: (Float, Float), _ s: (Float, Float), _ z: (Float, Float), _ hex: Int) -> Piece { Piece(Self.outline([f.0, f.1].flatMap { a in [s.0, s.1].flatMap { b in [put(a, b, z.0), put(a, b, z.1)] } }), 0.4, hex, line: 0.9, part: 45) }
+        func plane(_ p: [(Float, Float)], _ f: Float, _ hex: Int, line: Float = 0) -> Piece { Piece(p.map { put(f, $0.0, $0.1) }, 0.3, hex, line: line, part: line > 0 ? 45 : 0) }
+        func spike(_ f: Float, _ p: [(Float, Float)], _ r: Float, _ hex: Int) -> [Piece] {   // tapers to a point along its corners, with no line at the joints
+            let n = Float(p.count - 1); return [Float(0.9), 0].flatMap { line in zip(p, p.dropFirst()).enumerated().map { i, e in Piece([put(f, e.0.0, e.0.1), put(f, e.1.0, e.1.1)], r * k * (1 - Float(i) / n) + 0.25, to: r * k * (1 - Float(i + 1) / n) + 0.25, hex, line: line, part: line > 0 ? 45 : 0) } }
+        }
+        func crack(_ f: Float, _ p: [(Float, Float)], _ r: Float) -> [Piece] {
+            [(r, fire), (r * 0.45, heart)].flatMap { w, hex in zip(p, p.dropFirst()).map { a, b in Piece([put(f, a.0, a.1), put(f, b.0, b.1)], w * k * glow, hex) } }
+        }
+        func skull(_ f: Float, _ s: Float, _ z: Float, _ r: Float) -> [Piece] {
+            let c = put(f, s, z), r = r * k
+            var out = [Piece([c + SIMD2(0, r * 0.75), c + SIMD2(0, r * 1.1)], r * 0.62, bone, line: 0.8, part: 45), Piece([c, c], r, bone, line: 0.8, part: 45), Piece([c + SIMD2(0, r * 0.6), c + SIMD2(0, r * 1.1)], r * 0.55, bone)]
+            for e: Float in [-1, 1] { let o = c + SIMD2(e * r * 0.42, r * 0.18); out += [Piece([o, o], r * 0.32, 0x241A20), Piece([o, o], r * 0.17 * glow, 0xFF7A22)] }
+            for t: Float in [-0.3, 0, 0.3] { out.append(Piece([c + SIMD2(t * r, r * 1.05), c + SIMD2(t * r, r * 1.6)], 0.25, 0x5A4C44)) }
+            return out
+        }
+        var out: [Piece] = []
+        for s: Float in [-1, 1] {   // two pairs of horns behind the back
+            out += spike(-7, [(s * 11, 30), (s * 18, 33), (s * 21.5, 41), (s * 19.5, 51)], 3.4, bone) + spike(-7, [(s * 11, 17), (s * 18, 18.5), (s * 21, 25)], 2.7, shade)
+        }
+        out.append(plane([(-13, 0), (13, 0), (14.5, 27), (17, 42), (11.5, 37), (10, 53), (5, 45), (0, 49), (-5, 44), (-9, 55), (-12, 38), (-16.5, 45), (-14.5, 28)], -6.5, rock, line: 0.9))
+        out += [plane([(-12, 8), (-8, 8), (-7, 40), (-9, 49), (-10.8, 36), (-13.4, 39)], -6.4, pale), plane([(8, 8), (10.5, 8), (12.6, 28), (14.6, 37), (10.8, 34), (9.4, 47), (6.4, 41)], -6.4, pale)]
+        out += crack(-6.3, [(-9, 50), (-8, 43), (-10.6, 36), (-9.4, 30), (-12.4, 23), (-11.4, 15)], 0.95) + crack(-6.3, [(9.6, 47), (10.8, 40), (9, 34), (12, 27), (10.8, 18)], 0.95) + crack(-6.3, [(10.6, 38), (14.4, 38.5)], 0.6)
+        // A horned skull keeps watch over its head.
+        for s: Float in [-1, 1] { out += spike(-6, [(s * 2.5, 55.5), (s * 7, 56.5), (s * 8.5, 61)], 1.6, shade) }
+        out += skull(-6, 0, 54, 4.2)
+        out += [block((-6.5, 7), (-13.5, 13.5), (0, 8), rock), plane([(-11.5, 0.8), (-2, 1.4), (-4, 6.8), (-12, 6.4)], 7.1, pale)] + crack(7.2, [(-12.5, 5), (-7, 3), (-3, 5), (2, 2.4), (7, 5), (12, 3)], 0.9)
         for s: Float in [-1, 1] {
-            out.append(block((-6, 7), (s * 11.4, s * 15.4), (0, 13), stone)); out.append(plane([(s * 12.2, 1.6), (s * 14.6, 1.6), (s * 14.6, 11), (s * 12.2, 11)], 7.1, pale))
-            out.append(Piece([put(7, s * 13.4, 13), put(7, s * 13.4, 13)], 2.3 * k, gold, line: 0.9, part: 45))
+            out += spike(2, [(s * 14, 5), (s * 19, 8.5)], 1.8, shade) + [block((-6, 7), (s * 11.4, s * 15.4), (0, 12), rock)] + crack(7.1, [(s * 14.4, 9), (s * 12.8, 6), (s * 14, 3), (s * 13, 0.5)], 0.7) + skull(7, s * 13.4, 13, 2.9)
+        }
+        for (s, tall, n) in [(-17, 7, 0), (17, 7.5, 1), (-14.5, 4.5, 2), (14.8, 5, 3)] as [(Float, Float, Float)] {   // fire licks out from under it
+            let a = put(8, s, 0), t = tall * k * (0.8 + 0.2 * sin(time * 6 + n * 2)), sway = sin(time * 4 + n) * 0.9
+            for (w, hex) in [(1.9, fire), (1, heart)] as [(Float, Int)] { out += [Piece([a, a + SIMD2(sway, -t * (w > 1.5 ? 1 : 0.65))], w * k, to: 0.25, hex, line: w > 1.5 ? 0.05 : 0, part: 48)] }
         }
         return out
     }

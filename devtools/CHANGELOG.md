@@ -12,13 +12,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - **Pointer companion** (Settings › Experimental, off at first): the arrow becomes a small dot everywhere on the Mac, and a
-  black cat, a robot or Archi runs after it. It taps where you click, holds what you drag, rolls up while you
-  scroll, gets dizzy when you go round and round, and falls asleep when you leave it. It steps aside and fades when the
-  pointer slows down, so buttons stay readable, and its voice has a switch. The original pointers are kept on disk first and
-  come back when you switch it off, quit, or the app dies; if anything ever looks wrong, logging out and in resets them. With
-  Reduce motion on, only the dot shows. Archi has manners of its own: it stands guard with crossed arms, plays with a
-  green flame, sleeps on a throne, strikes with a small red bolt where you click, sweats at a heavy chain while you scroll,
-  and when you go round and round it roars and strikes the pointer with lightning.
+  black cat, a robot or Archi runs after it. It taps where you click, holds what you drag, rolls up while you scroll, gets
+  dizzy when you go round and round, and falls asleep when you leave it. It steps aside and fades when the pointer slows
+  down, so buttons stay readable, and its voice has a switch. The original pointers are kept on disk first and come back when
+  you switch it off, quit, or the app dies; if anything ever looks wrong, logging out and in resets them. With Reduce motion
+  on, only the dot shows. Archi has manners of its own: it stands guard with crossed arms, plays with a green flame, sleeps
+  on a throne of black rock and fire, strikes with a small red bolt where you click, hauls a red-hot chain out of the burning
+  ground while you scroll, in a sweat, and when you go round and round it roars and strikes the pointer with lightning.
 - **What is left today, on a small card beside the chat:** habits and the reminders you set, in the order of the day. Press one
   and it leaves the list; **Done** at the bottom brings it back. The list button in the chat's header hides the card, and then
   shows how many are left. The card opens on a lifelike lake under snowy mountains, a 3D view made by code in the

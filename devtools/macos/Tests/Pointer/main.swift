@@ -264,7 +264,7 @@ for kind in [Creature.Kind.robot, .archi] {
         }
     }
     check(worst < 9, "no part of the \(kind) jumps between two pictures (\(worst) points, part \(part))")
-    check(edge > 3 && most < (kind == .robot ? 48 : 150), "it stays inside its square (\(edge)), \(most) pieces at most")
+    check(edge > 3 && most < (kind == .robot ? 48 : 250), "it stays inside its square (\(edge)), \(most) pieces at most")
     func pieces(_ way: SIMD2<Float>) -> Int { var c = Creature(at: .zero, kind: kind); run(&c, 0.8) { t in .init(at: way * t) }; return c.shape().pieces.count }
     check(pieces(SIMD2(0, 400)) > pieces(SIMD2(0, -400)) + 5, "a face in front, none on its back")
 }
@@ -281,7 +281,10 @@ do {
     run(&c, 1) { t in .init(at: SIMD2(0, t * 90)) }; check(!has(45), "which is gone when it wakes")
     run(&c, 0.15) { t in .init(at: SIMD2(0, 90), pressed: t < 0.05) }; check(has(43), "a red bolt for a click"); run(&c, 1) { _ in .init(at: .zero) }; check(!has(43), "for a moment")
     run(&c, 0.5) { _ in .init(at: .zero, scrolled: -14) }; check(has(44) && has(46) && part(32)!.place.z < 14, "hauls a chain while the hand scrolls, in a sweat, and is no ball")
-    run(&c, 5) { t in .init(at: SIMD2(sin(t) * 3, 0)) }; check(!has(44) && !has(46) && c.doing != .roll, "and lets go of it, and dries")
+    var longest: Float = 0
+    for _ in 0..<120 { c.step(1 / 60, .init(at: .zero, scrolled: -14)); longest = max(longest, part(9)?.place.z ?? 0, part(10)?.place.z ?? 0) }
+    check(has(47) && longest > 5 && longest < 8.8 / 2 + 4, "out of burning ground, with arms no longer than they are (\(longest))")
+    run(&c, 5) { t in .init(at: SIMD2(sin(t) * 3, 0)) }; check(!has(44) && !has(46) && !has(47) && c.doing != .roll, "and lets go of it, and dries")
     c = Creature(at: SIMD2(70, 0), kind: .archi); var roared: Float?, struck: Float?, t: Float = 0
     while t < 7 { t += 1 / 60; let a = min(t, 2.4) * 10; c.step(1 / 60, .init(at: SIMD2(cos(a) * 70, sin(a) * 70))); if roared == nil, c.calls == 1 { roared = t }; if struck == nil, c.strikes == 1 { struck = t } }
     check(roared != nil && struck != nil && struck! - roared! > 1.2 && c.strikes == 1 && c.calls == 1, "made furious it roars first, then strikes once (\(roared ?? 0), \(struck ?? 0))")
