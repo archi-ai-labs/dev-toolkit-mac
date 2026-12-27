@@ -67,7 +67,8 @@ do {
     x = speaking(); check(x.on(.quiet) == [], "đang nói thì không tính là im lặng")
     x = ready(); check(x.on(.broke) == [.close] && x.state == .failed(.broke) && x.on(.start(told: true)) == [.ask], "hỏng âm thanh: tắt, bấm lại được")
     x = TalkFlow(); _ = x.on(.start(told: true)); check(x.on(.refused(.noSpeech)) == [.close] && TalkFlow.settings(.noSpeech) != nil, "không được phép: chỉ đường")
-    for p in [TalkFlow.Problem.noMic, .noSpeech, .unavailable, .noAnswerer, .broke, .quiet] { check(!TalkFlow.says(p).isEmpty, "có lời: \(p)") }
+    x = ready(); _ = x.on(.voice(true)); check(x.on(.refused(.dictationOff)) == [.close] && x.state == .failed(.dictationOff) && TalkFlow.settings(.dictationOff) != nil, "macOS tắt Đọc chính tả giữa câu: tắt micro, nói lý do, chỉ đường")
+    for p in [TalkFlow.Problem.noMic, .noSpeech, .unavailable, .noAnswerer, .broke, .quiet, .dictationOff] { check(!TalkFlow.says(p).isEmpty, "có lời: \(p)") }
 
     check(TalkFlow.spoken(" / clear") == "clear" && TalkFlow.spoken("//task mở") == "task mở" && TalkFlow.spoken(" . ") == "", "lời nói không thành lệnh")
 }

@@ -76,6 +76,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Voice said only that listening stopped by itself** when Dictation is off in macOS, and talking back and forth listened in
+  vain. Both now say so and open the right page of System Settings.
 - **The buddy with a model from Ollama** no longer thinks in silence before it answers: a Qwen model took over a minute, now
   a second or two.
 - **A habit the buddy offered could go missing**, with the words after it, when the model closed its command with spaces. Words

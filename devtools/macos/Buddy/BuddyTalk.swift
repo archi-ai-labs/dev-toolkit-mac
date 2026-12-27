@@ -21,7 +21,7 @@ struct TalkFlow: Equatable {
         case waiting
         case failed(Problem)
     }
-    enum Problem: Equatable { case noMic, noSpeech, unavailable, noAnswerer, broke, quiet }
+    enum Problem: Equatable { case noMic, noSpeech, unavailable, noAnswerer, broke, quiet, dictationOff }
     enum Event: Equatable {
         case start(told: Bool), agree, allowed, refused(Problem)
         /// Someone began or stopped speaking, by the sound alone.
@@ -64,6 +64,7 @@ struct TalkFlow: Equatable {
         case (.agree, .notice): state = .asking; return [.ask]
         case (.allowed, .asking): state = .listening; return [.open]
         case (.refused(let p), .notice), (.refused(let p), .asking): return fail(p)
+        case (.refused(let p), _) where live: return fail(p)   // refused in the middle: say why, do not go on listening in vain
         case (.broke, _) where live: return fail(.broke)
         case (.quiet, .listening): return fail(.quiet)
 
@@ -116,13 +117,14 @@ struct TalkFlow: Equatable {
         case .noMic: VoiceFlow.says(.noMic)
         case .noSpeech: VoiceFlow.says(.noSpeech)
         case .unavailable: VoiceFlow.says(.unavailable)
+        case .dictationOff: VoiceFlow.says(.dictationOff)
         case .noAnswerer: L("No AI can answer right now. Pick one in the chat first.", "Chưa có AI nào trả lời được. Chọn một AI trong chat trước nhé.")
         case .broke: L("The sound was cut off. The microphone is closed.", "Âm thanh bị ngắt. Micro đã tắt.")
         case .quiet: L("Nobody spoke for a minute, so the microphone is closed.", "Một phút không ai nói nên tôi đã tắt micro.")
         }
     }
     static func settings(_ p: Problem) -> URL? {
-        switch p { case .noMic: VoiceFlow.settings(.noMic); case .noSpeech: VoiceFlow.settings(.noSpeech); default: nil }
+        switch p { case .noMic: VoiceFlow.settings(.noMic); case .noSpeech: VoiceFlow.settings(.noSpeech); case .dictationOff: VoiceFlow.settings(.dictationOff); default: nil }
     }
 }
 

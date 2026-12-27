@@ -229,6 +229,7 @@ import Combine
     private func watch() {
         scribe?.onHeard = { [weak self] in self?.words($0) }
         scribe?.onWords = { [weak self] in self?.send(.words($0)) }
+        (scribe as? AppleScribe)?.onOff = { [weak self] in self?.send(.refused(.dictationOff)) }
         watching = chat.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in MainActor.assumeIsolated { self?.look() } }
         away.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0); DistributedNotificationCenter.default().removeObserver($0) }
         // Asleep, locked or handed to someone else: it does not go on listening.

@@ -33,6 +33,8 @@ extension CallAudio: TalkSound {}
 /// macOS's speech recognition, one request for each sentence: nothing is sent while nobody speaks.
 @MainActor final class AppleScribe: TalkScribe {
     var onHeard: (String) -> Void = { _ in }, onWords: (String) -> Void = { _ in }
+    /// macOS refuses every sentence until this is put right.
+    var onOff: () -> Void = {}
     private let recognizer: SFSpeechRecognizer?
     private var request: SFSpeechAudioBufferRecognitionRequest?, task: SFSpeechRecognitionTask?, turn = 0
     private let format = AVAudioFormat(standardFormatWithSampleRate: CallSound.rate, channels: 1)!
@@ -53,10 +55,10 @@ extension CallAudio: TalkSound {}
         request = r
         for p in before { take(p) }
         task = recognizer.recognitionTask(with: r) { [weak self] result, error in
-            let text = result?.bestTranscription.formattedString, final = result?.isFinal ?? false, failed = error != nil
+            let text = result?.bestTranscription.formattedString, final = result?.isFinal ?? false, failed = error != nil, off = error.flatMap(VoiceFlow.Problem.init) == .dictationOff
             Task { @MainActor in
                 guard let self, self.turn == mine else { return }
-                if let text, !final { self.onHeard(text) } else if final || failed { self.onWords(text ?? "") }
+                if off { self.onOff() } else if let text, !final { self.onHeard(text) } else if final || failed { self.onWords(text ?? "") }
             }
         }
     }

@@ -1087,7 +1087,10 @@ do {
     v = VoiceFlow(); _ = v.on(.press); _ = v.on(.allowed)
     check(v.on(.broke) == [.stop] && v.state == .failed(.broke), "bị ngắt khi chưa nghe gì: báo lỗi")
     check(VoiceFlow().listening == false && VoiceFlow.longest <= 60, "micro không mở quá một phút")
-    for p in [VoiceFlow.Problem.noMic, .noSpeech, .unavailable, .heardNothing, .broke] { check(!VoiceFlow.says(p).isEmpty, "lỗi có lời: \(p)") }
+    v = VoiceFlow(); _ = v.on(.press); _ = v.on(.allowed)
+    check(v.on(.refused(.dictationOff)) == [.stop] && v.state == .failed(.dictationOff) && !v.held && VoiceFlow.settings(.dictationOff) != nil, "macOS tắt Đọc chính tả: tắt micro, chỉ đường")
+    check(VoiceFlow.Problem(NSError(domain: "kLSRErrorDomain", code: 201)) == .dictationOff && VoiceFlow.Problem(NSError(domain: "kLSRErrorDomain", code: 301)) == nil, "chỉ lỗi 201 là Đọc chính tả tắt")
+    for p in [VoiceFlow.Problem.noMic, .noSpeech, .unavailable, .heardNothing, .broke, .dictationOff] { check(!VoiceFlow.says(p).isEmpty, "lỗi có lời: \(p)") }
 }
 
 // MARK: Energy levels, the one gate and the small knacks
