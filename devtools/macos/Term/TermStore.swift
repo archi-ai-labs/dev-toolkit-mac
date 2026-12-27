@@ -66,10 +66,19 @@ struct TermCommand: Codable, Equatable {
     var name = "", text = "", group = "", runs = false
 
     enum Problem: Equatable { case empty, long, control, name, group }
+    /// One space at the end stays: a word is still to be typed there.
     var tidied: TermCommand {
         var c = self
-        c.text = text.trimmingCharacters(in: .whitespacesAndNewlines); c.group = group.trimmingCharacters(in: .whitespacesAndNewlines); c.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        c.text = text.trimmingCharacters(in: .whitespacesAndNewlines); if !c.text.isEmpty, text.hasSuffix(" ") { c.text += " " }
+        c.group = group.trimmingCharacters(in: .whitespacesAndNewlines); c.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return c
+    }
+    /// As they are listed: group by group, first the ones without a name. The first nine have a key each.
+    static func inOrder(_ list: [TermCommand]) -> [TermCommand] {
+        Set(list.map(\.group)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }.flatMap { g in
+            let here = list.filter { $0.group == g }
+            return here.filter(\.name.isEmpty) + here.filter { !$0.name.isEmpty }
+        }
     }
     /// Without a name the command is its own.
     var title: String { name.isEmpty ? text : name }

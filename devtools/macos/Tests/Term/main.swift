@@ -338,9 +338,47 @@ do {
     let again = TermStore(folder: home)
     check(again.groups == [g] && again.recent.count == 8 && again.recent.first == "config:a" && Set(again.recent).count == 8, "kept: \(again.groups) \(again.recent)")
     check(again.commands.first?.group == "Disk", "a command's group")
+    let mixed = [("b", "x", "G2"), ("", "y", "G10"), ("a", "z", ""), ("", "w", "G2")].map { TermCommand(name: $0.0, text: $0.1, group: $0.2) }
+    check(TermCommand.inOrder(mixed).map(\.text) == ["z", "w", "x", "y"], "commands in the order they are listed, for their keys")
     c.group = String(repeating: "x", count: 41); check(c.problem == .group, "a long group name"); c.group = "a\nb"; check(c.problem == .group, "one line")
     try? again.remove(group: g.id); check(TermStore(folder: home).groups.isEmpty, "a group removed")
     check(!TermGroup(name: "", places: ["local"]).isFine && !TermGroup(name: "x").isFine && !TermGroup(name: "x", places: Array(repeating: "local", count: 17)).isFine, "a group that will not do")
+}
+
+check([nil, "Maximize", "Fill"].allSatisfy { TermTopClick(action: $0, old: false) == .zoom } && TermTopClick(action: "None", old: true) == .nothing && TermTopClick(action: "Minimize", old: false) == .minimize && TermTopClick(action: nil, old: true) == .minimize, "two clicks on the top do what the person has set")
+
+// MARK: The list on the left, and the library
+do {
+    func one() -> TermSession { TermSession(.local, TermLaunch(path: "/bin/cat", arguments: [], environment: [:], folder: "/"), cols: 20, rows: 5, keep: TermKeep()) }
+    let t = TermSpace(.start), a = one(), b = one()
+    check(t.showsSide, "the Station has its pages")
+    t.add([a]); check(!t.showsSide, "one terminal: no list")
+    t.side = true; check(!t.showsSide, "nothing to list, even when asked")
+    t.add([b]); check(t.showsSide && t.side == nil, "two seen together")
+    t.side = false; check(!t.showsSide, "put away")
+    t.take(b); check(!t.showsSide && t.side == nil, "one again")
+    check(!TermSpace(.files).showsSide, "files have the width")
+
+    for lang in [Lang.en, .vi] {
+        Lang.override = lang
+        let all = TermRecipe.all
+        check(all.count > 50 && Set(all.map(\.text)).count == all.count && Set(all.map { $0.group + $0.name }).count == all.count, "each once")
+        for r in all {
+            let c = r.command
+            check(c.problem == nil && c.tidied == c && !c.runs, "can be saved as it is: \(r.text)")
+            check(r.text.hasSuffix(" ") == !r.asks.isEmpty && !(r.text + r.asks).contains { "{}".contains($0) }, "what is asked for: \(r.text)")
+            check(!r.text.hasSuffix("  ") && r.name.count <= 34, "short: \(r.name)")
+        }
+        let groups = TermRecipe.groups()
+        check(Set(groups.map(\.name)).count == groups.count && groups.reduce(0) { $0 + $1.list.count } == all.count, "groups are whole")
+    }
+    // A command that only looks holds no word that changes something, and the other way round.
+    let acts = ["restart", " up ", "pull", "reload", "-xzf", "keygen", "copy-id", " rm", "prune", "kill", " stop", "delete", "reboot"]
+    for r in TermRecipe.all { check(acts.contains { r.text.contains($0) } == r.changes, "marked: \(r.text)") }
+    Lang.override = .vi
+    check(TermRecipe.groups("DOCKER").first?.name == "Docker" && !TermRecipe.groups("o dia").isEmpty && TermRecipe.groups("zzz").isEmpty, "found by name, letters without marks too")
+    Lang.override = nil
+    check(TermCommand(text: " docker logs -f  ").tidied.text == "docker logs -f " && TermCommand(text: "   ").tidied.text.isEmpty, "one space at the end stays")
 }
 
 print(failures == 0 ? "OK — \(checks) terminal checks passed" : "\(failures)/\(checks) terminal checks FAILED")

@@ -52,7 +52,9 @@ enum TermTiling {
 final class TermSpace {
     enum Body { case start, screens, files }
     var body: Body
-    private(set) var panes: [TermSession] = []
+    private(set) var panes: [TermSession] = [] { didSet { if (panes.count > 1) != (oldValue.count > 1) { side = nil } } }
+    /// The list on the left, when the person put it away in this tab or took it back.
+    var side: Bool?
     /// The screen that has the keyboard.
     private(set) var focus = 0
     /// One screen over all the others.
@@ -65,6 +67,8 @@ final class TermSpace {
     var page: AnyObject?
 
     init(_ body: Body) { self.body = body }
+    /// The list is for the Station's pages and for screens seen together. One terminal, or files, get the whole width.
+    var showsSide: Bool { body == .start || (panes.count > 1 && side != false) }
     var current: TermSession? { panes.indices.contains(focus) ? panes[focus] : nil }
     var room: Int { body == .files ? 0 : TermTiling.most - panes.count }
     /// Who gets what is typed: the screen in front first.
@@ -94,5 +98,19 @@ final class TermSpace {
         panes.insert(s, at: min(max(to > i ? to - 1 : to, 0), panes.count))
         big = false
         focus(on: s)
+    }
+}
+
+/// What two clicks on the top of a window do, as the person has set it for every app (System Settings, Desktop & Dock).
+enum TermTopClick: Equatable {
+    case zoom, minimize, nothing
+    /// `action` is AppleActionOnDoubleClick, `old` the switch it took the place of.
+    init(action: String?, old: Bool) {
+        switch action?.lowercased() {
+        case "none"?: self = .nothing
+        case "minimize"?: self = .minimize
+        case nil: self = old ? .minimize : .zoom
+        default: self = .zoom   // Maximize, Fill, and whatever comes next
+        }
     }
 }

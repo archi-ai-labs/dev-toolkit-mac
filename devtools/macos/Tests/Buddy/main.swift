@@ -1573,6 +1573,12 @@ do {
     check(ChatCommand.matching("/").count == ChatCommand.allCases.count && ChatCommand.matching("/cl") == [.clear] && ChatCommand.matching("/new x").isEmpty, "gợi ý lệnh khi gõ /")
     check(BuddyRouter.route("dùng groq", offline: false) == .use("groq") && BuddyRouter.route("chuyển sang Claude Code", offline: false) == .use("cli.claude"), "nói để chọn AI")
     check(BuddyRouter.route("dùng claude api nhé", offline: false) == .use("claude") && BuddyRouter.route("use antigravity", offline: false) == .use("cli.antigravity"), "tên dài hơn thắng")
+    for q in ["mở terminal", "Mở Terminal đi!", "mo terminal", "giúp mình mở terminal nhé", "open terminal", "Open the terminal, please", "bật terminal"] {
+        check(BuddyRouter.route(q, offline: false) == .terminal && BuddyRouter.route(q, offline: true) == .terminal, "mở cửa sổ terminal: \(q)")
+    }
+    for q in ["mở terminal và chạy ls", "open terminal and run rm -rf", "cách mở terminal?", "terminal", "đóng terminal", "mở terminal của Apple"] {
+        check(BuddyRouter.route(q, offline: false) == nil, "không phải chỉ mở cửa sổ: \(q)")
+    }
     check(BuddyRouter.route("kết nối AI", offline: false) == .setup && BuddyRouter.route("đổi sang model khác", offline: false) == .setup, "nói để thiết lập AI")
     check(BuddyRouter.route("chuyển sang ngoại tuyến", offline: false) == .use("offline"), "nói để chuyển ngoại tuyến")
     for q in ["how do I use claude code hooks?", "dùng cursor rules thế nào", "connect claude to my repo", "Use groq or openrouter for speed?", "chọn ai cho dự án này"] {
