@@ -1707,6 +1707,13 @@ html:is([data-theme=carbon],[data-theme=phosphor]) .lim-l button{font-size:12px}
 .us-tbl .n{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
 .us-empty{padding:18px 4px;color:var(--mute)}
 .us-note{margin:8px 0 0;font-size:12px;color:var(--mute)}
+/* One quiet line: the Mac is in trouble, so less moves (easePaint). It opens and closes in place; nothing below jumps. */
+.ease-l{display:grid;grid-template-rows:0fr;visibility:hidden;font-size:13px;color:var(--mute);transition:grid-template-rows var(--dur-data) var(--ease-std),visibility var(--dur-data)}
+.ease-l.on{grid-template-rows:1fr;visibility:visible}
+.ease-l>div{overflow:hidden;min-height:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px}
+.ease-l button{all:unset;cursor:pointer;font-weight:600;color:var(--acc);padding:4px 2px}
+.ease-l>div>*{margin:0 0 10px}
+.ease-l button:hover{text-decoration:underline}.ease-l button:focus-visible{outline:2px solid var(--acc);outline-offset:-1px;border-radius:4px}
 /* Personal › Notifications: what was sent, and the switches. */
 #notice[data-side=told] #set-notice,#notice[data-side=set] #set-told{display:none}
 #set-notice .krow2[hidden],#set-notice .kfx[hidden]{display:none}
@@ -2864,6 +2871,11 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
         <p class="us-note" id="petTips">Move quickly to and fro to stroke it, go round a few times to make it dizzy, leave it alone and it falls asleep.</p>
       </div>
     </div>
+    <div class="kblk" id="labEaseBlk">
+      <h2 id="labEaseH">Effects</h2>
+      <p class="us-note">What moves by itself: the buddy, the pointer companion and the drawings on the pages. Warnings and answers to your clicks stay as they are.</p>
+      <div class="set-choice" id="labEase" role="radiogroup" aria-labelledby="labEaseH" data-no-tr></div>
+    </div>
     <div class="kblk" data-lab="look">
       <h2 id="labLooksH">Character</h2>
       <div class="themes looks" id="labLooks" role="radiogroup" aria-labelledby="labLooksH" data-no-tr></div>
@@ -3050,6 +3062,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
 </main>
 <main id="sys" class="view page">
   <section class="hero pg" id="h-sys"><div class="hero-top"><button class="pill" id="sysAll" hidden></button></div><h1><b>System</b></h1><div class="hero-sub"><span class="hc" id="sysHost"></span></div></section>
+  <div class="ease-l" role="status" data-no-tr><div></div></div>
   <section class="xray" aria-label="Your Mac, drawn from live measurements">
     <p id="xm"></p>
     <div id="xb"><div class="xm-c"></div><svg id="xr" viewBox="196 -4 372 314" role="img" aria-label="The Mac's CPU, memory, disk and Wi-Fi"></svg><div class="xm-c"></div></div>
@@ -3142,6 +3155,7 @@ html:is([data-theme=smoke],[data-theme=graphite],[data-theme=dial]) {
       <button type="button" class="btn sm" id="healthNow"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Measure now</button></div><h1><b>Mac health</b> · <span data-hl>Battery, SSD and memory</span></h1><span class="hero-big empty" data-big>…</span><div class="hero-sub"><span data-sub></span></div></section>
   <div id="healthBox">
     <div id="hlAlerts"></div>
+    <div class="ease-l" role="status" data-no-tr><div></div></div>
     <div class="hl-grid">
       <section class="card" id="hlBat"><div class="card-h"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="4.5" width="11" height="7" rx="1.5"/><path d="M14.25 7v2"/></svg>Battery<button type="button" class="hl-det" data-det="bat" aria-haspopup="dialog" aria-label="Battery details" title="Battery details"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button></div><div class="hl-body"></div></section>
       <section class="card" id="hlSsd"><div class="card-h"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="3.5" width="12.5" height="9" rx="1.5"/><path d="M1.75 9.5h12.5M11.5 11h.01"/></svg>SSD<button type="button" class="hl-det" data-det="ssd" aria-haspopup="dialog" aria-label="SSD details" title="SSD details"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg></button></div><div class="hl-body"></div></section>
@@ -3356,6 +3370,8 @@ const VI_STATIC = {
   "Who started something decides. What you asked for (a finished command, your reminders, the focus timer, something you drop on it) comes at every level, and so does what needs you (a waiting Claude session, memory almost full, a watched port). The level decides only the rest. It waits while you type, are away, on a call or showing slides; and what you close three times in a row stays quiet for a day.": "Ai bắt đầu thì quyết định. Việc bạn nhờ (lệnh chạy xong, lời hẹn, hẹn giờ tập trung, thứ bạn thả lên nhân vật) đến ở mọi mức, việc cần bạn (phiên Claude chờ, máy sắp hết bộ nhớ, cổng đang canh) cũng vậy. Mức năng nổ chỉ quyết phần còn lại. Nhân vật chờ khi bạn đang gõ, vắng mặt, đang gọi hay trình chiếu; thứ gì bạn đóng ba lần liền thì im một ngày.",
   "Sit on the window I work in": "Ngồi trên cửa sổ đang dùng",
   "Lively only": "Chỉ ở mức Năng nổ",
+  "Effects": "Hiệu ứng",
+  "What moves by itself: the buddy, the pointer companion and the drawings on the pages. Warnings and answers to your clicks stay as they are.": "Những thứ tự chuyển động: nhân vật, con vật cạnh con trỏ và hình vẽ trên các trang. Cảnh báo và phản hồi khi bạn bấm vẫn giữ nguyên.",
   "Ports to watch": "Cổng cần canh",
   "e.g. 3000, 5173": "VD: 3000, 5173",
   "It says when a server on one of these starts or stops. Up to 8, separated by commas.": "Nhân vật báo khi server ở một trong các cổng này bật hay tắt. Tối đa 8 cổng, cách nhau bằng dấu phẩy.",
@@ -4065,6 +4081,48 @@ function parseTs(raw) {
    enter: fade in (sub-tab cards, JSON modes). leave: short exit, then `done` hides or removes the element.
    An exit that is cancelled (the thing reopened) never runs `done`. Reduced motion: no movement, done at once. */
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
+/* What moves by itself asks this: macOS' Reduce Motion, or the Mac is in trouble and the app draws less
+   (macos/Stats/EaseOff.swift). What answers a click asks REDUCE alone. */
+const stirs = () => !REDUCE.matches && !document.body.dataset.ease;
+let EASE = null;
+function setEase(e) {
+  const was = stirs(), b = document.body;
+  EASE = e || null;
+  if (e && e.level !== 'full') b.dataset.ease = e.level; else delete b.dataset.ease;
+  easePaint();
+  if (stirs() !== was) { aiScene.wake(); if (b.dataset.tab === 'vault') vaultHint(true) }
+}
+/* Why less is drawn, which app to look at, and the way back; empty when the person chose it. */
+function easeText(e, app) {
+  if (!e?.cause) return null;
+  const power = e.cause === 'power', mem = e.cause === 'memory';
+  return {
+    say: e.calming ? L('Better now. All effects return in a few minutes.', 'Máy đã đỡ, vài phút nữa hiệu ứng trở lại đủ.')
+      : power ? L('Low Power Mode is on, so there are fewer effects.', 'Đang bật Chế độ nguồn điện thấp nên đã giảm hiệu ứng.')
+      : L('The Mac is under load, so there are fewer effects.', 'Máy đang nặng, đã giảm hiệu ứng.'),
+    app: e.calming || power ? '' : mem ? L('Apps using the most memory', 'App tốn bộ nhớ nhất') : app ? L(`${app} uses the most`, `${app} dùng nhiều nhất`) : L('Apps using the most', 'App dùng nhiều nhất'),
+    to: mem ? 'ram' : 'cpu',
+  };
+}
+function easePaint() {
+  const x = easeText(EASE, APPS?.cpu?.[0]?.app);
+  document.querySelectorAll('.ease-l').forEach(el => {
+    el.classList.toggle('on', !!x); if (!x) return;   // the words stay while it closes
+    const html = `<span>${esc(x.say)}</span>${x.app ? `<button type="button" data-ease-to="${x.to}">${esc(x.app)}</button>` : ''}<button type="button" data-ease-back>${esc(L('Turn back on', 'Bật lại'))}</button>`;
+    if (el._h === html) return;
+    const had = el.contains(document.activeElement) && [...el.querySelectorAll('button')].indexOf(document.activeElement);
+    el._h = html; el.firstElementChild.innerHTML = html;
+    if (had !== false) el.querySelectorAll('button')[Math.max(0, had)]?.focus();
+  });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-ease-back],[data-ease-to]'); if (!b) return;
+  if (b.dataset.easeTo == null) return appSend({ effectsBack: true });
+  const behavior = REDUCE.matches ? 'auto' : 'smooth';
+  if (b.dataset.easeTo === 'cpu' && document.body.dataset.tab === 'sys') { if (SYS.card !== 'cCpu') showCard('cCpu'); else $('#cCpu').scrollIntoView({ behavior, block: 'nearest' }); return }
+  if (document.body.dataset.tab !== 'health') setTab('health');
+  (b.dataset.easeTo === 'ram' ? $('#hlRam') : $('#health [data-apps=cpu]')).closest('.card').scrollIntoView({ behavior, block: 'start' });
+});
 const cssMs = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) * 1000;
 const cssVar = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 function enter(el) {
@@ -4706,10 +4764,10 @@ let vaultHintTimer = 0;
 function vaultHint(on) {
   clearTimeout(vaultHintTimer);
   const q = $('#vaultQ');
-  if (!on || REDUCE.matches) { q.placeholder = L('GITHUB_TOKEN, password…', 'GITHUB_TOKEN, mật khẩu…'); return }
+  if (!on || !stirs()) { q.placeholder = L('GITHUB_TOKEN, password…', 'GITHUB_TOKEN, mật khẩu…'); return }
   let w = 0, i = 0, del = false;
   const step = () => {
-    if (document.body.dataset.tab !== 'vault') return vaultHint(false);
+    if (document.body.dataset.tab !== 'vault' || !stirs()) return vaultHint(false);
     if (q.value) { q.placeholder = L('Search the vault', 'Tìm trong Két'); vaultHintTimer = setTimeout(step, 600); return }
     const hints = vaultSide === 'public' ? VAULT_PUB_HINTS : VAULT_HINTS, word = hints[w % hints.length];
     i += del ? -1 : 1;
@@ -4887,6 +4945,7 @@ function appsPaint() {
     const n = Math.round(APPS?.seconds || 0), when = !n || !rows ? '' : L(`last ${n} s`, `${n} giây qua`) + (k === 'cpu' ? L(' · % of the whole Mac', ' · % của cả máy') : '');
     document.querySelectorAll(`[data-apps-t=${k}]`).forEach(el => put(el, when));
   }
+  easePaint();
 }
 setInterval(appsLoad, 5000);
 async function healthLoad(msg = 'summary') {
@@ -6532,7 +6591,9 @@ const aiScene = (() => {
   /* Signal on the wires: while the page is on screen, a light runs from the port down each cable,
      one cable after another. It stops when the popover hides or the tab changes; reduced motion: none. */
   const SIGNAL_MS = 2600;
-  const signalOn = () => !REDUCE.matches && !document.hidden && document.body.dataset.tab === 'aiport'
+  /* How strong it is: it fades in and out when less is to be drawn, and the loop ends once it is gone. */
+  let amp = stirs() ? 1 : 0;
+  const signalOn = () => (amp > 0 || stirs()) && !document.hidden && document.body.dataset.tab === 'aiport'
     && !!svg() && nodes.some(n => n.plugged && n.ready && cable[n.id] >= 1);
   function kick() { if (!raf && (anims.length || signalOn())) raf = requestAnimationFrame(loop) }
   function tween(dur, delay, ease, fn, done) {
@@ -6551,6 +6612,7 @@ const aiScene = (() => {
       return true;
     });
     doneFns.forEach(f => f());
+    amp = REDUCE.matches ? 0 : Math.max(0, Math.min(1, amp + (stirs() ? 1 : -1) * Math.min(100, now - clock) / 600));
     clock = now;
     draw();
     kick();
@@ -6640,13 +6702,13 @@ const aiScene = (() => {
     return new Map(live.map((n, i) => [n.id, ((clock / SIGNAL_MS) + i / Math.max(live.length, 1)) % 1]));
   }
   /* blink: rises from 0 and falls back to 0 inside the window (sin²), so a lamp never jumps on or off */
-  const blink = (ph, from, len) => ph == null || ph < from || ph > from + len ? 0 : Math.sin(Math.PI * (ph - from) / len) ** 2;
+  const blink = (ph, from, len) => ph == null || ph < from || ph > from + len ? 0 : amp * Math.sin(Math.PI * (ph - from) / len) ** 2;
   /* breath: slow, even swell for the lamps of running nodes, 0…1 */
-  const breath = off => .5 - .5 * Math.cos(2 * Math.PI * (clock / 2400 + off));
+  const breath = off => .5 - .5 * amp * Math.cos(2 * Math.PI * (clock / 2400 + off));
   /* one light per cable per cycle, staggered so the lights leave the port in turn */
   function signalSvg() {
     const ph = phases(); if (!ph) return '';
-    return nodes.filter(n => ph.has(n.id)).map(n => {
+    return `<g opacity="${f1(amp)}">` + nodes.filter(n => ph.has(n.id)).map(n => {
       const phase = ph.get(n.id);
       if (phase > .6) {
         /* arrival: a ring opens on the node's top and fades */
@@ -6662,7 +6724,7 @@ const aiScene = (() => {
       }).join('');
       const [hx, hy] = cablePt(n, t);
       return `<circle cx="${f1(hx)}" cy="${f1(hy)}" r="12" style="fill:${aiBrand(n.id)}" opacity=".3"/><circle cx="${f1(hx)}" cy="${f1(hy)}" r="7" fill="#fff" opacity=".22"/>` + dots;
-    }).join('');
+    }).join('') + '</g>';
   }
   function cableSvg(n) {
     const k = cable[n.id]; if (!(k > 0)) return '';
@@ -6776,7 +6838,7 @@ const aiScene = (() => {
     }
     if (!anims.length) draw();
   }
-  return { update, select, setHover, redraw: draw };
+  return { update, select, setHover, redraw: draw, wake: kick };
 })();
 
 let aiSel = null;
@@ -9501,7 +9563,7 @@ $('#content').addEventListener('scroll', () => SYS.open && placeTip(), { passive
    download (router → Mac) and upload (Mac → router) · battery cells = charge, breathing while charging ·
    small tiles on the die = GPU load · fans = their rpm, slowed down · pins = temperatures where they are measured.
    Its numbers are in the tiles around it. Clicking a part or its tile shows the detail card under the drawing. */
-const XR = { built: false, S: null, raf: 0, last: 0, t: 0, off: { ssd: 0, rf: 0 }, pk: [], sw: [] };
+const XR = { built: false, S: null, raf: 0, last: 0, t: 0, amp: 1, off: { ssd: 0, rf: 0 }, pk: [], sw: [] };
 const XNS = 'http://www.w3.org/2000/svg';
 const xel = (tag, attrs = {}, parent) => { const e = document.createElementNS(XNS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e };
@@ -9743,7 +9805,8 @@ function xmPut(box, tiles) {
   box.querySelectorAll('.xm-t').forEach((el, i) => { const t = tiles[i]; el.innerHTML = t.html; el.setAttribute('aria-label', t.say); el.title = t.why });
 }
 
-/* One animation loop for everything; it stops while the System tab is hidden or the panel is closed. */
+/* One animation loop for everything; it stops while the System tab is hidden or the panel is closed. When nothing is to
+   move by itself (stirs) it slows to rest and ends; each new reading then draws one picture. */
 const xrVisible = () => XR.built && document.body.dataset.tab === 'sys' && !document.hidden;
 function xrLoop() { if (!XR.raf && xrVisible()) { XR.last = performance.now(); XR.raf = requestAnimationFrame(xrFrame) } }
 document.addEventListener('visibilitychange', xrLoop);
@@ -9753,30 +9816,32 @@ function xrFrame(now) {
   XR.raf = 0;
   if (!xrVisible()) return;
   const s = XR.S, dt = Math.min(.1, (now - XR.last) / 1000); XR.last = now;
-  const still = REDUCE.matches; if (!still) XR.t += dt;
+  // amp: 1 moving, 0 at rest. Every place below goes from its resting look `a` to its moving look `b` by it.
+  XR.amp = REDUCE.matches ? 0 : Math.max(0, Math.min(1, XR.amp + (stirs() ? 1 : -1) * dt / .6));
+  const amp = XR.amp, mix = (a, b) => a + (b - a) * amp; XR.t += dt * amp;
   const t = XR.t, cpu = s.cpu.total;
 
   // package pulse (faster, brighter with load) + per-core tiles
   const period = 2.6 - cpu / 50, ph = (t % period) / period;
-  XR.glow.setAttribute('opacity', (still ? .3 + cpu / 160 : (.3 + cpu / 160) * (.72 + .28 * Math.cos(ph * 2 * Math.PI))).toFixed(3));
+  XR.glow.setAttribute('opacity', ((.3 + cpu / 160) * mix(1, .72 + .28 * Math.cos(ph * 2 * Math.PI))).toFixed(3));
   const loads = s.coreLoads && s.coreLoads.length === XR.cores.length ? s.coreLoads : XR.cores.map(() => cpu);
-  XR.cores.forEach((r, i) => r.setAttribute('opacity', (.14 + .82 * loads[i] / 100 + (still ? 0 : .05 * Math.sin(t * 6 + i))).toFixed(3)));
+  XR.cores.forEach((r, i) => r.setAttribute('opacity', (.14 + .82 * loads[i] / 100 + amp * .05 * Math.sin(t * 6 + i)).toFixed(3)));
 
   // fans: 200 times slower than the real ones, or the blades would seem to flicker backwards
-  if (!still) XR.fans.forEach(f => { if (f.rpm >= 1) { f.a = (f.a + dt * f.rpm * .03) % 360; f.g.setAttribute('transform', `rotate(${f.a.toFixed(1)} ${f.cx} 170)`) } });
+  if (amp) XR.fans.forEach(f => { if (f.rpm >= 1) { f.a = (f.a + dt * amp * f.rpm * .03) % 360; f.g.setAttribute('transform', `rotate(${f.a.toFixed(1)} ${f.cx} 170)`) } });
 
   // board traces
   const io = s.disk ? s.disk.read + s.disk.write : 0, n = s.net, nb = n ? n.rx + n.tx : 0;
-  if (!still) { XR.off.ssd -= dt * (3 + 60 * rateSpeed(io, 50000)); XR.off.rf -= dt * (3 + 50 * rateSpeed(nb)) }
+  if (amp) { XR.off.ssd -= dt * amp * (3 + 60 * rateSpeed(io, 50000)); XR.off.rf -= dt * amp * (3 + 50 * rateSpeed(nb)) }
   XR.trSsd.setAttribute('stroke-dashoffset', XR.off.ssd.toFixed(1)); XR.trRf.setAttribute('stroke-dashoffset', XR.off.rf.toFixed(1));
 
   // SSD LEDs
-  const blink = (led, bps) => { const sp = rateSpeed(bps, 20000); led.setAttribute('opacity', sp === 0 ? .18 : still ? .9 : (Math.sin(t * (4 + sp * 30)) > 0 ? 1 : .3)) };
+  const blink = (led, bps) => { const sp = rateSpeed(bps, 20000); led.setAttribute('opacity', sp === 0 ? .18 : mix(.9, Math.sin(t * (4 + sp * 30)) > 0 ? 1 : .3).toFixed(2)) };
   if (s.disk) { blink(XR.ledR, s.disk.read); blink(XR.ledW, s.disk.write) }
 
   // Wi-Fi arcs ripple outward
   XR.arcs.forEach((a, i) => { const on = i < XR.arcN, p = (((t / 1.8) - i * .22) % 1 + 1) % 1;
-    a.setAttribute('opacity', !on ? .12 : still ? .9 : (.35 + .65 * (1 - p)).toFixed(2)) });
+    a.setAttribute('opacity', !on ? .12 : mix(.9, .35 + .65 * (1 - p)).toFixed(2)) });
 
   // packets: download dots ride the upper path into the antenna, upload dots the lower path out of it
   const live = n && n.kind !== 'Offline';
@@ -9790,7 +9855,7 @@ function xrFrame(now) {
   const Ld = XR.pDown.getTotalLength(), Lu = XR.pUp.getTotalLength();
   XR.pk.forEach(p => {
     const bps = p.kind === 'rx' ? n.rx : n.tx, v = .12 + rateSpeed(bps) * .9;
-    if (!still) p.u = (p.u + dt * v) % 1;
+    p.u = (p.u + dt * amp * v) % 1;
     const pt = p.kind === 'rx' ? XR.pDown.getPointAtLength(p.u * Ld) : XR.pUp.getPointAtLength(p.u * Lu);
     p.c.setAttribute('cx', pt.x.toFixed(1)); p.c.setAttribute('cy', pt.y.toFixed(1));
     p.c.setAttribute('opacity', (Math.sin(p.u * Math.PI) * .9 + .1).toFixed(2));
@@ -9800,13 +9865,14 @@ function xrFrame(now) {
   const swOn = s.swap && s.swap.used > 1073741824, SL = XR.swapPath.getTotalLength(), swL = levelOf('swap', s), swC = swL === 'warn' || swL === 'bad' ? XC(swL) : 'var(--x-a)';
   while (XR.sw.length < (swOn ? 3 : 0)) XR.sw.push({ r: xel('rect', { width: 7, height: 7, rx: 1.5 }, XR.swLayer), u: XR.sw.length / 3 });
   while (XR.sw.length > (swOn ? 3 : 0)) XR.sw.pop().r.remove();
-  XR.sw.forEach(b => { if (!still) b.u = (b.u + dt / 2.2) % 1; const pt = XR.swapPath.getPointAtLength(b.u * SL);
+  XR.sw.forEach(b => { b.u = (b.u + dt * amp / 2.2) % 1; const pt = XR.swapPath.getPointAtLength(b.u * SL);
     b.r.setAttribute('x', (pt.x - 3.5).toFixed(1)); b.r.setAttribute('y', (pt.y - 3.5).toFixed(1)); b.r.setAttribute('fill', swC);
     b.r.setAttribute('opacity', (Math.sin(b.u * Math.PI) * .85 + .15).toFixed(2)) });
 
   // battery: gentle breathing while charging
-  XR.batFill.setAttribute('opacity', s.battery?.charging && !still ? (.8 + .2 * Math.sin(t * 2.4)).toFixed(2) : 1);
+  XR.batFill.setAttribute('opacity', s.battery?.charging ? mix(1, .8 + .2 * Math.sin(t * 2.4)).toFixed(2) : 1);
 
+  if (!amp && !stirs()) return;   // at rest
   XR.raf = setTimeout(requestAnimationFrame, 60, xrFrame)   /* about 15 frames a second: every frame redraws the whole Mac, and the page is often left open */;
 }
 
@@ -9823,6 +9889,7 @@ function expirePublicIP(s) {
 }
 
 window.setStats = s => {
+  setEase(s.ease);
   const was = SYS.last && memLv(SYS.last);
   SYS.last = s; expirePublicIP(s);
   if (HEALTH && was !== memLv(s) && document.body.dataset.tab === 'health') healthPaint(HEALTH);   // the two pages never disagree on memory
@@ -10775,7 +10842,7 @@ function labPaint() {
   $('#buddyAgent').setAttribute('aria-disabled', String(!s.buddy));
   $('#buddyAgentFx').hidden = !!s.buddy && !tasks;
   $('#buddyAgentFx').textContent = tasks ? L('just say it in the chat, e.g. “Open Downloads”', 'cứ nói trong chat, vd. “Mở thư mục Tải về”') : L('switch the buddy on first', 'bật nhân vật trước đã');
-  petPaint(s.pet);
+  petPaint(s.pet); labEasePaint(s.effects);
   const x = s.buddyExtras, info = s.buddy && x?.info, news = s.buddy && x?.news;
   for (const [id, on] of [['#buddyInfo', info], ['#buddyNews', news]]) {
     $(id).setAttribute('aria-checked', String(!!on)); $(id).setAttribute('aria-disabled', String(!s.buddy)); $(id + 'Fx').hidden = !!s.buddy;
@@ -10814,6 +10881,14 @@ function petPaint(p) {
   const held = $('#petKinds').contains(document.activeElement);
   $('#petKinds').innerHTML = p.kinds.map(o => `<button type="button" role="radio" aria-checked="${o.id === p.kind}" tabindex="${o.id === p.kind ? 0 : -1}" data-id="${esc(o.id)}">${o.id === p.kind ? '✓ ' : ''}${esc(o.name)}</button>`).join('');
   if (held) $('#petKinds [aria-checked=true]')?.focus();
+}
+/* How much moves by itself (macos/Stats/EaseOff.swift). */
+const EASE_KINDS = () => [['auto', L('Fewer when the Mac is under load', 'Tự giảm khi máy nặng')], ['full', L('Always all', 'Luôn đủ')], ['less', L('Always few', 'Luôn ít')]];
+function labEasePaint(now) {
+  $('#labEaseBlk').hidden = !now; if (!now) return;
+  const held = $('#labEase').contains(document.activeElement);
+  $('#labEase').innerHTML = EASE_KINDS().map(([id, n]) => `<button type="button" role="radio" aria-checked="${id === now}" tabindex="${id === now ? 0 : -1}" data-id="${id}">${id === now ? '✓ ' : ''}${esc(n)}</button>`).join('');
+  if (held) $('#labEase [aria-checked=true]')?.focus();
 }
 /* Settings › Permissions: grouped by what Dev Buddy may do for you, each permission once. Groups, names and who needs
    what come from Tools/PermissionRules.swift. The app decides what a click does (macOS's question the first time,
@@ -11134,13 +11209,14 @@ $('#labDraws').onclick = e => { const b = e.target.closest('[data-id]'); if (b) 
 $('#labSizes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddySize: b.dataset.id }) };
 $('#labLooks').onclick = e => { const b = e.target.closest('[data-look]'); if (b) labSend({ buddyLook: b.dataset.look, tint: 0 }) };
 $('#labTints').onclick = e => { const b = e.target.closest('[data-tint]'); if (b) labSend({ buddyLook: labData.character, tint: +b.dataset.tint }) };
-for (const id of ['#petKinds', '#labLooks', '#labTints', '#labStyles', '#labDraws', '#labSizes', '#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
+for (const id of ['#petKinds', '#labEase', '#labLooks', '#labTints', '#labStyles', '#labDraws', '#labSizes', '#labThemes', '#labEnergy']) $(id).addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
   e.preventDefault();
   const all = [...$(id).querySelectorAll('button')], i = all.indexOf(document.activeElement);
   all[(i + step + all.length) % all.length].click();
 });
 $('#labThemes').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyTheme: b.dataset.id }) };
+$('#labEase').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ effects: b.dataset.id }) };
 $('#labEnergy').onclick = e => { const b = e.target.closest('[data-id]'); if (b) appSend({ buddyEnergy: b.dataset.id }) };
 $('#buddyPerch').onclick = () => { if (appState?.buddyExtras?.energy === 'lively') appSend({ buddyPerch: !appState.buddyExtras.perch }) };
 /* Ports: numbers only, saved when the box is left or Return is pressed. */

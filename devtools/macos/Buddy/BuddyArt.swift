@@ -225,7 +225,13 @@ enum BuddyArt {
         func stir(_ on: Bool) {
             guard on != stirring else { return }
             stirring = on
-            stage.removeAnimation(forKey: "float"); stage.removeAnimation(forKey: "bounce"); behind.removeAnimation(forKey: "turn")
+            // Drawn less because of the Mac: it comes to rest from where it is instead of jumping there.
+            let from = !on && Ease.now > .full ? stage.presentation()?.transform : nil
+            stage.removeAnimation(forKey: "rest"); stage.removeAnimation(forKey: "float"); stage.removeAnimation(forKey: "bounce"); behind.removeAnimation(forKey: "turn")
+            if let from {
+                let a = CABasicAnimation(keyPath: "transform"); a.fromValue = NSValue(caTransform3D: from); a.toValue = NSValue(caTransform3D: stage.transform)
+                a.duration = 0.5; a.timingFunction = CAMediaTimingFunction(name: .easeOut); stage.add(a, forKey: "rest")
+            }
             guard on else { return }
             if look.character != .ghost {
                 // Squashes and stretches around its feet, so they stay on the ground.

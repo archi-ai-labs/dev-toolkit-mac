@@ -342,8 +342,11 @@ enum Pace {
     static let settle = 0.5
     /// Moods that hold still. The others have steps of their own to keep.
     static let restful: Set<Mood> = [.bored, .sleepy, .curious, .lonely]
-    static func next(_ mood: Mood, stillFor: Double, moving: Bool) -> Double {
-        !moving && stillFor >= settle && restful.contains(mood) ? still : full
+    /// Following the pointer while the Mac is in trouble.
+    static let eased = 1.0 / 15
+    static func next(_ mood: Mood, stillFor: Double, moving: Bool, ease: Ease = .full) -> Double {
+        guard !moving, restful.contains(mood) else { return full }
+        return stillFor >= settle ? still : ease > .full ? eased : full
     }
     /// A turn of the eyes smaller than this, in canvas units, is under a third of a pixel: not worth a new picture.
     static let glance = 0.2

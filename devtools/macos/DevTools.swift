@@ -348,6 +348,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     var memory: MemoryInfo?
     var cpuHistory = History(capacity: 60) // 2 minutes at 2 s
     let dashboard = DashboardView()
+    /// Draws less while the Mac is in trouble (Stats/EaseOff.swift, Tools/EaseBridge.swift).
+    var easing = EaseOff(), easeChoice = EaseChoice.load(), pushedAt = -Double.infinity, nowHeld = false
     // GPU load, temperatures and power (Stats/Sensors.swift): read off the main thread at every tick, panel open or
     // not: about 1% of one core in all, and the charts already have their two minutes when the panel opens.
     lazy var sensors = SensorSampler()
@@ -457,6 +459,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         appBridge.onBuddyNews = { [weak self] in self?.buddy.set(news: $0) }
         appBridge.onBuddyTopics = { [weak self] in self?.buddy.set(topics: $0) }
         appBridge.outside = { [weak self] in self?.buddy.outside }
+        appBridge.onEase = { [weak self] in self?.setEase($0) }
         appBridge.onMenuBar = { [weak self] in self?.menuBarPage($0) ?? [:] }
         appBridge.onWeather = { [weak self] in self?.buddy.set(outside: .weather, true) }
         appBridge.onBuddyLook = { [weak self] look in self?.buddy.set(look: look) }
@@ -1213,6 +1216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
     // MARK: CPU / RAM
 
     func startStats() {
+        Ease.now = easing.shown(easeChoice)
         lastTicks = Sampler.cpuTicks()
         refreshStats()
         restartStatsTimer()
@@ -1268,9 +1272,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
         dashboard.cpuHistory = cpuHistory.values
         dashboard.memory = memory
         sampleSensors(watched: numbersShown)
+        readEase()
         updateStatusImage()
         feedBuddy()
-        if popover.isShown { pushStatsToPage() }
+        // Drawing the charts again costs too: every 5 s is enough while the Mac is in trouble.
+        if popover.isShown, Ease.now == .full || ProcessInfo.processInfo.systemUptime - pushedAt >= 5 - statsInterval / 2 { pushStatsToPage() }
     }
 
     /// The panel is open, or the right-click menu with its dashboard.
@@ -1409,7 +1415,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKNavi
                 "totalRead": lastDiskBytes?.read ?? 0, "totalWritten": lastDiskBytes?.written ?? 0,
             ]
         }
+        payload["ease"] = easePage
         guard let json = jsLiteral(payload) else { return }
+        pushedAt = ProcessInfo.processInfo.systemUptime
         web.evaluateJavaScript("window.setStats && setStats(\(json))")
     }
 

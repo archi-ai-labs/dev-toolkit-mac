@@ -325,7 +325,7 @@ final class BuddyView: NSView {
         if changed { changedAt = now }
         guard timer != nil else { return }
         let moving = held || flight != nil || dash != nil || home != nil || walking != nil || stage != nil || peeking != nil || antics.busy
-        let next = Pace.next(drawn, stillFor: now - changedAt, moving: moving)
+        let next = Pace.next(drawn, stillFor: now - changedAt, moving: moving, ease: Ease.now)
         if next != pace { run(next) }
     }
 
@@ -333,6 +333,8 @@ final class BuddyView: NSView {
         movedAt = ProcessInfo.processInfo.systemUptime
         if timer != nil, pace != Pace.full { changedAt = movedAt; run(Pace.full) }
     }
+    /// How much was drawn at the last look (Ease): a change is eased into like any other look of the face.
+    private var eased = Ease.full
 
     /// Quiet mode (BuddyEnergy): drowsy when it stands about, no bounce, asleep sooner.
     var quiet = false { didSet { guard quiet != oldValue else { return }; settled = nil; art.calm = quiet; if quiet { endScene() } } }
@@ -345,6 +347,7 @@ final class BuddyView: NSView {
         // Reading, scratching and talking go on for a while: once under way, half the frames are enough.
         if Beat.acts.contains(drawn), now - drawnSince > 0.4, now - last < 0.06 { return }
         last = now
+        if eased != Ease.now { eased = Ease.now; settled = nil }
         if var f = flight {
             f.step(dt); flight = f
             window.setFrameOrigin(f.at); onCarry(f.at)
@@ -385,8 +388,10 @@ final class BuddyView: NSView {
         // Held still in your hand a while: it nods off.
         let doze = held && now - handMovedAt > 5
         if doze != dozing { dozing = doze; settled = nil; if doze { pop(.snore) } else if art.emote == .snore { art.fadeEmote() } }
-        let followed = at != cursor   // it follows a moving pointer at the full rate, asleep too: you may be stroking it
-        if followed {
+        let moved = at != cursor
+        // It follows a moving pointer at the full rate, asleep too: you may be stroking it. While its eyes hold still, only near it.
+        let followed = moved && (eased < .least || window.frame.insetBy(dx: -60, dy: -60).contains(at))
+        if moved {
             cursor = at
             visit.move(at, inside: window.frame.contains(at), at: now)
             // Round and round it: dizzy. Not while it is held, busy, or kept quiet.
@@ -450,8 +455,9 @@ final class BuddyView: NSView {
             popFor(shown, after: drawn, now)
         }
         let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion   // no blinking, no gliding between moods
-        let blink = shown == .sleepy || calm ? 0 : blinker.amount(now: now)
-        let acting = now - drawnSince, step = calm ? 0 : look.character.solid ? Beat.smooth(shown, acting) : Beat.at(shown, acting)
+        let holds = eased == .least   // the face still turns to a new mood, then holds: a solid character lets go of its graphics memory
+        let blink = shown == .sleepy || calm || holds ? 0 : blinker.amount(now: now)
+        let acting = now - drawnSince, step = calm || holds && Beat.acts.contains(shown) ? 0 : look.character.solid ? Beat.smooth(shown, acting) : Beat.at(shown, acting)
         if let right = walking {
             // The bob and the lean follow the clock, not the steps of the drawing, so the body glides.
             let s = calm ? 0 : sin(acting * 2 * .pi * Walking.cadence)
@@ -459,8 +465,8 @@ final class BuddyView: NSView {
             if next != stepped { stepped = next; pose() }
         }
         // Nothing moved and the face has settled: most ticks end here.
-        let scene = (at, origin, shown, shown == .reading && !calm ? (acting * Beat.glances).rounded(.down) : 0)
-        art.stir(!calm && !quiet && stage == nil && ![.sleepy, .carried, .walking, .pullUp, .drinking].contains(shown))
+        let scene = (holds ? .zero : at, origin, shown, shown == .reading && !calm && !holds ? (acting * Beat.glances).rounded(.down) : 0)
+        art.stir(!calm && eased == .full && !quiet && stage == nil && ![.sleepy, .carried, .walking, .pullUp, .drinking].contains(shown))
         if stage == nil, let s = settled, s == scene, blink == face.blink, step == beat { return paced(now, changed: followed) }
         var want = quiet && shown == .bored ? IdleMood.drowsy(look.character.face(shown)) : look.character.face(shown)
         if shown == .sulking { want.away = antics.turned }   // each biscuit turns it a little further round
@@ -474,13 +480,13 @@ final class BuddyView: NSView {
             let target = if let s = stage { s.frame.look } else if let peeking, shown == .curious { CGVector(dx: 7 * peeking, dy: 4) } else { switch shown {
             case .thinking: CGVector(dx: 4, dy: 7)   // looks up while it thinks
             case .scratching: CGVector(dx: -4, dy: 6)
-            case .reading: calm ? CGVector(dx: 0, dy: -6) : Beat.line(acting)
+            case .reading: calm || holds ? CGVector(dx: 0, dy: -6) : Beat.line(acting)
             case .walking: CGVector(dx: walking == true ? 6 : -6, dy: -1)   // where it is going
             case .pullUp: CGVector(dx: 0, dy: 7)                               // up at the bar
             case .drinking: CGVector(dx: 3, dy: 1)
             case .lonely: CGVector(dx: -3, dy: -7)   // looking at the floor
             case .hanging: CGVector(dx: 0, dy: -6)   // down: it is a long way
-            default: Gaze.offset(eye: CGPoint(x: origin.x + eye.x * zoom + tuck, y: origin.y + eye.y * zoom), cursor: at, reach: BuddyArt.reach)
+            default: holds ? .zero : Gaze.offset(eye: CGPoint(x: origin.x + eye.x * zoom + tuck, y: origin.y + eye.y * zoom), cursor: at, reach: BuddyArt.reach)
             } }
             return Gaze.eased(face.gaze[i], to: target, k)
         }

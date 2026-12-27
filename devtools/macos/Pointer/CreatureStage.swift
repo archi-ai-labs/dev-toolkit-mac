@@ -52,7 +52,10 @@ import QuartzCore
 
     // MARK: Screen
 
-    private var pointer: CGPoint { pretendPointer?() ?? NSEvent.mouseLocation }
+    /// While the Mac is in real trouble it stays where it is: it sits down, sleeps and then is gone, as when the hand rests.
+    private var stays: CGPoint?
+    private var pointer: CGPoint { stays ?? pretendPointer?() ?? NSEvent.mouseLocation }
+    private func ease() { if Ease.now < .least { stays = nil } else if stays == nil { stays = pointer } }
     private func screen() -> NSScreen? { let m = pointer; return NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main }
     /// The pointer from the upper left corner of the screen, y down.
     private func place(on screen: NSScreen) -> SIMD2<Float> { let m = pointer; return SIMD2(Float(m.x - screen.frame.minX), Float(screen.frame.maxY - m.y)) }
@@ -95,6 +98,8 @@ import QuartzCore
             let x = event.scrollingDeltaX, y = event.scrollingDeltaY
             scrolled += Float(abs(y) >= abs(x) ? y : x) * (event.hasPreciseScrollingDeltas ? 1 : 10)   // a wheel counts lines
         }
+        ease()
+        if stays != nil, creature?.gone == true { scrolled = 0; return }
         if link?.isPaused == true { last = 0; link?.isPaused = false }
     }
 
@@ -109,6 +114,7 @@ import QuartzCore
     }
 
     @objc private func turn() {
+        ease()
         guard var c = creature, let window, let link, let screen = screen() else { return }
         if screen.frame != window.frame { open(); return }
         let now = CACurrentMediaTime(), dt = last == 0 ? 1 / 60 : now - last, clicks = c.clicks, called = c.calls
@@ -116,8 +122,8 @@ import QuartzCore
         last = now; turns += 1
         lookAtPointer(now)
         let at = place(on: screen)
-        let hand = pretendHand?() ?? (pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled)
-        c.step(Float(dt), .init(at: at, pressed: hand.pressed, scrolled: hand.scrolled, louder: louder, waiting: waiting || now < pretend, text: text, link: overLink))
+        let hand = stays != nil ? (pressed: false, scrolled: 0) : pretendHand?() ?? (pressed: NSEvent.pressedMouseButtons != 0, scrolled: scrolled)
+        c.step(Float(dt), .init(at: at, pressed: hand.pressed, scrolled: hand.scrolled, louder: louder && stays == nil, waiting: stays == nil && waiting || now < pretend, text: text, link: overLink))
         scrolled = 0; louder = false
         creature = c
         let shape = c.shape(), scale = screen.backingScaleFactor
@@ -139,7 +145,8 @@ import QuartzCore
         if animal.opacity != c.strength { animal.opacity = c.strength }                                   // fades by itself
         if c.clicks != clicks { leaveMark(CGPoint(x: CGFloat(at.x), y: screen.frame.height - CGFloat(at.y))) }
         if c.calls != called, sounds { voice.say(kind) }
-        let pace = c.pace
+        // In trouble: half the pictures while it runs, and a slow tail.
+        let pace = Ease.now == .full ? c.pace : min(c.pace, c.pace > 60 ? 60 : 8)
         link.isPaused = pace == 0
         if pace > 0 { link.preferredFrameRateRange = pace > 60 ? CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) : CAFrameRateRange(minimum: pace * 0.8, maximum: pace * 1.2, preferred: pace) }
     }
