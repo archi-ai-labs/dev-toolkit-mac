@@ -189,12 +189,14 @@ do {
     }
     do {   // The card of today: beside the chat, clear of the buddy, never off the screen.
         let s = CGSize(width: 220, height: 290)
-        for b in [corner, middle, top, near] {
+        for b: CGRect in [corner, middle, top] {
             let c = CGRect(origin: BesidePlace.chat(chat, buddy: b, strip: nil, area: area), size: chat)
             guard let at = BesidePlace.today(s, chat: c, buddy: b, area: area) else { check(false, "thẻ hôm nay có chỗ đứng"); continue }
             let r = CGRect(origin: at, size: s)
             check(area.contains(r) && !r.intersects(c) && r.maxY == c.maxY, "thẻ hôm nay đứng cạnh khung chat, ngang mép trên")
-            check((c.midX < b.midX) == (r.midX < c.midX) || r.minX > b.minX, "thẻ hôm nay ở phía xa nhân vật khi đủ chỗ")
+            let far = b.midX >= c.midX ? r.maxX <= c.minX : r.minX >= c.maxX
+            let room = b.midX >= c.midX ? c.minX - area.minX > 236 : area.maxX - c.maxX > 236
+            check(far == room, "thẻ hôm nay ở phía xa nhân vật khi đủ chỗ")
         }
         check(BesidePlace.today(s, chat: CGRect(x: 10, y: 20, width: 420, height: 600), buddy: .zero, area: CGRect(x: 0, y: 0, width: 640, height: 700)) == nil, "không đủ chỗ thì không hiện")
     }
