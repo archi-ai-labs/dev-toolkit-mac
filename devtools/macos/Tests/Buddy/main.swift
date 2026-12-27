@@ -64,7 +64,7 @@ do {   // The solid cat: seen from the front it has a face, from behind it does 
         let i = BuddyArt.portrait(look, mood, gaze: gaze)!, d = i.dataProvider!.data! as Data
         return (0..<i.width).filter { x in (0..<i.height).contains { y in let o = y * i.bytesPerRow + x * 4; return d[o + 3] > 250 && Int(d[o]) + Int(d[o + 1]) + Int(d[o + 2]) < 160 } }
     }
-    check(Buddy3D.shared != nil && !dark(.bored).isEmpty && dark(.sulking).isEmpty, "mèo 3D: quay lưng thì không thấy mặt")
+    check(Buddy3D.model(.cat3d) != nil && !dark(.bored).isEmpty && dark(.sulking).isEmpty, "mèo 3D: quay lưng thì không thấy mặt")
     let left = dark(.bored, CGVector(dx: -7.5, dy: 0)), right = dark(.bored, CGVector(dx: 7.5, dy: 0))
     check((right.first ?? 0) - (left.first ?? 0) > 15, "mèo 3D: đầu quay theo con trỏ")
     func image(_ mood: Mood, _ beat: Double) -> Data { BuddyArt.portrait(look, mood, beat: beat)!.dataProvider!.data! as Data }

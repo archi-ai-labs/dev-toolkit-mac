@@ -6,6 +6,8 @@ enum BuddyCharacter: String, CaseIterable {
     case screen, planet, sun, fluff, ghost, octopus, mochi, axolotl, cat, cactus, terminal, laptop
     /// The cat again, as a model in three dimensions (Buddy3D.swift). Everything else about it is the cat's.
     case cat3d
+    /// A troll warrior, a model as well (BuddyTroll.swift).
+    case troll
 
     var name: String {
         switch self {
@@ -19,6 +21,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .axolotl: L("Axolotl", "Kỳ Nhông")
         case .cat: L("Cat", "Mèo Mướp")
         case .cat3d: L("Cat 3D", "Mèo Mướp 3D")
+        case .troll: L("Troll Warrior", "Chiến Binh Troll")
         case .cactus: L("Cactus", "Xương Rồng")
         case .terminal: L("Terminal", "Cửa Sổ Lệnh")
         case .laptop: L("Laptop", "Máy Tính")
@@ -36,6 +39,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: [0, 60, 180, 270]
         case .axolotl: [0, 160, 200, 300]
         case .cat, .cat3d: [0, 30, 200, 280]
+        case .troll: [0, 60, 130, 215]
         case .cactus: [0, 40, 180, 300]
         case .terminal: [0, 90, 180, 270]
         case .laptop: [0, 60, 150, 300]
@@ -56,6 +60,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: (CGPoint(x: 148, y: 76), 1.2, 26)
         case .axolotl: (CGPoint(x: 112, y: 46), 1.15, 10)
         case .cat, .cat3d: (CGPoint(x: 100, y: 44), 1.05, 6)
+        case .troll: (CGPoint(x: 100, y: 50), 1.05, 6)
         case .cactus: (CGPoint(x: 90, y: 30), 1.1, -8)
         case .terminal: (CGPoint(x: 134, y: 38), 1.15, 12)
         case .laptop: (CGPoint(x: 134, y: 38), 1.15, 12)
@@ -75,6 +80,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: pair(100, 124, 20)
         case .axolotl: pair(100, 90, 27)
         case .cat, .cat3d: pair(100, 92, 28)
+        case .troll: pair(100, SolidTroll.plan.eyeY, SolidTroll.plan.eyeGap)
         case .cactus: pair(100, 78, 20)
         case .terminal: pair(100, 96, 24)
         case .laptop: pair(100, 78, 24)
@@ -130,6 +136,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: Limb(down: [at(160, 150), at(168, 152), at(172, 156), at(174, 160)], up: [at(158, 134), at(180, 126), at(188, 112), at(186, 96)], widths: (17, 15, 13), left: 0xFFC1D2, right: 0xF59AB5)
         case .axolotl: Limb(down: [at(128, 136), at(138, 142), at(141, 150), at(139, 158)], up: [at(128, 134), at(146, 124), at(154, 110), at(152, 96)], widths: (12, 11, 10), left: 0xFFE4E7, right: 0xF4BCC4)
         case .cat, .cat3d: Limb(down: [at(130, 132), at(140, 138), at(143, 148), at(140, 158)], up: [at(130, 130), at(148, 120), at(156, 106), at(154, 92)], widths: (13, 12, 11), left: 0xFFC98A, right: 0xF2994A)
+        case .troll: Limb(down: [at(130, 132), at(146, 138), at(151, 150), at(149, 162)], up: [at(130, 130), at(150, 122), at(160, 108), at(160, 92)], widths: (15, 14, 13), left: 0x4FBDB2, right: 0x248C8C)
         case .cactus: Limb(down: [at(144, 108), at(160, 108), at(168, 98), at(168, 82)], up: [at(144, 104), at(162, 94), at(170, 76), at(168, 58)], widths: (17, 16, 15), left: 0x86D672, right: 0x4BA95E)
         case .terminal: Limb(down: [at(170, 110), at(186, 114), at(190, 128), at(185, 146)], up: [at(170, 114), at(188, 114), at(193, 94), at(188, 76)], widths: (10, 10, 12), left: 0x6C7896, right: 0x4C5670)
         case .laptop: Limb(arm: false, down: [], up: [], widths: (0, 0, 13), left: 0xC8CED8, right: 0x98A2B0)
@@ -140,15 +147,15 @@ enum BuddyCharacter: String, CaseIterable {
     static func busy(_ p: FaceParams, left: Bool) -> Bool { p.book > 0.02 || (!left && (p.scratch > 0.02 || p.glass > 0.02)) || p.taken == (left ? -1 : 1) }
 
     /// The ones that walk on legs; the others hop along.
-    var legs: Bool { [.screen, .fluff, .octopus, .axolotl, .cat, .cat3d, .terminal].contains(self) }
+    var legs: Bool { [.screen, .fluff, .octopus, .axolotl, .cat, .cat3d, .troll, .terminal].contains(self) }
 
     /// Drawn from a model that turns, not from flat shapes.
-    var solid: Bool { self == .cat3d }
+    var solid: Bool { self == .cat3d || self == .troll }
 
     /// Body and face in one: a solid character turns its head, so the two cannot be drawn apart. Without a graphics
     /// processor it falls back to the flat drawing.
     func drawWhole(_ pen: BuddyPen, _ mood: Mood, _ p: FaceParams, _ gaze: [CGVector], _ blink: Double, _ beat: Double = 0) {
-        if solid, let model = Buddy3D.shared, model.draw(pen, self, mood, p, gaze, blink, beat) {
+        if solid, let model = Buddy3D.model(self), model.draw(pen, self, mood, p, gaze, blink, beat) {
             if p.rest > 0.4 { snore(pen, CGFloat(p.rest)) }
             return
         }
@@ -389,6 +396,7 @@ enum BuddyCharacter: String, CaseIterable {
             }
             pen.fill(BuddyPen.oval(92, 47, 3, 2.2), white(0.85))
 
+        case .troll: break
         case .cat, .cat3d:
             // A ginger cat: the tail curls up behind, ears with pink insides, a cream muzzle and whiskers.
             pen.fade(BuddyPen.stroke(at(126, 166), at(166, 160), at(180, 128), at(168, 100), (15, 13, 11)), t(0xFFB866), t(0xE5822E), lean: 0)
@@ -502,7 +510,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .octopus: (at(141, 31), at(163, 78))
         case .mochi: (at(142, 78), at(172, 122))
         case .axolotl: (at(138, 48), at(162, 84))
-        case .cat, .cat3d: (at(128, 46), at(160, 88))
+        case .cat, .cat3d, .troll: (at(128, 46), at(160, 88))
         case .cactus: (at(128, 42), at(148, 72))
         case .terminal: (at(150, 42), at(172, 86))
         case .laptop: (at(150, 42), at(170, 82))
@@ -520,6 +528,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: 0xDB6A8E
         case .axolotl: 0xD98593
         case .cat, .cat3d: 0xC9702A
+        case .troll: 0x15595F
         case .cactus: 0x2F7F45
         case .terminal: 0x2A3042
         case .laptop: 0x6A7484
@@ -531,7 +540,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .screen: 136
         case .mochi: 148
         case .axolotl: 124
-        case .cat, .cat3d: 128
+        case .cat, .cat3d, .troll: 128
         case .cactus: 116
         case .fluff: 140
         case .terminal: 132
@@ -542,7 +551,7 @@ enum BuddyCharacter: String, CaseIterable {
 
     func drawProps(_ pen: BuddyPen, _ p: FaceParams, _ beat: Double) {
         // A solid character holds solid things (Buddy3D); only the marks of the scratching are drawn.
-        if solid, Buddy3D.shared != nil {
+        if solid, Buddy3D.model(self) != nil {
             if p.scratch > 0.85 { itching(pen, mix(at(158, 78), at(170, 88), CGFloat(p.ear)), out: sin(beat * 2 * .pi * 2.5) > 0 ? 1 : 0, away: 1) }
             return
         }
@@ -608,7 +617,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .octopus: 4
         case .mochi: 30
         case .axolotl: 14
-        case .cat, .cat3d: 10
+        case .cat, .cat3d, .troll: 10
         case .cactus: 6
         case .terminal: 22
         case .laptop: 22
@@ -626,6 +635,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: at(100, 137)
         case .axolotl: at(100, 108)
         case .cat, .cat3d: at(100, 114)
+        case .troll: at(100, SolidTroll.plan.mouthY)
         case .cactus: at(100, 100)
         case .terminal: at(100, 124)
         case .laptop: at(100, 104)
@@ -654,7 +664,7 @@ enum BuddyCharacter: String, CaseIterable {
     func drawStageArm(_ pen: BuddyPen, _ side: CGFloat, to target: CGPoint, _ k: CGFloat) {
         func flip(_ q: CGPoint) -> CGPoint { at(100 + side * (q.x - 100), q.y) }
         let l = limb, to = flip(target), hand = stageHand(to, k)
-        if solid, let model = Buddy3D.shared, model.drawArm(pen, side, to: target, k) { return }
+        if solid, let model = Buddy3D.model(self), model.drawArm(pen, side, to: target, k) { return }
         pen.c.saveGState(); pen.c.setAlpha(l.arm && self != .ghost ? 1 : min(1, k * 4)); pen.c.beginTransparencyLayer(auxiliaryInfo: nil)
         if l.arm {
             let s = l.down[0], dx = to.x - s.x, dy = to.y - s.y, sag = min(12, hypot(dx, dy) * 0.14)
@@ -788,6 +798,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .mochi: 0x54283C
         case .axolotl: 0x231829
         case .cat, .cat3d: 0x3A2214
+        case .troll: 0x0B2A33
         case .cactus: 0x173A22
         case .terminal: 0x7DFFB5
         case .laptop: 0xBFEAFF
@@ -814,6 +825,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .cactus: (32, 94, 8, 0.7, 0xFF7F9A)
         case .terminal: (40, 116, 8, 0.35, 0xFF8FA8)
         case .laptop: (40, 96, 8, 0.3, 0xFF8FA8)
+        case .troll: (34, SolidTroll.plan.mouthY - 9, 7.5, 0, 0xFF7F8E)
         case .fluff, .screen: nil
         }
         if let b = blush {
@@ -825,6 +837,9 @@ enum BuddyCharacter: String, CaseIterable {
         case .fluff:
             bigEye(pen, p, look[0], blink)
             fangs(pen, p)
+        case .troll:
+            for i in 0...1 { fierce(pen, eyes[i], i == 0 ? -1 : 1, p, look[i], blink) }
+            mouth(pen, mouthAt, p, 1.35 * SolidTroll.plan.eye)
         case .planet, .octopus:
             let (lid, s, m): (Int, CGSize, CGPoint) = switch self {
             case .planet: (0xF98A78, CGSize(width: 12.5, height: 14), at(101, 113))
@@ -885,6 +900,35 @@ enum BuddyCharacter: String, CaseIterable {
         pen.fill(BuddyPen.oval(x - w * 0.28 + g.dx * 0.12, y - h * 0.38, w * 0.38, min(h, w * 1.25) * 0.36), BuddyPen.rgb(0xFFFFFF))
         pen.fill(BuddyPen.oval(x + w * 0.36, y + h * 0.36, w * 0.17, w * 0.17), BuddyPen.rgb(0xFFFFFF, 0.85))
         pen.c.restoreGState()
+    }
+
+    /// The troll's: an almond that glows, under a lid cut at a slant. Its brows are solid (BuddyTroll).
+    private func fierce(_ pen: BuddyPen, _ c: CGPoint, _ side: CGFloat, _ p: FaceParams, _ g: CGVector, _ blink: Double) {
+        let z = SolidTroll.plan.eye, s = CGSize(width: 11.5 * z, height: 9.5 * z)
+        // The socket: a soft shade that lets the eye glow.
+        pen.glow(c.x, c.y, 21, pen.t(0x0C4650, 0.62))
+        if p.whirl > 0.5 { pen.fill(BuddyPen.oval(c.x, c.y, s.width, s.height * 1.1), BuddyPen.rgb(0xF3FFC9)); return spiral(pen, c, s.height, side, p.roll) }
+        if laughing(p), blink < 0.5 { return arc(pen, at(c.x, c.y + 1), s.width, up: true, 5) }
+        let shut = closed(p, blink)
+        if shut > 0.7 { return arc(pen, at(c.x, c.y + 2), s.width, up: false, 4.6) }
+        // Its own lids sit a little lower and slant inwards; fear and surprise open them round.
+        let wide = CGFloat(max(0, min(1, (0.12 - shut) * 6))), slant = (0.3 * (1 - wide) - CGFloat(p.lidTilt) * 1.3) * side
+        let eye = CGMutablePath(), w = s.width, h = s.height * (1 + 0.12 * wide)
+        eye.move(to: at(c.x - w, c.y + 1)); eye.addCurve(to: at(c.x + w, c.y + 1), control1: at(c.x - w * 0.62, c.y - h * 1.32), control2: at(c.x + w * 0.62, c.y - h * 1.32))
+        eye.addCurve(to: at(c.x - w, c.y + 1), control1: at(c.x + w * 0.62, c.y + h * 1.22), control2: at(c.x - w * 0.62, c.y + h * 1.22)); eye.closeSubpath()
+        let top = c.y - h * (0.86 + 0.1 * wide) + 2 * h * CGFloat(max(0, shut)) * 0.78
+        let iris = 7.4 * z * CGFloat(0.55 + 0.45 * p.pupil), x = c.x + g.dx * 0.6, y = c.y + g.dy * 0.5 + 0.6
+        pen.c.setStrokeColor(ink); pen.c.setLineWidth(3); pen.c.setLineJoin(.round)
+        pen.inside(eye) {
+            pen.fade(eye, BuddyPen.rgb(0xFFFFE6), BuddyPen.rgb(0xDDF59A), lean: 0)
+            pen.fade(BuddyPen.oval(x, y, iris, iris * 1.05), BuddyPen.rgb(0x138A3E), BuddyPen.rgb(0x7BEB4F), lean: 0)
+            pen.fill(BuddyPen.oval(x, y, iris * 0.46, iris * 0.62), ink)
+            pen.fill(BuddyPen.oval(x - iris * 0.36, y - iris * 0.4, iris * 0.3, iris * 0.3), BuddyPen.rgb(0xFFFFFF)); pen.fill(BuddyPen.oval(x + iris * 0.4, y + iris * 0.42, iris * 0.14, iris * 0.14), BuddyPen.rgb(0xFFFFFF, 0.9))
+            let lid = CGMutablePath(); lid.addLines(between: [at(c.x - 20, top - 20 * slant * -1 - 40), at(c.x + 20, top + 20 * slant * -1 - 40), at(c.x + 20, top - 20 * slant), at(c.x - 20, top + 20 * slant)]); lid.closeSubpath()
+            pen.fill(lid, pen.t(0x2B8F90))
+            pen.c.addPath(lid); pen.c.strokePath()
+        }
+        pen.c.addPath(eye); pen.c.setLineWidth(2.2); pen.c.strokePath()
     }
 
     /// A white eye under a lid in the body's colour.
@@ -1001,6 +1045,7 @@ enum BuddyCharacter: String, CaseIterable {
         case .octopus: pen.t(0x14A2BA, a)
         case .axolotl: pen.t(0xEC5A63, a)
         case .cat, .cat3d: pen.t(0xE07A2A, a)
+        case .troll: pen.t(0x2AA39C, a)
         case .cactus: pen.t(0x3FA15A, a)
         case .terminal: BuddyPen.rgb(0x2FB872, a)
         case .laptop: pen.t(0x2D5BD8, a)
