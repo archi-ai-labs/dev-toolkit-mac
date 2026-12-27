@@ -30,6 +30,8 @@ final class HabitStore {
     /// One level, like the web app's "Hoàn tác": the document before the labelled change.
     private(set) var undo: (label: String, document: String)?
     private let clock: () -> Date
+    /// The time the store works with (pinned in tests).
+    func now() -> Date { clock() }
     /// Told after a change made here (the chat, an undo), with the new rev, so an open Habits tab reads the file again.
     /// Not told for a write that came from the tab itself.
     var onChange: ((Int64) -> Void)?
@@ -81,7 +83,10 @@ final class HabitStore {
         }
     }
 
-    private func commit(_ next: String, undoLabel: String?) -> Outcome {
+    /// The one way a new document is put in place by anything but the tab: the chat, a tick, an agent (Agent/AgentHabits.swift).
+    /// With the tab's own `setValue`, every write ends in `save()`, which is where syncing between Macs would listen.
+    @discardableResult
+    func commit(_ next: String, undoLabel: String?) -> Outcome {
         let before = document
         document = next
         do { try save() } catch {

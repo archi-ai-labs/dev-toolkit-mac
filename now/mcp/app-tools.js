@@ -1,0 +1,53 @@
+/**
+ * The agent tools that work with the app itself. Each one passes its arguments to one action on the app's own
+ * list (devtools/macos/Agent/AgentCore.swift), which checks them again and does the work. Descriptions are
+ * fixed text: nothing stored on this Mac is ever put into them.
+ */
+import { z } from 'zod';
+
+const short = (max) => z.string().max(max).optional();
+
+export function appTools() {
+  return [
+    {
+      name: 'habits',
+      action: 'habits.read',
+      description: "The user's goals (\"I am someone who…\") and habits with today's state. Returns ids and v (version). id or detail for more; date for that day's marks.",
+      input: { id: short(80), date: short(10), detail: z.boolean().optional() },
+    },
+    {
+      name: 'habit_change',
+      action: 'habits.change',
+      description: 'add: a habit needs goal, text (2-minute version), after (routine it follows), where; a goal alone needs goal. edit/mark/pause/archive/restore need id. Pass v to refuse if changed since read.',
+      input: {
+        op: z.enum(['add', 'edit', 'mark', 'pause', 'archive', 'restore']),
+        id: short(80),
+        v: short(16),
+        goal: short(120).describe('goal id or words'),
+        outcome: short(200),
+        text: short(120),
+        full: short(120).describe('full version'),
+        after: short(80),
+        where: short(80),
+        at: short(5).describe('HH:MM'),
+        days: short(40).describe('daily|weekdays|weekends|mon,wed'),
+        date: short(10).describe('YYYY-MM-DD|yesterday'),
+        done: z.union([z.boolean(), z.literal('skip')]).optional(),
+      },
+    },
+  ];
+}
+
+export function registerAppTools(server, call) {
+  for (const tool of appTools()) {
+    server.registerTool(tool.name, {
+      description: tool.description,
+      inputSchema: z.object(tool.input).strict(),
+    }, async (args) => {
+      const answer = await call(tool.action, args);
+      if (answer.ok) return { content: [{ type: 'text', text: JSON.stringify(answer.result) }] };
+      const current = answer.current ? ` ${JSON.stringify(answer.current)}` : '';
+      return { isError: true, content: [{ type: 'text', text: `${answer.error}${current}` }] };
+    });
+  }
+}

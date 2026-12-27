@@ -138,7 +138,10 @@ suite "$tmp/run-youtube-tests" -- -target $app_target "$here"/Tools/YouTubeCapti
 # Habits/habit-core.js and Habits/ui are committed; they are built again here only when nep/ has its packages (npm ci in nep/).
 habits_src=${here:h:h}/nep
 if [[ -d "$habits_src/node_modules" ]]; then (cd "$habits_src" && npm run --silent build:core >/dev/null && npm run --silent build:devbuddy >/dev/null); fi
-suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/*.swift "$here/Tests/Habits/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
+suite "$tmp/run-habit-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/Clip/SavedCharacter.swift "$here/Tests/Habits/main.swift" -framework JavaScriptCore -framework WebKit -framework AppKit
+
+# What agents may do (Agent/): the list, habits, follows, characters, undo and the socket; temp folders, no network.
+suite "$tmp/run-agent-tests" "$here/Habits/habit-core.js" -- -target $app_target "$here/Lang.swift" "$here"/Tools/SupportFolder.swift "$here"/Habits/HabitCore.swift "$here"/Habits/HabitStore.swift "$here"/Clip/SavedCharacter.swift "$here"/Agent/AgentSocket.swift "$here"/Agent/AgentCore.swift "$here"/Agent/AgentLog.swift "$here"/Agent/AgentHabits.swift "$here/Tests/Agent/main.swift" -framework JavaScriptCore
 
 # The terminal (Term/): the parser, the packed scrollback, find, the server list, what is saved and the log commands, whole and cut at random places.
 term_core=("$here/Lang.swift" "$here"/Term/TermCell.swift "$here"/Term/TermHistory.swift "$here"/Term/TermCore.swift "$here"/Term/TermPty.swift "$here"/Term/TermSession.swift "$here"/Term/TermServers.swift "$here"/Term/TermStore.swift "$here"/Term/TermMeter.swift "$here"/Term/TermSpace.swift "$here"/Term/TermLibrary.swift)
@@ -160,7 +163,7 @@ enum NowConfig {
 }
 SWIFT
 swiftc -O -j8 -target $app_target -o "$tmp/DevTools" "$here/main.swift" "$here/DevTools.swift" "$here/Lang.swift" "$here"/Stats/*.swift \
-  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$here"/Term/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
+  "$here"/Now/*.swift "$here"/Tools/*.swift "$here"/Clip/*.swift "$here"/Health/*.swift "$here"/Buddy/*.swift "$here"/Habits/*.swift "$here"/Agent/*.swift "$here"/Term/*.swift "$tmp/Tones.swift" "$tmp/NowConfig.swift" \
   -framework AppKit -framework WebKit -framework JavaScriptCore -framework Carbon -framework NaturalLanguage \
   -framework CoreWLAN -framework IOKit -framework SystemConfiguration
 

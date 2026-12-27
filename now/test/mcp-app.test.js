@@ -1,0 +1,141 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+
+// The agent tools on /mcp: who may see them, what reaches the app, and what happens when it is not running.
+// A pretend app answers on a socket in a temporary folder.
+
+const { start } = await import('../mcp/server.js');
+const { access, callApp } = await import('../mcp/app-bridge.js');
+
+const KEY = 'k'.repeat(64);
+const CONFIG = ['config_keys', 'config_read', 'config_rename', 'config_set', 'config_set_type'];
+
+function folder() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-app-'));
+  fs.writeFileSync(path.join(dir, 'agent.key'), KEY, { mode: 0o600 });
+  return dir;
+}
+
+function pretendApp(dir, answer) {
+  const seen = [];
+  const server = net.createServer((socket) => {
+    let text = '';
+    socket.on('data', (chunk) => {
+      text += chunk;
+      if (!text.includes('\n')) return;
+      const request = JSON.parse(text);
+      seen.push(request);
+      socket.end(`${JSON.stringify(answer(request))}\n`);
+    });
+  });
+  return new Promise((resolve) => server.listen(path.join(dir, 'agent.sock'), () => resolve({ seen, close: () => server.close() })));
+}
+
+// The server keeps no session, so one JSON-RPC request per call is all a client needs.
+function client(port, headers) {
+  const rpc = async (method, params) => {
+    const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    return (await res.json());
+  };
+  return {
+    listTools: async () => (await rpc('tools/list')).result,
+    callTool: async (params) => {
+      const answer = await rpc('tools/call', params);
+      return answer.result ?? { isError: true, content: [{ type: 'text', text: answer.error.message }] };
+    },
+    close: async () => {},
+  };
+}
+
+const names = async (c) => (await c.listTools()).tools.map((t) => t.name).sort();
+const text = (r) => r.content[0].text;
+const bearer = { authorization: `Bearer ${KEY}`, 'x-agent-name': 'tester' };
+
+test('app tools are only for a caller on this Mac with the key', async () => {
+  const dir = folder();
+  const app = await pretendApp(dir, () => ({ ok: true, result: { goals: [] } }));
+  const server = await start({ appDir: dir });
+  try {
+    for (const headers of [{}, { authorization: 'Bearer wrong' }, { authorization: `Bearer ${'x'.repeat(64)}` }]) {
+      const c = await client(server.port, headers);
+      assert.deepEqual(await names(c), CONFIG);
+      const r = await c.callTool({ name: 'habits', arguments: {} });
+      assert.equal(r.isError, true);
+      await c.close();
+    }
+    // Through a tunnel, cloudflared rewrites Host to localhost: the key alone must not be enough there.
+    for (const extra of [{ 'cf-connecting-ip': '203.0.113.9' }, { 'cf-ray': 'abc' }, { 'x-forwarded-for': '203.0.113.9' }, { 'cdn-loop': 'cloudflare' }]) {
+      const c = await client(server.port, { ...bearer, ...extra });
+      assert.deepEqual(await names(c), CONFIG, JSON.stringify(extra));
+      assert.equal((await c.callTool({ name: 'habits', arguments: {} })).isError, true);
+      await c.close();
+    }
+    assert.equal(app.seen.length, 0, 'nothing reached the app');
+
+    const c = await client(server.port, bearer);
+    assert.ok((await names(c)).includes('habit_change'));
+    assert.equal(text(await c.callTool({ name: 'habits', arguments: {} })), '{"goals":[]}');
+    assert.deepEqual(app.seen.at(-1), { action: 'habits.read', args: {}, client: 'tester' });
+    // Arguments the tool does not have never leave NOW.
+    const bad = await c.callTool({ name: 'habits', arguments: { command: 'ls' } });
+    assert.equal(bad.isError, true);
+    assert.equal(app.seen.length, 1);
+    await c.close();
+  } finally {
+    await server.close();
+    app.close();
+  }
+});
+
+test('a web page is refused before any tool', async () => {
+  const dir = folder();
+  const server = await start({ appDir: dir });
+  const status = (headers) => new Promise((resolve) => {
+    const req = http.request({ host: '127.0.0.1', port: server.port, path: '/mcp', method: 'POST', headers }, (res) => { res.resume(); resolve(res.statusCode); });
+    req.end('{}');
+  });
+  try {
+    assert.equal(await status({ ...bearer, origin: 'https://elsewhere.example' }), 403);
+    assert.equal(await status({ ...bearer, host: `elsewhere.example:${server.port}` }), 403);
+  } finally {
+    await server.close();
+  }
+});
+
+test('the app not running is a short, clear error', async () => {
+  const dir = folder();
+  const r = await callApp('habits.read', {}, { dir });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /not running/);
+  assert.deepEqual(fs.readdirSync(dir), ['agent.key'], 'NOW writes no file of the app');
+});
+
+test('a refusal comes back with the item as it is now', async () => {
+  const dir = folder();
+  const app = await pretendApp(dir, () => ({ ok: false, error: 'It changed since you read it.', current: { habit: { v: 'ab' } } }));
+  const server = await start({ appDir: dir });
+  try {
+    const c = await client(server.port, bearer);
+    const r = await c.callTool({ name: 'habit_change', arguments: { op: 'edit', id: 'h', v: 'cd' } });
+    assert.equal(r.isError, true);
+    assert.equal(text(r), 'It changed since you read it. {"habit":{"v":"ab"}}');
+    await c.close();
+  } finally {
+    await server.close();
+    app.close();
+  }
+});
+
+test('without a key file there is no access', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-nokey-'));
+  assert.equal(access({ headers: { authorization: `Bearer ${KEY}` } }, dir), 'nokey');
+});
