@@ -73,13 +73,6 @@ test('app tools are only for a caller on this Mac with the key', async () => {
       assert.equal(r.isError, true);
       await c.close();
     }
-    // Through a tunnel, cloudflared rewrites Host to localhost: the key alone must not be enough there.
-    for (const extra of [{ 'cf-connecting-ip': '203.0.113.9' }, { 'cf-ray': 'abc' }, { 'x-forwarded-for': '203.0.113.9' }, { 'cdn-loop': 'cloudflare' }]) {
-      const c = await client(server.port, { ...bearer, ...extra });
-      assert.deepEqual(await names(c), CONFIG, JSON.stringify(extra));
-      assert.equal((await c.callTool({ name: 'habits', arguments: {} })).isError, true);
-      await c.close();
-    }
     assert.equal(app.seen.length, 0, 'nothing reached the app');
 
     const c = await client(server.port, bearer);
@@ -91,6 +84,47 @@ test('app tools are only for a caller on this Mac with the key', async () => {
     assert.equal(bad.isError, true);
     assert.equal(app.seen.length, 1);
     await c.close();
+  } finally {
+    await server.close();
+    app.close();
+  }
+});
+
+// Through a tunnel, cloudflared rewrites Host to localhost, so only the headers it adds give it away.
+test('a request through a proxy or tunnel gets no tool at all, with or without the key', async () => {
+  const dir = folder();
+  const settingsFile = path.join(dir, 'settings.json');
+  const aiFile = path.join(dir, 'ai.json');
+  const app = await pretendApp(dir, () => ({ ok: true, result: {} }));
+  const server = await start({ appDir: dir, settingsFile, aiFile });
+  const send = (extra, method, params) => fetch(`http://127.0.0.1:${server.port}/mcp`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...extra },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  const calls = [
+    ['tools/list'],
+    ['tools/call', { name: 'config_read', arguments: {} }],
+    ['tools/call', { name: 'config_set', arguments: { path: ['language'], value: 'en' } }],
+    ['tools/call', { name: 'habits', arguments: {} }],
+  ];
+  try {
+    for (const extra of [{ 'cf-connecting-ip': '203.0.113.9' }, { 'x-forwarded-for': '203.0.113.9' }, { 'cf-ray': 'abc' }, { 'cdn-loop': 'cloudflare' }]) {
+      for (const headers of [extra, { ...bearer, ...extra }]) {
+        for (const [method, params] of calls) {
+          const res = await send(headers, method, params);
+          assert.equal(res.status, 403, `${method} ${JSON.stringify(extra)}`);
+          assert.equal((await res.json()).result, undefined);
+        }
+      }
+    }
+    assert.equal(app.seen.length, 0, 'nothing reached the app');
+    assert.equal(fs.existsSync(settingsFile), false, 'nothing was written');
+
+    // The same calls straight from this Mac still work, key or not.
+    assert.deepEqual(await names(client(server.port, {})), CONFIG);
+    assert.equal((await client(server.port, {}).callTool({ name: 'config_set', arguments: { path: ['language'], value: 'en' } })).isError, undefined);
+    assert.equal(fs.existsSync(settingsFile), true);
   } finally {
     await server.close();
     app.close();

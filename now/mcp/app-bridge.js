@@ -3,7 +3,7 @@
  * (devtools/macos/Agent). One request per connection over a Unix socket in the app's support folder.
  *
  * Who may use it: a program on this Mac that sends the key from that folder. A request that came through a
- * tunnel is refused whatever it sends: the Host rule alone does not stop it, because `cloudflared` is told to
+ * tunnel is refused whatever it sends (`server.js` refuses it for all of /mcp): the Host rule alone does not stop it, because `cloudflared` is told to
  * rewrite the Host header to localhost (devtools/macos/Tools/Tunnel.swift).
  */
 import crypto from 'node:crypto';
